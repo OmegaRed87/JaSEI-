@@ -1,0 +1,949 @@
+GOINFRA ES PAV-005/2018 — Brita graduada (referência estadual)
+Hierarquia: referência técnica
+======================================================================
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+FOLHA
+
+AGO/2018
+
+1 de 14
+
+TÍTULO
+
+PAVIMENTAÇÃO – BRITA GRADUADA
+PALAVRAS-CHAVE
+
+Pavimentação. Especificação de Serviços. Brita Graduada.
+DIRETORIA INTERESSADA
+
+Diretoria de Obras Rodoviárias
+DOCUMENTOS DE REFERÊNCIA
+
+Agência Goiana de Transportes e Obras. AGETOP – PAV 05/18. Pavimentação –
+Especificação de Serviço – Brita Graduada..
+
+SERVIÇOS RELACIONADOS
+
+Sub-Base e Base Estabilizadas Granulometricamente.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+AGO/2018
+
+FOLHA
+
+2 de 14
+
+SUMÁRIO
+1 – DEFINIÇÃO.................……………....................…................................................................ 3
+2 – REFERÊNCIAS NORMATIVAS …........................................................................................ 3
+3 – MATERIAIS …......................................................….............................................................. 4
+4 – EQUIPAMENTOS ….................….......................................................................................... 6
+5 – EXECUÇÃO …....................................................................................................................... 7
+6 – CONTROLE...............……………........................…............................................................... 9
+6.1 – Controle dos Insumos …...........................................................................................9
+6.2 – Controle da Execução ............................................................................................10
+6.3 – Verificação do Produto ...........................................................................................11
+6.4 – Plano de amostragem – Controle Tecnológico ......................................................11
+6.5 – Condições de conformidade e não conformidade..................................................11
+7 – MANEJO AMBIENTAL ......................................................................................................... 13
+8 – MEDIÇÃO E PAGAMENTO.................................................................................................. 14
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+FOLHA
+
+AGO/2018
+
+3 de 14
+
+1 – DEFINIÇÃO
+Brita Graduada é a camada de base ou sub-base, composta por mistura em usina de produtos
+de britagem, apresentando granulometria contínua, cuja estabilização é obtida pela ação mecânica do
+equipamento de compatação.
+
+a)
+
+1.1
+
+A brita graduada pode ser empregada como base ou sub-base de pavimento.
+
+1.2
+
+Não é permitida a execução dos serviços, objeto desta especificação:
+
+sem o preparo prévio da superfície a receber a camada de brita graduada (regularização do
+
+subleito ou sub-base), caracterizado por sua limpeza e reparação preliminar, se necessário;
+b)
+
+sem a implantação prévia da sinalização da obra;
+
+c)
+
+sem a aprovação prévia pela AGETOP, do projeto de dosagem;
+
+d)
+
+sem o devido licenciamento/autorização ambiental;
+
+e)
+
+em dias de chuva.
+
+2 – REFERÊNCIAS NORMATIVAS
+Para aplicação desta Especificação de Serviço são indispensáveis os seguintes documentos:
+a)
+
+Detartamento Nacional de Infraestrutura de Transportes. NORMA DNIT PROJETO DE NORMA
+
+– ES. Pavimentação – Sub-base ou Base de Brita Graduada Simples. Especificação de serviço. 10
+páginas.
+b)
+
+Departamento de Estradas de Rodagem do Estado do Paraná. DER/PR – ES -P 05/2005.
+
+Pavimentação: Brita Graduada. Especificação de Serviços Rodoviários. 13 páginas.
+c)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 089/1994. Agregados –
+
+Avaliação da durabilidade pelo emprego de soluções de sulfato. Método de Ensaio. 06 páginas.
+d)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 035/1998. Agregados –
+
+determinação da abrasão “Los Angeles”. Método de Ensaio. 10 páginas.
+e)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 054/1997. Equivalente de
+
+areia. Método de Ensaio. 10 páginas.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+f)
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+FOLHA
+
+AGO/2018
+
+4 de 14
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 164/2013. Solos –
+
+Compactação utilizando amostras não trabalhadas. Método de Ensaio. 07 páginas.
+g)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 080/1994. Solos – análise
+
+granulamétrica por peneiramento. Método de Ensaio. 04 páginas.
+h)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 049/1994. Solos –
+
+determinação do Índice de Suporte Califórnia utilizando amostras não trabalhadas. Método de Ensaio. 15
+páginas.
+i)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 052/1994. Solos e
+
+agregados miúdos – determinação da umidade. Método de Ensaio. 04 páginas.
+j)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 088/1994. Solos –
+
+determinação da umidade pelo método expedito do álcool. Método de Ensaio. 04 páginas.
+k)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 092/1994. Solos –
+
+determinação da massa específica aparente “in situ”, com emprego do frasco de areia. Método de
+Ensaio. 05 páginas.
+l)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-ME 036/1995. Cimento
+
+Portland – recebimento e aceitação. Método de Ensaio. 10 páginas.
+m)
+
+Detartamento Nacional de Estradas de Rodagem. NORMA DNER-PRO 277/1997. Metodologia
+
+para controle estatítico de obras e serviços. Procedimento. 07 páginas.
+n)
+
+Detartamento Nacional de Infraestrutura de Transportes. NORMA DNIT 011/2004 – PRO. Gestão
+
+da qualidade em obras rodoviárias. Procedimento. 15 páginas.
+
+3 – MATERIAIS
+3.1
+
+Todos os materiais utilizados devem satisfazer às especificações aprovadas pela
+
+AGETOP.
+3.2
+a)
+
+Agregados
+
+Os agregados utilizados, obtidos a partir da britagem e classificação de rocha sã, devem ser
+
+constituídos por fragmentos duros, limpos e duráveis, livres de excesso de partículas lamelares ou
+alongadas, macias ou de fácil desintegração e de outras substâncias ou contaminações prejudiciais.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+
+PAV - 005/2018
+EMISSÃO
+
+Pavimentação – Brita Graduada
+b)
+
+CÓDIGO
+
+AGO/2018
+
+FOLHA
+
+5 de 14
+
+Quando submetidos à avaliação da durabilidade com solução de sulfato de sódio, em cinco
+
+ciclos, pelo método DNER-ME 89/94, os agregados utilizados devem apresentar perdas inferiores aos
+seguintes limites:
+-
+
+agregados graúdos ............................ 12%
+
+-
+
+agregados miúdos ............................. 15%
+
+c)
+
+Para o agregado retido na peneira no 10, a percentagem de desgaste no ensaio de abrasão Los
+
+Angeles (DNER-ME 35/98) não deve ser superior a 50%.
+3.3
+a)
+
+Brita Graduada
+
+A composição granulométrica da brita graduada deve estar enquadrada em uma das seguintes
+
+faixas:
+
+Peneira de malha
+quadrada
+
+b)
+
+Percentagem passando, em peso
+
+ASTM
+
+Abertura
+(mm)
+
+Faixa I
+
+Faixa II
+
+Faixa III
+
+2"
+
+50,8
+
+100
+
+-
+
+-
+
+1 ½”
+
+38,1
+
+90-100
+
+100
+
+100
+
+1"
+
+25,4
+
+-
+
+-
+
+77-100
+
+¾”
+
+19,1
+
+50-85
+
+60-95
+
+66-88
+
+3/8"
+
+9,5
+
+35-65
+
+40-75
+
+46-71
+
+Nº 4
+
+4,8
+
+25-45
+
+25-60
+
+30-56
+
+Nº 10
+
+2,0
+
+18-35
+
+15-45
+
+20-44
+
+Nº 40
+
+0,42
+
+8-22
+
+8-25
+
+8-25
+
+Nº 200
+
+0,074
+
+3-9
+
+2-10
+
+5-10
+
+A percentagem de material que passa na peneira no 200 não deve ultrapassar a 2/3 da
+
+percentagem que passa na peneira no 40.
+c)
+
+Para camadas de base, a percentagem passante na peneira no 40 não deve ser inferior a 12%.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+d)
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+AGO/2018
+
+FOLHA
+
+6 de 14
+
+A diferença entre as percentagens passantes nas peneiras no 4 e no 40 deve estar
+
+compreendida entre 20 e 30%.
+e)
+
+A fração passante na peneira no 4 deve apresentar o equivalente de areia, determinado pelo
+
+método DNER-ME 54/97, superior a 40%.
+f)
+
+A percentagem de grãos de forma defeituosa, obtida no ensaio de lamelaridade, não deve ser
+
+superior a 20%.
+g)
+
+O índice de suporte Califórnia, obtido através do ensaio DNER-ME 49/94, com a energia
+
+modificada, não deve ser inferior a 80%.
+
+4 – EQUIPAMENTOS
+4.1
+
+Qualquer equipamento pode ser rejeitado pela fiscalização a qualquer momento, caso
+
+não esteja em condições de operação.
+4.2
+
+Os seguintes equipamentos são utilizados para a execução de camadas de brita
+
+graduada:
+a)
+
+Pá-carregadeira;
+
+b)
+
+Central de mistura dotada de unidade dosadora com, no mínimo, três silos, dispositivo de adição
+
+de água com controle de vazão e misturador do tipo “pugmill”;
+c)
+
+Caminhões basculantes;
+
+d)
+
+Caminhão-tanque irrigador;
+
+e)
+
+Motoniveladora pesada;
+
+f)
+
+Vibroacabadora;
+
+g)
+
+Rolos compactadores do tipo liso vibratório;
+
+h)
+
+Rolos compactadores de pneumáticos de pressão regulável;
+
+i)
+
+Compactadores portáteis, manuais ou mecânicos;
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+j)
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+AGO/2018
+
+FOLHA
+
+7 de 14
+
+Ferramentas manuais diversas.
+
+5 – EXECUÇÃO
+5.1
+
+A responsabilidade civil e ético-profissional pela qualidade, solidez e segurança da obra
+
+ou do serviço é da executante.
+5.2
+a)
+
+Preparo da superfície
+
+A superfície que receber a camada de base ou sub-base de brita graduada deve apresentar-se
+
+desempenada e limpa, isenta de pó ou outras substâncias prejudiciais.
+b)
+
+Eventuais defeitos existentes devem ser adequadamente reparados, previamente à distribuição
+
+da brita graduada.
+5.3
+a)
+
+Produção da brita graduada
+
+A central de mistura deve ser calibrada racionalmente, de forma a assegurar a obtenção das
+
+características desejadas para a mistura.
+b)
+
+As frações obtidas, acumuladas nos silos da central de mistura, são combinadas no misturador,
+
+acrescentando-se ainda a água necessária à condução da mistura de agregados à respectiva umidade
+ótima, mais o acréscimo destinado a fazer frente às perdas verificadas nas operações construtivas
+subseqüentes. Deve ser previsto o eficiente abastecimento, de modo a evitar a interrupção da produção.
+5.4
+a)
+
+Transporte da brita graduada
+
+A brita graduada produzida na central é descarregada diretamente sobre caminhões
+
+basculantes, coberta com lona, para evitar perda de umidade e em seguida transportada para a pista.
+b)
+
+Não é permitida a estocagem do material usinado.
+
+c)
+
+Não é permitido o transporte de brita para a pista, quando o subleito ou a camada subjacente
+
+estiver molhada, não sendo capaz de suportar, sem se deformar, a movimentação do equipamento.
+5.5
+a)
+
+Distribuição da mistura
+
+A distribuição da mistura por vibroacabadoras, sobre a camada anterior previamente liberada
+
+pela fiscalizadora, deverá ser, capaz de distribuir a brita graduada em espessura uniforme, sem produzir
+segregação.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+b)
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+FOLHA
+
+AGO/2018
+
+8 de 14
+
+A distribuição da mistura deve ser procedida de forma a evitar conformação adicional da
+
+camada. Caso, no entanto, isto seja necessário, admite-se conformação pela atuação da
+motoniveladora, exclusivamente por ação de corte, previamente ao início da compactação.
+c)
+
+É vedado o uso, no espalhamento, de equipamentos ou processos que causem segregação do
+
+material.
+d)
+
+A espessura da camada individual acabada deve situar-se no intervalo de 0,10 a 0,20 m.
+
+Quando se desejar camadas de bases ou sub-bases de maior espessura, os serviços devem ser
+executados em mais de uma camada.
+5.6
+a)
+
+Compressão
+
+A energia de compactação a ser adotada como referência para a execução da brita graduada é a
+
+modificada.
+b)
+
+A compactação da camada deve ser executada, no intervalo compreendido entre -2,0% + + 1,0%
+
+em relação é umidade ótima.
+c)
+
+A compactação da brita graduada é executada mediante o emprego de rolos vibratórios lisos, e
+
+de rolos pneumáticos de pressão regulável.
+d)
+
+Nos trechos em tangente, a compactação deve evoluir partindo dos bordos para o eixo, e nas
+
+curvas, partindo do bordo interno para o bordo externo. Em cada passada, o equipamento utilizado deve
+recobrir, ao menos, a metade da faixa anteriormente comprimida.
+e)
+
+Durante a compactação, se necessário, pode ser promovido o umedecimento da superfície da
+
+camada, mediante emprego do caminhão-tanque irrigador.
+f)
+
+Eventuais manobras do equipamento de compactação que impliquem em variações direcionais
+
+prejudiciais devem se processar fora da área de compressão.
+g)
+
+A compactação deve evoluir até que se obtenha o grau de compactação mínimo de 100%, em
+
+relação à massa específica aparente seca máxima obtida no ensaio DNIT 164/2013-ME , executando
+com a energia adotada (modificada). O número de passadas do equipamento compactador necessário
+para a obtenção das condições de densificação especificadas, é definido em função dos resultados
+obtidos dos trechos iniciais.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+h)
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+AGO/2018
+
+FOLHA
+
+9 de 14
+
+Em lugares inacessíveis ao equipamento de compressão, ou onde seu emprego não for
+
+recomendável, a compactação requerida é feita à custa de compactadores portáteis, manuais ou
+mecânicos.
+5.7
+a)
+
+Observações gerais
+
+A sub-base de brita graduada não deve ser submetida à ação direta do tráfego. No caso de
+
+camada de base de brita graduada, só é permitida a liberação do tráfego após a cura da imprimação, por
+período de pelo menos 12 horas, e proteção adequada com “salgamento” da camada.
+b)
+
+Quando é prevista a imprimação da camada de brita graduada, a mesma deve ser realizada
+
+após a conclusão da compactação, tão logo se constate a evaporação do excesso de umidade
+superficial. Antes da aplicação da pintura betuminosa, a superfície deve ser perfeitamente limpa,
+mediante emprego de processos e equipamentos adequados.
+
+6 – CONTROLE
+6.1 Controle dos insumos
+Os materiais utilizados na execução da sub-base ou base devem ser rotineiramente examinados
+mediante a execução dos seguintes procedimentos:
+6.1.1 Ensaios de granulometria e de equivalente de areia do material espalhado na pista
+pelos métodos DNER-ME 054/97 e DNER-ME 080/94, em locais determinados aleatoriamente. Deve ser
+coletada uma amostra por camada, para cada 300 m de pista ou por jornada diária de 8 horas de
+trabalho. A frequência destes ensaios pode ser reduzida para uma amostra por segmento de 1000 m de
+extensão, no caso do emprego de materiais homogêneos, a critério da Fiscalização. Na usina de solos
+deve ser coletado o mesmo número de amostras, na saída do misturador.
+6.1.2 Ensaios de compactação pelo método DNER-ME 164/2013, com energia indicada
+no projeto, adotando-se no mínimo a do Proctor Modificado, com material coletado na pista em locais
+definidos aleatoriamente. Deve ser coletada uma amostra por camada, para cada 300 m de pista ou por
+jornada diária de trabalho. A frequência destes ensaios pode ser reduzida para uma amostra por
+segmento de 1000 m de extensão, no caso do emprego de materiais homogêneos, a critério da
+Fiscalização. Na usina de solos, deve ser coletado o mesmo número de amostras, na saída do
+misturador.
+6.1.3 A energia de compactação de projeto pode ser alterada quanto ao número de
+golpes, de modo a se atingir o máximo da densificação, determinada em trechos experimentais, em
+condições reais de trabalho no campo.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+AGO/2018
+
+FOLHA
+
+10 de 14
+
+6.1.4 Ensaios de Índice Suporte California - ISC e expansão pelo método DNER-ME
+049/94, na energia de compactação indicada no projeto para o material coletado na pista, em locais
+definidos aleatoriamente. Deve ser coletada uma amostra por camada, para cada 300 m de pista, ou por
+camada por jornada diária de trabalho. A frequência destes ensaios pode ser reduzida para uma amostra
+por segmento de 1000 m de extensão no caso do emprego de materiais homogêneos, a critério da
+Fiscalização. Na usina de solos, deve ser coletado o mesmo número de amostras, na saída do
+misturador.
+6.1.5 A frequência indicada para a execução de ensaios é a mínima aceitável, devendo
+ser compatibilizada com o Plano de Amostragem (vide subseção 6.4).
+6.1.6 O número mínimo de ensaios ou determinações por camada e por segmento (área
+inferior a 4000 m²) é de 5.
+6.2 Controle da execução
+O controle da execução (produção) da sub-base ou base deve ser exercido através de coleta de
+amostras, ensaios e determinações feitos de maneira aleatória, de acordo com o Plano de Amostragem
+(vide subseção 6.4). Devem ser efetuadas as seguintes determinações e ensaios:
+6.2.1 Ensaio de umidade higroscópica do material, imediatamente antes da
+compactação, por camada, para cada 100m de pista a ser compactada, em locais aleatórios (métodos
+DNER-ME 052/94 ou DNER-ME 088/94). A tolerância admitida para a umidade higroscópica é de ± 1,0%
+em relação à umidade ótima.
+6.2.2 Ensaio de massa específica aparente seca “in situ” para cada 100 m de pista, por
+camada, determinada pelos métodos DNER-ME 092/94 ou DNER-ME 036/95, em locais definidos
+aleatoriamente. Para pistas de extensão limitada, com área de no máximo 4.000 m2 , devem ser feitas,
+pelo menos, 5 determinações por camada para o cálculo do grau de compactação - GC.
+6.2.3 Os cálculos de grau de compactação devem ser realizados utilizando-se os valores
+da massa específica aparente seca máxima obtida no laboratório e da massa específica aparente seca
+“in situ” obtida na pista. Com vistas à consideração das partículas com diâmetro superior a ¾”, para
+determinação da massa específica aparente seca máxima obtida no laboratório, deve ser feita a
+correção conforme a seguinte fórmula:
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+FOLHA
+
+AGO/2018
+
+11 de 14
+
+Onde:
+D – densidade aparente da amostra total (seca);
+Df – densidade aparente da amostra fina seca com material de diâmetro menor que ¾ “;
+Dg – densidade real dos grãos da amostra com diâmetro maior que ¾”, determinada segundo o método
+DNER-ME 195/97;
+Pf – porcentagem da amostra total de material com diâmetro menor que ¾”;
+Pg - porcentagem da amostra total de material com diâmetro maior que ¾”.
+Não devem ser aceitos valores de grau de compactação inferiores a 100 % em relação à massa
+específica aparente seca máxima obtida no laboratório.
+6.3 Verificação do produto
+A verificação final da qualidade das camadas de subbase ou base (produto) deve ser efetuada
+através das determinações a seguir estabelecidas para o controle geométrico, executadas de acordo
+com o Plano de Amostragem (vide subseção 6.4) previamente aprovado pela Fiscalização.
+Após a execução da sub-base ou base, devem ser procedidos a relocação e o nivelamento do
+eixo e bordos, permitidas as seguintes tolerâncias:
+a)
+
+± 10 cm, quanto à largura da plataforma;
+
+b)
+
+até 20%, em excesso, para a flecha de abaulamento, não se tolerando falta;
+
+c)
+
+± 10%, quanto à espessura de projeto da camada.
+6.4 Plano de Amostragem – Controle Tecnológico
+O número e a frequência de determinações correspondentes aos diversos ensaios para o
+
+controle tecnológico dos insumos, da execução e do produto devem ser estabelecidos segundo um
+Plano de Amostragem aprovado pela Fiscalização, elaborado de acordo com os preceitos da Norma
+DNER-PRO 277/97.
+6.5 Condições de conformidade e não-conformidade
+Todos os ensaios de controle e determinações relativos aos insumos, à execução e ao produto,
+realizados de acordo com o Plano de Amostragem citado em 6.4, devem cumprir as Condições Gerais e
+Específicas das seções 4 e 5 desta Norma, e estar de acordo com os seguintes critérios:
+a)
+
+Quando especificado um valor mínimo a ser atingido, devem ser verificadas as seguintes
+
+condições:
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+FOLHA
+
+AGO/2018
+
+12 de 14
+
+- ks < valor mínimo especificado ⇒ Nãoconformidade;
+- ks ≥ valor mínimo especificado ⇒ Conformidade.
+Sendo:
+
+Onde:
+Xi - valores individuais.
+- média da amostra.
+s - desvio padrão da amostra.
+k - coeficiente tabelado em função do número de determinações.
+n - número de determinações.
+b)
+
+Quando especificado um valor máximo a ser atingido, devem ser verificadas as seguintes
+
+condições:
++ ks > valor máximo especificado ⇒ Não-conformidade;
++ ks ≤ valor máximo especificado ⇒ Conformidade.
+c)
+
+Quando especificada uma faixa de valores mínimos e máximos, devem ser verificadas as
+
+seguintes condições:
+- ks < valor mínimo especificado ou
+
++ ks > valor máximo de projeto ⇒ Não - conformidade;
+
+- ks ≥ valor mínimo especificado ou
+
++ ks ≤ valor máximo de projeto ⇒ Conformidade.
+
+Os resultados do controle estatístico devem ser registrados em relatórios periódicos de
+acompanhamento, de acordo com a Norma DNIT 011/2004-PRO, a qual estabelece que sejam tomadas
+providências para tratamento das “Não-Conformidades” dos Insumos, da Execução e do Produto.
+Os serviços só devem ser aceitos se atenderem às prescrições desta Norma.
+Todo detalhe incorreto ou mal executado deve ser corrigido, complementado ou refeito.
+Qualquer serviço só deve ser aceito se as correções executadas colocarem-no em conformidade
+com o disposto nesta Norma; caso contrário deve ser rejeitado.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+AGO/2018
+
+FOLHA
+
+13 de 14
+
+7 – MANEJO AMBIENTAL
+7.1
+
+Para execução de bases ou sub-bases de brita graduada são necessários trabalhos
+
+envolvendo a utilização de agregados, além da instalação de britagem.
+7.2
+
+Na exploração das ocorrências de materiais:
+7.2.1
+
+Quando utilizado material pétreo, os seguintes cuidados devem ser observados
+
+na exploração das ocorrências de materiais:
+a)
+
+a brita somente é aceita após apresentação da licença ambiental de operação da pedreira, cuja
+
+cópia da licença deve ser arquivada junto ao Livro de Ocorrências da obra;
+b)
+
+deve ser apresentada a documentação atestando a regularidade das instalações (pedreira e
+
+britagem), assim como sua operação junto ao órgão ambiental competente, caso estes materiais sejam
+fornecidos por terceiros;
+c)
+
+evitar a localização da pedreira e das instalações de britagem em área de preservação
+
+ambiental;
+d)
+
+planejar adequadamente a exploração da pedreira de modo a minimizar os danos inevitáveis
+
+durante a exploração e possibilitar a recuperação ambiental, após a retirada de todos os materiais e
+equipamentos;
+e)
+
+impedir queimadas como forma de desmatamento, se necessário a supressão, esta deve ser
+
+licenciada;
+f)
+
+construir junto às instalações de britagem, bacias de sedimentação para retenção do pó de
+
+pedra, eventualmente produzido em excesso ou por lavagem da brita, evitando seu carreamento para
+cursos d’água;
+7.2.2
+
+Em função destes agentes, devem ser obedecidos os seguintes princípios:
+
+a)
+
+Quanto à operação
+
+a.1)
+
+Os cuidados, para a preservação ambiental, se referem à disciplina do tráfego e ao
+
+estacionamento dos equipamentos.
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+ESPECIFICAÇÃO DE SERVIÇO
+Pavimentação – Brita Graduada
+a.2)
+
+CÓDIGO
+
+PAV - 005/2018
+EMISSÃO
+
+AGO/2018
+
+FOLHA
+
+14 de 14
+
+Deve ser proibido o tráfego desordenado dos equipamentos fora do corpo estradal, para evitar
+
+danos à vegetação e interferências à drenagem natural.
+a.3)
+
+As áreas destinadas ao estacionamento e aos serviços de manutenção dos equipamentos
+
+devem ser localizadas de forma que resíduos de lubrificantes e/ou combustíveis não sejam levados,
+contaminando o solo e os cursos d’água.
+
+8 – MEDIÇÃO E PAGAMENTO
+Os serviços de Brita Graduada de Pavimentos serão medidos e pagos de acordo com os
+"PROCEDIMENTOS PARA MEDIÇÃO E PAGAMENTO DE OBRAS RODOVIÁRIAS".
+
+Permitida a reprodução, parcial ou total, desde que citada a fonte (AGETOP-GO), mantendo o texto original e não acrescentando qualquer tipo de propaganda comercial.
+
+

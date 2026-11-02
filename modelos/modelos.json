@@ -1,0 +1,44 @@
+{
+ "_comentario": "Modelos de peça técnica da GEREST. 'tipo_sei' é o tipo de documento escolhido no SEI ao criar o rascunho. As análises técnicas são criadas como 'Análise' (o SEI de Goiânia não tem 'Análise Técnica') e o robô completa o 'Nome na Árvore' em Consultar/Alterar Documento com 'nome_arvore' ({numero} = número da GEREST ou XX/202X). 'arquivo' é o texto do modelo, nesta pasta; os textos editados por você não são substituídos na reinstalação.",
+ "modelos": [
+  {
+   "id": "at_correcoes",
+   "nome": "Análise técnica · retorno para correções",
+   "botao": "🔁 Análise técnica (correções)",
+   "tipo_sei": "Análise",
+   "arquivo": "analise_tecnica_correcoes.txt",
+   "nome_arvore": "Técnica {numero}",
+   "numerada": true
+  },
+  {
+   "id": "at_aprovacao",
+   "nome": "Análise técnica · aprovação",
+   "botao": "✅ Análise técnica (aprovação)",
+   "tipo_sei": "Análise",
+   "arquivo": "analise_tecnica_aprovacao.txt",
+   "nome_arvore": "Técnica {numero}",
+   "numerada": true
+  },
+  {
+   "id": "termo",
+   "nome": "Termo de aprovação de projeto",
+   "botao": "📜 Termo de aprovação",
+   "tipo_sei": "Termo de Aprovação",
+   "arquivo": "termo_de_aprovacao.txt"
+  },
+  {
+   "id": "desp_mov",
+   "nome": "Despacho · movimentação",
+   "botao": "📤 Despacho de movimentação",
+   "tipo_sei": "Despacho",
+   "arquivo": "despacho_movimentacao.txt"
+  },
+  {
+   "id": "desp_corr",
+   "nome": "Despacho · encaminhamento de correções",
+   "botao": "📨 Despacho de correções",
+   "tipo_sei": "Despacho",
+   "arquivo": "despacho_correcoes.txt"
+  }
+ ]
+}

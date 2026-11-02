@@ -1,0 +1,1958 @@
+#!/usr/bin/env python3
+# Autoria: Gustavo de Lemos Nunes — SEINFRA/GEREST, Prefeitura de Goiânia.
+"""
+sei_resumo.py - Textos do robô do Telegram sobre a caixa do SEI (formato HTML do Telegram).
+
+  cartao_processo(n)     cartão curto de um processo, para leitura rápida
+  resumo_mensagens(n)    todas as colunas da planilha, agrupadas (botão "Completo")
+  caixa_mensagens(f)     painel e lista da caixa, com atalhos /p_<número> clicáveis
+  novidades_mensagens()  o que entrou, mudou e saiu na última coleta
+
+Lê só os arquivos já coletados (caixa/, estado/). Não abre o SEI nem o Chrome.
+
+Terminal (sem formatação):
+  python sei_resumo.py 25180000039803            cartão
+  python sei_resumo.py --completo 25180000039803 todas as colunas
+  python sei_resumo.py --caixa [filtro]          painel e lista
+"""
+import calendar
+import html
+import json
+import re
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+BASE = Path.home() / "sei_coleta"
+CAIXA = BASE / "caixa"
+LIMITE_TELEGRAM = 3800          # por mensagem (o Telegram aceita até 4096; o robô corta em 3900)
+UMA_MENSAGEM_POR_COLUNA = False # True = no "Completo", uma mensagem para cada coluna
+MOSTRAR_VAZIAS = False          # True = manda também as colunas vazias ("Coluna: —")
+DIAS_NOVO, DIAS_RECEM = 7, 3    # os mesmos critérios da planilha
+LIDOS = ("pdf_processo", "html", "pdf")
+TAM_PEDIDO = 280                # caracteres do pedido e da provável resposta no cartão
+TAM_PENDENCIA = 150             # caracteres de cada pendência no cartão
+
+# Mesma ordem da aba Caixa. Se o sei_planilha.py puder ser lido, a ordem vem de lá.
+COLUNAS = ["Processo", "Situação", "Andamento", "Classificação", "Prioridade", "Origem", "Autuação",
+           "Dias de tramitação", "Chegada na unidade", "Dias na unidade", "Tempo na unidade",
+           "Enviado por (unidade)", "Enviado por (usuário)", "Atribuído a", "Atribuído por",
+           "Atribuído desde", "Dias atribuído", "Histórico de atribuição", "Pedido", "Sugestão de resposta",
+           "Fundamentação", "Competência", "Pendências", "Confiança", "Documentos", "Observações", "Palavras-chave", "Situação na GEREST"]
+
+
+def colunas_da_planilha():
+    """Lê a lista COLUNAS do sei_planilha.py sem importá-lo (não precisa do openpyxl)."""
+    try:
+        fonte = (BASE / "sei_planilha.py").read_text(encoding="utf-8")
+        bloco = re.search(r"^COLUNAS = \[(.*?)\]\s*$", fonte, re.S | re.M).group(1)
+        nomes = re.findall(r'\(\s*"([^"]+)"\s*,\s*\d+\s*\)', bloco)
+        return nomes or COLUNAS
+    except Exception:
+        return COLUNAS
+
+
+# ------------------------------------------------------------ utilidades
+def so_digitos(texto):
+    return re.sub(r"\D", "", texto or "")
+
+
+def formatar_numero(texto):
+    d = so_digitos(texto)
+    if len(d) == 14:
+        return f"{d[:2]}.{d[2:4]}.{d[4:13]}-{d[13]}"
+    if len(d) == 13:                      # segundo grupo com um dígito: 23.6.000004557-1
+        return f"{d[:2]}.{d[2]}.{d[3:12]}-{d[12]}"
+    return (texto or "").strip()
+
+
+def ler_json(arq):
+    try:
+        return json.loads(arq.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def achar_pasta(numero):
+    """Pasta mais recente do processo, comparando só os dígitos do número."""
+    alvo = so_digitos(numero)
+    if not alvo or not CAIXA.exists():
+        return None
+    for dia in sorted(CAIXA.glob("????-??-??"), reverse=True):
+        for pasta in dia.iterdir():
+            if pasta.is_dir() and so_digitos(pasta.name) == alvo and (pasta / "dados.json").exists():
+                return pasta
+    return None
+
+
+def analise_de(pasta, reg):
+    """analise.json do dia; se o processo não teve andamento, a análise mais recente anterior."""
+    if (pasta / "analise.json").exists():
+        return ler_json(pasta / "analise.json"), ""
+    if (pasta / "analise_anterior.json").exists():          # há novidades ainda não incorporadas à análise
+        a = ler_json(pasta / "analise_anterior.json")
+        if a:
+            a["_anterior"] = True
+            return a, "análise anterior (há novidades a analisar)"
+    if not reg.get("houve_andamento", True):
+        for anterior in sorted((p for p in CAIXA.iterdir() if p.is_dir() and p.name < pasta.parent.name),
+                               reverse=True):
+            arq = anterior / pasta.name / "analise.json"
+            if arq.exists():
+                return ler_json(arq), f"análise de {anterior.name}"
+    return {}, "sem análise"
+
+
+def data(texto, formato):
+    try:
+        return datetime.strptime(texto, formato) if texto else None
+    except ValueError:
+        return None
+
+
+def data_flex(texto):
+    m = re.match(r"(\d{2}/\d{2}/\d{4})(?:\s+(\d{2}:\d{2}))?", texto or "")
+    if not m:
+        return None
+    return data(f"{m[1]} {m[2] or '00:00'}", "%d/%m/%Y %H:%M")
+
+
+def fmt_data(texto_original, dt):
+    """Data como no SEI: com hora só se a hora existir no original."""
+    if not dt:
+        return ""
+    return dt.strftime("%d/%m/%Y %H:%M") if re.search(r"\d{2}:\d{2}", texto_original or "") else dt.strftime("%d/%m/%Y")
+
+
+def dias_ate_hoje(dt):
+    return (date.today() - dt.date()).days if dt else None
+
+
+def tempo_extenso(inicio, fim):
+    """'1 ano, 2 meses e 5 dias' entre duas datas (igual à planilha)."""
+    if not inicio or not fim:
+        return ""
+    a, b = inicio.date(), fim.date()
+    meses = (b.year - a.year) * 12 + b.month - a.month - (1 if b.day < a.day else 0)
+    ref_ano, ref_mes = a.year + (a.month - 1 + meses) // 12, (a.month - 1 + meses) % 12 + 1
+    dias = (b - date(ref_ano, ref_mes, min(a.day, calendar.monthrange(ref_ano, ref_mes)[1]))).days
+    anos, meses = divmod(meses, 12)
+    partes = [f"{anos} ano{'s' if anos != 1 else ''}"] if anos else []
+    partes += [f"{meses} {'mês' if meses == 1 else 'meses'}"] if meses else []
+    partes += [f"{dias} dia{'s' if dias != 1 else ''}"] if dias or not partes else []
+    return partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " e " + partes[-1]
+
+
+def texto(v):
+    if isinstance(v, list):
+        return "\n".join(f"• {str(x).strip().rstrip(';').strip()}" for x in v if str(x).strip())
+    return "" if v is None else str(v).strip()
+
+
+def com_nome(sigla, nome):
+    return f"{sigla} — {nome}" if sigla and nome else (sigla or nome or "")
+
+
+def descrever_documentos(docs):
+    lidos = [d for d in docs if d.get("tipo") in LIDOS]
+    outros = [d for d in docs if d.get("tipo") not in LIDOS]
+    txt = f"{len(docs)} documentos: {len(lidos)} lidos"
+    if outros:
+        txt += f"; {len(outros)} não lidos:\n" + "\n".join(
+            f"• {d.get('nome', '')} — {d.get('motivo') or d.get('tipo', '')}" for d in outros)
+    return txt
+
+
+# ------------------------------------------------------------ colunas
+def chaves_da_pasta(pasta, a):
+    """Palavras-chave (sei_busca.py); se der erro, só as do analise.json."""
+    try:
+        sys.path.insert(0, str(BASE))
+        import sei_busca
+        return sei_busca.palavras_chave(pasta, a)
+    except Exception:
+        return list(a.get("palavras_chave", []) or [])
+
+
+INTERNO = re.compile(r"^(despacho|nota\s+t[ée]cnica|parecer|of[íi]cio|memorando|informa[çc][ãa]o|relat[óo]rio|"
+                     r"termo|requisi|solicita|comunica|minuta|certid|declara|ata\b|portaria|decis|"
+                     r"encaminhamento|nota\b|e-?mail|mem\b|circular|justificativa|manifesta|"
+                     r"an[áa]lise\s+t[ée]cnica|an[áa]lise\s+de\s+projeto|informe\b)", re.I)
+PREFIXO_SITUACAO = re.compile(
+    r"^\s*(?:Ainda não foi produzido nada pela GEREST[^.]*\.|"
+    r"(?:A GEREST já (?:tem|assinou)|Existe minuta)[\s\S]*?\.(?=\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]))\s*")
+
+
+def tipo_documento(nome):
+    """'Despacho 564 (11680355)' -> 'Despacho'; 'Nota Técnica 7 (…)' -> 'Nota Técnica'."""
+    m = re.match(r"\s*([^\d(]+)", nome or "")
+    return (m.group(1).strip(" -–") if m else "") or "Documento"
+
+
+def atende_de(a):
+    """'sim' / 'em parte' / 'não' / '' a partir do documento_gerest ou da frase antiga da análise."""
+    dg = (a or {}).get("documento_gerest") or {}
+    v = (dg.get("atende") or "").lower()
+    if not v:
+        m = re.search(r"—\s*(atende em parte|não atende|atende)", (a or {}).get("provavel_resposta", "") or "")
+        v = {"atende em parte": "em parte", "não atende": "não", "atende": "sim"}.get(m.group(1), "") if m else ""
+    if v.startswith("sim"):
+        return "sim"
+    if "parte" in v:
+        return "em parte"
+    if v.startswith("n") and "avali" not in v:
+        return "não"
+    return ""
+
+
+def sugestao_de_resposta(a):
+    """A provável resposta sem a frase sobre a situação na GEREST (que tem seção própria)."""
+    t = texto((a or {}).get("provavel_resposta"))
+    sem = PREFIXO_SITUACAO.sub("", t, count=1).strip()
+    return sem or t
+
+
+def situacao_gerest(reg, a):
+    """Seção "Situação na GEREST": o documento principal da passagem atual (despacho, nota…),
+    se está em construção (sem assinatura) ou pronto (assinado), anexos incluídos e se atende.
+    Devolve dict com linhas (HTML) e resumo (texto simples) ou None se não há informação."""
+    prod = reg.get("producao_unidade")
+    dg = (a or {}).get("documento_gerest") or {}
+    atende, obs = atende_de(a), dg.get("observacao", "")
+    linhas, resumo, principal_assinado = [], "", False
+    if prod is None:
+        if not dg:
+            return None
+        resumo = " · ".join(x for x in (dg.get("situacao", ""), dg.get("documento", "")) if x)
+        linhas.append(f"📄 {h(resumo)}")
+    else:
+        validos = [x for x in prod.get("atual", []) if not x.get("cancelado")]
+        internos = [x for x in validos if INTERNO.match(x["nome"].strip())]
+        anexos = [x for x in validos if x not in internos]
+        if not validos:
+            resumo = "Nada produzido nesta passagem"
+            linhas.append("⬜ <b>Nada produzido</b> pela GEREST nesta passagem")
+            atende = ""
+        elif internos:
+            d = internos[-1]
+            tipo = tipo_documento(d["nome"])
+            nome = re.sub(r"\s+", " ", d["nome"])
+            principal_assinado = bool(d["assinado"])
+            if d["assinado"]:
+                quando = re.search(r"em (\d{2}/\d{2})", d["situacao"])
+                por = re.search(r"por (.+)$", d["situacao"])
+                enviado = not reg.get("em_caixa", True)
+                estado = "pronto, assinado e enviado" if enviado else "pronto e assinado"
+                linhas.append(f"✍️ <b>{h(tipo)} {estado}</b>")
+                linhas.append(f"      {h(nome)}" + (f" · {quando.group(1)}" if quando else "")
+                              + (f" · {h(nome_curto(por.group(1)))}" if por else ""))
+                resumo = f"{tipo} {estado}: {nome}"
+            else:
+                sem_texto = "não disponível" in d["situacao"]
+                linhas.append(f"📝 <b>{h(tipo)} em construção</b> · sem assinatura")
+                linhas.append(f"      {h(nome)}" + (f" · {h(d['data'][:5])}" if d.get("data") else "")
+                              + (" · <i>texto não veio na coleta: conferir no SEI</i>" if sem_texto else ""))
+                resumo = f"{tipo} em construção (sem assinatura): {nome}"
+            outros = internos[:-1]
+            if outros:
+                nomes = ", ".join(f"{tipo_documento(x['nome'])} {'✍️' if x['assinado'] else '📝'}"
+                                  for x in reversed(outros[-3:]))
+                linhas.append(f"➕ Também nesta passagem: {h(nomes)}" + (f" e mais {len(outros) - 3}" if len(outros) > 3 else ""))
+        else:
+            resumo = f"Só anexos incluídos ({len(anexos)})"
+            linhas.append(f"📎 <b>Só anexos incluídos</b> pela GEREST ({len(anexos)}), sem despacho ou nota")
+        if anexos and internos:
+            linhas.append(f"📎 {len(anexos)} anexo(s) incluído(s) pela GEREST")
+    if atende:
+        icone = {"sim": "✅", "em parte": "⚠️", "não": "❌"}[atende]
+        rot = {"sim": "Atende ao pedido", "em parte": "Atende em parte", "não": "Não atende ao pedido"}[atende]
+        linhas.append(f"{icone} <b>{rot}</b>" + (f": {h(curto(obs, 150))}" if obs and atende != "sim" else ""))
+        resumo += f" · {rot.lower()}"
+        if atende == "sim" and principal_assinado and reg.get("em_caixa", True):
+            linhas.append("➡️ Falta só encaminhar ou concluir")
+        elif atende == "sim" and not principal_assinado and prod and reg.get("em_caixa", True):
+            linhas.append("➡️ Falta assinar e encaminhar")
+    return {"linhas": linhas, "resumo": resumo}
+
+
+def producao_gerest(reg, a, curta=False):
+    """O que a GEREST já produziu nesta passagem: pelo histórico e pelo texto (coleta) e,
+    se houver análise, se atende ao pedido. Texto vazio = coleta antiga sem essa informação."""
+    prod = reg.get("producao_unidade")
+    dg = (a or {}).get("documento_gerest") or {}
+    atende = dg.get("atende", "")
+    atende = "" if not atende or "avali" in atende.lower() else f"atende {atende}" if atende in ("em parte",) \
+        else ("atende" if atende.lower().startswith("sim") else "não atende" if atende.lower().startswith("n") else atende)
+    if prod is None:
+        if not dg:
+            return ""
+        partes = [dg.get("situacao", ""), dg.get("documento", ""), atende]
+        return " · ".join(x for x in partes if x)
+    validos = [x for x in prod.get("atual", []) if not x.get("cancelado")]
+    if not validos:
+        return "nada produzido nesta passagem"
+    ult = validos[-1]
+    sit = "assinado" if ult["assinado"] else "minuta SEM ASSINATURA"
+    nome = re.sub(r"\s+", " ", ult["nome"])
+    if curta:
+        extra = f" (+{len(validos) - 1})" if len(validos) > 1 else ""
+        return " · ".join(x for x in (sit, nome + extra, atende) if x)
+    linhas = [f"{x['nome']}{', de ' + x['data'] if x.get('data') else ''}: {x['situacao']}" for x in validos]
+    if atende:
+        linhas.append(f"Análise: {atende}" + (f" — {dg['observacao']}" if dg.get("observacao") else ""))
+    return "\n".join(linhas)
+
+
+def valores_das_colunas(reg, a, origem_analise, chaves=None):
+    """Os mesmos valores da aba Caixa, já calculados para hoje (sem fórmulas)."""
+    atr = reg.get("atribuicao", {}) or {}
+    autuacao = data_flex(reg.get("data_autuacao"))
+    chegada = data_flex(reg.get("data_chegada"))
+    atrib_desde = data_flex(atr.get("atribuido_desde"))
+    d_tram, d_unid, d_atr = dias_ate_hoje(autuacao), dias_ate_hoje(chegada), dias_ate_hoje(atrib_desde)
+    if d_tram is not None and d_tram <= DIAS_NOVO:
+        situacao = f"Novo (autuado há {d_tram} dia(s))"
+    elif d_unid is None:
+        situacao = "Na unidade"
+    elif d_unid <= DIAS_RECEM:
+        situacao = f"Recém-chegado (há {d_unid} dia(s))"
+    else:
+        situacao = f"Há {d_unid} dias na unidade"
+    if not reg.get("em_caixa", True):
+        s = reg.get("saida") or {}
+        situacao = f"Saiu da unidade: {s.get('acao', '')} por {s.get('usuario_nome') or s.get('usuario', '')} " \
+                   f"em {s.get('data', '')}".strip()
+    ref, pedido = texto(a.get("documento_pedido")), texto(a.get("pedido"))
+    return {
+        "Processo": reg.get("numero", ""),
+        "Situação": situacao,
+        "Andamento": reg.get("andamento_status", ""),
+        "Classificação": texto(a.get("classificacao")),
+        "Prioridade": texto(a.get("prioridade")),
+        "Origem": "\n".join(x for x in (reg.get("origem_orgao", ""),
+                                        com_nome(reg.get("origem_unidade", ""), reg.get("origem_unidade_nome", "")))
+                            if x),
+        "Autuação": autuacao.strftime("%d/%m/%Y") if autuacao else "",
+        "Dias de tramitação": "" if d_tram is None else str(d_tram),
+        "Chegada na unidade": fmt_data(reg.get("data_chegada"), chegada),
+        "Dias na unidade": "" if d_unid is None else str(d_unid),
+        "Tempo na unidade": tempo_extenso(chegada, datetime.now()),
+        "Enviado por (unidade)": com_nome(reg.get("remetente_unidade", ""), reg.get("remetente_unidade_nome", "")),
+        "Enviado por (usuário)": (f"{reg['remetente_nome']} ({reg.get('remetente_usuario', '')})"
+                                  if reg.get("remetente_nome") else reg.get("remetente_usuario", "")),
+        "Atribuído a": atr.get("atribuido_a") or atr.get("situacao", "") or reg.get("atribuido_a", ""),
+        "Atribuído por": atr.get("atribuido_por", ""),
+        "Atribuído desde": fmt_data(atr.get("atribuido_desde"), atrib_desde),
+        "Dias atribuído": "" if d_atr is None else str(d_atr),
+        "Histórico de atribuição": "\n".join(x for x in (
+            atr.get("situacao", "") if atr.get("atribuido_a") else "", atr.get("historico", "")) if x),
+        "Pedido": f"{ref}: {pedido}" if ref and pedido else (ref or pedido),
+        "Sugestão de resposta": sugestao_de_resposta(a),
+        "Fundamentação": texto(a.get("fundamentacao")),
+        "Competência": texto(a.get("competencia")),
+        "Pendências": texto(a.get("pendencias")),
+        "Confiança": texto(a.get("confianca")),
+        "Documentos": descrever_documentos(reg.get("documentos", [])),
+        "Observações": " ".join(x for x in (
+            "Gerado na unidade." if reg.get("coluna") == "Gerados" else "",
+            f"Atribuído a {reg['atribuido_a']}." if reg.get("atribuido_a") else "",
+            reg.get("observacao", ""), reg.get("obs_datas", ""), origem_analise) if x),
+        "Palavras-chave": ", ".join(chaves if chaves is not None else (a.get("palavras_chave") or [])),
+        "Situação na GEREST": (situacao_gerest(reg, a) or {}).get("resumo", ""),
+        "Competência da GEREST": ("Não — encaminhar a " + fora_da_competencia(a)) if fora_da_competencia(a) else
+                                 ("Sim" if a and str(a.get("competencia_gerest", "")).lower().startswith("s") else
+                                  ("Em parte" if a and "parte" in str(a.get("competencia_gerest", "")).lower() else "")),
+    }
+
+
+# ------------------------------------------------------------ visual
+ICONE_PRIORIDADE = {"alta": "🔴", "média": "🟡", "media": "🟡", "baixa": "🟢"}   # só nos totais do painel
+ICONE_FORA = "↪️"                # cabeçalho/linha: só processo que a análise julga fora da competência da GEREST
+
+
+def icone_fora(fora):
+    return f"{ICONE_FORA} " if fora else ""
+ORDEM_PRIORIDADE = {"alta": 0, "média": 1, "media": 1, "baixa": 2}
+CLASSIFICACAO = {   # nome curto e ícone de cada classificação do CLAUDE.md
+    "análise/aprovação de projeto": ("📐", "Análise de projeto"),
+    "planilha orçamentária / composição de custos": ("📊", "Planilha"),   # análises antigas (saiu da lista na 10.10.8)
+    "aditivo / reprogramação contratual": ("📑", "Aditivo / reprogramação"),
+    "elaboração de estudo, projeto ou termo de referência": ("🧩", "Elaboração de projeto / TR"),
+    "diligência de órgão de controle": ("🏛️", "Diligência de controle"),
+    "vistoria / laudo técnico": ("🔍", "Vistoria / laudo"),
+    "manifestação técnica / informação": ("🗒️", "Manifestação técnica"),
+    "não é competência da unidade (encaminhar)": ("↪️", "Encaminhar"),
+    "ciência / arquivamento": ("📁", "Ciência / arquivamento"),
+    "outros": ("▫️", "Outros"),
+}
+
+
+def h(t):
+    """Escapa texto para o modo HTML do Telegram."""
+    return html.escape(str(t or ""), quote=False)
+
+
+def prioridade_de(a):
+    return (texto(a.get("prioridade")).split(" ")[0].lower()) if a else ""
+
+
+def classificacao_curta(c):
+    icone, curto = CLASSIFICACAO.get((c or "").strip().lower(), ("▫️", (c or "").strip()))
+    return icone, curto
+
+
+def nome_curto(nome):
+    """'Gabriel de Sousa Meira (m1617192)' -> 'Gabriel Meira'."""
+    nome = re.sub(r"\s*\(.*?\)\s*", " ", nome or "").strip()
+    partes = [p for p in nome.split() if p.lower() not in ("de", "da", "do", "dos", "das", "e")]
+    if len(partes) <= 2:
+        return " ".join(partes) or (nome or "")
+    return f"{partes[0]} {partes[-1]}"
+
+
+def curto(t, n):
+    """Corta no fim de uma frase até n caracteres; se não der, numa palavra, com '…'."""
+    t = re.sub(r"\s+", " ", str(t or "")).strip()
+    if len(t) <= n:
+        return t
+    corte = max(t.rfind(". ", 0, n), t.rfind("; ", 0, n))
+    if corte > n * 0.5:
+        return t[:corte + 1].strip()
+    return t[:n].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def atalho(numero):
+    """Comando clicável no Telegram: /p_25180000039803 abre o cartão do processo."""
+    return f"/p_{so_digitos(numero)}"
+
+
+def atribuido(v):
+    a = v.get("Atribuído a", "")
+    return "" if not a or "sem atribu" in a.lower() else nome_curto(a)
+
+
+def situacao_curta(v, reg):
+    if not reg.get("em_caixa", True):
+        return "🚪 " + v["Situação"]
+    d = v["Dias na unidade"]
+    chegada = (v["Chegada na unidade"] or "")[:5]
+    if v["Situação"].startswith("Novo"):
+        return f"🆕 Novo · chegou {chegada}" if chegada else "🆕 Novo"
+    if v["Situação"].startswith("Recém"):
+        return f"📬 Chegou há {d} dia{'s' if d != '1' else ''} ({chegada})"
+    if d:
+        return f"⏳ {d} dias na unidade · desde {chegada}"
+    return "📥 Na unidade"
+
+
+def estado_do_processo(numero):
+    arq = BASE / "estado" / (re.sub(r"[^\w\-]+", "_", formatar_numero(numero), flags=re.UNICODE).strip("_")[:80]
+                             + ".json")
+    return ler_json(arq) if arq.exists() else {}
+
+
+def carregar(numero):
+    """Última coleta do processo; se o estado/ diz que ele saiu, a saída prevalece."""
+    pasta = achar_pasta(numero)
+    if not pasta:
+        return None, {}, {}, ""
+    reg = ler_json(pasta / "dados.json")
+    e = estado_do_processo(reg.get("numero", numero))
+    if e.get("em_caixa") is False:
+        reg["em_caixa"] = False
+        reg["saida"] = e.get("saida") or reg.get("saida")
+    a, origem = analise_de(pasta, reg)
+    return pasta, reg, a, origem
+
+
+def saiu_da_unidade(reg):
+    return not reg.get("em_caixa", True)
+
+
+def saida_corrigida(s):
+    """Saídas gravadas antes de 2026-10-09.4: um número solto (6 a 9 dígitos) sem nome não era documento da
+    árvore do processo (vinha de bloco, de outro processo ou de outra unidade). Vira "sem documento oficial"."""
+    if s and re.fullmatch(r"\d{6,9}", (s.get("documento") or "").strip()):
+        s = {**s, "documento": "", "documento_data": "", "sem_documento": True,
+             "motivo": "saída sem documento oficial da GEREST (tramitado sem despacho da unidade)"}
+    return s
+
+
+def linhas_da_saida(s, tam_motivo=280):
+    """Bloco 🚪 do cartão: como, para onde, quando, quem, documento e motivo."""
+    if not s:
+        return ["🚪 <b>Saiu da unidade</b>"]
+    s = saida_corrigida(s)
+    como = s.get("como") or s.get("acao", "") or "Saiu"
+    destino = s.get("destino", "")
+    quem = nome_curto(s.get("usuario_nome") or s.get("usuario") or "")
+    linhas = [f"🚪 <b>{h(como)}</b>" + (f" para <b>{h(destino)}</b>" if destino else "")]
+    linhas.append(" · ".join(x for x in (f"🗓️ {h(s.get('data', ''))}" if s.get("data") else "",
+                                         f"👤 {h(quem)}" if quem else "") if x) or "🗓️ data não identificada")
+    if s.get("documento"):
+        linhas.append(f"📄 {h(s['documento'])}" + (f" · {h(s['documento_data'])}" if s.get("documento_data") else ""))
+    if s.get("sem_documento"):
+        linhas.append("⚠️ <i>Saída sem documento oficial da GEREST (tramitado sem despacho da unidade)</i>")
+    elif s.get("motivo"):
+        linhas.append(f"💬 <i>{h(curto(s['motivo'], tam_motivo))}</i>")
+    for d in (s.get("depois_da_saida") or [])[:3]:
+        linhas.append(f"📎 Já na {h(sigla(s.get('destino', '')))}: {h(d)} <i>(não é o motivo da saída)</i>")
+    if s.get("justificada") is False:
+        linhas.append("⚠️ Não consegui consultar a saída; tento de novo na próxima varredura.")
+    return linhas
+
+
+# ------------------------------------------------------------ cartão de um processo
+LINHA = "━━━━━━━━━━━━━━━━"
+
+
+def cartao_processo(numero):
+    """Cartão curto. Devolve dict: texto (HTML), achou, digitos, tem_analise, passou."""
+    pasta, reg, a, origem = carregar(numero)
+    if not pasta:
+        return {"achou": False, "digitos": so_digitos(numero), "tem_analise": False, "passou": None,
+                "texto": f"🔎 Processo <b>{h(formatar_numero(numero))}</b> ainda não foi coletado.\n"
+                         "Ele nunca esteve na caixa da GEREST desde o início das coletas. Toque em "
+                         "<b>Procurar no SEI</b> para ver se ele passou pela unidade."}
+    chaves = chaves_da_pasta(pasta, a)
+    v = valores_das_colunas(reg, a, origem, chaves)
+    passou = reg.get("passou_pela_unidade", True)
+    icone_c, classe = classificacao_curta(a.get("classificacao"))
+    # cabeçalho: quem é, onde está, com quem
+    fora_comp = fora_da_competencia(a) if passou is not False else None
+    linhas = [f"{icone_fora(fora_comp)}<b>{h(v['Processo'])}</b>"
+              + ("" if a or passou is False else "  ·  sem análise")]
+    descr = " · ".join(x for x in (f"{icone_c} {h(classe)}" if a.get("classificacao") else "",
+                                   f"<i>{h(curto(reg.get('especificacao'), 80))}</i>" if reg.get("especificacao") else "")
+                       if x)
+    if descr:
+        linhas.append(descr)
+    saiu = not reg.get("em_caixa", True)
+    if fora_comp:
+        linhas.append(f"↪️ <b>Fora da competência da GEREST</b> · encaminhar a <b>{h(fora_comp)}</b>")
+    if passou is False:
+        linhas += ["", "🚫 <b>Este processo não passou pela GEREST</b> (nenhum andamento da unidade no histórico)."]
+        if reg.get("unidade_atual"):
+            linhas.append(f"📍 Está em <b>{h(reg['unidade_atual'])}</b>"
+                          + (f" desde {h(reg.get('unidade_atual_desde', '')[:10])}" if reg.get("unidade_atual_desde") else ""))
+        if reg.get("tipo"):
+            linhas.append(f"🗂️ {h(reg['tipo'])}")
+    elif saiu:                                  # mesmo cabeçalho dos que estão na caixa, mais documento e motivo
+        s_ = reg.get("saida") or {}
+        linhas += linhas_do_tramite(tramite_do_processo(reg, a, ler_json(pasta / "revisao.json")))
+        linhas += [x for x in linhas_da_saida(s_) if x.startswith(("📄", "💬", "⚠️ <i>Saída", "📎"))] \
+            if s_ else ["🚪 <b>Saiu da unidade</b>"]
+    else:
+        linhas += linhas_do_tramite(tramite_do_processo(reg, a))
+        linhas.append(situacao_curta(v, reg))
+        quem = atribuido(v)
+        linhas.append(f"👤 {h(quem)}" + (f" · há {v['Dias atribuído']} d" if quem and v['Dias atribuído'] else "")
+                      if quem else "👤 Sem atribuição")
+    if reg.get("houve_andamento") and passou is not False:
+        linhas.append("🆕 <b>Andamento novo</b> desde a coleta anterior")
+    if chaves:
+        linhas.append("🏷️ " + h(" · ".join(chaves[:5])) + (" …" if len(chaves) > 5 else ""))
+    docs_ = reg.get("documentos", [])
+    dwg, pranchas = contar_desenhos(reg)
+    if dwg or pranchas:
+        linhas.append("📐 <b>Desenhos:</b> " + " · ".join(x for x in (f"{dwg} DWG/DXF" if dwg else "",
+                                                                    f"{pranchas} em PDF" if pranchas else "") if x)
+                      + " · toque em 📐 Desenhos para baixar")
+    sem_acesso = sum(1 for d in docs_ if d.get("tipo") in ("sem_acesso", "nao_abriu"))
+    if reg.get("acesso_restrito") or (docs_ and sem_acesso == len(docs_)):
+        linhas.append(f"🔐 <b>Acesso restrito/sigiloso</b>: {sem_acesso} de {len(docs_)} documentos sem acesso "
+                      "para a unidade · análise pelo histórico e pelos títulos")
+    elif sem_acesso:
+        linhas.append(f"🔐 {sem_acesso} documento(s) sem acesso (de outra unidade, sem assinatura ou restritos)")
+
+    if passou is False and not a:
+        linhas += ["", "🧠 <i>Ainda sem análise. Toque em Analisar para um resumo do processo.</i>"]
+    elif reg.get("nao_visualizado") and not reg.get("andamentos"):
+        linhas += ["", LINHA, "👁️ <b>Não visualizado no SEI.</b> O robô não abre processos em vermelho, porque abrir "
+                              "registra o recebimento no seu nome. Abra no SEI quando for tratar; a próxima varredura "
+                              "coleta o histórico e os documentos."]
+    else:
+        linhas += ["", LINHA]
+        if a:
+            prof = profundidade_de(a)
+            selo = ROTULO_PROFUNDIDADE.get(prof, "")
+            if a.get("_anterior"):
+                linhas.append(f"🔄 <b>Há novidades ainda não analisadas</b> · abaixo, a análise anterior ({selo})")
+            elif selo:
+                linhas.append(f"<i>{selo}</i>" + (" · toque em 🔬 para a análise profunda" if prof != "minuciosa" else ""))
+        if a:                                       # 📨 o que pediram (em citação, para diferenciar)
+            ref = re.sub(r",\s*de\s+\d{2}/\d{2}/\d{4}$", "", texto(a.get("documento_pedido")))
+            linhas.append("📨 <b>PEDIDO</b>" + (f" · <i>{h(ref)}</i>" if ref else ""))
+            linhas.append(f"<blockquote>{h(curto(a.get('pedido'), TAM_PEDIDO))}</blockquote>")
+        sit = situacao_gerest(reg, a) if passou is not False else None   # 🏛️ o que a GEREST já tem
+        if sit:
+            linhas.append("")
+            linhas.append("🏛️ <b>SITUAÇÃO NA GEREST</b>")
+            linhas += sit["linhas"]
+            linhas.append("")
+        if a:                                       # 📐 empreendimentos: o que pesa na análise final
+            conf = linhas_conferencia(a)
+            if conf:
+                linhas += conf + [""]
+        if a:                                       # 💡 o que fazer
+            sug = sugestao_de_resposta(a)
+            if sug:
+                linhas.append("💡 <b>SUGESTÃO DE RESPOSTA</b>")
+                linhas.append(h(curto(sug, TAM_PEDIDO)))
+            pend = [str(x).strip().rstrip(";").strip() for x in (a.get("pendencias") or []) if str(x).strip()]
+            if pend:
+                itens = "\n".join(f"• {h(curto(x, TAM_PENDENCIA))}" for x in pend[:10])
+                if len(pend) > 10:
+                    itens += f"\n• … e mais {len(pend) - 10} (veja em Completo)"
+                linhas.append(f"<blockquote expandable>⚠️ <b>Pendências ({len(pend)})</b>\n{itens}</blockquote>")
+            avisos = [str(x) for x in (a.get("avisos_internos") or []) if str(x).strip()]
+            if avisos:                              # Apêndice 9: regra interna, só para o analista
+                itens = "\n".join(f"• {h(curto(x, TAM_PENDENCIA))}" for x in avisos[:6])
+                linhas.append(f"<blockquote expandable>🔹 <b>Apêndice 9 · só para sua conferência ({len(avisos)})</b>"
+                              f"\n{itens}</blockquote>")
+            ant = linhas_atendimento(a)
+            if ant:
+                linhas.append(ant)
+            rel = linhas_relacionados(a) or linhas_relacionados_auto(v["Processo"])
+            if rel:
+                linhas.append(rel)
+            if texto(a.get("confianca")).lower().startswith("baixa"):
+                linhas.append("🔸 <i>Confiança baixa: conferir antes de usar</i>")
+        else:
+            linhas.append("🧠 <i>Ainda sem análise. Toque em Analisar.</i>")
+
+    docs = reg.get("documentos", [])
+    nao_lidos = [d for d in docs if d.get("tipo") not in LIDOS and d.get("tipo") != "cancelado"]
+    coletado = reg.get("coletado_em", "")
+    try:
+        coletado = datetime.fromisoformat(coletado).strftime("%d/%m %H:%M")
+    except Exception:
+        pass
+    linhas += [LINHA, f"📎 {len(docs)} docs" + (f" · {len(nao_lidos)} não lido{'s' if len(nao_lidos) > 1 else ''}"
+                                                if nao_lidos else "") + f" · 🕑 coletado {h(coletado)}"]
+    texto_final = re.sub(r"\n{3,}", "\n\n", "\n".join(linhas))
+    def montar(ls):
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(ls))
+
+    if len(texto_final) > LIMITE_TELEGRAM:      # acima disso o envio perde a formatação: recolhe o que é menos urgente,
+        linhas = [x for x in linhas if not x.startswith(("<blockquote expandable>🔁", "<blockquote expandable>🔗",
+                                                          "<blockquote expandable>🔹"))]   # na ordem: anteriores,
+        texto_final = montar(linhas)                                                       # relacionados, Apêndice 9,
+    if len(texto_final) > LIMITE_TELEGRAM and a:                                           # pendências e, por último,
+        pend = [str(x).strip().rstrip(";").strip() for x in (a.get("pendencias") or []) if str(x).strip()]   # a
+        k = next((n for n, x in enumerate(linhas) if x.startswith("<blockquote expandable>⚠️ <b>Pendências")), None)
+        if k is not None:                                                                  # conferência técnica
+            linhas[k] = (f"<blockquote expandable>⚠️ <b>Pendências ({len(pend)})</b>\n"
+                         + "\n".join(f"• {h(curto(x, 110))}" for x in pend[:5])
+                         + (f"\n• … e mais {len(pend) - 5} (veja em Completo)" if len(pend) > 5 else "") + "</blockquote>")
+            texto_final = montar(linhas)
+    for maximo, tam in ((8, 300), (5, 200), (0, 200)):
+        if len(texto_final) <= LIMITE_TELEGRAM or not a:
+            break
+        i = next((n for n, x in enumerate(linhas) if x.startswith("📐 <b>CONFERÊNCIA")), None)
+        if i is None:
+            break
+        fim = i + 1
+        while fim < len(linhas) and linhas[fim] and not linhas[fim].startswith(("💡", "<blockquote expandable>⚠️")):
+            fim += 1
+        linhas = linhas[:i] + linhas_conferencia(a, maximo=maximo, tam_resumo=tam) + linhas[fim:]
+        texto_final = montar(linhas)
+    return {"achou": True, "digitos": so_digitos(v["Processo"]), "tem_analise": bool(a), "passou": passou,
+            "texto": texto_final, "desenhos": dwg + pranchas, "profundidade": profundidade_de(a),
+            "anterior": bool(a and a.get("_anterior")),
+            "tem_revisao": (pasta / "revisao.json").exists() or (pasta / "revisao_anterior.json").exists()}
+
+
+SITUACAO_ANTERIOR = {"atendido": "✅", "em parte": "🟡", "não atendido": "❌", "nao atendido": "❌",
+                     "não verificável": "❔", "nao verificavel": "❔", "aguardando reapresentação": "⏳"}
+
+
+def linhas_atendimento(a, maximo=10):
+    """🔁 Pedidos de análises anteriores e se a reapresentação atendeu (campo atendimento_anteriores)."""
+    itens = [x for x in (a.get("atendimento_anteriores") or []) if isinstance(x, dict) and x.get("item")]
+    if not itens:
+        return ""
+    conta = {}
+    for x in itens:
+        sit = str(x.get("situacao", "")).strip().lower()
+        conta[sit] = conta.get(sit, 0) + 1
+    resumo = " · ".join(f"{SITUACAO_ANTERIOR.get(k, '•')} {v}" for k, v in conta.items())
+    corpo = []
+    for x in itens[:maximo]:
+        sit = str(x.get("situacao", "")).strip().lower()
+        corpo.append(f"{SITUACAO_ANTERIOR.get(sit, '•')} {h(curto(str(x['item']), 140))}"
+                     + (f"\n  <i>{h(curto(str(x.get('origem', '')), 80))}"
+                        + (f" → {h(curto(str(x.get('onde', '')), 80))}" if x.get("onde") else "") + "</i>"
+                        if x.get("origem") or x.get("onde") else ""))
+    if len(itens) > maximo:
+        corpo.append(f"• … e mais {len(itens) - maximo}")
+    return (f"<blockquote expandable>🔁 <b>Pedidos anteriores ({resumo})</b>\n" + "\n".join(corpo) + "</blockquote>")
+
+
+SITUACAO_CONF = {"confere": "✅", "não confere": "❌", "nao confere": "❌", "atenção": "⚠️", "atencao": "⚠️",
+                 "não verificável": "❔", "nao verificavel": "❔"}
+EIXOS_CONF = (("calculo", "Cálculo"), ("geometria", "Geometria"), ("parametros", "Parâmetros"))
+ORDEM_CONF = {"❌": 0, "⚠️": 1, "❔": 2, "✅": 3}
+
+
+def itens_conferencia(a):
+    """[(eixo, ícone, item)] da conferência técnica de empreendimentos (campo conferencia_tecnica)."""
+    ct = a.get("conferencia_tecnica") if a else None
+    if not isinstance(ct, dict):
+        return []
+    saida = []
+    for chave, rotulo in EIXOS_CONF:
+        for x in ct.get(chave) or []:
+            if isinstance(x, dict) and x.get("item"):
+                saida.append((rotulo, SITUACAO_CONF.get(str(x.get("situacao", "")).strip().lower(), "•"), x))
+    return saida
+
+
+def linha_item_conferencia(rotulo, ic, x, tam=150, com_texto=False):
+    """Um item da conferência: o que, onde no projeto, projeto × exigido, a conta e a norma (📖). com_texto: junta o
+    texto do dispositivo, tirado dos arquivos de normas/ (sei_normas), não do modelo."""
+    exigido = x.get("exigido") or x.get("referencia")
+    det = " · ".join(t for t in (f"projeto: {curto(str(x.get('projeto', '')), tam)}" if x.get("projeto") else "",
+                                 f"exigido: {curto(str(exigido), tam)}" if exigido else "") if t)
+    linha = f"{ic} <b>{h(rotulo)}</b> · {h(curto(str(x['item']), tam))}"
+    if x.get("onde"):
+        linha += f"\n  📍 {h(curto(str(x['onde']), tam))}"
+    if det:
+        linha += f"\n  <i>{h(det)}</i>"
+    if x.get("conta") and ic != "✅":
+        linha += f"\n  🧮 {h(curto(str(x['conta']), tam + 60))}"
+    if x.get("norma"):
+        linha += f"\n  📖 <b>{h(curto(str(x['norma']), tam))}</b>"
+        if com_texto:
+            txt = ""
+            try:
+                import sei_normas
+                txt = " / ".join(c["texto"] for c in sei_normas.citacoes(str(x["norma"]), limite=2) if c.get("texto"))
+            except Exception:
+                pass
+            txt = txt or str(x.get("trecho_norma") or "")
+            if txt:
+                linha += f"\n  <i>“{h(curto(re.sub(r'\s+', ' ', txt), 320))}”</i>"
+    if x.get("observacao") and ic != "✅":
+        linha += f"\n  {h(curto(str(x.get('observacao', '')), tam + 60))}"
+    return linha
+
+
+def linhas_conferencia(a, maximo=8, tam_resumo=380):
+    """📐 Conferência técnica (cálculo, geometria e parâmetros de projeto) da análise profunda de empreendimentos, em
+    destaque no cartão: o placar por eixo, o resumo e, recolhido, o que NÃO confere (curto). O detalhe de cada item
+    (valor do projeto, exigido, a conta refeita) fica no 📋 Completo."""
+    itens = itens_conferencia(a)
+    ct = a.get("conferencia_tecnica") if a else None
+    if not itens and not (isinstance(ct, dict) and ct.get("resumo")):
+        return []
+    linhas = ["📐 <b>CONFERÊNCIA TÉCNICA</b> · cálculo, geometria e parâmetros"]
+    placar = []
+    for _, rotulo in EIXOS_CONF:
+        doeixo = [ic for r, ic, _ in itens if r == rotulo]
+        if doeixo:
+            placar.append(f"{rotulo} " + " ".join(f"{ic}{doeixo.count(ic)}" for ic in ("✅", "❌", "⚠️", "❔") if ic in doeixo))
+    if placar:
+        linhas.append(" · ".join(placar))
+    if ct.get("resumo"):
+        linhas.append(f"<blockquote>{h(curto(str(ct['resumo']), tam_resumo))}</blockquote>")
+    nc = [t for t in itens if t[1] == "❌"]
+    if nc and maximo:
+        corpo = "\n".join(f"❌ <b>{h(r)}</b> · {h(curto(str(x['item']), 90))}"
+                           + (f"\n   📖 {h(curto(str(x['norma']), 80))}" if x.get("norma") else "") for r, _, x in nc[:maximo])
+        if len(nc) > maximo:
+            corpo += f"\n• … e mais {len(nc) - maximo}"
+        linhas.append(f"<blockquote expandable>❌ <b>Não confere ({len(nc)})</b>\n{corpo}\n"
+                      "<i>Detalhe de cada item: 📋 Completo · relatório com o texto das normas: 📐 Relatório técnico</i></blockquote>")
+    return linhas
+
+
+def linhas_relacionados(a, maximo=6):
+    """🔗 Processos relacionados que a análise profunda encontrou no mapa da caixa (caixa/_mapa.tsv)."""
+    rel = [r for r in (a.get("relacionados") or []) if isinstance(r, dict) and r.get("processo")]
+    if not rel:
+        return ""
+    itens = []
+    for r in rel[:maximo]:
+        itens.append(f"• <b>{h(r['processo'])}</b> {atalho(r['processo'])}"
+                     + (f" · {h(r['situacao'])}" if r.get("situacao") else "")
+                     + (f"\n  <i>{h(curto(r.get('motivo', ''), 160))}</i>" if r.get("motivo") else ""))
+    return f"<blockquote expandable>🔗 <b>Processos relacionados ({len(rel)})</b>\n" + "\n".join(itens) + "</blockquote>"
+
+
+def relacionados_auto(numero):
+    """Candidatos do sei_relacionados.py (regras, sem Claude), lidos do caixa/_relacionados.json já calculado."""
+    try:
+        rel = json.loads((CAIXA / "_relacionados.json").read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    alvo = so_digitos(numero)
+    return next((v for k, v in rel.items() if so_digitos(k) == alvo), [])
+
+
+def linhas_relacionados_auto(numero, maximo=5):
+    """🔗 Possíveis relacionados achados pelas regras (citação, contrato, endereço do objeto, palavras-chave)."""
+    rel = relacionados_auto(numero)
+    if not rel:
+        return ""
+    itens = [f"{'🔗' if r['nivel'] == 'provável' else '•'} <b>{h(r['processo'])}</b> {atalho(r['processo'])}"
+             f" · {h(r['situacao'])}\n  <i>{h(curto(r['motivo'], 160))}</i>" for r in rel[:maximo]]
+    return (f"<blockquote expandable>🔗 <b>Possíveis relacionados ({len(rel)}, automático)</b>\n" + "\n".join(itens)
+            + "\n<i>Achados por regras (citação, contrato, endereço, palavras-chave): conferir.</i></blockquote>")
+
+
+# ------------------------------------------------------------ mapa da caixa (processos relacionados)
+PROC_NUM = re.compile(r"(?<![\d.])(\d{2}\.\d{1,2}\.\d{9}-\d)(?![\d])")
+ENDERECO = re.compile(r"\b((?:Rua|R\.|Avenida|Av\.|Alameda|Al\.|Travessa|Rodovia|Estrada|Pra[çc]a|Viela|Marginal)"
+                      r"\s+[A-ZÀ-Ú0-9][\wÀ-ú\-]*(?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ú0-9][\wÀ-ú\-]*){0,4})")
+BAIRRO = re.compile(r"\b((?:Setor|Jardim|Jd\.|Residencial|Res\.|Vila|Parque|Conjunto|Bairro|Loteamento|Chácara|"
+                    r"Condom[íi]nio)\s+[A-ZÀ-Ú0-9][\wÀ-ú\-]*(?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ú0-9][\wÀ-ú\-]*){0,3})")
+
+
+def _uniq(itens, n):
+    vistos, saida = set(), []
+    for x in itens:
+        k = re.sub(r"\s+", " ", x).strip(" .,;").lower()
+        if k and k not in vistos:
+            vistos.add(k)
+            saida.append(re.sub(r"\s+", " ", x).strip(" .,;"))
+    return saida[:n]
+
+
+def gerar_mapa(max_idade_min=10):
+    """caixa/_mapa.tsv: uma linha por processo (na caixa e os que saíram), para a análise profunda achar os
+    relacionados com Grep: número, situação, tipo, especificação, origem, resumo, palavras-chave, endereços,
+    bairros e os processos citados nos documentos. Refaz se tiver mais de max_idade_min minutos."""
+    arq = CAIXA / "_mapa.tsv"
+    try:
+        if arq.exists() and (datetime.now().timestamp() - arq.stat().st_mtime) < max_idade_min * 60:
+            return arq
+    except Exception:
+        pass
+    cab = ["Processo", "Situação", "Tipo", "Especificação", "Origem", "Resumo", "Palavras-chave", "Endereços",
+           "Bairros", "Processos citados"]
+    limpar = lambda v: re.sub(r"\s+", " ", str(v or "")).replace("\t", " ").strip()
+    linhas = ["\t".join(cab)]
+    for pasta in pastas_da_caixa(incluir_saidos=True):
+        reg = ler_json(pasta / "dados.json")
+        num = reg.get("numero", "")
+        if not num:
+            continue
+        a, _ = analise_de(pasta, reg)
+        tr = a.get("tramite") if isinstance(a.get("tramite"), dict) else {}
+        try:
+            corpo = (pasta / "para_analise.txt").read_text(encoding="utf-8", errors="ignore")[:400_000]
+        except Exception:
+            corpo = ""
+        base = " ".join([corpo, texto(a.get("pedido")), reg.get("especificacao", "")])
+        citados = _uniq([n for n in PROC_NUM.findall(base) if so_digitos(n) != so_digitos(num)], 8)
+        saiu = reg.get("em_caixa") is False or estado_do_processo(num).get("em_caixa") is False
+        linhas.append("\t".join(limpar(v) for v in [
+            num, "saiu" if saiu else "na caixa", reg.get("tipo", ""), reg.get("especificacao", ""),
+            tr.get("origem", ""), curto(tr.get("resumo") or texto(a.get("pedido")), 220),
+            "; ".join(str(x) for x in (a.get("palavras_chave") or [])[:6]),
+            "; ".join(_uniq(ENDERECO.findall(base), 5)), "; ".join(_uniq(BAIRRO.findall(base), 4)),
+            "; ".join(citados)]))
+    arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    return arq
+
+
+# ------------------------------------------------------------ todas as colunas
+SECOES = [("📋 Processo", ["Processo", "Situação", "Andamento", "Classificação", "Prioridade", "Palavras-chave",
+                          "Origem"]),
+          ("🗓️ Prazos", ["Autuação", "Dias de tramitação", "Chegada na unidade", "Dias na unidade",
+                        "Tempo na unidade"]),
+          ("👥 Pessoas", ["Enviado por (unidade)", "Enviado por (usuário)", "Atribuído a", "Atribuído por",
+                         "Atribuído desde", "Dias atribuído", "Histórico de atribuição"]),
+          ("📨 Pedido", ["Pedido"]),
+          ("🏛️ Situação na GEREST", ["Situação na GEREST"]),
+          ("💡 Sugestão de resposta", ["Sugestão de resposta", "Fundamentação", "Competência", "Pendências",
+                                     "Confiança"]),
+          ("📎 Documentos", ["Documentos", "Observações"])]
+
+
+def partir(txt, limite):
+    """Divide um texto grande preferindo quebras de linha e fim de frase."""
+    pedacos = []
+    while len(txt) > limite:
+        corte = max(txt.rfind("\n", 0, limite), txt.rfind(". ", 0, limite), txt.rfind("; ", 0, limite))
+        corte = corte + 1 if corte > limite // 2 else limite
+        pedacos.append(txt[:corte].strip())
+        txt = txt[corte:].strip()
+    return pedacos + ([txt] if txt else [])
+
+
+def juntar(blocos, limite=LIMITE_TELEGRAM):
+    msgs, atual = [], ""
+    for b in blocos:
+        if atual and len(atual) + 2 + len(b) > limite:
+            msgs.append(atual)
+            atual = b
+        else:
+            atual = f"{atual}\n\n{b}" if atual else b
+    return msgs + ([atual] if atual else [])
+
+
+def item_completo(nome, valor):
+    """Uma linha do Completo: curto na mesma linha; longo ou com várias linhas em citação recolhida."""
+    valor = str(valor or "").strip()
+    if not valor:
+        return None
+    if "\n" in valor or len(valor) > 110:
+        corpo = h(valor)
+        if len(corpo) > LIMITE_TELEGRAM - 400:
+            corpo = h(curto(valor, LIMITE_TELEGRAM - 600)) + " <i>(cortado)</i>"
+        return f"▸ <b>{h(nome)}</b>\n<blockquote expandable>{corpo}</blockquote>"
+    return f"▸ <b>{h(nome)}</b>  {h(valor)}"
+
+
+def normas_citadas(a):
+    """Citações da análise com o nome completo da norma e o texto do artigo (sei_normas)."""
+    if not a:
+        return []
+    partes = [texto(a.get(k)) for k in ("fundamentacao", "competencia", "provavel_resposta", "pendencias")]
+    dg = a.get("documento_gerest") or {}
+    partes.append(str(dg.get("observacao", "")))
+    for v in a.get("verificacoes") or []:
+        if isinstance(v, dict):
+            partes.append(f"{v.get('fonte', '')} {v.get('ponto', '')}")
+    for _, _, x in itens_conferencia(a):
+        partes.append(str(x.get("referencia", "")))
+    try:
+        import sei_normas
+        return sei_normas.citacoes_agrupadas("\n".join(x for x in partes if x), limite=12)
+    except Exception:
+        return []
+
+
+def resumo_mensagens(numero):
+    """Todas as colunas da planilha, em seções visuais (HTML). Textos longos ficam recolhidos."""
+    pasta, reg, a, origem = carregar(numero)
+    if not pasta:
+        return [cartao_processo(numero)["texto"]]
+    valores = valores_das_colunas(reg, a, origem, chaves_da_pasta(pasta, a))
+    ordem = colunas_da_planilha()
+    blocos = [f"📋 <b>COMPLETO</b> · {h(valores['Processo'])}\n<i>Toque nas citações para abrir os textos longos.</i>"]
+    secoes = [(t, [c for c in cols if c in ordem]) for t, cols in SECOES]
+    sobra = [c for c in ordem if not any(c in cols for _, cols in secoes)]
+    if sobra:
+        secoes.append(("➕ Outras", sobra))
+    sd = saida_corrigida(reg.get("saida")) if not reg.get("em_caixa", True) else None
+    if sd:
+        doc = sd.get("documento", "") + (f", de {sd['documento_data']}" if sd.get("documento_data") else "")
+        campos = [("Como saiu", sd.get("como") or sd.get("acao", "")), ("Para onde", sd.get("destino", "")),
+                  ("Quando", sd.get("data", "")), ("Por quem", com_nome(sd.get("usuario", ""), sd.get("usuario_nome", ""))),
+                  ("Documento da saída", doc), ("Motivo", sd.get("motivo", ""))]
+        itens = [x for x in (item_completo(k, v) for k, v in campos) if x]
+        if itens:
+            blocos.append("━━ 🚪 <b>SAÍDA DA UNIDADE</b>\n" + "\n".join(itens))
+    conf = itens_conferencia(a)
+    if conf:                                     # 📐 a conferência técnica: resumo primeiro, depois item a item
+        ct = a.get("conferencia_tecnica") or {}
+        cab = "━━ 📐 <b>CONFERÊNCIA TÉCNICA</b>"
+        res = [cab, " · ".join(f"{ic} {sum(1 for _, i, _ in conf if i == ic)}" for ic in ("✅", "❌", "⚠️", "❔")
+                               if any(i == ic for _, i, _ in conf))]
+        if ct.get("resumo"):
+            res.append(f"<i>{h(curto(str(ct['resumo']), 900))}</i>")
+        princ = [str(x) for x in ct.get("principais") or [] if str(x).strip()]
+        if princ:
+            res.append("<b>Principais problemas</b>\n" + "\n".join(f"{k}. {h(curto(x, 220))}" for k, x in enumerate(princ[:8], 1)))
+        blocos.append("\n".join(res))
+        cab = "━━ 📐 <b>CONFERÊNCIA TÉCNICA · DETALHE</b>"
+        atual = cab
+        for t in sorted(conf, key=lambda t: (ORDEM_CONF.get(t[1], 9), t[0] != "Cálculo", t[0] != "Geometria")):
+            x = linha_item_conferencia(*t, tam=220, com_texto=t[1] != "✅")
+            if len(atual) + 1 + len(x) > LIMITE_TELEGRAM:
+                blocos.append(atual)
+                atual = cab + " <i>(continuação)</i>"
+            atual += "\n\n" + x
+        blocos.append(atual)
+    for titulo, cols in secoes:
+        itens = [x for x in (item_completo(nome, valores.get(nome, "")) for nome in cols) if x]
+        if not itens:
+            continue
+        icone, _, nome_secao = titulo.partition(" ")
+        cab = f"━━ {icone} <b>{h(nome_secao.upper())}</b>"
+        atual = cab
+        for x in itens:
+            if len(atual) + 1 + len(x) > LIMITE_TELEGRAM:
+                blocos.append(atual)
+                atual = cab + " <i>(continuação)</i>"
+            atual += "\n" + x
+        blocos.append(atual)
+    return juntar(blocos)
+
+
+def normas_mensagens(numero):
+    """📚 Normas citadas na análise: nome completo e texto do dispositivo (mostrado só quando pedido)."""
+    pasta, reg, a, _ = carregar(numero)
+    cit = normas_citadas(a) if pasta else []
+    if not cit:
+        return []
+    cab = (f"📚 <b>NORMAS CITADAS</b> · {h(reg.get('numero', ''))}\n<i>Cada norma uma vez; cada artigo com o caput "
+           "e só os trechos citados. Toque para abrir.</i>")
+    blocos, atual = [], cab
+    for g in cit:
+        cab_norma = f"\n\n📘 <b>{h(g['norma'])}</b>"
+        primeiro = True
+        for d in g["dispositivos"]:
+            corpo = (h(d["texto"]) if d["texto"]
+                     else "<i>(o texto deste dispositivo não foi encontrado nos arquivos de normas: conferir)</i>")
+            item = (cab_norma if primeiro else "") + \
+                f"\n▸ <b>{h(d['referencia'])}</b>\n<blockquote expandable>{corpo}</blockquote>"
+            if len(atual) + len(item) > LIMITE_TELEGRAM:
+                blocos.append(atual)
+                atual = cab + " <i>(continuação)</i>"
+                if not primeiro:
+                    item = cab_norma + " <i>(cont.)</i>" + item
+            atual += item
+            primeiro = False
+    blocos.append(atual)
+    return blocos
+
+
+def quantas_normas(numero):
+    pasta, _, a, _ = carregar(numero)
+    return sum(len(g["dispositivos"]) for g in normas_citadas(a)) if pasta else 0
+
+
+# ------------------------------------------------------------ documentos (lista e cartão)
+ICONE_DOC = {"pdf_baixado": "📎", "sei": "🌐", "indisponivel": "🚫"}
+
+
+def tamanho_txt(n):
+    return f"{n / 1e6:.1f} MB" if n >= 1e6 else (f"{n / 1e3:.0f} kB" if n else "")
+
+
+def categoria_de(d):
+    """Categoria do documento (sei_classes), recalculada pelo nome: corrige coletas antigas."""
+    from sei_classes import categoria
+    return categoria(d.get("nome", ""), formato_de_doc(d), bool(d.get("folha_grande", d.get("desenho"))),
+                     d.get("interno"))
+
+
+def eh_interno(d):
+    """Documento feito no editor do SEI (pode ser assinado): ícone de documento interno na árvore ou, nas
+    coletas antigas sem essa informação, nome de ato (despacho, ofício, análise técnica…)."""
+    if d.get("interno") is not None:
+        return bool(d["interno"])
+    return bool(INTERNO.match(re.sub(r"\s+", " ", d.get("nome", ""))))
+
+
+def formato_doc(d):
+    """Rótulo do formato: documento nativo do SEI (feito no editor, baixa convertido em PDF) ou o arquivo enviado
+    ao SEI (PDF, DWG, planilha…). Documento nativo não é PDF, mesmo que a leitura tenha vindo do PDF do processo."""
+    if eh_interno(d):
+        return "documento do SEI"
+    f = (d.get("formato") or "").lower()
+    return f"arquivo {f.upper()}" if f and f != "html" else ""
+
+
+def icone_documento(d):
+    from sei_classes import ICONE
+    cat = categoria_de(d)
+    if cat == "ato":
+        return "✍️" if d.get("assinado") else "📝"
+    return ICONE.get(cat, "📄")
+
+
+def formato_de_doc(d):
+    """Formato do anexo; nas coletas antigas o DWG só aparece no motivo ("application/acad")."""
+    if d.get("formato"):
+        return d["formato"]
+    m = re.search(r"application/acad|\b(dwg|dxf)\b", d.get("motivo") or d.get("motivo_leitura") or "", re.I)
+    return ("dxf" if m.group(0).lower() == "dxf" else "dwg") if m else ""
+
+
+def contar_desenhos(reg):
+    docs = [d for d in reg.get("documentos", []) if categoria_de(d) == "desenho"]
+    dwg = sum(1 for d in docs if formato_de_doc(d) in ("dwg", "dxf") or re.search(r"\bdwg\b|\bdxf\b", d.get("nome", ""), re.I))
+    return dwg, len(docs) - dwg
+
+
+def achar_documento_sei(numsei):
+    """Processos coletados (na caixa ou que já saíram) que têm o documento com esse número SEI."""
+    numsei = so_digitos(numsei)
+    achados, vistos = [], set()
+    for pasta in pastas_da_caixa(incluir_saidos=True):
+        reg = ler_json(pasta / "dados.json")
+        for d in reg.get("documentos", []):
+            if numsei and re.search(rf"(?<!\d){numsei}(?!\d)", d.get("nome", "")):
+                chave = (reg.get("numero"), d.get("ordem"))
+                if chave not in vistos:
+                    vistos.add(chave)
+                    achados.append({"numero": reg.get("numero", ""), "digitos": so_digitos(reg.get("numero", "")),
+                                    "ordem": d.get("ordem"), "nome": d.get("nome", ""),
+                                    "em_caixa": reg.get("em_caixa", True)})
+    return achados
+
+
+def fora_da_competencia(a):
+    """A análise diz que o processo NÃO é da competência da GEREST? Devolve o destino sugerido ou ''."""
+    if not a:
+        return None
+    v = str(a.get("competencia_gerest", "")).lower()
+    comp = texto(a.get("competencia")).strip()
+    classe = texto(a.get("classificacao")).lower()
+    fora = v.startswith("n") or "não é competência" in classe or re.match(r"^\s*n[ãa]o\b", comp.lower() or "")
+    if v.startswith("s") or v.startswith("em parte") or not fora:
+        return None
+    destino = a.get("destino_sugerido") or ""
+    if not destino:
+        m = re.search(r"\b(?:SEINFRA/|[A-Z]{3,10}/)?(GER[A-Z]{2,6}|DIR[A-Z]{2,6}|SUP[A-Z]{2,6}|SECGER|GAB|"
+                      r"SEPLANH|SEPLAN|SEFAZ|SEMAD|SEMAS|AMMA|SMT|SEMOB|SEDHS|PGM|CGM)\b", comp)
+        destino = m.group(0) if m else ""
+    return destino or "outra unidade"
+
+
+def profundidade_de(a):
+    """'triagem', 'completa' ou 'minuciosa' (análises antigas: pela confiança)."""
+    if not a:
+        return ""
+    p = str(a.get("profundidade", "")).lower()
+    if p.startswith("minuc"):
+        return "minuciosa"
+    if p.startswith("triag") or "triagem" in texto(a.get("confianca")).lower():
+        return "triagem"
+    return "completa"
+
+
+ROTULO_PROFUNDIDADE = {"triagem": "⚡ triagem", "completa": "🧠 análise completa", "minuciosa": "🔬 análise profunda"}
+ICONE_STATUS = {"conforme": "✅", "atencao": "⚠️", "nao_conforme": "❌", "nao_verificavel": "❔"}
+
+
+def notas_revisao(rev):
+    """Conformidade (entre os verificáveis) e cobertura (verificáveis / total), calculadas aqui, não pelo modelo."""
+    itens = [i for i in rev.get("itens", []) if i.get("status") in ICONE_STATUS]
+    verif = [i for i in itens if i["status"] != "nao_verificavel"]
+    pontos = sum(1.0 if i["status"] == "conforme" else 0.5 if i["status"] == "atencao" else 0.0 for i in verif)
+    conf = round(100 * pontos / len(verif)) if verif else None
+    cob = round(100 * len(verif) / len(itens)) if itens else None
+    return conf, cob, itens
+
+
+def sem_seinfra(t):
+    return texto(t).replace("SEINFRA/", "").strip()
+
+
+# Unidades que normalmente só repassam a demanda à GEREST: o cabeçalho volta no histórico até quem pediu.
+UNIDADES_REPASSE = ("SUPOSI",)
+MINHA_UNIDADE = "SEINFRA/GEREST"
+
+
+def sigla(t):
+    m = re.search(r"\b(?!SEI\b)([A-Z]{3,}[A-Z0-9]*)\b", sem_seinfra(t))
+    return m.group(1) if m else ""
+
+
+def e_repasse(t):
+    return sigla(t) in UNIDADES_REPASSE
+
+
+def sem_dado(t):
+    """Texto que o modelo usa quando não sabe ("não verificável", "—")."""
+    t = texto(t)
+    return not t or bool(re.search(r"n[aã]o (verific|identific|informad|consta)|^[—–-]+$|^\?$", t, re.I))
+
+
+def cadeia_de_remessas(reg, ate=None):
+    """Quem mandou o processo a quem, voltando a partir da chegada à GEREST (antes de ate, se informado):
+    lista de (unidade remetente, data), da mais antiga para a mais recente."""
+    rem = []
+    for x in reg.get("andamentos", []):
+        m = re.search(r"remetido pela unidade\s+([^\s,;]+)", x.get("descricao", ""), re.I)
+        d = data_flex(x.get("data", ""))
+        if m and d and x.get("unidade"):
+            rem.append((d, m.group(1).rstrip("."), x["unidade"]))
+    cadeia, atual, limite = [], MINHA_UNIDADE, ate
+    for _ in range(10):
+        antes = [r for r in rem if r[2] == atual and (limite is None or r[0] <= limite)]
+        if not antes:
+            break
+        d, de, _ = max(antes, key=lambda r: r[0])
+        if any(c[0] == de for c in cadeia) or de == MINHA_UNIDADE:
+            break
+        cadeia.insert(0, (de, d))
+        atual, limite = de, d
+    return cadeia
+
+
+def origem_da_demanda(reg, a, t):
+    """Quem fez o pedido que trouxe o processo à GEREST, pulando quem só repassou (UNIDADES_REPASSE):
+    1) o trâmite da análise ou da revisão; 2) a unidade que gerou o documento do pedido; 3) a cadeia de remessas;
+    4) a unidade que autuou o processo."""
+    if not sem_dado(t.get("origem")) and not e_repasse(t.get("origem")):
+        return sem_seinfra(t.get("origem"))
+    pedido = re.sub(r",\s*de\s+\d{2}/\d{2}/\d{4}$", "", texto((a or {}).get("documento_pedido")))
+    num = re.search(r"\((\d{6,9})\)", pedido) or re.search(r"\b(\d{6,9})\b", pedido)
+    if num:
+        doc = next((d for d in reg.get("documentos", []) if num.group(1) in d.get("nome", "")), None)
+        un = sem_seinfra((doc or {}).get("unidade_geradora"))
+        if un and not e_repasse(un) and un != sem_seinfra(MINHA_UNIDADE):
+            return f"{un} · {pedido}"
+    s = reg.get("saida") or {}
+    ate = data_flex(s.get("data", "")) if not reg.get("em_caixa", True) else None
+    cadeia = cadeia_de_remessas(reg, ate)
+    for un, d in reversed(cadeia):
+        if not e_repasse(un):
+            return f"{sem_seinfra(un)} (enviou em {d:%d/%m/%Y})"
+    if not sem_dado(t.get("origem")):
+        return sem_seinfra(t.get("origem"))
+    return pedido or sem_seinfra(reg.get("origem_unidade"))
+
+
+def tramite_do_processo(reg, a, rev=None):
+    """Trâmite para o cabeçalho de qualquer cartão: {resumo, origem, de, para, quem, quando, observacao, saiu}.
+    Vem do "tramite" da revisão da saída (processo que saiu) ou da análise; o que faltar sai da coleta
+    (saída registrada no estado/, remetente e chegada, documento do pedido, autuação)."""
+    saiu = not reg.get("em_caixa", True)
+    ta = dict((a or {}).get("tramite") or {})
+    tr = dict((rev or {}).get("tramite") or {}) if saiu else {}
+    t = {**ta, **{k: v for k, v in tr.items() if v}}
+    for k in ("origem", "de", "para"):
+        if sem_dado(t.get(k)):
+            t[k] = ""
+    r = {"resumo": texto(t.get("resumo")),
+         "origem": origem_da_demanda(reg, a, t),
+         "de": sem_seinfra(t.get("de")) or sem_seinfra(reg.get("remetente_unidade")),
+         "observacao": texto(t.get("observacao")), "saiu": saiu, "para": ""}
+    if saiu:
+        s = reg.get("saida") or {}
+        como = texto(s.get("como") or s.get("acao"))
+        destino = sem_seinfra(s.get("destino"))
+        atual = sem_seinfra(reg.get("unidade_atual")) if reg.get("unidade_atual") != MINHA_UNIDADE else ""
+        r["para"] = (destino or ("concluído na GEREST" if "conclu" in como.lower() else "")
+                     or (sem_seinfra(tr.get("para")) if not sem_dado(tr.get("para")) else "") or atual)
+        r["como"] = como
+        r["sem_consulta"] = "não foi possível consultar" in texto(s.get("acao"))
+        r["quem"] = nome_curto(texto(tr.get("enviado_por")) or s.get("usuario_nome") or s.get("usuario") or "")
+        r["quando"] = texto(tr.get("enviado_em")) or texto(s.get("data"))[:10]
+    else:
+        r["quem"] = nome_curto(reg.get("remetente_nome") or "") or texto(reg.get("remetente_usuario"))
+        r["quando"] = texto(reg.get("data_chegada"))[:10]
+    return r
+
+
+tramite_da_saida = tramite_do_processo
+
+
+def linhas_do_tramite(t, tam_resumo=300):
+    """Cabeçalho padrão dos cartões: o que aconteceu, de onde veio o pedido, o caminho e quem enviou e quando."""
+    linhas = []
+    if t.get("resumo"):
+        linhas.append(f"📝 <i>{h(curto(t['resumo'], tam_resumo))}</i>")
+    if t.get("origem"):
+        linhas.append(f"📨 Pedido original: <b>{h(curto(t['origem'], 120))}</b>")
+    concluido = (t.get("para") or "").lower().startswith("conclu")
+    fim = ("concluído" if concluido else sigla(t.get("para")) or t.get("para")) if t.get("saiu") else ""
+    caminho = []
+    for x in (sigla(t.get("origem")), t.get("de"), "GEREST", fim):
+        if x and (not caminho or caminho[-1] != x):
+            caminho.append(x)
+    if len(caminho) > 1:
+        partes = [f"<b>{h(x)}</b>" for x in caminho]
+        if not t.get("saiu"):
+            partes[-1] += " 📍"                   # está na GEREST
+        linhas.append("🧭 " + " → ".join(partes))
+    if t.get("saiu"):
+        if concluido:
+            verbo = "🚪 <b>Concluído na GEREST</b>"
+        elif "sobrest" in (t.get("como") or "").lower():
+            verbo = "🚪 <b>Sobrestado na GEREST</b>"
+        elif t.get("para"):
+            verbo = f"🚪 Foi para <b>{h(t['para'])}</b>"
+        else:
+            verbo = "🚪 Destino ainda não identificado" + (
+                " (a consulta da saída falhou; tento de novo na próxima varredura)" if t.get("sem_consulta") else "")
+        linhas.append(verbo + (f" · enviado por <b>{h(t['quem'])}</b>" if t.get("quem") and not concluido else
+                               f" por <b>{h(t['quem'])}</b>" if t.get("quem") else "")
+                      + (f" em {h(t['quando'])}" if t.get("quando") else ""))
+    elif t.get("quem") or t.get("quando"):
+        verbo = "📤 Enviado à GEREST" + (f" pela {h(t['de'])}" if t.get("de") else "")
+        linhas.append(verbo + (f" por <b>{h(t['quem'])}</b>" if t.get("quem") else "")
+                      + (f" em {h(t['quando'])}" if t.get("quando") else ""))
+    if t.get("observacao"):
+        linhas.append(f"💬 <i>{h(curto(t['observacao'], 200))}</i>")
+    return linhas
+
+
+def revisao_cartao(numero):
+    """Cartão da revisão processual (revisao.json do processo)."""
+    pasta, reg, a, _ = carregar(numero)
+    if not pasta:
+        return None
+    rev = ler_json(pasta / "revisao.json") or ler_json(pasta / "revisao_anterior.json")
+    if not rev:
+        return None
+    conf, cob, itens = notas_revisao(rev)
+    cor = lambda v: "🟢" if v is not None and v >= 85 else ("🟡" if v is not None and v >= 60 else "🔴")
+    saida = rev.get("contexto") == "saida" or bool(rev.get("tramite"))
+    linhas = [f"{'🚪' if saida else '🔍'} <b>{'REVISÃO DA SAÍDA' if saida else 'REVISÃO PROCESSUAL'}</b> · {h(reg.get('numero', ''))}"]
+    if saida:
+        linhas += linhas_do_tramite(tramite_da_saida(reg, a, rev))
+    linhas += [f"<i>{h(rev.get('checklist', ''))} · revisado em {h(rev.get('revisado_em', '')[:16])}</i>", "",
+              f"{cor(conf)} <b>Conformidade: {conf if conf is not None else '—'}%</b> (entre os itens verificáveis)",
+              f"{cor(cob)} <b>Cobertura: {cob if cob is not None else '—'}%</b> (o que deu para verificar)"]
+    if cob is not None and cob < 60:
+        linhas.append("⚠️ <i>Cobertura baixa: a conformidade vale para pouca coisa. Faltam documentos ou dados legíveis.</i>")
+    por_eixo = {}
+    for i in itens:
+        por_eixo.setdefault(i.get("eixo", "Geral"), []).append(i)
+    for eixo, lista in por_eixo.items():
+        cont = {k: sum(1 for i in lista if i["status"] == k) for k in ICONE_STATUS}
+        linhas.append("")
+        linhas.append(f"<b>{h(eixo)}</b>  " + " ".join(f"{ICONE_STATUS[k]}{n}" for k, n in cont.items() if n))
+        problemas = [i for i in lista if i["status"] in ("nao_conforme", "atencao")][:6]
+        for i in problemas:
+            linhas.append(f"{ICONE_STATUS[i['status']]} {h(curto(i.get('item', ''), 110))}"
+                          + (f" — <i>{h(curto(i.get('comentario', ''), 140))}</i>" if i.get("comentario") else ""))
+    if rev.get("conclusao"):
+        linhas += ["", f"🧾 <b>Conclusão</b>\n{h(curto(rev['conclusao'], 600))}"]
+    recs = [str(x) for x in rev.get("recomendacoes") or [] if str(x).strip()]
+    if recs:
+        linhas.append("<b>Recomendações</b>\n" + "\n".join(f"• {h(curto(x, 180))}" for x in recs[:6]))
+    linhas += ["", "<i>Apoio à supervisão: a responsabilidade técnica continua de quem assina. Relatório completo no arquivo.</i>"]
+    return {"texto": "\n".join(linhas), "conformidade": conf, "cobertura": cob, "pasta": str(pasta)}
+
+
+def revisao_markdown(numero):
+    """Relatório completo da revisão, em Markdown (para baixar)."""
+    pasta, reg, a, _ = carregar(numero)
+    rev = ler_json(pasta / "revisao.json") if pasta else {}
+    if not rev:
+        return ""
+    conf, cob, itens = notas_revisao(rev)
+    md = [f"# Revisão processual — {reg.get('numero', '')}", "",
+          f"- Contexto: {rev.get('contexto', 'processo')} · checklist: {rev.get('checklist', '')}",
+          f"- Revisado em: {rev.get('revisado_em', '')}",
+          f"- **Conformidade:** {conf if conf is not None else '—'}% · **Cobertura:** {cob if cob is not None else '—'}%", "",
+          "| Status | Eixo | Item | Evidência | Norma | Comentário |", "|---|---|---|---|---|---|"]
+    for i in itens:
+        md.append("| " + " | ".join(str(x).replace("|", "/").replace("\n", " ") for x in (
+            ICONE_STATUS[i["status"]], i.get("eixo", ""), i.get("item", ""), i.get("evidencia", ""),
+            i.get("norma", ""), i.get("comentario", ""))) + " |")
+    if rev.get("conclusao"):
+        md += ["", "## Conclusão", "", rev["conclusao"]]
+    if rev.get("recomendacoes"):
+        md += ["", "## Recomendações", ""] + [f"- {x}" for x in rev["recomendacoes"]]
+    md += ["", "_Apoio à supervisão técnica. Não substitui a análise e a responsabilidade técnica de quem assina._"]
+    return "\n".join(md)
+
+
+def documento_cartao(numero, ordem):
+    """Cartão de um documento: o que é, situação, tamanho, imagens e a análise (ou um trecho)."""
+    pasta, reg, a, _ = carregar(numero)
+    if not pasta:
+        return None
+    d = next((x for x in reg.get("documentos", []) if str(x.get("ordem")) == str(ordem)), None)
+    if not d:
+        return None
+    nome = re.sub(r"\s+", " ", d.get("nome", ""))
+    linhas = [f"{icone_documento(d)} <b>{h(nome)}</b>", f"📂 {h(reg.get('numero', ''))} · documento {d['ordem']}"]
+    info = []
+    if d.get("data"):
+        info.append(f"🗓️ {h(d['data'])}")
+    if d.get("unidade_geradora"):
+        info.append(f"🏢 {h(d['unidade_geradora'].replace('SEINFRA/', ''))}")
+    if eh_interno(d):
+        por = "; ".join(nome_curto(x.strip()) for x in (d.get("assinado_por") or "").split(";") if x.strip())
+        info.append(f"✍️ assinado{' por ' + h(por) if por else ''}"
+                    if d.get("assinado") else "📝 sem assinatura")
+    if info:
+        linhas.append(" · ".join(info))
+    from sei_classes import ROTULO
+    cat = categoria_de(d)                       # documento do SEI já se identifica pela linha de assinatura acima
+    tec = [] if cat == "ato" else [f"{icone_documento(d)} {ROTULO.get(cat, 'anexo')}"]
+    tec.append(formato_doc(d))
+    tec = [x for x in tec if x]
+    if d.get("tamanho"):
+        tec.append(tamanho_txt(d["tamanho"]))
+    if d.get("imagens"):
+        tec.append(f"🖼️ {len(d['imagens'])} página(s) em imagem para a análise")
+    if tec:
+        linhas.append(" · ".join(tec))
+    estado_leitura = {"sem_acesso": "🔐 sem acesso para a unidade", "fora_do_pdf": "🔐 fora do PDF (sem assinatura de outra unidade)",
+                      "cancelado": "🗑️ cancelado", "nao_abriu": "🔐 não abriu", "digitalizado": "🖨️ digitalizado (imagem)"}
+    if d.get("tipo") in estado_leitura:
+        linhas.append(estado_leitura[d["tipo"]])
+    an = ler_json(pasta / "analises_docs" / f"{int(d['ordem']):03d}.json")
+    if an:
+        linhas += ["", "🧠 <b>ANÁLISE DO DOCUMENTO</b>"]
+        if an.get("resumo"):
+            linhas.append(h(curto(an["resumo"], 500)))
+        for rot, chave in (("📌 Pontos", "pontos"), ("🔢 Valores", "valores"), ("⏰ Prazos", "prazos")):
+            itens = [str(x) for x in (an.get(chave) or []) if str(x).strip()]
+            if itens:
+                linhas.append(f"<b>{rot}</b>\n" + "\n".join(f"• {h(curto(x, 160))}" for x in itens[:6]))
+        if an.get("relacao_pedido"):
+            linhas.append(f"🔗 <i>{h(curto(an['relacao_pedido'], 220))}</i>")
+    else:
+        arq = pasta / "documentos" / d.get("arquivo", "")
+        texto_doc = arq.read_text(encoding="utf-8", errors="ignore") if arq.exists() else ""
+        texto_doc = texto_doc.split("=" * 70, 1)[-1].strip()
+        texto_doc = re.sub(r"--- página \d+ ---", "", texto_doc)
+        if texto_doc and not texto_doc.startswith("[Sem acesso"):
+            linhas += ["", "🧾 <b>TRECHO</b> <i>(toque para abrir)</i>",
+                       f"<blockquote expandable>{h(curto(texto_doc, 1500))}</blockquote>",
+                       "<i>Para um resumo, toque em Analisar este documento.</i>"]
+    # Assinável pelo robô: documento interno, não cancelado, de processo na caixa, e (a) sem assinatura ou
+    # (b) gerado pela própria unidade, mesmo que já assinado por um colega (coassinatura: despacho do analista
+    # que o gerente também assina). Unidade: a do processo; o documento é dela pelo histórico ou pela árvore.
+    unidade = (reg.get("unidade") or "").upper()
+    da_unidade = bool(unidade) and unidade in ((d.get("unidade_geradora") or "").upper(), (d.get("sigla") or "").upper())
+    assinado = bool(d.get("assinado")) or bool(d.get("assinado_arvore"))
+    assinavel = eh_interno(d) and d.get("tipo") not in ("cancelado",) \
+        and d.get("situacao_arvore") != "cancelado" and reg.get("em_caixa", True) and (not assinado or da_unidade)
+    return {"texto": "\n".join(linhas), "digitos": so_digitos(reg.get("numero", "")), "ordem": d["ordem"],
+            "nome": nome, "tem_analise": bool(an), "assinavel": assinavel, "coassinatura": assinavel and assinado,
+            "da_unidade": da_unidade, "assinado_por": d.get("assinado_por", "")}
+
+
+# ------------------------------------------------------------ a caixa inteira
+MAX_LISTA = 50                  # processos listados por pedido (mande "tudo" para ver todos)
+
+
+def ultima_varredura_completa():
+    """Pasta do dia da última varredura completa (a que tem _indice.tsv)."""
+    dias = sorted(CAIXA.glob("????-??-??"), reverse=True) if CAIXA.exists() else []
+    return next((d for d in dias if (d / "_indice.tsv").exists()), None)
+
+
+def pastas_da_caixa(incluir_saidos=False):
+    """Pasta da coleta mais recente de cada processo da caixa (uma por processo):
+    1) estado/: a última coleta completa ("pasta") ou, para os que só foram listados
+       (não visualizados ou com erro), a pasta da lista ("pasta_lista");
+    2) processos da última varredura completa que ainda não têm estado/ (versões antigas
+       não registravam os não visualizados)."""
+    pastas, vistos = [], set()
+    for arq in sorted((BASE / "estado").glob("*.json")) if (BASE / "estado").exists() else []:
+        if arq.name.startswith("_"):
+            continue
+        e = ler_json(arq)
+        d = so_digitos(e.get("numero", "") or arq.stem)
+        vistos.add(d)
+        if e.get("em_caixa") is False and not incluir_saidos:
+            continue
+        for chave in ("pasta", "pasta_lista"):
+            pasta = Path(e.get(chave, "") or "/nao")
+            if (pasta / "dados.json").exists():
+                pastas.append(pasta)
+                break
+    ultima = ultima_varredura_completa()
+    if ultima:
+        for pasta in sorted(ultima.iterdir()):
+            if pasta.is_dir() and so_digitos(pasta.name) not in vistos and (pasta / "dados.json").exists():
+                if ler_json(pasta / "dados.json").get("em_caixa", True):
+                    pastas.append(pasta)
+    return pastas
+
+
+def processos_na_caixa():
+    """Processos que estão hoje na caixa, cada um pela sua coleta mais recente."""
+    linhas = []
+    try:
+        sys.path.insert(0, str(BASE))
+        import sei_busca
+        indice = sei_busca.atualizar_indice().get("processos", {})
+    except Exception:
+        sei_busca, indice = None, {}
+    for pasta in pastas_da_caixa():
+        reg = ler_json(pasta / "dados.json")
+        if not reg.get("em_caixa", True):
+            continue
+        a, origem = analise_de(pasta, reg)
+        chaves = sei_busca.juntar_chaves(a, indice.get(pasta.name, {})) if sei_busca else None
+        v = valores_das_colunas(reg, a, origem, chaves)
+        v["_dias"] = int(v["Dias na unidade"]) if v["Dias na unidade"].isdigit() else -1
+        v["_andamento"] = bool(reg.get("houve_andamento"))
+        v["_prio"] = prioridade_de(a)
+        v["_nao_vis"] = bool(reg.get("nao_visualizado")) and not reg.get("andamentos")
+        v["_fora_comp"] = fora_da_competencia(a) or ""
+        v["_erro"] = "Erro na coleta" in (reg.get("observacao") or "") and not reg.get("andamentos")
+        v["_coletado"] = reg.get("coletado_em", "")
+        linhas.append(v)
+    ordem = ordem_da_caixa()
+    if ordem:                                    # a mesma ordem da caixa no SEI (Recebidos, depois Gerados)
+        fim = len(ordem)
+        linhas.sort(key=lambda v: (ordem.get(so_digitos(v["Processo"]), fim), ORDEM_PRIORIDADE.get(v["_prio"], 3)))
+    else:                                        # coleta antiga, sem a ordem gravada: prioridade e tempo
+        linhas.sort(key=lambda v: (ORDEM_PRIORIDADE.get(v["_prio"], 3), -v["_dias"]))
+    return linhas
+
+
+def ordem_da_caixa():
+    """{dígitos do processo: posição} da última leitura da caixa no SEI (estado/_ordem_caixa.json)."""
+    d = ler_json(BASE / "estado" / "_ordem_caixa.json")
+    return {so_digitos(x.get("numero", "")): i for i, x in enumerate(d.get("ordem", []))}
+
+
+def linha_da_lista(v):
+    icone_c, classe = classificacao_curta(v["Classificação"])
+    dias = f"{v['_dias']} d" if v["_dias"] >= 0 else "—"
+    estado_txt = ("👁️ não visualizado (abrir no SEI)" if v.get("_nao_vis") else
+                  f"↪️ fora da competência → {v['_fora_comp']}" if v.get("_fora_comp") else
+                  "⚠️ erro na coleta" if v.get("_erro") else
+                  f"{icone_c} {classe}" if v["Classificação"] else "🧠 sem análise")
+    detalhes = " · ".join(x for x in (
+        estado_txt,
+        f"👤 {atribuido(v)}" if atribuido(v) else "👤 —",
+        "🆕" if v["_andamento"] else "") if x)
+    return (f"{icone_fora(v.get('_fora_comp'))}<b>{h(v['Processo'])}</b> · {dias}\n"
+            f"      {h(detalhes)}  {atalho(v['Processo'])}")
+
+
+def comando_clicavel(base, palavras):
+    """'/caixa', ['tudo','alta'] -> '/caixa_tudo_alta'. O Telegram só torna clicável o que
+    tem letras sem acento, números e sublinhado; se não der, devolve o texto para copiar."""
+    resto = "_".join(sem_acento_txt(p) for p in palavras)
+    if re.fullmatch(r"[a-z0-9_]*", resto) and len(base) + 1 + len(resto) <= 32:
+        return f"{base}_{resto}" if resto else base
+    return f"<code>{h(base + ' ' + ' '.join(palavras))}</code>"
+
+
+def sem_acento_txt(t):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
+
+
+def caixa_mensagens(filtro=""):
+    """Painel + lista (HTML). O filtro procura as palavras em todas as colunas
+    (ex.: "alta", "Gustavo", "T-7", "aditivo"); "tudo" mostra a lista sem limite."""
+    todas = processos_na_caixa()
+    if not todas:
+        return ["📭 Nenhum processo coletado ainda. Mande /varrer."]
+    palavras = [p for p in (sem_acento_txt(x) for x in filtro.split()) if p]
+    sem_limite = "tudo" in palavras
+    palavras = [p for p in palavras if p != "tudo"]
+    lista = [v for v in todas if all(p in sem_acento_txt(" ".join(
+        str(x) for k, x in v.items() if not k.startswith("_"))) for p in palavras)] if palavras else todas
+    if not lista:
+        return [f"🔎 Nenhum processo com <b>{h(' '.join(palavras))}</b>."]
+
+    def conta(cond):
+        return sum(1 for v in lista if cond(v))
+
+    prios = {}
+    for v in lista:
+        prios[v["_prio"] or "sem análise"] = prios.get(v["_prio"] or "sem análise", 0) + 1
+    pessoas = {}
+    for v in lista:
+        pessoas[atribuido(v) or "Sem atribuição"] = pessoas.get(atribuido(v) or "Sem atribuição", 0) + 1
+    coletas = sorted(v["_coletado"] for v in todas if v["_coletado"])
+    try:
+        ultima = datetime.fromisoformat(coletas[-1]).strftime("%d/%m %H:%M") if coletas else ""
+    except Exception:
+        ultima = ""
+    painel = ["📊 <b>Caixa da GEREST</b>" + (f" · filtro <i>{h(' '.join(palavras))}</i>" if palavras else ""),
+              f"<b>{len(lista)}</b> processos" + (f" de {len(todas)}" if palavras else "")
+              + (f" · 🕑 {ultima}" if ultima else ""),
+              "",
+              "  ".join(f"{ICONE_PRIORIDADE.get(k, '⚪')} {n}" for k, n in
+                        sorted(prios.items(), key=lambda x: ORDEM_PRIORIDADE.get(x[0], 3))),
+              f"🆕 {conta(lambda v: v['Situação'].startswith('Novo'))} novos  "
+              f"📬 {conta(lambda v: v['Situação'].startswith('Recém'))} recém-chegados  "
+              f"📝 {conta(lambda v: v['_andamento'])} com andamento",
+              f"⏳ {conta(lambda v: v['_dias'] > 15)} há +15 dias · {conta(lambda v: v['_dias'] > 30)} há +30 dias",
+              "",
+              "👥 " + " · ".join(f"{h(k)} {n}" for k, n in sorted(pessoas.items(), key=lambda x: -x[1])[:6])]
+    blocos = ["\n".join(painel)]
+    mostrar = lista if sem_limite else lista[:MAX_LISTA]
+    blocos.append("\n".join(linha_da_lista(v) for v in mostrar[:25]))
+    for i in range(25, len(mostrar), 25):
+        blocos.append("\n".join(linha_da_lista(v) for v in mostrar[i:i + 25]))
+    rodape = "👉 Toque no /p_… para abrir o processo."
+    if len(mostrar) < len(lista):
+        rodape = (f"… e mais {len(lista) - len(mostrar)}: {comando_clicavel('/caixa', ['tudo'] + palavras)}"
+                  + "\n" + rodape)
+    pessoa = next((sem_acento_txt(k.split()[0]) for k, _ in sorted(pessoas.items(), key=lambda x: -x[1])
+                   if k != "Sem atribuição" and k.split()), "")
+    atalhos = [comando_clicavel("/caixa", ["alta"]), comando_clicavel("/caixa", ["media"])]
+    if pessoa and re.fullmatch(r"[a-z0-9]+", pessoa):
+        atalhos.append(comando_clicavel("/caixa", [pessoa]))
+    atalhos.append(comando_clicavel("/caixa", ["aditivo"]))
+    blocos.append(rodape + "\nFiltrar: " + " · ".join(atalhos)
+                  + "\n<i>Outro filtro: /caixa seguido das palavras (ex.: /caixa T-7).</i>")
+    return juntar(blocos)
+
+
+# ------------------------------------------------------------ caixa em páginas (botões)
+POR_PAGINA = 15                 # processos por página no /caixa com botões
+FILTROS_RAPIDOS = {             # filtros dos botões (não dependem de palavras)
+    "@alta": ("🔴 Alta", lambda v: v["_prio"] == "alta"),
+    "@media": ("🟡 Média", lambda v: v["_prio"] in ("média", "media")),
+    "@baixa": ("🟢 Baixa", lambda v: v["_prio"] == "baixa"),
+    "@sem_analise": ("🧠 Sem análise", lambda v: not v["Classificação"] and not v.get("_nao_vis")),
+    "@nao_vis": ("👁️ Não visualizados", lambda v: v.get("_nao_vis")),
+    "@fora": ("↪️ Fora da competência", lambda v: bool(v.get("_fora_comp"))),
+    "@sem_atribuicao": ("👤 Sem atribuição", lambda v: not atribuido(v)),
+    "@novos": ("🆕 Novos e recém-chegados", lambda v: v["Situação"].startswith(("Novo", "Recém"))),
+    "@andamento": ("📝 Com andamento novo", lambda v: v["_andamento"]),
+    "@30dias": ("⏳ Há mais de 30 dias", lambda v: v["_dias"] > 30),
+    "@meus": ("🙋 Atribuídos a mim", None),      # depende de quem pergunta: atribuido_a_mim(v, eu)
+}
+PARTICULAS = {"de", "da", "do", "dos", "das", "e"}
+
+
+def atribuido_a_mim(v, eu):
+    """Processo atribuído agora a quem pergunta, pela matrícula ("… (m1526723)") ou, sem ela, pelo nome:
+    todos os nomes informados ("Bruno Araújo") têm de estar no nome do SEI ("Bruno Araújo da Silva"), e são
+    pelo menos dois. "Sem atribuição: removida por …" não conta (quem removeu não é o dono)."""
+    a = v.get("Atribuído a", "")
+    if not a or a.lower().startswith("sem atribu"):
+        return False
+    mat = (eu or {}).get("matricula", "").lower()
+    achada = re.search(r"\((m\d+)\)", a)
+    if mat and achada:
+        return achada.group(1).lower() == mat
+    nome = [p for p in sem_acento_txt((eu or {}).get("nome", "")).split() if p not in PARTICULAS]
+    no_sei = set(sem_acento_txt(re.sub(r"\(.*?\)", " ", a)).split())
+    return len(nome) >= 2 and all(p in no_sei for p in nome)
+
+
+def filtrar_caixa(todas, filtro, eu=None):
+    """Filtro = palavras (procuradas em todas as colunas) e/ou filtros rápidos (@alta...).
+    eu = {"matricula", "nome"} de quem pergunta, para o @meus."""
+    termos = filtro.split()
+    rapidos = [t for t in termos if t in FILTROS_RAPIDOS]
+    palavras = [sem_acento_txt(t) for t in termos if t not in FILTROS_RAPIDOS and t.lower() != "tudo"]
+    lista = todas
+    for r in rapidos:
+        lista = [v for v in lista if (atribuido_a_mim(v, eu) if r == "@meus" else FILTROS_RAPIDOS[r][1](v))]
+    if palavras:
+        lista = [v for v in lista if all(p in sem_acento_txt(" ".join(
+            str(x) for k, x in v.items() if not k.startswith("_"))) for p in palavras)]
+    nome = " + ".join([FILTROS_RAPIDOS[r][0] for r in rapidos] + ([" ".join(palavras)] if palavras else []))
+    return lista, nome
+
+
+def caixa_pagina(filtro="", pagina=1, eu=None):
+    """Uma página da caixa (HTML) para editar a mesma mensagem com os botões ◀️ ▶️.
+    eu = {"matricula", "nome"} de quem pergunta (filtro 🙋 @meus). Devolve dict: texto, pagina, paginas, total."""
+    todas = processos_na_caixa()
+    if not todas:
+        return {"texto": "📭 Nenhum processo coletado ainda. Toque em Varrer.", "pagina": 1, "paginas": 1, "total": 0}
+    lista, nome = filtrar_caixa(todas, filtro, eu)
+    paginas = max(1, -(-len(lista) // POR_PAGINA))
+    pagina = min(max(1, pagina), paginas)
+    prios = {}
+    for v in lista:
+        prios[v["_prio"] or "sem análise"] = prios.get(v["_prio"] or "sem análise", 0) + 1
+    coletas = sorted(v["_coletado"] for v in todas if v["_coletado"])
+    try:
+        ultima = datetime.fromisoformat(coletas[-1]).strftime("%d/%m %H:%M") if coletas else ""
+    except Exception:
+        ultima = ""
+    nao_vis = sum(1 for v in lista if v.get("_nao_vis"))
+    erros = sum(1 for v in lista if v.get("_erro"))
+    fora = sum(1 for v in lista if v.get("_fora_comp"))
+    topo = ["📊 <b>Caixa da GEREST</b>" + (f" · <i>{h(nome)}</i>" if nome else ""),
+            f"<b>{len(lista)}</b> processos" + (f" de {len(todas)}" if nome else "") + (f" · 🕑 {ultima}" if ultima else ""),
+            " · ".join(x for x in (f"👁️ {nao_vis} não visualizados" if nao_vis else "",
+                                   f"↪️ {fora} fora da competência" if fora else "",
+                                   f"⚠️ {erros} com erro na coleta" if erros else "") if x),
+            meus_como(eu) if "@meus" in filtro.split() else "",
+            "  ".join(f"{ICONE_PRIORIDADE.get(k, '⚪')} {n}" for k, n in
+                      sorted(prios.items(), key=lambda x: ORDEM_PRIORIDADE.get(x[0], 3))) if lista else ""]
+    if not lista:
+        corpo = ("🔎 Nenhum processo da caixa está atribuído a você agora." if "@meus" in filtro.split()
+                 else "🔎 Nenhum processo com esse filtro.")
+    else:
+        ini = (pagina - 1) * POR_PAGINA
+        corpo = "\n".join(linha_da_lista(v) for v in lista[ini:ini + POR_PAGINA])
+    rodape = f"<i>Página {pagina} de {paginas} · toque no /p_… para abrir</i>"
+    return {"texto": "\n".join(x for x in topo if x) + "\n\n" + corpo + "\n\n" + rodape,
+            "pagina": pagina, "paginas": paginas, "total": len(lista)}
+
+
+def meus_como(eu):
+    """Linha que diz como o 🙋 Atribuídos a mim reconheceu a pessoa."""
+    eu = eu or {}
+    if eu.get("matricula"):
+        return f"🙋 <i>pela matrícula {h(eu['matricula'])}" + (f" ({h(eu['nome'])})" if eu.get("nome") else "") + "</i>"
+    if eu.get("nome"):
+        return (f"🙋 <i>pelo nome “{h(eu['nome'])}” (sem matrícula cadastrada: informe-a em "
+                "📌 Acompanhamento › 👤 Meus processos)</i>")
+    return "🙋 <i>sem matrícula nem nome cadastrados: não sei quem é você</i>"
+
+
+# ------------------------------------------------------------ novidades da coleta
+MAX_NOVIDADES = 15              # processos listados em cada grupo (novos, com andamento)
+
+
+def ddmm(dia):
+    """'2026-10-01' -> '01/10'"""
+    return f"{dia[8:10]}/{dia[5:7]}" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia or "") else (dia or "")
+
+
+def novidades_mensagens(cabecalho=""):
+    """Resumo visual da última coleta (a partir de _novidades.json)."""
+    dias = sorted(CAIXA.glob("????-??-??"), reverse=True) if CAIXA.exists() else []
+    pasta_dia = next((d for d in dias if (d / "_novidades.json").exists()), None)
+    if not pasta_dia:
+        antigo = next((d / "_novidades.txt" for d in dias if (d / "_novidades.txt").exists()), None)
+        if not antigo:
+            return [(cabecalho + "\n" if cabecalho else "") + "📭 Ainda não há coleta com novidades."]
+        txt = antigo.read_text(encoding="utf-8")
+        return [(cabecalho + "\n\n" if cabecalho else "") + h(curto(txt, 3000))
+                + "\n\n<i>(formato antigo: a próxima varredura já sai no novo resumo)</i>"]
+    n = ler_json(pasta_dia / "_novidades.json")
+    try:
+        caixa = processos_na_caixa()
+    except Exception:
+        caixa = []
+    sem_analise = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
+    info = {so_digitos(v["Processo"]): v for v in caixa}
+
+    def linha(x, detalhe):
+        v = info.get(so_digitos(x["numero"]), {})
+        dias = x.get("dias", "")
+        tipo = curto(x.get("tipo", ""), 40)
+        de = (x.get("remetente", "") or "").replace("SEINFRA/", "")
+        partes = [f"{dias} d" if str(dias) != "" else "", h(tipo), f"de {h(de)}" if de else "", detalhe]
+        return (f"{icone_fora(v.get('_fora_comp'))}<b>{h(x['numero'])}</b>  {atalho(x['numero'])}\n"
+                f"      " + " · ".join(p for p in partes if p))
+
+    novos, mudou, sairam = n.get("novos", []), n.get("com_andamento", []), n.get("sairam", [])
+    ordem = lambda x: (ORDEM_PRIORIDADE.get(info.get(so_digitos(x["numero"]), {}).get("_prio", ""), 3),
+                       -int(x["dias"]) if str(x.get("dias", "")).isdigit() else 0)
+    novos, mudou = sorted(novos, key=ordem), sorted(mudou, key=ordem)
+    primeira = n.get("comparado_com") in ("", "nenhuma", None)
+    topo = [cabecalho] if cabecalho else []
+    topo += [f"📊 <b>Novidades de {ddmm(n.get('dia'))}</b>"
+             + (" · primeira coleta" if primeira else " · comparado com a coleta anterior de cada processo"),
+             f"📥 <b>{n.get('na_caixa', 0)}</b> na caixa  🆕 <b>{len(novos)}</b> novos  "
+             f"📝 <b>{len(mudou)}</b> com andamento  🚪 <b>{len(sairam)}</b> saíram  💤 {n.get('sem_mudanca', 0)} sem mudança"]
+    if sem_analise:
+        topo.append(f"🧠 {sem_analise} sem análise → /analisar (analisa todos, em lotes)")
+    blocos = ["\n".join(topo)]
+    for titulo, grupo, detalhe in (("🆕 Novos na caixa", novos, lambda x: ""),
+                                   ("📝 Com andamento novo", mudou, lambda x: h(x.get("novidade", "")))):
+        if not grupo or (primeira and titulo.startswith("🆕")):
+            continue
+        linhas = [f"<b>{titulo} ({len(grupo)})</b>"] + [linha(x, detalhe(x)) for x in grupo[:MAX_NOVIDADES]]
+        if len(grupo) > MAX_NOVIDADES:
+            linhas.append(f"… e mais {len(grupo) - MAX_NOVIDADES}: veja em /caixa ou na planilha")
+        blocos.append("\n".join(linhas))
+    if sairam:
+        linhas = [f"<b>🚪 Saíram da unidade ({len(sairam)})</b>"]
+        for x in sairam[:MAX_NOVIDADES]:
+            x = saida_corrigida(x)
+            como = x.get("como") or x.get("acao", "")
+            linhas.append(f"🚪 <b>{h(x.get('numero', ''))}</b>  {atalho(x.get('numero', ''))}\n"
+                          f"      {h(como)}" + (f" para {h(x['destino'])}" if x.get("destino") else "")
+                          + f" · {h(nome_curto(x.get('usuario_nome') or x.get('usuario') or '?'))}"
+                          + (f" · {h(x.get('data', '')[:16])}" if x.get("data") else ""))
+            if x.get("documento"):
+                linhas.append(f"      📄 {h(x['documento'])}")
+            if x.get("sem_documento"):
+                linhas.append("      ⚠️ <i>sem documento oficial da GEREST</i>")
+            elif x.get("motivo"):
+                linhas.append(f"      💬 <i>{h(curto(x['motivo'], 160))}</i>")
+            for d in (x.get("depois_da_saida") or [])[:2]:
+                linhas.append(f"      📎 já na {h(sigla(x.get('destino', '')))}: {h(d)}")
+        blocos.append("\n".join(linhas))
+    if not novos and not mudou and not sairam:
+        blocos.append("😌 Nada mudou desde a coleta anterior.")
+    blocos.append("👉 Toque no /p_… para abrir · /caixa para a lista completa")
+    return juntar(blocos)
+
+
+# ------------------------------------------------------------ desempenho por servidor
+UNIDADE = "SEINFRA/GEREST"
+ACOES = [   # (chave, ícone, rótulo, padrão no texto do andamento da unidade)
+    ("enviados", "📤", "enviados", r"remetido pela unidade"),
+    ("concluidos", "✅", "concluídos", r"conclus[ãa]o do processo|processo conclu[íi]do"),
+    ("assinados", "✍️", "assinados", r"assinad"),
+    ("gerados", "📝", "documentos gerados", r"gerad[oa] documento|documento\s+\S*\s*gerad|inclu[íi]d[oa] documento|"
+                                         r"documento externo|arquivo .*anexad"),
+    ("atribuicoes", "👥", "atribuições feitas", r"atribu[íi]d[oa] para|atribui[çc][ãa]o"),
+    ("recebidos", "📥", "recebimentos", r"recebido na unidade"),
+]
+
+
+def eventos_da_unidade(dias, unidade=UNIDADE):
+    """Ações dos servidores da unidade nos últimos N dias, tiradas do histórico (andamentos)
+    da coleta mais recente de cada processo, inclusive dos que já saíram, e das saídas."""
+    desde = datetime.now() - __import__("datetime").timedelta(days=dias)
+    vistos, eventos, nomes = set(), [], {}
+    for pasta in pastas_da_caixa(incluir_saidos=True):
+        reg = ler_json(pasta / "dados.json")
+        num = reg.get("numero", "")
+        for a in reg.get("andamentos", []):
+            desc = a.get("descricao", "")
+            enviado = re.search(rf"remetido pela unidade\s+{re.escape(unidade)}\b", desc, re.I)
+            if a.get("unidade") != unidade and not enviado:
+                continue
+            quando = data_flex(a.get("data"))
+            if not quando or quando < desde:
+                continue
+            usuario = a.get("usuario", "")
+            if a.get("usuario_nome"):
+                nomes[usuario] = a["usuario_nome"]
+            for chave, _, _, padrao in ACOES:
+                if chave == "enviados" and not enviado:
+                    continue
+                if chave != "enviados" and enviado:
+                    continue
+                if re.search(padrao, desc, re.I):
+                    k = (num, a.get("data"), usuario, chave)
+                    if k not in vistos:
+                        vistos.add(k)
+                        eventos.append({"numero": num, "data": quando, "usuario": usuario, "acao": chave,
+                                        "descricao": desc})
+                    break
+    for arq in (BASE / "estado").glob("*.json"):     # saídas registradas (processos que já não estão)
+        if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
+            continue
+        e = ler_json(arq)
+        sd = e.get("saida") or (e.get("ultima_saida") if e.get("em_caixa") else None)
+        if not sd or not sd.get("usuario"):
+            continue
+        quando = data_flex(sd.get("data"))
+        chave = "concluidos" if (sd.get("como") or sd.get("acao", "")).startswith("Conclu") else "enviados"
+        k = (e.get("numero", ""), sd.get("data"), sd["usuario"], chave)
+        if quando and quando >= desde and k not in vistos:
+            vistos.add(k)
+            if sd.get("usuario_nome"):
+                nomes[sd["usuario"]] = sd["usuario_nome"]
+            eventos.append({"numero": e.get("numero", ""), "data": quando, "usuario": sd["usuario"],
+                            "acao": chave, "descricao": sd.get("acao", "")})
+    return eventos, nomes
+
+
+def desempenho_mensagem(dias=30, usuario=None):
+    """Painel por servidor (ou detalhe de um servidor). Devolve (texto HTML, lista de servidores)."""
+    eventos, nomes = eventos_da_unidade(dias)
+    carga, antigos = {}, {}
+    try:
+        for v in processos_na_caixa():
+            quem = atribuido(v)
+            if quem:
+                carga[quem] = carga.get(quem, 0) + 1
+                if v["Dias atribuído"].isdigit() and int(v["Dias atribuído"]) > 30:
+                    antigos[quem] = antigos.get(quem, 0) + 1
+    except Exception:
+        pass
+    tempos = {}                                  # dias na unidade até o servidor enviar/concluir
+    for arq in (BASE / "estado").glob("*.json"):
+        if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
+            continue
+        e = ler_json(arq)
+        sd = e.get("saida") or {}
+        quando = data_flex(sd.get("data"))
+        if not sd.get("usuario") or not quando or (datetime.now() - quando).days > dias:
+            continue
+        reg_s = ler_json(Path(e.get("pasta", "") or "/nao") / "dados.json")
+        chegou = data_flex(reg_s.get("data_chegada"))
+        if chegou and quando >= chegou:
+            tempos.setdefault(sd["usuario"], []).append((quando - chegou).days)
+    rotulo = {c: (i, r) for c, i, r, _ in ACOES}
+    if usuario:
+        meus = sorted((e for e in eventos if e["usuario"] == usuario), key=lambda e: e["data"], reverse=True)
+        nome = nomes.get(usuario, usuario)
+        cont = {}
+        for e in meus:
+            cont[e["acao"]] = cont.get(e["acao"], 0) + 1
+        linhas = [f"👤 <b>{h(nome_curto(nome))}</b> ({h(usuario)}) · últimos {dias} dias", ""]
+        linhas.append("  ".join(f"{rotulo[c][0]} {cont[c]} {rotulo[c][1]}" for c, *_ in ACOES if cont.get(c)) or
+                      "Nenhuma ação registrada no período.")
+        if carga.get(nome_curto(nome)):
+            linhas.append(f"📌 {carga[nome_curto(nome)]} processos atribuídos agora")
+        if meus:
+            linhas += ["", "<b>Últimas ações</b>"]
+            linhas += [f"{rotulo[e['acao']][0]} {e['data']:%d/%m %H:%M} · <b>{h(e['numero'])}</b> {atalho(e['numero'])}"
+                       for e in meus[:15]]
+            if len(meus) > 15:
+                linhas.append(f"<i>… e mais {len(meus) - 15}</i>")
+        return "\n".join(linhas), []
+    por = {}
+    for e in eventos:
+        por.setdefault(e["usuario"], {}).setdefault(e["acao"], 0)
+        por[e["usuario"]][e["acao"]] += 1
+    ordem = sorted(por, key=lambda u: -sum(por[u].values()))
+    linhas = [f"📊 <b>Movimentação no SEI</b> · últimos {dias} dias", f"<i>{len(eventos)} ações de "
+              f"{len(ordem)} servidores da GEREST, nos processos coletados</i>", ""]
+    for u in ordem[:15]:
+        c = por[u]
+        nome = nome_curto(nomes.get(u, u))
+        linhas.append(f"👤 <b>{h(nome)}</b> · {sum(c.values())}")
+        extra = []
+        if tempos.get(u):
+            extra.append(f"⏱️ {round(sum(tempos[u]) / len(tempos[u]))} d até enviar")
+        if carga.get(nome):
+            extra.append(f"📌 {carga[nome]} na caixa" + (f" ({antigos[nome]} há +30 d)" if antigos.get(nome) else ""))
+        linhas.append("      " + "  ".join(f"{rotulo[k][0]} {c[k]}" for k, *_ in ACOES if c.get(k)))
+        if extra:
+            linhas.append("      " + "  ".join(extra))
+    if not ordem:
+        linhas.append("Nenhuma ação da unidade registrada no período.")
+    linhas += ["", "  ".join(f"{i} {r}" for _, i, r, _ in ACOES)
+               + "  ⏱️ média de dias na unidade até o servidor enviar  📌 atribuídos agora",
+               "<i>Conta o que aparece no histórico dos processos coletados: mostra movimentação, não mede a "
+               "qualidade nem a complexidade do trabalho.</i>"]
+    return "\n".join(linhas), [(u, nome_curto(nomes.get(u, u))) for u in ordem[:8]]
+
+
+# ------------------------------------------------------------ busca por palavras
+def busca_mensagens(consulta):
+    """Resultado de sei_busca.buscar em mensagens HTML, com atalhos /p_ clicáveis."""
+    sys.path.insert(0, str(BASE))
+    import sei_busca
+    r = sei_busca.buscar(consulta)
+    if not r["termos"]:
+        return ["🔎 Mande as palavras junto: /buscar corredor t-7 · /buscar \"reparo profundo\" bgs"]
+    termos = " + ".join(r["termos"])
+    if not r["total"]:
+        return [f"🔎 Nenhum processo na caixa com <b>{h(termos)}</b>.\n"
+                "Dica: use o começo da palavra (compact acha compactação) ou menos palavras."]
+    nomes_campo = {"principal": "especificação/palavras-chave", "classe": "classificação",
+                   "analise": "análise", "nomes": "nome de documento", "texto": "texto dos documentos"}
+    blocos = [f"🔎 <b>{r['total']}</b> processo{'s' if r['total'] > 1 else ''} com <b>{h(termos)}</b>"
+              + (f" · mostrando {len(r['resultados'])}" if r["total"] > len(r["resultados"]) else "")]
+    for x in r["resultados"]:
+        pasta = Path(x["pasta"])
+        reg = ler_json(pasta / "dados.json")
+        a, origem = analise_de(pasta, reg)
+        v = valores_das_colunas(reg, a, origem)
+        dias = v["Dias na unidade"]
+        icone_c, classe = classificacao_curta(a.get("classificacao"))
+        linha = (f"{icone_fora(fora_da_competencia(a))}<b>{h(x['numero'])}</b>"
+                 + (f" · {dias} d" if dias else "") + f"  {atalho(x['numero'])}\n"
+                 f"      {icone_c} {h(classe) if a.get('classificacao') else 'sem análise'}"
+                 + (f" · <i>{h(curto(reg.get('especificacao'), 60))}</i>" if reg.get("especificacao") else ""))
+        linha += f"\n      📍 {h(', '.join(nomes_campo.get(c, c) for c in x['onde']))}"
+        if x["trecho"]:
+            linha += f"\n      <i>“{h(curto(x['trecho'], 160))}”</i>"
+        blocos.append(linha)
+    blocos.append("👉 Toque no /p_… para abrir. Expressão exata entre aspas: /buscar \"reparo profundo\"")
+    return juntar(blocos)
+
+
+def palavras_mensagem():
+    sys.path.insert(0, str(BASE))
+    import sei_busca
+    lista = sei_busca.ler_lista()
+    linhas = ["🏷️ <b>Palavras monitoradas</b>",
+              "<i>Marco em cada processo os termos desta lista que aparecem nele.</i>", ""]
+    linhas += [f"• <b>{h(t)}</b>" + (f"  <i>({h(' | '.join(v[1:]))})</i>" if len(v) > 1 else "")
+               for t, v in lista] or ["(lista vazia)"]
+    linhas += ["", "Acrescentar: /palavras + Corredor T-7 | T-7 | T7",
+               "Tirar: /palavras - BRT"]
+    return "\n".join(linhas)
+
+
+def sem_tags(t):
+    return html.unescape(re.sub(r"</?[a-z][^>]*>", "", t))
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a and a[0] == "--caixa":
+        print("\n\n".join(sem_tags(m) for m in caixa_mensagens(" ".join(a[1:]))))
+    elif len(a) == 2 and a[0] == "--completo":
+        print("\n\n".join(sem_tags(m) for m in resumo_mensagens(a[1])))
+    elif len(a) == 1:
+        print(sem_tags(cartao_processo(a[0])["texto"]))
+    else:
+        print(__doc__)
+        sys.exit(1)

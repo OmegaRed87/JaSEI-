@@ -1,0 +1,21 @@
+# Desenhos padrão (Anexos) — projetos-tipo municipais de drenagem e pavimentação
+
+Imagens das pranchas-padrão (digitalizadas). Abra com a ferramenta de leitura quando o processo tratar do dispositivo
+correspondente, para comparar com o projeto apresentado (dimensões, materiais, detalhes). Fonte: anexos das diretrizes
+municipais de drenagem e pavimentação.
+
+- Anexo I — Seções do pavimento tipo: anexo_01_secoes_do_pavimento_tipo.jpg
+- Anexo II — Seções do pavimento tipo: anexo_02_secoes_do_pavimento_tipo.jpg
+- Anexo III — Projeto padrão de boca de lobo e meio fio: anexo_03_projeto_padrao_de_boca_de_lobo_e_meio_fio.jpg
+- Anexo IV — Poço de visita - DN 08 m e 06 m: anexo_04_poco_de_visita_dn_08_m_e_06_m.jpg
+- Anexo V — Poço de Visita - DN 10 m: anexo_05_poco_de_visita_dn_10_m.jpg
+- Anexo VI — Poço de visita - DN 120 m: anexo_06_poco_de_visita_dn_120_m.jpg
+- Anexo VII — Poço de Visita - DN 150 m: anexo_07_poco_de_visita_dn_150_m.jpg
+- Anexo VIII — Anel do poço de visita: anexo_08_anel_do_poco_de_visita.jpg
+- Anexo IX — Tampão e anel do poço de visita: anexo_09_tampao_e_anel_do_poco_de_visita.jpg
+- Anexo X — Estrutura de Lançamento 60 cm e 80 cm: anexo_10_estrutura_de_lancamento_60_cm_e_80_cm.jpg
+- Anexo XI — Estrutura de Lançamento 100 cm: anexo_11_estrutura_de_lancamento_100_cm.jpg
+- Anexo XII — Estrutura de Lançamento 120 cm: anexo_12_estrutura_de_lancamento_120_cm.jpg
+- Anexo XIII — Estrutura de Lançamento 150 cm: anexo_13_estrutura_de_lancamento_150_cm.jpg
+- Anexo XIV — Estrutura de Lançamento rede dupla 120 m: anexo_14_estrutura_de_lancamento_rede_dupla_120_m.jpg
+- Anexo XV — Estrutura de Lançamento rede dupla 150m: anexo_15_estrutura_de_lancamento_rede_dupla_150m.jpg

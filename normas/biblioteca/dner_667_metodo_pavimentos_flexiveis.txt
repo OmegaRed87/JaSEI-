@@ -1,0 +1,1357 @@
+DNER — Método de Projeto de Pavimentos Flexíveis (publicação 667)
+Hierarquia: referência técnica
+ATENÇÃO: documento digitalizado; o texto abaixo é OCR APROXIMADO (acentos e números podem sair errados). Para
+conferir um valor, abra a imagem da página indicada.
+======================================================================
+--- página 1 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_01.jpg) ---
+S67
+22
+
+METODO DE PROJETO DE
+PAVIMENTOS FLEXIVEIS
+
+RIO DE JANEIRO
+1981
+
+MT-DNER-INSTITUTO DE PESQUISAS RODOVIARIAS.
+
+DIVISAO DE INFORMATICA TECNICO CIENTIFICA
+
+--- página 2 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_02.jpg) ---
+MINISTERIO DOS TRANSPORTES.
+DEPARTAMENTO NACIONAL DE ESTRADAS DE RODAGEM
+INSTITUTO DE PESQUISAS RODOVIARIAS
+DIVISAO DE INFORMATICA TECNICO-CIENTIFICA
+
+667
+22
+
+METODO DE PROJETO
+DE PAVIMENTOS FLEXIVEIS
+
+ENGOMURILLO LOPES DE SOUZA
+
+3? Edi¢&o
+
+RIO DE JANEIRO
+1981
+
+--- página 3 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_03.jpg) ---
+SOUZA, Murillo Lopes de. Método de projeto de pavimentos flex veis.
+Sed. rev. e atual. Rio de Janeiro, IPR., 1981 (IPR. Publ. 667).
+1, Pavimento betuminoso, |. Série. I, T/tulo.
+
+B. Central CDD. 625-85
+DNER
+
+Os conceitos emitidos neste trabalho, correspondem, apenas,
+aos pontos de vista do autor.
+
+--- página 4 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_04.jpg) ---
+Resumo
+
+No presente trabalho apresenta-se um método de dimensiona
+mento de pavimentos flexiveis com base na experiéncia do Corpo de Engenheiros do
+Exército dos Estados Unidos da América do Norte e em algumas conclusées obtidas na
+Pista Experimental da AASHO.
+
+--- página 5 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_05.jpg) ---
+10
+
+v
+
+SUMARIO
+
+Paginas
+Introdugso 7
+Capacidade de suporte .. 7
+Classificagéo dos materiais granulares empregados no pavimento um: 8
+Trafego .. 10
+Fator climético Regional ... M4
+
+Coeficiente de equivaléncia estrutural
+
+Espessura minima de revestimento betuminoso ...
+
+Dimencionamento do pavimento
+
+Exemplo de dimensionamento
+
+Acostamento ..
+
+Pavimento por etapas ..
+
+--- página 6 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_06.jpg) ---
+1 —  Introdug%o — O método ora apresentado tem como base o trabalho “Design of Flexible
+Pavements Considering Mixed Loads and Traffic Volume”, da autoria de WJ. Turnbull, C.R.
+Foster e R.G. Ahivin, do Corpo de Engenheiros do Exército dos E,E.U.U ¢ conclusées obtidas na
+Pista Experimental da AASHTO
+
+2 — Capacidade de suporte — A determinacdo da capacidade de suporte do subleito e dos mate-
+riais granulares constitutivos do pavimento € feita pelo C.B.R., em corpos de prova indeformados
+ou moldados em laboratorio, nas condicSes de massa especffica e umidade especificadas para o
+servigo no campo e submetidos a embebicdo durante quatro dias.
+
+Quando se desejar e for justificdvel uma seguranca maior, em vez do C.B.R.,
+pode-se usar um C.B.R corrigido em funcdo do Indice de Grupo (1.G.), que é denominado Indice
+
+de Suporte (1.S.) .
+O Indice de Suporte (1.S.) 6 dado por:
+
+1s. __©.B.R. +C. G
+2
+
+com a condi¢ao 1.S. < C.B.R
+
+C.B.R = valér C.B.R. determinado no ensaio respectivo e nas condigdes descritas anteriormente.
+
+C.B.R..g, = um valor dado na tabela a seguir
+
+TABELA —1
+Indice de C.B.R.
+Grupo (1.G.) 1G.
+
+i) 20
+
+1 18
+
+2 15
+
+3 13
+
+4 12
+
+5 10
+
+6 9
+
+7 8
+
+8 7
+9a10 6
+Wal2 5
+13.414 4
+15a17 3
+18a 20 2
+
+--- página 7 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_07.jpg) ---
+A tabela anterior pode ser substitu(da por outra desde que se disponha de me
+Ihor correlagdo entre 1.G. eC.B.R.*
+
+Exemplos de célculo de 1.S.
+Exemplo 1 — Calcular o I.S. de um material que apresenta C.B.R. = 10€1.G. =9
+
+C.B.R. = 10
+C.BRig. =
+
+CBR. +CBRig _ 10+6 4
+
+2 2
+
+plo 2 — Calcular o |.S. de um material que apresenta C.B.R. = 12¢1.G. = 1
+
+C.B.R. = 12
+CBRy Gg = 18
+LS. = 12
+
+No caso de anteprojetos, para efeito de estimativa apenas, e quando nao se dis-
+poe do valor C.B.R., pode-se tomar, como capacidade de suporte dos materiais, o valor C.B.R.y g.-
+>me © pavimento é dimensionado em fungdo da capacidade de suporte do subleito, vé-se que hé
+
+s alternativas:
+
+a) em funcdo do C.B.R.
+b) em funcdo do L.S.
+c) em fungdo do C.B.R.y Gg,
+
+O procedimento normal é 0 dimensionamento em fungo do C.B.R. ¢ a adogéo
+des alternativas b ou c deve ser convenientemente justificada.
+
+O subleito e as diferentes camadas do pavimento devem ser compactadas de a-
+cordo com os vaiores fixados nas “Especifiges Gerais”, recomendando-se que, em nenhum caso, 0
+grau de compactagao deve ser inferior a 100% com relagdo ao ensaio AASHTO normal.
+
+Os materiais do subleito devem apresentar uma expansfo, medida no ensaio
+C.B.8., menor ou igual a 2%
+
+3 — ClassificagSo dos materiais granulares empregados no pavimento.
+
+a) Materiais para reforco do subleito, os que apresentam:
+1S. ov C.B.R. maior que o subleito
+Expansio < 2%
+
+1esmo significado de I.S.C. (Indice Suporte C:
+
+--- página 8 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_08.jpg) ---
+b) Materiais para sub-base, os que apresentam:
+
+LS. ou C.B.R. > 20
+
+LG. =0
+
+Expansio < 1% (medida com sobrecarge de 10 Tbs)
+c) Materiais para base, os que apresentam:
+
+C.B.R. » 80
+
+Expansio < 0,5% (medide com sobrecarga de 10 Ibs)
+
+Limite de liquide < 25
+
+Indice de plasticidade <6
+
+Caso 0 limite de liquidez seja superior a 25 e/ou o indice de plasticidade seja su-
+perior a 6, o material pode ser empregado em base (satisteitas as dernais condic6es), desde que o
+equivalente de areia seja superior a 30%.
+
+Para um nimero de repetigdes do eixo-padrio, durante 0 periodo do projeto
+N < 108, podem ser empregados materiais com C.B.R. > 60. ¢ as faixas granulomeétricas E @ F
+da AASHTO.
+
+Os materiais para base granular devem se enquadrar numa das seguintes faixas
+granulomeétricas:
+
+TABELA —2
+Percentagem em peso passando
+on — 4
+Peneiras A B c D
+'
+
+2" 100 100 - -
+
+” - 75-90 100 100
+3/8 30-65 40-75 50-85 60 — 100
+NO 4 25-55 30 — 60 36 — 65 50 — 85
+N@ 10 15 -— 40 20 — 45 25 — 50 40-70
+N° 40 8-20 15 — 30 15 — 30 25 —45
+N® 200 2-8 5-15 5-15 5-20
+
+A fragdo que passa na pencira n? 200 deve ser inferior a 2/3 de fracao que pas-
+sana peneira n9 40. A fraco gratida deve apresentar um desgaste Los Angeles inferior a 50. Pode
+sar aceito ur valor de desgaste maior, desde que haja experiéncia no uso do material.
+
+Em casos especiais podem ser especificados outros ensaios representativos da
+durabilidade da frae%o graida.
+
+--- página 9 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_09.jpg) ---
+10
+
+Para 0 caso de materiais lateriticos, as ““Especificagbes Gerais” fixardo valores
+para expansSo, indices de consisténcia, granulometria e durabilidade da fracdo gratida
+
+4 — Tréfego — O pavimento ¢ dimensionado em funcdo do numero equivalente (N) de opera
+es de um eixo tomado como padr&o, durante o periodo de projeto escolhido. A Fig. 1 e Tabela 8
+dio 05 fatores de equivaléncia de operagdo entre eixos simples e em “tandem”, com diferentes car
+gas € 0 eixo simples pedro com carga de 8,2 t (18.000 1bs).
+
+Sendo V1 0 volume médio didrio de tréfego no ano de abertura, num sentido e
+admitindo-se uma taxa t% de crescimento anual, em progressdo aritmética, o volume médio diario
+de tréfego, Vm, (num sentido) durante o periodo de P anos, seré
+
+Vm = — 1B + (P-1) v0
+
+2
+
+O wolume total de tréfego, (num sentido) durante o periodo,Vt, sera
+Vt= 365 x P x Vm
+
+Admitindo-se uma taxa t% de acrescimento anual em progress geométrica, 0
+volume total do tréfego, Vt, durante o periodo de projeto é dado por:
+
+: .
+ve 3851 {0 + woo)? - 3
+1/100
+
+Conhecido Vt, calcula-se N, que € 0 numero equivalente de operacées do eixo
+simples padr&o durante o periodo de projeto e o parémetro de tréfego usado no dimensionamento
+
+N= Vt x (F.E) x (F.C)
+(F.E) x (F.C) = F.V
+N=Vt x (F.V)
+
+F.E ¢ um fator de eixos, isto é, um numero que, multiplicado pelo numero de
+veiculos, dé © numero de eixos correspondentes. F.C 6 um fator de carga, isto é, um numero que
+multiplicado palo nimero de eixos que operam, dé 0 numero de eixos equivalentes ao eixo padrao
+F.V um fator de veiculo, isto é, um numero que multiplicado pelo numero de veiculos que ope
+
+ram, dé, diretamsnte, o mimero de eixos equivalentes ao eixo padr&o.
+
+Para o cd4lculo de F.E, F.C e F.V, é necessério conhecer a composicao de trafe
+90. Para isto, 6 necessdrio fazer uma contagem do tréfego na estrada que se esté considerando, es
+tudando-se um certo volume total do tréfego, Vt ( para o perfodo de amostragem). Faz-se a conta
+gem do numero total de eixos, n e pesam-se todos estes eixos.
+
+--- página 10 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_10.jpg) ---
+1
+
+Tem-sen= Vt x (F.E), donde, F.E = —O~
+Vt
+
+Com os dados de pesagem, organiza-se um quadro, como o seguinte, grupando-
+se os diversos eixos por intervalos de carga, representados pelo seu ponto central:
+
+TABELA —3
+(1) (2) (3) (4)
+Eixos Fator de equiva- Equivaléncia de
+Simples Percentagem lencia operagdes
+(t)
+t Eixos tan-
+dem (t)
+
+Os valores de coluna 3 sao obtidos da Fig. 1 @ tabela 8
+Os valores da coluna 4 séo os produtos dos valores da coluna 2 pelos da coluna 3.
+© somatério dos valores da ccluna 4 representa o produto 100 x (F.C), isto 6,
+
+Equivaléncia = 100 F.C
+
+Donde, F.c = —Equivaléncia_
+100
+
+F.V=  (F.E) x (F.C)
+
+Normalmente, o cdlculo de N é feito de acordo com as seguintes etapas:
+
+--- página 11 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_11.jpg) ---
+12
+
+a) Célculo de Vt através de dados estatisticos da estrada que se esté conside
+rando, incluindo-se a fixao de V1 (onde devem ser levados em conta os tréfegos gerado e desvia-
+do), do tipo de crescimento e de sua taxa t. O cdlculo de Vt pode ser feito também em face de um
+estudo econémico da regio.
+
+b) Calculo de F.V, através dos F.V individuais (F.Vi) para as diferentes catego
+rias de veiculos, determinadas numa estagdo ae pesagem representativa da regio e das percenta-
+gens P; (determinadas no item a) com que estas catoyorias de vefculos ocorrem na estrada que esté
+sendo onsiderada,
+
+Fv =-2 (Pi) x (Fi)
+100
+
+Os diferentes veiculos so classificados pelo DNER nas seguintes categorias:
+
+a) automédveis
+
+b) dnibus
+
+¢) caminhées leves, com dois eixos simples, de rodas simples
+
+d) caminhdes médios, com dois eixos, sendo o traseiro de rodas duplas
+
+e) caminhdes pesados, com dois eixos, sendo 0 traseiro “tandem”
+
+f) reboques e semi-reboques: as diferentes condi¢des de veiculos, em unidades
+multiplas.
+
+Os F.Vi para automéveis e caminhdes leves (embora calculdveis) sao desprezi-
+
+veis, interessando especialmente, os F.Vi para caminhdes médios, pesados e reboques e semi-rebo-
+ques.
+
+Exemplo 1
+
+Para dados de uma pesagem efetuada e adotando os fateres de equivaléncia da
+Fig.1 e Tabela 8, resultaram os sequintes F.Vi.
+
+Classe de veiculo
+
+Automéveis ~
+Caminhées leves -
+
+Caminhdes médios 1,67
+Camirhées pesados 13,17
+Reboques e semi-reboques 10,12
+Onibus 0,76
+
+Exemplo 2
+
+Calcular 0 numero N para uma estrada, que apresenta um Vm = 1600 (P = 20
+anos). Os F.Vi so 0s do exemplo anterior, A composiggo de tréfego 6 a seguinte:
+
+--- página 12 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_12.jpg) ---
+13
+Automéveis — 50%
+Caminhdes leves — 4%
+Onibus — 5%
+Caminhées médios — 32%
+Caminhées pesados — 8%
+Rebeques e semi-reboques - 1%
+100%
+
+Solugdo
+
+a) Considerando o tréfego total
+
+F.v = 22 (Pi) x (F.Vi) ~ 9.95 x 0,76 + 0,32 x 1,67 + 0,08 x 13,17 + 0,01 x
+100
+
+10,12 = 0,038 + 0,535 + 1,050 + 0,101 1,724
+FV = 1,724
+
+Vt = 365 x P x Vm = 365 x 20 x 1600 - 11.700.000
+N = Vt x (F.V) = 11.700.000 x 1,724 = 20.200.000 = 2,02 x 107
+
+b) Considerando s6 0 tréfego comercial
+
+Carinhées leves — 4%
+Caminhées médios — 32%
+Caminhées pesados — 8%
+Reboquese semi-reboques - 1%
+Onibus — 5%
+50%
+ou
+Onibus — 10%
+Caminhées leves. — 8%
+Caminhées médios — 64%
+Caminhées pesados — 16%
+Reboques e semi-reboques — 2% _
+100%
+py Seth ee = 0,64 x 1,67 + 0,16 x 13,17 + 0,02 x 10,12 + 0,1 x
+
+0,76 = 1,070 + 2,100 + 0,203 + 0,076 = 3,449
+Vm =0,5 x 1600 = 800; Vt = 365 x 20 x 800 ~ 5.850.000
+N = 5.850.000 x 3,449 = 20.200.000 = 2,02 x 107
+O valor Vm deve estar de acordo com a capacidade de tréfego da estrada. O Bu
+
+reau of Public Roads dos EEUU dé as seguintes indicagSes sobre capacidade de tréfego das rodovs
+as:
+
+--- página 13 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_13.jpg) ---
+14
+
+NOTA : Bureau of Public Roads, atual Federal Highway, Administration.
+
+TABELA —4
+
+Percentagem | Capacidade: volume médio didrio de tréfego (automéveis e caminhdes
+de verculos | nas duas direcdes).
+
+comerciais | Rodovia rural Rodovia ruralcom 4 | Rodovia urbana
+com 2 faixas faixas de trdfego. com 4 faixas de
+
+de trdfego tréfego
+
+0 5.750 19.250 37.500
+
+10 5.200 17.500 34.000
+
+20 4.800 16.050 31.000
+
+NOT, No Brasi
+trdfego total.
+
+10 entanto, a percentagem de veiculos comerciais oscila entre 50% e 70% do
+
+O tréfego, para efeito de projeto, é o da faixa de trdfego mais solicitada. A fal.
+ta de dados mais precisos, so fornecidas as seguintes indicacées:
+
+Percentagens de tréfego comercial (em relac3o a0 tréfego comercial nos dois
+sentidos) na faixa de tréfego tomada para projeto.
+
+TABELA — 5
+Numero de faixas de % de veiculos comerciais
+tréfego na faixa de projeto
+
+(2 sentidos)
+
+2 50
+4 35a 48
+6 ou mais 25a 48
+5 — Fator climético Regional — Para levar em conta as variagSes de umidade dos materiais do
+
+pavimento durante as diversas estacSes do ano (0 que se traduz em variagdes de capacidade de su
+porte dos materiais) 0 numero 2juivalente de operagbes do cixo-padrao ou pardmetro de trafego,
+N, deve ser multiplicado por um coeiiziente (F.R) que, na pista experimental da AASHTO, variou
+de 0,2 (ocasiéo em que prevalecem baixos teores de umidade) a 5.0 (ocasi6es em que os materiais
+esto praticamente saturados).E possivel que, no método, objeto deste trabalho, estes coeficientes
+sejam diferentes, em fungdo da diferenga de sensibilidade & varia¢Jo do numero N; é possivel,ainda,
+pensar-se num fator climético que afetaria a espessura do pavimento (em vez do numero N), e que
+seria, ao mesmo tempo, funcdo desta espessura.
+
+--- página 14 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_14.jpg) ---
+.
+
+15
+
+O coeficiente final a adotar é uma média ponderada dos diferentes coeficientes
+sazonais, levando-se em conta 0 espaco de tempo em que ocorrem.
+
+Parece mais apropriado a ado¢do de um tal coeficiente, quando se tome, para
+projeto, um valor C.B.R. compreendido entre o que se obtém antes eo que se obtém depois da
+embebi¢do, isto é, um valor correspondente & umidade de equilibrio. Nao se dispde no Brasil, por
+enquanto, de elementos experimentais para tal fixagdo e, como tem sido adotada a embebicSo dos
+corpos de prova C.B.R. como norma geral, fica-se quase sempre do lado de seguranga, adotando
+um E.R. = 1.
+
+A determina¢do dos valores C.B.R. em amostras indeformadas e no embebidas,
+retiradas de antigos pavimentos, em estado de equilibrio, bem como o estudo das variacdes sazo
+nais das deflexdes Benkelman, poderdo fornecer elementos, no 36 para fixacdo mais conveniente
+dos valores C.B.R. a adotar em projeto, como para a estimativa dos fatores climéticos.
+
+6 — Coeficiente de equivaléncia estrutural — So os seguintes os coeficientes de equivaléncia es
+trutural para os diferentes materiais constitutivos do pavimento:
+
+TABELA —-6
+Componentes do pavimento Coeficiente K ‘|
+Base ou revestimento de concreto
+betuminoso 2,00
+Base ou revestimento pré-misturado
+a quente, de graduacdo densa. 1,70
+Base ou revestimento pré-misturado :
+a frio, de graduacdo densa. 1,40
+Base ou revestimento betuminoso
+por penetracdo 1,20
+Camadas granulares 1,00
+Solo cimento com resisténcia a compressdo
+a7 dias superior a 45 kg/em?. 1,70
+Idem, com resisténcia a compress3o a 7 dias
+entre 45 e 28 kg/cm2, 1,40
+Idem, com resisténcia a compressio a 7 dias
+entre 28 e 21 kg/cm? 1,20
+Bases de Solo — Cal 1,20
+tL _
+
+--- página 15 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_15.jpg) ---
+16
+
+NOTA: Pesquisas futuras podem justificar mudancas nestes coeficientes .
+Os coeficientes estruturais so designados, genericamente por:
+
+Revestimento iKp
+Base :K,
+Sub-base Kg
+Reforco Kreg
+7 = Espessura minima de revestimento betuminoso — A fixagdo da espessura minima a adotar
+
+para os revestimentos betuminosos 6 um dos pontos ainda em aberto na engenharis rodovi
+dria, quer se trate de proteger a camada de base dos esforgos impostos pelo tréfego, quer se
+trate de evitar a ruptura do préprio revestimento por esforgos repetidos de tragdo na fle
+xo. As espessuras a seguir recomendadas, visam, especialmente,as bases de comportamento
+puramente granular e so ditadas pelo que se tem podido observar.
+
+TABELA ~7
+N Espessura minima de revestimento
+
+betuminoso
+
+N < 106 Tramentos superficiais betumi-
+nosos.
+
+108 <N <5 x 108 Revestimentos betuminosos com
+5,0 cm de espessura.
+
+5 x 10° < N < 107 Concreto betuminoso com 7,5 cm
+de espessura.
+
+107 <N <5 x 107 Concreto betuminoso com 10,0 cm
+de espessura.
+
+N>5 x 107 Concreto betuminoso com 12,5 cm
+de espessura
+
+No caso de adocao de tratamentos superficiais, as bases granulares deve possu
+ir alguna coes5o, pelo menos aparente, s2ja devido a capilaridade ou a entrosamento de particulas.
+
+8 — Dimensionamento do pavimento — O gréfico constante da Fig. 2 dé a espessura total do
+pavimento, em fungdo de N e de ILS. ou C.B.R.; a espessura fornecida por esie grafico é
+em termos de material com K = 1,00, isto é, em termos de base granular. Entrando-se em
+abscissas, com o valor de N, procede-se verticalmente até encontrar a reta representative da
+
+apacidade de suporte (1.5. ou C.B.R.) em causa e, procedendo:se horizontalmente, entdo,
+
+encontre-se, em ordenadas, a espessura total do pavimento.
+Supde-se, sempre, que hé uma drenagem superficial adequada e que o iengol
+d’Sgua subterréneo foi rebaixado a, pelo menos, 1,50 m em relaco ao greide de regularizacio.
+
+--- página 16 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_16.jpg) ---
+7
+
+————
+
+=-e====
+
+Fts ==
+perpre
+: ie
+
+Hn
+
+rr
+
+gesaggeesee
+
+FIG.1
+
+THER [SOAOTINE
+
+Bee
+
+--- página 17 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_17.jpg) ---
+18
+
+Operepies de cise 468.000 Ibs (8,2 ton)
+
+23228 828
+
+osseuues we cwemneg op osmenedeg
+
+3
+
+FIGL2
+
+--- página 18 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_18.jpg) ---
+siti,
+
+19
+
+No caso de ocorréncia de materiais com C.B.R. ou LS. inferior a 2, 6 sempre
+preferivel fazer a substituico, na espessura de, pelo menos 1,00 m, por material com C.B.R. ou
+1.8. superior a 2.
+
+A espessura minima 4 aduiar, para compactacdo de camadas granuilares é de 10
+cm, a espessura total minima para estas camacias, ciiando utilizadas, é de 15 cm e a espessura maxi-
+ma para compactagao é de 20 cm.
+
+TABELA —8
+CARGA/EIXO FATOR OE
+
+(t) EQUIVALENCIA
+
+6 0,04
+
+8 0,08
+
+10 0,15 Eixos
+12 0,29 em
+14 0,58 “tandem”
+16 0,92
+18 1,50 (triplo)
+20 2,47
+22 4,00
+24 6,11
+26 9,88
+28 14,82
+30 20,80
+32 33,00
+34 46,80
+36 70,00
+38 80,00
+40 130,00
+
+A Fig. 3 dé simbologia utilizada no dimensionamento do pavimento, H,,, desig-
+fa, de modo geral, a espessura total de pavimento necessdrio para proteger um material com C.B.R.
+ou 1.8. = m ete.; h, designa, de modo geral, a espessura de camada do pavimento, com C.B.R. ou
+1S. =n, ete.
+
+Mesmo que o C.B.R. ou 1.8. da sub-base seja superior a 20, a espessura de pavi
+mento necessdrio para protegé-la ¢ determinada como se este valor fuss 20 e, por esta razdo, usam:
+Se, sempre, os simbolos Ha9 & hao Para designar es espessuras de pe.imento sobre a sub-base e da
+sub-base respactivamente.
+
+Os simbolos B @ R designam, respectivamerne, as espessuras de base e de revesti-
+mertto.
+
+--- página 19 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_19.jpg) ---
+20
+
+Uma vez determinadas as espessuras Hin, Hy Hq, Pelo grafico da Fig. 2¢ R,
+pela tabela representada no item 7, as espessuras da base (B), sub-base (hap) e reforgo do subleito
+(h,), s8o obtidas pela resolugo sucessiva das seguintes inequacSes:
+
+RKp + BKg > Hq (1)
+RKp + BKg + hog Kg >H, — (2)
+RK + BKg t+ hag Ks thy Krot 2 Hm 13)
+
+Quando 0 C.B.R. da sub-base for maior ou igual a 40 e paraN < 10%, admite-
+se substituir na inequag&o (1), Hq, por 0,2 x Hyg, Para N > 107, recomenda-se substituir, na
+inequaco (1), Hyg por 1,2 x Hao.
+
+9 — Exemplo de dimensionamento
+
+Exemplo 1
+Dimensionar 0 pavimento para uma estrada, em que N = 10°, sabendo-se que
+
+subleito apresenta um C.B.R. = 3 e dispondo-se de material para reforgo do subleito, com
+C.B.R. = 9, de material para sub-base, com C.B.R. = 20 e de material para base, com C.B.R. = 60.
+
+Solugdo
+O revestimento seré um tratamento superficial betuminoso, cuja espessura po-
+
+de-se desprezar
+
+A base tem coeficiente estrutural Ky = 1,00; a sub-base tem um coeficiente es-
+trutural Kg = 1; 0 reforgo tem um coeficiente estrutural K Reg = 1
+
+Ha9 = B + R=18cm
+
+Hg = 26 cm
+
+H3= 43cm
+B 18 cm
+B=18cm
+
+B+ hop > 26cm; 18cm + hog > 26cm; hop > 26 cm — 18cm = 8cm
+
+B + hag + hg > 43cm; 18cm + 15cm + hg > 43cm; hy > 43 cm — 33cm = 10 cm
+
+hg = 15cm
+
+--- página 20 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_20.jpg) ---
+21
+
+Exemplo 2
+Dimensionar 0 pavimento para uma estrada em que N = 108, sabendo-se que o
+
+| subleito apresenta um C.B.R. = 12, dispondo-se de material para sub-base com C.B.R. = 40 e, para
+base, com C.B.R. = 80.
+
+Solug&o.
+O revestimento serd um tratamento superficial betuminoso, cuja espessura po-
+
+de-se desprezar. A base tem coeficiente estrutural K g = 1,00; a sub-base tem coeficiente estrurural
+Kg = 1,00.
+Hg = 250m =B + R
+
+Hy2 = 340m
+
+Como a sub-base apresenta um C.B.R. = 40, pode-se substituir Ho9
+por 0,8 x Hog = 0,8 x 25cm = 20cm.
+
+B > 20cm
+
+B= 20cm
+
+B + hog # 34cm; 20em + hog > 34cm; hog > 34cm —~ 20cm = 140m.
+
+hoo - 15cm
+
+Exemplo 3
+Dimensionar o pavimento para uma estrada em que N = 7 x 108, sabendo-se
+
+que o subleito apresenta um C.B.R. = 12 e dispondo-se de material para sub-| base, com C.B.R.
+20 e para base, com C.B.R. = 80.
+
+Solugdo.
+
+O revestimento seré de concreto asféltico, com 7,5 cm de espessura; O revesti-
+mento tem um coeficiente estrutural K_ = 2,00; a base tem um coeficiente estrutural Kg =
+1,00; a sub-base tem um coeficiente estrutural Kg = 1,00
+
+Hag = B + R= 28cm
+
+Hy2= 38 cm
+
+R=7,5cm
+
+RKa + BKp > H9; 2 x 7,5cm + B > 28cm; B > 28cm—15em= 13cm
+
+B= 15cm
+
+--- página 21 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_21.jpg) ---
+22
+
+RKp + BKg +hog Ke > Hyg; 2 x 75cm + 15cm + Ng9 > 38cm; hap > 38cm —
+— 30cm = 8cm
+
+hap > 8cm
+
+hgg = 15m
+
+Exemplo 4
+
+Dimensionar 0 pavimento para uma estrada em que N= 6 x 107, sabendo-se
+que © subleito apresenta um C.B.R. = 8, dispondo-se de material para sub-base, com C.B.R. = 40
+e para base, com C.B.R. = 80.
+
+SolugSo.
+
+O revestimento seré de concreto asfdltico, com 12,5 cm de espessura.
+O revestimento tem um coeficiente estrutural Kp = 2,00; a base ten um coefi-
+ciente estrutural Kg = 1,00; a sub-base tem um coeficiente estrutural Kg = 1,00.
+
+Ha9 = 30 cm
+Hg = 64cm
+R = 125m
+
+Sendo N=6 x 107 > 107, devese substituir Hyp, por 1,2 x Hag = 1,2 x 30cm = 36 cm.
+RKp + BKg > 1,2 Hop; 12,50m x 2 +B > 36cm;
+8B > 36-25= 11cm
+
+15cm
+
+RKR + BKg +h K, > Hg; 250m + 15cm + hog > 64cm
+
+hag > 64 cm — 40 cm = 24 cm:
+
+O pavimento seré constitu/do por:
+
+Revestimento de concreto asféltico: 12,5 em
+Base granular 15cm
+Sub-base granular 24cm
+
+--- página 22 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_22.jpg) ---
+oefi-
+
+Ou, por exemplo, adotando-se,
+
+B=19cm
+
+RKR + BKg + hq Kg > Hg; 25cm + 19cm + hy > 64cm
+
+hg9 = 64cm — 44 cm = 20cm
+
+Revestimento de concreto asféltico:
+
+[ ho = 206m]
+
+O pavimento sera constituido por:
+
+Base granular
+Sub-base granular
+
+Exemplo 5.
+O estudo geotécnico do subleito de um trecho de hm de estrada fornece os
+
+12,5 cm
+19,0 cm
+20,0 cm
+
+23
+
+resultados constantes do boletim de sondagem e do quadro resumo de resultados de ensaios trans
+critos a seguir:
+
+Boletim de Sondagem — Subleito
+
+10
+
+15
+
+Posicaéo
+
+Cc
+
+E
+
+Furo Profundidade Classificagao
+_ (m) HRB. |
+
+1 0,00 — 0,30 A-6
+
+” 0,30 — 1,00 A-1-6
+
+2 0,00 — 0,20 A-6
+
+” 0,20 - 1,00 A-7-6
+
+3 0,00 — 0,30 A-6
+
+a 0,30 — 1,00 A-1-6
+
+4 0,00 — 0,40 A-6
+
+a 0,40 ~ 1,00 A-7-6
+
+5 0,00 — 0,30 A-6
+
+” 0,30 — 1,00 A-1-6
+
+6 0,00 — 0,50 A-6
+
+” 0,50 — 1,00 A-1-6
+
+7 0,00 ~ 0,50 A-6
+
+” 0,50 — 1,00 A-7-6
+
+8 0,00 ~ 0,50 A-6
+
+” 0,50 — 1,00 A-1-6
+
+9 0,00 — 0,50 A-6
+
+y 0,50 — 1,00 A-7-6
+10 0,00 — 0,60 A-6
+
+” 0,60 — 1,00 A-7-6
+"1 0,00 — 0,60 A-6
+
+” 0,60 — 1,00 A~7-6
+12 0,00 — 0,60 A-6
+
+--- página 23 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_23.jpg) ---
+Boletim de sondagem — subleito (continuacao)
+
+Estaca Posico Furo Profundidade Classificagao
+(m) HRB.
+16 sd 2 0,60 — 1,00 A-7-6
+20 c 13 0,00 — 0,60 A-6
+” . a 0,60 — 1,00 A-7-6
+. E 14 0,00 — 0,60 A-6
+. . . 0,60 ~ 1,00 A-7-6°
+” D 15 0,00 — 0,60 A-6
+. . 7 0,60 — 1,00 A-7-8
+25 c 16 0,00 ~ 0,60 A-6
+” 7 . 0,60 — 1,00 A-7-6
+" 7 0,00 ~ 0,60 A-6
+. . ” 0,60 ~ 1,00 A-1-6
+. D 18 0,00 - 1,60 A-6
+. “ . 0,60 ~ 1,00 A-7-6
+30 c 19 0,00 — 0,60 A-6
+. “ . 0,60 - 1,00 A-7-6
+” E 20 0,00 ~ 0,60 A-6
+a . 0,60 ~ 1,00 A-1-6
+. D 21 0,00 — 0,60 A-6
+” . . 0,60 ~ 1,00 A-7-6
+35 c 22 0,00 — 0,60 A-6
+. . . 0,60 ~ 1,00 A-7-6
+E 23 0,00 ~ 0,60 A-6
+” » o 0,60 — 1,00 A-1-6
+“ D 24 0,00 ~ 0,60 A-6
+. . . 0,60 ~ 1,00 A-7-6
+40 c 25 0,00 ~ 0,60 A-6
+. 7 7 0,60 ~ 1,00 A-7-6
+. E 26 0,00 — 0,60 A-6
+. . 7 0,60 ~ 1,00 A-7-6
+” D 27 0,00 ~ 0,60 A-6
+” 7 7 0,60 — 1,00 A-7-6
+45 c 28 0,00 — 0,60 A-6
+. . 7 0,60 — 1,00 A-1-6
+» E 29 0,00 — 0,60 A-6
+a . 2 0,60 ~ 1,00 A-1-6
+” D 30 0,00 ~ 0,60 A-6
+” . ” 0,60 — 1,00 A-1-6
+50 c 31 0,00 — 0,60 A-6
+a . . 0,60 — 1,00 A-7-6
+a E 32 0,00 — 0,60 A-6
+” . 7 0,60 — 1,00 A-7-6
+. D 33 0,00 - 0,60 A-6
+” “ . 0,60 — 1,00 A-7-6
+
+24
+
+--- página 24 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_24.jpg) ---
+25
+
+Quadro resumo dos resultados de ensaios — subleito
+
++—-—+
+
+| Estaca Posicgo | Profundidade | Classificacdo Grau de com- CBR.
+| : pectagdo (%)
+0 c 0,00 — 0,30 A-6 100 9
+7 7 0,30 — 1,00 A-1-6 7 4
+5 : 0,00 — 40 A-6 102 12
+. " 0,40 — 1,00 A-7-6 : 3
+10 : 0,00 — 0,50 A-6 100 12
+7 : 0,50 — 1,00 A-~7-6 a 5
+15 » 0,00 — 0,60 A-6 104 12
+7 : 0,60 — 1,00 A-7-6 . 3
+20 : 0,00 — 0,60 A-6 103 15
+7 Q 0,60 — 1,00 A-7-6 * 3
+5 : 0,00 — 0,60 A-6 103 4
+" f 0,60 — 1,00 A-1-6 a 4
+30 : 0,00 — 0,60 A-6 103 12
+: . 0,60 — 1,00 A-1-6 7 5
+36 : 0,00 — 0,60 A-6 100 10
+a ” 0,60 — 1,00 A-7-6 a 5
+40 . 0,00 — 0,60 A-6 105 12
+7 ” 0,60 — 1,00 A-7-6 7 4
+45 : 0,00 - 0,60 A-6 102 10
+7 ” 0.60 — 1,00 A-7-6 a 5
+50 : 0,00 — 0,60 A-6 99 15
+. 7 0,60 — 1,00 A-7-6 . 3
+
+Os estudos de uma jazida para sub- base, cuja planta de situccdo consta de Fig
+4, forneceu os resultados constantes do boletim de so:.dagem e do quadro resumo de resultados ae
+enseios apresentado a seguir:
+
+Boletim de sondagem — jazida para sub-base
+
+Furo N° Profundidade Classificago
+
+(m) (H.R.B.)
+1 0,00 — 0,20 SOLO ORGANICO}
+7 0,20 — 2,00 A-2-4
+2 0,00 ~ 6,30 SOLO ORGANICO|
+” 0,30 — 2,00 A-2-4
+3 0,00 — 0,20 SOLO ORGANICO}
+o 0,20 — 2,00 A-2-4
+4 0,00 — 0.30 SOLO ORGANICO}
+“« 0,30 — 2,00 A~ 2-4
+5 0,00 ~ 0,30 SOLO ORGANICO}
+” 0,30 — 2,00 A-2-4
+6 0,00 — 0,30 SOLO ORGANICO}
+” 0,30 — 2,00 A-2-4
+7 0,00 — 0,30 SOLO ORGANICO}
+” 0,30 — 2,00 A-2-4
+8 0,00 - 0,20 SOLO ORGANICO|
+” 0,20 — 2,00 A-~2-4
+9 0,00 — 0,20 SOLO ORGANICO}
+” 0,20 — 2,00 A-2-4
+
+--- página 25 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_25.jpg) ---
+Quadro resumo de resultados de ensaio — sub-base
+
+Furo N° Profundidade C.B.R.
+
+1 0,20 — 2,00 30
+
+2 0,30 — 2,00 18
+
+3 0,20 — 2,00 20
+
+4 0,30 — 2,00 35
+
+5 0,30 — 2,00 30
+
+6 0,30 — 2,00 38
+
+7 0,30 — 2,00 35
+
+8 0,20 — 2,00 30
+
+9 0,20 — 2,00 36
+A base sera construfda com produtos de britagem.
+Dimensionar 0 pavimento, para um valor N = 107
+
+Solugao
+
+Anilise estatistica dos valores C.B.R. do subleito e sub-base e do grau de com.
+
+pactacdo do subleito
+
+NOTA: Poderdo ser adotados outros coeficientes estat (sticos, desde que justificados.
+
+Solo A—6 (Subleito) — C.B.R.
+
+x x x-X (x -x)?
+9 12 3 9
+12 = 0 0
+12 - 0 0
+12 - 0 0
+15 - 3 9
+14 - 2 4
+12 - 0 9
+10 - 2 4
+12 - 0 0
+10 ~ 2 4
+} 15 | = —3 | 9 4
+133«| 39
+C.B.R. ( para projeto) = 11
+Solo A-7-6 (Subleito) — C.B.R.
+x X | x-x (x — x)?
+4 4 t) 0
+3 - 1 1
+5 - 1 1
+3 - 1 1
+3 - 1 1
+4 - 0 0
+5 - 1 1
+5 - 1 1
+4 - 0 0
+
+ied 133
+X= ——— =12
+W
+3
+G=-\ 2X = 198
+10
+
+= 44
+X= — =4
+1
+(Oe
+10
+ane 1,29 x 0,90
+min = 4—
+Vit
+
+26
+
+|
+
+--- página 26 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_26.jpg) ---
+— a
+
+27
+Solo A ~ 7 — 6 ( Subleito) ~ C.8.R. — Continuagao
+x x x-X (x - Xx)?
+5 - 1 1
+3 - 1 1
+| 4 8
+| C.B.R. ( para projato) = 4
+Grau de compactagéo ( Subleito)
+— > d ~ 2
+| x x x-K (K-%)
+| s 1419
+100 102 2 4 X= = 102
+102 - 0) t) i
+100 - 2 4
+104 - 2 4
+7
+103 - 1 1 =\/— -193
+103 - 1 1 10
+101 - 1 1
+100 - 2 4
+105 - 3 9
+102 - 0 0
+99 - 3 9 ~ 0,68 x 1,93 = 100
+1119 37
+ grau minimo de compactacdo do subleito ¢ 100
+Solo A 2—4 ( jazida para sub-base — C.B.R.)
+x x x-X (x x)?
+yim
+30 30 0) 0 x= 72 39
+18 - 12 144 9
+20 - 10 100
+35 - 5 25
+394
+30 - 0 0 G- 4-705
+38 - 8 64 8
+36 - 5 25
+1 7,05
+30 0 0 0 X min = 30-2 x 22X78 ay
+36 - 6 36 V9
+272 304
+
+subleito e, na Fig. 6, os perfis de solo da jazida de sub-base.
+
+C.B.R. (para projeto) = 24
+
+Com base nos boletins de sondagem, nos quadros resumos de ensaios e na anil
+se estat(stica, so apresentados, na Fig. 5, o perfil logitudianal e as secdes transversais de solos ‘io
+
+--- página 27 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_27.jpg) ---
+28
+
+E considerando as secdes transversais de solos do subleito, que serd feito o di-
+mensionamento do pavimento.
+
+Estaca 0
+
+A situagdo mais desfavordvel 6 no bordo esquerdo, onde se dispSe, apenas de 20
+cm de solo A—6, com C.B.R. = 11.
+
+O revestimento serd de concreto asféltico com 7,5 cm de espessura e coeficiente
+estrutural Kp = 2,00
+
+A base tem um coeficiente estrutural Kg = 1,00
+
+A sub-base, tem coeficiente estrutural Kg = 1,00; tendo em vista 0 solo A-6, que
+seré considerado como um reforgo virtual, o reforco tem coeficiente estrutural Kret = 100€
+C.B.R.=11
+
+Ha9 = 27 em
+Hy, =41 cm
+Hg = 73cm
+R =75cm
+
+RK + BKg > Hoo; 2 x 7,5cm +B > 27cm; B > 27cm—15cm= 12cm
+
+B=15cm
+
+RK_ +BKg +hgg Kg > Hyy; 2x 750m + 15cm +hop > 41cm.
+
+hag > 41 cm — 15cm — 15cm = 11cm
+
+hop = 18 em
+
+RKy +B8Kg +hog Kg +hyq Kaper > Hy
+
+2x 75cm + 15cm + 15cm +hyz, > 73cm
+hy > 73cm — 15cm — 15cm — 15cm = 28cm
+hyy > 28cm
+
+DispSe-se, no entanto, de apenas 20 cm do solo A—6, com C.B.R. = 11 e0 cdl:
+culo da espessura da sub-base deve ser refeito, considerando-se a existéncia dos 20 cm de solo AS.
+
+--- página 28 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_28.jpg) ---
+28
+
+) di-
+
+jue
+
+iI
+
+29
+RKp + BKg t+hog Kg +hyy Kpep = Hy
+2x 75cm +15¢em +hoq + 20cm > 73cm
+
+hag 2 73 cm — 50 cm = 23 cm
+
+hag = 23. cm
+
+Estaca 5
+
+A situagao mais destavordvel € no bordo esquerdo, onde se dispde de. apenas.
+30 cm de solo A—6, quando se necesita, como foi visto, de no minimo 38 em
+
+Basta fazer 0 cdlculo de espessura de sub-base.
+
+RKR + BKg t+ hag Ks +My Kret * Hg
+180m +15cm + hq + 30cm > 73cm
+hag = 13 cm
+
+[to]
+
+Estaca 10 a 50
+
+Dispde-se de ume espessura de soio A~6 maior que necessdria (28 cm), como
+foi calculada para a estaca 0
+
+Tem-se, entdo, as espessuras de pavinicnto em todas as estacas onde foi levanta
+da uma seeo transversal de solos e 0 problems agora 6 adotar uma variag¢So de espessura do lado
+da seguranga e tendo em vista as condices do canteiro de obra.
+
+Organizam-se quadros como o seguinte
+
+--- página 29 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_29.jpg) ---
+Estacas Revestimento Base Sub-base
+(cm) (cm) (cm)
+Oad 75 15 23
+5a10 75 15 16
+10a 60 75 15 15
+
+10 — Acostamento — N&o se dispde de dados seguros para o dimensionamento dos acostamen
+
+W
+
+tos, sendo que sua espessura estd, de antemo, condicionada 4 da pista de rolamento, po-
+dendo ser feitas reducSes de espessura, praticamente, apenas na camada de revestimento. A
+solicitagSo de cargas 6, no entanto, diferente e pode haver uma solugdo estrutural diversa
+da pista de rolamento.
+
+A adocao nos acostamentos da mesma estrutura da a de rolamento
+tem efeitos benéficos no comportamento desta ultima e simplifica os problemas de drena
+gem; geralmente, na parte correspondente as camadas de refor¢o e sub-base, adota-se, para
+acostamentos e pista de rolamento, a mesma solu¢do, procedendo-se de modo idénti¢o pa
+
+fa a parte correspondente a camada de base, quando o custo desta camada nao é muito ele.
+vado. O revestimento dos acostamentos pode ser, sempre, de categoria inferior ao da pista
+de rolamento.
+
+Quando a camada de base é de custo elevado, pode-se dar uma soluco
+de menor custo para os acostamentos.
+
+Algumas sugestdes tém sido apontadas para a solucdo dos problemas
+aqui focalizados, como
+
+a) adoc&o, nos acostamentos, na parte correspondente 4 camada de
+base, de materiais préprios para sub-base granular de excepcional qualidade, incluindo solos
+modificados por cimento, cal, etc.
+
+b) consideracdo, para efeito de escolha de revestimento, de um tréfego
+nos acostamentos da ordem de, até 1% do tréfego na pista de rolamento.
+
+Pavimentos por etapas — Muitas vezes, quando néo se dispSe de dados seguros sobre a com
+posicdo de tréfego, € conveniente a pavimentacdo por etapas, havendo ainda a vantagem de,
+a0 se completar 0 pavimento para o periodo de projeto definitivo, eliminarem-se as peque-
+nas irregularidades que podem ocorrer nos primeiros anos de vida do pavimento
+
+A pavimentaco por etapas é especialmente recomendavel quando, pa
+ra a primeira etapa, pode-se adotar um tratamento superficial como revestimento, cuja es
+pessura é, perfeitamente desprezivel; na segunda etapa a espessura a acrescentar vai ser di
+tada, muitas vezes, pela condi¢ao de espessura minima de revestimento betuminoso a ado
+tar.
+
+--- página 30 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_30.jpg) ---
+3
+Exemplo
+
+Uma estrada apresenta um volume médio didrio de tréfego V1= 150, com uma
+taxa de crescimento anual, em progresso geométrica, t = 6% e um fator de veiculo F.V. = 1,7,
+
+(1+ t/100)"
+1/100
+
+Para um perfodo P = 2 anos, tem-se Vt = 365 Vy x
+
+109.000
+N= Vt x (F.V) = 109.000 x 1,7= 1,86 x 10°
+
+Para um periodo P ~ 15 anos, tem-se
+N=2,13 x 108
+
+Sendo 2 0 C.B.R. do subleito, tem-se, para a primeira etapa, (com tratamento
+superficial betuminoso como revestimento), H> = 87 cm. Para a segunda etapa (em que o revesti-
+mento betuminoso minimo deve ser 5 cm, em funcdo de N), Ha = 100 cm. A diferenca é 100-87
+
+cm = 13 cm e deve ser construido, para a segunda etapa, um revestimento concreto asfdltico
+(Kp = 2,00) com 6,5 cm de espessura.
+
+Sendo 15 0 C.B.R. do subieito, tem-se para a primeira etapa, Hyg = 28 cm e,
+para a segunda etapa, H15 = 31 cm, a diferenca é 31 cm — 28 cm = 3. cm e devese construir, pa-
+ra a segunda etapa, um revestimento betuminoso com 5 cm de espessura.
+
+--- página 31 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_31.jpg) ---
+TvNiani19No7
+
+Viaaad
+
+Svovis3
+
+2
+
+vr old
+
+--- página 32 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_32.jpg) ---
+ESTRADA
+
+PERFIL GEOTECNICO DA
+
+--- página 33 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_33.jpg) ---
+bo.ane
+
+30.00
+
+rbnos
+4
+
+00
+0.30
+
+30,00 »
+
+20,00"
+
+9,00"
+
+fo}
+
+J
+
+2 .
+Z 4
+g s
+S$ <
+° °
+S g
+6 ro
+8 a
+wat
+
+ete
+
+ser
+
+FIC.é
+
+--- página 34 (imagem: dner_667_metodo_pavimentos_flexiveis_paginas/pag_34.jpg) ---
+ric
+
+PROCESSO DNER: 22,342/79
+
+PUBLICAGAO DO:
+Departamento Nacional de Estradas de Rodagem
+
+LOCAL DE AQuISICAO:
+Instituto de Pesquisas Rodoviérias
+Divisao de Informatica Técnico-Cient(fica
+
+SERVICO DE DIVULGAGAO:
+
+Centro Rodoviério
+
+Rodovia Presidente Dutra — km 163 — Vigério Geral
+21,240 — Rio de Janeiro — RJ.

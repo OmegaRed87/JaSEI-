@@ -1,0 +1,313 @@
+"""
+sei_normas.py - Citações de normas por extenso.
+
+Autoria: Gustavo de Lemos Nunes — SEINFRA/GEREST, Prefeitura de Goiânia.
+
+Lê um texto da análise (fundamentação, competência, sugestão…), reconhece as citações
+("Lei 9.511/2014, art. 15, II", "Regimento SEINFRA art. 23, VIII", "Portaria 043/2021, art. 2º")
+e devolve, para cada uma, o NOME COMPLETO da norma e o TEXTO do artigo (caput e o inciso ou
+parágrafo citado), tirados dos arquivos de normas/ — não do modelo, para não haver transcrição
+errada. Usado pelo Completo do robô.
+"""
+import re
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+N = BASE / "normas"
+
+# (padrão que reconhece a norma no texto, nome completo, arquivo(s) relativo(s) a normas/)
+CATALOGO = [
+    (r"regimento\s+(interno\s+)?(da\s+)?seinfra|regimento\s+interno(?!\s+da\s+secretaria\s+municipal\s+d[aoe]\s+(?!infra))",
+     "Regimento Interno da Secretaria Municipal de Infraestrutura Urbana – SEINFRA (2021)", "regimento"),
+    (r"lei\s*(municipal\s*)?(n[ºo°.]*\s*)?9\.?511",
+     "Lei Municipal nº 9.511, de 15 de dezembro de 2014 — estabelece regras de Controle de Águas Pluviais e "
+     "Drenagem Urbana", "lei_9511_2014_drenagem.txt"),
+    (r"portaria\s*(seinfra\s*)?(n[ºo°.]*\s*)?0?43\s*/\s*2021",
+     "Portaria SEINFRA nº 043/2021 — Diretrizes Básicas para Cálculos Hidráulicos de vazão de Microbacia "
+     "(método do Hidrograma Unitário Triangular – HUT) para Obras de Arte Corrente e Especial",
+     "portaria_043_2021_HUT.txt"),
+    (r"decreto\s*(municipal\s*)?(n[ºo°.]*\s*)?2\.?827",
+     "Decreto Municipal nº 2.827, de 02 de setembro de 2025 — reserva de área para futura adequação da rede "
+     "viária do entorno de empreendimentos em vazios urbanos", "decreto_2827_2025_adequacao_viaria.txt"),
+    (r"decreto\s*(municipal\s*)?(n[ºo°.]*\s*)?2\.?845",
+     "Decreto Municipal nº 2.845, de 8 de outubro de 2025 — aprovação e implantação de condomínios de lotes",
+     "biblioteca/decreto_2845_2025_condominios_de_lotes.txt"),
+    (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?349|plano\s+diretor",
+     "Lei Complementar nº 349, de 4 de março de 2022 — Plano Diretor do Município de Goiânia",
+     "biblioteca/lc_349_2022_plano_diretor.txt"),
+    (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?364|c[óo]digo\s+de\s+obras",
+     "Lei Complementar nº 364, de 13 de janeiro de 2023 — Código de Obras e Edificações do Município de Goiânia",
+     "biblioteca/lc_364_2023_codigo_de_obras.txt"),
+    (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?371",
+     "Lei Complementar nº 371, de 4 de janeiro de 2024 — vazios urbanos", "biblioteca/lc_371_2024_vazios_urbanos.txt"),
+    (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?379",
+     "Lei Complementar nº 379/2024 — parâmetros urbanísticos para Habitação de Interesse Social (HIS)",
+     "biblioteca/lc_379_2024_his.txt"),
+    (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?382",
+     "Lei Complementar nº 382, de 30 de dezembro de 2024 — altera a LC nº 335/2021 (organização administrativa "
+     "do Poder Executivo Municipal)", "regimentos_prefeitura/lc_382_2024_organizacao_secretarias.txt"),
+    (r"portaria\s*(seinfra\s*)?(n[ºo°.]*\s*)?0?85\s*/\s*2022",
+     "Portaria SEINFRA nº 085/2022 — normas de aprovação de projetos", "biblioteca/portaria_085_2022_seinfra_normas_aprovacao.txt"),
+    (r"portaria\s*(seinfra\s*)?(n[ºo°.]*\s*)?262\s*/\s*2020",
+     "Portaria SEINFRA nº 262/2020 — especificação de serviço: agregado reciclado",
+     "biblioteca/portaria_262_2020_seinfra_agregado_reciclado.txt"),
+    (r"diretrizes?.{0,45}?(micro)?drenagem",
+     "Diretrizes Básicas de Elaboração de Projetos de Microdrenagem Superficial Urbana (AMOB, 2010)",
+     "diretrizes_microdrenagem_2010.txt"),
+    (r"diretrizes?.{0,45}?pavimenta[çc][ãa]o",
+     "Diretrizes Básicas de Elaboração de Projetos de Pavimentação Urbana (AMOB, 2010)",
+     "diretrizes_pavimentacao_2010.txt"),
+    (r"\bIN[\s-]*0?1(/2024)?\b.*gerest|instru[çc][ãa]o\s+normativa\s+(in[\s-]*)?0?1",
+     "IN-01/2024 da GEREST — procedimento INTERNO de análise de projetos (não é norma oficial)",
+     "biblioteca/in_01_2024_gerest_procedimento_interno.txt"),
+]
+
+ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,3})(?:\s*[º°o](?!\w))?(?:\s*-\s*([A-Z])\b)?"
+                 r"((?:\s*,\s*(?:inc(?:iso)?\.?\s*)?[IVXLC]{1,6}\b|\s*,?\s*§\s*\d+[º°]?|\s*,?\s*par[áa]grafo\s+[úu]nico"
+                 r"|\s*,?\s*al[íi]nea\s+[a-z]\b|\s*,\s*[a-z]\))*)", re.I)
+ITEM = re.compile(r"\bite(?:m|ns)\s+(\d+(?:\.\d+){0,3})(?:,?\s+(?:inciso\s+)?([IVXLC]{1,6})\b(?!\w))?", re.I)
+
+
+def _ler(rel):
+    arq = N / rel
+    try:
+        return arq.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return ""
+
+
+def _regimento_regional(trecho):
+    """'Regimento da Secretaria Municipal da Fazenda' -> (nome, arquivo) entre os regimentos da Prefeitura."""
+    m = re.search(r"regimento\s+(?:interno\s+)?d[aoe]s?\s+(secretaria\s+municipal\s+d[aoe]s?\s+[a-zçãâêéíóõôú ]{4,60}|"
+                  r"gabinete\s+do\s+prefeito)", trecho, re.I)
+    if not m:
+        return None
+    alvo = re.sub(r"\s+", " ", m.group(1).lower()).strip()
+    pasta = N / "regimentos_prefeitura"
+    melhor = None
+    for arq in sorted(pasta.glob("regimento_*.txt")):
+        titulo = arq.read_text(encoding="utf-8", errors="ignore").split("\n", 1)[0].strip()
+        palavras = [p for p in re.findall(r"[a-zçãâêéíóõôú]{4,}", alvo) if p not in ("secretaria", "municipal")]
+        if palavras and all(p in titulo.lower() for p in palavras[:3]):
+            melhor = (f"Regimento Interno da {titulo}", f"regimentos_prefeitura/{arq.name}")
+            break
+    return melhor
+
+
+def linhas_do_artigo(rel, numero, letra=""):
+    """Linhas do artigo: [caput, inciso/§/alínea…], na ordem do texto. [] se não achar."""
+    numero = int(numero)
+    if rel == "regimento":
+        arqs = sorted((N / "regimento").glob(f"art_{numero:03d}_*.txt"))
+        texto = arqs[0].read_text(encoding="utf-8", errors="ignore") if arqs else ""
+    else:
+        corpo = _ler(rel)
+        m = re.search(rf"(?m)^\s*Art\.?\s*{numero}(?:\s*[º°o])?{('-' + letra) if letra else ''}(?!\d)\s*[.\-–]?\s", corpo)
+        if not m:
+            return []
+        fim = re.search(r"(?m)^\s*Art\.?\s*\d+", corpo[m.end():])
+        texto = corpo[m.start(): m.end() + (fim.start() if fim else 4000)]
+    texto = re.sub(r"[ \t]+", " ", re.sub(r"\n(?!\s*(?:[IVXLC]{1,6}\s*[-–]|§|Par[áa]grafo|[a-z]\)|Art))", " ", texto)).strip()
+    return [l.strip() for l in texto.split("\n") if l.strip()]
+
+
+def selecionar(linhas, detalhe=""):
+    """Índices das linhas pedidas no detalhe ("V, alínea c", "§ 2º", "II e IV"). A alínea vale para o inciso
+    citado antes dela (há uma alínea "c" em cada inciso). Sem detalhe: as primeiras linhas do artigo."""
+    if not linhas:
+        return []
+    eh_inciso = lambda l: re.match(r"[IVXLC]{1,6}\s*[-–]", l)
+    idx, inciso_atual = [0], None
+    for tok in re.finditer(r"§\s*(\d+)|par[áa]grafo\s+[úu]nico|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b([IVXLC]{1,6})\b",
+                           detalhe or "", re.I):
+        par, al1, al2, inc = tok.group(1), tok.group(2), tok.group(3), tok.group(4)
+        if inc:
+            i = next((k for k, l in enumerate(linhas) if k and re.match(rf"{inc}\s*[-–]", l)), None)
+            if i is not None:
+                idx.append(i)
+                inciso_atual = i
+        elif par:
+            idx += [k for k, l in enumerate(linhas) if k and re.match(rf"§\s*{par}\b", l)][:1]
+        elif al1 or al2:
+            letra_al = (al1 or al2).lower()
+            ini = inciso_atual + 1 if inciso_atual is not None else 1
+            for k in range(ini, len(linhas)):
+                if inciso_atual is not None and k > inciso_atual and eh_inciso(linhas[k]):
+                    break
+                if re.match(rf"{letra_al}\)", linhas[k]):
+                    idx.append(k)
+                    break
+        else:
+            idx += [k for k, l in enumerate(linhas) if k and re.match(r"Par[áa]grafo\s+[úu]nico", l, re.I)][:1]
+    if len(idx) == 1:
+        idx += list(range(1, min(len(linhas), 6)))
+    return sorted(set(idx))
+
+
+def texto_do_artigo(rel, numero, letra="", detalhe=""):
+    """Caput do artigo e, se citado, o inciso/parágrafo/alínea. Devolve '' se não achar."""
+    linhas = linhas_do_artigo(rel, numero, letra)
+    final = "\n".join(linhas[i] for i in selecionar(linhas, detalhe))
+    return final[:1800] + ("…" if len(final) > 1800 else "")
+
+
+def texto_do_item(rel, item, inc=""):
+    """Itens numerados das diretrizes (ex.: 4.9 III, 4.5.4)."""
+    corpo = _ler(rel)
+    m = None
+    for cand in re.finditer(rf"(?m)^\s*{re.escape(item)}\s*(?:\n|\s)", corpo):
+        if "....." not in corpo[cand.end(): cand.end() + 160]:      # pula o sumário
+            m = cand
+            break
+    if not m:
+        return ""
+    prox = re.search(r"(?m)^\s*\d+(?:\.\d+){1,3}\s*$|^\s*\d+(?:\.\d+){1,3}\s+[A-ZÁÉÍÓÚ]", corpo[m.end():])
+    trecho = corpo[m.start(): m.end() + (prox.start() if prox else 2500)]
+    trecho = re.sub(r"[ \t]+", " ", trecho)
+    if inc:
+        sub = re.search(rf"(?m)^\s*{inc}\)\s.*?(?=^\s*[IVXLC]{{1,6}}\)|\Z)", trecho, re.S)
+        if sub:
+            trecho = f"{item}\n{sub.group(0)}"
+    trecho = re.sub(r"(?m)^\s*(DIRETRIZES BÁSICAS (?:DE|PARA) ELABORAÇÃO DE PROJETOS.*|SUPERFICIAL URBANA|URBANA|"
+                    r"PAVIMENTAÇÃO URBANA)\s*$", "", trecho)      # cabeçalho repetido das páginas do PDF
+    trecho = re.sub(r"\n\s*\n+", "\n", trecho).strip()
+    return trecho[:1500] + ("…" if len(trecho) > 1500 else "")
+
+
+def _mencoes(texto):
+    """Posição de cada menção a uma norma no texto: [(início, nome, arquivo)]."""
+    mencoes = []
+    for m in re.finditer(r"regimento\s+(?:interno\s+)?d[aoe]s?\s+(?:secretaria\s+municipal\s+d[aoe]s?\s+[a-zçãâêéíóõôú ]{4,60}|"
+                         r"gabinete\s+do\s+prefeito)", texto, re.I):
+        reg = _regimento_regional(m.group(0))
+        if reg and "infraestrutura" not in m.group(0).lower():
+            mencoes.append((m.start(), reg[0], reg[1]))
+    for padrao, nome, rel in CATALOGO:
+        for m in re.finditer(padrao, texto, re.I):
+            if not any(abs(m.start() - x[0]) < 3 for x in mencoes):
+                mencoes.append((m.start(), nome, rel))
+    return sorted(mencoes)
+
+
+def citacoes(texto, limite=10):
+    """Lista de {norma, referencia, texto, arquivo}: cada artigo/item fica com a norma citada mais
+    perto ANTES dele no texto (ou logo depois, se a frase começa pelo artigo: "art. 23 do Regimento")."""
+    if not texto:
+        return []
+    mencoes = _mencoes(texto)
+    if not mencoes:
+        return []
+
+    def norma_de(m):
+        antes = [x for x in mencoes if x[0] <= m.start()]
+        depois = [x for x in mencoes if x[0] >= m.end()]
+        # "art. 23, VIII, do Regimento": o artigo vem antes e o texto o liga à norma seguinte
+        if depois and re.match(r"^[\s,]*(?:d[oa]s?|da|do|na|no)\s", texto[m.end(): depois[0][0]] + " ") \
+                and depois[0][0] - m.end() < 25:
+            return depois[0]
+        return antes[-1] if antes else None
+
+    achados, vistos = [], set()
+    alvos = [(m.start(), "art", m) for m in ART.finditer(texto)] + [(m.start(), "item", m) for m in ITEM.finditer(texto)]
+    for pos, tipo, m in sorted(alvos, key=lambda x: x[0]):
+        norma = norma_de(m)
+        if not norma:
+            continue
+        _, nome, rel = norma
+        if tipo == "art":
+            num, letra, det = m.group(1), m.group(2) or "", (m.group(3) or "").strip(" ,")
+            ref = f"art. {num}{'º' if int(num) < 10 else ''}{('-' + letra) if letra else ''}" + (f", {det}" if det else "")
+            corpo = texto_do_artigo(rel, num, letra, det)
+        else:
+            if not rel.startswith("diretrizes"):
+                continue
+            ref = f"item {m.group(1)}" + (f" {m.group(2)}" if m.group(2) else "")
+            corpo = texto_do_item(rel, m.group(1), m.group(2) or "")
+        chave = (rel, ref.lower())
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        achados.append({"norma": nome, "referencia": ref, "arquivo": rel, "texto": corpo})
+        if len(achados) >= limite:
+            break
+    return achados
+
+
+def _romano(r):
+    v = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+    t = 0
+    for i, ch in enumerate(r):
+        n = v.get(ch, 0)
+        t += -n if i + 1 < len(r) and v.get(r[i + 1], 0) > n else n
+    return t
+
+
+def _junta_detalhes(dets):
+    """["V, alínea c", "II", "§ 2º"] -> "inc. II; inc. V, al. c; § 2º" (ordem do artigo, sem repetir)."""
+    incisos, outros = {}, []
+    for d in dets:
+        atual = None
+        for tok in re.finditer(r"§\s*(\d+)|(par[áa]grafo\s+[úu]nico)|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b([IVXLC]{1,6})\b",
+                               d or "", re.I):
+            par, pu, al1, al2, inc = tok.groups()
+            if inc:
+                atual = inc.upper()
+                incisos.setdefault(atual, [])
+            elif al1 or al2:
+                letra = (al1 or al2).lower()
+                if atual and letra not in incisos[atual]:
+                    incisos[atual].append(letra)
+                elif not atual and f"al. {letra}" not in outros:
+                    outros.append(f"al. {letra}")
+            elif par and f"§ {par}º" not in outros:
+                outros.append(f"§ {par}º")
+            elif pu and "parágrafo único" not in outros:
+                outros.append("parágrafo único")
+    partes = [f"inc. {r}" + (f", al. {', '.join(sorted(incisos[r]))}" if incisos[r] else "")
+              for r in sorted(incisos, key=_romano)]
+    return "; ".join(partes + outros)
+
+
+def citacoes_agrupadas(texto, limite=12):
+    """Como citacoes(), mas agrupando: cada norma aparece uma vez e cada artigo uma vez, com o caput uma só vez
+    e só os incisos/parágrafos/alíneas citados (sem repetir trecho), na ordem do artigo.
+    Devolve [{norma, arquivo, dispositivos: [{referencia, texto}]}]."""
+    brutas = citacoes(texto, limite=60)
+    grupos, ordem = {}, []
+    for c in brutas:
+        rel = c["arquivo"]
+        g = grupos.get(rel)
+        if not g:
+            g = grupos[rel] = {"norma": c["norma"], "arquivo": rel, "_arts": {}, "_ordem": []}
+            ordem.append(rel)
+        m = re.match(r"art\. (\d+)[º]?(?:-([A-Z]))?(?:, (.*))?$", c["referencia"])
+        chave = (m.group(1), m.group(2) or "") if m else ("item", c["referencia"])
+        if chave not in g["_arts"]:
+            g["_arts"][chave] = {"dets": [], "texto": c["texto"], "ref": c["referencia"]}
+            g["_ordem"].append(chave)
+        if m and m.group(3):
+            g["_arts"][chave]["dets"].append(m.group(3))
+    saida, total = [], 0
+    for rel in ordem:
+        g = grupos[rel]
+        disp = []
+        for chave in g["_ordem"]:
+            if total >= limite:
+                break
+            info = g["_arts"][chave]
+            if chave[0] == "item":
+                disp.append({"referencia": info["ref"], "texto": info["texto"]})
+            else:
+                num, letra = chave
+                linhas = linhas_do_artigo(rel, num, letra)
+                idx = sorted(set(i for d in (info["dets"] or [""]) for i in selecionar(linhas, d)))
+                corpo = "\n".join(linhas[i] for i in idx)
+                corpo = corpo[:2400] + ("…" if len(corpo) > 2400 else "")
+                ref = f"art. {num}{'º' if int(num) < 10 else ''}{('-' + letra) if letra else ''}"
+                dets = _junta_detalhes(info["dets"])
+                disp.append({"referencia": ref + (f", {dets}" if dets else ""), "texto": corpo})
+            total += 1
+        if disp:
+            saida.append({"norma": g["norma"], "arquivo": rel, "dispositivos": disp})
+    return saida
+

@@ -1,0 +1,27 @@
+# Biblioteca de normas (complementa normas/*.txt, normas/regimento/ e normas/regimentos_prefeitura/)
+
+Hierarquia para decidir conflitos (do mais forte ao mais fraco):
+1. Leis e leis complementares municipais  2. Decretos  3. Portarias da SEINFRA  4. Diretrizes municipais (AMOB/SEINFRA)
+5. Referências técnicas estaduais e federais (GOINFRA, DNIT, DNER): usar quando a norma municipal for omissa ou remeter a elas
+6. Procedimento INTERNO da GEREST (IN-01/2024): roteiro de trabalho, NÃO é norma oficial — não citar como fundamento a terceiros
+
+Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são grandes: Plano Diretor 330 mil caracteres, IPR-726 930 mil).
+
+- [lei] lc_349_2022_plano_diretor.txt — LC 349/2022 — Plano Diretor do Município de Goiânia
+- [lei] lc_364_2023_codigo_de_obras.txt — LC 364/2023 — Código de Obras e Edificações
+- [lei] lc_371_2024_vazios_urbanos.txt — LC 371/2024 — Vazios urbanos
+- [lei] lc_379_2024_his.txt — LC 379/2024 — Parâmetros urbanísticos para Habitação de Interesse Social
+- [decreto] decreto_2845_2025_condominios_de_lotes.txt — Decreto 2.845/2025 — Aprovação e implantação de condomínios de lotes
+- [portaria] portaria_085_2022_seinfra_normas_aprovacao.txt — Portaria SEINFRA 085/2022 — Normas de aprovação
+- [portaria] portaria_262_2020_seinfra_agregado_reciclado.txt — Portaria SEINFRA 262/2020 — Especificação de serviço: agregado reciclado
+- [diretriz municipal] diretrizes_execucao_pav_drenagem_2010.txt — Diretrizes AMOB 2010 — Execução, fiscalização, controle e medição de terraplenagem, pavimentação, drenagem e galerias
+- [referência técnica] dner_667_metodo_pavimentos_flexiveis.txt — DNER — Método de Projeto de Pavimentos Flexíveis (667), OCR aproximado + imagens das páginas
+- [referência técnica] dnit_ipr_726_2006_diretrizes_estudos_projetos_rodoviarios.txt — DNIT IPR-726 (3ª ed., 2006) — Diretrizes básicas para estudos e projetos rodoviários: escopos básicos e instruções de serviço
+- [referência técnica] goinfra_es_pav_005_2018_brita_graduada.txt — GOINFRA ES PAV-005/2018 — Brita graduada (referência estadual)
+- [referência técnica] goinfra_ip_08_2018_projeto_geometrico.txt — GOINFRA IP-08/2018 — Projeto Geométrico (referência estadual)
+- [referência técnica] goinfra_ip_09_2018_projeto_terraplenagem.txt — GOINFRA IP-09/2018 — Projeto de Terraplenagem (referência estadual)
+- [referência técnica] goinfra_ip_10_2018_projeto_pavimentacao.txt — GOINFRA IP-10/2018 — Projeto de Pavimentação (referência estadual)
+- [referência técnica] goinfra_ip_13_2018_projeto_drenagem.txt — GOINFRA IP-13/2018 — Projeto de Drenagem (referência estadual)
+- [procedimento interno] in_01_2024_gerest_procedimento_interno.txt — IN-01/2024 GEREST — procedimento interno de análise de projetos (NÃO oficial)
+
+Desenhos padrão municipais (imagens): ../desenhos_padrao/_indice.txt

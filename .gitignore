@@ -1,0 +1,15 @@
+# lista branca: só código e textos de referência; dados, estado e processos ficam fora
+/*
+!/.gitignore
+!/*.py
+!/*.sh
+!/*.service
+!/CLAUDE.md
+!/siglas.md
+!/aprendizados.md
+!/VERSAO.txt
+!/.manifesto_instalacao
+!/normas/
+!/modelos/
+/modelos/exemplos/
+__pycache__/

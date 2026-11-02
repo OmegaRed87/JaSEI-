@@ -1,0 +1,845 @@
+#!/usr/bin/env python3
+"""Leitura de arquivos de CAD (DWG/DXF) para a análise profunda (2026-10-25.1).
+
+O DWG é lido pelo LibreDWG (dwgread -O JSON, compilado em ~/.local/bin; o dwg2dxf perde as entidades dos DWG
+2010+ que chegam ao SEI); o DXF, pelo ezdxf. Os dois viram o mesmo modelo simples (linhas, polilinhas, arcos,
+círculos, textos, blocos inseridos com atributos, cotas), de onde saem o resumo em texto (camadas, blocos
+contados, áreas de polígonos fechados, comprimentos por camada, cotas medidas × escritas, textos) e as imagens
+(visão geral e, em desenho grande, 4 quadrantes ampliados), gravados em documentos/NNN_dwg.txt e NNN_dwg_pN.png.
+O índice documentos/_cad.txt lista todos os DWG/DXF do processo e diz se o processo não tem nenhum.
+Resultado guardado em cache_dwg/<id>/ (chave: tamanho e data do arquivo), então a segunda profunda é imediata.
+
+Uso:
+  python sei_dwg.py PASTA_DO_PROCESSO        prepara os DWG/DXF da pasta (o robô chama antes da profunda)
+  python sei_dwg.py --arquivo ARQ.dwg SAIDA   lê um arquivo só (teste): SAIDA.txt e SAIDA_pN.png
+"""
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+CACHE = BASE / "cache_dwg"
+VERSAO_LEITOR = 3                   # sobe quando o resumo muda: o cache antigo é refeito
+TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
+TIMEOUT_LER = 420                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava)
+TEMPO_TOTAL = 15 * 60               # s no máximo por profunda; o que sobrar fica para a próxima (cache)
+MAX_JSON_MB = 300                   # JSON maior que isto não cabe com folga na memória do Pi
+MAX_TEXTOS = 350                    # linhas de texto (TEXT/MTEXT/atributos) por arquivo
+MAX_COTAS = 150
+MAX_AREAS = 60
+MAX_CHARS = 30000                   # tamanho máximo do NNN_dwg.txt
+LADO_IMAGEM = 2400                  # px do lado maior da imagem
+ENTIDADES_QUADRANTES = 400          # acima disto, além da visão geral, 4 quadrantes ampliados
+PROFUNDIDADE_BLOCOS = 4             # blocos dentro de blocos
+UNIDADES = {0: "sem unidade", 1: "polegada", 2: "pé", 4: "mm", 5: "cm", 6: "m", 7: "km"}
+
+
+def dwgread():
+    return shutil.which("dwgread") or next((str(p) for p in (Path.home() / ".local/bin/dwgread",
+                                                               Path("/usr/local/bin/dwgread")) if p.exists()), "")
+
+
+def disponivel():
+    try:
+        import pymupdf  # noqa: F401
+    except Exception:
+        return False
+    return bool(dwgread())
+
+
+def formato_de(arq):
+    try:
+        with open(arq, "rb") as f:
+            cab = f.read(32)
+    except Exception:
+        return ""
+    if cab[:3] == b"AC1":
+        return "dwg"
+    if re.match(rb"\s*0\s*\r?\nSECTION", cab):
+        return "dxf"
+    return ""
+
+
+def versao_dwg(arq):
+    nomes = {"AC1009": "R12", "AC1012": "R13", "AC1014": "R14", "AC1015": "2000", "AC1018": "2004",
+             "AC1021": "2007", "AC1024": "2010", "AC1027": "2013", "AC1032": "2018"}
+    try:
+        with open(arq, "rb") as f:
+            c = f.read(6).decode("ascii", "ignore")
+    except Exception:
+        return ""
+    return f"AutoCAD {nomes.get(c, c)}"
+
+
+# ------------------------------------------------------------ modelo comum
+# Entidade: {"t": LINE|PLINE|ARC|CIRCLE|TEXT|INSERT|DIM|POINT, "cam": camada, "esp": "modelo"|"folha", ...}
+#   LINE p1 p2 · PLINE pts fechada · ARC c r a1 a2 (rad) · CIRCLE c r · TEXT p h rot txt
+#   INSERT bloco p sx sy rot atr=[(tag, valor, p, h, rot)] · DIM med txt p · POINT p
+# Desenho: {"ents": [...], "blocos": {nome: {"base": (x, y), "ents": [...]}}, "unid": int,
+#           "folhas": [nomes], "aviso": ""}
+
+def limpar(t):
+    t = re.sub(r"\\[A-Za-z][^;\\]*;|\\P|[{}]", " ", t or "")          # códigos de formatação do MTEXT
+    t = re.sub(r"%%[cC]", "Ø", t)
+    t = re.sub(r"%%[dD]", "°", t)
+    t = re.sub(r"%%[pP]", "±", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def conserta(s):
+    """O JSON do LibreDWG mistura UTF-8 com bytes soltos do codepage do desenho: lido em latin-1, cada
+    texto volta a UTF-8 quando for UTF-8 válido."""
+    if not isinstance(s, str):
+        return ""
+    try:
+        return s.encode("latin-1").decode("utf-8")
+    except (UnicodeDecodeError, UnicodeEncodeError):
+        return s
+
+
+def xy(p):
+    return (float(p[0]), float(p[1])) if p and len(p) >= 2 else None
+
+
+def do_json(arq):
+    """Desenho a partir do DWG (dwgread -O JSON)."""
+    exe = dwgread()
+    if not exe:
+        raise RuntimeError("dwgread (LibreDWG) não instalado")
+    with tempfile.TemporaryDirectory(dir=str(CACHE) if CACHE.exists() else None) as tmp:
+        saida = Path(tmp) / "d.json"
+        try:
+            r = subprocess.run(["nice", "-n", "15", exe, "-O", "JSON", "-o", str(saida), str(arq)],
+                               capture_output=True, text=True, timeout=TIMEOUT_DWGREAD)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"leitura do DWG passou de {TIMEOUT_DWGREAD} s")
+        if not saida.exists() or saida.stat().st_size < 1000:
+            erro = [l for l in (r.stderr or r.stdout or "").splitlines() if "ERROR" in l]
+            raise RuntimeError("o LibreDWG não conseguiu ler o arquivo"
+                               + (f" ({erro[-1].strip()[:120]})" if erro else f" (código {r.returncode})"))
+        if saida.stat().st_size > MAX_JSON_MB * 1_000_000:
+            raise RuntimeError(f"desenho grande demais para o robô ({saida.stat().st_size / 1e6:.0f} MB em JSON)")
+        d = json.loads(saida.read_bytes().decode("latin-1"))
+    objs = d.get("OBJECTS", [])
+    hnd = lambda o: (o.get("handle") or [0, 0, 0])[-1]
+    ref = lambda r: r[-1] if isinstance(r, list) and r else None
+    por_h = {hnd(o): o for o in objs}
+    camadas = {hnd(o): conserta(o.get("name", "")) for o in objs if o.get("object") == "LAYER"}
+
+    def converte(o, esp):
+        t = o.get("entity", "")
+        if o.get("invisible"):
+            return None
+        e = {"cam": camadas.get(ref(o.get("layer")), "?"), "esp": esp}
+        if t == "LINE":
+            e.update(t="LINE", p1=xy(o.get("start")), p2=xy(o.get("end")))
+        elif t == "LWPOLYLINE":
+            pts = [xy(p) for p in o.get("points") or []]
+            e.update(t="PLINE", pts=[p for p in pts if p], fechada=bool((o.get("flag") or 0) & 512))
+        elif t in ("POLYLINE_2D", "POLYLINE_3D"):
+            vs = [por_h.get(ref(v)) for v in o.get("vertex") or []]
+            pts = [xy(v.get("point")) for v in vs if v and v.get("point")]
+            e.update(t="PLINE", pts=[p for p in pts if p], fechada=bool((o.get("flag") or 0) & 1))
+        elif t == "ARC":
+            e.update(t="ARC", c=xy(o.get("center")), r=float(o.get("radius") or 0),
+                     a1=float(o.get("start_angle") or 0), a2=float(o.get("end_angle") or 0))
+        elif t == "CIRCLE":
+            e.update(t="CIRCLE", c=xy(o.get("center")), r=float(o.get("radius") or 0))
+        elif t in ("TEXT", "MTEXT"):
+            txt = limpar(conserta(o.get("text_value") if t == "TEXT" else o.get("text")))
+            if not txt:
+                return None
+            if t == "MTEXT":
+                ax = o.get("x_axis_dir") or [1, 0]
+                rot = math.atan2(ax[1], ax[0])
+                h = float(o.get("text_height") or 1)
+            else:
+                rot, h = float(o.get("rotation") or 0), float(o.get("height") or 1)
+            e.update(t="TEXT", p=xy(o.get("ins_pt")), h=h, rot=rot, txt=txt)
+        elif t == "INSERT" or t == "MINSERT":
+            bh = por_h.get(ref(o.get("block_header"))) or {}
+            atr = []
+            for a in o.get("attribs") or []:
+                a = por_h.get(ref(a))
+                if a and not a.get("invisible") and limpar(conserta(a.get("text_value"))):
+                    atr.append((conserta(a.get("tag", "")), limpar(conserta(a.get("text_value"))), xy(a.get("ins_pt")),
+                                float(a.get("height") or 1), float(a.get("rotation") or 0)))
+            sc = o.get("scale") or [1, 1, 1]
+            e.update(t="INSERT", bloco=conserta(bh.get("name", "?")), p=xy(o.get("ins_pt")), sx=float(sc[0] or 1),
+                     sy=float(sc[1] or 1), rot=float(o.get("rotation") or 0), atr=atr)
+        elif t.startswith("DIMENSION"):
+            med = o.get("act_measurement")
+            e.update(t="DIM", med=float(med) if isinstance(med, (int, float)) else None,
+                     txt=limpar(conserta(o.get("user_text"))), p=xy(o.get("text_midpt")))
+        elif t == "POINT":
+            e.update(t="POINT", p=(float(o.get("x") or 0), float(o.get("y") or 0)))
+        elif t == "VIEWPORT":
+            if not o.get("VIEWSIZE") or not o.get("VIEWCTR"):
+                return None
+            e.update(t="VPORT", c=xy(o.get("center")), w=float(o.get("width") or 0), h=float(o.get("height") or 0),
+                     vctr=xy(o.get("VIEWCTR")), vsize=float(o["VIEWSIZE"]), alvo=xy(o.get("view_target")) or (0, 0),
+                     giro=float(o.get("twist_angle") or 0))
+        else:
+            return None
+        return e
+
+    ents = []
+    for o in objs:
+        modo = o.get("entmode")
+        if o.get("entity") and modo in (1, 2) and o.get("entity") not in ("ATTRIB", "SEQEND", "VERTEX_2D", "VERTEX_3D"):
+            e = converte(o, "modelo" if modo == 2 else "folha")
+            if e:
+                ents.append(e)
+    blocos = {}
+    for o in objs:
+        if o.get("object") == "BLOCK_HEADER":
+            nome = conserta(o.get("name", ""))
+            if nome.lower().startswith(("*model_space", "*paper_space")):
+                continue
+            filhos = [converte(por_h[ref(r)], "bloco") for r in o.get("entities") or [] if ref(r) in por_h]
+            blocos[nome] = {"base": xy(o.get("base_pt")) or (0.0, 0.0), "ents": [f for f in filhos if f]}
+    folhas = [conserta(o.get("layout_name", "")) for o in objs if o.get("object") == "LAYOUT"]
+    return {"ents": ents, "blocos": blocos, "unid": (d.get("HEADER") or {}).get("INSUNITS", 0),
+            "folhas": [f for f in folhas if f and f.lower() != "model"], "aviso": ""}
+
+
+def do_dxf(arq):
+    """Desenho a partir do DXF (ezdxf)."""
+    import ezdxf
+    from ezdxf import recover
+    aviso = ""
+    try:
+        doc = ezdxf.readfile(str(arq))
+    except Exception:
+        doc, auditor = recover.readfile(str(arq))
+        aviso = f"arquivo recuperado ({len(auditor.errors)} erros corrigidos na leitura)"
+
+    def converte(x, esp):
+        t = x.dxftype()
+        e = {"cam": x.dxf.get("layer", "0"), "esp": esp}
+        try:
+            if t == "LINE":
+                e.update(t="LINE", p1=xy(x.dxf.start), p2=xy(x.dxf.end))
+            elif t == "LWPOLYLINE":
+                e.update(t="PLINE", pts=[(p[0], p[1]) for p in x.get_points("xy")], fechada=bool(x.closed))
+            elif t == "POLYLINE":
+                e.update(t="PLINE", pts=[xy(v.dxf.location) for v in x.vertices], fechada=bool(x.is_closed))
+            elif t == "ARC":
+                e.update(t="ARC", c=xy(x.dxf.center), r=x.dxf.radius, a1=math.radians(x.dxf.start_angle),
+                         a2=math.radians(x.dxf.end_angle))
+            elif t == "CIRCLE":
+                e.update(t="CIRCLE", c=xy(x.dxf.center), r=x.dxf.radius)
+            elif t in ("TEXT", "MTEXT"):
+                txt = limpar(x.plain_text() if t == "MTEXT" else x.dxf.text)
+                if not txt:
+                    return None
+                h = x.dxf.get("char_height" if t == "MTEXT" else "height", 1)
+                e.update(t="TEXT", p=xy(x.dxf.insert), h=h, rot=math.radians(x.dxf.get("rotation", 0)), txt=txt)
+            elif t == "INSERT":
+                atr = [(a.dxf.tag, limpar(a.dxf.text), xy(a.dxf.insert), a.dxf.get("height", 1),
+                        math.radians(a.dxf.get("rotation", 0))) for a in x.attribs if limpar(a.dxf.text)]
+                e.update(t="INSERT", bloco=x.dxf.name, p=xy(x.dxf.insert), sx=x.dxf.get("xscale", 1),
+                         sy=x.dxf.get("yscale", 1), rot=math.radians(x.dxf.get("rotation", 0)), atr=atr)
+            elif t == "DIMENSION":
+                try:
+                    med = float(x.get_measurement())
+                except Exception:
+                    med = None
+                e.update(t="DIM", med=med, txt=limpar(x.dxf.get("text", "")).replace("<>", ""),
+                         p=xy(x.dxf.get("text_midpoint", (0, 0))))
+            elif t == "POINT":
+                e.update(t="POINT", p=xy(x.dxf.location))
+            elif t == "VIEWPORT":
+                e.update(t="VPORT", c=xy(x.dxf.center), w=x.dxf.width, h=x.dxf.height,
+                         vctr=xy(x.dxf.view_center_point), vsize=x.dxf.view_height,
+                         alvo=xy(x.dxf.get("view_target_point", (0, 0))), giro=math.radians(x.dxf.get("view_twist_angle", 0)))
+            else:
+                return None
+        except Exception:
+            return None
+        return e
+
+    ents = [e for e in (converte(x, "modelo") for x in doc.modelspace()) if e]
+    folhas = [l for l in doc.layouts if l.name.lower() != "model"]
+    for l in folhas:
+        ents += [e for e in (converte(x, "folha") for x in l) if e]
+    blocos = {}
+    for b in doc.blocks:
+        if b.name.lower().startswith(("*model_space", "*paper_space")):
+            continue
+        bp = b.block.dxf.get("base_point", (0, 0))
+        blocos[b.name] = {"base": (bp[0], bp[1]), "ents": [e for e in (converte(x, "bloco") for x in b) if e]}
+    return {"ents": ents, "blocos": blocos, "unid": doc.header.get("$INSUNITS", 0),
+            "folhas": [l.name for l in folhas], "aviso": aviso}
+
+
+# ------------------------------------------------------------ resumo em texto
+def area_poligono(pts):
+    if len(pts) < 3:
+        return 0.0
+    s = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]))
+    return abs(s) / 2
+
+
+def comprimento(e):
+    if e["t"] == "LINE" and e["p1"] and e["p2"]:
+        return math.dist(e["p1"], e["p2"])
+    if e["t"] == "PLINE":
+        p = e["pts"]
+        return sum(math.dist(a, b) for a, b in zip(p, p[1:] + (p[:1] if e["fechada"] else [])))
+    if e["t"] == "ARC":
+        return ((e["a2"] - e["a1"]) % (2 * math.pi)) * e["r"]
+    return 0.0
+
+
+def fmt_num(v, casas=2):
+    return f"{v:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def pontos_de(e):
+    t = e["t"]
+    if t == "LINE":
+        return [p for p in (e["p1"], e["p2"]) if p]
+    if t == "PLINE":
+        return e["pts"]
+    if t in ("ARC", "CIRCLE"):
+        return [e["c"]] if e["c"] else []
+    return [e["p"]] if e.get("p") else []
+
+
+def faixa(vals, lo=0.01, hi=0.99):
+    v = sorted(vals)
+    if not v:
+        return None
+    return v[int(lo * (len(v) - 1))], v[int(hi * (len(v) - 1))]
+
+
+def resumir(des, nome, extra=""):
+    ents = des["ents"]
+    unid = UNIDADES.get(des["unid"], str(des["unid"]))
+    linhas = [f"ARQUIVO DE CAD: {nome}", extra, f"Unidade declarada no arquivo ($INSUNITS): {unid}"]
+    if des["aviso"]:
+        linhas.append(f"Atenção: {des['aviso']}")
+    pts = [p for e in ents if e["esp"] == "modelo" for p in pontos_de(e)]
+    fx, fy = faixa([p[0] for p in pts]), faixa([p[1] for p in pts])
+    if fx and fy:
+        linhas.append(f"Extensão do modelo (1% a 99% dos pontos): X {fmt_num(fx[0])} a {fmt_num(fx[1])}; "
+                      f"Y {fmt_num(fy[0])} a {fmt_num(fy[1])} (largura {fmt_num(fx[1] - fx[0])} × "
+                      f"altura {fmt_num(fy[1] - fy[0])})")
+        if 100_000 < fx[0] < 900_000 and 7_000_000 < fy[0] < 10_000_000:
+            linhas.append("Coordenadas UTM (SIRGAS 2000 / 22S em Goiânia): desenho georreferenciado, em metros"
+                          + (" — a unidade declarada no arquivo não confere; vale metro" if des["unid"] not in (0, 6) else "")
+                          + ".")
+    linhas.append("Folhas (layouts): " + (", ".join(des["folhas"]) or "nenhuma"))
+    if len(des["folhas"]) > 1:
+        linhas.append("Só a folha ativa é desenhada e tem os textos de carimbo aqui; as outras mostram o mesmo modelo "
+                      "(que está inteiro neste resumo) por outras janelas — confira o carimbo delas no PDF.")
+    n_modelo = sum(1 for e in ents if e["esp"] == "modelo")
+    linhas.append(f"Entidades: {n_modelo} no modelo, {len(ents) - n_modelo} nas folhas, {len(des['blocos'])} blocos definidos")
+
+    por_camada, tipos_camada, comp_camada = Counter(), defaultdict(Counter), defaultdict(float)
+    textos, cotas, areas, blocos, atributos = [], [], [], Counter(), defaultdict(Counter)
+    for e in ents:
+        cam, t = e["cam"], e["t"]
+        if t == "VPORT":
+            continue
+        por_camada[cam] += 1
+        tipos_camada[cam][t] += 1
+        comp_camada[cam] += comprimento(e)
+        if t == "TEXT":
+            textos.append((e["esp"], cam, e["txt"]))
+        elif t == "DIM":
+            cotas.append((cam, e["med"], e["txt"]))
+        elif t == "INSERT":
+            if not e["bloco"].startswith("*"):
+                blocos[e["bloco"]] += 1
+            for tag, val, *_ in e["atr"]:
+                atributos[e["bloco"]][f"{tag}={val}"] += 1
+                textos.append((e["esp"], cam, f"[{e['bloco']}.{tag}] {val}"))
+        elif t == "PLINE" and (e["fechada"] or (len(e["pts"]) > 3 and math.dist(e["pts"][0], e["pts"][-1]) < 1e-6)):
+            a = area_poligono(e["pts"])
+            if a > 0:
+                areas.append((cam, a, comprimento(e)))
+
+    linhas += ["", f"CAMADAS (layers) com entidades: {len(por_camada)} — nome: quantidade (tipos); comprimento total "
+               "de linhas, polilinhas e arcos na unidade do desenho"]
+    for cam, n in por_camada.most_common(70):
+        tipos = ", ".join(f"{k} {v}" for k, v in tipos_camada[cam].most_common(4))
+        c = f"; comprimento {fmt_num(comp_camada[cam])}" if comp_camada.get(cam) else ""
+        linhas.append(f"- {cam}: {n} ({tipos}){c}")
+    if len(por_camada) > 70:
+        linhas.append(f"- … mais {len(por_camada) - 70} camadas")
+
+    if blocos:
+        linhas += ["", "BLOCOS INSERIDOS (contagem — útil para PV, boca de lobo, poste, árvore, vaga…; atributos "
+                   "mais frequentes):"]
+        for b, n in blocos.most_common(40):
+            at = "; ".join(k + (f" ×{v}" if v > 1 else "") for k, v in atributos[b].most_common(8))
+            linhas.append(f"- {b}: {n}" + (f" — {at}" if at else ""))
+
+    if areas:
+        linhas += ["", f"POLÍGONOS FECHADOS: {len(areas)}. Por camada: quantidade, soma das áreas e maiores áreas "
+                   "(unidade do desenho ao quadrado; em metro, m²)"]
+        por = defaultdict(list)
+        for cam, a, _ in areas:
+            por[cam].append(a)
+        for cam, lst in sorted(por.items(), key=lambda kv: -sum(kv[1]))[:25]:
+            lst.sort(reverse=True)
+            linhas.append(f"- {cam}: {len(lst)} polígono(s), soma {fmt_num(sum(lst))}; maiores: "
+                          + ", ".join(fmt_num(x) for x in lst[:6]))
+        maiores = sorted(areas, key=lambda x: -x[1])[:MAX_AREAS]
+        linhas.append("Maiores polígonos (camada: área / perímetro): "
+                      + "; ".join(f"{c}: {fmt_num(a)} / {fmt_num(p)}" for c, a, p in maiores[:20]))
+
+    if cotas:
+        linhas += ["", f"COTAS (dimension): {len(cotas)} — valor medido pela geometria e o texto escrito, quando "
+                   "diferente (escrito ≠ medido é indício de cota forçada)"]
+        vistos = Counter((cam, None if med is None else round(med, 3), txt) for cam, med, txt in cotas)
+        for (cam, med, txt), n in vistos.most_common(MAX_COTAS):
+            linhas.append(f"- [{cam}] medido {'?' if med is None else fmt_num(med, 3)}"
+                          + (f" | escrito \"{txt}\"" if txt else "") + (f" (×{n})" if n > 1 else ""))
+
+    if textos:
+        linhas += ["", f"TEXTOS DO DESENHO: {len(textos)} (repetidos agrupados; carimbo, quadros, notas, rótulos de "
+                   "PV/trecho, cotas de terreno e de fundo, declividades, diâmetros; [BLOCO.TAG] = atributo)"]
+        cont = Counter((esp, tx) for esp, cam, tx in textos)
+        camada_de, ordem = {}, []
+        for esp, cam, tx in textos:
+            if (esp, tx) not in camada_de:
+                camada_de[(esp, tx)] = cam
+                ordem.append((esp, tx))
+        ordem.sort(key=lambda k: k[0] != "folha")             # folhas primeiro: carimbo e quadros
+        for esp, tx in ordem[:MAX_TEXTOS]:
+            n = cont[(esp, tx)]
+            linhas.append(f"- ({esp} · {camada_de[(esp, tx)]}) {tx[:300]}" + (f" (×{n})" if n > 1 else ""))
+        if len(ordem) > MAX_TEXTOS:
+            linhas.append(f"- … mais {len(ordem) - MAX_TEXTOS} textos diferentes")
+    texto = "\n".join(l for l in linhas if l)
+    if len(texto) > MAX_CHARS:
+        texto = texto[:MAX_CHARS] + "\n[… resumo cortado: arquivo grande]"
+    return texto
+
+
+# ------------------------------------------------------------ imagens
+def compor(m, n):
+    """Matrizes afins (a, b, c, d, e, f): x' = a·x + c·y + e; y' = b·x + d·y + f. Aplica n e depois m."""
+    a1, b1, c1, d1, e1, f1 = m
+    a2, b2, c2, d2, e2, f2 = n
+    return (a1 * a2 + c1 * b2, b1 * a2 + d1 * b2, a1 * c2 + c1 * d2, b1 * c2 + d1 * d2,
+            a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1)
+
+
+def aplica(m, p):
+    return (m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5])
+
+
+def matriz_insert(e, base):
+    c, s = math.cos(e["rot"]), math.sin(e["rot"])
+    m = (e["sx"] * c, e["sx"] * s, -e["sy"] * s, e["sy"] * c, e["p"][0], e["p"][1])
+    return compor(m, (1, 0, 0, 1, -base[0], -base[1]))
+
+
+def viewports(des):
+    """Janelas da folha que mostram o modelo (a primeira, do tamanho do papel, é a própria folha)."""
+    vs = [e for e in des["ents"] if e["t"] == "VPORT" and e["c"] and e["vctr"] and e["vsize"] > 0 and e["w"] > 0]
+    return [v for v in vs if not (math.dist(v["c"][:2], v["vctr"]) < 1e-6 and abs(v["h"] - v["vsize"]) < 1e-6)]
+
+
+def matriz_viewport(v):
+    """Modelo → papel: gira pelo giro da vista em torno do alvo, centra no VIEWCTR e escala para a janela."""
+    k = v["h"] / v["vsize"]
+    c, s = math.cos(v["giro"]), math.sin(v["giro"])
+    m = (1, 0, 0, 1, -v["alvo"][0], -v["alvo"][1])
+    m = compor((c, s, -s, c, 0, 0), m)
+    m = compor((1, 0, 0, 1, -v["vctr"][0], -v["vctr"][1]), m)
+    m = compor((k, 0, 0, k, 0, 0), m)
+    return compor((1, 0, 0, 1, v["c"][0], v["c"][1]), m)
+
+
+def inverter(m):
+    a, b, c, d, e, f = m
+    det = a * d - b * c
+    return (d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det)
+
+
+def achatar(des, esp):
+    """Primitivas do espaço esp com os blocos já expandidos (calculado uma vez por desenho):
+    ("L", pontos, caixa) e ("T", ponto, vetor da altura do texto na direção dele, texto, caixa)."""
+    cache = des.setdefault("_plano", {})
+    if esp in cache:
+        return cache[esp]
+    prims = []
+
+    def caixa(pts):
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        return (min(xs), min(ys), max(xs), max(ys))
+
+    def linha(pts):
+        if len(pts) >= 2:
+            prims.append(("L", pts, caixa(pts)))
+
+    def texto(m, p, h, rot, txt):
+        q = aplica(m, p)
+        v = (m[0] * h * math.cos(rot) + m[2] * h * math.sin(rot), m[1] * h * math.cos(rot) + m[3] * h * math.sin(rot))
+        prims.append(("T", q, v, txt, (q[0], q[1], q[0], q[1])))
+
+    def traca(e, m, nivel):
+        t = e["t"]
+        if t == "LINE" and e["p1"] and e["p2"]:
+            linha([aplica(m, e["p1"]), aplica(m, e["p2"])])
+        elif t == "PLINE" and e["pts"]:
+            pts = [aplica(m, p) for p in e["pts"]]
+            linha(pts + (pts[:1] if e["fechada"] else []))
+        elif t in ("ARC", "CIRCLE") and e["c"] and e["r"] > 0:
+            a1, a2 = (e["a1"], e["a2"]) if t == "ARC" else (0.0, 2 * math.pi)
+            varre = (a2 - a1) % (2 * math.pi) or 2 * math.pi
+            n = max(8, min(48, int(varre * 8)))
+            linha([aplica(m, (e["c"][0] + e["r"] * math.cos(a1 + varre * i / n),
+                              e["c"][1] + e["r"] * math.sin(a1 + varre * i / n))) for i in range(n + 1)])
+        elif t == "TEXT" and e["p"]:
+            texto(m, e["p"], e["h"], e["rot"], e["txt"])
+        elif t == "INSERT" and e["p"] and nivel < PROFUNDIDADE_BLOCOS:
+            b = des["blocos"].get(e["bloco"])
+            if b:
+                mi = compor(m, matriz_insert(e, b["base"]))
+                for f in b["ents"]:
+                    traca(f, mi, nivel + 1)
+            for tag, val, p, h, rot in e["atr"]:
+                if p:
+                    texto(m, p, h, rot, val)
+
+    for e in des["ents"]:
+        if e["esp"] == esp:
+            traca(e, (1, 0, 0, 1, 0, 0), 0)
+    cache[esp] = prims
+    return prims
+
+
+def desenhar_um(des, esp, janela, arq):
+    """Desenha o espaço esp ("modelo"/"folha") dentro da janela (x0, y0, x1, y1) em arq.png; na folha, também
+    o modelo visto pelas viewports, como na prancha impressa."""
+    import pymupdf
+    x0, y0, x1, y1 = janela
+    larg, alt = max(x1 - x0, 1e-9), max(y1 - y0, 1e-9)
+    esc = LADO_IMAGEM / max(larg, alt)
+    W, H = max(200, larg * esc), max(200, alt * esc)
+    doc = pymupdf.open()
+    pg = doc.new_page(width=W, height=H)
+    base = (esc, 0, 0, -esc, -x0 * esc, y1 * esc)          # desenho → página (y para baixo)
+    textos, ops = [], []                                # ops: fluxo de desenho do PDF, montado de uma vez
+    camadas = [(esp, base, (0, 0, W, H))]
+    if esp == "folha":
+        for v in viewports(des):
+            a = aplica(base, (v["c"][0] - v["w"] / 2, v["c"][1] - v["h"] / 2))
+            b = aplica(base, (v["c"][0] + v["w"] / 2, v["c"][1] + v["h"] / 2))
+            r = (max(0, min(a[0], b[0])), max(0, min(a[1], b[1])), min(W, max(a[0], b[0])), min(H, max(a[1], b[1])))
+            if r[0] < r[2] and r[1] < r[3]:
+                camadas.append(("modelo", compor(base, matriz_viewport(v)), r))
+    for esp_c, m, r in camadas:
+        inv = inverter(m)                                # retângulo da página → caixa no espaço de origem
+        cs = [aplica(inv, c) for c in ((r[0], r[1]), (r[2], r[1]), (r[0], r[3]), (r[2], r[3]))]
+        bx0, by0 = min(c[0] for c in cs), min(c[1] for c in cs)
+        bx1, by1 = max(c[0] for c in cs), max(c[1] for c in cs)
+
+        def dentro(p):
+            return r[0] <= p[0] <= r[2] and r[1] <= p[1] <= r[3]
+
+        for pr in achatar(des, esp_c):
+            cx = pr[-1]
+            if cx[2] < bx0 or cx[0] > bx1 or cx[3] < by0 or cx[1] > by1:
+                continue
+            if pr[0] == "L":
+                trecho = []
+                for q in [aplica(m, q) for q in pr[1]] + [None]:     # só os trechos com as duas pontas dentro
+                    if q is not None and dentro(q):
+                        trecho.append(q)
+                        continue
+                    if len(trecho) >= 2:               # PDF tem y para cima
+                        ops.append(f"{trecho[0][0]:.1f} {H - trecho[0][1]:.1f} m "
+                                   + " ".join(f"{x:.1f} {H - y:.1f} l" for x, y in trecho[1:]) + " S")
+                    trecho = []
+            else:
+                q = aplica(m, pr[1])
+                vx, vy = m[0] * pr[2][0] + m[2] * pr[2][1], m[1] * pr[2][0] + m[3] * pr[2][1]
+                if dentro(q):
+                    textos.append((q, math.hypot(vx, vy), math.degrees(math.atan2(vy, vx)), pr[3]))
+    sh = pg.new_shape()                                 # cria o fluxo de conteúdo da página
+    sh.draw_line((0, 0), (0, 0))
+    sh.finish(width=0)
+    sh.commit()
+    pg.insert_font(fontname="helv")                     # Helvetica (WinAnsi) nos recursos da página, como /helv
+    for q, h, ang, txt in textos:
+        if h < 3:
+            continue                                    # ilegível nesta escala
+        r = math.radians(-ang)                          # PDF tem y para cima
+        t = txt[:120].encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+        ops.append(f"BT /helv {min(h, 60):.1f} Tf {math.cos(r):.4f} {math.sin(r):.4f} {-math.sin(r):.4f} "
+                   f"{math.cos(r):.4f} {q[0]:.1f} {H - q[1]:.1f} Tm (".encode() + t + b") Tj ET")
+    xref = pg.get_contents()[0]
+    corpo = [o if isinstance(o, bytes) else o.encode() for o in ops]
+    doc.update_stream(xref, b"q 0 0 0 RG 0.1 0.1 0.6 rg 0.5 w 1 J 1 j\n" + b"\n".join(corpo) + b"\nQ\n")
+    pg.get_pixmap(alpha=False).save(str(arq))
+    doc.close()
+
+
+def janela_de(pts, lo, hi, folga):
+    fx, fy = faixa([p[0] for p in pts], lo, hi), faixa([p[1] for p in pts], lo, hi)
+    mx, my = (fx[1] - fx[0]) * folga or 1, (fy[1] - fy[0]) * folga or 1
+    return (fx[0] - mx, fy[0] - my, fx[1] + mx, fy[1] + my)
+
+
+def quadrantes(jan):
+    cx, cy = (jan[0] + jan[2]) / 2, (jan[1] + jan[3]) / 2
+    ox, oy = (jan[2] - jan[0]) * 0.04, (jan[3] - jan[1]) * 0.04
+    return [(jan[0], cy - oy, cx + ox, jan[3]), (jan[0], jan[1], cx + ox, cy + oy),
+            (cx - ox, cy - oy, jan[2], jan[3]), (cx - ox, jan[1], jan[2], cy + oy)]
+
+
+def desenhar(des, saida_base):
+    """Imagens: a folha (prancha, com o modelo nas viewports) inteira e em 4 quadrantes; o modelo em visão
+    geral (e em 4 quadrantes, se não houver folha com viewport e o desenho for grande). Devolve [(arq, rótulo)]."""
+    alvos = []
+    pf = [p for e in des["ents"] if e["esp"] == "folha" and e["t"] != "VPORT" for p in pontos_de(e)]
+    com_vp = bool(viewports(des))
+    if len(pf) > 4:
+        jan = janela_de(pf, 0, 1, 0.01)
+        alvos.append(("folha", jan, "folha (prancha) inteira" + (", com o modelo nas viewports" if com_vp else "")))
+        if com_vp:
+            alvos += [("folha", q, f"folha, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
+    pts = [p for e in des["ents"] if e["esp"] == "modelo" for p in pontos_de(e)]
+    if pts:
+        jan = janela_de(pts, 0.05, 0.95, 0.15)          # sem as peças soltas e distantes da área do projeto
+        alvos.append(("modelo", jan, "modelo, visão geral da área principal"))
+        if not com_vp and sum(1 for e in des["ents"] if e["esp"] == "modelo") > ENTIDADES_QUADRANTES:
+            alvos += [("modelo", q, f"modelo, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
+    feitos = []
+    for k, (esp, jan, rotulo) in enumerate(alvos, 1):
+        arq = Path(f"{saida_base}_p{k}.png")
+        try:
+            desenhar_um(des, esp, jan, arq)
+            feitos.append((arq, rotulo))
+        except Exception as e:
+            print(f"(imagem {k}: {e})", file=sys.stderr)
+    return feitos
+
+
+def ler_um(orig, saida_base, nome):
+    """Lê, resume e desenha um arquivo. Grava saida_base.txt e saida_base_pN.png."""
+    orig, saida_base = Path(orig), Path(saida_base)
+    fmt = formato_de(orig)
+    versao = f" ({versao_dwg(orig)})" if fmt == "dwg" else ""
+    extra = f"Formato: {fmt.upper()}{versao} · {orig.stat().st_size / 1e6:.1f} MB"
+    t0 = time.time()
+    if fmt == "dwg":
+        des = do_json(orig)
+    elif fmt == "dxf":
+        des = do_dxf(orig)
+    else:
+        raise RuntimeError("não é DWG nem DXF")
+    imgs = desenhar(des, saida_base)
+    texto = resumir(des, nome, extra)
+    if imgs:
+        legenda = "Imagens: " + "; ".join(f"{a.name.split('_')[-1][:-4]} {r}" for a, r in imgs) + \
+            ". Textos menores que ~3 px na escala da imagem não são desenhados."
+        texto = texto.replace("\n", "\n" + legenda + "\n", 1)
+    saida_base.with_suffix(".txt").write_text(texto + "\n", encoding="utf-8")
+    print(f"ok {nome}: {len(texto)} caracteres, {len(imgs)} imagem(ns), {time.time() - t0:.0f} s")
+    return 0
+
+
+# ------------------------------------------------------------ preparação da pasta do processo (no robô)
+def original_de(d):
+    """Arquivo guardado do anexo (dados.json ou cache_docs), se existir."""
+    for t in (d, ler_cache(d.get("id", ""))):
+        o = (t or {}).get("original", "")
+        if o and Path(o).exists() and formato_de(o) in ("dwg", "dxf"):
+            return o
+    return ""
+
+
+def ler_cache(doc_id):
+    try:
+        return json.loads((BASE / "cache_docs" / f"{doc_id}.json").read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+NAO_LIDOS = ("nao_lido", "nao_abriu", "fora_do_pdf")
+MAX_DUVIDOSOS = 40                  # anexos sem leitura baixados por profunda para ver se são DWG
+
+
+def eh_cad(d):
+    if d.get("tipo") == "cancelado":
+        return False
+    if d.get("formato") in ("dwg", "dxf"):
+        return True
+    if re.search(r"application/acad|\b(dwg|dxf)\b", d.get("motivo") or d.get("motivo_leitura") or "", re.I):
+        return True
+    c = ler_cache(d.get("id", "")) or {}
+    return c.get("formato") in ("dwg", "dxf") or bool(re.search(r"application/acad", c.get("motivo", "")))
+
+
+def lido_agora(d):
+    """O anexo já tem leitura válida no cache_docs (ex.: baixado de novo antes da profunda)."""
+    c = ler_cache(d.get("id", "")) or {}
+    return c.get("tipo") in ("pdf", "pdf_processo", "digitalizado", "html")
+
+
+def duvidoso(d):
+    """Anexo que ficou sem leitura (não abriu, tela do SEI no lugar do arquivo, fora do PDF): pode ser um DWG."""
+    if d.get("tipo") not in NAO_LIDOS or eh_cad(d) or lido_agora(d) or "cancelad" in (d.get("motivo") or ""):
+        return False
+    try:                                        # ato do SEI (despacho, ofício…) sem assinatura não é anexo de CAD
+        from sei_classes import categoria
+        return categoria(d.get("nome", ""), d.get("formato", ""), False, d.get("interno")) != "ato"
+    except Exception:
+        return True
+
+
+def nome_de_cad(d):
+    return bool(re.search(r"\b(dwg|dxf)\b", d.get("nome", ""), re.I))
+
+
+def chave_de(orig):
+    st = Path(orig).stat()
+    return f"v{VERSAO_LEITOR}-{st.st_size}-{int(st.st_mtime)}"
+
+
+def processar(d, orig, pasta_docs, limite_s):
+    """Lê um DWG/DXF (cache_dwg/<id>/ ou subprocesso) e copia o resultado para documentos/."""
+    cache = CACHE / d["id"]
+    chave = chave_de(orig)
+    marca = cache / "chave.txt"
+    if not (marca.exists() and marca.read_text().strip() == chave):
+        shutil.rmtree(cache, ignore_errors=True)
+        cache.mkdir(parents=True, exist_ok=True)
+        try:
+            r = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "--arquivo", orig,
+                                str(cache / "dwg"), d.get("nome", "")], capture_output=True, text=True,
+                               timeout=max(60, min(TIMEOUT_LER, limite_s)), cwd=str(CACHE))
+            erro = "" if r.returncode == 0 else ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1][:200]
+        except subprocess.TimeoutExpired:
+            erro = f"leitura passou de {TIMEOUT_LER} s"
+        if erro or not (cache / "dwg.txt").exists():
+            (cache / "erro.txt").write_text(erro or "sem resumo", encoding="utf-8")
+        marca.write_text(chave)
+    erro = (cache / "erro.txt").read_text(encoding="utf-8") if (cache / "erro.txt").exists() else ""
+    base = f"{d['ordem']:03d}_dwg"
+    for velho in pasta_docs.glob(f"{base}*"):
+        velho.unlink()
+    if erro:
+        return {"erro": erro}
+    arqs = []
+    for src in sorted(cache.glob("dwg*")):
+        if src.suffix in (".txt", ".png"):
+            dst = pasta_docs / (base + src.name[3:])
+            try:
+                os.link(src, dst)
+            except OSError:
+                shutil.copy2(src, dst)
+            arqs.append(dst.name)
+    return {"arquivos": arqs}
+
+
+def preparar(pasta, baixar=None, limite_total=TEMPO_TOTAL):
+    """Lê os DWG/DXF do processo para a análise profunda. baixar(ids) é chamado com os ids sem arquivo
+    guardado (o robô baixa pelo SEI, se o navegador estiver livre). Grava documentos/_cad.txt e devolve
+    {"total", "lidos", "sem_arquivo", "falhas", "pendentes_tempo", "indice"}."""
+    pasta = Path(pasta)
+    reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    todos = reg.get("documentos", [])
+    if baixar:                                  # DWG sem arquivo e anexos sem leitura (podem ser DWG)
+        faltam = [d["id"] for d in todos if eh_cad(d) and not original_de(d)]
+        faltam += [d["id"] for d in todos if duvidoso(d)][:MAX_DUVIDOSOS]
+        if faltam:
+            try:
+                baixar(faltam)
+            except Exception as e:
+                print(f"(baixar DWG: {e})")
+    docs = [d for d in todos if eh_cad(d)]
+    incertos = [d for d in todos if duvidoso(d)]
+    pasta_docs = pasta / "documentos"
+    pasta_docs.mkdir(exist_ok=True)
+    res = {"total": len(docs), "lidos": [], "sem_arquivo": [], "falhas": [], "pendentes_tempo": [],
+           "incertos": [f"{d['ordem']:03d} {d.get('nome', '')}" for d in incertos], "indice": "documentos/_cad.txt"}
+    inicio = time.time()
+    linhas = []
+    pronto = disponivel()
+    for d in docs:
+        rotulo = f"{d['ordem']:03d} {d.get('nome', '')}"
+        orig = original_de(d)
+        if not orig:
+            res["sem_arquivo"].append(rotulo)
+            linhas.append(f"- {rotulo}: arquivo não baixado do SEI (o robô tenta de novo na próxima profunda)")
+            continue
+        if not pronto:
+            res["falhas"].append(rotulo)
+            linhas.append(f"- {rotulo}: leitor de DWG não instalado no robô")
+            continue
+        resta = limite_total - (time.time() - inicio)
+        ja_feito = (CACHE / d["id"] / "chave.txt").exists() and \
+            (CACHE / d["id"] / "chave.txt").read_text().strip() == chave_de(orig)
+        if resta < 60 and not ja_feito:
+            res["pendentes_tempo"].append(rotulo)
+            linhas.append(f"- {rotulo}: não lido nesta profunda (tempo); fica para a próxima")
+            continue
+        r = processar(d, orig, pasta_docs, resta)
+        if r.get("erro"):
+            res["falhas"].append(rotulo)
+            linhas.append(f"- {rotulo}: não consegui ler ({r['erro']}); abrir num programa de CAD")
+        else:
+            res["lidos"].append(rotulo)
+            txt = next((a for a in r["arquivos"] if a.endswith(".txt")), "")
+            imgs = sorted(a for a in r["arquivos"] if a.endswith(".png"))
+            folhas = ""
+            try:
+                m = re.search(r"^Folhas \(layouts\): (.+)$", (pasta_docs / txt).read_text(encoding="utf-8"), re.M)
+                folhas = f" — folha(s): {m.group(1)[:150]}" if m else ""
+            except Exception:
+                pass
+            linhas.append(f"- {rotulo}{folhas}: documentos/{txt}"
+                          + (f" + {len(imgs)} imagem(ns) {imgs[0]} a {imgs[-1]}" if imgs else ""))
+    if docs:
+        cab = (f"ARQUIVOS DE CAD (DWG/DXF) DO PROCESSO: {len(docs)} — {len(res['lidos'])} lido(s). Cada "
+               "NNN_dwg.txt traz camadas, blocos contados, áreas de polígonos fechados, cotas medidas e textos; "
+               "NNN_dwg_pN.png é a imagem do desenho (modelo e folhas).")
+    elif incertos:
+        cab = (f"ARQUIVOS DE CAD (DWG/DXF) DO PROCESSO: nenhum identificado, MAS {len(incertos)} anexo(s) não puderam "
+               "ser abertos pelo robô e podem ser DWG"
+               + (" (o nome de algum cita DWG/DXF)" if any(nome_de_cad(d) for d in incertos) else "")
+               + ". NÃO afirme que falta DWG: diga que estes anexos precisam ser conferidos no SEI.")
+    else:
+        cab = ("ARQUIVOS DE CAD (DWG/DXF) DO PROCESSO: NENHUM. Projetos para análise/aprovação devem vir também "
+               "em .dwg (IN-01/2024 GEREST, item 5.1.2, regra interna; GOINFRA IP-13/2018: plantas em .dxf e .dwg).")
+    linhas += [f"- {r}: anexo sem leitura (não abriu ou veio a tela do SEI): conferir no SEI se é DWG"
+               for r in res["incertos"]]
+    (pasta_docs / "_cad.txt").write_text(cab + "\n" + "\n".join(linhas) + "\n", encoding="utf-8")
+    return res
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--arquivo"] and len(args) >= 3:
+        try:
+            return ler_um(args[1], args[2], args[3] if len(args) > 3 else Path(args[1]).name)
+        except Exception as e:
+            print(f"erro: {e}", file=sys.stderr)
+            return 1
+    if len(args) == 1 and Path(args[0]).is_dir():
+        r = preparar(args[0])
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0
+    print(__doc__)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

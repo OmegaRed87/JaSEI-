@@ -1,0 +1,405 @@
+# Regimentos internos da Prefeitura de Goiânia e LC 382/2024
+
+Use para competência e destino de processos de OUTRAS unidades (o da SEINFRA está em normas/regimento/).
+Atenção: vários regimentos são de 2021; a LC 382/2024 renomeou, criou e extinguiu órgãos — confira o nome atual
+em lc_382_2024_organizacao_secretarias.txt (ex.: Planejamento Urbano e Habitação → Planejamento e Urbanismo Estratégico;
+Desenvolvimento Humano e Social extinta, com a assistência social na de Políticas para as Mulheres, Assistência Social e Direitos Humanos; criadas Habitação e Regularização Fundiária, Eficiência e Casa Civil).
+Localize com grep o artigo da unidade e abra só o trecho necessário.
+
+## lc_382_2024_organizacao_secretarias.txt — LC 382/2024 — organização das secretarias (nomes atuais, criadas, renomeadas e extintas)
+   art. 2º (altera a LC 335/2021): art. 24 (estrutura), art. 26-A (órgãos mantidos, renomeados, criados e extintos),
+   arts. 35 a 55-B (competências das secretarias), art. 79-A (Administrações Regionais)
+
+## regimento_secretaria_municipal_de_articulacao_institucional_e_captacao.txt — Secretaria Municipal de Articulação Institucional e Captação
+   art. 6 — Gabinete do Secretário
+   art. 7 — Secretaria Executiva
+   art. 8 — Chefia de Gabinete
+   art. 9 — Gerência da Secretaria-Geral
+   art. 11 — Diretoria Administrativa
+   art. 12 — Gerência de Planejamento
+   art. 13 — Gerência de Apoio Administrativo e de Pessoal
+   art. 15 — Chefia da Advocacia Setorial
+   art. 16 — Superintendência de Articulação Institucional
+   art. 17 — Diretoria de Captação e Articulação
+   art. 18 — Gerência de Articulação de Emendas Parlamentares
+   art. 19 — Gerência de Articulação de Recursos
+   art. 20 — Diretoria de Convênios e Contratos
+   art. 21 — Gerência de Convênios e Contratos
+   art. 22 — Gerência de Prestação de Contas
+   art. 23 — Diretoria de Projetos
+   art. 24 — Gerência de Gestão de Projetos
+   art. 25 — Gerência de Orçamento
+   art. 26 — Assessoria Técnica
+   art. 27 — Gerência de Contratações Estratégicas
+
+## regimento_secretaria_municipal_da_educacao.txt — Secretaria Municipal da Educação (SME)
+   art. 7 — Secretário Municipal de Educação
+   art. 8 — Secretaria Executiva
+   art. 9 — Chefe de Gabinete do Secretário
+   art. 10 — Secretaria-Geral
+   art. 11 — Gerência de Planejamento e Ações Articuladas
+   art. 12-A — Gerência de Comunicação
+   art. 13 — Chefe da Advocacia Setorial
+   art. 14 — Diretoria Administrativa
+   art. 15 — Gerência de Apoio Administrativo
+   art. 16 — Gerência de Controle e Prestação de Contas
+   art. 17 — Gerência de Compras
+   art. 18 — Gerência de Elaboração e Execução Orçamentária
+   art. 19 — Gerência de Finanças e Contabilidade
+   art. 20 — Gerência de Patrimônio e Almoxarifado
+   art. 21 — Superintendência de Gestão da Rede e Inovação Educacional
+   art. 22 — Diretoria de Gestão de Pessoas
+   art. 23 — Gerência de Administração
+   art. 24 — Gerência de Carreira
+   art. 25 — Gerência de Folha de Pagamento
+   art. 26 — Gerência de Saúde e Segurança do Trabalho dos Profissionais da
+   art. 27 — Diretoria de Administração Educacional
+   art. 28 — Gerência do Programa de Alimentação Escolar
+   art. 29 — Gerência de Inovação e Tecnologia Educacional
+   art. 30 — Gerência de Planejamento e Gestão Educacional
+   art. 31 — Gerência de Acompanhamento e Manutenção da Rede Física
+   art. 32 — Superintendência Pedagógica
+   art. 33 — Diretoria Pedagógica
+   art. 34 — Gerência de Desporto Educacional
+   art. 35 — Gerência de Educação de Adolescentes
+   art. 36 — Gerência de Educação Fundamental da Infância e da Adolescência
+   art. 37 — Gerência de Educação Infantil
+   art. 38 — Gerência de Formação dos Profissionais da SME
+   art. 39 — Gerência de Inclusão
+   art. 40 — Gerência de Inovação Pedagógica e Projetos Especiais
+
+## regimento_secretaria_municipal_da_fazenda.txt — Secretaria Municipal da Fazenda
+   art. 6 — Gabinete do Secretário
+   art. 7 — Secretaria Executiva
+   art. 8 — Assessoria Técnica da Secretaria Executiva
+   art. 9 — Chefia de Gabinete
+   art. 10 — Gerência da Secretaria-Geral
+   art. 11 — Gerência de Atendimento
+   art. 12 — Diretoria Administrativa
+   art. 13 — Gerência de Apoio Administrativo
+   art. 14 — Gerência de Execução Orçamentária e Financeira
+   art. 15 — Gerência de Compras e Suprimentos
+   art. 16 — Gerência de Gestão e Desenvolvimento de Pessoas
+   art. 17 — Gerência de Gestão e Atendimento ao Contribuinte
+   art. 18 — Chefia da Advocacia Setorial
+   art. 19 — Chefia da Assessoria Tributária
+   art. 20 — Assessoria de Comunicação
+   art. 21 — Presidência do Conselho Tributário Fiscal de Goiânia a representação
+   art. 25 — Superintendência de Planejamento
+   art. 26 — Diretoria de Planejamento e Orçamento
+   art. 27 — Gerência da Central de Planejamento Governamental
+   art. 28 — Gerência de Elaboração Orçamentária e Gestão de Créditos
+   art. 29 — Gerência de Controle da Execução Orçamentária
+   art. 30 — Diretoria do Tesouro Municipal
+   art. 31 — Gerência de Controle do Fluxo Financeiro Municipal
+   art. 32 — Gerência de Execução Financeira
+   art. 33 — Gerência de Arrecadação
+   art. 34 — Gerência de Gestão de Obrigações Acessórias
+   art. 35 — Gerência de Controle da Dívida
+   art. 36 — Assessoria Técnica da Superintendência de Planejamento
+   art. 37 — Superintendência da Central de Contabilidade
+   art. 38 — Diretoria Geral de Contabilidade
+   art. 39 — Gerência de Contabilidade da Administração Direta
+   art. 40 — Gerência de Contabilidade da Administração Indireta
+   art. 41 — Gerência de Avaliação de Registros Contábeis
+   art. 42 — Diretoria de Normatização e Consolidação Contábil
+   art. 43 — Gerência de Estudo de Normas e Adequações Contábeis
+   art. 44 — Gerência de Consolidação e Publicações Contábeis
+   art. 45 — Superintendência de Administração Tributária
+   art. 46 — Diretoria de Lançamento e Fiscalização Imobiliária
+   art. 47 — Gerência de Lançamentos de IPTU e ITU
+   art. 48 — Gerência de Lançamento do Imposto de Transmissão de Bens
+   art. 49 — Diretoria de Lançamento e Fiscalização Mobiliária
+   art. 50 — Gerência de Fiscalização do ISS
+   art. 51 — Gerência de Atendimento da Administração Tributária
+   art. 52 — Gerência do Simples Nacional
+   art. 53 — Gerência de Cadastro Mobiliário
+   art. 54 — Gerência de Notas Fiscais e Declarações Eletrônicas
+   art. 55 — Gerência de Edificações
+   art. 56 — Diretoria de Cadastro
+   art. 57 — Gerência de Cadastro Imobiliário
+   art. 58 — Gerência de Vistoria Fiscal
+   art. 59 — Diretoria de Normas e Controle Tributário
+   art. 60 — Gerência de Normas Tributárias
+   art. 61 — Gerência de Controle Tributário
+   art. 61-A — Diretoria de Cobrança da Dívida Ativa
+   art. 61-B — Gerência de Cobrança Administrativa
+   art. 61-C — Gerência da Dívida Ativa
+   art. 62 — Superintendência de Inteligência e Tecnologia
+   art. 63 — Diretoria de Inteligência e Tecnologia
+   art. 64 — Gerência de Trilhas e Monitoramento
+   art. 65 — Gerência de Projetos e Implantação de Sistemas
+   art. 66 — Gerência de Geoprocessamento
+   art. 67 — Gerência de Dados
+   art. 68 — Gerência de Análise e Estatisticas
+   art. 69 — Assessoria técnica da Superintendência de Inteligência e Tecnologia
+
+## regimento_secretaria_municipal_de_administracao.txt — Secretaria Municipal de Administração
+   art. 6 — Secretário Municipal de Administração
+   art. 7 — Secretário Executivo de Administração
+   art. 8 — Chefe de Gabinete
+   art. 9 — Secretaria-Geral
+   art. 11 — Assessoria de Controle Interno da Folha de Pagamento
+   art. 13 — Diretoria Administrativa
+   art. 14 — Gerência de Gerência de Planejamento
+   art. 15 — Gerência de Finanças e Contabilidade
+   art. 16 — Gerência de Gestão de Contratos e Convênios
+   art. 18 — Gerência de Administração dos Serviços de Manutenção e
+   art. 19 — Diretoria de Tecnologia da Informação
+   art. 20 — Gerência de Tecnologia da Informação
+   art. 21 — Gerência de Gestão e Atendimento ao Cliente
+   art. 22 — Superintendência de Licitação e Suprimentos
+   art. 23 — Diretoria de Suprimentos e Logística
+   art. 24 — Gerência de Almoxarifado
+   art. 25 — Gerência de Patrimônio
+   art. 26 — Gerência de Transportes e Abastecimento
+   art. 27 — Gerência de Controle do Depósito Público Municipal
+   art. 28 — Diretoria de Compras e Licitações
+   art. 29 — Gerência de Programação das Aquisições de Materiais e Serviços e
+   art. 30 — Gerência de Cadastro Geral de Fornecedores da Administração
+   art. 31 — Gerência de Elaboração de Projetos
+   art. 32 — Gerência de Compras Diretas
+   art. 33 — Gerência de Pregões
+   art. 34 — Superintendência de Gestão de Pessoas e Folha de Pagamento
+   art. 35 — Diretoria de Gestão de Pessoas e Escola de Governo Darci Accorsi
+   art. 37 — Gerência de Treinamento e Desenvolvimento de Pessoas
+   art. 38 — Gerência do Fundo Municipal de Capacitação e Desenvolvimento do
+   art. 39 — Diretoria de Saúde e Segurança do Servidor
+   art. 40 — Gerência de Saúde e Segurança do Trabalho
+   art. 41 — Gerência da Junta Médica e Saúde do Servidor e ao seu titular a
+   art. 43 — Diretoria de Folha de Pagamento
+   art. 44 — Gerência de Análise e Avaliação de Produtividade e Desempenho
+   art. 45 — Gerência de Posse
+   art. 46 — Gerência de Cálculo de Processos da Folha de Pagamento
+   art. 47 — Gerência de Obrigações Sociais
+   art. 48 — Gerência de lançamento e Fechamento de Folha de Pagamento
+
+## regimento_secretaria_municipal_de_desenvolvimento_humano_e_social.txt — Secretaria Municipal de Desenvolvimento Humano e Social (SEDHS)
+   art. 8 — Secretário Municipal de Desenvolvimento Humano e Social dentre
+   art. 9 — Secretaria Executiva da SEDHS
+   art. 10 — Chefia de Gabinete
+   art. 11 — Secretaria-Geral
+   art. 11 — Secretaria dos Conselhos
+   art. 12 — Gerência de Vigilância Socioassistencial
+   art. 13 — Gerência de Administração de Cemitérios e Central de Óbitos
+   art. 14 — Assessoria Especial de Proteção à Pessoa Idosa
+   art. 15 — Chefia da Advocacia Setorial
+   art. 16 — Diretoria Administrativa
+   art. 17 — Gerência de Apoio Administrativo
+   art. 18 — Gerência de Gestão e Desenvolvimento de Pessoas
+   art. 19 — Gerência de Planejamento
+   art. 20 — Gerência de Finanças e Contabilidade
+   art. 21 — Gerência do Fundo Municipal de Assistência Social (FMAS)
+   art. 22 — Gerência de Projetos e Convênios
+   art. 23 — Gerência de Segurança Alimentar e Nutricional
+   art. 24 — Diretoria de Proteção Social Básica
+   art. 25 — Gerência de Beneticios Sociais
+   art. 26 — Gerência de Centros de Referências em Assistência Social (CRAS)
+   art. 27 — Gerência de Programas Socioassistenciais
+   art. 28 — Diretoria de Proteção Social Especial
+   art. 29 — Gerência de Proteção Social de Média Complexidade
+   art. 30 — Gerência de Proteção Social de Alta Complexidade
+   art. 31 — Gerência de Serviços de Acolhimento
+   art. 32 — Gerência do Serviço Especializado para Pessoas em Situação de Rua
+   art. 33 — Supervisores dos Centros de Referências em Assistência Social
+   art. 34 — Coordenação Geral do Serviço de Acolhimento em Família
+
+## regimento_secretaria_municipal_de_gestao_de_negocios_e_parcerias.txt — Secretaria Municipal de Gestão de Negócios e Parcerias
+   art. 6 — Gabinete do Secretário
+   art. 7 — Secretaria Executiva
+   art. 8 — Chefia de Gabinete
+   art. 9 — Gerência da Secretaria-Geral
+   art. 10 — Diretoria Administrativa
+   art. 11 — Gerência de Planejamento
+   art. 12 — Gerência de Apoio Administrativo
+   art. 13 — Gerência de Gestão de Pessoas
+   art. 14 — Gerência de Compras e Logística
+   art. 16 — Chefe da Advocacia Setorial
+   art. 17 — Assessoria de Comunicação
+   art. 18 — Diretoria Comercial de Parcerias e Concessões
+   art. 19 — Assessoria da Unidade de Incubação e Desenho de Iniciativas
+   art. 20 — Gerência de Parcerias Público-Privadas e Programas de Parcerias e
+   art. 21 — Gerência de Análise de Projetos
+   art. 22 — Gerência de Desenvolvimento de Estratégia e Produtos
+   art. 23 — Gerência de Análise de Desempenho
+   art. 24 — Superintendência de Gestão de Negócios
+   art. 25 — Diretoria de Produção Industrial
+   art. 26 — Gerência de Planejamento e Insumos
+   art. 27 — Gerência de Extração
+   art. 28 — Diretoria de Gestão de Equipamentos Especiais
+   art. 29 — Gerência de Gestão de Equipamentos Especiais
+   art. 30 — Gerência de Gestão de Mercados e Centros de Abastecimento
+   art. 31 — Supervisor de Mercado Municipal e ao Supervisor do Mercado
+   art. 32 — Gerência de Gestão de Feiras Livres
+   art. 33 — Supervisor de Feiras Especiais e Feiras Livres
+   art. 34 — Gerência do Centro Administrativo de Cemitérios e Central de
+   art. 35 — Gerência de Gestão de Equipamentos Culturais
+   art. 36 — Diretoria de Gestão de Equipamentos de Lazer
+   art. 37 — Supervisão Geral do Parque Zoológico
+   art. 38 — Supervisão Técnica do Parque Zoológico
+   art. 39 — Supervisão do Museu de Ornitologia
+   art. 40 — Supervisão do Clube do Povo
+   art. 41 — Supervisão do Clube Morada Nova
+   art. 42 — Supervisão do Clube Rio Jordão
+   art. 43 — Supervisão Geral do Parque Mutirama
+   art. 44 — Supervisão Técnica I do Parque Mutirama
+   art. 45 — Supervisão Técnica II do Parque Mutirama
+   art. 46 — Supervisão Administrativa do Parque Mutirama
+   art. 47 — Supervisor Administrativo de Parque
+   art. 48 — Supervisor Administrativo da Vila Ambiental
+   art. 49 — Coordenador de Cemitérios
+   art. 52 — Gestor de contrato ou convênio
+
+## regimento_secretaria_municipal_de_governo.txt — Secretaria Municipal de Governo (SEGOV)
+   art. 7 — Secretário Municipal de Governo
+   art. 8 — Secretaria Executiva da SEGOV
+   art. 9 — Chefe do Gabinete do Secretário
+   art. 10 — Secretaria-Geral
+   art. 10-A — Gerência de Protocolo e Expediente
+   art. 10-B — Assessores Técnicos
+   art. 11 — Assessor Executivo de Monitoramento de Ação Governamental
+   art. 12 — Diretoria Administrativa
+   art. 13 — Gerência de Planejamento
+   art. 14 — Gerência de Finanças e Contabilidade
+   art. 15 — Gerência de Gestão e Desenvolvimento de Pessoas unidade
+   art. 16 — Gerência de Apoio Administrativo
+   art. 19-A — Assessoria de Comunicação I
+   art. 20 — Chefe da Advocacia Setorial
+   art. 20-A — Assessor Especial de Integração Institucional
+   art. 20-B — Coordenação de Processos
+   art. 20-E — Presidência da Comissão de Avaliação Imobiliária do Município de
+   art. 20-F — Chefia de Prospecção de Recursos e Gestão Integrada e ao seu
+   art. 20-H — Assessores Técnicos
+   art. 20-I — Diretoria de Convênios e Contratos
+   art. 20-J — Gerência de Convênios e Contratos
+   art. 20-J — Gerência de Prestação de Contas
+   art. 20-K — Gerência de Acompanhamento e Contratos
+   art. 35 — Chefes
+
+## regimento_secretaria_municipal_de_inovacao_e_transformacao_digital.txt — Secretaria Municipal de Inovação e Transformação Digital
+   art. 6 — Gabinete do Secretário
+   art. 7 — Secretaria Executiva
+   art. 8 — Chefia de Gabinete
+   art. 9 — Gerência da Secretaria-Geral
+   art. 10 — Diretoria Administrativa
+   art. 11 — Gerência de Planejamento
+   art. 12 — Gerência de Compras e Suprimentos
+   art. 13 — Gerência de Apoio Administrativo e de Pessoal
+   art. 14 — Chefia da Advocacia Setorial
+   art. 15 — Superintendência de Inovação e Transformação Digital
+   art. 16 — Coordenadoria de Projetos
+   art. 17 — Diretoria de Inovação e Transformação Digital
+   art. 18 — Gerência de Pesquisa
+   art. 19 — Gerência de Modernização de Processos
+   art. 20 — Gerência de Inovação
+   art. 21 — Superintendência de Inovação e Sustentação
+   art. 22 — Diretoria de Infraestrutura e Sustentação Digital
+   art. 23 — Gerência de Suporte e Sustentação
+   art. 24 — Gerência de Redes e Infraestrutura Digital
+   art. 25 — Gerência do Centro de Gestão Integrado
+   art. 26 — Gerência de Segurança Cibernética
+   art. 27 — Diretoria de Sistemas de Informações
+   art. 28 — Gerência de Arquitetura de Soluções
+   art. 29 — Gerência de Tecnologia e Soluções de Sotiware
+   art. 30 — Gerência de Inovação em Sistemas
+   art. 31 — Gerência de Automação e Qualidade
+   art. 32 — Diretoria de Inteligência de Dados e Inovação
+   art. 33 — Gerência de Banco de Dados
+   art. 34 — Gerência de Dados e Governança
+   art. 37 — Gestor de contrato ou convênio
+
+## regimento_secretaria_municipal_de_planejamento_e_habitacao.txt — Secretaria Municipal de Planejamento e Habitação
+   art. 6 — Secretário Municipal de Planejamento Urbano e Habitação
+   art. 8 — Chefe de Gabinete do Secretário
+   art. 9 — Secretaria-Geral
+   art. 10 — Assessoria Técnica
+   art. 11 — Secretaria Executiva dos Conselhos
+   art. 12 — Gerência do Fundo Municipal de Desenvolvimento Urbano e do
+   art. 13 — Gerência do Contencioso Fiscal
+   art. 14-A — Assessoria de Comunicação III
+   art. 15 — Chefe da Advocacia Setorial
+   art. 16 — Diretoria Administrativa
+   art. 17 — Gerência de Apoio Administrativo
+   art. 18 — Gerência de Finanças e Contabilidade
+   art. 19 — Gerência de Gestão e Desenvolvimento de Pessoas
+   art. 20 — Gerência de Planejamento
+   art. 21 — Gerência de Contratos e Convênios
+   art. 22 — Superintendência de Planejamento Urbano
+   art. 23 — Diretoria de Planejamento e Gestão do Plano Diretor
+   art. 24 — Gerência de Gestão Territorial e Mobilidade
+   art. 25 — Gerência de Atualização Normativa
+   art. 27 — Gerência de Estudos Socioeconômicos
+   art. 28 — Gerência de Atualização Cadastral e Áreas Públicas
+   art. 29 — Superintendência da Ordem Pública e ao seu Superintendente
+   art. 30 — Diretoria de Ordenamento Urbano
+   art. 31 — Gerência de Informação do Uso do Solo e Número Oficial
+   art. 32 — Gerência de Geoprocessamento
+   art. 32-A — Gerência de Análise e Aprovação de Parcelamento
+   art. 33 — Diretoria de Análise e Aprovação de Projetos
+   art. 34 — Gerência de Análise e Licenciamento de Edificações
+   art. 35 — Gerência de Análise de Obras de Grande Porte e Empreendimentos
+   art. 37 — Diretoria de Fiscalização
+   art. 38 — Gerência de Fiscalização de Transportes Urbanos e Postura no
+   art. 39 — Gerência de Fiscalização de Atividades Econômicas em Áreas
+   art. 40 — Gerência de Fiscalização de Edificações
+   art. 40-A — Gerência da Comissão de Auditagem
+   art. 41 — Superintendência de Habitação
+   art. 42 — Diretoria de Planejamento Habitacional
+   art. 43 — Gerência de Projetos Habitacionais
+   art. 44 — Gerência Socio-Habitacional
+   art. 45 — Gerência de Políticas e Programas Habitacionais
+   art. 46 — Gerência de Acompanhamento e Fiscalização de Obras
+   art. 48 — Superintendentes
+
+## regimento_gabinete_do_prefeito_e_vice.txt — Gabinete do Prefeito e do Vice-Prefeito
+   art. 5 — Gabinete do Prefeito
+   art. 6 — Chefia de Gabinete
+   art. 7 — Assessoria de Atos Gerais
+   art. 8 — Chefia de Cerimonial
+   art. 9 — Subchefia de Cerimonial
+   art. 10 — Assessoria de Imprensa do Prefeito
+   art. 11 — Assessoria de Comunicação do Prefeito
+   art. 12 — Sub Assessoria de Comunicação do Prefeito
+   art. 13 — Assessoria Especial do Prefeito
+   art. 14 — Assessoria Especial de Relação Interorganizacional
+   art. 15 — Secretaria Particular
+   art. 15-A — Assessoria Técnica Estratégica
+   art. 15-B — Assessoria de Atos Gerais
+   art. 15-C — Assessoria Especial de Monitoramento e Avaliação
+   art. 15-D — Unidade Gestora do Portiólio de Projetos
+   art. 15-E — Assessoria Técnica
+   art. 15-F — Gerência de Monitoramento de Projetos
+   art. 15-G — Gerência de Avaliação de Indicadores de Projetos
+   art. 15-H — Unidade Gestora de Assuntos Estratégicos
+   art. 15-I — Gerência de Planejamento
+   art. 15-J — Gerência de Desenho de Iniciativas
+   art. 15-K — Gerência de Gestão de Processos
+   art. 17 — Secretarias Extraordinárias
+   art. 18 — Secretaria Municipal da Casa Civil
+   art. 19 — Secretaria Executiva
+   art. 20 — Assessoria Técnica da Secretaria Executiva
+   art. 22 — Chefia de Gabinete da Secretaria Municipal da Casa Civil
+   art. 22-A — Assessoria Geral
+   art. 23 — Gerência de Protocolo
+   art. 24 — Gerência de Tecnologia da Informação
+   art. 25 — Gerência de Imprensa Oficial
+   art. 25-A — Gerência de Processos
+   art. 26 — Superintendência de Técnica Legislativa
+   art. 27 — Assessoria Técnico-Legislativa
+   art. 29 — Gerência de Legislação
+   art. 30 — Gerência de Consolidação da Legislação
+   art. 31 — Superintendência Jurídica
+   art. 32 — Assessoria Jurídico-Legislativa
+   art. 33 — Gerência de Atos Administrativos
+   art. 34 — Gerência de Atos de Pessoal
+   art. 35 — Gerência de Atos Gerais
+   art. 36 — Gabinete de Trabalho Integrado
+   art. 37 — Chefia de Gabinete do Gabinete de Trabalho Integrado
+   art. 38 — Assessoria Geral
+   art. 39 — Assessoria Especial
+   art. 39-A — Assessoria Técnica do Gabinete de Trabalho Integrado
+   art. 40 — Gabinete do Vice-Prefeito
+   art. 41 — Chefe de Gabinete do Vice-Prefeito
+   art. 42 — Secretaria-Geral do Gabinete do Vice-Prefeito
+   art. 43 — Assessoria de Imprensa do Vice-Prefeito
+   art. 44 — Assessoria Especial do Vice-Prefeito

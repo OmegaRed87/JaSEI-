@@ -1,0 +1,28 @@
+# Apêndice 9 – Tipologias de lançamento de águas pluviais no sistema público
+# REGRA INTERNA DA GEREST. Serve só para AVISAR O ANALISTA na conferência.
+# Vale SÓ para LIGAÇÃO PREDIAL: águas pluviais de um lote ou edificação ligadas à rede do Município.
+# Não se aplica a loteamento, condomínio, rede de galerias, reservatório nem obra viária.
+# NÃO é norma oficial: nunca citar como fundamento, nunca usar como motivo de exigência,
+# nunca pôr em fundamentacao, pendencias, provavel_resposta ou minutas.
+# Imagens originais: apendice_9_pagina_1.png e apendice_9_pagina_2.png (e o PDF).
+
+1. Ligação à sarjeta
+   Lançamento máximo permitido: DN máx. = 100 mm; Q máx. = 20 L/s.
+   O tubo sai do lote sob o passeio e descarrega na sarjeta da rua.
+
+2. Ligação à boca de lobo existente
+   Lançamento máximo permitido: DN máx. = 300 mm; Q máx. = 100 L/s.
+   Caixa de passagem (CP) no lote, tubo até a boca de lobo (BL) ligada à rede (PV).
+
+3. Ligação à galeria existente com construção de boca de lobo
+   Lançamento máximo permitido: DN máx. = 300 mm; Q máx. = 100 L/s.
+
+4. Ligação a poço de visita (PV) ou caixa de passagem
+   Exige estudo hidrológico e hidráulico da capacidade da rede que vai receber a vazão.
+
+5. Ligação à galeria existente (DN acima de 400 mm)
+   Avaliar a necessidade de válvula de fluxo unidirecional (antirrefluxo) para a segurança do empreendimento.
+
+Dados que o detalhe do lançamento deve mostrar (planta e seção):
+   DN (mm), Q (L/s), V (m/s), declividade i (m/m), extensão (m), cota da tampa, cota de fundo,
+   geratriz inferior (GI), quadra nº e lote nº, rua; muro divisório, passeio e sarjeta quando houver.

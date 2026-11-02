@@ -1,0 +1,43 @@
+# Como citar as normas desta pasta (forma oficial)
+Em fundamentacao, competencia, provavel_resposta, pendencias e nas minutas, copie a forma oficial e acrescente o
+dispositivo: "…, art. 15, inciso II" ou "…, item 4.9, inciso V". A forma curta [entre colchetes] é só para o campo
+"norma" da conferência técnica, para "verificacoes" e para revisao.json.
+Norma que não está aqui: tipo, número e data como no cabeçalho do arquivo dela; sem arquivo, [CONFERIR: nome oficial].
+Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
+
+## Normas municipais principais (normas/)
+- Regimento Interno da Secretaria Municipal de Infraestrutura Urbana (SEINFRA), aprovado pelo Decreto nº 306, de 19 de janeiro de 2021 [Regimento SEINFRA] — regimento/
+- Lei Municipal nº 9.511, de 15 de dezembro de 2014 (Controle de Águas Pluviais e Drenagem Urbana) [Lei 9.511/2014]
+- Decreto Municipal nº 2.827, de 2 de setembro de 2025 (reserva de área para futura adequação da rede viária do entorno de empreendimentos em vazios urbanos) [Decreto 2.827/2025]
+- Portaria SEINFRA nº 043/2021, de 19 de março de 2021 (Diretrizes Básicas para Cálculos Hidráulicos de vazão de Microbacia para dimensionamento de Obras de Arte Corrente e Especial) [Portaria 043/2021]
+- Diretrizes Básicas de Elaboração de Projetos de Microdrenagem Superficial Urbana (AMOB, 2010) [Diretrizes de Microdrenagem (2010)]
+- Diretrizes Básicas de Elaboração de Projetos de Pavimentação Urbana (AMOB, 2010) [Diretrizes de Pavimentação (2010)]
+
+## Biblioteca (normas/biblioteca/)
+- Lei Complementar nº 349, de 4 de março de 2022 (Plano Diretor do Município de Goiânia) [LC 349/2022]
+- Lei Complementar nº 364, de 13 de janeiro de 2023 (Código de Obras e Edificações do Município de Goiânia) [LC 364/2023]
+- Lei Complementar nº 371, de 4 de janeiro de 2024 (ocupação dos vazios urbanos situados na Macrozona Construída) [LC 371/2024]
+- Lei Complementar nº 379, de 12 de junho de 2024 (parâmetros urbanísticos e edilícios para Habitação de Interesse Social – HIS) [LC 379/2024]
+- Decreto Municipal nº 2.845, de 8 de outubro de 2025 (aprovação e implantação dos Condomínios de Lotes) [Decreto 2.845/2025]
+- Portaria SEINFRA nº 085/2022, de 19 de maio de 2022 (autorização e tramitação de processos de aprovação de estudos, relatórios e projetos de infraestrutura) [Portaria 085/2022]
+- Portaria nº 262/2020 da Secretaria Municipal de Infraestrutura e Serviços Públicos, de 30 de novembro de 2020 (execução de reforço do subleito, sub-base e base mista com agregado reciclado) [Portaria 262/2020]
+- Diretrizes Básicas para Execução, Fiscalização, Controle e Medição dos Serviços de Terraplenagem, Pavimentação, Drenagem Superficial e Galeria de Águas Pluviais (AMOB, 2010) [Diretrizes de Execução (2010)]
+- Referências técnicas, só quando a norma municipal for omissa ou remeter a elas (diga isso ao citar):
+  GOINFRA, Instrução de Projetos Rodoviários IP-13/2018 – Projeto de Drenagem [GOINFRA IP-13/2018]; IP-10/2018 – Projeto de Pavimentação [GOINFRA IP-10/2018]; IP-08/2018 – Projeto Geométrico [GOINFRA IP-08/2018]; IP-09/2018 – Projeto de Terraplenagem [GOINFRA IP-09/2018];
+  GOINFRA, Especificação de Serviço PAV-005/2018 – Pavimentação: Brita Graduada [GOINFRA ES PAV-005/2018];
+  DNIT, Publicação IPR-726 – Diretrizes Básicas para Elaboração de Estudos e Projetos Rodoviários: Escopos Básicos/Instruções de Serviço (2006) [DNIT IPR-726];
+  DNER, Publicação 667 – Método de Projeto de Pavimentos Flexíveis [DNER 667] (texto por OCR: confira o valor na imagem da página).
+- IN-01/2024 da GEREST (biblioteca/) e Apêndice 9 (internas/): regras internas; nunca se citam como fundamento.
+
+## Organização da Prefeitura (normas/regimentos_prefeitura/)
+- Lei Complementar nº 382, de 30 de dezembro de 2024 (altera a Lei Complementar nº 335, de 1º de janeiro de 2021, que dispõe sobre a organização administrativa do Poder Executivo Municipal) [LC 382/2024]
+- Regimento Interno do Gabinete do Prefeito, aprovado pelo Decreto nº 40, de 2 de janeiro de 2025 (o mesmo decreto aprova o do Gabinete do Vice-Prefeito)
+- Regimento Interno da Secretaria Municipal de Administração (SEMAD), aprovado pelo Decreto nº 131, de 12 de janeiro de 2021
+- Regimento Interno da Secretaria Municipal de Articulação Institucional e Captação, aprovado pelo Decreto nº 2.840, de 13 de outubro de 2025
+- Regimento Interno da Secretaria Municipal de Desenvolvimento Humano e Social, aprovado pelo Decreto nº 697, de 28 de janeiro de 2021 (secretaria extinta pela LC 382/2024)
+- Regimento Interno da Secretaria Municipal de Educação, aprovado pelo Decreto nº 182, de 14 de janeiro de 2021
+- Regimento Interno da Secretaria Municipal da Fazenda, aprovado pelo Decreto nº 1.527, de 24 de março de 2025
+- Regimento Interno da Secretaria Municipal de Gestão de Negócios e Parcerias, aprovado pelo Decreto nº 2.844, de 20 de outubro de 2025
+- Regimento Interno da Secretaria Municipal de Governo, aprovado pelo Decreto nº 076, de 8 de janeiro de 2021
+- Regimento Interno da Secretaria Municipal de Inovação e Transformação Digital, aprovado pelo Decreto nº 2.132, de 5 de maio de 2025
+- Regimento Interno da Secretaria Municipal de Planejamento Urbano e Habitação, aprovado pelo Decreto nº 522, de 15 de fevereiro de 2022 (nome atual pela LC 382/2024: Planejamento e Urbanismo Estratégico)

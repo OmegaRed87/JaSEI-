@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""🩺 Autodiagnóstico e 🧹 limpeza do robô, no fim da rotina noturna (sei_bot.rotina_continuar).
+
+Diagnóstico: disco, Raspberry (temperatura, energia, memória), Chrome e sessão do SEI, Claude Code e conta,
+falhas da noite (eventos.jsonl), arquivos do estado/ ilegíveis e a última varredura.
+Limpeza (só o que o robô recria ou não usa mais; nada da caixa, das análises nem do estado):
+  • cache_pdf/   PDF do processo que saiu da unidade há mais de LIMPEZA_PDF_DIAS (se voltar, é baixado de novo);
+  • caixa/*/<processo>/documentos/ do processo que saiu há mais de LIMPEZA_DOCUMENTOS_DIAS, em todos os dias
+                (análise, andamentos, dados.json, resumo e analises_docs ficam; se voltar, a coleta refaz a pasta);
+  • cache_anexos/ anexo guardado há mais de LIMPEZA_ANEXOS_DIAS sem ser renovado;
+  • diagnostico/ arquivos de depuração com mais de LIMPEZA_DIAGNOSTICO_DIAS;
+  • backup/      mantém os BACKUPS_MANTER mais novos e todos dos últimos BACKUPS_DIAS;
+  • sobras soltas na pasta (*.antes, *.bak, *.orig, _erro_*.png) com mais de LIMPEZA_SOBRAS_DIAS.
+
+Terminal: python sei_manutencao.py            (diagnóstico + o que a limpeza apagaria, sem apagar)
+          python sei_manutencao.py --limpar   (apaga de verdade)
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+BASE = Path.home() / "sei_coleta"
+ARQ_ESTADO = BASE / "estado" / "_manutencao.json"   # medida da noite anterior (crescimento) e a última limpeza
+EVENTOS = BASE / "logs" / "eventos.jsonl"
+
+LIMPEZA_PDF_DIAS = 30
+LIMPEZA_DOCUMENTOS_DIAS = 30
+LIMPEZA_ANEXOS_DIAS = 60
+LIMPEZA_DIAGNOSTICO_DIAS = 14
+LIMPEZA_SOBRAS_DIAS = 14
+BACKUPS_MANTER = 20
+BACKUPS_DIAS = 30
+SOBRAS = ("*.antes", "*.bak", "*.orig", "_erro_*.png")
+
+DISCO_LIVRE_MIN_GB = 10        # abaixo disto: ⚠️
+TEMPERATURA_MAX = 75           # °C
+MEMORIA_LIVRE_MIN = 0.10       # fração da RAM disponível
+
+
+def h(t):
+    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def tam(n):
+    for u in ("B", "KB", "MB", "GB"):
+        if abs(n) < 1024 or u == "GB":
+            return f"{n:.0f} {u}" if u in ("B", "KB") else f"{n:.1f} {u}".replace(".", ",")
+        n /= 1024
+
+
+def ler_json(arq, padrao=None):
+    try:
+        return json.loads(Path(arq).read_text(encoding="utf-8"))
+    except Exception:
+        return padrao
+
+
+def tamanho(caminho, vistos=None):
+    """Bytes de um arquivo ou pasta (hardlinks contados uma vez, como o du). Com vistos (set), o arquivo
+    já contado em outra pasta (hardlink entre dias da caixa) não conta de novo."""
+    p = Path(caminho)
+    if vistos is not None and p.is_dir():
+        total = 0
+        for arq in p.rglob("*"):
+            try:
+                st = arq.lstat()
+            except OSError:
+                continue
+            if arq.is_file() and (st.st_dev, st.st_ino) not in vistos:
+                vistos.add((st.st_dev, st.st_ino))
+                total += st.st_size
+        return total
+    if p.is_file():
+        return p.stat().st_size
+    try:
+        r = subprocess.run(["du", "-sb", str(p)], capture_output=True, text=True, timeout=300)
+        return int(r.stdout.split()[0])
+    except Exception:
+        return 0
+
+
+def idade_dias(p, agora):
+    return (agora - datetime.fromtimestamp(p.stat().st_mtime)).days
+
+
+# ------------------------------------------------------------ 🧹 limpeza
+def _ler_data(v):
+    for fmt in ("%d/%m/%Y %H:%M", "%d/%m/%Y", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(str(v or "")[:len(datetime.now().strftime(fmt))], fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _data_saida(estado, arq):
+    """Data da saída atual. Processo que saiu e voltou (voltou_em): a contagem recomeça na nova saída, e
+    nunca conta de antes da volta, mesmo que a consulta da nova saída tenha falhado (sem data)."""
+    sd = estado.get("saida") or {}
+    ult = estado.get("ultima_saida") if isinstance(estado.get("ultima_saida"), dict) else {}
+    voltou = _ler_data(estado.get("voltou_em"))
+    data = _ler_data(sd.get("data")) or _ler_data(sd.get("detectada_em")) or voltou or _ler_data(ult.get("data"))
+    data = data or datetime.fromtimestamp(arq.stat().st_mtime)
+    return max(data, voltou) if voltou else data
+
+
+def candidatos_limpeza(agora=None):
+    """[(categoria, caminho)] do que pode ser apagado agora."""
+    agora = agora or datetime.now()
+    saida = []
+
+    # PDFs de processos que saíram da unidade há mais de LIMPEZA_PDF_DIAS
+    for pdf in (BASE / "cache_pdf").glob("*.pdf"):
+        est_arq = BASE / "estado" / f"{pdf.stem}.json"
+        est = ler_json(est_arq, None) if est_arq.exists() else None
+        if est is None:
+            velho = idade_dias(pdf, agora) > LIMPEZA_PDF_DIAS
+        else:
+            velho = est.get("em_caixa") is False and (agora - _data_saida(est, est_arq)).days > LIMPEZA_PDF_DIAS
+        if velho:
+            saida.append(("PDFs de processos que saíram da unidade", pdf))
+            man = pdf.with_suffix(".json")
+            if man.exists():
+                saida.append(("PDFs de processos que saíram da unidade", man))
+
+    # documentos/ de processos que saíram da unidade há mais de LIMPEZA_DOCUMENTOS_DIAS (todos os dias da caixa);
+    # a análise e o histórico do processo ficam
+    for est_arq in (BASE / "estado").glob("*.json"):
+        if est_arq.name.startswith("_"):
+            continue
+        est = ler_json(est_arq, None)
+        if not isinstance(est, dict) or est.get("em_caixa") is not False:
+            continue
+        if (agora - _data_saida(est, est_arq)).days <= LIMPEZA_DOCUMENTOS_DIAS:
+            continue
+        for docs in (BASE / "caixa").glob(f"????-??-??/{est_arq.stem}/documentos"):
+            if docs.is_dir():
+                saida.append(("documentos de processos que saíram da unidade", docs))
+
+    for arq in (BASE / "cache_anexos").glob("*"):
+        if arq.is_file() and idade_dias(arq, agora) > LIMPEZA_ANEXOS_DIAS:
+            saida.append(("anexos antigos guardados", arq))
+
+    for arq in (BASE / "diagnostico").glob("*"):
+        if idade_dias(arq, agora) > LIMPEZA_DIAGNOSTICO_DIAS:
+            saida.append(("arquivos de depuração", arq))
+
+    backups = sorted(p for p in (BASE / "backup").glob("*") if p.is_dir())
+    for p in backups[:-BACKUPS_MANTER] if len(backups) > BACKUPS_MANTER else []:
+        if idade_dias(p, agora) > BACKUPS_DIAS:
+            saida.append(("backups antigos", p))
+
+    for padrao in SOBRAS:
+        for arq in BASE.glob(padrao):
+            if arq.is_file() and idade_dias(arq, agora) > LIMPEZA_SOBRAS_DIAS:
+                saida.append(("sobras de versões antigas", arq))
+    return saida
+
+
+def limpar(simular=False):
+    """Apaga (ou só conta, com simular). Devolve {"categorias": {cat: [qtd, bytes]}, "bytes": total, "erros": [...]}."""
+    res = {"categorias": {}, "bytes": 0, "erros": []}
+    vistos = set()
+    for cat, p in candidatos_limpeza():
+        try:
+            n = tamanho(p, vistos if p.name == "documentos" else None)
+            if not simular:
+                shutil.rmtree(p) if p.is_dir() else p.unlink()
+            c = res["categorias"].setdefault(cat, [0, 0])
+            c[0] += 1
+            c[1] += n
+            res["bytes"] += n
+        except Exception as e:
+            res["erros"].append(f"{p.name}: {e}")
+    return res
+
+
+# ------------------------------------------------------------ 🩺 diagnóstico
+def eventos_desde(desde):
+    ini = desde.isoformat(timespec="seconds")
+    try:
+        with open(EVENTOS, encoding="utf-8") as f:
+            for linha in f:
+                if linha[7:26] < ini:                 # {"t": "AAAA-MM-DDTHH:MM:SS", …
+                    continue
+                try:
+                    yield json.loads(linha)
+                except ValueError:
+                    continue
+    except FileNotFoundError:
+        return
+
+
+def falhas_da_noite(desde):
+    """Falhas reais (limite do plano, parada pedida e reserva da manhã não contam)."""
+    claude, etapas, erros = 0, [], 0
+    benigno = re.compile(r"limite|cota|não chamado|parad|reserv|fim do horário", re.I)
+    for ev in eventos_desde(desde):
+        tipo = ev.get("tipo")
+        if tipo == "claude" and ev.get("codigo") not in (0, None) and not ev.get("limite"):
+            claude += 1
+        elif tipo == "rotina" and ev.get("ok") is False and not benigno.search(str(ev.get("erro", ""))):
+            etapas.append(f"{ev.get('etapa', '?')} {ev.get('processo', '')}".strip())
+        elif tipo == "erro":
+            erros += 1
+    return claude, etapas, erros
+
+
+def estado_ilegivel():
+    ruins = []
+    for arq in (BASE / "estado").glob("*.json"):
+        if ler_json(arq, None) is None and arq.stat().st_size:
+            ruins.append(arq.name)
+    return ruins
+
+
+def raspberry():
+    """(temperatura °C ou None, texto da limitação ou "", memória disponível em fração, total em bytes)."""
+    temp, limite = None, ""
+    try:
+        t = subprocess.run(["vcgencmd", "measure_temp"], capture_output=True, text=True, timeout=10).stdout
+        temp = float(re.search(r"([\d.]+)", t)[1])
+        th = int(subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True,
+                                timeout=10).stdout.split("=")[1], 16)
+        agora = [n for bit, n in ((0, "subtensão"), (1, "frequência limitada"), (2, "limitação"), (3, "temperatura"))
+                 if th & (1 << bit)]
+        antes = [n for bit, n in ((16, "subtensão"), (18, "limitação"), (19, "temperatura")) if th & (1 << bit)]
+        if agora:
+            limite = "agora: " + ", ".join(agora)
+        elif antes:
+            limite = "desde o último boot: " + ", ".join(antes)
+    except Exception:
+        pass
+    mem = {}
+    try:
+        for l in Path("/proc/meminfo").read_text().splitlines():
+            k, v = l.split(":", 1)
+            mem[k] = int(v.split()[0]) * 1024
+    except Exception:
+        pass
+    total = mem.get("MemTotal", 0)
+    return temp, limite, (mem.get("MemAvailable", 0) / total if total else 1.0), total
+
+
+def diagnosticar(sessao_codigo=None, sessao_texto="", desde=None, claude_ok=None):
+    """[(ok, texto)]: ok True ✅, False ⚠️. sessao_codigo/claude_ok vêm do robô (ele sabe conferir)."""
+    agora = datetime.now()
+    desde = desde or agora - timedelta(hours=12)
+    itens = []
+    ant = ler_json(ARQ_ESTADO, {}) or {}
+
+    # Disco e crescimento da pasta
+    du = shutil.disk_usage(str(BASE))
+    pasta = tamanho(BASE)
+    cresc = ""
+    if ant.get("tamanho") and ant.get("em"):
+        delta = pasta - ant["tamanho"]
+        dias = max((agora - datetime.fromisoformat(ant["em"])).total_seconds() / 86400, 0.1)
+        cresc = f" ({'+' if delta >= 0 else '−'}{tam(abs(delta))} desde a última noite)"
+        if delta > 0:
+            dura = du.free / (delta / dias) / 365
+            if dura < 1:
+                cresc += f"; nesse ritmo o disco enche em {dura * 12:.0f} meses"
+    livre_ok = du.free / 1024 ** 3 >= DISCO_LIVRE_MIN_GB
+    itens.append((livre_ok, f"Disco: {tam(du.free)} livres ({du.used / du.total:.0%} usado) · robô ocupa {tam(pasta)}{cresc}"))
+
+    temp, limite, mem_livre, mem_total = raspberry()
+    partes = []
+    if temp is not None:
+        partes.append(f"{temp:.0f} °C")
+    partes.append(f"memória {mem_livre:.0%} livre de {tam(mem_total)}")
+    if limite:
+        partes.append(f"limitação de energia/temperatura ({limite})")
+    itens.append(((temp is None or temp < TEMPERATURA_MAX) and not limite.startswith("agora") and mem_livre >= MEMORIA_LIVRE_MIN,
+                  "Raspberry: " + " · ".join(partes)))
+
+    if sessao_codigo is not None:
+        itens.append((sessao_codigo == 0, "Chrome e sessão do SEI: " + (sessao_texto or ("ativos" if sessao_codigo == 0 else f"código {sessao_codigo}"))))
+
+    conta = ler_json(BASE / "estado" / "_conta_claude.json", {}) or {}
+    if claude_ok is not None:
+        itens.append((claude_ok, "Claude Code: " + ("encontrado" if claude_ok else "NÃO encontrado")
+                      + (f" · conta {conta.get('email')} ({conta.get('plano', '?')})" if conta.get("email") else "")))
+
+    claude, etapas, erros = falhas_da_noite(desde)
+    if claude or etapas or erros:
+        partes = []
+        if claude:
+            partes.append(f"{claude} chamada(s) do Claude com erro")
+        if etapas:
+            partes.append(f"{len(etapas)} etapa(s) com falha ({h(', '.join(etapas[:3]))}{'…' if len(etapas) > 3 else ''})")
+        if erros:
+            partes.append(f"{erros} erro(s) do robô registrados")
+        itens.append((False, "Falhas na noite: " + "; ".join(partes) + " — detalhes em 🧾 Log para estudo"))
+    else:
+        itens.append((True, "Nenhuma falha na noite (limite do plano não conta como falha)"))
+
+    ruins = estado_ilegivel()
+    itens.append((not ruins, "Arquivos de estado: " + ("todos legíveis" if not ruins else
+                                                        f"{len(ruins)} ilegível(is): {h(', '.join(ruins[:4]))}")))
+
+    try:
+        v = json.loads((BASE / "logs" / "varreduras.jsonl").read_text(encoding="utf-8").strip().splitlines()[-1])
+        fim = datetime.fromisoformat(v["fim"])
+        vistos = v.get("aberto", 0) + v.get("reaproveitado", 0) + v.get("nao_visualizado", 0)
+        recente = (agora - fim) < timedelta(hours=36)
+        itens.append((recente, f"Última varredura: {fim:%d/%m %H:%M}, {vistos} processos em {v.get('total_min', 0):.0f} min"
+                      + ("" if recente else " — há mais de 36 h")))
+    except Exception:
+        itens.append((False, "Última varredura: sem registro em logs/varreduras.jsonl"))
+
+    try:
+        ARQ_ESTADO.write_text(json.dumps({**ant, "em": agora.isoformat(timespec="minutes"), "tamanho": pasta,
+                                          "livre": du.free}, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+    return itens
+
+
+def texto(itens, limpeza):
+    """Bloco HTML para o resumo da rotina: só os ⚠️ por extenso quando há problema; tudo bem, uma linha a mais."""
+    alertas = [t for ok, t in itens if not ok]
+    linhas = ["🩺 <b>Autodiagnóstico</b>"]
+    if alertas:
+        linhas += [f"⚠️ {t}" for t in alertas]
+        linhas += [f"✅ {t}" for ok, t in itens if ok]
+    else:
+        linhas.append("✅ Tudo em ordem")
+        linhas += [f"• {t}" for _, t in itens]
+    if limpeza is not None:
+        if limpeza["bytes"] or limpeza["categorias"]:
+            cats = "; ".join(f"{c}: {n}" for c, (n, _) in limpeza["categorias"].items())
+            linhas.append(f"\n🧹 <b>Limpeza</b>: {tam(limpeza['bytes'])} liberados ({h(cats)})")
+        else:
+            linhas.append("\n🧹 <b>Limpeza</b>: nada a apagar hoje")
+        if limpeza["erros"]:
+            linhas.append(f"⚠️ {len(limpeza['erros'])} item(ns) não apagado(s): {h('; '.join(limpeza['erros'][:2]))}")
+    return "\n".join(linhas)
+
+
+def registrar_limpeza(limpeza):
+    d = ler_json(ARQ_ESTADO, {}) or {}
+    d["limpeza"] = {"em": datetime.now().isoformat(timespec="minutes"), "bytes": limpeza["bytes"],
+                    "categorias": limpeza["categorias"], "erros": limpeza["erros"][:10]}
+    try:
+        ARQ_ESTADO.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def main():
+    apagar = "--limpar" in sys.argv
+    limpeza = limpar(simular=not apagar)
+    if apagar:
+        registrar_limpeza(limpeza)
+    claude = bool(shutil.which("claude") or (Path.home() / ".local/bin/claude").exists())
+    print(re.sub(r"<[^>]+>", "", texto(diagnosticar(claude_ok=claude), limpeza)))
+    if not apagar:
+        print("\n(simulação: nada foi apagado; use --limpar para apagar)")
+        for cat, p in candidatos_limpeza():
+            print(f"  {cat}: {p.relative_to(BASE)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

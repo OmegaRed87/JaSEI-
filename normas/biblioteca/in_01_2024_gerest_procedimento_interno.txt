@@ -1,0 +1,410 @@
+IN-01/2024 GEREST — Procedimento de análise de projetos de infraestrutura urbana (INTERNO)
+Hierarquia: procedimento interno (não oficial)
+ATENÇÃO: documento INTERNO da GEREST (IN-01/2024, Rev00, 10/12/2024), anexado ao processo SEI 23.18.000001662-4.
+NÃO é norma oficial publicada: é um procedimento interno de trabalho da gerência. Use como roteiro do que
+conferir (documentação de protocolo, etapas, prazos internos), mas NÃO cite como fundamento normativo em
+documento dirigido a terceiros; fundamente nas leis, decretos, portarias e diretrizes oficiais. Se conflitar
+com norma oficial, prevalece a norma oficial.
+======================================================================
+Secretaria Municipal de Infraestrutura Urbana - SEINFRA
+Diretoria de Políticas e Programação de Infraestrutura Urbana
+Gerência de Estudos e Projetos
+IN- 01/2024
+INSTRUÇÃO NORMATIVA DE ANÁLISE DE PROJETOS DE
+INFRAESTRUTURA URBANA
+
+Código:
+
+IN-01/2024
+Revisão:
+
+Rev00
+10/12/24
+
+1. OBJETIVO
+O objetivo deste documento é estabelecer procedimentos técnicos e administrativos para ingresso, análise e
+aprovação de projetos de infraestrutura urbana no Município de Goiânia, definindo:
+ Requisitos para protocolo de projetos
+ Etapas de análise técnica
+ Documentação necessária
+ Fluxo de tramitação processual
+ Responsabilidades dos proponentes
+2. ABRANGÊNCIA
+Esta Instrução Normativa aplica-se a:
+ Projetos de infraestrutura urbana no Município de Goiânia
+ Pessoas físicas e jurídicas interessadas em desenvolver projetos de infraestrutura
+ Órgãos municipais envolvidos na análise e aprovação de projetos
+3. FUNDAMENTAÇÃO LEGAL E TÉCNICA
+
+
+
+
+
+
+
+
+
+Lei orgânica do município de Goiânia;
+Lei complementar nº 349, de 04 de março de 2022 - Plano Diretor do Município de Goiânia e dá outras
+providências.
+Lei complementar nº 364, de 13 de janeiro de 2023 - Código de Obras e Edificações do Município de
+Goiânia;
+Lei nº 9.511, de 15 de dezembro de 2014 - Estabelece regras de Controle de Águas Pluviais e Drenagem
+Urbana e dá outras providências.
+Lei complementar nº 368, de 15 de dezembro de 2023 - Dispõe sobre o Código de Posturas do Município de
+Goiânia e dá outras providências.
+Instrução Municipal de Projeto de Topografia;
+Instrução Municipal de Projeto de Drenagem Urbana;
+Instrução Municipal de Projeto de Pavimentação;
+
+4. DEFINIÇÕES
+Para efeitos desta Instrução Normativa, consideram-se:
+4.1 Infraestrutura Urbana
+Conjunto de sistemas técnicos de equipamentos e serviços essenciais ao desenvolvimento das funções urbanas,
+compreendendo:
+ Redes de utilidades públicas
+ Sistemas de mobilidade
+ Equipamentos urbanos
+4.2 Projeto de Infraestrutura
+Página 1 de 8
+Instrução Normativa - IN 01 - Procedimento para abertura de processo (5831295)
+
+SEI 23.18.000001662-4 / pg. 57
+
+Secretaria Municipal de Infraestrutura Urbana - SEINFRA
+Diretoria de Políticas e Programação de Infraestrutura Urbana
+Gerência de Estudos e Projetos
+IN- 01/2024
+INSTRUÇÃO NORMATIVA DE ANÁLISE DE PROJETOS DE
+INFRAESTRUTURA URBANA
+
+Código:
+
+IN-01/2024
+Revisão:
+
+Rev00
+10/12/24
+
+Documento técnico que detalha intervenções urbanas em sistemas como:
+ Sistema Viário: Conjunto de vias públicas, incluindo pavimentação
+ Drenagem Urbana: Sistema de captação, condução e destinação de águas pluviais
+4.3 Servidão
+Direito real de uso de propriedade alheia para passagem de infraestrutura, devidamente autorizado e documentado
+4.4 Licença Prévia e Licença de Instalação
+Licença Prévia (LP) – concedida na fase preliminar do planejamento do empreendimento ou atividade aprovando
+sua localização e concepção, atestando a viabilidade ambiental e estabelecendo os requisitos básicos e
+condicionantes a serem atendidos nas próximas fases de sua implementação;
+Licença de Instalação (LI) – autoriza a instalação do empreendimento ou atividade de acordo com as
+especificações constantes dos planos, programas e projetos aprovados, incluindo as medidas de controle ambiental e
+demais condicionantes, da qual constituem motivo determinante;
+5. PROCEDIMENTOS
+5.1 Requisitos para Protocolo
+5.1.1 Documentação Obrigatória
+Documentos em formato digital, com resolução mínima de 300 dpi:
+ Requerimento padrão (modelo em anexo) devidamente preenchido
+ Licença de Implantação e/ou Instalação emitida pelo órgão ambiental municipal
+ Documentos de identificação do proponente (RG e CPF/CNPJ)
+ Comprovante de propriedade ou posse do terreno
+ Termo de Servidão com firma reconhecida ou assinatura digital, quando aplicável
+ Comprovante de propriedade da área de servidão
+Observação: A ausência de qualquer documento, sem justificativa aceitável, impedirá o protocolo do processo.
+5.1.2 Projetos Técnicos
+Documentos em formatos .dwg, .pdf e .docx:
+ Memorial descritivo detalhado
+ Planta Urbanística aprovada pelo órgão de planejamento municipal
+ Levantamento topográfico
+ Plantas e desenhos técnicos
+ Relatório de ensaios técnicos
+ Especificações técnicas
+ Planilhas Orçamentárias
+ Planilhas de dimensionamento
+Página 2 de 8
+Instrução Normativa - IN 01 - Procedimento para abertura de processo (5831295)
+
+SEI 23.18.000001662-4 / pg. 58
+
+Secretaria Municipal de Infraestrutura Urbana - SEINFRA
+Diretoria de Políticas e Programação de Infraestrutura Urbana
+Gerência de Estudos e Projetos
+IN- 01/2024
+INSTRUÇÃO NORMATIVA DE ANÁLISE DE PROJETOS DE
+INFRAESTRUTURA URBANA
+
+
+Código:
+
+IN-01/2024
+Revisão:
+
+Rev00
+10/12/24
+
+Anotações de Responsabilidade Técnica (ART/RRT)
+
+5.2 Etapas de Análise
+5.2.1 Protocolo Inicial
+
+
+
+
+Recebimento da documentação
+Verificação preliminar de conformidade
+Emissão de protocolo de entrada
+
+5.2.2 Análise Técnica
+
+
+
+
+
+Avaliação da documentação
+Verificação de compatibilidade com legislações
+Análise de viabilidade técnica
+Diligências e solicitações de complementação
+
+5.2.3 Aprovação ou Indeferimento
+
+
+
+Emissão de parecer técnico
+Comunicação formal ao proponente
+
+6. PRAZOS E VALIDADE
+
+
+
+
+
+
+Prazo de análise: 60 dias após protocolo
+Prazo para complementações: 45 dias por análise técnica
+Após a aprovação do projeto, estabelece-se o prazo de 15 dias corridos para recolhimento das assinaturas e
+confecção do termo de aprovação, contados a partir da data de emissão do parecer técnico favorável.
+A aprovação tem validade de 2 anos. Prorrogável por igual período mediante solicitação.
+Projetos com validade expirada serão reanalisados integralmente
+
+7. DISPOSIÇÕES FINAIS
+
+
+
+
+
+
+
+
+
+Protocolos via e-mail:
+o gerest.civil@gmail.com
+o seinfra.gerest@goiania.go.gov.br
+A gerência pode revogar ou reanalisar as aprovações a qualquer momento
+Total responsabilidade do requerente pelas informações prestadas
+Instrução Municipal de Projeto sujeita à revisão periódica
+Não tem por premissa a revisão detalhada dos desenhos apresentados;
+Não tem por premissa a verificação dos cálculos elaborados pelos projetistas e responsáveis técnicos pelos
+projetos e orçamentos;
+Não substitui ou complementa quaisquer Anotações de Responsabilidade Técnica (ART) referentes aos
+levantamentos topográficos, ensaios geotécnicos, projetos, orçamentos, memórias de cálculo, especificações
+técnicas e de serviços, e quaisquer outros elementos de caráter técnico do empreendimento analisado.
+Página 3 de 8
+
+Instrução Normativa - IN 01 - Procedimento para abertura de processo (5831295)
+
+SEI 23.18.000001662-4 / pg. 59
+
+Secretaria Municipal de Infraestrutura Urbana - SEINFRA
+Diretoria de Políticas e Programação de Infraestrutura Urbana
+Gerência de Estudos e Projetos
+IN- 01/2024
+INSTRUÇÃO NORMATIVA DE ANÁLISE DE PROJETOS DE
+INFRAESTRUTURA URBANA
+
+
+
+
+Código:
+
+IN-01/2024
+Revisão:
+
+Rev00
+10/12/24
+
+Importante salientar que as análises são realizadas com base nas documentações, projetos e relatórios
+apresentados, sendo que a eficiência dos projetos propostos e a veracidade das informações aqui prestadas são
+de inteira responsabilidade do Empreendedor e dos Responsáveis Técnicos.
+Esta gerência se reserva no direito de solicitar novos documentos e ou justificativas que se fizerem necessários
+à conclusão de suas análises.
+
+Página 4 de 8
+Instrução Normativa - IN 01 - Procedimento para abertura de processo (5831295)
+
+SEI 23.18.000001662-4 / pg. 60
+
+Secretaria Municipal de Infraestrutura Urbana - SEINFRA
+Diretoria de Políticas e Programação de Infraestrutura Urbana
+Gerência de Estudos e Projetos
+IN- 01/2024
+INSTRUÇÃO NORMATIVA DE ANÁLISE DE PROJETOS DE
+INFRAESTRUTURA URBANA
+
+Código:
+
+IN-01/2024
+Revisão:
+
+Rev00
+10/12/24
+
+ANEXO A – MODELO DO REQUERIMENTO DE ANÁLISE
+
+REQUERIMENTO
+
+Goiânia, XX de XXXX de 20XX
+
+<NOME OU RAZÃO SOCIAL>, <PESSOA JURÍDICA DE DIREITO PRIVADO>, inscrita no CPF /CNPJ sob o nº
+xx.xxx.xxx/xxxx-xx, estabelecida na <Dados da empresa, endereço matricula> através de seu representante, <NOME OU
+RAZÃO SOCIAL>, vem solicitar a análise e aprovação dos Projetos de Terraplanagem, Pavimentação Asfáltica, Galeria de
+Água Pluviais e Sistema de Amortização das Águas Pluviais do <Nome do Empreendimento >.
+Segue em anexo, os arquivos solicitados.
+DECLARAÇÃO:
+Como responsável técnico pela elaboração dos Projetos de Infraestrutura do Empreendimento, declaro:
+A. Que o projeto se baseou nas orientações preconizadas nos documentos “Instrução Técnica para Elaboração de
+Estudos e Projetos de Drenagem”, quando aplicável, bem como nas demais normas vigentes;
+B. Que o projeto previu sistema de infraestrutura adequado de modo a não gerar impactos na infraestrutura urbana
+existente e/ou para terceiros;
+C. Estar ciente que declarações falsas implicarão em:
+a) Indeferimento do pedido de licença;
+b) Nulidade da licença eventualmente expedida com suporte na declaração;
+c) Remessa de processo de licenciamento à fiscalização para a aplicação de penalidades administrativas
+cabíveis;
+d) Responsabilidade profissional do declarante junto ao órgão de controle do exercício da profissão;
+e) Remessa de documentos à procuradoria geral do município para a apuração da responsabilidade
+administrativa, civil e criminal.
+O declarante responde, civil e penalmente, pela veracidade das declarações ora prestadas, isentando a prefeitura de Goiânia de
+quaisquer responsabilidades pelas mesmas, assumindo todas as obrigações, inclusive eventuais danos causados a terceiros.
+
+_________________________________________
+NOME OU RAZÃO SOCIAL - REPRESENTANTE
+CPF/CNPJ
+
+_________________________________________
+NOME OU RAZÃO SOCIAL
+CPF/CNPJ
+
+Página 5 de 8
+Instrução Normativa - IN 01 - Procedimento para abertura de processo (5831295)
+
+SEI 23.18.000001662-4 / pg. 61
+
+Secretaria Municipal de Infraestrutura Urbana - SEINFRA
+Diretoria de Políticas e Programação de Infraestrutura Urbana
+Gerência de Estudos e Projetos
+IN- 01/2024
+INSTRUÇÃO NORMATIVA DE ANÁLISE DE PROJETOS DE
+INFRAESTRUTURA URBANA
+
+Código:
+
+IN-01/2024
+Revisão:
+
+Rev00
+10/12/24
+
+ANEXO B – MODELO DO TERMO DE CESSÃO DE USO – TERMO DE SERVIDÃO
+TERMO DE CONSTITUIÇÃO DE SERVIDÃO ADMINISTRATIVA
+Pelo presente instrumento particular, de um lado:
+CEDENTE: [NOME COMPLETO], [nacionalidade], [estado civil], [profissão], portador do RG nº [número] SSP/[UF] e CPF nº
+[número], residente e domiciliado à [endereço completo], proprietário do imóvel registrado sob matrícula nº [número] do
+[número]º Cartório de Registro de Imóveis de Goiânia-GO, doravante denominado CEDENTE.
+CESSIONÁRIA: MUNICÍPIO DE GOIÂNIA, pessoa jurídica de direito público, inscrito no CNPJ sob nº [número], com sede à
+[endereço completo], neste ato representado pelo Secretário Municipal de Infraestrutura, Sr. [nome completo], doravante
+denominada CESSIONÁRIA.
+CLÁUSULA PRIMEIRA - DO OBJETO
+O CEDENTE constitui em favor da CESSIONÁRIA, servidão administrativa perpétua sobre faixa de terreno medindo [X] metros
+de largura por [Y] metros de comprimento, totalizando área de [Z] m², conforme memorial descritivo e planta anexos, destinada
+exclusivamente à passagem de rede de drenagem de águas pluviais.
+CLÁUSULA SEGUNDA - DA CARACTERIZAÇÃO
+A faixa de servidão está situada no imóvel [descrição conforme matrícula], com as seguintes coordenadas geográficas: [inserir
+coordenadas].
+CLÁUSULA TERCEIRA - DAS OBRIGAÇÕES
+O CEDENTE se obriga a:
+a) Permitir livre acesso à faixa de servidão para obras e manutenção;
+b) Não edificar ou plantar árvores na faixa de servidão;
+c) Não obstruir ou interferir no sistema de drenagem.
+A CESSIONÁRIA se obriga a:
+a) Executar as obras conforme projeto aprovado;
+b) Realizar manutenção periódica do sistema;
+c) Reparar eventuais danos causados ao imóvel durante obras ou manutenção.
+CLÁUSULA QUARTA - DA GRATUIDADE
+A presente servidão é constituída a título gratuito, sem qualquer ônus para a CESSIONÁRIA.
+CLÁUSULA QUINTA - DA VIGÊNCIA
+A presente servidão tem caráter perpétuo e irrevogável, vinculando as partes, seus herdeiros e sucessores.
+Por estarem assim justas e contratadas, as partes assinam o presente em 3 (três) vias de igual teor.
+Goiânia, [data]
+
+_______________________
+[Nome do Cedente]
+CPF:
+_______________________
+Município de Goiânia
+[Nome do Secretário]
+Secretário Municipal de Infraestrutura
+
+Página 6 de 8
+Instrução Normativa - IN 01 - Procedimento para abertura de processo (5831295)
+
+SEI 23.18.000001662-4 / pg. 62
+
+Secretaria Municipal de Infraestrutura Urbana - SEINFRA
+Diretoria de Políticas e Programação de Infraestrutura Urbana
+Gerência de Estudos e Projetos
+IN- 01/2024
+INSTRUÇÃO NORMATIVA DE ANÁLISE DE PROJETOS DE
+INFRAESTRUTURA URBANA
+
+Código:
+
+IN-01/2024
+Revisão:
+
+Rev00
+10/12/24
+
+Testemunhas:
+1. ___________________
+Nome:
+CPF:
+2. ___________________
+Nome:
+CPF:
+
+Página 7 de 8
+Instrução Normativa - IN 01 - Procedimento para abertura de processo (5831295)
+
+SEI 23.18.000001662-4 / pg. 63
+
+Secretaria Municipal de Infraestrutura Urbana - SEINFRA
+Diretoria de Políticas e Programação de Infraestrutura Urbana
+Gerência de Estudos e Projetos
+IN- 01/2024
+INSTRUÇÃO NORMATIVA DE ANÁLISE DE PROJETOS DE
+INFRAESTRUTURA URBANA
+
+Código:
+
+IN-01/2024
+Revisão:
+
+Rev00
+10/12/24
+
+ANEXO C – MODELO DE BROXURA PARA APROVAÇÃO
+
+Página 8 de 8
+Instrução Normativa - IN 01 - Procedimento para abertura de processo (5831295)
+
+SEI 23.18.000001662-4 / pg. 64
+
+

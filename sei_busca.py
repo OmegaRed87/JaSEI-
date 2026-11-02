@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+# Autoria: Gustavo de Lemos Nunes — SEINFRA/GEREST, Prefeitura de Goiânia.
+"""
+sei_busca.py - Busca por palavras nos processos coletados e campo "Palavras-chave".
+
+O campo Palavras-chave de cada processo junta três fontes:
+  1. as palavras-chave que o Claude Code grava no analise.json ("palavras_chave");
+  2. os termos da sua lista (palavras_monitoradas.txt) que aparecem no processo;
+  3. os contratos citados nos documentos (achados automaticamente, ex.: "Contrato 007/2025").
+
+A busca procura em tudo: número, tipo, especificação, palavras-chave, análise, nomes e
+texto dos documentos. Não abre o SEI: usa só os arquivos já coletados. Para ser rápida,
+guarda uma cópia normalizada do texto de cada processo em indice_busca/ (refeita
+sozinha quando o processo é coletado de novo).
+
+Terminal:
+  python sei_busca.py corredor t-7              busca (todas as palavras precisam aparecer)
+  python sei_busca.py '"reparo profundo"' bgs   aspas = expressão exata
+  python sei_busca.py --lista                   mostra a lista de palavras monitoradas
+  python sei_busca.py --atualizar               refaz o índice dos processos que mudaram
+
+Lista de palavras monitoradas: ~/sei_coleta/palavras_monitoradas.txt, um termo por linha;
+sinônimos na mesma linha separados por "|" (ex.: "Corredor T-7 | T-7 | T7").
+"""
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+BASE = Path.home() / "sei_coleta"
+LISTA = BASE / "palavras_monitoradas.txt"
+PASTA_INDICE = BASE / "indice_busca"
+ARQ_INDICE = PASTA_INDICE / "_indice.json"
+MAX_RESULTADOS = 15
+MAX_CHAVES = 12                 # palavras-chave mostradas por processo
+PESOS = {"principal": 6, "classe": 3, "analise": 3, "nomes": 2, "texto": 1}
+
+EXEMPLO_LISTA = """# Palavras monitoradas: um termo por linha; sinônimos separados por "|".
+# O robô marca em cada processo os termos desta lista que aparecem nele
+# (coluna Palavras-chave da planilha e linha 🏷️ do cartão).
+# Linhas que começam com # são ignoradas.
+Corredor T-7 | T-7 | T7
+BRT
+Drenagem | galeria pluvial | microdrenagem
+Reparo profundo
+Aditivo
+Reprogramação
+"""
+
+ACENTOS = str.maketrans("áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ",
+                        "aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn")
+CONTRATO = re.compile(r"contrato\s*(?:n[ºo°.]*\s*)?(\d{1,4}\s*/\s*\d{4})", re.I)
+
+
+def normalizar(t):
+    """Minúsculas, sem acentos e com espaços simples (para comparar)."""
+    return re.sub(r"\s+", " ", (t or "").translate(ACENTOS).lower())
+
+
+def resumo_mod():
+    sys.path.insert(0, str(BASE))
+    import sei_resumo
+    return sei_resumo
+
+
+# ------------------------------------------------------------ lista monitorada
+def ler_lista():
+    """[(termo principal, [variações normalizadas])]"""
+    if not LISTA.exists():
+        try:
+            LISTA.write_text(EXEMPLO_LISTA, encoding="utf-8")
+        except Exception:
+            return []
+    termos = []
+    for linha in LISTA.read_text(encoding="utf-8").splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#"):
+            continue
+        partes = [p.strip() for p in linha.split("|") if p.strip()]
+        if partes:
+            termos.append((partes[0], [normalizar(p) for p in partes]))
+    return termos
+
+
+def adicionar_termo(linha):
+    linha = " | ".join(p.strip() for p in linha.split("|") if p.strip())
+    if not linha:
+        return False
+    ler_lista()
+    atual = LISTA.read_text(encoding="utf-8")
+    if normalizar(linha.split("|")[0].strip()) in [normalizar(t) for t, _ in ler_lista()]:
+        return False
+    LISTA.write_text(atual.rstrip("\n") + "\n" + linha + "\n", encoding="utf-8")
+    return True
+
+
+def remover_termo(termo):
+    alvo = normalizar(termo.strip())
+    linhas = LISTA.read_text(encoding="utf-8").splitlines() if LISTA.exists() else []
+    fica = [l for l in linhas if l.strip().startswith("#") or not l.strip()
+            or normalizar(l.split("|")[0].strip()) != alvo]
+    if len(fica) == len(linhas):
+        return False
+    LISTA.write_text("\n".join(fica) + "\n", encoding="utf-8")
+    return True
+
+
+def assinatura_lista(termos):
+    return hashlib.md5(json.dumps(termos, ensure_ascii=False).encode()).hexdigest()
+
+
+def contem(texto_norm, variacao):
+    """Termo inteiro (não pedaço de outra palavra): 'brt' não casa com 'abrtura'."""
+    return re.search(r"(?<![a-z0-9])" + re.escape(variacao) + r"(?![a-z0-9])", texto_norm) is not None
+
+
+# ------------------------------------------------------------ índice
+def slug(texto):
+    return re.sub(r"[^\w\-]+", "_", texto, flags=re.UNICODE).strip("_")[:80]
+
+
+def assinatura_pasta(pasta):
+    """Muda quando o processo é coletado de novo ou a análise é refeita."""
+    partes = []
+    for arq in [pasta / "dados.json", pasta / "analise.json", pasta / "documentos"]:
+        if arq.exists():
+            partes.append(f"{arq.name}:{arq.stat().st_mtime_ns}")
+    return f"{pasta}|" + "|".join(partes)
+
+
+def textos_do_processo(pasta):
+    """Texto de busca separado por peso."""
+    r = resumo_mod()
+    reg = r.ler_json(pasta / "dados.json")
+    a, _ = r.analise_de(pasta, reg)
+    principal = " ".join(str(x) for x in (reg.get("numero", ""), r.so_digitos(reg.get("numero", "")),
+                                          reg.get("tipo", ""), reg.get("especificacao", ""),
+                                          " ".join(a.get("palavras_chave", []) or [])))
+    analise = " ".join(str(a.get(k, "")) for k in ("documento_pedido", "pedido", "provavel_resposta",
+                                                   "fundamentacao", "competencia"))
+    analise += " " + " ".join(str(x) for x in (a.get("pendencias") or []))
+    analise += " " + " ".join(str(reg.get(k, "")) for k in ("origem_orgao", "remetente_unidade", "remetente_nome"))
+    nomes = " ".join(d.get("nome", "") for d in reg.get("documentos", []))
+    texto = []
+    for arq in sorted((pasta / "documentos").glob("*.txt")) if (pasta / "documentos").exists() else []:
+        try:
+            texto.append(arq.read_text(encoding="utf-8", errors="ignore"))
+        except Exception:
+            pass
+    return reg, a, {"principal": principal, "classe": str(a.get("classificacao", "")), "analise": analise,
+                    "nomes": nomes, "texto": "\n".join(texto)}
+
+
+def carregar_indice():
+    try:
+        return json.loads(ARQ_INDICE.read_text(encoding="utf-8"))
+    except Exception:
+        return {"_lista": "", "processos": {}}
+
+
+def atualizar_indice(so_pastas=None):
+    """Refaz só os processos que mudaram (ou todos, se a lista monitorada mudou)."""
+    PASTA_INDICE.mkdir(parents=True, exist_ok=True)
+    termos = ler_lista()
+    ass_lista = assinatura_lista(termos)
+    indice = carregar_indice()
+    lista_mudou = indice.get("_lista") != ass_lista
+    procs = indice.setdefault("processos", {})
+    pastas = so_pastas if so_pastas is not None else pastas_na_caixa()
+    vivos = set()
+    for pasta in pastas:
+        chave = pasta.name
+        vivos.add(chave)
+        ass = assinatura_pasta(pasta)
+        item = procs.get(chave)
+        if item and item.get("assinatura") == ass and not lista_mudou:
+            continue
+        reg, a, partes = textos_do_processo(pasta)
+        norm = {k: normalizar(v) for k, v in partes.items()}
+        (PASTA_INDICE / f"{chave}.json").write_text(json.dumps(norm, ensure_ascii=False), encoding="utf-8")
+        tudo = " ".join(v for k, v in norm.items() if k != "classe")   # a classificação não vira etiqueta
+        monitoradas = [t for t, variacoes in termos if any(contem(tudo, v) for v in variacoes)]
+        contratos = sorted({re.sub(r"\s+", "", m) for m in CONTRATO.findall(partes["texto"] + " " + partes["analise"])})
+        procs[chave] = {"assinatura": ass, "numero": reg.get("numero", ""), "pasta": str(pasta),
+                        "monitoradas": monitoradas, "contratos": [f"Contrato {c}" for c in contratos][:5]}
+    if so_pastas is None:
+        for chave in [k for k in procs if k not in vivos]:
+            procs.pop(chave, None)
+            (PASTA_INDICE / f"{chave}.json").unlink(missing_ok=True)
+    indice["_lista"] = ass_lista
+    ARQ_INDICE.write_text(json.dumps(indice, ensure_ascii=False, indent=1), encoding="utf-8")
+    return indice
+
+
+def pastas_na_caixa():
+    return resumo_mod().pastas_da_caixa()
+
+
+# ------------------------------------------------------------ palavras-chave de um processo
+def palavras_chave(pasta, a=None):
+    """Lista para a coluna Palavras-chave: as do Claude Code, as monitoradas e os contratos."""
+    pasta = Path(pasta)
+    if a is None:
+        r = resumo_mod()
+        a, _ = r.analise_de(pasta, r.ler_json(pasta / "dados.json"))
+    item = carregar_indice().get("processos", {}).get(pasta.name)
+    if not item or item.get("assinatura") != assinatura_pasta(pasta):
+        item = atualizar_indice([pasta]).get("processos", {}).get(pasta.name, {})
+    return juntar_chaves(a, item)
+
+
+def juntar_chaves(a, item):
+    vistos, saida = set(), []
+    for t in list(a.get("palavras_chave", []) or []) + item.get("monitoradas", []) + item.get("contratos", []):
+        t = str(t).strip()
+        if t and normalizar(t) not in vistos:
+            vistos.add(normalizar(t))
+            saida.append(t)
+    return saida[:MAX_CHAVES]
+
+
+# ------------------------------------------------------------ busca
+def termos_da_consulta(consulta):
+    """'"reparo profundo" bgs' -> ['reparo profundo', 'bgs']"""
+    frases = re.findall(r'"([^"]+)"', consulta)
+    resto = re.sub(r'"[^"]+"', " ", consulta)
+    return [normalizar(t).strip() for t in frases + resto.split() if normalizar(t).strip()]
+
+
+def trecho(texto_original_norm, termo, largura=70):
+    i = texto_original_norm.find(termo)
+    if i < 0:
+        return ""
+    ini, fim = max(0, i - largura), min(len(texto_original_norm), i + len(termo) + largura)
+    return ("…" if ini else "") + texto_original_norm[ini:fim].strip() + ("…" if fim < len(texto_original_norm) else "")
+
+
+def alternativas(termo, lista):
+    """Se o termo é um dos sinônimos da lista monitorada, procura também os outros
+    (buscar 't7' acha 'Corredor T-7' e 'T-7')."""
+    for _, variacoes in lista:
+        if termo in variacoes:
+            return variacoes
+    return [termo]
+
+
+def contar(texto_norm, termo):
+    """Ocorrências que começam no início de uma palavra ('compact' acha 'compactação',
+    mas 'brt' não acha 'abrtura')."""
+    return len(re.findall(r"(?<![a-z0-9])" + re.escape(termo), texto_norm))
+
+
+def buscar(consulta, limite=MAX_RESULTADOS):
+    """Processos em que TODAS as palavras aparecem, do mais relevante ao menos."""
+    termos = termos_da_consulta(consulta)
+    if not termos:
+        return {"termos": [], "resultados": [], "total": 0}
+    lista = ler_lista()
+    grupos = [alternativas(t, lista) for t in termos]
+    indice = atualizar_indice()
+    resultados = []
+    for chave, item in indice.get("processos", {}).items():
+        try:
+            norm = json.loads((PASTA_INDICE / f"{chave}.json").read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        pontos, onde = 0, set()
+        ok = True
+        primeiro = ""
+        for grupo in grupos:
+            achou = False
+            for campo, peso in PESOS.items():
+                for t in grupo:
+                    n = contar(norm.get(campo, ""), t)
+                    if n:
+                        achou = True
+                        primeiro = primeiro or t
+                        onde.add(campo)
+                        pontos += peso * min(n, 5)
+            if not achou:
+                ok = False
+                break
+        if ok:
+            exemplo = ""
+            if "principal" not in onde and "analise" not in onde:
+                exemplo = trecho(norm.get("texto", "") or norm.get("nomes", ""), primeiro)
+            resultados.append({"numero": item.get("numero", ""), "pasta": item.get("pasta", ""),
+                               "pontos": pontos, "onde": sorted(onde), "trecho": exemplo})
+    resultados.sort(key=lambda x: -x["pontos"])
+    return {"termos": termos, "total": len(resultados), "resultados": resultados[:limite]}
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a:
+        print(__doc__)
+    elif a[0] == "--lista":
+        for t, v in ler_lista():
+            print(f"{t}  ({' | '.join(v[1:])})" if len(v) > 1 else t)
+    elif a[0] == "--atualizar":
+        print(f"{len(atualizar_indice().get('processos', {}))} processos no índice.")
+    else:
+        r = buscar(" ".join(a))
+        print(f"{r['total']} processo(s) com {r['termos']}")
+        for x in r["resultados"]:
+            print(f"- {x['numero']} ({x['pontos']} pts; {', '.join(x['onde'])}) {x['trecho']}")

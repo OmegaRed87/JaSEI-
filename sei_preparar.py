@@ -1,0 +1,1179 @@
+#!/usr/bin/env python3
+# Autoria: Gustavo de Lemos Nunes — SEINFRA/GEREST, Prefeitura de Goiânia.
+"""
+sei_preparar.py - "Preparar no SEI": deixa o trabalho pronto no Chrome do Deck para VOCÊ
+conferir e concluir. ÚNICA parte do projeto que escreve no SEI, e com limites fixos:
+
+  python sei_preparar.py criar  NUMERO MINUTA.json   cria o documento como RASCUNHO
+                                                     (tipo, descrição, nível de acesso e
+                                                     texto) e para na tela do editor
+  python sei_preparar.py enviar NUMERO SIGLA         abre "Enviar Processo" e escolhe a
+                                                     unidade de destino; para antes de enviar
+  python sei_preparar.py entrar                      faz o login no SEI com a credencial guardada
+                                                     (sei_credencial.py)
+  python sei_preparar.py assinar NUMERO DOC          assina UM documento do processo (DOC = número
+                                                     SEI ou ordem na árvore). Quem assina vem pela
+                                                     entrada padrão em JSON {"usuario","senha","cargo"}
+                                                     ou, se vazio, da credencial guardada.
+  python sei_preparar.py iniciar NOVO.json           inicia um processo novo na unidade (tipo,
+                                                     especificação, interessado, público) e devolve
+                                                     o número; não inclui documento nem envia
+  python sei_preparar.py nome NUMERO DOC "87/2026"   Consultar/Alterar Documento: grava o número da GEREST
+                                                     no "Nome na Árvore" de UM documento (DOC = número
+                                                     SEI, ordem na árvore ou "ultimo:TIPO")
+  python sei_preparar.py externo NUMERO NOVO.json    inclui os arquivos de NOVO.json ("classificacao")
+                                                     como documentos externos, um a um (tipo, data,
+                                                     nome na árvore, nato-digital, público); pula os
+                                                     que já constam em "anexados"
+  python sei_preparar.py tipos-doc NUMERO            só lê a lista completa de tipos de documento (processo →
+                                                     Incluir Documento → "+" de Escolha o Tipo do Documento) e
+                                                     volta, sem escolher nem criar nada (estado/_tipos_documento.json)
+  python sei_preparar.py localizar NUMERO            Pesquisa Rápida com um número de processo ou de
+                                                     documento: diz o processo achado (só leitura)
+
+NUNCA: clica em "Enviar", conclui, exclui ou tramita. Documento externo entra sem assinatura
+(o SEI não pede assinatura para externo); iniciar processo só acontece com o pedido confirmado no robô. Assinar só acontece com o pedido
+confirmado no robô, documento a documento; a senha nunca é impressa nem gravada aqui.
+Navega só por cliques e digitação nos campos, como uma pessoa; não monta endereços do SEI.
+
+Cada etapa é impressa como "ETAPA: ..." (o robô mostra na barra). Se algo não estiver onde
+se espera, para, salva um print e o HTML em diagnostico/ e explica o que faltou.
+Resultado em envios/_preparar.json.
+"""
+import asyncio
+import json
+import re
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sei_caixa import (BASE, CDP, SessaoPerdida, abrir_processo, clicar, descendentes, formatar_numero,  # noqa: E402
+                       janela_principal, procurar, slug, so_digitos, travar, voltar_controle)
+
+NIVEL_ACESSO_PADRAO = "Público"         # "Público", "Restrito" ou "Sigiloso" (o SEI de Goiânia não pede hipótese legal)
+ESPERA = 20
+RESULTADO = BASE / "envios" / "_preparar.json"
+URL_INICIAL = "https://sei.goiania.go.gov.br"      # só a página de login (sem infra_hash)
+
+
+def etapa(texto):
+    print(f"ETAPA: {texto}", flush=True)
+
+
+class Parou(Exception):
+    """Algo não estava onde se espera: para sem fazer mais nada."""
+
+
+async def diagnostico(page, motivo):
+    pasta = BASE / "diagnostico" / f"preparar_{datetime.now():%Y%m%d_%H%M%S}"
+    pasta.mkdir(parents=True, exist_ok=True)
+    try:
+        await page.screenshot(path=str(pasta / "tela.png"), full_page=True)
+    except Exception:
+        pass
+    for i, f in enumerate(descendentes(page.main_frame)):
+        try:
+            (pasta / f"quadro_{i}_{slug(f.name or 'principal')}.html").write_text(await f.content(), encoding="utf-8")
+        except Exception:
+            pass
+    try:                                         # outras janelas (ex.: o editor do documento)
+        outras = [p for p in page.context.pages if p is not page]
+    except Exception:
+        outras = []
+    for j, p in enumerate(outras):
+        try:
+            await p.screenshot(path=str(pasta / f"janela_{j}.png"))
+            (pasta / f"janela_{j}.html").write_text(await p.content(), encoding="utf-8")
+        except Exception:
+            pass
+    (pasta / "motivo.txt").write_text(motivo, encoding="utf-8")
+    return str(pasta)
+
+
+async def achar_em_quadros(page, seletores, timeout=ESPERA):
+    loc = await procurar(page, seletores, timeout)
+    if not loc:
+        raise Parou(f"não encontrei na tela: {seletores[0]}")
+    return loc
+
+
+async def pagina_sei(browser, logada=True):
+    page = await janela_principal(browser)       # a janela do editor de um documento não serve de tela principal
+    if not page:
+        raise Parou("nenhuma aba do SEI logada no Chrome do Deck")
+    return page
+
+
+# ------------------------------------------------------------ login
+async def entrar(browser):
+    """Login com a credencial guardada. Usa a aba do SEI que estiver na tela de login, ou abre
+    a página inicial do SEI (endereço fixo, sem parâmetros)."""
+    abas = [p for ctx in browser.contexts for p in ctx.pages if "sei.goiania.go.gov.br" in p.url]
+    principal = await janela_principal(browser)
+    if principal:
+        try:
+            if await principal.locator("#lnkControleProcessos, a:has-text('Controle de Processos')").count():
+                return {"ok": True, "acao": "entrar", "mensagem": "A sessão do SEI já estava ativa."}
+        except Exception:
+            pass
+    from sei_credencial import ler
+    cred = ler()
+    if not cred:
+        raise Parou("não há credencial guardada: rode  python sei_credencial.py salvar  no Deck")
+    # o SEI derruba a sessão em todas as janelas quando uma janela antiga é usada depois de um login novo:
+    # entra sempre numa janela que já existe (a de login ou a principal), sem abrir outra
+    page = next((p for p in abas if "login.php" in p.url), None) or principal
+    if page and "login.php" not in page.url:
+        etapa("Voltando a janela do SEI para a tela de login")
+        await page.goto(URL_INICIAL, wait_until="domcontentloaded")
+    if not page:
+        etapa("Abrindo a página de login do SEI")
+        ctx = browser.contexts[0] if browser.contexts else await browser.new_context()
+        page = await ctx.new_page()
+        await page.goto(URL_INICIAL, wait_until="domcontentloaded")
+    await page.bring_to_front()
+    etapa(f"Preenchendo usuário {cred['usuario']}")
+    usuario = await procurar(page, ["#txtUsuario", "input[name='txtUsuario']", "input[id*='Usuario']"], ESPERA)
+    senha = await procurar(page, ["#pwdSenha", "input[type='password']"], ESPERA)
+    if not usuario or not senha:
+        raise Parou("a tela de login do SEI não tem os campos esperados")
+    await usuario.fill(cred["usuario"])
+    await senha.fill(cred["senha"])
+    orgao = await procurar(page, ["#selOrgao", "select[name='selOrgao']"], 3)
+    if orgao and cred.get("orgao"):
+        try:
+            await orgao.select_option(label=cred["orgao"])
+        except Exception:
+            pass
+    etapa("Entrando")
+    botao = await procurar(page, ["#sbmLogin", "button:has-text('Acessar')", "input[type='submit']",
+                                  "button[type='submit']"], 5)
+    if botao:
+        await clicar(botao)
+    else:
+        await senha.press("Enter")
+    fim = time.time() + 40
+    while time.time() < fim:
+        await asyncio.sleep(1.5)
+        if "login.php" not in page.url and await page.locator("text=Controle de Processos").count():
+            fechadas = 0
+            for p in [p for p in abas if p is not page and not p.is_closed()]:
+                try:                                 # janelas da sessão anterior: usá-las derrubaria a nova
+                    await p.close()
+                    fechadas += 1
+                except Exception:
+                    pass
+            return {"ok": True, "acao": "entrar", "mensagem": f"Entrei no SEI como {cred['usuario']}."
+                    + (f" Fechei {fechadas} janela(s) do SEI da sessão anterior." if fechadas else "")}
+        erro = await procurar(page, [".infraException", "#divInfraExcecao", "text=inválid", "text=incorret"], 1)
+        if erro:
+            raise Parou(f"o SEI recusou o login: {(await erro.inner_text())[:120]}")
+    raise Parou("o login não terminou em 40 s")
+
+
+# ------------------------------------------------------------ assinatura
+async def assinantes_no_documento(page, texto_do_frame):
+    """Nomes em "Documento assinado eletronicamente por NOME, cargo, em …" no documento aberto (quadro com mais)."""
+    melhor = []
+    for f in page.frames:
+        try:
+            t = await texto_do_frame(f)
+        except Exception:
+            continue
+        nomes = [re.sub(r"\s+", " ", n).strip() for n in
+                 re.findall(r"assinado eletronicamente por\s+(.+?)\s*,", t or "", re.I | re.S)]
+        if len(nomes) > len(melhor):
+            melhor = nomes
+    return melhor
+
+
+async def contar_assinaturas(page, texto_do_frame):
+    """Quantas assinaturas aparecem no documento aberto."""
+    return len(await assinantes_no_documento(page, texto_do_frame))
+
+
+async def assinar_documento(page, estado, numero, doc_ref, quem):
+    """Abre o documento na árvore, clica em Assinar Documento, preenche assinante, cargo e
+    senha e assina. Confere se ficou assinado."""
+    etapa(f"Abrindo o processo {numero}")
+    await voltar_controle(page, estado)
+    arvore = await abrir_processo(page, numero, estado)
+    from sei_caixa import listar_documentos, numero_sei, texto_do_frame
+    _, docs = await listar_documentos(arvore, numero)
+    doc = next((d for d in docs if numero_sei(d["texto"]) == doc_ref), None) or (
+        docs[int(doc_ref) - 1] if doc_ref.isdigit() and len(doc_ref) <= 3 and int(doc_ref) <= len(docs) else None)
+    if not doc:
+        raise Parou(f"o documento {doc_ref} não está na árvore do processo")
+    etapa(f"Abrindo o documento {doc['texto']}")
+    await clicar(arvore.locator(f"#anchor{doc['id']}"))
+    await asyncio.sleep(3)
+    antes = await contar_assinaturas(page, texto_do_frame)       # coassinatura: já pode haver assinaturas
+    etapa("Clicando em Assinar Documento")
+    await clicar(await achar_em_quadros(page, ['a:has(img[title*="Assinar Documento"])', 'a[title*="Assinar Documento"]',
+                                               'img[title*="Assinar Documento"]', 'img[title*="Assinar"]']))
+    if quem.get("orgao"):                        # "Órgão do Assinante": o órgão de quem assina (vem antes do nome)
+        sel_org = await procurar(page, ["#selOrgao", "select[name='selOrgao']", "select[id*='Orgao']"], 8)
+        if sel_org:
+            try:
+                await sel_org.select_option(label=quem["orgao"])
+                await asyncio.sleep(1.5)
+            except Exception:
+                raise Parou(f"o órgão {quem['orgao']} não está na lista de órgãos da assinatura")
+    etapa(f"Preenchendo o assinante {quem['usuario']}")
+    campo = await achar_em_quadros(page, ["#txtUsuario", "input[name='txtUsuario']", "input[id*='Assinante']",
+                                          "input[id*='Usuario']"])
+    await campo.fill("")
+    await campo.type(quem["usuario"], delay=70)
+    await asyncio.sleep(2.5)
+    opcao = await procurar(page, [f"li:has-text('{quem['usuario']}')", f"a:has-text('{quem['usuario']}')",
+                                  f"div[id*='Ajax'] :text('{quem['usuario']}')"], 8)
+    if opcao:
+        await clicar(opcao)
+        await asyncio.sleep(2)
+    cargo_usado = ""
+    sel = await procurar(page, ["#selCargoFuncao", "select[name='selCargoFuncao']", "select[id*='Cargo']"], 8)
+    if sel:
+        opcoes = [o for o in await sel.evaluate("s => [...s.options].map(o => o.text.trim())") if o]
+        escolha = next((o for o in opcoes if quem.get("cargo") and quem["cargo"].lower() in o.lower()), None) \
+            or (opcoes[0] if opcoes else None)
+        if escolha:
+            await sel.select_option(label=escolha)
+            cargo_usado = escolha
+    etapa("Digitando a senha e assinando")
+    senha = await achar_em_quadros(page, ["#pwdSenha", "input[type='password']"])
+    await senha.fill(quem["senha"])
+    estado["alerta_doc"] = None
+    botao = await achar_em_quadros(page, ["#btnAssinar", "button:has-text('Assinar')", "input[value='Assinar']"])
+    await clicar(botao)
+    await asyncio.sleep(5)
+    if estado.get("alerta_doc"):
+        raise Parou(f"o SEI não assinou: {estado['alerta_doc'][:150]}")
+    erro = await procurar(page, ["text=Senha inválida", "text=senha incorreta", "text=Usuário ou senha",
+                                 ".infraException"], 2)
+    if erro:
+        raise Parou(f"o SEI não assinou: {(await erro.inner_text())[:150]}")
+    etapa("Conferindo a assinatura")
+    depois = 0
+    for _ in range(3):                           # o documento pode demorar a recarregar com a assinatura nova
+        depois = await contar_assinaturas(page, texto_do_frame)
+        if depois > antes:
+            break
+        await asyncio.sleep(3)
+    if depois <= antes:
+        raise Parou("cliquei em Assinar, mas não vi uma assinatura nova no documento"
+                    + (f" (continua com {depois})" if depois else "") + ": confira no SEI")
+    nomes = await assinantes_no_documento(page, texto_do_frame)
+    return {"ok": True, "acao": "assinar", "documento": doc["texto"], "cargo": cargo_usado,
+            "assinantes": nomes, "novo_assinante": nomes[-1] if nomes else "",
+            "assinado_em": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "mensagem": f"{doc['texto']} assinado por {(nomes[-1] if nomes else '') or quem['usuario']}"
+                        + (f" ({cargo_usado})" if cargo_usado else "") + "."}
+
+
+def eh_titulo(linha):
+    """Título de seção de peça técnica: "HISTÓRICO DO EMPREENDIMENTO", "2.1. Adequações Necessárias"."""
+    t = linha.strip()
+    if not t or len(t) > 90 or t.endswith((".", ":", ";", ",")):
+        return False
+    letras = [c for c in t if c.isalpha()]
+    if len(letras) > 3 and t.upper() == t:
+        return True
+    m = re.match(r"^\d+(\.\d+)*\.?\s+(.+)$", t)       # numerado: só se for nome de seção ("Projeto de Terraplenagem")
+    palavras = m.group(2).split() if m else []
+    return bool(palavras) and len(palavras) <= 6 and all(
+        w[0].isupper() or w.lower() in ("de", "da", "do", "das", "dos", "e", "a", "o") for w in palavras)
+
+
+ESPACO = "<p class=\"Texto_Justificado\">&nbsp;</p>"
+LINHAS_ANTES = 1                                  # linha em branco entre o cabeçalho do SEI e o início do texto
+NUM_DOC_CITADO = re.compile(r"(?<![\d.\-/])(\d{7,9})(?![\d.\-/])")
+
+
+def link_sei(linha, docs):
+    """Números SEI citados no texto viram o "Link para documento" do editor do SEI (classe ancoraSei).
+    Só os documentos que estão na árvore do processo: o id interno vem da árvore (anchor<id>)."""
+    if not docs:
+        return linha
+    return NUM_DOC_CITADO.sub(lambda m: (f"<a class=\"ancoraSei\" id=\"lnkSei{docs[m.group(1)]}\" style=\"text-indent:0px;\">"
+                                         f"{m.group(1)}</a>") if m.group(1) in docs else m.group(), linha)
+
+
+def html_do_texto(texto, com_titulos=True, docs=None):
+    """Parágrafos do SEI, com os títulos de seção em negrito, alinhados à esquerda (em qualquer documento).
+    Uma linha em branco depois do cabeçalho do SEI, entre os parágrafos e em volta dos títulos."""
+    partes = []
+    for x in texto.split("\n"):
+        if not x.strip():
+            continue
+        linha = re.sub(r"[<>&]", lambda m: {"<": "&lt;", ">": "&gt;", "&": "&amp;"}[m.group()], x.strip())
+        if com_titulos and not partes and re.match(r"^AN[AÁ]LISE T[EÉ]CNICA\b", x.strip(), re.I):
+            partes.append(f"<p class=\"Texto_Centralizado\"><b>{linha}</b></p>")
+        elif com_titulos and eh_titulo(x):
+            partes.append(f"<p class=\"Texto_Alinhado_Esquerda\"><b>{linha}</b></p>")
+        else:
+            partes.append(f"<p class=\"Texto_Justificado_Recuo_Primeira_Linha\">{link_sei(linha, docs)}</p>")
+    return LINHAS_ANTES * ESPACO + ESPACO.join(partes)     # o texto não fica colado no cabeçalho do SEI
+
+
+async def documentos_da_arvore(arvore):
+    """{número SEI: id interno} dos documentos da árvore aberta (para o Link SEI). Vazio se não conseguir ler."""
+    try:
+        pares = await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
+            .filter(a => /^anchor\\d+$/.test(a.id)).map(a => [a.id.slice(6), (a.innerText || a.textContent || '')])""")
+    except Exception:
+        return {}
+    docs = {}
+    for ident, texto in pares:
+        achado = re.search(r"(?<![\d.\-/])\(?(\d{7,9})\)?\s*$", texto.strip())
+        if achado:
+            docs[achado.group(1)] = ident
+    return docs
+
+
+# ------------------------------------------------------------ criar documento (rascunho)
+TIPO_SEI_CORRIGIDO = {"Análise Técnica": "Análise"}   # o SEI de Goiânia não tem "Análise Técnica"
+
+
+def tipo_oficial(tipo):
+    """O nome exato do tipo na lista do SEI (estado/_tipos_documento.json), sem diferença de maiúsculas e acentos.
+    2026-10-24.8: "Ofício" no SEI de Goiânia é "OFÍCIO"; digitado errado, o filtro mostrava também "Minuta de Ofício"
+    e "Ofício Circular", e o clique podia cair no tipo errado."""
+    try:
+        lista = json.loads(ARQ_TIPOS_DOCUMENTO.read_text(encoding="utf-8")).get("tipos", [])
+    except Exception:
+        return tipo
+    alvo = _sem_acento(tipo)
+    return next((t for t in lista if t == tipo), None) or next((t for t in lista if _sem_acento(t) == alvo), tipo)
+
+
+def nome_arvore_da_minuta(m):
+    modelo = m.get("nome_arvore") or ("Técnica {numero}" if m.get("numerada") else "")
+    return modelo.replace("{numero}", m.get("numero_peca") or "XX/202X") if modelo else ""
+
+
+async def link_do_tipo(page, tipo, espera=ESPERA):
+    """Link do tipo na lista "Escolha o Tipo do Documento". Nunca procura na árvore do processo,
+    onde um documento já criado ("Análise Técnica 87/2026") também tem o nome do tipo."""
+    fim = time.time() + espera
+    while True:
+        # a lista de tipos abre com "arvore=1" no endereço: separa a árvore só pelo nome do quadro e pela ação
+        quadros = [f for f in page.frames if f.name != "ifrArvore" and not re.search(r"[?&]acao=arvore_visualizar", f.url)]
+        for sel in (f"a:text-is('{tipo}')", f"a:has-text('{tipo}')"):
+            for f in quadros:
+                try:
+                    loc = f.locator(sel).first
+                    if await loc.count() and await loc.is_visible():
+                        return loc
+                except Exception:
+                    pass
+        if time.time() > fim:
+            return None
+        await asyncio.sleep(1)
+
+
+NIVEIS_SEI = {"Público": "optPublico", "Restrito": "optRestrito", "Sigiloso": "optSigiloso"}
+
+
+async def marcar_nivel(page, nivel):
+    """Marca Público/Restrito/Sigiloso no cadastro e confere se ficou marcado (o SEI 4 esconde o círculo
+    verdadeiro atrás de um desenho, então o clique pode cair no lugar errado sem dar erro). O SEI de
+    Goiânia não pede hipótese legal nem justificativa: o robô não mexe nisso."""
+    ident = NIVEIS_SEI.get(nivel, "optPublico")
+    for f in page.frames:
+        loc = f.locator(f"#{ident}, input[type=radio][value*='{nivel[:4]}']").first
+        try:
+            if not await loc.count():
+                continue
+        except Exception:
+            continue
+        for tentativa in (lambda: f.locator(f"label[for='{ident}']").first.click(timeout=3000),
+                          lambda: loc.check(force=True, timeout=3000),
+                          lambda: loc.evaluate("e => { e.click(); e.dispatchEvent(new Event('change', {bubbles: true})) }")):
+            try:
+                await tentativa()
+            except Exception:
+                pass
+            try:
+                if await loc.is_checked():
+                    break
+            except Exception:
+                pass
+        if not await loc.is_checked():
+            raise Parou(f"não consegui marcar o nível de acesso {nivel} no cadastro")
+        return
+    label = await procurar(page, [f"label:has-text('{nivel}')"], 5)
+    if not label:
+        raise Parou("não achei o nível de acesso no cadastro do documento")
+    await clicar(label)
+
+
+async def preencher_nome_arvore(page, nome):
+    """Campo "Nome na Árvore" do cadastro (Gerar Documento). Devolve True se preencheu."""
+    campo = await procurar(page, ["#txtNomeArvore", "input[name='txtNomeArvore']", "input[id*='NomeArvore']",
+                                  "xpath=//label[contains(normalize-space(.),'Nome na')]/following::input[1]"], 4)
+    if not campo:
+        return False
+    await campo.fill(nome[:50])
+    return (await campo.input_value()).strip() == nome[:50].strip()
+
+
+async def pagina_do_editor(contexto, antes, espera=60):
+    """A janela nova do editor do SEI, com o CKEditor pronto (status 'ready')."""
+    fim = time.time() + espera
+    while time.time() < fim:
+        for p in [p for p in contexto.pages if p not in antes]:
+            try:
+                if await p.evaluate("""() => typeof CKEDITOR !== 'undefined' &&
+                        Object.values(CKEDITOR.instances).some(i => i.status === 'ready')"""):
+                    return p
+            except Exception:
+                pass
+        await asyncio.sleep(1)
+    return None
+
+
+SALVAR_EDITOR = ["a.cke_button__save", "[class*='cke_button__save']", "[class*='cke_button__salvar']",
+                 "a.cke_button[title*='Salvar']", "a[title^='Salvar']", "[aria-label^='Salvar']",
+                 "a.cke_button:has(.cke_button_label:text-is('Salvar'))", "button:has-text('Salvar')"]
+
+
+async def salvar_editor(editor, espera=20):
+    """Salva o texto do editor: botão Salvar da barra (procura por até `espera` s) ou, sem ele,
+    o comando save do próprio CKEditor. Confirma pelo indicador de alteração do editor."""
+    como = ""
+    fim = time.time() + espera
+    while time.time() < fim and not como:
+        for f in editor.frames:
+            for sel in SALVAR_EDITOR:
+                try:
+                    loc = f.locator(sel).first
+                    if await loc.count() and await loc.is_visible():
+                        await clicar(loc)
+                        como = "botão"
+                        break
+                except Exception:
+                    pass
+            if como:
+                break
+        if not como:
+            await asyncio.sleep(1)
+    if not como:
+        r = await editor.evaluate("""() => {
+            for (const i of Object.values(CKEDITOR.instances)) {
+                for (const c of ['save', 'salvar', 'Salvar']) {
+                    if (i.commands && i.commands[c]) { i.execCommand(c); return c; }
+                }
+            }
+            return '';
+        }""")
+        como = f"comando {r}" if r else ""
+    if not como:
+        return False, "não achei o botão Salvar do editor"
+    fim = time.time() + 20
+    while time.time() < fim:
+        await asyncio.sleep(1.5)
+        try:
+            sujo = await editor.evaluate("() => Object.values(CKEDITOR.instances).some(i => !i.readOnly && i.checkDirty())")
+        except Exception:
+            return True, como                     # a janela recarregou: o SEI recarrega o editor ao salvar
+        if not sujo:
+            return True, como
+    return False, f"cliquei em Salvar ({como}), mas o editor não confirmou"
+
+
+async def criar_documento(page, estado, numero, minuta):
+    tipo = minuta.get("tipo_sei") or minuta.get("tipo") or "Despacho"
+    tipo = tipo_oficial(TIPO_SEI_CORRIGIDO.get(tipo, tipo))
+    texto = minuta.get("texto", "").strip()
+    if not texto:
+        raise Parou("a minuta está sem texto")
+    if re.search(r"\[CONFERIR", texto, re.I):
+        raise Parou("o texto ainda tem [CONFERIR]: confira os itens no Telegram antes de criar no SEI")
+    nivel = minuta.get("nivel_acesso") or NIVEL_ACESSO_PADRAO
+    etapa(f"Abrindo o processo {numero}")
+    await voltar_controle(page, estado)
+    arvore = await abrir_processo(page, numero, estado)
+    docs_arvore = await documentos_da_arvore(arvore) if arvore else {}
+    etapa("Clicando em Incluir Documento")
+    await clicar(await achar_em_quadros(page, ['a:has(img[title*="Incluir Documento"])', 'a[title*="Incluir Documento"]',
+                                               'img[title*="Incluir Documento"]']))
+    etapa(f"Escolhendo o tipo: {tipo}")
+    filtro = await procurar(page, ["#txtFiltro", "input[id*='Filtro']"], ESPERA)
+    if filtro:                                   # digitado (não colado): o filtro do SEI reage às teclas
+        await filtro.fill("")
+        await filtro.type(tipo, delay=40)
+        await asyncio.sleep(1.5)
+    link = await link_do_tipo(page, tipo)
+    if not link:
+        raise Parou(f"o tipo de documento \"{tipo}\" não aparece na lista do SEI")
+    await clicar(link)
+    etapa("Esperando a tela de cadastro (Gerar Documento)")
+    desc = await procurar(page, ["#txtDescricao", "input[name='txtDescricao']"], ESPERA)
+    if not desc:
+        raise Parou("cliquei no tipo, mas a tela de cadastro do documento não abriu")
+    await asyncio.sleep(1)
+    etapa("Preenchendo o cadastro: descrição, nome na árvore e nível de acesso")
+    texto_inicial = await procurar(page, ["#optNenhum", "label:has-text('Nenhum')"], 2)
+    if texto_inicial:
+        try:
+            await clicar(texto_inicial)
+        except Exception:
+            pass
+    if minuta.get("assunto"):
+        await desc.fill(minuta["assunto"][:250])
+    nome_arvore = nome_arvore_da_minuta(minuta)
+    nome_no_cadastro = bool(nome_arvore) and await preencher_nome_arvore(page, nome_arvore)
+    await marcar_nivel(page, nivel)
+    contexto = page.context
+    paginas_antes = set(contexto.pages)
+    estado["alerta_doc"] = None
+    etapa("Salvando o cadastro (cria o documento, ainda sem texto e sem assinatura)")
+    salvar = await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Salvar')", "input[value='Salvar']"])
+    await clicar(salvar)
+    etapa("Esperando o editor do SEI abrir")
+    editor = await pagina_do_editor(contexto, paginas_antes, 15)
+    if not editor and estado.get("alerta_doc"):
+        raise Parou(f"o SEI não aceitou o cadastro: {estado['alerta_doc'][:150]}")
+    if not editor:
+        editor = await pagina_do_editor(contexto, paginas_antes, 45)
+    if not editor:
+        if await procurar(page, ["#txtDescricao"], 1):
+            raise Parou("salvei o cadastro, mas a tela continuou no cadastro e o editor não abriu")
+        raise Parou("o documento foi criado, mas o editor não abriu; abra o documento no SEI para colar o texto")
+    await editor.bring_to_front()
+    await asyncio.sleep(2)
+    etapa("Colocando o texto no corpo do documento")
+    html = html_do_texto(texto, docs=docs_arvore)
+    ok = await editor.evaluate("""(html) => {
+        const inst = Object.values(CKEDITOR.instances).filter(i => !i.readOnly);
+        if (!inst.length) return 'sem seção editável';
+        // a seção de data do modelo do SEI ("Goiânia, 10 de outubro de 2026."): a assinatura já tem a data
+        const soTexto = h => { const d = document.createElement('div'); d.innerHTML = h || '';
+                               return (d.textContent || '').replace(/ /g, ' ').replace(/\\s+/g, ' ').trim(); };
+        const DATA = /^Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}\\.?$/i;
+        const datas = inst.filter(i => DATA.test(soTexto(i.getData())));
+        // o corpo do texto é a seção editável com mais conteúdo, fora a da data. 2026-10-26.1: com todas vazias
+        // (modelo "Análise"), a 1ª é a faixa logo abaixo do cabeçalho, que não aceita a formatação do texto: o
+        // corpo é a seção seguinte, na ordem da página
+        const pos = i => { const e = i.element && i.element.$; if (!e) return 0;
+                           const r = e.getBoundingClientRect(); return r.top + window.scrollY; };
+        const corpo = inst.filter(i => !datas.includes(i)).sort((a, b) => pos(a) - pos(b));
+        if (!corpo.length) return 'sem seção editável para o texto';
+        const tam = i => soTexto(i.getData()).length;
+        const maior = Math.max(...corpo.map(tam));
+        const alvo = maior > 0 ? corpo.find(i => tam(i) === maior) : corpo[Math.min(1, corpo.length - 1)];
+        alvo.setData(html);
+        datas.forEach(i => i.setData(''));
+        const fixas = Object.values(CKEDITOR.instances).filter(i => i.readOnly
+            && /Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}/i.test(soTexto(i.getData()))).length;
+        return 'ok:' + datas.length + ':' + fixas;
+    }""", html)
+    datas_removidas, data_fixa = (int(ok.split(":")[1]), int(ok.split(":")[2])) if ok.startswith("ok:") else (0, 0)
+    ok = "ok" if ok.startswith("ok:") else ok
+    if ok != "ok":
+        raise Parou(f"não achei onde escrever no editor ({ok})")
+    await asyncio.sleep(2)
+    etapa("Salvando o texto (sem assinar)")
+    salvo, como = await salvar_editor(editor)
+    if not salvo:
+        raise Parou(f"o texto está no editor, mas {como}: clique em Salvar no editor antes de assinar")
+    numero_doc = ""
+    for _ in range(3):
+        try:
+            numero_doc = (re.search(r"\b(\d{6,9})\b", await editor.title() or "") or [None, ""])[1]
+        except Exception:
+            pass
+        if numero_doc:
+            break
+        await asyncio.sleep(1)
+    aviso_nome = ""
+    if nome_arvore and nome_no_cadastro:
+        aviso_nome = f" Nome na árvore: {tipo} {nome_arvore}."
+    elif nome_arvore:                                # sem o campo no cadastro: Consultar/Alterar Documento
+        try:
+            await alterar_nome(page, estado, numero, numero_doc or f"ultimo:{tipo}", nome_arvore)
+            aviso_nome = f" Nome na árvore: {tipo} {nome_arvore}."
+        except Parou as e:
+            aviso_nome = f" ⚠️ Não gravei o nome na árvore ({e}): use 🏷️ Nome na árvore na minuta."
+    await editor.bring_to_front()
+    acesso = f"Nível de acesso: {nivel}."
+    if datas_removidas:
+        acesso += " Tirei a data do rodapé do modelo (a assinatura já traz a data)."
+    elif data_fixa:
+        acesso += " ⚠️ A data do rodapé está numa seção que o SEI não deixa editar: ela ficou."
+    return {"ok": True, "acao": "criar", "documento": f"{tipo} {numero_doc}".strip(), "numero_sei": numero_doc,
+            "nome_gravado": bool(aviso_nome and "⚠️" not in aviso_nome), "nivel_acesso": nivel,
+            "mensagem": f"{tipo} {numero_doc} criado no processo {numero} com o texto salvo, pronto para assinar "
+                        f"(ainda SEM assinatura). {acesso}{aviso_nome} O editor ficou aberto no Chrome do Deck: "
+                        "assine com a sua senha."}
+
+
+# ------------------------------------------------------------ nome na árvore (Consultar/Alterar Documento)
+async def alterar_nome(page, estado, numero, doc_ref, nome):
+    """Abre o documento, Consultar/Alterar Documento, grava o nome na árvore (ex.: "87/2026") e salva."""
+    etapa(f"Abrindo o processo {numero}")
+    await voltar_controle(page, estado)
+    arvore = await abrir_processo(page, numero, estado)
+    from sei_caixa import listar_documentos, numero_sei
+    _, docs = await listar_documentos(arvore, numero)
+    doc = None
+    if doc_ref.startswith("ultimo:"):                # o mais recente desse tipo (documento recém-criado)
+        tipo = _sem_acento(doc_ref[7:])
+        doc = next((d for d in reversed(docs) if _sem_acento(d["texto"]).startswith(tipo)), None)
+    else:
+        doc = next((d for d in docs if numero_sei(d["texto"]) == doc_ref), None) or (
+            docs[int(doc_ref) - 1] if doc_ref.isdigit() and len(doc_ref) <= 3 and int(doc_ref) <= len(docs) else None)
+    if not doc:
+        raise Parou(f"o documento {doc_ref} não está na árvore do processo")
+    etapa(f"Abrindo o documento {doc['texto']}")
+    await clicar(arvore.locator(f"#anchor{doc['id']}"))
+    await asyncio.sleep(3)
+    etapa("Clicando em Consultar/Alterar Documento")
+    await clicar(await achar_em_quadros(page, ['a:has(img[title*="Alterar Documento"])', 'a[title*="Alterar Documento"]',
+                                               'img[title*="Alterar Documento"]']))
+    etapa(f"Gravando o nome na árvore: {nome}")
+    campo = await achar_em_quadros(page, ["#txtNomeArvore", "input[name='txtNomeArvore']", "#txtNumero",
+                                          "input[name='txtNumero']", "input[id*='NomeArvore']",
+                                          "xpath=//label[contains(normalize-space(.),'Nome na')]/following::input[1]"])
+    await campo.fill(nome[:50])
+    estado["alerta_doc"] = None
+    await clicar(await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Salvar')", "input[value='Salvar']"]))
+    await asyncio.sleep(4)
+    if estado.get("alerta_doc"):
+        raise Parou(f"o SEI não salvou: {estado['alerta_doc'][:150]}")
+    for _ in range(10):                              # confere na árvore
+        for f in page.frames:
+            try:
+                if f.name == "ifrArvore" and nome[:30] in await f.locator("body").inner_text(timeout=2000):
+                    return {"ok": True, "acao": "nome", "documento": doc["texto"], "nome": nome,
+                            "mensagem": f"Nome na árvore gravado: {nome} ({doc['texto']})."}
+            except Exception:
+                pass
+        await asyncio.sleep(2)
+    raise Parou(f"salvei, mas não vi \"{nome}\" na árvore: confira o documento no SEI")
+
+
+# ------------------------------------------------------------ preparar envio
+async def preparar_envio(page, estado, numero, sigla):
+    etapa(f"Abrindo o processo {numero}")
+    await voltar_controle(page, estado)
+    await abrir_processo(page, numero, estado)
+    etapa("Clicando em Enviar Processo (só abre a tela)")
+    await clicar(await achar_em_quadros(page, ['a:has(img[title*="Enviar Processo"])', 'a[title*="Enviar Processo"]',
+                                               'img[title*="Enviar Processo"]']))
+    etapa(f"Escolhendo a unidade de destino: {sigla}")
+    campo = await achar_em_quadros(page, ["#txtUnidade", "input[name='txtUnidade']", "input[id*='Unidade']"])
+    await campo.fill("")
+    await campo.type(sigla, delay=80)
+    await asyncio.sleep(2.5)
+    opcao = await procurar(page, [f"li:has-text('{sigla}')", f"a:has-text('{sigla}')",
+                                  f"div[id*='Ajax'] :text('{sigla}')"], 10)
+    if not opcao:
+        raise Parou(f"a unidade {sigla} não apareceu na lista do SEI; digite o destino na tela")
+    await clicar(opcao)
+    await asyncio.sleep(1.5)
+    return {"ok": True, "acao": "enviar", "destino": sigla,
+            "mensagem": f"Tela de envio do processo {numero} aberta no Chrome do Deck, com {sigla} escolhida. "
+                        "Confira o destino e as opções e clique em Enviar você mesmo."}
+
+# ------------------------------------------------------------ iniciar processo
+ARQ_TIPOS_PROCESSO = BASE / "estado" / "_tipos_processo.json"
+ARQ_TIPOS_EXTERNO = BASE / "estado" / "_tipos_externo.json"
+ARQ_TIPOS_DOCUMENTO = BASE / "estado" / "_tipos_documento.json"   # 2026-10-24.8: lista para o ✍️ Responder
+NUM_PROCESSO = re.compile(r"\b\d{2}\.\d{1,2}\.\d{9}-\d\b")
+TIPO_EXTERNO_RESERVA = ("Documento", "Anexo", "Outros")   # tipo não achado no SEI: usa o primeiro destes que existir
+
+
+def gravar_lista(arq, itens):
+    try:
+        itens = sorted({re.sub(r"\s+", " ", x).strip() for x in itens if x and x.strip()})
+        if itens:
+            arq.parent.mkdir(parents=True, exist_ok=True)
+            arq.write_text(json.dumps({"lido_em": datetime.now().isoformat(timespec="minutes"), "tipos": itens},
+                                      ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _sem_acento(t):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", t or "") if unicodedata.category(c) != "Mn").lower().strip()
+
+
+def escolher_opcao(opcoes, desejado, reserva=()):
+    """Melhor opção de uma lista do SEI: igual (sem acento), depois contém, depois a reserva."""
+    alvo = _sem_acento(desejado)
+    for teste in (lambda o: _sem_acento(o) == alvo, lambda o: alvo and alvo in _sem_acento(o),
+                  lambda o: _sem_acento(o) and _sem_acento(o) in alvo):
+        achou = next((o for o in opcoes if o.strip() and teste(o)), None)
+        if achou:
+            return achou, False
+    for r in reserva:
+        achou = next((o for o in opcoes if _sem_acento(o) == _sem_acento(r)), None)
+        if achou:
+            return achou, True
+    return None, False
+
+
+async def numero_na_tela(page, espera=30):
+    """Número do processo aberto, lido no topo da árvore (quadro ifrArvore)."""
+    fim = time.time() + espera
+    while time.time() < fim:
+        for f in page.frames:
+            if f.name != "ifrArvore":
+                continue
+            try:
+                m = NUM_PROCESSO.search(await f.locator("body").inner_text(timeout=3000))
+                if m:
+                    return m.group(0)
+            except Exception:
+                pass
+        await asyncio.sleep(1.5)
+    return ""
+
+
+async def ler_tipos_processo(page, estado):
+    """Só lê a lista de tipos de processo (Iniciar Processo → Exibir todos) e volta, sem iniciar nada."""
+    etapa("Voltando ao Controle de Processos")
+    await voltar_controle(page, estado)
+    etapa("Abrindo Iniciar Processo (só para ler os tipos)")
+    await clicar(await achar_em_quadros(page, ["a:text-is('Iniciar Processo')", "a:has-text('Iniciar Processo')",
+                                               "span:text-is('Iniciar Processo')"]))
+    await asyncio.sleep(2)
+    todos = await procurar(page, ["#imgExibirTiposProcedimento", "img[title*='Exibir todos']",
+                                  "a:has-text('Exibir todos')"], 6)
+    if todos:
+        await clicar(todos)
+        await asyncio.sleep(2)
+    etapa("Lendo a lista de tipos")
+    nomes = []
+    for f in page.frames:
+        try:
+            nomes += await f.locator("#tblTipoProcedimento a, table a.ancoraOpcao, a.ancoraOpcao").all_inner_texts()
+        except Exception:
+            pass
+    nomes = [x for x in nomes if x.strip()]
+    if not nomes:
+        raise Parou("não consegui ler a lista de tipos de processo")
+    gravar_lista(ARQ_TIPOS_PROCESSO, nomes)
+    await voltar_controle(page, estado)
+    return {"ok": True, "acao": "tipos", "tipos": len(set(nomes)),
+            "mensagem": f"Li {len(set(nomes))} tipos de processo do SEI. Nada foi criado."}
+
+
+async def ler_tipos_documento(page, estado, numero):
+    """Só lê a lista completa de tipos de documento (processo → Incluir Documento → "+" ao lado de "Escolha o Tipo do
+    Documento") e volta, sem escolher tipo nem criar nada. Sem o "+", a tela mostra só os tipos mais usados."""
+    etapa(f"Abrindo o processo {numero} (só para ler os tipos de documento)")
+    await voltar_controle(page, estado)
+    await abrir_processo(page, numero, estado)
+    etapa("Clicando em Incluir Documento")
+    await clicar(await achar_em_quadros(page, ['a:has(img[title*="Incluir Documento"])', 'a[title*="Incluir Documento"]',
+                                               'img[title*="Incluir Documento"]']))
+    await procurar(page, ["#txtFiltro", "input[id*='Filtro']"], ESPERA)
+    etapa("Abrindo a lista completa (o + ao lado de Escolha o Tipo do Documento)")
+    todos = await procurar(page, ["#imgExibirSeries", "img[title*='Exibir todos']", "img[alt*='Exibir todos']",
+                                  "a:has(img[title*='Exibir todos'])"], 8)
+    if todos:
+        await clicar(todos)
+        await asyncio.sleep(2.5)
+    etapa("Lendo os tipos")
+    nomes = []
+    for f in page.frames:
+        if f.name == "ifrArvore":
+            continue
+        try:
+            nomes += await f.locator("#tblSeries a, a.ancoraOpcao").all_inner_texts()
+        except Exception:
+            pass
+    nomes = [x for x in nomes if x.strip()]
+    if not nomes:
+        raise Parou("não consegui ler a lista de tipos de documento")
+    gravar_lista(ARQ_TIPOS_DOCUMENTO, nomes)
+    etapa("Voltando ao Controle de Processos (nada foi criado)")
+    await voltar_controle(page, estado)
+    n = len({re.sub(r"\s+", " ", x).strip() for x in nomes})
+    return {"ok": True, "acao": "tipos-doc", "tipos": n, "lista_completa": bool(todos),
+            "mensagem": f"Li {n} tipos de documento do SEI" + ("" if todos else " (só os mais usados: não achei o +)")
+                        + ". Nada foi criado."}
+
+
+async def iniciar_processo(page, estado, novo):
+    tipo = (novo.get("tipo_processo") or "").strip()
+    espec = (novo.get("especificacao") or "").strip()
+    if not tipo or not espec:
+        raise Parou("faltou o tipo do processo ou a especificação")
+    etapa("Voltando ao Controle de Processos")
+    await voltar_controle(page, estado)
+    etapa("Clicando em Iniciar Processo")
+    await clicar(await achar_em_quadros(page, ["a:text-is('Iniciar Processo')", "a:has-text('Iniciar Processo')",
+                                               "span:text-is('Iniciar Processo')"]))
+    await asyncio.sleep(2)
+    todos = await procurar(page, ["#imgExibirTiposProcedimento", "img[title*='Exibir todos']",
+                                  "a:has-text('Exibir todos')"], 6)
+    if todos:                                    # o SEI mostra primeiro só os tipos mais usados
+        await clicar(todos)
+        await asyncio.sleep(2)
+    try:                                         # guarda a lista de tipos (o robô sugere os nomes certos depois)
+        nomes = []
+        for f in page.frames:
+            nomes += await f.locator("#tblTipoProcedimento a, table a.ancoraOpcao, a.ancoraOpcao").all_inner_texts()
+        gravar_lista(ARQ_TIPOS_PROCESSO, nomes)
+    except Exception:
+        nomes = []
+    etapa(f"Escolhendo o tipo: {tipo}")
+    escolhido, _ = escolher_opcao(nomes, tipo) if nomes else (tipo, False)
+    escolhido = escolhido or tipo
+    filtro = await procurar(page, ["#txtFiltro", "input[id*='Filtro']"], ESPERA)
+    if filtro:
+        await filtro.fill(escolhido[:40])
+        await asyncio.sleep(1.5)
+    link = await procurar(page, [f"a:text-is('{escolhido}')", f"a:has-text('{escolhido}')"], ESPERA)
+    if not link:
+        raise Parou(f"o tipo de processo \"{tipo}\" não aparece na lista do SEI")
+    tipo_usado = (await link.inner_text()).strip()
+    await clicar(link)
+    etapa("Preenchendo a especificação")
+    desc = await procurar(page, ["#txtDescricao", "input[name='txtDescricao']", "textarea[name='txtDescricao']"], ESPERA)
+    if not desc:
+        raise Parou("a tela de cadastro do processo não abriu")
+    await desc.fill(espec[:100])
+    avisos = []
+    if novo.get("interessado"):
+        etapa(f"Incluindo o interessado: {novo['interessado'][:40]}")
+        campo = await procurar(page, ["#txtInteressadoProcedimento", "input[id*='Interessado']"], 5)
+        if campo:
+            await campo.fill("")
+            await campo.type(novo["interessado"][:60], delay=60)
+            await asyncio.sleep(2.5)
+            opcao = await procurar(page, ["#divInfraAjaxtxtInteressadoProcedimento li", "div[id*='Ajax'] li",
+                                          "ul.infraAjaxAutoCompletar li"], 6)
+            if opcao:
+                await clicar(opcao)
+                await asyncio.sleep(1)
+            else:
+                avisos.append("o interessado não está cadastrado no SEI: inclua-o no processo")
+        else:
+            avisos.append("não achei o campo de interessados: inclua-o no processo")
+    radio = await procurar(page, ["#optPublico", "label:has-text('Público')"], 5)
+    if radio:
+        await clicar(radio)
+    etapa("Salvando (o SEI gera o número do processo)")
+    estado["alerta_doc"] = None
+    await clicar(await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Salvar')", "input[value='Salvar']"]))
+    await asyncio.sleep(4)
+    if estado.get("alerta_doc"):
+        raise Parou(f"o SEI não iniciou o processo: {estado['alerta_doc'][:150]}")
+    etapa("Lendo o número do processo novo")
+    numero = await numero_na_tela(page)
+    if not numero:
+        raise Parou("salvei o cadastro, mas não consegui ler o número do processo na tela: confira no SEI "
+                    "(o processo pode ter sido criado; não tente de novo antes de conferir)")
+    return {"ok": True, "acao": "iniciar", "numero": numero, "tipo": tipo_usado, "avisos": avisos,
+            "mensagem": f"Processo {numero} iniciado ({tipo_usado})."}
+
+
+# ------------------------------------------------------------ documento externo
+async def campo_arquivo(page, espera=ESPERA):
+    """O input de arquivo do SEI costuma ficar escondido: procura sem exigir que esteja visível."""
+    fim = time.time() + espera
+    while time.time() < fim:
+        for f in page.frames:
+            for sel in ("#filArquivo", "input[type='file']"):
+                try:
+                    loc = f.locator(sel).first
+                    if await loc.count():
+                        return loc, f
+                except Exception:
+                    pass
+        await asyncio.sleep(1)
+    return None, None
+
+
+async def incluir_externo(page, estado, numero, doc, tipos_vistos):
+    arq = Path(doc["caminho"])
+    if not arq.exists():
+        raise Parou(f"o arquivo {arq.name} não está mais na pasta")
+    etapa(f"{arq.name}: Incluir Documento → Externo")
+    botao = await procurar(page, ['a:has(img[title*="Incluir Documento"])', 'a[title*="Incluir Documento"]',
+                                  'img[title*="Incluir Documento"]'], 6)
+    if not botao:                                # fora da tela do processo: abre de novo
+        await voltar_controle(page, estado)
+        await abrir_processo(page, numero, estado)
+        botao = await achar_em_quadros(page, ['a:has(img[title*="Incluir Documento"])', 'a[title*="Incluir Documento"]',
+                                              'img[title*="Incluir Documento"]'])
+    await clicar(botao)
+    filtro = await procurar(page, ["#txtFiltro", "input[id*='Filtro']"], ESPERA)
+    if filtro:
+        await filtro.fill("Externo")
+        await asyncio.sleep(1.5)
+    link = await procurar(page, ["a:text-is('Externo')", "a:has-text('Externo')"], ESPERA)
+    if not link:
+        raise Parou("a opção \"Externo\" não aparece na lista de tipos de documento")
+    await clicar(link)
+    serie = await achar_em_quadros(page, ["#selSerie", "select[name='selSerie']"])
+    opcoes = [o for o in await serie.evaluate("s => [...s.options].map(o => o.text.trim())") if o]
+    if not tipos_vistos:
+        tipos_vistos.extend(opcoes)
+        gravar_lista(ARQ_TIPOS_EXTERNO, opcoes)
+    tipo, trocado = escolher_opcao(opcoes, doc.get("tipo_sei") or "", TIPO_EXTERNO_RESERVA)
+    if not tipo:
+        raise Parou(f"o tipo \"{doc.get('tipo_sei')}\" não existe entre os documentos externos do SEI")
+    await serie.select_option(label=tipo)
+    await asyncio.sleep(1)
+    data = await procurar(page, ["#txtDataElaboracao", "input[name='txtDataElaboracao']"], 5)
+    if data:
+        await data.fill(doc.get("data") or datetime.now().strftime("%d/%m/%Y"))
+    nome = await procurar(page, ["#txtNumero", "input[name='txtNumero']", "#txtNomeArvore", "input[id*='NomeArvore']"], 5)
+    if nome and doc.get("nome_arvore"):
+        await nome.fill(doc["nome_arvore"][:50])
+    digitalizado = doc.get("formato") == "digitalizado"
+    fmt = await procurar(page, ["#optDigitalizado" if digitalizado else "#optNato",
+                                "label:has-text('Digitalizado')" if digitalizado else "label:has-text('Nato')"], 5)
+    if fmt:
+        await clicar(fmt)
+        await asyncio.sleep(1)
+    if digitalizado:
+        conf = await procurar(page, ["#selTipoConferencia", "select[name='selTipoConferencia']"], 5)
+        if conf:
+            ops = [o for o in await conf.evaluate("s => [...s.options].map(o => o.text.trim())") if o]
+            escolha, _ = escolher_opcao(ops, "Cópia Simples")
+            if escolha or ops:
+                await conf.select_option(label=escolha or ops[0])
+    radio = await procurar(page, ["#optPublico", "label:has-text('Público')"], 5)
+    if radio:
+        await clicar(radio)
+    etapa(f"{arq.name}: enviando o arquivo ao SEI")
+    entrada, quadro = await campo_arquivo(page)
+    if not entrada:
+        raise Parou("não achei o campo para escolher o arquivo")
+    await entrada.set_input_files(str(arq))
+    fim = time.time() + 180                      # o SEI sobe o arquivo e lista na tabela de anexos
+    subiu = False
+    while time.time() < fim:
+        await asyncio.sleep(2)
+        if estado.get("alerta_doc"):
+            raise Parou(f"o SEI recusou o arquivo {arq.name}: {estado['alerta_doc'][:150]}")
+        try:
+            if await quadro.locator(f"#tblAnexos :text('{arq.name[:40]}'), table :text('{arq.name[:40]}')").count():
+                subiu = True
+                break
+        except Exception:
+            pass
+    if not subiu:
+        raise Parou(f"o arquivo {arq.name} não apareceu na lista de anexos do SEI (envio lento ou recusado)")
+    etapa(f"{arq.name}: confirmando os dados")
+    estado["alerta_doc"] = None
+    await clicar(await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Confirmar')", "input[value*='Confirmar']",
+                                               "button:has-text('Salvar')"]))
+    await asyncio.sleep(4)
+    if estado.get("alerta_doc"):
+        raise Parou(f"o SEI não incluiu {arq.name}: {estado['alerta_doc'][:150]}")
+    numsei = ""
+    fim = time.time() + 30                       # volta para a árvore com o documento novo
+    while time.time() < fim and not numsei:
+        for f in page.frames:
+            try:
+                if f.name == "ifrArvore" and doc.get("nome_arvore"):
+                    t = await f.locator("body").inner_text(timeout=2000)
+                    m = re.search(re.escape(doc["nome_arvore"][:30]) + r".{0,40}?\((\d{6,9})\)", t, re.S)
+                    if m:
+                        numsei = m.group(1)
+            except Exception:
+                pass
+        if not numsei:
+            if not await procurar(page, ["#btnSalvar"], 1):
+                break                            # a tela de cadastro fechou: incluído
+            await asyncio.sleep(2)
+    if await procurar(page, ["#selSerie"], 1):
+        raise Parou(f"cliquei em Confirmar, mas a tela de cadastro de {arq.name} continua aberta")
+    return {"arquivo": arq.name, "ok": True, "tipo": tipo, "tipo_trocado": trocado, "numero_sei": numsei}
+
+
+async def incluir_externos(page, estado, numero, novo, arq_novo):
+    docs = [d for d in novo.get("classificacao") or [] if d.get("arquivo") not in set(novo.get("anexados") or [])]
+    if not docs:
+        raise Parou("não há arquivos para incluir (todos já foram incluídos)")
+    etapa(f"Abrindo o processo {numero}")
+    await voltar_controle(page, estado)
+    await abrir_processo(page, numero, estado)
+    feitos, tipos_vistos = [], []
+    for i, doc in enumerate(docs, 1):
+        print(f"[{i}/{len(docs)}] {doc.get('arquivo')}", flush=True)
+        try:
+            r = await incluir_externo(page, estado, numero, doc, tipos_vistos)
+        except Parou as e:
+            r = {"arquivo": doc.get("arquivo"), "ok": False, "erro": str(e)}
+            feitos.append(r)
+            break                                # a tela ficou num estado desconhecido: para aqui
+        feitos.append(r)
+        try:                                     # anota na hora: um reinício não inclui duas vezes
+            atual = json.loads(arq_novo.read_text(encoding="utf-8"))
+            atual.setdefault("anexados", []).append(doc["arquivo"])
+            atual.setdefault("anexos_sei", {})[doc["arquivo"]] = r
+            arq_novo.write_text(json.dumps(atual, ensure_ascii=False, indent=1), encoding="utf-8")
+        except Exception:
+            pass
+    ok = [x for x in feitos if x.get("ok")]
+    faltam = len(docs) - len(ok)
+    erro = next((x["erro"] for x in feitos if not x.get("ok")), "")
+    return {"ok": faltam == 0, "acao": "externo", "documentos": feitos, "incluidos": len(ok), "faltam": faltam,
+            "mensagem": f"{len(ok)} de {len(docs)} documento(s) incluído(s) no processo {numero}."
+                        + (f" Parei em {feitos[-1]['arquivo']}: {erro}." if erro else "")}
+
+
+SEM_ACESSO_SEI = re.compile(r"sigilos|acesso negado|n[ãa]o (possui|tem) (acesso|permiss)|sem (acesso|permiss)|restrit|credencial", re.I)
+NAO_ACHADO_SEI = re.compile(r"n[ãa]o (foi )?encontrad|nenhum (registro|resultado|protocolo)|inexistente|inv[áa]lid", re.I)
+
+
+async def localizar_no_sei(page, estado, numero):
+    """Pesquisa Rápida do SEI com um número de processo ou de documento (só leitura: não abre nada além da
+    árvore). Devolve o processo encontrado e, para documento, o nome dele na árvore; ou por que não achou."""
+    estado["alerta_doc"] = None
+    etapa("Voltando ao Controle de Processos")
+    await voltar_controle(page, estado)
+    campo = page.locator("#txtPesquisaRapida")
+    if not await campo.count():
+        raise Parou("não achei o campo de Pesquisa Rápida no topo do SEI")
+    etapa(f"Pesquisando {numero} na Pesquisa Rápida do SEI")
+    await campo.fill(numero)
+    await campo.press("Enter")
+    try:
+        await page.wait_for_load_state("load", timeout=30000)
+    except Exception:
+        pass
+    processo, arvore = "", None
+    fim = time.time() + 25
+    while time.time() < fim and not processo:
+        if estado.get("alerta_doc"):
+            break
+        arvore = next((f for f in page.frames if f.name == "ifrArvore"), None)
+        if arvore:
+            processo = await numero_na_tela(page, 3)
+        else:
+            await asyncio.sleep(1)
+    if not processo:
+        aviso = estado.get("alerta_doc") or ""
+        try:
+            tela = " ".join([await f.locator("body").inner_text(timeout=3000) for f in page.frames][:4])
+        except Exception:
+            tela = ""
+        texto = f"{aviso} {tela}"
+        situacao = "restrito" if SEM_ACESSO_SEI.search(texto) else "nao_encontrado"
+        await voltar_controle(page, estado)
+        return {"ok": True, "acao": "localizar", "achou": False, "situacao": situacao, "aviso_sei": aviso[:200],
+                "mensagem": ("O SEI não deu acesso a esse número (sigiloso ou restrito a outra unidade)."
+                             if situacao == "restrito" else "O SEI não encontrou nada com esse número.")
+                            + (f" Aviso do SEI: {aviso[:150]}" if aviso else "")}
+    documento = {}
+    if so_digitos(numero) != so_digitos(processo):
+        etapa(f"Processo {processo}: procurando o documento {numero} na árvore")
+        try:
+            nomes = await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
+                .map(a => (a.innerText || a.textContent || '').trim())""")
+        except Exception:
+            nomes = []
+        nome = next((x for x in nomes if re.search(rf"(?<!\d){numero}(?!\d)", x)), "")
+        documento = {"numero_sei": numero, "nome": nome}
+    return {"ok": True, "acao": "localizar", "achou": True, "processo": processo, "documento": documento,
+            "mensagem": f"Encontrado no SEI: processo {processo}"
+                        + (f", documento {documento.get('nome') or numero}" if documento else "") + "."}
+
+
+async def principal(args):
+    RESULTADO.parent.mkdir(parents=True, exist_ok=True)
+    RESULTADO.unlink(missing_ok=True)
+    minimo = {"entrar": 1, "tipos": 1, "iniciar": 2, "nome": 4, "localizar": 2, "tipos-doc": 2}.get(args[0] if args else "", 3)
+    if not args or args[0] not in ("criar", "enviar", "entrar", "assinar", "iniciar", "externo", "nome", "tipos", "localizar",
+                                   "tipos-doc") \
+            or len(args) < minimo:
+        print(__doc__)
+        return 1
+    quem = None
+    if args[0] == "assinar":                     # quem assina: entrada padrão (JSON) ou credencial guardada
+        bruto = "" if sys.stdin.isatty() else sys.stdin.read().strip()
+        if bruto:
+            quem = json.loads(bruto)
+        else:
+            from sei_credencial import ler
+            quem = ler()
+        if not quem or not quem.get("usuario") or not quem.get("senha"):
+            RESULTADO.write_text(json.dumps({"ok": False, "acao": "assinar", "mensagem": "Faltou matrícula ou senha."},
+                                            ensure_ascii=False), encoding="utf-8")
+            return 1
+    if not travar():
+        print("OCUPADO: outra execução está usando o Chrome agora.")
+        return 6
+    acao = args[0]
+    numero = formatar_numero(args[1]) if len(args) > 1 and acao != "iniciar" else ""
+    if acao == "localizar":                      # número de processo ou de documento, como veio
+        numero = formatar_numero(args[1]) if len(so_digitos(args[1])) in (13, 14) else so_digitos(args[1])
+    estado = {"alerta": None, "alerta_doc": None, "pdfs": {}, "dl": {}, "cdp": None, "gerando_pdf": False}
+    resultado = {"ok": False, "acao": acao}
+    async with async_playwright() as pw:
+        try:
+            browser = await pw.chromium.connect_over_cdp(CDP)
+        except Exception:
+            resultado["mensagem"] = "Chrome do Deck fechado ou sem a porta 9222."
+            RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False), encoding="utf-8")
+            return 4
+        page = None
+        try:
+            if acao == "entrar":
+                resultado = await entrar(browser)
+                RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")
+                print(resultado.get("mensagem", ""))
+                return 0
+            page = await pagina_sei(browser)
+
+            def on_dialog(d):
+                estado["alerta_doc"] = d.message
+                print(f"      o SEI avisou: {d.message[:120]}")
+                asyncio.ensure_future(d.dismiss())
+
+            page.on("dialog", on_dialog)
+            if acao == "criar":
+                minuta = json.loads(Path(args[2]).read_text(encoding="utf-8"))
+                resultado = await criar_documento(page, estado, numero, minuta)
+            elif acao == "assinar":
+                resultado = await assinar_documento(page, estado, numero, args[2], quem)
+            elif acao == "nome":
+                resultado = await alterar_nome(page, estado, numero, args[2], args[3])
+            elif acao == "tipos":
+                resultado = await ler_tipos_processo(page, estado)
+            elif acao == "tipos-doc":
+                resultado = await ler_tipos_documento(page, estado, numero)
+            elif acao == "localizar":
+                resultado = await localizar_no_sei(page, estado, numero)
+            elif acao == "iniciar":
+                resultado = await iniciar_processo(page, estado, json.loads(Path(args[1]).read_text(encoding="utf-8")))
+            elif acao == "externo":
+                arq_novo = Path(args[2])
+                resultado = await incluir_externos(page, estado, numero,
+                                                   json.loads(arq_novo.read_text(encoding="utf-8")), arq_novo)
+                if not resultado["ok"] and resultado.get("faltam"):
+                    resultado["diagnostico"] = await diagnostico(page, resultado["mensagem"])
+            else:
+                resultado = await preparar_envio(page, estado, numero, args[2].strip().upper())
+        except (Parou, SessaoPerdida) as e:
+            resultado = {"ok": False, "acao": acao, "mensagem": f"Parei: {e}."}
+            if page and acao != "assinar":           # na assinatura, o print poderia mostrar a tela da senha
+                resultado["diagnostico"] = await diagnostico(page, str(e))
+        except Exception as e:
+            resultado = {"ok": False, "acao": acao, "mensagem": f"Erro inesperado: {type(e).__name__}"}
+            if page and acao != "assinar":
+                resultado["diagnostico"] = await diagnostico(page, repr(e))
+        finally:
+            if quem:
+                quem["senha"] = ""                  # não deixa a senha em memória além do necessário
+    RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(resultado.get("mensagem", ""))
+    return 0 if resultado.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(principal(sys.argv[1:])))
