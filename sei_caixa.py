@@ -1995,7 +1995,9 @@ def marcar_estado(numero, **campos):
     arq = BASE / "estado" / f"{slug(numero)}.json"
     dados = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {"chaves": [], "ids": []}
     dados.update(numero=numero, **campos)
-    arq.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    temporario = arq.with_name(f".{arq.name}-{os.getpid()}-{time.time_ns()}.tmp")
+    temporario.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    os.replace(temporario, arq)
 
 
 CABECALHO_DOC = re.compile(r"^(prefeitura|secretaria|ger[êe]ncia|diretoria|superintend|despacho|of[íi]cio|"
