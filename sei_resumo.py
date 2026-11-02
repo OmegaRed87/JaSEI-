@@ -2173,8 +2173,9 @@ def desempenho_mensagem(dias=30, usuario=None):
         por.setdefault(e["usuario"], {}).setdefault(e["acao"], 0)
         por[e["usuario"]][e["acao"]] += 1
     ordem = sorted(por, key=lambda u: -sum(por[u].values()))
-    linhas = [f"📊 <b>Movimentação no SEI</b> · últimos {dias} dias", f"<i>{len(eventos)} ações de "
-              f"{len(ordem)} servidores da GEREST, nos processos coletados</i>", ""]
+    linhas = [f"📊 <b>Movimentações registradas no SEI</b> · últimos {dias} dias",
+              f"<i>{len(eventos)} eventos de {len(ordem)} servidores da GEREST, nos processos coletados; "
+              "não é ranking de produtividade nem mede qualidade ou complexidade</i>", ""]
     for u in ordem[:15]:
         c = por[u]
         nome = nome_curto(nomes.get(u, u))

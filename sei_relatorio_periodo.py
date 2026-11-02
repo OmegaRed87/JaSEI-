@@ -96,6 +96,12 @@ def dados(ini, fim, tipo):
     d["nomes"] = nomes
     serie = S.serie_da_caixa()
     d["m"] = S.metricas(passagens, eventos, ini, fim)
+    caixa = R.processos_na_caixa()
+    d["sem_responsavel"] = sum(1 for p in caixa if not R.atribuido(p))
+    d["antigos"] = sum(1 for p in caixa if p.get("_dias", 0) > 30)
+    d["situacao"], d["alertas_gerenciais"] = S.situacao_gerencial(
+        parcial=ini < d["cobertura"], sem_responsavel=d["sem_responsavel"], antigos=d["antigos"]
+    )
     a_ini, a_fim = periodo_anterior(ini, fim, tipo)
     d["ant"] = S.metricas(passagens, eventos, a_ini, a_fim)
     d["ant_periodo"] = (a_ini, a_fim)
@@ -256,19 +262,19 @@ def gerar_tex(d):
       rf"\kpi{{{m['saidas']}}}{{saídas}}{{{rot_ant.lower()}: {an['saidas']}}} & "
       rf"\kpi{{{'+' if m['saldo'] > 0 else ''}{m['saldo']}}}{{saldo}}{{chegadas $-$ saídas}} & "
       rf"\kpi{{{num(d['estoque_fim'])}}}{{na caixa no fim}}{{início: {num(d['estoque_ini'])}}} & "
-      rf"\kpi{{{S.corretas(rs)}/{av}}}{{respostas corretas}}{{{rs['ressalvas']} c/ ressalva · {rs['incorreta']} c/ problema}} \\")
+      rf"\kpi{{{S.corretas(rs) - rs['ressalvas']}/{av}}}{{respostas plenamente corretas}}{{{rs['ressalvas']} c/ ressalva · {rs['incorreta']} c/ problema}} \\")
     a(r"\end{kpis}")
 
     # ---------- Resumo
-    frases = [rf"Em {esc(d['nome'])} ({d['dias_uteis']} dias úteis), a unidade recebeu \textbf{{{m['chegadas']}}} processos e "
+    frases = [rf"Situação gerencial: \textbf{{{d.get('situacao', 'não classificada')}}}. "
+              + (rf"Alertas: {esc('; '.join(d.get('alertas_gerenciais', [])))}. " if d.get('alertas_gerenciais') else "")
+              + rf"Em {esc(d['nome'])} ({d['dias_uteis']} dias úteis), a unidade recebeu \textbf{{{m['chegadas']}}} processos e "
               rf"deu saída em \textbf{{{m['saidas']}}}"]
     if d["estoque_ini"] is not None and d["estoque_fim"] is not None:
         frases[-1] += rf"; o estoque foi de {num(d['estoque_ini'])} para \textbf{{{num(d['estoque_fim'])}}}"
     frases[-1] += "."
-    if av:
-        frases.append(rf"Das saídas avaliadas pela revisão processual, \textbf{{{S.corretas(rs)}}} tiveram a resposta correta "
-                      rf"({rs['ressalvas']} delas com ressalva) e {rs['incorreta']} com problema"
-                      + (rf" ({rs['nao_revisada']} saídas sem revisão)" if rs["nao_revisada"] else "") + ".")
+    if av or rs["nao_revisada"]:
+        frases.append(rf"Resumo das {m['saidas']} saídas: {esc(S.contexto_respostas(rs, m['saidas']))}.")
     if m["lead"] is not None:
         frases.append(rf"Na mediana, o processo ficou {dias(m['lead'])} dias na unidade, {dias(m['cycle'])} deles em trabalho.")
     if d["aprovacoes"]:
@@ -316,7 +322,7 @@ def gerar_tex(d):
     a(r"\begin{center}" + grafico_fluxo(d["subs"]) + r"\end{center}")
     cab = "Mês" if tipo == "anual" else "Semana"
     a(r"{\small\begin{longtable}{@{}L{24mm}rrrrrrr@{}}\toprule "
-      rf"{cab} & Chegadas & Saídas & Saldo & Estoque & Lead & Corretas & Docs \\ \midrule\endhead")
+      rf"{cab} & Chegadas & Saídas & Saldo & Estoque & Lead & Plenamente corretas & Docs \\ \midrule\endhead")
     for s in d["subs"]:
         if s["sem_dados"]:
             a(rf"{esc(s['rotulo'])} & \multicolumn{{7}}{{l}}{{\textit{{—}}}} \\")
@@ -324,10 +330,10 @@ def gerar_tex(d):
         r_ = s["respostas"]
         a(rf"{esc(s['rotulo'])}{'$^{*}$' if s['parcial'] else ''} & {s['chegadas']} & {s['saidas']} & "
           rf"{'+' if s['saldo'] > 0 else ''}{s['saldo']} & {num(s['estoque'])} & {dias(s['lead'])} & "
-          rf"{S.corretas(r_)}/{r_['correta'] + r_['ressalvas'] + r_['incorreta']} & {s['eventos'].get('gerados', 0)} \\")
+          rf"{r_['correta']}/{r_['correta'] + r_['ressalvas'] + r_['incorreta']} & {s['eventos'].get('gerados', 0)} \\")
     a(r"\bottomrule\end{longtable}}")
     a(r"\notarodape{Estoque: processos na caixa no fim do " + ("mês" if tipo == "anual" else "período")
-      + r". Lead: mediana dos dias na unidade de quem saiu. Corretas: respostas corretas (com ou sem ressalva) sobre as avaliadas. "
+      + r". Lead: mediana dos dias na unidade de quem saiu. Plenamente corretas: respostas sem ressalva sobre as avaliadas; respostas com ressalva aparecem separadamente. "
       + (r"$^{*}$ antes da coleta completa: contagens baixas." if any(s["parcial"] and not s["sem_dados"] for s in d["subs"]) else "") + "}")
     g = grafico_estoque(d["serie"])
     if g:
