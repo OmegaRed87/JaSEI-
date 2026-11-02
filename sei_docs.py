@@ -194,7 +194,7 @@ def html_para_pdf(caminho):
     Devolve o caminho do PDF ou None (aí o robô envia o HTML)."""
     arq = Path(caminho)
     try:
-        import fitz
+        import pymupdf as fitz
         html = utf8_sem_mojibake(arq.read_text(encoding="utf-8", errors="ignore"))
         html = re.sub(r"(?is)<(script|noscript|iframe|form|button|select)\b.*?</\1>", "", html)
         html = re.sub(r"(?is)<link\b[^>]*>", "", html)

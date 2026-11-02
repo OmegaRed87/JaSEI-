@@ -506,6 +506,141 @@ def linhas_da_saida(s, tam_motivo=280):
 LINHA = "━━━━━━━━━━━━━━━━"
 
 
+# ---------------------------------------------------------------- 📅 prazos e ➡️ próxima ação (2026-11-02.3)
+ARQ_PRAZOS = BASE / "estado" / "_prazos.json"   # {dígitos: {"data": "AAAA-MM-DD", "motivo", "por", "em"}}
+PRAZO_ALERTA_DIAS = 5                          # "vencendo": faltam até 5 dias
+
+
+def ler_prazos():
+    return ler_json(ARQ_PRAZOS) or {}
+
+
+def prazo_de(numero, prazos=None):
+    p = (ler_prazos() if prazos is None else prazos).get(so_digitos(numero))
+    try:
+        return dict(p, _data=date.fromisoformat(p["data"])) if p else None
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def prazo_txt(p, hoje=None):
+    """'📅 Prazo vencido há 2 d (10/11)' · '📅 Prazo hoje' · '📅 Prazo em 3 d (12/11)'."""
+    falta = (p["_data"] - (hoje or date.today())).days
+    dm = p["_data"].strftime("%d/%m")
+    quando = (f"vencido há {-falta} d ({dm})" if falta < 0 else "hoje" if falta == 0 else
+              "amanhã" if falta == 1 else f"em {falta} d ({dm})")
+    icone = "🚨" if falta < 0 else "⏰" if falta <= PRAZO_ALERTA_DIAS else "📅"
+    return f"{icone} Prazo {quando}" + (f" · {p['motivo']}" if p.get("motivo") else "")
+
+
+def prazo_urgente(p, hoje=None):
+    return bool(p) and (p["_data"] - (hoje or date.today())).days <= PRAZO_ALERTA_DIAS
+
+
+def assinatura_pendente(reg):
+    """Nome do documento da unidade (despacho, nota…) desta passagem que está sem assinatura, ou ''."""
+    prod = reg.get("producao_unidade") or {}
+    internos = [x for x in prod.get("atual", []) if not x.get("cancelado") and INTERNO.match(x["nome"].strip())]
+    if internos and not internos[-1].get("assinado"):
+        return re.sub(r"\s+", " ", internos[-1]["nome"]).strip()
+    return ""
+
+
+def proxima_acao(reg, a, prazo=None):
+    """Uma linha só com o que fazer agora, pela ordem do que mais trava o processo. '' = nada a sugerir."""
+    if not reg.get("em_caixa", True) or reg.get("passou_pela_unidade", True) is False:
+        return ""
+    if reg.get("nao_visualizado") and not reg.get("andamentos"):
+        return "abrir no SEI (não visualizado) para o robô coletar"
+    fora = fora_da_competencia(a) if a else ""
+    if fora:
+        return f"encaminhar a {fora} (fora da competência)"
+    assinar = assinatura_pendente(reg)
+    if assinar:
+        return f"assinar {assinar} e encaminhar"
+    prod = reg.get("producao_unidade") or {}
+    internos = [x for x in prod.get("atual", []) if not x.get("cancelado") and INTERNO.match(x["nome"].strip())]
+    if internos and atende_de(a) == "sim":
+        return f"encaminhar ou concluir ({tipo_documento(internos[-1]['nome'])} assinado)"
+    if not a:
+        return "analisar o processo"
+    sug = re.split(r"(?<=[.;])\s", sugestao_de_resposta(a), maxsplit=1)[0].strip()
+    if ACAO_NA_FRASE.match(sug):                 # a frase já é uma ação ("Despacho à DIRP…", "Conferir…")
+        return curto(sug, 160)
+    destino = re.split(r"\s*[(;]", texto(a.get("destino_sugerido")))[0].strip()
+    return f"responder e encaminhar a {destino}" if destino else ""
+
+
+# começo de frase que já é uma ação: verbo no infinitivo/imperativo ou tipo de documento a produzir
+ACAO_NA_FRASE = re.compile(
+    r"(nenhuma ação|despacho|nota técnica|of[íi]cio|memorando|parecer|relat[óo]rio|informação|comunicação interna|"
+    r"notifica|termo|(?:tramit|encaminh|respond|elabor|solicit|conferir|confira|aguard|arquiv|devolv|conclu|"
+    r"notific|cobr|reiter|assin|produz|emit|remet|envi|anex|junt|agend|vistori|retorn|pedir|peça|redig|"
+    r"providenci|analis|verific|consult|inform|orient|indefer|defer|aprov|registr)\w*)\b", re.I)
+
+
+# ---------------------------------------------------------------- 🗂️ etapa interna e responsável (2026-11-02.4)
+# Controle gerencial da unidade: não substitui o andamento oficial do SEI. estado/_gestao.json:
+# {dígitos: {"etapa", "etapa_desde", "responsavel", "resp_desde", "historico": [{campo, de, para, por, em, obs}]}}
+ARQ_GESTAO = BASE / "estado" / "_gestao.json"
+ETAPAS = {"novo": "🆕 Novo", "triagem": "🔎 Em triagem", "docs": "📨 Aguardando documentos",
+          "analise": "🧠 Em análise técnica", "assinatura": "✍️ Aguardando assinatura",
+          "chefia": "🏛️ Aguardando decisão da chefia", "outra": "🏢 Aguardando outra unidade",
+          "concluido": "✅ Concluído", "arquivado": "🗄️ Arquivado"}
+ETAPAS_TERCEIROS = {"docs", "outra"}            # o relógio corre fora da unidade
+ETAPAS_FINAIS = {"concluido", "arquivado"}
+
+
+def ler_gestao():
+    return ler_json(ARQ_GESTAO) or {}
+
+
+def etapa_automatica(reg, a):
+    """Etapa deduzida da coleta quando ninguém definiu uma."""
+    if reg.get("nao_visualizado") and not reg.get("andamentos"):
+        return "novo"
+    if assinatura_pendente(reg):
+        return "assinatura"
+    return "analise" if a else "triagem"
+
+
+def gestao_de(numero, reg, a, gestao=None):
+    """{"etapa", "auto", "desde" (datetime|None), "responsavel", "historico"} do processo."""
+    g = (ler_gestao() if gestao is None else gestao).get(so_digitos(numero), {})
+    etapa = g.get("etapa") if g.get("etapa") in ETAPAS else ""
+    try:
+        desde = datetime.fromisoformat(g["etapa_desde"]) if etapa and g.get("etapa_desde") else None
+    except ValueError:
+        desde = None
+    return {"etapa": etapa or etapa_automatica(reg, a), "auto": not etapa, "desde": desde,
+            "responsavel": g.get("responsavel", ""), "historico": g.get("historico", [])}
+
+
+def dias_desde(dt, agora=None):
+    return max(0, ((agora or datetime.now()) - dt).days) if dt else None
+
+
+def linha_gestao(gs):
+    dias = dias_desde(gs["desde"])
+    return (f"🗂️ {ETAPAS[gs['etapa']]}" + (" <i>(automática)</i>" if gs["auto"] else "")
+            + (f" · há {dias} d" if dias is not None else "")
+            + (f" · 👤 resp.: <b>{h(gs['responsavel'])}</b>" if gs["responsavel"] else ""))
+
+
+def duracoes_por_etapa(historico, agora=None):
+    """[(etapa, dias)] das passagens já encerradas, pelo histórico de trocas de etapa."""
+    trocas = [x for x in historico if x.get("campo") == "etapa"]
+    saida = []
+    for ant, prox in zip(trocas, trocas[1:]):
+        try:
+            d = (datetime.fromisoformat(prox["em"]) - datetime.fromisoformat(ant["em"])).total_seconds() / 86400
+        except (KeyError, ValueError):
+            continue
+        if ant.get("para") in ETAPAS:
+            saida.append((ant["para"], d))
+    return saida
+
+
 def cartao_processo(numero):
     """Cartão curto. Devolve dict: texto (HTML), achou, digitos, tem_analise, passou."""
     pasta, reg, a, origem = carregar(numero)
@@ -548,6 +683,13 @@ def cartao_processo(numero):
         quem = atribuido(v)
         linhas.append(f"👤 {h(quem)}" + (f" · há {v['Dias atribuído']} d" if quem and v['Dias atribuído'] else "")
                       if quem else "👤 Sem atribuição")
+        linhas.append(linha_gestao(gestao_de(numero, reg, a)))
+        p = prazo_de(numero)
+        if p:
+            linhas.append(h(prazo_txt(p)))
+        prox = proxima_acao(reg, a, p)
+        if prox:
+            linhas.append(f"➡️ <b>Próxima ação:</b> {h(prox)}")
     if reg.get("houve_andamento") and passou is not False:
         linhas.append("🆕 <b>Andamento novo</b> desde a coleta anterior")
     if chaves:
@@ -1456,6 +1598,7 @@ def processos_na_caixa():
         indice = sei_busca.atualizar_indice().get("processos", {})
     except Exception:
         sei_busca, indice = None, {}
+    prazos, gestao = ler_prazos(), ler_gestao()
     for pasta in pastas_da_caixa():
         reg = ler_json(pasta / "dados.json")
         if not reg.get("em_caixa", True):
@@ -1470,6 +1613,11 @@ def processos_na_caixa():
         v["_fora_comp"] = fora_da_competencia(a) or ""
         v["_erro"] = "Erro na coleta" in (reg.get("observacao") or "") and not reg.get("andamentos")
         v["_coletado"] = reg.get("coletado_em", "")
+        v["_assinar"] = assinatura_pendente(reg)
+        v["_prazo"] = prazo_de(pasta.name, prazos)
+        gs = gestao_de(pasta.name, reg, a, gestao)
+        v["_etapa"], v["_etapa_auto"], v["_etapa_desde"], v["_resp"] = gs["etapa"], gs["auto"], gs["desde"], gs["responsavel"]
+        v["_historico"] = gs["historico"]
         linhas.append(v)
     ordem = ordem_da_caixa()
     if ordem:                                    # a mesma ordem da caixa no SEI (Recebidos, depois Gerados)
@@ -1496,7 +1644,8 @@ def linha_da_lista(v):
     detalhes = " · ".join(x for x in (
         estado_txt,
         f"👤 {atribuido(v)}" if atribuido(v) else "👤 —",
-        "🆕" if v["_andamento"] else "") if x)
+        "🆕" if v["_andamento"] else "",
+        prazo_txt(v["_prazo"]).split(" · ")[0] if prazo_urgente(v.get("_prazo")) else "") if x)
     return (f"{icone_fora(v.get('_fora_comp'))}<b>{h(v['Processo'])}</b> · {dias}\n"
             f"      {h(detalhes)}  {atalho(v['Processo'])}")
 
@@ -1588,6 +1737,9 @@ FILTROS_RAPIDOS = {             # filtros dos botões (não dependem de palavras
     "@novos": ("🆕 Novos e recém-chegados", lambda v: v["Situação"].startswith(("Novo", "Recém"))),
     "@andamento": ("📝 Com andamento novo", lambda v: v["_andamento"]),
     "@30dias": ("⏳ Há mais de 30 dias", lambda v: v["_dias"] > 30),
+    "@assinar": ("✍️ Aguardando assinatura", lambda v: bool(v.get("_assinar"))),
+    "@prazo": ("⏰ Prazo vencido ou vencendo", lambda v: prazo_urgente(v.get("_prazo"))),
+    **{f"@et_{k}": (rot, (lambda k: lambda v: v.get("_etapa") == k)(k)) for k, rot in ETAPAS.items()},
     "@meus": ("🙋 Atribuídos a mim", None),      # depende de quem pergunta: atribuido_a_mim(v, eu)
 }
 PARTICULAS = {"de", "da", "do", "dos", "das", "e"}
@@ -1614,14 +1766,19 @@ def filtrar_caixa(todas, filtro, eu=None):
     eu = {"matricula", "nome"} de quem pergunta, para o @meus."""
     termos = filtro.split()
     rapidos = [t for t in termos if t in FILTROS_RAPIDOS]
-    palavras = [sem_acento_txt(t) for t in termos if t not in FILTROS_RAPIDOS and t.lower() != "tudo"]
+    resp = [t[6:].replace("_", " ") for t in termos if t.startswith("@resp=")]   # @resp=Bruno_Araújo
+    palavras = [sem_acento_txt(t) for t in termos if t not in FILTROS_RAPIDOS and not t.startswith("@resp=")
+                and t.lower() != "tudo"]
     lista = todas
     for r in rapidos:
         lista = [v for v in lista if (atribuido_a_mim(v, eu) if r == "@meus" else FILTROS_RAPIDOS[r][1](v))]
+    for nome_r in resp:
+        lista = [v for v in lista if v.get("_resp") == nome_r]
     if palavras:
         lista = [v for v in lista if all(p in sem_acento_txt(" ".join(
             str(x) for k, x in v.items() if not k.startswith("_"))) for p in palavras)]
-    nome = " + ".join([FILTROS_RAPIDOS[r][0] for r in rapidos] + ([" ".join(palavras)] if palavras else []))
+    nome = " + ".join([FILTROS_RAPIDOS[r][0] for r in rapidos] + [f"👤 {x}" for x in resp]
+                      + ([" ".join(palavras)] if palavras else []))
     return lista, nome
 
 
@@ -1662,6 +1819,152 @@ def caixa_pagina(filtro="", pagina=1, eu=None):
     rodape = f"<i>Página {pagina} de {paginas} · toque no /p_… para abrir</i>"
     return {"texto": "\n".join(x for x in topo if x) + "\n\n" + corpo + "\n\n" + rodape,
             "pagina": pagina, "paginas": paginas, "total": len(lista)}
+
+
+PAINEL_GRUPOS = [  # (filtro, rótulo) na ordem de urgência
+    ("@prazo", "⏰ Prazo vencido ou vencendo"), ("@alta", "🔴 Prioridade alta"),
+    ("@assinar", "✍️ Aguardando assinatura"), ("@sem_analise", "🧠 Sem análise"),
+    ("@andamento", "🆕 Andamento novo"), ("@nao_vis", "👁️ Não visualizados"),
+    ("@sem_atribuicao", "👤 Sem atribuição"), ("@30dias", "⏳ Há mais de 30 dias"),
+]
+
+
+def painel(eu=None):
+    """Pendências da caixa em grupos. Devolve (texto HTML, [(filtro, rótulo, quantidade)]) só dos grupos não vazios."""
+    todas = processos_na_caixa()
+    if not todas:
+        return "📭 Nenhum processo coletado ainda.", []
+    grupos = [(f, rot, len(filtrar_caixa(todas, f, eu)[0])) for f, rot in PAINEL_GRUPOS]
+    grupos = [g for g in grupos if g[2]]
+    meus = len(filtrar_caixa(todas, "@meus", eu)[0]) if eu else 0
+    linhas = [f"🧭 <b>Painel de pendências</b> · {len(todas)} na caixa"]
+    linhas += [f"{rot}: <b>{n}</b>" for _, rot, n in grupos]
+    if meus:
+        linhas.append(f"🙋 Atribuídos a você: <b>{meus}</b>")
+    urg = sorted((v for v in todas if prazo_urgente(v.get("_prazo"))), key=lambda v: v["_prazo"]["_data"])
+    if urg:
+        linhas += ["", "<b>Prazos</b>"] + [f"{h(prazo_txt(v['_prazo']))} · <b>{h(v['Processo'])}</b> {atalho(v['Processo'])}"
+                                           for v in urg[:8]]
+    linhas += ["", "<i>Toque num grupo para ver a lista.</i>"]
+    if meus:
+        grupos.insert(0, ("@meus", "🙋 Atribuídos a mim", meus))
+    return "\n".join(linhas), grupos
+
+
+def ativos(todas):
+    return [v for v in todas if v.get("_etapa") not in ETAPAS_FINAIS]
+
+
+def carga_por_responsavel(todas):
+    c = {}
+    for v in ativos(todas):
+        if v.get("_resp"):
+            c[v["_resp"]] = c.get(v["_resp"], 0) + 1
+    return sorted(c.items(), key=lambda x: -x[1])
+
+
+def gargalos(agora=None):
+    """Visão gerencial: estoque e tempo por etapa (na unidade × aguardando terceiros), tempo médio das etapas já
+    encerradas, carga por responsável e os parados há mais tempo. Devolve (texto HTML, etapas, responsáveis)."""
+    agora = agora or datetime.now()
+    todas = processos_na_caixa()
+    if not todas:
+        return "📭 Nenhum processo coletado ainda.", [], []
+    linhas = ["📊 <b>Gargalos da unidade</b> · controle interno (o SEI segue como fonte oficial)", "",
+              "<b>Estoque por etapa</b> · quantidade · tempo médio parado na etapa"]
+    por_etapa = []
+    for k, rot in ETAPAS.items():
+        grupo = [v for v in todas if v.get("_etapa") == k]
+        if not grupo:
+            continue
+        dias = [dias_desde(v["_etapa_desde"], agora) for v in grupo if v.get("_etapa_desde")]
+        auto = sum(1 for v in grupo if v.get("_etapa_auto"))
+        linhas.append(f"{rot}: <b>{len(grupo)}</b>" + (f" · {sum(dias) / len(dias):.0f} d (de {len(dias)} definidos)" if dias else "")
+                      + (f" · <i>{auto} automática(s)</i>" if auto else ""))
+        por_etapa.append((k, rot, len(grupo)))
+    def soma(cond):
+        return sum(dias_desde(v["_etapa_desde"], agora) for v in todas if v.get("_etapa_desde") and cond(v))
+    na_unidade = soma(lambda v: v["_etapa"] not in ETAPAS_TERCEIROS | ETAPAS_FINAIS)
+    terceiros = soma(lambda v: v["_etapa"] in ETAPAS_TERCEIROS)
+    if na_unidade or terceiros:
+        linhas += ["", f"⏱️ Tempo parado somado: <b>{na_unidade} d aguardando a unidade</b> · {terceiros} d aguardando "
+                       "terceiros (interessado ou outra unidade)"]
+    hist = [d for v in todas for d in duracoes_por_etapa(v.get("_historico", []))]
+    if hist:
+        medias = {}
+        for k, d in hist:
+            medias.setdefault(k, []).append(d)
+        linhas += ["", "<b>Tempo médio das etapas já encerradas</b>"] + [
+            f"{ETAPAS[k]}: {sum(ds) / len(ds):.1f} d ({len(ds)} passagem(ns))" for k, ds in medias.items()]
+    carga = carga_por_responsavel(todas)
+    if carga:
+        linhas += ["", "<b>Carga por responsável</b> (ativos)"] + [f"👤 {h(n)}: <b>{q}</b>" for n, q in carga]
+    sem_resp = sum(1 for v in ativos(todas) if not v.get("_resp"))
+    if sem_resp:
+        linhas.append(f"👤 sem responsável interno: {sem_resp}")
+    parados = sorted((v for v in ativos(todas) if v.get("_etapa_desde") and v["_etapa"] not in ETAPAS_TERCEIROS),
+                     key=lambda v: v["_etapa_desde"])[:5]
+    if parados:
+        linhas += ["", "<b>Parados há mais tempo na unidade</b>"] + [
+            f"🐢 {dias_desde(v['_etapa_desde'], agora)} d · {ETAPAS[v['_etapa']]} · <b>{h(v['Processo'])}</b> "
+            f"{atalho(v['Processo'])}" for v in parados]
+    return "\n".join(linhas), por_etapa, carga
+
+
+def reuniao(desde=None, agora=None):
+    """Pauta para reunião: prazos, assinaturas, decisões da chefia, parados, carga e o que mudou desde a anterior."""
+    agora = agora or datetime.now()
+    todas = processos_na_caixa()
+    linhas = [f"🗓️ <b>Pauta da reunião</b> · {agora:%d/%m/%Y}" + (f" · mudanças desde {desde:%d/%m %H:%M}" if desde else "")]
+
+    def bloco(titulo, itens, fmt, maximo=8):
+        if itens:
+            linhas.extend(["", f"<b>{titulo} ({len(itens)})</b>"] + [fmt(v) for v in itens[:maximo]]
+                          + ([f"<i>… e mais {len(itens) - maximo}</i>"] if len(itens) > maximo else []))
+
+    proc = lambda v: f"<b>{h(v['Processo'])}</b> {atalho(v['Processo'])}"
+    resp = lambda v: f" · 👤 {h(v['_resp'])}" if v.get("_resp") else ""
+    bloco("⏰ Prazos vencidos ou vencendo",
+          sorted((v for v in todas if prazo_urgente(v.get("_prazo"))), key=lambda v: v["_prazo"]["_data"]),
+          lambda v: f"{h(prazo_txt(v['_prazo']))} · {proc(v)}{resp(v)}")
+    bloco("✍️ Aguardando assinatura", [v for v in todas if v.get("_assinar")],
+          lambda v: f"{proc(v)} · {h(curto(v['_assinar'], 60))}{resp(v)}")
+    bloco("🏛️ Decisões da chefia", [v for v in todas if v.get("_etapa") == "chefia"],
+          lambda v: f"{proc(v)}" + (f" · há {dias_desde(v['_etapa_desde'], agora)} d" if v.get("_etapa_desde") else "") + resp(v))
+    bloco("🐢 Parados há mais de 15 dias na unidade",
+          sorted((v for v in ativos(todas) if v.get("_etapa_desde") and v["_etapa"] not in ETAPAS_TERCEIROS
+                  and dias_desde(v["_etapa_desde"], agora) > 15), key=lambda v: v["_etapa_desde"]),
+          lambda v: f"{dias_desde(v['_etapa_desde'], agora)} d · {ETAPAS[v['_etapa']]} · {proc(v)}{resp(v)}")
+    carga = carga_por_responsavel(todas)
+    if carga:
+        linhas += ["", "<b>👥 Carga por responsável</b>", " · ".join(f"{h(n)}: {q}" for n, q in carga)]
+    if desde:
+        mud = []
+        for v in todas:
+            for x in v.get("_historico", []):
+                try:
+                    if datetime.fromisoformat(x["em"]) >= desde:
+                        de = ETAPAS.get(x.get("de"), x.get("de") or "—")
+                        para = ETAPAS.get(x.get("para"), x.get("para") or "—")
+                        mud.append((x["em"], f"{proc(v)}: {h(de)} → <b>{h(para)}</b> · {h(x.get('por', ''))}"
+                                              + (f" · <i>{h(curto(x['obs'], 80))}</i>" if x.get("obs") else "")))
+                except (KeyError, ValueError):
+                    pass
+        mud.sort()
+        linhas += ["", f"<b>🔄 Mudanças registradas ({len(mud)})</b>"] + ([m for _, m in mud[-15:]] or ["nenhuma"])
+    if len(linhas) == 1:
+        linhas.append("\nNada pendente para a pauta. 🎉")
+    return "\n".join(linhas)
+
+
+def alerta_prazos(hoje=None):
+    """Mensagem do relatório diário com os prazos vencidos ou vencendo da caixa, ou ''."""
+    urg = sorted((v for v in processos_na_caixa() if prazo_urgente(v.get("_prazo"), hoje)),
+                 key=lambda v: v["_prazo"]["_data"])
+    if not urg:
+        return ""
+    return "⏰ <b>Prazos vencidos ou vencendo</b>\n" + "\n".join(
+        f"{h(prazo_txt(v['_prazo'], hoje))} · <b>{h(v['Processo'])}</b> {atalho(v['Processo'])}" for v in urg[:15])
 
 
 def meus_como(eu):

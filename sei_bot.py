@@ -343,6 +343,8 @@ def teclado_caixa(filtro, pagina, paginas):
                    rapido("@30dias", "⏳ +30 dias")])
     linhas.append([rapido("@nao_vis", "👁️ Não visualizados"), rapido("@andamento", "📝 Com andamento"),
                    rapido("@fora", "↪️ Fora da competência")])
+    linhas.append([rapido("@prazo", "⏰ Prazo"), rapido("@assinar", "✍️ A assinar"),
+                   {"text": "🧭 Painel", "callback_data": "go:painel"}])
     ultima = [{"text": "🔎 Buscar", "callback_data": "ask:buscar"}, {"text": "🔄 Atualizar", "callback_data": f"cx:{pagina}:{f}"}]
     if filtro:
         ultima.insert(0, {"text": "✖️ Limpar filtro", "callback_data": "cx:1:"})
@@ -368,6 +370,269 @@ def cmd_caixa(texto, msg_id=None, pagina=1):
         editar(msg_id, texto_msg, botoes=botoes)
     else:
         enviar(texto_msg, html=True, botoes=botoes)
+
+
+def cmd_painel(msg_id=None):
+    """🧭 Pendências da caixa em grupos; cada grupo abre a caixa já filtrada."""
+    try:
+        texto_msg, grupos = modulo_resumo().painel(eu=quem_sou(chat_atual()))
+    except Exception as e:
+        enviar(f"Não consegui montar o painel: {e}")
+        return
+    bts = [b(f"{rot.split(' ', 1)[0]} {rot.split(' ', 1)[1]} ({n})", f"cx:1:{f}") for f, rot, n in grupos]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("📊 Gargalos", "go:gargalos"), b("🗓️ Reunião", "go:reuniao")],
+                                                               [b("📥 Caixa", "go:caixa"), b("🏠 Início", "aj:inicio")]]
+    teclado = _filtrar(teclado)
+    if msg_id:
+        editar(msg_id, texto_msg, botoes=teclado)
+    else:
+        enviar(texto_msg, html=True, botoes=teclado)
+
+
+# ---------------------------------------------------------------- 📅 prazo de um processo (2026-11-02.3)
+PRAZOS_TRAVA = threading.Lock()
+
+
+def pedir_prazo(digitos):
+    p = modulo_resumo().prazo_de(digitos)
+    atual = (f"Hoje: <b>{h_(modulo_resumo().prazo_txt(p))}</b>" + (f" (por {h_(p.get('por', ''))})" if p.get("por") else "")
+             + "\n\n") if p else ""
+    ESPERAS[chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600}
+    enviar(f"📅 <b>Prazo do processo {h_(modulo_resumo().formatar_numero(digitos))}</b>\n{atual}"
+           "Mande a data e, se quiser, o motivo (ex.: <code>10/11 resposta à PGM</code> ou <code>15 dias ofício do TCM</code>)."
+           + ("\nPara tirar o prazo, mande <code>apagar</code>." if p else ""), html=True, botoes=teclado("Ex.: 10/11 resposta à PGM"))
+
+
+def interpretar_prazo(texto, hoje=None):
+    """'10/11 motivo', '10/11/2026', '15 dias motivo' -> (date, motivo). 'apagar' -> (None, ''). Inválido: ValueError."""
+    hoje = hoje or datetime.now().date()
+    t = texto.strip()
+    if re.fullmatch(r"(apagar|limpar|tirar|remover|sem prazo)\.?", t, re.I):
+        return None, ""
+    m = re.match(r"(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b\s*(.*)", t, re.S)
+    if m:
+        ano = int(m.group(3)) if m.group(3) else hoje.year
+        ano += 2000 if ano < 100 else 0
+        dia = date(ano, int(m.group(2)), int(m.group(1)))
+        if not m.group(3) and dia < hoje - timedelta(days=60):   # 05/01 dito em dezembro = ano que vem
+            dia = date(ano + 1, dia.month, dia.day)
+        return dia, m.group(4).strip(" -–:")[:120]
+    m = re.match(r"(\d{1,3})\s*dias?\b\s*(.*)", t, re.I | re.S)
+    if m:
+        return hoje + timedelta(days=int(m.group(1))), m.group(2).strip(" -–:")[:120]
+    raise ValueError("data não reconhecida")
+
+
+def gravar_prazo(digitos, texto):
+    try:
+        dia, motivo = interpretar_prazo(texto)
+    except ValueError:
+        enviar("Não entendi a data. Mande como <code>10/11</code>, <code>10/11/2026</code> ou <code>15 dias</code>.", html=True)
+        ESPERAS[chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600}
+        return
+    r = modulo_resumo()
+    with PRAZOS_TRAVA:
+        prazos = r.ler_prazos()
+        if dia is None:
+            prazos.pop(digitos, None)
+        else:
+            prazos[digitos] = {"data": dia.isoformat(), "motivo": motivo, "por": nome_de(chat_atual()),
+                               "em": datetime.now().isoformat(timespec="seconds")}
+        tmp = r.ARQ_PRAZOS.with_name(f".prazos-{uuid.uuid4().hex}.tmp")
+        tmp.write_text(json.dumps(prazos, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(r.ARQ_PRAZOS)
+    registrar("prazo", f"{r.formatar_numero(digitos)}: " + (f"{dia:%d/%m/%Y} {motivo}" if dia else "apagado"))
+    enviar("🗑️ Prazo apagado." if dia is None else f"✅ Prazo registrado: {dia:%d/%m/%Y}" + (f" · {motivo}" if motivo else ""))
+    cmd_processo(f"/processo {digitos}")
+
+
+# ---------------------------------------------------------------- 🗂️ etapa interna, responsável, gargalos e reunião
+GESTAO_TRAVA = threading.Lock()
+ARQ_REUNIAO = BASE / "estado" / "_reuniao.json"
+
+
+def _gravar_gestao(r, dados):
+    tmp = r.ARQ_GESTAO.with_name(f".gestao-{uuid.uuid4().hex}.tmp")
+    tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(r.ARQ_GESTAO)
+
+
+def alterar_gestao(digitos, campo, valor):
+    """Troca a etapa ou o responsável e registra a transição (de → para, quem, quando)."""
+    r = modulo_resumo()
+    with GESTAO_TRAVA:
+        dados = r.ler_gestao()
+        g = dados.setdefault(digitos, {"historico": []})
+        if campo == "etapa" and not g.get("etapa"):        # a 1ª troca parte da etapa automática
+            pasta, reg, a, _ = r.carregar(digitos)
+            anterior = r.etapa_automatica(reg, a) if pasta else ""
+            if anterior == valor:                           # só confirma a automática: começa o relógio
+                anterior = ""
+        else:
+            anterior = g.get(campo, "")
+        if anterior == valor and g.get(campo):
+            return False
+        agora_ = datetime.now().isoformat(timespec="seconds")
+        g[campo] = valor
+        g["etapa_desde" if campo == "etapa" else "resp_desde"] = agora_
+        g.setdefault("historico", []).append({"campo": campo, "de": anterior, "para": valor,
+                                              "por": nome_de(chat_atual()), "em": agora_, "obs": ""})
+        _gravar_gestao(r, dados)
+    registrar("gestão", f"{r.formatar_numero(digitos)}: {campo} {anterior or '—'} → {valor}")
+    return True
+
+
+def anotar_obs_gestao(digitos, texto):
+    r = modulo_resumo()
+    with GESTAO_TRAVA:
+        dados = r.ler_gestao()
+        hist = dados.get(digitos, {}).get("historico", [])
+        if hist:
+            hist[-1]["obs"] = re.sub(r"\s+", " ", texto).strip()[:300]
+            _gravar_gestao(r, dados)
+    enviar("📝 Observação anotada na última mudança." if hist else "Não há mudança para anotar.",
+           botoes={"inline_keyboard": [[b("📄 Cartão", f"pc:{digitos}")]]})
+
+
+def responsaveis_possiveis():
+    """Quem pode ser responsável: o administrador, os usuários ativos do robô e nomes já usados."""
+    nomes = [ADMIN_CONTATO["nome"]]
+    for u in ler_usuarios()["usuarios"].values():
+        if u.get("nome") and u.get("nivel") in NIVEIS:
+            nomes.append(u["nome"])
+    for g in modulo_resumo().ler_gestao().values():
+        if g.get("responsavel"):
+            nomes.append(g["responsavel"])
+    return sorted(set(nomes), key=normalizar_txt)
+
+
+def menu_gestao(digitos, msg_id, topo=""):
+    r = modulo_resumo()
+    pasta, reg, a, _ = r.carregar(digitos)
+    if not pasta:
+        enviar("Processo não encontrado na coleta.")
+        return
+    gs = r.gestao_de(digitos, reg, a)
+    texto_msg = ((topo + "\n\n") if topo else "") + (
+        f"🗂️ <b>Controle interno · {h_(r.formatar_numero(digitos))}</b>\n{r.linha_gestao(gs)}\n\n"
+        "Escolha a nova etapa ou o responsável. Não muda nada no SEI.")
+    bts = [b(("✔️ " if k == gs["etapa"] and not gs["auto"] else "") + rot, f"ge:{digitos}:{k}") for k, rot in r.ETAPAS.items()]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
+    teclado += [[b("👤 Responsável", f"gr:{digitos}"), b("📜 Histórico", f"gh:{digitos}")],
+                [b("📝 Observação na última mudança", f"gob:{digitos}")] if gs["historico"] else [],
+                [b("📄 Cartão", f"pc:{digitos}")]]
+    teclado = {"inline_keyboard": [l for l in teclado if l]}
+    editar(msg_id, texto_msg, botoes=teclado) if msg_id else enviar(texto_msg, html=True, botoes=teclado)
+
+
+def tratar_botao_gestao(acao, resto, msg_id):
+    r = modulo_resumo()
+    digitos, _, arg = resto.partition(":")
+    if not digitos.isdigit():
+        return
+    if acao == "gs":
+        menu_gestao(digitos, None)
+    elif acao == "ge" and arg in r.ETAPAS:
+        mudou = alterar_gestao(digitos, "etapa", arg)
+        menu_gestao(digitos, msg_id, f"✅ Etapa: {r.ETAPAS[arg]}" if mudou else "Já estava nessa etapa.")
+    elif acao == "gr":
+        nomes = responsaveis_possiveis()
+        bts = [b(n, f"gu:{digitos}:{i}") for i, n in enumerate(nomes)]
+        tec = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("⌨️ Outro nome", f"gu:{digitos}:x")],
+                                                               [b("⬅️ Voltar", f"gs:{digitos}")]]
+        editar(msg_id, f"👤 <b>Responsável por {h_(r.formatar_numero(digitos))}</b>\nQuem fica com o processo? "
+                       "A troca fica no histórico (não há opção de deixar sem responsável).", botoes={"inline_keyboard": tec})
+    elif acao == "gu":
+        if arg == "x":
+            ESPERAS[chat_atual()] = {"acao": "resp_gestao", "extra": digitos, "ate": time.time() + 600}
+            enviar("⌨️ Mande o <b>nome</b> do responsável:", html=True, botoes=teclado("Ex.: Bruno Araújo"))
+            return
+        nomes = responsaveis_possiveis()
+        if arg.isdigit() and int(arg) < len(nomes):
+            mudou = alterar_gestao(digitos, "responsavel", nomes[int(arg)])
+            menu_gestao(digitos, msg_id, f"✅ Responsável: {nomes[int(arg)]}" if mudou else "Já era o responsável.")
+    elif acao == "gh":
+        hist = r.ler_gestao().get(digitos, {}).get("historico", [])
+        linhas = [f"📜 <b>Histórico interno · {h_(r.formatar_numero(digitos))}</b>"]
+        for x in reversed(hist[-20:]):
+            de, para = (r.ETAPAS.get(x["de"], x["de"] or "—"), r.ETAPAS.get(x["para"], x["para"])) if x["campo"] == "etapa" \
+                else (x["de"] or "—", x["para"])
+            linhas.append(f"• {x['em'][8:10]}/{x['em'][5:7]} {x['em'][11:16]} · {h_(x['por'])}: "
+                          f"{'etapa' if x['campo'] == 'etapa' else 'responsável'} {h_(de)} → <b>{h_(para)}</b>"
+                          + (f"\n   <i>{h_(x['obs'])}</i>" if x.get("obs") else ""))
+        enviar("\n".join(linhas) if hist else "Sem mudanças registradas ainda.", html=True,
+               botoes={"inline_keyboard": [[b("⬅️ Etapa e responsável", f"gs:{digitos}")]]})
+    elif acao == "gob":
+        ESPERAS[chat_atual()] = {"acao": "obs_gestao", "extra": digitos, "ate": time.time() + 600}
+        enviar("📝 Mande a observação (ex.: \"minuta concluída\", \"aguardando retorno da GERAAM\"):",
+               botoes=teclado("Digite aqui"))
+
+
+def cmd_gargalos():
+    try:
+        texto_msg, etapas, carga = modulo_resumo().gargalos()
+    except Exception as e:
+        enviar(f"Não consegui montar os gargalos: {e}")
+        return
+    bts = [b(f"{rot} ({n})", f"cx:1:@et_{k}") for k, rot, n in etapas]
+    bts += [b(f"👤 {n} ({q})", "cx:1:" + codificar_filtro(f"@resp={n.replace(' ', '_')}")) for n, q in carga]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("🧭 Painel", "go:painel"), b("🗓️ Reunião", "go:reuniao")]]
+    enviar(texto_msg, html=True, botoes=_filtrar(teclado))
+
+
+def ler_reuniao():
+    try:
+        return datetime.fromisoformat(json.loads(ARQ_REUNIAO.read_text(encoding="utf-8"))["ultima"])
+    except Exception:
+        return None
+
+
+def gravar_reuniao(quando):
+    ARQ_REUNIAO.write_text(json.dumps({"ultima": quando.isoformat(timespec="seconds")}), encoding="utf-8")
+
+
+def cmd_reuniao():
+    desde = ler_reuniao() or datetime.now() - timedelta(days=7)
+    try:
+        texto_msg = modulo_resumo().reuniao(desde=desde)
+    except Exception as e:
+        enviar(f"Não consegui montar a pauta: {e}")
+        return
+    for parte in modulo_resumo().partir(texto_msg, 3800):
+        enviar(parte, html=True)
+    enviar("Ao fim da reunião, encerre para a próxima pauta mostrar só o que mudou depois dela.",
+           botoes=_filtrar([[b("✅ Encerrar reunião", "rn:fim")], [b("🧭 Painel", "go:painel"), b("📊 Gargalos", "go:gargalos")]]))
+
+
+def cmd_auditoria(texto):
+    """/auditoria <processo ou nome>: as últimas ações registradas que citam o termo."""
+    termo = texto.split(maxsplit=1)[1].strip() if len(texto.split()) > 1 else ""
+    if not termo:
+        enviar("Diga o que procurar: /auditoria 25.18.000003980-3 ou /auditoria Bruno")
+        return
+    digitos = re.sub(r"\D", "", termo)
+    alvo = normalizar_txt(termo)
+    achadas = []
+    try:
+        for linha in ARQ_ATIVIDADE.read_text(encoding="utf-8").splitlines():
+            try:
+                x = json.loads(linha)
+            except ValueError:
+                continue
+            texto_x = f"{x.get('nome', '')} {x.get('acao', '')} {x.get('detalhe', '')}"
+            if alvo in normalizar_txt(texto_x) or (len(digitos) >= 13 and digitos in re.sub(r"\D", "", texto_x)):
+                achadas.append(x)
+    except FileNotFoundError:
+        pass
+    if not achadas:
+        enviar(f"Nada registrado com “{termo}”.")
+        return
+    linhas = [f"🧾 <b>Auditoria · {h_(termo)}</b> · {len(achadas)} registro(s), os 25 mais recentes"]
+    for x in reversed(achadas[-25:]):
+        linhas.append(f"• {x['t'][8:10]}/{x['t'][5:7]} {x['t'][11:16]} · {h_(x.get('nome', ''))} · {h_(x.get('acao', ''))}: "
+                      f"{h_(str(x.get('detalhe', ''))[:120])}")
+    for parte in modulo_resumo().partir("\n".join(linhas), 3800):
+        enviar(parte, html=True)
 
 
 def cmd_buscar(texto):
@@ -502,6 +767,7 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
                       f"rr:{digitos}" if tem_revisao else f"rv:{digitos}")])
     if tem_analise:
         teclado.append([b("🧮 Conferir cálculos", f"cc:{digitos}")])
+    teclado.append([b("🗂️ Etapa e responsável", f"gs:{digitos}"), b("📅 Prazo", f"pz:{digitos}")])
     teclado.append([b("📤 Preparar envio", f"pe:{digitos}")])
     teclado.append([b("📐 Só a peça (sem revisar pendências)", f"pp:{digitos}")])
     if nivel_de(chat_atual()) == "admin":
@@ -3011,16 +3277,16 @@ except Exception:
 SO_COMPLETO = {"/analisar", "/minutas"}         # nome antigo: o que o observador não faz
 SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
             "/acompanhar", "/desacompanhar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
-            "/novo", "/relatorio", "/afastamento", "/finalizar", "/liberar", "/melhorias"}
+            "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias"}
 BOTOES_COMPLETO = ("anl:", "var:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
-                   "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "dmr:")
+                   "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "dmr:")
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
 BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ur:", "um:", "un:", "ux:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc",
-                "ac:", "ask:acompanhar", "ask:desacompanhar", "np:", "pnm:", "rz:", "rq:", "dmp:", "ks:", "cx:",
+                "ac:", "ask:acompanhar", "ask:desacompanhar", "rn:", "np:", "pnm:", "rz:", "rq:", "dmp:", "ks:", "cx:",
                 "rs:")                          # 2026-10-24.8: ✍️ Responder automático
 NOMES = {}                                     # primeiro nome de cada chat (do Telegram)
 ARQ_ATIVIDADE = arquivo_privado("atividade.jsonl")
@@ -3045,11 +3311,13 @@ def ler_usuarios():
 
 
 def gravar_usuarios(d):
-    ARQ_USUARIOS.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp = ARQ_USUARIOS.with_name(f".usuarios-{uuid.uuid4().hex}.tmp")  # nome único: threads simultâneas
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
     try:
-        ARQ_USUARIOS.chmod(0o600)
+        tmp.chmod(0o600)
     except Exception:
         pass
+    tmp.replace(ARQ_USUARIOS)
 
 
 def nivel_de(chat):
@@ -4164,6 +4432,14 @@ def tratar(msg):
         cmd_processo(texto)
     elif comando == "/caixa":
         cmd_caixa(texto)
+    elif comando == "/painel":
+        cmd_painel()
+    elif comando == "/gargalos":
+        cmd_gargalos()
+    elif comando == "/reuniao":
+        cmd_reuniao()
+    elif comando == "/auditoria":
+        cmd_auditoria(texto)
     elif comando == "/buscar":
         cmd_buscar(texto)
     elif comando == "/palavras":
@@ -4288,6 +4564,16 @@ def tratar_botao(cq):
         return
     if acao == "apv":                            # ✅/❌ pedido de análise de um usuário (administrador)
         decidir_aprovacao(resto, msg_id)
+        return
+    if acao == "pz" and resto.isdigit():         # 📅 prazo do processo
+        pedir_prazo(resto)
+        return
+    if acao in ("gs", "ge", "gr", "gu", "gh", "gob"):   # 🗂️ etapa interna e responsável
+        tratar_botao_gestao(acao, resto, msg_id)
+        return
+    if acao == "rn" and resto == "fim":          # 🗓️ encerrar a reunião: as mudanças passam a contar daqui
+        gravar_reuniao(datetime.now())
+        editar(msg_id, "✅ Reunião encerrada. A próxima pauta mostra as mudanças a partir de agora.")
         return
     if acao in ("ua", "ur", "um", "un", "ux", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
         tratar_botao_admin(acao, resto, msg_id)
@@ -4498,7 +4784,7 @@ def tratar_botao(cq):
                     enviar("🔐 Entrando no SEI…")
                     em_thread(entrar_no_sei)
                 return
-            comando = {"caixa": "/caixa", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
+            comando = {"caixa": "/caixa", "painel": "/painel", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
                        "palavras": "/palavras", "parar": "/parar", "desempenho": "/desempenho",
                        "minutas": "/minutas"}.get(resto)
             if comando:
@@ -6529,6 +6815,13 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
         if not msgs:
             enviar(f"⚠️ Não consegui montar o relatório diário: {h_(erro)[:800]}", html=True, chat=CHAT_ID)
             return False
+        try:
+            alerta = modulo_resumo().alerta_prazos()
+        except Exception as e:
+            alerta = ""
+            evento("erro", onde="alerta_prazos", erro=repr(e)[:300])
+        if alerta:
+            msgs = list(msgs) + [alerta]
         enviados = 0
         for ch in chats:
             ok = all(enviar(m, html=True, chat=ch) for m in msgs)
@@ -7727,6 +8020,9 @@ def rotina_continuar(pular_saidas=False):
         evento("rotina", etapa="minuciosas")
         minuc, total = aprofundar_ate_o_fim(painel)
         painel.concluir(f"{minuc} análise(s) profunda(s) feitas; {max(total - minuc, 0)} na fila para as próximas noites.")
+    except Exception as e:
+        evento("erro", onde="rotina_continuar", erro=repr(e)[:300])  # o return do finally abaixo pode descartá-la
+        raise
     finally:
         if ROTINA.pop("completa_agora", False) and ROTINA.get("em_curso") and not KILL["ativo"]:
             evento("rotina", etapa="completa_meia_noite", profundas=minuc)
@@ -9809,9 +10105,13 @@ def baixar_anexo(nid, file_id, nome, dica=""):
     try:
         caminho = api("getFile", {"file_id": file_id}, timeout=30)["result"]["file_path"]
         with urllib.request.urlopen(f"https://api.telegram.org/file/bot{TOKEN}/{caminho}", timeout=300) as r:
-            dados = r.read()
+            dados = r.read(LIMITE_TELEGRAM_MB * 1048576 + 1)
+            if len(dados) > LIMITE_TELEGRAM_MB * 1048576:
+                raise ValueError(f"passou de {LIMITE_TELEGRAM_MB} MB")
+            if r.length:                       # read(n) não acusa download cortado; read() acusava
+                raise ValueError("download incompleto")
     except Exception as e:
-        enviar(f"⚠️ Não consegui baixar {nome} do Telegram ({e}). Mande de novo.")
+        enviar(f"⚠️ Não consegui baixar {nome} do Telegram ({str(e).replace(TOKEN, '***')}). Mande de novo.")
         return
     with NOVO_TRAVA:
         n = ler_novo(nid)
@@ -11755,10 +12055,12 @@ MENUS = {
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
               "📋 <b>Novidades</b> · o que entrou, mudou ou saiu na última varredura\n"
+              "🧭 <b>Painel de pendências</b> · prazos, assinaturas, sem análise, parados\n"
               "🆕 <b>Novos processos</b> · só os novos e recém-chegados\n"
               "📌 <b>Acompanhamento</b> · os seus processos e as palavras monitoradas\n"
               "📊 <b>Desempenho e planilha</b> · movimentação no SEI e o Excel da caixa",
               [[b("📥 Ver a caixa", "go:caixa"), b("📋 Novidades", "go:novidades")],
+               [b("🧭 Painel de pendências", "go:painel")],
                [b("🆕 Novos processos", "cx:1:@novos"), b("📌 Acompanhamento", "aj:acompanhar")],
                [b("📊 Desempenho e planilha", "aj:desempenho")],
                [b("🏠 Início", "aj:inicio")]]),
@@ -11978,6 +12280,18 @@ def responder_pergunta(texto):
         return True
     if acao == "pergunta":
         em_thread(responder_ja_sei, texto)
+        return True
+    if acao == "prazo":
+        gravar_prazo(extra, texto)
+        return True
+    if acao == "resp_gestao":
+        nome = re.sub(r"\s+", " ", texto).strip()[:60]
+        if nome:
+            alterar_gestao(extra, "responsavel", nome)
+            menu_gestao(extra, None, f"✅ Responsável: {nome}")
+        return True
+    if acao == "obs_gestao":
+        anotar_obs_gestao(extra, texto)
         return True
     if acao == "texto_minuta":
         m = ler_minuta(extra)
@@ -12478,7 +12792,8 @@ def texto_livre(texto, nome=""):
     em_thread(responder_ja_sei, texto)             # qualquer outra mensagem é uma pergunta ao Já SEI!
 
 
-MENU = [("caixa", "Painel e lista da caixa"), ("buscar", "Buscar palavras nos processos: /buscar <palavras>"),
+MENU = [("caixa", "Painel e lista da caixa"), ("painel", "Pendências: prazos, assinatura, sem análise"),
+        ("gargalos", "Etapas, tempo parado e carga por responsável"), ("reuniao", "Pauta para a reunião da unidade"), ("buscar", "Buscar palavras nos processos: /buscar <palavras>"),
         ("processo", "Cartão de um processo: /processo <número>"),
         ("dom", "Diário Oficial: pesquisa e leitura completa da edição"),
         ("conferencia", "Relatório técnico (PDF) da conferência de um projeto: /conferencia <número>"),

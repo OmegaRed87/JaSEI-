@@ -162,7 +162,9 @@ def baixar_pdf(endereco, timeout=90):
     try:
         req = urllib.request.Request(endereco, headers={"User-Agent": "Mozilla/5.0 (Já SEI!)"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            dados = r.read()
+            dados = r.read(60 * 2**20 + 1)  # teto: o maior DOM visto tinha 18 MB
+            if len(dados) > 60 * 2**20 or r.length:   # grande demais ou cortado no meio
+                return None
     except Exception:
         return None
     return dados if dados[:4] == b"%PDF" else None
@@ -269,7 +271,7 @@ def extrair(dados):
         try:
             import pymupdf as fitz
         except ImportError:
-            import fitz
+            import pymupdf as fitz
         pdf = fitz.open(stream=dados, filetype="pdf")
         paginas, sem_texto, ocr = [], [], _ocr_disponivel()
         for i, pg in enumerate(pdf, 1):

@@ -87,7 +87,7 @@ try:
     import pymupdf as fitz           # PyMuPDF: texto melhor de desenhos e imagens das páginas
 except ImportError:
     try:
-        import fitz
+        import pymupdf as fitz
     except ImportError:
         fitz = None
 try:
