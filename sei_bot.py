@@ -115,6 +115,18 @@ def arquivo_privado(nome, nome_antigo=None):
     return novo
 
 
+def _gravar_json_atomico(caminho, dados, modo=0o600):
+    caminho = Path(caminho)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    temporario = caminho.with_name(f".{caminho.name}-{uuid.uuid4().hex}.tmp")
+    try:
+        temporario.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+        temporario.chmod(modo)
+        os.replace(temporario, caminho)
+    finally:
+        temporario.unlink(missing_ok=True)
+
+
 CONFIG = arquivo_privado("telegram.json", ".telegram.json")
 try:
     VERSAO = (BASE / "VERSAO.txt").read_text(encoding="utf-8").strip()
@@ -588,7 +600,7 @@ def ler_reuniao():
 
 
 def gravar_reuniao(quando):
-    ARQ_REUNIAO.write_text(json.dumps({"ultima": quando.isoformat(timespec="seconds")}), encoding="utf-8")
+    _gravar_json_atomico(ARQ_REUNIAO, {"ultima": quando.isoformat(timespec="seconds")})
 
 
 def cmd_reuniao():
@@ -3251,8 +3263,7 @@ class Pedidos(dict):
     """Dicionário de pedidos que se grava sozinho a cada mudança."""
     def gravar(self):
         try:
-            ARQ_PEDIDOS.write_text(json.dumps({str(k): v for k, v in self.items()}, ensure_ascii=False), encoding="utf-8")
-            ARQ_PEDIDOS.chmod(0o600)
+            _gravar_json_atomico(ARQ_PEDIDOS, {str(k): v for k, v in self.items()}, modo=0o600)
         except Exception:
             pass
 
@@ -3286,7 +3297,7 @@ BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:"
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc",
-                "ac:", "ask:acompanhar", "ask:desacompanhar", "rn:", "np:", "pnm:", "rz:", "rq:", "dmp:", "ks:", "cx:",
+                "ac:", "ask:acompanhar", "ask:desacompanhar", "rn:", "np:", "pnm:", "rz:", "rq:", "dmp:", "ks:",
                 "rs:")                          # 2026-10-24.8: ✍️ Responder automático
 NOMES = {}                                     # primeiro nome de cada chat (do Telegram)
 ARQ_ATIVIDADE = arquivo_privado("atividade.jsonl")
@@ -4476,6 +4487,7 @@ def tratar(msg):
 # 2026-10-30.1: pedidos de análise de quem não é o administrador chegam a ele para aprovar ou recusar.
 PEDEM_APROVACAO = ("anl", "am", "ao", "da", "rv", "ar")
 ARQ_APROVACOES = BASE / "estado" / "_aprovacoes.json"
+APROVACOES_TRAVA = threading.Lock()
 
 
 def ler_aprovacoes():
@@ -4486,12 +4498,13 @@ def ler_aprovacoes():
 
 
 def pedir_aprovacao(chat, botao="", texto=""):
-    pend = ler_aprovacoes()
     pid = uuid.uuid4().hex[:8]
     o_que = descrever_acao(botao) if botao else texto
-    pend[pid] = {"chat": chat, "botao": botao, "texto": texto, "o_que": o_que,
-                 "em": datetime.now().isoformat(timespec="minutes")}
-    ARQ_APROVACOES.write_text(json.dumps(pend, ensure_ascii=False), encoding="utf-8")
+    with APROVACOES_TRAVA:
+        pend = ler_aprovacoes()
+        pend[pid] = {"chat": chat, "botao": botao, "texto": texto, "o_que": o_que,
+                     "em": datetime.now().isoformat(timespec="minutes")}
+        _gravar_json_atomico(ARQ_APROVACOES, pend)
     evento("aprovacao", etapa="pedido", id=pid, chat=chat, o_que=o_que[:150])
     u = ler_usuarios()["usuarios"].get(str(chat)) or {}
     enviar(f"🙋 <b>Pedido de análise</b>\n👤 {h_(nome_de(chat))} · {NIVEIS.get(u.get('nivel'), '')}"
@@ -4504,9 +4517,10 @@ def pedir_aprovacao(chat, botao="", texto=""):
 
 def decidir_aprovacao(resto, msg_id):
     decisao, _, pid = resto.partition(":")
-    pend = ler_aprovacoes()
-    p = pend.pop(pid, None)
-    ARQ_APROVACOES.write_text(json.dumps(pend, ensure_ascii=False), encoding="utf-8")
+    with APROVACOES_TRAVA:
+        pend = ler_aprovacoes()
+        p = pend.pop(pid, None)
+        _gravar_json_atomico(ARQ_APROVACOES, pend)
     if not p:
         editar(msg_id, "Esse pedido já foi decidido.", botoes=None)
         return
@@ -9782,6 +9796,8 @@ PASTA_MODELOS = BASE / "modelos"
 LIMITE_TELEGRAM_MB = 20                         # o Telegram não entrega ao robô arquivos maiores que isto
 NOVO_ATIVO = {}                                 # chat -> processo novo que está recebendo arquivos
 NOVO_TRAVA = threading.Lock()
+DOWNLOADS_PENDENTES = {}
+DOWNLOADS_TRAVA = threading.Lock()
 ETAPAS_ABERTAS = ("destino", "numero_destino", "dados", "arquivos", "conferencia", "falhou")
 ETAPAS_RECEBENDO = ("destino", "numero_destino", "dados", "arquivos")   # arquivos mandados agora entram neste
 ARQ_TIPOS_PROCESSO = BASE / "estado" / "_tipos_processo.json"         # lista lida do SEI (sei_preparar.py tipos)
@@ -10098,31 +10114,41 @@ def receber_arquivo(msg):
                f"de {LIMITE_TELEGRAM_MB} MB. Copie-o no aparelho do robô para <code>{esc(str(pasta).replace(str(Path.home()), '~'))}"
                "</code>; ele entra quando você tocar em ✅ Terminei.", html=True)
         return
+    with DOWNLOADS_TRAVA:
+        DOWNLOADS_PENDENTES.setdefault(nid, set()).add(d["file_id"])
     em_thread(baixar_anexo, nid, d["file_id"], nome, (msg.get("caption") or "").strip())
 
 
 def baixar_anexo(nid, file_id, nome, dica=""):
     try:
-        caminho = api("getFile", {"file_id": file_id}, timeout=30)["result"]["file_path"]
-        with urllib.request.urlopen(f"https://api.telegram.org/file/bot{TOKEN}/{caminho}", timeout=300) as r:
-            dados = r.read(LIMITE_TELEGRAM_MB * 1048576 + 1)
-            if len(dados) > LIMITE_TELEGRAM_MB * 1048576:
-                raise ValueError(f"passou de {LIMITE_TELEGRAM_MB} MB")
-            if r.length:                       # read(n) não acusa download cortado; read() acusava
-                raise ValueError("download incompleto")
-    except Exception as e:
-        enviar(f"⚠️ Não consegui baixar {nome} do Telegram ({str(e).replace(TOKEN, '***')}). Mande de novo.")
-        return
-    with NOVO_TRAVA:
-        n = ler_novo(nid)
-        if not n:
+        try:
+            caminho = api("getFile", {"file_id": file_id}, timeout=30)["result"]["file_path"]
+            with urllib.request.urlopen(f"https://api.telegram.org/file/bot{TOKEN}/{caminho}", timeout=300) as r:
+                dados = r.read(LIMITE_TELEGRAM_MB * 1048576 + 1)
+                if len(dados) > LIMITE_TELEGRAM_MB * 1048576:
+                    raise ValueError(f"passou de {LIMITE_TELEGRAM_MB} MB")
+                if r.length:                       # read(n) não acusa download cortado; read() acusava
+                    raise ValueError("download incompleto")
+        except Exception as e:
+            enviar(f"⚠️ Não consegui baixar {nome} do Telegram ({str(e).replace(TOKEN, '***')}). Mande de novo.")
             return
-        alvo = nome_livre(PASTA_NOVOS / nid / "arquivos", nome)
-        alvo.write_bytes(dados)
-        n["arquivos"].append({"arquivo": alvo.name, "caminho": str(alvo), "tamanho": len(dados),
-                              **({"dica": dica[:200]} if dica else {})})
-        gravar_novo(n)
-    atualizar_lista_novo(nid)
+        with NOVO_TRAVA:
+            n = ler_novo(nid)
+            if not n:
+                return
+            alvo = nome_livre(PASTA_NOVOS / nid / "arquivos", nome)
+            alvo.write_bytes(dados)
+            n["arquivos"].append({"arquivo": alvo.name, "caminho": str(alvo), "tamanho": len(dados),
+                                  **({"dica": dica[:200]} if dica else {})})
+            gravar_novo(n)
+        atualizar_lista_novo(nid)
+    finally:
+        with DOWNLOADS_TRAVA:
+            pendentes = DOWNLOADS_PENDENTES.get(nid)
+            if pendentes:
+                pendentes.discard(file_id)
+                if not pendentes:
+                    DOWNLOADS_PENDENTES.pop(nid, None)
 
 
 def sincronizar_pasta(n):
@@ -10161,12 +10187,22 @@ def classificacao_padrao(n):
 
 
 def novo_terminei(nid, msg_id=None):
+    with DOWNLOADS_TRAVA:
+        pendentes = len(DOWNLOADS_PENDENTES.get(nid, ()))
+    if pendentes:
+        enviar(f"⏳ Aguarde: ainda estou baixando {pendentes} arquivo(s). Toque em Terminei novamente quando acabar.")
+        return
     with NOVO_TRAVA:
         n = ler_novo(nid)
         if not n:
             return
         n = sincronizar_pasta(n)
         gravar_novo(n)
+    with DOWNLOADS_TRAVA:
+        pendentes = len(DOWNLOADS_PENDENTES.get(nid, ()))
+    if pendentes:
+        enviar(f"⏳ Aguarde: ainda estou baixando {pendentes} arquivo(s). Toque em Terminei novamente quando acabar.")
+        return
     if not n["arquivos"]:
         enviar("Ainda não recebi nenhum arquivo. Mande os arquivos e toque em ✅ Terminei.")
         return
