@@ -115,14 +115,16 @@ def arquivo_privado(nome, nome_antigo=None):
     return novo
 
 
-def _gravar_json_atomico(caminho, dados, modo=None):
+def _gravar_json_atomico(caminho, dados, modo=0o600):
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     temporario = caminho.with_name(f".{caminho.name}-{uuid.uuid4().hex}.tmp")
-    temporario.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
-    if modo is not None:
+    try:
+        temporario.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
         temporario.chmod(modo)
-    os.replace(temporario, caminho)
+        os.replace(temporario, caminho)
+    finally:
+        temporario.unlink(missing_ok=True)
 
 
 CONFIG = arquivo_privado("telegram.json", ".telegram.json")
@@ -10119,17 +10121,17 @@ def receber_arquivo(msg):
 
 def baixar_anexo(nid, file_id, nome, dica=""):
     try:
-        caminho = api("getFile", {"file_id": file_id}, timeout=30)["result"]["file_path"]
-        with urllib.request.urlopen(f"https://api.telegram.org/file/bot{TOKEN}/{caminho}", timeout=300) as r:
-            dados = r.read(LIMITE_TELEGRAM_MB * 1048576 + 1)
-            if len(dados) > LIMITE_TELEGRAM_MB * 1048576:
-                raise ValueError(f"passou de {LIMITE_TELEGRAM_MB} MB")
-            if r.length:                       # read(n) não acusa download cortado; read() acusava
-                raise ValueError("download incompleto")
-    except Exception as e:
-        enviar(f"⚠️ Não consegui baixar {nome} do Telegram ({str(e).replace(TOKEN, '***')}). Mande de novo.")
-        return
-    try:
+        try:
+            caminho = api("getFile", {"file_id": file_id}, timeout=30)["result"]["file_path"]
+            with urllib.request.urlopen(f"https://api.telegram.org/file/bot{TOKEN}/{caminho}", timeout=300) as r:
+                dados = r.read(LIMITE_TELEGRAM_MB * 1048576 + 1)
+                if len(dados) > LIMITE_TELEGRAM_MB * 1048576:
+                    raise ValueError(f"passou de {LIMITE_TELEGRAM_MB} MB")
+                if r.length:                       # read(n) não acusa download cortado; read() acusava
+                    raise ValueError("download incompleto")
+        except Exception as e:
+            enviar(f"⚠️ Não consegui baixar {nome} do Telegram ({str(e).replace(TOKEN, '***')}). Mande de novo.")
+            return
         with NOVO_TRAVA:
             n = ler_novo(nid)
             if not n:
@@ -10196,6 +10198,11 @@ def novo_terminei(nid, msg_id=None):
             return
         n = sincronizar_pasta(n)
         gravar_novo(n)
+    with DOWNLOADS_TRAVA:
+        pendentes = len(DOWNLOADS_PENDENTES.get(nid, ()))
+    if pendentes:
+        enviar(f"⏳ Aguarde: ainda estou baixando {pendentes} arquivo(s). Toque em Terminei novamente quando acabar.")
+        return
     if not n["arquivos"]:
         enviar("Ainda não recebi nenhum arquivo. Mande os arquivos e toque em ✅ Terminei.")
         return

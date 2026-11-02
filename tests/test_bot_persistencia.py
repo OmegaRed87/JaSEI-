@@ -39,6 +39,20 @@ class BotPersistenciaTests(unittest.TestCase):
                 sei_bot.gravar_reuniao(sei_bot.datetime.now())
         writer.assert_called_once()
 
+    def test_atomic_json_write_removes_temporary_file_after_replace_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "state.json"
+            with patch("sei_bot.os.replace", side_effect=OSError("disk")):
+                with self.assertRaises(OSError):
+                    sei_bot._gravar_json_atomico(path, {"new": True})
+            self.assertEqual(list(path.parent.glob(f".{path.name}-*.tmp")), [])
+
+    def test_atomic_json_write_uses_private_mode_by_default(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "state.json"
+            sei_bot._gravar_json_atomico(path, {"private": True})
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
 
 if __name__ == "__main__":
     unittest.main()
