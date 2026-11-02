@@ -400,16 +400,29 @@ def frase_resumo(d):
     frases = [mov]
     if sa:
         rs = d["respostas"]
-        cert, ress, prob = S.corretas(rs), rs.get("ressalvas", 0), rs.get("incorreta", 0)
-        pend = sa - cert - prob
+        ress, prob = rs.get("ressalvas", 0), rs.get("incorreta", 0)
+        plenamente = rs.get("correta", 0)
+        pend = sa - plenamente - ress - prob
         partes = []
-        if cert:
-            partes.append(f"{cert} {'correta' if cert == 1 else 'corretas'}" + (f" ({ress} com ressalva)" if ress else ""))
+        if plenamente:
+            partes.append(f"{plenamente} plenamente correta{'s' if plenamente != 1 else ''}")
+        if ress:
+            partes.append(f"{ress} correta{'s' if ress != 1 else ''}, com ressalva")
         if prob:
             partes.append(f"{prob} com problema")
         if pend > 0:
             partes.append(f"{pend} ainda sem conferência")
-        frases.append(f"Das {plural(sa, 'resposta enviada', 'respostas enviadas')}: " + ", ".join(partes) + ".")
+        if not partes:
+            partes.append(f"{sa} ainda sem conferência")
+        inferidas = sum(1 for x in d["saidas"] if x.get("fonte_saida") == "lista")
+        confirmadas = sa - inferidas
+        saida = (f"{confirmadas} saída{'s' if confirmadas != 1 else ''} confirmada{'s' if confirmadas != 1 else ''}"
+                 + (f" e {inferidas} inferida{'s' if inferidas != 1 else ''}" if inferidas else ""))
+        frases.append(f"Das {saida}: " + ", ".join(partes) + ".")
+    parcial = bool((d.get("aviso_coleta") or "").strip())
+    sem_responsavel = sum(1 for x in d["chegadas"] if not x.get("atribuido"))
+    situacao, alertas = S.situacao_gerencial(parcial=parcial, sem_responsavel=sem_responsavel)
+    frases.append(f"Situação da unidade: {situacao}." + (" " + "; ".join(alertas) + "." if alertas else ""))
     t = d["totais"]
     gente = len(gente_do_dia(d))
     feito = [plural(t[k], um, varios) for k, um, varios in (("gerados", "documento produzido", "documentos produzidos"),

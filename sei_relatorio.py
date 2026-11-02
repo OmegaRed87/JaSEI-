@@ -101,6 +101,37 @@ def taxa(a, b):
     return (a / b) if b else None
 
 
+def contexto_respostas(cont, total):
+    """Resume categorias de resposta com denominador; ressalva não é erro nem plena."""
+    plenamente = cont.get("correta", 0)
+    ressalvas = cont.get("ressalvas", 0)
+    partes = [f"{plenamente} plenamente correta{'s' if plenamente != 1 else ''} de {total} saídas"]
+    if ressalvas:
+        partes.append(f"{ressalvas} correta{'s' if ressalvas != 1 else ''} com ressalva")
+    if cont.get("incorreta", 0):
+        partes.append(f"{cont['incorreta']} com problema")
+    conferidas = plenamente + ressalvas + cont.get("incorreta", 0)
+    if total > conferidas:
+        partes.append(f"{total - conferidas} sem conferência")
+    return "; ".join(partes)
+
+
+def situacao_gerencial(*, parcial=False, sem_responsavel=0, antigos=0, prazo_urgente=0):
+    """Classifica a situação por sinais de carga e cobertura, nunca por pessoa."""
+    alertas = []
+    if parcial:
+        alertas.append("coleta parcial; os números podem mudar")
+    if sem_responsavel:
+        alertas.append(f"{sem_responsavel} sem responsável")
+    if antigos:
+        alertas.append(f"{antigos} processo{'s' if antigos != 1 else ''} antigo{'s' if antigos != 1 else ''}")
+    if prazo_urgente:
+        alertas.append(f"{prazo_urgente} prazo{'s' if prazo_urgente != 1 else ''} urgente{'s' if prazo_urgente != 1 else ''}")
+    sinais = bool(sem_responsavel or prazo_urgente)
+    critica = sem_responsavel >= 3 or prazo_urgente >= 2
+    return ("crítica" if critica else "atenção" if sinais or parcial or antigos else "estável"), alertas
+
+
 # ------------------------------------------------------------ leitura dos processos
 def serie_da_caixa():
     """Tamanho da caixa por dia de coleta (de cada _novidades.json)."""
@@ -711,6 +742,10 @@ def dados_da_semana(ini, fim):
         por_classe[k] = por_classe.get(k, 0) + 1
     d["por_classe"] = sorted(por_classe.items(), key=lambda kv: -kv[1])
     d["sem_atribuicao"] = sum(1 for v in caixa if not R.atribuido(v))
+    d["antigos_n"] = sum(1 for v in caixa if v.get("_dias", 0) > 30)
+    d["situacao"], d["alertas_gerenciais"] = situacao_gerencial(
+        parcial=d["atual"]["parcial"], sem_responsavel=d["sem_atribuicao"], antigos=d["antigos_n"]
+    )
     d["controle"] = [v for v in caixa if v.get("Classificação") == "Diligência de órgão de controle"]
     d["prontos"] = [v for v in caixa if situacao_gerest(v.get("Situação na GEREST")) == "pronto e assinado"]
     d["mais_antigos"] = sorted((v for v in caixa if v["_dias"] >= 0), key=lambda v: -v["_dias"])[:6]
@@ -1034,11 +1069,18 @@ def gerar_tex(d):
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
 \usepackage{booktabs,longtable,array,tikz,xcolor,graphicx,pgfplots}
 \pgfplotsset{compat=1.18}
-\definecolor{serie1}{HTML}{2A78D6}
-\definecolor{serie2}{HTML}{EB6834}
-\definecolor{mapaazul}{HTML}{2A78D6}
+% Cores institucionais do manual da marca Prefeitura de Goiânia.
+% A logomarca oficial não está disponível neste repositório; não é recriada nem substituída.
+\definecolor{institucionalverde}{HTML}{006B3F}
+\definecolor{institucionalamarelo}{HTML}{FFDD00}
+\colorlet{serie1}{institucionalverde}
+\colorlet{serie2}{institucionalamarelo}
+\colorlet{mapaazul}{institucionalverde}
 \setcounter{secnumdepth}{0}
 \setlength{\tabcolsep}{3pt}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
@@ -1055,7 +1097,9 @@ def gerar_tex(d):
     a(r"\maketitle")
 
     # ---------- Resumo executivo
-    frases = [rf"Na semana de {per}, a unidade recebeu \destaque{{{at['chegadas']}}} processos e deu saída em "
+    frases = [rf"Situação gerencial: \textbf{{{d.get('situacao', 'não classificada')}}}. "
+              + (rf"Alertas: {esc('; '.join(d.get('alertas_gerenciais', [])))}. " if d.get('alertas_gerenciais') else "")
+              + rf"Na semana de {per}, a unidade recebeu \destaque{{{at['chegadas']}}} processos e deu saída em "
               rf"\destaque{{{at['saidas']}}} (saldo {('+' if at['saldo'] > 0 else '')}{at['saldo']}); o estoque "
               rf"{'subiu' if (d['estoque_fim'] or 0) > (d['estoque_ini'] or 0) else 'caiu' if (d['estoque_fim'] or 0) < (d['estoque_ini'] or 0) else 'ficou'} "
               rf"de {num(d['estoque_ini'])} para \destaque{{{num(d['estoque_fim'])}}}."]
