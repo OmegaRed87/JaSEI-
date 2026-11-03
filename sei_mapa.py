@@ -52,7 +52,26 @@ UTM_N = re.compile(r"\bN\s*[=:]\s*(81\d[.\s]?\d{3}[.\s]?\d{0,1}(?:[.,]\d+)?)")
 
 
 def _f(txt):
+    """Grau decimal: aqui o separador é sempre decimal (-16,6869 ou -16.6869)."""
     return float(txt.replace(" ", "").replace(",", "."))
+
+
+def _f_utm(txt):
+    r"""Metros UTM como o levantamento escreve: "686.300,000", "686.300" ou "686300,00".
+
+    O ponto pode ser milhar, ao contrário do grau decimal, então não dá para reaproveitar
+    _f: trocar a vírgula por ponto em "686.300,000" produz "686.300.000", que o float()
+    recusa — e era isso que apagava o processo do mapa.
+    """
+    t = txt.replace(" ", "")
+    if "," in t:                                  # vírgula decimal: os pontos são milhar
+        return float(t.replace(".", "").replace(",", "."))
+    partes = t.split(".")
+    if len(partes) > 2:                           # 686.300.000 → milhar + decimal
+        return float("".join(partes[:-1]) + "." + partes[-1])
+    if len(partes) == 2 and len(partes[1]) == 3:  # 686.300 é milhar, não 686 vírgula 3
+        return float("".join(partes))
+    return float(t)
 
 
 def utm_para_geo(e, n, fuso=22, sul=True):
@@ -87,8 +106,8 @@ def coordenadas_do_texto(texto):
     for lat, lon in zip(lats, lons):
         if dentro(lat, lon):
             return lat, lon, "latitude/longitude no documento"
-    es = sorted(_f(x) for x in UTM_E.findall(texto))
-    ns = sorted(_f(x) for x in UTM_N.findall(texto))
+    es = sorted(_f_utm(x) for x in UTM_E.findall(texto))
+    ns = sorted(_f_utm(x) for x in UTM_N.findall(texto))
     if es and ns:
         lat, lon = utm_para_geo(es[len(es) // 2], ns[len(ns) // 2])
         if dentro(lat, lon):
