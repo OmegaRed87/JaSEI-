@@ -181,15 +181,14 @@ SEMANAL_LEMBRAR_H = 6           # pausado pelo limite semanal: repete o aviso ao
 RESET_SEMANAL = "sab 13:00"     # reinício do limite semanal (claude.ai → Configurações → Uso). Também por
                                 # /cota semana sab 13:00; vazio = o robô aprende quando o limite semanal bater.
                                 # Só vale de reserva: o valor lido no claude.ai (estado/_cota_claude.json) tem preferência.
-TETO_SEMANA_PASSO = 0.20        # teto do uso semanal por dia, contando do reinício. Os dias saem de dias_do_teto(),
-TETO_SEMANA_CARENCIA = 2        # que anda com o reinício: com sábado 13:00, terça 20%, quarta 40%, quinta 60%,
-                                # sexta 80% (sábado, domingo e segunda dividem os 20% iniciais).
-                                # Abaixo do teto as profundas de fundo rodam; no teto, esperam o dia seguinte.
+# Teto do uso semanal por HORAS que faltam para a virada (da mais distante para a mais próxima).
+# Medido assim, acompanha o reinício se o plano mudar de dia — em dias da semana, cada mudança
+# exigia reajuste. Com a virada no sábado 13:00: 20% até terça, 40% quarta, 60% quinta, 80% sexta.
+# Abaixo do teto as profundas de fundo rodam; no teto, esperam a faixa seguinte.
+TETO_SEMANA_HORAS = ((72, 0.20), (48, 0.40), (24, 0.60), (0, 0.80))
 # Reta final: sem teto e sem a regra da manhã, o fundo usa tudo o que sobrou da semana para zerar até a virada.
-RETA_FINAL_INICIO = "sab 00:00" # dia e hora fixos do início (última ocorrência antes do reinício).
-                                # Vazio = a rotina noturna da véspera, acompanhando o reinício.
-RETA_FINAL_MAX_H = 48           # trava: nunca começa mais do que isso antes do reinício. O dia fixo é independente
-                                # da virada; se ela mudar de dia, sem a trava a reta final abriria a semana sem teto.
+RETA_FINAL_H = 15               # quantas horas antes da virada ela começa. Medida da virada para trás, acompanha
+                                # o reinício se o plano mudar de dia (com sab 13:00: começa sexta às 22:00).
 PLANO_AUTO_MIN = 20             # lê o uso do plano sozinho em claude.ai → Configurações → Uso (pelo Chrome do SEI, aba
                                 # própria) a cada N min, com o Chrome livre. Precisa do claude.ai logado nesse Chrome. 0 = só /cota.
 PLANO_OCIOSO_MIN = 60           # sem uso do Claude pelo robô desde a última leitura, só relê o plano depois de N min
@@ -4969,26 +4968,14 @@ def proximo_reset_semanal(agora=None, c=None):
 
 
 def inicio_reta_final(reinicio):
-    """Início da reta final: a última ocorrência de RETA_FINAL_INICIO antes do reinício; vazio,
-    a rotina noturna da véspera (comportamento antigo, derivado do reinício).
+    """Início da reta final: RETA_FINAL_H horas antes do reinício semanal.
 
-    RETA_FINAL_MAX_H existe porque o dia fixo não acompanha o reinício: se a virada mudar de
-    dia — como mudou de sexta para sábado — o dia fixo pode cair muito antes, e a reta final
-    roda sem teto diário. A trava limita o quanto ela pode abrir.
+    Medida como distância da virada, ela a acompanha sozinha quando o plano muda de dia — o
+    que um dia fixo não faria: bastaria a virada mudar para o dia configurado cair depois
+    dela, e a reta final abriria a semana nova sem teto diário. O limite de 168 h impede que
+    uma configuração exagerada cubra mais que um ciclo.
     """
-    m = re.fullmatch(r"(seg|ter|qua|qui|sex|sab|dom)\w*\s+(\d{1,2})[:h](\d{2})",
-                     (RETA_FINAL_INICIO or "").strip().lower().replace("á", "a"))
-    if m:
-        dia, h, mi = DIAS_CURTOS.index(m.group(1)), int(m.group(2)), int(m.group(3))
-        ini = datetime.combine(reinicio.date() - timedelta(days=(reinicio.weekday() - dia) % 7),
-                               datetime.min.time()).replace(hour=h, minute=mi)
-        if ini >= reinicio:                      # mesmo dia, hora posterior: recua uma semana
-            ini -= timedelta(days=7)
-    else:
-        ini = datetime.combine(reinicio.date() - timedelta(days=1), _hm(ROTINA_HORA))
-        if ini >= reinicio:
-            ini = reinicio - timedelta(hours=24)
-    return max(ini, reinicio - timedelta(hours=RETA_FINAL_MAX_H))
+    return reinicio - timedelta(hours=min(max(RETA_FINAL_H, 0), 168))
 
 
 def na_reta_final(agora=None, c=None):
@@ -5258,30 +5245,27 @@ def fracao_tempo_semana(agora=None, c=None):
     return None if not ini else max(0.0, min(1.0, (agora - ini) / timedelta(days=7)))
 
 
-def dias_do_teto(c=None):
-    """Nomes dos dias em que o teto do uso semanal sobe, contados do reinício do plano.
-
-    Sai da mesma regra de teto_semana (passo por dia depois da carência), para o texto do
-    /cota não poder divergir do cálculo: antes a frase era fixa em "de segunda a quinta",
-    o que só valia enquanto o plano renovava na sexta.
-    """
-    r = proximo_reset_semanal(c=c)
-    if not r or TETO_SEMANA_PASSO <= 0:
-        return []
-    degraus = int(round(1 / TETO_SEMANA_PASSO)) - 1          # até o último antes de 100%
-    primeiro = r.weekday() + TETO_SEMANA_CARENCIA + 1        # o reinício e a carência ficam no piso
-    return [NOMES_DIAS[(primeiro + i) % 7] for i in range(degraus)]
+def faixas_do_teto():
+    """A tabela do teto, da faixa mais distante da virada para a mais próxima."""
+    return tuple(TETO_SEMANA_HORAS)
 
 
 def teto_semana(agora=None, c=None):
-    """Quanto do limite semanal pode estar usado até o fim de hoje (0 a 1), ou None sem reinício conhecido.
-    Conta os dias de calendário desde o reinício: TETO_SEMANA_PASSO por dia depois da carência."""
+    """Quanto do limite semanal pode estar usado agora (0 a 1), ou None sem reinício conhecido.
+
+    Medido pelas horas que faltam para a virada (TETO_SEMANA_HORAS), não por dia da semana:
+    assim a tabela acompanha o reinício quando o plano muda de dia, como mudou de sexta para
+    sábado. Antes, cada mudança da virada exigia reajuste e o texto do /cota ficou para trás.
+    """
     agora = agora or datetime.now()
-    ini = inicio_da_semana(agora, c)
-    if not ini:
+    r = proximo_reset_semanal(agora, c)
+    if not r:
         return None
-    dias = (agora.date() - ini.date()).days
-    return round(min(1.0, TETO_SEMANA_PASSO * max(1, dias - TETO_SEMANA_CARENCIA)), 4)
+    faltam = (r - agora).total_seconds() / 3600
+    for horas, teto in TETO_SEMANA_HORAS:
+        if faltam >= horas:
+            return round(min(1.0, teto), 4)
+    return 1.0
 
 
 def abaixo_do_teto(agora, c):
@@ -5484,12 +5468,11 @@ def linhas_cota(agora=None):
     linhas += ["", "⚖️ <b>Regra geral</b> · vale sempre, em qualquer horário",
                "• Limite do plano esgotado: nenhuma chamada até a renovação."]
     if controle_semanal(c):
-        dt = dias_do_teto(c)
-        faixa = (f"de {dt[0]} a {dt[-1]} ("
-                 + ", ".join(f"{TETO_SEMANA_PASSO * (i + 1):.0%}" for i in range(len(dt))) + ")") if dt else "a cada dia"
-        linhas.append(f"• Limite semanal previsto por dia: sobe {TETO_SEMANA_PASSO:.0%} por dia, {faixa}"
-                      "; vale para todo uso automático"
-                      + (f" · hoje: <b>{teto:.0%}</b>" if teto is not None and not reta else "") + ".")
+        # As faixas saem da mesma tabela que o teto aplica, para o texto não divergir do cálculo.
+        faixa = " · ".join(f"{t:.0%} a mais de {h} h" if h else f"{t:.0%} na última faixa"
+                           for h, t in faixas_do_teto())
+        linhas.append(f"• Limite semanal por horas até a renovação: {faixa}; vale para todo uso automático"
+                      + (f" · agora: <b>{teto:.0%}</b>" if teto is not None and not reta else "") + ".")
     else:
         linhas.append("• Sem limite semanal: o teto do dia, a reta final e a estimativa da semana estão desligados.")
     if r:
@@ -8575,7 +8558,7 @@ def gerar_log_estudo():
     for k in ("MANTER_SESSAO_MIN", "ENTRAR_SOZINHO", "ANALISE_ATIVA", "ANALISAR_APOS_VARREDURA", "LOTE_ANALISE",
               "TIMEOUT_ANALISE_MIN", "TIMEOUT_PROFUNDA_MIN", "ROTINA_ATIVA", "ROTINA_HORA", "ROTINA_FIM", "ROTINA_DIAS", "ROTINA_REVISOES_SAIDA",
               "ROTINA_ESPERA_LIMITE_MIN", "PROTEGER_COTA", "COTA_LIVRE_AS", "COTA_LIVRE_FRACAO", "JANELA_CLAUDE_H", "COTA_ABRIR_JANELA_AS",
-              "CLAUDE_MODELO", "CLAUDE_MODELO_PROFUNDA", "INTERNET_NA_PROFUNDA", "RESET_SEMANAL", "TETO_SEMANA_PASSO", "TETO_SEMANA_CARENCIA",
+              "CLAUDE_MODELO", "CLAUDE_MODELO_PROFUNDA", "INTERNET_NA_PROFUNDA", "RESET_SEMANAL", "TETO_SEMANA_HORAS", "RETA_FINAL_H",
               "VIRADA_MIN", "VIRADA_MAX", "VIRADA_SEM_MEDIDA", "FUNDO_DE_DIA",
               "ACOMP_ATIVO", "ACOMP_HORAS", "ACOMP_DIAS"):
         md.append(f"- {k} = {globals().get(k)!r}")
