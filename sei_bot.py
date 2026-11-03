@@ -234,9 +234,9 @@ MELHORIA_HORA = "13:15"         # logo depois do reinício semanal (sab 13:00), 
                                 # com a mudança para sábado passariam a rodar na véspera, com a semana esgotada.
 MELHORIA_ATE = "19:30"          # não começa depois disso (a rotina noturna vem às 20:00)
 MELHORIA_JANELA_NOVA_MIN = 15   # "início da nova janela": sem janela em curso, ou janela aberta há até N min
-MELHORIA_MODELO = ""            # vazio = diretrizes básicas do agente (CLAUDE_MODELO); preencha para forçar
-MELHORIA_ESFORCO = ""           # vazio = esforço padrão do agente. Era opus/max, que só cabia logo após o
-                                # reinício do plano; sem a sobreposição, a avaliação cabe na sobra da semana.
+MELHORIA_MODELO = "opus"        # vazio = diretrizes básicas do agente (CLAUDE_MODELO); preenchido, força o modelo
+MELHORIA_ESFORCO = "medium"     # era "max", que pesava demais: a avaliação roda logo após a virada da semana
+                                # (MELHORIA_DIA/MELHORIA_HORA colados ao RESET_SEMANAL), com a cota cheia.
 TIMEOUT_MELHORIA_MIN = 60
 ACOMP_HORAS = ("07:15", "13:00", "18:00")   # verificações automáticas (só avisa se houver andamento novo)
 ACOMP_DIAS = (0, 1, 2, 3, 4)                # segunda a sexta
