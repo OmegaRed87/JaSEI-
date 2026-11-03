@@ -28,7 +28,21 @@ sys.modules["sei_relatorio_periodo"] = sei_relatorio_periodo
 _spec.loader.exec_module(sei_relatorio_periodo)
 
 
+TEM_LATEX = all(shutil.which(p) for p in ("pdflatex", "pdfinfo", "pdftotext"))
+
+
 class RelatoriosGerenciaisTests(unittest.TestCase):
+    def compila_e_confere(self, tmp, nome, tex, marcador):
+        """Compila o .tex na pasta temporária e confere PDF, páginas e texto. Não grava no repositório."""
+        arq, pdf = Path(tmp) / f"{nome}.tex", Path(tmp) / f"{nome}.pdf"
+        arq.write_text(tex, encoding="utf-8")
+        r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", arq.name], cwd=tmp,
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(0, r.returncode, f"{nome}: {r.stdout[-2000:]}")
+        self.assertTrue(pdf.exists())
+        self.assertRegex(subprocess.check_output(["pdfinfo", str(pdf)], text=True), r"Pages:\s+[1-9]")
+        self.assertIn(marcador, subprocess.check_output(["pdftotext", str(pdf), "-"], text=True))
+
     def test_resumo_separa_respostas_com_ressalva_do_total_corretas(self):
         d = {
             "chegadas": [], "saidas": [{"fonte_saida": "historico"}] * 4,
@@ -104,10 +118,9 @@ class RelatoriosGerenciaisTests(unittest.TestCase):
         fonte = (BASE / "sei_relatorio.py").read_text()
         self.assertIn(r"\definecolor{institucionalverde}", fonte)
         self.assertIn(r"\definecolor{institucionalamarelo}", fonte)
-        self.assertNotIn(r"\\definecolor{serie1}{HTML}{2A78D6}", fonte)
+        self.assertNotIn(r"\definecolor{serie1}{HTML}{2A78D6}", fonte)
 
-    @unittest.skipUnless(shutil.which("pdflatex") and shutil.which("pdfinfo") and shutil.which("pdftotext"),
-                         "ferramentas LaTeX/PDF não instaladas")
+    @unittest.skipUnless(TEM_LATEX, "ferramentas LaTeX/PDF não instaladas")
     def test_modelos_periodico_e_semanal_compilam_com_dados_controlados(self):
         semanal = {
             "ini": date(2026, 1, 5), "fim": date(2026, 1, 11), "gerado": datetime(2026, 1, 12, 9),
@@ -151,18 +164,9 @@ class RelatoriosGerenciaisTests(unittest.TestCase):
                 ("mensal", sei_relatorio_periodo.gerar_tex(periodico_base), "Relatório mensal"),
                 ("anual", sei_relatorio_periodo.gerar_tex(anual), "Relatório anual"),
             ):
-                arq = Path(tmp) / f"{nome}.tex"
-                pdf = Path(tmp) / f"{nome}.pdf"
-                arq.write_text(tex, encoding="utf-8")
-                r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", arq.name], cwd=tmp,
-                                   capture_output=True, text=True, timeout=120)
-                self.assertEqual(0, r.returncode, f"{nome}: {r.stdout[-2000:]}")
-                self.assertTrue(pdf.exists())
-                info = subprocess.check_output(["pdfinfo", str(pdf)], text=True)
-                self.assertRegex(info, r"Pages:\s+[1-9]")
-                texto = subprocess.check_output(["pdftotext", str(pdf), "-"], text=True)
-                self.assertIn(marcador, texto)
+                self.compila_e_confere(tmp, nome, tex, marcador)
 
+    @unittest.skipUnless(TEM_LATEX, "ferramentas LaTeX/PDF não instaladas")
     def test_modelo_diario_compila_com_dados_controlados(self):
         d = {
             "ini_v": {"de": 100}, "fim_v": {"de": 101}, "chegadas": [], "saidas": [],
@@ -172,19 +176,8 @@ class RelatoriosGerenciaisTests(unittest.TestCase):
             "gerado": datetime(2026, 1, 3, 9), "fim": datetime(2026, 1, 2, 17),
             "ini": datetime(2026, 1, 2, 8),
         }
-        tex = sei_relatorio_diario.gerar_tex(d)
         with tempfile.TemporaryDirectory() as tmp:
-            arq = Path(tmp) / "diario.tex"
-            pdf = Path(tmp) / "diario.pdf"
-            arq.write_text(tex, encoding="utf-8")
-            r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", arq.name], cwd=tmp,
-                               capture_output=True, text=True, timeout=120)
-            self.assertEqual(0, r.returncode, r.stdout[-2000:])
-            self.assertTrue(pdf.exists())
-            info = subprocess.check_output(["pdfinfo", str(pdf)], text=True)
-            self.assertRegex(info, r"Pages:\s+[1-9]")
-            texto = subprocess.check_output(["pdftotext", str(pdf), "-"], text=True)
-            self.assertIn("Relatório diário", texto)
+            self.compila_e_confere(tmp, "diario", sei_relatorio_diario.gerar_tex(d), "Relatório diário")
 
 
 if __name__ == "__main__":
