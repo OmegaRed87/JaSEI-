@@ -567,7 +567,8 @@ def gerar_tex(d):
     a(r"\begin{kpis}{4}")
     a(rf"\kpi{{{len(d['chegadas'])}}}{{chegaram}}{{}} & \kpi{{{len(d['saidas'])}}}{{saíram}}{{}} & "
       rf"\kpi{{{est_fim}}}{{na caixa}}{{{'+' if saldo > 0 else ''}{saldo} na janela}} & "
-      rf"\kpi{{{S.corretas(rs)}/{av}}}{{respostas corretas}}"
+      rf"\kpi[{'problema' if rs.get('incorreta') else 'atencao' if rs.get('ressalvas') else 'ok' if rs.get('correta') else 'tinta'}]"
+      rf"{{{S.corretas(rs)}/{av}}}{{respostas corretas}}"
       rf"{{{' · '.join(t for t in (f'{rs[k]} {r}' if rs[k] else '' for k, r in (('ressalvas', 'c/ ressalva'), ('incorreta', 'c/ problema'), ('nao_revisada', 'sem revisão'))) if t)}}} \\")
     a(r"\end{kpis}")
     if d["aviso_coleta"]:

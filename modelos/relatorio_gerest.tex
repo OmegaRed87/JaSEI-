@@ -27,30 +27,43 @@
 \colorlet{destaque}{institucionalverde}
 \colorlet{serie1}{institucionalverde}
 \colorlet{serie2}{institucionalamarelo}
-\definecolor{ok}{HTML}{2E8B57}
-\definecolor{atencao}{HTML}{D99A00}
-\definecolor{problema}{HTML}{C0392B}
-\definecolor{neutro}{HTML}{8A8A8A}
-\definecolor{fundo}{HTML}{F2F5F9}
+% Três papéis de texto a partir de um cinza só, levemente quente para não brigar com o verde.
+% O verde institucional fica reservado ao que precisa liderar: antes pintava todo número e todo
+% título, e com tudo destacado nada se destacava.
+\definecolor{tinta}{HTML}{1A1A19}        % texto principal e números
+\definecolor{secundario}{HTML}{52514C}   % rótulos e texto de apoio
+\definecolor{neutro}{HTML}{7B7A73}       % meta, legendas e notas
+\definecolor{ok}{HTML}{166534}
+\definecolor{atencao}{HTML}{A16207}
+\definecolor{problema}{HTML}{B4232A}
+\definecolor{fundo}{HTML}{F5F5F3}        % superfície neutra quente (era azulada)
+\definecolor{fio}{HTML}{DEDEDA}          % hairline
 
 % ---------- página
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\headrule}{\hbox to\headwidth{\color{destaque!40}\leaders\hrule height \headrulewidth\hfill}}
-\fancyhead[L]{\footnotesize\color{destaque}\textbf{@@UNIDADE@@} · @@TITULO@@}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{fio}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\footnotesize\color{secundario}@@UNIDADE@@ · @@TITULO@@}
 \fancyhead[R]{\footnotesize\color{neutro}@@PERIODO@@}
 \fancyfoot[L]{\scriptsize\color{neutro}Já SEI! · gerado em @@GERADO@@ · dados dos históricos do SEI}
 \fancyfoot[R]{\scriptsize\color{neutro}página \thepage\ de \pageref{LastPage}}
+% Página 1 sem cabeçalho: ele repetia o título logo acima do próprio título, e a régua dele
+% ficava a poucos milímetros da régua do mastro.
+\fancypagestyle{abertura}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[L]{\scriptsize\color{neutro}Já SEI! · gerado em @@GERADO@@ · dados dos históricos do SEI}%
+  \fancyfoot[R]{\scriptsize\color{neutro}página \thepage\ de \pageref{LastPage}}}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{4pt}
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.18}
 \setlist{nosep,leftmargin=12pt}
-\titleformat{\section}{\Needspace{8\baselineskip}\large\bfseries\color{destaque}}{}{0pt}{}[{\color{destaque!30}\titlerule}]
-\titlespacing*{\section}{0pt}{12pt}{5pt}
-\titleformat{\subsection}{\normalsize\bfseries}{}{0pt}{}
-\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+% Antes: cor + negrito + régua, três sinais para um nível só. Fica o negrito e a hairline;
+% a cor institucional sai daqui para sobrar ao que tem significado nos dados.
+\titleformat{\section}{\Needspace{8\baselineskip}\large\bfseries\color{tinta}}{}{0pt}{}[{\color{fio}\titlerule}]
+\titlespacing*{\section}{0pt}{20pt}{6pt}
+\titleformat{\subsection}{\normalsize\bfseries\color{tinta}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
 \setlength{\LTleft}{0pt}\setlength{\LTright}{\fill}   % tabelas longas alinhadas à esquerda
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
@@ -58,8 +71,10 @@
 
 % ---------- macros do corpo
 % Faixa de indicadores: \begin{kpis}{N} \kpi{12}{chegadas}{nota} & \kpi{...}{...}{} ... \\ \end{kpis}
-\newcommand{\kpi}[3]{\begin{tabular}[t]{@{}c@{}}{\LARGE\bfseries\color{destaque}#1}\\[1pt]{\footnotesize #2}\\[-2pt]%
-  {\scriptsize\color{neutro}#3}\end{tabular}}
+% \kpi{valor}{rótulo}{nota} — número em tinta neutra. \kpi[problema]{...} tinge o número quando
+% o estado é que manda (problema, atencao, ok, destaque): assim a cor informa, não enfeita.
+\newcommand{\kpi}[4][tinta]{\begin{tabular}[t]{@{}c@{}}{\LARGE\bfseries\color{#1}#2}\\[2pt]%
+  {\footnotesize\color{secundario}#3}\\[-1pt]{\scriptsize\color{neutro}#4}\end{tabular}}
 \newsavebox{\caixakpi}
 \newenvironment{kpis}[1]{\par\smallskip\noindent\begin{lrbox}{\caixakpi}%
   \begin{tabular}{@{\hspace{6pt}}*{#1}{C{\dimexpr(\textwidth-20pt)/#1-8pt\relax}}@{\hspace{6pt}}}}%
@@ -73,16 +88,17 @@
 \newcommand{\notarodape}[1]{\par{\scriptsize\itshape\color{neutro}#1}\par}
 
 \begin{document}
-{\color{destaque}\rule{\textwidth}{2pt}}\par\vspace{4pt}
+\thispagestyle{abertura}
+{\color{destaque}\rule{\textwidth}{2pt}}\par\vspace{6pt}
 \noindent\begin{minipage}[b]{0.70\textwidth}
-{\Huge\bfseries @@TITULO@@}\par\vspace{2pt}
-{\Large @@UNIDADE@@ · @@PERIODO@@}\par
+{\Huge\color{tinta}@@TITULO@@}\par\vspace{4pt}
+{\large\color{secundario}@@UNIDADE@@ · @@PERIODO@@}\par\vspace{2pt}
 {\small\color{neutro}@@SUBTITULO@@}\par
 \end{minipage}\hfill
-\begin{minipage}[b]{0.28\textwidth}\raggedleft
+\begin{minipage}[b]{0.26\textwidth}\raggedleft
 \includegraphics[width=\linewidth]{@@MARCA@@}
-\end{minipage}\par\vspace{4pt}
-{\color{destaque}\rule{\textwidth}{0.6pt}}\par\medskip
+\end{minipage}\par\vspace{10pt}
+{\color{fio}\rule{\textwidth}{0.6pt}}\par\vspace{12pt}
 
 @@CORPO@@
 

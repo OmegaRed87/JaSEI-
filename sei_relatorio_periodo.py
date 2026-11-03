@@ -242,6 +242,15 @@ def tabela_top(itens, total, titulo):
     return "\n".join(linhas)
 
 
+def _cor_respostas(rs):
+    """Cor do indicador de respostas: só pinta quando o estado é que manda, nunca por enfeite."""
+    if rs.get("incorreta"):
+        return "problema"
+    if rs.get("ressalvas"):
+        return "atencao"
+    return "ok" if rs.get("correta") else "tinta"
+
+
 def gerar_tex(d):
     m, an, tipo = d["m"], d["ant"], d["tipo"]
     rs = m["respostas"]
@@ -262,11 +271,13 @@ def gerar_tex(d):
       rf"\kpi{{{m['saidas']}}}{{saídas}}{{{rot_ant.lower()}: {an['saidas']}}} & "
       rf"\kpi{{{'+' if m['saldo'] > 0 else ''}{m['saldo']}}}{{saldo}}{{chegadas $-$ saídas}} & "
       rf"\kpi{{{num(d['estoque_fim'])}}}{{na caixa no fim}}{{início: {num(d['estoque_ini'])}}} & "
-      rf"\kpi{{{S.corretas(rs) - rs['ressalvas']}/{av}}}{{respostas plenamente corretas}}{{{rs['ressalvas']} c/ ressalva · {rs['incorreta']} c/ problema}} \\")
+      rf"\kpi[{_cor_respostas(rs)}]{{{S.corretas(rs) - rs['ressalvas']}/{av}}}{{respostas plenamente corretas}}"
+      rf"{{{rs['ressalvas']} c/ ressalva · {rs['incorreta']} c/ problema}} \\")
     a(r"\end{kpis}")
 
     # ---------- Resumo
-    frases = [rf"Situação gerencial: \textbf{{{d.get('situacao', 'não classificada')}}}. "
+    _cor_sit = {"crítica": "problema", "atenção": "atencao", "estável": "ok"}.get(d.get("situacao"), "tinta")
+    frases = [rf"Situação gerencial: \textbf{{\color{{{_cor_sit}}}{d.get('situacao', 'não classificada')}}}. "
               + (rf"Alertas: {esc('; '.join(d.get('alertas_gerenciais', [])))}. " if d.get('alertas_gerenciais') else "")
               + rf"Em {esc(d['nome'])} ({d['dias_uteis']} dias úteis), a unidade recebeu \textbf{{{m['chegadas']}}} processos e "
               rf"deu saída em \textbf{{{m['saidas']}}}"]
