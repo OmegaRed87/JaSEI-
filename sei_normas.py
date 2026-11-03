@@ -302,10 +302,13 @@ def citacoes(texto, limite=10):
             ref = f"art. {num}{'º' if int(num) < 10 else ''}{('-' + letra) if letra else ''}" + (f", {det}" if det else "")
             corpo = texto_do_artigo(rel, num, letra, det)
         else:
-            if not rel.startswith("diretrizes"):
-                continue
+            # Vale para qualquer norma numerada por item (diretrizes AMOB, NT do CBMGO, manuais
+            # DNIT/GOINFRA). Antes exigia nome começando por "diretrizes", e as demais ficavam
+            # mudas. O filtro agora é o resultado: sem item achado no arquivo, não vira citação.
             ref = f"item {m.group(1)}" + (f" {m.group(2)}" if m.group(2) else "")
             corpo = texto_do_item(rel, m.group(1), m.group(2) or "")
+            if not corpo.strip():
+                continue
         chave = (rel, ref.lower())
         if chave in vistos:
             continue

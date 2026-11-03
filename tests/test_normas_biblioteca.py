@@ -54,6 +54,19 @@ class CatalogoNormasTests(unittest.TestCase):
                 self.assertIn(esperado.lower(), c["texto"].lower(),
                               f"{citacao}: o texto do artigo não veio do arquivo da norma")
 
+    def test_norma_numerada_por_item_responde_a_citacao_por_item(self):
+        """Normas técnicas (CBMGO, DNIT, GOINFRA) numeram por item, não por artigo. Se a citação
+        por item só valesse para os arquivos 'diretrizes_*', elas entrariam na biblioteca mudas."""
+        for citacao, trecho in (("NT 40/2019, item 5.1", "ferragens"),
+                                ("NT 19/2022, item 5.1", "")):
+            with self.subTest(citacao=citacao):
+                achadas = sei_normas.citacoes(citacao)
+                self.assertTrue(achadas, f"{citacao}: norma por item não foi reconhecida")
+                self.assertTrue(achadas[0]["texto"].strip(),
+                                f"{citacao}: reconhecida, mas sem o texto do item")
+                if trecho:
+                    self.assertIn(trecho, achadas[0]["texto"].lower())
+
     def test_texto_do_artigo_nao_traz_rodape_do_site_de_origem(self):
         """A análise copia o dispositivo entre aspas: URL e carimbo de impressão no meio da
         frase viram transcrição errada no documento que vai ao interessado."""
