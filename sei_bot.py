@@ -234,8 +234,9 @@ MELHORIA_HORA = "13:15"         # logo depois do reinício semanal (sab 13:00), 
                                 # com a mudança para sábado passariam a rodar na véspera, com a semana esgotada.
 MELHORIA_ATE = "19:30"          # não começa depois disso (a rotina noturna vem às 20:00)
 MELHORIA_JANELA_NOVA_MIN = 15   # "início da nova janela": sem janela em curso, ou janela aberta há até N min
-MELHORIA_MODELO = "opus"        # etapa de planejamento: Opus com esforço máximo
-MELHORIA_ESFORCO = "max"
+MELHORIA_MODELO = ""            # vazio = diretrizes básicas do agente (CLAUDE_MODELO); preencha para forçar
+MELHORIA_ESFORCO = ""           # vazio = esforço padrão do agente. Era opus/max, que só cabia logo após o
+                                # reinício do plano; sem a sobreposição, a avaliação cabe na sobra da semana.
 TIMEOUT_MELHORIA_MIN = 60
 ACOMP_HORAS = ("07:15", "13:00", "18:00")   # verificações automáticas (só avisa se houver andamento novo)
 ACOMP_DIAS = (0, 1, 2, 3, 4)                # segunda a sexta
@@ -1510,11 +1511,13 @@ def comando_claude(instrucao):
     """--output-format json: o texto vem em "result" e o consumo em "total_cost_usd" (veja resultado_claude)."""
     USO_MODELO.instrucao = instrucao              # para o aviso de uso ao administrador (avisar_uso_claude)
     if tipo_da_instrucao(instrucao) == "melhoria":   # 🧭 só lê e grava na pasta da avaliação (dontAsk nega o resto)
-        USO_MODELO.nome, USO_MODELO.profunda = MELHORIA_MODELO, False
+        USO_MODELO.nome, USO_MODELO.profunda = MELHORIA_MODELO or CLAUDE_MODELO, False
+        # Vazio = diretrizes básicas do agente: sem sobrepor modelo nem esforço.
+        extra = (["--model", MELHORIA_MODELO] if MELHORIA_MODELO else []) \
+            + (["--effort", MELHORIA_ESFORCO] if MELHORIA_ESFORCO else [])
         return ([achar_claude(), "-p", instrucao, "--permission-mode", "dontAsk", "--output-format", "json",
                  "--tools", "Read,Grep,Glob,Write", "--allowedTools", "Read,Grep,Glob,Edit(./relatorios/melhorias/**)",
-                 "--disallowedTools", ",".join(FERRAMENTAS_BLOQUEADAS), "--model", MELHORIA_MODELO,
-                 "--effort", MELHORIA_ESFORCO] + CLAUDE_ENXUTO)
+                 "--disallowedTools", ",".join(FERRAMENTAS_BLOQUEADAS)] + extra + CLAUDE_ENXUTO)
     profunda = tipo_da_instrucao(instrucao) == "minuciosa"
     web = INTERNET_NA_PROFUNDA and profunda
     permitidas = FERRAMENTAS_CLAUDE + (["WebSearch", "WebFetch"] if web else [])
@@ -8794,7 +8797,7 @@ def dossie_qualidade(desde):
 
 
 def avaliar_agentes(manual=False, semana=None):
-    """🧭 Monta o dossiê da semana, chama o agente de planejamento (Opus, esforço máximo) e manda as sugestões ao
+    """🧭 Monta o dossiê da semana, chama o agente de planejamento (modelo e esforço das diretrizes do agente) e manda as sugestões ao
     administrador. Não muda nada no robô: quem aplica é o administrador."""
     import zipfile
     if tarefa.ocupada():
@@ -8820,7 +8823,9 @@ def avaliar_agentes(manual=False, semana=None):
         if anteriores:
             shutil.copy(anteriores[-1], pasta / "anteriores.json")
         (pasta / "sugestoes.json").unlink(missing_ok=True)
-        painel.atualizar(None, etapa=f"🧭 Claude ({MELHORIA_MODELO}, esforço {MELHORIA_ESFORCO}) avaliando a semana",
+        comorodar = ", ".join(x for x in (MELHORIA_MODELO or CLAUDE_MODELO,
+                                          f"esforço {MELHORIA_ESFORCO}" if MELHORIA_ESFORCO else "") if x)
+        painel.atualizar(None, etapa=f"🧭 Claude ({comorodar}) avaliando a semana",
                          detalhe="pode levar de 10 a 40 min", forcar=True)
         codigo, saida = rodar_claude(instrucao_de("avaliar-agentes.md", str(pasta.relative_to(BASE))), painel,
                                      tipo="melhoria", manual=manual)
