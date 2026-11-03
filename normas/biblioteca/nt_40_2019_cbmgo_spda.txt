@@ -1,0 +1,270 @@
+NT 40/2019 CBMGO — Sistema de proteção contra descargas atmosféricas (SPDA)
+Hierarquia: norma técnica estadual
+Vigência: Norma Técnica do Corpo de Bombeiros de Goiás, baixada do site oficial em 03/11/2026.
+======================================================================
+ESTADO DE GOIÁS
+                                CORPO DE BOMBEIROS MILITAR
+
+  NORMA TÉCNICA 40/2019
+         SISTEMA DE PROTEÇÃO CONTRA DESCARGAS
+                      ATMOSFÉRICAS
+
+SUMÁRIO                                        ANEXOS
+ 1 Objetivo                                       A Espaçamento médio dos condutores de
+ 2 Aplicação                                         descida não naturais, conforme o nível de
+ 3 Referências normativas e bibliográficas           proteção
+ 4 Definições                                     B Bitola dos cabos de descida dos pára raios,
+ 5 Procedimentos                                     proporcionando    mais      segurança   e
+ 6 Casos especiais                                   confiabilidade ao SPDA
+ 7 Especificações                                 C Classificação das estruturas referentes ao
+                                                     nível de proteção do SPDA
+
+    Atualizada pela Portaria n. 158/2019 – CG. Publicada no BGE n.73/2019 de 10/05/2019
+
+                                                                                                             2
+NORMA TÉCNICA 40/2019 – Sistema de Proteção Contra Descargas Atmosféricas
+
+1. OBJETIVO                                                 5.3 Os condutores de descida devem ser
+                                                            distribuídos ao longo do perímetro do volume a
+Fixar as características mínimas exigíveis para as          proteger, de modo que seus espaçamentos médios
+funções a que se destina o Sistema de Proteção              não sejam superiores aos indicados no Anexo A
+Contra Descargas Atmosféricas (SPDA) a ser                  desta Norma Técnica.
+instalado em edificações ou em área de risco e
+ainda estabelece princípios gerais para:                    5.4 A instalação de para-raios deverá obedecer ao
+                                                            que determinam as normas próprias vigentes,
+    a) Instalação de para-raios;                            sendo de inteira responsabilidade do instalador a
+    b) Especificações     técnicas a     serem              obediência às mesmas.
+       observadas;
+    c) Padronização das inspeções técnicas do               5.5 Através de um aparelho denominado terrômetro
+       Corpo de Bombeiros no que diz respeito à             é feita a medição ôhmica nos conjuntos de
+       SPDA.                                                terra/malha, e uma inspeção visual em todos os
+                                                            componentes do SPDA para avaliar se os itens
+2. APLICAÇÃO                                                estão danificados ou estão de acordo com as
+                                                            Normas.
+2.1 Esta Norma Técnica (NT) aplica-se a todas as
+edificações onde é exigida a instalação de SPDA, de         5.6 Fica proibido o uso de captor iônico radioativo
+acordo com as Tabelas da Norma Técnica 01 –                 em para-raios.
+Procedimentos Administrativos.
+                                                            5.7 Os proprietários de edificações que tenham
+2.2 Outros casos, a critério do Corpo de Bombeiros,         para-raios radioativos instalados deverão efetuar
+quando a periculosidade o justificar.                       sua substituição e adequação do sistema de
+                                                            proteção contra descargas atmosféricas conforme a
+3. REFERÊNCIAS               NORMATIVAS            E        NBR 5419.
+BIBLIOGRÁFICAS                                              5.8 A retirada do material radioativo e sua
+                                                            destinação deverão obedecer às normas e
+GOIÁS. Lei n.º 15.802, de 11 de setembro de 2006.           legislação pertinentes.
+Institui o Código Estadual de Segurança contra
+Incêndio e Pânico e dá outras providências. Diário          5.9 Os responsáveis pela desativação dos captores
+Oficial do Estado de Goiás, Goiás, 18 mar. 1999.            iônicos-radioativos deverão providenciar sua
+Seção 1, p. 1.                                              entrega ao órgão governamental competente
+NBR 5419 – Proteção de estruturas contra                    (Comissão Nacional de Energia Nuclear – CNEN),
+descargas atmosféricas.                                     com o objetivo de evitar a dispersão de
+Orientação Técnica 01/2018 – Sistema de proteção            radioisótopos no meio ambiente.
+contra descargas atmosféricas (SPDA)
+com dispositivo de ionização não radioativo.                5.10 Por ocasião da Inspeção do Corpo de
+Norma Portuguesa (NP) 4426 – Proteção contra                Bombeiros Militar para fins de Certificado de
+descargas atmosféricas – Sistemas com dispositivo           Conformidade serão verificados os seguintes itens:
+de ionização (SPDI).
+                                                                a) Não poderá haver captores mais baixos
+4. DEFINIÇÕES                                                      que antenas de TV;
+                                                                b) Não     poderá    haver     sistemas   sem
+Para os efeitos desta Norma Técnica, aplicam-se                    conservação     (sem      cabos,    mastros
+as definições constantes da Norma Técnica n.03 –                   quebrados ou isoladores danificados) e
+Terminologia de segurança contra incêndio.                         nem emendas nos condutores de descida;
+                                                                c) Deverá haver, no mínimo, dois condutores
+5. PROCEDIMENTOS                                                   de descida;
+                                                                d) O Corpo de Bombeiros Militar deverá exigir
+5.1 Pode-se utilizar ferragens do concreto armado,                 que seja apresentado, pelo responsável
+estruturas metálicas, mastros de antenas, torres,                  técnico, documentação de responsabilidade
+tanques metálicos, formando meios de captação e                    técnica devidamente anotada no conselho
+descidas naturais de para-raios, possibilitando                    de classe, de execução, instalação ou
+recursos para melhorar a proteção e baixar custos                  manutenção do SPDA, com parecer
+do sistema de pára raios.                                          conclusivo    e    com     resultados   das
+                                                                   resistências medidas, devendo os mesmos
+5.2 O cabo de descida ou escoamento de para-                       estarem de acordo com a NBR 5419;
+raios deverá passar distante no mínimo 3m de                    e) Os condutores de descida não naturais
+materiais de fácil combustão e de outros em que                    devem ser instalados a uma distância
+possa causar danos.                                                mínima de 0,50 m de portas, janelas e
+                                                                   outras aberturas, e fixadas a cada metro de
+                                                                   percurso;
+
+                                                                                                                3
+NORMA TÉCNICA 40/2019 – Sistema de Proteção Contra Descargas Atmosféricas
+
+    f)   Os cabos de descida devem se protegidos               6.2.4 Como condutores, devem ser utilizadas, nesta
+         contra danos mecânicos até no mínimo                  aplicação, fitas de aço inoxidável de 50 mm x 0,5
+         2,5m acima do nível do solo. A proteção               mm, ou material equivalente em capacidade de
+         dever ser por eletroduto rígido de PVC ou             condução de corrente e resistência à corrosão.
+         metálico, sendo que, neste último caso, o
+         cabo de descida deve ser conectado às                 6.3 Tanques com teto não-metálico
+         extremidades.
+                                                               Tanques com teto não-metálico não podem ser
+6. CASOS ESPECIAIS                                             considerados autoprotegidos contra descargas
+                                                               atmosféricas e requerem a instalação de captores.
+Esta seção trata da proteção de tanques de                     Podem ser utilizados como captores mastros
+superfície contendo líquidos inflamáveis à pressão             metálicos, ou cabos aéreos esticados, ou uma
+atmosférica, conforme NBR 5419.                                combinação de ambos.
+
+6.1 Tanques com teto fixo                                      6.4 Aterramento de tanques
+
+Tanques metálicos com teto de chapa de aço                     Os tanques devem ser aterrados para escoamento
+rebitada, aparafusada ou soldada, utilizados para              das correntes de descarga atmosférica, bem como
+armazenar líquidos inflamáveis à pressão                       para evitar elevações de potencial que possam
+atmosférica, são considerados autoprotegidos                   causar centelhamento para a terra. Um tanque é
+contra descargas atmosféricas, desde que                       considerado aterrado se qualquer uma das
+satisfaçam    simultaneamente   aos      seguintes             seguintes condições for satisfeita:
+requisitos:
+                                                                   a) O tanque está conectado a um subsistema
+    a) Todas as juntas entre chapas metálicas                         de aterramento;
+       devem ser rebitadas, aparafusadas com                       b) O        tanque       está        acoplado
+       porcas ou soldadas;                                            eletromecanicamente a uma rede de
+    b) Todas as tubulações que penetram no                            tubulações eletricamente contínuas e
+       tanque devem ser eletromecanicamente                           aterradas;
+       ligadas a ele no ponto de entrada, de modo                  c) Um tanque cilíndrico vertical está apoiado
+       a assegurar equalização de potencial;                          no solo, ou sobre uma base de concreto, e
+    c) Os respiros, válvulas de alívio e demais                       tem no mínimo 6 m de diâmetro, ou está
+       aberturas que possam desprender vapores                        apoiado sobre um revestimento betuminoso
+       inflamáveis devem ser providos de                              e tem no mínimo 15 m de diâmetro.
+       dispositivos de proteção corta-chama ou ter
+       o volume definido pela classificação de                 6.5 Áreas destinadas a comércio varejista de
+       área protegida por um elemento captor;                  GLP
+    d) O teto deve ter uma espessura mínima de 4               A proteção contra descargas atmosféricas nas
+       mm, e deve ser soldado, aparafusado com                 áreas de comércio varejista de GLP poderá ser
+       porcas ou rebitado ao corpo do tanque.                  dispensada através de laudo emitido por
+6.2 Tanques com teto flutuante                                 profissional habilitado atestando que não há
+                                                               necessidade      de   proteção   da  área  de
+6.2.1      O       teto  flutuante    deve      ser            armazenamento por esse sistema, observando-se
+eletromecanicamente ligado ao corpo do tanque,                 os requisitos da ABNT NBR 5419.
+por meio de condutores flexíveis ou escadas
+articuladas ligadas aos bordos do tanque e ao topo             7. ESPECIFICAÇÕES
+do teto flutuante.
+                                                               Quando se tratar de projeto para aprovação junto
+NOTA - Esta ligação serve principalmente para equalização de   ao Corpo de Bombeiros deverá ser especificada a
+potencial e, em caso de impacto de uma descarga atmosférica,   seguinte nota no Projeto e no Memorial Descritivo
+não impede a ignição de uma mistura inflamável eventualmente
+presente sobre o teto flutuante, ou no costado do tanque.
+                                                               de Incêndio: “O projeto, a execução, a instalação e
+                                                               a manutenção do SPDA desta edificação, bem
+6.2.2 Tetos flutuantes que utilizem dispositivos               como a segurança de pessoas e instalações no seu
+suspensos abaixo da vedação, dentro da atmosfera               aspecto físico dentro do volume protegido, deverão
+de vapor inflamável, devem ser providos de                     atender às condições estabelecidas nas Normas
+condutores que interliguem o teto às sapatas                   Brasileiras válidas e atinentes aos assuntos, com
+metálicas deslizantes.                                         especial e particular atenção para o disposto na
+                                                               NBR 5419 (na sua edição mais recente) e na
+6.2.3 As interligações prescritas em 6.2.2 devem               Norma Técnica referente do Corpo de Bombeiros
+seguir o trajeto mais direto entre os dois pontos, e           Militar do Estado de Goiás”.
+ser dispostas a intervalos de no máximo 3 m,
+medidos ao longo da circunferência do tanque.
+
+                                                                                              4
+NORMA TÉCNICA 40/2019 – Sistema de Proteção Contra Descargas Atmosféricas
+
+                                                   ANEXO A
+
+     Espaçamento médio dos condutores de descida não naturais, conforme o nível de proteção
+
+                           NÍVEL DE PROTEÇÃO           ESPAÇAMENTO MÉDIO (m)
+
+                                        I                            10
+
+                                       II                            15
+
+                                       III                           20
+
+                                      IV                             25
+
+                                                                                                                                  5
+NORMA TÉCNICA 40/2019 – Sistema de Proteção Contra Descargas Atmosféricas
+
+                                                            ANEXO B
+
+     Bitola dos cabos de descida dos para-raios, proporcionando mais segurança e confiabilidade
+                                              ao SPDA
+
+                                             Tabela das bitolas do condutores (mm2)
+                                                                                      EQUALIZAÇÕES ALTA           EQUALIZAÇÕES
+ NÍVEL DE                         CAPTAÇÃO        DESCIDAS        ATERRAMENTO
+                  MATERIAL                                                                CORRENTE               BAIXA CORRENTE
+PROTEÇÃO                            (mm2)           (mm2)             (mm2)
+                                                                                            (mm2)                     (mm2)
+
+                     Cobre             35             16*                50                      16                       6
+
+   I a IV           Alumínio           70             25*                 -                      25                       10
+
+                      Aço              50             50*                80                      50                       16
+
+NOTA *: Para edificações acima de 20 m, dimensionar a bitola das descidas e anéis de cintamento igual à bitola de captação, devido à
+presença de descargas laterais.
+
+                                                                                                                         6
+NORMA TÉCNICA 40/2019 – Sistema de Proteção Contra Descargas Atmosféricas
+
+                                                       ANEXO C
+
+                  Classificação das estruturas referentes ao nível de proteção do SPDA
+
+  CLASSIFICAÇÃO DA                                                 EFEITOS DAS DESCARGAS                    NÍVEL DE
+                               TIPO DA ESTRUTURA
+     ESTRUTURA                                                          ATMOSFÉRICAS                       PROTEÇÃO
+                                                            Perfuração da isolação de instalações
+                                                            elétricas, incêndio, e danos materiais
+                                     Residenciais                                                              III
+                                                            Danos normalmente limitados a objetos no
+                                                            ponto de impacto ou no caminho do raio
+                                                            Risco direto de incêndio e tensões de passo
+                                                            perigosas
+
+                                      Fazendas,             Risco indireto devido à interrupção de
+                                                                                                                     2
+                                   estabelecimentos         energia e risco de vida para animais devido     III ou IV
+                                    agropecuários           à perda de controles
+
+                                                            Eletrônicos, ventilação, suprimento de
+                                                            alimentação e outros
+                                                            Danos às instalações elétricas (por
+                                                            exemplo: iluminação) e possibilidade de
+                       1       Teatros, escolas, lojas de
+   Estruturas comuns                                        pânico
+                                departamentos, áreas                                                            II
+                                 desportivas e igrejas
+                                                            Falha do sistema de alarme contra incêndio,
+                                                            causando atraso no socorro
+                               Bancos, companhias de        Como item acima, além de efeitos indiretos
+                                seguro, companhias          com a perda de comunicações, falhas dos             II
+                                 comerciais e outros        computadores e perda de dados
+                                                            Conforme item sobre teatro e escolas, além
+                              Hospitais, casa de repouso    de efeitos indiretos para pessoas em
+                                                                                                                II
+                                       e prisões            tratamento intensivo e dificuldade de
+                                                            resgate de pessoas imobilizadas
+                                                            Efeitos indiretos conforme o conteúdo das
+                                      Indústrias            estruturas, variando de danos pequenos a           III
+                                                            prejuízos inaceitáveis e perda de produção
+                                    Museus, locais
+                                                            Perda de patrimônio cultural insubstituível         II
+                                    arqueológicos
+                                     Estações de            Interrupção inaceitável de serviços públicos
+                               telecomunicação usinas       por breve ou longo período de tempo
+   Estruturas com risco
+                                       elétricas                                                                I
+        confinado
+                                                            Risco indireto para as imediações devido a
+                                        Indústria           incêndios, e outros com risco de incêndio
+                                  Refinarias, postos de
+Estruturas com risco para                                   Risco de incêndio e explosão para a
+                                combustível, fábricas de                                                        I
+      os arredores                                          instalação e seus arredores
+                              fogos, fábricas de munição
+                              Indústrias químicas, usinas   Risco de incêndio e falhas de operação,
+Estruturas com risco para o
+                                 nucleares, laboratórios    com consequências perigosas para o local e          I
+      meio ambiente
+                                      bioquímicos           para o meio ambiente
+NOTAS:
+1) Os Equipamentos de Tecnologia da Informação (ETI) podem ser instalados em todos os tipos de estruturas, inclusive
+estruturas comuns. É impraticável a proteção total contra danos causados pelos raios dentro destas estruturas; não
+obstante, devem ser tomadas medidas (conforme a NBR 5410) de modo a limitar os prejuízos a níveis aceitáveis;
+
+2) Estruturas de madeira: nível III; estruturas nível IV. Estruturas contendo produtos agrícolas potencialmente
+combustíveis (pós de grãos) sujeitos a explosão são considerados com risco para arredores.

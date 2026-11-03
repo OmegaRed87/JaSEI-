@@ -25,6 +25,13 @@ INCORPORADAS = [
     ("Lei nº 13.465/2017, art. 9º", "13.465", "Reurb"),
     ("Decreto nº 9.310/2018, art. 2º", "9.310", "Reurb"),
     ("Lei nº 12.651/2012, art. 4º", "12.651", "Preservação Permanente"),
+    # baixadas das fontes oficiais a partir da planilha normativas_GEREST.xlsx
+    ("Lei Complementar nº 368/2023, art. 1º", "368", "posturas"),
+    ("Lei Complementar nº 374/2024, art. 1º", "374", "arboriz"),
+    ("Lei nº 13.146/2015, art. 3º", "13.146", "acessibilidade"),
+    ("Lei nº 10.098/2000, art. 2º", "10.098", "acessibilidade"),
+    ("Resolução CONTRAN nº 303/2008, art. 1º", "303", "vagas"),
+    ("Lei Estadual nº 15.802/2006, art. 1º", "15.802", "incêndio"),
 ]
 
 

@@ -1,0 +1,143 @@
+DNIT IPR-736 — Álbum de Projetos-Tipo de Dispositivos de Drenagem (5ª ed.)
+Hierarquia: referência técnica
+Vigência: ATENÇÃO: é um álbum de DESENHOS (28 MB de pranchas). O texto extraído traz pouco mais que o índice dos dispositivos; as dimensões estão nas pranchas, não aqui. Referência federal: só quando a norma municipal for omissa ou remeter a ela.
+======================================================================
+Publicação IPR - 736
+
+ÁLBUM DE PROJETOS-TIPO DE DISPOSITIVOS DE DRENAGEM
+                             5ª Edição
+
+                               2018
+
+           MINISTÉRIO DOS TRANSPORTES, PORTOS E AVIAÇÃO CIVIL
+       DEPARTAMENTO NACIONAL DE INFRAESTRUTURA DE TRANSPORTES
+                 DIRETORIA DE PLANEJAMENTO E PESQUISA
+                   INSTITUTO DE PESQUISAS RODOVIÁRIAS
+
+MINISTRO DE ESTADO DOS TRANSPORTES, PORTOS E AVIAÇÃO CIVIL
+Excelentíssimo Senhor Valter Casimiro Silveira
+
+DIRETOR GERAL – DNIT - SUBSTITUTO
+Senhor Halpher Luiggi Mônico Rosa
+
+DIRETOR DE PLANEJAMENTO E PESQUISA
+Senhor André Martins de Araújo
+
+INSTITUTO DE PESQUISAS RODOVIÁRIAS
+Senhora Luciana Nogueira Dantas
+
+ÁLBUM DE PROJETOS-TIPO DE DISPOSITIVOS DE DRENAGEM
+
+QUINTA EDIÇÃO – Rio de Janeiro, 2018                                                                                       (Supervisor)                                          (Técnico em Informática)
+                                                                                                                      Eng° Roberto Young                                    Técª Célia de Lima Moraes Rosa
+MT – DNIT – DIRETORIA GERAL                                                                                                (Consultor)                                           (Técnica em Informática)
+DIRETORIA DE PLANEJAMENTO E PESQUISA
+INSTITUTO DE PESQUISAS RODOVIÁRIAS
+                                                                                                                      COMISSÃO DE SUPERVISÃO:
+                                                                                                                      Eng° Gabriel de Lucena Stuckert                      Eng° José Carlos Martins Barbosa
+PROGRAMA DE REVISÃO E CRIAÇÃO DE NORMAS E MANUAIS TÉCNICOS DO DNIT                                                         (DNIT / DPP / IPR)                                   (DNIT / DPP / IPR)
+Eng° Pedro Mansour                                                                                                    Eng° Mirandir Dias da Silva                          Eng° Elias Salomão Nigri
+       (DNIT / IPR)                                                                                                        (DNIT / DPP / IPR)                                   (DNIT / DPP / IPR)
+Eng° Francisco Magalhães Dias
+       (DNIT / IPR)                                                                                                   COLABORADORES TÉCNICOS:
+Eng° Gerson Riva Tavares de Araujo                                                                                    Engº Osvaldo Rezende Mendes                          Engº Dino Zaccolo
+       (DNIT / IPR)                                                                                                        (Centro de Excelência em Engenharia de Trans-       (ENECON S.A. – Engenheiros e Economistas Consulto-
+Tec. João Misquita Ramos – Informática                                                                                     portes – CENTRAN)                                   res)
+       (DNIT / IPR)                                                                                                   Engº Francisco José D’Almeida Diogo                  Engº Osvaldo Barbosa
+Bibl.ª Heloisa Maria Moreira Monnerat – Apoio Administrativo                                                               (Centro de Excelência em Engenharia de Trans-        (KANAFLEX / AMITECH – RJ)
+       (DNIT/IPR)                                                                                                          portes – CENTRAN)                               Engº Eider Gomes de Azevedo Rocha
+                                                                                                                      Engª Maria das Graças Silveira Farias                     (Consultor da Coordenação de Projetos / DPP / DNIT)
+                                                                                                                           (Centro de Excelência em Engenharia de Trans-   Engª Carla Borges de Araújo
+COLABORADORES                                                                                                              portes – CENTRAN)                                    (Consultora da Coordenação de Projetos / DPP / DNIT)
+ABT Drains, Inc. (USA)                                                                                                Engª Rosane Roque Jacobson
+Engº Osvaldo Barbosa - Consultor                                                                                           (Centro de Excelência em Engenharia de Trans-
+Engº Eider Gomes de Azevedo Rocha – DNIT/SRERN                                                                             portes – CENTRAN)
+
+QUARTA EDIÇÃO – Rio de Janeiro, 2011
+MT – DNIT – DIRETORIA GERAL                                                                                           PRIMEIRA EDIÇÃO – Rio de Janeiro, 1988
+DIRETORIA EXECUTIVA                                                                                                   MT – DNER – DIRETORIA DE PLANEJAMENTO
+INSTITUTO DE PESQUISAS RODOVIÁRIAS                                                                                    DIVISÃO DE ESTUDOS E PROJETOS - DEP
+
+COMISSÃO DE SUPERVISÃO:                                                                                               COORDENAÇÃO
+                                                                                                                      Divisão de Estudos e Projetos – DEP
+Eng° Gabriel de Lucena Stuckert
+                                                                                                                      9º Distrito Rodoviário Federal – 9º DRF
+     (DNIT / DPP / IPR)
+
+COLABORADORES                                                                                                         COLABORAÇÃO
+ABTC – Associação Brasileira dos Fabricantes de Tubos de       Engº Marcos Augusto Jabôr – Especialista em Drenagem   ENEMAX – Estudos e Projetos de Engenharia Ltda
+Concreto                                                             de Rodovias e Drenagem Urbana (DER/MG)
+Prof. Mounir Khalil El Debs                                    Engº Marcelo Albuquerque Bastos – Especialista em
+Engº Osvaldo Barbosa                                                 Segurança do Trabalho
+Engº Carlos Eduardo Veras Neves – DNIT                         Engª Maria Lúcia Barbosa de Miranda – Consultora
+Engº Iviane Cunha e Santos – DNIT                                    Especial
+Coordenação Geral de Manutenção e Restauração Rodovi-          Tec. Dener dos Santos Coelho – Informática
+     ária – CGMR/DIR/DNIT                                      Tec. João Misquita Ramos – Informática                             Brasil. Departamento Nacional de Infraestrutura de
+Engº Marcos Vaz de Oliveira Moutinho
+     (COMPLETA – Engenharia S/A)                                                                                                         Transportes. Diretoria de Planejamento e Pesquisa.
+                                                                                                                                                  Instituto de Pesquisas Rodoviárias.
+TERCEIRA EDIÇÃO – Rio de Janeiro, 2010                                                                                                  Álbum de projetos – tipo de dispositivos de drenagem.
+MT – DNIT – DIRETORIA GERAL
+DIRETORIA EXECUTIVA                                                                                                               - 5. ed. - Rio de Janeiro, 2018.
+INSTITUTO DE PESQUISAS RODOVIÁRIAS
+                                                                                                                                        n.p.      (IPR. Publ., 736).
+COMISSÃO DE SUPERVISÃO:
+Eng° Gabriel de Lucena Stuckert
+     (DNIT / DPP / IPR)                                                                                                                 1. Rodovias - Drenagem - Projetos. I. Série. II. Título.
+Eng° Mirandir Dias da Silva
+     (DNIT / DPP / IPR)
+
+SEGUNDA EDIÇÃO – Rio de Janeiro, 2006
+MT – DNIT – DIRETORIA DE PLANEJAMENTO E PESQUISA
+INSTITUTO DE PESQUISAS RODOVIÁRIAS
+CONSULTORIA CONTRATADA: Engesur Consultoria e Estudos Técnicos Ltda.
+EQUIPE TÉCNICA:                                                                                                       Impresso no Brasil / Printed in Brazil
+Eng° José Luis Mattos de Britto Pereira                    Téc° Alexandre Martins Ramos
+     (Coordenador)                                              (Técnico em Informática)
+Eng° Zomar Antonio Trinta                                  Téc° Felipe de Oliveira Martins
+
+       MINISTÉRIO DOS TRANSPORTES, PORTOS E AVIAÇÃO CIVIL
+   DEPARTAMENTO NACIONAL DE INFRAESTRUTURA DE TRANSPORTES
+                         DIRETORIA GERAL
+             DIRETORIA DE PLANEJAMENTO E PESQUISA
+               INSTITUTO DE PESQUISAS RODOVIÁRIAS
+
+                                                    Publicação IPR 736
+
+ÁLBUM DE PROJETOS-TIPO DE DISPOSITIVOS DE DRENAGEM
+
+                          5ª Edição
+
+                        Rio de Janeiro
+                             2018
+
+MINISTÉRIO DOS TRANSPORTES, PORTOS E AVIAÇÃO CIVIL
+DEPARTAMENTO NACIONAL DE INFRAESTRUTURA DE TRANSPORTES
+DIRETORIA GERAL
+DIRETORIA DE PLANEJAMENTO E PESQUISA
+INSTITUTO DE PESQUISAS RODOVIÁRIAS
+
+Rodovia Presidente Dutra, Km 163 – Vigário Geral
+CEP: 21240-000 – Rio de Janeiro – RJ
+Tel/Fax: (21) 3545-4753
+e-mail: ipr@dnit.gov.br
+
+TÍTULO:    ÁLBUM DE PROJETOS – TIPO DE DISPOSITIVOS DE DRENAGEM
+Primeira Edição: 1988
+
+Segunda Edição: 2006
+
+     Revisão: DNIT / Engesur
+     Contrato: DNIT / Engesur PG – 157/2001-00
+
+Terceira Edição: 2010
+     Aprovado pela Diretoria Colegiada do DNIT em 20/04/2010.
+     Processo nº 50.607.000890/2010-89
+
+Quarta Edição: 2011
+     Aprovado pela Diretoria Colegiada do DNIT em 11/10/2011.
+     Processo nº 50.600.003.525/2010-96
+
+Quinta Edição: 2018
+     Aprovado pela Diretoria Colegiada do DNIT em 15/05/2018.
+     Processo nº 50600.088186/2012-71

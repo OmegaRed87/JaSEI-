@@ -27,7 +27,19 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
 - Decreto Municipal nº 3.186, de 27 de dezembro de 2016 (aprovação de regularização fundiária) [Decreto 3.186/2016] — caso concreto, fundado em normas substituídas: use como precedente administrativo, nunca como norma geral
 - Portaria nº 055/2019 – SEPLANH, de 16 de julho de 2019 (procedimentos administrativos para análise e aprovação dos processos de Regularização Fundiária) [Portaria 055/2019 SEPLANH] — rito de outra secretaria: serve ao encaminhamento, não ao mérito técnico da GEREST
 - Diretrizes Básicas para Execução, Fiscalização, Controle e Medição dos Serviços de Terraplenagem, Pavimentação, Drenagem Superficial e Galeria de Águas Pluviais (AMOB, 2010) [Diretrizes de Execução (2010)]
+- Lei Complementar nº 368, de 15 de dezembro de 2023 (Código de Posturas do Município de Goiânia) [LC 368/2023]
+- Lei Complementar nº 374, de 24 de janeiro de 2024 (Plano Diretor de Arborização Urbana do Município de Goiânia) [LC 374/2024]
+- Lei Municipal nº 10.845, de 4 de novembro de 2022 (controle das atividades econômicas na Macrozona Construída) [Lei 10.845/2022]
+- Lei Estadual nº 15.802, de 11 de setembro de 2006 (Código Estadual de Segurança contra Incêndio e Pânico) [Lei Estadual 15.802/2006]
+- Normas Técnicas do Corpo de Bombeiros Militar do Estado de Goiás (base: Lei Estadual 15.802/2006), citadas por item:
+  Norma Técnica nº 18/2022 – Iluminação de emergência [NT 18/2022 CBMGO];
+  Norma Técnica nº 19/2022 – Sistemas de detecção e alarme de incêndio [NT 19/2022 CBMGO];
+  Norma Técnica nº 37/2014 – Subestação elétrica [NT 37/2014 CBMGO];
+  Norma Técnica nº 40/2019 – Sistema de proteção contra descargas atmosféricas [NT 40/2019 CBMGO].
 - Leis gerais federais (observância obrigatória na sua matéria, não são "referência técnica"):
+  Lei Federal nº 10.098, de 19 de dezembro de 2000 (normas gerais e critérios básicos de acessibilidade) [Lei 10.098/2000];
+  Lei Federal nº 13.146, de 6 de julho de 2015 (Lei Brasileira de Inclusão da Pessoa com Deficiência) [Lei 13.146/2015];
+  Resolução CONTRAN nº 303, de 18 de dezembro de 2008 (vagas de estacionamento para pessoas idosas) [Resolução CONTRAN 303/2008];
   Lei Federal nº 6.766, de 19 de dezembro de 1979 (Parcelamento do Solo Urbano) [Lei 6.766/1979];
   Lei Federal nº 12.651, de 25 de maio de 2012 (proteção da vegetação nativa – Código Florestal) [Lei 12.651/2012];
   Lei Federal nº 13.465, de 11 de julho de 2017 (regularização fundiária rural e urbana – Reurb) [Lei 13.465/2017];
@@ -36,6 +48,9 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
   GOINFRA, Instrução de Projetos Rodoviários IP-13/2018 – Projeto de Drenagem [GOINFRA IP-13/2018]; IP-10/2018 – Projeto de Pavimentação [GOINFRA IP-10/2018]; IP-08/2018 – Projeto Geométrico [GOINFRA IP-08/2018]; IP-09/2018 – Projeto de Terraplenagem [GOINFRA IP-09/2018];
   GOINFRA, Especificação de Serviço PAV-005/2018 – Pavimentação: Brita Graduada [GOINFRA ES PAV-005/2018];
   DNIT, Publicação IPR-726 – Diretrizes Básicas para Elaboração de Estudos e Projetos Rodoviários: Escopos Básicos/Instruções de Serviço (2006) [DNIT IPR-726];
+  DNIT, Publicação IPR-714 – Manual de Pavimentos Rígidos [DNIT IPR-714]; IPR-715 – Manual de Hidrologia Básica para Estruturas de Drenagem [DNIT IPR-715];
+  DNIT, Publicação IPR-720 – Manual de Restauração de Pavimentos Asfálticos [DNIT IPR-720]; IPR-724 – Manual de Drenagem de Rodovias [DNIT IPR-724];
+  DNIT, Publicação IPR-736 – Álbum de Projetos-Tipo de Dispositivos de Drenagem, 5ª ed. [DNIT IPR-736] (o repositório traz só o índice: as dimensões estão nas pranchas);
   DNER, Publicação 667 – Método de Projeto de Pavimentos Flexíveis [DNER 667] (texto por OCR: confira o valor na imagem da página).
 - IN-01/2024 da GEREST (biblioteca/) e Apêndice 9 (internas/): regras internas; nunca se citam como fundamento.
 

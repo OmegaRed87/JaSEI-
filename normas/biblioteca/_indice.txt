@@ -13,6 +13,9 @@ base legal substituída, e isso muda o que pode servir de fundamento.
 Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são grandes: Plano Diretor 330 mil caracteres, IPR-726 930 mil).
 
 - [lei] lc_324_2019_calcadas.txt — LC 324/2019 — Calçadas (construção, adaptação e manutenção)
+- [lei] lc_368_2023_codigo_de_posturas.txt — LC 368/2023 — Código de Posturas
+- [lei] lc_374_2024_arborizacao_urbana.txt — LC 374/2024 — Plano Diretor de Arborização Urbana
+- [lei] lei_10845_2022_atividades_macrozona.txt — Lei 10.845/2022 — Atividades econômicas na Macrozona Construída
 - [lei] lc_349_2022_plano_diretor.txt — LC 349/2022 — Plano Diretor do Município de Goiânia
 - [lei] lc_364_2023_codigo_de_obras.txt — LC 364/2023 — Código de Obras e Edificações
 - [lei] lc_371_2024_vazios_urbanos.txt — LC 371/2024 — Vazios urbanos
@@ -22,6 +25,10 @@ Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são gran
 - [lei federal] lei_6766_1979_parcelamento_do_solo.txt — Lei Federal 6.766/1979 — Parcelamento do Solo Urbano
 - [lei federal] lei_12651_2012_codigo_florestal.txt — Lei Federal 12.651/2012 — Código Florestal (APP e reserva legal)
 - [lei federal] lei_13465_2017_regularizacao_fundiaria.txt — Lei Federal 13.465/2017 — Regularização fundiária (Reurb)
+- [lei federal] lei_10098_2000_acessibilidade.txt — Lei Federal 10.098/2000 — Normas gerais de acessibilidade
+- [lei federal] lei_13146_2015_inclusao_pcd.txt — Lei Federal 13.146/2015 — Estatuto da Pessoa com Deficiência
+- [lei estadual] lei_estadual_15802_2006_incendio.txt — Lei Estadual GO 15.802/2006 — Código Estadual de Segurança contra Incêndio e Pânico
+- [resolução federal] contran_303_2008_vagas_idosos.txt — Resolução CONTRAN 303/2008 — Vagas de estacionamento para pessoas idosas
 - [decreto] decreto_2845_2025_condominios_de_lotes.txt — Decreto 2.845/2025 — Aprovação e implantação de condomínios de lotes
 - [decreto] decreto_3186_2016_regularizacao_fundiaria.txt — Decreto 3.186/2016 — Regularização fundiária de caso concreto (base legal substituída: precedente, não norma geral)
 - [decreto federal] decreto_9310_2018_reurb.txt — Decreto Federal 9.310/2018 — Procedimentos da Reurb (arquivo = publicação original)
@@ -29,7 +36,16 @@ Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são gran
 - [portaria] portaria_085_2022_seinfra_normas_aprovacao.txt — Portaria SEINFRA 085/2022 — Normas de aprovação
 - [portaria] portaria_262_2020_seinfra_agregado_reciclado.txt — Portaria SEINFRA 262/2020 — Especificação de serviço: agregado reciclado
 - [diretriz municipal] diretrizes_execucao_pav_drenagem_2010.txt — Diretrizes AMOB 2010 — Execução, fiscalização, controle e medição de terraplenagem, pavimentação, drenagem e galerias
+- [norma técnica estadual] nt_18_2022_cbmgo_iluminacao_emergencia.txt — NT 18/2022 CBMGO — Iluminação de emergência
+- [norma técnica estadual] nt_19_2022_cbmgo_deteccao_alarme.txt — NT 19/2022 CBMGO — Detecção e alarme de incêndio
+- [norma técnica estadual] nt_37_2014_cbmgo_subestacao.txt — NT 37/2014 CBMGO — Subestação elétrica
+- [norma técnica estadual] nt_40_2019_cbmgo_spda.txt — NT 40/2019 CBMGO — Proteção contra descargas atmosféricas (SPDA)
 - [referência técnica] dner_667_metodo_pavimentos_flexiveis.txt — DNER — Método de Projeto de Pavimentos Flexíveis (667), OCR aproximado + imagens das páginas
+- [referência técnica] dnit_ipr_714_pavimentos_rigidos.txt — DNIT IPR-714 — Manual de Pavimentos Rígidos
+- [referência técnica] dnit_ipr_715_hidrologia_basica.txt — DNIT IPR-715 — Manual de Hidrologia Básica para Estruturas de Drenagem
+- [referência técnica] dnit_ipr_720_restauracao_asfalticos.txt — DNIT IPR-720 — Manual de Restauração de Pavimentos Asfálticos
+- [referência técnica] dnit_ipr_724_drenagem_rodovias.txt — DNIT IPR-724 — Manual de Drenagem de Rodovias
+- [referência técnica] dnit_ipr_736_album_dispositivos_drenagem.txt — DNIT IPR-736 — Álbum de projetos-tipo de dispositivos de drenagem (só o índice: as dimensões estão nas pranchas)
 - [referência técnica] dnit_ipr_726_2006_diretrizes_estudos_projetos_rodoviarios.txt — DNIT IPR-726 (3ª ed., 2006) — Diretrizes básicas para estudos e projetos rodoviários: escopos básicos e instruções de serviço
 - [referência técnica] goinfra_es_pav_005_2018_brita_graduada.txt — GOINFRA ES PAV-005/2018 — Brita graduada (referência estadual)
 - [referência técnica] goinfra_ip_08_2018_projeto_geometrico.txt — GOINFRA IP-08/2018 — Projeto Geométrico (referência estadual)
