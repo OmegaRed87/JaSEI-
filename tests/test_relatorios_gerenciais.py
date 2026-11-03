@@ -42,6 +42,21 @@ class RelatoriosGerenciaisTests(unittest.TestCase):
         self.assertTrue(pdf.exists())
         self.assertRegex(subprocess.check_output(["pdfinfo", str(pdf)], text=True), r"Pages:\s+[1-9]")
         self.assertIn(marcador, subprocess.check_output(["pdftotext", str(pdf), "-"], text=True))
+        # a logomarca tem de estar embutida na 1ª página, não só citada no .tex
+        imgs = subprocess.check_output(["pdfimages", "-list", "-f", "1", "-l", "1", str(pdf)], text=True)
+        self.assertGreaterEqual(len(imgs.strip().splitlines()), 3, f"{nome}: sem logomarca na 1ª página")
+
+    def test_marca_oficial_existe_e_entra_nos_quatro_relatorios(self):
+        """A logomarca da Prefeitura vai no cabeçalho de todos os relatórios, por caminho absoluto
+        (o pdflatex roda numa pasta temporária, fora do repositório)."""
+        marca = BASE / "modelos" / "marca_prefeitura.png"
+        self.assertTrue(marca.exists(), "a marca oficial extraída do manual deve estar versionada")
+        modelo = (BASE / "modelos" / "relatorio_gerest.tex").read_text()
+        self.assertIn("@@MARCA@@", modelo)          # diário, mensal e anual
+        self.assertIn(r"\includegraphics", modelo)
+        fonte = (BASE / "sei_relatorio.py").read_text()
+        self.assertIn("MARCA", fonte)               # semanal (modelo Tufte próprio)
+        self.assertIn(r"\includegraphics", fonte)
 
     def test_resumo_separa_respostas_com_ressalva_do_total_corretas(self):
         d = {

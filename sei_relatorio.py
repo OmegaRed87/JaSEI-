@@ -422,12 +422,14 @@ def dias_uteis_no_periodo(ini, fim):
 
 # ------------------------------------------------------------ modelo LaTeX dos relatórios diário, mensal e anual
 MODELO_LATEX = BASE / "modelos" / "relatorio_gerest.tex"
+MARCA = BASE / "modelos" / "marca_prefeitura.png"   # logomarca oficial, extraída do manual da marca
 
 
 def documento_latex(titulo, periodo, subtitulo, corpo, gerado=None):
     """Preenche o modelo (modelos/relatorio_gerest.tex). Os campos @@NOME@@ das linhas de comentário ficam como estão."""
     campos = {"TITULO": titulo, "UNIDADE": esc(UNIDADE), "PERIODO": periodo, "SUBTITULO": subtitulo,
-              "GERADO": f"{gerado or datetime.now():%d/%m/%Y às %H:%M}"}
+              "GERADO": f"{gerado or datetime.now():%d/%m/%Y às %H:%M}",
+              "MARCA": MARCA.as_posix()}   # absoluto: o pdflatex roda numa pasta temporária
     linhas = []
     for linha in MODELO_LATEX.read_text(encoding="utf-8").splitlines():
         if not linha.lstrip().startswith("%"):
@@ -1093,7 +1095,9 @@ def gerar_tex(d):
     a(rf"\author{{Gestão e equipe — semana de {per}}}")
     a(rf"\date{{Já SEI! · gerado em {d['gerado']:%d/%m/%Y às %H:%M}}}")
     a(r"\begin{document}")
+    # a marca ocupa a margem larga do Tufte, à direita do título, sem deslocá-lo
     a(r"\maketitle")
+    a(rf"\marginnote[-28mm]{{\includegraphics[width=\linewidth]{{{MARCA.as_posix()}}}}}")
 
     # ---------- Resumo executivo
     frases = [rf"Situação gerencial: \textbf{{{d.get('situacao', 'não classificada')}}}. "

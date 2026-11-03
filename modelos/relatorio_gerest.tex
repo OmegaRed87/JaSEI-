@@ -7,6 +7,7 @@
 %   @@PERIODO@@     o dia, o mês ou o ano do relatório
 %   @@SUBTITULO@@   linha abaixo do período (janela da coleta etc.)
 %   @@GERADO@@      data e hora em que foi gerado
+%   @@MARCA@@       caminho absoluto da logomarca oficial (modelos/marca_prefeitura.png)
 %   @@CORPO@@       o conteúdo, montado pelo sei_relatorio_diario.py / sei_relatorio_periodo.py
 \documentclass[a4paper,10pt]{article}
 \usepackage[utf8]{inputenc}
@@ -16,11 +17,11 @@
 \usepackage[scaled=0.92]{helvet}
 \renewcommand{\familydefault}{\sfdefault}
 \usepackage[a4paper,top=22mm,bottom=20mm,left=18mm,right=18mm,headheight=14pt]{geometry}
-\usepackage{microtype,booktabs,longtable,array,xcolor,tikz,pgfplots,fancyhdr,lastpage,titlesec,enumitem,colortbl,needspace}
+\usepackage{microtype,booktabs,longtable,array,xcolor,tikz,pgfplots,fancyhdr,lastpage,titlesec,enumitem,colortbl,needspace,graphicx}
 \pgfplotsset{compat=1.18}
 
 % ---------- cores institucionais (manual da marca Prefeitura de Goiânia)
-% A logomarca oficial não está disponível neste repositório; não é recriada nem substituída.
+% A logomarca oficial vem do manual da marca (modelos/marca_prefeitura.png): não é recriada nem redesenhada.
 \definecolor{institucionalverde}{HTML}{006B3F}
 \definecolor{institucionalamarelo}{HTML}{FFDD00}
 \colorlet{destaque}{institucionalverde}
@@ -72,10 +73,15 @@
 \newcommand{\notarodape}[1]{\par{\scriptsize\itshape\color{neutro}#1}\par}
 
 \begin{document}
-{\color{destaque}\rule{\textwidth}{2pt}}\par\vspace{2pt}
+{\color{destaque}\rule{\textwidth}{2pt}}\par\vspace{4pt}
+\noindent\begin{minipage}[b]{0.70\textwidth}
 {\Huge\bfseries @@TITULO@@}\par\vspace{2pt}
 {\Large @@UNIDADE@@ · @@PERIODO@@}\par
 {\small\color{neutro}@@SUBTITULO@@}\par
+\end{minipage}\hfill
+\begin{minipage}[b]{0.28\textwidth}\raggedleft
+\includegraphics[width=\linewidth]{@@MARCA@@}
+\end{minipage}\par\vspace{4pt}
 {\color{destaque}\rule{\textwidth}{0.6pt}}\par\medskip
 
 @@CORPO@@
