@@ -185,9 +185,11 @@ TETO_SEMANA_PASSO = 0.20        # teto do uso semanal por dia, contando do rein�
 TETO_SEMANA_CARENCIA = 2        # que anda com o reinício: com sábado 13:00, terça 20%, quarta 40%, quinta 60%,
                                 # sexta 80% (sábado, domingo e segunda dividem os 20% iniciais).
                                 # Abaixo do teto as profundas de fundo rodam; no teto, esperam o dia seguinte.
-# Reta final: da rotina noturna da véspera do reinício (com sábado 13:00, sexta às ROTINA_HORA) até o reinício,
-# sem teto e sem a regra da manhã: o fundo usa tudo o que sobrou da semana, para zerar até a virada.
-# A véspera é calculada (inicio_reta_final), não fixada num dia da semana.
+# Reta final: sem teto e sem a regra da manhã, o fundo usa tudo o que sobrou da semana para zerar até a virada.
+RETA_FINAL_INICIO = "sab 00:00" # dia e hora fixos do início (última ocorrência antes do reinício).
+                                # Vazio = a rotina noturna da véspera, acompanhando o reinício.
+RETA_FINAL_MAX_H = 48           # trava: nunca começa mais do que isso antes do reinício. O dia fixo é independente
+                                # da virada; se ela mudar de dia, sem a trava a reta final abriria a semana sem teto.
 PLANO_AUTO_MIN = 20             # lê o uso do plano sozinho em claude.ai → Configurações → Uso (pelo Chrome do SEI, aba
                                 # própria) a cada N min, com o Chrome livre. Precisa do claude.ai logado nesse Chrome. 0 = só /cota.
 PLANO_OCIOSO_MIN = 60           # sem uso do Claude pelo robô desde a última leitura, só relê o plano depois de N min
@@ -4967,9 +4969,26 @@ def proximo_reset_semanal(agora=None, c=None):
 
 
 def inicio_reta_final(reinicio):
-    """A reta final começa na rotina noturna da véspera do reinício semanal (ex.: quinta 20:00 para sexta 09:00)."""
-    ini = datetime.combine(reinicio.date() - timedelta(days=1), _hm(ROTINA_HORA))
-    return ini if ini < reinicio else reinicio - timedelta(hours=24)
+    """Início da reta final: a última ocorrência de RETA_FINAL_INICIO antes do reinício; vazio,
+    a rotina noturna da véspera (comportamento antigo, derivado do reinício).
+
+    RETA_FINAL_MAX_H existe porque o dia fixo não acompanha o reinício: se a virada mudar de
+    dia — como mudou de sexta para sábado — o dia fixo pode cair muito antes, e a reta final
+    roda sem teto diário. A trava limita o quanto ela pode abrir.
+    """
+    m = re.fullmatch(r"(seg|ter|qua|qui|sex|sab|dom)\w*\s+(\d{1,2})[:h](\d{2})",
+                     (RETA_FINAL_INICIO or "").strip().lower().replace("á", "a"))
+    if m:
+        dia, h, mi = DIAS_CURTOS.index(m.group(1)), int(m.group(2)), int(m.group(3))
+        ini = datetime.combine(reinicio.date() - timedelta(days=(reinicio.weekday() - dia) % 7),
+                               datetime.min.time()).replace(hour=h, minute=mi)
+        if ini >= reinicio:                      # mesmo dia, hora posterior: recua uma semana
+            ini -= timedelta(days=7)
+    else:
+        ini = datetime.combine(reinicio.date() - timedelta(days=1), _hm(ROTINA_HORA))
+        if ini >= reinicio:
+            ini = reinicio - timedelta(hours=24)
+    return max(ini, reinicio - timedelta(hours=RETA_FINAL_MAX_H))
 
 
 def na_reta_final(agora=None, c=None):
