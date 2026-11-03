@@ -144,14 +144,15 @@ CONFERENCIA_LEVE_HORARIOS = ["12:00"]   # dias úteis: lê só a lista da caixa 
 CONFERENCIA_LEVE_TOLERANCIA_MIN = 60    # robô ocupado no horário: tenta de novo até N min depois
 # Rotina noturna: varredura completa + análise + revisão das saídas (só aparece para o administrador)
 ROTINA_ATIVA = True
-ROTINA_HORA = "20:00"           # começa às 20h (horário de Brasília)…
-ROTINA_FIM = "07:00"            # …e trabalha até as 7h do dia seguinte (para de pegar processo novo depois disso)
-ROTINA_DIURNA_INICIO = "08:00"  # rotina diurna: fora da noturna, das 8h às 20h. Regras independentes da noturna:
-ROTINA_DIURNA_FIM = "20:00"     # 2026-10-30.1: de dia, nenhuma análise automática (só pedidos e a conferência leve).
+ROTINA_HORA = "00:00"           # começa à meia-noite (horário de Brasília)…
+ROTINA_FIM = "07:00"            # …e trabalha até as 7h (para de pegar processo novo depois disso)
+ROTINA_DIURNA_INICIO = "08:00"  # rotina diurna: fora da noturna, das 8h à meia-noite. Regras independentes:
+ROTINA_DIURNA_FIM = "23:59"     # 2026-10-30.1: de dia, nenhuma análise automática (só pedidos e a conferência leve).
 # Regra geral (sempre, em qualquer horário): limite esgotado bloqueia; limite semanal previsto para o dia vale para
 # todo uso automático; reta final libera tudo. Fora das duas rotinas (ex.: 7h–8h) só a regra geral vale.
-ROTINA_DIAS = (6, 0, 1, 2, 3)   # dia em que a rotina COMEÇA: 6 = domingo, 0 = segunda … 3 = quinta
-                                # (noites que antecedem os dias úteis)
+ROTINA_DIAS = (0, 1, 2, 3, 4)   # dia em que a rotina COMEÇA: 0 = segunda … 4 = sexta. Com a rotina à meia-noite,
+                                # são as mesmas noites que antecedem os dias úteis — às 20:00 elas começavam na
+                                # véspera (domingo a quinta). Mudar ROTINA_HORA de lado da meia-noite move isto junto.
 # Plano do Claude (Pro): janelas de 5 h, contadas da primeira mensagem, e um limite semanal.
 # Regra da manhã: às COTA_LIVRE_AS, pelo menos COTA_LIVRE_FRACAO da janela tem de estar livre. Entre ROTINA_HORA
 # e COTA_LIVRE_AS o robô usa à vontade uma janela que reinicia até COTA_LIVRE_AS; se a janela for passar desse
@@ -210,7 +211,7 @@ FUNDO_DE_DIA = False            # False = fora da reta final e das viradas, as p
 # Como o fundo decide: compara quanto do limite semanal já foi usado com o teto do dia. O tamanho da semana é aprendido:
 # pelo limite semanal (quando bate), pelas leituras que você manda (/cota semana 35%) e, enquanto não há
 # nenhuma medida, por uma estimativa prudente a partir do tamanho da janela de 5 h.
-COTA_ABRIR_JANELA_AS = "19:55"  # chamada mínima ao Claude nesse horário (nas noites de rotina, antes de ROTINA_HORA): a janela
+COTA_ABRIR_JANELA_AS = "23:55"  # chamada mínima ao Claude nesse horário (nas noites de rotina, antes de ROTINA_HORA): a janela
                                 # de 5 h começa junto com a rotina e reinicia ~1h, e cabe outra inteira (1h–6h) antes das 8h.
                                 # Sem isso, a janela só abria depois da varredura (~22h) e a noite rendia uma janela só.
                                 # Não abre se já houver uma janela em curso. Vazio = desligado.
@@ -233,7 +234,7 @@ MELHORIA_DIA = 5                # 5 = sábado, dia do reinício; robô fora do a
 MELHORIA_HORA = "13:15"         # logo depois do reinício semanal (sab 13:00), com a semana cheia. Mantenha estes dois
                                 # colados ao RESET_SEMANAL: antes eram sexta 09:15, para o reinício de sexta 09:00, e
                                 # com a mudança para sábado passariam a rodar na véspera, com a semana esgotada.
-MELHORIA_ATE = "19:30"          # não começa depois disso (a rotina noturna vem às 20:00)
+MELHORIA_ATE = "23:30"          # não começa depois disso (a rotina noturna vem à meia-noite)
 MELHORIA_JANELA_NOVA_MIN = 15   # "início da nova janela": sem janela em curso, ou janela aberta há até N min
 MELHORIA_MODELO = "opus"        # vazio = diretrizes básicas do agente (CLAUDE_MODELO); preenchido, força o modelo
 MELHORIA_ESFORCO = "medium"     # era "max", que pesava demais: a avaliação roda logo após a virada da semana
@@ -5401,7 +5402,11 @@ def abrir_janela_se_preciso(agora):
     cedo e caber uma segunda janela inteira antes de COTA_LIVRE_AS."""
     if not (COTA_ABRIR_JANELA_AS and ROTINA_ATIVA and ANALISE_ATIVA):
         return
-    if agora.weekday() not in ROTINA_DIAS or not no_intervalo(COTA_ABRIR_JANELA_AS, ROTINA_HORA, agora):
+    # O dia que importa é o da ROTINA, não o de agora: com a rotina à meia-noite, o disparo das
+    # 23:55 cai na véspera, e conferir agora.weekday() barraria todas as noites em silêncio.
+    dia_da_rotina = (agora + timedelta(days=1)).weekday() \
+        if _hm(COTA_ABRIR_JANELA_AS) > _hm(ROTINA_HORA) else agora.weekday()
+    if dia_da_rotina not in ROTINA_DIAS or not no_intervalo(COTA_ABRIR_JANELA_AS, ROTINA_HORA, agora):
         return
     c = ler_cota()
     if c.get("aberta_em") == agora.date().isoformat() or janela_atual(agora) or not achar_claude():
@@ -8243,7 +8248,7 @@ RECUPERACAO = {"id": 0, "msg": None, "escolhido": False}
 
 
 def noite_pendente(agora=None):
-    """Noite anterior (com rotina prevista) que não chegou ao fim: o robô estava fora do ar às 20:00 e só voltou
+    """Noite anterior (com rotina prevista) que não chegou ao fim: o robô estava fora do ar no início da rotina e só voltou
     de manhã, ou caiu no meio e voltou depois do ROTINA_FIM. Devolve a data da noite ou None."""
     agora = agora or datetime.now()
     if not ROTINA_ATIVA or no_intervalo(ROTINA_HORA, ROTINA_FIM, agora) or agora.time() >= _hm(RECUPERAR_ATE) \
