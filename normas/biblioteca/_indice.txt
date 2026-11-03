@@ -4,14 +4,28 @@ Hierarquia para decidir conflitos (do mais forte ao mais fraco):
 1. Leis e leis complementares municipais  2. Decretos  3. Portarias da SEINFRA  4. Diretrizes municipais (AMOB/SEINFRA)
 5. Referências técnicas estaduais e federais (GOINFRA, DNIT, DNER): usar quando a norma municipal for omissa ou remeter a elas
 6. Procedimento INTERNO da GEREST (IN-01/2024): roteiro de trabalho, NÃO é norma oficial — não citar como fundamento a terceiros
+As leis federais (6.766/1979, 12.651/2012, 13.465/2017) são normas gerais de observância obrigatória, não
+referência técnica: entram no nível 1 na sua matéria, com a norma municipal detalhando o que couber ao Município.
+
+Antes de citar, leia a linha "Vigência:" no topo do arquivo: algumas normas têm dispositivo revogado ou
+base legal substituída, e isso muda o que pode servir de fundamento.
 
 Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são grandes: Plano Diretor 330 mil caracteres, IPR-726 930 mil).
 
+- [lei] lc_324_2019_calcadas.txt — LC 324/2019 — Calçadas (construção, adaptação e manutenção)
 - [lei] lc_349_2022_plano_diretor.txt — LC 349/2022 — Plano Diretor do Município de Goiânia
 - [lei] lc_364_2023_codigo_de_obras.txt — LC 364/2023 — Código de Obras e Edificações
 - [lei] lc_371_2024_vazios_urbanos.txt — LC 371/2024 — Vazios urbanos
 - [lei] lc_379_2024_his.txt — LC 379/2024 — Parâmetros urbanísticos para Habitação de Interesse Social
+- [lei] lei_8534_2007_doacao_habitacao_social.txt — Lei 8.534/2007 — Doação de unidades habitacionais e lotes a famílias de baixa renda
+- [lei] lei_8834_2009_aeis.txt — Lei 8.834/2009 — Áreas Especiais de Interesse Social (art. 33 revogado pela LC 349/2022)
+- [lei federal] lei_6766_1979_parcelamento_do_solo.txt — Lei Federal 6.766/1979 — Parcelamento do Solo Urbano
+- [lei federal] lei_12651_2012_codigo_florestal.txt — Lei Federal 12.651/2012 — Código Florestal (APP e reserva legal)
+- [lei federal] lei_13465_2017_regularizacao_fundiaria.txt — Lei Federal 13.465/2017 — Regularização fundiária (Reurb)
 - [decreto] decreto_2845_2025_condominios_de_lotes.txt — Decreto 2.845/2025 — Aprovação e implantação de condomínios de lotes
+- [decreto] decreto_3186_2016_regularizacao_fundiaria.txt — Decreto 3.186/2016 — Regularização fundiária de caso concreto (base legal substituída: precedente, não norma geral)
+- [decreto federal] decreto_9310_2018_reurb.txt — Decreto Federal 9.310/2018 — Procedimentos da Reurb (arquivo = publicação original)
+- [portaria] portaria_055_2019_seplanh_regularizacao_fundiaria.txt — Portaria 055/2019 SEPLANH — Rito de análise e aprovação da regularização fundiária (competência da SEPLANH)
 - [portaria] portaria_085_2022_seinfra_normas_aprovacao.txt — Portaria SEINFRA 085/2022 — Normas de aprovação
 - [portaria] portaria_262_2020_seinfra_agregado_reciclado.txt — Portaria SEINFRA 262/2020 — Especificação de serviço: agregado reciclado
 - [diretriz municipal] diretrizes_execucao_pav_drenagem_2010.txt — Diretrizes AMOB 2010 — Execução, fiscalização, controle e medição de terraplenagem, pavimentação, drenagem e galerias

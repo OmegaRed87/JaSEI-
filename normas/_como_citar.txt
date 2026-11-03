@@ -21,7 +21,17 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
 - Decreto Municipal nº 2.845, de 8 de outubro de 2025 (aprovação e implantação dos Condomínios de Lotes) [Decreto 2.845/2025]
 - Portaria SEINFRA nº 085/2022, de 19 de maio de 2022 (autorização e tramitação de processos de aprovação de estudos, relatórios e projetos de infraestrutura) [Portaria 085/2022]
 - Portaria nº 262/2020 da Secretaria Municipal de Infraestrutura e Serviços Públicos, de 30 de novembro de 2020 (execução de reforço do subleito, sub-base e base mista com agregado reciclado) [Portaria 262/2020]
+- Lei Complementar nº 324, de 28 de novembro de 2019 (construção, modificação, adaptação, manutenção e outras intervenções nas calçadas do Município de Goiânia) [LC 324/2019]
+- Lei Municipal nº 8.834, de 22 de julho de 2009 (Áreas Especiais de Interesse Social – AEIS) [Lei 8.834/2009] — o art. 33 e seu parágrafo único foram revogados pelo art. 303, IV da LC 349/2022; o restante vale enquanto consonante com o Plano Diretor (LC 349/2022, art. 281, parágrafo único)
+- Lei Municipal nº 8.534, de 31 de maio de 2007 (doação de unidades habitacionais ou lotes a famílias de baixa renda – Programa Municipal de Habitação de Interesse Social) [Lei 8.534/2007]
+- Decreto Municipal nº 3.186, de 27 de dezembro de 2016 (aprovação de regularização fundiária) [Decreto 3.186/2016] — caso concreto, fundado em normas substituídas: use como precedente administrativo, nunca como norma geral
+- Portaria nº 055/2019 – SEPLANH, de 16 de julho de 2019 (procedimentos administrativos para análise e aprovação dos processos de Regularização Fundiária) [Portaria 055/2019 SEPLANH] — rito de outra secretaria: serve ao encaminhamento, não ao mérito técnico da GEREST
 - Diretrizes Básicas para Execução, Fiscalização, Controle e Medição dos Serviços de Terraplenagem, Pavimentação, Drenagem Superficial e Galeria de Águas Pluviais (AMOB, 2010) [Diretrizes de Execução (2010)]
+- Leis gerais federais (observância obrigatória na sua matéria, não são "referência técnica"):
+  Lei Federal nº 6.766, de 19 de dezembro de 1979 (Parcelamento do Solo Urbano) [Lei 6.766/1979];
+  Lei Federal nº 12.651, de 25 de maio de 2012 (proteção da vegetação nativa – Código Florestal) [Lei 12.651/2012];
+  Lei Federal nº 13.465, de 11 de julho de 2017 (regularização fundiária rural e urbana – Reurb) [Lei 13.465/2017];
+  Decreto Federal nº 9.310, de 15 de março de 2018 (normas gerais e procedimentos da Reurb) [Decreto 9.310/2018] — o arquivo é a publicação original: confirme a redação vigente antes de citar.
 - Referências técnicas, só quando a norma municipal for omissa ou remeter a elas (diga isso ao citar):
   GOINFRA, Instrução de Projetos Rodoviários IP-13/2018 – Projeto de Drenagem [GOINFRA IP-13/2018]; IP-10/2018 – Projeto de Pavimentação [GOINFRA IP-10/2018]; IP-08/2018 – Projeto Geométrico [GOINFRA IP-08/2018]; IP-09/2018 – Projeto de Terraplenagem [GOINFRA IP-09/2018];
   GOINFRA, Especificação de Serviço PAV-005/2018 – Pavimentação: Brita Graduada [GOINFRA ES PAV-005/2018];

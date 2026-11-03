@@ -60,6 +60,39 @@ CATALOGO = [
     (r"\bIN[\s-]*0?1(/2024)?\b.*gerest|instru[çc][ãa]o\s+normativa\s+(in[\s-]*)?0?1",
      "IN-01/2024 da GEREST — procedimento INTERNO de análise de projetos (não é norma oficial)",
      "biblioteca/in_01_2024_gerest_procedimento_interno.txt"),
+    # --- normas da pasta "Enviar ao PI" (conferidas em 03/11/2026; ver nota de vigência no topo de cada arquivo)
+    (r"(lei\s+)?(federal\s*)?(n[ºo°.]*\s*)?6\.?766|parcelamento\s+do\s+solo",
+     "Lei Federal nº 6.766, de 19 de dezembro de 1979 — Parcelamento do Solo Urbano",
+     "biblioteca/lei_6766_1979_parcelamento_do_solo.txt"),
+    (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?324|lei\s+das\s+cal[çc]adas",
+     "Lei Complementar nº 324, de 28 de novembro de 2019 — construção, modificação, adaptação e manutenção "
+     "das calçadas do Município de Goiânia", "biblioteca/lc_324_2019_calcadas.txt"),
+    (r"(lei\s*)?(municipal\s*)?(n[ºo°.]*\s*)?8\.?834|\bAEIS\b|[áa]reas?\s+especiais?\s+de\s+interesse\s+social",
+     "Lei Municipal nº 8.834, de 22 de julho de 2009 — Áreas Especiais de Interesse Social (AEIS); o art. 33 "
+     "foi revogado pelo art. 303, IV da LC 349/2022",
+     "biblioteca/lei_8834_2009_aeis.txt"),
+    (r"(lei\s+)?(federal\s*)?(n[ºo°.]*\s*)?13\.?465|\breurb\b|regulariza[çc][ãa]o\s+fundi[áa]ria",
+     "Lei Federal nº 13.465, de 11 de julho de 2017 — regularização fundiária rural e urbana (Reurb)",
+     "biblioteca/lei_13465_2017_regularizacao_fundiaria.txt"),
+    (r"decreto\s*(federal\s*)?(n[ºo°.]*\s*)?9\.?310",
+     "Decreto Federal nº 9.310, de 15 de março de 2018 — normas gerais e procedimentos da Reurb "
+     "(arquivo: publicação original; confira a redação vigente)",
+     "biblioteca/decreto_9310_2018_reurb.txt"),
+    (r"(lei\s+)?(federal\s*)?(n[ºo°.]*\s*)?12\.?651|c[óo]digo\s+florestal|[áa]rea\s+de\s+preserva[çc][ãa]o\s+permanente|\bAPP\b",
+     "Lei Federal nº 12.651, de 25 de maio de 2012 — proteção da vegetação nativa (Código Florestal)",
+     "biblioteca/lei_12651_2012_codigo_florestal.txt"),
+    (r"portaria\s*(seplanh\s*)?(n[ºo°.]*\s*)?0?55\s*/\s*2019",
+     "Portaria nº 055/2019 – SEPLANH — procedimentos administrativos para análise e aprovação dos processos "
+     "de Regularização Fundiária (rito da SEPLANH, não da SEINFRA)",
+     "biblioteca/portaria_055_2019_seplanh_regularizacao_fundiaria.txt"),
+    (r"decreto\s*(municipal\s*)?(n[ºo°.]*\s*)?3\.?186",
+     "Decreto Municipal nº 3.186, de 27 de dezembro de 2016 — aprovação de regularização fundiária "
+     "(caso concreto; base legal substituída, vale como precedente administrativo)",
+     "biblioteca/decreto_3186_2016_regularizacao_fundiaria.txt"),
+    (r"(lei\s*)?(municipal\s*)?(n[ºo°.]*\s*)?8\.?534",
+     "Lei Municipal nº 8.534, de 31 de maio de 2007 — doação de unidades habitacionais ou lotes a famílias "
+     "de baixa renda no Programa Municipal de Habitação de Interesse Social",
+     "biblioteca/lei_8534_2007_doacao_habitacao_social.txt"),
 ]
 
 ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,3})(?:\s*[º°o](?!\w))?(?:\s*-\s*([A-Z])\b)?"
