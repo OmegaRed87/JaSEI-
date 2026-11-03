@@ -1070,7 +1070,6 @@ def gerar_tex(d):
 \usepackage[T1]{fontenc}
 \usepackage[brazil]{babel}
 \usepackage{lmodern}
-\usepackage[scaled=0.92]{helvet}
 \renewcommand{\familydefault}{\sfdefault}
 \usepackage{booktabs,longtable,array,tikz,xcolor,graphicx,pgfplots}
 \pgfplotsset{compat=1.18}
@@ -1283,12 +1282,13 @@ def gerar_tex(d):
             a(rf"\item {esc(v['Processo'])} — {esc(v.get('Situação na GEREST', ''), 90)}"
               + (rf" · {esc(R.atribuido(v))}" if R.atribuido(v) else ""))
         a(r"\end{itemize}")
-    a(r"\paragraph{Há mais tempo na unidade.}")
-    a(r"\begin{itemize}")
-    for v in d["mais_antigos"]:
-        a(rf"\item {esc(v['Processo'])} — {esc(v['Dias na unidade'])} dias · {esc(v.get('Classificação') or 'sem análise', 50)}"
-          + (rf" · {esc(R.atribuido(v))}" if R.atribuido(v) else " · sem atribuição"))
-    a(r"\end{itemize}")
+    if d["mais_antigos"]:
+        a(r"\paragraph{Há mais tempo na unidade.}")
+        a(r"\begin{itemize}")
+        for v in d["mais_antigos"]:
+            a(rf"\item {esc(v['Processo'])} — {esc(v['Dias na unidade'])} dias · {esc(v.get('Classificação') or 'sem análise', 50)}"
+              + (rf" · {esc(R.atribuido(v))}" if R.atribuido(v) else " · sem atribuição"))
+        a(r"\end{itemize}")
     if d["rel_chegadas"]:
         a(rf"\paragraph{{Chegadas com possíveis processos relacionados ({len(d['rel_chegadas'])}).}}")
         a(r"\begin{itemize}")
