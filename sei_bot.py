@@ -178,13 +178,16 @@ LIMITE_SEMANAL = None           # o plano tem limite semanal? None = pelo plano 
                                 # limite semanal, o robô PAUSA todo uso do Claude e avisa o administrador; o controle da
                                 # semana só liga quando você retomar (/cota retomar ou o botão ▶️ do aviso).
 SEMANAL_LEMBRAR_H = 6           # pausado pelo limite semanal: repete o aviso ao administrador a cada N horas
-RESET_SEMANAL = "sex 09:00"     # reinício do limite semanal (claude.ai → Configurações → Uso). Também por
-                                # /cota semana sex 09:00; vazio = o robô aprende quando o limite semanal bater.
-TETO_SEMANA_PASSO = 0.20        # teto do uso semanal por dia, contando do reinício: com reinício na sexta, até o fim de
-TETO_SEMANA_CARENCIA = 2        # segunda 20%, terça 40%, quarta 60%, quinta 80% (sexta, sábado e domingo dividem os 20%).
+RESET_SEMANAL = "sab 13:00"     # reinício do limite semanal (claude.ai → Configurações → Uso). Também por
+                                # /cota semana sab 13:00; vazio = o robô aprende quando o limite semanal bater.
+                                # Só vale de reserva: o valor lido no claude.ai (estado/_cota_claude.json) tem preferência.
+TETO_SEMANA_PASSO = 0.20        # teto do uso semanal por dia, contando do reinício. Os dias saem de dias_do_teto(),
+TETO_SEMANA_CARENCIA = 2        # que anda com o reinício: com sábado 13:00, terça 20%, quarta 40%, quinta 60%,
+                                # sexta 80% (sábado, domingo e segunda dividem os 20% iniciais).
                                 # Abaixo do teto as profundas de fundo rodam; no teto, esperam o dia seguinte.
-# Reta final: da rotina noturna da véspera do reinício (quinta às ROTINA_HORA) até o reinício semanal (sexta 09:00),
+# Reta final: da rotina noturna da véspera do reinício (com sábado 13:00, sexta às ROTINA_HORA) até o reinício,
 # sem teto e sem a regra da manhã: o fundo usa tudo o que sobrou da semana, para zerar até a virada.
+# A véspera é calculada (inicio_reta_final), não fixada num dia da semana.
 PLANO_AUTO_MIN = 20             # lê o uso do plano sozinho em claude.ai → Configurações → Uso (pelo Chrome do SEI, aba
                                 # própria) a cada N min, com o Chrome livre. Precisa do claude.ai logado nesse Chrome. 0 = só /cota.
 PLANO_OCIOSO_MIN = 60           # sem uso do Claude pelo robô desde a última leitura, só relê o plano depois de N min
@@ -222,11 +225,13 @@ RELATORIO_DIARIO_HORA = "06:00" # que a unidade fez entre as duas últimas varre
 RELATORIO_MENSAL_ATIVO = True   # 🗓️ mensal (PDF): o mês anterior, no 1º dia útil do mês, junto com o diário
 RELATORIO_ANUAL_ATIVO = True    # 📆 anual (PDF): o ano anterior, no 1º dia útil a partir de 2 de janeiro
 RELATORIO_DIARIO_ESPERA_MIN = 90    # varredura ainda rodando no horário: espera até N min por ela antes de mandar
-# 🧭 Avaliação semanal dos agentes (2026-10-26.2): na sexta, depois da rotina da noite de quinta, no início de uma janela
-# nova do plano, um agente de planejamento lê os logs da semana e sugere melhorias (só sugere; /melhorias roda na hora)
+# 🧭 Avaliação semanal dos agentes (2026-10-26.2): no dia do reinício do plano, no início de uma janela nova,
+# um agente de planejamento lê os logs da semana e sugere melhorias (só sugere; /melhorias roda na hora)
 MELHORIA_ATIVA = True
-MELHORIA_DIA = 4                # 4 = sexta; robô fora do ar na sexta: tenta no sábado e no domingo
-MELHORIA_HORA = "09:15"         # 2026-10-30.1: depois do reinício semanal (sex 09:00); antes, a semana costuma estar esgotada
+MELHORIA_DIA = 5                # 5 = sábado, dia do reinício; robô fora do ar: tenta no domingo e na segunda
+MELHORIA_HORA = "13:15"         # logo depois do reinício semanal (sab 13:00), com a semana cheia. Mantenha estes dois
+                                # colados ao RESET_SEMANAL: antes eram sexta 09:15, para o reinício de sexta 09:00, e
+                                # com a mudança para sábado passariam a rodar na véspera, com a semana esgotada.
 MELHORIA_ATE = "19:30"          # não começa depois disso (a rotina noturna vem às 20:00)
 MELHORIA_JANELA_NOVA_MIN = 15   # "início da nova janela": sem janela em curso, ou janela aberta há até N min
 MELHORIA_MODELO = "opus"        # etapa de planejamento: Opus com esforço máximo
@@ -5231,6 +5236,21 @@ def fracao_tempo_semana(agora=None, c=None):
     return None if not ini else max(0.0, min(1.0, (agora - ini) / timedelta(days=7)))
 
 
+def dias_do_teto(c=None):
+    """Nomes dos dias em que o teto do uso semanal sobe, contados do reinício do plano.
+
+    Sai da mesma regra de teto_semana (passo por dia depois da carência), para o texto do
+    /cota não poder divergir do cálculo: antes a frase era fixa em "de segunda a quinta",
+    o que só valia enquanto o plano renovava na sexta.
+    """
+    r = proximo_reset_semanal(c=c)
+    if not r or TETO_SEMANA_PASSO <= 0:
+        return []
+    degraus = int(round(1 / TETO_SEMANA_PASSO)) - 1          # até o último antes de 100%
+    primeiro = r.weekday() + TETO_SEMANA_CARENCIA + 1        # o reinício e a carência ficam no piso
+    return [NOMES_DIAS[(primeiro + i) % 7] for i in range(degraus)]
+
+
 def teto_semana(agora=None, c=None):
     """Quanto do limite semanal pode estar usado até o fim de hoje (0 a 1), ou None sem reinício conhecido.
     Conta os dias de calendário desde o reinício: TETO_SEMANA_PASSO por dia depois da carência."""
@@ -5438,12 +5458,15 @@ def linhas_cota(agora=None):
     elif not controle_semanal(c):
         linhas.append("• Semana: o plano não tem limite semanal (só a janela de 5 h). Se ele aparecer, o robô pausa e avisa.")
     else:
-        linhas.append("• Semana: dia e hora da renovação ainda não conhecidos (<code>/cota semana sex 09:00</code>)")
+        linhas.append("• Semana: dia e hora da renovação ainda não conhecidos (<code>/cota semana sab 13:00</code>)")
     linhas += ["", "⚖️ <b>Regra geral</b> · vale sempre, em qualquer horário",
                "• Limite do plano esgotado: nenhuma chamada até a renovação."]
     if controle_semanal(c):
-        linhas.append(f"• Limite semanal previsto por dia: sobe {TETO_SEMANA_PASSO:.0%} por dia, de segunda a quinta "
-                      "(20%, 40%, 60%, 80%); vale para todo uso automático"
+        dt = dias_do_teto(c)
+        faixa = (f"de {dt[0]} a {dt[-1]} ("
+                 + ", ".join(f"{TETO_SEMANA_PASSO * (i + 1):.0%}" for i in range(len(dt))) + ")") if dt else "a cada dia"
+        linhas.append(f"• Limite semanal previsto por dia: sobe {TETO_SEMANA_PASSO:.0%} por dia, {faixa}"
+                      "; vale para todo uso automático"
                       + (f" · hoje: <b>{teto:.0%}</b>" if teto is not None and not reta else "") + ".")
     else:
         linhas.append("• Sem limite semanal: o teto do dia, a reta final e a estimativa da semana estão desligados.")
@@ -6139,7 +6162,7 @@ def linhas_tokens(agora=None, horas=24):
 
 def cmd_cota(texto=""):
     """/cota · /cota 18:50 70% (leitura da sessão no claude.ai: reinicia às 18:50, 70% usada) · /cota semana 5%
-    (leitura da semana) · /cota semana sex 09:00 (reinício semanal) · /cota limpar (esquece janela e bloqueio) ·
+    (leitura da semana) · /cota semana sab 13:00 (reinício semanal) · /cota limpar (esquece janela e bloqueio) ·
     /cota zerar (troca de conta ou de plano: apaga também as medidas) · /cota retomar (pausa do limite semanal)"""
     arg = texto.split(maxsplit=1)[1].strip().lower() if len(texto.split()) > 1 else ""
     agora = datetime.now()
@@ -6189,7 +6212,7 @@ def cmd_cota(texto=""):
             return
     elif arg.startswith("semana") and not re.fullmatch(r"semana\s+(\d{1,3})\s*%", arg):
         enviar("Use /cota semana <dia> <hora> (reinício semanal) ou /cota semana <N>% (quanto já foi usado), como "
-               "aparece em claude.ai → Configurações → Uso. Exemplos: /cota semana sex 09:00 · /cota semana 5%")
+               "aparece em claude.ai → Configurações → Uso. Exemplos: /cota semana sab 13:00 · /cota semana 5%")
         return
     m = re.fullmatch(r"(\d{1,2})[:h](\d{2})(?:\s+(\d{1,3})\s*%)?", arg)
     if m:
@@ -6215,7 +6238,7 @@ def cmd_cota(texto=""):
     linhas += ["", "<i>O robô não vê o que você usa no claude.ai ou no terminal (conta para os mesmos limites). "
                "Mande as leituras de claude.ai → Configurações → Uso quando quiser: <code>/cota 18:50 70%</code> = sessão "
                "reinicia às 18:50, 70% usada · <code>/cota semana 5%</code> = semana 5% usada · "
-               "<code>/cota semana sex 09:00</code> = reinício semanal · <code>/cota limpar</code> esquece a janela · "
+               "<code>/cota semana sab 13:00</code> = reinício semanal · <code>/cota limpar</code> esquece a janela · "
                "<code>/cota zerar</code> apaga tudo (troca de conta) · <code>/cota ler</code> lê agora no claude.ai.</i>"]
     enviar("\n".join(linhas), html=True)
 
@@ -6788,7 +6811,7 @@ def enviar_gestao_tokens(horas=24):
             plano = [l for l in linhas_plano_status() if "Limite" in l or "janela" in l.lower()][:4]
         except Exception:
             plano = []
-        reset = (ler_cota().get("reset_semanal") or RESET_SEMANAL or "sex 09:00")
+        reset = (ler_cota().get("reset_semanal") or RESET_SEMANAL or "sab 13:00")
         enviar(T.relatorio(horas, reset, plano), html=True, chat=CHAT_ID)
     except Exception as e:
         enviar(f"⚠️ A gestão dos tokens não saiu: {h_(repr(e))[:300]}", html=True, chat=CHAT_ID)

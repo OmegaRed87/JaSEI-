@@ -124,7 +124,7 @@ def linhas_periodo(titulo, tot):
     return out
 
 
-def inicio_semana(reset="sex 09:00", agora=None):
+def inicio_semana(reset="sab 13:00", agora=None):
     dias = {"seg": 0, "ter": 1, "qua": 2, "qui": 3, "sex": 4, "sab": 5, "sáb": 5, "dom": 6}
     agora = agora or datetime.now().astimezone()
     dia, _, hm = reset.partition(" ")
@@ -134,7 +134,7 @@ def inicio_semana(reset="sex 09:00", agora=None):
     return alvo if alvo <= agora else alvo - timedelta(days=7)
 
 
-def relatorio(horas=24, reset="sex 09:00", plano_linhas=None):
+def relatorio(horas=24, reset="sab 13:00", plano_linhas=None):
     """Texto HTML (Telegram) da gestão de tokens: últimas `horas` e a semana do plano."""
     agora = datetime.now().astimezone()
     semana = inicio_semana(reset, agora)
