@@ -31,6 +31,32 @@ _spec.loader.exec_module(sei_relatorio_periodo)
 TEM_LATEX = all(shutil.which(p) for p in ("pdflatex", "pdfinfo", "pdftotext"))
 
 
+def _fixture_semanal():
+    """Semana controlada e vazia: a base para os testes de compilação do relatório semanal."""
+    return {
+        "ini": date(2026, 1, 5), "fim": date(2026, 1, 11), "gerado": datetime(2026, 1, 12, 9),
+        "atual": {"chegadas": 0, "saidas": 0, "saldo": 0, "lead": None, "cycle": None, "espera": None,
+                  "eficiencia": None, "no_prazo": None, "correta": None, "conformidade": None, "erro": None,
+                  "retorno": None, "revisadas": 0, "parcial": False, "lead_p85": None,
+                  "lista_chegadas": [], "lista_saidas": [],
+                  "respostas": {"correta": 0, "ressalvas": 0, "incorreta": 0, "nao_revisada": 0}},
+        "anterior": {k: None for k in ("chegadas", "saidas", "saldo", "lead", "cycle", "espera", "eficiencia",
+                                       "no_prazo", "correta", "conformidade", "erro", "retorno")},
+        "media": {}, "n_media": 0, "estoque_ini": 0, "estoque_fim": 0, "idade_mediana": 0,
+        "acima_prazo": 0, "sem_atribuicao": 0, "capacidade": None, "demanda": 0, "semanas_estoque": None,
+        "ativos": 0, "dias_fora_prox": 0, "capacidade_ajustada": 0, "proxima_semana": None, "equipe": [],
+        "aprovacoes": [], "afast_semana": [], "afast_hoje": [], "afast_mod": mock.Mock(),
+        "n_janela": 0, "janela_ini": date(2026, 1, 5),
+        "semanas": [{"ini": date(2026, 1, 5), "chegadas": 0, "saidas": 0, "parcial": False,
+                     "lead": None, "cycle": None, "sem_dados": True}],
+        "controle": [], "prontos": [], "mais_antigos": [], "faixas": [("0–30", 0)],
+        "situacao": "estável", "alertas_gerenciais": [], "cobertura": date(2026, 1, 1),
+        "aprovacoes_antes": [], "mapa_mod": None, "caixa_coleta": date(2026, 1, 11), "caixa_n": 0,
+        "por_classe": [], "serie": [(date(2026, 1, 5), 0), (date(2026, 1, 11), 0)], "rel_chegadas": [],
+        "robo": {"varreduras": 0, "analises": 0, "profundas": 0, "revisoes": 0},
+    }
+
+
 class RelatoriosGerenciaisTests(unittest.TestCase):
     def compila_e_confere(self, tmp, nome, tex, marcador):
         """Compila o .tex na pasta temporária e confere PDF, páginas e texto. Não grava no repositório."""
@@ -136,26 +162,21 @@ class RelatoriosGerenciaisTests(unittest.TestCase):
         self.assertNotIn(r"\definecolor{serie1}{HTML}{2A78D6}", fonte)
 
     @unittest.skipUnless(TEM_LATEX, "ferramentas LaTeX/PDF não instaladas")
+    def test_processo_sem_assunto_nao_derruba_o_relatorio_semanal(self):
+        """Processo com assunto vazio fazia a célula começar com \\newline, e o LaTeX aborta a
+        compilação inteira ('There's no line here to end'): um processo derrubava o relatório."""
+        semanal = _fixture_semanal()
+        semanal["atual"]["lista_chegadas"] = [
+            {"numero": "26.18.000001380-0", "chegada": date(2026, 1, 7), "assunto": "",
+             "classe": "sem análise", "de": "SEINFRA/DIRPPO", "prioridade": "média"},
+        ]
+        semanal["atual"]["chegadas"] = 1
+        with tempfile.TemporaryDirectory() as tmp:
+            self.compila_e_confere(tmp, "semanal", sei_relatorio.gerar_tex(semanal), "Relatório semanal")
+
+    @unittest.skipUnless(TEM_LATEX, "ferramentas LaTeX/PDF não instaladas")
     def test_modelos_periodico_e_semanal_compilam_com_dados_controlados(self):
-        semanal = {
-            "ini": date(2026, 1, 5), "fim": date(2026, 1, 11), "gerado": datetime(2026, 1, 12, 9),
-            "atual": {"chegadas": 0, "saidas": 0, "saldo": 0, "lead": None, "cycle": None, "espera": None,
-                      "eficiencia": None, "no_prazo": None, "correta": None, "conformidade": None, "erro": None,
-                      "retorno": None, "revisadas": 0, "parcial": False, "lead_p85": None,
-                      "lista_chegadas": [], "lista_saidas": [],
-                      "respostas": {"correta": 0, "ressalvas": 0, "incorreta": 0, "nao_revisada": 0}},
-            "anterior": {k: None for k in ("chegadas", "saidas", "saldo", "lead", "cycle", "espera", "eficiencia", "no_prazo", "correta", "conformidade", "erro", "retorno")},
-            "media": {}, "n_media": 0, "estoque_ini": 0, "estoque_fim": 0, "idade_mediana": 0,
-            "acima_prazo": 0, "sem_atribuicao": 0, "capacidade": None, "demanda": 0, "semanas_estoque": None,
-            "ativos": 0, "dias_fora_prox": 0, "capacidade_ajustada": 0, "proxima_semana": None, "equipe": [], "aprovacoes": [], "afast_semana": [], "afast_hoje": [], "afast_mod": mock.Mock(),
-            "n_janela": 0, "janela_ini": date(2026, 1, 5),
-            "semanas": [{"ini": date(2026, 1, 5), "chegadas": 0, "saidas": 0, "parcial": False,
-                         "lead": None, "cycle": None, "sem_dados": True}],
-            "controle": [], "prontos": [], "mais_antigos": [], "faixas": [("0–30", 0)],
-            "situacao": "estável", "alertas_gerenciais": [], "cobertura": date(2026, 1, 1),
-            "aprovacoes_antes": [], "mapa_mod": None, "caixa_coleta": date(2026, 1, 11), "caixa_n": 0,
-            "por_classe": [], "serie": [(date(2026, 1, 5), 0), (date(2026, 1, 11), 0)], "rel_chegadas": [], "robo": {"varreduras": 0, "analises": 0, "profundas": 0, "revisoes": 0},
-        }
+        semanal = _fixture_semanal()
         periodico_base = {
             "ini": date(2026, 1, 1), "fim": date(2026, 1, 31), "tipo": "mensal", "gerado": datetime(2026, 2, 1, 9),
             "nome": "janeiro de 2026", "cobertura": date(2026, 1, 1), "sem_dados": False, "parcial": False,

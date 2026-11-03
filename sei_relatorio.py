@@ -915,6 +915,15 @@ def esc(t, n=None):
     return "".join(MATEMATICA.get(ch) or SUBST.get(ch, ch) for ch in t)
 
 
+def celula(*partes):
+    r"""Junta partes de uma célula com \newline, pulando as vazias.
+
+    Um \newline no começo da célula aborta a compilação inteira ("There's no line here to
+    end"): bastava um processo sem assunto para derrubar o relatório da semana toda.
+    """
+    return r"\newline ".join(p for p in partes if p and str(p).strip())
+
+
 def num(x, casas=0):
     if x is None:
         return "—"
@@ -1073,15 +1082,27 @@ def gerar_tex(d):
 \usepackage[brazil]{babel}
 \usepackage{lmodern}
 \renewcommand{\familydefault}{\sfdefault}
-\usepackage{booktabs,longtable,array,tikz,xcolor,graphicx,pgfplots}
+\usepackage{booktabs,longtable,array,tikz,xcolor,graphicx,pgfplots,titlesec}
 \pgfplotsset{compat=1.18}
 % Cores institucionais do manual da marca Prefeitura de Goiânia.
-% A logomarca oficial não está disponível neste repositório; não é recriada nem substituída.
+% A logomarca oficial vem do manual (modelos/marca_prefeitura.png): não é recriada.
 \definecolor{institucionalverde}{HTML}{006B3F}
 \definecolor{institucionalamarelo}{HTML}{FFDD00}
 \colorlet{serie1}{institucionalverde}
-\colorlet{serie2}{institucionalamarelo}
+% O amarelo institucional (#FFDD00) sobre branco quase não se lê: nos gráficos entra o âmbar,
+% que é a mesma família e sustenta o contraste. O amarelo segue sendo a cor da marca.
+\definecolor{serie2}{HTML}{B8860B}
 \colorlet{mapaazul}{institucionalverde}
+% Mesmos papéis de texto do modelo comum, para a família de relatórios falar uma língua só.
+\definecolor{tinta}{HTML}{1A1A19}
+\definecolor{secundario}{HTML}{52514C}
+\definecolor{neutro}{HTML}{7B7A73}
+\definecolor{fio}{HTML}{DEDEDA}
+% A classe Tufte põe título e seções em itálico: com tudo inclinado, nada se destaca.
+\titleformat{\section}{\large\bfseries\color{tinta}}{}{0pt}{}[{\color{fio}\titlerule}]
+\titlespacing*{\section}{0pt}{18pt}{6pt}
+\titleformat{\subsection}{\normalsize\bfseries\color{tinta}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
 \setcounter{secnumdepth}{0}
 \setlength{\tabcolsep}{3pt}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
@@ -1095,12 +1116,19 @@ def gerar_tex(d):
     a(rf"\author{{Gestão e equipe — semana de {per}}}")
     a(rf"\date{{Já SEI! · gerado em {d['gerado']:%d/%m/%Y às %H:%M}}}")
     a(r"\begin{document}")
-    # a marca ocupa a margem larga do Tufte, à direita do título, sem deslocá-lo
-    a(r"\maketitle")
-    a(rf"\marginnote[-28mm]{{\includegraphics[width=\linewidth]{{{MARCA.as_posix()}}}}}")
+    # Mastro igual ao dos demais relatórios, no lugar do \maketitle em itálico da classe Tufte.
+    # A marca ocupa a margem larga, à direita do título, sem deslocá-lo.
+    a(r"\thispagestyle{empty}")   # o cabeçalho corrente repetia o título na própria página dele
+    a(r"{\color{institucionalverde}\rule{\textwidth}{2pt}}\par\vspace{6pt}")
+    a(rf"{{\LARGE\color{{tinta}}Relatório semanal da {esc(UNIDADE)}}}\par\vspace{{4pt}}")
+    a(rf"{{\normalsize\color{{secundario}}Gestão e equipe — semana de {per}}}\par\vspace{{2pt}}")
+    a(rf"{{\small\color{{neutro}}Já SEI! · gerado em {d['gerado']:%d/%m/%Y às %H:%M}}}\par\vspace{{10pt}}")
+    a(r"{\color{fio}\rule{\textwidth}{0.6pt}}\par\vspace{12pt}")
+    a(rf"\marginnote[-34mm]{{\includegraphics[width=\linewidth]{{{MARCA.as_posix()}}}}}")
 
     # ---------- Resumo executivo
-    frases = [rf"Situação gerencial: \textbf{{{d.get('situacao', 'não classificada')}}}. "
+    cor_sit = {"crítica": "problema", "atenção": "atencao", "estável": "ok"}.get(d.get("situacao"), "tinta")
+    frases = [rf"Situação gerencial: \textbf{{\color{{{cor_sit}}}{d.get('situacao', 'não classificada')}}}. "
               + (rf"Alertas: {esc('; '.join(d.get('alertas_gerenciais', [])))}. " if d.get('alertas_gerenciais') else "")
               + rf"Na semana de {per}, a unidade recebeu \destaque{{{at['chegadas']}}} processos e deu saída em "
               rf"\destaque{{{at['saidas']}}} (saldo {('+' if at['saldo'] > 0 else '')}{at['saldo']}); o estoque "
@@ -1253,9 +1281,11 @@ def gerar_tex(d):
             onde = (esc(loc["fonte"], 90) + rf" \newline {loc['lat']:.5f}, {loc['lon']:.5f}") if loc else \
                 r"\textit{não identificada} (informe em estado/\_localizacoes.json)"
             prazo = "" if x["dias_assinatura"] is None else (r"$^{*}$" if x["dias_assinatura"] > PRAZO_ASSINATURA else "")
-            a(rf"{i + 1} & {esc(x['numero'])} \newline {{\itshape {esc(x['nome'], 50)}}} & "
-              rf"{esc(x['objeto'] or x['assunto'], 160)}" + (rf" \newline {{\itshape {esc(x['interessado'], 80)}}}" if x["interessado"] else "")
-              + rf" & {esc(ass, 200)} & {num(x['dias_assinatura'])}{prazo} & {onde} \\")
+            proc = celula(esc(x["numero"]), rf"{{\itshape {esc(x['nome'], 50)}}}" if x.get("nome") else "")
+            obj = celula(esc(x["objeto"] or x["assunto"], 160),
+                         rf"{{\itshape {esc(x['interessado'], 80)}}}" if x["interessado"] else "")
+            a(rf"{i + 1} & {proc or '—'} & {obj or '—'} & {esc(ass, 200)} & "
+              rf"{num(x['dias_assinatura'])}{prazo} & {onde} \\")
         a(r"\bottomrule\end{longtable}}")
         a(rf"{{\scriptsize\itshape Termo finalizado: assinado pela Diretoria de Políticas e Programação de Obras, sem "
           rf"assinatura cancelada depois e sem bloco de assinatura em aberto. \textbf{{Dias}}: da criação do termo à última "
@@ -1298,7 +1328,7 @@ def gerar_tex(d):
         a(r"\begin{itemize}")
         for x, rel in d["rel_chegadas"][:6]:
             outros = "; ".join(f"{esc(r['processo'])} ({esc(r['situacao'])})" for r in rel[:3])
-            a(rf"\item {esc(x['numero'])} — {esc(x['assunto'], 60)}\newline{{\footnotesize {outros}}}")
+            a(rf"\item {celula(esc(x['numero']) + ' — ' + esc(x['assunto'], 60), rf'{{\footnotesize {outros}}}')}")
         a(r"\end{itemize}")
     rob = d["robo"]
     a(rf"\marginnote{{\footnotesize Apoio do Já SEI! na semana: {rob['varreduras']} varreduras, {rob['analises']} análises, "
@@ -1312,8 +1342,9 @@ def gerar_tex(d):
         a(r"{\scriptsize\begin{longtable}{@{}L{25mm}L{52mm}L{22mm}L{10mm}@{}}\toprule "
           r"Processo & Assunto e classificação & De & Prior. \\ \midrule\endhead")
         for x in sorted(ch, key=lambda p: p["chegada"])[:MAX_LINHAS]:
-            a(rf"{esc(x['numero'])} {{\tiny {x['chegada']:%d/%m}}} & {esc(x['assunto'], 80)}"
-              rf"\newline{{\itshape {esc(x['classe'], 60)}}} & {esc(x['de'], 22)} & {esc(x['prioridade'])} \\")
+            assunto = celula(esc(x["assunto"], 80), rf"{{\itshape {esc(x['classe'], 60)}}}" if x.get("classe") else "")
+            a(rf"{esc(x['numero'])} {{\tiny {x['chegada']:%d/%m}}} & {assunto or '—'} & "
+              rf"{esc(x['de'], 22)} & {esc(x['prioridade'])} \\")
         if len(ch) > MAX_LINHAS:
             a(rf"\multicolumn{{4}}{{@{{}}l}}{{\itshape … e mais {len(ch) - MAX_LINHAS}}} \\")
         a(r"\bottomrule\end{longtable}}")
