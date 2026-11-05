@@ -24,7 +24,7 @@ Nesta ordem (as seções abaixo seguem os passos):
 5. Processo inteiro: pedidos anteriores ao interessado e se foram atendidos.
 6. O que a unidade já produziu nesta passagem; sugestão de resposta (fora da competência, o encaminhamento).
 7. Fundamentação nas normas oficiais, citadas por extenso (nada do que "nunca é fundamento"); se a norma principal não bastar, `.claude/regras/biblioteca_normas.md`.
-8. Projetos: dados de drenagem e problemas técnicos evidentes (📐), por `.claude/regras/drenagem_e_conferencia.md`.
+8. Projetos: todas as disciplinas pedidas (drenagem, terraplenagem, pavimentação, geométrico…) com o mesmo peso; dados de drenagem e problemas técnicos evidentes (📐), por `.claude/regras/drenagem_e_conferencia.md`.
 9. Gravar `analise.json`; a resposta final é curta, no formato que o comando pedir.
 
 ## Economia de uso (o plano tem limite)

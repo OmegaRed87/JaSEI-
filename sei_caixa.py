@@ -1803,6 +1803,28 @@ ASSINADO_DOC = re.compile(r"assinad[oa]\s+(?:o\s+)?documento\s+(?:n[ºo°.]*\s*)
 IGNORAR_ANDAMENTO = re.compile(r"Processo recebido na unidade|arquivo pdf|\bpdf\b|\bzip\b|visualiza", re.I)
 
 
+# Andamentos rotineiros do sistema. O que sobra perto da saída é nota: "Processo dobrado, continuará sua tramitação
+# pelo processo relacionado X", "anexado ao processo X" ou o texto livre de "Atualizar Andamento" do servidor.
+ROTINEIRO = re.compile(r"^\s*(processo (recebido|remetido|atribu[ií]do|p[uú]blico gerado|restrito gerado)|conclus[aã]o"
+                       r"|reabertura|bloco |cancelad|exclus[aã]o|registro de documento|gerado documento|assinado"
+                       r"|envio de correspond|documento .*(inserido|retirado)|removida atribui|disponibilizad"
+                       r"|arquivo .*anexado no documento|liberad|ci[eê]ncia)", re.I)
+NUM_PROCESSO = re.compile(r"\b\d{2}\.\d{2}\.\d{9}-\d\b")
+
+
+def notas_andamento(andamentos, unidade, perto=None):
+    """Notas da unidade de 30 min antes a 10 min depois de 'perto' (a saída; sem ela, o andamento mais recente)."""
+    datas = [(ler_data(a["data"]), a) for a in andamentos if a.get("unidade") == unidade]
+    datas = [(d, a) for d, a in datas if d]
+    perto = perto or max((d for d, _ in datas), default=None)
+    if not perto:
+        return ""
+    notas = [a["descricao"].strip() for d, a in sorted(datas, key=lambda x: x[0])
+             if -timedelta(minutes=30) <= d - perto <= timedelta(minutes=10)
+             and not ROTINEIRO.search(a["descricao"]) and not IGNORAR_ANDAMENTO.search(a["descricao"])]
+    return " · ".join(dict.fromkeys(notas))
+
+
 def detectar_saida(andamentos, unidade):
     """Última ação da unidade que tirou o processo dela: envio, conclusão ou sobrestamento.
     Devolve None se o evento mais recente for uma entrada (recebimento, reabertura)."""
@@ -1826,7 +1848,7 @@ def detectar_saida(andamentos, unidade):
     if acao == "_entrada":
         return None
     return {"acao": acao, "usuario": a["usuario"], "usuario_nome": a.get("usuario_nome", ""),
-            "data": a["data"], "descricao": a["descricao"]}
+            "data": a["data"], "descricao": a["descricao"], "nota": notas_andamento(andamentos, unidade, d)}
 
 
 def anotar_datas_documentos(reg):
@@ -2103,7 +2125,8 @@ async def consultar_saida(page, numero, unidade, estado):
                 "consultado_em": datetime.now().isoformat(timespec="minutes")}
     s = detectar_saida(andamentos, unidade) or {
         **vazio, "acao": "Saiu da caixa (ação não identificada no histórico)",
-        "descricao": andamentos[0]["descricao"] if andamentos else ""}
+        "descricao": andamentos[0]["descricao"] if andamentos else "",
+        "nota": notas_andamento(andamentos, unidade)}
     s["numero"] = numero
     if andamentos:
         # O histórico lido aqui é o único registro do que a unidade fez entre a última coleta e a saída

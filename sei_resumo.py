@@ -491,6 +491,8 @@ def linhas_da_saida(s, tam_motivo=280):
                                          f"👤 {h(quem)}" if quem else "") if x) or "🗓️ data não identificada")
     if s.get("documento"):
         linhas.append(f"📄 {h(s['documento'])}" + (f" · {h(s['documento_data'])}" if s.get("documento_data") else ""))
+    if s.get("nota"):                       # ex.: "Processo dobrado, continuará sua tramitação pelo processo …"
+        linhas.append(f"📝 Andamento: <i>{h(curto(s['nota'], tam_motivo))}</i>")
     if s.get("sem_documento"):
         linhas.append("⚠️ <i>Saída sem documento oficial da GEREST (tramitado sem despacho da unidade)</i>")
     elif s.get("motivo"):
@@ -675,7 +677,7 @@ def cartao_processo(numero):
     elif saiu:                                  # mesmo cabeçalho dos que estão na caixa, mais documento e motivo
         s_ = reg.get("saida") or {}
         linhas += linhas_do_tramite(tramite_do_processo(reg, a, ler_json(pasta / "revisao.json")))
-        linhas += [x for x in linhas_da_saida(s_) if x.startswith(("📄", "💬", "⚠️ <i>Saída", "📎"))] \
+        linhas += [x for x in linhas_da_saida(s_) if x.startswith(("📄", "📝", "💬", "⚠️ <i>Saída", "📎"))] \
             if s_ else ["🚪 <b>Saiu da unidade</b>"]
     else:
         linhas += linhas_do_tramite(tramite_do_processo(reg, a))

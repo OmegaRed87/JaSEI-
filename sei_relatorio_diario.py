@@ -481,6 +481,9 @@ def linha_saida(x, nomes):
     destino = unidade_curta(x.get("destino", ""))
     acao = ("concluído na unidade" if x.get("como") == "Concluído" else f"para {destino}" if destino
             else (x.get("como") or "saiu").lower())
+    nota = (x.get("registro") or {}).get("nota")
+    if nota:
+        acao += f" ({R.curto(nota, 90)})"
     return (f"{ic} <b>{assunto_de(x)}</b> — {h(acao)}" + (f", por {h(quem)}" if quem else "")
             + f" · <i>{rot}</i> · {num(x)}")
 

@@ -559,20 +559,25 @@ async def criar_documento(page, estado, numero, minuta):
         // o corpo do texto é a seção editável com mais conteúdo, fora a da data. 2026-10-26.1: com todas vazias
         // (modelo "Análise"), a 1ª é a faixa logo abaixo do cabeçalho, que não aceita a formatação do texto: o
         // corpo é a seção seguinte, na ordem da página
-        const pos = i => { const e = i.element && i.element.$; if (!e) return 0;
+        // posição pela moldura visível (container): o textarea original (element) fica escondido, com top 0
+        const pos = i => { const e = (i.container && i.container.$) || (i.element && i.element.$); if (!e) return 0;
                            const r = e.getBoundingClientRect(); return r.top + window.scrollY; };
         const corpo = inst.filter(i => !datas.includes(i)).sort((a, b) => pos(a) - pos(b));
         if (!corpo.length) return 'sem seção editável para o texto';
         const tam = i => soTexto(i.getData()).length;
         const maior = Math.max(...corpo.map(tam));
-        const alvo = maior > 0 ? corpo.find(i => tam(i) === maior) : corpo[Math.min(1, corpo.length - 1)];
+        // só texto de verdade do modelo (> 40 caracteres) puxa o corpo para outra seção; senão, a 2ª (seta verde)
+        const alvo = maior > 40 ? corpo.find(i => tam(i) === maior) : corpo[Math.min(1, corpo.length - 1)];
         alvo.setData(html);
         datas.forEach(i => i.setData(''));
         const fixas = Object.values(CKEDITOR.instances).filter(i => i.readOnly
             && /Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}/i.test(soTexto(i.getData()))).length;
-        return 'ok:' + datas.length + ':' + fixas;
+        return 'ok:' + datas.length + ':' + fixas + ':' + (corpo.indexOf(alvo) + 1) + '/' + corpo.length
+               + ' (tamanhos ' + corpo.map(tam).join(',') + ')';
     }""", html)
     datas_removidas, data_fixa = (int(ok.split(":")[1]), int(ok.split(":")[2])) if ok.startswith("ok:") else (0, 0)
+    if ok.startswith("ok:"):
+        print(f"      texto na seção editável {ok.split(':', 3)[3]}")
     ok = "ok" if ok.startswith("ok:") else ok
     if ok != "ok":
         raise Parou(f"não achei onde escrever no editor ({ok})")
