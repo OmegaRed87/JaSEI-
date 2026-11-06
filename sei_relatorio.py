@@ -641,7 +641,8 @@ def ler_tudo():
                     k = ("bloco", mb[1], x["data"]) if chave.startswith("bloco") and mb else (num, x["data"], desc)
                     if k not in vistos:
                         vistos.add(k)
-                        eventos.append({"tipo": chave, "data": R.data_flex(x["data"]), "usuario": x.get("usuario", "")})
+                        eventos.append({"tipo": chave, "data": R.data_flex(x["data"]), "usuario": x.get("usuario", ""),
+                                       "numero": num, "descricao": desc})
                     break
         if pasta:
             for t in termos_de_aprovacao(reg, pasta):

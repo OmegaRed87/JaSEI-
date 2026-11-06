@@ -757,15 +757,19 @@ async def preparar_downloads(browser, estado):
         print(f"Aviso: não consegui definir a pasta de downloads do Chrome ({e}); vou procurar em ~/Downloads.")
 
 
-async def gerar_pdf_processo(page, arvore, raiz_id, estado):
-    """'Gerar Arquivo PDF do Processo' > 'Todos os documentos disponíveis' > 'Gerar' > download."""
-    if raiz_id:
+async def gerar_pdf_processo(page, arvore, raiz_id, estado, so_documento=False):
+    """'Gerar Arquivo PDF do Processo' > 'Todos os documentos disponíveis' > 'Gerar' > download.
+    so_documento: com o documento já aberto, 'Gerar Arquivo PDF do Documento' (o formulário vem com
+    'Apenas selecionados' e só ele marcado): o mesmo PDF que o usuário baixa no SEI."""
+    if raiz_id and not so_documento:
         antes = urls_vis(page)
         await clicar(arvore.locator(f"#anchor{raiz_id}"))
         await esperar_troca(page, antes, estado, timeout=15)
-    icone = await procurar(page, SELETORES_BOTAO_PDF, 30)
+    icone = await procurar(page, ['a:has(img[title="Gerar Arquivo PDF do Documento"])',
+                                  'img[title="Gerar Arquivo PDF do Documento"]'] if so_documento else SELETORES_BOTAO_PDF,
+                           10 if so_documento else 30)
     if not icone:
-        raise RuntimeError("ícone 'Gerar Arquivo PDF do Processo' não encontrado")
+        raise RuntimeError("ícone 'Gerar Arquivo PDF do " + ("Documento" if so_documento else "Processo") + "' não encontrado")
     estado.update(pdf_processo=None, gerando_pdf=True)
     antes_pastas, inicio = pdfs_nas_pastas(), time.time()
     try:
@@ -775,6 +779,8 @@ async def gerar_pdf_processo(page, arvore, raiz_id, estado):
             raise RuntimeError("o formulário 'Gerar Arquivo PDF do Processo' não abriu")
         print("      formulário do PDF aberto")
         try:
+            if so_documento:
+                raise StopIteration           # mantém 'Apenas selecionados' (só este documento)
             radio = form.get_by_label("Todos os documentos disponíveis")
             if await radio.count():
                 await radio.check()
@@ -2828,7 +2834,17 @@ async def baixar_um_documento(page, arvore, doc, destino, estado):
                 html = html.replace("<head>", '<head><meta charset="utf-8">', 1)
         arq = destino / f"{nome}.html"
         arq.write_text(html, encoding="utf-8")
-        try:                                   # documento nativo do SEI: entregue em PDF
+        try:                                   # 2026-11-05.10: o PDF gerado pelo próprio SEI (igual ao download manual)
+            dados = await gerar_pdf_processo(page, None, None, estado, so_documento=True)
+            if dados and dados[:4] == b"%PDF":
+                pdf = destino / f"{nome}.pdf"
+                pdf.write_bytes(dados)
+                return {"ok": True, "arquivo": str(pdf), "formato": "pdf"}
+        except SessaoPerdida:
+            raise
+        except Exception as e:
+            print(f"  (PDF do SEI não veio: {e}; uso a conversão própria)")
+        try:                                   # reserva: conversão própria do HTML
             from sei_docs import html_para_pdf
             pdf = html_para_pdf(arq)
             if pdf:

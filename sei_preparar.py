@@ -556,13 +556,16 @@ async def criar_documento(page, estado, numero, minuta):
                                return (d.textContent || '').replace(/ /g, ' ').replace(/\\s+/g, ' ').trim(); };
         const DATA = /^Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}\\.?$/i;
         const datas = inst.filter(i => DATA.test(soTexto(i.getData())));
+        // 2026-11-05: no Despacho a linha do título ("Despacho Nº 598/2026") é editável; não conta como seção do corpo
+        const TITULO = /^.{0,60}\\bN[º°o]\\.?\\s*\\d+\\s*\\/\\s*\\d{4}$/i;
         // o corpo do texto é a seção editável com mais conteúdo, fora a da data. 2026-10-26.1: com todas vazias
         // (modelo "Análise"), a 1ª é a faixa logo abaixo do cabeçalho, que não aceita a formatação do texto: o
         // corpo é a seção seguinte, na ordem da página
         // posição pela moldura visível (container): o textarea original (element) fica escondido, com top 0
         const pos = i => { const e = (i.container && i.container.$) || (i.element && i.element.$); if (!e) return 0;
                            const r = e.getBoundingClientRect(); return r.top + window.scrollY; };
-        const corpo = inst.filter(i => !datas.includes(i)).sort((a, b) => pos(a) - pos(b));
+        const corpo = inst.filter(i => !datas.includes(i) && !TITULO.test(soTexto(i.getData())))
+                          .sort((a, b) => pos(a) - pos(b));
         if (!corpo.length) return 'sem seção editável para o texto';
         const tam = i => soTexto(i.getData()).length;
         const maior = Math.max(...corpo.map(tam));

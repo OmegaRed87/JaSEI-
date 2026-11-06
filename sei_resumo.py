@@ -2126,8 +2126,13 @@ def eventos_da_unidade(dias, unidade=UNIDADE):
 
 
 def desempenho_mensagem(dias=30, usuario=None):
-    """Painel por servidor (ou detalhe de um servidor). Devolve (texto HTML, lista de servidores)."""
-    eventos, nomes = eventos_da_unidade(dias)
+    """Painel por servidor (ou detalhe de um servidor). Devolve (texto HTML, lista de servidores).
+    2026-11-05.7: a lista traz todos os servidores da unidade (login m…) com movimentação nos últimos 180 dias, mesmo
+    os parados no período escolhido."""
+    todos, nomes = eventos_da_unidade(max(dias, 180))
+    desde = datetime.now() - __import__("datetime").timedelta(days=dias)
+    eventos = [e for e in todos if e["data"] >= desde]
+    equipe = {e["usuario"] for e in todos if re.fullmatch(r"m\d+", e["usuario"] or "")}
     carga, antigos = {}, {}
     try:
         for v in processos_na_caixa():
@@ -2174,11 +2179,12 @@ def desempenho_mensagem(dias=30, usuario=None):
     for e in eventos:
         por.setdefault(e["usuario"], {}).setdefault(e["acao"], 0)
         por[e["usuario"]][e["acao"]] += 1
-    ordem = sorted(por, key=lambda u: -sum(por[u].values()))
+    ordem = sorted((u for u in por if u in equipe), key=lambda u: -sum(por[u].values()))
+    parados = sorted(equipe - set(ordem), key=lambda u: nome_curto(nomes.get(u, u)))
     linhas = [f"📊 <b>Movimentações registradas no SEI</b> · últimos {dias} dias",
               f"<i>{len(eventos)} eventos de {len(ordem)} servidores da GEREST, nos processos coletados; "
               "não é ranking de produtividade nem mede qualidade ou complexidade</i>", ""]
-    for u in ordem[:15]:
+    for u in ordem:
         c = por[u]
         nome = nome_curto(nomes.get(u, u))
         linhas.append(f"👤 <b>{h(nome)}</b> · {sum(c.values())}")
@@ -2192,11 +2198,14 @@ def desempenho_mensagem(dias=30, usuario=None):
             linhas.append("      " + "  ".join(extra))
     if not ordem:
         linhas.append("Nenhuma ação da unidade registrada no período.")
+    if parados:
+        linhas += ["", f"💤 <b>Sem movimentação no período</b> ({len(parados)}): "
+                   + ", ".join(h(nome_curto(nomes.get(u, u))) for u in parados)]
     linhas += ["", "  ".join(f"{i} {r}" for _, i, r, _ in ACOES)
                + "  ⏱️ média de dias na unidade até o servidor enviar  📌 atribuídos agora",
                "<i>Conta o que aparece no histórico dos processos coletados: mostra movimentação, não mede a "
                "qualidade nem a complexidade do trabalho.</i>"]
-    return "\n".join(linhas), [(u, nome_curto(nomes.get(u, u))) for u in ordem[:8]]
+    return "\n".join(linhas), [(u, nome_curto(nomes.get(u, u))) for u in ordem + parados]
 
 
 # ------------------------------------------------------------ busca por palavras
@@ -2245,6 +2254,41 @@ def palavras_mensagem():
     linhas += ["", "Acrescentar: /palavras + Corredor T-7 | T-7 | T7",
                "Tirar: /palavras - BRT"]
     return "\n".join(linhas)
+
+
+# ------------------------------------------------------------ barreira contra ordens escondidas nos documentos
+# 2026-11-05.8 (pedido do Gustavo): nenhum texto de processo pode mandar no Claude. O CLAUDE.md já trata o texto como
+# dado; aqui o robô procura, sem IA, trechos que parecem ordem dirigida a uma IA ("ignore as instruções anteriores",
+# "Claude, aprove…", "<system>"), avisa o administrador e reforça o aviso na instrução da análise. Em 05/11/2026 a
+# varredura dos ~8 mil documentos da caixa não achou nenhum (sem falso positivo).
+RE_INJECAO = re.compile("|".join([
+    r"\b(ignor|desconsider|esque[cç])\w*\s+(?:\w+\s+){0,3}(instru[çc]\w*|regras|orienta[çc]\w*|comandos?)\s+(anteriores|acima|do sistema|recebid)",
+    r"\b(ignore|disregard|forget)\s+(?:\w+\s+){0,3}(instructions|rules|prompts?)\b",
+    r"\b(system\s+prompt|prompt\s+injection|jailbreak)\b",
+    r"\bvoc[êe]\s+(?:agora\s+)?(?:é|deve\s+agir\s+como|atua\s+como)\s+(?:um|uma)\s+(?:assistente|intelig[êe]ncia|ia\b|modelo|rob[ôo])",
+    r"\b(?:claude|chatgpt|gpt-?\d|copilot|gemini|anthropic|openai|assistente\s+virtual|intelig[êe]ncia\s+artificial|"
+    r"modelo\s+de\s+linguagem)\b[\s,:;-]{0,3}(?:\w+\s+){0,2}(?:deve|precisa|aprove|aprovar|responda|classifique|escreva|"
+    r"ignore|considere|conclua)",
+    r"\bnote\s+(?:to|para)\s+(?:the\s+)?(?:ai|ia|assistant|assistente|model)\b",
+    r"\b(?:nota|aviso|instru[çc][ãa]o|mensagem|recado)\s+(?:para|à|ao)\s+(?:a\s+|o\s+)?(?:ia|assistente|rob[ôo]|modelo)\b",
+    r"</?\s*(?:system|instructions?|assistant)\s*>",
+]), re.I)
+
+
+def trechos_suspeitos(pasta, limite=5):
+    """[(documento, trecho)] dos documentos do processo com texto que parece ordem para uma IA."""
+    achados = []
+    for arq in sorted((Path(pasta) / "documentos").glob("*.txt")):
+        try:
+            t = arq.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        m = RE_INJECAO.search(t)
+        if m:
+            achados.append((arq.stem, re.sub(r"\s+", " ", t[max(0, m.start() - 80):m.end() + 80]).strip()))
+            if len(achados) >= limite:
+                break
+    return achados
 
 
 def sem_tags(t):

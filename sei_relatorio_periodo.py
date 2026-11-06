@@ -465,8 +465,461 @@ def gerar(tipo, ini=None, so_tex=False):
     return (destino if ok else None), erro, resumo
 
 
+# ------------------------------------------------------------ desempenho de um servidor no mês (2026-11-05)
+RE_TIPO_DOC = re.compile(r"\(([^\d()]+?)\s*[\d/]*\)")     # "Gerado documento público 5183945 (Despacho 270)"
+RE_ATRIB_PARA = re.compile(r"atribu[íi]d[oa] para\s+(\S+)", re.I)
+# 2026-11-05.7 (pedido do Gustavo): a função do servidor muda o que se avalia. Quem faz a triagem (recebe, filtra e
+# distribui, como o Paulo) quase não gera documento; quem processa (analisa, redige, movimenta) gera. Triagem = muitas
+# atribuições e repasses a outras unidades e poucas peças, nos FUNCAO_MESES meses até o do relatório (um mês de férias
+# não muda a função). Ajuste os limites aqui se a leitura não bater com a realidade.
+TRIAGEM_MIN_MOVIMENTOS = 15     # atribuições + repasses
+TRIAGEM_MOV_POR_DOC = 3
+FUNCAO_MESES = 3
+FUNCOES = {"triagem": "Triagem e distribuição",
+           "processamento": "Processamento (análise, documentos e movimentação)",
+           "pouca": "Pouca movimentação registrada no período"}
+MESES_TENDENCIA = 6
+
+
+def _producao(eventos, passagens, u, ini, fim):
+    evs = [e for e in eventos if e["usuario"] == u and S.no_periodo(e["data"], ini, fim)]
+    sa = [p for p in passagens if p.get("saida") and p.get("usuario") == u and S.no_periodo(p["saida"], ini, fim)]
+    cont = {}
+    for e in evs:
+        cont[e["tipo"]] = cont.get(e["tipo"], 0) + 1
+    return evs, sa, cont
+
+
+def funcao_de(cont, saidas):
+    mov = cont.get("atribuicoes", 0) + sum(1 for p in saidas if p.get("como") == "Enviado")
+    docs = cont.get("gerados", 0)
+    if mov >= TRIAGEM_MIN_MOVIMENTOS and mov >= TRIAGEM_MOV_POR_DOC * max(docs, 1):
+        return "triagem"
+    return "processamento" if docs or saidas or cont.get("assinados") else "pouca"
+
+
+def funcao_janela(eventos, passagens, u, ini, fim):
+    """Função do servidor pelos FUNCAO_MESES meses que terminam no do relatório."""
+    i0 = ini
+    for _ in range(FUNCAO_MESES - 1):
+        i0 = (i0 - timedelta(days=1)).replace(day=1)
+    _, s, c = _producao(eventos, passagens, u, i0, fim)
+    return funcao_de(c, s)
+
+
+def tempos_de_triagem(evs, passagens):
+    """Dias da chegada do processo à primeira atribuição feita pelo servidor, uma vez por passagem."""
+    por_num = {}
+    for p in passagens:
+        if p.get("chegada"):
+            por_num.setdefault(p["numero"], []).append(p)
+    vistos, tempos = set(), []
+    for e in sorted((e for e in evs if e["tipo"] == "atribuicoes"), key=lambda e: e["data"]):
+        for p in por_num.get(e["numero"], []):
+            if p["chegada"] <= e["data"] and (not p.get("saida") or e["data"] <= p["saida"]):
+                k = (e["numero"], p["chegada"])
+                if k not in vistos:
+                    vistos.add(k)
+                    tempos.append((e["data"] - p["chegada"]).total_seconds() / 86400)
+                break
+    return tempos
+
+
+def dados_servidor(usuario, ano, mes):
+    """Tudo do servidor no mês, com a referência da unidade e a tendência dos últimos meses."""
+    ini, fim = date(ano, mes, 1), fim_do_mes(ano, mes)
+    passagens, eventos, _, nomes = S.ler_tudo()
+    nome = nomes.get(usuario) or usuario
+    evs, saidas, cont = _producao(eventos, passagens, usuario, ini, fim)
+    saidas.sort(key=lambda p: p["saida"])
+    d = {"usuario": usuario, "nome": nome, "ini": ini, "fim": fim, "ano": ano, "mes": mes, "evs": evs,
+         "saidas": saidas, "cont": cont, "funcao": funcao_janela(eventos, passagens, usuario, ini, fim), "rs": S.contar_respostas(saidas),
+         "nomes": nomes, "parcial": ini < S.inicio_da_cobertura(), "em_curso": fim >= date.today()}
+    d["tipos"] = {}
+    for e in evs:
+        if e["tipo"] == "gerados":
+            m = RE_TIPO_DOC.search(e.get("descricao", ""))
+            t = m[1].strip() if m else "sem tipo"
+            d["tipos"][t] = d["tipos"].get(t, 0) + 1
+    d["processos"] = sorted({e["numero"] for e in evs} | {p["numero"] for p in saidas})
+    d["leads"] = [p["lead"] for p in saidas if p.get("lead") is not None]
+    d["no_prazo"] = sum(1 for p in saidas if p.get("lead") is not None and p["lead"] <= p["prazo"])
+    atrib = [e for e in evs if e["tipo"] == "atribuicoes"]
+    d["distribuidos"] = len({e["numero"] for e in atrib})
+    d["para_quem"] = {}
+    for e in atrib:
+        m = RE_ATRIB_PARA.search(e.get("descricao", ""))
+        if m:
+            q = S.nome_de(m[1], nomes)
+            d["para_quem"][q] = d["para_quem"].get(q, 0) + 1
+    d["triagem_dias"] = tempos_de_triagem(evs, passagens)
+    d["repasses"] = sum(1 for p in saidas if p.get("como") == "Enviado")
+
+    # Dias úteis do mês sem férias/licença do servidor (afastamentos lidos dos processos de pessoal)
+    uteis = [ini + timedelta(days=k) for k in range((fim - ini).days + 1) if S.dia_util(ini + timedelta(days=k))]
+    fora, d["afast"] = set(), []
+    try:
+        import sei_afastamentos as A
+        for p in A.no_intervalo(ini, fim, A.atualizar()):
+            if S.mesma_pessoa(p.get("servidor"), nome):
+                d["afast"].append(p)
+                fora |= {x for x in uteis if p["ini"] <= x <= p["fim"]}
+    except Exception as e:
+        print(f"(afastamentos: {e})", file=sys.stderr)
+    d["uteis"], d["fora"] = len(uteis), len(fora)
+    d["disponiveis"] = len(uteis) - len(fora)
+
+    # Unidade: cada servidor com produção no mês (para a comparação e a mediana dos de mesma função)
+    equipe = {e["usuario"] for e in eventos if e["usuario"] and S.no_periodo(e["data"], ini, fim)}
+    equipe |= {p["usuario"] for p in passagens if p.get("saida") and p.get("usuario") and S.no_periodo(p["saida"], ini, fim)}
+    d["equipe"] = []
+    for u in equipe:
+        if not re.fullmatch(r"m\d+", u or ""):           # só servidores (login m…); terceiros que assinam ficam fora
+            continue
+        e2, s2, c2 = _producao(eventos, passagens, u, ini, fim)
+        d["equipe"].append({"usuario": u, "nome": S.nome_de(u, nomes), "gerados": c2.get("gerados", 0),
+                            "assinados": c2.get("assinados", 0), "atribuicoes": c2.get("atribuicoes", 0),
+                            "saidas": len(s2), "funcao": funcao_janela(eventos, passagens, u, ini, fim),
+                            "processos": len({x["numero"] for x in e2} | {x["numero"] for x in s2})})
+    d["equipe"].sort(key=lambda x: -(x["gerados"] + x["saidas"] + x["atribuicoes"]))
+
+    # Tendência: os últimos meses do servidor e a mediana da unidade
+    d["tendencia"] = []
+    a_, m_ = ano, mes
+    for _ in range(MESES_TENDENCIA):
+        i2, f2 = date(a_, m_, 1), fim_do_mes(a_, m_)
+        _, s2, c2 = _producao(eventos, passagens, usuario, i2, f2)
+        outros = {e["usuario"] for e in eventos if S.no_periodo(e["data"], i2, f2) and re.fullmatch(r"m\d+", e["usuario"] or "")}
+        cs = [_producao(eventos, passagens, u, i2, f2) for u in outros]
+        med = lambda xs: statistics.median(xs) if xs else 0   # noqa: E731
+        d["tendencia"].insert(0, {"rotulo": f"{MESES_CURTOS[m_ - 1]}/{str(a_)[2:]}", "gerados": c2.get("gerados", 0),
+                                  "atribuicoes": c2.get("atribuicoes", 0), "saidas": len(s2),
+                                  "med_gerados": med([c.get("gerados", 0) for _, _, c in cs]),
+                                  "med_saidas": med([len(s) for _, s, _ in cs])})
+        a_, m_ = (a_ - 1, 12) if m_ == 1 else (a_, m_ - 1)
+
+    # Carga de agora
+    d["carga"] = d["antigos"] = d["vencidos"] = d["sem_atribuicao"] = 0
+    d["carga_lista"] = []
+    try:
+        for v in R.processos_na_caixa():
+            if not R.atribuido(v):
+                d["sem_atribuicao"] += 1
+            if R.atribuido_a_mim(v, {"matricula": usuario, "nome": nome}):
+                d["carga"] += 1
+                d["antigos"] += v.get("_dias", 0) > 30
+                d["vencidos"] += bool(v.get("_prazo") and v["_prazo"]["_data"] < date.today())
+                d["carga_lista"].append(v)
+    except Exception as e:
+        print(f"(caixa: {e})", file=sys.stderr)
+    return d
+
+
+def _pares(d):
+    """Servidores da mesma função (inclui o próprio): a referência justa."""
+    return [x for x in d["equipe"] if x["funcao"] == d["funcao"]]
+
+
+def _mediana(xs):
+    xs = list(xs)
+    return statistics.median(xs) if xs else None
+
+
+def _avaliacao(d):
+    """Frases de leitura, pela função do servidor."""
+    c, f = d["cont"], []
+    pares = _pares(d)
+    if d["funcao"] == "triagem":
+        f.append(f"Função identificada pelo histórico: triagem e distribuição ({c.get('atribuicoes', 0)} atribuições, "
+                 f"{d['repasses']} repasses e {c.get('gerados', 0)} documentos no mês). Nesta função a produção documental não é o indicador: "
+                 "o trabalho se mede pelos processos distribuídos e repassados, pela rapidez da triagem e pelo que fica sem atribuição.")
+        if d["triagem_dias"]:
+            f.append(f"Na mediana, distribuiu {S.mediana(d['triagem_dias']):.1f} dias depois da chegada do processo."
+                     .replace(".", ",", 1))
+        if d["sem_atribuicao"]:
+            f.append(f"Hoje há {d['sem_atribuicao']} processos na caixa sem atribuição.")
+    elif d["funcao"] == "processamento":
+        f.append(f"Função identificada pelo histórico: processamento (análises, documentos e movimentação). "
+                 f"Avaliado pela produção documental, pelas saídas e pela correção das respostas.")
+        md = _mediana(x["gerados"] for x in pares)
+        if md is not None and len(pares) > 1:
+            f.append(f"Gerou {c.get('gerados', 0)} documentos; a mediana dos {len(pares)} servidores de processamento "
+                     f"foi {md:.0f}.")
+        tc = S.taxa_correta(d["rs"])
+        if tc is not None:
+            f.append(f"Das saídas avaliadas, {tc:.0%} tinham a resposta correta (com ou sem ressalva).")
+    else:
+        f.append("Pouca movimentação registrada no mês" + (" (férias ou licença no período)." if d["fora"] else "."))
+    if d["fora"]:
+        f.append(f"Esteve afastado {d['fora']} dos {d['uteis']} dias úteis.")
+    return f
+
+
+def servidor_mes(usuario, ano, mes, d=None):
+    """Relatório do mês de um servidor da unidade (login do SEI), em texto HTML do Telegram."""
+    h = R.h
+    d = d or dados_servidor(usuario, ano, mes)
+    c, rs, saidas = d["cont"], d["rs"], d["saidas"]
+    L = [f"👤 <b>{h(d['nome'])}</b> ({h(usuario)})",
+         f"📅 <b>Relatório de {MESES[mes - 1]} de {ano}</b>" + (" · <i>mês em curso</i>" if d["em_curso"] else ""),
+         f"🧭 Função: <b>{FUNCOES[d['funcao']]}</b>",
+         f"🗓️ {d['uteis']} dias úteis" + (f", {d['fora']} de férias/licença → <b>{d['disponiveis']}</b> disponíveis" if d["fora"] else ""),
+         "", "<b>🔎 Leitura</b>"] + [f"• {h(x)}" for x in _avaliacao(d)]
+    if d["funcao"] == "triagem":
+        L += ["", "<b>🗂️ Triagem e distribuição</b>",
+              f"• Processos distribuídos: <b>{d['distribuidos']}</b> ({c.get('atribuicoes', 0)} atribuições)"]
+        if d["triagem_dias"]:
+            L.append(f"• Chegada → distribuição (mediana): <b>{S.mediana(d['triagem_dias']):.1f} d</b>".replace(".", ","))
+        if d["para_quem"]:
+            L.append("• Para quem: " + ", ".join(f"{h(n)} {q}" for n, q in sorted(d["para_quem"].items(), key=lambda x: -x[1])))
+        L.append(f"• Repasses a outras unidades: {d['repasses']}")
+    L += ["", "<b>📝 Produção no SEI</b>"]
+    L.append(f"• Documentos gerados: <b>{c.get('gerados', 0)}</b>"
+             + (" (" + ", ".join(f"{n} {h(t)}" for t, n in sorted(d["tipos"].items(), key=lambda x: -x[1])) + ")" if d["tipos"] else ""))
+    L.append(f"• Assinaturas: <b>{c.get('assinados', 0)}</b>"
+             + (f" · cancelamentos de assinatura: {c['canc_assinatura']}" if c.get("canc_assinatura") else ""))
+    for k, rot in (("blocos", "Blocos de assinatura disponibilizados"), ("exclusoes", "Documentos excluídos")):
+        if c.get(k):
+            L.append(f"• {rot}: {c[k]}")
+    if d["funcao"] != "triagem" and c.get("atribuicoes"):
+        L.append(f"• Atribuições feitas: {c['atribuicoes']}")
+    L.append(f"• Processos em que atuou: <b>{len(d['processos'])}</b>")
+    L += ["", "<b>🚪 Saídas da unidade (enviou ou concluiu)</b>",
+          f"• Total: <b>{len(saidas)}</b> ({sum(1 for p in saidas if p.get('como') == 'Concluído')} concluídos na unidade)"]
+    if d["leads"]:
+        L.append(f"• Tempo na unidade até a saída (mediana): <b>{S.mediana(d['leads']):.0f} d</b>"
+                 f" · no prazo de referência: {d['no_prazo']}/{len(d['leads'])}")
+    if saidas:
+        tc = S.taxa_correta(rs)
+        L.append(f"• Respostas: ✅ {rs['correta']} corretas · ⚠️ {rs['ressalvas']} com ressalva · "
+                 f"❌ {rs['incorreta']} com problema · ❔ {rs['nao_revisada']} não revisadas"
+                 + (f" → <b>{tc:.0%}</b> corretas" if tc is not None else ""))
+        for p in [p for p in saidas if (p.get("resposta") or {}).get("nivel") in ("incorreta", "ressalvas")][:MAX_PROBLEMAS]:
+            r = p["resposta"]
+            L.append(f"   {'❌' if r['nivel'] == 'incorreta' else '⚠️'} {h(p['numero'])} {R.atalho(p['numero'])}"
+                     + (f": <i>{h(R.curto(r.get('ponto', ''), 140))}</i>" if r.get("ponto") else ""))
+    L += ["", "<b>📌 Carga atual na caixa</b>",
+          f"• Atribuídos agora: <b>{d['carga']}</b>" + (f" · {d['antigos']} há mais de 30 d" if d["antigos"] else "")
+          + (f" · ⏰ {d['vencidos']} com prazo vencido" if d["vencidos"] else "")]
+    if d["afast"]:
+        L += ["", "<b>🌴 Afastamentos no mês</b>"]
+        L += [f"• {h(p.get('tipo') or 'afastamento')}: {p['ini']:%d/%m} a {p['fim']:%d/%m}" for p in d["afast"]]
+    pares = _pares(d)
+    if len(pares) > 1:
+        chave = "atribuicoes" if d["funcao"] == "triagem" else "gerados"
+        L += ["", f"<b>👥 Referência</b> (mediana dos {len(pares)} servidores de {FUNCOES[d['funcao']].split(' (')[0].lower()})",
+              f"• {'Atribuições' if chave == 'atribuicoes' else 'Documentos gerados'}: {_mediana(x[chave] for x in pares):.0f}"
+              f" · saídas: {_mediana(x['saidas'] for x in pares):.0f}"]
+    L += ["", "<i>Conta o que aparece no histórico dos processos coletados pelo robô; a função é deduzida desse "
+          "histórico. Não mede sozinho a complexidade do trabalho: leia junto com os processos.</i>"]
+    if d["parcial"]:
+        L.append("<i>⚠️ Mês anterior à coleta completa: os números podem estar incompletos.</i>")
+    return "\n".join(L)
+
+
+# ---- PDF do servidor
+def _grafico_semanas(d, largura="17cm", altura="4.8cm"):
+    """Produção do servidor por semana do mês (documentos, assinaturas, atribuições, saídas)."""
+    semanas, x = [], d["ini"] - timedelta(days=d["ini"].weekday())
+    while x <= d["fim"]:
+        semanas.append((max(x, d["ini"]), min(x + timedelta(days=6), d["fim"])))
+        x += timedelta(days=7)
+    series = [("gerados", "serie1", "Documentos gerados"), ("assinados", "serie2", "Assinaturas"),
+              ("atribuicoes", "neutro!60", "Atribuições"), ("saidas", "problema!70", "Saídas")]
+    val = {k: [sum(1 for e in d["evs"] if e["tipo"] == k and S.no_periodo(e["data"], a, b)) for a, b in semanas]
+           for k, *_ in series if k != "saidas"}
+    val["saidas"] = [sum(1 for p in d["saidas"] if S.no_periodo(p["saida"], a, b)) for a, b in semanas]
+    series = [s for s in series if any(val[s[0]])]
+    if not series:
+        return ""
+    n, ymax = len(semanas), max(max(val[k]) for k, *_ in series) * 1.25 + 1
+    rot = ",".join("{" + f"{a:%d/%m}" + "}" for a, _ in semanas)
+    t = [r"\begin{tikzpicture}",
+         rf"\begin{{axis}}[ybar, bar width=6pt, width={largura}, height={altura}, {S.EIXO}, ymax={ymax:.1f}, "
+         rf"xmin=-0.6, xmax={n - 0.4}, xtick={{0,...,{n - 1}}}, xticklabels={{{rot}}}, "
+         r"legend columns=4, legend style={at={(0,1.03)}, anchor=south west}, "
+         r"legend image code/.code={\draw[#1,draw=none] (0cm,-0.1cm) rectangle (0.25cm,0.12cm);}, "
+         r"nodes near coords, nodes near coords style={font=\tiny, color=black!70}]"]
+    for k, cor, _ in series:
+        t.append(rf"\addplot[fill={cor}, draw=none] coordinates {{" + " ".join(f"({i},{v})" for i, v in enumerate(val[k])) + "};")
+    t += [r"\legend{" + ", ".join(r for *_, r in series) + "}", r"\end{axis}", r"\end{tikzpicture}"]
+    return "\n".join(t)
+
+
+def _grafico_unidade(d, chave, rotulo):
+    """Barras horizontais: todos os servidores da unidade no indicador; o servidor em destaque."""
+    eq = sorted(d["equipe"], key=lambda x: x[chave])
+    if len(eq) < 2 or not any(x[chave] for x in eq):
+        return ""
+    n = len(eq)
+    nomes = ",".join("{" + esc(x["nome"]) + "}" for x in eq)
+    xmax = max(x[chave] for x in eq) * 1.2 + 1
+    t = [r"\begin{tikzpicture}",
+         rf"\begin{{axis}}[xbar, bar width=5pt, width=15cm, height={max(4, 0.45 * n + 1.5):.1f}cm, "
+         r"axis lines*=left, axis line style={gray!60}, tick style={draw=none}, tick label style={font=\scriptsize}, "
+         rf"xmin=0, xmax={xmax:.1f}, ymin=-0.6, ymax={n - 0.4}, ytick={{0,...,{n - 1}}}, yticklabels={{{nomes}}}, "
+         r"xmajorgrids, major grid style={gray!15}, nodes near coords, nodes near coords style={font=\tiny}, "
+         rf"title={{\scriptsize {rotulo}}}]"]
+    t.append(r"\addplot[fill=neutro!35, draw=none] coordinates {"
+             + " ".join(f"({x[chave]},{i})" for i, x in enumerate(eq) if x["usuario"] != d["usuario"]) + "};")
+    eu = [(i, x) for i, x in enumerate(eq) if x["usuario"] == d["usuario"]]
+    if eu:
+        t.append(r"\addplot[fill=serie1, draw=none] coordinates {" + f"({eu[0][1][chave]},{eu[0][0]})" + "};")
+    t += [r"\end{axis}", r"\end{tikzpicture}"]
+    return "\n".join(t)
+
+
+def _grafico_tendencia(d, largura="17cm", altura="4.6cm"):
+    tr = d["tendencia"]
+    chave, rot = (("atribuicoes", "Atribuições") if d["funcao"] == "triagem" else ("gerados", "Documentos gerados"))
+    n = len(tr)
+    ymax = max([x[chave] for x in tr] + [x["saidas"] for x in tr] + [x["med_gerados"] for x in tr] + [1]) * 1.25
+    rots = ",".join("{" + x["rotulo"] + "}" for x in tr)
+    t = [r"\begin{tikzpicture}",
+         rf"\begin{{axis}}[width={largura}, height={altura}, {S.EIXO}, ymax={ymax:.1f}, xmin=-0.3, xmax={n - 0.7}, "
+         rf"xtick={{0,...,{n - 1}}}, xticklabels={{{rots}}}, legend columns=3, legend style={{at={{(0,1.03)}}, anchor=south west}}]",
+         rf"\addplot[serie1, line width=1.2pt, mark=*, mark size=1.5pt] coordinates {{" + " ".join(f"({i},{x[chave]})" for i, x in enumerate(tr)) + "};",
+         r"\addplot[problema!70, line width=1.2pt, mark=square*, mark size=1.5pt] coordinates {" + " ".join(f"({i},{x['saidas']})" for i, x in enumerate(tr)) + "};"]
+    leg = [rot, "Saídas"]
+    if chave == "gerados":
+        t.append(r"\addplot[neutro, dashed, line width=0.8pt] coordinates {" + " ".join(f"({i},{x['med_gerados']})" for i, x in enumerate(tr)) + "};")
+        leg.append("Mediana da unidade (documentos)")
+    t += [r"\legend{" + ", ".join(leg) + "}", r"\end{axis}", r"\end{tikzpicture}"]
+    return "\n".join(t)
+
+
+def gerar_tex_servidor(d):
+    c, rs = d["cont"], d["rs"]
+    a = []
+    corpo = a.append
+    if d["parcial"]:
+        corpo(r"\aviso{\textbf{Mês parcial}: anterior à coleta completa da caixa; as contagens podem estar baixas.}")
+    av = rs["correta"] + rs["ressalvas"] + rs["incorreta"]
+    if d["funcao"] == "triagem":
+        tri = S.mediana(d["triagem_dias"]) if d["triagem_dias"] else None
+        k = [(str(d["distribuidos"]), "processos distribuídos", f"{c.get('atribuicoes', 0)} atribuições"),
+             (dias(tri) if tri is not None else "—", "dias até distribuir", "mediana chegada → atribuição"),
+             (str(d["repasses"]), "repasses", "a outras unidades"),
+             (str(d["sem_atribuicao"]), "sem atribuição", "na caixa agora"),
+             (str(d["disponiveis"]), "dias disponíveis", f"de {d['uteis']} úteis")]
+    else:
+        k = [(str(c.get("gerados", 0)), "documentos gerados", f"{c.get('assinados', 0)} assinaturas"),
+             (str(len(d["saidas"])), "saídas", f"{len(d['processos'])} processos com atuação"),
+             (f"{S.corretas(rs)}/{av}" if av else "—", "respostas corretas", f"{rs['ressalvas']} c/ ressalva · {rs['incorreta']} c/ problema"),
+             (dias(S.mediana(d["leads"])) if d["leads"] else "—", "dias até a saída", "mediana"),
+             (str(d["carga"]), "atribuídos agora", f"{d['antigos']} há +30 d")]
+    corpo(r"\begin{kpis}{5}")
+    corpo(" & ".join(rf"\kpi{{{esc(v)}}}{{{esc(r)}}}{{{esc(nota)}}}" for v, r, nota in k) + r" \\")
+    corpo(r"\end{kpis}")
+    corpo(r"\section{Leitura}")
+    corpo(" ".join(esc(x) for x in _avaliacao(d)))
+
+    if d["funcao"] == "triagem" and d["para_quem"]:
+        corpo(r"\section{Distribuição}")
+        corpo(r"{\small\begin{tabular}{@{}L{80mm}r@{}}\toprule Para quem & Atribuições \\ \midrule")
+        for nome, q in sorted(d["para_quem"].items(), key=lambda x: -x[1]):
+            corpo(rf"{esc(nome)} & {q} \\")
+        corpo(r"\bottomrule\end{tabular}}")
+
+    g = _grafico_semanas(d)
+    if g:
+        corpo(r"\section{Produção ao longo do mês}")
+        corpo(r"\begin{center}" + g + r"\end{center}")
+
+    corpo(r"\section{Relação com a unidade}")
+    pares = _pares(d)
+    chave, rot = (("atribuicoes", "Atribuições no mês") if d["funcao"] == "triagem" else ("gerados", "Documentos gerados no mês"))
+    tot = lambda k: sum(x[k] for x in d["equipe"])   # noqa: E731
+    corpo(r"{\small\begin{tabular}{@{}L{60mm}R{22mm}R{30mm}R{28mm}@{}}\toprule")
+    corpo(r"Indicador & Servidor & Mediana (mesma função) & Parcela da unidade \\ \midrule")
+    for kk, rr in (("gerados", "Documentos gerados"), ("assinados", "Assinaturas"), ("atribuicoes", "Atribuições"),
+                   ("saidas", "Saídas"), ("processos", "Processos com atuação")):
+        eu = next((x[kk] for x in d["equipe"] if x["usuario"] == d["usuario"]), 0)
+        md = _mediana(x[kk] for x in pares)
+        corpo(rf"{rr} & \textbf{{{eu}}} & {'—' if md is None else num(md)} & {pc(taxa(eu, tot(kk)))} \\")
+    corpo(r"\bottomrule\end{tabular}}")
+    corpo(rf"\notarodape{{{len(d['equipe'])} servidores com movimentação no mês; {len(pares)} na mesma função "
+          rf"({esc(FUNCOES[d['funcao']].split(' (')[0].lower())}). A comparação justa é com os da mesma função.}}")
+    g = _grafico_unidade(d, chave, rot)
+    if g:
+        corpo(r"\begin{center}" + g + r"\end{center}")
+
+    corpo(rf"\section{{Evolução nos últimos {MESES_TENDENCIA} meses}}")
+    corpo(r"\begin{center}" + _grafico_tendencia(d) + r"\end{center}")
+
+    if d["tipos"]:
+        corpo(r"\section{Documentos gerados por tipo}")
+        corpo(tabela_top(sorted(d["tipos"].items(), key=lambda x: -x[1]), c.get("gerados", 0), "Tipo"))
+
+    if d["saidas"]:
+        corpo(r"\section{Saídas e correção das respostas}")
+        corpo(r"{\small\begin{longtable}{@{}L{30mm}L{14mm}L{28mm}R{12mm}L{80mm}@{}}\toprule")
+        corpo(r"Processo & Data & Como / destino & Dias & Resposta \\ \midrule\endhead")
+        for p in d["saidas"]:
+            r = p.get("resposta") or {}
+            cor = {"correta": r"\respostaok", "ressalvas": r"\respostaat", "incorreta": r"\respostanc"}.get(r.get("nivel"), r"\respostanr")
+            destino = p.get("como", "") + (f" · {R.sigla(p['destino'])}" if p.get("destino") else "")
+            corpo(rf"{esc(p['numero'])} & {p['saida']:%d/%m} & {esc(destino, 40)} & "
+                  rf"{dias(p['lead']) if p.get('lead') is not None else '—'} & {cor}~{esc(r.get('rotulo', 'não revisada'))}"
+                  + (rf": {esc(R.curto(r.get('ponto', ''), 160))}" if r.get("ponto") else "") + r" \\")
+        corpo(r"\bottomrule\end{longtable}}")
+
+    gerados = sorted((e for e in d["evs"] if e["tipo"] == "gerados"), key=lambda e: e["data"])
+    if gerados:
+        corpo(r"\section{Documentos gerados}")
+        corpo(r"{\small\begin{longtable}{@{}L{18mm}L{32mm}L{110mm}@{}}\toprule Data & Processo & Documento \\ \midrule\endhead")
+        for e in gerados[:80]:
+            corpo(rf"{e['data']:%d/%m %H:%M} & {esc(e['numero'])} & {esc(e.get('descricao', ''), 120)} \\")
+        if len(gerados) > 80:
+            corpo(rf"\multicolumn{{3}}{{@{{}}l}}{{\textit{{… e mais {len(gerados) - 80}}}}} \\")
+        corpo(r"\bottomrule\end{longtable}}")
+
+    corpo(r"\section{Carga atual na caixa}")
+    corpo(rf"{d['carga']} processos atribuídos agora, {d['antigos']} há mais de 30 dias"
+          + (rf", {d['vencidos']} com prazo vencido" if d["vencidos"] else "") + ".")
+    if d["carga_lista"]:
+        corpo(r"{\small\begin{longtable}{@{}L{32mm}R{14mm}L{120mm}@{}}\toprule Processo & Dias & Assunto \\ \midrule\endhead")
+        for v in sorted(d["carga_lista"], key=lambda v: -v.get("_dias", 0))[:40]:
+            corpo(rf"{esc(v.get('Processo', ''))} & {v.get('_dias', '') if v.get('_dias', -1) >= 0 else '—'} & "
+                  rf"{esc(v.get('Pedido') or v.get('Classificação') or '', 110)} \\")
+        corpo(r"\bottomrule\end{longtable}}")
+
+    if d["afast"]:
+        corpo(r"\section{Afastamentos no mês}")
+        corpo(r"\begin{itemize}" + "".join(rf"\item {esc(p.get('tipo') or 'afastamento')}: {p['ini']:%d/%m/%Y} a {p['fim']:%d/%m/%Y}"
+                                           for p in d["afast"]) + r"\end{itemize}")
+    corpo(r"\notarodape{Conta o que aparece no histórico dos processos coletados pelo Já SEI!; a função é deduzida desse "
+          r"histórico dos últimos 3 meses (muitas atribuições e repasses e poucos documentos = triagem). Não mede sozinho a complexidade do trabalho.}")
+    return S.documento_latex(f"Desempenho do servidor", f"{MESES[d['mes'] - 1].capitalize()} de {d['ano']}",
+                             esc(f"{d['nome']} ({d['usuario']})"), "\n".join(a))
+
+
+def servidor_pdf(usuario, ano, mes, so_tex=False):
+    """PDF do servidor no mês. Devolve (caminho ou None, erro)."""
+    d = dados_servidor(usuario, ano, mes)
+    tex = gerar_tex_servidor(d)
+    pasta = PASTA_SAIDA / "servidores"
+    pasta.mkdir(parents=True, exist_ok=True)
+    nome = f"desempenho_{usuario}_{ano}-{mes:02d}"
+    (pasta / f"{nome}.tex").write_text(tex, encoding="utf-8")
+    if so_tex:
+        return pasta / f"{nome}.tex", ""
+    ok, erro = S.compilar(tex, pasta / f"{nome}.pdf")
+    return (pasta / f"{nome}.pdf" if ok else None), erro
+
+
 def main():
     args = sys.argv[1:]
+    if args and args[0] == "servidor":          # python sei_relatorio_periodo.py servidor m1526723 [AAAA-MM]
+        m = re.fullmatch(r"(\d{4})-(\d{2})", args[2]) if len(args) > 2 else None
+        hoje = date.today()
+        ano, mes = (int(m[1]), int(m[2])) if m else (hoje.year, hoje.month)
+        if "--pdf" in args:
+            caminho, erro = servidor_pdf(args[1], ano, mes)
+            print(caminho or f"Não gerei o PDF: {erro}")
+            return 0 if caminho else 1
+        print(R.sem_tags(servidor_mes(args[1], ano, mes)))
+        return 0
     tipo = "anual" if args and args[0] in ("ano", "anual") else "mensal"
     ini = None
     for x in args[1:]:
