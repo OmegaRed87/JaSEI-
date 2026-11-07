@@ -43,7 +43,7 @@ class ColetaEstadoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             (base / "estado").mkdir()
-            with patch.object(sei_caixa, "BASE", base):
+            with patch.object(sei_caixa, "BASE", base), patch.object(sei_caixa.sei_unidades, "BASE", base):
                 sei_caixa.marcar_estado("25.18.000003980-3", em_caixa=True)
             path = base / "estado" / "25_18_000003980-3.json"
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)

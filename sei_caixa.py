@@ -78,6 +78,8 @@ import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import sei_unidades
+
 from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -324,6 +326,64 @@ async def detectar_unidade(page):
         }
         return '';
     }""")
+
+
+def opcoes_da_linha(args):
+    """--unidade SIGLA (padrão: SEI_UNIDADE ou GEREST). Grava SEI_UNIDADE no ambiente: todas as pastas desta
+    execução (caixa/, estado/) passam a ser as da unidade (sei_unidades.raiz)."""
+    args = list(args)
+    unidade = os.environ.get("SEI_UNIDADE") or sei_unidades.PADRAO
+    if "--unidade" in args:
+        i = args.index("--unidade")
+        unidade = args[i + 1].upper() if i + 1 < len(args) else unidade
+        del args[i:i + 2]
+    os.environ["SEI_UNIDADE"] = unidade
+    return {"unidade": unidade, "args": args}
+
+
+def pasta_do_dia():
+    return sei_unidades.raiz() / "caixa" / date.today().isoformat()
+
+
+async def trocar_unidade(page, sei_sigla):
+    """Troca a unidade ativa no SEI (seletor do topo). True se a unidade pedida ficou ativa."""
+    if (await detectar_unidade(page)).upper() == sei_sigla.upper():
+        return True
+    try:
+        sel = page.locator("#selInfraUnidades")
+        if await sel.count():
+            valor = await page.evaluate("""(s) => { const o = [...document.querySelectorAll('#selInfraUnidades option')]
+                .find(x => x.innerText.trim().toUpperCase() === s.toUpperCase()); return o ? o.value : ''; }""", sei_sigla)
+            if not valor:
+                return False
+            async with page.expect_navigation(timeout=30000):
+                await sel.select_option(valor)
+        else:
+            link = page.locator("#lnkInfraUnidade")
+            if not await link.count():
+                return False
+            async with page.expect_navigation(timeout=30000):
+                await link.first.click()
+            alvo = page.locator("table a, table td").filter(has_text=sei_sigla)
+            if not await alvo.count():
+                return False
+            async with page.expect_navigation(timeout=30000):
+                await alvo.first.click()
+    except Exception as e:
+        print(f"Não consegui trocar para {sei_sigla}: {e}")
+        return False
+    return (await detectar_unidade(page)).upper() == sei_sigla.upper()
+
+
+async def entrar_na_unidade(page, sigla):
+    """Põe o SEI na unidade da coleta. None = pronto; 7 = o login não tem acesso a ela."""
+    sei_sigla = sei_unidades.perfis().get(sigla, {}).get("sei", f"SEINFRA/{sigla}")
+    if (await detectar_unidade(page)).upper() == sei_sigla.upper():
+        return None
+    if await trocar_unidade(page, sei_sigla):
+        return None
+    print(f"SEM ACESSO: {sei_sigla}")
+    return 7
 
 
 # ------------------------------------------------------------ LISTA DA CAIXA
@@ -2020,7 +2080,7 @@ def analisar_atribuicao(reg, unidade):
 
 
 def marcar_estado(numero, **campos):
-    arq = BASE / "estado" / f"{slug(numero)}.json"
+    arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     dados = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {"chaves": [], "ids": []}
     dados.update(numero=numero, **campos)
     temporario = arq.with_name(f".{arq.name}-{os.getpid()}-{time.time_ns()}.tmp")
@@ -2098,7 +2158,7 @@ def completar_saida(s, unidade, numsei="", doc_nome="", texto="", data_doc=""):
         s["documento_data"] = data_doc
     if texto:
         s["motivo"] = motivo_do_texto(texto)
-        pasta = BASE / "estado" / "saidas"
+        pasta = sei_unidades.raiz() / "estado" / "saidas"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / f"{slug(s.get('numero', '') or 'processo')}_{numsei or 'doc'}.txt"
         arq.write_text(texto, encoding="utf-8")
@@ -2137,7 +2197,7 @@ async def consultar_saida(page, numero, unidade, estado):
     if andamentos:
         # O histórico lido aqui é o único registro do que a unidade fez entre a última coleta e a saída
         # (despacho, assinaturas): os relatórios juntam este arquivo ao dados.json, que fica com a coleta antiga.
-        pasta = BASE / "estado" / "saidas"
+        pasta = sei_unidades.raiz() / "estado" / "saidas"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / f"{slug(numero)}_andamentos.json"
         arq.write_text(json.dumps(andamentos, ensure_ascii=False), encoding="utf-8")
@@ -2230,7 +2290,7 @@ def saida_pelos_textos(reg, pasta_proc, unidade):
 
 def voltou_campos(numero):
     """Processo que estava fora e voltou: guarda a saída antiga como 'ultima_saida'."""
-    arq = BASE / "estado" / f"{slug(numero)}.json"
+    arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     try:
         e = json.loads(arq.read_text(encoding="utf-8"))
     except Exception:
@@ -2390,7 +2450,9 @@ async def detectar_restricao(arvore):
         return ""
 
 
-ARQ_VARREDURA = BASE / "estado" / "_varredura.json"
+def arq_varredura():
+    return sei_unidades.raiz() / "estado" / "_varredura.json"
+
 
 
 def remessas_mantendo_aberto(reg, unidade):
@@ -2410,11 +2472,13 @@ def remessas_mantendo_aberto(reg, unidade):
 # criado ou assinado, anexo, atribuição) ou quando chega; quem não mexeu mantém a ordem relativa. Comparando a lista de
 # agora com a da última conferência que olhou todos os processos, dá para achar o que mudou sem abrir nenhum.
 # Andamentos de outras unidades quase nunca mexem na ordem (21/10/2026: 31 de 621): para eles, a varredura da noite.
-ARQ_ORDEM_CONFERIDA = BASE / "estado" / "_ordem_conferida.json"
+def arq_ordem_conferida():
+    return sei_unidades.raiz() / "estado" / "_ordem_conferida.json"
+
 
 
 def gravar_ordem_conferida(itens):
-    ARQ_ORDEM_CONFERIDA.write_text(json.dumps(
+    arq_ordem_conferida().write_text(json.dumps(
         {"em": datetime.now().isoformat(timespec="minutes"),
          "ordem": [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in itens]},
         ensure_ascii=False), encoding="utf-8")
@@ -2474,7 +2538,7 @@ def pular_pela_ordem(numero):
     """2026-10-30.1: na varredura rápida, processo que não se mexeu na ordem da caixa não teve andamento na unidade:
     reaproveita a última coleta sem abrir (a completa de segunda, quarta e sexta confere todos). Devolve a tupla de
     pode_pular ou None (abre: sem coleta anterior, documentos apagados ou documento pendente para reler)."""
-    arq = BASE / "estado" / f"{slug(numero)}.json"
+    arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     try:
         e = json.loads(arq.read_text(encoding="utf-8"))
     except Exception:
@@ -2495,7 +2559,7 @@ def pular_pela_ordem(numero):
 
 def completa_vencida():
     try:
-        ultima = json.loads(ARQ_VARREDURA.read_text(encoding="utf-8")).get("ultima_completa", "")
+        ultima = json.loads(arq_varredura().read_text(encoding="utf-8")).get("ultima_completa", "")
         return not ultima or datetime.now() - datetime.fromisoformat(ultima) > timedelta(days=COMPLETA_A_CADA_DIAS)
     except Exception:
         return True
@@ -2505,7 +2569,7 @@ def pode_pular(numero):
     """Processo parado (sem andamento há mais de DIAS_PARADO) e conferido há menos de
     VERIFICAR_PARADOS_A_CADA_DIAS: a varredura rápida reaproveita a coleta sem abrir o SEI.
     Devolve (pasta_anterior, dados_anteriores, dias_parado, conferido_em) ou None."""
-    arq = BASE / "estado" / f"{slug(numero)}.json"
+    arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     try:
         e = json.loads(arq.read_text(encoding="utf-8"))
     except Exception:
@@ -2551,7 +2615,7 @@ def extra_mais_recente(pasta_ant, pasta_proc, nome):
     A análise profunda grava na coleta mais recente, que pode ser mais nova que a "pasta" do estado/;
     copiar só da pasta do estado/ trazia de volta a análise antiga e a profunda se perdia."""
     achados = []
-    for dia in (BASE / "caixa").glob("????-??-??"):
+    for dia in (sei_unidades.raiz() / "caixa").glob("????-??-??"):
         arq = dia / pasta_proc.name / nome
         if arq.exists() and arq.parent.resolve() != pasta_proc.resolve():
             achados.append(arq)
@@ -2631,7 +2695,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     reg["acesso_restrito"] = await detectar_restricao(arvore)
     if reg["acesso_restrito"]:
         print(f"      processo com restrição de acesso ({reg['acesso_restrito']})")
-    arq_estado = BASE / "estado" / f"{slug(numero)}.json"
+    arq_estado = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     anterior = json.loads(arq_estado.read_text(encoding="utf-8")) if arq_estado.exists() else None
     pasta_ant0 = Path(anterior["pasta"]) if anterior and anterior.get("pasta") else None
     prev_dados = {}
@@ -3032,7 +3096,8 @@ def travar():
 
 
 async def main():
-    args = [a.strip() for a in sys.argv[1:] if a.strip()]
+    opcoes = opcoes_da_linha(a.strip() for a in sys.argv[1:] if a.strip())
+    args, unidade_pedida = opcoes["args"], opcoes["unidade"]
     if not travar():
         print("OCUPADO: outra execução do sei_caixa.py está usando o Chrome agora "
               "(terminal ou robô). Espere ela terminar.")
@@ -3067,9 +3132,9 @@ async def main():
     if (diagnostico or diag_arvore) and len(so_estes) != 1:
         print("Uso: python sei_caixa.py --diagnostico NUMERO_DO_PROCESSO  (ou --arvore NUMERO_DO_PROCESSO)")
         return 1
-    pasta_dia = BASE / "caixa" / date.today().isoformat()
+    pasta_dia = pasta_do_dia()
     for p in ((BASE / "envios", BASE / "cache_docs") if baixar else
-              (pasta_dia, BASE / "cache_docs", BASE / "cache_pdf", BASE / "estado")):
+              (pasta_dia, BASE / "cache_docs", BASE / "cache_pdf", sei_unidades.raiz() / "estado")):
         p.mkdir(parents=True, exist_ok=True)       # baixar documento não cria a pasta do dia
     estado = {"alerta": None, "alerta_doc": None, "pdfs": {}, "dl": {}, "cdp": None,
               "pdf_processo": None, "gerando_pdf": False}
@@ -3126,6 +3191,9 @@ async def main():
         regs, sairam = [], []
         try:
             await voltar_controle(page, estado)
+            codigo = await entrar_na_unidade(page, unidade_pedida)
+            if codigo:
+                return codigo
             unidade = UNIDADE or await detectar_unidade(page)
             global _UNIDADE_ATUAL
             _UNIDADE_ATUAL = unidade or ""
@@ -3148,8 +3216,8 @@ async def main():
                         itens.append(it)
             na_caixa = {it["numero"] for it in itens}
             try:                               # ordem da caixa como aparece no SEI (Recebidos, depois Gerados)
-                (BASE / "estado").mkdir(exist_ok=True)
-                (BASE / "estado" / "_ordem_caixa.json").write_text(json.dumps(
+                (sei_unidades.raiz() / "estado").mkdir(exist_ok=True)
+                (sei_unidades.raiz() / "estado" / "_ordem_caixa.json").write_text(json.dumps(
                     {"em": datetime.now().isoformat(timespec="minutes"),
                      "ordem": [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in itens]},
                     ensure_ascii=False), encoding="utf-8")
@@ -3157,7 +3225,7 @@ async def main():
                 print(f"(não gravei a ordem da caixa: {e})")
             lista_caixa = list(itens)
             try:
-                conferida = json.loads(ARQ_ORDEM_CONFERIDA.read_text(encoding="utf-8"))
+                conferida = json.loads(arq_ordem_conferida().read_text(encoding="utf-8"))
             except Exception:
                 conferida = {}
             novos, subiram, sairam_lista = mudancas_na_ordem(itens, conferida) if conferida else ([], [], [])
@@ -3279,7 +3347,7 @@ async def main():
             # Processos que estavam na caixa na coleta anterior e não estão mais (só na coleta completa)
             if not so_estes:
                 antes, repetir = [], []
-                for arq in (BASE / "estado").glob("*.json"):
+                for arq in (sei_unidades.raiz() / "estado").glob("*.json"):
                     if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
                         continue
                     try:
@@ -3327,7 +3395,7 @@ async def main():
                     marcar_estado(e["numero"], em_caixa=False, saida=s_)
             if not so_estes:
                 if completa:
-                    ARQ_VARREDURA.write_text(json.dumps({"ultima_completa": datetime.now().isoformat(timespec="minutes")}),
+                    arq_varredura().write_text(json.dumps({"ultima_completa": datetime.now().isoformat(timespec="minutes")}),
                                              encoding="utf-8")
                 elif pulados:
                     print(f"\n{pulados} processo(s) parado(s) reaproveitado(s) sem abrir (varredura rápida).")
