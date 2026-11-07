@@ -85,13 +85,13 @@ class SeletorTests(unittest.TestCase):
         procurar.assert_not_called()
         self.assertIn("tc:GEREST:26180000014008", callbacks(self.enviados[-1][1]["botoes"]))
 
-    def test_tc_nao_muda_unidade_ativa(self):
+    def test_tc_passa_para_a_unidade_do_cartao(self):   # revisão final: os botões do cartão seguem a unidade
         sei_bot.definir_unidade_ativa(222, "GERCON")
         visto = {}
         with patch.object(sei_bot, "enviar_cartao", side_effect=lambda n, **k: visto.setdefault("u", U.ativa())):
             self.em(222, sei_bot.trabalhar_como, "GEREST", "26180000014008")
         self.assertEqual(visto["u"], "GEREST")
-        self.assertEqual(sei_bot.unidade_ativa_de(222), "GERCON")
+        self.assertEqual(sei_bot.unidade_ativa_de(222), "GEREST")
 
     def test_caixa_mostra_marcador_para_multiunidade(self):
         resumo = type("R", (), {"caixa_pagina": staticmethod(lambda f, pg, eu=None: {"texto": "CAIXA", "pagina": 1,

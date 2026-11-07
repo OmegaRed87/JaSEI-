@@ -72,7 +72,7 @@ class AvisosRotinaTests(unittest.TestCase):
              patch.object(sei_bot, "analisar_novos_da_unidade") as analisar:
             sei_bot.rotina_outras_unidades()
             sei_bot.rotina_outras_unidades()
-        avisos = [t for c, t in self.enviados if "Sem acesso à caixa GERCON" in t]
+        avisos = [t for c, t in self.enviados if "Sem acesso" in t and "GERCON" in t]
         self.assertEqual(len(avisos), 1)
         analisar.assert_not_called()
 

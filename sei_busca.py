@@ -28,10 +28,16 @@ import re
 import sys
 from pathlib import Path
 
+import sei_unidades
+
 BASE = Path.home() / "sei_coleta"
 LISTA = BASE / "palavras_monitoradas.txt"
-PASTA_INDICE = BASE / "indice_busca"
-ARQ_INDICE = PASTA_INDICE / "_indice.json"
+def pasta_indice():           # 2026-11: um índice por unidade (a caixa de cada uma)
+    return sei_unidades.raiz() / "indice_busca"
+
+
+def arq_indice():
+    return pasta_indice() / "_indice.json"
 MAX_RESULTADOS = 15
 MAX_CHAVES = 12                 # palavras-chave mostradas por processo
 PESOS = {"principal": 6, "classe": 3, "analise": 3, "nomes": 2, "texto": 1}
@@ -154,14 +160,14 @@ def textos_do_processo(pasta):
 
 def carregar_indice():
     try:
-        return json.loads(ARQ_INDICE.read_text(encoding="utf-8"))
+        return json.loads(arq_indice().read_text(encoding="utf-8"))
     except Exception:
         return {"_lista": "", "processos": {}}
 
 
 def atualizar_indice(so_pastas=None):
     """Refaz só os processos que mudaram (ou todos, se a lista monitorada mudou)."""
-    PASTA_INDICE.mkdir(parents=True, exist_ok=True)
+    pasta_indice().mkdir(parents=True, exist_ok=True)
     termos = ler_lista()
     ass_lista = assinatura_lista(termos)
     indice = carregar_indice()
@@ -178,7 +184,7 @@ def atualizar_indice(so_pastas=None):
             continue
         reg, a, partes = textos_do_processo(pasta)
         norm = {k: normalizar(v) for k, v in partes.items()}
-        (PASTA_INDICE / f"{chave}.json").write_text(json.dumps(norm, ensure_ascii=False), encoding="utf-8")
+        (pasta_indice() / f"{chave}.json").write_text(json.dumps(norm, ensure_ascii=False), encoding="utf-8")
         tudo = " ".join(v for k, v in norm.items() if k != "classe")   # a classificação não vira etiqueta
         monitoradas = [t for t, variacoes in termos if any(contem(tudo, v) for v in variacoes)]
         contratos = sorted({re.sub(r"\s+", "", m) for m in CONTRATO.findall(partes["texto"] + " " + partes["analise"])})
@@ -187,9 +193,9 @@ def atualizar_indice(so_pastas=None):
     if so_pastas is None:
         for chave in [k for k in procs if k not in vivos]:
             procs.pop(chave, None)
-            (PASTA_INDICE / f"{chave}.json").unlink(missing_ok=True)
+            (pasta_indice() / f"{chave}.json").unlink(missing_ok=True)
     indice["_lista"] = ass_lista
-    ARQ_INDICE.write_text(json.dumps(indice, ensure_ascii=False, indent=1), encoding="utf-8")
+    arq_indice().write_text(json.dumps(indice, ensure_ascii=False, indent=1), encoding="utf-8")
     return indice
 
 
@@ -262,7 +268,7 @@ def buscar(consulta, limite=MAX_RESULTADOS):
     resultados = []
     for chave, item in indice.get("processos", {}).items():
         try:
-            norm = json.loads((PASTA_INDICE / f"{chave}.json").read_text(encoding="utf-8"))
+            norm = json.loads((pasta_indice() / f"{chave}.json").read_text(encoding="utf-8"))
         except Exception:
             continue
         pontos, onde = 0, set()

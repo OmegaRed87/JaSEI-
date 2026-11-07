@@ -1467,8 +1467,10 @@ def unidades_coletadas():
 
 def coletar_unidade(sigla):
     """Conferência leve da caixa de outra unidade (bloqueia). 7 = o login do SEI não tem acesso a ela."""
+    leve = sei_unidades.estado("_varredura.json", sigla).exists() and not completa_nesta_noite()
     try:
-        r = subprocess.run([PY, "sei_caixa.py", "--unidade", sigla, "--leve"], cwd=BASE, env=env_unidade(sigla),
+        r = subprocess.run([PY, "sei_caixa.py", "--unidade", sigla, *(["--leve"] if leve else [])], cwd=BASE,
+                           env=env_unidade(sigla),
                            capture_output=True, text=True, timeout=3600)
         return r.returncode
     except Exception as e:
@@ -1479,12 +1481,15 @@ def coletar_unidade(sigla):
 def analisar_novos_da_unidade(sigla):
     """Análise dos processos novos ou alterados da caixa da unidade (sem profundas automáticas nesta fase)."""
     with sei_unidades.usar(sigla):
+        if novidades_pendentes() is None:          # nada coletado de novo: não gasta o Claude
+            return
         _analisar_caixa_em_lotes(True, None, None, False, False)
 
 
 def rotina_outras_unidades():
     """Antes da rotina da GEREST: as outras caixas com gente ligada. Sem acesso no SEI, avisa uma vez por dia."""
     hoje = date.today().isoformat()
+    sem_acesso = []
     for sigla in unidades_coletadas():
         if sigla == sei_unidades.PADRAO:
             continue
@@ -1499,11 +1504,13 @@ def rotina_outras_unidades():
                     avisado = ""
                 if avisado != hoje:
                     _gravar_json_atomico(arq, {"avisado": hoje})
-                    enviar(f"🔒 Sem acesso à caixa {sigla} no SEI (o seu login ainda não tem essa unidade); pulei.",
-                           chat=CHAT_ID)
+                    sem_acesso.append(sigla)
                 continue
             if codigo == 0:
                 analisar_novos_da_unidade(sigla)
+    if sem_acesso:                                 # um aviso só por noite, com todas as caixas sem acesso
+        enviar(f"🔒 Sem acesso no SEI às caixas {', '.join(sem_acesso)} (o seu login ainda não tem essas unidades); "
+               "pulei.", chat=CHAT_ID)
 
 
 def enviar_novidades(cabecalho=""):
@@ -1558,6 +1565,38 @@ def _regras_bloqueio(home, base, consulta=False):
     return regras
 
 
+def regras_da_pasta(sigla):
+    """Regras de bloqueio do Claude na pasta de trabalho da unidade. GEREST (BASE): nada nas outras unidades.
+    Outra unidade: as regras dela, as da BASE e nada de gravar nos dados da GEREST nem das outras unidades."""
+    home, b = str(Path.home()), str(BASE).lstrip("/")
+    if sigla == sei_unidades.PADRAO:
+        return _regras_bloqueio(home, str(BASE)) + [f"Edit(//{b}/unidades/**)"]
+    r = sei_unidades.raiz(sigla)
+    alheios = ["caixa/**", "estado/**", "minutas/**", "relatorios/**", "envios/**", "unidades/*.json",
+               f"unidades/{sigla}/CLAUDE.md", f"unidades/{sigla}/.claude/**"]
+    alheios += [f"unidades/{s}/**" for s in sei_unidades.perfis() if s not in (sigla, sei_unidades.PADRAO)]
+    regras = _regras_bloqueio(home, str(BASE)) + _regras_bloqueio(home, str(r)) + [f"Edit(//{b}/{x})" for x in alheios]
+    return list(dict.fromkeys(regras))
+
+
+def pasta_consulta():
+    """Pasta do Pergunte ao Já SEI!: a da GEREST (consulta/) ou a da unidade, com a caixa dela."""
+    import os
+    sigla = sei_unidades.ativa()
+    if sigla == sei_unidades.PADRAO:
+        return PASTA_CONSULTA
+    pasta = sei_unidades.raiz(sigla) / "consulta"
+    (pasta / ".claude").mkdir(parents=True, exist_ok=True)
+    for nome, alvo in (("normas", BASE / "normas"), ("caixa", sei_unidades.raiz(sigla) / "caixa")):
+        link = pasta / nome
+        if not link.exists() and not link.is_symlink():
+            os.symlink(alvo, link)
+    regras = _regras_bloqueio(str(Path.home()), str(BASE), consulta=True)
+    (pasta / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"deny": regras}}, ensure_ascii=False,
+                                                                indent=1), encoding="utf-8")
+    return pasta
+
+
 def montar_unidade(sigla):
     """Pasta de trabalho do Claude para uma unidade que não é a GEREST: CLAUDE.md da unidade (no repositório,
     unidades/<SIGLA>/CLAUDE.md), atalhos para o que é compartilhado e as mesmas regras de bloqueio."""
@@ -1580,9 +1619,7 @@ def montar_unidade(sigla):
         except Exception as e:
             print(f"(atalho {link}: {e})")
     arq = r / ".claude" / "settings.json"
-    home = str(Path.home())
-    regras = _regras_bloqueio(home, str(BASE)) + _regras_bloqueio(home, str(r))
-    arq.write_text(json.dumps({"permissions": {"deny": list(dict.fromkeys(regras))}}, ensure_ascii=False, indent=1),
+    arq.write_text(json.dumps({"permissions": {"deny": regras_da_pasta(sigla)}}, ensure_ascii=False, indent=1),
                    encoding="utf-8")
     return r
 
@@ -1600,7 +1637,7 @@ def proteger_claude():
             perm = atual.setdefault("permissions", {})
             negar = [r for r in perm.get("deny", []) if not r.startswith(("Read(//", "Edit(//", "Write(//", "Edit(**",
                                                                              "Write(**", "NotebookEdit("))]
-            perm["deny"] = negar + _regras_bloqueio(home, base, consulta)
+            perm["deny"] = negar + (_regras_bloqueio(home, base, consulta) if consulta else regras_da_pasta(sei_unidades.PADRAO))
             arq.write_text(json.dumps(atual, ensure_ascii=False, indent=1), encoding="utf-8")
         except Exception as e:
             print(f"(não consegui gravar as regras do Claude em {pasta}: {e})")
@@ -9315,7 +9352,7 @@ def _responder_ja_sei(pergunta):
     codigo = None
     try:
         proteger_claude()
-        proc = subprocess.Popen(cmd, cwd=PASTA_CONSULTA, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        proc = subprocess.Popen(cmd, cwd=pasta_consulta(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 env=ambiente_claude())
         for linha in proc.stdout:
             if time.time() - inicio > PERGUNTA_TIMEOUT_MIN * 60:
@@ -9416,6 +9453,9 @@ def explicar_coleta(codigo, ultimas):
         return "🔐 <b>Não há sessão do SEI aberta</b> no navegador do robô.", [b("🔐 Entrar no SEI", "go:entrar")]
     if codigo == 6:
         return "⏳ Outra execução está usando o Chrome agora (terminal?).", []
+    if codigo == 7 or "SEM ACESSO" in texto:
+        return (f"🔒 <b>Sem acesso à caixa {sei_unidades.ativa()} no SEI.</b> O login do robô ainda não tem essa "
+                "unidade; peça a liberação no SEI.", [])
     return "", []
 
 
@@ -12679,7 +12719,10 @@ def trabalhar_como(sigla, digitos):
     if sigla not in unidades_do_chat(chat_atual()):
         avisar_bloqueio()
         return
+    definir_unidade_ativa(chat_atual(), sigla)     # os botões do cartão (analisar, atualizar…) seguem a unidade
+    ESCOLHEU_CAIXA.add(chat_atual())
     with sei_unidades.usar(sigla):
+        enviar(f"📍 Agora você está na caixa <b>{sei_unidades.rotulo(sigla)}</b>.", html=True)
         enviar_cartao(digitos)
 
 

@@ -86,7 +86,7 @@ def analise_de(pasta_proc, dia, novidade):
     if arq.exists():
         return json.loads(arq.read_text(encoding="utf-8")), ""
     if novidade in ("sem mudança", "sem andamento"):
-        for anterior in sorted((p for p in sei_unidades.raiz() / "caixa".iterdir() if p.is_dir() and p.name < dia), reverse=True):
+        for anterior in sorted((p for p in (sei_unidades.raiz() / "caixa").iterdir() if p.is_dir() and p.name < dia), reverse=True):
             arq = anterior / pasta_proc.name / "analise.json"
             if arq.exists():
                 return json.loads(arq.read_text(encoding="utf-8")), f"análise de {anterior.name}"
@@ -281,7 +281,7 @@ def historico_de_saidas():
 
 
 def main():
-    dias = sorted(p.name for p in sei_unidades.raiz() / "caixa".iterdir() if p.is_dir()) if sei_unidades.raiz() / "caixa".exists() else []
+    dias = sorted(p.name for p in (sei_unidades.raiz() / "caixa").iterdir() if p.is_dir()) if (sei_unidades.raiz() / "caixa").exists() else []
     historico_dia = len(sys.argv) > 1
     dia = sys.argv[1] if historico_dia else (dias[-1] if dias else "")
     pasta_dia = sei_unidades.raiz() / "caixa" / dia

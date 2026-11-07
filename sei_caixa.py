@@ -375,6 +375,17 @@ async def trocar_unidade(page, sei_sigla):
     return (await detectar_unidade(page)).upper() == sei_sigla.upper()
 
 
+async def voltar_para_padrao(page, sigla):
+    """Depois de coletar outra unidade, o SEI volta para a GEREST: a troca de unidade vale para a sessão inteira
+    (download de documento, rascunho e assinatura pelo sei_preparar.py usam a mesma sessão)."""
+    if sigla == sei_unidades.PADRAO:
+        return
+    try:
+        await trocar_unidade(page, sei_unidades.perfis()[sei_unidades.PADRAO]["sei"])
+    except Exception as e:
+        print(f"(não voltei o SEI para a {sei_unidades.PADRAO}: {e})")
+
+
 async def entrar_na_unidade(page, sigla):
     """Põe o SEI na unidade da coleta. None = pronto; 7 = o login não tem acesso a ela."""
     sei_sigla = sei_unidades.perfis().get(sigla, {}).get("sei", f"SEINFRA/{sigla}")
@@ -3429,6 +3440,7 @@ async def main():
                   "os demais ficam com a coleta anterior.")
             return 3
         finally:
+            await voltar_para_padrao(page, unidade_pedida)
             for r in regs:     # processos informados que não estão mais na caixa
                 if not r.get("em_caixa", True):
                     s_ = r.get("saida") or {"acao": "Fora da caixa da unidade", "usuario": "", "usuario_nome": "",
