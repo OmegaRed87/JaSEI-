@@ -12549,6 +12549,8 @@ MENUS = {
               "📥 <b>Caixa</b> · uma mensagem só com páginas (◀️ ▶️) e filtros por botão: "
               "🙋 atribuídos a mim (pela sua matrícula ou nome), ⚖️ MP, Justiça e órgãos de controle, 🔴 alta, 🧠 sem análise, 👤 sem atribuição, 🆕 novos, "
               "⏳ +30 dias. Toque de novo para desligar.\n\n"
+              "🏢 <b>Várias caixas</b> · quem trabalha em mais de uma gerência escolhe a caixa ao abrir o 🏠 Início; "
+              "o 📍 no topo mostra em qual está, e o 🔁 Trocar caixa muda. Os avisos chegam com a gerência na frente.\n\n"
               "🔎 <b>Buscar</b> · procura em todos os processos, inclusive no texto dos documentos. "
               "Use \"aspas\" para expressão exata.\n\n"
               "🏷️ <b>Palavras monitoradas</b> · termos que você quer acompanhar (ex.: Corredor T-7). "
