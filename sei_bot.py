@@ -1445,13 +1445,75 @@ def cmd_varrer(texto):
                            fim, ao_ler=ao_ler, painel=painel)
 
 
+def prefixo_aviso(chat, sigla=None):
+    """Aviso para quem tem várias caixas leva a unidade na frente ("💰 GERCON · "); quem tem uma só, nada."""
+    return f"{sei_unidades.rotulo(sigla or sei_unidades.ativa())} · " if multiunidade(chat) else ""
+
+
+def destinatarios_da_unidade(sigla):
+    """Quem vê a caixa da unidade: o administrador e os usuários ativos ligados a ela."""
+    chats = [CHAT_ID] if CHAT_ID else []
+    for c, u in ler_usuarios()["usuarios"].items():
+        if not u.get("suspenso") and str(c).lstrip("-").isdigit() and int(c) != CHAT_ID \
+                and sigla in sei_unidades.unidades_de(u):
+            chats.append(int(c))
+    return chats
+
+
+def unidades_coletadas():
+    """Caixas que a rotina coleta: as que têm pelo menos uma pessoa ligada (o administrador conta)."""
+    return [s for s in sei_unidades.perfis() if destinatarios_da_unidade(s)]
+
+
+def coletar_unidade(sigla):
+    """Conferência leve da caixa de outra unidade (bloqueia). 7 = o login do SEI não tem acesso a ela."""
+    try:
+        r = subprocess.run([PY, "sei_caixa.py", "--unidade", sigla, "--leve"], cwd=BASE, env=env_unidade(sigla),
+                           capture_output=True, text=True, timeout=3600)
+        return r.returncode
+    except Exception as e:
+        print(f"(coleta da {sigla}: {e})", flush=True)
+        return 1
+
+
+def analisar_novos_da_unidade(sigla):
+    """Análise dos processos novos ou alterados da caixa da unidade (sem profundas automáticas nesta fase)."""
+    with sei_unidades.usar(sigla):
+        _analisar_caixa_em_lotes(True, None, None, False, False)
+
+
+def rotina_outras_unidades():
+    """Antes da rotina da GEREST: as outras caixas com gente ligada. Sem acesso no SEI, avisa uma vez por dia."""
+    hoje = date.today().isoformat()
+    for sigla in unidades_coletadas():
+        if sigla == sei_unidades.PADRAO:
+            continue
+        with sei_unidades.usar(sigla):
+            codigo = coletar_unidade(sigla)
+            evento("rotina", etapa="unidade", unidade=sigla, codigo=codigo)
+            if codigo == 7:
+                arq = sei_unidades.estado("_sem_acesso.json")
+                try:
+                    avisado = json.loads(arq.read_text(encoding="utf-8")).get("avisado")
+                except Exception:
+                    avisado = ""
+                if avisado != hoje:
+                    _gravar_json_atomico(arq, {"avisado": hoje})
+                    enviar(f"🔒 Sem acesso à caixa {sigla} no SEI (o seu login ainda não tem essa unidade); pulei.",
+                           chat=CHAT_ID)
+                continue
+            if codigo == 0:
+                analisar_novos_da_unidade(sigla)
+
+
 def enviar_novidades(cabecalho=""):
     try:
         msgs = modulo_resumo().novidades_mensagens(cabecalho)
     except Exception as e:
         msgs = [f"Não consegui montar as novidades: {e}"]
+    prefixo = prefixo_aviso(chat_atual())
     for m in msgs:
-        enviar(m, html=True)
+        enviar(prefixo + m, html=True)
         time.sleep(0.4)
 
 
@@ -8122,6 +8184,10 @@ def rotina_noturna():
         tarefa.nome, tarefa.inicio, tarefa.parar = "análise da caixa", time.time(), False
         analisar_caixa_em_lotes()
         return
+    try:                                      # 2026-11: as outras caixas (GERCON, GERAAM, DIRPPO) antes da GEREST
+        rotina_outras_unidades()
+    except Exception as e:
+        evento("erro", onde="rotina outras unidades", erro=repr(e)[:300])
     if completa_nesta_noite():               # 2026-10-31.1: noite de completa: sem a rápida das 20:00; analisa o que a
         evento("rotina", etapa="sem_rapida")  # conferência leve guardou e, à meia-noite, a completa (aprofundar_ate_o_fim)
         tarefa.nome, tarefa.inicio, tarefa.parar = "análise da caixa", time.time(), False
@@ -11839,7 +11905,18 @@ def dom_palavras_de(chat=None):
     chat = chat or chat_atual()
     if str(chat) == str(CHAT_ID):
         return list(modulo_dom().ler_estado().get("palavras") or [])
-    return list((ler_usuarios()["usuarios"].get(str(chat)) or {}).get("dom_palavras") or DOM_PALAVRAS_PADRAO)
+    u = ler_usuarios()["usuarios"].get(str(chat)) or {}
+    return list(u.get("dom_palavras") or palavras_padrao_de(u))
+
+
+def palavras_padrao_de(u):
+    """Palavras padrão do Diário: as das unidades da pessoa (só GEREST = DOM_PALAVRAS_PADRAO, como antes)."""
+    saida = []
+    for s in sei_unidades.unidades_de(u):
+        for p_ in sei_unidades.perfis()[s].get("dom_palavras") or []:
+            if p_ not in saida:
+                saida.append(p_)
+    return saida or list(DOM_PALAVRAS_PADRAO)
 
 
 def dom_palavras_padrao(chat):
@@ -11869,7 +11946,7 @@ def dom_palavras_todas():
     todas = dom_palavras_de(CHAT_ID)
     for u in ler_usuarios()["usuarios"].values():
         if not u.get("suspenso"):
-            todas += u.get("dom_palavras") or DOM_PALAVRAS_PADRAO
+            todas += u.get("dom_palavras") or palavras_padrao_de(u)
     vistas, saida = set(), []
     for p in todas:
         if dm.normalizar(p) not in vistas:
