@@ -394,6 +394,8 @@ def cmd_caixa(texto, msg_id=None, pagina=1):
         enviar(f"Não consegui montar a caixa: {e}")
         return
     texto_msg = r["texto"]
+    if multiunidade(chat_atual()):
+        texto_msg = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto_msg
     if tarefa.ocupada():
         texto_msg = f"⏳ <i>Tarefa em andamento: {tarefa.nome}. Os dados podem mudar ao final.</i>\n\n" + texto_msg
     botoes = teclado_caixa(filtro, r["pagina"], r["paginas"])
@@ -840,6 +842,17 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True):
     except Exception as e:
         enviar(f"Não consegui montar o cartão de {numero}: {e}")
         return
+    if not c["achou"] and multiunidade(chat_atual()):    # está em outra caixa da pessoa?
+        for s in unidades_do_chat(chat_atual()):
+            if s == sei_unidades.ativa():
+                continue
+            with sei_unidades.usar(s):
+                if modulo_resumo().achar_pasta(numero):
+                    enviar(f"{sei_unidades.rotulo(s)} · processo da caixa <b>{s}</b>; ele não está na caixa em que "
+                           "você está agora.",
+                           html=True, botoes={"inline_keyboard": [[b(f"Trabalhar como {s}", f"tc:{s}:{c['digitos']}"),
+                                                                   b("🏠 Início", "aj:inicio")]]})
+                    return
     if not c["achou"] and buscar_no_sei and permitido(nivel_de(chat_atual()), botao="ps:"):
         num = modulo_resumo().formatar_numero(numero)
         enviar(f"🔎 O processo <b>{num}</b> não está na base do robô. Vou procurar no SEI.", html=True)
@@ -4862,6 +4875,11 @@ def tratar_botao(cq):
             analisar_documento(digitos, ordem)
     elif acao == "pc":
         enviar_cartao(resto)
+    elif acao == "sx":                           # 🔁 seletor de caixa (quem tem mais de uma lotação)
+        mostrar_seletor(msg_id) if resto == "?" else escolher_caixa(resto, msg_id)
+    elif acao == "tc":                           # Trabalhar como <unidade>: cartão de outra caixa da pessoa
+        sigla, _, digitos = resto.partition(":")
+        trabalhar_como(sigla, digitos)
     elif acao == "ask":
         tipo, _, extra = resto.partition(":")
         perguntar(tipo, extra)
@@ -12248,7 +12266,11 @@ def botoes_inicio(nivel):
 
 def teclado_fixo(chat=None, dica=""):
     """Teclado fixo do Telegram: os botões do 🏠 Início; tocar num deles faz o mesmo que o botão do menu."""
-    return {"keyboard": [[{"text": x["text"]} for x in l] for l in botoes_inicio(nivel_de(chat or chat_atual() or CHAT_ID))],
+    chat = chat or chat_atual() or CHAT_ID
+    linhas = [[{"text": x["text"]} for x in l] for l in botoes_inicio(nivel_de(chat))]
+    if multiunidade(chat):
+        linhas.append([{"text": "🔁 Trocar caixa"}])
+    return {"keyboard": linhas,
             "resize_keyboard": True, "is_persistent": True,
             "input_field_placeholder": (dica or "Pergunte ao Já SEI! ou mande um número")[:64]}
 
@@ -12256,6 +12278,8 @@ def teclado_fixo(chat=None, dica=""):
 def botao_do_rotulo(texto):
     """callback_data do botão do Início com esse rótulo (teclado fixo), ou None."""
     t = texto.strip().lower()
+    if t == "🔁 trocar caixa":
+        return "sx:?"
     return next((x["callback_data"] for l in botoes_inicio("admin") for x in l if x["text"].lower() == t), None)
 ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 novidades": "/novidades", "🔎 buscar": "ask:buscar",
                  "🔎 buscar processo": "ask:buscar", "💬 pergunte ao já sei!": "ask:pergunta",
@@ -12473,7 +12497,57 @@ ESPERAS = {}                    # pergunta em aberto de cada pessoa (chat -> aca
 SUGESTOES = {}
 
 
+ESCOLHEU_CAIXA = set()          # quem já escolheu a caixa desde que o robô ligou (quem tem várias vê o seletor antes)
+_CONTAGEM_CAIXA = {}            # sigla → (quando, quantos)
+
+
+def contar_caixa(sigla):
+    """Quantos processos há na caixa da unidade (guardado por 5 min)."""
+    quando, n = _CONTAGEM_CAIXA.get(sigla, (0, 0))
+    if time.time() - quando > 300:
+        try:
+            with sei_unidades.usar(sigla):
+                n = len(modulo_resumo().pastas_da_caixa())
+        except Exception:
+            n = 0
+        _CONTAGEM_CAIXA[sigla] = (time.time(), n)
+    return n
+
+
+def teclado_seletor(chat):
+    p = sei_unidades.perfis()
+    return {"inline_keyboard": [[b(f"{p[s]['icone']} {s} · {p[s]['curto']}  {contar_caixa(s)}", f"sx:{s}")]
+                                for s in unidades_do_chat(chat)]}
+
+
+def mostrar_seletor(msg_id=None):
+    texto = "🏢 <b>Em qual caixa você vai trabalhar agora?</b>\nO número é a quantidade de processos em cada caixa."
+    botoes = teclado_seletor(chat_atual())
+    editar(msg_id, texto, botoes=botoes) if msg_id else enviar(texto, html=True, botoes=botoes)
+
+
+def escolher_caixa(sigla, msg_id=None):
+    chat = chat_atual()
+    definir_unidade_ativa(chat, sigla)
+    ESCOLHEU_CAIXA.add(chat)
+    with sei_unidades.usar(sigla):
+        mostrar_menu("inicio", msg_id)
+
+
+def trabalhar_como(sigla, digitos):
+    """Abre o cartão como outra unidade da pessoa, sem trocar a caixa em que ela está."""
+    if sigla not in unidades_do_chat(chat_atual()):
+        avisar_bloqueio()
+        return
+    with sei_unidades.usar(sigla):
+        enviar_cartao(digitos)
+
+
 def mostrar_menu(nome="inicio", msg_id=None):
+    chat = chat_atual()
+    if nome == "inicio" and chat not in ESCOLHEU_CAIXA and multiunidade(chat):
+        mostrar_seletor(msg_id)
+        return
     texto, linhas = MENUS.get(nome, MENUS["inicio"])
     primeiro = NOMES.get(chat_atual(), "")
     if nome == "inicio":                         # nome que a pessoa usa no Telegram
@@ -12503,6 +12577,10 @@ def mostrar_menu(nome="inicio", msg_id=None):
     if nivel == "admin" and nome == "acompanhar":
         nov = sum(1 for it in ler_acomp()["processos"].values() if it.get("novos"))
         linhas.insert(0, [b("📌 Processos acompanhados" + (f" (🆕 {nov})" if nov else ""), "ac:painel")])
+    if multiunidade(chat):                       # quem tem várias caixas vê sempre em qual está
+        texto = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto
+        if nome == "inicio":
+            linhas.append([b("🔁 Trocar caixa", "sx:?")])
     if msg_id:
         editar(msg_id, texto, botoes={"inline_keyboard": linhas})
     else:
