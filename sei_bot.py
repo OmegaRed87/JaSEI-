@@ -62,6 +62,7 @@ e proteja o arquivo: chmod 600 ~/.config/sei_coleta/telegram.json
 (um ~/sei_coleta/.telegram.json antigo é movido para lá sozinho)
 """
 import functools
+import sei_unidades
 import json
 import os
 import re
@@ -3387,7 +3388,7 @@ SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar
 BOTOES_COMPLETO = ("anl:", "var:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
                    "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "dmr:")
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
-BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ur:", "um:", "un:", "ux:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
+BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ur:", "um:", "uy:", "un:", "ux:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
@@ -3411,6 +3412,7 @@ def ler_usuarios():
     d.setdefault("convites", {})
     for u in d["usuarios"].values():           # níveis da versão anterior
         u["nivel"] = NIVEIS_ANTIGOS.get(u.get("nivel"), u.get("nivel"))
+        u.setdefault("unidades", [sei_unidades.PADRAO])   # 2026-11: caixas da pessoa (antes, só a GEREST)
     for c in d["convites"].values():
         c["nivel"] = NIVEIS_ANTIGOS.get(c.get("nivel"), c.get("nivel"))
     return d
@@ -3433,6 +3435,38 @@ def nivel_de(chat):
     if u.get("suspenso"):
         return "suspenso"
     return u.get("nivel")
+
+
+def unidades_do_chat(chat):
+    """Caixas que a pessoa vê (o administrador vê todas)."""
+    if chat == CHAT_ID:
+        return list(sei_unidades.perfis())
+    return sei_unidades.unidades_de(ler_usuarios()["usuarios"].get(str(chat)))
+
+
+def multiunidade(chat):
+    return len(unidades_do_chat(chat)) > 1
+
+
+def _ler_unidades_ativas():
+    try:
+        return json.loads(sei_unidades.estado("_unidade_ativa.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def unidade_ativa_de(chat):
+    minhas = unidades_do_chat(chat)
+    escolhida = _ler_unidades_ativas().get(str(chat))
+    return escolhida if escolhida in minhas else minhas[0]
+
+
+def definir_unidade_ativa(chat, sigla):
+    if sigla not in unidades_do_chat(chat):
+        raise ValueError(f"{sigla} não é uma caixa desta pessoa")
+    d = _ler_unidades_ativas()
+    d[str(chat)] = sigla
+    _gravar_json_atomico(sei_unidades.estado("_unidade_ativa.json"), d)
 
 
 def nome_de(chat):
@@ -4224,6 +4258,8 @@ def cmd_usuarios(msg_id=None, detalhe=None):
         botoes += [
                   [b("▶️ Reativar" if u.get("suspenso") else "⏸️ Suspender", f"uz:{detalhe}"),
                    b("💬 Mandar mensagem", f"uw:{detalhe}")],
+                  [b(("✔️ " if s in sei_unidades.unidades_de(u) else "▫️ ") + sei_unidades.rotulo(s), f"uy:{detalhe}:{s}")
+                   for s in sei_unidades.perfis()],
                   [b("✏️ Nome", f"ue:{detalhe}:nome"), b("✏️ Local", f"ue:{detalhe}:gerencia")],
                   [b("✏️ Matrícula", f"ue:{detalhe}:matricula"), b("✏️ Órgão", f"ue:{detalhe}:orgao")],
                   [b("📜 Atividade", f"at:{detalhe}:1"), b("🗑️ Remover acesso", f"ux:{detalhe}")],
@@ -4304,6 +4340,17 @@ def tratar_botao_admin(acao, resto, msg_id):
         enviar("Seu pedido de acesso não foi aprovado.", chat=chat)
     elif acao == "um":
         cmd_usuarios(msg_id, detalhe=resto)
+    elif acao == "uy":                           # caixas (unidades) da pessoa: marca/desmarca, nunca fica sem nenhuma
+        chat_s, _, sigla = resto.partition(":")
+        d = ler_usuarios()
+        u = d["usuarios"].get(chat_s)
+        if u is not None and sigla in sei_unidades.perfis():
+            atuais = sei_unidades.unidades_de(u)
+            novas = [x for x in atuais if x != sigla] if sigla in atuais else atuais + [sigla]
+            if novas:
+                u["unidades"] = [x for x in sei_unidades.perfis() if x in novas]
+                gravar_usuarios(d)
+        cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "un":                           # trocar nível
         chat_s, _, nivel = resto.partition(":")
         d = ler_usuarios()
@@ -4697,7 +4744,7 @@ def tratar_botao(cq):
         gravar_reuniao(datetime.now())
         editar(msg_id, "✅ Reunião encerrada. A próxima pauta mostra as mudanças a partir de agora.")
         return
-    if acao in ("ua", "ur", "um", "un", "ux", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
+    if acao in ("ua", "ur", "um", "uy", "un", "ux", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
         tratar_botao_admin(acao, resto, msg_id)
         return
     if acao in ("dm", "dmr", "dmp", "dml"):      # Diário Oficial do Município
@@ -13131,24 +13178,36 @@ def despachar(u):
     f["fila"].put(u)
 
 
+def atender_update(u):
+    """Uma mensagem ou botão, atendido na caixa (unidade) que a pessoa escolheu."""
+    origem = u.get("callback_query") or u.get("message") or {}
+    chat = ((origem.get("message") or {}).get("chat") or origem.get("chat") or {}).get("id")
+    try:
+        unidade = unidade_ativa_de(chat) if chat else sei_unidades.PADRAO
+    except Exception:
+        unidade = sei_unidades.PADRAO
+    with sei_unidades.usar(unidade):
+        if "callback_query" in u:
+            try:
+                tratar_botao(u["callback_query"])
+            except Exception as e:
+                evento("erro", onde="tratar botão", erro=repr(e)[:300])
+                enviar(f"Erro ao tratar o botão: {e}")
+        elif "message" in u:
+            try:
+                tratar(u["message"])
+            except Exception as e:
+                evento("erro", onde="tratar mensagem", erro=repr(e)[:300])
+                enviar(f"Erro ao tratar o comando: {e}")
+
+
 def _trabalhar_fila(f):
     while True:
         u = f["fila"].get()
         f["ocupada"] = True
         inicio = time.time()
         try:
-            if "callback_query" in u:
-                try:
-                    tratar_botao(u["callback_query"])
-                except Exception as e:
-                    evento("erro", onde="tratar botão", erro=repr(e)[:300])
-                    enviar(f"Erro ao tratar o botão: {e}")
-            elif "message" in u:
-                try:
-                    tratar(u["message"])
-                except Exception as e:
-                    evento("erro", onde="tratar mensagem", erro=repr(e)[:300])
-                    enviar(f"Erro ao tratar o comando: {e}")
+            atender_update(u)
         finally:
             f["ocupada"] = False
             seg = time.time() - inicio
