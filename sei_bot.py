@@ -924,13 +924,25 @@ def chat_atual():
     return getattr(ATUAL, "chat", None) or CHAT_ID
 
 
+def env_unidade(sigla=None):
+    """Ambiente dos scripts (sei_caixa, sei_planilha, sei_docs…): a pasta da unidade vai em SEI_UNIDADE."""
+    return {**os.environ, "SEI_UNIDADE": sigla or sei_unidades.ativa()}
+
+
+def cwd_claude(sigla=None):
+    """Pasta em que o Claude Code roda as análises: a da unidade (com o CLAUDE.md dela); GEREST = BASE."""
+    return sei_unidades.raiz(sigla) if (sigla or sei_unidades.ativa()) != sei_unidades.PADRAO else BASE
+
+
 def em_thread(funcao, *args, **kwargs):
-    """Thread que continua respondendo para a mesma pessoa que pediu."""
+    """Thread que continua respondendo para a mesma pessoa que pediu, na mesma caixa (unidade)."""
     chat = chat_atual()
+    unidade = sei_unidades.ativa()
 
     def alvo():
         ATUAL.chat = chat
-        funcao(*args, **kwargs)
+        with sei_unidades.usar(unidade):
+            funcao(*args, **kwargs)
 
     threading.Thread(target=alvo, daemon=True).start()
 
@@ -1090,16 +1102,16 @@ def enviar_arquivo(caminho, legenda=""):
 
 # ------------------------------------------------------------ arquivos da coleta
 def pasta_mais_recente():
-    pastas = sorted(p for p in (BASE / "caixa").iterdir() if p.is_dir()) if (BASE / "caixa").exists() else []
+    pastas = sorted(p for p in (sei_unidades.raiz() / "caixa").iterdir() if p.is_dir()) if (sei_unidades.raiz() / "caixa").exists() else []
     return pastas[-1] if pastas else None
 
 
 def gerar_planilha_silenciosa():
-    subprocess.run([PY, "sei_planilha.py"], cwd=BASE, capture_output=True, text=True, timeout=600)
+    subprocess.run([PY, "sei_planilha.py"], cwd=BASE, env=env_unidade(), capture_output=True, text=True, timeout=600)
 
 
 def gerar_e_enviar_planilha(legenda_extra=""):
-    r = subprocess.run([PY, "sei_planilha.py"], cwd=BASE, capture_output=True, text=True)
+    r = subprocess.run([PY, "sei_planilha.py"], cwd=BASE, env=env_unidade(), capture_output=True, text=True)
     saida = (r.stdout + r.stderr).strip()
     pasta = pasta_mais_recente()
     planilhas = sorted(pasta.glob("planilha_caixa_*.xlsx")) if pasta else []
@@ -1231,12 +1243,14 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
         painel.concluir(aviso, "🛑") if painel else enviar(aviso)
         return
 
+    unidade = sei_unidades.ativa()
+
     def alvo():
         ultimas = []
         try:
             tarefa.proc = subprocess.Popen(cmd, cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                            stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL,
-                                           text=True, bufsize=1, env={**(env or __import__("os").environ),
+                                           text=True, bufsize=1, env={**(env or os.environ), "SEI_UNIDADE": unidade,
                                                                       "PYTHONUNBUFFERED": "1"})
             if entrada is not None:                  # ex.: matrícula e senha da assinatura, só pela entrada padrão
                 tarefa.proc.stdin.write(entrada)
@@ -1604,6 +1618,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None):
     if modelo and not (modelo_se_faltar and a.get("modelo")):
         a["modelo"] = modelo
     a["analisado_em"] = gravado
+    a.setdefault("unidade", sei_unidades.ativa())
     arq.write_text(json.dumps(a, ensure_ascii=False, indent=2), encoding="utf-8")
     try:
         avisar_pessoal_da_analise(arq, a)            # 2026-11-01.5: 👤 aviso ao gerente/diretor responsável
@@ -1627,7 +1642,7 @@ def carimbar_modelo(numero, inicio):
 def carimbar_lote(inicio):
     """Análises da caixa feitas numa chamada só (novidades, triagem em lote): carimba cada analise.json gravado
     desde inicio (as cópias entre dias guardam a data antiga, então não entram)."""
-    for arq in (BASE / "caixa").glob("????-??-??/*/analise.json"):
+    for arq in (sei_unidades.raiz() / "caixa").glob("????-??-??/*/analise.json"):
         try:
             if arq.stat().st_mtime >= inicio - 5:
                 carimbar_arquivo(arq, modelo_se_faltar=True, profunda=False)   # o lote nunca é profunda
@@ -1792,7 +1807,7 @@ def instrucao_de(arquivo_comando, argumento):
     # o Sonnet concluiu que o processo não existia e desistiu)
     pasta = pasta_do_processo(argumento) if re.fullmatch(r"[\d.\-/]+", str(argumento).strip()) else None
     try:
-        rel = pasta.resolve().relative_to(BASE.resolve()) if pasta else None
+        rel = pasta.resolve().relative_to(cwd_claude().resolve()) if pasta else None
     except ValueError:
         rel = pasta
     onde = f"\nA pasta mais recente deste processo é `{rel}/` (use-a; não precisa procurar)." if rel else ""
@@ -1843,7 +1858,7 @@ def preparar_cad(pasta, numero):
                 return
             print(f"(DWG: baixando {len(ids)} arquivo(s) de {numero})", flush=True)
             try:
-                r = subprocess.run([PY, "sei_caixa.py", "--guardar-desenhos", numero, *ids], cwd=BASE,
+                r = subprocess.run([PY, "sei_caixa.py", "--guardar-desenhos", numero, *ids], cwd=BASE, env=env_unidade(),
                                    capture_output=True, text=True, timeout=20 * 60)
                 ok = sum(1 for l in r.stdout.splitlines() if l.startswith("GUARDADO"))       # LIDO = não era DWG
                 print(f"(DWG: {ok} de {len(ids)} guardado(s); código {r.returncode})", flush=True)
@@ -2001,7 +2016,7 @@ def _rodar_claude(instrucao, painel=None):
     """Uma chamada ao Claude Code dentro da tarefa atual, mantendo a barra viva enquanto
     espera. Devolve (código, texto, consumo)."""
     try:
-        tarefa.proc = subprocess.Popen(comando_claude(instrucao), cwd=BASE, stdout=subprocess.PIPE,
+        tarefa.proc = subprocess.Popen(comando_claude(instrucao), cwd=cwd_claude(), stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, text=True, env=ambiente_claude())
     except Exception as e:
         return -1, str(e), None
@@ -2292,7 +2307,7 @@ def novidades_pendentes():
     """Processos novos ou com andamento novo na última varredura cuja análise ainda não incorporou a coleta
     (sem analise.json, ou analise.json mais antigo que o dados.json). Vazio = nada a analisar: não chama o Claude."""
     try:
-        dias = sorted((p_ for p_ in (BASE / "caixa").glob("????-??-??") if (p_ / "_novidades.json").exists()), reverse=True)
+        dias = sorted((p_ for p_ in (sei_unidades.raiz() / "caixa").glob("????-??-??") if (p_ / "_novidades.json").exists()), reverse=True)
         if not dias:
             return None                           # sem informação: deixa o Claude conferir
         n = json.loads((dias[0] / "_novidades.json").read_text(encoding="utf-8"))
@@ -2321,12 +2336,13 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
             em_thread(rotina_continuar)
 
 
-ARQ_FILA_NOITE = BASE / "estado" / "_analisar_a_noite.json"   # 2026-10-30.1: o que a conferência leve achou de dia
+def arq_fila_noite():   # 2026-10-30.1: o que a conferência leve achou de dia
+    return sei_unidades.raiz() / "estado" / "_analisar_a_noite.json"
 
 
 def ler_fila_da_noite():
     try:
-        return json.loads(ARQ_FILA_NOITE.read_text(encoding="utf-8")).get("processos", {})
+        return json.loads(arq_fila_noite().read_text(encoding="utf-8")).get("processos", {})
     except Exception:
         return {}
 
@@ -2337,7 +2353,7 @@ def guardar_para_a_noite(numeros):
     fila = ler_fila_da_noite()
     for n in numeros:
         fila.setdefault(n, datetime.now().isoformat(timespec="seconds"))
-    ARQ_FILA_NOITE.write_text(json.dumps({"processos": fila}, ensure_ascii=False), encoding="utf-8")
+    arq_fila_noite().write_text(json.dumps({"processos": fila}, ensure_ascii=False), encoding="utf-8")
     return fila
 
 
@@ -2354,7 +2370,7 @@ def analisar_fila_da_noite():
     pendentes = {n: q for n, q in ler_fila_da_noite().items() if pasta_do_processo(n) and not analise_desde(n, q)}
     fila = list(pendentes)
     if not fila:
-        ARQ_FILA_NOITE.unlink(missing_ok=True)
+        arq_fila_noite().unlink(missing_ok=True)
         return
     painel = Painel(f"Rotina noturna · {len(fila)} processo(s) da conferência leve", "🕧")
     resto = dict(pendentes)
@@ -2365,7 +2381,7 @@ def analisar_fila_da_noite():
         ok, _ = analisar_processo_agora(n, painel)
         if ok:
             resto.pop(n, None)
-    ARQ_FILA_NOITE.write_text(json.dumps({"processos": resto}, ensure_ascii=False), encoding="utf-8")
+    arq_fila_noite().write_text(json.dumps({"processos": resto}, ensure_ascii=False), encoding="utf-8")
     painel.concluir(f"{len(fila) - len(resto)} de {len(fila)} analisado(s)"
                     + (f"; {len(resto)} ficam para a próxima noite." if resto else "."))
 
@@ -2456,7 +2472,7 @@ MAX_DOCS_POR_PEDIDO = 3
 def sei_docs(*args, timeout=300):
     """Roda o sei_docs.py (não abre o SEI) e devolve o JSON da resposta."""
     try:
-        r = subprocess.run([PY, "sei_docs.py", *map(str, args)], cwd=BASE, capture_output=True,
+        r = subprocess.run([PY, "sei_docs.py", *map(str, args)], cwd=BASE, env=env_unidade(), capture_output=True,
                            text=True, timeout=timeout)
         return json.loads(r.stdout.strip().splitlines()[-1])
     except Exception as e:
@@ -3928,7 +3944,7 @@ def salvar_correcao(digitos, texto):
 def fila_revisoes_saida():
     """Processos que saíram (ou foram enviados mantendo-se abertos) ainda sem verificação."""
     fila = []
-    for arq in (BASE / "estado").glob("*.json"):
+    for arq in (sei_unidades.raiz() / "estado").glob("*.json"):
         if arq.name.startswith("_"):
             continue
         try:
@@ -4140,7 +4156,7 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
         evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
     try:
         alvo = re.sub(r"\D", "", digitos)
-        for arq_e in (BASE / "estado").glob("*.json"):
+        for arq_e in (sei_unidades.raiz() / "estado").glob("*.json"):
             if arq_e.name.startswith("_") or re.sub(r"\D", "", arq_e.stem) != alvo:
                 continue
             e = json.loads(arq_e.read_text(encoding="utf-8"))
@@ -7177,7 +7193,8 @@ def relatorios_de_periodo_devidos(hoje):
 RELACIONADOS = {"ultima": 0.0, "rodando": False}
 RELACIONADOS_MIN = 60           # 🔗 recalcula os possíveis relacionados (sei_relacionados.py) a cada N min
 RELACIONADOS_AVISO_DE, RELACIONADOS_AVISO_ATE = "07:00", "20:00"   # aviso de novo com relacionado: fora da madrugada
-ARQ_REL_AVISADOS = BASE / "estado" / "_relacionados_avisados.json"
+def arq_rel_avisados():
+    return sei_unidades.raiz() / "estado" / "_relacionados_avisados.json"
 
 
 def relacionados_relogio():
@@ -7210,11 +7227,11 @@ def avisar_relacionados_novos(recalcular=True):
     try:
         rel_mod = modulo_relacionados()
         rel_mod.atualizar(0 if recalcular else RELACIONADOS_MIN)
-        dias = sorted((p_ for p_ in (BASE / "caixa").glob("????-??-??") if (p_ / "_novidades.json").exists()),
+        dias = sorted((p_ for p_ in (sei_unidades.raiz() / "caixa").glob("????-??-??") if (p_ / "_novidades.json").exists()),
                       reverse=True)
         novos = json.loads((dias[0] / "_novidades.json").read_text(encoding="utf-8")).get("novos", []) if dias else []
         try:
-            avisados = json.loads(ARQ_REL_AVISADOS.read_text(encoding="utf-8"))
+            avisados = json.loads(arq_rel_avisados().read_text(encoding="utf-8"))
         except Exception:
             avisados = []
         r = modulo_resumo()
@@ -7231,7 +7248,7 @@ def avisar_relacionados_novos(recalcular=True):
             linhas += [f"   🔗 <b>{h_(c['processo'])}</b> {r.atalho(c['processo'])} ({h_(c['situacao'])})\n"
                        f"      <i>{h_(r.curto(c['motivo'], 140))}</i>" for c in cands[:3]]
             blocos.append("\n".join(linhas))
-        ARQ_REL_AVISADOS.write_text(json.dumps(avisados[-500:]), encoding="utf-8")
+        arq_rel_avisados().write_text(json.dumps(avisados[-500:]), encoding="utf-8")
         if blocos:
             enviar(f"🔗 <b>Chegou processo com provável relacionado</b> ({len(blocos)})\n"
                    "<i>Confira se é pedido repetido, duplicidade ou dependência. Achado por regras (citação, contrato, "
@@ -7638,7 +7655,7 @@ def _minuciosa_de_fundo(r, numero, origem, pasta):
         inicio, saida, codigo = time.time(), "", None
         proc = None
         try:
-            proc = subprocess.Popen(comando_claude(instrucao_de("analisar-minucioso.md", numero)), cwd=BASE,
+            proc = subprocess.Popen(comando_claude(instrucao_de("analisar-minucioso.md", numero)), cwd=cwd_claude(),
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ambiente_claude())
             FUNDO["proc"] = proc
             if origem == "continua":
@@ -7819,7 +7836,8 @@ def dias_sem_andamento(reg):
 # 2026-10-24.6: processo com análise profunda que recebe documento de projeto novo (reapresentação com planta,
 # memorial, memória de cálculo…) volta à fila de profundas. A incremental mantém a etiqueta "minuciosa", mas é feita
 # no nível da completa: sem isto, a conferência técnica ficava a da versão antiga e a fila não pegava o processo.
-ARQ_PROFUNDAS = BASE / "estado" / "_profundas.json"   # dígitos -> {"em", "ids"}: documentos da última profunda
+def arq_profundas():   # dígitos -> {"em", "ids"}: documentos da última profunda
+    return sei_unidades.raiz() / "estado" / "_profundas.json"
 PROFUNDAS_TRAVA = threading.Lock()
 DOC_LEGIVEL = ("pdf_processo", "html", "pdf", "digitalizado")
 DOC_PROJETO = re.compile(r"memorial|mem[óo]ria\s+de\s+c[áa]lculo|planilha|estudo|sondagem|ensaio|laudo|"
@@ -7851,7 +7869,7 @@ def pastas_recentes():
     """{dígitos: pasta da coleta mais recente} de todos os processos coletados, numa passada só pelos dias da caixa.
     2026-10-24.6: achar_pasta processo a processo custava ~5 s de CPU a cada montagem da fila de profundas."""
     ultima = {}
-    for dia in sorted((BASE / "caixa").glob("????-??-??")):
+    for dia in sorted((sei_unidades.raiz() / "caixa").glob("????-??-??")):
         for p in dia.iterdir():
             if p.is_dir() and (p / "dados.json").exists():
                 ultima[so_digitos(p.name)] = p
@@ -7859,9 +7877,9 @@ def pastas_recentes():
 
 
 def _gravar_profundas(dados):
-    tmp = ARQ_PROFUNDAS.with_suffix(".tmp")
+    tmp = arq_profundas().with_suffix(".tmp")
     tmp.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(ARQ_PROFUNDAS)
+    tmp.replace(arq_profundas())
 
 
 def ler_profundas():
@@ -7869,7 +7887,7 @@ def ler_profundas():
     caixa, com os documentos de agora: reapresentações anteriores ao registro não voltam à fila."""
     with PROFUNDAS_TRAVA:
         try:
-            return json.loads(ARQ_PROFUNDAS.read_text(encoding="utf-8"))
+            return json.loads(arq_profundas().read_text(encoding="utf-8"))
         except Exception:
             pass
         dados, r = {}, modulo_resumo()
@@ -7883,7 +7901,7 @@ def ler_profundas():
             if reg:
                 dados[so_digitos(reg.get("numero", "") or pasta.name)] = {"em": str(a.get("analisado_em", "")),
                                                                           "ids": ids}
-        ARQ_PROFUNDAS.parent.mkdir(parents=True, exist_ok=True)
+        arq_profundas().parent.mkdir(parents=True, exist_ok=True)
         _gravar_profundas(dados)
         return dados
 
@@ -7896,7 +7914,7 @@ def registrar_profunda(pasta):
     dados = ler_profundas()                          # cria o registro inicial, se ainda não existe
     with PROFUNDAS_TRAVA:
         try:
-            dados = json.loads(ARQ_PROFUNDAS.read_text(encoding="utf-8"))
+            dados = json.loads(arq_profundas().read_text(encoding="utf-8"))
         except Exception:
             pass
         dados[so_digitos(reg.get("numero", "") or pasta.name)] = {"em": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -7917,7 +7935,7 @@ def correcoes_pendentes():
     """Dígitos dos processos cuja correcao.json (na pasta mais recente que a tem) é mais nova que o analise.json:
     a correção do servidor ainda não entrou na análise (2026-10-24.4). As cópias entre dias guardam as datas."""
     ultimas = {}
-    for c in sorted((BASE / "caixa").glob("????-??-??/*/correcao.json")):
+    for c in sorted((sei_unidades.raiz() / "caixa").glob("????-??-??/*/correcao.json")):
         ultimas[c.parent.name] = c                     # em ordem de dia: fica a mais recente
     pendentes = set()
     for nome, c in ultimas.items():
@@ -8184,7 +8202,8 @@ def manutencao_da_rotina():
         return f"\n\n🩺 ⚠️ O autodiagnóstico não rodou: {h_(repr(e))[:200]}"
 
 
-ARQ_COMPLETA = BASE / "estado" / "_completa_meia_noite.json"
+def arq_completa():
+    return sei_unidades.raiz() / "estado" / "_completa_meia_noite.json"
 
 
 def completa_devida(agora=None):
@@ -8193,13 +8212,13 @@ def completa_devida(agora=None):
     if agora.weekday() not in COMPLETA_DIAS or not (_hm(COMPLETA_HORA) <= agora.time() < _hm(ROTINA_FIM)):
         return False
     try:
-        return json.loads(ARQ_COMPLETA.read_text(encoding="utf-8")).get("dia") != agora.date().isoformat()
+        return json.loads(arq_completa().read_text(encoding="utf-8")).get("dia") != agora.date().isoformat()
     except Exception:
         return True
 
 
 def marcar_completa():
-    ARQ_COMPLETA.write_text(json.dumps({"dia": datetime.now().date().isoformat(),
+    arq_completa().write_text(json.dumps({"dia": datetime.now().date().isoformat(),
                                         "em": datetime.now().isoformat(timespec="minutes")}), encoding="utf-8")
 
 
@@ -8290,7 +8309,8 @@ def rotina_continuar(pular_saidas=False):
 
 
 # ------------------------------------------------------------ 🕧 conferência leve da caixa (2026-10-24.7)
-ARQ_CONFERENCIA_LEVE = BASE / "estado" / "_conferencia_leve.json"   # {"feitas": ["AAAA-MM-DD HH:MM", ...]}
+def arq_conferencia_leve():   # {"feitas": ["AAAA-MM-DD HH:MM", ...]}
+    return sei_unidades.raiz() / "estado" / "_conferencia_leve.json"
 
 
 def conferencia_leve_relogio(agora):
@@ -8302,7 +8322,7 @@ def conferencia_leve_relogio(agora):
     if not na_janela or ROTINA.get("em_curso") or tarefa.ocupada() or varredura_em_curso():
         return                                     # fora do horário (quase sempre): nada a ler
     try:
-        feitas = json.loads(ARQ_CONFERENCIA_LEVE.read_text(encoding="utf-8")).get("feitas", [])
+        feitas = json.loads(arq_conferencia_leve().read_text(encoding="utf-8")).get("feitas", [])
     except Exception:
         feitas = []
     pendentes = [hm for hm in na_janela if f"{agora.date().isoformat()} {hm}" not in feitas]
@@ -8315,7 +8335,7 @@ def conferencia_leve_relogio(agora):
         if agora.weekday() >= 5:
             return
     marca = f"{agora.date().isoformat()} {pendentes[0]}"
-    ARQ_CONFERENCIA_LEVE.write_text(json.dumps({"feitas": (feitas + [marca])[-20:]}), encoding="utf-8")
+    arq_conferencia_leve().write_text(json.dumps({"feitas": (feitas + [marca])[-20:]}), encoding="utf-8")
     em_thread(conferencia_leve, pendentes[0])
 
 
@@ -8935,7 +8955,7 @@ def dossie_qualidade(desde):
     md += linhas or ["- nenhuma"]
     md += ["", "## correcao.json alterados na semana", ""]
     vistos = set()
-    for arq in sorted((BASE / "caixa").glob("*/*/correcao.json"), key=lambda p: -p.stat().st_mtime):
+    for arq in sorted((sei_unidades.raiz() / "caixa").glob("*/*/correcao.json"), key=lambda p: -p.stat().st_mtime):
         if arq.stat().st_mtime < desde.timestamp() or arq.parent.name in vistos:
             continue
         vistos.add(arq.parent.name)
@@ -8945,7 +8965,7 @@ def dossie_qualidade(desde):
     md += ["", "## Minutas da semana", "", "| minuta | tipo | modo | status | versões | ajuste pedido | alertas | justif. |",
            "|---|---|---|---|---|---|---|---|"]
     n = 0
-    for arq in sorted(PASTA_MINUTAS.glob("*.json")):
+    for arq in sorted(pasta_minutas().glob("*.json")):
         try:
             m = json.loads(arq.read_text(encoding="utf-8"))
         except Exception:
@@ -8960,7 +8980,7 @@ def dossie_qualidade(desde):
         md.append("| — | | | | | | | |")
     md += ["", "## Análises gravadas na semana (a mais recente de cada processo)", ""]
     recentes = {}
-    for arq in (BASE / "caixa").glob("*/*/analise.json"):
+    for arq in (sei_unidades.raiz() / "caixa").glob("*/*/analise.json"):
         mt = arq.stat().st_mtime
         if mt >= desde.timestamp() and mt > recentes.get(arq.parent.name, (0, None))[0]:
             recentes[arq.parent.name] = (mt, arq)
@@ -9180,7 +9200,7 @@ def _responder_ja_sei(pergunta):
     inicio = time.time()
     msg = enviar(f"💬 Já SEI! · pensando sobre:\n“{pergunta[:300]}”", html=False)
     cmd = [achar_claude(), "-p", instrucao_pergunta(pergunta), "--output-format", "stream-json", "--verbose",
-           "--tools", "Read,Grep,Glob", "--add-dir", str((BASE / "normas").resolve()), str((BASE / "caixa").resolve()),
+           "--tools", "Read,Grep,Glob", "--add-dir", str((BASE / "normas").resolve()), str((sei_unidades.raiz() / "caixa").resolve()),
            "--disallowedTools", ",".join(FERRAMENTAS_BLOQUEADAS + ["Write", "Edit", "NotebookEdit"])] + CLAUDE_ENXUTO
     if CLAUDE_MODELO:
         cmd += ["--model", CLAUDE_MODELO]
@@ -9328,13 +9348,14 @@ def entrar_no_sei(avisar=True):
 
 
 # ------------------------------------------------------------ redação de documentos
-PASTA_MINUTAS = BASE / "minutas"
+def pasta_minutas():
+    return sei_unidades.raiz() / "minutas"
 TIPOS_DOC = ["Despacho", "Ofício", "Memorando", "Nota Técnica", "Informação", "Parecer"]   # sem modelo: o Claude redige
 STATUS_MINUTA = {"rascunho": "📝 Rascunho", "aprovada": "✅ Aprovada", "no_sei": "🏛️ Criada no SEI (sem assinatura)"}
 
 
 def caminho_minuta(mid):
-    return PASTA_MINUTAS / f"{re.sub(r'[^0-9_]', '', mid)}.json"
+    return pasta_minutas() / f"{re.sub(r'[^0-9_]', '', mid)}.json"
 
 
 def ler_minuta(mid):
@@ -9345,13 +9366,13 @@ def ler_minuta(mid):
 
 
 def gravar_minuta(m):
-    PASTA_MINUTAS.mkdir(parents=True, exist_ok=True)
+    pasta_minutas().mkdir(parents=True, exist_ok=True)
     caminho_minuta(m["id"]).write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def nova_minuta(digitos, tipo, modo, texto_usuario=""):
-    PASTA_MINUTAS.mkdir(parents=True, exist_ok=True)
-    n = 1 + max([int(p.stem.split("_")[1]) for p in PASTA_MINUTAS.glob(f"{digitos}_*.json")] or [0])
+    pasta_minutas().mkdir(parents=True, exist_ok=True)
+    n = 1 + max([int(p.stem.split("_")[1]) for p in pasta_minutas().glob(f"{digitos}_*.json")] or [0])
     m = {"id": f"{digitos}_{n}", "numero": modulo_resumo().formatar_numero(digitos), "tipo": tipo, "tipo_sei": tipo,
          "modo": modo, "status": "rascunho", "texto_usuario": texto_usuario, "texto": "", "ajuste": "",
          "pedido_usuario": "", "versoes": [], "criado_em": datetime.now().isoformat(timespec="minutes"),
@@ -9992,8 +10013,8 @@ def tratar_botao_minuta(acao, resto, msg_id):
 
 
 def cmd_minutas():
-    PASTA_MINUTAS.mkdir(parents=True, exist_ok=True)
-    arqs = sorted(PASTA_MINUTAS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:10]
+    pasta_minutas().mkdir(parents=True, exist_ok=True)
+    arqs = sorted(pasta_minutas().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:10]
     if not arqs:
         enviar("Nenhuma minuta ainda. No cartão de um processo, toque em 📝 Produzir documento.")
         return
@@ -10576,7 +10597,7 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
     """sei_preparar.py dentro da tarefa atual (bloqueia). Devolve o _preparar.json."""
     proc = subprocess.Popen([PY, "sei_preparar.py", *args], cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             stdin=subprocess.DEVNULL, text=True, bufsize=1,
-                            env={**__import__("os").environ, "PYTHONUNBUFFERED": "1"})
+                            env={**env_unidade(), "PYTHONUNBUFFERED": "1"})
     tarefa.proc = proc
     ultimas = []
     for linha in proc.stdout:
@@ -10649,7 +10670,7 @@ def criar_novo_no_sei(nid):
             alterar_novo(nid, etapa="falhou" if faltam else "concluido")
             painel.atualizar(0.9, etapa="📥 Coletando o processo novo para o robô", forcar=True)
             try:
-                subprocess.run([PY, "sei_caixa.py", numero], cwd=BASE, capture_output=True, text=True, timeout=900)
+                subprocess.run([PY, "sei_caixa.py", numero], cwd=BASE, env=env_unidade(), capture_output=True, text=True, timeout=900)
             except Exception as e:
                 avisos.append(f"a coleta do processo não terminou ({e}); use 🔄 Atualizar do SEI no cartão")
             final = [(f"Processo <b>{numero}</b>: {r.get('incluidos', 0)} documento(s) externo(s) incluído(s) agora"
@@ -12857,7 +12878,7 @@ def coletar_processo(numero, painel, de=0.0, ate=1.0):
     try:
         proc = subprocess.Popen([PY, "sei_caixa.py", numero], cwd=BASE, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, bufsize=1,
-                                env={**__import__("os").environ, "PYTHONUNBUFFERED": "1"})
+                                env={**env_unidade(), "PYTHONUNBUFFERED": "1"})
     except Exception as e:
         print(f"(coleta de {numero}: {e})")
         return -1
