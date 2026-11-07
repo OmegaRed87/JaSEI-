@@ -1,0 +1,25 @@
+{
+ "sigla": "DIRPPO",
+ "sei": "SEINFRA/DIRPPO",
+ "ordem": 1,
+ "nome": "Diretoria de Políticas e Programação de Obras de Infraestrutura Urbana",
+ "artigo": 21,
+ "diretoria": "SEINFRA/SUPOSI",
+ "icone": "🧭",
+ "curto": "Diretoria",
+ "dom_palavras": [
+  "Diretoria de Políticas e Programação de Obras",
+  "DIRPPO"
+ ],
+ "classificacoes": [
+  "Análise/aprovação de projeto",
+  "Aditivo / reprogramação contratual",
+  "Elaboração de estudo, projeto ou termo de referência",
+  "Diligência de órgão de controle",
+  "Vistoria / laudo técnico",
+  "Manifestação técnica / informação",
+  "Não é competência da unidade (encaminhar)",
+  "Ciência / arquivamento",
+  "Outros"
+ ]
+}

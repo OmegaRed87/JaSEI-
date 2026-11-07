@@ -1,0 +1,27 @@
+{
+ "sigla": "GEREST",
+ "sei": "SEINFRA/GEREST",
+ "ordem": 2,
+ "nome": "Gerência de Estudos e Projetos",
+ "artigo": 23,
+ "diretoria": "SEINFRA/DIRPPO",
+ "icone": "📐",
+ "curto": "Estudos e Projetos",
+ "dom_palavras": [
+  "Gerência de Estudos e Projetos",
+  "GEREST",
+  "Diretoria de Políticas e Programação de Obras Públicas",
+  "DIRPPO"
+ ],
+ "classificacoes": [
+  "Análise/aprovação de projeto",
+  "Aditivo / reprogramação contratual",
+  "Elaboração de estudo, projeto ou termo de referência",
+  "Diligência de órgão de controle",
+  "Vistoria / laudo técnico",
+  "Manifestação técnica / informação",
+  "Não é competência da unidade (encaminhar)",
+  "Ciência / arquivamento",
+  "Outros"
+ ]
+}

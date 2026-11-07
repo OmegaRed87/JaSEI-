@@ -1,0 +1,29 @@
+{
+ "sigla": "GERCON",
+ "sei": "SEINFRA/GERCON",
+ "ordem": 3,
+ "nome": "Gerência de Contratos e Convênios",
+ "artigo": 22,
+ "diretoria": "SEINFRA/DIRPPO",
+ "icone": "💰",
+ "curto": "Contratos e Convênios",
+ "dom_palavras": [
+  "Gerência de Contratos e Convênios",
+  "GERCON"
+ ],
+ "classificacoes": [
+  "Orçamento: elaboração a partir de projeto",
+  "Orçamento: análise/aprovação",
+  "Orçamento: atualização de data-base / revisão",
+  "TR / ETP / Projeto Básico / instrução de licitação",
+  "Licitação: diligência, esclarecimento ou impugnação",
+  "Licitação: análise de proposta de preços / qualificação técnica",
+  "Aditivo / reajuste / reequilíbrio / reprogramação",
+  "Acompanhamento de contrato ou convênio",
+  "Adesão a ata / contratação direta / emergencial",
+  "Diligência de órgão de controle sobre custos",
+  "Não é competência da unidade (encaminhar)",
+  "Ciência / arquivamento",
+  "Outros"
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "sigla": "GERAAM",
+ "sei": "SEINFRA/GERAAM",
+ "ordem": 4,
+ "nome": "Gerência de Avaliação, Aprovação e Monitoramento de Obras",
+ "artigo": 24,
+ "diretoria": "SEINFRA/DIRPPO",
+ "icone": "🏗️",
+ "curto": "Avaliação e Obras",
+ "dom_palavras": [
+  "Gerência de Avaliação, Aprovação e Monitoramento",
+  "GERAAM"
+ ],
+ "classificacoes": [
+  "Análise/aprovação de projeto",
+  "Aditivo / reprogramação contratual",
+  "Elaboração de estudo, projeto ou termo de referência",
+  "Diligência de órgão de controle",
+  "Vistoria / laudo técnico",
+  "Manifestação técnica / informação",
+  "Não é competência da unidade (encaminhar)",
+  "Ciência / arquivamento",
+  "Outros"
+ ]
+}

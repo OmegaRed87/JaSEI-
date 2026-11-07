@@ -13,3 +13,10 @@
 !/modelos/
 /modelos/exemplos/
 __pycache__/
+!/unidades/
+/unidades/*/caixa/
+/unidades/*/estado/
+/unidades/*/envios/
+/unidades/*/minutas/
+/unidades/*/relatorios/
+!/tests/
