@@ -20,3 +20,9 @@ __pycache__/
 /unidades/*/minutas/
 /unidades/*/relatorios/
 !/tests/
+/unidades/*/.claude/
+/unidades/*/normas
+/unidades/*/modelos
+/unidades/*/siglas.md
+/unidades/*/aprendizados.md
+/unidades/*/palavras_monitoradas.txt

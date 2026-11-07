@@ -1558,6 +1558,35 @@ def _regras_bloqueio(home, base, consulta=False):
     return regras
 
 
+def montar_unidade(sigla):
+    """Pasta de trabalho do Claude para uma unidade que não é a GEREST: CLAUDE.md da unidade (no repositório,
+    unidades/<SIGLA>/CLAUDE.md), atalhos para o que é compartilhado e as mesmas regras de bloqueio."""
+    import os
+    r = sei_unidades.raiz(sigla)
+    (r / ".claude").mkdir(parents=True, exist_ok=True)
+    if not (r / "CLAUDE.md").exists():
+        modelo = Path(__file__).resolve().parent / "unidades" / sigla / "CLAUDE.md"
+        if modelo.exists() and modelo.resolve() != (r / "CLAUDE.md").resolve():
+            shutil.copyfile(modelo, r / "CLAUDE.md")
+    atalhos = {r / "normas": BASE / "normas", r / "modelos": BASE / "modelos", r / "siglas.md": BASE / "siglas.md",
+               r / "aprendizados.md": BASE / "aprendizados.md",
+               r / "palavras_monitoradas.txt": BASE / "palavras_monitoradas.txt"}
+    for nome in ("commands", "regras", "roteiros"):
+        atalhos[r / ".claude" / nome] = BASE / ".claude" / nome
+    for link, alvo in atalhos.items():
+        try:
+            if not link.exists() and not link.is_symlink():
+                os.symlink(alvo, link)
+        except Exception as e:
+            print(f"(atalho {link}: {e})")
+    arq = r / ".claude" / "settings.json"
+    home = str(Path.home())
+    regras = _regras_bloqueio(home, str(BASE)) + _regras_bloqueio(home, str(r))
+    arq.write_text(json.dumps({"permissions": {"deny": list(dict.fromkeys(regras))}}, ensure_ascii=False, indent=1),
+                   encoding="utf-8")
+    return r
+
+
 def proteger_claude():
     """Grava as regras de bloqueio em .claude/settings.json (projeto e pasta de consulta) e monta a
     pasta de consulta com atalhos só para normas/ e caixa/. Mantém outras configurações que existirem."""
@@ -1575,6 +1604,12 @@ def proteger_claude():
             arq.write_text(json.dumps(atual, ensure_ascii=False, indent=1), encoding="utf-8")
         except Exception as e:
             print(f"(não consegui gravar as regras do Claude em {pasta}: {e})")
+    for sigla in sei_unidades.perfis():           # 2026-11: pasta de trabalho de cada outra unidade
+        if sigla != sei_unidades.PADRAO:
+            try:
+                montar_unidade(sigla)
+            except Exception as e:
+                print(f"(pasta da unidade {sigla}: {e})")
     for nome in ("normas", "caixa"):
         link = PASTA_CONSULTA / nome
         try:
@@ -10108,8 +10143,11 @@ ARQ_TIPOS_PROCESSO = BASE / "estado" / "_tipos_processo.json"         # lista li
 
 
 def ler_modelos():
+    """Modelos da unidade ativa: modelos/modelos.json (GEREST) ou modelos/<sigla>/modelos.json (as outras)."""
+    sigla = sei_unidades.ativa()
+    arq = PASTA_MODELOS / ("modelos.json" if sigla == sei_unidades.PADRAO else f"{sigla.lower()}/modelos.json")
     try:
-        return json.loads((PASTA_MODELOS / "modelos.json").read_text(encoding="utf-8")).get("modelos", [])
+        return json.loads(arq.read_text(encoding="utf-8")).get("modelos", [])
     except Exception:
         return []
 

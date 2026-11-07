@@ -1,0 +1,14 @@
+{
+ "_comentario": "Modelos de documento da GERCON. 'arquivo' é relativo a modelos/ (por isso começa com gercon/). Base: Projeto Básico REV08 da Av. João Leite (veja LEIA-ME.md). tipo_sei: conferir o nome exato do tipo no SEI de Goiânia.",
+ "modelos": [
+  {
+   "id": "projeto_basico_obra",
+   "nome": "Projeto Básico de obra/serviço de engenharia (padrão GERCON)",
+   "botao": "📘 Projeto Básico",
+   "tipo_sei": "Projeto Básico",
+   "arquivo": "gercon/projeto_basico_modelo.txt",
+   "nome_arvore": "",
+   "numerada": false
+  }
+ ]
+}

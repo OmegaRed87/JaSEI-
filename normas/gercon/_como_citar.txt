@@ -1,0 +1,43 @@
+# Como citar as normas da GERCON (normas/gercon/) — forma oficial
+Mesma regra de normas/_como_citar.txt: copie a forma oficial e acrescente o dispositivo ("…, art. 23, § 1º, inciso II").
+A forma curta [entre colchetes] é só para campos curtos. Sem arquivo aqui: tipo, número e data como no cabeçalho do
+documento; sem nenhum, [CONFERIR: nome oficial]. Fonte de cada linha: o cabeçalho do próprio arquivo.
+
+## Leis e decretos
+- Lei Federal nº 14.133, de 1º de abril de 2021 (Lei de Licitações e Contratos Administrativos) [Lei 14.133/2021] — lei_14133_2021.txt
+- Decreto Federal nº 7.983, de 8 de abril de 2013 (regras e critérios para elaboração do orçamento de referência de obras e serviços de engenharia) [Decreto 7.983/2013] — decreto_7983_2013_orcamento_referencia.txt
+- Lei Municipal nº 9.525, de 29 de dezembro de 2014 (Sistema de Registro de Preços nas compras, obras e serviços do Município de Goiânia) [Lei 9.525/2014] — lei_9525_srp_goiania.txt
+- Decreto Municipal nº 963, de 14 de março de 2022 (agente de contratação, equipe de apoio e comissão de contratação — Lei 14.133/2021) [Decreto 963/2022] — decreto_963_2022.txt
+- Decreto Municipal nº 964, de 14 de março de 2022 (designação de agentes de contratação e equipe de apoio) [Decreto 964/2022] — decreto_964_2022.txt
+- Decreto Municipal nº 965, de 14 de março de 2022 (regulamenta o art. 20 da Lei 14.133/2021) [Decreto 965/2022] — decreto_965_2022.txt
+- Decreto Municipal nº 966, de 14 de março de 2022 (procedimentos para aplicação das sanções da Lei 14.133/2021) [Decreto 966/2022] — decreto_966_2022.txt
+- Decreto Municipal nº 967, de 14 de março de 2022 (regulamenta o Sistema de Registro de Preços — Lei 14.133/2021) [Decreto 967/2022] — decreto_967_2022_srp_goiania.txt
+
+## Instruções normativas e orientações
+- Instrução Normativa SEMAD nº 001, de 29 de janeiro de 2022 [IN 001/2022-SEMAD] — in_001_2022_semad.txt
+- Instrução Normativa CGM nº 02/2018 (Gestor Administrativo de Contrato e Fiscal de Contratos) [IN CGM 02/2018] — in_cgm_02_2018.txt
+- Instrução Normativa CGM nº 2, de 27 de maio de 2022 [IN CGM 2/2022] — in_cgm_002_2022.txt
+- Orientação Técnica CGM nº 001/2023 (obras públicas e serviços de engenharia) [OT CGM 001/2023] — ot_cgm_001_2023.txt
+- Instrução Normativa TCM-GO nº 00010/2015 (instrumentos de planejamento, licitações e contratos) [IN TCMGO 10/2015] — in_tcmgo_10_2015.txt
+- Instrução Normativa TCM-GO nº 15/2023 — Técnico-Administrativa Extraordinária (Portais de Obras) [IN TCMGO 15/2023] — in_tcmgo_15_2023.txt
+- Resolução Administrativa TCM-GO nº 00032/2023 (pesquisa de preço na aquisição de bens e contratação de serviços) [RA TCMGO 32/2023] — ra_tcmgo_32_2023_pesquisa_preco.txt
+- Manual de Despesa da Prefeitura de Goiânia [Manual de Despesa] — manual_despesa_goiania.txt
+- Instrução Normativa nº 59/DNIT SEDE, de 17 de setembro de 2021 (índices de reajustamento de obras) [IN 59/2021-DNIT] — in_dnit_59_2021_reajuste.txt
+- Instrução Normativa DNIT nº 06/2026 (gerenciamento de riscos) [IN 06/2026-DNIT] — in_dnit_06_2026_riscos.txt
+
+## Tribunal de Contas da União (jurisprudência e orientação)
+- Acórdão nº 2.622/2013 – TCU – Plenário (parâmetros de BDI) [Acórdão 2.622/2013] — acordao_tcu_2622_2013_bdi.txt
+- Acórdão nº 1.977/2013 – TCU – Plenário (empreitada por preço global) [Acórdão 1.977/2013] — acordao_tcu_1977_2013_empreitada.txt
+- Súmula TCU nº 247 (parcelamento do objeto) [Súmula 247] — sumula_tcu_247_parcelamento.txt
+- Súmula TCU nº 253/2010 (BDI reduzido para fornecimento de materiais e equipamentos) [Súmula 253] — sumula_tcu_253_bdi_materiais.txt
+- Súmula TCU nº 259/2010 (critério de aceitabilidade de preços unitários e global) [Súmula 259] — sumula_tcu_259_criterio_aceitabilidade.txt
+- Súmula TCU nº 263/2011 (qualificação técnica: parcelas de maior relevância) [Súmula 263] — sumula_tcu_263_qualificacao_tecnica.txt
+- Licitações e Contratos: Orientações e Jurisprudência do TCU, 5ª edição (inclui a Súmula TCU nº 289, índices contábeis) [Manual TCU 5ª ed.] — tcu_licitacoes_contratos_5a_ed.txt (grande: só grep)
+
+## IBRAOP (orientação técnica; sustenta o método, não é norma)
+- Nota Técnica IBR 001/2021 (rev. 2025) — obra comum e obra especial de engenharia — ibraop_nt_001_2021_obra_comum_especial.txt
+- Nota Técnica IBRAOP — Sistema de Registro de Preços para obras — ibraop_nt_srp_obras.txt
+- Nota Técnica IBRAOP — Contratação integrada — ibraop_nt_contratacao_integrada.txt
+- Nota Técnica IBRAOP — Remanescente de obra — ibraop_nt_remanescente.txt
+- Orientação Técnica IBR 006/2016 — ibraop_ot_006_2016.txt
+- Orientação IBRAOP — Projeto Básico — ibraop_projeto_basico.txt

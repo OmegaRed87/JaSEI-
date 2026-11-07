@@ -1,0 +1,1181 @@
+                                                                   Controladoria Geral do Município
+
+
+                                    ORIENTAÇÃO TÉCNICA 001/2023
+
+
+
+                               Órgãos e entidades da Administração Direta e Indireta do Poder
+          ÁREA DE                                   Executivo Municipal
+       ABRANGÊNCIA:                       Obras Públicas e serviços de engenharia
+
+                                  Profissionais responsáveis pela elaboração de Orçamentos,
+       INTERESSADO:                              Fiscais e Gestores de Contratos
+
+                                 Orientação Técnica para a elaboração de cronograma físico-
+          ASSUNTO:             financeiro (por eventos) e medições em contratações por preço
+                                                           global
+
+
+
+
+                                                  Goiânia – GO
+                                                  Outubro/2023
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,            1
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                          Controladoria Geral do Município
+
+                                                SUMÁRIO
+
+           1. INTRODUÇÃO
+           2. OBJETIVO
+           3. ABRANGÊNCIA/APLICAÇÃO
+           4. REFERÊNCIAS NORMATIVAS
+           5. CONCEITOS
+           6. ELABORAÇAO DA PLANILHA ORÇAMENTARIA
+                    6.1.1 Levantamento e quantificação de serviços
+
+                    6.1.2 Etapa Analítica do Projeto
+
+           7. CRONOGRAMA FISICO FINANCEIRO (EPG)
+           8. DAS MEDIÇÕES EM EPG
+           9. DA FISCALIZAÇÃO EM EPG
+           10. CONSIDERAÇÕES FINAIS
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,      2
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                              Controladoria Geral do Município
+
+ 1. INTRODUÇÃO
+
+
+ A CONTROLADORIA GERAL DO MUNICÍPIO DE GOIÂNIA, no uso de suasatribuições
+ legais e regulamentares, em especial as competências que lhe são conferidas pelo seu
+ Regimento Interno, este instituído pelo Decreto n° 179/2021,
+
+ Considerando a competência dessa Unidade para editar atos administrativos
+ deconteúdo normativo, conforme o previsto no art. 7º do Decreto nº 2.391, de 03 de
+ junho de 2009;
+
+ Considerando a necessidade de orientar e definir procedimentos operacionais para o
+ cumprimento dos requisitos referentes a modalidade da Empreitada Por Preço Global
+ (EPG);
+  Emite-se a presente Orientação técnica.
+
+
+
+ 2. OBJETIVO
+
+ Orientar os órgãos e entidades quanto às boas práticas a serem adotadas, nas
+ empreitadas por preço global,saneando as possíveis dúvidas que possam surgir na
+ definição das etapas ou dos eventos durante o desenvolvimento do Cronograma Físico-
+ financeiro que norteará o pagamento na empreitada por preço global.
+
+
+ 3. ABRANGÊNCIA/APLICAÇÃO
+
+  Esta Orientação Técnica aplica-se aos órgãos e entidades da Administração Direta e
+ Indireta do Poder Executivo Municipal.
+
+
+
+ 4. REFERÊNCIAS NORMATIVAS
+
+          Lei 8.666, de 21 de junho de 1993, institui normas para licitações e contratos da
+           Administração Pública e dá outras providências.
+          Lei 12.462, de 04 de agosto de 2011, que Institui o Regime Diferenciado de
+           Contratações Públicas - RDC, e dá outras providências.
+          Lei 14.133, de 1º de abril de 2021, institui normas gerais de licitação e
+           contratação para as Administrações Públicas diretas, autárquicas e fundacionais
+           da União, dos Estados, do Distrito Federal e dos Municípios e dá outras
+           providências.
+          Acórdão TCU nº 1977/2013 – Plenário, que uniformiza procedimentos de
+           fiscalização atinentes a objetos executados mediante o regime de empreitada por
+           preço global.
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,      3
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                 Controladoria Geral do Município
+
+
+
+ 5. CONCEITOS
+
+ Apresentam-se, a seguir, os principais conceitos e definições utilizados no processo de
+ elaboração do cronograma Físico-Financeiro (Por Eventos) em contratações por Preço
+ Global.
+
+
+          PLANILHA ORÇAMENTÁRIA - Detalhamento do preço global de referência que
+           expressa a descrição, quantidades e custos unitários de todos os serviços,
+           incluídas as respectivas composições de custos unitários, necessários à execução
+           da obra e compatíveis com o projeto que integra o edital de licitação. Deve conter
+           as seguintes informações (colunas): número do item, código de composição de
+           serviços, fontes, descrição do item, unidade de medida, quantitativos, índice de
+           reajuste adequado e diferenciado (se houver) para cada uma das parcelas do
+           objeto e custos unitários e parciais por serviço, subtotais e total final.
+
+          CRONOGRAMA - Representação gráfica do desenvolvimento dos serviços a
+           serem executados ao longo do tempo de duração da obra demonstrando, em cada
+           período, o percentual físico a ser executado e o respectivo valor financeiro
+           despendido.
+
+          EVENTOS–Macroserviços ou agrupamentos de serviços da planilha orçamentária
+           proposta, relacionados entre si,constituídos conforme a particularidade de cada
+           projeto, coerente com a ordem lógica de execução e que possibilitam a aferição
+           do avanço físico da meta de acordo com a Planilha de Levantamento de Eventos
+           (PLE).
+
+           Um evento condensa vários itens do orçamento, como:
+
+                       Viga Baldrame: escavação + aquisição e montagem de formas +
+                        aquisição, corte e dobra do aço + aquisição e lançamento do concreto.
+
+                       Telhado: Madeiramento + Telhamento + cumeeira + calhas + Rufos
+
+          EVENTOGRAMA - Decomposição da meta em eventos. É elaborado a partir da
+           planilha orçamentária da Meta, subdivididos conforme os eventos previstos,
+           coerentes com a ordem lógica de execução e que possibilite a aferição do avanço
+           físico da Meta.
+
+          PLE - PLANILHA DE LEVANTAMENTO DE EVENTOS - Elaborada a partir da
+           planilha orçamentária da obra, subdividida conforme os eventos previstos,
+           destinada a identificá-los no período e sua exata localização no empreendimento.
+           Os eventos assim identificados poderão servir como marcos para medições de
+           etapas alcançadas na evolução física da obra associadas a parcelas financeiras a
+           serem liberadas aos fornecedores, conforme o cronograma físico-financeiro
+           acordado.
+
+Av. do Cerrado, nº 999, Park Lozandes,          4
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                                Controladoria Geral do Município
+
+
+
+
+ 6.       ELABORAÇAO DA PLANILHA ORÇAMENTARIA
+
+ Vejamos o exemplo da planilha orçamentária (parcialmente reproduzida) de uma
+ pequena obra de arte especial (uma ponte em pista dupla de pequena extensão),
+ baseada nos preços referenciais de tabelas oficiais.
+
+
+
+                                                                                                       BDI= 20,83%
+                                                                                             BDI reduzido= 11,62%
+
+                                                                                      PREÇO (R$)
+                      Descriminação                D
+ Item       Cód.                              Ud           Quant.   Unitário               Unitário
+                       dos serviços                T                               BDI                    Total
+                                                                    sem BDI                com BDI
+
+                     SERVIÇOS PRELIMINARES                                                             360.491,23
+ 1.0
+                     SERVIÇOS INICIAIS                                                                 153.631,99
+ 1.1
+                     CANTEIRO DE OBRA                                                                  78.398,95
+ 1.1.1    42200                               un       1,00         64.883,68     20,83%   78.398,95
+                     - TIPO A1
+                     MOBILIZAÇÃO    /
+          42300      DESMOBILIZAÇÃO -         un       1,00         62.263,54     20,83%   75.233,04   75.233,04
+ 1.1.2
+                     TIPO A1
+
+
+                     ADMINISTRAÇÃO                                                                     206.859,24
+ 1.2
+                     ENGENHEIRO     -                                                                  111.490,20
+ 1.2.1    250101                              H        1.380,00       66,86       20,83%     80,79
+                     (OBRAS CIVIS)
+                     MESTRE DE OBRA -                                                                  43.100,00
+ 1.2.2    250102                              H        1.104,00       32,31       20,83%     39,04
+                     (OBRAS CIVIS)
+
+                                                            ...
+
+                     ALMOXARIFE           -                                                            8.318,64
+ 1.2.5    250105                              H            552,00     12,47       20,83%     15,07
+                     (OBRAS CIVIS)
+                     TÉCNICO          EM
+                     SEGURANÇA        DO                                                               9.875,28
+ 1.2.6    250113                              H            552,00     14,81       20,83%     17,89
+                     TRABALHO         (O.
+                     CIVIS)
+                     " APONTARIFE    "    -                                                            10.819,20
+ 1.2.7    250112                              H            552,00     16,22       20,83%     19,60
+                     (OBRAS CIVIS)
+
+
+                     IMPLANTAÇÃO DAS OBRAS                                                             500.563,01
+ 2.0
+                     TERRAPLENAGEM                                                                     176.095,38
+ 2.1
+                     SERVICOS
+          78472      TOPOGRAFICOS             M²       20.055,67      0,31        20,83%      0,37       7.420,00
+ 2.1.1
+                     PARA (...)
+                     DEMOLICAO - PISO
+          20126      INTERTRAVADO  C/         M²       2.035,35       6,20        20,83%      7,49       15.244,77
+ 2.1.2
+                     EMPILHAMENTO
+
+                                                            ...
+
+                     REVESTIMENTO
+          40130      PRIMÁRIO      -          M²       2.306,00       0,23        20,83%      0,28        645,68
+ 2.1.26
+                     ESPALHAMENTO
+                     COMPACTAÇÃO   A
+          40100      95% DO PROCTOR           M³       3.047,55       2,56        20,83%      3,09       9.416,93
+ 2.1.27
+                     NORMAL
+                     COMPACTAÇÃO   A
+          40101      100% DO PROCTOR          M³       2.817,38       3,11        20,83%      3,76       10,593,35
+ 2.1.28
+                     NORMAL
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,                 5
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                         Controladoria Geral do Município
+
+                     PAVIMENTAÇÃO                                                                140.130,81
+ 2.2
+                     DESMATAMENTO,
+           40300     LIMPEZA E EXPURGO    M²        1.545,71      0,27      20,83%        0,33     510,08
+  2.2.1
+                     DE JAZIDA
+
+                                                       ...
+
+
+ Figura 01- Detalhamento parcial da planilha orçamentária de uma obra de arte especial.
+
+
+
+
+ 6.1.1 Levantamento e quantificação de serviços
+
+ A identificação e quantificação dos serviços constantes no projeto constitui etapa
+ fundamental para a orçamentação de uma obra, pois a Planilha de Quantitativos,
+ produzida por todo o levantamento dos serviços a serem executados, constituirá a base
+ da Planilha Orçamentária.
+
+ A Planilha de Quantitativos deverá conter a descrição e as quantidades de todos os
+ serviços necessários à execução da obra.
+
+ As etapas deverão ser subdivididas em atividades, que, por sua vez, serão subdivididas
+ em itens de serviços.
+
+ Assim, a Planilha de Quantitativos deverá indicar ou detalhar, no campo correspondente
+ a cada serviço, a memória de cálculo que justifique cada quantidade. O campo deverá,
+ obrigatoriamente, ser preenchido para cada serviço, demonstrando o cálculo ou indicado
+ em que aba, arquivo ou local a memória de cálculo foi elaborada.
+
+ As memórias de cálculo deverão ser organizadas em tabelas para casos mais complexos,
+ em que se necessite de cálculos geométricos para a obtenção dos resultados (formas,
+ alvenaria, pisos, revestimentos etc.), ou serem detalhadas em campos específicos na
+ Planilha de Quantitativos para casos mais simples, em que as quantidades podem ser
+ verificadas apenas por contagem de unidades (louças, metais, luminárias etc.). Em
+ ambos os casos, indicar-se-á a referência do projeto ou memorial de onde foram
+ retiradas as informações.
+ É imprescindível que as memórias sejam claras e objetivas, permitindo a compreensão
+ inequívoca da sequência de cálculos realizados, facilitando possíveis conferências e/ou
+ correções por outras pessoas no futuro. Vincular formulas é permitido, mas não elimina a
+ necessidade de descrever no campo observações a memória de cálculo. Além disso, é
+ necessário que se utilize unidades de medida que simplifiquem a medição e que sejam
+ coerentes com a prática do mercado. As memórias de cálculo referentes a cada serviço
+ deverão ser apresentadas em uma aba diferente do arquivo.
+
+ Após a finalização da Planilha Orçamentária faz-se uma planilha sintética com os valores
+ previstos pelas etapas.
+
+ A seguir apresenta-se uma tabela com os percentuais e montantes de pagamento
+ previstos ao término de cada etapa da construção da obra orçada através da Planilha
+ orçamentária constante na Figura 01.
+
+
+Av. do Cerrado, nº 999, Park Lozandes,             6
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                         Controladoria Geral do Município
+
+
+
+                                                                                                   Preço
+                                                 Índice de Reajustamento       Percentual no       Parcial
+ Item            Descrição dos Serviços
+                                                         Aplicável              Orçamento           (R$)
+
+          SERVIÇOS PRELIMINARES
+ 1.0
+          SERVIÇOS INICIAIS                                                        3,49%         153.631,99
+   1.1
+          ADMINISTRAÇÃO                                                            4,69%         206.859,24
+   1.2
+          IMPLANTAÇÃO DAS OBRAS
+   2.0
+          TERRAPLENAGEM                                                            3,99%         176.095,38
+   2.1
+          PAVIMENTAÇÃO                                                             3,18%         140.130.81
+   2.2
+          DRENAGEM SUPERFICIAL                                                     0,51%          22.485.85
+   2.3
+          SINALIZAÇÃO VIÁRIA                                                       3,67%         161.850,97
+   2.4
+          OBRAS COMPLEMENTARES
+   3.0
+          PROTEÇÃO AO MEIO AMBIENTE                                                1,28%          56.293,63
+   3.1
+          MURO DE CONTENÇÃO                                                        1,13%          49.993,89
+   3.2
+          (DRENAGEM URBANA) GALERIAS DE                                                          242.285,37
+   3.3                                                                             5,50%
+          ÁGUAS PLUVIAIS
+          OBRAS DE ARTE ESPECIAIS
+   4.0
+          INFRA ESTRUTURA                                                          3,21%         141.507,19
+   4.1
+          MESO-ESTRUTURA                                                           1,81%          79.922,38
+   4.2
+          TRANSIÇÃO (LAJE DE                                                                      38.833,96
+   4.3                                                                             0,88%
+          APROXIMAÇÃO, CORTINA E ALA)
+          SUPER-ESTRUTURA                                                          7,97%         351.440,63
+   4.4
+          TRANSPORTES                                                              0,48%          21.085.52
+   4.5
+          ACABAMENTOS                                                              0,14%           6.107,80
+   4.6
+          ESCORAMENTO DE PONTES                                                    2,38%         104.743,30
+   4.7
+          CALÇADA ACESSÍVEL                                                        1,58%          69.592,20
+   5.0
+          MATERIAIS BETUMINOSOS                                                    4,37%         192.843,13
+   6.0
+          VIGAS METÁLICAS                                                         49,73%        2.192.305,50
+   7.0
+                                                                                  100,00%       4.408.008,74
+                                 TOTAL COM BDI
+
+ Figura 02- Exemplo ilustrativo do resumo da planilha (obra de arte especial - ponte em pista dupla de pequena
+ extensão).
+
+
+
+ 6.1.2 Etapa Analítica do Projeto
+
+ A etapa analítica do projeto deve ser realizada para o correto planejamento do
+ Cronograma Físico-Financeiro, onde será realizado o dimensionamento, locação do
+ canteiro de obras e o planejamento das fases construtivas da obra. Deverão ser
+ analisadas as possibilidades de frentes de trabalho a serem utilizadas; a disponibilidade
+ de espaço do terreno e; as características do projeto.Para isso, deve-se dividir todo
+ escopo do projeto em etapas e separar, de forma gráfica, o planejamento em pacotes de
+ trabalho.
+
+ Nas figuras de 03 a 06, podemos ver a representação de etapas que serão executadas
+ podendo ser previstos os prazos, a quantidade de mão de obra para o seu
+
+Av. do Cerrado, nº 999, Park Lozandes,             7
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                      Controladoria Geral do Município
+
+ desenvolvimento e de recursos necessários para a sua completa execução. O
+ desmembramento de tarefas facilita na hora da compreensão do que deve ser entregue e
+ de como será a tomada de decisões.
+
+ O planejamento do desenvolvimento da obra mostrará o caminho crítico que pode ser
+ definido como o conjunto de tarefas que compõem o caminho mais longo de toda a
+ execução do objeto, em termos de soma das durações das atividades que o compõem,
+ sendo este o prazo de execução do objeto.
+
+
+ O significado prático desse conceito é que, para que o projeto não retarde, as atividades
+ pertencentes ao caminho crítico têm um único momento de início, pois dependem de
+ outras atividades estarem concluídas para começarem.
+
+ Por assim dizer, as atividades que não pertencem ao caminho crítico possuem lapso, elas
+ podem ter seu início tardio em um valor menor ou igual ao da sua lacuna sem que
+ causem impactos mútuos na data final da execução do objeto. Portanto, é altamente
+ recomendável que também as datas de início e término das tarefas não críticas sejam
+ gerenciadas com atenção, pois ao se consumir toda ausência de um grupo de atividades
+ não críticas cria-se um novo caminho crítico dentro da execução do objeto, tornando a
+ tarefa de gerenciá-lo como um todo ainda mais complexa.
+
+
+
+
+ Figuras 03 - Exemplificação da divisão das etapas de desenvolvimento da execução da obra de arte especial
+ descrita na figura 01. Nesse exemplo, temos os serviços que serão executados nas Etapas 01 e 02 do
+ cronograma físico-financeiro.
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,           8
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                      Controladoria Geral do Município
+
+
+
+
+ Figuras 04 - Exemplificação da divisão das etapas de desenvolvimento da execução da obra de arte especial
+ descrita na figura 01. Nesse exemplo, temos os serviços que serão executados nas Etapas 03 e 04 do
+ cronograma físico-financeiro.
+
+
+
+
+ Figuras 05 - Exemplificação da divisão das etapas de desenvolvimento da execução da obra de arte especial
+ descrita na figura 01. Nesse exemplo, temos o restante dos serviços que serão executados na Etapa 04 do
+ cronograma físico-financeiro.
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,           9
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                      Controladoria Geral do Município
+
+
+
+
+ Figuras 06 - Exemplificação da divisão das etapas de desenvolvimento da execução da obra de arte especial
+ descrita na figura 01. Nesse exemplo, temos os serviços que serão executados nas Etapas 04, 05 e 06 do
+ cronograma físico-financeiro.
+
+ A Planilha de levantamento de Etapas (EVENTOS) é elaborada juntamente com a divisão
+ dos serviços planejados na etapa analítica do projeto (ver figuras 03 e 06) e nela serão
+ divididos os serviços em etapas, possíveis de serem facilmente verificáveis mediante
+ simples inspeção visual pelo fiscal do contrato.
+
+ Percebe-se, que no exemplo abaixo (figura 07), alguns serviços (itens) foram divididos
+ de forma a evitar marcos cuja conclusão demorasse muito tempo, podendo comprometer
+ financeiramente a empresa construtora, considerando o porte necessário para a
+ execução da obra.
+
+                                                                       Preço Parcial           Etapa de
+ Item            Descrição dos Serviços          Parcial %                                    realização
+                                                                           (R$)
+          SERVIÇOS PRELIMINARES
+ 1.0
+          SERVIÇOS INICIAIS (canteiro – item                                                       1
+                                                     1,78%              R$ 78.398,95
+          1.1.1)
+          SERVIÇOS INICIAIS (Mobilização e
+   1.1    Desmobilização – item 1.1.2)                                                       1,2,3,4,5 e 6
+                                                     1,71%              R$ 75.233,04
+          Medição proporcional aos demais
+          serviços diretos
+          ADMINISTRAÇÃO - Medição
+          proporcional aos demais serviços           4,69%             R$ 206.859,24         1,2,3,4,5 e 6
+   1.2
+          diretos
+          IMPLANTAÇÃO DAS OBRAS
+   2.0
+          TERRAPLENAGEM (lado leste)                 1,92%              R$ 84.525,78               4
+   2.1                                                                                             5
+          TERRAPLENAGEM (lado oeste)                 2,08%              R$ 91.569,60
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,          10
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                       Controladoria Geral do Município
+
+          PAVIMENTAÇÃO (lado leste)                   1,46%             R$ 64.460,17                4
+   2.2                                                                                              5
+          PAVIMENTAÇÃO (lado oeste)                   1,72%             R$ 75.670,64
+          DRENAGEM SUPERFICIAL (lado                                                                6
+                                                      0,20%              R$ 8.994,34
+          leste)
+   2.3    DRENAGEM SUPERFICIAL (lado
+                                                      0,31%             R$ 13.491,51                6
+          oeste)
+          SINALIZAÇÃO VIÁRIA                          3,67%             R$ 161.850,97               6
+   2.4
+          OBRAS COMPLEMENTARES
+   3.0
+          PROTEÇÃO AO MEIO AMBIENTE
+          (Regularização e grama - itens 3.1.1        0,53%             R$ 23.518,91                6
+   3.1    e 3.1.2)
+          PROTEÇÃO AO MEIO AMBIENTE                                                                 6
+                                                      0,74%             R$ 32.774,72
+          (Defensa Metálica - item 3.1.3)
+          MURO DE CONTENÇÃO (lado leste)              0,51%             R$ 22.497,25                4
+   3.2                                                                                              5
+          MURO DE CONTENÇÃO (lado oeste)              0,62%             R$ 27.496,64
+          (DRENAGEM URBANA) GALERIAS DE                                                             4
+                                                      2,64%             R$ 116.296,98
+          ÁGUAS PLUVIAIS (lado leste)
+   3.3    (DRENAGEM URBANA) GALERIAS DE                                                             5
+                                                      2,86%             R$125.988,39
+          ÁGUAS PLUVIAIS (lado oeste)
+          OBRA DE ARTE ESPECIAL
+   4.0
+          INFRA ESTRUTURA (P1 P2)                     0,83%             R$ 36.791,87                1
+
+          INFRA ESTRUTURA (P3 P4)                     1,51%             R$ 66.508,38                1
+   4.1
+          INFRA ESTRUTURA (P5 P6)                     0,87%             R$ 38.206,94                2
+
+          MESO-ESTRUTURA (P1 P2)                      0,47%             R$ 20.779,82                1
+
+          MESO-ESTRUTURA (P3 P4)                      0,87%             R$ 38.362,74                1
+   4.2
+          MESO-ESTRUTURA (P5 P6)                      0,47%             R$ 20.779,82                2
+
+          TRANSIÇÃO (LAJE DE
+   4.3    APROXIMAÇÃO, CORTINA E ALA)                 0,88%             R$ 38.833,96                4
+
+
+          SUPER-ESTRUTURA                             7,97%             R$ 351.440,63               4
+   4.4
+          TRANSPORTES                                 0,48%             R$ 21.085,52                3
+   4.5
+          ACABAMENTOS                                 0,14%              R$ 6.107,80                4
+   4.6
+          ESCORAMENTO DE PONTES                       2,38%             R$ 104.743,30               4
+   4.7
+          CALÇADA ACESSÍVEL
+   5.0
+          CALÇADA ACESSÍVEL (lado leste)              0,76%             R$ 33.404,26                6
+   5.0                                                                                              6
+          CALÇADA ACESSÍVEL (lado oeste)              0,82%             R$ 36.187,94
+          MATERIAIS BETUMINOSOS
+   6.0
+          MATERIAIS BETUMINOSOS (lado                                                               6
+                                                      2,10%             R$ 92.564,70
+          leste)
+   6.0    MATERIAIS BETUMINOSOS (lado                                                               6
+                                                      2,27%             R$ 100.278,43
+          oeste)
+          VIGAS METÁLICAS
+   7.0
+          VIGAS METÁLICAS (norte)                  12,43%               R$ 548.076,38               3
+
+          VIGAS METÁLICAS (central)                19,89%               R$ 876.922,19               3
+   7.0    VIGAS METÁLICAS (sul)                    12,43%               R$ 548.076,38               4
+
+          VIGAS METÁLICAS (travamento                                                               4
+                                                      4,97%             R$ 219.230,55
+          entre vigas)
+
+ Figura 07 - Exemplo ilustrativo da planilha de levantamento de etapas para pagamento de uma empreitada por
+ preço global (obra de arte especial - ponte em pista dupla de pequena extensão).
+
+Av. do Cerrado, nº 999, Park Lozandes,           11
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                         Controladoria Geral do Município
+
+
+
+ 7.0     CRONOGRAMA FISICO FINANCEIRO (EPG)
+
+ Com Planilha Orçamentária e a divisão das etapas elaboradas, será desenvolvido o
+ Cronograma Físico-Financeiro da obra.Os cronogramas desenvolvidos serão apresentados
+ por etapas.
+
+
+ No momento da elaboração do cronograma, deve ser exigida também a apresentação do
+ caminho crítico da execução contratual, facilitando no processo de medição e aplicação
+ de penalidades. O caminho crítico indica quais etapas dependem de outras para serem
+ executadas. Essa medida se torna essencial para se evitar a antecipação indevida de
+ serviços (jogo de cronograma) e a compatibilidade dos desembolsos financeiros
+ programados.
+
+
+ A seguir apresenta-se modelo de Cronograma Físico-Financeiro para preços globais
+ (execução da obra de arte especial, orçada na planilha da figura 01), demonstrando o
+ período que cada etapa da obra será finalizada.
+
+ Percebe-se que o cronograma físico-financeiro (eventograma) é o reflexo da planilha de
+ eventos constante na figura 07.
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,    12
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                                                                        Controladoria Geral do Município
+
+                              Parcial                                                                                                          Total
+ Item     Descrição dos Serviços                   Mês 01         Mês 02         Mês 03         Mês 04         Mês 05         Mês 06
+                                %
+          SERVIÇOS PRELIMINARES
+ 1.0
+             SERVIÇOS INICIAIS                       R$                                                                                    R$ 78.398,95
+                                          1,78%
+            (canteiro – item 1.1.1)               78.398,95
+             SERVIÇOS INICIAIS
+                (Mobilização e
+   1.1      Desmobilização – item
+                                          1,71%   R$ 4.391,57    R$ 1.075,58   R$ 26.368,28   R$ 28.376,39   R$ 5.848,19     R$ 9.173,03   R$ 75.233,04
+                1.1.2) Medição
+           proporcional aos demais
+               serviços diretos
+                                                                PROPORCIONAL A EXECUÇÃO DOS DEMAIS EVENTOS
+
+             ADMINISTRAÇÃO -
+                                                     R$                                                                                         R$
+   1.2    Medição proporcional aos        4,69%                  R$ 2.957,39   R$ 72.501,68   R$ 78.023,15   R$ 16.080,06   R$ 25.221,99
+                                                  12.074,98                                                                                 206.859,24
+           demais serviços diretos
+
+                                                                PROPORCIONAL A EXECUÇÃO DOS DEMAIS EVENTOS
+                                                                       IMPLANTAÇÃO DAS OBRAS
+  2.0
+           TERRAPLENAGEM (lado                                                                                                             R$ 84.525,78
+                                          1,92%                                               R$ 84.525,78
+                   leste)
+   2.1     TERRAPLENAGEM (lado                                                                                                             R$ 91.569,60
+                                          2,08%                                                              R$ 91.569,60
+                   oeste)
+            PAVIMENTAÇÃO (lado                                                                                                             R$ 64.460,17
+                                          1,46%                                               R$ 64.460,17
+                   leste)
+   2.2      PAVIMENTAÇÃO (lado                                                                                                             R$ 75.670,64
+                                          1,72%                                                              R$ 75.670,64
+                   oeste)
+          DRENAGEM SUPERFICIAL                                                                                                             R$ 8.994,34
+                                          0,20%                                                                              R$ 8.994,34
+                (lado leste)
+   2.3    DRENAGEM SUPERFICIAL                                                                                                             R$ 13.491,51
+                                          0,31%                                                                             R$ 13.491,51
+                (lado oeste)
+                                                                                                                                 R$             R$
+   2.4      SINALIZAÇÃO VIÁRIA            3,67%                                                                                             161.850,97
+                                                                                                                             161.850,97
+                                                                        OBRAS COMPLEMENTARES
+  3.0
+            PROTEÇÃO AO MEIO
+                  AMBIENTE                                                                                                                 R$ 23.518,91
+                                          0,53%                                                                             R$ 23.518,91
+          (Regularização e grama -
+   3.1       itens 3.1.1 e 3.1.2)
+            PROTEÇÃO AO MEIO                                                                                                               R$ 32.774,72
+                                          0,74%
+            AMBIENTE (Defensa                                                                                               R$ 32.774,72
+Av. do Cerrado, nº 999, Park Lozandes,               13
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                                                                  Controladoria Geral do Município
+            Metálica - item 3.1.3)
+            MURO DE CONTENÇÃO                                                                                                         R$ 22.497,25
+                                          0,51%                                          R$ 22.497,25
+                 (lado leste)
+   3.2      MURO DE CONTENÇÃO                                                                                                         R$ 27.496,64
+                                          0,62%                                                         R$ 27.496,64
+                 (lado oeste)
+            (DRENAGEM URBANA)                                                                                                              R$
+                                                                                             R$
+             GALERIAS DE ÁGUAS            2,64%                                                                                        116.296,98
+                                                                                         116.296,98
+            PLUVIAIS (lado leste)
+   3.3      (DRENAGEM URBANA)
+             GALERIAS DE ÁGUAS            2,86%                                                         R$125.988,39                  R$125.988,39
+            PLUVIAIS (lado oeste)
+                                                                    OBRA DE ARTE ESPECIAL
+  4.0
+            INFRA ESTRUTURA (P1                      R$                                                                               R$ 36.791,87
+                                          0,83%
+                    P2)                           36.791,87
+            INFRA ESTRUTURA (P3                      R$                                                                               R$ 66.508,38
+   4.1                                    1,51%
+                    P4)                           66.508,38
+            INFRA ESTRUTURA (P5                                  R$                                                                   R$ 38.206,94
+                                          0,87%
+                    P6)                                       38.206,94
+            MESO-ESTRUTURA (P1                       R$                                                                               R$ 20.779,82
+                                          0,47%
+                    P2)                           20.779,82
+            MESO-ESTRUTURA (P3                       R$                                                                               R$ 38.362,74
+   4.2                                    0,87%
+                    P4)                           38.362,74
+            MESO-ESTRUTURA (P5                                   R$                                                                   R$ 20.779,82
+                                          0,47%
+                    P6)                                       20.779,82
+           TRANSIÇÃO (LAJE DE
+          APROXIMAÇÃO, CORTINA                                                           R$ 38.833,96                                 R$ 38.833,96
+   4.3           E ALA)                   0,88%
+
+                                                                                             R$                                            R$
+   4.4       SUPER-ESTRUTURA              7,97%                                                                                        351.440,63
+                                                                                         351.440,63
+
+                TRANSPORTES               0,48%                           R$ 21.085,52                                                R$ 21.085,52
+   4.5
+                ACABAMENTOS               0,14%                                          R$ 6.107,80                                  R$ 6.107,80
+   4.6
+              ESCORAMENTO DE                                                                 R$                                            R$
+   4.7                                    2,38%                                                                                        104.743,30
+                  PONTES                                                                 104.743,30
+                                                                      CALÇADA ACESSÍVEL
+  5.0
+            CALÇADA ACESSÍVEL                                                                                                         R$ 33.404,26
+                                          0,76%
+                (lado leste)                                                                                           R$ 33.404,26
+   5.0      CALÇADA ACESSÍVEL                                                                                                         R$ 36.187,94
+                                          0,82%
+                (lado oeste)                                                                                           R$ 36.187,94
+
+Av. do Cerrado, nº 999, Park Lozandes,              14
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                                                                      Controladoria Geral do Município
+                                                                      MATERIAIS BETUMINOSOS
+  6.0
+                 MATERIAIS
+             BETUMINOSOS (lado            2,10%                                                                                            R$ 92.564,70
+                                                                                                                           R$ 92.564,70
+                   leste)
+   6.0           MATERIAIS                                                                                                                      R$
+                                                                                                                                R$
+             BETUMINOSOS (lado            2,37%                                                                                             100.278,43
+                                                                                                                            100.278,43
+                   oeste)
+           VIGAS METÁLICAS
+  7.0
+           VIGAS METÁLICAS                                                        R$                                                            R$
+                                          12,43%                              548.076,38                                                    548.076,38
+           (norte)
+
+           VIGAS METÁLICAS                                                        R$                                                            R$
+                                          19,89%                              876.922,19                                                    876.922,19
+           (central)
+   7.0                                                                                           R$                                             R$
+           VIGAS METÁLICAS (sul)          12,43%                                             548.076,38                                     548.076,38
+
+           VIGAS METÁLICAS                                                                                                                      R$
+                                          4,97%                                                  R$                                         219.230,55
+           (travamento entre vigas)
+                                                                                             219.230,55
+                                                       R$          R$             R$             R$            R$               R$              R$
+           TOTAL SIMPLES                           257.308,31   63.019,73    1.544.954,04   1.662.612,34   342.653,52       537.460,80     4.408.008,74
+
+         PERCENTUAL SIMPLES                          5,84%        1,43%      R$ 35,05%      R$ 37,72%       R$ 7,77%         12,19%
+                                                       R$           R$            R$             R$             R$              R$
+          TOTAL ACUMULADO                          257.308,31   320.328,04   1.865.282,08   3.527.894,43   3.870.547,94    4.408.008,74
+
+    PERCENTUAL ACUMULADO                             5,84%        7,27%        42,32%         80,03%         87,81%          100,00%
+
+
+
+ Figura 08 - Exemplo ilustrativo de Cronograma Físico-Financeiro para preços globais (execução da obra de arte especial, orçada na planilha da figura 01),
+ demonstrando o período que cada etapa da obra será finalizada.
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,               15
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                               Controladoria Geral do Município
+
+
+ 8.0     DAS MEDIÇÕES EM EPG
+
+ Observa-se que a diferença básica entre o regime de empreitada por preço global, e o da
+ empreitada por preço unitário é na maneira como são realizadas as medições, ou seja, a
+ forma de apuração do valor a ser pago à contratada, sendo que, no regime de
+ empreitada por preço global medem-se as etapas de serviço de acordo com o
+ cronograma físico-financeiro da obra (vinculados ao cumprimento de meta de resultado),
+ mediante as etapas objetivamente estabelecidas no instrumento convocatório,
+ garantindo assim, o pagamento do evento só após sua execução integral.
+
+ As medições devem ser realizadas por etapas ou parcelas, de acordo com o estabelecido
+ no cronograma físico-financeiro a respeito da evolução física da obra, ou seja, elas
+ devem ser realizadas a partir da conclusão do avanço físico de cada etapa (definida
+ prévia e objetivamente no edital) e somente após a conclusão daquele marco físico que a
+ caracteriza, conforme explicitado a seguir, pelo inciso II, do § 6º, do art. 102 da LDO
+ 2013:
+                II – o contrato deverá conter cronograma físico-financeiro com a especificação
+                física completa das etapas necessárias à medição, ao monitoramento e ao
+                controle das obras, não se aplicando, a partir da assinatura do contrato
+                e para efeito de execução, medição, monitoramento, fiscalização e
+                auditoria, os custos unitários da planilha de formação do preço;
+
+ Deve-se observar ainda, que a Lei 14.133/21 veda a adoção de sistemática de medição e
+ pagamento baseada em preços unitários, devendo tais procedimentos se vincular ao
+ cumprimento das metas de resultado fixados no cronograma físico-financeiro (art. 46,
+ §9º).
+
+ Conforme o §9º do art. 46 da Lei 14.133/21, os regimes de execução de empreitada por
+ preço global, empreitada integral, contratação por tarefa, contratação integrada e
+ contratação semi-integrada, serão licitados por preço global e adotarão sistemática de
+ medição e pagamento associada à execução de etapas do cronograma físico-financeiro
+ vinculadas ao cumprimento de metas de resultado, vedada a adoção de sistemática de
+ remuneração orientada por preços unitários ou referenciada pela execução de
+ quantidades de itens unitários.
+ O fiscal do contrato deve formatar o Boletim de Medição observando as etapas
+ previamente definidas Cronograma Físico-Financeiro e Planilha de Levantamento de
+ Eventos, devendo ser medidas apenas aquelas etapas totalmente concluídas.
+ Os eventos identificados como de conclusão proporcional deverão ser pagos
+ proporcionalmente aos demais valores pagos em relação ao total da obra no mesmo
+ período.
+
+ A ordem de execução de alguns itens da obra e, consequentemente, o seu mês de
+ conclusão poderá sofrer alterações por questões supervenientes ou por necessidade
+ otimização dos andamentos dos serviços. As alterações só poderão ocorrer em acordo
+ pré-estabelecido com o fiscal da obra.
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,       16
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                                                               Controladoria Geral do Município
+
+
+                                                                                                                                    ETAPA
+                                                                       VALOR Io
+                                                                                                      VALOR       %
+ ITEM        DESCRIÇÃO DOS EVENTOS                                                                                                        EXECUTA
+                                             PREVISTO      ACUM.            NO MÊS     ACUM. ATUAL   REAJUST    MEDIDO
+                                                                                                                           PREVISTA         DA
+                                                           ANTERIOR                                    ADO
+
+          SERVIÇOS PRELIMINARES
+ 1.0
+          SERVIÇOS INICIAIS (canteiro –          R$            R$                           R$
+                                                                                                                  100%
+          item 1.1.1)                         78.398,95    78.398,95                    78.398,95                               1             1
+
+          SERVIÇOS INICIAIS (Mobilização
+   1.1    e Desmobilização – item 1.1.2)         R$            R$              R$           R$
+          Medição proporcional aos demais                                                                        42,32%
+                                              75.233,04     5.467,15       26.368,28    31.835,43                           1, 2, 3, 4,
+          serviços diretos
+          (CONCLUSÃO PROPORCIONAL)                                                                                             5e6          1, 2, 3
+
+          ADMINISTRAÇÃO - Medição
+          proporcional aos demais serviços       R$            R$              R$           R$
+   1.2                                                                                                           42,32%
+          diretos(CONCLUSÃO                  206.859,24    15.032,37       72.501,68    87.534,04                           1, 2, 3, 4,
+          PROPORCIONAL)                                                                                                        5e6          1, 2, 3
+
+          IMPLANTAÇÃO DAS OBRAS
+   2.0
+                                                 R$
+          TERRAPLENAGEM (LADO LESTE)                                                                               0%
+                                              84.525,78                                                                         4
+   2.1
+                                                 R$
+          TERRAPLENAGEM (LADO OESTE)                                                                               0%
+                                              91.569,60                                                                         5
+
+                                                 R$
+ 2.2      PAVIMENTAÇÃO (LADO LESTE)                                                                                0%
+                                              64.460,17                                                                         4
+
+                                                 R$
+          PAVIMENTAÇÃO (LADO OESTE)                                                                                0%
+                                              75.670,64                                                                         5
+
+          DRENAGEM SUPERFICIAL (LADO
+ 2.3                                         R$ 8.994,34                                                           0%
+          LESTE)                                                                                                                6
+
+          DRENAGEM SUPERFICIAL (LADO             R$
+                                                                                                                   0%
+          OESTE)                              13.491,51                                                                         6
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,            17
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                                   Controladoria Geral do Município
+                                                R$
+   2.4    SINALIZAÇÃO VIÁRIA                                                           0%
+                                            161.850,97                                             6
+
+          OBRAS COMPLEMENTARES
+   3.0
+          PROTEÇÃO AO MEIO AMBIENTE
+ 3.1                                           R$
+          (Regularização e grama - itens                                               0%
+                                            23.518,91
+          3.1.1 e 3.1.2)                                                                           6
+
+          PROTEÇÃO AO MEIO AMBIENTE            R$
+                                                                                       0%
+          (Defensa Metálica - item 3.1.3)   32.774,72                                              6
+
+          MURO DE CONTENÇÃO (LADO              R$
+ 3.2                                                                                   0%
+          LESTE)                            22.497,25                                              4
+
+          MURO DE CONTENÇÃO (LADO              R$
+                                                                                       0%
+          OESTE)                            27.496,64                                              5
+
+          (DRENAGEM URBANA) GALERIAS
+ 3.3                                            R$
+          DE ÁGUAS PLUVIAIS (LADO                                                      0%
+                                            116.296,98
+          LESTE)                                                                                   4
+
+          (DRENAGEM URBANA) GALERIAS
+                                                R$
+          DE ÁGUAS PLUVIAIS (LADO                                                      0%
+                                            125.988,39
+          OESTE)                                                                                   5
+
+          OBRA DE ARTE ESPECIAL
+   4.0
+                                               R$             R$           R$
+ 4.1      INFRA ESTRUTURA (P1 P2)                                                     100%
+                                            36.791,87     36.791,87    36.791,87                   1           1
+
+                                               R$             R$           R$
+          INFRA ESTRUTURA (P3 P4)                                                     100%
+                                            66.508,38     66.508,38    66.508,38                   1           1
+
+                                               R$             R$           R$
+          INFRA ESTRUTURA (P5 P6)                                                     100%
+                                            38.206,94     38.206,94    38.206,94                   2           2
+
+                                               R$                          R$
+ 4.2      MESO-ESTRUTURA (P1 P2)                                                      100%
+                                            20.779,82    R$20.779,82   20.779,82                   1           1
+
+                                               R$             R$           R$
+          MESO-ESTRUTURA (P3 P4)                                                      100%
+                                            38.362,74     38.362,74    38.362,74                   1           1
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,          18
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                                                 Controladoria Geral do Município
+                                             R$             R$                        R$
+          MESO-ESTRUTURA (P5 P6)                                                                    100%
+                                          20.779,82     20.779,82                 20.779,82                      2           2
+
+          TRANSIÇÃO (LAJE DE                 R$
+   4.3                                                                                               0%
+          APROXIMAÇÃO, CORTINA E ALA)     38.833,96                                                              4
+
+                                              R$
+   4.4    SUPER-ESTRUTURA                                                                            0%
+                                          351.440,63                                                             4
+
+                                             R$                         R$            R$
+   4.5    TRANSPORTES                                                                               100%
+                                          21.085,52                 21.085,52     21.085,52                      3           3
+
+   4.6    ACABAMENTOS                     R$ 6.107,80                                                0%          4
+
+                                              R$
+   4.7    ESCORAMENTO DE PONTES                                                                      0%
+                                          104.743,30                                                             4
+
+          CALÇADA ACESSÍVEL
+   5.0
+          CALÇADA ACESSÍVEL (LADO            R$
+                                                                                                     0%
+   5.0    LESTE)                          33.404,26                                                              6
+
+          CALÇADA ACESSÍVEL (LADO            R$
+                                                                                                     0%
+   5.0    OESTE)                          36.187,94                                                              6
+
+          MATERIAIS BETUMINOSOS
+   6.0
+          MATERIAIS BETUMINOSOS (LADO        R$
+ 6.0                                                                                                 0%
+          LESTE)                          92.564,70                                                              6
+
+          MATERIAIS BETUMINOSOS (LADO         R$
+ 6.0                                                                                                 0%
+          OESTE)                          100.278,43                                                             6
+
+          VIGAS METÁLICAS
+   7.0
+                                              R$                        R$
+ 7.0      VIGAS METÁLICAS (NORTE)                                                R$ 548.076,38      100%
+                                          548.076,38                548.076,38                                   3           3
+
+                                              R$                        R$
+ 7.0      VIGAS METÁLICAS (CENTRAL)                                              R$ 876.922,19      100%
+                                          876.922,19                876.922,19                                   3           3
+
+          VIGAS METÁLICAS (SUL)                                                                      0%          4
+ 7.0
+
+
+Av. do Cerrado, nº 999, Park Lozandes,         19
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                                                                                      Controladoria Geral do Município
+          VIGAS METÁLICAS (travamento          R$
+ 7.0                                                                                                                       0%
+          entre vigas)                     219.230,55                                                                                    4
+
+                                               R$
+                                                              R$             R$               R$
+               TOTAL COM BDI               4.408.008,                                                                    42,32%
+                                                          320.328,04    1.544.954,04     1.865.282,08
+                                               74
+
+
+
+
+ Figura 09 - Exemplo ilustrativo de modelo de Medição (para preços globais), demonstrando o período que cada etapa da obra será finalizada.
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,          20
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                           Controladoria Geral do Município
+
+
+
+ 9.      DA FISCALIZAÇÃO EM EPG
+
+ Compete ao fiscal do contrato acompanhar o cumprimento do cronograma físico-
+ financeiro do contrato, no mínimo, a cada medição e, em caso de atraso, avaliar possível
+ aplicação de sanção à contratada, conforme previsão do art. 162 c/c inciso VII do art.
+ 115, ambos da LLC, bem como requisitar a apresentação de cronograma físico-financeiro
+ atualizado, que estará sujeito à aprovação da Contratante.
+
+ Cabe ao fiscal assegurar a execução da obra em absoluta conformidade com o projeto e
+ as especificações técnicas. Nesse sentido, não podem ser admitidos pagamentos por
+ serviços executados em desconformidade com o estipulado, ensejando superfaturamento
+ por serviços não executados ou por qualidade deficiente.
+
+
+ Acerca de obras e serviços de engenharia a Lei 14.133/21, estabelece em seu art. 140,
+ inciso I, que o objeto contratualserá recebido provisoriamente pelo responsável pelo
+ acompanhamento e fiscalização, istoé, pelo fiscal do contrato, mediante termo detalhado,
+ uma vez verificado o cumprimento dasexigências de caráter técnico. Já o recebimento
+ definitivo será feito por servidor, que poderáser o fiscal do contrato, ou por comissão,
+ mediante termo detalhado comprobatório doatendimento das exigências contratuais.
+
+ O correto exercício da fiscalização contratual representa muito da possibilidade de
+ umacontratação atingir verdadeiramente seu propósito ou não. Vários são os casos em
+ queum processo de gestão caracterizado por uma licitação bem-conduzida e
+ culminandoem um contrato bem-elaborado termina por malograr como resultado de
+ deficientefiscalização contratual.
+
+
+ 10. CONSIDERAÇÕES FINAIS
+
+
+ O presente relatório concluia instrução orientativa acerca da “uniformização dos
+ procedimentos sobre a utilização do regime de empreitada por preço global (EPG) para
+ contratação de obras públicas, e sistemática de medição e pagamento associada à
+ execução de etapas do cronograma físico-financeiro vinculadas ao cumprimento de metas
+ de resultado”. Nesta segunda etapa, foram apresentadosos métodos de elaboração de
+ cronograma físico financeiro e medições nas EPG.Vale salientar que,no regime de
+ empreitada por preço global, a Lei 14.133/21 veda a adoção de sistemática de medição e
+ pagamento baseada em preços unitários (art. 46, §9º), devendo a Administração
+ adequar a documentação presente nos Projetos Básicos afim do correto atendimento do
+ regime licitatório.
+
+
+
+ É a orientação.
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,    21
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+                                                   Controladoria Geral do Município
+
+ GERÊNCIA DE ANÁLISE DE OBRAS PÚBLICAS – GERAOP/CGM, aos 25 dias do mês
+ de outubro de 2023.
+
+
+
+ ARQTª. ANRRIETE PEIXOTO DE ALBUQUERQUE E CALDAS
+ CAU n° A25025-2
+ Auditora de Controle Interno – GERAOP/CGM
+
+
+
+ ENGº HENRIQUE RIBEIRO TORQUATO
+ CREA Nº 13122/D-GO
+ Auditor de Controle Interno – GERAOP
+
+
+
+ ARQTª. MÁRCIA EUZÉBIO DE MORAIS
+ CAU n° A28352-5
+ Auditora de Controle Interno – GERAOP
+
+
+
+ De acordo:
+
+
+
+ ARQTª. KARINA PEREIRA DA CUNHA ALVES
+ CAU n° A36195-0
+ GERENTE DE ANÁLISE DE OBRAS PÚBLICAS – GERAOP
+
+
+
+ ECON. ÁLEN RODRIGUES DE OLIVEIRA
+ Diretor de Controle da Gestão
+
+
+
+
+Av. do Cerrado, nº 999, Park Lozandes,    22
+Paço Municipal - Goiânia - GO
+CEP: 74.884-900 – Tel.: 55 62 3524-3390
+e-mail: controladoria@goiania.go.gov.br
+

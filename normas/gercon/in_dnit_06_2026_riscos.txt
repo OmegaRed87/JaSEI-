@@ -1,0 +1,479 @@
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+
+                                                                                                                                                                                             
+
+                                                                                                            
+                                                                                                           Institucional          
+
+
+                                                                                                          Órgãos do Governo
+                                    Ministério dos Transportes                                            Acesso à Informação                  Atalhos gov.br               Entrar com gov.br
+                                                                                                          Legislação
+
+                                                                                                          Acessibilidade
+                                                                                                          Participe
+
+
+
+     Departamento Nacional de Infraestrutura de Transportes                                                                                                                                  
+
+         > Central de Conteúdos > Atos Normativos > Tipo > Instruções Normativas > 2026 > Instrução Normativa nº 06/2026
+
+
+
+
+    Instrução Normativa nº 06/2026
+    Publicado em 28/05/2026 13h28 Atualizado em 10/06/2026 14h19                                                                                                       Compartilhe:       
+
+
+    Retificada no Boletim Administrativo nª 106, de 10/06/2026.
+
+
+
+
+                                 CONTEÚDO 1                     PÁGINA INICIAL 2                     NAVEGAÇÃO 3                      BUSCA 4             MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                                                   1/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+
+
+
+                                                                                           Brasão da República
+
+                                                                                    MINISTÉRIO DOS TRANSPORTES
+
+
+                                                       DEPARTAMENTO NACIONAL DE INFRAESTRUTURA DE TRANSPORTES
+
+                                                         INSTRUÇÃO NORMATIVA Nº 6/DNIT SEDE, DE 27 DE MAIO DE 2026
+
+
+                                                                                                        Define a metodologia do processo de gerenciamento de riscos em
+                                                                                                        empreendimentos, para aplicação nas contratações semi-integradas,
+                                                                                                        integradas e Programa de Manutenção e Reabilitação de Estruturas –
+                                                                                                        PROARTE, com o objetivo de quantificar e remunerar os riscos que serão
+                                                                                                        transferidos para o contratado.
+
+    A Diretoria Colegiada do Departamento Nacional de Infraestrutura de Transportes - DNIT, representada pelo Diretor-Geral, no uso das
+    atribuições que lhe são conferidas pelos arts. 12 e 173 do Regimento Interno, aprovado pela Resolução/CONSAD nº 39, de 17 de
+    novembro de 2020, publicada no Diário Oficial da União - DOU, de 19 de novembro de 2020, o constante no Relato n.º 123/2026/
+    DIREX/DNIT SEDE, o qual foi incluído na Ata da 21ª Reunião Ordinária da Diretoria Colegiada, realizada em 26 de maio de 2026, em
+    consonância com o disposto nos autos do processo nº 50600.066965/2013-05, resolve:
+
+    Art. 1º Fica definida a metodologia do processo de gerenciamento de riscos em empreendimentos, para aplicação nas contratações
+    semi-integradas, integradas
+                       CONTEÚDO e nas1 contratações no âmbito
+                                           PÁGINA INICIAL   2 do Programa de Manutenção
+                                                                  NAVEGAÇÃO    3        e Reabilitação
+                                                                                    BUSCA   4          de DO
+                                                                                                    MAPA  Estruturas
+                                                                                                              SITE 5– PROARTE, regidas
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                              2/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+    pela Lei 14.133, de 1° de abril de 2021, com objetivo de quantificar e remunerar os riscos que serão transferidos para o contratado.
+
+    Art. 2º Ficam aprovados os Guias de Gerenciamento de Riscos em Empreendimentos, na forma dos Anexos I e II.
+
+
+                                                                                                     CAPÍTULO I
+
+                                                                                             DISPOSIÇÕES GERAIS
+
+                                                                                                        Seção I
+
+                                                                                          Metodologia e Definições
+
+
+    Art. 3º A metodologia tem como foco o cálculo da taxa de risco (Reserva de Contingência) relacionada à transferência dos riscos de
+    determinado empreendimento ao contratado.
+
+    Art. 4º Consideram-se as seguintes definições:
+
+
+    I – risco: é um evento ou condição incerta que, se ocorrer, tem um efeito em pelo menos um objetivo do empreendimento;
+
+    II – análise quantitativa dos riscos: é o processo de analisar numericamente o efeito dos riscos identificados nos objetivos gerais do
+    empreendimento;
+
+    III – simulação de Monte Carlo: processo que gera resultados prováveis de desempenho com base em uma distribuição de probabilidade
+    do custo em tarefas distintas – famílias de serviço. Os resultados são então utilizados para gerar uma distribuição de probabilidade para o
+    projeto como um todo.
+
+    IV – gatilho: variáveis adicionais que influenciam a exposição ao risco, sem, contudo, alterar a estrutura da matriz Probabilidade × Impacto
+    (P×I).
+                                 CONTEÚDO 1                     PÁGINA INICIAL 2                     NAVEGAÇÃO 3                   BUSCA 4                MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                            3/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+                                                                                                       Seção II
+
+                                                                         Do Comitê de Gestão de Riscos de Engenharia
+
+
+    Art. 5º Fica instituído o Comitê de Gestão de Riscos em Engenharia para atuação exclusiva nos processos de análise de riscos objeto da
+    presente Instrução Normativa.
+
+    Art. 6º O Comitê será composto pelo Diretor-Executivo, pelo Diretor da unidade gestora da contratação, pelo Gestor da unidade
+    responsável pela elaboração do anteprojeto e/ou projeto básico e, quando couber, pelo Superintendente Regional, sendo constituído
+    caso a caso para cada empreendimento submetido à metodologia de que trata esta Instrução Normativa.
+
+    Parágrafo único. A presidência do Comitê será exercida pelo Diretor-Executivo.
+
+
+    Art. 7º Compete ao Comitê de Gestão de Riscos em Engenharia:
+
+    I – avaliar o nível de confiabilidade da reserva de contingência; e
+
+    II – deliberar sobre os casos omissos da presente Instrução Normativa.
+
+    Art. 8º O Comitê se reunirá mediante convocação do Diretor-Executivo quando um dos membros propuser a alteração do nível de
+    confiabilidade da reserva de contingência ou para deliberar sobre casos omissos
+
+    Parágrafo único. Todas as deliberações do Comitê devem ser registradas em ata a ser incluída no processo de análise de riscos.
+
+
+                                                                                                    CAPÍTULO II
+
+                                                                                         DOS RITOS PROCESSUAIS
+
+                                 CONTEÚDO 1                     PÁGINA INICIAL 2                     NAVEGAÇÃO
+                                                                                                      Seção I  3                   BUSCA 4                MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                            4/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+                                                                                          Empreendimentos Gerais
+
+    Art. 9º O processo de gerenciamento de risco será diferenciado segundo a origem, Superintendências ou Sede:
+
+    § 1º Para licitações originadas na Sede:
+
+
+    I – a diretoria gestora da contratação deverá solicitar à Diretoria Executiva a análise de risco para os empreendimentos que serão
+    licitados, contendo os seguintes itens:
+
+    a. nota técnica assinada pelo demandante;
+
+    b. matriz de risco do empreendimento devidamente assinada pelo responsável;
+
+
+    c. orçamento estimado, detalhado em famílias de serviços, devidamente assinado pelo responsável e em formato de planilha editável;
+
+    d. BDI referencial utilizado no orçamento com a discriminação dos valores referentes às parcelas de seguros, garantias e riscos, informado
+    pelo responsável pela elaboração do orçamento; e
+
+
+    e. portaria de aprovação do anteprojeto/projeto básico, informada pelo responsável pela referida aprovação.
+
+    II – a Diretoria Executiva realizará reunião com especialistas envolvidos na concepção do empreendimento, conforme rito descrito no art.
+    12;
+
+    III – com os conceitos obtidos na reunião com especialistas, a Diretoria Executiva realizará a análise quantitativa de riscos do
+    empreendimento, resultando em vários cenários de risco para diferentes níveis de confiabilidade;
+
+    IV – a definição do nível de confiabilidade da análise será realizada conforme Art. 16; e
+
+                                 CONTEÚDO 1                     PÁGINA INICIAL 2                     NAVEGAÇÃO 3                   BUSCA 4                MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                            5/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+    V – a Diretoria-Executiva elaborará uma nota técnica com o quadro resumo do orçamento a ser considerado na licitação da obra, já
+    incluindo a taxa de risco (Reserva de Contingência) e retornará o processo completo da análise de riscos à diretoria gestora da
+    contratação para prosseguimento do feito.
+
+    a. a nota técnica da Diretoria Executiva apresentará o percentual global de Reserva de Contingência.
+
+    § 2º Para licitações originadas nas Superintendências Regionais:
+
+    I – a Superintendência Regional deverá encaminhar à Diretoria gestora da contratação a solicitação de análise de riscos do
+    empreendimento, contendo os itens especificados no § 1º, inciso I; e
+
+    II – a Diretoria gestora da contratação encaminhará a documentação à Diretoria Executiva, solicitando a análise de riscos e o rito seguirá o
+    descrito no § 1º, incisos II a V.
+
+    Art. 10. A Diretoria gestora da contratação ou a Superintendência Regional, caso a caso, deverá, por meio de uma Matriz de Risco,
+    identificar os riscos que possam afetar cada empreendimento, conforme disposto no Guia de Gerenciamento de Riscos de
+    Empreendimentos (Anexo I).
+
+    Art. 11. A Diretoria-Executiva realizará a etapa de análise de riscos, com base na Matriz de Risco, orçamento estimado da obra e opinião
+    especializada.
+
+    § 1º A metodologia desenvolvida utiliza a Simulação de Monte Carlo para gerar cenários de riscos e as respectivas probabilidades de
+    ocorrências e, com isso, quantificar a taxa de risco e subsidiar respostas aos riscos.
+
+    § 2º O detalhamento da metodologia de gerenciamento consta no Guia de Gerenciamento de Riscos em Empreendimentos conforme
+    Anexo I.
+
+    Art. 12. Para realização das análises
+                         CONTEÚDO      1 de riscos
+                                             PÁGINAserá utilizada
+                                                     INICIAL    2 opinião de especialistas.
+                                                                      NAVEGAÇÃO       3     BUSCA 4                                                       MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                            6/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+    I – realizar-se-á uma reunião com os especialistas envolvidos na concepção do anteprojeto/projeto básico e respectivo termo de
+    referência com o objetivo de definir as probabilidades e impactos dos riscos identificados;
+
+    a. utilizando a escala de referência para as probabilidades e impactos descrita no Guia de Gerenciamento de Riscos em
+    Empreendimentos (Anexo I) cada especialista avaliará individualmente sua percepção acerca dos riscos do empreendimento;
+
+    b. o resultado da análise individual será exposto acompanhado das devidas justificativas; e
+
+    c. após ao debate entre os participantes, conjuntamente, serão definidos os dados de probabilidade e impacto a serem utilizados no
+    modelo.
+
+    II – terminado o processo de captura de opinião de especialistas, o formulário que contém a avaliação dos riscos e as justificativas,
+    devidamente assinado, deverá ser incluído no processo sigiloso.
+
+                                                                                                       Seção II
+
+
+                                                         Programa de Manutenção e Reabilitação de Estruturas – PROARTE
+
+    Art. 13. O processo de gerenciamento de risco para os empreendimentos enquadrados no âmbito do PROARTE será diferenciado
+    segundo a origem, Superintendências ou Sede:
+
+
+    § 1º Para licitações originadas na Sede:
+
+    I – a diretoria gestora da contratação deverá solicitar à Diretoria Executiva a análise de risco para os empreendimentos que serão
+    licitados, contendo os seguintes itens:
+
+
+    a. ofício, devidamente assinado pelo demandante;
+
+                                 CONTEÚDO 1                     PÁGINA INICIAL 2                     NAVEGAÇÃO 3                   BUSCA 4                MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                            7/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+    b. matriz de alocação de risco do empreendimento devidamente assinada pelo responsável;
+
+    c. check list, constante no Guia (Anexo II), preenchido e devidamente assinado pelo responsável;
+
+    d. orçamento paramétrico, detalhando os serviços, devidamente assinado pelo responsável e em formato de planilha editável;
+
+    e. BDI referencial utilizado no orçamento com a discriminação dos valores referentes às parcelas de seguros, garantias e riscos, informado
+    pelo responsável pela elaboração do orçamento; e
+
+    II – após a análise da documentação enviada pela Diretoria Setorial, a Diretoria Executiva realizará a classificação do empreendimento e o
+    devido enquadramento do fator de contingência na metodologia do Risco Paramétrico;
+
+    III – a definição do nível de confiabilidade da análise será realizada conforme Art. 16; e
+
+    IV – a Diretoria-Executiva elaborará uma nota técnica com o quadro resumo do orçamento a ser considerado na licitação da obra, já
+    incluindo a taxa de risco (Reserva de Contingência) e retornará o processo completo da análise de riscos à diretoria gestora da
+    contratação para prosseguimento do feito.
+
+
+    a. a nota técnica da Diretoria Executiva apresentará o percentual global de Reserva de Contingência.
+
+    § 2º Para licitações originadas nas Superintendências Regionais:
+
+
+    I – a Superintendência Regional deverá encaminhar à Diretoria gestora da contratação a solicitação de análise de riscos do
+    empreendimento, contendo os itens especificados no §1º, inciso I; e
+
+
+    II – a Diretoria gestora da contratação encaminhará a documentação à Diretoria Executiva, solicitando a análise de riscos e o rito seguirá o
+    descrito no § 1º, incisos II a IV.
+
+                                 CONTEÚDO 1                     PÁGINA INICIAL 2                     NAVEGAÇÃO 3                   BUSCA 4                MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                            8/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+    Art. 14. A Diretoria gestora da contratação ou a Superintendência Regional, caso a caso, deverá, por meio de uma Matriz de Risco,
+    identificar os riscos que possam afetar cada empreendimento, conforme disposto no Guia de Gerenciamento de Riscos de
+    Empreendimentos (Anexo I).
+
+
+    Art. 15. A Diretoria-Executiva realizará a etapa de análise de riscos, com base na Matriz de Risco Paramétrico, orçamento paramétrico do
+    empreendimento, classificação do empreendimento na matriz de probabilidade e impacto, e eventuais gatilhos identificados.
+
+
+    § 1º A metodologia desenvolvida utiliza matriz de risco padronizada baseada na Simulação de Monte Carlo,sob dados históricos das
+    contratações do DNIT, para gerar cenários, quantificar a taxa e subsidiar respostas aos riscos. (Nova redação contida no Extrato de
+    Retificação do Boletim Administrativo nª 106, de 10/06/2026)
+
+
+    § 2º O detalhamento da metodologia de gerenciamento consta no Guia de Gerenciamento de Riscos em Empreendimentos do
+    PROARTE, conforme Anexo II.
+
+
+    § 3º Os critérios, parâmetros e bases de dados utilizados na metodologia paramétrica do PROARTE deverão ser revisados
+    periodicamente, de modo a garantir sua aderência às condições reais dos empreendimentos.
+
+
+                                                                                                    CAPÍTULO III
+
+                                                                        DA ALOCAÇÃO DA RESERVA DE CONTINGÊNCIA
+
+
+    Art. 16. A reserva de contingência terá como referência o nível de confiabilidade de 80%.
+
+    I – em razão das diferentes características das obras e cenários de risco, qualquer integrante do Comitê de Gestão de Riscos de
+    Engenharia poderá propor a alteração do nível de confiabilidade;
+
+    II – a alteração deverá ser devidamente justificada e submetida à aprovação do Comitê de Gestão de Riscos em Engenharia, devendo
+    constar em ata de reunião e ser
+                    CONTEÚDO    1   inserida
+                                       PÁGINAnoINICIAL
+                                                 respectivo
+                                                       2    processo.
+                                                             NAVEGAÇÃO(Nova 3redação contida
+                                                                                  BUSCA   4 noMAPA  DOde
+                                                                                               Extrato    Retificação
+                                                                                                       SITE  5        do Boletim
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                        9/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+    Administrativo nª 106, de 10/06/2026)
+
+    Art. 17. Após a conclusão do cálculo da Reserva de Contingência a diretoria gestora da contratação deverá fazer sua devida apropriação
+    ao orçamento final que seguirá para licitação.
+
+    Parágrafo único. A alocação da Reserva de Contingência se dará de forma linear sobre todas as famílias de serviço do orçamento
+    referencial.
+
+    Art. 18. Fica vedada a previsão de Reserva de Contingência (risco contratual, seguro riscos de engenharia, ou quaisquer outras
+    denominações) como item de planilha em orçamentos referenciais sem que sejam observadas as disposições contidas neste normativo.
+
+    § 1º A reserva de contingência substitui todas as parcelas de seguros, garantias e riscos presentes do BDI referencial.
+
+
+    § 2º A reserva de contingência (risco contratual, seguro riscos de engenharia, ou quaisquer outras denominações) não ensejará, por si só,
+    termo aditivo ou reequilíbrio econômico-financeiro relativamente aos riscos ordinários já alocados e remunerados na forma desta
+    Instrução Normativa.
+
+
+                                                                                                    CAPÍTULO IV
+
+
+                                                                                             DISPOSIÇÕES FINAIS
+
+    Art. 19. Os casos omissos deverão ser objeto de deliberação do Comitê de Gestão de Riscos de Engenharia.
+
+
+    Art. 20. Todo o processo e documentação relacionada à análise de riscos deverá ser mantido em caráter sigiloso até a adjudicação do
+    certame licitatório.
+
+
+    Art. 21. Fica revogada a Instrução Normativa nº 9/2024 DNIT SEDE, de 20 de setembro de 2024, publicada no Boletim Administrativo nº
+    184, de 23 de setembro de 2024.
+                      CONTEÚDO 1                                PÁGINA INICIAL 2                     NAVEGAÇÃO 3                   BUSCA 4                MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                            10/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+    Art. 22. Esta Instrução Normativa entra em vigor na data de publicação.
+
+
+                                                                                     FABRICIO DE OLIVEIRA GALVÃO
+
+                                                                                                    Diretor-Geral
+
+
+                                                                                                       ANEXO I
+
+                                                         Guia de Gerenciamento de Riscos em Empreendimentos (18586480)
+
+
+                                                                                                       ANEXO II
+
+
+                                                                Guia de Gerenciamento de Riscos do PROARTE (24373147)
+
+    Esse texto não Este texto não substitui o publicado no Boletim Administrativo nº 099, de 28/05/2026. Retificada no Boletim
+    Administrativo nª 106, de 10/06/2026.
+
+
+
+
+                                                                                                                                                                       Compartilhe:       
+
+                                                                                                                                                                                       Desativado
+                                                                                                                                                                                           Ativado   
+
+    Configurações avançadas de cookies
+    Ver Declaração de Cookies
+    Para melhorar a sua experiência na plataforma e prover serviços
+    personalizados, utilizamos cookies.
+                                 CONTEÚDO 1                     PÁGINA INICIAL 2                     NAVEGAÇÃO 3                   BUSCA 4                MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                                                          11/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+                                          Cookies estritamente necessários
+
+                                          Esses cookies permitem funcionalidades
+                                          essenciais, tais como segurança, verificação
+                                          de identidade e gestão de rede. Esses
+                                          cookies não podem ser desativados em
+                                          nossos sistemas. Embora sejam necessários,
+                                          você pode bloquear esses cookies
+                                          diretamente no seu navegador, mas isso
+                                          pode comprometer sua experiência e
+                                          prejudicar o funcionamento do site.
+                                          Cookies de desempenho
+
+                                          Visam a melhoria do desempenho do site
+                                          por meio da coleta de dados anonimizados
+                                          sobre navegação e uso dos recursos
+                                          disponibilizados. Se você não permitir a
+                                          coleta desses cookies, esses dados não
+                                          serão usados para melhoria do site.
+                                          Cookies de terceiros
+
+                                          O portal gov.br depende dos serviços
+                                          oferecidos por terceiros que permitem:
+    Para melhorar a sua            • Melhorar as campanhas de informação
+    experiência na plataforma        do governo;
+    e prover serviços
+                                   • Oferecer conteúdo interativo;
+    personalizados, utilizamos
+    cookies. Ao aceitar, você      • Melhorar a usabilidade e facilitar o                              Gerenciar cookies                       Rejeitar cookies           Aceitar cookies
+    terá acesso a todas as           compartilhamento de conteúdo nas
+    funcionalidades do site. Se      redes sociais;
+    clicar em "Rejeitar
+                                   • Assistir a vídeos e apresentações
+    Cookies", os cookies que
+                                     animadas diretamente no gov.br.
+    não forem estritamente
+    necessários serão            Os cookies de terceiros no portal gov.br são
+    desativados. Para escolher todos cookies de publicidade e multimídia
+    quais quer autorizar, clique do Google. Esses terceiros coletarão e
+    em "Gerenciar cookies".      usarão dados de navegação também para
+    Saiba mais em nossa          seus próprios fins. O usuário pode desativá-
+    Declaração de Cookies. CONTEÚDO
+                                 los direto no1 site daPÁGINA
+                                                       Google. INICIAL 2                             NAVEGAÇÃO 3                   BUSCA 4                MAPA DO SITE 5
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                                              12/13
+14/08/2026, 11:11                                                            Instrução Normativa nº 06/2026 — Departamento Nacional de Infraestrutura de Transportes
+
+                                            • Informativo oficial dos cookies de
+                                              terceiros do Google (https://business.saf
+                                              ety.google/adscookies).
+
+                                            • Política do Google (https://policies.googl
+                                              e.com/technologies/partner-sites?hl-pt
+                                              -BR).
+
+                                          O Google Analytics no portal gov.br tem
+                                          recursos de relatórios de publicidade
+                                          ativados, que coleta informações adicionais
+                                          por cookie da DoubleClick, como atividade
+                                          da Web e de IDs de publicidade do
+                                          dispositivo (atividade do aplicativo) (https:
+                                          //support.google.com/analytics
+                                          /answer/2799357)
+                                          O portal gov.br não tem controle sobre quais
+                                          cookies de terceiros serão ativados. Alguns
+                                          cookies de terceiros que podem ser
+                                          encontrados ao acessar o portal:
+                                          Domínios: Google, Youtube, DoubleClick.net
+                                          Configuração de cookies no navegador
+
+
+
+
+https://www.gov.br/dnit/pt-br/central-de-conteudos/atos-normativos/tipo/instrucao-normativa/2026/instrucao-normativa-no-06-2026                                        13/13
+
