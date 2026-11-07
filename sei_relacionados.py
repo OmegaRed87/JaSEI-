@@ -25,11 +25,15 @@ from itertools import combinations
 from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
+
+
+def arq_relacionados():
+    return R.caixa_dir() / "_relacionados.json"
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
+import sei_unidades
 
-ARQ = R.CAIXA / "_relacionados.json"
 LIMITE_PROVAVEL = 8
 LIMITE_POSSIVEL = 5
 MAX_POR_PROCESSO = 6
@@ -153,13 +157,13 @@ def atualizar(max_idade_min=30):
     """Recalcula se o arquivo for mais velho que o mapa ou que max_idade_min. Devolve o dicionário."""
     try:
         mapa = R.gerar_mapa()
-        if ARQ.exists() and ARQ.stat().st_mtime >= mapa.stat().st_mtime and \
-                (__import__("time").time() - ARQ.stat().st_mtime) < max_idade_min * 60:
-            return json.loads(ARQ.read_text(encoding="utf-8"))
+        if arq_relacionados().exists() and arq_relacionados().stat().st_mtime >= mapa.stat().st_mtime and \
+                (__import__("time").time() - arq_relacionados().stat().st_mtime) < max_idade_min * 60:
+            return json.loads(arq_relacionados().read_text(encoding="utf-8"))
     except Exception:
         pass
     rel = calcular()
-    ARQ.write_text(json.dumps(rel, ensure_ascii=False), encoding="utf-8")
+    arq_relacionados().write_text(json.dumps(rel, ensure_ascii=False), encoding="utf-8")
     return rel
 
 

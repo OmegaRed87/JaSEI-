@@ -27,12 +27,16 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
+
+
+def pasta_saida():
+    return sei_unidades.raiz() / "relatorios"
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
+import sei_unidades
 
 UNIDADE = R.UNIDADE
-PASTA_SAIDA = BASE / "relatorios"
 MAX_LINHAS = 40                 # chegadas/saídas listadas por extenso no anexo; o resto vira "e mais N"
 SEMANAS_SERIE = 10              # semanas nos gráficos de fluxo e de tempo
 SEMANAS_MEDIA = 8               # janela da média, da capacidade e dos indicadores por servidor
@@ -595,10 +599,10 @@ def processos():
         if not num or R.so_digitos(num) in vistos:
             continue
         vistos.add(R.so_digitos(num))
-        estado = R.ler_json(BASE / "estado" / f"{pasta.name}.json")
+        estado = R.ler_json(sei_unidades.raiz() / "estado" / f"{pasta.name}.json")
         ands = andamentos_de(reg, estado)
         yield pasta, reg, estado, R.ler_json(pasta / "analise.json"), ands, passagens_de(reg, estado, ands)
-    for arq in sorted((BASE / "estado").glob("*.json")):
+    for arq in sorted((sei_unidades.raiz() / "estado").glob("*.json")):
         if arq.name.startswith("_"):
             continue
         estado = R.ler_json(arq)
@@ -1407,12 +1411,12 @@ def gerar(ini=None, so_tex=False):
     ini = ini or semana_anterior()[0]
     fim = ini + timedelta(days=6)
     tex = gerar_tex(dados_da_semana(ini, fim))
-    PASTA_SAIDA.mkdir(parents=True, exist_ok=True)
+    pasta_saida().mkdir(parents=True, exist_ok=True)
     nome = f"relatorio_semanal_{ini.isoformat()}"
-    (PASTA_SAIDA / f"{nome}.tex").write_text(tex, encoding="utf-8")
+    (pasta_saida() / f"{nome}.tex").write_text(tex, encoding="utf-8")
     if so_tex:
-        return PASTA_SAIDA / f"{nome}.tex", ""
-    destino = PASTA_SAIDA / f"{nome}.pdf"
+        return pasta_saida() / f"{nome}.tex", ""
+    destino = pasta_saida() / f"{nome}.pdf"
     ok, erro = compilar(tex, destino)
     return (destino if ok else None), erro
 

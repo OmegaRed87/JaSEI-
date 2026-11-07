@@ -22,6 +22,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+import sei_unidades
 
 BASE = Path.home() / "sei_coleta"
 ARQ_ESTADO = BASE / "estado" / "_manutencao.json"   # medida da noite anterior (crescimento) e a última limpeza
@@ -115,7 +116,7 @@ def candidatos_limpeza(agora=None):
 
     # PDFs de processos que saíram da unidade há mais de LIMPEZA_PDF_DIAS
     for pdf in (BASE / "cache_pdf").glob("*.pdf"):
-        est_arq = BASE / "estado" / f"{pdf.stem}.json"
+        est_arq = sei_unidades.raiz() / "estado" / f"{pdf.stem}.json"
         est = ler_json(est_arq, None) if est_arq.exists() else None
         if est is None:
             velho = idade_dias(pdf, agora) > LIMPEZA_PDF_DIAS
@@ -129,7 +130,7 @@ def candidatos_limpeza(agora=None):
 
     # documentos/ de processos que saíram da unidade há mais de LIMPEZA_DOCUMENTOS_DIAS (todos os dias da caixa);
     # a análise e o histórico do processo ficam
-    for est_arq in (BASE / "estado").glob("*.json"):
+    for est_arq in (sei_unidades.raiz() / "estado").glob("*.json"):
         if est_arq.name.startswith("_"):
             continue
         est = ler_json(est_arq, None)
@@ -137,7 +138,7 @@ def candidatos_limpeza(agora=None):
             continue
         if (agora - _data_saida(est, est_arq)).days <= LIMPEZA_DOCUMENTOS_DIAS:
             continue
-        for docs in (BASE / "caixa").glob(f"????-??-??/{est_arq.stem}/documentos"):
+        for docs in (sei_unidades.raiz() / "caixa").glob(f"????-??-??/{est_arq.stem}/documentos"):
             if docs.is_dir():
                 saida.append(("documentos de processos que saíram da unidade", docs))
 
@@ -212,7 +213,7 @@ def falhas_da_noite(desde):
 
 def estado_ilegivel():
     ruins = []
-    for arq in (BASE / "estado").glob("*.json"):
+    for arq in (sei_unidades.raiz() / "estado").glob("*.json"):
         if ler_json(arq, None) is None and arq.stat().st_size:
             ruins.append(arq.name)
     return ruins

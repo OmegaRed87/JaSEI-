@@ -32,9 +32,9 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.formatting.rule import ColorScaleRule, FormulaRule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
+import sei_unidades
 
 BASE = Path.home() / "sei_coleta"
-CAIXA = BASE / "caixa"
 DIAS_NOVO = 7      # autuado há até N dias  -> "Novo"
 DIAS_RECEM = 3     # chegou à unidade há até N dias -> "Recém-chegado"
 CLASSIFICACOES = [
@@ -86,7 +86,7 @@ def analise_de(pasta_proc, dia, novidade):
     if arq.exists():
         return json.loads(arq.read_text(encoding="utf-8")), ""
     if novidade in ("sem mudança", "sem andamento"):
-        for anterior in sorted((p for p in CAIXA.iterdir() if p.is_dir() and p.name < dia), reverse=True):
+        for anterior in sorted((p for p in sei_unidades.raiz() / "caixa".iterdir() if p.is_dir() and p.name < dia), reverse=True):
             arq = anterior / pasta_proc.name / "analise.json"
             if arq.exists():
                 return json.loads(arq.read_text(encoding="utf-8")), f"análise de {anterior.name}"
@@ -216,7 +216,7 @@ def arquivos_pelo_estado():
     except Exception as e:
         print(f"Aviso: lista da caixa pelo robô indisponível ({e}); usando só o estado/.")
     arquivos = []
-    for arq in sorted((BASE / "estado").glob("*.json")) if (BASE / "estado").exists() else []:
+    for arq in sorted((sei_unidades.raiz() / "estado").glob("*.json")) if (sei_unidades.raiz() / "estado").exists() else []:
         if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
             continue
         try:
@@ -232,7 +232,7 @@ def arquivos_pelo_estado():
 def saiu_depois(numero):
     """O estado/ registra saída posterior a esta coleta (ex.: coletado de manhã, saiu à tarde)."""
     import re
-    arq = BASE / "estado" / (re.sub(r"[^\w\-]+", "_", numero, flags=re.UNICODE).strip("_")[:80] + ".json")
+    arq = sei_unidades.raiz() / "estado" / (re.sub(r"[^\w\-]+", "_", numero, flags=re.UNICODE).strip("_")[:80] + ".json")
     try:
         return json.loads(arq.read_text(encoding="utf-8")).get("em_caixa") is False
     except Exception:
@@ -246,7 +246,7 @@ def historico_de_saidas():
     """Todas as saídas registradas em estado/ (uma por processo), dos últimos SAIDAS_DIAS dias,
     da mais recente para a mais antiga. Completa o que faltar com a última coleta do processo."""
     lista = []
-    for arq in (BASE / "estado").glob("*.json"):
+    for arq in (sei_unidades.raiz() / "estado").glob("*.json"):
         if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
             continue
         try:
@@ -281,10 +281,10 @@ def historico_de_saidas():
 
 
 def main():
-    dias = sorted(p.name for p in CAIXA.iterdir() if p.is_dir()) if CAIXA.exists() else []
+    dias = sorted(p.name for p in sei_unidades.raiz() / "caixa".iterdir() if p.is_dir()) if sei_unidades.raiz() / "caixa".exists() else []
     historico_dia = len(sys.argv) > 1
     dia = sys.argv[1] if historico_dia else (dias[-1] if dias else "")
-    pasta_dia = CAIXA / dia
+    pasta_dia = sei_unidades.raiz() / "caixa" / dia
     if not dia or not pasta_dia.exists():
         print("Nenhuma coleta encontrada. Rode primeiro o sei_caixa.py.")
         return 1

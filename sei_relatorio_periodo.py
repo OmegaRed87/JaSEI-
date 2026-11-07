@@ -23,12 +23,16 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
+
+
+def pasta_saida():
+    return sei_unidades.raiz() / "relatorios"
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
 import sei_relatorio as S  # noqa: E402
+import sei_unidades
 
-PASTA_SAIDA = BASE / "relatorios"
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro"]
 MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
@@ -451,16 +455,16 @@ def gerar(tipo, ini=None, so_tex=False):
         nome = f"relatorio_mensal_{ini:%Y-%m}"
     d = dados(ini, fim, tipo)
     tex = gerar_tex(d)
-    PASTA_SAIDA.mkdir(parents=True, exist_ok=True)
-    (PASTA_SAIDA / f"{nome}.tex").write_text(tex, encoding="utf-8")
+    pasta_saida().mkdir(parents=True, exist_ok=True)
+    (pasta_saida() / f"{nome}.tex").write_text(tex, encoding="utf-8")
     rs = d["m"]["respostas"]
     resumo = {"nome": d["nome"], "chegadas": d["m"]["chegadas"], "saidas": d["m"]["saidas"],
               "estoque": d["estoque_fim"], "corretas": S.corretas(rs), "ressalvas": rs["ressalvas"],
               "avaliadas": rs["correta"] + rs["ressalvas"] + rs["incorreta"], "problemas": rs["incorreta"],
               "parcial": d["parcial"], "sem_dados": d["sem_dados"]}
     if so_tex:
-        return PASTA_SAIDA / f"{nome}.tex", "", resumo
-    destino = PASTA_SAIDA / f"{nome}.pdf"
+        return pasta_saida() / f"{nome}.tex", "", resumo
+    destino = pasta_saida() / f"{nome}.pdf"
     ok, erro = S.compilar(tex, destino)
     return (destino if ok else None), erro, resumo
 
@@ -898,7 +902,7 @@ def servidor_pdf(usuario, ano, mes, so_tex=False):
     """PDF do servidor no mês. Devolve (caminho ou None, erro)."""
     d = dados_servidor(usuario, ano, mes)
     tex = gerar_tex_servidor(d)
-    pasta = PASTA_SAIDA / "servidores"
+    pasta = pasta_saida() / "servidores"
     pasta.mkdir(parents=True, exist_ok=True)
     nome = f"desempenho_{usuario}_{ano}-{mes:02d}"
     (pasta / f"{nome}.tex").write_text(tex, encoding="utf-8")

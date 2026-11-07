@@ -22,6 +22,7 @@ from pathlib import Path
 BASE = Path.home() / "sei_coleta"
 sys.path.insert(0, str(BASE))
 from sei_resumo import achar_pasta, formatar_numero, ler_json  # noqa: E402
+import sei_unidades
 
 LIMITE_MB = 45                  # o Telegram aceita arquivos de até 50 MB enviados por robô
 LIDOS = ("pdf_processo", "html", "pdf")
@@ -239,7 +240,7 @@ def extrair(numero, ordem):
         return {"erro": f"documento {ordem} não existe nesse processo"}
     _, reg = carregar(numero)
     if d.get("original") and Path(d["original"]).exists():     # anexo guardado na coleta (PDF, DWG…)
-        destino = BASE / "envios" / slug(reg["numero"])
+        destino = sei_unidades.raiz() / "envios" / slug(reg["numero"])
         destino.mkdir(parents=True, exist_ok=True)
         ext = Path(d["original"]).suffix
         arq = destino / f"{d['ordem']:03d}_{slug(d['nome'])}{ext}"
@@ -254,7 +255,7 @@ def extrair(numero, ordem):
     w = PdfWriter()
     for i in range(ini - 1, fim):
         w.add_page(leitor.pages[i])
-    destino = BASE / "envios" / slug(reg["numero"])
+    destino = sei_unidades.raiz() / "envios" / slug(reg["numero"])
     destino.mkdir(parents=True, exist_ok=True)
     arq = destino / f"{d['ordem']:03d}_{slug(d['nome'])}.pdf"
     with open(arq, "wb") as f:

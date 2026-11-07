@@ -22,9 +22,27 @@ import re
 import sys
 from datetime import date, datetime
 from pathlib import Path
+import sei_unidades
 
 BASE = Path.home() / "sei_coleta"
-CAIXA = BASE / "caixa"
+
+
+def caixa_dir():
+    return sei_unidades.raiz() / "caixa"
+
+
+def estado_dir():
+    return sei_unidades.raiz() / "estado"
+
+
+def __getattr__(nome):          # constantes antigas: agora seguem a unidade ativa (sei_unidades)
+    if nome == "CAIXA":
+        return caixa_dir()
+    if nome == "ARQ_PRAZOS":
+        return estado_dir() / "_prazos.json"
+    if nome == "ARQ_GESTAO":
+        return estado_dir() / "_gestao.json"
+    raise AttributeError(nome)
 LIMITE_TELEGRAM = 3800          # por mensagem (o Telegram aceita até 4096; o robô corta em 3900)
 UMA_MENSAGEM_POR_COLUNA = False # True = no "Completo", uma mensagem para cada coluna
 MOSTRAR_VAZIAS = False          # True = manda também as colunas vazias ("Coluna: —")
@@ -76,9 +94,9 @@ def ler_json(arq):
 def achar_pasta(numero):
     """Pasta mais recente do processo, comparando só os dígitos do número."""
     alvo = so_digitos(numero)
-    if not alvo or not CAIXA.exists():
+    if not alvo or not caixa_dir().exists():
         return None
-    for dia in sorted(CAIXA.glob("????-??-??"), reverse=True):
+    for dia in sorted(caixa_dir().glob("????-??-??"), reverse=True):
         for pasta in dia.iterdir():
             if pasta.is_dir() and so_digitos(pasta.name) == alvo and (pasta / "dados.json").exists():
                 return pasta
@@ -95,7 +113,7 @@ def analise_de(pasta, reg):
             a["_anterior"] = True
             return a, "análise anterior (há novidades a analisar)"
     if not reg.get("houve_andamento", True):
-        for anterior in sorted((p for p in CAIXA.iterdir() if p.is_dir() and p.name < pasta.parent.name),
+        for anterior in sorted((p for p in caixa_dir().iterdir() if p.is_dir() and p.name < pasta.parent.name),
                                reverse=True):
             arq = anterior / pasta.name / "analise.json"
             if arq.exists():
@@ -446,7 +464,7 @@ def situacao_curta(v, reg):
 
 
 def estado_do_processo(numero):
-    arq = BASE / "estado" / (re.sub(r"[^\w\-]+", "_", formatar_numero(numero), flags=re.UNICODE).strip("_")[:80]
+    arq = estado_dir() / (re.sub(r"[^\w\-]+", "_", formatar_numero(numero), flags=re.UNICODE).strip("_")[:80]
                              + ".json")
     return ler_json(arq) if arq.exists() else {}
 
@@ -509,12 +527,11 @@ LINHA = "━━━━━━━━━━━━━━━━"
 
 
 # ---------------------------------------------------------------- 📅 prazos e ➡️ próxima ação (2026-11-02.3)
-ARQ_PRAZOS = BASE / "estado" / "_prazos.json"   # {dígitos: {"data": "AAAA-MM-DD", "motivo", "por", "em"}}
 PRAZO_ALERTA_DIAS = 5                          # "vencendo": faltam até 5 dias
 
 
 def ler_prazos():
-    return ler_json(ARQ_PRAZOS) or {}
+    return ler_json((estado_dir() / "_prazos.json")) or {}
 
 
 def prazo_de(numero, prazos=None):
@@ -584,7 +601,6 @@ ACAO_NA_FRASE = re.compile(
 # ---------------------------------------------------------------- 🗂️ etapa interna e responsável (2026-11-02.4)
 # Controle gerencial da unidade: não substitui o andamento oficial do SEI. estado/_gestao.json:
 # {dígitos: {"etapa", "etapa_desde", "responsavel", "resp_desde", "historico": [{campo, de, para, por, em, obs}]}}
-ARQ_GESTAO = BASE / "estado" / "_gestao.json"
 ETAPAS = {"novo": "🆕 Novo", "triagem": "🔎 Em triagem", "docs": "📨 Aguardando documentos",
           "analise": "🧠 Em análise técnica", "assinatura": "✍️ Aguardando assinatura",
           "chefia": "🏛️ Aguardando decisão da chefia", "outra": "🏢 Aguardando outra unidade",
@@ -594,7 +610,7 @@ ETAPAS_FINAIS = {"concluido", "arquivado"}
 
 
 def ler_gestao():
-    return ler_json(ARQ_GESTAO) or {}
+    return ler_json((estado_dir() / "_gestao.json")) or {}
 
 
 def etapa_automatica(reg, a):
@@ -927,7 +943,7 @@ def linhas_relacionados(a, maximo=6):
 def relacionados_auto(numero):
     """Candidatos do sei_relacionados.py (regras, sem Claude), lidos do caixa/_relacionados.json já calculado."""
     try:
-        rel = json.loads((CAIXA / "_relacionados.json").read_text(encoding="utf-8"))
+        rel = json.loads((caixa_dir() / "_relacionados.json").read_text(encoding="utf-8"))
     except Exception:
         return []
     alvo = so_digitos(numero)
@@ -967,7 +983,7 @@ def gerar_mapa(max_idade_min=10):
     """caixa/_mapa.tsv: uma linha por processo (na caixa e os que saíram), para a análise profunda achar os
     relacionados com Grep: número, situação, tipo, especificação, origem, resumo, palavras-chave, endereços,
     bairros e os processos citados nos documentos. Refaz se tiver mais de max_idade_min minutos."""
-    arq = CAIXA / "_mapa.tsv"
+    arq = caixa_dir() / "_mapa.tsv"
     try:
         if arq.exists() and (datetime.now().timestamp() - arq.stat().st_mtime) < max_idade_min * 60:
             return arq
@@ -1558,7 +1574,7 @@ MAX_LISTA = 50                  # processos listados por pedido (mande "tudo" pa
 
 def ultima_varredura_completa():
     """Pasta do dia da última varredura completa (a que tem _indice.tsv)."""
-    dias = sorted(CAIXA.glob("????-??-??"), reverse=True) if CAIXA.exists() else []
+    dias = sorted(caixa_dir().glob("????-??-??"), reverse=True) if caixa_dir().exists() else []
     return next((d for d in dias if (d / "_indice.tsv").exists()), None)
 
 
@@ -1569,7 +1585,7 @@ def pastas_da_caixa(incluir_saidos=False):
     2) processos da última varredura completa que ainda não têm estado/ (versões antigas
        não registravam os não visualizados)."""
     pastas, vistos = [], set()
-    for arq in sorted((BASE / "estado").glob("*.json")) if (BASE / "estado").exists() else []:
+    for arq in sorted(estado_dir().glob("*.json")) if estado_dir().exists() else []:
         if arq.name.startswith("_"):
             continue
         e = ler_json(arq)
@@ -1632,7 +1648,7 @@ def processos_na_caixa():
 
 def ordem_da_caixa():
     """{dígitos do processo: posição} da última leitura da caixa no SEI (estado/_ordem_caixa.json)."""
-    d = ler_json(BASE / "estado" / "_ordem_caixa.json")
+    d = ler_json(estado_dir() / "_ordem_caixa.json")
     return {so_digitos(x.get("numero", "")): i for i, x in enumerate(d.get("ordem", []))}
 
 
@@ -2005,7 +2021,7 @@ def ddmm(dia):
 
 def novidades_mensagens(cabecalho=""):
     """Resumo visual da última coleta (a partir de _novidades.json)."""
-    dias = sorted(CAIXA.glob("????-??-??"), reverse=True) if CAIXA.exists() else []
+    dias = sorted(caixa_dir().glob("????-??-??"), reverse=True) if caixa_dir().exists() else []
     pasta_dia = next((d for d in dias if (d / "_novidades.json").exists()), None)
     if not pasta_dia:
         antigo = next((d / "_novidades.txt" for d in dias if (d / "_novidades.txt").exists()), None)
@@ -2120,7 +2136,7 @@ def eventos_da_unidade(dias, unidade=UNIDADE):
                         eventos.append({"numero": num, "data": quando, "usuario": usuario, "acao": chave,
                                         "descricao": desc})
                     break
-    for arq in (BASE / "estado").glob("*.json"):     # saídas registradas (processos que já não estão)
+    for arq in estado_dir().glob("*.json"):     # saídas registradas (processos que já não estão)
         if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
             continue
         e = ler_json(arq)
@@ -2158,7 +2174,7 @@ def desempenho_mensagem(dias=30, usuario=None):
     except Exception:
         pass
     tempos = {}                                  # dias na unidade até o servidor enviar/concluir
-    for arq in (BASE / "estado").glob("*.json"):
+    for arq in estado_dir().glob("*.json"):
         if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
             continue
         e = ler_json(arq)

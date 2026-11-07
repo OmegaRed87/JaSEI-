@@ -22,12 +22,16 @@ from datetime import datetime
 from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
+
+
+def pasta_saida():
+    return sei_unidades.raiz() / "relatorios" / "conferencia"
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
 import sei_relatorio as S  # noqa: E402
+import sei_unidades
 
-PASTA_SAIDA = BASE / "relatorios" / "conferencia"
 EIXOS = (("calculo", "Cálculo", "C"), ("geometria", "Geometria", "G"), ("parametros", "Parâmetros de projeto", "P"))
 SITUACAO = {"não confere": ("nc", "Não confere", r"\respostanc"), "nao confere": ("nc", "Não confere", r"\respostanc"),
             "atenção": ("at", "Atenção", r"\respostaat"), "atencao": ("at", "Atenção", r"\respostaat"),
@@ -264,14 +268,14 @@ def gerar(numero, so_tex=False):
     """Devolve (caminho do PDF, erro, resumo {itens, nc, at, nv, ok, robo})."""
     d = dados(numero)
     tex = gerar_tex(d)
-    PASTA_SAIDA.mkdir(parents=True, exist_ok=True)
+    pasta_saida().mkdir(parents=True, exist_ok=True)
     nome = f"conferencia_{R.so_digitos(d['numero'])}"
-    (PASTA_SAIDA / f"{nome}.tex").write_text(tex, encoding="utf-8")
+    (pasta_saida() / f"{nome}.tex").write_text(tex, encoding="utf-8")
     cont = {k: sum(1 for x in d["itens"] if x["sit"][0] == k) for k in ORDEM}
     resumo = {"numero": d["numero"], "itens": len(d["itens"]), **cont, "robo": len(d["robo"])}
     if so_tex:
-        return PASTA_SAIDA / f"{nome}.tex", "", resumo
-    destino = PASTA_SAIDA / f"{nome}.pdf"
+        return pasta_saida() / f"{nome}.tex", "", resumo
+    destino = pasta_saida() / f"{nome}.pdf"
     ok, erro = S.compilar(tex, destino)
     return (destino if ok else None), erro, resumo
 

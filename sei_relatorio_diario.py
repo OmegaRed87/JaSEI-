@@ -26,10 +26,15 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
+
+
+def pasta_pdf():
+    return sei_unidades.raiz() / "relatorios" / "diario"
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
 import sei_relatorio as S  # noqa: E402
+import sei_unidades
 
 UNIDADE = R.UNIDADE
 VARREDURA_MIN = 50              # varredura com menos processos que isto é de processos escolhidos, não da caixa
@@ -39,7 +44,6 @@ MAX_LINHAS = 15                 # chegadas e saídas listadas por extenso no PDF
 MAX_DOCS_SERVIDOR = 4           # nomes de documentos citados por servidor
 LIMITE_MSG = 3900               # tamanho de cada mensagem do Telegram
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
-PASTA_PDF = BASE / "relatorios" / "diario"
 
 RE_GERADO = re.compile(r"^gerad[oa] documento \w+\s+(\d{6,9})\b\s*(?:\(([^)]*)\))?", re.I)
 RE_ASSINADO = re.compile(r"^assinad[oa] documento\s+(\d{6,9})\b\s*(?:\(([^)]*)\))?", re.I)
@@ -259,7 +263,7 @@ def dados(ini_v, fim_v):
             continue
         # Não visualizado (em vermelho) ou com erro: só a lista da caixa, sem histórico (origem e data desconhecidas).
         # A análise que houver é da passagem anterior.
-        lista_ = info_processo(n, R.ler_json(BASE / "estado" / f"{n.replace('.', '_')}.json"))
+        lista_ = info_processo(n, R.ler_json(sei_unidades.raiz() / "estado" / f"{n.replace('.', '_')}.json"))
         d["chegadas"].append({"numero": n, "assunto": lista_.get("especificacao") or lista_.get("tipo", ""),
                               "tipo": lista_.get("tipo", ""), "classe": "", "prioridade": "", "confianca": "",
                               "profundidade": "", "quando": None, "de": "", "fonte": "lista",
@@ -663,10 +667,10 @@ def gerar_tex(d):
 def gerar_pdf(d):
     """Compila o PDF do relatório. Devolve (caminho, erro)."""
     dia = (d["dias"][-1] if d["dias"] else d["fim"].date()).isoformat()
-    destino = PASTA_PDF / f"relatorio_diario_{dia}.pdf"
+    destino = pasta_pdf() / f"relatorio_diario_{dia}.pdf"
     tex = gerar_tex(d)
-    PASTA_PDF.mkdir(parents=True, exist_ok=True)
-    (PASTA_PDF / f"relatorio_diario_{dia}.tex").write_text(tex, encoding="utf-8")
+    pasta_pdf().mkdir(parents=True, exist_ok=True)
+    (pasta_pdf() / f"relatorio_diario_{dia}.tex").write_text(tex, encoding="utf-8")
     ok, erro = S.compilar(tex, destino)
     return (destino if ok else None), erro
 
