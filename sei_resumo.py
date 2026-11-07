@@ -1728,7 +1728,21 @@ def caixa_mensagens(filtro=""):
 
 # ------------------------------------------------------------ caixa em páginas (botões)
 POR_PAGINA = 15                 # processos por página no /caixa com botões
+# ⚖️ Demanda do MP, da Justiça ou de órgão de controle: só na origem, no pedido e na classificação (no resto da
+# análise, "MPa" de concreto e a CGM certificando empenho davam falso positivo).
+EXTERNO_TXT = re.compile(r"minist[eé]rio p[uú]bl?i?co|promotoria|procuradoria da rep[uú]blica|tribunal|controladoria|"
+                         r"judici[aá]rio|judicial|\bvara\b|intima[cç][aã]o|mandado|a[cç][aã]o civil|defensoria p[uú]blica|"
+                         r"diligência de órgão de controle", re.I)
+EXTERNO_SIGLA = re.compile(r"\b(?:MP|MPGO|MPF|MPT|TCM|TCE|TCU|TJGO|TRF1|CGU|CGM|PGM/PJUD)\b")   # maiúsculas: "MPa" fica de fora
+
+
+def demanda_externa(v):
+    t = " | ".join(str(v.get(k) or "") for k in ("Classificação", "Origem", "Pedido"))
+    return bool(EXTERNO_TXT.search(t) or EXTERNO_SIGLA.search(t))
+
+
 FILTROS_RAPIDOS = {             # filtros dos botões (não dependem de palavras)
+    "@externo": ("⚖️ MP, Justiça e órgãos de controle", demanda_externa),
     "@alta": ("🔴 Alta", lambda v: v["_prio"] == "alta"),
     "@media": ("🟡 Média", lambda v: v["_prio"] in ("média", "media")),
     "@baixa": ("🟢 Baixa", lambda v: v["_prio"] == "baixa"),

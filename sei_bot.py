@@ -367,7 +367,7 @@ def teclado_caixa(filtro, pagina, paginas):
                        {"text": f"{pagina}/{paginas}", "callback_data": "noop"},
                        {"text": "▶️", "callback_data": f"cx:{min(paginas, pagina + 1)}:{f}"},
                        {"text": "⏭️", "callback_data": f"cx:{paginas}:{f}"}])
-    linhas.append([rapido("@meus", "🙋 Atribuídos a mim")])
+    linhas.append([rapido("@meus", "🙋 Atribuídos a mim"), rapido("@externo", "⚖️ MP, Justiça e controle")])
     linhas.append([rapido("@alta", "🔴 Alta"), rapido("@media", "🟡 Média"), rapido("@sem_analise", "🧠 Sem análise")])
     linhas.append([rapido("@sem_atribuicao", "👤 Sem atribuição"), rapido("@novos", "🆕 Novos"),
                    rapido("@30dias", "⏳ +30 dias")])
@@ -9364,7 +9364,7 @@ def responder_automatico(digitos, msg_id=None):
     aviso = ("✍️ <b>Responder</b>: o Claude escolhe o documento e redige. Se não houver nada a conferir, eu já crio o "
              "rascunho no SEI e te mostro para revisar e assinar.")
     editar(msg_id, aviso) if msg_id else enviar(aviso, html=True)
-    pedir_orientacao(m)                              # 2026-11-01.1: o viés vem antes da redação
+    pedir_orientacao(m)                              # 2026-11-01.1: a instrução vem antes da redação
 
 
 def ajustar_minuta_automatica(m):
@@ -9537,7 +9537,7 @@ def mostrar_minuta(mid, msg_id=None):
     texto = m.get("texto") or ""
     limite = 2600                                   # o texto inteiro vai no ⬇️ Baixar .txt
     if m.get("pedido_usuario"):
-        linhas.append(f"🎯 Viés: <i>{esc(str(m['pedido_usuario'])[:200])}</i>")
+        linhas.append(f"🎯 Instrução: <i>{esc(str(m['pedido_usuario'])[:200])}</i>")
     linhas += linhas_conformidade(m)                # 2026-11-01.1: antes do texto, a conferência com a normativa
     linhas += ["", "📄 <b>TEXTO</b> <i>(toque para abrir)</i>",
                f"<blockquote expandable>{esc(texto[:limite])}{'… (continua no .txt)' if len(texto) > limite else ''}</blockquote>"]
@@ -10702,24 +10702,24 @@ def pedir_numero_peca(m, depois="orientacao"):
 
 
 def pedir_orientacao(m, msg_id=None):
-    """2026-11-01.1: antes de redigir QUALQUER documento, pergunta o viés (foco, destaque ou informação que não está no
+    """2026-11-01.1: antes de redigir QUALQUER documento, pergunta a instrução (foco, destaque ou informação que não está no
     processo). A resposta vai em "pedido_usuario" e o Claude a segue com prioridade."""
     ESPERAS[chat_atual()] = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800}
     texto = (("📐" if m.get("modelo") else "✍️") + f" <b>{esc(m['tipo'])}</b>"
              + (f" nº {esc(m['numero_peca'])}" if m.get("numero_peca") else "") + f" · {esc(m['numero'])}\n\n"
-             "🎯 <b>Qual o viés deste documento?</b>\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
+             "🎯 <b>Alguma instrução para este documento?</b>\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
              "<b>informar</b> algo que não está no processo. Exemplos:\n"
              "• \"foque na falta da ART de pavimentação\"\n"
              "• \"o interessado informou por telefone que vai reapresentar o memorial\"\n"
              "• \"tom mais firme, é a terceira reapresentação\"\n"
              "• \"encaminhar à SEPLANH, e não à DIRPPO\"\n\n"
-             "Mande agora ou toque em <b>Sem viés</b> para seguir só a análise do processo.")
-    botoes = {"inline_keyboard": [[b("▶️ Sem viés: seguir a análise", f"mg:{m['id']}")]]}
+             "Mande agora ou toque em <b>Sem instrução</b> para seguir só a análise do processo.")
+    botoes = {"inline_keyboard": [[b("▶️ Sem instrução: seguir a análise", f"mg:{m['id']}")]]}
     editar(msg_id, texto, botoes=botoes) if msg_id else enviar(texto, html=True, botoes=botoes)
 
 
 def iniciar_redacao(mid):
-    """Depois do viés (ou do Sem viés): manda redigir. O ✍️ Responder automático segue para o rascunho no SEI."""
+    """Depois da instrução (ou do Sem instrução): manda redigir. O ✍️ Responder automático segue para o rascunho no SEI."""
     m = ler_minuta(mid)
     if not m:
         enviar("Minuta não encontrada (talvez descartada).")
@@ -12338,7 +12338,7 @@ MENUS = {
               [[b("▶️ Próximo", "aj:guia2")], [b("🏠 Início", "aj:inicio")]]),
     "guia2": ("📖 <b>Como funciona</b> · 2 de 3 · <i>caixa, busca e etiquetas</i>\n\n"
               "📥 <b>Caixa</b> · uma mensagem só com páginas (◀️ ▶️) e filtros por botão: "
-              "🙋 atribuídos a mim (pela sua matrícula ou nome), 🔴 alta, 🧠 sem análise, 👤 sem atribuição, 🆕 novos, "
+              "🙋 atribuídos a mim (pela sua matrícula ou nome), ⚖️ MP, Justiça e órgãos de controle, 🔴 alta, 🧠 sem análise, 👤 sem atribuição, 🆕 novos, "
               "⏳ +30 dias. Toque de novo para desligar.\n\n"
               "🔎 <b>Buscar</b> · procura em todos os processos, inclusive no texto dos documentos. "
               "Use \"aspas\" para expressão exata.\n\n"

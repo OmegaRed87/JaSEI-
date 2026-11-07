@@ -1,0 +1,392 @@
+[] PROJETO BÁSICO
+[] PROCESSO SEI 23.18.000001744-2
+[] CONCLUSÃO DAS OBRAS NA AV. JOÃO LEITE
+[CabealhodoSumrio] Sumário
+[Sumrio1] 1Definição Do Objeto2
+[Sumrio2] 1.1Quanto a Classificação da obra:3
+[Sumrio2] 1.2Quanto aos Projetos:4
+[Sumrio2] 1.3Da Natureza da Contratação4
+[Sumrio2] 1.4Local da Obra5
+[Sumrio2] 1.5Fundamentação Da Contratação (justificativa)5
+[Sumrio2] 1.6Da Análise de Riscos5
+[Sumrio1] 2Descrição da Solução como um Todo9
+[Sumrio1] 3Requisitos da Contratação9
+[Sumrio2] 3.1Da Aprovação do Projeto Executivo9
+[Sumrio2] 3.2Vistoria11
+[Sumrio2] 3.3Qualificação Técnica12
+[Sumrio2] 3.4Da Atestação Exigível (Quantidade de Atestados Aceitos)14
+[Sumrio2] 3.5Definição das Parcelas de Maior Relevância14
+[Sumrio2] 3.6Qualificação Econômico-Financeira15
+[Sumrio2] 3.7Da Garantia do Contrato15
+[Sumrio2] 3.8Do Impacto Ambiental16
+[Sumrio2] 3.9Quanto ao Parcelamento17
+[Sumrio1] 4Modelo de Execução do Objeto18
+[Sumrio2] 4.1Quanto à Vigência Contratual19
+[Sumrio2] 4.2Quanto ao Prazo para Início das Obras20
+[Sumrio2] 4.3Prazo de Execução20
+[Sumrio2] 4.4Da Subcontratação20
+[Sumrio2] 4.5Consórcios (Admissão ou Vedação)21
+[Sumrio2] 4.6Regime de Execução21
+[Sumrio2] 4.7Garantia do Objeto22
+[Sumrio2] 4.8Modalidade da Licitação22
+[Sumrio2] 4.9Critérios de Julgamento23
+[Sumrio2] 4.10Recebimento Provisório e Definitivo23
+[Sumrio1] 5Modelo de Gestão do Contrato24
+[Sumrio2] 5.1Estrutura de Gestão25
+[Sumrio2] 5.2Critérios e Parâmetros de Avaliação e Conformidade25
+[Sumrio2] 5.3Protocolo de Comunicação entre Contratante e Contratado26
+[Sumrio2] 5.4Método de Avaliação de Conformidade26
+[Sumrio1] 6Critérios de Medição e de Pagamento26
+[Sumrio2] 6.1Da Medição dos Serviços27
+[Sumrio2] 6.2Prazos e Condições de Pagamento27
+[Sumrio2] 6.3Do Reajuste28
+[Sumrio1] 7Formas e Critérios de Seleção do Fornecedor28
+[Sumrio1] 8Estimativas do Valor da Contratação29
+[Sumrio1] 9Adequação Orçamentária29
+[Sumrio1] 10Disposições Finais29
+[Sumrio1] 11Relação dos Anexos30
+[Ttulo1] Definição Do Objeto
+[] De acordo com o parágrafo II Art. 18 a definição do objeto poderá ser feita mediante a apresentação dos seguintes documentos:
+[] “II - a definição do objeto para o atendimento da necessidade, (i) por meio de termo de referência, (ii) anteprojeto, (iii) projeto básico ou (iv) projeto executivo, conforme o caso;”
+[] No caso em tela, a caracterização do objeto se deu por meio do Projeto Básico e seus anexos.
+[Ttulo2] Quanto a Classificação da obra:
+[] A Lei nº 14.133/21, traz em seus termos no Art. 6, a seguinte definição:
+[western] “XII - obra: toda atividade estabelecida, por força de lei, como privativa das profissões de arquiteto e engenheiro que implica intervenção no meio ambiente por meio de um conjunto harmônico de ações que, agregadas, formam um todo que inova o espaço físico da natureza ou acarreta alteração substancial das características originais de bem imóvel;”
+[] No entanto a Lei Federal n. 14.133/2021 não apresenta a diferenciação de obra comum ou obra especial de engenharia. Dessa feita lançamos mão das orientações emitidas pelo Instituto Brasileiro de Auditoria de Obras Públicas – IBRAOP, que em sua Nota Técnica IBR 001/2021 Revisão 2025 define que “Obras comuns: apresentam baixa complexidade técnica envolvendo conhecimentos consolidados de engenharia e cujas soluções são amplamente dominadas pelo mercado local”.
+[] Considerando que a presente contratação será para a realização de serviços de Baixa Complexidade Técnica, envolvendo conhecimentos consolidados de engenharia e cujas soluções são amplamente dominadas pelo mercado local.
+[] Considerando que os serviços de Pavimentação e Drenagem são tipologias usuais e recorrentes contratados por essa SEINFRA, de Baixa Heterogeneidade.
+[] Considerando que a solução apresentada para os serviços de Pavimentação e Drenagem possuem Padronização e Disponibilidade de Mercado, e são soluções construtivas acessíveis e aplicadas pela maioria das empresas e profissionais do ramo no mercado local, possuindo características de fácil descrição e compreensão, conforme licitações similares realizadas por esse município.
+[] Considerando que o Valor da Obra pode ser enquadrada de pequeno porte, e que a Abrangência do Mercado em licitações correlatas costuma atrair um mercado competitivo em âmbito local ou regional, no qual se espera a participação de um número expressivo de licitantes, também conforme licitações similares realizadas por esse município.
+[] Concluímos que o presente objeto a ser contratado se refere a “obra comum de engenharia”.
+[Ttulo2] Quanto aos Projetos:
+[] De acordo com o Artigo 14 § 4º da Lei 14.133/2021não há impedimento de realização de licitação ou a contratação de obra ou serviço que inclua como encargo do contratado a elaboração do projeto básico e do projeto executivo, nas contratações integradas, e do projeto executivo, nos demais regimes de execução.
+[] De acordo com Artigo 18 § 3º se demonstrada a inexistência de prejuízo para a aferição dos padrões de desempenho e qualidade almejados, para obras e serviços comuns de engenharia a especificação do objeto poderá ser realizada apenas em termo de referência ou em projeto básico, dispensada a elaboração de projetos (executivos).
+[] Dessa forma, estamos apresentando Projeto Básico elaborado pela equipe da SEINFRA, que possui o conjunto de elementos necessários e suficientes, com nível de precisão adequado para definir e dimensionar a obra ou o serviço, elaborado com base nas indicações dos estudos técnicos preliminares, que assegura a viabilidade técnica e o adequado tratamento do impacto ambiental do empreendimento e possibilitou a avaliação do custo da obra com a definição dos métodos e do prazo de execução.
+[] Além disso, este possui todas as peças técnicas de um Projeto Básico estabelecido pela Orientação Técnica IBR 001/2006 - IBRAOP.
+[] Junto ao Projeto Básico apresentamos a Planilha Orçamentária Detalhada, Cronograma Físico Financeiro e Memória de Cálculo. Os prazos totais para execução da etapa Elaboração dos Projetos Executivos e da etapa Execução da Obra deverão ser obedecidos de acordo com esses documentos.
+[Ttulo2] Da Natureza da Contratação
+[] Contratação de empresa especializada em obras e serviços de engenharia para conclusão dos serviços de Pavimentação e Galerias de Águas Pluviais na Avenida João Leite no Setor Santa Genoveva, nesta capital.
+[Ttulo2] Local da Obra
+[] As obras serão executadas nas imediações da Avenida João Leite, no Setor Santa Genoveva, Goiânia/GO.
+[Ttulo2] Fundamentação Da Contratação (justificativa)
+[] A Prefeitura Municipal de Goiânia tem como primícia proporcionar à população bem estar e qualidade de vida, e nesse viés, as obras de infraestrutura possuem um papel fundamental pois proporcionam melhorias na mobilidade urbana, segurança nos deslocamentos, melhoram as condições de vida dos moradores locais, além de captar e conduzir de forma correta as águas pluviais, reduzindo os alagamentos e impactos no meio ambiente, dentre outros tantos benefícios. Neste sentido, a execução dos serviços de Pavimentação Asfáltica, Galerias de Águas Pluviais e Estrutura de Lançamento na Avenida João Leite no Setor Santa Genoveva se mostra necessária para o atendimento adequado das necessidades da população local.
+[] Temos ainda que a presente obra tem sido objeto de requisição por meio do Ministério Público Processo 5044197-99.2017.8.09.0051 que ajuizou ação em desfavor desse município e da Agência Goiana de Transportes e Obras Públicas (GOINFRA), em condenação na obrigação solidária de “recuperar o asfalto da Av. João Leite, no Setor Santa Genoveva, a qual encontra-se intrafegável pelo danos causados devido à utilização da via como desvio durante a construção do viaduto da GO-080, bem como à ineficiência do sistema de drenagem pluvial da região e a falta de manutenção e conservação da referida via pública.”
+[] Nesse sentido essa SEINFRA elaborou Projeto Básico para recuperação do asfalto na Av. João Leite, bem como, para sua duplicação do trecho ainda não pavimentado, para além do projeto de pavimentação foi elaborado também projeto de drenagem de forma a mitigar os problemas de alagamentos na região.
+[Ttulo2] Da Análise de Riscos
+[] De acordo com o Art. 18 inciso X da Lei nº 14.133/2021 toda instrução de processo licitatório deve ser precedida da a análise dos riscos que possam comprometer o sucesso da licitação e a boa execução contratual.
+[] 1.6.1Mapa de Riscos
+[] A presente análise de riscos foi elaborada em atendimento ao art. 18, inciso X, da Lei nº 14.133/2021, objetivando listar possíveis eventos futuros capazes de impactar negativamente os resultados almejados para a contratação, seja em sua etapa licitatória, seja contratual.
+[] Considerando tratar-se de obra executada em ambiente urbano consolidado, com interferência direta na mobilidade urbana, drenagem pluvial e infraestrutura existente, foram identificados os principais riscos técnicos, operacionais, administrativos e mercadológicos relacionados ao empreendimento:
+[] Nº
+[] Risco Identificado
+[] Possível Impacto na Licitação/Contrato
+[] Medidas Mitigadoras
+[] 1
+[] Deficiência do projeto básico
+[] Necessidade de revisões de projeto, aditivos quantitativos, atrasos e incompatibilidades técnicas
+[] Os levantamentos topográficos, cadastrais, geotécnicos e inspeções de campo serão realizados pela empresa na elaboração do Projeto Executivo
+[] 2
+[] Existência de interferências subterrâneas não identificadas
+[] Paralisações, retrabalho, alterações executivas e aumento de custos
+[] Consulta prévia às concessionárias, sondagens exploratórias e compatibilização da infraestrutura existente
+[] 3
+[] Interferência no tráfego e mobilidade urbana
+[] Redução de produtividade, transtornos operacionais e atraso na execução
+[] Planejamento executivo por etapas, sinalização temporária e logística de obra compatível com o fluxo viário
+[] 4
+[] Ocorrência de chuvas intensas durante a execução
+[] Comprometimento de escavações, erosões, perda de produtividade e atrasos
+[] Compatibilização do cronograma com sazonalidade climática e adoção de drenagem provisória
+[] 5
+[] Incompatibilidade entre Projeto Executivo e condições reais de campo
+[] Necessidade de adequações técnicas e revisões executivas durante a obra
+[] Compatibilização contínua entre levantamentos de campo e soluções projetadas
+[] 6
+[] Variação significativa dos preços de mercado
+[] Desequilíbrio econômico-financeiro e dificuldades de execução contratual
+[] Utilização de orçamento atualizado, previsão de reajustamento e acompanhamento contratual
+[] 7
+[] Atrasos na obtenção de autorizações ou anuências de terceiros
+[] Retardamento do cronograma e impossibilidade de execução de determinadas frentes de serviço
+[] Planejamento prévio das tratativas institucionais e acompanhamento administrativo contínuo
+[] 8
+[] Falhas no dimensionamento hidráulico ou executivo
+[] Comprometimento do desempenho da drenagem e necessidade de retrabalho
+[] Exigência de equipe técnica qualificada, ARTs específicas e análise técnica dos projetos
+[] 9
+[] Baixa competitividade no procedimento licitatório
+[] Restrição da disputa, redução da economicidade e risco de fracasso da licitação
+[] Definição de exigências proporcionais ao objeto e observância da jurisprudência do Tribunal de Contas da União
+[] 10
+[] Desempenho insuficiente da empresa contratada
+[] Atrasos, baixa qualidade dos serviços ou eventual paralisação contratual
+[] Exigência de qualificação técnica compatível, fiscalização efetiva e controle físico-financeiro contínuo
+[] 1.6.2Matriz de Riscos
+[] De acordo com o Art. 22 § 3º da Lei 14.133/2021, § 3º o edital obrigatoriamente contemplará matriz de alocação de riscos entre o contratante e o contratado apenas quando a contratação se referir a obras e serviços de grande vulto ou forem adotados os regimes de contratação integrada e semi-integrada, por tanto, se torna facultada para regime de empreitadas por preço unitário.
+[] No entanto, diante das várias diligências emitidas, mesmo não sendo obrigatória a necessidade de apresentação da Matriz de Riscos, mas visando evitar novas diligências e promover eficiência na análise dos processos administrativos, informamos o que se segue:
+[] De acordo com o Art. 6 da Lei 14.133/2021:
+[western] XXVII - matriz de riscos: cláusula contratual definidora de riscos e de responsabilidades entre as partes e caracterizadora do equilíbrio econômico-financeiro inicial do contrato, em termos de ônus financeiro decorrente de eventos supervenientes à contratação, contendo, no mínimo, as seguintes informações:
+[western] a) listagem de possíveis eventos supervenientes à assinatura do contrato que possam causar impacto em seu equilíbrio econômico-financeiro e previsão de eventual necessidade de prolação de termo aditivo por ocasião de sua ocorrência;
+[western] b) no caso de obrigações de resultado, estabelecimento das frações do objeto com relação às quais haverá liberdade para os contratados inovarem em soluções metodológicas ou tecnológicas, em termos de modificação das soluções previamente delineadas no anteprojeto ou no projeto básico;
+[western] c) no caso de obrigações de meio, estabelecimento preciso das frações do objeto com relação às quais não haverá liberdade para os contratados inovarem em soluções metodológicas ou tecnológicas, devendo haver obrigação de aderência entre a execução e a solução predefinida no anteprojeto ou no projeto básico, consideradas as características do regime de execução no caso de obras e serviços de engenharia;
+[] Ou seja, a Matriz de Riscos é uma cláusula contratual com a lista de possíveis eventos futuros capazes de ensejar (ou não) reequilíbrio econômico financeiro da avença, com respectiva prolação de termo aditivo.
+[] Considerando que o presente objeto deverá ser seguido a obrigação de meio, com aderência obrigatória às soluções previamente estabelecidas no projeto básico, não sendo admitida a alteração das concepções técnicas fundamentais. Todavia, permanecendo ao encargo do contratado a definição das metodologias executivas, sequenciamento construtivo, planejamento operacional, mobilização de recursos e gestão de interfaces, aspectos que influenciam diretamente o desempenho da execução.
+[] As soluções apresentadas no Projeto Básico servirão como referência para a elaboração do Executivo. Poderá ser aceita solução de engenharia diferente daquela apresentada no Projeto Básico, desde que se comprove tecnicamente que o desempenho da mesma é igual ou superior ao da solução prevista. As possíveis alterações serão submetidas à Gerência de Estudos e Projetos da SEINFRA para avaliação e aprovação.
+[] Essa delimitação das obrigações de meio foi devidamente identificada e apresentada na Matriz de Riscos Anexo XV. Esse instrumento pretende conferir segurança jurídica ao contrato, objetivando a ciência quanto ao ônus financeiro acerca de eventos futuros que surjam no decorrer da vigência da avença.
+[Ttulo1] Descrição da Solução como um Todo
+[] Conforme justificativa pormenorizada no Estudo Técnico Preliminar, a obra no atual estado que se encontra, não atende às funções para as quais foi projetada, portanto, se faz necessária a contratação de empresa especializada em obras e serviços de engenharia para conclusão dos serviços de Pavimentação Asfáltica, Galerias de Águas Pluviais e Estrutura de Lançamento na Avenida João Leite no Setor Santa Genoveva, visando resolver os graves problemas de ineficiência do sistema de drenagem pluvial da região e a falta de manutenção e conservação do local.
+[] Nesse viés, as obras de infraestrutura possuem um papel fundamental, pois proporcionam melhorias na mobilidade urbana, segurança nos deslocamentos, melhoram as condições de vida dos moradores locais, além de captar e conduzir de forma correta das águas pluviais reduzindo os impactos no meio ambiente, dentre outros tantos benefícios.
+[] Apresentamos abaixo as etapas de trabalho dos serviços a serem contratados para a conclusão dos serviços de Pavimentação Asfáltica, Galerias de Águas Pluviais e Estrutura de Lançamento:
+[PargrafodaLista] 1ª Etapa: Elaboração do Projeto Executivo, que será submetido à aprovação dessa SEINFRA; após a aprovação do projeto executivo a empresa promoverá a elaboração de Planilha Orçamentária e Cronograma Físico Financeiro, documentos estes que também deverão ser aprovados pela SEINFRA.
+[PargrafodaLista] 2ª Etapa: Execução das obras, que deverá ocorrer em conformidade com o Projeto Executivo, Planilha Orçamentária e Cronograma Físico Financeiro aprovados por essa SEINFRA.
+[Ttulo1] Requisitos da Contratação
+[Ttulo2] Da Aprovação do Projeto Executivo
+[] O Projeto Básico (Anexos II e III) encontra-se aprovado no âmbito da Administração Municipal, conforme o Termo de Aprovação (Anexo I).
+[] O Projeto Executivo deverá ser elaborado em atendimento a Lei de Licitações 14.133/2021 considerando o conjunto de elementos necessários e suficientes à execução completa da obra, com o detalhamento das soluções previstas no projeto básico, a identificação de serviços, de materiais e de equipamentos a serem incorporados à obra, bem como suas especificações técnicas, de acordo com as normas técnicas pertinentes.
+[] Ainda deverá ser conter no mínimo as peças técnicas definidas na Orientação Técnica OT - IBR 008/2020 de Projeto Executivo do Instituto Brasileiro de Auditoria de Obras Públicas.
+[] O Projeto Executivo deverá ser elaborado obedecendo às Diretrizes Básicas de Elaboração de Projetos de Pavimentação Urbana da SEINFRA, Diretrizes de Elaboração de Projetos de Drenagem Urbana da SEINFRA, Diagnósticos e Prognósticos apresentados pelo PDDUGyn, Normas ABNT (NBRs aplicáveis de drenagem, pavimentação) e Legislação municipal vigente (Leis Complementares, Decretos e Portarias aplicáveis).
+[] O Projeto Executivo a ser elaborado deverá ser aprovado pela Gerência de Estudos e Projetos dessa SEINFRA antes do início das obras, conforme Artigo 46 § 1º da Lei 14133/2021: “É vedada a realização de obras e serviços de engenharia sem projeto executivo...”.
+[] O Projeto Executivo deverá ser acompanhado de Planilha de Orçamento Detalhado (planilhas de quantitativos e custos) nos termos do Art. 23 da Lei 14133/2021, Cronograma Físico Financeiro e Memória de Cálculo.
+[] É necessário que o licitante apresente a Planilha de Orçamento Detalhado, Cronograma Físico Financeiro e Memória de Cálculo, com estrutura de acordo com os modelos disponibilizados por essa SEINFRA, devidamente adaptado à sua proposta e ao projeto executivo.
+[] A Planilha de Orçamento Detalhado deverá ser elaborada de acordo com a Instrução nº 01/2022 SEMAD que “Dispõe sobre os procedimentos e diretrizes para a realização de pesquisa de preços para aquisição de bens e contratação de serviços em geral, obras e serviços de engenharia” e ainda de acordo com o Acórdão 2622/2013 – TCU Plenário.
+[] A Planilha de Orçamento, Cronograma Físico Financeiro e Memória de Cálculo a serem elaborados pela empresa também deverão ser aprovados pela Gerência de Contratos e Convênios e pela Gerência de Supervisão de Obras de Infraestrutura, ambas da SEINFRA.
+[] Ao fim da execução da obra a empresa deverá apresentar para todas as disciplinas o Projeto Asbuilt (como construído). O projeto Asbuilt deverá ser validado pela fiscalização do contrato dessa SEINFRA.
+[Ttulo2] Vistoria
+[] A participação na licitação deve pressupor o pleno conhecimento de todas as condições para execução do objeto delineadas nos documentos técnicos que integram o Projeto Executivo, podendo o interessado, caso entenda necessário, solicitar realização de vistoria nas condições abaixo:
+[PargrafodaLista] O prazo para vistoria iniciar-se-á no dia útil seguinte ao da publicação do Edital, estendendo-se até o dia útil anterior à data prevista para abertura dos trabalhos da licitação;
+[PargrafodaLista] O agendamento da visita deverá ser realizado junto Gerência de Estudos e Projetos (GEREST), da Secretaria Municipal de Infraestrutura Urbana (SEINFRA), pelo e-mail gerest.civil@gmail.com, que deverá ocorrer de segunda à sexta-feira das 8:30 horas às 16:30 horas (exceto feriados), sendo disponibilizadas data e horário diferentes para os eventuais interessados;
+[PargrafodaLista] O edital de licitação estabelecerá possibilidade de substituição da vistoria por declaração formal assinada pelo responsável técnico do licitante acerca do conhecimento pleno das condições e peculiaridades da contratação;
+[PargrafodaLista] Para a vistoria o licitante, ou o seu representante legal, deverá estar devidamente identificado, apresentando documento de identidade civil e documento expedido pela empresa comprovando sua habilitação para o ato.
+[] A não realização de vistoria não poderá ser alegada como fundamento para o inadimplemento total ou parcial de obrigações previstas em quaisquer documentos integrantes do instrumento convocatório.
+[Ttulo2] Qualificação Técnica
+[] A licitante deverá atender aos seguintes requisitos de qualificação técnica:
+[PargrafodaLista] Certidão de Registro atualizada da empresa licitante no Conselho Regional de Engenharia e Agronomia – CREA e/ou Conselho Regional de Arquitetura - CAU, com jurisdição sobre o domicílio da sede da licitante.
+[PargrafodaLista] Atestado de Capacitação Técnico-Profissional, cuja comprovação se fará através do fato da licitante possuir em seu quadro permanente, na data de abertura desta licitação, responsável(is) técnico(s), detentor(es) de atestado(s), emitido(s) por pessoa(s) jurídica(s) de direito público ou privado, acompanhados da(s) Certidão(ões) de Acervo Técnico - CAT, registrado(s)/emitido(s) que comprove(m) já haver(em) o(s) profissional(is), executado obras e serviços de engenharia, compatíveis em características com o objeto da presente licitação, envolvendo as parcelas de maior relevância e valor significativo do objeto da licitação, conforme discriminados abaixo:
+[] Descrição
+[] Unidade
+[] Obra de Pavimentação Flexível¹
+[] m²
+[] Obra de Galerias de Águas Pluviais²
+[] m
+[PargrafodaLista] ¹Área de pavimento
+[PargrafodaLista] ²Comprimento de rede de galerias de águas pluviais
+[] A comprovação de que integra o quadro permanente da licitante será feita mediante a apresentação dos seguintes documentos:
+[Recuodecorpodetexto21] Proprietário, sócio-administrador ou dirigente da empresa proponente: ato constitutivo, estatuto ou contrato social em vigor, devidamente registrado, em se tratando de sociedades comerciais e, no caso de sociedades por ações, acompanhado de documento de eleição de seus administradores, ou ainda, no caso de empresa individual, o registro comercial, ou sendo sociedades civis, inscrição do ato constitutivo acompanhada de prova de diretoria em exercício;
+[Recuodecorpodetexto21] Empregado permanente da empresa: contrato de trabalho por tempo indeterminado ou qualquer documento comprobatório de vínculo empregatício previsto na legislação pertinente;
+[Recuodecorpodetexto21] Responsável técnico: prova de registro como responsável técnico da empresa licitante no CREA ou CAU;
+[Recuodecorpodetexto21] Profissional contratado: contrato de prestação de serviços, celebrado de acordo com a legislação civil comum;
+[Recuodecorpodetexto21] Declaração de contratação futura do profissional detentor do(s) atestados(s) apresentado(s), acompanhada da anuência deste.
+[] O profissional constante das Certidão(ões) de Acervo Técnico – CAT, detentor do acervo técnico perante o conselho de fiscalização profissional competente, será obrigatoriamente o responsável técnico pelos serviços objeto da licitação, admitindo-se eventual substituição futura por profissional de experiência equivalente ou superior, desde que aprovada pelo Administração.
+[] Quando se tratar de dirigente ou sócio da empresa licitante tal comprovação será feita através do ato constitutivo da mesma e certidão atualizada de registro no CREA ou CAU dessa região.
+[PargrafodaLista] Atestado de Capacidade Técnico-Operacional, cuja comprovação se fará através de atestado(s) de capacidade técnica, emitido(s) por pessoa jurídica(s) de direito público ou privado, que comprove(m) haver a pessoa jurídica executado obras e serviços de engenharia, compatíveis em quantidades e características com o objeto da licitação, envolvendo as parcelas de maior relevância e valor significativo conforme discriminado abaixo:
+[] Descrição
+[] Unidade
+[] 100%
+[] 50%
+[] Obra de Pavimentação Flexível1
+[] m²
+[] 33.846,60
+[] 16.923,30
+[] Obra de Galerias de Águas Pluviais2
+[] m
+[] 4.024,46
+[] 2.012,23
+[PargrafodaLista] 1Área de pavimento
+[PargrafodaLista] 2Comprimento de rede de galerias de águas pluviais
+[Ttulo2] Da Atestação Exigível (Quantidade de Atestados Aceitos)
+[] No processo licitatório para comprovação da capacidade técnica-operacional será admitido o somatório de atestados conforme Acórdão nº 1231/2012 TCU Plenário “...o Tribunal tem determinado que “a comprovação de capacidade técnica seja feita mediante o somatório de atestados, sempre que não houver motivo para justificar a exigência de atestado único...”.
+[] A exigência de apresentação de atestado com vistas à participação no processo licitatório tem a finalidade de proporcionar à Administração a segurança de que as proponentes tenham comprovado qualificação mínima da execução de obras e/ou serviços de engenharia compatíveis com o objeto do certame, assegurando-se que futura contratada estejam efetivamente aptas a bem executar as obras e serviços almejados pelo poder público.
+[] A quantidade solicitada em atestado representa aproximadamente 50% do total dos serviços mais relevantes tecnicamente e/ou financeiramente, conforme os limites previstos no Acórdão n° 3663/2016-TCU e artigo 67ª Inciso 2º da Lei Federal nº 14.133/2021.
+[] Os parâmetros fixados na tabela acima são adequados, necessários, suficientes e pertinentes ao objeto licitado, e foram restringidos ao mínimo necessário, evitando-se a ocorrência de restrição ao caráter competitivo, em consonância com o estabelecido no artigo 37, inciso XXI, da Constituição Federal.
+[Ttulo2] Definição das Parcelas de Maior Relevância
+[] A escolha do serviço envolvido na comprovação de capacidade técnico operacional da licitante decorre de que as parcelas eleitas dos serviços de “pavimentação flexível” e “galerias de águas pluviais” possuem relevância financeira, ou seja, atendem ao requisito estabelecido pela Lei Federal nº 14.133/21, Art. 67, § 1º, abaixo descrevemos como este requisito está sendo observado:
+[] a)Quanto à relevância financeira, após a obtenção da curva ABC de serviços detectou-se que os serviços de pavimentação flexível e de galerias de águas pluviais representam respectivamente mais 46% e 47% do valor total orçado pela Administração e são os com maiores valores orçamentários. Os itens da planilha orçamentária correspondentes a cada parcela de maior relevância são os itens 2.0, 3.0 e 4.0 da planilha “resumo” do orçamento. Portanto, esses serviços representam valores significativos e estão dentro dos limites adotados no Artigo 67 Inciso 1º, por exemplo, e pelo DNIT através da Portaria 108/2018.
+[Ttulo2] Qualificação Econômico-Financeira
+[] A qualificação econômico-financeira visa demonstrar a aptidão da licitante para cumprir integralmente as obrigações decorrentes da futura contratação, assegurando que a empresa detém saúde financeira para suportar os encargos da reforma sem riscos de insolvência ou descontinuidade.
+[] Em conformidade com o Art. 69 da Lei nº 14.133/2021 e com as diretrizes do modelo SEI_10877413, os requisitos estruturam-se nos seguintes termos:
+[PargrafodaLista] Patrimônio Líquido (PL) Mínimo:
+[] Fica estabelecida a exigência de comprovação de Patrimônio Líquido mínimo de 5% (cinco por cento) do valor estimado da contratação.
+[] A fixação deste requisito permitido pelo Art. 69, § 4º da Lei nº 14.133/2021 não constitui mera faculdade discricionária, mas medida de tutela administrativa imperiosa devidamente motivada nos autos. Esta exigência justifica-se pela necessidade de garantir que a contratada possua fluxo de caixa robusto para suportar a mobilização imediata.
+[] Tal robustez financeira é vital para que a empresa absorva de 2 (dois) ciclos de faturamento mensal no cronograma célere de 08 meses, protegendo o ritmo da obra contra eventuais flutuações de preços de insumos ou atrasos processuais administrativos.
+[PargrafodaLista] Balanço Patrimonial e Demonstrações Contábeis:
+[] A licitante deverá apresentar o balanço patrimonial, a demonstração de resultado de exercício (DRE) e demais demonstrações contábeis dos 2 (dois) últimos exercícios sociais.
+[] A comprovação da boa situação financeira será aferida de forma objetiva por meio dos seguintes índices, que deverão apresentar resultados iguais ou superiores a 1,00 (um):
+[PargrafodaLista] Liquidez Geral (LG): Capacidade de pagamento a longo prazo.
+[PargrafodaLista] Liquidez Corrente (LC): Capacidade de pagamento a curto prazo.
+[PargrafodaLista] Solvência Geral (SG): Solidez financeira global da empresa.
+[] Em estrita observância ao Art. 69, § 2º da Lei nº 14.133/2021, é vedada a exigência de valores mínimos de faturamento anterior ou de índices de rentabilidade ou lucratividade para fins de habilitação.
+[PargrafodaLista] Certidões e Situação de Recuperação Judicial:
+[] Será exigida a apresentação de Certidão Negativa de Falência expedida pelo distribuidor da sede da licitante.
+[] Em conformidade com a jurisprudência consolidada do STJ e do TCU, será admitida a participação de empresas em processo de recuperação judicial, desde que apresentem certidão emitida pela instância judicial competente que ateste a viabilidade econômica do plano de recuperação e a aptidão da interessada para contratar com o Poder Público
+[Ttulo2] Da Garantia do Contrato
+[] A CONTRATANTE exigirá da CONTRATADA, até a data da assinatura do contrato, prestação de garantia, correspondente a 3% (três por cento) do valor do contrato conforme Art. 98, da Lei 14.133, que informa que “Nas contratações de obras, serviços e fornecimentos, a garantia poderá ser de até 5% (cinco por cento) do valor inicial do contrato”.
+[] Fica facultado ao contratado optar por uma das seguintes modalidades segundo § 1º do Art. 96 da mesma lei:
+[] a)Caução em dinheiro, ou em títulos da dívida pública;
+[] b)Seguro-garantia;
+[] c)Fiança Bancária;
+[] d)Título de capitalização custeado por pagamento único, com resgate pelo valor total.
+[] Ademais, no Art. 59, § 5º, tem-se a definição de que deverá ser “...exigida garantia adicional do licitante vencedor cuja proposta for inferior a 85% (oitenta e cinco por cento) do valor orçado pela Administração, equivalente à diferença entre este último e o valor da proposta, sem prejuízo das demais garantias exigíveis”.
+[Ttulo2] Do Impacto Ambiental
+[] O presente termo contempla os serviços de elaboração de laudos ambientais e atendimento às demais exigências da Agência Municipal do Meio Ambiente (AMMA), serviços esses que serão de responsabilidade da contratada e deverão ser realizados por Biólogos, Engenheiro Florestal ou Engenheiro Agrônomo, devidamente qualificados para tal.
+[] As planilhas orçamentárias contemplam o plantio de 150 árvores, em virtude da eventual necessidade de reflorestamento para atender as exigências da AMMA e somente serão medidos conforme a necessidade.
+[] O presente termo contempla também os serviços de elaboração de estudos de tráfego da região e estudos de impacto de vizinhança para atendimento de eventuais exigências dos órgãos responsáveis (SMT e SEPLANH, respectivamente), serviços esses que serão de responsabilidade da contratada e deverão ser realizados, respectivamente, por Engenheiro e Arquiteto, devidamente qualificados para tal.
+[] Os possíveis impactos ambientais decorrentes da presente contratação já foram objetos de análise da Agência Municipal do Meio Ambiente conforme Licença Ambiental de Instalação (anexo XI).
+[Ttulo2] Quanto ao Parcelamento
+[] De acordo com a Lei de Licitações 14133/2021, Artigo 47 a licitação deverá atender aos princípios do parcelamento quando for tecnicamente viável e economicamente vantajoso
+[] Referente às obras, do ponto de vista técnico entendemos que o parcelamento da licitação:
+[] não é tecnicamente viável e não amplia a competitividade, pois poderia causar desinteresse em participação na licitação em função da dificuldade que os interessados encontrariam para garantir o andamento simultâneo de serviços sequenciais e/ou complementares sendo realizados por diferentes empresas;
+[] não é economicamente vantajoso, pois caberia a necessidade de contratação de supervisão para os diversos contratos de forma a garantir a integração entre as empresas evitando prejuízos tanto para o cumprimento do cronograma de entrega da obra quanto para a garantia da qualidade dos serviços executados, o que oneraria demasiadamente os custos da obra;
+[] E por fim, o parcelamento para contratação do projeto executivo não se mostra eficaz, uma vez que, dentre vários benefícios podemos citar de forma resumida que:
+[] Reduz significativamente o tempo para o início das obras, e o custo administrativo para realização de dois certames, uma vez que, a realização de licitações separadas para projeto e obra requer um período maior de tempo e consequentemente, torna-se mais oneroso processualmente;
+[] Espera-se a diminuição de ocorrência de alterações contratuais decorrentes de falhas ou omissões de projeto, uma vez que o contratado assume os riscos do projeto;
+[] No caso de restauração de pavimento, a melhor solução deve ser definida no momento da execução dos serviços, uma vez que o uso, o tempo e as intempéries são fatores diretamente relacionados ao desgaste do pavimento.
+[] No caso específico da licitação em tela entendemos que é mais interessante para o município que uma mesma empresa seja responsável pela execução de forma a garantir o prazo de entrega da obra e a qualidade dos serviços executados.
+[Ttulo1] Modelo de Execução do Objeto
+[] O escopo da contratação é a execução dos serviços para conclusão das obras de Recuperação de Pavimento e Implantação de Pavimento Novo e Galerias de Águas Pluviais na Avenida João Leite no Setor Santa Genoveva, Goiânia/GO.
+[] A execução do contrato deverá produzir os resultados pretendidos, garantindo a entrega de uma obra completa, funcional, segura e em conformidade com as normas técnicas e ambientais. Apresentamos a seguir, de forma resumida, as condições de execução, bem como os direitos, obrigações e responsabilidades da contratada:
+[PargrafodaLista] Resultados Pretendidos
+[PargrafodaLista] Pavimentação e drenagem da via conforme projeto executivo, eliminando pontos de alagamento;
+[PargrafodaLista] Cumprimento dos prazos e qualidade dos materiais e serviços, conforme especificações contratuais e normas técnicas.
+[PargrafodaLista] Condições de Execução
+[PargrafodaLista] A contratada deverá executar a obra de acordo com o Projeto Executivo, Planilha Orçamentária e Cronograma Físico Financeiro, documentos que deverão ser aprovados nos termos do item 3.1, respeitando condições de segurança, normas técnicas, legislação ambiental e requisitos de acessibilidade;
+[PargrafodaLista] Todos os serviços deverão ser executados com acompanhamento técnico contínuo da contratada e supervisão da fiscalização da Administração;
+[PargrafodaLista] Deverá providenciar equipamentos, materiais e mão de obra necessários, garantindo compatibilidade com as exigências de qualidade e sustentabilidade;
+[PargrafodaLista] Direitos da Contratada
+[PargrafodaLista] Receber informações, plantas, projetos e autorizações necessárias para a execução da obra;
+[PargrafodaLista] Solicitar esclarecimentos à Administração sobre ajustes de projeto ou condições de execução, mediante comunicação formal;
+[PargrafodaLista] Receber os pagamentos de acordo com as medições, desde que cumpridas as etapas de execução e aceitação pela fiscalização;
+[PargrafodaLista] Obrigações Mínimas da Contratada
+[PargrafodaLista] Cumprir rigorosamente o cronograma físico financeiro aprovado;
+[PargrafodaLista] Garantir a segurança de trabalhadores, terceiros e do patrimônio público;
+[PargrafodaLista] Executar todos os serviços com materiais de qualidade comprovada e em conformidade com normas técnicas (ABNT e regulamentações específicas);
+[PargrafodaLista] Manter registro detalhado da execução, incluindo diário de obra, relatórios de ensaios e controle de qualidade;
+[PargrafodaLista] Adotar medidas de proteção ambiental e mitigação de impactos durante toda a obra;
+[PargrafodaLista] Responsabilidade da Contratada
+[PargrafodaLista] Responder civil e tecnicamente por danos à Administração, terceiros ou ao meio ambiente decorrentes da execução inadequada da obra.
+[PargrafodaLista] Corrigir, sem ônus adicional à Administração, quaisquer falhas, defeitos ou inconformidades detectadas durante a execução ou após a entrega provisória da obra, dentro dos prazos estabelecidos para garantia.
+[PargrafodaLista] Assegurar a supervisão técnica adequada em todas as etapas, garantindo que os resultados pretendidos sejam efetivamente alcançados.
+[PargrafodaLista] Etapas de Execução
+[PargrafodaLista] Deverão ocorrer conforme Cronograma Físico Financeiro aprovado.
+[Ttulo2] Quanto à Vigência Contratual
+[] O contrato a ser firmado com o Município de Goiânia, através desta Secretaria Municipal de Infraestrutura, terá vigência de 420 (quatrocentos e vinte) dias corridos, contados a partir da publicação do contrato no Portal Nacional de Contratações Públicas (PNCP), nos termos do disposto no CAPÍTULO V da Lei 14.133/2021, podendo ser prorrogado automaticamente quando seu objeto não for concluído no período firmado no contrato, nos termos do Artigo nº 111 da referida lei.
+[Ttulo2] Quanto ao Prazo para Início das Obras
+[] Os serviços deverão ser iniciados em até 10 (dez) dias úteis após o recebimento de cada Ordem de Serviço pela contratada.
+[] As ordens de serviço serão emitidas separadamente para a Elaboração do Projeto Executivo e para o Início das Obras, podendo ainda ser divididas em quantas etapas forem necessárias de acordo com a orientação da fiscalização do contrato.
+[Ttulo2] Prazo de Execução
+[] O prazo de execução será de 240 (duzentos e quarenta) dias corridos conforme o Cronograma Físico Financeiro integrante da Planilha Orçamentária, documentos a serem elaborados pela empresa e devidamente aprovados nos termos do item 3.1 deste documento, compreendendo 60 dias para elaboração do projeto executivo e 180 dias para execução da obra.
+[] O custo Administração Local e consequentemente o Prazo para Execução da Obra, foram estimados de acordo com o Acórdão nº 2622/2013 TCU Plenário que limita impacto esperado para os itens associados à administração local no valor total do orçamento, conforme quadro de “Percentual da Administração Local inserido no Custo Direto” disponibilizado no referido acórdão.
+[Ttulo2] Da Subcontratação
+[] O contratado, na execução da obra, sem prejuízo das responsabilidades contratuais e legais, poderá subcontratar partes desta desde que o percentual máximo do objeto a ser subcontratado não exceda a 30% (trinta por cento) do total licitado, nos termos do art.122 da Lei Federal nº 14.133/2021.
+[] Caso durante a execução das obras haja a necessidade de subcontratação, caberá a contratada justificar perante a Administração com vistas à análise da pretensão.
+[] É vedada a subcontratação das parcelas de maior relevância técnica ou de maior valor significativo do objeto descritas no item 3.3 da Especificação da Contratação e do Objeto, a subcontratação deve se restringir às parcelas tecnicamente complementares conforme IN SEMAD 004/2022, art.6º, § 2º. Portanto, poderão serem subcontratados todos os demais serviços não descritos no item 3.3 deste documento, desde que devidamente justificado.
+[] Ainda, no caso de haver subcontratação de parcela da obra, deverá ser exigida da subcontratada a comprovação de sua capacidade técnica, comprovação esta que deverá obedecer aos mesmos critérios utilizados no item 3.3 dessa ECO para os requisitos de qualificação técnica, a saber, a empresa subcontratada deverá apresentar Certidão de Registro atualizada da empresa no Conselho Regional de Engenharia e Agronomia – CREA e/ou Conselho Regional de Arquitetura - CAU, Atestado de Capacitação Técnico-Profissional acompanhados da(s) Certidão(ões) de Acervo Técnico – CAT e Atestado de Capacidade Técnico-Operacional de aproximadamente 50% do total dos serviços subcontratados.
+[Ttulo2] Consórcios (Admissão ou Vedação)
+[] Em consonância com a orientação contida no Acórdão 2.831, Plenário - TCU, tem-se que a participação de consórcio é recomendada quando o objeto for considerado de alta complexidade ou vulto, porém, tal opção não se faz obrigatória, devendo “ser consideradas as circunstâncias concretas que indiquem se o objeto apresenta vulto ou complexidade que torne restrito o universo de possíveis licitantes. Somente nessa hipótese, fica o administrador obrigado a autorizar a participação de consórcio de empresas no certame, com o intuito precípuo de ampliar a competitividade e proporcionar a obtenção da proposta mais vantajosa”.
+[] Considerando que não se trata de obra de grande vulto ou de complexidade restritiva, não se justifica a contratação de empresas em consórcio.
+[Ttulo2] Regime de Execução
+[] O contrato para execução das obras objeto desta licitação será estabelecido entre a SEINFRA e a licitante vencedora, após a adjudicação do objeto, fixando-se o “regime de empreitada por preço unitário”, de acordo com o Art. 46 da Lei 14133/2021.
+[] Por definição da nova lei de Licitações Art. 6º XXVIII empreitada por preço unitário: contratação da execução da obra ou do serviço por preço certo de unidades determinadas.
+[] Justifica-se tal regime de execução em face do acordado pelo TCU no processo TC 044.312/2012-1 Acórdão 1.977/2013 TCU Plenário, onde orienta-se que no caso de obras de infraestrutura (executadas “abaixo da terra”), se utilizem o regime de empreitada por preço unitário por apresentarem incertezas intrínsecas nas estimativas de quantitativos e oferecerem vantagem ao município de serem medidos somente os serviços efetivamente executados.
+[] Consideramos ainda o Acórdão 1.643/2024 TCU Plenário emitido no contexto da nova Lei 14.133/2021 que reforça o entendimento do acórdão 1.977/2013 “...Não havendo na Lei 14.133/2021 disposições que contrariem o disposto no Acórdão 1.977/2013-Plenário – pelo contrário, as poucas novidades no texto confirmam as disposições no aludido decisum”.
+[Ttulo2] Garantia do Objeto
+[] O contratado será obrigado, durante o período de 5 (cinco) anos, a reparar, corrigir, remover, reconstruir ou substituir, no prazo estipulado pela contratante após comunicado, às suas expensas, no total ou em parte, o objeto do contrato em que se verificarem vícios, defeitos ou incorreções resultantes da execução ou de materiais empregados, nos termos do artigo 618 do Código Civil.
+[Ttulo2] Modalidade da Licitação
+[] Dentre as possibilidades elencadas no artigo 28 da Lei nº 14.133/21 a que melhor se adequa a obra em questão é a “Modalidade Concorrência”, que por definição pode ser utilizada na contratação de obras de engenharia:
+[] XXXVIII - concorrência: modalidade de licitação para contratação de bens e serviços especiais e de obras e serviços comuns e especiais de engenharia.
+[] Ou seja, para obras de engenharia pode ser utilizada a “Modalidade Concorrência”.
+[Ttulo2] Critérios de Julgamento
+[] O critério de julgamento definido é o de “Maior Desconto” conforme artigo 33, inciso II, da Lei nº 14.133/21. Isso em consonância com o estabelecido no Art. 34 da mesma lei, que define que este critério seja utilizado desde que atendidos os parâmetros mínimos de qualidade definidos em Edital, para um menor dispêndio para a Administração Pública, atendendo ao princípio da economicidade.
+[] Ainda de acordo com o § 2º do artigo 34 da referida lei “O julgamento por maior desconto terá como referência o preço global fixado no edital de licitação, e o desconto será estendido aos eventuais termos aditivos”.
+[] De acordo com o documento Licitações e Contratos: Orientações e Jurisprudência do TCU, a utilização do maior desconto corresponde ao uso do fator “κ” ou “kappa”, que representa um percentual de desconto linear aplicado sobre todos os serviços do orçamento base da licitação e sobre os novos serviços eventualmente incluídos por aditivo. O vencedor será o licitante que ofertar o maior desconto linear sobre a planilha do orçamento base da licitação. Não há liberdade para a licitante cotar descontos diferenciados para os preços unitários dos diversos serviços da planilha contratual.
+[] A principal vantagem do critério de julgamento pelo maior desconto é que ele evita o “jogo de planilha” e o “jogo de cronograma”. Além disso, proporciona celeridade ao processamento da licitação, pois torna mais simples as análises de exequibilidade e economicidade das propostas.
+[Ttulo2] Recebimento Provisório e Definitivo
+[] De acordo com a Instrução Normativa IN SEMAD nº 04/2022, Seção V, Art. 18 o objeto do contrato será recebido:
+[] a) provisoriamente, pelo responsável por seu acompanhamento e fiscalização, ou comissão nomeada pela autoridade competente, mediante termo detalhado, quando verificado o cumprimento das exigências de caráter técnico;
+[] b) definitivamente, por comissão designada pela autoridade competente, mediante termo detalhado que comprove o atendimento das exigências contratuais.
+[] O responsável pelo recebimento provisório é proibido de receber definitivamente o ou participar de comissão designada para o recebimento definitivo do objeto contratado.
+[] O objeto do contrato poderá ser rejeitado, no todo ou em parte, quando estiver em desacordo com o contrato.
+[] O recebimento provisório ou definitivo não excluirá a responsabilidade civil pela solidez e pela segurança da obra ou serviço nem a responsabilidade ético-profissional pela perfeita execução do contrato, nos limites estabelecidos pela lei ou pelo contrato.
+[] Salvo disposição em contrário constante do edital ou de ato normativo, os ensaios, os testes e as demais provas para aferição da boa execução do objeto do contrato, exigidos por normas técnicas oficiais, correrão por conta do contratado.
+[] Em se tratando de projeto de obra, o recebimento definitivo pela Administração não eximirá o projetista ou o consultor da responsabilidade objetiva por todos os danos causados por falha de projeto.
+[] Em se tratando de obra, o recebimento definitivo pela Administração não eximirá o contratado, pelo prazo mínimo de 5 (cinco) anos, admitida a previsão de prazo de garantia superior no edital e no contrato, da responsabilidade objetiva pela solidez e pela segurança dos materiais e dos serviços executados e pela funcionalidade da construção, da reforma, da recuperação ou da ampliação do bem imóvel, e, em caso de vício, defeito ou incorreção identificados, o contratado ficará responsável pela reparação, pela correção, pela reconstrução ou pela substituição necessárias.
+[] O recebimento provisório será emitido pela contratante no prazo de 30 dias a partir da solicitação do contratado.
+[] O recebimento definitivo será emitido em até 90 dias por comissão a ser designada pela contratante, contados do recebimento provisório após verificação de conformidade apontadas no recebimento provisório.
+[Ttulo1] Modelo de Gestão do Contrato
+[] O contrato será acompanhado pelo Gestor e Fiscal do Contrato, ou seus respectivos substitutos, formalmente designados nos termos do Capítulo II do Decreto nº 963, de 14 de março de 2022 dessa prefeitura, responsáveis pela fiscalização, acompanhamento e verificação da perfeita execução contratual, em todas as fases até a finalização do contrato, garantindo que a execução atinja os resultados previstos, respeitando prazos, qualidade, segurança e legislação aplicável.
+[Ttulo2] Estrutura de Gestão
+[] Conforme Capítulo II do Decreto nº 963, de 14 de março de 2022 dessa prefeitura:
+[PargrafodaLista] Gestor do Contrato: servidor/empregado público designado, responsável por acompanhar a execução, aprovar medições e autorizar pagamentos, e demais obrigações estabelecidas do Art. 13 do referido decreto;
+[PargrafodaLista] Fiscal do Contrato: profissional habilitado (engenheiro civil) que supervisiona diariamente os serviços, verifica qualidade e conformidade técnica, e demais obrigações estabelecidas dos Artigos 14 e 15 do referido decreto.
+[Ttulo2] Critérios e Parâmetros de Avaliação e Conformidade
+[] A avaliação da execução será baseada em:
+[PargrafodaLista] Conformidade técnica: aderência ao projeto executivo e às normas técnicas (ABNT, Código de Trânsito, normas ambientais);
+[PargrafodaLista] Qualidade dos materiais e serviços: resultados de ensaios laboratoriais, medições de compactação, resistência do pavimento e eficiência da drenagem;
+[PargrafodaLista] Cumprimento de prazos: comparação entre o avanço físico e o cronograma aprovado;
+[PargrafodaLista] Segurança e meio ambiente: cumprimento de normas de segurança do trabalho e mitigação de impactos ambientais;
+[PargrafodaLista] Documentação e registros: manutenção do diário de obra atualizado, relatórios técnicos e planilhas de controle físico-financeiro.
+[Ttulo2] Protocolo de Comunicação entre Contratante e Contratado
+[] Todas as comunicações formais serão realizadas via ordens de serviço, ofícios, relatórios, atas de reunião ou outro meio a ser definido pelo Fiscal do Contrato, nos termos do inciso II do Art. 15 do referido decreto.
+[Ttulo2] Método de Avaliação de Conformidade
+[PargrafodaLista] Fiscalização contínua: o Fiscal do Contrato realizará inspeções rotineiras para verificar execução, qualidade e segurança;
+[PargrafodaLista] Medições periódicas: conferência mensal dos quantitativos executados, comparando com o cronograma físico-financeiro;
+[PargrafodaLista] Ensaios de qualidade: testes de compactação, resistência, drenagem e conformidade ambiental, documentados e arquivados;
+[PargrafodaLista] Relatórios consolidados: análise e síntese mensal do progresso físico, financeiro e técnico, indicando não conformidades e ações corretivas;
+[PargrafodaLista] Aceitação de etapas: cada fase da obra só será considerada concluída após aprovação formal da fiscalização, garantindo que os resultados previstos sejam alcançados.
+[Ttulo1] Critérios de Medição e de Pagamento
+[Ttulo2] Da Medição dos Serviços
+[] Os serviços serão medidos mensalmente, obedecendo ao regime de execução adotado e de acordo com o cronograma físico-financeiro. Os preços unitários serão os constantes da planilha contratual.
+[] Quanto a medição da Administração Local o Acórdão 2622/2014 Plenário TCU determina “estabelecer nos editais de licitação, critério objetivo de medição para a administração local, estipulando pagamentos proporcionais à execução financeira da obra, abstendo-se de utilizar critério de pagamento para esse item como um valor mensal fixo, evitando-se, assim, desembolsos indevidos de administração local em virtude de atrasos ou de prorrogações injustificadas do prazo de execução contratual, com fundamento no art. 37, inciso XXI, da Constituição Federal...”.
+[] Ou seja, o item Administração Local deverá ter sua medição vinculada ao desenvolvimento da obra, constituindo-se em um valor proporcional. Nos casos de atraso na execução da obra por culpa da contratada, não haverá o acréscimo deste item cabendo a contratada arcar com os custos decorrentes.
+[] De acordo com o art. 92 § 5º Nos contratos de obras e serviços de engenharia, sempre que compatível com o regime de execução, a medição será mensal e deverá respeitando no mínimo o percentual de cada parcela, de acordo com o Cronograma Físico Financeiro aprovado pela SEINFRA
+[] O Cronograma Físico Financeiro poderá ser alterado durante a execução do contrato com a finalidade de proporcionar maior detalhamento dos eventos e melhores condições para atuação da fiscalização nas medições.
+[Ttulo2] Prazos e Condições de Pagamento
+[] A nota fiscal deverá ser emitida a partir do 1° dia do mês subsequente ao mês de referência da prestação do serviço, após prévia aprovação dos serviços pelo fiscal do contrato.
+[] Recebida a Nota Fiscal ou documento de cobrança equivalente, correrá o prazo de 10 (dez) dias úteis para fins de liquidação, prorrogáveis por igual período.
+[] O prazo para pagamento será em até 30 dias após a emissão da Nota Fiscal.
+[Ttulo2] Do Reajuste
+[] A periodicidade mínima de reajuste ou revisão dos valores das parcelas do cronograma físico financeiro da proposta será de 01 (um) ano, contado a partir da data-base vinculada à data do orçamento estimado, de acordo com o Art. 92 § 3º da Lei 14.133/2021 e Decreto Municipal n.º 5.201 de 22 de novembro de 2023.
+[] Após o prazo previsto as parcelas remanescentes serão reajustadas conforme a Instrução Normativa nº 01/2023 do DNIT segundo a variação dos índices de obras e serviços rodoviários: Terraplenagem, Drenagem, Pavimentação, Obras Complementares e Meio Ambiente, Sinalização Vertical, Administração Local, Mobilização e Desmobilização, Cimento Asfáltico de Petróleo, Emulsão Asfáltica, Emulsão Asfáltica de Imprimação, Obras de Arte Especiais, Consultoria Supervisão e Projetos, INCC, fornecidos pela Fundação Getúlio Vargas IBRE. Apresentamos em anexo planilha indicativa de cada índice de reajustamento da planilha orçamentária.
+[] Os preços unitários serão calculados através da seguinte fórmula:
+[] R = VR . ( ( Ii – lo ) / Io )
+[] Onde:
+[] R = Valor do reajuste procurado;
+[] VR = Valor da parcela, a preços iniciais a ser reajustado.
+[] lo = Índice correspondente à data-base do orçamento estimado;
+[] li = Índice referente ao mês que completa a periodicidade de 1 ano (12 meses) em relação à da data-base do orçamento estimado.
+[Ttulo1] Formas e Critérios de Seleção do Fornecedor
+[] Na forma estabelecida nos subitens 3.3 a 3.5.
+[Ttulo1] Estimativas do Valor da Contratação
+[] Conforme planilha estimativa do valor da contração (orçamento detalhado – Planilha Orçamentária, Anexo V, constante nos autos).
+[Ttulo1] Adequação Orçamentária
+[] Será fornecida pela Diretoria Administrativa dessa SEINFRA.
+[Ttulo1] Disposições Finais
+[] Os documentos que constituem os elementos necessários e suficientes à execução do objeto tais como projetos, memoriais descritivos, planilhas orçamentárias e cronograma físico financeiro encontram-se dispostos em anexos.
+[] Em casos de celebração de aditivos, de acordo com o parágrafo 9.3.2.6 Acórdão nº 2440/2014 TCU Plenário deve-se “estabelecer, nos editais de licitação, que, na hipótese de celebração de aditivos contratuais para a inclusão de novos serviços, o preço desses serviços será calculado considerando o custo de referência e a taxa de BDI de referência especificada no orçamento-base da licitação, subtraindo desse preço de referência a diferença percentual entre o valor do orçamento-base e o valor global do contrato obtido na licitação, com vistas a garantir o equilíbrio econômico-financeiro do contrato e a manutenção do percentual de desconto ofertado pelo contratado, em atendimento ao art. 37, inciso XXI, da Constituição Federal e aos arts. 14 e 15 do Decreto n. 7.983/2013;”.
+[] Adicionalmente informa-se que em casos de aditamentos, os preços unitários serão os constantes da planilha contratual, e caso seja necessário inclusão de serviços novos ao contrato, seus preços serão calculados pela Gerência de Contratos e Convênios dessa SEINFRA.
+[] Em casos de aditamentos ainda deverá ser consideradas as determinações do Acórdão n° 1977/2013 TCU Plenário.
+[] A execução deverá obedecer aos princípios da razoabilidade e boas práticas construtivas, conforme Cronograma Físico Financeiro, no entanto, estes poderão ser repactuados, sem modificação do valor do contrato ou sem prorrogação de prazos conforme art. 124, inciso II, “c”, da Lei 14.133/2021, para melhor se adaptar à realidade da progressão da obra e facilitar o acompanhamento por parte da fiscalização.
+[Ttulo1] Relação dos Anexos
+[] Anexo I: Termo de Aprovação dos Projetos - evento 8428616;
+[] Anexo II: Projeto Básico de GAP - evento 8405989;
+[] Anexo III: Projeto Básico de PAV - evento 8421117;
+[] Anexo IV: Diretrizes de Execução - evento 1919933;
+[] Anexo V: Planilha Orçamentária Onerada Vantajosa - evento 9725866;
+[] Anexo VI: Declaração de Compatibilidade de Preços - evento 9725867;
+[] Anexo VII: Declaração de Vantajosidade - evento 9725868;
+[] Anexo VIII: Memorial de Cálculo do Orçamento - evento 9725863;
+[] Anexo IX: Cotações - evento 9725864;
+[] Anexo X: ART do Orçamento - 1956374;
+[] Anexo XI: Justificativa do Preço Referencial - evento 9725865;
+[] Anexo XII: Licença Ambiental - evento 8422941;
+[] Anexo XIII: Planilha Orçamentária Desonerada Não Vantajosa - evento 9797089;
+[] Anexo XIV: Planilha Índices de Reajustamento - evento 9094719;
+[] Anexo XV: Matriz de Riscos – evento 10624205.
+[] DIRETORIA DE POLÍTICAS E PROGRAMAÇÃO DE OBRAS, ao 01 dia do mês de julho do ano de 2026.
+[] LUDMILLA FERNANDES DE OLIVEIRA
+[] CREA-GO 14.739/D
+[] Diretora de Políticas de Programação de Infraestrutura Urbana
+[] FLÁVIA RIBEIRO DIAS
+[] Superintendente de Obras e Serviços de Infraestrutura Urbana
+[] Aprovação:
+[] FRANCISCO ELÍSIO LACERDA
+[] Secretário Municipal de Infraestrutura Urbana
