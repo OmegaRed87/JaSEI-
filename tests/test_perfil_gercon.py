@@ -56,6 +56,14 @@ class PerfilGerconTests(unittest.TestCase):
             deny = json.loads((r / ".claude" / "settings.json").read_text())["permissions"]["deny"]
             self.assertIn(f"Edit(/{str(r).lstrip('/')}/CLAUDE.md)".replace("Edit(/", "Edit(//"), deny)
 
+    def test_claude_da_unidade_le_as_normas_da_base(self):
+        with U.usar("GERCON"):
+            cmd = sei_bot.comando_claude("Analise o processo 23.18.000001744-2 (teste)")
+        self.assertIn("--add-dir", cmd)
+        self.assertEqual(cmd[cmd.index("--add-dir") + 1], str(sei_bot.BASE))
+        with U.usar("GEREST"):
+            self.assertNotIn("--add-dir", sei_bot.comando_claude("Analise o processo 23.18.000001744-2 (teste)"))
+
 
 if __name__ == "__main__":
     unittest.main()

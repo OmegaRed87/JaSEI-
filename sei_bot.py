@@ -1663,8 +1663,10 @@ def comando_claude(instrucao):
     USO_MODELO.nome = modelo or ""                 # para carimbar no analise.json quem fez a análise
     USO_MODELO.profunda = profunda                 # a profunda guarda os documentos que viu (registrar_profunda)
     web_ok = (["WebSearch"] + [f"WebFetch(domain:{d})" for d in DOMINIOS_WEB]) if web else []
+    # outra unidade roda na pasta dela; normas/, modelos/, siglas.md e aprendizados.md são atalhos para a BASE
+    pastas = [] if sei_unidades.ativa() == sei_unidades.PADRAO else ["--add-dir", str(BASE)]
     return ([achar_claude(), "-p", instrucao, "--permission-mode", "acceptEdits", "--output-format", "json",
-             "--tools", ",".join(permitidas)] + (["--allowedTools", ",".join(web_ok)] if web_ok else [])
+             "--tools", ",".join(permitidas)] + pastas + (["--allowedTools", ",".join(web_ok)] if web_ok else [])
             + ["--disallowedTools", ",".join(bloqueadas)] + CLAUDE_ENXUTO
             + (["--model", modelo] if modelo else []))
 
