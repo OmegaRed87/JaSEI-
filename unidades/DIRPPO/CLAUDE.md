@@ -137,7 +137,7 @@ Mesmo modelo da GEREST (o robô lê os mesmos campos), com `"unidade": "DIRPPO"`
   "provavel_resposta": "tipo de ato, destino e o conteúdo essencial, item por item em diligência",
   "fundamentacao": "dispositivos citados por extenso + trecho entre aspas + arquivo de origem",
   "competencia": "é da unidade? se não, para qual unidade e por quê (com artigo)",
-  "pendencias": ["itens a conferir ou providenciar"],
+  "pendencias": ["itens a conferir ou providenciar — só o que o servidor ou o interessado precisam fazer ou conferir; documento que você não leu (\"Ler o Despacho…\") NÃO é pendência: diga em \"confianca\""],
   "confianca": "alta | média | baixa — motivo",
   "atendimento_anteriores": [{"item": "conclusão 'a': unificar o valor global", "origem": "Parecer Jurídico nº 4734/2026 (SEI 11201582)", "situacao": "atendido | em parte | não atendido | não verificável", "onde": "Orçamento R07 (11729711)"}],
   "competencia_gerest": "sim | não | em parte",

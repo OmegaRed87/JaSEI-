@@ -1,0 +1,547 @@
+
+ESPECIFICAÇÕES DA CONTRATAÇÃO E DO OBJETO
+PROCESSO SEI 23.18.000001318-8
+CONCLUSÃO DAS OBRAS PRAÇA DOS ESPORTES E DA CULTURA (PEC):
+LOTE 01 - PEC NO RESIDENCIAL JARDINS DO CERRADO I
+LOTE 02 - PEC NO RESIDENCIAL BUENA VISTA IV
+
+Sumário
+
+ TOC \o "1-3" \h \z \u 1	Definição Do Objeto	 PAGEREF _Toc237354353 \h 3
+1.1	DA NATUREZA DA CONTRATAÇÃO	 PAGEREF _Toc237354354 \h 3
+1.2	LOCAL DA OBRA	 PAGEREF _Toc237354355 \h 3
+1.3	Fundamentação Da Contratação (justificativa)	 PAGEREF _Toc237354356 \h 3
+2	Descrição da Solução como um Todo	 PAGEREF _Toc237354357 \h 4
+3	Requisitos da Contratação	 PAGEREF _Toc237354358 \h 4
+3.1	DA APROVAÇÃO DO PROJETO BÁSICO (OU EXECUTIVO)	 PAGEREF _Toc237354359 \h 5
+3.2	VISTORIA	 PAGEREF _Toc237354360 \h 5
+3.3	QUALIFICAÇÃO TÉCNICA	 PAGEREF _Toc237354361 \h 6
+3.4	DA ATESTAÇÃO EXIGÍVEL (QUANTIDADE DE ATESTADOS ACEITOS)	 PAGEREF _Toc237354362 \h 8
+3.5	DEFINIÇÃO DAS PARCELAS DE MAIOR RELEVÂNCIA	 PAGEREF _Toc237354363 \h 9
+3.6	QUALIFICAÇÃO ECONÔMICO-FINANCEIRA	 PAGEREF _Toc237354364 \h 9
+3.7	DA GARANTIA CONTRATUAL	 PAGEREF _Toc237354365 \h 11
+3.8	DO IMPACTO AMBIENTAL	 PAGEREF _Toc237354366 \h 12
+3.9	quanto ao parcelamento	 PAGEREF _Toc237354367 \h 12
+4	Modelo de Execução do Objeto	 PAGEREF _Toc237354368 \h 13
+4.1	QUANTO À VIGÊNCIA CONTRATUAL	 PAGEREF _Toc237354369 \h 13
+4.2	QUANTO AO PRAZO PARA INÍCIO DAS OBRAS	 PAGEREF _Toc237354370 \h 14
+4.3	PRAZO DE EXECUÇÃO	 PAGEREF _Toc237354371 \h 14
+4.4	DA SUBCONTRATAÇÃO	 PAGEREF _Toc237354372 \h 14
+4.5	CONSÓRCIOS (ADMISSÃO OU VEDAÇÃO)	 PAGEREF _Toc237354373 \h 15
+4.6	REGIME DE EXECUÇÃO	 PAGEREF _Toc237354374 \h 15
+4.7	GARANTIA DO OBJETO	 PAGEREF _Toc237354375 \h 16
+4.8	CARACTERIZAÇÃO DO OBJETO	 PAGEREF _Toc237354376 \h 16
+4.9	MODALIDADE DA LICITAÇÃO	 PAGEREF _Toc237354377 \h 17
+4.10	CRITÉRIOS DE JULGAMENTO	 PAGEREF _Toc237354378 \h 18
+4.11	RECEBIMENTO PROVISÓRIO E DEFINITIVO	 PAGEREF _Toc237354379 \h 18
+4.12	DA ANÁLISE DE RISCOS	 PAGEREF _Toc237354380 \h 20
+5	MODELO DE GESTÃO DO CONTRATO	 PAGEREF _Toc237354381 \h 22
+5.1	ESTRUTURA DE GESTÃO	 PAGEREF _Toc237354382 \h 22
+5.2	CRITÉRIOS E PARÂMETROS DE AVALIAÇÃO E CONFORMIDADE	 PAGEREF _Toc237354383 \h 23
+5.3	PROTOCOLO DE COMUNICAÇÃO ENTRE CONTRATANTE E CONTRATADO	 PAGEREF _Toc237354384 \h 23
+5.4	MÉTODO DE AVALIAÇÃO DE CONFORMIDADE	 PAGEREF _Toc237354385 \h 23
+6	Critérios de Medição e de Pagamento	 PAGEREF _Toc237354386 \h 23
+6.1	DA MEDIÇÃO DE SERVIÇOS	 PAGEREF _Toc237354387 \h 24
+6.2	PRAZOS E CONDIÇÕES DE PAGAMENTO	 PAGEREF _Toc237354388 \h 24
+6.3	DO REAJUSTE	 PAGEREF _Toc237354389 \h 24
+7	Formas e Critérios de Seleção do Fornecedor	 PAGEREF _Toc237354390 \h 25
+8	Estimativas do Valor da Contratação	 PAGEREF _Toc237354391 \h 25
+9	Adequação Orçamentária	 PAGEREF _Toc237354392 \h 25
+10	Disposições Finais	 PAGEREF _Toc237354393 \h 26
+11	Relação dos Anexos	 PAGEREF _Toc237354394 \h 26
+
+
+Definição Do Objeto
+DA NATUREZA DA CONTRATAÇÃO
+Contratação de empresa especializada em serviços de engenharia para conclusão da construção das Praças dos Esportes e da Cultura (PEC): Lote 01 - PEC no Residencial Jardins do Cerrado I, e Lote 02 - PEC no Residencial Buena Vista IV, cidade de Goiânia/GO, para atender a Secretaria Municipal de Esporte e Lazer, conforme especificações constantes neste documento e seus anexos.
+
+LOCAL DA OBRA
+	As obras se encontram localizadas nos seguintes endereços: 
+OBRA
+ | LOCAL
+ | Lote 01 - PEC no Residencial Jardins do Cerrado I 
+ | Rua da Liberdade com Ruas Angra dos Reis, Alegria dos Jardins e Alamandas, APM 05, Residencial Jardins do Cerrado I, Goiânia/GO
+ | Lote 02 - PEC no Residencial Buena Vista IV
+ | Rua Balduíno Tacinto Freitas, com a Ruas Nanuque, Ipatinga e Juliano Rivas Moraes, APM 27, Setor Residencial Buena Vista IV, Goiânia/GO
+ | 
+FUNDAMENTAÇÃO DA CONTRATAÇÃO (JUSTIFICATIVA)
+Conforme justificativas pormenorizadas no Estudo Técnico preliminar, as obras nos atuais estados que se encontram, não atendem as funções sociais as quais foram projetadas. A conclusão destas obras tem por finalidade promover a prática da atividade física e esportes, incentivando um estilo de vida saudável e ativo para os membros da coletividade. Além disso, busca-se fomentar a cultura e as artes, valorizando os costumes locais e oferecendo oportunidade de aprendizado e entretenimento para a comunidade. O objetivo também é estimular a integração social, reduzir a violência e melhorar a qualidade de vida da população.
+Ainda, as áreas periféricas da cidade apresentam um grande déficit nas infraestruturas e equipamentos públicos para atendimento das necessidades básicas dessas comunidades. As atividades esportivas e de lazer que se desenvolvem atualmente em logradouros públicos, são entendidas na perspectiva do estabelecimento de políticas que visem à democratização e ampliação dos programas sociais, através do acesso aos bens esportivos, sociais, culturais, saúde, de educação, trabalho e renda. Isso implica dizer que o espaço de esporte e de lazer integrado aos demais, é o espaço urbano. Assim, a ampliação da utilização destes espaços, visa uma maior e melhor qualidade de atendimento, gerando trocas de experiências e o desenvolvimento da cidadania, em como, a inclusão social. As praças PEC atenderão essa perspectiva de ampliação de bens públicos para atendimento das comunidades mais carentes através de tais políticas públicas de inclusão social.
+Ademais, conforme explanado no Estudo Técnico Preliminar, a licitação objetivando contratação e empresa para conclusão das obras é a alternativa mais apropriada, considerando que essa SEINFRA não possui mão de obra qualificada e materiais disponíveis para execução dos serviços faltantes e ainda que regimentalmente compete à SEINFRA apenas realizar as obras de manutenção dos edifícios públicos municipais nas áreas de: pintura, telhado, pisos e revestimentos, alvenaria em geral e serviços em suas instalações elétricas e hidráulicas. 
+
+DESCRIÇÃO DA SOLUÇÃO COMO UM TODO
+Conforme justificativa da contratação apresentada, a execução dos serviços de na conclusão da construção da praça dos esportes e da cultura - PEC no Residencial Jardim do Cerrado I (Lote I) e da praça dos esportes e da cultura - PEC no Residencial Buena Vista IV (lote II) visa proporcionar à população bem estar e qualidade devida. 
+Com relação a operação dos espaços informamos essa ser uma responsabilidade de outras pastas integrantes desta prefeitura, competindo à SEINFRA apenas a realização das obras, e em momento oportuno, sua manutenção caso seja necessário.
+
+REQUISITOS DA CONTRATAÇÃO
+DA APROVAÇÃO DO PROJETO BÁSICO (OU EXECUTIVO)
+Os Projetos Executivos encontram-se aprovados no âmbito da Administração Municipal.
+
+VISTORIA
+		A participação na licitação deve pressupor o pleno conhecimento de todas as condições para execução do objeto delineadas nos documentos técnicos que integram o Projeto Executivo, podendo o interessado, caso entenda necessário, solicitar realização de vistoria nas condições abaixo:
+O prazo para vistoria iniciar-se-á no dia útil seguinte ao da publicação do Edital, estendendo-se até o dia útil anterior à data prevista para abertura dos trabalhos da licitação;
+O agendamento da visita será realizado pelo e-mail redefísicagoiania2022@gmail.com da Gerência de Acompanhamento e Manutenção da Rede Física/SME e ocorrerá de segunda a sexta-feira (exceto feriados), das 8:30 horas às 16:30 horas, o agendamento não permitirá a visita de mais de um licitante simultaneamente;
+O edital de licitação estabelecerá possibilidade de substituição da vistoria por declaração formal assinada pelo responsável técnico do licitante acerca do conhecimento pleno das condições e peculiaridades da contratação;
+Para a vistoria o licitante, ou o seu representante legal, deverá estar devidamente identificado, apresentando documento de identidade civil e documento expedido pela empresa comprovando sua habilitação para o ato.
+A não realização de vistoria não poderá ser alegada como fundamento para o inadimplemento total ou parcial de obrigações previstas em quaisquer documentos integrantes do instrumento convocatório.
+
+QUALIFICAÇÃO TÉCNICA
+		A licitante deverá atender aos seguintes requisitos de qualificação técnica:
+Certidão de Registro atualizada da empresa licitante no Conselho Regional de Engenharia e Agronomia – CREA e/ou Conselho Regional de Arquitetura - CAU, com jurisdição sobre o domicílio da sede da licitante.
+Atestado de Capacitação Técnico-Profissional, cuja comprovação se fará através do fato da licitante possuir em seu quadro permanente, na data de abertura desta licitação, responsável(is) técnico(s), detentor(es) de atestado(s), emitido(s) por pessoa(s) jurídica(s) de direito público ou privado, acompanhados da(s) Certidão(ões) de Acervo Técnico - CAT, registrado(s)/emitido(s) que comprove(m) já haver(em) o(s) profissional(is), executado obras e serviços de engenharia, compatíveis em características com o objeto da presente licitação, envolvendo as parcelas de maior relevância ou valor significativo do objeto da licitação, conforme discriminados abaixo:
+LOTE 01 - PEC no Residencial Jardins do Cerrado I
+ | DESCRIÇÃO
+ | UNIDADE
+ | PINTURA - PINTURA ESMALTE SOBRE SUPERFÍCIES METÁLICAS1
+ | M2
+ | INSTALAÇÕES ELÉTRICAS - CABO DE COBRE FLEXÍVEL2 
+ | M
+ | SPDA / SUBESTAÇÃO - CORDOALHA DE COBRE2
+ | M
+ | EQUADRIAS - JANELA E PORTA DE ALUMÍNIO1
+ | M2
+ | 			1 Metro quadrado - área
+			2 Metro - comprimento 
+	
+
+LOTE 02 - PEC no Residencial Buena Vista IV
+ | DESCRIÇÃO
+ | UNIDADE
+ | PINTURA - PINTURA ESMALTE SOBRE SUPERFÍCIES METÁLICAS1
+ | M2
+ | INSTALAÇÕES ELÉTRICAS - CABO DE COBRE FLEXÍVEL2 
+ | M
+ | SPDA / SUBESTAÇÃO - CORDOALHA DE COBRE2
+ | M
+ | EQUADRIAS - JANELA E PORTA DE ALUMÍNIO1
+ | M2
+ | 			1 Metro quadrado - área
+			2 Metro - comprimento
+			
+
+	
+
+		A comprovação de que integra o quadro da licitante será feita mediante a apresentação dos seguintes documentos:
+Proprietário, sócio-administrador ou dirigente da empresa proponente: ato constitutivo, estatuto ou contrato social em vigor, devidamente registrado, em se tratando de sociedades comerciais e, no caso de sociedades por ações, acompanhado de documento de eleição de seus administradores, ou ainda, no caso de empresa individual, o registro comercial, ou sendo sociedades civis, inscrição do ato constitutivo acompanhada de prova de diretoria em exercício;
+Empregado permanente da empresa: contrato de trabalho por tempo indeterminado ou qualquer documento comprobatório de vínculo empregatício previsto na legislação pertinente;
+Responsável técnico: prova de registro como responsável técnico da empresa licitante no CREA ou CAU;
+Profissional contratado: contrato de prestação de serviços, celebrado de acordo com a legislação civil comum;
+Declaração de contratação futura do profissional detentor do(s) atestados(s) apresentado(s), acompanhada da anuência deste.
+		O profissional constante das Certidão(ões) de Acervo Técnico – CAT, detentor do acervo técnico perante o conselho de fiscalização profissional competente, será obrigatoriamente o responsável técnico pelos serviços objeto da licitação, admitindo-se eventual substituição futura por profissional de experiência equivalente ou superior, desde que aprovada pelo Administração.
+		Quando se tratar de dirigente ou sócio da empresa licitante tal comprovação será feita através do ato constitutivo da mesma e certidão atualizada de registro no CREA ou CAU dessa região.
+Atestado de Capacidade Técnico-Operacional, cuja comprovação se fará através de atestado(s) de capacidade técnica, emitido(s) por pessoa jurídica(s) de direito público ou privado, que comprove(m) haver a pessoa jurídica executado obras e serviços de engenharia, compatíveis em quantidades e características com o objeto da licitação, envolvendo as parcelas de maior relevância e valor significativo conforme discriminado abaixo:
+
+LOTE 01 - PEC no Residencial Jardins do Cerrado I
+ | DESCRIÇÃO
+ | UNIDADE
+ | 100%
+ | 50%
+ | PINTURA - PINTURA ESMALTE SOBRE SUPERFÍCIES METÁLICAS1
+ | M2
+ | 3.485,00
+ | 1.742,00
+ | INSTALAÇÕES ELÉTRICAS - CABO DE COBRE FLEXÍVEL2 
+ | M
+ | 15.359,00
+ | 7.679,00
+ | SPDA / SUBESTAÇÃO - CORDOALHA DE COBRE2
+ | M
+ | 796,00
+ | 398,00
+ | EQUADRIAS - JANELA E PORTA DE ALUMÍNIO1
+ | M2
+ | 151,00
+ | 75,00
+ | 	1 Metro quadrado - área
+	2 Metro - comprimento
+
+
+
+	
+LOTE 02 - PEC no Residencial Buena Vista IV
+ | DESCRIÇÃO
+ | UNIDADE
+ | 100%
+ | 50%
+ | PINTURA - PINTURA ESMALTE SOBRE SUPERFÍCIES METÁLICAS1
+ | M2
+ | 3.488,00
+ | 1.744,00
+ | INSTALAÇÕES ELÉTRICAS - CABO DE COBRE FLEXÍVEL2 
+ | M
+ | 15.321,00
+ | 7.660,00
+ | SPDA / SUBESTAÇÃO - CORDOALHA DE COBRE2
+ | M
+ | 796,00
+ | 398,00
+ | EQUADRIAS - JANELA E PORTA DE ALUMÍNIO1
+ | M2
+ | 151,00
+ | 75,00
+ | 	1 Metro quadrado - área
+	2 Metro - comprimento
+	
+
+
+
+DA ATESTAÇÃO EXIGÍVEL (QUANTIDADE DE ATESTADOS ACEITOS)
+No processo licitatório para comprovação da capacidade técnica-operacional será admitido o somatório de atestados, conforme Acórdão nº 1231/2012 TCU Plenário “...o Tribunal tem determinado que “a comprovação de capacidade técnica seja feita mediante o somatório de atestados, sempre que não houver motivo para justificar a exigência de atestado único...”.
+A exigência de apresentação de atestado com vistas à participação no processo licitatório tem a finalidade de proporcionar à Administração a segurança de que as proponentes tenham comprovado qualificação mínima da execução de obras e/ou serviços de engenharia compatíveis com o objeto do certame, assegurando-se que futura contratada estejam efetivamente aptas a bem executar as obras e serviços almejados pelo poder público. 
+A quantidade solicitada em atestado representa aproximadamente 50% do total dos serviços mais relevantes tecnicamente e/ou financeiramente, conforme os limites previstos no Acórdão n° 3663/2016 - TCU e artigo 67ª Inciso 2º da Lei Federal nº 14.133/2021.
+Os parâmetros fixados na tabela acima são adequados, necessários, suficientes e pertinentes ao objeto licitado, e foram restringidos ao mínimo necessário, evitando-se a ocorrência de restrição ao caráter competitivo, em consonância com o estabelecido no artigo 37, inciso XXI, da Constituição Federal.
+
+DEFINIÇÃO DAS PARCELAS DE MAIOR RELEVÂNCIA
+A escolha do serviço envolvido na comprovação de capacidade técnico operacional da licitante decorre de que a parcela eleita do serviço de “pintura esmalte alquídico estrutura metálica” possui relevância financeira, ou seja, atende ao requisito estabelecido pela Lei Federal nº 14.133/21, Art. 67, § 1º, abaixo descrevemos como este requisito está sendo observado:
+a) Quanto à relevância financeira: Após a obtenção da curva ABC de serviços detectou-se que os serviços abaixo representam os maiores percentuais com relação ao valor total orçado pela Administração:
+
+LOTE 01 - PEC no Residencial Jardins do Cerrado I
+ | DESCRIÇÃO
+ | % DO VALOR DA OBRA
+ | PINTURA - PINTURA ESMALTE SOBRE SUPERFÍCIES METÁLICAS
+ | 7,21%
+ | INSTALAÇÕES ELÉTRICAS - CABO DE COBRE FLEXÍVEL
+ | 9,66%
+ | SPDA / SUBESTAÇÃO - CORDOALHA DE COBRE
+ | 4,54%
+ | EQUADRIAS - JANELA E PORTA DE ALUMÍNIO
+ | 4,66%
+ | 
+
+LOTE 02 - PEC no Residencial Buena Vista IV
+ | DESCRIÇÃO
+ | % DO VALOR DA OBRA
+ | PINTURA - PINTURA ESMALTE SOBRE SUPERFÍCIES METÁLICAS
+ | 6,74%
+ | INSTALAÇÕES ELÉTRICAS - CABO DE COBRE FLEXÍVEL
+ | 8,87%
+ | SPDA / SUBESTAÇÃO - CORDOALHA DE COBRE
+ | 4,23%
+ | EQUADRIAS - JANELA E PORTA DE ALUMÍNIO
+ | 4,35%
+ | 
+Portanto, esses serviços representam valores significativos e estão dentro dos limites adotados no Artigo 67 Inciso 1º da Lei 14.133/2021 e pelo DNIT através da Portaria 108/2018.
+
+QUALIFICAÇÃO ECONÔMICO-FINANCEIRA
+Para a comprovação da qualificação econômico-financeira, a licitante deverá comprovar sua aptidão econômica de forma objetiva, conforme art. 69 da Lei Federal nº 14.133/2021 e o art. 37, inciso XXI, da Constituição Federal, por meio da apresentação da seguinte documentação: 
+a) Certidão negativa de feitos sobre falência expedida pelo distribuidor da sede do licitante, de acordo com o inciso II do art. 69 da Lei Federal nº 14.133/2021;
+b) Balanço Patrimonial, demonstrações de resultado de exercício e demais demonstrações contábeis dos 2 (dois) últimos exercícios sociais, de acordo com o inciso I do art. 69 da Lei Federal nº 14.133/2021, comprovando índices de Liquidez Geral (LG), Liquidez Corrente (LC) e Solvência Geral (SG) superiores a 1 (um), obtidos por meio da aplicação das seguintes fórmulas:
+Liquidez Geral 
+ | LG=Ativo Circulante + Realizável a Longo PrazoPassivo Circulante + Passivo Não Circulante
+ | Liquidez Corrente 
+ | LC=Ativo CirculantePassivo Circulante 
+ | Solvência Geral 
+ | SG=Ativo TotalPassivo Circulante + Passivo Não Circulante
+ | 
+Caso a empresa apresente resultado inferior ou igual a 1 (um) em qualquer dos índices, de Liquidez Geral (LG), Liquidez Corrente (LC) e Solvência Geral (SG), será exigido para fins de habilitação, capital ou patrimônio líquido, mínimo, igual ou superior a 5% (cinco por cento) do valor total estimado para a contratação, de acordo com o de § 4º do art. 69 da Lei Federal nº 14.133/2021.
+A comprovação do capital social será feita mediante a apresentação do Contrato Social em vigor, acompanhado de suas alterações subsequentes, Certidão Simplificada da Junta Comercial, Publicação Oficial ou Registro em Cartório de Títulos e Documentos, conforme o regime societário da licitante.
+A comprovação do patrimônio líquido será aferida por meio do Balanço Patrimonial apresentado na forma da lei.
+Os índices econômicos previstos na alínea “b” deverão, obrigatoriamente, ser superiores a 1 (um) nos 2 (dois) últimos exercícios sociais.
+Os documentos referidos acima limitar-se-ão ao último exercício no caso de a pessoa jurídica ter sido constituída há menos de 2 (dois) anos.
+Os documentos referidos nesse item deverão ser exigíveis com base no limite estabelecido pela Secretaria da Receita Federal do Brasil para a transmissão da Escrituração Contábil Digital (ECD) ao Sistema Público de Escrituração Digital (SPED).
+As empresas constituídas no exercício financeiro da licitação deverão atender a todas as exigências de habilitação previstas neste Edital, podendo a substituição dos demonstrativos contábeis pelo Balanço de Abertura.
+O atendimento dos índices econômicos previstos no Edital deverá ser atestado mediante declaração assinada por profissional habilitado da área contábil, de acordo com o § 1º do art. 69 da Lei Federal nº 14.133/2021.
+Atendendo ao art. 18, inciso IX, da Lei Federal nº 14.133/2021, no que tange às justificativas das exigências de qualificação econômico-financeira, apresenta-se:
+Certidão Negativa de Falência: A exigência ratifica a plena regularidade, a estabilidade e a higidez jurídica da empresa no mercado, afastando empresas em estado de insolvência.
+Balanço Patrimonial e Índices Contábeis: A exigência de apresentação do Balanço Patrimonial e das demais demonstrações contábeis dos 2 (dois) últimos exercícios sociais, bem como a fixação dos índices de Liquidez Geral (LG), Liquidez Corrente (LC) e Solvência Geral (SG) superiores a 1 (um), justifica-se pela necessidade da Administração Pública de se acautelar contra riscos de inadimplemento contratual. A análise retrospectiva de 2 (dois) anos permite avaliar a consistência e a estabilidade da saúde financeira da licitante a médio prazo, evitando a contratação de empresas em situação de insolvência iminente ou com oscilações patrimoniais severas que possam comprometer a continuidade dos serviços.
+Capital Social ou Patrimônio Líquido Mínimo: A exigência alternativa de comprovação de capital social ou patrimônio líquido mínimo equivalente a 5% (cinco por cento) do valor estimado da contratação — para as empresas que não atingirem os índices mínimos de liquidez — atende estritamente ao limite legal de até 10% permitido pelo § 4º do art. 69 da Lei nº 14.133/2021. O percentual de 5% mostra-se proporcional e adequado à complexidade do objeto, funcionando como uma garantia real de que a contratada dispõe de lastro financeiro suficiente para suportar os custos operacionais iniciais e eventuais fluxos de caixa negativos durante a execução contratual, sem causar prejuízos ao interesse público.
+
+DA GARANTIA CONTRATUAL
+A CONTRATANTE exigirá da CONTRATADA, até a data da assinatura do contrato, prestação de garantia, correspondente a 3% (três por cento) do valor do contrato conforme Art. 98, da Lei 14.133, que informa que “Nas contratações de obras, serviços e fornecimentos, a garantia poderá ser de até 5% (cinco por cento) do valor inicial do contrato”. 
+Fica facultado ao contratado optar por uma das seguintes modalidades segundo § 1º do Art. 96 da mesma lei:
+a)	Caução em dinheiro, ou em títulos da dívida pública;
+b)	Seguro-garantia;
+c)	Fiança Bancária;
+d)	Título de capitalização custeado por pagamento único, com resgate pelo valor total.
+Ademais, no Art. 59, § 5º, tem-se a definição de que deverá ser “exigida garantia adicional do licitante vencedor cuja proposta for inferior a 85% (oitenta e cinco por cento) do valor orçado pela Administração, equivalente à diferença entre este último e o valor da proposta, sem prejuízo das demais garantias exigíveis”.
+
+DO IMPACTO AMBIENTAL
+Os possíveis impactos ambientais decorrentes da presente contratação já foram objeto de análise tanto pela Agência Municipal do Meio Ambiente (AMMA), quanto pela Secretaria Municipal de Meio Ambiente (SEFIC), conforme as Licenças Ambientais anexadas ao processo.
+Em observância às condicionantes estabelecidas nas referidas licenças, a Contratada deverá cumprir integralmente as obrigações ambientais aplicáveis à execução do objeto, bem como as demais exigências estabelecidas pelo órgão ambiental competente. Durante a execução das obras, a Contratada deverá elaborar, apresentar e manter atualizado o Relatório de Gerenciamento de Resíduos (RGR), contendo a identificação dos resíduos gerados e suas respectivas destinações. O relatório deverá ser acompanhado das cópias dos CTRs – Controles de Transporte de Resíduos, destinadas à comprovação das informações apresentadas, bem como da respectiva Anotação de Responsabilidade Técnica (ART).
+
+QUANTO AO PARCELAMENTO
+De acordo com a Lei de Licitações 14133/2021, art. 47 a licitação deverá atender aos princípios do parcelamento quando for tecnicamente viável e economicamente vantajoso.
+Referente às obras de conclusão das Praças dos Esportes e da Cultura (PEC): PEC no Residencial Jardins do Cerrado I, e PEC no Residencial Buena Vista IV, informamos que estas se encontram parceladas em 2 (dois) lotes conforme a tabela abaixo:
+LOTE - BAIRRO
+ | LOCAL
+ | Lote 01
+ | PEC no Residencial Jardins do Cerrado I
+ | Lote 02
+ | PEC no Residencial Buena Vista IV
+ | 
+Referente a licitação em tela, do ponto de vista técnico, entendemos que o parcelamento da licitação:
+Do ponto de vista técnico, entendemos que a continuidade do parcelamento dentro de um mesmo lote não é tecnicamente viável e não amplia a competitividade, pois poderia causar desinteresse em participações na concorrência em função da dificuldade que as licitantes encontrariam para garantir o andamento simultâneo de serviços sequenciais e/ou complementares sendo realizados por diferentes empresas.
+No caso específico da licitação em tela entendemos que é mais interessante para o município que uma mesma empresa seja responsável pela execução de forma a garantir o prazo de entrega da obra e a qualidade dos serviços executados.
+
+MODELO DE EXECUÇÃO DO OBJETO
+O escopo é a contratação de empresa especializada em obras e serviços de engenharia para conclusão da construção das Praças dos Esportes e da Cultura (PEC): Lote 01 - PEC no Residencial Jardins do Cerrado I, e Lote 02 - PEC no Residencial Buena Vista IV, Goiânia/GO.
+
+QUANTO À VIGÊNCIA CONTRATUAL
+O contrato a ser firmado com o Município de Goiânia, através desta Secretaria Municipal de Infraestrutura, terá vigência de 360 (trezentos e sessenta) dias corridos, contados a partir da publicação do contrato no Portal Nacional de Contratações Públicas (PNCP), nos termos do disposto no CAPÍTULO V da Lei 14.133/2021, podendo ser prorrogado automaticamente quando seu objeto não for concluído no período firmado no contrato, nos termos do Artigo nº 111 da referida lei.  
+A divulgação no Portal Nacional de Contratações Públicas (PNCP) é condição indispensável para a eficácia do contrato e de seus aditamentos e deverá ocorrer nos prazos estabelecidos no Art. 94 da Lei 14133/2021, contados da data de sua assinatura. 
+LOTE - BAIRRO
+ | VIGÊNCIA CONTRATUAL
+
+ | Lote 01- PEC no Residencial Jardins do Cerrado I
+ | 360 dias
+ | Lote 02 - PEC no Residencial Buena Vista IV
+ | 360 dias
+ | 
+QUANTO AO PRAZO PARA INÍCIO DAS OBRAS
+Os serviços deverão ser iniciados em até 10 (dez) dias úteis após o recebimento da Ordem de Serviço pela contratada.
+
+PRAZO DE EXECUÇÃO
+O prazo de execução conforme o cronograma físico-financeiro integrante das planilhas orçamentárias:
+LOTE - BAIRRO
+ | PRAZO DE EXECUÇÃO
+
+ | Lote 01- PEC no Residencial Jardins do Cerrado I
+ | 180 dias
+ | Lote 02 - PEC no Residencial Buena Vista IV
+ | 180 dias
+ | 
+DA SUBCONTRATAÇÃO
+O contratado, na execução da obra, sem prejuízo das responsabilidades contratuais e legais, poderá subcontratar partes desta desde que o percentual máximo do objeto a ser subcontratado não exceda a 30% (trinta por cento) do total licitado, nos termos do art.122 da Lei Federal nº 14.133/2021.
+Caso durante a execução das obras haja a necessidade de subcontratação, caberá a contratada justificar perante a Administração com vistas à análise da pretensão.
+É vedada a subcontratação das parcelas de maior relevância técnica ou de maior valor significativo do objeto descritas no item 3.3 da Especificação da Contratação e do Objeto, a subcontratação deve se restringir às parcelas tecnicamente complementares conforme IN SEMAD 004/2022, art.6º, § 2º. Portanto, poderão serem subcontratados todos os demais serviços não descritos no item 3.3 deste documento, desde que devidamente justificado.
+Ainda, no caso de haver subcontratação de parcela da obra, deverá ser exigida da subcontratada a comprovação de sua capacidade técnica, comprovação esta que deverá obedecer aos mesmos critérios utilizados no item 3.3 dessa ECO para os requisitos de qualificação técnica, a saber, a empresa subcontratada deverá apresentar Certidão de Registro atualizada da empresa no Conselho Regional de Engenharia e Agronomia – CREA e/ou Conselho Regional de Arquitetura - CAU, Atestado de Capacitação Técnico-Profissional acompanhados da(s) Certidão(ões) de Acervo Técnico - CAT e Atestado de Capacidade Técnico-Operacional de aproximadamente 50% do total dos serviços subcontratados.
+
+CONSÓRCIOS (ADMISSÃO OU VEDAÇÃO)
+Em consonância com a orientação contida no Acórdão nº 2.831, Plenário - TCU, tem-se que a participação de consórcio é recomendada quando o objeto for considerado de alta complexidade ou vulto, porém, tal opção não se faz obrigatória, devendo “ser consideradas as circunstâncias concretas que indiquem se o objeto apresenta vulto ou complexidade que torne restrito o universo de possíveis licitantes. Somente nessa hipótese, fica o administrador obrigado a autorizar a participação de consórcio de empresas no certame, com o intuito precípuo de ampliar a competitividade e proporcionar a obtenção da proposta mais vantajosa”. 
+Considerando que não se trata de obra de grande vulto ou de complexidade restritiva, não se justifica a contratação de empresas em consórcio.
+
+REGIME DE EXECUÇÃO
+O contrato para execução das obras objeto desta licitação será estabelecido entre a SEINFRA e a licitante vencedora, após a adjudicação do objeto, fixando-se o “regime de empreitada por preço unitário”. 
+Pelo fato de que a obra em questão está parcialmente construída, e ainda que pela dificuldade de aferição de todos os serviços a serem aproveitados, principalmente na infraestrutura de instalações elétricas e hidráulicas, não é possível mensurar, com exatidão, todos os serviços e quantitativos realmente necessários para a conclusão da obra. 
+Outro motivo que causa incertezas é o fator tempo, uma vez que os serviços executados sofrem deterioração e/ou vandalismos entre a data do levantamento até a emissão da ordem de serviço, motivos que provocam mais incertezas nos serviços e quantitativos que serão necessários no momento da execução da obra. 
+Ante todo o exposto e consoante  com as orientações contidas no Acórdão 1977/2013 TCU Plenário no processo TC 044.312/2012-1, “...nesses empreendimentos eivados de imprecisão congênita, é preferível a utilização de empreitadas por preço unitário, pelas características próprias do sistema de medição...” e ainda “... a empreitada por preço unitário deve ser preferida nos casos em que os objetos, por sua natureza, possuam uma imprecisão inerente de quantitativos em seus itens orçamentários, como são os casos de reformas de edificação, obras com grandes movimentações de terra e interferências, obras de manutenção rodoviária, dentre outras...”.  temos que empreitada por preço unitário é o regime mais indicado ao caso em tela. 
+Ademais, no regime de empreitada por preço unitário existe ainda a vantagem ao município o fato de ser medido somente os serviços efetivamente executados.
+
+GARANTIA DO OBJETO
+O contratado será obrigado, durante o período de 5 (cinco) anos, a reparar, corrigir, remover, reconstruir ou substituir, no prazo estipulado pela contratante após comunicado, às suas expensas, no total ou em parte, o objeto do contrato em que se verificarem vícios, defeitos ou incorreções resultantes da execução ou de materiais empregados, nos termos do artigo 618 do Código Civil.
+
+CARACTERIZAÇÃO DO OBJETO
+A Lei nº 14.133/21, traz em seus termos no Art. 6, o seguinte:
+XII - obra: toda atividade estabelecida, por força de lei, como privativa das profissões de arquiteto e engenheiro que implica intervenção no meio ambiente por meio de um conjunto harmônico de ações que, agregadas, formam um todo que inova o espaço físico da natureza ou acarreta alteração substancial das características originais de bem imóvel;
+Para caracterização de Obra Comum ou Especial de Engenharia lançamos mão das orientações do Instituto Brasileiro de Auditoria de Obras Públicas – IBRAOP que traz em sua Orientação Técnica nº 002/2009:
+“Obra Comum: Obra de baixa complexidade técnica e menor risco de execução, cujas características de desempenho e qualidade são objetivamente padronizáveis por meio de especificações usuais, por utilizar métodos construtivos e materiais amplamente disponíveis no mercado local.”
+Considerando o objeto pretendido, que consistente em conclusão das obras, verifica-se que a contratação envolve a execução de etapas construtivas ainda não iniciadas ou finalizadas, bem como a complementação de elementos físicos essenciais à funcionalidade, segurança e operação da edificação.
+A retomada da obra não se limita à realização de serviços de manutenção, conservação ou reparos pontuais, mas abrange a execução de novos serviços construtivos, incluindo, entre outros, acabamentos finais, instalações prediais, complementação de infraestrutura e adequações decorrentes do período de paralisação.
+Considerando que esses serviços se tratam de técnicas construtivas padronizadas, usuais e amplamente difundidas no mercado da construção civil, com técnicas conhecidas, consolidadas e de domínio público, e ainda que o escopo foi definido de forma objetiva, por meio dos projetos apresentados bem como dos memoriais descritivos, especificações técnicas, planilhas orçamentárias e cronograma físico-financeiro, não havendo complexidade técnica relevante, inovação tecnológica ou soluções singulares que demandem elevado grau de criatividade técnica por parte do contratado, podemos concluir que o objeto a ser contratado se refere à Obra Comum de Engenharia. 
+
+MODALIDADE DA LICITAÇÃO 
+Dentre as possibilidades elencadas no artigo 28 da Lei nº 14.133/21 a que melhor se adequa a obra em questão é a “Modalidade Concorrência”, que por definição pode ser utilizada na contratação de obras de engenharia:
+“XXXVIII - concorrência: modalidade de licitação para contratação de bens e serviços especiais e de obras e serviços comuns e especiais de engenharia.”
+Ou seja, para obras de engenharia é utilizada a “Modalidade Concorrência”. 
+
+CRITÉRIOS DE JULGAMENTO
+O critério de julgamento definido é o de “Maior Desconto” conforme artigo 33, inciso II, da Lei nº 14.133/21. Isso em consonância com o estabelecido no Art. 34 da mesma lei, que define que este critério seja utilizado desde que atendidos os parâmetros mínimos de qualidade definidos em Edital, para um menor dispêndio para a Administração Pública, atendendo ao princípio da economicidade.
+Ainda de acordo com o § 2º do artigo 34 da referida lei “O julgamento por maior desconto terá como referência o preço global fixado no edital de licitação, e o desconto será estendido aos eventuais termos aditivos”.
+De acordo com o documento Licitações e Contratos: Orientações e Jurisprudência do TCU, a utilização do maior desconto corresponde ao uso do fator “κ” ou “kappa”, que representa um percentual de desconto linear aplicado sobre todos os serviços do orçamento base da licitação e sobre os novos serviços eventualmente incluídos por aditivo. O vencedor será o licitante que ofertar o maior desconto linear sobre a planilha do orçamento base da licitação. Não há liberdade para a licitante cotar descontos diferenciados para os preços unitários dos diversos serviços da planilha contratual.
+A principal vantagem do critério de julgamento pelo maior desconto é que ele evita o “jogo de planilha” e o “jogo de cronograma”. Além disso, proporciona celeridade ao processamento da licitação, pois torna mais simples as análises de exequibilidade e economicidade das propostas.
+
+RECEBIMENTO PROVISÓRIO E DEFINITIVO
+De acordo com a Instrução Normativa IN SEMAD nº 04/2022, Seção V, Art. 18 o objeto do contrato será recebido:
+a) provisoriamente, pelo responsável por seu acompanhamento e fiscalização, ou comissão nomeada pela autoridade competente, mediante termo detalhado, quando verificado o cumprimento das exigências de caráter técnico;
+b) definitivamente, por comissão designada pela autoridade competente, mediante termo detalhado que comprove o atendimento das exigências contratuais.
+O responsável pelo recebimento provisório é proibido de receber definitivamente o ou participar de comissão designada para o recebimento definitivo do objeto contratado. 
+O objeto do contrato poderá ser rejeitado, no todo ou em parte, quando estiver em desacordo com o contrato.
+O recebimento provisório ou definitivo não excluirá a responsabilidade civil pela solidez e pela segurança da obra ou serviço nem a responsabilidade ético-profissional pela perfeita execução do contrato, nos limites estabelecidos pela lei ou pelo contrato.
+Salvo disposição em contrário constante do edital ou de ato normativo, os ensaios, os testes e as demais provas para aferição da boa execução do objeto do contrato, exigidos por normas técnicas oficiais, correrão por conta do contratado.
+Em se tratando de projeto de obra, o recebimento definitivo pela Administração não eximirá o projetista ou o consultor da responsabilidade objetiva por todos os danos causados por falha de projeto.
+Em se tratando de obra, o recebimento definitivo pela Administração não eximirá o contratado, pelo prazo mínimo de 5 (cinco) anos, admitida a previsão de prazo de garantia superior no edital e no contrato, da responsabilidade objetiva pela solidez e pela segurança dos materiais e dos serviços executados e pela funcionalidade da construção, da reforma, da recuperação ou da ampliação do bem imóvel, e, em caso de vício, defeito ou incorreção identificados, o contratado ficará responsável pela reparação, pela correção, pela reconstrução ou pela substituição necessárias.
+O recebimento provisório será emitido pela contratante no prazo de 30 dias a partir da solicitação do contratado. 
+O recebimento definitivo será emitido em até 90 dias por comissão a ser designada pela contratante, contados do recebimento provisório após verificação da qualidade e quantidade dos serviços e consequente aceitação.
+
+DA ANÁLISE DE RISCOS
+A presente análise de riscos foi elaborada em atendimento ao art. 18, inciso X, da Lei nº 14.133/2021, objetivando identificar os principais eventos que possam comprometer o sucesso da licitação e a adequada execução contratual referente à contratação de empresa especializada para a conclusão da construção das Praças dos Esportes e da Cultura (PEC): Lote 01 - PEC no Residencial Jardins do Cerrado I, e Lote 02 - PEC no Residencial Buena Vista IV.
+Considerando tratar-se de obras em edificação existente em ambiente urbano consolidado, foram identificados os principais riscos técnicos, operacionais, administrativos e mercadológicos relacionados à contratação:
+
+Nº
+ | Risco Identificado
+ | Possível Impacto na Licitação/Contrato
+ | Medidas Mitigadoras
+ | 1
+ | Existência de patologias ocultas na edificação (estrutura, instalações elétricas, hidráulicas e revestimentos)
+ | Necessidade de serviços adicionais, paralisações, retrabalho e aumento de custos
+ | Vistorias técnicas preliminares, inspeções detalhadas e previsão de procedimentos para tratamento de ocorrências identificadas durante a execução
+ | 2
+ | Interferência da circulação e utilização das áreas das praças durante a execução da obra
+ | Redução da produtividade, restrições de acesso, interferência na execução dos serviços, riscos à segurança de usuários e moradores do entorno e possíveis atrasos no cronograma
+ | Planejamento da execução por etapas; isolamento e sinalização das áreas em intervenção; controle de acesso aos locais de obra; adoção de medidas para garantir a segurança de usuários e terceiros; e compatibilização do cronograma de execução com as condições de uso e circulação existentes no entorno das praças.
+ | 3
+ | Incompatibilidade entre Projeto Executivo e condições reais da edificação
+ | Necessidade de adequações técnicas, revisões executivas e reprogramação dos serviços
+ | Compatibilização contínua entre levantamentos de campo e soluções projetadas antes e durante a execução
+ | 4
+ | 
+Variação significativa dos preços de mercado
+ | 
+ | Desequilíbrio econômico-financeiro e dificuldades de execução contratual
+ | Utilização de orçamento atualizado, previsão de reajustamento contratual e acompanhamento dos índices setoriais
+ | 5
+ | Atrasos na obtenção de licenças, autorizações ou liberações internas
+ | Retardamento do cronograma e impossibilidade de execução de determinadas etapas
+ | Planejamento prévio das tratativas administrativas e acompanhamento contínuo das providências necessárias
+ | 6
+ | Interferência em instalações existentes não cadastradas
+ | Interrupção de serviços, retrabalho e necessidade de adequações executivas
+ | Levantamento cadastral detalhado das instalações e inspeções técnicas antes do início da obra
+ | 7
+ | Baixa competitividade no procedimento licitatório
+ | Restrição da disputa, redução da economicidade e risco de fracasso da licitação
+ | Definição de exigências proporcionais ao objeto e observância da jurisprudência dos Tribunais de Contas
+ | 8
+ | Desempenho insuficiente da empresa contratada
+ | Atrasos, baixa qualidade dos serviços ou eventual paralisação contratual
+ | Exigência de qualificação técnica compatível, fiscalização efetiva e controle físico-financeiro contínuo
+ | 9
+ | Ocorrência de acidentes de trabalho ou com usuários da edificação
+ | Paralisações, responsabilização contratual e prejuízos à Administração
+ | Exigência de cumprimento das normas de segurança do trabalho, isolamento das áreas de intervenção e fiscalização permanente
+ | 10
+ | Necessidade de adequações às normas de acessibilidade, segurança contra incêndio e demais exigências legais
+ | Alterações de escopo, custos adicionais e prorrogação de prazo
+ | Verificação prévia da conformidade da edificação e compatibilização dos projetos com a legislação vigente
+ | 
+A análise realizada demonstra que os riscos identificados são compatíveis com obras de conclusão e intervenção em espaços públicos existentes, inseridos em ambiente urbano consolidado, sendo considerados administráveis mediante adequado planejamento, compatibilização das soluções técnicas com as condições existentes, fiscalização efetiva e observância das disposições da Lei nº 14.133/2021.
+Conclui-se, portanto, pela viabilidade técnica da contratação, desde que observadas as medidas preventivas e mitigadoras descritas nesta análise, de forma a assegurar a competitividade da licitação, a adequada execução contratual, a qualidade dos serviços prestados e o atendimento ao interesse público.
+
+MODELO DE GESTÃO DO CONTRATO
+O contrato será acompanhado pelo Gestor e Fiscal do Contrato, ou seus respectivos substitutos, formalmente designados nos termos do Capítulo II do Decreto nº 963, de 14 de março de 2022 dessa prefeitura, responsáveis pela fiscalização, acompanhamento e verificação da perfeita execução contratual, em todas as fases até a finalização do contrato. 
+Bem como deverá ser obedecida a Instrução Normativa 004/2022 SEMAD, que dispõe quanto ao Modelo de Gestão de Contratos nesse município. 
+
+ESTRUTURA DE GESTÃO
+Conforme Capítulo II do Decreto nº 963, de 14 de março de 2022 dessa Prefeitura: 
+Gestor do Contrato: servidor/empregado público designado, responsável por acompanhar a execução, aprovar medições e autorizar pagamentos, e demais obrigações estabelecidas do Art. 13 do referido decreto;
+
+Fiscal do Contrato: profissional habilitado (engenheiro civil) que supervisiona diariamente os serviços, verifica qualidade e conformidade técnica, e demais obrigações estabelecidas dos Artigos 14 e 15 do referido decreto. 
+
+
+CRITÉRIOS E PARÂMETROS DE AVALIAÇÃO E CONFORMIDADE
+A avaliação da execução será baseada em:
+Conformidade técnica: aderência ao projeto executivo e às normas técnicas (ABNT, Código de Trânsito, normas ambientais);
+Qualidade dos materiais e serviços: resultados de ensaios laboratoriais, medições de compactação, resistência do pavimento e eficiência da drenagem;
+Cumprimento de prazos: comparação entre o avanço físico e o cronograma aprovado;
+Segurança e meio ambiente: cumprimento de normas de segurança do trabalho e mitigação de impactos ambientais;
+Documentação e registros: manutenção do diário de obra atualizado, relatórios técnicos e planilhas de controle físico-financeiro. 
+
+PROTOCOLO DE COMUNICAÇÃO ENTRE CONTRATANTE E CONTRATADO
+Todas as comunicações formais serão realizadas via ordens de serviço, ofícios, relatórios, atas de reunião ou outro meio a ser definido pelo Fiscal do Contrato, nos termos do inciso II do Art. 15 do referido decreto. 
+
+MÉTODO DE AVALIAÇÃO DE CONFORMIDADE
+Fiscalização contínua: o Fiscal do Contrato realizará inspeções rotineiras para verificar execução, qualidade e segurança;
+Medições periódicas: conferência mensal dos quantitativos executados, comparando com o cronograma físico-financeiro;
+Relatórios consolidados: análise e síntese mensal do progresso físico, financeiro e técnico, indicando não conformidades e ações corretivas;
+Aceitação de etapas: cada fase da obra só será considerada concluída após aprovação formal da fiscalização, garantindo que os resultados previstos sejam alcançados. 
+
+
+CRITÉRIOS DE MEDIÇÃO E DE PAGAMENTO
+DA MEDIÇÃO DE SERVIÇOS
+Os serviços serão medidos mensalmente, obedecendo ao regime de execução adotado. Os preços unitários serão os constantes da planilha contratual.
+Quanto a medição da Administração Local o Acórdão 2622/2014 Plenário TCU determina “estabelecer nos editais de licitação, critério objetivo de medição para a administração local, estipulando pagamentos proporcionais à execução financeira da obra, abstendo-se de utilizar critério de pagamento para esse item como um valor mensal fixo, evitando-se, assim, desembolsos indevidos de administração local em virtude de atrasos ou de prorrogações injustificadas do prazo de execução contratual, com fundamento no art. 37, inciso XXI, da Constituição Federal...”.
+Ou seja, o item Administração Local deverá ter sua medição vinculada ao desenvolvimento da obra, constituindo-se em um valor proporcional. Nos casos de atraso na execução da obra por culpa da contratada, não haverá o acréscimo deste item cabendo a contratada arcar com os custos decorrentes.
+
+PRAZOS E CONDIÇÕES DE PAGAMENTO
+A nota fiscal deverá ser emitida a partir do 1° dia do mês subsequente ao mês de referência da prestação do serviço, após prévia aprovação dos serviços pelo fiscal do contrato. 
+Recebida a Nota Fiscal ou documento de cobrança equivalente, correrá o prazo de 10 (dez) dias úteis para fins de liquidação, prorrogáveis por igual período.
+O prazo para pagamento será em até 30 dias após a emissão da Nota Fiscal, observadas as disposições previstas na IN 04/2022 -SEMAD”.
+
+DO REAJUSTE
+A periodicidade mínima de reajuste ou revisão dos valores das parcelas do cronograma físico financeiro da proposta será de 01 (um) ano, contado a partir da data-base vinculada à data do orçamento estimado, de acordo com o Art. 92 § 3º da Lei 14.133/2021 e Decreto Municipal n.º 5.201 de 22 de novembro de 2023. 
+Após o prazo previsto no item acima, as parcelas remanescentes serão reajustadas segundo a variação do Índice Nacional de Custo da Construção - INCC, mantido pela Fundação Getúlio Vargas – FGV, acumulado em 12 (doze) meses.
+              Os preços unitários serão calculados através da seguinte fórmula:
+
+R = VR . ( ( Ii – lo ) / Io )
+Onde: 
+R = Valor do reajuste procurado;
+VR = Valor da parcela, a preços iniciais a ser reajustado.
+lo = Índice correspondente à data-base do orçamento estimado;
+li = Índice referente ao mês que completa a periodicidade de 1 ano (12 meses) em relação à da data-base do orçamento estimado.
+
+FORMAS E CRITÉRIOS DE SELEÇÃO DO FORNECEDOR
+Na forma estabelecida nos subitens 3.3 a 3.5.
+
+ESTIMATIVAS DO VALOR DA CONTRATAÇÃO
+Conforme planilha estimativa do valor da contração (orçamento detalhado - Planilha Orçamentária, constante nos autos).
+
+ADEQUAÇÃO ORÇAMENTÁRIA
+Será fornecida pela Diretoria Administrativa.
+
+DISPOSIÇÕES FINAIS
+Os documentos que constituem os elementos necessários e suficientes à execução do objeto tais como projetos, memoriais descritivos, planilhas orçamentárias e cronograma físico-financeiro encontram-se dispostos em anexos.
+De acordo com o Acórdão nº 2861/2018 TCU Plenário a proposta de preços das licitantes deverá ser formulada de forma que só haja um preço unitário para cada insumo nas composições unitárias. Caso haja divergência de valores de insumos, no momento da celebração de aditivos, repactuação ou reequilíbrio econômico financeiro do contrato será considerado para os cálculos o insumo de menor valor.  
+Quanto a manutenção do desconto obtido na licitação, de acordo com o Artigo 14 do Decreto nº 7.983/2013 do Governo Federal e com o Artigo 128 da Lei 14.133/2021 “Nas contratações de obras e serviços de engenharia, a diferença percentual entre o valor global do contrato e o preço global de referência não poderá ser reduzida em favor do contratado em decorrência de aditamentos que modifiquem a planilha orçamentária”. 
+Em casos de celebração de aditivos, de acordo com o parágrafo 9.3.2.6 Acórdão nº 2440/2014 TCU Plenário deve-se “estabelecer, nos editais de licitação, que, na hipótese de celebração de aditivos contratuais para a inclusão de novos serviços, o preço desses serviços será calculado considerando o custo de referência e a taxa de BDI de referência especificada no orçamento-base da licitação, subtraindo desse preço de referência a diferença percentual entre o valor do orçamento-base e o valor global do contrato obtido na licitação, com vistas a garantir o equilíbrio econômico-financeiro do contrato e a manutenção do percentual de desconto ofertado pelo contratado, em atendimento ao art. 37, inciso XXI, da Constituição Federal e aos arts. 14 e 15 do Decreto n. 7.983/2013;”. 
+Em casos de aditamentos ainda deverá ser consideradas as determinações do Acórdão n° 1977/2013 TCU Plenário.
+
+RELAÇÃO DOS ANEXOS
+Anexo I_Lote 01_Projeto de Implantação Arquitetônica (evento 1686550);
+Anexo I_Lote 02_Projeto de Implantação Arquitetônica (evento 1686558);
+Anexo II_Lote 01_Projeto de Implantação Hidrossanitária (evento 1686565);
+Anexo II_Lote 02_Projeto de Implantação Hidrossanitária (evento 1686572);
+Anexo III_Lote 01_Projeto de Implantação Elétrica (evento 1686582);
+Anexo III_Lote 02_Projeto de Implantação Elétrica (evento 11129529);
+Anexo IV_Lote 01_Projeto Padrão de Arquitetura (evento 1686594);
+Anexo IV_Lote 02_Projeto Padrão de Arquitetura (evento 1686606); 
+Anexo V_Lote 01_Projeto Padrão de Estrutura de Concreto (evento 1686615);
+Anexo V_Lote 02_Projeto Padrão de Estrutura de Concreto (evento 1686623);
+Anexo VI_Lote 01_Projeto Padrão de Estrutura Metálica (evento 1686631);
+Anexo VI_Lote 02_Projeto Padrão de Estrutura Metálica (evento 1686636); 
+Anexo VII_Lote 01_Projeto Padrão Hidrossanitário (evento 1686643);
+Anexo VII_Lote 02_Projeto Padrão Hidrossanitário (evento 1686651);
+Anexo VIII_Lote 01_Projeto Padrão Elétrico (evento 1686662);
+Anexo VIII_Lote 02_Projeto Padrão Elétrico (evento 1686672);
+Anexo IX_Lote 01_Projeto Padrão Rede Lógica (evento 1686681);
+Anexo IX_Lote 02_Projeto Padrão Rede Lógica (evento 1686690);
+Anexo X_Lote 01_Projeto Padrão SPDA (evento 1686695);
+Anexo X_Lote 02_Projeto Padrão SPDA (evento 1686702);
+Anexo XI_Lote 01_Projeto Padrão Ar Condicionado (evento 1686710);
+Anexo XI_Lote 02_Projeto Padrão Ar Condicionado (evento 1686717);
+Anexo XII_Lote 01_Projeto Padrão Instalação de Alarme (evento 1686723);
+Anexo XII_Lote 02_Projeto Padrão Instalação de Alarme (evento 1686730);
+Anexo XIII_Lote 01_Projeto Padrão de Iluminação (evento 1686736);
+Anexo XIII_Lote 02_Projeto Padrão de Iluminação (evento 1686742);
+Anexo XIV_Lote 01_Memória de Cálculo e Relatório Fotográfico (evento 1686894);
+Anexo XIV_Lote 02_Memória de Cálculo e Relatório Fotográfico (evento 2225330);
+Anexo XV_Lote 01_Licença Ambiental (evento 1687007);
+Anexo XV_Lote 02_Licença Ambiental (evento 1687014);
+Anexo XVI_Lote 01_Projeto de Implantação PPCI (evento 4855053);
+Anexo XVI_Lote 02_Projeto de Implantação PPCI (evento 4855114);
+Anexo XVII_Lote 01_Cotações (evento 11535044);
+Anexo XVII_Lote 02_Cotações (evento 11535086);
+Anexo XVIII_Lote01_ART atualização Orçamento (evento 9027877);
+Anexo XVIII_Lote 02_ART atualização Orçamento (evento 9027880);
+Anexo XIX_Lote 01_Projeto Elétrico Aprovado (evento 9304505);
+Anexo XIX_Lote 02_Projeto Elétrico Aprovado (evento 9305070);
+Anexo XX _Lote 01_ART_ELE_Subestação (evento 11132781);
+Anexo XX _Lote 02_ART_ELE_Subestação (evento 11132838);
+Anexo XXI_Lote 01_Orçamento Onerado Vantajoso (evento 11534952);
+Anexo XXI_Lote 02_Orçamento Onerado Vantajoso (evento 11535058);
+Anexo XXII_Lote 01_ Cronograma (evento 11535030);
+Anexo XXII_Lote 02_ Cronograma (evento 11535067);
+Anexo XXIII_Lote 01_Declaração de Compatibilidade de Preços (evento 11535034);
+Anexo XXIII_Lote 02_Declaração de Compatibilidade de Preços (evento 11535077);
+Anexo XXIV_Lote 01_Declaração de Vantajosidade (evento 11535035);
+Anexo XXIV_Lote 02_Declaração de Vantajosidade (evento 11535078);
+Anexo XXV_Lote 01_Justificativa do Preço Referencial (evento 11535036);
+Anexo XXV_Lote 02_Justificativa do Preço Referencial (evento 11535076);
+Anexo XXVI_Encargos Sociais SINAPI (evento 9332940).
+
+
+DIRETORIA DE POLÍTICAS DE PROGRAMAÇÃO DE OBRAS, aos 18 dias do mês de setembro do ano de 2026.
+
+[NOME DA DIRETORA/DO DIRETOR]
+Engª Civil CREA 14.739/D-GO
+Diretora de Políticas de Programação de Obras
+
+
+FLÁVIA RIBEIRO DIAS
+Superintendente de Obras e Serviços de Infraestrutura Urbana
+
+
+Aprovação:
+
+[NOME DO RESPONSÁVEL]
+Secretário Municipal de Infraestrutura Urbana
+

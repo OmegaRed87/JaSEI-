@@ -113,15 +113,19 @@ def candidatos_limpeza(agora=None):
     """[(categoria, caminho)] do que pode ser apagado agora."""
     agora = agora or datetime.now()
     saida = []
+    # todas as unidades com pasta criada (GEREST = BASE), não só a ativa
+    raizes = [BASE] + sorted(p for p in (BASE / "unidades").glob("*") if p.is_dir() and (p / "estado").is_dir())
 
     # PDFs de processos que saíram da unidade há mais de LIMPEZA_PDF_DIAS
+    # cache_pdf/ é um só para todas as unidades: só sai se nenhuma unidade ainda precisa do processo
     for pdf in (BASE / "cache_pdf").glob("*.pdf"):
-        est_arq = sei_unidades.raiz() / "estado" / f"{pdf.stem}.json"
-        est = ler_json(est_arq, None) if est_arq.exists() else None
-        if est is None:
+        ests = [(a, ler_json(a, None)) for a in (r / "estado" / f"{pdf.stem}.json" for r in raizes) if a.exists()]
+        ests = [(a, e) for a, e in ests if isinstance(e, dict)]
+        if not ests:
             velho = idade_dias(pdf, agora) > LIMPEZA_PDF_DIAS
         else:
-            velho = est.get("em_caixa") is False and (agora - _data_saida(est, est_arq)).days > LIMPEZA_PDF_DIAS
+            velho = all(e.get("em_caixa") is False and (agora - _data_saida(e, a)).days > LIMPEZA_PDF_DIAS
+                        for a, e in ests)
         if velho:
             saida.append(("PDFs de processos que saíram da unidade", pdf))
             man = pdf.with_suffix(".json")
@@ -130,7 +134,7 @@ def candidatos_limpeza(agora=None):
 
     # documentos/ de processos que saíram da unidade há mais de LIMPEZA_DOCUMENTOS_DIAS (todos os dias da caixa);
     # a análise e o histórico do processo ficam
-    for est_arq in (sei_unidades.raiz() / "estado").glob("*.json"):
+    for r, est_arq in ((r, a) for r in raizes for a in (r / "estado").glob("*.json")):
         if est_arq.name.startswith("_"):
             continue
         est = ler_json(est_arq, None)
@@ -138,7 +142,7 @@ def candidatos_limpeza(agora=None):
             continue
         if (agora - _data_saida(est, est_arq)).days <= LIMPEZA_DOCUMENTOS_DIAS:
             continue
-        for docs in (sei_unidades.raiz() / "caixa").glob(f"????-??-??/{est_arq.stem}/documentos"):
+        for docs in (r / "caixa").glob(f"????-??-??/{est_arq.stem}/documentos"):
             if docs.is_dir():
                 saida.append(("documentos de processos que saíram da unidade", docs))
 
@@ -213,7 +217,8 @@ def falhas_da_noite(desde):
 
 def estado_ilegivel():
     ruins = []
-    for arq in (sei_unidades.raiz() / "estado").glob("*.json"):
+    for arq in [a for e in [BASE / "estado", *(BASE / "unidades").glob("*/estado")]
+                                      for a in e.glob("*.json")]:
         if ler_json(arq, None) is None and arq.stat().st_size:
             ruins.append(arq.name)
     return ruins

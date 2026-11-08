@@ -1,0 +1,2011 @@
+
+
+
+
+
+
+GERENCIAMENTO DO RISCO
+
+
+CONTRATAÇÃO INTEGRADA PARA ELABORAÇÃO DOS PROJETOS E EXECUÇÃO CONTRATAÇÃO INTEGRADA PARA ELABORAÇÃO DE PROJETOS BÁSICOS E EXECUTIVOS E EXECUÇÃO DAS SEGUINTES OBRAS: LOTE 01 INTERVENÇÕES, RESERVATÓRIO E BOMBAS COMPLEXO VIÁRIO JAMEL CECÍLIO; LOTE 02 RECUPERAÇÃO DO CANAL E REQUALIFICAÇÃO DA PAVIMENTAÇÃO E DEMOLIÇÕES BUEIROS AV. INDEPENDÊNCIA, AV. LESTE OESTE; LOTE 03 BARRAGEM PARQUE AREIÃO (SETOR PEDRO LUDOVICO VOLUME 33.000 M³), BACIA 1 DE AMORTECIMENTO (RUA NONATO MOTA E A AVENIDA 2ª RADIAL VILA REDENÇÃO VOLUME 103.000 M³); BACIA 2 DE AMORTECIMENTO (AV. A COM A AVENIDA MARGINAL BOTAFOGO JARDIM GOIÁS VOLUME 148.000 M³).
+
+
+
+
+
+
+
+
+
+
+
+ABRIL/2026
+
+SUMÁRIO
+
+ TOC \o "1-3" \h \z \u 1.	INTRODUÇÃO	 PAGEREF _Toc227406237 \h 3
+2.	DA NECESSIDADE DA MATRIZ DE ALOCAÇÃO DE RISCOS	 PAGEREF _Toc227406238 \h 3
+3.	BASE DE INFORMAÇÕES PARA ANÁLISE DE RISCOS	 PAGEREF _Toc227406239 \h 4
+4.	AGENTES ENVOLVIDOS NO PLANEJAMENTO DA CONTRATAÇÃO	 PAGEREF _Toc227406240 \h 4
+5.	PROCESSO DE ELABORAÇÃO DA MATRIZ DE RISCOS	 PAGEREF _Toc227406241 \h 5
+6	MONITORAMENTO, CONTROLE E ALOCAÇÃO DO RISCO	 PAGEREF _Toc227406242 \h 8
+7	ANEXOS	 PAGEREF _Toc227406243 \h 13
+
+
+INTRODUÇÃO
+
+A análise de riscos constitui etapa essencial para o adequado planejamento, execução e gestão de contratos públicos, possibilitando ações contínuas de identificação, avaliação e controle sobre os principais fatores capazes de comprometer o sucesso da contratação, a execução do objeto e a efetividade da gestão contratual.
+Nesse contexto, a Lei nº 14.133/2021, especialmente em seu art. 22 e no conceito estabelecido pelo inciso XXVII do art. 6º, determina a obrigatoriedade da elaboração da matriz de alocação de riscos para contratações integradas, semi-integradas e de grande vulto. 
+No presente caso, trata-se de contratação integrada para Elaboração de Projetos Básicos e Executivos e Execução das seguintes Obras: Lote 01 Intervenções, Reservatório e Bombas Complexo Viário Jamel Cecílio; Lote 02 Recuperação do Canal e Requalificação da Pavimentação e Demolições Bueiros Av. Independência, Av. Leste Oeste; Lote 03 Barragem Parque Areião (Setor Pedro Ludovico Volume 33.000 m³), Bacia 1 de Amortecimento (Rua Nonato Mota e a Avenida 2ª Radial Vila Redenção Volume 103.000 m³); Bacia 2 de Amortecimento (Av. A com a Avenida Marginal Botafogo Jardim Goiás Volume 148.000 m³), com valor de R$ XXXXXXXXXXXXXX, de acordo com o enquadramento apresentado no Estudo Técnico Preliminar.  
+
+
+DA NECESSIDADE DA MATRIZ DE ALOCAÇÃO DE RISCOS
+A matriz de alocação de riscos, conforme definida no inciso XXVII do art. 6º da Lei nº 14.133/2021, é o instrumento que mapeia e distribui, entre os partícipes do contrato, os riscos previsíveis e presumíveis, levando em conta a natureza do risco, as obrigações assumidas e a capacidade de cada setor para melhor gerenciá-los. Nos contratos de grande vulto, integrados ou semi-integrados, sua elaboração é mandatória conforme prevê o art. 22 da mesma lei e os parâmetros definidos pela legislação estadual vigente.
+Sua função primordial é criar um ambiente de equilíbrio econômico-financeiro, transparência e eficiência, já que a correta delimitação e atribuição dos riscos evitam litígios, aceleram a tomada de decisão e contribuem para a proteção do interesse público e da adequada destinação dos recursos.
+O art. 103 da Lei nº 14.133/2021, especialmente, oferece um guia detalhado para a estruturação da matriz de riscos, destacando pontos que merecem especial atenção na sua elaboração:
+Identificação e classificação dos riscos: O contrato deve prever tanto os riscos esperados quanto os presumíveis, determinando claramente quais serão assumidos pela Administração, pelo contratado ou compartilhados por ambas as partes.
+Compatibilidade e capacidade de gestão: A alocação de riscos deve considerar as obrigações definidas e a aptidão dos envolvidos para assumir e gerir cada evento, buscando maior efetividade na prevenção e mitigação.
+Seguros: Os riscos cobertos por apólices deverão, via de regra, ser assumidos pelo contratado, promovendo maior objetividade nas responsabilizações.
+Equilíbrio econômico-financeiro: A matriz servirá de referência obrigatória para a análise e eventual recomposição do equilíbrio em face de eventos supervenientes, exceto quanto a alterações unilaterais promovidas pela Administração e modificação dos tributos diretamente pagos pelo contratado.
+Renúncias e limitações: Excluindo as hipóteses previstas, as partes renunciam expressamente aos pedidos de reequilíbrio motivados pelos riscos assumidos, conferindo maior segurança à
+
+execução contratual.
+Referência no contrato: Por força do art. 92, deve constar expressamente como cláusula contratual obrigatória quando prevista no edital. Além disso, eventuais adequações contratuais em razão dos riscos alocados devem observar as hipóteses do inciso IV do art. 133.
+
+
+BASE DE INFORMAÇÕES PARA ANÁLISE DE RISCOS
+
+Para identificar os riscos, eventos futuros e incertos, que podem ocasionar algum prejuízo ao procedimento de seleção ou à regular execução do contrato, utilizou-se o conjunto de informações a seguir sobre o planejamento da contratação:
+Orçamento Estimado de Projeto e Obra.
+Estudo Técnico Preliminar (ETP).
+Anteprojetos.
+
+
+AGENTES ENVOLVIDOS NO PLANEJAMENTO DA CONTRATAÇÃO
+HIDROSTUDIO ENGENHARIA S/S - Elaboração de Anteprojetos;
+Gabinete do Secretário SEINFRA - Autorização da Contratação;
+Diretoria de Políticas e Programação de Obras e Gerência de Estudos e Projetos SEINFRA – Verificação e Aceitação de Anteprojetos; Aprovação do Projeto Básico e Executivo; Elaboração do ETP; Elaboração do TR;
+Chefia da Advocacia Setorial SEINFRA – Emissão de Parecer Jurídico;
+Diretoria Administrativa SEINFRA – Indicação de Dotação Orçamentária, Emissão de: Pedido de Compra, Estimativa de Preços; Mapa de Preços, Nota de Pré empenho e Solicitação Financeira
+Secretaria Municipal de Fazenda – Autorização Financeira;
+Secretaria Municipal de Administração – Elaboração de minuta de edital e contrato e condução do procedimento licitatório;
+Procuradoria Geral do Município – Emissão de Parecer Jurídico;
+Diretoria de Supervisão de Obras de Infraestrutura SEINFRA – Gestão do contrato.
+
+PROCESSO DE ELABORAÇÃO DA MATRIZ DE RISCOS
+A elaboração da matriz de de riscos abrange as seguintes etapas fundamentais:
+Identificação dos riscos: Consiste em listar todos os eventos, situações ou fatores que possam causar impacto negativo à contratação ou à execução do objeto.
+Classificação dos riscos: Os riscos identificados são avaliados quanto à sua probabilidade de ocorrência e ao impacto potencial, categorizando-os conforme o grau de severidade.
+Definição de respostas e responsáveis: Para cada risco classificado, são estabelecidas as ações preventivas ou mitigadoras e definidos os responsáveis pela execução dessas ações.
+Com base nas boas práticas de avaliação de riscos de emprendimentos rodoviários do Departamento Nacional de Infraestrutura de Transportes, apresentado no Anexo I do Guia de Gerenciamento de Riscos em Empreendimentos (DNIT, 2024) dividimos a Matriz de riscos em 2 quadros:
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação; e
+Quadro 1B- Matriz de Riscos associados à execução dos serviços.
+Os Quadros 1A e 1B estão anexos a este documento de Matriz de Alocação de Riscos.
+Para o Quadro 1A utilizaremos 25 (vinte e cinco) tipos de riscos, ou categorias, que são as causas do risco no mapa de acordo com o objeto da contratação, quais sejam:
+Anteprojeto
+Interferências não mapeadas em redes e estruturas existentes
+Aquisição e liberação de áreas para desapropriação e servidão
+Indefinição ou atraso na aprovação de projetos executivos
+Qualidade inferior dos materiais 
+Disponibilidade e adequação de jazidas, areais, pedreiras e bota-fora
+Reconstrução do Canal
+Insuficiência ou atraso na disponibilização de sondagens e estudos geotécnicos
+Licença ambiental
+Seguros
+Compatibilização Anteprojeto x Projeto Executivo
+Chuvas Ordinárias (execução e perdas de serviços)
+Caso fortuito ou força maior (eventos climáticos extremos)
+Caso fortuito ou força maior (eventos de ordem pública)
+Caso fortuito ou força maior (epidemias, pandemias ou emergências sanitárias)
+
+Orçamento subestimado
+Geológico
+Interrupção do tráfego/interferência em obra de duplicação, pavimentação e restauração
+Modificações das especificações de serviço
+Patrimônio histórico, artístico e cultural
+Obsolescência tecnológica, falta de inovação técnica e deficiência de equipamentos
+Inflação/flutuação de câmbio
+Aumento de insumos desproporcionais
+Reajuste ou repactuação mal formulada
+Transporte
+
+Para o Quadro 1B utilizaremos as famílias de serviços, que estão diretamente relacionadas aos grupos do orçamento referencial da contratação integrada, aos serviços de apoio inerentes ao acompanhamento da execução e interface com a população urbana, quais sejam:
+Movimentação de terra, escavações e contenções
+Pavimentação e recomposição viária
+Drenagem provisória
+Administração local, canteiro de obras e mobilização
+Segurança do trabalho
+Medição e fiscalização
+Interferências urbanas e remanejamento de redes
+Controle ambiental e gestão de resíduos
+Equipamentos críticos
+Comunicação social
+Comissionamento e testes
+
+A análise dos riscos se refere ao desenvolvimento da compreensão sobre o risco e à determinação do nível seguindo os seguintes passos:
+Avaliar a probabilidade de ocorrência do risco;
+Avaliar o impacto do risco sobre o objetivo; e
+Definição do nível do risco.
+
+Escala de probabilidade utilizada:
+Baixa: Acontece apenas em situações excepcionais e o histórico aponta para baixa frequência;
+
+Média: Repete-se com frequência razoável ou há indícios que possa ocorrer nessa contratação.
+Alta: Repete-se com elevada frequência e há muitos indícios que ocorrerá nesse horizonte.
+Escala de impacto utilizada:
+Baixo: Compromete em alguma medida o alcance do objetivo, mas não impede o alcance da maior parte do resultado;
+Médio: Compromete razoavelmente o alcance do objetivo.
+
+Alto: Compromete totalmente a maior parte do atingimento do objetivo/resultado.
+Para mensurar os níveis de riscos através da matriz impacto x probabilidade, utilizou-se a ‘Matriz 3x3’, baseada no modelo de gerenciamento de risco utilizado pela Secretaria de Tesouro do Canadá, apresentado Manual de Gestão de Riscos do Tribunal de Contas da União (TCU,2020):
+Matriz 3x3 para definição do nível de risco.
+172878759993
+Figura 1: Matriz impacto x probabilidade.
+
+A avaliação dos riscos envolve a comparação do seu nível com o limite de exposição a riscos, a fim de determinar se o risco é aceitável.
+Limites de exposição ao risco:
+
+Faixa Vermelha: riscos acima do limite de exposição;
+Faixa amarela: riscos com necessidade de monitoramento; e
+Faixa verde: riscos que podem ser aceitos.
+
+MONITORAMENTO, CONTROLE E ALOCAÇÃO DO RISCO
+A gestão de riscos na contratação de obras e serviços envolve um processo estruturado, dividido em etapas fundamentais: identificação, classificação, definição de respostas e de responsáveis para cada risco mapeado, conforme disposto no item 5 deste procedimento. A presente etapa consolida e operacionaliza as escolhas feitas nas fases anteriores, detalhando os mecanismos de acompanhamento, controle e alocação das responsabilidades entre as partes envolvidas no contrato.
+O monitoramento e controle de riscos têm por objetivo garantir a efetiva implantação das medidas de resposta previstas na matriz, avaliar continuamente sua eficácia e identificar, tempestivamente, novos riscos que possam surgir ao longo do ciclo contratual. Essas atividades abrangem todos os elementos essenciais da gestão de riscos, incluindo políticas, normas internas, planos de tratamento e ações preventivas ou corretivas adotadas.
+A implementação do monitoramento e do controle será realizada durante toda a execução contratual, com a responsabilidade partilhada entre diferentes áreas e agentes, tanto na fase de planejamento da contratação quanto na fase de execução. Esta abordagem integrada visa assegurar que os riscos sejam acompanhados de forma dinâmica e que as respostas estabelecidas na matriz sejam executadas de maneira eficiente, promovendo o equilíbrio contratual e a adequada alocação de responsabilidades entre as partes.
+Ferramentas e mecanismos de acompanhamento, monitoramento, verificação do desempenho e instruções normativas:
+Sistema eletrônico de Informações (SEI);
+Cada uma dessas ferramentas contribui para o registro, acompanhamento e evidência das ações realizadas durante todo o ciclo da contratação, desde o planejamento até o encerramento dos serviços.
+
+Alocação das Respostas ao Risco
+Com base em estudos próprios e aprofundados, esse processo estabelece, de maneira clara e objetiva, as obrigações de cada parte envolvida nas ações de prevenção, mitigação ou enfrentamento dos riscos, proporcionando maior segurança jurídica à execução contratual.
+Neste item, ficam descritas, de forma sintetizada, as respostas e a alocação de responsabilidades referentes a cada risco listado nos Quadros 1A e 1B (anexos), seguindo a sequência numérica adotada (ID):
+
+Risco R01 – Anteprojeto: Na hipótese de limitações, omissões ou incompatibilidades do anteprojeto que demandem ajustes no projeto executivo, a responsabilidade será da Contratada quando decorrer de falha em sua análise crítica, compatibilização ou quantificação. Será da Contratante quando decorrer de erro material ou insuficiência relevante de informações técnicas disponibilizadas. Nos casos de fatos supervenientes imprevisíveis, a responsabilidade será compartilhada, conforme critérios contratuais.
+Risco R02 – Interferências não mapeadas em redes e estruturas existentes: Na hipótese de redes, utilidades ou estruturas não cadastradas impactarem a execução, a responsabilidade será da Contratada quando houver deficiência nas inspeções complementares ou na compatibilização do projeto executivo. Será da Contratante quando decorrer de omissão em cadastros oficiais disponíveis. Nos casos de interferências ocultas não detectáveis previamente, a responsabilidade será compartilhada.
+Risco R03 – Aquisição e liberação de áreas para desapropriação e servidão: Na hipótese de atraso na desapropriação, servidão ou liberação de áreas necessárias às obras, a responsabilidade será da Contratante, por se tratar de providência dominial e institucional de sua competência. À Contratada caberá adequar o planejamento às áreas efetivamente liberadas.
+Risco R04 – Indefinição ou atraso na aprovação de projetos executivos: Na hipótese de morosidade na análise ou aprovação dos projetos apresentados, a responsabilidade será da Contratante quando ultrapassados os prazos contratuais de manifestação. Será da Contratada quando os projetos forem entregues incompletos ou tecnicamente inconsistentes.
+Risco R05 – Qualidade inferior dos materiais areias e britas: Na hipótese de fornecimento de materiais em desacordo com as especificações técnicas, a responsabilidade será da Contratada, que responde pela seleção de fornecedores, controle tecnológico e substituição dos insumos rejeitados.
+Risco R06 – Disponibilidade e adequação de jazidas, areais, pedreiras e bota-fora: Na hipótese de inviabilidade, inadequação ou indisponibilidade das fontes de materiais ou áreas de descarte, a responsabilidade será da Contratada quanto à identificação de alternativas viáveis e logística correspondente. Caberá à Contratante a análise e aprovação tempestiva das soluções propostas.
+Risco R07 – Reconstrução do Canal: Na hipótese de falhas estruturais ou hidráulicas nos trechos reconstruídos do canal, a responsabilidade será da Contratada quando decorrentes de erro de projeto executivo, método construtivo inadequado ou execução deficiente. Em situações supervenientes imprevisíveis, a responsabilidade será compartilhada.
+Risco R08 – Insuficiência ou atraso na disponibilização de sondagens e estudos geotécnicos: Na hipótese de insuficiência de investigações geotécnicas ou atraso em sua execução, a responsabilidade será da Contratada quando deixar de realizar os estudos complementares necessários. Será da Contratante quando deixar de disponibilizar estudos relevantes já existentes em seu acervo. Nos casos de condições geológicas imprevisíveis, a responsabilidade será compartilhada.
+Risco R09 – Licença ambiental: Na hipótese de atraso, não obtenção ou perda de validade das licenças ambientais exigíveis, a responsabilidade será da Contratada quanto à elaboração de estudos, atendimento de condicionantes e condução técnica do processo, quando previsto contratualmente. Caberá à Contratante o suporte institucional necessário perante os órgãos competentes.
+Risco R10 – Seguros: Na hipótese de ausência ou insuficiência dos seguros obrigatórios, a responsabilidade será da Contratada quando deixar de contratar ou renovar as apólices exigidas. Será da Contratante quando não prever, de forma clara, as coberturas mínimas necessárias nos documentos da contratação.
+
+Risco R11 – Compatibilização Anteprojeto x Projeto Executivo: Na hipótese de divergências entre o anteprojeto e as soluções desenvolvidas no projeto executivo, a responsabilidade será da Contratada quanto à compatibilização técnica, aderência normativa e consistência dos quantitativos. Será da Contratante quando decorrer de omissões relevantes do anteprojeto.
+Risco R12 – Chuvas Ordinárias (execução e perdas de serviços): Na hipótese de impactos decorrentes de chuvas ordinárias, típicas da sazonalidade regional, a responsabilidade será da Contratada, que deverá planejar a execução, proteger frentes de obra e absorver os riscos ordinários inerentes ao clima local. Nos casos limítrofes definidos contratualmente, a responsabilidade poderá ser compartilhada.
+Risco R13 – Caso fortuito ou força maior (chuvas extraordinárias): Na hipótese de chuvas excepcionais, enchentes ou eventos climáticos acima dos padrões históricos e reconhecidos por órgãos oficiais, a responsabilidade será da Contratante, por se tratar de evento alheio à capacidade ordinária de gestão da Contratada, assegurada a recomposição do equilíbrio econômico-financeiro mediante comprovação técnica. À Contratada caberá adotar medidas emergenciais de proteção e registrar os impactos ocorridos.
+Risco R14 – Eventos de ordem pública que impeçam o acesso às áreas da obra: Na hipótese de manifestações, bloqueios, conflitos sociais ou greves que inviabilizem o acesso às frentes de serviço, a responsabilidade será da Contratante quanto aos impactos de prazo e custo, por configurar fato externo à esfera da Contratada. À Contratada caberá comunicar tempestivamente os fatos e preservar o canteiro.
+Risco R15 – Epidemias, pandemias ou emergências sanitárias: Na hipótese de eventos sanitários que inviabilizem a execução regular da obra, a responsabilidade será compartilhada, cabendo à Contratada implementar protocolos internos de saúde e segurança, e à Contratante reconhecer impactos extraordinários de prazo e custo decorrentes de restrições impostas por autoridades competentes.
+Risco R16 – Orçamento subestimado: Na hipótese de insuficiência relevante do orçamento estimativo da licitação, a responsabilidade será da Contratante quando decorrer de erro material, omissão de serviços essenciais ou premissas incompatíveis com o objeto. Será da Contratada quando apresentar proposta inexequível por erro próprio de composição ou subprecificação voluntária.
+Risco R17 – Geológico: Na hipótese de ocorrência de solos inadequados, rochas não previstas, cavidades subterrâneas ou instabilidades não identificadas nos estudos preliminares, a responsabilidade será da Contratada quanto às investigações complementares e soluções executivas cabíveis. Será da Contratante quando decorrer de omissão relevante em estudos previamente existentes. Nos casos extraordinários e imprevisíveis, a responsabilidade será compartilhada.
+Risco R18 – Interrupção do tráfego/interferência em obra de drenagem, recomposição do canal e pavimentação: Na hipótese de impactos relevantes ao tráfego urbano durante a execução, a responsabilidade será da Contratada quanto ao planejamento operacional, sinalização provisória e segurança viária. Será da Contratante quanto à aprovação tempestiva dos planos de tráfego e articulação com os órgãos competentes.
+Risco R19 – Modificações das especificações de serviço: Na hipótese de alterações supervenientes nas especificações técnicas de materiais ou serviços, a responsabilidade será da Contratada quando decorrer de falhas em sua solução técnica ou não conformidades executivas. Será da Contratante quando resultar de mudanças normativas, exigências externas ou decisões administrativas posteriores.
+Risco R20 – Patrimônio histórico, artístico e cultural: Na hipótese de identificação de bens arqueológicos, históricos ou culturais não mapeados previamente, a responsabilidade será da Contratante quanto às providências institucionais e impactos de prazo e custo. À Contratada caberá interromper imediatamente os serviços no local afetado, preservar a área e comunicar a ocorrência.
+Risco R21 – Obsolescência tecnológica, falta de inovação técnica ou deficiência de equipamentos: Na hipótese de utilização de métodos inadequados, equipamentos obsoletos ou baixa produtividade operacional, a responsabilidade será da Contratada, que responde pela eficiência técnica dos meios empregados e pelo cumprimento dos padrões contratuais.
+Risco R22 – Inflação/flutuação de câmbio: Na hipótese de variações ordinárias de inflação ou câmbio, a responsabilidade será da Contratada, por integrarem o risco normal de mercado. Em ocorrências abruptas e extraordinárias que comprometam o equilíbrio contratual, a responsabilidade será da Contratante quanto à recomposição legalmente cabível.
+Risco R23 – Aumento de insumos desproporcionais: Na hipótese de elevação súbita e excepcional dos preços de insumos essenciais, superior às variações ordinárias de mercado, a responsabilidade será compartilhada, cabendo à Contratada absorver oscilações previsíveis e à Contratante analisar eventual reequilíbrio econômico-financeiro quando comprovado impacto extraordinário.
+Risco R24 – Reajuste ou repactuação mal formulada: Na hipótese de cláusula contratual deficiente, índice inadequado ou regra ambígua de reajuste e recomposição de preços, a responsabilidade será da Contratante quando a distorção decorrer dos documentos licitatórios. Será da Contratada quando formular pleitos incompatíveis com as regras expressamente pactuadas.
+Risco R25 – Transporte: Na hipótese de falhas logísticas no transporte de materiais, atrasos de entrega, perdas, contaminação ou sobrecustos operacionais, a responsabilidade será da Contratada, que responde pelo planejamento logístico, escolha dos modais, acondicionamento, rastreabilidade e cumprimento dos prazos de abastecimento da obra.
+Risco R26 – Movimentação de Terra, Escavações, Contenções e Implantação de Estruturas Hidráulicas: Na hipótese de dificuldades executivas relacionadas a escavações, contenções, reaterros, solos inadequados, lençol freático elevado ou necessidade de métodos construtivos adicionais, a responsabilidade será da Contratada quanto aos riscos ordinários de execução, produtividade, drenagem provisória e estabilidade operacional. Será da Contratante quando decorrer de omissões relevantes em estudos previamente existentes ou demora injustificada na aprovação de soluções indispensáveis.
+Risco R27 – Pavimentação e Recomposição Viária Localizada: Na hipótese de falhas na recomposição do pavimento, baixa qualidade de materiais, patologias precoces ou inadequação técnica dos trechos restaurados, a responsabilidade será da Contratada, que responde pela execução, controle tecnológico, desempenho inicial e compatibilização com o pavimento adjacente. Em situações extraordinárias devidamente comprovadas, a responsabilidade poderá ser compartilhada na forma contratual.
+Risco R28 – Drenagem Provisória, Desvio de Fluxos e Proteção de Frentes de Obra: Na hipótese de falha na drenagem provisória, entupimentos, rompimentos, alagamentos de frentes de serviço ou danos a terceiros, a responsabilidade será da Contratada, por se tratar de solução temporária sob seu controle direto. Será da Contratante quando houver impedimento administrativo injustificado à implantação das medidas necessárias ou atraso relevante na aprovação de soluções emergenciais.
+Risco R29 – Administração Local, Canteiro de Obras, Mobilização e Operação Urbana: Na hipótese de falhas de mobilização, deficiência de canteiro, insuficiência de equipe técnica ou desorganização operacional, a responsabilidade será da Contratada, que responde pelo planejamento administrativo, logística de apoio, estrutura operacional e cumprimento do cronograma executivo.
+Risco R30 – Segurança do Trabalho, Saúde Ocupacional e Operação em Área Urbana: Na hipótese de acidentes de trabalho, descumprimento de normas de segurança ou exposição indevida de trabalhadores e terceiros a riscos operacionais, a responsabilidade será da Contratada, que responde pela gestão de segurança, treinamentos, EPIs/EPCs e métodos executivos seguros. A Contratante responderá quando determinar execução em condição manifestamente insegura ou se omitir diante de risco grave conhecido.
+
+Risco R31 – Medição Contratual, Controle Tecnológico, Fiscalização e Governança Financeira: Na hipótese de erros de medição, superfaturamento, duplicidade de quantitativos, pagamentos sem lastro técnico ou fraudes documentais, a responsabilidade será da Contratada quanto às informações prestadas e quantitativos apresentados. Será da Contratante quando houver falha grave de fiscalização ou pagamento sem conferência mínima exigível.
+Risco R32 – Interferências Urbanas e Remanejamento de Redes: Na hipótese de necessidade de remanejamento de redes públicas ou privadas incidentes nas áreas da obra, a responsabilidade será compartilhada, cabendo à Contratada a detecção prévia, proteção de ativos e execução adequada dos serviços, e à Contratante a disponibilização de cadastros existentes e articulação institucional com concessionárias.
+Risco R33 – Controle Ambiental e Gestão de Resíduos: Na hipótese de autuações ambientais, descarte irregular, carreamento de sedimentos ou descumprimento de condicionantes, a responsabilidade será da Contratada, que responde pela gestão ambiental da obra, destinação de resíduos, controles operacionais e atendimento às exigências legais. Será da Contratante quando decorrer de atraso ou deficiência de licenças sob sua responsabilidade.
+Risco R34 – Operação de Equipamentos Críticos e Disponibilidade Mecânica: Na hipótese de quebras recorrentes, indisponibilidade mecânica, falta de peças ou baixa produtividade de equipamentos essenciais, a responsabilidade será da Contratada, que responde pela manutenção preventiva, frota compatível, redundância operacional e continuidade dos serviços.
+Risco R35 – Comunicação Social e Relação com a Comunidade: Na hipótese de resistência social, reclamações recorrentes, bloqueios locais ou impactos reputacionais decorrentes da execução da obra, a responsabilidade será compartilhada, cabendo à Contratada a comunicação operacional com usuários e lindeiros, e à Contratante o suporte institucional e comunicação pública oficial.
+Risco R36 – Comissionamento, Testes e Entrada em Operação do Sistema: Na hipótese de falhas no comissionamento, testes insuficientes, desempenho inadequado das bombas, reservatórios, bacias ou integração com o canal existente, a responsabilidade será da Contratada, que responde pelos testes, operação assistida, correção de não conformidades e entrega funcional do sistema. Será da Contratante quando houver atraso injustificado na indicação de equipe receptora ou impedimento à fase de operação assistida.
+
+ANEXOS
+
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação.
+Quadro 1B - Matriz de Riscos associados à execução dos serviços.
+
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação
+ | ID (1)
+ | TIPO DE RISCO (2)
+[Categoria] Causa do risco
+ | EVENTO DE RISCO (3)
+ | MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | PROBABILIDADE (5)
+ | IMPACTO (6)
+ | NIVEL DE RISCO (7)
+ | MEDIDAS DE MITIGAÇÃO (8)
+ | ALOCAÇÃO (9)
+ | R01
+ | Anteprojeto
+ | O anteprojeto fornecido, embora tecnicamente suficiente para a deflagração da licitação, poderá apresentar limitações, dados desatualizados, insuficiência de cadastros urbanos, interferências subterrâneas não identificadas, divergências topográficas, inconsistências hidrológicas ou incompatibilidades com as condições reais de campo, especialmente quanto ao canal existente, redes públicas implantadas, condições geotécnicas, níveis hidráulicos, restrições operacionais de mobilidade urbana e integração entre reservatórios, bacias de amortecimento e sistema de bombeamento, exigindo ajustes no desenvolvimento dos projetos executivos que ultrapassem as margens ordinárias de variação quantitativa.
+ | Necessidade de revisões relevantes dos projetos executivos, retrabalho de estudos e levantamentos, alteração de soluções técnicas, remanejamento de interferências, reprogramação de frentes de serviço, impacto no cronograma inicial da obra e aumento de custos diretos e indiretos. Caso as variações quantitativas apresentadas pela CONTRATADA ultrapassem os limites ordinários previstos contratualmente sem adequada justificativa técnica, poderão surgir controvérsias quanto ao reequilíbrio econômico-financeiro, glosas de medição ou negativa de aprovação pela Administração.
+ | Média
+ | Alto
+ | Alto
+ | Contratante: disponibilizar integralmente os estudos hidrológicos, topográficos, cadastrais e geotécnicos existentes; fornecer cadastro de redes e interferências disponíveis; estabelecer rito e prazo para análise crítica inicial e aprovação de ajustes; indicar diretrizes operacionais de mobilidade urbana e funcionamento do sistema hidráulico existente.
+
+Contratada: realizar análise crítica estruturada do anteprojeto; promover levantamentos complementares necessários; validar premissas hidráulicas, geotécnicas e estruturais; compatibilizar todas as disciplinas do projeto executivo; apresentar quantitativos consistentes dentro das margens ordinárias previstas; submeter tempestivamente os ajustes necessários antes da execução.
+ | Contratante: responsável quando inconsistências relevantes decorrerem de omissões, erros materiais ou informações técnicas essenciais existentes e não disponibilizadas no anteprojeto.
+
+Contratada: responsável quando as divergências decorrerem de falha em sua análise crítica, insuficiência de diligência técnica, erro de compatibilização ou quantitativos inconsistentes elaborados no projeto executivo.
+
+Compartilhado: nos casos de fatos supervenientes, interferências ocultas imprevisíveis ou condições reais de campo não detectáveis por diligência ordinária, mediante critérios objetivos definidos em contrato.
+ | R02
+ | Interferências não mapeadas em redes e estruturas existentes
+ | Presença de redes subterrâneas ou aéreas (água, esgoto, energia, telecom, drenagem) não identificadas no anteprojeto ou com localização divergente da realidade de campo.
+ | Revisão de projeto executivo, necessidade de relocação de utilidades e paralisação de frentes de serviço, com impactos no prazo e no custo da obra.
+ | Média
+ | Alto
+ | Alto
+ | Contratante: Articular acesso a cadastros de concessionárias e órgãos públicos; disponibilizar levantamentos existentes; apoiar institucionalmente solicitações de campo e autorizações de acesso.
+
+Contratada: Realizar inspeções e detecções complementares (inclusive não destrutivas quando aplicável); compatibilizar o projeto executivo às interferências identificadas; propor e planejar relocação/adequação com cronograma e plano de riscos residuais.
+ | Contratada: Quando a falha decorrer de ausência de inspeção ou de compatibilização adequada do projeto executivo.
+
+Contratante: Quando a falha decorrer de omissões em cadastros oficiais ou negativa de acesso a informações sob responsabilidade exclusiva de concessionárias e órgãos públicos.
+
+Compartilhado: Quando se tratar de redes/estruturas não registradas ou impossíveis de serem detectadas previamente, sendo os impactos repartidos objetivamente conforme critérios definidos em contrato (ex.: custos de execução a cargo da contratada até determinado limite percentual; excedentes sob responsabilidade da contratante).
+ | R03
+ | Aquisição e liberação de áreas para desapropriação e servidão
+ | Atraso no processo de desapropriação ou obtenção de áreas para ampliação da faixa de domínio, dispositivos de acesso, jazidas ou áreas de apoio.
+ | Impossibilidade de iniciar determinados trechos ou dispositivos, reprogramando o cronograma e aumentando custos indiretos.
+ | Baixa
+ | Alto
+ | Médio
+ | Priorizar processos de desapropriação em áreas críticas antes da execução. Verificação prévia das área afetadas.
+ | Contratante
+ | R04
+ | Indefinição ou atraso na aprovação de projetos executivos
+ | Morosidade na análise e validação pela SEINFRA dos projetos apresentados pela contratada.
+ | Paralisação de frentes por falta de liberação de projeto, atraso global na execução e aumento de custos indiretos.
+ | Média
+ | Alto
+ | Alto
+ | Estabelecer prazos máximos para análise e retorno, com equipe técnica dedicada e reuniões de compatibilização periódicas.
+ | Contratante
+ | R05
+ | Qualidade inferior dos materiais areias e britas
+ | Areia ou brita não atendem aos requisitos técnicos
+ | Retrabalho, perda de desempenho estrutural
+ | Média
+ | Alto
+ | Alto
+ | Ensaios laboratoriais prévios e homologação de fornecedores
+ | Contratada
+ | 
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação
+ | ID (1)
+ | TIPO DE RISCO (2)
+[Categoria] Causa do risco
+ | EVENTO DE RISCO (3)
+ | MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | PROBABILIDADE (5)
+ | IMPACTO (6)
+ | NIVEL DE RISCO (7)
+ | MEDIDAS DE MITIGAÇÃO (8)
+ | ALOCAÇÃO (9)
+ | R06
+ | Disponibilidade e adequação de jazidas, areais, pedreiras e bota-fora
+ | Indisponibilidade, inadequação ou inviabilidade das jazidas e áreas de bota-fora previstas no anteprojeto, seja por questões de qualidade do material, condicionantes ambientais ou restrições logísticas de acesso e transporte. Também se inclui a hipótese em que, durante a elaboração do projeto executivo, sejam constatadas jazidas, areais ou pedreiras com qualidade adequada e distância de transporte inferior àquela prevista no anteprojeto.
+ | Necessidade de localizar e licenciar novas jazidas ou áreas de bota-fora, ajustes de logística e transporte, replanejamento de frentes de serviço, aumento ou redução de custos e impactos no cronograma de execução.
+ | Média
+ | Alto
+ | Alto
+ | Mapeamento prévio de jazidas, areais, pedreiras e áreas de bota-fora; análise da qualidade e viabilidade logística antes do início da execução; inserção de flexibilidade no projeto executivo para ajustes de localização e parâmetros. Na hipótese de constatação de jazidas, areais ou pedreiras em condições mais vantajosas (distância inferior), a contratada deverá ajustar parâmetros e soluções logísticas para otimizar custos e prazos, observando, no mínimo, aquelas já relacionadas no anteprojeto. A articulação junto aos órgãos licenciadores deverá ser promovida para agilizar aprovações.
+ | Contratada: responsável pela identificação, comprovação técnica e submissão das alternativas, cabendo à Contratante a análise e aprovação dos ajustes propostos.
+ | R07
+ | Reconstrução do Canal
+ | Falha estrutural ou hidráulica nos trecho do canal a serem reconstruídos.
+ | Infiltrações, recalques, colapso parcial.
+ | Baixa
+ | Alto
+ | Médio
+ | Contratante: Verificar projetos executvos por meio de processo de aprovação de cada etapa apresentada.
+
+Contratada: Submeter projetos preliminares para validação antecipada; ajustar soluções e métodos executivos conforme condicionantes; atualizar cronogramas e matrizes de compatibilização, mantendo rastreabilidade das mudanças.
+ | Contratada: Responsável quando os problemas decorrerem de falhas ou omissões em seus estudos e projetos apresentados para análise.
+
+
+Compartilhado: Quando a exigência decorrer de fatores externos supervenientes, imprevisíveis e independentes da atuação das partes, os impactos deverão ser repartidos na proporção de 50% para a Contratante e 50% para a Contratada, assegurando equilíbrio contratual e transparência na alocação das responsabilidades.
+ | R08
+ | Insuficiência ou atraso na disponibilização de sondagens e estudos geotécnicos
+ | Os dados geotécnicos, topográficos, hidrogeológicos e cadastrais disponibilizados no anteprojeto poderão mostrar-se incompletos, desatualizados ou insuficientes para o adequado desenvolvimento dos projetos executivos, bem como a CONTRATADA poderá não realizar, realizar parcialmente ou atrasar o programa complementar de investigações necessário à implantação das obras, especialmente quanto às escavações profundas das bacias de amortecimento, barragem urbana, canal existente, estruturas enterradas, fundações de casa de bombas, travessias hidráulicas e áreas sujeitas a lençol freático elevado..
+ | Projetos executivos elaborados com parâmetros insuficientes ou incorretos; subdimensionamento ou superdimensionamento de estruturas hidráulicas, contenções, fundações e sistemas de drenagem; necessidade de reestudos e revisões de projeto; atraso na liberação de frentes críticas; aumento de custos diretos e indiretos; retrabalhos executivos; ocorrência de recalques, infiltrações ou instabilidades localizadas; surgimento de pleitos de reequilíbrio contratual.
+ | Média
+ | Alto
+ | Alto
+ | Contratante: disponibilizar à CONTRATADA todos os estudos existentes em formato georreferenciado, inclusive sondagens, levantamentos topográficos, cadastro de redes e estudos hidrológicos; facilitar acessos às áreas públicas; analisar e aprovar tempestivamente o plano de investigações complementares e os relatórios técnicos apresentados.
+
+Contratada: elaborar e executar programa mínimo de investigações complementares compatível com a complexidade da obra, incluindo sondagens SPT, rotativas quando necessárias, ensaios laboratoriais, piezometria, investigação de nível d’água, provas de infiltração e métodos geofísicos quando cabíveis; garantir controle de qualidade dos resultados; integrar os parâmetros obtidos ao projeto executivo; propor complementações em áreas críticas, especialmente bacias, barragem, canal e fundações de equipamentos eletromecânicos.
+ | 
+Contratada: responsável quando a insuficiência ou atraso decorrer da não execução adequada, incompleta ou tardia das investigações complementares sob sua responsabilidade, ou da não incorporação técnica dos resultados ao projeto executivo.
+
+Contratante: responsável quando a insuficiência decorrer da não disponibilização ou disponibilização tardia de estudos relevantes já existentes em seu acervo, ou da não liberação tempestiva de áreas públicas necessárias às investigações.
+
+Compartilhado: quando as condições de solo, subsolo, lençol freático ou fundação apresentarem características supervenientes e razoavelmente imprevisíveis à época do anteprojeto e não detectáveis por diligência ordinária, os impactos serão repartidos conforme critérios objetivos definidos contratualmente, observando-se o princípio da alocação do risco à parte com melhor capacidade de gerenciamento, nos termos do art. 103 da Lei nº 14.133/2021. (dúvida)
+
+ | 09
+ | Licença ambiental
+ | Não obtenção, atraso ou perda de validade das licenças ambientais necessárias para execução da obra, abrangendo licenças prévia, de instalação ou de operação, bem como eventuais autorizações complementares exigidas pelos órgãos ambientais.
+ | Embargo administrativo, paralisação total ou parcial das atividades, necessidade de aditivos contratuais, reprogramação de prazos e incremento de custos em razão do descumprimento de condicionantes ambientais ou da ausência de licenciamento válido.
+ | Baixa
+ | Alto
+ | Médio
+ | Elaboração tempestiva dos estudos ambientais, execução integral dos programas previstos, atendimento às condicionantes estabelecidas e acompanhamento contínuo da tramitação dos processos de licenciamento. À Contratante compete acompanhar as atividades da Contratada, prestar suporte institucional e adotar providências legais junto aos órgãos licenciadores quando formalmente demandada.
+ | Contratada:
+responsável por elaborar os estudos, executar os programas ambientais e cumprir condicionantes, com participação da Contratante restrita ao suporte institucional e às providências legais perante órgãos ambientais.
+ | 
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação
+ | 
+
+ID (1)
+ | TIPO DE RISCO (2)
+[Categoria] Causa do risco
+ | 
+
+EVENTO DE RISCO (3)
+ | 
+
+MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | 
+PROBABILIDADE (5)
+ | 
+IMPACTO (6)
+ | NIVEL DE RISCO (7)
+ | 
+MEDIDAS DE MITIGAÇÃO (8)
+ | 
+ALOCAÇÃO (9)
+ | 
+
+
+
+R10
+ | 
+
+
+
+Seguros
+ | 
+
+Não contratação dos seguros obrigatórios (responsabilidade civil, riscos de engenharia, entre outros) pela contratada na fase de elaboração dos projetos e execução das obras.
+ | 
+Se materializa quando há impasse para obtenção da documentação, ou ocorre paralisia da obra por acidente, desastre ambiental ou dano a terceiros, resultando em responsabilização direta do poder público e aumento da exposição a litígios.
+ | 
+
+
+
+Baixa
+ | 
+
+
+
+Alto
+ | 
+
+
+
+Médio
+ | 
+
+Inserir, já nos editais e contratos, cláusulas claras de obrigatoriedade e comprovação das apólices dos seguros correspondentes, vinculando a Ordem de início de Serviço (OS) à entrega desses documentos.
+ | 
+
+Contratante: Quando não prever na documentação da contratação os seguros necessários.
+
+Contratada: Quando deixar de apresentar apólice de seguro obrigatório, definido no edital e seus anexos.
+ | 
+
+R11
+ | 
+
+Compatibilização Anteprojeto x Projeto Executivo
+ | Divergências técnicas entre o anteprojeto disponibilizado pela Administração e os levantamentos, estudos e soluções desenvolvidos pela CONTRATADA no projeto executivo, especialmente quanto à integração hidráulica entre canal existente, reservatórios, bacias de amortecimento, barragem urbana, sistema de bombeamento, redes interferentes, níveis altimétricos, condicionantes geotécnicas, fases construtivas e manutenção da mobilidade urbana durante a execução.
+ | Necessidade de reestudos, revisões de premissas hidráulicas e estruturais, ajustes de soluções executivas, alteração de quantitativos, reprogramação de frentes de serviço, atraso na conclusão dos projetos, postergação do início de etapas críticas da obra e impacto no cronograma físico-financeiro global.
+ | 
+
+Média
+ | 
+
+Alto
+ | 
+
+Alto
+ | Estabelecer, já no edital e no contrato, diretrizes claras de compatibilização técnica, prevendo fase inicial obrigatória de validação integrada entre CONTRATANTE e CONTRATADA antes do início das obras. Exigir modelagem hidráulica consolidada, compatibilização multidisciplinar (civil, geotecnia, hidráulica, pavimentação, trânsito e eletromecânica), cronograma de entregas parciais de projeto e rotina formal de análise técnica com prazos definidos. Recomenda-se utilização de plataforma BIM/GIS ou equivalente para gestão de interfaces.
+ | 
+
+
+
+Contratada
+ | 
+
+
+
+
+
+
+
+
+
+
+
+
+R12
+ | 
+
+
+
+
+
+
+
+
+
+
+
+
+Chuvas Ordinárias (execução e perdas de serviços)
+ | 
+
+
+
+
+
+
+
+
+
+
+Execução de serviços relevantes em período chuvoso, seja por atraso, má avaliação ou imprudência climática, além de danos ou perda de serviços já concluídos em razão de chuvas ordinárias.
+ | 
+
+
+
+
+
+
+
+
+
+
+Paralisação de serviços, retrabalho, perdas de material, acidentes, danos ambientais, atrasos e necessidade de refazer serviços executados devido à ocorrência de chuvas ordinárias.
+ | 
+
+
+
+
+
+
+
+
+
+
+
+
+Baixa
+ | 
+
+
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+
+
+
+
+Médio
+ | 
+
+
+Contratante: Informar claramente as condições contratuais e aprovar ajustes de cronograma que evitem a concentração de serviços críticos nos períodos chuvosos; prever contratualmente a exigência de medidas preventivas.
+
+Contratada: Planejar a execução considerando a sazonalidade das chuvas da região; ajustar frentes de trabalho; monitorar continuamente as condições meteorológicas; adotar protocolos de paralisação preventiva; contratar seguro obrigatório para cobertura de danos a serviços já concluídos; responder integralmente pelos prejuízos em caso de negligência ou falha de planejamento.
+
+
+ | 
+
+Contratada: Responsável integralmente nos casos de chuvas ordinárias, típicas da sazonalidade da região, cabendo-lhe absorver os custos e riscos, inclusive por meio do seguro obrigatório.
+
+Compartilhado: Nos casos de chuvas em patamar limítrofe, superiores à média histórica, mas sem configuração de evento extraordinário, os impactos serão repartidos na proporção de 70% para a Contratada e 30% para a Contratante, em observância ao princípio da alocação dos riscos a quem melhor pode gerenciá-los (art. 103 da Lei 14.133/2021).
+
+Observação: As chuvas extraordinárias, caracterizadas por volumes pluviométricos atípicos e imprevisíveis, são tratadas especificamente no Risco 13.
+ | 
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação
+ | 
+
+ID (1)
+ | TIPO DE RISCO (2)
+[Categoria] Causa do risco
+ | 
+
+EVENTO DE RISCO (3)
+ | 
+
+MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | 
+PROBABILIDADE (5)
+ | 
+IMPACTO (6)
+ | NIVEL DE RISCO (7)
+ | 
+MEDIDAS DE MITIGAÇÃO (8)
+ | 
+ALOCAÇÃO (9)
+ | 
+
+
+
+
+
+
+
+
+
+
+
+R13
+ | 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Caso fortuito ou força maior
+ | 
+
+
+
+
+
+
+
+
+Chuvas extraordinárias: Ocorrência de chuvas em volumes atípicos e imprevisíveis, acima das médias históricas registradas para a região da obra, caracterizadas por índices pluviométricos excepcionais e reconhecidos oficialmente por órgãos competentes (como ANA, INMET ou Defesa Civil).
+ | 
+
+
+
+
+
+
+
+Paralisação total ou parcial de serviços; retrabalho em frentes críticas; danos a estruturas provisórias e definitivas; atrasos relevantes no cronograma; necessidade de reprogramação contratual; impactos financeiros significativos; possibilidade de decretação de situação de emergência ou calamidade pública.
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Média
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+Contratante: Reconhecer formalmente a ocorrência de evento extraordinário e adotar providências administrativas para viabilizar reequilíbrio contratual; articular com órgãos de proteção civil e ambientais; ajustar o cronograma e metas do contrato.
+
+Contratada: Comunicar imediatamente a ocorrência do evento; adotar medidas emergenciais de segurança para trabalhadores, equipamentos e frentes de obra; preservar registros técnicos (boletins pluviométricos, laudos meteorológicos, fotos e relatórios de campo) para comprovação do evento; colaborar na reprogramação de atividades.
+
+Comprovação: Reequilíbrio e indenização condicionados à comprovação formal dos eventos e custos incorridos, por meio de laudos técnicos, relatórios meteorológicos e documentos fiscais.
+ | 
+
+
+
+
+Na hipótese de ocorrência de chuvas excepcionais, acima das médias históricas regionais e reconhecidas por órgãos oficiais, a responsabilidade será da Contratante, em razão de se tratar de caso fortuito/força maior (art. 393 do Código Civil), alheio à capacidade de gestão da Contratada, nos termos do art.
+103 da Lei nº 14.133/2021. A jurisprudência do TCU consolida esse entendimento ao reconhecer que eventos climáticos imprevisíveis devem ser absorvidos pela Administração, mediante reequilíbrio contratual. À Contratada caberá apenas a adoção imediata de medidas emergenciais de segurança e a comprovação técnica do evento.
+ | 
+
+
+
+
+
+
+
+R14
+ | 
+ | 
+
+
+
+
+
+
+Ocorrência de eventos de ordem pública que impeçam o livre acesso às áreas de execução da obra (manifestações, bloqueios, conflitos sociais ou greves).
+ | 
+
+
+
+
+
+
+Paralisação de frentes de serviço, impossibilidade de acesso, riscos à integridade da equipe, atraso no cronograma e possíveis pleitos de reequilíbrio contratual.
+ | 
+
+
+
+
+
+
+
+Baixa
+ | 
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+Médio
+ | 
+
+
+
+
+Contratante: Atuar institucionalmente junto a órgãos públicos de segurança e ordem, articular soluções emergenciais, avaliar prorrogações e reequilíbrios.
+
+Contratada: Monitorar e comunicar formalmente os impedimentos, manter registros documentais dos fatos, comprovar custos e impactos.
+ | 
+Contratada: Responsável apenas por registrar e comunicar tempestivamente os fatos, sem assumir custos decorrentes, já que não tem capacidade de prevenir ou mitigar o evento.
+
+Contratante: Responsável pelos impactos financeiros e de prazo, por configurar evento de ordem pública alheio à esfera da contratada (fato do príncipe/força maior).
+
+Compartilhado (limitado): Pode-se prever que os custos administrativos de preservação do canteiro e segurança imediata sejam inicialmente arcados pela Contratada, mas o impacto principal (prazo e reequilíbrio) recairá sobre a Contratante.
+ | 
+
+
+
+
+
+
+
+
+
+
+R15
+ | 
+ | 
+
+
+
+
+
+
+
+
+
+Ocorrência de epidemias, pandemias ou emergências sanitárias que inviabilizem a execução regular da obra.
+ | 
+
+
+
+
+
+
+
+Interrupção ou suspensão do contrato; necessidade de desmobilização parcial ou total; aplicação de medidas sanitárias obrigatórias; aumento de custos indiretos; impactos no cronograma e possíveis pleitos de reequilíbrio.
+ | 
+
+
+
+
+
+
+
+
+
+
+Baixa
+ | 
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+
+
+Médio
+ | 
+
+
+
+
+Contratante: Autorizar formalmente paralisações quando impostas por autoridades sanitárias; ajustar prazos e reconhecer reequilíbrios econômicos; fiscalizar o cumprimento das medidas emergenciais.
+
+Contratada: Implementar plano de saúde e segurança ocupacional compatível com a obra; adotar medidas sanitárias de prevenção e controle; comunicar formalmente a ocorrência; registrar documentalmente os impactos para eventual reequilíbrio.
+ | 
+
+Contratada: Responsável pela execução do plano de saúde, medidas sanitárias preventivas, adequação do ambiente de trabalho e pela comunicação imediata dos impactos.
+
+Contratante: Responsável pelos custos extraordinários e atrasos decorrentes de medidas de autoridades públicas que impliquem paralisação total ou restrição generalizada, por configurarem caso fortuito/força maior.
+
+Compartilhado: A responsabilidade será compartilhada, sendo da Contratada os custos de adequação interna (equipamentos de proteção, protocolos de saúde no canteiro), e da Contratante os impactos financeiros e de prazo advindos de paralisações ou restrições impostas por órgãos oficiais.
+ | 
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação
+ | 
+
+ID (1)
+ | TIPO DE RISCO (2)
+[Categoria] Causa do risco
+ | 
+
+EVENTO DE RISCO (3)
+ | 
+
+MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | 
+PROBABILIDADE (5)
+ | 
+IMPACTO (6)
+ | NIVEL DE RISCO (7)
+ | 
+MEDIDAS DE MITIGAÇÃO (8)
+ | 
+ALOCAÇÃO (9)
+ | 
+
+
+
+
+
+
+
+
+R16
+ | 
+
+
+
+
+
+
+
+
+Orçamento subestimado
+ | 
+O orçamento estimativo da contratação poderá apresentar subavaliação de custos unitários, quantitativos insuficientes, premissas econômicas defasadas ou metodologia inadequada de precificação, especialmente em relação a serviços de alta complexidade técnica e forte variabilidade executiva, tais como reconstrução de canal urbano existente, escavações profundas, contenções provisórias, rebaixamento de lençol freático, remanejamento de interferências subterrâneas, estruturas hidráulicas especiais, sistemas de bombeamento, mobilização em ambiente urbano adensado, recomposição viária e operação por fases com manutenção do tráfego..
+ | 
+
+
+Fracasso parcial da licitação por ausência de propostas exequíveis, baixa competitividade, apresentação de descontos artificiais seguidos de pleitos posteriores, desequilíbrio econômico-financeiro, pedidos de revisão contratual, redução de produtividade, paralisações parciais, supressão indevida de qualidade executiva, necessidade de aditivos e comprometimento do cronograma físico-financeiro..
+ | 
+
+
+
+
+
+
+
+
+Média
+ | 
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+Alto
+ | 
+Contratante: elaborar orçamento referencial robusto com base em SINAPI, SICRO e composições próprias justificadas; utilizar cotações atualizadas para bombas, equipamentos eletromecânicos e insumos específicos; considerar custos indiretos urbanos relevantes (trânsito, sinalização, operação noturna, logística restrita, interferências); promover análise crítica por equipe multidisciplinar; adotar matriz de riscos coerente com o objeto.
+
+Contratada: realizar diligência prévia independente sobre quantitativos, produtividade, logística urbana, interferências e custos reais de execução; apresentar proposta consistente e exequível; considerar riscos ordinários alocados contratualmente; formular pedidos de esclarecimento tempestivos durante a fase externa.
+
+ | 
+Contratante: responsável quando a subestimação decorrer de erro relevante do orçamento referencial, quantitativos manifestamente insuficientes, omissão de serviços essenciais ou premissas técnicas/econômicas incompatíveis com a realidade do empreendimento.
+Contratada: responsável quando apresentar proposta inexequível por erro próprio de composição, produtividade irreal, subprecificação voluntária ou desconsideração de riscos ordinários claramente alocados no edital.
+Compartilhado: quando a insuficiência orçamentária decorrer simultaneamente de fatores de mercado supervenientes, elevada volatilidade econômica ou eventos extraordinários parcialmente imprevisíveis, mediante critérios de reequilíbrio.
+ | 
+
+
+
+
+
+
+
+
+
+
+
+R17
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Geológico
+ | 
+
+
+
+
+
+
+
+
+Presença de solos ou formações rochosas não previstas, condições geotécnicas desfavoráveis, ocorrência de cavidades subterrâneas ou instabilidade de taludes que não tenham sido identificados em estudos preliminares.
+ | 
+
+
+
+
+
+
+
+
+Necessidade de alterações de método executivo; reforços e contenções adicionais; revisões estruturais; incremento de drenagem; aumento de custos e de prazos contratuais.
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Média
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+Contratante: Analisar e aprovar prontamente soluções alternativas propostas; autorizar investigações complementares e reforços técnicos sempre que demandados; ajustar cronogramas quando justificado.
+
+Contratada: Executar investigações geotécnicas adicionais em trechos críticos; monitorar permanentemente condições de campo; adotar técnicas adequadas de estabilização, drenagem e contenção; propor soluções executivas mitigatórias.
+ | 
+Contratada: Responsável por falhas na execução de investigações geotécnicas sob sua responsabilidade, bem como pela não adoção de soluções adequadas diante de condições detectadas no curso do projeto executivo.
+
+Contratante: Responsável por impactos decorrentes da ausência de informações relevantes no anteprojeto e pela disponibilização de dados desatualizados ou inconsistentes de sondagens pré-existentes.
+
+Compartilhado: Nos casos de condições geológicas supervenientes e imprevisíveis (ex.: cavernas não detectáveis em sondagens padrão, movimentos tectônicos atípicos), os impactos serão repartidos de forma 70% para a Contratada e 30% para a Contratante, em observância ao princípio da alocação de riscos a quem melhor pode gerenciá-los (art. 103 da Lei nº 14.133/2021).
+ | 
+
+
+
+
+
+
+
+
+
+
+
+R18
+ | 
+
+
+
+
+
+
+
+
+
+Interrupção do tráfego/interferência em obra de drenagem, recomposição do canal e pavimentação de trechos específicos
+ | 
+
+
+
+
+
+
+
+Durante a execução das obras, será necessária a intervenção direta sobre a pista existente, ocasionando interrupções temporárias, desvios de tráfego ou redução de faixas, o que pode gerar riscos à segurança dos usuários e trabalhadores, além de comprometer a fluidez viária.
+ | 
+
+
+
+
+
+
+
+
+Ocorrência de acidentes envolvendo usuários ou trabalhadores, congestionamentos significativos, danos à imagem institucional, atrasos no cronograma devido a paralisações ou dificuldades na movimentação de equipamentos e materiais.
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Média
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+Contratante: Aprovar previamente os planos de sinalização, desvios e gestão de tráfego apresentados pela contratada; garantir compatibilidade com normas de trânsito; articular soluções junto a órgãos competentes de fiscalização e segurança viária.
+
+Contratada: Elaborar e implementar plano operacional de gerenciamento de tráfego; instalar sinalização provisória adequada e dispositivos de segurança; manter comunicação contínua com a comunidade local; treinar equipes para atuação em condições de tráfego compartilhado; registrar ocorrências e ajustar procedimentos conforme necessidade.
+ | 
+Contratada: Responsável por elaborar e executar o plano de gerenciamento de tráfego, sinalização provisória, treinamento e comunicação com usuários, arcando com custos decorrentes de falhas de gestão ou omissão.
+
+Contratante: Responsável por aprovar os planos e prover suporte institucional junto a órgãos de trânsito e segurança; responder por impactos advindos de indeferimento ou atraso na aprovação dos planos, desde que a contratada tenha cumprido sua obrigação tempestivamente.
+
+Compartilhado: Risco deve ser considerado compartilhado, pois depende da execução técnica da contratada, mas também da aprovação e suporte da contratante e dos órgãos competentes. A alocação equilibrada evita transferência indevida e assegura corresponsabilidade.
+ | 
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação
+ | 
+
+ID (1)
+ | TIPO DE RISCO (2)
+[Categoria] Causa do risco
+ | 
+
+EVENTO DE RISCO (3)
+ | 
+
+MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | 
+PROBABILIDADE (5)
+ | 
+IMPACTO (6)
+ | NIVEL DE RISCO (7)
+ | 
+MEDIDAS DE MITIGAÇÃO (8)
+ | 
+ALOCAÇÃO (9)
+ | 
+
+
+
+
+
+
+
+
+
+
+
+R19
+ | 
+
+
+
+
+
+
+
+
+
+
+Modificações das especificações de serviço
+ | 
+
+
+
+
+
+
+
+
+Durante a execução contratual, podem ocorrer alterações nas especificações de materiais e serviços, seja por atualização normativa, exigências de desempenho ou mudanças nas condições locais de aplicação.
+ | 
+
+
+
+
+
+
+
+
+
+Retrabalhos, necessidade de substituição de materiais, alterações em métodos construtivos, reprogramação do cronograma e aumento de custos.
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Baixa
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+
+
+
+Médio
+ | 
+
+
+
+
+
+
+Contratante: Notificar formalmente a contratada sobre alterações normativas, validar tecnicamente as mudanças e, quando aplicável, promover reequilíbrio contratual.
+
+Contratada: Adequar os métodos construtivos, propor alternativas técnicas equivalentes ou superiores, e comprovar a conformidade dos novos materiais ou serviços.
+ | Contratada: Responsável pela adequação de métodos e materiais sempre que as modificações decorrerem de falhas em sua proposta, não conformidade técnica ou soluções inadequadas escolhidas pela própria contratada.
+
+Contratante: Responsável pelas modificações que tenham origem em mudanças normativas, exigências supervenientes de órgãos competentes ou decisões administrativas.
+
+Compartilhado: Deve ser considerado compartilhado, sendo:
+
+Contratada → absorve custos e ajustes quando o problema está na execução ou em soluções técnicas de sua escolha.
+
+Contratante → absorve custos e prazos quando a alteração decorre de fato externo (norma, exigência de órgão, diretriz pública).
+ | 
+
+
+
+
+
+
+
+R20
+ | 
+
+
+
+
+
+
+
+Patrimônio histórico, artístico e cultural
+ | 
+
+
+
+
+
+Durante as escavações e movimentações de solo, podem ser identificados bens ou sítios de valor histórico, artístico, arqueológico ou cultural não mapeados previamente.
+ | 
+
+
+
+
+
+Paralisação de frentes de serviço, necessidade de estudos arqueológicos adicionais, interdição parcial da obra, atrasos no cronograma e custos indiretos.
+ | 
+
+
+
+
+
+
+
+Baixa
+ | 
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+Médio
+ | 
+
+
+
+Contratante: Articular com os órgãos de proteção do patrimônio cultural e aprovar soluções que viabilizem a continuidade da obra em conformidade legal.
+
+Contratada: Interromper imediatamente a execução no local afetado, preservar a área, comunicar a fiscalização e colaborar com os estudos necessários, ajustando o planejamento da obra.
+ | 
+Contratada: Responsável apenas por paralisar e preservar a área, comunicar a ocorrência e colaborar tecnicamente. Não deve arcar com custos ou atrasos decorrentes da proteção legal do patrimônio.
+
+Contratante: Responsável pela articulação institucional com os órgãos de proteção, pela definição das providências legais e pela absorção dos impactos financeiros e de prazo.
+ | 
+
+
+
+
+
+
+
+R21
+ | 
+
+
+
+
+
+
+Obsolescência tecnológica, falta de inovação técnica, deficiência de equipamentos ou baixo desempenho da contratada.
+ | 
+
+
+
+
+
+Utilização de equipamentos obsoletos, métodos ultrapassados, baixa produtividade ou falta de inovação técnica por parte da contratada, comprometendo a produtividade e a qualidade da execução.
+ | 
+
+
+
+
+
+
+Baixo desempenho produtivo, não atendimento a requisitos técnicos, aumento de prazos e custos indiretos.
+ | 
+
+
+
+
+
+
+
+Média
+ | 
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+Contratante: Exigir previamente a relação de equipamentos e métodos executivos a serem utilizados, fiscalizando seu desempenho durante a obra.
+
+Contratada: Empregar equipamentos modernos e devidamente aferidos, capacitar operadores e buscar soluções inovadoras para garantir eficiência e qualidade.
+ | 
+Contratada: Responsável primária, pois tem o dever de utilizar equipamentos em condições adequadas, métodos compatíveis com os requisitos contratuais e desempenho adequado ao cumprimento do prazo e da qualidade da obra.
+
+Contratante: Responsável por exigir e fiscalizar os padrões mínimos previstos em edital e contrato.
+
+Compartilhado: Risco deve ser considerado compartilhado, mas com predominância da Contratada, já que a gestão operacional e tecnológica está sob sua alçada. A Contratante apenas complementa com o papel fiscalizatório.
+ | R22
+ | Inflação/flutuação de câmbio
+ | Variações significativas de inflação ou câmbio durante a execução contratual podem impactar o custo de insumos, equipamentos importados ou materiais indexados.
+ | Aumento dos custos diretos da obra, risco de desequilíbrio econômico-financeiro e necessidade de revisão contratual.
+ | Média
+ | Alto
+ | Alto
+ | Contratante: Prever mecanismos de reajuste ou repactuação contratual conforme índices oficiais.
+
+Contratada: Planejar aquisições estratégicas, manter estoque regulador e buscar fornecedores alternativos para reduzir exposição cambial.
+ | Contratada: Responsável por absorver as oscilações ordinárias e previsíveis, dentro da variação normal de mercado já considerada na proposta.
+
+Contratante: Responsável pelas variações extraordinárias e abruptas, que descaracterizam o equilíbrio contratual, cabendo-lhe promover o reequilíbrio com base na lei e índices oficiais.
+
+Compartilhado: Risco deve ser compartilhado, sendo a contratada responsável pela gestão preventiva e absorção das flutuações normais, enquanto a contratante deve assumir os impactos de choques extraordinários (inflação descontrolada, crises cambiais, variações abruptas em índices de insumos importados).
+ | 
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1A - Matriz de Riscos relacionados ao Planejamento e Gestão da Contratação
+ | 
+
+ID (1)
+ | TIPO DE RISCO (2)
+[Categoria] Causa do risco
+ | 
+
+EVENTO DE RISCO (3)
+ | 
+
+MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | 
+PROBABILIDADE (5)
+ | 
+IMPACTO (6)
+ | NIVEL DE RISCO (7)
+ | 
+MEDIDAS DE MITIGAÇÃO (8)
+ | 
+ALOCAÇÃO (9)
+ | 
+
+
+
+
+
+
+
+
+R23
+ | 
+
+
+
+
+
+
+
+Aumento de insumos desproporcionais
+ | 
+
+
+
+
+
+
+Alteração súbita e desproporcional nos preços de insumos essenciais (cimento, aço, ligantes asfálticos, combustíveis) em relação ao previsto no orçamento de referência.
+ | 
+
+
+
+
+
+
+Elevação significativa dos custos, inviabilizando a execução conforme os preços contratados, gerando risco de paralisação ou necessidade de aditivos.
+ | 
+
+
+
+
+
+
+
+
+Média
+ | 
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+Contratante: Adotar mecanismos de reequilíbrio econômico-financeiro quando comprovado aumento desproporcional, conforme normas vigentes.
+
+Contratada: Diversificar fornecedores, negociar contratos de fornecimento de longo prazo e adotar práticas de compra antecipada para itens críticos.
+ | 
+Contratada: Responsável por absorver variações ordinárias e previsíveis de mercado, já consideradas no planejamento da proposta (curto prazo, sazonalidades).
+
+Contratante: Responsável por reconhecer e absorver impactos de aumentos extraordinários e desproporcionais, alheios à capacidade de gestão da contratada, mediante reequilíbrio contratual.
+
+Compartilhado: Risco deve ser considerado compartilhado:
+Ordinárias → Contratada.
+Extraordinárias (aumento súbito, fora da curva histórica,
+comprovado por índices oficiais) → Contratante.
+ | 
+
+
+
+
+
+
+
+
+R24
+ | 
+
+
+
+
+
+
+
+
+Reajuste ou Repactuação mal formulada
+ | 
+
+
+O instrumento convocatório, a minuta contratual ou os documentos técnicos poderão prever fórmula de reajuste inadequada, índice setorial incompatível, marco temporal impreciso, ausência de critérios objetivos para repactuação de parcelas com predominância de mão de obra ou redação ambígua quanto à periodicidade e metodologia de recomposição, especialmente em empreendimento de longa duração e alta sensibilidade a insumos como aço, cimento, CAP, tubos, concreto, energia elétrica, equipamentos eletromecânicos e mão de obra especializada..
+ | 
+
+
+
+Controvérsias interpretativas entre as partes, judicialização administrativa ou judicial, pedidos recorrentes de reequilíbrio econômico-financeiro, atraso em medições, retenção de faturamento, perda de competitividade na licitação, propostas majoradas preventivamente, desequilíbrio contratual, redução de ritmo executivo e risco de paralisação parcial das obras.
+ | 
+
+
+
+
+
+
+
+
+Baixa
+ | 
+
+
+
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+
+
+
+Médio
+ | 
+Contratante: estabelecer cláusula contratual clara e completa de reajuste, observando a Lei nº 14.133/2021; definir índice(s) compatíveis com a natureza dos serviços (construção civil, pavimentação, eletromecânico, mão de obra); indicar termo inicial de contagem, periodicidade anual e fórmula matemática objetiva; segregar parcelas relevantes quando tecnicamente justificável; disciplinar expressamente hipóteses distintas de reajuste, repactuação e reequilíbrio extraordinário; submeter a minuta à análise jurídica e econômico-financeira prévia.
+Contratada: analisar criticamente a matriz econômica do edital; solicitar esclarecimentos tempestivos; estruturar proposta considerando a regra contratual vigente; manter memória de cálculo e documentação comprobatória para futuros pleitos legítimos.
+.
+ | 
+Contratante: responsável quando a distorção decorrer de cláusula editalícia ou contratual deficiente, índice manifestamente inadequado, omissão normativa relevante ou erro de redação que comprometa a recomposição ordinária de preços.
+Contratada: responsável quando formular pleitos indevidos, interpretar cláusulas de forma incompatível com o edital, deixar de apresentar documentação necessária ou pretender transferir riscos ordinários já precificados na proposta.
+Compartilhado: quando houver controvérsia razoável decorrente de mudanças macroeconômicas relevantes, extinção/substituição de índices oficiais ou fatos supervenientes complexos que exijam solução consensual, observados os arts. 92, 103 e 124 da Lei nº 14.133/2021.
+
+ | 
+
+
+
+
+
+R25
+ | 
+
+
+
+
+
+Transporte
+ | 
+
+
+
+Transporte de materiais pétreos, betuminosos, cimento, madeira, aço, concreto e resíduos de obra entre jazidas, usinas, canteiro de obras e frentes de serviço.
+ | 
+Falhas logísticas ou operacionais, como sobrecarga de veículos, acondicionamento inadequado, mistura de materiais distintos, atrasos nas entregas, desvios de rota e falta de controle das distâncias percorridas, podem causar perdas de material, contaminação, comprometimento da qualidade da obra, aumento de custos e impacto no cronograma da obra.
+ | 
+
+
+
+
+
+Média
+ | 
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+Alto
+ | 
+
+
+Planejar rotas e cronogramas de transporte conforme o projeto executivo; utilizar veículos adequados e em boas condições; assegurar o acondicionamento, cobertura e rastreamento dos materiais; controlar a pesagem e o tempo de deslocamento; atender integralmente às normas de segurança e ambientais.
+ | 
+
+
+
+
+
+Contratada
+ | 
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1B - Matriz de Riscos associados à execução dos serviços
+ | 
+
+ID (1)
+ | 
+
+FAMÍLIA DE SERVIÇO (2)
+ | 
+
+ITENS DE SERVIÇO (3)
+ | 
+
+MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | 
+PROBABILIDADE (5)
+ | 
+IMPACTO (6)
+ | 
+NÍVEL DE RISCO (7)
+ | 
+MEDIDAS DE MITIGAÇÃO (8)
+ | 
+ALOCAÇÃO (9)
+ | 
+
+
+
+
+
+R26
+ | 
+
+
+
+Movimentação de Terra, Escavações, Contenções e Implantação de Estruturas Hidráulicas
+ | 
+Escavações mecanizadas e manuais, carga e transporte de material, escavação em solo saturado, escavação em rocha quando necessária, reaterros compactados, conformação geométrica de bacias de amortecimento, escavações para barragem urbana, escavações e demolições para reconstrução do canal existente, valas para galerias e travessias hidráulicas, regularização de fundo, substituição de solo inadequado, contenções provisórias e definitivas, estabilização de taludes, drenagem provisória e rebaixamento de lençol freático.
+ | Ocorrência de solos com características distintas das previstas, presença de material impróprio, lençol freático elevado, surgência d’água, volumes superiores de escavação ou reaterro, necessidade de substituição de solo, instabilidade de taludes, recalques, interferências subterrâneas ocultas, dificuldade operacional em áreas urbanas confinadas e necessidade de contenções adicionais poderão comprometer o equilíbrio entre volumes, gerar retrabalhos, elevar custos, atrasar frentes críticas e impactar diretamente a implantação das bacias, barragem, canal e estruturas associadas.
+ | 
+
+
+
+
+
+Média
+ | 
+
+
+
+
+
+Alto
+ | 
+
+
+
+
+
+Alto
+ | 
+Contratante: Aprovar prontamente soluções alternativas para solos críticos e contenções emergenciais; facilitar autorizações de acesso para investigações adicionais; garantir resposta célere aos questionamentos em frentes críticas.
+
+Contratada: Executar sondagens/monitoramento geotécnico contínuo; ajustar métodos executivos (drenagem provisória, pré-carregamento, estabilização, contenções) conforme achados de campo; manter plano de gestão de taludes com inspeções e correções imediatas.
+ | Contratada: responde pelos riscos ordinários de escavação, produtividade, métodos construtivos, drenagem provisória, estabilidade operacional e controle executivo.
+Contratante: responde por omissões relevantes em estudos existentes, restrições de acesso não informadas e demora injustificada na aprovação de soluções indispensáveis.
+ | 
+
+R27
+ | 
+Pavimentação e Recomposição Viária Localizada
+ | Demolição e remoção do pavimento existente nos trechos em que a recuperação ou reconstrução do canal exigir intervenção estrutural, recomposição de subleito, sub-base e base, imprimação, pintura de ligação, aplicação de CBUQ, recomposição de calçadas e meios-fios quando afetados, fresagem localizada, capa asfáltica complementar, ajustes de drenagem superficial e sinalização horizontal nos segmentos recompostos.
+ | Variações na qualidade dos agregados e ligantes, umidade inadequada, falhas de compactação, deficiência de aderência entre camadas, execução fora das condições climáticas recomendadas, espessuras inferiores às especificadas, baixa regularidade superficial ou incompatibilidade entre a recomposição e o pavimento adjacente poderão comprometer a durabilidade da pista restaurada, resultando em recalques, trincas, desagregação, afundamentos localizados, infiltrações, desconforto ao tráfego e patologias precoces nos trechos reconstruídos após as obras do canal.
+ | 
+
+Baixa
+ | 
+
+Alto
+ | 
+
+Médio
+ | 
+Contratante: aprovar previamente especificações técnicas, espessuras estruturais e critérios de recomposição; fiscalizar interface entre o pavimento novo e o existente; validar plano executivo de liberação ao tráfego; acompanhar ensaios de controle tecnológico.
+Contratada: qualificar previamente fornecedores; executar controle rigoroso de usinagem, transporte, lançamento e compactação das misturas asfálticas; realizar ensaios de densidade, teor de ligante e granulometria; garantir regularidade superficial e nivelamento com as pistas adjacentes; rastrear lotes aplicados; proteger as áreas executadas até a liberação ao tráfego.
+.
+ | Contratada
+Responsável pelos riscos ordinários relacionados à qualidade dos materiais, processo executivo, controle tecnológico, produtividade, acabamento e desempenho inicial dos trechos recompostos.
+
+Compartilhado: somente em hipóteses extraordinárias devidamente comprovadas, conforme critérios objetivos previstos contratualmente.
+
+ | 
+
+
+
+R28
+ | 
+
+
+Drenagem Provisória, Desvio de Fluxos e Proteção de Frentes de Obra
+ | 
+Implantação, operação e manutenção de canais provisórios, valas de desvio, bombeamento temporário, by-pass hidráulico, ensecadeiras, barreiras de contenção, caixas de retenção de sedimentos, tubulações provisórias, sarjetas temporárias, proteção de taludes e escavações, sistemas emergenciais de escoamento, limpeza contínua de dispositivos provisórios e monitoramento hidrológico das frentes de serviço..
+ | Dimensionamento insuficiente, falha operacional, entupimento, assoreamento, rompimento de estruturas provisórias, interrupção de bombeamento, ausência de manutenção preventiva ou inadequação frente às chuvas ordinárias poderão provocar alagamento de frentes de obra, carreamento de materiais, erosões, instabilidade de taludes, inundação de vias públicas, danos ao canal existente, prejuízo a imóveis lindeiros, paralisação de serviços e atrasos relevantes no cronograma contratual.
+ | 
+
+
+
+Média
+ | 
+
+
+
+Alto
+ | 
+
+
+
+Alto
+ | Contratada: elaborar projeto executivo específico de drenagem provisória compatível com cada etapa da obra; manter bombas reserva e geradores; realizar limpeza diária de dispositivos; monitorar previsões meteorológicas; implantar plano de resposta rápida para chuvas; inspecionar continuamente valas, ensecadeiras e by-pass; manter equipes de prontidão 24h em períodos críticos; registrar ocorrências e ações corretivas.
+
+ | Contratada
+Responsável pelos riscos ordinários de concepção, dimensionamento, operação, manutenção e eficiência da drenagem provisória, por se tratar de solução executiva temporária sob seu controle direto.
+Contratante: responderá quando houver impedimento administrativo injustificado à implantação das medidas necessárias, atraso relevante na aprovação de soluções emergenciais ou omissão de informação técnica essencial disponível.
+
+ | 
+Anexo da Matriz de Alocação de Riscos-Contratação Integrada.
+
+Quadro 1B - Matriz de Riscos associados à execução dos serviços
+ | 
+
+ID (1)
+ | 
+
+FAMÍLIA DE SERVIÇO (2)
+ | 
+
+ITENS DE SERVIÇO (3)
+ | 
+
+MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | 
+PROBABILIDADE (5)
+ | 
+IMPACTO (6)
+ | 
+NÍVEL DE RISCO (7)
+ | 
+MEDIDAS DE MITIGAÇÃO (8)
+ | 
+ALOCAÇÃO (9)
+ | 
+
+R29
+ | 
+Administração Local, Canteiro de Obras, Mobilização e Operação Urbana
+ | 
+
+Administração local da obra, implantação e manutenção de canteiro principal e bases operacionais auxiliares, mobilização e desmobilização de equipes, máquinas e equipamentos, instalações provisórias, energia e água de apoio, almoxarifado, oficina, central administrativa, estruturas de apoio operacional, sinalização temporária, logística urbana de acesso e controle documental da execução.
+ | Instalação inadequada do canteiro, localização incompatível com a logística das frentes, insuficiência de equipe administrativa e técnica, falhas de planejamento operacional, mobilização tardia de máquinas e equipamentos, desorganização documental, deficiência de suprimentos ou inadequação das estruturas de apoio poderão comprometer o início tempestivo das obras, a coordenação simultânea entre lotes e frentes urbanas, o controle físico-financeiro, a produtividade das equipes e o cumprimento do cronograma contratual.
+ | 
+
+Média
+ | 
+
+Médio
+ | 
+
+Médio
+ | 
+Contratada: planejar a mobilização em etapas compatíveis com o cronograma; implantar canteiro conforme normas técnicas, ambientais e de segurança; estruturar equipe administrativa e técnica suficiente; assegurar sistemas de controle documental, medição e comunicação; garantir logística urbana adequada entre frentes, estoques mínimos e manutenção dos equipamentos mobilizados.
+
+ | 
+
+Contratada
+ | 
+
+
+
+
+R30
+ | 
+
+
+
+Segurança do Trabalho, Saúde Ocupacional e Operação em Área Urbana
+ | 
+Escavações profundas, trabalho em valas e espaços confinados, operação de máquinas pesadas, movimentação de cargas, içamento de equipamentos eletromecânicos, demolições, atividades em proximidade ao tráfego urbano, serviços noturnos, instalações elétricas provisórias, montagem de contenções, trabalho em altura, sinalização de frentes de obra e rotinas de saúde e segurança ocupacional.
+ | Falhas de planejamento preventivo, ausência de isolamento adequado, deficiência de treinamento, uso incorreto de EPIs/EPCs, escavações sem escoramento suficiente, interação insegura entre máquinas e pedestres, queda de materiais, soterramentos, choques elétricos, atropelamentos, acidentes com equipamentos ou exposição a agentes nocivos poderão resultar em lesões graves, fatalidades, embargos administrativos, paralisação de frentes de serviço, responsabilização civil e trabalhista, danos reputacionais e atraso relevante no cronograma contratual..
+ | 
+
+
+
+
+Média
+ | 
+
+
+
+
+Alto
+ | 
+
+
+
+
+Alto
+ | 
+Contratada: implementar sistema efetivo de SST; elaborar APRs e procedimentos operacionais; realizar DDS diário; treinar continuamente equipes próprias e terceirizadas; garantir fornecimento e uso de EPIs/EPCs; escorar valas e escavações; sinalizar e isolar áreas; manter supervisão de segurança em campo; controlar jornadas; disponibilizar plano de emergência, resgate e primeiros socorros; investigar incidentes e corrigir causas raiz.
+ | 
+
+
+
+
+Contratada
+ | 
+
+
+
+
+R31
+ | 
+
+
+Medição Contratual, Controle Tecnológico, Fiscalização e Governança Financeira
+ | Levantamento de quantidades executadas, boletins de medição mensal, memória de cálculo, aferição topográfica, diário de obras, registros fotográficos, controle tecnológico de serviços, conferência de volumes escavados e transportados, medição de pavimentação recomposta, estruturas hidráulicas implantadas, equipamentos instalados, validação de marcos físicos, auditoria documental e processamento de pagamentos.
+ | Erros de medição, duplicidade de quantitativos, apropriação indevida de serviços não executados, divergência entre campo e boletins, falhas de memória de cálculo, medição por estimativa sem lastro técnico, lançamentos indevidos de transporte, superavaliação de volumes escavados, pagamento por qualidade não atingida ou conluio entre agentes poderão resultar em superfaturamento, dano ao erário, glosas futuras, responsabilização administrativa/civil/criminal, suspensão de pagamentos, paralisação contratual e comprometimento da credibilidade do empreendimento.
+ | 
+
+
+
+
+Baixa
+ | 
+
+
+
+
+Alto
+ | 
+
+
+
+
+Médio
+ | Contratante: instituir rotina rigorosa de fiscalização e conferência de medições; exigir memória de cálculo detalhada e documentação comprobatória; utilizar aferição topográfica georreferenciada, registros fotográficos e diário de obras; vincular pagamentos a critérios objetivos de qualidade e marcos físicos; promover segregação de funções entre fiscal técnico e financeiro; realizar auditorias periódicas e amostragens independentes.
+Contratada: apresentar medições fidedignas e rastreáveis; manter registros atualizados de campo; disponibilizar as built, croquis, boletins de produção e relatórios de ensaio; adotar controles internos de compliance e dupla checagem; corrigir imediatamente inconsistências apontadas pela fiscalização.
+
+ | Contratada
+Responsável primária por erros, omissões ou fraudes em informações apresentadas para medição, bem como por quantitativos indevidos, documentos inconsistentes ou solicitação de pagamento sem lastro contratual.
+Contratante: responsável quando houver falha grave de fiscalização, pagamento realizado sem conferência mínima exigível ou descumprimento de controles internos obrigatórios.
+
+ | 
+Quadro 1B - Matriz de Riscos associados à execução dos serviços
+ | 
+
+ID (1)
+ | 
+
+FAMÍLIA DE SERVIÇO (2)
+ | 
+
+ITENS DE SERVIÇO (3)
+ | 
+
+MATERIALIZAÇÃO (4)
+ | AVALIAÇÃO DOS RISCOS
+ | RESPOSTAS AOS RISCOS
+ | 
+ | 
+ | 
+ | 
+ | 
+PROBABILIDADE (5)
+ | 
+IMPACTO (6)
+ | 
+NÍVEL DE RISCO (7)
+ | 
+MEDIDAS DE MITIGAÇÃO (8)
+ | 
+ALOCAÇÃO (9)
+ | R32
+ | Interferências Urbanas e Remanejamento de Redes
+ | Identificação, proteção, remanejamento e recomposição de redes de água, esgoto, energia, gás, telecomunicações, iluminação pública, drenagem existente, ligações domiciliares e ativos urbanos diversos incidentes nas áreas das obras.
+ | Descoberta de redes não cadastradas, divergência de localização, necessidade de desligamentos programados, danos acidentais, atraso de concessionárias, paralisação de frentes críticas, retrabalho executivo, custos adicionais e impactos à população usuária dos serviços públicos.
+ | Média
+ | Alto
+ | Alto
+ | Contratante: disponibilizar cadastros existentes, articular concessionárias e apoiar autorizações institucionais. Contratada: executar detecção prévia, sondagens manuais, plano de remanejamento faseado, proteção de ativos e comunicação antecipada.
+
+ | Compartilhado. 
+Contratada responde por danos causados por execução inadequada. 
+Contratante responde por omissão de informações disponíveis ou ausência de articulação institucional.
+ | R33
+ | Controle Ambiental e Gestão de Resíduos
+ | Supressão vegetal autorizada, manejo de solo excedente, transporte e destinação de resíduos de demolição, controle de poeira, ruído, lama, assoreamento, efluentes provisórios, limpeza urbana e atendimento a condicionantes ambientais.
+ | Autuações ambientais, embargo parcial, reclamações da vizinhança, carreamento de sedimentos para o canal, descarte irregular, aumento de custos, necessidade de remediação e atraso contratual.
+ | Médio
+ | Médio
+ | Médio
+ | Contratante: fornecer licenças e condicionantes aplicáveis. Contratada: executar PGRS, umectação de vias, contenção de sedimentos, transporte licenciado, rastreabilidade de resíduos e monitoramento ambiental contínuo.
+ | Contratada, salvo atraso ou deficiência de licenças imputáveis ao Contratante.
+ | R34
+ | Operação de Equipamentos Críticos e Disponibilidade Mecânica
+ | Escavadeiras, bombas provisórias, caminhões, guindastes, vibroacabadoras, rolos compactadores, geradores, equipamentos de içamento e máquinas de apoio às frentes simultâneas.
+ | Quebras recorrentes, indisponibilidade mecânica, falta de peças, baixa produtividade, interrupção de drenagem provisória, atraso de cronograma, elevação de custos indiretos e perda de janelas operacionais noturnas.
+ | Médio
+ | Médio
+ | Médio
+ | Contratada: plano de manutenção preventiva, equipamentos reserva, estoque mínimo de peças, monitoramento de horas trabalhadas e frota compatível. Contratante: celeridade em aprovações logísticas quando necessárias.
+ | Contratada
+ | R35
+ | Comunicação Social e Relação com a Comunidade
+ | Informação à população, sinalização de desvios, atendimento a comerciantes e moradores, gestão de reclamações, comunicação de interdições, canais de contato e transparência operacional.
+ | Resistência social às obras, pressão política, bloqueios locais, judicialização pontual, queda de produtividade, necessidade de alterar frentes e dano reputacional ao empreendimento.
+ | Médio
+ | Médio
+ | Médio
+ | Contratante: apoio institucional e comunicação oficial. Contratada: plano de comunicação social, sinalização clara, cronograma divulgado, equipe de atendimento local e resposta tempestiva a reclamações.
+ | Compartilhado
+ | R36
+ | Comissionamento, Testes e Entrada em Operação do Sistema
+ | Testes hidráulicos integrados, acionamento de bombas, verificação de automação, funcionamento de dispositivos de drenagem, desempenho das bacias, barragem e integração com canal existente.
+ | Sistema entregue sem desempenho esperado, falhas de automação, necessidade de ajustes pós-obra, persistência de alagamentos, retrabalho, atraso no recebimento definitivo e questionamentos técnicos.
+ | Média
+ | Alto
+ | Alto
+ | Contratada: plano formal de comissionamento, testes por etapas, operação assistida, treinamento de equipes do Contratante e correção prévia de não conformidades. Contratante: acompanhar testes e indicar operadores futuros.
+ | Contratada
+ | 

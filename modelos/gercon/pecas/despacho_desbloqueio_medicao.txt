@@ -1,0 +1,21 @@
+Interessado: Diretoria Administrativa
+Processo: [nº do processo]
+Assunto: [Nº]ª Medição (Caixa)
+Contrato: nº [contrato] [Empresa contratada]
+Convênio: Contrato de Repasse [nº e objeto, ex.: MC 0351013-69/2011 Cascavel]
+
+Anexamos no evento ([nº SEI]) a Comunicação CE GIGOV/GO nº [nº/ano] que informa o Desbloqueio da Medição nº [Nº] (Caixa) conforme o quadro abaixo:
+
+Boletim de Medição | Repasse R$ | Contrapartida R$ | Total R$ | Processo
+BM [Nº] Prefeitura | [valor] | [valor ou 0,00] | [total] | [processo]
+Total | [soma] | [soma] | [soma] |
+
+Segue abaixo os dados referente a esta medição:
+
+Período da Medição* | Data do Desbloqueio | Valor R$ da Medição | Repasse | Fonte de Recurso | Contas Vinculadas
+[dd/mm/aaaa a dd/mm/aaaa] | [dd/mm/aaaa] | [valor] | [valor] | [fonte] | [contas vinculadas]
+* De acordo com o relatório contido no evento ([nº SEI]).
+
+Sugerimos o envio dos autos à Diretoria Administrativa.
+
+(Modelo: Despachos GERCON nº 061/2026 e 099/2026. ATENÇÃO À NUMERAÇÃO: a Caixa e a Prefeitura numeram as medições de forma diferente. O "Assunto" e a frase de abertura usam o número da medição da CAIXA, que é a CONTAGEM DA UNIDADE (quantas medições já foram desbloqueadas neste contrato de repasse: veja os despachos de desbloqueio anteriores do mesmo contrato, com grep no caixa/_mapa.tsv e nos andamentos); a CE GIGOV/GO fala em "parcela" (ex.: "32ª parcela"), que é outra numeração e não vai no assunto. A sequência de cada convênio, a fonte (123) e as contas vinculadas estão em modelos/gercon/guias/convenios_caixa.md: a medição é a seguinte à última dali (ou à de um desbloqueio mais novo no processo). Sem como saber, escreva [CONFERIR: nº da medição (Caixa)]. Exemplo do texto real (ex.: "6ª Medição (Prefeitura) / 4ª Medição (Caixa)"); o quadro tem uma linha para CADA BM da Prefeitura coberto por essa medição da Caixa, com "-" nos que não têm valor desbloqueado. Fonte de Recurso: a do processo (nos dois modelos, 123). Interessado: a diretoria que paga (DIRADM ou DIRPPO, como no processo). O texto é SÓ o quadro e o encaminhamento: prestação de contas, certificação da CGM, vigência e outras exigências da CE vão em "alertas", não no despacho. Valores, datas, fonte e contas: copiar da CE GIGOV/GO e do relatório da medição; nada calculado de cabeça. Quando a Caixa desbloqueia BMs agrupados, uma linha por BM da Prefeitura.)

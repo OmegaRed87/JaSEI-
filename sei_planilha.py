@@ -140,8 +140,8 @@ def tempo_extenso(inicio, fim):
 
 
 def descrever_documentos(docs):
-    lidos = [d for d in docs if d["tipo"] in ("pdf_processo", "html", "pdf")]
-    outros = [d for d in docs if d["tipo"] not in ("pdf_processo", "html", "pdf")]
+    lidos = [d for d in docs if d["tipo"] in ("pdf_processo", "html", "pdf", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "imagem_ocr")]
+    outros = [d for d in docs if d["tipo"] not in ("pdf_processo", "html", "pdf", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "imagem_ocr")]
     txt = f"{len(docs)} documentos: {len(lidos)} lidos"
     if outros:
         txt += f"; {len(outros)} não lidos:\n" + "\n".join(

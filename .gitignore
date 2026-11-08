@@ -12,6 +12,7 @@
 !/normas/
 !/modelos/
 /modelos/exemplos/
+/modelos/*/exemplos/
 __pycache__/
 !/unidades/
 /unidades/*/caixa/
@@ -23,6 +24,7 @@ __pycache__/
 /unidades/*/.claude/
 /unidades/*/normas
 /unidades/*/modelos
+/unidades/*/tabelas
 /unidades/*/siglas.md
 /unidades/*/aprendizados.md
 /unidades/*/palavras_monitoradas.txt

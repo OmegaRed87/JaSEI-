@@ -1421,6 +1421,21 @@ def gerar(ini=None, so_tex=False):
     return (destino if ok else None), erro
 
 
+def texto_semana(ini=None):
+    """M-20261107-9: versão em texto do semanal, para quando o PDF falhar (os números principais da semana)."""
+    ini = ini or semana_anterior()[0]
+    fim = ini + timedelta(days=6)
+    d = dados_da_semana(ini, fim)
+    at, an = d["atual"], d["anterior"]
+    f = lambda x: "—" if x is None else (f"{x:.0%}" if isinstance(x, float) and x <= 1 else f"{x:.1f}".replace(".", ","))
+    return "\n".join([
+        f"Semana de {ini:%d/%m} a {fim:%d/%m/%Y} (anterior entre parênteses)",
+        f"• Chegadas {at['chegadas']} ({an['chegadas']}) · saídas {at['saidas']} ({an['saidas']}) · saldo {at['saldo']:+d}",
+        f"• Lead time mediano {f(at['lead'])} d ({f(an['lead'])}) · no prazo {f(at['no_prazo'])} ({f(an['no_prazo'])})",
+        f"• Resposta correta {f(at['correta'])} ({f(an['correta'])}) · retorno {f(at['retorno'])} · "
+        f"conformidade {f(at['conformidade'])} em {at['revisadas']} revisadas"])
+
+
 def main():
     args = sys.argv[1:]
     ini = next((date.fromisoformat(a) for a in args if re.fullmatch(r"\d{4}-\d{2}-\d{2}", a)), None)

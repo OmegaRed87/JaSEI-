@@ -1,0 +1,778 @@
+Fonte: 20_Legislação/Tribunal de Contas da União parcela de maior relevância.pdf
+
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+             
+                Acórdãos                                                                                          
+
+                                                                                                              Voltar
+
+   Número do Acórdão:
+   ACÓRDÃO 2079 / 2014 - SEGUNDA CÂMARA
+
+   Relator:
+   ANA ARRAES
+
+   Processo:
+   033.114/2013-7
+
+   Tipo de processo:
+   REPRESENTAÇÃO (REPR)
+
+   Data da sessão:
+   13/05/2014
+
+   Número da ata:
+   15/2014 - Segunda Câmara
+
+   Interessado / Resposável / Recorrente:
+   3. Representante: Procuradoria da República no Estado do Mato Grosso do Sul/Ministério
+   Público Federal (CNPJ 26.989.715/0017-70).
+
+   Entidade:
+   Empresa Brasileira de Infraestrutura Aeroportuária - Infraero.
+
+   Representante do Ministério Público:
+   não atuou.
+
+   Unidade Técnica:
+   Secretaria de Controle Externo no Estado do Mato Grosso do Sul - Secex/MS.
+
+   Representante Legal:
+   não há.
+
+   Sumário:
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 1/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   REPRESENTAÇÃO. SUPOSTAS IRREGULARIDADES EM PROCESSO LICITATÓRIO DA INFRAERO.
+          DE ELEMENTOS QUE ATESTEM OFENSA À COMPETITIVIDADE NAS EXIGÊNCIAS
+   INEXISTÊNCIA
+   PARA HABILITAÇÃO TÉCNICA. AUSÊNCIA DE EVIDÊNCIAS DE SUPERESTIMATIVA DOS PREÇOS
+   CONTRATADOS. IMPROCEDÊNCIA. CIÊNCIA. ARQUIVAMENTO.
+
+   Acórdão:
+   VISTOS, relatados e discutidos estes autos de representação formulada pelo Ministério Público
+   Federal acerca de possíveis irregularidades na concorrência pública 003/ADCO/SBCG/2013,
+   promovida pela Superintendência Regional do Centro-Oeste da Empresa Brasileira de
+   Infraestrutura Aeroportuária – Infraero, relativa às obras de reforma do Aeroporto Internacional
+   de Campo Grande/MS.
+
+   ACORDAM os ministros do Tribunal de Contas da União, reunidos em sessão da 2ª Câmara,
+   diante das razões expostas pela relatora e com fundamento no art. 6º, inciso XVII, alínea 'c', da
+   Lei Complementar 75/1993 e nos arts. 169, inciso III; 234; 235; 237 e 250, inciso I, do Regimento
+   Interno, em:
+
+   9.1. conhecer da representação e considerá-la improcedente;
+
+   9.2. dar ciência desta deliberação ao representante e à Superintendência Regional do Centro-
+   Oeste da Empresa Brasileira de Infraestrutura Aeroportuária – Infraero;
+
+   9.3. arquivar os autos.
+
+   Quórum:
+
+   13.1. Ministros presentes: Aroldo Cedraz (Presidente), Raimundo Carreiro, José Jorge e Ana
+   Arraes (Relatora).
+   13.2. Ministro-Substituto presente: André Luís de Carvalho.
+
+   Relatório:
+   Trata-se de representação formulada pelo Ministério Público Federal, que foi analisada em
+   pareceres uniformes no âmbito da Secretaria de Controle Externo no Estado do Mato Grosso do
+   Sul – Secex/MS (peças 24 a 26), nos termos da instrução que transcrevo a seguir:
+
+   "INTRODUÇÃO
+   1. Cuidam os autos de representação formulada pelo Ministério Público Federal, assinada pelo
+   Procurador da República Rodrigo Timóteo da Costa e Silva, a respeito de possíveis
+   irregularidades ocorridas na Infraero, relacionadas à Concorrência Pública nº
+   003/ADCO/SBCG/2013, referente à obra de reforma do Aeroporto Internacional de Campo
+   Grande/MS.
+
+   2. O referido certame tem por objeto a contratação de empresa para execução das obras/serviços
+   técnicos de engenharia para recuperação das condições funcionais das taxiways 'CHARLIE', 'DELTA'
+   e 'ECHO' e da pista PPD06/24, com instalação de grooving em toda sua extensão, além do
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 2/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   rejuvenescimento do pavimento do pátio de aviação geral, todos no Aeroporto Internacional de
+   Campo
+        Grande – MS.
+
+   3. Importante registrar que na representação não há pedido de adoção de medida cautelar pelo
+   Tribunal.
+
+   HISTÓRICO
+   4. A licitação foi adjudicada e homologada em 25/09/2013 à empresa Anfer Construções e
+   Comércio Ltda., CNPJ 01.551.589/0001-89 (Peça 7, p. 4), e o contrato foi assinado 03/10/2013
+   com vigência até 01/06/2014 (Peça 7, p. 7/38).
+
+   5. Na data de 03 de dezembro de 2013, o Ministério Público Federal – MPF deu entrada nesta
+   Unidade Técnica à presente representação, na qual solicita providências do TCU quanto à
+   possível irregularidade na Concorrência Pública nº 003/ADCO/SBCG/2013 da Infraero, referente
+   à obra de reforma do Aeroporto Internacional de Campo Grande/MS.
+
+   6. A irregularidade apontada consiste basicamente na eventual ocorrência de restrição indevida à
+   competitividade do certame, mais precisamente pelo que contém o subitem 5.5, alíneas 'd' a 'f',
+   combinado com o subitem 7.5, alínea 'a' do Edital (Peça 6), os quais transcrevemos a seguir:
+
+   7.5. Será inabilitada a licitante que:
+
+   a) deixar de apresentar qualquer documento exigido ou apresentá-lo em desacordo com as
+   exigências do presente Edital e seus Anexos;
+
+   (...)
+
+   5.5. O INVÓLUCRO I deverá conter todos os documentos a seguir relacionados:
+
+   (...)
+
+   d) termo de indicação do pessoal técnico qualificado, no qual os profissionais indicados pela
+   licitante, para fins de comprovação de capacidade técnica, declarem que participarão, a serviço
+   da licitante, das obras ou serviços. Este termo deverá ser firmado pelo representante da licitante
+   com o ciente do profissional conforme modelo Anexo IV;
+
+   d.1) os profissionais indicados pela licitante para fins de comprovação da capacidade técnico-
+   profissional deverão participar da obra ou serviço objeto da licitação, admitindo-se,
+   excepcionalmente, a substituição por profissionais de experiência equivalente ou superior, desde
+   que aprovada pelo gestor do contrato e ratificada pelo seu superior;
+
+   e) comprovação da licitante de possuir em seu quadro permanente, na data prevista no subitem
+   2.1 deste Edital, profissional(is) de nível superior, ou outro(s), reconhecido(s) pelo CREA,
+   detentor(es) de atestado(s) e/ou registro(s) de responsabilidade técnica, devidamente
+   registrado(s) no CREA da região onde os serviços foram executados, acompanhado(s) da(s)
+   respectiva(s) Certidão(ões) de Acerto Técnico – CAT, expedidas por estes Conselhos, que
+   comprove(m) ter o(s) profissional(is) executado para órgão ou entidade da administração pública
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 3/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   direta ou indireta, federal, estaduais, municipal ou do Distrito Federal, ou ainda, para empresa
+   privada,
+           obras/serviços de características técnicas similares às do objeto da presente licitação,
+   não se admitindo atestado(s) de fiscalização, supervisão ou coordenação da execução de
+   obras/serviços, cujas parcelas de maior relevância e de valor significativo são as seguintes:
+
+   e.1) Execução de Concreto Asfáltico Usinado a Quente;
+
+   e.2) Execução de Grooving.
+
+   f) atestado(s) de capacidade técnico-operacional devidamente registrado(s) no CREA da região
+   onde os serviços foram executados, acompanhados(s) da(s) respectiva(s) Certidão(ões) de Acervo
+   Técnico – CAT, expedida(s) por esses Conselhos, que comprove(m) que a licitante tenha
+   executado, para órgão ou entidade da administração pública direta ou indireta, federal, estadual,
+   municipal ou do Distrito Federal, ou ainda para empresa privada, obras/serviços de
+   características técnicas similares às do objeto da presente licitação, cujas parcelas de maior
+   relevância técnica e de valores significativos são:
+
+   f.1) execução de Concreto Asfáltico Usinado a Quente, na quantidade mínima de 7.500
+   toneladas;
+
+   f.2) Execução de 10.000 m² Grooving.
+
+   (...)
+
+   7. Segundo o MPF, a restrição refere-se à necessidade de qualificação técnica para realização do
+   estriamento grooving na pista de pouso. Observa que a exigência de certidão de realização de
+   obra de grooving no montante de 10.000 m2 aparentemente violaria a competitividade, uma vez
+   que no Estado de Mato Grosso do Sul apenas uma empresa tinha capacidade para tal.
+
+   8. Faz referência a questionamento apresentado por licitante no período de esclarecimento das
+   cláusulas do edital, no qual a empresa interessada questiona a exigência por entender que se
+   trata de serviço específico executado por empresa subcontratada especializada, explicitada na
+   própria composição disponibilizada pelo site da Infraero. O questionamento prossegue
+   observando que a exigência restringe a participação, apesar de a empresa já ter realizado obras
+   de natureza semelhante no próprio aeroporto em questão, e que a exigência de
+   comprovação de concreto betuminoso usinado a quente – CBUQ na quantidade mínima de
+   7.500 toneladas seria capaz de aferir a capacidade técnico operacional da empresa para a
+   realização da obra.
+
+   7. Ao mesmo tempo traz a resposta da Infraero sobre a questão, a qual justificou a exigência de
+   execução mínima de 10.000 m² de grooving, pois teria tomado por base as recomendações do
+   TCU no Acórdão nº 697/2006-Plenário, segundo o qual as 'exigências de qualificação técnico-
+   operacional limitam-se aos itens de maior relevância e em percentuais razoáveis'. Assim, uma vez
+   que o item corresponde a 33% da obra, sendo, portanto, relevante, e o Edital exige a
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 4/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   comprovação de execução mínima de apenas 10% do total do item, estando abaixo do limite de
+         
+   50% estabelecido pela Súmula 263 do TCU, a Infraero afirma que não há irregularidade na
+   exigência.
+
+   8. Traz a conclusão da Infraero, a qual observa que embora o serviço tratado possa ser objeto
+   de subcontratação, a responsabilidade pela execução é da empresa vencedora do certame, assim
+   como o atestado de capacidade técnica é também atribuído à empresa contratante,
+   independentemente de haver subcontratação do serviço.
+
+   9. O MPF ainda destaca que o TCU já orientou a Infraero a não realizar exigências de
+   qualificação técnica do estriamento tipo grooving em obra aeroportuária para não inviabilizar a
+   concorrência, a exemplo do Acórdão nº 1891/2006-TCU-Plenário:
+
+   9.2.2. em se tratando de obras aeroportuárias, inclusive das obras do Novo Aeroporto de
+   Florianópolis/SC:
+
+   9.2.2.1 em vista do que regem os arts. 30, § 1°, inciso I da Lei 8.666/1993 e 37, inciso XXI da
+   Constituição Federal, abstenha-se de exigir experiência técnico-profissional ou técnico-
+   operacional em drenos fibro-químicos, estriamento grooving com máquinas estriadoras de
+   disco, piso vinílico, pavimentação em blocos de concreto intertravados, estrutura estaiada,
+   instalação de vidros em edificações e balizamento luminoso de pista ou pálio de aeroporto,
+   restringindo, quanto aos demais itens licitados: (...)
+
+   10. Isto posto, na primeira intervenção desta Unidade Técnica, instrução inicial de Peça 8, foi
+   proposta diligência junto à Superintendência Regional do Centro Oeste da Empresa Brasileira de
+   Infraestrutura Aeroportuária – Infraero, Brasília, DF, para que encaminhasse, no prazo de 5 (cinco)
+   dias: a) cópia integral do processo referente à Concorrência Pública nº 003/ADCO/SBCG/2013,
+   relativo à obra de reforma do Aeroporto Internacional de Campo Grande, MS; e b) cópia da
+   documentação que fundamentou eventuais pagamentos já efetuados.
+
+   11. Anuindo da proposta, a Unidade expediu o Ofício nº 925/2013 (Peça 10). Em resposta, a
+   Infraero encaminhou cópia do processo licitatório completo, inclusive os pagamentos efetuados,
+   os quais se encontram juntados ao presente processo às Peças 17 e 18.
+
+   EXAME DE ADMISSIBILIDADE
+   12. Inicialmente, deve-se registrar que a representação preenche os requisitos de admissibilidade
+   constantes no art. 235 do Regimento Interno do TCU, haja vista a matéria ser de competência do
+   Tribunal, referir-se a responsável sujeito a sua jurisdição, estar redigida em linguagem clara e
+   objetiva, conter nome legível, qualificação e endereço do representante, bem como encontrar-se
+   acompanhada do indício concernente à irregularidade ou ilegalidade.
+
+   13. Além disso, o Ministério Público Federal possui legitimidade para representar ao Tribunal,
+   consoante disposto no inciso I do art. 237 do RI/TCU.
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 5/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   14. Dessa forma, a representação poderá ser apurada, para fins de comprovar a sua procedência,
+           do art. 234, § 2º, segunda parte, do Regimento Interno do TCU, aplicável às
+   nos termos
+   representações de acordo com o parágrafo único do art. 237 do mesmo RI/TCU.
+
+   EXAME TÉCNICO
+
+   15. A licitação objetiva garantir a observância do princípio constitucional da isonomia e a
+   selecionar a proposta mais vantajosa para a Administração, de maneira a assegurar
+   oportunidade igual a todos os interessados e possibilitar o comparecimento ao certame do
+   maior número possível de concorrentes.
+
+   16. Segundo o Representante, o atendimento a esse objetivo não foi observado no certame em
+   questão, pois alguns critérios adotados no Edital para qualificação técnica das empresas
+   interessadas, especialmente quanto à execução de grooving, impõem restrições desnecessárias
+   ao caráter competitivo da licitação, especialmente exigências de qualificação técnica contidas no
+   subitem 5.5 do Edital, mais precisamente a sua alínea 'e' e subalínea 'e.2', e alínea 'f' e subalínea
+   'f.2'.
+
+   17. A respeito da capacitação técnico-profissional, a Lei 8.666/93 disciplina no seguinte:
+
+   'Art. 30.
+
+   (...)
+
+   § 1º (...)
+
+   I – capacitação técnico-profissional: comprovação do licitante de possuir em seu quadro
+   permanente, na data prevista para entrega da proposta, profissional de nível superior ou outro
+   devidamente reconhecido pela entidade competente, detentor de atestado de responsabilidade
+   técnica por execução de obra ou serviço de características semelhantes, limitadas estas
+   exclusivamente às parcelas de maior relevância e valor significativo do objeto da licitação,
+   vedadas as exigências de quantidades mínimas ou prazos máximos;'
+
+   17.1. A fim de dirimir dúvidas quanto à legalidade da exigência de quantidades mínimas de
+   execução, o TCU publicou a Súmula 263/2011, in verbis:
+
+   'Para a comprovação da capacidade técnico-operacional das licitantes, e desde que limitada,
+   simultaneamente, às parcelas de maior relevância e valor significativo do objeto a ser contratado,
+   é legal a exigência de comprovação da execução de quantitativos mínimos em obras ou serviços
+   com características semelhantes, devendo essa exigência guardar proporção com a dimensão e a
+   complexidade do objeto a ser executado.'
+
+   17.2. Isto posto, obervando as cláusulas do Edital que tratam da execução de grooving
+   questionadas pelo representante, verifica-se que, a princípio, estariam consoantes com os
+   comandos supramencionados. Isto porque, pelo menos no que diz respeito ao valor, trata-se de
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 6/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   parcela relevante (representa cerca de 33% da obra) e a comprovação de quantidade mínima
+   exigidade execução é de cerca de 10% do total a ser contratado, o que, a nosso ver, trata-se de
+   proporção razoável.
+
+   18. Todavia, a exigência qualitativa da necessidade de se apresentar atestado de capacitação
+   prevista na alínea 'e' e subalínea 'e.2', e alínea 'f' e subalínea 'f.2', já foi objeto de análise pelo
+   TCU através do Acórdão nº 1891/2006-TCU-Plenário, o qual traz o entendimento do Tribunal de
+   que seria prescindível a demonstração de experiência anterior em execução de estriamento
+   grooving, ocasião em que foi exarada determinação à Infraero para que se abstivesse de exigir
+   experiência técnico-profissional ou técnico-operacional em estriamento grooving.
+
+   18.1. Assim está expresso no voto condutor do Acórdão 1891/2006-P:
+
+   'Igualmente prescindível é a demonstração de experiência anterior em execução de estriamento
+   grooving – também conhecido como ranhuramento – com máquina estriadora de disco. Não
+   obstante ser de suma importância para a minimização do risco de aquaplanagem em situações
+   de pouso em pistas molhadas, essa técnica, destinada a aumentar o coeficiente de atrito nas
+   áreas de toque das pistas de pouso e decolagem, é de simples execução, largamente utilizada
+   tanto em aeroportos quanto em rodovias (fotos juntadas à contracapa do v.p.). Releva frisar que
+   nem mesmo eventual complexidade tecnológica do maquinário utilizado na execução desse
+   item seria apta a justificar a exigência em comento, haja vista ser o método de produção
+   dissociado da operacionalidade do equipamento, podendo este, inclusive, ser locado pela futura
+   contratada ou por ela adquirido no mercado nacional, hipótese na qual será dado treinamento
+   adequado a quem por ela for indicado.'
+
+   18.2. Como se vê, a jurisprudência do Tribunal reconhece o serviço como sendo de simples
+   execução, e mesmo que se considere eventual complexidade tecnológica do maquinário
+   utilizado, isto não seria suficiente para que se justifique a exigência de experiência anterior em
+   execução de estriamento grooving, mesmo que se trate de valor significativo da obra. Dessa
+   forma, os subitens do Edital que exigem capacitação para execução de grooving não atendem o
+   critério de relevância exigido pelo art. 30, § 1º, inciso I da Lei 8.666/93, conforme jurisprudência
+   do TCU.
+
+   18.3. Com efeito, considerando ainda que já houve determinação à Infraero para que se
+   abstivesse da exigência de capacitação em comento, estamos propondo ao final desta instrução
+   que os responsáveis pela definição das regras da Edital e pela solicitação de abertura de
+   processo licitatório (Despacho à Peça 17, p. 19/27) e o responsável pela homologação da
+   licitação (Peça 7, p. 4) sejam ouvidos em audiência a fim de que se manifestem quanto à
+   restrição indevida da competitividade do certame licitatório em análise, tendo em vista a
+   existência de cláusulas exigindo qualificação técnica para execução de grooving.
+
+   18.4. Ademais, ficou evidente a ausência de competitividade da licitação, com apenas duas
+   empresas participando do certame e ainda uma delas foi desclassificada devido à exigência em
+   questão por não ter comprovado execução de quantitativo mínimo do serviço de grooving,
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 7/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   conforme ata à Peça 18, p. 137/138. Acrescente-se, ainda, que há indícios da ocorrência de
+          conforme análise procedida nos itens 19 a 24 seguintes desta instrução.
+   sobrepreço,
+
+   18.5. Outrossim, entendemos que também devem ser responsabilizados e, portanto, ouvidos em
+   audiência, os procuradores que, no exercício da atribuição prevista no art. 38, parágrafo único,
+   da Lei 8.666/93, emitiram parecer favorável à aprovação da minuta do edital, posto que uma vez
+   que já havia determinação anterior do Tribunal acerca da matéria exarada pelo Acórdão nº
+   1891/2006-TCU-Plenário, em seu subitem 9.2.2.1, era exigível dos pareceristas que, por questão
+   de zelo profissional, estivessem alertas quanto à ilegalidade da exigência de experiência anterior
+   na execução de grooving (Parecer à Peça 17, p. 364/369).
+
+   EXAME DOS PREÇOS
+
+   19. Além da análise do pedido da representação, em vista do valor considerável do contrato para
+   execução da obra (R$ 13.192.394,41), entendemos conveniente que também fosse feita aferição
+   dos preços contratados em referência com os preços de mercado.
+
+   20. Para isto, foram eleitos como amostragem os itens referentes a Concreto Betuminoso
+   Usinado a Quente – CBUQ e Estriamento Grooving, os quais representam 71,04% do valor total
+   do contrato. Para os demais itens considerou-se como estando de acordo com o mercado.
+
+   21. Conforme demonstrado na planilha à Peça 23, para o item CBUQ foi calculado um
+   sobrepreço no valor de R$ 455.165,14, que corresponde a 9,24% superior ao preço de referência.
+   Já para o item Grooving foi calculado um sobrepreço no valor de R$ 1.251.276,00, que
+   corresponde a 45,7% superior ao preço de referência.
+
+   21.1. O sobrepreço (somados os dois itens) totalizou o valor de R$ 1.706.441,14, que
+   corresponde a 14,86% superior ao preço total de referência para a obra.
+
+   22. Para o cálculo do preço de referência do CBUQ foi utilizada a composição da empresa
+   contratada (Peça 21) ajustada para os preços do Sicro (setembro/2013) constantes da Peça 22.
+   Conveniente esclarecer que os ajustes estão anotados na própria planilha de preço da
+   contratada à Peça 21.
+
+   23. Já para o preço de referência do serviço Grooving, foi utilizado o preço praticado para o
+   mesmo serviço executado no Aeroporto de Goiânia, no valor de R$ 27,23/m2, cuja informação
+   consta do processo à Peça 18, p. 355 e p. 335, pois não consideramos suficientes as justificativas
+   constantes do Memorando nº 2404/SRCO/2013 (Peça 18, p. 353/356), de que não seria
+   adequado para limite de preço em razão de tratar-se 'de preços já com o desconto do licitante
+   vencedor, e segundo, certamente existe variação nos custos do serviço em função das cidades
+   onde são realizados, por questões como custos de mobilização e manutenção de equipamentos
+   e pessoal, e mesmo por questões fiscais dos municípios'. Não se deve olvidar que o mesmo
+   Memorando também traz a informação que para o Aeroporto de Navegantes (SC) foi praticado
+   o preço de R$ 19,81/m2.
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 8/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   23.1 A simples afirmação de que 'certamente existe variação nos custos do serviço em função
+           onde são realizados' não é suficiente para justificar uma variação tão grande nos
+   das cidades
+   preços (45,70%), já que as cidades de Goiânia e Campo Grande estão na mesma região do Brasil
+   e não estão demonstradas variações de tributos ou outros fatores que possam levar a tal
+   diferença de preços de mercado. Sendo assim, uma vez que, não havendo justificativa plausível
+   para o preço de Grooving contratado, consideramos razoável que seja utilizado o preço do
+   serviço Grooving executado no Aeroporto de Goiânia como preço de mercado.
+
+   24. Dessarte, uma vez caracterizado indício da ocorrência de sobrepreço, deve ser oferecido o
+   contraditório para que as entidades se manifestem, consoante o art. 250, inciso V, do RI/TCU,
+   realizando-se a oitiva da Infraero, no caso, a Superintendência Regional do Centro-Oeste, na
+   pessoa do seu dirigente máximo, e também da empresa contratada, na pessoa de seu
+   representante legal, como terceiro interessado, já que a questão do sobrepreço atinge seus
+   interesses e pode resultar em decisão do Tribunal no sentido de alterar contrato em seu
+   desfavor, nos exatos termos do dispositivo regimental em questão.
+
+   CONCLUSÃO
+   25. O documento constante da peça 1 deve ser conhecido como representação, por preencher o
+   requisito previsto no inciso I do art. 237 do RI/TCU.
+
+   26. Diante de tudo o que foi relatado e em vista de indicativos da existência de restrição
+   desnecessária à competitividade contida no subitem 5.5 do Edital de Concorrência Pública nº
+   003/ADCO/SBCG/2013, especialmente a sua alínea 'e' e subalínea 'e.2', e alínea 'f' e subalínea
+   'f.2', bem como pela necessidade de oferecer o contraditório, mostra-se necessária a adoção de
+   medida preliminar, no caso, a realização de audiência dos seguintes responsáveis: Sr. André
+   Emanuel Scian Meneghin, Gerente de Engenharia, e a Sra. Mariângela Pereira Neves, Gerente de
+   Administração da Regional Centro-Oeste, pela definição das regras da Edital e pela solicitação de
+   abertura de processo licitatório (Despacho à Peça 17, p. 19/27), o Sr. Luiz Gustavo da Silva Schild,
+   pela homologação da licitação (Peça 7, p. 4), e a Sra. Andreza S. T. Gonçalves, Procuradora, e o
+   Sr. Wendel Cassiano Borges de Abreu, Procurador Chefe Regional (parecer à Peça 17, p.
+   364/369), pela emissão de parecer favorável à minuta do Edital.
+
+   27. Também se faz necessário realizar a oitiva da Infraero – Superintendência Regional do
+   Centro-Oeste, na pessoa do seu dirigente máximo, CNPJ 00.352.294/0017-88, e da empresa
+   ANFER Construções e Comércio Ltda., CNPJ 01.551.589/0001-89, na pessoa de seu representante
+   legal, consoante o art. 250, inciso V, do RI/TCU, em razão dos indícios de sobrepreço descrito
+   nos itens 19 a 24 desta instrução.
+
+   28. Por derradeiro, uma vez que o contrato está em execução e já foram efetuados pagamentos
+   à empresa, estamos propondo que também seja realizada diligência à Infraero –
+   Superintendência Regional do Centro-Oeste, para que encaminhe ao TCU, no prazo de quinze
+   dias, cópias dos processos de pagamentos contendo boletins de medição, notas fiscais, ordens
+   bancárias e outras informações pertinentes.
+
+   PROPOSTA DE ENCAMINHAMENTO
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmara… 9/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   29. Ante todo o exposto, submetem-se os autos à consideração superior, propondo:
+             
+   a) conhecer da presente representação, uma vez que satisfeito os requisitos de admissibilidade
+   previstos no inciso I do art. 237 c/c art. 235, do Regimento Interno deste Tribunal;
+
+   b) ouvir em audiência, nos termos do art. 43, inc. II, da Lei 8.443/92, c/c art. 250, inciso IV, c/c o
+   art. 237, parágrafo único, do Regimento Interno/TCU, o Sr. Luiz Gustavo da Silva Schild,
+   Superintendente Regional do Centro-Oeste, CPF: 225.931.601-87, para que, no prazo de quinze
+   dias, apresente razões de justificativa para a seguinte irregularidade, a qual diz respeito ao Edital
+   referente à Concorrência Pública nº 003/ADCO/SBCG/2013, cujo objeto era a 'contratação de
+   empresa para execução das obras/serviços técnicos de engenharia para recuperação das
+   condições funcionais das taxiways 'CHARLIE', 'DELTA' e 'ECHO' e da pista PPD06/24, com
+   instalação de grooving em toda sua extensão, além do rejuvenescimento do pavimento do pátio
+   de aviação geral, todos no Aeroporto Internacional de Campo Grande – MS':
+
+   b.1) homologação da Licitação, a despeito de o Edital impor em seu subitem 5.5, especialmente
+   a alínea 'e' e subalínea 'e.2', e alínea 'f' e subalínea 'f.2', restrições desnecessárias ao caráter
+   competitivo da licitação, em razão da exigência de demonstração de experiência anterior em
+   execução de estriamento grooving, contrariando o disposto no art. 30, § 1º, inciso I, da Lei
+   8.666/93 e jurisprudência deste Tribunal esposada pelo Acórdão nº 1891/2006-TCU-Plenário
+   (subitem 9.2.2.1), de onde já foi exarada determinação expressa à Infraero sobre a matéria;
+
+   c) ouvir em audiência, nos termos do art. 43, inc. II, da Lei 8.443/92, c/c art. 250, inciso IV, c/c o
+   art. 237, parágrafo único, do Regimento Interno/TCU, o Sr. André Emanuel Scian Meneghin,
+   Gerente de Engenharia, CPF 688.987.621-00, e a Sra. Mariângela Pereira Neves, Gerente de
+   Administração da Regional Centro-Oeste, CPF 635.154.401-78, para que, no prazo de quinze
+   dias, apresentem razões de justificativa para a seguinte irregularidade, a qual diz respeito ao
+   Edital referente à Concorrência Pública nº 003/ADCO/SBCG/2013, cujo objeto era a 'contratação
+   de empresa para execução das obras/serviços técnicos de engenharia para recuperação das
+   condições funcionais das taxiways 'CHARLIE', 'DELTA' e 'ECHO' e da pista PPD06/24, com
+   instalação de grooving em toda sua extensão, além do rejuvenescimento do pavimento do pátio
+   de aviação geral, todos no Aeroporto Internacional de Campo Grande – MS':
+
+   c.1) definição das regras do Edital e solicitação de abertura de processo licitatório (Despacho à
+   Peça 17, p. 19/27), a despeito do Edital impor em seu subitem 5.5, especialmente a alínea 'e' e
+   subalínea 'e.2', e alínea 'f' e subalínea 'f.2', restrições desnecessárias ao caráter competitivo da
+   licitação, em razão da exigência de demonstração de experiência anterior em execução de
+   estriamento grooving, contrariando o disposto no art. 30, § 1º, inciso I, da Lei 8.666/93 e
+   jurisprudência deste Tribunal esposada pelo Acórdão nº 1891/2006-TCU-Plenário (subitem
+   9.2.2.1), de onde já foi exarada determinação expressa à Infraero sobre a matéria;
+
+   d) ouvir em audiência, nos termos do art. 43, inc. II, da Lei 8.443/92, c/c art. 250, inciso IV, c/c o
+   art. 237, parágrafo único, do Regimento Interno/TCU, a Sra. Andreza Santos Teixeira Gonçalves,
+   Procuradora, CPF 817.640.811-53, e o Sr. Wendel Cassiano Borges de Abreu, Procurador Chefe
+   Regional, CPF 589.342.351-87 (parecer à Peça 17, p. 364/369), para que, no prazo de quinze dias,
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmar… 10/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   apresentem razões de justificativas para a seguinte irregularidade, a qual diz respeito ao Edital
+          à Concorrência Pública nº 003/ADCO/SBCG/2013, cujo objeto era a 'contratação de
+   referente
+   empresa para execução das obras/serviços técnicos de engenharia para recuperação das
+   condições funcionais das taxiways 'CHARLIE', 'DELTA' e 'ECHO' e da pista PPD06/24, com
+   instalação de grooving em toda sua extensão, além do rejuvenescimento do pavimento do pátio
+   de aviação geral, todos no Aeroporto Internacional de Campo Grande – MS':
+
+   d.1) emissão de parecer favorável à minuta do Edital, a despeito do mesmo impor em seu
+   subitem 5.5, especialmente a alínea 'e' e subalínea 'e.2', e alínea 'f' e subalínea 'f.2', restrições
+   desnecessárias ao caráter competitivo da licitação, em razão da exigência de demonstração de
+   experiência anterior em execução de estriamento grooving, contrariando o disposto no art. 30, §
+   1º, inciso I, da Lei 8.666/93 e jurisprudência deste Tribunal esposada pelo Acórdão nº
+   1891/2006-TCU-Plenário (subitem 9.2.2.1), de onde já foi exarada determinação expressa à
+   Infraero sobre a matéria;
+
+   e) realizar a oitiva, nos termos do art. 250, inc. V, do Regimento Interno/TCU, da Infraero –
+   Superintendência Regional do Centro-Oeste, na pessoa do seu Superintendente Regional, CNPJ
+   00.352.294/0017-88, e da empresa ANFER Construções e Comércio Ltda., na pessoa de seu
+   representante legal, CNPJ 01.551.589/0001-89, para que, no prazo de quinze dias, manifestem-se
+   quanto à seguinte ocorrência, a qual diz respeito ao Contrato nº 0005-EG/2013/0017, cujo
+   objeto é a 'execução das obras/serviços técnicos de engenharia para recuperação das condições
+   funcionais das taxiways 'CHARLIE', 'DELTA' e 'ECHO' e da pista PPD06/24, com instalação de
+   Grooving em toda sua extensão, além do rejuvenescimento do pavimento do pátio de aviação
+   geral, todos no aeroporto internacional de Campo Grande – MS':
+
+   e.1) verificação de sobrepreço nos serviços 'Concreto Betuminoso Usinado a Quente – CBUQ' e
+   'Grooving', no valor total de R$ 1.706.441,14, (14,86%), quando comparados com os preços de
+   referência de mercado, conforme demonstrado nas planilhas de Peças 21, 22 e 23 do presente
+   processo, em desacordo ao art. 102 da Lei 12.708/12 (Lei de Diretrizes Orçamentárias de 2013);
+
+   f) realizar diligência, com fundamento nos arts. 10, § 1º, e 11 da Lei 8.443/1992 c/c o art. 157 do
+   RI/TCU, junto à Infraero – Superintendência Regional do Centro-Oeste, para que encaminhe ao
+   TCU, no prazo de quinze dias, cópias dos processos de pagamentos contendo boletins de
+   medição, notas fiscais, ordens bancárias e outras informações pertinentes, referentes à execução
+   do Contrato nº 0005-EG/2013/0017, cujo objeto é a 'execução das obras/serviços técnicos de
+   engenharia para recuperação das condições funcionais das taxiways 'CHARLIE', 'DELTA' e 'ECHO'
+   e da pista PPD06/24, com instalação de Grooving em toda sua extensão, além do
+   rejuvenescimento do pavimento do pátio de aviação geral, todos no aeroporto internacional de
+   Campo Grande – MS;
+
+   g) encaminhar aos responsáveis arrolados em audiência cópias da representação (Peça 1) e da
+   presente instrução como subsídio para a apresentação de suas razões de justificativa;
+
+   h) encaminhar às entidades ouvidas em oitiva (alínea 'e'), cópias da presente instrução e das
+   Peças 21, 22 e 23 do processo, como subsídio para a apresentação de suas manifestações."
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmar…   11/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   Reproduzo a seguir, pela relevância para decisão de mérito no presente feito, tabelas referenciais
+           para o serviço de concreto betuminoso usinado a quente, itens 5 S 02 540 51 e 1 A
+   elaboradas
+   01 390 52 da tabela Sicro:
+
+   É o relatório.
+
+   Voto:
+   Examina-se representação formulada pelo Ministério Público Federal, assinada pelo Procurador
+   da República Rodrigo Timóteo da Costa e Silva, acerca de possíveis irregularidades na
+   concorrência pública 003/ADCO/SBCG/2013, referente às obras de reforma do Aeroporto
+   Internacional de Campo Grande/MS. A licitação foi promovida pela Superintendência Regional
+   do Centro-Oeste da Empresa Brasileira de Infraestrutura Aeroportuária – Infraero, e foi
+   adjudicada e homologada, em 25/9/2013, em favor da empresa Anfer Construções e Comércio
+   Ltda., contratada pelo valor global de R$ 13,19 milhões.
+
+   Com fundamento na Lei Complementar 75/1993, art. 6º, inciso XVII, alínea ‘c’, e satisfeitos os
+   demais pressupostos dos arts. 234, 235 e 237 do Regimento Interno, a representação deve ser
+   conhecida.
+
+   A irregularidade noticiada pelo Ministério Público Federal diz respeito a possível restrição à
+   competitividade no certame da Infraero. O Parquet registrou que uma das exigências para
+   qualificação técnica, relativa à prévia execução do serviço de “grooving” (estrias na pista), na
+   quantidade mínima de 10.000 m², poderia ter frustrado o processo concorrencial. In verbis:
+
+   “Conforme transcrito, a Infraero exige que o concorrente apresente certidões de realização de obra
+   de grooving no montante mínimo de 10.000 metros quadrados. Essa exigência aparentemente
+   viola a competitividade da concorrência pública já que no estado do Mato Grosso do Sul apenas
+   uma empresa tinha capacidade para tal.”
+
+   Além da questão trazida pelo representante, a Secretaria de Controle Externo no Estado do Mato
+   Grosso do Sul – Secex/MS aprofundou o exame do processo licitatório e anotou que os preços
+   contratados apresentavam indícios de superestimativa, da ordem de 14,86% em face das
+   referências tomadas pela unidade técnica.
+
+   Habilitação técnica
+
+   Em sua análise da regularidade do processo de habilitação técnica, a Secex/MS ponderou que o
+   serviço de “grooving” seria materialmente relevante para a contratação, eis que representava
+   33% do valor global das obras. Além disso, a quantidade a ser atestada pelos concorrentes seria
+   de apenas 10% do valor a ser executado, o que foi tido pela unidade técnica como razoável.
+
+   Contudo, a Secex/MS considerou que a matéria já havia sido apreciada pelo TCU, sob outro viés,
+   na prolação do acórdão 1.891/2006-Plenário, que cuidou de fiscalização nas obras do aeroporto
+   de Florianópolis. Segundo a unidade instrutiva, naquela oportunidade, o Tribunal avaliou que o
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmar… 12/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   serviço de “grooving” seria de simples execução e, por isso, determinou à Infraero que se
+           de “exigir experiência técnico-profissional ou técnico-operacional em (...) estriamento
+   abstivesse
+   grooving com máquinas estriadoras de disco”.
+
+   A Secex/MS acrescentou que apenas duas empresas participaram do certame da Infraero e uma
+   delas acabou inabilitada por não possuir, na quantidade demandada, atestado de prévia
+   execução de “grooving”. Nesse cenário, concluiu que a exigência teria comprometido a
+   competição e propôs a realização de audiência dos responsáveis.
+
+   Com efeito, a habilitação de apenas um interessado em uma concorrência pública para
+   contratação de objeto que não possui carga relevante de especificidade é questão sensível, que
+   enseja a atenção não apenas dos órgãos de controle, mas principalmente da entidade licitante.
+   O alcance da proposta mais vantajosa passa, invariavelmente, pela ampla competição.
+
+   Entretanto, no caso em exame, o quesito para habilitação técnica criticado pelo representante
+   não pode ser considerado irregular.
+
+   O entendimento firme do TCU sobre a matéria, consolidado na Súmula 263/2011, é de que as
+   exigências para habilitação técnica devem se limitar às parcelas de maior relevância e valor
+   significativo do objeto a ser contratado.
+
+   É importante notar que a prática disseminada na Administração Pública é a exigência de
+   quantitativos mínimos para cada um dos serviços técnica e economicamente relevantes. Essa
+   lógica, contudo, constitui verdadeira distorção ao objetivo maior do processo de qualificação
+   técnica, que, nos termos constitucionalmente previstos, “somente permitirá as exigências de
+   qualificação técnica e econômica indispensáveis à garantia do cumprimento das obrigações.”
+   (Constituição Federal, art. 37, inciso XXI). O objetivo da Administração Pública é assegurar que as
+   pretendentes à contratação detenham expertise suficiente para execução do objeto, o que pode
+   ser atendido, na maioria das vezes, pela comprovação da prévia realização de obras similares. A
+   exigência de atestado para itens específicos deve ser condição excepcional, fundamentada na
+   relevância particular daquele item para a consecução do empreendimento e, ainda, quando o
+   serviço não for usual naquela tipologia de obra.
+
+   A jurisprudência deste Tribunal tem evoluído, e decisões recentes demonstraram tendência a um
+   entendimento de que a qualificação técnica deve se dar com base apenas no principal da obra
+   (acórdãos 2.992/2011 e 222/2013, ambos do Plenário). Pela pertinência, é relevante transcrever
+   trecho da primeira deliberação citada (destaques acrescidos):
+
+   “9.3. determinar à Infraero que, com base no art. 43, inciso I, da Lei 8.443/1992 e no art. 250, inciso
+   II, do Regimento Interno do Tribunal:
+
+   9.3.1. verifique a estrita necessidade de solicitar atestados de capacidade técnico-operacional e
+   profissional para comprovação de experiência dos licitantes em serviços ou itens específicos da
+   obra, limitando tais exigências, nas situações ordinárias, à expertise na execução de obras
+   similares ou equivalentes tidas como um todo, por desnecessária restrição à competitividade
+   do certame, em respeito ao art. 3º, § 1º, inciso I, da Lei 8.666/93;”
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmar… 13/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   Reitero, portanto, que a habilitação técnica com base apenas no principal da obra é, nas
+          ordinárias, a sistemática que mais se harmoniza com os preceitos constitucionais e
+   situações
+   com o princípio da ampla concorrência nas licitações públicas.
+
+   No caso em exame, as obras licitadas pela Infraero tinham por fim a recuperação das condições
+   funcionais e a realização de “grooving” nas pistas do aeroporto de Campo Grande. O serviço de
+   “grooving” era um dos focos da contratação e respondia por 33% do orçamento estimado.
+   Nesse sentido, a expertise dos concorrentes era fundamental para o sucesso na consecução do
+   objeto. Em verdade, a comprovação da prévia execução do “grooving” representa não apenas a
+   aferição de competência para um dos serviços da obra, mas também acaba por verificar a
+   capacidade operacional para execução do próprio objeto que se licita. A redução do universo de
+   competidores, nesse caso, visava a escolha de concorrentes hábeis, o que constitui a própria
+   essência do processo de habilitação e, por certo, não pode ser tido como irregular.
+
+   Outra questão de suma importância no deslinde desta representação diz respeito ao quantitativo
+   exigido para habilitação técnica. O montante mínimo a ser atestado foi de apenas 10% do
+   previsto em projeto, ao passo que reiterada jurisprudência deste Tribunal admite limites de até
+   50% (acórdãos 2.150/2008, 2.099/2009, 1.432/2010 e 933/2011, todos do Plenário).
+
+   No tocante ao possível descumprimento da determinação constante do acórdão 1.891/2006-
+   Plenário, é imprescindível notar que, naquele caso concreto, o serviço de “grooving”
+   representava tão somente 0,24% do orçamento, o que de imediato afastava a materialidade do
+   item. Não caberia, portanto, exigir atestados de prévia execução do serviço. Por outro lado, para
+   as obras do aeroporto de Campo Grande o serviço de “grooving” é parcela relevante, essencial
+   para consecução do objeto. Mesmo a suposta ausência de complexidade técnica da atividade
+   não é questão manifesta, que pode ser tida como incontroversa do ponto de vista técnico.
+   Cumpre observar que o “grooving” é o último serviço executado na superfície de rolamento,
+   exige precisão e controle adequado para garantir a segurança operacional das pistas
+   aeroportuárias e a própria funcionalidade do pavimento.
+
+   Por último, também verifico que a exigência de prévia experiência na execução de “grooving”
+   não restringiu o universo de competidores a apenas uma empresa, como aventado. Noto, por
+   exemplo, que em outra licitação da Infraero, a concorrência 003/DALC/SBCT/2011, relativa ao
+   aeroporto de São José dos Pinhais/PR, a estatal estabeleceu a obrigatoriedade de atestado para
+   o mesmo serviço, na quantidade de 24.746,00 m², e outras duas empresas, diferentes da
+   vencedora do certame em tela, cumpriram a exigência.
+
+   Diante de todo o exposto, considero que não existem elementos que evidenciem a suposta
+   restrição à competitividade arguida pelo representante.
+
+   Sobrepreço
+
+   Em relação aos preços contratados, a Secex/MS concluiu que o valor global acertado pela
+   Infraero seria 14,86% superior ao referencial de mercado. Para tal, foram analisados dois serviços,
+   Concreto Betuminoso Usinado a Quente – CBUQ e Estriamento “Grooving”, os quais representam
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmar… 14/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   71,04% do contrato.
+             
+   Também aqui, com as devidas vênias à unidade instrutiva, considero que a irregularidade
+   imputada não subsiste.
+
+   No caso do CBUQ, o preço referencial adotado pela Secex/MS foi de R$ 213,03/tonelada,
+   enquanto o contrato fixou o valor de R$ 232,71/tonelada. Ocorre que a unidade instrutiva
+   calculou o valor paradigma com base na composição de custos unitários da empresa contratada,
+   alterando apenas os custos de cada item da composição para adotar aqueles registrados no
+   Sicro. Nada obstante, a boa técnica de engenharia orçamentária exige a coerência lógica entre as
+   fontes utilizadas para os coeficientes de consumo/produtividade e aquelas adotadas para os
+   custos de cada item. As tabelas referenciais, notadamente o Sicro e o Sinapi, são construídas
+   com produtividades de equipamentos, consumos de materiais, índices de mão de obra e custos
+   de insumos que, considerados em conjunto, determinam os preços referenciais para as
+   contratações públicas. Ao se adotar a composição da contratada e os custos das tabelas
+   públicas, a equação passa a ter componentes de fontes diversas, assumidos sob premissas
+   distintas, que podem comprometer a integridade do exame de preços. Por isso, deve ser vista
+   com reservas a adoção das composições de custos de empresas privadas associada à mera
+   alteração dos preços unitários dos componentes daquele serviço.
+
+   No caso em tela, uma mudança na sistemática de análise para que seja integralmente adotada a
+   composição de custos registrada no Sicro, altera o preço paradigma. Ao assumir os coeficientes
+   de consumo/produtividade e os custos de cada item previstos no referido sistema para o serviço
+   de CBUQ (5 S 02 540 51), o valor referencial passa para R$ 227,08/tonelada, ao invés de
+   R$ 213,03/tonelada. Adicionalmente, quando considerado o trabalho noturno e horas extras
+   indicadas nos documentos da licitação, o preço referencial é de R$ 229,15/tonelada, como
+   reproduzido no relatório que acompanha esse voto. Dessa forma, o potencial sobrepreço deste
+   item seria de 1,55%, o que levado ao valor global do contrato não alcança 0,7%.
+
+   O outro serviço tomado para o exame dos preços, o “grooving”, foi contratado por R$ 39,34/m²,
+   ao passo que a referência adotada pela Secex/MS foi de R$ 27,00/m². O preço referencial
+   assumido pela unidade técnica tem origem em documento da Infraero juntado ao processo
+   licitatório (Memorando 2404/SRCO/2013; peça 18, p. 353/356), que anotou o citado valor como
+   praticado nas obras do aeroporto de Goiânia. Na referida peça, entre outras questões, a Infraero
+   defendeu que os valores praticados em Goiânia (R$ 27,23/m²) e em Navegantes/SC
+   (R$ 19,81/m²) não poderiam ser tomados para comparação com a contratação de Campo
+   Grande. As razões apresentadas, essencialmente ligadas à diferença na localidade de execução
+   das obras, foram consideradas insuficientes pela Secex/MS, que adotou como referencial o preço
+   indicado para Goiânia.
+
+   Inicialmente é necessário observar que o serviço de “grooving” não possui referencial nos
+   sistemas oficiais de custos. O valor adotado na licitação, muito próximo ao efetivamente
+   contratado, teve origem em quatro cotações de mercado feitas pela Infraero na fase interna do
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmar… 15/16
+21/05/2019                                          Pesquisa textual | Tribunal de Contas da União
+
+   certame, o que tem consonância com o procedimento exigido pelo TCU para contratação de
+   serviços
+           não previstos em tabelas públicas. Foram recebidas cotações entre R$ 36,00/m² e
+   R$ 45,00/m² (peça 17, p. 112) e a estatal adotou o valor médio das propostas (R$ 39,50).
+
+   Diante da falta de informações oficiais sobre os custos do serviço, para avaliação dos preços,
+   seria válida a comparação com contratações já feitas pela Infraero. Entretanto, em relação ao
+   valor paradigma assumido pela unidade técnica, não há qualquer informação sobre sua data-
+   base, acerca da quantidade então acertada ou mesmo do desconto ofertado pela empresa
+   contratada. Vale notar que a mais recente licitação da Infraero para obras no aeroporto de
+   Goiânia não contempla serviços de “grooving”, enquanto a primeira fase das obras teve início em
+   2005.
+
+   Nem mesmo uma comparação com valores previstos em licitações recentes da Infraero permite
+   conclusões seguras quanto à existência de superestimativa nos preços. Os pregões eletrônicos
+   para contratação de serviço de “grooving” nas obras dos aeroportos de Florianópolis e Belém,
+   registraram, respectivamente, preços de R$ 38,17 (2011) e R$ 30,00 (2013).
+
+   Nesse cenário, ao considerar que inexiste indicação de irregularidade nas cotações feitas pela
+   Infraero para obtenção do preço licitado, é forçoso concluir que não há evidências da existência
+   de sobrepreço no serviço de “grooving”.
+
+   Assim, por conclusão, diante de um potencial sobrepreço da ordem de 1,55% concentrado
+   apenas no serviço de CBUQ e da ausência de elementos que atestem a superestimativa dos
+   valores do “grooving”, itens que representam mais de 70% do ajuste, resta prejudicada a
+   imputação de sobrepreço na contratação da Infraero.
+
+   ***
+
+   Por todo o exposto, divirjo das conclusões da unidade instrutiva e considero que a
+   representação em exame deve ser considerada improcedente.
+
+   Assim, VOTO por que o Tribunal adote a deliberação que ora submeto a este Colegiado.
+
+   TCU, Sala das Sessões, em 13 de maio de 2014.
+
+   ANA ARRAES
+
+   Relatora
+
+https://pesquisa.apps.tcu.gov.br/#/documento/acordao-completo/*/NUMACORDAO:2079 ANOACORDAO:2014 COLEGIADO:"Segunda Câmar… 16/16

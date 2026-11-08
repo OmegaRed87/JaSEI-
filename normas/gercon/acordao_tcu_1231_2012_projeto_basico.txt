@@ -1,0 +1,800 @@
+Fonte: 20_Legislação/Acórdão 1231 de 2012 Plenário.pdf
+
+                 TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+                                              GRUPO I – CLASSE ___ – Plenário
+                                              TC 002.393/2012-3
+                                              Natureza: Relatório de Auditoria
+                                              Órgãos/entidades: Caixa Econômica Federal - MF; Ministério das
+                                              Cidades (vinculador); Município de Marabá - PA
+                                              Responsáveis: Antônio Carlos de Souza Gomes Júnior
+                                              (395.029.022-20); Bianca Oliveira Fernandes (749.019.582-91);
+                                              Eidna Pereira de França (615.354.192-53); Fledinaldo Oliveira
+                                              Lima (400.060.342-68); Fábio Sabino de Oliveira Rodrigues
+                                              (656.964.682-68); Georgeton Rodrigues de Moraes (299.724.852-
+                                              34); Lucídio Collinetti Filho (735.553.718-00); Luiz Carlos
+                                              Augusto dos Santos (735.361.807-87); Maurino Magalhães de
+                                              Lima (177.059.082-04); Rodrigo Souza Barros (573.846.142-87)
+                                              Interessado: Congresso Nacional
+                                              Advogado constituído nos autos: não há
+
+                                              SUMÁRIO: RELATÓRIO DE AUDITORIA. FISCOBRAS 2012.
+                                              PT 17.512.2068.10S5.0010 - APOIO A EMPREENDIMENTOS
+                                              DE SANEAMENTO INTEGRADO EM MUNICÍPIOS COM
+                                              POPULAÇÃO SUPERIOR A 50 MIL HABITANTES OU
+                                              MUNICÍPIOS         INTEGRANTES       DE     REGIÕES
+                                              METROPOLITANAS OU DE REGIÕES INTEGRADAS DE
+                                              DESENVOLVIMENTO - NA REGIÃO NORTE. DEFICIÊNCIA
+                                              NO PROJETO BÁSICO. AUSÊNCIA DE LICENCIAMENTO
+                                              AMBIENTAL. LICITAÇÃO. INEXISTÊNCIA DE DOTAÇÃO
+                                              ORÇAMENTÁRIA. OITIVA DO MUNICÍPIO E DA EMPRESA
+                                              CONTRATADA. DETERMINAÇÕES.
+
+                                                          RELATÓRIO
+
+               Adoto, como relatório, o Relatório de Auditoria da 3ª Secretaria de Fiscalização de Obras,
+in verbis:
+               “1 - APRESENTAÇÃO
+
+            Trata-se da fiscalização do edital da Concorrência 05/2011-CPL/PMM para contratação de
+pessoa jurídica para a execução das obras de canalização do córrego da Criminosa, microdrenagem,
+construção de ETE, rede coletora e urbanização da bacia da Criminosa no núcleo urbano de
+Marabá/PA, bem como do contrato dele decorrente (Contrato 261/2011-SEVOP), firmado com
+recursos do Programa de Trabalho 17.512.2068.10S5.0010 - Apoio a empreendimentos de saneamento
+integrado em municípios com população superior a 50 mil habitantes ou municípios integrantes de
+regiões metropolitanas ou de regiões integradas de desenvolvimento - na região norte, incluída no
+Fiscobras/2012 (Acórdão 2382/2011 - Plenário).
+               Importância socioeconômica
+           Conforme consta no Plano de Trabalho do referido empreendimento, o município de
+Marabá/PA possui sua zona urbana subdividida em 05 (cinco) núcleos, a saber: Marabá Pioneira,
+Cidade Nova, Nova Marabá, São Félix e Morada Nova, sendo que a área de intervenção é localizada
+no núcleo Nova Marabá, que conta com uma população de aproximadamente 50.000 habitantes.
+                                                                                                                                1
+
+             Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+             A planície da Nova Marabá é cortada por um curso d'água no sentido oeste/leste,
+denominado canal (grota) da Criminosa, que possui extensão aproximada de 3,5 km. No período da
+cheia, o talvegue extravasa alagando as casas próximas. Após esse período, formam-se pequenos lagos
+que resultam em águas estagnadas e, portanto, propícias à proliferação de mosquitos e outros vetores
+de endemias.
+           Aliado a isso, estima-se que 30% do esgoto produzido nessa área sejam lançados "in
+natura" naquele canal, ou seja, sem nenhuma espécie de tratamento, e os 70% restantes fazem o
+emprego de fossas.
+           Assim, a obra em análise tem por objetivo eliminar o lançamento de esgotos diretamente
+no córrego da Criminosa bem como canalizar o córrego para reduzir seu extravasamento.
+               2 - INTRODUÇÃO
+
+2.1 - Deliberação
+Em cumprimento ao Acórdão 2.382/2011 - Plenário, realizou-se auditoria no Ministério das Cidades,
+Caixa Econômica Federal - MF e Prefeitura Municipal de Marabá/PA, no período compreendido entre
+7/2/2012 e 23/3/2012.
+As razões que motivaram esta auditoria foram o vulto das verbas federais envolvidas e a importância
+da obra para a municipalidade.
+
+2.2 - Visão geral do objeto
+O Governo Federal, por intermédio do Ministério das Cidades (MCidades) e representado pela Caixa
+Econômica Federal (CEF), firmou com a Prefeitura do Município de Marabá/PA o Termo de
+Compromisso 0350.970-30/2011, cujo valor é de R$ 46.649.430,61, sem previsão de contrapartida.
+
+O objeto do referido Termo de Compromisso consiste na execução das obras de canalização do
+córrego da Criminosa, microdrenagem, execução da rede coletora de esgoto e urbanização da bacia da
+Criminosa bem como construção de estação de tratamento de esgotos - ETE. O empreendimento faz
+parte do Programa de Aceleração do Crescimento (PAC-2).
+
+Para a contratação das obras, a Prefeitura de Marabá instaurou a Concorrência 05/2011-CPL/PMM, no
+valor de R$ 148.602.771,98, que culminou no Contrato 261/2011-Sevop, no valor de R$
+147.550.456,71. A planilha da referida concorrência está dividida em duas etapas, sendo que a 1ª etapa
+contempla as obras previstas no Termo de Compromisso 0350.970-30/2011 e a 2ª etapa envolve o
+conjunto de obras de microdrenagem, execução da rede coletora de esgoto e urbanização no restante da
+área da bacia da Criminosa, que não é abrangida pelo Termo de Compromisso.
+
+Assim, esta auditoria analisou a Concorrência 05/2011-CPL/PMM e o Contrato 261/2011-Sevop, dela
+decorrente.
+
+2.3 - Objetivo e questões de auditoria
+A presente auditoria teve por objetivo fiscalizar a obra de canalização do córrego da Criminosa,
+microdrenagem, rede coletora de esgoto e urbanização da Bacia do Córrego da Criminosa, bem como
+construção da estação de tratamento de esgotos.
+A partir do objetivo do trabalho e a fim de avaliar em que medida os recursos estão sendo aplicados de
+acordo com a legislação pertinente, formularam-se as questões adiante indicadas:
+        1 - A previsão orçamentária para a execução da obra é adequada?
+        2 - O tipo do empreendimento exige licença ambiental e realizou todas as etapas para esse
+licenciamento?
+                                                                                                                            2
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+        3 - Há projeto básico/executivo adequado para a licitação/execução da obra?
+        4 - A formalização e a execução do convênio (ou outros instrumentos congêneres) foram
+adequadas?
+        5 - O procedimento licitatório foi regular?
+        6 - O orçamento da obra encontra-se devidamente detalhado (planilha de quantitativos e preços
+unitários) e acompanhado das composições de todos os custos unitários de seus serviços?
+        7 - Os quantitativos definidos no orçamento da obra são condizentes com os quantitativos
+apresentados no projeto básico / executivo?
+        8 - Os preços dos serviços definidos no orçamento da obra são compatíveis com os valores de
+mercado?
+        9 - A formalização do contrato atendeu aos preceitos legais e sua execução foi adequada?
+
+2.4 - Metodologia utilizada
+Para a realização deste trabalho, foram seguidas as diretrizes do roteiro de auditoria de conformidade e
+as Normas de Auditoria do TCU - NAT, sendo utilizadas as seguintes técnicas de auditoria:
+- análise documental;
+- pesquisa em sistemas informatizados;
+- confronto de informações e documentos;
+- comparação com a legislação, jurisprudência do TCU e doutrina;
+- conferência de cálculos.
+
+2.5 - VRF
+O volume de recursos fiscalizados alcançou o montante de R$ 147.550.456,71. Os recursos
+correspondem ao contrato celebrado entre a Prefeitura de Marabá e a Construtora Central do Brasil
+Ltda. para realização das obras de canalização do córrego da Criminosa, microdrenagem, rede coletora
+de esgoto e urbanização da Bacia do Córrego da Criminosa, bem como construção da estação de
+tratamento de esgotos.
+
+2.6 - Benefícios estimados
+Entre os benefícios estimados desta fiscalização pode-se mencionar melhorias nos processos
+licitatórios da Prefeitura de Marabá/PA quando envolverem repasse de recursos financeiros da União.
+
+3 - ACHADOS DE AUDITORIA
+
+3.1 - Projeto básico deficiente ou desatualizado.
+3.1.1 - Tipificação do achado:
+
+Classificação - grave com recomendação de continuidade (IG-C)
+Justificativa de enquadramento (ou não) no conceito de IG-P da LDO - A ETE que foi excluída do
+projeto quantifica R$ 11.866.384,88, ou seja, aproximadamente 8% do valor total licitado para as
+obras. Logo, essa modificação não se revela materialmente relevante em relação ao valor total
+contratado a ponto de se enquadrar no inciso IV do art. 91 da LDO/2012. A planilha orçamentária das
+obras ainda não foi readequada para incluir, no lugar da ETE, as demais obras e serviços necessários
+ao recalque do esgoto da bacia da Criminosa, portanto, não é possível afirmar se a inclusão destes
+serviços ocasionará dano ao erário.
+
+3.1.2 - Situação encontrada:
+
+                                                                                                                             3
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+    TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+                                                                                                                   4
+
+Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+    TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+                                                                                                                   5
+
+Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+3.1.3 - Objetos nos quais o achado foi constatado:
+(IG-C) - Contrato 261/2011-SEVOP, 21/12/2011, Contratação de pessoa jurídica para a execução das
+obras de saneamento Integrado na Grota Criminosa, rede coletora, tratamento, canalização do córrego,
+microdrenagem e pavimentação no núcleo urbano de Marabá/PA., Ccb - Construtora Central do Brasil
+Ltda.
+
+(IG-C) - Contrato de repasse 668688, 28/10/2011, Execução do Saneamento Integrado na Grota
+Criminosa, rede coletora, tratamento, canalização do córrego, microdrenagem e pavimentação, no
+município de Marabá/PA, no âmbito do PAC-2., Prefeitura Municipal de Marabá - PA.
+
+3.1.4 - Causas da ocorrência do achado:
+Descumprimento da legislação
+3.1.5 - Efeitos/Conseqüências do achado:
+Modificações significativas no projeto original (efeito real)
+3.1.6 - Critérios:
+Acórdão 2282/2011, item 9.1.2.7, TCU, Plenário
+Lei 8666/1993, art. 6º, inciso IX; art. 7º, § 2º; art. 12, inciso VII
+Resolução 237/1997, Conama, art. 2º; art. 3º; art. 8º
+Súmula 261/2010, TCU
+3.1.7 - Evidências:
+ART do Projeto Básico.
+Licenca Prévia 005/2011.
+Parecer Técnico Ambiental 608/2011.
+Memorial descritivo do novo projeto básico.
+
+                                                                                                                             6
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+Projeto Básico anexo ao edital.
+Novo Projeto Básico de esgoto da Grota Criminosa.
+Imagem do local da ETE - vista aérea.
+Imagem do local das EEEs e da ETE em construção pela Cosanpa - vista aérea.
+3.1.8 - Conclusão da equipe:
+Pelo exposto, verificou-se a utilização de Projeto Básico deficiente na licitação em análise. Portanto
+será proposta a oitiva da Prefeitura de Marabá e da empresa contratada para se manifestar sobre esse
+indício de irregularidade.
+Ademais, para evitar que a modificação do projeto básico gere danos ao Erário por eventuais
+sobrepreços nos novos serviços adicionados ao contrato e/ou extrapole os limites legais para
+acréscimos e supressões, será proposto também que seja determinado à Caixa Econômica Federal para
+que somente libere recursos para a execução das referidas obras após atendidas cumulativamente as
+seguintes condicionantes: (i) definição pela Prefeitura de Marabá/PA da solução referente ao
+tratamento do esgoto proveniente das obras da rede coletora, devidamente aprovada pelos setores
+técnicos da Prefeitura e do órgão ambiental competente; (ii) verificação pela Caixa que as alterações
+que vierem a ser produzidas pela nova solução para o tratamento de esgoto não desfigurem o objeto
+inicial nem comprometam o desconto inicialmente concedido na licitação, em observância ao inciso I
+do § 5º da Lei Federal 12.465/2012 (LDO/2012); e (iii) aprovação do projeto de engenharia, após
+observadas as condicionantes a serem indicadas após a obtenção das licenças ambientais; e à Prefeitura
+de Marabá para que, (i) no prazo de 45 (quarenta e cinco) dias, apresente projeto básico e executivo,
+devidamente aprovado por autoridade competente, que contemple os elementos necessários e
+suficientes para caracterizar a obra e permitir a sua execução completa, nos termos do art. 6º, incisos
+IX e X, da Lei n. 8.666/1993; (ii) na elaboração do projeto básico e executivo, atente para o estrito
+cumprimento do art. 65, §§ 1º e 2º, da Lei n. 8.666/1993, com a redação dada pela Lei 9.648/1998,
+bem assim para a compatibilidade dos preços unitários dos contratos de obras com aqueles previstos
+no Sistema Nacional de Pesquisa de Custos e Índices da Construção Civil - Sinapi, consoante disposto
+no art. 125, caput e inciso I do § 5º da Lei Federal 12.465/2012 (LDO/2012); e (iii) não inicie as obras
+antes da aprovação do projeto básico e da verificação do resultado do processo licitatório pela Caixa.
+3.1.9 - Responsáveis:
+Nome: Bianca Oliveira Fernandes - CPF: 749.019.582-91 - Cargo: Engenheira da Prefeitura
+Municipal de Marabá/PA (de 10/4/2011 até 9/3/2012)
+Conduta: Aprovar um projeto básico deficiente e sem licenciamento ambiental.
+Nexo de causalidade: A aprovação de projeto básico deficiente e sem licenciamento ambiental
+provocou a necessidade de alterações significativas no projeto original.
+Culpabilidade: Segundo informação constante do Ofício/CPL/PMM 08/2012, a engenheira Bianca
+Oliveira Fernandes foi responsável pela aprovação do projeto básico. Era razoável que a responsável
+tivesse consciência do ilícito que praticara, pois por seu cargo e formação, a engenheira da prefeitura
+deveria conhecer as exigências da Lei 8666/93 quanto a projeto básico e da resolução Conama sobre
+licenciamento ambiental. Seria exigível conduta diversa, pois ela não poderia aprovar um projeto
+básico deficiente e sem o devido licenciamento ambiental. A conduta da responsável é culpável, ou
+seja, reprovável, razão pela qual ela deve ser ouvida em audiência.
+
+Nome: Maurino Magalhães de Lima - CPF: 177.059.082-04 - Cargo: Prefeito do Município de
+Marabá/PA (de 1/1/2009 até 16/3/2012)
+Conduta: Autorizar o processo licitatório com base em projeto básico deficiente e sem licença
+ambiental,conforme documento " Autorização de abertura de licitação ".
+Nexo de causalidade: A autorização do Prefeito ensejou a deflagração do processo licitatório com um
+projeto básico deficiente e sem a licença ambiental, provocando a necessidade de alterações
+significativas no projeto original.
+
+                                                                                                                             7
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+Culpabilidade: Conforme relatado no corpo do achado, o orgão ambiental da prefeitura indeferiu a
+licença para a construção da Estação de Tratamento de Esgotos (ETE) da obra em questão, devido ao
+impacto ambiental que causaria na região.
+Entretanto, o responsável autorizou a deflagração do processo licitatório mesmo sem a licença
+ambiental. Após a contratação da empresa vencedora do certame, houve a necessidade de alterações no
+projeto básico com o intuito de readequar-se a localização da ETE.
+Era razoável que o responsável tivesse consciência da irregularidade, pois o órgão ambiental pertence
+à estrutura da prefeitura. Ademais, considerando o porte (R$147 milhões) e a importância da obra para
+a cidade de Marabá, sendo a maior contratação em andamento no município, era esperado que o
+Prefeito acompanhasse os procedimentos referentes à obtenção da licenciamento ambiental, ou que
+tomasse as medidas necessárias a sua obtenção, na medida em que é notório que este tipo de obra
+causará impactos ambientais significativos e que o andamento da obra pode ser significativamente
+afetado sem a regularização e mitigação dos riscos ambientais que venham a ser identificados.
+Além disso, fica caracterizada a culpa in vigilando (em fiscalizar) do Prefeito, ao deixar de se cercar
+dos cuidados e atenção necessária ao acompanhamento dos procedimentos do Secretário de Obras, que
+solicitou abertura do processo licitatório sem a licença ambiental para construção da ETE. Pelas razões
+expostas, o responsável deve ser ouvido em audiência.
+
+Nome: Lucídio Collinetti Filho - CPF: 735.553.718-00 - Cargo: Secretário de Obras do Município de
+Marabá (de 31/5/2011 até 25/11/2011)
+Conduta: Solicitar a instauração de processo licitatório com base em projeto básico deficiente e sem a
+licença ambiental,conforme documento "Solicitação de abertura de licitação".
+Nexo de causalidade: A solicitação do Secretário de Obras ensejou a deflagração do processo
+licitatório com um projeto básico deficiente e sem a licença ambiental, provocando a necessidade de
+alterações significativas no projeto original.
+Culpabilidade: Era razoável que o responsável tivesse consciência do ilícito que praticara, pois o
+Secretário de Obras deveria conhecer as exigências legais quanto a projeto básico e licenciamento
+amabiental, bem como ter ciência do indeferimento da licença prévia feito pelo órgão ambiental da
+Prefeitura. Seria exigível conduta diversa do Secretário de Obras, pois ele não poderia ter solicitado a
+deflagração do processo licitatório sem licença ambiental e com projeto básico deficiente. A conduta
+do responsável é culpável, ou seja, reprovável, razão pela qual ele deve ser ouvido em audiência.
+
+3.2 - Restrição à competitividade da licitação decorrente de critérios inadequados de habilitação
+e julgamento.
+3.2.1 - Tipificação do achado:
+
+Classificação - grave com recomendação de continuidade (IG-C)
+Justificativa de enquadramento (ou não) no conceito de IG-P da LDO - Não é possível afirmar que a
+irregularidade tenha potencial de ocasionar danos materialmente relevantes em relação ao valor
+contratado.
+3.2.2 - Situação encontrada:
+
+                                                                                                                             8
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+          TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+1.
+2.
+3.
+4.
+5.
+6.
+
+7.
+
+8.
+
+9.
+
+10.
+11.
+
+                                                                                                                         9
+
+      Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+    TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+                                                                                                                  10
+
+Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+3.2.3 - Objetos nos quais o achado foi constatado:
+(IG-C) - Contrato 261/2011-SEVOP, 21/12/2011, Contratação de pessoa jurídica para a execução das
+obras saneamento Integrado na Grota Criminosa, rede coletora, tratamento, canalização do córrego,
+microdrenagem e pavimentação no núcleo urbano de Marabá/PA., Ccb - Construtora Central do Brasil
+Ltda.
+
+3.2.4 - Causas da ocorrência do achado:
+descumprimento da legislação
+3.2.5 - Efeitos/Conseqüências do achado:
+Aquisições sem o devido caráter competitivo (efeito potencial)
+3.2.6 - Critérios:
+Acórdão 1237/2008, item 9.2.2.1, TCU, Plenário
+Acórdão 2150/2008, item 9.7.2, TCU, Plenário
+Acórdão 2882/2008, item 9.3.9, TCU, Plenário
+Lei 8666/1993, art. 3º; art. 30; art. 44
+3.2.7 - Evidências:
+Edital da Concorrência 005/2011-CPL/PMM.
+Atas de habilitação, homologação e adjudicação.
+3.2.8 - Conclusão da equipe:
+Pelo exposto, entende-se que houve indício de restrição à competitividade devido à existência de
+cláusula no edital da Concorrência 05/2011-CPL/PMM contendo vedação ao somatório de atestados
+para os serviços a serem comprovados na qualificação técnica. Sendo assim, será proposta a oitiva da
+Prefeitura de Marabá e da empresa contratada para se manifestar sobre esse indício de irregularidade.
+3.2.9 - Responsáveis:
+Nome: Fábio Sabino de Oliveira Rodrigues - CPF: 656.964.682-68 - Cargo: Presidente da CPL (de
+15/9/2010 até 15/9/2011)
+Nome: Antônio Carlos de Souza Gomes Júnior - CPF: 395.029.022-20 - Cargo: 1º membro da CPL
+(de 15/9/2010 até 15/9/2011)
+Nome: Georgeton Rodrigues de Moraes - CPF: 299.724.852-34 - Cargo: 2º membro da CPL (de
+15/9/2010 até 15/10/2011)
+Nome: Fledinaldo Oliveira Lima - CPF: 400.060.342-68 - Cargo: 3º membro da CPL (de 15/10/2010
+até 15/10/2011)
+Nome: Eidna Pereira de França - CPF: 615.354.192-53 - Cargo: Secretária da CPL (de 15/9/2010 até
+15/9/2011)
+Nome: Rodrigo Souza Barros - CPF: 573.846.142-87 - Cargo: Secretário da CPL (de 15/9/2010 até
+15/10/2011)
+Conduta: Elaborar o edital contendo cláusula restritiva de competitividade.
+Nexo de causalidade: A elaboração do edital com cláusula limitando a quantidade de atestados
+provocou restrição à competitividade do certame.
+
+                                                                                                                           11
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+Culpabilidade: A equipe de auditoria, por meio do Questionário de Auditoria nº 02-352/2012,
+solicitou a identificação (nome, cargo e CPF) do(s) servidor(es) responsável(is) por definir e incluir no
+edital os critérios para a qualificação técnica - cláusula 11.1.4 itens II.1 e II.1.1 do edital.
+Segundo informação constante do Ofício de resposta CPL/PMM 08/2012, os integrantes da Comissão
+Permanente de Licitação, incluindo os secretários Rodrigo de Souza Barros e Eidna Pereira de França,
+definiram e incluíram no edital os critérios de qualificação técnica.
+Era razoável que os responsáveis tivessem consciência do ilícito que praticaram, pois o membros da
+Comissão Permanente de Licitação deveriam conhecer os termos da Lei 8666/93 e a jurisprudência do
+TCU no que se refere a habilitação técnica. Seria exigível conduta diversa, pois eles não poderiam ter
+elaborado um edital contendo cláusula restritiva à competitividade da licitação. Os responsáveis não
+praticaram o ato com base em parecer técnico. A conduta dos responsáveis é culpável, ou seja,
+reprovável, razão pela qual eles devem ser ouvidos em audiência.
+
+Nome: Luiz Carlos Augusto dos Santos - CPF: 735.361.807-87 - Cargo: Procurador Municipal (de
+15/6/2011 até 8/3/2012)
+Conduta: Elaborar parecer que aprovou o edital contendo cláusula restritiva de competitividade,
+conforme documento "Parecer Jurídico".
+Nexo de causalidade: O parecer favorável permitiu a aprovação do edital de licitação contendo
+cláusula restritiva de competitividade.
+Culpabilidade: Era razoável que o responsável tivesse consciência do ilícito que praticara, pois o
+Procurador Municipal deveria conhecer os termos da Lei 8666/93 e a jurisprudência pacífica do TCU
+sobre critérios de habilitação técnica. Seria exigível conduta diversa do responsável, pois ele deveria
+ter apontado em seu parecer jurídico a existência de cláusula restritiva à competitividade da licitação.
+A conduta do responsável é culpável, ou seja, reprovável, razão pela qual ele deve ser ouvido em
+audiência.
+
+3.3 - Licitação de obras sem previsão orçamentária ou com previsão insuficiente ou ilimitada.
+3.3.1 - Tipificação do achado:
+
+Classificação - outras irregularidades (OI)
+3.3.2 - Situação encontrada:
+
+                                                                                                                            12
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+    TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+                                                                                                                  13
+
+Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+3.3.3 - Objetos nos quais o achado foi constatado:
+                                                                                                                           14
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+(OI) - Contrato 261/2011-SEVOP, 21/12/2011, Contratação de pessoa jurídica para a execução das
+obras saneamento Integrado na Grota Criminosa, rede coletora, tratamento, canalização do córrego,
+microdrenagem e pavimentação no núcleo urbano de Marabá/PA., Ccb - Construtora Central do Brasil
+Ltda.
+
+3.3.4 - Causas da ocorrência do achado:
+Descumprimento da legislação
+3.3.5 - Efeitos/Conseqüências do achado:
+Ausência de recursos financeiros para conclusão da obra (efeito potencial)
+3.3.6 - Critérios:
+Acórdão 2099/2011, item 9.1.1, TCU, Plenário
+Acórdão 2099/2011, item 9.1.2, TCU, Plenário
+Acórdão 2099/2011, item 9.1.3, TCU, Plenário
+Lei 8666/1993, art. 7º, § 2º, inciso iii; art. 14
+3.3.7 - Evidências:
+Edital da Concorrência 005/2011-CPL/PMM.
+Atas de habilitação, homologação e adjudicação.
+Contrato 261/2011-Sevop.
+Termo de Compromisso 0350970-30/2011.
+Oficio 07/2012/PMM/CPL - Resposta ao Questionário de Auditoria 01-062/2012.
+3.3.8 - Conclusão da equipe:
+Pelo exposto, verificou-se que a Concorrência 05/2011-CPL/PMM foi realizada sem a prévia
+disponibilidade dos recursos financeiros, em infringência ao art. 7º, § 2º, inciso III da Lei 8.666/93,
+pois a 1a etapa das obras, de aproximadamente R$ 47 milhões, foi licitada antes da assinatura do
+Termo de Compromisso para fazer frente às despesas e a 2a etapa das obras, de aproximadamente R$
+100 milhões, ainda não tem nenhum convênio e/ou termo de compromisso prevendo a cobertura das
+respectivas despesas. Sendo assim, será proposta determinação à Caixa para que somente libere
+recursos para execução das referidas obras após a elaboração de Parecer Conclusivo, ou outro
+instrumento congênere, de modo a justificar a utilização de licitação pretérita para a consecução do
+objeto pactuado, no que concerne ao atendimento aos dispositivos legais aplicáveis, bem como à
+conveniência e oportunidade do aproveitamento da licitação. Além disso, por se tratar de
+irregularidade formal da Prefeitura de Marabá, será proposto o encaminhamento do Acórdão que vier a
+ser proferido, juntamente com os respectivos relatório e voto que o embasarem, ao Tribunal de Contas
+dos Municípios do Pará para conhecimento da matéria.
+
+4 - ESCLARECIMENTOS ADICIONAIS
+A definição do Ministro-Relator seguiu o disposto no art. 18-A da Resolução-TCU nº175, de
+25/5/2005, a seguir transcrito:?
+?
+"Art. 18-A – Os processos constituídos em razão de fiscalização de obras públicas serão distribuídos
+ao Relator que detiver em sua lista de unidades jurisdicionadas a unidade da federação em que esteja
+localizada a obra."?
+
+5 - CONCLUSÃO
+As seguintes constatações foram identificadas neste trabalho:
+
+Questão 1                    Licitação de obras sem previsão orçamentária ou com previsão insuficiente
+                             ou ilimitada. (item 3.3)
+Questões 2, 3 e 5            Projeto básico deficiente ou desatualizado. (item 3.1)
+                                                                                                                           15
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+Questão 5                     Restrição à competitividade da licitação decorrente de critérios inadequados
+                              de habilitação e julgamento. (item 3.2)
+
+Entre os benefícios estimados desta fiscalização pode-se mencionar melhorias nos processos
+licitatórios da Prefeitura de Marabá/PA quando envolverem repasse de recursos financeiros da União.
+
+A presente auditoria teve por objetivo fiscalizar as obras de canalização do córrego da Criminosa,
+microdrenagem, execução da rede coletora de esgoto e urbanização da bacia da Criminosa bem como
+construção da estação de tratamento de esgotos - ETE, no município de Marabá/PA. O
+empreendimento faz parte do PAC-2.
+
+Com relação ao indício de projeto básico deficiente (achado 3.1), observou-se que o projeto básico
+anexo ao edital foi elaborado sem levar em conta os aspectos ambientais e, ainda, inexistiam estudos e
+avaliações dos impactos ambientais gerados pela ETE prevista, motivos pelos quais a Licença
+Ambiental Prévia para o empreendimento foi indeferida. Por isso, o projeto inicial teve que ser
+modificado para excluir do escopo a estação de tratamento de esgoto e a incluir a construção de duas
+estações elevatórias e uma linha de recalque até uma ETE que está atualmente em construção pela
+Cosanpa. O valor estimado para a construção da ETE era de R$ 11.866.384,88, ou seja,
+aproximadamente 8% do valor licitado para as obras. A planilha ainda não foi readequada para incluir
+as obras das estações elevatórias e a linha de recalque. Serão propostas, assim, oitivas da prefeitura e
+da construtora contratada com relação à utilização de projeto básico deficiente e à ausência de licença
+ambiental prévia e, ainda, serão propostas determinações à Prefeitura e à Caixa Econômica Federal
+visando assegurar que a readequação do projeto básico não implique prejuízo ao erário.
+
+Já em relação ao indício de restritividade no certame (achado 3.2), observou-se que a cláusula do edital
+contendo proibição do somatório de atestados potencialmente restringiu o caráter competitivo da
+licitação, tanto que 18 empresas adquiriram o edital e apenas 02 apresentaram proposta. Além disso, se
+a Prefeitura de Marabá tivesse optado por parcelar o objeto licitado e incluir no escopo do certame tão
+somente as obras referentes ao Termo de Compromisso já firmado, em vez de incluir obras para as
+quais ainda não se tem previsão de disponibilidade de recursos, os serviços e quantitativos exigidos
+para a qualificação técnica das licitantes teriam sido reduzidos fazendo com que mais empresas
+pudessem ser aptas a participar da licitação das obras. Ainda, a Prefeitura de Marabá exigiu na
+qualificação técnica que as empresas possuíssem experiência em construção da ETE, porém sua
+construção não mais será necessária, alterando, assim, o universo de empresas que poderiam estar
+aptas a executar as obras. Assim, será proposta a oitiva da Prefeitura e da empresa contratada para se
+manifestarem sobre o indício de irregularidade apontada.
+
+O último indício (achado 3.3) caracterizou-se pela ausência de previsão orçamentária para licitação e
+contratação das obras, pois verificou-se que a Concorrência 05/2011-CPL/PMM foi realizada sem a
+prévia disponibilidade dos recursos financeiros, em infringência ao art. 7º, § 2º, inciso III da Lei
+8.666/93, pois a 1a etapa das obras, de aproximadamente R$ 47 milhões, foi licitada antes da
+assinatura do Termo de Compromisso para fazer frente às despesas e a 2a etapa das obras, de
+aproximadamente R$ 100 milhões, ainda não tem nenhum convênio e/ou termo de compromisso
+prevendo a cobertura das respectivas despesas. Sendo assim, será proposta determinação à Caixa para
+que somente libere recursos para execução das referidas obras após a elaboração de Parecer
+Conclusivo, ou outro instrumento congênere, de modo a justificar a utilização de licitação pretérita
+para a consecução do objeto pactuado, no que concerne ao atendimento aos dispositivos legais
+aplicáveis, bem como à conveniência e oportunidade do aproveitamento da licitação. Além disso, por
+se tratar de irregularidade formal da Prefeitura de Marabá, será proposto o encaminhamento do
+
+                                                                                                                            16
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+Acórdão que vier a ser proferido, juntamente com os respectivos relatório e voto que o embasarem, ao
+Tribunal de Contas dos Municípios do Pará para conhecimento da matéria.
+
+6 - ENCAMINHAMENTO
+Proposta da equipe
+Ante todo o exposto, somos pelo encaminhamento dos autos ao Gabinete do Exmo. Sr. Ministro-
+Relator Walton Alencar Rodrigues, com as seguintes propostas:
+
+6.1. Promover oitiva da Prefeitura Municipal de Marabá e da Construtora Central do Brasil (CCB),
+CNPJ 02.156.313/0001-69, com fundamento no art. 250, inciso V, do Regimento Interno do TCU,
+para que se manifestem, se assim desejarem, no prazo de 15 dias, acerca dos seguintes indícios de
+irregularidade, facultando ao município se manifestar também acerca da adequação da definição dos
+responsáveis e das condutas constantes nos itens 3.1.9 e 3.2.9 do relatório de auditoria:
+
+6.1.1. deflagração de processo licitatório com base em projeto básico deficiente e elaborado sem a
+obtenção da licença ambiental para a estação de tratamento de esgotos, em infringência ao art. 6º,
+inciso IX, e ao art. 12, inciso VII, da Lei 8.666/93 [Achado 3.1 - Projeto básico deficiente ou
+desatualizado];
+
+6.1.2. inclusão, no edital de Concorrência 005/2011/CPL/PMM, de cláusula editalícia vedando o
+somatório de atestados em infringência aos arts. 3º e 30 da Lei 8.666/93 [Achado 3.2 - Restrição à
+competitividade decorrente de critérios inadequados de habilitação e julgamento].
+
+6.2. determinar à Prefeitura Municipal de Marabá/PA, com fulcro no art. 43, inciso I, da Lei
+8.443/1992, c/c art. 250, inciso II, do Regimento Interno do TCU, que, caso execute com recursos
+federais as obras de saneamento integrado na Grota da Criminosa, rede coletora de esgoto, tratamento,
+canalização do córrego da Criminosa, microdrenagem e pavimentação no núcleo urbano de Nova
+Marabá/PA - Termo de Compromisso 0350970-30/2011:
+
+6.2.1. somente inicie as obras objeto do Contrato nº 261/2011- Sevop após serem implementadas as
+seguintes medidas:
+
+6.2.1.1. aprovação do projeto básico ou executivo com as alterações a serem realizadas para
+contemplar todos os elementos necessários e suficientes à caracterização da obra e permitir a sua
+execução completa, nos termos do art. 6º, incisos IX e X, da Lei 8.666/1993, inclusive no que se refere
+ao atendimento das condicionantes ambientais estabelecidas pelo órgão ambiental competente quando
+da definição da solução para o tratamento de esgotos;
+
+6.2.1.2. verificação pela Caixa Econômica Federal quanto à possibilidade de ser aproveitado o
+resultado do processo licitatório referente à Concorrência nº05/11- Sevop, e à adequação do projeto
+básico a ser apresentado à Caixa com as alterações de que trata o subitem anterior;
+
+6.2.2. encaminhe ao TCU o projeto de engenharia de que trata o subitem 6.2.1.1., imediatamente após
+sua aprovação pela autoridade competente;
+
+6.3. determinar à Caixa Econômica Federal que, com fulcro no art. 43, inciso I, da Lei 8.443/1992, c/c
+art. 250, inciso II, do Regimento Interno do TCU, somente libere recursos para a execução das obras
+de saneamento integrado na Grota da Criminosa, rede coletora de esgoto, tratamento, canalização do
+córrego da Criminosa, microdrenagem e pavimentação no núcleo urbano de Nova Marabá/PA - Termo
+de Compromisso 0350970-30/2011, após atendidas cumulativamente as seguintes condicionantes:
+                                                                                                                           17
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+6.3.1. definição pela Prefeitura de Marabá/PA da solução referente ao tratamento do esgoto
+proveniente das obras da rede coletora, devidamente aprovada pelos setores técnicos da Prefeitura e do
+órgão ambiental competente;
+
+6.3.2. verificação pela Caixa de que as alterações que vierem a ser produzidas pela nova solução para o
+tratamento de esgoto não desfigurem o objeto inicial nem comprometam o desconto inicialmente
+concedido na licitação, em observância ao inciso I do § 5º da Lei Federal 12.465/2012 (LDO/2012);
+
+6.3.3. emissão de Parecer Conclusivo, ou outro instrumento congênere, pela Caixa de modo a justificar
+a utilização de licitação pretérita para consecução do objeto pactuado, no que concerne ao atendimento
+aos dispositivos legais aplicáveis, bem como à conveniência e oportunidade do aproveitamento da
+licitação;
+
+6.3.4. aprovação do projeto de engenharia, após observadas as condicionantes a serem indicadas após a
+obtenção das licenças ambientais;
+
+6.4. enviar cópia do acórdão que vier a ser proferido, acompanhado dos respectivos relatório e voto
+para o Tribunal de Contas dos Municípios do Pará, para conhecimento da matéria de que trata o item
+3.3 do presente relatório, bem como para o Ministério das Cidades, para a Caixa Econômica Federal e
+para a Prefeitura Municipal de Marabá para providências de sua alçada.
+
+           É o relatório.
+
+                                                                                                                           18
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349751.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+                                                            VOTO
+
+           Trata-se de Relatório de Auditoria, realizada nas obras de canalização do córrego da
+Criminosa, microdrenagem, execução da rede coletora de esgoto e urbanização da bacia da Criminosa,
+bem como construção da estação de tratamento de esgotos - ETE, no bairro Nova Marabá, no
+município de Marabá/PA (Fiscobras 2012).
+             As obras foram licitadas (Concorrência 5/2011-CPL/PMM) e contratadas (Contrato
+261/2011-Sevop). Na fiscalização, foi verificado que o Município licitou as obras sem previsão
+orçamentária; o projeto básico é deficiente; e houve restrição à competitividade da licitação, decorrente
+de critérios inadequados de habilitação e julgamento.
+            Embora a Concorrência 5/2011-CPL/PMM tenha por objeto um conjunto de obras e
+serviços cujo valor foi estimado em R$ 148.602.771,98, que culminou no Contrato 261/2011-Sevop,
+no valor de R$ 147.550.456,71, a execução do contrato foi programada para ocorrer em duas etapas,
+correspondendo a primeira ao Termo de Compromisso 0350.970-30/2011, cujo valor é de R$
+46.649.430,61, sem previsão de contrapartida, firmado entre o Ministério das Cidades e o município de
+Marabá/PA, com a interveniência da Caixa Econômica Federal.
+            O projeto básico foi elaborado sem considerar os aspectos ambientais e, ainda, não
+existiam estudos e avaliações dos impactos ambientais gerados pela estação de tratamento de esgotos –
+ETE, o que motivou o indeferimento da Licença Ambiental. Por isso, o projeto inicial teve de ser
+modificado para excluir a estação de tratamento de esgoto e incluir a construção de duas estações
+elevatórias e uma linha de recalque até a estação de tratamento de esgoto, que está sendo construída
+pela                                      Cosanpa.
+            O valor estimado para a construção da ETE era de R$ 11.866.384,88, aproximadamente
+8% do valor licitado. Em substituição à ETE, deverão ser incluídas no projeto básico estações
+elevatórias e linha de recalque, ação ainda pendente de implementação.
+           A jurisprudência do Tribunal sobre a necessidade da obtenção do licenciamento ambiental,
+se necessário, é pacífica no sentido de que ela deve preceder à elaboração do projeto básico e está
+consolidada na Súmula TCU 261, in verbis:
+             “Em licitações de obras e serviços de engenharia, é necessária a elaboração de projeto
+básico adequado e atualizado, assim considerado aquele aprovado com todos os elementos descritos no
+art. 6º, inciso IX, da Lei nº 8.666, de 21 de junho de 1993, constituindo prática ilegal a revisão de
+projeto básico ou a elaboração de projeto executivo que transfigurem o objeto originalmente
+contratado em outro de natureza e propósito diversos.”
+            Assim, pertinentes as propostas de oitiva da prefeitura e da construtora contratada, com
+relação à utilização de projeto básico deficiente e à ausência de licença ambiental prévia e também são
+adequadas as determinações propostas, para assegurar que a readequação do projeto básico não
+implique prejuízo ao erário.
+           A restrição ao caráter competitivo da licitação foi caracterizada pela proibição do
+somatório de atestados de capacidade técnica. Dezoito empresas adquiriram o edital e apenas duas
+apresentaram proposta. Além disso, se o objeto licitado fosse parcelado para incluir no escopo do
+certame somente as obras referentes ao Termo de Compromisso já firmado, os serviços e quantitativos
+exigidos para a qualificação técnica das licitantes teriam sido reduzidos, fazendo com que mais
+empresas pudessem participar da licitação.
+            São duas condições restritivas com potencial de reduzir o universo de empresas aptas a
+participar da licitação. A explicação para a proibição do somatório de atestados de capacidade técnica
+                                                                                                                             1
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349758.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+não foi convincente. Em circunstâncias semelhantes, o Tribunal tem determinado que “
+
+           A licitação foi realizada sem previsão de dotação orçamentária, caracterizando infração ao
+disposto no art. 7º, § 2º, inciso III da Lei 8.666/1993. A 1ª etapa das obras, de aproximadamente R$ 47
+milhões, foi licitada antes da assinatura do Termo de Compromisso 0350.970-30/2011 e, para a 2ª
+etapa, de aproximadamente R$ 100 milhões, ainda não há nenhum convênio e/ou termo de
+compromisso para garantir disponibilidade de dotação orçamentária.
+            Dessa forma, a Caixa Econômica Federal somente poderá liberar recursos para execução
+das obras após a elaboração de parecer conclusivo, de modo a justificar a utilização de licitação
+pretérita para a consecução do objeto pactuado, no que concerne ao atendimento aos dispositivos
+legais aplicáveis, bem como à conveniência e oportunidade do aproveitamento da licitação.
+           Assim, pertinentes as oitivas e determinações sugeridas.
+           Ante o exposto, acolho as proposições da Unidade Técnica e voto por que o Tribunal de
+Contas da União aprove o acórdão que submeto ao Plenário.
+           TCU, Sala das Sessões Ministro Luciano Brandão Alves de Souza, em 23 de maio de 2012.
+
+                                      WALTON ALENCAR RODRIGUES
+                                               Relator
+
+                                                                                                                            2
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349758.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                    TC 002.393/2012-3
+
+                                    ACÓRDÃO Nº 1231/2012 – TCU – Plenário
+
+1. Processo nº TC 002.393/2012-3.
+2. Grupo I – Classe de Assunto: V - Relatório de Auditoria.
+3. Interessados/Responsáveis:
+3.1. Interessado: Congresso Nacional.
+3.2. Responsáveis: Antônio Carlos de Souza Gomes Júnior (395.029.022-20); Bianca Oliveira
+Fernandes (749.019.582-91); Eidna Pereira de França (615.354.192-53); Fledinaldo Oliveira Lima
+(400.060.342-68); Fábio Sabino de Oliveira Rodrigues (656.964.682-68); Georgeton Rodrigues de
+Moraes (299.724.852-34); Lucídio Collinetti Filho (735.553.718-00); Luiz Carlos Augusto dos Santos
+(735.361.807-87); Maurino Magalhães de Lima (177.059.082-04); Rodrigo Souza Barros
+(573.846.142-87).
+4. Órgãos/entidades: Caixa Econômica Federal - MF; Ministério das Cidades (vinculador); Município
+de Marabá - PA.
+5. Relator: Ministro Walton Alencar Rodrigues.
+6. Representante do Ministério Público: não atuou.
+7. Unidade Técnica: Secretaria de Fiscalização de Obras 3 (Secob-3).
+8. Advogado constituído nos autos: não há.
+
+9. Acórdão:
+            VISTOS, relatados e discutidos estes autos de Relatório de Auditoria, referente à
+fiscalização das obras de canalização do córrego da Criminosa, microdrenagem, execução da
+rede coletora de esgoto e urbanização da bacia da Criminosa, bem como construção da
+estação de tratamento de esgotos - ETE, no município de Marabá/PA,
+            ACORDAM os Ministros do Tribunal de Contas da União, reunidos em sessão do
+Plenário, ante as razões expostas pelo Relator, com fundamento nos arts. 43, inciso I, da Lei
+8443/1992 e 250, incisos II e V, do Regimento Interno, em:
+            9.1. promover oitiva do Município de Marabá e da Construtora Central do Brasil
+(CCB), CNPJ 02.156.313/0001-69, para que se manifestem, se assim desejarem, no prazo
+de quinze dias, acerca dos seguintes indícios de irregularidade, facultando ao município se
+manifestar também acerca da adequação da definição dos responsáveis e das condutas
+constantes nos itens 3.1.9 e 3.2.9 do relatório de auditoria:
+            9.1.1. deflagração de processo licitatório com base em projeto básico deficiente e
+elaborado sem a obtenção da licença ambiental para a estação de tratamento de esgotos,
+em infringência ao art. 6º, inciso IX, e ao art. 12, inciso VII, da Lei 8.666/93 [achado 3.1 -
+projeto básico deficiente ou desatualizado];
+            9.1.2. inclusão, no edital de Concorrência 5/2011/CPL/PMM, de cláusula vedando
+o somatório de atestados, em infringência aos arts. 3º e 30 da Lei 8.666/93 [achado 3.2 -
+restrição à competitividade decorrente de critérios inadequados de habilitação e julgamento];
+            9.2. determinar ao Município de Marabá/PA, que, caso execute com recursos
+federais as obras de saneamento integrado na Grota da Criminosa, rede coletora de esgoto,
+tratamento, canalização do córrego da Criminosa, microdrenagem e pavimentação no núcleo
+urbano de Nova Marabá/PA - Termo de Compromisso 0350970-30/2011:
+            9.2.1. somente inicie as obras objeto do Contrato 261/2011- Sevop, após serem
+implementadas as seguintes medidas:
+            9.2.1.1. aprovação do projeto básico ou executivo com as alterações a serem
+realizadas para contemplar todos os elementos necessários e suficientes à caracterização
+da obra e permitir a sua execução completa, nos termos do art. 6º, incisos IX e X, da Lei
+8.666/1993, inclusive no que se refere ao atendimento das condicionantes ambientais
+
+                                                                                                                            1
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349762.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+estabelecidas pelo órgão ambiental competente, ao definir a solução para o tratamento de
+esgotos;
+           9.2.1.2. verificação, pela Caixa Econômica Federal, quanto à possibilidade de ser
+aproveitado o resultado do processo licitatório referente à Concorrência 5/11- Sevop, e à
+adequação do projeto básico a ser apresentado à Caixa com as alterações de que trata o
+subitem anterior;
+           9.2.2. encaminhe ao TCU o projeto de engenharia de que trata o subitem 9.2.1.1.,
+imediatamente após sua aprovação pela autoridade competente;
+           9.3. determinar à Caixa Econômica Federal que a liberação de recursos para a
+execução das obras de saneamento integrado na Grota da Criminosa, rede coletora de
+esgoto, tratamento, canalização do córrego da Criminosa, microdrenagem e pavimentação
+no núcleo urbano de Nova Marabá/PA - Termo de Compromisso 0350970-30/2011, deve ser
+condicionado, cumulativamente, à:
+           9.3.1. definição, pelo Município de Marabá/PA, da solução referente ao tratamento
+do esgoto proveniente das obras da rede coletora, devidamente aprovada pelos setores
+técnicos da Prefeitura e do órgão ambiental competente;
+           9.3.2. verificação, pela Caixa, de que as alterações que forem produzidas pela
+nova solução para o tratamento de esgoto não desfigurem o objeto inicial nem
+comprometam o desconto inicialmente concedido na licitação, em observância ao inciso I do
+§ 5º da Lei Federal 12.465/2012 (LDO/2012);
+           9.3.3. emissão de Parecer Conclusivo, ou outro instrumento congênere, pela
+Caixa, de modo a justificar a utilização de licitação pretérita para consecução do objeto
+pactuado, no que concerne ao atendimento aos dispositivos legais aplicáveis, bem como à
+conveniência e oportunidade do aproveitamento da licitação;
+           9.3.4. aprovação do projeto de engenharia, observadas as condicionantes a
+serem indicadas após a obtenção das licenças ambientais;
+           9.4. enviar cópia do acórdão, acompanhado dos respectivos relatório e voto ao
+Tribunal de Contas dos Municípios do Pará, ao Ministério das Cidades, à Caixa Econômica
+Federal e ao Município de Marabá/PA, para providências de sua alçada.
+
+10. Ata n° 19/2012 – Plenário.
+11. Data da Sessão: 23/5/2012 – Ordinária.
+12. Código eletrônico para localização na página do TCU na Internet: AC-1231-19/12-P.
+13. Especificação do quorum:
+13.1. Ministros presentes: Benjamin Zymler (Presidente), Valmir Campelo, Walton Alencar Rodrigues
+(Relator), Aroldo Cedraz, Raimundo Carreiro, José Jorge, José Múcio Monteiro e Ana Arraes.
+13.2. Ministro-Substituto convocado: Marcos Bemquerer Costa.
+13.3. Ministros-Substitutos presentes: André Luís de Carvalho e Weder de Oliveira.
+
+             (Assinado Eletronicamente)                                            (Assinado Eletronicamente)
+             BENJAMIN ZYMLER                                             WALTON ALENCAR RODRIGUES
+                 Presidente                                                       Relator
+
+                                                       Fui presente:
+
+                                                (Assinado Eletronicamente)
+                                           LUCAS ROCHA FURTADO
+                                               Procurador-Geral
+                                                                                                                            2
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349762.
+    TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 002.393/2012-3
+
+                                                                                                                   3
+
+Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 48349762.

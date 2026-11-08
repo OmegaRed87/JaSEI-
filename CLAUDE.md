@@ -169,7 +169,7 @@ Campos opcionais: `destino_sugerido` (só com competência "não" ou "em parte")
   "provavel_resposta": "tipo de ato (despacho, nota técnica, parecer, encaminhamento, diligência) e o conteúdo essencial",
   "fundamentacao": "dispositivos citados por extenso + trecho entre aspas + arquivo de origem",
   "competencia": "é da unidade? se não, para qual unidade e por quê (com artigo)",
-  "pendencias": ["itens a conferir ou providenciar (🧮 e 📐 conforme as seções acima)"],
+  "pendencias": ["itens a conferir ou providenciar — só o que o servidor ou o interessado precisam fazer ou conferir; documento que você não leu (\"Ler o Despacho…\") NÃO é pendência: diga em \"confianca\" (🧮 e 📐 conforme as seções acima)"],
   "confianca": "alta | média | baixa — motivo",
   "atendimento_anteriores": [{"item": "2.1 apresentar memória de cálculo das sarjetas", "origem": "Análise Técnica nº 87/2026 (SEI 11767129)", "situacao": "atendido | em parte | não atendido | não verificável", "onde": "Memorial 11801234, págs. 3-5"}],
   "competencia_gerest": "sim | não | em parte",

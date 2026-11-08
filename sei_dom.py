@@ -278,7 +278,8 @@ def extrair(dados):
             t = limpar_pagina(pg.get_text("text", sort=True))
             if len(t) < 40 and ocr:                 # página escaneada: OCR, se o tesseract estiver instalado
                 try:
-                    t = limpar_pagina(pg.get_text("text", textpage=pg.get_textpage_ocr(language="por", dpi=200)))
+                    tp = pg.get_textpage_ocr(language="por", dpi=200)  # guardar a referência: inline, o PyMuPDF a descarta antes de ler
+                    t = limpar_pagina(pg.get_text("text", textpage=tp))
                 except Exception:
                     pass
             if len(t) < 40:

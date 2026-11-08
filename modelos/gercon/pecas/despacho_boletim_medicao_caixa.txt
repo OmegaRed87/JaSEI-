@@ -1,0 +1,15 @@
+Da: Gerência de Contratos e Convênios
+Para: Secretaria Geral
+Assunto: Encaminha [Nº]º Boletim de Medição [obra]
+Contrato: nº [contrato] Empresa [EMPRESA CONTRATADA]
+Processo: [nº do processo]
+Convênio: Contrato de Repasse nº [nº do contrato de repasse]
+
+Tratam-se os autos do envio do [Nº]º Boletim de Medição do Contrato nº [contrato] Empresa [EMPRESA] à Caixa Econômica Federal.
+Dessa feita encaminhamos os autos à SUPOSI com sugestão de envio a SEINFRA/GAB para que seja elaborado ofício nos termos da minuta contida no evento [nº SEI da minuta de ofício].
+
+OBS:
+1. O anexo 1 – RRE (bloco [nº do bloco]) deve ser assinado pelo secretário conforme bloco disponibilizado.
+2. Após assinatura do Ofício, retornar os autos a essa diretoria para envio à Caixa Econômica Federal.
+
+(Modelo: Despachos GERCON nº 063/2026 e 105/2026. O texto é SÓ isto: sem parágrafo "Em atendimento…", sem lista de anexos e sem valores — o BM, o RRE e a minuta já estão na árvore. O nº do bloco do RRE está nos andamentos ("inserido no bloco NNNNNN"); sem ele, [CONFERIR: nº do bloco]. Contrato, empresa, contrato de repasse e o último BM enviado de cada convênio: modelos/gercon/guias/convenios_caixa.md. Número do BM, contrato, empresa, contrato de repasse, evento da minuta e bloco: tirar da árvore e dos documentos do processo; o que faltar fica [CONFERIR].)

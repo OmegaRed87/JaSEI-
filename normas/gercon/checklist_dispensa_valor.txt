@@ -1,0 +1,115 @@
+Fonte: 20_Legislação/CHECK LIST DISPENSA - ATUALIZADO.docx
+
+CHECK LIST – DISPENSA DE LICITAÇÃO (ATUALIZADO)
+Fundamento Legal: Art. 75, Incisos I e II, da Lei nº 14.133/2021 (Contratação direta em razão do valor).
+ITEM
+ | DOCUMENTOS E PROCEDIMENTOS NECESSÁRIOS
+ | BASE LEGAL
+ | SIM / NÃO / N/A
+ | OBSERVAÇÕES / DETALHAMENTO
+ | 01
+ | Abertura e Tramitação Eletrônica do Processo
+ | Decreto Municipal 4.456/2021
+ |
+ | O processo deve ser autuado eletronicamente no Sistema Eletrônico de Informação – SEI.
+ | 02
+ | Documento de Formalização de Demanda e Estudos Preliminares
+ | Art. 72, I, da Lei nº 14.133/2021
+ |
+ | Deve haver documento de formalização de demanda. Se for o caso, juntar Estudo Técnico Preliminar (ETP) e Análise de Riscos. O ETP deve, no mínimo, evidenciar a necessidade, estimativas de quantidades, valor estimado, justificativa para parcelamento ou não, e posicionamento conclusivo sobre a adequação da contratação.
+ | 03
+ | Termo de Referência (TR), Projeto Básico (PB) ou Projeto Executivo (PE)
+ | Art. 6º, XXIII, e Art. 40, §1º, da Lei n. 14.133/21
+ |
+ | O TR, PB ou PE deve estar assinado pela autoridade competente. No mínimo, deve existir o Termo de Referência, contendo: a) Definição do objeto, quantitativos e prazo. b) Fundamentação da contratação (referência ao ETP ou extrato de partes não sigilosas). c) Descrição da solução (ciclo de vida). d) Requisitos da contratação. e) Modelo de execução e Modelo de gestão do contrato. f) Critérios de medição e pagamento. g) Estimativas de valor (preços unitários referenciais, memórias de cálculo, documentos suporte) em documento separado e classificado. h) Adequação orçamentária. i) Para compras: Especificação do produto (requisitos de qualidade, rendimento, segurança), locais e regras de recebimento, e garantia exigida.
+ | 04
+ | Pesquisa de Preços (Estimativa de Despesa e Preço Referencial)
+ | Art. 72, II, Art. 23 da Lei nº 14.133/21; IN nº 001/2022 - SEMAD
+ |
+ | Estimativa de despesa calculada por pesquisa de preços compatível com valores de mercado. Deve ser utilizada a maior quantidade possível de parâmetros, combinando-os:  Mediana de custos no PNCP (painel de preços ou banco de preços em saúde). • Contratações similares (1 ano anterior).• Dados de pesquisa em mídia especializada, tabelas oficiais ou sítios eletrônicos (com data/hora de acesso). • Pesquisa direta com no mínimo 3 fornecedores (justificativa de escolha obrigatória). • Pesquisa na base nacional de notas fiscais eletrônicas (1 ano anterior). Atenção (prazo dos preços): Para fontes I, III e IV (da IN 001/2022), os preços não podem ultrapassar 6 meses da data da autorização da contratação direta.
+ | 05
+ | Justificativa do Preço Referencial (JPR)
+ | Art. 72, VII, Lei 14.133/21; Art. 5º da IN nº 001/2022 - SEMAD
+ |
+ | O processo de pesquisa de preços será finalizado com a Justificativa do Preço Referencial, que deve conter: • Descrição sintética do objeto e orçamento disponível. • Parâmetros de pesquisa utilizados. • Critério de julgamento (média, mediana ou menor preço) e motivação do método estatístico. • Motivação para exclusão de valores inconsistentes, inexequíveis (inferior a 75% da média) ou excessivamente elevados (superior a 130% da média). • Conclusão apontando o preço referencial obtido e declaração de compatibilidade com o mercado. (Para obras/serviços de engenharia, a JPR deve ser elaborada e assinada por profissional registrado no CREA).
+ | 06
+ | Documentação Específica para Obras e Serviços de Engenharia
+ | IN nº 001/2022 - SEMAD e Legislação de Engenharia
+ |
+ | Se for o caso: Projeto Básico/Termo Referencial e Orçamento Básico devem ser acompanhados de RRT e/ou ART devidamente assinadas pelos profissionais responsáveis. Na pesquisa de preços, deve-se seguir a ordem prioritária de sistemas referenciais de custos (SINAPI/SICRO, GOINFRA/Tabelas Oficiais).
+ | 07
+ | Parecer Jurídico e Pareceres Técnicos
+ | Art. 72, III, da Lei n. 14.133/21
+ |
+ | Parecer Jurídico e Pareceres Técnicos (se cabível) que demonstrem o atendimento dos requisitos exigidos. (Obs: Para bens/serviços de Tecnologia da Informação e Comunicação, é necessária manifestação técnica da SICTEC, conforme Decreto Municipal n. 1.251/18).
+ | 08
+ | Comprovação de Recursos Orçamentários
+ | Arts. 72, IV, e 150 da Lei n. 14.133/21; Art. 16 da LC n. 101/2000
+ |
+ | Declaração de compatibilidade da previsão de recursos orçamentários com o compromisso a ser assumido e indicação do crédito próprio. Juntar Solicitação Financeira devidamente autorizada.
+ | 09
+ | Peças de Organização Orçamentária
+ | Normativas Internas (SEMAD)
+ |
+ | Juntar Pedido de Compra, Estimativa de Preço, Mapa de Preços, Nota de Pré-empenho e Planilha de Formação de Preços (assinados pela autoridade competente).
+ | 10
+ | Divulgação do Aviso de Contratação Direta (Eletrônica)
+ | Art. 75, §3º, da Lei n. 14.133/21; IN nº 002/2022 - SEMAD
+ |
+ | As contratações serão preferencialmente precedidas de divulgação de aviso em sítio eletrônico oficial (PNCP via Compras.gov.br). O prazo mínimo de divulgação é de 3 (três) dias úteis, com especificação do objeto e manifestação de interesse em propostas adicionais.
+ | 11
+ | Realização do Procedimento de Dispensa Eletrônica
+ | IN nº 002/2022 - SEMAD
+ |
+ | Realização obrigatória na forma eletrônica (Sistema de Dispensa Eletrônica) via Compras.gov.br 4.0. Após homologação, emitir relatório do procedimento na plataforma.
+ | 12
+ | Razão da Escolha do Contratado
+ | Art. 72, VI, da Lei 14.133/21
+ |
+ | Documento que demonstre a razão da escolha do fornecedor. (Nota: Caso a estimativa de preços tenha sido realizada concomitantemente à seleção da proposta mais vantajosa, o fornecedor selecionado é a proposta mais vantajosa obtida após a fase de lances/negociação).
+ | 13
+ | Consulta e Declarações de Inexistência
+ | Decreto Municipal nº 131/2021, Art. 24; Lei Municipal nº 9.525/2014
+ |
+ | Declaração de consulta ao Almoxarifado Central da SEMAD sobre a existência em estoque do objeto. Declaração de consulta sobre a existência de Ata de Registro de Preços que contemple a necessidade.
+ | 14
+ | Declaração de Não Fracionamento de Despesa
+ | Art. 75, §1º, da Lei 14.133/21
+ |
+ | Documento assinado pela autoridade competente informando que foi observado o somatório do dispêndio no exercício financeiro pela respectiva unidade gestora e o somatório da despesa realizada com objetos de mesma natureza (mesmo ramo de atividade – CNAE).
+ | 15
+ | Autorização da Autoridade Competente e Divulgação
+ | Art. 72, VIII, da Lei nº 14.133/2021
+ |
+ | Autorização (ordenador de despesas) para realização do serviço ou aquisição. O ato que autoriza a contratação direta ou o extrato do contrato deve ser divulgado e mantido em sítio eletrônico oficial.
+ | 16
+ | Comprovação de Habilitação e Qualificação do Contratado
+ | Art. 72, V, Art. 67, 68, 69 da Lei n. 14.133/21
+ |
+ | Comprovação de que o contratado preenche os requisitos de habilitação e qualificação mínima necessária. A verificação dos documentos deve ser realizada no SICAF. Deve-se juntar: • Habilitação Jurídica (Ato constitutivo, registro comercial, identidade, etc.). • Regularidade Fiscal e Trabalhista (CNPJ, CNDT, Certidão Federal, FGTS, Certidão Estadual/Municipal). • Qualificação Técnica/Econômico-Financeira (se aplicável). •Consulta ao CEIS, CNEP e cadastros locais de suspensão/inidoneidade. (Obs.: Para contratações de entrega imediata ou valores inferiores a 1/4 do limite, a documentação de habilitação pode ser dispensada total ou parcialmente, exigindo-se apenas a regularidade fiscal, social e trabalhista mínima).
+ | 17
+ | Declaração de Cumprimento da Proibição de Trabalho Infantil
+ | Art. 7º, XXXIII, CF; Art. 68, VI, Lei nº 14.133/2021
+ |
+ | Declaração emitida pela empresa contratada sobre o cumprimento do disposto na Constituição Federal (proibição de trabalho infantil).
+ | 18
+ | Instrumento Contratual ou Equivalente
+ | Art. 95, I, da Lei 14.133/21
+ |
+ | Minuta do contrato ou instrumento equivalente. Obs: Em dispensa de licitação em razão do valor, o instrumento contratual é dispensável e pode ser substituído por carta-contrato, nota de empenho de despesa, autorização de compra ou ordem de execução de serviço.
+ | 19
+ | Utilização de Logomarca (se necessário)
+ | Decreto Municipal nº 264/2021, Art. 4º, XV
+ |
+ | Caso seja necessária a utilização de logomarca do órgão, prefeitura ou brasão, solicitar parecer prévio da Secretaria Municipal de Comunicação.
+ | 20
+ | Publicação do Ato de Dispensa no Sítio Oficial
+ | Art. 72, parágrafo único, Art. 94, Lei n. 14.133/21
+ |
+ | Publicação do ato que autoriza a dispensa no sítio eletrônico oficial da Administração (podendo estar contido na autorização devidamente publicada), onde deve constar a fundamentação legal. A divulgação deve ocorrer em até 10 (dez) dias úteis contados da data da assinatura do contrato/instrumento equivalente.
+ | 21
+ | (EXTRA) Preferência por ME/EPP
+ | Art. 49, IV, da LC n. 123/2006
+ |
+ | As dispensas de licitação baseadas em valor (Art. 75, I e II) devem ser realizadas preferencialmente com microempresas e empresas de pequeno porte.
+ |

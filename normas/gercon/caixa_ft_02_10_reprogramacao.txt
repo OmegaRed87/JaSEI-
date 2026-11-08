@@ -1,0 +1,674 @@
+Fonte: 20_Legislação/FT-02-10-Reprogramacao-rev_02.pdf
+
+                                                  TITULO                                                                FICHA
+
+                                                  Reprogramação
+                                                                                                                                          FT-02-10
+                                                                                                                        REVISÃO              PÁGINAS
+                                                  REPASSE OGU                                                                                       1 de 14
+                                                  Acima de R$ 750 mil                                                      02                DATA
+                                                                                                                                              22 SET 2016
+
+ Áreas relacionadas                             Secretarias e unidades responsáveis pelo acompanhamento das obras e social,
+                                                projetos (engenharia) e gerência de contratos e convênios.
+ Últimas alterações                             Revisão geral.
+
+            Fluxo simplificado da operação de REPASSE OGU – Acima de R$ 750 mil
+
+                                                                                                                          REPROGRAMAÇÃO
+         CADASTRAMENTO/
+
+                                                                                                                                                    PRESTAÇÃO DE
+                                                                                                                                                     CONTAS FINAL
+                                  CONTRATAÇÃO
+
+                                                           ATENDIMENTO
+                                                           DE CLÁUSULA
+           SELEÇÃO DA
+
+                                                            SUSPENSIVA
+            PROPOSTA
+
+                                                                                                 DO OBJETO
+                                                                                                 EXECUÇÃO
+                                                                             LICITAÇÃO
+
+INTRODUÇÃO
+        Esta ficha tem o objetivo de esclarecer sobre os procedimentos necessários para a realização e
+formalização das alterações no Contrato de Repasse.
+
+TERMINOLOGIA
+
+ART: Anotação de Responsabilidade Técnica, emitido por Engenheiro.
+BM: Boletim de Medição.
+BDI: Bonificação e Despesas Indiretas.
+CONTRATADO: órgão ou entidade da administração pública direta e indireta, de qualquer esfera de
+governo, bem como entidade privada sem fins lucrativos, com a qual a administração federal pactua a
+execução de CR (municípios, estados, entidades vinculadas a esses e entidades privadas sem fins
+lucrativos).
+CONTRATANTE: órgão ou entidade da administração pública direta ou indireta da União que pactua a
+execução de programa, projeto, atividade ou evento, por intermédio de instituição financeira pública
+federal, mediante a celebração de CR.
+CR: Contrato de Repasse: instrumento por meio do qual a transferência dos recursos financeiros é
+realizada por instituição financeira pública federal que atua como mandatária da União.
+CTEF: Contrato de Execução e/ou Fornecimento.
+DLE: Documento de Lançamento de Evento.
+DOU: Diário Oficial da União.
+GESTOR: órgão ou entidade externa que contrata a CAIXA para operar os Programas sob sua gestão.
+LOA: Lei Orçamentária Anual.
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                            2 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+Metas ou Itens de Investimento: partes quantificáveis do objeto do CR, componentes do quadro de
+composição de metas do PT. O conjunto de itens de investimento ou de metas caracteriza as ações
+necessárias para o alcance e a funcionalidade do objeto do CR.
+NE: Nota de Empenho.
+OGU: Orçamento Geral da União.
+PT: Plano de Trabalho.
+QCI: Quadro de Composição de Investimento.
+RRT: Registro de Responsabilidade Técnica, emitido por Arquiteto.
+SICONV: Sistema de Gestão de Convênios e Contratos de Repasse.
+SICRO: Sistema de Custos Rodoviários.
+SINAPI: Sistema Nacional de Pesquisa de Custos e Índices da Construção Civil.
+TS: Trabalho Social.
+VI: Valor de Investimento.
+
+FATO GERADOR
+       Uma vez firmado o Contrato de Repasse e conforme as peculiaridades envolvidas pode ser
+necessário repactuar ou programar novamente as condições estabelecidas. Daí cria-se a necessidade da
+reprogramação do CR. Existem os seguintes tipos de reprogramação:
+
+                   Prorrogação de vigência – Quando a vigência atual do contrato de repasse não for
+              suficiente para conclusão do objeto.
+                   Alteração do Cronograma – Quando ocorrer descompasso entre o cronograma vigente e o
+              andamento real da intervenção.
+                   Alteração dos Itens de Investimento – Abrange a “alteração de projeto” que pode ocorrer
+              pelas seguintes situações:
+                     • Falhas ou omissões do projeto licitado;
+                     • Necessidade de melhor adequação técnica;
+                     • Fato superveniente ou imprevisível;
+                     • Acréscimo ou diminuição de quantidades em razão de alterações durante a execução
+                         da obra.
+                   Alteração de Metas – Quando há necessidade de Ampliar, Reduzir ou Excluir Metas.
+                   Alteração do Trabalho Social - Ações de TS cuja motivação da reprogramação pode ocorrer
+              nos seguintes casos:
+                     • Mudança significativa (aquelas que superam 30% do cronograma físico e financeiro
+                         aprovado) nas atividades em relação aos projetos aprovados na análise social;
+                     • Fatos significativos que impliquem na redistribuição dos valores dos itens que
+                         compõem o TS como, por exemplo, a paralisação e atraso na execução das obras;
+                     • Necessidade de compensação de excessos ou insuficiências significativos entre itens
+                         de composição e atividades do TS, sem alteração dos objetivos e atividades previstas;
+                     • Evolução do TS em relação ao prazo de execução previsto inicialmente está com
+                         atraso superior a 180 (cento e oitenta) dias;
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                            3 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+                        • Alterações no cronograma de execução das obras/intervenções.
+
+                      Para as modalidades de Alteração de Cronograma, Itens de Investimento e de Metas, há
+
+         !            incidência de Tarifa de Análise Técnica em função da quantidade de horas técnicas
+                      atribuídas.
+
+        Importante salientar que por razões legais, todo processo de reprogramação ou alteração
+contratual é de iniciativa do CONTRATADO, salvo exceções particulares. Portanto deve-se avaliar a
+conveniência e oportunidade da apresentação da solicitação da alteração, e quando apresentada seja de
+modo formal, acompanhada das devidas justificativas técnicas e documentos que a embasam.
+        Enquanto ocorrer o processo de reprogramação, itens e/ou intervenções originalmente aceitos
+pela CAIXA e que não sofreram mudanças, continuam a ser aferidos e podem ter seus recursos
+desbloqueados caso sua exeqüibilidade e funcionalidade sejam independentes dos itens em análise.
+        Quando as mudanças contratuais refletirem no Contrato de Execução e/ou Fornecimento
+(comumente chamado de CTEF), a conclusão do processo de reprogramação prescinde da apresentação
+do correspondente aditivo contratual com a empresa executora, inclusive quando as alterações
+implicarem em novos prazos (alteração do cronograma).
+
+                      A escolha do momento de reprogramar um contrato cuja obra esteja em execução deve
+                      considerar os prazos de elaboração da documentação, aprovação, análise e formalização
+                      no contrato (conclusão da reprogramação), de forma a não prejudicar o andamento da
+                      obra. Isto porque constitui-se impedimento legal o reconhecimento e aferição pela CAIXA
+                      de itens não previstos ou com funcionalidade prejudicada dentro do contrato de repasse.
+
+        As alterações a serem incorporadas ao Contrato de Repasse obedecem às regras de
+enquadramento específicas do Programa vigentes à época da assinatura do CR, embora os aspectos
+técnicos sejam analisados e considerados os vigentes na data presente (ex. Acórdãos TCU, metodologia
+de cálculo dos itens significativos, legislações, etc).
+        Alterações de valores decorrentes de reajustes previstos no CTEF, ocorridos após a assinatura do
+CR não são objeto de análise técnica CAIXA e não compõem o valor de investimento do CR.
+
+                      Nem sempre é necessário iniciar um processo de reprogramação. Nos casos de pequenas
+                      modificações em projetos, memoriais e especificações que não motivam alteração de
+                      metas ou de valores do total do orçamento, é possível a apresentação de simples
+                      justificativa pela Fiscal da obra para análise da CAIXA, desde que comprovada a
+                      equivalência técnica e econômica das alterações que não sejam relevantes.
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                            4 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+PRAZOS PARA REALIZAÇÃO DE CADA TIPO DE REPROGRAMAÇÃO
+
+                     Prorrogação de vigência
+       A data da vigência é o prazo final máximo para o objeto estar concluído, funcional e atendendo a
+população beneficiada com a finalidade a que se presta, bem como ao prazo máximo para conclusão de
+toda a movimentação financeira dos recursos empregados na execução do objeto do Contrato de
+Repasse.
+       Desta forma, sendo necessária a prorrogação de vigência, a solicitação é providenciada com
+antecedência mínima de 30 (trinta) dias.
+
+         Para as demais modalidades de reprogramação abaixo, sempre prezando pela correta aplicação
+dos recursos públicos, e sem prejuízo do andamento da obra, é avaliado o oportuno momento da
+solicitação de reprogramação do CR.
+
+                     Alteração do Cronograma
+                     Alteração dos Itens de Investimento
+                     Alteração de Metas
+                     Alteração do Trabalho Social
+
+DOCUMENTOS NECESSÁRIOS/PROCEDIMENTOS
+
+I – Prorrogação de vigência
+              Providenciar a seguinte documentação:
+             • Ofício de Solicitação de Prorrogação de Vigência, assinado pelo representante legal;
+             • Comprovante de recolhimento da taxa de publicação no Diário Oficial da União (Solicitar a
+                   agência, o recolhimento através do documento DLE encaminhado previamente).
+
+              Acessar o Portal dos Convênios https://www.convenios.gov.br/siconv/, Módulo de Execução.
+             • Na aba TAs, incluir uma solicitação de alteração discriminando o prazo adicional solicitado e
+                   as justificativas técnicas consubstanciadas pertinentes.
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                            5 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                            6 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+• Na aba Anexos, inserir o ofício de Solicitação de Prorrogação de Vigência e o comprovante de
+      recolhimento da taxa de publicação no DOU.
+
+              Notificar, preferencialmente por email, para providências de análise do pedido.
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                            7 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+II – Alteração do Cronograma
+              Providenciar e encaminhar à CAIXA a seguinte documentação:
+             • Ofício de Solicitação de Reprogramação Contratual – Alteração de Cronograma assinado pelo
+                   representante legal.
+             •     Justificativas técnicas para a alteração (elaborada pelo Responsável Técnico da Fiscalização);
+             •     Cronograma proposto (modelo da Planilha Múltipla).
+             •     Aditivo contratual ao CTEF devidamente formalizado e compatível com a reprogramação
+                   proposta, se for o caso.
+             •     Comprovante de recolhimento da tarifa de reprogramação de cronograma (Solicitar a
+                   agência, o recolhimento através do documento DLE encaminhado previamente).
+
+                      Recomenda-se que a formalização do Termo Aditivo Contratual do CTEF seja elaborada
+
+         !            quando da conclusão da análise técnica da CAIXA, evitando-se desta forma retrabalhos
+                      formais no processo.
+
+III – Alteração dos Itens de Investimento
+              Providenciar e encaminhar à CAIXA a seguinte documentação:
+             • Ofício de Solicitação de Reprogramação Contratual, assinado pelo representante legal.
+             • Justificativa técnica para as alterações (elaborada pelo Responsável Técnico da Fiscalização).
+             • Declaração de que o aditivo do CTEF correspondente à reprogramação atende aos requisitos
+                   dispostos na Lei 8.666/1993 e suas alterações, aceitando pareceres emanados por órgão de
+                   Controladoria Geral do ente ou de Tribunal de Contas de vinculação.
+             •     ART/RRT do projeto modificado e do orçamento, quando houver alterações significativas,
+                   tais como aumento de área construída e ampliação de metas ou caso haja mudança de
+                   responsável técnico do projeto e/ou orçamento.
+             •     Planilha orçamentária alterada - trata-se da planilha completa e consolidada, com os itens
+                   originais contratados, acrescida dos itens novos e itens antigos alterados, e não apenas
+                   aqueles que sofreram alteração (exemplo abaixo):
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                                                       TITULO                                                                                                                                              FICHA
+
+                                                                       Reprogramação
+                                                                                                                                                                                                                                        FT-02-10
+                                                                                                                                                                                                                           REVISÃO                            PÁGINAS
+                                                                       REPASSE OGU                                                                                                                                                                                        8 de 14
+                                                                       Acima de R$ 750 mil                                                                                                                                      02                            DATA
+                                                                                                                                                                                                                                                                  22 SET 2016
+
+Obra:               CONCLUSÃO DAS OBRAS DE CONSTRUÇÃO DE UM MIRANTE PÚBLICO
+Local:              ESTRADA MUNICIPAL DO JARDIM MONTREAL
+Data Base:          Dezembro de 2010 (Licitação)
+                                                        PLANILHA DE QUANTIDADES E PREÇOS – REPROGRAMAÇÃO – ADITIVO CONTRATUAL
+
+                                                                                                                                                       Quant.                     Quant                         Preço                                                           Preço Total
+      Item                                            Discriminação dos Serviços                                                         Un.                                                                                      Preço Total LICITAÇÃO
+                                                                                                                                                      Licitação               reprogramada                     Unitário                                                       REPROGRAMADO
+
+        01          IMPLANTAÇÃO DO PARQUE                                                                                                                                                                                                                  345.797,10                      313.637,97
+
+         1          SERVIÇOS TÉCNICOS                                                                                                                                                                                                                       17.038,02                            6.116,34
+
+       1.1          Barraco de obra e instalações provisórias de água, energia e telefone                                                m2                       61,60                                                 177,30                              10.921,68
+       1.2          Placa da obra (2x3m)                                                                                                 m2                        6,00                         6,00                    199,39                               1.196,34                            1.196,34
+       1.3          Locação topográfica                                                                                                  dia                       5,00                         5,00                    984,00                               4.920,00                            4.920,00
+
+         2          ÁREA EXTERNA                                                                                                                                                                                                                           328.759,08                      307.521,63
+
+                    Nivelamento da área incluindo limpeza mecânica com bota-fora da limpeza, cortes e
+       2.1                                                                                                                               m2              10.350,00                          9.203,69                      0,39                               4.036,50                            3.589,44
+                    aterros para formação dos platôs
+       2.2          Nivelamento e compactação                                                                                            m2               4.890,40                          4.551,75                      3,44                              16.822,98                         15.658,02
+       2.3          Lastro de brita 5 cm                                                                                                 m2               4.153,00                          4.153,00                      5,62                              23.339,86                         23.339,86
+       2.4          Lastro de areia                                                                                                      m2                 737,40                          2.000,00                      5,62                               4.144,19                         11.240,00
+       2.5          Cordão de concreto para pisos e jardim                                                                               m                  641,00                                                       18,54                              11.884,14
+       2.6          Piso intertravado para veículos leves espessura 6 cm na cor natural                                                  m2                 737,40                                                       47,97                              35.373,08
+                    Piso de concreto simples fck 15,0 MPa desempenado espessura 6 cm (calçada
+       2.7                                                                                                                               m2               4.153,00                          4.551,75                     37,64                             156.318,92                      171.327,87
+                    externa e interna)
+     2.8            Piso em pedrisco com espalhamento mecânico                                                                           m2               4.578,00                                                     5,62                                 25.728,36
+     2.10           Portão PT-16 - 3,00 x 2,15 cm                                                                                        un                   2,00                              4,00               2.930,53                                  5.861,06                         11.722,12
+     2.11           Preparo e plantio de grama esmeralda                                                                                 m2               5.000,00                                                     9,05                                 45.250,00
+    EXTRA           Preparo e plantio de grama são Carlos                                                                                m2                                                 4.651,94                  10,76                                                                   50.054,87
+                    Banco em madeira de lei (modelo ripado) em estrutura de ferro fundido Largura
+    EXTRA                                                                                                                                Un.                                                  35,00                     588,27                                                                20.589,45
+                    1,60m
+
+                        • Conforme porte, complexidade e percentual de evolução da intervenção, são necessários:
+                                   • Projetos (plantas, cortes, detalhes, gráficos e relatórios) que destacam a alteração
+                                     proposta.
+                                   • Especificações, com ênfase na justificativa técnica da proposição.
+                                   • Cronograma, com os percentuais já executados condizentes com as medições efetuadas e
+                                     o planejamento de obras e serviços a executar (exemplo abaixo):
+
+                                       Cronograma Físico-Financeiro Individual/Global - Contrapartida Financeira
+Agente promotor/executor                                                                                                    Programa                                                                                                   Modalidade
+PREFEITURA MUNICIPAL DE RIBEIRÃO PRETO                                                                                      Ministério do Esporte                                                                                      ESPORTE E LAZER NA CIDADE
+
+Agente financeiro                                                                                                           Nome do empreendimento                                                                                     Valor de financiamento/repasse
+
+CAIXA ECONÔMICA FEDERAL                                                                                                     Centro Comunitário                                                                                         R$ 292.500,00
+
+Localização                                                                                                                 Tipo de obra/serviço
+RIBEIRÃO PRETO/SP                                                                                                           Centro Comunitário
+
+Item Discriminação dos serviços                         Peso (%) Valor das           SERVIÇOS EXECUTADOS                    Mês 01 - A executar                              Mês 02 - A executar                        Mês 03 - A executar                           Mês 04 - A executar
+                                                                 obras/serviços      Concedente Proponente %                Concedente Proponente             %              Concedente Proponente         %            Concedente Proponente          %              Concedente Proponente      %
+                                                                 (R$)                R$         R$                          R$            R$                                 R$           R$                            R$           R$                               R$           R$
+
+A     SERVIÇOS EXECUTADOS                                 35,30%        125.430,12     105.278,70   20.151,42   35,30%
+B     SERVIÇOS REPROGRAMADOS
+      SERVIÇOS PRELIMINARES                                3,11%         11.038,29                                                2.271,79          487,78          25,00%       2.271,79        487,78        25,00%       2.271,79         487,78          25,00%       2.271,79     487,78        25,00%
+      PISO                                                 2,84%         10.085,54                                                4.151,41          891,36          50,00%       4.151,41        891,36        50,00%
+      INSTALAÇÃO ELÉTRICA                                 34,10%        121.173,92                                              24.938,78          5.354,70         25,00%      24.938,78       5.354,70       25,00%      24.938,78        5.354,70         25,00%      24.938,78    5.354,70       25,00%
+      INSTALAÇÕES HIDROSANITÁRIAS                          0,18%           649,20                                                  534,45           114,75         100,00%
+      SERVIÇOS COMPLEMENTARES                             17,46%         62.036,67                                                                                                                                         25.535,51        5.482,82         50,00%      25.535,51    5.482,82       50,00%
+      SERVIÇOS ACRESCIDOS À PLANILHA                       7,01%         24.890,02                                              10.245,22          2.199,79         50,00%      10.245,22       2.199,79       50,00%
+
+TOTAL EXECUTADO                                           35,30%        125.430,12     105.278,70   20.151,42      35,30%       42.141,64          9.048,39         14,41%      41.607,20       8.933,64       14,22%      52.746,08       11.325,31         18,03%      52.746,08   11.325,31       18,03%
+TOTAL A EXECUTAR (REPROGRAMADO)                           64,70%        229.873,64     105.278,70   20.151,42      35,30%       42.141,64          9.048,39         14,41%      83.748,84      17.982,02       28,63%     136.494,92       29.307,33         46,66%     189.241,00   40.632,64       64,70%
+TOTAL GERAL                                                            355.303,76
+
+Ribeirão Preto, 08 de maio de 2.015.
+Local/Data
+
+                                   • Comparativo entre quantitativos e preços originais e os propostos na primeira
+                                     reprogramação, e no caso das demais reprogramações com a última reprogramação
+                                     aceita.
+                                   • Demonstrativo dos cálculos de quantidades novas e/ou alteradas;
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                            9 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+                   • Declaração (de livre texto) indicando o preço global levado à licitação, o valor global da
+                     planilha orçamentária da proposta vencedora da licitação e a diferença percentual entre
+                     esses valores, assinada pelo responsável técnico pelo orçamento.
+                   • Aprovações nos órgãos competentes, manifestações dos órgãos ambientais,
+                     documentação de titularidade.
+
+             • QCI (Quadro de Composição do Investimento) e Cronograma modelos CAIXA atualizados,
+             • Aditivo contratual ao CTEF devidamente formalizado e compatível com a reprogramação
+                   proposta.
+             • Comprovante de recolhimento da tarifa de reprogramação de itens de investimento
+                   (Solicitar a agência, o recolhimento através do documento DLE encaminhado previamente).
+
+                      1. Recomenda-se que a formalização do Termo Aditivo Contratual do CTEF seja elaborada
+                      quando da conclusão da análise técnica da CAIXA, evitando-se, desta forma, retrabalhos
+                      formais no processo.
+                      2. Os documentos devem ser originais, assinados pelos respectivos responsáveis. Em caso
+         !            de fotocópias, devem ser autenticados por carimbo “confere com o original” sob
+                      identificação do servidor emitente.
+                      3. Os projetos devem ser encaminhados com carimbo “APROVADO” pelo órgão/secretaria
+                      responsável, bem como devidamente assinados pelo responsável técnico.
+
+                      Depois de elaborada a Planilha comparativa os dados reprogramados podem ser
+                      transcritos para uma nova Planilha Múltipla, assim como para o novo cronograma e novo
+                      QCI. Para tanto, observar os procedimentos contidos na ficha FT-02-03 – Atendimento de
+                      Cláusula Suspensiva - Engenharia.
+
+IV – Alteração de Metas
+              Providenciar e encaminhar à CAIXA a seguinte documentação:
+
+             • Ofício de Solicitação de Reprogramação Contratual, assinado pelo representante legal.
+             • Justificativa técnica para as alterações (elaborada pelo Responsável Técnico).
+             • ART/RRT do novo projeto e do orçamento.
+             • Novo orçamento.
+             • Conforme proposta de ampliação ou redução de Meta, são necessários:
+                   • Projetos (plantas, cortes, detalhes, gráficos e relatórios) que destacam a alteração
+                     proposta.
+                   • Especificações.
+                   • Cronograma, com os percentuais já executados condizentes com as medições efetuadas e
+                     o planejamento de obras e serviços a executar.
+                   • Demonstrativo dos cálculos de quantidades.
+                   • Aprovações nos órgãos competentes, manifestações dos órgãos ambientais,
+                     documentação de titularidade.
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                          10 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+             • QCI (Quadro de Composição do Investimento) e Cronograma modelos CAIXA atualizados,
+             • Comprovante de recolhimento da tarifa de reprogramação de Metas (Solicitar a agência, o
+                   recolhimento através do documento DLE encaminhado previamente).
+
+                      Nos casos de ampliação ou redução de Meta, a documentação Técnica a ser apresentada
+                      segue os mesmos requisitos da Análise de Engenharia. Para tanto se recomenda o
+                      balizamento pela ficha FT-02-03 – Atendimento de Cláusula Suspensiva - Engenharia.
+
+                      1. Os documentos devem ser originais, assinados pelos respectivos responsáveis. Em caso
+                      de fotocópias, devem ser autenticados por carimbo “confere com o original” sob
+
+         !            identificação do servidor emitente.
+                      2. Os projetos devem ser encaminhados com carimbo “APROVADO” pelo órgão/secretaria
+                      responsável, bem como devidamente assinados pelo responsável técnico.
+
+V – Alteração do Trabalho Social
+              Providenciar e encaminhar à CAIXA a seguinte documentação:
+     • Ofício de Solicitação de Reprogramação Contratual, assinado pelo representante legal.
+     • Justificativa da alteração.
+     • Alterações propostas.
+     • Impactos das mudanças junto à comunidade.
+     • Novo cronograma físico-financeiro.
+     • Nova composição de custos caso exista alteração de valor ou atividades.
+     • Novo cronograma de atividades.
+VERIFICAÇÃO DA CAIXA
+                     Prorrogação de vigência
+
+         A análise do pleito é fundamentada pelos termos e condições pactuadas nas cláusulas do
+contrato de repasse, nas Portarias Interministeriais nº. 127/2008 e/ou 507/2011, sem prejuízo da
+aplicação de outras regulamentações e/ou determinação dos gestores e/ou dos órgãos oficiais de
+fiscalização e controle.
+
+                     Alteração do Cronograma
+
+        A análise do pleito considera a compatibilidade entre o prazo proposto, as etapas e o volume de
+obras já executadas, o histórico de desempenho do Contrato e o prazo tecnicamente suficiente para a
+conclusão da intervenção proposta.
+
+                     Alteração dos Itens de Investimento
+
+        Na análise do orçamento é verificada a nova planilha orçamentária completa com os novos itens
+de serviços e com os itens antigos alterados e não apenas aqueles que sofreram alteração.
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                          11 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+        Desta forma é adotada metodologia para verificação dos itens significativos da planilha
+orçamentária, bem como a totalidade dos itens referentes à administração local, canteiro de obras,
+mobilização/ desmobilização, em conformidade com as alterações de projetos. São apuradas quantidades
+e preços unitários novos quando houver.
+        Em relação aos preços novos, há de se considerar a questão da data base de referência.
+        A data base será o mês/ano fixado como data referencial no CTEF para o reajustamento de
+preços ou a declarada pelo contratante em caso de omissão desta informação no CTEF.
+        Assim, para os novos serviços incluídos no CTEF e para aqueles que não eram significativos
+originalmente mas vieram a se tornar na reprogramação, é pesquisado o seu preço nos sistemas de
+referência utilizando a data de preço e data de referência técnica iguais à data base.
+        Há de se considerar ainda, a aplicação do desconto da diferença percentual entre o valor global
+resultante da licitação e o preço global de referência. O percentual de desconto também deve ser
+informado pelo contratante, por meio de Declaração.
+        Para os casos em que não há valor nos sistemas de referência para o serviço ou insumo novo a
+ser reprogramado (por exemplo, pesquisa de mercado), é admitido estabelecer o valor na data atual para
+este serviço e retroagi-lo para a data base do CTEF, aplicando-se o índice de reajustamento previsto no
+CTEF e também a aplicação do desconto resultante da licitação.
+
+                      De acordo com o Decreto 7.893/2013:
+                      1. No caso de adoção dos regimes de empreitada global e de empreitada integral,
+                      eventuais alterações contratuais, sob alegação de falhas ou omissões em qualquer das
+                      peças, orçamentos, plantas, especificações, memoriais e estudos técnicos preliminares do
+                      projeto não poderão ultrapassar, no seu conjunto, 10% do valor total do contrato.
+                      2. Deve constar do edital e do contrato cláusula expressa de concordância do contratado
+                      com a adequação do projeto que integrar o edital de licitação e as alterações contratuais
+                      sob alegação de falhas ou omissões em qualquer das peças, orçamentos, plantas,
+
+         !            especificações, memoriais e estudos técnicos preliminares do projeto não poderão
+                      ultrapassar, no seu conjunto, 10% do valor total do contrato, computando-se esse
+                      percentual para verificação do limite previsto no § 1º do art. 65 da Lei nº 8.666/1993.
+                      3. Nesses regimes de empreitada não devem ocorrer reprogramações que contemplem
+                      ajustes de quantitativos efetivamente medidos in loco contra quantitativos previstos na
+                      planilha orçamentária da proposta vencedora da licitação.
+                      4. Também, a diferença percentual entre o valor global resultante da licitação e o preço
+                      global de referência não pode ser reduzida em favor da empresa vencedora da licitação
+                      em decorrência de aditamentos que modifiquem a planilha orçamentária desta empresa.
+
+                     Alteração de Metas
+
+       É pressuposto para a redução e/ou exclusão de meta, o não comprometimento da funcionalidade
+do objeto do Contrato de Repasse em conformidade com as regras específicas dos Ministérios Gestores.
+        Na ampliação pela inclusão de novas metas, pela ampliação de sua quantificação, melhoria de
+qualidade da intervenção ou combinação das anteriores, é observada a ampliação de benefício e/ou
+funcionalidade da intervenção proposta.
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                          12 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+FONTES
+SINAPI - Sistema Nacional de Custos e Índices – Pesquisa de preços - Disponível em:
+http://www.caixa.gov.br/poder-publico/apoio-poder-publico/sinapi/Paginas/default.aspx
+
+SICRO - Sistema de Custos Referenciais e Obras – Pesquisa de preços – Disponível em:
+http://www.dnit.gov.br/custos-e-pagamentos/sicro/sudeste
+
+SICONV - Portal dos Convênios – Disponível em:
+https://www.convenios.gov.br/portal/
+
+DECRETO 7983 de 08 de abril de 2013 – Disponível em:
+http://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2013/Decreto/D7983.htm
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                          13 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+FLUXOGRAMA DA ETAPA
+FLUXOGRAMA “Prorrogação de Vigência”
+
+                    Necessidade de
+                    prorrogação da
+                    vigência do CR
+
+                   CONTRATADO:
+         Providencia Ofício de Solicitação,
+       Justificativa e recolhimento da taxa de
+         publicação no DOU. Apresenta via
+                       SICONV.
+
+                      CAIXA:
+    Verifica documentos, analisa justificativa e                                   CAIXA:
+    compatibilidade com o cronograma físico-                        Solicita adequação dos documentos
+                 financeiro do CR.                                         e se necessário informa
+                                                                        necessidade de Alteração do
+                                                                             Cronograma do CR.
+
+                                                                                                                                           CAIXA:
+            Documentação, justificativa e                                                                                       1. Providencia publicação do
+                                                                           Não
+             cronograma adequados ?                                                                                                extrato do TA no DOU.
+                                                                                                                                2. Registra nova vigência no
+                                                                                                                                          SICONV.
+                           Sim
+
+                       CAIXA:                                                    TA com nova
+                   Elabora o TA de                                                 vigência                                      CONTRATADO e CAIXA:
+               prorrogação de vigência                                                                                               Assinam o TA
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.
+                                          TITULO                                                                        FICHA
+
+                                          Reprogramação
+                                                                                                                              FT-02-10
+                                                                                                                        REVISÃO           PÁGINAS
+                                          REPASSE OGU                                                                                          14 de 14
+                                          Acima de R$ 750 mil                                                              02             DATA
+                                                                                                                                            22 SET 2016
+
+FLUXOGRAMA “Alteração Contratual”
+
+                                                                                          Necessidade de
+                                                                                          Reprogramação
+                                                                                              do CR
+
+                                                                                 CAIXA:                                        CONTRATADO :
+                CONTRATADO :
+                                                               Analisa a documentação e com base no                         Providencia Ofício de
+     Autoriza o prosseguimento da análise
+                                                               VI e estim ativa de horas técnicas inform a                Solicitação, Justificativa e
+       de Reprogramação encam inhando
+                                                                  ao contratado o valor da tarifa a ser                   docum entos pertinentes.
+            cópia do comprovante de
+                                                               recolhida, em itindo a correspodente guia                 Encaminha para análise da
+     recolhim ento de tarifa (DLE) à CAIXA.
+                                                                        de recolhim ento – DLE.                                     CAIXA.
+
+                                                                             CONTRATADO:
+                    CAIXA:                                             Retifica e/ou complementa
+      Realiza análise da Reprogram ação.                           docum entação para atendimento das
+                                                                         pendências apontadas.
+
+                                                                                   CAIXA:
+            Há pendências técnicas
+                                                    Sim              Oficializa o CONTRATADO para
+           para conclusão da análise ?
+                                                                      atendimento das pendências.
+
+                       Não
+
+                                                                      CAIXA; Elabora/Revisa a SPA                             CONTRATADO :
+                                                                      e encam inha para o Mcidades                        Esclarece ou encam inha
+                 O Contrato é do
+                                                         Sim               para hom ologação                            documentação complementar
+            M inistério das Cidades ?
+                                                                                                                          referente as pendências
+                                                                                                                         apontadas pelo M Cidades.
+
+            CAIXA: Encam inha em ail
+            comunicando aprovação                                                                                                  CAIXA:
+             técnica das alterações.               Sim                 M Cidades hom ologa a SPA ?                     Encaminha email ao Contratado
+                                                                                                             Não
+                                                                                                                        com as pendências apontadas
+                                                                                                                               pelo Mcidades.
+
+         Alteração envolve aum ento de                                        CAIXA:
+                                                         Não            Efetua os ajustes no                            Fim da REPROGRAM AÇÃO
+                Contrapartida ?
+                                                                             SICO NV.
+
+                       Sim                                                       CONTRATADO :                                       CAIXA:
+                                   CAIXA: Elabora TA de                   Providencia assinatura do TA.                 1. Providencia publicação do
+                                   aumento contrapartida                      Insere Declaração de                         extrato do TA no DOU.
+                                                                             Contrapartida e rubrica                         2. Efetua alterações
+                                                                            orçamentária no SICONV.                     correspondentes no SICONV.
+
+1) Esta ficha foi elaborada pela CAIXA. Para sugestões, críticas e alterações encaminhar mensagem para GIGOV de vinculação.
+2) As informações constantes nesta ficha poderão ser alteradas a qualquer momento em razão da publicação de Leis, Portarias, Instruções Normativas, revisão de
+procedimentos operacionais ou por outras determinações.

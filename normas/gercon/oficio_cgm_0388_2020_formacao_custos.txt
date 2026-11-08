@@ -1,0 +1,118 @@
+Fonte: 20_Legislação/Orientações CGM GAB CGM Formação de Preços.pdf
+SITUAÇÃO: ORIENTAÇÃO (Ofício CGM nº 0388/2020 e Memorando GERAOP/CGM nº 018/2020, anteriores à Lei 14.133): guia o método de formação de custos unitários; não é fundamento normativo.
+Texto obtido por OCR — pode ter erros de leitura; confira trechos citados no PDF original.
+--- página 1 (OCR, girada 180°) ---
+“O WFRSE E DEGOIÂNIA ai.SR IG) 68 9 RE SEÇAERR = — Controladoria Geral do Município Oficio nº. 0388/ 2020 — GAB Goiânia, 20 de maio de 2020.
+Ao Senhor Reconrar O UA DIANA Dolzonan Matos ves... ASIa =RS armam Secretaria Municipal de Infraestrutura e Serviços Públicos dE PAES:
+Goiânia-GO Assunto: Esclarecimento sobre a formação dos custos unitários nas tabelas de referência Senhor Secretário, Com os nossos cordiais cumprimentos, e considerando as atribuições legais da Controladoria Geral do Município (CGM), como órgão central responsável pela gestão do Sistema de Controle Interno, Sistema Anticorrupção e Sistema de Correição no âmbito do Poder Executivo Municipal, conferido pela Lei Complementar nº 276, de 03 de junho de 2015, e pelo Decreto nº 265, de 27 de janeiro de 2016.
+Encaminhamos o Memorando - Gerência de Análise de Obras Públicas — GERAOP/CGM nº 018/2020, a fim de sanar as habituais dúvidas quanto à formação dos custos unitários dos insumos aplicados nas estimativas de custo dos serviços dessa Municipalidade, principalmente quanto à previsão de transporte comercial de materiais, em virtude de iterados equívocos observados em conceitos utilizados na elaboração das planilhas orçamentárias analisadas por esta Especializada.
+Na certeza de sua pronta e habitual atenção, e contando com o dever de cooperação que deve existir entre os órgãos da Administração, renovamos protestos de elevada estimae distinta consideração.
+.
+a Atenciosamente, (LP JULIANO Giz ERRA Pas:
+Upa (Oup9) Controlador-Ggéahdo Município o E MEMO!8 GERAOP Rr E 5 Av.doCerrado, nº999,ParkLozandes, s Paço Municipal - Goiânia - GO CEP: 74.884-900 — Tel.: 55 62 3524-3390 e-mail: controladoria(Ogoiania.go.gov.br Á
+--- página 2 (OCR, girada 180°) ---
+so 1 :
+& ES, PREFEITURA ROE DEGOIÂNIA as Controladoria Geral do Município CONTROLADORIA GERAL DO MUNICÍPIO DIRETORIA DE CONTROLE DA GESTÃO GERÊNCIA DE ANÁLISE DE OBRAS PÚBLICAS MEMORANDO-GERÊNCIA DE ANÁLISE DE OBRAS PÚBLICAS - GERAOP/CGM Nº 018/2020.
+IDENTIFICAÇÃO:
+e RELATOR: Neyton Guimarães Rosa e | TITULO: Informativo Técnico.
+e ÓRGÃO: CONTROLADORIA GERAL DO MUNICÍPIO - GABINETE DO CONTROLADOR.
+e ASSUNTO:
+Esclarecimento sobre a formação dos custos unitários nas tabelas de referência.
+e ÓRGÃO: TODAS AS SECRETÁRIAS DO ENTE ADMINISTRATIVO.
+e Goiânia — 06/05/2020.
+1. OBJETIVO O objetivo deste documento é sanar possíveis dúvidas quanto à formação dos custos unitários dos insumos aplicados nas estimativas de custo dos serviços dessa .
+Municipalidade, principalmente quanto a previsão de transporte comercial de materiais, em virtude de iterados equívocos observados em conceitos utilizados na elaboração das planilhas orçamentárias analisadas por esta Especializada.
+Todo o material apresentado foi retirado das apostilas de Metodologias e Conceitos utilizados no desenvolvimento e manutenção das referências técnicas do SINAPI, GOINFRA e DNIT.
+2. CONCEITOS O orçamento é composto por Custos Diretos, Custos Indiretos, Despesas Diretas e pelo Lucro ou Bonificação. É importante conhecer e identificar os Custos Diretos e Indiretos do Orçamento, pois serão acompanhados durante toda a evolução do Contrato. O Acórdão 2.622/2013 do Tribunal de Contas da União (TCU), em seu item 9.3.2.2, determina:
+9.3.2.2.
+estabelecer, nos editais de licitação, critério objetivo de medição para a administração local, estipulando pagamentos proporcionais à execução financeira da obra, abstendo-se de utilizar critério de pagamento para esse item como um valor mensal fixo, evitando-se, assim, desembolsos indevidos de administração local em virtude de atrasos ou de prorrogações injustificadas do prazo de execução contratual, com fundamento no art.
+37, inciso XXI, da Constituição Federal e no art. 55, inciso III, e 92, da Lei n. 8.666/1993;
+5 De acordo com o Acórdão 2.622/2013, item 9.3.2.2 do Tribunal de Contas da União 5 (TCU), este custo administrativo (custos Indiretos) deve acompanhar o ritmo dos custos 8 diretos. Para tanto é importante conhecer o conceito dos custos diretos e indiretos:
+E 3 « Custos Diretos 2 Resultado da soma de todos os custos dos serviços necessários para a execução física z daobra, obtidos pelo produto das quantidades de insumos empregados nos serviços, 3 Recebi eme JÊ O: — Av. do Cerrado, nº 999, Park Lozandes, T TEM Paço Municipal - Goiânia - GO e etaria Geratl- CEP: 74.884-900 —Tel.: 55 62 3524-3390 Expediente cr e-mail: controladoriagoiania.go.gov.br
+--- página 3 (OCR, girada 180°) ---
+A ES À, PREFEITURA DRE DE GOIÂNIA a Controladoria Geral do Município associados asrespectivas unidades e coeficientes de consumo, pelos seus correspondentes preços de mercado.
+Nestes custos estão os materiais, equipamentos e mão de obra - acrescida dos Encargos Sociaisaplicáveis, equipamentos e os Encargos Complementares:
+EPI's, transporte, alimentação, ferramentas, exames médicos obrigatórios e seguros de vida em grupo.
+* Custos Indiretos Custo da logística, infraestrutura e gestão necessária para a realização da obra.
+Correspondeã soma dos custos dos serviços auxiliares e de apoio à obra, para possibilitar a sua execução.
+Engiobam os custos previstos para a Administração Local, Mobilização e Desmobilização, Instalaçõese Manutenção de Canteiro Acampamento, Seguros e outros.Constituem exemplos desses custos: remuneração da equipe de administração e gestãotécnica da obra (engenheiros, mestres de obra, encarregados, almoxarifes, apontadores, secretárias, etc.);
+equipamentos não considerados nas composições de custos de serviçosespecíficos (gruas, cremalheiras, etc.);
+custos com a manutenção do canteiro (água, energia, internet, suprimentos de informática, papelaria, etc.); mobilização e desmobilização de ativos
+considerando seus locais de origem e a localização da obra; dentre outros.
+(http:/Avww.caixa.gov.br/Downloads/sinapi-manual-de-metodologias-e- conceitos/Livroi SINAP| Metodologias e Conceitos 8 Edicao.pdf)
+3. CONSIDERAÇÕES QUANTO A FORMAÇÃO DOS PREÇOS DOS INSUMOS 3.1 TABELAS SINAPI A SINAPI fornece relatórios de preços divulgados mensalmente na página da CAIXA (www.caixa.gov.br/sinapi) para todas as capitais brasileiras e para o Distrito Federal, com validade para o estado, enquanto referência.
+Os insumos do SINAPI são organizados em famílias homogêneas (ex: Família de Pastilha para Revestimentos Interno e Externo), para as quais é selecionado o insumo mais recorrente no mercado nacional (ex: 4396 - PASTILHA CERAMICA/PORCELANA, REVEST INT/EXT E PISCINA, CORES BRANCA OU FRIAS, *2,5 X 2,5* CM) como insumo representativo, sendo os demais da mesma família denominados representados.
+O preço dos insumos representativos é coletado, enquanto que os preços dos demais insumos são obtidos por meio da utilização de coeficientes de representatividade, os quais indicam a proporção entre o preço do chefe da família (insumo representativo) e os preços de cada um dos demais insumos da família. A Figura 2.1 apresenta exemplo da família de pastilha, com a indicação do representativo, código 4396, e os outros 8 insumos representados com seus respectivos coeficientes.
+5 > E 3 Sso sB Ee]»B3s Av. do Cerrado, nº 999, Park Lozandes, Paço Municipal - Goiânia - GO CEP: 74.884-900 — Tel.: 55 62 3524-3390 E e-mail: controladoria goiania.go.gov.br
+--- página 4 (OCR, girada 180°) ---
+& ESA, PREFEITURA CE E DE GOIÂNIA ES di Controladoria Geral do Município PASTILHA CERAMICA/PORCELANA, REVEST INT/EXT Pernnto| doe Irrcem comssmmenoumi suis | nm | 1 |asas E ETE PASTILHACERAMICA/PORCELANA, REVESTINT/EXT rodo [a smsmereeraior | um | asma [isso] PASTILHA CERAMICA/PORCELANA, REVEST INT/EXT ESPASTILHACERAMICA/PORCELANA, REVEST INT/EXT 9897 E PISCINA, CORES QUENTES, *2,5X2,5º CM MZ: | mezezs | 8527420 PASTILHA DE VIDRO CRISTAL, NACIONAL, REVEST INT/EXTE Representado | 34754 | PISCINA, TODAS AS CORES, E MAIOR OU IGUAL A 5 MM +20 3,0027027 | R$507,73 x2,0º CM PASTILHA DE VIDRO PIGMENTADA *2,0X 2,0º CM, NACIONAL, PARA REVESTIMENTO INTERNO/EXTERNO E fepresentado |2 | pecIyA, BRANCA OU CORES FRIAS, ESPESSURA MAIOR OU Mem | Hobsmis | Rossa IGUALAS MM PASTILHA DE VIDRO PIGMENTADA, NACIONAL, REVEST Representado | 34752 | INT/EXT E PISCINA, CORES QUENTES, ESPESSURA MAIOR OU 3349009 |R$ 566,28 IGUAL AS MM *2,0X2,0º CM Esses coeficientes resultam de coletas extensivas, momento em que são coletados os preços de todos os insumos de determinadas famílias e definida a proporção (correlação) existente entre cada insumo e o chefe da família.
+:
+A título de informação, de acordo com o Manual de Metodologias, Conceitos e Orientações do SINAPI, na coleta dos preços dos insumos, o IBGE considera a incidência dos impostos (IPI e ICMS), na condição de pagamento à vista para aquisição de uma unidade, deduzindo eventuais descontos na ocorrência de ofertas e/ou promoções.
+Quando o IBGE não dispõe de quantidade mínima de dados de preços estabelecida em metodologia para um determinado insumo em uma capital, conforme acordado com a CAIXA, é atribuído o preço de São Paulo para a localidade. Esta situação é típica para insumos que possuem poucos produtores ou pontos de venda ou que estão concentrados apenas em algumas capitais ou pelo menos em São Paulo.
+Nos relatórios publicados na página da CAIXA, o usuário do SINAPI tem à disposição a informação da origem de preços para cada insumo por localidade, sendo oportuno observar a seguinte notação no relatório de insumos:
+e C— Correspondente a preço coletado pelo IBGE adotado para o mês de referência do relatório;
+e CR - Correspondente a preço obtido por meio do coeficiente de representatividade do insumo (metodologia família homogênea de insumos);
+e AS - Correspondente a preço atribuído com base no preço do insumo para a localidade de São Paulo (devido à impossibilidade de definição de preço para localidade em função da insuficiência de dados coletados).
+Em decorrência da origem de preço para os insumos, a composição tem seu custo indicado com a seguinte origem de preço, no relatório de composições:
+5 >o e € - Quando todos os itens utilizados na composição têm preço coletado pelo IBGE E ou Coletado CAIXA (quando indicado na descrição do insumo) adotado para o mês » dereferência do relatório;
+E Es] e CR - Quando existe ao menos um item da composição com preço obtido por meio 2 do coeficiente de representatividade do insumo, desde que não haja nenhum item z com preço atribuído;
+3 Av, do Cerrado, nº 999, Park Lozandes, Paço Municipal - Goiânia - GO CEP: 74.884-900 — Tel.: 55 62 3524-3390 E e-mail: controladoriaOgoiania.go.gov.br
+--- página 5 (OCR, girada 180°) ---
+MES, PREFEITURA :
+(4 DE GOIÂNIA co genaea | Controladoria Geral do Município e AS - Quando existe ao menos um item da composição com preço atribuído com base no preço de insumo para a localidade de São Paulo.
+Cabe ressaltar que cabe ao orçamentista, de posse das informações sobre a origem dos preços e a metodologia de coleta empregada, promover os ajustes eventualmente necessários nas referências para o caso específico que quer orçar.
+Esta condição pode se apresentar quando as premissas de coleta de preços de insumos do SINAPI são muito diferentes do caso particular do orçamento.
+Neste caso, o orçamentista deve apresentar justificativa para apresentação de custo diverso do constante na Tabela de Referência. Como exemplos temos:
+e Caso de obras de grande porte, onde a compra de material seja predominante poratacado e/ou diretamente coma indústria ou produtores;
+e Circunstância de obras distantes da capital, que tenham preços de insumos locaisdiferenciados ou que precisam ser transportados de outro centro urbano, com a necessidade de inclusão de frete;
+e Situação onde o insumo tem origem de preço “AS” (atribuído São Paulo) e é muitosignificativo na curva ABC do orçamento.
+A maior parte dos insumos é coletada “posto obra”, ou seja, considerando a entrega na obra. No entanto, alguns preços de aquisição de equipamentos são coletados junto a fabricantes ou revendas regionais, podendo não estar incluído o custo com o transporte até o local de aquisição.
+Situação semelhante também é encontrada nos custos dos agregados (pedra britada;
+areia; material filtrante; etc); que não contém o custo do transporte já computado em seu preço. No entanto, nas planilhas SINAPI, a descrição do item deixa clara essa condição, veja os exemplos:
+e asecRe FE pd 004721 | PEDRA BRITADA N. 1 (9,5 a 19 MM) POSTO PEDREIRA/ EN FORNECEDOR SEM FRETE 0011096 | PÓ DE MÁRMORE(POSTO PEDREIRA/ FORNECEDOR/ SEM ES E FRETE .
+0011086 | REJEITO DE MINÉRIO DE FERRO PARA PAVIMENTAÇÃO (POSTO ENENEEN PEDREIRA/ FORNECEDOR, SEM FRETE 004734 | SEIXO ROLADO PARA APLICAÇÃO EM CONCRETO (POSTO [rj | es PEDREIRA/ FORNECEDOR, SEM FRETE 0025963 | CALCÁRIO DOLOMITICO A (POSTO PEDREIRA/ FORNECEDOR, HS) 6 | de | SEM FRETE 000369 | AREIA AMARELA, AREIA BARRADA OU ARENOSO (RETIRADO Rj e 63,26 NO AREAL, SEM TRANSPORTE 006079 | ARGILA, ARGILA VERMELHA OU ARGILA ARENOSA (RETIRADA jR[ e | 88 NA JAZIDA, SEM TRANSPORTE Nesses casos, deverá ser incluso o transporte para o respectivo insumo separadamente.
+52 = a O orçamentista deverá observar, também, que muitas vezes os custos das composições SA que englobam esses insumos não prevêem o transporte destes materiais, que deverão E ser incluídos separadamente para a correta precificação do item. No entanto, faz-se s necessário um competente memorial de cálculo ressaltando esse item.
+2 E Es 3 Para as jazidas de produção de agregados ou de solos granulares necessárias para a execução das obras deverão ser apresentados os seguintes documentos:
+Av. do Cerrado, nº 999, Park Lozandes, Paço Municipal - Goiânia - GO CEP: 74.884-900 — Tel.: 55 62 3524-3390 e-mail: controladoria goiania.go.gov.br
+--- página 6 (OCR, girada 180°) ---
+e ques € & ES PREFEITURA (oRg DE GOIÂNIA : Pa!
+Controladoria Geral do Município
+a) Localização de cada jazida (cascalho, brita e areia), georreferenciada por coordenadas UTM ou geográficas, com distância de transporte (DMT) para a obra, apresentada em croqui de localização geral de materiais;
+b) Licença Ambiental para extração da jazida de cascalho ou Declaração da Prefeitura de autorização para utilização da jazida de cascalho.
+3.2 TABELAS SICRO A SICRO fornece relatórios de preços divulgados bimestralmente na página do DNIT (http:/Avww.dnit.gov.br/custos-e-pagamentos/custos-e-pagamentos-1) para todas as capitais brasileiras e para o Distrito Federal, com validade para o estado, enquanto referência.
+Os insumos das tabelas SICRO sofreram alteração da metodologia para definição dos custos de referência durante o processo de Pesquisa de Preços:
+Em substituição ao critério de menor preço, introduziu-se tratamento estatístico à base de dados ampliada, respeitada a natureza do insumo, com exclusão de extremos, definição de preços médios e preenchimento por meio de extrapolações e imputações.
+Foi estabelecida também, a metodoiogia de preço estimado por meio do cálculo dos custos de transporte em função da distância média de transporte - DMT (Metodologia de Frete), que consiste na estimativa do preço através da soma do valor de aquisição, coletado na origem de fabricação/fornecimento do insumo (Unidade da Federação Fabricante - UFF), com o custo de frete da origem até o local de utilização do insumo.
+Os preços levantados pelo sistema de pesquisa do SICRO atendem aos seguintes requisitos:
+e Os preços referem-se a condições de pagamento à vista;
+e Os preços contem toda a carga tributária que sobre eles incidentee frete;
+e Os preços preferenciaimente são pesquisados em produtores, atacadistas ou representantes comerciais de fábricas.
+Todos os insumos da tabela SICRO possuem seus preços postos nas capitais. Dessa forma, ao utilizar a tabela SICRO, torna-se desnecessária a inclusão de frete/ transporte comercial para as obras realizadas na capital.
+Os preços dos materiais, para a referência de preços, são coletados nas capitais de todas as unidades da federação. Os estabelecimentos comerciais credenciados para a pesquisa de preços devem comercializar regularmente os materiais pesquisados e se constituírem em fornecedores expressivos para o comércio iocal.
+No caso específico dos agrega!
+areias e produtos britados), os precos pesquisados do e SICRO referem-se às condições de mercado pa!
+reços postos nas capitais. A utilização ES dos preços comerciais destes insumos no SICRO deve ser realizada com cuidado face à 5 grande diversidade de preços entre as regiões de uma mesma unidade da federação.
+8, (http://www .dnit.gov.br/custos-e-pagamentos/sicro/manuais-de-custos-de- E infraestrutura-de-transportes E ie Para aquisição e transporte de materiais asfálticoscomprovou-se a impossibilidade de se Ê desenvolver quaiquer metodologia consistente que não partisse da premissa da análise Av. do Cerrado, nº 999, Park Lozandes, Paço Municipal - Goiânia - GO CEP: 74.884-900 — Tel.: 55 62 3524-3390 e-mail: controladoria goiania.go.gov.br DE em
+--- página 7 (OCR, girada 180°) ---
+OESA. PREFEITURA o” ESSE DE GOIÂNIA Eça Controladoria Geral do Município conjunta do binômio “aquisição + transporte"dos materiais asfálticos para definição da solução mais vantajosa ao erário.
+Quando da utilização de preços por unidade da federação, a origem do cimento asfáltico de petróleo e do asfalto diluído de petróleo deve ser definida no local das refinarias da Petrobras ou nas capitais das unidades da federação com divulgação de preços na base da ANP. No caso das emulsões asfálticas e dos asfaltos modificados, a origem destes materiais deve ser definida nas bases de industrialização do respectivo produto asfáltico mais próximas à localização das obras.
+Os materiais asfálticos terão seus preços de referência para aquisição definidos em função do acompanhamento de distribuição de asfaltos realizado e disponibilizado pela ANP em seu endereço eletrônico, por unidade da federação, acrescidos das respectivas alíquotas de ICMS e do BDI diferenciado de 17,69% (Dezessete vírgula sessenta e nove por cento).
+A correção do BDI diferenciado faz-se necessária em virtude do Plano Brasil Maior ter instituído a desoneração da mão de obra nas obras de infraestrutura enquadrados nos grupos 421, 422, 429 e 431 da CNAE 2.0. Esta desoneração foi implantada por meio da substituição da base de incidência da contribuição patronal sobre a folha de pagamentos e da criação da Contribuição Previdenciária sobre a Renda Bruta - CPRB, com alíquota igual a 2,0% sobre o preço de venda, conforme destacado no Memorando Circular nº 01/2015- DIREX.
+3.2 TABELAS GOINFRA A GOINFRA fornece relatórios de preços divulgados anualmente na página da GOINFRA(http://www .goinfra.go.gov.br/Tabelas/113) e fornece os valores válidos para o estado de Goiás.
+Os valores dos insumos/ materiais (incluindo agregados) são aqueles praticados na capital da Unidade Federativa. Dessa forma, para obras localizadas na capital não há necessidade de previsão do transporte comercial de insumos (incluindo agregados). Para os preços referenciais de materiais asfálticos a coleta de preços é realizada através da ANP, não havendo dessa forma previsão do transporte comercial de material betuminoso na planilha de orçamento.
+É o Memorando.
+GERÊNCIA DE ANÁLISE DE OBRAS PÚBLICAS - GERAOP/CGM, aos 12 dias do mês de maio de 2020.
+Gio = E ARQTº. NEYTÓN GUIMARÃES ROSA i 2 = g Auditor - GERAOP a 26 E v Nº A22461-8 .
+= E É Cau álen Rodrigues de Oliveira E Diretor de Controle de Gestão 8 CORECON-GO 2219/D z seleshew E Av. do Cerrado, nº 999, Park Lozandes, Paço Municipal - Goiânia - GO CEP: 74.884-900 — Tel.: 55 62 3524-3390 e-mail: controladoriaQgoiania.go.gov.br
+--- página 8 (OCR, girada 180°) ---
+04/03/2020 SEIGOVERNADORIA - 000010672773 - Despacho .
+.
+agência | EeRS,ENOconde inpasemta | EE BEE CORALINA:
+e Trarspartas | EE Ae io ne ÀÉ ESTADO DE GOIÁS AGÊNCIA GOIANA DE INFRAESTRUTURA ETRANSPORTES - GERÊNCIA DE CUSTOS E ORÇAMENTO DE OBRAS RODOVIÁRIAS PROCESSO: 201900036013467 INTERESSADO: PREFEITURA MUNICIPAL DE GOIÂNIA , ASSUNTO: Transporte de insumos DESPACHO Nº 174/2019 - OR-GECOR- 13153 ê Em atenção ao Ofício nº 1.561/2019 — GAB da Controladoria Geral do Município de .
+Goiânia (000010607176) informamos que para obras localizadas na capital não há a necessidade de previsão do transporte comercial dos insumos (incluindo os agregados). Lembramos que nos orçamentos " da GOINFRA os preços referenciais dos materiais asfálticos são oriundos da coleta de preços da ANP e por isso há a previsão do transporte comercial de material betuminoso na planilha de orçamento.
+Atenciosamente, GERÊNCIA DE CUSTOS E ORÇAMENTO DE OBRAS RODOVIÁRIAS do (a) AGÊNCIA GOIANA DE INFRAESTRUTURA E TRANSPORTES, ao(s) 16 dia(s) do mêsde dezembro de 2019.
+E seilB Documento assinado eletronicamente porLEOMORAES LOBO, Gerente, em 18/12/2019, às .
+anta 09:05, conforme art. 2º, $ 2º, HI, "b", da Lei 17.039/2010e art. 3ºB, I, do Decreto nº 8.808/2016.
+aiEs Ea, A autenticidade do documento pode ser conferida no site É E Ha SER. http://seigo.gov.br/sei/controlador externo.php?
+E Éacao=documento conferiréiid orgao acesso externo=1 informando o código verificador Eis IS ESTE 000010672773 e o código CRC IFBDEA72.
+GERÊNCIA DE CUSTOS E ORÇAMENTO DE OBRAS RODOVIÁRIAS AVENIDA GOVERNADOR JOSÉ LUDOVICO DE ALMEIDA - Bairro CONJUNTO CAICARA - CEP 74775-013 - GOIANIA - GO - 20 (BR-153, Km 3,5) (62)3265-4066 JE [|| E DR Referência: Processo nº 201900036013467 SEI 000010672773 ffile:/1/C:/Users/m285889/AppData/Local/Temp/Temp1. Ofício 53620-GOINFRA(1).zip/Despacho 000010672773.htmi | 11.

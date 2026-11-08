@@ -1,0 +1,1517 @@
+Fonte: 20_Legislação/Guia_de_contratacoes_emergenciais DNIT.pdf
+
+Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes   2026
+                                       FICHA TÉCNICA
+
+          DEPARTAMENTO NACIONAL DE INFRAESTRUTURA DE TRANSPORTES - DNIT
+                                       Presidente da República
+                                       Luiz Inácio Lula da Silva
+                                      Ministro dos Transportes
+                                    George André Palermo Santoro
+
+                        Diretor-Geral do DNIT: Fabrício de Oliveira Galvão
+                        Diretor Executivo: Carlos Antônio Rocha de Barros
+              Diretor de Administração e Finanças: Fernanda Gimenez Machado Faé
+             Diretor de Planejamento e Pesquisa: Luiz Guilherme Rodrigues de Mello
+            Diretor de Infraestrutura Aquaviária: Edme Tavares de Albuquerque Filho
+                Diretor de Infraestrutura Rodoviária: Fábio Pessoa da Silva Nunes
+                  Diretor de Infraestrutura Ferroviária: Eloi Angelo Palma Filho
+
+                          Revisão do Guia de Contratações Emergenciais
+                     Assessora Técnica: Maria Helena Melo Ferrer de Moraes
+                            Assistente Técnico: Pedro Bastos de Castro
+                         Assistente Técnico: Tayane Aparecida Fernandes
+                Elaboração e Organização do Guia de Contratações Emergenciais
+                                         Camila Costa Nunes
+                                    Shirley Alves de Souza Andrade
+                     Revisão de Texto do Guia de Contratações Emergenciais
+                                    Rosilaine de Oliveria Pinheiro
+
+Guia de Contratações Emergenciais        DNIT | Ministério dos Transportes            2026
+SUMÁRIO
+
+1. APRESENTAÇÃO.................................................................................................................................... 3
+2. OBJETIVOS DO GUIA DE CONTRATAÇÕES EMERGENCIAIS .................................................................. 4
+3.           CARACTERIZAÇÃO DA SITUAÇÃO DE EMERGÊNCIA .................................................................... 5
+4.           PROCEDIMENTOS PARA SITUAÇÃO EMERGENCIAL .................................................................... 7
+     4.1) Relatório Técnico .......................................................................................................................... 7
+     4.2) Declaração da Situação de Emergência ........................................................................................ 9
+     4.3) Contrato Vigente ......................................................................................................................... 10
+     4.4) Contratação Direta por Dispensa de Licitação - Situação de Emergência .................................. 12
+     4.4.1 Requisitos para a Contratação Direta ....................................................................................... 14
+     4.4.2 Plano de Trabalho ..................................................................................................................... 16
+     4.4.3 Escolha do Fornecedor .............................................................................................................. 17
+        I. Análise de Quantitativos ............................................................................................................. 18
+        II. Verificação de Capacidade Técnica ............................................................................................ 18
+        III. Avaliação de Histórico e Documentação ................................................................................... 18
+        IV. Análise de Capacidade Econômico-Financeira.......................................................................... 18
+     4.4.4 Solicitação de Declaração de Recursos e Nota de Empenho: ................................................... 19
+     4.4.5 Consulta à Procuradoria Federal Especializada - PFE................................................................ 19
+     4.4.6 Publicação da Dispensa de Licitação ......................................................................................... 20
+     4.4.7 Orientações Gerais .................................................................................................................... 20
+     4.8 Fluxograma e Principais Etapas da Dispensa de Licitação ........................................................... 23
+5. CONCLUSÃO ....................................................................................................................................... 24
+6. ANEXOS .............................................................................................................................................. 25
+7. REFERÊNCIAS ...................................................................................................................................... 44
+
+          Guia de Contratações Emergenciais                    DNIT | Ministério dos Transportes                                     2026
+1. APRESENTAÇÃO
+Este Guia de Contratações Emergenciais tem por finalidade orientar os agentes públicos do
+Departamento de Infraestrutura de Transportes - DNIT quanto aos procedimentos administrativos e
+técnicos a serem adotados em casos de emergência, garantindo a resposta rápida da Administração
+Pública, a preservação da segurança viária, a preservação dos bens públicos e privados e a continuidade
+dos serviços de infraestrutura de transporte.
+
+É importante destacar que uma situação de emergência deve ser declarada diante de fatos
+imprevisíveis ou de eventos previsíveis, cujas consequências sejam incalculáveis, que coloquem em
+risco ou prejuízo à segurança de pessoas, obras, serviços, equipamentos e outros bens, públicos ou
+privados, demandando atuação imediata da Administração Pública.
+
+Com o objetivo de assegurar a continuidade do serviço, resguardar a segurança dos usuários e
+promover resposta tempestiva e eficaz às situações emergenciais, este Guia detalha os procedimentos
+aplicáveis às unidades da Autarquia.
+
+ Ressalta-se que o Guia de Contratações Emergenciais do DNIT possui caráter orientativo e não
+ substitui a legislação vigente, devendo sempre prevalecer o disposto no ordenamento jurídico
+ aplicável.
+
+      Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes             2026              3
+2. OBJETIVOS DO GUIA DE CONTRATAÇÕES EMERGENCIAIS
+As contratações emergenciais são instrumentos fundamentais para assegurar a continuidade dos
+serviços públicos e a segurança de pessoas e bens em situações de urgência, calamidade pública ou
+outras circunstâncias imprevisíveis que demandem uma resposta imediata da Administração.
+
+Sua natureza excepcional exige rigoroso cumprimento dos preceitos legais e dos entendimentos dos
+tribunais de contas, a fim de evitar desvios de finalidade, prejuízos ao erário e responsabilização dos
+gestores.
+
+Este documento apresenta um panorama claro e objetivo das diretrizes que devem ser seguidas, com
+o propósito de padronizar os procedimentos e garantir a segurança jurídica das ações do DNIT.
+
+                             Figura 1 - Objetivos do guia de contratações emergenciais
+
+      Guia de Contratações Emergenciais       DNIT | Ministério dos Transportes          2026             4
+3.       CARACTERIZAÇÃO DA SITUAÇÃO DE EMERGÊNCIA
+A caracterização de uma emergência é o ponto de partida para a aplicação da dispensa de licitação
+prevista no art. 75, inciso VIII, da Lei n.º 14.133/2021. É fundamental que esta caracterização seja
+precisa e devidamente fundamentada, demonstrando a urgência e a imprevisibilidade dos fatos que
+a motivaram.
+
+A situação deve ser de tal gravidade que exija atendimento imediato, sob pena de ocasionar prejuízo
+ou comprometer a continuidade dos serviços públicos ou a segurança de pessoas, obras, serviços,
+equipamentos e outros bens, públicos ou particulares.
+
+Assim, antes da descrição dos procedimentos frente à situação emergencial, vale ressaltar que, nos
+termos do art. 75, inciso VIII da Lei n.º 14.133/2021, considera-se caracterizada a situação de
+emergência ou de calamidade pública, quando preenchidos, cumulativamente, os seguintes
+requisitos:
+
+                                        Figura 2 - Caracterização da Emergência
+
+                                               💡Exemplos práticos:
+
+     • colapsos de pontes, viadutos, bueiros ou outras Obras de Arte Especiais e obras correntes;
+
+     • interdições na infraestrutura de transportes provocadas por desastres naturais ou acidentes de
+     grande porte;
+
+     • rompimentos, ou risco iminente de rompimentos, de pista de rolamento ou taludes ou túneis
+     ou OAEs com comprometimento da trafegabilidade;
+
+     • necessidade de desobstrução e recomposição imediata de segmentos rodoviários, visando à
+     retomada segura da circulação viária;
+
+        Guia de Contratações Emergenciais       DNIT | Ministério dos Transportes       2026            5
+   • condições críticas que possam comprometer a navegabilidade, a segurança operacional ou a
+   condicionantes ambientais;
+
+   • interdição de canais de navegação provocados por estiagens severas (seca extrema) que
+   comprometam a segurança e as condições operacionais de navegabilidade;
+
+   • avaria estrutural em uma eclusa que interrompa a navegação em uma hidrovia ou o
+   comprometimento da segurança de uma barragem.
+
+ Os exemplos apresentados têm caráter meramente ilustrativo e visam auxiliar na compreensão e
+ aplicação dos procedimentos descritos, não constituindo rol exaustivo.
+
+                                          Figura 3 – Exemplos práticos
+
+Nas situações em que a emergência decorra de calamidade pública formalmente declarada ou
+reconhecida pelo Chefe do Poder Executivo (Federal, Estadual ou Distrital), nos termos da Lei nº
+12.608/2012 e da Lei Complementar nº 101/2000 (LRF), a instrução processual deverá observar as
+prerrogativas da Lei nº 14.981/2024. Este diploma autoriza a adoção de medidas excepcionais e
+simplificadas para a aquisição de bens e a contratação de obras e de serviços, desde que respeitados o
+nexo causal com o evento calamitoso e o prazo de autorização vigente.
+
+Para garantir a conformidade da contratação, o gestor deverá fundamentar o processo com base nos
+dispositivos específicos desta lei, podendo valer-se, complementarmente, das orientações contidas no
+Guia de Contratações em Situações de Calamidade da Controladoria-Geral da União (CGU).
+
+      Guia de Contratações Emergenciais      DNIT | Ministério dos Transportes         2026              6
+4.       PROCEDIMENTOS PARA SITUAÇÃO EMERGENCIAL
+Os procedimentos para a Declaração de Situação de Emergência e Contratação Emergencial devem
+seguir uma sequência lógica e documental, garantindo a transparência e a legalidade de todo o
+processo.
+
+Após a ocorrência, o registro da Situação de Emergência deve ser formalizado por meio da emissão de
+Relatório Técnico elaborado pelo servidor responsável, que poderá contar com apoio de empresas de
+consultoria em engenharia, tanto nas Superintendências Regionais quanto na Administração Central.
+
+As etapas apresentadas na sequência deste Guia indicam o rito administrativo a ser seguido para a
+formalização das situações emergenciais.
+
+                                     Figura 4 - Fluxo Geral do Processo Emergencial
+
+4.1) Relatório Técnico
+O Relatório Técnico é o documento inicial e fundamental do processo emergencial. Deve ser elaborado,
+preferencialmente, pelo Servidor responsável pela rodovia, hidrovia ou ferrovia afetada, com o
+objetivo de descrever tecnicamente a situação emergencial identificada, suas causas, consequências e
+a necessidade de intervenção imediata.
+
+O documento deve conter, no mínimo:
+
+     • Descrição detalhada do evento emergencial e suas causas;
+     • Localização precisa do trecho ou estrutura afetada (rodovia, km, município, UF);
+     • Registro fotográfico atualizado da situação;
+     • Avaliação técnica dos riscos à segurança viária, às pessoas e ao patrimônio público;
+
+        Guia de Contratações Emergenciais        DNIT | Ministério dos Transportes        2026         7
+   • Estimativa preliminar dos serviços necessários e respectivos custos;
+   • Justificativa quanto à possibilidade de atendimento da demanda (parcial ou integralmente) por
+   contratos vigentes;
+   • Justificativa da urgência, descrevendo riscos e impactos, e da impossibilidade de aguardar
+   processo licitatório regular;
+
+ O Relatório Técnico deve ser elaborado com rigor e objetividade, pois constitui a base de toda a
+ instrução processual da contratação emergencial e será analisado pelos órgãos de controle.
+
+Após sua elaboração, na urgência requerida, o Relatório Técnico deve ser encaminhado, via Sistema
+Eletrônico de Informações (SEI), à Coordenação de Engenharia da Superintendência Regional.
+
+No âmbito da Sede, o Relatório Técnico deve ser elaborado pelas Coordenações Setoriais e
+encaminhado às Coordenações-Gerais após sua conclusão.
+
+                              Figura 5 - Relatório Técnico e Declaração de Emergência
+
+      Guia de Contratações Emergenciais       DNIT | Ministério dos Transportes         2026         8
+4.2) Declaração da Situação de Emergência
+Nos termos do Regimento Interno do DNIT (Resolução n.º 39/2020), compete às Coordenações de
+Engenharia das Superintendências Regionais a emissão da Declaração de Situação de Emergência (DSE).
+
+Assim, após a recepção do Relatório Técnico pelo Coordenador de Engenharia, este avaliará a gravidade
+da situação e, quando cabível, emitirá a Declaração de Situação de Emergência (DSE), em até 24 horas
+após o recebimento do Relatório Técnico.
+
+A DSE deve ser ratificada pelo Superintendente Regional, conforme disposto no art. 144, XXIV, do
+Regimento Interno do DNIT, no prazo máximo de 24 horas. O Superintendente Regional também deve
+comunicar, neste prazo, a situação à Sede.
+
+ As emergências com valor superior a 1/8 do valor de obras de grande vulto — resultante da
+ combinação da alínea j, do inciso I, do art. 1º da Portaria nº 769, de 31 de janeiro de 2025, com o
+ item XXII do art. 6º da Lei nº 14.133/2021 — devem ter seu escopo ratificado pela Unidade Gestora
+ no DNIT/Sede, após a aprovação do Plano de Trabalho.
+
+A ausência de ratificação pelo Unidade Gestora pode resultar na anulação das ações adotadas e na
+responsabilização dos gestores envolvidos.
+
+Após a ratificação da DSE, a Superintendência Regional deverá dar publicidade ao ato no Diário Oficial
+da União, por meio de Portaria, oficializando a situação de emergência.
+
+ A publicação no DOU é requisito essencial para a validade jurídica das contratações emergenciais.
+ Contratações realizadas sem a prévia publicação da DSE estão sujeitas à nulidade e à
+ responsabilização dos gestores envolvidos.
+
+Na Sede, a emissão da Declaração de Situação de Emergência (DSE) fica a cargo da Coordenação-Geral
+responsável, que encaminha o processo à Diretoria competente para análise, aprovação e posterior
+publicação.
+
+Cumpre destacar que a Declaração de Situação de Emergência não necessariamente levará à
+dispensa de licitação.
+
+Após a emissão da Declaração da Situação de Emergência, deve ser avaliada a possibilidade de
+utilização de contrato vigente para atendimento das ocorrências emergenciais, observando-se sua
+compatibilidade com o objeto emergencial e o enquadramento legal da contratação.
+
+Para definir a possibilidade de utilização de contratos vigentes ou a necessidade de nova contratação
+por dispensa de licitação, devem ser observados os procedimentos descritos nos tópicos seguintes, que
+visam assegurar a conformidade legal e a adequada resposta à situação emergencial identificada.
+
+      Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes            2026              9
+4.3) Contrato Vigente
+Antes de prosseguir com a Dispensa de Licitação, deve-se avaliar, prioritariamente, a possibilidade de
+utilizar contratos vigentes para solucionar, total ou parcialmente, os problemas decorridos da Situação
+de Emergência.
+
+Recomenda-se verificar, por meio de orçamento preliminar, os saldos contratuais disponíveis e/ou a
+viabilidade de realizar a Revisão de Projeto em Fase de Obras – RPFO nos contratos vigentes, conforme
+o caso.
+
+Essa medida visa ao pronto atendimento da Situação de Emergência, nos termos estabelecidos pela Lei
+nº 14.133/2021, inclusive quanto ao escopo, ao objeto e aos limites legais para alterações contratuais.
+
+          Os serviços decorrentes da Declaração da Situação de Emergência devem ser concluídos no
+          prazo máximo de 1 (um) ano, contado da data de ocorrência da emergência ou da
+          calamidade.
+
+           A formalização do termo aditivo constitui condição para a execução, pelo contratado, das
+           prestações determinadas pela Administração no curso da execução do contrato, salvo nos
+           casos de necessidade justificada de antecipação de seus efeitos, hipótese em que a
+           formalização deverá ocorrer no prazo máximo de 1 (um) mês, conforme art. 132 da Lei
+           14.133/2021.
+
+Essa previsão legal permite que a execução dos serviços emergenciais tenha início imediato,
+independentemente da prévia formalização do termo aditivo, desde que haja motivação devidamente
+fundamentada pela Administração quanto à urgência da medida e que o aditivo seja formalizado
+dentro do prazo legal estabelecido.
+
+Nos casos em que não seja possível identificar com precisão a data do evento que deu causa à situação
+de emergência ou calamidade pública, o prazo máximo de 1 (um) ano para a execução dos serviços
+será contado a partir da data da assinatura da Declaração de Situação de Emergência (DSE).
+
+É imprescindível que o gestor e o fiscal do contrato mantenham um acompanhamento rigoroso e
+contínuo do cronograma. Essa vigilância é essencial para assegurar o cumprimento integral do objeto
+contratual dentro do limite legal. Caso o cronograma seja deliberadamente descumprido pela
+contratada, o fiscal deve iniciar procedimento para apuração de responsabilidade.
+
+Nos termos do art. 125 da Lei n.º 14.133/2021, os contratos administrativos podem ser alterados para
+acréscimos ou supressões quantitativas, respeitando o limite de até 25% (vinte e cinco por cento) do
+valor inicial atualizado. O contratado deve atender às determinações da Administração dentro desse
+limite, desde que o aditivo seja compatível com o objeto contratual.
+
+Para a formalização de termo aditivo, é obrigatória a Declaração de Existência de Recursos no exercício
+vigente.
+
+      Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes             2026              10
+Na hipótese de recusa injustificada da contratada em aditivar ou executar os serviços emergenciais,
+devidamente documentada pela Administração, e desde que tal negativa comprometa a celeridade da
+resposta à emergência, deverá ser imediatamente providenciada contratação direta por dispensa de
+licitação, nos termos do art. 75, VIII, da Lei nº 14.133/21. Paralelamente, deverá ser instaurado
+Processo Administrativo de Apuração de Responsabilidade (PAAR) para verificação de eventual
+inexecução contratual e, se confirmada, aplicação das sanções previstas no instrumento contratual e
+na legislação vigente, assegurados o contraditório e a ampla defesa.
+
+ Quando não for possível a utilização de contrato vigente, o Superintendente Regional deverá
+ apresentar nos autos declaração formal, devidamente motivada e acompanhada das justificativas
+ técnicas e administrativas, atestando a inviabilidade de atendimento da demanda emergencial por
+ meio de contrato ativo.
+
+Recomenda-se que, na hipótese de atendimento à situação de emergência por meio de contratos
+vigentes, a decisão seja comunicada à Diretoria Setorial competente, para ciência e eventual
+manifestação.
+
+Ressalte-se que a utilização de contratos vigentes pode ocorrer de forma parcial, possibilitando o
+atendimento imediato de parte da demanda emergencial, sem prejuízo da adoção simultânea do
+procedimento de Contratação Direta por Dispensa de Licitação ou realização do procedimento
+licitatório para suprir as necessidades remanescentes.
+
+                                    Figura 6 - Contrato vigente - Procedimento
+
+      Guia de Contratações Emergenciais       DNIT | Ministério dos Transportes      2026             11
+A verificação deve abranger todos os contratos ativos no trecho, incluindo contratos de manutenção,
+conservação, obras e serviços de engenharia, avaliando:
+
+   • Saldo contratual disponível (financeiro e físico);
+   • Compatibilidade do objeto contratual com os serviços emergenciais necessários;
+   • Prazo de vigência do contrato;
+   • Capacidade técnica e operacional da contratada para execução imediata;
+   • Possibilidade de Reequilíbrio de Preços e Faturamento de Obras (RPFO).
+
+Caso exista contrato vigente com saldo suficiente e objeto compatível, a Unidade Local deverá
+formalizar a ordem de serviço emergencial e, se necessário, elaborar Termo Aditivo para adequação do
+escopo, observando o limite de 25% (vinte e cinco por cento) do valor inicial do contrato para
+acréscimos.
+                Situação do Contrato                                    Providência a Adotar
+ Contrato com saldo suficiente                         Emitir Ordem de Serviço Emergencial
+ Contrato com saldo insuficiente                       Verificar possibilidade de Termo Aditivo (até +25%)
+ Sem contrato compatível                               Iniciar Dispensa de Licitação (Seção 4.4)
+ Contrato encerrado                                    Iniciar Dispensa de Licitação (Seção 4.4)
+
+ A utilização de contrato vigente é sempre preferível à contratação direta por dispensa, pois agiliza
+ o processo, reduz riscos jurídicos e possibilita resposta tempestiva frente à execução dos serviços
+ emergenciais.
+
+4.4) Contratação Direta por Dispensa de Licitação - Situação de Emergência
+Constatada a impossibilidade de atender à situação emergencial por meio de contrato vigente, deve
+ser instaurado novo processo, considerando que se trata de etapas iniciais de contratação, que devem,
+em regra, permanecer restritas.
+
+A contratação direta em situação de emergência é medida excepcional, que exige rigorosa
+fundamentação e documentação, sob pena de responsabilização dos gestores e nulidade do contrato.
+
+ ATENÇÃO: Conforme inciso VIII, do Art. 75, da Lei 14.133/2021, dispensa de licitação por emergência somente
+ pode ser utilizada para aquisição dos bens necessários ao atendimento da situação emergencial e para as
+ parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da data de
+ ocorrência da emergência. Além disso, são vedadas a prorrogação dos contratos emergenciais e a
+ recontratação de empresa já contratada com base neste dispositivo.
+
+      Guia de Contratações Emergenciais     DNIT | Ministério dos Transportes                      2026        12
+Para dar início ao fluxo de dispensa de licitação, é indispensável que a Declaração de Situação de
+Emergência esteja formalmente expedida e ratificada, bem como que o respectivo Plano de Trabalho
+tenha sido devidamente elaborado e aprovado pelo responsável.
+
+O objeto do contrato celebrado por dispensa de licitação deve restringir-se exclusivamente ao
+necessário para restabelecer as condições mínimas de trafegabilidade e segurança, assegurar a
+continuidade dos serviços públicos e/ou proteger pessoas, obras, serviços, equipamentos e demais
+bens públicos ou particulares. A contratação deve visar à imediata mitigação dos riscos ou das
+consequências decorrentes do evento danoso, possuir caráter provisório e limitado no tempo,
+conforme os termos do art. 75, inciso VIII, da Lei n.º 14.133/2021.
+
+ A contratação somente será válida se estiver comprovada a situação emergencial e demonstrada a
+ impossibilidade de aguardar a realização do procedimento licitatório ordinário para atendimento da
+ necessidade pública.
+
+ Os serviços decorrentes da Declaração da Situação de Emergência, nos casos da Dispensa de Licitação com
+ fundamento no Art. 75, inciso VIII, da Lei nº 14.133/2021, devem ser concluídos no prazo máximo de 1 (um)
+ ano, contado a partir da data de ocorrência da emergência ou da calamidade.
+
+ Quando não for possível identificar com precisão a data de ocorrência do evento que deu causa à situação de
+ emergência ou calamidade pública, o prazo máximo de 1 (um) ano para a execução dos serviços será contado
+ a partir da data de assinatura da Declaração de Situação de Emergência (DSE).
+
+                      📌 Importante – Caráter Transitório da Contratação Emergencial
+
+   ❖ A adoção de medidas emergenciais não dispensa o planejamento para a contratação definitiva,
+     que deve ser iniciado de forma concomitante, ainda durante a vigência da solução emergencial,
+     caso as ações de emergências tempestivas necessárias para afastar os riscos não sejam
+     suficientes para a solução definitiva do problema.
+
+   ❖ Nesses casos, a unidade técnica deve atuar de forma paralela, conduzindo, simultaneamente à
+     execução emergencial, as etapas preparatórias da contratação regular, em conformidade com
+     o planejamento estratégico da Autarquia. Essa atuação integrada evita a perpetuação de
+     soluções precárias e assegura a regularidade técnica e jurídica dos serviços públicos prestados.
+
+      Guia de Contratações Emergenciais     DNIT | Ministério dos Transportes                 2026             13
+4.4.1 Requisitos para a Contratação Direta
+Para a efetivação da Contratação Direta por Dispensa de Licitação, é imprescindível que o processo
+administrativo esteja devidamente instruído com os elementos mínimos exigidos pela legislação
+aplicável, conforme segue:
+
+                             Figura 7 - Requisitos para contratação direta por dispensa
+
+Justificativa da Situação Emergencial: Descrição detalhada da urgência, da imprevisibilidade e dos
+riscos envolvidos, demonstrando a necessidade imediata de intervenção para evitar prejuízos à
+segurança dos usuários, à integridade da infraestrutura de transporte e à continuidade da prestação
+do serviço público.
+
+   ➢ Razão da Escolha do Contratado: Exposição dos critérios que fundamentaram a seleção da
+     empresa ou profissional, evidenciando que a escolha é a mais adequada para atender à
+     situação emergencial, especialmente quanto à capacidade de mobilização imediata e a
+     expertise técnica necessária.
+
+   ➢ Justificativa de Preço: Demonstração de que o valor a ser contratado é compatível com os
+     preços praticados no mercado. Mesmo em caráter emergencial, a obtenção de propostas de
+
+      Guia de Contratações Emergenciais        DNIT | Ministério dos Transportes          2026        14
+       diferentes fornecedores é uma boa prática para demonstrar a busca pela proposta mais
+       vantajosa para a Administração.
+
+   ➢ Documentação: Todos os documentos pertinentes à contração devem ser anexados ao
+     processo administrativo, como relatórios técnicos, planos de trabalho, propostas de preços e
+     demais elementos que comprovem a regularidade da contratação.
+
+   ➢ Declaração de Existência de Recurso: documento que ateste a disponibilidade orçamentária e
+     financeira necessária à realização da despesa, em conformidade com o disposto na legislação
+     vigente.
+
+Dessa forma, para atender às diretrizes acima, a Contratação Direta por Dispensa de Licitação em
+razão de Situação de Emergência deve observar, cumulativamente, os seguintes requisitos:
+
+   ➢ estar fundamentada em Declaração de Situação de Emergência válida, ratificada e publicada;
+
+   ➢ não possuir contratos vigentes que possam atender as demandas emergências na sua
+     totalidade;
+
+   ➢ conter Plano de Trabalho assinado pelos responsáveis por sua elaboração e acompanhado de
+     Anotação de Responsabilidade Técnica (ART), quando aplicável, apresentando justificativa
+     técnica da urgência e a solução proposta;
+
+   ➢ apresentar estimativa de preços atualizada, demonstrando a compatibilidade com os valores
+     praticados no mercado (IN nº 65/2021/SEGES) - no caso de contratações de obras e serviços
+     de engenharia, devem ser observados os parâmetros estabelecidos na legislação específica e
+     nas normas internas do DNIT para formação de orçamentos, utilizando referências oficiais de
+     custos, como os sistemas SICRO, SINAPI e/ou apresentação de Caderno de Preços Novos,
+     conforme a natureza do objeto;
+
+   ➢ incluir Declaração de existência de recursos, comprovando a disponibilidade orçamentária e
+     financeira para a realização da despesa;
+
+   ➢ estar limitada às parcelas da obra ou serviço que possam ser concluídas no prazo máximo de
+     1 (um) ano, contado da data de ocorrência da emergência ou calamidade, nos termos do art.
+     75, inciso VIII, da Lei n.º 14.133/2021;
+
+   ➢ vedação expressa à prorrogação do contrato emergencial, bem como à recontratação da
+     mesma empresa com fundamento no referido inciso legal;
+
+   ➢ a vigência contratual deve estar alinhada ao prazo necessário para a execução da parcela
+     emergencial, respeitando os limites legais de duração e eficácia da contratação direta;
+
+   ➢ ter instrução completa em processo administrativo próprio, no Sistema Eletrônico de
+     Informações (SEI), contendo todos os documentos técnicos, jurídicos e orçamentários exigidos
+     para fins de controle interno e externo.
+
+      Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes        2026             15
+                                             📌 Importante
+
+    ❖ Os quantitativos a serem contratados devem ser tratados como estimativas técnicas
+      elaboradas com base nas informações disponíveis no momento da caracterização da
+      emergência. Dada a natureza urgente e a limitação de tempo para avaliações aprofundadas,
+      admite-se que esses quantitativos sejam ajustados durante a execução, desde que mantida a
+      vinculação ao objeto emergencial e respeitados os limites legais de aditivo contratual.
+    ❖ Essa abordagem encontra amparo na lógica da emergência e deve estar expressamente
+      registrada no Plano de Trabalho e nos documentos técnicos que instruírem o processo,
+      acompanhada de justificativa quanto à metodologia de estimativa adotada (ex.: inspeções
+      visuais, levantamentos preliminares, séries históricas, memórias de cálculo etc.).
+
+4.4.2 Plano de Trabalho
+Uma vez constatada a inexistência de contrato vigente compatível com o objeto e com a urgência
+requerida, deve ser avaliada a viabilidade de contratação direta por dispensa de licitação, nos termos
+do art. 75, inciso VIII, da Lei n.º 14.133/2021, conforme explicitado no item anterior.
+
+A definição da estratégia de atendimento à situação emergencial, nos casos de inexistência de
+contratos vigentes para atender à demanda, deve ser formalizada por meio de Plano de Trabalho,
+elaborado pela Superintendência Regional ou, no caso da Administração Central, pela Coordenação-
+Geral da Diretoria responsável, com o apoio, caso necessário, de empresas de consultoria em
+contratadas ou de equipe técnica do DNIT.
+
+O Plano de Trabalho tem por finalidade definir a forma mais eficiente e segura de execução dos
+serviços necessários para afastar os riscos, restabelecer a trafegabilidade e/ou garantir as condições de
+segurança da via, constituindo-se no artefato técnico primário para a realização da Contratação Direta
+via Dispensa de Licitação.
+
+Além da justificativa técnica, do orçamento, do cronograma, dentre outros, o Plano de Trabalho deve
+contemplar avaliação preliminar dos impactos ambientais decorrentes da intervenção, considerando,
+quando aplicável: risco de erosão, assoreamento e contaminação de corpos hídricos; necessidade de
+supressão de vegetação nativa; geração e destinação adequada de resíduos; e eventuais interferências
+em áreas de preservação permanente (APPs), unidades de conservação ou outras áreas
+ambientalmente sensíveis.
+
+Nos casos em que a intervenção emergencial ocorrer em áreas sensíveis ou demandar supressão de
+vegetação, o DNIT deve, sempre que possível, comunicar previamente os órgãos ambientais
+competentes, buscando o enquadramento da intervenção nos procedimentos simplificados de
+licenciamento ambiental previstos na legislação vigente.
+
+      Guia de Contratações Emergenciais    DNIT | Ministério dos Transportes              2026              16
+O Plano de Trabalho deve ser assinado pelos responsáveis técnicos por sua elaboração.
+
+   ✓ Quando o atendimento à situação emergencial resultar em Contratação Direta, por Dispensa
+     de Licitação, o escopo do Plano de Trabalho - artefato que subsidiará a Dispensa - deve
+     contemplar, exclusivamente, os serviços necessários e suficientes para afastar os riscos
+     iminentes identificados. Assim, soluções definitivas que ultrapassem esse escopo devem ser
+     contratadas via processo licitatório ordinário.
+
+   ✓ Diante da urgência na contratação, em razão de situação emergencial que exija o afastamento
+     de riscos iminentes de danos à segurança de pessoas, obras, serviços, equipamentos e outros
+     bens, públicos ou particulares, poderá ser admitido que o Plano de Trabalho apresente o custo
+     da contratação por meio de planilha estimativa, desde que devidamente fundamentada em
+     relatório técnico e demais elementos que caracterizem os serviços emergenciais a serem
+     executados.
+
+   ✓ Nos casos de obras aquaviárias, o Plano de Trabalho deve conter a análise das dificuldades
+     logísticas e das necessidades de mobilização de equipamentos específicos, como dragas e
+     balsas, considerando as condições hidrológicas locais;
+
+ O Plano de Trabalho deve ser aprovado pelo Superintendente Regional antes do início do processo de
+ contratação. Para Planos de Trabalho com orçamentos superiores a 1/8 (um oitavo) do limite para obras de
+ grande vulto, definido pelo inciso XXII, do Art. 6º, da Lei 14.133, é necessária a ratificação pela Sede do DNIT.
+
+4.4.3 Escolha do Fornecedor
+Após a emissão do Plano de Trabalho, a Superintendência Regional (ou a Coordenação-Geral
+responsável, no caso da Administração Central), deve solicitar propostas de preços, a empresas que
+possuam condições de mobilização imediata para execução.
+
+Ainda que a contração esteja dispensada de licitação, recomenda-se a realização de cotações com, no
+mínimo, 3 (três) fornecedores, de modo a garantir a boa-fé, a transparência e a economicidade do
+processo.
+
+ Recomenda-se que o prazo para fornecimento das propostas sejam de 24h após a expedição das solicitações
+ encaminhadas pelo DNIT.
+
+Sempre que possível, a seleção do fornecedor deve basear-se em critérios objetivos de vantajosidade,
+experiência e capacidade técnica para atendimento célere da demanda.
+
+Nas contratações emergenciais, mesmo quando dispensada a licitação, a Administração deve adotar
+critérios técnicos objetivos para selecionar o fornecedor, conforme previsto no Art. 72 da Lei nº
+14.133/2021. A decisão deve considerar a aptidão da empresa para atender às necessidades urgentes,
+assegurar a qualidade da execução e reduzir riscos operacionais.
+
+      Guia de Contratações Emergenciais        DNIT | Ministério dos Transportes                   2026              17
+Nesse contexto, recomenda-se que a escolha da empresa contratada observe os seguintes critérios
+técnicos:
+
+I. Análise de Quantitativos
+   •    Realizar a análise dos quantitativos estimados da Faixa A, com base na Curva ABC, para analisar
+        a capacidade operacional das proponentes, especialmente nos casos em que a contratação por
+        dispensa de licitação ocorra com mais de um lote e uma mesma empresa tenha vencido mais
+        de um lote.
+
+II. Verificação de Capacidade Técnica
+   •    Verificar a execução anterior de obras ou serviços similares em características, complexidade
+        e magnitude;
+   •    Confirmar se a empresa possui a expertise, o corpo técnico e os equipamentos necessários para
+        executar o objeto do contrato com a celeridade e a qualidade exigidas pela situação de
+        urgência;
+   •    Comprovar a capacidade técnica por meio de atestados, certidões de acervo técnico (CAT) ou
+        outros documentos que demonstrem a aptidão da empresa para a execução do serviço ou
+        fornecimento dos bens.
+
+III. Avaliação de Histórico e Documentação
+       •    Priorizar empresas que comprovem experiência em contratos de porte, complexidade,
+            tipologia (rodoviária, hidroviária ou ferroviária) e escopo operacional equivalentes com a
+            resolução da situação emergencial.
+       •    Verificar capacidade de mobilização imediata para início dos serviços;
+       •    Analisar detalhadamente atestados técnicos, portfólios, contratos anteriores e demais
+            documentos que comprovem a habilitação técnico-operacional;
+       •    Verificar a documentação da empresa, incluindo registros sociais, licenças e certidões para
+            assegurar sua regularidade fiscal e jurídica. Embora a urgência possa flexibilizar alguns
+            prazos, a idoneidade do contratado permanece inegociável.
+
+IV. Análise de Capacidade Econômico-Financeira
+   •    Avaliar se as empresas dispõem de capacidade financeira e estrutura organizacional adequadas
+        à execução do Plano de Trabalho, inclusive capacidade de execução simultânea dos contratos
+        adjudicados, garantindo a continuidade e a regularidade dos serviços.
+
+Essa abordagem visa garantir que o regime excepcional da contratação emergencial não comprometa
+a qualidade da resposta pública, devendo a escolha da empresa refletir critérios mínimos de
+capacidade, confiabilidade e economicidade, em atenção ao interesse público, a fim de minimizar
+riscos de paralisação da obra ou serviço por incapacidade financeira e/ou operacional do contratado.
+
+Todos os documentos deverão ser anexados ao processo administrativo (e-mails, ofícios, projetos,
+estimativa de custos, entre outros).
+
+       Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes            2026              18
+A Superintendência Regional deve avaliar todas as propostas apresentadas e selecionar aquela que
+se mostrar mais vantajosa para a Administração. Compete à Superintendência Regional analisar e
+aceitar os preços unitários apresentados pela empresa que executará as obras ou serviços de
+engenharia e estes devem estar compatíveis com as tabelas de custos referenciais utilizadas pela
+Administração Pública. No caso da Sede, a avaliação será realizada pela Coordenação-Geral.
+
+ Caso não seja possível obter o mínimo de 3 (três) propostas, o responsável deve justificar
+ formalmente a impossibilidade, por meio de declaração, documentando as tentativas realizadas e
+ os motivos da indisponibilidade de fornecedores.
+
+4.4.4 Solicitação de Declaração de Recursos e Nota de Empenho:
+Com a proposta vencedora definida, devem ser solicitadas a Declaração de Existência de Recurso e a
+Nota de Empenho, a fim de assegurar a compatibilidade orçamentária da despesa.
+
+Tal exigência tem consonância com os arts. 15 e 16 da Lei Complementar n.º 101/2000, que dispõem:
+
+ A ausência de cobertura orçamentária é causa de nulidade do contrato. A Declaração de Existência
+ de Recurso deve ser obtida antes da publicação da dispensa de licitação.
+
+4.4.5 Consulta à Procuradoria Federal Especializada - PFE
+Concluída a fase de escolha da proposta vencedora e emitida a Declaração de Existência de Recurso, o
+processo administrativo, devidamente instruído com a minuta do contrato a ser firmado e com todos
+os demais elementos mencionados nos parágrafos anteriores, deve ser submetido à apreciação
+jurídica da Procuradoria Federal Especializada – PFE/DNIT, para manifestação quanto à
+conformidade da minuta contratual e quanto à legalidade dos atos até então praticados.
+
+Somente em situações excepcionais, nas quais não seja possível aguardar a conclusão de todos os
+trâmites administrativos, a Superintendência Regional ou a Administração Central, de posse da
+proposta considerada mais vantajosa e após verificar a inexistência de restrições no CEIS e no SICAF,
+poderá realizar consulta à PFE/DNIT em momento posterior à contratação.
+
+      Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes           2026              19
+ A análise jurídica da PFE/DNIT é etapa obrigatória e não pode ser suprimida, mesmo em situações
+ de urgência máxima. O parecer jurídico deve ser juntado ao processo.
+
+4.4.6 Publicação da Dispensa de Licitação
+Após as emissões da Declaração de Existência de Recurso e da Nota de Empenho, é necessária a
+publicação da Dispensa de Licitação no Portal Nacional de Contratações Públicas (PNCP), para posterior
+lavratura e publicação do Contrato, conforme a Lei n.º 14.133/2021
+
+ A publicação no PNCP é condição de eficácia do contrato emergencial. Contratos não publicados no
+ PNCP são considerados ineficazes e podem ser anulados pelos órgãos de controle.
+
+4.4.7 Orientações Gerais
+
+                                            1. Elaborar o Plano de Trabalho;
+  As principais etapas para a Dispensa de
+    Licitação em seu rito ordinário são:
+
+                                            2. Solicitar propostas às empresas;
+
+                                            3. Avaliar propostas e selecionar a empresa vencedora;
+
+                                            4. Emitir e anexar ao processo a Declaração de Existência de Recursos
+                                               Orçamentários;
+
+                                            5. Encaminhar o processo à PFE/DNIT para ratificação dos atos até então
+                                               praticados;
+
+                                            6. Proceder com a Dispensa de Licitação e respectiva publicação;
+
+                                            7. Solicitar à Diretoria Setorial competente a emissão de Nota de Empenho;
+
+                                            8. Proceder com a assinatura do contrato e sua respectiva publicação no Diário
+                                               Oficial da União;
+
+                                            9. Emitir Ordem de Início dos Serviços.
+
+ Caso se trate de uma situação excepcional em que não seja possível aguardar o trâmite acima,
+ também há passos a serem seguidos, conforme detalhamento abaixo:
+
+                       Guia de Contratações Emergenciais           DNIT | Ministério dos Transportes           2026          20
+                                          1. Elaborar o Plano de Trabalho;
+
+As principais etapas para a Dispensa de
+ Licitação em seu rito excepcional são:
+                                          2. Solicitar propostas às empresas;
+
+                                          3. Avaliar propostas e selecionar a empresa vencedora;
+
+                                          4. Emitir e anexar ao processo a Declaração de Existência de Recursos
+                                             Orçamentários;
+
+                                          5. Proceder com a dispensa e respectiva publicação;
+
+                                          6. Solicitar à Diretoria Setorial competente a emissão de Nota de Empenho;
+
+                                          7. Proceder com a assinatura do contrato e sua respectiva publicação no Diário
+                                             Oficial da União;
+
+                                          8. Emitir ordem de início dos serviços;
+
+                                          9. Encaminhar o processo à PFE/DNIT para ratificação dos atos até então
+                                             praticados
+
+                                                                Figura 8 - Importante
+
+            Guia de Contratações Emergenciais                   DNIT | Ministério dos Transportes           2026           21
+Os modelos de documentos devem, preferencialmente, observar os formulários e orientações
+disponibilizados pela Advocacia-Geral da União – AGU, alinhados às disposições da Lei n.º 14.133/2021.
+Tais        modelos       encontram-se         disponíveis       no        endereço         eletrônico:
+https://www.gov.br/agu/ptbr/composicao/cgu/cgu/modelos/licitacoesecontratos/14133/contrataca
+o-direta e deve ser utilizado como referência para garantir uniformidade, segurança jurídica e
+conformidade normativa.
+
+Para garantir a regularidade e a eficiência das contratações emergenciais, os gestores do DNIT devem
+observar as seguintes orientações gerais:
+
+    1        Manter registro atualizado de todos os atos praticados no processo, com datas,
+             responsáveis e justificativas;
+
+    2        Designar formalmente o Gestor e o Fiscal do Contrato antes do início da execução dos
+             serviços;
+
+    3        Realizar vistorias periódicas e elaborar relatórios de acompanhamento da execução;
+
+    4        Seguir rigorosamente os Normativos e Procedimentos vigentes;
+
+    5        Comunicar imediatamente à Sede qualquer alteração relevante nas condições da
+             emergência;
+
+    6        Iniciar, concomitantemente à execução emergencial, o planejamento da contratação
+             definitiva para solução permanente do problema;
+
+    7        Observar os limites de prazo e valor estabelecidos na legislação, abstendo-se de prorrogar
+             contratos emergenciais;
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes             2026            22
+4.8 Fluxograma e Principais Etapas da Dispensa de Licitação
+                                                       Figura 9 - Fluxograma – Dispensa de Licitação
+
+     Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes                     2026    23
+5. CONCLUSÃO
+O Guia de Contratações Emergenciais do Departamento Nacional de Infraestrutura de Transportes -
+DNIT foi elaborado para orientar, aprimorar e padronizar procedimentos a serem adotados mediante
+a        Declaração       de        Situação       de        Emergência       na       Autarquia.
+Toda e qualquer situação emergencial que demande dispensa de licitação deve observar o rito
+recomendado, que compreende:
+
+       ➢ Elaboração do Relatório Técnico da Ocorrência;
+       ➢ Emissão da Declaração de Emergência, seguida de sua ratificação e publicação;
+       ➢ Comunicação à Sede do DNIT;
+       ➢ Elaboração do Plano de Trabalho e da minuta contratual;
+       ➢ Solicitação das propostas;
+       ➢ Escolha da proposta vencedora;
+       ➢ Emissão da Declaração de Existência de Recurso;
+       ➢ Emissão da Nota de Empenho;
+       ➢ Consulta jurídica à PFE/DNIT;
+       ➢ Publicação da dispensa de licitação;
+       ➢ Lavratura e publicação do contrato.
+A observância das diretrizes aqui apresentadas contribuirá para a eficiência da gestão pública, a
+proteção do interesse público e a segurança jurídica dos atos praticados pelos agentes do DNIT. A
+responsabilidade desses agentes na condução dos processos é essencial, sendo a transparência e a
+adequada instrução processual fundamentais para a segurança jurídica e a prestação de contas.
+
+Garantir a trafegabilidade segura e eficiente nos subsistemas federais de transporte rodoviário,
+hidroviário e ferroviário diante de situações adversas é um desafio. Nesse contexto, dispor de um guia
+que apresenta, de forma objetiva, o passo a passo das ações oficiais contribui para a agilidade,
+padronização e segurança dos trâmites, facilitando a contratação de serviços ou obras emergenciais
+efetuadas por dispensa de licitação.
+
+      Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes            2026
+                                                                                                         24
+6. ANEXOS
+A resolução de Situações de Emergência exige celeridade, e a elaboração eficiente dos documentos
+necessários contribui de forma decisiva para a agilidade do fluxo processual. Nesse contexto,
+apresentam-se a seguir anexos com informações complementares de apoio, bem como um roteiro para
+orientar os procedimentos a serem adotados.
+
+ANEXO I - MODELOS DE DOCUMENTOS
+
+1. Modelo de Relatório Técnico:
+
+2. Modelo de Declaração de Situação de Emergência (DSE)
+
+3. Modelo para Retificação e Publicação
+
+4. Modelo de Comunicado da Situação de Emergência à Diretoria
+
+5. Modelo de Comunicado à Diretoria no caso de uso de contrato vigente para atender a emergência
+
+6. Modelo de Comunicado à Diretoria no caso do Orçamento do Plano de Trabalho ser superior a 1/8
+do valor referente a obras de grande vulto – estabelecido pelo inciso XXII, Art. 6º, da Lei 14.133/2021
+
+7. Modelo de Documento de Formalização da Demanda
+
+8. Modelo - Solicitação de Proposta
+
+9. Modelo - TERMO DE CIÊNCIA E CONCORDÂNCIA
+
+10. Modelo – Extrato de Dispensa de Licitação
+
+      Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes             2026
+                                                                                                          25
+1. Modelo de Relatório Técnico:
+
+RELATÓRIO TÉCNICO – SITUAÇÃO DE EMERGÊNCIA
+
+Rodovia BR-XXX/XX
+
+Segmento Km XXX, XX ao Km XXX,XX
+
+1. Introdução
+
+O presente Relatório Técnico tem por finalidade registrar e caracterizar, nos termos legais e técnicos,
+a situação de emergência verificada na (...), no segmento compreendido entre os quilômetros XXX,XX
+e XXX,XX. Trata-se de [nome das localidades], com extensão aproximada de XX,XX quilômetros, cuja
+trafegabilidade encontra-se severamente comprometida em razão (...)
+
+A ocorrência foi identificada em [data], a partir de comunicações da comunidade local e registros feitos
+por equipe técnica desta Superintendência, sendo confirmada por inspeção in loco e documentação
+fotográfica em anexo.
+
+2. Identificação do Segmento Afetado
+
+    •    Rodovia: BR-XXX/XX
+
+    •    Trecho: [Cidade A] – [Cidade B]
+
+    •    Subtrecho: [Ex: Comunidade X – Entroncamento Y]
+
+    •    Segmento SNV: km XXX,XX – km XXX,XX
+
+    •    Extensão Total: XX,XX km
+
+3. Diagnóstico da Ocorrência
+
+O trecho em questão apresenta diversos pontos com (...) são:
+
+    •    (…);
+
+    •    (…).
+
+4. Causas Identificadas
+
+As causas técnicas identificadas incluem:
+
+    •    (…);
+
+    •    (…).
+
+5. Medidas Administrativas Relevantes
+
+    •    O município de [nome] decretou estado de emergência por meio do Decreto Municipal nº
+         XXX/XXXX, de [data], publicado em [link oficial];
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes            2026
+                                                                                                           26
+    •    A situação teve ampla repercussão em mídias locais e nacionais (vide Anexo X – Referências de
+         Mídia).
+
+7. Serviços Técnicos Necessários (Preliminar)
+
+Em análise técnica preliminar, identificam-se como necessários para o restabelecimento da
+trafegabilidade:
+
+    •    (…);
+
+    •    (…).
+
+8. Avaliação de Contratos Existentes
+
+Contrato nº Empresa Contratada Segmento Abrangido Situação Atual
+
+XXX/XXXX        [Nome]                  km XXX – km XXX        Escopo incompatível ()
+
+XXX/XXXX        [Nome]                  km XXX – km XXX        Vigência encerrando e saldo insuficiente
+
+XXX/XXXX        [Nome]                  km XXX – km XXX        Quantitativos esgotados
+
+Justificativa de Inviabilidade de Utilização: Nenhum dos contratos vigentes (...).
+
+9. Conclusão Técnica
+
+Diante da gravidade da situação constatada, da urgência na recomposição da trafegabilidade e da
+impossibilidade de atendimento por contratos vigentes, recomenda-se a adoção de procedimento de
+contratação direta por emergência, conforme previsto no art. 75, inciso VIII, da Lei nº 14.133/2021.
+
+A contratação visa restabelecer condições mínimas de circulação, segurança e continuidade dos
+serviços públicos essenciais, mitigando os impactos sociais e econômicos identificados neste relatório.
+
+9. Anexos
+
+    •    Anexo A – Referências de Mídias Eletrônicas
+
+                1. https://www.exemplo1.com
+
+                2. https://www.exemplo2.com
+
+    •    Anexo B – Relatório Fotográfico:
+
+         BR- XXX/XX
+
+                o   Foto 01 – Local: km XXX, Coordenadas, Data: //____
+
+                o   Foto 02 – Local: km XXX, Coordenadas, Data: //____
+
+                o   Foto 03 – Local: km XXX, Coordenadas, Data: //____
+
+        Guia de Contratações Emergenciais     DNIT | Ministério dos Transportes               2026
+                                                                                                          27
+2. Modelo de Declaração de Situação de Emergência (DSE)
+
+                      I DECLARAÇÃO DA SITUAÇÃO DE EMERGÊNCIA:
+
+Senhor Superintendente,
+
+1. Considerando o disposto no art. 75, inciso VIII, da Lei nº 14.133/2022, e em atendimento ao Art. 155,
+inciso XXIII, do Regimento Interno da DNIT, aprovado pela Resolução nº 39, de 17 de novembro de 2020,
+DECLARO, para os fins legais, a existência de situação de emergência (...), em razão (...).
+
+A situação verificada caracteriza-se por:
+
+    •    (…);
+
+    •    (…);
+
+    •    (…).
+
+2. A presente declaração fundamenta-se no Relatório Técnico (SEI nº XXXXXX), elaborado pela equipe
+de engenharia do DNIT. Diante disso, encaminham-se os autos para ciência e deliberação superior,
+propondo-se:
+
+    •    A ratificação do ato pelo(a) Superintendente Regional, nos termos do art. 144, inciso XXIV, do
+         Regimento Interno; e
+
+    •    A publicação oficial da declaração de emergência, para fins de cumprimento da legislação
+         vigente
+
+Atenciosamente,
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes            2026
+                                                                                                           28
+3. Modelo para Retificação e Publicação
+
+PORTARIA N.º             DE        DE     DE 2021.
+
+O SUPERINTENDENTE REGIONAL DO DEPARTAMENTO NACIONAL DE INFRAESTRUTURA DE
+TRANSPORTES - DNIT NO ESTADO (...) no uso das atribuições que lhe foram subdelegadas pelo Diretor
+Geral do DNIT, conforme Regimento Interno / DNIT – Art. 150, Inciso XXI, resolve:
+
+RATIFICA os termos do (...), DECLARANDO a situação de EMERGÊNCIA na Rodovia BR-XXX/XX, km
+XXX,XX – km XXX,XX, em razão de (...).
+
+      Guia de Contratações Emergenciais    DNIT | Ministério dos Transportes       2026
+                                                                                                    29
+4. Modelo de Comunicado da Situação de Emergência à Diretoria
+
+À Diretoria Geral e Diretoria (...),
+
+Assunto: Emergência na (...), localizada na Rodovia BR-XXX/XX, km XXX,XX.
+
+Prezados Diretores,
+
+1. Versa o presente de Relatório Técnico (SEI nº XXXXXXX) elaborados pela Unidade Local de (...), que
+trata sobre a situação de emergência da (...), localizada na Rodovia BR- XXX/XX, km XXX,XX.
+
+2. Neste sentido, a rodovia BR-XXX/XX é a principal estrada de ligação entre as cidades (...). O trecho
+em questão (...).
+
+3. Diante do exposto, por meio da Portaria XXXX, SEI XXX, foi ratificada a necessidade de declaração de
+emergência apontada pela Coordenação de Engenharia (SEI nº XXXXXXX).
+
+4. Por fim, em atendimento às disposições contidas no Guia de Contratações Emergenciais, comunico a
+caracterização de Situação de Emergência evidenciada.
+
+Atenciosamente,
+
+       Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes            2026
+                                                                                                          30
+5. Modelo de Comunicado à Diretoria no caso de uso de contrato vigente para atender a emergência
+
+À Diretoria (...),
+
+Assunto: Emergência na (...), localizada na Rodovia BR-XXX/XX, km XXX,XX.
+
+Prezado Diretor,
+
+1. Em virtude da Situação de Emergência declarada no âmbito do Processo SEI nº [XX.XXX.XXX/XXXX-
+XX], decorrente de (…), no km XX da BR-XXX/UF], procedeu-se à análise das alternativas de resposta
+imediata, nos termos da Lei nº 14.133/2021 e do Decreto nº 11.246/2022.
+
+2. Conforme previsto no §2º do art. 132 da Lei nº 14.133/2021, e com base em parecer técnico acostado
+aos autos (SEI nº XXXXXXX), verificou-se a viabilidade de atendimento parcial ou total da situação
+emergencial por meio de contrato(s) vigente(s), sem necessidade de instauração de nova contratação
+emergencial, considerando:
+
+    •    a disponibilidade de saldo contratual suficiente;
+
+    •    a compatibilidade entre o escopo contratado e os serviços emergenciais requeridos;
+
+    •    a possibilidade de formalização de aditivo, dentro do prazo legal de até 1 (um) mês, em caso
+         de antecipação da execução.
+
+3. Em razão da relevância técnica e orçamentária da medida adotada, e tendo em vista as competências
+regimentais dessa Diretoria Setorial, submete-se o presente despacho à ciência e eventual
+manifestação quanto à conveniência da adoção da solução ora proposta, com base nos fundamentos
+acima expostos.
+
+4. Ressalta-se que a execução será acompanhada por equipe técnica responsável e ocorrerá em
+consonância com o Plano de Trabalho Emergencial que será oportunamente formalizado.
+
+5. Encaminhe-se à Diretoria (…) para conhecimento.
+
+Atenciosamente,
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes          2026
+                                                                                                        31
+6. Modelo de Comunicado à Diretoria no caso do Orçamento do Plano de Trabalho ser superior a 1/8
+do valor referente a obras de grande vulto – estabelecido pelo inciso XXII, Art. 6º, da Lei 14.133/2021
+
+À Diretoria (...),
+
+Assunto: Emergência na (...), localizada na Rodovia BR-XXX/XX, km XXX,XX.
+
+Prezado Diretor,
+
+1. Em virtude da Situação de Emergência declarada no âmbito do Processo SEI nº [XX.XXX.XXX/XXXX-
+XX], decorrente de (…), no km XX da BR-XXX/UF], procedeu-se à análise das alternativas de resposta
+imediata, nos termos da Lei nº 14.133/2021.
+
+2. Conforme previsto no incico VIII, Art. 78, da Lei nº 14.133/2021, e com base em parecer técnico
+acostado aos autos (SEI nº XXXXXXX), verificou-se a viabilidade de atendimento da situação
+emergencial por meio da contratação direta via despensa de licitação.
+
+3. Assim, após a elaboração do Plano de Trabalho (SEI nº XXXX), foi constatado que o orçamento para
+contratação dos serviços superou o valor de 1/8 do valor estabelecido no pelo inciso XXII, Art. 6º, da
+Lei 14.133/2021.
+
+4. Em razão das recomendações do Guia de Emergência do DNIT, encaminha-se o presente processo
+para conhecimento e análise.
+
+Atenciosamente,
+
+       Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes            2026
+                                                                                                          32
+7. Modelo de Documento de Formalização da Demanda
+
+Contratação       Direta      por    Dispensa    de      Licitação      –       Situação   de     Emergência
+Art. 75, inciso VIII, da Lei nº 14.133/2021
+
+DEPARTAMENTO NACIONAL DE INFRAESTRUTURA DE TRANSPORTES - DNIT
+
+Setor Requisitante (Unidade/Setor/Depto): Superintendência Regional do DNIT no (UF)
+
+Responsável pela Demanda:                              SIAPE:
+
+E-mail:                                                Telefone:
+
+1. DESCRIÇÃO SUCINTA DO OBJETO
+
+Contratação emergencial de empresa para execução de serviços de engenharia necessários ao
+restabelecimento da trafegabilidade na Rodovia BR-XXX/XX, entre o km XXX,XX e o km XXX,XX.
+
+2. JUSTIFICATIVA DA NECESSIDADE DA CONTRATAÇÃO DE SERVIÇO, CONSIDERANDO O
+PLANEJAMENTO ESTRATÉGICO, SE FOR O CASO.
+
+Justificativa da Demanda
+
+O presente Documento de Formalização da Demanda (DFD) tem por finalidade oficializar a
+necessidade de contratação emergencial, tendo em vista a ocorrência de situação de emergência
+decorrente de (…).
+
+A emergência foi caracterizada por meio de:
+
+    •     Relatório Técnico elaborado por equipe da Superintendência (SEI nº XXXXXX);
+
+    •     Declaração de Situação de Emergência emitida e ratificada nos termos do Regimento Interno
+          do DNIT (SEI nº XXXXXXX);
+
+    •     Plano de Trabalho contendo diagnóstico técnico, soluções propostas e estimativa preliminar
+          de custos (SEI nº XXXXXXX);
+
+    •     Ausência de contratos vigentes aptos a atender à demanda de forma célere e suficiente.
+
+Especificação Sumária do Objeto
+
+Execução de serviços de engenharia para rodovia BR-XXX/XX, incluindo:
+
+    •     (...);
+
+    •     (...);
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes                   2026
+                                                                                                               33
+   •     (...);
+
+   •     (...).
+
+Necessidade a Ser Atendida
+
+   •     (...);
+
+   •     (...).
+
+Alinhamento com Planejamento Institucional
+
+A contratação está alinhada com os objetivos institucionais do DNIT, especialmente no que se refere
+à:
+
+   •     Manutenção e operação da malha viária federal;
+
+   •     Garantia da segurança viária e do interesse público;
+
+   •     Continuidade de serviços essenciais à população.
+
+A contratação em tela apresentará resultados à sociedade, como a elevação dos níveis de serviço e
+segurança dos usuários e a manutenção das vias rodoviárias, benefícios estes alinhados ao
+planejamento estratégico do DNIT, conforme definidos no Mapa Estratégico 2023- 2026 detalhado a
+seguir:
+
+       Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes         2026
+                                                                                                      34
+Implicações da Não Contratação
+
+A ausência de contratação poderá resultar em:
+
+   •     Aumento do risco à segurança dos usuários da rodovia;
+
+   •     Isolamento de municípios e comprometimento de cadeias logísticas;
+
+   •     Dano continuado ao patrimônio público e à infraestrutura rodoviária federal
+
+3. QUANTIDADES E VALOR PRELIMINAR DA CONTRATAÇÃO
+
+Estimativa de Valor e Fonte de Recursos
+
+   •     Valor estimado: R$ [XXXXXXX,XX], conforme detalhamento constante na Estimativa de
+         Custos (SEI nº XXXXXXXX).
+
+   •     Fonte de recursos: [XXXXX]
+
+   •     PTRES: [XXXXX] – Programa de Trabalho;
+
+   •     Natureza da despesa: XXXXX]
+
+4. PREVISÃO DE DATA EM QUE DEVE SER INICIADA A PRESTAÇÃO DOS SERVIÇOS / CONCLUSÃO DA
+CONTRATAÇÃO
+
+   •     De forma imediata, em razão da situação de (...).
+
+5. GRAU DE PRIORIDADE DA CONTRATAÇÃO
+
+Considerando o risco iminente ao tráfego e à integridade do corpo estradal, a contratação em tela é
+classificada em ALTO GRAU DE PRIORIDADE.
+
+O problema pode ocasionar a total interrupção de tráfego, tendo como consequência o isolamento de
+municípios e comunidades, visto que a BR-XXX/UF .....
+
+6. Demonstrativo de Não Atendimento por Contrato Vigente
+
+Após análise dos contratos atualmente em vigor, verificou-se que:
+
+   •     Não há contrato com saldo de quantitativo suficiente para atendimento integral;
+
+   •     Alguns contratos possuem escopo incompatível;
+
+   •     Outros se encontram em fase de encerramento e com disponibilidade operacional reduzida.
+
+       Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes           2026
+                                                                                                      35
+Justifica-se, portanto, a necessidade de contratação direta específica e emergencial para atendimento
+imediato da demanda.
+
+7. PREMISSAS GERAIS
+
+Na etapa de planejamento da contratação, deverão ser estudados:
+
+    •     Dispensa de Licitação por calamidade pública;
+
+    •     Possibilidade de execução com contrato vigente;
+
+    •     Regime de execução;
+
+    •     Critério de julgamento;
+
+    •     Prazos;
+
+    •     Orçamento detalhado;
+
+    •     Disponibilidade de recursos orçamentários;
+
+    •     Critérios de habilitação;
+
+    •     Dentre outros.
+
+8. INDICAÇÃO DO MEMBRO DA EQUIPE DE PLANEJAMENTO E SE NECESSÁRIO O RESPONSÁVEL PELA
+FISCALIZAÇÃO
+
+A equipe de planejamento da contratação pretendida será composta pelo(s) servidor(es) a seguir
+indicado(s):
+
+(assinado eletronicamente)
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes          2026
+                                                                                                        36
+8. Modelo - Solicitação de Proposta
+
+Prezado Senhor,
+
+ASSUNTO: Situação de Emergência na Rodovia BR-XXX/XX – Trecho Km XXX,XX ao Km XXX,XX
+
+1. Trata-se de situação de emergência verificada na (...), em razão da (...).
+
+Identificação do Local:
+
+ Rodovia:                 BR-XXX/XX
+ Trecho:                  ... - ...
+ Subtrecho:               ... - ...
+ Segmento:                Km XXX,XX – Km XXX,XX
+ SNV:                     XXXXXXX
+ Extensão:                XX,XX km
+
+2. Conforme descrito na Nota Técnica/Relatório Técnico (...) (SEI nº XXXXXXXX), no dia XX/XX/XXXX, foi
+registrado (...). O evento envolveu [descrever a causa direta: chuvas intensas, saturação do subleito,
+etc.], impossibilitando a circulação segura de veículos.
+
+3. A (...) constitui via estratégica para a ligação entre os municípios de XXXXXXXXXXXX, sendo (...).
+
+4. Em decorrência do exposto, o Superintendente Regional no Estado de XX formalizou a declaração de
+Situação de Emergência, por meio da Portaria nº XXX/2024 (SEI nº XXXXXXX), nos termos do artigo XX,
+inciso XXX, do Regimento Interno do DNIT.
+
+5. Com vistas ao restabelecimento imediato da trafegabilidade, será realizada contratação em caráter
+emergencial, por meio de dispensa de licitação, nos termos do artigo 75, inciso VIII, da Lei nº
+14.133/2021, in verbis:
+
+                    “Art. 75. É dispensável a licitação: (...) VIII - nos casos de emergência ou de
+          calamidade pública, quando caracterizada urgência de atendimento de situação que possa
+          ocasionar prejuízo ou comprometer a continuidade dos serviços públicos ou a segurança de
+          pessoas, obras, serviços, equipamentos e outros bens, públicos ou particulares, e somente
+          para aquisição dos bens necessários ao atendimento da situação emergencial ou calamitosa
+          e para as parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um)
+          ano, contado da data de ocorrência da emergência ou da calamidade, vedadas a prorrogação
+          dos respectivos contratos e a recontratação de empresa já contratada com base no disposto
+          neste inciso.”
+
+      Guia de Contratações Emergenciais     DNIT | Ministério dos Transportes              2026
+                                                                                                         37
+6. A urgência da intervenção se justifica pela importância logística, social e econômica do segmento
+afetado, cuja descontinuidade impacta severamente a segurança viária, (...).
+
+7. Diante do exposto, encaminham-se os documentos técnicos em anexo, contendo (...), bem como
+solicita-se manifestação dessa empresa quanto ao interesse na contratação.
+
+8. Caso haja interesse, e considerando a urgência da situação, solicita-se o envio de proposta de preços,
+acompanhada de:
+
+    •    Cronograma físico-financeiro;
+
+    •    Composição detalhada do BDI;
+
+    •    Demais informações técnicas relevantes.
+
+9. O envio deve ser realizado para o e-mail: [xxxx@xxxx.gov.br], no prazo de até 24 (vinte e quatro)
+horas, contadas a partir da assinatura do presente documento. As propostas recebidas dentro do prazo
+serão analisadas quanto à vantajosidade para a Administração.
+
+10. Para fins de habilitação e contratação, será exigida comprovação da:
+
+    •    Capacidade técnica operacional e profissional;
+
+    •    Capacidade econômico-financeira compatível com a execução do objeto;
+
+    •    Regularidade fiscal e trabalhista, mediante apresentação de certidões negativas;
+
+    •    Ausência de sanções impeditivas, com verificação no CEIS, CNEP, SICAF e demais cadastros
+         públicos.
+
+10. Sem mais, permanecemos à disposição para eventuais esclarecimentos e providências adicionais.
+
+                     ANEXO I – Termo de Referência
+
+                     ANEXO I.1 – Estudo Técnico Preliminar
+
+Anexos:              ANEXO II – Minuta de Ata de Registro de Preços;
+
+                     ANEXO III – Minuta de Termo de Contrato;
+
+                     ANEXO IV - Planilha de Custos e Formação de Preços;
+
+                     ANEXO V – Plano de Trabalho
+
+                     ANEXO VI – (...)
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes             2026
+                                                                                                            38
+9. Modelo - TERMO DE CIÊNCIA E CONCORDÂNCIA
+
+Por meio deste instrumento, ..................... (identificar o Contratado) declara que está ciente e concorda
+com as disposições e obrigações previstas no Edital OU Aviso de Contratação Direta, no Termo de
+Referência e nos demais anexos a que se refere o Pregão/Concorrência/Dispensa Eletrônica
+nº.........../20......., bem como que se responsabiliza, sob as penas da Lei, pela veracidade e legitimidade
+das informações e documentos apresentados durante o processo de contratação.
+
+Local-UF, ........ de ................... de 20.... .
+
+__________________________________________
+
+(Nome e Cargo do Representante Legal)
+
+        Guia de Contratações Emergenciais               DNIT | Ministério dos Transportes      2026
+                                                                                                                  39
+10. Modelo – Extrato de Dispensa de Licitação
+
+Processo n.º ______________/___-__
+
+RESUMO DO OBJETO:
+
+FUNDAMENTO LEGAL: Lei nº 14.133/21, art.____, inciso IIII
+
+JUSTIFICATIVA:
+
+RECONHECIMENTO DE DISPENSA EM ____/____/____
+
+(nome) (Diretor da Área)
+
+(CPF) (sem anonimização dos números)
+
+(Função)
+
+RATIFICAÇÃO EM ____/____/____
+
+(nome) (Coordenador da Área)
+
+(CPF ) (sem anonimização dos números)
+
+Diretor-Geral do DNIT, na condição de Presidente da Diretoria Colegiada
+
+VALOR:
+
+VIGÊNCIA: O prazo para conclusão dos trabalhos é de ________ dias consecutivos.
+
+CONTRATADA:
+
+CNPJ:
+
+Código Identificados de Serviço - C.I.S:
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes     2026
+                                                                                         40
+ANEXO II – CHECKLIST DE INSTRUÇÃO DO PROCESSO SEI (CONTRATAÇÃO DIRETA)
+
+                                              LISTA DE VERIFICAÇÃO
+
+  (O CHECKLIST a seguir informar os documentos obrigatório para instrução do processo de
+                                  dispensa emergencial)
+
+      •    PROCESSO:
+
+      •    RELATÓRIO TÉCNICO:
+
+      •    RELATÓRIO FOTOGRÁFICO:
+
+      •    DOCUMENTO DE FORMALIZAÇÃO DE DEMANDA:
+
+      •    ESTUDO TÉCNICO PRELIMINAR:
+
+      •    MAPA DE RISCOS:
+
+      •    PLANO DE TRABALHO:
+
+      •    TERMO DE REFERÊNCIA (TR):
+
+ Nº                            Documento                     Observações              SEI n   Obrigatório
+                           Relatório Técnico          Com fotos, descrição do
+ 1                                                    evento      e     avaliação                    ✔️
+                                                      preliminar
+                           Declaração        de       Emitida pela Coordenação
+                           Situação          de       de Engenharia e ratificada
+ 2                                                                                                   ✔️
+                           Emergência                 pelo Superintendente
+            Atos
+                           RATIFICADA
+          emergência
+                           Comunicado         à       Situação de emergência
+ 3                         Administração                                                             ✔️
+                           Central
+                           Plano de Trabalho          Com justificativa técnica,
+ 4                                                    orçamento preliminar e                         ✔️
+                                                      cronograma, entre outros
+                           Documento            de    Necessária a inserção inicial
+                           formalização         da    de um DFD, cujo conteúdo
+                           demanda                    está previsto no art. 8º do
+                                                      Decreto nº 10.947, de 25 de
+                                                      janeiro        de       2022,
+                                                      especialmente a justificativa
+ 5                                                    da       necessidade       da                  ✔️
+              Fase                                    contratação, o nome da área
+          preparatória                                requisitante ou técnica com
+                                                      a       identificação      do
+                                                      responsável e a indicação da
+                                                      data pretendida para a
+                                                      conclusão da contratação
+                           Designações        de      vedada a designação do
+ 6                         agentes públicos para      mesmo agente público para                      ✔️
+                                                      atuação simultânea em
+
+          Guia de Contratações Emergenciais     DNIT | Ministério dos Transportes             2026
+                                                                                                            41
+                      as funções essenciais        funções mais suscetíveis a
+                      à contratação.               riscos, atendendo ao artigo
+                                                   7º e seguintes da Lei
+                                                   14.133/2021. (pode ser usado
+                                                   o DFD e o ETP)
+                      Estudo             Técnico   Art. 14. Da IN SEGES Nº 58,
+                      Preliminar             da    DE 8 DE AGOSTO DE 2022
+                      contratação                  A elaboração do ETP:
+7                                                  I - é facultada nas hipóteses       Facultativa
+                                                   dos incisos I, II, VII e VIII do
+                                                   art. 75 e do § 7º do art. 90 da
+                                                   Lei nº 14.133, de 2021;
+                      O gerenciamento de           Será postergado e exigível
+                      riscos da contratação        somente durante a gestão do
+8                                                  contrato, estando, portanto,        Facultativa
+                                                   dispensado         na       fase
+                                                   preparatória.
+                      Termo de referência,         De acordo com o inciso XXV
+9                                                                                            ✔️
+                      projeto básico               do art. 6º da Lei 14.133/21.
+                      Planilha detalhada           com a previsão dos serviços e
+                                                   a       consolidação         dos
+                                                   quantitativos       e    preços
+                                                   unitários     e     total     da
+10                                                                                           ✔️
+                                                   contratação           constando
+                                                   regras e critérios para
+                                                   elaboração do orçamento de
+                                                   referência
+                      Justificativa do preço       Admitindo-se
+                      pactuado                     excepcionalmente
+                                                   contratação com preços
+                                                   superiores aos contidos no
+11                                                 orçamento           estimativo.           ✔️
+                                                   Nessa      hipótese,     deverá
+                                                   haver        negociação        e
+                                                   justificativa por parte da
+                                                   Administração.
+      Requisitos      Avaliação de Histórico
+12                                                                                           ✔️
+          de          e Documentação
+     habilitação
+           e          Qualificação
+13   qualificação     Técnica/econômico                                                      ✔️
+         da           -financeira
+     contratada.
+                      Justificativa da
+                      escolha do contratado        Propostas conforme ofícios
+                                                   de solicitação de
+14                                                                                           ✔️
+                                                   apresentação de proposta
+       Fase de                                     de preços.
+     contratação
+                      Comprovação de               Incluindo previsão de
+15                    dotação orçamentária         empenho, declarações de                   ✔️
+                                                   existência de recursos
+
+     Guia de Contratações Emergenciais       DNIT | Ministério dos Transportes        2026
+                                                                                                     42
+                      Autorização motivada
+                      da autoridade
+16                                                                                  ✔️
+                      competente para a
+                      contratação direta.
+                      Publicação do extrato    Até 5 (cinco) dias úteis
+17                                                                                  ✔️
+                      de dispensa              após a contratação
+18                    Minuta de Contrato
+                      Parecer Jurídico         Emitido pela Procuradoria
+19                                                                                  ✔️
+                                               Federal junto ao DNIT
+                      Publicidade -
+                      Divulgação em sítio
+                      eletrônico oficial
+20                    - Portal Nacional de                                          ✔️
+                      Contratações
+                      Públicas, no prazo de
+                      60 dias.
+
+     Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes   2026
+                                                                                         43
+7. REFERÊNCIAS
+As diretrizes, orientações e procedimentos apresentados neste Guia foram fundamentados nos
+seguintes dispositivos legais, normativos e documentos técnicos:
+
+7.1 Legislação Federal
+    •    Lei nº 14.133/2021 – Lei de Licitações e Contratos Administrativos, com destaque para o art.
+         75, inciso VIII, que trata da dispensa de licitação em situações de emergência ou calamidade
+         pública.
+
+    •    Lei Complementar nº 101/2000 – Estabelece normas de responsabilidade na gestão fiscal,
+         especialmente quanto à geração de despesas e disponibilidade orçamentária.
+
+    •    Lei nº 12.608/2012 – Dispõe sobre o reconhecimento de situações de emergência e calamidade
+         pública.
+
+    •    Lei nº 14.981/2024 – Estabelece medidas excepcionais aplicáveis às contratações em contextos
+         de calamidade pública.
+
+    •    Lei nº 4.320/1964 – Dispõe sobre normas gerais de direito financeiro para elaboração e
+         controle dos orçamentos públicos.
+
+7.2 Normas e Regulamentos Institucionais
+    •    Resolução DNIT nº 39/2020 – Define as competências das unidades do DNIT, incluindo a
+         formalização da Declaração de Situação de Emergência.
+
+    •    Portaria nº 769/2025 – Delega e subdelega competência aos Superintendentes Regionais do
+         Departamento Nacional de Infraestrutura de Transportes – DNIT nos Estados e Distrito
+         Federal para realizarem licitações e contratações.
+
+    •    Instrução Normativa nº 65/2021/SEGES – Dispõe sobre procedimentos para pesquisa de preços
+         nas contratações públicas.
+
+7.3 Orientações e Manuais Técnicos
+    •    Advocacia-Geral da União – Modelos padronizados de documentos para contratações públicas,
+         voltados à padronização e segurança jurídica dos processos.
+
+    •    Controladoria-Geral da União – Guia de Contratações em Situações de Calamidade Pública,
+         com orientações complementares aplicáveis às contratações emergenciais.
+
+Disponível em: https://www.gov.br/compras/pt-br/acesso-a-informacao/manuais/manual-fase-interna/manual-
+novo-divulgacao-de-contratacoes/GuiadeContrataesemSituacoesdeCalamidadeCGU.pdf
+
+        Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes           2026
+                                                                                                          44
+7.4 Sistemas e Referenciais de Custos
+   •    Sistema de Custos Referenciais de Obras – SICRO;
+
+   •    Sistema Nacional de Pesquisa de Custos e Índices da Construção Civil – SINAPI;
+
+   •    Sistema Eletrônico de Informações – SEI;
+
+   •    Portal Nacional de Contratações Públicas – PNCP.
+
+       Guia de Contratações Emergenciais   DNIT | Ministério dos Transportes             2026
+                                                                                                45

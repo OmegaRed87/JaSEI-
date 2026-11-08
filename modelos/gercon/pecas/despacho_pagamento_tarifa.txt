@@ -1,0 +1,16 @@
+Da: Gerência de Contratos e Convênios
+Para: Diretoria Administrativa
+SEI: [nº do processo]
+Assunto: Pagamento de Tarifa
+Convênio: [nº e objeto do contrato de repasse, ex.: MCIDADES 0443555-71/2014 Corredor T-7]
+
+	Encaminhamos os autos à Diretoria Administrativa solicitando as providências necessárias para o pagamento das tarifas de [Prorrogação da Vigência / Reprogramação / análise] do Contrato de Repasse em epígrafe, conforme solicitação da Caixa Econômica Federal por meio da CE GIGOV/GO [nº/ano].
+Foram anexados aos autos os seguintes documentos:
+    • Comunicação - CE GIGOV/GO [nº/ano] (evento [nº SEI]);
+    • Guia para pagamento de tarifa (evento [nº SEI]);
+    • Cópia do Contrato de Repasse (evento [nº SEI]);
+    • Portaria n° 094/2017 que designa servidor para acompanhar e fiscalizar os pagamentos das tarifas (evento [nº SEI]);
+    • Planilha de Relação de Tarifa para pagamento (evento [nº SEI]);
+    • Termo de Atesto (evento [nº SEI]).
+
+(Modelos: Despachos GERCON nº 067/2026 e 106/2026. Abre direto com "Encaminhamos os autos…" (sem "Em atendimento…"). A lista de anexos é fixa; liste só os que estão na árvore, com o evento conferido (inclua a cópia do Termo Aditivo quando houver). Destino: Diretoria Administrativa, que paga as tarifas (padrão de out/2026); DIRPPO só se o processo indicar — 9 de 10 despachos de tarifa de 2025–2026 foram à DIRADM; veja modelos/gercon/guias/convenios_caixa.md.)

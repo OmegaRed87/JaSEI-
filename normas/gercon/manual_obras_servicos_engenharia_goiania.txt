@@ -1,0 +1,1273 @@
+Fonte: 20_Legislação/MANUAL DE OBRAS E SERVIÇOS DE ENGENHARIA.pdf
+
+                              PREFEITURA
+                              DE GOIÂNIA
+
+             MANUAL
+Gestão, Execução Financeira e Conciliação
+   de Obras e Serviços de Engenharia
+
+1ª Edição
+
+                                       1
+ELABORAÇÃO TÉCNICA 1ª Edição
+Escritório de Processos
+Bruno Rudyard Mendes Vinhal
+Fernanda Gomes Pessoa
+Helena Magna de Lima
+
+EQUIPE EXECUTIVA 1ª Edição
+
+Iris Resende Machado
+Prefeito Municipal
+
+Alessandro Melo da Silva
+Secretário Municipal de Finanças
+
+Ricardo De Val Borges
+Superintendente de Planejamento Governamental
+
+Copyright © 2020 - PREFEITURA MUNICIPAL DE GOIÂNIA
+Permitida a reprodução total ou parcial desta obra desde que sem fins lucrativos e citada a fonte.
+
+                                                                                                     2
+Sumário
+1. INTRODUÇÃO............................................................................................................6
+   1.1. Objetivo do Manual...........................................................................................6
+2. DESCRIÇÃO DAS ROTINAS E PROCEDIMENTOS DOS PROCESSOS..............................8
+    2.1. GESTÃO, EXECUÇÃO FINANCEIRA E CONCILIAÇÃO PARA OBRAS E SERVIÇOS DE
+         ENGENHARIA...................................................................................................10
+         2.1.1. Diagrama do processo.............................................................................10
+         2.1.2. Descrição das atividades e seus responsáveis.........................................11
+         2.1.3. Procedimentos para criação do Processo Gestão, Execução Financeira e
+                Conciliação para Obras e Serviços de Engenharia no BEE.......................12
+   2.2. Procedimentos Operacionais do Processo Gestão, Execução Financeira e
+   Conciliação para Obras e Serviços de Engenharia...................................................21
+
+                                                                                                                        3
+ÍNDICE DE FIGURAS
+
+Figura 1: Diagrama do Processo.................................................................................10
+Figura 2: Imagem ilustrativa para abertura/início da solicitação................................12
+Figura 3: Imagem ilustrativa da inclusão de participantes na abertura de uma
+          solicitação....................................................................................................13
+Figura 4: Imagem ilustrativa da inclusão das informações de categoria, descrição e
+           repetição na abertura de uma solicitação...................................................14
+Figura 5: Imagem ilustrativa da seleção da categoria a ser informada na abertura de
+          uma solicitação............................................................................................15
+Figura 6: Imagem ilustrativa das informações preenchidas e da confirmação para
+          abertura de uma solicitação........................................................................16
+Figura 7: Imagem ilustrativa da solicitação aberta indicando seu número.................17
+Figura 8: Imagem ilustrativa da atividade 1 do processo de Gestão/Execução
+          Financeira/Conciliação para Obras..............................................................18
+Figura 9: Imagem ilustrativa da vinculação da nova solicitação com a original..........19
+
+                                                                                                                         4
+1. Introdução
+
+                5
+1. INTRODUÇÃO
+
+A contratação de despesas relacionada a obras e serviços de engenharia normalmente
+tem suas entregas realizadas em etapas. Para cada etapa entregue, as atividades de
+gestão de contrato, execução financeira, certificação de despesa, conciliação bancária e
+contábil,   bem   como   uma    possível   regularização,   deverão   ser   executadas
+completamente. O processo de trabalho de Aquisição de Bens e Serviços - já
+automatizado na ferramenta BEE, direciona o fluxo de trabalho aos subprocessos
+conforme a execução de cada entrega. Não é previsto o lançamento de mais de uma
+entrega/etapa no mesmo ciclo/período, o que torna a tramitação complexa bem como a
+compreensão da execução de todo o trabalho.
+
+Considerando este cenário, foi criado o processo de Gestão, Execução Financeira e
+Conciliação para Obras e Serviços de Engenharia cuja finalidade é executar as
+atividades relacionadas com a gestão do contrato, a execução financeira bem como a
+conciliação bancária e contábil de despesas provenientes de obras e serviços de
+engenharia.
+
+     1.1. OBJETIVO DO MANUAL
+
+Orientar os órgãos e seus servidores quanto aos procedimentos que devem ser adotados
+no processo de Gestão, Execução Financeira e Conciliação para Obras e Serviços de
+Engenharia da Prefeitura Municipal de Goiânia, visando o compartilhamento de
+conhecimento para a execução adequada das atividades, visando a padronização e
+celeridade do processo de trabalho.
+
+                                                                                           6
+2.Descrição das
+Rotinas e
+Procedimentos
+dos Processos
+
+                  7
+2. DESCRIÇÃO DAS ROTINAS E PROCEDIMENTOS DOS PROCESSOS
+
+Este capítulo do manual tem por objetivo apresentar as rotinas e procedimentos do
+processo de Gestão, Execução Financeira e Conciliação para Obras e Serviços de
+Engenharia. Este capítulo está dividido em quatro partes:
+    Parte I – Diagrama do processo:
+Abrange o diagrama (desenho) do processo detalhado. Visão sintética e
+sistematizada de como ocorre o processo.
+    Parte II – Descrição das atividades e seus responsáveis:
+Lista das atividades executadas no processo, bem como os responsáveis por sua
+execução.
+    Parte III – Procedimentos para criação do processo no BEE
+Mostra como um novo processo deve ser criado na ferramenta BEE e como
+relacioná-lo com o processo original de aquisição de bens e serviços ou compra
+direta.
+    Parte IV – Procedimentos Operacionais
+Trata-se da descrição das tarefas a serem executadas em cada Atividade do
+Processo. Algumas tarefas implicam na produção de documentos que devem,
+obrigatoriamente, ser anexados quando da execução da Atividade antes de sua
+conclusão. Esta parte prevê ainda a citação de referências legais de âmbito
+municipal, estadual e federal bem como a informação de acesso a sistema quando
+a Atividade o exige. Por fim são listadas as Regras de cada Atividade e as Opções
+de saída para a Atividade seguinte.
+
+                                                                                8
+2.1 Gestão,
+Execução
+Financeira e
+Conciliação para
+Obras e Serviços
+de Engenharia
+
+                   9
+2.1. GESTÃO, EXECUÇÃO FINANCEIRA E CONCILIAÇÃO PARA OBRAS E SERVIÇOS DE ENGENHARIA
+
+Neste subcapítulo, apresentamos o diagrama, atividades, responsáveis e procedimentos operacionais do processo Gestão, Execução
+Financeira e Conciliação para Obras e Serviços de Engenharia.
+
+  2.1.1. DIAGRAMA DO PROCESSO
+
+                                                    Figura 1: Diagrama do Processo
+     2.1.2. DESCRIÇÃO DAS ATIVIDADES E SEUS RESPONSÁVEIS
+          Ator                                    Atividade
+                        1. Elaborar Ordem de Serviço, Ordem de Fornecimento ou
+                        Ordem de Entrega
+                        2. Receber Bens / Serviços Prestado
+                        3. Aplicar Sanções
+                        4. Dar Entrada no SMP
+ Órgão Demandante       5. Analisar Fluxo Financeiro
+                        6. Subprocesso - Controle e Execução Orçamentária V2
+                        7. Emitir Liquidação
+                        8. Emitir OP
+                        9. Liberação da OP pelo Ordenador de Despesa
+                        10. Verificar Pagamento
+ Gerência de Execução - 11. Conferir Dados da OP
+ SEFIN / OD-Gerencia    12. Encaminhar OP via Malote e Aguardar Resposta do
+ Financeira e Contábil  Banco sobre Pagamento
+ (Adm. Indireta ou      13. Recolher OP
+ Fundos)                14. Anexar Comprovante da OP e Contabilizar
+ Órgão Demandante       15. Anexar Comprovante da OP
+                        16. Analisar Medição
+ Controladoria Geral do 17. Certificar Termo de Liquidação (1ª Certificação)
+ Município              18. Certificar Termo de Liquidação (2ª Certificação)
+                        19. Certificar Termo de Liquidação (3ª Certificação)
+ CONTABILIDADE -
+ SECRETARIA DE          20. Realizar Conciliação Bancária e Conciliação Contábil
+ FINANÇAS
+                        21. Analisar Situação de Regularização
+                        22. Recolher Ordem de Pagamento
+                        23. Retificar Termo de Liquidação
+ Órgão Demandante       24. Corrigir Nota de Empenho
+                        25. Realizar Ajuste no SCC
+                        26. Subprocesso - Controle e Execução Orçamentária V2
+                        27. Atividade de Conclusão Automática
+                        28. Verificar Registro do Contrato no SCC
+ Controladoria Geral do 29. Certificar Despesa (1ª Certificação)
+ Município              30. Certificar Despesa (2ª Certificação)
+                        31. Certificar Despesa (3ª Certificação)
+ Órgão Demandante       32. Emitir OP
+ Secretaria de Finanças
+                        33. Contabilizar
+ (Tesrouro/Indireta)
+ Órgão Demandante       34. Analisar Documentação
+
+11
+  2.1.3. PROCEDIMENTOS PARA CRIAÇÃO DO PROCESSO GESTÃO, EXECUÇÃO FINANCEIRA E CONCILIAÇÃO PARA OBRAS
+         E SERVIÇOS DE ENGENHARIA NO BEE
+O processo de Gestão, Execução Financeira e Conciliação para Obras e Serviços de Engenharia deverá obrigatoriamente ser iniciado
+em meio digital na ferramenta BEE/BPMS, conforme preconiza o Decreto n. 3.388, de 21 de Dezembro de 2017, após a certificação de
+empenho e/ou de procedimentos licitatório serem concluídos no processo original. Este início acontecerá por meio de uma nova
+solicitação, conforme veremos adiante.
+
+Ao acessar o BEE, selecione “Nova solicitação” e em seguida o processo Gestão/Execução Finaceira/Conciliação para Obras, conforme
+apresentado na Figura 2.
+
+                                     Figura 2: Imagem ilustrativa para abertura/início da solicitação
+Após esta etapa, o objeto e os participantes deverão ser informados. Para adicionar os participantes, basta utilizar a opção “Buscar”,
+podendo ou não ser informado no campo Empresa o nome que servirá para filtrá-los, e então clicar no botão “Adicionar”, conforme
+apresentado na Figura 3.
+
+Atenção: A informação de Classificação não é utilizada para este processo e não precisa ser selecionada. Todos os participantes
+deverão ser adicionados.
+
+                                                                        Busca todos os possíveis participantes
+                                                                                                                                        Adicionar o participante
+
+                                     Pode ser utilizado para filtra os participantes pelo nome              Selecionar o participante
+
+                           Figura 3: Imagem ilustrativa da inclusão de participantes na abertura de uma solicitação
+Uma vez adicionado todos os participantes, deverão ser informados: a categoria, a descrição e a possibilidade de repetição desta
+solicitação, inclusive o período e a frequência que isto ocorrerá, conforme Figura 4.
+
+A informação de categoria é obrigatória e, para este processo, poderá ser “Material de consumo” ou “Prestação de Serviço”, conforme
+Figura 5.
+
+Importante: atenção na escolha correta desta categoria, pois ela determinará o fluxo de execução deste processo.
+
+Após preenchimento destas informações, ao clicar no botão Salvar (Figura 6), a solicitação será incluída no BEE, conforme Figura 7, e o
+processo poderá ser executado.
+
+               Figura 4: Imagem ilustrativa da inclusão das informações de categoria, descrição e repetição na abertura de uma
+                                                                  solicitação
+Figura 5: Imagem ilustrativa da seleção da categoria a ser informada na abertura de uma solicitação
+Inclui a Solictação
+
+Figura 6: Imagem ilustrativa das informações preenchidas e da confirmação para abertura de uma solicitação
+Figura 7: Imagem ilustrativa da solicitação aberta indicando seu número
+O processo de Gestão, Execução Financeira e Conciliação para Obras de Engenharia e Serviços deverá ser vinculado com o processo
+de Aquisição de Bens e Serviços ou Compra Direta que o originou. Para isso, deve-se incluir um vínculo, no BEE, e isto pode ser feito
+ao selecionar “Vínculos” ao iniciar a Atividade 1, conforme mostrado na Figura 8. Deve-se atentar para a criação deste vínculo assim
+que o processo for criado.
+
+                                                                                                               Incluir vinculo
+
+                  Figura 8: Imagem ilustrativa da atividade 1 do processo de Gestão/Execução Financeira/Conciliação para
+                                                                    Obras
+Após isso, deverão ser informados: o código da solicitação original referente a Aquisição de Bens e Serviços ou Compra Direta; o tipo de
+vínculo, que para este caso é “Relacionar solicitação”; opcionalmente uma observação e, por fim, clicar no botão “Salvar”, conforme
+Figura 9. Este procedimento criará o vínculo e o novo processo já pode ter sua execução iniciada normalmente.
+
+                                                                                 Escolher esta opção
+
+                               Inserir o número da solicitação original
+
+                          Conclui o vínculo entre o processo novo e o original
+
+                                           Figura 9: Imagem ilustrativa da vinculação da nova solicitação com a original
+ 2.2 Procedimentos
+ Operacionais
+
+20
+2.2. PROCEDIMENTOS OPERACIONAIS DO PROCESSO GESTÃO, EXECUÇÃO
+FINANCEIRA E CONCILIAÇÃO PARA OBRAS E SERVIÇOS DE ENGENHARIA
+
+Atividade: 1. Elaborar Ordem de Serviço, Ordem de Fornecimento ou Ordem
+de Entrega
+
+Orientações operacionais:
+
+1. Elaborar ordem de serviço, ordem de fornecimento ou ordem de entrega, de
+acordo          com           as         condições              de      contratação;
+2. Entregar/encaminhar para o fornecedor uma via da Nota de Empenho e, quando
+for o caso, uma via do contrato, já devidamente certificados pela Controladoria Geral
+do Município.
+Documentos produzidos:
+
+1. Ordem de serviço, ordem de fornecimento ou ordem de entrega.
+
+Acesso a sistema:
+
+Nenhum
+
+Regra:
+
+Documento exigível para esta atividade anexado
+
+Opção:
+
+Sel. ( ) Sim ( ) Não - Ordem de serviço emitida
+
+Sel. ( ) Sim ( ) Não - Ordem de fornecimento emitida
+
+Sel. ( ) Sim ( ) Não - Ordem de entrega emitida
+
+Atividade: 2. Receber Bens/Serviços Prestados
+
+Orientações Operacionais:
+
+1. Conferir o objeto considerando as especificações de quantidade e qualidade
+previstas no termo de referência ou solicitação de aquisição;
+
+1.1. Os produtos/serviços devem guardar relação com aqueles informados na Nota
+de Empenho;
+
+21
+2. Anotar em formulário próprio todas as ocorrências, destacar as eventuais
+inconformidades    e   descrever   o   que   for   necessário   à   correção   dessas
+inconformidades;
+
+3. Verificada a conformidade do objeto, o fiscal do contrato deverá atestar a nota
+fiscal;
+
+4. A nota fiscal deverá conter as informações exatas do objeto entregue, inclusive
+com marca e modelo;
+
+4.1. O CNPJ do emitente (fornecedor do bem/serviço) deve estar de acordo com a
+Nota de Empenho;
+
+5. Elaborar termo de atesto em conformidade com a nota fiscal;
+
+5.1. O Termo de Atesto deve estar devidamente assinado
+
+5.2. Constar no Termo de Atesto a data do atesto que deverá ser compatível com a
+data do documento fiscal (igual ou posterior ao do documento), as quais devem ser
+posteriores a data da Nota de Empenho.
+
+6. Se for bem de consumo ou permanente e estiver em conformidade com as
+especificações de quantidade e qualidade, ao concluir a Atividade o próximo passo
+será dar entrada no SMP;
+
+7. Se for serviço e estiver em conformidade com as especificações de quantidade e
+qualidade, ao concluir a atividade o documento fiscal será encaminhado à Unidade
+Administrativa competente para pagamento.
+
+Importante:
+
+O fiscal do contrato pode ser um servidor que não executa esta atividade, portanto,
+deverá ser contatado para atestar a nota fiscal, caso ainda não o tenha feito, haja
+vista atribuição de acompanhar a execução contratual, conforme IN CGM nº.
+002/2008.
+
+Referência:
+
+Manual da Despesa (POP_12 Analisar Bem de Recebido/Serviço Prestado)
+
+Instrução Normativa CGM Nº 002/2018
+
+22
+Documentos produzidos:
+
+1. Nota fiscal;
+
+2. Termo de Atesto
+
+Acesso a sistema:
+
+Nenhum
+
+Regra:
+
+Nota Fiscal anexada.
+
+Opção:
+
+Sel. ( ) Sim ( ) Não - Termo de Atesto anexado;
+
+Sel. ( ) Sim ( ) Não - Ordem de serviço, ordem de fornecimento ou ordem de entrega
+anexado.
+
+Atividade 3. Aplicar Sanções
+
+Orientações Operacionais:
+
+1. Aplicar as sanções conforme previsão contratual;
+
+2. Autuar processo de irregularidade administrativa, quando couber;
+
+3. Registrar no Campo Andamento a resposta do fornecedor em relação a
+notificação por descumprimento de cláusula contratual e os procedimentos
+seguintes adotados pela administração pública.
+
+Documentos produzidos:
+
+1. Notificação por descumprimento de cláusula contratual;
+
+2. Resposta do fornecedor em relação a notificação por descumprimento de
+cláusula contratual.
+
+Acesso a sistema:
+
+Nenhum
+
+Regra:
+
+Notificação anexada;
+
+23
+Resposta do fornecedor em relação a notificação por descumprimento de cláusula
+contratual anexada.
+
+Atividade 4: Dar Entrada no SMP
+
+Orientações Operacionais:
+1. Conferir o objeto considerando as especificações de quantidade e qualidade;
+2. Realizar o cadastro do(s) bem(ns) de consumo e/ou permanente(s) no Sistema
+de Material e Patrimônio - SMP;
+3. Emitir o Relatório de Entrada de Material.
+
+Importante:
+Se o bem for permanente após a conclusão dessa Atividade automaticamente será
+encaminhado para a Atividade 6. Emitir Etiqueta e Realizar Tombamento.
+
+Referências:
+Manual da Despesa (POP_12 Analisar Bem de Recebido/Serviço Prestado)
+Documentos produzidos:
+1. Relatório Entrada de Material.
+
+Acesso a sistema:
+Complete - Sistema Administrativo - Sistema de Material e Patrimônio SMP
+Atalho: ENT MAT
+
+Regra:
+
+Nenhuma
+
+Opção:
+
+Sel. ( ) Sim ( ) Não - Relatório Entrada de Material anexado.
+
+Atividade 5:Analisar Fluxo Financeiro
+
+Orientações operacionais:
+1. Realizar a verificação do Fluxo Financeiro.
+
+Importante:
+
+Caso verifique a necessidade de:
+
+24
+1. Anular Nota de Empenho e certificá-la e/ou,
+
+2. Emitir Nova Nota de Empenho e certificá-la e/ou,
+
+3. Recolher Ordem de Pagamento e/ou,
+
+4. Realizar Novo Termo de Liquidação,
+
+Ambos de procedimentos anteriores, é necessário que seja realizado
+separadamente no Processo de Anulação NE-TL/Nova NE-TL seguindo os
+Procedimentos Operacionais deste fluxo.
+
+Documentos produzidos:
+
+Nenhum
+
+Acesso a sistema:
+
+Intranet - Sistema de Solicitação Financeira (SISOL)
+Regra:
+
+Nenhuma
+
+Atividade 6: Subprocesso – Controle e Execução Orçamentária
+
+Atividade 7: Emitir Liquidação
+
+Orientações operacionais:
+
+1. Analisar documento fiscal:
+1.1. O "Termo de Atesto" deve estar devidamente assinado;
+1.2. O CNPJ do emitente (fornecedor do bem/serviço) deve estar de acordo com a
+Nota de Empenho;
+1.3. Constar os dados bancários do fornecedor para pagamento;
+1.4. Os produtos/serviços devem guardar relação com aqueles informados na Nota
+de Empenho;
+1.5. Se for o caso, constar os percentuais de retenção de acordo com os previstos
+em Lei e; em caso de dispensa de retenção (simples nacional), constar juntada de
+declaração específica firmada pela empresa;
+1.6. Observar se consta a data do atesto que deverá ser compatível com a data do
+documento fiscal (igual ou posterior ao do documento), as quais devem ser
+
+25
+posteriores a data da nota de empenho;
+1.7. Observar se os documentos fiscais relativos a contratos de aquisição de
+bens/serviços ou de obras estão devidamente Atestados pelo Representante da
+Administração Pública designado para acompanhar a execução do contrato.
+2. Obter o número da Dotação Compactada, Tipo de Empenho e o Número do
+Empenho;
+3. Realizar a Liquidação da Despesa no Sistema Orçamentário e Financeiro (SOF);
+4. Emitir o Termo de Liquidação da Despesa, assinar e anexar.
+Para os casos de processo digital que tenha origem no Subprocesso Conciliação:
+1. A solicitação tem origem no Subprocesso de Conciliação;
+2. Anular o Termo de Liquidação da Despesa que será objeto de regularização,
+assinar e anexar;
+3. Emitir novo Termo de Liquidação da Despesa, assinar e anexar.
+
+Importante:
+Antes do início do procedimento de Liquidação da Despesa, o responsável deverá
+atentar para o mês de desembolso da Solicitação Financeira.
+
+Referências:
+Manual da Despesa - POP 16 (Realizar Liquidação)
+
+Documentos produzidos:
+1. Termo de Liquidação da Despesa.
+Acesso a sistema:
+Complete - Sistema Orçamentário Financeiro - Execução Financeira - Liquidação da
+Despesa.
+
+Regra:
+
+Termo de Liquidação da Despesa anexado
+
+Atividade 8: Emitir OP
+
+Orientações operacionais:
+1. Cadastrar a Ordem de Pagamento - OP via Sistema Orçamentário e Financeiro -
+
+26
+SOF;
+1.1. Informar os mesmos dados contidos no Termo de Liquidação da Despesa, bem
+como, o valor a ser pago e o desconto, caso ocorra;
+1.2. Verificar o tipo de OP;
+2. Se for OBN:
+2.1. Selecionar o tipo de operação da conta a ser creditada. Importante colocar as
+informações corretas, se houver algum erro, o pagamento não será realizado;
+2.2. Selecionar e encaminhar OP para aprovação do Ordenador de Despesas;
+3. Se NÃO OBN:
+3.1. Colher a assinatura do Ordenador de Despesas na OP e anexar;
+3.2. Se houver boletos ou similares, anexar juntamente com a OP.
+Importante:
+É imprescindível para a realização do pagamento que os dados da conta a ser
+creditada, o CNPJ cadastrado e a operação estejam corretos.
+Atenção para não informar CNPJ divergente!
+Referências:
+Manual da Despesa - POP 17 (Emitir OP)
+Documentos produzidos:
+1. Ordem de Pagamento.
+Acesso a sistema:
+Complete - Sistema Orçamentário Financeiro - Execução Financeira - Efetuar
+Pagamento;
+Complete - Sistema Orçamentário Financeiro - Ordem Bancária - OP Orçamentaria
+
+Regra:
+
+Ordem de Pagamento, anexada.
+
+Atividade 9: Liberação da OP pelo Ordenador de Despesa
+
+Orientações operacionais:
+1. O Ordenador de Despesas deve autorizar/selecionar a OP a ser paga, via SOF.
+
+27
+Referências:
+Manual da Despesa - POP 17 (Emitir OP)
+Documentos produzidos:
+Nenhum
+Acesso a sistema:
+Complete - Sistema Orçamentário Financeiro - Ordem Bancária - OP Orçamentaria -
+Liberação do Ordenador
+
+Regra:
+
+Nenhuma
+
+Atividade 10: Verificar Pagamento
+
+Orientações operacionais:
+1. Receber a OP;
+2. Conferir OP;
+2.1 Verificar saldo financeiro;
+2.2 Verificar quais Ordens de Pagamentos irão para o Banco no dia.
+3. Caso não ocorra o pagamento gerar Guia de Recolhimento ou acompanhar a
+geração automática (quando virar o mês).
+Importante:
+1. As OP's enviadas ao Banco após às 13 horas, não serão pagas no dia;
+2. É imprescindível para a realização do pagamento que os dados da conta a ser
+creditada, o CNPJ cadastrado e a operação estejam corretos;
+3. Atenção para não informar CNPJ divergente do cadastro constante no Banco.
+Documentos produzidos:
+Nenhum
+Acesso a sistema:
+Complete - Sistema Orçamentário Financeiro - Sistema Financeiro - Pagamentos
+Caixa - Consulta Remessa
+
+Regra:
+
+Nenhuma.
+
+28
+Atividade 11: Conferir Dados da OP
+
+Orientações operacionais:
+1. Receber a OP;
+2. Conferir OP
+2.1 Verificar se o valor da OP está de acordo com as guias de pagamento;
+2.2 Verificar data de vencimento;
+2.3 Verificar saldo financeiro;
+2.4 Verificar quais OP's irão para o Banco, no dia;
+2.5 Verificar se os dados do credor estão no Histórico da Ordem de Pagamento,
+quando se tratar de transferência ou TED;
+2.6 Verificar na OP se consta o número da agência e conta corrente do credor.
+3. Se os dados estiverem incorretos recolher a OP, para realizar correção;
+4. Caso a execução financeira ocorra pela Secretaria de Finanças: colher assinatura
+do titular da pasta e do Superintendente do Tesouro na OP;
+5. Caso ocorra nos órgãos da Administração Indireta: colher assinatura do
+ordenador de despesa juntamente com o segundo representante legal perante o
+Banco;
+6. Encaminhar todas as OP´s não OBN do dia para o Banco, via malote, até 13
+horas.
+Importante:
+As OP's enviadas ao Banco após às 13 horas, não serão pagas no dia.
+Documentos produzidos:
+Nenhum.
+Acesso a sistema:
+Nenhum.
+Regra:
+
+OP conferida.
+
+Atividade12: Encaminhar OP via malote e Aguardar Resposta do Banco sobre
+Pagamento
+
+Orientações operacionais:
+
+29
+1. Encaminhar todas as OP´s não OBN do dia para o banco, via malote, até às13
+horas;
+
+2. Aguardar resposta do Banco sobre o pagamento da OP.
+
+Documentos produzidos:
+
+Nenhum
+
+Acesso a sistema:
+
+Nenhum
+
+Regra:
+
+Ordem de Pagamento e Boletos ou similares encaminhados
+
+Atividade 13: Recolher OP
+
+Orientações operacionais:
+
+1. OP não paga, acessar SOF e gerar Guia de Recolhimento;
+
+1.1 Avisar órgão demandante, se for o caso.
+
+2. A Guia de Recolhimento só será anexada quando estiver com status
+Contabilizada.
+
+Importante:
+
+Somente será anexada a Guia de Recolhimento quando a OP for contabilizada.
+
+Documentos produzidos:
+
+Nenhum
+
+Acesso a sistema:
+
+Complete - Sistema Financeiro - SOF > Execução Financeira > Efetuar Guia de
+recolhimento > Opções OP Orçamentária
+
+Regra:
+
+Nenhuma
+
+Opção:
+
+Sel: ( ) Sim ou ( ) Não - Guia de Recolhimento contabilizada
+
+30
+Atividade 14: Anexar Comprovante da OP e Contabilizar
+
+Orientações operacionais:
+
+1. Contabilizar, lançando os dados da OP no SOF;
+
+2. Digitalizar e anexar o comprovante de pagamento com autenticação bancária.
+
+Documentos produzidos:
+
+Comprovante de Pagamento.
+
+Acesso a sistema:
+
+Complete - Sistema Financeiro - SOF - Execução Financeira - Contabilizar OP/Guia
+
+Regra:
+
+Comprovante de Pagamento anexado OP contabilizada.
+
+Atividade 15: Anexar Comprovante da OP
+
+Orientações operacionais:
+1. Acessar o SOF, gerar comprovante de pagamento da OP, digitalizar e anexar.
+Documentos produzidos:
+1. Comprovante de Pagamento.
+Acesso a sistema:
+Complete - Sistema Financeiro - SOF - Execução Financeira - Pagamento Caixa -
+Emitir o Comprovante da OP
+Atalho: SEN0700NP
+Regra:
+
+Comprovante de Pagamento anexado.
+
+Atividade 16: Analisar Medição
+
+Orientações operacionais:
+
+1. Analisar o Boletim de Medição, verificando se está de acordo com a planilha
+contratual;
+
+31
+1.1 Se estiver de acordo, analisar o Boletim de Serviço Executado com Diário de
+Obras e Relatório Fotográfico (caso ocorra apenas fornecimento, não é exigido
+relatório fotográfico; em caso de fornecimento e execução, poderá ser exigido).
+
+2. Em caso de diligência, consulte o Manual do Usuário BEE, item 9.
+
+Para os casos de processo digital que tenha origem no Subprocesso Conciliação:
+
+1. A solicitação tem origem no Subprocesso Conciliação;
+
+2. Realizar nova análise considerando a regularização em andamento.
+
+Referências:
+
+Manual do Usuário BEE, item 9.
+
+Documentos produzidos:
+
+1. Relatório de Análise.
+
+Acesso a sistema:
+
+Nenhum
+
+Regra:
+
+Relatório de Análise anexado
+
+Atividade 17: Certificar Termo de Liquidação (1 Certificação)
+
+Orientações operacionais:
+1. Para liquidação no valor de até R$ 17.600,00:
+1.1 Certificar Termo de Liquidação da Despesa no Sistema;
+1.2 Imprimir, carimbar, digitalizar e anexar Termo de Liquidação da Despesa.
+2. Para liquidação no valor acima de R$ 17.600,00 (a partir de R$ 17.600,01):
+2.1 Certificar Termo de Liquidação da Despesa no sistema;
+2.2 Imprimir, carimbar, digitalizar e anexar Termo de Liquidação da Despesa;
+2.3 Emitir parecer;
+2.4 Encaminhar ao Diretor de Controle da Gestão.
+3. Em caso de diligência, consulte o Manual do Usuário BEE, itens 6 e 8.
+
+32
+Referências:
+Manual do Usuário BEE, itens 6 e 8.
+Documentos produzidos:
+1. Termo de Liquidação da Despesa certificado;
+2. Parecer emitido, quando houver.
+Acesso a sistema:
+Complete - Sistema Financeiro - SOF - Administração de Sistemas - Controle
+Interno - Cadastrar Certificação
+
+Regra:
+
+Termo de Liquidação da Despesa certificado, anexado
+
+Opção:
+
+Sel: ( )Sim ( ) Não - Parecer emitido?
+
+Atividade 18: Certificar Termo de Liquidação (2 Certificação)
+
+Orientações operacionais:
+1. Acatar o Parecer da Gerência de Exame Prévio via carimbo e assinatura da
+Diretoria de Controle da Gestão;
+2. Digitalizar e anexar o parecer devidamente carimbado, assinado e acatado;
+3. Para liquidação no valor a partir de R$ 17.600,01 até o limite de R$ 200.000,00, a
+solicitação será encaminhada ao órgão demandante;
+4. Para liquidação no valor igual ou superior a R$ 200.000,01, a solicitação será
+encaminhada ao Controlador Geral;
+5. Em caso de diligência, consulte o Manual do Usuário BEE, itens 6 e 8.
+Referências:
+Manual do Usuário BEE, itens 6 e 8.
+Documentos produzidos:
+1. Parecer da Gerência de Exame Prévio devidamente carimbado, assinado e
+acatado.
+Acesso a sistema:
+Nenhum
+
+Regra:
+
+33
+Parecer acatado, anexado.
+
+Atividade 19: Certificar Termo de Liquidação (3 Certificação)
+
+Orientações operacionais:
+
+1. Para liquidação no valor igual ou superior a R$ 200.000,01:
+
+1.1. Certificar Termo de Liquidação da Despesa no sistema;
+
+1.2. Emitir certificado.
+
+2. Em caso de diligência, consulte o Manual do Usuário BEE, item 9.
+
+Referências:
+
+Manual do Usuário BEE, item 9.
+
+Documentos produzidos:
+
+1. Certificado.
+
+Acesso a sistema:
+
+Complete - Sistema Financeiro - SOF - Administração de Sistemas - Controle
+Interno - Cadastrar Certificação
+
+Regra:
+
+Certificado anexado
+
+Atividade 20. Realizar Conciliação Bancária e Conciliação Contábil
+
+Orientações operacionais:
+Para Conciliação Bancária:
+1. Realizar consulta de lançamento da Ordem de Pagamento (orçamentária ou
+extraorçamentária) junto ao Sistema Integrado de Tesouraria - SIT, observando se o
+mesmo apresenta o respectivo valor igual ao constante no extrato bancário.
+2. Emitir o documento de consulta do SIT em arquivo PDF para ser anexado a
+Solicitação junto ao sistema Bee.
+3. Emitir o extrato bancário da respectiva conta bancária relativa ao pagamento,
+destacando o valor debitado, para também ser anexado à Solicitação Bee.
+4. Caso seja identificado divergências entre valores, documentos e datas das
+
+34
+operações, deve ser aberto processo para apuração ou regularização.
+Para Conciliação Contábil
+1. Realizar consulta do registro contábil junto ao Sistema de Contabilidade Pública
+da Prefeitura de Goiânia da respectiva Ordem de Pagamento (orçamentária ou
+extraorçamentária).
+2. Emitir documento de consulta do registro no respectivo lote contábil para ser
+anexado à Solicitação junto ao Sistema Bee.
+3. Verificar se os documentos orçamentários/extraorçamentários estão em
+consonância com a consulta de lançamento no SIT e consulta do registro contábil
+no sistema de contabilidade.
+4. Se houver alguma divergência entre valores, documentos, datas das operações,
+entre outros tipos, deve-se encaminhar ao setor financeiro/conciliação bancária para
+abertura de processo para apuração ou regularização.
+Importante:
+1. Para a realização da conferência bancária emite-se relatórios do Sistema
+Integrado de Tesouraria - SIT e extrato bancário.
+2. Para realização da conciliação contábil é necessário a geração dos dados/lotes
+do sistema de Contabilidade CASP 2016.
+3. Para confronto com os demonstrativos da contabilidade são emitidos relatórios do
+sistema primários/originários (SIT/ SOF e Arrecadação).
+Documentos produzidos:
+1. Relatório do SIT com identificação do lançamento (Conciliação Bancária).
+2. Comprovante de lançamento no lote (Conciliação Contábil).
+Acesso a sistema:
+Intranet - SIT
+Complete - Sistema Financeiro - Contabilidade (STN) - Relatórios em tela - Listagem
+lançamento de um lote
+Complete - SOF -Relatórios de Arrecadação
+
+Regra:
+
+Documentos comprobatórios anexados
+
+Atividade 21. Analisar Situação de Regularização
+
+35
+Orientações operacionais:
+
+1. Analisar a irregularidade identificada;
+
+2. Notificar setores envolvidos e dar os primeiros andamentos para a sua correção.
+
+Importante:
+
+Possíveis divergências:
+
+1. Falta do registro no sistema de tesouraria ou no extrato da conta corrente,
+lançamentos divergentes;
+
+2. OP's contabilizadas sem respectivo pagamento.
+
+Documentos produzidos:
+
+Nenhum
+
+Acesso a sistema:
+
+Intranet - Sistema da Tesouraria - SIT
+
+Complete - Sistema Orçamentário e Financeiro - SOF
+
+Sistema de Contabilidade (STN) 2016
+
+Regra:
+
+Nenhuma
+
+Atividade 22. Recolher Ordem de Pagamentos
+
+Orientações operacionais:
+
+1. Efetuar Guia de Recolhimento;
+
+2. Analisar se envolve recurso financeiro;
+
+3. Analisar a necessidade de Regularizar o Termo de Liquidação.
+
+Importante:
+
+Possíveis situações:
+
+1. Há o recolhimento da OP e não ocorre movimentação financeira no banco;
+
+36
+2. Há o recolhimento da OP e ocorre movimentação financeira no banco, em casos
+de pagamento diferente do valor devido. Nestes casos deve-se providenciar a
+regularização do pagamento.
+
+Documentos produzidos:
+
+1. Guia de Recolhimento.
+
+Acesso a sistema:
+
+Complete - Sistema Orçamentário e Financeiro – SOF
+
+Sistema de Contabilidade (STN)
+
+Regra:
+
+Guia de Recolhimento anexada
+
+Atividade 23. Retificar Termo de Liquidação
+
+Orientações operacionais:
+
+1. Anular Nota Fiscal no SOF;
+
+2. Anular Liquidação da Despesa;
+
+3. Recadastrar Nota Fiscal no SOF;
+
+4. Emitir novo Termo de Liquidação;
+
+5. Vincular Ano/Mês de desembolso.
+
+Importante:
+
+O Campo “Formulários” é obrigatório e deve ser respondido criteriosamente e salvo,
+uma vez que essa resposta direciona o fluxo processual para o caminho pertinente
+ao objeto do processo.
+
+Documentos produzidos:
+
+1. Anulação do Termo de Liquidação anexada;
+
+2. Comprovante de Cadastro da Nota Fiscal (Print da tela do Sistema SOF)
+anexado;
+
+3. Termo de Liquidação anexado.
+
+Acesso a sistema:
+
+37
+Complete - Execução Financeira - Liquidação da Despesa - Anulação de Liquidação
+Despesa
+
+Complete - Execução Financeira - Liquidação da Despesa - Liquidação de Despesa
+
+Complete - Execução Financeira - Liquidação da Despesa - Inserir Nota Fiscal
+
+Complete - Execução Financeira - Liquidação da Despesa - Anular Nota Fiscal
+
+Regra:
+
+Termo de Liquidação anulado anexado
+
+Comprovante de Cadastro da Nota Fiscal (Print da tela do Sistema SOF) anexado
+
+Termo de Liquidação anexado
+
+Atividade 24. Corrigir Nota de Empenho
+
+Orientações operacionais:
+
+1. Anular Nota de Empenho, justificando o motivo no campo histórico do documento;
+
+1.1. Imprimir;
+
+1.2. Colher assinatura do ordenador da despesa;
+
+1.3. Digitalizar;
+
+1.4. Anexar.
+
+2. Emitir nova Nota de Empenho com dados corretos;
+
+2.1. Imprimir; 2.2. Colher assinatura do ordenador da despesa;
+
+2.3. Digitalizar;
+
+2.4. Anexar. Importante: A data de emissão da Nota Fiscal deve ser posterior a data
+da Nota de Empenho.
+
+Documentos produzidos:
+
+1. Anulação da Nota de Empenho;
+
+2. Emissão da Nota de Empenho.
+
+Acesso a sistema:
+
+Complete - Execução Orçamentaria - Anular Empenho
+
+38
+Complete - Execução Orçamentaria - Efetuar Empenho
+
+Regra:
+
+Nota de Empenho anulada anexada
+
+Nota de Empenho anexada
+
+Atividade 25. Realizar ajuste no SCC
+
+Orientações operacionais:
+
+1. Realizar ajuste no cadastro do contrato no Sistema de Contratos e Convênios
+(SCC).
+
+Documentos produzidos:
+
+1. Espelho do cadastro do contrato no SCC.
+
+Acesso a sistema:
+
+Complete - Sistema de Contratos e Convênios – SCC
+
+Regra:
+
+Cadastro do contrato ajustado no SCC
+
+Espelho do cadastro do contrato, devidamente ajustado no SCC, anexado
+
+Atividade 26. Subprocesso – Controle e Execução Orçamentária V2
+
+Atividade 27. Atividade de Conclusão Automática
+
+Atividade 28. Verificar Registro do Contrato no SCC
+
+Orientações operacionais:
+
+1. Verificar o contrato considerando o parecer jurídico da Advocacia Setorial:
+cadastrado no SCC, cadastro no TCM, vigência, empenhos, saldos, vigência de
+início e término, data da firmatura do contrato e publicação;
+
+2. Emitir certificação;
+
+3. Em caso de diligência, consulte o Manual do Usuário BEE, item 9.
+
+39
+Referências:
+
+Manual do Usuário BEE, item 9.
+
+Documentos produzidos:
+
+1. Certificado de verificação (carimbo) no registro do contrato.
+
+Acesso a sistema:
+
+Complete - Sistema de Contratos e Convênios - SCC. SOF.
+
+Regra:
+
+1. Certificado de verificação anexado.
+
+Atividade 29. Certificar Despesa (1ª Certificação)
+
+Orientações operacionais:
+
+1. Para despesa no valor de até R$ 17.600,00:
+
+1.1 Certificar Nota de Empenho/Termo de Liquidação no sistema;
+
+1.2 Imprimir, carimbar, digitalizar e anexar Nota de Empenho/Termo de Liquidação.
+
+2. Para despesa no valor acima de R$ 17.600,00 (a partir de R$ 17.600,01):
+
+2.1 Certificar Nota de Empenho/Termo de Liquidação no sistema;
+
+2.2 Imprimir, carimbar, digitalizar e anexar Nota de Empenho/Termo de Liquidação;
+
+2.3 Emitir Parecer/Certificado;
+
+2.4 Encaminhar ao Diretor de Controle da Gestão.
+
+3. Em caso de diligência, consulte o Manual do Usuário BEE, item 9.
+
+Referências:
+
+Manual do Usuário BEE, item 9.
+
+Documentos produzidos:
+
+1. Nota de empenho certificada, se for o caso;
+
+2. Termo de Liquidação Certificado, se for o caso.
+
+Acesso a sistema:
+
+40
+Complete - Sistema Financeiro - SOF - Administração de Sistemas - Controle
+Interno - Cadastrar Certificação
+
+Regra:
+
+Nenhuma
+
+Opção:
+
+Sel: ( )Sim ( ) Não - Nota de Empenho certificada, anexada
+
+Sel: ( )Sim ( ) Não -Termo de Liquidação certificado anexado
+
+Atividade 30. Certificar Despesa (2ª Certificação)
+
+Orientações operacionais:
+
+1. Acatar o Parecer da Gerência de Exame Prévio via carimbo e assinatura da
+Diretoria de Controle da Gestão;
+
+2. Digitalizar e anexar o Parecer devidamente carimbado, assinado e acatado;
+
+3. Para despesa no valor de R$ 17.600,01 até o limite de R$ 200.000,00, a
+solicitação será encaminhada ao órgão demandante;
+
+4. Para despesa no valor acima de R$ 200.000,00, a solicitação será encaminhada
+ao Controlador Geral;
+
+5. Em caso de diligência, consulte o Manual do Usuário BEE, item 9. Referências:
+Manual do Usuário BEE, item 9.
+
+Documentos produzidos:
+
+1. Parecer da Gerência de Exame Prévio devidamente carimbado, assinado e
+acatado.
+
+Acesso a sistema:
+
+Nenhum.
+
+Regra:
+
+Parecer acatado, anexado.
+
+Atividade 31. Certificar Despesa (3ª Certificação)
+
+41
+Orientações operacionais:
+
+1. Para Despesa no valor acima de R$ 200.000,00:
+
+1.1. Certificar Nota de Empenho/Termo de Liquidação da Despesa no sistema;
+
+1.2. Emitir Certificado.
+
+2. Em caso de diligência, consulte o Manual do Usuário BEE, item 9. Referências:
+Manual do Usuário BEE, item 9.
+
+Documentos produzidos:
+
+1. Certificado.
+
+Acesso a sistema:
+
+Complete - Sistema Financeiro - SOF - Administração de Sistemas - Controle
+Interno - Cadastrar Certificação.
+
+Regra:
+
+Certificado anexado
+
+Atividade 32. Emitir OP
+
+Orientações operacionais:
+
+1. Cadastrar a Ordem de Pagamento (OP) no Sistema Orçamentário e Financeiro
+(SOF);
+
+1.1. Informar os mesmos dados contidos no Termo de Liquidação da Despesa, bem
+como, o valor a ser pago e o desconto, caso ocorra;
+
+1.2. Verificar o tipo de OP.
+
+2. Informar OBN NÃO;
+
+2.1. Colher a assinatura do Ordenador de Despesas na OP e anexar;
+
+2.2. Se houver boletos ou similares, anexar juntamente com a OP. Referências:
+Manual da Despesa - POP 16
+
+Documentos produzidos:
+
+1. Ordem de Pagamento.
+
+Acesso a sistema:
+
+42
+Complete - Sistema Orçamentário Financeiro - Execução Financeira - Efetuar
+Pagamento;
+
+Complete - Sistema Orçamentário Financeiro - Ordem Bancária - OP Orçamentaria
+
+Regra:
+
+Ordem de Pagamento, anexada
+
+Atividade 33. Contabilizar
+
+Orientações operacionais:
+
+1. Contabilizar, lançando os dados da OP no SOF;
+
+2. Anexar o comprovante de pagamento com autenticação bancária referente ao
+pagamento originário, visto que não houveram alterações financeiras no banco.
+
+Documentos produzidos:
+
+1. Comprovante de contabilização (Print da tela do SOF);
+
+2. Comprovante de Pagamento.
+
+Acesso a sistema:
+
+Complete - Sistema Financeiro - SOF - Execução Financeira - Contabilizar OP/Guia.
+
+Regra:
+
+Comprovante de pagamento anexado OP contabilizada.
+
+Atividade 34. Analisar Documentação
+
+Orientações operacionais:
+
+1. Analisar o contrato seguindo as orientações constantes da Instrução Normativa
+CGM Nº. 02/2018.
+
+2. Analisar os documentos relacionados aos Bens/Serviços prestados, ao
+pagamento e certificação e a conciliação bancária e contábil.
+
+2. Anexar todas as informações e documentos produzidos neste processo no
+processo principal/ “mãe”.
+
+Documentos produzidos:
+
+43
+Nenhum
+
+Acesso a sistema:
+
+Nenhum
+
+Regra:
+
+Documentos anexados no Processo Principal
+
+44

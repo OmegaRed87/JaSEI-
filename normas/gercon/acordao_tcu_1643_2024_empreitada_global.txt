@@ -1,0 +1,2012 @@
+Fonte: 20_Legislação/Acórdão 1643 de 2024 Plenário (1).pdf
+
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+                                          GRUPO II – CLASSE V – Plenário
+                                          TC 000.591/2024-6
+                                          Natureza(s): Relatório de Auditoria
+                                          Órgãos/Entidades: Ministério das Cidades; Prefeitura Municipal de
+                                          Rio de Janeiro - RJ
+                                          Responsável: Anderson de Andrade Marins (081.835.607-33).
+                                          Interessado: Congresso Nacional (vinculador).
+                                          Representação legal: não há
+
+                                          SUMÁRIO: FISCOBRAS 2024. OBRAS DE CONTENÇÃO DE
+                                          ENCOSTAS NO RIO DE JANEIRO/RJ. MINISTÉRIO DAS
+                                          CIDADES. MUNICÍPIO DO RIO DE JANEIRO/RJ. CAIXA
+                                          ECONÔMICA     FEDERAL.    LENTIDÃO   NAS   AÇÕES
+                                          ADMINISTRATIVAS PARA A RETOMADA DE ETAPAS DO
+                                          TERMO       DE      COMPROMISSO        PACTUADO.
+                                          DESATUALIZAÇÃO DE PROJETOS. INCONSISTÊNCIA NA
+                                          TRANSPARÊNCIA DAS INFORMAÇÕES. IMPROPRIEDADES
+                                          NO   MODELO     CONTRATUAL,     CONCERNENTE     A
+                                          PARTICULARIDADES        DE      CORREÇÃO      DE
+                                          QUANTITATIVOS DOS SERVIÇOS EXECUTADOS NO
+                                          REGIME DE EXECUÇÃO DE EMPREITADA POR PREÇO
+                                          UNITÁRIO. NÃO IDENTIFICAÇÃO DE SOBREPREÇOS
+                                          UNITÁRIOS OU DE QUANTITATIVOS. AUSÊNCIA DE
+                                          PREJUÍZO IDENTIFICADO. CIÊNCIA AOS RESPONSÁVEIS.
+
+                                                      RELATÓRIO
+
+           Trata-se de auditoria de conformidade, no âmbito do Fiscobras 2024, nas “Obras de
+contenção de encostas no Rio de Janeiro/RJ”.
+2.          Transcrevo o relatório elaborado pela Unidade de Auditoria Especializada em
+Infraestrutura Urbana e Hídrica (AudUrbana), que contou com a anuência do respectivo corpo diretivo
+(peças 66 a 68):
+     “I - Apresentação
+     1.    Trata-se de relatório de auditoria de conformidade no âmbito do ciclo de fiscalizações de
+     obras do TCU, Fiscobras/2024, realizada pela Unidade de Auditoria Especializada em
+     Infraestrutura Urbana e Hídrica (AudUrbana) junto ao município do Rio de Janeiro/RJ, no
+     período compreendido entre 23/1/2024 e 10/5/2024, nas ações relacionadas ao Termo de
+     Compromisso 0402.323-04 (Siafi 678854).
+     2.    O referido instrumento de repasse foi celebrado em 21/12/2012 entre o Ministério das
+     Cidades e o supradito município, prevendo a aplicação de recursos federais no montante
+     original de R$ 96.474.400,00 (fonte: Orçamento Geral da União - OGU), sem contrapartida
+     municipal, para a execução de obras de contenção de encostas em setores de risco alto e muito
+     alto nas zonas Central e Tijuca da capital carioca.
+     3.   Atualmente, encontra-se com vigência até 30/6/2024 (Evidência 1), sendo acompanhado
+     pela Caixa Econômica Federal (CEF), mandatária representante da União, e pela Secretaria
+     Nacional de Periferias (SNP), unidade finalística atualmente integrante da estrutura do
+
+                                                                                                                            1
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+Ministério das Cidades (MCid). Na esfera municipal, as ações estão sob a responsabilidade da
+Fundação Instituto de Geotécnica do Município do Rio de Janeiro (Geo-Rio), CNPJ
+68.691.443/0001-00, que atua no feito na qualidade de interveniente executora.
+4.   Salienta-se que o instrumento de transferência foi selecionado, inicialmente, no âmbito do
+Programa de Aceleração do Crescimento (PAC2), Ação 8865 - Apoio à Execução de Projetos e
+Obras de Contenção de Encostas em Áreas Urbanas do Programa 2040 - Gestão de Riscos e de
+Desastres (atual Programa 2218), por intermédio da Portaria 598 do Ministério das Cidades, de
+17/12/2012.
+5.   Seu objeto integra a Política Nacional de Proteção e Defesa Civil (PNPDEC), instituída
+mediante a Lei 12.608/2012, a qual tem como uma de suas principais diretrizes a prioridade das
+ações preventivas relacionadas à minimização de desastres (art. 4º, inciso III).
+I.1. Importância socioeconômica
+6.    As intervenções de engenharia propostas na celebração do termo de compromisso
+compreendem a contenção de áreas com risco de deslizamentos de encostas, incluindo,
+sobretudo, a proteção superficial de taludes, além da execução e da recuperação de redes de
+drenagem, proporcionando melhores condições de segurança e acesso para diversas regiões da
+capital carioca.
+7.    As obras encontram-se distribuídas em sete etapas, correspondendo a 25 frentes de
+intervenção, segundo o plano de trabalho do termo de compromisso e suas reprogramações
+posteriores. Os resultados dos investimentos beneficiam a população residente nesses locais,
+mitigando-se a probabilidade de desastres decorrentes de escorregamentos de solo e rochas,
+principalmente em épocas de elevadas precipitações pluviométricas, uma vez que o relevo em
+que se localizam as obras (maciço da Tijuca) apresenta características desafiadoras do ponto de
+vista geológico e geotécnico.
+8.    As áreas favorecidas são previamente selecionadas com base em mapeamento de risco
+realizado pela municipalidade, por intermédio da Fundação Geo-Rio, aliando os aspectos
+geológicos-geotécnicos e a vulnerabilidade social. O plano de trabalho aprovado estimou,
+originalmente, que 260 unidades habitacionais familiares experimentarão ganhos em segurança
+e acessibilidade, caso alcançada a efetividade da política pública, contribuindo diretamente
+para melhoria na qualidade de vida da população local.
+II. Introdução
+II.1. Deliberação que originou o trabalho
+9.    Em cumprimento ao Acórdão 2.047/2023-TCU-Plenário, de relatoria do Ministro Bruno
+Dantas, e após o sorteio do Ministro Benjamin Zymler como relator do presente processo (peça
+2), realizou-se a auditoria junto ao Ministério das Cidades e à Prefeitura Municipal de Rio de
+Janeiro - RJ, no período compreendido entre 23/1/2024 e 10/5/2024.
+10. As razões que motivaram esta auditoria foram a materialidade do empreendimento e sua
+relevância social no âmbito do atual Programa Orçamentário 2218 - Gestão de Riscos e de
+Desastres.
+11. Diante desse contexto, frisa-se que a atuação desta Corte em relação ao empreendimento
+alinha-se ao que prevê o Planejamento Estratégico do TCU (PET 2023-2028) e à missão do
+Tribunal de fomentar o desenvolvimento da Administração Pública, induzindo a entrega à
+sociedade de melhores produtos e serviços em áreas essenciais. Nessa vertente do controle,
+destacam-se os valores públicos gerados a partir das fiscalizações de conformidade e de
+controle de legalidade, vinculados à efetividade das políticas públicas e à regularidade e
+
+                                                                                                                       2
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+economicidade de atos e contratos.
+II.2. Visão geral do objeto
+12. No Brasil, as ações de gestão de riscos e de resposta a desastres estão organizadas sob a
+forma de um sistema composto por órgãos e entidades da administração pública federal,
+estadual e municipal, e por outras entidades públicas e privadas que atuam na área.
+13. Com a Lei 12.340/2010, houve a criação do Sistema Nacional de Defesa Civil (Sindec),
+com o objetivo de planejar, articular e coordenar as ações de defesa civil em todo o território
+nacional. Essa lei contemplou importantes orientações para a transferência de recursos
+orientados a ações de socorro, assistência às vítimas, restabelecimento de serviços essenciais e
+reconstrução das áreas atingidas por desastres. Fixou, inclusive, diretrizes para a aprovação de
+planos de ações de prevenção, além de responsabilidades correlatas dos entes da federação.
+14. A seguir, na promulgação da Lei 12.608/2012, foi instituída a Política Nacional de
+Proteção e Defesa Civil (PNPDEC), abrangendo as ações de prevenção, mitigação, preparação,
+resposta e recuperação voltadas à proteção e à defesa civil. Ainda, foi criado, em substituição
+ao Sindec, o Sistema Nacional de Proteção e Defesa Civil (Sinpdec), para contribuir no
+processo de planejamento, articulação, coordenação e execução dos programas, projetos e
+ações de proteção e defesa civil.
+15. Em 2012, foi lançado o Plano Nacional de Gestão de Riscos e Respostas a Desastres
+(PNGRD), desenvolvido através de uma colaboração entre ministérios, governos federal,
+estaduais e municipais, e várias instituições de pesquisa, sob a coordenação da Casa Civil.
+Esse plano visa uma resposta organizada e eficaz às situações de desastres, com foco na
+prevenção. Para isso, foram estabelecidos eixos de atuação que incluem o mapeamento de
+áreas de risco, a criação de um sistema de monitoramento e alerta, a realização de obras
+estruturantes e, a médio prazo, o reforço dos órgãos de defesa civil, além da promoção de um
+planejamento urbano que previna ocupação de áreas de risco.
+16. Por sua vez, a Lei 12.983/2014 consignou novas disposições sobre a transferência
+obrigatória de recursos financeiros para as ações de prevenção, de resposta e de recuperação
+em áreas atingidas por desastres, dispondo sobre a constituição do Fundo Nacional para
+Calamidades Públicas, Proteção e Defesa Civil (Funcap). A lei também contemplou aspectos do
+controle social a ser exercido sobre as destinações dos recursos ao fundo, mediante conselhos
+vinculados aos entes beneficiados, com garantia da participação da sociedade civil.
+17. A Lei de Responsabilidade Fiscal (LRF) - Lei Complementar 101/2000, por sua vez, define
+as transferências voluntárias, em seu art. 25, como a entrega de recursos correntes e de capital
+a outro ente da Federação, a título de cooperação, auxílio ou assistência financeira, que não
+decorra de determinação constitucional, legal ou os destinados ao Sistema Único de Saúde
+(SUS).
+18. Atinente à temática, cita-se como exemplo o contrato de repasse, que é um instrumento de
+interesse recíproco, mediante o qual a transferência dos recursos financeiros se processa por
+intermédio de instituição financeira oficial federal, a qual atua como mandatária da União, em
+conformidade com o Decreto 11.531/2023 e com a Portaria Conjunta MGI/MF/CGU 33/2023.
+Entretanto, a inclusão do objeto no Programa de Aceleração do Crescimento (PAC) torna a
+transferência dos recursos obrigatória para a União, com manutenção da CEF como
+mandatária, de forma similar às transferências voluntárias (Evidência 2, p. 1).
+Termo de Compromisso 0402.323-04/2012 (Siafi 678854)
+19. O Termo de Compromisso 0402323-04 (Siafi 678854) foi celebrado em 21/12/2012 entre o
+Ministério das Cidades e o município do Rio de Janeiro/RJ, envolvendo recursos federais no
+                                                                                                                       3
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+           TRIBUNAL DE CONTAS DA UNIÃO                                                                    TC 000.591/2024-6
+
+montante original de R$ 96.474.400,00 (fonte OGU) (Evidência 2, p. 2), sem contrapartida
+municipal, no âmbito do programa PAC2 contenção de encostas. Do exposto, no contexto da
+presente fiscalização, o volume de recursos fiscalizados (VRF) é de R$ 80.297.769,82 (valor
+atual, após Termo Aditivo de Supressão) em recursos exclusivamente federais, conforme Tabela
+1. Atualmente, o instrumento de repasse encontra-se com vigência até 30/6/2024, sob valor total
+previsto atualizado de R$ 80.297.769,82 (evidência 35).
+
+                                 Tabela 1 - Volume de Recursos Fiscalizados
+                                                                                                       Valor Atual
+               Termo de Compromisso
+   Siafi                                                            Objeto                          Pactuado (Recursos
+                (Contrato de Repasse)
+                                                                                                        da União)
+                                                   Execução de obras de contenção de
+ 678854          CR.NR.0402323-04                 encostas em 32 setores de alto risco -                R$ 80.297.769,82
+                                                            Centro e Tijuca
+20. A transferência de recursos ao município do Rio de Janeiro, analisada na presente
+fiscalização, foi contemplada em Programa de Trabalho (PT) vinculado ao Programa
+Governamental 2040, de promoção da prevenção de desastres, a saber: PT
+15.451.2040.8865.0001 - Apoio à execução de projetos e obras de contenção de encostas em
+áreas urbanas (contenção de encostas) - nacional.
+21. De acordo com informações coletadas no Sistema Integrado de Administração Financeira
+(Siafi), até 9/4/2024, os empenhos para o termo de compromisso totalizaram R$ 52.498.309,74.
+Desse montante, R$ 36.966.994,56 já foram repassados para a conta corrente da transferência
+voluntária, com pagamentos que somam R$ 29.573.152,48 (desbloqueios Caixa) - vide o papel
+de trabalho referente à análise da questão 6 da auditoria (evidência 53).
+22. Com base nesses números, observa-se lastro financeiro de R$ 7.393.842,08 à disposição
+do convenente na conta corrente e um saldo de empenho de R$ 15.531.315,18 para a efetivação
+de novas transferências por parte da União (situação em abril/2024).
+
+           Tabela 2 - Situação orçamentária-financeira Termo de Compromisso 0402323-04
+                                                                                                               Saldo
+    Empenhado                 Liquidado1                 Pago/Em                Saldo de Empenho
+                                                                                                             Financeiro
+       (A)                       (B)                  desbloqueio (C)                 (A-B)
+                                                                                                               (B-C)
+                                                                                                                 R$
+ R$ 52.498.309,74         R$ 36.966.994,56           R$ 29.573.152,48            R$ 15.531.315,18
+                                                                                                            7.393.842,08
+1 - Repassado para a conta corrente da Caixa.
+Fonte: Siafi. Consulta em 8/4/2024.
+
+23. Em relação às intervenções, constata-se que o empreendimento foi originalmente dividido
+em 7 etapas e 31 metas, das quais 6 foram suprimidas. A Tabela 3 apresenta a atual situação
+das obras do termo de compromisso, bem como os contratos firmados e valores executados em
+cada etapa.
+                  Tabela 3 - Situação das etapas do Termo de Compromisso
+                                                                                                                Valor
+   Etapa         Metas Celebradas                  Contrato              Situação da execução física          executado
+                                                                                                                 (R$)
+                                           Nº 28/2014 - Empresa:
+                                              SEEL SERVICOS
+                (G12): Rio Comprido                                       - Metas Bispo e Pantanal
+                                               ESPECIAIS DE                                                  5.466.503,98
+      1         2 - Bispo, Pantanal e                                            suprimidas
+                                           ENGENHARIA LTDA -
+                       Sumaré                                             - Meta Sumaré concluída
+                                                  CNPJ:
+                                            072.030.927/0001-85
+
+                                                                                                                            4
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+           TRIBUNAL DE CONTAS DA UNIÃO                                                                    TC 000.591/2024-6
+
+                                             Nº 30/2014 - Empresa:
+                  (G4): Rio Comprido
+                                                   ESPECTRO                   - Metas Bananal e Vila
+                   3 - Bananal, Vila                                                                        4.312.090,71
+       2                                     ENGENHARIA LTDA -               Alexandrina suprimidas
+                     Alexandrina e
+                                                     CNPJ:                  - Meta Catumbi concluída
+                        Catumbi
+                                              032.126.377/0001-88
+                 (G13): Rio Comprido         Nº 31/2018 - Empresa:
+                                                                            - Metas Matinha, Paula
+                  1 - Matinha, Paula               ENGREST –
+                                                                            Ramos, Fogueteiro, Sta.
+                  Ramos, Fogueteiro,           ENGENHARIA DE
+                                                                          Alexandrina, Escondidinho,
+       3           Sta. Alexandrina,            RECUPERAÇÃO                                                       -
+                                                                            Prazeres, Clara Nunes e
+                     Escondidinho,           ESTRUTURAL LTDA. -
+                                                                          Rato sob execução física não
+                    Prazeres, Clara                  CNPJ:
+                                                                                    iniciada
+                     Nunes e Rato              68.691.443/0001-00
+                 (G16): Santa Teresa -
+                                             Nº 40/2014 - Empresa:
+                  Coroado, Ocidental                                       - Metas Coroado, Ocidental
+                                             ASM CONSTRUÇÕES
+                    Fallet, Fazenda                                        Fallet, Fazenda Catete, Vila
+                                                 LTDA - CNPJ:
+       4           Catete, Vila Elza,                                      Elza, Vila Pereira da Silva,     13.188.175,26
+                                             039.121.678/0001-68
+                 Vila Pereira da Silva,                                     Morro dos Cabritos, Júlio
+                  Morro dos Cabritos,                                            Otoni concluídas
+                      Júlio Otoni
+                                      Nº 33/2014 - Empresa:
+                                     SOPE SOCIEDADE DE
+                 (G8): Andaraí -                                  - Meta Arrelia suprimida
+                                       OBRAS E PROJETOS
+      5        Morro do Andaraí,                                - Metas Morro do Andaraí e     4.668.542,17
+                                        DE ENGENHARIA
+                Arrelia e Jamelão                                    Jamelão concluídas
+                                          LTDA - CNPJ:
+                                       042.418.533/0001-38
+                                      Nº 36/2014 - Empresa:
+                  (G9): Tijuca -           SOLOTESTE                 - Metas Liberdade e
+      6             Liberdade,        ENGENHARIA LTDA -            Chacrinha suprimidas.       1.937.840,36
+               Chacrinha e Coréia             CNPJ:               - Meta Coréia concluída.
+                                       033.456.492/0001-83
+                                       Nº 2/2019 - Empresa:
+                (G18): Tuiuti, Vila                            - Meta Mangueira suprimida
+                                              CTESA
+                 Miséria, Parque                                - Metas Tuiuti, Vila Miséria
+      7                              CONSTRUÇÕES LTDA.                                               -
+                   Candelária e                                   e Parque Candelária sob
+                                             - CNPJ:
+                    Mangueira                                   execução física não iniciada
+                                        68.703.701/0001-20
+Fonte: Dados de Instrumento Contratual e Execução (12/4/2024) do Sistema Iplan/Rio (Evidência 21)
+24. Na execução do objeto, a intermediária da União é a empresa pública federal Caixa
+Econômica Federal (CEF) (Evidência 2, p. 1), com uma série de obrigações, a saber (Evidência
+2, p. 1-2): acompanhar a execução do empreendimento; transferir os recursos financeiros;
+analisar as solicitações de reformulações; publicar no Diário Oficial da União (DOU) o extrato
+do objeto e suas alterações; e receber e analisar as prestações de contas da parte
+compromissária (Município do Rio de Janeiro).
+25. Por outro giro, a avença dispõe de obrigações para a parte tomadora dos recursos
+(compromissária), dentre as quais se depreendem (Evidência 2, p. 2): compatibilizar o objeto
+com as normas ambientais; consignar no seu orçamento atividades decorrentes do Termo de
+Compromisso; manter, na CEF, conta bancária vinculada ao Termo de Compromisso; e tomar
+outras providências necessárias à boa execução do objeto.
+26. Registre-se que as Etapas 3 e 7 tiveram Autorizações de Início de Obras (AIO) emitidas
+em 3/11/2023, conforme a Portaria 863/2023, SNP/MCID, art. 1º (Evidência 1), com
+investimentos previstos de R$ 10.883.938,54 para a etapa 3 e de R$ 10.958.191,48 para a etapa
+7, totalizando R$ 21.842.130,02. Até a conclusão desta auditoria não ocorreu desbloqueio
+financeiro no âmbito das referidas etapas, apesar das respectivas contratações firmadas junto
+às empresas executoras, celebradas em 2018 e 2019.
+27.     A partir dos dados coletados na presente auditoria, constata-se que, em termos
+
+                                                                                                                            5
+
+      Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+           TRIBUNAL DE CONTAS DA UNIÃO                                                                    TC 000.591/2024-6
+
+financeiros, o termo de compromisso acumula execução de 36,83% (valor executado - tabela 3:
+R$ 29.573.152,48; VRF - tabela 1: R$ 80.297.769,82). Uma das causas para o reduzido avanço
+das obras, desde a assinatura do instrumento, encontra-se associada à demora no repasse de
+recursos por parte do compromitente (União), o qual condiciona a emissão de AIO à
+disponibilidade orçamentária e financeira. Nesse sentido, nota-se que contingenciamentos do
+OGU impactaram negativamente o investimento público, ainda que vinculado a ações de
+prevenção de desastres.
+28. Na última auditoria realizada por esta Corte no objeto de transferência (TC
+037.784/2019-6), constatou-se que apenas 22,14% da execução física havia sido concluída
+(setembro de 2020), percentual correspondente à execução parcial das obras das etapas 1, 2, 4,
+5 e 6. Os atrasos identificados nessa época foram decorrentes, sobretudo: do insucesso das
+ações de remoção de moradias e reassentamento de famílias; da necessidade de readequação
+dos projetos, com atraso nas SPAs de reprogramação; e da ocupação desregrada nas áreas das
+intervenções e insegurança nas comunidades.
+29. Atualmente, com a sinalização do Governo Federal da retomada dos repasses para o
+projeto, a Geo-Rio deflagou um novo Plano de Ação, datado de 13/3/2024, para a atualização
+dos projetos e orçamentos das Etapas 3, 6 e 7 (Tabela 4).
+
+Tabela 4 - Plano de Ação atual da Geo-Rio para retomar as intervenções pendentes (Etapas 3, 6
+                                            e 7)
+                                                        Entrega final de projetos, relatório              Publicação
+ Etapa                        Meta
+                                                        geológico/geotécnico e orçamento                   do edital
+                  Morro do Escondidinho                             25/8/2024                             10/12/2024
+                   Morro dos Prazeres                               25/8/2024                             10/12/2024
+                         Matinha                                     5/7/2024                             20/10/2024
+      3          Comunidade Clara Nunes                              8/9/2024                             24/12/2024
+                      Paula Ramos                                   22/9/2024                              7/1/2025
+                    Santa Alexandrina                               22/9/2024                              7/1/2025
+                  Unidos de Santa Tereza
+                                                                       10/11/2024                          25/2/2025
+                      (Fogueteiro)
+                   Morro da Liberdade                                   28/3/2024                          13/7/2024
+      6
+                   Morro do Chacrinha                                   28/3/2024                          13/7/2024
+                       Vila Miséria                                    13/10/2024                          28/1/2025
+      7            Parque Candelária                                   13/10/2024                          28/1/2025
+                                                                                                                11/2/2
+                                 Tuiuti                                    27/10/2024
+                                                                                                                 025
+Fonte: Plano de Ação - Geo-Rio (13/3/2024) (evidência 6)
+
+30. Até a data de término da auditoria, não houve a conclusão da atualização dos projetos das
+Etapas 3 e 7 pela Geo-Rio, salvo os da mencionada etapa 6 (etapas remanescentes: Chacrinha e
+Liberdade), os quais foram remetidos em 5/4/2024 (evidência 31), sob versão atualizada, para
+nova análise da CEF, após o saneamento de correções anteriormente solicitadas pela
+mandatária.
+31. No âmbito do termo de compromisso, serão ainda propostas junto à concedente a inclusão
+de novas etapas, 8 (metas Pavão-Pavãozinho e Cantagalo) e 9 (Salgueiro), cujas intervenções
+serão objeto de tratativas junto à concedente, em prol de viabilizar a utilização da totalidade
+dos recursos previstos.
+32.       Ante o exposto, considerando o estágio em que se encontram as ações no âmbito do
+                                                                                                                         6
+
+      Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+instrumento de transferência, definiu-se como objeto deste trabalho o exame de atos e
+documentos relativos a projetos, orçamentos, licitações e contratações de obras civis do
+empreendimento, com destaque para: a análise das ações de retomada das Etapas 3, 6 e 7; a
+análise do modelo licitatório adotado pela Geo-Rio, a partir da Concorrência Pública 3/2018 e
+do decorrente Contrato 2/2019 (Etapa 7); e a análise da compatibilidade dos preços dos
+serviços definidos em orçamentos de obras aos respectivos valores de mercado (Etapas 6 e 7).
+Além disso, aplicaram-se procedimentos de auditoria com vistas a avaliar a transparência e a
+suficiência orçamentária e financeira do objeto.
+II.3. Objetivo e questões de auditoria
+33. A presente auditoria teve por objetivo fiscalizar os atos e contratos alusivos às obras de
+contenção de encostas no município do Rio de Janeiro/RJ decorrentes do Contrato de Repasse
+0402323-04.
+34. A partir do objetivo do trabalho e a fim de avaliar em que medida os recursos estão sendo
+aplicados de acordo com a legislação pertinente, formularam-se as questões adiante indicadas:
+Questão 1: Os preços dos serviços definidos no orçamento da obra são compatíveis com os
+valores de mercado?
+Questão 2: Há indício que apontem falhas quanto à correta execução do objeto, à justa
+remuneração pela contraprestação dos serviços e à continuidade das obras?
+Questão 3: Os procedimentos de seleção adotados para a contratação do objeto favorecem a
+competitividade e a seleção da melhor proposta para a Administração?
+Questão 4: Há entraves injustificados à execução física das obras?
+Questão 5: A disponibilidade de recursos orçamentários e financeiros para a execução dos
+serviços remanescentes é adequada?
+Questão 6: A transparência do Termo de Compromisso permite a correta compreensão do
+investimento realizado pela União?
+II.4. Metodologia utilizada
+35. Os trabalhos foram realizados em conformidade com as Normas de Auditoria do Tribunal
+de Contas da União (Portaria-TCU 280/2010, alterada pela Portaria-TCU/2011), e com
+observância aos Padrões de Auditoria de Conformidade estabelecidos pelo TCU (Portaria-
+Segecex 26/2009).
+36. Durante a fase de planejamento dos trabalhos, buscaram-se dados e informações a
+respeito do termo de compromisso junto às unidades jurisdicionadas responsáveis pelo
+empreendimento, a saber: Prefeitura do Município do Rio de Janeiro/RJ, Fundação Instituto de
+Geotécnica do Município do Rio de Janeiro - Geo-Rio, Secretaria Nacional de Territórios
+Periféricos do Ministério das Cidades e Caixa Econômica Federal.
+37. Do exposto, foi disponibilizado à equipe o acesso ao processo administrativo constante do
+Sistema Eletrônico de Informações (SEI) 80000.028025/2013-30 do Ministério das Cidades,
+bem como a editais, memórias de cálculo, especificações técnicas, projetos, orçamentos e
+documentos afins, relacionados aos certames indicados na Tabela 3 supra.
+38. Na etapa de planejamento, foram então analisados os documentos e as informações
+obtidas previamente junto às unidades jurisdicionadas, que possibilitaram a construção da
+“Visão Geral do Objeto”, a definição dos objetivos do trabalho e a elaboração da matriz de
+planejamento, definindo-se as questões acima apresentadas.
+                                                                                                                       7
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+         TRIBUNAL DE CONTAS DA UNIÃO                                                                    TC 000.591/2024-6
+
+39. Com o conhecimento das etapas do empreendimento e das respectivas fases de execução,
+definiu-se como objetivo principal da ação de controle “Avaliar a atuação dos atores
+responsáveis pelas ações de prevenção a desastres no município do Rio de Janeiro, com vistas a
+identificar desconformidades na atuação desses entes que possam prejudicar ou reduzir o
+alcance dos objetivos da PNPDC”.
+40. A título de objetivo secundário, estabeleceu-se avaliar se os mecanismos de transparência
+do instrumento de transferência permitem a efetiva disponibilização de informações ao público
+em geral, em consonância com um dos “objetivos chaves” (Objective and Key Results - OKR)
+estabelecidos pelo TCU para a sua atuação (PET 2023-2028).
+41. Na fase de execução, requisitaram-se documentos complementares para aplicação dos
+procedimentos de auditoria elencados na matriz de planejamento, bem como realizou-se visita a
+diversos locais das intervenções no município do Rio de Janeiro/RJ, no período de 1 a 5/4/2024.
+Na capital carioca, a equipe de auditoria reuniu-se com a fundação municipal à frente das
+ações (Geo-Rio) e com a Gerência Executiva de Governo da Caixa Econômica Federal
+(Gigov/Caixa).
+42. Os ofícios de requisição foram encaminhados via correio eletrônico, com efetivo
+atendimento por parte dos órgãos destinatários (Geo-Rio, Gigov/Caixa, SNP/MCid e Prefeitura
+do Rio de Janeiro/RJ). Tanto a Caixa como a Geo-Rio disponibilizaram documentos por
+intermédio de tecnologia de compartilhamento de dados, acessada pela equipe de auditoria para
+obtenção dos documentos.
+43. As questões de auditoria foram registradas em papéis de trabalho e as evidências foram
+colacionadas aos autos das análises empreendidas, merecendo destaque os seguintes pontos de
+análise:
+II.4.1. Regularidade dos preços e quantitativos previstos para obras licitadas
+44. No que concerne à orçamentação e aos preços contratados pela Geo-Rio, procedeu-se à
+comparação com os sistemas de referência oficiais - principalmente Sicro e Sinapi -, com a
+utilização de curva ABC (análise com base no princípio de Pareto) para a segregação dos
+principais serviços das planilhas (com atenção também direcionada às cotações e composições
+diferenciadas). Além disso, verificaram-se os quantitativos previstos.
+45. Importante consignar que foram avaliados os orçamentos dos Contratos nº 36/2014
+(Etapa 6 - Evidências 36, 37 e 40) e nº 2/2019 (Etapa 7 - Evidências 38, 39 e 47), tanto pela
+materialidade financeira, quanto por serem relativamente mais recentes, comparados às demais
+intervenções projetadas. A Tabela 5 exibe o resultado da verificação:
+
+Tabela 5 - Análise da regularidade de preços e quantitativos: Contratos nº 36/2014 e nº 2/2019
+                    Valor Total                 Valor Analisado                                    Valor Paradigma
+   Objeto                                                                  %
+                       (R$)                           (R$)                                               (R$)
+   Contr      4.844.601,37 (Evidência                3.908.139,92 80,67 (Evidência                       5.010.601,38
+   ato                       36, p. 1)           (Evidência 37, p. 37, p. 3)                       (Evidência 38, p. 4)
+   36/20                                                        3)
+   14
+   Contra     8.146.661,04 (Evidência                6.602.054,11 81,04 (Evidência                      10.958.190,48
+   to                      39, p. 520)           (Evidência 47, p. 47, p. 3)                       (Evidência 39, p. 1)
+   2/2019                                                       3)
+Fonte: Evidências 36, 37, 38, 39 e 47
+
+46. Na conferência, utilizou-se o Método de Limitação dos Preços Unitários (MLPU),
+compatibilizando custos unitários dos serviços presentes na planilha orçamentária, a fim de que
+                                                                                              8
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+fossem verificados eventuais sobrepreços, nos termos referendados pelo Acórdão 2.319/2009-
+TCU-Plenário (Ministro-Relator Augusto Sherman). As datas base dos dois orçamentos
+contratados, Etapas 6 e 7, são, respectivamente, 1/2014 (Evidência 48, p. 1) e 2/2017 (Evidência
+39, p. 13), com percentual de BDI (bonificação e despesas indiretas) correspondente a 18%
+(Evidências 39, p. 9; e 40, p. 1) para ambos os contratos, os quais se mostraram alinhados às
+diretrizes do Acórdão 2.622/2013-TCU-Plenário (Ministro-Relator Marcos Bemquerer).
+47. Quanto aos quantitativos de serviços, analisou-se, com o auxílio das memórias de cálculos
+fornecidas pela unidade jurisdicionada, se as premissas adotadas para a definição dos valores
+encontravam-se aderentes às informações dos projetos. Os itens analisados também foram
+selecionados a partir de curva ABC, concluindo-se que as quantidades dos serviços analisados
+se encontram em consonância com os projetos de engenharia.
+48. Assim, não se observou, diante das documentações disponíveis e análises realizadas,
+eventuais indícios de falhas relevantes, para os objetivos da fiscalização, no que tange à
+regularidade dos preços e quantitativos previstos para as obras contratadas, nos termos da
+Portaria-TCU 185/2020, que alterou o Anexo da Portaria-TCU 280/2010, a qual dispõe sobre
+as Normas de Auditoria do Tribunal de Contas da União (NAT).
+II.4.2. Eventuais indícios de falhas quanto à correta execução do objeto, à justa remuneração
+pela contraprestação dos serviços e à continuidade das obras
+49. No presente objeto, a mandatária da União é a responsável pelo repasse dos recursos ao
+ente municipal. Ela realiza o desbloqueio dos recursos, na medida em que acompanha e aprova
+a execução das etapas previstas no termo de compromisso. Assim, quanto aos recursos da
+União, a modalidade de acompanhamento instituída pelo Contrato de prestação de serviços nº
+44/2007 (Evidência 42) mitiga a possibilidade de ocorrência dessa modalidade de
+superfaturamento, uma vez que ele estabelece diversas tarefas (p. 2-3) para a contratada, com o
+fito de fiscalizar os objetos contratados, inclusive este, objeto da presente auditoria.
+
+50. No que tange à continuidade das obras, cotejando-se os valores constantes da Tabela 2 do
+presente relatório, em especial, os valores dos saldos financeiro disponível em conta (R$
+7.393.842,08) e de empenho (R$ 15.531.315,18), consultados em 8/4/2024, pode-se afirmar que
+há disponibilidade financeira para a continuidade do objeto, visto que o remanescente da Etapa
+6 (Morros da Liberdade e da Chacrinha), que é a frente do empreendimento mais próxima de
+execução, possui um valor estimado pela Administração Pública em R$ 1.811.055,69 (datas
+base: outubro/2023 para o Sicro; e dezembro/2023 para o Sinapi e SCO). Ou seja, não se
+evidencia, para a continuidade do objeto, ausência de orçamento. Além disso, conforme o último
+Plano de Ação apresentado pela Fundação Geo-Rio (Evidência 6), não há indícios que impeçam
+o prosseguimento das obras.
+
+51. Em relação à deterioração das obras, a jurisprudência da Corte de Contas da União
+aborda a questão em vários contextos, principalmente em relação à gestão de recursos públicos
+e à responsabilidade dos gestores em evitar que ocorra a degradação. Do exposto, na visita
+realizada pela equipe de fiscalização (abril de 2024), não foram observadas manifestações
+patológicas nas obras que pudessem indicar deteriorações precoces. As inspeções foram
+realizadas em comunidades integrantes da Etapa 4, a saber: Fazenda Catete; Coroado e Júlio
+Otoni. As fotos registradas seguem exibidas no Apêndice C do presente relatório. Atinente à
+temática, as ferramentas de imagem Google Maps/Google Earth®, não possuem qualidade
+suficiente que possam afirmar a situação das obras realizadas.
+52. Ademais, em conversa com técnicos da Fundação Geo-Rio e da CEF, não foi informada a
+necessidade de intervenção precoce para a garantia das obras construídas. Diante disso, em
+                                                                                                                       9
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+vista da complexidade das obras do empreendimento, inclusive em relação à dificuldade de
+realização das vistorias discriminadas na Etapa 4, exemplificadas na Evidência 41, e de acordo
+com o art. 22, § 1º, do Decreto-Lei 4.657/1942 - Lei de Introdução às normas do Direito
+Brasileiro (Lindb) -, não se verificaram eventuais indícios de falhas relevantes para os objetivos
+da fiscalização, e que, tampouco, mereçam ser relatados, nos termos da Portaria-TCU
+185/2020, quanto à correta execução do objeto, à justa remuneração pela contraprestação dos
+serviços e à continuidade das obras. Portanto, diante da documentação apresentada e das
+condições de contorno do empreendimento, não houve consignação de achado para o
+procedimento.
+II.4.3. Possíveis cláusulas restritivas no modelo de licitatório da interveniente executora
+53. Examinaram-se os atos administrativos relacionados à Concorrência Pública 03/2018 -
+Geo-Rio, alusiva à etapa 7 do termo de compromisso auditado (Evidência 39). Nessa linha,
+destacam-se a coerência e objetividade dos critérios estabelecidos para as fases de habilitação e
+julgamento, especialmente quanto: à qualificação técnica, aos requisitos de aceitabilidade dos
+preços unitário e global, aos recursos e respectivos julgamentos e ao ambiente concorrencial.
+54. O edital licitatório analisado possui bom nível de detalhamento e encontra-se em
+conformidade com os requisitos legais, exceto quanto: a) à não realização de análise
+comparativa prévia para evidenciar as vantagens e desvantagens dos regimes de licitação
+possíveis de serem praticados, com ausência de motivação para o emprego da empreitada por
+preços unitários adotada (EPU) (Evidência 39 - página 99); b) à disponibilização de
+informações incompletas e/ou desatualizadas aos licitantes, dado o fornecimento de projetos
+básicos/executivos defasados por ocasião da referida licitação - corroborado pelo relato,
+exarado pelo TCM-RJ, de que tal prática é recorrente (Evidência 39 - páginas 212 a 220); e c) à
+previsão de aditivos contratuais em desacordo com a legislação vigente (Evidência 39 - página
+525).
+55. Houve, portanto, contrariedade à legislação aplicada à espécie à época, respectivamente:
+a) às Leis 12.642/2011 (art. 8º, § 2º) e 9.784/1999 (art. 2º, caput, e art. 50, §1º); b) à Lei 8.666
+(art. 6º, inc. IX); e c) à Lei 8.666/1993 (art. 65º, § 1º). Ainda, caso tais impropriedades venham
+a ser repetidas nas contratações futuras das etapas 3, 6 (remanescente) e 7, previstas para
+2024/2025, contrariarão: a) as Leis 14.133/2021 (art. 18º, incisos III, VII e X; art. 18º, § 1º,
+inciso XIII, e § 2º) e 9.784/1999 (art. 2º, caput, e art. 50, §1º); b) a Lei 14.133/2021 (art. 6º, inc.
+XXV) e c) a Lei 14.133/2021 (art. 125º). Por constituir achado de auditoria, a matéria é tratada
+em maiores detalhes no tópico III.2.
+56. Registra-se ainda que o referido certame licitatório teve republicação do edital devido a
+alteração significativa dos quantitativos dos serviços orçados, após apontamentos realizados
+pelo TCM-RJ (Processo 40/003461/2018), concernentes à mensuração da intervenção de
+aplicação de tela chumbada na comunidade da meta Miséria (Evidência 39 - páginas 212 a
+220).
+II.4.4. Riscos de entraves injustificados que possam comprometer a execução física das obras
+57. A abordagem dessa questão vem da experiência adquirida pela Unidade de Auditoria em
+ações de controle em objetos semelhantes, oportunidades em que foram identificadas situações
+capazes de prejudicar o andamento regular das obras de prevenção a desastres e a efetividade
+da política pública.
+58. De antemão, pontua-se que não há, por parte da Geo-Rio e da CEF, previsão de remoção
+de residências nas áreas de risco que receberão as obras de contenção remanescentes do termo
+de compromisso - vide os Ofícios Nº GEO-OFI-2024/00286 (27/2/2024) (Evidência 45 - pág. 11)
+e 077/2024/GIGOVRJ (16/2/2024) (Evidência 46 - item 5/e).
+                                                                                                                      10
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+59. Em outro giro, constatou-se atraso quanto à emissão das AIOs para as etapas 3 e 7, a
+cargo do Ministério das Cidades, o que deu causa ao atraso do início das obras
+correspondentes - desde a solicitação de emissão das AIOs correspondentes pela CEF ao então
+Ministério do Desenvolvimento Regional (MDR) em 6/5/2021 (Evidências 32 e 33), até a
+aprovação das autorizações em tela, ocorrida em 3/11/2023. Inclusive, documentos constantes
+do supracitado processo SEI 80000.028025/2013-30 ilustram que, apesar das reiteradas
+solicitações de autorização para o início das referidas obras, tecidas pela CEF, a União se
+manteve praticamente inerte no atendimento das demandas, descumprindo as obrigações
+assumidas quando da celebração do instrumento de repasse. A seção III.1 do presente relatório,
+que trata dos achados da auditoria, apresenta detalhamentos complementares a esse respeito.
+60. Ademais, os projetos e orçamentos das etapas 3 e 7 seguem desatualizados e em revisão, a
+cargo da Geo-Rio, enquanto os da etapa 6, atualizados pela Fundação, dependem de análise e
+subsequente aprovação pela CEF - considerado o recebimento pela mandatária em 8/4/2023
+(Evidência 44 - pág. 77). Ainda, haja vista a recorrente dificuldade da Geo-Rio em atender aos
+seus Planos de Ação firmados em 15/6, 20/7 e 28/12/2023 (Evidências 3, 4 e 5), anteriores ao
+mais recente, exarado em 15/3/2024 (Evidência 6), conclui-se que sua sistemática de
+planejamento é ineficaz. Tal constatação coaduna, inclusive, com: a supracitada pendência de
+atualização dos projetos/orçamentos das etapas 3 e 7, remanescente desde a aprovação das
+respectivas AIOs, em 3/11/2023 (Evidência 1), mesmo já havendo a autorização para a
+retomada dos serviços e a respectiva disponibilidade de recursos orçamentários e financeiros; e
+a demora quanto aos últimos ciclos decorridos para as atualizações dos projetos e orçamentos
+da etapa 6 - de 3/2/2023 a 27/6/2023 e de 13/9/2023 a 5/4/2024 (Evidências 19 e 44). Destarte,
+o supradito atraso das revisões dos projetos posterga a realização dos procedimentos
+licitatórios remanescentes. Por constituir achado de auditoria, a matéria é tratada em maiores
+detalhes no tópico III.1.
+II.4.5. Execução orçamentária do termo de compromisso
+61. Por um lado, o saldo de empenho do termo de compromisso, na monta de R$
+15.531.315,18 (Tabela 2), garante o fluxo orçamentário total necessário à previsão de
+desembolso de recursos no exercício de 2024, calculada em R$ 953.822,70 (Etapa 6) -
+considerando-se na análise, entretanto, apenas o conjunto de etapas já formalmente estipuladas
+no Termo de Compromisso 0402.323-04. Não há, inclusive, ausência, insuficiência ou previsão
+ilimitada de dotação orçamentária.
+62. Destaca-se ainda que, em 2025, poderá haver a necessidade de novos empenhos, uma vez
+que, segundo o último Plano de Ação da Geo-Rio, de 13/3/2024 (Evidência 6), tal exercício
+contemplará a continuação das Etapas 6 (previstas para contratação e início de execução em
+2024) e o início das Etapas 3 e 7 (previstas para contratação e início de execução em 2025).
+Além de atividades concernentes à execução das etapas 8 e 9, ainda não formalmente incluídas
+no termo de compromisso.
+63. Contudo, como há um conjunto de ações de revisão de projetos e orçamentos em
+andamento para as etapas 3, 6, 7, 8 e 9, não é possível prever de antemão a necessidade
+orçamentária adicional para o exercício de 2025.
+64. Por outro lado, o saldo financeiro do termo de compromisso é de R$ 7.393.842,08
+(Tabela 2), referente ao total transferido do MCid à conta corrente do empreendimento. Do
+exposto, verificou-se que o referido saldo financeiro, por si só, não garante o fluxo financeiro
+necessário para o total de pagamento dos contratos a serem firmados para as etapas 3, 6 e 7,
+previstos no valor limite de R$ 23.653.185,71 - tendo-se considerado, neste cálculo, os valores
+constantes das AIOs aprovadas para as Etapas 3 e 7 e a versão mais recente disponível do
+projeto da Etapa 6, remetida da Geo-Rio à CEF.
+                                                                                              11
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+65. Dados os valores apresentados nesta seção II.4.5, então sendo o referido saldo financeiro
+passível de ser utilizado nos novos contratos (etapas 3, 6 e 7), estes precisarão de mais recursos,
+no montante correspondente a R$ 16.259.343,63 (R$ 23. 653.185,71 - R$ 7.393.842,08).
+Havendo um saldo de empenho de R$ 15.531.315,18, então o déficit atual total é estimado no
+valor de R$ 728.028,45 (R$ 16.259.343,63 - R$ 15.531.315,18), com a necessidade da União em
+emitir novo(s) empenho(s) cobrindo este valor em 2025/2026.
+II.4.6. Transparência da transferência voluntária
+66. A presente auditoria também avaliou a transparência da transferência voluntária, para
+certificar se os registros constantes nos canais de comunicação do Painel da Carteira de
+Investimentos do Ministério das Cidades e dos Portais de Transparência do Governo Federal e
+da Caixa Econômica Federal refletem com fidedignidade as informações da atuação do Poder
+Executivo.
+67. Em todos, observaram-se informações desatualizadas acerca do Termo de Compromisso
+0402323-04/2012, com prejuízo ao conhecimento da real extensão da atuação governamental
+correspondente, dado o não atendimento da publicidade da transferência e do princípio da
+atualidade das informações, previsto no art. 11 do Decreto 11.529/2023. Por constituir achado
+de auditoria, a matéria é tratada em maiores detalhes no tópico III.3.
+II.5. Limitações inerentes à auditoria
+68. Paralelamente à ocupação desregrada das comunidades que ainda não tiveram seus
+objetivos de redução de risco atingidos, tem-se o problema das áreas conflagradas, onde se
+observa o domínio de facções de milícias e de tráfico de drogas. Inclusive, em documentos
+constantes do supracitado SEI 80000.028025/2013-30 há diversos relatos emitidos pela CEF,
+atinentes à sua dificuldade em realizar vistorias técnicas em algumas das obras do termo de
+compromisso, dada a situação ora exposta.
+69. A equipe de auditoria realizou atividades presenciais no município do Rio de Janeiro/RJ,
+entre 1/4 e 5/4, acompanhada por representantes da Geo-Rio e de CEF. Na ocasião,
+inspecionou in loco as intervenções realizadas, referentes ao implemento de contenções de
+encostas e dispositivos de drenagem superficial nas metas Coroado, Fazenda Catete e Júlio
+Otoni, todas referentes à Etapa 4. Do exposto, haja vista o tempo exíguo disponível para as
+visitações, dadas as 25 metas vigentes do termo de compromisso, bem como o risco à segurança
+em diversas dessas localidades, não foi possível vistoriar diretamente todos os locais alusivos às
+metas formalizadas no instrumento de repasse.
+II.6. Volume de recursos fiscalizados
+70. O volume de recursos fiscalizados alcançou o montante de R$ 80.297.769,02, referente à
+soma dos valores previstos para o Termo de Compromisso 0402.323-04 após a celebração de
+Termo Aditivo de Supressão em 19/10/2023 (Evidência 35).
+II.7. Benefícios estimados da fiscalização
+71. Dentre os benefícios estimados da fiscalização, menciona-se o fomento à célere retomada:
+do planejamento das obras das Etapas 3, 6 e 7, pendentes de atualização, análise e/ou
+aprovação de projetos e orçamentos; de suas subsequentes reprogramações, mediante a emissão
+de novas SPAs; e das respectivas relicitações.
+72. Ademais, o presente trabalho pretende fomentar o aprimoramento na articulação entre a
+União, a Caixa (Gigov/RJ) e a Prefeitura do Rio de Janeiro, com vistas ao alinhamento dos
+prazos de retomada das obras conforme o cronograma orçamentário e de desembolsos
+financeiros da concedente, para evitar futuras paralisações e indefinições quanto à conclusão e
+
+                                                                                                                      12
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+ao atingimento de funcionalidade das etapas remanescentes no curto prazo. Promovendo, assim,
+a efetividade do gasto público e o atendimento às demandas da sociedade quanto à redução dos
+riscos de desastres em encostas no Rio de Janeiro/RJ.
+II.8. Informações Adicionais
+73. A equipe de auditoria realizou uma visita guiada ao Centro de Comando e Operações da
+Prefeitura do Rio de Janeiro (COR) em 4/4/2024, junto a representantes da Geo-Rio. Na
+ocasião, identificaram-se diversas ações estruturais e não estruturais locais desenvolvidas, além
+de planos e protocolos de mitigação e prevenção de desastres naturais adotados pelo município
+carioca.
+74. O COR é uma unidade responsável por monitorar e gerenciar a capital fluminense em
+tempo real. Inaugurado em dezembro de 2010, fornece respostas rápidas à gestão de
+emergências e incidentes locais, representando avanço relevante à gestão urbana, em termos de
+segurança, eficiência e resiliência. Inclusive, sua infraestrutura inclui uma sala de
+monitoramento na qual se realizam atividades de:
+a)     monitoramento em tempo real, a partir de uma extensa rede de câmeras e sensores
+distribuídos pelo município para o monitoramento de trânsito, condições meteorológicas,
+incidentes de segurança, entre outros - informações estas centralizadas em grandes painéis de
+controle que exibem imagens de mais de 1.000 câmeras espalhadas pela cidade, permitindo que
+os operadores tenham uma visão abrangente e detalhada da situação da capital carioca a
+qualquer momento;
+b) integração de dados de diversas fontes, sob o auxílio de softwares avançados para análise de
+dados, previsões meteorológicas e modelagem de tráfego, ajudando a prever e mitigar
+problemas, antes que se tornem críticos;
+c) coordenação de respostas das equipes envolvidas em casos de emergências, como enchentes,
+deslizamentos, grandes acidentes ou eventos de grande porte, garantindo uma ação rápida e
+eficaz; e
+d) planejamento urbano e prevenção de desastres, à medida que as informações coletadas
+auxiliam na tomada de decisões para melhorar a infraestrutura e os serviços públicos.
+75. Ainda, o COR trabalha em estreita colaboração com diversos órgãos públicos e privados,
+integração essencial para a sua eficácia. Alguns parceiros incluem: a Defesa Civil, na
+coordenação em emergências e desastres naturais; a Guarda Municipal e a Polícia Militar, no
+monitoramento de segurança pública e resposta a incidentes de segurança; o Corpo de
+Bombeiros; a Companhia de Engenharia de Tráfego; a Comlurb; e as concessionárias de
+serviços, como Light (energia elétrica), CEDAE (água e esgoto) e empresas de
+telecomunicações, para garantir a manutenção dos serviços essenciais.
+III. Achados de auditoria
+III.1. Lentidão nas ações administrativas para a retomada das Etapas 3, 6 e 7 do Termo de
+Compromisso 0402.323-04 (F/I)
+III.1.1 Situação encontrada
+76. Verificou-se, durante a fiscalização, ter ocorrido lentidão na retomada das obras do
+empreendimento. Dado que:
+a)      de 6/5/2021 (solicitação de emissão das AIOs das Etapas 3 e 7 pela CEF ao então
+MDR - mediante as demandas SIARG 159823 e 159825) a 3/11/2023 (emissão das AIOs
+correspondentes), o Ministério das Cidades não adotou ações administrativas tempestivas
+necessárias à emissão das AIOs das Etapas 3 e 7, necessárias à retomada das mesmas
+
+                                                                                                                      13
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+(Evidências 16, 32 e 33)(Tabela 6);
+b) de 3/11/2023 (emissão das AIOs das Etapas 3 e 7) a 10/5/2024 (término desta auditoria), a
+Geo-Rio não adotou ações administrativas tempestivas para a atualização dos projetos e
+orçamentos necessários à relicitação das Etapas 3 e 7 (Evidências 6 e 16). Seu Plano de Ação
+mais recente (13/3/2024) prevê as seguintes datas de entregas de projetos, relatórios
+geológicos/geotécnicos e orçamentos (Sinapi/Sicro) (Evidência 6)(Tabela 7):
+i)      na Etapa 3: 5/7/2024 (Matinha), 25/8/2024 (Morro do Escondidinho, Morro dos
+Prazeres), 8/9/2024 (Morro Clara Nunes), 22/9/2024 (Paula Ramos e Santa Alexandrina) e
+10/11/2024 (Unidos de Santa Teresa); e
+ii) na Etapa 7: 13/10/2024 (Vila Miséria e Parque Candelária) e 27/10/2024 (Tuiuti).
+c)      de 3/2/2023 (solicitação, da CEF à Geo-Rio, de ajustes nos projetos e orçamentos da
+Etapa 6, mediante o Ofício Nº 201/2023/GIGOV/RJ - Evidência 18) a 27/6/2023 (remessa, pela
+Geo-Rio, das correções solicitadas, mediante o Ofício Nº GEO-OFI-2023/00854 - Evidência
+19), a Geo-Rio não adotou ações administrativas tempestivas para as correções necessárias à
+retomada da Etapa 6 (Tabela 7);
+d) de 13/9/2023 (solicitação, da CEF à Geo-Rio, de ajustes complementares nos projetos e
+orçamentos da Etapa 6 - Ofício CE GIGOV/RJ Nº 1625/2023 - Evidência 20) a 5/4/2024
+(remessa, pela Geo-Rio, das correções complementares solicitadas, mediante o Ofício Nº GEO-
+OFI-2024/00448 - Evidência 31), a Geo-Rio não adotou ações administrativas tempestivas para
+as correções necessárias à retomada da Etapa 6; e
+e) houve ineficácia administrativa da Geo-Rio pelo não atingimento das metas e resultados
+firmados junto à CEF nos Planos de Ação elaborados pela Fundação em 15/6/2023, 20/7/2023 e
+28/12/2023 (Evidências 3, 4 e 5).
+ Tabela 6 - Linha do tempo dos trâmites de solicitação e aprovação de AIOs e atualização dos
+                           projetos e orçamentos das Etapas 3 e 7
+
+         Tabela 7 - Linha do tempo de atualização dos projetos e orçamentos da Etapa 6
+
+                                                                                                                      14
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+III.1.2 Análise
+77. De antemão, houve intempestividade na aprovação das AIOs das Etapas 3 e 7 do Termo
+de Compromisso 0402.323-04, pelo Ministério das Cidades, ao longo dos exercícios de 2021 a
+2023. Afinal, a CEF, mandatária da União na avença, solicitou ao ministério a emissão das
+AIOs mediante as demandas SIARG 159823 e 159825 em 6/5/2021. Porém, elas só foram
+emitidas em 3/11/2023: ou seja, houve mais de dois anos para a autorização. Cumpre
+mencionar que, neste ínterim, o período pandêmico, em decorrência da Covid-19, já havia
+arrefecido.
+78. Atinente ao achado, observa-se ainda que a executora do empreendimento, a Fundação
+Geo-Rio, foi lenta na atualização dos projetos e orçamentos das Etapas 3, 6, e 7. Por um lado,
+após a emissão das AIOs das Etapas 3 e 7 (3/11/2023), e até o término desta fiscalização
+(10/5/2024), a Fundação Geo-Rio não concluiu a atualização dos projetos e orçamentos
+necessários para a relicitação dessas etapas. Afinal, o Plano de Ação mais recente
+disponibilizado para a equipe de auditoria, datado de 13/4/2024, prevê as seguintes datas de
+entregas de projetos, relatórios geológicos/geotécnicos e orçamentos:
+a) na Etapa 3: 5/7/2024 (Matinha), 25/8/2024 (Morro do Escondidinho, Morro dos Prazeres),
+8/9/2024 (Morro Clara Nunes), 22/9/2024 (Paula Ramos e Santa Alexandrina) e 10/11/2024
+(Unidos de Santa Teresa); e
+b) na Etapa 7: 13/10/2024 (Vila Miséria e Parque Candelária) e 27/10/2024 (Tuiuti).
+79. Em outro giro, no que tange à Etapa 6, a necessidade de atualização é referente ao
+remanescente dos serviços das frentes das comunidades dos morros da Liberdade e da
+Chacrinha, os quais não foram concluídos. Nesse contexto, de 3/2/2023 (solicitação, da CEF à
+Geo-Rio, de ajustes nos projetos e orçamentos da Etapa 6 - Ofício Nº 201/2023/GIGOV/RJ) a
+27/6/2023 (remessa, pela Geo-Rio, das correções solicitadas), a municipalidade não adotou
+ações administrativas tempestivas necessárias às correções para a retomada da Etapa 6. Além
+disso, verificou-se que de 13/9/2023 (solicitação, da CEF à Geo-Rio, de ajustes complementares
+nos projetos e orçamentos da Etapa 6 - Ofício CE GIGOV/RJ Nº 1625/2023) a 5/4/2024
+(remessa, pela Geo-Rio, das correções complementares solicitadas), novamente, a Geo-Rio não
+agiu tempestivamente para o deslinde da contratação do remanescente da Etapa 6.
+80. Ante o exposto, representantes da Geo-Rio alegaram em reunião realizada junto a esta
+equipe de auditoria em 1/4/2024: a baixa disponibilidade de servidores, pela Fundação, para
+atender às demandas de elaboração e ajustes de projetos, por dispor de um quadro altamente
+restrito de pessoal - fator agravado pelo longo período desde a realização de seu último
+concurso público e pela alta taxa de aposentadorias recentes em seu quadro de pessoal técnico;
+e a necessidade de atendimento concomitante a demandas emergenciais de elaboração de onze
+(11) projetos de serviços de contenções de encostas, desde 1/1/2024 até 1/4/2024, não
+inicialmente previstas, e surgidas recentemente no bojo da Seção de Projetos da Fundação
+(Evidência 30).
+III.1.3 Conclusão
+81. Em suma, devido à intempestividade de aprovação das Autorizações de Início de Obra
+(AIO) das Etapas 3 e 7 do Termo de Compromisso 0402.323-04 pelo Ministério das Cidades ao
+longo dos exercícios de 2021 a 2023, e à lentidão da Fundação Geo-Rio na atualização dos
+projetos e orçamentos das Etapas 3, 6 (metas remanescentes) e 7, ocorreu lentidão na retomada
+das obras do empreendimento.
+82. Isto levou à atual inexecução total das Etapas 3 e 7 (obras sequer iniciadas) e parcial da
+Etapa 6 (metas Liberdade e Chacrinha pendentes), com o agravamento da situação de baixa
+
+                                                                                                                      15
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+execução físico-financeira e de atrasos na execução do empreendimento, custeado com recursos
+integralmente federais, ocasionando a permanência ou agravamento da vulnerabilidade das
+comunidades que vivem nas áreas das intervenções, e o risco do aumento dos registros de óbitos
+por desastres de chuvas no município.
+III.1.4 Tipificação do Achado
+83. O presente achado foi classificado como falhas/impropriedades (F/I), conforme art. 2º,
+inciso VII, da Resolução-TCU 280/2016, considerando que apesar da situação relatada
+configurar efetivo prejuízo à condução da Política Nacional de Proteção e Defesa Civil
+(PNPDEC), as tratativas do Ministério das Cidades e da Prefeitura do Rio de Janeiro (Geo-Rio)
+sinalizam para a retomada das intervenções. Afinal, no momento, não há AIOs sob pendência de
+aprovação pelo ministério gestor. Ainda: os projetos e orçamentos alusivos à futura licitação
+das metas remanescentes da Etapa 6 já foram remetidos pela Geo-Rio à análise da CEF; e há
+datas estipuladas pela Fundação para a atualização dos demais, relativos às Etapas 3 e 7. Não
+obstante, a constatação do presente achado consubstancia a proposta de adoção de ações
+corretivas pelos jurisdicionados, evitando-se agravamento dos atrasos vigentes nas obras do
+empreendimento.
+III.1.5 Proposta de Encaminhamento
+84. No que tange à proposta de encaminhamento para o achado, reafirmam-se aqui as
+considerações já expostas nos itens III.1.1 a III.1.4, propondo-se ao TCU dar ciência:
+a)        ao Ministério das Cidades que, em relação ao Termo de Compromisso 0402323-
+04/2012, do programa PAC2 Contenção de encostas no município do Rio de Janeiro/RJ, foi
+identificado atraso para a retomada das Etapas 3 e 7, em razão da intempestividade de
+aprovação das Autorizações de Início de Obra (AIO) das referidas etapas pelo Ministério das
+Cidades ao longo dos exercícios de 2021 a 2023, situação em que se configura inobservância:
+ao art. 37, caput, da Constituição Federal de 1988; aos incisos I, III, IV do art. 4º do Decreto
+Federal 9.203/2017; aos incisos III do art. 4º, I do art. 5º e IV do art. 6º da Lei 12.608/2012, que
+instituiu a Política Nacional de Proteção e Defesa Civil (PNPDEC); e à cláusula 3ª (Das
+Obrigações) do Termo de Compromisso 0402323-04; e
+b) ao Município do Rio de Janeiro/RJ (Fundação Geo-Rio) que, em relação ao Termo de
+Compromisso 0402323-04/2012, do programa PAC2 Contenção de encostas no município do
+Rio de Janeiro/RJ, foi identificado atraso para a retomada das Etapas 3 e 7, em razão da
+fragilidade da gestão do Termo de Compromisso pelo município do Rio de Janeiro,
+especificamente quanto à atualização dos projetos e orçamentos das Etapas 3, 6 e 7, necessária
+à recontratação dos serviços pendentes correspondentes, e ao reiterado descumprimento das
+metas e resultados firmados junto à Caixa Econômica Federal nos Planos de Ação elaborados
+pela Fundação em 15/6/2023, 20/7/2023 e 28/12/2023, situação em que se configura
+inobservância ao art. 37, caput, da Constituição Federal de 1988; aos incisos I, III, IV do art. 4º
+do Decreto Federal 9.203/2017; aos incisos III do art. 4º, I do art. 5º e I do art. 8º da Lei
+12.608/2012, que instituiu a Política Nacional de Proteção e Defesa Civil (PNPDEC); à
+cláusula 3ª (Das Obrigações) do Termo de Compromisso 0402323-04; e ao atual prazo de
+execução do empreendimento, segundo o último Termo Aditivo firmado (Portaria 863/2023,
+SNP/MCID, art. 1º).
+III.2. Impropriedades no processo licitatório da Concorrência Pública 03/2018 (F/I)
+III.2.1 Situação encontrada
+85. Verificou-se, durante a fiscalização, terem ocorrido impropriedades no processo
+licitatório alusivo à Concorrência Pública 3/2018 (Etapa 7), referentes: à ausência de
+                                                                                                                      16
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+motivação acerca do regime de execução contratual; à disponibilização de informações
+incompletas e/ou desatualizadas aos licitantes; e à previsão de formalização de termos aditivos
+de serviços em desacordo com a legislação vigente e a jurisprudência do TCU.
+III.2.2 Análise
+86. No exame do processo licitatório referente à Concorrência Pública 3/2018 - Geo-Rio,
+alusiva à Etapa 7 do termo de compromisso, verificou-se ter havido razoável ambiente de
+competitividade entre as licitantes, com 6 participantes (Evidência 39). Atualmente, o Termo de
+Contrato nº 2/2019, originário do mencionado certame, se encontra em fase de rescisão
+contratual, sem ter tido execução física, tampouco qualquer tipo de desembolso financeiro
+concedido à empresa executora (Tabela 3).
+87. Do exposto, verificou-se que o edital de licitação se encontra devidamente elaborado pela
+Geo-Rio em relação à coerência e à objetividade dos critérios estabelecidos para as fases de
+habilitação e julgamento, especialmente quanto: à qualificação técnica, aos requisitos de
+aceitabilidade dos preços unitário e global, aos recursos e respectivos julgamentos e ao
+ambiente concorrencial.
+88. Entretanto, constataram-se impropriedades no modelo de licitação e contratação firmado
+pela Fundação, a saber: a) a não realização de análise comparativa prévia para evidenciar as
+vantagens e desvantagens dos regimes de execução possíveis de serem praticados, com ausência
+de motivação para fundamentar a adoção da empreitada por preços unitários (Evidência 39 -
+página 99); b) a disponibilização de informações incompletas e/ou desatualizadas aos licitantes,
+dada a disponibilização de projetos básicos/executivos defasados por ocasião da referida
+licitação - corroborado pelo relato, exarado pelo TCM-RJ, de que tal prática é recorrente
+(Evidência 39 - páginas 212 a 220); e c) a previsão de aditivos contratuais em desacordo com a
+legislação federal (Evidência 39 - página 525).
+89. Houve, portanto, contrariedade à legislação aplicada à espécie à época, respectivamente:
+a) às Leis 12.642/2011 (art. 8º, § 2º) e 9.784/1999 (art. 2º, caput, e art. 50, §1º); b) à Lei
+8.666/1993 (art. 6º, inc. IX); e c) à Lei 8.666/1993 (art. 65º, § 1º). Ainda, caso tais
+impropriedades venham a ser repetidas nas contratações futuras das etapas 3, 6 (remanescente)
+e 7, previstas para 2024/2025, estarão em desacordo com: a) a Lei 14.133/2021 (art. 18º,
+incisos III, VII e X; art. 18º, § 1º, inciso XIII, e § 2º); b) a Lei 9.784/1999 (art. 2º, caput, e art.
+50, §1º); c) a Lei 14.133/2021 (art. 6º, inc. XXV) e d) a Lei 14.133/2021 (art. 125º).
+90. As causas ou fatores contributivos para a situação encontrada, por sua vez, são atribuídos
+a deficiência nos controles internos da Geo-Rio, relativas ao planejamento das licitações e a
+impropriedades no modelo contratual das obras, conforme detalhadas adiante.
+III.2.2.1 Deficiências no planejamento das licitações
+91. No âmbito da Concorrência Pública 3/2018, a Geo-Rio não realizou análise comparativa
+entre os regimes de licitação possíveis de serem praticados, não tendo apresentado, portanto,
+motivação para a sua escolha padrão em adotar o regime de empreitada por preço unitário
+(Evidência 39).
+92. A jurisprudência desta Corte de Contas, a exemplo do Acórdão 1.977/2013-TCU-Plenário
+(Min. Relator Valmir Campelo), indica que a escolha do regime de execução da obra não é
+decisão de livre arbítrio do gestor, visto que deve ser pautada pelo interesse público e estar
+sempre motivada, pois impactará as relações entre contratado e contratante, as medições do
+contrato firmado e seus aditivos, dentre outros fatores relacionados à gestão do
+empreendimento contratado. Decorre desse entendimento a constatação de que não existe, em
+tese, um regime de execução melhor que outro, e sim um regime que, no caso concreto, melhor
+
+                                                                                                                      17
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+atende ao interesse público.
+93. O Roteiro de Auditoria de Obras Públicas do TCU, aprovado pela Portaria-Segecex
+33/2012, contempla as vantagens, as desvantagens e as indicações de utilização do regime em
+comento. Tal diretriz preconiza que, na empreitada por preços unitários (EPU), o
+acompanhamento do empreendimento se torna mais difícil e detalhado, porquanto é necessária
+a fiscalização sistemática dos serviços executados. E o custo de fiscalização do contrato
+geralmente é maior. Outrossim, a precisão da medição dos quantitativos é muito mais crítica
+que em contratos a preços globais, visto que as quantidades medidas no campo devem ser
+exatas, pois corresponderão, de fato, às quantidades a serem pagas.
+94. Todas essas situações alusivas à EPU de fato ocorrem na execução do termo de
+compromisso auditado e representam pontos críticos que impactam negativamente na celeridade
+das ações da Caixa e da própria Geo-Rio, especialmente por ocasião da readequação dos
+projetos (tarefa a cargo da Fundação) e da avaliação das alterações propostas e posterior
+aferição da execução dos serviços (ações a cargo da CEF), já que as obras em questão são
+complexas e “pulverizadas” em mais de vinte logradouros da capital fluminense, muitos
+demandando alterações qualitativas/quantitativas no objeto.
+95. Não obstante, não há como se afirmar que a escolha de outro regime específico
+proporcionaria celeridade à execução das avenças. Porém, é possível inferir que o gestor
+municipal incorre em erro ao não sopesar as dificuldades da EPU vinculadas ao caso concreto.
+96. Atualmente, o gestor dispõe de outras formas de contratação de obras públicas, cujas
+vantagens e desvantagens também devem ser consideradas. Registra-se, contudo, que não se
+está a defender a escolha de um regime de execução em específico, mas tão somente trazer à
+reflexão a necessidade de avaliação de possíveis benefícios e os riscos de outras possibilidades
+que devem ser examinadas.
+97. Por fim, atinente a esta temática, evoca-se o poder-dever do agente público que, em suas
+tomadas de decisões, obriga-se a reavaliar constantemente os procedimentos que geram
+ineficiência administrativa e prejudicam a satisfação do interesse público.
+98. Em outro giro, na análise da documentação anexada à licitação em tela, relatos do
+processo 40/003461/2018, aberto junto ao TCM-RJ, demonstram que a Geo-Rio publicou uma
+primeira versão do edital de licitação, baseada em um projeto básico supostamente atualizado e
+condizente com a legislação. Contudo, em decorrência de questionamento realizado pela
+referida Corte de Contas, a Fundação efetuou visita ao local e constatou que suas premissas
+estavam erradas, tendo então alterado de forma significativa o projeto básico (Evidência 39 -
+páginas 212 a 220).
+99. O relato emitido à época, anexado ao Ofício Nº TCM/GPA/SES/019/00834/2019, de
+4/4/2019 (Processo 40/003461/2018), do supracitado Tribunal de Contas municipal, exarou a
+seguinte análise (Evidência 39 - página 215):
+Observa-se (...) que o projeto de instalação da tela na comunidade miséria (intervenção 2B) foi
+modificado de forma significativa, uma vez que existe trecho que antes era contemplado com tela e no
+projeto atual não é mais (...), trecho onde o local de instalação da tela foi deslocado de forma
+significativa (...) e trecho com tela no projeto atual que não constava no antigo. (...) Ressalta-se que, se
+essa situação não fosse verificada a tempo e a contratação ocorresse com o projeto original, poderia ter
+ocorrido uma série de problemas com o futuro contrato, com a consequente necessidade de aditivos e
+todos os malefícios a eles inerentes, que via de regra levam a um maior dispêndio do erário público. Em
+outras palavras, a contratação com base em projeto básico defasado e que tem que ser sensivelmente
+alterado após a contratação, na maioria dos casos, gera dano ao erário.
+(...)
+
+                                                                                                                      18
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+100. Aduz-se, então, que no âmbito da Concorrência Pública 3/2018 a Geo-Rio aprovou um
+Projeto Básico desatualizado e autorizou a respectiva licitação sem que fossem verificadas as
+condicionantes atuais do local de intervenção. Em decorrência da referida alteração de escopo,
+a Fundação modificou a memória de cálculo e o orçamento paradigma, o qual passou de R$
+10.958.190,48 para R$ 10.244.769,01 - com supressão de R$ 713.421,47 (cerca de 6,5% do total
+referencial original).
+101. Ressalta-se que o Tribunal de Contas da União possui entendimento consolidado sobre o
+tema. Por um lado, segundo a Súmula 261, em licitações de obras e serviços de engenharia é
+necessária a elaboração de um projeto básico adequado e atualizado, assim considerado aquele
+aprovado com todos os elementos descritos no artigo 6º, inciso IX, da Lei 8.666/1993,
+constituindo prática ilegal a revisão de projeto básico ou a elaboração de projeto executivo que
+transfigurem objeto originalmente contratado em outro de natureza e propósito diversos.
+102. De acordo com o voto condutor do Acordão 1.169/2013-TCU-Plenário, de relatoria da
+Ministra Ana Arraes, a atualidade do projeto básico é, antes de qualquer exigência legal, uma
+questão de lógica, pois a Administração tem o dever de assegurar aos participantes da licitação
+que o objeto almejado esteja definido em parâmetros e elementos que traduzam fielmente sua
+adequação e composição, evitando a apresentação de propostas com base em realidade não
+mais existente, além da necessidade de termos aditivos que acabam por descaracterizar o objeto
+licitado.
+III.2.2.2 Impropriedades no modelo contratual das obras
+103. A partir do Termo de Contrato 2/2019, decorrente da Concorrência Pública 3/2018 - Geo-
+Rio, verificou-se, no âmbito do ente, a celebração de um modelo contratual com previsão de
+pactuação de aditivos capazes de promover alterações do objeto mediante compensações não
+individualizadas de acréscimos e supressões de serviços, as quais extrapolariam sobremaneira
+os limites do art. 65, §1º, da Lei 8.666/1993, vigente à época. Modelo este, inclusive, atualmente
+em desacordo com a jurisprudência do TCU e com o art. 125 da Lei 14.133/2021, caso
+reproduzido em licitações futuras.
+104. O fato observado é alusivo à cláusula nona da avença, adiante transcrita, a qual
+consubstanciou que as quantidades dos serviços contratados poderiam ser acrescidas em até
+30%, por item, da quantidade primitiva, desde que o acréscimo não alterasse o valor do
+contrato. Segundo o instrumento contratual, em circunstâncias especiais, tais quantidades
+poderiam ser acrescidas em percentual superior a 30%, por item, da quantidade primitiva, ou
+substituídos total ou parcialmente por outras quantidades de itens novos, constantes da tabela
+de preços contratada, dentro do limite de 10% do valor total da avença, mantendo-se os
+respectivos preços unitários da proposta de preços.
+
+CLÁUSULA NONA – ALTERAÇÃO DE QUANTITATIVOS
+Na vigência do Contrato, as quantidades dos itens constantes da Planilha de quantitativos e Custos
+Unitários (Anexo III) poderão ser acrescidas em até 30% (trinta por cento), por item, da quantidade
+primitiva, a juízo exclusivo da Fiscalização, desde que o acréscimo não altere o valor do Contrato, na
+forma do disposto no art. 65 da Lei Federal nº 8.666/93, e sejam observadas as demais disposições do
+Edital e do Contrato.
+Parágrafo Primeiro - Em circunstâncias especiais, devidamente justificadas e mediante prévia
+autorização do CONTRATANTE, as quantidades referidas no caput desta Cláusula poderão ser
+acrescidas em percentual superior a 30% (trinta por cento), por item, da quantidade primitiva, ou
+substituídos, total ou parcialmente, para outras quantidades de itens novos constantes da tabela de
+preços adotada neste Contrato dentro do limite de 10% (dez por cento) do valor do Contrato, desde que
+
+                                                                                                                      19
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+as substituições sejam imprescindíveis à perfeita execução da obra e os preços unitários respectivos
+conservem o valor da proposta de preços
+(...)
+105. No entendimento desta Corte de Contas, o limite para alteração de 25%, elevado para
+50% no caso de reforma de edifício ou de equipamento, refere-se individualmente às supressões
+e aos acréscimos, e não comporta compensação entre um e outro percentual para cômputo da
+máxima alteração permitida por lei (vide voto condutor do Acórdão 2.157/2013 TCU-Plenário,
+Min. Relatora Ana Arraes).
+106. Ainda, a partir da Decisão 215/1999 TCU-Plenário, de relatoria do Ministro-Substituto
+José Antônio Barreto de Macedo, estabeleceu-se jurisprudência no sentido de que, nas hipóteses
+excepcionalíssimas de alterações consensuais qualitativas de contratos de obras e serviços, é
+facultado à Administração ultrapassar os limites preestabelecidos no art. 65, §§ 1º e 2º, da Lei
+8.666/1993, observados os princípios da finalidade, da razoabilidade e da proporcionalidade,
+além dos direitos patrimoniais do contratante privado, desde que satisfeita, cumulativamente,
+uma série de outros pressupostos.
+107. Do exposto, a referida previsão de aditivos contratuais, além de ser superior aos limites
+do mencionado dispositivo legal, altera sobremaneira a dimensão do objeto, não observando os
+princípios da razoabilidade e da proporcionalidade, além dos demais pressupostos da Decisão
+215/1999 TCU-Plenário - configurando, portanto, impropriedade.
+108. A esse respeito, pontua-se que no âmbito do processo TC 037.784/2019-6, concernente à
+realização de auditoria na modalidade integrada (conformidade e operacional) nas obras de
+prevenção a desastres decorrentes de chuvas no município do Rio de Janeiro/RJ, custeadas com
+recursos federais repassados entre 2009 e 2019, já se havia atestado o seguinte achado de
+auditoria no Termo de Compromisso 0402323-04, objeto da presente fiscalização:
+“impropriedades e irregularidades quanto às licitações e contratos das obras, com impacto nos
+termos de compromisso”, devido, dentre outros apontamentos, a “aditivos contratuais
+(efetivados ou em curso em novembro/2019) em desacordo com a jurisprudência do TCU -
+contratos Geo-Rio 028/2014, (...), 033/2014 e 036/2014 -, especialmente quanto ao cálculo
+indevido dos limites previstos no art. 65, §1º da Lei 8.666/1993, onde se verificam compensações
+não individualizadas de supressões e acréscimos de serviços.”
+109. Na ocasião, em oitiva (peças 110-112 do TC 037.784/2019-6), o município do Rio de
+Janeiro alegou que a supracitada redação padrão contratual adotada, referente à sistemática de
+previsão de aditivos, contempla a capacidade de alteração contratual acima de 25%, consoante
+firmado pela assessoria jurídica da Geo-Rio, com amparo no inc. II do art. 482 do Regulamento
+Geral do Código de Administração Financeira e Contabilidade Pública do Município do Rio de
+Janeiro (R.G.C.A.F.). À medida que tal regramento estabelece normas e princípios de
+administração financeira e contabilidade pública, aos quais são submetidos os órgãos da
+Administração Direta e as Autarquias do Município do Rio de Janeiro.
+110. Em análise à oitiva, a equipe de auditoria à época avaliou que o argumento de adoção do
+inciso II do artigo 482 do Regulamento Geral do Código de Administração Financeira e
+Contabilidade Pública do Município do Rio de Janeiro (R.G.C.A.F) não supera o imperativo de
+observância da legislação federal aplicável ao caso concreto (p. 30 da peça 114 do TC
+037.784/2019-6).
+III.2.3 Conclusão
+111. Em suma, devido à deficiência nos controles internos da Geo-Rio, ocorreram
+impropriedades no processo licitatório da Concorrência Pública 03/2018 (Etapa 7), referentes à
+ausência de motivação acerca do regime de execução contratual, à disponibilização de
+                                                                                                                      20
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+informações incompletas e/ou desatualizadas aos licitantes e à previsão de formalização de
+termos aditivos de serviços em desacordo com a legislação vigente e a jurisprudência do TCU.
+112. Isto levou à inobservância das boas práticas alusivas às contratações de obras públicas,
+com risco de impacto, caso seja reproduzida nas próximas licitações, à evolução regular dos
+cronogramas físico financeiros dos contratos e na permanência ou o agravamento da exposição
+de risco das comunidades que vivem nas áreas afetadas, com possível aumento dos registros de
+óbitos por desastres de chuvas no município.
+III.2.4 Tipificação do Achado
+113. O presente achado foi classificado como falhas/impropriedades (F/I), conforme art. 2º,
+inciso VII, da Resolução-TCU 280/2016, considerando que, apesar das impropriedades
+relatadas no achado, não houve execução física nas obras contratadas para a Etapa 7 (Termo
+de Contrato nº 2/2019, decorrente da Concorrência Pública 3/2018 - Geo-Rio), tampouco
+desembolso financeiro correspondente. Não obstante, a constatação do presente achado
+consubstancia a proposta de adoção de ação corretiva pelo município do Rio de Janeiro/RJ
+(Fundação Geo-Rio), orientada à não reprodução de vícios ora constatados nas futuras
+licitações vinculadas ao instrumento de repasse em tela.
+III.2.5 Proposta de Encaminhamento
+114. No que tange à proposta de encaminhamento para o achado, reafirmam-se aqui as
+considerações já expostas nos itens III.2.1 a III.2.4, propondo-se dar ciência ao Município do
+Rio de Janeiro/RJ (Fundação Geo-Rio) que, a partir da análise da Concorrência Pública 3/2018
+- Geo-Rio e do Termo de Contrato nº 2/2019 (Etapa 7) do Termo de Compromisso 0402323-
+04/2012 do programa PAC2 Contenção de Encostas no município do Rio de Janeiro/RJ,
+constatou-se para o modelo de licitação e contratação de obras firmado pela Geo-Rio no âmbito
+do termo de compromisso:
+a) a não realização de análise comparativa prévia para evidenciar as vantagens e desvantagens
+dos regimes de contratação possíveis de serem praticados, com ausência de motivação para
+fundamentar a adoção do regime de execução mediante empreitada por preços unitários na
+contratação de obra (já que na GEO-RIO apenas se utiliza a empreitada por preços unitários,
+sem avaliação dos possíveis benefícios do emprego de outros regimes) - situação em que se
+configurou inobservância às Leis 12.642/2011 (art. 8º, § 2º) e 9.784/1999 (art. 2º, caput, e art.
+50, §1º) à época, e que caso seja reproduzida nas contratações futuras das Etapas 3, 6 e 7,
+contrariará as Leis 14.133/2021 (art. 18º, incisos III, VII e X; art. 18º, § 1º, inciso XIII, e § 2º) e
+9.784/1999 (art. 2º, caput, e art. 50, §1º);
+b) a disponibilização de informações incompletas e/ou desatualizadas aos licitantes (alteração
+significativa de projeto após a publicação do edital de licitação respectivo), situação em que se
+configurou inobservância à Lei 8.666 (art. 6º, inc. IX) à época, e que caso seja reproduzida nas
+contratações futuras das Etapas 3, 6 e 7, contrariará a Lei 14.133/2021 (art. 6º, inc. XXV); e
+c) a previsão contratual de aditivos ou alterações contratuais em desconformidade com os
+limites previstos na Lei 8.666/1993 (art. 65º, § 1º) e/ou que não atendem às condicionantes
+previstas para a extrapolação desses limites, situação que caso seja reproduzida nas
+contratações futuras das Etapas 3, 6 e 7, contrariará a Lei 14.133/2021 (art. 125º).
+III.3. Inconsistência na transparência das informações do Termo de Compromisso 0402.323-
+04 (F/I)
+III.3.1 Situação encontrada
+115. Constatou-se a divulgação de informações desatualizadas acerca do Termo de
+
+                                                                                                                      21
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+Compromisso 0402.323-04/2012 no Painel da Carteira de Investimentos do Ministério das
+Cidades e nos Portais de Transparência do Governo Federal e da Caixa Econômica Federal,
+com prejuízo ao conhecimento da real extensão da atuação governamental correspondente.
+III.3.2 Análise
+116. Devido à disponibilização de informações desatualizadas sobre o Termo de Compromisso
+0402323-04/2012 no Painel da Carteira de Investimentos do Ministério das Cidades e nos
+Portais de Transparência do Governo Federal e da Caixa Econômica Federal, constatou-se o
+não atendimento da publicidade da transferência voluntária e do princípio da atualidade das
+informações, previsto no art. 11 do Decreto 11.529, de 16/5/2023, conforme consulta em
+9/4/2024:
+a) no Portal de Transparência do Governo Federal
+(https://portaldatransparencia.gov.br/convenios/678854?ordenarPor=data&direcao=desc):
+i. valor do convênio: R$ 52.498.309,74.
+b) no Portal de Transparência da Caixa Econômica Federal
+(https://webp.caixa.gov.br/siurb/ao/pag/index.asp):
+i. data do último ateste de medição: 27/9/2016;
+ii. percentual de obra/serviço realizado: 26,60%; e
+iii. percentual informado pelo tomador da obra/serviço: 0%.
+c) no Painel da Carteira de Investimentos do Ministério das Cidades
+(https://www.gov.br/cidades/pt-br/acesso-a-informacao/paineis-publicos-2/carteira-de-
+investimentos):
+i. valor de investimento: R$ 97.440.544,00;
+ii. valor de repasse: R$ 96.474.400,00;
+iii. valor empenhado: R$ 49.941.134,65;
+iv. valor liberado: R$ 36.966.994,56; e
+v. valor executado: 38,3%.
+117. Contudo, tais valores desatualizados, expressos no Painel da Carteira de Investimentos do
+Ministério das Cidades e nos Portais de Transparência do Governo Federal e da Caixa
+Econômica Federal, deveriam fazer jus às seguintes informações, alusivas à real situação do
+termo de compromisso:
+a) o atual valor do convênio é R$ 80.297.769,82;
+b) segundo o RAE 109/2022 (último emitido - evidência 43), houve medições mais recentes a
+2016, com inspeções datadas de 19/2/2020 (etapa 1), 21/11/2017 (etapa 2), 20/9/2017 (etapa 4),
+3/1/2019 (etapa 5) e 20/9/2017 (etapa 6); segundo o RAE 109/2022 (último emitido), havia ao
+menos um percentual acumulado executado de 39,49% em 2022; o atual percentual executado
+da obra/serviço não é nulo;
+c) o atual valor de investimento é R$ 80.297.769,82; o atual valor de repasse é
+R$ 80.297.769,82; o atual valor empenhado é R$ 52.498.309,74; e o valor executado (%) se
+refere a dados de valores de repasse desatualizados.
+III.3.3 Conclusão
+118. Em suma, devido à disponibilização de informações desatualizadas sobre o Termo de
+
+                                                                                                                      22
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+Compromisso 0402.323-04/2012 no Painel da Carteira de Investimentos do Ministério das
+Cidades e nos Portais de Transparência do Governo Federal e da Caixa Econômica Federal,
+constatou-se o não atendimento da publicidade da transferência voluntária e do princípio da
+atualidade das informações, previsto no art. 11 do Decreto 11.529, de 16/5/2023, o que levou a
+um prejuízo ao conhecimento da real extensão da atuação governamental correspondente,
+impactando negativamente no alcance dos objetivos da Política de Transparência e Acesso à
+Informação da Administração Pública Federal.
+III.3.4 Tipificação do Achado
+119. O presente achado foi classificado como falhas/impropriedades (F/I), conforme art. 2º,
+inciso VII, da Resolução-TCU 280/2016, considerando que, apesar de impactar no devido
+controle social, a deficiência na publicidade não configura indício de débito ou enseja a
+aplicação de multa aos responsáveis, mas a expedição de ciência com vistas à melhoria na
+forma de atuação das unidades jurisdicionadas.
+III.3.5 Proposta de Encaminhamento
+120. No que tange à proposta de encaminhamento para o achado, reafirmam-se aqui as
+considerações já expostas nos itens III.3.1 a III.3.4, propondo-se ao TCU, por inobservância do
+princípio da atualidade das informações, disposto no art. 11, III, do Decreto 11.529/2023, e
+conforme os termos do art. 9º da Resolução-TCU 315/2020, dar ciência:
+a)       à Secretaria Nacional de Periferias do Ministério das Cidades, de que foi identificada
+desatualização das informações relativas ao Termo de Compromisso 0402323-04/2012: no
+Portal da Transparência do Governo Federal, no que concerne ao valor do convênio; e no
+Painel da Carteira de Investimentos do Ministério das Cidades, no que concerne aos valores
+empenhado, liberado, executado, de investimento e de repasse; e
+b) à Caixa Econômica Federal, de que foi identificada desatualização das informações relativas
+ao Termo de Compromisso 0402323-04/2012 no Portal da Transparência da Caixa Econômica
+Federal, no que concerne: à data do último ateste de medição; ao percentual de obra/serviço
+executado; e ao percentual informado pelo tomador da obra/serviço.
+IV. Análise dos comentários dos gestores
+121. A equipe de auditoria julga desnecessária a remessa do relatório preliminar de auditoria
+para comentários dos gestores, tendo em vista a baixa complexidade e impacto dos achados e a
+ausência de constatações que possam resultar em proposta de determinação à unidade
+jurisdicionada, nos termos do item 145 das Normas de Auditoria do TCU (NAT).
+V. Conclusão
+122. Realizou-se auditoria no município do Rio de Janeiro, no período entre 23/1/2024 e
+10/5/2024, com o objetivo de verificar a conformidade das ações relacionadas ao Termo de
+Compromisso 0402.323-04/2012, que tem por objeto a realização de obras de contenção de
+encostas em áreas de risco alto e muito alto nas zonas Central e Tijuca do município carioca.
+Para financiamento dessas intervenções, a União, por intermédio do Ministério das Cidades -
+Secretaria Nacional de Periferias, comprometeu-se, à época, a repassar R$ 96.474.400,00 (fonte
+OGU) ao ente federado, sem contrapartida. Valor retificado para R$ 80.297.769,82, via Termo
+Aditivo de Supressão (19/10/2023).
+123. O objetivo principal da ação de controle restou definido no sentido de “Avaliar a atuação
+dos atores responsáveis pelas ações de prevenção a desastres no município do Rio de Janeiro,
+com vistas a identificar desconformidades na atuação desses entes que possam prejudicar ou
+reduzir o alcance dos objetivos da PNPDC”. De forma complementar, como objetivo
+
+                                                                                                                      23
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+secundário, o trabalho buscou certificar se os mecanismos de transparência do instrumento de
+transferência permitem a efetiva disponibilização de informações ao público em geral, em
+consonância com um dos “objetivos chaves” (Objective and Key Results - OKR) estabelecidos
+pelo TCU para a sua atuação (PET 2023-2028).
+124. Nesse contexto, com vistas ao alcance desses objetivos, foram formuladas as seguintes
+questões de auditoria durante a fase de planejamento dos trabalhos:
+a) Questão 1: Os preços dos serviços definidos no orçamento da obra são compatíveis com os
+valores de mercado?
+b) Questão 2: Há indícios que apontem falhas quanto à correta execução do objeto, à justa
+remuneração pela contraprestação dos serviços e à continuidade das obras?
+c) Questão 3: Os procedimentos de seleção adotados para a contratação do objeto favorecem a
+competitividade e a seleção da melhor proposta para a Administração?
+d) Questão 4: Há entraves injustificados à execução física das obras?
+e) Questão 5: A disponibilidade de recursos orçamentários e financeiros para a execução dos
+serviços remanescentes é adequada?
+f) Questão 6: A transparência do Termo de Compromisso permite a correta compreensão do
+investimento realizado pela União?
+125. Quanto à questão de auditoria 1, após análise dos orçamentos das licitações das Etapas 6
+e 7, com a utilização de curva ABC e a comparação dos preços com os dos sistemas de
+referência oficiais, principalmente Sicro e Sinapi, não foram identificados indícios relevantes de
+sobrepreço nas planilhas orçamentárias.
+126. No tocante a eventuais indícios que apontem falhas quanto à correta execução do objeto, à
+justa remuneração pela contraprestação dos serviços e à continuidade das obras (questão de
+auditoria 2), não foram identificadas divergências relevantes dignas de registro.
+127. Em relação à questão de auditoria 3, os procedimentos de auditoria aplicados
+constataram fragilidades que podem prejudicar a competitividade e a seleção da melhor
+proposta para a administração, dada a inobservância de boas práticas alusivas à contratação
+de obras públicas pela Geo-Rio no processo licitatório da Concorrência Pública 03/2018 - Geo-
+Rio (Etapa 7).
+128. Neste contexto, conforme exposto no achado III.2, identificaram-se impropriedades quanto
+à não realização de análise comparativa prévia para evidenciar as vantagens e desvantagens
+dos regimes de licitação possíveis de serem praticados, com ausência de motivação para o
+emprego da empreitada por preços unitários (EPU); à disponibilização de informações
+incompletas e/ou desatualizadas aos licitantes; e à previsão de aditivos contratuais em
+desacordo com a legislação vigente.
+129. No que concerne à questão de auditoria 4, relativa a possíveis entraves injustificados à
+execução física das obras, constatou-se, conforme exposto no achado III.1, a lentidão na retomada das
+obras do termo de compromisso, com inexecução total das Etapas 3 e 7 e parcial da Etapa 6, em
+consequente agravo da situação de baixa execução físico-financeira e de atrasos na execução do
+empreendimento.
+130. Tal constatação foi corroborada devido à intempestividade de aprovação das Autorizações
+de Início de Obra (AIO) das Etapas 3 e 7 do Termo de Compromisso 0402.323-04 pelo
+Ministério das Cidades ao longo dos exercícios de 2021 a 2023, e à lentidão da Fundação Geo-
+Rio na atualização dos projetos e orçamentos das Etapas 3, 6 (metas remanescentes) e 7.
+
+                                                                                                                      24
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+         TRIBUNAL DE CONTAS DA UNIÃO                                                                   TC 000.591/2024-6
+
+131. Da aplicação dos procedimentos da questão de auditoria 5, considerados o cronograma
+do Plano de Ação da Geo-Rio, de 13/3/2024, e os valores referenciais consignados tanto nas
+AIOs emitidas para as Etapas 3 e 7, quanto na versão mais recente dos projetos da Etapa 6,
+exarada pela Geo-Rio em 5/4/2024, concluiu-se que, via de regra, os saldos vinculados ao termo
+de compromisso em tela possibilitam, para o presente exercício financeiro, o contínuo fluxo
+orçamentário e financeiro para o início das obras previstas a serem licitadas.
+132. Ainda, em relação à transparência associada ao instrumento de repasse, objeto da questão
+de auditoria 6, e conforme exposto no achado III.3, constatou-se que as diversas informações
+desatualizadas, disponibilizadas no Painel da Carteira de Investimentos do Ministério das
+Cidades e nos Portais de Transparência do Governo Federal e da Caixa Econômica Federal,
+não permitem a exata compreensão do investimento realizado pela União no município do Rio
+de Janeiro/RJ.
+133. Houve, portanto, desconformidade com a publicidade da transferência voluntária e o
+princípio da atualidade das informações, previsto no art. 11 do Decreto 11.529/2023, com
+impacto negativo ao alcance dos objetivos da Política de Transparência e Acesso à Informação
+da Administração Pública Federal.
+134. Dos exames procedidos nas questões analisadas, os três achados de auditoria
+anteriormente apresentados foram classificados como Falhas ou Impropriedades (F/I),
+conforme art. 2º, inciso VII, da Resolução-TCU 280/2016, inclusive, por não se enquadrarem no
+disposto no artigo 143, §1º, inciso IV (Irregularidade Grave com recomendação de Paralisação
+- IGP), da Lei 14.791, de 29/12/2023 (LDO 2024). As situações indesejadas poderão ser
+afastadas/mitigadas pelos entes envolvidos em 2024.
+135. Como boa prática, destaca-se a visita ao Centro de Comando e Operações da Prefeitura
+do Rio de Janeiro (COR), realizada pela equipe de auditoria em 4/4/2024, sob guia de
+representantes da Geo-Rio. Haja vista sua capacidade de monitorar e responder a incidentes em
+tempo real, com a redução do tempo de resposta a emergências, a melhoria à gestão do trânsito
+e o aumento da segurança pública, o referido Centro tem desempenhado um papel vital na
+gestão do município do Rio de Janeiro.
+136. Trata-se, portanto, de uma plataforma integrada de gestão do risco a desastres no
+município, capaz de gerir, com celeridade, informações e processos relacionados à temática,
+sob impacto positivo ao alcance dos objetivos da Política Nacional de Proteção e Defesa Civil
+na localidade.
+137. Por outro giro, o volume de recursos fiscalizados alcançou o montante de R$
+80.297.769,02, referente ao valor atual do instrumento de repasse ora auditado.
+138. Entre os benefícios estimados desta fiscalização, busca-se colaborar para o
+aperfeiçoamento das ações de gestão do Termo de Compromisso 0402.323-04/2012, em especial
+no que tange à necessidade de celeridade na execução das etapas remanescentes do
+empreendimento, dada a importância socioeconômica a que se relacionam, de modo que as
+etapas pendentes sejam retomadas, a avença concluída e a sociedade usufrua dos benefícios
+advindos das obras ainda devidas.
+139. Por derradeiro, registra-se a proposta de dispensa do envio do relatório preliminar aos
+gestores para manifestação, tendo em vista a ausência de ocorrências ensejadoras da expedição
+de recomendações ou determinações (NAT 145).
+VI. Proposta de encaminhamento
+140. Ante todo o exposto, submetem-se os autos à consideração superior, propondo:
+140.1.   Dar ciência à Secretaria Nacional de Periferias do Ministério das Cidades, com
+                                                                                     25
+
+   Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+fundamento no art. 9º, da Resolução-TCU 315/2020, que em relação ao Termo de Compromisso
+0402323-04/2012, do programa PAC2 Contenção de encostas no município do Rio de
+Janeiro/RJ, foram identificadas as seguintes impropriedades:
+      a) atraso para a retomada das Etapas 3 e 7, em razão da intempestividade de aprovação
+das Autorizações de Início de Obra (AIO) das referidas etapas pelo Ministério das Cidades ao
+longo dos exercícios de 2021 a 2023, situação que configura inobservância ao art. 37, caput, da
+Constituição Federal de 1988; aos incisos I, III, IV do art. 4º do Decreto Federal 9.203/2017;
+aos incisos III do art. 4º, I do art. 5º e IV do art. 6º da Lei 12.608/2012, que instituiu a Política
+Nacional de Proteção e Defesa Civil (PNPDEC); e à cláusula 3ª (Das Obrigações) do Termo de
+Compromisso 0402323-04 (achado III.1 do relatório); e
+     b) desatualização de informações: no Portal da Transparência do Governo Federal, no
+que concerne ao valor do convênio; e no Painel da Carteira de Investimentos do Ministério das
+Cidades, no que concerne aos valores empenhado, liberado, executado, de investimento e de
+repasse, em inobservância ao princípio da atualidade das informações, disposto no art. 11, III,
+do Decreto 11.529/2023 (achado III.3 do relatório).
+140.2. Dar ciência ao município do Rio de Janeiro/RJ (Fundação Geo-Rio), com fundamento
+no art. 9º, da Resolução-TCU 315/2020, que em relação ao Termo de Compromisso 0402323-
+04/2012, do programa PAC2 Contenção de encostas no município do Rio de Janeiro/RJ, foram
+identificadas as seguintes impropriedades:
+a)       atraso para a retomada das Etapas 3 e 7, em razão da fragilidade da gestão do Termo
+de Compromisso pelo município do Rio de Janeiro, especificamente quanto à atualização dos
+projetos e orçamentos das Etapas 3, 6 e 7, necessária à recontratação dos serviços pendentes
+correspondentes, e ao reiterado descumprimento das metas e resultados firmados junto à Caixa
+Econômica Federal nos Planos de Ação elaborados pela Fundação em 15/6/2023, 20/7/2023 e
+28/12/2023, situação que configura inobservância ao art. 37, caput, da Constituição Federal de
+1988; aos incisos I, III, IV do art. 4º do Decreto Federal 9.203/2017; aos incisos III do art. 4º, I
+do art. 5º e I do art. 8º da Lei 12.608/2012, que instituiu a Política Nacional de Proteção e
+Defesa Civil (PNPDEC); à cláusula 3ª (Das Obrigações) do Termo de Compromisso 0402323-
+04; e ao atual prazo de execução do empreendimento, segundo o último Termo Aditivo firmado
+(Portaria 863/2023, SNP/MCID, art. 1º) (achado III.1 do relatório).
+b)      no modelo de licitação e contratação de obras firmado pela Geo-Rio no âmbito do
+termo de compromisso, a partir da análise da Concorrência Pública 3/2018 - Geo-Rio e do
+Termo de Contrato nº 2/2019 (Etapa 7):
+b.1) a não realização de análise comparativa prévia para evidenciar as vantagens e
+desvantagens dos regimes de contratação possíveis de serem praticados, com ausência de
+motivação para fundamentar a adoção do regime de execução mediante empreitada por preços
+unitários na contratação de obra (já que na GEO-RIO apenas se utiliza a empreitada por preços
+unitários, sem avaliação dos possíveis benefícios do emprego de outros regimes) - situação em
+que se configurou inobservância às Leis 12.642/2011 (art. 8º, § 2º) e 9.784/1999 (art. 2º, caput,
+e art. 50, §1º) à época, e que caso seja reproduzida nas contratações futuras das Etapas 3, 6 e 7,
+contrariará as Leis 14.133/2021 (art. 18º, incisos III, VII e X; art. 18º, § 1º, inciso XIII, e § 2º) e
+9.784/1999 (art. 2º, caput, e art. 50, §1º) (achado III.2 do relatório);
+b.2) a disponibilização de informações incompletas e/ou desatualizadas aos licitantes (alteração
+significativa de projeto após a publicação do edital de licitação respectivo), situação em que se
+configurou inobservância à Lei 8.666/1993 (art. 6º, inc. IX) à época vigente, e que caso seja
+
+                                                                                                                      26
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+        TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+reproduzida nas contratações futuras das Etapas 3, 6 e 7, contrariará a Lei 14.133/2021 (art. 6º,
+inc. XXV) (achado III.2 do relatório); e
+b.3) a previsão contratual de aditivos ou alterações contratuais (Contrato Geo-Rio nº 2/2019 -
+Etapa 7) em desconformidade com os limites previstos na Lei 8.666/1993 (art. 65º, § 1º) e/ou
+que não atendem às condicionantes previstas para a extrapolação desses limites, situação que
+caso seja reproduzida nas contratações futuras das Etapas 3, 6 e 7 contrariará a Lei
+14.133/2021 (art. 125º) e a jurisprudência do TCU, em desrespeito aos princípios da
+razoabilidade e da proporcionalidade, sem satisfazer cumulativamente aos demais pressupostos
+do Acórdão 1.826/2016-TCU/Plenário (Min. Relator Augusto Sherman) (achado III.2 do
+relatório).
+
+140.3 Dar ciência à Caixa Econômica Federal, com fundamento no art. 9º, da Resolução-
+TCU 315/2020, que em relação ao Termo de Compromisso 0402323-04/2012, do programa
+PAC2 Contenção de encostas no município do Rio de Janeiro/RJ, foi identificada a seguinte
+impropriedade:
+a)    desatualização de informações no Portal da Transparência da Caixa Econômica Federal,
+no que concerne: à data do último ateste de medição; ao percentual de obra/serviço executado;
+e ao percentual informado pelo tomador da obra/serviço, em inobservância ao princípio da
+atualidade das informações, disposto no art. 11, III, do Decreto 11.529/2023 (achado III.3 do
+relatório).” (grifos no original)
+
+      É o relatório.
+
+                                                                                                                      27
+
+    Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449185.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                       TC 000.591/2024-6
+
+                                                            VOTO
+
+          Trata-se de auditoria de conformidade, no âmbito do Fiscobras 2024, nas “Obras de
+contenção de encostas no Rio de Janeiro/RJ”, localizadas em setores de risco alto e muito alto nas
+zonas Central e Tijuca do município do Rio de Janeiro/RJ, alusivos ao Termo de Compromisso
+0402.323-04, pactuado entre a União, por intermédio do Ministério das Cidades, e o município
+carioca.
+I – Visão geral da fiscalização
+2.        O termo de compromisso em exame envolve a execução de obras em seis etapas,
+razoavelmente resumidas conforme a tabela a seguir:
+Situação das etapas do Termo de Compromisso
+                                                                                                       Valor executado
+Etapa    Metas celebradas                          Situação da execução física
+                                                                                                       (R$)
+         (G12): Rio Comprido 2 - Bispo,            - Metas Bispo e Pantanal suprimidas                        5.466.503,98
+  1
+         Pantanal e Sumaré                         - Meta Sumaré concluída
+         (G4): Rio Comprido 3 -                    - Metas Bananal e Vila Alexandrina
+                                                                                                              4.312.090,71
+  2      Bananal, Vila Alexandrina e               suprimidas
+         Catumbi                                   - Meta Catumbi concluída
+         (G13): Rio Comprido 1 -
+                                                   - Metas Matinha, Paula Ramos,
+         Matinha, Paula Ramos,
+                                                   Fogueteiro, Sta. Alexandrina,
+  3      Fogueteiro, Sta. Alexandrina,                                                                              -
+                                                   Escondidinho, Prazeres, Clara Nunes e
+         Escondidinho, Prazeres, Clara
+                                                   Rato sob execução física não iniciada
+         Nunes e Rato
+         (G16): Santa Teresa - Coroado,
+                                                   - Metas Coroado, Ocidental Fallet,
+         Ocidental Fallet, Fazenda
+                                                   Fazenda Catete, Vila Elza, Vila Pereira
+  4      Catete, Vila Elza, Vila Pereira                                                                      13.188.175,26
+                                                   da Silva, Morro dos Cabritos e Júlio
+         da Silva, Morro dos Cabritos e
+                                                   Otoni concluídas
+         Júlio Otoni
+                                                   - Meta Arrelia suprimida
+         (G8): Andaraí - Morro do
+  5                                                - Metas Morro do Andaraí e Jamelão                         4.668.542,17
+         Andaraí, Arrelia e Jamelão
+                                                   concluídas
+                                                   - Metas Liberdade e Chacrinha
+         (G9): Tijuca -
+  6                                                suprimidas                                                 1.937.840,36
+         Liberdade, Chacrinha e Coréia
+                                                   - Meta Coréia concluída
+                                                   - Meta Mangueira suprimida
+         (G18): Tuiuti, Vila Miséria,              - Metas Tuiuti, Vila Miséria e Parque
+  7                                                                                                                 -
+         Parque Candelária e Mangueira             Candelária sob execução física não
+                                                   iniciada
+Fonte: Dados de Instrumento Contratual e Execução (12/4/2024) do Sistema Iplan/Rio (Evidência 21)
+3.          Os trabalhos avaliaram a legalidade e a legitimidade de atos e contratos praticados no
+referido instrumento, envolvendo R$ 80.297.767,82 de recursos da União. Para tal, examinaram-se
+atos e documentos relativos a projetos, orçamentos, licitações e contratações de obras civis do
+empreendimento, sob responsabilidade da Prefeitura do Rio de Janeiro (Fundação Geo-Rio).
+4.          Nesse objetivo, a fiscalização buscou responder as seguintes questões de auditoria: (i) os
+preços dos serviços definidos nos orçamentos das obras são compatíveis com os valores de mercado?;
+(ii) há indícios que apontem falhas quanto à correta execução do objeto, à justa remuneração pela
+contraprestação dos serviços e à continuidade das obras?; (iii) os procedimentos de seleção adotados
+para a contratação do objeto favorecem a competitividade e a seleção da melhor proposta para a
+Administração?; (iv) há entraves injustificados à execução física das obras?; (v) a disponibilidade de
+                                                                                                                               1
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+recursos orçamentários e financeiros para a execução dos serviços remanescentes é adequada?; e (vi) a
+transparência do Termo de Compromisso permite a correta compreensão do investimento realizado
+pela União?
+5.          Feitos os exames necessários, a equipe da Unidade de Auditoria Especializada em
+Infraestrutura Urbana e Hídrica (AudUrbana) reportou os seguintes achados:
+           a) agravamento da baixa execução físico-financeira do empreendimento, com atraso na
+execução, dada a lentidão na retomada das Etapas 3, 6 e 7, decorrente da intempestividade de
+aprovação das autorizações de início de obra das etapas 3 e 7 pelo Ministério das Cidades, no período
+de 2021 a 2023, e da lentidão na atualização dos projetos e orçamentos das Etapas 3, 6 e 7 (metas
+pendentes) por parte da Fundação Geo-Rio;
+             b) impropriedades no modelo licitatório adotado pela Geo-Rio, constatadas na
+Concorrência Pública 03/2018 (Etapa 7), as quais, segundo a unidade técnica, caso reproduzidas nas
+licitações remanescentes do termo de compromisso, ensejarão inobservância das boas práticas alusivas
+às contratações de obras públicas, quais sejam:
+           b.1) ausência de motivação acerca do regime de execução contratual adotado (empreitada
+por preço unitário);
+            b.2) disponibilização de informações incompletas e/ou desatualizadas aos licitantes, em
+face da defasagem dos projetos; e
+           b.3) previsão contratual de formalização de termos aditivos em desacordo com a
+jurisprudência do TCU, em razão da presença de faixa de tolerância, tornando desnecessário o
+aditamento contratual em caso de acréscimo ou compensação de quantitativos de serviços;
+           c) divulgação de informações desatualizadas acerca do objeto no Painel da Carteira de
+Investimentos do Ministério das Cidades e nos portais de transparência do Governo Federal e da Caixa
+Econômica Federal, em prejuízo à transparência da real extensão da atuação governamental
+correspondente e ao princípio da atualidade das informações (Decreto 11.529/2023, art. 11).
+6.         Os testes de auditoria tendentes à verificação da justeza dos preços unitários contratados,
+bem como a fidedignidade dos quantitativos orçados e medidos não indicaram haver indícios de
+sobrepreço ou superfaturamento.
+7.          Como boa prática, a equipe de fiscalização destacou a visita ao Centro de Comando e
+Operações da Prefeitura do Rio de Janeiro (COR), realizada em 4/4/2024, sob guia de representantes
+da Geo-Rio. Haja vista sua capacidade de monitorar e responder a incidentes em tempo real, a
+estrutura tem desempenhado um papel vital na gestão do município do Rio de Janeiro/RJ, com a
+redução do tempo de resposta a emergências, a melhoria à gestão do trânsito e o aumento da segurança
+pública.
+8.          Levando em conta a ausência de prejuízo concreto aos cofres públicos ou à
+competitividade do certame, os auditores classificaram os achados como “falhas ou impropriedades”,
+conforme art. 2º, inciso VII, da Resolução-TCU 280/2016, podendo tais situações indesejadas serem
+afastadas/mitigadas pelos responsáveis. Nesses termos, o encaminhamento sugerido foi a ciência aos
+jurisdicionados.
+II – Dos achados de auditoria e da análise do relator
+9.         Concordo com os exames instrutivos, pelos seus exatos fundamentos – devidamente
+reproduzidos no relatório antecessor – quanto à ciência ao município do Rio de Janeiro/RJ (Fundação
+Geo-Rio) acerca do atraso para a retomada das etapas 3 e 7, em razão da irregular desatualização dos
+projetos e orçamentos necessários à recontratação dos serviços pendentes, bem como ao reiterado
+
+                                                                                                                             2
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+descumprimento das metas e resultados firmados junto à Caixa Econômica Federal nos Planos de Ação
+elaborados pela Fundação em 15/6/2023, 20/7/2023 e 28/12/2023.
+10.         Indicado, igualmente, que se dê ciência à municipalidade sobre a inadequação de
+disponibilizar informações incompletas e/ou desatualizadas aos licitantes (alteração significativa de
+projeto após a publicação do edital de licitação respectivo), situação em que se configura
+inobservância à legislação vigente.
+11.         Entendo como necessária, ainda, a ciência à Secretaria Nacional de Periferias do Ministério
+das Cidades de que tanto houve impropriedades concernentes à intempestividade de aprovação das
+Autorizações de Início de Obra (AIO) para as etapas 3 e 7 do empreendimento pelo Ministério das
+Cidades quanto a desatualização de informações no Portal da Transparência do Governo Federal, no
+que se refere ao valor do convênio e ao Painel da Carteira de Investimentos da pasta ministerial, em
+relação aos valores empenhado, liberado, executado, de investimento e de repasse, em inobservância
+ao princípio da atualidade das informações, disposto no art. 11, III, do Decreto 11.529/2023.
+12.         No que toca, todavia, às ciências à Geo-Rio sobre práticas relacionadas à empreitada por
+preço unitário, entendo que o assunto merece maior reflexão.
+13.         A AudUrbana situou que, no âmbito da Concorrência Pública 3/2018, a Geo-Rio não
+realizou análise comparativa entre os regimes de licitação possíveis de serem praticados, não tendo
+apresentado, portanto, motivação para a sua escolha padrão em adotar o regime de empreitada por
+preço unitário.
+14.         Como se sabe, o Acórdão 1.977/2013-Plenário, dispõe, em seu subitem 9.1.1, o seguinte:
+      “9.1.1. a escolha do regime de execução contratual pelo gestor deve estar fundamentada nos
+       autos do processo licitatório, em prestígio ao definido no art. 50 da Lei 9.784/99;”
+15.         Não havendo, na fase interna do processo, os motivos que levaram a Administração a
+escolher o regime de execução de empreitada por preço unitário – em detrimento da empreitada por
+preço global –, a unidade técnica sugeriu uma ciência aos responsáveis acerca da impropriedade.
+16.         Veja-se, contudo, que a própria decisão nominada aduz, em seu subitem 9.1.3:
+“a empreitada por preço global, em regra, em razão de a liquidação de despesas não envolver,
+necessariamente, a medição unitária dos quantitativos de cada serviço na planilha orçamentária, nos
+termos do art. 6º, inciso VIII, alínea 'a', da Lei 8.666/93, deve ser adotada quando for possível definir
+previamente no projeto, com boa margem de precisão, as quantidades dos serviços a serem
+posteriormente executados na fase contratual; enquanto que a empreitada por preço unitário deve ser
+preferida nos casos em que os objetos, por sua natureza, possuam uma imprecisão inerente de
+quantitativos em seus itens orçamentários, como são os casos de reformas de edificação, obras com
+grandes movimentações de terra e interferências, obras de manutenção rodoviária, dentre outras;”
+(grifou-se).
+17.         Entendo que, nas obras objeto do instrumento edilício fiscalizado – contenção de encostas
+–, essa imprecisão intrínseca de quantitativos se faz presumida, tornando a escolha da empreitada por
+preços unitários um tanto óbvia. O volume de escavações, bota-fora, atirantamentos, elementos de
+drenagem, retaludamentos e outras providências necessárias ao feito não se apresentam – por melhor
+que seja o projeto – uma razoável certeza quantitativa, dependendo relevantemente das reais (e muito
+imprecisas) características do solo, umidade e condições de campo. Existe, ao contrário, uma intuitiva
+convicção de que os volumes de serviço em campo não serão exatamente iguais aos orçados.
+18.        Não havendo na Lei 14.133/2021 disposições que contrariem o disposto no Acórdão
+1.977/2013-Plenário – pelo contrário, as poucas novidades no texto confirmam as disposições no
+aludido decisum –, ajuízo como desnecessária a ciência.
+
+                                                                                                                             3
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+19.         Em paralelo, a equipe de fiscalização também entendeu como irregular o seguinte
+dispositivo do edital:
+     “CLÁUSULA NONA – ALTERAÇÃO DE QUANTITATIVOS
+     Na vigência do Contrato, as quantidades dos itens constantes da Planilha de quantitativos e
+     Custos Unitários (Anexo III) poderão ser acrescidas em até 30% (trinta por cento), por item, da
+     quantidade primitiva, a juízo exclusivo da Fiscalização, desde que o acréscimo não altere o
+     valor do Contrato, na forma do disposto no art. 65 da Lei Federal nº 8.666/93, e sejam
+     observadas as demais disposições do Edital e do Contrato.
+     Parágrafo Primeiro - Em circunstâncias especiais, devidamente justificadas e mediante prévia
+     autorização do CONTRATANTE, as quantidades referidas no caput desta Cláusula poderão ser
+     acrescidas em percentual superior a 30% (trinta por cento), por item, da quantidade primitiva,
+     ou substituídos, total ou parcialmente, para outras quantidades de itens novos constantes da
+     tabela de preços adotada neste Contrato dentro do limite de 10% (dez por cento) do valor do
+     Contrato, desde que as substituições sejam imprescindíveis à perfeita execução da obra e os
+     preços unitários respectivos conservem o valor da proposta de preços” (grifou-se).
+20.         Na prática, acréscimos de quantitativos unitários, em até 30%, não careceriam de termo
+aditivo, desde que o valor global do contrato não fosse alterado. Excepcionalmente, ainda, poderia
+haver compensação de quantidades entre os diversos serviços – ou mesmo de encargos já existentes
+como itens novos no contrato – desta vez, dentro de um limite de 10% do valor contratado.
+21.         O relatório de auditoria ressalvou o entendimento pacificado de que tais disposições
+poderiam causar uma extrapolação dos limites de aditamento do contrato, considerando a
+impossibilidade de se compensarem acréscimos e supressões de quantidades de serviços (vide, por
+exemplo, Acórdão 2.157/2013-Plenário, relatado pela Min. Relatora Ana Arraes).
+22.         Ademais, a Decisão 215/1999-Plenário (relatado pelo Ministro-Substituto José Antônio
+Barreto de Macedo), estabeleceu que, nas hipóteses excepcionalíssimas – devidamente enumeradas no
+próprio julgado – de alterações consensuais qualitativas de contratos de obras e serviços, é facultado à
+Administração ultrapassar os limites preestabelecidos no art. 65, §§ 1º e 2º, da Lei 8.666/1993,
+observados os princípios da finalidade, da razoabilidade e da proporcionalidade, além dos direitos
+patrimoniais. Apesar de tal decisão ter sido moldada a partir do texto da Lei 8.666/1993, igualmente
+perfilho entendimento de que o Capítulo VII da Lei 14.133/2021 não tenha trazido novidade que torne
+inaplicável a tese defendida naquele julgado.
+23.        Citaram-se, ainda, achados de auditoria semelhantes em outros processos. Posso
+acrescentar algumas decisões pretéritas deste Tribunal, como os Acórdãos 600/2007-1ª Câmara
+(relator: Min. Marcos Vilaça), 1.811/2007-Plenário (relator: Min. Augusto Nardes), 1.606/2008-
+Plenário (relator: Min. Raimundo Carreiro) e 170/2018-Plenário (de minha relatoria), no mesmo
+sentido.
+24.         Creio que é chegado o tempo de evoluir nessa jurisprudência. Acredito que algumas
+imprecisões, por serem já esperadas pelas partes – e, portanto, já estarem “contratualizadas” –,
+poderiam ser feitas por mero apostilamento, respeitado o valor global do contrato, pelos motivos que
+passo a dissertar.
+25.        Um aditivo contratual, afinal, é um novo acordo de vontades. Já sendo admitida e esperada
+pela Administração e pelo particular a imprevisibilidade das exatas quantidades necessárias ao
+adimplemento da finalidade contratual, não há novo acordo a ser pactuado. Daí um apostilamento, para
+dar azo àquilo que já se sabia conhecido e acordado.
+26.        Em uma empreitada por preço unitário, como mesmo consta do subitem 9.1.3 do Acórdão
+1.977/2013-Plenário, parte-se da premissa de que, pelas características do objeto, existe uma
+                                                                                                                             4
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+imprecisão inerente de quantitativos. Alguns exemplos são o volume de entulho em reformas;
+compensações entre corte e aterros na terraplenagem; comprimento de estacas cravadas; cubagem de
+bota-fora; remanejamento de interferências; destocamento de árvores; tonelagem de material
+betuminoso (somente precisada após de ensaios de estabilidade do material, feitas em campo); entre
+outros. Essa imponderação também pode ser encontrada em alguns contratos continuados, como de
+manutenção (predial, elevadores, ar-condicionado e veículos), promoção de eventos, comunicação
+visual e conservação rodoviária: todos convivem com uma sabida incerteza nas exatas quantidades
+necessárias ao atendimento das finalidades avençadas.
+27.        Essa imprecisão é intrínseca ao objeto e, sobre isso, não existe surpresa para nenhuma das
+partes no ato de manifestação de vontades. Pode-se dizer, em digressão razoável, que a incerteza –
+uma vez sabida – é pactuada e faz parte do contrato.
+28.         Atualmente, os aditivos contratuais para “equilibrar” essas necessidades não raramente são
+mensais, em questionável eficiência burocrática nesse tipo de demanda que, de novo, já se sabe
+necessária. Lembro que os princípios da razoabilidade, proporcionalidade e celeridade estão
+explicitamente declarados no art. 5º da Lei 14.133/2021.
+29.         Em direito comparado – com práticas do mercado privado, inclusive internacional –, trago
+excerto da literatura técnica sobre o assunto (LIMMER):
+     “O contrato de construção pode ser de preço fixo, também dito de preço global (do inglês lump
+     sum contract), no qual a execução de toda a obra é acertada por um valor global e fixo, que
+     inclui a execução de todos os serviços com mão de obra adequada e o fornecimento de materiais
+     e equipamentos necessários à sua execução. O contrato de preço fixo tem o seu valor imutável
+     quando considerado em moeda constante [...]
+     O contrato de preço fixo (ou de preço global) pressupõe uma definição minuciosa de todos os
+     componentes da obra, de modo que seus custos possam ser orçados com margem mínima de
+     incerteza. Essa margem é, normalmente, coberta por uma taxa percentual sobre o custo orçado,
+     denominada eventuais. A definição minuciosa de todos os componentes da obra é dada pelo
+     projeto detalhado de engenharia.
+     Outra modalidade de contrato de preço fixo é o de preço unitários, no qual o contratado se
+     obriga a executar cada unidade de serviço previamente definida por um determinado preço
+     acordado. Este preço é vinculado a uma certa faixa de variação em torno da quantidade
+     prevista para cada tipo de serviço, função da escala de produção. Caso a variação da
+     quantidade extrapole a faixa estabelecida, o preço unitário do serviço deverá ser renegociado.
+     O somatório do projeto do preço de cada unidade do produto do preço de cada unidade de
+     serviço pela respectiva quantidade permite estabelecer o valor global do contrato, devendo-se
+     observar que nesta modalidade o fixo é o preço unitário, considerado em moeda constante,
+     podendo o valor final do contrato oscilar para mais ou para menos em função da precisão com
+     que se possa estimar previamente os quantitativos de cada unidade de serviço” (Limmer, Carl
+     Vicente. Planejamento, Orçamentação e Controle de Projetos e Obras. LTC – Livros Técnicos e
+     Científicos. Editora S.A. Rio de Janeiro. 1ª edição, 1997. Ps. 158 e 159) (grifou-se).
+30.       Em mais uma publicação consagrada na engenharia e arquitetura, assim ensinam Hapin e
+Woodhead:
+     “Desde que os documentos contratuais são incluídos por referência no acordo formal, as linhas
+     nos desenhos, as palavras nas especificações técnicas e todos os outros aspectos da
+     documentação contratual passa a ser obrigações legais. Quaisquer alterações desses
+     documentos passam a ser alterações de contrato. [...] certas formas de contrato, como contrato
+     por preço unitário, têm certo grau de flexibilidade. Entretanto, o estipulado em contratos por
+     preço total não tem legalmente como ter mudanças de interpretação. Na época em que é
+                                                                                                                            5
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+            TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+submetido para a consideração dos licitantes [...], ele representa uma condição do escopo do
+projeto tao precisa como os desenhos finais de um avião ou de um violino. Mudanças impostas,
+por qualquer razão, durante a construção representam uma alteração de um acordo legal e,
+portanto, devem ser tratadas formalmente como uma modificação do contrato [...]
+[...]
+Projetos de engenharia são baseados nas condições de campo de projeto tal como vistas pelo
+arquiteto/engenheiro ou projetista. As condições, tanto para a estrutura e os acabamentos como
+para sistemas elétricos e mecânicos, acima do solo, são constantes e facilmente determináveis.
+Esse não é o caso quando se está projetando a infraestrutura, ou o subsolo de uma construção.
+Como a possibilidade de o projetista visualizar o que está sob a superfície do terreno é limitada,
+ele tem que se basear em aproximações que indicam a natureza geral do solo e as condições das
+rochas sob a superfície com base em uma série de furos de sondagem [...]
+[...]
+Além da desvantagem [do preço global] já vista (a necessidade de se ter plantas detalhadas e
+especificações completas antes da concorrência e do início da construção), as dificuldades que
+existem nas modificações de projeto ou nas mudanças contratuais por causa de modificações
+nas condições são uma desvantagem importante. A flexibilidade dessa forma contratual é muito
+limitada. Qualquer desvio das plantas e especificações originais para acomodar uma
+modificação deve ser considerado uma ordem de modificação [...]. Isso leva a uma
+predisposição para litígio a uma considerável argumentação sobre o custo das modificações
+contratuais, realçando o relacionamento adversário entre proprietário e construtor.
+A forma de contrato pelo preço global é em princípio utilizada na construção civil onde podem
+ser desenvolvidas plantas e especificações detalhadas que necessitam de pequenas modificações
+ou de nenhuma modificação. Contratos com grandes volumes de terraplanagem ou de trabalhos
+subterrâneos normalmente não são assinados na forma de contrato a preço global, já que esses
+contratos devem ser suficientemente flexíveis para lidar com o imponderável inerente a
+trabalhos subterrâneos. Contratos públicos para prédios ou residências são candidatos típicos a
+concorrências de contratos por preço global.
+[...]
+Em contraste com o tipo de contrato por preço global, ou preço fixo, o contrato a preço unitário
+permite alguma flexibilidade em relação a variações de quantidades de serviços realizados
+durante a construção. Nesse tipo de contrato, o projeto é subdividido em itens de trabalhos que
+podem ser caracterizados por quantitativos, tais como metro cúbico, metro linear, metro
+quadrado e unidades [...]. O construtor cota o preço por unidade, em vez do preço global do
+trabalho. [...]
+[...]
+As quantidades de preços unitários são baseadas na quantidade estimada especificada [...]
+A maioria dos contratos por preço unitário especifica uma renegociação do preço se a
+quantidade real medida no campo se desviar significativamente da quantidade estimada
+especificada [...]
+Em contratos por preços unitários, os pagamentos das parcelas ao construtor são feitos com
+base em medições precisas. Portanto, o proprietário deve ter uma boa estimativa do custo total
+do projeto baseada no preço total submetido. Entretanto, a diferença de quantidades medidas no
+campo e as quantidades estimadas levarão a diferenças no preço total do serviço. Assim, uma
+das desvantagens da forma contratual a preços unitários é que o proprietário não tem um preço
+                                                                                                                           6
+
+        Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+                  TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+      final total do trabalho até que o projeto termine. Em outras palavras, devem ser feitas previsões
+      para diferenças no orçamento. Além disso, é muito mais crítica a precisão da medição dos
+      quantitativos no campo do que para contratos por preço global. As quantidades medidas no
+      campo devem ser exatas, já que elas são, de fato, as quantidades a serem pagas. Portanto, as
+      equipes de medição do proprietário devem ser mais cuidadosas e precisa em seus trabalhos,
+      porque as quantidades medidas estabelecem o custo real do projeto.
+      [...]
+      Além da flexibilidade de acomodar a variação nas quantidades medidas no campo, o contrato a
+      preços unitários tem a vantagem adicional para o construtor de que as quantidades estimadas
+      que fazem parte do processo de concorrência só precisam estar de acordo com as quantidades
+      dadas na planilha de custo (programadas). Portanto, a precisão da quantidade utilizada não
+      precisa ser tão exata como as utilizadas em um contrato a preço fixo (preço global). As folgas
+      para as diferenças em quantitativos em relação às quantidades estimadas também reduzem o
+      número de ordens de modificação [aditivos] devidas às diferenças automáticas permitidas.
+      Por causa dessa flexibilidade, os contratos a preços unitários são sempre utilizados em
+      contratos de construções pesadas e de rodovias [...]” (Hapin, Daniel W./Woodhead, Ronald W.
+      Administração da Construção Civil. LTC – Livros Técnicos e Científicos Editora S.A. Rio de
+      Janeiro. 2ª edição, 2004. Ps. 38 e 48-50) (grifou-se).
+31.        Como visto, a contratualização em admitir pagamentos variáveis, em face dessas
+imprecisões congênitas de quantitativos, é reconhecida no meio técnico. Novamente, por mais
+esmerado que seja o projeto, ainda assim, sabidamente, para algumas tipologias de obra, as
+quantidades finais fatalmente variarão, em comparação com o inicialmente estimado – e isso pode
+acontecer a cada verificação. Serão, então, tanto termos aditivos quanto o número de medições. A
+mora nessas alterações, e consequente atraso de pagamentos, corriqueiramente gera discussões sobre a
+necessidade de compensações moratórias em face de serviços já executados, mas pendentes de
+pagamento.
+32.         Veja-se que, nas situações discutidas, não há, exatamente, um erro de projeto. O objeto é o
+mesmo. O encargo foi executado tal qual as especificações projetadas, mas a diferença quantitativa só
+se faz possível de ser detalhadamente medida concomitantemente à execução, ou mesmo a posteriori.
+33.         Trago algumas situações corriqueiras, em um pouco mais de detalhes:
+      •     para se projetarem os volumes de terraplenagem, faz-se necessário a cubagem de cortes
+      necessários à feitura dos respectivos aterros. Para tal, consideram-se fatores de compactação
+      médios (geralmente 1,25), mas cada material apresenta características particulares. Uma mesma
+      jazida de solos, em profundidade de escavação distinta, pode apresentar coeficientes diferentes,
+      demandando uma alteração do balanço de quantidades de cortes e aterros. Em toda medição de
+      terraplenagem, haverá tal imponderação. Trata-se de uma imprecisão nata, já conhecida na
+      assinatura do contrato. Na realidade, as partes já têm essa expectativa de variação no ato de
+      manifestação de vontade;
+      •     os projetistas de fundação, com base nas áreas laterais das estruturas e o atrito estimado da
+      estaca, considerando a carga e um coeficiente de segurança (conceitualmente, impreciso,
+      majorando a carga e minorando a capacidade portante), “calculam” o cumprimento das
+      fundações. Em estacas cravadas, contudo, a profundidade de campo é dada pela chamada “nega”,
+      que é o comprimento médio obtido dos dez últimos golpes de cravação durante o processo de
+      execução. Tal quantitativo exato só é possível de ser avaliado durante a execução do serviço, e
+      essa condição, igualmente, é previamente sabida;
+      •     em desmontes de rocha, o volume de material a ser escavado por meio de extrapolação do
+      horizonte de sondagem realizado por meio de alguns furos no terreno. Não há absoluta certeza,
+      porém, que a quantidade será aquela planilhada. Cada uma das medições, após verificação, deve
+                                                                                                        7
+
+              Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+     contar com um croqui, apontando o real perfil do terreno e, a partir daí, paga-se a quantidade de
+     fato executada;
+     •     a quantidade de entulho nas demolições é um dos desafios dos orçamentistas. Algumas
+     vezes, estima-se tal montante em função do volume teórico antes da derrocagem. O volume
+     exato, entretanto, só é desvendado após a retirada do material; e
+     •     em contratos continuados para a manutenção de ar-condicionado, principalmente em seu
+     viés corretivo, com base em um histórico de ordens de serviço, estimam-se as quantidades de
+     materiais e equipamentos (entre filtros, tubos, conexões, gás, fios e bombas), mas a precisa
+     necessidade só será “descoberta” após a demanda. Muito embora se “contratualize”, a preços
+     unitários, seria diuturno o imperativo de numerosos aditivos (ainda que pequenos) para viabilizar
+     as reais necessidades do contratante.
+34.           Em todos esses casos, não há, propriamente, uma alteração do objeto ou desvio ao dever de
+licitar, situações que envolveriam uma alteração na manifestação de vontades e consequente aditivo
+contratual.
+35.         No âmbito de contratos públicos, contudo, haveria alguns riscos a serem saneados:
+certamente que o valor global do contrato não pode ser extrapolado. Há limitações orçamentárias e
+respeito a normativos de execução financeira maculados, sem o necessário aditivo contratual – e o
+trâmite de verificações que o acompanham.
+36.          Ainda, se os preços unitários se apresentarem com descontos heterogêneos, em relação aos
+valores de mercado, a mera variação de um e outro item poderia causar o desequilíbrio econômico-
+financeiro da avença, com redução dos descontos médios, afrontando o art. 14 do Decreto 7.983/2013
+e o art. 128 da Lei 14.133/2021, abaixo reproduzido:
+     “Art. 128. Nas contratações de obras e serviços de engenharia, a diferença percentual entre o
+     valor global do contrato e o preço global de referência não poderá ser reduzida em favor do
+     contratado em decorrência de aditamentos que modifiquem a planilha orçamentária.”
+37.         Pode ser, além disso, que as diferenças sejam tão grandes que modifiquem a essência do
+objeto, ou mesmo a própria solução projetada.
+38.        Em virtude desses riscos, tais variações congênitas de quantitativos admitiriam a alteração
+por mero apostilamento se, no caso de empreitadas por preço unitário:
+     a)    o pagamento for formalizado por meio do apostilamento da diferença de quantidades (art.
+     136 da Lei 14.133/2021), a ser realizado previamente ao pagamento ou, em casos de justificada
+     necessidade de antecipação de seus efeitos, com a formalização do apostilamento no prazo
+     máximo de 1 (um) mês, em consonância com o disposto no art. 132 da Lei 14.133/2021;
+     b)    as alterações de quantitativos não configurarem a transfiguração do objeto licitado, nos
+     termos do art. 126 da Lei 14.133/2021;
+     c)    não se referirem a erro ou alteração de projeto, decorrendo de imprecisões intrínsecas à
+     natureza dos serviços executados, impassíveis de serem estimadas a priori na concepção do
+     orçamento, tal como consta do subitem 9.1.3 do Acórdão 1.977/2013-Plenário;
+     d)    não houver a inclusão de novos serviços (modificação qualitativa) ou quantitativa relativa
+     às dimensões globais do objeto licitado;
+     e)    for especificado no instrumento convocatório, de forma razoável, o que vier a ser definido
+     como “pequenas alterações de quantitativas”;
+     f)    a diferença percentual entre o valor global do contrato e o preço global de referência não
+     for reduzida em favor do contratado, evitando a ocorrência do “jogo de planilhas” (art. 128 da
+     Lei 14.133/2021);
+     g)    não houver elevação do valor contratual;
+     h)    existir motivação, acompanhada de memória circunstanciada de cálculo, das supressões e
+
+                                                                                                                            8
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+      acréscimos realizados; e
+      i)    as supressões e os acréscimos forem computados no limite legal de 25% (ou 50% para
+      reformas de edificação ou equipamento) de aditamento contratual, vendando-se a compensação
+      entre eles, nos termos do Acórdão 749/2010-Plenário.
+39.         Julgo que uma ciência dessas condições pode ser endereçada à Geo-Rio. Tendo em vista o
+carácter paradigmático de tal decisão, faz-se oportuno encaminhar cópia da decisão, também, para a
+Câmara Nacional de Licitações e Contratos Administrativos (CNLCA/AGU/CGU).
+III – Conclusão
+40.         Diante de todo o dissertado, julgo que se deva dar ciência ao município do Rio de
+Janeiro/RJ (Fundação Geo-Rio), com fundamento no art. 9º, da Resolução-TCU 315/2020, que, em
+relação ao Termo de Compromisso 0402323-04/2012, do programa PAC2 Contenção de encostas no
+município do Rio de Janeiro/RJ, sobre os aspectos contratuais relativos às empreitadas por preço
+unitário discutidos no presente voto.
+41.        Também cabe ciência à municipalidade sobre a impropriedade concernente ao atraso para a
+retomada das Etapas 3 e 7, em razão da fragilidade da gestão do Termo de Compromisso pelo
+município do Rio de Janeiro/RJ, especificamente quanto à atualização dos projetos e orçamentos das
+Etapas 3, 6 e 7, necessária à recontratação dos serviços pendentes correspondentes, e ao reiterado
+descumprimento das metas e resultados firmados junto à Caixa Econômica Federal nos Planos de Ação
+elaborados pela Fundação em 15/6/2023, 20/7/2023 e 28/12/2023.
+42.          Finalmente, ainda em ciência, deve ser dado conhecimento ao município acerca da
+irregularidade encontrada no modelo de licitação e contratação de obras firmado pela Geo-Rio no
+âmbito do termo de compromisso, a partir da análise da Concorrência Pública 3/2018 - Geo-Rio e do
+Termo de Contrato 2/2019 (Etapa 7), com disponibilização de informações incompletas e/ou
+desatualizadas aos licitantes (alteração significativa de projeto após a publicação do edital de licitação
+respectivo).
+43.         Conveniente, também, dar ciência à Secretaria Nacional de Periferias do Ministério das
+Cidades, quanto ao atraso para a retomada das Etapas 3 e 7, em razão da intempestividade de
+aprovação das Autorizações de Início de Obra (AIO) das referidas etapas pelo Ministério das Cidades
+ao longo dos exercícios de 2021 a 2023: sobre a desatualização de informações no Portal da
+Transparência do Governo Federal, no que se refere ao valor do convênio e no Painel da Carteira de
+Investimentos do Ministério das Cidades, no que concerne aos valores empenhado, liberado,
+executado, de investimento e de repasse, em inobservância ao princípio da atualidade das informações,
+disposto no art. 11, III, do Decreto 11.529/2023.
+44.         Em última providência, deve ser dada ciência à Caixa Econômica Federal com respeito à
+impropriedade na desatualização de informações no Portal da Transparência da Caixa Econômica
+Federal, quanto: à data do último ateste de medição; ao percentual de obra/serviço executado; ao
+percentual informado pelo tomador da obra/serviço, em inobservância ao princípio da atualidade das
+informações, disposto no art. 11, III, do Decreto 11.529/2023; e encaminhar cópia da presente decisão,
+acompanhada do relatório e voto que a fundamentam, à Secretaria Nacional de Periferias do Ministério
+das Cidades, ao município do Rio de Janeiro/RJ, à Caixa Econômica Federal e à Câmara Nacional de
+Licitações e Contratos Administrativos (CNLCA/AGU/CGU).
+
+            Ante o exposto, VOTO por que seja adotado o acórdão que ora submeto a esta Colegiado.
+
+                                TCU, Sala das Sessões, em 14 de agosto de 2024.
+
+                                                                                                                             9
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+    TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+                                       BENJAMIN ZYMLER
+                                            Relator
+
+                                                                                                                  10
+
+Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449186.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+                                     ACÓRDÃO Nº 1643/2024 – TCU – Plenário
+
+1. Processo nº TC 000.591/2024-6.
+2. Grupo II – Classe de Assunto: V - Relatório de Auditoria
+3. Interessados/Responsáveis:
+3.1. Interessado: Congresso Nacional (vinculador).
+3.2. Responsável: Anderson de Andrade Marins (081.835.607-33).
+4. Órgãos/Entidades: Ministério das Cidades; Prefeitura Municipal de Rio de Janeiro - RJ.
+5. Relator: Ministro Benjamin Zymler.
+6. Representante do Ministério Público: não atuou.
+7. Unidade Técnica: Unidade de Auditoria Especializada em Infraestrutura Urbana e Hídrica
+(AudUrbana).
+8. Representação legal: não há
+
+9. Acórdão:
+             VISTO, relatado e discutido este relatório de auditoria de conformidade, no âmbito do
+Fiscobras 2024, nas “Obras de contenção de encostas no Rio de Janeiro/RJ”,
+             ACORDAM os Ministros do Tribunal de Contas da União, reunidos em sessão do
+Plenário, ante as razões expostas pelo relator, em:
+             9.1. dar ciência ao município do Rio de Janeiro/RJ (Fundação Geo-Rio), com fundamento
+no art. 9º da Resolução-TCU 315/2020, de que, em relação ao Termo de Compromisso 0402323-
+04/2012, do programa PAC2 Contenção de encostas no município do Rio de Janeiro/RJ:
+             9.1.1. nas empreitadas por preço unitário, definida no art. 6º, inciso XXVIII, da Lei
+14.133/2021, fazem-se regulares a promoção de pequenas alterações de quantitativos na planilha
+orçamentária, sem a necessidade da celebração de termo aditivo, desde que:
+             9.1.1.1. o pagamento seja formalizado por meio do apostilamento da diferença de
+quantidades (art. 136 da Lei 14.133/2021), a ser realizado previamente ao pagamento ou, em casos de
+justificada necessidade de antecipação de seus efeitos, com a formalização do apostilamento no prazo
+máximo de 1 (um) mês, em consonância com o disposto no art. 132 da Lei 14.133/2021;
+             9.1.1.2. as alterações de quantitativos não configurem a transfiguração do objeto licitado,
+nos termos do art. 126 da Lei 14.133/2021;
+             9.1.1.3. não se refiram a erro ou alteração de projeto, decorrendo de imprecisões
+intrínsecas próprias da natureza dos serviços executados, impassíveis de serem estimadas a priori na
+concepção do orçamento, tal como consta do subitem 9.1.3 do Acórdão 1.977/2013-Plenário;
+             9.1.1.4 não haja a inclusão de novos serviços (modificação qualitativa) ou quantitativa
+relativa às dimensões globais do objeto licitado;
+             9.1.1.5. seja especificado, no instrumento convocatório, de forma razoável, o que vier a ser
+definido como “pequenas alterações de quantitativos”;
+             9.1.1.6. a diferença percentual entre o valor global do contrato e o preço global de
+referência não seja reduzida em favor do contratado (art. 128 da Lei 14.133/2021);
+             9.1.1.7. não haja elevação do valor contratual;
+             9.1.1.8. exista motivação, acompanhada de memória circunstanciada de cálculo, das
+supressões e acréscimos realizados; e
+             9.1.1.9. as supressões e os acréscimos sejam computados no limite legal de 25% (ou 50%)
+de aditamento contratual, vendando-se a compensação entre eles, nos termos do Acórdão 749/2010-
+Plenário;
+             9.1.2. acerca da impropriedade concernente ao atraso para a retomada das Etapas 3 e 7, em
+razão da fragilidade da gestão do Termo de Compromisso pelo município do Rio de Janeiro/RJ,
+especificamente quanto à atualização dos projetos e orçamentos das Etapas 3, 6 e 7, necessária à
+
+                                                                                                                             1
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449191.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+recontratação dos serviços pendentes correspondentes, e ao reiterado descumprimento das metas e
+resultados firmados junto à Caixa Econômica Federal nos Planos de Ação elaborados pela Fundação
+em 15/6/2023, 20/7/2023 e 28/12/2023, situação que configura inobservância ao art. 37, caput, da
+Constituição Federal de 1988; aos incisos I, III, IV do art. 4º do Decreto Federal 9.203/2017; aos
+incisos III do art. 4º, I do art. 5º e I do art. 8º da Lei 12.608/2012, que instituiu a Política Nacional de
+Proteção e Defesa Civil (PNPDEC); à cláusula 3ª (Das Obrigações) do Termo de Compromisso
+0402323-04; e ao atual prazo de execução do empreendimento, segundo o último Termo Aditivo
+firmado (Portaria 863/2023, SNP/MCID, art. 1º);
+             9.1.3. da irregularidade encontrada no modelo de licitação e contratação de obras firmado
+pela Geo-Rio no âmbito do termo de compromisso, a partir da análise da Concorrência Pública 3/2018
+- Geo-Rio e do Termo de Contrato 2/2019 (Etapa 7), com disponibilização de informações incompletas
+e/ou desatualizadas aos licitantes (alteração significativa de projeto após a publicação do edital de
+licitação respectivo), situação em que se configurou inobservância à Lei 8.666/1993 (art. 6º, inc. IX) à
+época vigente, e que, caso seja reproduzida nas contratações futuras das Etapas 3, 6 e 7, contrariará a
+Lei 14.133/2021 (art. 6º, inc. XXV);
+             9.2. dar ciência à Secretaria Nacional de Periferias do Ministério das Cidades, com
+fundamento no art. 9º, da Resolução-TCU 315/2020, que, em relação ao Termo de Compromisso
+0402323-04/2012, do programa PAC2 Contenção de encostas no município do Rio de Janeiro/RJ,
+foram identificadas as seguintes impropriedades:
+             9.2.1. atraso para a retomada das Etapas 3 e 7, em razão da intempestividade de aprovação
+das Autorizações de Início de Obra (AIO) das referidas etapas pelo Ministério das Cidades ao longo
+dos exercícios de 2021 a 2023, situação que configura inobservância ao art. 37, caput, da Constituição
+Federal de 1988; aos incisos I, III, IV do art. 4º do Decreto Federal 9.203/2017; aos incisos III do art.
+4º, I do art. 5º e IV do art. 6º da Lei 12.608/2012, que instituiu a Política Nacional de Proteção e
+Defesa Civil (PNPDEC); e à cláusula 3ª (Das Obrigações) do Termo de Compromisso 0402323-04
+(achado III.1 do relatório);
+             9.2.2. desatualização de informações: no Portal da Transparência do Governo Federal, no
+que se refere ao valor do convênio e no Painel da Carteira de Investimentos do Ministério das Cidades,
+em relação aos valores empenhado, liberado, executado, de investimento e de repasse, em
+inobservância ao princípio da atualidade das informações, disposto no art. 11, III, do Decreto
+11.529/2023;
+             9.3. dar ciência à Caixa Econômica Federal, com fundamento no art. 9º, da Resolução-
+TCU 315/2020, que, em relação ao Termo de Compromisso 0402323-04/2012, do programa PAC2
+Contenção de encostas no município do Rio de Janeiro/RJ, foi identificada impropriedade na
+desatualização de informações no Portal da Transparência da Caixa Econômica Federal, quanto: à data
+do último ateste de medição; ao percentual de obra/serviço executado; e ao percentual informado pelo
+tomador da obra/serviço, em inobservância ao princípio da atualidade das informações, disposto no art.
+11, III, do Decreto 11.529/2023 (achado III.3 do relatório); e
+             9.4. encaminhar cópia da presente decisão, acompanhada do relatório e do voto que a
+fundamentam, à Secretaria Nacional de Periferias do Ministério das Cidades, ao município do Rio de
+Janeiro/RJ, à Caixa Econômica Federal e à Câmara Nacional de Licitações e Contratos
+Administrativos (CNLCA/AGU/CGU).
+
+10. Ata n° 33/2024 – Plenário.
+11. Data da Sessão: 14/8/2024 – Ordinária.
+12. Código eletrônico para localização na página do TCU na Internet: AC-1643-33/24-P.
+
+                                                                                                                             2
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449191.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 000.591/2024-6
+
+13. Especificação do quórum:
+13.1. Ministros presentes: Bruno Dantas (Presidente), Walton Alencar Rodrigues, Benjamin Zymler
+(Relator), Augusto Nardes, Vital do Rêgo, Antonio Anastasia e Jhonatan de Jesus.
+13.2. Ministro-Substituto convocado: Marcos Bemquerer Costa.
+
+             (Assinado Eletronicamente)                                            (Assinado Eletronicamente)
+               BRUNO DANTAS                                                        BENJAMIN ZYMLER
+                  Presidente                                                            Relator
+
+                                                       Fui presente:
+
+                                                (Assinado Eletronicamente)
+                                CRISTINA MACHADO DA COSTA E SILVA
+                                          Procuradora-Geral
+
+                                                                                                                            3
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 76449191.

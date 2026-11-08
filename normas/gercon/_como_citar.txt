@@ -41,3 +41,79 @@ documento; sem nenhum, [CONFERIR: nome oficial]. Fonte de cada linha: o cabeçal
 - Nota Técnica IBRAOP — Remanescente de obra — ibraop_nt_remanescente.txt
 - Orientação Técnica IBR 006/2016 — ibraop_ot_006_2016.txt
 - Orientação IBRAOP — Projeto Básico — ibraop_projeto_basico.txt
+
+# ---- Acrescentadas em 2026-11-07 (de GERCON/20_Legislação) ----
+## Leis e decretos
+- Lei Federal nº 8.666, de 21 de junho de 1993 (normas para licitações e contratos da Administração Pública) — REVOGADA pela Lei 14.133/2021, art. 193; só para contratos regidos por ela [Lei 8.666/1993] — lei_8666_1993_revogada.txt
+- Lei Federal nº 10.520, de 17 de julho de 2002 (modalidade pregão para bens e serviços comuns) — REVOGADA pela Lei 14.133/2021, art. 193 [Lei 10.520/2002] — lei_10520_2002_pregao_revogada.txt
+- Lei Federal nº 12.462, de 4 de agosto de 2011 (Regime Diferenciado de Contratações Públicas – RDC) — arts. 1º a 47-A REVOGADOS pela Lei 14.133/2021, art. 193 [Lei 12.462/2011] — lei_12462_2011_rdc_revogada.txt
+- Decreto Federal nº 11.462, de 31 de março de 2023 (regulamenta os arts. 82 a 86 da Lei 14.133/2021 — sistema de registro de preços, inclusive obras e serviços de engenharia, na Administração federal) [Decreto 11.462/2023] — decreto_11462_2023_srp_federal.txt
+- Decreto Federal nº 11.246, de 27 de outubro de 2022 (regulamenta o § 3º do art. 8º da Lei 14.133/2021 — agente de contratação, equipe de apoio, comissão de contratação, gestores e fiscais) [Decreto 11.246/2022] — decreto_11246_2022_agente_contratacao_federal.txt
+- Lei Municipal nº 9.645, de 03 de setembro de 2015 (institui o Programa Licitação Sustentável no Município de Goiânia) [Lei 9.645/2015] — lei_9645_2015_licitacao_sustentavel.txt
+- Decreto Municipal nº 5.014, de 08 de novembro de 2023 (altera o Decreto nº 967, de 14 de março de 2022 — Registro de Preços) [Decreto 5.014/2023] — decreto_5014_2023_altera_srp_goiania.txt
+- Decreto Municipal nº 1751, de 17 de julho de 2019 (altera o Decreto nº 265/2016 — análise técnica e certificação, pela CGM, de licitações, contratos, aditivos e apostilamentos de obras e serviços de engenharia) [Decreto 1751/2019] — decreto_1751_2019_cgm_certificacao_obras.txt
+- Decreto Municipal nº 306, de 19 de janeiro de 2021 (aprova o Regimento Interno da Secretaria Municipal de Infraestrutura Urbana – SEINFRA; texto consolidado) [Decreto 306/2021] — decreto_306_2021_regimento_seinfra.txt
+
+## Instruções normativas, portarias e orientações
+- Portaria SEMAD nº 1284, de 24 de março de 2023 (marco temporal de transição dos regimes jurídicos de contratações públicas — art. 191 da Lei 14.133/2021) [Portaria 1284/2023-SEMAD] — portaria_semad_1284_2023_transicao.txt
+- Instrução Normativa SEMAD nº 002, de 01 de fevereiro de 2022 (dispensa de licitação na forma eletrônica — Lei 14.133/2021) [IN 002/2022-SEMAD] — in_002_2022_semad_dispensa_eletronica.txt
+- Instrução Normativa SEMAD nº 04, de 17 de fevereiro de 2022 (contratos administrativos do Título III da Lei 14.133/2021) [IN 04/2022-SEMAD] — in_004_2022_semad_contratos.txt
+- Instrução Normativa SEMAD nº 005, de 11 de abril de 2022 (gestão de riscos e controle preventivo nos processos licitatórios e contratos) [IN 005/2022-SEMAD] — in_005_2022_semad_gestao_riscos.txt
+- Instrução Normativa CGM nº 01/2018 (pesquisa de preços de mercado para contratação pelo Município de Goiânia) [IN CGM 01/2018] — in_cgm_01_2018_pesquisa_precos.txt
+- Instrução Normativa CGM nº 002/2016 (procedimentos de licitação, pagamento de medições, paralisação de obras, prorrogação de contratos e repactuação de cronograma — Lei 8.666/1993), DOM nº 6439, de 01 de novembro de 2016 [IN CGM 002/2016] — in_cgm_002_2016_obras.txt
+- Instrução Normativa TCM-GO nº 0009/2023 – Técnico-Administrativa, de 1º de junho de 2023 (formalização, instrução e apresentação dos procedimentos de contratação e de execução contratual nos municípios goianos) [IN TCMGO 9/2023] — in_tcmgo_09_2023.txt
+- Acórdão-Consulta TCM-GO nº 00019/2017 – Técnico-Administrativa, de 12 de julho de 2017 (adesão a ata de registro de preços; adoção mediante decreto) [AC-CON 19/2017-TCMGO] — acordao_consulta_tcmgo_19_2017_adesao_ata.txt
+- TCM-GO, Sistema de Demandas, ticket nº 91402, de 01/08/2022 (resposta da Secretaria de Fiscalização de Obras sobre realinhamento de materiais betuminosos; não é decisão do colegiado) [Demanda TCMGO 91402/2022] — tcmgo_consulta_91402_2022_realinhamento.txt
+- Instrução Normativa MDR nº 4, de 18 de março de 2020, versão consolidada (orientações complementares à Portaria Interministerial 424/2016 — contratos de repasse do MDR) [IN 4/2020-MDR] — in_mdr_04_2020_contratos_repasse.txt
+- Manual de Instruções para Contratação e Execução dos Programas e Ações do Ministério do Desenvolvimento Regional (MICE), aprovado pela Portaria nº 646, de 18 de março de 2020 [Manual MICE/MDR] — manual_mdr_mice_contratos_repasse.txt
+- CAIXA — Manual de Orientações aos Tomadores – Engenharia, Repasse de Recursos do OGU, versão 00, de 17/03/2017 [Manual Tomadores OGU/CAIXA] — manual_caixa_tomadores_engenharia_ogu.txt
+- CAIXA — Ficha FT-02-10 Reprogramação, revisão 02, de 22/09/2016 (repasse OGU) [FT-02-10 CAIXA] — caixa_ft_02_10_reprogramacao.txt
+- Manual de Gestão, Execução Financeira e Conciliação de Obras e Serviços de Engenharia da Prefeitura de Goiânia, 1ª edição (2020) [Manual de Obras PMG] — manual_obras_servicos_engenharia_goiania.txt
+- Controladoria Geral do Município — GERAOP, Levantamento dos Equívocos Recorrentes do Quadriênio 2021–2024 (relatório de gestão 2024) [Relatório GERAOP/CGM 2024] — cgm_relatorio_geraop_2024_equivocos.txt
+- SEMAD — Gerência de Compras Diretas, Check-list de Dispensa de Licitação [Check-list GERCOD] — checklist_semad_gercod_dispensa.txt
+- AMMA — Lista de documentos exigidos para obras da construção civil: Licença Ambiental Prévia [Check-list AMMA LP] — checklist_amma_licenca_previa.txt
+- Check List de documentos para adesão à Ata de Registro de Preços (carona) — Lei 14.133/2021 [CONFERIR: órgão emissor] — checklist_adesao_arp_carona.txt
+- Check List – Dispensa de Licitação (atualizado), art. 75, I e II, da Lei 14.133/2021 [CONFERIR: órgão emissor] — checklist_dispensa_valor.txt
+- Check List para Processos Licitatórios – Obras de Engenharia [CONFERIR: órgão emissor] — checklist_licitacao_obras.txt
+- Check List para Processos Licitatórios – Concorrência (Lei 14.133/2021) [CONFERIR: órgão emissor] — checklist_licitacao_concorrencia.txt
+- AGU/PGF — Modelo de parecer: Alterações Contratuais – Obras e Serviços de Engenharia – Lei 14.133/2021 (fev/2024) [Modelo PGF alterações contratuais] — agu_pgf_modelo_alteracoes_contratuais_obras_2024.txt
+- DNIT — Guia de Gerenciamento de Riscos em Empreendimentos (2024; atualiza o Guia de 2013) [Guia de Riscos DNIT 2024] — dnit_guia_riscos_empreendimentos_2024.txt
+- DNIT — Guia de Contratações Emergenciais (2026) [Guia Emergenciais DNIT] — dnit_guia_contratacoes_emergenciais.txt
+- GOINFRA — Critérios de Medição MED-PAV 001/2019, Serviços de Pavimentação (out/2019; referência, outro ente) [MED-PAV 001/2019] — goinfra_med_pav_001_2019_criterios_medicao.txt
+- SANEAGO — IN00.0615, rev. 02, de 15/09/2023 (critérios de medição e faturamento em obras medidas por etapas ou eventos; referência, não vincula) [IN00.0615 Saneago] — saneago_in00_0615_medicao_eventos.txt
+- MPF — Nota Técnica SEA nº 11/2015 (procedimento para estimar preço para contratar projetos de engenharia e arquitetura), julho de 2015 [NT SEA 11/2015] — mpf_nt_sea_11_2015_preco_projetos.txt
+
+## Tribunal de Contas da União (jurisprudência e orientação)
+- Acórdão nº 1.795/2024 – TCU – Plenário (empreitada por preço global: marcos contratuais e critérios de medição, art. 46, § 9º, da Lei 14.133) [Acórdão 1.795/2024] — acordao_tcu_1795_2024_empreitada_global.txt
+- Acórdão nº 1.643/2024 – TCU – Plenário, sessão de 14/8/2024 (Fiscobras 2024; contenção de encostas RJ; correção de quantitativos no regime de empreitada) [Acórdão 1.643/2024] — acordao_tcu_1643_2024_empreitada_global.txt
+- Acórdão nº 2.507/2024 – TCU – Plenário, sessão de 27/11/2024 (DNIT: análise e aprovação de projetos em contratações integradas) [Acórdão 2.507/2024] — acordao_tcu_2507_2024_contratacao_integrada.txt
+- Acórdão nº 679/2024 – TCU – Plenário, sessão de 10/4/2024 (DNIT: contratação semi-integrada, projeto executivo) [Acórdão 679/2024] — acordao_tcu_679_2024_semi_integrada.txt
+- Acórdão nº 2.831/2021 – TCU – Plenário (relação; dispensa por valor, fracionamento de despesas) [Acórdão 2.831/2021] — acordao_tcu_2831_2021_fracionamento_dispensa.txt
+- Acórdão nº 2.861/2018 – TCU – Plenário, sessão de 5/12/2018 (TCE Metrô de Salvador; superfaturamento) [Acórdão 2.861/2018] — acordao_tcu_2861_2018_superfaturamento.txt (grande: só grep)
+- Acórdão nº 7.982/2017 – TCU – 2ª Câmara, sessão de 29/08/2017 (vedação ao somatório de atestados sem justificativa técnica) [Acórdão 7.982/2017-2ªC] — acordao_tcu_7982_2017_somatorio_atestados.txt
+- Acórdão nº 1.238/2016 – TCU – Plenário, sessão de 18/5/2016 (serviços de manutenção com fornecimento de materiais sem amparo legal) [Acórdão 1.238/2016] — acordao_tcu_1238_2016_materiais_manutencao.txt
+- Acórdão nº 3.663/2016 – TCU – 1ª Câmara, sessão de 7/6/2016 (atestado com quantitativo mínimo acima de 50%) [Acórdão 3.663/2016-1ªC] — acordao_tcu_3663_2016_atestado_50.txt
+- Acórdão nº 2.153/2015 – TCU – Plenário, sessão de 26/08/2015 (contratação integrada exige justificativa técnica e econômica — RDC) [Acórdão 2.153/2015] — acordao_tcu_2153_2015_contratacao_integrada.txt
+- Acórdão nº 2.743/2015 – TCU – Plenário, sessão de 28/10/2015 (auditoria TJDFT; critérios para parcelamento da solução) [Acórdão 2.743/2015] — acordao_tcu_2743_2015_parcelamento.txt
+- Acórdão nº 834/2015 – TCU – Plenário, sessão de 15/4/2015 (pregão Correios; critério de julgamento por item/global) [Acórdão 834/2015] — acordao_tcu_834_2015_parcelamento.txt
+- Acórdão nº 2.079/2014 – TCU – 2ª Câmara, sessão de 13/05/2014 (exigências de habilitação técnica; parcela de maior relevância) [Acórdão 2.079/2014-2ªC] — acordao_tcu_2079_2014_parcela_relevancia.txt
+- Acórdão nº 1.214/2013 – TCU – Plenário, sessão de 22/5/2013 (melhorias na contratação e execução de terceirização de serviços contínuos) [Acórdão 1.214/2013] — acordao_tcu_1214_2013_terceirizacao.txt
+- Acórdão nº 2.991/2013 – TCU – Plenário, sessão de 6/11/2013 (irregularidades em licitação de obra hídrica; multa) [Acórdão 2.991/2013] — acordao_tcu_2991_2013_licitacao.txt
+- Acórdão nº 1.231/2012 – TCU – Plenário, sessão de 23/5/2012 (projeto básico deficiente, falta de licença ambiental e de dotação) [Acórdão 1.231/2012] — acordao_tcu_1231_2012_projeto_basico.txt
+- Acórdão nº 2.831/2012 – TCU – Plenário, sessão de 17/10/2012 (justificativa para vedar consórcio) [Acórdão 2.831/2012] — acordao_tcu_2831_2012_consorcio.txt
+- Acórdão nº 1.502/2009 – TCU – Plenário, sessão de 8/7/2009 (fiscalização de obra rodoviária BR-163, DNIT) [Acórdão 1.502/2009] — acordao_tcu_1502_2009_dnit_br163.txt
+- Acórdão nº 1.425/2007 – TCU – Plenário, sessão de 25/7/2007 (TCE convênio; adjudicação por item — Súmula 247) [Acórdão 1.425/2007] — acordao_tcu_1425_2007_parcelamento.txt
+- TCU — Orientações para Elaboração de Planilhas Orçamentárias de Obras Públicas (Brasília, 2014) [Orientações Planilhas TCU 2014] — tcu_orientacoes_planilhas_orcamentarias.txt
+- TCU — Obras Públicas: Recomendações Básicas para a Contratação e Fiscalização de Obras de Edificações Públicas, 4ª edição (Brasília, 2014) [Recomendações Básicas TCU 4ª ed.] — tcu_recomendacoes_basicas_obras.txt
+- TCU — Roteiro de Auditoria de Obras Públicas, aprovado pela Portaria-Segecex nº 33, de 7 de dezembro de 2012 [Roteiro de Auditoria TCU] — tcu_roteiro_auditoria_obras_2012.txt
+
+## IBRAOP (orientação técnica; sustenta o método, não é norma)
+- Orientação Técnica OT – IBR 008/2020 — Projeto Executivo (válida a partir de 26/04/2021) — ibraop_ot_008_2020_projeto_executivo.txt
+
+# ---- Lidas por OCR em 2026-11-07 (PDFs escaneados de GERCON/20_Legislação) ----
+- Ofício Circular nº 2/2026/SEFAZ/CCG, de 27 de março de 2026 (Comitê de Controle de Gastos — diretrizes obrigatórias para a instrução de processos de compras e contratação de serviços) [ofício circular, não é norma: orienta a instrução] — oficio_circular_sefaz_ccg_02_2026_instrucao_processos.txt
+- Instrução Normativa SEFAZ nº 4, de 2 de junho de 2025 (normas complementares ao Decreto nº 134/2025: programação e execução orçamentária e financeira, pagamentos) — in_sefaz_004_2025_execucao_financeira.txt
+- Ofício nº 0388/2020-GAB/CGM, de 20 de maio de 2020, com o Memorando GERAOP/CGM nº 018/2020 (esclarecimento sobre a formação dos custos unitários nas tabelas de referência) — oficio_cgm_0388_2020_formacao_custos.txt
+- Decreto Federal nº 11.317, de 29 de dezembro de 2022 (atualiza os valores estabelecidos na Lei nº 14.133/2021, vigência em 2023) — decreto_11317_2022_valores_14133.txt
+- Portaria DNIT nº 108, de 1º de fevereiro de 2008 (capacitação técnica nos editais de licitação do DNIT) [legado, Lei 8.666] — portaria_dnit_108_2008_capacitacao_tecnica.txt
+- Portaria DNIT nº 1.977, de 27 de outubro de 2017 (preços de produtos asfálticos: reajuste/realinhamento com base na ANP) [CONFERIR número no original] — portaria_dnit_1977_2017_produtos_asfalticos.txt

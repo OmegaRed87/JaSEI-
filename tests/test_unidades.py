@@ -8,13 +8,23 @@ from unittest.mock import patch
 import sei_unidades as U
 
 GERCON_CLASSES = [
-    "Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
-    "Orçamento: atualização de data-base / revisão", "TR / ETP / Projeto Básico / instrução de licitação",
-    "Licitação: diligência, esclarecimento ou impugnação",
+    "Orçamento: elaboração a partir de projeto",
+    "Orçamento: análise/aprovação",
+    "Orçamento: atualização de data-base / revisão",
+    "TR / ETP / ECO / Projeto Básico / instrução de licitação",
+    "Licitação: diligência de instrução (SEMAD, SECAP, PGM, Comitê de Gastos)",
+    "Licitação: esclarecimento ou impugnação de licitante",
     "Licitação: análise de proposta de preços / qualificação técnica",
-    "Aditivo / reajuste / reequilíbrio / reprogramação", "Acompanhamento de contrato ou convênio",
-    "Adesão a ata / contratação direta / emergencial", "Diligência de órgão de controle sobre custos",
-    "Não é competência da unidade (encaminhar)", "Ciência / arquivamento", "Outros",
+    "Aditivo / reajuste / reequilíbrio / reprogramação",
+    "Convênio/repasse: boletim de medição e desbloqueio",
+    "Convênio/repasse: tarifas, prorrogação, Plano de Ação, aditivo ou prestação de contas",
+    "Acompanhamento de contrato",
+    "Adesão a ata / contratação direta / emergencial",
+    "Órgão de controle (TCU, CGM, CGU, TCM-GO, Câmara)",
+    "Emenda parlamentar impositiva",
+    "Não é competência da unidade (encaminhar)",
+    "Ciência / arquivamento",
+    "Outros"
 ]
 
 

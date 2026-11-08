@@ -1,0 +1,921 @@
+Fonte: 20_Legislação/Acórdão 679 de 2024 Plenário.pdf
+
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+                                          GRUPO I – CLASSE V – Plenário
+                                          TC 032.588/2023-2
+                                          Natureza: Relatório de Auditoria
+                                          Órgão/Entidade: Departamento Nacional de Infraestrutura de
+                                          Transportes
+                                          Responsável: Fabricio de Oliveira Galvao (035.545.864-04).
+                                          Representação legal: não há
+
+                                          SUMÁRIO: RELATÓRIO DE AUDITORIA. FISCOBRAS 2024.
+                                          DNIT. PROJETO EXECUTIVO DE ENGENHARIA PARA
+                                          EXECUÇÃO DE OBRAS DO CONTORNO FERROVIÁRIO DE
+                                          SÃO FRANCISCO DO SUL/SC. CONTRATAÇÃO SEMI-
+                                          INTEGRADA. IMPROPRIEDADES. CIÊNCIA.
+
+                                                      RELATÓRIO
+
+           Trata-se de fiscalização realizada no Departamento Nacional de Infraestrutura de
+Transportes (Dnit), no âmbito do Fiscobras 2024, com objetivo de avaliar o edital da Concorrência
+369/2023-00, que tem como objeto a contratação semi-integrada de empresa para desenvolvimento do
+projeto executivo de engenharia, execução de todas as etapas e ações necessárias, bem como
+cumprimento de todas as obrigações e condicionantes, requeridas no processo de licenciamento
+ambiental e execução das obras do Contorno Ferroviário de São Francisco do Sul/SC.
+2.          Transcrevo o relatório de fiscalização produzido no âmbito da Unidade de Auditoria
+Especializada em Infraestrutura Portuária e Ferroviária (peça 45), que contou com a anuência do corpo
+diretivo da unidade técnica (peças 46-47).
+
+I. “Apresentação
+1.         Trata-se de fiscalização realizada no Departamento Nacional de Infraestrutura de
+Transportes (Dnit), no âmbito do Fiscobras 2024, com objetivo de avaliar o edital da
+Concorrência 369/2023-00, que tem como objeto a contratação semi-integrada de empresa para
+desenvolvimento do projeto executivo de engenharia, execução de todas as etapas e ações necessárias,
+bem como cumprimento de todas as obrigações e condicionantes, requeridas no processo de
+licenciamento ambiental e execução das obras do Contorno Ferroviário de São Francisco do Sul/SC.
+I.1. Importância socioeconômica
+2.         A implantação do Contorno Ferroviário de São Francisco do Sul/SC é uma demanda
+antiga da sociedade local. A obra já passou por contratação anteriormente, contudo está paralisada
+desde 2012.
+3.         A cidade está localizada no litoral Norte de Santa Catarina, a 188 km de Florianópolis e a
+45 km de Joinville. O Porto de São Francisco do Sul, essencialmente exportador, é o maior porto de
+Santa Catarina em movimentação de cargas. O acesso ferroviário se dá pela Ferrovia EF-485, parte
+da malha sul do país, concedida à Rumo Malha Sul.
+4.          A circulação de trens entre o km 0,0, Cais do Porto, e o km 4,5, limite da zona densamente
+urbanizada de São Francisco do Sul, provoca diversos conflitos com a comunidade, desde
+interferências com o sistema viário urbano até a geração de ruídos e vibrações, que, por sua vez,
+geram um processo de deterioração da qualidade de vida diretamente proporcional ao número de
+                                                                                                                            1
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+trens diários que por ali trafegam.
+5.         Uma das principais vantagens da implantação do Contorno Ferroviário de São Francisco
+do Sul será a sua capacidade de desafogar o tráfego ferroviário que passa pela cidade de São
+Francisco do Sul. Atualmente, os trilhos ferroviários cortam a cidade, resultando em diversos
+problemas, como congestionamentos, riscos à segurança dos moradores e impactos ambientais. Com
+a conclusão da obra, o tráfego ferroviário será desviado, aliviando o congestionamento nas vias
+urbanas e melhorando a mobilidade urbana.
+II. Introdução
+II.1. Deliberação que originou o trabalho
+6.         Em cumprimento ao Despacho de 28/8/2023 do Min. Antônio Anastasia (TC
+032.082/2023-1), realizou-se a auditoria no Departamento Nacional de Infraestrutura de Transportes,
+no período compreendido entre 17/8/2023 e 27/10/2023.
+7.         Posteriormente, a inclusão da obra no Fiscobras 2024 foi autorizada mediante o Acórdão
+2.047/2023-TCU-Plenário (TC 033.855/2023-4).
+8.          As razões que motivaram esta auditoria foram os critérios de materialidade, risco e
+relevância.
+II.2. Visão geral do objeto
+9.         O edital da Concorrência 369/2023-00 do Dnit teve seu aviso de licitação publicado no
+Diário Oficial da União de 17/8/2023 com o objetivo de realizar contratação de empresa para
+executar todas as etapas necessárias à implantação do Contorno Ferroviário de São Francisco do
+Sul/SC a partir do projeto básico disponibilizado. O certame tinha previsão de ocorrer no portal de
+compras do Governo Federal (www.gov.br/compras/pt-br/) no dia 6/10/2023.
+10.        A licitação é regida pela Lei 14.133/2021 e o regime de contratação será semi-integrado,
+nos termos do art. 46, VI, da mesma lei. O critério de julgamento será menor preço global e o
+orçamento-base é sigiloso, com data-base de 1/2023. O planejamento da contratação foi documentado
+nos processos Sei 50600.001294/2023-09 e 50600.001774/2023-61 (sigiloso).
+11.        O prazo máximo para a execução do objeto é de 1.680 dias consecutivos. Serão 240 dias
+para a elaboração e a aprovação do projeto executivo e 1.440 dias para a execução das obras. Os
+trabalhos devem ser iniciados a partir da emissão da ordem de início dos serviços.
+12.          O Dnit é uma autarquia federal vinculada ao Ministério dos Transportes, criada pela
+Lei 10.233/2001, que tem por objetivo implementar a política de infraestrutura de transportes
+terrestres e aquaviários, contribuindo para o desenvolvimento sustentável do país. Os recursos para a
+execução das obras são da União. Ou seja, o órgão é gestor e executor, sob a jurisdição do Ministério
+dos Transportes, das vias navegáveis, ferrovias e rodovias federais, instalações de vias de transbordo
+e de interface intermodal e instalações portuárias fluviais e lacustres. (https://www.gov.br/dnit/pt-
+br/acesso-a-informacao/institucional).
+13.        A Lei 11.314, de 3/7/2006, que deu nova redação ao art. 85 da Lei 10.233/2001, criou
+expressamente a Diretoria de Infraestrutura Ferroviária (Dif) no Dnit com a competência de
+administrar e gerenciar a execução de programas e projetos de construção, manutenção, operação e
+restauração da infraestrutura ferroviária (§ 2º, inciso II, alínea "a"). A Resolução nº 10 do Dnit, de
+31/1/2007, confirmou, no inciso I do art. 92, a atribuição dada legalmente à Diretoria.
+14.        Com a finalidade de mapear pontos de conflitos entre a malha ferroviária nacional e áreas
+urbanas, como invasões de faixa de domínio, redução de velocidade de composições ferroviárias,
+segregação de áreas urbanas e limitação da mobilidade das cidades, que resultam em ineficiência da
+operação ferroviária, assim como em outros problemas no convívio entre as ferrovias e os municípios,
+                                                                                                   2
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+a Dif contratou, em 1/10/2008, um estudo para apresentar contribuições para o delineamento de uma
+estratégia de investimentos em infraestrutura ferroviária, através de matriz de prioridade de
+investimentos, identificando áreas críticas nos corredores de transportes ferroviários em passagens
+por áreas urbanas e, a partir desse estudo, criou o Programa de Segurança Ferroviária (Prosefer).
+15.         Nesse programa, foi realizado um diagnóstico das passagens em níveis, com as respectivas
+indicações de soluções, como viadutos, rebaixamentos da linha férrea, variantes e contornos
+ferroviários, assim como a elaboração de uma relação hierárquica com o objetivo de prover a melhor
+destinação de recursos para implantação dessas soluções.
+16.          Para o caso de São Francisco do Sul, foi adotada a solução de construção de contorno
+ferroviário.
+17.         O primeiro projeto executivo de engenharia do Contorno Ferroviário de São Francisco do
+Sul foi elaborado pela Empresa Vega Engenharia e Consultoria Ltda., contratada pela Prefeitura
+Municipal de São Francisco do Sul, em atendimento ao convênio firmado entre a prefeitura e o Dnit
+(Convênio DIT/TT 081/2002, celebrado em 26/12/2002). O estudo de impacto ambiental e o respectivo
+relatório de impacto ambiental (EIA/Rima), dentro do mesmo convênio, foram elaborados pela
+empresa DTA Engenharia. O projeto executivo foi aprovado pelo Dnit por meio da Portaria 245, de
+14/3/2006, da Coordenação-Geral Ferroviária.
+18.        O primeiro contrato de construção, Dif-225/2006, foi celebrado, em 30/11/2006, com a
+empresa Iesa Projetos, Equipamentos e Montagens S/A, vencedora da Concorrência Pública 142/2006
+com o preço de R$ 19.052.256,16. Esse contrato incluiu o fornecimento de dormentes de madeira e de
+aparelhos de mudança de via (AMV), mas não os trilhos e acessórios como placas de apoio, grampos
+e parafusos. Tais materiais foram objeto de outra licitação (Pregão Eletrônico 352/2007), destinada a
+atender diversas obras além desta de São Francisco do Sul. Os trilhos especificamente foram
+fornecidos por meio do contrato Dif 02/2008 celebrado com a empresa Comexport Companhia de
+Comércio Exterior.
+19.         A obra foi paralisada no ano de 2012 devido a adequações necessárias no projeto
+executivo e, desde então, não foram retomadas.
+20.        Em dezembro de 2016, o Dnit assinou a ordem de início do Contrato Dif 726/2016,
+assinado com a empresa Prosul – Projeto Supervisão e Planejamento Ltda., para a elaboração da
+Revisão do Projeto Executivo de Engenharia para o trecho entre as estacas 0+0,00 e 255 e
+Elaboração do Projeto Executivo para o trecho entre as estacas 255 e 443+7,00 do Contorno
+Ferroviário de São Francisco do Sul/SC.
+21.         Dentre os serviços já executados, destacam-se os serviços de terraplenagem, obras de arte
+especiais (OAE) e obras de arte correntes (OAC).
+22.         A obra prevista no Termo de Referência do edital em análise apresenta as seguintes
+características principais, conforme o edital (Evidência 1):
+22.1.       Jurisdição: Superintendência Regional do Dnit no Estado de Santa Catarina;
+22.2.       Ferrovia: EF-485;
+22.3.       Trecho: Linha Mafra - São Francisco;
+22.4.       Subtrecho: São Francisco do Sul (LFC), km 0,000 - Araquari (LAY), km 23,057;
+22.5.       Segmento: Km 0,000 ao 6,500, dentro do Perímetro Urbano de São Francisco do Sul/SC;
+22.6.       Lote: Único;
+22.7.       Extensão aproximada do contorno: 9 km;
+23.        A Figura 1, abaixo, apresenta o mapa geral de situação da obra.
+          Figura 1: Mapa geral de Situação do Contorno Ferroviário de São Francisco do Sul/SC.
+                                                                                                                            3
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+Fonte: Termo de Referência da Concorrência 369/2023-00 do Dnit (Evidência 1).
+
+                                                                                                                            4
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+                  TRIBUNAL DE CONTAS DA UNIÃO                                                                        TC 032.588/2023-2
+
+24.         De acordo com o projeto geométrico básico, serão construídos, no total, 30 km de linhas
+ferroviárias e 9,2 km de linhas rodoviárias, dispostas na forma apresentada na Tabela 1, abaixo:
+Tabela 1: Extensão de obras ferroviárias e rodoviárias previstas no projeto geométrico do termo de referência.
+                                                     Extensão obras ferroviárias
+Segmento                                                                Linhas                                               Extensão
+Eixo Principal                                                      Eixo Principal                                            9,0 km
+Retro-pátio                                          LRP 01 / LRP 02 / LRP 03 /LRP 04 / LPA                                   6,3 km
+Pátio São Francisco do
+                                       LP 01 / 02 / 03 / 04 / 05 / 06 / 07 / 08 / 09 / 10 / 11 / 12 / 13 / 14 / 15            14,9 km
+Sul
+                                                Total obras ferroviárias                                                      30,2 km
+                                                     Extensão obras rodoviárias
+Segmento                                                                 Eixos                                               Extensão
+Passagem          inferior
+                                                                      6000 / 7000                                             0,1 km
+estaca 297
+Passagem          inferior
+                                                                         18000                                                0,8 km
+estaca 358
+Viaduto estaca 315                                  8000 / 9000 / 10000 / 11000 / 13000 / 14000                               2,2 km
+Viaduto estaca 364                                                       15000                                                1,0 km
+                                19000 / 20000 / 21000 / 22000 / 23000 / 24000 / 25000 / 26000 /27000 / 28000 /
+Viaduto estaca 400                                                                                                            2,8 km
+                                                    29000 / 30000/ 31000 / 32000 / 33000
+Viaduto Rod Duque de
+                                                          1000 / 2000 / 3000 / 4000 / 5000                                    2,3 km
+Caxias
+                                                Total obras rodoviárias                                                       9,2 km
+Fonte: Termo de Referência da Concorrência 369/2023-00 do Dnit (Evidência 1, p. 10).
+II.2.1. Outras fiscalizações do TCU que envolveram o Contorno Ferroviário de São Francisco do
+Sul/SC
+25.         Em 2014, o TCU realizou fiscalização no contorno ferroviário de São Francisco do
+Sul/SC, tratada no TC 031.519/2013-0, e no TC 004.446/2014-3, que dispôs de FOC para consolidar
+diversas outras fiscalizações.
+26.         Por meio do Acórdão 3.424/2014-TCU-Plenário, de relatoria do Ministro Walton Alencar,
+relativo ao TC 031.519/2013-0, o Tribunal realizou determinações e recomendações ao Dnit.
+27.        No relatório de fiscalização do processo 004.446/2014-3, foram apontados os achados (1)
+Projeto executivo deficiente, ocasionando a paralisação da obra; (2) Avanço desproporcional das
+etapas de serviço; (3) Falta de interesse por parte da administração em dar continuidade à obra
+paralisada, sem que se proceda à rescisão formal dos contratos da obra; (4) Gestão temerária de
+empreendimento; (5) Inadequação no recebimento, estocagem ou guarda de equipamentos e
+materiais.
+28.         Em decorrência desses achados, por meio do Acórdão 643/2016-TCU-Plenário, de
+relatoria do Ministro Walton Alencar, o Tribunal aplicou multa a gestores do Dnit.
+II.2.2. Programa Nacional de Segurança Ferroviária em Áreas Urbanas (Prosefer)
+29.        O Prosefer se propõe a apresentar subsídios à Dif/Dnit, para que sejam estudadas
+soluções no âmbito de suas administrações, de modo que eventuais problemas com a interface dos
+modais de transportes rodoviário e ferroviário, em áreas urbanas e passagens em nível, sejam
+                                                                                                                                    5
+
+              Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+equacionados, de forma a eliminar ou minimizar os conflitos resultantes dessa convivência
+(https://www.gov.br/dnit/pt-br/ferrovias/prosefer, consultado em 25/9/2023).
+30.         O programa foi idealizado com o desígnio de realizar estudos e pesquisas, para definir
+intervenções em trechos ferroviários com interferências em áreas urbanas. Os estudos foram
+elaborados por município, com levantamento de informações para cada um dos cruzamentos, que
+necessitavam de intervenções, seguindo critérios definidos pelo estudo. A partir daí, foi sugerida uma
+ação adequada e possível para resolver o problema detectado (https://www.gov.br/dnit/pt-
+br/ferrovias/prosefer, consultado em 25/9/2023).
+31.        Em 2019, o Prosefer passou por uma atualização. Com o objetivo de classificar por ordem
+de importância as obras previstas no programa, foram definidos parâmetros a serem considerados na
+seleção dos empreendimentos para a composição da carteira de projetos da Dif.
+32.        A priorização dos empreendimentos foi baseada em quatro áreas: (I) Potencialidade de
+Acidente; (II) Mobilidade Urbana; (III) Operação Ferroviária e (IV) Avaliação Estratégica. Cada
+área possui itens de avaliação, conforme a Figura 2, adiante:
+33.       Por meio de metodologia que utiliza essas áreas e itens de avaliação, o Dnit calculou o
+chamado Índice de Priorização do Prosefer (IPP) e, com base nele, classificou os empreendimentos
+em ordem decrescente de priorização conforme se pode consultar na “Lista de Classificação dos
+Empreendimentos” constante no relatório do programa (Evidência 9, p. 62).
+                                     Figura 2: Áreas de priorização do Prosefer
+
+                                                                                                                            6
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+                TRIBUNAL DE CONTAS DA UNIÃO                                                                    TC 032.588/2023-2
+
+Fonte: Relatório do Prosefer (Evidência 4).
+
+II.3. Objetivo e questões de auditoria
+34.        A presente auditoria teve por objetivo Fiscalização no edital do Departamento Nacional
+de Infraestrutura de Transportes (Dnit) para contratação semi-integrada de empresa para
+desenvolvimento do projeto executivo de engenharia; execução de todas as etapas e ações
+necessárias, bem como cumprimento de todas as obrigações e condicionantes, requeridas no processo
+de licenciamento ambiental e execução das obras do Contorno Ferroviário de São Francisco do
+Sul/SC.
+35.         A partir do objetivo do trabalho e a fim de avaliar em que medida os recursos estão sendo
+aplicados de acordo com a legislação pertinente, formularam-se as questões adiante indicadas:
+            a) Questão 1: A obra é compatível com o contrato de concessão da Malha Sul, com as
+diretrizes de construção de contornos ferroviários pelo Dnit e com o interesse público?
+            b) Questão 2: O edital, o projeto básico e o orçamento da obra estão de acordo com a
+legislação vigente para contratação de obras públicas?
+II.4. Metodologia utilizada
+36.        Os trabalhos foram realizados em conformidade com as Normas de Auditoria do Tribunal
+de Contas da União (Portaria-TCU n. 280, de 8 de dezembro de 2010, alterada pela Portaria-TCU n.
+168 de 30 de junho de 2011) e com observância aos Padrões de Auditoria de Conformidade
+estabelecidos pelo TCU (Portaria-Segecex n. 26 de19 de outubro de 2009).
+37.        Foram realizadas análises documentais, reuniões presenciais e virtuais via aplicativo
+Teams, assim como visita ao local onde serão realizadas as obras.
+38.        Dentre os procedimentos aplicados, avaliou-se o orçamento da licitação com auxílio do
+Sistema de Análise de Orçamentos (SAO) do TCU. A equipe de auditoria realizou questionamentos ao
+Dnit com base nessa avaliação por meio de ofício (peça 26), mas a análise das respostas não resultou
+em achado.
+II.5. Volume de recursos fiscalizados
+39.       O volume de recursos fiscalizados alcançou o montante de R$ 345.622.604,37, referente
+ao somatório dos desembolsos mensais previstos constante no processo público Sei
+50600.001294/2023-09.
+                                                                                                                              7
+
+           Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+II.6. Benefícios estimados da fiscalização
+40.         Entre os benefícios estimados desta fiscalização pode-se mencionar adoção de medidas
+corretivas no edital de licitação da obra por parte do auditado, sendo o total dos benefícios
+quantificáveis desta auditoria cerca de 20% do valor do orçamento inicialmente previsto (sigiloso),
+referentes a supressão de itens do orçamento da licitação.
+III. Achados de auditoria
+III.1. Projeto básico superdimensionado.
+III.1.1. Tipificação
+41.         Falhas/Impropriedades (F/I).
+42.         Trata-se de um irregularidade grave que foi elidida mediante providências tempestivas do
+Dnit, assim a situação verificada não se enquadra nas hipóteses previstas no art. 144, §1º, inciso IV,
+da Lei 14.436, de 9 de agosto de 2022 (Lei de Diretrizes Orçamentárias de 2023), deixando de ser
+irregularidade grave e reenquadrada como falha/impropriedade.
+III.1.2. Situação encontrada
+43.         O edital da Concorrência 369/2023-00 do Dnit prevê a contratação de construção de itens
+não compatíveis com a necessidade da obra. No projeto básico do contorno ferroviário anexo ao
+edital, consta previsão de construção de pátios ferroviários que não estão diretamente relacionados
+com a solução do conflito urbano entre a operação da ferrovia e o tráfego viário de São Francisco do
+Sul/SC, que motivou a construção do contorno por parte do Dnit. Os pátios previstos superam em
+tamanho o pátio atual e resultarão em incremento injustificado da capacidade operacional da
+ferrovia.
+44.         De acordo com a legislação vigente para contratações de obras públicas, na fase de
+planejamento da contratação, o órgão licitante deve fundamentar a necessidade de contratação e
+definir o objeto que irá solucionar o problema descrito na necessidade fundamentada.
+45.         Nesse sentido, a Lei 14.133/2021 estabelece que o órgão deve descrever a necessidade da
+contratação fundamentada em estudo técnico preliminar que caracterize o interesse público envolvido
+(Lei 14.133/2021, art. 18°, inciso I) e definir o objeto para o atendimento da necessidade por meio de
+termo de referência, anteprojeto, projeto básico ou projeto executivo (Lei 14.133/2021, art. 18°, inciso
+II), conforme transcrição abaixo.
+            Art. 18. A fase preparatória do processo licitatório é caracterizada pelo planejamento e deve
+            compatibilizar-se com o plano de contratações anual de que trata o inciso VII do caput do art. 12
+            desta Lei, sempre que elaborado, e com as leis orçamentárias, bem como abordar todas as
+            considerações técnicas, mercadológicas e de gestão que podem interferir na contratação,
+            compreendidos:
+            I - a descrição da necessidade da contratação fundamentada em estudo técnico preliminar que
+            caracterize o interesse público envolvido;
+            II - a definição do objeto para o atendimento da necessidade, por meio de termo de referência,
+            anteprojeto, projeto básico ou projeto executivo, conforme o caso; (Lei 14.133/2021, art. 18°,
+            incisos I e II, destaque nosso)
+46.         Além disso, de acordo com o Prosefer (item II.2.2), as obras dele decorrentes foram
+estudadas como soluções para que problemas de interface dos modais de transportes rodoviário e
+ferroviário em áreas urbanas e passagens em nível sejam equacionados (https://www.gov.br/dnit/pt-
+br/ferrovias/prosefer).
+47.         Contudo, o projeto a ser licitado contém elementos que não estão relacionados
+
+                                                                                                                             8
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+diretamente à necessidade da obra e ao problema a ser solucionado, assim como aos objetivos do
+Prosefer.
+48.         Em síntese, o Dnit pretende realizar a obra do contorno de São Francisco do Sul/SC com
+o objetivo de solucionar problemas de interface entre a ferrovia EF-485 e áreas urbanas da cidade. É
+o que se verifica na documentação anexa ao edital de licitação e no Prosefer, programa em que a
+obra está inserida.
+49.         Na documentação anexa ao edital, o item “3. Descrição da necessidade” do estudo
+técnico preliminar prevê que a obra representará aumento na segurança viária municipal, melhora na
+mobilidade urbana local e na circulação de moradores e turistas (Evidência 2, p. 1).
+50.        Ainda de acordo com o documento acima, devido à ferrovia passar pelo centro urbano e
+pela área do porto, a velocidade operacional dos trens que utilizam essa via fica comprometida. Além
+disso, a necessidade de constantes manobras nas proximidades das instalações portuárias vêm
+acarretando constantes e prolongadas interrupções no tráfego rodoviário urbano (Evidência 2, p. 1).
+51.        Conforme o Documento de Formalização da Demanda (DFD) da contratação, um efeito
+secundário da implantação do contorno seria o ganho operacional para a ferrovia decorrente da
+eliminação do trecho em área urbana, conforme transcrito abaixo.
+           A implantação do contorno ferroviário de cerca de 8,8 km em área rural/industrial eliminará o
+           trecho em área urbana. Ou seja, além das questões ligadas a segurança e mobilidade viária
+           municipal, poderá representar, ainda, efeitos secundários interessantes, como ganhos
+           operacionais diretamente ligados à operação ferroviária no Porto de São Francisco do Sul,
+           aumentado, a capacidade de transbordo deste que é um dos Portos mais importantes do Brasil.
+           (Evidência 6, p. 1)
+52.         Ainda, o item “15. Benefícios a serem alcançados com a contratação” do estudo técnico
+preliminar lista benefícios como aumento de segurança da população local, diminuição nos tempos de
+viagem, redução de custos operacionais viários e ferroviários e incremento de atividades econômicas.
+           15. Benefícios a serem alcançados com a contratação
+           15.1. A implantação do Contorno Ferroviário de São Francisco do Sul apresenta uma grande
+           quantidade de benefícios. Dentre eles, destaca-se:
+                •    Aumento da segurança da população local pela eliminação da operação ferroviária do
+                     perímetro urbano municipal;
+                •    Diminuição nos tempos de viagens de usuários do sistema rodoviário local afetado
+                     diretamente pela passagem de composições ferroviárias;
+                •    Redução dos custos operacionais de veículos que utilizam do sistema rodoviário local
+                     afetado diretamente pela passagem de composições ferroviárias, com redução de tarifas
+                     de transporte e consequente impacto positivo no "Custo Brasil"
+                •    Redução dos custos operacionais das composições ferroviárias pela otimização da
+                     operação ferroviária, com redução de tarifas de transporte e consequente impacto positivo
+                     no "Custo Brasil"
+                     Incremento das atividades econômicas e consequentemente, aumento dos recursos
+                     tributários arrecadados no município de São Francisco do Sul; (Evidência 2, p. 25)
+53.        Por outro lado, no projeto disposto no termo de referência, encontram-se itens que não
+visam solucionar diretamente o problema delineado nos itens do estudo técnico preliminar e no DFD
+citados acima, pois há previsão de construção de pátios ferroviários que não estão relacionados
+diretamente com a solução dos conflitos urbanos em questão.
+54.        Embora o eixo principal previsto para o contorno tenha extensão de 9 km, há previsão de
+
+                                                                                                                            9
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                    TC 032.588/2023-2
+
+construção de um retropátio com o total de 6,3 km de linhas férreas e de um pátio no porto com o
+total 14,9 km de linhas, o que totaliza 21,2 km de vias de pátios ferroviários (Evidência 1), enquanto,
+atualmente, o porto de São Francisco do Sul/SC conta com 7,4 km de linhas férreas operacionais,
+segundo o Dnit (peça 25, p. 2).
+55.         Conforme os diagramas unifilares da Figura 3, abaixo, retirados do projeto executivo, o
+retropátio possuirá uma linha principal e mais 4 auxiliares, LRP 01 à LRP 04, e o pátio do porto
+possuirá uma linha principal e mais 5 auxiliares, LP 01 à LP 05.
+
+              Figura 3: Diagramas unifilares do retropátio e do pátio de São Francisco do Sul/SC.
+
+  Fonte: Revisão do projeto de engenharia da estaca 0 a 255 e elaboração do projeto da estaca 255 a 443 do contorno
+  ferroviário de São Francisco do Sul/SC, Volume 3 – Memória Justificativa Tomo II (Evidência 8 p. 20).
+56.        As linhas dos novos pátios correspondem a uma parte relevante do futuro contrato, que
+prevê um total de 30 km de linhas férreas. Se considerado apenas os serviços de superestrutura a
+preços do Sicro, os pátios correspondem a cerca de 30% do valor total da obra.
+57.        Segundo o projeto executivo elaborado pela empresa Prosul, a construção do retropátio é
+                                                                                               10
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+necessária porque as operações de manobra para decomposição e formação de trens, hoje realizadas
+com o bloqueio de vias urbanas, não serão mais admitidas, de maneira que a capacidade de
+estacionamento de vagões e a extensão do pátio atual não serão mais suficientes para atender às
+necessidades operacionais da ferrovia. Além disso, o pátio hoje em funcionamento localiza-se no leito
+da ferrovia que será desativada após o início da operação do contorno, o que também justificaria a
+modificação do pátio do porto (Evidência 8, p. 106).
+           Com a previsão da implantação do contorno ferroviário de São Francisco do Sul, ficou patente a
+           necessidade de nova área destinada a um retropátio, tendo em vista que com a construção do
+           Contorno Ferroviário, as operações de manobra para decomposição e formação de trens, hoje
+           realizadas com o bloqueio de vias urbanas, não mais serão admitidas, resultando o pátio atual
+           insuficiente, tanto quanto à capacidade de estacionamento de vagões, como em extensão, para
+           atender às necessidades operacionais da ferrovia. Já o pátio construído pelo operador ferroviário,
+           destinado a cumprir parte desta função, localiza-se no leito da ferrovia a ser desativada, portanto,
+           deverá ser modificado. (Evidência 8, p. 106, destaque nosso)
+58.         É razoável que o Dnit construa novos pátios ferroviários com objetivo de substituir os
+atuais que não poderão mais ser utilizados devido à implantação do contorno e de permitir a
+operação da ferrovia no mesmo nível de antes da obra. E é aceitável que haja, como efeito secundário
+da implantação do contorno, incremento da capacidade operacional do trecho beneficiado em
+decorrência da eliminação do tráfego em área urbana. Também seria aceitável a realização de obras
+para preparar uma futura expansão de capacidade da ferrovia, como alargamento da faixa e serviços
+de terraplenagem.
+59.         Contudo os pátios a serem construídos devem estar relacionados diretamente à solução do
+problema a que a obra se propôs. Não é razoável a construção de pátios que tenham o objetivo
+exclusivo de incrementar a capacidade operacional ou a produtividade da ferrovia sem que isso esteja
+relacionado à solução do conflito urbano de São Francisco do Sul/SC, principalmente tendo em vista
+que há uma concessão vigente do trecho à empresa Rumo Malha Sul, a qual é a responsável pela sua
+operação.
+60.        O uso de recurso públicos exclusivamente para o incremento da capacidade de operação
+de uma ferrovia concessionada a um ente privado sem nenhuma contrapartida por parte da
+concessionária responsável pela sua operação não se mostra adequado.
+61.         No caso em questão, o tamanho em km dos pátios a serem construídos supera em cerca de
+13,8 km (21,2 km projetado - 7,4 km atual) o tamanho do pátio atual sem que haja justificativa que
+associe esse aumento à resolução dos conflitos entre a via férrea e as vias da cidade.
+62.         Quando se considera que todas a manobras serão retiradas da zona urbana e transferidas
+para o retropátio como explicado no projeto executivo, explica-se em parte a construção do
+retropátio.
+63.         Da mesma forma, no projeto executivo, consta apenas que o pátio de São Francisco do Sul
+foi elaborado com base em proposição da empresa Rumo apresentada em outubro de 2017.
+           O projeto do pátio no porto de São Francisco do Sul foi elaborado com base na proposição da
+           Rumo, a qual apresentou a planta _135_con_osul_LFC_DES_PG_001_V2 de outubro de 2017,
+           durante reunião realizada no dia 13/10/2017 às 14:00 no terminal da Terlogs em São Francisco
+           do Sul.
+64.         No âmbito de empreendimentos ferroviários, os pátios fazem parte da operação
+ferroviária e, usualmente, são construídos pelas concessionárias das ferrovias, conforme se observa
+no próprio contrato de concessão da Malha Sul, em que é dado o direito de construção de itens de
+operação da ferrovia, como ramais, variantes, pátios, estações e oficinas, com prévia autorização da
+concedente.
+
+                                                                                                                           11
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+           Cláusula Décima - Dos direitos da concessionária
+           São direitos da concessionária:
+                i) Construir ramais, variantes, pátios, estações, oficinas e demais instalações, bem como
+                proceder a retificações de traçados para a melhoria ou expansão dos serviços da malha objeto
+                deste contrato, sempre com prévia autorização da Concedente, que se manifestará a respeito
+                no prazo de 90 (noventa) dias;
+                ii) Ampliar a prestação do serviço concedido mediante a participação em projetos públicos ou
+                privados que visem promover o desenvolvimento sócioeconômico da área onde se situa a
+                malha objeto desta concessão; (Evidência 7, p. 11)
+65.         Dessa maneira, a Concorrência 369/2023-00 do Dnit contém vícios no projeto a ser
+licitado. A parcela do projeto referente a construção dos pátios que não está diretamente relacionada
+à resolução de conflito urbano em São Francisco do Sul/SC, mas apenas ao incremento da capacidade
+operacional da ferrovia, está em desacordo com a Lei 14.133/2021, art. 18°, incisos I e II, pois, para
+essa parcela, a definição do objeto para o atendimento da necessidade descrito no termo de referência
+(art. 18°, inciso II) não condiz com a descrição da necessidade da contratação fundamentada no
+estudo técnico preliminar (art. 18°, inciso I).
+66.        No mesmo sentido, a construção desses pátios com o objetivo exclusivo de incremento da
+capacidade operacional da ferrovia desconsidera os objetivos do Prosefer, pois não estão
+relacionados ao cerne da proposta do programa, que é a resolução de conflitos urbanos entre os
+modais ferroviário e rodoviário.
+67.        Deve-se considerar também que, no relatório do Prosefer, atualizado em 2019, foram
+priorizados por meio do Índice de Priorização do Prosefer (IPP) diversos outros empreendimentos
+considerados necessários para resolução de conflitos urbanos em diversas regiões do país (Evidência
+9, p. 62).
+68.         No contexto atual, em que há escassez de recursos no orçamento público e necessidade de
+construção de outras obras por parte do Poder Público para resolver conflitos urbanos no âmbito do
+Prosefer, não se mostra eficiente utilizar os recursos destinados ao programa para o incremento de
+pátios e operação ferroviária sem que isso esteja diretamente ligado à resolução dos conflitos entre a
+ferrovia e a zona urbana.
+69.          Também se deve ponderar a proximidade do final do contrato de concessão da Malha Sul,
+em fevereiro de 2027 (Evidência 7, p. 20), pois ainda não se sabe se haverá renovação antecipada ou
+se será feito novo processo de outorga da malha.
+70.        Nesse cenário de incertezas relacionadas ao futuro da concessão, há outras opções para a
+construção de pátios caso se queira aumentar o potencial operacional do trecho, como incluir esse
+investimento no termo aditivo de renovação ou em um eventual novo contrato da concessão.
+71.        Assim, a licitação também está em desacordo com o princípio da eficiência, do art. 37° da
+Constituição Federal, devido ao uso de recursos públicos do programa de resolução de conflitos
+urbanos constante no Prosefer em serviços que não se prestam para resolver o problema, enquanto há
+outros empreendimentos priorizados no programa que poderiam se beneficiar desses recursos.
+72.        Como consequência da realização da obra como se encontra no edital, serão utilizados
+recursos públicos em investimentos que não são prioritários para o interesse público, uma vez que,
+atualmente, não são de responsabilidade do poder concedente.
+73.         Por meio do Ofício de Requisição 51/2023 - AudPortoFerrovia, de 13/9/2023, a equipe de
+fiscalização questionou o Dnit a respeito da relação dos pátios projetados com a resolução dos
+conflitos urbanos em São Francisco do Sul/SC e com o incremento da capacidade operacional da
+ferrovia (peça 22).
+                                                                                                                           12
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+74.         Em resposta, por meio da Nota Técnica 171/2023/Confer/CGOFER/Dif/Dnit Sede, de
+18/10/2023, o Dnit afirmou que houve equívoco na licitação, pois considerou-se na planilha
+orçamentária da obra a ser contratada a execução de algumas linhas férreas, referentes ao retropátio
+e a linha de ligação entre este e o pátio portuário, que somam 7,54 km de extensão.
+75.         Devido a esse problema, o Dnit suspendeu o certame para reanálise técnica e conferência
+do projeto constante do termo de referência e afirmou que serão suprimidos do orçamento da obra os
+7,54 km acima, compostos da seguinte maneira:
+           Tabela 2: Linhas de pátios que serão excluídas do objeto da Concorrência 369/2023-00.
+                          Linha a ser suprimida                                 Extensão (km)
+          Linha dupla entre o retropátio e o pátio do porto (LPA)                     1,6
+                                  LRP 01                                             1,85
+                                  LRP 02                                             1,76
+                                  LRP 03                                             1,73
+                                  LRP 04                                              0,6
+                                   Total                                             7,54
+       Fonte: Nota Técnica 171/2023/Confer/CGOFER/Dif/Dnit Sede, peça 25.
+76.        A suspensão foi publicada no Diário Oficial da União no dia 5/10/2023 e consta no site do
+Dnit (Evidências 11 e 12).
+77.         Ainda na Nota Técnica 171/2023/Confer/CGOFER/Dif/Dnit Sede, o Dnit explicou que a
+obra do contorno de São Francisco do Sul/SC tem como principal objetivo a resolução dos conflitos
+rodoferroviários e que a intenção do órgão é a manutenção do modelo operacional atual da ferrovia,
+sem incremento da capacidade operacional, e a preservação do interesse público na execução da
+referida obra (peça 25, p. 1-2).
+78.         Ainda segundo a nota técnica, a projetista Prosul se equivocou ao considerar o custo dos
+itens referentes ao investimento privado na planilha orçamentária da obra a ser executada pelo Dnit
+e a supressão das linhas do retropátio e da duplicação entre o retropátio e o pátio do porto fará com
+que não haja aumento de capacidade de operação da ferrovia em benefício exclusivo da
+concessionária (peça 25, p. 1-2).
+79.         O Dnit ponderou ainda que não constatou erro ou falha no projeto, uma vez que as linhas
+a serem suprimidas serão necessárias para a expansão do sistema operacional caso se confirme a
+projeção futura estudada de demandas e que o projeto não deve ser elaborado de maneira parcial ou
+com restrições de estudo, pois é preferível antecipar e projetar todas as soluções que serão
+necessárias no futuro, mesmo que nem todas as soluções possam ser executadas de imediato, do que
+fazer alterações sem o planejamento adequado, pois isso geralmente tem o potencial de elevar custos
+e provocar consequências maléficas ao andamento de qualquer empreendimento (peça 25, p. 1-2).
+80.        Concluiu que as linhas de retropátio e a de ligação duplicada entre este e o pátio
+portuário representam ganho operacional e esse custo deve ser assumido pelo setor privado
+interessado. Esclareceu ainda que essa separação de responsabilidades quanto a execução das
+superestruturas ferroviárias mencionadas acima já estava pacificada entre o Dnit e concessionária,
+conforme registrado na Carta ALL 307/GRCP/08 (Evidência 13, p. 2 e 3) (peça 25, p. 1-2).
+81.         Portanto, a supressão da superestrutura do retropátio e da linha de ligação entre o
+retropátio e o pátio do porto, assim como as explicações apresentadas pelo Dnit elidem o achado
+apontado pela equipe de fiscalização.
+82.         Embora ainda haja uma diferença quantitativa entre o tamanho do pátio atual, cerca de
+7,4 km, e o futuro pátio do porto, 14,9 km, ela é aceitável frente à explicação do Dnit de que não seria
+possível manter exatamente a mesma extensão total de linhas operacionais atuais em função da
+consolidação de todas as soluções complexas que se verificaram necessárias para o pátio portuário e
+                                                                                                                            13
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+até mesmo em função de algumas pequenas restrições de engenharia e topografia local.
+83.        Dados os apontamentos do presente achado e os posteriores atos do Dnit decorrentes da
+atuação desta fiscalização, conclui-se que a atuação do Dnit convergiu para a resolução do problema
+apontado.
+84.         Contudo, dado que a licitação para a contratação das obras do contorno de São
+Francisco do Sul ainda terá continuidade, que ainda há possibilidade de alterações do projeto que
+venham a incorrer no mesmo tipo de problema e que há previsão de o Dnit realizar outras obras no
+âmbito do Prosefer com os mesmos objetivos de resolução de conflitos urbanos, de forma que o
+problema ora em análise pode se repetir, será proposto dar ciência ao Dnit, com fundamento no art.
+9º, inciso II, da Resolução TCU 315/2020, que incluir serviços não relacionados diretamente à
+resolução de conflitos urbanos entre os modais ferroviários e rodoviários em obras previstas no
+Prosefer, com objetivo exclusivo e injustificado de incrementar a capacidade operacional da ferrovia
+descumpre os incisos I e II, do art. 18°, da Lei 14.133/2021 e o princípio da eficiência do art. 37° da
+Constituição Federal e desconsidera os objetivos do Prosefer.
+III.2. Início de investimento com duração superior a um ano sem constar no Plano
+Plurianual.
+III.2.1. Tipificação
+85.         Falhas/Impropriedades (F/I).
+III.2.2. Situação encontrada
+86.        O Dnit publicou no dia 17/8/2023 o Edital de Concorrência 369/2023-00, referente à
+contratação de obras remanescentes do contorno ferroviário de São Francisco do Sul/SC que terão
+duração prevista de cerca de três anos, contudo o empreendimento não consta no Anexo III do atual
+Plano Plurianual (PPA 2020-2023 – Lei 13.971/2019).
+87.       A legislação para contratações de obras públicas não permite que investimentos públicos
+com duração maior que um ano sejam realizados sem que estejam previstos no PPA vigente.
+88.        De acordo com o art. 105 da Lei 14.133/2021, deverão ser observadas, no momento da
+contratação e a cada exercício financeiro, a disponibilidade de créditos orçamentários, bem como a
+previsão no plano plurianual, quando ultrapassar um exercício financeiro.
+            Art. 105. A duração dos contratos regidos por esta Lei será a prevista em edital, e deverão ser
+            observadas, no momento da contratação e a cada exercício financeiro, a disponibilidade de
+            créditos orçamentários, bem como a previsão no plano plurianual, quando ultrapassar 1 (um)
+            exercício financeiro. (Lei 14.133/2021)
+89.        Além disso, de acordo com o §1° do art. 167 da Constituição Federal de 1988 (CF),
+nenhum investimento cuja execução ultrapasse um exercício financeiro poderá ser iniciado sem prévia
+inclusão no plano plurianual, ou sem lei que autorize a inclusão, sob pena de crime de
+responsabilidade.
+90.       Contudo, embora o empreendimento do Contorno Ferroviário de São Francisco do Sul
+tenha previsão de duração de mais de um exercício financeiro, não consta na lista de
+empreendimentos do Anexo III do PPA atual, de 2020 a 2023 – Lei 13.971/2019.
+91.         Assim, se o contrato for assinado, haverá descumprimento do art. 105 da Lei 14.133/2021
+e, se o empreendimento tiver início, ocorrerá descumprimento do disposto no §1° do art. 167 da CF.
+92.        Além disso, embora a contratação esteja amparada na Lei Orçamentária Anual de 2023
+(Loa/2023), disposta na Lei 14.535/2023, que consignou recursos orçamentários no valor de
+R$ 53.401.074,00 para a retomada das obras do referido projeto (peça 16, p. 15), sendo a estimativa
+
+                                                                                                                            14
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+condizente com o cronograma inicial das despesas, inexiste previsão de dotação orçamentária no
+projeto da Lei Orçamentária para o exercício de 2024 encaminhado ao Congresso Nacional
+(PLoa/2024      –   Projeto    de     Lei    29/2023-CN,     https://www.gov.br/planejamento/pt-
+br/assuntos/orcamento/orcamento/ orcamentos-anuais/2024/ploa).
+93.         Ressalte-se que a previsão de recursos orçamentários que consta na Loa/2023 é
+insuficiente para custear a totalidade do projeto.
+94.         Segundo o item 15.2 do edital, a dotação orçamentária relacionada às despesas de
+períodos subsequentes será “indicada após aprovação da Lei Orçamentária respectiva e liberação
+dos créditos correspondentes, mediante apostilamento.” (Evidência 10, p. 47).
+95.         No que diz respeito ao planejamento orçamentário de longo prazo, observa-se que o
+projeto do contorno ferroviário foi incluído na proposta de PPA para o próximo quadriênio de 2024-
+2027, que, por sua vez, já foi encaminhada ao Congresso Nacional (Projeto Lei 28/2023-CN), porém
+sem contemplar orçamento para o exercício financeiro de 2024, conforme a Figura 4, abaixo, retirada
+do referido projeto de lei:
+     Figura 4: Previsão do Contorno Ferroviário de São Francisco do Sul/SC no Projeto de Lei do PPA 2024-2027
+
+         Fonte: Projeto Lei 28/2023-CN
+96.       A ausência de previsão de orçamento para 2024 gera incertezas quanto à continuidade da
+obra caso ela seja contratada e iniciada no ano de 2023 somente com a previsão de recursos da
+Loa/23.
+97.         Assim, considerando insuficientes os recursos orçamentários até então aprovados
+(Loa/2023) para execução das obras nos dois primeiros anos da contratação (2023/2024), haverá
+grande possibilidade de o projeto não ser concluído no prazo previsto, inclusive com a prorrogação
+contratual para além do período de vigência do próximo PPA.
+98.        Ressalta-se que o contratante, ao apresentar justificativa acerca da compatibilidade entre
+a previsão orçamentária e a estimativa de custo do empreendimento, deixou evidente as deficiências
+orçamentárias da contratação, conforme o Despacho/Dnit Sede/Dif/CGofer/Ccac (peça 17, p. 1):
+            a) Apresentar a adequabilidade orçamentária para a obra do Contorno Ferroviário de São
+            Francisco do Sul/SC, uma vez que, embora exista orçamento previsto na Lei Orçamentária Anual
+            de 2023, a obra não consta no Plano Plurianual vigente, 2020-2023;
+            Resposta: A ação orçamentária 1276 - Construção do Contorno Ferroviário de São Francisco do
+            Sul - na EF-485/SC está inserida no Programa 3006 - Transporte Terrestre e Trânsito e objetivo
+            1235 - Promover a eficiência do sistema de transporte terrestre e trânsito, conforme Lei nº
+            13.971/2019, qual seja:
+            Art. 6º Os programas do PPA 2020-2023 estarão expressos nas leis orçamentárias anuais e nas
+            leis de créditos adicionais.
+            § 1º As ações orçamentárias serão discriminadas exclusivamente nas leis orçamentárias anuais e
+            nos créditos adicionais.
+            Ademais, no exercício de 2020, a Ação Orçamentária 1276 - Construção do Contorno Ferroviário
+            de São Francisco do Sul - na EF-485/SC foi inserida em fase de Revisão - Órgão Central - dentro
+
+                                                                                                                            15
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+           do Programa 3006, na UG 39252/DNIT, onde previu-se no Plano Orçamentário despesas com
+           desapropriações, relacionadas a implantação do empreendimento SIOP (15764877).
+           No entanto, cabe ressaltar que no PPA 2020-2023 a referida ação não está inserida no rol de
+           ações constantes do Anexo III - Investimentos Plurianuais Prioritário da Lei nº 13.971/2019.
+           (Despacho/Dnit Sede/Dif/CGofer/Ccac, peça 17, p. 1, destaque nosso)
+99.       Além da ausência do projeto no atual PPA, que vigora até 31/12/2023, a falta de previsão
+orçamentária para 2024 compromete e fragiliza a execução do empreendimento.
+100.       Ressalta-se que a contratação trata de obras iniciadas em 2006 e paralisadas desde 2009,
+e que materializaram relevantes prejuízos decorrentes de projetos de engenharia mal elaborados,
+execução contratual temerária e falta de recursos, ocorrências que revelam malversação dos recursos
+públicos.
+101.        Nesse sentido, o próprio Dnit reconhece os inconvenientes causados por interrupções nas
+obras, inclusive ressaltando os problemas orçamentários:
+           O fato do DNIT ter dois empreendimentos sem solução de continuidade na malha sul (Contorno
+           ferroviário de Joinville e Contorno ferroviário de São Francisco do Sul) por ausência de recursos
+           orçamentários no OGU nos anos passados, e em função de uma política de governo que orienta
+           que as obras de solução de conflitos urbanos sejam delegadas as concessionárias ferroviárias,
+           muito preocupa esta Diretoria, pois, obras paralisadas além de gerarem passivos, maculam a
+           imagem da Autarquia. (peça 16, p. 4)
+102.       Entre as causas possíveis do achado, pode-se mencionar a alteração da orientação do
+atual governo, que assumiu no início de 2023, mas executa orçamento calcado no PPA aprovado pelo
+governo anterior.
+103.       O projeto foi incluído no orçamento de 2023 e na proposta de PPA do atual governo,
+porém foi deixada uma lacuna orçamentária no exercício de 2024 que pode conferir impactos
+negativos na execução das obras.
+104.       A impropriedade relacionada à ausência de previsão orçamentária para 2024 compromete
+a execução da obra conforme cronograma de contratação, representando alto risco de nova
+paralisação das obras e, com isso, acarretando novos prejuízos ao Erário, a exemplo do que já
+ocorreu no projeto iniciado em 2006.
+105.        Entre os prejuízos já materializados no referido projeto, nas contratações pretéritas, pode
+se citar a aquisição de dormentes de madeira e elementos de fixação de trilhos, que se encontram
+estocados nas dependências do Dnit em Joinville/SC e não serão aproveitados nas obras, vigas pré-
+moldadas construídas no contrato anterior e atualmente consideradas inadequadas para utilização,
+além da execução de diversos viadutos sem qualquer funcionalidade atualmente.
+106.       Diante do exposto, considerando as fragilidades orçamentárias da contratação e a
+paralisação do certame licitatório, é necessário alertar o Dnit com vistas a evitar o início de obras
+antes de solucionados os problemas orçamentários ora discutidos, sob pena de assumir os riscos de
+descontinuidade da execução do projeto com todos os prejuízos de eventual paralisação.
+107.        Portanto, será proposto dar ciência ao Dnit de que contratar empreendimento com
+duração superior a um exercício financeiro não incluído no PPA e com lacunas orçamentárias
+contraria o disposto no art. 105 da Lei 14.133/2021 e no §1º do art. 167 da CF, assim como as
+normas orçamentárias, podendo comprometer a continuidade das obras devido à falta de recursos
+financeiros.
+IV. Conclusão
+108.      A presente auditoria teve por objetivo fiscalizar o edital da Concorrência 369/2023-00,
+que tem como objeto a contratação semi-integrada de empresa para desenvolvimento do projeto
+                                                                                               16
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+executivo de engenharia, execução de todas as etapas e ações necessárias, bem como cumprimento de
+todas as obrigações e condicionantes, requeridas no processo de licenciamento ambiental e execução
+das obras do Contorno Ferroviário de São Francisco do Sul/SC.
+109.        A partir do objetivo do trabalho e a fim de avaliar em que medida os recursos estão sendo
+aplicados de acordo com a legislação pertinente, formularam-se as questões adiante indicadas:
+109.1.      Questão 1: A obra é compatível com o contrato de concessão da Malha Sul, com as
+diretrizes de construção de contornos ferroviários pelo Dnit e com o interesse público?
+109.2.      Questão 2: O edital, o projeto básico e o orçamento da obra estão de acordo com a
+legislação vigente para contratação de obras públicas?
+110.        As verificações realizadas para responder à questão acima revelaram dois achados:
+“III.1. Projeto básico superdimensionado”, “III.2. Início de investimento com duração superior a um
+ano sem constar no Plano Plurianual”.
+111.         Em relação ao achado “III.1. Projeto básico superdimensionado”, verificou-se que a
+Concorrência 369/2023-00 do Dnit contém vícios no projeto a ser licitado. A parcela do projeto
+referente a construção dos pátios que não está diretamente relacionada à resolução de conflito
+urbano em São Francisco do Sul/SC, mas apenas ao incremento da capacidade operacional da
+ferrovia, está em desacordo com a Lei 14.133/2021, art. 18°, incisos I e II (parágrafo 64).
+112.       Verificou-se também que a construção dos pátios com o objetivo exclusivo de incremento
+da capacidade operacional da ferrovia desconsidera os objetivos do Prosefer (parágrafo 65) e está em
+desacordo com o princípio da eficiência, do art. 37° da Constituição Federal (parágrafo 70).
+113.       Após tratativas entre a equipe de fiscalização e o Dnit, o órgão auditado afirmou que
+houve equívoco na licitação, pois considerou-se na planilha orçamentária da obra a ser contratada a
+execução de algumas linhas férreas que não deveriam fazer parte do escopo do edital, referentes ao
+retropátio e a linha de ligação entre este e o pátio portuário, que somam 7,54 km de extensão
+(parágrafo 73). Devido a esse problema, o Dnit suspendeu o certame para reanálise técnica e
+conferência do projeto constante do termo de referência e afirmou que serão suprimidos do orçamento
+da obra os 7,54 km citados acima (parágrafo 74).
+114.        A equipe de fiscalização concluiu que a supressão da superestrutura do retropátio e da
+linha de ligação entre o retropátio e o pátio do porto, assim como as explicações apresentadas pelo
+Dnit elidem o achado apontado pela equipe de fiscalização (parágrafo 80).
+115.       Contudo, dado que a licitação para a contratação das obras do contorno de São
+Francisco do Sul ainda terá continuidade, que ainda há possibilidade de alterações do projeto que
+venham a incorrer no mesmo tipo de problema e que há previsão de o Dnit realizar outras obras no
+âmbito do Prosefer com os mesmos objetivos de resolução de conflitos urbanos, de forma que o
+mesmo problema da obra ora em análise pode se repetir, será proposto dar ciência ao Dnit conforme
+consta na proposta de encaminhamento (parágrafo 83).
+116.       Em relação ao achado “III.2. Início de investimento com duração superior a um ano sem
+constar no Plano Plurianual”, verificou-se que, embora o empreendimento do Contorno Ferroviário
+de São Francisco do Sul tenha previsão de duração de mais de um exercício financeiro, não consta na
+lista de empreendimentos do Anexo III do PPA atual, de 2020 a 2023 – Lei 13.971/2019 (parágrafo
+90).
+117.       Além disso, verificou-se que embora a contratação esteja amparada na Loa/2023, que
+consignou recursos orçamentários no valor de R$ 53.401.074,00 para a retomada da obra, inexiste
+previsão orçamentária no projeto de lei do orçamento de 2024 (parágrafo 92).
+118.     Ainda, no que diz respeito ao planejamento orçamentário de longo prazo, a proposta de
+PPA para o próximo quadriênio de 2024-2027 (Projeto Lei 28/2023-CN) incluiu o projeto do
+                                                                                            17
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+contorno ferroviário, porém sem contemplar orçamento para o exercício financeiro de 2024
+(parágrafo 95).
+119.       Contudo, tendo em vista a paralisação do certame, entende-se suficiente propor dar
+ciência ao Dnit do problema orçamentário relacionado ao projeto (parágrafo 107).
+V. Proposta de encaminhamento
+120.       Ante todo o exposto, submetem-se os autos à consideração superior, propondo dar ciência
+ao Dnit, com fundamento no art. 9º, inciso II, da Resolução TCU 315/2020, quanto ao seguinte:
+120.1.      incluir serviços não relacionados diretamente à resolução de conflitos urbanos entre os
+modais ferroviários e rodoviários em obras previstas no Prosefer, com objetivo exclusivo e
+injustificado de incrementar a capacidade operacional da ferrovia descumpre os incisos I e II, do art.
+18°, da Lei 14.133/2021 e o princípio da eficiência do art. 37° da Constituição Federal, e
+desconsidera os objetivos do Programa Nacional de Segurança Ferroviária em Áreas Urbanas
+(Prosefer) (Achado III.1);
+120.2.     contratar empreendimento com duração superior a um exercício financeiro não incluído
+no PPA e com lacunas orçamentárias contraria o disposto no art. 105 da Lei 14.133/2021 e no §1º do
+art. 167 da Constituição Federal, assim como as normas orçamentárias, podendo comprometer a
+continuidade das obras devido à falta de recursos financeiros (Achado III.2).”
+
+3.         É o Relatório.
+
+                                                                                                                           18
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609718.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+                                                            VOTO
+
+             Trata-se de fiscalização realizada no âmbito do Fiscobras/2024, que teve por objetivo
+fiscalizar o edital da Concorrência 369/2023-00, cujo objeto é a contratação semi-integrada de empresa
+para desenvolvimento do projeto executivo de engenharia, execução de todas as etapas e ações
+necessárias, bem como cumprimento de todas as obrigações e condicionantes, requeridas no processo
+de licenciamento ambiental e execução das obras do Contorno Ferroviário de São Francisco do
+Sul/SC.
+2.          A implantação do Contorno Ferroviário de São Francisco do Sul/SC é uma demanda antiga
+da sociedade local. A obra já passou por contratação anteriormente, com alguns serviços já executados,
+contudo está paralisada desde 2012, devido a necessidade de adequações no projeto. O TCU fiscalizou
+o empreendimento nos TCs 031.519/2013-0 e 004.446/2014-3, em que foram identificadas
+irregularidades atinentes ao planejamento e à gestão da obra pelo Dnit. Por meio do Acórdão
+643/2016-Plenário, de relatoria do Ministro Walton Alencar Rodrigues, o Tribunal aplicou multa a
+gestores da referida autarquia.
+3.          Na contratação ora fiscalizada, o projeto geométrico básico prevê a construção de 30,2 km
+de linhas ferroviárias (9,0 km de eixo principal + 21,2 km de pátios ferroviários) e 9,2 km de obras
+rodoviárias (viadutos e passagens inferiores), conforme Termo de Referência da licitação. O
+empreendimento está contemplado no Programa Nacional de Segurança Ferroviária em Áreas Urbanas
+(Prosefer), a cargo do Dnit, idealizado com o objetivo de realizar estudos para definir intervenções em
+trechos ferroviários com interferências em áreas urbanas. A última versão do Prosefer data de 2019 e
+está disponível em https://www.gov.br/dnit/ptbr/ferrovias/prosefer.
+4.          A equipe apontou dois achados no Relatório de Auditoria, que foram endossados pelo
+corpo diretivo da unidade técnica (peças 45-47): Achado III.1 – Projeto básico superdimensionado; e
+Achado III.2 – Início de investimento com duração superior a um ano sem constar no Plano Plurianual.
+5.          Em relação ao primeiro achado, a AudPortoFerrovia anotou que o edital da Concorrência
+369/2023-00 prevê a construção de itens que extrapolariam as necessidades da obra, de acordo com os
+objetivos do Prosefer. No projeto básico anexo ao edital, consta previsão de construção de pátios
+ferroviários que não estão diretamente relacionados com a solução do conflito urbano entre a operação
+da ferrovia e o tráfego viário de São Francisco do Sul/SC.
+6.           Segundo a unidade técnica, o custo de implantação apenas da superestrutura dos novos
+pátios representa cerca de 30% do valor total da obra, sendo que esses dispositivos serviriam
+basicamente para ampliar a capacidade operacional da ferrovia e não para mitigar conflitos entre a
+circulação das composições e a população do município catarinense. A equipe de auditoria destaca que
+a linha férrea em questão se encontra concedida para a exploração pela iniciativa privada, cujo contrato
+de concessão já permite o acréscimo de benfeitorias (pátios, ramais, variantes, etc) pela própria
+concessionária, visando a expansão de capacidade da malha, desde que com prévia autorização do
+poder concedente.
+7.          Em resposta a questionamento da equipe de auditoria, o Dnit manifestou entendimento de
+que as linhas de retropátio e a de ligação duplicada entre este e o pátio portuário representam ganho
+operacional e esse custo deve ser assumido pelo setor privado interessado. Esclareceu ainda que essa
+separação de responsabilidades quanto a execução das superestruturas ferroviárias mencionadas acima
+já estava pacificada entre o Dnit e concessionária, conforme registrado na Carta ALL 307/GRCP/08
+(peça 25, p. 1-2). Em 5/10/2023, foi publicado no DOU a suspensão do certame para reanálise técnica
+do projeto pelo Dnit (peças 42 e 43).
+
+                                                                                                                             1
+
+          Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609723.
+             TRIBUNAL DE CONTAS DA UNIÃO                                                                     TC 032.588/2023-2
+
+8.          O segundo achado de auditoria refere-se à ausência de previsão orçamentária para a
+contratação, no que tange ao mandamento constitucional de que os investimentos cuja execução
+ultrapasse um exercício devem constar do plano plurianual – PPA (art. 167, § 1º da Constituição
+Federal).
+9.         Em conclusão, a unidade técnica do TCU propõe dar ciência ao Dnit das impropriedades
+encontradas, com fundamento no art. 9º, inciso II da Resolução-TCU 315/2020.
+10.       Acompanho as constatações da unidade técnica, e adoto seus fundamentos como minhas
+razões de decidir. Sem embargo de acrescer considerações pontuais sobre a matéria e agregar
+informações colhidas após o encerramento da fase de instrução.
+11.          Compulsando o portal de contratações do Dnit, pode-se constatar que a Concorrência
+369/2023-00       foi    revogada,      conforme       publicação      no    DOU       em     5/1/2024
+(https://www1.dnit.gov.br/editais/consulta/editais2.asp). Consta da motivação do ato que a autarquia
+analisa a alteração da modalidade de licitação a ser utilizada no certame, em razão da complexidade da
+obra.
+12.          Embora o Dnit tenha sinalizado que irá adaptar o edital da licitação conforme os
+apontamentos da unidade técnica, ou seja, segregando quais seriam as intervenções cabíveis pelo
+Prosefer e quais deveriam ser arcadas pela concessionária da ferrovia (peça 25), entendo oportuno
+emitir a ciência sugerida pela AudPortoFerrovia no item 120.1 do Relatório. Assim, espera-se que a
+instituição observe o necessário discrímen na elaboração do edital a ser relançado.
+13.        Cabe também registrar que, em 10/1/2024 foi promulgado o Plano Plurianual 2024-2027
+(Lei 14.802/2024), que elenca a Ação Orçamentária 1276 – construção de contorno ferroviário na EF-
+485/SC. O PPA prevê a destinação de R$ 344.337.000,00 para a referida ação, nos anos de 2025
+(R$ 125.1235.000,00), 2026 (R$ 133.765.000,00) e 2027 (R$ 85.437.000,00).
+14.         Considero que a publicação do planejamento orçamentário quadrienal, ainda que não
+preveja aporte de recursos no exercício de 2024, supre a lacuna legal apontada pela área técnica no
+segundo achado da fiscalização. Dessa forma, a proposta insculpida no item 120.2 do Relatório de
+Auditoria torna-se prejudicada, ante a perda de objeto.
+15.        Por fim, ressalto que a AudPortoFerrovia avaliou o orçamento da licitação com auxílio do
+Sistema de Análise de Orçamentos (SAO) do TCU, não tendo encontrado achados nesse tocante
+(item 38 do Relatório).
+16.         Face ao exposto, enalteço o trabalho levado a cabo pela unidade técnica e voto no sentido
+de que o Tribunal adote o Acórdão que ora submeto à deliberação deste Colegiado.
+
+           TCU, Sala das Sessões, em 10 de abril de 2024.
+
+                                              ANTONIO ANASTASIA
+                                                    Relator
+
+                                                                                                                            2
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609723.
+              TRIBUNAL DE CONTAS DA UNIÃO                                                                    TC 032.588/2023-2
+
+                                     ACÓRDÃO Nº 679/2024 – TCU – Plenário
+
+1. Processo nº TC 032.588/2023-2.
+2. Grupo I – Classe de Assunto: V – Relatório de Auditoria.
+3. Interessados/Responsáveis:
+3.1. Responsável: Fabricio de Oliveira Galvao (035.545.864-04).
+4. Órgão/Entidade: Departamento Nacional de Infraestrutura de Transportes.
+5. Relator: Ministro Antonio Anastasia.
+6. Representante do Ministério Público: não atuou.
+7. Unidade Técnica: Unidade de Auditoria Especializada em Infraestrutura Portuária e Ferroviária
+(AudPortoFerrovia).
+8. Representação legal: não há
+
+9. Acórdão:
+            VISTOS, relatados e discutidos estes autos que tratam de fiscalização realizada no
+Departamento Nacional de Infraestrutura de Transportes (Dnit), no âmbito do Fiscobras 2024, com
+objetivo de avaliar o edital da Concorrência 369/2023-00, que tem como objeto a contratação semi-
+integrada de desenvolvimento de projeto executivo e execução das obras do Contorno Ferroviário de
+São Francisco do Sul/SC;
+            ACORDAM os Ministros do Tribunal de Contas da União, reunidos em Sessão
+do Plenário, ante as razões expostas pelo Relator e com fundamento nos arts. 41 e 43 da Lei
+8.443/1992, art. 250 do Regimento Interno e art. 2º, I, II, da Resolução TCU 315/2020, em:
+            9.1. dar ciência ao Departamento Nacional de Infraestrutura de Transportes, com
+fundamento no art. 9º, inciso I, da Resolução TCU 315/2020 de que incluir serviços não relacionados
+diretamente à resolução de conflitos urbanos entre os modais ferroviários e rodoviários em obras
+previstas no Prosefer, com objetivo exclusivo de incrementar a capacidade operacional de ferrovia
+concedida à exploração privada, descumpre os incisos I e II, do art. 18°, da Lei 14.133/2021 e
+desconsidera os objetivos do Programa Nacional de Segurança Ferroviária em Áreas Urbanas; e
+            9.2. encaminhar cópia deste Acórdão ao Departamento Nacional de Infraestrutura de
+Transportes e demais interessados, informando que o relatório e o voto que fundamentam a
+deliberação podem ser acessados por meio do endereço eletrônico www.tcu.gov.br/acordaos.
+
+10. Ata n° 14/2024 – Plenário.
+11. Data da Sessão: 10/4/2024 – Ordinária.
+12. Código eletrônico para localização na página do TCU na Internet: AC-0679-14/24-P.
+13. Especificação do quórum:
+13.1. Ministros presentes: Walton Alencar Rodrigues (na Presidência), Augusto Nardes, Vital do
+Rêgo, Jorge Oliveira, Antonio Anastasia (Relator) e Jhonatan de Jesus.
+13.2. Ministro-Substituto convocado: Weder de Oliveira.
+
+              (Assinado Eletronicamente)                                           (Assinado Eletronicamente)
+     WALTON ALENCAR RODRIGUES                                                    ANTONIO ANASTASIA
+            na Presidência                                                             Relator
+
+                                                       Fui presente:
+
+                                                (Assinado Eletronicamente)
+                                CRISTINA MACHADO DA COSTA E SILVA
+                                          Procuradora-Geral
+                                                                                                                            1
+
+         Para verificar as assinaturas, acesse www.tcu.gov.br/autenticidade, informando o código 75609731.

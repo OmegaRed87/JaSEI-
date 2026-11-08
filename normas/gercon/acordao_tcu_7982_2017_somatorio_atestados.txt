@@ -1,0 +1,494 @@
+Fonte: 20_Legislação/Acórdão 7982-2017.pdf
+
+01/02/2019                                                    Pesquisa Jurisprudência
+
+   Acórdão:
+     7982/2017 - Segunda Câmara
+
+   Data da sessão :
+     29/08/2017
+
+   Relator:
+     ANA ARRAES
+
+   Área:
+     Licitação
+
+   Tema:
+     Qualificação técnica
+
+   Subtema:
+     Atestado de capacidade técnica
+
+   Outros indexadores:
+     Soma, Capacidade técnico-operacional, Quantidade
+
+   Tipo do processo:
+     REPRESENTAÇÃO
+
+   Enunciado:
+     A vedação, sem justificativa técnica, ao somatório de atestados para comprovar os
+     quantitativos mínimos exigidos na qualificação técnico-operacional contraria os princípios da
+     motivação e da competitividade.
+
+   Excerto:
+     Voto:
+
+     Este processo trata de representação do Tribunal de Contas dos Municípios do Estado de
+     Goiás a respeito de possíveis irregularidades nas tomadas de preço 2 e 3/2017, conduzidas
+     pelo município de Mozarlândia/GO para contratação de pavimentação/recapeamento
+     asfálticos em setores daquela municipalidade com recursos obtidos por meio dos contratos de
+     repasse registrados no Siconv sob os números 820241/2015 e 829000/2016, firmados com a
+     União, por intermédio do Ministério das Cidades, representado pela Caixa Econômica Federal,
+     nos valores totais de R$ 850.000,00 e R$ 250.000,00, respectivamente.
+
+     [...]
+
+     5. Além disso, a instrução da Secretaria de Controle Externo no Estado de Goiás - Secex/GO
+     pontuou outras ocorrências que considerou indevidas e/ou restritivas à competitividade, a
+     saber:
+
+     [...]
+
+     e) vedação ao somatório de atestados para comprovar os quantitativos de cada item exigido
+     na qualificação técnica (subitem 7.6.3, alínea f, do edital e subitem 1.1.3 do seu anexo IV) ;
+
+     [...]
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 1/11
+01/02/2019                                                    Pesquisa Jurisprudência
+
+     8. Quanto ao mérito, também estou de acordo com a unidade técnica. Várias das disposições
+     dos editais das licitações extrapolam o rol taxativo contido nos arts. 28 a 31 da Lei 8.666/1993
+     e/ou vão contra a legislação e jurisprudência recente do TCU citada na instrução.
+
+     9. Aliás, algumas das questões tratadas no processo foram, inclusive, objeto de edição de
+     súmulas pelo Tribunal, como se segue:
+
+     SÚMULA Nº 263
+
+     Para a comprovação da capacidade técnico-operacional das licitantes, e desde que limitada,
+     simultaneamente, às parcelas de maior relevância e valor significativo do objeto a ser
+     contratado, é legal a exigência de comprovação da execução de quantitativos mínimos em obras
+     ou serviços com características semelhantes, devendo essa exigência guardar proporção com a
+     dimensão e a complexidade do objeto a ser executado.
+
+     [...]
+
+     10. A discussão desses pontos tem por principal fundamento a necessidade de observar o
+     caráter competitivo dos certames públicos de forma a se garantir a seleção da melhor
+     proposta para a Administração.
+
+     11. E, neste caso, restou demonstrado que cláusulas questionadas podem efetivamente ter
+     comprometido a competitividade das licitações porque, ainda que sete empresas tenham
+     participado da tomada de preços 2/2017 e cinco, da tomada de preços 3/2017, apenas a
+     [empresa] (também contratada após o processamento da tomada de preços 1/2017) foi
+     habilitada nos certames (...) .
+
+     [...]
+
+     18. Quanto à vedação ao somatório de atestados para fins de qualificação técnica, ressalve-se
+     que a jurisprudência do Tribunal, em certos casos, admite a prática. Todavia, para tanto, se
+     mostra imprescindível que haja justificativa técnica detalhada no respectivo processo
+     administrativo (acórdãos 1.983/2014 do Plenário, 849 e 7.105/2014 da 2a Câmara, o primeiro
+     relatado pelo ministro José Múcio Monteiro e os demais pelo ministro-substituto Marcos
+     Bemquerer Costa, entre outros) , o que não parece ter sido o caso.
+
+     Acórdão:
+
+     9.3. considerar a representação procedente;
+
+     9.4. dar ciência ao município de Mozarlândia/GO sobre as seguintes ocorrências, verificadas
+     nas tomadas de preço 2 e 3/2017, a fim de que adote, se ainda não o fez, as medidas
+     necessárias para evitar sua repetição nas próximas licitações:
+
+     [...]
+
+     9.4.5. vedação, sem justificativa técnica detalhada, ao somatório de atestados para comprovar
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 2/11
+01/02/2019                                                    Pesquisa Jurisprudência
+
+     os quantitativos de cada item exigidos na qualificação técnica (subitem 7.6.3, alínea f) ,
+     contrariando os princípios da motivação e da competitividade e a jurisprudência deste
+     Tribunal (acórdãos 2.882/2008 e 2.646/2015 do Plenário) ;
+
+   Referência legal:
+
+         Lei Ordinária 8.666/1993 Art. 30 Congresso Nacional
+
+   Publicado:
+
+         Boletim de Jurisprudência nº 188 de 18/09/2017
+
+   Enunciados relacionados:
+
+         Em licitações de serviços continuados, para fins de qualificação técnico-operacional, a
+         exigência de experiência anterior mínima de três anos (subitens 10.6, b, e 10.6.1 do Anexo
+         VII-A da IN-Seges/MPDG 5/2017) , lapso temporal em regra superior ao prazo inicial do
+         contrato, deve ser objeto de adequada fundamentação, baseada em estudos prévios e na
+         experiência pretérita do órgão contratante, que indiquem ser tal lapso indispensável para
+         assegurar a prestação do serviço em conformidade com as necessidades específicas do
+         órgão, por força da sua essencialidade, quantitativo, risco, complexidade ou qualquer outra
+         particularidade.
+         A exigência, para fins de habilitação, de experiência anterior com relação a serviços que
+         serão subcontratados é restritiva à competitividade da licitação.
+         Para fins de qualificação técnico-operacional, pode-se exigir comprovação de experiência
+         mínima na execução de serviços continuados semelhantes ao objeto da contratação em
+         lapso temporal superior ao prazo inicial do contrato, desde que as circunstâncias
+         específicas da prestação do serviço assim o exijam, o que deve ser objeto de adequada
+
+         fundamentação, baseada na experiência pretérita do órgão contratante e em estudos
+         prévios à licitação.
+         É permitida a exigência de atestados de capacidade técnica restritos a serviços executados
+         no Brasil, nos casos em que peculiaridades da legislação nacional, em especial nas áreas
+         tributária e trabalhista, demandem conhecimento da empresa contratada, de modo a evitar
+         riscos na execução do objeto, sendo necessária a devida fundamentação da exigência com
+         base em estudos técnicos preliminares.
+         Caracteriza restrição à competitividade da licitação a exigência, como critério de
+         habilitação, de atestado de qualificação técnica comprovando experiência em tipologia
+         específica de serviço, salvo se imprescindível à certeza da boa execução do objeto e desde
+         que devidamente fundamentada no processo licitatório.
+         É vedada a imposição de limites ou de quantidade certa de atestados ou certidões para fins
+         de comprovação da qualificação técnica. Contudo, caso a natureza e a complexidade
+         técnica da obra ou do serviço mostrem indispensáveis tais restrições, deve a Administração
+         demonstrar a pertinência e a necessidade de estabelecer limites ao somatório de atestados
+         ou mesmo não o permitir no exame da qualificação técnica do licitante.
+         Caracteriza restrição à competitividade da licitação a exigência, como critério de
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 3/11
+01/02/2019                                                    Pesquisa Jurisprudência
+         Ca acte     a est ção à co pet t dade da c tação a e gê c a, co o c té o de
+         habilitação, de atestado de qualificação técnica comprovando experiência em tipologia
+         específica de serviço, salvo se imprescindível à certeza da boa execução do objeto e desde
+         que devidamente fundamentada no processo licitatório.
+         É obrigatório o estabelecimento de parâmetros objetivos para análise da comprovação
+         (atestados de capacidade técnico-operacional) de que a licitante já tenha prestado serviços
+         pertinentes e compatíveis em características, quantidades e prazos com o objeto da
+         licitação (art. 30, inciso II, da Lei 8.666/1993) .
+         A exigência de atestado de capacidade técnica para itens específicos deve ser condição
+         excepcional, fundamentada na relevância particular do item para a consecução do
+         empreendimento e, ainda, no fato de ser item não usual no tipo de serviço contratado.
+         Caracteriza restrição à competitividade da licitação a exigência, como critério de
+         habilitação, de atestado de qualificação técnica comprovando experiência em tipologia
+         específica de obra, salvo se imprescindível à certeza da boa execução do objeto e desde
+         que devidamente fundamentada no processo licitatório.
+         A exigência de número mínimo de atestados técnicos é medida excepcional, que deve ser
+         adotada exclusivamente quando a especificidade do objeto assim exigir e não houver
+         comprometimento à competitividade do certame, com justificativas a constar no processo
+         da licitação, sob pena de infringir os princípios que norteiam o procedimento licitatório.
+         Não se admite a transferência do acervo técnico da pessoa física para a pessoa jurídica,
+         para fins de comprovação de qualificação técnica em licitações públicas, pois a capacidade
+         técnico-operacional (art. 30, inciso II, da Lei 8.666/1993) não se confunde com a capacidade
+         técnico-profissional (art. 30, § 1º, inciso I, da Lei 8.666/1993) , uma vez que a primeira
+         considera aspectos típicos da pessoa jurídica, como instalações, equipamentos e equipe,
+         enquanto a segunda relaciona-se ao profissional que atua na empresa.
+         A inserção de cláusulas atinentes à qualificação técnica que vedem ou restrinjam a
+         apresentação de atestados técnicos relativos a determinadas tipologias de obras ou
+
+         serviços de engenharia contraria o art. 3º, § 1º, inciso I, da Lei 8.666/1993 e o art. 37, inciso
+         XXI, da Constituição Federal.
+         Em regra, as exigências para demonstração da capacidade técnico-operacional devem se
+         limitar à comprovação de execução de obras e serviços similares ou equivalentes, não se
+         admitindo, sem a devida fundamentação, a exigência de experiência em determinado tipo
+         de metodologia executiva, a exemplo da comprovação da realização de serviços de
+         dragagem mediante sucção e recalque, em detrimento de outros sistemas.
+         É irregular a exigência de atestado de capacidade técnica com quantitativo mínimo
+         superior a 50% do quantitativo de bens e serviços que se pretende contratar, exceto nos
+         casos em que a especificidade do objeto recomende e não haja comprometimento à
+         competitividade do certame, circunstância que deve ser devidamente justificada no
+         processo licitatório.
+         Não há previsão legal, para fins de qualificação técnica, da apresentação de notas fiscais
+         para comprovação dos atestados de capacidade técnica. Contudo, é faculdade da comissão
+         de licitação ou do pregoeiro realizar diligências para verificar a fidedignidade dos
+         documentos apresentados pela licitante.
+         Restringe a competitividade do certame a exigência de atestados de capacidade técnica
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 4/11
+01/02/2019                                                    Pesquisa Jurisprudência
+             est   ge a co pet t dade do ce ta e a e gê c a de atestados de capac dade téc ca
+         relativos a parcelas de menor importância do objeto da licitação, sobretudo àquelas que
+         tenham previsão de subcontratação no edital.
+         Os atestados de capacidade técnica emitidos com o nome da antiga razão social da
+         empresa licitante são válidos para fins de habilitação.
+         Admite-se a apresentação, para fins de habilitação, de atestados de capacidade técnica
+         emitidos em nome de outra empresa da qual a licitante seja subsidiária integral, desde que
+         na criação da subsidiária tenha havido transferência parcial de patrimônio e de pessoal da
+         controladora.
+         É irregular a exigência de que os atestados a serem apresentados para a qualificação
+         técnica na contratação de serviços de outsourcing de impressão devam comprovar
+         prestação de serviços em conformidade com as boas práticas ITIL (Information Technology
+         Infrastructure Library) .
+         É lícito a Administração exigir quantitativos para comprovação da capacidade técnico-
+         profissional superiores àqueles exigidos para demonstração da capacidade técnico-
+         operacional, uma vez que, embora a experiência da empresa, sua capacidade gerencial e
+         seus equipamentos sejam fatores relevantes, profissionais qualificados são determinantes
+         para o desempenho da contratada.
+         Nas licitações para contratação de serviços de tecnologia da informação (TI) , a exigência
+         de atestado de parceria Oracle Silver para fins de qualificação técnica restringe a
+         competitividade do certame.
+         São irregulares cláusulas de edital de licitação que fixam número mínimo de atestados para
+         comprovar capacidade técnica de licitante ou fixam patamares mínimos desproporcionais
+         para os quantitativos dos serviços exigidos nos atestados.
+         É irregular a delimitação pelo edital de tipologia específica de obras para fins de
+         comprovação de capacidade técnica de licitante, devendo ser admitida a apresentação de
+
+         atestados que demonstrem a realização de empreendimentos de natureza similar ao
+         objeto licitado, sob pena de ficar configurada restrição à competitividade.
+         Os atestados de capacitação técnica, assim como todo e qualquer documento relativo à
+         habilitação, devem ser relativos à licitante e não ao produto que ela está ofertando. O
+         detalhamento das características do objeto a ser contratado deve ser feito no projeto
+         básico ou no termo de referência.
+         É ilegal a exigência de que atestados de capacidade técnica estejam acompanhados de
+         cópias de notas fiscais ou contratos que os lastreiem, uma vez que a relação de
+         documentos de habilitação constante dos artigos 27 a 31 da Lei 8.666/1993 é taxativa.
+         A exigência de comprovação da execução de quantitativos mínimos em obras ou serviços
+         com características semelhantes, para fins de atestar a capacidade técnico-operacional,
+         deve guardar proporção com a dimensão e a complexidade do objeto e recair,
+         simultaneamente, sobre as parcelas de maior relevância e valor significativo. Como regra,
+         os quantitativos mínimos exigidos não devem ultrapassar 50% do previsto no orçamento
+         base, salvo em condições especiais e devidamente justificadas no processo de licitação.
+         As exigências da fase de habilitação técnica devem assegurar proporcionalidade entre o
+         objeto do certame e a experiência exigida dos licitantes, sendo desarrazoado exigir
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 5/11
+01/02/2019                                                    Pesquisa Jurisprudência
+         objeto do ce ta e e a e pe ê c a e g da dos c ta tes, se do desa a oado e g
+         comprovação de capacidade em quantitativos superiores aos do objeto da licitação.
+         A vedação ao somatório de atestados, para o fim de comprovação da capacidade técnico-
+         operacional, deve estar restrita aos casos em que o aumento de quantitativos acarretarem,
+         incontestavelmente, o aumento da complexidade técnica do objeto ou uma desproporção
+         entre quantidades e prazos de execução, capazes de exigir maior capacidade operativa e
+         gerencial da licitante e ensejar potencial comprometimento da qualidade ou da finalidade
+         almejadas na contratação, devendo a restrição ser justificada técnica e detalhadamente no
+         respectivo processo administrativo.
+         A exigência de número mínimo de atestados técnicos é medida excepcional, que deve ser
+         adotada exclusivamente quando a especificidade do objeto assim exigir e não houver
+         comprometimento à competitividade do certame, com justificativas a constar no processo
+         da licitação, sob pena de infringir os princípios que norteiam o procedimento licitatório.
+         A exigência do atestado de PBQP-H para fins de qualificação técnica não encontra amparo
+         nos art's. 27 e 30 da Lei 8.666/1993. A previsão de tal exigência em normas estaduais não
+         afasta a obrigatoriedade de serem observadas as disposições da Lei 8.666/1993 quando o
+         objeto contratado é custeado com recursos federais.
+         É indevido o estabelecimento de limitações temporais ou quantitativas em relação ao
+         número ou antiguidade das certidões apresentadas com o objetivo de comprovar a
+         qualificação técnica dos licitantes.
+         Não configura irregularidade a inexistência de regra expressa no edital permitindo o
+         somatório de atestados de capacidade técnica. O impedimento à utilização de mais de um
+         atestado é que demanda, além da demonstração do seu cabimento por parte do
+         contratante, estar expressamente previsto no edital.
+         A exigência de atestados com limitação de época pode ser aceita nas situações em que a
+         tecnologia envolvida só se tornou disponível a partir do período indicado. É essencial,
+
+         contudo, que as exigências dessa natureza, por seu caráter excepcional, sejam
+         especificadas e fundamentadas em estudos técnicos que constem no processo de licitação.
+         A exigência de número mínimo de atestados técnicos é medida excepcional, que deve ser
+         adotada exclusivamente quando a especificidade do objeto assim exigir e não houver
+         comprometimento à competitividade do certame, e apenas se devidamente justificada no
+         processo administrativo da licitação.
+         É irregular a exigência de número mínimo de atestados de capacidade técnica, bem como
+         a fixação de quantitativo mínimo nesses atestados superior a 50% do quantitativo de bens
+         e serviços que se pretende contratar, exceto nos casos em que a especificidade do objeto
+         recomende a distinção, circunstância que deve ser devidamente justificada.
+         Para fins de habilitação técnica, os atestados apresentados devem não apenas demonstrar
+         uma situação de fato, mas, necessariamente, uma situação fática que tenha ocorrido em
+         conformidade com a lei e com o contrato social.
+         É vedada a imposição de limites ou de quantidade certa de atestados ou certidões para fins
+         de comprovação da qualificação técnica. Contudo, caso a natureza e a complexidade
+         técnica da obra ou do serviço mostrem indispensáveis tais restrições, deve a Administração
+         demonstrar a pertinência e a necessidade de estabelecer limites ao somatório de atestados
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 6/11
+01/02/2019                                                    Pesquisa Jurisprudência
+         de o st a a pe t ê c a e a ecess dade de estabe ece                            tes ao so ató o de atestados
+         ou mesmo não o permitir no exame da qualificação técnica do licitante.
+         A exigência de apresentação de portfólio de artigos revisados de revistas científicas, na
+         fase de habilitação, somente se faz cabível no propósito de aferir os termos ou melhor
+         especificar o conteúdo dos atestados de capacidade técnica, podendo ser dispensada caso
+         os atestados já descrevam, com a exatidão requerida no edital, o desempenho anterior de
+         atividade pertinente e compatível em características, quantidades e prazos com o objeto da
+         licitação.
+         É indevida a inabilitação de licitante em razão da apresentação de atestado de capacidade
+         técnica com data posterior à da abertura do certame, uma vez que tal documento tem
+         natureza declaratória - e não constitutiva - de uma condição preexistente.
+         A depender das peculiaridades do caso concreto e desde que devidamente justificado no
+         procedimento licitatório, o edital pode conter vedação ao somatório de atestados para
+         comprovação de experiência técnico-operacional dos licitantes em construção predial.
+         A transferência parcial de patrimônio e profissionais decorrente de reestruturação
+         societária de empresas pode implicar a transferência efetiva de qualificação técnica e
+         operacional entre elas, sendo admissível, se confirmada essa hipótese, a utilização pelas
+         empresas incorporadoras, para fins de habilitação em licitações públicas, de atestados de
+         qualificação técnica de titularidade das incorporadas, atinentes ao acervo técnico
+         transferido.
+         É indevida a exigência de que atestados de qualificação técnica sejam acompanhados de
+         cópias das respectivas notas fiscais, visto não estarem estes últimos documentos entre os
+         relacionados no rol exaustivo do art. 30 da Lei 8.666/1993.
+         A exigência de atestados de execução de serviços em determinado tipo de obra depende
+         da demonstração de que tal requisito afigura-se necessário para a satisfatória execução do
+         objeto a ser contratado.
+
+         É possível, excepcionalmente, a limitação de número de atestados para comprovação de
+         quantitativos mínimos, desde que imprescindível para garantir a perfeita execução do
+         objeto licitado e mediante justificativa técnica plausível de que a aptidão técnica das
+         empresas não pode ser satisfatoriamente demonstrada por mais de um atestado.
+         É possível a comprovação de aptidão técnica por atestados de obras ou serviços similares,
+         com complexidade tecnológica e operacional equivalente ou superior.
+         É irregular a fixação de número máximo de atestados ou certidões para comprovação da
+         qualificação técnica de licitante, notadamente quando dissociada de justificativa que
+         demonstre sua pertinência em razão da especificidade do trabalho.
+         A Administração deve abster-se de exigir número excessivo de itens e elevados
+         quantitativos mínimos para comprovar experiência na execução dos serviços de maior
+         relevância.
+         A verificação de que determinado atestado de habilitação técnica é hábil para comprovar
+         efetivamente a capacidade de licitante para executar o objeto pretendido, a despeito de tal
+         atestado não se ajustar rigorosamente às especificações do edital, justifica sua aceitação
+         pela Administração.
+         É lícita a exigência de quantitativo mínimo por atestado, quando for necessária para
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 7/11
+01/02/2019                                                    Pesquisa Jurisprudência
+             c ta a e gê c a de qua t tat o                  o po atestado, qua do o             ecessá a pa a
+         comprovação da capacidade técnico-operacional de execução do objeto licitado.
+         A comprovação de habilitação técnica para execução de dada obra pode ser efetuada por
+         meio da apresentação de atestados que demonstrem a execução de objeto do mesmo
+         gênero e complexidade superior ao que se pretende contratar, consoante autoriza o
+         comando contido no §3º do art. 30 da Lei 8.666/1993.
+         É indevida a proibição de somatório de atestados, para efeito de comprovação de
+         qualificação técnico-operacional, quando a aptidão da licitante puder ser satisfatoriamente
+         demonstrada por mais de um atestado.
+         É vedada a imposição de limite para a quantidade de atestados ou de certidões de
+         execução de serviços para fins de comprovação de qualificação técnica dos licitantes,
+         quando o seu objetivo for, tão-somente, verificar se os empreendimentos anteriormente
+         realizados têm dimensão semelhante à do objeto do certame, excetuada a hipótese em
+         que tal limitação tenha por finalidade única e exclusiva garantir que a empresa contratada
+         detenha o conhecimento técnico e a capacidade operacional inerentes à metodologia
+         construtiva a ser aplicada.
+         A exigência de atestados de capacidade técnica com registro de quantitativos superiores
+         aos do serviço que se pretende contratar viola os comandos contidos no art. 3º, § 1º, inciso
+         I c/c o art. 30, inciso II, da Lei 8.666/1993 e restringe o caráter competitivo da licitação.
+         Para o fim de comprovação de capacidade técnica deve ser aceito o somatório de
+         atestados, sempre que não houver motivo para justificar a exigência de atestado único.
+         A inserção, nos editais de licitação, de expressões que possam levar à interpretação
+         restritiva quanto à demonstração de execução de serviços atrelada a determinada tipologia
+         de obra para comprovação de qualificação técnica, como, por exemplo, obras portuárias,
+         deve ser evitada, salvo se imprescindível à certeza da boa execução do objeto e desde que
+         devidamente fundamentada no processo licitatório.
+
+         É ilícita a exigência de número mínimo de atestados de capacidade técnica, assim como a
+         fixação de quantitativo mínimo nesses atestados superior a 50% dos quantitativos dos
+         bens ou serviços pretendidos, a não ser que a especificidade do objeto recomende o
+         estabelecimento de tais requisitos.
+         A exigência de atestados de capacidade técnica com registro de quantitativos superiores
+         aos do serviço que se pretende contratar configura restrição ao caráter competitivo de
+         certame licitatório e justifica sua suspensão cautelar.
+         É indevido o estabelecimento de número mínimo de atestados de capacidade técnica, bem
+         como a fixação de quantitativo mínimo nesses atestados superior a 50% dos quantitativos
+         dos bens e serviços que se pretende contratar, a não ser que a especificidade do objeto o
+         recomende, situação em que os motivos de fato e de direito deverão estar devidamente
+         explicitados no processo administrativo da licitação.
+         É clausula restritiva à competitividade das licitações a exigência de atestados de
+         capacidade técnica emitidos com data não anterior a 90 (noventa) dias da data do
+         recebimento das propostas.
+         A Administração deve consignar, expressa e publicamente, os motivos de exigência de
+         comprovação de capacidade técnica e demonstrar, fundamentadamente, que os
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 8/11
+01/02/2019                                                    Pesquisa Jurisprudência
+         co p o ação de capac dade téc ca e de o st a , u da e tada e te, que os
+         parâmetros fixados são adequados, necessários, suficientes e pertinentes ao objeto licitado,
+         a fim de assegurar a não ocorrência de restrição ao caráter competitivo do certame.
+         É licita a exigência de atestados de execução de quantidades mínimas de serviços
+         relevantes de dada obra para a comprovação da capacidade técnico-operacional de
+         licitante.
+         É ilegal o estabelecimento de número mínimo de atestados de capacidade técnica, a não
+         ser que a especificidade do objeto o recomende, situação em que os motivos de fato e de
+         direito deverão estar devidamente explicitados no processo da licitação.
+         A exigência de cinco ou mais atestados para a qualificação técnica dos licitantes,
+         desacompanhada de justificativa ou motivação, constitui indício de direcionamento por
+         restrição à competitividade.
+         No caso de subcontratação de parcela da obra para a qual houve solicitação de atestados
+         de qualificação técnica na licitação, ou na hipótese de não terem sido exigidos atestados
+         por se tratar de serviço usualmente prestado por limitadíssimo número de empresas, a
+         contratada original deve exigir da subcontratada comprovação de capacidade técnica,
+         disposição essa que deve constar, necessariamente, do instrumento convocatório.
+         Não é cabível a exigência de atestados de capacitação técnica visando à comprovação de
+         experiência para a execução de serviços técnica e materialmente relevantes, passíveis de
+         serem executados apenas por poucas empresas, e que, por circunstância de mercado, já se
+         saiba de antemão que serão subcontratados.
+         As informações demandadas nos atestados a serem apresentados por licitantes, para o fim
+         de comprovação de capacidade técnica, devem ser dotadas de clareza, sendo que, no caso
+         de dúvidas, cabe ao gestor público valer-se da faculdade contida no § 3º art. 43 da Lei
+         8.666/1993, promovendo diligências, para saneamento dos fatos, se necessário.
+         A exigência de número mínimo de atestados de capacidade técnica em processo licitatório
+         é inadmissível, a não ser que a especificidade do objeto o recomende, ocasião em que os
+
+         motivos de fato e de direito deverão estar devidamente explicitados no processo
+         administrativo do certame.
+         A exigência de atestado de capacidade técnica deve ser justificável em razão do objeto
+         licitado.
+         Admite-se a atribuição de pontuação progressiva em função da quantidade de atestados
+         comprobatórios de experiência, desde que devidamente justificada, pois a execução
+         reiterada de determinados serviços, em certa medida, qualifica a licitante a executá-los
+         com melhor qualidade.
+         O estabelecimento de quantidade mínima de atestados para fins de qualificação técnica
+         fere o preceito constitucional da isonomia, porque desiguala injustamente concorrentes
+         que apresentam as mesmas condições.
+         É legítima a atribuição de pontuação progressiva em função da quantidade de atestados
+         comprobatórios de experiência técnica, pois a execução reiterada de determinados
+         serviços, em certa medida, qualifica a licitante a executá-los com melhor qualidade.
+         Entretanto, a Administração deve demonstrar claramente no projeto básico os
+         fundamentos para essa forma de pontuação.
+         É indevida a fixação de prazo de validade de atestados probatórios de qualificação técnica
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520d… 9/11
+01/02/2019                                                    Pesquisa Jurisprudência
+             de da a        ação de p a o de a dade de atestados p obató os de qua                        cação téc ca
+         dos licitantes vinculada à data de sua expedição.
+         Não se deve exigir número mínimo ou certo de contratos/atestados para comprovar a
+         aptidão técnica dos licitantes, exceto quando o estabelecimento de um número definido
+         for justificado e expressamente considerado necessário à comprovação requerida.
+         A Administração deve evitar atribuir pontuação progressiva a número crescente de
+         atestados contendo idêntico teor, uma vez que tal prática corresponde à aferição da
+         quantidade de vezes em que os mesmos serviços foram prestados pelo interessado,
+         quesito que viola o princípio da isonomia e que se afigura irrelevante para selecionar o
+         licitante mais apto no procedimento licitatório.
+         É legítima a atribuição de pontuação progressiva em função da quantidade de atestados
+         comprobatórios de experiência técnica, pois a execução reiterada de determinados
+         serviços, em certa medida, qualifica a licitante a executá-los com melhor qualidade.
+         Entretanto, a Administração deve demonstrar claramente no projeto básico os
+         fundamentos para essa forma de pontuação.
+         A exigência de quantidades mínimas de atestados de capacidade técnica é irregular (art.
+         30, §1º, I, da Lei 8.666/1993) .
+         A Administração deve abster-se de exigir experiência técnico-profissional em itens que não
+         sejam de maior relevância e valor significativo, cumulativamente, em relação ao total da
+         obra, bem como em qualquer outro que contenha especificação ou detalhamento
+         irrelevante para a qualificação técnica, ou seja, que não exija conhecimento e capacitação
+         técnicos diferenciados, não usuais e infungíveis.
+         O edital da licitação não deve exigir um número mínimo de atestados de capacidade
+         técnica (art. 30, § 1º, inciso I, da Lei 8.666/1993) .
+         É legítima a atribuição de pontuação progressiva em função da quantidade de atestados
+         comprobatórios de experiência técnica, pois a execução reiterada de determinados
+         serviços, em certa medida, qualifica a licitante a executá-los com melhor qualidade.
+
+         Entretanto, a Administração deve demonstrar claramente no projeto básico os
+         fundamentos para essa forma de pontuação.
+         Nos itens relacionados à pontuação técnica que prevejam a apresentação de
+         atestados/projetos para comprovação de experiência, a Administração deve conceder
+         pontuação independente de quantidade mínima de atestados/projetos, no sentido de não
+         ser prevista no edital condição irrelevante para medir a capacidade do licitante, nos termos
+         do art. 3º, § 1º, I, da Lei 8.666/1993.
+         Tratando-se de serviços comuns de informática, o número de vezes que o participante do
+         certame executou as mesmas tarefas não se afigura como critério relevante para selecionar
+         o licitante mais apto, visto que não se pode inferir que o licitante detentor de um atestado
+         de experiência tenha um desempenho inferior ao do licitante que dispõe de dois. Nessas
+         circunstâncias, o critério viola o princípio da isonomia.
+         É vedada a exigência de um número mínimo de atestados de capacidade técnica, bastando
+         que a empresa licitante comprove que já realizou o tipo de serviço desejado em pelo
+         menos uma ocasião.
+         É irregular estabelecer limitação temporal para aceitação dos atestados de realização de
+         serviços utilizados na avaliação da proposta técnica dos licitantes.
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520… 10/11
+01/02/2019                                                     Pesquisa Jurisprudência
+         se    ços ut     ados a a a ação da p oposta téc ca dos c ta tes.
+         Os atestados devem mostrar que o licitante executou obras parecidas, e não iguais, em
+         quantidade e prazos compatíveis com aquela que está sendo licitada. Quaisquer outras
+         exigências que limitem a competitividade são vedadas.
+         A Administração deve incluir no processo licitatório os motivos das exigências de
+         comprovação de capacidade técnica, seja sob o aspecto técnico-profissional ou técnico-
+         operacional, e demonstrar, tecnicamente, que os parâmetros fixados são necessários e
+         pertinentes ao objeto licitado. A pontuação técnica atribuída à apresentação de certificado
+         específico deve ater-se apenas à sua validade, sem estabelecer pontuação para atividades
+         específicas desempenhadas.
+
+https://contas.tcu.gov.br/pesquisaJurisprudencia/#/detalhamento/12/*/KEY:JURISPRUDENCIA-SELECIONADA-45383/DTRELEVANCIA%2520…   11/11

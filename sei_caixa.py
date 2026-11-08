@@ -53,6 +53,9 @@ Uso:
                                               novos, os que subiram na lista e os que saíram desde a última
                                               conferência (usado pelo sei_bot.py às 12:30)
   python sei_caixa.py --sem-limite            baixa anexos de qualquer tamanho (usado na madrugada)
+  python sei_caixa.py --unidade GERCON --sem-trocar 23.18.000001744-2
+                                              coleta para a pasta da unidade sem trocar a unidade no SEI
+                                              (o perfil acessa o processo; teste de unidade sem caixa)
   python sei_caixa.py --ping                  só confere a sessão (usado pelo sei_bot.py):
                                               0 = ativa, 2 = caiu, 3 = sem aba do SEI, 4 = Chrome fechado,
                                               6 = outra execução em andamento
@@ -72,6 +75,7 @@ import json
 import re
 import shutil
 import socket
+import subprocess
 import sys
 import time
 import unicodedata
@@ -145,7 +149,7 @@ ALERTA_SESSAO = re.compile(r"hash|sess[aã]o|expirad|login|autentica|usu[aá]rio
 SEM_ACESSO = re.compile(
     r"n[aã]o (possui|tem) (acesso|permiss)|sem (acesso|permiss)|acesso negado|"
     r"n[aã]o (est[aá] )?dispon[ií]vel|n[aã]o encontrad|n[aã]o foi assinado", re.I)
-LIDOS = ("pdf_processo", "html", "pdf")
+LIDOS = ("pdf_processo", "html", "pdf", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "imagem_ocr")
 FRAMES_VIS = ("ifrConteudoVisualizacao", "ifrVisualizacao")
 
 
@@ -997,9 +1001,73 @@ def formato_arquivo(dados, tipo=""):
                        ("jpeg", "jpg"), ("png", "png"), ("tiff", "tif"), ("kml", "kml"), ("kmz", "kmz")):
         if chave in t:
             return ext
-    if dados[:2] == b"PK":
+    if dados[:2] == b"PK":                          # Office/ODF são zip: decide pelo conteúdo
+        inicio = dados[:4000]
+        for marca, ext in ((b"word/", "docx"), (b"xl/", "xlsx"), (b"application/vnd.oasis.opendocument.text", "odt"),
+                           (b"application/vnd.oasis.opendocument.spreadsheet", "ods")):
+            if marca in inicio:
+                return ext
         return "zip"
+    if dados[:4] == b"\xd0\xcf\x11\xe0":              # OLE2 sem tipo informado: Word ou Excel antigo
+        return "doc" if b"W\x00o\x00r\x00d\x00D\x00o\x00c" in dados[:200000] else "xls"
+    if dados[:5] == b"{\\rtf":
+        return "rtf"
     return "bin"
+
+
+FORMATOS_TEXTO = ("doc", "docx", "odt", "rtf")
+FORMATOS_PLANILHA = ("xls", "xlsx", "ods")
+MAX_CHARS_ESCRITORIO = 200_000                  # texto de um anexo Word/Excel (planilha grande: as primeiras linhas)
+
+
+def _soffice(entrada, formato, pasta, timeout=300):
+    perfil = Path(pasta) / ".lo_perfil"           # perfil próprio: não briga com outro LibreOffice aberto
+    subprocess.run(["nice", "-n", "10", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
+                    "--convert-to", formato, "--outdir", str(pasta), str(entrada)], capture_output=True, timeout=timeout)
+
+
+def texto_de_escritorio(dados, fmt):
+    """2026-11-07 (LibreOffice Writer e Tesseract instalados): texto de anexo Word/ODT/RTF, de planilha
+    (cada aba vira linhas "a | b | c") e de imagem (OCR). Devolve "" se não deu."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        arq = Path(tmp) / f"anexo.{fmt}"
+        arq.write_bytes(dados)
+        try:
+            if fmt in FORMATOS_TEXTO:
+                _soffice(arq, "txt:Text", tmp)
+                out = Path(tmp) / "anexo.txt"
+                return corrigir_texto(out.read_text(encoding="utf-8-sig", errors="replace"))[:MAX_CHARS_ESCRITORIO] \
+                    if out.exists() else ""
+            if fmt in FORMATOS_PLANILHA:
+                if fmt != "xlsx":
+                    _soffice(arq, "xlsx", Path(tmp) / "x")
+                    arq = Path(tmp) / "x" / "anexo.xlsx"
+                    if not arq.exists():
+                        return ""
+                import openpyxl
+                wb = openpyxl.load_workbook(arq, read_only=True, data_only=True)
+                linhas, total = [], 0
+                for ws in wb.worksheets:
+                    linhas.append(f"=== Aba: {ws.title} ===")
+                    for row in ws.iter_rows(values_only=True):
+                        cel = [str(v).strip() for v in row if v not in (None, "")]
+                        if cel:
+                            l = " | ".join(cel)
+                            linhas.append(l)
+                            total += len(l)
+                            if total > MAX_CHARS_ESCRITORIO:
+                                linhas.append("[… planilha cortada: o resto está no arquivo original]")
+                                return "\n".join(linhas)
+                return "\n".join(linhas)
+            if fmt in FORMATOS_IMAGEM and shutil.which("tesseract"):
+                r = subprocess.run(["nice", "-n", "10", "tesseract", str(arq), "stdout", "-l", "por"],
+                                   capture_output=True, text=True, timeout=180)
+                t = corrigir_texto(r.stdout or "")
+                return t if len(PALAVRAS_PT.findall(t)) >= 5 else ""
+        except Exception as e:
+            print(f"      (leitura do anexo {fmt}: {e})")
+    return ""
 
 
 def guardar_original(doc_id, dados, formato):
@@ -1040,18 +1108,37 @@ def ocr_disponivel():
     return fitz is not None and shutil.which("tesseract") is not None
 
 
+PALAVRAS_PT = re.compile(r"\b(de|da|do|que|para|com|os|as|em|no|na|ao|por|se)\b", re.I)
+
+
+def _ocr_pagina(pg):
+    tp = pg.get_textpage_ocr(language="por", dpi=200, full=True)   # guardar a referência: inline, o PyMuPDF a descarta antes de ler
+    return corrigir_texto(pg.get_text("text", textpage=tp))
+
+
 def ocr_das_paginas(pdf, limite=OCR_PAGINAS):
-    """Texto por OCR das primeiras páginas de um PDF digitalizado (pode ter erros; manuscrito quase não sai)."""
+    """Texto por OCR das primeiras páginas de um PDF digitalizado (pode ter erros; manuscrito quase não sai).
+    2026-11-07: página escaneada de lado ou de cabeça para baixo (poucas palavras do português na leitura normal)
+    é lida de novo girada 90°, 180° e 270°, e fica a leitura com mais palavras."""
     partes = []
     for i, pg in enumerate(pdf):
         if i >= limite:
             break
         try:
-            t = corrigir_texto(pg.get_text("text", textpage=pg.get_textpage_ocr(language="por", dpi=200, full=True)))
+            giro0 = pg.rotation
+            t, rot = _ocr_pagina(pg), 0
+            if len(PALAVRAS_PT.findall(t)) < max(8, len(t) // 200):
+                melhor = (len(PALAVRAS_PT.findall(t)), t, 0)
+                for g in (90, 180, 270):
+                    pg.set_rotation((giro0 + g) % 360)
+                    tg = _ocr_pagina(pg)
+                    melhor = max(melhor, (len(PALAVRAS_PT.findall(tg)), tg, g))
+                pg.set_rotation(giro0)
+                _, t, rot = melhor
         except Exception:
             return ""
         if t.strip():
-            partes.append(f"--- página {i + 1} (OCR) ---\n{t.strip()}")
+            partes.append(f"--- página {i + 1} (OCR{f', girada {rot}°' if rot else ''}) ---\n{t.strip()}")
     return "\n\n".join(partes)
 
 
@@ -1178,10 +1265,21 @@ async def anexo_do_quadro(vis, doc_id=""):
             if fmt == "pdf":
                 txt = pdf_para_texto(dados)
                 return {"tipo": "pdf", "texto": txt, **extra, **guardar_previa(doc_id, dados, txt, original)}
+            if fmt in FORMATOS_TEXTO + FORMATOS_PLANILHA and len(dados) <= MAX_MB_GUARDAR * 1_000_000:
+                txt = await asyncio.to_thread(texto_de_escritorio, dados, fmt)
+                if txt.strip():
+                    rotulo = "Planilha" if fmt in FORMATOS_PLANILHA else "Documento"
+                    return {"tipo": fmt, "texto": f"[{rotulo} {fmt.upper()} convertido em texto pelo robô]\n{txt}",
+                            **extra}
             if fmt in FORMATOS_IMAGEM:
+                ocr = await asyncio.to_thread(texto_de_escritorio, dados, fmt) if len(dados) <= 15_000_000 else ""
+                if ocr.strip():           # foto de documento: texto por OCR + a figura continua em documentos/
+                    return {"tipo": "imagem_ocr", "imagem": True, **extra,
+                            "texto": "[Imagem lida por OCR: pode ter erros; confira na figura em documentos/]\n" + ocr}
                 motivo = f"imagem ({fmt}): o Claude Code olha pela figura em documentos/"
                 return {"tipo": "nao_lido", "texto": f"[Imagem {fmt.upper()} ({len(dados) / 1e6:.1f} MB): sem texto; "
-                        "veja a figura salva em documentos/, se houver]", "motivo": motivo, "imagem": True, **extra}
+                        "veja a figura salva em documentos/, se houver]", "motivo": motivo, "imagem": True,
+                        "leitor_novo_tentado": True, **extra}
             if fmt in ("dwg", "dxf"):
                 motivo = f"desenho {fmt.upper()} ({len(dados) / 1e6:.1f} MB): lido na análise profunda (sei_dwg)"
                 return {"tipo": "nao_lido", "texto": f"[Arquivo de CAD {fmt.upper()} ({len(dados) / 1e6:.1f} MB) guardado. "
@@ -1189,7 +1287,7 @@ async def anexo_do_quadro(vis, doc_id=""):
                         "(documentos/NNN_dwg.txt).]", "motivo": motivo, "desenho": True, **extra}
             nome = tipo.split(";")[0] or "desconhecido"
             motivo = f"formato não legível ({fmt}, {nome}): abrir no SEI"
-            return {"tipo": "nao_lido", "texto": f"[{motivo}]", "motivo": motivo, **extra}
+            return {"tipo": "nao_lido", "texto": f"[{motivo}]", "motivo": motivo, "leitor_novo_tentado": True, **extra}
     return {"tipo": "nao_lido", "texto": f"[{motivo}]", "motivo": motivo} if motivo else None
 
 
@@ -1237,8 +1335,11 @@ def cache_valido(t):
     if tipo == "pdf" and fitz is not None and "pouco ou nenhum texto" in texto[:400] and not (
             t.get("original") or t.get("previa") or t.get("previa_tentada")):
         return False                         # digitalizado grande de antes da prévia: relido uma vez para ter as imagens
-    if tipo in ("pdf_processo", "pdf", "digitalizado"):
+    if tipo in ("pdf_processo", "pdf", "digitalizado") or tipo in LIDOS:
         return True
+    if tipo == "nao_lido" and not t.get("leitor_novo_tentado") and (
+            t.get("formato") in FORMATOS_TEXTO + FORMATOS_PLANILHA or (t.get("imagem") and shutil.which("tesseract"))):
+        return False                         # 2026-11-07: Word/Excel/imagem de antes do Writer e do OCR: relê uma vez
     if tipo == "nao_lido" and "text/html" in t.get("motivo", ""):
         return False                         # 2026-10-24.8: era a tela do SEI baixada no lugar do anexo: baixa de novo
     if tipo == "nao_lido" and eh_cad(t) and not (t.get("original") and Path(t["original"]).exists()):
@@ -1528,7 +1629,8 @@ def calcular_datas(andamentos, unidade):
 
 
 # ------------------------------------------------------------ SAÍDA
-ROTULO_TIPO = {"pdf_processo": "lido", "html": "lido", "pdf": "lido", "fora_do_pdf": "fora do PDF",
+ROTULO_TIPO = {"pdf_processo": "lido", "html": "lido", "pdf": "lido", "imagem_ocr": "lido por OCR",
+               **{f: f"lido ({f})" for f in ("doc", "docx", "odt", "rtf", "xls", "xlsx", "ods")}, "fora_do_pdf": "fora do PDF",
                "sem_acesso": "sem acesso", "cancelado": "cancelado", "digitalizado": "digitalizado",
                "nao_lido": "não lido", "nao_abriu": "não abriu"}
 
@@ -2640,8 +2742,13 @@ def copiar_extras(pasta_ant, pasta_proc, nomes=(("analise.json", "analise.json")
     for nome, novo in nomes:
         arq = extra_mais_recente(pasta_ant, pasta_proc, nome)
         if arq:
+            destino = pasta_proc / novo
+            # M-20261107-1: a profunda gravada hoje nesta pasta (fila contínua rodando junto com a varredura) não
+            # pode ser trocada pela análise antiga de outra coleta: só copia se o arquivo daqui for mais velho
+            if destino.exists() and destino.stat().st_mtime >= arq.stat().st_mtime:
+                continue
             pasta_proc.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(arq, pasta_proc / novo)
+            shutil.copy2(arq, destino)
 
 
 def reaproveitar_sem_abrir(reg, pasta_proc, pulo):
@@ -3202,10 +3309,14 @@ async def main():
         regs, sairam = [], []
         try:
             await voltar_controle(page, estado)
-            codigo = await entrar_na_unidade(page, unidade_pedida)
+            # --sem-trocar (2026-11-07): processos informados lidos pelo acesso do perfil ao processo, sem trocar a
+            # unidade do SEI; a coleta é feita do ponto de vista da unidade pedida (passagens, documentos dela)
+            sem_trocar = "--sem-trocar" in args and bool(so_estes) and unidade_pedida != sei_unidades.PADRAO
+            codigo = None if sem_trocar else await entrar_na_unidade(page, unidade_pedida)
             if codigo:
                 return codigo
-            unidade = UNIDADE or await detectar_unidade(page)
+            unidade = (sei_unidades.perfis().get(unidade_pedida, {}).get("sei") if sem_trocar else None) \
+                or UNIDADE or await detectar_unidade(page)
             global _UNIDADE_ATUAL
             _UNIDADE_ATUAL = unidade or ""
             if not unidade:

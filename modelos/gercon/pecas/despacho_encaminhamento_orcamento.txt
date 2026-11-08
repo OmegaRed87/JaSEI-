@@ -1,0 +1,13 @@
+Da: Gerência de Contratos e Convênios
+Para: [unidade/secretaria de destino por extenso, ex.: Secretaria Municipal de Educação]
+SEI: [nº do processo]
+Assunto: [frase curta, ex.: Conclusão do CMEI Solar Ville]
+
+	Em atendimento ao [documento que pediu, ex.: Despacho Nº 0155/2022] da [SIGLA], da [secretaria por extenso], solicitando à SEINFRA - Secretaria Municipal de Infraestrutura Urbana [o que foi pedido, em poucas palavras], temos o seguinte a informar:
+	[Se houve levantamento ou vistoria: Essa SEINFRA promoveu o levantamento dos serviços … conforme documento contido no evento NNNNNNN.]
+	Promovemos também a elaboração dos projetos, planilha orçamentária e documentos para instrução do processo de licitação [do objeto]:
+    • [Projeto … – (nº SEI)]  (um item por linha, na ordem: projetos → ART do Orçamento → Cotações → Declaração de Compatibilidade de Preços → Declaração de Vantajosidade → Justificativa do Preço Referencial → Planilha Orçamentária Onerada → Planilha Orçamentária Desonerada → Memorial de Cálculo → Encargos Sociais → Licença Ambiental; só os que estão na árvore, com o número SEI conferido)
+	[Informação adicional, se houver, ex.: devolução de processos físicos.]
+	Sendo só o que essa SEINFRA tem a informar, encaminhamos os autos à [SECGER ou SUPOSI] com sugestão de envio à [destino final].
+
+(Modelo: Despacho GERCON nº 029/2026. Sem nome nem cargo no corpo; o SEI põe a assinatura.)

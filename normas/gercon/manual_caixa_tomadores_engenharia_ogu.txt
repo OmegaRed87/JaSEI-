@@ -1,0 +1,1975 @@
+Fonte: 20_Legislação/MANUAL_DE_ORIENTACOES_AOS_TOMADORES_ENGENHARIA_OGU.pdf
+
+Manual de Orientações aos
+
+ Tomadores - Engenharia
+   Repasse de Recursos do OGU
+
+    GN PADRONIZAÇÃO E NORMAS TÉCNICAS
+SUMÁRIO
+
+Introdução 2
+
+Análise de engenharia 5
+
+Processo licitatório 10
+
+Acompanhamento de engenharia 12
+
+Reprogramação 19
+
+Anexo I – Regime Diferenciado de Contratações - RDC 23
+
+Anexo II – Documentação Técnica Básica 28
+
+Anexo III – Documentação Técnica para Equipamentos / Insumos 29
+
+Anexo IV – Especificações mínimas da documentação técnica básica 30
+
+Anexo V – Glossário 44
+
+Versão 00 – 17/03/2017                 1                          GEPAD / CAIXA
+INTRODUÇÃO
+Este Manual traz exclusivamente orientações técnicas de engenharia e relaciona a
+documentação de engenharia solicitada pela CAIXA na Análise de Engenharia, Verificação do
+Resultado do Processo Licitatório, Acompanhamento de Engenharia e Reprogramação de
+operações do Orçamento Geral da União.
+
+As orientações sobre Serviços Operacionais e Trabalho Social, bem como a relação de
+documentos que o Tomador deve entregar para verificação da CAIXA, devem ser obtidas junto
+às Gerências Executivas de Governo - GIGOV.
+
+O QUE É O REPASSE DE RECURSOS DO OGU?
+O repasse de recursos federais do Orçamento Geral da União - OGU é constituído por
+transferências voluntárias e transferências obrigatórias para Estados, Municípios, Distrito
+Federal, instituições públicas e entidades não governamentais sem fins lucrativos, por meio de
+Programas e Ações previstos na Lei de Diretrizes Orçamentárias - LDO e Lei do Orçamento
+Anual - LOA, aprovadas todos os anos no Congresso Nacional.
+
+Os recursos são não-onerosos, ou seja, não há exigência de retorno, sendo necessária
+contrapartida do Tomador em alguns casos.
+
+As transferências voluntárias (não PAC) são formalizadas por meio de Contrato de Repasse - CR
+e as transferências obrigatórias (PAC) são formalizadas por meio de Termo de Compromisso -
+TC.
+
+Para CR assinados a partir de 02/01/2017 ficam estabelecidos os seguintes níveis, de acordo
+com a Portaria Interministerial nº 424/2016:
+
+    Nível I: execução de obras e serviços de engenharia com valores de repasse iguais ou
+     superiores a R$ 250.000,00 e inferiores a R$ 750.000,00;
+
+    Nível II: execução de obras e serviços de engenharia com valores de repasse iguais ou
+     superiores a R$ 750.000,00 e inferiores a R$ 5.000.000,00;
+
+    Nível III: execução de obras e serviços de engenharia com valores de repasse iguais ou
+     superiores a R$ 5.000.000,00;
+
+    Nível IV: execução de custeio ou aquisição de equipamentos com valores de repasse
+     iguais ou superiores a R$ 100.000,00 e inferiores a R$ 750.000,00;
+
+    Nível V: execução de custeio ou aquisição de equipamentos com valores de repasse
+     iguais ou superiores a R$ 750.000,00.
+
+Os repasses de recursos têm por objetivo a promoção do bem-estar social e a melhoria da
+qualidade de vida da população através da habitação urbana e rural, da infraestrutura urbana e
+
+Versão 00 – 17/03/2017                        2                             GEPAD / CAIXA
+rural, equipamentos públicos, equipamentos agropecuários, agroindústrias e estudos, projetos
+e ações de planejamento e gestão municipal.
+
+Os atores envolvidos são os gestores dos programas de repasse (Ministérios), o
+Proponente/Tomador (Estado, Distrito Federal, Município ou Entidade Privada), que é a pessoa
+jurídica beneficiária do repasse, a CAIXA, na qualidade de      mandatária da União, e o
+beneficiário final, que é a grande razão de todo o trabalho.
+
+De forma geral, uma operação de repasse de recursos do OGU apresenta as seguintes etapas,
+podendo apresentar variações para CR/TC conforme especificidades de cada caso:
+
+COMO ATUAM OS MINISTÉRIOS NOS PROGRAMAS DE REPASSE?
+Os Ministérios são os gestores dos programas de repasse do OGU e sua atuação baseia-se nas
+seguintes etapas:
+
+    Elaboram e definem as regras dos programas;
+
+    Monitoram os programas, projetos e atividades, além da avaliação da execução e dos
+     seus resultados;
+
+    Selecionam propostas dos Estados, Distrito Federal, Municípios, Entidades Privadas e
+     Emendas Parlamentares;
+
+    Liberam recursos empenhados para a conta vinculada do CR ou TC.
+
+Versão 00 – 17/03/2017                       3                             GEPAD / CAIXA
+COMO ATUA A CAIXA NOS PROGRAMAS DE REPASSE?
+Como mandatária, a CAIXA representa a União em diversos desses Programas e Ações,
+relacionando-se com Estados, Distrito Federal, Municípios e Entidades.
+
+A CAIXA acompanha as ações necessárias ao cumprimento do CR ou TC, verificando a sua
+regularidade conforme exigências normativas, legais e técnicas.
+
+A atuação da CAIXA nos programas de repasse baseia-se nas seguintes etapas:
+
+    Acompanhamento operacional e financeiro dos CR ou TC desde o início da proposta até
+     a finalização;
+    Análise e aceitação do projeto;
+    Verificação do resultado do processo licitatório;
+    Verificação das medições emitidas pelo Tomador e da evolução da obra ou serviço e
+     acompanhamento da execução do Trabalho Social;
+    Autorização de desbloqueio de recursos;
+    Acompanhamento da aplicação dos recursos e cumprimento do CR ou TC;
+    Análise das Prestações de Contas.
+
+COMO ATUA O PROPONENTE/TOMADOR NOS PROGRAMAS DE REPASSE?
+A atuação do Proponente/Tomador nos programas de repasse baseia-se nas seguintes etapas:
+
+    Elabora proposta / plano de trabalho contendo as metas a serem atingidas;
+    Apresenta documentação institucional necessária para formalização do CR ou TC,
+     conforme estabelecido pelo Ministério Gestor;
+    Apresenta documentação técnica à CAIXA para análise de engenharia;
+    Apresenta documentação de comprovação de titularidade relativa ao local da
+     intervenção à CAIXA;
+    Realiza o processo licitatório, observando o cumprimento das condições e dos
+     procedimentos definidos na Lei n° 8.666/1993, Lei n° 10.520/2002, Lei n° 12.462/2011,
+     Decreto n° 7.581/2011, Decreto nº 7.983/2013, nos limites impostos pela LDO e demais
+     normas e legislações aplicáveis;
+    Apresenta os documentos do resultado da licitação à CAIXA;
+    Fiscaliza a execução do empreendimento e emite os documentos de acompanhamento,
+     inclusive o ateste do Boletim de Medição - BM ou Planilha de Levantamento de Eventos
+     – PLE.
+    Formaliza a proposta de alteração de projeto e solicita à CAIXA a análise
+     correspondente;
+    Presta contas.
+
+Versão 00 – 17/03/2017                        4                               GEPAD / CAIXA
+ ANÁLISE DE ENGENHARIA
+
+APRESENTAÇÃO DA DOCUMENTAÇÃO PELO TOMADOR
+Caso a documentação técnica esteja completa e seja passível de análise, o Tomador deverá
+apresentá-la antes da contratação. Na hipótese da aceitação da documentação, o CR ou TC será
+firmado sem a inclusão de cláusula suspensiva.
+
+Caso não seja possível a entrega da documentação técnica pelo Tomador e análise/aceitação
+pela CAIXA até a data da contratação, o CR ou TC pode ser firmado com cláusula suspensiva,
+que prevê a entrega da documentação para análise e aceitação da CAIXA dentro do prazo
+estipulado em contrato, nos casos permitidos pelo Ministério Gestor.
+
+COMO ENTREGAR A DOCUMENTAÇÃO À CAIXA
+A entrega da documentação deve ser feita, preferencialmente, por meio de reunião agendada
+com a CAIXA, denominada recepção qualificada, a fim de reduzir os prazos de análise.
+
+Caso a documentação apresentada esteja incompleta, não apresente condições de análise ou
+exista necessidade de acréscimo/supressão de serviços para atendimento da funcionalidade do
+empreendimento e atendimento à normativa do programa, esta documentação será devolvida
+integralmente ao Tomador, explicados os motivos para a não aceitação.
+
+Em ata são apontados os documentos necessários para possibilitar a análise, as datas e os
+responsáveis para atendimento das providências necessárias e agendada nova reunião para
+entrega da documentação completa.
+
+REGIME DIFERENCIADO DE CONTRATAÇÕES – RDC
+As orientações relativas à análise de engenharia, verificação do resultado do processo licitatório
+e acompanhamento de obras de empreendimentos contratados pelo Tomador por meio do
+RDC estão contidas no ANEXO I, devido às especificidades da Lei n° 12.462/2011 e Decreto n°
+7.581/2011.
+
+DOCUMENTAÇÃO TÉCNICA BÁSICA*
+O Tomador deverá apresentar a seguinte documentação técnica para a realização da análise de
+engenharia pela CAIXA:
+
+      Documentação Técnica Básica (exceto para equipamentos/insumos) - ANEXO II;
+
+      Documentação Técnica para Equipamentos/Insumos - ANEXO III;
+* A especificação mínima da documentação técnica básica está disponível no ANEXO IV.
+
+Versão 00 – 17/03/2017                                           5                     GEPAD / CAIXA
+DOCUMENTAÇÃO ESPECÍFICA POR TIPO DE INTERVENÇÃO
+
+Além da documentação técnica básica, podem ser solicitados documentos complementares,
+dependendo do tipo de intervenção, conforme relação abaixo:
+
+    Agroindústrias;
+
+    Construção ou Reforma de Edificações, Praças e Quadras Esportivas;
+
+    Construção de Pórticos e Portais;
+
+    Contenção de Encostas;
+
+    Execução de Obras de Arte;
+
+    Implantação de Sinalização Turística;
+
+    Execução de Recapeamento ou Pavimentação;
+
+    Implantação de Captação de Água;
+
+    Implantação/Readequação de Rede Pública de Drenagem Pluvial;
+
+    Implantação/Readequação de Rede Pública de Abastecimento de Água;
+
+    Implantação/Readequação de Rede Pública de Esgotamento Sanitário;
+
+    Implantação/Readequação de Rede Pública de Energia Elétrica e Iluminação;
+
+    Implantação/Readequação de Disposição Final para Resíduos Sólidos;
+
+    Execução/Readequação de Estações de Tratamento de Água, Estação de Tratamento de
+     Esgoto, Estação Elevatória de Esgoto, Estação de Bombeamento de Água e Sistemas de
+     Reservação de Água;
+
+    Elaboração de Planos, Estudos e Projetos;
+
+    Aquisição de Imóveis/Indenizações.
+
+    Regularização Fundiária.
+
+ O modelo de engenharia CAIXA denominado Ficha de Verificação Preliminar - FVP (MO41050)
+ apresenta de forma consolidada a Documentação Técnica Básica, a Documentação Técnica
+ para Equipamentos/Insumos e a Documentação Específica por Tipo de Intervenção.
+
+Ressaltamos que, de acordo com o programa/ação de cada Ministério e em função das
+características e da complexidade da intervenção sob análise, são dispensáveis ou exigíveis
+outros documentos técnicos.
+
+Versão 00 – 17/03/2017                       6                            GEPAD / CAIXA
+ Os modelos de engenharia desenvolvidos pela CAIXA, citados ao longo deste Manual, estão
+ disponíveis no sítio CAIXA, seção Downloads, assunto OGU - Manuais e Modelos de
+ Engenharia:
+       Ficha de Verificação Preliminar - FVP (MO41050);
+       Boletim de Medição - BM (MO37587);
+       Planilha de Levantamento de Eventos - PLE (MO27477);
+       Planilha Orçamentária - PO e Cronograma Físico Financeiro (MO27476);
+       Quadro de Composição de Investimento - QCI e Relatório Resumo do
+        Empreendimento - RRE (MO41211);
+       Planilha Múltipla.
+ Fica a critério do Tomador a utilização de modelos próprios ou dos sugeridos pela CAIXA.
+ Caso o Tomador elabore seus próprios modelos, estes devem conter, no mínimo, as
+ informações solicitadas nos modelos CAIXA.
+ Ressaltamos que os modelos de engenharia são atualizados periodicamente, portanto é
+ necessário verificar no sítio da CAIXA os modelos vigentes.
+
+CRITÉRIOS BÁSICOS DE ACEITAÇÃO DE PROJETOS PELA CAIXA
+O objetivo da análise de engenharia da CAIXA é verificar a viabilidade da proposta apresentada
+pelo Tomador e se esta fornece os dados necessários para o completo entendimento do
+empreendimento, possibilitando o futuro acompanhamento da obra.
+
+Os documentos técnicos apresentados à CAIXA pelo Tomador devem apresentar coerência
+entre si, conforme exposto:
+
+Os aspectos a serem verificados na análise de engenharia são:
+
+    Funcionalidade: se o objeto estará completo e apto para a utilização dos beneficiários
+     após a sua conclusão. Não é admitida funcionalidade parcial do objeto;
+
+Versão 00 – 17/03/2017                        7                             GEPAD / CAIXA
+    Compatibilidade entre custos, prazos de execução, aspectos arquitetônicos e
+     urbanísticos, metodologia e tecnologia construtiva, especificações, cronogramas,
+     quantitativos das obras e serviços, materiais e equipamentos previstos, soluções de
+     infraestrutura, integração aos sistemas existentes e a área de intervenção dos projetos
+     propostos;
+
+    Compatibilidade da área de intervenção com o documento de titularidade, que deve
+     estar adequado às exigências dos manuais de Programa;
+
+    Adequação de custos: o orçamento deve cumprir o estabelecido no Decreto nº
+     7.983/2013, no que diz respeito aos limites aceitáveis frente ao Sistema Nacional de
+     Pesquisa de Custos e Índices da Construção Civil - SINAPI, Sistema de Custos Rodoviários
+     - SICRO e demais referências de custos;
+
+    Compatibilidade da proposta de intervenção com o objeto do CR ou TC e com as
+     condições específicas definidas pelo Programa, considerando o manual vigente à época
+     da contratação, inclusive quanto à obrigatoriedade ou preferência do Ministério Gestor
+     por determinadas soluções executivas ou emprego de materiais;
+
+    Compatibilidade da intervenção proposta com o objeto da seleção, a regra de
+     contrapartida e os dados orçamentários da proposta.
+
+Em relação à acessibilidade a pessoas com deficiência, é obrigatório aos
+Proponentes/Tomadores o cumprimento das disposições da Lei n° 10.098/2000, do Decreto
+Federal n° 5.296/2004 e da NBR 9050/2015.
+
+No âmbito do MCidades, para todas as operações do OGU PAC e para operações do OGU não
+PAC de todos os Ministérios (CR assinados a partir de 02/01/2017 - Portaria Interministerial nº
+424/2016) com valores de repasse iguais ou superiores a R$ 750.000,00 e iguais ou superiores a
+R$ 5.000.000,00, a Síntese do Projeto Aprovado - SPA é preenchida pela CAIXA após o
+encerramento da análise de engenharia e está sujeita à homologação do MCidades, que pode
+solicitar alterações na proposta e na composição do valor de investimento.
+
+ A análise de engenharia realizada pela CAIXA não se confunde com a verificação da
+ suficiência, da qualidade e da atualidade do projeto utilizado para instrução do processo
+ licitatório, e não visa assegurar o cumprimento do que determina o inciso IX do Art. 6º da Lei
+ n° 8.666/1993, que é responsabilidade exclusiva do Tomador/Proponente.
+
+Nos CR assinados a partir de 02/01/2017, o valor para elaboração do projeto de engenharia
+poderá ser custeado com recursos de repasse, desde que o VR não seja superior a 5% do VI do
+CR, exceto quando houver vedação explícita do Gestor e observadas as demais orientações
+específicas dos manuais de programa.
+
+    Neste caso, o CR será composto por duas metas licitadas separadamente, uma sendo o
+     projeto de engenharia e a outra a obra;
+
+Versão 00 – 17/03/2017                         8                              GEPAD / CAIXA
+    Para a publicação do edital de licitação da obra é necessária a análise e aceitação do
+     projeto de engenharia pela CAIXA.
+
+Se na vistoria da área de intervenção e entorno forem constatados indícios de contaminação do
+terreno, a CAIXA solicita ao Proponente/Tomador estudos técnicos, realizados por profissional
+qualificado e especializado, que confirmem ou descartem a contaminação do solo e/ou da água
+subterrânea. O detalhamento dos procedimentos e estudos técnicos a serem realizados
+encontra-se descrito na bibliografia abaixo.
+
+ No sítio da CAIXA, seção Downloads, assunto Desenvolvimento Urbano - Gestão Ambiental,
+ pode-se consultar a publicação: MARKER, Andreas. Avaliação Ambiental de Terrenos com
+ Potencial de Contaminação: gerenciamento de riscos em empreendimentos imobiliários. –
+ Brasília: CAIXA, 2008. 164 p. (Guia CAIXA: sustentabilidade ambiental; Caderno 2).
+
+Versão 00 – 17/03/2017                       9                              GEPAD / CAIXA
+PROCESSO LICITATÓRIO
+A realização, fiscalização e o acompanhamento do processo licitatório são de responsabilidade
+exclusiva do Tomador e dos Órgãos de Controle (TCU, CGU, entre outros).
+
+A atuação da CAIXA se restringe à verificação da compatibilidade entre aquilo que foi
+contratado e o que foi licitado - objeto, quantidades, preços e prazos.
+
+Após a realização do processo licitatório, o Tomador deverá apresentar os documentos do
+resultado da licitação para a CAIXA.
+
+Não é admitida a utilização de pregão e de sistema de registro de preços para contratação de
+obras e/ou serviços de engenharia, somente para serviços comuns, conforme definido no
+Decreto nº 10.520/2002, Decreto nº 5.450/2005, Decreto nº 5.504/2005 e Decreto n°
+7.892/2013. Observar as especificidades sobre a utilização do sistema de registro de preços no
+RDC, Lei n° 12.462/2011 e Decreto n° 7.581/2011, e na Lei das Empresas Públicas (Lei nº
+13.303/2016).
+
+Para CR assinados a partir de 02/01/2017 serão aceitas somente as licitações publicadas após a
+emissão do LAE.
+
+    Para os CR enquadrados no Nível I, além do disposto no item anterior, é obrigatória a
+     utilização do regime de execução de empreitada por preço global para obras de
+     edificação, exceto reformas e obras lineares.
+
+ A legalidade do procedimento          licitatório   é   de   responsabilidade    exclusiva   do
+ Tomador/Proponente.
+
+DOCUMENTAÇÃO APRESENTADA PELO TOMADOR
+O Tomador deverá apresentar a documentação listada abaixo para a realização da verificação
+do resultado do processo licitatório pela CAIXA:
+
+    Planilha orçamentária (MO27476) da proposta vencedora da licitação;
+
+    Cronograma físico-financeiro (MO27476) proposto pela empresa vencedora, se for o
+     caso;
+
+    PLE - aba eventograma (MO27477) - em conformidade com a planilha orçamentária da
+     proposta vencedora da licitação, conforme opção do Tomador e apenas para obras
+     contratadas no regime de empreitada por preço global, empreitada integral e
+     contratação integrada;
+
+    Contrato de Execução e/ou Fornecimento entre Tomador e Fornecedor - CTEF, se já
+     firmado, admitindo-se a substituição deste por outros documentos hábeis tais como
+     carta-contrato, nota de empenho ou autorização de compra quando o processo
+     licitatório for realizado em modalidades distintas de concorrência ou tomada de preços;
+Versão 00 – 17/03/2017                        10                                 GEPAD / CAIXA
+    Ordem de execução de serviço ou de fornecimento (no caso de equipamentos);
+
+    No caso em que a intervenção contemplar a execução de obras e/ou serviços de
+     engenharia é obrigatória a apresentação da declaração do regime de execução, quando
+     esta informação não estiver contida no CTEF.
+
+     Obras e serviços podem ser realizados por administração direta (somente para
+     operações PAC e operações com Entidades Privadas) ou por administração indireta sob
+     os seguintes regimes de execução: empreitada por preço unitário, empreitada por preço
+     global, empreitada integral e tarefa, conforme Lei n° 8.666/1993, contratação integrada,
+     conforme Lei n° 12.462/2011 e Decreto n° 7.581/2011, e contratação semi-integrada,
+     conforme Lei nº 13.303/2016 (Lei das Empresas Públicas).
+
+    Para CR, declaração expressa firmada por representante legal do Tomador, ou registro
+     no SICONV que a substitua, atestando o atendimento às disposições legais aplicáveis;
+
+    ART/RRT do(s) responsável (is) pela execução das obras/serviços de engenharia,
+     admitida prorrogação da exigência até a primeira solicitação de desbloqueio de
+     recursos;
+
+    ART/RRT do(s) responsável (is) pela fiscalização das obras/serviços contratados,
+     admitida prorrogação da exigência até a primeira solicitação de desbloqueio de
+     recursos:
+
+           No caso de CR assinados a partir de 02/01/2017, a ART/RRT deve ser
+            acompanhada de declaração de capacidade técnica, indicando o(s) servidor(es)
+            que fiscalizarão a obra ou serviço de engenharia.
+
+    QCI - Quadro de Composição de Investimento (MO41211) atualizado, conforme planilha
+     orçamentária da proposta vencedora da licitação;
+
+    Cronograma físico-financeiro do CR/TC (MO41211);
+
+    No caso em que a licitação tenha ocorrido anteriormente à conclusão da análise de
+     engenharia pela CAIXA, denominada licitação pretérita (somente para CR assinados até
+     31/12/2016 e TC):
+           Para empreitada por preço unitário: apresentar BDI de referência;
+
+           Para empreitada por preço global ou empreitada integral: apresentar BDI e
+            planilha orçamentária de referência.
+
+FORMALIZAÇÃO DA AUTORIZAÇÃO DE INÍCIO DO OBJETO
+Concluída a Verificação do Resultado do Processo Licitatório - VRPL pela CAIXA, o Tomador é
+autorizado, por meio de ofício, a iniciar o objeto do CR ou TC, de acordo com o cronograma
+físico-financeiro estabelecido, podendo haver condicionantes de acordo com as regras dos
+programas dos Ministérios Gestores.
+Versão 00 – 17/03/2017                       11                             GEPAD / CAIXA
+ACOMPANHAMENTO DE ENGENHARIA
+O acompanhamento de engenharia da CAIXA consiste na aferição da execução do objeto, das
+suas metas e etapas/fases, conforme projeto de engenharia aceito, por meio da verificação da
+compatibilidade deste com o efetivamente executado e tem como objetivos principais:
+
+    Verificar que o empreendimento que está sendo executado seja aquele efetivamente
+     analisado e aceito pela CAIXA;
+
+    Observar o estágio atual de andamento das obras e se o que é visualizável em campo é
+     compatível com o avanço físico do empreendimento atestado no BM da fiscalização
+     técnica do Tomador.
+
+A fiscalização da execução das obras/serviços é de responsabilidade do Tomador, conforme Lei
+nº 8.666/1993, Portaria Interministerial nº 507/2011, Portaria Interministerial nº 424/2016 e
+Resolução CONFEA nº 1.010/2005, que encaminha mensalmente os documentos de medição à
+CAIXA.
+
+No caso de obras e serviços de engenharia, a fiscalização do Tomador deverá (Portaria
+Interministerial nº 424/2016):
+
+    Manter profissional ou equipe de fiscalização constituída de profissionais habilitados e
+     com experiência necessária ao acompanhamento e controle das obras e serviços;
+
+    Apresentar à CAIXA declaração de capacidade técnica, indicando o servidor ou
+     servidores que acompanharão a obra ou serviço de engenharia, bem como a Anotação
+     ou Registro de Responsabilidade Técnica – ART/RRT da prestação de serviços de
+     fiscalização a serem realizados;
+
+    Verificar se os materiais aplicados e os serviços realizados atendem os requisitos de
+     qualidade estabelecidos pelas especificações técnicas dos projetos de engenharia
+     aceitos.
+
+A execução dos serviços e a aplicação dos materiais das obras do empreendimento são de
+responsabilidade do profissional indicado pela empresa vencedora da licitação, conforme
+ART/RRT específica.
+
+O ateste, a medição, a fiscalização e a aceitação destes serviços são de responsabilidade do
+profissional indicado pelo Tomador como fiscal da obra, conforme ART/RRT específica.
+
+Antes do efetivo início de obras, pode ser realizada reunião técnica entre representantes da
+GIGOV, da fiscalização do Tomador e da empresa construtora com o objetivo de acordar as
+rotinas para a realização das vistorias técnicas, firmar prazos e esclarecer o conteúdo dos
+documentos necessários ao acompanhamento de engenharia realizado pela CAIXA.
+
+Versão 00 – 17/03/2017                       12                             GEPAD / CAIXA
+É condicionante para o desbloqueio de recurso a existência de placa de obra no modelo da
+CAIXA/Ministério Gestor afixada no acesso principal da obra, em local visível e sem
+interferência de obstáculos:
+
+    As demais placas de obra (Tomadores, construtoras, entre outros) devem ter tamanho
+     igual ou menor que a placa do governo federal.
+
+ As orientações para instalação de placas e adesivos de obras estão disponíveis no Manual Visual
+ de Placas e Adesivos de Obras no sítio da CAIXA, seção Downloads, assunto Gestão Urbana.
+
+DOCUMENTAÇÃO APRESENTADA PELO TOMADOR
+O Tomador deverá apresentar a documentação listada abaixo para a realização do
+acompanhamento de engenharia pela CAIXA:
+
+    Solicitação de autorização de desbloqueio de recursos, assinada pelo Tomador ou pelo
+     seu representante legal.
+
+    Boletim de Medição - BM (MO37587) e, preferencialmente, Planilha de Levantamento
+     de Eventos - PLE (MO27477) para empreitada por preço global, empreitada integral e
+     contratação integrada:
+
+            Estes documentos servem para caracterizar a evolução físico-financeira do
+             empreendimento no período e devem ser estruturados conforme a planilha
+             orçamentária da proposta vencedora da licitação;
+
+            O BM ou PLE deve ser assinado pelo responsável técnico pela fiscalização da obra
+             cuja ART/RRT foi apresentada à CAIXA;
+
+             Em casos específicos pode ser solicitada planta iluminada com definição dos
+             serviços executados, devidamente assinada pelo fiscal da obra;
+
+            Nos CR de Nível I e II o BM somente é apresentado quando são realizadas as
+             vistorias técnicas pela CAIXA, conforme definido na Tabela 1;
+
+    Relatório Resumo de Empreendimento - RRE (MO41211):
+
+            O RRE é apresentado pelo Tomador a cada solicitação de desbloqueio de recursos
+             e apresenta a evolução (no período e acumulada) de cada meta/submeta do
+             CR/TC;
+
+            O RRE deve ser assinado pelo responsável técnico pela fiscalização da obra e pelo
+             representante legal do Tomador.
+
+    Comprovante de ressarcimento de despesas de vistoria extra, se for o caso:
+
+Versão 00 – 17/03/2017                         13                              GEPAD / CAIXA
+            Exigida no caso de BM com execução incompatível com o cronograma físico-
+             financeiro aceito pela CAIXA na VRPL.
+
+     As aprovações e licenciamentos nos órgãos competentes, exigidos na análise de
+     engenharia, devem estar vigentes até a conclusão do empreendimento.
+
+EMPREITADA POR PREÇO UNITÁRIO
+O regime de empreitada por preço unitário é indicado para empreendimentos cujos
+quantitativos a serem executados não possam ser definidos com grande precisão no projeto de
+engenharia, por exemplo: urbanização de assentamentos precários, contenção de encostas e
+recuperação estrutural (Acórdão 1.977/2013-TCU-Plenário).
+
+Na medição apresentada pelo Tomador são lançadas unidades determinadas por serviço
+executado (quantitativos).
+
+EMPREITADA POR PREÇO GLOBAL OU EMPREITADA INTEGRAL
+Os regimes de empreitada por preço global e empreitada integral são indicados quando os
+quantitativos dos serviços a serem executados puderem ser definidos com maior precisão (p.
+ex. obras de pavimentação, habitação e equipamentos comunitários em geral), desta forma os
+critérios de medição podem estar vinculados à conclusão de um evento ou percentual realizado
+(Acórdão 1.977/2013-TCU-Plenário).
+
+O acompanhamento é realizado por meio de PLE (MO27477) ou BM percentual (MO37587).
+
+ACOMPANHAMENTO POR EVENTOS
+O acompanhamento por eventos é obrigatório para os empreendimentos executados por meio
+do regime de contratação integrada e opcional para o regime de empreitada por preço global e
+empreitada integral, sendo que nestes casos também pode ser utilizado o BM percentual
+(MO37587).
+
+O acompanhamento por eventos ocorre por meio da utilização da PLE (MO27477), que informa
+os eventos executados em cada período.
+
+A utilização da PLE possibilita maior precisão e agilidade na medição da obra pela fiscalização e,
+consequentemente, maior agilidade no desbloqueio de recursos, bem como redução da
+ocorrência de reprogramações do CR ou TC por motivos não relevantes, pois cada evento é
+aferido pela CAIXA somente quando executado em sua totalidade.
+
+Para possibilitar a montagem da PLE o Tomador deverá elaborar eventograma com memória de
+cálculo, que demonstre o agrupamento dos serviços e as respectivas quantidades que
+compõem cada evento, conforme as frentes de obra.
+
+Versão 00 – 17/03/2017                         14                               GEPAD / CAIXA
+Um evento (p. ex. fundação profunda, viga baldrame, alvenaria, laje, telhado, no caso de
+edificações) é definido de acordo com o cronograma de execução, condensando vários itens do
+orçamento de acordo com as frentes de obra (p. ex. o evento “viga baldrame” condensa os
+serviços previstos no orçamento tais como: escavação, aquisição e montagem de formas de
+madeira, aquisição, corte e dobra de aço e aquisição e lançamento de concreto).
+
+Os eventos são definidos pelo Tomador de acordo com o “plano de ataque” da obra.
+
+O valor do evento é a soma dos valores dos serviços que o compõem.
+
+A empresa vencedora da licitação, com a anuência do Tomador, poderá realizar ajustes quanto
+à definição dos eventos na documentação técnica já aceita pela CAIXA.
+
+A PLE deve ser apresentada para verificação e aceite, preferencialmente, na fase de análise de
+engenharia da CAIXA.
+
+ACOMPANHAMENTO DOS CR DECORRENTES DA PORTARIA Nº 424/2016
+Para CR assinados a partir de 02/01/2017 o acompanhamento de engenharia da CAIXA será
+realizado conforme os níveis:
+
+    CR Nível I:
+
+            nos casos de empreitada por preço global e integral, o acompanhamento de
+             engenharia será realizado por meio de PLE com o objetivo de aferir a conclusão
+             das etapas/fases executadas;
+
+            nos casos de empreitada por preço unitário (somente para reformas e obras
+             lineares), o acompanhamento de engenharia será realizado por meio de BM.
+
+    CR dos Níveis II e III:
+
+            o acompanhamento de engenharia será realizado, preferencialmente, por meio de
+             PLE ou BM percentual com o objetivo de aferir as etapas/fases executadas.
+
+VISTORIA TÉCNICA REALIZADA PELA CAIXA
+A vistoria técnica é a fase de campo do Acompanhamento de Engenharia realizado pela CAIXA
+em conjunto com os responsáveis técnicos pela execução e fiscalização do empreendimento.
+
+O objetivo é verificar o estágio atual de andamento das obras e a compatibilidade com o
+avanço físico atestado no BM ou PLE pela fiscalização técnica do Tomador.
+
+Para CR assinados a partir de 02/01/2017 as vistorias serão realizadas pela CAIXA conforme os
+níveis estabelecidos pela Portaria Interministerial nº 424/2016, nas seguintes ocasiões:
+
+Versão 00 – 17/03/2017                       15                             GEPAD / CAIXA
+                Nas parcelas que apresentarem execução física acumulada de 50% e 100% do
+  Nível I
+                objeto do CR, sendo que o RRE deve ter valor superior a R$ 25.000,00.
+                Nas parcelas que apresentarem execução física acumulada de 30%, 60% e 100%
+ Nível II
+                do objeto do CR, sendo que o RRE deve ter valor superior a R$ 75.000,00.
+           Conforme cronograma físico-financeiro, sendo que não poderão ocorrer dois
+           desbloqueios consecutivos sem vistoria da CAIXA e o BM deve ter valor superior
+           a R$ 500.000,00.
+           A vistoria obrigatoriamente será realizada por arquiteto/engenheiro CAIXA;
+ Nível III Quando houver mais de um CTEF serão realizadas pelo menos 2 vistorias por
+           CTEF abaixo de R$ 750.000,00 e, no mínimo, 3 vistorias para CTEF acima de R$
+           750.000,00;
+           Para CTEF acima de R$ 15.000.000,00 as vistorias deverão ter valor aproximado
+           de R$ 2.500,000,00, sem custos extras para o Tomador.
+                Não há necessidade de vistoria da CAIXA. A entrega dos equipamentos deve
+ Nível IV
+                ocorrer preferencialmente em parcela única.
+                Conforme entrega dos equipamentos, preferencialmente em parcela única,
+ Nível V        sendo que não poderão ocorrer dois desbloqueios consecutivos sem vistoria da
+                CAIXA.
+ Tabela 1: Níveis dos CR estabelecidos na Portaria Interministerial nº 424/2016.
+
+Para CR assinados até 31/12/2016 permanecem válidas as orientações da Portaria
+Interministerial nº 507/2011, sendo que os desbloqueios são condicionados à vistoria técnica
+realizada pela CAIXA apenas nas seguintes ocasiões:
+
+     Na parcela que apresentar execução física acumulada de 50% do objeto do CR;
+
+     Na parcela que apresentar execução física acumulada de 80% do objeto do CR;
+
+     Na parcela que apresentar execução física acumulada de 100% do objeto do CR.
+
+No caso do OGU PAC são observadas as orientações da Portaria MCidades n° 164/2013.
+
+Nas vistorias técnicas da CAIXA, quando identificado que a obra foi executada com
+modificações em relação à proposta analisada inicialmente e/ou não atingiu a evolução
+declarada pelo Tomador, será suspensa a liberação das parcelas previstas, bem como o
+desbloqueio dos valores da conta vinculada do CR, até a regularização da pendência pelo
+Tomador.
+
+ADMINISTRAÇÃO LOCAL / GERENCIAMENTO /MOBILIZAÇÃO E
+DESMOBILIZAÇÃO
+A cada desbloqueio, o percentual correspondente ao item Administração Local e
+Gerenciamento está limitado ao percentual executado da obra contratada.
+
+Os serviços de mobilização e desmobilização são pagos no início e conclusão das obras,
+respectivamente.
+Versão 00 – 17/03/2017                                               16            GEPAD / CAIXA
+GLOSAS
+Não são aferidos pela CAIXA os seguintes serviços medidos pelo responsável técnico pela
+fiscalização do empreendimento:
+
+    Medidos em quantidade superior ao previsto para a fase ou trecho de obra;
+
+    Com quantidades medidas e não executadas;
+
+    Com quantidades executadas a maior que o atestado no BM ou PLE;
+
+    Não previstos no orçamento aceito ou reprogramado;
+
+    Que tenham pendências/exigências contidas em peças técnicas anteriores que
+     permanecem sem solução e necessitem de reiteração;
+
+    Executados com qualidade ou materiais inadequados e/ou em desacordo com os
+     projetos, especificações e memoriais descritivos aceitos na análise de engenharia da
+     CAIXA;
+
+    Executados com qualidade insatisfatória;
+
+    Executados em ordem sequencial prejudicial ao processo construtivo adotado.
+
+Somente são considerados para fins de desbloqueio os serviços realizados e materiais
+aplicados, não sendo considerados materiais em estoque e não aplicados em obras, exceto
+quando previsto pelo Programa/Gestor ou se tratar de equipamento específico, conforme
+Decreto n° 93.872/1986, Portaria MCidades n° 517/2010, Portaria Interministerial nº 507/2011,
+Portaria Interministerial nº 424/2016, Portaria MCidades n° 164/2013 e portarias de outros
+Ministérios Gestores.
+
+VEÍCULOS, MÁQUINAS E EQUIPAMENTOS COMUNS COM FUNCIONALIDADE
+INDEPENDENTE DE OBRAS CIVIS
+Nos casos em que o objeto é a aquisição de veículos, máquinas e/ou equipamentos, como
+patrulhas mecanizadas, automóveis, implementos agrícolas, caminhões de uso geral ou
+específico (com equipamento compactador de lixo, por exemplo), deverá ser apresentado
+documento com a solicitação de desbloqueio de recursos, RRE (MO41211) e nota fiscal que
+contenha, no mínimo, o número do chassi, o número de série, a cor e o ano de fabricação.
+
+MÁQUINAS E EQUIPAMENTOS COMUNS COM FUNCIONALIDADE DEPENDENTE DE
+OBRAS CIVIS
+Máquinas ou equipamentos que necessitem de obras civis para sua funcionalidade (câmaras
+frigoríficas, redes de computadores, equipamentos agroindustriais ou de usinas de reciclagem,
+por exemplo) apenas são aferidos pela CAIXA após instalação e funcionamento, salvo quando o
+objeto do CR ou TC for apenas aquisição.
+Versão 00 – 17/03/2017                       17                             GEPAD / CAIXA
+Máquinas ou equipamentos que façam parte do valor de investimento de intervenções civis,
+como mobiliário urbano, de lazer ou de esporte, placas de sinalização, bomba de recalque, ar
+condicionado tipo “split”, por exemplo, são aferidos pela CAIXA apenas se instaladas e
+funcionando.
+
+ESTUDOS, PROJETOS, PLANOS E CORRELATOS
+Quando o objeto ou uma de suas metas são Estudos, Projetos, Ações e Instrumentos de
+Planejamento e Gestão Pública a CAIXA verifica o cumprimento das etapas e se o conteúdo dos
+produtos entregues pelo Tomador estão adequados ao que foi definido no escopo das
+atividades previstas no Termo de Referência e/ou documentos exigidos pelo programa para a
+etapa, sempre levando em conta os critérios técnicos de especificidade do porte e da
+complexidade.
+
+O dimensionamento e detalhamento dos Estudos, Projetos e correlatos é atribuição exclusiva
+do profissional responsável pela sua elaboração, conforme ART/RRT específica.
+
+Versão 00 – 17/03/2017                      18                             GEPAD / CAIXA
+REPROGRAMAÇÃO
+A reprogramação ocorre quando há alteração de projetos/especificações, de metas, de valores
+e/ou de prazos no objeto do CR ou TC durante a sua execução.
+
+Toda a alteração no CR ou TC é de iniciativa do Tomador, que deve solicitar a análise de
+reprogramação por escrito à CAIXA, com a apresentação de justificativa técnica.
+
+A reprogramação do CR ou TC não se confunde com os aditamentos do CTEF entre o Tomador e
+a empresa executora.
+
+Em contratos do OGU não PAC é vedado alterar o objeto do CR assinado, exceto para
+ampliação de sua execução ou para redução ou exclusão de meta, sem prejuízo de sua
+funcionalidade e observadas as orientações a seguir:
+
+Para CR assinados até 31/12/2016 com edital do procedimento licitatório já publicado:
+    É permitida a redução de metas e/ou etapas/fases, desde que seja garantida a
+     funcionalidade do objeto e haja a redução do valor de repasse proporcional à redução
+     das metas e/ou etapas/fases;
+
+    É permitida a redução de metas com manutenção do valor de repasse, quando
+     comprovado pelo Tomador o desequilíbrio econômico-financeiro do CR, desde que seja
+     garantida a funcionalidade do objeto:
+
+            A utilização dos valores de repasse da(s) meta(s) excluída(s) fica limitada à
+             variação do IPCA, desde a assinatura do CR até a aceitação desta reformulação e
+             desde que tenha transcorrido no mínimo um ano entre estas duas datas, aplicada
+             sobre o valor total de repasse;
+
+            Após a aceitação da reformulação, a mesma será submetida ao Ministério Gestor
+             para sua autorização.
+
+Para CR assinados a partir de 02/01/2017:
+    Não é permitida a reformulação dos projetos de engenharia das obras e dos serviços de
+     engenharia, ressalvada a alteração da metodologia construtiva exclusivamente para
+     manutenção do equilíbrio econômico-financeiro do CTEF;
+
+    Não é permitida a reprogramação nos CR enquadrados nos Níveis I e IV;
+
+    É permitida a reprogramação nos demais Níveis, sendo que, quando a alteração
+     resultar em acréscimo do valor de investimento, após a aceitação da reprogramação, a
+     mesma será submetida ao Ministério Gestor para sua anuência.
+
+Em contratos do OGU PAC é possível alterar o objeto desde que haja manifestação favorável
+do Ministério Gestor do programa.
+
+Versão 00 – 17/03/2017                       19                              GEPAD / CAIXA
+Ao solicitar a reprogramação, deverão ser verificadas as regras de enquadramento específicas
+do programa a que se refere o contrato, conforme sistemática do Ministério Gestor vigente à
+data da assinatura do CR ou TC.
+
+No Regime de Empreitada por Preço Global e Empreitada Integral:
+
+    Não devem ocorrer reprogramações que contemplem ajustes de quantitativos
+     efetivamente medidos in loco versus quantitativos previstos na planilha orçamentária
+     da proposta vencedora da licitação;
+
+    Poderão ocorrer reprogramações para ampliação e redução de meta;
+
+    Excepcionalmente, a reprogramação do CR ou TC poderá ocorrer na hipótese do CTEF
+     ser impactado por algum dos seguintes casos:
+
+           Por fatos imprevisíveis, ou previsíveis, porém de consequências incalculáveis,
+            retardadores ou impeditivos da execução do ajustado;
+
+           Em caso de força maior, caso fortuito ou fato do príncipe.
+
+No Regime de Empreitada por Preço Unitário:
+
+    O Tomador deve observar os limites de alteração contratuais estabelecidos na Lei nº
+     8.666/1993.
+
+Antes da conclusão da análise de reprogramação ou reformulação pela CAIXA, não são
+reconhecidas realizações e despesas decorrentes de alterações justificadas na reprogramação
+em exame.
+
+DOCUMENTAÇÃO APRESENTADA PELO TOMADOR
+O Tomador deverá apresentar a documentação listada abaixo para a realização da análise de
+reprogramação pela CAIXA:
+
+    Justificativa técnica para as alterações solicitadas, inclusive para a prorrogação de
+     vigência;
+
+    Aditivo contratual ao CTEF devidamente formalizado e compatível com a
+     reprogramação proposta;
+
+    Declaração de que o aditivo do CTEF correspondente à reprogramação atende aos
+     requisitos dispostos na legislação específica de cada licitação, sendo aceito parecer
+     emanado por órgão de Controladoria Geral do ente ou de Tribunal de Contas de
+     vinculação;
+
+    Planilha Orçamentária alterada (MO27476);
+
+Versão 00 – 17/03/2017                       20                            GEPAD / CAIXA
+    Cronograma físico financeiro (MO27476) de execução de obras ou de aquisição de
+     equipamentos, com percentuais já executados e a executar;
+
+    QCI atualizado (MO41211);
+
+    Cronograma físico-financeiro CR/TC (MO41211);
+
+    ART/RRT do projeto modificado e do orçamento, devidamente assinadas pelo autor do
+     projeto/orçamento ou por profissional indicado pelo Tomador:
+
+            Não cabe à empresa vencedora do certame licitatório a elaboração de
+            reprogramação, planilha orçamentária de reprogramação, bem como emissão de
+            ART/RRT referente à reprogramação;
+
+            Nos casos em que o projeto executivo é licitado junto com as obras e a empresa
+            vencedora é responsável pelas peças técnicas que geram a reprogramação, estes
+            projetos devem estar aprovados pelos órgãos competentes, acompanhados de
+            ART/RRT, e o orçamento deve conter o “de acordo” do profissional responsável
+            pela fiscalização do Tomador.
+
+    Conforme porte, complexidade e percentual de evolução da intervenção são
+     necessários:
+
+           Projetos (plantas, cortes, detalhes, gráficos e relatórios) que destacam a alteração
+            proposta;
+
+           Especificações, com ênfase na justificativa técnica da proposição;
+
+           Cronograma, com os percentuais já executados condizentes com as medições
+            efetuadas e o planejamento de obras e serviços a executar;
+
+           Comparativo entre quantitativos e preços originais e os propostos na primeira
+            reprogramação, e no caso das demais reprogramações com a última
+            reprogramação aceita;
+
+           Demonstrativo dos cálculos de quantidades novas e/ou alteradas;
+
+           Aprovações nos órgãos competentes, manifestações dos órgãos ambientais,
+            documentação de titularidade.
+
+    Declaração de identificação do desconto, indicando o valor global levado à licitação pelo
+     Tomador, o valor global da planilha orçamentária da proposta vencedora da licitação e a
+     diferença percentual entre esses valores.
+
+    Comprovante de ressarcimento de despesas de análise de reprogramação.
+
+Versão 00 – 17/03/2017                        21                                 GEPAD / CAIXA
+LIMITAÇÃO DO DECRETO N° 7.983/2013 NO CASO DE ADITIVO
+CONTRATUAL
+O Decreto nº 7.983/2013 estabelece que o desconto entre o preço global de referência do
+Tomador e a planilha da empresa vencedora da licitação não pode ser reduzido em favor da
+empresa quando ocorrer aditamento contratual que modifique a planilha orçamentária desta
+empresa.
+
+DATA BASE NO CASO DE ADITIVO CONTRATUAL
+A data base da reprogramação será o mês/ano fixado no CTEF como data referencial para o
+reajustamento de preços.
+
+Caso não exista indicação no CTEF, o Tomador deverá apresentar declaração informando a data
+base.
+
+De acordo com a Lei nº 10.192/2001 e Lei nº 8.666/1993, a data-base do CTEF pode ser a data
+da apresentação das propostas ou a data da planilha orçamentária do edital de licitação.
+
+RESSARCIMENTO    DE   DESPESAS    POR    SERVIÇOS                                TÉCNICOS
+EXTRAORDINÁRIOS VINCULADOS ÀS OPERAÇÕES DE REPASSE
+Cabe ao tomador ressarcir a CAIXA quando esta realiza serviços que não estavam previstos e
+precificados no CR ou TC.
+
+São considerados serviços técnicos extraordinários as seguintes atividades:
+
+    Reanálise de projetos de engenharia e Trabalho Social;
+
+    Reprogramação, inclusive do cronograma-físico financeiro;
+
+    Vistorias não previstas no cronograma da empresa vencedora do processo licitatório
+     aceito pela CAIXA.
+
+Também cabe o ressarcimento da despesa na solicitação de desbloqueios consecutivos
+relativos a cada CTEF, caso o percentual executado de obra não tenha atingido o percentual
+previsto no cronograma para aquela vistoria.
+
+Os serviços técnicos extraordinários são realizados pela CAIXA mediante solicitação do
+Proponente/Tomador, que deve ressarcir as despesas correspondentes antes da sua realização.
+
+O valor a ser ressarcido é calculado pela CAIXA e informado ao Tomador após análise das
+justificativas apresentadas e do escopo da reprogramação.
+
+Versão 00 – 17/03/2017                        22                              GEPAD / CAIXA
+        ANEXO I – REGIME DIFERENCIADO DE CONTRATAÇÕES - RDC
+O Regime Diferenciado de Contratações - RDC, instituído pela Lei nº 12.462/2011, tem por
+objetivos:
+
+    Ampliar a eficiência nas contratações públicas e a competitividade entre os licitantes;
+
+    Promover a troca de experiências e tecnologias em busca da melhor relação entre
+     custos e benefícios para o setor público;
+
+    Incentivar a inovação tecnológica; e
+
+    Assegurar tratamento isonômico entre os licitantes e a seleção da proposta mais
+     vantajosa para a administração pública.
+
+A adoção do RDC é opcional, e quando adotado pelo Tomador, deverá constar de forma
+expressa no instrumento convocatório e resultará no afastamento das normas contidas na Lei
+nº 8.666/1993, exceto nos casos expressamente previstos naquela Lei.
+
+O RDC é aplicável exclusivamente às licitações e contratos necessários à realização:
+
+    Das ações integrantes do Programa de Aceleração do Crescimento (PAC);
+
+    Das obras e serviços de engenharia no âmbito do Sistema Único de Saúde - SUS;
+
+    Das obras e serviços de engenharia para construção, ampliação e reforma e
+     administração de estabelecimentos penais e de unidades de atendimento
+     socioeducativo;
+
+    Das ações no âmbito da segurança pública;
+
+    Das obras e serviços de engenharia, relacionadas a melhorias na mobilidade urbana ou
+     ampliação de infraestrutura logística;
+
+    Das ações em órgãos e entidades dedicados à ciência, à tecnologia e à inovação;
+
+    Das obras e serviços de engenharia no âmbito dos sistemas públicos de ensino e de
+     pesquisa, ciência e tecnologia.
+
+No RDC, quando da execução indireta de obras e serviços de engenharia, são admitidos os
+seguintes regimes:
+
+    Empreitada por preço unitário;
+
+    Empreitada por preço global;
+
+    Contratação por tarefa;
+
+    Empreitada integral;
+
+    Contratação integrada.
+Versão 00 – 17/03/2017                         23                              GEPAD / CAIXA
+ANÁLISE DE PROJETOS COM PREVISÃO DE UTILIZAÇÃO DO RDC
+A opção pela utilização do RDC é prerrogativa do Tomador, conforme Lei nº 12.462/2011, que
+deverá apresentar declaração informando o regime de execução, o critério de julgamento e o
+sigilo ou não do orçamento a ser licitado.
+
+Os critérios de julgamento previstos na Lei nº 12.462/2011 são:
+
+    a) Menor preço ou maior desconto;
+
+    b) Técnica e preço;
+
+    c) Melhor técnica ou conteúdo artístico;
+
+    d) Maior oferta de preço;
+
+    e) Maior retorno econômico.
+
+No caso de adoção do regime de Contratação Integrada, devem ser apresentados pelo
+Tomador**:
+
+    a) Os critérios de aceitabilidade (variações admissíveis) dos percentuais de incidência de
+       cada etapa/macrosserviço estabelecido no orçamento estimado;
+
+    b) As metodologias diferenciadas de execução admissíveis para a implementação do
+       objeto do contrato;
+
+             Na VRPL, quando for utilizada metodologia não prevista neste item, o Tomador
+              deve apresentar justificativa devidamente embasada para análise e aceitação da
+              CAIXA.
+
+    c) Os parâmetros de desempenho mínimo a serem atendidos pelas metodologias
+       diferenciadas de execução apresentadas pelo contratado;
+
+    d) Matriz de riscos indicando a alocação dos riscos entre as partes;
+
+    e) Taxa de risco;
+
+    f) Declaração de que o anteprojeto apresentado corresponde à solução mais adequada
+       para a administração pública.
+
+** Para RDC Contratação Integrada, o Tomador deve apresentar declaração de que estes elementos constam no
+edital de licitação para verificação do processo licitatório pela CAIXA.
+
+ANÁLISE DE ENGENHARIA
+RDC CONTRATAÇÃO INTEGRADA
+O Tomador deverá apresentar:
+
+Versão 00 – 17/03/2017                            24                                 GEPAD / CAIXA
+    Anteprojeto capaz de qualificar o desempenho esperado do objeto, contemplando os
+     requisitos técnicos que possibilitem a caracterização da obra ou serviço, incluindo:
+
+            A demonstração e a justificativa do programa de necessidades, a visão global dos
+             investimentos e as definições quanto ao nível de serviço desejado;
+
+            As condições de solidez, segurança, durabilidade e prazo de entrega;
+
+            A estética do projeto arquitetônico;
+
+            Os parâmetros de adequação ao interesse público, à economia na utilização, à
+             facilidade na execução, aos impactos ambientais e à acessibilidade.
+
+    Os documentos técnicos do anteprojeto de engenharia a serem apresentados são os
+     seguintes:
+
+            Elementos gráficos que permitam a caracterização da concepção da obra ou
+             serviço de engenharia;
+
+            Orçamento estimativo ou orçamento paramétrico ou orçamento sintético, ou
+             ainda, a associação de mais de um tipo de orçamento:
+
+              o Para opção por orçamento NÃO sigiloso - o orçamento deve ser
+                acompanhado no mínimo de valor de elaboração do projeto básico; valor de
+                elaboração do projeto executivo; memorial de cálculo, capaz de detalhar e
+                justificar os parâmetros adotados e permitir a reconstituição da formação do
+                preço global estimado; e respectiva ART/RRT do orçamento de anteprojeto.
+
+              o Para opção por orçamento sigiloso - neste caso o orçamento será
+                apresentado sem quaisquer preços, sejam unitários, parciais ou total.
+
+            Levantamento topográfico e cadastral;
+
+            Relatórios de sondagem;
+
+            Programa de necessidades e/ou termo de referência e/ou memorial descritivo dos
+             elementos do empreendimento, dos componentes construtivos e dos materiais de
+             construção, de forma a estabelecer padrões mínimos para a contratação;
+
+            Manifestação do órgão ambiental competente.
+
+Ressaltamos que, de acordo com o Programa/Ação de cada Ministério e em função das
+características e complexidade da intervenção sob análise são dispensáveis ou exigíveis outros
+documentos técnicos.
+
+Quando o gestor for o MCidades, a SPA é preenchida pela CAIXA após o encerramento da
+análise de engenharia e está sujeita à homologação do MCidades para prosseguimento da
+operação.
+
+Versão 00 – 17/03/2017                        25                             GEPAD / CAIXA
+ANÁLISE DE ENGENHARIA
+RDC DEMAIS REGIMES DE CONTRATAÇÃO
+O Tomador apresenta a documentação técnica básica (ANEXO II) e/ou a documentação
+específica por tipo de intervenção para possibilitar a análise de engenharia pela CAIXA.
+
+Para opção por orçamento NÃO sigiloso – deverá apresentar orçamento conforme especificado
+no Anexo IV - orçamento detalhado.
+
+Para opção por orçamento sigiloso - deverá apresentar orçamento discriminado em itens de
+serviços, sem quaisquer preços, sejam unitários, parciais ou total, também deverá indicar os
+serviços significativos.
+
+Quando o gestor for o MCidades, a SPA é preenchida pela CAIXA após o encerramento da
+análise de engenharia e está sujeita à homologação do MCidades para prosseguimento da
+operação.
+
+PROCESSO LICITATÓRIO
+RDC CONTRATAÇÃO INTEGRADA
+O Tomador apresenta a mesma documentação exigida para a verificação do Processo
+Licitatório, porém o orçamento da empresa vencedora da licitação deve ser apresentado de
+forma estimativa, paramétrica ou sintética.
+
+No caso de orçamento sigiloso deve-se apresentar também os documentos que embasaram o
+processo licitatório:
+
+    O valor respectivo a cada evento ou meta do empreendimento, discriminando sua
+     participação em termos percentuais;
+
+    Valor de elaboração do projeto básico;
+
+    Valor de elaboração do projeto executivo;
+
+    Memorial de cálculo, capaz de detalhar e justificar os parâmetros adotados e permitir a
+     reconstituição da formação do preço global estimado;
+
+    Respectiva ART ou RRT do orçamento de anteprojeto.
+
+Após o aceite do processo licitatório, a CAIXA encaminhará a Autorização de Início de Objeto
+Parcial para que seja iniciada a elaboração dos projetos.
+
+PROCESSO LICITATÓRIO
+RDC DEMAIS REGIMES DE CONTRATAÇÃO
+O Tomador apresenta a mesma documentação exigida para a verificação do Processo Licitatório.
+
+Versão 00 – 17/03/2017                        26                             GEPAD / CAIXA
+No caso de orçamento sigiloso o Tomador deve apresentar a planilha orçamentária que
+embasou o processo licitatório.
+
+ACOMPANHAMENTO DE ENGENHARIA
+RDC CONTRATAÇÃO INTEGRADA
+Após a entrega pelo Tomador e análise dos principais elementos do projeto de engenharia, a
+CAIXA manifestar-se-á formalmente sobre o aceite deste projeto, encaminhando Autorização
+de Início de Objeto - AIO do CR ou TC (execução da obra ou de parte da obra).
+
+O acompanhamento da fase de obra será realizado por eventos ou marcos de pagamento
+previstos no cronograma de execução de obras.
+
+A CAIXA só realizará a liberação das parcelas do cronograma de desembolso correspondentes
+às despesas com a realização da obra após o aceite do projeto de engenharia e mediante
+documento que comprove que o projeto executivo da etapa correspondente foi recebido,
+aprovado pelo Tomador e está disponível no canteiro de obras.
+
+Para o primeiro desbloqueio de recursos deverá ser apresentada Licença de Instalação
+fornecida pelo órgão ambiental.
+
+ACOMPANHAMENTO DE ENGENHARIA
+RDC DEMAIS REGIMES DE CONTRATAÇÃO
+Para obras nos regimes de empreitada por preço global e empreitada integral o
+acompanhamento da fase de obra será realizado por eventos ou marcos de pagamento
+previstos no cronograma de execução, com a utilização de PLE (MO27477).
+
+Para obras nos regimes de Empreitada por Preço Unitário e Contratação por Tarefa o
+acompanhamento da fase de obra será por aferição de BM (MO37587).
+
+Versão 00 – 17/03/2017                     27                            GEPAD / CAIXA
+                ANEXO II – DOCUMENTAÇÃO TÉCNICA BÁSICA
+                   (EXCETO EQUIPAMENTOS / INSUMOS)
+
+    Plano de Trabalho;
+
+    Quadro de Composição de Investimento - QCI (MO41211);
+
+    Planta de localização da área de intervenção com coordenadas geográficas, no caso de
+     obras;
+
+    Relatório de Sondagem;
+
+    Elementos gráficos de engenharia (croquis, plantas, cortes, fachadas, projeções e
+     detalhes) que permitam a caracterização da intervenção e a conclusão sobre sua
+     viabilidade técnica;
+
+    Memorial Descritivo;
+
+    Especificações Técnicas: para aquisição de bens, equipamentos e insumos;
+
+    Planilha Orçamentária Detalhada (MO27476);
+
+    Cronograma Físico-Financeiro (MO27476);
+
+    Memória de cálculo de quantidades dos serviços indicados na planilha orçamentária;
+
+    ART/RRT, quando for o caso;
+
+    Aprovação pelos órgãos competentes, quando for o caso;
+
+    Licença Prévia ou outra manifestação do órgão ambiental aplicável à intervenção;
+
+    Declarações de viabilidade de fornecimento de energia elétrica, água potável,
+     esgotamento sanitário e coleta de resíduos sólidos urbanos emitidas pelas
+     Concessionárias ou outras declarações de viabilidade necessárias à funcionalidade do
+     empreendimento;
+
+    Outras licenças, outorgas, autorizações e aprovações necessárias;
+
+    Planejamento das licitações: indicar as metas que serão licitadas conjuntamente e as
+     que serão licitadas separadamente;
+
+    Declaração de execução por empreitada por preço global para CR Nível I assinados a
+     partir de 02/01/2017;
+
+    PLE - aba eventograma (MO27477), documento obrigatório para CR Nível I e opcional
+     para os Níveis II e III, quando existir a previsão de realização da licitação no regime de
+     empreitada por preço global, empreitada integral e contratação integrada.
+
+Versão 00 – 17/03/2017                       28                              GEPAD / CAIXA
+   ANEXO III – DOCUMENTAÇÃO TÉCNICA PARA EQUIPAMENTOS / INSUMOS
+
+      Quadro resumo de cotações com, no mínimo, três cotações de preços de mercado para
+       cada equipamento/insumo. Deve-se adotar como referência o valor igual ou inferior à
+       medida de tendência central (média, moda ou mediana), indicar as fontes de consulta
+       (com no mínimo nome da empresa, CNPJ, telefone, nome do contato e data), e ser
+       assinado pelo responsável técnico pela elaboração da planilha orçamentária;
+      Planilha orçamentária impressa e em arquivo digital editável;
+      Quadro de Composição de Investimento - QCI (MO41211);
+      Especificação técnica que detalha as características de bens, equipamentos ou insumos,
+       tais como padrão, capacidades, dimensões e potência, bem como os requisitos de
+       garantia de qualidade, terminologia, símbolos, ensaios e métodos de ensaio,
+       embalagem, marcação e rotulagem;
+      ART, somente nos casos de máquinas/equipamentos que possuem características
+       especiais e que necessitam de um profissional habilitado (engenheiro mecânico,
+       engenheiro elétrico ou engenheiro agrônomo) para especificá-los e dimensioná-los;
+      Planta de localização da área de intervenção com coordenadas geográficas, no caso de
+       máquinas/equipamentos que necessitam de instalação;
+      Leiaute de implantação dos equipamentos, no caso de máquinas/equipamentos que
+       necessitam de instalação.
+
+Versão 00 – 17/03/2017                        29                            GEPAD / CAIXA
+ ANEXO IV – ESPECIFICAÇÕES MÍNIMAS DA DOCUMENTAÇÃO TÉCNICA BÁSICA
+
+QUADRO DE COMPOSIÇÃO DE INVESTIMENTO - QCI
+O QCI (MO41211) é peça fundamental para sintetizar as partes que constituem o objeto do CR
+ou TC, espelha os principais dados consolidados da proposta/contrato, apresentando as metas
+objeto do contrato com seus respectivos valores, situação, cronograma de desembolso e
+recursos medidos e solicitados pelo Tomador, desde a seleção da proposta até a prestação de
+contas final.
+
+PLANTA DE LOCALIZAÇÃO DA INTERVENÇÃO COM COORDENADAS
+GEOGRÁFICAS
+É um documento exigido nos casos de execução de obras e deve indicar:
+
+ Poligonal da área da intervenção com distâncias aos logradouros próximos;
+
+ Sistema viário do entorno;
+
+ Vias de acesso, equipamentos comunitários e infraestrutura no entorno;
+
+ Pontos de referência;
+
+ Indicação da matrícula no Registro Geral de Imóveis - RGI e suas confrontações.
+
+Deve ser apresentada a anotação das coordenadas geográficas da área de intervenção e
+anotação das coordenadas geográficas de pontos de referência (pelo menos um), expressas em
+latitude e longitude.
+
+RELATÓRIO DE SONDAGEM
+O Relatório de Sondagem é obrigatório para o caso de obras de edificações, conforme Acórdão
+TCU Plenário 3030/2012 e recomendável quando os custos com movimento de terra forem
+expressivos na planilha orçamentária do empreendimento.
+
+A sondagem pode ser a trado, a percussão ou de simples reconhecimento.
+
+MEMORIAL DESCRITIVO E ESPECIFICAÇÕES TÉCNICAS
+Os serviços descritos no memorial descritivo devem ser coerentes com os serviços projetados e
+correspondentes aos itens da planilha orçamentária.
+
+As especificações técnicas de bens e equipamentos devem ser suficientes para a precificação
+do bem/equipamento a ser adquirido bem como guardar relação com o projeto de instalações
+e estar de acordo com o manual do programa.
+
+Versão 00 – 17/03/2017                       30                             GEPAD / CAIXA
+A especificação técnica de insumos, bens e equipamentos somente poderá fazer menção à
+marcas ou nomes de fabricantes, quando justificada por critérios técnicos ou quando for
+indicativa da qualidade do material a ser adquirido, casos em que deve ser acrescido o termo
+“ou similar”, “ou equivalente”, “ou de melhor qualidade, conforme Acórdão TCU Plenário
+1998/2008.
+
+No caso de especificação técnica de bens e equipamentos é vedada a menção de marcas ou
+nomes de fabricantes para não cercear a concorrência entre fornecedores.
+
+Excepcionalmente, quando se tratar de licitação regida pelo RDC e pela Lei das Empresas
+Públicas, para aquisição de bens, a administração pública poderá indicar marca ou modelo,
+desde que formalmente justificado, nas seguintes hipóteses:
+
+ Em decorrência da necessidade de padronização do objeto;
+
+ Quando determinada marca ou modelo comercializado por mais de um fornecedor for a
+  única capaz de atender às necessidades da entidade contratante;
+
+ Quando a descrição do objeto a ser licitado puder ser melhor compreendida pela
+  identificação de determinada marca ou modelo aptos a servir como referência, situação em
+  que será obrigatório o acréscimo da expressão “ou similar ou de melhor qualidade”
+
+PLANILHA ORÇAMENTÁRIA DETALHADA
+A planilha orçamentária proposta deve apresentar os seguintes aspectos:
+
+ Que os valores indicados estejam compatíveis com os praticados no mercado de forma a
+  evitar o sobrepreço;
+
+ Que as obras possam ser concluídas com o valor do orçamento proposto (exequibilidade);
+
+ Que estejam previstas todas as etapas necessárias à conclusão do objeto da operação e que
+  as suas incidências guardem compatibilidade com a evolução física da obra;
+
+ Que estejam previstos os serviços necessários a cada etapa da obra e que seus quantitativos
+  estejam dentro das faixas admissíveis.
+
+Os serviços previstos no orçamento devem ter correspondência com os itens do memorial
+descritivo e com os quantitativos previstos nos projetos/memória de cálculo.
+
+Não são aceitos orçamentos cujos custos referentes ao Trabalho Social estejam diluídos nos
+serviços da obra.
+
+A planilha orçamentária detalhada deve ser apresentada também em planilha eletrônica
+editável, com indicação da fonte e respectivos códigos de composições de serviços e do
+responsável técnico.
+
+Versão 00 – 17/03/2017                       31                             GEPAD / CAIXA
+A planilha orçamentária deverá conter as seguintes informações (colunas): número do item,
+código de composição de serviços, fontes, descrição do item, unidade de medida, quantitativos,
+custos unitários, e custos parciais por serviço, subtotais e total final.
+
+Acompanham o orçamento os seguintes documentos:
+
+ Detalhamento da taxa de BDI adotada, dos encargos sociais e manifestação quanto à
+  desoneração informando que a alternativa adotada é a mais adequada para a administração
+  pública;
+
+ Mapa de cotação de preços;
+
+ Planilha das composições analíticas utilizadas (quando for utilizada composição que não
+  seja do SINAPI);
+
+ Memória de cálculo de quantidades (quando solicitado pela CAIXA).
+
+Os materiais e equipamentos de natureza específica devem compor itens próprios na planilha
+orçamentária, apartados de sua instalação, assentamento ou produção, como por exemplo
+conjunto motor-bomba, tubulação de ferro fundido e material betuminoso, respectivamente.
+
+ Na biblioteca digital do sítio do TCU pode-se consultar a cartilha Orientações para Elaboração
+ de Planilhas Orçamentárias de Obras Públicas, que contém informações sobre engenharia de
+ custos para auxiliar na formação de preços de obras públicas.
+
+DATA BASE
+De acordo com a Lei nº 10.192/2001 e da Lei nº 8.666/1993, a data-base do CTEF pode ser a
+data da apresentação das propostas ou a data da planilha orçamentária do edital de licitação.
+
+REFERÊNCIA DE CUSTOS UNITÁRIOS
+O custo global de referência de obras e serviços de engenharia será obtido a partir das
+composições de custos unitários previstas no projeto, menores ou iguais à mediana de seus
+correspondentes no SINAPI ou do SICRO, excetuados os itens caracterizados como montagem
+industrial ou que não possam ser considerados como de construção civil, no caso do SINAPI, ou
+que não possam ser considerados como de infraestrutura de transportes, no caso do SICRO
+(Decreto n° 7.983/2013).
+
+Ao utilizar as informações do SICRO devem ser consideradas as características específicas
+daquele sistema, tais como diferenças em composições de serviço, que o valor informado é o
+mínimo pesquisado, que o BDI já está incluído.
+
+O SICRO é recomendado para obras rodoviárias enquanto que para serviços e obras de
+pavimentação urbana deve-se utilizar o SINAPI.
+
+Versão 00 – 17/03/2017                        32                              GEPAD / CAIXA
+Em caso de inviabilidade da definição de custos unitários por meio do SINAPI e SICRO, estes
+poderão ser apurados por meio da utilização de valores menores ou iguais aos correspondentes
+de:
+
+ Tabela de referência formalmente aprovada por órgãos ou entidades da administração
+  pública federal: tabelas/sistemas mantidos, atualizados e divulgados na internet por órgãos
+  federais, tal como, Eletrobrás, dentre outros
+
+ Publicações técnicas especializadas: tabelas de custos de sistemas de orçamento e revistas
+  das áreas de saneamento, habitação e infraestrutura urbana, tais como, PINI/TCPO,
+  Construção Mercado, dentre outras;
+
+ Sistema específico instituído para o setor: sistemas de custos mantidos, atualizados e
+  divulgados na internet por empresas ou órgãos públicos de saneamento, habitação e
+  infraestrutura urbana, tais como, EMOP, SIURB, dentre outros; ou
+
+ Pesquisa de mercado.
+
+A pesquisa de mercado apura, no mínimo, três cotações para cada item, que devem ser
+apresentadas por meio de quadro resumo de informações, assinado pelo responsável técnico
+pela elaboração do orçamento, indicando: as fontes de consulta (com, no mínimo, nome da
+empresa, CNPJ, telefone, nome do contato e data) e adota como referência valor igual ou
+inferior à medida de tendência central (média, moda ou mediana).
+
+São admitidas como fontes de informação de mercado as consultas a fornecedores e
+documentos fiscais de intervenções realizadas.
+
+Em situações excepcionais, quando as fontes de informação de mercado estiverem
+prejudicadas, o Tomador deverá apresentar:
+
+ No caso de fornecedor único: justificativa de que o insumo/equipamento possui somente
+  um fornecedor;
+
+ No caso em que os fornecedores não respondem à pesquisa: justificativa com quadro
+  resumo de informações, indicando quais fornecedores não responderam à pesquisa.
+
+Nos casos de atualização de orçamentos, quando há dificuldade de pesquisa de novas cotações
+de mercado é admitida a atualização das antigas cotações através de índice econômico mais
+adequado ao tipo de equipamento/serviço, mediante apresentação pelo Tomador de:
+
+ Declaração indicando o índice de reajustamento adotado, devidamente justificado.
+
+Na elaboração dos orçamentos de referência, o Tomador poderá considerar especificidades
+locais ou de projeto na elaboração das respectivas composições de custo unitário de serviços,
+desde que demonstrada a pertinência dos ajustes para a obra ou serviço de engenharia.
+
+No caso de serviços cujas composições de custos unitários estejam presentes nos sistemas de
+referência (SINAPI ou SICRO) bastará inserir no corpo do orçamento as referências (código) das
+Versão 00 – 17/03/2017                       33                             GEPAD / CAIXA
+composições de custo unitário, ficando dispensada a apresentação detalhada destas
+composições.
+
+ A gestão do SINAPI é compartilhada entre Caixa e IBGE. A Caixa é responsável pela base
+ técnica de engenharia (especificação de insumos, composições de serviços e orçamentos de
+ referência) e pelo processamento de dados, e o IBGE, pela pesquisa mensal de preço nas 26
+ capitais e Distrito Federal, tratamento dos dados e formação dos índices.
+ Os preços dos insumos, custos das composições, cadernos técnicos, cartilha Metodologia e
+ Conceitos e demais informações sobre o SINAPI estão disponíveis no sítio da CAIXA.
+
+DETALHAMENTO DAS COMPOSIÇÕES DE CUSTOS UNITÁRIOS DE SERVIÇOS
+PARA FONTES NÃO SINAPI/SICRO
+O Acórdão n° 3938/2013 – TCU – 2º Câmara determina que no caso de serviços cujas
+composições de custos unitários não estejam presentes nos sistemas de referência (SINAPI ou
+SICRO), o Tomador deverá apresentar a composição de custo unitário de forma detalhada,
+contendo código (caso conste nos Sistemas de Referência), descrição, coeficiente de consumo,
+custo unitário, custo total dos diversos insumos e custo total da composição.
+
+ENCARGOS SOCIAIS E DESONERAÇÃO
+Quando utilizados predominantemente os serviços SINAPI basta apresentar declaração no
+corpo do orçamento indicando que o detalhamento de encargos sociais atende ao estabelecido
+no SINAPI da unidade da federação em questão (disponível em SINAPI) para a mão-de-obra
+horista e mensalista, com ou sem desoneração, conforme o caso.
+
+Caso o detalhamento de encargos sociais não seja o estabelecido no SINAPI, deve ser
+apresentado detalhamento dos encargos sociais acompanhado de justificativa técnica
+devidamente embasada.
+
+O regime de desoneração da folha de pagamentos (CPRB - Contribuição Previdenciária sobre a
+Receita Bruta) substitui a contribuição previdenciária patronal de 20% sobre o total da folha de
+pagamento pela contribuição previdenciária, com alíquota de 4,5%, sobre o valor da receita
+bruta, conforme a Lei nº 13.161/2015, Lei n° 12.844/2013 e Lei n° 12.546/2011.
+
+A desoneração é opcional, cabendo ao Tomador verificar a alternativa mais adequada (COM
+desoneração ou SEM desoneração), apresentando o orçamento com esta configuração
+acompanhado de declaração informando qual a alternativa adotada e que esta é a mais
+adequada para a Administração Pública.
+
+Caso o Tomador opte pela desoneração deverá incluir a alíquota de 4,5% na composição do
+BDI, no item Tributos.
+
+Quando forem utilizadas referências de preço que não sejam SINAPI deve-se observar se as
+mesmas consideram a desoneração.
+Versão 00 – 17/03/2017                        34                              GEPAD / CAIXA
+ADMINISTRAÇÃO LOCAL, CANTEIRO E/OU ACAMPAMENTO, MOBILIZAÇÃO
+E DESMOBILIZAÇÃO
+A administração local compreende os custos diretos relacionados à manutenção, à
+conformidade e à gestão da atividade produtiva no canteiro de obras e pode ser composta
+pelas seguintes despesas:
+
+ Somatório dos salários e encargos despendidos (inclusive transporte, alimentação e
+  equipamentos de segurança pessoal) com a equipe de condução e gestão da obra (pessoal
+  técnico, administrativo e de apoio);
+
+ Medicina e segurança do trabalho;
+
+ Manutenção do canteiro de obras;
+
+ Energia, água, gás, telefones fixos e móveis, correio, internet;
+
+ Material de escritório e material de limpeza/higiene;
+
+ Segurança e vigilância;
+
+ Veículos leves em serviço da locomoção do pessoal administrativo e trabalhadores na obra;
+
+ Equipamentos administrativos em geral (mobiliário de escritório, computadores, aparelhos
+  de ar condicionado, ventiladores, geladeiras e fogão para copa, extintores de incêndio e
+  relógio de ponto);
+
+ Equipamentos de laboratório para controle tecnológico;
+
+ Serviços de topografia de acompanhamento de obras (não inclui levantamentos para
+  projetos);
+
+ Taxas e emolumentos para registros de projeto, alvará, licenças, ligações, habite-se e
+  averbação;
+
+ ART/RRT de execução da obra.
+
+Os custos de administração local devem ser apresentados em um único item da planilha
+orçamentária, sendo que o detalhamento deste item deve ser apresentado em formato de
+composição de preço auxiliar.
+
+O valor correspondente à instalação de canteiro e/ou acampamento refere-se ao custo de
+construção e demolição das edificações e de suas instalações (hidráulicas, elétricas,
+esgotamento) destinadas a abrigar o pessoal (casas, alojamentos, refeitórios, sanitários) e das
+dependências necessárias à obra (escritórios, laboratórios, oficinas, almoxarifados, balança,
+guarita), bem como dos arruamentos e caminhos de serviço.
+
+Os custos com implantação das edificações do canteiro de obras devem ser estimados por m²
+de área construída, observando-se as composições dos sistemas de referência.
+Versão 00 – 17/03/2017                         35                            GEPAD / CAIXA
+Os custos com mobilização correspondem aos gastos com transporte de equipamentos, de
+ferramentas, de utensílios e de pessoal para o canteiro de obras no início das obras.
+
+Os custos com desmobilização são realizados na retirada de equipamentos, de ferramentas, de
+utensílios e de pessoal do canteiro de obra ao final do contrato.
+
+Para equipamentos que deslocam-se para o local da obra por meios próprios devem ser
+alocados os custos de transporte correspondentes aos custos horários produtivos destes
+equipamentos, considerando-se o tempo necessário de deslocamento.
+
+Para equipamentos que deslocam-se para o local da obra com o auxílio de caminhões prancha
+devem ser alocados os custos de transporte correspondentes aos custos horários improdutivos
+destes equipamentos mais o custo horário produtivo dos caminhões de transporte,
+considerando-se o tempo necessário de deslocamento.
+
+Os custos de mobilização e desmobilização devem ser apresentados em item único da planilha
+orçamentária, subdividido em dois serviços (mobilização e desmobilização) sendo que o
+detalhamento exigido para estes itens deve ser apresentado em formato de composição de
+preço auxiliar, conforme o exemplo abaixo:
+
+TAXA(S) DE BDI(S) ADOTADA(S)
+Conforme Acórdão 2622/2013 – TCU – Plenário, nos orçamentos apresentados, deve estar
+indicado o percentual de BDI, que é apresentado de forma detalhada, admitindo-se em sua
+composição os seguintes itens: Administração Central, Seguro e Garantia, Risco, Despesas
+Financeiras, Lucro, Tributos (PIS, COFINS, ISS, CPRB).
+
+Versão 00 – 17/03/2017                      36                            GEPAD / CAIXA
+Não é admitida a inclusão de IRPJ, CSLL, administração local, instalação de
+canteiro/acampamento, mobilização/ desmobilização e demais itens que possam ser
+apropriados como custos diretos da obra.
+
+Admite-se, sem justificativa, taxa global de BDI para serviços e obras que utilizem os seguintes
+parâmetros:
+
+                                          VALORES DE BDI POR TIPO DE OBRA
+                             TIPO DE OBRA                                        1 Quartil              Médio      3 Quartil
+   Construção de Edifícios                                                      20,34%             22,12%        25,00%
+   Construção de Rodovias e Ferrovias                                           19,60%             20,97%        24,23%
+   Construção de Redes de Abastecimento de Água,                                20,76%             24,18%        26,44%
+   Coleta de Esgoto e Construções Correlatas
+   Construção e Manutenção de Estações e Redes                                  24,00%             25,84%        27,86%
+   de Distribuição de Energia Elétrica
+   Obras Portuárias, Marítimas e Fluviais                                       22,80%             27,48%        30,95%
+   Fornecimento de Materiais e Equipamentos                                     11,10%             14,02%        16,80%
+   Tabela 2: Parâmetros de referência do BDI por tipo de obra (fonte: Acórdão 2.622/2013 - Plenário).
+
+A tabela acima foi construída a partir de estudo estatístico desenvolvido pelo TCU e não
+considera a desoneração sobre a folha de pagamento prevista na Lei nº 13.161/2015.
+
+Caso o Tomador declare que a desoneração é a alterativa mais adequada para a Administração
+Pública, para fins de comparação com a tabela acima, o Tomador deverá recalcular o BDI
+desconsiderando o percentual de 4,5% (CPRB) no item tributos, aplicando-se a fórmula abaixo,
+adotada como padrão.
+
+A utilização de outras fórmulas deverá ser justificada.
+
+Onde:
+
+ AC: taxa de administração central;
+
+ S: taxa de seguros;
+
+ R: taxa de riscos;
+
+ G: taxa de garantias;
+
+ DF: taxa de despesas financeiras;
+
+ L: taxa de lucro/remuneração;
+
+ I: taxa de incidência de impostos (PIS, COFINS, ISS, CPRB).
+
+Versão 00 – 17/03/2017                                             37                                           GEPAD / CAIXA
+Os percentuais de impostos a serem adotados devem ser indicados pelo Tomador, conforme
+legislação vigente.
+
+Para enquadramento em cada tipo de obra, conforme apresentado abaixo, deve-se observar a
+preponderância dos serviços correlatos no orçamento do empreendimento, ou então, quando
+for viável tecnicamente, o desmembramento do orçamento em quantos forem os tipos de
+obra.
+
+Para o tipo de obra “Construção de Edifícios” enquadram-se:
+
+ Construção e reforma de: edifícios, unidades habitacionais, escolas, hospitais, hotéis,
+  restaurantes, armazéns e depósitos, edifícios para uso agropecuário, estações para trens e
+  metropolitanos, estádios esportivos e quadras cobertas, instalações para embarque e
+  desembarque de passageiros (em aeroportos, rodoviárias, portos, etc.), penitenciárias e
+  presídios, a construção de edifícios industriais (fábricas, oficinas, galpões industriais, etc.),
+  conforme classificação 4120-4 do CNAE 2.0;
+
+ Pórticos, mirantes e outros edifícios de finalidade turística.
+
+Par o tipo de obra “Construção de Rodovias e Ferrovias” enquadram-se:
+
+ Construção e recuperação de: autoestradas, rodovias e outras vias não-urbanas para
+  passagem de veículos, vias férreas de superfície ou subterrâneas (inclusive para
+  metropolitanos), pistas de aeroportos;
+
+ Pavimentação de autoestradas, rodovias e outras vias não-urbanas; construção de pontes,
+  viadutos e túneis; a instalação de barreiras acústicas; a construção de praças de pedágio; a
+  sinalização com pintura em rodovias e aeroportos; a instalação de placas de sinalização de
+  tráfego e semelhantes, conforme classificação 4211-1 do CNAE 2.0;
+
+ Construção, pavimentação e sinalização de vias urbanas, ruas e locais para estacionamento
+  de veículos; a construção de praças, pista de atletismo, campos de futebol e calçadas para
+  pedestres; elevados, passarelas e ciclovias; metrô e VLT.
+
+Para o tipo de obra “Construção de Redes de Abastecimento de Água, Coleta de Esgoto e
+Construções Correlatas” enquadram-se:
+
+ Construção de sistemas para o abastecimento de água tratada: reservatórios de
+  distribuição, estações elevatórias de bombeamento, linhas principais de adução de longa e
+  média distância e redes de distribuição de água; a construção de redes de coleta de esgoto,
+  inclusive de interceptores, estações de tratamento de esgoto (ETE), estações de
+  bombeamento de esgoto (EBE); a construção de galerias pluviais (obras de micro e
+  macrodrenagem);
+
+ Obras de irrigação (canais), a manutenção de redes de abastecimento de água tratada, a
+  manutenção de redes de coleta e de sistemas de tratamento de esgoto, conforme
+  classificação 4222-7 do CNAE 2.0;
+Versão 00 – 17/03/2017                          38                              GEPAD / CAIXA
+ Construção de estações de tratamento de água (ETA).
+
+Para o tipo de obra “Construção e Manutenção de Estações e Redes de Distribuição de Energia
+Elétrica” enquadram-se:
+
+ Construção de usinas, estações e subestações hidrelétricas, eólicas, nucleares,
+  termoelétricas; a construção de redes de transmissão e distribuição de energia elétrica,
+  inclusive o serviço de eletrificação rural;
+
+ Construção de redes de eletrificação para ferrovias e metropolitano, conforme classificação
+  4221-9/02 do CNAE 2.0;
+
+ Manutenção de redes de distribuição de energia elétrica, quando executada por empresa
+  não-produtora ou distribuidora de energia elétrica, conforme classificação 4221-9/03 do
+  CNAE 2.0;
+
+ Obras de iluminação pública e a construção de barragens e represas para geração de
+  energia elétrica.
+
+Para o tipo de obra “Portuárias, Marítimas e Fluviais” enquadram-se:
+
+ Obras marítimas e fluviais, tais como, construção de instalações portuárias; construção de
+  portos e marinas; construção de eclusas e canais de navegação (vias navegáveis);
+  enrrocamentos; obras de dragagem; aterro hidráulico; barragens, represas e diques, exceto
+  para energia elétrica; a construção de emissários submarinos; a instalação de cabos
+  submarinos, conforme classificação 4291-0 do CNAE 2.0;
+
+ Construção de píeres e outras obras com influência direta de cursos d’água.
+
+Caso haja a necessidade de uso de taxa de BDI fora dos patamares estipulados na tabela 2, o
+detalhamento do BDI será acompanhado de justificativa do percentual adotado para cada
+parcela do BDI, assinado pelo profissional responsável técnico do orçamento.
+
+Para aquisição de materiais e equipamentos, quando esta é realizada independente da
+contratação das obras, uma vez que se trata apenas de compra/fornecimento de item
+caracterizado, não é aplicável BDI.
+
+Para simples aquisição de materiais, tendo em vista que a atuação da construtora está restrita à
+efetivação da compra e à adoção de providências quanto ao seu transporte e armazenamento,
+deve-se aplicar BDI diferenciado (reduzido).
+
+ORÇAMENTOS   E    BDI  PARA                      ESTUDOS,         PROJETOS,         PLANOS,
+GERENCIAMENTO E CORRELATOS
+A determinação do preço de elaboração de Estudos, Projetos, Planos, Gerenciamento e
+correlatos pode ser obtida através de:
+
+Versão 00 – 17/03/2017                        39                              GEPAD / CAIXA
+ Pesquisa de mercado, com a apresentação de, no mínimo, três cotações, sendo que as
+  propostas de preço devem contemplar as especificações mínimas de cada produto e o valor
+  dos diversos produtos a serem entregues conforme o objeto do CR ou TC (p. ex.
+  anteprojeto, projeto básico e projeto executivo de estruturas, anteprojeto e projeto
+  executivo de pavimentação, entre outros);
+
+ Custos de serviços e composições existentes em tabelas de referência oficiais e públicas
+  (SCO, Empresa de Obras Públicas do Estado do Rio de Janeiro - EMOP, entre outras),
+  publicadas periodicamente em veículo de comunicação oficial;
+
+ Referências de preços emitidas por entidades de classe profissional nacional ou estadual;
+
+ Metodologia disponível na Portaria MCidades n° 164/2013, recomendada pelo TCU e
+  baseada na publicação Orçamento na Construção Civil do autor Maçahico Tisaka, que
+  consiste no levantamento dos quantitativos e custos dos insumos necessários para a
+  execução de determinado serviço e da incidência das despesas diretas e indiretas.
+
+MEMÓRIA DE CÁLCULO DE QUANTIDADES
+Documento que poderá ser solicitado pela CAIXA para verificação dos quantitativos dos
+serviços indicados das planilhas orçamentárias, não se confundindo com a análise de
+dimensionamento de elementos da edificação/infraestrutura projetada.
+
+CRONOGRAMA FÍSICO-FINANCEIRO
+O prazo proposto no cronograma deve ser compatível com o porte, o tipo de empreendimento,
+a complexidade da intervenção e do seu entorno, o prazo tecnicamente suficiente para a
+conclusão das obras, a distribuição dos serviços ao longo do tempo e as fases e o volume de
+obras já executadas, quando for o caso.
+
+O cronograma contempla o custo total do empreendimento, incluído o BDI.
+
+O Tomador deve cumprir as exigências pertinentes às normas de cada programa dos
+Ministérios Gestores, tais como prazo máximo de construção e percentuais mínimos nas
+últimas parcelas.
+
+ART/RRT
+No caso de intervenções que envolvam atividades disciplinadas pelo CONFEA/CAU é obrigatória
+a apresentação de ART/RRT dos profissionais responsáveis pela elaboração dos projetos, de
+acessibilidade, de serviços de engenharia e do orçamento.
+
+Para aquisição de máquinas e equipamentos, é exigível ART apenas nos casos de máquinas e
+equipamentos que possuem características especiais e que necessitam de um profissional
+habilitado (engenheiro mecânico, engenheiro elétrico ou engenheiro agrônomo) para
+especificá-los e dimensioná-los.
+Versão 00 – 17/03/2017                       40                             GEPAD / CAIXA
+No caso de contratos para elaboração de planos, estudos e projetos de engenharia é necessário
+apresentar ART/RRT de elaboração do Termo de Referência.
+
+A depender da complexidade dos projetos e da equipe técnica envolvida são admitidas: :
+
+ ART/RRT de projeto arquitetônico;
+
+ ART de sondagem e de projeto de fundações, no caso de edificações;
+
+ ART/RRT de projeto de acessibilidade (admissível ART/RRT conjunta com a de projeto
+  arquitetônico);
+
+ ART/RRT de projetos complementares, tais como estrutural, elétrico e hidráulico;
+
+ ART/RRT de projetos de infraestrutura, tais como pavimentação, drenagem, rede de energia
+  e solução individual de fossas sépticas/sumidouros/filtros.
+
+Para projetos padrão (Centro de Iniciação ao Esporte - CIE do Ministério do Esporte, Centro
+Especializado em Reabilitação - CER do Ministério da Saúde, entre outros) é necessária a
+apresentação de ART/RRT de projeto de implantação, sondagem, fundações e de quaisquer
+alterações e/ou adaptações realizadas nos projetos originais, identificando o local da área de
+intervenção.
+
+APROVAÇÃO PELOS ÓRGÃOS COMPETENTES
+O Tomador deve apresentar à CAIXA:
+
+ Os projetos devidamente aprovados junto aos órgãos públicos como Prefeitura Municipal,
+  Corpo de Bombeiros, Vigilância Sanitária, empresas públicas, Concessionárias de Serviços
+  Públicos, entre outros;
+
+ Parecer conclusivo da Vigilância Sanitária, no caso de estabelecimentos de saúde, penais,
+  terminais de transporte, agroindústrias e restaurantes populares e outros, quando sujeitos
+  à avaliação sanitária;
+
+ Projeto de sistema de proteção contra incêndio de edificações e/ou áreas de risco aprovado
+  no Corpo de Bombeiros, conforme legislação estadual vigente:
+
+       Nos casos em que a legislação do Corpo de Bombeiros não prevê a aprovação de
+        projetos, o Tomador deve apresentar o Auto de Vistoria do Corpo de Bombeiros (AVCB)
+        ou documento similar para possibilitar o último desbloqueio.
+
+ Manifestação favorável emitida pelo órgão responsável pelo sistema afetado para
+  intervenções em faixa de domínio de rodovias, ferrovias, oleodutos, gasodutos e linhas de
+  transmissão, ou quando identificada interferência em estruturas e/ou sistemas de
+  transporte existentes;
+
+Versão 00 – 17/03/2017                       41                             GEPAD / CAIXA
+ Manifestação favorável emitida pelo órgão responsável pela preservação do patrimônio, no
+  caso de intervenções em locais tombados ou de reconhecido valor histórico, artístico,
+  paisagístico e cultural, e nos casos em que estiver identificado sítio arqueológico;
+
+   Manifestação favorável da Fundação Nacional do Índio – FUNAI para intervenções em áreas
+    indígenas.
+
+LICENÇA PRÉVIA OU OUTRA MANIFESTAÇÃO DO ÓRGÃO AMBIENTAL
+Licença ambiental compreende o ato administrativo, pelo qual o órgão ambiental competente
+estabelece as condições, restrições e medidas de controle ambiental a serem obedecidas pelo
+empreendedor, pessoa física ou jurídica, para localizar, instalar, ampliar e operar
+empreendimentos ou atividades consumidoras de recursos ambientais consideradas efetiva ou
+potencialmente poluidoras ou aquelas que, sob qualquer forma, possam causar degradação
+ambiental.
+
+O órgão ambiental, no exercício de sua competência de controle e de acordo com a fase de
+desenvolvimento do empreendimento, expede Licença Prévia, Licença de Instalação e Licença
+de Operação.
+
+Como existem outros instrumentos para manifestação ambiental sobre a intervenção em
+análise, como por exemplo, autorização e dispensa de licenciamento, cumpre ao Tomador
+verificar o que se aplica a cada caso junto ao órgão ambiental competente e apresentar a
+documentação comprobatória à CAIXA.
+
+É obrigatória a apresentação de manifestação favorável do órgão ambiental competente
+referente à intervenção proposta.
+
+Não é exigido Licenciamento Ambiental no caso de etapa composta exclusivamente por
+“Elaboração de Projeto”.
+
+OUTORGA DO USO DAS ÁGUAS
+No caso da intervenção implicar no uso ou em interferência em recursos hídricos (superficiais
+ou subterrâneos), o Tomador deve apresentar documento de outorga, emitido pelo órgão
+competente, resguardadas as particularidades da legislação local.
+
+AUTORIZAÇÃO DE EXPLORAÇÃO FLORESTAL
+É a licença necessária para exploração florestal, para alteração do uso do solo, catação,
+aproveitamento de material lenhoso e limpeza de áreas ocupadas por florestas ou vegetação
+significativa, que deve ser entregue pelo Tomador, quando exigível, conforme legislação
+ambiental.
+
+Versão 00 – 17/03/2017                       42                             GEPAD / CAIXA
+DECLARAÇÕES DE VIABILIDADE OU EXISTÊNCIA DE FORNECIMENTO DE
+ENERGIA ELÉTRICA, ÁGUA POTÁVEL E REDE DE ESGOTAMENTO SANITÁRIO
+Caso a área de intervenção não seja dotada de rede de distribuição de energia elétrica e/ou
+água potável e/ou rede de esgotamento sanitário, deve ser apresentada declaração de
+viabilidade de fornecimento, emitida pela concessionária correspondente.
+
+Se os custos referentes à implantação da rede de distribuição de energia elétrica e/ou
+abastecimento de água potável e/ou esgotamento sanitário não compuserem o valor de
+investimento do CR ou TC, é necessária apresentação, pelo Proponente/Tomador ou pela
+concessionária correspondente, de declaração de compromisso da execução destas obras até a
+conclusão da análise de engenharia pela CAIXA, acompanhada de cronograma de implantação
+com prazo compatível de forma a não prejudicar a funcionalidade do empreendimento.
+
+Caso a área de intervenção seja dotada de rede de distribuição de energia elétrica e/ou
+abastecimento de água potável e/ou esgotamento sanitário, deve ser apresentada declaração
+de capacidade de atendimento emitida pela concessionária correspondente.
+
+Sendo necessário reforço na rede para atendimento à demanda futura e os custos relativos à
+sua implantação não compuserem o valor do investimento do CR ou TC é necessária a
+apresentação, pelo Proponente/Tomador ou pela concessionária correspondente, de
+declaração de compromisso de execução destas obras até a conclusão da análise de engenharia
+pela CAIXA, acompanhada de cronograma de implantação com prazo compatível de forma a
+não prejudicar a funcionalidade do empreendimento.
+
+Nos casos em que a implantação e/ou reforço e/ou ampliação na rede de distribuição de
+energia elétrica e/ou abastecimento de água potável e/ou esgotamento sanitário seja realizada
+com recursos da operação de repasse, é necessária apresentação de declaração de guarda,
+manutenção e operação pelas concessionárias que vierem a operar o sistema.
+
+DECLARAÇÃO DE VIABILIDADE DE COLETA DE RESÍDUOS SÓLIDOS URBANOS
+Para implantação de empreendimentos habitacionais afastados da malha urbana,
+estabelecimentos penais ou unidades de saúde que necessitem de coleta especial, é necessária
+a apresentação de declaração de viabilidade de coleta de resíduos sólidos urbanos.
+
+Versão 00 – 17/03/2017                       43                             GEPAD / CAIXA
+ANEXO V – GLOSSÁRIO
+
+SIGLAS
+
+AIO – Autorização de início do objeto;
+ARP – Análise de Relatório Parcial de Trabalho Social Governo;
+ATF – Avaliação Final do Trabalho Social Governo;
+CAU - Conselho de Arquitetura e Urbanismo;
+CGU - Controladoria Geral da União;
+CNPJ - Cadastro Nacional da Pessoa Jurídica;
+COFINS – Contribuição para Financiamento da Seguridade Social;
+CONFEA – Conselho Federal de Engenharia, Arquitetura e Agronomia;
+CSLL – Contribuição Social sobre o Lucro Líquido;
+IRPJ – Imposto de Renda de Pessoa Jurídica;
+ISS – Imposto sobre Serviços de Qualquer Natureza;
+LAE - Laudo de Análise de Engenharia;
+MCidades - Ministério das Cidades;
+PAC – Programa de Aceleração do Crescimento;
+PCF - Prestação de Contas Final;
+PCP - Prestação de Contas Parcial;
+PIS – Programa de Integração Social;
+PTS - Projeto de Trabalho Social;
+RAE - Relatório de Acompanhamento de Engenharia emitido pela CAIXA;
+TCU – Tribunal de Contas da União;
+TS – Trabalho Social.
+
+CONCEITOS
+
+Administração direta - forma de execução em que as obras são executadas pelo
+Proponente/Tomador por seus próprios meios, admitida a contratação de serviços
+especializados (exclusivo para operações PAC e operações com Entidades Privadas);
+Administração indireta - forma de execução em que o Proponente/Tomador contrata com
+terceiros sob qualquer dos regimes (empreitada por preço global, empreitada por preço
+unitário, tarefa, empreitada integral e contratação integrada);
+Anteprojeto - representação técnica da opção aprovada no estudo de viabilidade, apresentado
+em desenhos sumários, em número e escala suficientes para compreensão da obra planejada,
+contemplando especificações técnicas e memorial descritivo genéricos, permitindo estimar
+
+Versão 00 – 17/03/2017                         44                         GEPAD / CAIXA
+prazos de execução e o custo, por meio de orçamento sintético ou metodologia expedita ou
+paramétrica ou ainda a associação de mais de um tipo de orçamento;
+Bonificação e Despesas Indiretas - BDI - percentual, correspondente a Benefícios e Despesas
+Indiretas, que incide sobre o custo direto da obra ou serviço de engenharia, para obtenção do
+seu preço final;
+Composição de custo unitário - detalhamento do custo unitário do serviço que expresse a
+descrição, quantidades, produtividades e custos unitários dos materiais, mão de obra e
+equipamentos necessários à execução de uma unidade de medida;
+Contrapartida financeira - recursos financeiros do Proponente/Tomador, que são alocados em
+complemento ao repasse com o objetivo de compor o VI necessário à execução do objeto;
+Contratação integrada (RDC) - compreende a elaboração e o desenvolvimento dos projetos
+básicos e executivos, execução de obras e serviços de engenharia, a montagem, a realização de
+testes, a pré-operação e todas as demais operações necessárias e suficientes para entrega final
+do objeto;
+Contrato de execução e/ou fornecimento - CTEF - contrato firmado entre o
+Proponente/Tomador e empresa fornecedora e/ou pessoa física e/ou construtora para
+execução do objeto do CR ou TC;
+Contrato de Repasse - CR - instrumento por meio do qual a transferência dos recursos
+financeiros (OGU não PAC) processa-se por intermédio da CAIXA, atuando como mandatária da
+União;
+Encargos Sociais - são os custos incidentes sobre a folha de pagamento definidos na legislação
+trabalhista e nas convenções coletivas de trabalho;
+Equipamentos comunitários - instalações e espaços de infraestrutura, urbanos ou rurais,
+voltados aos serviços públicos de educação, saúde, cultura, assistência social, segurança
+pública, ao desporto e ao lazer, convivência comunitária, assistência à infância e ao idoso,
+geração de emprego e renda, abastecimento e serviços funerários;
+Especificação técnica - documento técnico que detalha as características de bens,
+equipamentos ou insumos, tais como padrão, capacidades, dimensões e potência, bem como
+os requisitos de garantia de qualidade, terminologia, símbolos, ensaios e métodos de ensaio,
+embalagem, marcação e rotulagem;
+Estudo de concepção - descreve os arranjos e as alternativas estudadas para uma solução de
+engenharia e indica a alternativa escolhida sob os aspectos técnicos de engenharia, econômico-
+financeiro, social e ambiental;
+Eventos – são macrosserviços ou agrupamentos de serviços da planilha orçamentária proposta,
+relacionados entre si, constituídos conforme a particularidade de cada projeto, coerente com a
+ordem lógica de execução e que possibilitam a aferição do avanço físico da meta de acordo com
+a PLE pactuada com o Tomador (p. ex. tubulação de drenagem (m ou PV a PV) – inclui
+escavação, lastro, assentamento de tubulação e reaterro; ou base (m² ou trecho de estaca) –
+inclui compactação subleito, sub-base e base; ou revestimento (m² ou andar ou módulo ou casa
+– inclui chapisco e reboco);
+Infraestrutura urbana - sistema técnico de equipamentos e serviços necessários ao
+desenvolvimento das funções urbanas, constituído de dimensões físicas e expressando a
+prestação de serviços públicos;
+
+Versão 00 – 17/03/2017                        45                             GEPAD / CAIXA
+Macrosserviços - conjunto de serviços definido no orçamento que representa fase específica da
+execução do objeto;
+Memorial descritivo - documento técnico que define, de modo claro, preciso e conciso, o
+procedimento de execução dos serviços de engenharia, controle tecnológico, critérios de
+aceitabilidade para recebimento e seus critérios de medição, bem como, os elementos
+componentes e os processos construtivos utilizados na execução da obra, estabelecendo bases
+seguras para a formulação e análise dos orçamentos;
+Meta - parte quantificável do objeto do CR ou TC composta por uma descrição e uma
+quantidade física mensurável em termos absolutos, p. ex., construção de 02 quilômetros de
+adutoras; 02 reservatórios com capacidade para 10 mil litros, entre outros;
+Objeto - consiste no produto final do CR ou TC, observado o Programa (ação/modalidade) e as
+suas finalidades;
+Orçamento Estimativo - baseado em estudo de concepção de engenharia ou em estudos
+técnicos preliminares elaborados nas fases iniciais do projeto do empreendimento. É elaborado
+com base em custos históricos, índices, estudos de ordens de grandeza, correlações ou
+comparação com empreendimentos e obras de construção similares, respeitadas as
+condicionantes locais, obtido por meio de procedimentos simplificados, como, por exemplo,
+multiplicando-se a área de construção pelo custo unitário básico de edificação assemelhada.
+Este tipo de orçamento embasa decisões gerenciais sobre o que se planeja executar, em
+determinada época e local;
+Orçamento Paramétrico - baseado em anteprojeto e elaborado a partir das principais parcelas
+ou etapas da obra com base em parâmetros obtidos em banco de dados de obras ou serviços
+similares, respeitadas as condicionantes locais, como, por exemplo, custo médio por m² de
+determinado tipo de pavimentação, custo médio por m³ de estrutura de concreto armado (laje,
+viga e pilar);
+Orçamento Sintético - equivalente ao orçamento de referência, também chamado de
+orçamento discriminado;
+Planilha de Levantamento de Eventos - PLE - elaborada a partir da planilha orçamentária da
+obra, subdividida conforme os eventos previstos, destinada a identificá-los no período e sua
+exata localização no empreendimento;
+Plano de Trabalho - PT - documento elaborado pelo Proponente, que descreve, em linhas
+gerais, o objeto a ser executado e inclui justificativa para a celebração do CR ou TC, descrição
+das metas a serem atingidas, definição das etapas ou fases da execução, cronograma de
+execução do objeto, cronograma de desembolso e plano de aplicação dos recursos a serem
+desembolsados pela União e da contrapartida financeira do Proponente, se for o caso;
+Preço global de referência - valor do custo global de referência acrescido do percentual
+correspondente ao BDI, calculado pelo Tomador e demonstrado no orçamento de referência;
+Projeto Básico - conjunto de elementos necessários e suficientes, com nível de precisão
+adequado, para caracterizar a obra ou serviço ou complexo de obras ou serviços objetos da
+licitação, atendendo ao que determina o inciso IX do Art. 6º da Lei n° 8.666/1993;
+Projeto Executivo - conjunto de elementos necessários e suficientes à execução completa da
+obra, de acordo com as respectivas normas da ABNT;
+Proponente - pessoa jurídica beneficiária do repasse, antes da celebração do CR ou TC;
+
+Versão 00 – 17/03/2017                        46                              GEPAD / CAIXA
+Reformulação - alterações do escopo do projeto de engenharia, tais como, alteração do local
+de intervenção, alteração significativa do leiaute ou projeto arquitetônico ou complementares,
+mudança da alternativa escolhida no estudo de concepção ou alteração da metodologia
+construtiva;
+Regime de empreitada integral - quando se contrata um empreendimento em sua
+integralidade, compreendendo todas as etapas das obras, serviços e instalações necessárias,
+sob inteira responsabilidade da contratada até a sua entrega ao contratante em condições de
+entrada em operação, atendidos os requisitos técnicos e legais para sua utilização em
+condições de segurança estrutural e operacional e com as características adequadas às
+finalidades para que foi contratada;
+Regime de empreitada por preço global - quando se contrata a execução da obra ou do serviço
+por preço certo e total;
+Regime de empreitada por preço unitário - quando se contrata a execução da obra ou do
+serviço por preço certo de unidades determinadas;
+Reprogramação - procedimento que visa o aceite de pequenos ajustes ou adequações no
+projeto de engenharia ou no instrumento pactuado, vedada a descaracterização total ou parcial
+do objeto do contrato;
+Serviços significativos - itens do orçamento obtidos a partir de ordenamento decrescente dos
+custos parciais por serviço cuja soma corresponde a, no mínimo, 80% do total da curva ABC
+(faixa A e B), contemplando, no mínimo, 10% do número de itens;
+Serviços não significativos - serviços de menor relevância do orçamento, correspondem à faixa C;
+Sobrepreço - é a diferença a maior obtida entre os preços orçados/contratados e os preços de
+referência de mercado, multiplicado pelas respectivas quantidades contratuais;
+Subpreço - é a diferença a menor obtida entre os preços orçados/contratados e os preços
+utilizados como de referência de mercado, multiplicada pelas respectivas quantidades (também
+é denominado como desconto);
+Tarefa – regime de execução onde se ajusta mão de obra para pequenos trabalhos por preço
+certo, com ou sem fornecimento de materiais;
+Termo de Compromisso - TC - instrumento de repasse de recursos entre a União e os entes
+federados ou os Consórcios Públicos, no âmbito do PAC, a título de transferência obrigatória;
+Termo de Referência - TR - documento técnico que descreve as atividades necessárias à
+execução de estudos e projetos ou ações e instrumentos de planejamento e gestão pública e
+indica, no mínimo, objetivo e contexto da ação, produtos, custos, prazos e equipe necessária;
+Tomador - pessoa jurídica beneficiária do repasse, após a celebração do CR (convenente) ou TC
+(compromissário);
+Trabalho Social - compreende um conjunto de estratégias, processos e ações, realizado a partir
+de estudos diagnósticos integrados e participativos do território, compreendendo as
+dimensões: social, econômica, produtiva, ambiental e político-institucional do território e da
+população beneficiária, além das características da intervenção, visando promover o exercício
+da participação e a inserção social dessas famílias, em articulação com as demais políticas
+públicas, contribuindo para a melhoria da sua qualidade de vida e para a sustentabilidade dos
+bens, equipamentos e serviços implantados;
+Vistoria - constatação local de uma obra ou serviço e dos elementos e condições que o
+constituem ou o influenciam.
+Versão 00 – 17/03/2017                         47                              GEPAD / CAIXA

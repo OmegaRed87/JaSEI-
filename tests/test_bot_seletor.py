@@ -42,6 +42,20 @@ class SeletorTests(unittest.TestCase):
              U.usar(sei_bot.unidade_ativa_de(chat)):
             return f(*a, **k)
 
+    def test_escolhas_simultaneas_nao_se_perdem(self):
+        import threading, time
+        real = sei_bot._ler_unidades_ativas
+        def lento():                       # abre a janela da corrida: ler, esperar, gravar
+            d = real(); time.sleep(0.05); return d
+        u = json.loads(sei_bot.ARQ_USUARIOS.read_text(encoding="utf-8"))
+        u["usuarios"]["333"] = {"nome": "Bia", "nivel": "gerente", "unidades": ["GERCON", "GEREST"]}
+        sei_bot.ARQ_USUARIOS.write_text(json.dumps(u), encoding="utf-8")
+        with patch.object(sei_bot, "_ler_unidades_ativas", side_effect=lento):
+            ts = [threading.Thread(target=sei_bot.definir_unidade_ativa, args=(c, "GERCON")) for c in (222, 333)]
+            [t.start() for t in ts]; [t.join() for t in ts]
+        d = sei_bot._ler_unidades_ativas()
+        self.assertEqual((d.get("222"), d.get("333")), ("GERCON", "GERCON"))
+
     def test_seletor_lista_unidades_do_usuario(self):
         t = sei_bot.teclado_seletor(222)
         self.assertEqual(callbacks(t), ["sx:GEREST", "sx:GERCON"])

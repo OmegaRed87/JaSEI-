@@ -1,0 +1,828 @@
+Fonte: 20_Legislação/Instrução Normativa 002-2016 Controladoria.pdf
+SITUAÇÃO: editada para a Lei 8.666/1993 (revogada). Usar só para contratos regidos pela 8.666; para a Lei 14.133 prevalecem IN CGM 2/2022, OT CGM 001/2023 e IN SEMAD 004/2022.
+
+DOM Eletrônico                     Edição Nº 6439, de 01 de novembro de 2016.                                  Página 2 de 119
+
+                                   CONTROLADORIA GERAL DO MUNICÍPIO
+
+                                     INSTRUÇÃO NORMATIVA N°. 002/2016
+
+                                                     Define procedimentos de licitação, pagamentos de medições, paralisação de
+                                                     obras, prorrogação de contratos, repactuação de cronograma e dá outras
+                                                     providências para cumprimento da Lei nº. 8.666/93 e Instruções Normativas
+                                                     dos órgãos externos de controle – padronização de procedimentos operacionais
+                                                     dos órgãos municipais.
+
+          A CONTROLADORIA GERAL DO MUNICÍPIO, no uso de suas atribuições constitucionais,
+          legais e regimentais e também de acordo com as diretrizes e orientações emanadas pelos órgãos
+          centrais dos sistemas municipais, previstos no art. 17 da Lei Complementar nº 276/2015 e,
+
+          Considerando a obediência aos princípios da legalidade, impessoalidade, moralidade, publicidade,
+          eficiência, finalidade, motivação, razoabilidade, economicidade, proporcionalidade, ampla defesa,
+          contraditório e do interesse público por meio da racionalização dos procedimentos administrativos;
+
+          Considerando que mediante ato normativo é dado prévio conhecimento aos gestores municipais do rol
+          de documentos que deve compor os processos a serem encaminhados para Certificação neste órgão do
+          Controle Interno;
+
+          Considerando as competências atribuídas à Controladoria Geral na Lei Orgânica do Município;
+
+          Considerando a competência da CGM para editar atos administrativos de conteúdo normativo,
+          conforme o previsto no art. 6º do Decreto nº. 265, de 27 de janeiro de 2016;
+
+          Considerando a Resolução Normativa n°. 010/2015, do Tribunal de Contas dos Municípios do Estado
+          de Goiás – TCM/GO, que estabelece normas e recomenda procedimentos à Administração Pública
+          Municipal, visando à implantação do Sistema do Controle Interno;
+
+          Considerando que nos termos das disposições contidas na Lei Estadual n° 15.958/ de 18 de janeiro de
+          2007 compete ao Controle Interno apoiar o Controle Externo no exercício de sua missão institucional;
+
+          Considerando especialmente a Resolução Normativa nº. 010/2015 – TCM/GO que dispõe sobre
+          procedimentos para formalização e apresentação ao Tribunal de Contas dos Municípios, dos
+          instrumentos de planejamento governamental – PPA, LDO e LOA, as licitações e contratos, os atos de
+          pessoal – concurso, admissões, aposentadorias e pensões, e os relatórios da Lei de Responsabilidade
+          Fiscal – LRF, referentes ao exercício de 2016 e dá outras providências;
+
+                            R E S O L V E:
+
+                             APROVAR o presente regulamento para formalização e apresentação dos
+          procedimentos licitatórios e decorrentes contratos de obras e serviços de engenharia, inclusive seus
+          termos aditivos e ajustes versando sobre acréscimos, supressões, realinhamentos de preços,
+          prorrogações de prazos contratuais, Apostilamento (reajuste), e encaminhamento de Medições de
+          Serviço/faturas para análise e posterior certificação pela Controladoria Geral do Município - CGM.
+
+                                                    Página 1 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                       Edição Nº 6439, de 01 de novembro de 2016.                        Página 3 de 119
+
+                                                       CAPÍTULO I
+
+          DOS PROCEDIMENTOS LICITATÓRIOS COM VISTAS À CONTRATAÇÃO DE OBRAS E
+          SERVIÇOS DE ENGENHARIA PELA ADMINISTRAÇÃO PÚBLICA MUNICIPAL.
+
+                             Art. 1º - Os autos dos procedimentos licitatórios com vistas à contratação de obras
+          e serviços de engenharia e fornecimentos de materiais, para estes fins, pelos órgãos de administração
+          direta e indireta do Município de Goiânia, empresas públicas, sociedades de economia mista e
+          fundações mantidas pelo Município, deverão ser remetidos para certificação nessa Controladoria
+          devidamente autuados, protocolados, numerados e instruídos com os seguintes elementos:
+
+          Documentos arrolados na Instrução Normativa IN nº. 010/2015 do Tribunal de Contas dos
+          Municípios do Estado de Goiás – TCM/GO:
+
+          a) Autorização da autoridade competente para realização do procedimento Licitatório;
+
+          b) Projeto básico (ou executivo) contendo a informação de que foi devidamente aprovado pelo órgão
+             responsável pelas aprovações de projeto no Município de Goiânia;
+
+          c) Anotação de Responsabilidade Técnica – ART e ou, Registro de Responsabilidade Técnica - RRT
+             pelo projeto junto ao órgão competente - CREA-GO/CAU;
+
+          d) Orçamento detalhado em planilhas que expressem a composição de todos os seus custos unitários e
+             sua respectiva Anotação de Responsabilidade Técnica - ART;
+
+          Observação:
+
+             Para preços de mercado, deverá estar devidamente comprovado nos autos mediante documentos
+             emitidos por empresas do ramo, atendendo o disposto no art. 7º, inciso II, c/c art. 15, § 1º, art. 40,
+             inciso X, art. 43, inciso IV, todos da Lei nº 8.666/93 e art. 3º, incisos I e III, da Lei nº. 10.520/02.
+
+             Cronograma Físico-Financeiro contendo todas as etapas da obra ou serviço, prazo de execução e
+             respectivo desembolso por serviços x espaço de tempo e suas respectivas totalizações em diagrama
+             de Gantt ou similar, conforme anexo I.
+
+          e) Previsão de recursos orçamentários que assegurem o pagamento das obrigações decorrentes de
+             obras ou serviços a serem executadas no exercício financeiro em curso, de acordo com o respectivo
+             cronograma;
+
+          f) O instrumento convocatório – o edital, o convite ou ato declaratório de inexigibilidade ou dispensa,
+             e seus anexos;
+
+          g) Publicação da íntegra do edital no site oficial do município, bem como as respectivas cópias do
+             extrato de publicação nos meios legais próprios, conforme a modalidade de licitação, em
+             observância às leis nº. 8.666/93, nº. 10.520/02 e nº. 12.527/11 no que couber;
+
+                                                       Página 2 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                       Edição Nº 6439, de 01 de novembro de 2016.                    Página 4 de 119
+
+          h) Ato de designação da comissão de licitação, do leiloeiro administrativo ou oficial, ou do
+             responsável pelo convite;
+
+          i) Original das propostas e dos documentos que as instruírem;
+
+          j) Atas, relatórios e deliberações da Comissão Julgadora;
+
+          k) Parecer técnico sobre a licitação, emitido por profissional habilitado;
+
+          l) Parecer jurídico detalhado sobre o procedimento licitatório, emitido por assessor jurídico
+             habilitado;
+
+          m) Atos de homologação e de adjudicação do objeto da licitação;
+
+          n) Recursos eventualmente apresentados pelos licitantes e respectivas manifestações e decisões;
+
+          o) Despacho de anulação ou de revogação da licitação, quando for o caso, fundamentado
+             circunstanciadamente;
+
+          p) Prova de recolhimento da garantia, quando for o caso;
+
+          q) Termo de contrato ou instrumento equivalente, conforme o caso;
+
+          r) Outros comprovantes de publicações;
+
+          s) Demais documentos relativos à licitação.
+
+          § 1º – Considera-se contrato todo e qualquer ajuste entre órgãos ou entidades da Administração
+          Pública e particulares, em que haja um acordo de vontades para a formação de vínculo e a estipulação
+          de obrigações recíprocas, seja qual for a denominação utilizada.
+
+          § 2º - A paralisação de obra não pode ser feita diretamente pelo contratado sem anuência por escrito da
+          autoridade competente.
+
+          § 3º - Havendo necessidade justificada de paralisar uma obra, a autoridade competente deve elaborar,
+          antecipadamente, o termo de paralisação de obra e informa-la em até 05 (cinco) dias úteis, após a sua
+          formalização, à Controladoria Geral do Município – CGM, apresentando as justificativas e as
+          providências necessárias para sanar as pendências e retomar sua execução.
+
+          § 4º - Sanadas as pendências que deram causa à paralisação de obra, a autoridade competente deve
+          autorizar, por meio do termo de reinicio de obras a retomada de sua execução, repactuando seu
+          cronograma físico financeiro, devendo informa-lo no prazo de 05 (cinco) dias uteis ao órgão
+          mencionado no parágrafo anterior.
+
+          § 5º - O termo de paralisação de obra não suspende a vigência do respectivo contrato, embora
+          implique suspensão do prazo de execução, o que acarreta necessidade de repactuação do cronograma
+          físico - financeiro.
+
+          § 6º - Se houver necessidade de prorrogação do contrato, desde que obedecido o caput, a autoridade
+          competente deve providencia-la com antecedência mínima de 30 (trinta) dias, devendo apresentar por
+          escrito ao órgão mencionado no § 3º as justificativas e o novo cronograma de execução da obra.
+
+                                                       Página 3 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                        Edição Nº 6439, de 01 de novembro de 2016.                               Página 5 de 119
+
+          Art. 2° - O projeto básico deverá consistir-se num conjunto de elementos necessários e suficientes,
+          com nível de precisão adequado, para caracterizar a obra ou serviço, ou complexo de obras ou serviços
+          objeto da licitação, compreendendo plantas, memorial descritivo e/ou justificativo, especificações de
+          serviços, planilha orçamentária e cronograma físico-financeiro.
+
+          § 1º – O projeto de Modificação com/sem Acréscimo deverá ser identificado por meio de legenda, os
+          serviços originais e os serviços objeto do acréscimo, de forma a deixar claramente identificado a
+          modificação (acréscimo e ou redução) do projeto original (contratado). A Norma Técnica define a
+          grafia para os projetos: vermelho – “a construir”; Amarelo – “a Demolir” e Preto – “Existente”.
+
+          § 2º - Os projetos levados à Licitação deverão atender a Lei 113.146/2015 de 07 de julho de 2015, em
+          vigor a partir de janeiro de 2016, que institui a Lei Brasileira de inclusão da pessoa com deficiência e
+          das pessoas com mobilidade reduzida.
+
+          Art. 3° - Na contratação de serviços técnicos profissionais para os quais não se configura a
+          necessidade de projeto básico deverá ser apresentado um Termo de Referência, consistente num
+          conjunto de elementos e informações necessários para que os licitantes possam ter completo
+          conhecimento do objeto almejado pela administração.
+
+          Instrução Normativa Nº 010/2015 – TCM:
+                   Termo de Referência, Projeto Básico, ou documentação que lhes faça as vezes, contendo todos os
+                   elementos necessários e suficientes para caracterizar o objeto da contratação, inclusive orçamentos
+                   detalhados em planilhas que expressem a totalidade dos insumos com seus respectivos quantitativos e
+                   custos unitários; devendo demonstrar a necessidade efetiva das quantidades a serem licitadas e,
+                   posteriormente, contratadas, bem como a destinação dos produtos e/ou serviços, nos termos do art. 15, § 7º,
+                   inciso II, da Lei nº 8.666/93 c/c art. 3º, incisos I e II, da Lei nº 10.520/02, no que couber;
+
+          Art. 4º - O referencial de preços a ser adotado na elaboração da planilha orçamentária será a tabela da
+          AGETOP em vigência à época da licitação, admitido o uso de outras tabelas oficiais regionalizadas
+          (SINAPI, SICRO) quando o item de serviço não constar daquela tabela de preços.
+
+          Parágrafo único: Para obras com recurso Federal, o orçamento base deverá ter como referencial de
+          preços a Tabela SINAPI.
+
+          Art. 5° - O custo global de obras e serviços contratados e executados com recursos do orçamento da
+          União será obtido a partir dos custos unitários de insumos ou serviços menores ou iguais à mediana de
+          seus correspondentes no Sistema Nacional de Pesquisa de Custos e Índices da Construção Civil –
+          SINAPI, mantido e divulgado na internet pela Caixa Econômica Federal e, no caso de obras e serviços
+          rodoviários, à tabela do Sistema de Custos de Obras Rodoviárias – SICRO.
+
+          Art. 6° - Em obras cujo valor total contratado não supere o limite para Tomada de Preços, será
+          admitida variação máxima de 20% (vinte por cento) sobre os custos unitários de que trata o artigo
+          anterior, por item, desde que o custo global orçado fique abaixo do custo global calculado pela
+          mediana do SINAPI.
+
+                                                          Página 4 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                       Edição Nº 6439, de 01 de novembro de 2016.                       Página 6 de 119
+
+          Art. 7° - Nos casos em que o SINAPI e o SICRO não oferecerem custos unitários de insumos ou
+          serviços, poderão ser adotados aqueles disponíveis em tabela de referência formalmente aprovada por
+          órgão ou entidade da administração pública federal, incorporando-se às composições de custos dessas
+          tabelas, sempre que possível, os custos de insumos constantes do SINAPI e do SICRO. Somente em
+          condições especiais, devidamente justificadas em relatório técnico circunstanciado, elaborado por
+          profissional habilitado e aprovado pelo órgão gestor dos recursos ou seu mandatário, poderão os
+          respectivos custos unitários exceder limite fixado nos arts. 4° e 5°, sem prejuízo da avaliação dos
+          órgãos de controle interno e externo.
+
+          Art. 8° - Deverá constar do projeto básico a que se refere o art. 6°, inciso IX, da Lei no 8.666, de 21
+          de junho de 1993, inclusive de suas eventuais alterações, a anotação de responsabilidade técnica e
+          declaração expressa do autor das planilhas orçamentárias, quanto à compatibilidade dos quantitativos e
+          dos custos constantes de referidas planilhas com os quantitativos do projeto de engenharia e os custos
+          da AGETOP ou SINAPI, nos termos deste artigo.
+
+          Art. 9° - A diferença percentual entre o valor global do contrato e o obtido a partir dos custos unitários
+          da tabela da AGETOP, do SINAPI ou do SICRO não poderá ser reduzida, em favor do contratado, em
+          decorrência de aditamentos que modifiquem a planilha orçamentária.
+
+          Art. 10 - O preço de referência das obras e serviços será aquele resultante da composição do custo
+          unitário direto da tabela da AGETOP, do SINAPI ou do SICRO, acrescido do percentual de
+          Benefícios e Despesas Indiretas – BDI incidente, que deve estar demonstrado analiticamente na
+          proposta do contratado.
+
+          Art. 11 - Nos procedimentos licitatórios que contemplem obras de reforma e/ou ampliação deverá ser
+          parte integrante do projeto executivo, além do necessário memorial descritivo, um relatório fotográfico
+          da situação atual do prédio ou obra pública objeto da contratação, devidamente datado e firmado pelos
+          responsáveis pela sua elaboração.
+
+          Art. 12 - O projeto básico e/ou executivo, com todas as suas partes, desenhos, especificações e outros
+          complementos que integrem o edital deverão estar devidamente datados e firmados pelos responsáveis
+          pela sua elaboração.
+
+          Art. 13 - Deverá constar nos autos, dele fazendo parte integrante, mídia eletrônica (cd –rom, pen drive
+          e ou SD Card) com planilha orçamentária, projetos e respectivas composições de custos unitários
+          (Microsoft Excel em formato. xls e dwg, respectivamente) quando for o caso.
+
+                                                      CAPÍTULO II
+
+          DOS TERMOS ADITIVOS DE ACRÉSCIMO, READEQUAÇÃO OU SUPRESSÃO DE
+          SERVIÇOS:
+
+                                                       Página 5 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                       Edição Nº 6439, de 01 de novembro de 2016.                   Página 7 de 119
+
+          Art. 14 - Os autos relativos aos Termos Aditivos de acréscimo, readequação com ou sem reflexo
+          financeiro e de supressão de serviços deverão ser encaminhados a essa Controladoria devidamente
+          instruídos com os seguintes elementos:
+
+          a) Autorização da autoridade competente para celebrar o termo aditivo ao contrato;
+
+          b) Justificativa técnica demonstrando a necessidade do aditivo, com identificação do responsável,
+             designado pela Administração;
+
+          c) Cópia do instrumento de contrato e seu orçamento original (contratual);
+
+          d) Cronograma Físico-Financeiro (contratual);
+
+          e) Novo cronograma físico-financeiro contemplando as modificações introduzidas no objeto da
+             contratação (contrato + aditivo);
+
+             Cronograma Físico-Financeiro contendo todas as etapas da obra ou serviço, prazo de execução e
+             respectivo desembolso por serviços x espaço de tempo e suas respectivas totalizações em diagrama
+             de Gantt ou similar, conforme anexo I.
+
+          f) Cópia de todos os Termos Aditivos celebrados anteriormente, com a respectivas planilhas
+             orçamentárias, mesmo para as supressões e acréscimo que no total não alteram o valor contratual;
+
+          g) Medição referente ao total de serviços executados na obra (última medição), devidamente atestada
+             pelos Responsáveis (Fiscalização e Execução) com as respectivas identificações: nome, número de
+             registro junto ao CREA/CAU;
+
+          h) Cópia dos projetos iniciais da obra (contratual);
+
+          i) Novo Projeto (contrato + aditivo), separando, por meio de legenda, os serviços originais e os do
+             objeto do aditivo, de forma a deixar claro a identificação do acréscimo ou da redução do valor do
+             contrato;
+
+          j) Memorial descritivo e especificações técnicas dos serviços acrescidos;
+
+          k) Memória de cálculo, detalhada, caso seja necessário ilustrativa dos quantitativos dos serviços
+             acrescidos;
+
+          l) Nova planilha orçamentaria discriminando em colunas separadas, os quantitativos, valores parciais
+             e totais, relativos aos serviços originalmente contratados, aos reduzidos ou suprimidos, aos
+             acrescidos e ao resultado final do contrato aditado e respectivo saldo contratual (poderá utilizar
+             cores diferenciadas para os diferentes itens e sua respectiva legenda);
+
+             Deverá constar nos autos mídia eletrônica (cd–rom, pen drive e ou SD Card) com planilha
+             orçamentária e composições de custos unitários (Microsoft Excel em formato. xls).
+
+          m) Anotação de Responsabilidade Técnica – ART e ou RRT pelo projeto readequado junto ao órgão
+             competente - CREA-GO/CAU;
+
+                                                      Página 6 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                      Edição Nº 6439, de 01 de novembro de 2016.                    Página 8 de 119
+
+          n) Anotação de Responsabilidade Técnica – ART e ou RRT pela elaboração do Orçamento
+             readequado;
+
+          o) Termo Aditivo discriminando detalhadamente o objeto, pareceres técnicos e jurídicos e demais
+             documentos necessários à sua formalização;
+
+          p) N.M.O.F – Nota de Movimentação Orçamentária e Financeira juntamente com a Liberação da
+             Despesa pela CCDO – Comissão de Controle de Despesa e Orçamento.
+
+          § 1º - Nos termos aditivos que importem na modificação do valor contratual em decorrência de
+          acréscimo ou diminuição quantitativa de seu objeto, a planilha orçamentária deverá ser elaborada
+          mantendo-se as condições iniciais da proposta, conforme disposto no art. 7° da presente Instrução
+          Normativa - IN.
+
+          Art. 15 - Nos termos aditivos de acréscimos de serviços, as planilhas orçamentárias serão elaboradas
+          com preços da data base da proposta, salvo para serviços não contemplados no orçamento básico
+          levado à licitação.
+
+                                                    CAPÍTULO III
+
+          DOS TERMOS ADITIVOS DE REEQUILÍBRIO ECONÔMICO FINANCEIRO DO
+          CONTRATO:
+
+          Art. 16 - Os autos dos termos aditivos com vistas ao reequilíbrio econômico financeiro dos contratos
+          de obras e serviços de engenharia deverão ser instruídos com os seguintes elementos:
+
+          a) Requerimento do contratado ou da Administração para celebração do termo aditivo;
+
+          b) Cópia do instrumento de contrato e de todos os termos aditivos anteriores;
+
+          c) Memória de cálculo detalhada, referente ao realinhamento dos preços unitários, de forma a
+             demonstrar o desequilíbrio econômico-financeiro do contrato;
+
+          d) Planilha orçamentária correspondente, refletindo os cálculos efetuados para cada preço unitário do
+             saldo contratual considerado;
+
+             Deverá constar nos autos mídia eletrônica (cd - rom ou pen drive) com planilha orçamentária e
+             composições de custos unitários (Microsoft Excel em formato. xls).
+
+          e) Documentos comprobatórios da evolução dos preços no mercado, relativo ao período entre a
+             validade da proposta e a ocorrência do desequilíbrio econômico-financeiro;
+
+          f) Demonstração do saldo contratual existente no momento da ocorrência do desequilíbrio
+             econômico-financeiro (contrato – medições);
+
+          g) Instrumento do termo aditivo em questão, discriminando detalhadamente o seu objeto, o período de
+             tempo considerado, o valor do realinhamento e o novo valor contratual.
+
+                                                     Página 7 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                      Edição Nº 6439, de 01 de novembro de 2016.                     Página 9 de 119
+
+          h) Liberação da despesa pela CCDO – Comissão de Controle de Despesa e Orçamento.
+
+          § 1º - As planilhas oficiais (AGETOP, SINAPI, SICRO) poderão ser utilizadas a fim de obter com
+          mais facilidade os valores relativos à evolução dos preços unitários no mercado e nesse caso, os preços
+          unitários realinhados serão obtidos segundo a fórmula adotada pelo Tribunal de Contas do Municípios
+          do Estado de Goiás – TCM/GO:
+
+                  PUR = PUC x (1 + Var%)m/M        onde:   PUR = Preço Unitário Realimento;
+                                   100                     PUC = Preço Unitário Contratado;
+                                                           Var% = Var% dos preços das planilhas oficiais;
+                                                           m = nº meses da circunstancia contratual;
+                                                           M = nº meses entre datas-base das planilhas.
+
+          § 2º - No cálculo do reequilíbrio econômico-financeiro do contrato será avaliada a relevância da
+          expectativa inflacionária setorial, existente por ocasião da proposta, com vistas ao seu expurgo do
+          cálculo, de modo a manter as condições econômicas originalmente pactuadas.
+
+          § 3º - Documentos que poderão constar nos autos em Mídia eletrônica (digitalizados):
+
+                  1. Cópia do instrumento de contrato e seu orçamento original (contratual);
+
+                  2. Cópia de todos os Termos Aditivos celebrados anteriormente, com as respectivas planilhas
+                     orçamentárias, mesmo para as supressões e acréscimo que no total não alteram o valor
+                     contratual;
+
+                  3. Documentos relativos à regularidade fiscal do contrato: prova de regularidade para com a
+                     Fazenda Federal, Estadual e Municipal do domicilio ou sede solicitante; prova de
+                     regularidade para com a Fazenda Pública do Município de Goiânia;
+
+                  4. Cópia do ato que designou o representante da administração pública para acompanhar a
+                     execução do contrato (fiscal da obra ou serviço).
+
+                                                      CAPÍTULO IV
+
+                                       DOS TERMOS ADITIVOS DE PRAZO:
+
+          Art. 17 - Os termos aditivos que versem sobre prorrogação de prazo deverão ser instruídos com:
+
+          a) Requerimento do contratado ou da Administração para celebração do termo aditivo;
+
+          b) Cópia do instrumento de contrato e de todos os termos aditivos anteriores;
+
+          c) Justificativas Técnica da prorrogação de prazo, definindo se a responsabilidade pelo atraso na
+             execução contratual é do CONTRATANTE ou da CONTRATADA, e ainda, se haverá ou não ônus
+             para a CONTRATANTE devidamente atestado pelo profissional responsável pela fiscalização do
+             Contrato e ou pelo Gestor da pasta;
+                                                       Página 8 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                       Edição Nº 6439, de 01 de novembro de 2016.                  Página 10 de 119
+
+          d) Quadro demonstrativo da evolução físico-financeiro do contrato;
+
+          e) Cronograma de desembolso máximo por período, contemplando a prorrogação havida (contrato
+             original + aditivo), em conformidade com a disponibilidade de recursos financeiros/orçamentários.
+
+          § 1º – O termo aditivo deve ser firmado durante a vigência do prazo contratual.
+
+                                                     CAPÍTULO V
+
+                                       DOS TERMOS DE APOSTILAMENTO:
+
+          Art. 18 - Os termos de Apostilamento, reajustes aos contratos, de obras e serviços de engenharia
+          deverão ser instruídos com os seguintes elementos:
+
+          a) Requerimento do contratado ou da Administração para Apostilamento do reajuste;
+
+          b) Cópia do instrumento de contrato e de todos os termos aditivos anteriores;
+
+          c) Cópia da planilha orçamentária contratual;
+
+          d) Cópia da última medição de serviços (referente ao período do Apostilamento solicitado);
+
+          e) Quadro demonstrativo da evolução físico-financeiro do contrato, apurando-se o valor do saldo
+             contratual;
+
+          f) Memória de cálculo do reajuste, explicitando-se os índices utilizados em conformidade com o
+             previsto em contrato.
+
+          § 1º - Para os Termos de Apostilamento, deverão ser apresentados no processo proposta original
+          datada, saldo contratual ao final de 12 meses e o índice de reajuste adotado.
+
+          § 2º - O cálculo do Apostilamento, no caso de obras e serviços de engenharia, deverá ter como
+          referência os preços unitários da planilha orçamentária e o saldo contratual contemplado no período do
+          Apostilamento (após 12 meses), devendo ser apresentado conforme modelo constante no Anexo II.
+
+          Deverá constar nos autos mídia eletrônica (cd – rom, pen drive e ou SD Card) com planilha
+          orçamentária e composições de custos unitários (Microsoft Excel em formato. xls).
+
+          Parágrafo único ao Capitulo I; II; III; IV e V: Documentos que poderão constar nos autos em
+          Mídia eletrônica (digitalizados):
+
+          1. Cópia do instrumento de contrato e seu orçamento original (contratual);
+
+          2. Cópia de todos os Termos Aditivos celebrados anteriormente, com a respectivas planilhas
+             orçamentárias, mesmo para as supressões e acréscimo que no total não alteram o valor contratual;
+
+                                                     Página 9 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                      Edição Nº 6439, de 01 de novembro de 2016.                      Página 11 de 119
+
+          3. Documentos relativos à regularidade fiscal do contrato: prova de regularidade para com a Fazenda
+             Federal, Estadual e Municipal do domicilio ou sede solicitante; prova de regularidade para com a
+             Fazenda Pública do Município de Goiânia;
+
+          4. Cópia do ato que designou o representante da administração pública para acompanhar a execução
+             do contrato (fiscal da obra ou serviço).
+
+                                                     CAPÍTULO VI
+
+                                          DAS MEDIÇÕES DE SERVIÇOS:
+
+          Art. 19 - As medições das obras e serviços de engenharia deverão ser encaminhadas à Controladoria
+          para certificação instruídas com os seguintes elementos:
+
+          a) Requerimento do contratado ou da Administração para elaboração da medição;
+
+          b) Cópia do instrumento de contrato e de todos os termos aditivos anteriores;
+
+          c) Planilha contratual original e ou planilhas decorrentes de eventuais termos aditivos (acréscimo e ou
+             supressão de serviços);
+
+          d) Cópia da Ordem de Serviço/Fornecimento;
+
+          e) Boletim de Medição, devidamente atestado pelos responsáveis pela sua elaboração (Fiscalização e
+             Execução que deverão estar identificados com: nome e Nº de registro junto ao CREA/CAU).
+             Devendo ser apresentado conforme modelo constante no Anexo III.
+
+               Constar nos autos mídia eletrônica (cd - rom ou pen drive) do Boletim de Medições (Microsoft
+               Excel em formato. xls).
+
+          f) Cronograma Físico – Financeiro contratual e o reprogramado em conformidade com andamento da
+             obra, devidamente atestado pelo profissional responsável pela Fiscalização do Contrato;
+
+          g) Memória de Cálculo;
+
+          h) Relatório Fotográfico com respectivas coordenadas (imagens georreferenciadas);
+
+          i) Notas de Serviço e laudos de sondagem (quando for o caso);
+
+          j) Plantas, desenhos e ou croquis, com a identificação dos serviços executados, objeto da medição;
+
+          k) Cópia do Diário de           Obra,   devidamente     firmado   pelos   profissionais    responsáveis
+             (fiscalização/Execução);
+
+          l)   Quadro Demonstrativo das Medições, com base na medição dos serviços executados e levando em
+               conta todos os pagamentos efetuados.
+
+                                                     Página 10 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                      Edição Nº 6439, de 01 de novembro de 2016.                  Página 12 de 119
+
+               O Quadro deverá conter todas as informações referentes ao Contrato: Objeto, Nº Contrato,
+               Termos Aditivos, data de Início e Termino da obra e estar devidamente atestado pelo profissional
+               responsável pela Fiscalização da execução dos serviços, conforme Anexo IV.
+
+          m) Cópia da matrícula CEI – Cadastro Específico Individual relativo à obra ou serviço de engenharia
+             junto ao INSS;
+
+          n) Cópia do ato que designou o representante da administração pública para acompanhar a execução
+             do contrato (fiscal da obra ou serviço);
+
+          o) Cópia (s) da (s) ART / RRT (s) pela FISCALIZAÇÃO/EXECUÇÃO da obra ou serviço de
+             engenharia;
+
+               Nos autos da primeira medição deverá constar a (s) respectiva (s) ART / RRT (s) pelas obras ou
+               serviços contratados;
+
+          p) Declaração Contábil afirmando que a empresa está em situação regular e que os serviços
+             referentes à fatura apresentada estão contabilizados;
+
+          q) Cópia do GFIP – Guia de Recolhimento do FGTS e Informações à Previdência Social;
+
+          r) Cópia da GPS – Guia da Previdência Social com o número da CEI da obra, devidamente recolhida
+             e respectiva folha de pagamento;
+
+          s) Documentação relativa à regularidade fiscal do contratado, consistente em: prova de regularidade
+             para com a Fazenda Federal, Estadual e Municipal do domicílio ou sede do licitante; prova de
+             regularidade para com a Fazenda Pública do Município de Goiânia; prova de regularidade relativa
+             à Seguridade Social e ao Fundo de Garantia por Tempo de Serviço (FGTS), demonstrando
+             situação regular no cumprimento dos encargos sociais instituídos por lei, inclusive GFIP e GRPS
+             relativas à medição anterior, quando for o caso;
+
+          t)   DOCUMENTO FISCAL - Fatura de Serviços devidamente atestada pelo representante da
+               administração pública designado para FISCALIZAR a execução do contrato (verso);
+
+               Obs.: Deverá conter a seguinte informação: “Atestamos que os serviços foram executados”.
+
+          u) N.M.O.F. – Nota de Movimentação Financeira e Orçamentária de anulação;
+
+          v) Liberação da despesa pela CCDO – Comissão de Controle de Despesa e Orçamento.
+
+          w) TERMO DE LIQUIDAÇÃO DA DESPESA;
+
+          x) Os autos da última medição de serviços, deverá ser instruído com o termo de recebimento
+             provisório (ou definitivo) das obras ou serviços objeto da contratação.
+
+          § 1º - Recomendamos que a ordem dos documentos enumerados anteriormente seja seguida na
+          instrução dos autos.
+
+          § 2º - Sem prejuízo dos documentos enumerados nesse artigo poderão ser solicitados outros que, a
+          juízo dos setores especializados dessa Controladoria, sejam considerados indispensáveis à
+          complementação do exame da despesa.
+                                                Página 11 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                     Edição Nº 6439, de 01 de novembro de 2016.                   Página 13 de 119
+
+          § 3º - Documentos que poderão constar nos autos em Mídia eletrônica (digitalizados):
+
+          1. Cópia do instrumento de contrato;
+
+          2. Cópia de todos os Termos Aditivos celebrados anteriormente;
+
+          3. Documentos relativos à regularidade fiscal do contrato: prova de regularidade para com a Fazenda
+             Federal, Estadual e Municipal do domicilio ou sede solicitante; prova de regularidade para com a
+             Fazenda Pública do Município de Goiânia;
+
+          4. Cópia da Planilha Contratual em Mídia Eletrônica - Pdf;
+
+          5. Cópia do ato que designou o representante da Administração Pública para acompanhar a execução
+             do contrato (fiscal da obra ou serviço).
+
+          Art. 20 - Esta Instrução Normativa entra em vigor na data de sua publicação, fixado o prazo de trinta
+          (30) dias para os entes da administração direta e indireta do município se adequarem ao seu
+          cumprimento.
+
+               Gabinete do Controlador Geral do Município de Goiânia, aos 28 dias do mês de outubro de 2016.
+
+                                           RAPHAEL PINHEIRO SALES
+                                           Controlador Geral do Município
+                                               OAB – GO nº. 25.390
+
+                                                    Página 12 de 12
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política - Assinado Digitalmente: www.goiania.go.gov.br
+             DOM Eletrônico                                                                                                                                                                Edição Nº 6439, de 01 de novembro de 2016.                                                                                                                                                                                                                                    Página 14 de 119
+
+                                                                                                             ANEXO I - CRONOGRAMA EM BARRAS HORIZONTAIS (DIAGRAMA DE GANTT)
+
+                                                                                                                                                                                                                                                 OBRA
+
+                                                                                                                                                                                                                               CRONOGRAMA FÍSICO‐FINANCEIRO
+                                                                                               1º SEMESTRE                                                                                                2º SEMESTRE                                                                                                   3º SEMESTRE                                                                                                          4º SEMESTRE
+                   PERÍODO
+                                                   1º MÊS            2º MÊS            3º MÊS            4º MÊS            5º MÊS            6º MÊS            7º MÊS            8º MÊS             9º MÊS           10º MÊS           11º MÊS           12º MÊS           13º MÊS           14º MÊS            15º MÊS             16º MÊS             17º MÊS            18º MÊS           19º MÊS            20º MÊS             21º MÊS             22º MÊS            23º MÊS            24º MÊS
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               CUSTO POR ATIVIDADE
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      (R$)
+               DIAS ACUMULADOS
+                                                      30                60                90                120               150               180               210               211               212               213               214               215               30                60                 90                  120                 150                180               210                211                 212                 213                214                215
+                           ATIVIDADES
+                                                 R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95   R$ 1.197.334,95    R$ 1.197.334,95     R$ 1.197.334,95     R$ 1.197.334,95    R$ 1.197.334,95   R$ 1.197.334,95    R$ 1.197.334,95     R$ 1.197.334,95     R$ 1.197.334,95    R$ 1.197.334,95    R$ 1.197.334,95
+                     ADMINISTRAÇÃO LOCAL                                                                                                                                                                                                                                                                                                                                                                                                                                                                       R$       28.736.038,70
+
+                                                 R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30     R$ 866.267,30      R$ 866.267,30       R$ 866.267,30       R$ 866.267,30      R$ 866.267,30     R$ 866.267,30      R$ 866.267,30       R$ 866.267,30       R$ 866.267,30      R$ 866.267,30      R$ 866.267,30
+                     SERVIÇOS PRELIMINARES                                                                                                                                                                                                                                                                                                                                                                                                                                                                     R$       20.790.415,26
+
+                                                 R$ 2.915.393,70   R$ 2.915.393,70   R$ 2.915.393,70   R$ 2.915.393,70   R$ 2.915.393,70   R$ 2.915.393,70   R$ 89.879,49      R$ 89.879,49       R$ 89.879,49      R$ 89.879,49      R$ 89.879,49      R$ 89.879,49      R$ 89.879,49      R$ 89.879,49      R$ 89.879,49        R$ 89.879,49        R$ 89.879,49        R$ 89.879,49      R$ 89.879,49      R$ 89.879,49        R$ 89.879,49        R$ 89.879,49        R$ 89.879,49      R$ 89.879,49
+                        SERVIÇOS INICIAIS                                                                                                                                                                                                                                                                                                                                                                                                                                                                      R$       19.110.192,94
+
+                                                 R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64   R$ 1.151.322,64    R$ 1.151.322,64     R$ 1.151.322,64     R$ 1.151.322,64    R$ 1.151.322,64
+                        TERRAPLENAGEM                                                                                                                                                                                                                                                                                                                                                                                                                                                                          R$       20.723.807,56
+
+                                                                                     R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01   R$ 3.045.058,01    R$ 3.045.058,01     R$ 3.045.058,01     R$ 3.045.058,01    R$ 3.045.058,01   R$ 3.045.058,01    R$ 3.045.058,01
+                           FUNDAÇÕES                                                                                                                                                                                                                                                                                                                                                                                                                                                                           R$       54.811.044,15
+
+                                                                   R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56     R$ 489.749,56      R$ 489.749,56       R$ 489.749,56       R$ 489.749,56      R$ 489.749,56     R$ 489.749,56
+                           ESTRUTURA                                                                                                                                                                                                                                                                                                                                                                                                                                                                           R$        8.815.492,12
+
+                                                                                                                                                             R$ 432.384,16     R$ 432.384,16     R$ 432.384,16     R$ 432.384,16     R$ 432.384,16     R$ 432.384,16     R$ 432.384,16     R$ 432.384,16      R$ 432.384,16       R$ 432.384,16       R$ 432.384,16      R$ 432.384,16     R$ 432.384,16      R$ 432.384,16       R$ 432.384,16       R$ 432.384,16      R$ 432.384,16      R$ 432.384,16
+                       IMPERMEABILIZAÇÃO                                                                                                                                                                                                                                                                                                                                                                                                                                                                       R$        7.782.914,94
+
+                                                                                                                                                                                                                                                                         R$ 260.098,81     R$ 260.098,81      R$ 260.098,81       R$ 260.098,81       R$ 260.098,81      R$ 260.098,81     R$ 260.098,81      R$ 260.098,81       R$ 260.098,81       R$ 260.098,81      R$ 260.098,81      R$ 260.098,81
+    F
+                     INSTALAÇÕES ELÉTRICAS                                                                                                                                                                                                                                                                                                                                                                                                                                                                     R$        3.121.185,69
+    Í
+    S                                                              R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89   R$ 1.072.405,89    R$ 1.072.405,89     R$ 1.072.405,89     R$ 1.072.405,89    R$ 1.072.405,89   R$ 1.072.405,89
+    I             INSTALAÇÕES HIDROSSANITÁRIAS                                                                                                                                                                                                                                                                                                                                                                                                                                                                 R$       19.303.306,06
+    C
+    O                                                                                                                    R$ 604.738,94     R$ 604.738,94     R$ 604.738,94     R$ 604.738,94      R$ 604.738,94     R$ 604.738,94     R$ 604.738,94     R$ 604.738,94     R$ 604.738,94     R$ 604.738,94     R$ 604.738,94       R$ 604.738,94       R$ 604.738,94       R$ 604.738,94     R$ 604.738,94     R$ 604.738,94       R$ 604.738,94       R$ 604.738,94       R$ 604.738,94     R$ 604.738,94
+                     ALVENARIAS E DIVISÓRIAS                                                                                                                                                                                                                                                                                                                                                                                                                                                                   R$       12.094.778,70
+
+                                                                                                                         R$ 688.255,93     R$ 688.255,93     R$ 688.255,93     R$ 688.255,93     R$ 688.255,93     R$ 688.255,93     R$ 688.255,93     R$ 688.255,93     R$ 688.255,93     R$ 688.255,93      R$ 688.255,93       R$ 688.255,93       R$ 688.255,93      R$ 688.255,93     R$ 688.255,93      R$ 688.255,93       R$ 688.255,93       R$ 688.255,93
+                         PAVIMENTAÇÃO                                                                                                                                                                                                                                                                                                                                                                                                                                                                          R$       12.388.606,80
+
+                                                                   R$ 338.076,16     R$ 338.076,16     R$ 338.076,16     R$ 338.076,16     R$ 338.076,16     R$ 338.076,16
+                     ESQUADRIAS METÁLICAS                                                                                                                                                                                                                                                                                                                                                                                                                                                                      R$        2.028.456,96
+
+                                                                   R$ 1.313.773,83   R$ 1.313.773,83   R$ 1.313.773,83   R$ 1.313.773,83   R$ 1.313.773,83   R$ 1.313.773,83
+                     ESQUADRIAS DE MADEIRA                                                                                                                                                                                                                                                                                                                                                                                                                                                                     R$        7.882.643,00
+
+                                                                                                                         R$ 1.388.352,43   R$ 1.388.352,43   R$ 1.388.352,43   R$ 1.388.352,43   R$ 1.388.352,43   R$ 1.388.352,43
+                             VIDROS                                                                                                                                                                                                                                                                                                                                                                                                                                                                            R$        8.330.114,55
+
+                                                                                                                                                                                                                                                                          R$ 794.002,36     R$ 794.002,36     R$ 794.002,36       R$ 794.002,36       R$ 794.002,36       R$ 794.002,36
+                           FERRAGENS                                                                                                                                                                                                                                                                                                                                                                                                                                                                           R$        4.764.014,15
+
+                                                                                                                                                                                                                                                                                                                                                      R$ 903.497,82       R$ 903.497,82     R$ 903.497,82     R$ 903.497,82       R$ 903.497,82       R$ 903.497,82
+                             PINTURA                                                                                                                                                                                                                                                                                                                                                                                                                                                                           R$        5.420.986,92
+
+                                                                                                                                                                                                                                                                                                                                                      R$ 963.834,69       R$ 963.834,69     R$ 963.834,69     R$ 963.834,69       R$ 963.834,69       R$ 963.834,69
+                            DIVERSOS                                                                                                                                                                                                                                                                                                                                                                                                                                                                           R$        5.783.008,13
+
+                           Parcial (R$)          6.130.318,59      9.344.324,04      12.389.382,05     12.389.382,05     15.070.729,34     15.070.729,34     12.677.599,29     11.025.749,30     11.025.749,30     11.025.749,30      9.637.396,87      9.637.396,87     10.691.498,04     10.691.498,04      10.691.498,04       10.691.498,04       12.558.830,54      12.558.830,54     10.613.505,54      9.051.350,09        6.006.292,08        6.006.292,08        3.450.703,64      3.450.703,64
+                       Percentual Parcial %)         2,53%             3,86%             5,12%             5,12%             6,23%             6,23%             5,24%             4,56%             4,56%             4,56%             3,98%             3,98%             4,42%             4,42%              4,42%               4,42%               5,19%              5,19%             4,39%              3,74%               2,48%               2,48%              1,43%              1,43%
+FINANCEIRO
+                         Acumulado (R$)          6.130.318,59      15.474.642,63     27.864.024,68     40.253.406,72     55.324.136,06     70.394.865,40     83.072.464,69     94.098.213,99     105.123.963,28    116.149.712,58    125.787.109,45    135.424.506,32    146.116.004,36    156.807.502,39    R$ 167.499.000,43   R$ 178.190.498,47   R$ 190.749.329,01   203.308.159,55    213.921.665,10    R$ 222.973.015,19   R$ 228.979.307,27   R$ 234.985.599,35   238.436.302,99    R$ 241.887.006,63
+                    Percentual Acumulado (%)         2,53%             6,40%            11,52%            16,64%            22,87%            29,10%            34,34%            38,90%            43,46%            48,02%            52,00%            55,99%            60,41%            64,83%             69,25%              73,67%              78,86%             84,05%            88,44%             92,18%              94,66%              97,15%             98,57%            100,00%
+
+             Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política -                                                                                                                                                                                                                                                                                            Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                                                            Edição Nº 6439, de 01 de novembro de 2016.                                                                                   Página 15 de 119
+
+         LOGO DA EMPRESA (opcional)                                   NOME DA EMPRESA
+         MEDIÇÃO DE SERVIÇOS                                          Endereço da empresa
+                                                                      Cidade da Empresa / CEP da empresa                  ANEXO II
+        OBRA:                                                         CNPJ da Empresa
+                                                                      Telefone da empresa
+        LOCAL: Endereço da empresa                                    E-mail da empresa      TERMO DE APOSTILAMENTO Nº
+        PRAZO DE EXECUÇÃO DOS SERVIÇOS:                                                      PERÍODO A SER APLICADO O APOSTILAMENTO
+        DATA 1ª ORDEM DE SERVIÇO:                                                            CONTRATADO: NOME DA EMPRESA
+
+         ITEM                                                                 DT                       QUANTIDADES                                   VALOR Io                                REAJUSTE
+                                                                                     PREÇO
+                                                                             (Km)
+                                DESCRIÇÃO DOS SERVIÇOS                 UN.          UNITÁRIO           ACUMULADAS    SALDO EM                        ACUMULADAS      SALDO EM    PREÇO UNITÁRIO      SALDO EM xx/xx/xx
+                                                                                             PREVISTAS                                   PREVISTAS
+                                                                                       R$               ATÉ xx/xx/xx  xx/xx/xx                        ATÉ xx/xx/xx    xx/xx/xx    REAJUSTADO           REAJUSTADO
+
+                                                                                       A          B             D            E = C+D      F = AxB       H = AxD       I = AxE    H (Ax(1+I. Reaj))        I = DxH
+          1.0   ITENS DA PLANILHA ORÇAMENTÁRIA
+          1.1   Sub-itens da planilha orçamentária
+          1.2
+          1.3
+          1.4
+          1.5
+
+          2.0
+          2.1
+          2.2
+          2.3
+          2.4
+          2.5
+
+          3.0
+          3.1
+          3.2
+          3.3
+          3.4
+          3.5
+
+                                      TOTAL COM BDI                                                                                        0,00          0,00          0,00
+
+                                       TOTAL GERAL                                                                                         0,00          0,00         #REF!
+
+                                   TOTAL GERAL COM BDI                                                                                     0,00          0,00         #REF!
+
+        DATA DA ELABORAÇÃO DA MEDIÇÃO
+
+        Goiânia, 00 de mês da medição de ano da medição
+
+                                                                                                          DATA DE APROVAÇÃO DA FISCALIZAÇÃO
+                Contratada:                                                                               Fiscalização:
+
+                _____________________________________________________________________________________          _____________________________________________________________________________________
+
+                                             EMPRESA CONTRATADA                                                                             UNIDADE DA ADMINISTRAÇÃO
+                                     RESPONSÁVEL PELA OBRA (CONTRATADA)                                                              RESPONSÁVEL PELA OBRA (ADMINISTRAÇÃO)
+                         CARGO DO PROFISSIONAL (SUPERVISOR, PROF. DE OBRA ETC) - OPCIONAL                                 CARGO DO PROFISSIONAL (SUPERVISOR, PROF. DE OBRA ETC) - OPCIONAL
+
+                                                                                               Página 1 de 1
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política -                                                                                        Assinado Digitalmente: www.goiania.go.gov.br
+DOM Eletrônico                                                                                                                              Edição Nº 6439, de 01 de novembro de 2016.                                                                                                                                         Página 16 de 119
+        LOGO DA EMPRESA (opcional)                                                                           NOME DA EMPRESA
+        MEDIÇÃO DE SERVIÇOS                                                                                  Endereço da empresa
+                                                                                                             Cidade da Empresa / CEP da empresa                                             ANEXO III
+        OBRA:                                                                                                CNPJ da Empresa
+                                                                                                             Telefone da empresa
+        LOCAL: Endereço da empresa                                                                           E-mail da empresa                  MÊS DE REFERÊNCIA: período da medição                                        CONTRATO NÚMERO:
+        PRAZO DE EXECUÇÃO DOS SERVIÇOS:                                                                                                         NÚMERO DA MEDIÇÃO: 00                                                        DATA DA ASSINATURA:
+        DATA 1ª ORDEM DE SERVIÇO:                                                                                                               CONTRATADO: NOME DA EMPRESA                                                  DATA DA PROPOSTA:
+                                                                                                                                                                                                                             PROCESSO: Número do processo
+
+                                                                                                                                                                                                                                                                                                                               Planilha de Medição
+
+           ITEM                                                                                                                      PREÇO                              QUANTIDADES                                                          VALOR Io                                                  REAJUSTE
+                                                                                                                                                                                                                                                                                                                                      %
+                                                      DESCRIÇÃO DOS SERVIÇOS                                    UN.     DT (Km)     UNITÁRIO
+                                                                                                                                                                  ACUM.                                                                                                                PREÇO UNITÁRIO                               MEDIDO
+                                                                                                                                       R$            PREVISTAS                  NO MÊS       ACUM. ATUAL      PREVISTAS      ACUM. ANTERIOR             NO MÊS     ACUM. ATUAL                              VALOR REAJUSTADO
+                                                                                                                                                                 ANTERIOR                                                                                                                REAJUSTADO
+
+                                                                                                                                        A               B           C               D           E = C+D         F = AxB            G = AxC              H = AxD        I = AxE          H (Ax(1+I. Reaj))         I = DxH            J = E/B
+
+             1.0
+                      ITENS DA PLANILHA ORÇAMENTÁRIA
+
+             1.1
+                      Sub-itens da planilha orçamentária
+
+             1.2
+
+             1.3
+
+             1.4
+
+             1.5
+
+             2.0
+
+             2.1
+
+             2.2
+
+             2.3
+
+             2.4
+
+             2.5
+
+             3.0
+
+             3.1
+
+             3.2
+
+             3.3
+
+             3.4
+
+             3.5
+
+                                                             TOTAL COM BDI                                                                                                                                        0,00               0,00                0,00            0,00
+
+                                                              TOTAL GERAL                                                                                                                                         0,00               0,00                0,00            0,00
+
+                                                           TOTAL GERAL COM BDI
+                                                                                                                                                                                                                  0,00               0,00                0,00            0,00
+
+                                                                                                                                        A               B           C               D           E = C+D         F = AxB            G = AxC              H = AxD        I = AxE          H (Ax(1+I. Reaj))         I = DxH            J = E/B
+        DATA DA ELABORAÇÃO DA MEDIÇÃO
+
+        Goiânia, 00 de mês de medição de ano de medição.
+
+                                                                                                                                                                             DATA DE APROVAÇÃO DA FISCALIZAÇÃO
+        Contratada:                                                                                                                                                          Fiscalização:
+
+                                                             _____________________________________________________________________________________                                                         _____________________________________________________________________________________
+
+                                                                                           EMPRESA CONTRATADA                                                                                                                         UNIDADE DA ADMINISTRAÇÃO
+                                                                                  RESPONSÁVEL PELA OBRA (CONTRATADA)                                                                                                          RESPONSÁVEL PELA OBRA (ADMINISTRAÇÃO)
+                                                                  CARGO DO PROFISSIONAL (SUPERVISOR, PROF. DE OBRA ETC) - OPCIONAL                                                                              CARGO DO PROFISSIONAL (SUPERVISOR, PROF. DE OBRA ETC) - OPCIONAL
+
+                                                                                                                                                                            Página 1 de 1
+
+Prefeitura de Goiânia/ Sup. da Casa Civil e Articulação Política -                                                                                                                                                                                                Assinado Digitalmente: www.goiania.go.gov.br

@@ -1,0 +1,2554 @@
+Fonte: 20_Legislação/RELATÓRIO_GESTÃO_GERAOP_CGM_2024 (1).pdf
+
+LEVANTAMENTO DOS
+    EQUÍVOCOS
+ RECORRENTES DO
+   QUADRIÊNIO
+   2021 - 2024
+    CONTROLADORIA GERAL DO MUNICÍPIO
+
+LEVANTAMENTO DOS
+    EQUÍVOCOS
+ RECORRENTES DO
+   QUADRIÊNIO
+   2021 – 2024
+
+             GOIÂNIA-GO
+
+                 2024
+                             CONTROLADORIA GERAL DO MUNICÍPIO
+
+CONTROLADOR
+BRUNO RABELO MÜLLER SALOMÃO
+
+SECRETÁRIO EXECUTIVO
+ÁLEN RODRIGUES DE OLIVEIRA
+
+DIRETOR DE CONTROLE DA GESTÃO – DIRCON
+RODRIGO RESENDE DE MELLO
+
+GERÊNCIA DE ANÁLISE DE OBRAS PÚBLICAS
+KARINA PEREIRA DA CUNHA ALVES
+
+ELABORAÇÃO
+ANRRIETE PEIXOTO DE ALBUQUERQUE E CALDAS
+
+HENRIQUE RIBEIRO TORQUATRO
+
+KARINA PEREIRA DA CUNHA ALVES
+
+MÁRCIA EUZÉBIO DE MORAIS
+
+COLABORAÇÃO
+ALEXANDRE VIEIRA MOURA
+
+CARLOS FERNANDES
+
+DANIELA DE FREITAS TOCANTINS DE ALBUQUERQUE
+
+DANILO GONÇALVES BATISTA
+
+FLÁVIA NIHARA TOGO CAMPOS
+
+NEYTON GUIMARÃES ROSA
+                                                       SUMÁRIO
+
+OBJETIVO............................................................................................................ 6
+
+     1.    DEFICIÊNCIAS DE PLANEJAMENTO
+
+       1.1    Ausência de estudos técnicos preliminares............................................................ 7
+       1.2    Projeto básico inadequado ou incompleto, sem os elementos necessários e suficientes
+              para caracterizar a obra, não aprovado pela autoridade competente, e/ou elaborado
+              posteriormente à licitação.................................................................................. 8
+       1.3    Ausência de parcelamento do objeto e restrição indevida da competitividade
+              .................................................................................................................... 12
+       1.4    Orçamento referencial deficiente....................................................................... 14
+       1.5    Pesquisa de preços deficiente ou com formalização inapropriada............................ 16
+       1.6    Cronograma físico-financeiro, incompatível com a realidade da obra .......................17
+       1.7    Ausência de critério de aceitabilidade de preços global e unitário no edital de licitação
+              .................................................................................................................... 19
+       1.8    Quando da licitação em EPG (Empreitada por Preço Global), ausência da definição dos
+              critérios       de       concordância           da       contratada          com        o      projeto         básico
+              licitado.......................................................................................................... 20
+       1.9    Adoção de índices de reajuste equivocados e/ou inexistência de índices de reajuste
+              setoriais para alguns serviços/insumos............................................................... 22
+       1.10 Dispensa de licitação sem justificativa ou com justificativa incompatível................. 23
+       1.11 Enquadramento indevido de serviço como sendo contínuo.................................... 25
+       1.12 Permissão para adesão por item em licitação para Registro de Preço organizado em
+              lote, quando o item para o qual se solicitou a adesão não tinha o preço mais baixo...27
+
+     2.    DEFICIÊNCIAS NA ANÁLISE TÉCNICA DA PROPOSTA DA CONTRATADA
+
+       2.1    Vícios encontrados na proposta da contratada......................................................29
+
+     3.    IRREGULARIDADES OBSERVADAS NAS GESTÕES DAS OBRAS E SERVIÇOS DE
+           ENGENHARIA
+
+     3.1      Manutenção do desconto obtido na licitação ....................................................... 31
+     3.2      Aditivos Irregulares em empreitada por preço global............................................ 32
+     3.3      Execução de serviços sem a formalização do Termo Aditivo .................................. 35
+     3.4      Aditivo extrapolando os limites legais permitidos às alterações de contratos............ 36
+     3.5      Equívoco na estimativa do prazo de execução contratual ..................................... 39
+     3.6      Utilização de índices de reajustes equivocados ................................................... 40
+3.7       Medição e Pagamento em empreitada por preço global (EPG)............................... 42
+3.8       Manutenção do cronograma físico-financeiro atualizado....................................... 43
+3.9       Atrasos – apuração de responsabilidade e reajuste.............................................. 44
+3.10      Administração local proporcional à execução ...................................................... 47
+3.11      Atuação do fiscal do contrato e formalização do processo de medição .................... 48
+3.12      Recebimento do objeto ................................................................................... 50
+
+4.     RECOMENDAÇÕES - ITENS QUE DEVEM FAZER PARTE DO EDITAL E DA MINUTA
+       DE CONTRATO
+
+4.1       Percentual de tolerância de erro de projeto em preço global...................................53
+4.2       Definição      do    que     pode      ser    aditivado      e    o    que     configura      subestimativas          e
+          superestimativas relevantes .............................................................................54
+4.3       Definição do cronograma por etapa e subetapa ...................................................54
+4.4       Definição do critério de medição ....................................................................... 55
+4.5       Definição de critérios para atualização do cronograma físico financeiro com a execução
+          .....................................................................................................................56
+4.6       Administração local proporcional execução..........................................................56
+4.7       Manutenção do desconto ..................................................................................57
+4.8       Critérios de aceitabilidade de preços...................................................................57
+4.9       Preços diferentes para os insumos .................................................................... 59
+4.10      Penalidades.................................................................................................... 60
+4.11      Impossibilidade de reajustes de itens em atraso por culpa da contratada................ 60
+4.12      Diário de obras................................................................................................61
+4.13      Recebimento.................................................................................................. 62
+
+5.     CONSIDERAÇÕES FINAIS ........................................................................ 63
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                      OBJETIVO
+
+       O presente documento tem por objetivo auxiliar os futuros gestores da
+Administração Municipal a realizar competente planejamento para a condução dos
+contratos sob sua responsabilidade e correta instrução documental.
+
+       Dessa forma, foram abordados os equívocos mais relevantes observados por esse
+gerência de análise de obras públicas, desse órgão de controle interno, no quadriênio
+2021-2024, nas contratações de obras e serviços de engenharia licitadas por essa
+municipalidade, de maneira a possibilitar à Administração Pública a contratação futura de
+obras pelo justo valor, com empresas que tenham condições técnicas e operacionais de
+realizar a obra e qualidade que se espera pela boa técnica de engenharia, para que haja
+eficiência, eficácia e efetividade na ação governamental.
+
+     Cada recomendação apresentada é a replicação de um ponto de oportunidade de
+melhoria identificado em algum órgão/secretaria, que poderá fortalecer, previamente, os
+controles dos pontos críticos, facilitando a gestão e execução em futuros contratos.
+
+                                            6
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+1.    DEFICIÊNCIAS DE PLANEJAMENTO
+
+      Uma das irregularidades mais comumente apontadas refere-se às deficiências de
+planejamento. Essas deficiências são principalmente relativas a projetos, por vezes,
+inexistentes ou deficientes, como também as estimativas das obras com orçamentos
+deficientes ou com serviço incompatível com as exigências da boa técnica de engenharia.
+Nessa esteira, também se mencionam as falhas de elaboração dos cronogramas das
+obras, muitas vezes subestimando o tempo de execução, e por vezes sem considerar a
+otimização do plano de ataque das obras e favorecendo manipulações para, inclusive,
+fazer frente às demandas políticas.
+
+1.1   AUSÊNCIA DE ESTUDOS TÉCNICOS PRELIMINARES.
+
+      A elaboração de termos de referência/projetos básicos deveria ser antecedida de
+estudos técnicos preliminares, o que nem sempre ocorre.
+
+      O estudo técnico preliminar tem como objetivo apresentar a necessidade da
+Administração e apresentar/avaliar/comparar as possíveis soluções para a questão. A
+solução escolhida será aquela levada ao termo de referência.
+
+                                      PROBLEMÁTICA
+
+             Comumente, nesta municipalidade, são apresentados nos processos
+      licitatórios apenas os Termos de Referência, que descrevem de forma
+      genérica as necessidades da contratação, sem a demonstração efetiva das
+      necessidades do município. Os Estudos Técnicos Preliminares elaborados, na
+      maioria das vezes, não se aprofundam na avaliação das opções possíveis para
+      atendimento a demanda da Administração, apresentando apenas uma solução
+      para cada necessidade. Em outros casos, observa-se que a elaboração da
+      referida peça não ocorre de maneira prévia à escolha da solução a ser
+      adotada, sendo tratada apenas como uma formalidade documental. Isso
+      ocorre principalmente nos casos de adesão (carona) a atas de registro de
+      preços de outros entes da federação em que se constata que os Estudos
+      Técnicos Preliminares e Termos de Referência elaborados aparentam ser
+      meras cópias dos editais e atas aos quais se pretende aderir.
+
+                                            7
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                       ANÁLISE DO TCU
+
+            Acórdãos                                   Dispositivos
+
+                               1.8. recomendar à [entidade], que avalie a conveniência e a
+                               oportunidade de:
+                               (...)
+                               1.8.2. adotar controles internos de forma a assegurar que as
+    ACÓRDÃO Nº 6638/2015 -
+        TCU - 1ª Câmara        contratações sejam precedidas de estudo técnico preliminar,
+                               que servirá de base para a elaboração do termo de referência
+                               ou projeto básico, devendo conter a necessidade da
+                               contratação, o alinhamento aos planos do órgão [...]
+
+                               (...)
+                               9.4. dar ciência à [entidade], com fundamento no art. 9º,
+                               inciso I, da Resolução – TCU 315/2020, para que sejam
+       ACÓRDÃO Nº 925/2022 -   adotadas medidas internas com vistas à prevenção de
+           TCU - Plenário
+                               ocorrências semelhantes, de que a ausência de Estudo Técnico
+                               Preliminar como suporte ao Projeto Básico/ Termo de
+                               Referência na Licitação Eletrônica [...]
+
+                        A elaboração do estudo técnico preliminar deve atender aos
+                        requisitos do § 1º do art. 18 da Lei Federal Nº 14133/2021.
+
+ 1.2     PROJETO BÁSICO INADEQUADO OU INCOMPLETO, SEM OS ELEMENTOS
+         NECESSÁRIOS E SUFICIENTES PARA CARACTERIZAR A OBRA, NÃO
+         APROVADO       PELA   AUTORIDADE           COMPETENTE,           E/OU    ELABORADO
+         POSTERIORMENTE À LICITAÇÃO.
+
+        O projeto básico é o elemento mais importante na execução de obra pública.
+Falhas em sua definição ou constituição podem dificultar a obtenção do resultado
+almejado pela Administração. O projeto básico deve ser elaborado anteriormente à
+licitação e receber a aprovação formal da autoridade competente, e aprovação do órgão
+competente (aprovação de projeto pela SEPLANH, Vigilância Sanitária, Corpo de
+
+                                              8
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+Bombeiros e outros, de acordo com a natureza da intervenção). Ele deve abranger toda a
+obra e possuir os requisitos estabelecidos pela Lei das Licitações.
+
+       É irregular a realização de procedimento licitatório com base em projeto básico
+sem o nível de detalhamento exigido pela Lei de Licitações.
+
+       Preliminarmente à licitação de obras e serviços de engenharia, a Administração
+deve identificar cada peça técnica (plantas, orçamento-base, composições de custos
+unitários, cronograma físico-financeiro etc.) por meio das Anotações de Responsabilidade
+Técnica (ART) dos responsáveis por sua autoria, e também com a identificação dos
+últimos revisores, em conformidade com a Resolução CONFEA 425 (artigos 1º e 2º) e
+com o §5º do art. 109 da LDO/2009 (Lei 11.768/2008).
+
+       Figura 01 – Pontos de atenção na fase de licitação Projeto Básico (art. 6º, LF 14.133/2021)
+
+                                         PROBLEMÁTICA
+
+               Comumente, nesta municipalidade, não são apresentados estudos de
+     viabilidades, assim como estudos geotécnicos ou ambientais, adequados aos
+     empreendimentos;
+               Os projetos são apresentados sem a aprovação do órgão responsável
+     pela “aprovação dos projetos”. Apenas consta a aprovação formal do titular da
+     pasta requerente;
+
+                                                  9
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+              A falta da aprovação de uma obra de edificação junto à SEPLANH, por
+     exemplo, pode acarretar no descumprimento de leis municipais e de
+     acessibilidade. Caso se trate de construção de uma unidade de saúde, é
+     necessária a aprovação tempestiva do projeto pela Vigilância Sanitária. Em
+     obras de estruturação viária, a devida aprovação pelos órgãos competentes
+     serviria para evitar a interrupção da execução da obra, seja devido à falta de
+     desapropriação, ou por não cumprir exigências de outros entes da federação,
+     como no caso de intervenções associadas às rodovias que cruzam o
+     município;
+              Não são feitas as devidas adequações de projetos “modelos”, que são
+     replicados pelo município, após vícios e defeitos de projeto, detectados nos
+     edifícios executados anteriormente;
+              Tem se mostrado frequente nas contratações desta municipalidade,
+     principalmente naquelas referentes a aquisição de materiais e adesão a atas
+     de outros entes públicos, a deficiência na comprovação das quantidades a
+     serem contratadas e a vantajosidade na adesão. Inclusive, nesses casos, é
+     comum que não esteja apensado aos                autos a ART – Anotação de
+     Responsabilidade Técnica pela elaboração do orçamento estimativo da
+     Administração;
+              Apesar de haver respaldo legal, não é observada a responsabilização
+     daqueles que aprovaram o projeto básico que se apresentou inadequado;
+
+                                    ANÁLISE DO TCU
+
+           Acórdãos                                    Dispositivos
+
+                                É irregular a realização de procedimento licitatório com base
+                                em projeto básico sem o nível de detalhamento exigido pela
+                                Lei de Licitações.
+                                (...)
+    ACÓRDÃO Nº 2206/2008 -
+                                25.Diante da precariedade do projeto básico, segundo bem
+          TCU - Plenário
+                                destacou   a   [entidade],   não   há   diretrizes   suficientes   à
+                                elaboração do projeto executivo, que, no presente caso, por
+                                conta da falta do detalhamento a que alude o art. 6º, inciso
+                                IX, da Lei n. 8.666/1993, acaba por ser feito de acordo com os
+                                parâmetros estipulados pelas próprias empresas contratadas
+
+                                               10
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                para a execução das obras e por contemplar forçosamente
+                                estudos e definições que deveriam constar do projeto básico.
+                                Assim, na falta de projeto básico adequado e do projeto
+                                executivo, que ainda está em fase de elaboração, não se pode
+                                precisar o valor total da obra, tampouco prever futuras
+                                alterações contratuais em decorrência de eventuais mudanças
+                                no projeto do empreendimento. (...)
+
+                                5. [...] Além disso, é bom lembrar que, nos exatos termos do
+                                art. 7º, § 6º, da Lei 8.666/1993, são nulos de pleno direito os
+     ACÓRDÃO Nº 353/2007 -      atos e contratos derivados de licitações baseadas em projeto
+          TCU – Plenário        incompleto, defeituoso ou obsoleto, devendo tal fato ensejar
+                                não    a   alteração     do    contrato      visando      à    correção       das
+                                imperfeições, mas sua anulação para realização de nova
+                                licitação, bem como a responsabilização do gestor faltoso.
+
+                               A definição precisa e suficiente do objeto licitado constitui regra
+                               indispensável da competição, até mesmo como pressuposto do
+                               postulado de igualdade entre os licitantes, do qual é subsidiário
+                               o princípio da publicidade, que envolve o conhecimento, pelos
+                               concorrentes          potenciais         das        condições            básicas
+        SÚMULA TCU 177
+                               da licitação, constituindo,             na         hipótese            particular
+                               da licitação para compra, a quantidade demandada uma das
+                               especificações mínimas e essenciais à definição do objeto do
+                               pregão.
+
+                               9.1.1. dar ciência a (entidade) sobre as seguintes falhas
+                               identificadas   na      fiscalização     do    processo        licitatório     para
+                               contratação     das     obras     do    edifício    sede       na    cidade     de
+                               Salvador/BA,      conforme         a      documentação              inerente     à
+                               Concorrência Pública Demap nº 232/2010:
+                               (...)
+    ACÓRDÃO Nº 2278/2011 –
+          TCU - Plenário
+                               9.1.1.8. ausência das composições de custos unitários, parte
+                               integrante do orçamento que compõe o projeto básico da obra
+                               ou serviço de engenharia, nos anexos do edital de licitação e
+                               nas propostas das licitantes, em afronta ao Enunciado nº 258
+                               da Súmula de Jurisprudência do TCU;
+                               9.1.1.9. ausência de registro tempestivo da Anotação de
+                               Responsabilidade        Técnica        – ART do orçamento básico,               em
+
+                                               11
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                               inobservância ao disposto nos arts. 127, § 4º, da Lei 12.309,
+                               de 2010 (LDO/2011) e 1º, caput, da Lei nº 6.496, de 7 de
+                               dezembro de 1977.
+
+                     A elaboração do projeto básico deve atender aos requisitos do
+                     inciso XXV do art. 6º da Lei Federal Nº 14133/2021, bem como
+                       os da Instrução Normativa TCM/GO Nº 0009/2023 Técnico-
+                                                 Administrativa.
+
+       Além disso, que seja promovida interação entre a equipe de projetos e
+orçamentos e as equipes de execução e fiscalização de obras e serviços de engenharia
+com o objetivo de apontar possíveis alterações/melhorias para futuros projetos de
+mesma natureza.
+
+ 1.3    AUSÊNCIA DE PARCELAMENTO DO OBJETO E RESTRIÇÃO INDEVIDA DA
+        COMPETITIVIDADE.
+
+       As obras e os serviços contratados pela Administração devem ser parcelados em
+tantas etapas quantas se comprovarem técnica e economicamente viáveis, com vistas ao
+melhor aproveitamento dos recursos disponíveis no mercado e à ampliação da
+competitividade sem perda da economia de escala.
+
+       Além disso, a qualificação técnica deve estar restrita às parcelas de maior
+relevância ou valor significativo do objeto, assim consideradas as que tenham valor
+individual ou superior a 4% do valor total estimado. Há que se considerar também que
+as exigências de quanto à habilitação dos licitantes devem ser proporcionais ao
+parcelamento.
+
+       Contratar uma solução única, em especial, adotando-se o regime de execução por
+empreitada integral, pode parecer adequado, mas, caso mal empregado, merece ser
+reprovado.
+
+                                            12
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                         PROBLEMÁTICA
+
+            No caso do município de Goiânia, o parcelamento dos objetos de
+     algumas    licitações   poderia     proporcionar        ampliação      da   participação       de
+     licitantes, tanto pela divisão por regiões da cidade, quanto pela separação por
+     especificidade do objeto licitado. Além disso, em alguns casos, o edital prevê
+     exigências exageradas em relação à habilitação técnica dos licitantes
+     (considerando serviços de pouca relevância). Não são raros os certames em
+     que, apesar do interesse de várias empresas em participar da licitação, um
+     número reduzido de licitantes cumpre os requisitos de habilitação técnica
+     exigidos em edital.
+
+                                       ANÁLISE DO TCU
+
+           Acórdãos                                            Dispositivos
+
+                                 “(…) não se justifica a inclusão de equipamentos e mobiliário
+                                 no objeto a ser executado por empresa de construção civil, o
+                                 que     seria    necessário    para   a   entrada   em   operação    do
+                                 empreendimento”
+     ACÓRDÃO Nº 711/2016 –
+                                 (...)    “além     dos   serviços,    equipamentos       e   instalações
+          TCU - Plenário
+                                 comumente executados dentro do escopo de obras públicas de
+                                 edificações, há alguns itens que, eventualmente, poderiam ter
+                                 sido objeto de contratação à parte, como, por exemplo, os
+                                 equipamentos de cozinha industrial” (...)
+
+                                 “1.2. proceda ao parcelamento do objeto, sempre que a
+                                 natureza da obra, serviço ou compra for divisível, com vistas a
+    ACÓRDÃO Nº 1544/2006 –
+                                 propiciar a ampla participação dos licitantes, devendo as
+         TCU - 1ª Câmara
+                                 exigências quanto à habilitação dos mesmos ser proporcionais
+                                 ao parcelamento”
+
+                                 9.5.      dar     ciência     à   [...]    acerca    das      seguintes
+    ACÓRDÃO Nº 1840/2016 –       impropriedades/falhas no Pregão Eletrônico [...], para que
+          TCU - Plenário         sejam adotadas medidas internas com vistas à prevenção de
+                                 ocorrência semelhantes:
+                                 9.5.1. exigência, para habilitação técnico-operacional, de
+
+                                                  13
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                    execução    anterior   de   serviços    com   relevância   técnica
+                                    inexpressiva no certame, tradicionalmente subcontratados, a
+                                    exemplo de mobiliário, instalação de pórtico, paisagismo,
+                                    transporte, segurança e limpeza (...)
+
+                         Observar o inciso III do § 1º do art. 47 da Lei 14133/21 que
+                       alerta quanto ao princípio do parcelamento considerando o dever
+                       de buscar a ampliação da competição e de evitar a concentração
+                         de mercado, assim como o § 1º do art. 67 no que se refere à
+                                                   qualificação técnica.
+
+ 1.4    ORÇAMENTO REFERENCIAL DEFICIENTE.
+
+       O orçamento-base de uma licitação tem como objetivo servir de paradigma para a
+Administração fixar os critérios de aceitabilidade de preços – total e unitários – no edital,
+sendo a principal referência para a análise das propostas das empresas participantes na
+fase externa do certame licitatório.
+
+                                         PROBLEMÁTICA
+
+              Nos processos de licitações realizadas por este município, tem-se
+       observado vários equívocos no orçamento-base da licitação, tais como:
+
+       Quantificação de serviços e obras com um projeto sem o nível de
+       detalhamento adequado, que não permita uma quantificação precisa dos
+       serviços;
+       uso de composição de custos que não refletem a realidade das obras e
+       serviços;
+
+                       O correto detalhamento dos custos assegura que as propostas oferecidas
+                        não contenham preços inexequíveis ou que a Administração contrato
+                        serviços em valor bastante superior ao de mercado. Assim, a composição
+                        de custos, quanto bem elaborada, impede o “jogo de planilhas”, assegura
+                        que a contratação seja realizada dentro dos parâmetros usuais praticados
+                        no mercado e protege o patrimônio financeiro do Estado. Por outro lado,
+                        a ausência de tal documento prejudica a análise dos preços da licitação e
+                        do contrato, configurando violação ao art. 7°, § 2°, inciso II, da Lei n.
+
+                                                  14
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                      8.666/93.   Edital   de   Licitação   879620,     TCEMG   –   Pleno,   Relator
+                      Conselheiro Cláudio Couto Terrão).
+
+       montagem de composição de custos com erros;
+       ausência de detalhamento da composição do BDI;
+       uso de preços cotados, para serviços que poderiam ter suas composições
+       montadas;
+       uso de diferentes referenciais nas composições de custos unitários, o que
+       pode causar diferentes valores para o mesmo insumo;
+
+                                      ANÁLISE DO TCU
+
+           Acórdãos                                         Dispositivos
+
+                                  “(…) 9.1. com fundamento no art. 250, inciso II, do Regimento
+                                  Interno do TCU, determinar a [entidade] que, se ainda não o
+                                  fez, realize o ajuste dos preços unitários que estavam acima
+                                  dos referenciais de mercado, constantes dos projetos padrão a
+
+    ACÓRDÃO Nº 1.672/2017 -       serem utilizados nas obras (...)
+          TCU - Plenário          9.1.1. para os contratos celebrados, apure a existência de
+                                  prejuízos e promova a repactuação se for o caso (...)
+                                  9.2.5. o acolhimento, sem as devidas justificativa, de preços de
+                                  outros   sistemas     referenciais    mesmo   quando       o   Sinapi
+                                  disponibiliza serviços semelhantes (...)
+
+                                  “9.4. determinar à [...] que: [...]
+                                  9.4.4.   na    elaboração    de      orçamentos   de   serviços      e
+                                  equipamentos [...], para os quais não exista referência de
+                                  preços nos sistemas usualmente adotados (SICRO e SINAPI),
+                                  ou para os quais não seja possível ajustar as composições de
+                                  preços dos sistemas usualmente adotados às peculiaridades
+     ACÓRDÃO Nº 644/2007 -        das obras [...], que sejam guardados registros das cotações de
+          TCU - Plenário          preços de insumos efetuadas e justificadas as composições
+                                  adotadas, com elementos suficientes que permitam o controle
+                                  da motivação dos atos que fundamentaram os preços unitários
+                                  dos insumos e dos serviços que integram o orçamento,
+                                  devendo, ainda, o orçamento identificar os responsáveis por
+                                  sua elaboração e aprovação;[...]
+                                  9.4.8. justifique os percentuais de encargos sociais adotados
+
+                                                 15
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                 no orçamento do projeto básico aprovado;”
+
+                                 “(…)   sempre    que   possível,   no    caso    de     inexistência    de
+    ACÓRDÃO Nº 1.176/2012 -      composição de referência no Sinapi para dado serviço, deve-se
+           TCU - Plenário        utilizar   composições   de   outros     sistemas       de      referência,
+                                 adotando-se     preferencialmente       os    valores     dos     insumos
+                                 pesquisados pelo Sinapi”
+
+                            A elaboração dos custos do Orçamento Referencial deve
+                             acontecer após um eficaz estudo técnico preliminar e
+                      consequentemente embasado num adequado e completo projeto
+                                                           básico.
+
+ 1.5      PESQUISA  DE         PREÇOS        DEFICIENTE             OU        COM        FORMALIZAÇÃO
+          INAPROPRIADA.
+
+       A pesquisa de preços é uma atividade obrigatória para as contratações públicas,
+inclusive contratações diretas e para adesões a atas de registro de preços, como consta
+de diversos dispositivos sobre a elaboração do orçamento estimado, de forma expressa
+ou implícita, pois não é possível elaborar o orçamento estimado sem efetuar pesquisa de
+preços.
+
+       Para as obras e serviços de engenharia o custo dos insumos/serviços serão
+obtidos nas tabelas oficiais de referência, e caso não existam preços de determinados
+insumos no sistema de referência, deve-se realizar pesquisa de mercado, conforme
+orientações contidas na IN SEMAD Nº 01/2022 (ou a que estiver vigente).
+
+       Além disso, o Caderno de Pesquisa de Preços orienta que, se for constatado que
+um ou mais requisitos da especificação do objeto fazem o valor da contratação aumentar
+significativamente, os responsáveis pela elaboração da pesquisa de preço devem
+reavaliar, junto ao requisitante ou área técnica, se esses requisitos são de fato
+fundamentais para atender à necessidade a ser suprida. Essa decisão deve ser
+documentada.
+
+                                                 16
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                     PROBLEMÁTICA
+
+       No caso do município de Goiânia, tem-se observado que quando os insumos
+       não estão presentes nas tabelas referenciais, a pesquisa de preço tem sido
+       realizada, na maioria das vezes, apenas junto a fornecedores, o que é
+       inapropriado.
+
+                                    ANÁLISE DO TCU
+
+            Acórdãos                                    Dispositivos
+
+                                 9.5.1. as pesquisas de preços para estimativa de valor de
+                                 objetos a serem licitados devem ser baseadas em uma “cesta
+
+    ACÓRDÃO Nº 1875/2021 -       de preços”, devendo dar preferência para preços públicos,
+
+           TCU – Plenário        oriundos de outros certames;
+                                 9.5.2. a pesquisa de preços feita exclusivamente junto a
+                                 fornecedores deve ser utilizada em último caso, na extrema
+                                 ausência de preços públicos ou cestas de preços referenciais;
+
+                       A pesquisa de mercado deve obedecer aos critérios da IN SEMAD
+                                               Nº 001/2022, art. 8º.
+
+ 1.6     CRONOGRAMA FÍSICO-FINANCEIRO, INCOMPATÍVEL COM A REALIDADE
+         DA OBRA.
+
+        O Cronograma físico-financeiro é a representação gráfica do desenvolvimento dos
+serviços a serem executados ao longo do tempo de duração da obra, demonstrando, em
+cada período, o percentual de avanço físico a ser executado e o respectivo valor
+financeiro envolvido.
+
+        Na prática, tanto no regime de empreitada por preço global quanto o de
+empreitada por preço unitário determinam a realização do mesmo objeto. A diferença
+
+                                              17
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+entre eles encontra-se, basicamente, na maneira como são realizadas as medições e nos
+riscos assumidos pela contratada em razão dessa distinção na forma de pagamento.
+
+                                      PROBLEMÁTICA
+
+         Nas licitações elaboradas por esta municipalidade, para empreitada por
+  preço global, empreitada integral e contratação integrada, o cronograma físico
+  financeiro anexado ao edital, que servirá de referência para a formulação da
+  proposta da contratada, não tem apresentado o avanço financeiro de acordo com
+  a finalização de etapas definidas (execução da obra ou serviços em etapas),
+  devendo cada etapa corresponder ao valor condizente com o seu respectivo
+  custo, tal como previsto nas planilhas que integram o projeto básico.
+
+                                     ANÁLISE DO TCU
+
+           Acórdãos                                          Dispositivos
+
+                                 9.4. dar ciência a [entidade], com fundamento no art. 9°,
+                                 incisos I e II, da Resolução - TCU 315/2020, de que as
+                                 impropriedades a seguir se opõem ao art. 46, §9°, da Lei
+                                 14.133/2021:
+                                 9.4.1. indefinição no instrumento convocatório de marcos
+
+    ACÓRDÃO Nº 1795/2024 -       contratuais que estabeleçam critérios e etapas de medição e
+
+          TCU – Plenário         pagamento;
+                                 9.4.2. adoção de cronograma físico-financeiro desconexo ao
+                                 cumprimento        de     metas   de   resultado   quantificáveis    e
+                                 identificáveis;
+                                 9.4.3. em regime de empreitada por preço global, adoção de
+                                 sistemática   de        medição   referenciada   pela   execução    de
+                                 quantidades de itens unitários.
+
+                    Deverão ser atendidos os requisitos da Instrução Normativa CGM
+                           Nº 002/2016 (Anexo I), no caso de empreitada por preço
+                       unitário, e à Orientação Técnica GERAOP/CGM Nº 001/2024
+                      sobre elaboração de cronograma físico-financeiro, no caso de
+                                            empreitada por preço global.
+
+                                                   18
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+ 1.7       AUSÊNCIA DE CRITÉRIO DE ACEITABILIDADE DE PREÇOS GLOBAL E
+           UNITÁRIO NO EDITAL DE LICITAÇÃO.
+
+          O edital como lei interna da licitação deverá conter o critério de aceitabilidade de
+preços unitário e global, conforme dispõe o § 3º do art. 59 da Lei nº 14133/21, devendo
+ainda constar do anexo do edital o orçamento estimado em planilhas de quantitativos,
+preços unitários e preço global.
+
+          O TCU, através da Súmula 259, disciplinou que nas contratações de obras e
+serviços de engenharia, a definição do critério de aceitabilidade dos preços unitários e
+global, com fixação de preços máximos para ambos, é obrigação e não faculdade do
+gestor.
+
+                                       PROBLEMÁTICA
+
+              No caso do município de Goiânia, tem-se observado que não constam no
+       edital a definição do critério de aceitabilidade dos preços unitários e global, com
+       fixação de preços máximos para ambos, principalmente nas licitações cujo
+       regime de execução é o de empreitada por preço global.
+
+                                      ANÁLISE DO TCU
+
+              Acórdãos                                     Dispositivos
+
+                                   (...) O fato de processos licitatórios terem sido realizados em
+                                   regime de preço global não exclui a necessidade de controle
+                                   dos preços de cada item. É preciso ter em mente que, mesmo
+                                   nas contratações por valor global, o preço unitário servirá de
+                                   base no caso de eventuais acréscimos contratuais, admitidos
+       ACÓRDÃO Nº 253/2002-
+                                   nos limites estabelecidos no Estatuto das Licitações. Dessa
+             TCU –Plenário
+                                   forma, se não houver a devida cautela com o controle de
+                                   preços unitários, uma proposta aparentemente vantajosa para
+                                   a administração pode se tornar um mau contrato. Esse
+                                   controle deve ser objetivo e se dar por meio da prévia fixação
+                                   de critérios de aceitabilidade de preços unitário e global, tendo
+                                   como referência os valores praticados no mercado e as
+                                   características do objeto licitado.”
+
+                                                 19
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                               A experiência da fiscalização de obras públicas demonstra que
+                               são correntes situações como a descrita, que envolvem a
+                               conjugação dos seguintes fatores: má qualidade do projeto
+                               básico; falta de definição de critérios de aceitabilidade de
+                               preços unitários; contratação de proposta de menor preço
+
+    ACÓRDÃO Nº 1.054/2001-     global, compatível com a estimativa da Administração, mas
+          TCU –Plenário        com grandes disparidades nos preços unitários, alguns abaixo
+                               dos   preços   de    mercado   —   justamente   os    de   maiores
+                               quantitativos no projeto básico — e outros muito acima dos
+                               preços de mercado, de pouca importância no projeto básico; e,
+                               finalmente, o aditamento do contrato com o aumento dos
+                               quantitativos dos itens de preços unitários elevados e a
+                               diminuição dos quantitativos dos itens de preços inferiores.
+
+                               “o estabelecimento dos critérios de aceitabilidade de preços
+                               unitários, com a fixação de preços máximos, ao contrário do
+                               que sugere a interpretação literal da lei, é obrigação do gestor
+        SÚMULA TCU 259         e não sua faculdade, uma vez que o limite constitui fator
+                               ordenador da licitação, ao evitar a disparidade exagerada dos
+                               preços   unitários    e   global   constantes   das    propostas,
+                               predispondo a contratação futura a alterações indevidas.”
+
+                           Ver item 4.8 - Critérios de aceitabilidade de preços.
+
+ 1.8    QUANDO DA LICITAÇÃO EM EPG (EMPREITADA POR PREÇO GLOBAL),
+        AUSÊNCIA DA DEFINIÇÃO DOS CRITÉRIOS DE CONCORDÂNCIA DA
+        CONTRATADA COM O PROJETO BÁSICO LICITADO.
+
+       Conforme descrito no inciso II do art. 13 do Decreto Federal 7.983/2013, em caso
+de adoção dos regimes de empreitada por preço global e de empreitada integral:
+
+                                              20
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+           II - deverá constar do edital e do contrato cláusula expressa de concordância do contratado
+           com a adequação do projeto que integrar o edital de licitação e as alterações contratuais
+           sob alegação de falhas ou omissões em qualquer das peças, orçamentos, plantas,
+           especificações, memoriais e estudos técnicos preliminares do projeto, não poderão
+           ultrapassar, no seu conjunto, dez por cento do valor total do contrato, computando-se esse
+           percentual para verificação do limite previsto no § 1º do art. 65 da Lei nº 8.666, de 1993.
+           Parágrafo único. Para o atendimento do art. 11, os critérios de aceitabilidade de preços
+           serão definidos em relação aos preços global e de cada uma das etapas previstas no
+           cronograma físico-financeiro do contrato, que deverão constar do edital de licitação.
+
+                                            PROBLEMÁTICA
+
+              Nos editais elaborados por esta municipalidade, para a modalidade EPG
+      (Empreitada por preço Global) tem-se observado a ausência de cláusula
+      expressa de concordância do contratado, que admite que o contrato possa ser
+      alterado em até 10% acima do valor do orçamento original, no caso de erros
+      de projeto e orçamento – o que corrigiria, em tese, os riscos relacionados a
+      esses tipos de equívoco.
+
+                                        ANÁLISE DO TCU
+
+           Acórdãos                                              Dispositivos
+
+                                    O art. 102, § 6º da Lei 12.708/2012 vem sendo repetido há
+                                    alguns anos, com a seguinte redação:
+                                    § 6o No caso de adoção do regime de empreitada por preço
+                                    global, previsto no art. 6º, inciso VIII, alínea “a”, da Lei no
+                                    8.666,     de   1993,    devem       ser   observadas     as   seguintes
+                                    disposições:
+                                    (...)
+    ACÓRDÃO Nº 1977/2013 –          III - mantidos os critérios estabelecidos no caput, deverá
+        TCU - Plenário:
+                                    constar    do   edital   e    do    contrato   cláusula   expressa   de
+                                    concordância do contratado com a adequação do projeto
+                                    básico, sendo que as alterações contratuais sob alegação de
+                                    falhas ou omissões em qualquer das peças, orçamentos,
+                                    plantas,    especificações,        memoriais    e   estudos     técnicos
+                                    preliminares do projeto não poderão ultrapassar, no seu
+                                    conjunto, 10% (dez por cento) do valor total do contrato,
+
+                                                    21
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                 computando-se esse percentual para verificação do limite do §
+                                 1º do art. 65 da Lei no 8.666, de 1993;
+
+                        Ver item 4.1 - Percentual de tolerância de erro de projeto em
+                                                     preço global.
+
+ 1.9     ADOÇÃO DE ÍNDICES DE REAJUSTE EQUIVOCADOS E/OU INEXISTÊNCIA
+         DE   ÍNDICES   DE    REAJUSTE    SETORIAIS   PARA    ALGUNS
+         SERVIÇOS/INSUMOS.
+
+        Admite a Lei no 10.192, de 14 de fevereiro de 2001, para reajustar contratos, a
+utilização de índices de preços gerais, setoriais ou que reflitam a variação dos custos de
+produção    ou   dos   insumos   utilizados.     Esses   índices   devem    estar   previamente
+estabelecidos no edital e no contrato.
+
+Deve a Administração indicar claramente no edital, em condições especificas, além da
+data inicial e da periodicidade, demais critérios para reajuste dos contratos.
+
+                                     PROBLEMÁTICA
+
+              Nas Planilhas Orçamentárias de quantitativos e preços unitários,
+       integrantes de editais de licitação, elaborados pelo município de Goiânia, tem-
+       se observado a ausência da indicação adequada dos índices de reajuste para
+       cada uma das parcelas do objeto. Além disso, foi constatado aplicação de
+       índices gerais de preços mesmo nos casos em que existe índice setorial ou
+       específico adequado ao objeto licitado.
+
+                                     ANÁLISE DO TCU
+
+            Acórdãos                                     Dispositivos
+
+    ACÓRDÃO Nº 3046/2009 -
+        TCU - Plenário           “Indique expressamente nos editais e/ou nas planilhas de
+                                 quantitativos e preços unitários integrantes de editais de
+
+                                               22
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                 licitação   os    índices    “específicos”     de   reajuste    que    serão
+                                 aplicados       nas    datas-base,       evitando    a     manutenção      de
+                                 expressões       genéricas       e    imprecisas    para    o   critério   de
+                                 atualização       de      preços,     atendendo     adequadamente          as
+
+                                 disposições do inciso XI do artigo 40 da Lei 8.666/1993.” (...)
+
+                                 “Passe      a    adotar     índices    de    reajustamento      de    preços
+    ACÓRDÃO Nº 3028/2006 –       condizentes com o objeto a ser executado, de forma que reflita
+      TCU - Primeira Câmara
+                                 o mais próximo possível a variação dos preços dos insumos que
+                                 o compõem, em obediência ao que reza o art. 40, inciso XI, da
+                                 Lei no 8.666/1993..” (...)
+
+                      Caso seja utilizado mais de um índice de reajuste, deverão ser
+                     apontados na planilha orçamentária os índices de reajustes item
+                                                                a item.
+
+ 1.10    DISPENSA DE LICITAÇÃO SEM JUSTIFICATIVA OU COM JUSTIFICATIVA
+         INCOMPATÍVEL.
+
+        A regra para a realização de qualquer obra ou serviço de engenharia é a licitação.
+Esta somente poderá deixar de existir nos casos de inexigibilidade, quando é impossível
+a competição, ou de dispensa. Tanto a inexigibilidade, quanto a dispensa de licitação,
+devem ser necessariamente justificadas, na forma do disposto nos art. 74 e 75 da Lei nº
+14133/2021. Pareceres técnicos emitidos a respeito da dispensa ou inexigibilidade da
+licitação devem, obrigatoriamente, constar do processo administrativo do certame.
+
+                                      PROBLEMÁTICA
+
+        Algumas    dispensas,    baseada         em     emergência,           elaboradas         por    esta
+        municipalidade, são empregadas como um meio “rápido” para atender uma
+        demanda da Administração, quando outros meios poderiam ser utilizados,
+        demonstrando,    entre    outros         fatores,     a       falta   de     planejamento           da
+        Administração;
+
+                                                   23
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+        Em muitos casos, não são demonstrados/justificados, nos processos de
+        dispensa, elaborado pelo Município, a real necessidade da dispensa.
+
+                                       ANÁLISE DO TCU
+
+           Acórdãos                                           Dispositivos
+
+                                É irregular a contratação emergencial por dispensa de licitação
+                                (art. 24, inciso IV, da Lei 8.666/93) quando a interdição do
+                                acesso à edificação com problema estrutural for suficiente
+                                para a eliminação do risco e, consequentemente, da situação
+     ACÓRDÃO Nº 27/2016 –       emergencial.
+         TCU - Plenário         “uma situação emergencial justificadora da dispensa de
+                                licitação só se caracteriza se restar demonstrado que a
+                                contratação direta é o único meio adequado, necessário e
+                                efetivo     de     eliminar     iminente       risco    de      dano     ou     o
+                                comprometimento de segurança” (...)
+
+                                “É irregular a contratação tida          como          emergencial,          por
+                                dispensa de licitação, sempre          que     não     esteja    presente      o
+    ACÓRDÃO Nº 1030/2008 –
+         TCU -Plenário          elemento da imprevisibilidade dos acontecimentos futuros,
+                                pois,     nesses    casos,      restam     demonstradas          a   falta     de
+                                planejamento e a desídia administrativa por parte do gestor
+                                público.”
+                               9.9. dar ciência a [entidade], com fundamento no art. 9º,
+                               inciso I, da Resolução - TCU 315/2020, sobre as seguintes
+                               impropriedades,         identificadas     nas    Dispensas       de     Licitação
+                               9/2020, 10/2020 e 11/2020 da [entidade], para que sejam
+                               adotadas medidas internas com vistas à prevenção de outras
+                               ocorrências semelhantes:
+                               9.9.3.1.     ausência      de apuração        da chamada "emergência
+    ACÓRDÃO Nº 1340/2024 –     fabricada", mediante instauração de procedimento formal, a
+         TCU - Plenário        ﬁm de esclarecer as circunstâncias que culminaram com a
+                               contratação emergencial e as responsabilidades dos agentes
+                               administrativos eventualmente envolvidos, em descumprimento
+                               da Orientação Normativa AGU 11/2009;
+                               [...]
+                               9.9.3.3.     o    objeto    da   contratação       não    se     restringe      ao
+                               atendimento        da   situação emergencial,            conforme       exige   o
+                               dispositivo legal, ao contrário, contempla sanear um problema
+
+                                                 24
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                   endêmico e duradouro, em desacordo com o art. 37, inciso
+                                   XXI, da CF/1988; art. 24, inciso IV, da Lei 8.666/1993; e art.
+                                   2º da Lei 8.666/1993;
+
+                        Deverá ser obedecido o art. 75, não deixando de apresentar a
+                       documentação exigida no art. 72 da Lei Federal Nº 14.133/2021.
+
+1.11 ENQUADRAMENTO INDEVIDO DE SERVIÇO COMO SENDO CONTÍNUO.
+
+       Serviços   de    natureza    contínua    são    serviços    auxiliares   e   necessários     à
+Administração no desempenho das respectivas atribuições. São aqueles que, se
+interrompidos, podem comprometer a continuidade de atividades essenciais e cuja
+contratação deva estender-se por mais de um exercício financeiro.
+
+       A natureza contínua de um serviço não pode ser definida de forma genérica.
+Deve-se, isso sim, atentar para as peculiaridades de cada situação examinada.
+
+       Na realidade, o que caracteriza o caráter contínuo de um determinado serviço é
+sua essencialidade para assegurar a integridade do patrimônio público de forma rotineira
+e permanente ou para manter o funcionamento das atividades finalísticas do ente
+administrativo, de modo que sua interrupção possa comprometer a prestação de um
+serviço público ou o cumprimento da missão institucional.” (TCU. Acórdão n° 132/2008 –
+Segunda Câmara. Relator: Ministro Aroldo Cedraz. Data do julgamento: 12/02/2008.)
+
+       Com base nisso, não há como definir um rol taxativo /genérico de serviços
+contínuos, haja vista a necessidade de analisar o contexto fático de cada contratação, a
+fim de verificar o preenchimento ou não das características elencadas.
+
+       O importante é deixar claro que a necessidade permanente de execução, por si
+só, não se mostra como critério apto para caracterizar um serviço como contínuo. O que
+caracteriza um serviço como de natureza contínua é a imperiosidade da sua prestação
+ininterrupta em face do desenvolvimento habitual das atividades administrativas, sob
+pena de prejuízo ao interesse público.
+
+                                                25
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                        PROBLEMÁTICA
+
+      Comumente, nesta municipalidade, são apresentadas justificativas nos
+  Estudos Técnicos Preliminares e nos Termos de Referência com a intenção de
+  enquadrar certos serviços como de natureza contínua, mesmo quando não o são,
+  para que sejam utilizados os prazos máximos para as sucessivas prorrogações
+  inerentes a este tipo de contratação.
+
+                                    ANÁLISE DO TCU
+
+           Acórdãos                                     Dispositivos
+
+                               Relatório
+                               Enunciado
+                               O caráter contínuo de um serviço (art. 57, inciso II, da Lei
+                               8.666/1993)    é    determinado   por   sua essencialidade      para
+    ACÓRDÃO Nº 10138/2017 –
+                               assegurar a integridade do patrimônio público de forma
+      TCU - Segunda Câmara
+                               rotineira e permanente ou para manter o funcionamento das
+                               atividades finalísticas do ente administrativo, de modo que sua
+                               interrupção possa comprometer a prestação de um serviço
+                               público ou o cumprimento da missão institucional.
+
+                               Relatório
+                               2.1.4 Os serviços de fornecimento de passagens aéreas não
+                               foram considerados de natureza contínua por esta Corte de
+                               Contas no âmbito do TC 250.226/1997-9, que trata da
+                               prestação de contas da [Universidade] (...), pois entendeu-se
+                               que a supressão de tais serviços não iria ocasionar a suspensão
+                               ou o comprometimento das atividades da referida Universidade
+    ACÓRDÃO Nº 1196/2006 –     (...).
+      TCU - Primeira Câmara
+                               2.1.5 Contudo, no caso do [Ministério] órgão responsável,
+                               dentre tantas outras atividades, pela coordenação e fiscalização
+                               do [Sistema], percebe-se que a realização de viagens faz parte
+                               das atividades de seus servidores. Assim, no caso concreto,
+                               entende-se    que   o   fornecimento    de   passagens   deva    ser
+                               considerado como um serviço de natureza Continuada.
+
+                                             26
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                               Voto
+                               3. O referido ajuste tratou da contratação da empresa
+                               [Mobiliário Ltda.], para a prestação de serviços de manutenção,
+                               fornecimento, instalação, recuperação e remanejamento de
+                               divisórias, armários especiais, balcões, lambris e estações de
+                               trabalho, nos Edifícios Sede e Anexos "A" e "B" do Ministério da
+                               Agricultura e do Abastecimento, bem como nas Delegacias
+                               Federais de Agricultura (DFAs) e no Instituto Nacional de
+                               Meteorologia (INMET) , de acordo com as especificações e
+                               condições contidas no Edital de Concorrência 2/2001.
+                               [...]
+    ACÓRDÃO Nº 6528/2013 –
+      TCU - Primeira Câmara    11. [...], os serviços objeto do contrato 22101/022/2001 -
+                               manutenção,     fornecimento,    instalação,   recuperação    e
+                               remanejamento de divisórias, armários, balcões, lambris e
+                               estações de trabalho - não se coadunam com o conceito de
+                               natureza contínua. Dessa forma, o presente caso concreto foge
+                               ao que preconiza o art. 57, inciso II, da Lei 8.666/1993, v.g.
+                               entendimento firmado por essa Corte no julgamento do
+                               Acórdão 2.682/2005, que aponta apenas tratarem de serviços
+                               contínuos "contratos cujos objetos correspondam a obrigações
+                               de fazer e a necessidades permanentes".
+
+                       Deverá ser obedecido o art. 106 e art. 107 da Lei Federal Nº
+                                                   14.133/2021.
+
+ 1.12    PERMISSÃO PARA ADESÃO POR ITEM EM LICITAÇÃO PARA REGISTRO
+         DE PREÇO ORGANIZADA EM LOTE, QUANDO O ITEM PARA O QUAL SE
+         SOLICITOU A ADESÃO NÃO TINHA O PREÇO MAIS BAIXO.
+
+        O TCU é de opinião que, em regra, a licitação por Registro de Preço se faz por
+item. Contudo, em alguns casos é possível o agrupamento de itens, a partir de critérios
+que devem ser evidenciados nos estudos que levaram a formação dos grupos. No caso
+de eventual pedido de adesão, a formação do grupo deveria ser respeitada, admitindo a
+carona por item como condição excepcional.
+
+                                             27
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                      PROBLEMÁTICA
+
+        Em licitações adjudicadas pelo menor preço por lote (excepcionais) realizadas
+    pelo município de Goiânia, são realizadas adesões (caronas) apenas de alguns
+    itens do lote, sem a comprovação de que a licitante vencedora ofertou na licitação
+    o menor valor para o item aderido.
+
+                                      ANÁLISE DO TCU
+
+           Acórdãos                                          Dispositivos
+
+                                EMENTA: determinação à (Fundação) para que se abstenha de
+                                autorizar a adesão à ata de registro de preços para aquisição
+                                separada de itens de objeto adjudicado por preço global para
+    ACÓRDÃO Nº 3.081/2016 –
+                                os quais a licitante vencedora não tenha apresentado o menor
+         TCU - Plenário
+                                preço, assim como a autorização de caronas a órgãos não
+                                participantes,       sem    que   estes          obedeçam             aos   critérios
+                                estabelecidos.
+
+                                (...) É indevida a utilização da ata de registro de preços por
+                                quaisquer interessados – incluindo o próprio gerenciador, os
+                                órgãos participantes e eventuais caronas, caso tenha sido
+                                prevista a adesão para órgãos não participantes – para
+                                aquisição separada de itens de objeto adjudicado por preço
+                                global de lote ou grupo para os quais o fornecedor convocado
+                                para assinar a ata não tenha apresentado o menor preço na
+    ACÓRDÃO Nº 1.893/2017 –
+                                licitação. “autorizar a utilização da ata de registro de preços
+         TCU - Plenário
+                                por    quaisquer      interessados         (incluindo       o     próprio       órgão
+                                gerenciador, os órgãos participantes e eventuais caronas -
+                                caso    tenha    sido      prevista    a     adesão         para       órgãos    não
+                                participantes) para aquisição separada de itens de objeto
+                                adjudicado por preço global de lote/grupo para os quais o
+                                fornecedor      convocado       para       assinar      a       ata    não      tenha
+                                apresentado      o    menor     preço       no    pregão         eletrônico      SRP
+                                448/2016.
+
+                                                28
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+2.    DEFICIÊNCIAS NA ANÁLISE TÉCNICA DA PROPOSTA DA CONTRATADA
+
+2.1     VÍCIOS ENCONTRADOS NA PROPOSTA DA CONTRATADA.
+
+       Em processos de licitação, a conformidade com as regras e regulamentos é crucial
+para garantir a transparência, a imparcialidade e a eficácia do processo. Um aspecto
+importante a ser considerado são os erros formais em licitações, que podem ter impactos
+significativos nas empresas que participam desses procedimentos.
+
+                                            PROBLEMÁTICA
+
+                Alguns orçamentos apresentados pelas empresas vencedoras de
+      certames licitatórios nesta municipalidade, muitas vezes apresenta equívocos,
+      tais como:
+
+                 orçamento apresentado pelas empresas participantes do processo
+      licitatório, sem a devida análise técnica das empresas, que deveriam
+      questionar algumas problemáticas do orçamento da Administração, mas não o
+      fazem;
+
+                 Em suas propostas, as empresas ofertam descontos nos serviços em
+      relação    aos   preços   estimados    pela   Administração   e,   posteriormente,
+      modificam os custos unitários e consumos dentro das composições no objetivo
+      de alinhar o valor da composição em relação ao ofertado, porém, sem efetuar
+      a real avaliação dos quesitos necessários para realizar o serviço. O esperado
+      seria o contrário, avaliar primeiramente a realidade de consumos e custos
+      unitários dos insumos necessários para realizar o serviço, e a partir daí,
+      totalizar o valor da composição do serviço. Como consequência dessa
+      conduta, são ofertados custos diferentes para insumos iguais, conduta já
+      rechaçada pelo TCU, e que acaba por inviabilizar a comprovação de
+      desequilíbrio contratual pela alta de preços desses insumos em momento
+      futuro.
+
+                                               29
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                    ANÁLISE DO TCU
+
+           Acórdãos                                      Dispositivos
+
+                                9.1.5. A proposta ofertada deverá seguir as quantidades do
+                                orçamento-base da licitação, cabendo, no caso de identificação
+                                de erros de quantitativos nesse orçamento, proceder-se
+                                à impugnação tempestiva do instrumento convocatório.
+                                Orientações para elaboração de planilhas orçamentárias de
+                                obras públicas – 2014
+                                4 - Como a licitante deve proceder ao constatar que
+                                há erro no orçamento estimativo              elaborado            pela
+                                Administração?
+    ACÓRDÃO Nº 1.977/2013-      Resposta: No caso de identificação de erros de quantitativos
+        TCU - Plenário
+                                nesse      orçamento,       deve-se     realizar    a impugnação
+                                tempestiva do instrumento convocatório, tal qual assevera o
+                                art. 41, parágrafo 2o, da Lei n. 8.666/1993 (ou o art. 45,
+                                inciso I, da Lei n. 12.462/2011 quando utilizado o RDC), pois a
+                                proposta    ofertada     deverá   obrigatoriamente       seguir    as
+                                quantidades   do     orçamento-base     da   licitação, cabendo     a
+                                desclassificação da empresa que não cumprir tal regra. A
+                                Administração, por sua vez, reconhecendo o erro em sua
+                                planilha orçamentária, deve publicar o aviso de alteração no
+                                edital de licitação e reabrir o prazo originalmente fixado para a
+                                apresentação de propostas.
+
+                                9.5. dar ciência ao (Município) e à (entidade) sobre as
+                                seguintes impropriedades, para evitar a ocorrência de outras
+                                semelhantes    em      contratações   financiadas   com    recursos
+                                públicos da União:
+                                (...)
+    ACÓRDÃO Nº 2.729/2018-
+        TCU - Plenário          9.6. determinar à Secretaria de Controle Externo no (Estado)
+                                que:
+                                9.6.1. calcule o sobrepreço associado à prática
+                                de preços diferentes para serviços iguais no Contrato
+                                01.2012.066 e, se confirmado, inclua nas oitivas item
+                                destinado ao contraditório do (município) e da (empresa);
+
+                                              30
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                      Ver item 4.9 - Preços diferentes para os insumos.
+
+3.     IRREGULARIDADES OBSERVADAS NAS GESTÕES DAS OBRAS E SERVIÇOS
+       DE ENGENHARIA
+
+3.1     MANUTENÇÃO DO DESCONTO OBTIDO NA LICITAÇÃO
+
+       Nos aditivos de acréscimos/decréscimos de serviços (sempre que houver alteração
+na planilha de custos), a planilha de referência também deverá ser atualizada, a fim de
+verificar se o desconto após o novo aditivo será mantido, conforme orientações do
+Decreto Nº 7.983/2013 e da Lei 14.133/21:
+
+             Decreto Nº 7.983/2013
+             Art. 14. A diferença percentual entre o valor global do contrato e o preço global de
+             referência não poderá ser reduzida em favor do contratado em decorrência de aditamentos
+             que modifiquem a planilha orçamentária.
+
+             Lei 14.133/21
+             Art. 128. Nas contratações de obras e serviços de engenharia, a diferença percentual entre
+             o valor global do contrato e o preço global de referência não poderá ser reduzida em favor
+             do contratado em decorrência de aditamentos que modifiquem a planilha orçamentária.
+
+                                         PROBLEMÁTICA
+
+          É frequente, nos contratos deste município, quando dos Termos Aditivos
+     (Acréscimo/supressão de serviço), a ausência do estudo paradigma acerca da
+     manutenção do desconto global ofertado na proposta contratual. Nota-se nos
+     aditivos encaminhados a esta casa, a aplicação do percentual do desconto ofertado
+     na licitação apenas nos itens novos, esquecendo de realizar a avaliação da
+     manutenção do desconto no valor global contratual.
+
+                                                  31
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                    ANÁLISE DO TCU
+
+           Acórdãos                                       Dispositivos
+
+                                ACORDAM os Ministros do Tribunal de Contas da União,
+                                reunidos em Sessão Plenária, ante as razões expostas pelo
+                                Relator, em:
+                                (...)
+
+                                9.3.2.6.   estabelecer,   nos    editais   de   licitação,   que,   na
+                                hipótese   de celebração       de   aditivos    contratuais para     a
+                                inclusão de novos serviços, o preço desses serviços será
+    ACÓRDÃO Nº 2440/2014 -      calculado considerando o custo de referência e a taxa de BDI
+        TCU - Plenário
+                                de referência especificada no orçamento-base da licitação,
+                                subtraindo desse preço de referência a diferença percentual
+                                entre o valor do orçamento-base e o valor global do contrato
+                                obtido na licitação, com vistas a garantir o equilíbrio
+                                econômico-financeiro      do    contrato   e    a   manutenção      do
+                                percentual     de   desconto    ofertado   pelo     contratado,     em
+                                atendimento ao art. 37, inciso XXI, da Constituição Federal e
+                                aos arts. 14 e 15 do Decreto n. 7.983/2013;
+
+                   Observar a Orientação Técnica sobre a metodologia de cálculo do
+                    limite de percentual previsto no art. 65, da lei nº 8.666/93 e art.
+                        124 da Lei 14.133/21 e a vedação da compensação entre
+                              acréscimos e supressões, observar o item 4.7.
+
+3.2 ADITIVOS IRREGULARES EM EMPREITADA POR PREÇO GLOBAL
+
+      Nas empreitadas por preço global (EPG) é possível realizar aditivos de itens,
+decorrentes de erro ou omissão no projeto, apenas após demonstrada a sua relevância a
+partir da análise de compatibilidade do seu montante com o risco definido no Benefício e
+Despesas Indiretas – BDI.
+
+      Primeiramente deve-se verificar se a alteração é qualitativa ou quantitativa, ou
+seja, se a justificativa para a alteração contratual é uma nova demanda da administração
+ou um ajuste nos itens por erro de projeto, respectivamente.
+
+                                               32
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+      Caso a alteração seja qualitativa, é possível a alteração contratual por ser uma
+nova demanda da Administração, sempre sendo necessário respeitar os limites da Lei.
+
+      Caso a alteração seja quantitativa, ou seja, a quantidade de itens estimados está
+diferente da quantidade realmente executada, há que se verificar se a proposta de
+alteração respeita o limite de 10% definido pelo inciso II do art. 13 do Decreto nº
+7.983/2013, além dos pontos, definidos pelo Acórdão TCU nº 1.977/2013-Plenário.
+
+                                    PROBLEMÁTICA
+
+      Comumente, na gestão dos contratos em empreitada por preço global, são
+  adotados de forma equivocada, conceitos inerentes à empreitada por preço
+  unitário, seja pela ausência da previsão editalícia de pontos demonstrados pelo
+  Acordão 1977/2013, seja pela inobservância dos regramentos aplicáveis ao EPG.
+
+                                   ANÁLISE DO TCU
+
+           Acórdãos                                      Dispositivos
+
+                                9.1.7. quando constatados, após a assinatura do contrato,
+                                erros ou omissões no orçamento relativos a pequenas
+                                variações quantitativas nos serviços contratados, em regra,
+                                pelo fato de o objeto ter sido contratado por "preço certo e
+                                total", não se mostra adequada a prolação de termo
+                                aditivo, nos termos do ideal estabelecido no art. 6º, inciso
+                                VIII, alínea "a", da Lei8.666/93, como ainda na cláusula de
+                                expressa concordância do contratado com o projeto básico,
+    ACÓRDÃO Nº 1977/2013 –      prevista no art. 13, inciso II, do Decreto 7.983/2013;
+         TCU - Plenário
+
+                                9.1.8.   excepcionalmente,        de   maneira       a    evitar    o
+                                enriquecimento sem causa de qualquer das partes, como
+                                também para garantia do valor fundamental da melhor
+                                proposta e da isonomia, caso, por erro ou omissão no
+                                orçamento,          se   encontrarem     subestimativas            ou
+                                superestimativas relevantes nos quantitativos da planilha
+                                orçamentária, poderão ser ajustados termos aditivos para
+                                restabelecer   a    equação   econômico-financeira       da   avença,
+
+                                               33
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                situação em que se tomarão os seguintes cuidados:
+
+                                9.1.8.1. observar se a alteração contratual decorrente não
+                                supera ao estabelecido no art. 13, inciso II, do Decreto
+                                7.983/2013, cumulativamente com o respeito aos limites
+                                previstos nos §§ 1º e 2º do art. 65 da Lei 8.666/93, estes
+                                últimos,    relativos     a    todos        acréscimos     e    supressões
+                                contratuais;
+
+                                9.1.8.2. examinar se a modificação do ajuste não ensejará a
+                                ocorrência do "jogo de planilhas", com redução injustificada
+                                do desconto inicialmente ofertado em relação ao preço
+                                base do certame no ato da assinatura do contrato, em prol do
+                                que estabelece o art. 14 do Decreto 7.983/2013, como
+                                também do art. 37, inciso XXI, da Constituição Federal;
+
+                                9.1.8.3. avaliar se a correção de quantitativos, bem como a
+                                inclusão de serviço omitido, não está compensada por
+                                distorções em outros itens contratuais que tornem o valor
+                                global da avença compatível com o de mercado;
+
+                                9.1.8.4.    verificar, nas superestimativas relevantes,                  a
+                                redundarem no eventual pagamento do objeto acima do
+                                preço      de   mercado        e,    consequentemente,            em   um
+                                superfaturamento,         se        houve    a    retificação   do   acordo
+                                mediante termo aditivo, em prol do princípio guardado nos
+                                arts. 3º, caput c/c art. 6º, inciso IX, alínea "f"; art. 15, § 6º; e
+                                art. 43, inciso IV, todos da Lei 8.666/936;
+
+                                9.1.8.5. verificar, nas subestimativas relevantes, em cada
+                                caso concreto, a justeza na prolação do termo aditivo firmado,
+                                considerando a envergadura do erro em relação ao valor
+                                global da avença, em comparação do que seria exigível
+                                incluir como risco/contingência no BDI para o regime
+                                de empreitada global, como também da exigibilidade de
+                                identificação prévia da falha pelas licitantes – atenuada pelo
+                                erro cometido pela própria Administração –, à luz, ainda, dos
+                                princípios da vedação ao enriquecimento sem causa, da
+                                isonomia, da vinculação ao instrumento convocatório, do
+                                dever de licitar, da autotutela, da proporcionalidade, da
+                                economicidade,       da   moralidade,        do    equilíbrio   econômico-
+                                financeiro do contrato e do interesse público primário;
+
+                                                34
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                9.1.3. inclua nos editais, doravante, cláusula que estabeleça,
+                                de forma objetiva, o que será objeto de aditamento durante a
+                                execução da avença, estabelecendo, por exemplo, percentuais
+                                de   tolerância    quantitativa   admitidos   em     cada   item   do
+     ACÓRDÃO Nº 734/2018 -      orçamento que torne descabida a celebração de aditivo, bem
+         TCU - Plenário
+                                como a necessidade de que a imprecisão se refira a serviço
+                                materialmente relevante do empreendimento (avaliado de
+                                acordo com a metodologia ABC), em observância ao princípio
+                                da segurança jurídica, conforme art. 6º, VIII, ‘a’ c/c art. 47,
+                                art. 49 e art. 65, II, ‘d’, todos da Lei 8.666/93.
+
+                      Ver item 4.1 - Percentual de tolerância de erro de projeto em
+                    preço global e 4.2 – Definição do que pode ser aditivado e o que
+                         configura superestimativas e subestimativas relevantes.
+
+   3.3 EXECUÇÃO DE SERVIÇOS SEM A FORMALIZAÇÃO DO TERMO ADITIVO
+
+       Não se pode executar nenhum serviço sem a devida prévia formalização
+contratual. O parágrafo único do art. 60 da Lei 8.666/93 e o § 2º do art. 95 da Lei
+14.133/21 consideram nulo e de nenhum efeito o contrato verbal.
+
+       Além disso, a execução de itens sem cobertura contratual e prévia disponibilidade
+orçamentária pode ensejar ato de improbidade administrativa, conforme previsto pelo
+inciso IX do art. 10 da Lei 8.429/1992.
+
+       O art. 132 da Lei 14.133/21 fixou que “a formalização do termo aditivo é condição
+para a execução, pelo contratado, das prestações determinadas pela Administração no
+curso da execução do contrato, salvo nos casos de justificada necessidade de
+antecipação de seus efeitos, hipótese em que a formalização deverá ocorrer no prazo
+máximo de 1 (um) mês”.
+
+       É sabido que eventualmente uma obra pode demandar uma execução contratual
+urgente. Como realmente não há a possibilidade de executar sem a devida formalização
+contratual prévia, recomenda-se que os órgãos/secretarias que executam obras
+
+                                              35
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+elaborem um fluxo prioritário de aprovação de aditivo contratual para esses casos,
+evitando assim atrasos no cronograma da obra e mantendo a execução do contrato no
+rigor da lei.
+
+                                     PROBLEMÁTICA
+
+   Verifica-se nesta municipalidade, a deliberação da execução de serviços fora da
+   Planilha Contratual, com a justificativa da não interrupção da execução da obra,
+   uma vez que a tramitação processual acaba por ser morosa. Entretanto, tal conduta
+   é ilegítima, irregular e pode ensejar a responsabilização pessoal.
+
+                                    ANÁLISE DO TCU
+
+                Acórdãos                               Dispositivos
+
+                                  Voto(...)
+                                  O cumprimento das formalidades anteriores às alterações
+                                  contratuais é que possibilita a ampla fiscalização do contrato
+                                  administrativo, em todos os seus níveis. O termo aditivo,
+                                  como requisito de validade, precisa atravessar todas as suas
+    ACÓRDÃO Nº 1.227/2012 –
+         TCU - Plenário           fases, até atingir a sua eficácia, desde a solicitação e
+                                  fundamentação, verificação de disponibilidade orçamentária,
+                                  até o exame de legalidade (pelo jurídico), atravessando o
+                                  juízo de conveniência e oportunidade em todos os planos de
+                                  controle do órgão; do fiscal do contrato, ao ordenador de
+                                  despesas.
+
+    3.4 ADITIVO       EXTRAPOLANDO            OS    LIMITES    LEGAIS       PERMITIDOS             ÀS
+        ALTERAÇÕES DE CONTRATOS
+
+       Os aditamentos de contratos administrativos em virtude de acréscimos ou
+supressões ao objeto avençado, além de não poderem transfigurar o objeto contratado,
+não podem extrapolar o limite de 25% (obras novas) ou 50% (reformas) do valor inicial
+do contrato, fixado no §1º do artigo 65 da Lei 8.666/93 e no art. 125 da Lei 14.133/21,
+sendo vedada a compensação entre acréscimos e supressões contratuais. As alterações
+
+                                               36
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+de quantitativos devem, assim, ser calculadas sobre o valor original do contrato,
+aplicando-se a cada uma, sem compensação com as demais, os limites da lei.
+
+         Excepcionalmente, os acréscimos de obras e serviços de engenharia podem
+ultrapassar os limites da Lei, desde que sejam consensuais e quando preenchidas,
+cumulativamente, as condições estabelecidas na Decisão 215/1999 - TCU - Plenário, a
+saber:
+
+            a) Devem ser necessárias à completa execução do objeto original do
+                 contrato, à otimização do cronograma de execução e à antecipação dos
+                 benefícios sociais e econômicos decorrentes;
+            b) Devem decorrer de fatos supervenientes que impliquem dificuldades não
+                 previstas ou imprevisíveis por ocasião da contratação inicial;
+            c) Não podem acarretar a Administração encargos contratuais superiores aos
+                 oriundos de uma eventual rescisão contratual por razões de interesse
+                 público, acrescidos aos custos da elaboração de um novo procedimento
+                 licitatório;
+            d) Não podem transfigurar o objeto originalmente contratado;
+            e) O contratado deve ter capacidade técnica e econômica-financeira para
+                 executar as alterações; e
+            f)   Deve ser demonstrado que as consequências da outra opção (rescisão
+                 contratual, seguida de nova licitação e contratação) importam sacrifício
+                 insuportável ao interesse público primário (interesse coletivo) a ser
+                 atendido pela obra ou serviço, ou seja, gravíssimas a esse interesse,
+                 inclusive quanto à sua urgência e emergência.
+
+                                      PROBLEMÁTICA
+
+  Ocorrem em alguns termos aditivos de acréscimo/supressão de serviços:
+    a) A ausência da comprovação de que a alteração contratual é decorrente de um
+          fato ocorrido ou conhecido após a contratação, sendo a solução aplicada, a
+          melhor às finalidades e ao interesse público;
+    b) A compensação entre acréscimos e supressões de itens contratuais;
+    c) E em casos em que os limites estabelecidos no §1º do artigo 65 da Lei
+          8.666/93 e no art. 125 da Lei 14.133/21, não são preenchidas/apresentadas
+          as condições constantes na Decisão 215/1999 - TCU – Plenário.
+
+                                              37
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                   ANÁLISE DO TCU
+
+           Acórdãos                                             Dispositivos
+
+                                Enunciado
+                                As reduções ou supressões de quantitativos decorrentes de
+                                alteração contratual devem ser consideradas de forma isolada,
+                                ou seja, o conjunto de reduções e o conjunto de acréscimos
+    ACÓRDÃO Nº 3.266/2022 –     devem ser sempre calculados sobre o valor original do
+         TCU - Plenário
+                                contrato,    aplicando-se         a     cada        um     desses     conjuntos,
+                                individualmente e sem nenhum tipo de compensação entre
+                                eles, os limites de alteração estabelecidos no art. 65, § 1º, da
+                                Lei 8.666/1993.
+
+                                 Enunciado
+                                 A extrapolação excepcionalíssima dos limites estabelecidos
+                                 no art.65, §§ 1º e 2º, da Lei 8.666/1993 para alterações
+                                 consensuais qualitativas de contratos de obras e serviços
+                                 somente      é       possível   se    satisfeitas        cumulativamente        as
+                                 seguintes exigências estabelecidas na Decisão 215/1999-
+                                 Plenário: a) não acarretar para a Administração encargos
+                                 contratuais superiores àqueles oriundos de uma eventual
+                                 rescisão     contratual         por    razões       de    interesse     público,
+                                 acrescidos       aos      custos      da      elaboração      de     um    novo
+                                 procedimento licitatório; b)não possibilitar a inexecução
+                                 contratual,      à     vista    do    nível    de   capacidade        técnica   e
+                                 econômico-financeira do contratado; c) decorrer de fatos
+     ACÓRDÃO Nº 781/2022-
+         TCU - Plenário          supervenientes que impliquem dificuldades não previstas ou
+                                 imprevisíveis por ocasião da contratação inicial; d) não
+                                 ocasionar        a     transfiguração         do     objeto       originalmente
+                                 contratado em outro de natureza e propósito diversos; e) ser
+                                 necessária para a completa execução do objeto original do
+                                 contrato, para a otimização do cronograma de execução e
+                                 para a antecipação dos benefícios sociais e econômicos
+                                 decorrentes; f) restar demonstrado, na motivação do ato de
+                                 alteração do contrato, que as consequências da rescisão
+                                 contratual,      seguida        de    nova      licitação     e    contratação,
+                                 importariam sacrifício insuportável ao interesse público a ser
+                                 atendido pela obra ou serviço, inclusive quanto à sua
+                                 urgência e emergência.
+
+                                                  38
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                    Observar a Orientação Técnica GERAOP/CGM Nº 002/2024 sobre
+                    a metodologia de cálculo do limite de percentual previsto no art.
+                     65, da lei nº 8.666/93 e art. 124 da Lei 14.133/21 e a vedação
+                              da compensação entre acréscimos e supressões
+
+   3.5 EQUÍVOCO NA ESTIMATIVA DO PRAZO DE EXECUÇÃO CONTRATUAL
+
+      A ausência ou a elaboração de forma inadequada do planejamento de uma obra
+gera prejuízos para todos os envolvidos. Quando o contrato assinado entre a empresa e
+o órgão público não pode ser cumprido em virtude de deficiências de planejamento, para
+que não seja necessário outro processo licitatório, uma das soluções é o aditamento, o
+que provavelmente irá acarretar em aumento de custos contratuais.
+
+                                        PROBLEMÁTICA
+
+      A subestimação dos prazos é um dos erros mais comuns nos contratos
+  firmados por essa Municipalidade. A Administração, acaba subestimando o tempo
+  necessário para a execução do projeto, levando a sérios problemas durante a
+  execução do contrato, como a necessidade de aditivos contratuais e até mesmo a
+  paralisação das obras.
+
+                                    ANÁLISE DO TCU
+
+           Acórdãos                                        Dispositivos
+
+                                Voto:
+
+                                (...)   Por    fim,   ressalto   que   os   resultados   da   presente
+                                fiscalização revelam que a Administração Pública possui ainda
+                                um amplo espaço de melhoria no que diz respeito à sua
+    ACÓRDÃO Nº 1.635/2024 –
+         TCU - Plenário         atuação       no planejamento das obras públicas,        especialmente
+                                quando há transferências de recursos federais por meio de
+                                convênios ou outros instrumentos congêneres.
+
+                                Como visto, aprimorar o desempenho desses órgãos e
+                                entidades na condução da fase de planejamento é crucial para
+
+                                                 39
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                   o alcance dos benefícios. Afinal, um planejamento bem
+                                   elaborado minimiza os riscos de atrasos, desperdícios e
+                                   sobrecustos, assegurando que a obra atenda às necessidades
+                                   da população de maneira eficaz. Além disso, facilita a
+                                   fiscalização e o controle por parte dos órgãos competentes,
+                                   promovendo maior transparência e responsabilidade na gestão
+                                   dos recursos públicos.
+
+                                   Porém, ainda é recorrente encontrar em nossas auditorias
+                                   problemas no planejamento dos empreendimentos. Muitos até
+                                   triviais, como o início de obras sem garantias mínimas de sua
+                                   conclusão, seja pela ausência de estudos adequados, seja pela
+                                   falta   de    um    planejamento   orçamentário     e   financeiro
+                                   apropriado.
+
+                       Observar a Orientação Técnica sobre elaboração de cronograma
+                        físico-financeiro e ver item 4.3 - Definição de cronograma por
+                                                       etapa e subetapa.
+
+   3.6 UTILIZAÇÃO DE ÍNDICES DE REAJUSTES EQUIVOCADOS
+
+       A   Lei   de   Licitações   prevê   o     reajuste   ao   instituir   que   o   edital    deverá
+obrigatoriamente indicar o “critério de reajuste, que deverá retratar a variação efetiva do
+custo de produção, admitida a adoção de índices específicos ou setoriais”, e disciplinando
+que os contratos deverão estabelecer os critérios, a data-base e a periodicidade do
+reajustamento de preços.
+
+       Cabe a Administração à eleição do índice adequado diante da diversidade de
+índices disponíveis, devendo ser previsto aquele que melhor reflita a variação de preços
+no segmento da contratação pretendida, de modo a assegurar a garantia constitucional
+de manutenção das condições efetivas da proposta. Caso não haja um índice específico
+para fazer frente à variação dos custos do objeto contratado, a Administração deverá
+eleger índice geral, optando, no caso, pelo mais conservador.
+
+                                                  40
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                     PROBLEMÁTICA
+
+      Dentre as irregularidades encontradas no que se refere à definição dos critérios
+  de reajuste, a mais recorrente nesta Administração é a definição de cálculo do
+  reajuste parametrizada em índices gerais de mercado, não considerando índices
+  setoriais porventura existentes.
+
+      No caso de obras de pavimentação e infraestrutura, a Administração opta por
+  utilizar a tabela de Índices de Reajustamento de Obras Rodoviárias publicada pelo
+  DNIT, que contém uma variedade de índices pertinentes às várias fases da
+  execução de obras de infraestrutura. Porém, os Termos de Referência e Contratos
+  deixam de listar alguns dos índices fornecidos pelo DNIT pertinentes ao reajuste de
+  todos os serviços presentes na planilha orçamentária, de forma que alguns serviços
+  acabam por não ter o índice mais específico para cálculo do reajuste especificado
+  em contrato.
+
+                                     ANÁLISE DO TCU
+
+           Acórdãos                                      Dispositivos
+
+                                9.4.1 [...] dar ciência à Prefeitura Municipal de [...] acerca da
+                                irregularidade na utilização do Índice Nacional de Preços ao
+                                Consumidor Amplo Especial IPCA-E como índice de reajuste do
+                                contrato   para     a   construção   da   Unidade   de   Atenção
+                                Especializada em Saúde, objeto do Contrato de Repasse
+                                0326471- 93/2010, vez que tal índice é genérico e não reflete
+    ACÓRDÃO Nº 2.594/2016 –
+                                com precisão à variação dos custos da construção civil, o que
+         TCU - Plenário
+                                afronta o disposto na Lei nº 8.666, de 1993, art. 40, XI e art.
+                                37, XXI da Constituição Federal, para que, na eventual
+                                repetição da licitação em análise ou em contratações futuras
+                                de mesma natureza, seja utilizado o INCC (Índice Nacional de
+                                Custo da Construção) ou índice mais específico como critério
+                                de reajuste;
+
+                                               41
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                           Caso seja utilizado mais de um índice de reajuste, deverão ser
+                          apontados na planilha orçamentária os índices de reajustes item
+                                                         a item.
+
+   3.7 MEDIÇÃO E PAGAMENTO EM EMPREITADA POR PREÇO GLOBAL (EPG)
+
+       Nas contratações para execução de obras e serviços de engenharia sob o regime
+de empreitada por preço global, não devem ser realizadas medições e pagamentos de
+itens de etapas não concluídas e/ou de valores totais em desacordo com a previsão do
+cronograma físico-financeiro.
+
+       O risco de execução para a contratada é maior na empreitada por preço global, já
+que pode haver erros nos quantitativos no orçamento. Assim, geralmente, as contratadas
+cobram um valor um pouco maior, considerando esse risco. Por outro lado, a execução é
+facilitada para a fiscalização e o preço final da obra é mais condizente com o valor
+previamente contratado.
+
+       O risco de execução para a contratada é menor na empreitada por preço unitário,
+já que receberá por todos os quantitativos de itens executados. É muito comum nesse
+tipo de contratação que diversos itens sejam aditivados ao longo da execução,
+aumentando o valor inicialmente contratado, além de dificultar a gestão contratual, pelo
+elevado número de aditivos.
+
+                                   PROBLEMÁTICA
+
+       Comumente,      nesta    municipalidade,    são   apresentadas     falhas   no
+  desenvolvimento do cronograma físico-financeiro das obras em empreitada por
+  preço global (cronograma inadequado – preço unitário). Ocorre que ao invés de
+  corrigir o cronograma físico-financeiro existente, o profissional responsável pela
+  fiscalização contratual realiza a aferição dos serviços executados conforme modelo
+  empregado na empreitada por preço unitário, ou seja, verificando precisamente o
+  quantitativo do material empregado na obra naquele período. Dessa forma, paga-se
+  o risco da contratada e tem-se toda a dificuldade da medição pela fiscalização.
+  Além disso, ocorrem os ajustes indevidos nos quantitativos pagos, por meio de
+  aditivos.
+
+                                           42
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                    ANÁLISE DO TCU
+
+           Acórdãos                                      Dispositivos
+
+                                9.4. dar ciência a [entidade], com fundamento no art. 9°,
+                                incisos I e II, da Resolução-TCU 315/2020, de que as
+                                impropriedades a seguir se opõem ao art. 46, §9°, da Lei
+                                14.133/2021:
+                                9.4.1. indefinição no instrumento convocatório de marcos
+                                contratuais que estabeleçam critérios e etapas de medição e
+    ACÓRDÃO Nº 1795/2024 -      pagamento;
+        TCU – Plenário
+                                9.4.2. adoção de cronograma físico-financeiro desconexo ao
+                                cumprimento       de   metas   de   resultado   quantificáveis   e
+                                identificáveis;
+                                9.4.3. em regime de empreitada por preço global, adoção de
+                                sistemática   de   medição     referenciada   pela   execução    de
+                                quantidades de itens unitários.
+
+                     Observar a Orientação Técnica GERAOP/CGM Nº 001/2024 para
+                      a elaboração de cronograma físico-financeiro (por eventos) e
+                     medições em contratações por preço global e ainda observar o
+                                                        item 4.4.
+
+   3.8 MANUTENÇÃO DO CRONOGRAMA FÍSICO-FINANCEIRO ATUALIZADO
+
+       O art. 12 do Decreto nº 7.983/2013 define que o cronograma físico-financeiro
+deve fazer parte da minuta de contrato, contendo a especificação física completa das
+etapas necessárias à medição, ao monitoramento e ao controle das obras. Deverá
+mostrar também o que será executado, com seu respectivo valor, em cada medição, ou
+seja, o que será realizado a cada mês, durante todo o período, até a conclusão do objeto.
+
+       O cronograma físico-financeiro deve estar atualizado com a execução contratual.
+Em casos de atraso significativos, a Unidade deverá solicitar que a contratada faça um
+termo aditivo para atualizá-lo. Caso contrário, o controle da execução ficará prejudicado.
+
+                                              43
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+      Importante destacar que, antes da atualização do cronograma, a Unidade deverá
+fazer um levantamento dos atrasos na execução, inclusive instaurando procedimento de
+apuração de responsabilidades e, em caso de culpa da contratada, não permitir reajustes
+de etapas atrasadas e aplicar as penalidades previstas em contrato.
+
+                                        PROBLEMÁTICA
+
+      No caso do município de Goiânia, verifica-se que a alteração do cronograma
+  físico-financeiro é tratado como mera formalidade processual, não refletindo um
+  replanejamento da execução do objeto.
+
+                                    ANÁLISE DO TCU
+
+           Acórdãos                                       Dispositivos
+
+                                8.1.2 - Providencie, inclusive para as obras relativas aos
+                                Convênios nºs015/2000, 081/2000, 039/1999 e 08/2000:
+                                (...)
+                                b) os cronogramas físico-financeiros atualizados que
+     DECISÃO Nº 835/2002 –      possibilitem    visualizar       o   acompanhamento       da    sua
+         TCU - Plenário
+                                programação         e    a     compatibilidade     da   execução
+                                contratual ao longo do prazo estipulado para seu
+                                término,    bem         como    facilitar   sua   supervisão,   em
+                                conformidade com o disposto nos arts. 6º, IX, 8ºe 67, da Lei
+                                nº 8.666/93;
+
+                    Observar a Orientação Técnica GERAOP/CGM Nº 001/2024 sobre
+                       elaboração de cronograma físico-financeiro e ver item 4.5 -
+                      Definição de critérios para atualização do cronograma físico
+                                           financeiro com a execução.
+
+   3.9 ATRASOS – APURAÇÃO DE RESPONSABILIDADE E REAJUSTE
+
+      Todo atraso do cronograma físico-financeiro deve ser verificado. Em caso de
+atrasos na execução do contrato ocasionados pela contratada, devem ser instaurados
+
+                                               44
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+procedimentos de apuração de responsabilidade com vistas à aplicação das penalidades
+contratuais.
+
+       Além disso, conforme Decreto Municipal Nº 5.201/2023, que estabelece regras
+para o reajuste de preços nos contratos a serem firmados pelos órgãos e entidades da
+administração pública municipal direta e indireta, devem ser revisados os reajustes
+apostilados providenciando a dedução dos serviços previstos no cronograma físico
+financeiro que não foram executados por culpa do contratado.
+
+       Levando em consideração as boas práticas encontradas em contratos de outras
+unidades federativas, verifica-se que não é viável a apuração de responsabilidade por
+atraso a cada medição. Assim, com o intuito de dar uma oportunidade de recuperação
+para a contratada e facilitar a rotina da unidade em relação a processos de apuração de
+responsabilidades, sugere-se que esteja definido, na minuta de contrato, o prazo de
+verificação de eventuais atrasos em períodos maiores, como 3 ou 6 meses, dependendo
+do período de vigência contratual.
+
+                                     PROBLEMÁTICA
+
+       Em diversos Termos Aditivos (prorrogação de prazo), não é apresenta
+  justificativa clara, quanto a definição da responsabilidade pelo atraso ocorrido. Além
+  disso, mesmos nos casos em que é definida a culpa pelo atraso contratual, seja da
+  Contratante ou do Contratado, não são tomadas as medidas cabíveis (aplicação de
+  multas contratuais e demais penalidades previstas em lei).
+
+                                     ANÁLISE DO TCU
+
+           Acórdãos                                   Dispositivos
+
+                                Enunciado
+
+                                O atraso na execução de obras públicas é ocorrência de
+    ACÓRDÃO Nº 2714/2015 -
+        TCU – Plenário          extrema gravidade, sendo cabível, quando a Administração dá
+                                causa   ao   descumprimento   dos   prazos,   a   apuração   de
+                                responsabilidades dos gestores. Nos atrasos advindos de
+                                incapacidade ou mora da contratada, o órgão contratante tem
+                                o dever de adotar as medidas cabíveis para aplicar as multas
+
+                                             45
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                contratuais     e     demais    penalidades     previstas    em    lei.
+                                (Informativo de Licitações e Contratos nº265/2015. Ministro
+                                Relator: Benjamin Zymler).
+
+                               Voto (...)
+                               Outro    caso    são    os   atrasos   ocorridos    unicamente      em
+                               decorrência da incapacidade da contratada em cumprir o prazo
+                               ajustado. Mesmo quando a má avaliação provenha do projeto –
+                               e isso é recorrente –, se não existir modificação do cenário
+                               inicialmente pactuado, a empresa não faz jus à revisão do valor
+                               contratado; e nem, imediatamente, à dilação do prazo. O fato
+    ACÓRDÃO Nº 3.443/2012 -
+                               não encontra enquadramento nos ditames do art. 65 da Lei
+        TCU – Plenário
+                               8.666/93¹.
+
+                               Não houve situação imprevista ou agressão às das condições
+                               primeiramente avençadas que motivem a recomposição do
+                               equilíbrio econômico-financeiro do contrato.
+
+                               ¹ Art. 124, da Lei 14.133/2021.
+
+                               Voto (...)
+
+                               Se o prazo original fosse cumprido pela empresa contratada,
+                               não haveria falar em reajustamento de valores. A justificativa
+                               apresentada pela empresa pode, em tese, afastar a apenação
+                               prevista na cláusula oitava do instrumento de contrato, mas
+    ACÓRDÃO Nº 1.829/2007 -
+                               não possui o condão de obrigar a Chesf a arcar com esse
+        TCU – Plenário
+                               reajuste. Assim, remanesce o pagamento injustificado de
+                               reajustamento de preço, motivo por que acolho a proposta de
+                               formação de apartado de tomada de contas especial, com o
+                               intuito de citar os responsáveis para que recolham o valor
+                               devido   ou     apresentem      alegações   de   defesa,     na   forma
+                               discriminada pela Unidade Técnica no relatório precedente.
+
+                      Atender às determinações contidas no Decreto Municipal Nº
+                     5.201/2023, devendo o Gestor e o Fiscal do Contrato adotarem
+                     as devidas medidas conforme atribuições dadas pela Instrução
+
+                                               46
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                        Normativa CGM Nº 002/2018 no caso de descumprimento
+                                         contratual por parte da contratada.
+
+  3.10 ADMINISTRAÇÃO LOCAL PROPORCIONAL À EXECUÇÃO
+
+     Nas medições de serviços, o pagamento da Administração local (custos indiretos)
+deve ser proporcional a execução dos serviços (custos diretos) do período, a fim de
+evitar que esse item seja pago integralmente antes do término da execução contratual.
+
+                                     PROBLEMÁTICA
+
+      Alguns contratos de serviços de engenharia têm apresentado a medição da
+  administração local como um montante fixo mensal distorcendo os pagamentos e
+  podendo levar ao pagamento de valores indevidos ao construtor, quando este reduz
+  o ritmo de execução da obra.
+
+                                     ANÁLISE DO TCU
+
+           Acórdãos                                            Dispositivos
+
+                                 Relatório (...)
+                                 A jurisprudência consolidada deste Tribunal determina que os
+                                 editais de licitação de obras públicas devem prever critério
+                                 objetivo de medição para a administração local, com
+    ACÓRDÃO Nº 2512/2019 –
+                                 pagamentos proporcionais à execução financeira da
+         TCU - Plenário
+                                 obra, abstendo-se de prever o custeio desse item como um
+                                 valor    mensal        fixo   (ACÓRDÃO      1695/2018-TCU-Plenário,
+                                 1.002/2017-TCUPlenário,1.555/2017-TCU-Plenário,
+                                 2.440/2014-TCU-Plenário e outros).
+
+                               9.3.2.2. estabelecer, nos editais de licitação, critério objetivo
+                               de    medição        para       a   administração   local,   estipulando
+                               pagamentos proporcionais à execução financeira da obra,
+    ACÓRDÃO Nº 2622/2013 –
+         TCU - Plenário        abstendo-se de utilizar critério de pagamento para esse item
+                               como um valor mensal fixo, evitando-se, assim, desembolsos
+                               indevidos de administração local em virtude de atrasos ou de
+                               prorrogações injustificadas do prazo de execução contratual,
+
+                                                   47
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                 com fundamento no art. 37, inciso XXI, da Constituição Federal
+                                 e no arts. 55, inciso III, e 92, da Lei n. 8.666/1993;
+
+                      Observar a Orientação Técnica GERAOP/CGM Nº 001/2024 sobre
+                         elaboração de cronograma físico-financeiro e ver item 4.6 –
+                                  Administração local proporcional execução.
+
+3.11 ATUAÇÃO DO FISCAL DO CONTRATO E FORMALIZAÇÃO DO PROCESSO DE
+      MEDIÇÃO.
+
+       A deficiência de fiscalização na execução dos contratos administrativos por parte
+dos   agentes     designados   pela    administração     pública,    possibilita   condições     para
+irregularidades, o que compromete o atingimento dos resultados.
+
+       A eficiência, a eficácia e a efetividade de um contrato estão diretamente
+relacionadas ao desempenho do servidor quando do acompanhamento e quando da
+fiscalização da sua execução.
+
+       A fiscalização se efetiva no local da obra, por meio de visitas periódicas, tantas
+quantas forem necessárias para o acompanhamento de todas as suas etapas. Um fato
+que corrobora para a administração desastrosa de contratos é a falta de registro dos
+eventos decorridos na execução do objeto (diário de obras). Tais anotações servem para
+comprovar o acompanhamento diário da execução, assim como as medidas tomadas
+para correção de problemas encontrados, o que propicia maior segurança para a gestão e
+fiscalização   caso   ocorra   algum    questionamento       do     contratado,    ou     dos   órgãos
+fiscalizadores.
+
+       Além disso, cabe a fiscalização contratual analisar e instruir, com as devidas
+memórias de cálculo, laudos conclusivos, fotografias e justificativas técnicas todas as
+medições contratuais.
+
+       A medição da obra é fundamental para se acompanhar o andamento dos projetos,
+e permite que se façam correções, tempestivamente, para corrigir falhas e prevenir
+atrasos no cronograma de obras.
+
+                                               48
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+       A fiscalização deve realizar a medição conjuntamente com o engenheiro da
+contratada definindo os serviços que foram executados durante o período, bem como
+verificando a qualidade desses serviços.
+                                      PROBLEMÁTICA
+
+       São apresentados processos de medição subjetivos com falta de clareza na
+  definição dos critérios que foram aplicados para apurar o valor devido ao
+  contratado (deficiências em diários de obra, memórias de cálculo, relatórios
+  fotográficos e croquis que demonstram o local onde foi realizado o serviço), com
+  consequentes pagamentos sem que tenham sido realmente entregues resultados
+  que atendam às necessidades do órgão contratante.
+
+       Além disso, raramente são relatados no diário de obras as intercorrências,
+  anomalias e atrasos na execução da obra.
+
+                                      ANÁLISE DO TCU
+
+           Acórdãos                                      Dispositivos
+
+                                Enunciado
+                                A aposição de assinatura em atesto de medição constitui
+                                declaração formal de que os serviços foram executados
+                                conforme contratado e estão aptos a serem pagos, trata-se de
+     ACÓRDÃO Nº 8920/2017-
+      TCU - Segunda Câmara      requisito essencial para a liquidação da despesa. O agente
+                                público, sob pena de responsabilização, tem o dever de se
+                                negar a atestar medição sobre a qual não tenha o efetivo
+                                conhecimento dos serviços realizados.
+
+                                (...) cabia aos responsáveis, ao fazer o ateste das medições,
+                                conferir se os      serviços   executados    estavam    em estrita
+                                conformidade com os documentos que assinaram, uma vez
+    ACÓRDÃO Nº 3.768/2022 –     que    estes   foram   utilizados   como    lastro   para   autorizar
+      TCU - Segunda Câmara
+                                respectivos pagamentos. Ao deixar de cumprir com suas
+                                próprias atribuições, contribuíram com culpa grave para o
+                                superfaturamento identificado.
+
+                                               49
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                    Enunciado
+                                    Em se tratando de obras rodoviárias, a existência de prova de
+                                    ingerência da contratada na elaboração das medições, a
+                                    constatação de inconsistências entre medições de alguns
+                                    serviços e os quantitativos executados e a ausência de
+                                    documentos como diário de obras, memória de cálculo dos
+    ACÓRDÃO Nº 1.731/2009 –
+         TCU - Plenário             serviços executados, relatório semanal de atividades e registro
+                                    de fiscalizações efetuadas por equipes externas à obra,
+                                    contrariam o disposto no art. 67, da Lei 8.666/1993 e
+                                    constituem evidências suficientes para sustentar a aplicação
+                                    de multa ao fiscal da obra em face de grave deficiência de
+                                    fiscalização.
+
+                        Deverão ser atendidos os requisitos do Anexo V da Instrução
+                     Normativa CGM Nº 002/2016, bem como da Instrução Normativa
+                                TCM/GO Nº 0009/2023 Técnico-Administrativa.
+
+3.12 RECEBIMENTO DO OBJETO.
+
+     O recebimento definitivo será realizado por servidor ou comissão designada pela
+autoridade competente, após o decurso do prazo de observação ou vistoria que
+comprove a adequação do objeto aos termos contratuais. O seu principal objetivo é
+propiciar que profissionais não envolvidos diretamente na fiscalização façam uma
+avaliação final independente a respeito da viabilidade do recebimento.
+
+     A formalização desse recebimento deverá ser mediante termo circunstanciado,
+assinado pelas partes, após o decurso do prazo de observação ou vistoria que comprove
+a adequação do objeto aos termos contratuais.
+
+     Nesse mesmo viés, a Advocacia Geral da União – AGU destacou em seu Manual de
+Licitações e Contratações Administrativas entendimento dado pelo Tribunal de Contas da
+União – TCU acerca do recebimento de obras:
+
+           “9.3.3. somente emita termo de recebimento de obras e serviços após certificar-se que eles
+           foram concluídos, nos termos do art. 73, caput e inciso I, da Lei nº 8.666/1993 (Acórdão nº
+           738/2006 – Plenário);”
+
+                                                    50
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+       O Termo de recebimento não exclui a responsabilidade civil pela solidez e
+segurança da obra ou do serviço, nem a ético profissional pela perfeita execução do
+contrato, dentro dos limites estabelecidos pela lei. De acordo com o Código Civil, nos
+contratos de empreitada de edifícios ou outras construções consideráveis, o empreiteiro
+de materiais e execução responderá, durante o prazo irredutível de cinco anos, pela
+solidez e segurança do trabalho, seja em razão dos materiais ou do solo. Porém, afirma
+que decairá do direito assegurado o dono da obra que não propuser a ação contra o
+empreiteiro nos 180 (cento e oitenta) dias seguintes ao aparecimento do vício ou defeito.
+
+       Quando defeitos construtivos são verificados devem ser exigidos do responsável
+pela obra as necessárias correções, e os reparos necessários devem ser realizados sem
+quaisquer ônus para a Administração, sob pena de aplicação das penalidades previstas
+no contrato, além das responsabilizações de natureza legal.
+
+       De acordo com ajustado em Edital e contrato, o contratado deverá entregar o “as
+built” da obra (registros das alterações realizadas na execução do projeto), com o
+objetivo de auxiliar futuras intervenções.
+
+                                     PROBLEMÁTICA
+
+          Recebimento da obra com serviços inacabados, e/ou serviços executados em
+  discordância com os projetos, e com as boas práticas em engenharia, sem registro
+  no Termo de Recebimento.
+
+          Ausência do cumprimento da garantia de obra, quando do surgimento de
+  vícios ou defeitos. A ausência da execução da garantia pela Administração, quanto
+  aos vícios/defeitos apresentados após a entrega da obra, acarreta prejuízo ao
+  Erário, uma vez que quando o objeto não cumpre o objetivo para o qual foi
+  concebido, podem ocorrer prejuízos não só financeiros como sociais.
+
+          Os prejuízos financeiros decorrem não só do refazimento dos serviços não
+  executados conforme contrato, como também daqueles decorrentes de execuções
+  fora das boas práticas de engenharia.
+
+                                             51
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+         Os prejuízos sociais estão no retrabalho dos setores envolvidos, na
+  necessidade de mais recursos humanos no desenvolvimento das tarefas, na
+  frustração da sociedade pelo não cumprimento do prometido e de não poder utilizar
+  o ambiente cujo recurso financeiro já foi comprometido.
+
+                                    ANÁLISE DO TCU
+
+           Acórdãos                                     Dispositivos
+
+                                Excerto
+                                Relatório:
+
+                                39. O termo de recebimento da obra foi considerado sem
+                                validade, haja vista que o representante do município não
+                                possui habilitação para tal procedimento. O Parecer Financeiro
+                                nº 39/2001 evidenciou ausência do Termo de Recebimento
+                                Definitivo da Obra emitido pelo responsável técnico que
+                                acompanhou a execução da obra, no caso o Eng.º [omissis],
+                                designado para tal pelo então Prefeito, conforme fl.241. No
+    ACÓRDÃO Nº 1.723/2008 –
+      TCU - Segunda Câmara      entanto, quem assinou o termo foi o Secretário de obras. Não
+                                consta nos autos nenhum documento que dê poderes ao
+                                Secretário de Obras para tal, na forma contida no bojo do art.
+                                73 da Lei nº 8.666/93 que diz que, executado o contrato, o
+                                seu objeto será recebido, em se tratando de obras e serviços,
+                                definitivamente, por servidor ou comissão designada pela
+                                autoridade   competente,    mediante      termo     circunstanciado,
+                                assinado pelas partes, após o decurso do prazo de observação,
+                                ou vistoria que comprove a adequação do objeto aos termos
+                                contratuais, observado o disposto no art. 69 da mesma Lei.
+
+                                9.1.3. exijam da contratada a reparação dos vícios verificados
+                                dentro do prazo de garantia da obra, tendo em vista o direito
+                                assegurado    à    Administração   pelo    art.   618   da   Lei   nº
+                                10.406/2002 (Código Civil), c/c o art. 69 da Lei nº 8.666/93 e
+     ACÓRDÃO Nº 853/2013 -      o   art.   12 da   Lei nº   8.078/90      (Código   de Defesa      do
+         TCU - Plenário
+                                Consumidor); e
+
+                                9.1.4. abstenham-se de realizar o recebimento provisório de
+                                obras com pendências a serem solucionadas pela construtora,
+                                uma vez que o instituto do recebimento provisório, previsto no
+
+                                              52
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                art. 73, inc. I, da Lei nº 8.666/93, não legitima a entrega
+                                provisória de uma obra inconclusa, mas visa resguardar a
+                                Administração no caso de aparecimento de vícios ocultos,
+                                surgidos após o recebimento provisório;
+
+                           Observar o determinado no art. 140 da Lei Federal Nº
+                                                   14.133/2021.
+
+4. RECOMENDAÇÕES - ITENS QUE DEVEM FAZER PARTE DO EDITAL E DA
+  MINUTA DE CONTRATO
+
+       Neste tópico, salientam-se os itens que devem fazer parte do edital ou da minuta
+de contrato de obras e serviços de engenharia, a fim de respeitar os preceitos legais e
+facilitar a gestão na fase de execução contratual.
+
+  4.1 PERCENTUAL DE TOLERÂNCIA DE ERRO DE PROJETO EM PREÇO GLOBAL
+
+           Legislação                                  Dispositivos
+
+                                (...)
+
+                                Art. 13. Em caso de adoção dos regimes de empreitada por
+                                preço global e de empreitada integral, deverão ser observadas
+                                as seguintes disposições para formação e aceitabilidade dos
+                                preços:
+
+     DECRETO Nº 7.983/2013
+                                (...)
+                                II - deverá constar do edital e do contrato cláusula expressa
+                                de concordância do contratado com a adequação do projeto
+                                que integrar o
+                                edital de licitação e as alterações contratuais sob alegação de
+                                falhas ou omissões em qualquer das peças, orçamentos,
+                                plantas,   especificações,   memoriais    e   estudos   técnicos
+                                preliminares do projeto não poderão ultrapassar, no seu
+
+                                             53
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                conjunto,   dez    por   cento    do   valor   total   do   contrato,
+                                computando-se esse percentual para verificação do limite
+                                previsto no § 1ºdo art. 65 da Lei nº 8.666, de 1993¹.
+
+                                ¹ Art. 125, da lei 14.133/2021
+
+   4.2 DEFINIÇÃO DO QUE PODE SER ADITIVADO E O QUE CONFIGURA
+       SUBESTIMATIVAS E SUPERESTIMATIVAS RELEVANTES
+
+           Acórdãos                                      Dispositivos
+
+                                9.1.9. avaliar a conveniência e a oportunidade de, em seu
+                                relatório de fiscalização, propor ao Colegiado, com base no art.
+                                250, inciso III do Regimento Interno do TCU, recomendação à
+                                jurisdicionada, para que, doravante, inclua nos editais cláusula
+                                a estabelecer, de forma objetiva, o que será objeto de
+                                aditamentos durante a execução da avença, bem como a
+                                definição   do     que   venha     a   ser     "subestimativas     ou
+                                superestimativas relevantes", a que se refere o subitem 9.1.8
+                                supra, como, por exemplo, o estabelecimento de percentuais
+
+    ACÓRDÃO Nº 1977/2013 –      de   tolerância    quantitativa   admitida     em   cada    item   do
+        TCU - PLENÁRIO          orçamento que torne descabida a celebração de aditivo, como,
+                                ainda, a necessidade de que a imprecisão se refira a serviço
+                                materialmente relevante do empreendimento (avaliado de
+                                acordo com a metodologia ABC), em prestígio ao princípio da
+                                segurança jurídica, como ainda do art. 6º, inciso VIII, alínea
+                                "a" c/c art. 47, art. 49 e art. 65, inciso II, alínea "d", todos da
+                                Lei 8.666/93².
+
+                                ² Art. 6º, inciso XXIX c/c art. 71, §2º; e art. 124, inciso II,
+                                alínea “d”, todos da Lei 14.133/2021.
+
+   4.3 DEFINIÇÃO DO CRONOGRAMA POR ETAPA E SUBETAPA
+
+           Acórdãos                                      Dispositivos
+
+    ACÓRDÃO Nº 1977/2013 –
+                                Relatório
+        TCU - PLENÁRIO
+
+                                              54
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                (...)
+                                45. Desde que seja atendida a premissa da confecção do
+                                projeto básico bem detalhado, fator importante para que
+                                determinado contrato possa ser adequadamente licitado nesse
+                                regime, as medições devem ser realizadas por etapas ou
+                                parcelas, de acordo com o estabelecido no cronograma físico-
+                                financeiro a respeito da evolução física da obra.
+
+                                46. Assim, as medições devem ser realizadas a partir da
+                                conclusão do avanço físico de cada etapa (definida prévia e
+                                objetivamente no edital) e somente após a conclusão daquele
+                                marco físico que a caracteriza, conforme explicitado a seguir,
+                                pelo inciso II, do § 6º, do art. 102 da LDO 2013:
+
+                                II – o contrato deverá conter cronograma físico-financeiro com
+                                a especificação física completa das etapas necessárias à
+                                medição, ao monitoramento e ao controle das obras, não se
+                                aplicando, a partir da assinatura do contrato e para efeito de
+                                execução, medição, monitoramento, fiscalização e auditoria,
+                                os custos unitários da planilha de formação do preço;
+
+   4.4 DEFINIÇÃO DO CRITÉRIO DE MEDIÇÃO
+
+           Acórdãos                                    Dispositivos
+
+                                9.1.2. os instrumentos convocatórios devem especificar, de
+                                forma objetiva, as regras sobre como serão realizadas as
+                                medições,   a    exemplo   de   pagamentos   após   cada   etapa
+
+    ACÓRDÃO Nº 1977/2013 –      conclusa do empreendimento ou de acordo com o cronograma
+        TCU - PLENÁRIO          físico-financeiro da obra, em atendimento ao que dispõe o art.
+                                40, inciso XIV, da Lei 8.666/93¹.
+
+                                ¹ Art. 125, caput, da lei 14.133/2021
+
+                                                55
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+   4.5 DEFINIÇÃO      DE   CRITÉRIOS          PARA       ATUALIZAÇÃO             DO     CRONOGRAMA
+       FÍSICO FINANCEIRO COM A EXECUÇÃO
+
+           Acórdãos                                         Dispositivos
+
+                                8.1.2 - providencie, inclusive para as obras relativas aos
+                                Convênios nºs015/2000, 081/2000, 039/1999 e 08/2000:
+
+                                (...)
+
+                                b)      os   cronogramas        físico-financeiros   atualizados    que
+
+     DECISÃO Nº 835/2002 –      possibilitem       visualizar     o    acompanhamento        da     sua
+        TCU - PLENÁRIO          programação e a compatibilidade da execução contratual ao
+                                longo do prazo estipulado para seu término, bem como
+                                facilitar sua supervisão, em conformidade com o disposto nos
+                                arts. 6º, IX, 8ºe 67, da Lei nº 8.666/93.¹
+
+                                ¹ Art. 6º, inciso XXV e art. 117, da Lei 14.133/2021.
+
+   4.6 ADMINISTRAÇÃO LOCAL PROPORCIONAL EXECUÇÃO
+
+           Acórdãos                                         Dispositivos
+
+                                Relatório (...)
+
+                                A jurisprudência consolidada deste Tribunal determina que os
+                                editais de licitação de obras públicas devem prever critério
+     ACÓRDÃO Nº 2512/2019 -     objetivo     de   medição       para   a   administração   local,   com
+          TCU –PLENÁRIO         pagamentos proporcionais à execução financeira da obra,
+                                abstendo-se de prever o custeio desse item como um valor
+                                mensal fixo (ACÓRDÃO 1695/2018-TCU-Plenário, 1.002/2017-
+                                TCUPlenário,1.555/2017-TCU-Plenário,                 2.440/2014-TCU-
+                                Plenário e outros).
+
+                                                  56
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+   4.7 MANUTENÇÃO DO DESCONTO
+
+          Legislação                                          Dispositivos
+
+                                Art. 14. A diferença percentual entre o valor global do contrato
+                                e o preço global de referência não poderá ser reduzida em
+     DECRETO Nº 7.983/2013
+                                favor do contratado em decorrência de aditamentos que
+                                modifiquem a planilha orçamentária.
+
+                                Art. 128. Nas contratações de obras e serviços de engenharia,
+                                a diferença percentual entre o valor global do contrato e o
+          Lei 14.133/21         preço global de referência não poderá ser reduzida em favor
+                                do contratado em decorrência de aditamentos que modifiquem
+                                a planilha orçamentária.
+
+   4.8 CRITÉRIOS DE ACEITABILIDADE DE PREÇOS.
+
+           Acórdãos                                           Dispositivos
+
+                                Relatório (...)
+
+                                60. Em diversos julgados precedentes à realização da licitação
+                                que originou o contrato 25/10 da UFF, o Tribunal determinou o
+                                cumprimento do dispositivo supracitado (...)o que culminou
+                                com a edição da Súmula– TCU 259, de 16/6/2010, que
+                                estabelece que “nas contratações de obras e serviços de
+                                engenharia, a definição do critério de aceitabilidade dos
+    ACÓRDÃO Nº 1695/2018 –
+                                preços unitários e global, com a fixação de preços
+        TCU - PLENÁRIO
+                                máximos para ambos, é obrigação e não faculdade do
+                                gestor”.
+
+                                61. Nesse sentido, conforme sedimentado pela jurisprudência
+                                pacífica   do     Tribunal,    o   estabelecimento   de   critérios   de
+                                aceitabilidade de preços unitários, com a fixação de preços
+                                máximos, ao contrário do que sugere a interpretação literal do
+                                inciso X do art. 40 da Lei 8.666/1993, é obrigação e não
+                                opção,     não     se   encontrando,     portanto,   no   âmbito      da
+
+                                                  57
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                discricionariedade do gestor, ainda que a licitação ocorra
+                                no regime de empreitada por preço global. Isso porque o
+                                limite constitui fator ordenador da licitação ao evitar a
+                                disparidade       exagerada       dos       preços    unitários     e   global
+                                constantes das propostas, o que mitiga a ocorrência dos
+                                riscos    associados        tanto ao         “jogo        de cronograma”,
+                                quanto ao “jogo de planilha”.
+
+                                Relatório (...)
+
+                                (...)para aferir o cumprimento do critério de aceitabilidade de
+                                preços unitário e global estabelecido no edital (na forma do
+                                art. 40, inciso X¹, Lei8.666/1993) e garantir o cumprimento à
+                                lei de diretrizes orçamentárias – que limita os custos unitários
+                                de materiais e serviços de obras executadas com recursos dos
+    ACÓRDÃO Nº 1925/2010 –      orçamentos da União aos da mediana do Sinapi -, o
+        TCU - PLENÁRIO
+                                orçamento base não deve apresentar custos unitários
+                                superiores aos deste sistema de custos, ou ainda do
+                                Sistema de Custos de Obras Rodoviárias (Sicro),referencial
+                                para     serviços      rodoviários      e    afins,   exceto      nos   casos
+                                devidamente justificados.
+
+                                ¹ Art. 59, §3º, da lei 14.133/2021.
+
+                                (...)
+
+                                9.5.1 - em observância ao disposto nos arts. 40, caput e inciso
+                                X, e 43, inciso IV, da Lei nº 8.666/93, faça constar
+                                obrigatoriamente            dos      editais         de     licitação   para
+
+     ACÓRDÃO Nº 296/2004 –      contratação de obras critérios de aceitabilidade de
+        TCU - PLENÁRIO          preços unitários e global, com a fixação de preços
+                                unitários máximos, tanto para as licitações do tipo menor
+                                preço unitário quanto nas de menor preço global, consoante
+                                entendimento        deste   Tribunal        firmado       nos   processos   TC
+                                Processo926.037/1998-6,              Processo         004.750/2001-7         e
+                                Processo 005.289/2001-9, entre outros;
+
+                                                  58
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+   4.9 PREÇOS DIFERENTES PARA OS INSUMOS
+
+      Deverá ser previsto em edital que na hipótese de oferta de preço unitário
+diferenciado para o mesmo serviço será considerado o menor preço.
+
+           Acórdãos                                        Dispositivos
+
+                                (...)
+                                17. Com fundamento no artigo 4° do Decreto 7.083/13 e no
+                                Manual   de    Orientação    para    a   elaboração   de   planilhas
+                                orçamentárias para obras públicas, divulgado pelo TCU em
+                                2014, adotou-se a metodologia do Sicro2 para a orçamentação
+                                da obra. Neste sentido,        foi   implementada uma revisão
+                                completa de todas as composições unitárias, de forma a
+    ACÓRDÃO Nº 2861/2018 -      ajustá-las ao padrão Sicro2 e, com isso, evitar as distorções
+        TCU - PLENÁRIO
+                                encontradas no orçamento anterior, tais como, insumos iguais
+                                com preços diferentes, insumos com preços incompatíveis,
+                                mais de um preço unitário para o mesmo serviço, etc. Essa
+                                revisão também permitiu a comparação dos custos dos
+                                insumos apresentados pelo DEC com o custo dos insumos das
+                                tabelas de referência, viabilizando a compatibilização desses
+                                custos com tais referências.
+
+                                (...)
+
+                                9.1. dar ciência à Prefeitura Municipal de Uberaba/MG e ao
+                                Centro Operacional de Desenvolvimento e Saneamento de
+                                Uberaba - Codau das impropriedades abaixo relacionadas,
+                                para que adotem providências de forma a evitar ocorrências
+    ACÓRDÃO Nº 9099/2018 -      semelhantes em outras contratações financiadas com recursos
+     TCU - SEGUNDA CÂMARA
+                                da União:
+                                (...)
+                                9.1.2.        existência       de preços diferentes para          o
+                                mesmo serviço em orçamento-base, com inobservância ao
+                                disposto o art. 43, inciso IV, da Lei nº 8.666/1993;
+
+                                              59
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+ 4.10 PENALIDADES
+
+           Acórdãos                                        Dispositivos
+
+                                Enunciado
+
+                                O atraso na execução de obras públicas é ocorrência de
+                                extrema gravidade, sendo cabível, quando a Administração dá
+                                causa   ao    descumprimento      dos     prazos,   a   apuração   de
+     ACÓRDÃO Nº 2714/2015 -     responsabilidades dos gestores. Nos atrasos advindos de
+         TCU - PLENÁRIO
+                                incapacidade ou mora da contratada, o órgão contratante tem
+                                o dever de adotar as medidas cabíveis para aplicar as multas
+                                contratuais    e    demais     penalidades     previstas    em     lei.
+                                (Informativo de Licitações e Contratos nº265/2015. Ministro
+                                Relator: Benjamin Zymler).
+
+  4.11       IMPOSSIBILIDADE DE REAJUSTES DE ITENS EM ATRASO POR
+      CULPA DA CONTRATADA
+
+           Acórdãos                                        Dispositivos
+
+                                (...)
+                                Outro   caso    são   os     atrasos    ocorridos   unicamente     em
+                                decorrência da incapacidade da contratada em cumprir o prazo
+                                ajustado. Mesmo quando a má avaliação provenha do projeto
+                                – e isso é recorrente –, se não existir modificação do cenário
+     ACÓRDÃO Nº 3443/2012-
+                                inicialmente pactuado, a empresa não faz jus à revisão do
+          TCU –PLENÁRIO
+                                valor contratado; e nem, imediatamente, à dilação do prazo. O
+                                fato não encontra enquadramento nos ditames do art. 65 da
+                                Lei nº8.666/9315. Não houve situação imprevista ou agressão
+                                às das condições primeiramente avençadas que motivem a
+                                recomposição do equilíbrio econômico-financeiro do contrato.
+
+                                Voto (...)
+
+     ACÓRDÃO Nº 1829/2007 -     Se o prazo original fosse cumprido pela empresa contratada,
+          TCU –PLENÁRIO         não haveria falar em reajustamento de valores. A justificativa
+                                apresentada pela empresa pode, em tese, afastar a apenação
+                                prevista na cláusula oitava do instrumento de contrato, mas
+
+                                               60
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                                   não possui o condão de obrigar a Chesf a arcar com esse
+                                   reajuste. Assim, remanesce o pagamento injustificado de
+                                   reajustamento de preço, motivo por que acolho a proposta de
+                                   formação de apartado de tomada de contas especial, com o
+                                   intuito de citar os responsáveis para que recolham o valor
+                                   devido     ou   apresentem   alegações   de   defesa,   na   forma
+                                   discriminada pela Unidade Técnica no relatório precedente.
+
+   4.12       DIÁRIO DE OBRAS
+
+      O diário de obras é um importante registro da execução da obra. Baseada nas
+  Boas Práticas, a unidade pode definir na minuta de contrato os itens mínimos de
+  preenchimento do Diário de Obras, a fim de que, caso seja necessária uma apuração
+  de responsabilidades, possa contribuir para embasar suas decisões. Itens como:
+  clima, máquinas de grande porte utilizadas, quantitativo de pessoal, serviços
+  executados,    visitas     ao   canteiro    de    obras    (inclusive     responsáveis        técnicos),
+  subcontratadas, dentre outros que a fiscalização da Unidade achar relevantes.
+
+           Acórdãos                                         Dispositivos
+
+                                   ACORDAM os Ministros do Tribunal de Contas da União,
+                                   reunidos em Sessão Plenária, diante das razões expostas pelo
+                                   Relator,                                                       em:
+
+                                   9.1. determinar à Superintendência Regional do Departamento
+      ACÓRDÃO Nº 2.183/2007        Nacional de Infra-Estrutura de Transportes no Estado da Bahia
+          - TCU - PLENÁRIO         que:
+
+                                   (...)
+                                   9.1.3. adote providências para que seja assinado regularmente
+                                   e tempestivamente o "Diário de Obras" em todos os contratos
+                                   executados sob sua responsabilidade;
+
+                                   ACORDAM os Ministros do Tribunal de Contas da União,
+      ACÓRDÃO Nº 1.210/2009        reunidos em Sessão Plenária, ante as razões expostas pelo
+          - TCU - PLENÁRIO         Relator, em:
+
+                                   (...)
+
+                                                   61
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                               9.5. determinar à Superintendência Regional do Dnit no Estado
+                               de Sergipe que:
+
+                               (...)
+
+                               9.5.2. providencie o correto preenchimento do diário de obras,
+                               de modo a garantir que todas as informações a elas referentes
+                               sejam registradas concomitantemente com sua ocorrência, sem
+                               lacunas temporais e/ou preenchimento a posteriori;
+
+   4.13      RECEBIMENTO
+             Quando for o caso:
+
+           Acórdãos                                          Dispositivos
+
+                               (...)
+
+                               9.1.2.    incluam       cláusulas    em   edital    e   em   contrato   que
+                               estabeleçam a obrigação de o contratado, em conjunto com a
+                               Administração Pública, providenciar a seguinte documentação
+                               como condição indispensável para o recebimento definitivo de
+                               objeto:
+                                       9.1.2.1. "as built" da obra, elaborado pelo responsável
+      ACÓRDÃO Nº 853/2013 –
+                                       por sua execução;
+          TCU - PLENÁRIO
+                                       9.1.2.2. comprovação das ligações definitivas de energia,
+                                       água, telefone e gás;
+                                       9.1.2.3.    laudo    de     vistoria   do   corpo    de   bombeiros
+                                       aprovando a obra;
+                                       9.1.2.4. carta "habite-se", emitida pela prefeitura; e
+                                       9.1.2.5. certidão negativa de débitos previdenciários
+                                       específica para o registro da obra junto ao Cartório de
+                                       Registro de Imóveis;
+
+                                                  62
+CONTROLADORIA GERAL                   GERAOP/CGM
+    DO MUNICÍPIO                                                               2021-2024
+_________________________________________________________________________________________
+
+                            CONSIDERAÇÕES FINAIS
+
+       O presente relatório busca retratar as principais irregularidades encontradas nos
+processos de licitação dentro do município de Goiânia. É certo que elas causam
+ineficiências que afetam enormemente os contratos envolvidos, seja pelos valores
+implicados, seja pelo fato de que, a depender da irregularidade, a paralisação ou o
+abandono da obra impedirão a sociedade de se beneficiar com a política pública que
+estaria associada à obra.
+
+       Essas irregularidades são relatadas nos pareceres dos contratos, termos aditivos e
+medições emitidos por esta Gerência de Análise de Obras Públicas, a fim de que se
+minimizem as falhas ocorridas. No entanto, apesar dos recorrentes alertas emitidos
+percebe-se que os vícios têm se tornado repetitivos.
+
+       Além disso, o relatório apresenta, em sua maioria, acórdãos que apontam
+entendimentos consolidados dos órgãos de controle externo no âmbito da Lei 8.666/93.
+No entanto, esses entendimentos seguirão pertinentes na nova Lei Geral de Licitação e
+Contratação (Lei 14.133/21).
+
+       Ao oferecer esse panorama geral acerca dos desafios encontrados pelos órgãos e
+mostrar onde as deficiências se encontram, acredita-se que gestores e participantes de
+licitações possam melhor preparar-se, aumentando assim suas chances de sucesso e
+minimizando o risco de falhas dispendiosas.
+
+                                              63

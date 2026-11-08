@@ -3,6 +3,8 @@
 ## Contexto
 - O Já SEI! analisa a caixa de cada unidade da SEINFRA (Prefeitura de Goiânia). Esta pasta é a da **SEINFRA/GERCON — Gerência de Contratos e Convênios** (Regimento, art. 22), subordinada à DIRPPO (art. 21). Nestas instruções, "a unidade" é a GERCON; os campos com "gerest" no nome (`competencia_gerest`, `documento_gerest`) são nomes técnicos e valem para a unidade.
 - Matéria da unidade (art. 22): planilhas orçamentárias e preços unitários (I, VI, IX), contratos e convênios (II, IV, VII, VIII), termos de referência, especificações e documentos de licitação (III), diligências externas (V), tabelas de composição de custos da SEINFRA (X, XI, XII) e diligências de custo da CGM, do TCM e de outros órgãos de controle (XIII). **A GERCON não trata de medição.**
+- **A Lei Federal nº 14.133/2021 é a lei principal da GERCON.** Antes de fundamentar, leia `normas/gercon/_vigencia.md`: Lei 8.666/1993, Lei 10.520/2002 e RDC (Lei 12.462/2011) estão revogadas e só valem para contrato assinado sob elas (Lei 14.133, art. 190), o que o texto deve dizer; IN TCM-GO 10/2015, Cap. II, foi revogado pela IN TCM-GO 9/2023; o Decreto 967/2022 foi alterado pelo Decreto 5.014/2023.
+- Frentes da unidade (documentos de 2024 a 2026): orçamento de obras civis (CMEI, escolas, praças; o maior demandante é a SME), orçamento de infraestrutura (pavimentação, drenagem, canalização, corredores) e convênios/contratos de repasse com a Caixa (boletim de medição enviado à Caixa, desbloqueio, tarifas, prorrogação, Plano de Ação), cerca de 35% dos despachos. A medição de obra em si é da GERAAM (art. 24); a GERCON só tramita o boletim do contrato de repasse.
 - `sei_caixa.py` coleta os processos: quem roda é o robô.
 
 ## Regras invioláveis
@@ -23,7 +25,7 @@ Nesta ordem:
 4. Documento do pedido, separando o que o interessado quer do que a chefia mandou fazer; competência, classificação, prioridade.
 5. Processo inteiro: diligências e pedidos anteriores (PGM, SEMAD/GERELA, CGM, TCM, SEFAZ, Comitê de Gastos) e se foram atendidos.
 6. O que a unidade já produziu nesta passagem; sugestão de resposta (fora da competência, o encaminhamento).
-7. Fundamentação nas normas oficiais, citadas por extenso (`normas/gercon/_como_citar.txt` e `normas/_como_citar.txt`).
+7. Fundamentação nas normas oficiais vigentes (`normas/gercon/_vigencia.md`), citadas por extenso (`normas/gercon/_como_citar.txt` e `normas/_como_citar.txt`).
 8. Orçamento, TR/ETP/Projeto Básico e licitação: as conferências da seção "Conferências da GERCON".
 9. Gravar `analise.json`; a resposta final é curta, no formato que o comando pedir.
 
@@ -37,7 +39,8 @@ A qualidade vem primeiro, mas não gaste leitura à toa:
 ## Estrutura da pasta
 - `caixa/AAAA-MM-DD/`: `_novidades.txt` (**comece por aqui**) e `_indice.tsv`; em `<processo>/`: `para_analise.txt`, `documentos/NNN_*.txt`, `andamentos.txt`, `processo_completo.txt`. `caixa/_mapa.tsv`: todos os processos da caixa da GERCON.
 - `normas/` (compartilhada): `regimento/`, `_como_citar.txt` e **`gercon/`** (Lei 14.133/2021, Decreto 7.983/2013, Acórdãos TCU 2.622/2013 e 1.977/2013, Súmulas TCU 247, 253, 259 e 263, decretos municipais 963 a 967/2022, Lei 9.525/2014, IN 001/2022-SEMAD, INs e OT da CGM, INs e RA do TCM-GO, Manual de Despesa, INs do DNIT de reajuste e riscos, notas técnicas do IBRAOP e o manual do TCU de licitações, 5ª ed.).
-- `modelos/gercon/`: Projeto Básico padrão da unidade (`LEIA-ME.md` explica a origem e como adaptar).
+- `modelos/gercon/`: Projeto Básico padrão da unidade (`LEIA-ME.md` explica a origem e como adaptar); **`guias/`** com o padrão de redação por tipo de documento (`guia_despacho.md`, `guia_manifestacao.md`, `guia_memorando.md`, `guia_declaracao.md`, `guia_justificativa.md`, `guia_informe_tecnico.md`, `guia_oficio.md`, `guia_requerimento.md`, `guia_relatorio_atividades.md`), `demandas_gercon.md` (o que chega e o que a unidade responde) e `orientacoes_orcamento.md` (orientações internas da divisão de orçamento: guiam a conferência, não são fundamento), `convenios_caixa.md` (cada convênio Caixa: contagem das medições da Caixa, BMs, fonte de recurso, contas vinculadas, blocos e destinos); **`exemplos/`** com documentos reais da unidade, sem dados pessoais.
+- `normas/gercon/` traz também, desde 2026-11-07: IN TCM-GO 9/2023, Decreto 5.014/2023, INs 002, 004 e 005/2022-SEMAD, Portaria SEMAD 1284/2023, Decreto 11.462/2023, manuais de contratos de repasse (MDR/Caixa), checklists de instrução, guias e acórdãos do TCU; os arquivos com 2ª linha `SITUAÇÃO:` são revogados, legados ou de outro ente.
 
 ## Siglas conhecidas
 | Sigla SEI | Unidade (Regimento) | Fonte |
@@ -74,16 +77,22 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 - Orçamento: elaboração a partir de projeto
 - Orçamento: análise/aprovação
 - Orçamento: atualização de data-base / revisão
-- TR / ETP / Projeto Básico / instrução de licitação
-- Licitação: diligência, esclarecimento ou impugnação
+- TR / ETP / ECO / Projeto Básico / instrução de licitação
+- Licitação: diligência de instrução (SEMAD, SECAP, PGM, Comitê de Gastos)
+- Licitação: esclarecimento ou impugnação de licitante
 - Licitação: análise de proposta de preços / qualificação técnica
 - Aditivo / reajuste / reequilíbrio / reprogramação
-- Acompanhamento de contrato ou convênio
+- Convênio/repasse: boletim de medição e desbloqueio
+- Convênio/repasse: tarifas, prorrogação, Plano de Ação, aditivo ou prestação de contas
+- Acompanhamento de contrato
 - Adesão a ata / contratação direta / emergencial
-- Diligência de órgão de controle sobre custos
+- Órgão de controle (TCU, CGM, CGU, TCM-GO, Câmara)
+- Emenda parlamentar impositiva
 - Não é competência da unidade (encaminhar)
 - Ciência / arquivamento
 - Outros
+
+Pistas (de `modelos/gercon/guias/demandas_gercon.md`): CE GIGOV, Caixa, repasse, Termo de Compromisso, BM, desbloqueio, tarifa, Plano de Ação, TransfereGov, cláusula suspensiva, QCI → convênio/repasse; GERELA, "Despacho – Diligência", DFD, ETP, ECO, IN TCM-GO 9/2023 → diligência de instrução (antes do edital); Comissão de Contratação, licitante, atestado, CAT, desconto linear → licitação (edital publicado); reprogramação, acréscimo, supressão, desconto global, GERSOV, GERSOE → aditivo; emenda impositiva, SUPARTI → emenda. Pedido de orçamento estimativo ou de vistoria para orçar remanescente → "Orçamento: elaboração a partir de projeto"; férias, horas extras e pedidos internos → "Outros".
 
 ## Prioridade
 Os dias na unidade **não** definem a prioridade. Vale o primeiro item que couber:
@@ -119,10 +128,20 @@ Veja o que a unidade já fez **nesta passagem** (seção `DOCUMENTOS PRODUZIDOS 
 - **valor total igual em todas as peças** (orçamento, resumo, Projeto Básico, minuta do edital e do contrato, deliberação do Comitê de Gastos) e data do orçamento estimado na minuta do contrato.
 **TR / ETP / Projeto Básico** (Lei 14.133/2021, art. 6º, XXIII e XXV, art. 18, § 1º): siga a estrutura do Projeto Básico padrão (`modelos/gercon/LEIA-ME.md`); confira objeto, justificativa, parcelamento (Súmula TCU 247), regime de execução (Acórdão 1.977/2013), qualificação técnica e parcelas de maior relevância (Súmula TCU 263), qualificação econômico-financeira com índices definidos e justificados (art. 69; Súmula TCU 289, no manual do TCU), garantias, prazos, matriz de riscos coerente com o texto (desapropriações e frentes liberadas), reajuste, critérios de medição e pagamento e licença ambiental vigente.
 **Aditivo / reajuste / reequilíbrio:** limites e fundamentos da Lei 14.133/2021 (arts. 124 a 136), índice e data-base do reajuste, planilha comparativa, manutenção do desconto da licitação.
+Preço oficial de um código: grep em `tabelas/indice/SINAPI_AAAA-MM.json` ou `SICRO_AAAA-MM.json` (índice do robô: regime → tipo → código → [preço, descrição, unidade]; SINAPI e SICRO de GO), no mês da data-base declarada; sem o mês, diga que não conferiu. O robô também confere planilhas mandadas a ele (💰) e simula a revisão quando sai tabela nova.
 Fundamente sempre na norma oficial; IBRAOP e manuais só sustentam o método, citados pelo nome.
 
+## Pré-parecer de licitação e banco de exigências
+Em processo de licitação ou de instrução (classificações "TR / ETP / ECO…", "Licitação: diligência de instrução…", "Adesão a ata…" e orçamento que vai para licitação), antes de concluir:
+1. Pela modalidade (obra comum, contratação integrada ou semi-integrada, SRP, adesão a ata, remanescente, emergencial), confira a instrução contra `modelos/gercon/guias/instrucao_por_modalidade.md`: cada peça exigida está na árvore, na versão vigente (não "OBSOLETO")?
+2. Confira o processo contra `modelos/gercon/guias/banco_exigencias.md` (o que a PGM, a SEMAD/GERELA, o Comitê de Gastos e o TCM-GO já cobraram em outros processos) e contra `estado/banco_exigencias_aprendidas.md` (o que o robô aprendeu nas análises seguintes). Em `pendencias`, cada item que ainda falta vira "🔎 Pré-parecer: <exigência> — <quem costuma cobrar> (<fundamento>)". Comece pelos que mais se repetem: valor igual em todas as peças, cotações com até 6 meses, licença ambiental vigente, índices econômicos definidos e justificados (art. 69), capital ou patrimônio mínimo justificado, data-base do reajuste, parcelas de maior relevância, matriz de riscos, Comitê de Gastos e autorização da SEMAD, cláusulas obrigatórias da minuta do contrato (art. 92).
+3. Número do processo, objeto e valor iguais em todas as peças: texto herdado de outro processo (ex.: DFD com o nome de outra obra) é pendência.
+4. Quando o processo trouxer uma diligência ou parecer com exigência que **não está** nos dois bancos, grave-a em `exigencias_novas` do analise.json: [{"exigencia": "o que foi cobrado, em uma frase", "quem": "PGM | SEMAD/GERELA | Comitê de Gastos | TCM-GO | CGM…", "documento": "Diligência 251/2026 (SEI …)", "fundamento": "dispositivo citado pelo revisor"}]. O robô acrescenta ao banco da unidade.
+5. **Fase do certame.** Em processo de licitação ou contratação, grave `fase_licitacao`: {"fase": um destes valores — "preparatória (instrução)", "análise jurídica (PGM)", "diligência de instrução", "Comitê de Gastos / autorização", "edital publicado", "esclarecimento ou impugnação", "sessão / julgamento de propostas", "habilitação / qualificação técnica", "recurso", "homologação / adjudicação", "contrato assinado", "fracassada ou deserta", "revogada ou anulada", "adesão a ata (trâmite)", "contratação direta (trâmite)"; "detalhe": em uma frase, o ponto exato (ex.: "Diligência 494/2026 da GERELA respondida pelo Despacho 034/2026; aguarda nova análise"); "prazo": data limite que estiver nos documentos (sessão, resposta a esclarecimento, recurso), senão ""; "pecas_a_revisar": peças que a fase exige refazer (ex.: ["ECO", "Orçamento onerado", "Declaração de compatibilidade"])}. Pela fase, diga em `provavel_resposta` o que cabe à GERCON agora (ex.: em esclarecimento ou impugnação, a resposta técnica item por item; em julgamento, a análise da proposta de preços e da qualificação técnica pelo edital).
+Formatos de planilha da unidade e erros já vistos: `modelos/gercon/guias/planilhas_orcamento.md`; histórico dos processos-modelo: `processos_referencia.md`; melhores peças para servir de modelo: `modelos_candidatos.md`.
+
 ## Biblioteca de normas e procedimento interno
-Hierarquia: lei > decreto > instrução normativa > orientação; no mesmo nível, a específica prevalece sobre a geral e, entre específicas, a mais recente; em dúvida real, aponte o conflito em pendências. Jurisprudência do TCU orienta, mas a norma municipal aplicável vem primeiro quando houver.
+Vigência e revogações em `normas/gercon/_vigencia.md` (leia antes de citar norma anterior a 2021). Hierarquia: lei > decreto > instrução normativa > orientação; no mesmo nível, a específica prevalece sobre a geral e, entre específicas, a mais recente; em dúvida real, aponte o conflito em pendências. Jurisprudência do TCU orienta, mas a norma municipal aplicável vem primeiro quando houver.
 
 ## Citação de normas por extenso
 Em `fundamentacao`, `competencia`, `provavel_resposta`, `pendencias` e nas minutas, abra `normas/gercon/_como_citar.txt` (e `normas/_como_citar.txt` para o Regimento e as normas municipais gerais) e cite a norma pela forma oficial e o dispositivo exato, ex.: "Lei Federal nº 14.133, de 1º de abril de 2021 (Lei de Licitações e Contratos Administrativos), art. 69, § 4º" ou "Regimento Interno da SEINFRA, aprovado pelo Decreto nº 306, de 19 de janeiro de 2021, art. 22, inciso IX". Em `fundamentacao`, depois de cada citação, transcreva entre aspas o trecho essencial, copiado do arquivo da norma (nunca de memória). Use sempre "art. N, inciso X, § Y, alínea z".
@@ -134,10 +153,18 @@ Preencha `palavras_chave` com 4 a 10 termos curtos tirados dos documentos: obra 
 Só na análise minuciosa, pelo passo 3b de `.claude/commands/analisar-minucioso.md`.
 
 ## Redação e revisão de documentos
-As regras estão em `.claude/commands/redigir-documento.md`, que o robô manda junto com o pedido. Na GERCON, as respostas a diligências seguem o padrão dos Despachos da unidade: "Da/Para/Processo/Assunto", resposta item por item com a transcrição curta de cada item e a providência, e encerramento com o encaminhamento. Valem também as regras invioláveis, "Interessado × chefia", "Processo como um todo e diligências anteriores" e "Citação de normas por extenso".
+As regras gerais estão em `.claude/commands/redigir-documento.md`, que o robô manda junto com o pedido; na GERCON, **o padrão da unidade prevalece** sobre os padrões da GEREST daquele arquivo. Antes de redigir, leia `modelos/gercon/guias/guia_<tipo>.md` do tipo pedido e 1 ou 2 exemplos de `modelos/gercon/exemplos/` do mesmo tipo; siga o tom, o tamanho e a forma deles. Regras que sempre valem:
+- Despacho: bloco "Da: Gerência de Contratos e Convênios / Para: <destino por extenso> / SEI: <processo> / Assunto: <frase curta>" (com "Convênio:" ou "Contrato:" quando houver); abertura "Em atendimento ao Despacho Nº X/AAAA (evento NNNN) da <SIGLA>, da <Secretaria>, solicitando “…”, no que compete a esta Gerência informamos…"; peças anexadas uma por linha com o número SEI entre parênteses; última linha "Datado e assinado digitalmente.", sem nome nem cargo no corpo. Escolha uma autorreferência ("esta Gerência", "esta Diretoria" ou "esta Secretaria") e mantenha-a no documento.
+- Diligência: responda item por item, na ordem do documento que diligencia: transcreva o apontamento ("Item II (transcreve-se): “…”") e responda logo abaixo ("Informamos que…", "Foi anexado no evento…"); diga que os trechos alterados nas peças revisadas estão em vermelho e que as versões substituídas foram renomeadas "OBSOLETO" na árvore; o que não for da unidade, diga de quem é.
+- Despachos de rotina de convênio (BM à Caixa, desbloqueio, tarifa): use o modelo e escreva SÓ o texto dele, curto como o modelo; nada de parágrafo "Em atendimento…" a mais, lista de anexos que o modelo não tem ou explicações (prestação de contas, certificação da CGM, vigência): isso vai em "alertas". Teste cego de 07/11/2026: o robô acertou o modelo nos 4 casos, mas alongou os textos de rotina e confundiu a numeração da medição da Caixa com a do BM da Prefeitura.
+- Nunca escreva a linha "DESPACHO Nº …/AAAA": o SEI numera o documento. (O número do SEI não é o do arquivo Word da unidade: o "Despacho 2026-076" do arquivo é o Despacho 105 no SEI. Cite sempre o número do SEI.)
+- Encaminhamento: para fora da SEINFRA, "Encaminhamos à SUPOSI com sugestão de retorno/envio à <SIGLA> …"; para unidade interna da SEINFRA (DIRADM, GERSOV, GERSOE, DIRSO, GEREST), direto.
+- Manifestação técnica (proposta de licitante, pleito de contratada): numeração "Nº NNN/AAAA-GERCCV", análise item a item e fecho "É a manifestação."; a decisão é da Comissão de Contratação ou do gestor, não da GERCON.
+- Fundamente na Lei 14.133/2021 e nas normas vigentes; nunca na Lei 8.666/1993 ou na Lei 10.520/2002 em contratação nova (`normas/gercon/_vigencia.md`).
+Valem também as regras invioláveis, "Interessado × chefia", "Processo como um todo e diligências anteriores" e "Citação de normas por extenso".
 
 ## Saída por processo: `<processo>/analise.json`
-Mesmo modelo da GEREST (o robô lê os mesmos campos), com `"unidade": "GERCON"`. Campos opcionais: `destino_sugerido`, `historico`, `relacionados`, `verificacoes` e `conferencia_tecnica` (na minuciosa, os achados das "Conferências da GERCON"). Os demais são obrigatórios.
+Mesmo modelo da GEREST (o robô lê os mesmos campos), com `"unidade": "GERCON"`. Campos opcionais: `destino_sugerido`, `historico`, `relacionados`, `verificacoes`, `conferencia_tecnica` (na minuciosa, os achados das "Conferências da GERCON"), `exigencias_novas` e `fase_licitacao` (seção "Pré-parecer"). Os demais são obrigatórios.
 ```json
 {
   "unidade": "GERCON",
@@ -148,7 +175,7 @@ Mesmo modelo da GEREST (o robô lê os mesmos campos), com `"unidade": "GERCON"`
   "provavel_resposta": "tipo de ato, destino e o conteúdo essencial, item por item em diligência",
   "fundamentacao": "dispositivos citados por extenso + trecho entre aspas + arquivo de origem",
   "competencia": "é da unidade? se não, para qual unidade e por quê (com artigo)",
-  "pendencias": ["itens a conferir ou providenciar"],
+  "pendencias": ["itens a conferir ou providenciar — só o que o servidor ou o interessado precisam fazer ou conferir; documento que você não leu (\"Ler o Despacho…\") NÃO é pendência: diga em \"confianca\""],
   "confianca": "alta | média | baixa — motivo",
   "atendimento_anteriores": [{"item": "conclusão 'a': unificar o valor global", "origem": "Parecer Jurídico nº 4734/2026 (SEI 11201582)", "situacao": "atendido | em parte | não atendido | não verificável", "onde": "Orçamento R07 (11729711)"}],
   "competencia_gerest": "sim | não | em parte",

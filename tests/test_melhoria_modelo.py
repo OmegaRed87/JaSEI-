@@ -41,7 +41,7 @@ class MelhoriaModeloTests(unittest.TestCase):
             cmd = _cmd()
         self.assertIn("--permission-mode", cmd)
         self.assertIn("dontAsk", cmd)
-        self.assertIn("Read,Grep,Glob,Edit(./relatorios/melhorias/**)", cmd)
+        self.assertIn("Edit(./relatorios/melhorias/**)", cmd)   # 2026-11-05.8: só a pasta de melhorias
 
 
 if __name__ == "__main__":

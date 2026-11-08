@@ -1,0 +1,3476 @@
+Fonte: 20_Legislação/guia_de_gerenciamento_de_riscos-versao_final.pdf
+
+GUIA DE
+GERENCIAMENTO
+DE RISCOS EM
+EMPREENDIMENTOS
+                                     SUMÁRIO
+LISTA DE FIGURAS 3
+
+1. INTRODUÇÃO 4
+1.1 Contextualização e Objetivo 4
+1.2 Conceito de risco 5
+
+2. PROCESSO DE GERENCIAMENTO DE RISCOS 6
+2.1 Identificação dos Riscos 6
+2.2 Matriz de Riscos 8
+2.3 Categorização dos Riscos 9
+2.4 Resposta aos Riscos 11
+2.5 Análise quantitativa 12
+
+3. APLICAÇÃO DA METODOLOGIA 13
+3.1 Identificação e Categorização dos Riscos 14
+3.2 Análise 14
+3.3 Cálculo do Risco 15
+3.4 Resultados 17
+
+ANEXO 1 - MATRIZ DE RISCOS 18
+
+ANEXO 2 – AGRUPAMENTO DOS RISCOS NAS
+FAMÍLIAS DE SERVIÇO 66
+
+ANEXO 3 – FORMULÁRIO EXEMPLO PARA AVALIAÇÃO
+DE RISCOS 67
+
+REFERÊNCIAS BIBLIOGRÁFICAS 68
+Lista de Figuras
+
+           FIGURA 1 - IDENTIFICAÇÃO DE RISCOS 7
+      FIGURA 2 - FERRAMENTAS E TÉCNICAS PARA
+                    IDENTIFICAÇÃO DE RISCOS 8
+              FIGURA 3 - ELEMENTOS DO RISCO 9
+  FIGURA 4 - ESTRUTURA ANALÍTICA DE RISCOS 10
+  FIGURA 5 - ESTRUTURA DA ANÁLISE DE RISCOS 13
+              FIGURA 6 - ESCALA DE REFERÊNCIA
+                      PARA ANÁLISE DE RISCO 15
+           FIGURA 7 - CURVA DE DISTRIBUIÇÃO DE
+          PROBABILIDADE PARA O ORÇAMENTO 17
+                             CAPÍTULO UM
+
+                       INTRODUÇÃO
+
+1.1 Contextualização e Objetivo
+A Lei n. º 12.462, de 4 de agosto de 2011, instituiu, entre outras
+medidas, um novo modelo de contratação: o Regime Diferenciado
+de Contratações Públicas – RDC, e, entre os regimes de contratação
+estabelecidos, houve a inclusão do regime de contratação integrada
+nas licitações de obras e serviços de engenharia.
+
+A contratação integrada representa a delegação total de um pacote
+de serviços, da Administração Pública ao empreiteiro, que inclui a
+elaboração e o desenvolvimento, tanto do projeto básico, como do
+executivo, seguido da execução de obras e serviços de engenharia
+em todas as suas etapas: montagem, testes, pré-operação e todas
+as demais operações “necessárias e suficientes para a entrega final
+do objeto”.
+
+Dado aumento da abrangência da lei, incluindo sua aplicação às
+ações integrantes do Programa de Aceleração do Crescimento
+(PAC), o DNIT foi um dos precursores na utilização da contratação
+integrada para obras de infraestruturas de transportes.
+
+Nesse contexto, a Autarquia, de forma pioneira, desenvolveu uma
+metodologia de gerenciamento de riscos elaborada para aplicação
+nas contratações integradas, com o objetivo de identificar, quantificar
+e remunerar os riscos que serão transferidos ao contratado. Foi
+editado assim o Guia de Gerenciamento de Riscos de Obras
+Rodoviárias – Fundamentos (2013) apresentando e detalhando a
+metodologia elaborada e os fundamentos técnicos utilizados.
+
+O novo regramento sobre Licitações e contratos administrativos foi
+instituído pela Lei 14.133, de 1º de abril de 2021, trazendo uma série de
+inovações e determinando a revogação da Lei do RDC ao final de 2023.
+
+O regime de contratação integrada se mantém no novo texto legal,
+que incluiu também a possibilidade da contratação semi-integrada,
+onde o contratado é responsável por elaborar e desenvolver o
+projeto executivo e executar as obras e serviços de engenharia, a
+
+                                   4
+partir do projeto básico fornecido pelo contratante.
+
+Neste tipo de contratação não são permitidos aditivos (exceto em
+condições excepcionalíssimas) e, portanto, necessariamente a
+Administração Pública transfere risco para o contratado.
+
+A legislação tornou obrigatória a inclusão da matriz de riscos quando
+a contratação se referir a obras e serviços de grande vulto - conforme
+definido no art. 6º, inciso XXII, da Lei nº 14.133, de 1º de abril de 2021, o
+valor inicialmente estabelecido era de R$ 200.000.000,00 (duzentos
+milhões de reais) o qual, foi atualizado pelo terceiro ano consecutivo,
+conforme Decreto nº 11.871/2023, passando a dispor, atualmente, o
+valor de R$ 239.624.058,14 (duzentos e trinta e nove milhões seiscentos
+e vinte e quatro mil cinquenta e oito reais e quatorze centavos) - ou
+forem adotados os regimes de contratação integrada e semi-integrada.
+Tendo em vista o cenário exposto, faz-se necessária a atualização do
+Guia e consequentemente da metodologia para cálculo da Taxa de
+Risco (reserva de contingência) a ser considerado nas contratações
+integradas e semi-integradas licitadas com base no novo texto legal.
+
+1.2 Conceito de risco
+Conforme o Departamento de Transporte da Califórnia (Caltrans,
+2012), o significado do termo “risco” deve ser bem entendido para
+um gerenciamento eficaz dos riscos dos empreendimentos.
+
+Para Joia et. al. (2019) há falta de consenso na literatura quanto
+a definição do risco, ressaltando, entre outros fatores ao enorme
+relacionamento de riscos com outras áreas do conhecimento e afirma
+que podemos entender riscos como incertezas que são identificáveis,
+mensuráveis e relevantes para o contexto em que ocorrem.
+
+O risco, do ponto de vista do gerenciamento de projetos, é um evento
+ou uma condição incerta que, se ocorrer, provocará um efeito positivo
+ou negativo em um ou mais objetivos do projeto. (PMBOK, 2021).
+
+De forma semelhante, Cretu et al. (2011) afirmam que o risco representa
+um resultado incerto. Porém, riscos podem gerar resultados positivos
+ou negativos. Um risco negativo é definido como uma ameaça,
+enquanto um risco positivo é definido como uma oportunidade.
+
+                                     5
+Dos conceitos expostos, verifica-se que o gerenciamento de
+riscos, sendo este uma oportunidade ou ameaça, envolve algumas
+etapas, como: identificação, análise e desenvolvimento de
+estratégias para aumentar as oportunidades e reduzir as ameaças
+aos objetivos do empreendimento.
+
+                             CAPÍTULO DOIS
+
+              PROCESSO DE
+         GERENCIAMENTO DE RISCOS
+De acordo com Joia et. al. (2019), de maneira geral, todos os modelos
+de gerenciamento de riscos em projetos seguem uma abordagem
+semelhante, qual seja: identificar os riscos, avaliar os riscos, tratar os
+riscos e monitorar os riscos. Em torno dessa abordagem padrão, há
+pequenas variações dependendo do modelo usado.
+
+A FHWA (2006) sugere as seguintes etapas: identificação, avaliação,
+análise, mitigação, alocação, monitoramento e atualização. Caltrans
+(2012) ressalta que embora os detalhes dos processos de riscos possam
+variar conforme o empreendimento, a gestão de risco tem três partes
+importantes: identificação, análise e ação.
+
+Para o PMBOK (PMI, 2017a, apud JOIA et. al., 2019) o gerenciamento
+de riscos em projetos é composto dos seguintes processos:
+planejamento, identificação, análise (qualitativa e quantitativa),
+planejamento das respostas, implementação das respostas e
+monitoramento dos riscos do projeto.
+
+Desta forma, o modelo proposto utiliza as etapas de identificação e
+categorização dos riscos, análise quantitativa e resposta aos riscos,
+detalhados a seguir.
+
+2.1 Identificação dos Riscos
+Segundo Joia et. al. (2019) todos os demais processos de gerenciamento
+de riscos dependem diretamente da identificação dos riscos. Somente
+os riscos identificados serão levados às próximas etapas de análise,
+
+                                    6
+assim o objetivo principal da identificação dos riscos é gerar uma lista
+ou registro daqueles que podem afetar os objetivos do projeto positiva
+ou negativamente, ou seja, gerando oportunidades ou ameaças.
+
+Conforme a FHWA (2006), o processo de identificação varia e depende
+da natureza do empreendimento. A maioria dos processos se inicia
+com uma análise das questões, das condições e das características do
+empreendimento, as quais podem derivar do projeto de engenharia e
+do orçamento e/ou cronograma estimado.
+
+No modelo desenvolvido, o processo de identificação de riscos está
+representado na Figura 1 abaixo:
+
+      ENTRADAS            FERRAMENTAS E
+                             TÉCNICAS                     SAÍDAS
+     * Documentos
+       específicos           * Análise de            * Matriz de risco
+
+     * Documentos          dovumentações
+        históricos       * Técnicas de coletas
+    * Documentos de         de informações
+  projetos semelhantes
+
+                          Figura 1 - Identificação de riscos
+
+Assim, como atividade mínima, a equipe responsável deve analisar os
+documentos e informações específicas do empreendimento, os dados
+históricos de projetos similares e o conhecimento acumulado a partir
+de empreendimentos semelhantes.
+Além de revisar essas documentações, é possível utilizar técnicas
+que facilitam a identificação de outros riscos, como: brainstorming,
+entrevista e análise de premissas do empreendimento.
+
+Dessa forma, os riscos do empreendimento podem ser identificados de
+várias maneiras, pois algumas ferramentas e técnicas estão disponíveis
+para apoiar essa etapa. A Figura 2 detalha as ferramentas e técnicas
+que podem ser utilizadas no processo de identificação de riscos.
+
+                                      7
+              ANÁLISE DE                    TÉCNICAS DE COLETAS
+             DOCUMENTOS                       DE INFORMAÇÕES
+
+        • Documentos específicos              • Entrevistas com
+           do empreendimento                especialistas e partes
+                                               interessadas do
+            • Dados históricos
+                                              empreendimento
+            • Documentos de
+                                               • Brainstorming
+          projetos semelhantes
+                                         • Análise de premissas do
+          • Estudos acadêmicos
+                                             empreendimento
+
+       Figura 2 - Ferramentas e técnicas para identificação de riscos
+
+Após a identificação, os riscos são registrados na Matriz de Riscos.
+
+2.2 Matriz de Riscos
+De acordo com Cretu et al. (2011), um risco deve ser mensurável.
+Dessa forma, é recomendável que a descrição do risco possibilite
+mensurar o risco e as suas características, como probabilidade de
+ocorrência e impacto.
+
+Ainda, o Caltrans (2012) recomenda usar uma descrição do risco
+que estruture seus elementos em partes, ou seja, descrever o risco
+separando claramente os riscos das suas causas e efeitos. Assim, a
+Matriz de Riscos deve expressar os seguintes elementos do risco:
+
+         • O evento de risco (descrição);
+         • As causas do risco (tipo de risco), que está associada à
+         probabilidade de ocorrência;
+         • Os efeitos do risco (materialização), que está associado ao
+         impacto do risco.
+
+A Figura 3 ilustra a relação entre os diferentes elementos do risco:
+
+                                        8
+ CAUSA DO RISCO             EVENTO DE RISCO            EFEITO DO RISCO
+
+                       Figura 3 - Elementos do risco
+
+A etapa de identificação de riscos tem o tipo de risco associado à sua
+causa raiz e nunca ao seu efeito. Isso se deve ao fato de que a fonte
+do risco, aquela que deve ser cuidada e acompanhada, é a causa e
+não o efeito (Salles Jr. et al., 2010).
+
+Durante o processo de identificação de riscos, as respostas potenciais aos
+riscos (mitigação) e as responsabilidades do contratante e do contratado
+(alocação) podem ser definidas, e como referência a ser utilizada nos
+empreendimentos do DNIT, foram elaboradas matrizes exemplificativas
+que descrevem os riscos que impactam os empreendimentos
+aquaviários, ferroviários e rodoviários, conforme Anexo 1.
+
+Importante ressaltar que os riscos elencados na Matriz de Riscos
+Exemplo não esgotam todas as possibilidades de riscos existentes
+para os empreendimentos executados pelo DNIT, até mesmo porque
+os tipos de risco podem ser entendidos como categorias de risco.
+Ela pode ser usada como referência para os empreendimentos do
+DNIT, entretanto, deve ser adaptada conforme a particularidade de
+cada empreendimento.
+
+Os manuais da FHWA (2006) e do Caltrans (2012) sugerem listas
+mais extensas e detalhadas de riscos. No modelo desenvolvido no
+DNIT, considerando que o processo de identificação varia e depende
+da natureza do empreendimento e que o julgamento de engenharia
+deve prevalecer no processo de identificação (FHWA, 2006), optou-
+se pelo nível de detalhamento dos riscos registrados na Matriz
+Exemplo, o qual está alinhado com as estratégias de respostas
+aos riscos consideradas na metodologia: transferência e aceitação.
+Ainda, considerou-se a necessidade de aplicação da metodologia
+
+                                     9
+em todas as obras do DNIT que têm como regime contratual a
+contratação integrada e semi-integrada.
+
+2.3 Categorização dos Riscos
+Os riscos identificados podem ser categorizados, ou seja, agrupados
+por afinidade ou tipo. A categorização é organizada por uma Estrutura
+Analítica de Riscos (EAR), que é uma representação hierárquica dos
+riscos identificados, ordenados por categorias (Nível 1) e subcategorias
+(Nível 2), como por exemplo, subcategorias associadas à causa-raiz
+do risco. A definição das categorias e subcategorias depende do tipo
+e características do empreendimento.
+
+A categorização subsidia as etapas posteriores do gerenciamento
+de riscos e auxilia o processo de identificação de riscos dos
+futuros empreendimentos. O uso contínuo de uma EAR resulta no
+estabelecimento de uma estrutura típica para empreendimentos
+de uma mesma natureza, como uma EAR para empreendimentos
+rodoviários.
+
+Um exemplo parcial de EAR para obras rodoviárias pode ser
+verificado abaixo:
+
+                           EMPREENDIMENTO
+
+   TERRAPLANAGEM               PAVIMENTAÇÃO                     SINALIZAÇÃO
+
+        Projeto                     Projeto                       Projeto
+
+        Construção                  Construção                    Construção
+
+        Risco Geológico             Risco Geológico
+
+                     Figura 4 - Estrutura analítica de riscos
+
+                                       10
+Cabe salientar que o processo de identificação dos riscos deve
+considerar a necessidade de mensurabilidade do risco, ou seja, a
+definição dos parâmetros de probabilidade de ocorrência e impacto,
+que são componentes necessários para viabilizar a próxima etapa
+– análise quantitativa de riscos.
+
+Para possibilitar a quantificação desses parâmetros, realizou-
+se a categorização dos riscos, ou seja, os riscos identificados
+foram agrupados nas famílias de serviços, como: terraplenagem,
+drenagem e obras de arte correntes, pavimentação, sinalização,
+obras complementares, obra de arte especial, meio ambiente,
+infraestrutura, mesoestrutura, superestrutura.
+
+O agrupamento/categorização por famílias de serviços foi realizado
+de acordo com as práticas estabelecidas no DNIT, uma vez que
+experiência comum dos especialistas da Autarquia é estruturar
+uma obra rodoviária pelas famílias de serviços, como na confecção
+do projeto ou na elaboração do orçamento, por exemplo.
+
+Nesse contexto, o agrupamento/categorização por família de
+serviço se justifica porque se assumiu que o impacto a ser verificado
+se dá na alteração de orçamento inicialmente previsto para cada
+família de serviço. Assim, tem-se o evento de risco relacionado à
+alteração do orçamento de cada uma dessas famílias, com uma
+respectiva probabilidade de ocorrência e impacto.
+
+Por fim, baseada na Matriz de Riscos, chega-se ao Anexo 2, que mostra
+o agrupamento dos riscos identificados nas famílias de serviços.
+
+2.4 Resposta aos Riscos
+Uma vez identificados, faz-se necessária a adoção de estratégias de
+respostas aos riscos. Joia et. al. (2019) destaca que as alternativas
+para definições de estratégia de respostas aos riscos negativos são:
+escalonamento, prevenção, transferência ou mitigação, e aceitação.
+
+Conforme o PMBOK (2021), transferir o risco envolve passar a
+responsabilidade de uma ameaça a terceiros para gerenciar o risco
+e suportar o impacto, caso a ameaça ocorra.
+
+A estratégia de aceitar o risco é adotada porque raramente é
+
+                                 11
+possível eliminar todas as ameaças de um projeto. Segundo Joia et.
+al. (2019) aceitar riscos pode ser uma estratégia escolhida quando
+é baixa a probabilidade de ocorrência ou quando não é possível
+escolher outras ações.
+
+A aceitação dos riscos se divide em duas categorias: aceitação
+passiva e ativa. A aceitação passiva não requer ações decorrentes,
+sendo rendo o risco respondido quando ocorrer, de forma reativa.
+Já a aceitação ativa exige que ações sejam incluídas no plano de
+resposta ao risco – um plano de contingência que será usado em
+caso de ocorrência (Joia et. al. 2019).
+
+Nesse contexto, estão previstas duas estratégias de respostas aos
+riscos na metodologia:
+
+        • Aceitação passiva: Riscos que serão assumidos e
+        gerenciados pelo DNIT, como desapropriação/realocação e
+        licenças ambientais/riscos ambientais, conforme Matriz de
+        Riscos – Anexo 1 .
+        • Transferência: Riscos que serão transferidos ao contratado
+        mediante acréscimo de um montante (reserva de contingência)
+        ao orçamento estimado da contratação.
+
+2.5 Análise quantitativa
+A literatura elenca duas formas de análise de risco: qualitativa e
+quantitativa, e, segundo Joia et al (2019), as abordagens podem ser
+usadas individual ou concomitantemente: utiliza-se a qualificação
+para fazer uma pré-seleção dos riscos importantes para, depois,
+caso se queira dar prosseguimento mais aprofundado à análise,
+quantifica-se os riscos selecionados no processo de qualificação.
+
+Todavia, a análise qualitativa não foi considerada no presente
+modelo, pois, conforme disposto no “Project Risk Management
+Handbook: A Scalable Approach” (Caltrans, 2012), para projetos
+cujo regime contratual seja o design-build (contratação integrada)
+não se faz necessária a análise qualitativa, ou seja, parte-se da
+identificação de riscos diretamente para a análise quantitativa.
+
+Apesar do modelo proposto não englobar a análise qualitativa
+propriamente dita, pode-se dizer que, ao se utilizar o agrupamento
+
+                                12
+dos riscos nas famílias de serviço, conforme detalhado
+anteriormente, há uma priorização de riscos, ou seja, a análise
+quantitativa se concentra nos riscos mais prioritários.
+
+Joia et. Al. (2019) afirma que o processo de análise de risco deve ser
+feito por meio de uma reunião de grupo, onde a equipe deverá analisar,
+a partir da lista de riscos identificados e categorizados, a probabilidade
+e o impacto de cada risco, e, na abordagem quantitativa os parâmetros
+são expressos exclusivamente por meio de valores numéricos.
+
+No modelo desenvolvido, a análise quantitativa é baseada numa
+avaliação do impacto dos riscos no valor do empreendimento, por
+meio da Simulação de Monte Carlo. Para tanto, utiliza-se como
+informação inicial: a matriz de riscos, o orçamento estimado do
+empreendimento e a opinião de especialistas.
+
+                              CAPÍTULO TRÊS
+             APLICAÇÃO DA METODOLOGIA
+
+A metodologia proposta tem como foco a análise quantitativa de
+riscos, e fornece o cálculo da reserva de contingência relacionada
+à transferência dos riscos do empreendimento ao contratado.
+Assim, o valor calculado da reserva de contingência é acrescido ao
+orçamento referencial de forma a remunerar os riscos transferidos.
+
+O presente capítulo descreve, com base nos conceitos tratados
+anteriormente, o passo a passo para aplicação da metodologia,
+cujos elementos estão na figura seguinte:
+
+      IDENTIFICAÇÃO
+        DOS RISCOS                                ANÁLISE QUANTITATIVA
+    (MATRIZ DE RISCOS)                                 DE RISCOS
+
+        ORÇAMENTO
+         ESTIMADO
+                                                        RESULTADO
+         CAPTURA                                         (RESERVA DE
+        DE OPINIÃO                                      CONTIGÊNCIA)
+      ESPECIALIZADA
+                  Figura 5 - Estrutura da Análise de Riscos
+
+                                      13
+3.1 Identificação e Categorização dos Riscos
+A primeira etapa da metodologia consiste na identificação e
+categorização dos riscos, com a elaboração da Matriz de Riscos.
+Conforme observado nos itens 2.1 e 2.2, a primeira etapa da
+metodologia consiste em identificar e categorizar os riscos
+aplicáveis aos empreendimentos.
+
+De forma exemplificativa, foi criada a Matriz de Risco - Anexo 1 – que
+descreve riscos que impactam os empreendimentos, entretanto
+é importante frisar que os riscos elencados na Matriz de Riscos
+Exemplo não esgotam todas as possibilidades de riscos existentes
+para os empreendimentos executados pelo DNIT, devendo ser
+utilizada como referência e adaptada pela área demandante à
+particularidade de cada empreendimento.
+
+É possível ainda alocar diferentes responsabilidades para cada
+risco, a depender das premissas da área gestora da contratação,
+assim, um risco que inicialmente havia sido proposto ao DNIT pode
+ser transferido ao contratado, e/ou o inverso também pode ocorrer.
+Após elaborada a Matriz de Risco, é feito o Agrupamento dos Riscos
+pertinentes a cada família de serviço, conforme Anexo 2.
+
+3.2 Análise
+Na análise de risco, deverá ser realizada a avaliação dos dois
+componentes mensuráveis deste: a probabilidade e o impacto.
+
+A FWHA (2006) explica que poderá ser feita uma avaliação subjetiva
+dos dados de entrada do modelo de risco – como probabilidade e
+impacto –, dada a dificuldade de se obter dados de custo e prazo
+de projetos de infraestrutura de transportes para determinação
+das funções de distribuição de probabilidades que deverão ser
+utilizadas na análise quantitativa de riscos.
+
+Assim, o valor da probabilidade e impacto baseia-se na experiência
+de servidores do DNIT, por meio de uma reunião de captura de
+opinião especializada, utilizando como parâmetro as escalas de
+probabilidade e impacto (Figura 6) e o Formulário para Avaliação
+de Riscos (Anexo 3).
+
+                                 14
+            Figura 6 - Escala de Referência para Análise de Risco
+
+O processo de captura de opinião especializada está descrito no
+Art. 8º da Instrução Normativa.
+
+Após definição dos parâmetros de probabilidade e impacto,
+definem-se as distribuições de probabilidade. Para a componente
+probabilidade, é adotada uma distribuição de probabilidade
+discreta, que indica o número de sucesso de “n” eventos “sim/não”
+independentes, cada qual com a sua probabilidade de ocorrência, ou
+seja, modela se um evento ocorre ou não, pois nem sempre ocorrerá
+um aumento de custo no serviço de terraplenagem, por exemplo.
+
+Para o cálculo do impacto também deverá ser adotada uma
+função de distribuição de probabilidade. Cretu et al (2011) sugere
+a aplicação de distribuição do tipo PERT, por ser a mais flexível
+distribuição na modelagem dos riscos, além de ser a mais utilizada
+para a distribuição de custos.
+
+Assim, deverão ser determinadas as três variáveis necessárias para
+definir a distribuição PERT: valor mais provável de aditivo para cada
+risco, assim como os valores máximo e mínimo. Dada dificuldade
+dos especialistas em mensurar o impacto correto do valor mais
+provável, ele é obtido pela média aritmética dos demais.
+
+3.3 Cálculo do Risco
+De posse dos dados de entrada - probabilidade, impacto, orçamento
+estimado por família de serviço – e após definição das distribuições
+de probabilidade, passa-se à modelagem e simulação de cenários
+de ocorrência dos riscos. As simulações têm por objetivo calcular
+
+                                     15
+efetivamente o impacto das situações de risco no orçamento
+global do projeto, o que propiciará a estimativa de uma reserva
+de contingência. Segundo o Guia PMBOK (2013), essa reserva é
+uma provisão no plano de gerenciamento do projeto para mitigar
+os riscos de custos.
+
+De acordo com a FHWA (2006), a seleção do método de análise de
+riscos depende das informações disponíveis e de quais resultados
+de risco que se deseja. Ainda, essa Agência ressalta que o Método
+de Monte Carlo é o método mais comum para análise dos riscos do
+empreendimento, pois fornece informações detalhadas em relação
+aos impactos dos riscos no custo e cronograma do empreendimento.
+
+Cretu et al. (2011), ao descrever o seu método de estimativa de custos
+baseada em risco (Risk-Based Estimate), o qual envolve a análise
+simples ou complexa baseada nas probabilidades relacionadas a custo,
+prazo e eventos do projeto, afirma que os elementos de risco devem
+ser aplicados ao orçamento através da modelagem quantitativa,
+utilizando para isso o Método de Monte Carlo com o intuito de prover
+um intervalo provável de custo e prazo para o projeto.
+
+O Método de Monte Carlo, utilizado no modelo, gera milhares
+de iterações possíveis para cada um dos riscos, que leva em
+consideração as suas distribuições de probabilidades, gerando uma
+amostra. Tal amostra serve como fonte para a elaboração de curvas
+de densidade de probabilidade do orçamento do empreendimento
+e, portanto, para o cálculo da probabilidade de ocorrência de cada
+cenário possível (diferentes intervalos de confiabilidade).
+
+Assim, são gerados vários cenários possíveis de orçamento – Figura
+7 – para que os gestores, com base na probabilidade de ocorrência
+de cada cenário, definam aquele que melhor reflete a realidade de
+um determinado empreendimento. Com isso, é possível subsidiar
+a tomada de decisão e quantificar a reserva de contingência que
+deverá ser alocada no orçamento referencial do empreendimento.
+
+                                 16
+      Figura 7 - Curva de distribuição de probabilidade para o orçamento
+
+Importante ressaltar, que a reserva de contingência substitui
+todas as parcelas de seguros, garantias e riscos presentes do BDI
+referencial, assim para se efetuar o cálculo do risco, são expurgados
+do orçamento de referência os valores referentes às tais parcelas.
+
+3.4 Resultados
+As simulações do modelo desenvolvido fornecem aos gestores
+cenários de risco com a respectiva probabilidade de ocorrência,
+de forma que possam definir a taxa de risco que será utilizada em
+cada empreendimento.
+
+Assim, ao orçamento estimado deverá ser acrescido um montante
+relacionado a um determinado cenário de risco – Reserva de
+Contingência –, com vistas a remunerar a transferência dos riscos
+ao contratado:
+
+Orçamento com risco = orçamento estimado + reserva de contingência
+
+                                     17
+          ANEXO 1 - MATRIZ DE RISCOS
+          Matriz de Risco 1A – Empreendimento Aquaviário
+
+                    DESCRIÇÃO -
+TIPO DE RISCOS                    MATERIALIZAÇÃO               MITIGAÇÃO           ALOCAÇÃO
+                   TIPO DE RISCOS
+                                                            Contratação
+                                                            integrada –
+                                                            Responsabilidade
+                   Inadequação                              da solução de
+                   para provimento       Aumento dos        Engenharia da
+                   dos serviços          custos de          CONTRATADA; Não
+Projeto Básico e
+                   na qualidade,         implantação;       pagamento se os        CONTRATADA
+Executivo
+                   quantidade e          Inadequação dos    níveis de serviços
+                   custo.                serviços.          não forem atingidos;
+                                                            Fornecimento
+                                                            dos elementos
+                                                            de Projeto; e
+                                                            Remuneração do
+                                                            risco.
+                                                            Mobilizar mão de
+                                                            obra adicional.
+
+                                                            Priorizar a
+                                                            elaboração do
+                   Atraso na                                Projeto Executivo
+                   elaboração, análise                      de Desapropriação
+                   e/ou aprovação
+                   do Projeto                               Possibilidade
+                   Executivo de                             de aditivo de
+                   Desapropriação,                          prazo caso o
+                   como por                                 atraso tenha sido
+                   exemplo,                                 provocado pela
+                   decorrente de                            contratada
+                   limitação de dados
+                                         Atraso no
+                   de marcado,                              Possibilidade de
+                                         cronograma e/ou                           CONTRATANTE
+                   dificuldades                             aditivo de prazo
+                                         aumento de custo
+                   operacionais                             e/ou valor caso o
+                   para execução                            atraso tenha sido
+                   dos cadastros,                           provocado pela
+                   avaliações e                             Contratante.
+                   demolições
+                   (mercado
+                   estatístico,                             Priorizar a
+                   tratativas com                           elaboração do
+                   proprietários e                          Projeto Executivo
+                   cartórios, etc).                         de Desapropriação
+
+                                                 18
+Atrasos na emissão
+do Decreto de        Atraso no           Priorizar a emissão
+Utilidade Pública    cronograma.         da DUP.
+(DUP)
+                                         Priorizar as
+                                         desapropriações
+                                         nos segmentos
+                                         onde estas forem
+                                         necessárias às
+                                         frentes de obra.
+
+                                         Mobilizar mão de
+                                         obra adicional
+Risco de não
+haver frentes de     Atraso no
+obras liberadas      cronograma.
+decorrentes da
+desapropriação
+                                         Possibilidade de
+                                         aditivo de prazo.
+
+                                         Ingresso com
+                                         pedido judicial de
+                                         imissão na posse.
+
+                                         Mobilizar mão de
+                                         obra adicional
+
+                                         Realizar os
+                                         cadastramentos
+Risco de aumentar    Atraso no           e as avaliações
+o número             cronograma e/ou     dos imóveis
+de imóveis à         aumento de custos   excedentes.
+desapropriar         de cadastramento
+em decorrência       e indenizações
+de alteração         em decorrência      Efetuar o
+da geometria/        de imóveis          pagamento das
+traçado.             excedentes          indenizações
+                                         decorrentes
+                                         dos imíveis
+                                         excedentes,
+                                         caso a alteração
+                                         da geometria/
+                                         traçado tenha sido
+                                         provocada pela
+                                         Contratada.
+
+                            19
+                                        Mobilizar mão de
+                                        obra adicional.
+
+                                        Realizar os
+                                        cadastramentos
+                                        e as avaliações
+                                        dos imóveis            CONTRATADA
+                                        excedentes.
+
+Risco de aumentar                       Realizar as
+o número                                demolições do
+                    Atraso no           volume excedente.
+de imóveis à        cronograma e/ou
+desapropriar        aumento de custos
+em decorrência                          Possibilidade
+                    de cadastramento
+de outros                               de aditivo de
+                    e indenizações
+fatores, como                           prazo para
+                    em decorrência
+por exemplo,                            cadastramento
+                    de imóveis
+crescimento                             e avaliação
+                    excedentes.
+urbano/rural não                        dos imóveis
+estimado.                               excedentes.
+                                                               CONTRATANTE
+                                        Efetuar o
+                                        pagamento das
+                                        indenizações
+                                        decorrentes
+                                        dos imóveis
+                                        excedentes.
+
+                    Atraso no
+Atrasos nas         cronograma e/       Priorizar e realizar
+celebrações         ou aumento          mutirões de            CONTRATANTE
+dos acordos de      dos valores de      conciliação.
+desapropriação.     indenizações.
+
+                                        Manter a posse
+                                        das áreas
+                                        efetivamente
+Atrasos nas
+                                        livres e
+finalizações        Atraso no
+                                        desembaraçadas.
+dos processos       cronograma e
+expropriatórios     aumento no custo                           CONTRATADA
+pós celebração      das remoções e/
+dos acordos de      ou demolições.      Realizar as
+desapropriação.                         remoções e/ou
+                                        as demolições do
+                                        volume excedente.
+
+                            20
+                                                                                   CONTRATANTE
+                                                              Administração,       arca com
+                                                              por meio do          Licenças e custos
+                                                              Gerenciamento        das medidas
+Regularização       Risco de não                              deve prover          ambientais;
+da obra perante                           Atraso no início
+                    obtenção das                              todos os Estudos,    Passivo físico
+Prefeitura,                               das Obras; Atraso
+                    regularizações;                           estimando custos;    fica por conta da
+S.P.U., Corpo de                          no Cronograma;
+                    Necessidade de                            Supervisora          CONTRATADA;
+Bombeiros, Iphan,                         Aumento nos
+                    complementação                            deve ter o poder     e Custos com
+Marinha e outros                          custos.
+                    dos Estudos.                              de notificar a       autuações de
+Órgãos                                                        Construtora          Responsabilidade
+                                                              e paralisar os       da CONTRATADA
+                                                              serviços.            serão por ela
+                                                                                   arcados.
+
+                                                              CONTRATADA
+                                                              deverá propor
+                                                              plano de ataque
+                    Descontinuidade       Interrupção do      da Obra e simular
+Risco da
+                    da prestação          Eclusa/Porto;       condições
+Interrupção                                                                          CONTRATADA
+                    do serviço ao         Aumento do prazo    operacionais;
+das Operações
+                    usuário; Perda de     de execução e       Contratação
+Portuárias
+                    produtividade.        custo               integrada;
+                                                              Remuneração do
+                                                              risco.
+
+                    Administração
+                    poderá modificar
+                    Especificações de
+                    Serviço e modificar
+                    ou ampliar o                              Reequilíbrio
+Modificações das    escopo; Risco de      Aumento do prazo    econômico-
+Especificações de   ocorrerem eventos     de execução e       financeiro com
+                    na construção                                                   CONTRATANTE
+Serviço                                   custo.              aditivo contratual
+                    que impeçam                               (excepcional).
+                    o cumprimento
+                    do prazo ou que
+                    aumentem os
+                    custos.
+
+                                                    21
+                                                                                   CONTRATANTE
+                                                                                   arca com o
+                                                                                   custo dos
+                                                                                   aditivos de valor
+                                                             Administração,
+                                                                                   devido a prazo
+                       Custos e atrasos                      por meio do
+                                                                                   (reajustamento);
+                       associados com                        Gerenciamento
+                                                                                   Custo de
+                       descobertas                           ambiental, deve
+                                          Aumento do prazo                         transportes devido
+                       arqueológicas                         avaliar áreas
+                                          de execução e                            à exploração de
+                       ou outras                             de relevância
+                                          custo.                                   novas áreas fontes
+                       interferências                        arqueológica,
+                                                                                   serão arcados pela
+                       com patrimônio                        tornando público o
+Patrimônio                                                                         CONTRATADA.
+                       cultural.                             Estudo.
+Histórico, Artístico
+e Cultural             Custos e atrasos                      A Administração
+                       associados com                        incluiu na
+                       descobertas                           contratação
+                                          Aumento do prazo   o dever de
+                       arqueológicas
+                                          de execução e      prover todos os         CONTRATADA
+                       ou outras
+                                          custo.             estudos e obter
+                       interferências
+                       com patrimônio                        o licenciamento
+                       cultural.                             ambiental;
+                                                             Supervisora
+                                                             deve ter o poder
+                                                             de notificar
+                                                             construtora e
+                                                             paralisar serviços.
+
+                                                                                   CONTRATADA.
+                                                                                   A flutuação do
+Inflação /             Diminuição da
+                                                             Reajustamento;        câmbio, no caso
+Flutuação de           lucratividade
+                                                             Reequilíbrio          de insumos,
+Câmbio e Aumento       e perda da         Aumento do custo
+                                                             econômico-            aumento do preço
+de Insumos             performance do
+                                                             financeiro.           desarrazoado do
+Desproporcionais       fluxo de caixa.
+                                                                                   insumo podem
+                                                                                   gerar reequilíbrio,
+                                                                                   desde que
+                                                                                   atestado por
+                                                                                   meio de Notas
+                                                                                   Fiscais, análise
+                                                                                   que englobará o
+                                                                                   CONTRATO como
+                                                                                   um todo.
+
+                       Inexistência                          Contratação           Pagamento de
+                                          Aumento do
+Risco dos Títulos      de áreas                              integrada;            royalties caberá,
+                                          custo; Atraso no
+Minerários             desbloqueadas de                      Remuneração dos       nesse caso, à
+                                          Cronograma.
+                       exploração.                           riscos.               CONTRATADA.
+
+                                                    22
+                   Risco de haver
+                   acréscimos
+                   nos volumes
+                   de escavação,
+                   necessidade
+                                                              Contratação
+                   de tratamentos         Aumento do
+                                                              Integrada;
+Risco Geológico    especiais com          custo; Atraso no                           CONTRATADA
+                                                              Remuneração do
+                   maior consumo de       Cronograma.
+                                                              risco.
+                   aço ou concreto,
+                   ou ainda, mudança
+                   na técnica de
+                   construção
+                   prevista.
+
+                   Acréscimos
+                   de serviços
+                   necessários à
+                   estabilização de
+                   taludes (maior                             Contratação
+                                          Aumento do
+                   abatimento,                                Integrada;
+Risco Geotécnico                          custo; Atraso no                           CONTRATADA
+                   por exemplo);                              Remuneração do
+                                          Cronograma.
+                   Aumento do                                 risco.
+                   comprimento
+                   ou volume nas
+                   fundações ou
+                   sondagens.
+                                                              Acréscimo de
+                                                              quantitativo e/
+                                                              ou dificuldades
+                   Estudo de                                  operacionais para
+                   ocupações              Aumento de custo    execução dos           CONTRATANTE
+                   irregulares da faixa                       cadastros técnicos
+                   de domínio                                 de ocupação,
+                                                              avaliações de
+                                                              benfeitorias e
+                                                              demolições
+
+Reassentamento     Risco de não
+                                                              Possibilidade de
+                   haver frentes
+                                                              aditivo de prazo e
+                   liberadas para a
+                                                              valor, caso o atraso
+                   contratada iniciar o   Atraso cronograma                          CONTRATADA
+                                                              não tenha sido
+                   empreendimento
+                                                              provocado pela
+                   em momento
+                                                              contratada
+                   oportuno
+
+                   Risco de aumentar                          Possibilidade de
+                   substancialmente                           aditivo de prazo e
+                                          Aumento de
+                   o número de                                valor para cadastro    CONTRATADA
+                                          custo e atraso no
+                   imóveis invasores                          e avaliação
+                                          cronograma
+                   da faixa de                                de imóveis
+                   domínio                                    excedentes
+
+                                                    23
+                                                         Realização de
+                                                         audiências de
+                                                         conciliação,
+                 Celebração de        Aumento de         ingresso com
+                                                         pedido judicial de       CONTRATADA
+                 acordos              custos
+                                                         imissão na posse,
+                                                         aumento do custo
+                                                         de indenizações
+
+          Matriz de Risco 1B – Exemplos de Riscos associados às famílias de
+          serviço – Empreendimento Aquaviário
+
+  FAMÍLIA DE              ITEM DO
+                                               MATERIALIZAÇÃO                     ALOCAÇÃO
+   SERVIÇO                SERVIÇO
+
+                                            Necessidade de realização
+                                            de estudos de maior porte;
+                     Estudos;               Atraso na obtenção da LPIA
+                     Levantamentos;         - atraso no início das obras;
+                                                                                 CONTRATADA
+                     Obtenção LPIA          Necessidade de adequação
+                                            de projetos para obtenção da
+                                            LPIA.
+
+                                            Necessidade de equipe
+                                            maior que a dimensionada
+                     Acompanhamento
+                                            para realização do                   CONTRATADA
+                     Ambiental
+Licenciamento                               acompanhamento ambiental e
+Ambiental                                   emissão dos relatórios.
+
+                                                                              CONTRATANTE,
+                                                                              podendo ser
+                                                                              incluída ao contrato
+                                                                              através de termo
+                                            Exigência pelo Órgão
+                                                                              aditivo, exceto as
+                     Ações mitigatórias /   Ambiental de execução
+                                                                              ações que possam
+                     Compensatórias         de ações mitigatórias /
+                                                                              ser executadas
+                                            compensatórias.
+                                                                              pela equipe de
+                                                                              acompanhamento
+                                                                              ambiental.
+
+                                            Acréscimos de extensão de
+                                            sondagens, necessidade
+                     Estudos necessários
+Estudos                                     de estudos adicionais,               CONTRATADA
+                     para elaboração dos
+                                            necessidade de execução da
+                     projetos
+                                            batimetria em área maior à
+                                            prevista.
+
+                                              24
+                                     Demanda de equipe superior à
+                                     prevista; Atraso na elaboração
+               Elaboração de         dos projetos; Necessidade
+                                                                      CONTRATADA
+               projetos              de refazimento devido a
+                                     apontamentos pela comissão
+                                     de aprovação.
+
+                                     Demanda de equipe
+                                     superior à prevista; Atraso
+                                     na elaboração dos projetos;
+                                     Necessidade de refazimento
+                                     devido a apontamentos pela
+Projetos       Entregáveis BIM       comissão de aprovação;           CONTRATADA
+                                     Dificuldade para modelagem
+                                     da estrutura existente, devido
+                                     a inexistência de “asbuilt” e
+                                     acervo de projetos originais
+                                     incompletos.
+
+                                     Atraso na obtenção da
+                                     aprovação dos projetos
+               Aprovação do PPCI     de PPCI junto ao Órgão           CONTRATADA
+                                     competente (Alvará).
+
+                                     Acréscimo ou redução
+                                     de quantitativos previstos
+                                     no anteprojeto, de forma
+                                     a cumprir as exigências
+                                     do termo de referência;
+                                     Necessidade de alteração do
+                                     plano de ataque ou formas
+                                     executivas de forma a limitar
+                                     o impacto na operação da
+                                     eclusa, conforme termo de
+               Geral                 referência; Variação do custo    CONTRATADA
+                                     de execução dos serviços
+Execução das                         devido à alteração da solução
+Obras                                de engenharia indicada no
+                                     anteprojeto de engenharia;
+                                     Alteração da solução de
+                                     engenharia ou alteração
+                                     de quantitativos após a
+                                     execução dos novos estudos
+                                     (sondagem, batimetria, estudo
+                                     hidrológico, entre outros).
+
+                                     Necessidade de reforço das
+                                     equipes e demais custos da
+               Administração Local   administração local.             CONTRATADA
+
+                                       25
+Canteiro de Obras       Necessidade de aumento do
+                        canteiro de obras previsto;
+                                                         CONTRATADA
+                        Reconstrução do canteiro de
+                        obras devido às cheias do rio.
+
+                        Mobilização e desmobilização
+Mobilização e           de pessoal e equipamentos
+                                                         CONTRATADA
+Desmobilização          não previstos no anteprojeto
+                        de engenharia.
+
+                        Acréscimo ou redução de
+                        quantitativos previstos no
+                        anteprojeto; Refazimento de
+P01 - Conjuntos de      serviços devido às cheias
+alças da barragem /     do rio; Variação no custo        CONTRATADA
+ensecadeira             de execução dos serviços
+                        devido à alteração da solução
+                        de engenharia indicada no
+                        anteprojeto de engenharia.
+
+                        Acréscimo ou redução de
+P02 - Sistema           quantitativos previstos no
+de Içamento das         anteprojeto; Refazimento de      CONTRATADA
+comportas               serviços devido às cheias
+                        do rio.
+
+                        Acréscimo ou redução de
+                        quantitativos previstos no
+P03 - Casa de
+                        anteprojeto; Refazimento de
+comando; Pórtico
+                        serviços devido às cheias do
+de 55ton, Vigas                                          CONTRATADA
+                        rio; Necessidade de correção
+pescadoras, Stop
+                        do alinhamento dos caminhos
+Logs e Derrick
+                        de rolamento e de ancoragem
+                        das peças fixas.
+
+                        Acréscimo ou redução de
+                        quantitativos previstos no
+                        anteprojeto; Refazimento de
+P04 - Eclusa            serviços devido às cheias do     CONTRATADA
+                        rio; Necessidade de serviços
+                        adicionais após inspeção na
+                        estrutura ensecada.
+
+                        Acréscimo ou redução de
+                        quantitativos previstos no       CONTRATADA
+P05 - Acessos e
+                        anteprojeto; Refazimento de
+Proteções Periféricas
+                        serviços devido às cheias do
+                        rio.
+
+                          26
+                        Acréscimo ou redução de
+                        quantitativos previstos no
+                        anteprojeto; Refazimento de
+P06 - Muro cais de      serviços devido às cheias do
+jusante; Proteção de                                      CONTRATADA
+                        rio; Falha na estrutura durante
+Margem                  a execução do contrato,
+                        gerando aumento nos serviços
+                        necessários para recuperação.
+P07 - Dique de
+acesso a margem
+                        Acréscimo ou redução de
+esquerda;
+                        quantitativos previstos no
+Prolongamento do
+                        anteprojeto; Refazimento de       CONTRATADA
+Guia corrente de
+                        serviços devido às cheias do
+Proteção de acesso
+                        rio.
+ao canal da eclusa
+por jusante
+P08 - Margem
+                        Acréscimo ou redução de
+direita / Dique
+                        quantitativos previstos no
+margem direita;
+                        anteprojeto; Refazimento de       CONTRATADA
+Edificações, Torre de
+                        serviços devido às cheias do
+comando e torre do
+                        rio.
+transformador
+                        Acréscimo ou redução
+                        de quantitativos previstos
+                        no anteprojeto; Aumento
+                        de quantitativos após
+                        realização da nova batimetria;
+P09 - Escada de
+                        Refazimento de serviços
+peixe / Patamar
+                        devido às cheias do rio;          CONTRATADA
+margem direita;
+                        Necessidade de serviços
+Estrutura de concreto
+                        adicionais após inspeção
+                        nas estruturas submersas;
+                        Necessidade de serviços
+                        adicionais após inspeção das
+                        estruturas submersas.
+P10 - Edificações,      Acréscimo ou redução de
+casas e torre           quantitativos previstos no
+transformador;          anteprojeto; Refazimento de       CONTRATADA
+Elevação do             serviços devido às cheias do
+Terrapleno              rio.
+                        Acréscimo ou redução de
+                        quantitativos previstos no
+P11 - Estruturas de
+                        anteprojeto; Refazimento de
+concreto submersas
+                        serviços devido às cheias         CONTRATADA
+ou não; Automação
+                        do rio; Necessidade de
+da Operação da
+                        substituição dos semáforos
+Barragem e Eclusa
+                        existentes por qualquer
+                        motivo.
+
+                          27
+                                       Necessidade de reforço da
+                  Manual de operação   equipe dimensionada para         CONTRATADA
+Manuais
+                  e manutenção         elaboração dos manuais.
+
+                                       Necessidade de reforço da
+Plano de                               equipe dimensionada para
+segurança da      PSB / PAE            do PSB e PAE; Necessidade
+                                       de aquisição e instalação de     CONTRATADA
+barragem
+                                       equipamentos e sensores para
+                                       implementação do PSB e PAE.
+
+                                       Acréscimo de volume de
+                  Limpeza e            material de limpeza, com
+                  Desmatamento                                          CONTRATADA
+                                       adicional de carga, transporte
+                                       e disposição.
+
+                                       Acréscimo ou redução
+                                       de volume previsto em
+                                       Anteprojeto e o decorrente
+                  Solos Inservíveis                                     CONTRATADA
+Terraplanagem -                        ajuste de transporte e
+Geral                                  reposição de material
+                                       qualificado.
+                                       Mudança da origem de
+                  Material de Jazida   material ou acréscimo do         CONTRATADA
+                                       número de fontes.
+                                       Refazimento de serviços
+                                       conclusos e/ou bloqueados,
+                  Perda de serviços                                     CONTRATADA
+                                       perdidos por questões
+                                       climáticas.
+
+                                       Mudança da origem (indicada)
+                  Jazida / Pedreira    dos materiais ou acréscimo do    CONTRATADA
+                                       número de fontes.
+
+                                       Acréscimo de espessuras
+                                       das camadas para adequar
+                  Camadas granulares   ao número N mínimo do            CONTRATADA
+                                       Anteprojeto, em função do
+Pavimentação                           tráfego atualizado.
+
+                                       Acréscimo de espessuras
+                                       das camadas para adequar
+                                       ao número N mínimo do
+                  Camadas granulares   Anteprojeto, em função           CONTRATADA
+                                       do tráfego atualizado
+                                       e atendendo a vida útil
+                                       contratada.
+
+                                          28
+                                          Custos adicionais para
+                  Desvios de tráfego      manutenção e operação de          CONTRATADA
+                                          desvios de tráfego
+
+                  Linhas de
+                                          Remanejar interferências além
+                  energia, redes de
+                                          daquelas claramente previstas
+                  telecomunicações                                          CONTRATANTE
+                                          no Edital, seus anexos e no
+                  e saneamento -
+                                          Critério de Pagamento.
+Interferências    Remanejamento
+                  Linhas de
+                  energia, redes de       Alterar sequência construtiva,
+                  telecomunicações        devido à reprogramações nos
+                                                                            CONTRATADA
+                  e saneamento            remanejamentos de redes de
+                  - Interferência         interferências.
+                  Executiva
+                                                                             CONTRATADA,
+                                                                            exceto eventuais
+                                                                                medidas
+                                                                              mitigatórias /
+                                                                            compensatórias
+                                          Cumprimento das                     exigidas pelo
+                  Condicionantes
+                                          condicionantes ambientais da      Órgão Ambiental
+                  ambientais -
+                                          Licença, para implantação do       que não sejam
+Meio Ambiente e   empreendimento
+                                          empreendimento.                      executadas
+Paisagismo                                                                   pela equipe de
+                                                                           acompanhamento
+                                                                               ambiental.
+
+                                          Necessidade de obtenção
+                  Condicionantes
+                                          das licenças de instalação das    CONTRATADA
+                  ambientais - áreas de
+                                          áreas de apoio e captação de
+                  apoio
+                                          água.
+
+                  Elaboração do
+                  Projeto Executivo de    Atraso no cronograma e/ou         CONTRATADA
+                  Desapropriação          aumento de custo.
+
+                  Análise e aprovação
+                  do Projeto Executivo    Atraso no cronograma e/ou        CONTRATATANTE
+                  de Desapropriação       aumento de custo.
+Desapropriação
+                  Declaração de
+                                          Atraso no cronograma.            CONTRATATANTE
+                  Utilidade Pública.
+
+                  Celebrações             Atraso no cronograma e/
+                  dos acordos de          ou aumento dos valores de        CONTRATATANTE
+                  desapropriação.         indenizações.
+
+                                             29
+                                                                               CONTRATANTE:
+                                                                              Mediante interesse
+                                                                                Administrativo,
+                                                                               a Administração
+                                                                                 irá propor ao
+                                             Adequação no escopo da              Contratado a
+Demais serviços      Ajuste de escopo
+                                             contratação.                       execução dos
+                                                                              serviços, tomando
+                                                                               por base valores
+                                                                              do SICRO, SINAPI
+                                                                                e desconto da
+                                                                                   proposta.
+
+          Matriz de Risco 1A – Empreendimento Ferroviário
+
+                   DESCRIÇÃO -
+TIPO DE RISCOS                   MATERIALIZAÇÃO              MITIGAÇÃO            ALOCAÇÃO
+                  TIPO DE RISCOS
+                                                          Responsabilidade
+                                                          da solução de
+                                                          engenharia do
+                                                          contratado;
+
+                                                          Não pagamento
+                                                          se os níveis de
+                                                          serviço exigidos
+                                                          nos critérios de
+                  Inadequação           Aumento dos       aceitabilidade
+                  para provimento       custos de         expostos no Termo
+                  dos serviços          implantação e     de Referência não       CONTRATADA
+                  na qualidade,         inadequação dos   forem atingidos;
+                  quantidade e          serviços
+                  custo
+                                                          Fornecimento
+                                                          dos elementos de
+                                                          projeto;
+
+                                                          Remuneração do
+                                                          risco.
+
+                                                30
+                 Atraso na                                Mobilizar mão de
+                 elaboração, análise                      obra adicional.
+                 e/ou aprovação
+                 do Projeto
+                                                          Priorizar a            CONTRATADA
+                 Executivo de
+                                                          elaboração do
+                 Desapropriação,
+                                                          Projeto Executivo
+                 como por
+                                                          de Desapropriação
+                 exemplo,
+                 decorrente de
+                 limitação de dados                       Possibilidade de
+                                       Atraso no
+                 de mercado,                              aditivo de prazo e/
+                                       cronograma e/ou
+                 dificuldades                             ou de valor, caso o
+                                       aumento de custo
+                 operacionais                             atraso tenha sido
+                 para execução                            provocado pela
+                 dos cadastros,                           Contratante.          CONTRATATANTE
+                 avaliações e
+                 demolições                               Priorizar a análise
+                 (mercado                                 e aprovação
+                 estatístico,                             do Projeto
+                 tratativas com                           Executivo de
+                 proprietários e                          Desapropriação.
+                 cartórios, etc).
+
+Desapropriação   Atrasos na emissão
+                 do Decreto de         Atraso no          Priorizar a emissão
+                                                                                CONTRATATANTE
+                 Utilidade Pública     cronograma         da DUP
+                 (DUP).
+
+                                                          Priorizar as
+                                                          desapropriações
+                                                          nos segmentos
+                                                          onde estas forem
+                                                          necessárias às
+                                                                                 CONTRATADA
+                                                          frentes de obra.
+                 Risco de não haver
+                 frentes liberadas     Atraso no          Mobilizar mão de
+                 decorrentes da        cronograma         obra adicional.
+                 desapropriação;
+                                                          Possibilidade de
+                                                          aditivo de prazo.
+                                                                                CONTRATATANTE
+                                                          Ingresso com
+                                                          pedido judicial de
+                                                          imissão na posse.
+
+                                                31
+                                          Mobilizar mão de
+                                          obra adicional.
+
+                                          Realizar os
+                                          cadastramentos
+                                          e as avaliações
+                                          dos imóveis
+                                          excedentes.
+
+                                          Efetuar o
+                                          pagamento das          CONTRATADA
+                                          indenizações
+                                          decorrentes
+                                          dos imóveis
+                                          excedentes,
+                                          caso a alteração
+                                          da geometria/
+                                          traçado tenha sido
+                                          provocada pela
+                                          Contratada.
+Risco de aumentar   Atraso no             Realizar as
+o número            cronograma e/ou       demolições do
+de imóveis à        aumento de custos     volume excedente.
+desapropriar        de cadastramento
+em decorrência      e indenizações em
+de alteração        decorrência de        Possibilidade
+da geometria/       imóveis excedentes.   de aditivo de
+traçado.                                  prazo para
+                                          cadastramento
+                                          e avaliação
+                                          dos imóveis
+                                          excedentes,
+                                          caso a alteração
+                                          da geometria/
+                                          traçado tenha
+                                          sido provocado        CONTRATATANTE
+                                          pela Contratada
+                                          ou aditivo de prazo
+                                          e de valor para
+                                          cadastramento
+                                          e avaliação
+                                          dos imóveis
+                                          excedentes,
+                                          caso a alteração
+                                          da geometria/
+                                          traçado tenha sido
+                                          provocado pela
+                                          Contratante.
+
+                              32
+                                          Efetuar o
+                                          pagamento das
+                                          indenizações
+                                          decorrentes
+                                          dos imóveis
+                                          excedentes,
+                                          caso a alteração
+                                          da geometria/
+                                          traçado tenha sido
+                                          provocada pela
+                                          Contratante.
+
+                                          Mobilizar mão de
+                                          obra adicional.
+
+                                          Realizar os
+                                          cadastramentos
+                                          e as avaliações
+                                          dos imóveis             CONTRATADA
+Risco de aumentar                         excedentes.
+o número
+de imóveis à        Atraso no             Realizar as
+desapropriar        cronograma e/ou       demolições do
+em decorrência      aumento de custos     volume excedente.
+de outros           de cadastramento
+fatores, como       e indenizações em     Possibilidade
+por exemplo,        decorrência de        de aditivo de
+crescimento         imóveis excedentes.   prazo para
+urbano/rural não                          cadastramento
+estimado.                                 e avaliação
+                                          dos imóveis
+                                          excedentes.
+                                                                 CONTRATATANTE
+                                          Efetuar o
+                                          pagamento das
+                                          indenizações
+                                          decorrentes
+                                          dos imóveis
+                                          excedentes.
+
+                    Atraso no
+Atrasos nas
+                    cronograma e/         Priorizar e realizar
+celebrações
+                    ou aumento            mutirões de            CONTRATATANTE
+dos acordos de
+                    dos valores de        conciliação.
+desapropriação.
+                    indenizações.
+
+Atrasos nas
+finalizações        Atraso no             Acompanhar
+dos processos       cronograma e/         os processos
+expropriatórios     ou aumento            expropriatórios e      CONTRATATANTE
+pós celebração      dos valores de        providenciar ações
+dos acordos de      indenizações.         cabíveis.
+desapropriação.
+
+                              33
+                                                            Priorizar recursos
+                 Recursos                                   na elaboração
+                                        Atraso no           do PLOA/LOA,
+                 insuficientes para
+                                        cronograma e/       solicitar Emenda
+                 pagamento das
+                                        ou aumento          Parlamentar,           CONTRATATANTE
+                 indenizações
+                                        dos valores de      solicitar Crédito
+                 decorrentes das
+                                        indenizações.       Especial/
+                 desapropriações.
+                                                            Extraordinária.
+                                                            Manter a posse
+                                                            das áreas
+                                                            efetivamente
+                                        Atraso no           livres e
+                 Invasões                                   desembaraçadas.
+                                        cronograma e
+                 dos terrenos                                                      CONTRATATADA
+                                        aumento no custo    Realizar as
+                 desocupados pós
+                                        das remoções e/ou   remoções e/ou
+                 desapropriações.
+                                        demolições.         as demolições do
+                                                            volume excedente.
+                                                            Acréscimo de
+                 Estudo de                                  quantitativo e/
+                 ocupações              Aumento de custo    ou dificuldades
+                 irregulares da faixa                       operacionais para
+Reassentamento                                                                     CONTRATATADA
+                 de domínio                                 execução dos
+                                                            cadastros técnicos
+                                                            de ocupação,
+                                                            avaliações de
+                                                            benfeitorias e
+                                                            demolições
+                 Risco de não                               Possibilidade de
+                 haver frentes                              aditivo de prazo e
+                 liberadas para a       Atraso no           valor, caso o atraso
+                 contratada iniciar o                                              CONTRATATANTE
+                                        cronograma          não tenha sido
+                 empreendimento                             provocado pela
+                 em momento                                 contratada
+                 oportuno
+                                                            Possibilidade
+                 Risco de aumentar
+                                                            de aditivo de
+                 substancialmente
+                                                            prazo e valor,
+                 o número de
+                                                            para cadastro          CONTRATATANTE
+                 imóveis invasores
+                                        Aumento de          e avaliação
+                 da faixa de
+                                        custo e atraso no   dos imóveis
+                 domínio
+                                        cronograma          excedentes
+                                                            Realização de
+                                                            audiência de
+                                                            conciliação,
+                 Celebração de                              ingresso com
+                                        Aumento de custos                          CONTRATATANTE
+                 acordos                                    pedido judicial de
+                                                            imissão na posse,
+                                                            aumento do custo
+                                                            de indenizações
+
+                                                  34
+                      Risco de
+                      ocorrerem eventos   Atraso no
+                      na construção       cronograma             Remuneração
+Construção/
+Montagem/             que impeçam                                do risco baseada
+                                                                                    CONTRATADA
+Implantação           o cumprimento                              na avaliação
+                      do prazo ou que     Aumento nos            quantitativa.
+                      aumentem os         custos
+                      custos.
+
+                      Risco de haver
+                      acréscimos
+                      nos volumes
+                      de escavação,
+                                                                                    CONTRATADA
+                      necessidade
+                      de tratamentos                         Remuneração
+                                          Atraso no
+                      especiais com                          do risco baseada
+Risco Geológico                           cronograma e/ou
+                      maior consumo                          na avaliação
+                                          aumento dos custos
+                      de aço e/ou                            quantitativa.
+                      concreto e/ou,
+                      ainda, mudança
+                      na técnica de
+                      construção
+                      prevista.
+
+                      Acréscimos
+                      de serviços
+                      necessários à
+                                          Atraso na
+                      estabilização de
+                                          construção
+                      taludes (maior                             Remuneração
+Risco Geotécnico      abatimento, por                            do risco baseada   CONTRATADA
+                      exemplo);                                  na avaliação
+                                                                 quantitativa.
+                      Aumento do
+                      comprimento e/      Aumento do custo
+                      ou volume das
+                      fundações
+
+                                          Atraso no Início das
+                                          Obras
+                      Atraso, não
+Licenciamento
+                      obtenção,
+Ambiental e
+                      alteração e/        Aumento dos
+Componente
+                      ou renovação        Custos
+Ambiental do
+                      das licenças                               Contratação
+Projeto de                                                                          CONTRATADA
+                      ambientais e                               Integrada
+Engenharia e
+                      autorizações        Atraso no
+execução dos
+                      relativas ao        Cronograma
+referidos serviços.
+                      empreendimento.
+
+                                          Atualização dos
+                                          estudos ambientais
+
+                                                     35
+Alteração na         Aumento de Prazo
+quantidade
+e escopo
+dos estudos
+ambientais           Aumento dos            Contratação
+                                                              CONTRATADA
+necessários          Custos                 Integrada
+
+                     Atraso no Início das
+                     Obras
+
+Alteração na
+quantidade e
+escopo de ações
+dos programas        Aumento de Prazo
+ambientais a
+serem executados,
+inclusive ações                             Contratação       CONTRATADA
+socioambientais                             Integrada
+voltadas às
+comunidades
+indígenas,           Aumento dos
+quilombolas          Custos
+e outras
+comunidades
+tradicionais
+
+Cumprimento de
+condicionantes
+ambientais que       Aumento dos
+demandem             Custos                 Reequilíbrio
+acréscimos                                  econômico-
+de serviços de                              financeiro por    CONTRATANTE
+obras, cujos itens                          meio de aditivo
+de serviço não                              contratual
+tenham sido                                 (excepcional)
+                     Aumento de Prazo
+previstos no
+orçamento da
+contratação.
+
+Custos
+decorrentes
+da forma de
+compensação
+ambiental            Aumento dos            Contratação
+                                                              CONTRATADA
+selecionada ou       Custos                 Integrada
+dos parâmetros
+utilizados para
+o cálculo de
+referência
+
+                                36
+Custos e atrasos
+associados com
+                       Aumento do Prazo
+descobertas
+arqueológicas                               Contratação
+                                                          CONTRATADA
+ou outras                                   Integrada
+interferências         Aumento dos
+com patrimônio         Custos
+cultural.
+
+Atraso, não
+obtenção ou
+não renovação
+da licença de
+operação da área
+do canteiro, jazida    Atraso no
+ou areal e pedreira,   Cronograma
+empréstimos
+e bota fora,
+indicados no
+                                            Contratação
+Anteprojeto de                                            CONTRATADA
+                                            Integrada
+Engenharia, bem
+como de outras
+áreas de apoio. E
+mais, obtenção         Aumento dos
+da Outorga ou          Custos
+Declaração de
+Dispensa de
+Outorga, para
+uso dos recursos
+hídricos.
+
+                       Atraso no
+Descumprimento         Cronograma
+das
+condicionantes
+                       Aumento dos          Contratação
+do licenciamento                                          CONTRATADA
+                       Custos               Integrada
+ambiental e
+legislações
+inerentes ao tema.     Autos de Infração/
+                       Multas ambientais
+
+Aumento de             Atraso no
+quantitativos de       Cronograma
+serviço referentes
+às áreas, de APP’s
+e áreas a serem        Aumento de           Contratação
+recuperadas,                                              CONTRATADA
+                       Quantidades          Integrada
+passivos
+ambientais,
+empréstimos,           Aumento dos
+bota-foras e           Custos
+
+                                 37
+                    taludes de corte
+                    e aterro a serem
+                    recuperados ou
+                    protegidos.
+
+                                         Não realização
+                                         de Estudos para
+                                         obtenção de LI
+                                                                Contratação
+                    Inviabilidade        Não realização de
+                                                                Integrada (redução
+                    Ambiental dos        gerenciamento                               CONTRATADA
+                                                                do valor do
+                    Contornos            ambiental
+                                                                contrato)
+                                         Diminuição do
+                                         objeto de estudos,
+                                         projeto e obra
+
+                                         Reinício do
+                                         processo de
+                                         licenciamento
+
+                    Impossibilidade      Atualização de
+                    de renovação de      estudos existentes
+                    Licença Prévia       para retomada do
+                                                                Contratação
+                    do trecho linear,    licenciamento                               CONTRATADA
+                                                                Integrada
+                    com licença prévia   Aumento do objeto
+                    a vencer em          de estudos para
+                    12/2021              licenciamento
+
+                                         Aumento do prazo
+                                         para conclusão do
+                                         objeto
+
+Risco da                                                        Contratada deverá
+                    Descontinuidade      Interrupção de pista
+interrupção                                                     propor plano de
+                    da prestação
+do tráfego /                                                    ataque da obra e
+                    do serviço ao                                                    CONTRATADA
+Interferência                                                   simular condições
+                    usuário e perda de   Aumento do prazo
+em obra de                                                      operacionais;
+                    produtividade.       de execução e de
+duplicação                                                      Remuneração do
+                                         custos
+                                                                risco;
+
+                    A Administração
+                                                                Reequilíbrio
+                    poderá modificar
+Modificações das                         Aumento no prazo       econômico-
+                    especificações de
+especificações de                        e custos               financeiro por
+                    serviço e Normas,                                                CONTRATANTE
+serviços e Normas                                               meio de aditivo
+                    modificar e/ou
+                                                                contratual
+                    ampliar escopo.
+                                                                (excepcional).
+
+                                                   38
+Obsolescência        Contratado não       Retrabalho
+tecnológica,         consegue atingir                        Remuneração
+falta de inovação    os requisitos                           do risco baseada       CONTRATADA
+                                          Aumento de prazo
+técnica e/ou         de qualidade                            na avaliação
+deficiência de       previstos no Termo                      quantitativa.
+equipamentos         de Referência.       Aumento de custo
+
+                                                             Cadastro por parte
+                                                             do Contratado;
+                                          Retrabalho         Remuneração dos
+                                                             riscos; Custos de
+                                                             remanejamento
+                     Interrupção na                                                 CONTRATADA
+                                                             de eventuais
+                     prestação dos        Atraso no          interferências
+Interferências com
+                     serviços públicos;   cronograma;        que ocorram nas
+Concessionárias
+                     Relocação de                            áreas de apoio das
+                     equipamentos fora                       obras.
+                     das normas.                             Custos com
+                                                             remanejamento
+                                          Aumento de custo                         CONTRATANTE
+                                                             das demais
+                                                             interferências.
+
+                                                                                     A flutuação do
+                                                                                   câmbio, no caso
+                                                                                      de insumos,
+                                                                                        aumento
+                                                                                        do preço
+                                                                                   desarrazoado do
+                                                                                    insumo podem
+                                                             Reajustamento        gerar reequilíbrio,
+Inflação /                                                                             desde que
+flutuação            Diminuição da                                                atestado por meio
+de câmbio            lucratividade;                                                de notas fiscais,
+Reajustamento        Perda da             Aumento de custo                         análise esta que
+Aumento              performance do                                                   englobará o
+de insumos           fluxo de caixa.                                                contrato como
+desproporcionais                                                                        um todo.
+
+                                                             Reequilíbrio
+                                                             econômico             CONTRATANTE
+                                                             financeiro
+
+                     Inexistência         Aumento de custo                         Pagamento de
+Risco dos títulos    de áreas                                Remuneração do       royalties caberá,
+minerários           desbloqueadas de                        Risco                 nesse caso, ao
+                     exploração           Atraso no                                 contratado.
+                                          cronograma
+
+                                                   39
+                                                               A partir dos
+                 Alteração da                                  estudos de
+                 logística de                                  campo, exigir a
+                 transporte e          Variação de custos      apresentação
+                 acondicionamento      com guarda              de soluções
+                 de dormentes,         e adequado              competentes
+                 trilhos, acessórios   armazenamento           para o problema,      CONTRATADA
+                 (palmilhas,           de materiais de         que sigam as
+                 grampos e calços)     superestrutura até a    exigências
+                 e Aparelhos de        instalação.             técnicas dos
+                 Mudança de Via                                normativos da
+                 (AMVs)                                        Contratante.
+                                                               Requerer a
+                                                               mobilização de
+                                                               recursos para fazer
+                                                               frente aos riscos
+                                                               verificados.
+
+                 Atrasos ou
+                 variação de custo
+                 decorrentes da                                Exigir a
+                 apresentação                                  apresentação
+                 de inovacdo                                   de ajustes no
+                 tecnológica           Variação de custos      Plano de Ataque
+Superestrutura   referente a           no fornecimento         de Obras e
+                                                                                     CONTRATADA
+Ferroviária      execução de           de materiais e          Cronograma, que
+                 Superestrutura:       na execução             respeitem o prazo
+                 Dormentes,            dos serviços de         de execução do
+                 Acessórios            superestrutura          contrato. Requerer
+                 (Palmilhas,                                   a apresentação de
+                 grampos e calços)                             garantia contratual
+                 e Aparelhos de                                pela Contratada.
+                 Mudança de Via
+                 (AMVs)
+                                                               Exigir a
+                 Atrasos ou                                    apresentação
+                 variação de custo                             de ajustes no         CONTRATADA
+                 decorrente das        Variação de custos      Plano de Ataque
+                 relocações de         com relocações          de Obras e
+                 Trilhos.              (transporte, guarda,    Cronograma, que
+                                       armazenagem,            respeitem o prazo
+                                       entre outros) de        de execução do
+                                       depósitos de trilhos.   contrato. Requerer
+                                                               a apresentação de
+                                                               garantia contratual
+                                                               pela Contratada.
+
+                                                  40
+                                                                  Exigir a
+                                                                  apresentação
+                   Atrasos ou                                     de ajustes no
+                                           Variação de
+                   variação de custo                              Plano de Ataque
+                                           custos oriunda das
+                   decorrente da                                  de Obras e
+                                           características das
+                   Mobilização e/ou                               Cronograma, que
+                                           frentes de serviço
+                   Desmobilização                                 respeitem o prazo      CONTRATADA
+                                           e/ou de opção
+                   de Maquinas e                                  de execução do
+                                           pela mudança
+                   Equipamentos                                   contrato. Requerer
+                                           de métodos
+                   para execução de                               a apresentação de
+                                           construtivos.
+                   superestrutura.                                garantia contratual
+                                                                  pela Contratada.
+
+                   Situações de obra
+                   que configurem          Aumento do custo
+                   caso fortuito
+                   ou força maior
+Caso fortuito ou   como enxurradas,                               Remuneração do
+força maior        escorregamentos,                               Risco                  CONTRATADA
+                   desabamentos,
+                   alagamentos,            Atraso no
+                   incêndios naturais,     cronograma
+                   perdas de
+                   cimbramentos.
+
+            Matriz de Risco 1B – Exemplos de Riscos associados às famílias de
+            serviço – Empreendimento Ferroviário
+
+  TIPO DE RISCO           DESCRIÇÃO                   MATERIALIZAÇÃO                    ALOCAÇÃO
+
+                                                  Acréscimo de volume de
+                      Limpeza e                   material de limpeza com
+                                                  adicional de carga, transporte        CONTRATADA
+                      desmatamento
+                                                  e disposição.
+                                                  Acréscimo de serviços de
+                                                  terraplenagem devido ao
+                                                  surgimento de material
+                                                  inservível ou solo mole não
+Terraplenagem         Solos inservíveis                                                 CONTRATADA
+                                                  previstos no Anteprojeto
+                                                  e o decorrente ajuste de
+                                                  transporte e reposição de
+                                                  material qualificado.
+                                                  Mudança da origem de
+                                                  material e/ou acréscimo do
+                      Material de jazida          número de fontes, quaisquer           CONTRATADA
+                                                  que sejam os motivos
+                                                  causadores da necessidade
+                                                  de alteração.
+
+                                                      41
+                                                 Retrabalho de serviços
+                                                 concluídos e/ou bloqueados,
+                      Perda de serviços          perdidos por questões             CONTRATADA
+                                                 climáticas.
+
+                                                 Paralisação de frente de
+                                                 terraplenagem devido
+                                                 a possível escassez das
+                      Escassez de                fontes (cursos d’água) de         CONTRATADA
+                      fornecimento de água       fornecimento de água em
+                                                 decorrência de questões
+                                                 climáticas severas.
+
+                                                 Acréscimo/Surgimento
+                      Materiais de 1ª, 2ª e 3ª   de material de 1ª, 2ª e 3ª
+                                                                                   CONTRATADA
+                      Categoria                  categoria com adicional de
+                                                 carga, transporte e disposição.
+                                                 Acréscimo de quantitativo
+                      Elementos de               de elementos de drenagem
+                      drenagem e OAC             previsto no Anteprojeto para      CONTRATADA
+                      (quantidade)               adequar às condições de
+                                                 campo encontradas.
+Drenagem e Obras de
+Arte Correntes                                   Adequação dos métodos
+                      Elementos de
+                                                 construtivos visando otimizar
+                      drenagem e OAC                                               CONTRATADA
+                                                 ou aperfeiçoar a execução das
+                      (método executivo)
+                                                 obras.
+                                                 Mudança da origem (indicada)
+                                                 dos materiais ou acréscimo do
+                                                 número de fontes, quaisquer       CONTRATADA
+                      Brita e Areia              que sejam os motivos
+                                                 causadores da necessidade
+                                                 de alteração.
+
+                                                 Acréscimo de espessuras
+                                                 das camadas para adequar
+                      Camadas granulares         ao número N mínimo de             CONTRATADA
+                                                 Anteprojeto em função do
+                                                 tráfego atualizado.
+Pavimentação
+                                                 Acréscimo de espessuras
+                                                 das camadas para adequar
+                                                 ao número N mínimo de
+                      Capas de rolamento         Anteprojeto em função do          CONTRATADA
+                                                 tráfego atualizado e atender a
+                                                 vida útil contratada.
+
+                                                 Custos adicionais para
+                      Desvios de tráfego         manutenção e operação de          CONTRATADA
+                                                 desvios de tráfego
+
+                                                    42
+                                             Aumento nos custos de
+                                             aquisição e transporte de
+                                             material betuminoso devido
+                 Concreto Betuminoso
+                                             a peculiaridades encontradas     CONTRATADA
+                 Usinado a Quente
+                                             em campo que divirjam
+                                             do Anteprojeto e/ou por
+                                             mudança de fornecedor.
+
+                                             Acréscimo de espessuras
+                                             das camadas para adequar
+                 Concreto de Cimento         ao número N mínimo de
+                                                                              CONTRATADA
+                 Portland                    Anteprojeto em função do
+                                             tráfego atualizado e atender a
+                                             vida útil contratada.
+
+                                             Acréscimo de quantitativo
+                 Sinalização (definitiva)    para atender ao Anteprojeto      CONTRATADA
+                                             e/ou às normas vigentes
+Sinalização
+                                             Acréscimo de quantitativo
+                 Sinalização provisória                                       CONTRATADA
+                                             para adequar ao ritmo e à
+                 (fase de obras)
+                                             sequência construtiva da obra.
+
+                 Barreiras rígidas,          Acréscimo de quantitativos
+Obras            defensas e                  para pontos críticos (conforme
+Complementares                                                                CONTRATADA
+                 amortecedores               normas vigentes) não
+                 retráteis                   identificados no Anteprojeto.
+                                             Remanejar interferências além
+                                             daquelas claramente previstas
+                 Linhas de
+                                             no Edital, seus anexos e no
+                 energia, redes de
+                                             Critérios de Pagamento -
+                 telecomunicações                                             CONTRATANTE
+                                             desde que mantido o traçado
+                 e saneamento
+                                             previsto no Anteprojeto
+                 (remanejamento)
+                                             (excluindo-se as das áreas de
+                                             apoio das obras).
+                 Linhas de                   Gerir demandas junto
+                 energia, redes de           às concessionárias sem
+                                                                              CONTRATADA
+                 telecomunicações e          necessidade de alterar a
+                 saneamento (gestão)         sequência construtiva
+Interferências
+                 Linhas de
+                 energia, redes de
+                 telecomunicações
+                 e saneamento
+                 (interferência              Alterar sequencia construtiva
+                 executiva)                  devido à reprogramação nos
+                                                                              CONTRATADA
+                 Remanejar possíveis         remanejamentos de redes de
+                 interferências que          interferências.
+                 existam com as áreas
+                 de apoio das obras
+                 (canteiro, jazidas, etc.)
+
+                                                43
+                                          Os Dormentes, Trilhos,
+                                          Acessórios (palmilhas,
+                                          grampos e calços) e
+                 Logística de
+                                          Aparelhos de Mudança de Via
+                 transporte e
+                                          (AMVs) poderão ser alocados
+                 acondicionamento de
+                                          em condições diferentes da        CONTRATADA
+                 materiais
+                                          considerada no Anteprojeto,
+                                          desde que mantido o
+                                          adequado acondicionamento
+                                          e preservação dos materiais,
+                                          bem como sua durabilidade
+                                          após aplicação em via
+
+                                          Nos segmentos onde não
+                 Variação dos materiais   tenham sido fornecidos
+                 empregados em            previamente, os materiais
+                 Superestrutura, tais     deverão preservar as
+Superestrutura   como dormentes,          características da via
+                                                                            CONTRATADA
+Ferroviária      grampos, calços,         constante em Anteprojeto
+                 palmilhas, AMV’s,        (raio mínimo, máxima
+                 soldas elétricas ou      superelevação, tipo de bitola,
+                 aluminotérmicas,         comprimento máximo de TLS,
+                                          entre outros).
+
+                 Utilização
+                 equipamentos ou
+                                          Desde que atendidas as
+                 equipes adversas
+                                          prerrogativas mínimas de
+                 aos utilizados na
+                                          resistência, durabilidade e       CONTRATADA
+                 Composição de
+                                          desempenho do produto
+                 Custos Unitários
+                                          ofertado.
+                 do Orçamento
+                 Referencial
+
+                                          Acréscimo de quantitativos
+                                          por conta de alteração da
+                                          solução técnica e/ou por
+                 Infraestutura,
+                                          ocasião das peculiaridades
+                 mesoestrutura e
+                                          encontradas em campo que
+                 superestrutura
+                                          divirjam do Anteprojeto. Ajuste
+                                          nos métodos construtivos e/
+                                          ou insumos e serviços.
+Obras de Arte                                                               CONTRATADA
+Especiais
+                                          Acréscimo de quantitativos
+                                          por conta de alteração da
+                                          solução técnica e/ou por
+                 Outros elementos         ocasião das peculiaridades
+                 (muros de contenção)     encontradas em campo que
+                                          divirjam do Anteprojeto. Ajuste
+                                          nos métodos construtivos e/
+                                          ou insumos e serviços.
+
+                                             44
+                       Elaboração de            Aumento de custos e prazos
+                       estudos e programas      decorrentes de quaisquer
+                       ambientais para          alterações na quantidade
+                       obtenção, alteração      e/ou escopo dos estudos
+                       e/ou renovação           ambientais e elaboração         CONTRATADA
+                       de licenças e            de programas necessários
+                       autorizações             à obtenção, alteração e/
+                       ambientais do            ou renovação de licenças e
+                       empreendimento.          autorizações ambientais do
+                                                empreendimento.
+
+                                                Aumento de custos e prazos
+                                                de correntes de quaisquer
+                       Atendimento de           alterações na quantidade
+                       condicionantes           e/ou escopo de ações dos
+                       ambientais e             programas ambientais a
+                       execução de              serem executados, inclusive
+                       programas ambientais     ações socioambientais
+                       previstos nas licenças   voltadas às comunidades
+                       (inclusive nos           indígenas, quilombolas          CONTRATADA
+                       respectivos pareceres    e outras comunidades
+                       do órgão licenciador     tradicionais referentes
+                       e intervenientes)        ao atendimento de
+Licenciamento          e autorizações           condicionantes e à execução
+Ambiental e            ambientais do            de programas ambientais
+Componente             empreendimento           constantes das licenças e
+Ambiental do Projeto
+                                                autorizações ambientais do
+de Engenharia
+                                                empreendimento
+e execução dos
+referidos serviços.                             Aumento de custos referentes
+                       Gerenciamento de
+                                                ao cumprimento das
+                       resíduos sólidos
+                                                legislações e normativos
+                       da construção civil
+                                                referentes à supressão de
+                       e destinação do                                          CONTRATADA
+                                                vegetação, destinação de
+                       material lenhoso
+                                                material lenhoso e destinação
+                       oriundo da supressão
+                                                de resíduos sólidos da
+                       de vegetação.
+                                                construção civil
+
+                                                Aumento da área e
+                                                quantidade de empréstimos
+                                                a serem recuperados ou da
+                                                necessidade de bota-foras.
+                       Empréstimo, bota-        Replantio de mudas por
+                       fora, canteiro de        insucesso na pega do plantio
+                       obras, jazidas e areal                                   CONTRATADA
+                                                inicial.
+                       e pedreira. Recursos
+                       hídricos                 Atraso pela não obtenção
+                                                ou não renovação da licença
+                                                de operação da área do
+                                                canteiro, da jazida ou areal
+                                                ou da pedreira indicados no
+                                                Anteprojeto de Engenharia.
+
+                                                   45
+                                         Atraso na obtenção da
+                                         Outorga ou Declaração de
+                                         Dispensa de Outorga, para
+                                         uso dos recursos hídricos.
+
+                                         Aumento da área e
+                                         quantidade de APP, passivos
+                  Área de Preservação    ambientais e taludes de cortes
+                  Ambiental - APP,       e aterros a serem recuperados
+                  Passivo Ambiental,     e protegidos                      CONTRATADA
+                  Taludes de Corte e
+                  Aterros                Replantio de mudas por
+                                         insucesso na pega do plantio
+                                         inicial.
+
+                  Elaboração do          Atraso no cronograma e/ou
+                  Projeto Executivo de   aumento de custo.                 CONTRATADA
+                  Desapropriação.
+
+                  Análise e aprovação
+                                         Atraso no cronograma
+                  do Projeto Executivo                                    CONTRATANTE
+                  de Desapropriação.
+Desapropriação
+                                         Atraso no cronograma e/
+                  Declaração de
+                                         ou aumento dos valores de        CONTRATANTE
+                  Utilidade Pública
+                                         indenizações.
+                  Celebração             Atraso no cronograma e/
+                  dos acordos de         ou aumento dos valores de        CONTRATANTE
+                  desapropriação         indenizações.
+                                                                               Mediante
+                                                                               interesse
+                                                                            Administrativo,
+                                                                            o Contratante
+                                                                             irá propor ao
+                                                                             Contratado a
+                                         Adequação no escopo da             execução dos
+Demais Serviços   Ajuste de escopo                                            serviços em
+                                         contratação
+                                                                            conformidade
+                                                                          com os preceitos
+                                                                            estabelecidos
+                                                                             na legislação
+                                                                          vigente, tomando
+                                                                          por base valores
+                                                                              do SICRO e
+                                                                             desconto da
+                                                                               proposta.
+
+                                            46
+           Matriz de Risco 1A – Empreendimento Rodoviário
+
+                   DESCRIÇÃO -
+ TIPO DE RISCOS                  MATERIALIZAÇÃO                MITIGAÇÃO          ALOCAÇÃO
+                  TIPO DE RISCOS
+                  Os estudos
+                  realizados para
+                  a elaboração do
+                  Anteprojeto (de
+                  tráfego, avaliação    Acréscimo nas       Contratação
+                  estrutural do         quantidades de      Integrada;
+Estudos           pavimento             serviços; Aumento   Remuneração do        CONTRATADA
+                  existente, LVC,       dos custos de       risco
+                  IRI, ATR e outros)    execução da obra.
+                  podem estar
+                  alterados e/ou
+                  equivocados.
+
+                                                            Contratação
+                                                            Integrada;
+                                                            Responsabilidade
+                                                            da solução de
+                                                            engenharia;
+                                                            Não pagamento
+                  Inadequação           Aumento dos         se os níveis de
+                  para provimento       custos de           serviço exigidos
+Projeto           dos serviços          implantação;        nos critérios de      CONTRATADA
+                  na qualidade,         Inadequação dos     aceitabilidade
+                  quantidade e custo.   serviços            expostos no Termo
+                                                            de Referência não
+                                                            forem atingidos;
+                                                            Fornecimento
+                                                            dos elementos
+                                                            de projeto;
+                                                            Remuneração do
+                                                            risco.
+
+                  Atraso na                                 Mobilizar mão de
+                  elaboração, análise                       obra adicional.
+                  e/ou aprovação do                         Priorizar a           CONTRATADA
+                  Projeto Executivo                         elaboração do
+                  de Desapropriação,    Atraso no
+                                        cronograma e/ou     Projeto Executivo
+                  como por exemplo,                         de Desapropriação
+Desapropriação    decorrente de         aumento de custo.
+                  limitação de dados                        Possibilidade de
+                  de mercado,                               aditivo de prazo
+                  dificuldades                              caso o atraso tenha
+                  operacionais                              sido provocado
+                  para execução                             pela Contratada.
+
+                                                  47
+dos cadastros,                               Possibilidade de
+avaliações e                                 aditivo de prazo e/
+demolições                                   ou de valor, caso o
+(mercado estatístico,                        atraso tenha sido
+tratativas com                               provocado pela        CONTRATANTE
+proprietários e                              Contratante.
+cartórios, etc).
+                                             Priorizar a análise
+                                             e aprovação do
+                                             Projeto Executivo
+                                             de Desapropriação.
+
+Atrasos na emissão
+do Decreto de           Atraso no            Priorizar a emissão
+                                                                   CONTRATANTE
+Utilidade Pública       cronograma.          da DUP.
+(DUP).
+
+                                             Priorizar as
+                                             desapropriações
+                                             nos segmentos
+                                             onde estas forem
+                                             necessárias às        CONTRATADA
+Risco de não
+                                             frentes de obra.
+haver frentes de
+obra liberadas          Atraso no            Mobilizar mão de
+decorrentes da          cronograma.          obra adicional.
+desapropriação.                              Possibilidade de
+                                             aditivo de prazo.
+                                             Ingresso com          CONTRATANTE
+                                             pedido judicial de
+                                             imissão na posse.
+
+                                             Mobilizar mão de
+                                             obra adicional.
+
+                                             Realizar os
+Risco de aumentar       Risco de aumentar    cadastramentos e
+o número                o número             as avaliações dos
+de imóveis à            de imóveis à         imóveis excedentes.
+desapropriar            desapropriar
+em decorrência          em decorrência
+de alteração da         de alteração da      Efetuar o
+geometria/traçado.      geometria/traçado.   pagamento das         CONTRATADA
+                                             indenizações
+                                             decorrentes dos
+                                             imóveis excedentes,
+                                             caso a alteração
+                                             da geometria/
+                                             traçado tenha sido
+                                             provocada pela
+                                             Contratada.
+
+                                 48
+                                        Realizar as
+                                        demolições do
+                                        volume excedente.
+
+                                        Possibilidade de
+                                        aditivo de prazo
+                                        para cadastramento
+                                        e avaliação dos
+                                        imóveis excedentes,
+                                        caso a alteração
+                                        da geometria/
+                                        traçado tenha sido
+                                        provocado pela
+                                        Contratada ou
+                                        aditivo de prazo
+                                        e de valor para
+                                        cadastramento
+                                        e avaliação dos
+                                        imóveis excedentes,
+                                        caso a alteração      CONTRATANTE
+                                        da geometria/
+                                        traçado tenha sido
+                                        provocado pela
+                                        Contratante.
+
+                                        Efetuar o
+                                        pagamento das
+                                        indenizações
+                                        decorrentes dos
+                                        imóveis excedentes,
+                                        caso a alteração
+                                        da geometria/
+                                        traçado tenha sido
+                                        provocada pela
+                                        Contratante.
+
+                                        Mobilizar mão de
+                                        obra adicional.
+Risco de aumentar                       Realizar os
+o número                                cadastramentos e
+                    Atraso no                                 CONTRATADA
+de imóveis à                            as avaliações dos
+                    cronograma e/ou     imóveis excedentes.
+desapropriar em
+                    aumento de custos   Realizar as
+decorrência de
+                    de cadastramento    demolições do
+outros fatores,
+                    e indenizações em   volume excedente.
+como por exemplo,
+                    decorrência de
+crescimento
+                    imóveis excedentes. Possibilidade de
+urbano/rural não                        aditivo de prazo
+estimado.                               para cadastramento
+                                        e avaliação dos       CONTRATANTE
+                                        imóveis excedentes.
+
+                              49
+                                                            Efetuar o
+                                                            pagamento das
+                                                            indenizações
+                                                            decorrentes dos
+                                                            imóveis excedentes.
+                                        Atraso no
+                 Atrasos nas
+                                        cronograma e/       Priorizar e realizar
+                 celebrações
+                                        ou aumento          mutirões de            CONTRATANTE
+                 dos acordos de
+                                        dos valores de      conciliação.
+                 desapropriação.
+                                        indenizações.
+
+                 Atrasos nas
+                 finalizações           Atraso no           Acompanhar
+                 dos processos          cronograma e/       os processos
+                 expropriatórios        ou aumento          expropriatórios e      CONTRATANTE
+                 pós celebração         dos valores de      providenciar ações
+                 dos acordos de         indenizações.       cabíveis.
+                 desapropriação.
+
+                                                            Priorizar recursos
+                 Recursos                                   na elaboração
+                                        Atraso no
+                 insuficientes para                         do PLOA/LOA,
+                                        cronograma e/
+                 pagamento das                              solicitar Emenda
+                                        ou aumento                                 CONTRATANTE
+                 indenizações                               Parlamentar,
+                                        dos valores de
+                 decorrentes das                            solicitar Crédito
+                                        indenizações.
+                 desapropriações.                           Especial/
+                                                            Extraordinária.
+
+                 Invasões               Atraso no
+                                                            Manter a posse
+                 dos terrenos           cronograma e
+                                                            das áreas
+                 desocupados pós        aumento no custo                           CONTRATADA
+                                                            efetivamente livres
+                 desapropriações.       das remoções e/ou
+                                                            e desembaraçadas.
+                                        demolições.
+                                                            Acréscimo de
+                                                            quantitativo e/
+                                                            ou dificuldades
+                 Estudo de                                  operacionais para
+                 ocupações                                  execução dos
+                                        Aumento de custo                           CONTRATADA
+                 irregulares da faixa                       cadastros técnicos
+                 de domínio                                 de ocupação,
+                                                            avaliações de
+                                                            benfeitorias e
+Reassentamento                                              demolições
+
+                 Risco de não                               Possibilidade de
+                 haver frentes                              aditivo de prazo e
+                 liberadas para a                           valor, caso o atraso
+                 contratada iniciar o   Atraso cronograma   não tenha sido         CONTRATANTE
+                 empreendimento                             provocado pela
+                 em momento                                 contratada
+                 oportuno
+
+                                                 50
+                  Risco de aumentar                     Possibilidade de
+                  substancialmente o Aumento de         aditivo de prazo e
+                  número de imóveis custo e atraso no   valor, para cadastro   CONTRATANTE
+                  invasores da faixa cronograma         e avaliação de
+                  de domínio                            imóveis excedentes
+
+                                                        Realização de
+                                                        audiências de
+                                                        conciliação,
+                  Celebração de        Aumentos de      ingresso com
+                                                                               CONTRATANTE
+                  acordos              custos           pedido judicial de
+                                                        imissão na posse,
+                                                        aumento do custo
+                                                        de indenizações
+
+                  Risco de ocorrerem
+                  eventos na
+                  construção (na
+                  implantação da
+                  recomposição
+                                                        Contratação
+                  florestal) que
+                                       Atraso no        integrada;
+                  impeçam o
+Construção /                           cronograma;      Condições de
+                  cumprimento
+Montagem /                             Aumento/         habilitação; Aditivo   CONTRATADA
+                  do prazo ou que
+Implantação                            Diminuição no    de supressão
+                  aumentem os
+                                       custo            do projeto de
+                  custos; Risco
+                                                        desapropriação
+                  de não haver
+                  necessidade
+                  de realizar a
+                  desapropriação da
+                  faixa de domínio
+                  Risco de haver
+                  acréscimo nos
+                  volumes de
+                  escavação,                            Contratação
+                  necessidade        Atraso no          Integrada;
+Risco Geológico   de tratamentos     cronograma;        Remuneração do         CONTRATADA
+                  especiais com      Aumento no custo   risco baseada na
+                  maior consumo de                      avaliação
+                  insumo (tais como
+                  aço e/ou concreto
+                  e/ou combustível,
+                  etc.), ou ainda,
+                  mudança na técnica
+                  de construção
+                  prevista
+
+                                                 51
+                     Acréscimo
+                     de serviços
+                     necessários à
+                     estabilização de                              Contratação
+                     taludes (maior         Atraso na              Integrada;
+Risco Geotécnico     abatimento por         construção;            Remuneração do        CONTRATADA
+                     exemplo); Aumento      Aumento do custo       risco baseada na
+                     do comprimento                                avaliação
+                     e/ou volume das
+                     fundações ou
+                     sondagens.
+
+Licenciamento        Aumentar o número
+Ambiental e          e quantitativos de
+Componente           áreas, de APPs
+Ambiental do         e áreas a serem                               Contratação
+Projeto de           recuperadas,       Atraso na                  Integrada;
+Engenharia e         passivos           construção;                Remuneração do        CONTRATADA
+execução dos         ambientais,        Aumento do custo           risco baseada na
+referidos serviços   empréstimos, bota-                            avaliação
+                     foras e taludes de
+                     corte e aterro a
+                     serem recuperados
+                     ou protegidos
+                     Descumprimento
+                                                                   A Contratada, por
+                     das condicionantes
+                                                                   meio do pagamento
+                     do licenciamento
+                                         Atraso no                 de todas as multas,
+                     ambiental e
+                                         cronograma;               adequações e
+                     legislações
+                                         Aumento no custo;         reparações dos
+                     inerentes ao tema;                                                  CONTRATADA
+                                         Autos de Infração/        danos causados
+                     Execução de
+                                         Multas ambientais         para pleno
+                     serviços de obra em
+                                                                   cumprimento
+                     desconformidade
+                                                                   da legislação.
+                     com a legislação
+                                                                   Contratação
+                     e os normativos
+                                                                   Integrada
+                     ambientais
+                     Atraso, não
+                     obtenção e/ou
+                     não renovação das
+                     licenças ambientais    Atraso no
+                     e de operação                                 Monitorar e
+                                            cronograma; Atraso
+                     das áreas do                                  controlar o
+                                            no início das obras;
+                     canteiro, jazida ou                           licenciamento do
+                                            Atualização do                               CONTRATADA
+                     areal e pedreira,                             empreendimento;
+                                            Estudos Ambientais;
+                     empréstimos e                                 Contratação
+                                            Aumento dos
+                     bota fora, indicados                          integrada
+                                            custos.
+                     no Anteprojeto de
+                     Engenharia, bem
+                     como de outras
+
+                                                      52
+áreas de apoio. E
+mais, obtenção
+da Outorga ou
+Declaração de
+Dispensa de
+Outorga, para
+uso dos recursos
+hídricos.
+
+Alteração na
+quantidade e
+escopo de ações
+dos estudos
+e programas
+ambientais a
+serem executados,    Atraso no início das
+inclusive ações      obras; Aumento do Contratação
+                                                         CONTRATADA
+socioambientais      prazo; Aumento dos Integrada
+voltadas às          custos
+comunidades
+indígenas,
+quilombolas
+e outras
+comunidades
+tradicionais.
+
+Cumprimento de
+condicionantes
+ambientais que
+demandem                               Reequilíbrio
+acréscimos de      Aumento do prazo;   econômico-
+serviços de obras, Aumento dos         financeiro por
+                                                         CONTRATANTE
+cujos itens de     custos              meio de aditivo
+serviço não tenham                     contratual
+sido previstos no                      (excepcional).
+orçamento da
+contratação
+
+Custos decorrentes
+da forma de
+compensação
+ambiental
+                     Aumento dos       Contratação
+selecionada ou
+                     custos            Integrada         CONTRATADA
+dos parâmetros
+utilizados para
+o cálculo de
+referência
+
+                              53
+                                             O Contratante,            O Contratante
+                                             por meio do                arcará com
+                                             gerenciamento             os custos de
+                                             ambiental e             monitoramento,
+                                             ações específicas,          resgate e
+                                             consoante às               salvamento,
+Custos e atrasos
+                                             indicações dos         além dos aditivos
+associados com
+                                             Órgãos afins, deve       devido a prazo
+descobertas           Aumento do prazo;
+                                             identificar e avaliar   (reajustamento);
+arqueológicas         Aumento dos
+                                             áreas de relevância         Custos de
+ou outras             custos
+                                             arqueológica,         transportes devido
+interferências com
+                                             bem como a              à exploração de
+patrimônio cultural
+                                             necessidade             novas fontes de
+                                             de resgate e          jazidas, decorrente
+                                             salvamento,              do aumento de
+                                             tornando público o    DMT, serão arcados
+                                             estudo; Contratação     pela Contratada.
+                                             Integrada
+
+Risco de não
+obtenção das                                 A Administração
+licenças, quando                             incluiu na
+do vencimento         Aumento do prazo;      contratação o dever
+ou licenças de        Aumento dos            de prover todos          CONTRATADA
+canteiro e jazidas.   custos                 os estudos e obter
+Necessidade de                               o licenciamento
+complementação                               ambiental
+de estudos
+
+                                             Custos decorrente
+                                             de ações
+                                             mitigatórias ou
+                                             compensatórias
+                                             (exceto
+                                             levantamentos,
+Risco de não                                 ensaios, relatórios,    CONTRATANTE;
+obtenção das                                 vistorias e demais        podendo ser
+licenças, quando      Atraso no Início das   atividades                atribuído ao
+do vencimento.        Obras; Aumentos        realizadas pela            contratado
+Necessidade de        dos Custos; Atraso     equipe de              mediante inclusão
+complementação        no Cronograma          acompanhamento         no contrato através
+de estudos                                   ambiental) exigida      de termo aditivo.
+                                             pelo Órgão
+                                             Ambiental são de
+                                             responsabilidade
+                                             do Contratante,
+                                             podendo eles
+                                             serem incluídos no
+                                             contrato através de
+                                             termo aditivo.
+
+                                 54
+                       Interrupção das                           Acionar os
+                       frentes de obra                           respectivos Órgãos
+                       em virtude de                             responsáveis
+                       bloqueios por         Aumento do prazo    visando a retomada     CONTRATADA
+                       parte de ações                            das obras;
+                       das comunidades                           Remuneração dos
+                       tradicionais                              riscos.
+
+                       Descontinuidade
+                       da prestação
+                                                                Contratado deverá
+                       do serviço ao
+Risco da                                                        propor plano de
+                       usuário; Perda de     Interrupção de
+interrupção                                                     ataque da obra e
+                       produtividade e       pista, Aumento do
+do tráfego;                                                     simular condições       CONTRATADA
+                       gastos adicionais     prazo; Aumento dos
+Interferência em                                                operacionais;
+                       para adequar a        custos
+obra de duplicação                                              Remuneração do
+                       forma de execução
+                                                                risco
+                       à necessidade de
+                       operação
+
+Obsolescência          Não atingir os        Retrabalho;
+                                                                 Contratação
+tecnológica, falta     requisitos de         Aumento do prazo;
+                                                                 Integrada;
+de inovação técnica    qualidade previstos   Aumento dos                                CONTRATADA
+                                                                 Remuneração do
+e/ou deficiência de    no Termo de           custos; Atraso no
+                                                                 Risco
+equipamentos           Referência            cronograma
+
+                                                                 Reequilíbrio
+                       Modificar
+                                                                 econômico-
+Modificações das       especificações de     Aumento do prazo;
+                                                                 financeiro por         CONTRATANTE
+especificações de      serviço, modificar    Aumento dos
+                                                                 meio de aditivo
+serviço normas         e/ou ampliar          custos
+                                                                 contratual
+                       escopo
+                                                                 (excepcional).
+
+                                                                                        CONTRATANTE;
+                                                                                          A flutuação do
+                                                                                        câmbio, no caso
+                                                                                           de insumos,
+Inflação / flutuação                                                                   aumento do preço
+de câmbio;             Diminuição da                                                    desarrazoado do
+                                                                 Reequilíbrio
+Reajustamento;         lucratividade; Perda                                              insumo podem
+                                            Aumento do custo     econômico-
+Aumento                da performance do                                               gerar reequilíbrio,
+                                                                 financeiro
+de insumos             fluxo de caixa                                                 desde que atestado
+desproporcionais                                                                       por meio de notas
+                                                                                      fiscais, análise esta
+                                                                                        que englobará o
+                                                                                       contrato como um
+                                                                                                todo
+
+                                                      55
+                                                                Contratação
+                                                                Integrada;
+                     Interrupção na                             Cadastro por parte
+                     prestação dos         Retrabalho;          do Contratado;
+Interferências com   serviços públicos;    Aumento do prazo;    Remuneração dos
+                                           Aumento dos          riscos; Custos de     CONTRATADA
+Concessionárias      Relocação de
+                     equipamentos fora     custos; Atraso no    remanejamento
+                     das normas            cronograma           de eventuais
+                                                                interferências que
+                                                                ocorram nas áreas
+                                                                de apoio das obras
+
+                                                                                      CONTRATADA;
+                     Inexistência                               Contratação
+                                           Aumento de                                 Pagamento de
+Risco dos títulos    de áreas                                   Integrada;
+                                           custo; Atraso no                          royalties caberá,
+minerários           desbloqueadas de                           Remuneração do
+                                           cronograma                                 nesse caso, ao
+                     exploração                                 Risco.                 contratado.
+
+                     Situações de obra
+                     que configurem
+                     caso fortuito
+                     ou força maior
+                                                                Contratação
+                     como enxurradas,      Aumento de
+Caso fortuito ou                                                Integrada;
+                     escorregamentos,      custo; Atraso no                           CONTRATADA
+força maior                                                     Remuneração do
+                     desabamentos,         cronograma
+                                                                Risco.
+                     alagamentos,
+                     incêndios naturais,
+                     perdas de
+                     cimbramentos
+
+              Matriz de Risco 1B – Exemplos de Riscos associados às famílias de
+              serviço – Empreendimento Rodoviário
+
+     FAMÍLIA DE
+                        ITEM DE SERVIÇOS             MATERIALIZAÇÃO                  ALOCAÇÃO
+      SERVIÇOS
+                                                 Acréscimo de equipamentos
+                                                 e serviços não previstos para
+                        Mobilização e                                                CONTRATADA;
+Mobilização                                      a transposição dos trechos de
+                        equipamentos                                                 SEGURADORA
+                                                 balsa; Mudança do centro de
+                                                 mobilização
+
+                                                 Acréscimo de volume de
+                        Limpeza e                material de limpeza com
+Terraplenagem                                    adicional de carga, transporte e    CONTRATADA
+                        desmatamento
+                                                 disposição.
+
+                                                     56
+                                                Acréscimo ou redução de
+                                                volume dos serviços de
+                                                terraplenagem devido ao
+                                                surgimento de material
+                      Solos Inservíveis         inservível ou solo mole não        CONTRATADA
+                                                previstos no Anteprojeto e o
+                                                decorrente ajuste de transporte
+                                                e reposição de material
+                                                qualificado
+                                                Mudança da origem de material
+                                                e/ou acréscimo do número de
+                      Material de jazida        fontes, quaisquer que sejam        CONTRATADA
+                                                os motivos causadores da
+                                                necessidade de alteração
+                                                Retrabalho de serviços
+                                                concluídos e/ou bloqueados,
+                      Perda de serviços         perdidos por questões              CONTRATADA
+                                                climáticas e ambientais.
+                                                Paralisação de frente de
+                                                terraplenagem devido a
+                      Escassez de               possível escassez das fontes
+                                                                                   CONTRATADA
+                      fornecimento de água      (cursos d’água) de fornecimento
+                                                de água em decorrência de
+                                                questões climáticas severas.
+                                               Acréscimo/Surgimento de
+                      Materiais de 1ª, 2ª e 3ª material de 1ª, 2ª e 3ª categoria
+                                                                                   CONTRATADA
+                      Categoria                com adicional de carga,
+                                               transporte e disposição
+
+                                                Recompactação de aterros
+                      Compactação de            existentes considerados
+                                                                                   CONTRATADA
+                      aterros                   como consolidados devido a
+                                                defasagem e ação temporal
+                                                Acréscimo de quantitativo
+                      Elementos de              de elementos de drenagem
+                      drenagem e OAC;           previsto no Anteprojeto para       CONTRATADA
+                      (quantidade)              adequar às condições de
+Drenagem e Obras de                             campo encontradas
+Arte Correntes                                  Adequação dos métodos
+                      Elementos de
+                                                construtivos visando otimizar
+                      drenagem e OAC;                                              CONTRATADA
+                                                ou aperfeiçoar a execução das
+                      (método executivo)
+                                                obras
+                                                Mudança da origem (indicada)
+                                                dos materiais ou acréscimo do
+                      Brita e areia (jazida /   número de fontes, quaisquer
+Pavimentação                                                                       CONTRATADA
+                      pedreira)                 que sejam os motivos
+                                                causadores da necessidade de
+                                                alteração
+
+                                                    57
+                       Acréscimo do quantitativo
+                       de serviços previstos devido
+Substituição de        ao surgimento de material
+solos com baixa        inservível ou solo mole não         CONTRATADA
+capacidade de          previstos no Anteprojeto e o
+suporte                decorrente ajuste de transporte
+                       e reposição de material
+                       qualificado.
+                       Acréscimo de espessuras
+                       das camadas para adequar
+Camadas granulares     ao número N mínimo de               CONTRATADA
+                       Anteprojeto em função do
+                       tráfego atualizado.
+                       Estudo e adoção de misturas
+                       com areia, areia + brita, solo-
+                       cimento, solo melhorado com
+Camadas granulares     cimento, areia + brita + cimento,
+                       etc., na impossibilidade            CONTRATADA
+                       técnica de se utilizar as
+                       camadas em solo estabilizado
+                       granulometricamente
+
+                       Acréscimo de quantitativos
+                       para recuperar trechos pré-
+                       existentes de camadas
+Camadas granulares     granulares do pavimento,
+                       degradadas pela ação temporal       CONTRATADA
+                       e de intempéries. Nos pontos
+                       de encontros entre pavimento
+                       existente e pavimento novo.
+
+                       Acréscimo de quantitativo
+Camadas granulares     em relação ao previsto no           CONTRATADA
+                       Anteprojeto
+
+                       Acréscimo de espessuras
+                       das camadas para adequar
+Capas de rolamento /   ao número N mínimo de
+                                                           CONTRATADA
+Pavimento              Anteprojeto em função do
+                       tráfego atualizado e atender a
+                       vida útil contratada.
+
+                       Acréscimo de quantitativo
+Capas de rolamento /
+                       em relação ao previsto no           CONTRATADA
+Pavimento
+                       Anteprojeto
+                       Aumento nos custos de
+                       aquisição e transporte de
+Capas de rolamento /   material betuminoso devido          CONTRATADA
+Pavimento              a peculiaridades encontradas
+                       em campo que divirjam do
+
+                           58
+                                           Anteprojeto e/ou por mudança
+                                           de fornecedor.
+                                           Aumento nos custos de
+                                           aquisição e transporte de
+                 Concreto Betuminoso
+                                           material betuminoso devido
+                 Usinado a Quente /
+                                           a peculiaridades encontradas      CONTRATADA
+                 Material betuminoso
+                                           em campo que divirjam do
+                                           Anteprojeto e/ou por mudança
+                                           de fornecedor.
+
+                                           Acréscimo de espessuras
+                                           das camadas para adequar
+                 Concreto de Cimento       ao número N mínimo de
+                 Portland                                                    CONTRATADA
+                                           Anteprojeto em função do
+                                           tráfego atualizado e atender a
+                                           vida útil contratada
+
+                                           Custos adicionais para
+                 Desvios de tráfego        manutenção e operação de          CONTRATADA
+                                           desvios de tráfego
+
+                                           Acréscimo das áreas de
+                 Fresagem e                fresagem e recomposição em
+                 recomposição do           decorrência da degradação do      CONTRATADA
+                 revestimento asfáltico    revestimento existente ou outro
+                                           motivo
+
+                                           Acréscimo de quantitativo para
+                 Sinalização;
+                                           atender ao Anteprojeto e/ou às    CONTRATADA
+                 (DEFINITIVA)
+                                           normas vigentes
+
+                                           Acréscimos de quantitativo para
+                 Sinalização provisória;
+                                           adequar ao ritmo e à sequência    CONTRATADA
+                 (fase de obras)
+                                           construtiva da obra
+                 Barreiras rígidas,        Acréscimo de quantitativos
+                 defensas e                para pontos críticos (conforme
+                                                                             CONTRATADA
+                 amortecedores             normas vigentes) não
+                 retráteis                 identificados no Anteprojeto.
+                                           Acréscimos de quantitativos
+                                           para pontos de provável
+                 Cercas                                                      CONTRATADA
+                                           ocupação das margens, não
+Obras                                      previsto em Anteprojeto
+Complementares
+                                           Acréscimo de quantitativos
+                 Implantação de
+                                           em relação ao previsto no         CONTRATADA
+                 calçadas e meio-fio
+                                           Anteprojeto
+                 Demolição de
+                                           Acréscimo de quantitativos
+                 dispositivos de
+                                           em relação ao previsto no         CONTRATADA
+                 concreto e/ou
+                                           Anteprojeto
+                 alvenaria
+
+                                               59
+                                                  Acréscimo de quantitativos
+                                                  para passagem de gado;
+                                                  remanejamento ou implantação
+                      Outros dispositivos                                           CONTRATADA
+                                                  de porteiras e mata-burros e
+                                                  limpa rodas não previstos em
+                                                  Anteprojeto.
+                      Linhas de                   Acréscimo de quantitativos
+                      energia, redes de           para o remanejamento das
+                      telecomunicações            interferências identificadas      CONTRATADA
+                      e saneamento;               durante a elaboração do projeto
+                      (remanejamento)             executivo.
+                                                  Acréscimo de quantitativos
+                      Linhas de
+                                                  para o remanejamento das
+                      energia, redes de
+                                                  interferências identificadas      CONTRATADA
+                      telecomunicações e
+                                                  durante a elaboração do projeto
+                      saneamento; (Gestão)
+                                                  executivo.
+Interferências
+                      Linhas de
+                      energia, redes de           Alterar sequencia construtiva
+                      telecomunicações            devido à reprogramação nos
+                                                                                    CONTRATADA
+                      e saneamento;               remanejamentos de redes de
+                      (interferência              interferências
+                      executiva)
+                      Remanejar possíveis
+                                                  Alterar sequencia construtiva
+                      interferências que
+                                                  devido à reprogramação nos
+                      existam com as áreas                                          CONTRATADA
+                                                  remanejamentos de redes de
+                      de apoio das obras
+                                                  interferências
+                      (canteiro, jazidas, etc.)
+                      Infraestrutura,             Acréscimo de quantitativos
+                      mesoestrutura e             por conta de alteração da
+                      superestrutura;             solução técnica e/ou por
+                      outros elementos de         ocasião das peculiaridades
+                                                                                    CONTRATADA
+                      OAE; Contenções/            encontradas em campo que
+                      parâmetros;                 divirjam do Anteprojeto. Ajuste
+                      Embarcações e               nos métodos construtivos e/ou
+                      flutuantes                  insumos e serviços.
+
+                      Infraestrutura,
+Obras de Arte
+                      mesoestrutura e
+Especiais; Obras de                               Aumento de volume/
+                      superestrutura;
+contenção; Obras                                  comprimento das fundações,
+                      outros elementos de
+navais                                            por ocasião das peculiaridades    CONTRATADA
+                      OAE; Contenções/
+                                                  encontradas em campo, que
+                      paramentos;
+                                                  divirjam do Anteprojeto
+                      Embarcações e
+                      flutuantes
+                                                  Acréscimos de quantitativos
+                      Outros elementos            por conta de alteração da
+                      (muros de contenção)                                          CONTRATADA
+                                                  solução técnica e/ou por
+                                                  ocasião das peculiaridades
+
+                                                      60
+                                                encontradas em campo que
+                                                divirjam do Anteprojeto. Ajuste
+                                                nos métodos construtivos e/ou
+                                                insumos e serviços.
+                                                Classificação geológico
+                       Geologia                 -geotécnica diferente daquela     CONTRATADA
+                                                prevista em Anteprojeto
+Túneis
+                                                Lençol freático em condições
+                       Hidrogeologia            diversas daquelas apresentadas    CONTRATADA
+                                                no Anteprojeto
+                       Empréstimo, bota-
+                                                Aumento da área e quantidade
+                       fora, canteiro de
+                                                de empréstimos a serem
+                       obras, jazidas e areal                                     CONTRATADA
+                                                recuperados ou da necessidade
+                       e pedreira. Recursos
+                                                de bota-foras.
+                       hídricos
+                       Empréstimo, bota-
+                       fora, canteiro de        Replantio de mudas por
+                       obras, jazidas e areal   insucesso na pega do plantio      CONTRATADA
+                       e pedreira. Recursos     inicial
+                       hídricos
+
+                       Empréstimo, bota-        Atraso pela não obtenção
+                       fora, canteiro de        ou não renovação da licença
+                       obras, jazidas e areal   de operação da área do            CONTRATADA
+Licenciamento                                   canteiro, da jazida ou areal
+                       e pedreira. Recursos
+Ambiental e                                     ou da pedreira indicados no
+                       hídricos
+Componente                                      Anteprojeto de Engenharia.
+Ambiental do Projeto
+de Engenharia          Empréstimo, bota-
+                                                Atraso na obtenção da Outorga
+e execução dos         fora, canteiro de
+                                                ou Declaração de Dispensa de
+referidos serviços     obras, jazidas e areal                                     CONTRATADA
+                                                Outorga, para uso dos recursos
+                       e pedreira. Recursos
+                                                hídricos
+                       hídricos
+                       Gerenciamento de
+                       resíduos sólidos
+                       da construção civil      Descumprimento das
+                       e destinação do          legislações inerentes ao          CONTRATADA
+                       material lenhoso         Gerenciamento de Resíduos.
+                       oriundo da supressão
+                       de vegetação.
+                                                Aumento de custos referentes
+                       Gerenciamento de
+                                                ao cumprimento das
+                       resíduos sólidos
+                                                legislações e normativos
+                       da construção civil
+                                                referentes à supressão de
+                       e destinação do                                            CONTRATADA
+                                                vegetação, destinação de
+                       material lenhoso
+                                                material lenhoso e destinação
+                       oriundo da supressão
+                                                de resíduos sólidos da
+                       de vegetação.
+                                                construção civil
+
+                                                    61
+Elaboração de
+estudos e programas      A Contratada deverá promover
+ambientais para          a elaboração de estudos
+obtenção, alteração      e programas ambientais
+e/ou renovação           para obtenção, alteração e/          CONTRATADA
+de licenças e            ou renovação de licenças e
+autorizações             autorizações ambientais do
+ambientais do            empreendimento.
+empreendimento
+
+                         Aumento de custos e prazos
+Elaboração de
+                         decorrentes de quaisquer
+estudos e programas
+                         alterações na quantidade
+ambientais para
+                         e/ou escopo dos estudos
+obtenção, alteração
+                         ambientais e elaboração              CONTRATADA
+e/ou renovação
+                         de programas necessários
+de licenças e
+                         à obtenção, alteração e/
+autorizações
+                         ou renovação de licenças e
+ambientais do
+                         autorizações ambientais do
+empreendimento
+                         empreendimento.
+
+Atendimento de           O Contratante deverá arcar
+condicionantes           com os custos referentes ao
+ambientais e             atendimento de condicionantes
+execução de              e à execução de programas
+programas ambientais     ambientais constantes das            Contratante (itens
+previstos nas licenças   licenças e autorizações           não previstos na IN nº
+(inclusive nos           ambientais do empreendimento      61/2021); Contratada
+respectivos pareceres    que não estejam contemplados      (itens previstos na IN
+do Órgão licenciador     na Instrução Normativa nº              nº 61/2021).
+e intervenientes)        61/DNIT SEDE de 17 de
+e autorizações           setembro de 2021, os quais
+ambientais do            serão de responsabilidade da
+empreendimento           Contratada.
+
+                         Aumento de custos e prazos
+                         de correntes de quaisquer
+Atendimento de
+                         alterações na quantidade
+condicionantes
+                         e/ou escopo de ações dos
+ambientais e
+                         programas ambientais a
+execução de
+                         serem executados, inclusive
+programas ambientais
+                         ações socioambientais
+previstos nas licenças
+                         voltadas às comunidades
+(inclusive nos                                                CONTRATADA
+                         indígenas, quilombolas e outras
+respectivos pareceres
+                         comunidades tradicionais
+do Órgão licenciador
+                         referentes ao atendimento de
+e intervenientes)
+                         condicionantes e à execução
+e autorizações
+                         de programas ambientais
+ambientais do
+                         constantes das licenças e
+empreendimento
+                         autorizações ambientais do
+                         empreendimento
+
+                             62
+                  Área de Preservação     Aumento de área e quantidade
+                  Ambiental - APP,        de APP, passivos ambientais
+                  Passivo Ambiental e     e taludes de cortes e aterros      CONTRATADA
+                  Taludes de Corte e      a serem recuperados e
+                  Aterros                 protegidos
+
+                  Área de Preservação
+                  Ambiental - APP,        Replantio de mudas por
+                  Passivo Ambiental e     insucesso na pega do plantio       CONTRATADA
+                  Taludes de Corte e      inicial
+                  Aterros
+
+                                          Cumprimento das
+                  Condicionantes          condicionantes ambientais
+                  Ambientais -            da Licença Ambiental de            CONTRATADA
+                  empreendimento          Instalação, para implantação do
+                                          empreendimento
+
+                  Condicionantes          Necessidade de obtenção das
+                  Ambientais - Áreas de   licenças de instalação das áreas   CONTRATADA
+                  Apoio                   de apoio e captação de água
+
+                  Gerenciamento           Descumprimento dos planos
+Meio Ambiente e   de resíduos da          e normativos, impactos e           CONTRATADA
+Paisagismo        construção civil        penalizações decorrentes
+
+                                          Acréscimo de área tratada
+                  Revestimento Vegetal;   com revestimento vegetal,
+                  Recuperação de          ou mudança de processo             CONTRATADA
+                  áreas e jazidas         construtivo e/ou insumos
+                                          aplicados
+
+                                          Alteração de quantidades e
+                  Passagens de fauna      serviços devido a necessidade
+                  aérea e subterrânea     de reposicionamento dos            CONTRATADA
+                                          dispositivos de travessia de
+                                          fauna
+
+                  Elaboração do
+                                          Atraso no cronograma e/ou
+                  Projeto Executivo de                                       CONTRATADA
+                                          aumento de custo
+                  Desapropriação
+
+                  Análise e aprovação
+                                          Atraso no cronograma e/ou
+                  do Projeto Executivo                                       CONTRATANTE
+                                          aumento de custo
+                  de Desapropriação.
+Desapropriação
+                  Declaração de
+                                          Atraso no cronograma               CONTRATANTE
+                  Utilidade Pública.
+
+                  Celebração              Atraso no cronograma e/
+                                                                             CONTRATANTE
+                  dos acordos de          ou aumento dos valores de
+                  desapropriação          indenizações
+
+                                              63
+                                                                                Mediante interesse
+                                                                                  Administrativo, o
+                                                                                   Contratante irá
+                                                                               propor ao Contratado
+                                                                                   a execução dos
+                                                                                     serviços em
+                                             Adequação no escopo da
+                    Ajuste de escopo                                                conformidade
+                                             contratação
+                                                                                  com os preceitos
+                                                                                  estabelecidos na
+                                                                                legislação vigente,
+                                                                                 tomando por base
+                                                                                valores do SICRO e
+                                                                               desconto da proposta.
+Demais Serviços
+                                                                                Mediante interesse
+                                                                                  Administrativo, o
+                                                                                   Contratante irá
+                                                                               propor ao Contratado
+                                                                                   a execução dos
+                    Escorregamento
+                                                                                     serviços em
+                    de encostas, sem         Adequação no escopo da
+                                                                                    conformidade
+                    interferência/culpa da   contratação
+                                                                                  com os preceitos
+                    obra em andamento
+                                                                                  estabelecidos na
+                                                                                legislação vigente,
+                                                                                 tomando por base
+                                                                                valores do SICRO e
+                                                                               desconto da proposta.
+                    Placas de sinalização    Roubo ou danos                       CONTRATADA
+                                             Roubo ou danos às cercas;
+                    Isolamento ou            Incêndios nas áreas de plantio;
+                    retirada dos fatores     Descargas de enxurradas e            CONTRATADA
+                    de degradação            deriva de herbicidas de áreas
+                                             adjacentes ao plantio
+                                             Aumento do custo de aquisição
+                    Controle de pragas       dos insumos para controle de         CONTRATADA
+                                             pragas
+                                             Aumento da necessidade de
+                    Controle de plantas      coroamento em função da alta         CONTRATADA
+                    competidoras             infestação de espécies vegetais
+Implantação - Pré                            invasoras
+Plantio
+                                             Danos às mudas, plântulas
+                    Controle de plantas
+                                             durante as atividades de             CONTRATADA
+                    competidoras
+                                             coroamento
+
+                    Controle de plantas      Multa do IBAMA pelo uso              CONTRATADA
+                    competidoras             irregular de herbicidas
+
+                                                 64
+                                      Acréscimo nos serviços de
+             Recuperação do solo      melhoria da topografia das       CONTRATADA
+                                      áreas de plantio
+
+             Aquisição e transporte   Aumento do custo de aquisição
+             de mudas e sementes      e transporte das mudas e         CONTRATADA
+                                      sementes
+
+                                      Aumento do custo de aquisição
+             Adubação                 dos insumos para realização da   CONTRATADA
+                                      adubação
+
+                                      Alta mortalidade por estiagem
+             Plantio / semeadura                                       CONTRATADA
+                                      severa ou chuva extrema
+
+                                      Aumento de custos e serviços
+                                      em decorrência da alta
+             Plantio / semeadura                                       CONTRATADA
+                                      mortalidade das mudas e
+                                      plântulas
+
+                                      Aumento da frequência
+             Irrigação                da irrigação por questões        CONTRATADA
+                                      climáticas
+
+             Perda da execução
+             dos serviços pela
+             ação humana, fogo,       Danos e destruição ao plantio    CONTRATADA
+             animais, maquinários,
+Manutenção   dentre outros
+
+                                      Aumento de custo e serviços
+                                      em decorrência da alta
+             Replantio                mortalidade das mudas e          CONTRATADA
+                                      plântulas
+
+                                      Não aprovação pelo
+                                      IBAMA e/ou fiscalização da
+             Monitoramento            Contratante dos Relatórios de    CONTRATADA
+                                      monitoramento do plantio
+
+                                         65
+       ANEXO 2 – AGRUPAMENTO DOS RISCOS NAS FAMÍLIAS DE
+       SERVIÇO
+
+     Nível 1 – Categoria de Riscos         Nível 2 – Subcategoria de Riscos
+         (Famílias de serviço)       (Tipo de risco do Anexo 1 – Matriz de Riscos)
+Meio ambiente e paisagismo           Projeto/ Licença ambiental /riscos ambientais
+
+                                     Projeto/ Construção/ Risco Geológico/Risco
+Terraplenagem
+                                     Geotécnico/ Caso fortuito ou força maior
+
+                                     Projeto/ Construção/ Risco Geológico/Risco
+Obras-de-Arte Especiais
+                                     Geotécnico/ Caso fortuito ou força maior
+
+                                     Projeto/ Construção/ Risco Geológico/Risco
+Drenagem e Obras-de-Arte Correntes
+                                     Geotécnico/ Caso fortuito ou força maior
+
+                                     Projeto/ Construção/ Risco Geológico/Risco
+Pavimentação
+                                     Geotécnico/ Caso fortuito ou força maior
+Sinalização                          Projeto/ Construção
+
+                                     Projeto/ Construção/ Caso fortuito ou força
+Obras Complementares
+                                     maior
+
+                                        66
+ANEXO 3 – FORMULÁRIO EXEMPLO PARA AVALIAÇÃO DE RISCOS
+
+                          67
+      REFERÊNCIAS BIBLIOGRÁFICAS
+
+BAETA, A.P. Auditoria de obras públicas / Tribunal de Contas da
+União – Brasília, 2.ed : TCU, Instituto Serzedello Corrêa, 2012.
+California Department of Transportation - Caltrans .“Project Risk
+Management Handbook: A Scalable Approach”, 2012.
+CRETU,   O.;   STEWART, R.;    BERENDS, T.      “Risk management
+for design     and construction”. John Wiley & Sons, Haboken, 2011.
+HUBBARD, D.W. “How to measure anything: finding the value of
+‘intagibles’ in business”, John Wiley & Sons, Haboken, 2007.
+JOIA, L. A.; SOLER, A. M.; BERNAT, G. B.; RABECHINI JR., R.
+“Gerenciamento de riscos em projetos.“ Publicações FGV
+Management, 2019.
+JUSTEN FILHO, M.; PEREIRA, C.A.G. “O Regime Diferenciado de
+Contratações Públicas – Comentários à Lei nº 12.462 e ao Decreto
+nº 7.581”. Editora Fórum, 2012.
+MELO, M. “Gerenciamento de Projetos para a Construção Civil”.
+Editora BRASPORT, 2010.
+PROJECT MANAGEMENT INSTITUTE - PMI. “Um Guia do
+Conhecimento em Gerenciamento de Projeto (Guia PMBOK®) - 5ª
+edição”, 2013.
+PROJECT MANAGEMENT INSTITUTE – PMI. “Guia do Conhecimento
+em Gerenciamento de Projetos (Guia PMBOK®) - 7ª edição”, 2021.
+PROJECT MANAGEMENT INSTITUTE - PMI. “Pratice Standard For
+Project Risk Management “, 2009.
+SALLES JR., C.A.C; SOLER, A.M.;DO VALLE, J.A.S; RABECHINI
+JR., R. Gerenciamento de riscos em projetos”. Publicações FGV
+Management, 2010.
+U.S. Department of Transportation – “Federal Highway
+Administration.“Guide to Risk Assessment and Allocation for Highway
+Construction Management”, 2006.
+
+                                68

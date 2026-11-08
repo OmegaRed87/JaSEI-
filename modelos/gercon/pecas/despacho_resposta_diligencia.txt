@@ -1,0 +1,57 @@
+
+De: Diretoria de Políticas e Programação de Obras	
+Para: Secretaria Municipal de Administração
+SEI: 23.18.000001318-8
+Assunto: Diligências SEMAD / GERELA
+
+
+DESPACHO Nº 034/2026
+
+Em atendimento ao Despacho - Diligência Nº 494 (10257054) da GERELA, da Secretaria Municipal de Administração, solicitando à SEINFRA - Secretaria Municipal de Infraestrutura Urbana, temos o seguinte a informar:
+Quanto as Especificações da Contratação e do Objeto 
+Item 3.6 – Qualificação econômico-financeira 
+“Observa-se a exigência de Capital Circulante Líquido (CCL) de, no mínimo, 16,66%, índice que é usualmente direcionado a serviços contínuos com dedicação exclusiva de mão de obra. Nesse contexto, considerando que o objeto da presente contratação se refere à execução de obra pública por escopo, orienta-se que a área técnica reavalie a pertinência e adequação da referida exigência à luz das características da contratação, especialmente em observância aos princípios da legalidade, proporcionalidade, razoabilidade, competitividade e motivação, bem como às disposições do art. 69 da Lei nº 14.133/2021.”
+O parágrafo em questão foi removido do documento, conforme orientação.
+
+“Verifica-se ainda que não foi apresentada justificativa para as exigências de qualificação econômico financeira.”
+As justificativas pertinentes às exigências de qualificação econômico-financeira foram devidamente acrescentas no final do item. 
+
+“1. Para fins de aptidão econômica, observando as limitações impostas pelo art. 69 da Lei 14.133/2021, cominado com o art. 37, XXI da Constituição Federal, será exigido:”
+O parágrafo foi complementado com a citação da Constituição Federal, conforme sugestão de redação.
+
+“1.1. Certidão negativa de falência expedida pelo distribuidor da sede do fornecedor.”
+Conforme apresentado na alínea “a”.
+
+“1.2. Balanço patrimonial, demonstração de resultado de exercício e demais demonstrações contábeis .................. [do último exercício social] OU [dos dois últimos exercícios sociais] ..................., já exigíveis e apresentados na forma da lei, comprovando, índices de Liquidez Geral (LG), Liquidez Corrente (LC), e Solvência Geral (SG) superiores a 1 (um), obtidos por meio da aplicação das seguintes fórmulas:”
+As fórmulas e a comprovação dos índices de Liquidez Geral (LG), Liquidez Corrente (LC) e Solvência Geral (SG) foram acrescentados na alínea “b”, conforme orientação.
+
+“1.3. Caso a empresa interessada apresente resultado inferior ou igual a 1 (um) em qualquer dos índices de Liquidez Geral (LG), Solvência Geral (SG) e Liquidez Corrente (LC), será exigido para fins de habilitação .......... [capital mínimo] OU [patrimônio líquido mínimo] .......... de ...... [até 10%] .... % do [valor total estimado da contratação (aplicável para o contrato de escopo)] OU [valor total estimado da contratação para o período de doze meses (aplicável para o contrato de serviço continuado)].”
+O parágrafo foi reescrito para complementação das diretrizes de aplicação dos índices, conforme orientação.
+
+“1.3.1 A comprovação do capital social será feita através do Contrato Social, ou Certidão da Junta Comercial ou Publicação Oficial, ou ainda em Cartório de Registro de Títulos, conforme o caso.”
+Parágrafo devidamente inserido, conforme sugestão de redação. 
+
+“1.3.2 A comprovação do patrimônio líquido será aferida por meio do Balanço Patrimonial apresentado.”
+Parágrafo devidamente inserido, conforme sugestão de redação. 
+
+“1.4. Os índices econômicos previstos no item 1.2 deverão, obrigatoriamente, ser superiores a 1 (um) nos 2 (dois) últimos exercícios sociais. Obs.: inserir essa previsão quando for fixada a necessidade de apresentação do balanço e das demais demonstrações contábeis relativas aos 2 (dois) últimos exercícios sociais.”
+O parágrafo referente aos índices foi devidamente inserido, conforme orientação, uma vez que a previsão de demonstração relativa aos 2 (dois) últimos anos está em conformidade com o artigo 69, inciso I, da Lei nº 14.133/2021.
+“1.5. Os documentos referidos acima limitar-se-ão ao último exercício no caso de a pessoa jurídica ter sido constituída há menos de 2 (dois) anos.” 
+Parágrafo devidamente inserido, conforme sugestão de redação. 
+
+“1.6. Os documentos referidos acima deverão ser exigidos com base no limite definido pela Receita Federal do Brasil para transmissão da Escrituração Contábil Digital - ECD ao Sped.”
+Parágrafo devidamente inserido, conforme sugestão de redação. 
+
+“1.7. As empresas criadas no exercício financeiro da licitação/contratação deverão atender a todas as exigências da habilitação e poderão substituir os demonstrativos contábeis pelo balanço de abertura.”
+Parágrafo devidamente inserido, conforme sugestão de redação. 
+
+“1.8. O atendimento dos índices econômicos previstos neste item deverá ser atestado mediante declaração assinada por profissional habilitado da área contábil, apresentada pelo fornecedor. OBS. Caso entendam poderá ser incluído o item. Esta redação está de acordo com o art. 69, § 1º Lei nº 14.133/2021.”
+Parágrafo conforme já apresentado no item.
+
+Ademais, esta SEINFRA informa que promoveu a inserção dos textos sugeridos no despacho diligencia nº 494/2026 da GERELA. No entanto, cumpre ressaltar que a matéria em questão não possui natureza técnica de engenharia, fugindo ao escopo das atribuições desta Secretaria. Evidência disso é que a avaliação da qualificação econômico-financeira em procedimentos licitatórios não compete a esta Secretaria, mas sim a SEMAD, por meio da comissão de licitação. À SEINFRA cabe, regimentalmente, apenas a análise da qualificação técnica (operacional e profissional), bem como da proposta de preços.
+Sendo assim, este setor técnico manifesta estranheza quanto à solicitação de inclusão desses parâmetros econômico-financeiros em documentos estritamente de engenharia. Contudo, em estrito respeito ao interesse público e a fim de evitar prejuízos ao andamento do certame – visto que se trata da conclusão de obra monitorada pelo Tribunal de Contas da União (TCU) e que o Município responde a uma Tomada de Contas Especial (TCE), sob risco de penalidades e devolução de repasses federais –, promoveu-se a inclusão do texto sugerido nas Especificações da Contratação e do Objeto (ECO).
+Por fim, reitera-se que, por não se tratar de atribuição desta SEINFRA, a responsabilidade pela legalidade e adequação do referido texto permanece exclusivamente com a GERELA.
+
+Encaminhamos à SUPOSI para conhecimento, com sugestão de posterior retorno dos autos à SEMAD para providências seguintes.
+Documento datado e assinado digitalmente.
+

@@ -90,3 +90,70 @@ Mantida pelo Claude Code (o CLAUDE.md é protegido); você também pode editar. 
 | PGM/PAJ | Procuradoria Especializada de Assessoramento Jurídico (PGM) — artigo não conferido | cabeçalho do Despacho 451/2026 (9925381), gerado e assinado na PGM/PAJ nos andamentos (proc. 26.39.000000666-8) |
 | SEHAB/SECGER | Secretaria Geral (Secretaria Municipal de Habitação e Regularização Fundiária) — regimento não disponível | cabeçalho do Despacho 1099 (9920780), gerado na SEHAB/SECGER nos andamentos (proc. 26.39.000000666-8) |
 | SEHAB/CHEGAB | Chefia de Gabinete (Secretaria Municipal de Habitação e Regularização Fundiária) — regimento não disponível | cabeçalho do Despacho 1121/2026 (9950370), gerado na SEHAB/CHEGAB nos andamentos (proc. 26.39.000000666-8) |
+| GERCCV | Gerência de Contratos e Convênios — sigla histórica, ainda usada na numeração de MT/Memorando/Ofício/Informe | Manifestações 2024–2026; Memorando 003/2026; Ofício 001/2026 (documentos da GERCON) |
+| DIRPPO | Diretoria de Políticas e Programação de Obras (SEINFRA) — superior da GERCON | Despachos 2026 ("De: Diretoria de Políticas e Programação de Obras") (documentos da GERCON) |
+| SEINFRA | Secretaria Municipal de Infraestrutura Urbana | vários (documentos da GERCON) |
+| SEINFRA/GAB | Gabinete do Secretário de Infraestrutura | Despachos de BM 2026 (documentos da GERCON) |
+| SUPOSI | Superintendência de Obras e Serviços de Infraestrutura Urbana (SEINFRA) | Despachos 2025–2026 (via obrigatória para fora da pasta) (documentos da GERCON) |
+| GEREST | Gerência de Estudos e Projetos (SEINFRA) | Despacho 007/2026; Justificativa Técnica 002/2023 (documentos da GERCON) |
+| GERCMAT | Gerência de Compras, Material e Patrimônio (SEINFRA) | Despacho 038/2026 (documentos da GERCON) |
+| SEMAD | Secretaria Municipal de Administração | vários (documentos da GERCON) |
+| GERELA | Gerência de Elaboração de Projetos, Termos de Referência e Editais (SEMAD) | Despacho 006/2026 (documentos da GERCON) |
+| GERCOD | unidade da SEMAD (compras diretas), citada como "SEMAD/GERCOD" | Despacho 038/2026 (documentos da GERCON) |
+| CGL | Comissão (Geral) de Licitação da SEMAD — citada "Despacho nº 485/2023 – CGL, da SEMAD" | Despacho 315/2023 (arq. 2024-001) (documentos da GERCON) |
+| GEPP | Gabinete Executivo de Projetos Prioritários (e do Programa Urbano Ambiental Macambira Anicuns), da SECAP | Despachos 036 e 042/2026 (documentos da GERCON) |
+| SUPARTI | unidade da SECAP que trata das emendas ("SECAP/SUPARTI") | Despacho 044/2025 (documentos da GERCON) |
+| SME | Secretaria Municipal de Educação | vários (documentos da GERCON) |
+| GERAMR | Gerência de Acompanhamento e Manutenção da Rede Física (SME) | Despacho 011/2025 (documentos da GERCON) |
+| PGM | Procuradoria Geral do Município | Despacho 006/2026 (documentos da GERCON) |
+| PEAA / PAA | Procuradoria Especializada de Assuntos Administrativos (PGM) | Despacho 006/2026; MT 010/2024 (documentos da GERCON) |
+| CGM | Controladoria Geral do Município | Despachos 2024–2025 (documentos da GERCON) |
+| GERAOP | gerência da CGM que diligencia obras/propostas ("Despacho nº 464/2023 – GERAOP, da Controladoria Geral do Município") | Despachos 2024 (documentos da GERCON) |
+| GERAPO | Gerência de Análise de Obras Públicas (CGM) | Despacho 2024 ("Memorando-Gerência de Análise de Obras Públicas – GERAPO/CGM nº 018/2020") (documentos da GERCON) |
+| SEFAZ | Secretaria Municipal da Fazenda | Despachos 006, 014/2025 (documentos da GERCON) |
+| SUPPOT / DIRTES | unidades da SEFAZ (tesouraria) citadas como "SEFAZ/SUPPOT/DIRTES" | Despacho 012/2025 (documentos da GERCON) |
+| SEFIN | Secretaria de Finanças (nome anterior) | Memorando 003/2024 (documentos da GERCON) |
+| GERLOC | gerência da SEGENP | Despacho 071/2025 (documentos da GERCON) |
+| SEGOV | Secretaria Municipal de Governo | Despacho 034/2024 (documentos da GERCON) |
+| CHEPRGI | chefia da SEGOV que trata de convênios/QCI | Despacho 034/2024 (documentos da GERCON) |
+| DIRCONS | diretoria da SEGOV (prestação de contas FINISA) | Despacho 178/2024 (documentos da GERCON) |
+| SRI | Secretaria Municipal de Relações Institucionais (antecessora da SECAP nos convênios) | Despacho 2024; Relatório de serviços 2025 (documentos da GERCON) |
+| SEDHS | Secretaria Municipal de Desenvolvimento Humano e Social | Despacho 043/2025 (documentos da GERCON) |
+| SMESP / SEMESP | Secretaria Municipal de Esporte e Lazer (grafias variam) | Despacho 018/2025; Memorando 003/2024 (documentos da GERCON) |
+| SEMEL | Secretaria Municipal de Esporte e Lazer (grafia usada em 2026) | Despacho 033/2026 (documentos da GERCON) |
+| SEDEC | Secretaria Municipal de Desenvolvimento e Economia Criativa | Despacho 031/2025 (documentos da GERCON) |
+| SET | Secretaria Municipal de Engenharia de Trânsito | Despacho 047/2025 (documentos da GERCON) |
+| SEPLANH | Secretaria Municipal de Planejamento e Habitação | Despacho 2024 (documentos da GERCON) |
+| AMMA | Agência Municipal do Meio Ambiente | Despacho 015/2026 (documentos da GERCON) |
+| SEFIC | órgão ao qual a SEINFRA requer licença ambiental prévia em 2026 (nome por extenso não aparece nos textos) | Despacho 058/2026 (documentos da GERCON) |
+| GOIANIAPREV | Instituto de Previdência dos Servidores do Município de Goiânia | Despacho 045/2026 (documentos da GERCON) |
+| COMURG | Companhia de Urbanização de Goiânia | Requerimento 004/2022 (documentos da GERCON) |
+| AGETUL | órgão demandante (calçada do Parque Mutirama) | Relatório de serviços 2025 (documentos da GERCON) |
+| CEF / CAIXA | Caixa Econômica Federal | vários (documentos da GERCON) |
+| GIGOV/GO (GIGOVGO) | Gerência Executiva de Governo Goiânia/GO (Caixa) — "CE GIGOV/GO nº" = comunicação eletrônica | Minutas de ofício 2025; despachos (documentos da GERCON) |
+| MCIDADES / MCID | Ministério das Cidades | despachos de convênio; Portaria MCID 75/2025 (documentos da GERCON) |
+| TCU | Tribunal de Contas da União | MT 2026; Despacho 068/2026 (documentos da GERCON) |
+| TCM-GO | Tribunal de Contas dos Municípios do Estado de Goiás | diligências (documentos da GERCON) |
+| GOINFRA | Agência Goiana de Infraestrutura e Transportes | JPR 2026 (documentos da GERCON) |
+| DNIT / SICRO | Departamento Nacional de Infraestrutura de Transportes / sistema de custos | vários (documentos da GERCON) |
+| SINAPI | Sistema Nacional de Pesquisa de Custos e Índices da Construção Civil | vários (documentos da GERCON) |
+| ANP | Agência Nacional do Petróleo (os textos escrevem "Agência Nacional de Produtos Asfálticos" — erro) | JPR 2026 (documentos da GERCON) |
+| ECO | Especificações da Contratação e do Objeto (nome local do Termo de Referência) | Despachos 2025–2026 (documentos da GERCON) |
+| ETP | Estudo Técnico Preliminar | vários (documentos da GERCON) |
+| DFD | Documento de Formalização de Demanda | Despacho 006/2026 (documentos da GERCON) |
+| JPR | Justificativa do Preço Referencial | despachos (sigla de uso interno) (documentos da GERCON) |
+| BM | Boletim de Medição | despachos 2026 (documentos da GERCON) |
+| RRE | Relatório Resumo do Empreendimento (anexo do BM à Caixa) — expansão não escrita nos textos; usar com cautela | Despachos de BM 2026 (documentos da GERCON) |
+| QCI | Quadro de Composição do Investimento | Despacho 034/2024 (documentos da GERCON) |
+| PTS | Projeto de Trabalho Social | Justificativa 001/2025 (documentos da GERCON) |
+| PEC | Praça dos Esportes e da Cultura | Despacho 006/2026 (documentos da GERCON) |
+| OAE | Obra de Arte Especial (ponte/viaduto) | Despachos 2024 (documentos da GERCON) |
+| CMEI / E.M. | Centro Municipal de Educação Infantil / Escola Municipal | vários (documentos da GERCON) |
+| PCA | Plano de Contratações Anual | Despacho 172/2024 (documentos da GERCON) |
+| EIV | Estudo de Impacto de Vizinhança | Despacho 006/2026 (documentos da GERCON) |
+| IPHAN | Instituto do Patrimônio Histórico e Artístico Nacional | Despacho 010/2026 (documentos da GERCON) |
+| PNCP | Portal Nacional de Contratações Públicas | Despacho 037/2026 (documentos da GERCON) |
+| FINISA | Financiamento à Infraestrutura e ao Saneamento (Caixa) | Despacho 178/2024 (documentos da GERCON) |
+| CRQ / CAT | Certidão de Registro e Quitação (CREA) / Certidão de Acervo Técnico | MT 028/2024 (documentos da GERCON) |
+| CHP / CHI | custo horário produtivo / improdutivo (SINAPI/SICRO) | MT 008/2026 (documentos da GERCON) |
+| CPRB | Contribuição Previdenciária sobre a Receita Bruta (desoneração) | MT 002/2026 (documentos da GERCON) |

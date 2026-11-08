@@ -1,0 +1,632 @@
+
+ESTUDO TÉCNICO PRELIMINAR
+PROCESSO SEI: xxxxxxxxxxxxx
+
+Contratação Integrada de empresa para Elaboração dos Projetos Básico e Executivo, e Execução de Obras de macrodrenagem da Bacia do Córrego Botafogo para mitigação dos alagamentos, com implantação de reservatórios de amortecimento e detenção de picos de cheias com capacidade total de 246.700,00 m³, execução e recuperação de canal, obras de manutenção/recuperação/ refazimento de pavimento e obras complementares.
+Reconstrução e Reforço estrutural do Canal e Restauração de Pavimento
+
+Sumário
+ TOC \o "1-3" \h \z \u 1	Necessidade da Contratação	 PAGEREF _Toc227069130 \h 2
+1.1.	Atual Cenário	 PAGEREF _Toc227069131 \h 2
+1.2.	Problema a ser Resolvido	 PAGEREF _Toc227069132 \h 10
+2	Previsão da Contratação no Plano de Contratações Anual	 PAGEREF _Toc227069133 \h 11
+3	Requisitos da Contratação	 PAGEREF _Toc227069134 \h 11
+3.1	Padrões Mínimos de Qualidade	 PAGEREF _Toc227069135 \h 11
+3.2	Critérios de Sustentabilidade	 PAGEREF _Toc227069136 \h 12
+4	Estimativas das Quantidades para a Contratação	 PAGEREF _Toc227069137 \h 12
+5	Levantamento de Mercado, Análise das Alternativas Possíveis e Justificativa Técnica e Econômica da Escolha do tipo da Solução a Contratar	 PAGEREF _Toc227069138 \h 13
+5.1	Contextualização da Demanda	 PAGEREF _Toc227069139 \h 13
+5.2	Alternativas de Solução Identificadas	 PAGEREF _Toc227069140 \h 14
+5.3	Justificativa da Solução Adotada	 PAGEREF _Toc227069141 \h 16
+5.4	Conclusão do Levantamento de Mercado	 PAGEREF _Toc227069142 \h 17
+5.5	Possíveis Regimes de Execução	 PAGEREF _Toc227069143 \h 17
+6	Estimativas do Valor da Contratação	 PAGEREF _Toc227069144 \h 23
+7	Avaliação dos Riscos	 PAGEREF _Toc227069145 \h 24
+8	Descrição da Solução como um Todo	 PAGEREF _Toc227069146 \h 25
+8.1	Com relação as etapas 1 e 2 (Elaboração dos Projetos):	 PAGEREF _Toc227069147 \h 26
+8.2	Com relação a Etapa 3 (Execução da Obra):	 PAGEREF _Toc227069148 \h 27
+9	Justificativa para o Parcelamento ou Não da Contratação	 PAGEREF _Toc227069149 \h 28
+10	Demonstrativo dos Resultados Pretendidos	 PAGEREF _Toc227069150 \h 30
+11	Providências a Serem Adotadas pela Administração Previamente à Celebração do Contrato	 PAGEREF _Toc227069151 \h 31
+12	Contratações Correlatas e/ou Interdependentes	 PAGEREF _Toc227069152 \h 31
+13	Descrição de Possíveis Impactos Ambientais e Respectivas Medidas Mitigadoras	 PAGEREF _Toc227069153 \h 32
+14	Posicionamento Conclusivo sobre a Adequação da Contratação	 PAGEREF _Toc227069154 \h 32
+
+Necessidade da Contratação
+Breve Histórico da Marginal Botafogo
+O Córrego Botafogo possui aproximadamente 11,30 km de extensão, drenando uma bacia de cerca de 29,56 km², e influenciou a implantação e expansão da capital, estruturando parte significativa do desenvolvimento urbano de Goiânia ao longo das décadas. 
+No final da década de 1980 e início dos anos 1990 o córrego foi canalizado para permitir a implantação da Marginal Botafogo, via expressa construída para desafogar o trânsito e estruturar a expansão urbana da capital. As pitas marginais ao córrego botafogo constitui o principal eixo de escoamento e mobilidade no sentido Norte-Sul do município de Goiânia, é uma artéria vital do sistema viário urbano e recebe um expressivo Volume Médio Diário (VMD) de veículos, conectando setores densamente povoados e polos econômicos fundamentais.
+
+
+Mudanças Climáticas
+Nas últimas décadas, especialmente em cidades brasileiras que passaram por intenso processo de urbanização, verticalização e impermeabilização do solo, observou-se uma alteração significativa na dinâmica hidrológica urbana. A substituição de áreas naturais por pavimentos, edificações e vias asfaltadas reduziu drasticamente a capacidade de infiltração da água no solo, aumentando o escoamento superficial e acelerando a concentração das vazões pluviais. 
+Paralelamente, os efeitos das mudanças climáticas têm contribuído para a ocorrência de eventos de precipitação mais intensos e concentrados em curtos intervalos de tempo, elevando a frequência de alagamentos, enxurradas e sobrecarga dos sistemas de drenagem urbana. Estudos técnicos demonstram que a expansão urbana desordenada e a impermeabilização podem praticamente dobrar as vazões de escoamento superficial em determinadas bacias urbanas, tornando os sistemas de drenagem originalmente dimensionados insuficientes para os padrões atuais de precipitação. 
+A imagem abaixo representa, de forma conceitual e ilustrativa, a evolução típica do regime hidrológico urbano nas últimas décadas, demonstrando que os volumes de chuva têm se concentrado em períodos menores de duração, resultando em maiores intensidades pluviométricas instantâneas e picos de vazão mais elevados:
+
+Figura  SEQ Figura \* ARABIC 1 – ilustração da evolução do regime hidrológico
+
+De forma simplificada, o comportamento hidrológico pode ser entendido da seguinte maneira:
+Há 30 anos: chuvas mais distribuídas ao longo do tempo, maior infiltração no solo e menores picos de vazão; 
+Atualmente: chuvas mais intensas e concentradas, associadas à elevada impermeabilização urbana, gerando resposta hidrológica rápida e grandes volumes escoando simultaneamente para as redes de drenagem; 
+Consequência direta: aumento expressivo da ocorrência de alagamentos, erosões urbanas, assoreamento e insuficiência hidráulica dos sistemas existentes. 
+
+Atual Cenário da Bacia do Córrego Botafogo
+Abacia do Córrego Botafogo, localizada na região sul da cidade, é um exemplo da apresentada no tópico anterior. O grande adensamento da cidade de Goiânia ocorrido desde a década de 90 até os dias atuais, representou um aumento significativo no pico de vazão que chega ao canal, tornando-o insuficiente para comportar tal volume, principalmente em dias de chuvas intensas.
+As ocorrências de alagamento no Canal da Marginal Botafogo vem sendo notícia recorrente no município. As constantes inundações provocam deslizamentos nos aterros e gabiões que dão suporte a estrutura do canal e das pistas marginais. Tanto os alagamentos como a instabilidade da estrutura do canal representam riscos à integridade física dos usuários, bem como também causam prejuízos materiais e comprometem a mobilidade da cidade. 
+A instrução também registra evidências recentes, preferencialmente dos anos de 2024, 2025 e 2026, por meio de publicações, registros fotográficos, relatórios técnicos, informes internos, ocorrências de interdição e manifestações da Defesa Civil, demonstrando a atualidade e a persistência dos alagamentos e riscos associados à Marginal Botafogo, especialmente no Complexo Viário Jamel Cecílio.
+Apresentamos abaixo trechos de reportagens que noticiam essas ocorrências nos últimos anos:
+
+
+Figura 2 - https://opopular.com.br/opiniao/editorial/breve-historia-da-marginal-1.3220867
+
+
+Figura 3 - https://www.jornalopcao.com.br/reportagens/o-drama-da-marginal-botafogo-nao-tem-solucao-facil-seria-preciso-ter-um-prefeito-de-verdade-118598/
+
+
+ INCLUDEPICTURE "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1497051:1691632622/image.jpg" \* MERGEFORMATINET 
+Figura 4 - https://opopular.com.br/cidades/canal-transborda-e-marginal-botafogo-fica-alagada-ap%C3%B3s-chuva-forte-em-goi%C3%A2nia-1.1497045
+
+ INCLUDEPICTURE "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://www.jornalopcao.com.br/assets/2018/04/marginal-botadogo-obras-foto-larissa-quixabeira.jpeg" \* MERGEFORMATINET 
+Figura 5 - https://www.jornalopcao.com.br/reportagens/a-solucao-virou-encrenca-seria-121945/
+
+ INCLUDEPICTURE "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "https://opopular.com.br/image/policy:1.1418020:1693612951/image.jpg" \* MERGEFORMATINET 
+Figura 6 - https://opopular.com.br/cidades/marginal-botafogo-e-interditada-apos-trecho-desabar-durante-forte-chuva-desta-quinta-em-goiania-1.1418006
+
+Figura 7 – https://g1.globo.com/go/goias/noticia/2026/02/10/cancelas-que-bloqueiam-areas-de-alagamento-durante-chuva-comecam-a-funcionar-em-goiania.ghtml
+
+Figura 8 -  https://g1.globo.com/go/goias/noticia/2026/01/05/chuva-alaga-br-153-bloqueia-marginal-botafogo-e-atinge-terminal-praca-da-biblia-em-goiania.ghtml
+
+Figura 9 - https://www.jornalopcao.com.br/ultimas-noticias/prefeitura-de-goiania-monitora-corrego-botafogo-e-prepara-obras-para-conter-alagamentos-812802/
+
+Figura 10 - Fonte: https://www.dm.com.br/cotidiano/video-prefeitura-de-goiania-anuncia-investimento-recorde-para-acabar-com-alagamentos-na-marginal-botafogo/
+
+
+Figura 11 -  https://tribunadoplanalto.com.br/marginal-botafogo-e-fechada-por-risco-de-alagamento/
+ Ocorrências de Alagamento no Complexo Viário Jamel Cecílio
+Dentre os pontos de alagamento que ocorrem ao longo da Marginal Botafogo está o Complexo Viário da Jamel Cecílio, que conecta grandes importantes avenidas: Av. Jamel Cecílio, Marginal Botafogo e Av. Leopoldo de Bulhões sendo esse ponto um dos mais emblemáticos e de maior impacto na vida dos cidadãos goianienses:
+
+Figura 12 - Imagem Google Earth
+Especificamente nesse ponto da marginal botafogo, as ocorrências de alagamento decorrem de dois principais fatores: primeiramente nas áreas de contribuição que desaguam nesse ponto não possuem rede de microdrenagem suficientes como bocas de lobo e tubulações, ou dispositivos de macrodrenagem como bacias de retenção; o segundo agravante é que as pistas marginais nesse complexo estão em um nível mais baixo do que o canal:
+
+Figura 13 - Imagem demonstrando diferença de nível paredes do canal e pistas marginais
+A combinação desses dois fatores (grande volume de contribuição e o nível das pistas marginais) causam recorrentes inundações nesse local em dias de chuvas intensas o que o torna o ponto mais crítico de todo o canal, conforme reportagens que apresentamos abaixo:
+ 
+Figura 14 - https://www.instagram.com/p/DBqoMDlPj1w/?img_index=3
+
+
+
+Figura 15 - VÍDEO: Mulher tenta salvar carro ilhado em alagamento após chuva em Goiânia | G1
+
+ 
+Figura 16 - Alagamento em trechos de obras recentes da Marginal Botafogo traz preocupação | O Popular
+
+Figura 17 - https://www.cbngoiania.com.br/tarde-cbn/trechos-da-marginal-botafogo-e-da-avenida-87-ser-o-interditados-em-periodos-de-chuva-em-goiania-1.3318465
+
+Figura 18 - https://globoplay.globo.com/v/11234117/
+
+Tais ocorrências levaram a atual gestão promover, nos pontos de alagamento identificados e monitorados no município, ações emergenciais e paliativas com instalações de totens e cancelas automáticas dotados de sistema integrado de câmeras, sensores e tecnologia de inteligência artificial para acompanhar o fluxo de veículos, detectar riscos de alagamento e orientar motoristas durante o período de chuvas intensas.
+No Complexo Viário da Jamel Cecílio esse sistema já está em funcionamento evitando o acesso aos veículos ao local durante as chuvas mais intensas na região de influência da bacia de contribuição:
+
+Figura 19 - https://www.instagram.com/p/DUgF6ZlgAyF/?img_index=5
+
+
+Figura 20 - https://cbngoiania.com.br/tarde-cbn/primeira-cancela-de-goiania-e-instalada-na-marginal-botafogo-1.3371599
+
+
+
+3173839129999
+
+
+-2628909590700 
+
+ 
+
+Figura 21 - Goiânia instala totens de monitoramento com cancelas automáticas no Complexo Jamel Cecílio
+
+ Registros de Danos Ocorridos e Intervenções Executadas Anteriormente
+E, por fim, apresentamos abaixo registros fotográficos do acervo dessa SEINFRA dos danos ocorridos no canal ao longo dos últimos anos:
+ INCLUDEPICTURE "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "K:\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "K:\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\TimePhoto_20250116_083035.jpg" \* MERGEFORMATINET 
+Figura 6- Colapso da Laje de fundo do Córrego. Fonte: SEINFRA
+
+ INCLUDEPICTURE "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "C:\\Users\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "K:\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET  INCLUDEPICTURE  "K:\\m1526200\\Desktop\\PROJETO MARGINAL\\Marginal\\IMG_20250116_084647.jpg" \* MERGEFORMATINET 
+Figura 7  Colapso do Gabião. Fonte: SEINFRA
+
+Figura 8 Colapso do Gabião. Fonte: SEINFRA
+
+Obras pontuais e emergenciais já foram contratadas no ano de 2017, e executadas com a utilização de recursos oriundos do então Ministério da Integração Nacional Secretaria Nacional de Proteção e Defesa Civil. Além disso, continuamente vem sendo executado pela SEINFRA serviços de reparos paliativos tais como: recomposição de aterro e contenções em pedra nos trechos erodidos e recomposição do pavimento. 
+No entanto, essas ações foram tomadas de forma isolada e atenuantes, não levando em consideração suas causas, mas, tão somente para reparar os danos causados pelos alagamentos.  
+As causas dos constantes alagamentos e a magnitude do problema só foram conhecidas após a elaboração do Plano Diretor de Drenagem Urbana - PDDU, contratado pela SEINFRA em 2023 e elaborado pela Universidade Federal de Goiás avaliando a situação da macrodrenagem da cidade. 
+De forma resumida, após os estudos necessários o PDDU apresentou como produto tanto o diagnóstico da situação quanto seu prognóstico, com as possíveis soluções para resolução desse problema sistêmico, a nível de macro drenagem, microdrenagem e intervenções estruturais no canal. 
+Problema a ser Resolvido
+Como apresentado o crescimento urbano acelerado de Goiânia trouxe consigo problemas típicos das grandes metrópoles, como enchentes, ocupações irregulares e o aumento das áreas impermeabilizadas. A urbanização reduz a permeabilidade do solo, reduzindo a infiltração e o armazenamento natural da água, enquanto a retificação dos canais e aumento das velocidades de escoamento tende a amplificar os picos de vazões para jusante. 
+Visando identificar os problemas de enchentes e alagamentos para implantação soluções eficientes e definitivas o município de Goiânia promoveu no ano de 2023 a contratação do Plano Diretor e Drenagem Urbana – PDDU, no qual a Universidade Federal de Goiás, após os devidos estudos   diagnósticos e prognósticos, apresenta como sugestão para a bacia do Córrego Botafogo a construção de reservatórios estratégicos para o controle do escoamento e a redução dos riscos de inundações:
+
+
+Figura 22 - Prognóstico Córrego Botafogo - PDDU
+
+Considerando todo o exposto é de suma importância que sejam realizadas obras de caráter definitivo que mitiguem os casos de alagamentos que causam insegurança à população, sejam pelos episódios de inundações ou por problemas estruturais do canal e pistas marginais decorrentes desses eventos.
+Cabe ressaltar que os registros jornalísticos apresentados integram o conjunto probatório das evidências administrativas e técnicas das providências adotadas pela Administração, incluindo limpeza, desobstrução, manutenção, monitoramento, vistorias, intervenções pontuais, sinalização, interdição e medidas preventivas realizadas ao longo dos anos. Tais elementos demonstram atuação administrativa prévia e a insuficiência das medidas paliativas para eliminar o risco estrutural de novos alagamentos, que só serão mitigados com as ações definitivas.
+
+Do Anteprojeto de Engenharia
+Para viabilizar a presente contratação foi necessário a elaboração de um Anteprojeto que considerou: as orientações e determinações do PDDU; critérios técnicos de execução das obras; a qualidade esperada; definição da bacia de contribuição envolvida; a definição dos materiais a serem empregados e as características topográficas do local, nos termos do Art. 6º da Nova Lei de Licitações 14.133/2021.
+O Anteprojeto de Engenharia foi contratado por meio do Termo de Compromisso contido no evento 7755476 SEI nº 24.28.000001889-0 e encontra-se devidamente validado pela Gerência de Estudos e Projetos dessa SEINFRA. 
+A contratação mencionada refere-se à elaboração do Anteprojeto de Engenharia, instrumento técnico que subsidia a presente contratação emergencial. A Administração utiliza anteprojeto já elaborado e validado para viabilizar a execução emergencial da parcela prioritária, mediante contratação integrada.
+
+ Delimitação das Intervenções Necessárias
+
+
+O anteprojeto elaborado, com base nas premissas definidas pelo PDDU, apontou as seguintes obras para a resolução dos problemas de alagamento, bem como, para recuperação de trechos comprometidos estruturalmente e/ou erodidos no córrego botafogo:
+Solução 
+ | Local
+ | 1
+ | Estrutura 1 Rua Nonato Mota e a Avenida 2ª Radial Vila Redenção Volume aproximado 100.000 m³;
+ | 2
+ | Estrutura 2 Av. A com a Avenida Marginal Botafogo Jardim Goiás Volume aproximado 148.000 m³ e canal em gabião (aproximadamente 180m)
+ | 3
+ | Barragem Parque Areião Setor Pedro Ludovico Volume aproximado de 33.000 m³ 
+ | 4
+ | Intervenções de microdrenagem no Complexo Viário Jamel Cecílio
+ | 5
+ | Canalização do córrego Areião Paralelo a Rua 115 Setor Sul 
+ | 6
+ | Recuperação do Canal nas proximidades da Rua 21 Setor Universitário 
+ | 7
+ | Demolições Bueiros Av. Independência, Av. Leste Oeste e Refazimento do canal nesses trechos
+ | 8
+ | Recuperação de Canal em Gabião - Curva da Goiás Norte 
+ | 
+Figura 23 – Mapa de todas as intervenções propostas Anteprojeto
+
+As intervenções emergenciais propostas contribuem para reduzir os impactos hidráulicos no trecho crítico do Complexo Viário Jamel Cecílio, especialmente pela implantação do reservatório de amortecimento e pela adequação da rede de microdrenagem local. A quantificação técnica da redução hidráulica decorre dos memoriais de cálculo e demais documentos do anteprojeto.
+Estima-se que essas intervenções terão uma eficiência de aproximadamente 50% do volume de descarga nesse local. 
+TR (anos)
+ | Q máxima Entrada
+ | Q máxima descarga
+ | Eficiência
+ | Volume
+ | Borda Livre
+ |  
+ | 
+ | 
+ | 
+ | 
+ | 
+ |  
+ | (m³/s)
+ | (m³/s)
+ | (%)
+ | (1000 m³)
+ | (m)
+ | 25
+ | 38,5
+ | 20
+ | 48%
+ | 55
+ | 2,2
+ | 50
+ | 48,1
+ | 33
+ | 31%
+ | 67,7
+ | 1,4
+ | 100
+ | 59,9
+ | 50,1
+ | 17%
+ | 795
+ | 1
+ | Conforme documento 5281.RB. A4.029-1 (ESTUDOS DE ESTRUTURAS HIDRAULICAS BARRAGEM 1).
+
+
+
+
+Figura 09 - Situação das Intervenções
+
+Em síntese, o anteprojeto representa uma abordagem técnica fundamentada para enfrentar os desafios históricos de drenagem no Ribeirão Botafogo.
+
+Conclusão
+Considerando todo o exposto é de suma importância que sejam realizadas as obras de caráter definitivo que diminuam os casos de alagamento, evitem novos desmoronamento das estruturas do canal e pistas marginais de forma a assegurar a integridade física e material da população. As obras visam garantir segurança aos usuários da Marginal Botafogo, que é sem dúvida, uma das vias mais importantes para a mobilidade urbana da cidade. 
+O Anteprojeto de Engenharia, previamente contratado e desenvolvido, reúne os elementos necessários à definição das intervenções, localização, dimensionamento, metodologia executiva, parâmetros de desempenho e estimativa de custos, servindo de base para a execução emergencial da parcela prioritária.
+
+
+Previsão da Contratação no Plano de Contratações Anual 
+A contratação da obra encontra guarida nos instrumentos de planejamento da Administração Pública Municipal (PPA, LDO e LOA).
+
+Requisitos da Contratação
+A contratação deverá assegurar a elaboração dos projetos básico e executivo, bem como a execução integral das obras de engenharia, com atendimento aos parâmetros de desempenho, qualidade, segurança, durabilidade, funcionalidade e sustentabilidade estabelecidos no anteprojeto, nas diretrizes técnicas da Administração e na legislação aplicável.
+A futura contratada deverá dispor de capacidade técnica, operacional, gerencial e econômico-financeira compatível com a complexidade e o vulto do objeto, incluindo equipe multidisciplinar habilitada para elaboração de estudos, projetos, compatibilizações, especificações, orçamentos, planejamento executivo, execução da obra, testes, comissionamento e entrega final.
+A execução dos serviços deverá observar rigorosamente a legislação vigente, em especial a Lei nº 14.133/2021, as normas técnicas da ABNT aplicáveis a cada disciplina de projeto e obra, as especificações e manuais técnicos do DNIT, as diretrizes da SEINFRA e demais órgãos competentes, as normas ambientais incidentes, bem como as Normas Regulamentadoras de segurança e saúde no trabalho.
+A contratação deverá contemplar, ainda, a elaboração de todos os estudos, levantamentos, sondagens, investigações, verificações de campo, ensaios, memórias de cálculo, peças gráficas, especificações técnicas e documentos complementares necessários à perfeita definição do objeto e à sua adequada execução, sem prejuízo de outros elementos exigidos pela Administração durante a fase de desenvolvimento dos projetos.
+A contratada será responsável por compatibilizar todas as disciplinas envolvidas, prevenindo interferências, inconsistências, omissões e conflitos entre os projetos, bem como por adotar soluções construtivas que assegurem o desempenho esperado para a obra, observando os parâmetros estabelecidos no anteprojeto e as condicionantes técnicas e ambientais eventualmente impostas pelos órgãos competentes.
+
+Padrões Mínimos de Qualidade
+Os serviços contratados deverão atender, no mínimo, aos seguintes padrões de qualidade:
+a) elaboração dos projetos básico e executivo com nível de detalhamento suficiente para permitir a completa compreensão da solução técnica, a quantificação dos serviços, a definição dos materiais, dos métodos executivos e dos critérios de medição e pagamento;
+b) compatibilização integral entre os projetos de todas as disciplinas, inclusive quanto às interferências existentes e à compatibilidade geométrica, estrutural, hidráulica, geotécnica, viária e ambiental;
+c) apresentação de memórias de cálculo, justificativas técnicas, relatórios de campo, registros de sondagens, estudos topográficos, estudos hidrológicos e hidráulicos, quando aplicáveis, e demais documentos que fundamentem as soluções adotadas;
+d) utilização de materiais, equipamentos e insumos novos, de origem regular, compatíveis com as especificações técnicas do objeto, com comprovação de desempenho, certificação e conformidade quando exigidos;
+e) execução dos serviços com observância dos padrões de segurança estrutural, funcional, operacional e de durabilidade estabelecidos no anteprojeto e nas normas técnicas pertinentes;
+f) adoção de controle tecnológico durante toda a execução da obra, com realização dos ensaios, inspeções e verificações necessários à comprovação da conformidade dos materiais e serviços executados;
+g) apresentação, ao final da execução, de documentação completa de “as built”, relatórios de testes, laudos, certificados, manuais, registros de recebimento, documentos de comissionamento e demais elementos necessários ao recebimento provisório e definitivo da obra;
+h) observância dos critérios de desempenho estabelecidos pela Administração, especialmente quanto à funcionalidade da drenagem, à estabilidade das estruturas, à segurança dos usuários, à durabilidade dos componentes e à redução dos riscos de alagamento, erosão e colapso estrutural.
+A contratada deverá adotar metodologia executiva compatível com a complexidade da obra, com planejamento compatibilizado ao cronograma físico financeiro aprovado, de modo a assegurar produtividade, qualidade e redução de retrabalhos.
+Todos os documentos técnicos produzidos deverão ser apresentados em meio digital, editável e assinado eletronicamente pelos responsáveis técnicos competentes, acompanhados das respectivas Anotações de Responsabilidade Técnica – ARTs ou documentos equivalentes.
+
+Critérios de Sustentabilidade
+A presente contratação deverá observar, em todas as suas fases — concepção, elaboração dos projetos, execução e entrega da obra — critérios de sustentabilidade ambiental, social e econômica, em conformidade com a Lei nº 14.133/2021 e com as diretrizes do Guia Nacional de Contratações Sustentáveis.
+		Os critérios de sustentabilidade estabelecidos neste Termo de Referência possuem caráter obrigatório, devendo ser integralmente considerados pela CONTRATADA na elaboração do Projeto Básico, do Projeto Executivo e na execução da obra.
+A adoção de soluções técnicas deverá priorizar alternativas que promovam:
+A redução dos impactos ambientais;
+O uso racional de recursos naturais;
+A durabilidade e a eficiência das soluções de engenharia;
+A mitigação de riscos socioambientais.
+A CONTRATADA deverá adotar soluções técnicas que promovam o uso eficiente de água e energia, incluindo, quando tecnicamente viável:
+Controle de perdas e desperdícios durante a execução;
+Utilização de equipamentos e processos construtivos mais eficientes.
+Deverá ser priorizada a utilização de materiais que atendam, sempre que possível, aos seguintes critérios:
+Origem regular e comprovada;
+Menor impacto ambiental ao longo do ciclo de vida;
+Possibilidade de reutilização ou reciclagem;
+Eficiência no uso e durabilidade.
+A utilização de madeira deverá observar a comprovação de origem legal, mediante apresentação de documentação pertinente.
+A CONTRATADA deverá elaborar e implementar Plano de Gerenciamento de Resíduos da Construção Civil (PGRCC), em conformidade com a legislação vigente. Deverão ser observadas, no mínimo, as seguintes diretrizes:
+Segregação dos resíduos na origem;
+Priorização da reutilização e reciclagem;
+Destinação final ambientalmente adequada;
+Manutenção de registros e comprovantes de destinação.
+A execução da obra deverá contemplar medidas de mitigação de impactos ambientais, incluindo:
+Controle de poeira, ruídos e vibrações;
+Prevenção de assoreamento e contaminação de corpos hídricos;
+Proteção de áreas adjacentes e de vegetação existente;
+Recuperação de áreas degradadas em decorrência das intervenções.
+A CONTRATADA deverá cumprir integralmente as condicionantes estabelecidas no licenciamento ambiental aplicável.
+A elaboração do Projeto Básico e do Projeto Executivo deverá incorporar, obrigatoriamente, critérios de sustentabilidade, devendo a CONTRATADA:
+Avaliar alternativas técnicas sob a ótica ambiental, econômica e de durabilidade;
+Justificar tecnicamente as soluções adotadas, considerando a minimização de impactos ambientais;
+Considerar o desempenho da solução ao longo do ciclo de vida da obra;
+Compatibilizar as soluções com as diretrizes de drenagem urbana e controle de cheias aplicáveis.
+As soluções de engenharia propostas não poderão implicar aumento injustificado de impactos ambientais quando existirem alternativas tecnicamente viáveis e mais sustentáveis.
+A CONTRATADA deverá observar integralmente a legislação trabalhista, previdenciária e de segurança do trabalho.
+É vedada a utilização de trabalho infantil ou em condições análogas às de escravo.
+Deverão ser adotadas medidas de saúde e segurança do trabalho compatíveis com os riscos inerentes às atividades executadas.
+Sempre que possível, deverá ser priorizada a utilização de mão de obra local, observadas as condições de qualificação técnica necessárias.
+Os projetos deverão ser elaborados contemplando, preferencialmente e quando possível, Soluções Baseadas na Natureza (SbN). As SbN deverão ser incorporadas ao empreendimento de forma integrada às soluções convencionais de engenharia, podendo ser implantadas tanto no perímetro da obra quanto em seu entorno, desde que contribuam para o desempenho do sistema e sejam compatíveis com as diretrizes do Anteprojeto. As soluções deverão visar à ampliação da infiltração das águas pluviais, à retenção e ao amortecimento de picos de cheias, à redução do escoamento superficial, ao controle de processos erosivos, à melhoria da qualidade ambiental e ao aumento da resiliência da infraestrutura frente aos eventos hidrológicos extremos.
+Como exemplo de SbNs para microdrenagem poderão ser utilizados: jardins de chuva, biovaletas e escadas drenagem verdes; implantação de corredores verdes integrando maciços florestais fragmentados (praças, parques e áreas verdes) e em avenidas com grande fluxo de veículos; e implantação de lixeiras e PEV (ponto de entrega voluntária de resíduos recicláveis). 
+
+
+Estimativas das Quantidades para a Contratação 
+As quantidades a serem contratadas foram obtidas por meio do anteprojeto de engenharia, onde consta a proposta da concepção da obra, serviços e quantitativos que nortearam a elaboração da estimativa de custos da contratação.
+Os quantitativos de serviços estão apresentados Planilha Orçamentária, Critério de Pagamento e Cronograma Físico Financeiro.
+
+Levantamento de Mercado, Análise das Alternativas Possíveis e Justificativa Técnica e Econômica da Escolha do tipo da Solução a Contratar 
+O levantamento de mercado tem por objetivo identificar as soluções técnicas disponíveis para atendimento da demanda de controle de cheias urbanas, bem como avaliar, sob os aspectos técnico, econômico e operacional, a alternativa mais adequada para a Administração Pública, em consonância com o disposto na Lei nº 14.133/2021.
+
+ Contextualização da Demanda
+Partindo das premissas de diagnóstico e de prognósticos apresentados pelo Plano Diretor de Drenagem Urbana – PDDU, o anteprojeto de engenharia, a partir dos resultados obtidos por meio dos estudos hidrológicos e hidráulicos realizou um estudo de alternativas visando a proposição de medidas para o manejo das águas pluviais na bacia do córrego botafogo. 
+Os conjuntos de medidas estruturais buscaram atender múltiplos objetivos de forma a resultar em soluções social e ambientalmente justas, além de econômicas para a Municipalidade, e que possam atender plenamente seus objetivos.
+Os estudos realizados para a proposição das alternativas, bem como para a definição da solução tecnicamente mais adequada e financeiramente viável estão apresentadas no documento anexo Diagnóstico de Situação Atual e Estudos de Alternativas 5281.RB. A4.044-0. 
+De forma resumida, após os estudos hidrológicos necessários buscando atingir um nível de proteção para os eventos com tempo de recorrência de 2, 5, 10, 25 e 50 anos com as seguintes condições de contorno: Impacto zero a jusante; Atendimento às vazões de restrição impostas nas seções críticas; As alternativas foram avaliadas com relação às chuvas críticas definidas nos estudos hidrológicos; foram propostas duas possíveis soluções: 
+ALTERNATIVA 1: Essa alternativa contempla o aumento de capacidade do canal para atendimento dos déficits identificados no diagnóstico. A principal intervenção estrutural proposta para o trecho entre a Avenida Jamel Cecílio e a Avenida Leste-Oeste consiste na ampliação da largura do canal, dos atuais 7-8 metros para 12 metros, juntamente com a execução de revestimento em concreto de baixa rugosidade. 
+ALTERNATIVA 2: Essa alternativa prevê a implantação de reservatórios no Córrego do Botafogo (Barragem 1 – 103.791,50 m³ e Estrutura 2 – 148.000 m³) e a remoção de galerias existentes, da Av. Independência e Av. Leste-Oeste (Estrutura 3 – nova seção de canal retangular (7,90mx5,00m, com 60 metros de extensão), na Av. Independência e na Av. Leste-Oeste (alterada para 8,00mx5,00m, com 79 metros de extensão), e a utilização do lago do Parque Areião para amortecimento de cheias (20.000 m³). A alternativa promove redução das vazões de pico ao longo da bacia. mantendo as estruturas implantadas, contemplando faseamento de intervenções, de forma a se evitar o aumento de seções do canal principal já existente e adequar a capacidade existente onde possível. A alternativa promove redução das vazões de pico ao longo da bacia. 
+No referido documento consta todas as simulações e avaliações de custo, bem como as vantagens e desvantagens da utilização de cada uma das alternativas, cuja conclusão apresentamos abaixo:
+O Córrego Botafogo escoa em seção canalizada aberta ou fechada na maior parte de sua extensão. O curso d’água passa por vias importantes na região, como as Avenidas 2ª e 3ª Radial, Leste-Oeste, Independência e Alameda Botafogo. 
+A Bacia tem, apesar de apresentar urbanização em toda sua extensão, alguma porção de áreas livres remanescentes. A porção mais a montante é dotada de urbanização mais adensada, especialmente junto com o setor Pedro Ludovico, Jardim Zoológico e Áreas Verdes. Uma vez que os locais já são afetados por eventos de inundação, o controle da ocupação no território é fundamental no controle das vazões. Dentre os principais pontos de inundação registrados na bacia estão as Avenidas 2ª e 3ª Radial, Independência e Leste-Oeste. 
+O presente documento apresentou o estudo de duas alternativas sendo uma privilegiando o reforço de capacidade por meio da ampliação do canal do Ribeirão Botafogo denominada Alternativa 1, e outra considerando a implantação de reservatórios conforme preconizado no Plano Diretor (PDDU-GYN), denominada Alternativa 2. 
+A Alternativa 2 apresenta, além de melhor custo, menores interferências e consegue adequar o sistema de drenagem da bacia sem a transferência de impactos para jusante, sendo portanto, a escolhida para detalhamento.
+
+Conclusão do Levantamento de Mercado
+Com base no levantamento realizado, conclui-se que a solução de bacias de amortecimento interligadas é a que melhor atende ao interesse público, sendo tecnicamente adequada, economicamente viável e alinhada tanto às restrições urbanísticas quanto às diretrizes de planejamento da drenagem urbana do município de Goiânia-GO.
+
+Possíveis Regimes de Execução
+A Lei nº 14.133, de 1º de abril de 2021, em seu Art. 46, instituiu os regimes de execução para obras e serviços de engenharia a serem adotados:
+“Art. 46. Na execução indireta de obras e serviços de engenharia, são admitidos os seguintes regimes:
+I - empreitada por preço unitário;
+II - empreitada por preço global;
+III - empreitada integral;
+IV - contratação por tarefa;
+V - contratação integrada;
+VI - contratação semi-integrada;
+VII - fornecimento e prestação de serviço associado.”
+
+Considerando que a Nova Lei de Licitações 14133/2021 estabelece em seu Artigo 46 § 1º “É vedada a realização de obras e serviços de engenharia sem projeto executivo...”, e ainda, considerando que atualmente essa SEINFRA não possui quadro técnico de pessoal capacitado e em quantitativo suficiente para a elaboração de projeto dessa natureza a única solução é sua terceirização. 
+Nesse contexto, para a contratação do objeto, qual seja Elaboração dos Projetos Básicos e Executivos e Execução das Obras, temos os seguintes cenários dispostos em duas principais soluções:
+Solução A
+ | Descrição da Etapa
+ | Tempo
+ | Licitação para elaboração do Projeto Básico 
+ | 6 meses
+ | Elaboração dos projetos, análise, correções e aprovações
+ | 6 meses
+ | Licitação para contratação das Obras
+ | 6 meses
+ | Tempo estimado para início das obras para a Solução A
+ | 18 meses
+ | 
+Solução B
+ | Descrição da Etapa
+ | Tempo
+ | Licitação para contratação integrada da elaboração do Projeto Básico e da execução da obra
+ | 6 meses
+ | Elaboração dos projetos, análise, correções e aprovações
+ | 3 meses
+ | Tempo estimado para início das obras para a Solução B
+ | 9 meses
+ | 
+Verifica-se que na opção A em que há previsão de dois procedimentos de contratação, um para Projeto e outro para a Obra é necessários pelo menos 18 meses para viabilização do início das obras. Já na Opção B, com a realização de apenas um procedimento de contratação esse tempo é reduzido a apenas 09 meses, considerando que os projetos podem ser produzidos e aprovados parcialmente, viabilizando o início de etapas das obras. 
+O prazo previsto para elaboração de projetos na contratação integrada corresponde ao desenvolvimento dos projetos básico e executivo pela contratada, a partir do Anteprojeto já validado pela SEINFRA. Não se trata de iniciar nova concepção técnica, mas de detalhar, compatibilizar e preparar a execução das frentes de obra com responsabilidade técnica da contratada e fiscalização da Administração.
+Na contratação integrada a empresa assume responsabilidade integral pelos riscos do projeto, reduzindo a necessidade de alterações e trabalhos adicionais durante a execução da obra, só sendo permitido quanto houver evento extraordinário (força maior), houver decisão superveniente da Administração e o risco estiver alocado ao poder público na matriz de riscos. 
+Para tanto, encontramos amparo na Lei 14.133/2021 na possibilidade de realizar em uma mesma contratação “elaboração de projetos e execução de obra”, por meio do regime “contratação integrada” 
+Ou seja, lançando mão da utilização da “Contratação Integrada”, onde licita-se para uma mesma empresa tanto a elaboração dos projetos quanto a execução das obras, há notoriamente o ganho do tempo, sem incorrer em dano algum para o erário.
+A contratação integrada, a princípio, também pode oferecer vantagens, como a possível minimização de aditivos contratuais, uma vez que a empresa assume responsabilidade integral pelos riscos do projeto, reduzindo a necessidade de alterações e trabalhos adicionais durante a execução da obra, só sendo permitido quanto houver evento extraordinário (força maior), houver decisão superveniente da Administração e o risco estiver alocado ao poder público na matriz de riscos. 
+Com relação ao quesito economicidade, pode ser inferido que a desagregação das licitações sendo uma para a elaboração de projetos, e outra para a execução das obras, como é o caso da solução “A” não traz economia ao poder público municipal, uma vez que, além de serem necessários prazos maiores para a realização de dois certames, e, consequentemente para a entrega das obras, seria aumentado também o dispêndio da administração pública com equipes técnicas para elaboração de Termo de Referência, Pareceres Jurídicos, Editais, Contratos e de Fiscalização de Contrato, custos estes que certamente são reduzidos por meio da Contratação Integrada apresentada na solução “B”. 
+De fato, na Contratação Integrada todas essas peças técnicas e pareceres já serão produzidos simultaneamente para a contratação dos dois produtos “Projeto” e “Execução da Obra”, além dos projetos básico e executivo ser desenvolvido em tempo mais célere, considerando que é de interesse do contratado o início da obra no menor prazo possível. 
+Merece registro que o mercado atual da construção civil e de obras de infraestrutura é composto por empresas que possuem capacidade técnica e operacional tanto para a elaboração dos projetos quanto para a execução das obras, uma vez que, os projetos e obras seguem soluções técnicas já padronizadas em norma, não exigindo, em sua maioria, o emprego de soluções outras mais complexas ou que não sejam usuais a esse tipo de obra, espera-se, portanto, a participação de grande quantidade de empresas do mercado local, até mesmo pela possibilidade da participação dessas empresas em consórcios limitados, unindo expertise e capacidade financeira, sem, contudo, pulverizar a responsabilidade perante o contratante, alcançando uma competitividade atrativa e resultados satisfatórios quanto ao produto contratado.
+Cabe ainda lembrar que quando os projetos e a execução da obra são realizados por um mesmo fornecedor, pelo fato de que este será a responsável tanto por garantir o prazo de entrega da obra quanto pela qualidade dos serviços executados, será dificultoso a empresa alegar, por exemplo, que a causa de eventuais patologias, atrasos ou omissões de projeto na obra sejam consequência de um projeto básico ou executivo deficiente, uma vez que os mesmos – o projeto básico e o projeto executivo, serão de sua responsabilidade. 
+Complementarmente temos a informar que não é atividade fim dessa SEINFRA a execução de obras, principalmente de grande porte e vulto financeiro tal qual o objeto da presente contratação. A atividade fim da SEINFRA é a execução dos serviços de manutenção da cidade tais como: tapa buraco, recuperação de erosão, execução de boca de lobo, limpeza de rede de drenagem, etc., o que justifica a adoção de regime indireto de execução das obras por meio de licitação. 
+Contudo, para viabilizar a contratação integrada foi necessário a elaboração de um anteprojeto de forma a nortear os parâmetros da contratação, considerando-se os critérios técnicos de execução da obra, a qualidade esperada, a definição do traçado geométrico, a definição da bacia de contribuição envolvida, a definição dos materiais a serem empregados assim como as características topográficas do local, nos termos do Art. 6º da Nova Lei de Licitações 14.133/2021.
+O anteprojeto de engenharia foi contratado por meio do Termo de Compromisso contido no evento 7755476 SEI nº 24.28.000001889-0 e encontra-se devidamente validado pela Gerência de Estudos e Projetos dessa SEINFRA. 
+Portanto, para que os resultados sejam alcançados no menor tempo possível e com o menor custo, considerando a existência de um Anteprojeto e em consonância com a nova Lei Federal nº 14.133/2021, a solução mais vantajosa é a realização de procedimento licitatório com o regime de execução “Contratação Integrada”, regime esse em que o contratado é responsável por elaborar e desenvolver os projetos básico, executivo, e executar obras e serviços de engenharia.
+Para reforçar a escolha de adoção do regime de execução Contratação Integrada, apresentamos abaixo quadro comparativo considerando as vantagens e desvantagens de cada regime em particular: 
+REGIMES DE EXECUÇÃO PARA OBRAS E SERVIÇOS DE ENGENHARIA - ART. 46
+ | Regime
+ | Definição
+ | Vantagens
+ | Desvantagens
+ | Empreitada                                                                                                                                                                                                                                                                 por preço                                                                                                                                                                                                                                                                 unitário 
+ | A contratação é feita de modo que nenhum item da planilha tenha um valor maior que o preço unitário referencial;Menor detalhamento na definição dos quantitativos, sem que essa imprecisão implique em deficiência do Projeto Básico.
+Pode ser licitada com Projeto Básico ou Projeto Executivo
+ | Pagamento apenas pelos serviços efetivamente executados;Menor risco para o construtor, diminuindo os custos do empreendimento;Obra licitada com projeto com baixo grau de detalhamento.Fonte: Acórdão TCU nº 1.977/2013 – Plenário
+ | 
+Exige rigor nas medições dos serviços, gerando um maior custo da Administração para acompanhamento da obra;Favorecimento ao jogo de planilha;Possibilidade de necessidade de frequentes aditivos para inclusão de serviços ou alteração de quantitativos, tornando incerto o preço final do contrato;Não incentiva o cumprimento de prazos, pois o  contratado recebe por tudo que fez, mesmo em atraso. Fonte: Acórdão TCU nº 1.977/2013 – Plenário
+
+ | Empreitada por preço global
+ | 
+A contratação é feita de modo que o valor global da obra seja menor que o preço global de referência, não importando os valores unitários;Quantitativos dos serviços a serem executados definidos com alto grau de precisão;Remuneração por etapas definidas em cronograma físico-financeiro.
+Pode ser licitada com Projeto Básico ou Projeto Executivo
+
+ | Simplicidade nas medições (etapa concluída), gerando menor custo da Administração no acompanhamento da obra;Incentivo ao cumprimento de prazo devido ao pagamento ocorrer por etapas;Valor final da obra fixo (dificilmenteocorrerá aditivos).Fonte: Acórdão TCU nº 1.977/2013  Plenário
+ | Maior risco para o construtor, elevando os custos do empreendimento;Obra licitada com projeto com elevado grau de detalhamento.Fonte: Acórdão TCU nº 1.977/2013 – Plenário
+ | Empreitada integral
+ | É a modalidade de licitação onde se contrata um empreendimento em sua integralidade, compreendendo todas as etapas das obras, serviços e instalações necessárias.
+ | Considerado na condução de projetos de vulto e complexos, em que a perfeita integração entre obras, equipamentos e instalações se mostre essencial para o pleno funcionamento do empreendimento, a exemplo de obras em hidrelétricas.Fonte: TCU - Recomendações Básicas para a Contratação e Fiscalização de Obras de Edificações Públicas (4ª Edição).
+ | Não se aplica ao empreendimento em questão, já que não são indicadas a necessidade de fornecimento de equipamentos a serem utilizados para o funcionamento do empreendimento.
+ | Contratação por tarefa
+ | Contratação de serviços de pequeno porte.
+ | Não se aplica ao empreendimento em questão.
+ | Não se aplica ao empreendimento em questão.
+ | Contratação integrada
+ | Baseado em Anteprojeto elaborado pela Administração, a contratada assumirá a responsabilidade pelas demais etapas, quais sejam: elaboração do Projeto Básico, elaboração do Projeto Executivo e execução da Obra; Indicado para objetos de natureza complexa.
+ | 
+Ampliação da eficiência nas contratações e competividade entre os licitantes; Contratação com anteprojeto; Riscos divididos entre contratado e Administração por meio da elaboração da planilha de riscos, diminuindo os custos do empreendimento; Maior liberdade ao contratado para aplicar metodologias diferenciadas na fase de execução contratual; Simplicidade nas medições (etapa concluída), gerando menor custo da Administração no acompanhamento da obra; Incentivo ao cumprimento de prazo devido ao pagamento ocorrer por etapas; Previsibilidade quanto ao valor final da obra (vedação de alteração de valores contratuais); Ganho de tempo devido a contratação única dos Projetos, Estudos Ambientais e Obra. 
+
+ | Necessidade de adoção de medidas mitigadoras dos riscos envolvidos, de modo a assegurar o atendimento ao interesse público e a adequada execução do empreendimento
+ |  Contratação semi-integrada
+ | Baseado em Projeto Básico elaborado pela Administração, a contratada assumirá a responsabilidade pelas demais etapas, quais sejam: elaboração do Projeto Executivo e execução da Obra; Indicado para objetos de natureza complexa.
+ | 
+Ampliação da eficiência nas contratações e competividade entre os licitantes; Contratação com Projeto Básico; Riscos divididos entre contratado e Administração pormeio da elaboração da planilha de riscos, diminuindo os custos do empreendimento; Liberdade ao contratado para aplicar metodologias diferenciadas na fase de execução contratual, porém com contratado assumindo a responsabilidade integral pelos riscos associados a alteração; Simplicidade nas medições (etapa concluída), gerando menor custo da Administração no acompanhamento da obra; Incentivo ao cumprimento de prazo devido ao pagamento ocorrer por etapas; Previsibilidade quanto ao valor final da obra (vedação de alteração de valores contratuais); Diminuição/anulação da possibilidade de necessidade de revisão de Projeto em fase de obra devido ao exíguo tempo decorrido entre Projeto  Executivo e obra; Ganho de tempo devido a contratação única dos Projetos, Estudos Ambientais e Obra; O contratado, ao assumir integralmente a responsabilidade por riscos associados a alteração do Projeto Básico, ficará inibido em sugerir modificações sem um profundo amparo técnico.
+
+
+ | Necessita de Projeto Básico elaborado. 
+ | 
+Fornecimento e prestação de serviço 
+Associado
+
+
+ | Contratado implanta e opera empreendimento.
+ | Não se aplica ao empreendimento em questão.
+ | Não se aplica ao empreendimento em questão.
+ | 
+Estimativas do Valor da Contratação 
+Critérios da Elaboração da Estimativa de Preços
+Conforme anteriormente mencionado, para viabilização de uma contratação integrada foi necessário a elaboração de um anteprojeto de forma a nortear os parâmetros da contratação, considerando-se os critérios técnicos de execução da obra, a qualidade esperada, a definição do traçado geométrico, a definição da bacia de contribuição envolvida, a definição dos materiais a serem empregados assim como as características topográficas do local, nos termos do Art. 6º da Nova Lei de Licitações 14.133/2021.
+O valor estimado da contratação foi obtido, tendo como base as informações contidas no anteprojeto composto pelos seguintes documentos: (i) “diretrizes básicas para a elaboração de projetos”; e (ii) “diretrizes básicas para a execução das obras”, as especificações dos serviços e a definição dos materiais a serem empregados.
+Os preços dos serviços foram definidos por meio das tabelas de preços oficiais (DNIT, SINAPI, GOINFRA e outras). 
+Essa forma de elaboração de preços encontra-se amparada pela nova Lei de Licitações 14.133/2021, Art. 23: 
+“§ 5º No processo licitatório para contratação de obras e serviços de engenharia sob os regimes de contratação integrada ou semi-integrada, o valor estimado da contratação será calculado nos termos do § 2º deste artigo, acrescido ou não de parcela referente à remuneração do risco, e, sempre que necessário e o anteprojeto o permitir, a estimativa de preço será baseada em orçamento sintético, balizado em sistema de custo definido no inciso I do § 2º deste artigo, devendo a utilização de metodologia expedita ou paramétrica e de avaliação aproximada baseada em outras contratações similares ser reservada às frações do empreendimento não suficientemente detalhadas no anteprojeto.”
+Ante o nível de informações extraídas do Anteprojeto, informamos que não foi necessário a utilização de metodologia expedita ou paramétrica para levantamento de custos. Os quantitativos e serviços utilizados na elaboração da planilha orçamentária, bem como os critérios de pagamento, Cronograma e Eventograma, foram extraídos das peças do Anteprojeto. 
+Ademais, observa-se que para o levantamento de custos adotou-se como premissa a Instrução Normativa nº 01/2022 da Secretaria Municipal de Administração, Instrução Normativa nº 09/2023 do Tribunal de Contas dos Municípios de Goiás. 
+
+Justificativa para Adoção de Orçamento Sigiloso
+O orçamento estimado da contratação terá caráter sigiloso, nos termos do art. 24 da Lei nº 14.133/2021, permanecendo restrito à Administração até o momento processual oportuno, sem prejuízo de sua disponibilização aos órgãos de controle interno e externo, quando requisitado ou legalmente exigido.
+A presente contratação, estruturada sob o regime de Contratação Integrada, possui como premissas: (i) a obrigatória aderência às soluções técnicas definidas no anteprojeto, caracterizando obrigação de meio quanto ao desenvolvimento dos projetos e execução; e (ii) a liberdade do contratado quanto à definição de metodologias executivas, sequenciamento construtivo, planejamento operacional, mobilização de recursos e gestão de interfaces. Tais elementos introduzem variabilidade relevante na formação dos custos e, consequentemente, nas propostas comerciais.
+Nesse contexto, o sigilo do orçamento estimado apresenta as seguintes vantagens técnicas e econômicas:
+Estímulo à competição efetiva e à formulação de propostas mais vantajosas:
+A não divulgação prévia do valor estimado impede que os licitantes utilizem o orçamento da Administração como referência para ancoragem de preços, incentivando a apresentação de propostas baseadas em suas próprias estruturas de custo, eficiência operacional e capacidade técnica, o que tende a resultar em maior dispersão de preços e incremento da competitividade.
+
+Redução do risco de conluio e alinhamento de propostas:
+A ausência de parâmetro público explícito dificulta a coordenação entre licitantes para manutenção de preços artificialmente elevados, contribuindo para a integridade do certame, conforme reiteradamente recomendado pelo Tribunal de Contas da União em análises de governança em contratações públicas.
+
+Adequação à natureza da contratação integrada com obrigação de meio:
+Embora as soluções técnicas estejam previamente definidas no anteprojeto, a liberdade quanto às metodologias executivas e ao planejamento implica diferentes estratégias de execução, com impactos diretos nos custos indiretos, produtividade, prazos e riscos assumidos. O sigilo do orçamento permite capturar essas eficiências individuais, evitando o nivelamento artificial das propostas.
+
+Incentivo à eficiência e inovação operacional:
+Ao não conhecer o limite estimado pela Administração, os licitantes são estimulados a otimizar seus processos construtivos, logística, alocação de equipamentos e mão de obra, buscando ganhos de eficiência que se traduzam em propostas mais competitivas, sem comprometer a aderência ao anteprojeto.
+
+Mitigação do risco de sobrepreço:
+A divulgação do orçamento pode induzir a apresentação de propostas próximas ao valor estimado, reduzindo o potencial de economia para a Administração. O sigilo, por sua vez, amplia a probabilidade de obtenção de propostas com maior desconto em relação ao custo de referência.
+
+Compatibilidade com o modelo de avaliação por técnica e preço (quando aplicável):
+Em contratações de maior complexidade, como obras de macrodrenagem, o julgamento por técnica e preço demanda que a componente econômica reflita efetivamente a eficiência do licitante. O sigilo do orçamento reforça a autenticidade da disputa de preços, sem prejuízo da avaliação técnica.
+Diante do exposto, a adoção do orçamento sigiloso mostra-se medida adequada e alinhada aos princípios da economicidade, competitividade e seleção da proposta mais vantajosa, especialmente em contratações integradas de obras de engenharia com liberdade operacional relevante e múltiplas variáveis de execução, como é o caso das intervenções de macrodrenagem da Bacia do Córrego Botafogo.
+Ressalta-se, por fim, que o valor estimado será devidamente registrado nos autos do processo administrativo, garantindo a rastreabilidade, a transparência diferida e o controle pelos órgãos de fiscalização.
+Avaliação dos Riscos 
+A presente análise de riscos foi elaborada em atendimento ao art. 18, inciso X, da Lei nº 14.133/2021, objetivando identificar os principais eventos que possam comprometer o sucesso da licitação e a adequada execução contratual referente à contratação de empresa especializada para elaboração de Projeto Executivo e Execução das Obras de duplicação viária, implantação de bueiro celular, galerias de águas pluviais e obras complementares na Rua da Divisa, Setor Jaó, no Município de Goiânia/GO.
+
+Mapa de Riscos
+Considerando tratar-se de obra executada em ambiente urbano consolidado, com interferência direta na mobilidade urbana, drenagem pluvial e infraestrutura existente, foram identificados os principais riscos técnicos, operacionais, administrativos e mercadológicos relacionados ao empreendimento apresentados no Mapa de Riscos (Anexo 19). 
+Os riscos foram avaliados qualitativamente segundo sua Probabilidade de ocorrência e seu Impacto sobre os objetivos da contratação, considerando efeitos sobre prazo, custo, qualidade, desempenho e continuidade da execução. A classificação do nível de risco resulta do cruzamento entre Probabilidade e Impacto:
+
+
+A análise realizada demonstra que os riscos identificados são compatíveis com obras urbanas de drenagem e duplicação viária executadas em áreas consolidadas, sendo considerados administráveis mediante adequado planejamento, fiscalização efetiva, compatibilização técnica dos projetos e observância às disposições da Lei nº 14.133/2021.
+Conclui-se, portanto, pela viabilidade técnica da contratação, desde que observadas as medidas preventivas e mitigadoras descritas neste estudo, de forma a assegurar a competitividade da licitação, a boa execução contratual e o atendimento ao interesse público.
+
+
+
+
+
+
+
+Informa-se ainda que para o presente objeto deverá ser seguido a obrigação de meio, com aderência obrigatória às soluções previamente estabelecidas no anteprojeto, não sendo admitida a alteração das concepções técnicas fundamentais. Todavia, permanece ao encargo do contratado a definição das metodologias executivas, sequenciamento construtivo, planejamento operacional, mobilização de recursos e gestão de interfaces, aspectos que influenciam diretamente o desempenho da execução.
+As soluções apresentadas no Anteprojeto servirão como referência para a elaboração do Projeto Básico e Executivo, poderá ser aceita solução de engenharia diferente daquela apresentada no Anteprojeto, desde que se comprove tecnicamente que o desempenho da mesma é igual ou superior ao da solução prevista no Anteprojeto. As possíveis alterações serão submetidas à Gerência de Estudos e Projetos da SEINFRA para avaliação e aprovação. 
+ Essa delimitação das obrigações de meio foi devidamente identificada e apresentada na Matriz de Riscos Anexa. 
+
+Descrição da Solução como um Todo 
+Conforme justificativa se faz necessária a contratação de empresa especializada em obras e serviços de engenharia para execução tanto do reparo estrutural das pistas e canal, bem como a execução de obras de macrodrenagem em sua bacia para mitigação dos recorrentes problemas de alagamento. 
+Apresentamos abaixo as etapas de trabalho dos serviços a serem por meio da presente licitação:
+1ª Etapa: Elaboração do Projeto Básico, que será submetido à aprovação dessa SEINFRA; após a aprovação do básico a empresa poderá iniciar a elaboração do Projeto Executivo; 
+
+2ª Etapa: Elaboração do Projeto Executivo, que será submetido à aprovação dessa SEINFRA; após a aprovação do projeto executivo a empresa promoverá a elaboração de Planilha Orçamentária e Cronograma Físico Financeiro, documentos estes que também deverão ser aprovados pela SEINFRA;
+
+3ª Etapa: Execução das obras, que deverá ocorrer em conformidade com o Projeto Executivo, Planilha Orçamentária, Critérios de Pagamento, Cronograma Físico Financeiro e Eventograma aprovados por essa SEINFRA.
+Todos os estudos, levantamentos, análises, coletas de dados e documentações técnicas necessários para o atendimento do escopo do objeto, elaborado pela Contratada, tanto em relação a obras quanto a projetos, serão de propriedade exclusiva do município, que poderá utilizá-los conforme melhor lhe convier, a qualquer tempo.
+É vedado à Contratada dar conhecimento, transmitir ou ceder a terceiros quaisquer estudos, levantamentos, análises, dados coletados e documentação técnica, preparado ou recebido para a execução dos serviços e/ou obras, salvo com prévia autorização expressa pelo contratante.
+Caberá à Contratada dispor de meios necessários e satisfatórios para perfeita execução do empreendimento, com nível máximo de detalhamento possível de todas as suas etapas. Para tanto, deverão ser respeitados e levados em consideração os parâmetros técnicos indicados no Anteprojeto de Engenharia.
+
+Com relação as etapas 1 e 2 (Elaboração dos Projetos):
+Deverão ser entregues no mínimo os seguintes produtos:
+Projeto de Demolição e Construção (quando houver);
+Estudo Hidrológico;
+Projeto geométrico;
+Projeto de terraplanegem 
+Projeto de drenagem;
+Projeto de pavimentação (considerando a adequação viária nos acessos existentes);
+Cadastro de Interferências;
+Projeto de microdrenagem e macrodrenagem (se for o caso);
+Projeto estrutural de recuperação do Canal; Canal novo; reservatórios; muros; poços de visita; vertedouros;
+Projeto de obras complementares;
+Projeto de desapropriação com memorial descritivo das áreas/benfeitorias a serem desapropriadas (quando for o caso);
+Memorial Descritivo;
+Orçamento detalhado, planilhas de quantitativos e custos, e cronograma, nos termos do Art. 23 da Lei 14133/2021;
+Memória de Cálculo do Orçamento. 
+Todos os projetos e orçamento deverão ser acompanhados de suas respectivas Anotações de Responsabilidade Técnica – ARTs. 
+Todos os projetos deverão ser compatibilizados, evitando-se a necessidade de futura alteração de projetos decorrente dessa falha. 
+Os documentos entregues deverão ser assinados digitalmente e fornecidos em formato editável. 
+A quantidade e detalhamento dos produtos a serem entregues (Peças Técnicas) deverão atender as Orientações Técnicas OT - IBR 001/2006 e OT - IBR 008/2020 do Instituto Brasileiro de Auditorias de Obras Públicas.  
+
+Com relação a Etapa 3 (Execução da Obra):
+Métodos Executivos a Serem Empregados
+Utilização de equipamentos modernos e adequados para cada etapa, visando eficiência produtiva e segurança operacional;
+Adoção de técnicas de controle tecnológico de materiais (ex.: ensaios de compactação, granulometria, teor de umidade, resistência do asfalto), de forma a assegurar qualidade e durabilidade;
+Emprego de práticas de engenharia sustentável, com gestão de resíduos da construção civil e mitigação de impactos ambientais;
+Observância às Normas Técnicas da ABNT e às diretrizes da legislação urbanística, ambiental e de acessibilidade.
+
+Serviços a serem executados de acordo com as Etapas da Construção
+Planejamento e mobilização do canteiro de obras: instalação provisória, organização de equipes, equipamentos e insumos;
+Execução de serviços preliminares e topografia: demarcações, cortes, aterros e preparação do solo;
+Execução de Terraplanagem (escavação, aterro e bota-fora);
+Execução de Concreto, Armação e Gabiões;
+Execução de Alambrado;
+Lastros de Pedra, Areia, Brita, BGS e demais materiais;
+Execução de drenos;
+Escavação, escoramento e reaterro de valas;
+Rede de drenagem tubulações, bocas de lobo, poços de visita, vertedouros, meio fio e sarjetas de concreto;
+Demolições: pavimento asfáltico, concreto armado, gabiões, colchões reno; 
+Execução de Pavimentação Asfáltica, com sub-base e base;
+Execução de Canal em Concreto Armado, Gabiões e Colchão Reno;
+Execução de Muros;
+Execução de Contenções; 
+Ancoragem metálica;
+Execução das obras de reparo/readequação do pavimento existente;
+Testes, ajustes e entrega final: verificação de conformidade, correções pontuais e entrega definitiva da obra para uso público.
+
+Justificativa para o Parcelamento ou Não da Contratação
+Primeiramente, com relação ao primeiro parcelamento aventado, temos a hipótese de parcelamento de certames separados para “projeto” e para “execução da obra”, no entanto, essa solução não representaria economia para o erário, uma vez que custos administrativos para a realização de dois certames e fiscalização de dois contratos distintos seriam aumentados ao se comparar com o custo de se realizar apenas um certame, além de demandar um aumento do tempo de 09 (nove) meses para início das obras, conforme explicado mais detalhadamente no item 5.3 do presente documento. 
+Com o anteprojeto em mãos promovemos avaliação das soluções propostas e concluímos que o parcelamento da obra tecnicamente viável, as obras poderão ser agrupadas da seguinte forma:
+Agrupamento
+ | Lote
+ | Intervenção
+ | Grupo 01
+ | Lote único
+ | Bacia 1 de Amortecimento (Rua Nonato Mota e a Avenida 2ª Radial Vila Redenção Volume 103.000 m³);
+ | 
+ | 
+ | Bacia 2 de Amortecimento (Av. A com a Avenida Marginal Botafogo Jardim Goiás Volume 148.000 m³)
+ | 
+ | 
+ | Barragem Parque Areião (Setor Pedro Ludovico Volume 33.000 m³)
+ | 
+ | 
+ | Demolições Bueiros Av. Independência, Av. Leste Oeste
+ | 
+ | 
+ | Intervenções no Complexo Viário Jamel Cecílio
+ | 
+ | 
+ | Recuperação do Canal e Pistas apenas nos trechos críticos (Setor Leste Universitário (-16.689942, -49.243541), Setor Central -16.674669, -49.249881) e Setor Norte Ferroviário (-16.655715, -49.257106). 
+ | 
+ | 
+ | Estudo Área Paralela a Rua 115 Setor Sul
+ | Grupo 02
+ | Licitação Posterior
+ | Recuperação do Canal e Requalificação da Pavimentação 
+ | 
+A segregação apresentada em Grupo 01 e Grupo 02 se justifica, uma vez que, as obras contidas no Grupo 01 são destinadas à resolução dos problemas inundações como um todo, e são de ordem hidrológica, nesse grupo também foram considerados 03 pontos de recuperação do canal com maiores patologias/comprometimentos; já as obras pertencentes ao Grupo 02 Requalificação de Pistas e Canal se referem a correções preventivas para restaurar a estabilidade dessas estruturas. 
+Ademais é desejável que uma mesma empresa elabore seus projetos executivos de forma única e execute essas obras com as mesmas técnicas executivas com otimização da gestão do conhecimento e logística.
+Quanto à ampliação da competitividade, seja no aspecto técnico (apresentação de atestados para qualificação técnica e profissional) ou no aspecto financeiro (comprovação da capacidade financeira), será permitida a participação de empresas consorciadas, e para tanto justificamos que possibilitar que empresas que isoladamente não teriam condições de disputar este certame por falta de recursos financeiros ou por restrição da comprovação da capacidade técnica, entre outros motivos, possam se associar com outras empresas na mesma condição é ação suficiente para garantir que estas alcancem os requisitos necessários para a disputa da licitação. 
+Conclui-se, portanto, que encontra-se devidamente justificado o parcelamento tecnicamente viável e economicamente vantajoso para o caso em tela, e que o presente processo se atentará para a licitação em lote único:
+Lote
+ | Intervenção
+ | Lote único
+ | Bacia 1 de Amortecimento (Rua Nonato Mota e a Avenida 2ª Radial Vila Redenção Volume 103.000 m³);
+ | 
+ | Bacia 2 de Amortecimento (Av. A com a Avenida Marginal Botafogo Jardim Goiás Volume 148.000 m³)
+ | 
+ | Barragem Parque Areião (Setor Pedro Ludovico Volume 33.000 m³)
+ | 
+ | Demolições Bueiros Av. Independência, Av. Leste Oeste
+ | 
+ | Intervenções no Complexo Viário Jamel Cecílio
+ | 
+ | Recuperação do Canal e Pistas apenas nos trechos críticos (Setor Leste Universitário (-16.689942, -49.243541), Setor Central -16.674669, -49.249881) e Setor Norte Ferroviário (-16.655715, -49.257106). 
+ | 
+ | Estudo Área Paralela a Rua 115 Setor Sul
+ | 
+Demonstrativo dos Resultados Pretendidos 
+A seguir apresentamos os principais resultados esperados com a presente contratação:
+Redução significativa dos picos de vazão no sistema de drenagem existente, por meio do amortecimento proporcionado pelas bacias; 
+Aumento da capacidade de regularização de cheias, compatível com os tempos de retorno definidos em projeto; 
+Diminuição da frequência e intensidade de alagamentos especialmente nos pontos críticos já identificados; 
+Melhoria do desempenho hidráulico do canal existente, mediante sua recuperação estrutural e funcional, garantindo escoamento eficiente; 
+Diminuição dos danos estruturais no canal e pistas causados pelos constantes transbordamentos/alagamentos ao longo do canal;
+Proteção da infraestrutura pública vias, edificações e equipamentos urbanos ao longo do canal; 
+Redução de prejuízos materiais e riscos à população, associados a eventos de inundação, garantindo a segurança dos usuários da Marginal Botafogo; 
+Diminuição de processos erosivos nas áreas a jusante do canal, com o controle dos picos de vazão;
+Redução do carreamento de sólidos e poluentes para corpos hídricos receptores; 
+Melhoria das condições de drenagem urbana sustentável, alinhada às boas práticas ambientais. 
+Adoção de soluções que necessitam de menor dispêndio para manutenção; 
+Aumento da vida útil do sistema de drenagem, reduzindo intervenções corretivas frequentes; 
+Redução de custos futuros com manutenção emergencial e reparos urbanos decorrentes de inundações 
+Minimização de perdas econômicas indiretas, como interrupção de mobilidade e danos a propriedades; 
+Racionalização dos investimentos públicos, com solução estruturante de longo prazo; 
+Aderência às diretrizes do planejamento urbano vigente, especialmente ao Plano Diretor de Drenagem Urbana da bacia do Córrego Botafogo. 
+Providências a Serem Adotadas pela Administração Previamente à Celebração do Contrato 
+A primeira ação previa foi a contratação do Anteprojeto, por meio do Termo de Compromisso contido no evento 7755476 SEI nº 24.28.000001889-0. 
+Ademais essa SEINFRA já iniciou a avaliação dos possíveis impactos ambientais conforme Licença Ambiental Prévia nº 014/2025 emitida pela Agência Municipal do Meio Ambiente. 
+Com relação a desapropriação, informamos que as áreas a serem utilizadas para a implantação da Barragem e Bacias já são Áreas Públicas Municipais, sendo desnecessária, a princípio realização de desapropriações, no entanto, caso na elaboração do projeto executivo seja necessária alguma intervenção em áreas particulares, os processos desapropriatórios, bem como os custos envolvidos, serão realizados pelo município. 
+
+Contratações Correlatas e/ou Interdependentes 
+Esta SEINFRA possui em seu quadro técnicos profissionais com formação em engenharia e arquitetura com atribuições e qualificações suficientes ao acompanhamento, gestão do contrato e fiscalização dos objetos almejados por meio da presente contratação. 
+Estes profissionais serão designados como representantes da Administração perante a execução do contrato, promovendo o acompanhamento e recebimento de cada uma das etapas de execução da obra, na forma preconizada na lei de regência. 
+Para além disso, informamos que não há necessidade de contratações interdependentes à presente licitação, uma vez que, o objeto proposto já integra a solução total do problema, e ainda, que a manutenção das obras de infraestrutura do município é a atividade fim dessa SEINFRA.  
+
+Descrição de Possíveis Impactos Ambientais e Respectivas Medidas Mitigadoras 
+Conforme já informado, essa SEINFRA já iniciou a avaliação dos possíveis impactos ambientais conforme Licença Ambiental Prévia nº 014/2025 emitida pela Agência Municipal do Meio Ambiente.
+De acordo com o Art. 25, §5 da Lei Federal nº 14.133/2021 os custos com: Licença Ambiental de Instalação, Laudos Ambientais, eventual necessidade de Reflorestamento, Estudos de Tráfego da região e Estudos de Impacto de Vizinhança para atendimento de eventuais exigências dos órgãos responsáveis AMMA, SEFIC, SMT e SEPLANH, serão de responsabilidade da contratada e deverão ser realizados por profissionais da área (Biólogo, Engenheiro Florestal ou Engenheiro Agrônomo, Engenheiro Civil e Arquiteto, desde de que sejam devidamente qualificados para tal). 
+	
+Posicionamento Conclusivo sobre a Adequação da Contratação
+Ante todo o exposto resumimos o presente termo nas seguintes afirmações:
+Que o problema são os constantes alagamentos e a perda da segurança estrutural do canal e pistas marginais;
+Que a solução para o problema dos constantes alagamentos apresentado pelo Plano Diretor de Drenagem Urbana é a execução das obras de bacia de reservação;
+Que essa SEINFRA não possui equipe técnica suficiente, bem como meios para realização de ensaios e sondagens necessários para a elaboração dos projetos;
+Que a solução para recuperar a segurança estrutural do canal e pistas marginais são obras de recuperação do canal e pistas marginais;
+Que a atividade fim da SEINFRA é a execução de serviços de manutenção (execução direta);
+Que a atividade meio da SEINFRA é a terceirização de obras (execução indireta);
+Que não é possível mensuração de custos para execução das possibilidades direta x indireta;  
+Que a Licitação Integrada é a forma mais rápida de dar início às obras; 
+Que as soluções adotadas no Anteprojeto são as mais econômicas, duráveis e representam menor custo de manutenção pelo município. 
+Que a contratação em tela tem arrimo na Lei nº 14.133, de 2021;
+Que a contratação atende plenamente ao interesse público; 
+Que está alinhada às melhores práticas de engenharia de drenagem urbana; 
+Que foram observados os princípios da economicidade, eficiência e sustentabilidade.  
+
+Concluímos, portanto, pela VIABILIDADE da presente contratação integrada que visa a Contratação Integrada de empresa para Elaboração dos Projetos, Básico e Executivo, e Execução de Obras de macrodrenagem da Bacia do Córrego Botafogo, para mitigação dos alagamentos, com implantação de reservatórios de amortecimento e detenção de picos de cheias com capacidade total de 246.700,00 m³, e obras complementares, garantindo a seleção da proposta mais vantajosa para o interesse público, assegurando economicidade, isonomia e transparência na aplicação dos recursos públicos e segurança para população.

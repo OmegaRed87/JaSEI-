@@ -1,0 +1,51 @@
+Fonte: 20_Legislação/Instrução Normativa 004-2025 SEFAZ.pdf
+SITUAÇÃO: texto obtido por OCR — pode ter erros de leitura; confira trechos citados no PDF original.
+--- página 1 (OCR) ---
+DOM Eletrônico Edição No 8549, de 02 dejunho de 2025.
+Página 113 de 197 Prefeitura de Goiânia Secretaria Municipal da Fazenda Gabinete do Secretário INSTRUÇÃO NORMATIVA No 4, 02 DE JUNHO DE 2025 Institui normas complementares ao Decreto no 134, de 10 de janeiro de 2025, nos termos da Lei Complementar no 335, de 1o de janeiro de 2021, art. 30 inciso I e art. 31, inciso | e Decreto no 31, de 02 dejaneiro de 2025.
+O SECRETÁRIO MUNICIPAL DA FAZENDA, no uso de suas atribuições legais e prerrogativas previstas nos incisos XI, XIl, XV e XVII do
+art. 39 da Lei Complementar Municipal no 335/2021, bem como no Regimento da Secretaria Municipal da Fazenda, disciplinado pelo Decreto no 1.527, de 24 de março de 2025;
+Considerando a necessidade de aprimoramento do Decreto no 134, de 10 de janeiro de 2025, e alterações que estabelece normas para a programação e execução orçamentária e financeira, além de procedimentos contábeis do Poder Executivo do Município de Goiânia;
+Considerando as normas gerais de Direito Financeiro previstas na Lei no 4.320/64, na Lei Complementar no 271, de 22 de dezembro de 2014, no Decreto no 2.183, de 25 de agosto de 2015, bem como nos Decretos no 31, de 2 de janeiro de 2025 e no 102, de 8 dejaneiro de 2025;
+RESOLVE:
+Art.
+1o Esta Instrução Normativa tem por objetivo complementar os procedimentos relativos ao pagamento na Conta Única e demais contas do Município de Goiânia, nos termos do Decreto no 31, de 2 de janeiro de 2025 e Decreto no 134, de 10 de janeiro de 2025.
+Parágrafo único. É imprescindível que todos os pagamentos sejam realizados estrita e obrigatoriamente em conformidade com a execução orçamentária, compreendendo as fases de empenho, liquidação e ordem de pagamento, inclusive os pagamentos realizados fora do sistema OBN (Ordem Bancária) ou em outras plataformas, em virtude de disposições legais específicas.
+Dos Procedimentos
+Art. 2o Os procedimentos para a emissão das ordens de pagamento ocorrerão semanalmente e observarão as seguintes etapas:
+8 1o — Os órgãos deverão programar os pagamentos, com realização das ordens de pagamento com assinatura eletrônica de seus ordenadores de despesas até às 18h de quarta-feira. Após assinadas, as ordens serão automaticamente encaminhadas ao Prefeitura de Goiânia/ Secretaria Municipal da Casa Civil Assinado Digitalmente: www.goiania.go.gov.br
+--- página 2 (OCR) ---
+DOM Eletrônico Edição No 8549, de 02 dejunho de 2025.
+Página 114 de 197 Tesouro Municipal, que, cumpridas as etapas previstas nos 88 2o e 3o, autorizará o órgão a realizar o pagamento.
+8 2o — A SUPPOT, deverá listar as ordens de pagamento assinadas, conforme o 8 1o, e enviá-las ao representante da Secretaria da Fazenda até às quintas-feiras. Na sexta- feira, após autorização do Chefe do Poder Executivo, o representante da SEFAZ repassará à SUPPOT, que liberará os pagamentos para que as tesourarias as enviem ao banco.
+8 3o — As ordens de pagamento serão submetidas ao Chefe do Poder Executivo, preferencialmente às sextas-feiras. Após deliberação interna, caberá à Secretaria da Fazenda efetuar a liberação, possibilitando que os órgãos executem os respectivos pagamentos.
+Art. 3o Os pedidos dos órgãos relativos a recursos financeiros, inclusive para pagamento de emendas parlamentares, deverão ser encaminhados via e-mail para gerexfi(Dgmail.com, sempre com 2(dois) dias de antecedência.
+Art. 4o As solicitações financeiras, para fins de autorização, deverão ser encaminhadas à Gerência de Fluxo Financeiro (GERFLUX), exclusivamente por meio de processo SEI, devidamente preenchidas, conforme o disposto no $8 1o do art. 18 do Decreto no 134, de 10 de janeiro de 2025, independentemente dos valores envolvidos.
+Art.
+5o As solicitações financeiras referentes a despesas de exercícios anteriores e restos a pagar deverão ser instruídas em processo administrativo SEI, conforme o Decreto no 102, de 8 dejaneiro de 2025, e seu anexo, observando-se:
+|— Anexação da certificação da Controladoria-Geral do Município;
+Il — Inclusão dos documentos constantes no anexo do
+art. 3o do referido Decreto.
+Art. 6o As ordens de pagamento decorrentes de operações de crédito junto ao Banco do Brasil, antes de sua emissão, os processos deverão ser encaminhados à Gerência de Controle da Dívida (GERCDI) para verificação das formalidades da execução orçamentária, visando o efetivo pagamento no rito do artigo 2o.
+Art. 7o Os procedimentos relativos à folha de pagamento, realizados pela Gerência de Fluxo Financeiro (GERFLUX), em observância ao Capítulo IX do Decreto no 134, de 10 de janeiro de 2025, deverão ser conferidos previamente pelos órgãos responsáveis quanto a pagamentos, recolhimentos e retenções.
+Art. 8o Os órgãos e entidades da administração pública municipal direta, indireta e autárquica que possuírem servidores efetivos do Município de Goiânia cedidos sem ônus para a unidade de destino serão responsáveis pela restituição ao município, devendo acompanhar e supervisionar o envio do Documento Único de Arrecadação Municipal - DUAM ao respectivo órgão de origem do servidor.
+Parágrafo único. Para emissão do DUAM, o órgão de origem deverá enviar solicitação via SEI à Gerência de Fluxo Financeiro (GERFLUX), acompanhada do contracheque do servidor e da planilha de cálculo com os dados necessários para emissão, além de monitorar o ressarcimento via DUAM, sob pena de inscrição em dívida ativa na ausência de quitação.
+Art. 9o Todos os pagamentos, inclusive boletos, serão realizados pelo sistema via OBN.
+Parágrafo único. Documentos como DARF, DUAM, DAREe guias do FGTS, que não podem ser pagos via OBN, deverão ser entregues na Gerência de Execução Financeira até dois dias antes do vencimento, sendo vedado o envio por e-mail ou aplicativos de mensagem instantânea, como WhatsApp.
+Prefeitura de Goiânia/ Secretaria Municipal da Casa Civil Assinado Digitalmente: www.goiania.go.gov.br
+--- página 3 (OCR) ---
+DOM Eletrônico Edição No 8549, de 02 dejunho de 2025.
+Página 115 de 197
+Art. 10 Na liquidação da despesa, os órgãos ou entidades da administração pública municipal direta, indireta e autárquica deverão realizar a retenção do Instituto Nacional do Seguro Social — INSS sobre notas fiscais de serviços executados mediante cessão de mão de obra, considerando como competência a data de emissão da nota fiscal.
+Parágrafo único.
+Os órgãos deverão entregar à Gerência de Execução Financeira (GEREXFI) o DARF para quitação no mês subsequente, conforme disposto no
+parágrafo único do art. 9o deste Decreto.
+Art. 11 Na liquidação da despesa, os órgãos ou entidades da administração pública municipal direta, indireta e autárquica deverão realizar a retenção do Imposto sobre a Renda Retido na Fonte — IRRF, sobre pagamentos efetuados a pessoas físicas e jurídicas pelo fornecimento de bens ou prestação de serviços em geral, inclusive obras de construção civil, considerando como competência a data do pagamento da nota fiscal.
+Art. 12 As notas fiscais referidas nos arts. 9o e 10 deverão ser encaminhadas até o 5o dia do mês subsequente, por meio de processo SEI enviado mensalmente à Gerência de Obrigações Acessórias (GEROBR) aos órgãos.
+Art. 13 Em conformidade com o disposto no parágrafo único do art. 20 do Decreto no 134, de 10 de janeiro de 2025, fica o titular da Superintendência de Planejamento, Orçamento e Tesouro autorizado a executar movimentações intra e extraorçamentárias, bem como as assinaturas eletrônicas relativas às suplementações e reduções de créditos orçamentários, e, na sua ausência, o Diretor do Tesouro Municipal.
+Art. 14 Os órgãos deverão observar as normativas dos procedimentos de controle junto à CGM, em especial o Decreto no 2.391, de 03 de julho de 2009 e sucedâneos.
+Art. 15 Fica revogada a Instrução Normativa no 01, de 20 de janeiro de 2025.
+Goiânia, 02 de junho de 2025.
+VALDIVINO JOSÉ DE OLIVEIRA Secretário Municipal da Fazenda: eil E Documento assinado eletronicamente por Valdivino José de Oliveira, mom io 2 Secretário Municipal da Fazenda, em 02/06/2025, às 11:28, eletrônica conforme art. 18, III, "b", da Lei 11.419/2006.
+pad area A autenticidade do documento pode ser conferida no site ED à https://www.goiania.go.gov.br/sei informando o código verificador Es e ras 7038101 e o código CRC D5A43067.
+[Ee seaae Avenida do Cerrado, 999, APMOS, BlocoE - Palácio das Campinas Venerando de Freitas Borges (Paço Municipal) - Bairro Park Lozandes CEP 74884-900 Goiânia-GO Referência: Processo No 25.27.000004019-3 SEI No 7038101v1 Prefeitura de Goiânia/ Secretaria Municipal da Casa Civil Assinado Digitalmente: www.goiania.go.gov.br
