@@ -483,7 +483,7 @@ def gravar_prazo(digitos, texto):
 
 # ---------------------------------------------------------------- 🗂️ etapa interna, responsável, gargalos e reunião
 GESTAO_TRAVA = threading.Lock()
-ARQ_REUNIAO = BASE / "estado" / "_reuniao.json"
+ARQ_REUNIAO = lambda: sei_unidades.estado("_reuniao.json")
 
 
 def _gravar_gestao(r, dados):
@@ -617,13 +617,13 @@ def cmd_gargalos():
 
 def ler_reuniao():
     try:
-        return datetime.fromisoformat(json.loads(ARQ_REUNIAO.read_text(encoding="utf-8"))["ultima"])
+        return datetime.fromisoformat(json.loads(ARQ_REUNIAO().read_text(encoding="utf-8"))["ultima"])
     except Exception:
         return None
 
 
 def gravar_reuniao(quando):
-    _gravar_json_atomico(ARQ_REUNIAO, {"ultima": quando.isoformat(timespec="seconds")})
+    _gravar_json_atomico(ARQ_REUNIAO(), {"ultima": quando.isoformat(timespec="seconds")})
 
 
 def cmd_reuniao():
@@ -1220,14 +1220,26 @@ class Painel:
 
 class Tarefa:
     def __init__(self):
-        self.proc, self.nome, self.inicio, self.progresso = None, "", None, ""
+        self.proc, self.inicio, self.progresso = None, None, ""
+        self._nome = ""
         self.parar = False                      # /parar durante uma tarefa feita em etapas (lotes)
         self.painel = None                      # barra de progresso da tarefa (mensagem editada)
         self.chrome = False                     # a tarefa atual usa o Chrome (coleta, preparar, assinar)?
         self.trava = threading.Lock()
 
+    @property
+    def nome(self):
+        return self._nome
+
+    @nome.setter
+    def nome(self, valor):
+        # com mais de uma caixa, o nome diz de qual ("[GERCON] varredura da caixa"); um só ponto para os ~45 usos
+        if valor and len(sei_unidades.perfis()) > 1 and not valor.startswith("["):
+            valor = f"[{sei_unidades.ativa()}] {valor}"
+        self._nome = valor
+
     def ocupada(self):
-        return self.nome != ""
+        return self._nome != ""
 
     def resumo(self):
         """Texto da tarefa para o /status (o mesmo da barra, sem o título repetido)."""
@@ -1288,8 +1300,13 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
             tarefa.chrome = False
 
-    tarefa.nome, tarefa.inicio, tarefa.painel = nome, time.time(), painel
-    tarefa.chrome = True                       # sei_caixa / sei_preparar usam o Chrome
+    with tarefa.trava:                          # "se livre, ocupa" atômico: dois toques simultâneos não passam juntos
+        if tarefa.ocupada():
+            aviso = f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar."
+            painel.concluir(aviso, "⏳") if painel else enviar(aviso)
+            return
+        tarefa.nome, tarefa.inicio, tarefa.painel = nome, time.time(), painel
+        tarefa.chrome = True                   # sei_caixa / sei_preparar usam o Chrome
     em_thread(alvo)
 
 
@@ -1983,7 +2000,7 @@ def aviso_roteiro(pasta, arquivo_comando):
     return texto + ". Se a classificação mudar, vale a nova."
 
 
-ARQ_INJECAO = BASE / "estado" / "_injecao_avisada.json"   # {processo: [documentos já avisados]}
+ARQ_INJECAO = lambda: sei_unidades.estado("_injecao_avisada.json")   # {processo: [documentos já avisados]}
 
 
 def aviso_injecao(pasta, numero):
@@ -1999,13 +2016,13 @@ def aviso_injecao(pasta, numero):
     if not achados:
         return ""
     try:
-        vistos = json.loads(ARQ_INJECAO.read_text(encoding="utf-8"))
+        vistos = json.loads(ARQ_INJECAO().read_text(encoding="utf-8"))
     except Exception:
         vistos = {}
     novos = [(d, t) for d, t in achados if d not in vistos.get(str(numero), [])]
     if novos:
         vistos.setdefault(str(numero), []).extend(d for d, _ in novos)
-        _gravar_json_atomico(ARQ_INJECAO, vistos)
+        _gravar_json_atomico(ARQ_INJECAO(), vistos)
         enviar(f"🛡️ <b>Texto suspeito no processo {h_(numero)}</b>: parece uma ordem dirigida a uma IA. A análise "
                "segue tratando-o como dado do processo (não obedece), e o achado vai para os alertas.\n"
                + "\n".join(f"• <b>{h_(d)}</b>: <i>“{h_(t[:300])}”</i>" for d, t in novos),
@@ -3659,6 +3676,9 @@ ARQ_ATIVIDADE = arquivo_privado("atividade.jsonl")
 ADMIN_CONTATO = {"nome": "Gustavo Nunes", "telegram": "", "whatsapp": "62 99802-0123"}
 
 
+USUARIOS_TRAVA = threading.RLock()    # ler→alterar→gravar do _usuarios.json numa só thread por vez
+
+
 def ler_usuarios():
     try:
         d = json.loads(ARQ_USUARIOS.read_text(encoding="utf-8"))
@@ -3755,12 +3775,12 @@ def permitido(nivel, comando="", texto="", botao=""):
         return pode_ver_desempenho(nivel)
     if comando in SO_ADMIN or botao.startswith(BOTOES_ADMIN):
         return False
+    if comando == "/palavras" and re.search(r"^\S+\s+[+-]", texto):
+        return False                            # a lista é global (todas as caixas): só o admin muda; listar fica aberto
     if nivel in TRABALHAM:
         return True
     if comando in SO_COMPLETO or botao.startswith(BOTOES_COMPLETO):
         return False
-    if comando == "/palavras" and re.search(r"^\S+\s+[+-]", texto):
-        return False                            # consulta vê a lista, mas não muda
     return True
 
 
@@ -3959,16 +3979,17 @@ def descrever_pessoa(de):
 
 
 def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricula="", orgao=""):
-    d = ler_usuarios()
-    nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
-    d["usuarios"][str(chat)] = {"nome": nome, "usuario": usuario, "nivel": nivel, "gerencia": gerencia,
-                                "matricula": matricula, "orgao": orgao,
-                                "desde": datetime.now().strftime("%d/%m/%Y %H:%M"), "por": por}
-    u = d["usuarios"][str(chat)]
-    u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)
-    if chat in d["recusados"]:
-        d["recusados"].remove(chat)
-    gravar_usuarios(d)
+    with USUARIOS_TRAVA:
+        d = ler_usuarios()
+        nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
+        d["usuarios"][str(chat)] = {"nome": nome, "usuario": usuario, "nivel": nivel, "gerencia": gerencia,
+                                    "matricula": matricula, "orgao": orgao,
+                                    "desde": datetime.now().strftime("%d/%m/%Y %H:%M"), "por": por}
+        u = d["usuarios"][str(chat)]
+        u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)
+        if chat in d["recusados"]:
+            d["recusados"].remove(chat)
+        gravar_usuarios(d)
     PEDIDOS.pop(chat, None)
     primeiro = nome.split()[0] if nome else ""
     enviar(f"✅ <b>Acesso liberado{', ' + primeiro if primeiro else ''}!</b> ({NIVEIS[nivel]})\n"
@@ -3984,19 +4005,20 @@ def tratar_desconhecido(msg, texto):
     """Pessoa ainda sem acesso: convite pelo link ou pedido ao administrador."""
     chat = msg["chat"]["id"]
     nome, usuario = descrever_pessoa(msg.get("from") or {})
-    d = ler_usuarios()
-    if chat in d["recusados"]:
-        return
-    m = re.match(r"/start\s+(c[0-9a-f]{10})$", texto or "")
-    if m:
-        conv = d["convites"].pop(m.group(1), None)
-        gravar_usuarios(d)
-        if conv and time.time() < conv["ate"]:
-            conceder(chat, conv["nivel"], nome, usuario, por="convite")
-            enviar(f"👤 <b>{sem_tags(nome)}</b> {usuario} entrou pelo convite ({NIVEIS[conv['nivel']]}).",
-                   html=True, chat=CHAT_ID, botoes={"inline_keyboard": [[b("👥 Usuários", "go:usuarios")]]})
+    with USUARIOS_TRAVA:
+        d = ler_usuarios()
+        if chat in d["recusados"]:
             return
-        enviar("Esse convite expirou ou já foi usado. Pedi ao administrador um acesso novo.", chat=chat)
+        m = re.match(r"/start\s+(c[0-9a-f]{10})$", texto or "")
+        if m:
+            conv = d["convites"].pop(m.group(1), None)
+            gravar_usuarios(d)
+            if conv and time.time() < conv["ate"]:
+                conceder(chat, conv["nivel"], nome, usuario, por="convite")
+                enviar(f"👤 <b>{sem_tags(nome)}</b> {usuario} entrou pelo convite ({NIVEIS[conv['nivel']]}).",
+                       html=True, chat=CHAT_ID, botoes={"inline_keyboard": [[b("👥 Usuários", "go:usuarios")]]})
+                return
+            enviar("Esse convite expirou ou já foi usado. Pedi ao administrador um acesso novo.", chat=chat)
     pedido = PEDIDOS.get(chat)
     primeiro = nome.split()[0] if nome else ""
     resposta = (texto or "").strip()
@@ -4143,6 +4165,15 @@ def pode_assinar(chat):
 ARQ_APRENDIZADOS = BASE / "aprendizados.md"
 
 
+def _gravar_aprendizados(texto):
+    tmp = ARQ_APRENDIZADOS.with_name(f".aprendizados-{uuid.uuid4().hex}.tmp")   # tmp + replace: o Claude nunca lê pela metade
+    try:
+        tmp.write_text(texto, encoding="utf-8")
+        os.replace(tmp, ARQ_APRENDIZADOS)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def salvar_correcao(digitos, texto):
     """Guarda a correção no processo (correcao.json) e na lista de aprendizados que o Claude Code lê."""
     pasta = pasta_do_processo(digitos)
@@ -4166,7 +4197,7 @@ def salvar_correcao(digitos, texto):
              f"{str(a.get('competencia', ''))[:80]} → correção: {texto.strip()[:300]}\n")
     antigas = ARQ_APRENDIZADOS.read_text(encoding="utf-8").splitlines(keepends=True) if ARQ_APRENDIZADOS.exists() else \
         ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
-    ARQ_APRENDIZADOS.write_text("".join(antigas[:2] + antigas[2:][-199:] + [linha]), encoding="utf-8")
+    _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
     registrar("correção", f"{numero}: {texto[:100]}")
     enviar("✅ Correção guardada. Ela vale para a próxima análise deste processo e entra na lista de aprendizados "
            "que o Claude consulta nos outros.",
@@ -4569,11 +4600,12 @@ def cmd_pedidos_pendentes(msg_id=None):
 def cmd_convidar(nivel="observador"):
     nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
     nivel = nivel if nivel in NIVEIS else "observador"
-    d = ler_usuarios()
-    codigo = "c" + uuid.uuid4().hex[:10]
-    d["convites"] = {k: v for k, v in d["convites"].items() if v["ate"] > time.time()}
-    d["convites"][codigo] = {"nivel": nivel, "ate": time.time() + 24 * 3600}
-    gravar_usuarios(d)
+    with USUARIOS_TRAVA:
+        d = ler_usuarios()
+        codigo = "c" + uuid.uuid4().hex[:10]
+        d["convites"] = {k: v for k, v in d["convites"].items() if v["ate"] > time.time()}
+        d["convites"][codigo] = {"nivel": nivel, "ate": time.time() + 24 * 3600}
+        gravar_usuarios(d)
     link = f"https://t.me/{BOT_NOME}?start={codigo}" if BOT_NOME else f"/start {codigo}"
     enviar(f"🔗 <b>Convite</b> ({NIVEIS[nivel]}) · vale por 24 h e para <b>uma</b> pessoa:\n\n{link}\n\n"
            "Mande esse link para a pessoa. Ao abrir e tocar em <b>Começar</b>, o acesso é liberado e você recebe um aviso.",
@@ -4592,10 +4624,11 @@ def tratar_botao_admin(acao, resto, msg_id):
                botoes={"inline_keyboard": [[b("👥 Usuários", "go:usuarios")]]})
     elif acao == "ur":                           # recusar pedido
         chat = int(resto)
-        d = ler_usuarios()
-        if chat not in d["recusados"]:
-            d["recusados"].append(chat)
-        gravar_usuarios(d)
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            if chat not in d["recusados"]:
+                d["recusados"].append(chat)
+            gravar_usuarios(d)
         pedido = PEDIDOS.pop(chat, {"nome": str(chat)})
         editar(msg_id, f"🚫 Pedido de <b>{sem_tags(pedido['nome'])}</b> recusado. Novos pedidos dessa pessoa serão ignorados.")
         enviar("Seu pedido de acesso não foi aprovado.", chat=chat)
@@ -4603,30 +4636,33 @@ def tratar_botao_admin(acao, resto, msg_id):
         cmd_usuarios(msg_id, detalhe=resto)
     elif acao == "uy":                           # caixas (unidades) da pessoa: marca/desmarca, nunca fica sem nenhuma
         chat_s, _, sigla = resto.partition(":")
-        d = ler_usuarios()
-        u = d["usuarios"].get(chat_s)
-        if u is not None and sigla in sei_unidades.perfis():
-            atuais = sei_unidades.unidades_de(u)
-            novas = [x for x in atuais if x != sigla] if sigla in atuais else atuais + [sigla]
-            if novas:
-                u["unidades"] = [x for x in sei_unidades.perfis() if x in novas]
-                gravar_usuarios(d)
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(chat_s)
+            if u is not None and sigla in sei_unidades.perfis():
+                atuais = sei_unidades.unidades_de(u)
+                novas = [x for x in atuais if x != sigla] if sigla in atuais else atuais + [sigla]
+                if novas:
+                    u["unidades"] = [x for x in sei_unidades.perfis() if x in novas]
+                    gravar_usuarios(d)
         cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "un":                           # trocar nível
         chat_s, _, nivel = resto.partition(":")
-        d = ler_usuarios()
-        if chat_s in d["usuarios"] and nivel in NIVEIS:
-            u = d["usuarios"][chat_s]
-            u["nivel"] = nivel
-            u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # só diretor/gerente da unidade
-            gravar_usuarios(d)
-            enviar(f"🔁 Seu acesso ao robô mudou para <b>{NIVEIS[nivel]}</b>: {DESCR_NIVEL[nivel]}.", html=True,
-                   chat=int(chat_s))
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            if chat_s in d["usuarios"] and nivel in NIVEIS:
+                u = d["usuarios"][chat_s]
+                u["nivel"] = nivel
+                u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # só diretor/gerente da unidade
+                gravar_usuarios(d)
+                enviar(f"🔁 Seu acesso ao robô mudou para <b>{NIVEIS[nivel]}</b>: {DESCR_NIVEL[nivel]}.", html=True,
+                       chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "ux":                           # remover
-        d = ler_usuarios()
-        u = d["usuarios"].pop(resto, None)
-        gravar_usuarios(d)
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].pop(resto, None)
+            gravar_usuarios(d)
         if u:
             enviar("Seu acesso ao robô foi encerrado pelo administrador.", chat=int(resto),
                    botoes={"remove_keyboard": True})
@@ -4634,13 +4670,14 @@ def tratar_botao_admin(acao, resto, msg_id):
     elif acao == "uc":
         cmd_convidar(resto)
     elif acao == "uz":                           # suspender / reativar
-        d = ler_usuarios()
-        u = d["usuarios"].get(resto)
-        if u:
-            u["suspenso"] = not u.get("suspenso")
-            gravar_usuarios(d)
-            enviar("⏸️ Seu acesso ao robô foi suspenso pelo administrador." if u["suspenso"]
-                   else "▶️ Seu acesso ao robô foi reativado. Mande \"menu\" para começar.", chat=int(resto))
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(resto)
+            if u:
+                u["suspenso"] = not u.get("suspenso")
+                gravar_usuarios(d)
+                enviar("⏸️ Seu acesso ao robô foi suspenso pelo administrador." if u["suspenso"]
+                       else "▶️ Seu acesso ao robô foi reativado. Mande \"menu\" para começar.", chat=int(resto))
         cmd_usuarios(msg_id, detalhe=resto)
     elif acao == "uw":                           # mensagem para uma pessoa
         perguntar("msg_usuario", resto)
@@ -4656,27 +4693,29 @@ def tratar_botao_admin(acao, resto, msg_id):
     elif acao == "up":
         cmd_pedidos_pendentes(msg_id)
     elif acao == "us":                           # permitir / tirar a assinatura pelo robô
-        d = ler_usuarios()
-        u = d["usuarios"].get(resto)
-        if u:
-            if not u.get("matricula") and not u.get("pode_assinar"):
-                enviar("Essa pessoa ainda não informou a matrícula; ela pode informar em 🪪 no menu.")
-            else:
-                u["pode_assinar"] = not u.get("pode_assinar")
-                gravar_usuarios(d)
-                enviar("✍️ Agora você pode assinar documentos pelo robô, com a sua senha a cada assinatura."
-                       if u["pode_assinar"] else "A assinatura pelo robô foi desativada para você.", chat=int(resto))
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(resto)
+            if u:
+                if not u.get("matricula") and not u.get("pode_assinar"):
+                    enviar("Essa pessoa ainda não informou a matrícula; ela pode informar em 🪪 no menu.")
+                else:
+                    u["pode_assinar"] = not u.get("pode_assinar")
+                    gravar_usuarios(d)
+                    enviar("✍️ Agora você pode assinar documentos pelo robô, com a sua senha a cada assinatura."
+                           if u["pode_assinar"] else "A assinatura pelo robô foi desativada para você.", chat=int(resto))
         cmd_usuarios(msg_id, detalhe=resto)
     elif acao == "at":
         alvo, _, pag = resto.partition(":")
         cmd_atividade(msg_id, None if alvo == "all" else alvo, int(pag or 1))
     elif acao in ("uq", "ud"):                   # 📊 / 📅 recebe (ou não) o relatório semanal / diário
-        d = ler_usuarios()
-        u = d["usuarios"].get(resto)
-        if u:
-            chave = "relatorio" if acao == "uq" else "relatorio_diario"
-            u[chave] = not u.get(chave)
-            gravar_usuarios(d)
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(resto)
+            if u:
+                chave = "relatorio" if acao == "uq" else "relatorio_diario"
+                u[chave] = not u.get(chave)
+                gravar_usuarios(d)
         cmd_usuarios(msg_id, detalhe=resto)
 
 
@@ -6247,6 +6286,8 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
             break
     finally:
         PLANO["rodando"] = False
+    if d.get("ocupado"):                         # Chrome com outra execução (código 6): tenta depois, sem alerta
+        return False
     PLANO.update(ultima=datetime.now().strftime("%d/%m %H:%M"), ok=bool(d.get("ok")), motivo=d.get("motivo", ""), ts=time.time(),
                  dados={k: v for k, v in d.items() if k not in ("ok", "motivo")})
     PLANO["dados"]["depois"] = depois
@@ -7589,7 +7630,7 @@ def afastamentos_relogio():
     threading.Thread(target=alvo, daemon=True).start()
 
 
-ARQ_PESSOAL_AVISADOS = BASE / "estado" / "_pessoal_avisados.json"
+ARQ_PESSOAL_AVISADOS = lambda: sei_unidades.estado("_pessoal_avisados.json")
 
 
 def responsaveis_pessoal(gerencia, diretoria):
@@ -7614,7 +7655,7 @@ def ve_pessoal(chat, nivel, item):
 
 def ler_pessoal_avisados():
     try:
-        d = json.loads(ARQ_PESSOAL_AVISADOS.read_text(encoding="utf-8"))
+        d = json.loads(ARQ_PESSOAL_AVISADOS().read_text(encoding="utf-8"))
     except Exception:
         d = {}
     return d if isinstance(d.get("itens"), dict) else {"itens": {}}
@@ -7640,7 +7681,7 @@ def avisar_pessoal_da_analise(arq, a):
                                                           "providencia")}
     item.update(chave=chave, numero=numero, em=date.today().isoformat())
     d["itens"][numero] = item
-    ARQ_PESSOAL_AVISADOS.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    _gravar_json_atomico(ARQ_PESSOAL_AVISADOS(), d)
     r_ = modulo_resumo()
     unidade = " / ".join(x for x in (item["gerencia"], item["diretoria"]) if x) or "unidade não identificada"
     texto = (f"👤 <b>Processo de pessoal</b> · {h_(unidade)}\n\n"
@@ -7778,6 +7819,9 @@ def trocar_modo_chrome(modo, msg_id=None):
     if tarefa.ocupada() and tarefa.chrome:
         enviar(f"⏳ O Chrome está em uso agora ({tarefa.nome}). Troque o modo quando a tarefa terminar.")
         return
+    if FUNDO.get("proc"):                      # a profunda de fundo também usa o Chrome (DWG) e não marca a tarefa
+        enviar("⏳ O Chrome pode estar em uso pela análise profunda de fundo. Troque o modo quando ela terminar.")
+        return
     script = BASE / "abrir_chrome_sei.sh"
     if not script.exists():
         enviar("Falta o abrir_chrome_sei.sh: reinstale o pacote.")
@@ -7814,6 +7858,9 @@ def abrir_chrome():
     script = BASE / "abrir_chrome_sei.sh"
     if not script.exists():
         enviar("Falta o abrir_chrome_sei.sh: reinstale o pacote.")
+        return
+    if FUNDO.get("proc") and chrome_na_porta():  # não reinicia um Chrome vivo sob a profunda de fundo
+        enviar("🌐 O navegador do SEI já está aberto (em uso pela análise profunda de fundo).")
         return
     enviar(f"🌐 Abrindo o navegador do SEI ({ROTULO_MODO[modo_chrome()]})…")
     import os
@@ -8327,8 +8374,8 @@ def candidatos_minuciosa():
     lista.sort()
     # Sem duas análises do mesmo processo ao mesmo tempo (a contínua roda junto com a rotina e as tarefas).
     em_curso = {FUNDO.get("atual") or ""}
-    if tarefa.ocupada() and str(tarefa.nome or "").startswith("análise de "):
-        em_curso.add(tarefa.nome[len("análise de "):])
+    if tarefa.ocupada() and "análise de " in str(tarefa.nome or ""):
+        em_curso.add(tarefa.nome.split("análise de ", 1)[1])
     return [x[-1] for x in lista if x[-1] not in em_curso]
 
 
@@ -8510,7 +8557,8 @@ def varrer_na_rotina(texto):
 def sei_pronto_para_rotina():
     """Confere a sessão; com o Chrome fechado, abre; com a sessão caída, entra. Devolve o código da conferência."""
     codigo = verificar_sessao()
-    if codigo in (4, 5) and (BASE / "abrir_chrome_sei.sh").exists():          # Chrome fechado ou travado: abre
+    if codigo in (4, 5) and (BASE / "abrir_chrome_sei.sh").exists() \
+            and not (codigo == 5 and FUNDO.get("proc")):          # Chrome fechado ou travado: abre (não sob a profunda)
         import os
         try:
             subprocess.run(["bash", str(BASE / "abrir_chrome_sei.sh")], capture_output=True, timeout=90,
@@ -9566,6 +9614,9 @@ def responder_ja_sei(pergunta):
         return
     with PERGUNTA["trava"]:
         if PERGUNTA["ativa"]:
+            if sum(1 for f in PERGUNTA["fila"] if f[0] == chat_atual()) >= 2:   # limite por pessoa
+                enviar("⏳ Você já tem 2 perguntas na fila. Espere uma resposta chegar para mandar outra.")
+                return
             PERGUNTA["fila"].append((chat_atual(), pergunta))
             enviar(f"⏳ Estou respondendo outra pergunta. Você é o <b>{len(PERGUNTA['fila'])}º</b> da fila; "
                    "a resposta chega aqui assim que chegar a sua vez.", html=True)
@@ -12557,7 +12608,7 @@ def tratar_botao_pend(resto, msg_id):
                          f"exige): {it['texto'][:250]} → {it['justificativa'][:400]}\n")
                 antigas = ARQ_APRENDIZADOS.read_text(encoding="utf-8").splitlines(keepends=True) if ARQ_APRENDIZADOS.exists() \
                     else ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
-                ARQ_APRENDIZADOS.write_text("".join(antigas[:2] + antigas[2:][-199:] + [linha]), encoding="utf-8")
+                _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
                 if msg_id:
                     editar(msg_id, "📚 Guardado como regra: as próximas análises levam essa justificativa em conta.")
     elif sub == "rs":                                # revisar de novo
@@ -13112,12 +13163,13 @@ def dom_palavras_gravar(chat, pal):
         e["palavras"] = pal
         dm.gravar_estado(e)
         return True
-    d = ler_usuarios()
-    u = d["usuarios"].get(str(chat))
-    if u is None:
-        return False
-    u["dom_palavras"] = pal
-    gravar_usuarios(d)
+    with USUARIOS_TRAVA:
+        d = ler_usuarios()
+        u = d["usuarios"].get(str(chat))
+        if u is None:
+            return False
+        u["dom_palavras"] = pal
+        gravar_usuarios(d)
     return True
 
 
@@ -13340,12 +13392,13 @@ def tratar_botao_dom(acao, resto, msg_id):
         elif sub == "pdf":
             em_thread(dom_pdf)
         elif sub == "auto":                      # 📬 recebe (ou não) a leitura automática da edição do dia
-            d = ler_usuarios()
-            u = d["usuarios"].get(str(chat_atual()))
-            if u:
-                u["dom_auto"] = not u.get("dom_auto")
-                gravar_usuarios(d)
-                registrar("/dom", "leitura do dia " + ("ligada" if u["dom_auto"] else "desligada"))
+            with USUARIOS_TRAVA:
+                d = ler_usuarios()
+                u = d["usuarios"].get(str(chat_atual()))
+                if u:
+                    u["dom_auto"] = not u.get("dom_auto")
+                    gravar_usuarios(d)
+                    registrar("/dom", "leitura do dia " + ("ligada" if u["dom_auto"] else "desligada"))
             dom_tela(msg_id, antes=("📬 Pronto: a leitura do dia vai chegar aqui." if u and u.get("dom_auto")
                                     else "🔕 Você não recebe mais a leitura do dia." if u else ""))
     elif acao == "dmr":
@@ -13775,7 +13828,14 @@ PERGUNTAS = {
     "senha_assinatura": "🔑 Digite a sua <b>senha do SEI</b> para assinar.\nVou <b>apagar a mensagem assim que ler</b>; "
                         "ela não fica guardada em lugar nenhum e só é usada nesta assinatura.",
 }
-ESPERAS = {}                    # pergunta em aberto de cada pessoa (chat -> acao, extra, ate)
+class _Esperas(dict):
+    """chat -> {acao, extra, ate, unidade}: a unidade ativa ao perguntar fica gravada em todo ponto que cria."""
+    def __setitem__(self, chat, espera):
+        espera.setdefault("unidade", sei_unidades.ativa())
+        super().__setitem__(chat, espera)
+
+
+ESPERAS = _Esperas()            # pergunta em aberto de cada pessoa
 SUGESTOES = {}
 
 
@@ -13882,7 +13942,14 @@ def perguntar(acao, extra=""):
 
 
 def responder_pergunta(texto):
-    """Resposta a um 'Mande o número…'. Devolve True se tratou."""
+    """Resposta a um 'Mande o número…'. Devolve True se tratou. Roda na caixa em que a pergunta foi feita
+    (quem troca de caixa no meio não grava o prazo na outra)."""
+    espera = ESPERAS.get(chat_atual()) or {}
+    with sei_unidades.usar(espera.get("unidade") or sei_unidades.ativa()):
+        return _responder_pergunta(texto)
+
+
+def _responder_pergunta(texto):
     espera = ESPERAS.pop(chat_atual(), None)
     if not espera or time.time() > espera["ate"]:
         return False
@@ -13972,32 +14039,34 @@ def responder_pergunta(texto):
         tratar_botao({"id": "0", "data": f"pd:{extra}:{sigla}", "message": {"chat": {"id": chat_atual()}, "message_id": None}})
         return True
     if acao == "gerencia":
-        d = ler_usuarios()
-        u = d["usuarios"].get(str(chat_atual()))
-        if u:
-            u["gerencia"] = texto.strip()[:60]
-            gravar_usuarios(d)
-            avisar_admin(f"🏢 <b>{sem_tags(u['nome'])}</b> informou a gerência: <b>{sem_tags(u['gerencia'])}</b>")
-            if not u.get("orgao"):
-                perguntar("orgao")
-            elif not u.get("matricula"):
-                perguntar("matricula")
-            else:
-                enviar(f"Anotado: 🏢 {sem_tags(u['gerencia'])}. Mande \"menu\" quando quiser começar.")
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(str(chat_atual()))
+            if u:
+                u["gerencia"] = texto.strip()[:60]
+                gravar_usuarios(d)
+                avisar_admin(f"🏢 <b>{sem_tags(u['nome'])}</b> informou a gerência: <b>{sem_tags(u['gerencia'])}</b>")
+                if not u.get("orgao"):
+                    perguntar("orgao")
+                elif not u.get("matricula"):
+                    perguntar("matricula")
+                else:
+                    enviar(f"Anotado: 🏢 {sem_tags(u['gerencia'])}. Mande \"menu\" quando quiser começar.")
     elif acao == "orgao":
         org = orgao_valido(texto)
-        d = ler_usuarios()
-        u = d["usuarios"].get(str(chat_atual()))
-        if not org:
-            enviar(f"Não reconheci. Mande a sigla como aparece no login do SEI:\n{lista_orgaos()}")
-            perguntar("orgao")
-        elif u:
-            u["orgao"] = org
-            gravar_usuarios(d)
-            if not u.get("matricula"):
-                perguntar("matricula")
-            else:
-                enviar(f"🏛️ Anotado: {org}.")
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(str(chat_atual()))
+            if not org:
+                enviar(f"Não reconheci. Mande a sigla como aparece no login do SEI:\n{lista_orgaos()}")
+                perguntar("orgao")
+            elif u:
+                u["orgao"] = org
+                gravar_usuarios(d)
+                if not u.get("matricula"):
+                    perguntar("matricula")
+                else:
+                    enviar(f"🏛️ Anotado: {org}.")
     elif acao == "matricula":
         mat = matricula_valida(texto)
         if not mat:
@@ -14008,12 +14077,13 @@ def responder_pergunta(texto):
             CONFIG.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
             enviar(f"🪪 Anotado: {mat}.", botoes={"inline_keyboard": [[b("👤 Meus processos", "go:meus")]]})
         else:
-            d = ler_usuarios()
-            u = d["usuarios"].get(str(chat_atual()))
-            if u:
-                u["matricula"] = mat
-                gravar_usuarios(d)
-                avisar_admin(f"🪪 <b>{sem_tags(u['nome'])}</b> informou a matrícula <b>{mat}</b> (confira se é dela).")
+            with USUARIOS_TRAVA:
+                d = ler_usuarios()
+                u = d["usuarios"].get(str(chat_atual()))
+                if u:
+                    u["matricula"] = mat
+                    gravar_usuarios(d)
+                    avisar_admin(f"🪪 <b>{sem_tags(u['nome'])}</b> informou a matrícula <b>{mat}</b> (confira se é dela).")
             enviar(f"🪪 Anotado: {mat}. Mande \"menu\" quando quiser começar.",
                    botoes={"inline_keyboard": [[b("👤 Meus processos", "go:meus"), b("🏠 Início", "aj:inicio")]]})
     elif acao == "msg_usuario":
@@ -14033,20 +14103,21 @@ def responder_pergunta(texto):
         enviar(f"✅ Aviso enviado a {enviados} pessoa(s).")
     elif acao == "edit_usuario":
         chat_u, _, campo = extra.partition(":")
-        d = ler_usuarios()
-        u = d["usuarios"].get(chat_u)
-        valor = (matricula_valida(texto) if campo == "matricula" else orgao_valido(texto) if campo == "orgao"
-                 else [sigla_curta(x) for x in re.split(r"[,;\s]+", texto) if x.strip()][:10] if campo == "chefia"
-                 else texto.strip()[:80])
-        if u and valor:
-            u[campo] = valor
-            if campo in ("chefia", "gerencia"):
-                u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)
-            gravar_usuarios(d)
-            enviar(f"✅ {campo} atualizado.")
-            cmd_usuarios(None, detalhe=chat_u)
-        else:
-            enviar("Valor não reconhecido; nada mudou.")
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(chat_u)
+            valor = (matricula_valida(texto) if campo == "matricula" else orgao_valido(texto) if campo == "orgao"
+                     else [sigla_curta(x) for x in re.split(r"[,;\s]+", texto) if x.strip()][:10] if campo == "chefia"
+                     else texto.strip()[:80])
+            if u and valor:
+                u[campo] = valor
+                if campo in ("chefia", "gerencia"):
+                    u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)
+                gravar_usuarios(d)
+                enviar(f"✅ {campo} atualizado.")
+                cmd_usuarios(None, detalhe=chat_u)
+            else:
+                enviar("Valor não reconhecido; nada mudou.")
     elif acao == "correcao":
         salvar_correcao(extra, texto)
     elif acao == "senha_assinatura":

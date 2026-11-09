@@ -1,0 +1,70 @@
+import json
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import sei_bot
+import sei_unidades as U
+
+
+class BotTravasTests(unittest.TestCase):
+    def test_espera_executa_na_unidade_gravada(self):
+        vistas = []
+        with U.usar("GERCON"):
+            sei_bot.ESPERAS[4242] = {"acao": "prazo", "extra": "1", "ate": time.time() + 60}
+        self.assertEqual(sei_bot.ESPERAS[4242]["unidade"], "GERCON")
+        with patch.object(sei_bot, "chat_atual", return_value=4242), \
+                patch.object(sei_bot, "_responder_pergunta", side_effect=lambda t: vistas.append(U.ativa()) or True):
+            with U.usar("GEREST"):
+                self.assertTrue(sei_bot.responder_pergunta("15 dias"))
+        self.assertEqual(vistas, ["GERCON"])
+        sei_bot.ESPERAS.pop(4242, None)
+
+    def test_usuarios_duas_threads_nao_perdem_atualizacao(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "usuarios.json"
+            arq.write_text(json.dumps({"usuarios": {"111": {"nome": "Ana", "nivel": "analista"}}}), encoding="utf-8")
+            ler = sei_bot.ler_usuarios
+
+            def lento():                      # alarga a janela ler→gravar para o teste ser determinístico
+                r = ler()
+                time.sleep(0.15)
+                return r
+            with patch.object(sei_bot, "ARQ_USUARIOS", arq), patch.object(sei_bot, "ler_usuarios", lento), \
+                    patch.object(sei_bot, "cmd_usuarios"), patch.object(sei_bot, "enviar"):
+                ts = [threading.Thread(target=sei_bot.tratar_botao_admin, args=a)
+                      for a in (("uy", "111:GERCON", 1), ("uz", "111", 1))]
+                [t.start() for t in ts]
+                [t.join() for t in ts]
+                u = ler()["usuarios"]["111"]
+        self.assertTrue(u.get("suspenso"))
+        self.assertIn("GERCON", u["unidades"])
+
+    def test_segundo_rodar_em_segundo_plano_recebe_ocupado(self):
+        avisos = []
+        try:
+            with patch.object(sei_bot, "em_thread"), patch.object(sei_bot, "enviar", side_effect=lambda t, **k: avisos.append(t)):
+                sei_bot.rodar_em_segundo_plano("varredura da caixa", ["true"], lambda *a: None)
+                nome = sei_bot.tarefa.nome
+                sei_bot.rodar_em_segundo_plano("outra", ["true"], lambda *a: None)
+            self.assertIn("varredura da caixa", nome)
+            self.assertEqual(sei_bot.tarefa.nome, nome)
+            self.assertTrue(avisos and "Já há uma tarefa" in avisos[0])
+        finally:
+            sei_bot.tarefa.nome = ""
+            sei_bot.tarefa.chrome = False
+
+    def test_nome_da_tarefa_traz_a_caixa(self):
+        try:
+            with U.usar("GERCON"):
+                sei_bot.tarefa.nome = "varredura da caixa"
+            self.assertEqual(sei_bot.tarefa.nome, "[GERCON] varredura da caixa")
+        finally:
+            sei_bot.tarefa.nome = ""
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -35,7 +35,7 @@ class BotPersistenciaTests(unittest.TestCase):
     def test_meeting_write_uses_atomic_writer(self):
         with tempfile.TemporaryDirectory() as d:
             target = Path(d) / "reuniao.json"
-            with patch.object(sei_bot, "ARQ_REUNIAO", target), patch.object(sei_bot, "_gravar_json_atomico") as writer:
+            with patch.object(sei_bot, "ARQ_REUNIAO", lambda: target), patch.object(sei_bot, "_gravar_json_atomico") as writer:
                 sei_bot.gravar_reuniao(sei_bot.datetime.now())
         writer.assert_called_once()
 
