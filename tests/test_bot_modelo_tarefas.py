@@ -1,0 +1,96 @@
+"""2026-11-09: modelo por tarefa (conferir cálculos, orçar e redigir em empreendimento → Opus) e fila automática de
+profundas só nas CLASSES_PROFUNDA_AUTO."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch, MagicMock
+
+import sei_bot
+
+
+class ModeloTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.p = Path(self.tmp.name)
+        cmd = self.p / ".claude" / "commands"
+        cmd.mkdir(parents=True)
+        for n in ("conferir-calculos", "orcar-projeto", "redigir-documento"):
+            (cmd / f"{n}.md").write_text("faça $ARGUMENTS", encoding="utf-8")
+        self.emp, self.outro = self.p / "emp", self.p / "outro"
+        for d, cls in ((self.emp, "Análise/aprovação de projeto"), (self.outro, "Ciência / arquivamento")):
+            d.mkdir()
+            (d / "analise.json").write_text(json.dumps({"classificacao": cls}), encoding="utf-8")
+        self.pastas = {"26.18.000000001-1": self.emp, "26.18.000000002-2": self.outro}
+        self.ps = [patch.object(sei_bot, "BASE", self.p),
+                   patch.object(sei_bot, "pasta_do_processo", side_effect=lambda n: self.pastas.get(n)),
+                   patch.object(sei_bot, "cwd_claude", return_value=self.p),
+                   patch.object(sei_bot, "aviso_injecao", return_value="")]
+        for x in self.ps:
+            x.start()
+
+    def tearDown(self):
+        for x in self.ps:
+            x.stop()
+        self.tmp.cleanup()
+
+    def modelo(self, cmd, arg):
+        return sei_bot.modelo_para(sei_bot.instrucao_de(cmd, arg))
+
+    def test_conferir_calculos(self):
+        self.assertEqual(self.modelo("conferir-calculos.md", "26.18.000000001-1"), "opus")
+        self.assertEqual(self.modelo("conferir-calculos.md", "26.18.000000002-2"), "sonnet")
+
+    def test_orcar_sempre_opus(self):
+        self.assertEqual(self.modelo("orcar-projeto.md", "/x/sugestoes_pedido.json /x/alvo.json"), "opus")
+
+    def test_redigir_fora_de_empreendimento_sonnet(self):
+        self.assertEqual(self.modelo("redigir-documento.md", "26.18.000000002-2 /x.json"), "sonnet")
+
+    def test_redigir_em_empreendimento_grava_modelo_na_minuta(self):
+        m = {"id": "1", "numero": "26.18.000000001-1"}
+        guardada = {}
+        arq = self.p / "m.json"
+        arq.write_text(json.dumps({"texto": ""}), encoding="utf-8")
+
+        def claude(instr, painel):
+            m["texto"] = "novo"
+            return 0, ""
+        with patch.object(sei_bot, "achar_claude", return_value=True), \
+                patch.object(sei_bot, "Painel", MagicMock()), \
+                patch.object(sei_bot, "em_thread", side_effect=lambda f: f()), \
+                patch.object(sei_bot, "caminho_minuta", return_value=arq), \
+                patch.object(sei_bot, "ler_minuta", side_effect=lambda mid: m), \
+                patch.object(sei_bot, "gravar_minuta", side_effect=lambda x: guardada.update(m=x)), \
+                patch.object(sei_bot, "rodar_claude", side_effect=claude):
+            sei_bot.processar_minuta("1", "t", depois=lambda mid: None)
+        self.assertEqual(guardada["m"]["modelo"], "opus")
+
+    def test_fila_automatica_por_classe(self):
+        casos = {"a": "Ciência / arquivamento", "b": "Elaboração de estudo, projeto ou termo de referência",
+                 "c": "", "d": "Vistoria / laudo técnico"}
+        pastas = []
+        for k, cls in casos.items():
+            d = self.p / k
+            d.mkdir()
+            (d / "analise.json").write_text(json.dumps({"classificacao": cls, "profundidade": "completa"}), encoding="utf-8")
+            (d / "dados.json").write_text(json.dumps({"numero": str(ord(k) - 96), "dias_na_unidade": "1"}), encoding="utf-8")
+            pastas.append(d)
+        r = MagicMock()
+        r.pastas_da_caixa.return_value = pastas
+        r.profundidade_de.side_effect = lambda a: a.get("profundidade")
+        with patch.object(sei_bot, "modulo_resumo", return_value=r), \
+                patch.object(sei_bot, "correcoes_pendentes", return_value=set()), \
+                patch.object(sei_bot, "ler_profundas", return_value={}), \
+                patch.object(sei_bot, "ler_interrompidas", return_value=set()), \
+                patch.object(sei_bot, "pastas_recentes", return_value={}), \
+                patch.object(sei_bot, "projeto_novo", return_value=[]), \
+                patch.object(sei_bot, "dias_sem_andamento", return_value=1):
+            self.assertEqual(sorted(sei_bot.candidatos_minuciosa()), ["2", "3", "4"])
+            # correção do servidor volta mesmo fora das classes
+            with patch.object(sei_bot, "correcoes_pendentes", return_value={"1"}):
+                self.assertIn("1", sei_bot.candidatos_minuciosa())
+
+
+if __name__ == "__main__":
+    unittest.main()
