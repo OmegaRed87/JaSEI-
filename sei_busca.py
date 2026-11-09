@@ -24,6 +24,7 @@ sinônimos na mesma linha separados por "|" (ex.: "Corredor T-7 | T-7 | T7").
 """
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -184,7 +185,7 @@ def atualizar_indice(so_pastas=None):
             continue
         reg, a, partes = textos_do_processo(pasta)
         norm = {k: normalizar(v) for k, v in partes.items()}
-        (pasta_indice() / f"{chave}.json").write_text(json.dumps(norm, ensure_ascii=False), encoding="utf-8")
+        _gravar(pasta_indice() / f"{chave}.json", json.dumps(norm, ensure_ascii=False))
         tudo = " ".join(v for k, v in norm.items() if k != "classe")   # a classificação não vira etiqueta
         monitoradas = [t for t, variacoes in termos if any(contem(tudo, v) for v in variacoes)]
         contratos = sorted({re.sub(r"\s+", "", m) for m in CONTRATO.findall(partes["texto"] + " " + partes["analise"])})
@@ -201,8 +202,16 @@ def atualizar_indice(so_pastas=None):
     except OSError:
         igual = False
     if not igual:                                        # sem mudança, não regrava o arquivo (SD)
-        arq_indice().write_text(novo, encoding="utf-8")
+        _gravar(arq_indice(), novo)
     return indice
+
+
+def _gravar(arq, texto):
+    """2026-11-09.5: planilha, resumo e busca gravam o índice em processos diferentes; meio arquivo lido vira
+    processo sumido do resultado ou reindexação dos 400."""
+    tmp = arq.with_suffix(".tmp")
+    tmp.write_text(texto, encoding="utf-8")
+    os.replace(tmp, arq)
 
 
 def pastas_na_caixa():
@@ -257,10 +266,19 @@ def alternativas(termo, lista):
     return [termo]
 
 
-def contar(texto_norm, termo):
+def contar(texto_norm, termo, maximo=5):
     """Ocorrências que começam no início de uma palavra ('compact' acha 'compactação',
-    mas 'brt' não acha 'abrtura')."""
-    return len(re.findall(r"(?<![a-z0-9])" + re.escape(termo), texto_norm))
+    mas 'brt' não acha 'abrtura'), até `maximo` (a pontuação só usa min(n, 5)).
+    2026-11-09.5: str.find em vez de regex com lookbehind: 27 ms → <1 ms por texto grande."""
+    n = i = 0
+    while n < maximo:
+        i = texto_norm.find(termo, i)
+        if i < 0:
+            break
+        if i == 0 or not texto_norm[i - 1].isalnum():
+            n += 1
+        i += 1
+    return n
 
 
 def buscar(consulta, limite=MAX_RESULTADOS):

@@ -14,6 +14,7 @@ Uso:  python sei_mapa.py 26.24.000002569-4     → mostra a localização achada
 """
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -36,6 +37,7 @@ NOMINATIM = "https://nominatim.openstreetmap.org/search"
 LAT_MIN, LAT_MAX, LON_MIN, LON_MAX = -16.95, -16.40, -49.50, -49.05
 SEDE_SEINFRA = re.compile(r"rua\s+21\b|santa\s+helena|park\s+lozandes|paço\s+municipal|74555-330|74884-900", re.I)
 _ULTIMA_CONSULTA = [0.0]
+_REDE_FORA = [False]       # 2026-11-09.5: 1ª falha de rede desliga a geocodificação até o fim do processo (eram ~20 × 20 s por processo)
 
 
 def dentro(lat, lon):
@@ -130,6 +132,8 @@ def geocodificar(consulta):
     if chave in cache:
         r = cache[chave]
         return (r[0], r[1]) if r else None
+    if _REDE_FORA[0]:
+        return None
     espera = 1.1 - (time.time() - _ULTIMA_CONSULTA[0])
     if espera > 0:
         time.sleep(espera)
@@ -140,14 +144,19 @@ def geocodificar(consulta):
         req = urllib.request.Request(f"{NOMINATIM}?{urllib.parse.urlencode(params)}", headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=20) as resp:
             res = json.loads(resp.read().decode("utf-8"))
-    except Exception:
+        r = [float(res[0]["lat"]), float(res[0]["lon"])] if res else None   # {"error": …} do Nominatim cai no except
+    except (OSError, TimeoutError):
+        _REDE_FORA[0] = True
         return None                                   # sem rede: não grava, tenta na próxima
-    r = [float(res[0]["lat"]), float(res[0]["lon"])] if res else None
+    except Exception:
+        return None
     if r and not dentro(*r):
         r = None
     cache[chave] = r
     ARQ_GEOCODE.parent.mkdir(parents=True, exist_ok=True)
-    ARQ_GEOCODE.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
+    tmp = ARQ_GEOCODE.with_suffix(".tmp")                # leitura concorrente de meio arquivo apagaria o cache inteiro
+    tmp.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
+    os.replace(tmp, ARQ_GEOCODE)
     return tuple(r) if r else None
 
 
@@ -247,7 +256,8 @@ def baixar_tile(z, x, y):
             dados = resp.read()
         if not dados.startswith(b"\x89PNG"):
             return None
-        arq.write_bytes(dados)
+        arq.with_suffix(".part").write_bytes(dados)   # PNG truncado por queda passava no "> 100 bytes" para sempre
+        os.replace(arq.with_suffix(".part"), arq)
         return arq
     except Exception:
         return None
