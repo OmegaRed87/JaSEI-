@@ -166,12 +166,12 @@ def gravidade(l):
         motivos.append("análise com confiança baixa")
     if l["_fora"]:
         pontos += 5 * l["_fora"]
-        motivos.append(f"{l['_fora']} documento(s) sem acesso")
+        motivos.append(f"{l['_fora']} {'documento' if l['_fora'] == 1 else 'documentos'} sem acesso")
     if "sem análise" in l["Observações"]:
         pontos += 10
         motivos.append("ainda sem análise")
     if l["Pendências"]:
-        motivos.append(f"{l['Pendências'].count('•') or 1} pendência(s)")
+        motivos.append(f"{l['Pendências'].count('•') or 1} {'pendência' if (l['Pendências'].count('•') or 1) == 1 else 'pendências'}")
     return pontos, "; ".join(motivos)
 
 
@@ -582,16 +582,16 @@ def main():
                                                 "da pasta 'normas'. Conferir sempre antes de usar."),
         ("Saíram da unidade", f"Saídas dos últimos {SAIDAS_DIAS} dias (enviados, concluídos ou sobrestados): como, "
                               "para onde, quando, por quem e o documento da GEREST que justificou a saída, com um "
-                              "trecho do texto. Cada saída é pesquisada uma vez só, na varredura em que é notada."),
+                              "trecho do texto. Cada saída é pesquisada uma vez só, na leitura da caixa em que é notada."),
         ("Mais problemáticos", "Ordenados por prioridade, dias na unidade, confiança baixa, documentos sem "
                                "acesso e ausência de análise."),
         ("Competência da GEREST", "Sim, Não (encaminhar a…) ou Em parte, pela análise do Claude com base nos regimentos. "
                                   "Linhas fora da competência ficam em laranja."),
         ("Cores", "Prioridade: vermelho alta, amarelo média, verde baixa. Dias na unidade e dias atribuído: verde até "
                   "15 dias, amarelo perto de 15, vermelho a partir de 60."),
-        ("Corrigir uma análise", "No robô, no cartão do processo, ✏️ Corrigir a análise. A correção vale para a próxima "
+        ("Corrigir uma análise", "No Já SEI!, no cartão do processo, toque em 📝 Corrigir a análise. A correção vale para a próxima "
                                  "análise e entra na lista de aprendizados que o Claude consulta."),
-        ("Sem análise", "Mande /analisar no robô (ou /analisar-caixa no Claude Code) e gere a planilha de novo.")]
+        ("Sem análise", "Mande /analisar no Já SEI! e gere a planilha de novo.")]
     for i, (k, v) in enumerate(notas, 1):
         info.cell(row=i, column=1, value=k).font = NEGRITO
         c = info.cell(row=i, column=2, value=v)

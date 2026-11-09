@@ -268,7 +268,7 @@ def gerar_tex(d):
           if d["inicio_coleta"] else r"\aviso{Ainda não há coleta da caixa.}")
     elif d["parcial"]:
         a(rf"\aviso{{\textbf{{Período parcial}}: a coleta completa da caixa começou em {d['cobertura']:%d/%m/%Y}. "
-          r"Antes disso faltam processos que saíram sem terem sido vistos pelo robô, e as contagens ficam baixas.}")
+          r"Antes disso faltam processos que saíram sem terem sido vistos pelo Já SEI!, e as contagens ficam baixas.}")
 
     a(r"\begin{kpis}{5}")
     a(rf"\kpi{{{m['chegadas']}}}{{chegadas}}{{{rot_ant.lower()}: {an['chegadas']}}} & "
@@ -293,9 +293,9 @@ def gerar_tex(d):
     if m["lead"] is not None:
         frases.append(rf"Na mediana, o processo ficou {dias(m['lead'])} dias na unidade, {dias(m['cycle'])} deles em trabalho.")
     if d["aprovacoes"]:
-        frases.append(rf"{len(d['aprovacoes'])} aprovação(ões) de projeto concluída(s).")
+        frases.append(R.plural(len(d['aprovacoes']), 'aprovação de projeto concluída', 'aprovações de projeto concluídas') + ".")
     if d["afastamentos"]:
-        frases.append(rf"{len(d['afastamentos'])} período(s) de férias ou licença de servidores.")
+        frases.append(R.plural(len(d['afastamentos']), 'período', 'períodos') + " de férias ou licença de servidores.")
     a(" ".join(frases))
 
     # ---------- Indicadores
@@ -329,7 +329,7 @@ def gerar_tex(d):
     a(linha("Aprovações de projeto concluídas", len(d["aprovacoes"]), None))
     a(r"\bottomrule\end{longtable}}")
     if d["ant_parcial"]:
-        a(rf"\notarodape{{{rot_ant}: dados parciais, reconstruídos do histórico dos processos que o robô viu (a coleta "
+        a(rf"\notarodape{{{rot_ant}: dados parciais, reconstruídos do histórico dos processos que o Já SEI! viu (a coleta "
           rf"completa da caixa começou em {d['cobertura']:%d/%m/%Y}).}}")
 
     # ---------- Fluxo
@@ -357,7 +357,7 @@ def gerar_tex(d):
 
     # ---------- Respostas
     a(r"\section{A unidade respondeu de forma correta?}")
-    a(r"Cada saída passa pela revisão processual do robô, que confere se o documento da GEREST responde ao pedido, trata "
+    a(r"Cada saída passa pela revisão processual do Já SEI!, que confere se o documento da GEREST responde ao pedido, trata "
       r"de todos os pontos, tem fundamentação correta e foi assinado por quem tem atribuição. "
       rf"\respostaok\ {rs['correta']} corretas · \respostaat\ {rs['ressalvas']} corretas com ressalva · "
       rf"\respostanc\ {rs['incorreta']} com problema · \respostanr\ {rs['nao_revisada']} sem revisão.")
@@ -434,7 +434,7 @@ def gerar_tex(d):
       + tabela_top(d["classes"], m["chegadas"], "Classificação") + r"\hfill "
       + tabela_top(d["destinos"], m["saidas"], "Destino das saídas") + r"\par}")
     a(r"\notarodape{Fonte: históricos do SEI coletados pelo Já SEI!. Chegada e saída contam pela data do andamento no SEI. "
-      r"A resposta é avaliada pela revisão processual que o robô faz de cada saída; sem revisão, vale a análise do processo.}")
+      r"A resposta é avaliada pela revisão processual que o Já SEI! faz de cada saída; sem revisão, vale a análise do processo.}")
     titulo = "Relatório anual" if tipo == "anual" else "Relatório mensal"
     sub = (f"{d['ini']:%d/%m/%Y} a {d['fim']:%d/%m/%Y} · {d['dias_uteis']} dias úteis · comparação com "
            + ("o ano anterior" if tipo == "anual" else "o mês anterior"))
@@ -672,11 +672,11 @@ def servidor_mes(usuario, ano, mes, d=None):
     c, rs, saidas = d["cont"], d["rs"], d["saidas"]
     L = [f"👤 <b>{h(d['nome'])}</b> ({h(usuario)})",
          f"📅 <b>Relatório de {MESES[mes - 1]} de {ano}</b>" + (" · <i>mês em curso</i>" if d["em_curso"] else ""),
-         f"🧭 Função: <b>{FUNCOES[d['funcao']]}</b>",
-         f"🗓️ {d['uteis']} dias úteis" + (f", {d['fora']} de férias/licença → <b>{d['disponiveis']}</b> disponíveis" if d["fora"] else ""),
-         "", "<b>🔎 Leitura</b>"] + [f"• {h(x)}" for x in _avaliacao(d)]
+         f"👤 Função: <b>{FUNCOES[d['funcao']]}</b>",
+         f"📅 {d['uteis']} dias úteis" + (f", {d['fora']} de férias ou licença → <b>{d['disponiveis']}</b> disponíveis" if d["fora"] else ""),
+         "", "<b>🔎 Avaliação</b>"] + [f"• {h(x)}" for x in _avaliacao(d)]
     if d["funcao"] == "triagem":
-        L += ["", "<b>🗂️ Triagem e distribuição</b>",
+        L += ["", "<b>📋 Triagem e distribuição</b>",
               f"• Processos distribuídos: <b>{d['distribuidos']}</b> ({c.get('atribuicoes', 0)} atribuições)"]
         if d["triagem_dias"]:
             L.append(f"• Chegada → distribuição (mediana): <b>{S.mediana(d['triagem_dias']):.1f} d</b>".replace(".", ","))
@@ -694,7 +694,7 @@ def servidor_mes(usuario, ano, mes, d=None):
     if d["funcao"] != "triagem" and c.get("atribuicoes"):
         L.append(f"• Atribuições feitas: {c['atribuicoes']}")
     L.append(f"• Processos em que atuou: <b>{len(d['processos'])}</b>")
-    L += ["", "<b>🚪 Saídas da unidade (enviou ou concluiu)</b>",
+    L += ["", "<b>📤 Saídas da unidade (enviou ou concluiu)</b>",
           f"• Total: <b>{len(saidas)}</b> ({sum(1 for p in saidas if p.get('como') == 'Concluído')} concluídos na unidade)"]
     if d["leads"]:
         L.append(f"• Tempo na unidade até a saída (mediana): <b>{S.mediana(d['leads']):.0f} d</b>"
@@ -710,20 +710,20 @@ def servidor_mes(usuario, ano, mes, d=None):
                      + (f": <i>{h(R.curto(r.get('ponto', ''), 140))}</i>" if r.get("ponto") else ""))
     L += ["", "<b>📌 Carga atual na caixa</b>",
           f"• Atribuídos agora: <b>{d['carga']}</b>" + (f" · {d['antigos']} há mais de 30 d" if d["antigos"] else "")
-          + (f" · ⏰ {d['vencidos']} com prazo vencido" if d["vencidos"] else "")]
+          + (f" · {d['vencidos']} com prazo vencido" if d["vencidos"] else "")]
     if d["afast"]:
-        L += ["", "<b>🌴 Afastamentos no mês</b>"]
+        L += ["", "<b>📅 Afastamentos no mês</b>"]
         L += [f"• {h(p.get('tipo') or 'afastamento')}: {p['ini']:%d/%m} a {p['fim']:%d/%m}" for p in d["afast"]]
     pares = _pares(d)
     if len(pares) > 1:
         chave = "atribuicoes" if d["funcao"] == "triagem" else "gerados"
-        L += ["", f"<b>👥 Referência</b> (mediana dos {len(pares)} servidores de {FUNCOES[d['funcao']].split(' (')[0].lower()})",
+        L += ["", f"<b>👤 Referência</b> (mediana dos {len(pares)} servidores de {FUNCOES[d['funcao']].split(' (')[0].lower()})",
               f"• {'Atribuições' if chave == 'atribuicoes' else 'Documentos gerados'}: {_mediana(x[chave] for x in pares):.0f}"
               f" · saídas: {_mediana(x['saidas'] for x in pares):.0f}"]
-    L += ["", "<i>Conta o que aparece no histórico dos processos coletados pelo robô; a função é deduzida desse "
+    L += ["", "<i>Conta o que aparece no histórico dos processos lidos no SEI; a função é deduzida desse "
           "histórico. Não mede sozinho a complexidade do trabalho: leia junto com os processos.</i>"]
     if d["parcial"]:
-        L.append("<i>⚠️ Mês anterior à coleta completa: os números podem estar incompletos.</i>")
+        L.append("<i>⚠️ Mês anterior à primeira leitura completa da caixa: os números podem estar incompletos.</i>")
     return "\n".join(L)
 
 

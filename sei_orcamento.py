@@ -502,7 +502,7 @@ def texto_revisao(r, meses):
     pct = var / r["total_atual"] if r["total_atual"] else 0
     maiores = sorted(r["itens"], key=lambda l: -abs(l["variacao"]))[:8]
     h = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    linhas = [f"📈 <b>Simulação da revisão (data-base nova: {h(meses)})</b>",
+    linhas = [f"📊 <b>Simulação da revisão (data-base nova: {h(meses)})</b>",
               f"Itens reprecificados: {r['atualizados']} · mantidos (composição própria, GOINFRA, ANP, cotação): "
               f"{r['mantidos']}",
               f"Abas de serviço: {brl(r['total_atual'])} → <b>{brl(r['total_novo'])}</b> ({'+' if var >= 0 else ''}"
@@ -559,8 +559,9 @@ def texto(res, limite=25):
         linhas.append("Tabelas vinculadas: " + "; ".join(f"{f} {', '.join(m)}" for f, m in res["vinculados"].items()))
     if res.get("comparados"):
         linhas.append(f"Preços conferidos com a tabela oficial do mês declarado ({res.get('regime')}): {res['comparados']}")
-    linhas.append(f"\n{'❌' if erros else '✅'} <b>{len(erros)}</b> erro(s) · ⚠️ <b>{len(atenc)}</b> ponto(s) de atenção"
-                  + (f" · {red} item(ns) com BDI reduzido" if red else ""))
+    linhas.append(f"\n{'❌' if erros else '✅'} <b>{len(erros)}</b> {'erro' if len(erros) == 1 else 'erros'} · "
+                  f"<b>{len(atenc)}</b> {'ponto' if len(atenc) == 1 else 'pontos'} de atenção"
+                  + (f" · {red} {'item' if red == 1 else 'itens'} com BDI reduzido" if red else ""))
     for a in (erros + atenc)[:limite]:
         linhas.append(f"{'❌' if a['nivel'] == 'erro' else '⚠️'} {h(a['aba'])}"
                       + (f" {a['celula']}" if a["celula"] else "") + f": {h(a['texto'])}")

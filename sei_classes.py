@@ -42,7 +42,7 @@ PESSOAL = re.compile(
 
 ROTULO = {"normativo": "normativo", "ato": "ato do SEI", "desenho": "desenho/prancha",
           "tecnico": "documento técnico", "pessoal": "documento pessoal/cadastral", "anexo": "anexo"}
-ICONE = {"normativo": "📘", "desenho": "📐", "tecnico": "📊", "pessoal": "🪪", "anexo": "📄"}
+ICONE = {"normativo": "⚖️", "desenho": "📐", "tecnico": "📊", "pessoal": "👤", "anexo": "📄"}
 
 
 def categoria(nome, formato="", folha_grande=False, interno=None):

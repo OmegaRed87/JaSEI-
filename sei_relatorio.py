@@ -329,9 +329,9 @@ EIXO_RESPOSTA = "Resposta da GEREST"
 RE_NUCLEO_RESPOSTA = re.compile(r"respond|trata(?:do)? (?:de )?todos|todos os pontos|pedido [ée] tratado|justifica a sa[íi]da|"
                                 r"h[áa] documento da gerest", re.I)
 RESPOSTA = {"correta": ("✅", "resposta correta", r"\respostaok"),
-            "ressalvas": ("✅", "resposta correta ⚠️ com ressalva", r"\respostaat"),   # conta como correta (21/10)
+            "ressalvas": ("✅", "resposta correta, com ressalva", r"\respostaat"),   # conta como correta (21/10)
             "incorreta": ("❌", "resposta com problema", r"\respostanc"),
-            "nao_revisada": ("⚪", "resposta não revisada", r"\respostanr")}
+            "nao_revisada": ("❔", "resposta não revisada", r"\respostanr")}
 
 
 def resposta_da_saida(pasta, saida=None, analise=None):
@@ -1154,9 +1154,10 @@ def gerar_tex(d):
                       rf"{num(d['demanda'], 1)}; no ritmo atual, o estoque equivale a "
                       rf"{num(d['semanas_estoque'], 0)} semanas de trabalho.")
     if d["aprovacoes"]:
-        frases.append(rf"{len(d['aprovacoes'])} aprovação(ões) de projeto concluída(s) com o termo assinado.")
+        frases.append(R.plural(len(d['aprovacoes']), 'aprovação de projeto concluída', 'aprovações de projeto concluídas')
+                      + " com o termo assinado.")
     if d["afast_semana"]:
-        frases.append(rf"{len(d['afast_semana'])} afastamento(s) de servidor no período.")
+        frases.append(R.plural(len(d['afast_semana']), 'afastamento', 'afastamentos') + " de servidor no período.")
     a(r"\begin{abstract}" + " ".join(frases) + r"\end{abstract}")
 
     # ---------- Painel de indicadores
@@ -1195,7 +1196,7 @@ def gerar_tex(d):
     a(r"\section{Fluxo e tempo de atendimento}")
     a(r"\begin{figure}" + grafico_fluxo(d["semanas"])
       + rf"\caption{{Chegadas e saídas por semana (segunda a domingo). Fundo cinza: semanas anteriores a "
-        rf"{d['cobertura']:%d/%m}, quando o robô ainda não acompanhava a caixa inteira — as contagens ficam baixas.}}\end{{figure}}")
+        rf"{d['cobertura']:%d/%m}, quando o Já SEI! ainda não acompanhava a caixa inteira — as contagens ficam baixas.}}\end{{figure}}")
     g = grafico_tempos(d["semanas"])
     if g:
         a(r"\begin{figure}" + g + r"\caption{Lead time e cycle time medianos dos processos que saíram em cada semana. "
@@ -1220,7 +1221,7 @@ def gerar_tex(d):
         if d.get("proxima_semana"):
             p_ini, p_fim = d["proxima_semana"]
             linhas.append(rf"Para a semana de {p_ini:%d/%m} a {p_fim:%d/%m}, as férias e licenças conhecidas tiram "
-                          rf"{d['dias_fora_prox']} dia(s) útil(eis) da equipe: capacidade estimada de "
+                          rf"{R.plural(d['dias_fora_prox'], 'dia útil', 'dias úteis')} da equipe: capacidade estimada de "
                           rf"\textbf{{{num(d['capacidade_ajustada'], 1)}}} saídas.")
         a(" ".join(linhas))
     else:
@@ -1233,7 +1234,7 @@ def gerar_tex(d):
     g = grafico_equipe(d["equipe"], d["n_janela"])
     if g:
         a(r"\begin{figure}" + g + rf"\caption{{Saídas por servidor na semana e média semanal desde "
-          rf"{d['janela_ini']:%d/%m} ({d['n_janela']} semana(s) completas).}}\end{{figure}}")
+          rf"{d['janela_ini']:%d/%m} ({R.plural(d['n_janela'], 'semana completa', 'semanas completas')}).}}\end{{figure}}")
     if d["equipe"]:
         a(r"\begin{fullwidth}{\scriptsize\begin{longtable}{@{}L{30mm}rrrrrrrrrrL{24mm}@{}}\toprule "
           r"Servidor & Saídas & Média/sem & Lead & Cycle & No prazo & Erro & Revisão & Docs & Carga & {>}30 d & Ausência \\ "
@@ -1268,7 +1269,7 @@ def gerar_tex(d):
                   rf"{A.dias_uteis(p['ini'], p['fim'])} & {esc(p['status'])} \\")
         a(r"\bottomrule\end{longtable}}")
         a(r"\marginnote{\footnotesize Achados nos processos de pessoal da caixa (tipo e especificação do SEI); o período "
-          r"vem do resumo da análise ou dos documentos. Corrija pelo robô com /afastamento <processo> dd/mm/aaaa a dd/mm/aaaa.}")
+          r"vem do resumo da análise ou dos documentos. Corrija pelo Já SEI! com /afastamento <processo> dd/mm/aaaa a dd/mm/aaaa.}")
     else:
         a("Nenhum servidor em férias ou licença na semana do relatório nem hoje.")
 
@@ -1344,7 +1345,7 @@ def gerar_tex(d):
         a(r"\end{itemize}")
     rob = d["robo"]
     a(rf"\marginnote{{\footnotesize Apoio do Já SEI! na semana: {rob['varreduras']} varreduras, {rob['analises']} análises, "
-      rf"{rob['profundas']} análises profundas e {rob['revisoes']} revisões de saída — rascunhos para o servidor conferir.}}")
+      rf"{rob['profundas']} análises aprofundadas e {rob['revisoes']} revisões de saída — rascunhos para o servidor conferir.}}")
 
     # ---------- Anexo: movimentação
     a(r"\section{Anexo: movimentação da semana}")
@@ -1378,9 +1379,10 @@ def gerar_tex(d):
         a("Nenhuma saída.")
     rs = at["respostas"]
     a(r"\marginnote{\footnotesize Fonte: históricos do SEI coletados pelo Já SEI!. Chegada e saída contam pela data do "
-      r"andamento no SEI; a saída registrada pelo robô completa o histórico dos processos que já não estão na caixa.\\[3pt]"
+      r"andamento no SEI; a saída registrada pelo Já SEI! completa o histórico dos processos que já não estão na caixa.\\[3pt]"
       rf"\textbf{{Resposta}} (a unidade respondeu de forma correta?, pela revisão da saída): \respostaok\ {rs['correta']} "
-      rf"correta(s), \respostaat\ {rs['ressalvas']} correta(s) com ressalva, \respostanc\ {rs['incorreta']} com problema, "
+      rf"{'correta' if rs['correta'] == 1 else 'corretas'}, \respostaat\ {rs['ressalvas']} "
+      rf"{'correta' if rs['ressalvas'] == 1 else 'corretas'} com ressalva, \respostanc\ {rs['incorreta']} com problema, "
       rf"\respostanr\ {rs['nao_revisada']} sem revisão. Saída sem data de chegada conhecida fica fora dos tempos.}}")
     a(r"\end{document}")
     return "\n".join(t) + "\n"

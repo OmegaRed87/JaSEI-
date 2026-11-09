@@ -388,7 +388,7 @@ def nivel_resposta(x):
 
 
 ROTULO_RESPOSTA = {"correta": ("✅", "resposta correta"), "ressalvas": ("✅", "resposta correta, com ressalva"),
-                   "incorreta": ("❌", "resposta com problema"), "nao_revisada": ("⚪", "resposta ainda não conferida"),
+                   "incorreta": ("❌", "resposta com problema"), "nao_revisada": ("❔", "resposta ainda não conferida"),
                    "sem_registro": ("🔴", "saída sem registro no SEI")}
 
 
@@ -455,10 +455,10 @@ def pede_atencao(d):
     altas = [x for x in d["chegadas"] if x.get("prioridade") == "alta" and not x.get("atribuido")
              and "Ciência" not in (x.get("classe") or "")]
     if altas:
-        itens.append(f"⚡ {plural(len(altas), 'chegada', 'chegadas')} de prioridade alta ainda sem responsável")
+        itens.append(f"🔴 {plural(len(altas), 'chegada', 'chegadas')} de prioridade alta ainda sem responsável")
     falhas = [p for p in (d["aviso_coleta"] or "").split("; ") if p and not p.startswith("varredura rápida")]
     if falhas:                                    # a varredura rápida é o normal: não é falha para a chefia
-        itens.append(f"ℹ️ A coleta da noite foi parcial ({h('; '.join(falhas))}); os números podem mudar.")
+        itens.append(f"⚠️ A leitura da caixa à noite ficou incompleta ({h('; '.join(falhas))}); os números podem mudar.")
     return itens
 
 
@@ -475,13 +475,13 @@ def linha_chegada(x):
     extra.append(f"com {h(x['atribuido'])}" if x.get("atribuido") else "sem responsável")
     linha = f"• <b>{assunto_de(x)}</b> — {' · '.join(extra)} · {num(x)}"
     if x.get("afastamento"):
-        linha += f"\n   🌴 {h(x['afastamento'])}"
+        linha += f"\n   📅 {h(x['afastamento'])}"
     return linha
 
 
 def linha_saida(x, nomes):
     quem = nome(x.get("usuario"), nomes) or R.nome_curto(x.get("usuario_nome", ""))
-    ic, rot = ROTULO_RESPOSTA.get(nivel_resposta(x), ("⚪", "resposta ainda não conferida"))
+    ic, rot = ROTULO_RESPOSTA.get(nivel_resposta(x), ("❔", "resposta ainda não conferida"))
     destino = unidade_curta(x.get("destino", ""))
     acao = ("concluído na unidade" if x.get("como") == "Concluído" else f"para {destino}" if destino
             else (x.get("como") or "saiu").lower())
@@ -527,12 +527,12 @@ def blocos(d):
     b += lista(f"\n📥 <b>Chegaram ({len(d['chegadas'])})</b>", d["chegadas"], linha_chegada)
     b += lista(f"\n📤 <b>Saíram ({len(d['saidas'])})</b>", d["saidas"], lambda x: linha_saida(x, nomes))
     if d["termos"]:
-        b.append(f"\n🏁 <b>Aprovações de projeto concluídas ({len(d['termos'])})</b>")
+        b.append(f"\n✅ <b>Aprovações de projeto concluídas ({len(d['termos'])})</b>")
         for x in d["termos"]:
             b.append(f"• <b>{h(R.curto(x.get('objeto') or x.get('assunto') or x['nome'], 80))}</b> — "
                      f"{h(x['nome'])} assinado em {x['data_final']:%d/%m} · {num(x)}")
     if d["sobrestados"] or d["retomados"]:
-        b.append("\n⏸️ <b>Sobrestamentos</b> (processo parado à espera de outra providência)")
+        b.append("\n⏳ <b>Sobrestamentos</b> (processo parado à espera de outra providência)")
         for x in d["sobrestados"]:
             b.append(f"• <b>{assunto_de(x)}</b> — sobrestado por {h(nome(x['usuario'], nomes))} · {num(x)}"
                      + (f"\n   <i>{h(R.curto(x['motivo'], 120))}</i>" if x.get("motivo") else ""))
@@ -540,13 +540,13 @@ def blocos(d):
             b.append(f"• <b>{assunto_de(x)}</b> — retomado por {h(nome(x['usuario'], nomes))} · {num(x)}")
     gente = gente_do_dia(d)
     if gente:
-        b.append("\n👥 <b>Equipe</b>\n" + "\n".join(linha_servidor(u, s, nomes) for u, s in gente))
+        b.append("\n👤 <b>Equipe</b>\n" + "\n".join(linha_servidor(u, s, nomes) for u, s in gente))
     if d["atribuicoes"]:
         dist = ", ".join(f"{h(nome(u, nomes))} {n}" for u, n in sorted(d["atribuicoes"].items(), key=lambda kv: -kv[1]))
-        b.append(f"🗂️ Distribuídos: {d['totais'].get('atribuicoes', 0)} ({dist})")
+        b.append(f"📋 Distribuídos: {d['totais'].get('atribuicoes', 0)} ({dist})")
     if d["ausentes"]:
-        b.append("\n🌴 <b>Ausentes hoje</b>: " + "; ".join(h(texto_ausente(n, p)) for n, p in d["ausentes"]))
-    b.append("\n<i>📗 A planilha completa da caixa sai quando pedida: /planilha</i>")
+        b.append("\n📅 <b>Ausentes hoje</b>: " + "; ".join(h(texto_ausente(n, p)) for n, p in d["ausentes"]))
+    b.append("\n<i>A planilha completa da caixa sai quando você pedir: /planilha</i>")
     return b
 
 
@@ -629,10 +629,12 @@ def gerar_tex(d):
 
     a(r"\section{O que a unidade fez}")
     t = d["totais"]
-    a(rf"{t.get('gerados', 0)} documento(s) gerado(s) · {t.get('assinados', 0)} assinatura(s) · {t.get('externos', 0)} "
-      rf"documento(s) externo(s) · {t.get('blocos', 0)} bloco(s) para assinatura"
-      + (rf" · {t['cancelados']} assinatura(s) cancelada(s)" if t.get("cancelados") else "")
-      + (rf" · {t['atribuicoes']} atribuição(ões)" if t.get("atribuicoes") else "") + ".")
+    a(f"{plural(t.get('gerados', 0), 'documento gerado', 'documentos gerados')} · "
+      f"{plural(t.get('assinados', 0), 'assinatura', 'assinaturas')} · "
+      f"{plural(t.get('externos', 0), 'documento externo', 'documentos externos')} · "
+      f"{plural(t.get('blocos', 0), 'bloco', 'blocos')} para assinatura"
+      + (f" · {plural(t['cancelados'], 'assinatura cancelada', 'assinaturas canceladas')}" if t.get("cancelados") else "")
+      + (f" · {plural(t['atribuicoes'], 'atribuição', 'atribuições')}" if t.get("atribuicoes") else "") + ".")
     gente = gente_do_dia(d)
     if gente:
         a(r"{\small\begin{longtable}{@{}L{38mm}rrrrrL{62mm}@{}}\toprule "
@@ -656,7 +658,7 @@ def gerar_tex(d):
         a(r"\section{Férias, licenças e afastamentos}")
         a("Ausentes hoje: " + "; ".join(esc(texto_ausente(n, p)) for n, p in d["ausentes"]) + ".")
     a(r"\notarodape{Fonte: históricos do SEI coletados pelo Já SEI! entre duas varreduras completas da caixa. "
-      r"A resposta é avaliada pela revisão processual que o robô faz de cada saída.}")
+      r"A resposta é avaliada pela revisão processual que o Já SEI! faz de cada saída.}")
     titulo_dia = titulo_dos_dias(d["dias"]) or f"{d['fim']:%d/%m/%Y}"
     return S.documento_latex("Relatório diário", esc(titulo_dia),
                              esc(f"Movimentação de {d['ini']:%d/%m %H:%M} a {d['fim']:%d/%m %H:%M}"),

@@ -275,7 +275,7 @@ def diagnosticar(sessao_codigo=None, sessao_texto="", desde=None, claude_ok=None
             if dura < 1:
                 cresc += f"; nesse ritmo o disco enche em {dura * 12:.0f} meses"
     livre_ok = du.free / 1024 ** 3 >= DISCO_LIVRE_MIN_GB
-    itens.append((livre_ok, f"Disco: {tam(du.free)} livres ({du.used / du.total:.0%} usado) · robô ocupa {tam(pasta)}{cresc}"))
+    itens.append((livre_ok, f"Disco: {tam(du.free)} livres ({du.used / du.total:.0%} usado) · o Já SEI! ocupa {tam(pasta)}{cresc}"))
 
     temp, limite, mem_livre, mem_total = raspberry()
     partes = []
@@ -288,7 +288,7 @@ def diagnosticar(sessao_codigo=None, sessao_texto="", desde=None, claude_ok=None
                   "Raspberry: " + " · ".join(partes)))
 
     if sessao_codigo is not None:
-        itens.append((sessao_codigo == 0, "Chrome e sessão do SEI: " + (sessao_texto or ("ativos" if sessao_codigo == 0 else f"código {sessao_codigo}"))))
+        itens.append((sessao_codigo == 0, "Navegador e login no SEI: " + (sessao_texto or ("ativos" if sessao_codigo == 0 else f"código {sessao_codigo}"))))
 
     conta = ler_json(BASE / "estado" / "_conta_claude.json", {}) or {}
     if claude_ok is not None:
@@ -299,18 +299,18 @@ def diagnosticar(sessao_codigo=None, sessao_texto="", desde=None, claude_ok=None
     if claude or etapas or erros:
         partes = []
         if claude:
-            partes.append(f"{claude} chamada(s) do Claude com erro")
+            partes.append(f"{claude} {'chamada' if claude == 1 else 'chamadas'} do Claude com erro")
         if etapas:
-            partes.append(f"{len(etapas)} etapa(s) com falha ({h(', '.join(etapas[:3]))}{'…' if len(etapas) > 3 else ''})")
+            partes.append(f"{len(etapas)} {'etapa' if len(etapas) == 1 else 'etapas'} com falha ({h(', '.join(etapas[:3]))}{'…' if len(etapas) > 3 else ''})")
         if erros:
-            partes.append(f"{erros} erro(s) do robô registrados")
-        itens.append((False, "Falhas na noite: " + "; ".join(partes) + " — detalhes em 🧾 Log para estudo"))
+            partes.append(f"{erros} {'erro registrado' if erros == 1 else 'erros registrados'}")
+        itens.append((False, "Falhas na noite: " + "; ".join(partes) + ". Detalhes no registro para estudo: /log"))
     else:
-        itens.append((True, "Nenhuma falha na noite (limite do plano não conta como falha)"))
+        itens.append((True, "Nenhuma falha na noite (limite de uso do Claude não conta como falha)"))
 
     ruins = estado_ilegivel()
     itens.append((not ruins, "Arquivos de estado: " + ("todos legíveis" if not ruins else
-                                                        f"{len(ruins)} ilegível(is): {h(', '.join(ruins[:4]))}")))
+                                                        f"{len(ruins)} {'ilegível' if len(ruins) == 1 else 'ilegíveis'}: {h(', '.join(ruins[:4]))}")))
 
     try:
         v = json.loads((BASE / "logs" / "varreduras.jsonl").read_text(encoding="utf-8").strip().splitlines()[-1])
@@ -333,7 +333,7 @@ def diagnosticar(sessao_codigo=None, sessao_texto="", desde=None, claude_ok=None
 def texto(itens, limpeza):
     """Bloco HTML para o resumo da rotina: só os ⚠️ por extenso quando há problema; tudo bem, uma linha a mais."""
     alertas = [t for ok, t in itens if not ok]
-    linhas = ["🩺 <b>Autodiagnóstico</b>"]
+    linhas = ["🔎 <b>Autodiagnóstico</b>"]
     if alertas:
         linhas += [f"⚠️ {t}" for t in alertas]
         linhas += [f"✅ {t}" for ok, t in itens if ok]
@@ -343,11 +343,11 @@ def texto(itens, limpeza):
     if limpeza is not None:
         if limpeza["bytes"] or limpeza["categorias"]:
             cats = "; ".join(f"{c}: {n}" for c, (n, _) in limpeza["categorias"].items())
-            linhas.append(f"\n🧹 <b>Limpeza</b>: {tam(limpeza['bytes'])} liberados ({h(cats)})")
+            linhas.append(f"\n✖️ <b>Limpeza</b>: {tam(limpeza['bytes'])} liberados ({h(cats)})")
         else:
-            linhas.append("\n🧹 <b>Limpeza</b>: nada a apagar hoje")
+            linhas.append("\n✖️ <b>Limpeza</b>: nada a apagar hoje")
         if limpeza["erros"]:
-            linhas.append(f"⚠️ {len(limpeza['erros'])} item(ns) não apagado(s): {h('; '.join(limpeza['erros'][:2]))}")
+            linhas.append(f"⚠️ {len(limpeza['erros'])} {'item não apagado' if len(limpeza['erros']) == 1 else 'itens não apagados'}: {h('; '.join(limpeza['erros'][:2]))}")
     return "\n".join(linhas)
 
 

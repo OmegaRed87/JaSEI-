@@ -108,7 +108,7 @@ def dados(numero):
     a = R.ler_json(pasta / "analise.json")
     ct = a.get("conferencia_tecnica")
     if not isinstance(ct, dict):
-        raise ValueError("a análise não tem conferência técnica (faça a análise profunda do processo)")
+        raise ValueError("a análise não tem conferência técnica (faça a análise aprofundada do processo)")
     reg = R.ler_json(pasta / "dados.json")
     itens = []
     for chave, rotulo, prefixo in EIXOS:
@@ -160,7 +160,7 @@ def gerar_tex(d):
     add(rf"\kpi{{{len(itens)}}}{{itens conferidos}}{{cálculo, geometria, parâmetros}} & "
         rf"\kpi{{{cont['ok']}}}{{conferem}}{{}} & \kpi{{\textcolor{{problema}}{{{cont['nc']}}}}}{{não conferem}}{{}} & "
         rf"\kpi{{\textcolor{{atencao}}{{{cont['at']}}}}}{{pedem atenção}}{{}} & \kpi{{{cont['nv']}}}{{não verificáveis}}"
-        rf"{{{len(d['robo'])} contas do robô não conferem}} \\")
+        rf"{{{len(d['robo'])} contas refeitas pelo Já SEI! não conferem}} \\")
     add(r"\end{kpis}")
     if ct.get("resumo"):
         add(esc(ct["resumo"]))
@@ -222,7 +222,7 @@ def gerar_tex(d):
                     txt = disp.get("texto") or ""
                     fonte = ""
                     if not txt and x.get("trecho_norma"):
-                        txt, fonte = x["trecho_norma"], r" \newline{\scriptsize\itshape (transcrição da análise; a norma não está na biblioteca do robô ou o dispositivo não foi achado no arquivo)}"
+                        txt, fonte = x["trecho_norma"], r" \newline{\scriptsize\itshape (transcrição da análise; a norma não está na biblioteca do Já SEI! ou o dispositivo não foi achado no arquivo)}"
                     linhas.append(rf"Norma & \textbf{{{esc(disp['norma'], 200)}}}" + (rf", {esc(disp['referencia'])}" if disp.get("referencia") else "")
                                   + (rf" \newline{{\scriptsize\color{{neutro}} {esc(disp['arquivo'])}}}" if disp.get("arquivo") else "") + r" \\")
                     if txt:
@@ -240,9 +240,9 @@ def gerar_tex(d):
 
     # ================= 3. CONTAS DO ROBÔ E PENDÊNCIAS
     if d["robo"]:
-        add(r"\section{Conferência automática das contas (robô)}")
+        add(r"\section{Conferência automática das contas}")
         rc = d["robo_contagem"]
-        add(rf"O robô refaz as contas do projeto (drenagem, pavimentação e terraplenagem) com os dados que a análise extraiu do processo (sei\_calculos): "
+        add(rf"O Já SEI! refaz as contas do projeto (drenagem, pavimentação e terraplenagem) com os dados que a análise extraiu do processo (sei\_calculos): "
             rf"{rc.get('OK', 0)} conferem, {rc.get('VERIFICAR', 0)} não conferem e {rc.get('ALERTA', 0)} avisos. Abaixo, o que não confere.")
         add(r"{\small\begin{longtable}{@{}L{30mm}L{82mm}L{58mm}@{}}\toprule Trecho/item & O que não confere & Norma ou bibliografia \\ \midrule\endhead")
         for it in d["robo"]:
@@ -255,11 +255,11 @@ def gerar_tex(d):
         add(r"{\small\begin{enumerate}" + "".join(rf"\item {esc(re.sub(r'^[^A-Za-zÀ-ú0-9]+', '', p), 600)}" for p in pend)
             + r"\end{enumerate}}")
     add(r"\notarodape{Rascunho para conferência do servidor. Texto dos dispositivos copiado dos arquivos de normas/ do "
-        r"Já SEI!; valores do projeto lidos dos documentos do processo pela análise profunda.}")
+        r"Já SEI!; valores do projeto lidos dos documentos do processo pela análise aprofundada.}")
 
     reg = d["reg"]
     sub = " · ".join(x for x in (esc(R.curto(reg.get("especificacao") or reg.get("tipo", ""), 110)),
-                                 esc(f"análise profunda de {a.get('analisado_em', '')}") if a.get("analisado_em") else "",
+                                 esc(f"análise aprofundada de {a.get('analisado_em', '')}") if a.get("analisado_em") else "",
                                  esc(a.get("modelo", ""))) if x)
     return S.documento_latex("Conferência técnica do projeto", esc(d["numero"]), sub, "\n".join(c), d["gerado"])
 

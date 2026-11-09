@@ -612,7 +612,7 @@ def _aplicar_info(wb, info, res, bdi_modelo=None):
             premissas.append(f"{nome} = {c.value}")
     for k in set(info) & {"prazo", "dt_local", "dt_aterro", "dt_brita", "dt_cascalho", "dt_cbuq", "bl_simples",
                           "bl_dupla", "bl_tripla"} - set(alvos):
-        res["alertas"].append(f"Informado no bot \"{k}\" = {info[k]}, mas o RESUMO do modelo não tem esse quadro")
+        res["alertas"].append(f"Informado no Já SEI! \"{k}\" = {info[k]}, mas o RESUMO do modelo não tem esse quadro")
     pre = aba(wb, "PRELIMINARES")
     if pre:
         linha, cols = achar_colunas(pre, {"item": ("item",), "desc": ("discriminacao",), "quant": ("quant",)})
@@ -626,7 +626,7 @@ def _aplicar_info(wb, info, res, bdi_modelo=None):
                     and any(t in norm_rotulo(pre.cell(r, cols["desc"]).value) for t in termos)),
                    None) if pre and len(cols) == 3 else None
         if not sec:
-            res["alertas"].append(f"Informado no bot \"{k}\", mas a seção não foi achada nas PRELIMINARES")
+            res["alertas"].append(f"Informado no Já SEI! \"{k}\", mas a seção não foi achada nas PRELIMINARES")
             continue
         if info[k]:
             continue
@@ -648,7 +648,7 @@ def _aplicar_info(wb, info, res, bdi_modelo=None):
         if not (isinstance(bdi_modelo, (int, float)) and abs(bdi_modelo * 100 - info["bdi"]) < 0.01):
             res["alertas"].append(f"BDI informado {info['bdi']:.2f}% ≠ modelo ({modelo}): ajustar a aba BDI")
     if premissas:
-        res["alertas"].append("Premissas da planilha-modelo (não informadas no bot): " + "; ".join(premissas))
+        res["alertas"].append("Premissas da planilha-modelo (não informadas no Já SEI!): " + "; ".join(premissas))
 
 
 def _bdi_resumo(xlsx):
@@ -678,7 +678,7 @@ def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None):
     _preencher_rec(wb, res, mesma)
     notas = (lev.get("pav") or {}).get("trechos") or []
     for rec, nome, onde in ((True, "recomposição de valas", "conferir com o item de recomposição do orçamento"),
-                            (False, "pavimentação (pista)", "lançar na L. PAV (formato ainda não lido pelo robô)")):
+                            (False, "pavimentação (pista)", "lançar na L. PAV (formato que o Já SEI! ainda não lê)")):
         ns = list({t["origem"].split(", ", 1)[-1]: t for t in notas    # mesma aba/linha em 2 arquivos: 1 vez
                    if bool(t.get("recomposicao")) == rec}.values())
         if ns:   # shortcut: notas só listadas; lançar quando houver um 2º modelo de nota para generalizar
