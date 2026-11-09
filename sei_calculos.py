@@ -306,9 +306,10 @@ def fora_da_via(r):
     fonte falam de lançamento, dissipador, escada, caixa, poço (que não seja poço de visita) ou rede existente."""
     if r.get("fora_da_via") is True:
         return True
-    txt = " ".join(str(r.get(k) or "") for k in ("pv_mont", "pv_jus", "descricao", "fonte")).upper()
+    txt = " ".join(str(r.get(k) or "") for k in ("pv_mont", "pv_jus", "descricao")).upper()
     txt = re.sub(r"PO[ÇC]OS? DE VISITA", "", txt)
-    return any(p in txt for p in LANCAMENTO)
+    fonte = str(r.get("fonte") or "").upper()      # na fonte, só palavras de lançamento: "caixa"/"poço" lá é ambíguo
+    return any(p in txt for p in LANCAMENTO) or any(p in fonte for p in LANCAMENTO[:5])
 
 
 def _no(nome):
