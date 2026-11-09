@@ -35,7 +35,7 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 | `sei_afastamentos.py` | Férias, licenças e afastamentos de servidores achados nos processos de pessoal, por regras. |
 | `sei_relacionados.py` | Processos possivelmente relacionados, por regras (número citado, contrato, endereço, palavras). |
 | `sei_dom.py` | Diário Oficial do Município: baixa as edições, pesquisa e prepara a leitura completa. |
-| `sei_dwg.py` | Lê DWG (LibreDWG) e DXF (ezdxf) para a análise profunda: resumo em texto e imagens. |
+| `sei_dwg.py` | Lê DWG (LibreDWG) e DXF (ezdxf) para a análise profunda: resumo em texto (textos por camada com "rótulo valor", números soltos resumidos, áreas de hachura, textos de cada folha em `[folha:<nome>]`) e imagens (até 10, uma por folha com viewport). |
 | `sei_calculos.py` | Refaz as contas de drenagem, pavimentação e terraplenagem a partir de `calculos_entrada.json`. |
 | `sei_relatorio_conferencia.py` | PDF da conferência técnica de um empreendimento (resumo, detalhe, normas). |
 | `sei_levantamento.py` | Levantamento de quantidades a partir do projeto: quadros do projetista cruzados com DWG/PDF. |
@@ -85,7 +85,7 @@ Nada disso vai para o git (ver "Versionamento").
 | `cache_pdf/` | PDF do processo, guardado para não abrir o SEI de novo. Limpo quando o processo sai da unidade há muito tempo. |
 | `cache_docs/` | Registro de leitura de cada documento (um JSON por documento). |
 | `cache_anexos/` | Anexos guardados (até `MAX_MB_GUARDAR`) para envio sem abrir o SEI. |
-| `cache_dwg/` | Resultado da leitura de DWG/DXF, por arquivo (refeito só se o tamanho ou a data mudarem). |
+| `cache_dwg/` | Resultado da leitura de DWG/DXF, por arquivo (resumo e imagens; refeito se o tamanho, a data ou `VERSAO_LEITOR` mudarem — o JSON do `dwgread` não fica guardado, então subir a versão relê o DWG). |
 | `cache_mapa/` | Tiles do OpenStreetMap usados nos mapas dos relatórios. |
 | `indice_busca/` | Cópia normalizada do texto de cada processo, para a busca do Telegram. |
 | `envios/` | Arquivos preparados para enviar (revisões, resultado do `sei_preparar.py`). |
