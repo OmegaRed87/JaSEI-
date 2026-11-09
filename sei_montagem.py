@@ -953,7 +953,7 @@ def _digitado(v):
 def _herdados(wb, serv, cache, res):
     """Quantidades das abas de itens que não vêm das abas L. (digitadas na planilha-modelo, ou de abas de apoio como
     a RECUPERAÇÃO): cada célula digitada vai à ORIGEM como herdada, e um aviso soma o R$ desses itens."""
-    itens, apoio, total, sem_preco = [], set(), 0.0, False
+    itens, parte, apoio, total, sem_preco = [], [], set(), 0.0, False
     for t, (lin, cols) in serv.items():
         if norm_rotulo(t).startswith("prelim"):         # administração local e prazo: premissas do formulário
             continue
@@ -970,9 +970,13 @@ def _herdados(wb, serv, cache, res):
                     fora = {f for f, _, _ in refs if f != t and f in wb.sheetnames
                             and not norm_rotulo(f).startswith(("l.", "resumo", "composic", "bdi", "dt "))}
                     if fora or any(f == t and rr in herd for f, rr, _ in refs):
-                        herd[r] = None
+                        medido = any(norm_rotulo(f).startswith("l.") for f, _, _ in refs)
+                        herd[r] = "parte" if medido else None    # parte medida (L.) e parte herdada: não soma R$
                         apoio |= fora
         for r, q in sorted(herd.items()):
+            if q == "parte":
+                parte.append(f"{t.strip()} {str(ws.cell(r, cols['item']).value).strip()}")
+                continue
             if q is not None:
                 res["escritas"].append({"aba": t, "celula": q.coordinate, "valor": q.value, "origem": HERDADO})
             p = (cache.get(t, {}).get(r) or (None, None))[1]
@@ -990,6 +994,7 @@ def _herdados(wb, serv, cache, res):
         txt = (f"Quantidades herdadas da planilha-modelo, não medidas no projeto ({len(itens)} itens: "
                + ", ".join(itens) + (f"; abas de apoio: {', '.join(f.strip() for f in sorted(apoio))}" if apoio else "")
                + ") — " + (f"R$ {_br(rs)} no {res['regime']}" if rs is not None else "valor em R$ não lido do modelo")
+               + (f"; em parte (somam medida e herdado, fora do R$): {', '.join(parte)}" if parte else "")
                + ". Conferir cada uma com o projeto (aba ORIGEM).")
         res["alertas"].append(txt)
         res["valores"][txt] = rs
@@ -1008,7 +1013,7 @@ def _composicao_escoramento(wb, serv, cache, res):
             if "escoramento" not in d:
                 continue
             lm = re.search(r"largura (?:menor|inferior) (?:que|a) (\d+(?:[.,]\d+)?)", d)
-            pr = re.search(r"profundidade (?:de )?(\d+(?:[.,]\d+)?) (?:a|ate) (\d+(?:[.,]\d+)?)", d)
+            pr = re.search(r"profundidade (?:de )?(\d+(?:[.,]\d+)?) ?m? (?:a|ate) (\d+(?:[.,]\d+)?)", d)
             prob = []
             if lm and max(v["larg"]) >= num(lm[1]):
                 prob.append(f"vala de {_br(max(v['larg']))} m de largura, e a composição é para largura menor que "

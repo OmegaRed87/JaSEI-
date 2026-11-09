@@ -592,7 +592,13 @@ def _revisao_dos_quadros(grupos, quadros_pdf, revs):
             continue
         _, arq, rv, q = max(cand, key=lambda c: (c[2], c[0]))
         rede = g["notas"][0].get("rede", "") if g["notas"] else ""
-        novos = [dict(t, rede=rede) for t in q]
+        ant = {(_pv(t["de"]), _pv(t["para"])): t for t in g["notas"]}
+        novos = []
+        for t in q:                                     # o PDF não imprime o escoramento: vem do quadro anterior
+            a = ant.get((_pv(t["de"]), _pv(t["para"])))   # quando o trecho não mudou
+            mesmo = a and (a.get("comp"), a.get("prof_mont"), a.get("prof_jus")) == \
+                (t.get("comp"), t.get("prof_mont"), t.get("prof_jus"))
+            novos.append(dict(t, rede=rede, escoramento=a.get("escoramento") if mesmo else t.get("escoramento")))
         div += _div_revisao(g["notas"], novos, f"quadro rev {rq:02d} × projeto REV{rv:02d}", f"{nome}; {arq}")
         g["notas"] = novos
     return div

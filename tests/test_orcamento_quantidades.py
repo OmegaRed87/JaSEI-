@@ -108,7 +108,7 @@ class TestDefeitos(unittest.TestCase):
     # 3. composição de escoramento × largura/profundidade da premissa
     def test_3_escoramento_incompativel(self):
         wb = openpyxl.Workbook()
-        desc = "ESCORAMENTO DE VALA, TIPO PONTALETEAMENTO, COM PROFUNDIDADE DE 1,5 A 3,0 M, LARGURA MENOR QUE 1,5 M"
+        desc = "ESCORAMENTO DE VALA, TIPO PONTALETEAMENTO, COM PROFUNDIDADE DE 1,5 M A 3,0 M, LARGURA MENOR QUE 1,5 M"
         aba_servico(wb, itens=[("4.4.5", "101578", desc, "=1", 318629.0, "Área de escoramento")])
         serv = M._abas_de_servico(wb)
         res = {"alertas": [], "divergencias": [], "valores": {}, "_vala": {"larg": [2.8], "lim": 1.3}}
@@ -116,6 +116,7 @@ class TestDefeitos(unittest.TestCase):
         self.assertEqual(res["divergencias"][0]["tipo"], "composição × premissa")
         self.assertIn("incompatível com a largura/profundidade da premissa", res["alertas"][0])
         self.assertIn("101578", res["alertas"][0])
+        self.assertIn("escora a partir de 1,30 m", res["alertas"][0])
         self.assertEqual(res["valores"][res["alertas"][0]], 318629.0)
 
     # 4. ramais com soma digitada são zerados em obra diferente
@@ -138,7 +139,8 @@ class TestDefeitos(unittest.TestCase):
                                ("4.3.26", "2", "AÇO CA-50", "=ROUND((504+979.2)/1.1,2)", 20859.13, "aço"),
                                ("4.6.1", "3", "FRESAGEM", "='RECUPERAÇÃO '!E8", 41044.12, "fresagem"),
                                ("4.6.9", "4", "TRANSPORTE", "=ROUND(F11,2)", 1000.0, "transporte"),
-                               ("4.1.1", "5", "ESCAVAÇÃO", "=ROUND('L. GAP '!P10*0.01,2)", 500.0, "1 %")])
+                               ("4.1.1", "5", "ESCAVAÇÃO", "=ROUND('L. GAP '!P10*0.01,2)", 500.0, "1 %"),
+                               ("4.1.2", "6", "ESCAVAÇÃO 2", "=ROUND('L. GAP '!P10+F9,2)", 700.0, "vala + canaleta")])
         rec = wb.create_sheet("RECUPERAÇÃO ")
         rec["C8"], rec["D8"], rec["E8"] = "=1851.12+908.93", 0.035, "=C8*D8"
         wb.save(arq)
@@ -152,6 +154,7 @@ class TestDefeitos(unittest.TestCase):
         aviso = next(a for a in r["alertas"] if "herdadas" in a)
         self.assertIn("R$ 126.593,04", aviso)                            # 63689,79 + 20859,13 + 41044,12 + 1000
         self.assertIn("GAP 4.6.9", aviso)
+        self.assertIn("em parte (somam medida e herdado, fora do R$): GAP 4.1.2", aviso)
 
     # 6. ORIGEM aponta a célula certa depois de inserir linhas no bloco de cima
     def test_6_origem_bate_com_a_celula(self):
