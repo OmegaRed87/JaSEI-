@@ -200,7 +200,7 @@ def dados(ini_v, fim_v):
                 d["saidas"].append({**base, **{k: p.get(k) for k in ("saida", "usuario", "usuario_nome", "como",
                                                                      "destino", "nivel", "nivel_motivo", "lead",
                                                                      "fonte_saida", "registro")},
-                                    "revisao": S.revisao_da_saida(pasta)[0] if pasta and p is ultima else "sem revisão",
+                                    "revisao": S.revisao_da_saida(pasta, p["saida"])[0] if pasta and p is ultima else "sem revisão",
                                     "resposta": S.resposta_da_saida(pasta if p is ultima else None, p["saida"],
                                                                     a if p is ultima else {})})
         # o que a unidade fez na janela
@@ -521,6 +521,8 @@ def blocos(d):
     b = [f"📅 <b>Relatório diário · {h(unidade_curta(UNIDADE))}</b>\n"
          f"<b>{h(titulo_dos_dias(d['dias']) or 'Sem dia útil na janela')}</b>\n\n{frase_resumo(d)}"]
     atencao = pede_atencao(d)
+    if len(atencao) > MAX_LINHAS_MSG:
+        atencao = atencao[:MAX_LINHAS_MSG] + [f"<i>… e mais {len(atencao) - MAX_LINHAS_MSG} (lista completa no PDF do dia)</i>"]
     b.append("\n🔎 <b>Pede atenção</b>\n" + "\n".join(atencao) if atencao else "\n✅ <b>Nada pede atenção hoje.</b>")
     b += lista(f"\n📥 <b>Chegaram ({len(d['chegadas'])})</b>", d["chegadas"], linha_chegada)
     b += lista(f"\n📤 <b>Saíram ({len(d['saidas'])})</b>", d["saidas"], lambda x: linha_saida(x, nomes))
@@ -589,12 +591,10 @@ def gerar_tex(d):
             origem = (f"de {x['de']}" if x.get("de") else "reaberto na unidade" if x.get("entrada") == "reabertura"
                       else "criado na unidade" if x.get("entrada") == "gerado" else "não aberto ainda (em vermelho)")
             quando = rf"\newline{{\scriptsize {x['quando']:%d/%m %H:%M}}}" if x.get("quando") else ""
-            assunto = esc(x.get("assunto"), 150)
-            if x.get("afastamento"):
-                assunto += rf"\newline\textbf{{{esc(x['afastamento'])}}}"
             det = " · ".join(v for v in (esc(x.get("classe"), 50), f"prioridade {esc(x['prioridade'])}" if x.get("prioridade") else "") if v)
-            if det:
-                assunto += rf"\newline{{\scriptsize\itshape {det}}}"
+            assunto = S.celula(esc(x.get("assunto"), 150),      # assunto vazio: \newline no começo aborta o pdflatex
+                               rf"\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else "",
+                               rf"{{\scriptsize\itshape {det}}}" if det else "")
             a(rf"{esc(x['numero'])} & {assunto} & {esc(origem, 40)}{quando} & {esc(x.get('atribuido') or '—', 30)} \\")
         a(r"\bottomrule\end{longtable}}")
     else:
@@ -607,12 +607,11 @@ def gerar_tex(d):
         for x in d["saidas"]:
             quem = nome(x.get("usuario"), nomes) or R.nome_curto(x.get("usuario_nome", ""))
             quando = f"{x['saida']:%d/%m %H:%M}" if x.get("saida") else "data incerta"
-            assunto = esc(x.get("assunto"), 140)
-            if x.get("afastamento"):
-                assunto += rf"\newline\textbf{{{esc(x['afastamento'])}}}"
-            a(rf"{esc(x['numero'])} & {assunto} & {esc(acao_saida(x), 50)}"
-              + (rf"\newline{{\scriptsize por {esc(quem)}}}" if quem else "") + rf"\newline{{\scriptsize {quando}}} & "
-              rf"{tex_resposta(x)} \\")
+            assunto = S.celula(esc(x.get("assunto"), 140),
+                               rf"\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else "")
+            acao = S.celula(esc(acao_saida(x), 50), rf"{{\scriptsize por {esc(quem)}}}" if quem else "",
+                            rf"{{\scriptsize {quando}}}")
+            a(rf"{esc(x['numero'])} & {assunto} & {acao} & {tex_resposta(x)} \\")
         a(r"\bottomrule\end{longtable}}")
     else:
         a("Nenhuma saída.")
@@ -675,11 +674,30 @@ def gerar_pdf(d):
     return (destino if ok else None), erro
 
 
+def _cortar_html(p, limite):
+    """Corta o pedaço em linha inteira (ou no meio da linha, se ela sozinha estoura), sem deixar tag nem entidade
+    aberta: o Telegram recusa a mensagem inteira com HTML quebrado."""
+    corpo, folga = "", limite - 40            # folga para o "…" e as tags a fechar
+    for ln in p.split("\n"):
+        if len(corpo) + len(ln) + 1 > folga:
+            corpo = corpo or ln[:folga]
+            break
+        corpo += ln + "\n"
+    corpo = re.sub(r"<[^>]*$|&#?\w*$", "", corpo.rstrip("\n"))
+    abertas = []
+    for fecha, tag in re.findall(r"<(/?)(b|i|u|s|code|pre|a)\b[^>]*>", corpo):
+        if not fecha:
+            abertas.append(tag)
+        elif tag in abertas:
+            abertas.remove(tag)
+    return corpo + "…" + "".join(f"</{t}>" for t in reversed(abertas))
+
+
 def montar_mensagens(pedacos, limite=LIMITE_MSG):
     msgs, atual = [], ""
     for p in pedacos:
         if len(p) > limite:
-            p = p[:limite - 1] + "…"
+            p = _cortar_html(p, limite)
         if atual and len(atual) + 1 + len(p) > limite:
             msgs.append(atual)
             atual = p.lstrip("\n")

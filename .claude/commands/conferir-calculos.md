@@ -62,6 +62,6 @@ Formato (todas as chaves são opcionais, menos "processo"):
                     "total_corte_m3": 120.4, "total_aterro_m3": 310.2}
 }
 ```
-Unidades: extensões, larguras e cotas em m; espessuras de pavimento em cm; CBR e declividades em %; áreas de seção em m²; DN em mm; áreas em ha (no HUT, km²); vazões da rede, sarjeta e lançamento em L/s; do reservatório e do HUT em m³/s; tempos em min; volumes em m³.
+Unidades: extensões, larguras e cotas em m; espessuras de pavimento em cm; CBR e declividades em %; áreas de seção em m²; DN em mm; áreas em ha (no HUT, km²); vazões da rede, sarjeta e lançamento em L/s; do reservatório e do HUT em m³/s; tempos em min; volumes em m³. A `lamina` da sarjeta é em metros (0,13 = 13 cm). Se o campo trouxer a unidade escrita ("0,25%", "400 mm", "0,4 m"), ela vale mais que o limiar de conversão.
 
 No fim, uma linha: quantos trechos, sarjetas e lançamentos foram extraídos, se há reservatório e HUT, quantas vias de pavimento e de terraplenagem (e estacas), e quantos itens ficaram em "nao_encontrado". Não rode a conferência nem outros comandos.

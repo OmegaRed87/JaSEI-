@@ -19,11 +19,13 @@ Uso:  python sei_calculos.py <pasta do processo>      (ou o caminho do calculos_
 """
 import json
 import math
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
 
-VERSAO = "2026-11-08.3"
+# 2026-11-09.1: auditoria T16 (rampa 9% exata, Reforço do subleito, unidades por sufixo, milhar, diverge 0, guardas e try por seção)
+VERSAO = "2026-11-09.1"
 G = 9.81
 
 # ------------------------------------------------------------------ parâmetros normativos de Goiânia
@@ -57,25 +59,39 @@ N_SARJETA = 0.016                                    # Diretrizes 4.9 IV e (asfa
 FATOR_DN_EXTERNO = 1.2                               # parede do tubo de concreto (NBR 8890), aproximado
 
 
-def num(v, padrao=None):
-    """Número de um campo do JSON (aceita "1,25", "1.250,5", "125 mm" → 125)."""
+def num_unidade(v, padrao=None):
+    """(valor, unidade vista) de um campo do JSON: "1,25", "1.250,5", "1,250.50", "1.000.000", "125 mm", "0,25%",
+    "−3" (U+2212). A unidade é "%", "mm", "cm", "m" ou "" (sem unidade; m² e m³ contam como "")."""
     if v is None or v == "":
-        return padrao
+        return padrao, ""
     if isinstance(v, (int, float)):
-        return float(v)
-    t = str(v).strip().replace(" ", "")
-    for suf in ("mm", "cm", "m³/s", "m3/s", "l/s", "L/s", "m/s", "ha", "km²", "km2", "km", "m", "%", "min"):
+        return float(v), ""
+    t = str(v).strip().replace(" ", "").replace("\u2212", "-")
+    un = ""
+    for suf in ("mm", "cm", "m³/s", "m3/s", "l/s", "L/s", "m/s", "ha", "km²", "km2", "km", "m²", "m³", "m2", "m3",
+                "m", "%", "min"):
         if t.lower().endswith(suf.lower()):
             t = t[: -len(suf)]
+            un = suf if suf in ("mm", "cm", "m", "%") else ""
             break
     if "," in t and "." in t:
-        t = t.replace(".", "").replace(",", ".")
-    else:
+        if t.rfind(",") > t.rfind("."):               # 1.250,5 (BR)
+            t = t.replace(".", "").replace(",", ".")
+        else:                                          # 1,250.50 (EUA)
+            t = t.replace(",", "")
+    elif "," in t:
         t = t.replace(",", ".")
+    elif t.count(".") > 1 or re.fullmatch(r"[+-]?[1-9]\d{0,2}\.\d{3}", t):   # 1.000.000 e 1.250 = milhar
+        t = t.replace(".", "")
     try:
-        return float(t)
+        return float(t), un
     except ValueError:
-        return padrao
+        return padrao, ""
+
+
+def num(v, padrao=None):
+    """Número de um campo do JSON (aceita "1,25", "1.250,5", "125 mm" → 125)."""
+    return num_unidade(v, padrao)[0]
 
 
 def fmt(x, casas=2):
@@ -173,8 +189,10 @@ def item(sec, ref, status, texto, base="", tipo="norma"):
 
 
 def diverge(declarado, calculado, tol=CRIT["tol"]):
-    if declarado is None or calculado is None or calculado == 0:
+    if declarado is None or calculado is None:
         return False
+    if calculado == 0:                          # declarado ≠ 0 contra calculado 0 diverge; 0 × 0 não
+        return declarado != 0
     return abs(declarado - calculado) / abs(calculado) > tol
 
 
@@ -265,17 +283,18 @@ def conferir_rede(conf, ent):
         r = {"pv_mont": str(t.get("pv_mont", "")).strip(), "pv_jus": str(t.get("pv_jus", "")).strip(),
              "L": num(t.get("extensao")), "ct_m": num(t.get("cota_terreno_mont")), "ct_j": num(t.get("cota_terreno_jus")),
              "cf_m": num(t.get("cota_fundo_mont")), "cf_j": num(t.get("cota_fundo_jus")),
-             "mat": str(t.get("material") or "CONCRETO").upper().strip(), "dn": num(t.get("dn")),
+             "mat": str(t.get("material") or "CONCRETO").upper().strip(), "dn": None,
              "linhas": int(num(t.get("linhas"), 1) or 1), "A": num(t.get("area_ha"), 0.0) or 0.0,
              "c": num(t.get("c")), "n_proj": num(t.get("n")), "q_proj": num(t.get("q_proj_ls")),
-             "v_proj": num(t.get("v_proj")), "hd_proj": num(t.get("hd_proj")), "i_proj": num(t.get("declividade")),
+             "v_proj": num(t.get("v_proj")), "hd_proj": None, "i_proj": None,
              "tc_proj": num(t.get("tc_proj")), "A_acum": num(t.get("area_acum_ha")), "fonte": t.get("fonte", "")}
-        if r["dn"] and r["dn"] > 5:                 # veio em mm
-            r["dn"] /= 1000
-        if r["hd_proj"] and r["hd_proj"] > 1.5:     # veio em %
-            r["hd_proj"] /= 100
-        if r["i_proj"] is not None and r["i_proj"] > 0.3:   # veio em %
-            r["i_proj"] /= 100
+        # unidade escrita no campo vale mais que o limiar (sem unidade: DN > 5 = mm; h/D > 1,5 e i > 0,3 = %)
+        dn, un = num_unidade(t.get("dn"))
+        r["dn"] = dn / 1000 if un == "mm" else dn / 100 if un == "cm" else dn / 1000 if un == "" and dn and dn > 5 else dn
+        hd, un = num_unidade(t.get("hd_proj"))
+        r["hd_proj"] = hd / 100 if hd is not None and (un == "%" or (un == "" and hd > 1.5)) else hd
+        i, un = num_unidade(t.get("declividade"))
+        r["i_proj"] = i / 100 if i is not None and (un == "%" or (un == "" and i > 0.3)) else i
         r["ref"] = f"{r['pv_mont']}→{r['pv_jus']}"
         trechos.append(r)
     if not trechos:
@@ -472,6 +491,10 @@ def conferir_sarjetas(conf, ent):
         if A is None or decl is None:
             item(sec, ref, "ALERTA", "Faltam a área de contribuição ou a declividade da sarjeta; trecho não verificado.")
             continue
+        if A <= 0 or decl <= 0:
+            item(sec, ref, "ALERTA", "Área ou declividade da sarjeta com valor inválido (zero ou negativo); trecho não "
+                 "verificado.")
+            continue
         tc = num(s.get("tc"), 10.0)
         Q = C * intensidade(T, tc) * A / 0.36 / 1000
         h = num(s.get("lamina"), CRIT["lamina_sarjeta"]) or CRIT["lamina_sarjeta"]
@@ -540,6 +563,9 @@ def conferir_reservatorio(conf, ent):
     if A is None or C is None or tc is None:
         item(sec, "dados", "ALERTA", "Faltam a área, o C pós-ocupação ou o tc da bacia do reservatório; não verificado.")
         return sec
+    if A <= 0:
+        item(sec, "dados", "ALERTA", "Área da bacia do reservatório com valor inválido (zero ou negativo); não verificado.")
+        return sec
     kc = num(r.get("kc"))
     per = num(r.get("perimetro_m"))
     if kc is None and per:
@@ -597,8 +623,9 @@ def conferir_reservatorio(conf, ent):
     v_lei, td_lei = volume(min(qs, q_pre))
     vd = num(r.get("volume_proj"))
     if vd is not None and vd + 1e-6 < v_lei * (1 - CRIT["tol"]):
-        item(sec, "volume", "VERIFICAR", f"Volume do projeto {fmt(vd, 1)} m³ menor que o necessário para soltar só a vazão "
-             f"de pré-desenvolvimento ({fmt(v_lei, 1)} m³; chuva crítica de {td_lei} min).",
+        item(sec, "volume", "VERIFICAR", f"Volume do projeto {fmt(vd, 1)} m³ menor que o necessário para a vazão de saída "
+             f"adotada (q_s = {fmt(min(qs, q_pre) * 1000, 1)} L/s, ≤ Q_pré = {fmt(q_pre * 1000, 1)} L/s): "
+             f"{fmt(v_lei, 1)} m³; chuva crítica de {td_lei} min.",
              f"{LEI}, art. 15, V; Aron e Kibler (1990), em Tucci (org.), Drenagem Urbana, ABRH, 1995", "norma")
     elif vd is not None:
         item(sec, "volume", "OK", f"Volume do projeto {fmt(vd, 1)} m³ ≥ necessário ({fmt(v_lei, 1)} m³).",
@@ -694,6 +721,9 @@ def conferir_hut(conf, ent):
              f"{LEI}, art. 15, I")
     if A is None:
         item(sec, "dados", "ALERTA", "Falta a área da bacia; HUT não verificado.")
+        return sec
+    if A <= 0 or (CN is not None and CN <= 0):
+        item(sec, "dados", "ALERTA", "Área da bacia ou CN com valor inválido (zero ou negativo); HUT não verificado.")
         return sec
     tc_k = 0.0195 * (L * 1000) ** 0.77 * (dH / (L * 1000)) ** -0.385 if L and dH else None
     tc_d = num(h.get("tc_min"))
@@ -811,12 +841,11 @@ K_MATERIAL = (("pmq", 1.7), ("pmf", 1.4), ("cbuq", 2.0), ("cauq", 2.0), ("concre
 
 def num_n(v):
     """N como o projeto escreve: "1,0 x 10^5", "5x10⁶", "1.0E+05", "10^6" ou número."""
-    import re
     if isinstance(v, (int, float)):
         return float(v)
     t = re.sub("[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: "^" + m.group().translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")),
                str(v or "")).replace(" ", "")
-    m = re.search(r"(?:(\d+(?:[.,]\d+)?)[x×*])?10(?:\^|\*\*)(-?\d+)", t)
+    m = re.search(r"(?:(\d+(?:[.,]\d+)?)[x×*·⋅.])?10(?:\^|\*\*|E\+?(?=-?\d))(-?\d+)", t, re.I)
     if m:
         return float((m.group(1) or "1").replace(",", ".")) * 10 ** int(m.group(2))
     return num(t)
@@ -845,7 +874,7 @@ def k_material(cam):
 
 def _tipo_camada(cam):
     c = _sem_acento(cam.get("camada"))
-    for t, chave in (("revest", "R"), ("sub", "S"), ("base", "B"), ("reforc", "REF")):
+    for t, chave in (("revest", "R"), ("reforc", "REF"), ("sub", "S"), ("base", "B")):
         if t in c:
             return chave
     return None
@@ -1041,7 +1070,7 @@ def conferir_terraplenagem(conf, ent):
         if not decl:
             item(sec, f"{nome}: item 2.4.3 I", "ALERTA", "As porcentagens das rampas não estão informadas no perfil (todas as "
                  "rampas devem ser informadas)", f"{PAV}, item 2.4.3, I")
-        elif max(abs(r) for r in decl) > 9:
+        elif round(max(abs(r) for r in decl), 2) > 9.0:      # 9,00% exato não é desconformidade
             item(sec, f"{nome}: item 2.4.3 I", "VERIFICAR", f"Rampa declarada de {fmt(max(abs(r) for r in decl), 2)}% no perfil: "
                  "máximo de 9%", f"{PAV}, item 2.4.3, I")
         # rampas
@@ -1053,17 +1082,20 @@ def conferir_terraplenagem(conf, ent):
         if piores:
             r, onde = max(piores)
             linha["Rampa máxima (%)"] = round(r, 2)
-            if r > 9:
+            if round(r, 2) > 9.0:
                 item(sec, f"{nome}: item 2.4.3 I", "VERIFICAR", f"Rampa de {fmt(r, 2)}% entre as estacas {onde}: máximo de 9%",
                      f"{PAV}, item 2.4.3, I")
             else:
                 item(sec, f"{nome}: item 2.4.3 I", "OK", f"Rampa máxima de {fmt(r, 2)}% (≤ 9%)")
         # cortes e aterros no subleito acima de 50 cm
-        desc = num(v.get("espessura_pavimento_cm"), 0) / 100
+        desc = e_ns / 100 if e_ns is not None else None
+        if desc is None and est:
+            item(sec, f"{nome}: item 2.4.3 I", "ALERTA", "Sem espessura do pavimento: corte/aterro no subleito não verificado",
+                 f"{PAV}, item 2.4.3, I")
         fora = []
-        for e in est:
+        for e in est if desc is not None else []:
             g, tr = num(e.get("cota_greide")), num(e.get("cota_terreno"))
-            if g is not None and tr is not None and abs(g - desc - tr) > 0.50:
+            if g is not None and tr is not None and abs(g - desc - tr) > 0.50 + 1e-6:
                 fora.append(f"{e.get('estaca')} ({'+' if g - desc > tr else '−'}{fmt(abs(g - desc - tr), 2)} m)")
         if fora:
             txt = (f"Corte ou aterro no subleito acima de 50 cm em {len(fora)} estaca(s): " + ", ".join(fora[:8]) +
@@ -1223,17 +1255,17 @@ def gravar_xlsx(conf, arq, entrada):
 
 def conferir(entrada):
     conf = Conferencia()
-    if entrada.get("rede"):
-        conferir_rede(conf, entrada)
-    if entrada.get("sarjetas"):
-        conferir_sarjetas(conf, entrada)
-    conferir_reservatorio(conf, entrada)
-    conferir_hut(conf, entrada)
-    conferir_lancamentos(conf, entrada)
-    if entrada.get("pavimento"):
-        conferir_pavimento(conf, entrada)
-    if entrada.get("terraplenagem"):
-        conferir_terraplenagem(conf, entrada)
+    for nome, fn, chave in (("rede", conferir_rede, "rede"), ("sarjetas", conferir_sarjetas, "sarjetas"),
+                            ("reservatório", conferir_reservatorio, None), ("HUT", conferir_hut, None),
+                            ("lançamentos", conferir_lancamentos, None), ("pavimento", conferir_pavimento, "pavimento"),
+                            ("terraplenagem", conferir_terraplenagem, "terraplenagem")):
+        if chave and not entrada.get(chave):
+            continue
+        try:
+            fn(conf, entrada)
+        except Exception as e:                  # uma seção que falha não derruba as outras
+            sec = conf.secao(f"falha_{nome}", f"Conferência — {nome}")
+            item(sec, nome, "VERIFICAR", f"conferência da seção {nome} falhou: {type(e).__name__}: {e}")
     cont = {}
     for s in conf.secoes:
         for it in s["itens"]:
