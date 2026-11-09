@@ -366,23 +366,23 @@ def teclado_caixa(filtro, pagina, paginas):
 
     def rapido(chave, rotulo):
         novo = (f"{chave} {palavras}".strip() if chave != ativo else palavras)    # tocar de novo desliga
-        return {"text": ("✔️ " if chave == ativo else "") + rotulo, "callback_data": f"cx:1:{codificar_filtro(novo)}"}
+        return {"text": ("✅ " if chave == ativo else "") + rotulo, "callback_data": f"cx:1:{codificar_filtro(novo)}"}
 
     linhas = []
     if paginas > 1:
-        linhas.append([{"text": "⏮️", "callback_data": f"cx:1:{f}"},
+        linhas.append([{"text": "◀️ Primeira", "callback_data": f"cx:1:{f}"},
                        {"text": "◀️", "callback_data": f"cx:{max(1, pagina - 1)}:{f}"},
                        {"text": f"{pagina}/{paginas}", "callback_data": "noop"},
                        {"text": "▶️", "callback_data": f"cx:{min(paginas, pagina + 1)}:{f}"},
-                       {"text": "⏭️", "callback_data": f"cx:{paginas}:{f}"}])
-    linhas.append([rapido("@meus", "🙋 Atribuídos a mim"), rapido("@externo", "⚖️ MP, Justiça e controle")])
+                       {"text": "▶️ Última", "callback_data": f"cx:{paginas}:{f}"}])
+    linhas.append([rapido("@meus", "👤 Atribuídos a mim"), rapido("@externo", "⚖️ MP, Justiça e controle")])
     linhas.append([rapido("@alta", "🔴 Alta"), rapido("@media", "🟡 Média"), rapido("@sem_analise", "🧠 Sem análise")])
     linhas.append([rapido("@sem_atribuicao", "👤 Sem atribuição"), rapido("@novos", "🆕 Novos"),
                    rapido("@30dias", "⏳ +30 dias")])
-    linhas.append([rapido("@nao_vis", "👁️ Não visualizados"), rapido("@andamento", "📝 Com andamento"),
-                   rapido("@fora", "↪️ Fora da competência")])
-    linhas.append([rapido("@prazo", "⏰ Prazo"), rapido("@assinar", "✍️ A assinar"),
-                   {"text": "🧭 Painel", "callback_data": "go:painel"}])
+    linhas.append([rapido("@nao_vis", "🆕 Não visualizados"), rapido("@andamento", "📋 Com andamento"),
+                   rapido("@fora", "📤 Fora da competência")])
+    linhas.append([rapido("@prazo", "📅 Prazo"), rapido("@assinar", "✍️ A assinar"),
+                   {"text": "📋 Painel", "callback_data": "go:painel"}])
     ultima = [{"text": "🔎 Buscar", "callback_data": "ask:buscar"}, {"text": "🔄 Atualizar", "callback_data": f"cx:{pagina}:{f}"}]
     if filtro:
         ultima.insert(0, {"text": "✖️ Limpar filtro", "callback_data": "cx:1:"})
@@ -398,13 +398,13 @@ def cmd_caixa(texto, msg_id=None, pagina=1):
     try:
         r = modulo_resumo().caixa_pagina(filtro, pagina, eu=quem_sou(chat_atual()))
     except Exception as e:
-        enviar(f"Não consegui montar a caixa: {e}")
+        enviar(f"❌ Não consegui montar a caixa. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return
     texto_msg = r["texto"]
     if multiunidade(chat_atual()):
         texto_msg = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto_msg
     if tarefa.ocupada():
-        texto_msg = f"⏳ <i>Tarefa em andamento: {tarefa.nome}. Os dados podem mudar ao final.</i>\n\n" + texto_msg
+        texto_msg = f"⏳ <i>Estou fazendo outra tarefa: {tarefa.nome}. Os dados podem mudar quando ela terminar.</i>\n\n" + texto_msg
     botoes = teclado_caixa(filtro, r["pagina"], r["paginas"])
     if msg_id:
         editar(msg_id, texto_msg, botoes=botoes)
@@ -417,10 +417,10 @@ def cmd_painel(msg_id=None):
     try:
         texto_msg, grupos = modulo_resumo().painel(eu=quem_sou(chat_atual()))
     except Exception as e:
-        enviar(f"Não consegui montar o painel: {e}")
+        enviar(f"❌ Não consegui montar o painel. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return
     bts = [b(f"{rot.split(' ', 1)[0]} {rot.split(' ', 1)[1]} ({n})", f"cx:1:{f}") for f, rot, n in grupos]
-    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("📊 Gargalos", "go:gargalos"), b("🗓️ Reunião", "go:reuniao")],
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("📊 Gargalos", "go:gargalos"), b("📅 Reunião", "go:reuniao")],
                                                                [b("📥 Caixa", "go:caixa"), b("🏠 Início", "aj:inicio")]]
     teclado = _filtrar(teclado)
     if msg_id:
@@ -482,7 +482,7 @@ def gravar_prazo(digitos, texto):
         tmp.write_text(json.dumps(prazos, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(r.ARQ_PRAZOS)
     registrar("prazo", f"{r.formatar_numero(digitos)}: " + (f"{dia:%d/%m/%Y} {motivo}" if dia else "apagado"))
-    enviar("🗑️ Prazo apagado." if dia is None else f"✅ Prazo registrado: {dia:%d/%m/%Y}" + (f" · {motivo}" if motivo else ""))
+    enviar("✖️ Prazo apagado." if dia is None else f"✅ Prazo registrado: {dia:%d/%m/%Y}" + (f" · {motivo}" if motivo else ""))
     cmd_processo(f"/processo {digitos}")
 
 
@@ -554,12 +554,12 @@ def menu_gestao(digitos, msg_id, topo=""):
         return
     gs = r.gestao_de(digitos, reg, a)
     texto_msg = ((topo + "\n\n") if topo else "") + (
-        f"🗂️ <b>Controle interno · {h_(r.formatar_numero(digitos))}</b>\n{r.linha_gestao(gs)}\n\n"
+        f"📋 <b>Controle interno · {h_(r.formatar_numero(digitos))}</b>\n{r.linha_gestao(gs)}\n\n"
         "Escolha a nova etapa ou o responsável. Não muda nada no SEI.")
-    bts = [b(("✔️ " if k == gs["etapa"] and not gs["auto"] else "") + rot, f"ge:{digitos}:{k}") for k, rot in r.ETAPAS.items()]
+    bts = [b(("✅ " if k == gs["etapa"] and not gs["auto"] else "") + rot, f"ge:{digitos}:{k}") for k, rot in r.ETAPAS.items()]
     teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
-    teclado += [[b("👤 Responsável", f"gr:{digitos}"), b("📜 Histórico", f"gh:{digitos}")],
-                [b("📝 Observação na última mudança", f"gob:{digitos}")] if gs["historico"] else [],
+    teclado += [[b("👤 Responsável", f"gr:{digitos}"), b("📋 Histórico", f"gh:{digitos}")],
+                [b("📝 Anotar observação", f"gob:{digitos}")] if gs["historico"] else [],
                 [b("📄 Cartão", f"pc:{digitos}")]]
     teclado = {"inline_keyboard": [l for l in teclado if l]}
     editar(msg_id, texto_msg, botoes=teclado) if msg_id else enviar(texto_msg, html=True, botoes=teclado)
@@ -578,14 +578,14 @@ def tratar_botao_gestao(acao, resto, msg_id):
     elif acao == "gr":
         nomes = responsaveis_possiveis()
         bts = [b(n, f"gu:{digitos}:{i}") for i, n in enumerate(nomes)]
-        tec = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("⌨️ Outro nome", f"gu:{digitos}:x")],
-                                                               [b("⬅️ Voltar", f"gs:{digitos}")]]
+        tec = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("Outro nome", f"gu:{digitos}:x")],
+                                                               [b("◀️ Voltar", f"gs:{digitos}")]]
         editar(msg_id, f"👤 <b>Responsável por {h_(r.formatar_numero(digitos))}</b>\nQuem fica com o processo? "
                        "A troca fica no histórico (não há opção de deixar sem responsável).", botoes={"inline_keyboard": tec})
     elif acao == "gu":
         if arg == "x":
             ESPERAS[chat_atual()] = {"acao": "resp_gestao", "extra": digitos, "ate": time.time() + 600}
-            enviar("⌨️ Mande o <b>nome</b> do responsável:", html=True, botoes=teclado("Ex.: Bruno Araújo"))
+            enviar("👤 Mande o <b>nome</b> do responsável.", html=True, botoes=teclado("Ex.: Bruno Araújo"))
             return
         nomes = responsaveis_possiveis()
         if arg.isdigit() and int(arg) < len(nomes):
@@ -593,18 +593,18 @@ def tratar_botao_gestao(acao, resto, msg_id):
             menu_gestao(digitos, msg_id, f"✅ Responsável: {nomes[int(arg)]}" if mudou else "Já era o responsável.")
     elif acao == "gh":
         hist = r.ler_gestao().get(digitos, {}).get("historico", [])
-        linhas = [f"📜 <b>Histórico interno · {h_(r.formatar_numero(digitos))}</b>"]
+        linhas = [f"📋 <b>Histórico interno · {h_(r.formatar_numero(digitos))}</b>"]
         for x in reversed(hist[-20:]):
             de, para = (r.ETAPAS.get(x["de"], x["de"] or "—"), r.ETAPAS.get(x["para"], x["para"])) if x["campo"] == "etapa" \
                 else (x["de"] or "—", x["para"])
             linhas.append(f"• {x['em'][8:10]}/{x['em'][5:7]} {x['em'][11:16]} · {h_(x['por'])}: "
                           f"{'etapa' if x['campo'] == 'etapa' else 'responsável'} {h_(de)} → <b>{h_(para)}</b>"
                           + (f"\n   <i>{h_(x['obs'])}</i>" if x.get("obs") else ""))
-        enviar("\n".join(linhas) if hist else "Sem mudanças registradas ainda.", html=True,
-               botoes={"inline_keyboard": [[b("⬅️ Etapa e responsável", f"gs:{digitos}")]]})
+        enviar("\n".join(linhas) if hist else "Ainda não há mudança registrada neste processo.", html=True,
+               botoes={"inline_keyboard": [[b("◀️ Etapa e responsável", f"gs:{digitos}")]]})
     elif acao == "gob":
         ESPERAS[chat_atual()] = {"acao": "obs_gestao", "extra": digitos, "ate": time.time() + 600}
-        enviar("📝 Mande a observação (ex.: \"minuta concluída\", \"aguardando retorno da GERAAM\"):",
+        enviar("📝 Mande a observação. Ex.: \"minuta concluída\" ou \"aguardando retorno da GERAAM\".",
                botoes=teclado("Digite aqui"))
 
 
@@ -612,11 +612,11 @@ def cmd_gargalos():
     try:
         texto_msg, etapas, carga = modulo_resumo().gargalos()
     except Exception as e:
-        enviar(f"Não consegui montar os gargalos: {e}")
+        enviar(f"❌ Não consegui montar os gargalos. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return
     bts = [b(f"{rot} ({n})", f"cx:1:@et_{k}") for k, rot, n in etapas]
     bts += [b(f"👤 {n} ({q})", "cx:1:" + codificar_filtro(f"@resp={n.replace(' ', '_')}")) for n, q in carga]
-    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("🧭 Painel", "go:painel"), b("🗓️ Reunião", "go:reuniao")]]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[b("📋 Painel", "go:painel"), b("📅 Reunião", "go:reuniao")]]
     enviar(texto_msg, html=True, botoes=_filtrar(teclado))
 
 
@@ -636,19 +636,19 @@ def cmd_reuniao():
     try:
         texto_msg = modulo_resumo().reuniao(desde=desde)
     except Exception as e:
-        enviar(f"Não consegui montar a pauta: {e}")
+        enviar(f"❌ Não consegui montar a pauta. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return
     for parte in modulo_resumo().partir(texto_msg, 3800):
         enviar(parte, html=True)
-    enviar("Ao fim da reunião, encerre para a próxima pauta mostrar só o que mudou depois dela.",
-           botoes=_filtrar([[b("✅ Encerrar reunião", "rn:fim")], [b("🧭 Painel", "go:painel"), b("📊 Gargalos", "go:gargalos")]]))
+    enviar("Ao fim da reunião, toque em ✅ Encerrar reunião: a próxima pauta mostra só o que mudou depois dela.",
+           botoes=_filtrar([[b("✅ Encerrar reunião", "rn:fim")], [b("📋 Painel", "go:painel"), b("📊 Gargalos", "go:gargalos")]]))
 
 
 def cmd_auditoria(texto):
     """/auditoria <processo ou nome>: as últimas ações registradas que citam o termo."""
     termo = texto.split(maxsplit=1)[1].strip() if len(texto.split()) > 1 else ""
     if not termo:
-        enviar("Diga o que procurar: /auditoria 25.18.000003980-3 ou /auditoria Bruno")
+        enviar("Mande o que procurar. Ex.: /auditoria 25.18.000003980-3 ou /auditoria Bruno")
         return
     digitos = re.sub(r"\D", "", termo)
     alvo = normalizar_txt(termo)
@@ -665,9 +665,9 @@ def cmd_auditoria(texto):
     except FileNotFoundError:
         pass
     if not achadas:
-        enviar(f"Nada registrado com “{termo}”.")
+        enviar(f"Não há registro com “{termo}”. Confira a grafia ou tente outro termo.")
         return
-    linhas = [f"🧾 <b>Auditoria · {h_(termo)}</b> · {len(achadas)} registro(s), os 25 mais recentes"]
+    linhas = [f"📋 <b>Auditoria · {h_(termo)}</b> · {plural(len(achadas), 'registro')} (mostro os 25 mais recentes)"]
     for x in reversed(achadas[-25:]):
         linhas.append(f"• {x['t'][8:10]}/{x['t'][5:7]} {x['t'][11:16]} · {h_(x.get('nome', ''))} · {h_(x.get('acao', ''))}: "
                       f"{h_(str(x.get('detalhe', ''))[:120])}")
@@ -685,11 +685,11 @@ def cmd_buscar(texto):
         cmd_processo(f"/processo {consulta}")    # número de processo: cartão ou busca no SEI
         return
     if consulta:
-        enviar("🔎 Buscando… (a primeira busca depois de uma coleta grande pode levar alguns segundos)")
+        enviar("🔎 Buscando… A primeira busca depois de uma leitura grande do SEI pode levar alguns segundos.")
     try:
         msgs = modulo_resumo().busca_mensagens(consulta)
     except Exception as e:
-        msgs = [f"Não consegui buscar: {e}"]
+        msgs = [f"❌ Não consegui fazer a busca. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
     for m in msgs:
         enviar(m, html=True)
         time.sleep(0.4)
@@ -703,14 +703,14 @@ def cmd_palavras(texto):
         importlib.reload(sei_busca)
         if resto.startswith("+"):
             ok = sei_busca.adicionar_termo(resto[1:])
-            enviar("✅ Acrescentado. Na próxima busca ou planilha, os processos são marcados de novo."
-                   if ok else "Esse termo já está na lista (ou veio vazio).")
+            enviar("✅ Termo acrescentado. Os processos são marcados de novo na próxima busca ou planilha."
+                   if ok else "Esse termo já está na lista ou veio vazio.")
         elif resto.startswith("-"):
             ok = sei_busca.remover_termo(resto[1:])
-            enviar("🗑️ Retirado da lista." if ok else "Não achei esse termo na lista. Mande /palavras para ver.")
+            enviar("✖️ Termo retirado da lista." if ok else "Não achei esse termo na lista. Mande /palavras para ver a lista.")
         enviar(modulo_resumo().palavras_mensagem(), html=True)
     except Exception as e:
-        enviar(f"Não consegui mexer na lista: {e}")
+        enviar(f"❌ Não consegui alterar a lista. Tente de novo; se o erro continuar, avise o administrador. ({e})")
 
 
 def _filtrar(teclado):
@@ -726,21 +726,21 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     if not tem_analise:
         analise = b("🧠 Analisar", f"anl:{digitos}")
     elif profundidade == "minuciosa":
-        analise = b("🔬 Refazer profunda", f"am:{digitos}")
+        analise = b("🔬 Refazer aprofundada", f"am:{digitos}")
     else:
-        analise = b("🔬 Análise profunda", f"am:{digitos}")
+        analise = b("🔬 Análise aprofundada", f"am:{digitos}")
     teclado = [[b("📎 Documentos", f"docs:{digitos}"), b("📋 Completo", f"full:{digitos}")],
                [analise, b("🔄 Atualizar do SEI", f"var:{digitos}")]]
     if tem_analise and analise_nao_e_opus(digitos):     # análise de Sonnet (padrão ou profunda híbrida)
-        teclado.append([b("✨ Profunda com Opus", f"ao:{digitos}")])
+        teclado.append([b("🔬 Aprofundar com Opus", f"ao:{digitos}")])
     teclado.append([b("📝 Produzir documento", f"px:{digitos}")])
     if tem_analise:                                    # 2026-10-24.8: só o administrador vê (BOTOES_ADMIN)
-        teclado.append([b("✍️ Responder (automático)", f"rs:{digitos}")])
+        teclado.append([b("📝 Resposta automática", f"rs:{digitos}")])
     if tem_analise and tem_conferencia(digitos):       # 📐 empreendimento com conferência técnica (análise profunda)
-        teclado.append([b("📐 Relatório técnico (PDF)", f"ctr:{digitos}")])
+        teclado.append([b("📐 Relatório técnico", f"ctr:{digitos}")])
     if desenhos:
         teclado.append([b(f"📐 Desenhos ({desenhos})", f"dc:{digitos}:1:d")])
-    mais = "🛠️ Mais ações" + (" · 📌" if nivel_de(chat_atual()) == "admin" and acompanhado(digitos) else "")
+    mais = "Mais ações" + (" (📌)" if nivel_de(chat_atual()) == "admin" and acompanhado(digitos) else "")
     if len(botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"]) > 1:
         teclado.append([b(mais, f"pm:{digitos}")])        # só aparece se houver ação permitida lá dentro
     teclado.append([b("📥 Caixa", "go:caixa"), b("🏠 Início", "aj:inicio")])
@@ -771,8 +771,8 @@ def enviar_relatorio_conferencia(numero, avisar_sem=True):
     numero = modulo_resumo().formatar_numero(so_digitos(numero))
     if not tem_conferencia(numero):
         if avisar_sem:
-            enviar(f"📐 {numero} ainda não tem conferência técnica. Ela sai na 🔬 análise profunda de projetos "
-                   "(empreendimentos: cálculo, geometria e parâmetros).")
+            enviar(f"📐 O processo {numero} ainda não tem conferência técnica (cálculo, geometria e parâmetros). Ela é feita "
+                   "na análise aprofundada de projetos de empreendimento: toque em 🔬 Análise aprofundada no cartão.")
         return False
     try:
         caminho, erro, r = modulo_conferencia().gerar(numero)
@@ -780,10 +780,10 @@ def enviar_relatorio_conferencia(numero, avisar_sem=True):
         caminho, erro, r = None, repr(e)[:300], {}
     evento("relatorio_conferencia", processo=numero, ok=bool(caminho), erro=(erro or "")[:200])
     if not caminho:
-        enviar(f"⚠️ Não consegui gerar o relatório técnico de {numero}: {h_(erro or '')[:600]}", html=True)
+        enviar(f"❌ Não consegui gerar o relatório técnico de {numero}. Peça de novo; se o erro continuar, avise o administrador.\n<i>{h_(erro or '')[:600]}</i>", html=True)
         return False
     legenda = (f"📐 <b>Conferência técnica</b> · {numero}\n✅ {r['ok']} conferem · ❌ {r['nc']} não conferem · "
-               f"⚠️ {r['at']} atenção · ❔ {r['nv']} não verificáveis" + (f" · 🧮 {r['robo']} contas do robô" if r.get("robo") else "")
+               f"⚠️ {r['at']} atenção · ❔ {r['nv']} não verificáveis" + (f" · {r['robo']} contas refeitas por mim" if r.get("robo") else "")
                + "\n<i>Resumo primeiro; no detalhamento, cada item com a norma, o dispositivo e o texto dele.</i>")
     return enviar_pdf(chat_atual(), caminho, legenda)
 
@@ -802,21 +802,21 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
     if tem_analise and profundidade != "minuciosa":
         teclado.append([b("🧠 Reanálise padrão", f"anl:{digitos}")])
     if tem_analise:
-        teclado.append([b("✏️ Corrigir a análise", f"ca:{digitos}")])
-    teclado.append([b("🔍 Ver revisão processual" if tem_revisao else "🔍 Revisão processual",
+        teclado.append([b("📝 Corrigir a análise", f"ca:{digitos}")])
+    teclado.append([b("🔎 Ver a revisão" if tem_revisao else "🔎 Revisão processual",
                       f"rr:{digitos}" if tem_revisao else f"rv:{digitos}")])
     if tem_analise:
         teclado.append([b("🧮 Conferir cálculos", f"cc:{digitos}")])
-    teclado.append([b("🗂️ Etapa e responsável", f"gs:{digitos}"), b("📅 Prazo", f"pz:{digitos}")])
+    teclado.append([b("📋 Etapa e responsável", f"gs:{digitos}"), b("📅 Prazo", f"pz:{digitos}")])
     teclado.append([b("📤 Preparar envio", f"pe:{digitos}")])
-    teclado.append([b("📐 Só a peça (sem revisar pendências)", f"pp:{digitos}")])
+    teclado.append([b("📝 Só a peça técnica", f"pp:{digitos}")])
     if sei_unidades.ativa() == "GERCON":            # fase 3: instrução de licitação
-        teclado.append([b("📦 Pacote de instrução", f"lp:{digitos}"), b("🔎 Pré-parecer", f"lq:{digitos}")])
+        teclado.append([b("📝 Pacote de instrução", f"lp:{digitos}"), b("🔎 Pré-parecer", f"lq:{digitos}")])
         teclado.append([b("📐 Orçar projeto", f"op:ini:{digitos}")])
     if nivel_de(chat_atual()) == "admin":
-        teclado.append([b("📌 Deixar de acompanhar", f"ac:rm:{digitos}") if acompanhado(digitos)
-                        else b("📌 Acompanhar andamentos", f"ac:add:{digitos}")])
-    teclado.append([b("⬅️ Voltar", f"pv:{digitos}")])
+        teclado.append([b("📌 Parar de acompanhar", f"ac:rm:{digitos}") if acompanhado(digitos)
+                        else b("📌 Acompanhar", f"ac:add:{digitos}")])
+    teclado.append([b("◀️ Voltar", f"pv:{digitos}")])
     return _filtrar(teclado)
 
 
@@ -850,7 +850,7 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True):
     try:
         c = modulo_resumo().cartao_processo(numero)
     except Exception as e:
-        enviar(f"Não consegui montar o cartão de {numero}: {e}")
+        enviar(f"❌ Não consegui montar o cartão de {numero}. Tente de novo; se o erro continuar, avise o administrador. ({e})")
         return
     if not c["achou"] and multiunidade(chat_atual()):    # está em outra caixa da pessoa?
         for s in unidades_do_chat(chat_atual()):
@@ -858,14 +858,14 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True):
                 continue
             with sei_unidades.usar(s):
                 if modulo_resumo().achar_pasta(numero):
-                    enviar(f"{sei_unidades.rotulo(s)} · processo da caixa <b>{s}</b>; ele não está na caixa em que "
-                           "você está agora.",
+                    enviar(f"{sei_unidades.rotulo(s)} · Este processo é da caixa <b>{s}</b>, não da caixa em que você está agora. "
+                           "Toque abaixo para trabalhar nela.",
                            html=True, botoes={"inline_keyboard": [[b(f"Trabalhar como {s}", f"tc:{s}:{c['digitos']}"),
                                                                    b("🏠 Início", "aj:inicio")]]})
                     return
     if not c["achou"] and buscar_no_sei and permitido(nivel_de(chat_atual()), botao="ps:"):
         num = modulo_resumo().formatar_numero(numero)
-        enviar(f"🔎 O processo <b>{num}</b> não está na base do robô. Vou procurar no SEI.", html=True)
+        enviar(f"🔎 O processo <b>{num}</b> ainda não foi lido por mim. Vou procurar no SEI.", html=True)
         procurar_no_sei(num)
         return
     if c["achou"]:
@@ -885,7 +885,7 @@ def enviar_completo(numero):
     try:
         msgs = modulo_resumo().resumo_mensagens(numero)
     except Exception as e:
-        msgs = [f"Não consegui montar o resumo de {numero}: {e}"]
+        msgs = [f"❌ Não consegui montar o resumo de {numero}. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
     d = so_digitos(numero)
     try:
         n_normas = modulo_resumo().quantas_normas(numero)
@@ -893,8 +893,8 @@ def enviar_completo(numero):
         n_normas = 0
     for i, m in enumerate(msgs):
         fim = i == len(msgs) - 1
-        teclado = ([[b(f"📚 Normas citadas ({n_normas})", f"nc:{d}")]] if n_normas else []) + \
-                  [[b("📂 Documentos", f"dc:{d}:1:"), b("📄 Cartão", f"pc:{d}")], [b("📥 Caixa", "go:caixa")]]
+        teclado = ([[b(f"⚖️ Normas citadas ({n_normas})", f"nc:{d}")]] if n_normas else []) + \
+                  [[b("📎 Documentos", f"dc:{d}:1:"), b("📄 Cartão", f"pc:{d}")], [b("📥 Caixa", "go:caixa")]]
         enviar(m, html=True, botoes={"inline_keyboard": teclado} if fim else None)
         time.sleep(0.4)
 
@@ -904,9 +904,9 @@ def enviar_normas(numero):
     try:
         msgs = modulo_resumo().normas_mensagens(numero)
     except Exception as e:
-        msgs = [f"Não consegui montar as normas: {e}"]
+        msgs = [f"❌ Não consegui montar as normas. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
     if not msgs:
-        enviar("A análise deste processo não cita normas reconhecidas.")
+        enviar("⚖️ A análise deste processo não cita nenhuma norma que eu reconheça na biblioteca.")
         return
     d = so_digitos(numero)
     for i, m in enumerate(msgs):
@@ -957,7 +957,7 @@ def em_thread(funcao, *args, **kwargs):
             evento("erro", onde=getattr(funcao, "__name__", "thread"), erro=repr(e)[:300])
             if funcao is rotina_noturna and ROTINA.get("em_curso"):
                 gravar_rotina(em_curso=False, etapa="interrompida")
-                enviar(f"🌙 A rotina noturna parou com erro ({repr(e)[:160]}). Marquei como interrompida.", chat=CHAT_ID)
+                enviar(f"🌙 A rotina da noite parou com erro e ficou marcada como interrompida. Detalhe: {repr(e)[:160]}", chat=CHAT_ID)
 
     threading.Thread(target=alvo, daemon=True).start()
 
@@ -1112,7 +1112,8 @@ def enviar_arquivo(caminho, legenda=""):
         api("sendDocument", {"chat_id": chat_atual(), "caption": legenda[:1000]}, arquivo=caminho,
             timeout=max(120, int(tam / 50_000)))      # arquivos grandes: até ~15 min de envio
     except Exception as e:
-        enviar(f"Não consegui enviar o arquivo ({e}). Ele está em: {caminho}")
+        enviar(f"❌ Não consegui enviar o arquivo pelo Telegram. Peça de novo; se o erro continuar, avise o administrador. "
+               f"(O arquivo ficou em {caminho}. Detalhe: {e})")
 
 
 # ------------------------------------------------------------ arquivos da coleta
@@ -1131,13 +1132,13 @@ def gerar_e_enviar_planilha(legenda_extra=""):
     pasta = pasta_mais_recente()
     planilhas = sorted(pasta.glob("planilha_caixa_*.xlsx")) if pasta else []
     if r.returncode != 0 or not planilhas:
-        enviar(f"Não consegui gerar a planilha:\n{saida[-1500:]}")
+        enviar(f"❌ Não consegui gerar a planilha. Peça de novo; se o erro continuar, avise o administrador.\n{saida[-1500:]}")
         return
     resumo = " ".join(l.strip() for l in saida.splitlines() if "processo" in l)
     m = re.search(r"(\d+) processo\(s\) na unidade, (\d+) sa\w+, (\d+) ainda sem an\w+(?:, (\d+) não vis)?", resumo)
     if m:
-        resumo = (f"📥 {m[1]} na unidade · 🚪 {m[2]} saíram" + (f" · 🧠 {m[3]} sem análise" if m[3] != "0" else "")
-                  + (f" · 👁️ {m[4]} não visualizados" if m[4] else ""))
+        resumo = (f"📥 {m[1]} na unidade · {m[2]} saíram" + (f" · {m[3]} sem análise" if m[3] != "0" else "")
+                  + (f" · {m[4]} não visualizados" if m[4] else ""))
     enviar_arquivo(planilhas[-1], f"📊 Planilha da caixa · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
 
 
@@ -1145,7 +1146,7 @@ def texto_novidades():
     pasta = pasta_mais_recente()
     arq = pasta / "_novidades.txt" if pasta else None
     if not arq or not arq.exists():
-        return "Ainda não há coleta com novidades."
+        return "Ainda não há lista de novidades. Ela sai depois da próxima atualização da caixa."
     return arq.read_text(encoding="utf-8")
 
 
@@ -1373,8 +1374,9 @@ def cmd_varrer(texto):
     completa = bool(re.search(r"\bcomplet", texto, re.I)) and not numeros
     alvo = f"do processo {numeros[0]}" if unico else (f"de {len(numeros)} processos" if numeros else
                                                       ("completa da caixa" if completa else "da caixa"))
-    painel = Painel(f"Varredura {alvo}", "🔎")
-    painel.atualizar(0.0, etapa="🌐 Conectando ao Chrome…", forcar=True)
+    painel = Painel(f"Atualização do processo {numeros[0]}" if unico else f"Atualização de {len(numeros)} processos" if numeros
+                    else "Varredura completa da caixa" if completa else "Atualização da caixa", "🔄")
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", forcar=True)
     estado_var = {"saidas": 0, "saidas_feitas": 0}
 
     def ao_ler(linha):
@@ -1389,15 +1391,15 @@ def cmd_varrer(texto):
             painel.atualizar(peso * (i - 1) / n, etapa=f"📥 Processo {i} de {n}", detalhe=m.group(3))
         elif "saíram da caixa" in linha:
             estado_var["saidas"] = int(re.match(r"\s*(\d+)", linha).group(1))
-            painel.atualizar(0.95, etapa=f"🚪 Pesquisando {estado_var['saidas']} saída(s) da unidade", forcar=True)
+            painel.atualizar(0.95, etapa=f"📤 Conferindo para onde foram {plural(estado_var['saidas'], 'processo')} que saíram", forcar=True)
         elif estado_var["saidas"] and re.match(r"\s{2}(\(nova tentativa\) )?\d{2}\.\d{1,2}\.\d{9}-\d$", linha):
             estado_var["saidas_feitas"] += 1
             f = estado_var["saidas_feitas"] / max(estado_var["saidas"], 1)
             painel.atualizar(0.95 + 0.05 * f, detalhe=linha.strip())
         elif linha.startswith("Varredura rápida"):
-            painel.atualizar(detalhe="rápida: parados conferidos há pouco não são reabertos")
+            painel.atualizar(detalhe="atualização: processos sem andamento conferidos há pouco não são reabertos")
         elif linha.startswith("Coleta concluída"):
-            painel.atualizar(1.0, etapa="🗂️ Gravando…", detalhe="", forcar=True)
+            painel.atualizar(1.0, etapa="Gravando o que foi lido…", detalhe="", forcar=True)
         elif linha.startswith("      erro:") or linha.startswith("      lendo o documento da saída"):
             painel.atualizar(detalhe=linha.strip()[:90])
 
@@ -1406,8 +1408,8 @@ def cmd_varrer(texto):
                 and not ROTINA.get("varredura_repetida") and dentro_da_rotina(margem_min=120)):
             ROTINA["varredura_repetida"] = True       # caiu no meio (rede, navegador): mais uma vez, reaproveitando
             evento("rotina", etapa="varredura_de_novo", codigo=codigo)
-            painel.concluir(f"A varredura parou (código {codigo}). Em 5 min tento de novo; o que já foi conferido "
-                            "é reaproveitado.", "🔁")
+            painel.concluir(f"A varredura parou no meio (código {codigo}). Tento de novo em 5 min e aproveito o que já "
+                            "foi conferido.", "🔄")
 
             def de_novo():
                 time.sleep(300)
@@ -1426,7 +1428,7 @@ def cmd_varrer(texto):
         if codigo in (3, 4):
             texto_erro, _ = explicar_coleta(codigo, ultimas)
             if codigo == 3 and ENTRAR_SOZINHO and tem_credencial() and not estado_var.get("tentou_login"):
-                painel.concluir(texto_erro + " Vou entrar e começar de novo.", "🔐")
+                painel.concluir(texto_erro + " Vou entrar no SEI e começar de novo.", "🔑")
                 tarefa.proc, tarefa.nome = None, ""
                 if entrar_no_sei(avisar=False):
                     estado_var["tentou_login"] = True
@@ -1443,31 +1445,32 @@ def cmd_varrer(texto):
             except Exception:
                 pass
             if not dados.get("andamentos"):
-                painel.concluir("Não consegui abrir esse processo no SEI: o número pode não existir, ou o processo "
-                                "é <b>sigiloso/restrito</b> e a unidade não tem acesso a ele.", "🔎")
+                painel.concluir("Não consegui abrir esse processo no SEI. O número pode estar errado, ou o processo é "
+                                "<b>sigiloso ou restrito</b> e a unidade não tem acesso. Confira o número.", "❌")
                 return
             fora = dados.get("passou_pela_unidade") is False
             if fora:
-                painel.atualizar(etapa=f"🚫 Não passou pela {sei_unidades.ativa()} · analisando mesmo assim", forcar=True)
-            aviso = "" if codigo == 0 else (f"⚠️ A varredura terminou com problema (código {codigo}); "
-                                           "abaixo, o que havia na última coleta.\n"
+                painel.atualizar(etapa=f"⚠️ Não passou pela {sei_unidades.ativa()}; analiso mesmo assim", forcar=True)
+            aviso = "" if codigo == 0 else (f"⚠️ A leitura no SEI terminou com problema (código {codigo}). "
+                                           "Abaixo, os dados da última leitura.\n"
                                            + "\n".join(ultimas[-4:]))
             if codigo == 0 and ANALISE_ATIVA and ANALISAR_APOS_VARRER and precisa_analisar(numeros[0]):
-                painel.atualizar(None, etapa="🧠 Coleta pronta · analisando no Claude Code",
-                                 detalhe="o Claude Code não informa o quanto falta; leva alguns minutos", forcar=True)
+                painel.atualizar(None, etapa="🧠 Processo lido · o Claude está analisando",
+                                 detalhe="leva alguns minutos; não há como saber quanto falta", forcar=True)
                 ok, erro = analisar_processo_agora(numeros[0], painel)
-                aviso = "" if ok else f"⚠️ A análise não terminou: {erro}\nAbaixo, os dados da coleta."
-                painel.concluir(("Coletado e analisado." if ok else "Coletado; a análise não terminou.")
+                aviso = "" if ok else f"⚠️ A análise não terminou: {erro}\nAbaixo, os dados lidos no SEI. Peça a análise de novo pelo cartão."
+                painel.concluir(("Processo lido no SEI e analisado." if ok else "Processo lido no SEI; a análise não terminou.")
                                 + (f" Este processo <b>não passou pela {sei_unidades.ativa()}</b>." if fora else ""),
                                 "✅" if ok else "⚠️")
             else:
-                painel.concluir("Coletado." if codigo == 0 else "Terminou com problema.", "✅" if codigo == 0 else "⚠️")
+                painel.concluir("Processo lido no SEI." if codigo == 0 else "A leitura terminou com problema; veja o aviso abaixo.",
+                                "✅" if codigo == 0 else "⚠️")
             enviar_resumo(numeros[0], aviso)
             return
         if codigo == 0:
             analisar = ANALISE_ATIVA and ANALISAR_APOS_VARREDURA and achar_claude()
-            painel.concluir("Coleta completa. " + ("As novidades vêm a seguir e já começo a análise." if analisar else
-                                                   "As novidades vêm a seguir."))
+            painel.concluir("Caixa lida no SEI. " + ("As novidades vêm a seguir; depois começo a análise." if analisar else
+                                                    "As novidades vêm a seguir."))
             enviar_novidades()
             avisar_relacionados_novos()
             if analisar:
@@ -1480,15 +1483,15 @@ def cmd_varrer(texto):
                     em_thread(rotina_continuar)
         elif (any(x.startswith("PARADO:") for x in ultimas) and ENTRAR_SOZINHO and tem_credencial()
               and not estado_var.get("tentou_login")):
-            painel.concluir("A sessão do SEI caiu no meio. Vou entrar de novo e continuar de onde parou.", "🔐")
+            painel.concluir("O login no SEI caiu no meio. Vou entrar de novo e continuar de onde parei.", "🔑")
             tarefa.proc, tarefa.nome = None, ""
             if entrar_no_sei(avisar=False):
                 estado_var["tentou_login"] = True
                 em_thread(depois_da_tarefa, cmd_varrer, texto)
             else:
-                enviar("⚠️ Não consegui entrar de novo no SEI. Faça login na tela do aparelho e peça a varredura de novo.")
+                enviar("❌ Não consegui entrar de novo no SEI. Entre pelo navegador do SEI e peça a varredura de novo.")
         else:
-            painel.concluir(f"Terminou com problema (código {codigo}). Últimas linhas:\n"
+            painel.concluir(f"A varredura terminou com problema; o que foi lido até aqui ficou salvo. Últimas linhas (código {codigo}):\n"
                             + "\n".join(sem_tags(x) for x in ultimas[-6:]), "⚠️")
             gerar_planilha_silenciosa()
             if ROTINA["em_curso"]:
@@ -1547,7 +1550,7 @@ def leve_outras_caixas(painel=None, texto="", icone="✅"):
     acesso (código 7): pula em silêncio (a rotina da noite já avisa 1×/dia). Sem análise de dia. Acrescenta ao painel
     da GEREST uma linha por unidade."""
     outras = [s for s in unidades_coletadas() if s != sei_unidades.PADRAO]
-    if not outras or not tarefa.ocupar("conferência leve das outras caixas", chrome=True):
+    if not outras or not tarefa.ocupar("verificação de movimentações das outras caixas", chrome=True):
         return
     linhas = []
     try:
@@ -1568,7 +1571,7 @@ def leve_outras_caixas(painel=None, texto="", icone="✅"):
                      ([f"{x} {'saíram' if x > 1 else 'saiu'}"] if x else [])
             evento("conferencia_leve", unidade=sigla, codigo=0, novos=n, subiram=s_, sairam=x)
             if d:
-                linhas.append(f"🏢 {sigla}: " + (", ".join(partes) if partes else "nada mudou"))
+                linhas.append(f"📍 {sigla}: " + (", ".join(partes) if partes else "nada mudou"))
     finally:
         tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
         tarefa.chrome = False
@@ -1607,15 +1610,16 @@ def rotina_outras_unidades():
             if codigo == 0:
                 analisar_novos_da_unidade(sigla)
     if sem_acesso:                                 # um aviso só por noite, com todas as caixas sem acesso
-        enviar(f"🔒 Sem acesso no SEI às caixas {', '.join(sem_acesso)} (o seu login ainda não tem essas unidades); "
-               "pulei.", chat=CHAT_ID)
+        um = len(sem_acesso) == 1
+        enviar(f"🔒 Sem acesso no SEI {'à caixa' if um else 'às caixas'} {', '.join(sem_acesso)}: o seu login ainda não "
+               f"tem {'essa unidade' if um else 'essas unidades'}; pulei. Peça o acesso no SEI.", chat=CHAT_ID)
 
 
 def enviar_novidades(cabecalho=""):
     try:
         msgs = modulo_resumo().novidades_mensagens(cabecalho)
     except Exception as e:
-        msgs = [f"Não consegui montar as novidades: {e}"]
+        msgs = [f"❌ Não consegui montar as novidades. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
     prefixo = prefixo_aviso(chat_atual())
     for m in msgs:
         enviar(prefixo + m, html=True)
@@ -2108,8 +2112,8 @@ def aviso_injecao(pasta, numero):
     if novos:
         vistos.setdefault(str(numero), []).extend(d for d, _ in novos)
         _gravar_json_atomico(ARQ_INJECAO(), vistos)
-        enviar(f"🛡️ <b>Texto suspeito no processo {h_(numero)}</b>: parece uma ordem dirigida a uma IA. A análise "
-               "segue tratando-o como dado do processo (não obedece), e o achado vai para os alertas.\n"
+        enviar(f"⚠️ <b>Texto suspeito no processo {h_(numero)}</b>: parece uma ordem dirigida a uma IA. A análise "
+               "o trata como conteúdo do processo (não obedece) e registra o achado nos alertas.\n"
                + "\n".join(f"• <b>{h_(d)}</b>: <i>“{h_(t[:300])}”</i>" for d, t in novos),
                html=True, chat=CHAT_ID)
         registrar("barreira", f"{numero}: {len(novos)} trecho(s) suspeito(s)")
@@ -2257,7 +2261,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False):
                modelo=getattr(USO_MODELO, "nome", ""), **tokens_ultimos())
         if not lim and not tarefa.parar and falha_de_conexao(codigo, saida):
             if painel:
-                painel.atualizar(detalhe="📡 a conexão caiu; espero voltar e pergunto se continuo", forcar=True)
+                painel.atualizar(detalhe="⚠️ a internet caiu; espero voltar e pergunto se continuo", forcar=True)
             if aguardar_conexao(tarefa.nome or comando):
                 continue                          # o que já foi gravado (analise.json de cada processo) fica
             tarefa.parar = True                   # encerrar: as tarefas em lotes param aqui
@@ -2274,7 +2278,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False):
             if not dentro_da_rotina() or volta >= fim_da_noite():
                 return codigo, saida
         if painel:
-            painel.atualizar(detalhe=f"⏸️ limite do plano do Claude; tento de novo às {volta:%H:%M}", forcar=True)
+            painel.atualizar(detalhe=f"⏳ limite de uso do Claude atingido; tento de novo às {volta:%H:%M}", forcar=True)
         evento("rotina", etapa="espera_limite", ate=volta.strftime("%H:%M"))
         while datetime.now() < volta:
             if tarefa.parar:
@@ -2362,7 +2366,7 @@ def _rodar_claude(instrucao, painel=None):
             if time.time() > limite:
                 tarefa.proc.kill()
                 saida, _ = tarefa.proc.communicate()
-                return -1, f"passou de {teto} min e foi interrompido", resultado_claude(saida)[1]
+                return -1, f"passou de {teto} min e foi interrompida", resultado_claude(saida)[1]
             if painel:
                 painel.atualizar()
     texto, custo = resultado_claude(saida)
@@ -2373,7 +2377,7 @@ def _rodar_claude(instrucao, painel=None):
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     if not achar_claude():
-        return False, "não achei o comando claude; preencha CLAUDE_BIN no topo do sei_bot.py"
+        return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
     pasta = pasta_do_processo(numero)
     inicio = time.time()
     tarefa.nome = f"análise de {numero}"
@@ -2388,16 +2392,16 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
         aplicar_calculos(numero)
         return True, ""
     ultimas = "\n".join(saida.splitlines()[-4:])
-    return False, explicar_claude(codigo, saida) if codigo else f"o Claude Code não gravou o analise.json.\n{ultimas}"
+    return False, explicar_claude(codigo, saida) if codigo else f"o Claude terminou sem gravar a análise.\n{ultimas}"
 
 
 def cmd_analisar(texto):
     if not ANALISE_ATIVA:
-        enviar("A análise pelo Claude Code está desligada (ANALISE_ATIVA no topo do sei_bot.py).")
+        enviar("🔒 A análise pelo Claude está desligada. Só o administrador pode ligá-la (ANALISE_ATIVA no sei_bot.py).")
         return
     if not achar_claude():
-        enviar("Não achei o comando claude. No terminal, rode: which claude — e coloque o caminho em "
-               "CLAUDE_BIN, no topo do sei_bot.py.")
+        enviar("❌ O Claude não foi encontrado neste aparelho. Avise o administrador: ele deve rodar which claude "
+               "no terminal e pôr o caminho em CLAUDE_BIN, no sei_bot.py.")
         return
     m_pend = re.search(r"pendentes?\s*(\d+)?", texto, re.I)
     if m_pend:
@@ -2411,11 +2415,11 @@ def cmd_analisar(texto):
     if numeros:
         numero = numeros[0]
         if not pasta_do_processo(numero):
-            enviar(f"O processo {numero} ainda não foi coletado. Mande /varrer {numero}.")
+            enviar(f"O processo {numero} ainda não foi lido no SEI. Mande /varrer {numero} e peça de novo.")
             return
         painel = Painel(f"Análise de {numero}", "🧠")
-        painel.atualizar(None, etapa="🧠 Claude Code lendo os documentos e as normas",
-                         detalhe="o Claude Code não informa o quanto falta; costuma levar de 2 a 6 min", forcar=True)
+        painel.atualizar(None, etapa="🧠 O Claude está lendo os documentos e as normas",
+                         detalhe="costuma levar de 2 a 6 min; não há como saber quanto falta", forcar=True)
 
         def alvo():
             try:
@@ -2489,13 +2493,13 @@ def texto_conferencia(numero, conf):
         return _html.escape(str(x), quote=False)
     c = conf.get("contagem", {})
     linhas = [f"🧮 <b>Conferência dos cálculos</b> · {h(numero)}",
-              f"❗ {c.get('VERIFICAR', 0)} a verificar · ⚠️ {c.get('ALERTA', 0)} a confirmar · ✅ {c.get('OK', 0)} ok"
-              + (f" · 🔹 {c['INTERNO']} aviso(s) do Apêndice 9" if c.get("INTERNO") else "")]
+              f"❌ {c.get('VERIFICAR', 0)} a verificar · ⚠️ {c.get('ALERTA', 0)} a confirmar · ✅ {c.get('OK', 0)} ok"
+              + (f" · ℹ️ {plural(c['INTERNO'], 'aviso')} do Apêndice 9" if c.get("INTERNO") else "")]
     for s_ in conf.get("secoes", []):
         itens = [it for it in s_.get("itens", []) if it.get("status") != "OK"]
         if not itens:
             continue
-        marca = {"VERIFICAR": "❗", "ALERTA": "⚠️", "INTERNO": "🔹"}
+        marca = {"VERIFICAR": "❌", "ALERTA": "⚠️", "INTERNO": "ℹ️"}
         corpo = "\n".join(f"{marca.get(it['status'], '•')} "
                            + (h(it["texto"]) if it["texto"].startswith(it["ref"]) else f"{h(it['ref'])}: {h(it['texto'])}")
                            + (f" <i>({h(it['base'])})</i>" if it.get("base") and it["status"] != "INTERNO" else "")
@@ -2505,7 +2509,7 @@ def texto_conferencia(numero, conf):
         linhas.append(f"<blockquote expandable><b>{h(s_['titulo'])}</b>\n{corpo}</blockquote>")
     if conf.get("nao_encontrado"):
         linhas.append("🔎 <i>Não achado no processo:</i> " + h("; ".join(conf["nao_encontrado"][:8])))
-    linhas.append("<i>❗ entra nas pendências. 🔹 Apêndice 9 é regra interna: só para sua conferência, não vai para "
+    linhas.append("<i>❌ entra nas pendências. ℹ️ Apêndice 9 é regra interna: só para a sua conferência; não vai para "
                   "documento nem justifica exigência.</i>")
     return "\n".join(linhas)
 
@@ -2514,11 +2518,12 @@ def enviar_conferencia(numero):
     pasta = pasta_do_processo(numero)
     conf = aplicar_calculos(numero)
     if not conf:
-        enviar(f"🧮 O Claude Code não achou dados de cálculo (drenagem, pavimentação ou terraplenagem) em {numero}.")
+        enviar(f"🧮 O Claude não achou dados de cálculo (drenagem, pavimentação ou terraplenagem) no processo {numero}; "
+               "não há contas a conferir.")
         return
     digitos = so_digitos(numero)
     enviar(texto_conferencia(numero, conf), html=True,
-           botoes=_filtrar([[b("🔄 Extrair de novo", f"cc:{digitos}:novo"), b("📄 Ver cartão", f"pv:{digitos}")]]))
+           botoes=_filtrar([[b("🔄 Extrair de novo", f"cc:{digitos}:novo"), b("📄 Cartão", f"pv:{digitos}")]]))
     xlsx = pasta / "conferencia_calculos.xlsx" if pasta else None
     if xlsx and xlsx.exists():
         enviar_arquivo(xlsx, f"Conferência dos cálculos de {numero} (planilha)")
@@ -2541,14 +2546,14 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
         enviar(msg_ocupado())
         return
     if not achar_claude():
-        enviar("Não achei o comando claude neste aparelho.")
+        enviar("❌ O Claude não foi encontrado neste aparelho. Avise o administrador.")
         return
     pasta = pasta_do_processo(numero)
     if not pasta:
-        enviar(f"O processo {numero} ainda não foi coletado. Mande /varrer {numero}.")
+        enviar(f"O processo {numero} ainda não foi lido no SEI. Mande /varrer {numero} e peça de novo.")
         return
     painel = Painel(titulo, icone)
-    painel.atualizar(None, etapa="🧠 Claude Code lendo documentos e normas", detalhe=detalhe, forcar=True)
+    painel.atualizar(None, etapa="🧠 O Claude está lendo os documentos e as normas", detalhe=detalhe, forcar=True)
 
     def alvo():
         try:
@@ -2598,11 +2603,11 @@ def analise_minuciosa(digitos, opus=False):
     if ROTINA.get("em_curso") and tarefa.ocupada():
         if all(n != numero for n, _ in PROFUNDAS_PEDIDAS):
             PROFUNDAS_PEDIDAS.append((numero, chat_atual()))
-        enviar(f"🔬 Pedido anotado: a análise profunda de <b>{numero}</b> entra na frente da fila da rotina noturna "
-               f"({len(PROFUNDAS_PEDIDAS)}º). Ela começa assim que a rotina chegar às análises profundas, e o resultado chega aqui.",
+        enviar(f"🔬 Pedido anotado. A análise aprofundada de <b>{numero}</b> é a {len(PROFUNDAS_PEDIDAS)}ª da fila da rotina da "
+               "noite. Ela começa quando a rotina chegar às análises aprofundadas; o resultado chega aqui.",
                html=True)
         return
-    tarefa_claude(f"Análise profunda de {numero}" + (" com Opus" if opus else ""), "✨" if opus else "🔬", numero,
+    tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus else ""), "🔬", numero,
                   "analisar-minucioso.md", "analise.json",
                   lambda: (enviar_resumo(numero), enviar_relatorio_conferencia(numero, avisar_sem=False)),
                   "lê todos os documentos e confere cada ponto nas normas; 5 a 15 min", manual=True)
@@ -2613,7 +2618,7 @@ def mostrar_revisao(digitos, enviar_arquivo_md=True):
     c = r.revisao_cartao(digitos)
     if not c:
         enviar("Ainda não há revisão processual deste processo.",
-               botoes={"inline_keyboard": [[b("🔍 Fazer a revisão", f"rv:{digitos}")]]})
+               botoes={"inline_keyboard": [[b("🔎 Fazer a revisão", f"rv:{digitos}")]]})
         return
     enviar(c["texto"], html=True, botoes={"inline_keyboard": [[b("🔄 Refazer a revisão", f"rv:{digitos}"),
                                                                 b("📄 Cartão", f"pc:{digitos}")]]})
@@ -2623,12 +2628,12 @@ def mostrar_revisao(digitos, enviar_arquivo_md=True):
             arq = BASE / "envios" / f"revisao_{digitos}.md"
             arq.parent.mkdir(parents=True, exist_ok=True)
             arq.write_text(md, encoding="utf-8")
-            enviar_arquivo(arq, "🔍 Relatório completo da revisão processual")
+            enviar_arquivo(arq, "🔎 Relatório completo da revisão processual")
 
 
 def revisao_processual(digitos, contexto=""):
     numero = modulo_resumo().formatar_numero(digitos)
-    tarefa_claude(f"Revisão processual de {numero}", "🔍", f"{numero} {contexto}".strip(), "revisar-processo.md",
+    tarefa_claude(f"Revisão processual de {numero}", "🔎", f"{numero} {contexto}".strip(), "revisar-processo.md",
                   "revisao.json", lambda: mostrar_revisao(digitos),
                   "confere documentação, normas, resposta e competência; 5 a 15 min")
 
@@ -2712,7 +2717,7 @@ def analisar_fila_da_noite():
     if not fila:
         arq_fila_noite().unlink(missing_ok=True)
         return
-    painel = Painel(f"Rotina noturna · {len(fila)} processo(s) da conferência leve", "🕧")
+    painel = Painel(f"Rotina da noite · {plural(len(fila), 'processo')} da verificação de movimentações", "🌙")
     resto = dict(pendentes)
     for i, n in enumerate(fila, 1):
         if tarefa.parar or not dentro_da_rotina(margem_min=5) or not cota_permite(previsto=custo_previsto("analise"))[0]:
@@ -2722,7 +2727,7 @@ def analisar_fila_da_noite():
         if ok:
             resto.pop(n, None)
     arq_fila_noite().write_text(json.dumps({"processos": resto}, ensure_ascii=False), encoding="utf-8")
-    painel.concluir(f"{len(fila) - len(resto)} de {len(fila)} analisado(s)"
+    painel.concluir(f"Analisei {len(fila) - len(resto)} de {plural(len(fila), 'processo')}"
                     + (f"; {len(resto)} ficam para a próxima noite." if resto else "."))
 
 
@@ -2741,8 +2746,8 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
     try:
         pendentes_no_inicio = contar_sem_analise()
         if not pular_novidades:
-            painel.atualizar(None if so_novidades else 0.0, etapa="1️⃣ Novidades da última varredura",
-                             detalhe="novos e com andamento novo · usa o limite do seu plano", forcar=True)
+            painel.atualizar(None if so_novidades else 0.0, etapa="Etapa 1 de 2: novidades da última varredura",
+                             detalhe="processos novos e com andamento novo · usa o limite de uso do Claude", forcar=True)
             pend = novidades_pendentes()
             if pend == []:                         # nada novo sem análise: não gasta o plano
                 codigo, saida = 0, ""
@@ -2761,14 +2766,14 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             n_lote += 1
             feitos_ate_agora = inicial - antes
             painel.atualizar(feitos_ate_agora / inicial if inicial else 0.0,
-                             etapa=f"2️⃣ Sem análise · lote {n_lote} · {feitos_ate_agora} de {inicial}",
-                             detalhe=f"faltam {antes} · /parar interrompe depois deste lote", forcar=True)
+                             etapa=f"Etapa 2 de 2: processos sem análise · lote {n_lote} · {feitos_ate_agora} de {inicial}",
+                             detalhe=f"faltam {antes} · 🛑 Parar interrompe depois deste lote", forcar=True)
             codigo, saida = rodar_claude(instrucao_de("analisar-caixa.md", f"pendentes {lote}"), painel)
             depois = contar_sem_analise()
             if antes - depois <= 0:
                 icone = "⚠️"
                 resumo_final = (f"O lote {n_lote} não analisou nenhum processo. {explicar_claude(codigo, saida)} "
-                                f"Faltam {antes}; mande /analisar mais tarde para continuar.")
+                                f"Faltam {plural(antes, 'processo')}; mande /analisar mais tarde para continuar.")
                 break
             antes = depois
         if not resumo_final:
@@ -2776,15 +2781,15 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             if not inicial and not pendentes_no_inicio:
                 resumo_final = "Não havia processos sem análise." + ("" if pular_novidades else " Novidades conferidas.")
             elif not inicial:
-                resumo_final = f"{feitos_total} processos analisados (nas novidades). Todos têm análise agora."
+                resumo_final = f"Analisei {plural(feitos_total, 'processo')} das novidades. Todos os processos da caixa têm análise agora."
             elif not antes:
-                resumo_final = f"Todos os processos da caixa têm análise ({feitos_total} analisados agora)."
+                resumo_final = f"Todos os processos da caixa têm análise (analisei {plural(feitos_total, 'processo')} agora)."
             elif tarefa.parar:
-                icone, resumo_final = "⏹️", f"Parado a pedido. Faltam {antes} sem análise; /analisar continua."
+                icone, resumo_final = "🛑", f"Parei a pedido. Faltam {plural(antes, 'processo')} sem análise; /analisar continua de onde parei."
             else:
-                resumo_final = f"{inicial - antes} analisados. Faltam {antes} sem análise."
+                resumo_final = f"Analisei {plural(inicial - antes, 'processo')}. Faltam {plural(antes, 'processo')} sem análise."
     except Exception as e:
-        icone, resumo_final = "⚠️", f"Erro: {e}"
+        icone, resumo_final = "⚠️", f"Erro interno: {e}. O que já foi analisado ficou salvo; se repetir, avise o administrador."
     finally:
         carimbar_lote(inicio_lote)
         painel.concluir(resumo_final or "Concluído.", icone)
@@ -2868,11 +2873,11 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
                                        mr.tamanho_txt(x.get("tamanho") or 0)) if y)
         linhas_txt.append(f"{mr.icone_documento(x)} <b>{x['ordem']}.</b> {_html.escape(x['nome'])}"
                           + (f" <i>({extra})</i>" if extra else "") + ("  🚫" if x["via"] == "indisponivel" else ""))
-    titulo = FILTROS_DOCS[filtro][1] if filtro else "📂 Documentos"
+    titulo = FILTROS_DOCS[filtro][1] if filtro else "📎 Documentos"
     texto_msg = (f"{titulo} · <b>{_html.escape(r['numero'])}</b> · {len(docs)}\n"
                  "📘 normativo · ✍️ assinado · 📝 sem assinatura · 📐 desenho · 📊 técnico · 🪪 pessoal · 📄 anexo · 🚫 sem acesso\n"
                  "<i>(SEI) = documento nativo do SEI, baixado convertido em PDF · (PDF), (DWG)… = arquivo enviado ao SEI</i>\n\n"
-                 + ("\n".join(linhas_txt) or "<i>Nenhum.</i>")
+                 + ("\n".join(linhas_txt) or "<i>Nenhum documento.</i>")
                  + f"\n\n<i>Página {pagina} de {paginas} · toque num documento para ver a análise e baixar</i>")
     f = filtro
     linhas = []
@@ -2889,7 +2894,7 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
         if n and letra != filtro:
             tipos.append(b(f"{rotulo.split()[0]} {rotulo.split(' ', 1)[1].split()[0]} ({n})", f"dc:{d}:1:{letra}"))
     if filtro:
-        tipos.insert(0, b(f"📂 Todos ({len(todos)})", f"dc:{d}:1:"))
+        tipos.insert(0, b(f"📎 Todos ({len(todos)})", f"dc:{d}:1:"))
     for i in range(0, len(tipos), 3):
         linhas.append(tipos[i:i + 3])
     linhas.append([b("🔎 Pedir por nome", f"ask:doc:{d}")])
@@ -2906,16 +2911,16 @@ def cmd_documento(digitos, ordem, msg_id=None):
     try:
         c = modulo_resumo().documento_cartao(digitos, ordem)
     except Exception as e:
-        enviar(f"Não consegui montar o documento: {e}")
+        enviar(f"❌ Não consegui montar o documento. Tente de novo; se o erro continuar, avise o administrador. ({e})")
         return
     if not c:
-        enviar("Documento não encontrado nessa coleta.")
+        enviar("Não achei esse documento na última leitura do processo. Abra a lista de novo em 📎 Documentos.")
         return
-    teclado = [[b("⬇️ Baixar", f"dl:{digitos}:{ordem}"),
-                b("🧠 Reanalisar documento" if c["tem_analise"] else "🧠 Analisar este documento", f"da:{digitos}:{ordem}")],
-               [b("⬅️ Documentos", f"dc:{digitos}:1:"), b("📄 Cartão do processo", f"pc:{digitos}")]]
+    teclado = [[b("📎 Baixar", f"dl:{digitos}:{ordem}"),
+                b("🧠 Refazer a análise" if c["tem_analise"] else "🧠 Analisar documento", f"da:{digitos}:{ordem}")],
+               [b("◀️ Documentos", f"dc:{digitos}:1:"), b("📄 Cartão do processo", f"pc:{digitos}")]]
     if c.get("assinavel") and pode_assinar(chat_atual()):
-        teclado.insert(0, [b("✍️ Assinar também (coassinatura)" if c.get("coassinatura") else "✍️ Assinar",
+        teclado.insert(0, [b("✍️ Coassinar" if c.get("coassinatura") else "✍️ Assinar",
                              f"sg:{digitos}:{ordem}")])
     nivel = nivel_de(chat_atual())
     teclado = [[x for x in l if permitido(nivel, botao=x["callback_data"])] for l in teclado]
@@ -2945,11 +2950,12 @@ def analisar_documento(digitos, ordem):
         return
     pasta = pasta_do_processo(digitos)
     if not pasta or not achar_claude():
-        enviar("Não consegui preparar a análise (processo não coletado ou Claude Code não encontrado).")
+        enviar("❌ Não consegui preparar a análise: o processo ainda não foi lido no SEI ou o Claude não foi encontrado "
+               "neste aparelho. Mande /varrer com o número e tente de novo; se continuar, avise o administrador.")
         return
     numero = modulo_resumo().formatar_numero(digitos)
     painel = Painel(f"Análise do documento {ordem} de {numero}", "🧠")
-    painel.atualizar(None, etapa="🧠 Claude Code lendo o documento (e as imagens, se for desenho)",
+    painel.atualizar(None, etapa="🧠 O Claude está lendo o documento (e as imagens, se for desenho)",
                      detalhe="costuma levar de 1 a 3 min", forcar=True)
 
     def alvo():
@@ -2983,14 +2989,14 @@ def mandar_documentos(numero, achados):
     do_sei = []
     for d in achados:
         if d["via"] == "indisponivel":
-            enviar(f"🚫 {d['nome']}: {d['motivo'] or 'indisponível'}. Só dá para ver no SEI, "
-                   "quando estiver liberado para a unidade.")
+            enviar(f"🔒 {d['nome']}: {d['motivo'] or 'indisponível'}. Esse documento só pode ser visto no SEI, "
+                   "quando for liberado para a unidade.")
         elif d["via"] == "pdf_baixado":
             r = sei_docs("extrair", numero, d["ordem"])
             if "erro" in r and r.get("via") == "sei":
                 do_sei.append(d)
             elif "erro" in r:
-                enviar(f"Não consegui preparar {d['nome']}: {r['erro']}")
+                enviar(f"❌ Não consegui preparar {d['nome']}: {r['erro']}. Peça de novo; se continuar, avise o administrador.")
             else:
                 enviar_preparado(r, f"{d['nome']} — {numero}\n("
                                  + ("documento nativo do SEI, convertido em PDF; " if modulo_resumo().eh_interno(d) else "")
@@ -3000,12 +3006,11 @@ def mandar_documentos(numero, achados):
     if not do_sei:
         return
     if tarefa.ocupada():
-        enviar(f"Para enviar {', '.join(d['nome'] for d in do_sei)} preciso abrir o SEI, mas já há uma "
-               f"tarefa em andamento ({tarefa.nome}). Peça de novo quando ela terminar.")
+        enviar(f"Para enviar {', '.join(d['nome'] for d in do_sei)} preciso abrir o SEI.\n" + msg_ocupado())
         return
     pedidos = [f"{d['id']}:{d['numsei']}" if d["numsei"] else d["id"] for d in do_sei]
-    painel = Painel(f"Buscando {len(do_sei)} documento(s) no SEI", "🌐")
-    painel.atualizar(0.0, etapa="🌐 Abrindo o processo no SEI…", detalhe=", ".join(d["nome"] for d in do_sei)[:150],
+    painel = Painel(f"Busca de {plural(len(do_sei), 'documento')} no SEI", "📎")
+    painel.atualizar(0.0, etapa="Abrindo o processo no SEI…", detalhe=", ".join(d["nome"] for d in do_sei)[:150],
                      forcar=True)
     contagem = {"n": 0}
 
@@ -3026,18 +3031,19 @@ def mandar_documentos(numero, achados):
             avisar_erro_admin(codigo, ultimas)
             return
         painel.concluir("Download concluído; os arquivos vêm a seguir." if codigo == 0 else
-                        f"Terminou com código {codigo}.", "✅" if codigo == 0 else "⚠️")
+                        f"O download terminou com problema (código {codigo}).", "✅" if codigo == 0 else "⚠️")
         res = {}
         try:
             res = json.loads((sei_unidades.raiz() / "envios" / "_resultado.json").read_text(encoding="utf-8"))
         except Exception:
             pass
         if not res.get("resultados"):
-            enviar(f"Não consegui baixar (código {codigo}). Últimas linhas:\n" + "\n".join(ultimas[-6:]))
+            enviar(f"❌ Não consegui baixar os documentos. Peça de novo; se continuar, avise o administrador.\n"
+                   f"Últimas linhas (código {codigo}):\n" + "\n".join(ultimas[-6:]))
             return
         for x in res["resultados"]:
             if not x.get("ok"):
-                enviar(f"Não consegui baixar {x.get('nome', x['pedido'])}: {x.get('motivo', '')}")
+                enviar(f"❌ Não consegui baixar {x.get('nome', x['pedido'])}: {x.get('motivo', '')}")
                 continue
             p = sei_docs("preparar", x["arquivo"])
             if "erro" in p:
@@ -3070,18 +3076,18 @@ def cmd_doc(texto):
         return
     achados = r.get("achados", [])
     if not achados:
-        enviar(f"Não achei \"{termo}\" em {r['numero']}. Veja a lista com /docs {r['numero']}")
+        enviar(f"Não achei \"{termo}\" nos documentos de {r['numero']}. Veja a lista com /docs {r['numero']}.")
         return
     if len(achados) > MAX_DOCS_POR_PEDIDO:
         import html as _html
         linhas = [f"🔎 Achei <b>{len(achados)}</b> documentos com <i>{_html.escape(termo, quote=False)}</i>. "
                   "Qual deles?"]
         linhas += [linha_doc(r["numero"], d) for d in achados[:30]]
-        linhas.append("👉 Toque no /d_… do documento.")
+        linhas.append("Toque no /d_… do documento que quer receber.")
         enviar("\n".join(linhas), html=True)
         return
     if any(d.get("achado_no_texto") for d in achados):
-        enviar("Nenhum nome bateu; achei pelo texto do documento: "
+        enviar("Nenhum nome de documento tem esse termo; achei pelo texto: "
                + "; ".join(f"{d['ordem']}. {d['nome']}" for d in achados))
     em_thread(mandar_documentos, r["numero"], achados)
 
@@ -3092,15 +3098,15 @@ def cmd_desempenho(texto, msg_id=None, usuario=None):
     try:
         corpo, servidores = modulo_resumo().desempenho_mensagem(dias, usuario)
     except Exception as e:
-        enviar(f"Não consegui montar o desempenho: {e}")
+        enviar(f"❌ Não consegui montar o desempenho. Tente de novo; se o erro continuar, avise o administrador. ({e})")
         return
-    linhas = [[b(("✔️ " if dias == d else "") + f"{d} dias", f"ds:{d}") for d in (7, 30, 90)]]
+    linhas = [[b(("✅ " if dias == d else "") + f"{d} dias", f"ds:{d}") for d in (7, 30, 90)]]
     if usuario:
         hoje = date.today()
         ant = (hoje.replace(day=1) - timedelta(days=1))
         linhas.append([b(f"📅 Relatório de {m:%m/%Y}", f"dr:{m:%Y-%m}:{usuario}") for m in (hoje, ant)])
-        linhas.append([b(f"📄 PDF de {m:%m/%Y}", f"dq:{m:%Y-%m}:{usuario}") for m in (hoje, ant)])
-        linhas.append([b("⬅️ Todos os servidores", f"ds:{dias}")])
+        linhas.append([b(f"📎 PDF de {m:%m/%Y}", f"dq:{m:%Y-%m}:{usuario}") for m in (hoje, ant)])
+        linhas.append([b("◀️ Todos os servidores", f"ds:{dias}")])
     else:
         for i in range(0, len(servidores), 2):
             linhas.append([b(f"👤 {nome}", f"dp:{dias}:{u}") for u, nome in servidores[i:i + 2]])
@@ -3120,12 +3126,12 @@ def cmd_desempenho_mes(usuario, mes):
         import sei_relatorio_periodo as P
         corpo = P.servidor_mes(usuario, ano, m)
     except Exception as e:
-        enviar(f"Não consegui montar o relatório do servidor: {e}")
+        enviar(f"❌ Não consegui montar o relatório do servidor. Tente de novo; se o erro continuar, avise o administrador. ({e})")
         return
     pedacos = modulo_resumo().partir(corpo, 3800)
     for i, t in enumerate(pedacos):
-        enviar(t, html=True, botoes={"inline_keyboard": [[b("📄 Baixar em PDF", f"dq:{mes}:{usuario}")],
-                                                         [b("⬅️ Desempenho", f"dp:30:{usuario}"),
+        enviar(t, html=True, botoes={"inline_keyboard": [[b("📎 Baixar em PDF", f"dq:{mes}:{usuario}")],
+                                                         [b("◀️ Desempenho", f"dp:30:{usuario}"),
                                                           b("🏠 Início", "aj:inicio")]]} if i == len(pedacos) - 1 else None)
 
 
@@ -3140,13 +3146,13 @@ def cmd_desempenho_pdf(usuario, mes):
     except Exception as e:
         caminho, erro = None, str(e)
     if not caminho:
-        enviar(f"Não consegui gerar o PDF: {str(erro)[-300:]}")
+        enviar(f"❌ Não consegui gerar o PDF. Tente de novo; se o erro continuar, avise o administrador. ({str(erro)[-300:]})")
         return
-    enviar_arquivo(caminho, f"📄 Desempenho de {usuario} · {m:02d}/{ano}")
+    enviar_arquivo(caminho, f"📊 Desempenho de {usuario} · {m:02d}/{ano}")
 
 
-DESCR_SESSAO_STATUS = {0: "ativa ✅", 2: "encerrada ❌ (é preciso entrar de novo)", 3: "sem aba do SEI conectada ❌",
-                       4: "indisponível: navegador fechado ❌", 5: "sem resposta ⚠️", 6: "em uso por outra execução ⏳"}
+DESCR_SESSAO_STATUS = {0: "ativo", 2: "caiu (é preciso entrar de novo)", 3: "sem página do SEI com login",
+                       4: "indisponível: navegador do SEI fechado", 5: "sem resposta", 6: "em uso por outra tarefa"}
 
 
 # --- 2026-10-30.1: o 📈 Status mostra QUALQUER atividade (antes só a tarefa da fila e a profunda do instante)
@@ -3169,13 +3175,13 @@ def com_atividade(rotulo, funcao):
     return envolvida
 
 
-NOMES_SCRIPT = {"sei_caixa.py": "🔎 coleta no SEI", "sei_plano.py": "🧠 leitura dos limites do plano no claude.ai",
-                "sei_docs.py": "📄 baixando documentos do SEI", "sei_preparar.py": "✍️ preparo/assinatura no SEI",
-                "sei_planilha.py": "📊 montando a planilha", "sei_relatorio.py": "📑 relatório",
-                "sei_relatorio_diario.py": "📑 relatório diário", "sei_relatorio_periodo.py": "📑 relatório do período",
-                "sei_relatorio_conferencia.py": "📑 relatório de conferência", "sei_manutencao.py": "🧹 manutenção",
-                "sei_dom.py": "📰 Diário Oficial", "sei_dwg.py": "📐 lendo DWG", "sei_calculos.py": "🧮 conferência de cálculos"}
-NOMES_INSTRUCAO = {"minuciosa": "🔬 análise profunda", "melhoria": "🧭 avaliação dos agentes"}
+NOMES_SCRIPT = {"sei_caixa.py": "🔄 leitura do SEI", "sei_plano.py": "📊 leitura do limite de uso do Claude",
+                "sei_docs.py": "📎 baixando documentos do SEI", "sei_preparar.py": "✍️ preparo ou assinatura no SEI",
+                "sei_planilha.py": "📊 montando a planilha", "sei_relatorio.py": "📊 relatório",
+                "sei_relatorio_diario.py": "📊 relatório diário", "sei_relatorio_periodo.py": "📊 relatório do período",
+                "sei_relatorio_conferencia.py": "📊 relatório de conferência", "sei_manutencao.py": "🔄 manutenção",
+                "sei_dom.py": "📰 Diário Oficial", "sei_dwg.py": "📐 lendo desenho DWG", "sei_calculos.py": "🧮 conferência de cálculos"}
+NOMES_INSTRUCAO = {"minuciosa": "🔬 análise aprofundada", "melhoria": "📊 avaliação dos agentes"}
 
 
 def processos_do_robo():
@@ -3214,7 +3220,7 @@ def processos_do_robo():
         rotulo = None
         script = next((os.path.basename(a) for a in argv[1:] if a.endswith(".py")), None)
         if script:
-            rotulo = NOMES_SCRIPT.get(script, f"⚙️ {script}")
+            rotulo = NOMES_SCRIPT.get(script, f"🔄 {script}")
             extra = [a for a in argv[argv.index(next(a for a in argv if a.endswith(script))) + 1:] if not a.startswith("-")]
             if extra:
                 rotulo += f" ({' '.join(extra)[:40]})"
@@ -3225,23 +3231,28 @@ def processos_do_robo():
             except Exception:
                 tipo = ""
             m = re.search(r"Argumento:\s*(\S+)", instr)
-            rotulo = f"🤖 Claude · {NOMES_INSTRUCAO.get(tipo, tipo or 'chamada')}" + (f" {m[1]}" if m else "")
+            rotulo = f"🧠 Claude · {NOMES_INSTRUCAO.get(tipo, tipo or 'chamada')}" + (f" {m[1]}" if m else "")
         elif exe in ("bash", "sh", "timeout", "nice", "ionice", "setsid"):
             continue
         else:
-            rotulo = f"⚙️ {exe}"
+            rotulo = f"🔄 {exe}"
         seg = (time.time() - (boot + inicio[pid])) if boot and pid in inicio else 0
         achados.append((pid, rotulo, seg))
     return achados
 
 
-NOMES_EVENTO = {"minuciosa_fundo": "análise(s) profunda(s) automática(s)", "minuciosa_virada": "profunda(s) de fim de janela",
-                "minuciosa_continua": "passo(s) da profunda contínua", "claude": "chamada(s) ao Claude",
-                "pergunta": "pergunta(s)", "dom": "evento(s) do Diário Oficial", "rotina": "etapa(s) da rotina",
-                "tarefa": "tarefa(s)", "melhoria": "avaliação(ões) dos agentes", "relatorio_diario": "relatório(s) diário(s)",
-                "conferencia_leve": "conferência(s) leve(s)", "cad": "leitura(s) de DWG", "preparar": "preparo(s) no SEI",
-                "manutencao": "manutenção", "chrome": "evento(s) do Chrome", "claude_reservado": "chamada(s) adiada(s) pela cota",
-                "erro": "erro(s)", "parar": "parada(s)"}
+NOMES_EVENTO = {"minuciosa_fundo": ("análise aprofundada automática", "análises aprofundadas automáticas"),
+                "minuciosa_virada": ("análise aprofundada de fim do limite de 5 h", "análises aprofundadas de fim do limite de 5 h"),
+                "minuciosa_continua": ("passo das análises aprofundadas em sequência", "passos das análises aprofundadas em sequência"),
+                "claude": ("chamada ao Claude", "chamadas ao Claude"), "pergunta": ("pergunta", "perguntas"),
+                "dom": ("evento do Diário Oficial", "eventos do Diário Oficial"), "rotina": ("etapa da rotina", "etapas da rotina"),
+                "tarefa": ("tarefa", "tarefas"), "melhoria": ("avaliação dos agentes", "avaliações dos agentes"),
+                "relatorio_diario": ("relatório diário", "relatórios diários"),
+                "conferencia_leve": ("verificação de movimentações", "verificações de movimentações"),
+                "cad": ("leitura de DWG", "leituras de DWG"), "preparar": ("preparo no SEI", "preparos no SEI"),
+                "manutencao": ("manutenção", "manutenções"), "chrome": ("evento do navegador do SEI", "eventos do navegador do SEI"),
+                "claude_reservado": ("chamada adiada pelo limite de uso", "chamadas adiadas pelo limite de uso"),
+                "erro": ("erro", "erros"), "parar": ("parada", "paradas")}
 
 
 def atividade_recente(minutos=60):
@@ -3264,17 +3275,17 @@ def atividade_recente(minutos=60):
         t, tipo = d.get("t", ""), d.get("tipo", "")
         if tipo == "sessao" or (tipo == "cota" and d.get("etapa") == "leitura_auto"):
             continue
-        ultimo = f"{NOMES_EVENTO.get(tipo, tipo)} às {t[11:16]}" + (f" ({d['processo']})" if d.get("processo") else "")
+        ultimo = f"{NOMES_EVENTO.get(tipo, (tipo,))[0]} às {t[11:16]}" + (f" ({d['processo']})" if d.get("processo") else "")
         if t >= corte:
             cont[tipo] = cont.get(tipo, 0) + 1
-    return [f"{n} {NOMES_EVENTO.get(t, t)}" for t, n in sorted(cont.items(), key=lambda x: -x[1])], ultimo
+    return [plural(n, *NOMES_EVENTO.get(t, (t, t))) for t, n in sorted(cont.items(), key=lambda x: -x[1])], ultimo
 
 
 def linhas_atividades(agora):
     """Tudo o que está acontecendo ou armado agora, além da tarefa da fila e da profunda em curso."""
     linhas = []
     if ROTINA.get("em_curso"):
-        linhas.append(f"🌙 Rotina noturna em curso · etapa: {ROTINA.get('etapa') or '—'}"
+        linhas.append(f"🌙 Rotina da noite em andamento · etapa: {ROTINA.get('etapa') or '—'}"
                       + (f" · desde {ROTINA['inicio'][11:16]}" if len(ROTINA.get("inicio") or "") >= 16 else ""))
     if DOM.get("ativo"):
         linhas.append("📰 Leitura do Diário Oficial" + (f": {DOM['atual']}" if DOM.get("atual") else ""))
@@ -3290,10 +3301,10 @@ def linhas_atividades(agora):
     batida = cota_batida(agora, c)
     if batida:
         motivo, renova = batida
-        linhas.append(f"⛔ Limite batido: {motivo}" + (f" · renova {renova:%d/%m %H:%M}" if renova else "")
-                      + " · as automáticas esperam")
+        linhas.append(f"🛑 Limite de uso do Claude atingido: {motivo}" + (f" · renova {renova:%d/%m %H:%M}" if renova else "")
+                      + " · as análises automáticas esperam")
     if rotina_estendida(agora):
-        linhas.append("🌙 Rotina estendida além das " + ROTINA_FIM + " (pedido do administrador)")
+        linhas.append("🌙 Rotina da noite estendida além das " + ROTINA_FIM + " (pedido do administrador)")
     return linhas
 
 
@@ -3301,17 +3312,17 @@ def cmd_status(_="", msg_id=None):
     admin = nivel_de(chat_atual()) == "admin"
     completo = permitido(nivel_de(chat_atual()), comando="/varrer")
     agora = datetime.now()
-    linhas = ["🤖 <b>Já SEI!</b>" + (f" · versão {VERSAO}" if VERSAO else ""),
+    linhas = ["⏳ <b>Situação do Já SEI!</b>" + (f" · versão {VERSAO}" if VERSAO else ""),
               f"<i>Situação em {agora:%d/%m/%Y às %H:%M}</i>", "",
-              *([f"🔒 <b>Travado pelo 🛑 Finalizar tudo</b> desde {KILL['desde'][8:10]}/{KILL['desde'][5:7]} às "
-                 f"{KILL['desde'][11:16]}: sem Claude e sem SEI até o administrador liberar.", ""]
+              *([f"🔒 <b>Tudo interrompido</b> desde {KILL['desde'][8:10]}/{KILL['desde'][5:7]} às "
+                 f"{KILL['desde'][11:16]} (🛑 Finalizar tudo): não uso o Claude nem o SEI até o administrador liberar.", ""]
                 if KILL["ativo"] else []),
-              "⚙️ <b>Atividades agora</b>", tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma"), ""]
+              "🔄 <b>Atividades agora</b>", tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma"), ""]
     if FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
-        de_onde = {"virada": "do fim de janela", "continua": "das profundas aceleradas"}.get(
-            FUNDO.get("origem"), "da rotina noturna" if periodo_atual(agora) == "noturna" else "com cota disponível")
-        prof = (f"🔬 Análise profunda automática {de_onde}: <b>{FUNDO['atual']}</b> · há "
-                f"{duracao(time.time() - FUNDO.get('inicio', time.time()))}\n<i>roda em segundo plano; o robô continua "
+        de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
+            FUNDO.get("origem"), "da rotina da noite" if periodo_atual(agora) == "noturna" else "com limite disponível")
+        prof = (f"🔬 Análise aprofundada automática {de_onde}: <b>{FUNDO['atual']}</b> · há "
+                f"{duracao(time.time() - FUNDO.get('inicio', time.time()))}\n<i>roda em segundo plano; continuo "
                 "livre para os seus pedidos</i>")
         if not tarefa.ocupada():
             linhas[-2] = prof
@@ -3320,36 +3331,36 @@ def cmd_status(_="", msg_id=None):
     if MINUC["ativa"]:
         linhas += [_status_minuc(), ""]
     if fundo_pausado_ate() > time.time():
-        linhas += [f"⏸️ Profundas automáticas pausadas pelo ⏹️ Parar até "
+        linhas += [f"⏳ Análises aprofundadas automáticas pausadas pelo 🛑 Parar até "
                    f"{datetime.fromtimestamp(fundo_pausado_ate()):%d/%m %H:%M}", ""]
     try:
         extra = linhas_atividades(agora)
     except Exception as e:
         extra = [f"(não consegui listar as atividades de segundo plano: {e})"]
-    i = linhas.index("⚙️ <b>Atividades agora</b>") + 1
+    i = linhas.index("🔄 <b>Atividades agora</b>") + 1
     if linhas[i] == "Nenhuma":
-        linhas[i:i + 1] = extra or ["💤 Nenhuma atividade agora"]
+        linhas[i:i + 1] = extra or ["Nenhuma atividade agora"]
     else:
         linhas[i + 1:i + 1] = extra
     try:
         hora, ultimo = atividade_recente(60)
-        linhas.insert(linhas.index("", i), "🕘 Última hora: " + (", ".join(hora) if hora else "nada")
+        linhas.insert(linhas.index("", i), "📋 Última hora: " + (", ".join(hora) if hora else "nada")
                       + ("" if hora or not ultimo else f" · última atividade: {ultimo}"))
     except Exception:
         pass
     chrome_fechado = not chrome_na_porta()
-    linhas.append("🌐 <b>SEI</b>")
-    linhas.append("• Navegador: " + ("fechado ❌" if chrome_fechado else
-                                     f"aberto ✅ ({'em segundo plano' if modo_chrome() == 'oculto' else 'em janela'})"))
+    linhas.append("🔑 <b>SEI</b>")
+    linhas.append("• Navegador do SEI: " + ("fechado" if chrome_fechado else
+                                            f"aberto ({'em segundo plano' if modo_chrome() == 'oculto' else 'em janela'})"))
     if tarefa.ocupada():
-        linhas.append("• Sessão: em uso pela tarefa em execução")
+        linhas.append("• Login no SEI: em uso pela tarefa em andamento")
     elif completo:
         recente = SESSAO.get("codigo") is not None and time.time() - SESSAO.get("ts", 0) < 300
         codigo_s = SESSAO["codigo"] if recente else verificar_sessao()
         if not recente:
             SESSAO["ultima"], SESSAO["codigo"], SESSAO["ts"] = datetime.now().strftime("%d/%m %H:%M"), codigo_s, time.time()
-        linhas.append(f"• Sessão: {DESCR_SESSAO_STATUS.get(codigo_s, 'situação desconhecida')}"
-                      + (f" · conferida automaticamente a cada {MANTER_SESSAO_MIN} min" if SESSAO["ultima"] else ""))
+        linhas.append(f"• Login no SEI: {DESCR_SESSAO_STATUS.get(codigo_s, 'situação desconhecida')}"
+                      + (f" · conferido automaticamente a cada {MANTER_SESSAO_MIN} min" if SESSAO["ultima"] else ""))
     pasta = pasta_mais_recente()
     if pasta and (pasta / "_indice.tsv").exists():
         quando = datetime.fromtimestamp((pasta / "_indice.tsv").stat().st_mtime)
@@ -3358,7 +3369,7 @@ def cmd_status(_="", msg_id=None):
         caixa = modulo_resumo().processos_na_caixa()
         sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
         nao_vis = sum(1 for v in caixa if v.get("_nao_vis"))
-        linhas += ["", "📥 <b>Caixa da unidade</b>", f"• {len(caixa)} processos"
+        linhas += ["", "📥 <b>Caixa da unidade</b>", f"• {plural(len(caixa), 'processo')}"
                    + (f" · {sem} aguardando análise" if sem else " · todos analisados")
                    + (f" · {nao_vis} não visualizados" if nao_vis else "")]
     except Exception:
@@ -3366,26 +3377,26 @@ def cmd_status(_="", msg_id=None):
     linhas += ["", "📰 <b>Diário Oficial</b>"] + linha_dom_status()
     linhas += ["", "🧠 <b>Claude</b>"]
     if not ANALISE_ATIVA:
-        linhas.append("• Análise pelo robô: desligada")
+        linhas.append("• Análise pelo Claude: desligada")
     elif not achar_claude():
-        linhas.append("• Claude Code: não encontrado neste aparelho ❌")
+        linhas.append("• Claude: não encontrado neste aparelho")
     else:
         try:
             linhas += linhas_plano_status(agora, detalhado=admin)
         except Exception:
-            linhas.append("• Claude Code: instalado ✅")
+            linhas.append("• Claude: instalado")
     linhas.append(f"\n<i>Atualizado às {datetime.now():%H:%M:%S}</i>")
     botoes = [[{"text": "🔄 Atualizar", "callback_data": "go:status_editar"}]]
     if (tarefa.ocupada() or FUNDO.get("atual") or MINUC["ativa"]) and completo:
-        botoes[0].insert(0, {"text": "⏹️ Parar", "callback_data": "go:parar"})
+        botoes[0].insert(0, {"text": "🛑 Parar", "callback_data": "go:parar"})
     if fundo_pausado_ate() > time.time() and completo:
-        botoes.insert(0, [{"text": "▶️ Retomar as profundas", "callback_data": "go:fundo_retomar"}])
+        botoes.insert(0, [{"text": "▶️ Retomar aprofundadas", "callback_data": "go:fundo_retomar"}])
     if admin:
-        botoes[0].append({"text": "🧠 Detalhes do plano", "callback_data": "go:cota"})
+        botoes[0].append({"text": "📊 Limite do Claude", "callback_data": "go:cota"})
     if chrome_fechado and admin:
-        botoes.insert(0, [{"text": "🌐 Abrir o Chrome do SEI", "callback_data": "go:chrome"}])
-    elif admin and any("encerrada" in l or "sem aba" in l for l in linhas):
-        botoes.insert(0, [{"text": "🔐 Entrar no SEI", "callback_data": "go:entrar"}])
+        botoes.insert(0, [{"text": "🔑 Abrir o navegador", "callback_data": "go:chrome"}])
+    elif admin and any(DESCR_SESSAO_STATUS[2] in l or DESCR_SESSAO_STATUS[3] in l for l in linhas):
+        botoes.insert(0, [{"text": "🔑 Entrar no SEI", "callback_data": "go:entrar"}])
     botoes.append([{"text": "📥 Caixa", "callback_data": "go:caixa"}, {"text": "🏠 Início", "callback_data": "aj:inicio"}])
     if msg_id:
         editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": botoes})
@@ -3427,9 +3438,9 @@ def cmd_parar(_):
         parados.append(f"a tarefa “{tarefa.nome}”" if tarefa.nome else "a tarefa em andamento")
     if MINUC["ativa"]:
         MINUC["parar"] = True
-        parados.append("a profunda contínua")
+        parados.append("as análises aprofundadas em sequência")
     elif FUNDO["atual"]:
-        parados.append(f"a análise profunda de {FUNDO['atual']}")
+        parados.append(f"a análise aprofundada de {FUNDO['atual']}")
     ate = proxima_rotina()
     pausar_fundo(ate.timestamp())
     proc = FUNDO.get("proc")
@@ -3440,12 +3451,12 @@ def cmd_parar(_):
         except Exception:
             pass
     evento("parar", parados=parados, fundo_ate=ate.isoformat(timespec="minutes"))
-    texto = (("⏹️ Parei " + " e ".join(parados) + ". O que já foi coletado ou analisado fica salvo.\n")
+    texto = (("🛑 Parei " + " e ".join(parados) + ". O que já foi lido ou analisado ficou salvo.\n")
              if parados else "Não havia nada rodando agora.\n")
-    texto += (f"🔬 As análises profundas automáticas ficam pausadas até as {ate:%H:%M}"
+    texto += (f"🔬 As análises aprofundadas automáticas ficam pausadas até as {ate:%H:%M}"
               + (" de amanhã" if ate.date() > datetime.now().date() else "") + ", quando começa a rotina da noite.")
-    enviar(texto, botoes={"inline_keyboard": [[b("▶️ Retomar as profundas agora", "go:fundo_retomar")],
-                                              [b("📈 Status", "go:status"), b("🏠 Início", "aj:inicio")]]})
+    enviar(texto, botoes={"inline_keyboard": [[b("▶️ Retomar aprofundadas", "go:fundo_retomar")],
+                                              [b("⏳ Situação", "go:status"), b("🏠 Início", "aj:inicio")]]})
     resolver_queda("parar")                   # análise esperando a conexão voltar: não continua
 
 
@@ -3508,15 +3519,15 @@ def _queda_perguntar(qid):
     ATUAL.chat = CHAT_ID
     lista = "\n".join(f"• {h_(x)}" for x in QUEDA["o_que"])
     QUEDA["msg"] = enviar(
-        f"📡 <b>A conexão caiu no meio das análises</b> às {QUEDA['desde']:%H:%M} e voltou às "
-        f"{QUEDA['voltou']:%H:%M}.\n\nParado, esperando você:\n{lista}\n\n"
-        "O que já foi gravado fica salvo: a análise da caixa continua nos processos que faltam; uma análise "
-        "profunda interrompida recomeça aquele processo.\n\n"
-        "Continuo de onde parou?"
+        f"⚠️ <b>A internet caiu no meio das análises</b>\n\nCaiu às {QUEDA['desde']:%H:%M} e voltou às "
+        f"{QUEDA['voltou']:%H:%M}. Estas tarefas pararam e esperam a sua decisão:\n{lista}\n\n"
+        "O que já foi gravado ficou salvo. A análise da caixa continua nos processos que faltam; uma análise "
+        "aprofundada interrompida recomeça aquele processo.\n\n"
+        "Continuo de onde parei?"
         + (f" Sem resposta em {CONEXAO_AUTO_MIN} min, continuo sozinho." if CONEXAO_AUTO_MIN else ""),
         html=True, chat=CHAT_ID,
-        botoes={"inline_keyboard": [[b("▶️ Continuar de onde parou", "cx:continuar")],
-                                    [b("⏹️ Encerrar o que parou", "cx:encerrar")],
+        botoes={"inline_keyboard": [[b("▶️ Continuar", "cx:continuar")],
+                                    [b("🛑 Não continuar", "cx:encerrar")],
                                     [b("🛑 Finalizar tudo", "ks:pedir")]]})
     if CONEXAO_AUTO_MIN:
         time.sleep(CONEXAO_AUTO_MIN * 60)
@@ -3538,16 +3549,16 @@ def resolver_queda(decisao, automatico=False):
     ev.set()
     if decisao == "continuar":
         enviar(("Sem resposta em " + str(CONEXAO_AUTO_MIN) + " min: c" if automatico else "C")
-               + "ontinuando de onde parou.", chat=CHAT_ID)
+               + "ontinuo de onde parei.", chat=CHAT_ID)
     elif decisao == "encerrar":
-        enviar("⏹️ Encerrei o que tinha parado na queda. O resto do robô segue normal.", chat=CHAT_ID)
+        enviar("🛑 Encerrei as tarefas que pararam na queda da internet. O resto segue normalmente.", chat=CHAT_ID)
     return True
 
 
 # ------------------------------------------------------------ 🛑 finalizar tudo (kill switch do administrador)
 ARQ_KILL = BASE / "estado" / "_kill.json"
 KILL = {"ativo": False, "desde": "", "quem": ""}
-TRAVADO = "TRAVADO: 🛑 o administrador finalizou tudo; o robô só volta a chamar o Claude e o SEI quando for liberado."
+TRAVADO = "TRAVADO: 🛑 o administrador interrompeu tudo; não uso o Claude nem o SEI até ele liberar."
 
 
 def carregar_kill():
@@ -3646,42 +3657,42 @@ def finalizar_tudo():
     resolver_queda("parar")
     limpo = matar_filhos()
     evento("kill", etapa="finalizar", rotina=etapa, tarefa=nome, limpo=limpo)
-    enviar("🛑 <b>Finalizei tudo.</b>\n"
+    enviar("🛑 <b>Interrompi tudo</b>\n\n"
            + (f"• Tarefa: {h_(nome)}\n" if nome else "")
            + (f"• Rotina desta noite encerrada (estava em {ETAPAS_ROTINA.get(etapa, etapa)})\n" if etapa else "")
-           + "• Profundas, leitura do Diário e processos do Claude e do SEI encerrados"
+           + "• Análises aprofundadas, leitura do Diário Oficial e programas do Claude e do SEI encerrados"
            + ("" if limpo else " (algum processo não respondeu; confira no /status)") + "\n\n"
-           "🔒 O robô fica <b>travado</b>: não chama o Claude nem o SEI, nem sozinho nem a pedido, até você liberar. "
+           "🔒 Fico <b>travado</b>: não uso o Claude nem o SEI, nem sozinho nem a pedido, até você liberar. "
            "A consulta da caixa e dos cartões continua.", html=True, chat=CHAT_ID,
-           botoes={"inline_keyboard": [[b("🔓 Liberar o robô", "ks:liberar")], [b("📈 Status", "go:status")]]})
+           botoes={"inline_keyboard": [[b("🔑 Liberar o Já SEI!", "ks:liberar")], [b("⏳ Situação", "go:status")]]})
 
 
 def liberar_kill():
     if not KILL["ativo"]:
-        enviar("O robô não está travado.", chat=CHAT_ID)
+        enviar("O Já SEI! não está travado; não há nada a liberar.", chat=CHAT_ID)
         return
     KILL.update(ativo=False, desde="", quem="")
     gravar_kill()
     tarefa.parar, MINUC["parar"], DOM["parar"] = False, False, False
     FUNDO.pop("parado", None)
     evento("kill", etapa="liberar")
-    enviar("🔓 <b>Robô liberado.</b> As rotinas automáticas voltam no horário de sempre. A rotina desta noite não "
-           "recomeça sozinha: use 🌙 Rotina noturna → rodar agora, se quiser.", html=True, chat=CHAT_ID,
-           botoes={"inline_keyboard": [[b("🌙 Rotina noturna", "go:rotina"), b("🏠 Início", "aj:inicio")]]})
+    enviar("🔑 <b>Já SEI! liberado.</b> As tarefas automáticas voltam no horário de sempre. A rotina desta noite não "
+           "recomeça sozinha; se quiser, toque em 🌙 Rotina da noite e mande rodar agora.", html=True, chat=CHAT_ID,
+           botoes={"inline_keyboard": [[b("🌙 Rotina da noite", "go:rotina"), b("🏠 Início", "aj:inicio")]]})
 
 
 def botao_kill(resto, msg_id):
     if resto == "pedir":
         if KILL["ativo"]:
-            editar(msg_id, f"🔒 O robô já está travado desde {KILL['desde'][11:16]}.",
-                   botoes={"inline_keyboard": [[b("🔓 Liberar o robô", "ks:liberar")]]})
+            editar(msg_id, f"🔒 Já estou travado desde as {KILL['desde'][11:16]} (🛑 Finalizar tudo).",
+                   botoes={"inline_keyboard": [[b("🔑 Liberar o Já SEI!", "ks:liberar")]]})
             return
         editar(msg_id, "🛑 <b>Finalizar tudo?</b>\n\nInterrompe na hora a tarefa em andamento, a rotina desta noite, "
-                       "as análises profundas, a leitura do Diário e qualquer varredura, e trava o robô até você "
-                       "liberar. O que já foi coletado e analisado fica salvo.",
+                       "as análises aprofundadas, a leitura do Diário Oficial e qualquer varredura, e me trava até você "
+                       "liberar. O que já foi lido e analisado fica salvo.",
                botoes={"inline_keyboard": [[b("🛑 Sim, finalizar tudo", "ks:sim")], [b("✖️ Cancelar", "aj:admin")]]})
     elif resto == "sim":
-        editar(msg_id, "🛑 Finalizando tudo…", botoes=None)
+        editar(msg_id, "🛑 Interrompendo tudo…", botoes=None)
         em_thread(finalizar_tudo)
     elif resto == "liberar":
         liberar_kill()
@@ -3929,14 +3940,14 @@ def alertar_uso(chat, acao, detalhe):
     try:
         enviar(f"👤 <b>{sem_tags(nome_de(chat))}</b> está utilizando o Já SEI! ({sem_tags(o_que)}, às "
                f"{datetime.now():%H:%M}).", html=True, chat=CHAT_ID,
-               botoes={"inline_keyboard": [[b("📜 Ver atividade", f"at:{chat}:1")]]})
+               botoes={"inline_keyboard": [[b("📋 Ver atividade", f"at:{chat}:1")]]})
     except Exception:
         pass
 
 
-ICONE_ATIVIDADE = {"/caixa": "📥", "/processo": "📄", "/buscar": "🔎", "/docs": "📂", "/doc": "📎", "/novidades": "📋",
-                   "/varrer": "🔄", "/analisar": "🧠", "/planilha": "📊", "/status": "📈", "botão": "👆", "texto": "💬",
-                   "documento": "⬇️", "acesso": "🔑"}
+ICONE_ATIVIDADE = {"/caixa": "📥", "/processo": "📄", "/buscar": "🔎", "/docs": "📎", "/doc": "📎", "/novidades": "📋",
+                   "/varrer": "🔄", "/analisar": "🧠", "/planilha": "📊", "/status": "⏳", "botão": "•", "texto": "💬",
+                   "documento": "📎", "acesso": "🔑"}
 
 
 def _proc(d):
@@ -4039,11 +4050,11 @@ def cmd_atividade(msg_id=None, chat_alvo=None, pagina=1):
     for e in semana:
         por_pessoa[e["nome"]] = por_pessoa.get(e["nome"], 0) + 1
     import html as _html
-    texto = [f"📜 <b>Atividade · {_html.escape(quem)}</b>",
-             f"<i>Últimos 7 dias: {len(semana)} ações</i> · " + "  ".join(
+    texto = [f"📋 <b>Atividade · {_html.escape(quem)}</b>",
+             f"<i>Últimos 7 dias: {plural(len(semana), 'ação', 'ações')}</i> · " + "  ".join(
                  f"{ICONE_ATIVIDADE.get(k, '•')} {n}" for k, n in sorted(contagem.items(), key=lambda x: -x[1]))]
     if not chat_alvo and por_pessoa:
-        texto.append("👥 " + " · ".join(f"{_html.escape(k)} {n}" for k, n in sorted(por_pessoa.items(), key=lambda x: -x[1])))
+        texto.append("👤 " + " · ".join(f"{_html.escape(k)} {n}" for k, n in sorted(por_pessoa.items(), key=lambda x: -x[1])))
     por_pag = 15
     paginas = max(1, -(-len(eventos) // por_pag))
     pagina = min(max(1, pagina), paginas)
@@ -4060,7 +4071,7 @@ def cmd_atividade(msg_id=None, chat_alvo=None, pagina=1):
     if paginas > 1:
         botoes.append([b("◀️", f"at:{alvo}:{max(1, pagina - 1)}"), b(f"{pagina}/{paginas}", "noop"),
                        b("▶️", f"at:{alvo}:{min(paginas, pagina + 1)}")])
-    botoes.append([b("⬅️ Usuários", "go:usuarios")])
+    botoes.append([b("◀️ Usuários", "go:usuarios")])
     if msg_id:
         editar(msg_id, "\n".join(texto), botoes={"inline_keyboard": botoes})
     else:
@@ -4115,9 +4126,9 @@ def tratar_desconhecido(msg, texto):
             if conv and time.time() < conv["ate"]:
                 conceder(chat, conv["nivel"], nome, usuario, por="convite")
                 enviar(f"👤 <b>{sem_tags(nome)}</b> {usuario} entrou pelo convite ({NIVEIS[conv['nivel']]}).",
-                       html=True, chat=CHAT_ID, botoes={"inline_keyboard": [[b("👥 Usuários", "go:usuarios")]]})
+                       html=True, chat=CHAT_ID, botoes={"inline_keyboard": [[b("👤 Usuários", "go:usuarios")]]})
                 return
-            enviar("Esse convite expirou ou já foi usado. Pedi ao administrador um acesso novo.", chat=chat)
+            enviar("Esse convite expirou ou já foi usado. Vou fazer o pedido de acesso ao administrador por você.", chat=chat)
     pedido = PEDIDOS.get(chat)
     primeiro = nome.split()[0] if nome else ""
     resposta = (texto or "").strip()
@@ -4159,9 +4170,9 @@ def tratar_desconhecido(msg, texto):
                "Você recebe uma mensagem aqui quando ele responder.\n\n" + contato_admin(), html=True, chat=chat)
         enviar(f"👤 <b>Pedido de acesso ao Já SEI!</b>\n\n<b>{sem_tags(nome_p)}</b>"
                + (f" ({sem_tags(nome)} no Telegram)" if nome and nome != nome_p else "") + (f" {usuario}" if usuario else "")
-               + f"\n🏢 {sem_tags(pedido.get('gerencia', ''))}"
-               + (f" · 🏛️ órgão no SEI: <b>{pedido['orgao']}</b>" if pedido.get("orgao") else "")
-               + (f"\n🪪 {pedido['matricula']} <i>(confira se é dela)</i>" if pedido.get("matricula") else "\n🪪 sem matrícula")
+               + f"\n📍 {sem_tags(pedido.get('gerencia', ''))}"
+               + (f" · órgão no SEI: <b>{pedido['orgao']}</b>" if pedido.get("orgao") else "")
+               + (f"\n👤 Matrícula {pedido['matricula']} <i>(confira se é dela)</i>" if pedido.get("matricula") else "\n👤 Sem matrícula")
                + f"\n<i>chat {chat} · {datetime.now():%d/%m %H:%M}</i>\n\n"
                + "\n".join(f"{NIVEIS[n]}: {DESCR_NIVEL[n]}." for n in NIVEIS)
                + "\n\n<i>Liberar como:</i>",
@@ -4277,7 +4288,7 @@ def salvar_correcao(digitos, texto):
     """Guarda a correção no processo (correcao.json) e na lista de aprendizados que o Claude Code lê."""
     pasta = pasta_do_processo(digitos)
     if not pasta:
-        enviar("Processo não encontrado nas coletas.")
+        enviar("Não achei esse processo nas leituras do SEI. Mande /varrer com o número e tente de novo.")
         return
     arq = pasta / "correcao.json"
     try:
@@ -4345,11 +4356,11 @@ def revisar_saidas(limite=ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None):
     fila = fila_revisoes_saida()
     fila = fila[:limite] if limite else fila
     feitos, problemas = 0, []
-    painel = painel or Painel("Verificação das saídas", "🚪")
+    painel = painel or Painel("Verificação das saídas", "📤")
     for i, (_, numero, ctx, chave, arq_estado) in enumerate(fila, 1):
         if tarefa.parar:
             break
-        painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"🚪 {numero} ({i} de {len(fila)})", forcar=True)
+        painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"Saída {i} de {len(fila)}: {numero}", forcar=True)
         inicio = time.time()
         codigo, saida = rodar_claude(instrucao_de("revisar-processo.md", f"{numero} saida"), painel)
         pasta = pasta_do_processo(numero)
@@ -4372,11 +4383,11 @@ def revisar_saidas(limite=ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None):
         elif codigo:
             painel.concluir(explicar_claude(codigo, saida), "⚠️")
             return feitos, problemas
-    painel.concluir(f"{feitos} saída(s) verificada(s)" + (f"; {len(problemas)} com ponto de atenção." if problemas else "."))
+    painel.concluir(f"{plural(feitos, 'saída verificada', 'saídas verificadas')}" + (f"; {len(problemas)} com ponto de atenção." if problemas else "."))
     if problemas:
-        enviar("🚪 <b>Saídas com ponto de atenção</b>\n" + "\n".join(
+        enviar("📤 <b>Saídas com ponto de atenção</b>\n" + "\n".join(
             f"• {n} · conformidade {c if c is not None else '—'}% · cobertura {v if v is not None else '—'}%" for n, c, v in problemas),
-            html=True, chat=CHAT_ID, botoes={"inline_keyboard": [[b(f"🔍 {n}", f"rr:{so_digitos(n)}")] for n, _, _ in problemas[:8]]})
+            html=True, chat=CHAT_ID, botoes={"inline_keyboard": [[b(f"🔎 {n}", f"rr:{so_digitos(n)}")] for n, _, _ in problemas[:8]]})
     return feitos, problemas
 
 
@@ -4393,9 +4404,9 @@ def cmd_revisoes(msg_id=None):
             c = modulo_resumo().revisao_cartao(json.loads((pasta / "dados.json").read_text(encoding="utf-8"))["numero"]) or {}
             recentes.append(((pasta / "revisao.json").stat().st_mtime, pasta, c))
     recentes.sort(key=lambda x: x[0], reverse=True)
-    linhas = ["🔍 <b>Revisão processual</b> <i>(só para você)</i>", "",
-              f"🚪 Saídas aguardando verificação: <b>{len(fila)}</b>",
-              f"Rotina noturna: {'ligada' if ROTINA_ATIVA else 'desligada'} · {ROTINA_HORA}–{ROTINA_FIM}, {dias_da_rotina()} · {qtd_saidas_noite()} por noite", ""]
+    linhas = ["🔎 <b>Revisão processual</b> <i>(só para você)</i>", "",
+              f"📤 Saídas aguardando verificação: <b>{len(fila)}</b>",
+              f"Rotina da noite: {'ligada' if ROTINA_ATIVA else 'desligada'} · {ROTINA_HORA}–{ROTINA_FIM}, {dias_da_rotina()} · {qtd_saidas_noite()} por noite", ""]
     botoes = []
     for _, pasta, c in recentes[:10]:
         reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
@@ -4404,9 +4415,9 @@ def cmd_revisoes(msg_id=None):
         linhas.append(f"{icone} {reg['numero']} · {conf if conf is not None else '—'}% · cobertura {cob if cob is not None else '—'}%")
         botoes.append([b(f"{icone} {reg['numero']}", f"rr:{so_digitos(reg['numero'])}")])
     if not recentes:
-        linhas.append("<i>Nenhuma revisão feita ainda. No cartão de um processo, toque em 🔍 Revisão processual.</i>")
+        linhas.append("<i>Nenhuma revisão feita ainda. No cartão de um processo, toque em 🔎 Revisão processual.</i>")
     if fila:
-        botoes.insert(0, [b(f"🚪 Verificar {min(len(fila), ROTINA_REVISOES_SAIDA or len(fila))} saída(s) agora", "go:revsaidas")])
+        botoes.insert(0, [b(f"📤 Verificar {plural(min(len(fila), ROTINA_REVISOES_SAIDA or len(fila)), 'saída')}", "go:revsaidas")])
     botoes.append([b("🏠 Início", "aj:inicio")])
     if msg_id:
         editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": botoes})
@@ -4439,8 +4450,8 @@ def cmd_meu_desempenho(dias=30, msg_id=None):
     try:
         corpo, _ = modulo_resumo().desempenho_mensagem(dias, mat)
     except Exception as e:
-        corpo = f"Não consegui montar: {e}"
-    botoes = {"inline_keyboard": [[b(("✔️ " if dias == d else "") + f"{d} dias", f"md:{d}") for d in (7, 30, 90)],
+        corpo = f"❌ Não consegui montar o seu desempenho. Tente de novo; se o erro continuar, avise o administrador. ({e})"
+    botoes = {"inline_keyboard": [[b(("✅ " if dias == d else "") + f"{d} dias", f"md:{d}") for d in (7, 30, 90)],
                                   [b("👤 Meus processos", "go:meus"), b("🏠 Início", "aj:inicio")]]}
     if msg_id:
         editar(msg_id, corpo, botoes=botoes)
