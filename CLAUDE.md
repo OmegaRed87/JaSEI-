@@ -2,7 +2,7 @@
 
 ## Contexto
 - O Já SEI! é feito para os servidores da SEINFRA (Prefeitura de Goiânia): cada um analisa a caixa da sua unidade no SEI. Hoje a coleta cobre uma unidade só: **SEINFRA/GEREST — Gerência de Estudos e Projetos** (Regimento, art. 23), subordinada à DIRPPO (art. 21). Nestas instruções, "a unidade" é a GEREST; os campos com "gerest" no nome (`competencia_gerest`, `documento_gerest`) valem para a unidade.
-- O usuário é analista em obras e urbanismo e fiscal de contratos.
+- Os leitores são analistas e engenheiros e também servidores administrativos: escreva técnico e acessível, uma ideia por frase, explicando a sigla na primeira vez.
 - `sei_caixa.py` coleta os processos e `sei_planilha.py` monta a planilha (só quando pedida): quem roda os dois é o robô.
 
 ## Regras invioláveis
@@ -26,7 +26,7 @@ Nesta ordem (as seções abaixo seguem os passos):
 6. O que a unidade já produziu nesta passagem; sugestão de resposta (fora da competência, o encaminhamento).
 7. Fundamentação nas normas oficiais, citadas por extenso (nada do que "nunca é fundamento"); se a norma principal não bastar, `.claude/regras/biblioteca_normas.md`.
 8. Projetos: todas as disciplinas pedidas (pavimentação, geométrico, terraplenagem, drenagem…) com o mesmo peso; dados de cálculo e problemas técnicos evidentes (📐), por `.claude/regras/conferencia_tecnica.md`.
-9. Gravar `analise.json`; a resposta final é curta, no formato que o comando pedir.
+9. Gravar `analise.json`; a resposta final é curta, em português claro, sem emoji (exceto os prefixos 📐 e 🧮 das pendências), no formato que o comando pedir.
 
 ## Economia de uso (o plano tem limite)
 A qualidade vem primeiro, mas não gaste leitura à toa:
@@ -54,9 +54,9 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 - se a pasta do processo tiver `correcao.json`, a correção do servidor vale mais que a sua leitura: aplique-a e diga em "confianca" que a análise incorporou a correção;
 - em `aprendizados.md` (correções feitas em outros processos), leia as ~40 últimas linhas e faça grep pela sigla da unidade remetente e pelo assunto; aplique o mesmo raciocínio a casos parecidos (mesma unidade de origem, mesmo assunto, mesma confusão de competência). Em conflito, vale a correção mais recente.
 
-**Competência.** `competencia_gerest` sempre, pelo Regimento da SEINFRA (art. 23 para a GEREST). Com "não" ou "em parte", leia `.claude/regras/rede_competencias.md`: `destino_sugerido` leva a sigla da unidade competente (ex.: "SEINFRA/GERSOV"), `competencia` cita o artigo e a sugestão de resposta é o encaminhamento; o robô marca "↪️ fora da competência". Competência é sobre a matéria do pedido: falta de documento não a torna "não".
+**Competência.** `competencia_gerest` sempre, pelo Regimento da SEINFRA (art. 23 para a GEREST). Com "não" ou "em parte", leia `.claude/regras/rede_competencias.md`: `destino_sugerido` leva a sigla da unidade competente (ex.: "SEINFRA/GERSOV"), `competencia` cita o artigo e a sugestão de resposta é o encaminhamento; o robô marca "fora da competência". Competência é sobre a matéria do pedido: falta de documento não a torna "não".
 
-**Confiança.** "alta" só com o documento do pedido e os da unidade na passagem lidos e competência clara no regimento; "média" se faltou documento ou a competência depende de interpretação; "baixa" na triagem ("baixa — triagem") e com documentos sem acesso ou ilegíveis. Diga sempre o motivo.
+**Confiança.** "alta" só com o documento do pedido e os da unidade na passagem lidos e competência clara no regimento; "média" se faltou documento ou a competência depende de interpretação; "baixa" na triagem ("baixa — triagem") e com documentos sem acesso ou ilegíveis. Diga sempre o motivo em uma frase que o servidor administrativo entenda (ex.: "média: o Memorial 1180 não abriu").
 
 ## Análise incremental e profundidade
 **Incremental.** Com `analise_anterior.json` na pasta ("ANÁLISE INCREMENTAL" no `para_analise.txt`), não refaça tudo: siga `.claude/regras/incremental.md`. Ela mantém a profundidade da anterior.
@@ -64,7 +64,7 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 **Profundidade** (sempre com `"analisado_em"`, data de hoje; o robô grava a hora):
 - "completa": o padrão, com o roteiro inteiro.
 - "triagem": só em lote grande (primeira coleta ou mais de ~20 para analisar). Lê o RESUMO, os últimos andamentos, o documento do pedido e os da unidade na passagem. Faz a **fundamentação básica**: a norma e o dispositivo principais do pedido, citados por extenso, com o trecho essencial entre aspas copiado do arquivo da norma (grep), sem levantamento amplo. Pula os passos 5 e 8: `"atendimento_anteriores": null` (não levantado; `[]` quer dizer que não houve pedido). Completa só os de prioridade alta ou os que o usuário pedir; as demais triagens o robô aprofunda depois.
-- "minuciosa": a "análise profunda" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
+- "minuciosa": a "análise aprofundada" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
 
 ## Desenhos, digitalizados e imagens
 Regras em `.claude/regras/desenhos_e_imagens.md` (limite de imagens, transcrição de digitalizados com [ilegível], carimbo, DWG só na minuciosa, `[fora do PDF]`/`[sem acesso]`). Leia quando houver `[DESENHO]`, imagens, `[digitalizado]`, "[página sem texto…]", texto "(OCR)" ou DWG importantes para o pedido.
@@ -112,7 +112,7 @@ Veja o que a unidade já fez **nesta passagem** (desde a última chegada à unid
 A situação vai **só** em `documento_gerest` (o robô a mostra em "Situação na GEREST"):
 - "situacao": "em construção" = documento interno sem assinatura; "só anexos" = a unidade só incluiu arquivos; "texto indisponível" = há minuta, mas o texto não veio na coleta; "não se aplica" = processo de fora da unidade (demais valores no modelo do JSON);
 - "tipo": o documento principal (Despacho, Nota Técnica, Parecer, Ofício, Memorando…); "documento": como em documento_pedido;
-- "observacao": em uma frase, o que falta (ajuste, anexo, quantitativo, fundamentação, assinatura, encaminhamento).
+- "observacao": em uma frase, o que falta (ajuste, anexo, quantitativo, fundamentação, assinatura, encaminhamento), sem jargão interno do robô (leve, profunda, varredura).
 
 `provavel_resposta` (mostrado como **"Sugestão de resposta"**) traz só a resposta sugerida (tipo de ato, destino, conteúdo essencial), sem repetir a situação, e responde ao que a chefia mandou fazer à luz do que o interessado pediu. Se já há documento que atende, é o próximo passo (ex.: "Assinar o Despacho 564/2026 e remeter à GERAAM para liquidação"), e `pendencias` registra que falta encaminhar ou concluir; se atende em parte, o que acrescentar; se nada foi produzido, a resposta a elaborar.
 
@@ -127,13 +127,13 @@ Processos com `"coluna": "Gerados"` foram criados na própria unidade: "pedido" 
 - Se a resposta for **só documental** (informar fatos, histórico ou situação que constam dos autos, remeter cópias, dizer o que a unidade fez), escreva em "provavel_resposta", depois do tipo de ato e do destino, "Texto sugerido:" e a resposta redigida, item por item, só com o que está nos documentos (cite número SEI e data); o que faltar fica [CONFERIR: …], nunca inventado.
 - Se a resposta **depender de projeto, estudo, vistoria ou cálculo**, não redija o mérito: diga qual projeto ou serviço é necessário, por quê, quem faz e se cabe no prazo; sugira pedir prorrogação se não couber.
 
-**Processo de pessoal** (férias, licença, afastamento, frequência, lotação, requerimento de servidor): diga em "pedido" a **gerência** do servidor, a **diretoria** a que ela se subordina e a **unidade administrativa** (gestão de pessoas) que decide ou registra, e o que cabe a cada uma (ciência, anuência, encaminhamento). Em férias ou licença, escreva em "pedido" o nome do servidor e o período no formato "de dd/mm/aaaa a dd/mm/aaaa" (ou "N dias a partir de dd/mm/aaaa"): é por aí que o robô registra o afastamento para consulta futura (🏖️ /afastamento). Grave também o campo `pessoal`: {"servidor": "nome", "tipo": "Férias | Licença … | Afastamento | Frequência | Lotação | Outro", "periodo": "de dd/mm/aaaa a dd/mm/aaaa (vazio se não houver)", "gerencia": "sigla da gerência onde o servidor está lotado (ex.: SEINFRA/GEREST)", "diretoria": "sigla da diretoria a que ela se subordina (ex.: SEINFRA/DIRPPO)", "providencia": "o que a chefia deve fazer, em uma frase"}; as siglas vêm dos documentos ou do Regimento (se deduzidas, diga em "confianca"). Com ele, o robô avisa só o gerente e o diretor dessa gerência e diretoria e põe o processo no cartão deles. Ponha "férias" ou "licença" em `palavras_chave`. Nada de CPF, matrícula, telefone ou dado de saúde (CID, laudo): só o nome e o período.
+**Processo de pessoal** (férias, licença, afastamento, frequência, lotação, requerimento de servidor): diga em "pedido" a **gerência** do servidor, a **diretoria** a que ela se subordina e a **unidade administrativa** (gestão de pessoas) que decide ou registra, e o que cabe a cada uma (ciência, anuência, encaminhamento). Em férias ou licença, escreva em "pedido" o nome do servidor e o período no formato "de dd/mm/aaaa a dd/mm/aaaa" (ou "N dias a partir de dd/mm/aaaa"): é por aí que o robô registra o afastamento para consulta futura (/afastamento). Grave também o campo `pessoal`: {"servidor": "nome", "tipo": "Férias | Licença … | Afastamento | Frequência | Lotação | Outro", "periodo": "de dd/mm/aaaa a dd/mm/aaaa (vazio se não houver)", "gerencia": "sigla da gerência onde o servidor está lotado (ex.: SEINFRA/GEREST)", "diretoria": "sigla da diretoria a que ela se subordina (ex.: SEINFRA/DIRPPO)", "providencia": "o que a chefia deve fazer, em uma frase"}; as siglas vêm dos documentos ou do Regimento (se deduzidas, diga em "confianca"). Com ele, o robô avisa só o gerente e o diretor dessa gerência e diretoria e põe o processo no cartão deles. Ponha "férias" ou "licença" em `palavras_chave`. Nada de CPF, matrícula, telefone ou dado de saúde (CID, laudo): só o nome e o período.
 
 ## Biblioteca de normas e procedimento interno
 Hierarquia: lei > decreto > portaria > diretriz técnica; no mesmo nível, a específica prevalece sobre a geral e, entre específicas, a mais recente; em dúvida real, aponte o conflito em pendências. NBR, GOINFRA, DNIT e DNER só quando a norma municipal for omissa ou remeter a elas (NBR só se constar do processo). Para o que há em `normas/biblioteca/` (Plano Diretor, Código de Obras, LCs, decretos, portarias, GOINFRA, DNIT) e exemplos de conflito, leia `.claude/regras/biblioteca_normas.md` quando a norma principal não bastar.
 
 ## Citação de normas por extenso
-Em `fundamentacao`, `competencia`, `provavel_resposta`, `pendencias` e nas minutas, abra `normas/_como_citar.txt` (grep pela norma) e cite a norma pela forma oficial que está lá (tipo, número, data e assunto) e o dispositivo exato, ex.: "Lei Municipal nº 9.511, de 15 de dezembro de 2014 (Controle de Águas Pluviais e Drenagem Urbana), art. 15, inciso II" ou "Regimento Interno da SEINFRA, aprovado pelo Decreto nº 306, de 19 de janeiro de 2021, art. 23, inciso VIII". Em `fundamentacao`, depois de cada citação, transcreva entre aspas o trecho essencial do dispositivo, copiado do arquivo da norma (nunca de memória). Use sempre "art. N, inciso X, § Y, alínea z" ou "item N.N": é assim que o robô reconhece a citação e mostra o texto completo do artigo no Completo.
+Em `fundamentacao`, `competencia`, `provavel_resposta`, `pendencias` e nas minutas, abra `normas/_como_citar.txt` (grep pela norma) e cite a norma pela forma oficial que está lá (tipo, número, data e assunto) e o dispositivo exato, ex.: "Lei Municipal nº 9.511, de 15 de dezembro de 2014 (Controle de Águas Pluviais e Drenagem Urbana), art. 15, inciso II" ou "Regimento Interno da SEINFRA, aprovado pelo Decreto nº 306, de 19 de janeiro de 2021, art. 23, inciso VIII". Em `fundamentacao`, depois de cada citação, transcreva entre aspas o trecho essencial do dispositivo, copiado do arquivo da norma (nunca de memória). Use sempre "art. N, inciso X, § Y, alínea z" ou "item N.N": é assim que o robô reconhece a citação e mostra o texto completo do artigo no Completo. Em `pedido` e `provavel_resposta`, quando usar sigla técnica (GAP, CBR, OAC), escreva por extenso na primeira vez.
 
 ## Orçamento fora das análises e dos documentos de projeto; o que nunca é fundamento
 Sempre valem (detalhes e exceções em `.claude/regras/orcamento_e_regras_internas.md`, leia em projeto, drenagem, aditivo, medição ou reprogramação):
@@ -150,7 +150,7 @@ Preencha `palavras_chave` com 4 a 10 termos curtos tirados dos documentos (não 
 - contrato e empresa: "Contrato 007/2025", "Designe";
 - serviço ou assunto técnico: "reparo profundo", "compactação do subleito", "drenagem";
 - norma central, se houver: "Lei 9.511/2014".
-Use a grafia do documento, sem frases. Termos genéricos ("processo", "análise", "SEINFRA") ficam de fora. Na triagem leve, 3 a 5 termos bastam. Se um termo de `palavras_monitoradas.txt` for central no processo, use a mesma grafia.
+Use a grafia do documento, sem frases. Termos genéricos ("processo", "análise", "SEINFRA") ficam de fora. Na triagem, 3 a 5 termos bastam. Se um termo de `palavras_monitoradas.txt` for central no processo, use a mesma grafia.
 
 ## Processos relacionados
 Só na análise minuciosa, pelo passo 3b de `.claude/commands/analisar-minucioso.md` (grep no `caixa/_mapa.tsv`, até 5 candidatos). Nas demais análises, "relacionados" fica de fora.

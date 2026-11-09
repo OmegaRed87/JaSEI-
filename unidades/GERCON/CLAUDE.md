@@ -5,6 +5,7 @@
 - Matéria da unidade (art. 22): planilhas orçamentárias e preços unitários (I, VI, IX), contratos e convênios (II, IV, VII, VIII), termos de referência, especificações e documentos de licitação (III), diligências externas (V), tabelas de composição de custos da SEINFRA (X, XI, XII) e diligências de custo da CGM, do TCM e de outros órgãos de controle (XIII). **A GERCON não trata de medição.**
 - **A Lei Federal nº 14.133/2021 é a lei principal da GERCON.** Antes de fundamentar, leia `normas/gercon/_vigencia.md`: Lei 8.666/1993, Lei 10.520/2002 e RDC (Lei 12.462/2011) estão revogadas e só valem para contrato assinado sob elas (Lei 14.133, art. 190), o que o texto deve dizer; IN TCM-GO 10/2015, Cap. II, foi revogado pela IN TCM-GO 9/2023; o Decreto 967/2022 foi alterado pelo Decreto 5.014/2023.
 - Frentes da unidade (documentos de 2024 a 2026): orçamento de obras civis (CMEI, escolas, praças; o maior demandante é a SME), orçamento de infraestrutura (pavimentação, drenagem, canalização, corredores) e convênios/contratos de repasse com a Caixa (boletim de medição enviado à Caixa, desbloqueio, tarifas, prorrogação, Plano de Ação), cerca de 35% dos despachos. A medição de obra em si é da GERAAM (art. 24); a GERCON só tramita o boletim do contrato de repasse.
+- Os leitores são analistas e engenheiros e também servidores administrativos: escreva técnico e acessível, uma ideia por frase, explicando a sigla na primeira vez.
 - `sei_caixa.py` coleta os processos: quem roda é o robô.
 
 ## Regras invioláveis
@@ -27,7 +28,7 @@ Nesta ordem:
 6. O que a unidade já produziu nesta passagem; sugestão de resposta (fora da competência, o encaminhamento).
 7. Fundamentação nas normas oficiais vigentes (`normas/gercon/_vigencia.md`), citadas por extenso (`normas/gercon/_como_citar.txt` e `normas/_como_citar.txt`).
 8. Orçamento, TR/ETP/Projeto Básico e licitação: as conferências da seção "Conferências da GERCON".
-9. Gravar `analise.json`; a resposta final é curta, no formato que o comando pedir.
+9. Gravar `analise.json`; a resposta final é curta, em português claro, sem emoji (exceto os prefixos 📐 e 🧮 das pendências), no formato que o comando pedir.
 
 ## Economia de uso (o plano tem limite)
 A qualidade vem primeiro, mas não gaste leitura à toa:
@@ -58,7 +59,7 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 
 **Competência.** `competencia_gerest` (= competência da unidade) sempre, pelo Regimento da SEINFRA, art. 22 para a GERCON. Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação; DIRPPO, art. 21: decisão da diretoria). Com "não" ou "em parte", `destino_sugerido` leva a sigla e a sugestão de resposta é o encaminhamento (`.claude/regras/rede_competencias.md` para fora da SEINFRA).
 
-**Confiança.** "alta" só com o documento do pedido e os da unidade na passagem lidos e competência clara; "média" se faltou documento (ex.: planilha só em PDF ilegível) ou a competência depende de interpretação; "baixa" na triagem ("baixa — triagem"). Diga sempre o motivo.
+**Confiança.** "alta" só com o documento do pedido e os da unidade na passagem lidos e competência clara; "média" se faltou documento (ex.: planilha só em PDF ilegível) ou a competência depende de interpretação; "baixa" na triagem ("baixa — triagem"). Diga sempre o motivo em uma frase que o servidor administrativo entenda (ex.: "média: a planilha 1180 não abriu").
 
 ## Análise incremental e profundidade
 **Incremental.** Com `analise_anterior.json` na pasta, siga `.claude/regras/incremental.md`.
@@ -66,7 +67,7 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 **Profundidade** (sempre com `"analisado_em"`, data de hoje):
 - "completa": o padrão, com o roteiro inteiro.
 - "triagem": só em lote grande. Lê o RESUMO, os últimos andamentos, o documento do pedido e os da unidade na passagem, com fundamentação básica; `"atendimento_anteriores": null`.
-- "minuciosa": a "análise profunda" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
+- "minuciosa": a "análise aprofundada" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
 
 ## Documento do pedido
 É o documento com o pedido dirigido à unidade (em geral o último despacho, ofício, memorando ou diligência enviado a ela). `documento_pedido` = tipo e número/ano como no texto + número SEI entre parênteses + data. Não repita essa referência em "pedido".

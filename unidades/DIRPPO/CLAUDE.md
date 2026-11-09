@@ -3,6 +3,7 @@
 ## Contexto
 - O Já SEI! analisa a caixa de cada unidade da SEINFRA (Prefeitura de Goiânia). Esta pasta é a da **SEINFRA/DIRPPO — Diretoria de Políticas e Programação de Obras de Infraestrutura Urbana** (Regimento, art. 21). Nestas instruções, "a unidade" é a DIRPPO; os campos com "gerest" no nome (`competencia_gerest`, `documento_gerest`) são nomes técnicos e valem para a unidade.
 - Matéria da unidade (art. 21): planejar, coordenar e controlar estudos, orçamentos e projetos; normas e critérios técnicos; orçamentos e critérios técnicos para licitações; aprovação de projetos com a GEREST; acompanhamento de contratos e convênios e das medições (art. 21, § 1º). Coordena a GERCON (art. 22), a GEREST (art. 23) e a GERAAM (art. 24).
+- Os leitores são analistas e engenheiros e também servidores administrativos: escreva técnico e acessível, uma ideia por frase, explicando a sigla na primeira vez.
 - `sei_caixa.py` coleta os processos: quem roda é o robô.
 
 ## Regras invioláveis
@@ -25,7 +26,7 @@ Nesta ordem:
 6. O que a unidade já produziu nesta passagem; sugestão de resposta (fora da competência, o encaminhamento).
 7. Fundamentação nas normas oficiais, citadas por extenso (`normas/gercon/_como_citar.txt` e `normas/_como_citar.txt`).
 8. As conferências da seção "Conferências da unidade".
-9. Gravar `analise.json`; a resposta final é curta, no formato que o comando pedir.
+9. Gravar `analise.json`; a resposta final é curta, em português claro, sem emoji (exceto os prefixos 📐 e 🧮 das pendências), no formato que o comando pedir.
 
 ## Economia de uso (o plano tem limite)
 A qualidade vem primeiro, mas não gaste leitura à toa:
@@ -55,7 +56,7 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 
 **Competência.** `competencia_gerest` (= competência da unidade) sempre, pelo Regimento da SEINFRA, art. 21 para a DIRPPO. Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação; DIRPPO, art. 21: decisão da diretoria). Com "não" ou "em parte", `destino_sugerido` leva a sigla e a sugestão de resposta é o encaminhamento (`.claude/regras/rede_competencias.md` para fora da SEINFRA).
 
-**Confiança.** "alta" só com o documento do pedido e os da unidade na passagem lidos e competência clara; "média" se faltou documento (ex.: planilha só em PDF ilegível) ou a competência depende de interpretação; "baixa" na triagem ("baixa — triagem"). Diga sempre o motivo.
+**Confiança.** "alta" só com o documento do pedido e os da unidade na passagem lidos e competência clara; "média" se faltou documento (ex.: planilha só em PDF ilegível) ou a competência depende de interpretação; "baixa" na triagem ("baixa — triagem"). Diga sempre o motivo em uma frase que o servidor administrativo entenda (ex.: "média: a planilha 1180 não abriu").
 
 ## Análise incremental e profundidade
 **Incremental.** Com `analise_anterior.json` na pasta, siga `.claude/regras/incremental.md`.
@@ -63,7 +64,7 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 **Profundidade** (sempre com `"analisado_em"`, data de hoje):
 - "completa": o padrão, com o roteiro inteiro.
 - "triagem": só em lote grande. Lê o RESUMO, os últimos andamentos, o documento do pedido e os da unidade na passagem, com fundamentação básica; `"atendimento_anteriores": null`.
-- "minuciosa": a "análise profunda" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
+- "minuciosa": a "análise aprofundada" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
 
 ## Documento do pedido
 É o documento com o pedido dirigido à unidade (em geral o último despacho, ofício, memorando ou diligência enviado a ela). `documento_pedido` = tipo e número/ano como no texto + número SEI entre parênteses + data. Não repita essa referência em "pedido".
