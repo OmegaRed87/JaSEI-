@@ -1897,7 +1897,7 @@ def carimbar_revisao(arq):
         r = json.loads(arq.read_text(encoding="utf-8"))
         if getattr(USO_MODELO, "nome", ""):
             r["modelo"] = USO_MODELO.nome
-            arq.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+            _gravar_json_atomico(arq, r, indent=2)
     except Exception as e:
         print(f"(carimbo da revisão {arq.parent.name}: {e})", flush=True)
 
