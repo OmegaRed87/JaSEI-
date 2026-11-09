@@ -9,6 +9,7 @@ from pathlib import Path
 import openpyxl
 import openpyxl.drawing.image
 import openpyxl.reader.drawings
+from openpyxl.formatting.formatting import ConditionalFormattingList
 from openpyxl.cell.cell import MergedCell
 from openpyxl.formula.tokenizer import Tokenizer
 from openpyxl.formula.translate import Translator
@@ -136,7 +137,19 @@ def ajustar_linhas(wb, ws, fim, delta, modelo=None):
     if delta > 0 and modelo in dims:
         for k in range(fim + 1, fim + delta + 1):
             ws.row_dimensions[k].height, ws.row_dimensions[k].hidden = dims[modelo]
-    # shortcut: conditional_formatting, data_validations e row_breaks não são deslocados; tratar se o modelo usar
+    # 2026-11-09.5: o modelo R07 usa formatação condicional e quebras de página; validações de dados ele não tem (0 em
+    # todas as abas), por isso data_validations não são deslocadas
+    cfs = [(cf.sqref, cf.rules) for cf in ws.conditional_formatting]
+    ws.conditional_formatting = ConditionalFormattingList()
+    for sqref, regras in cfs:                           # intervalo que atravessa fim cresce/encolhe; apagado some
+        novos = [n for n in (_desloca_ref(str(r), fim, delta) for r in sqref.ranges) if n != "#REF!"]
+        for regra in regras if novos else ():
+            regra.formula = [_desloca_formula("=" + f, ws.title, ws.title, fim, delta)[1:] for f in regra.formula]
+            ws.conditional_formatting.add(" ".join(novos), regra)
+    for b in list(ws.row_breaks.brk):
+        b.id = _nova_linha(b.id, fim, delta, "cel")
+        if b.id is None:
+            ws.row_breaks.brk.remove(b)
     for w in wb.worksheets:
         for row in w.iter_rows():
             for c in row:
