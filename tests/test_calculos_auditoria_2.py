@@ -87,6 +87,115 @@ class TestTerraplenagem(unittest.TestCase):
                             "799,62 = greide 800,00 − pavimento 0,38)"))
 
 
+def trecho(**kw):
+    t = {"pv_mont": "PV1", "pv_jus": "PV2", "extensao": 50, "cota_terreno_mont": 800, "cota_terreno_jus": 799.5,
+         "cota_fundo_mont": 798.0, "cota_fundo_jus": 797.5, "dn": 400, "area_ha": 0.5}
+    t.update(kw)
+    return t
+
+
+def rede(*trechos, **par):
+    return {"parametros": {"T": 2, "C": 0.5, "tc_inicial": 10, **par}, "rede": list(trechos)}
+
+
+class TestRede(unittest.TestCase):
+    def test_02_recobrimento_uma_parede_e_tolerancia(self):
+        # 1,45 m de profundidade − 0,40 × 1,1 = 1,01 m (antes: 1,45 − 0,48 = 0,97 → VERIFICAR)
+        sec = secao(rede(trecho(cota_fundo_mont=798.55, cota_fundo_jus=798.05)), "rede")
+        self.assertFalse(com(sec, "VERIFICAR", "Recobrimento"))
+        sec = secao(rede(trecho(cota_fundo_mont=798.575, cota_fundo_jus=798.075)), "rede")   # 0,985 m
+        self.assertFalse(com(sec, "VERIFICAR", "Recobrimento"))
+        self.assertTrue(com(sec, "ALERTA", "Recobrimento", "2 cm"))
+        sec = secao(rede(trecho(cota_fundo_mont=798.7, cota_fundo_jus=798.2)), "rede")       # 0,86 m
+        self.assertTrue(com(sec, "VERIFICAR", "Recobrimento estimado de 0,86 m", "poço de visita PV1",
+                            "terreno 800,00", "fundo 798,70", "parede, estimada", "1,00 m sobre o pavimento",
+                            "confirme se o trecho fica sob a via"))
+
+    def test_03_recobrimento_fora_da_via(self):
+        raso = dict(cota_fundo_mont=798.7, cota_fundo_jus=798.2)
+        for kw in ({"pv_jus": "E.L. 1"}, {"pv_mont": "CAIXA 2"}, {"fora_da_via": True},
+                   {"fonte": "Prancha 3, planilha da rede de lançamento"}):
+            sec = secao(rede(trecho(**raso, **kw)), "rede")
+            self.assertFalse(com(sec, "VERIFICAR", "Recobrimento"), kw)
+            self.assertTrue(com(sec, "ALERTA", "Recobrimento", "proteção do tubo"), kw)
+        sec = secao(rede(trecho(**raso, fonte="Tabela dos poços de visita (SEI 1)")), "rede")
+        self.assertTrue(com(sec, "VERIFICAR", "Recobrimento", "Documento: Tabela dos poços de visita (SEI 1)."))
+
+    def test_04_n_retrocalculado(self):
+        def caso(n_real, hd=0.75):
+            q = C.q_plena(0.6, n_real, 0.01) * C.q_rel(hd) * 1000      # L/s com 1 % de declividade
+            t = trecho(dn=600, area_ha=0, cota_fundo_jus=797.5, cota_fundo_mont=798.0, q_proj_ls=q, hd_proj=hd)
+            return secao(rede(t), "rede")
+        sec = caso(0.015)
+        self.assertFalse(com(sec, "VERIFICAR", "h/D"))
+        self.assertTrue(com(sec, "ALERTA", "não declara", "retrocalculado", "0,0150", "dentro da faixa"))
+        self.assertEqual(sec["tabela"][0]["n"], 0.015)
+        sec = caso(0.022)
+        self.assertTrue(com(sec, "ALERTA", "fora da faixa", "0,0220"))
+        self.assertEqual(sec["tabela"][0]["n"], 0.013)
+
+    def test_05_soma_das_vazoes_parciais_e_tc_da_cabeceira(self):
+        a = trecho(pv_mont="A", pv_jus="C", extensao=140, cota_fundo_mont=798.0, cota_fundo_jus=797.75, area_ha=1.0,
+                   cota_terreno_mont=800, cota_terreno_jus=800, tc_proj=5)
+        b = dict(a, pv_mont="B")
+        c = trecho(pv_mont="C", pv_jus="D", extensao=140, cota_fundo_mont=797.75, cota_fundo_jus=797.05, area_ha=0.5,
+                   dn=600, cota_terreno_mont=800, cota_terreno_jus=800)
+        tab = {x["Trecho"]: x for x in secao(rede(a, b, c), "rede")["tabela"]}
+        self.assertEqual(tab["A→C"]["tc montante (min)"], 5)           # tc declarado na cabeceira, não o tc inicial
+        qa, qc = tab["A→C"]["Q parâmetros do projeto (L/s)"], tab["C→D"]["Q parâmetros do projeto (L/s)"]
+        soma = 2 * qa + qc * 0.5 / 2.5
+        sec = secao(rede(dict(a, q_proj_ls=qa), dict(b, q_proj_ls=qa), dict(c, q_proj_ls=soma)), "rede")
+        self.assertFalse(com(sec, "VERIFICAR", "C→D", "não confere"))
+        self.assertTrue(com(sec, "ALERTA", "C→D", "soma das vazões parciais", "a favor da segurança"))
+        sec = secao(rede(dict(a, q_proj_ls=qa), dict(b, q_proj_ls=qa), dict(c, q_proj_ls=soma * 1.2)), "rede")
+        self.assertTrue(com(sec, "VERIFICAR", "C→D", "não confere"))
+
+    def test_07_unidades_orificio_e_declividade(self):
+        def qs(d):
+            r = {"area_ha": 2, "c_pos": 0.7, "tc_min": 10, "kc": 1.3, "d_orificio": d, "profundidade_util": 1.5}
+            return secao({"reservatorio": r}, "reservatorio")["tabela"][0]["Q saída (m³/s)"]
+        self.assertAlmostEqual(qs("30 cm"), qs("0,3 m"))
+        self.assertAlmostEqual(qs("300 mm"), qs(0.3))
+        self.assertAlmostEqual(qs(300), qs(0.3))
+        for decl in ("1,0", 1.0, "1%", "0,01 m/m"):         # cotas dão 1 %
+            sec = secao(rede(trecho(declividade=decl)), "rede")
+            self.assertFalse(com(sec, "VERIFICAR", "Declividade declarada"), decl)
+        sec = secao(rede(trecho(declividade="0,2")), "rede")  # 0,2 % ≠ 1 % (antes lia 0,2 m/m = 20 %)
+        self.assertTrue(com(sec, "VERIFICAR", "Declividade declarada de 0,20%"))
+
+    def test_08_tc_inicial(self):
+        sec = secao(rede(trecho(), tc_inicial=12), "rede")
+        self.assertFalse(com(sec, "VERIFICAR", "tc inicial"))
+        self.assertTrue(com(sec, "ALERTA", "tc inicial", "percurso na sarjeta"))
+        self.assertEqual(sec["tabela"][0]["tc montante (min)"], 12)
+        sec = secao(rede(trecho(), tc_inicial=4), "rede")
+        self.assertTrue(com(sec, "VERIFICAR", "tc inicial", "5 min"))
+        self.assertEqual(sec["tabela"][0]["tc montante (min)"], 5)
+
+
+def sarjeta(**kw):
+    s = {"pv_mont": "PV1", "pv_jus": "PV2", "lado": "D", "area_ha": 0.3, "declividade_pct": 2.0, "tc": 10}
+    s.update(kw)
+    return s
+
+
+class TestSarjetas(unittest.TestCase):
+    def test_06_sarjeta(self):
+        cap15 = secao({"sarjetas": [sarjeta()]}, "sarjetas")["tabela"][0]["Capac. admissível (L/s)"]
+        sec = secao({"sarjetas": [sarjeta(lamina=0.10)]}, "sarjetas")       # a lâmina declarada não reduz a capacidade
+        self.assertEqual(sec["tabela"][0]["Capac. admissível (L/s)"], cap15)
+        sec = secao({"sarjetas": [sarjeta(lamina="17 cm")]}, "sarjetas")
+        self.assertTrue(com(sec, "VERIFICAR", "17 cm", "15 cm"))
+        sec = secao({"sarjetas": [sarjeta(declividade_pct=0.4)]}, "sarjetas")
+        self.assertTrue(com(sec, "VERIFICAR", "0,5%", "4.2.3") or [i for i in sec["itens"] if i["base"].endswith("4.2.3")])
+        grande = sarjeta(area_ha=3.0)                                        # Q bem acima da capacidade
+        sec = secao({"sarjetas": [grande]}, "sarjetas")
+        self.assertTrue(com(sec, "VERIFICAR", "não há boca de lobo"))
+        sec = secao({"sarjetas": [dict(grande, n_bl=1, cap_bl_ls=50)]}, "sarjetas")
+        self.assertFalse(com(sec, "VERIFICAR", "boca de lobo"))
+        self.assertTrue(com(sec, "ALERTA", "50%", "Recomenda-se"))
+
+
 class TestNotaIDF(unittest.TestCase):
     def test_13_nota_da_equacao_1(self):
         txt = (RAIZ / "normas" / "lei_9511_2014_drenagem.txt").read_text(encoding="utf-8")
