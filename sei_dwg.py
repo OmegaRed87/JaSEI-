@@ -3,9 +3,11 @@
 
 O DWG é lido pelo LibreDWG (dwgread -O JSON, compilado em ~/.local/bin; o dwg2dxf perde as entidades dos DWG
 2010+ que chegam ao SEI); o DXF, pelo ezdxf. Os dois viram o mesmo modelo simples (linhas, polilinhas, arcos,
-círculos, textos, blocos inseridos com atributos, cotas), de onde saem o resumo em texto (camadas, blocos
-contados, áreas de polígonos fechados, comprimentos por camada, cotas medidas × escritas, textos) e as imagens
-(visão geral e, em desenho grande, 4 quadrantes ampliados), gravados em documentos/NNN_dwg.txt e NNN_dwg_pN.png.
+círculos, textos, blocos inseridos com atributos, cotas, hachuras), de onde saem o resumo em texto (camadas, blocos
+contados, áreas de polígonos fechados e de hachuras, comprimentos por camada, cotas medidas × escritas, textos por
+camada — projeto primeiro, base cadastral por último —, com número vizinho juntado ao rótulo e números soltos
+resumidos; cada folha em [folha:<nome>]) e as imagens (folha ativa, modelo, uma por folha com viewport e, em desenho
+grande, 4 quadrantes; até MAX_IMAGENS), gravados em documentos/NNN_dwg.txt e NNN_dwg_pN.png.
 O índice documentos/_cad.txt lista todos os DWG/DXF do processo e diz se o processo não tem nenhum.
 Resultado guardado em cache_dwg/<id>/ (chave: tamanho e data do arquivo), então a segunda profunda é imediata.
 
@@ -27,7 +29,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 CACHE = BASE / "cache_dwg"
-VERSAO_LEITOR = 4                   # sobe quando o resumo muda: o cache antigo é refeito
+VERSAO_LEITOR = 5                   # sobe quando o resumo muda: o cache antigo é refeito
 TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
 TIMEOUT_LER = 420                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava)
 TEMPO_TOTAL = 15 * 60               # s no máximo por profunda; o que sobrar fica para a próxima (cache)
@@ -38,6 +40,9 @@ MAX_AREAS = 60
 MAX_LINHAS_TABELA = 200             # 2026-11-09.6: inserções por tabela de atributos de bloco…
 MAX_LINHAS_TABELAS_ARQ = 400        # …e linhas de tabelas por arquivo (topografia tem blocos com milhares de pontos)
 MAX_CHARS = 30000                   # tamanho máximo do NNN_dwg.txt
+COTA_CAMADA = 40                    # 2026-11-09.7: textos garantidos por camada antes de repartir o resto de MAX_TEXTOS
+MAX_FOLHAS = 6                      # shortcut: imagem só das 6 primeiras folhas não ativas com viewport; subir se o analista pedir
+MAX_IMAGENS = 10                    # imagens por DWG = limite de imagens da profunda (passo 3e/3f)
 LADO_IMAGEM = 2400                  # px do lado maior da imagem
 ENTIDADES_QUADRANTES = 400          # acima disto, além da visão geral, 4 quadrantes ampliados
 PROFUNDIDADE_BLOCOS = 4             # blocos dentro de blocos
@@ -82,17 +87,19 @@ def versao_dwg(arq):
 
 
 # ------------------------------------------------------------ modelo comum
-# Entidade: {"t": LINE|PLINE|ARC|CIRCLE|TEXT|INSERT|DIM|POINT, "cam": camada, "esp": "modelo"|"folha", ...}
+# Entidade: {"t": LINE|PLINE|ARC|CIRCLE|TEXT|INSERT|DIM|POINT|HATCH|VPORT, "cam": camada,
+#            "esp": "modelo"|"folha" (a ativa)|"folha:<nome>" (as outras), ...}
 #   LINE p1 p2 · PLINE pts fechada · ARC c r a1 a2 (rad) · CIRCLE c r · TEXT p h rot txt
-#   INSERT bloco p sx sy rot atr=[(tag, valor, p, h, rot)] · DIM med txt p · POINT p
+#   INSERT bloco p sx sy rot atr=[(tag, valor, p, h, rot)] · DIM med txt p · POINT p · HATCH area pts padrao
 # Desenho: {"ents": [...], "blocos": {nome: {"base": (x, y), "ents": [...]}}, "unid": int,
-#           "folhas": [nomes], "aviso": ""}
+#           "folhas": [nomes], "folha_ativa": nome, "aviso": ""}
 
 def limpar(t):
-    t = re.sub(r"\\[A-Za-z][^;\\]*;|\\P|[{}]", " ", t or "")          # códigos de formatação do MTEXT
+    t = re.sub(r"\\[A-Za-z][^;\\]*;|\\[PLlOoKk]|[{}]", " ", t or "")          # códigos de formatação do MTEXT
     t = re.sub(r"%%[cC]", "Ø", t)
     t = re.sub(r"%%[dD]", "°", t)
     t = re.sub(r"%%[pP]", "±", t)
+    t = t.replace("%%%", "%")                                         # %%% = % literal
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -189,8 +196,23 @@ def do_json(arq):
             e.update(t="VPORT", c=xy(o.get("center")), w=float(o.get("width") or 0), h=float(o.get("height") or 0),
                      vctr=xy(o.get("VIEWCTR")), vsize=float(o["VIEWSIZE"]), alvo=xy(o.get("view_target")) or (0, 0),
                      giro=float(o.get("twist_angle") or 0))
+        elif t == "HATCH":                           # 2026-11-09.7: área pela fronteira externa
+            aneis = [anel_hachura(p) for p in o.get("paths") or []]
+            externos = [a for p, a in zip(o.get("paths") or [], aneis) if (p.get("flag") or 0) & 17]  # 1 externo, 16 mais externo
+            externos = externos or sorted(aneis, key=area_poligono)[-1:]
+            area = sum(area_poligono(a) for a in externos)
+            if area <= 0:
+                return None
+            e.update(t="HATCH", area=area, pts=max(externos, key=len), padrao=conserta(o.get("name", "")))
+        elif t == "MULTILEADER":                     # 2026-11-09.7: o texto do chamada entra como TEXT
+            txt = limpar(conserta(o.get("ctx.content.txt.default_text")))
+            if not txt:
+                return None
+            ax = o.get("ctx.content.txt.direction") or [1, 0]
+            e.update(t="TEXT", p=xy(o.get("ctx.content.txt.location")), h=float(o.get("ctx.text_height") or 1),
+                     rot=math.atan2(ax[1], ax[0]), txt=txt)
         else:
-            return None
+            return None                              # LEADER é só linha
         return e
 
     ents = []
@@ -200,17 +222,56 @@ def do_json(arq):
             e = converte(o, "modelo" if modo == 2 else "folha")
             if e:
                 ents.append(e)
-    blocos = {}
+    blocos, outras, ativa = {}, [], ""
     for o in objs:
         if o.get("object") == "BLOCK_HEADER":
             nome = conserta(o.get("name", ""))
-            if nome.lower().startswith(("*model_space", "*paper_space")):
+            filhos = [por_h[ref(r)] for r in o.get("entities") or [] if ref(r) in por_h]
+            if nome.lower().startswith("*paper_space"):
+                # 2026-11-09.7: as outras folhas (*Paper_SpaceN, entmode 0) são lidas como "folha:<nome>"
+                lay = por_h.get(ref(o.get("layout"))) or {}
+                fl = conserta(lay.get("layout_name", "")) or nome
+                if any(f.get("entmode") == 1 for f in filhos[:5]):
+                    ativa = fl
+                else:
+                    outras.append((lay.get("tab_order") or 0, fl, filhos))
                 continue
-            filhos = [converte(por_h[ref(r)], "bloco") for r in o.get("entities") or [] if ref(r) in por_h]
-            blocos[nome] = {"base": xy(o.get("base_pt")) or (0.0, 0.0), "ents": [f for f in filhos if f]}
+            if nome.lower().startswith("*model_space"):
+                continue
+            blocos[nome] = {"base": xy(o.get("base_pt")) or (0.0, 0.0),
+                            "ents": [f for f in (converte(x, "bloco") for x in filhos) if f]}
+    for _, fl, filhos in sorted(outras, key=lambda x: x[0]):         # textos de todas; imagem só de MAX_FOLHAS
+        ents += [e for e in (converte(x, f"folha:{fl}") for x in filhos) if e]
     folhas = [conserta(o.get("layout_name", "")) for o in objs if o.get("object") == "LAYOUT"]
     return {"ents": ents, "blocos": blocos, "unid": (d.get("HEADER") or {}).get("INSUNITS", 0),
-            "folhas": [f for f in folhas if f and f.lower() != "model"], "aviso": ""}
+            "folhas": [f for f in folhas if f and f.lower() != "model"], "folha_ativa": ativa, "aviso": ""}
+
+
+def anel_hachura(p):
+    """Pontos de um caminho de fronteira de HATCH (JSON do LibreDWG): polilinha ou segmentos.
+    shortcut: arco/elipse por 8 cordas, bulge e spline pelos vértices/pontos de controle; basta para área, não para
+    medir perímetro curvo."""
+    if p.get("polyline_paths"):
+        return [q for q in (xy(v.get("point")) for v in p["polyline_paths"]) if q]
+    pts = []
+    for s in p.get("segs") or []:
+        tipo = s.get("curve_type")
+        if tipo == 1:
+            pts.append(xy(s.get("first_endpoint")))
+        elif tipo in (2, 3) and s.get("center"):
+            c = xy(s["center"])
+            mx, my = (float(s.get("radius") or 0), 0.0) if tipo == 2 else xy(s.get("endpoint")) or (0.0, 0.0)
+            k = 1.0 if tipo == 2 else float(s.get("minor_major_ratio") or 1)
+            a1, a2 = float(s.get("start_angle") or 0), float(s.get("end_angle") or 0)
+            sinal = 1 if s.get("is_ccw", 1) else -1          # horário: ângulos espelhados (convenção do DXF)
+            varre = (a2 - a1) % (2 * math.pi)
+            varre = varre if varre > 1e-6 else 2 * math.pi       # 0 a 6,28318530717959 é volta inteira
+            for i in range(9):
+                a = sinal * (a1 + varre * i / 8)
+                pts.append((c[0] + mx * math.cos(a) - k * my * math.sin(a), c[1] + my * math.cos(a) + k * mx * math.sin(a)))
+        elif tipo == 4:
+            pts += [xy(v.get("point")) for v in s.get("control_points") or []]
+    return [q for q in pts if q]
 
 
 def do_dxf(arq):
@@ -263,6 +324,22 @@ def do_dxf(arq):
                 e.update(t="VPORT", c=xy(x.dxf.center), w=x.dxf.width, h=x.dxf.height,
                          vctr=xy(x.dxf.view_center_point), vsize=x.dxf.view_height,
                          alvo=xy(x.dxf.get("view_target_point", (0, 0))), giro=math.radians(x.dxf.get("view_twist_angle", 0)))
+            elif t == "HATCH":
+                from ezdxf import path
+                aneis = [[(v.x, v.y) for v in path.from_hatch_boundary_path(bp).flattening(0.1)] for bp in x.paths
+                         if bp.path_type_flags & 17] or [[(v.x, v.y) for v in path.from_hatch_boundary_path(bp).flattening(0.1)]
+                                                         for bp in x.paths][:1]
+                area = sum(area_poligono(a) for a in aneis)
+                if area <= 0:
+                    return None
+                e.update(t="HATCH", area=area, pts=max(aneis, key=len), padrao=x.dxf.get("pattern_name", ""))
+            elif t == "MULTILEADER":
+                m = x.context.mtext
+                txt = limpar(m.default_content if m else "")
+                if not txt:
+                    return None
+                e.update(t="TEXT", p=xy(m.insert), h=x.context.char_height or 1,
+                         rot=math.atan2(m.text_direction[1], m.text_direction[0]), txt=txt)
             else:
                 return None
         except Exception:
@@ -271,8 +348,9 @@ def do_dxf(arq):
 
     ents = [e for e in (converte(x, "modelo") for x in doc.modelspace()) if e]
     folhas = [l for l in doc.layouts if l.name.lower() != "model"]
+    ativa = doc.layouts.active_layout().name
     for l in folhas:
-        ents += [e for e in (converte(x, "folha") for x in l) if e]
+        ents += [e for e in (converte(x, "folha" if l.name == ativa else f"folha:{l.name}") for x in l) if e]
     blocos = {}
     for b in doc.blocks:
         if b.name.lower().startswith(("*model_space", "*paper_space")):
@@ -280,7 +358,7 @@ def do_dxf(arq):
         bp = b.block.dxf.get("base_point", (0, 0))
         blocos[b.name] = {"base": (bp[0], bp[1]), "ents": [e for e in (converte(x, "bloco") for x in b) if e]}
     return {"ents": ents, "blocos": blocos, "unid": doc.header.get("$INSUNITS", 0),
-            "folhas": [l.name for l in folhas], "aviso": aviso}
+            "folhas": [l.name for l in folhas], "folha_ativa": ativa, "aviso": aviso}
 
 
 # ------------------------------------------------------------ resumo em texto
@@ -324,6 +402,142 @@ def faixa(vals, lo=0.01, hi=0.99):
     return v[int(lo * (len(v) - 1))], v[int(hi * (len(v) - 1))]
 
 
+RE_NUM = re.compile(r"^[-+±]?\d+(?:[.,]\d+)*$")
+RE_RELEVANTE = re.compile(r"gap|pv|bl|boca|galeria|tubo|rede|cota|perfil|eixo|estaca|greide|pav|terrap|sarjeta|quadro|"
+                          r"nota|legenda|carimbo", re.I)
+RE_CADASTRAL = re.compile(r"lote|quadra|rua|curva|_tg|topo|ponto|cadastr", re.I)
+
+
+def valor_num(s):
+    s = s.lstrip("+±")
+    s = s.replace(".", "").replace(",", ".") if "," in s else (s.replace(".", "") if s.count(".") > 1 else s)
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def juntar(textos):
+    """2026-11-09.7: número solto ao lado de um rótulo (mesmo espaço, mesma rotação ±5°, altura parecida, a menos de 3
+    alturas do rótulo) vira "rótulo valor"; rótulo terminado em ":" leva também o texto mais próximo ("COTA CHEGADA DO
+    TUBO: COTA: 821.290"). Devolve a lista sem os textos juntados, com os rótulos já completos."""
+    alvos = [t for t in textos if t.get("p") and not t.get("pref")]
+    rotulos = [t for t in alvos if not RE_NUM.match(t["txt"])]
+    if not rotulos:
+        return textos
+    hs = defaultdict(list)
+    for t in alvos:
+        hs[t["esp"]].append(t["h"])
+    cel = {esp: max(sorted(v)[len(v) // 2] * 20, 1e-6) for esp, v in hs.items()}   # célula: 20 alturas típicas
+    grade = defaultdict(list)
+    for k, r in enumerate(rotulos):
+        # shortcut: largura do rótulo estimada em 0,6·h por caractere (até 40); fonte larga/estreita erra um pouco
+        w = 0.6 * r["h"] * min(len(r["txt"]), 40)
+        r["_seg"] = (r["p"], (r["p"][0] + w * math.cos(r["rot"]), r["p"][1] + w * math.sin(r["rot"])))
+        xs, ys = [q[0] for q in r["_seg"]], [q[1] for q in r["_seg"]]
+        f, c = 3 * r["h"], cel[r["esp"]]
+        ci = range(int((min(xs) - f) // c), int((max(xs) + f) // c) + 1)
+        cj = range(int((min(ys) - f) // c), int((max(ys) + f) // c) + 1)
+        if len(ci) * len(cj) > 400:
+            continue                                         # título enorme perto de texto miúdo: não é rótulo dele
+        for i in ci:
+            for j in cj:
+                grade[(r["esp"], i, j)].append(k)
+
+    def dist(p, a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        u = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy or 1)))
+        return math.dist(p, (a[0] + u * dx, a[1] + u * dy))
+
+    valores, usados, depois = defaultdict(list), set(), {}
+    for n in alvos:
+        num = bool(RE_NUM.match(n["txt"]))
+        if not num and n["txt"].endswith(":"):
+            continue
+        perto = []
+        c = cel[n["esp"]]
+        for k in grade.get((n["esp"], int(n["p"][0] // c), int(n["p"][1] // c)), ()):
+            r = rotulos[k]
+            if (num or (r is not n and r["txt"].endswith(":"))) and (0.5 <= n["h"] / (r["h"] or 1e-9) <= 2
+                    and abs((r["rot"] - n["rot"] + math.pi) % (2 * math.pi) - math.pi) <= 0.0873):
+                d = dist(n["p"], *r["_seg"])
+                if d < 3 * max(r["h"], n["h"]):
+                    perto.append((d, k))
+        if perto and num:
+            valores[min(perto)[1]].append(n)
+            usados.add(id(n))
+        elif perto and min(perto)[0] < depois.get(min(perto)[1], (math.inf,))[0]:
+            depois[min(perto)[1]] = (min(perto)[0], n)        # rótulo com ":" leva só o texto mais próximo
+    for k, ns in valores.items():
+        r = rotulos[k]
+        r["txt"] = r["txt"] + " " + " ".join(n["txt"] for n in sorted(ns, key=lambda n: (-n["p"][1], n["p"][0])))
+    for k, (_, n) in depois.items():
+        rotulos[k]["txt"] += " " + n["txt"]
+        usados.add(id(n))
+    return [t for t in textos if id(t) not in usados]
+
+
+def secao_textos(textos, ativa=""):
+    """2026-11-09.7: linhas da seção TEXTOS: (c) rótulo+valor, (b) números soltos resumidos, (a) cota por camada."""
+    textos = juntar([dict(t) for t in textos])
+    grupos, nums, pos = {}, defaultdict(lambda: defaultdict(list)), {}
+    for t in textos:
+        k = (t["esp"], "" if t["esp"].startswith("folha") else t["cam"])    # na folha, a folha é a "camada"
+        grupos.setdefault(k, Counter())
+        if RE_NUM.match(t["txt"]):
+            nums[k][t.get("pref", "")].append(t["txt"])
+            continue
+        tx = t.get("pref", "") + t["txt"]
+        grupos[k][tx] += 1
+        if (k, tx) not in pos and t.get("p"):
+            pos[(k, tx)] = t["p"]
+    linhas_de, vistos = {}, set()
+    for k, cont in grupos.items():
+        ls = []
+        if k[0].startswith("folha"):                         # carimbo-padrão repetido em todas as folhas: só na primeira
+            iguais = [tx for tx in cont if tx in vistos]
+            vistos.update(cont)
+            cont = Counter({tx: n for tx, n in cont.items() if tx not in iguais})
+            if iguais:
+                ls.append(f"- ({len(iguais)} textos iguais aos de folha anterior omitidos)")
+        for pref, vs in nums[k].items():                     # (b) números soltos: uma linha por camada (e atributo)
+            if len(vs) <= 5:
+                ls.append(f"- {pref}valores soltos: " + "; ".join(vs))
+            else:
+                nv = sorted((v, s) for s in vs for v in [valor_num(s)] if v is not None)
+                ls.append(f"- {pref}{len(vs)} valores soltos" + (f", de {nv[0][1]} a {nv[-1][1]}" if nv else ""))
+        p = lambda tx: pos.get((k, tx))
+        ordem = sorted(cont, key=lambda tx: (p(tx) is None, -(p(tx) or (0, 0))[1], (p(tx) or (0, 0))[0]))
+        ls += [f"- {tx[:300]}" + (f" (×{cont[tx]})" if cont[tx] > 1 else "") for tx in ordem]
+        linhas_de[k] = ls
+    rel = lambda k: k[0].startswith("folha") or bool(RE_RELEVANTE.search(k[1]))
+    chaves = sorted(linhas_de, key=lambda k: (not k[0].startswith("folha"), 0 if rel(k) else
+                                              2 if RE_CADASTRAL.search(k[1]) else 1))
+    n_rel = sum(1 for k in chaves if rel(k))
+    minimo = min(COTA_CAMADA, max(3, MAX_TEXTOS // max(1, n_rel)))
+    cota, resta = {}, MAX_TEXTOS
+    for k in chaves:                                         # (a) cota mínima; camada relevante nunca fica com zero
+        if rel(k):
+            cota[k] = min(len(linhas_de[k]), minimo)
+            resta -= cota[k]
+    outras = [k for k in chaves if not rel(k)]
+    minimo = min(COTA_CAMADA, max(3, resta // max(1, len(outras))))
+    for k in outras:                                         # as demais repartem o resto (cadastral por último)
+        cota[k] = min(len(linhas_de[k]), minimo, max(0, resta))
+        resta -= cota[k]
+    for k in chaves:                                         # o que sobrar, na ordem (relevantes primeiro)
+        extra = min(len(linhas_de[k]) - cota[k], max(0, resta))
+        cota[k] += extra
+        resta -= extra
+    out = []
+    for k in chaves:
+        esp = f"folha:{ativa}" if k[0] == "folha" and ativa else k[0]
+        n, c = len(linhas_de[k]), cota[k]
+        out.append(f"[{esp}" + (f" · {k[1]}" if k[1] else "") + f"] {n} linha(s)" + (f", {c} mostradas" if c < n else ""))
+        out += linhas_de[k][:c]
+    return out
+
+
 def resumir(des, nome, extra=""):
     ents = des["ents"]
     unid = UNIDADES.get(des["unid"], str(des["unid"]))
@@ -340,10 +554,11 @@ def resumir(des, nome, extra=""):
             linhas.append("Coordenadas UTM (SIRGAS 2000 / 22S em Goiânia): desenho georreferenciado, em metros"
                           + (" — a unidade declarada no arquivo não confere; vale metro" if des["unid"] not in (0, 6) else "")
                           + ".")
-    linhas.append("Folhas (layouts): " + (", ".join(des["folhas"]) or "nenhuma"))
+    ativa = des.get("folha_ativa") or ""
+    linhas.append("Folhas (layouts): " + (", ".join(des["folhas"]) or "nenhuma") + (f" (ativa: {ativa})" if ativa else ""))
     if len(des["folhas"]) > 1:
-        linhas.append("Só a folha ativa é desenhada e tem os textos de carimbo aqui; as outras mostram o mesmo modelo "
-                      "(que está inteiro neste resumo) por outras janelas — confira o carimbo delas no PDF.")
+        linhas.append(f"Os textos de cada folha (carimbo, título, quadros, notas) estão em [folha:<nome>]; a folha ativa e "
+                      f"até {MAX_FOLHAS} outras com viewport têm imagem — confira as demais no PDF.")
     n_modelo = sum(1 for e in ents if e["esp"] == "modelo")
     linhas.append(f"Entidades: {n_modelo} no modelo, {len(ents) - n_modelo} nas folhas, {len(des['blocos'])} blocos definidos")
 
@@ -358,7 +573,7 @@ def resumir(des, nome, extra=""):
         tipos_camada[cam][t] += 1
         comp_camada[cam] += comprimento(e)
         if t == "TEXT":
-            textos.append((e["esp"], cam, e["txt"]))
+            textos.append(e)
         elif t == "DIM":
             cotas.append((cam, e["med"], e["txt"]))
         elif t == "INSERT":
@@ -367,6 +582,8 @@ def resumir(des, nome, extra=""):
             ins[e["bloco"]].append(e)
             for tag, val, *_ in e["atr"]:
                 atributos[e["bloco"]][f"{tag}={val}"] += 1
+        elif t == "HATCH":                                   # 2026-11-09.7: área de hachura, por camada e padrão
+            areas.append((f"{cam} (hachura {e['padrao'] or '?'})", e["area"], comprimento({**e, "t": "PLINE", "fechada": True})))
         elif t == "PLINE" and (e["fechada"] or (len(e["pts"]) > 3 and math.dist(e["pts"][0], e["pts"][-1]) < 1e-6)):
             a = area_poligono(e["pts"])
             if a > 0:
@@ -387,7 +604,8 @@ def resumir(des, nome, extra=""):
             tabs[b], orcamento = cand[b], orcamento - n
     for b, lst in ins.items():
         if b not in tabs:
-            textos += [(e["esp"], e["cam"], f"[{b}.{tag}] {val}") for e in lst for tag, val, *_ in e["atr"]]
+            textos += [{"esp": e["esp"], "cam": e["cam"], "txt": val, "pref": f"[{b}.{tag}] ", "p": None}
+                       for e in lst for tag, val, *_ in e["atr"]]
 
     linhas += ["", f"CAMADAS (layers) com entidades: {len(por_camada)} — nome: quantidade (tipos); comprimento total "
                "de linhas, polilinhas e arcos na unidade do desenho"]
@@ -408,7 +626,8 @@ def resumir(des, nome, extra=""):
 
     if areas:
         linhas += ["", f"POLÍGONOS FECHADOS: {len(areas)}. Por camada: quantidade, soma das áreas e maiores áreas "
-                   "(unidade do desenho ao quadrado; em metro, m²)"]
+                   "(unidade do desenho ao quadrado; em metro, m²); \"(hachura PADRÃO)\" = área de hachura pela fronteira "
+                   "externa (ex.: revestimento); área muito maior que as demais costuma ser fundo ou moldura, não quantidade"]
         por = defaultdict(list)
         for cam, a, _ in areas:
             por[cam].append(a)
@@ -445,20 +664,11 @@ def resumir(des, nome, extra=""):
     linhas = [l for l in linhas if l]
     n_antes = len(linhas)
     if textos:
-        linhas += ["", f"TEXTOS DO DESENHO: {len(textos)} (repetidos agrupados; carimbo, quadros, notas, rótulos de "
-                   "PV/trecho, cotas de terreno e de fundo, declividades, diâmetros; [BLOCO.TAG] = atributo)"]
-        cont = Counter((esp, tx) for esp, cam, tx in textos)
-        camada_de, ordem = {}, []
-        for esp, cam, tx in textos:
-            if (esp, tx) not in camada_de:
-                camada_de[(esp, tx)] = cam
-                ordem.append((esp, tx))
-        ordem.sort(key=lambda k: k[0] != "folha")             # folhas primeiro: carimbo e quadros
-        for esp, tx in ordem[:MAX_TEXTOS]:
-            n = cont[(esp, tx)]
-            linhas.append(f"- ({esp} · {camada_de[(esp, tx)]}) {tx[:300]}" + (f" (×{n})" if n > 1 else ""))
-        if len(ordem) > MAX_TEXTOS:
-            linhas.append(f"- … mais {len(ordem) - MAX_TEXTOS} textos diferentes")
+        linhas += ["", f"TEXTOS DO DESENHO: {len(textos)} por camada — camadas de projeto primeiro, base cadastral por "
+                   "último; [folha:<nome>] = textos da folha (prancha); em cada camada, de cima para baixo; \"rótulo valor\" "
+                   "= número juntado ao texto ao lado; números soltos resumidos por camada; repetidos (×n); "
+                   "[BLOCO.TAG] = atributo"]
+        linhas += secao_textos(textos, ativa)
     texto = "\n".join(linhas[:n_antes])
     if len(texto) < MAX_CHARS and len(linhas) > n_antes:      # só os textos soltos são cortados, nunca as tabelas
         resto = "\n".join(linhas[n_antes:])
@@ -488,9 +698,9 @@ def matriz_insert(e, base):
     return compor(m, (1, 0, 0, 1, -base[0], -base[1]))
 
 
-def viewports(des):
+def viewports(des, esp="folha"):
     """Janelas da folha que mostram o modelo (a primeira, do tamanho do papel, é a própria folha)."""
-    vs = [e for e in des["ents"] if e["t"] == "VPORT" and e["c"] and e["vctr"] and e["vsize"] > 0 and e["w"] > 0]
+    vs = [e for e in des["ents"] if e["t"] == "VPORT" and e["esp"] == esp and e["c"] and e["vctr"] and e["vsize"] > 0 and e["w"] > 0]
     return [v for v in vs if not (math.dist(v["c"][:2], v["vctr"]) < 1e-6 and abs(v["h"] - v["vsize"]) < 1e-6)]
 
 
@@ -577,8 +787,8 @@ def desenhar_um(des, esp, janela, arq):
     base = (esc, 0, 0, -esc, -x0 * esc, y1 * esc)          # desenho → página (y para baixo)
     textos, ops = [], []                                # ops: fluxo de desenho do PDF, montado de uma vez
     camadas = [(esp, base, (0, 0, W, H))]
-    if esp == "folha":
-        for v in viewports(des):
+    if esp.startswith("folha"):
+        for v in viewports(des, esp):
             a = aplica(base, (v["c"][0] - v["w"] / 2, v["c"][1] - v["h"] / 2))
             b = aplica(base, (v["c"][0] + v["w"] / 2, v["c"][1] + v["h"] / 2))
             r = (max(0, min(a[0], b[0])), max(0, min(a[1], b[1])), min(W, max(a[0], b[0])), min(H, max(a[1], b[1])))
@@ -645,22 +855,30 @@ def quadrantes(jan):
 
 
 def desenhar(des, saida_base):
-    """Imagens: a folha (prancha, com o modelo nas viewports) inteira e em 4 quadrantes; o modelo em visão
-    geral (e em 4 quadrantes, se não houver folha com viewport e o desenho for grande). Devolve [(arq, rótulo)]."""
-    alvos = []
+    """Imagens: a folha ativa (prancha, com o modelo nas viewports) inteira; o modelo em visão geral; cada outra folha
+    com viewport inteira (até MAX_FOLHAS); depois os 4 quadrantes da folha ativa (ou do modelo, se não houver folha
+    com viewport e o desenho for grande). No máximo MAX_IMAGENS. Devolve [(arq, rótulo)]."""
+    alvos, quads = [], []
     pf = [p for e in des["ents"] if e["esp"] == "folha" and e["t"] != "VPORT" for p in pontos_de(e)]
     com_vp = bool(viewports(des))
     if len(pf) > 4:
         jan = janela_de(pf, 0, 1, 0.01)
-        alvos.append(("folha", jan, "folha (prancha) inteira" + (", com o modelo nas viewports" if com_vp else "")))
+        nome = f"folha {des.get('folha_ativa') or ''}".strip()
+        alvos.append(("folha", jan, f"{nome} (prancha ativa) inteira" + (", com o modelo nas viewports" if com_vp else "")))
         if com_vp:
-            alvos += [("folha", q, f"folha, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
+            quads = [("folha", q, f"{nome}, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
     pts = [p for e in des["ents"] if e["esp"] == "modelo" for p in pontos_de(e)]
     if pts:
         jan = janela_de(pts, 0.05, 0.95, 0.15)          # sem as peças soltas e distantes da área do projeto
         alvos.append(("modelo", jan, "modelo, visão geral da área principal"))
         if not com_vp and sum(1 for e in des["ents"] if e["esp"] == "modelo") > ENTIDADES_QUADRANTES:
-            alvos += [("modelo", q, f"modelo, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
+            quads = [("modelo", q, f"modelo, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
+    outras = [esp for esp in dict.fromkeys(e["esp"] for e in des["ents"]) if esp.startswith("folha:")]
+    for esp in [esp for esp in outras if viewports(des, esp)][:MAX_FOLHAS]:     # 2026-11-09.7: uma imagem por folha
+        pf = [p for e in des["ents"] if e["esp"] == esp and e["t"] != "VPORT" for p in pontos_de(e)]
+        if len(pf) > 4:
+            alvos.append((esp, janela_de(pf, 0, 1, 0.01), f"{esp} inteira, com o modelo nas viewports"))
+    alvos = (alvos + quads)[:MAX_IMAGENS]
     feitos = []
     for k, (esp, jan, rotulo) in enumerate(alvos, 1):
         arq = Path(f"{saida_base}_p{k}.png")
