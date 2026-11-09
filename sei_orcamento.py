@@ -42,8 +42,9 @@ def norm(v):
 
 
 def r2(x):
-    """Arredonda a 2 casas como o ROUND do Excel (meio para cima), sem o erro de binário do round()."""
-    return float(Decimal(str(x)).quantize(Decimal("0.01"), ROUND_HALF_UP))
+    """Arredonda a 2 casas como o ROUND do Excel (meio para cima), sem o erro de binário do round().
+    round(x, 9) antes: 9286,46 × 0,75 dá 6964,844999… no binário; o Excel arredonda para 6964,85."""
+    return float(Decimal(str(round(x, 9))).quantize(Decimal("0.01"), ROUND_HALF_UP))
 
 
 def num(v):
@@ -175,6 +176,73 @@ def origem_preco(formula, vinc):
     return ("fórmula", None)
 
 
+def ler_data_base(wv, wf=None):
+    """(declarados {fonte: {AAAA-MM}}, texto da linha DATA BASE, fontes sem mês, linha DATA BASE do RESUMO).
+    Lê a linha "DATABASE:"/"DATA BASE:" e o quadro TABELAS REFERENCIAIS (fonte | mês) nas 12 primeiras linhas."""
+    declarados, texto_db, fontes_sem_mes, texto_resumo = {}, "", [], ""
+    for ws in wv.worksheets:
+        for linha in ws.iter_rows(min_row=1, max_row=12):
+            for cel in linha:
+                v = norm(cel.value)
+                if re.match(r"DATA ?BASE", v) and not texto_db:
+                    texto_db = str(cel.value)
+                f = next((FONTES[k] for k in FONTES if v.startswith(k)), None)
+                if f and len(v) <= 15:
+                    m = mes_declarado(ws.cell(cel.row, cel.column + 1).value)
+                    if m:
+                        declarados.setdefault(f, set()).add(m)
+                    elif ws.cell(cel.row, cel.column + 1).value not in (None, ""):
+                        fontes_sem_mes.append(f)
+        if ws.title.strip().upper() == "RESUMO" and not texto_resumo:
+            # a linha DATA BASE do RESUMO costuma ser fórmula (=+K20): vale o valor gravado ou o texto da célula-fonte
+            for linha in ws.iter_rows(min_row=1, max_row=40):
+                for cel in linha:
+                    v = norm(cel.value)
+                    if not v and wf is not None:
+                        v = norm(wf[ws.title][cel.coordinate].value)
+                    if re.match(r"DATA ?BASE", v) and "ONERAD" in v:
+                        texto_resumo = texto_resumo or v
+    # data-base pelo texto "DATABASE: SICRO - JULHO/2026 / SINAPI - AGOSTO/2026" quando não há quadro
+    for f, ms in declarados_do_texto(texto_db).items():
+        declarados.setdefault(f, set()).update(ms)
+    return declarados, texto_db, fontes_sem_mes, texto_resumo
+
+
+def _regime_do_texto(t):
+    t = _sem_acento(t)
+    if re.search(r"N[AÃ]O[ _-]?DESONERAD", t):
+        return "onerado"
+    if re.search(r"DESONERAD|_DES\b|\bDES\b", t):
+        return "desonerado"
+    return "onerado" if re.search(r"ONERAD|_ONE\b", t) else None
+
+
+def regime_da_planilha(arquivo, texto_resumo=""):
+    """(regime, aviso). Ordem: nome do arquivo ("Onerado", "Desonerado", "_DES"), depois a linha
+    "DATA BASE … ONERADA/DESONERADA" do RESUMO. Nunca a aba BDI: a da GERCON traz os quatro BDIs
+    ("AGETOP DESONERADO" inclusive) também na planilha onerada."""
+    pelo_nome = _regime_do_texto(Path(str(arquivo)).stem)
+    pelo_resumo = _regime_do_texto(texto_resumo) if texto_resumo else None
+    if pelo_nome and pelo_resumo and pelo_nome != pelo_resumo:
+        return pelo_nome, (f"o nome do arquivo diz {pelo_nome} e o RESUMO diz {pelo_resumo}; conferido como "
+                           f"{pelo_nome}. Corrija o nome ou a linha DATA BASE do RESUMO")
+    if pelo_nome or pelo_resumo:
+        return pelo_nome or pelo_resumo, None
+    return "onerado", ("regime não identificado; conferido como onerado. Ponha \"Onerado\" ou \"Desonerado\" no "
+                       "nome do arquivo ou na linha DATA BASE do RESUMO")
+
+
+def data_base_da_planilha(arquivo):
+    """{"SINAPI": "2026-08", "SICRO": "2026-07", ...} declarados na planilha (um mês por fonte) e o regime."""
+    import openpyxl
+    with tempfile.TemporaryDirectory() as tmp:
+        xlsx = para_xlsx(arquivo, tmp)
+        wv = openpyxl.load_workbook(xlsx, data_only=True)
+        wf = openpyxl.load_workbook(xlsx)
+    dec, db, _, txt = ler_data_base(wv, wf)
+    return {f: max(m) for f, m in dec.items()}, regime_da_planilha(arquivo, txt or db)[0]
+
+
 def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
     """Devolve {"arquivo", "abas": [...], "itens": n, "achados": [{nivel, aba, celula, texto}], "resumo": {...}}.
     nivel: "erro" (conta errada, célula com erro), "atenção" (precisa de olhar), "info"."""
@@ -190,37 +258,15 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
         wf = openpyxl.load_workbook(xlsx)                    # fórmulas
         wv = openpyxl.load_workbook(xlsx, data_only=True)    # valores calculados (cache do Excel)
 
-    declarados = {}
-    texto_db, texto_regime, fontes_sem_mes = "", "", []
+    declarados, texto_db, fontes_sem_mes, texto_resumo = ler_data_base(wv, wf)
     abas, n_itens, totais_abas = [], 0, {}
     precos_por_codigo = {}
     itens = []                                            # para a simulação da revisão (R+1)
-    for ws in wv.worksheets:
-        # data-base declarada: linha "DATABASE:"/"DATA BASE:" e o quadro TABELAS REFERENCIAIS (fonte | mês)
-        for linha in ws.iter_rows(min_row=1, max_row=12):
-            for cel in linha:
-                v = norm(cel.value)
-                if re.match(r"DATA ?BASE", v) and not texto_db:
-                    texto_db = str(cel.value)
-                f = next((FONTES[k] for k in FONTES if v.startswith(k)), None)
-                if f and len(v) <= 15:
-                    m = mes_declarado(ws.cell(cel.row, cel.column + 1).value)
-                    if m:
-                        declarados.setdefault(f, set()).add(m)
-                    elif ws.cell(cel.row, cel.column + 1).value not in (None, ""):
-                        fontes_sem_mes.append(f)
-                if "RESUMO" in ws.title.upper() or "BDI" in ws.title.upper():
-                    texto_regime += " " + v
-    # data-base pelo texto "DATABASE: SICRO - JULHO/2026 / SINAPI - AGOSTO/2026" quando não há quadro
-    for f, ms in declarados_do_texto(texto_db).items():
-        declarados.setdefault(f, set()).update(ms)
     if not declarados and (fontes_sem_mes or texto_db):
         achar("atenção", "data-base", "", "data-base não interpretada (esperado 'AGOSTO/2026', 'ago/26', '08/2026' ou '2026-08')")
-    tx_regime = norm(Path(arquivo).stem + " " + texto_db + " " + texto_regime)
-    regime = "desonerado" if re.search(r"DESONERAD|_DES\b|\bDES\b", tx_regime) \
-        and not re.search(r"N[ÃA]O[ _-]?DESONERAD", tx_regime) else "onerado"
-    if "ONERAD" not in tx_regime:
-        achar("info", "regime", "", "regime assumido onerado (não encontrado na planilha)")
+    regime, aviso_regime = regime_da_planilha(arquivo, texto_resumo or texto_db)
+    if aviso_regime:
+        achar("atenção", "regime", "", aviso_regime)
     oficiais = {}                                         # fonte → índice do mês declarado (só se houver um mês)
     if referencias:
         for f in ("SINAPI", "SICRO", "GOINFRA"):
@@ -228,12 +274,18 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
             if len(meses) == 1:
                 oficiais[f] = referencias(f, next(iter(meses)))
     comparados = 0
+    sem_ref = {}                                          # motivo → valor (R$) dos itens sem preço de referência
+    bdis_lidos, tipo_obra_txt, grupo, adm_local = set(), "", "", 0.0
     for ws in wv.worksheets:
+        if ws.title.strip().upper() == "RESUMO":
+            tipo_obra_txt = " ".join(norm(c.value) for row in ws.iter_rows(min_row=1, max_row=6) for c in row
+                                     if isinstance(c.value, str))
         wsf = wf[ws.title]
         lin, cols = achar_cabecalho(ws)
         if not lin:
             continue
         cheio, reduzido = bdis(ws)
+        bdis_lidos.add((cheio, reduzido))
         if cheio is None and reduzido is None:
             achar("atenção", ws.title, "", "BDI não lido (esperado 'BDI =' com o valor na célula ao lado)")
         abas.append(ws.title)
@@ -266,6 +318,8 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                     soma_totais = 0.0
                 continue
             if unit is None or ubdi is None:
+                if desc and str(desc).strip():
+                    grupo = norm(desc)                       # título do grupo (ex.: "1.3 ADMINISTRAÇÃO")
                 continue
             n_itens += 1
             ref = f"item {item}" if item else f"linha {r}"
@@ -298,7 +352,7 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
             it = {"aba": ws.title, "item": str(item or ""), "tabela": tabela,
                           "codigo": str(g("codigo") or "").strip(), "descricao": str(desc or "")[:200],
                           "un": str(g("un") or ""), "dt": num(g("dt")), "quant": q, "unit": unit, "fator": fator,
-                          "parcial": parc, "usa_dt": bool((num(g("dt")) or 0) > 0)}
+                          "parcial": parc, "usa_dt": bool((num(g("dt")) or 0) > 0), "linha": r}
             itens.append(it)
             # parcial = (DT ×) quantidade × unitário c/ BDI
             if parc is not None and q is not None:
@@ -314,15 +368,35 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                 soma_grupo += parc
             if q is not None and q <= 0:
                 achar("atenção", ws.title, ws.cell(r, cols["quant"]).coordinate, f"{ref}: quantidade {q}")
-            if "memoria" in cols and not str(g("memoria") or "").strip():
+            elif q is not None and abs(q * 100 - round(q * 100)) > 1e-6:
+                achar("atenção", ws.title, ws.cell(r, cols["quant"]).coordinate,
+                      f"{ref}: quantidade {fmt(q, 6)} com mais de 2 casas decimais; arredonde a 2 casas (ROUND na fórmula)")
+            # sem rótulo MEMÓRIA (padrão GERCON), a memória fica na coluna logo depois do TOTAL
+            c_mem = cols.get("memoria") or (cols["total"] + 1 if "total" in cols else None)
+            mem = str(ws.cell(r, c_mem).value or "").strip() if c_mem else ""
+            if "memoria" in cols and not mem:
                 achar("atenção", ws.title, ws.cell(r, cols["memoria"]).coordinate,
                       f"{ref}: sem memória de cálculo")
+            elif re.match(r"(?i)estimad[oa]\s+(em\s+)?\d+([.,]\d+)?\s*%", mem):
+                achar("atenção", ws.title, ws.cell(r, c_mem).coordinate,
+                      f"{ref}: quantidade estimada por percentual, sem memória (\"{mem[:60]}\"); peça o cálculo "
+                      "ou a justificativa do percentual")
+            if "ADMINISTRA" in grupo and "CENTRAL" not in grupo:
+                adm_local += parc or 0
             # origem do preço
             orig, caminho = origem_preco(wsf.cell(r, cols["unit"]).value, vinc)
             if "REF" in tabela and orig == "digitado":
                 achar("atenção", ws.title, ws.cell(r, cols["unit"]).coordinate,
                       f"{ref}: preço de {tabela.title()} digitado, sem vínculo com a tabela referencial")
             cod = g("codigo")
+            motivo = "composição própria" if tabela.startswith(("COMP", "CP")) else "ANP" if "ANP" in tabela \
+                else "sem código" if str(cod or "").strip() in ("", "-") else None
+            if motivo == "sem código":
+                achar("atenção", ws.title, ws.cell(r, cols["codigo"] if "codigo" in cols else cols["unit"]).coordinate,
+                      f"{ref}: item sem código de referência (cotação ou composição própria?); anexe a cotação "
+                      "ou a composição")
+            if motivo:
+                sem_ref[motivo] = sem_ref.get(motivo, 0) + (parc or 0)
             if cod not in (None, "-", ""):
                 chave = (tabela.split()[0] if tabela else "", str(cod).strip())
                 anterior = precos_por_codigo.setdefault(chave, (unit, ws.title, ref))
@@ -331,6 +405,9 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                           f"{ref}: código {cod} com unitário {brl(unit)}, mas {brl(anterior[0])} "
                           f"em {anterior[1]} ({anterior[2]})")
                 ofic = oficial_do_item(oficiais, tabela, str(cod).strip(), regime)
+                if not ofic and regime == "desonerado" and sem_referencia_desonerada(oficiais, tabela, str(cod).strip()):
+                    k = "sem referência desonerada (SICRO)"
+                    sem_ref[k] = sem_ref.get(k, 0) + (parc or 0)
                 if ofic:
                     comparados += 1
                     preco_of, desc_of, un_of = ofic[0][:3]
@@ -342,10 +419,17 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                     elif com_bdi and abs(round(preco_of, 2) - unit) <= 0.02 + 0.001 * unit:
                         pass                         # custo sem BDI recalculado do preço arredondado: diferença de centavos
                     elif abs(round(preco_of, 2) - unit) > TOL:
+                        ref_of = round(preco_of, 2)
+                        dif = (unit - ref_of) / ref_of if ref_of else 0
                         achar("erro", ws.title, ws.cell(r, cols["unit"]).coordinate,
-                              f"{ref}: {ofic[1]} {cod} {brl(unit)} na planilha, {brl(round(preco_of, 2))} na tabela "
-                              f"oficial ({ofic[2]}, {regime}, GO)" + ("; confira se a cópia da tabela na biblioteca da unidade é de GO "
+                              f"{ref}: {ofic[1]} {cod} {brl(unit)} na planilha, {brl(ref_of)} na tabela "
+                              f"oficial ({ofic[2]}, {regime}, GO): {pct(abs(dif))} {'acima' if dif > 0 else 'abaixo'} "
+                              "da referência" + ("; confira se a cópia da tabela na biblioteca da unidade é de GO "
                                                  "e do mês declarado" if "INS" in tabela else ""))
+                        if ref_of and unit < 0.7 * ref_of:
+                            achar("atenção", ws.title, ws.cell(r, cols["unit"]).coordinate,
+                                  f"{ref}: possível inexequibilidade: {brl(unit)} é {pct(unit / ref_of)} da referência "
+                                  f"{brl(ref_of)} (abaixo de 70 %); peça a demonstração do preço")
                 if precos_referencia:
                     oficial = precos_referencia(chave[0], chave[1])
                     if oficial is not None and abs(oficial - unit) > TOL:
@@ -406,13 +490,95 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
         if dec and ult and max(dec) < ult:
             achar("atenção", "data-base", "", f"{f} {ult} já publicado; a planilha usa {', '.join(sorted(dec))} "
                                               f"(atualização de data-base gera a revisão seguinte)")
+    total_itens = sum(it["parcial"] or 0 for it in itens)
+    valor_sem = sum(sem_ref.values())
+    cobertura = {"total": round(total_itens, 2), "sem_referencia": round(valor_sem, 2),
+                 "pct_sem_referencia": valor_sem / total_itens if total_itens else 0,
+                 "por_motivo": {k: round(v, 2) for k, v in sorted(sem_ref.items(), key=lambda x: -x[1])}}
+    if valor_sem:
+        achar("info", "cobertura", "", f"{brl(valor_sem)} ({pct(cobertura['pct_sem_referencia'])} do valor dos itens) "
+              "sem preço de referência para conferir: " + "; ".join(f"{k} {brl(v)}" for k, v in
+                                                                   cobertura["por_motivo"].items()))
+    tcu = conferir_tcu(bdis_lidos, tipo_obra_txt, adm_local, total_itens, regime)
+    for a in tcu["achados"]:
+        achar(a[0], "BDI e administração local", "", a[1])
+    erradas = {(a["aba"], int(re.sub(r"\D", "", a["celula"]))) for a in achados if a["nivel"] == "erro"
+               and re.search(r"\d", a["celula"] or "")}
+    abc, acum = [], 0.0
+    for it in sorted((i for i in itens if i["parcial"]), key=lambda i: -i["parcial"]):
+        if total_itens and acum >= 0.8 * total_itens:
+            break
+        acum += it["parcial"]
+        abc.append({"aba": it["aba"], "item": it["item"], "codigo": it["codigo"], "descricao": it["descricao"][:80],
+                    "parcial": it["parcial"], "pct": it["parcial"] / total_itens, "acumulado": acum / total_itens,
+                    "erro": (it["aba"], it["linha"]) in erradas})
     if referencias:
         sem = [f for f in ("SINAPI", "SICRO", "GOINFRA") if f in declarados and not oficiais.get(f)]
         if sem:
             achar("info", "tabelas", "", "sem a tabela oficial do mês declarado para comparar preços: " + ", ".join(sem))
-    return {"arquivo": str(arquivo), "regime": regime, "comparados": comparados, "abas": abas, "lista": itens, "itens": n_itens, "achados": achados,
+    ordem = {"erro": 0, "atenção": 1}                     # o robô guarda só os 40 primeiros: o que pesa vem antes
+    achados.sort(key=lambda a: -1 if a["aba"] in ("cobertura", "BDI e administração local") else ordem.get(a["nivel"], 2))
+    return {"arquivo": str(arquivo), "regime": regime, "comparados": comparados, "cobertura": cobertura, "tcu": tcu,
+            "abc": abc, "abas": abas, "lista": itens, "itens": n_itens, "achados": achados,
             "data_base_texto": texto_db, "declarados": {k: sorted(v) for k, v in declarados.items()},
             "vinculados": {k: sorted(v) for k, v in usados.items()}, "totais_abas": totais_abas, "resumo": resumo}
+
+
+# Acórdão TCU 2.622/2013 – Plenário (normas/gercon/acordao_tcu_2622_2013_bdi.txt): 1º quartil, médio, 3º quartil
+TCU_BDI = {"construção de edifícios": (20.34, 22.12, 25.00),
+           "construção de rodovias e ferrovias": (19.60, 20.97, 24.23),
+           "redes de abastecimento de água, coleta de esgoto e correlatas": (20.76, 24.18, 26.44),
+           "estações e redes de distribuição de energia elétrica": (24.00, 25.84, 27.86),
+           "obras portuárias, marítimas e fluviais": (22.80, 27.48, 30.95)}            # Quadro 13
+TCU_BDI_DIFERENCIADO = (11.10, 14.02, 16.80)                                          # Quadro 17 (materiais e equipamentos)
+TCU_ADM_LOCAL = {"construção de edifícios": (3.49, 6.23, 8.87),
+                 "construção de rodovias e ferrovias": (1.98, 6.99, 10.68),
+                 "redes de abastecimento de água, coleta de esgoto e correlatas": (4.13, 7.64, 10.89),
+                 "estações e redes de distribuição de energia elétrica": (1.85, 5.05, 7.45),
+                 "obras portuárias, marítimas e fluviais": (6.23, 7.48, 9.09)}        # Quadro 6 (% do custo direto)
+
+
+def tipo_de_obra(txt):
+    """Tipo de obra do Acórdão 2.622/2013 pelo "SERVIÇO:" do RESUMO. Pavimentação, terraplenagem e drenagem urbana
+    entram como rodovias (o padrão da GERCON)."""
+    t = _sem_acento(txt)
+    if re.search(r"EDIFIC|PREDIO|ESCOLA|CMEI|CRECHE|UNIDADE DE SAUDE|REFORMA E AMPLIA", t):
+        return "construção de edifícios"
+    if re.search(r"ESGOTO|ABASTECIMENTO DE AGUA|ADUTORA", t):
+        return "redes de abastecimento de água, coleta de esgoto e correlatas"
+    if re.search(r"ENERGIA|ILUMINACAO", t):
+        return "estações e redes de distribuição de energia elétrica"
+    if re.search(r"PORTU|MARITIM|FLUVIA", t):
+        return "obras portuárias, marítimas e fluviais"
+    return "construção de rodovias e ferrovias"
+
+
+def conferir_tcu(bdis_lidos, tipo_txt, adm_local, total, regime):
+    """BDI (cheio e reduzido) e administração local × faixas (1º–3º quartil) do Acórdão TCU 2.622/2013.
+    Fora da faixa = atenção com a faixa citada (o TCU admite fora dela com justificativa)."""
+    tipo = tipo_de_obra(tipo_txt)
+    achados = []
+    nota = ("; a faixa do TCU não inclui a CPRB (contribuição previdenciária sobre a receita bruta), que entra no BDI "
+            "desonerado" if regime == "desonerado" else "")
+    cheios = sorted({c for c, _ in bdis_lidos if c is not None})
+    reduzidos = sorted({r for _, r in bdis_lidos if r is not None})
+    for nome, valores, faixa, quadro in (("BDI", cheios, TCU_BDI[tipo], f"Quadro 13, {tipo}"),
+                                         ("BDI reduzido (diferenciado)", reduzidos, TCU_BDI_DIFERENCIADO,
+                                          "Quadro 17, materiais e equipamentos")):
+        for v in valores:
+            p = v * 100
+            if not faixa[0] - 0.005 <= p <= faixa[2] + 0.005:
+                achados.append(("atenção", f"{nome} {f2(p)} % {'acima' if p > faixa[2] else 'abaixo'} da faixa do "
+                                f"Acórdão TCU 2.622/2013 ({quadro}): {f2(faixa[0])} % a {f2(faixa[2])} %, médio "
+                                f"{f2(faixa[1])} %{nota}. Peça a justificativa ou ajuste a aba BDI"))
+    al = TCU_ADM_LOCAL[tipo]
+    p_al = adm_local / total * 100 if total else 0
+    if adm_local and not al[0] <= p_al <= al[2]:
+        achados.append(("atenção", f"administração local {f2(p_al)} % do custo {'acima' if p_al > al[2] else 'abaixo'} "
+                        f"da faixa do Acórdão TCU 2.622/2013 (Quadro 6, {tipo}): {f2(al[0])} % a {f2(al[2])} %. "
+                        "Confira o efetivo e o prazo da administração"))
+    return {"tipo_obra": tipo, "bdi": cheios, "bdi_reduzido": reduzidos, "adm_local": round(adm_local, 2),
+            "pct_adm_local": p_al / 100, "achados": achados}
 
 
 def oficial_do_item(oficiais, tabela, cod, regime):
@@ -429,6 +595,8 @@ def oficial_do_item(oficiais, tabela, cod, regime):
         tipos = ["insumo"] if "INS" in t else ["composicao"]
     elif fonte == "SICRO":
         tipos = ["composicao", "material", "mao_de_obra", "equipamento"]
+        if regime == "desonerado" and not idx.get("_composicao_desonerada"):
+            tipos.remove("composicao")       # índice antigo copiava a composição onerada no desonerado
     else:                                    # GOINFRA MO. / INS. / EQ. / REF. (serviço)
         tipos = ["mao_de_obra"] if "MO" in t.split() or "MO." in t else ["material"] if "INS" in t or "MAT" in t \
             else ["equipamento"] if "EQ" in t else ["servico", "material", "mao_de_obra", "equipamento"]
@@ -440,6 +608,12 @@ def oficial_do_item(oficiais, tabela, cod, regime):
                 return [round(v[0] / (1 + bdi), 4), v[1], v[2], v[0], bdi], fonte, idx.get("_mes", "")
             return v, fonte, idx.get("_mes", "")
     return None
+
+
+def sem_referencia_desonerada(oficiais, tabela, cod):
+    """Composição SICRO que só tem o preço onerado: no desonerado não há com o que comparar."""
+    return bool(norm(tabela).startswith(("SICRO", "DNIT")) and not oficial_do_item(oficiais, tabela, cod, "desonerado")
+                and oficial_do_item(oficiais, tabela, cod, "onerado"))
 
 
 def simular_revisao(res, novos, saida=None):
@@ -543,12 +717,26 @@ def brl(v):
     return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def fmt(v, casas=2):
+    """1573.14372 → '1.573,14372' (sem zeros à direita)."""
+    t = f"{v:,.{casas}f}".rstrip("0").rstrip(".")
+    return t.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def f2(v):
+    return f"{v:.2f}".replace(".", ",")
+
+
+def pct(x):
+    return f"{x * 100:.2f} %".replace(".", ",")
+
+
 def texto(res, limite=25):
     """Relatório curto (HTML do Telegram)."""
     h = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     erros = [a for a in res["achados"] if a["nivel"] == "erro"]
     atenc = [a for a in res["achados"] if a["nivel"] == "atenção"]
-    red = sum(1 for a in res["achados"] if a["nivel"] == "info")
+    red = sum(1 for a in res["achados"] if a["nivel"] == "info" and "BDI reduzido" in a["texto"])
     linhas = [f"💰 <b>Conferência da planilha</b> · {h(Path(res['arquivo']).name)}",
               f"{res['itens']} itens em {len(res['abas'])} abas ({h(', '.join(res['abas']))})"]
     if res["resumo"].get("total_geral"):
@@ -559,6 +747,11 @@ def texto(res, limite=25):
         linhas.append("Tabelas vinculadas: " + "; ".join(f"{f} {', '.join(m)}" for f, m in res["vinculados"].items()))
     if res.get("comparados"):
         linhas.append(f"Preços conferidos com a tabela oficial do mês declarado ({res.get('regime')}): {res['comparados']}")
+    cob = res.get("cobertura") or {}
+    if cob.get("sem_referencia"):
+        linhas.append(f"Sem preço de referência para conferir: <b>{brl(cob['sem_referencia'])}</b> "
+                      f"({pct(cob['pct_sem_referencia'])} do valor dos itens): "
+                      + "; ".join(f"{h(k)} {brl(v)}" for k, v in cob["por_motivo"].items()))
     linhas.append(f"\n{'❌' if erros else '✅'} <b>{len(erros)}</b> {'erro' if len(erros) == 1 else 'erros'} · "
                   f"<b>{len(atenc)}</b> {'ponto' if len(atenc) == 1 else 'pontos'} de atenção"
                   + (f" · {red} {'item' if red == 1 else 'itens'} com BDI reduzido" if red else ""))
@@ -567,7 +760,21 @@ def texto(res, limite=25):
                       + (f" {a['celula']}" if a["celula"] else "") + f": {h(a['texto'])}")
     if len(erros) + len(atenc) > limite:
         linhas.append(f"… e mais {len(erros) + len(atenc) - limite} (no relatório completo)")
+    abc = res.get("abc") or []
+    if abc:
+        com_erro = sum(1 for x in abc if x["erro"])
+        linhas.append(f"\n📊 <b>Curva ABC, faixa A</b>: {plural_itens(len(abc))} somam {pct(abc[-1]['acumulado'])} do valor"
+                      + (f"; {com_erro} com erro (❌)" if com_erro else "; nenhum com erro"))
+        for x in abc[:max(limite // 2, 10)]:
+            linhas.append(f"{'❌' if x['erro'] else '•'} {h(x['aba'].strip())} {h(x['item'])} {h(x['codigo'])} "
+                          f"{h(x['descricao'][:50])}: {brl(x['parcial'])} ({pct(x['pct'])})")
+        if len(abc) > max(limite // 2, 10):
+            linhas.append(f"… e mais {len(abc) - max(limite // 2, 10)} da faixa A (no relatório completo)")
     return "\n".join(linhas)
+
+
+def plural_itens(n):
+    return f"{n} {'item' if n == 1 else 'itens'}"
 
 
 if __name__ == "__main__":

@@ -69,7 +69,7 @@ class TestTolerancia(unittest.TestCase):
 
     def test_regime_assumido_e_milhar(self):
         achados = self.conferir(1.0, 120.0)["achados"]
-        self.assertTrue(any("regime assumido onerado" in a["texto"] for a in achados))
+        self.assertTrue(any("regime não identificado; conferido como onerado" in a["texto"] for a in achados))
         self.assertEqual(O.num("1.234,56"), 1234.56)
 
 

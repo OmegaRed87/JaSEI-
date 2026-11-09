@@ -98,6 +98,12 @@ class ConferenciaTests(unittest.TestCase):
         self.assertEqual(r["itens"][0]["parcial_novo"], O.r2(20 * O.r2(2.75 * 1.22)))   # 3,355 → 3,36 (ROUND do Excel; round() do Python dava 3,35)
         self.assertEqual(r["itens"][1]["parcial_novo"], 7.20)
 
+    def test_arredonda_como_o_excel(self):
+        # 9286,46 × 0,75 = 6964,845 no Excel (→ 6964,85); no binário é 6964,844999…: dava erro falso de 1 centavo
+        self.assertEqual(O.r2(9286.46 * 0.75), 6964.85)
+        self.assertEqual(O.r2(2.75 * 1.22), 3.36)
+        self.assertEqual(O.r2(-1.005), -1.01)
+
     def test_numero_em_texto_com_virgula(self):
         self.assertEqual(O.num("0,84"), 0.84)
         self.assertIsNone(O.num("CP 01"))

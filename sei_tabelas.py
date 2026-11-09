@@ -535,10 +535,12 @@ def indexar_sinapi(xlsx, mes):
 
 def indexar_sicro(pasta, mes):
     """Sintéticos do SICRO GO (código com letra: composições numéricas, M materiais, P mão de obra, E
-    equipamentos). Arquivo "- com desoneração" = desonerado; sem sufixo = onerado (composições e materiais só
-    vêm no arquivo sem sufixo: valem para os dois regimes, ver FORMATOS)."""
+    equipamentos). Arquivo "- com desoneração" = desonerado; sem sufixo = onerado. Materiais só vêm no arquivo
+    sem sufixo e valem para os dois regimes (não levam mão de obra). Composição sem arquivo "com desoneração" fica
+    só no onerado: o custo dela muda com a desoneração (4805751: 62,32 onerado × 59,27 desonerado) e o desonerado
+    a acusa como "sem referência desonerada". "_composicao_desonerada" diz se havia o arquivo desonerado."""
     import openpyxl
-    dados = {"onerado": {}, "desonerado": {}}
+    dados = {"onerado": {}, "desonerado": {}, "_composicao_desonerada": False}
     for arq in sorted(Path(pasta).glob("*Relatório Sintético de *.xlsx")):
         nome = arq.name
         tipo = next((t for k, t in (("Composições", "composicao"), ("Materiais", "material"),
@@ -546,7 +548,9 @@ def indexar_sicro(pasta, mes):
         if not tipo:
             continue
         regimes = ["desonerado"] if "com desoneração" in nome else (
-            ["onerado"] if tipo in ("mao_de_obra", "equipamento") else ["onerado", "desonerado"])
+            ["onerado", "desonerado"] if tipo == "material" else ["onerado"])
+        if tipo == "composicao" and "com desoneração" in nome:
+            dados["_composicao_desonerada"] = True
         col = 9 if tipo == "equipamento" else 3            # equipamento: custo produtivo (J)
         wb = openpyxl.load_workbook(arq, read_only=True, data_only=True)
         itens = {}

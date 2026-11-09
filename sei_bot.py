@@ -11978,13 +11978,108 @@ def sugestoes_do_claude(dir_rev, data_base):
         sug = json.loads(alvo.read_text(encoding="utf-8"))
     except Exception:
         return {}
-    sug = M.validar_sugestoes(sug, data_base)
+    sug = _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
     alvo.write_text(json.dumps(sug, ensure_ascii=False, indent=1), encoding="utf-8")
     return sug
 
 
 def _brl(v):
     return "—" if v is None else f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _precos_por_regime(sug, data_base):
+    """Preço onerado e desonerado de cada código sugerido, na data-base da planilha. Sem preço desonerado
+    (composição SICRO só publicada onerada), fica "sem referência desonerada": o onerado não vale no desonerado."""
+    import sei_orcamento as O
+    try:
+        ref, _ = O.referencias_padrao()
+    except Exception:
+        ref = None
+    if not ref:
+        return sug
+    oficiais = {}
+    for f, mes in (("SINAPI", data_base.get("SINAPI")), ("SICRO", data_base.get("SICRO")),
+                   ("GOINFRA", data_base.get("GOINFRA") or data_base.get("GOINFRA_INFRA"))):
+        idx = ref(f, mes) if mes else None
+        if idx:
+            oficiais[f] = idx
+    for it in sug.get("itens_sugeridos") or []:
+        if not it.get("cod"):
+            continue
+        for regime in ("onerado", "desonerado"):
+            o = O.oficial_do_item(oficiais, it.get("tabela") or "", str(it["cod"]).strip(), regime)
+            it[f"preco_{regime}"] = round(o[0][0], 2) if o else None
+        if it["preco_onerado"] is not None and it["preco_desonerado"] is None:
+            it["situacao"] = (it.get("situacao") or "") + "; sem referência desonerada (cotação ou composição no desonerado)"
+    return sug
+
+
+LIMITE_ALERTAS = 15
+GRUPOS_ALERTA = (("💰", "Preço e conta"), ("📐", "Quantidade"), ("⚠️", "Premissa"))
+
+
+def _valor_rs(t):
+    vals = [float(v.replace(".", "").replace(",", ".")) for v in re.findall(r"R\$\s*([\d.]+,\d{2})", t)]
+    return max(vals) if vals else 0.0
+
+
+def _alertas_orcamento(r):
+    """Todos os alertas do orçamento montado (montagem + conferência do onerado e do desonerado), sem repetição,
+    como [(emoji do grupo, texto, peso)], do mais importante para o menos: erro de conta ou preço, linha zerada ou
+    apagada, depois pelo valor em R$ citado."""
+    saida, vistos = [], set()
+
+    def por(grupo, texto, peso):
+        if texto not in vistos:
+            vistos.add(texto)
+            saida.append((grupo, texto, peso))
+    sem_tabela = set()
+    for a in r.get("alertas") or []:
+        txt = re.sub(r"^\[\w+\] ", "", a)
+        m = re.match(r"Sem tabela local para (.+?): na conferência", txt)
+        if m:
+            sem_tabela.add(m[1])
+        elif re.search(r"premissa|informado|herdado|RESUMO sem", txt, re.I):
+            por("⚠️", txt, 3)
+        elif re.search(r"Data-base|BDI|preço|tabela", txt, re.I):
+            por("💰", txt, 2)
+        else:                                   # abas de levantamento: linha, bloco, segmentos
+            por("📐", txt, 1 if re.search(r"zerad|apagad|outra obra", txt) else 2)
+    if sem_tabela:
+        por("💰", f"Sem cópia local de {plural(len(sem_tabela), 'tabela vinculada', 'tabelas vinculadas')}: na "
+                  "conferência vale o preço guardado na planilha. Confira os vínculos na pasta de tabelas da unidade", 3)
+    for a in r.get("nao_coube") or []:
+        por("📐", a, 2)
+    zeradas = {}
+    for c in (r.get("conferencia") or {}).values():
+        for a in c.get("achados") or []:
+            if a.get("nivel") not in ("erro", "atenção"):
+                continue
+            m = re.match(r"item ([\d.]+): quantidade 0(\.0)?$", a["texto"])
+            if m:
+                zeradas.setdefault(a["aba"].strip(), set()).add(m[1])
+                continue
+            onde = f"{a['aba'].strip()} {a.get('celula') or ''}".strip()
+            txt = f"{onde}: {a['texto']}" if onde else a["texto"]
+            quant = re.search(r"quantidade|memória|percentual", a["texto"]) and "unitário" not in a["texto"]
+            por("📐" if quant else "💰", txt, 0 if a["nivel"] == "erro" else 2)
+    for aba, itens in zeradas.items():
+        itens = sorted(itens, key=lambda x: [int(p) for p in x.split(".") if p.isdigit()])
+        por("📐", f"{aba}: {plural(len(itens), 'item', 'itens')} com quantidade zerada ({', '.join(itens[:8])}"
+                  f"{' …' if len(itens) > 8 else ''}). Lance o quantitativo do projeto ou retire o item", 1)
+    saida.sort(key=lambda x: (x[2], -_valor_rs(x[1])))
+    return saida
+
+
+def texto_alertas_completo(numero, r):
+    """Lista completa dos alertas (arquivo .txt), agrupada como no cartão."""
+    al = _alertas_orcamento(r)
+    linhas = [f"Orçamento R{r.get('rev')} · {numero} · {plural(len(al), 'alerta')}"]
+    for emo, nome in GRUPOS_ALERTA:
+        do_grupo = [t for g, t, _ in al if g == emo]
+        if do_grupo:
+            linhas += ["", f"{emo} {nome} ({len(do_grupo)})"] + [f"• {t}" for t in do_grupo]
+    return "\n".join(linhas) + "\n"
 
 
 def texto_orcamento(numero, r, sug=None):
@@ -11996,6 +12091,11 @@ def texto_orcamento(numero, r, sug=None):
     erros = sum((conf.get(p) or {}).get("erros", 0) for p in conf)
     l.append(f"{'⚠️' if erros else '✅'} Conferência: {plural(erros, 'erro')}" +
              ("" if r.get("coerentes", True) else " · onerado, desonerado e memória com entradas diferentes"))
+    for papel in ("onerado", "desonerado"):         # cobertura: valor sem preço de referência para conferir
+        cob = next((a["texto"] for a in (conf.get(papel) or {}).get("achados") or [] if a.get("aba") == "cobertura"),
+                   None)
+        if cob:
+            l.append(f"ℹ️ {papel.capitalize()}: {esc(cob[:300])}")
     comp = r.get("comparativo")
     if comp:
         l.append(f"🔄 Revisão: {len(comp['entram'])} entram, {len(comp['saem'])} saem, {len(comp['mudam'])} mudam "
@@ -12005,18 +12105,41 @@ def texto_orcamento(numero, r, sug=None):
                  f"da planilha-modelo da mesma obra (o projeto não traz o dado) · "
                  f"{plural(len(r.get('escolhas') or []), 'diferença')} com o projeto (aba DIVERGÊNCIAS). "
                  "Não são erros da medição.")
-    for a in (r.get("nao_coube") or [])[:5]:
-        l.append(f"⚠️ {esc(a)}")
-    for a in sorted(r.get("alertas") or [], key=lambda a: "Premissas da planilha" not in a)[:6]:
-        l.append(f"📋 {esc(a[:700])}" if "Premissas da planilha" in a else f"⚠️ {esc(a[:220])}")
+    al = _alertas_orcamento(r)
+    if al:
+        l.append(f"\n<b>{plural(len(al), 'alerta')}</b>, os mais importantes primeiro")
+        mostrar = al[:LIMITE_ALERTAS]
+        for emo, nome in GRUPOS_ALERTA:
+            do_grupo = [t for g, t, _ in mostrar if g == emo]
+            if do_grupo:
+                l.append(f"{emo} <b>{nome}</b>")
+                l += [f"• {esc(t[:500] if emo == '⚠️' else t[:200])}" for t in do_grupo]
+        if len(al) > LIMITE_ALERTAS:
+            l.append(f"… e mais {len(al) - LIMITE_ALERTAS}: a lista completa vai no arquivo abaixo.")
     itens = (sug or {}).get("itens_sugeridos") or []
     if itens:
         l.append("\nℹ️ <b>Itens sugeridos</b> (ficam fora do orçamento até você aceitar)")
         l += [f"• {esc(i.get('descricao', ''))} — {esc(str(i.get('quant', '')))} {esc(i.get('un', ''))} · "
-              f"{esc(i.get('cod') or 'sem código')} ({esc(i.get('situacao', ''))})" for i in itens[:8]]
+              f"{esc(i.get('cod') or 'sem código')} ({esc(i.get('situacao', ''))})"
+              + (f" · onerado {_brl(i['preco_onerado'])} · desonerado "
+                 + (_brl(i["preco_desonerado"]) if i.get("preco_desonerado") is not None else "sem referência")
+                 if i.get("preco_onerado") is not None else "") for i in itens[:8]]
     l.append("\nConfira as planilhas abaixo. Se editar, mande de volta aqui com o número do processo na legenda "
              "para virar a versão aprovada.")
     return "\n".join(l)
+
+
+def _enviar_orcamento(numero, r, sug, digitos):
+    """Cartão do orçamento montado + arquivo com todos os alertas quando passam do limite do cartão."""
+    enviar(texto_orcamento(numero, r, sug), html=True,
+           botoes=_filtrar([[b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
+    if len(_alertas_orcamento(r)) > LIMITE_ALERTAS:
+        try:
+            arq = Path(r["planilhas"]["onerado"]).parent / "alertas.txt"
+            arq.write_text(texto_alertas_completo(numero, r), encoding="utf-8")
+            enviar_arquivo(arq, f"📎 Alertas do orçamento R{r['rev']} (lista completa)")
+        except (OSError, KeyError) as e:
+            evento("erro", onde="alertas do orçamento", erro=repr(e)[:200])
 
 
 def orcar_projeto(digitos):
@@ -12051,8 +12174,7 @@ def _orcar_projeto(digitos):
             sug = json.loads((ultima.parent / "sugestoes.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             sug = {}
-        enviar(texto_orcamento(numero, r, sug), html=True,
-               botoes=_filtrar([[b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
+        _enviar_orcamento(numero, r, sug, digitos)
         return
     enviar(f"⏳ Orçando o projeto do processo <b>{esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
            "Leva de 5 a 20 min.", html=True)
@@ -12064,7 +12186,7 @@ def _orcar_projeto(digitos):
             r = M.montar_orcamento(numero, arqs, mods, obra, 1)
         dir_rev = M.pasta_obra(digitos) / f"R{r['rev']}"
         try:
-            sug = sugestoes_do_claude(dir_rev, data_base_atual())
+            sug = sugestoes_do_claude(dir_rev, data_base_atual(r["planilhas"]["onerado"]))
         except Exception as e:
             sug = {}
             evento("erro", onde="sugestões do orçamento", erro=repr(e)[:200])
@@ -12079,8 +12201,7 @@ def _orcar_projeto(digitos):
     M.gravar_estado_obra(digitos, est)
     for papel in M.PAPEIS:
         enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
-    enviar(texto_orcamento(numero, r, sug), html=True,
-           botoes=_filtrar([[b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
+    _enviar_orcamento(numero, r, sug, digitos)
 
 
 def _hash_arquivo(a, n=12):
@@ -12104,13 +12225,21 @@ def _assinatura_orcamento(arqs, est):
     return hashlib.sha1("|".join(partes).encode()).hexdigest()
 
 
-def data_base_atual():
-    """Edição mais recente de cada fonte no índice de tabelas (sei_tabelas)."""
+def data_base_atual(planilha=None):
+    """Data-base das sugestões: a declarada na planilha (SINAPI, SICRO, GOINFRA); a fonte que ela não declara
+    fica com a edição mais recente do índice de tabelas (sei_tabelas)."""
     import sei_tabelas
     db = {}
+    if planilha:
+        try:
+            import sei_orcamento
+            dec, _ = sei_orcamento.data_base_da_planilha(planilha)
+            db = {f: m for f, m in dec.items() if f in ("SINAPI", "SICRO", "GOINFRA")}
+        except Exception as e:
+            evento("erro", onde="data-base da planilha", erro=repr(e)[:200])
     for f in ("SINAPI", "SICRO", "GOINFRA_INFRA"):
         meses = sei_tabelas.meses_no_indice(f)
-        if meses:
+        if meses and f.split("_")[0] not in db:
             db[f] = meses[-1]
     return db
 
