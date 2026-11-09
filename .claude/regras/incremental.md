@@ -1,0 +1,2 @@
+# Análise incremental (lido quando houver `analise_anterior.json` na pasta)
+Com `analise_anterior.json` na pasta (o `para_analise.txt` traz "ANÁLISE INCREMENTAL"), NÃO refaça tudo: parta dela e leia só os andamentos e documentos novos (e os que antes não abriam), mais os trechos necessários. Mantenha o que continua válido; atualize pedido, situação, sugestão, pendências, `atendimento_anteriores` e confiança se mudaram; acrescente um item em `"historico"`. Grave em `analise.json` (a anterior fica como está). A incremental mantém a profundidade da anterior.

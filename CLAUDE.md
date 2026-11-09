@@ -25,7 +25,7 @@ Nesta ordem (as seções abaixo seguem os passos):
 5. Processo inteiro: pedidos anteriores ao interessado e se foram atendidos.
 6. O que a unidade já produziu nesta passagem; sugestão de resposta (fora da competência, o encaminhamento).
 7. Fundamentação nas normas oficiais, citadas por extenso (nada do que "nunca é fundamento"); se a norma principal não bastar, `.claude/regras/biblioteca_normas.md`.
-8. Projetos: todas as disciplinas pedidas (drenagem, terraplenagem, pavimentação, geométrico…) com o mesmo peso; dados de drenagem e problemas técnicos evidentes (📐), por `.claude/regras/drenagem_e_conferencia.md`.
+8. Projetos: todas as disciplinas pedidas (pavimentação, geométrico, terraplenagem, drenagem…) com o mesmo peso; dados de cálculo e problemas técnicos evidentes (📐), por `.claude/regras/conferencia_tecnica.md`.
 9. Gravar `analise.json`; a resposta final é curta, no formato que o comando pedir.
 
 ## Economia de uso (o plano tem limite)
@@ -142,7 +142,7 @@ Sempre valem (detalhes e exceções em `.claude/regras/orcamento_e_regras_intern
 - Fundamente na norma oficial (Lei 9.511/2014, Diretrizes de Microdrenagem 2010, Portaria 043/2021, Regimento etc.); bibliografia técnica só sustenta o método, citada pelo nome.
 
 ## Conferência dos cálculos de drenagem, pavimentação e terraplenagem e conferência técnica de projeto
-Em processo de projeto (exceto na triagem), siga `.claude/regras/drenagem_e_conferencia.md`: dados de cálculo de drenagem, pavimentação e terraplenagem em `calculos_entrada.json` (🧮, o robô confere) e problema técnico evidente em `pendencias` com "📐 ". Com pendência 📐 aberta, não sugira Termo de Aprovação.
+Em processo de projeto (exceto na triagem), siga `.claude/regras/conferencia_tecnica.md`: dados de cálculo de pavimentação, terraplenagem e drenagem em `calculos_entrada.json` (🧮, o robô confere) e problema técnico evidente em `pendencias` com "📐 " (ex.: rampa > 9%, K < 8, CBR da base abaixo do mínimo, volume sem nota de serviço, recobrimento < 1,0 m), em todas as disciplinas pedidas com o mesmo peso (lista por disciplina no roteiro profundo). Com pendência 📐 aberta, não sugira Termo de Aprovação.
 
 ## Palavras-chave
 Preencha `palavras_chave` com 4 a 10 termos curtos tirados dos documentos (não invente), que ajudem a achar o processo depois:

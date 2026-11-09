@@ -4925,7 +4925,7 @@ def pedir_aprovacao(chat, botao="", texto=""):
     o_que = descrever_acao(botao) if botao else texto
     with APROVACOES_TRAVA:
         pend = ler_aprovacoes()
-        pend[pid] = {"chat": chat, "botao": botao, "texto": texto, "o_que": o_que,
+        pend[pid] = {"chat": chat, "botao": botao, "texto": texto, "o_que": o_que, "unidade": sei_unidades.ativa(),
                      "em": datetime.now().isoformat(timespec="minutes")}
         _gravar_json_atomico(ARQ_APROVACOES, pend)
     evento("aprovacao", etapa="pedido", id=pid, chat=chat, o_que=o_que[:150])
@@ -4957,11 +4957,12 @@ def decidir_aprovacao(resto, msg_id):
     enviar(f"✅ O administrador aprovou: {p['o_que']}. Começando…", chat=p["chat"])
     ATUAL.aprovado = True                        # executa como a pessoa que pediu, sem pedir de novo
     try:
-        if p.get("botao"):
-            tratar_botao({"id": "", "data": p["botao"], "from": {},
-                          "message": {"chat": {"id": p["chat"]}, "message_id": None}})
-        else:
-            tratar({"chat": {"id": p["chat"], "type": "private"}, "text": p["texto"]})
+        with sei_unidades.usar(p.get("unidade") or sei_unidades.ativa()):   # …e na caixa dela, não na do administrador
+            if p.get("botao"):
+                tratar_botao({"id": "", "data": p["botao"], "from": {},
+                              "message": {"chat": {"id": p["chat"]}, "message_id": None}})
+            else:
+                tratar({"chat": {"id": p["chat"], "type": "private"}, "text": p["texto"]})
     finally:
         ATUAL.aprovado = False
         ATUAL.chat = CHAT_ID
@@ -5035,6 +5036,9 @@ def tratar_botao(cq):
         return
     if acao == "aj":                             # menus da ajuda: edita a mesma mensagem
         mostrar_menu(resto, msg_id)
+    elif acao == "cx" and resto in ("continuar", "encerrar"):   # 📡 queda de conexão: continuar ou encerrar
+        if not resolver_queda(resto):                           # (antes deste ramo, o da caixa engolia o botão)
+            trocar_botoes(msg_id, {"inline_keyboard": []})
     elif acao == "cx":                           # caixa: página e filtro
         pag, _, filtro = resto.partition(":")
         filtro = FILTROS_LONGOS.get(filtro, filtro)
@@ -5109,9 +5113,6 @@ def tratar_botao(cq):
         escolher_retomada(resto)
     elif acao == "ks":                          # 🛑 finalizar tudo (kill switch) e 🔓 liberar
         botao_kill(resto, msg_id)
-    elif acao == "cx":                          # 📡 queda de conexão: continuar ou encerrar o que parou
-        if not resolver_queda(resto):
-            trocar_botoes(msg_id, {"inline_keyboard": []})
     elif acao == "rq":                          # 🌙 noite perdida: rodar agora ou deixar para a noite
         em_thread(escolher_recuperacao, resto)
     elif acao == "ctr":                         # 📐 relatório da conferência técnica (PDF)
@@ -5282,8 +5283,7 @@ def ler_cota():
 
 def gravar_cota(d):
     try:
-        ARQ_COTA.parent.mkdir(parents=True, exist_ok=True)
-        ARQ_COTA.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        _gravar_json_atomico(ARQ_COTA, d)        # nunca deixa o arquivo pela metade (ler_cota devolveria {} e apagaria o histórico)
     except Exception:
         pass
 
@@ -5881,13 +5881,16 @@ def abrir_janela_se_preciso(agora):
         if _hm(COTA_ABRIR_JANELA_AS) > _hm(ROTINA_HORA) else agora.weekday()
     if dia_da_rotina not in ROTINA_DIAS or not no_intervalo(COTA_ABRIR_JANELA_AS, ROTINA_HORA, agora):
         return
-    c = ler_cota()
-    if c.get("aberta_em") == agora.date().isoformat() or janela_atual(agora) or not achar_claude():
+    if ler_cota().get("aberta_em") == agora.date().isoformat() or janela_atual(agora) or not achar_claude():
         return
     if not cota_permite(agora)[0]:
         return
-    c["aberta_em"] = agora.date().isoformat()
-    gravar_cota(c)
+    with COTA_TRAVA:                             # ler+gravar juntos: registrar_consumo grava o mesmo arquivo em outra thread
+        c = ler_cota()
+        if c.get("aberta_em") == agora.date().isoformat():
+            return
+        c["aberta_em"] = agora.date().isoformat()
+        gravar_cota(c)
     inicio = time.time()
     try:
         PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)   # pasta sem CLAUDE.md: só abre a janela, nada a ler
@@ -9567,14 +9570,16 @@ def responder_ja_sei(pergunta):
         return
     with PERGUNTA["trava"]:
         if PERGUNTA["ativa"]:
-            PERGUNTA["fila"].append((chat_atual(), pergunta))
+            PERGUNTA["fila"].append((chat_atual(), pergunta, sei_unidades.ativa()))
             enviar(f"⏳ Estou respondendo outra pergunta. Você é o <b>{len(PERGUNTA['fila'])}º</b> da fila; "
                    "a resposta chega aqui assim que chegar a sua vez.", html=True)
             return
         PERGUNTA["ativa"] = True
+    unidade = sei_unidades.ativa()
     while True:
         try:
-            _responder_ja_sei(pergunta)
+            with sei_unidades.usar(unidade):      # a fila é drenada nesta thread: cada resposta na caixa de quem perguntou
+                _responder_ja_sei(pergunta)
         except Exception as e:
             evento("erro", onde="pergunta", erro=repr(e)[:300])
             enviar(f"Não consegui responder: {e}")
@@ -9582,7 +9587,7 @@ def responder_ja_sei(pergunta):
             if not PERGUNTA["fila"]:
                 PERGUNTA["ativa"] = False
                 return
-            chat, pergunta = PERGUNTA["fila"].pop(0)
+            chat, pergunta, unidade = PERGUNTA["fila"].pop(0)
         ATUAL.chat = chat                         # a próxima resposta vai para quem perguntou
 
 
@@ -11183,6 +11188,8 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
     codigo = proc.wait()
     tarefa.proc = None
     try:
+        if codigo == 6:                          # OCUPADO: o _preparar.json que existe é de outra execução, não deste pedido
+            raise RuntimeError("ocupado")
         r = json.loads((BASE / "envios" / "_preparar.json").read_text(encoding="utf-8"))
     except Exception:
         r = {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or f"sei_preparar terminou com código {codigo}"}

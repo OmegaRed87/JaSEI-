@@ -1094,7 +1094,6 @@ async def localizar_no_sei(page, estado, numero):
 
 async def principal(args):
     RESULTADO.parent.mkdir(parents=True, exist_ok=True)
-    RESULTADO.unlink(missing_ok=True)
     minimo = {"entrar": 1, "tipos": 1, "iniciar": 2, "nome": 4, "localizar": 2, "tipos-doc": 2}.get(args[0] if args else "", 3)
     if not args or args[0] not in ("criar", "enviar", "entrar", "assinar", "iniciar", "externo", "nome", "tipos", "localizar",
                                    "tipos-doc") \
@@ -1116,6 +1115,7 @@ async def principal(args):
     if not travar():
         print("OCUPADO: outra execução está usando o Chrome agora.")
         return 6
+    RESULTADO.unlink(missing_ok=True)            # só depois da trava: quem saiu com 6 não pode apagar o resultado de quem roda
     acao = args[0]
     numero = formatar_numero(args[1]) if len(args) > 1 and acao != "iniciar" else ""
     if acao == "localizar":                      # número de processo ou de documento, como veio

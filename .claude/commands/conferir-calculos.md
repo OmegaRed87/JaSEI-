@@ -1,0 +1,67 @@
+Retire dos PDFs os dados dos cálculos de drenagem, pavimentação e terraplenagem de um processo e grave `calculos_entrada.json`, seguindo o CLAUDE.md ("Conferência dos cálculos de drenagem, pavimentação e terraplenagem e conferência técnica de projeto").
+
+Argumento: $ARGUMENTS  (número do processo)
+
+Você NÃO refaz as contas e NÃO julga o projeto: só copia os dados com cuidado. Depois que você terminar, o robô roda `sei_calculos.py`, que refaz tudo pelas normas de Goiânia (Lei 9.511/2014, Diretrizes de Microdrenagem 2010, Portaria SEINFRA 043/2021, Diretrizes de Pavimentação 2010 com o método do DNER 667) e pela bibliografia, e põe o que não confere nas pendências.
+
+1. Use a coleta mais recente do processo em caixa/. Em `para_analise.txt`, ache os documentos com cálculo: memorial descritivo, memória de cálculo, planilhas de dimensionamento, pranchas do projeto (tabelas de PV, perfis, quadros de vazão), estudo hidrológico, detalhe de lançamento; de pavimentação, o memorial de dimensionamento (classe da via, N, ensaios de CBR, camadas e materiais) e a seção tipo; de terraplenagem, as notas de serviço (estaca, cota do terreno, cota do greide, áreas de corte e aterro), o perfil longitudinal (curvas verticais) e o quadro de volumes por rua. Os dados podem estar em qualquer documento do processo, sempre vindo de PDF.
+2. Leia o texto desses documentos em `documentos/NNN_*.txt`. Tabelas e pranchas costumam estar só em imagem: abra `documentos/NNN_img_*` dos documentos que importam (no máximo 8 imagens) e leia os números na figura. Se dois documentos trazem valores diferentes para o mesmo dado, use o mais recente e registre a divergência em "nao_encontrado".
+3. Grave `<processo>/calculos_entrada.json` na pasta da coleta, no formato abaixo. Regras:
+   - Copie os números como estão (pode ser "1,25", "400 mm", "2%"; o robô entende vírgula e unidade). Não arredonde, não converta, não calcule nada.
+   - Cada trecho/item leva "fonte": documento e lugar ("Memorial descritivo (SEI 11638599), quadro 2"; "Prancha 03/05 (SEI 11638601), tabela de PV").
+   - O que o processo não traz fica FORA do JSON (não ponha zero nem estimativa) e vai em "nao_encontrado" com uma frase ("cotas de terreno dos PVs", "capacidade das bocas de lobo").
+   - Só inclua as seções que o processo tem. Um processo só de ligação predial de águas pluviais tem só "ligacao_predial": true e "lancamentos".
+   - "parametros" são os que o PROJETO declarou (T, C, tc inicial, equação, constantes da IDF), não os da norma.
+   - "c" e "area_ha" de cada trecho: a área de contribuição PRÓPRIA do trecho (não a acumulada). Se o projeto só traz a área acumulada, ponha-a em "area_acum_ha" e explique em "nao_encontrado".
+   - "pavimento": uma linha por via ou seção tipo dimensionada. "classe" exatamente como um destes: "expressa", "arterial pesado", "arterial" (meio pesado), "coletora", "local com passagem", "local sem passagem"; se o projeto usa outro nome, ponha o nome dele em "classe_projeto" e deixe "classe" de fora. "classe_comprovada": true só se o processo traz o documento da Secretaria de Planejamento que classifica a via. CBR do subleito é o de projeto (o adotado no dimensionamento); se o projeto substitui o subleito, "cbr_substituicao" e "espessura_substituicao_cm". Cada camada com "camada" (revestimento, base, sub-base, reforço), "material" como está no projeto (CBUQ, TSD, BGS, cascalho, solo-cimento…) e "espessura_cm"; solo-cimento leva "resistencia_kgf_cm2" se constar; "K" só se o projeto o declarar. Se o processo trouxer a extensão e a largura pavimentada da rua, grave "extensao_m" e "largura_m" e as quantidades declaradas por rua ("volume_sub_base_m3", "volume_base_m3", "volume_reforco_m3", "area_revestimento_m2") da planilha de quantitativos ou do memorial.
+   - "terraplenagem": uma entrada em "vias" por rua, com as estacas da nota de serviço ("dist_m" é a distância acumulada desde o início da rua). "espessura_pavimento_cm" é a espessura total do pavimento da rua (para achar a cota do subleito). "justificativa": o texto do projeto que justifica corte ou aterro acima de 50 cm ou mostra as cotas de soleira. Volumes de corte e aterro declarados por rua e, se houver, o total de todas as ruas. "rampas_pct": as porcentagens de rampa escritas no perfil longitudinal, na ordem, com sinal (só as que o projeto informa). "cruzamentos": os cruzamentos da nota de serviço ou do perfil (estaca e nome da via) e "captacao": true quando o projeto de drenagem (ou a planta) mostra boca de lobo ou outra captação nesse cruzamento, false quando mostra que não há; sem como saber, deixe a chave de fora. Nota de serviço longa: pegue todas as estacas que estiverem no texto ou na planilha; se só houver imagem, as que der para ler, e diga em "nao_encontrado" o que faltou.
+   - Lançamento ("lancamentos") só para LIGAÇÃO PREDIAL: águas pluviais de um lote ou edificação ligadas à rede do Município (sarjeta, boca de lobo, PV, caixa de passagem ou galeria). Nesse caso grave também "ligacao_predial": true e use a tipologia do Apêndice 9 (normas/internas/apendice_9_tipologias_lancamento.txt): "sarjeta", "boca_de_lobo", "galeria_com_bl", "pv_caixa" ou "galeria_existente". Em loteamento, condomínio, rede de galerias, reservatório ou obra viária, não grave "lancamentos" nem "ligacao_predial": o Apêndice 9 não se aplica. Ele é regra interna: aqui só classifica a ligação para avisar o analista.
+4. Não mexa no `analise.json` e não escreva pendências: o robô junta a conferência à análise.
+
+Formato (todas as chaves são opcionais, menos "processo"):
+```json
+{
+  "processo": "26.18.000001234-5",
+  "fontes": ["Memorial descritivo (SEI 11638599)", "Prancha 03/05 (SEI 11638601)"],
+  "nao_encontrado": ["cotas de terreno dos PVs 7 a 9"],
+  "ligacao_predial": false,
+  "parametros": {"T": 5, "C": 0.5, "tc_inicial": 10, "macrozona_construida": false, "equacao": 1,
+                 "idf": {"b": 0.974711, "c": 24.8, "B1": 56.7928, "B2": 64.3044}},
+  "rede": [{"pv_mont": "PV1", "pv_jus": "PV2", "extensao": 48.5, "cota_terreno_mont": 801.2, "cota_terreno_jus": 800.4,
+            "cota_fundo_mont": 799.6, "cota_fundo_jus": 799.0, "material": "concreto | PVC | PEAD | celular",
+            "dn": 400, "linhas": 1, "area_ha": 0.82, "c": 0.5, "n": 0.013, "declividade": "1,24%",
+            "q_proj_ls": 210.4, "v_proj": 2.1, "hd_proj": 0.71, "tc_proj": 10.4, "fonte": "..."}],
+  "sarjetas": [{"pv_mont": "PV1", "pv_jus": "PV2", "lado": "D", "via": "RUA | AVENIDA", "area_ha": 0.35,
+                "declividade_pct": 2.0, "tc": 10, "lamina": 0.13, "decl_transv_pct": 3, "n_bl": 2, "cap_bl_ls": 60,
+                "q_proj_ls": 48.0, "fonte": "..."}],
+  "reservatorio": {"area_ha": 3.2, "c_pos": 0.7, "tc_min": 12, "kc": 1.15, "perimetro_m": 780, "T": 20,
+                   "cd_orificio": 0.61, "d_orificio": 0.3, "profundidade_util": 1.8, "qs_proj": 0.15,
+                   "volume_proj": 950, "largura_fundo": 12, "talude_z": 1.5, "comprimento_proj": 40,
+                   "vertedouro_largura": 2.0, "vertedouro_carga": 0.3, "vertedouro_cd": 1.71,
+                   "q_vertedouro_proj": 0.56, "fonte": "..."},
+  "hut": {"area_km2": 2.5, "talvegue_km": 2.1, "desnivel_m": 35, "CN": 86, "metodo": "HUT | SCS curvilíneo | Racional",
+          "estrutura": "bueiro | ponte", "macrozona_construida": false, "T": 10, "tc_min": 38, "duracao_min": 120,
+          "q_proj": 32.5, "fonte": "..."},
+  "lancamentos": [{"tipologia": "boca_de_lobo", "dn_mm": 300, "q_ls": 85, "v_ms": 2.4, "declividade": 0.01,
+                   "extensao": 12, "cota_tampa": 801.0, "cota_fundo": 799.9, "descricao": "Qd. 12 Lt. 4, Rua X",
+                   "fonte": "..."}],
+  "pavimento": [{"via": "Rua 1", "classe": "local com passagem", "classe_comprovada": false, "N": "1,0 x 10^5",
+                 "cbr_subleito": 6, "cbr_substituicao": 10, "espessura_substituicao_cm": 30, "cbr_reforco": 12,
+                 "cbr_sub_base": 30, "cbr_base": 60, "H_declarado_cm": 38, "inclinacao_transversal_pct": 3,
+                 "camadas": [{"camada": "revestimento", "material": "TSD", "espessura_cm": 2.5},
+                             {"camada": "base", "material": "BGS", "espessura_cm": 15},
+                             {"camada": "sub-base", "material": "cascalho", "espessura_cm": 20}],
+                 "extensao_m": 320, "largura_m": 7, "volume_sub_base_m3": 448, "volume_base_m3": 336,
+                 "area_revestimento_m2": 2240, "fonte": "..."}],
+  "terraplenagem": {"vias": [{"via": "Rua 1", "espessura_pavimento_cm": 37.5, "justificativa": "",
+                              "estacas": [{"estaca": "0", "dist_m": 0, "cota_terreno": 801.25, "cota_greide": 801.40,
+                                           "area_corte_m2": 0, "area_aterro_m2": 1.8}],
+                              "curvas_verticais": [{"pi": "PIV 2", "L_m": 40, "i1_pct": 2.1, "i2_pct": -1.5}],
+                              "rampas_pct": [2.1, -1.5], "cruzamentos": [{"estaca": "12", "via": "Rua 5", "captacao": true}],
+                              "volume_corte_m3": 120.4, "volume_aterro_m3": 310.2, "fonte": "..."}],
+                    "total_corte_m3": 120.4, "total_aterro_m3": 310.2}
+}
+```
+Unidades: extensões, larguras e cotas em m; espessuras de pavimento em cm; CBR e declividades em %; áreas de seção em m²; DN em mm; áreas em ha (no HUT, km²); vazões da rede, sarjeta e lançamento em L/s; do reservatório e do HUT em m³/s; tempos em min; volumes em m³.
+
+No fim, uma linha: quantos trechos, sarjetas e lançamentos foram extraídos, se há reservatório e HUT, quantas vias de pavimento e de terraplenagem (e estacas), e quantos itens ficaram em "nao_encontrado". Não rode a conferência nem outros comandos.
