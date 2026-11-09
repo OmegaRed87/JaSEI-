@@ -11,6 +11,11 @@
 !/.manifesto_instalacao
 !/normas/
 !/modelos/
+!/README.md
+!/docs/
+!/.claude/
+/.claude/worktrees/
+/.claude/settings.local.json
 /modelos/exemplos/
 /modelos/*/exemplos/
 /modelos/*/orcamento/
