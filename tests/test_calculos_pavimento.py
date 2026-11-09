@@ -63,11 +63,11 @@ class TestPavimento(unittest.TestCase):
         self.assertTrue(tem(ver, "15 cm", "base"))
 
     def test_revestimento_minimo_tabela7(self):
-        _, ver, _ = rodar("pavimento", [via(classe="arterial", N=3e6,
-                                             camadas=[{"camada": "revestimento", "material": "CBUQ", "espessura_cm": 4},
-                                                      {"camada": "base", "material": "BGS", "espessura_cm": 20},
-                                                      {"camada": "sub-base", "material": "cascalho", "espessura_cm": 20}])])
-        self.assertTrue(tem(ver, "Tabela 7", "5,0"))
+        _, _, al = rodar("pavimento", [via(classe="arterial", N=3e6,
+                                            camadas=[{"camada": "revestimento", "material": "CBUQ", "espessura_cm": 4},
+                                                     {"camada": "base", "material": "BGS", "espessura_cm": 20},
+                                                     {"camada": "sub-base", "material": "cascalho", "espessura_cm": 20}])])
+        self.assertTrue(tem(al, "Tabela 7", "5,0", "recomendado"))      # a Tabela 7 do DNER é recomendação
 
     def test_inequacao_falha_com_base_fina(self):
         # N 1e6, subleito CBR 8 → Hm ≈ 44 cm; 5·2 + 15 + 15 = 40 < 44·0,95
@@ -111,7 +111,8 @@ class TestPavimento(unittest.TestCase):
 
     def test_volumes_das_camadas_por_rua(self):
         # 100 m × 7 m × 0,20 m = 140 m³ de base
-        _, ver, _ = rodar("pavimento", [via(extensao_m=100, largura_m=7, volume_base_m3=200, volume_sub_base_m3=105,
+        _, ver, _ = rodar("pavimento", [via(extensao_m=100, largura_m=7, largura_base_m=7, volume_base_m3=200,
+                                            volume_sub_base_m3=105,
                                             area_revestimento_m2=700)])
         self.assertTrue(tem(ver, "3.2", "base", "140"))
         self.assertFalse(tem(ver, "sub-base"))
@@ -179,7 +180,7 @@ class TestTerraplenagem(unittest.TestCase):
 
     def test_volumes_por_rua_e_total(self):
         e = estacas([800, 800])
-        _, ver, _ = rodar("terraplenagem", {"vias": [{"via": "Rua A", "estacas": e},
+        _, ver, _ = rodar("terraplenagem", {"vias": [{"via": "Rua A", "estacas": estacas([800, 800], corte=[1, 1])},
                                                       {"via": "Rua B", "estacas": e, "volume_corte_m3": 0,
                                                        "volume_aterro_m3": 0}]})
         self.assertTrue(tem(ver, "3.2", "Rua A"))

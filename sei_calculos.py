@@ -183,8 +183,11 @@ class Conferencia:
         return s
 
 
-def item(sec, ref, status, texto, base="", tipo="norma"):
-    """status: OK, VERIFICAR (erro ou desconformidade), ALERTA (atenção do analista), INTERNO (Apêndice 9)."""
+def item(sec, ref, status, texto, base="", tipo="norma", fonte=""):
+    """status: OK, VERIFICAR (erro ou desconformidade), ALERTA (atenção do analista), INTERNO (Apêndice 9).
+    fonte: documento de onde veio o dado; vai no fim do texto dos apontamentos que pedem providência."""
+    if fonte and status in ("VERIFICAR", "ALERTA"):
+        texto = f"{texto} Documento: {fonte}."
     sec["itens"].append({"ref": ref, "status": status, "texto": texto, "base": base, "tipo": tipo})
 
 
@@ -851,10 +854,33 @@ def num_n(v):
     return num(t)
 
 
+# Ábaco do DNER 667 (Fig. 2): espessura (cm) de cada reta de CBR em N = 10³ e N = 10⁹. As retas são retas em log N.
+# Lidas na página-imagem normas/biblioteca/dner_667_metodo_pavimentos_flexiveis_paginas/pag_17.jpg (figura
+# endireitada, ajuste das 11 retas por pixel; erro de leitura ~0,5 cm) e conferidas com os Exemplos 1 a 3 do item 9
+# (N = 10³: H20 = 18, H3 = 43; N = 10⁶: H20 = 25, H12 = 34; N = 7×10⁶: H12 = 38). Substitui a regressão
+# 77,67·N^0,0482·CBR^−0,598, que superestimava H em N baixo (N = 10³, CBR 3: 56 contra 43 do ábaco).
+ABACO_DNER = {20: (17.75, 32.25), 15: (19.5, 40.5), 12: (21.5, 47.0), 10: (23.5, 54.0), 8: (26.5, 62.25),
+              7: (28.75, 66.5), 6: (31.0, 72.75), 5: (34.25, 81.75), 4: (39.0, 91.0), 3: (43.25, 106.5),
+              2: (56.5, 136.5)}
+
+
 def h_dner(N, cbr):
-    """Espessura total (cm, em material granular) pelo ábaco do DNER 667 (Fig. 2). shortcut: ajuste de regressão
-    do ábaco (erro de poucos %), por isso a comparação com o projeto tem margem e a diferença vira ALERTA."""
-    return 77.67 * N ** 0.0482 * cbr ** -0.598
+    """Espessura total (cm, em material granular) pelo ábaco do DNER 667 (Fig. 2): interpolação em log N na reta
+    de cada CBR e em log CBR entre retas vizinhas. CBR acima de 20 usa a reta 20 (o próprio método manda proteger
+    a sub-base como se o CBR fosse 20); abaixo de 2, a reta 2."""
+    t = (math.log10(N) - 3) / 6
+
+    def reta(c):
+        a, b = ABACO_DNER[c]
+        return a + (b - a) * t
+    cbr = min(max(cbr, 2), 20)
+    cs = sorted(ABACO_DNER)
+    if cbr in ABACO_DNER:
+        return reta(cbr)
+    lo = max(c for c in cs if c < cbr)
+    hi = min(c for c in cs if c > cbr)
+    f = math.log(cbr / lo) / math.log(hi / lo)
+    return reta(lo) + (reta(hi) - reta(lo)) * f
 
 
 def _sem_acento(s):
@@ -898,53 +924,67 @@ def conferir_pavimento(conf, ent):
     sec = conf.secao("pavimento", "Pavimentação (DNER 667 e Diretrizes de Pavimentação 2010)")
     for v in ent["pavimento"]:
         nome = v.get("via") or "via"
+        fo = v.get("fonte", "")
         classe = _sem_acento(v.get("classe")).strip()
         N = num_n(v.get("N"))
         linha = {"Via": nome, "Classe": v.get("classe"), "N": N}
         if not any(_tipo_camada(c) and num(c.get("espessura_cm")) is not None for c in v.get("camadas") or []):
-            item(sec, f"{nome}: estrutura", "ALERTA", "Camadas do pavimento (material e espessura) não informadas no "
-                 "processo: estrutura não verificada", f"{PAV}, item 2.4.4, II, a a c")
+            item(sec, f"{nome}: estrutura", "ALERTA", "Camadas do pavimento (material e espessura) não encontradas nos "
+                 "documentos analisados: estrutura não verificada.", f"{PAV}, item 2.4.4, inciso II, alíneas a a c",
+                 fonte=fo)
         if num(v.get("cbr_subleito")) is None:
-            item(sec, f"{nome}: subleito", "ALERTA", "CBR de projeto do subleito não informado: suporte e espessura total "
-                 "(Hm) não verificados", f"{PAV}, item 2.3, III")
+            item(sec, f"{nome}: subleito", "ALERTA", "CBR (índice de suporte) de projeto do subleito não encontrado nos "
+                 "documentos analisados: suporte e espessura total do pavimento não verificados.",
+                 f"{PAV}, item 2.3, inciso III", fonte=fo)
         # tráfego mínimo por classe
         if classe in N_MIN and N:
             nmin, it = N_MIN[classe]
             linha["N mínimo"] = nmin
             if N < nmin:
-                item(sec, f"{nome}: item {it}", "VERIFICAR",
-                     f"N = {_pot(N)} abaixo do mínimo de {_pot(nmin)} para via {v.get('classe')} (período de 10 anos)", f"{PAV}, item {it}")
+                item(sec, f"{nome}: item {it}", "VERIFICAR", f"Tráfego de projeto N = {_pot(N)} (número de passagens do "
+                     f"eixo padrão em 10 anos), abaixo do mínimo de {_pot(nmin)} para via {v.get('classe')}.",
+                     f"{PAV}, item {it}", fonte=fo)
             else:
-                item(sec, f"{nome}: item {it}", "OK", f"N = {_pot(N)} ≥ {_pot(nmin)} ({v.get('classe')})")
+                item(sec, f"{nome}: item {it}", "OK", f"N = {_pot(N)} ≥ {_pot(nmin)} ({v.get('classe')}).")
+            if classe == "arterial" and N < 5e6:
+                item(sec, f"{nome}: item 2.2.4", "ALERTA", f"Via arterial dimensionada com N = {_pot(N)}: o mínimo de "
+                     "1,0×10⁶ (tráfego meio pesado) só vale para loteamento de pequeno porte. Avenida com canteiro "
+                     "central ou via de ligação entre bairros pede 5,0×10⁶ (tráfego pesado); confirme o porte.",
+                     f"{PAV}, item 2.2.4", fonte=fo)
         else:
-            item(sec, f"{nome}: item 2.2", "ALERTA", "Classe da via ou N não informados: não deu para conferir o tráfego mínimo",
-                 f"{PAV}, itens 2.2.3 a 2.2.8")
+            item(sec, f"{nome}: item 2.2", "ALERTA", "Classe da via ou tráfego de projeto (N) não encontrados nos "
+                 "documentos analisados: tráfego mínimo não verificado.", f"{PAV}, itens 2.2.3 a 2.2.8", fonte=fo)
         if classe and not v.get("classe_comprovada"):
-            item(sec, f"{nome}: item 2.2.8", "ALERTA", "Em bairros, a classificação da via deve vir comprovada por documento "
-                 "da Secretaria Municipal de Planejamento e Urbanismo; conferir se consta", f"{PAV}, item 2.2.8")
+            item(sec, f"{nome}: item 2.2.8", "ALERTA", "Em bairros, a classificação da via deve vir comprovada por "
+                 "documento da Secretaria Municipal de Planejamento e Urbanismo; confira se consta do processo.",
+                 f"{PAV}, item 2.2.8")
         # suporte (CBR)
         cbr_sl, cbr_sub = num(v.get("cbr_subleito")), num(v.get("cbr_substituicao"))
         cbr_proj = cbr_sl
         if cbr_sl is not None and cbr_sl >= 8:
-            item(sec, f"{nome}: item 2.3 III", "OK", f"CBR do subleito {fmt(cbr_sl, 1)}% (≥ 8%)")
+            item(sec, f"{nome}: item 2.3, inciso III", "OK", f"CBR do subleito {fmt(cbr_sl, 1)}% (mínimo 8%).")
         if cbr_sl is not None and cbr_sl < 8:
             if cbr_sub is not None and cbr_sub >= 8:
                 cbr_proj = cbr_sub
-                item(sec, f"{nome}: item 2.3 III", "OK", f"Subleito com CBR {fmt(cbr_sl, 1)}% substituído por material com CBR {fmt(cbr_sub, 1)}%")
+                item(sec, f"{nome}: item 2.3, inciso III", "OK", f"Subleito com CBR {fmt(cbr_sl, 1)}% substituído por "
+                     f"material com CBR {fmt(cbr_sub, 1)}%.")
             else:
-                item(sec, f"{nome}: item 2.3 III", "VERIFICAR", f"CBR do subleito {fmt(cbr_sl, 1)}% (< 8%) sem substituição por "
-                     "material com CBR ≥ 8%", f"{PAV}, item 2.3, III")
+                item(sec, f"{nome}: item 2.3, inciso III", "VERIFICAR", f"CBR (índice de suporte) do subleito de "
+                     f"{fmt(cbr_sl, 1)}%, abaixo do mínimo de 8%, sem substituição por material com CBR de 8% ou mais.",
+                     f"{PAV}, item 2.3, inciso III", fonte=fo)
             if cbr_sl < 2 and num(v.get("espessura_substituicao_cm"), 0) < 100:
-                item(sec, f"{nome}: subleito CBR < 2", "VERIFICAR", "Subleito com CBR < 2%: substituir no mínimo 1,00 m do material",
-                     f"{DNER}, item 8")
+                item(sec, f"{nome}: subleito com CBR abaixo de 2%", "VERIFICAR", f"Subleito com CBR de {fmt(cbr_sl, 1)}%: "
+                     "o método manda substituir pelo menos 1,00 m do material; o projeto substitui "
+                     f"{fmt(num(v.get('espessura_substituicao_cm'), 0) or 0, 0)} cm.", f"{DNER}, item 8", fonte=fo)
         for chave, minimo, rot in (("cbr_sub_base", 20, "sub-base"),
                                    ("cbr_base", CBR_BASE_MIN.get(classe.split()[0] if classe else "local", 40), "base")):
             x = num(v.get(chave))
             if x is not None and x < minimo:
-                item(sec, f"{nome}: item 2.3 III", "VERIFICAR", f"CBR da {rot} {fmt(x, 0)}% abaixo do mínimo de {minimo}%",
-                     f"{PAV}, item 2.3, III")
+                item(sec, f"{nome}: item 2.3, inciso III", "VERIFICAR", f"CBR da {rot} de {fmt(x, 0)}%, abaixo do "
+                     f"mínimo de {minimo}%" + (f" para via {v.get('classe')}" if rot == "base" and classe else "") + ".",
+                     f"{PAV}, item 2.3, inciso III", fonte=fo)
             elif x is not None:
-                item(sec, f"{nome}: item 2.3 III", "OK", f"CBR da {rot} {fmt(x, 0)}% (mínimo {minimo}%)")
+                item(sec, f"{nome}: item 2.3, inciso III", "OK", f"CBR da {rot} {fmt(x, 0)}% (mínimo {minimo}%).")
         # camadas
         esp, kk, falta_k = {}, {}, []
         for cam in v.get("camadas") or []:
@@ -955,23 +995,32 @@ def conferir_pavimento(conf, ent):
             if kk[t] is None:
                 falta_k.append(f"{cam.get('camada')} ({cam.get('material') or 'material não informado'})")
             if t != "R" and e < 15:
-                item(sec, f"{nome}: item 2.3 II", "VERIFICAR", f"Camada de {cam.get('camada')} com {fmt(e, 1)} cm: mínimo de 15 cm "
-                     "(exceto revestimento)", f"{PAV}, item 2.3, II")
+                item(sec, f"{nome}: item 2.3, inciso II", "VERIFICAR", f"Camada de {cam.get('camada')} com {fmt(e, 1)} cm; "
+                     "a espessura mínima de cada camada é 15 cm (exceto o revestimento).", f"{PAV}, item 2.3, inciso II",
+                     fonte=fo)
         if N and "R" in esp:
             rmin = _revest_min(N)
             linha["Revestimento (cm)"], linha["Revestimento mínimo (cm)"] = esp["R"], rmin or "tratamento superficial"
             if esp["R"] < rmin:
-                item(sec, f"{nome}: Tabela 7", "VERIFICAR", f"Revestimento de {fmt(esp['R'], 1)} cm; para N = {_pot(N)} o mínimo é "
-                     f"{fmt(rmin, 1)} cm de concreto betuminoso", f"{DNER}, item 7, Tabela 7")
+                item(sec, f"{nome}: Tabela 7", "ALERTA", f"Revestimento de {fmt(esp['R'], 1)} cm; para N = {_pot(N)} o "
+                     f"recomendado pelo método é {fmt(rmin, 1)} cm de concreto betuminoso. A tabela é recomendação: "
+                     "confira a justificativa do projeto.", f"{DNER}, item 7, Tabela 7", tipo="bibliografia", fonte=fo)
             else:
-                item(sec, f"{nome}: Tabela 7", "OK", f"Revestimento de {fmt(esp['R'], 1)} cm (mínimo para N = {_pot(N)}: "
-                     + (f"{fmt(rmin, 1)} cm)" if rmin else "tratamento superficial)"))
+                item(sec, f"{nome}: Tabela 7", "OK", f"Revestimento de {fmt(esp['R'], 1)} cm (recomendado para N = "
+                     f"{_pot(N)}: " + (f"{fmt(rmin, 1)} cm)." if rmin else "tratamento superficial)."))
         # inequações do DNER 667, item 8
         if falta_k:
-            item(sec, f"{nome}: coeficiente K", "ALERTA", "Coeficiente estrutural não identificado para " + "; ".join(falta_k) +
-                 ": informe o K ou confira as inequações à mão", f"{DNER}, item 6, Tabela 6")
+            item(sec, f"{nome}: coeficiente K", "ALERTA", "Coeficiente estrutural (K) não identificado para "
+                 + "; ".join(falta_k) + ": as inequações de espessura não foram conferidas. Informe o K ou confira no "
+                 "método.", f"{DNER}, item 6, Tabela 6", fonte=fo)
         elif N and cbr_proj and "R" in esp and "B" in esp:
-            k_r = 1.2 if N > 1e7 else 1.0
+            cbr_sb = num(v.get("cbr_sub_base"))
+            if N > 1e7:
+                k_r, rot_h20 = 1.2, "1,2 × H20 (N > 10⁷)"
+            elif cbr_sb is not None and cbr_sb >= 40 and N <= 1e6:
+                k_r, rot_h20 = 0.8, "0,8 × H20 (sub-base CBR ≥ 40, N ≤ 10⁶)"
+            else:
+                k_r, rot_h20 = 1.0, "H20"
             h20, hm = k_r * h_dner(N, 20), h_dner(N, cbr_proj)
             s1 = esp["R"] * kk["R"] + esp["B"] * kk["B"]
             s2 = s1 + esp.get("S", 0) * kk.get("S", 1)
@@ -979,54 +1028,66 @@ def conferir_pavimento(conf, ent):
             cbr_ref = num(v.get("cbr_reforco"))
             linha.update({"CBR de projeto (%)": cbr_proj, "H20 exigido (cm)": round(h20, 1), "R·KR+B·KB (cm)": round(s1, 1),
                           "Hm exigido (cm)": round(hm, 1)})
-            testes = [("H20" + (" × 1,2 (N > 10⁷)" if N > 1e7 else ""), s1, h20, "(1) R·KR + B·KB ≥ H20")]
+            testes = [(rot_h20, s1, h20, "Revestimento e base (R·KR + B·KB), inequação (1)", 20)]
             if "REF" in esp and cbr_ref:
                 hn = h_dner(N, cbr_ref)
                 linha["Hn exigido (cm)"] = round(hn, 1)
-                testes.append(("Hn", s2, hn, "(2) R·KR + B·KB + h20·KS ≥ Hn"))
-            testes.append(("Hm", s3, hm, "(3) inequação da espessura total ≥ Hm"))
-            for rot, tem_, exig, ineq in testes:
-                txt = f"{ineq}: {fmt(tem_, 1)} cm contra {fmt(exig, 1)} cm exigidos (CBR {fmt(cbr_proj if rot == 'Hm' else 20 if rot.startswith('H20') else cbr_ref, 0)}%)"
+                testes.append(("Hn", s2, hn, "Revestimento, base e sub-base (R·KR + B·KB + h20·KS), inequação (2)",
+                               cbr_ref))
+            testes.append(("Hm", s3, hm, "Espessura total do pavimento, inequação (3)", cbr_proj))
+            for rot, tem_, exig, ineq, cbr_ in testes:
+                txt = (f"{ineq}: {fmt(tem_, 1)} cm equivalentes em material granular contra {fmt(exig, 1)} cm exigidos "
+                       f"({rot}, para CBR {fmt(cbr_, 0)}% e N = {_pot(N)}, pelo ábaco)")
                 if tem_ < 0.95 * exig:
-                    item(sec, f"{nome}: {rot}", "VERIFICAR", txt + "; a espessura não atende", f"{DNER}, item 8")
+                    item(sec, f"{nome}: {rot}", "VERIFICAR", txt + ": a espessura não atende.", f"{DNER}, item 8",
+                         fonte=fo)
                 elif tem_ < exig:
-                    item(sec, f"{nome}: {rot}", "ALERTA", txt + "; no limite: conferir no ábaco", f"{DNER}, item 8, Fig. 2",
-                         tipo="bibliografia")
+                    item(sec, f"{nome}: {rot}", "ALERTA", txt + ": no limite (até 5% abaixo); confira no ábaco.",
+                         f"{DNER}, item 8, Fig. 2", tipo="bibliografia", fonte=fo)
                 else:
-                    item(sec, f"{nome}: {rot}", "OK", txt)
+                    item(sec, f"{nome}: {rot}", "OK", txt + ".")
             hd = num(v.get("H_declarado_cm"))
             if hd and diverge(hd, hm, 0.10):
-                item(sec, f"{nome}: H total", "ALERTA", f"H declarado {fmt(hd, 1)} cm; pelo ábaco, {fmt(hm, 1)} cm (aproximação "
-                     "do ábaco: conferir no gráfico)", f"{DNER}, item 8, Fig. 2", tipo="bibliografia")
+                item(sec, f"{nome}: espessura total", "ALERTA", f"Espessura total declarada de {fmt(hd, 1)} cm; pelo ábaco, "
+                     f"com CBR {fmt(cbr_proj, 0)}% e N = {_pot(N)}, {fmt(hm, 1)} cm. Confira no gráfico.",
+                     f"{DNER}, item 8, Fig. 2", tipo="bibliografia", fonte=fo)
         # seção transversal
         it_ = num(v.get("inclinacao_transversal_pct"))
         if it_ is not None:
             linha["Inclinação transversal (%)"] = it_
             if it_ < 2:
-                item(sec, f"{nome}: item 2.4.4", "VERIFICAR", f"Inclinação transversal de {fmt(it_, 1)}%: mínimo de 2% (recomendado 3%)",
-                     f"{PAV}, item 2.4.4, I")
+                item(sec, f"{nome}: item 2.4.4", "VERIFICAR", f"Inclinação transversal de {fmt(it_, 1)}%; o mínimo é 2% "
+                     "(recomendado 3%).", f"{PAV}, item 2.4.4, inciso I", fonte=fo)
             else:
-                item(sec, f"{nome}: item 2.4.4", "OK", f"Inclinação transversal de {fmt(it_, 1)}%")
+                item(sec, f"{nome}: item 2.4.4", "OK", f"Inclinação transversal de {fmt(it_, 1)}%.")
         # quantitativos das camadas por rua: extensão × largura × espessura
-        ext, larg = num(v.get("extensao_m")), num(v.get("largura_m"))
+        ext, larg, larg_b = num(v.get("extensao_m")), num(v.get("largura_m")), num(v.get("largura_base_m"))
         if ext and larg:
             for t, chave, rot in (("REF", "volume_reforco_m3", "reforço"), ("S", "volume_sub_base_m3", "sub-base"),
                                   ("B", "volume_base_m3", "base"), ("R", "area_revestimento_m2", "revestimento")):
                 if t not in esp:
                     continue
-                calc = ext * larg * (1 if t == "R" else esp[t] / 100)
+                lg = larg if t == "R" or not larg_b else larg_b
+                calc = ext * lg * (1 if t == "R" else esp[t] / 100)
                 un = "m²" if t == "R" else "m³"
                 decl = num(v.get(chave))
-                conta = f"{fmt(ext, 1)} m × {fmt(larg, 2)} m" + ("" if t == "R" else f" × {fmt(esp[t] / 100, 3)} m") + \
+                conta = f"{fmt(ext, 1)} m × {fmt(lg, 2)} m" + ("" if t == "R" else f" × {fmt(esp[t] / 100, 3)} m") + \
                     f" = {fmt(calc, 1)} {un}"
                 linha[f"{rot.capitalize()} declarado ({un})"], linha[f"{rot.capitalize()} calculado ({un})"] = decl, round(calc, 2)
                 if decl is None:
-                    item(sec, f"{nome}: item 3.2", "VERIFICAR", f"Quantidade de {rot} da rua não informada ({conta})",
-                         f"{PAV}, item 3.2")
+                    item(sec, f"{nome}: item 3.2", "VERIFICAR", f"Quantidade de {rot} da rua não encontrada nos documentos "
+                         f"analisados (extensão × largura{'' if t == 'R' else ' × espessura'}: {conta}).",
+                         f"{PAV}, item 3.2", fonte=fo)
                 elif diverge(decl, calc):
-                    item(sec, f"{nome}: item 3.2", "VERIFICAR", f"Quantidade de {rot} declarada {fmt(decl, 1)} {un}; "
-                         f"extensão × largura{'' if t == 'R' else ' × espessura'}: {conta}", f"{PAV}, itens 3.1 e 3.2")
-        linha["Fonte"] = v.get("fonte", "")
+                    txt = (f"Quantidade de {rot} declarada de {fmt(decl, 1)} {un}; extensão × largura"
+                           f"{'' if t == 'R' else ' × espessura'}: {conta}.")
+                    if t != "R" and not larg_b and decl > calc:
+                        item(sec, f"{nome}: item 3.2", "ALERTA", txt + " A camada costuma passar sob a sarjeta e o "
+                             "meio-fio, mais larga que a pista: confira a largura usada no projeto.",
+                             f"{PAV}, itens 3.1 e 3.2", fonte=fo)
+                    else:
+                        item(sec, f"{nome}: item 3.2", "VERIFICAR", txt, f"{PAV}, itens 3.1 e 3.2", fonte=fo)
+        linha["Fonte"] = fo
         sec["tabela"].append(linha)
 
 
@@ -1036,22 +1097,28 @@ def volume_semidistancia(dist, areas):
     return sum((areas[i] + areas[i + 1]) / 2 * (dist[i + 1] - dist[i]) for i in range(len(dist) - 1))
 
 
+DIST_MIN_RAMPA = 5.0      # m: estacas mais próximas que isso (pontos de curva, PCV/PTV) dão rampa espúria
+
+
 def conferir_terraplenagem(conf, ent):
     sec = conf.secao("terraplenagem", "Terraplenagem (greide e volumes – Diretrizes de Pavimentação 2010)")
     t = ent["terraplenagem"]
     vias = t.get("vias") or []
     for v in vias:
         nome = v.get("via") or "via"
+        fo = v.get("fonte", "")
         est = [e for e in v.get("estacas") or [] if num(e.get("dist_m")) is not None]
         dist = [num(e["dist_m"]) for e in est]
         linha = {"Via": nome, "Estacas": len(est)}
         if len(est) < 2:
-            item(sec, f"{nome}: item 2.4.5 I", "ALERTA", "Nota de serviço (estacas com cotas de terreno e de greide) não lida no "
-                 "processo: rampas, cortes, aterros e volumes não verificados", f"{PAV}, item 2.4.5, I")
+            item(sec, f"{nome}: item 2.4.5, inciso I", "ALERTA", "Nota de serviço (estacas com cotas de terreno e de "
+                 "greide) não encontrada nos documentos analisados: rampas, cortes, aterros e volumes não verificados.",
+                 f"{PAV}, item 2.4.5, inciso I", fonte=fo)
         sem_cota = [str(e.get("estaca")) for e in est if num(e.get("cota_greide")) is None or num(e.get("cota_terreno")) is None]
         if sem_cota:
-            item(sec, f"{nome}: item 2.4.3 III g", "ALERTA", f"Estacas sem cota de terreno ou de greide: {', '.join(sem_cota[:8])}"
-                 + ("…" if len(sem_cota) > 8 else "") + "; não verificadas", f"{PAV}, item 2.4.3, III, g")
+            item(sec, f"{nome}: item 2.4.3, inciso III", "ALERTA", "Estacas sem cota de terreno ou de greide: "
+                 f"{', '.join(sem_cota[:8])}" + ("…" if len(sem_cota) > 8 else "") + "; não verificadas.",
+                 f"{PAV}, item 2.4.3, inciso III, alínea g", fonte=fo)
         # coerência com a seção tipo do pavimento da mesma rua
         e_ns = num(v.get("espessura_pavimento_cm"))
         for pv in ent.get("pavimento") or []:
@@ -1059,70 +1126,75 @@ def conferir_terraplenagem(conf, ent):
                 continue
             soma = sum(num(c.get("espessura_cm"), 0) or 0 for c in pv.get("camadas") or [] if _tipo_camada(c))
             if e_ns is not None and soma and abs(soma - e_ns) > 0.5:
-                item(sec, f"{nome}: coerência", "VERIFICAR", f"Espessura do pavimento usada na terraplenagem ({fmt(e_ns, 1)} cm) "
-                     f"diferente da seção tipo do pavimento ({fmt(soma, 1)} cm): a cota do subleito não confere",
-                     "coerência interna do projeto (seção tipo × nota de serviço)", "bibliografia")
+                item(sec, f"{nome}: coerência", "VERIFICAR", f"Espessura do pavimento usada na terraplenagem "
+                     f"({fmt(e_ns, 1)} cm) diferente da seção tipo do pavimento ({fmt(soma, 1)} cm): a cota do subleito "
+                     "não confere.", "coerência interna do projeto (seção tipo × nota de serviço)", "bibliografia",
+                     fonte=fo)
         # rampas informadas (perfil) e rampa máxima
         decl = [num(r) for r in v.get("rampas_pct") or []]
         for cv in v.get("curvas_verticais") or []:
             decl += [num(cv.get("i1_pct")), num(cv.get("i2_pct"))]
         decl = [r for r in decl if r is not None]
         if not decl:
-            item(sec, f"{nome}: item 2.4.3 I", "ALERTA", "As porcentagens das rampas não estão informadas no perfil (todas as "
-                 "rampas devem ser informadas)", f"{PAV}, item 2.4.3, I")
+            item(sec, f"{nome}: item 2.4.3, inciso I", "ALERTA", "As porcentagens das rampas não estão informadas no "
+                 "perfil longitudinal (todas as rampas devem ser informadas).", f"{PAV}, item 2.4.3, inciso I", fonte=fo)
         elif round(max(abs(r) for r in decl), 2) > 9.0:      # 9,00% exato não é desconformidade
-            item(sec, f"{nome}: item 2.4.3 I", "VERIFICAR", f"Rampa declarada de {fmt(max(abs(r) for r in decl), 2)}% no perfil: "
-                 "máximo de 9%", f"{PAV}, item 2.4.3, I")
-        # rampas
+            item(sec, f"{nome}: item 2.4.3, inciso I", "VERIFICAR", f"Rampa de {fmt(max(abs(r) for r in decl), 2)}% "
+                 "informada no perfil longitudinal; a rampa máxima é 9%.", f"{PAV}, item 2.4.3, inciso I", fonte=fo)
+        # rampas pelas cotas de greide da nota de serviço
         piores = []
         for a, b in zip(est, est[1:]):
             ga, gb, d = num(a.get("cota_greide")), num(b.get("cota_greide")), num(b["dist_m"]) - num(a["dist_m"])
-            if ga is not None and gb is not None and d > 0:
-                piores.append((abs(gb - ga) / d * 100, f"{a.get('estaca')}–{b.get('estaca')}"))
+            if ga is not None and gb is not None and d >= DIST_MIN_RAMPA:
+                piores.append((abs(gb - ga) / d * 100, f"{a.get('estaca')} e {b.get('estaca')}", ga, gb, d))
         if piores:
-            r, onde = max(piores)
+            r, onde, ga, gb, d = max(piores)
             linha["Rampa máxima (%)"] = round(r, 2)
             if round(r, 2) > 9.0:
-                item(sec, f"{nome}: item 2.4.3 I", "VERIFICAR", f"Rampa de {fmt(r, 2)}% entre as estacas {onde}: máximo de 9%",
-                     f"{PAV}, item 2.4.3, I")
+                item(sec, f"{nome}: item 2.4.3, inciso I", "VERIFICAR", f"Rampa de {fmt(r, 2)}% entre as estacas {onde} "
+                     f"(greide {fmt(ga, 2)} e {fmt(gb, 2)} em {fmt(d, 1)} m, pela nota de serviço); a rampa máxima é 9%.",
+                     f"{PAV}, item 2.4.3, inciso I", fonte=fo)
             else:
-                item(sec, f"{nome}: item 2.4.3 I", "OK", f"Rampa máxima de {fmt(r, 2)}% (≤ 9%)")
+                item(sec, f"{nome}: item 2.4.3, inciso I", "OK", f"Rampa máxima de {fmt(r, 2)}% (até 9%).")
         # cortes e aterros no subleito acima de 50 cm
         desc = e_ns / 100 if e_ns is not None else None
         if desc is None and est:
-            item(sec, f"{nome}: item 2.4.3 I", "ALERTA", "Sem espessura do pavimento: corte/aterro no subleito não verificado",
-                 f"{PAV}, item 2.4.3, I")
+            item(sec, f"{nome}: item 2.4.3, inciso I", "ALERTA", "A terraplenagem não informa a espessura do pavimento: "
+                 "corte e aterro no subleito não verificados.", f"{PAV}, item 2.4.3, inciso I", fonte=fo)
         fora = []
         for e in est if desc is not None else []:
             g, tr = num(e.get("cota_greide")), num(e.get("cota_terreno"))
             if g is not None and tr is not None and abs(g - desc - tr) > 0.50 + 1e-6:
-                fora.append(f"{e.get('estaca')} ({'+' if g - desc > tr else '−'}{fmt(abs(g - desc - tr), 2)} m)")
+                sub = g - desc
+                fora.append(f"Estaca {e.get('estaca')}: {'aterro' if sub > tr else 'corte'} de {fmt(abs(sub - tr), 2)} m "
+                            f"no subleito (terreno {fmt(tr, 2)}; subleito {fmt(sub, 2)} = greide {fmt(g, 2)} − "
+                            f"pavimento {fmt(desc, 2)})")
         if fora:
-            txt = (f"Corte ou aterro no subleito acima de 50 cm em {len(fora)} {'estaca' if len(fora) == 1 else 'estacas'}: " + ", ".join(fora[:8]) +
-                   ("…" if len(fora) > 8 else ""))
+            txt = (f"Corte ou aterro no subleito acima de 50 cm em {len(fora)} {'estaca' if len(fora) == 1 else 'estacas'}. "
+                   + "; ".join(fora[:8]) + ("…" if len(fora) > 8 else "") + ".")
             if v.get("justificativa"):
-                item(sec, f"{nome}: item 2.4.3 I", "ALERTA", txt + f". Justificativa do projeto: {v['justificativa']}; conferir as "
-                     "cotas de soleira", f"{PAV}, item 2.4.3, I")
+                item(sec, f"{nome}: item 2.4.3, inciso I", "ALERTA", txt + f" Justificativa do projeto: {v['justificativa']}; "
+                     "confira as cotas de soleira.", f"{PAV}, item 2.4.3, inciso I", fonte=fo)
             else:
-                item(sec, f"{nome}: item 2.4.3 I", "VERIFICAR", txt + "; sem justificativa nem cotas de soleira",
-                     f"{PAV}, item 2.4.3, I")
+                item(sec, f"{nome}: item 2.4.3, inciso I", "VERIFICAR", txt + " O projeto não traz justificativa nem as "
+                     "cotas de soleira.", f"{PAV}, item 2.4.3, inciso I", fonte=fo)
         # curvas verticais
         for cv in v.get("curvas_verticais") or []:
             L, i1, i2 = num(cv.get("L_m")), num(cv.get("i1_pct")), num(cv.get("i2_pct"))
             if L is None or i1 is None or i2 is None or i1 == i2:
                 continue
             K = L / abs(i1 - i2)
-            ref = f"{nome}: item 2.4.3 II ({cv.get('pi') or 'curva'})"
+            ref = f"{nome}: item 2.4.3, inciso II ({cv.get('pi') or 'curva'})"
             if K < 8:
-                item(sec, ref, "VERIFICAR", f"Curva vertical com K = L/A = {fmt(L, 1)}/{fmt(abs(i1 - i2), 2)} = {fmt(K, 1)}: mínimo de 8",
-                     f"{PAV}, item 2.4.3, II")
+                item(sec, ref, "VERIFICAR", f"Curva vertical com parâmetro K = L/A = {fmt(L, 1)}/{fmt(abs(i1 - i2), 2)} = "
+                     f"{fmt(K, 1)}; o mínimo é 8.", f"{PAV}, item 2.4.3, inciso II", fonte=fo)
             else:
-                item(sec, ref, "OK", f"K = {fmt(K, 1)} (≥ 8)")
+                item(sec, ref, "OK", f"K = {fmt(K, 1)} (mínimo 8).")
         # pontos baixos nos cruzamentos (2.4.3 I) — os cruzamentos vêm da nota de serviço (2.4.5 I)
         cruz = v.get("cruzamentos")
         if est and not cruz:
-            item(sec, f"{nome}: item 2.4.5 I", "ALERTA", "A nota de serviço não informa os cruzamentos (nome da via e estaca): "
-                 "pontos baixos em cruzamento não verificados", f"{PAV}, item 2.4.5, I")
+            item(sec, f"{nome}: item 2.4.5, inciso I", "ALERTA", "A nota de serviço não informa os cruzamentos (nome da "
+                 "via e estaca): pontos baixos em cruzamento não verificados.", f"{PAV}, item 2.4.5, inciso I", fonte=fo)
         g = [num(e.get("cota_greide")) for e in est]
         for c in cruz or []:
             k = next((i for i, e in enumerate(est) if str(e.get("estaca")).strip() == str(c.get("estaca")).strip()), None)
@@ -1132,33 +1204,38 @@ def conferir_terraplenagem(conf, ent):
             if viz and all(g[k] < x for x in viz):
                 onde = f"Ponto baixo no cruzamento com {c.get('via') or 'outra via'} (estaca {c.get('estaca')})"
                 if c.get("captacao"):
-                    item(sec, f"{nome}: item 2.4.3 I", "OK", onde + " com captação pluvial")
+                    item(sec, f"{nome}: item 2.4.3, inciso I", "OK", onde + " com captação pluvial.")
                 else:
-                    item(sec, f"{nome}: item 2.4.3 I", "VERIFICAR", onde + " sem captação pluvial indicada: é obrigatório "
-                         "locar uma captação", f"{PAV}, item 2.4.3, I")
+                    item(sec, f"{nome}: item 2.4.3, inciso I", "VERIFICAR", onde + " sem captação pluvial indicada; é "
+                         "obrigatório locar uma captação (boca de lobo).", f"{PAV}, item 2.4.3, inciso I", fonte=fo)
         # volumes
         for lado in ("corte", "aterro"):
             decl = num(v.get(f"volume_{lado}_m3"))
             areas = [num(e.get(f"area_{lado}_m2")) for e in est]
             calc = volume_semidistancia(dist, areas) if len(est) > 1 and None not in areas else None
             linha[f"{lado.capitalize()} declarado (m³)"], linha[f"{lado.capitalize()} semi-distância (m³)"] = decl, calc and round(calc, 2)
+            if decl is None and calc == 0:
+                continue                           # todas as seções sem área de corte (ou de aterro): nada a informar
             if decl is None:
-                item(sec, f"{nome}: item 3.2", "VERIFICAR", f"Volume de {lado} da rua não informado", f"{PAV}, item 3.2")
+                item(sec, f"{nome}: item 3.2", "VERIFICAR", f"Volume de {lado} da rua não encontrado nos documentos "
+                     "analisados" + (f" (pela semi-distância: {fmt(calc, 1)} m³)" if calc else "") + ".",
+                     f"{PAV}, item 3.2", fonte=fo)
             elif calc is not None and abs(decl - calc) > 0.5 and diverge(decl, calc):
-                item(sec, f"{nome}: item 2.4.5 II", "VERIFICAR", f"Volume de {lado} declarado {fmt(decl, 1)} m³; pela semi-distância, "
-                     f"{fmt(calc, 1)} m³", f"{PAV}, item 2.4.5, II")
-        linha["Fonte"] = v.get("fonte", "")
+                item(sec, f"{nome}: item 2.4.5, inciso II", "VERIFICAR", f"Volume de {lado} declarado de {fmt(decl, 1)} m³; "
+                     f"pelas áreas das seções da nota de serviço (método da semi-distância), {fmt(calc, 1)} m³.",
+                     f"{PAV}, item 2.4.5, inciso II", fonte=fo)
+        linha["Fonte"] = fo
         sec["tabela"].append(linha)
     if len(vias) > 1:
         for lado in ("corte", "aterro"):
             tot = num(t.get(f"total_{lado}_m3"))
             soma = [num(v.get(f"volume_{lado}_m3")) for v in vias]
             if tot is None:
-                item(sec, "Todas as ruas: item 3.2", "VERIFICAR", f"Volume total de {lado} de todas as ruas não informado",
-                     f"{PAV}, item 3.2")
+                item(sec, "Todas as ruas: item 3.2", "VERIFICAR", f"Volume total de {lado} de todas as ruas não encontrado "
+                     "nos documentos analisados.", f"{PAV}, item 3.2")
             elif None not in soma and diverge(tot, sum(soma), 0.01):
-                item(sec, "Todas as ruas: item 3.2", "VERIFICAR", f"Total de {lado} {fmt(tot, 1)} m³ não bate com a soma das ruas "
-                     f"({fmt(sum(soma), 1)} m³)", f"{PAV}, item 3.2")
+                item(sec, "Todas as ruas: item 3.2", "VERIFICAR", f"Total de {lado} declarado de {fmt(tot, 1)} m³; a soma das "
+                     f"ruas dá {fmt(sum(soma), 1)} m³.", f"{PAV}, item 3.2")
 
 
 def pendencias(conf):
@@ -1239,7 +1316,7 @@ def gravar_xlsx(conf, arq, entrada):
                   ("Espessura mínima de camada (exceto revestimento)", "15 cm", f"{PAV}, 2.3 II"),
                   ("K: CBUQ / PMQ / PMF / penetração / granular", "2,00 / 1,70 / 1,40 / 1,20 / 1,00", f"{DNER}, Tabela 6"),
                   ("Revestimento mínimo por N", "TS / 5,0 / 7,5 / 10,0 / 12,5 cm", f"{DNER}, Tabela 7"),
-                  ("H (ábaco)", "≈ 77,67·N^0,0482·CBR^−0,598 cm (aproximação; margem de 5%)", f"{DNER}, item 8, Fig. 2"),
+                  ("H (ábaco)", "retas do ábaco lidas na figura, interpoladas em log N e log CBR (margem de 5%)", f"{DNER}, item 8, Fig. 2"),
                   ("Inclinação transversal", "≥ 2% (recomendado 3%)", f"{PAV}, 2.4.4 I"),
                   ("Rampa máxima / corte-aterro no subleito / K de curva vertical", "9% / 50 cm / ≥ 8", f"{PAV}, 2.4.3"),
                   ("Volumes de terraplenagem", "método da semi-distância", f"{PAV}, 2.4.5 II"),
