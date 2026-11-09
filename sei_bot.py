@@ -174,6 +174,10 @@ CLASSES_OPUS = ("Análise/aprovação de projeto", "Vistoria / laudo técnico", 
                 "Diligência de órgão de controle", "Aditivo / reprogramação contratual")  # Sonnet extraiu 29 valores de
                                 # cálculo contra 1.696 do Opus, custando 4,5× menos. Sem classificação, vai Opus. O cartão
                                 # tem "✨ Profunda com Opus" para refazer com ele qualquer análise que não seja do Opus.
+CLASSES_PROFUNDA_AUTO = CLASSES_OPUS + ("Elaboração de estudo, projeto ou termo de referência",)
+                                # 2026-11-09: a fila AUTOMÁTICA de profundas (fundo, contínua, virada, rotina) só recebe estas
+                                # classes (nas 3 semanas até 09/11, profunda contínua em outras classes foi a maior linha de
+                                # consumo, ≈ Opus); sem classificação entra. Manual, correção e projeto novo não passam por isto.
 INTERNET_NA_PROFUNDA = True     # 🔬 análise profunda pode pesquisar na internet (normas técnicas, leis, manuais),
                                 # sem dados do processo nas buscas; as outras análises e as perguntas, não
 # Limite semanal e análises minuciosas graduais (de fundo, sem ninguém pedir):
@@ -1865,6 +1869,17 @@ def carimbar_modelo(numero, inicio):
         print(f"(carimbo do modelo em {numero}: {e})", flush=True)
 
 
+def carimbar_revisao(arq):
+    """2026-11-09: grava no revisao.json o modelo da chamada (a última desta thread)."""
+    try:
+        r = json.loads(arq.read_text(encoding="utf-8"))
+        if getattr(USO_MODELO, "nome", ""):
+            r["modelo"] = USO_MODELO.nome
+            arq.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as e:
+        print(f"(carimbo da revisão {arq.parent.name}: {e})", flush=True)
+
+
 def carimbar_lote(inicio):
     """Análises da caixa feitas numa chamada só (novidades, triagem em lote): carimba cada analise.json gravado
     desde inicio (as cópias entre dias guardam a data antiga, então não entram)."""
@@ -2060,8 +2075,10 @@ def instrucao_de(arquivo_comando, argumento):
         if len(MODELO_DA_INSTRUCAO) > 200:
             MODELO_DA_INSTRUCAO.clear()
         MODELO_DA_INSTRUCAO[instrucao] = modelo_da_minuciosa(argumento)
-    elif arquivo_comando.startswith(("analisar", "atualizar", "revisar")) and EMPREENDIMENTO_COM_OPUS \
-            and e_empreendimento(pasta):                 # 2026-11-01.3: empreendimento sempre com Opus
+    elif arquivo_comando == "orcar-projeto.md" or (           # 2026-11-09: orçamento sempre com Opus; cálculos e
+            arquivo_comando.startswith(("analisar", "atualizar", "revisar", "conferir-calculos", "redigir-documento"))
+            and EMPREENDIMENTO_COM_OPUS                       # redação em empreendimento também (1º termo = nº do processo)
+            and e_empreendimento(pasta or pasta_do_processo((str(argumento).split() or [""])[0]))):
         if len(MODELO_DA_INSTRUCAO) > 200:
             MODELO_DA_INSTRUCAO.clear()
         MODELO_DA_INSTRUCAO[instrucao] = CLAUDE_MODELO_PROFUNDA or CLAUDE_MODELO
@@ -2449,6 +2466,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
             if arq.exists() and arq.stat().st_mtime >= inicio - 5:
                 if arquivo_saida == "analise.json":
                     carimbar_modelo(numero, inicio)
+                elif arquivo_saida == "revisao.json":
+                    carimbar_revisao(arq)
                 painel.concluir("Pronto. O resultado vem a seguir.")
                 if comando != "conferir-calculos.md":
                     for n_ in numeros_do_texto(str(numero))[:1] or [numero]:
@@ -4235,6 +4254,7 @@ def revisar_saidas(limite=ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None):
             pass
         if arq_rev and arq_rev.exists() and arq_rev.stat().st_mtime >= inicio - 5:
             feitos += 1
+            carimbar_revisao(arq_rev)
             c = modulo_resumo().revisao_cartao(numero) or {}
             if (c.get("conformidade") or 100) < 85 or (c.get("cobertura") or 100) < 60:
                 problemas.append((numero, c.get("conformidade"), c.get("cobertura")))
@@ -8307,6 +8327,8 @@ def candidatos_minuciosa():
             continue                              # M-20261107-5: passou do teto; só com pedido manual
         if not a or (r.profundidade_de(a) == "minuciosa" and not volta) or reg.get("em_caixa") is False:
             continue
+        if not volta and a.get("classificacao") and a["classificacao"] not in CLASSES_PROFUNDA_AUTO:
+            continue                              # 2026-11-09: a profunda automática só onde a profundidade vale
         recente = recentes.get(so_digitos(reg.get("numero", "")))   # a profunda grava na coleta mais recente, que
         if recente and recente != pasta:                  # pode ser mais nova que a do estado/: confere a análise dela
             a2 = r.ler_json(recente / "analise.json") if (recente / "analise.json").exists() else {}
@@ -9822,8 +9844,10 @@ def processar_minuta(mid, titulo, depois=None):
             arq = caminho_minuta(mid)
             antes = json.loads(arq.read_text(encoding="utf-8")).get("texto", "")
             inicio = time.time()
-            codigo, saida = rodar_claude(instrucao_de("redigir-documento.md", f"{m['numero']} {arq}"), painel)
+            instr = instrucao_de("redigir-documento.md", f"{m['numero']} {arq}")
+            codigo, saida = rodar_claude(instr, painel)
             novo = ler_minuta(mid) or {}
+            novo["modelo"] = modelo_para(instr)         # 2026-11-09: o 🧭 semanal compara por modelo
             if arq.stat().st_mtime >= inicio - 5 and novo.get("texto") and novo.get("texto") != antes:
                 if antes:
                     novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
