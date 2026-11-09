@@ -9977,7 +9977,7 @@ def entrar_no_sei(avisar=True):
 def pasta_minutas():
     return sei_unidades.raiz() / "minutas"
 TIPOS_DOC = ["Despacho", "Ofício", "Memorando", "Nota Técnica", "Informação", "Parecer"]   # sem modelo: o Claude redige
-STATUS_MINUTA = {"rascunho": "📝 Rascunho", "aprovada": "✅ Aprovada", "no_sei": "🏛️ Criada no SEI (sem assinatura)"}
+STATUS_MINUTA = {"rascunho": "📝 Rascunho", "aprovada": "✅ Aprovada", "no_sei": "📤 Criada no SEI (sem assinatura)"}
 
 
 def caminho_minuta(mid):
@@ -10015,10 +10015,11 @@ def processar_minuta(mid, titulo, depois=None):
         return
     m = ler_minuta(mid)
     if not m or not achar_claude():
-        enviar("Não consegui preparar a redação (minuta não encontrada ou Claude Code ausente).")
+        enviar("❌ Não consegui preparar a redação: a minuta não foi encontrada ou o Claude não está disponível. "
+               "Peça de novo; se repetir, avise o administrador.")
         return
-    painel = Painel(titulo, "✍️")
-    painel.atualizar(None, etapa="🧠 Claude Code redigindo no âmbito técnico da SEINFRA",
+    painel = Painel(titulo, "📝")
+    painel.atualizar(None, etapa="O Claude está redigindo o texto…",
                      detalhe="costuma levar de 1 a 4 min", forcar=True)
 
     def alvo():
@@ -10067,7 +10068,7 @@ def responder_automatico(digitos, msg_id=None):
     numero = modulo_resumo().formatar_numero(digitos)
     pasta = pasta_do_processo(numero)
     if not pasta or not (pasta / "analise.json").exists():
-        enviar("Este processo ainda não tem análise: toque em 🧠 Analisar e depois em ✍️ Responder.")
+        enviar("Este processo ainda não tem análise. Toque em 🧠 Analisar e, depois, em Responder.")
         return
     m = nova_minuta(digitos, "Resposta (o Claude escolhe o tipo)", "redigir")
     m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.relative_to(BASE)),
@@ -10077,8 +10078,8 @@ def responder_automatico(digitos, msg_id=None):
     if rv and rv.exists() and (ler_revisao(digitos) or {}).get("concluida_em"):
         m["revisao_pendencias"] = str(rv)
     gravar_minuta(m)
-    aviso = ("✍️ <b>Responder</b>: o Claude escolhe o documento e redige. Se não houver nada a conferir, eu já crio o "
-             "rascunho no SEI e te mostro para revisar e assinar.")
+    aviso = ("📝 <b>Responder</b>\nO Claude escolhe o tipo de documento e redige. Se não houver nada a conferir, crio o "
+             "rascunho no SEI e mostro para você revisar e assinar.")
     editar(msg_id, aviso) if msg_id else enviar(aviso, html=True)
     pedir_orientacao(m)                              # 2026-11-01.1: a instrução vem antes da redação
 
@@ -10125,18 +10126,18 @@ def responder_depois_de_redigir(mid):
     mostrar_minuta(mid)
     falta = []
     if marcas_conferir(m.get("texto")):
-        falta.append("os itens 🔎 a conferir")
+        falta.append("os itens marcados para conferir (🔎 Conferir)")
     if m.get("numerada") and not m.get("numero_peca"):
-        falta.append(f"o nº da {sei_unidades.ativa()} (🔢)")
+        falta.append(f"o número do documento na {sei_unidades.ativa()} (📝 Informar o número)")
     if m.get("tipo_ok") is False:
-        falta.append(f"o tipo \"{m.get('tipo_sei')}\", que não está na lista do SEI (✏️ peça ajuste com outro tipo)")
+        falta.append(f"o tipo \"{m.get('tipo_sei')}\", que não está na lista do SEI (em 📝 Revisar o texto, peça outro tipo)")
     if falta:
-        enviar("🔎 Antes de criar no SEI, resolva " + " e ".join(falta) + ". Depois toque em 🏛️ Criar no SEI.")
+        enviar("⚠️ Antes de criar no SEI, resolva " + " e ".join(falta) + ". Depois, toque em 📤 Criar no SEI.")
         return
     m["status"] = "aprovada"
     gravar_minuta(m)
-    enviar(f"🏛️ Criando o rascunho de <b>{m.get('tipo_sei')}</b> no SEI (nível {m['nivel_acesso']}). Ele fica pronto para "
-           "você revisar e assinar; nada é assinado nem enviado sozinho.", html=True)
+    enviar(f"📤 Criando o rascunho de <b>{m.get('tipo_sei')}</b> no SEI (nível de acesso: {m['nivel_acesso']}). Ele fica "
+           "pronto para você revisar e assinar: nada é assinado nem enviado sem a sua confirmação.", html=True)
     em_thread(depois_da_tarefa, preparar_no_sei, "criar", mid.split("_")[0], mid)
 
 
@@ -10174,7 +10175,7 @@ dl {{ margin: 0; display: grid; grid-template-columns: 48mm 1fr; gap: 3px 10px; 
 dt {{ font-weight: bold; color: #1f5f8b; }} dd {{ margin: 0; }}
 pre {{ font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; white-space: pre-wrap; margin: 0; background: #f3f6f8; padding: 4px 6px; border-radius: 4px; }}
 .alertas {{ border-color: #d9a441; background: #fffaf0; }} .alertas h2 {{ color: #8a5a00; }}
-</style></head><body><header><h1>📚 Justificativas para o analista</h1>
+</style></head><body><header><h1>Justificativas para o analista</h1>
 <p>{esc(titulo)} · processo {esc(m.get('numero'))}</p>
 <p>Material de apoio interno: não vai ao SEI. Cada item mostra onde o problema está e como sustentá-lo diante do projetista.</p></header>
 {''.join(cartoes)}{fora_html}</body></html>"""
@@ -10206,10 +10207,10 @@ def enviar_justificativas(mid):
     m = ler_minuta(mid)
     arq = arquivo_justificativas(m) if m else None
     if arq:
-        enviar_arquivo(arq, f"📚 Justificativas · {m.get('tipo', '')} · {m['numero']} (só para o analista)")
+        enviar_arquivo(arq, f"⚖️ Justificativas · {m.get('tipo', '')} · {m['numero']} (só para o analista)")
     else:
-        enviar("Esta minuta não tem justificativas. Elas são geradas nas análises técnicas redigidas a partir de agora; "
-               "use ✏️ Pedir ajuste para refazer esta com elas.")
+        enviar("ℹ️ Esta minuta não tem justificativas: elas acompanham só as análises técnicas mais recentes. "
+               "Para tê-las nesta, toque em 📝 Revisar o texto e peça para refazer.")
 
 
 SITUACAO_CONFORMIDADE = {"conforme": "✅", "com ressalvas": "⚠️", "não conforme": "❌", "nao conforme": "❌"}
@@ -10224,15 +10225,15 @@ def linhas_conformidade(m):
     if not m.get("texto"):
         return []
     if not isinstance(c, dict) or not c.get("situacao"):
-        return ["", "🏛️ <b>Normativa da SEINFRA</b>: ❔ não conferida nesta versão (toque em ✏️ Revisar para reconferir)."]
+        return ["", "❔ <b>Normativa da SEINFRA</b>: não conferida nesta versão. Para conferir, toque em 📝 Revisar o texto."]
     sit = str(c["situacao"]).strip().lower()
-    linhas = ["", f"🏛️ <b>Normativa da SEINFRA</b>: {SITUACAO_CONFORMIDADE.get(sit, '❔')} <b>{esc_(sit)}</b>"
+    linhas = ["", f"{SITUACAO_CONFORMIDADE.get(sit, '❔')} <b>Normativa da SEINFRA</b>: <b>{esc_(sit)}</b>"
               + (f"\n<i>{esc_(str(c.get('resumo'))[:300])}</i>" if c.get("resumo") else "")]
     itens = [i for i in c.get("itens") or [] if isinstance(i, dict)]
     ruins = [i for i in itens if str(i.get("situacao", "")).lower() not in ("conforme", "ok", "")]
     ok = len(itens) - len(ruins)
     if ok:
-        linhas.append(f"✅ {ok} critério{'s' if ok > 1 else ''} conforme{'s' if ok > 1 else ''}")
+        linhas.append(f"✅ {plural(ok, 'critério')} {'conforme' if ok == 1 else 'conformes'}")
     for i in ruins[:6]:
         linhas.append(f"{SITUACAO_CONFORMIDADE.get(str(i.get('situacao')).lower(), '⚠️')} {esc_(i.get('criterio'))}"
                       + (f": {esc_(str(i.get('observacao'))[:180])}" if i.get("observacao") else ""))
@@ -10243,23 +10244,23 @@ def mostrar_minuta(mid, msg_id=None):
     import html as _html
     m = ler_minuta(mid)
     if not m:
-        enviar("Minuta não encontrada.")
+        enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
         return
     esc = lambda t: _html.escape(str(t or ""), quote=False)
-    linhas = [f"✍️ <b>{esc(m['tipo'])}</b>" + (f" nº {esc(m['numero_peca'])}" if m.get("numero_peca") else
+    linhas = [f"📝 <b>{esc(m['tipo'])}</b>" + (f" nº {esc(m['numero_peca'])}" if m.get("numero_peca") else
                                              " nº XX/202X" if m.get("numerada") else "") + f" · {esc(m['numero'])}",
               f"{STATUS_MINUTA.get(m['status'], m['status'])}" + (f" · para <b>{esc(m['destinatario'])}</b>" if m.get("destinatario") else ""),
-              f"📌 <i>{esc(m['assunto'])}</i>" if m.get("assunto") else ""]
+              f"Assunto: <i>{esc(m['assunto'])}</i>" if m.get("assunto") else ""]
     texto = m.get("texto") or ""
     limite = 2600                                   # o texto inteiro vai no ⬇️ Baixar .txt
     if m.get("pedido_usuario"):
-        linhas.append(f"🎯 Instrução: <i>{esc(str(m['pedido_usuario'])[:200])}</i>")
+        linhas.append(f"Sua instrução: <i>{esc(str(m['pedido_usuario'])[:200])}</i>")
     linhas += linhas_conformidade(m)                # 2026-11-01.1: antes do texto, a conferência com a normativa
-    linhas += ["", "📄 <b>TEXTO</b> <i>(toque para abrir)</i>",
-               f"<blockquote expandable>{esc(texto[:limite])}{'… (continua no .txt)' if len(texto) > limite else ''}</blockquote>"]
+    linhas += ["", "📎 <b>Texto</b> <i>(toque para abrir)</i>",
+               f"<blockquote expandable>{esc(texto[:limite])}{'… (continua no arquivo .txt)' if len(texto) > limite else ''}</blockquote>"]
     marcas = marcas_conferir(texto)
     m["conferir"] = marcas                          # a lista acompanha as marcas que ainda estão no texto
-    for rot, chave, icone in (("Sugestões da revisão", "sugestoes", "💡"), ("Atenção antes de assinar", "alertas", "⚠️"),
+    for rot, chave, icone in (("Sugestões da revisão", "sugestoes", "ℹ️"), ("Atenção antes de assinar", "alertas", "⚠️"),
                               ("Conferir com você antes de ir ao SEI", "conferir", "🔎")):
         itens = [str(x) for x in (m.get(chave) or []) if str(x).strip()]
         if itens:
@@ -10274,26 +10275,26 @@ def mostrar_minuta(mid, msg_id=None):
         linhas.append(f"⚖️ <i>{esc(str(m['fundamentacao'])[:300])}</i>")
     t = "\n".join(x for x in linhas if x)
     if len(t) > 4000:                               # muitas sugestões: corta as listas, não o HTML
-        t = "\n".join(x for x in linhas[:6] if x) + "\n<i>(sugestões e alertas completos no .txt)</i>"
+        t = "\n".join(x for x in linhas[:6] if x) + "\n<i>(as sugestões e os alertas completos estão no arquivo .txt)</i>"
     teclado = []
     if m["modo"] == "revisar" and m.get("texto_usuario") and m["status"] == "rascunho":
-        teclado.append([b("✅ Usar o revisado", f"ma:{mid}"), b("↩️ Manter o meu", f"mu:{mid}")])
+        teclado.append([b("✅ Usar o revisado", f"ma:{mid}"), b("◀️ Manter o meu", f"mu:{mid}")])
     elif marcas and m["status"] != "no_sei":
-        teclado.append([b(f"🔎 Conferir {len(marcas)} ite{'ns' if len(marcas) > 1 else 'm'}", f"mc:{mid}"),
-                        b("✏️ Revisar (mantém a base)", f"mj:{mid}")])
+        teclado.append([b(f"🔎 Conferir {plural(len(marcas), 'item', 'itens')}", f"mc:{mid}"),
+                        b("📝 Revisar o texto", f"mj:{mid}")])
     elif m["status"] == "rascunho":
-        teclado.append([b("✅ Aprovar texto", f"ma:{mid}"), b("✏️ Revisar (mantém a base)", f"mj:{mid}")])
+        teclado.append([b("✅ Aprovar o texto", f"ma:{mid}"), b("📝 Revisar o texto", f"mj:{mid}")])
     if m.get("numerada"):
-        linha_num = [b(f"🔢 Nº {m['numero_peca']}" if m.get("numero_peca") else f"🔢 Informar o nº da {sei_unidades.ativa()}", f"pnx:{mid}")]
+        linha_num = [b(f"📝 Nº {m['numero_peca']}" if m.get("numero_peca") else "📝 Informar o número", f"pnx:{mid}")]
         if m["status"] == "no_sei" and not m.get("nome_gravado"):
-            linha_num.append(b("🏷️ Nome na árvore", f"pnm:{mid}"))
+            linha_num.append(b("📝 Nome na árvore", f"pnm:{mid}"))
         teclado.append(linha_num)
     if m["status"] in ("aprovada", "no_sei") and not marcas:
-        teclado.append([b("🏛️ Criar no SEI (pronto para assinar)", f"ms:{mid}")])
-        teclado.append([b("✏️ Revisar (mantém a base)", f"mj:{mid}")])
-    teclado.append([b("⬇️ Baixar .txt", f"mt:{mid}"), b("🗑️ Descartar", f"mx:{mid}")])
+        teclado.append([b("📤 Criar no SEI", f"ms:{mid}")])
+        teclado.append([b("📝 Revisar o texto", f"mj:{mid}")])
+    teclado.append([b("📎 Baixar o texto", f"mt:{mid}"), b("✖️ Descartar", f"mx:{mid}")])
     if m.get("justificativas"):
-        teclado.append([b("📚 Justificativas (analista)", f"mf:{mid}")])
+        teclado.append([b("⚖️ Justificativas", f"mf:{mid}")])
     teclado.append([b("📄 Cartão do processo", f"pc:{mid.split('_')[0]}")])
     nivel = nivel_de(chat_atual())
     teclado = [[x for x in l if permitido(nivel, botao=x["callback_data"])] for l in teclado]
@@ -10328,11 +10329,11 @@ def destinos_sugeridos(digitos):
 def preparar_no_sei(acao, digitos, alvo):
     """Roda o sei_preparar.py (cria rascunho ou prepara envio) com barra. Só o administrador."""
     if tarefa.ocupada():
-        enviar(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}.")
+        enviar(msg_ocupado())
         return
     if acao == "enviar" and modo_chrome() == "oculto":
         # a tela de envio fica para você clicar em Enviar: o Chrome precisa estar visível
-        enviar("👁️ Para você conferir e clicar em Enviar, vou mostrar o Chrome do SEI antes de preparar.")
+        enviar("ℹ️ Para você conferir e clicar em Enviar, vou deixar o navegador do SEI visível antes de preparar.")
 
         def mostrar_e_preparar():
             trocar_modo_chrome("visivel")
@@ -10353,8 +10354,9 @@ def preparar_no_sei(acao, digitos, alvo):
         titulo, args, passos = f"Nome na árvore: {nome}", ["nome", numero, ref, nome], 6
     else:
         titulo, args, passos = f"Preparando envio para {alvo}", ["enviar", numero, alvo], 4
-    painel = Painel(titulo, "🏛️")
-    painel.atualizar(0.0, etapa="🌐 Usando o navegador do robô", detalhe="nada é assinado nem enviado", forcar=True)
+    painel = Painel(titulo, "📤")
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado sem a sua confirmação",
+                     forcar=True)
     feitos = {"n": 0}
 
     def ao_ler(linha):
@@ -10378,15 +10380,15 @@ def preparar_no_sei(acao, digitos, alvo):
                 m = ler_minuta(alvo)
                 m["nome_gravado"] = True
                 gravar_minuta(m)
-            painel.concluir(r.get("mensagem", "Concluído.") + ("\n📥 Atualizo o processo a seguir e ofereço baixar, assinar e uma "
-                                                           "análise rápida. <b>Enviar continua com você.</b>" if acao == "criar"
+            painel.concluir(r.get("mensagem", "Concluído.") + ("\n🔄 A seguir, atualizo o processo e ofereço baixar, assinar e "
+                                                           "analisar o documento. <b>O envio continua com você.</b>" if acao == "criar"
                                                            else "\n✍️ <b>Assinar e enviar continuam com você, no SEI.</b>")
-                            + ("\n🙈 O Chrome do robô está em segundo plano: o rascunho já está salvo no SEI; abra-o no "
-                               "seu navegador, assine pelo robô (✍️ no cartão do documento) ou troque para 👁️ Chrome "
-                               "visível." if modo_chrome() == "oculto" and acao == "criar" else ""))
+                            + ("\nℹ️ O navegador do SEI está oculto, mas o rascunho já está salvo no SEI. Abra-o no seu "
+                               "navegador ou assine por aqui (✍️ no cartão do documento)."
+                               if modo_chrome() == "oculto" and acao == "criar" else ""))
         else:
-            painel.concluir((r.get("mensagem") or "Não terminou.") + (
-                "\n🧾 Salvei um print da tela em diagnostico/ para ajustarmos o passo." if r.get("diagnostico") else ""), "⚠️")
+            painel.concluir((r.get("mensagem") or "A tarefa não terminou.") + (
+                "\n📎 Salvei uma imagem da tela em <code>diagnostico/</code> para ajustar o passo." if r.get("diagnostico") else ""), "⚠️")
             avisar_erro_admin(codigo, [r.get("mensagem", "")] + ultimas)
 
     rodar_em_segundo_plano(titulo.lower(), [PY, "sei_preparar.py", *args], fim, ao_ler=ao_ler, painel=painel)
@@ -10443,7 +10445,7 @@ def mostrar_conferencia(mid, msg_id=None):
     import html as _html
     m = ler_minuta(mid)
     if not m:
-        enviar("Minuta não encontrada.")
+        enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
         return
     marcas = marcas_conferir(m.get("texto"))
     if not marcas:
@@ -10459,12 +10461,13 @@ def mostrar_conferencia(mid, msg_id=None):
     marca = marcas[0]
     trecho = esc(par[:900]).replace(esc(marca), f"<b><u>{esc(marca)}</u></b>", 1)
     n = len(marcas)
-    t = (f"🔎 <b>Conferir: falta{'m' if n > 1 else ''} {n}</b> · {esc(m['tipo'])} · {esc(m['numero'])}\n\n"
+    falta = "falta 1 item" if n == 1 else f"faltam {n} itens"
+    t = (f"🔎 <b>Conferir: {falta}</b> · {esc(m['tipo'])} · {esc(m['numero'])}\n\n"
          f"<blockquote>{trecho}</blockquote>\n"
-         "✍️ <b>Escreva aqui o texto que fica no lugar da marca</b> (ex.: o número da licença), "
-         "ou escolha abaixo. O documento só vai ao SEI depois que todas forem conferidas.")
-    botoes = {"inline_keyboard": [[b("🧹 Tirar só a marca", f"mcx:{mid}:{n}"), b("✂️ Tirar a frase", f"mcf:{mid}:{n}")],
-                                  [b("✏️ Pedir ajuste ao Claude", f"mj:{mid}"), b("⬅️ Minuta", f"mm:{mid}")]]}
+         "📝 <b>Escreva o texto que fica no lugar da marca</b> (ex.: o número da licença) "
+         "ou escolha uma opção abaixo. O documento só vai ao SEI depois de conferidas todas as marcas.")
+    botoes = {"inline_keyboard": [[b("✖️ Tirar só a marca", f"mcx:{mid}:{n}"), b("✖️ Tirar a frase", f"mcf:{mid}:{n}")],
+                                  [b("📝 Pedir ajuste", f"mj:{mid}"), b("◀️ Voltar", f"mm:{mid}")]]}
     ESPERAS[chat_atual()] = {"acao": "conf_minuta", "extra": f"{mid}:{n}", "ate": time.time() + 1800}
     if msg_id:
         editar(msg_id, t, botoes=botoes)
@@ -10475,7 +10478,7 @@ def mostrar_conferencia(mid, msg_id=None):
 def aplicar_conferencia(mid, n, como, valor="", msg_id=None):
     m = ler_minuta(mid)
     if not m:
-        enviar("Minuta não encontrada.")
+        enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
         return
     if len(marcas_conferir(m.get("texto"))) != int(n or 0):   # botão antigo: mostra a marca atual
         mostrar_conferencia(mid, msg_id)
@@ -10493,10 +10496,10 @@ def perguntar_nivel_acesso(mid, msg_id):
     if not m:
         return
     nome = nome_arvore_da_minuta(m)
-    editar(msg_id, f"🏛️ <b>Criar no SEI: {m['tipo']}</b>" + (f" (na árvore: {m.get('tipo_sei') or m['tipo']} {nome})" if nome else "")
-           + "\n🔐 <b>Qual o nível de acesso do documento?</b>",
-           botoes={"inline_keyboard": [[b("🌐 Público", f"mv:{mid}:P"), b("🔒 Restrito", f"mv:{mid}:R"),
-                                        b("㊙️ Sigiloso", f"mv:{mid}:S")],
+    editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}</b>" + (f" (na árvore: {m.get('tipo_sei') or m['tipo']} {nome})" if nome else "")
+           + "\n🔒 <b>Qual é o nível de acesso do documento?</b>",
+           botoes={"inline_keyboard": [[b("Público", f"mv:{mid}:P"), b("🔒 Restrito", f"mv:{mid}:R"),
+                                        b("🔒 Sigiloso", f"mv:{mid}:S")],
                                        [b("✖️ Cancelar", f"mm:{mid}")]]})
 
 
@@ -10507,12 +10510,12 @@ def confirmar_criar(mid, msg_id):
     nivel = m.get("nivel_acesso") or "Público"
     acesso = nivel
     nome = nome_arvore_da_minuta(m)
-    editar(msg_id, f"🏛️ <b>Criar no SEI: {m['tipo']}?</b>\n🔐 Nível de acesso: <b>{acesso}</b>"
-                   + (f"\n🏷️ Nome na árvore: <b>{m.get('tipo_sei') or m['tipo']} {nome}</b>" if nome else "")
-                   + "\nO robô abre o processo no navegador do robô, cria o documento, cola o texto conferido e salva: "
-                     "fica <b>pronto para assinar</b>. <b>Não assina e não envia</b>.",
-           botoes={"inline_keyboard": [[b("✅ Sim, criar", f"mk:{mid}"), b("🔐 Trocar o nível", f"ms:{mid}")],
-                                       [b("✖️ Não", f"mm:{mid}")]]})
+    editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}?</b>\n🔒 Nível de acesso: <b>{acesso}</b>"
+                   + (f"\n📝 Nome na árvore: <b>{m.get('tipo_sei') or m['tipo']} {nome}</b>" if nome else "")
+                   + "\nAbro o processo no navegador do SEI, crio o documento, colo o texto conferido e salvo: ele fica "
+                     "<b>pronto para assinar</b>. <b>Não assino e não envio.</b>",
+           botoes={"inline_keyboard": [[b("✅ Sim, criar", f"mk:{mid}"), b("🔒 Trocar o nível", f"ms:{mid}")],
+                                       [b("✖️ Cancelar", f"mm:{mid}")]]})
 
 
 def tratar_botao_conferir(acao, resto, msg_id):
@@ -10539,22 +10542,22 @@ def tratar_botao_minuta(acao, resto, msg_id):
     if acao == "rd":                                 # escolher o tipo (documentos sem modelo da GEREST)
         linhas = [[b(t, f"rt:{resto}:{i}") for i, t in list(enumerate(TIPOS_DOC))[j:j + 2]]
                   for j in range(0, len(TIPOS_DOC), 2)]
-        editar(msg_id, "✍️ <b>Outro documento</b>\nQual tipo? Estes não têm modelo da GEREST: o Claude redige a partir "
-                       "da leitura do processo, com as mesmas regras das peças (conferência no Telegram, nível de "
-                       "acesso, espaçamento, links SEI e sem a data do rodapé).",
-               botoes={"inline_keyboard": linhas + [[b("⌨️ Outro tipo (digitar)", f"rt:{resto}:x")],
-                                                    [b("⬅️ Produzir documento", f"px:{resto}")]]})
+        editar(msg_id, "📝 <b>Outro documento</b>\nQual é o tipo? Estes não têm modelo da unidade: o Claude redige a "
+                       "partir da leitura do processo, com as mesmas regras dos modelos (conferência aqui no Telegram, "
+                       "nível de acesso, formatação e links do SEI).",
+               botoes={"inline_keyboard": linhas + [[b("📝 Digitar outro tipo", f"rt:{resto}:x")],
+                                                    [b("◀️ Voltar", f"px:{resto}")]]})
     elif acao == "rt":                               # escolher quem escreve
         digitos, _, i = resto.partition(":")
         if i == "x":
             perguntar("tipo_minuta", digitos)
             return
         tipo = TIPOS_DOC[int(i)]
-        editar(msg_id, f"✍️ <b>{tipo}</b>\nComo você quer fazer?\n\n🧠 <b>O Claude escreve</b> a partir da leitura do "
-                       "processo e da análise; depois você confere e pede ajustes.\n✍️ <b>Eu escrevo</b> e o Claude "
-                       "revisa e sugere melhorias, no âmbito técnico da SEINFRA.",
+        editar(msg_id, f"📝 <b>{tipo}</b>\nComo você quer fazer?\n\n🧠 <b>O Claude escreve</b> a partir da leitura do "
+                       "processo e da análise; depois, você confere e pede ajustes.\n📝 <b>Eu escrevo</b>: você manda o "
+                       "texto, e o Claude revisa e sugere melhorias.",
                botoes={"inline_keyboard": [[b("🧠 O Claude escreve", f"ro:{digitos}:{i}:c")],
-                                           [b("✍️ Eu escrevo", f"ro:{digitos}:{i}:u")], [b("⬅️ Voltar", f"rd:{digitos}")]]})
+                                           [b("📝 Eu escrevo", f"ro:{digitos}:{i}:u")], [b("◀️ Voltar", f"rd:{digitos}")]]})
     elif acao == "ro":
         digitos, i, quem = resto.split(":")
         tipo = TIPOS_DOC[int(i)]
@@ -10579,9 +10582,9 @@ def tratar_botao_minuta(acao, resto, msg_id):
             mostrar_minuta(resto, msg_id)
             sit = str((m.get("conformidade_seinfra") or {}).get("situacao", "")).lower()
             if sit in ("não conforme", "nao conforme", "com ressalvas") or not sit:
-                enviar("🏛️ Atenção: o texto foi aprovado com a normativa da SEINFRA "
+                enviar("⚠️ O texto foi aprovado com a normativa da SEINFRA "
                        + ("<b>" + sit + "</b>" if sit else "<b>não conferida</b>")
-                       + ". Veja os itens no cartão acima ou toque em ✏️ Revisar antes de criar no SEI.", html=True)
+                       + ". Veja os itens no cartão acima ou toque em 📝 Revisar o texto antes de criar no SEI.", html=True)
     elif acao == "mu":                               # manter o texto do servidor
         m = ler_minuta(resto)
         if m:
@@ -10591,7 +10594,7 @@ def tratar_botao_minuta(acao, resto, msg_id):
             mostrar_minuta(resto, msg_id)
     elif acao == "mx":
         caminho_minuta(resto).unlink(missing_ok=True)
-        editar(msg_id, "🗑️ Minuta descartada.")
+        editar(msg_id, "✖️ Minuta descartada.")
     elif acao == "mf":
         enviar_justificativas(resto)
     elif acao == "mt":
@@ -10623,22 +10626,23 @@ def tratar_botao_minuta(acao, resto, msg_id):
         if m and not m.get("nivel_acesso"):
             perguntar_nivel_acesso(resto, msg_id)
             return
-        editar(msg_id, "👍 Pedido recebido. A barra vem a seguir.")
+        editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
         preparar_no_sei("criar", resto.split("_")[0], resto)
     elif acao == "pe":                               # preparar envio: escolher destino
         sug = destinos_sugeridos(resto)
         linhas = [[b(f"📤 {u}", f"pd:{resto}:{u}") for u in sug[i:i + 3]] for i in range(0, len(sug), 3)]
-        linhas += [[b("⌨️ Digitar outra unidade", f"ask:destino:{resto}")], [b("⬅️ Cartão", f"pc:{resto}")]]
-        editar(msg_id, "📤 <b>Preparar envio</b>\nPara qual unidade? (sugestões da análise e do histórico)",
+        linhas += [[b("📝 Digitar a unidade", f"ask:destino:{resto}")], [b("◀️ Voltar", f"pc:{resto}")]]
+        editar(msg_id, "📤 <b>Preparar envio</b>\nPara qual unidade? As opções vêm da análise e das unidades por onde o "
+                       "processo passou.",
                botoes={"inline_keyboard": linhas})
     elif acao == "pd":
         digitos, _, sigla = resto.partition(":")
-        editar(msg_id, f"📤 <b>Preparar o envio para {sigla}?</b>\nO robô abre a tela “Enviar Processo” no navegador "
-                       f"do robô e escolhe {sigla}. <b>Não clica em Enviar</b>: você confere e envia.",
-               botoes={"inline_keyboard": [[b("✅ Sim, preparar", f"pk:{digitos}:{sigla}"), b("✖️ Não", f"pc:{digitos}")]]})
+        editar(msg_id, f"📤 <b>Preparar o envio para {sigla}?</b>\nAbro a tela “Enviar Processo” no navegador do SEI "
+                       f"e escolho {sigla}. <b>Não clico em Enviar</b>: você confere e envia.",
+               botoes={"inline_keyboard": [[b("✅ Sim, preparar", f"pk:{digitos}:{sigla}"), b("✖️ Cancelar", f"pc:{digitos}")]]})
     elif acao == "pk":
         digitos, _, sigla = resto.partition(":")
-        editar(msg_id, "👍 Pedido recebido. A barra vem a seguir.")
+        editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
         preparar_no_sei("enviar", digitos, sigla)
 
 
@@ -10655,7 +10659,7 @@ def cmd_minutas():
         except Exception:
             continue
         linhas.append([b(f"{STATUS_MINUTA.get(m['status'], '')[:2]} {m['tipo']} · {m['numero']}", f"mm:{m['id']}")])
-    enviar("✍️ <b>Minutas recentes</b>", html=True, botoes={"inline_keyboard": linhas})
+    enviar("📝 <b>Minutas recentes</b>", html=True, botoes={"inline_keyboard": linhas})
 
 
 # ------------------------------------------------------------ processo novo (administrador)
@@ -10757,17 +10761,17 @@ def esc(t):
 def novo_menu(msg_id=None):
     """🆕 Novo processo: criar um processo no SEI, analisar um já montado ou continuar um em preparação."""
     abertos = novos_em_aberto()
-    linhas = [[b("➕ Criar processo novo no SEI", "np:novo")],
-              [b("📝 Produzir documento (processo já montado)", "np:ja")]]
-    linhas += [[b(f"↪️ Continuar: {(n.get('especificacao') or n.get('tipo_processo') or 'sem dados')[:34]}",
+    linhas = [[b("🆕 Criar processo", "np:novo")],
+              [b("📝 Produzir documento", "np:ja")]]
+    linhas += [[b(f"▶️ Continuar: {(n.get('especificacao') or n.get('tipo_processo') or 'sem dados')[:30]}",
                   f"np:vw:{n['id']}")] for n in abertos]
     linhas.append([b("🏠 Início", "aj:inicio")])
-    texto = ("🆕 <b>Novo processo</b>\n\n➕ <b>Criar</b>: você manda os dados e os arquivos; o robô inicia o processo no "
-             "SEI, inclui os documentos, analisa e gera a peça técnica.\n📝 <b>Produzir documento</b>: para um "
-             "processo que já existe no SEI; o robô coleta, analisa (ou usa a análise que já existe) e você escolhe o "
-             "documento: análise técnica (com a revisão das pendências), termo, despachos ou outro. Também há o botão "
-             "no cartão do processo.\n"
-             "📎 <b>Ou mande o arquivo direto aqui</b>: eu pergunto se ele vai para um processo existente ou para um novo.")
+    texto = ("🆕 <b>Novo processo</b>\n\n🆕 <b>Criar processo</b>: você manda os dados e os arquivos; eu inicio o "
+             "processo no SEI, incluo os documentos, analiso e redijo a peça técnica.\n"
+             "📝 <b>Produzir documento</b>: para um processo que já existe no SEI. Leio o processo, analiso (ou uso a "
+             "análise que já existe) e você escolhe o documento: análise técnica (com a revisão das pendências), termo, "
+             "despacho ou outro. O mesmo botão está no cartão do processo.\n"
+             "📎 <b>Ou mande o arquivo aqui</b>: pergunto se ele vai para um processo existente ou para um novo.")
     if msg_id:
         editar(msg_id, texto, botoes={"inline_keyboard": linhas})
     else:
@@ -10782,8 +10786,8 @@ def processo_montado(numero):
     nid = datetime.now().strftime("%Y%m%d_%H%M%S")
     gravar_novo({"id": nid, "numero": numero, "origem": "existente", "etapa": "montado", "arquivos": [], "anexados": [],
                  "criado_em": datetime.now().isoformat(timespec="minutes"), "por": nome_de(chat_atual())})
-    painel = Painel(f"Coletando {numero}", "📂")
-    painel.atualizar(0.0, etapa="🌐 Lendo o processo e os documentos no SEI", forcar=True)
+    painel = Painel(f"Lendo {numero} no SEI", "🔄")
+    painel.atualizar(0.0, etapa="Lendo o processo e os documentos…", forcar=True)
 
     def fim(codigo, ultimas):
         pasta = pasta_do_processo(numero)
@@ -10793,19 +10797,20 @@ def processo_montado(numero):
         except Exception:
             pass
         if not dados.get("andamentos"):
-            painel.concluir("Não consegui abrir esse processo no SEI: o número pode não existir, ou a unidade não tem "
-                            "acesso a ele." + ("" if codigo == 0 else f" (código {codigo})"), "⚠️")
+            painel.concluir("Não consegui abrir este processo no SEI: o número pode não existir ou a unidade não tem "
+                            "acesso a ele. Confira o número e mande de novo."
+                            + ("" if codigo == 0 else f" <code>código {codigo}</code>"), "⚠️")
             return
-        painel.concluir("Processo coletado." + ("" if codigo == 0 else " A coleta terminou com problema; sigo com o que veio."),
+        painel.concluir("Li o processo no SEI." + ("" if codigo == 0 else " A leitura teve problema; sigo com o que foi lido."),
                         "✅" if codigo == 0 else "⚠️")
         if (pasta / "analise.json").exists():         # já analisado: direto às pendências (refazer fica no botão)
             enviar("Este processo já tem análise. Quer refazer antes ou seguir com ela?",
-                   botoes={"inline_keyboard": [[b("▶️ Seguir: escolher o documento", f"px:{so_digitos(numero)}")],
-                                               [b("🔬 Refazer profunda", f"np:ap:{nid}"), b("🧠 Refazer padrão", f"np:as:{nid}")]]})
+                   botoes={"inline_keyboard": [[b("▶️ Escolher documento", f"px:{so_digitos(numero)}")],
+                                               [b("🔬 Refazer aprofundada", f"np:ap:{nid}"), b("🧠 Refazer a análise", f"np:as:{nid}")]]})
         else:
             perguntar_analise_novo(nid)
 
-    rodar_em_segundo_plano(f"coleta de {numero}", [PY, "sei_caixa.py", numero], fim, painel=painel)
+    rodar_em_segundo_plano(f"leitura de {numero} no SEI", [PY, "sei_caixa.py", numero], fim, painel=painel)
 
 
 def novo_comecar(msg_id=None):
@@ -10817,9 +10822,9 @@ def novo_comecar(msg_id=None):
     texto = ("🆕 <b>Novo processo</b>\n\nVou pedir, nesta ordem: o <b>tipo</b> do processo, a <b>especificação</b>, o "
              "<b>interessado</b> e os <b>arquivos</b>. Nada vai para o SEI antes da sua confirmação no fim.\n\n")
     if msg_id:
-        editar(msg_id, texto + "<i>Responda a pergunta abaixo.</i>")
+        editar(msg_id, texto + "<i>Responda à pergunta abaixo.</i>")
     else:
-        enviar(texto + "<i>Responda a pergunta abaixo.</i>", html=True)
+        enviar(texto + "<i>Responda à pergunta abaixo.</i>", html=True)
     novo_perguntar(nid)
 
 
@@ -10827,7 +10832,7 @@ def novo_perguntar(nid):
     """Faz a próxima pergunta que falta (tipo, especificação, interessado) ou pede os arquivos."""
     n = ler_novo(nid)
     if not n:
-        enviar("Esse processo novo não existe mais.")
+        enviar("❌ Este processo novo não existe mais. Comece de novo em 🆕 Novo processo.")
         return
     chat = chat_atual()
     if not n.get("tipo_processo"):
@@ -10835,15 +10840,15 @@ def novo_perguntar(nid):
         linhas = [[b(t[:60], f"np:tp:{nid}:{i}")] for i, t in enumerate(sug)]
         ESPERAS[chat] = {"acao": "novo_tipo", "extra": nid, "ate": time.time() + 1800}
         if tipos_processo_sei():
-            texto = ("🗂️ <b>Tipo do processo</b>: escreva uma ou duas palavras (ex.: \"aprovação projeto\", \"drenagem\") "
-                     f"e eu mostro os tipos do SEI que combinam ({len(tipos_processo_sei())} na lista)"
-                     + (", ou toque num dos já usados" if sug else "") + ".")
+            texto = ("📋 <b>Tipo do processo</b>\nEscreva uma ou duas palavras (ex.: \"aprovação projeto\", \"drenagem\") "
+                     f"e mostro os tipos do SEI que combinam ({len(tipos_processo_sei())} na lista)"
+                     + (", ou toque em um dos já usados" if sug else "") + ".")
             linhas.append([b("🔄 Reler a lista do SEI", f"np:lt:{nid}"), b("✖️ Cancelar", f"np:x:{nid}")])
         else:
-            texto = ("🗂️ <b>Tipo do processo</b>: ainda não tenho a lista de tipos do SEI. Toque em 📋 para o robô ler a "
-                     "lista no SEI (só lê, não cria nada), ou escreva o tipo como aparece em Iniciar Processo "
-                     "(ex.: \"Infraestrutura: Aprovação de Projeto\")" + (", ou toque num dos já usados" if sug else "") + ".")
-            linhas.append([b("📋 Ler a lista de tipos do SEI", f"np:lt:{nid}")])
+            texto = ("📋 <b>Tipo do processo</b>\nAinda não tenho a lista de tipos do SEI. Toque em 📋 Ler os tipos do SEI "
+                     "(só leio, não crio nada) ou escreva o tipo como aparece em Iniciar Processo "
+                     "(ex.: \"Infraestrutura: Aprovação de Projeto\")" + (", ou toque em um dos já usados" if sug else "") + ".")
+            linhas.append([b("📋 Ler os tipos do SEI", f"np:lt:{nid}")])
             linhas.append([b("✖️ Cancelar", f"np:x:{nid}")])
         enviar(texto, html=True, botoes={"inline_keyboard": linhas})
     elif not n.get("especificacao"):
@@ -10853,9 +10858,9 @@ def novo_perguntar(nid):
                botoes={"inline_keyboard": [[b("✖️ Cancelar", f"np:x:{nid}")]]})
     elif "interessado" not in n:
         ESPERAS[chat] = {"acao": "novo_interessado", "extra": nid, "ate": time.time() + 1800}
-        enviar("👤 <b>Interessado</b> (empresa ou pessoa, como está cadastrado no SEI). Se não estiver cadastrado, o "
-               "robô avisa e você inclui depois.", html=True,
-               botoes={"inline_keyboard": [[b("⏭️ Sem interessado", f"np:si:{nid}")], [b("✖️ Cancelar", f"np:x:{nid}")]]})
+        enviar("👤 <b>Interessado</b> (empresa ou pessoa, como está cadastrado no SEI). Se não estiver cadastrado, "
+               "aviso e você inclui depois.", html=True,
+               botoes={"inline_keyboard": [[b("▶️ Sem interessado", f"np:si:{nid}")], [b("✖️ Cancelar", f"np:x:{nid}")]]})
     else:
         novo_pedir_arquivos(nid)
 
@@ -10863,17 +10868,18 @@ def novo_perguntar(nid):
 def ler_tipos_no_sei(nid):
     """Lê no SEI a lista de tipos de processo (Iniciar Processo, sem criar nada) e volta à pergunta do tipo."""
     if tarefa.ocupada():
-        enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}). Toque de novo quando ela terminar.")
+        enviar(msg_ocupado())
         return
     sessao = verificar_sessao()
     if sessao == 2 and tem_credencial():
         sessao = 0 if entrar_no_sei(avisar=False) else 2
     if sessao != 0:
-        enviar(f"⚠️ Não li a lista: sessão do SEI {DESCR_SESSAO.get(sessao, sessao)}. Escreva o tipo como aparece no SEI.",
-               botoes={"inline_keyboard": [[b("🔐 Entrar no SEI", "go:entrar")]]})
+        enviar(f"⚠️ Não consegui ler a lista de tipos (SEI: {DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
+               "ou escreva o tipo como aparece no SEI.",
+               botoes={"inline_keyboard": [[b("🔑 Entrar no SEI", "go:entrar")]]})
         return
     painel = Painel("Lendo os tipos de processo do SEI", "📋")
-    painel.atualizar(0.0, etapa="🌐 Usando o navegador do robô", detalhe="só leitura: nada é criado", forcar=True)
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="só leitura: nada é criado", forcar=True)
     if not tarefa.ocupar("leitura dos tipos de processo", painel, True):
         painel.concluir(msg_ocupado(), "⏳")
         return
@@ -10881,7 +10887,7 @@ def ler_tipos_no_sei(nid):
     def alvo():
         try:
             r = rodar_preparar(["tipos"], painel)
-            painel.concluir(esc(r.get("mensagem") or "Não terminou."), "✅" if r.get("ok") else "⚠️")
+            painel.concluir(esc(r.get("mensagem") or "A leitura não terminou."), "✅" if r.get("ok") else "⚠️")
         finally:
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
             tarefa.chrome = False
@@ -10895,9 +10901,9 @@ def novo_pedir_arquivos(nid):
     NOVO_ATIVO[chat_atual()] = nid
     pasta = PASTA_NOVOS / nid / "arquivos"
     if n and n.get("origem") == "anexar":
-        enviar(f"📂 Os arquivos vão para o processo <b>{esc(n['numero'])}</b>"
-               + (f" ({esc(n['especificacao'])})" if n.get("especificacao") else " (ainda não coletado pelo robô)")
-               + ". Mande mais arquivos, se houver, e toque em ✅ Terminei. Depois eu mostro o tipo e o nome de cada "
+        enviar(f"📎 Os arquivos vão para o processo <b>{esc(n['numero'])}</b>"
+               + (f" ({esc(n['especificacao'])})" if n.get("especificacao") else " (ainda não lido no SEI)")
+               + ". Mande mais arquivos, se houver, e toque em ✅ Terminei. Depois, mostro o tipo e o nome de cada "
                  "um para você conferir antes de incluir.", html=True,
                botoes={"inline_keyboard": [[b("✅ Terminei", f"np:fim:{nid}"), b("✖️ Cancelar", f"np:x:{nid}")]]})
         if n.get("arquivos"):
@@ -10907,8 +10913,9 @@ def novo_pedir_arquivos(nid):
     enviar(f"📎 <b>Agora mande os arquivos</b> do processo: pode mandar vários de uma vez. Prefira enviar como "
            "<b>arquivo</b> (📎 → Arquivo), não como foto, para não perder qualidade. A legenda de cada arquivo, se "
            "houver, ajuda a dar o nome na árvore.\n\n"
-           f"<i>Arquivo acima de {LIMITE_TELEGRAM_MB} MB o Telegram não entrega ao robô: copie-o no aparelho do robô para "
-           f"<code>{esc(str(pasta).replace(str(Path.home()), '~'))}</code> antes de tocar em Terminei.</i>",
+           f"<i>O Telegram não entrega arquivos acima de {LIMITE_TELEGRAM_MB} MB. Para esses, copie o arquivo no "
+           f"computador do Já SEI!, em <code>{esc(str(pasta).replace(str(Path.home()), '~'))}</code>, antes de tocar em "
+           "Terminei.</i>",
            html=True, botoes={"inline_keyboard": [[b("✅ Terminei", f"np:fim:{nid}"), b("✖️ Cancelar", f"np:x:{nid}")]]})
     if n and n.get("arquivos"):
         atualizar_lista_novo(nid)
@@ -10929,10 +10936,10 @@ def atualizar_lista_novo(nid):
         if n.get("etapa") == "destino":
             if not n["arquivos"]:
                 linhas.append("<i>baixando…</i>")
-            linhas.append("\n❓ <b>Para onde vão?</b>\n📂 <b>Processo existente</b>: você informa o número e eu incluo como "
-                          "documentos externos.\n🆕 <b>Processo novo</b>: você escolhe o tipo e eu guio o resto.\n"
-                          "<i>Pode mandar mais arquivos antes de escolher.</i>")
-            botoes = {"inline_keyboard": [[b("📂 Anexar a processo existente", f"np:dx:{nid}")],
+            linhas.append("\n❔ <b>Para onde vão?</b>\n📎 <b>Processo existente</b>: você informa o número e incluo os "
+                          "arquivos como documentos externos.\n🆕 <b>Processo novo</b>: você escolhe o tipo e conduzo as "
+                          "próximas etapas.\n<i>Pode mandar mais arquivos antes de escolher.</i>")
+            botoes = {"inline_keyboard": [[b("📎 Anexar a processo", f"np:dx:{nid}")],
                                           [b("🆕 Abrir processo novo", f"np:dn:{nid}")],
                                           [b("✖️ Cancelar", f"np:x:{nid}")]]}
         else:
@@ -10983,8 +10990,8 @@ def receber_arquivo(msg):
         nome = f"foto_{msg.get('message_id')}.jpg"
     if d.get("file_size", 0) > LIMITE_TELEGRAM_MB * 1048576:
         pasta = PASTA_NOVOS / nid / "arquivos"
-        enviar(f"⚠️ <b>{esc(nome)}</b> tem {tamanho_txt(d['file_size'])}: o Telegram não entrega ao robô arquivos acima "
-               f"de {LIMITE_TELEGRAM_MB} MB. Copie-o no aparelho do robô para <code>{esc(str(pasta).replace(str(Path.home()), '~'))}"
+        enviar(f"⚠️ <b>{esc(nome)}</b> tem {tamanho_txt(d['file_size'])}, e o Telegram não entrega arquivos acima "
+               f"de {LIMITE_TELEGRAM_MB} MB. Copie-o no computador do Já SEI!, em <code>{esc(str(pasta).replace(str(Path.home()), '~'))}"
                "</code>; ele entra quando você tocar em ✅ Terminei.", html=True)
         return
     with DOWNLOADS_TRAVA:
@@ -11013,10 +11020,11 @@ def conferir_planilha(msg):
     d = msg["document"]
     nome = d.get("file_name") or "planilha.xlsx"
     if d.get("file_size", 0) > LIMITE_TELEGRAM_MB * 1048576:
-        enviar(f"⚠️ {nome} passa de {LIMITE_TELEGRAM_MB} MB, o limite do Telegram para o robô.")
+        enviar(f"⚠️ {nome} passa de {LIMITE_TELEGRAM_MB} MB, o limite do Telegram para arquivos. Reduza o arquivo "
+               "e mande de novo.")
         return
-    enviar(f"⏳ Conferindo <b>{esc(nome)}</b> (contas, BDI, totais, memória de cálculo, tabelas vinculadas e "
-           "data-base). No Raspberry, uma planilha .xls leva de 1 a 3 minutos.", html=True)
+    enviar(f"⏳ Conferindo <b>{esc(nome)}</b>: contas, BDI (benefícios e despesas indiretas), totais, memória de "
+           "cálculo, tabelas vinculadas e data-base. Leva de 1 a 3 min.", html=True)
     try:
         dados = baixar_do_telegram(d["file_id"])
         pasta = sei_unidades.raiz() / "envios" / "orcamentos" / datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -11031,7 +11039,8 @@ def conferir_planilha(msg):
         res = O.conferir(arq, referencias=ref, ultimas=ult)
     except Exception as e:
         evento("erro", onde="conferir planilha", erro=repr(e)[:200])
-        enviar(f"⚠️ Não consegui conferir {nome}: {str(e).replace(TOKEN, '***')[:300]}")
+        enviar(f"⚠️ Não consegui conferir {nome}. Confira se o arquivo abre no Excel e mande de novo. "
+               f"({str(e).replace(TOKEN, '***')[:300]})")
         return
     res["chat"] = chat_atual()                     # a rotina noturna avisa quem mandou quando sair tabela nova
     (pasta / "conferencia.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -11044,7 +11053,7 @@ def conferir_planilha(msg):
     if sum(1 for a in res["achados"] if a["nivel"] != "info") > 25:
         completo = pasta / "conferencia.txt"
         completo.write_text(re.sub(r"<[^>]+>", "", O.texto(res, limite=10000)), encoding="utf-8")
-        enviar_arquivo(completo, "💰 Conferência completa")
+        enviar_arquivo(completo, "💰 Conferência completa da planilha")
     # 📈 tabela mais nova que a data-base da planilha: simula a revisão R+1 com a última edição de cada fonte
     try:
         enviar_revisao(O, res, pasta, ref, ult)
@@ -11066,7 +11075,7 @@ def enviar_revisao(O, res, pasta, ref, ult, chat=None):
     if chat is not None:
         ATUAL.chat = chat                              # enviar_arquivo manda para a pessoa do atendimento
     try:
-        enviar_arquivo(comp, "📈 Comparativo da revisão (simulação)")
+        enviar_arquivo(comp, "📊 Comparativo da revisão (simulação)")
     finally:
         ATUAL.chat = anterior
     return chave
@@ -11101,7 +11110,8 @@ def reavaliar_planilhas(dias=120):
                 continue
             chat = res.get("chat") or CHAT_ID
             try:
-                enviar(f"🌙 Saiu tabela nova depois da conferência de <b>{esc(nome)}</b>:", chat=chat, html=True)
+                enviar(f"🌙 Saiu uma edição nova das tabelas oficiais de preços depois da conferência de <b>{esc(nome)}</b>. "
+                       "Simulei a revisão:", chat=chat, html=True)
                 enviar_revisao(O, res, conf.parent, ref, ult, chat=chat)
                 avisados[str(conf.parent)] = chave
                 enviados += 1
@@ -11119,7 +11129,8 @@ def preparar_tabelas_e_planilhas():
         r = importlib.reload(sei_tabelas).processar_pendentes()
         evento("tabelas", indexados=len(r["feitos"]), erros=r["erros"][:5])
         if r["erros"]:
-            enviar("💰 ⚠️ Tabelas de preços: não consegui converter/indexar " + "; ".join(r["erros"][:3]))
+            enviar("⚠️ Tabelas oficiais de preços: não consegui converter ou indexar " + "; ".join(r["erros"][:3])
+                   + ". Tento de novo na próxima noite.")
     except Exception as e:
         evento("erro", onde="indexar tabelas", erro=repr(e)[:200])
     try:
@@ -11147,7 +11158,7 @@ def baixar_anexo(nid, file_id, nome, dica=""):
         try:
             dados = baixar_do_telegram(file_id)
         except Exception as e:
-            enviar(f"⚠️ Não consegui baixar {nome} do Telegram ({str(e).replace(TOKEN, '***')}). Mande de novo.")
+            enviar(f"⚠️ Não consegui baixar {nome} do Telegram. Mande o arquivo de novo. ({str(e).replace(TOKEN, '***')})")
             return
         with NOVO_TRAVA:
             n = ler_novo(nid)
@@ -11207,7 +11218,7 @@ def novo_terminei(nid, msg_id=None):
     with DOWNLOADS_TRAVA:
         pendentes = len(DOWNLOADS_PENDENTES.get(nid, ()))
     if pendentes:
-        enviar(f"⏳ Aguarde: ainda estou baixando {pendentes} arquivo(s). Toque em Terminei novamente quando acabar.")
+        enviar(f"⏳ Ainda estou baixando {plural(pendentes, 'arquivo')}. Toque em ✅ Terminei de novo daqui a pouco.")
         return
     with NOVO_TRAVA:
         n = ler_novo(nid)
@@ -11218,7 +11229,7 @@ def novo_terminei(nid, msg_id=None):
     with DOWNLOADS_TRAVA:
         pendentes = len(DOWNLOADS_PENDENTES.get(nid, ()))
     if pendentes:
-        enviar(f"⏳ Aguarde: ainda estou baixando {pendentes} arquivo(s). Toque em Terminei novamente quando acabar.")
+        enviar(f"⏳ Ainda estou baixando {plural(pendentes, 'arquivo')}. Toque em ✅ Terminei de novo daqui a pouco.")
         return
     if not n["arquivos"]:
         enviar("Ainda não recebi nenhum arquivo. Mande os arquivos e toque em ✅ Terminei.")
@@ -11237,15 +11248,14 @@ def classificar_novo(nid):
     """Claude Code olha cada arquivo e propõe tipo, nome na árvore e data. Sem o Claude, pelo nome do arquivo."""
     n = ler_novo(nid)
     if tarefa.ocupada():
-        enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}). Toque de novo quando ela terminar.",
-               botoes={"inline_keyboard": [[b("🔄 Classificar agora", f"np:cl:{nid}")]]})
+        enviar(msg_ocupado(), botoes={"inline_keyboard": [[b("🔄 Classificar agora", f"np:cl:{nid}")]]})
         return
     if not achar_claude():
-        alterar_novo(nid, classificacao=classificacao_padrao(n), aviso_classificacao="pelo nome dos arquivos (Claude Code ausente)")
+        alterar_novo(nid, classificacao=classificacao_padrao(n), aviso_classificacao="pelo nome dos arquivos (o Claude não estava disponível)")
         mostrar_novo(nid)
         return
-    painel = Painel(f"Classificando {len(n['arquivos'])} documento(s)", "🗂️")
-    painel.atualizar(None, etapa="🧠 Claude Code lendo cada arquivo para escolher o tipo no SEI",
+    painel = Painel(f"Classificando {plural(len(n['arquivos']), 'documento')}", "📋")
+    painel.atualizar(None, etapa="O Claude está lendo cada arquivo para escolher o tipo no SEI…",
                      detalhe="costuma levar de 1 a 4 min", forcar=True)
 
     def alvo():
@@ -11278,19 +11288,19 @@ def classificar_novo(nid):
 def mostrar_novo(nid, msg_id=None):
     n = ler_novo(nid)
     if not n:
-        enviar("Esse processo novo não existe mais.")
+        enviar("❌ Este processo novo não existe mais. Comece de novo em 🆕 Novo processo.")
         return
     cl = n.get("classificacao") or []
     feitos = set(n.get("anexados") or [])
     faltam = [c for c in cl if c["arquivo"] not in feitos]
     anexar = n.get("origem") == "anexar"
     if anexar:
-        linhas = [f"📂 <b>Incluir no processo {esc(n.get('numero'))}</b>"]
+        linhas = [f"📎 <b>Incluir no processo {esc(n.get('numero'))}</b>"]
         if n.get("especificacao"):
-            linhas.append(f"📝 {esc(n['especificacao'])}")
+            linhas.append(f"Especificação: {esc(n['especificacao'])}")
     else:
         linhas = ["🆕 <b>Novo processo</b> · " + (f"<b>{esc(n['numero'])}</b>" if n.get("numero") else "conferência"),
-                  f"🗂️ {esc(n.get('tipo_processo'))}", f"📝 {esc(n.get('especificacao'))}",
+                  f"Tipo: {esc(n.get('tipo_processo'))}", f"Especificação: {esc(n.get('especificacao'))}",
                   f"👤 {esc(n.get('interessado') or 'sem interessado')}"]
     if n.get("resumo"):
         linhas.append(f"<blockquote expandable>{esc(str(n['resumo'])[:600])}</blockquote>")
@@ -11311,16 +11321,16 @@ def mostrar_novo(nid, msg_id=None):
     if len(t) > 4000:
         t = t[:3900] + "\n<i>(lista cortada)</i>"
     if anexar and not feitos and faltam:
-        teclado = [[b(f"✅ Incluir {len(faltam)} no processo {n['numero']}", f"np:ia:{nid}")],
-                   [b("✏️ Corrigir", f"np:ed:{nid}"), b("📎 Mais arquivos", f"np:mais:{nid}")],
+        teclado = [[b(f"✅ Incluir {plural(len(faltam), 'arquivo')}", f"np:ia:{nid}")],
+                   [b("📝 Corrigir", f"np:ed:{nid}"), b("📎 Mais arquivos", f"np:mais:{nid}")],
                    [b("✖️ Cancelar", f"np:x:{nid}")]]
     elif n.get("numero"):
         rotulo = "📎 Incluir o que falta" if len(faltam) == 1 else f"📎 Incluir os {len(faltam)} que faltam"
         teclado = ([[b(rotulo, f"np:re:{nid}")]] if faltam else []) + \
                   [[b("📄 Cartão do processo", f"pc:{so_digitos(n['numero'])}")]]
     else:
-        teclado = [[b(f"✅ Criar processo e incluir {len(cl)}", f"np:ok:{nid}")],
-                   [b("✏️ Corrigir", f"np:ed:{nid}"), b("📎 Mais arquivos", f"np:mais:{nid}")],
+        teclado = [[b("✅ Criar o processo", f"np:ok:{nid}")],
+                   [b("📝 Corrigir", f"np:ed:{nid}"), b("📎 Mais arquivos", f"np:mais:{nid}")],
                    [b("✖️ Cancelar", f"np:x:{nid}")]]
     botoes = {"inline_keyboard": teclado}
     if msg_id:
@@ -11370,7 +11380,8 @@ def corrigir_novo(nid, texto):
         n["classificacao"] = cl
         gravar_novo(n)
     if nao:
-        enviar("Não entendi: " + "; ".join(nao)[:300] + ". Use, por exemplo, \"2 tipo Memorial Descritivo\".")
+        enviar("❔ Não entendi: " + "; ".join(nao)[:300] + ". Escreva o número do item, o campo e o valor, por exemplo: "
+               "\"2 tipo Memorial Descritivo\".")
     mostrar_novo(nid)
 
 
@@ -11388,7 +11399,7 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
         m = re.match(r"\[(\d+)/(\d+)\]\s+(.+)", linha)
         if m:
             i, total = int(m.group(1)), int(m.group(2))
-            painel.atualizar(de + (ate - de) * (i - 1) / total, etapa=f"📎 Documento {i} de {total}", detalhe=m.group(3)[:60])
+            painel.atualizar(de + (ate - de) * (i - 1) / total, etapa=f"Documento {i} de {total}", detalhe=m.group(3)[:60])
         elif linha.startswith("ETAPA:"):
             painel.atualizar(etapa=linha[6:].strip()[:90])
     codigo = proc.wait()
@@ -11398,7 +11409,7 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
             raise RuntimeError("ocupado")
         r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
     except Exception:
-        r = {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or f"sei_preparar terminou com código {codigo}"}
+        r = {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or f"A tarefa no SEI não terminou (código {codigo})."}
     evento("preparar", acao=args[0], ok=r.get("ok"), mensagem=str(r.get("mensagem", ""))[:200])
     return r
 
@@ -11406,19 +11417,19 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
 def criar_novo_no_sei(nid):
     """Inicia o processo (se ainda não foi), inclui os externos que faltam, coleta e pergunta da análise."""
     if tarefa.ocupada():
-        enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}). Toque de novo quando ela terminar.",
-               botoes={"inline_keyboard": [[b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
+        enviar(msg_ocupado(), botoes={"inline_keyboard": [[b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
         return
     sessao = verificar_sessao()
     if sessao == 2 and tem_credencial():
         sessao = 0 if entrar_no_sei(avisar=False) else 2
     if sessao != 0:
-        enviar(f"⚠️ Não comecei: sessão do SEI {DESCR_SESSAO.get(sessao, sessao)}.",
-               botoes={"inline_keyboard": [[b("🔐 Entrar no SEI", "go:entrar"), b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
+        enviar(f"⚠️ Não comecei: o SEI não está pronto ({DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
+               "e depois em 🔄 Tentar de novo.",
+               botoes={"inline_keyboard": [[b("🔑 Entrar no SEI", "go:entrar"), b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
         return
     n = ler_novo(nid)
-    painel = Painel("Novo processo no SEI", "🏛️")
-    painel.atualizar(0.0, etapa="🌐 Usando o navegador do robô", detalhe="nada é assinado nem enviado", forcar=True)
+    painel = Painel("Novo processo no SEI", "📤")
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)
     if not tarefa.ocupar("criação de processo", painel, True):
         painel.concluir(msg_ocupado(), "⏳")
         return
@@ -11434,36 +11445,36 @@ def criar_novo_no_sei(nid):
                     alterar_novo(nid, etapa="falhou")
                     if "número do processo" in r.get("mensagem", ""):   # pode ter sido criado: não repetir sozinho
                         ESPERAS[chat_atual()] = {"acao": "novo_numero", "extra": nid, "ate": time.time() + 3600}
-                        painel.concluir(esc(r.get("mensagem")) + "\n\n👉 Se o processo foi criado, mande o <b>número</b> "
-                                        "dele aqui que eu sigo com os documentos.", "⚠️")
+                        painel.concluir(esc(r.get("mensagem")) + "\n\nSe o processo foi criado, mande o <b>número</b> "
+                                        "dele aqui, e sigo com os documentos.", "⚠️")
                     else:
-                        painel.concluir(esc(r.get("mensagem") or "Não terminou.") + (
-                            "\n🧾 Salvei um print da tela em diagnostico/." if r.get("diagnostico") else ""), "⚠️")
+                        painel.concluir(esc(r.get("mensagem") or "A criação não terminou.") + (
+                            "\n📎 Salvei uma imagem da tela em <code>diagnostico/</code>." if r.get("diagnostico") else ""), "⚠️")
                         enviar("Nada foi criado no SEI. Corrija o que for preciso e tente de novo.",
-                               botoes={"inline_keyboard": [[b("↪️ Voltar à conferência", f"np:vw:{nid}")]]})
+                               botoes={"inline_keyboard": [[b("◀️ Voltar", f"np:vw:{nid}")]]})
                     avisar_erro_admin(1, [r.get("mensagem", "")])
                     return
                 numero, avisos = r["numero"], r.get("avisos") or []
                 alterar_novo(nid, numero=numero, tipo_sei_usado=r.get("tipo", ""), etapa="anexando")
                 registrar("processo novo", numero)
-            painel.atualizar(0.1, etapa=f"✅ Processo {numero} · incluindo os documentos", forcar=True)
+            painel.atualizar(0.1, etapa=f"Processo {numero} criado. Incluindo os documentos…", forcar=True)
             r = rodar_preparar(["externo", numero, str(caminho_novo(nid))], painel, 0.1, 0.85)
             n2 = ler_novo(nid) or {}
             faltam = len(n2.get("classificacao") or []) - len(n2.get("anexados") or [])
             trocados = [d["arquivo"] for d in r.get("documentos") or [] if d.get("tipo_trocado")]
             alterar_novo(nid, etapa="falhou" if faltam else "concluido")
-            painel.atualizar(0.9, etapa="📥 Coletando o processo novo para o robô", forcar=True)
+            painel.atualizar(0.9, etapa="Lendo o processo novo no SEI…", forcar=True)
             try:
                 subprocess.run([PY, "sei_caixa.py", numero], cwd=BASE, env=env_unidade(), capture_output=True, text=True, timeout=900)
             except Exception as e:
-                avisos.append(f"a coleta do processo não terminou ({e}); use 🔄 Atualizar do SEI no cartão")
-            final = [(f"Processo <b>{numero}</b>: {r.get('incluidos', 0)} documento(s) externo(s) incluído(s) agora"
+                avisos.append(f"a leitura do processo não terminou ({e}); toque em 🔄 Atualizar do SEI no cartão")
+            final = [(f"Processo <b>{numero}</b>: {plural(r.get('incluidos', 0), 'documento externo incluído', 'documentos externos incluídos')} agora"
                       if ja_existia else f"Processo <b>{numero}</b> iniciado na {sei_unidades.ativa()}, com "
-                      f"{len(n2.get('anexados') or [])} documento(s) externo(s)") + ". <b>Nada foi assinado nem enviado.</b>"]
+                      f"{plural(len(n2.get('anexados') or []), 'documento externo', 'documentos externos')}") + ". <b>Nada foi assinado nem enviado.</b>"]
             if faltam:
-                final.append(f"⚠️ Faltaram {faltam}: {esc(r.get('mensagem', ''))}")
+                final.append(f"⚠️ {plural(faltam, 'documento ficou', 'documentos ficaram')} de fora: {esc(r.get('mensagem', ''))}")
             if trocados:
-                final.append("⚠️ Tipo não encontrado no SEI, incluído com o tipo genérico: " + esc(", ".join(trocados)))
+                final.append("⚠️ Tipo não encontrado no SEI; incluí com o tipo genérico: " + esc(", ".join(trocados)))
             final += [f"⚠️ {esc(a)}" for a in avisos]
             painel.concluir("\n".join(final), "✅" if not faltam else "⚠️")
             if faltam:
@@ -11480,11 +11491,12 @@ def perguntar_analise_novo(nid):
     n = ler_novo(nid) or {}
     if not n.get("numero"):
         return
-    enviar(f"🧠 <b>Analisar o processo {n['numero']} agora?</b>\n🔬 <b>Profunda</b>: lê todos os documentos e confere "
-           "cada ponto nas normas (5 a 15 min, gasta mais do plano).\n🧠 <b>Padrão</b>: análise completa, mais rápida "
-           "(2 a 6 min).\nDepois eu mostro as pendências para você manter, justificar ou descartar, e gero a análise técnica.", html=True,
-           botoes={"inline_keyboard": [[b("🔬 Profunda", f"np:ap:{nid}"), b("🧠 Padrão", f"np:as:{nid}")],
-                                       [b("⏭️ Agora não", f"np:an:{nid}")]]})
+    enviar(f"🧠 <b>Analisar o processo {n['numero']} agora?</b>\n🔬 <b>Análise aprofundada</b>: lê todos os documentos "
+           "e confere cada ponto nas normas (5 a 15 min; usa mais do limite do Claude).\n🧠 <b>Análise</b>: leitura "
+           "completa, mais rápida (2 a 6 min).\nDepois, mostro as pendências para você manter, justificar ou descartar, "
+           "e redijo a análise técnica.", html=True,
+           botoes={"inline_keyboard": [[b("🔬 Aprofundada", f"np:ap:{nid}"), b("🧠 Análise", f"np:as:{nid}")],
+                                       [b("▶️ Agora não", f"np:an:{nid}")]]})
 
 
 def analisar_novo(nid, profunda):
@@ -11493,7 +11505,7 @@ def analisar_novo(nid, profunda):
     if not numero:
         return
     if not pasta_do_processo(numero):
-        enviar(f"O processo {numero} ainda não foi coletado. Toque em 🔄 Atualizar do SEI no cartão e peça de novo.",
+        enviar(f"O processo {numero} ainda não foi lido no SEI. Toque em 🔄 Atualizar do SEI e peça de novo.",
                botoes={"inline_keyboard": [[b("🔄 Atualizar do SEI", f"var:{so_digitos(numero)}")]]})
         return
 
@@ -11504,7 +11516,7 @@ def analisar_novo(nid, profunda):
         produzir_analise(so_digitos(numero), nid)
 
     if profunda:
-        tarefa_claude(f"Análise profunda de {numero}", "🔬", numero, "analisar-minucioso.md", "analise.json", depois,
+        tarefa_claude(f"Análise aprofundada de {numero}", "🔬", numero, "analisar-minucioso.md", "analise.json", depois,
                       "lê todos os documentos e confere cada ponto nas normas; 5 a 15 min", manual=True)
     else:
         tarefa_claude(f"Análise de {numero}", "🧠", numero, "analisar-processo.md", "analise.json", depois,
@@ -11514,16 +11526,17 @@ def analisar_novo(nid, profunda):
 def oferecer_peca(digitos, nid="", recomendado=None):
     modelos = ler_modelos()
     if not modelos:
-        enviar("Não achei os modelos de peça técnica (pasta modelos/). Reinstale o pacote.")
+        enviar("❌ Não encontrei os modelos de peça técnica desta unidade. Avise o administrador.")
         return
     sufixo = f":{nid}" if nid else ""
     ordem = ([recomendado] if recomendado is not None else []) + [i for i in range(len(modelos)) if i != recomendado]
-    linhas = [[b(("⭐ " if i == recomendado else "") + (modelos[i].get("botao") or modelos[i]["nome"]),
+    linhas = [[b(("✅ " if i == recomendado else "") + (modelos[i].get("botao") or modelos[i]["nome"]),
                  f"pt:{digitos}:{i}{sufixo}")] for i in ordem]
-    linhas.append([b("⏭️ Agora não", f"pc:{digitos}")])
-    enviar("📐 <b>Gerar a peça técnica?</b>\nEscolha o modelo. O Claude mantém os títulos e os textos fixos do modelo e "
-           "preenche os dados do processo e da análise; o que não achar fica marcado [CONFERIR]. Você confere, pede "
-           "ajustes e, se quiser, cria no SEI como rascunho.", html=True, botoes=_filtrar(linhas))
+    linhas.append([b("▶️ Agora não", f"pc:{digitos}")])
+    enviar("📝 <b>Redigir a peça técnica?</b>\nEscolha o modelo" + (" (✅ = recomendado)" if recomendado is not None else "")
+           + ". O Claude mantém os títulos e os textos fixos do modelo e preenche os dados do processo e da análise; o que "
+           "não achar fica marcado [CONFERIR]. Você confere, pede ajustes e, se quiser, cria no SEI como rascunho.",
+           html=True, botoes=_filtrar(linhas))
 
 
 TIPO_SEI_CORRIGIDO = {"Análise Técnica": "Análise"}   # o SEI de Goiânia não tem "Análise Técnica"
@@ -11582,10 +11595,11 @@ def ler_pacote(digitos):
 
 def menu_pacote(digitos, msg_id=None):
     pac = ler_pacote(digitos)
-    linhas = [f"📦 <b>Pacote de instrução</b> · {esc(modulo_resumo().formatar_numero(digitos))}",
-              "Escolha a modalidade. O robô redige as peças em sequência, cada uma lendo as anteriores (objeto, "
-              "valor, prazos e data-base iguais em todas), e no fim faz o 🔎 pré-parecer.",
-              "O orçamento (planilha) não é redigido: mande a planilha ao robô para conferir."]
+    linhas = [f"📝 <b>Pacote de instrução</b> · {esc(modulo_resumo().formatar_numero(digitos))}",
+              "Escolha a modalidade. O Claude redige as peças em sequência, cada uma lendo as anteriores, para que "
+              "objeto, valor, prazos e data-base fiquem iguais em todas. No fim, faço o pré-parecer (conferência da "
+              "instrução contra o banco de exigências).",
+              "A planilha do orçamento não é redigida aqui: mande-a nesta conversa para eu conferir."]
     if pac and pac.get("fila") and not pac.get("cancelado_em"):
         linhas.append(f"\n⏳ Há um pacote em andamento ({len(pac.get('feitos', []))} de "
                       f"{len(pac.get('feitos', [])) + len(pac['fila'])} peças).")
@@ -11593,7 +11607,7 @@ def menu_pacote(digitos, msg_id=None):
     if pac and pac.get("fila") and not pac.get("cancelado_em"):
         teclado.append([b("▶️ Continuar o pacote", f"lm:{digitos}:cont"),
                         b("✖️ Cancelar", f"lx:{digitos}")])
-    teclado.append([b("⬅️ Voltar", f"pv:{digitos}")])
+    teclado.append([b("◀️ Voltar", f"pv:{digitos}")])
     editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": teclado}) if msg_id else \
         enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": teclado})
 
@@ -11602,9 +11616,9 @@ def pedir_orientacao_pacote(digitos, modalidade, msg_id=None):
     nome, pecas = PACOTES[modalidade]
     ESPERAS[chat_atual()] = {"acao": "pacote_orientacao", "extra": f"{digitos}:{modalidade}", "ate": time.time() + 1800}
     lista = "\n".join(f"{i}. {esc(rotulo_peca(p))}" for i, p in enumerate(pecas, 1))
-    texto = (f"📦 <b>{esc(nome)}</b> · {len(pecas)} peças:\n{lista}\n\n🎯 <b>Dados comuns do pacote?</b> Mande o que vale "
-             "para todas as peças e não está claro no processo: objeto, valor estimado, data-base, prazo de execução, "
-             "regime, critério de julgamento, fonte de recursos. Ou toque em <b>Seguir o processo</b>.")
+    texto = (f"📝 <b>{esc(nome)}</b> · {plural(len(pecas), 'peça')}\n{lista}\n\n<b>Dados comuns do pacote</b>\nMande o que "
+             "vale para todas as peças e não está claro no processo: objeto, valor estimado, data-base, prazo de "
+             "execução, regime, critério de julgamento, fonte de recursos. Ou toque em <b>▶️ Seguir o processo</b>.")
     botoes = {"inline_keyboard": [[b("▶️ Seguir o processo", f"lm:{digitos}:{modalidade}:ir")]]}
     editar(msg_id, texto, botoes=botoes) if msg_id else enviar(texto, html=True, botoes=botoes)
 
@@ -11623,8 +11637,8 @@ def iniciar_pacote(digitos, modalidade, instrucao=""):
            "inicio": datetime.now().isoformat(timespec="minutes")}
     _gravar_json_atomico(arq_pacote(digitos), pac)
     registrar("pacote de instrução", f"{digitos} {nome}")
-    enviar(f"📦 Pacote <b>{esc(nome)}</b> iniciado: {len(pecas)} peças, uma de cada vez (de 1 a 4 min cada). "
-           "Cada minuta aparece aqui quando fica pronta; no fim vem o 🔎 pré-parecer.", html=True)
+    enviar(f"📝 Pacote <b>{esc(nome)}</b> iniciado: {plural(len(pecas), 'peça')}, redigidas uma de cada vez (de 1 a 4 "
+           "min cada). Cada minuta aparece aqui quando fica pronta; no fim, vem o pré-parecer.", html=True)
     proxima_peca_pacote(digitos)
 
 
@@ -11639,8 +11653,8 @@ def proxima_peca_pacote(digitos):
     if not pac.get("fila"):
         pac["concluido_em"] = datetime.now().isoformat(timespec="minutes")
         _gravar_json_atomico(arq_pacote(digitos), pac)
-        enviar(f"✅ Pacote <b>{esc(pac['nome'])}</b>: {len(pac['feitos'])} minutas prontas. Agora o 🔎 pré-parecer.",
-               html=True)
+        enviar(f"✅ Pacote <b>{esc(pac['nome'])}</b>: {plural(len(pac['feitos']), 'minuta pronta', 'minutas prontas')}. "
+               "Agora faço o pré-parecer.", html=True)
         pre_parecer(digitos, pac.get("modalidade", ""))
         return
     for _ in range(120):                              # até 10 min esperando outra tarefa terminar
@@ -11648,7 +11662,8 @@ def proxima_peca_pacote(digitos):
             break
         time.sleep(5)
     else:
-        enviar("⏳ O robô ficou ocupado e o pacote parou. Toque em 📦 Pacote de instrução para continuar.")
+        enviar("⏳ Fiquei ocupado com outra tarefa por mais de 10 min e o pacote parou. Para continuar, toque em "
+               "Pacote de instrução e depois em ▶️ Continuar o pacote.")
         return
     peca, ordem = pac["fila"][0], len(pac["feitos"]) + 1
     total = ordem + len(pac["fila"]) - 1
@@ -11657,7 +11672,7 @@ def proxima_peca_pacote(digitos):
         if not mod:
             pac["fila"].pop(0)
             _gravar_json_atomico(arq_pacote(digitos), pac)
-            enviar(f"⚠️ Modelo {peca['modelo']} não encontrado; peça pulada.")
+            enviar(f"⚠️ Não encontrei o modelo {peca['modelo']}; pulei esta peça e sigo com a próxima.")
             return proxima_peca_pacote(digitos)
         m = nova_minuta(digitos, mod["nome"], "redigir")
         tipo_sei = mod.get("tipo_sei") or "Despacho"
@@ -11693,7 +11708,7 @@ def proxima_peca_pacote(digitos):
         if minha:                                     # peça de outra rodada não dispara a próxima de novo
             em_thread(proxima_peca_pacote, digitos)
 
-    processar_minuta(m["id"], f"📦 {ordem}/{total} {rotulo_peca(peca)[:40]}", depois=depois)
+    processar_minuta(m["id"], f"Peça {ordem} de {total}: {rotulo_peca(peca)[:40]}", depois=depois)
 
 
 def pre_parecer(digitos, modalidade=""):
@@ -11704,10 +11719,10 @@ def pre_parecer(digitos, modalidade=""):
             break
         time.sleep(5)
     else:
-        enviar("⏳ O robô está ocupado; peça o 🔎 Pré-parecer de novo daqui a pouco.")
+        enviar(msg_ocupado())
         return
     if not achar_claude():
-        enviar("Claude Code ausente: não dá para fazer o pré-parecer.")
+        enviar("❌ O Claude não está disponível agora, então não consigo fazer o pré-parecer. Avise o administrador.")
         return
     arq = sei_unidades.raiz() / "minutas" / "licitacao" / f"{digitos}_preparecer.json"
     arq.parent.mkdir(parents=True, exist_ok=True)
@@ -11717,7 +11732,7 @@ def pre_parecer(digitos, modalidade=""):
     _gravar_json_atomico(arq, base)
     numero = modulo_resumo().formatar_numero(digitos)
     painel = Painel(f"Pré-parecer de {numero}", "🔎")
-    painel.atualizar(None, etapa="🧠 Conferindo a instrução contra o banco de exigências",
+    painel.atualizar(None, etapa="O Claude está conferindo a instrução contra o banco de exigências…",
                      detalhe="costuma levar de 2 a 6 min", forcar=True)
 
     def alvo():
@@ -11728,7 +11743,7 @@ def pre_parecer(digitos, modalidade=""):
             if arq.stat().st_mtime < inicio - 5 or not r.get("itens"):
                 painel.concluir(explicar_claude(codigo, saida), "⚠️")
                 return
-            painel.concluir("Pré-parecer pronto.")
+            painel.concluir("Pré-parecer pronto: o resultado está na mensagem abaixo.")
             enviar(texto_pre_parecer(numero, r), html=True)
         finally:
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
@@ -11745,8 +11760,8 @@ def texto_pre_parecer(numero, r, limite=30):
     conferir = [i for i in itens if i.get("situacao") == "conferir"]
     ok = [i for i in itens if i.get("situacao") == "ok"]
     linhas = [f"🔎 <b>Pré-parecer</b> · {esc(numero)}" + (f" · {esc(r['modalidade'])}" if r.get("modalidade") else ""),
-              f"❌ falta {len(falta)} · 🔍 conferir {len(conferir)} · ✅ ok {len(ok)}", ""]
-    for marca, grupo in (("❌", falta), ("🔍", conferir)):
+              f"Resultado: falta {len(falta)} · a conferir {len(conferir)} · ok {len(ok)}", ""]
+    for marca, grupo in (("❌", falta), ("⚠️", conferir)):
         for i in grupo[:limite]:
             linhas.append(f"{marca} {esc(i.get('exigencia', ''))}"
                           + (f" — <i>{esc(i['quem_cobra'])}</i>" if i.get("quem_cobra") else "")
@@ -11763,7 +11778,8 @@ def texto_pre_parecer(numero, r, limite=30):
 
 def tratar_botao_licitacao(acao, resto, msg_id):
     if sei_unidades.ativa() != "GERCON":
-        enviar("📦 O pacote de instrução e o pré-parecer são da caixa da GERCON.")
+        enviar("🔒 O pacote de instrução e o pré-parecer só existem na caixa da GERCON. Para usá-los, troque de caixa "
+               "em 📍 Trocar caixa.")
         return
     partes = resto.split(":")
     digitos = partes[0]
@@ -11854,19 +11870,20 @@ def menu_orcar(digitos, msg_id=None):
     est = M.estado_obra(digitos)
     linhas = [f"📐 <b>Orçar projeto</b> · processo {esc(numero_do_processo(digitos))}",
               ("Revisão nova sobre a versão " + ("aprovada pelo orçamentista" if est.get("aprovada") else
-                                                 f"R{est.get('rev')} do robô") + ".") if est.get("rev") else "",
-              f"\n📂 <b>Arquivos do projeto ({len(arqs)})</b>"]
+                                                 f"R{est.get('rev')}, que preparei") + ".") if est.get("rev") else "",
+              f"\n📎 <b>Arquivos do projeto ({len(arqs)})</b>"]
     linhas += [f"• {esc(a.name)}" for a in arqs[:15]] + ([f"… e mais {len(arqs) - 15}"] if len(arqs) > 15 else [])
     if not arqs:
-        linhas.append("Nenhum DWG, planilha ou PDF de projeto na coleta. Mande os arquivos aqui com a legenda "
+        linhas.append("Não encontrei DWG, planilha nem PDF de projeto no processo. Mande os arquivos aqui com a legenda "
                       f"<code>orçar {esc(numero_do_processo(digitos))}</code>.")
     prontos = arquivos_do_projeto(digitos, prontos=True)
     if prontos:
-        linhas.append(f"🚫 Fora da medição por serem orçamento pronto ({len(prontos)}): "
+        linhas.append(f"ℹ️ Ficam fora da medição, por serem orçamento pronto ({len(prontos)}): "
                       + ", ".join(esc(a.name) for a in prontos[:6]) + (" …" if len(prontos) > 6 else ""))
-    linhas.append("\n📗 <b>Planilha-modelo</b>")
+    linhas.append("\n📊 <b>Planilha-modelo</b>")
     linhas += [f"• {p}: {esc(m.name)}" for p, m in mods.items()] or [
-        "Nenhuma: ponha onerado, desonerado e memória de um orçamento anterior em modelos/gercon/orcamento."]
+        "Nenhuma. Peça ao administrador para pôr as planilhas onerada, desonerada e a memória de um orçamento anterior "
+        "em <code>modelos/gercon/orcamento</code>."]
     if mods.get("onerado"):
         try:
             with tempfile.TemporaryDirectory() as tmp:
@@ -11875,17 +11892,17 @@ def menu_orcar(digitos, msg_id=None):
             prem = []
             evento("erro", onde="premissas do modelo", erro=repr(e)[:200])
         if prem:
-            linhas.append("\n🧾 <b>Premissas que vêm da planilha-modelo</b> (conferir; mudam na planilha depois)")
+            linhas.append("\n📋 <b>Premissas que vêm da planilha-modelo</b> (confira; podem ser mudadas na planilha depois)")
             linhas += [f"• {esc(n)}: {str(v).replace('.', ',')}" for n, v in prem]
     info = {k: v for k, v in (est.get("info") or {}).items() if v is not None}
-    linhas.append("\n📝 <b>Informações da obra</b> " + ("(dadas por você; o resto vem da planilha-modelo)" if info else
-                  "— nenhuma dada: vale tudo da planilha-modelo (toque em ✏️ para informar)"))
+    linhas.append("\n📝 <b>Informações da obra</b> " + ("(informadas por você; o resto vem da planilha-modelo)" if info else
+                  "(nenhuma informada: vale tudo da planilha-modelo; para informar, toque em 📝 Dados da obra)"))
     linhas += [f"• {esc(k)}: {esc(_info_txt(v))}" for k, v in info.items()]
-    linhas.append("\nO robô mede, confere com o projetista e preenche só as abas de levantamento. Leva alguns minutos "
-                  "no Raspberry. <b>Nada vai ao SEI</b> sem o seu OK.")
+    linhas.append("\nMeço o projeto, confiro com as quantidades do projetista e preencho só as abas de levantamento. "
+                  "Leva alguns minutos. <b>Nada vai ao SEI</b> sem a sua confirmação.")
     pode = bool(arqs and mods)
     teclado = ([[b("▶️ Orçar", f"op:ok:{digitos}")]] if pode else []) + [
-        [b("✏️ Informar dados da obra", f"op:inf:{digitos}")], [b("✖️ Cancelar", f"op:x:{digitos}")]]
+        [b("📝 Dados da obra", f"op:inf:{digitos}")], [b("✖️ Cancelar", f"op:x:{digitos}")]]
     texto = "\n".join(x for x in linhas if x)
     if msg_id:
         editar(msg_id, texto, html=True, botoes={"inline_keyboard": teclado})
@@ -11897,11 +11914,13 @@ def _info_txt(v):
     return ("sim" if v else "não") if isinstance(v, bool) else str(v).replace(".", ",")
 
 
-FORM_INFO_OBRA = ("✏️ <b>Informações da obra</b>\nCopie, preencha e mande de volta (uma por linha). Deixe em branco o que "
-                  "for igual à planilha-modelo: vira premissa e aparece no aviso do orçamento.\n<code>obra: \nprazo: \n"
+FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, preencha e mande de volta (um campo por linha). "
+                  "Deixe em branco o que for igual à planilha-modelo: vira premissa e aparece no aviso do orçamento.\n"
+                  "<code>obra: \nprazo: \n"
                   "data-base: \nbdi: \naterro: \nbrita: \ncascalho: \ncbuq: \nlocal: \nbl simples: \nbl dupla: \n"
-                  "bl tripla: \nlaudos: \ntrafego: \neiv: </code>\nprazo em meses; distâncias em km; bdi em %; "
-                  "laudos/trafego/eiv = sim ou não (não zera a seção nas PRELIMINARES).")
+                  "bl tripla: \nlaudos: \ntrafego: \neiv: </code>\nPrazo em meses; distâncias de transporte em km; "
+                  "BDI em %; laudos, tráfego e EIV (estudo de impacto de vizinhança): sim ou não (“não” zera a seção "
+                  "nas PRELIMINARES).")
 
 
 def gravar_info_obra(digitos, texto):
@@ -11912,7 +11931,7 @@ def gravar_info_obra(digitos, texto):
     est["info"] = {k: v for k, v in info.items() if v is not None}
     M.gravar_estado_obra(digitos, est)
     if erros:
-        enviar("⚠️ Não entendi: " + esc("; ".join(erros)), html=True)
+        enviar("⚠️ Não entendi: " + esc("; ".join(erros)) + ". Corrija essas linhas e mande de novo.", html=True)
     menu_orcar(digitos)
 
 
@@ -11939,27 +11958,28 @@ def _brl(v):
 def texto_orcamento(numero, r, sug=None):
     l = [f"📐 <b>Orçamento R{r['rev']}</b> · {esc(numero)} · {esc(r.get('obra', ''))}",
          f"💰 Onerado: <b>{_brl(r.get('total_onerado'))}</b> · Desonerado: <b>{_brl(r.get('total_desonerado'))}</b>",
-         f"🔍 {r.get('divergencias', 0)} divergência(s) com o projetista (aba DIVERGÊNCIAS) · "
-         f"{r.get('sem_medida', 0)} parte(s) sem medida própria"]
+         f"🔎 {plural(r.get('divergencias', 0), 'divergência')} com o projetista (aba DIVERGÊNCIAS) · "
+         f"{plural(r.get('sem_medida', 0), 'parte')} sem medida própria"]
     conf = r.get("conferencia") or {}
     erros = sum((conf.get(p) or {}).get("erros", 0) for p in conf)
-    l.append(f"{'⚠️' if erros else '✅'} Conferência: {erros} erro(s)" +
-             ("" if r.get("coerentes", True) else " · ⚠️ onerado, desonerado e memória com entradas diferentes"))
+    l.append(f"{'⚠️' if erros else '✅'} Conferência: {plural(erros, 'erro')}" +
+             ("" if r.get("coerentes", True) else " · onerado, desonerado e memória com entradas diferentes"))
     comp = r.get("comparativo")
     if comp:
-        l.append(f"🔁 Revisão: {len(comp['entram'])} entram, {len(comp['saem'])} saem, {len(comp['mudam'])} mudam "
+        l.append(f"🔄 Revisão: {len(comp['entram'])} entram, {len(comp['saem'])} saem, {len(comp['mudam'])} mudam "
                  "(aba COMPARATIVO; células trocadas em amarelo)")
     if r.get("mantidas") or r.get("escolhas"):
-        l.append(f"🧑‍💼 Escolhas do orçamentista: {r.get('mantidas', 0)} célula(s) mantidas da planilha-modelo da mesma "
-                 f"obra (o projeto não traz o dado) · {len(r.get('escolhas') or [])} diferença(s) com o projeto "
-                 "(aba DIVERGÊNCIAS) — não são erro do robô")
+        l.append(f"👤 Escolhas do orçamentista: {plural(r.get('mantidas', 0), 'célula mantida', 'células mantidas')} "
+                 f"da planilha-modelo da mesma obra (o projeto não traz o dado) · "
+                 f"{plural(len(r.get('escolhas') or []), 'diferença')} com o projeto (aba DIVERGÊNCIAS). "
+                 "Não são erros da medição.")
     for a in (r.get("nao_coube") or [])[:5]:
-        l.append(f"✋ {esc(a)}")
+        l.append(f"⚠️ {esc(a)}")
     for a in sorted(r.get("alertas") or [], key=lambda a: "Premissas da planilha" not in a)[:6]:
-        l.append(f"🧾 {esc(a[:700])}" if "Premissas da planilha" in a else f"⚠️ {esc(a[:220])}")
+        l.append(f"📋 {esc(a[:700])}" if "Premissas da planilha" in a else f"⚠️ {esc(a[:220])}")
     itens = (sug or {}).get("itens_sugeridos") or []
     if itens:
-        l.append(f"\n💡 <b>Itens sugeridos</b> (fora do orçamento até você aceitar)")
+        l.append("\nℹ️ <b>Itens sugeridos</b> (ficam fora do orçamento até você aceitar)")
         l += [f"• {esc(i.get('descricao', ''))} — {esc(str(i.get('quant', '')))} {esc(i.get('un', ''))} · "
               f"{esc(i.get('cod') or 'sem código')} ({esc(i.get('situacao', ''))})" for i in itens[:8]]
     l.append("\nConfira as planilhas abaixo. Se editar, mande de volta aqui com o número do processo na legenda "
@@ -11970,7 +11990,7 @@ def texto_orcamento(numero, r, sug=None):
 def orcar_projeto(digitos):
     with _TRAVA_ORCANDO:
         if digitos in ORCANDO:
-            enviar("⏳ Já estou orçando esse processo. Espero terminar antes de começar outro.")
+            enviar("⏳ Já estou orçando este processo. Aguarde o resultado antes de pedir de novo.")
             return
         ORCANDO.add(digitos)
     try:
@@ -11984,17 +12004,17 @@ def _orcar_projeto(digitos):
     numero = numero_do_processo(digitos)
     arqs, mods = arquivos_do_projeto(digitos), modelos_para_orcar(digitos)
     if not arqs or not mods:
-        enviar("📐 Faltam os arquivos do projeto ou a planilha-modelo. Toque em 📐 Orçar projeto de novo para ver.")
+        enviar("📐 Faltam os arquivos do projeto ou a planilha-modelo. Toque em 📐 Orçar projeto de novo para ver o que falta.")
         return
     est = M.estado_obra(digitos)
     ass = _assinatura_orcamento(arqs, est)
     ultima = M.pasta_obra(digitos) / f"R{est.get('rev')}" / "resultado.json"
     if est.get("rev") and est.get("assinatura") == ass and ultima.exists():
         r = json.loads(ultima.read_text(encoding="utf-8"))
-        enviar(f"♻️ Nada mudou nos arquivos do projeto nem nas planilhas desde a R{r['rev']}: reenvio a mesma revisão "
+        enviar(f"🔄 Nada mudou nos arquivos do projeto nem nas planilhas desde a R{r['rev']}: reenvio a mesma revisão "
                "em vez de abrir outra.")
         for papel in M.PAPEIS:
-            enviar_arquivo(r["planilhas"][papel], f"📐 {numero} · R{r['rev']} · {papel}")
+            enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
         try:
             sug = json.loads((ultima.parent / "sugestoes.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -12003,7 +12023,7 @@ def _orcar_projeto(digitos):
                botoes=_filtrar([[b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
         return
     enviar(f"⏳ Orçando o projeto do processo <b>{esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
-           "No Raspberry leva de 5 a 20 minutos.", html=True)
+           "Leva de 5 a 20 min.", html=True)
     try:
         obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
         if est.get("rev"):
@@ -12018,14 +12038,15 @@ def _orcar_projeto(digitos):
             evento("erro", onde="sugestões do orçamento", erro=repr(e)[:200])
     except Exception as e:
         evento("erro", onde="orçar projeto", erro=repr(e)[:300])
-        enviar(f"⚠️ Não consegui montar o orçamento: {esc(str(e)[:300])}", html=True)
+        enviar("⚠️ Não consegui montar o orçamento. Confira os arquivos do projeto e tente de novo; se repetir, avise "
+               f"o administrador.\n<i>{esc(str(e)[:300])}</i>", html=True)
         return
     registrar("orçar projeto", f"{numero} R{r['rev']}")
     est = M.estado_obra(digitos)
     est["assinatura"] = _assinatura_orcamento(arqs, est)
     M.gravar_estado_obra(digitos, est)
     for papel in M.PAPEIS:
-        enviar_arquivo(r["planilhas"][papel], f"📐 {numero} · R{r['rev']} · {papel}")
+        enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
     enviar(texto_orcamento(numero, r, sug), html=True,
            botoes=_filtrar([[b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
 
@@ -12074,11 +12095,11 @@ def juntar_ao_sei(digitos):
     plan, est = _versao_final(digitos)
     numero = est.get("numero") or numero_do_processo(digitos)
     if not all(p.name and p.exists() for p in plan.values()):
-        enviar("📎 Não achei as três planilhas da versão final. Rode 📐 Orçar projeto antes.")
+        enviar("❌ Não encontrei as três planilhas da versão final. Toque em 📐 Orçar projeto antes.")
         return
     with tarefa.trava:                              # trava antes da conferência (minutos de LibreOffice)
         if tarefa.ocupada():
-            enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}). Toque de novo quando ela terminar.")
+            enviar(msg_ocupado())
             return
         tarefa.nome, tarefa.inicio, tarefa.parar = "juntar orçamento", time.time(), False
     try:
@@ -12091,7 +12112,7 @@ def juntar_ao_sei(digitos):
 def _juntar_ao_sei(M, digitos, plan, est, numero):
     conf = M.conferir_final(plan)
     if conf["erros"] or not conf["coerentes"]:
-        enviar(f"⛔ Juntada bloqueada: a conferência da versão final achou {conf['erros']} erro(s)"
+        enviar(f"🛑 Juntada bloqueada: a conferência da versão final achou {plural(conf['erros'], 'erro')}"
                + ("" if conf["coerentes"] else " e as entradas de onerado, desonerado e memória não batem")
                + ". Corrija a planilha e mande de novo.")
         return
@@ -12099,8 +12120,9 @@ def _juntar_ao_sei(M, digitos, plan, est, numero):
     if sessao == 2 and tem_credencial():
         sessao = 0 if entrar_no_sei(avisar=False) else 2
     if sessao != 0:
-        enviar(f"⚠️ Não comecei: sessão do SEI {DESCR_SESSAO.get(sessao, sessao)}.",
-               botoes={"inline_keyboard": [[b("🔐 Entrar no SEI", "go:entrar")]]})
+        enviar(f"⚠️ Não comecei: o SEI não está pronto ({DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
+               "e peça de novo.",
+               botoes={"inline_keyboard": [[b("🔑 Entrar no SEI", "go:entrar")]]})
         return
     rev = est.get("rev", 1)
     dir_rev = M.pasta_obra(digitos) / f"R{rev}"
@@ -12118,11 +12140,12 @@ def _juntar_ao_sei(M, digitos, plan, est, numero):
          "data": datetime.now().strftime("%d/%m/%Y")} for p, a in zip(M.PAPEIS, arquivos)],
         "anexados": anterior.get("anexados", [])})
     painel = Painel("Juntar orçamento ao SEI", "📎")
-    painel.atualizar(0.0, etapa="🌐 Usando o navegador do robô", detalhe="nada é assinado nem enviado", forcar=True)
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)
     tarefa.painel, tarefa.chrome = painel, True
     r = rodar_preparar(["externo", numero, str(novo)], painel, 0.0, 0.95)
     registrar("juntar orçamento ao SEI", f"{numero} R{rev}: {r.get('incluidos', 0)} PDF(s)")
-    painel.concluir(f"Processo <b>{esc(numero)}</b>: {r.get('incluidos', 0)} PDF(s) do orçamento incluído(s) como "
+    painel.concluir(f"Processo <b>{esc(numero)}</b>: "
+                    f"{plural(r.get('incluidos', 0), 'PDF do orçamento incluído', 'PDFs do orçamento incluídos')} como "
                     "documento externo. <b>Nada foi assinado nem enviado.</b>"
                     + ("" if r.get("ok") else f"\n⚠️ {esc(r.get('mensagem', ''))}"), "✅" if r.get("ok") else "⚠️")
 
@@ -12139,7 +12162,7 @@ def botoes_aprovacao(nome, legenda, pasta_id):
     papel = M.papel_do_nome(nome)
     papeis = [papel] if papel else list(M.PAPEIS)
     rot = {"onerado": "onerado", "desonerado": "desonerado", "memoria": "memória"}
-    return {"inline_keyboard": [[b(f"✅ Usar como versão aprovada ({rot[p]})", f"op:apr:{dig}:{p}:{pasta_id}")]
+    return {"inline_keyboard": [[b(f"✅ Aprovar ({rot[p]})", f"op:apr:{dig}:{p}:{pasta_id}")]
                                 for p in papeis]}
 
 
@@ -12158,7 +12181,8 @@ def receber_projeto(msg, digitos):
     d = msg["document"]
     nome = re.sub(r"[^\w.\- ]", "_", d.get("file_name") or "projeto")
     if d.get("file_size", 0) > LIMITE_TELEGRAM_MB * 1048576:
-        enviar(f"⚠️ {nome} passa de {LIMITE_TELEGRAM_MB} MB, o limite do Telegram para o robô.")
+        enviar(f"⚠️ {nome} passa de {LIMITE_TELEGRAM_MB} MB, o limite do Telegram para arquivos. Reduza o arquivo "
+               "e mande de novo.")
         return
     pasta = M.pasta_obra(digitos) / "projeto"
     pasta.mkdir(parents=True, exist_ok=True)
@@ -12187,14 +12211,14 @@ def receber_projeto(msg, digitos):
                         shutil.copyfileobj(origem, destino, 1024 * 1024)
         except zipfile.BadZipFile:
             arq.unlink()
-            enviar(f"⚠️ {esc(nome)} não é um zip válido (corrompido no envio?). Mande de novo.", html=True)
+            enviar(f"⚠️ Não consegui abrir {esc(nome)}: o arquivo .zip parece corrompido. Mande de novo.", html=True)
             return
         arq.unlink()
         if renomeados:
-            enviar("ℹ️ Nomes repetidos em subpastas do zip, renomeados com o nome da pasta: "
+            enviar("ℹ️ Havia nomes repetidos em subpastas do zip; renomeei com o nome da pasta: "
                    + esc(", ".join(renomeados[:10])), html=True)
         if recusados:
-            enviar("⚠️ Arquivos do zip grandes demais para o Raspberry, não extraídos: " + esc(", ".join(recusados[:10])),
+            enviar("⚠️ Não extraí estes arquivos do zip, grandes demais para processar: " + esc(", ".join(recusados[:10])),
                    html=True)
     registrar("projeto para orçar", f"{digitos}: {nome}")
     menu_orcar(digitos)
@@ -12202,14 +12226,15 @@ def receber_projeto(msg, digitos):
 
 def tratar_botao_orcar(acao, resto, msg_id):
     if sei_unidades.ativa() != "GERCON":
-        enviar("📐 O orçamento a partir de projeto é da caixa da GERCON.")
+        enviar("🔒 O orçamento a partir de projeto só existe na caixa da GERCON. Para usá-lo, troque de caixa em "
+               "📍 Trocar caixa.")
         return
     partes = resto.split(":")
     sub, digitos = partes[0], (partes[1] if len(partes) > 1 else "")
     if acao == "op" and sub == "ini":
         menu_orcar(digitos, msg_id)
     elif acao == "op" and sub == "ok":
-        editar(msg_id, "▶️ Orçando…")
+        editar(msg_id, "⏳ Orçando o projeto…")
         em_thread(orcar_projeto, digitos)
     elif acao == "op" and sub == "x":
         editar(msg_id, "✖️ Orçamento cancelado.")
@@ -12228,19 +12253,19 @@ def tratar_botao_orcar(acao, resto, msg_id):
             arq = next((a for a in sorted(pasta.glob("*")) if a.suffix.lower() in (".xls", ".xlsx", ".xlsm")
                         and not a.name.lower().startswith("comparativo_")), None)
         if not arq or papel not in M.PAPEIS:
-            enviar("⚠️ Não achei a planilha recebida.")
+            enviar("⚠️ Não encontrei a planilha recebida. Mande-a de novo com o número do processo na legenda.")
             return
         M.marcar_aprovada(digitos, arq, papel, "telegram")
         registrar("orçamento aprovado", f"{digitos} {papel}: {arq.name}")
         editar(msg_id, f"✅ {esc(arq.name)} é agora a versão aprovada ({papel}). A próxima revisão parte dela.", html=True)
     elif acao == "oj" and sub == "sei":
         plan, est = _versao_final(digitos)
-        origem = "aprovada pelo orçamentista" if est.get("aprovada") else f"R{est.get('rev')} do robô"
+        origem = "aprovada pelo orçamentista" if est.get("aprovada") else f"R{est.get('rev')}, que preparei"
         editar(msg_id, f"📎 <b>Juntar ao SEI</b> o orçamento ({origem}) do processo "
-                       f"{esc(est.get('numero') or digitos)}?\nVão 3 PDFs como documento externo: Anexo V onerado, "
-                       "Anexo V desonerado e Anexo VIII memória. A conferência roda antes e bloqueia se achar erro. "
-                       "<b>Nada é assinado nem enviado.</b>", html=True,
-               botoes={"inline_keyboard": [[b("✅ Juntar", f"oj:ok:{digitos}"), b("✖️ Não", f"op:x:{digitos}")]]})
+                       f"{esc(est.get('numero') or digitos)}?\nIncluo 3 PDFs como documento externo: Anexo V onerado, "
+                       "Anexo V desonerado e Anexo VIII memória de cálculo. Antes, confiro a versão final; se houver "
+                       "erro, não incluo nada. <b>Nada é assinado nem enviado.</b>", html=True,
+               botoes={"inline_keyboard": [[b("✅ Juntar", f"oj:ok:{digitos}"), b("✖️ Cancelar", f"op:x:{digitos}")]]})
     elif acao == "oj" and sub == "ok":
         editar(msg_id, "📎 Conferindo a versão final e juntando ao SEI…")
         em_thread(juntar_ao_sei, digitos)
@@ -12249,7 +12274,7 @@ def tratar_botao_orcar(acao, resto, msg_id):
 def gerar_peca(digitos, i, nid=""):
     modelos = ler_modelos()
     if not (0 <= i < len(modelos)):
-        enviar("Modelo não encontrado.")
+        enviar("❌ Não encontrei este modelo. Toque de novo em 📝 Produzir documento.")
         return
     mod = modelos[i]
     m = nova_minuta(digitos, mod["nome"], "redigir")
@@ -12272,25 +12297,26 @@ def gerar_peca(digitos, i, nid=""):
 
 def pedir_numero_peca(m, depois="orientacao"):
     ESPERAS[chat_atual()] = {"acao": "novo_pecanum", "extra": f"{m['id']}:{depois}", "ate": time.time() + 1800}
-    enviar(f"🔢 <b>{esc(m['tipo'])}</b> · qual o <b>número da {sei_unidades.ativa()}</b>? (ex.: 87, que vira 87/{datetime.now().year})\nVai no título da análise e no "
-           "nome do documento na árvore do SEI. Se ainda não tiver, fica XX/202X e você informa depois.", html=True,
-           botoes={"inline_keyboard": [[b("⏭️ Ainda não tenho (XX/202X)", f"pn:{m['id']}:{depois}")]]})
+    enviar(f"📝 <b>{esc(m['tipo'])}</b> · qual é o <b>número do documento na {sei_unidades.ativa()}</b>? (ex.: 87, que "
+           f"vira 87/{datetime.now().year})\nEle vai no título da análise e no nome do documento na árvore do SEI. Se "
+           "ainda não tiver, fica XX/202X e você informa depois.", html=True,
+           botoes={"inline_keyboard": [[b("▶️ Ainda não tenho", f"pn:{m['id']}:{depois}")]]})
 
 
 def pedir_orientacao(m, msg_id=None):
     """2026-11-01.1: antes de redigir QUALQUER documento, pergunta a instrução (foco, destaque ou informação que não está no
     processo). A resposta vai em "pedido_usuario" e o Claude a segue com prioridade."""
     ESPERAS[chat_atual()] = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800}
-    texto = (("📐" if m.get("modelo") else "✍️") + f" <b>{esc(m['tipo'])}</b>"
+    texto = (f"📝 <b>{esc(m['tipo'])}</b>"
              + (f" nº {esc(m['numero_peca'])}" if m.get("numero_peca") else "") + f" · {esc(m['numero'])}\n\n"
-             "🎯 <b>Alguma instrução para este documento?</b>\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
+             "<b>Alguma instrução para este documento?</b>\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
              "<b>informar</b> algo que não está no processo. Exemplos:\n"
              "• \"foque na falta da ART de pavimentação\"\n"
              "• \"o interessado informou por telefone que vai reapresentar o memorial\"\n"
              "• \"tom mais firme, é a terceira reapresentação\"\n"
              "• \"encaminhar à SEPLANH, e não à DIRPPO\"\n\n"
-             "Mande agora ou toque em <b>Sem instrução</b> para seguir só a análise do processo.")
-    botoes = {"inline_keyboard": [[b("▶️ Sem instrução: seguir a análise", f"mg:{m['id']}")]]}
+             "Mande agora ou toque em <b>▶️ Sem instrução</b> para seguir só a análise do processo.")
+    botoes = {"inline_keyboard": [[b("▶️ Sem instrução", f"mg:{m['id']}")]]}
     editar(msg_id, texto, botoes=botoes) if msg_id else enviar(texto, html=True, botoes=botoes)
 
 
@@ -12298,12 +12324,12 @@ def iniciar_redacao(mid):
     """Depois da instrução (ou do Sem instrução): manda redigir. O ✍️ Responder automático segue para o rascunho no SEI."""
     m = ler_minuta(mid)
     if not m:
-        enviar("Minuta não encontrada (talvez descartada).")
+        enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
         return
     if m.get("automatica"):
         processar_minuta(mid, f"Resposta automática de {m['numero']}", depois=responder_depois_de_redigir)
     else:
-        processar_minuta(mid, "Redigindo")
+        processar_minuta(mid, "Redigindo o documento")
 
 
 NUM_PECA = re.compile(r"\b(\d{1,4})\s*/\s*(\d{4})\b")
@@ -12331,14 +12357,15 @@ def gravar_numero_peca(mid, texto, depois):
     """Número informado (ou não) para a análise técnica: guarda, troca no título do texto e segue."""
     m = ler_minuta(mid)
     if not m:
-        enviar("Minuta não encontrada.")
+        enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
         return
     numero = ""
     if texto is not None:
         numero = interpretar_numero_peca(texto)
         if not numero:
             pedir_numero_peca(m, depois)
-            enviar("Não reconheci o número. Mande só o número (ex.: 87, que vira 87/" + str(datetime.now().year) + ") ou 87/2026.")
+            enviar("❔ Não reconheci o número. Mande só o número (ex.: 87, que vira 87/" + str(datetime.now().year)
+                   + ") ou no formato 87/2026.")
             return
     m["numero_peca"] = numero
     if numero and m.get("texto"):                    # texto já pronto: troca o número do título
@@ -12353,8 +12380,10 @@ def gravar_numero_peca(mid, texto, depois):
     if depois == "orientacao":
         pedir_orientacao(m)
     elif numero and m.get("status") == "no_sei" and nivel_de(chat_atual()) == "admin":
-        enviar(f"🔢 Número anotado: <b>{numero}</b>. O documento já está no SEI: gravo o nome na árvore (<b>{esc(nome_arvore_da_minuta(m))}</b>)? (O título dentro do texto já criado você ajusta no editor do SEI.)", html=True,
-               botoes={"inline_keyboard": [[b("🏷️ Gravar no SEI", f"pnm:{mid}"), b("⬅️ Minuta", f"mm:{mid}")]]})
+        enviar(f"✅ Número anotado: <b>{numero}</b>. O documento já está no SEI. Gravo o nome na árvore "
+               f"(<b>{esc(nome_arvore_da_minuta(m))}</b>)?\n<i>O título dentro do texto já criado precisa ser ajustado "
+               "por você no editor do SEI.</i>", html=True,
+               botoes={"inline_keyboard": [[b("📝 Gravar no SEI", f"pnm:{mid}"), b("◀️ Voltar", f"mm:{mid}")]]})
     else:
         mostrar_minuta(mid)
 
@@ -12376,7 +12405,7 @@ def tratar_botao_novo(acao, resto, msg_id):
         m = ler_minuta(resto)
         if m and nome_arvore_da_minuta(m):
             if msg_id:
-                editar(msg_id, "👍 Pedido recebido. A barra vem a seguir.")
+                editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
             preparar_no_sei("nome", resto.split("_")[0], resto)
         return
     if acao == "pp":                                 # 📐 Peça técnica no cartão
@@ -12393,7 +12422,7 @@ def tratar_botao_novo(acao, resto, msg_id):
         novo_comecar(msg_id)
     elif sub == "ja":                                # processo já montado no SEI
         ESPERAS[chat_atual()] = {"acao": "novo_existente", "extra": "", "ate": time.time() + 1800}
-        enviar("📝 Mande o <b>número do processo</b> já montado (com ou sem pontuação):", html=True,
+        enviar("📄 Mande o <b>número do processo</b> que já existe no SEI (com ou sem pontuação).", html=True,
                botoes=teclado("Ex.: 26.18.000001234-5"))
     elif sub == "tp":                                # tipo já usado
         nid, _, i = nid.partition(":")
@@ -12402,7 +12431,7 @@ def tratar_botao_novo(acao, resto, msg_id):
             ESPERAS.pop(chat_atual(), None)
             alterar_novo(nid, tipo_processo=sug[int(i)])
             if msg_id:
-                editar(msg_id, f"🗂️ Tipo: <b>{esc(sug[int(i)])}</b>")
+                editar(msg_id, f"📋 Tipo: <b>{esc(sug[int(i)])}</b>")
             novo_perguntar(nid)
     elif sub == "tq":                                # tipo escolhido na lista do SEI
         nid, _, i = nid.partition(":")
@@ -12411,7 +12440,7 @@ def tratar_botao_novo(acao, resto, msg_id):
             ESPERAS.pop(chat_atual(), None)
             alterar_novo(nid, tipo_processo=tipos[int(i)])
             if msg_id:
-                editar(msg_id, f"🗂️ Tipo: <b>{esc(tipos[int(i)])}</b>")
+                editar(msg_id, f"📋 Tipo: <b>{esc(tipos[int(i)])}</b>")
             novo_perguntar(nid)
     elif sub == "lt":                                # ler a lista de tipos no SEI (só leitura)
         ler_tipos_no_sei(nid)
@@ -12420,13 +12449,13 @@ def tratar_botao_novo(acao, resto, msg_id):
         if msg_id:
             trocar_botoes(msg_id, {"inline_keyboard": []})
         ESPERAS[chat_atual()] = {"acao": "novo_anexar", "extra": nid, "ate": time.time() + 3600}
-        enviar("📂 Mande o <b>número do processo</b> em que os arquivos serão incluídos:", html=True,
+        enviar("📎 Mande o <b>número do processo</b> em que os arquivos serão incluídos.", html=True,
                botoes=teclado("Ex.: 26.18.000001234-5"))
     elif sub == "dn":                                # arquivos recebidos: processo novo
         alterar_novo(nid, etapa="dados", origem="novo")
         if msg_id:
             trocar_botoes(msg_id, {"inline_keyboard": []})
-        enviar("🆕 <b>Abrir processo novo</b> com esses arquivos. Vou pedir o <b>tipo</b>, a <b>especificação</b> e o "
+        enviar("🆕 <b>Abrir processo novo</b> com estes arquivos. Vou pedir o <b>tipo</b>, a <b>especificação</b> e o "
                "<b>interessado</b>. Nada vai para o SEI antes da sua confirmação no fim.", html=True)
         novo_perguntar(nid)
     elif sub == "si":                                # sem interessado
@@ -12445,7 +12474,7 @@ def tratar_botao_novo(acao, resto, msg_id):
     elif sub == "vw":
         n = ler_novo(nid)
         if not n:
-            enviar("Esse processo novo não existe mais.")
+            enviar("❌ Este processo novo não existe mais. Comece de novo em 🆕 Novo processo.")
         elif n.get("etapa") in ("destino", "numero_destino"):
             alterar_novo(nid, etapa="destino", msg_lista=None)
             NOVO_ATIVO[chat_atual()] = nid
@@ -12461,31 +12490,31 @@ def tratar_botao_novo(acao, resto, msg_id):
             mostrar_novo(nid)
     elif sub == "ed":
         ESPERAS[chat_atual()] = {"acao": "novo_corrigir", "extra": nid, "ate": time.time() + 1800}
-        enviar("✏️ Mande as correções, uma por linha, pelo número da lista:\n"
+        enviar("📝 Mande as correções, uma por linha, começando pelo número do item na lista:\n"
                "<code>2 tipo Memorial Descritivo</code>\n<code>3 nome Drenagem - Planta Geral</code>\n"
                "<code>1 data 12/09/2026</code>\n<code>4 formato digitalizado</code>\n<code>5 remover</code>\n"
                "ou <code>tipo do processo …</code>, <code>especificação …</code>, <code>interessado …</code>", html=True)
     elif sub == "ok":
         n = ler_novo(nid) or {}
         cl = n.get("classificacao") or []
-        editar(msg_id, f"🏛️ <b>Iniciar o processo no SEI?</b>\nO robô usa o navegador do robô para:\n"
-                       f"1. iniciar o processo <b>{esc(n.get('tipo_processo'))}</b> na GEREST, público, com a "
-                       f"especificação \"{esc(n.get('especificacao'))}\";\n"
-                       f"2. incluir os <b>{len(cl)} documento(s) externo(s)</b>, um a um;\n"
-                       "3. coletar o processo para o robô.\n<b>Não assina, não envia e não tramita.</b>\n"
-                       "⚠️ Um processo iniciado não pode ser desfeito pelo robô.",
-               botoes={"inline_keyboard": [[b("✅ Sim, criar", f"np:go:{nid}"), b("⬅️ Voltar", f"np:vw:{nid}")]]})
+        editar(msg_id, f"📤 <b>Iniciar o processo no SEI?</b>\nNo navegador do SEI, vou:\n"
+                       f"1. iniciar o processo <b>{esc(n.get('tipo_processo'))}</b> na {sei_unidades.ativa()}, com "
+                       f"nível de acesso público e a especificação \"{esc(n.get('especificacao'))}\";\n"
+                       f"2. incluir <b>{plural(len(cl), 'documento externo', 'documentos externos')}</b>, um a um;\n"
+                       "3. ler o processo criado.\n<b>Não assino, não envio e não tramito.</b>\n"
+                       "⚠️ Depois de iniciado, não consigo desfazer o processo.",
+               botoes={"inline_keyboard": [[b("✅ Sim, criar", f"np:go:{nid}"), b("◀️ Voltar", f"np:vw:{nid}")]]})
     elif sub == "go":
         if msg_id:
-            editar(msg_id, "👍 Pedido recebido. A barra vem a seguir.")
+            editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
         criar_novo_no_sei(nid)
     elif sub == "ia":                                # incluir em processo existente: confirmação
         n = ler_novo(nid) or {}
         cl = n.get("classificacao") or []
-        editar(msg_id, f"🏛️ <b>Incluir {len(cl)} documento(s) externo(s) no processo {esc(n.get('numero'))}?</b>\n"
-                       "O robô usa o navegador do robô para incluir cada arquivo com o tipo, o nome e a data da lista, e "
-                       "depois coleta o processo. <b>Não assina, não envia e não tramita.</b>",
-               botoes={"inline_keyboard": [[b("✅ Sim, incluir", f"np:re:{nid}"), b("⬅️ Voltar", f"np:vw:{nid}")]]})
+        editar(msg_id, f"📤 <b>Incluir {plural(len(cl), 'documento externo', 'documentos externos')} no processo "
+                       f"{esc(n.get('numero'))}?</b>\nNo navegador do SEI, incluo cada arquivo com o tipo, o nome e a "
+                       "data da lista e, depois, leio o processo de novo. <b>Não assino, não envio e não tramito.</b>",
+               botoes={"inline_keyboard": [[b("✅ Sim, incluir", f"np:re:{nid}"), b("◀️ Voltar", f"np:vw:{nid}")]]})
     elif sub == "re":                                # incluir os que faltaram
         criar_novo_no_sei(nid)
     elif sub in ("ap", "as"):
@@ -12510,7 +12539,7 @@ def tratar_botao_novo(acao, resto, msg_id):
         else:
             import shutil
             shutil.rmtree(PASTA_NOVOS / re.sub(r"[^0-9_]", "", nid), ignore_errors=True)
-            texto = "🗑️ Cancelado; os arquivos recebidos foram apagados do aparelho. Nada foi para o SEI."
+            texto = "✖️ Cancelado. Apaguei os arquivos recebidos, e nada foi para o SEI."
         editar(msg_id, texto) if msg_id else enviar(texto)
 
 
@@ -12525,23 +12554,23 @@ def responder_novo(acao, nid, texto):
         exato = [t for _, t in achados if normalizar_txt(t) == normalizar_txt(texto)]
         if exato or len(achados) == 1:
             alterar_novo(nid, tipo_processo=(exato or [achados[0][1]])[0])
-            enviar(f"🗂️ Tipo: <b>{esc((exato or [achados[0][1]])[0])}</b>", html=True)
+            enviar(f"📋 Tipo: <b>{esc((exato or [achados[0][1]])[0])}</b>", html=True)
             novo_perguntar(nid)
             return
         ESPERAS[chat_atual()] = {"acao": "novo_tipo", "extra": nid, "ate": time.time() + 1800}
         if not achados:
-            enviar(f"Nenhum tipo do SEI tem \"{esc(texto[:40])}\". Tente outra palavra.", html=True,
+            enviar(f"❔ Nenhum tipo do SEI tem \"{esc(texto[:40])}\". Tente outra palavra.", html=True,
                    botoes={"inline_keyboard": [[b("✖️ Cancelar", f"np:x:{nid}")]]})
             return
         linhas = [[b(t[:60], f"np:tq:{nid}:{i}")] for i, t in achados[:12]]
-        enviar(f"🗂️ <b>{len(achados)} tipo(s)</b> com \"{esc(texto[:40])}\"" + (": mostro os 12 primeiros; "
-               "escreva mais uma palavra para filtrar." if len(achados) > 12 else ". Toque no certo:"), html=True,
+        enviar(f"📋 <b>{plural(len(achados), 'tipo')}</b> com \"{esc(texto[:40])}\"" + (": mostro os 12 primeiros; "
+               "escreva mais uma palavra para filtrar." if len(achados) > 12 else ". Toque no tipo certo."), html=True,
                botoes={"inline_keyboard": linhas + [[b("✖️ Cancelar", f"np:x:{nid}")]]})
     elif acao == "novo_espec":
         espec = texto.strip()
         if len(espec) > 100:
-            enviar(f"A especificação ficou com {len(espec)} caracteres; o SEI aceita até 100. Usei os 100 primeiros; "
-                   "corrija na conferência se quiser (\"especificação …\").")
+            enviar(f"⚠️ A especificação ficou com {len(espec)} caracteres, e o SEI aceita até 100. Usei os 100 primeiros. "
+                   "Se quiser, corrija na conferência (\"especificação …\").")
         alterar_novo(nid, especificacao=espec[:100])
         novo_perguntar(nid)
     elif acao == "novo_interessado":
@@ -12563,14 +12592,14 @@ def responder_novo(acao, nid, texto):
         nums = numeros_do_texto(texto)
         if not nums:
             ESPERAS[chat_atual()] = {"acao": "novo_existente", "extra": "", "ate": time.time() + 1800}
-            enviar("Não reconheci o número. Mande, por exemplo, 26.18.000001234-5.")
+            enviar("❔ Não reconheci o número do processo. Mande no formato 26.18.000001234-5.")
             return
         processo_montado(modulo_resumo().formatar_numero(nums[0]))
     elif acao == "novo_anexar":
         nums = numeros_do_texto(texto)
         if not nums:
             ESPERAS[chat_atual()] = {"acao": "novo_anexar", "extra": nid, "ate": time.time() + 3600}
-            enviar("Não reconheci o número. Mande, por exemplo, 26.18.000001234-5.")
+            enviar("❔ Não reconheci o número do processo. Mande no formato 26.18.000001234-5.")
             return
         numero = modulo_resumo().formatar_numero(nums[0])
         espec = ""
@@ -12586,7 +12615,7 @@ def responder_novo(acao, nid, texto):
         nums = numeros_do_texto(texto)
         if not nums:
             ESPERAS[chat_atual()] = {"acao": "novo_numero", "extra": nid, "ate": time.time() + 3600}
-            enviar("Não reconheci o número. Mande, por exemplo, 26.18.000001234-5.")
+            enviar("❔ Não reconheci o número do processo. Mande no formato 26.18.000001234-5.")
             return
         alterar_novo(nid, numero=modulo_resumo().formatar_numero(nums[0]), etapa="anexando")
         enviar(f"Anotado: {modulo_resumo().formatar_numero(nums[0])}. Sigo com os documentos.")
@@ -12594,7 +12623,7 @@ def responder_novo(acao, nid, texto):
 
 
 # ------------------------------------------------------------ produzir análise técnica: revisão das pendências
-ROTULO_PEND = {"pendente": "⬜", "mantida": "✅", "justificada": "💬", "descartada": "🗑️"}
+ROTULO_PEND = {"pendente": "a revisar", "mantida": "mantida", "justificada": "justificada", "descartada": "descartada"}
 
 
 def arq_revisao(digitos):
@@ -12620,19 +12649,19 @@ def menu_produzir(digitos, msg_id=None):
     """📝 Produzir documento: análise técnica (com revisão das pendências), as outras peças pelos modelos
     da GEREST, ou um documento livre (Despacho, Ofício, Memorando…)."""
     numero = modulo_resumo().formatar_numero(digitos)
-    linhas = [[b("📐 Análise técnica (revisa as pendências antes)", f"pa:{digitos}")]]
+    linhas = [[b("📐 Análise técnica", f"pa:{digitos}")]]
     for i, mod in enumerate(ler_modelos()):
         if not modelo_numerado(mod):                 # termo e despachos pelos modelos, direto
             linhas.append([b(mod.get("botao") or mod["nome"], f"pt:{digitos}:{i}")])
-    linhas.append([b("✍️ Outro documento (sem modelo: o Claude redige)", f"rd:{digitos}")])
-    linhas.append([b("⬅️ Cartão do processo", f"pc:{digitos}")])
-    texto = (f"📝 <b>Produzir documento</b> · {numero}\nQual documento?\n"
-             "📐 <b>Análise técnica</b>: mostra as pendências da análise para você manter, justificar ou descartar e "
-             "depois escolhe o modelo (correções ou aprovação).\nOs modelos da GEREST seguem a estrutura padrão; "
-             "<b>Outro documento</b> (Despacho, Ofício, Memorando, Nota Técnica, Informação, Parecer ou o tipo que você "
-             "digitar) não tem modelo: o Claude redige a partir da leitura do processo, ou revisa o seu texto.\n"
-             "Em todos: conferência dos [CONFERIR] aqui, nível de acesso, 1 linha depois do cabeçalho, links SEI e "
-             "sem a data do rodapé.")
+    linhas.append([b("📝 Outro documento", f"rd:{digitos}")])
+    linhas.append([b("◀️ Voltar", f"pc:{digitos}")])
+    texto = (f"📝 <b>Produzir documento</b> · {numero}\nQual documento?\n\n"
+             "📐 <b>Análise técnica</b>: mostro as pendências da análise para você manter, justificar ou descartar; "
+             "depois, você escolhe o modelo (correções ou aprovação).\n"
+             "📝 <b>Outro documento</b> (Despacho, Ofício, Memorando, Nota Técnica, Informação, Parecer ou o tipo que "
+             "você digitar): não tem modelo. O Claude redige a partir da leitura do processo ou revisa o seu texto.\n"
+             "Os demais botões são os modelos da unidade.\n"
+             "<i>Em todos, você confere os trechos marcados [CONFERIR] e escolhe o nível de acesso antes de ir ao SEI.</i>")
     if msg_id:
         editar(msg_id, texto, botoes=_filtrar(linhas))
     else:
@@ -12647,11 +12676,12 @@ def produzir_analise(digitos, nid=""):
         if nivel_de(chat_atual()) == "admin":
             processo_montado(numero)
         else:
-            enviar(f"O processo {numero} ainda não foi coletado. Peça /varrer {numero} e depois toque de novo.")
+            enviar(f"O processo {numero} ainda não foi lido no SEI. Mande /varrer {numero} e, depois, toque de novo.")
         return
     if not (pasta / "analise.json").exists():
         if nivel_de(chat_atual()) != "admin":
-            enviar(f"O processo {numero} ainda não tem análise: toque em 🧠 Analisar no cartão e depois em 📝 de novo.")
+            enviar(f"O processo {numero} ainda não tem análise. Toque em 🧠 Analisar no cartão e, depois, em "
+                   "📝 Produzir documento de novo.")
             return
         if not nid:
             nid = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -12670,25 +12700,28 @@ def produzir_analise(digitos, nid=""):
         r = {"numero": numero, "analise_em": analise_em, "profundidade": a.get("profundidade", ""),
              "itens": [{"texto": t, "status": "pendente"} for t in pend], "nid": nid}
         gravar_revisao(digitos, r)
-    tipo = "🔬 profunda" if r.get("profundidade") == "minuciosa" else "🧠 padrão"
+    tipo = " aprofundada" if r.get("profundidade") == "minuciosa" else ""
     n = len(r["itens"])
     if not n:
-        enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nA análise {tipo} não apontou pendências.", html=True)
+        enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nA análise{tipo} não apontou pendências.", html=True)
         fechar_revisao(digitos)
         return
     feitos = sum(1 for x in r["itens"] if x["status"] != "pendente")
     if feitos == n:                                  # revisão já feita: resumo e modelos (ou revisar de novo)
-        enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nAs {n} pendência(s) da análise {tipo} já foram revisadas.",
-               html=True, botoes={"inline_keyboard": [[b("🔄 Revisar as pendências de novo", f"pa:rs:{digitos}")],
-                                                      [b("🔬 Refazer a análise profunda antes", f"am:{digitos}")]]})
+        enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\n"
+               + ("A pendência" if n == 1 else f"As {n} pendências") + f" da análise{tipo} já "
+               + ("foi revisada." if n == 1 else "foram revisadas."),
+               html=True, botoes={"inline_keyboard": [[b("🔄 Revisar de novo", f"pa:rs:{digitos}")],
+                                                      [b("🔬 Refazer aprofundada", f"am:{digitos}")]]})
         fechar_revisao(digitos)
         return
-    enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nA análise {tipo} de {analise_em[8:10]}/{analise_em[5:7]} "
-           f"apontou <b>{n} pendência(s)</b>" + (f" ({feitos} já revisada(s))" if feitos else "") + ". Vou mostrar uma "
-           "por uma:\n✅ <b>Mantém</b> · entra na análise técnica como adequação ou documento pendente\n"
-           "💬 <b>Justificar</b> · você explica por que não se exige; sai da lista e a justificativa pode ir para o histórico\n"
-           "🗑️ <b>Descartar</b> · não procede\nNo fim, eu sugiro o modelo: com algo mantido, correções; sem nada, aprovação.",
-           html=True, botoes={"inline_keyboard": [[b("🔬 Refazer a análise profunda antes", f"am:{digitos}")]]})
+    enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nA análise{tipo} de {analise_em[8:10]}/{analise_em[5:7]} "
+           f"apontou <b>{plural(n, 'pendência')}</b>"
+           + (f" ({plural(feitos, 'já revisada', 'já revisadas')})" if feitos else "") + ". Mostro uma por vez:\n"
+           "✅ <b>Mantém</b>: entra na análise técnica como adequação ou documento pendente.\n"
+           "💬 <b>Justificar</b>: você explica por que não se exige; sai da lista, e a justificativa pode ir para o histórico.\n"
+           "✖️ <b>Descartar</b>: não procede.\nNo fim, sugiro o modelo: com algo mantido, correções; sem nada mantido, aprovação.",
+           html=True, botoes={"inline_keyboard": [[b("🔬 Refazer aprofundada", f"am:{digitos}")]]})
     proxima = next((i for i, x in enumerate(r["itens"]) if x["status"] == "pendente"), None)
     if proxima is None:
         fechar_revisao(digitos)
@@ -12701,14 +12734,14 @@ def mostrar_pendencia(digitos, i, msg_id=None):
     if not r or not (0 <= i < len(r["itens"])):
         return
     it = r["itens"][i]
-    t = (f"⚠️ <b>Pendência {i + 1} de {len(r['itens'])}</b> {ROTULO_PEND[it['status']]}\n\n{esc(it['texto'][:3300])}"
+    t = (f"⚠️ <b>Pendência {i + 1} de {len(r['itens'])}</b> · {ROTULO_PEND[it['status']]}\n\n{esc(it['texto'][:3300])}"
          + (f"\n\n💬 <i>{esc(it.get('justificativa', ''))[:400]}</i>" if it.get("justificativa") else ""))
     teclado = [[b("✅ Mantém", f"pa:k:{digitos}:{i}"), b("💬 Justificar", f"pa:j:{digitos}:{i}"),
-                b("🗑️ Descartar", f"pa:d:{digitos}:{i}")]]
+                b("✖️ Descartar", f"pa:d:{digitos}:{i}")]]
     nav = []
     if i > 0:
-        nav.append(b("⬅️ Anterior", f"pa:v:{digitos}:{i - 1}"))
-    nav.append(b("⏭️ Manter as restantes", f"pa:ka:{digitos}"))
+        nav.append(b("◀️ Anterior", f"pa:v:{digitos}:{i - 1}"))
+    nav.append(b("✅ Manter as restantes", f"pa:ka:{digitos}"))
     teclado.append(nav)
     if msg_id:
         editar(msg_id, t, botoes={"inline_keyboard": teclado})
@@ -12731,12 +12764,12 @@ def marcar_pendencia(digitos, i, status, msg_id=None, justificativa=""):
     proxima = next((k for k in list(range(i + 1, len(r["itens"]))) + list(range(0, i))
                     if r["itens"][k]["status"] == "pendente"), None)
     if justificativa:                                  # resposta digitada: o cartão antigo fica, segue em mensagem nova
-        enviar(f"💬 Justificativa anotada na pendência {i + 1}.", botoes={"inline_keyboard": [[
-            b("📚 Vale como regra para outros processos", f"pa:r:{digitos}:{i}")]]})
+        enviar(f"💬 Justificativa anotada na pendência {i + 1}. Se ela vale também para outros processos, toque em "
+               "⚖️ Vale como regra.", botoes={"inline_keyboard": [[b("⚖️ Vale como regra", f"pa:r:{digitos}:{i}")]]})
         msg_id = None
     if proxima is None:
         if msg_id:
-            editar(msg_id, f"✅ Pendência {i + 1}: {ROTULO_PEND[status]} {status}.")
+            editar(msg_id, f"✅ Pendência {i + 1}: {ROTULO_PEND[status]}.")
         fechar_revisao(digitos)
     else:
         mostrar_pendencia(digitos, proxima, msg_id)
@@ -12762,8 +12795,8 @@ def fechar_revisao(digitos):
         lista.append({"texto": texto[:6000], "por": nome_de(chat_atual()), "em": r["concluida_em"]})
         _gravar_json_atomico(arq, lista, indent=1)
     linhas = [f"📝 <b>Revisão das pendências concluída</b> · {esc(r.get('numero', ''))}",
-              f"✅ {len(grupos['mantida'])} mantida(s) · 💬 {len(grupos['justificada'])} justificada(s) · "
-              f"🗑️ {len(grupos['descartada'])} descartada(s)"]
+              f"✅ {plural(len(grupos['mantida']), 'mantida')} · {plural(len(grupos['justificada']), 'justificada')} · "
+              f"{plural(len(grupos['descartada']), 'descartada')}"]
     for rot, s in (("Entram na análise técnica", "mantida"), ("Justificadas", "justificada")):
         if grupos[s]:
             itens = "\n".join(f"• {esc(x['texto'][:110])}" for x in grupos[s][:12])
@@ -12801,7 +12834,7 @@ def tratar_botao_pend(resto, msg_id):
                     else ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
                 _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
                 if msg_id:
-                    editar(msg_id, "📚 Guardado como regra: as próximas análises levam essa justificativa em conta.")
+                    editar(msg_id, "⚖️ Guardado como regra: as próximas análises levam esta justificativa em conta.")
     elif sub == "rs":                                # revisar de novo
         rv = ler_revisao(arg) or {"itens": []}
         for it in rv["itens"]:
@@ -12817,7 +12850,7 @@ def tratar_botao_pend(resto, msg_id):
                 it["status"] = "mantida"
         gravar_revisao(digitos, rv)
         if msg_id:
-            editar(msg_id, "⏭️ As restantes ficaram mantidas.")
+            editar(msg_id, "✅ As pendências restantes ficaram mantidas.")
         fechar_revisao(digitos)
     else:                                            # pa:<dígitos>
         produzir_analise(resto)
@@ -12875,7 +12908,7 @@ def dom_claude(instrucao, texto, modelo=None, acum=None):
         return False, "parado a pedido"
     claude = achar_claude()
     if not claude:
-        return False, "o Claude Code não foi encontrado neste aparelho"
+        return False, "o Claude não está disponível neste computador"
     pode, motivo = cota_permite(previsto=custo_previsto("dom"))
     if not pode:
         evento("claude_reservado", comando="dom", motivo=motivo)
@@ -12919,7 +12952,7 @@ def dom_claude(instrucao, texto, modelo=None, acum=None):
         return False, "parado a pedido"
     if codigo != 0:
         if lim:
-            return False, "o limite do plano do Claude acabou"
+            return False, "o limite de uso do Claude acabou"
         return False, (resposta or "o Claude não respondeu").strip()[:300]
     return True, resposta
 
@@ -12930,7 +12963,7 @@ def dom_teste_modelos(modelos=("haiku",)):
     tokens, atos com ★ em comum e diferentes, e os dois resumos em arquivo. A leitura em uso não é tocada: a do
     teste fica em leituras_teste/ da pasta do dia."""
     if DOM["ativo"]:
-        enviar("🧪 Há uma leitura do Diário em andamento; o teste fica para depois.", chat=CHAT_ID)
+        enviar("⏳ Há uma leitura do Diário Oficial em andamento; o teste de modelos fica para depois.", chat=CHAT_ID)
         return
     dm = modulo_dom()
     ref = eds = None
@@ -12944,7 +12977,7 @@ def dom_teste_modelos(modelos=("haiku",)):
             ref, eds = r, eds_d
             break
     if not ref:
-        enviar("🧪 Não achei edição do Diário com a leitura padrão completa nos últimos 21 dias.", chat=CHAT_ID)
+        enviar("❔ Não encontrei edição do Diário Oficial com a leitura padrão completa nos últimos 21 dias.", chat=CHAT_ID)
         return
     dia = date.fromisoformat(eds[0]["dia"])
     base_modelo = DOM_MODELO or CLAUDE_MODELO
@@ -12968,12 +13001,12 @@ def dom_teste_modelos(modelos=("haiku",)):
     pasta_t.mkdir(parents=True, exist_ok=True)
     arq_ref = pasta_t / f"resumo_{base_modelo}.md"
     arq_ref.write_text(ref["final"], encoding="utf-8")
-    enviar(f"🧪 <b>Teste de modelos no Diário Oficial</b> · edição de {dia:%d/%m/%Y} ({esc(dm.resumo_edicoes(eds))})\n"
+    enviar(f"📊 <b>Teste de modelos no Diário Oficial</b> · edição de {dia:%d/%m/%Y} ({esc(dm.resumo_edicoes(eds))})\n"
            f"Referência: a leitura em uso ({base_modelo.capitalize()}). Relendo com: "
            f"{', '.join(m.capitalize() for m in modelos)}…", html=True, chat=CHAT_ID)
     original = dm.caminho_leitura
-    DOM.update(ativo=True, parar=False, atual=f"🧪 teste de modelos ({', '.join(modelos)})")
-    linhas = [f"🧪 <b>Diário Oficial · comparação de modelos</b> · {dia:%d/%m/%Y}", "",
+    DOM.update(ativo=True, parar=False, atual=f"teste de modelos ({', '.join(modelos)})")
+    linhas = [f"📊 <b>Diário Oficial · comparação de modelos</b> · {dia:%d/%m/%Y}", "",
               f"<b>{base_modelo.capitalize()}</b> (em uso): {len(ref_rel)} atos com ★ · {ev_ref['chamadas']} chamadas · "
               f"{ev_ref['tokens'] / 1000:.0f} mil tokens · saída {ev_ref['saida'] / 1000:.0f} mil · "
               f"{pct_semana(ev_ref['consumo'])}"]
@@ -13038,18 +13071,18 @@ def dom_situacao_hoje(dm, e):
         if e.get("lido_ok") == hoje.isoformat():
             t += " Lida inteira pelo Claude."
         elif (e.get("auto_parou") or {}).get("dia") == hoje.isoformat():
-            t += (f" ⚠️ A leitura automática parou ({e['auto_parou'].get('motivo', '')[:80]}); tento de novo a cada "
-                  f"{DOM_RETOMAR_MINUTOS} min, ou toque em 📖 Ler a edição agora.")
+            t = "⚠️" + t[1:] + (f" A leitura automática parou ({e['auto_parou'].get('motivo', '')[:80]}). Tento de novo "
+                                f"a cada {DOM_RETOMAR_MINUTOS} min; para ler já, toque em 📰 Ler a edição agora.")
         return t
     if not DOM_ATIVO:
-        return "⏸️ Busca automática desligada (DOM_ATIVO)."
+        return "🛑 A busca automática do Diário Oficial está desligada."
     if dom_dia_fixo(dm, hoje, e):
         motivo = dm.sem_diario(hoje, e.get("extras", [])) or "sábado"
         quando = "domingo" if motivo == "domingo" else "sábado" if motivo == "sábado" else f"feriado ({motivo})"
         ultima = f" Última busca às {DOM['ultima_busca']}." if DOM["ultima_busca"] else ""
         return f"📅 Hoje é {quando}: procuro a edição só às {' e às '.join(DOM_HORARIOS_FIXOS)}.{ultima}"
     ultima = f" Última busca às {DOM['ultima_busca']}." if DOM["ultima_busca"] else ""
-    return f"⏳ A edição de hoje ainda não saiu. Procuro a cada {DOM_MINUTOS} min, sem parar, até achar.{ultima}"
+    return f"⏳ A edição de hoje ainda não saiu. Procuro a cada {DOM_MINUTOS} min, até encontrar.{ultima}"
 
 
 def dom_tela(msg_id=None, antes=""):
@@ -13057,42 +13090,42 @@ def dom_tela(msg_id=None, antes=""):
     e = dm.ler_estado()
     dia, eds = dom_foco(dm)
     admin = nivel_de(chat_atual()) == "admin"
-    linhas = ([antes, ""] if antes else []) + ["📰 <b>Diário Oficial do Município</b> · Goiânia",
+    linhas = ([antes, ""] if antes else []) + ["📰 <b>Diário Oficial do Município de Goiânia</b>",
                                                esc(dom_situacao_hoje(dm, e))]
     if eds:
-        linhas.append(f"📄 <b>Edição em uso:</b> {dm.rotulo_dia(dia)} · {esc(dm.resumo_edicoes(eds))}")
+        linhas.append(f"📅 <b>Edição em uso:</b> {dm.rotulo_dia(dia)} · {esc(dm.resumo_edicoes(eds))}")
     else:
-        linhas.append("📄 <i>Nenhuma edição baixada ainda: toque em 📥 Mais recente.</i>")
+        linhas.append("<i>Nenhuma edição baixada ainda. Toque em 📎 Edição mais recente.</i>")
     if DOM["ativo"]:
-        linhas.append(f"📖 <i>Lendo agora: {esc(DOM['atual'])}</i>")
+        linhas.append(f"⏳ <i>Lendo agora: {esc(DOM['atual'])}</i>")
     u = None if admin else ler_usuarios()["usuarios"].get(str(chat_atual()))
     if admin or u is not None:
         pal = dom_palavras_de(chat_atual())
-        linhas += ["", "🔑 <b>Suas palavras-chave</b> <i>(" + ("padrão; " if dom_palavras_padrao(chat_atual()) else "")
+        linhas += ["", "📌 <b>Suas palavras-chave</b> <i>(" + ("padrão; " if dom_palavras_padrao(chat_atual()) else "")
                    + "a leitura do dia traz à parte os atos que as citam)</i>",
                    esc(" · ".join(pal)) if pal else "<i>nenhuma</i>"]
     if admin:
         n = len(destinatarios_dom())
-        linhas.append(f"📬 A leitura do dia chega para você" + (f" e para {n} usuário(s)" if n else "") + ".")
+        linhas.append("📰 A leitura do dia chega para você" + (f" e para {plural(n, 'usuário')}" if n else "") + ".")
     elif u is not None:
-        linhas += ["", "📬 <b>Leitura do dia</b>: " + ("chega aqui sozinha quando a edição sai." if u.get("dom_auto")
-                   else "desligada. Toque em 📬 para receber aqui o que importa de cada edição.")]
+        linhas += ["", "📰 <b>Leitura do dia</b>: " + ("chega aqui sozinha quando a edição sai." if u.get("dom_auto")
+                   else "desligada. Toque em 📰 Receber a leitura para receber aqui o que importa de cada edição.")]
     linhas += ["", "🔎 <b>Pesquisar</b> procura palavras, nomes ou números na edição (\"aspas\" = expressão exata).",
-               "📖 <b>Ler a edição agora</b> faz na hora a leitura do dia (SEINFRA, servidores e as suas "
-               "palavras-chave). Se a edição já foi lida, o resultado chega na hora, sem gastar o plano.",
-               "📝 As leituras pelo Claude leem a edição <b>inteira</b>, ato por ato, e dizem no fim quantas páginas "
+               "📰 <b>Ler a edição agora</b> faz na hora a leitura do dia (SEINFRA, servidores e as suas "
+               "palavras-chave). Se a edição já foi lida, o resultado chega na hora, sem usar o limite do Claude.",
+               "ℹ️ As leituras pelo Claude leem a edição <b>inteira</b>, ato por ato, e dizem no fim quantas páginas "
                "e atos foram lidos."]
     teclado = []
     if eds:
-        teclado.append([b("📖 Ler a edição agora", "dml:ler")])
-    teclado.append([b("📥 Mais recente", "dm:ult"), b("📅 Outra data", "dm:data")])
+        teclado.append([b("📰 Ler a edição agora", "dml:ler")])
+    teclado.append([b("📎 Edição mais recente", "dm:ult"), b("📅 Outra data", "dm:data")])
     if eds:
-        teclado.append([b("🔎 Pesquisar", "dm:busca"), b("📄 PDF", "dm:pdf")])
-        teclado.append([b("📝 Resumo completo", "dmr:geral")])
+        teclado.append([b("🔎 Pesquisar", "dm:busca"), b("📎 PDF", "dm:pdf")])
+        teclado.append([b("📋 Resumo completo", "dmr:geral")])
     if admin or u is not None:
-        teclado.append([b("🔑 Palavras-chave", "dmp:lista")])
+        teclado.append([b("📌 Palavras-chave", "dmp:lista")])
     if u is not None:
-        teclado.append([b("🔕 Parar a leitura do dia" if u.get("dom_auto") else "📬 Receber a leitura do dia", "dm:auto")])
+        teclado.append([b("🛑 Parar a leitura" if u.get("dom_auto") else "📰 Receber a leitura", "dm:auto")])
     teclado.append([b("🏠 Início", "aj:inicio")])
     teclado = _filtrar(teclado)
     if msg_id:
@@ -13116,10 +13149,12 @@ def dom_baixar(dia=None, msg_id=None):
         evento("erro", onde="dom_baixar", erro=repr(e)[:300])
         eds = []
     if not eds:
-        texto = (f"⚠️ Não achei edição de {dia:%d/%m/%Y}: nesse dia pode não ter saído Diário, ou o site não respondeu."
-                 if dia else "⚠️ Não achei nenhuma edição nos últimos 12 dias. O site da Prefeitura pode estar fora do ar.")
+        texto = (f"⚠️ Não encontrei edição de {dia:%d/%m/%Y}: nesse dia pode não ter saído o Diário Oficial, ou o site "
+                 "da Prefeitura não respondeu. Tente outra data ou peça de novo mais tarde."
+                 if dia else "⚠️ Não encontrei nenhuma edição nos últimos 12 dias. O site da Prefeitura pode estar fora "
+                 "do ar; peça de novo mais tarde.")
         editar(aviso, texto, html=False, botoes={"inline_keyboard": [[b("📅 Outra data", "dm:data"),
-                                                                      b("📰 Diário", "dm:tela")]]})
+                                                                      b("📰 Diário Oficial", "dm:tela")]]})
         return
     DOM_FOCO[chat_atual()] = dia.isoformat()
     dom_tela(aviso, antes=f"✅ Edição de {dm.rotulo_dia(dia)} pronta.")
@@ -13129,15 +13164,15 @@ def dom_pdf():
     dm = modulo_dom()
     dia, eds = dom_foco(dm)
     if not eds:
-        enviar("Baixe uma edição primeiro (📥 Mais recente).")
+        enviar("Baixe uma edição primeiro: toque em 📎 Edição mais recente.")
         return
     for ed in eds:
         arq = dm.arquivo_pdf(ed)
         if not arq:
-            enviar(f"📄 O PDF da edição {dm.rotulo_edicao(ed)} já foi apagado daqui (guardo {dm.PDF_DIAS} dias). "
-                   f"Link: {ed['url']}")
+            enviar(f"📎 O PDF da edição {dm.rotulo_edicao(ed)} já foi apagado daqui (guardo só {dm.PDF_DIAS} dias). "
+                   f"Baixe pelo site: {ed['url']}")
         elif arq.stat().st_size > 50 * 1024 * 1024:
-            enviar(f"📄 A edição {dm.rotulo_edicao(ed)} passa de 50 MB, o limite do Telegram. Link: {ed['url']}")
+            enviar(f"📎 A edição {dm.rotulo_edicao(ed)} passa de 50 MB, o limite do Telegram. Baixe pelo site: {ed['url']}")
         else:
             enviar_arquivo(str(arq), f"📰 Diário Oficial de Goiânia – {dia:%d/%m/%Y} – {dm.rotulo_edicao(ed)}")
 
@@ -13154,28 +13189,28 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
     else:
         dia, eds = dom_foco(dm)
         if not eds:
-            enviar("Baixe uma edição primeiro.", botoes={"inline_keyboard": [[b("📥 Mais recente", "dm:ult")]]})
+            enviar("Baixe uma edição primeiro.", botoes={"inline_keyboard": [[b("📎 Edição mais recente", "dm:ult")]]})
             return
         achados, total = dm.pesquisar(termo, edicoes=eds)
         onde = f"no Diário de {dm.rotulo_dia(dia)}"
     ref = dom_ref({"termo": termo})
     linhas = [f"🔎 <b>“{esc(termo)}”</b> {onde}"]
     if total:
-        linhas.append(f"<i>{total} ocorrência(s)" + (f", mostrando as {len(achados)} primeiras" if total > len(achados)
+        linhas.append(f"<i>{plural(total, 'ocorrência')}" + (f", mostrando as {len(achados)} primeiras" if total > len(achados)
                                                     else "") + "</i>\n")
         for a in achados:
             quando = f"{a['dia'][8:10]}/{a['dia'][5:7]} · " if todas else ""
             ato = " · ".join(x for x in (a["secao"], a["ato"]) if x)
-            linhas.append(f"📍 <b>{quando}pág. {a['pag']}</b>" + (f" · {esc(ato[:110])}" if ato else "")
+            linhas.append(f"• <b>{quando}pág. {a['pag']}</b>" + (f" · {esc(ato[:110])}" if ato else "")
                           + f"\n<i>{esc(a['trecho'][:300])}</i>\n")
     else:
         linhas.append("\n<i>Não aparece" + (" em nenhuma edição guardada." if todas else " nesta edição.") + "</i>")
     texto = "\n".join(linhas)
     if len(texto) > 3900:
-        texto = texto[:3900].rsplit("\n📍", 1)[0] + "\n<i>(lista cortada)</i>"
-    teclado = [[b("🔎 Outra busca", "dm:busca")] + ([] if todas else [b("📚 Em todas as edições", f"dm:bt:{ref}")])]
-    teclado.append([b("➕ Virar palavra-chave", f"dmp:add:{ref}")])
-    teclado.append([b("📰 Diário", "dm:tela"), b("🏠 Início", "aj:inicio")])
+        texto = texto[:3900].rsplit("\n•", 1)[0] + "\n<i>(lista cortada)</i>"
+    teclado = [[b("🔎 Outra busca", "dm:busca")] + ([] if todas else [b("🔎 Em todas as edições", f"dm:bt:{ref}")])]
+    teclado.append([b("📌 Virar palavra-chave", f"dmp:add:{ref}")])
+    teclado.append([b("📰 Diário Oficial", "dm:tela"), b("🏠 Início", "aj:inicio")])
     registrar("/dom", f"busca: {termo[:80]}")
     if msg_id:
         editar(msg_id, texto, botoes={"inline_keyboard": teclado})
@@ -13188,7 +13223,7 @@ NOME_PEDIDO = {"padrao": "o que afeta a SEINFRA e os servidores", "geral": "resu
 
 def dom_motivo(motivo):
     if motivo.startswith("COTA_RESERVADA:"):
-        return "o plano do Claude está reservado agora (" + motivo.split(":", 1)[1].strip() + ")"
+        return "o limite de uso do Claude está reservado agora (" + motivo.split(":", 1)[1].strip() + ")"
     return motivo
 
 
@@ -13198,7 +13233,7 @@ def dom_ler(pedido, dia_iso="", automatico=False, refazer=False):
         if DOM["ativo"]:
             DOM["fila"].append((chat_atual(), pedido, dia_iso, automatico))
             if not automatico:
-                enviar(f"⏳ Já estou lendo o Diário ({DOM['atual']}). O seu pedido é o {len(DOM['fila'])}º da fila e "
+                enviar(f"⏳ Já estou lendo o Diário Oficial ({DOM['atual']}). O seu pedido é o {len(DOM['fila'])}º da fila e "
                        "começa assim que esta leitura terminar.")
             return
         DOM.update(ativo=True, parar=False)
@@ -13213,7 +13248,8 @@ def dom_ler(pedido, dia_iso="", automatico=False, refazer=False):
                     if automatico and dia_iso:
                         dom_auto_marcar(__import__("datetime").date.fromisoformat(dia_iso), parou=f"falha interna: {e}")
                     else:
-                        enviar(f"⚠️ Falha interna na leitura do Diário: {e}")
+                        enviar(f"⚠️ A leitura do Diário Oficial falhou por um erro interno. Peça de novo; se repetir, "
+                               f"avise o administrador. ({e})")
                 except Exception as e2:             # Telegram fora do ar não pode deixar a leitura "ativa" para sempre
                     evento("erro", onde="dom_ler aviso", erro=repr(e2)[:200])
             with DOM["trava"]:
@@ -13244,19 +13280,19 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         dia, eds = dom_foco(dm)
     if not eds:
         if not automatico:
-            enviar("Não há edição do Diário para ler. Toque em 📥 Mais recente.",
-                   botoes={"inline_keyboard": [[b("📥 Mais recente", "dm:ult")]]})
+            enviar("Não há edição do Diário Oficial para ler. Toque em 📎 Edição mais recente.",
+                   botoes={"inline_keyboard": [[b("📎 Edição mais recente", "dm:ult")]]})
         return
     if not ANALISE_ATIVA:
-        enviar("A análise pelo Claude está desligada (ANALISE_ATIVA).")
+        enviar("🛑 O uso do Claude está desligado pelo administrador; a leitura do Diário Oficial não está disponível.")
         return
     palavras = dom_palavras_todas()               # ★ para as palavras de todos; cada um recebe a parte das suas
     nome = NOME_PEDIDO.get(pedido, f"“{pedido[:80]}”")
     DOM["atual"] = f"{dia:%d/%m} · {nome}"
     ref = dom_ref({"pedido": pedido, "dia": dia.isoformat()})
-    cab = f"📖 <b>Leitura do Diário Oficial de {dm.rotulo_dia(dia)}</b>\n{esc(dm.resumo_edicoes(eds))}\n<i>Pedido: {esc(nome)}</i>"
+    cab = f"📰 <b>Leitura do Diário Oficial de {dm.rotulo_dia(dia)}</b>\n{esc(dm.resumo_edicoes(eds))}\n<i>Pedido: {esc(nome)}</i>"
     painel = {"msg": None, "ultima": 0.0}
-    parar = {"inline_keyboard": [[b("⏹️ Parar a leitura", "dmr:parar")]]}
+    parar = {"inline_keyboard": [[b("🛑 Parar", "dmr:parar")]]}
 
     def progresso(n, total, etapa):
         DOM["atual"] = f"{dia:%d/%m} · {nome} · parte {n} de {total}"
@@ -13278,8 +13314,8 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         if automatico:                           # sem aviso: o relógio tenta de novo e só avisa no fim do dia
             dom_auto_marcar(dia, parou=dom_motivo(res["parou"]))
             return
-        texto = (f"{cab}\n\n⏸️ <b>A leitura parou</b>: {esc(dom_motivo(res['parou']))}.\n"
-                 f"{esc(res['texto_cobertura'])}\n<i>O que já foi lido ficou guardado: continuar não lê de novo.</i>")
+        texto = (f"{cab}\n\n🛑 <b>A leitura parou</b>: {esc(dom_motivo(res['parou']))}.\n"
+                 f"{esc(res['texto_cobertura'])}\n<i>O que já foi lido ficou guardado: ao continuar, não leio de novo.</i>")
         botoes = {"inline_keyboard": [[b("▶️ Continuar a leitura", f"dmr:c:{ref}")]]}
         if painel["msg"]:
             editar(painel["msg"], texto, botoes=botoes)
@@ -13293,12 +13329,12 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
             editar(painel["msg"], f"{cab}\n\n✅ Leitura concluída.", botoes={"inline_keyboard": []})
     if automatico:
         dom_auto_marcar(dia, ok=True)
-    links = "\n".join(f"🔗 {dm.rotulo_edicao(e)}: {e['url']}" for e in eds)
-    reap = f"\n♻️ Leitura de {res.get('fim', '')[11:16] or 'antes'} reaproveitada (não gastou o plano)." \
+    links = "\n".join(f"📎 {dm.rotulo_edicao(e)}: {e['url']}" for e in eds)
+    reap = f"\n🔄 Leitura de {res.get('fim', '')[11:16] or 'antes'} reaproveitada (não usou o limite do Claude)." \
         if res.get("reaproveitada") else ""
     titulo = f"📰 Diário Oficial de Goiânia – {dia:%d/%m/%Y} ({', '.join(dm.rotulo_edicao(e) for e in eds)})"
     if res["nada"]:
-        corpo = ("Li a edição inteira e não há nada que afete a SEINFRA ou os servidores. 👍"
+        corpo = ("Li a edição inteira e não há nada que afete a SEINFRA ou os servidores."
                  if pedido == "padrao" else "O Diário não trata do que foi pedido.")
     else:
         corpo = res["final"]
@@ -13312,12 +13348,12 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
     texto = texto_para(chat_atual())
     # Sem botões: a leitura já foi feita e o PDF aparece na própria mensagem (prévia do link da edição).
     # Só quando faltou ler algum ato aparece o botão para completar.
-    botoes = {"inline_keyboard": [[b("🔁 Ler o que faltou", f"dmr:c:{ref}")]]} if res["cobertura"]["faltam"] else None
+    botoes = {"inline_keyboard": [[b("🔄 Ler o que faltou", f"dmr:c:{ref}")]]} if res["cobertura"]["faltam"] else None
     enviar(texto, botoes=botoes, previa=eds[0].get("url", ""))
     base_arq = dm.caminho_leitura(eds, res["chave"])
     arq = dom_arquivo_longo(texto, base_arq, chat_atual())
     if arq:
-        enviar_arquivo(str(arq), "📝 O mesmo resumo em arquivo")
+        enviar_arquivo(str(arq), "📎 O mesmo resumo em arquivo")
     if automatico and pedido == "padrao":        # leitura da edição do dia: também a quem pediu para receber
         dom_repassar(texto_para, eds[0].get("url", ""), base_arq)
     elif pedido == "padrao":                     # 📖 manual da edição do dia cuja leitura automática não saiu:
@@ -13426,7 +13462,7 @@ def dom_repassar(texto_para, previa, base_arq, exceto=None, admin=False):
             enviar(texto, chat=c, previa=previa)
             arq = dom_arquivo_longo(texto, base_arq, c)
             if arq:
-                enviar_pdf(c, str(arq), "📝 O mesmo resumo em arquivo")
+                enviar_pdf(c, str(arq), "📎 O mesmo resumo em arquivo")
         except Exception as e:
             print(f"(Diário para {c}: {e})", flush=True)
     evento("dom", repassado=len(destinatarios_dom()))
@@ -13468,14 +13504,15 @@ def dom_pedido_livre(texto):
     if dia and not dm.edicoes_locais(dia):
         enviar(f"⏳ Baixando a edição de {dia:%d/%m/%Y}…")
         if not dm.baixar_dia(dia):
-            enviar(f"⚠️ Não achei edição de {dia:%d/%m/%Y}.", botoes={"inline_keyboard": [[b("📰 Diário", "dm:tela")]]})
+            enviar(f"⚠️ Não encontrei edição de {dia:%d/%m/%Y}: nesse dia pode não ter saído o Diário Oficial. "
+                   "Tente outra data.", botoes={"inline_keyboard": [[b("📰 Diário Oficial", "dm:tela")]]})
             return
     if dia:
         DOM_FOCO[chat_atual()] = dia.isoformat()
     elif not dom_foco(dm)[1]:
         dia, eds = dm.mais_recente()
         if not eds:
-            enviar("⚠️ Não consegui baixar o Diário agora. Tente de novo em alguns minutos.")
+            enviar("⚠️ Não consegui baixar o Diário Oficial agora. Tente de novo em alguns minutos.")
             return
     dom_ler(pedido, dia.isoformat() if dia else "")
 
@@ -13500,30 +13537,30 @@ def dom_palavras(acao="lista", valor="", msg_id=None):
             aviso = "Palavra-chave curta demais: use pelo menos 3 letras."
         else:
             pal.append(v)
-            aviso = f"✅ “{esc(v)}” virou palavra-chave do Diário."
+            aviso = f"✅ “{esc(v)}” virou palavra-chave do Diário Oficial."
     elif acao == "rm":
         try:
-            aviso = f"🗑️ Palavra-chave retirada: {esc(pal.pop(int(valor) - 1))}"
+            aviso = f"✖️ Palavra-chave retirada: {esc(pal.pop(int(valor) - 1))}"
         except (ValueError, IndexError):
-            aviso = "Não achei esse número na lista."
-    if acao in ("add", "rm") and aviso.startswith(("✅", "🗑️")):
+            aviso = "❔ Não encontrei esse número na lista."
+    if acao in ("add", "rm") and aviso.startswith(("✅", "✖️")):
         if not dom_palavras_gravar(chat, pal):
-            aviso = "⚠️ Não achei o seu cadastro: a lista não foi gravada."
+            aviso = "⚠️ Não encontrei o seu cadastro, e a lista não foi gravada. Avise o administrador."
         else:
             registrar("/dom", f"palavra-chave {'+' if acao == 'add' else '-'} {valor.strip()[:60]}")
-    linhas = ([aviso, ""] if aviso else []) + ["🔑 <b>Suas palavras-chave do Diário</b>",
+    linhas = ([aviso, ""] if aviso else []) + ["📌 <b>Suas palavras-chave do Diário Oficial</b>",
               "<i>A lista é só sua. Na leitura do dia, os atos que citam estas palavras chegam à parte, só para você.</i>", ""]
     linhas += [f"{i}. {esc(p)}" for i, p in enumerate(pal, 1)] or ["<i>nenhuma</i>"]
     if dom_palavras_padrao(chat):
         linhas.append("\n<i>Lista padrão (GEREST e DIRPPO), usada enquanto você não cadastra as suas. Ao incluir ou "
                       "retirar uma palavra, a lista passa a ser sua.</i>")
     if not admin and not (ler_usuarios()["usuarios"].get(str(chat)) or {}).get("dom_auto"):
-        linhas.append("\n📬 <i>Para receber a leitura do dia, toque em 📬 Receber a leitura do dia na tela do Diário.</i>")
+        linhas.append("\n<i>Para receber a leitura do dia, toque em 📰 Receber a leitura na tela do Diário Oficial.</i>")
     if admin and e.get("importado_de") and not e.get("importado_avisado"):
-        linhas.append("\n<i>Lista trazida do bot DOM antigo.</i>")
-    bts = [b(f"🗑️ {i}. {p[:18]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)][:20]
+        linhas.append("\n<i>Lista trazida do robô antigo do Diário Oficial.</i>")
+    bts = [b(f"✖️ {i}. {p[:18]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)][:20]
     teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
-    teclado += [[b("➕ Nova palavra-chave", "dmp:nova")], [b("📰 Diário", "dm:tela"), b("🏠 Início", "aj:inicio")]]
+    teclado += [[b("📌 Nova palavra-chave", "dmp:nova")], [b("📰 Diário Oficial", "dm:tela"), b("🏠 Início", "aj:inicio")]]
     if msg_id:
         editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": teclado})
     else:
@@ -13570,7 +13607,7 @@ def dom_responder(acao, extra, texto):
     elif acao == "dom_data":
         dia = dm.data_do_texto(texto)
         if not dia:
-            enviar("Não entendi a data. Mande, por exemplo, 14/10, 14/10/2026 ou ontem.")
+            enviar("❔ Não entendi a data. Mande, por exemplo, 14/10, 14/10/2026 ou ontem.")
             perguntar("dom_data")
         else:
             em_thread(dom_baixar, dia)
@@ -13609,8 +13646,8 @@ def tratar_botao_dom(acao, resto, msg_id):
                     u["dom_auto"] = not u.get("dom_auto")
                     gravar_usuarios(d)
                     registrar("/dom", "leitura do dia " + ("ligada" if u["dom_auto"] else "desligada"))
-            dom_tela(msg_id, antes=("📬 Pronto: a leitura do dia vai chegar aqui." if u and u.get("dom_auto")
-                                    else "🔕 Você não recebe mais a leitura do dia." if u else ""))
+            dom_tela(msg_id, antes=("✅ A leitura do dia vai chegar aqui quando cada edição sair." if u and u.get("dom_auto")
+                                    else "✖️ Você não recebe mais a leitura do dia." if u else ""))
     elif acao == "dmr":
         if sub == "parar":
             DOM["parar"] = True
@@ -13620,7 +13657,7 @@ def tratar_botao_dom(acao, resto, msg_id):
                 except Exception:
                     pass
             DOM["fila"].clear()
-            enviar("⏹️ Parando a leitura do Diário. O que já foi lido fica guardado.")
+            enviar("🛑 Parando a leitura do Diário Oficial. O que já foi lido fica guardado.")
         elif sub in ("padrao", "geral"):
             em_thread(dom_ler, sub, DOM_FOCO.get(chat_atual(), ""))
         elif sub == "pedir":
@@ -13629,8 +13666,8 @@ def tratar_botao_dom(acao, resto, msg_id):
         elif sub == "c":
             r = DOM_REF.get(arg)
             if not r:
-                enviar("Esse botão é de antes de o robô reiniciar. Peça a leitura de novo pela tela do Diário.",
-                       botoes={"inline_keyboard": [[b("📰 Diário", "dm:tela")]]})
+                enviar("Este botão é de antes de eu reiniciar. Peça a leitura de novo pela tela do Diário Oficial.",
+                       botoes={"inline_keyboard": [[b("📰 Diário Oficial", "dm:tela")]]})
             else:
                 em_thread(dom_ler, r["pedido"], r["dia"])
         elif sub == "t":
@@ -13647,7 +13684,7 @@ def tratar_botao_dom(acao, resto, msg_id):
             perguntar("dom_palavra")
         elif sub == "add":
             termo = (DOM_REF.get(arg) or {}).get("termo")
-            dom_palavras("add", termo) if termo else enviar("Pesquise um termo antes.")
+            dom_palavras("add", termo) if termo else enviar("Pesquise um termo antes (🔎 Pesquisar, na tela do Diário Oficial).")
 
 
 def dom_avisar_nova(dm, dia, eds, e):
@@ -13665,13 +13702,13 @@ def dom_avisar_nova(dm, dia, eds, e):
         achados = dm.palavras_nas_edicoes(eds, pal)
         linhas = [f"📰 <b>Saiu o Diário Oficial {quando}</b> ({esc(dm.resumo_edicoes(eds))})"]
         if achados:
-            linhas.append(f"\n🔑 <b>Suas palavras-chave</b> ({len(achados)} ocorrência(s))")
+            linhas.append(f"\n📌 <b>Suas palavras-chave</b> ({plural(len(achados), 'ocorrência')})")
             for p, ed, pag, ato, trecho in achados[:8]:
                 linhas.append(f"• <b>{esc(p)}</b> · {esc(ed)}, pág. {pag}" + (f" · {esc(ato[:70])}" if ato else "")
                               + f"\n<i>{esc(trecho[:220])}</i>")
         elif pal:
-            linhas.append("\n🔑 Nenhuma das suas palavras-chave aparece nesta edição.")
-        linhas.append("\n" + "\n".join(f"🔗 {dm.rotulo_edicao(x)}: {x['url']}" for x in eds))
+            linhas.append("\n📌 Nenhuma das suas palavras-chave aparece nesta edição.")
+        linhas.append("\n" + "\n".join(f"📎 {dm.rotulo_edicao(x)}: {x['url']}" for x in eds))
         try:
             enviar("\n".join(linhas), html=True, chat=c, previa=eds[0].get("url", ""))
         except Exception as ex:
@@ -13788,7 +13825,7 @@ def linha_dom_status():
         dm = modulo_dom()
         t = dom_situacao_hoje(dm, dm.ler_estado())
         if DOM["ativo"]:
-            t += f" 📖 Lendo agora: {DOM['atual']}."
+            t += f" Lendo agora: {DOM['atual']}."
         return [f"• {esc(t)}"]
     except Exception as e:
         return [f"• indisponível ({esc(str(e)[:80])})"]
@@ -14090,7 +14127,7 @@ def teclado_seletor(chat):
 
 
 def mostrar_seletor(msg_id=None):
-    texto = "🏢 <b>Em qual caixa você vai trabalhar agora?</b>\nO número é a quantidade de processos em cada caixa."
+    texto = "📍 <b>Em qual caixa você vai trabalhar agora?</b>\nO número é a quantidade de processos em cada caixa."
     botoes = teclado_seletor(chat_atual())
     editar(msg_id, texto, botoes=botoes) if msg_id else enviar(texto, html=True, botoes=botoes)
 
@@ -14140,7 +14177,7 @@ def mostrar_menu(nome="inicio", msg_id=None):
             for linha in linhas:
                 for x in linha:
                     if x["callback_data"] in ("aj:acompanhar", "aj:caixa"):
-                        x["text"] += f" (🆕 {nov})"
+                        x["text"] += f" ({nov})"
     if nivel == "admin" and nome == "inicio":
         linhas.insert(-1, [dict(x) for x in LINHA_ADMIN_INICIO])
         texto += linhas_afastamentos_inicio()
@@ -14148,7 +14185,7 @@ def mostrar_menu(nome="inicio", msg_id=None):
         texto += linhas_pessoal_inicio(chat_atual(), nivel)
     if nivel == "admin" and nome == "acompanhar":
         nov = sum(1 for it in ler_acomp()["processos"].values() if it.get("novos"))
-        linhas.insert(0, [b("📌 Processos acompanhados" + (f" (🆕 {nov})" if nov else ""), "ac:painel")])
+        linhas.insert(0, [b("📌 Processos acompanhados" + (f" ({nov})" if nov else ""), "ac:painel")])
     if multiunidade(chat):                       # quem tem várias caixas vê sempre em qual está
         texto = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto
         if nome == "inicio":
@@ -14246,7 +14283,7 @@ def _responder_pergunta(texto):
     if acao == "claude_email":
         email = texto.strip()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-            enviar("Esse não parece um e-mail. Toque em 🔑 Entrar no Claude e mande de novo.")
+            enviar("❔ Isto não parece um e-mail. Toque em 🔑 Entrar no Claude e mande de novo.")
             return True
         ARQ_CLAUDE.write_text(json.dumps({"email": email}), encoding="utf-8")
         enviar("🔑 Anotado. Abrindo o login do claude.ai…")
@@ -14272,20 +14309,20 @@ def _responder_pergunta(texto):
             if u:
                 u["gerencia"] = texto.strip()[:60]
                 gravar_usuarios(d)
-                avisar_admin(f"🏢 <b>{sem_tags(u['nome'])}</b> informou a gerência: <b>{sem_tags(u['gerencia'])}</b>")
+                avisar_admin(f"👤 <b>{sem_tags(u['nome'])}</b> informou a gerência: <b>{sem_tags(u['gerencia'])}</b>")
                 if not u.get("orgao"):
                     perguntar("orgao")
                 elif not u.get("matricula"):
                     perguntar("matricula")
                 else:
-                    enviar(f"Anotado: 🏢 {sem_tags(u['gerencia'])}. Mande \"menu\" quando quiser começar.")
+                    enviar(f"✅ Anotado: {sem_tags(u['gerencia'])}. Mande \"menu\" quando quiser começar.")
     elif acao == "orgao":
         org = orgao_valido(texto)
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             u = d["usuarios"].get(str(chat_atual()))
             if not org:
-                enviar(f"Não reconheci. Mande a sigla como aparece no login do SEI:\n{lista_orgaos()}")
+                enviar(f"❔ Não reconheci o órgão. Mande a sigla como aparece no login do SEI:\n{lista_orgaos()}")
                 perguntar("orgao")
             elif u:
                 u["orgao"] = org
@@ -14293,16 +14330,16 @@ def _responder_pergunta(texto):
                 if not u.get("matricula"):
                     perguntar("matricula")
                 else:
-                    enviar(f"🏛️ Anotado: {org}.")
+                    enviar(f"✅ Anotado: {org}.")
     elif acao == "matricula":
         mat = matricula_valida(texto)
         if not mat:
-            enviar("Não reconheci a matrícula. Toque no botão de novo e mande algo como m1526723.")
+            enviar("❔ Não reconheci a matrícula. Toque no botão de novo e mande no formato m1526723.")
         elif chat_atual() == CHAT_ID:
             cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
             cfg["matricula"] = mat
             CONFIG.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
-            enviar(f"🪪 Anotado: {mat}.", botoes={"inline_keyboard": [[b("👤 Meus processos", "go:meus")]]})
+            enviar(f"✅ Anotado: {mat}.", botoes={"inline_keyboard": [[b("👤 Meus processos", "go:meus")]]})
         else:
             with USUARIOS_TRAVA:
                 d = ler_usuarios()
@@ -14310,24 +14347,24 @@ def _responder_pergunta(texto):
                 if u:
                     u["matricula"] = mat
                     gravar_usuarios(d)
-                    avisar_admin(f"🪪 <b>{sem_tags(u['nome'])}</b> informou a matrícula <b>{mat}</b> (confira se é dela).")
-            enviar(f"🪪 Anotado: {mat}. Mande \"menu\" quando quiser começar.",
+                    avisar_admin(f"👤 <b>{sem_tags(u['nome'])}</b> informou a matrícula <b>{mat}</b> (confira se é dela).")
+            enviar(f"✅ Anotado: {mat}. Mande \"menu\" quando quiser começar.",
                    botoes={"inline_keyboard": [[b("👤 Meus processos", "go:meus"), b("🏠 Início", "aj:inicio")]]})
     elif acao == "msg_usuario":
         try:
             enviar(f"💬 <b>Mensagem do administrador</b>\n{sem_tags(texto)}", html=True, chat=int(extra))
             enviar("✅ Mensagem enviada.")
         except Exception as e:
-            enviar(f"Não consegui enviar: {e}")
+            enviar(f"⚠️ Não consegui enviar a mensagem: {e}")
     elif acao == "aviso_todos":
         d = ler_usuarios()["usuarios"]
         enviados = 0
         for c, u in d.items():
             if not u.get("suspenso"):
-                enviar(f"📣 <b>Aviso do administrador</b>\n{sem_tags(texto)}", html=True, chat=int(c))
+                enviar(f"💬 <b>Aviso do administrador</b>\n{sem_tags(texto)}", html=True, chat=int(c))
                 enviados += 1
                 time.sleep(0.3)
-        enviar(f"✅ Aviso enviado a {enviados} pessoa(s).")
+        enviar(f"✅ Aviso enviado a {plural(enviados, 'pessoa')}.")
     elif acao == "edit_usuario":
         chat_u, _, campo = extra.partition(":")
         with USUARIOS_TRAVA:
@@ -14341,10 +14378,10 @@ def _responder_pergunta(texto):
                 if campo in ("chefia", "gerencia"):
                     u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)
                 gravar_usuarios(d)
-                enviar(f"✅ {campo} atualizado.")
+                enviar(f"✅ Campo {campo} atualizado.")
                 cmd_usuarios(None, detalhe=chat_u)
             else:
-                enviar("Valor não reconhecido; nada mudou.")
+                enviar("❔ Valor não reconhecido; nada mudou. Toque no campo de novo e mande outro valor.")
     elif acao == "correcao":
         salvar_correcao(extra, texto)
     elif acao == "senha_assinatura":
@@ -14361,7 +14398,7 @@ def _responder_pergunta(texto):
     elif acao == "doc":
         cmd_doc(f"/doc {extra} {texto}")
     elif not numeros_do_texto(texto):
-        enviar("Não reconheci um número de processo. Toque no botão de novo e mande, por exemplo, 25180000039803.")
+        enviar("❔ Não reconheci o número do processo. Toque no botão de novo e mande, por exemplo, 25180000039803.")
     elif acao == "processo":
         cmd_processo(f"/processo {texto}")
     else:
@@ -14453,7 +14490,7 @@ def coletar_processo(numero, painel, de=0.0, ate=1.0):
         print(f"(coleta de {numero}: {e})")
         return -1
     tarefa.proc = proc
-    painel.atualizar(de, etapa=f"📥 Varrendo o processo {numero}", detalhe="andamentos e documentos", forcar=True)
+    painel.atualizar(de, etapa=f"Lendo o processo {numero} no SEI…", detalhe="andamentos e documentos", forcar=True)
     for linha in proc.stdout:
         linha = linha.rstrip()
         print(linha)
@@ -14483,12 +14520,12 @@ def restricoes_do_processo(numero):
     sem_assinatura = [x for x in docs if x.get("assinado") is False and x["via"] != "indisponivel"]
     linhas = []
     if docs and len(sem_acesso) == len(docs):
-        linhas.append(f"🔐 Nenhum dos {len(docs)} documentos tem acesso para a unidade (sigiloso ou restrito)")
+        linhas.append(f"🔒 Nenhum dos {len(docs)} documentos está acessível para a unidade (sigiloso ou restrito)")
     elif sem_acesso:
-        linhas.append(f"🔐 {len(sem_acesso)} documento(s) sem acesso: " + esc(", ".join(x["nome"] for x in sem_acesso[:3]))
+        linhas.append(f"🔒 {plural(len(sem_acesso), 'documento')} sem acesso: " + esc(", ".join(x["nome"] for x in sem_acesso[:3]))
                       + (" …" if len(sem_acesso) > 3 else ""))
     if sem_assinatura:
-        linhas.append(f"📝 {len(sem_assinatura)} documento(s) sem assinatura: "
+        linhas.append(f"✍️ {plural(len(sem_assinatura), 'documento')} sem assinatura: "
                       + esc(", ".join(x["nome"] for x in sem_assinatura[:3])) + (" …" if len(sem_assinatura) > 3 else ""))
     return linhas
 
@@ -14498,10 +14535,11 @@ def perguntar_analise_achado(numero):
     pasta = pasta_do_processo(numero)
     ja = (pasta / "analise.json").exists() if pasta else False
     enviar(f"🧠 <b>Analisar o processo {numero}?</b>" + (" <i>(já há uma análise anterior)</i>" if ja else "")
-           + "\n🧠 <b>Padrão</b>: análise completa, mais rápida (2 a 6 min)."
-           "\n🔬 <b>Profunda</b>: lê todos os documentos e confere cada ponto nas normas (5 a 15 min, gasta mais do plano).",
-           html=True, botoes=_filtrar([[b("🧠 Padrão", f"anl:{d}"), b("🔬 Profunda", f"am:{d}")],
-                                       [b("⏭️ Nenhuma", f"sa:{d}")]]))
+           + "\n🧠 <b>Análise</b>: leitura completa, mais rápida (2 a 6 min)."
+           "\n🔬 <b>Análise aprofundada</b>: lê todos os documentos e confere cada ponto nas normas (5 a 15 min; usa "
+           "mais do limite do Claude).",
+           html=True, botoes=_filtrar([[b("🧠 Análise", f"anl:{d}"), b("🔬 Aprofundada", f"am:{d}")],
+                                       [b("▶️ Agora não", f"sa:{d}")]]))
 
 
 def procurar_no_sei(numero, documento=False):
@@ -14509,16 +14547,16 @@ def procurar_no_sei(numero, documento=False):
     documentos com download e a pergunta da análise (padrão, profunda ou nenhuma)."""
     rotulo = f"documento SEI {numero}" if documento else f"processo {numero}"
     if tarefa.ocupada():
-        enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}). Toque para procurar o {rotulo} quando ela terminar.",
-               botoes={"inline_keyboard": [[b("🔎 Procurar no SEI", f"ps:{so_digitos(numero)}")]]})
+        enviar(msg_ocupado(), botoes={"inline_keyboard": [[b("🔎 Procurar no SEI", f"ps:{so_digitos(numero)}")]]})
         return
     sessao = sessao_para_tarefa()
     if sessao != 0:
-        enviar(f"⚠️ Não procurei no SEI: sessão {DESCR_SESSAO.get(sessao, sessao)}.",
-               botoes=_filtrar([[b("🔐 Entrar no SEI", "go:entrar"), b("🔄 Tentar de novo", f"ps:{so_digitos(numero)}")]]))
+        enviar(f"⚠️ Não procurei no SEI: o SEI não está pronto ({DESCR_SESSAO.get(sessao, sessao)}). Toque em "
+               "🔑 Entrar no SEI e depois em 🔄 Tentar de novo.",
+               botoes=_filtrar([[b("🔑 Entrar no SEI", "go:entrar"), b("🔄 Tentar de novo", f"ps:{so_digitos(numero)}")]]))
         return
     painel = Painel(f"Procurando o {rotulo} no SEI", "🔎")
-    painel.atualizar(0.0, etapa="🌐 Pesquisa Rápida do SEI", detalhe="só leitura: nada é criado nem enviado", forcar=True)
+    painel.atualizar(0.0, etapa="Procurando na Pesquisa Rápida do SEI…", detalhe="só leitura: nada é criado nem enviado", forcar=True)
     if not tarefa.ocupar(f"busca do {rotulo} no SEI", painel, True):
         painel.concluir(msg_ocupado(), "⏳")
         return
@@ -14528,23 +14566,24 @@ def procurar_no_sei(numero, documento=False):
         try:
             r = rodar_preparar(["localizar", numero], painel, 0.0, 0.15)
             if not r.get("ok"):
-                painel.concluir(esc(r.get("mensagem") or "Não terminou."), "⚠️")
+                painel.concluir(esc(r.get("mensagem") or "A busca não terminou."), "⚠️")
                 return
             if not r.get("achou"):
                 restrito = r.get("situacao") == "restrito"
-                painel.concluir(("🔐 <b>Restrito</b>: " if restrito else "🚫 <b>Não encontrado</b>: ") + esc(r["mensagem"])
+                painel.concluir(("<b>Restrito</b>: " if restrito else "<b>Não encontrado</b>: ") + esc(r["mensagem"])
                                 + ("" if restrito else "\nConfira o número; documento cancelado ou de processo sigiloso "
-                                   "também não aparece na Pesquisa Rápida."), "🔐" if restrito else "🔎")
+                                   "também não aparece na Pesquisa Rápida."), "🔒" if restrito else "❔")
                 return
             processo, doc = r["processo"], r.get("documento") or {}
-            painel.atualizar(0.2, etapa=f"✅ Encontrado: processo {processo}"
+            painel.atualizar(0.2, etapa=f"Encontrado: processo {processo}"
                              + (f" · {doc.get('nome') or 'documento ' + numero}" if doc else ""), forcar=True)
             codigo = coletar_processo(processo, painel, 0.2, 1.0)
             achado.update(processo=processo, doc=doc, codigo=codigo)
             painel.concluir(f"Encontrado no SEI: processo <b>{esc(processo)}</b>"
                             + (f", onde está o documento <b>{esc(doc.get('nome') or numero)}</b>" if doc else "")
-                            + (". Varredura feita; o cartão e os documentos vêm a seguir." if codigo == 0 else
-                               f". A varredura terminou com problema (código {codigo})."), "✅" if codigo == 0 else "⚠️")
+                            + (". Li o processo; o cartão e os documentos vêm a seguir." if codigo == 0 else
+                               ". A leitura do processo terminou com problema; o que foi lido vem a seguir."),
+                            "✅" if codigo == 0 else "⚠️")
         finally:
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
             tarefa.chrome = False
@@ -14563,8 +14602,8 @@ def mostrar_achado(processo, doc):
     except Exception:
         pass
     if not dados.get("andamentos"):
-        enviar(f"🔐 Achei o processo <b>{processo}</b> no SEI, mas não consegui ler os andamentos dele: em geral é "
-               "<b>sigiloso</b> ou restrito a outra unidade.", html=True)
+        enviar(f"🔒 Encontrei o processo <b>{processo}</b> no SEI, mas não consegui ler os andamentos: em geral, "
+               "isso acontece com processo <b>sigiloso</b> ou restrito a outra unidade.", html=True)
         return
     enviar_cartao(processo, buscar_no_sei=False)
     restricoes = restricoes_do_processo(processo)
@@ -14573,13 +14612,13 @@ def mostrar_achado(processo, doc):
         r = sei_docs("procurar", processo, doc.get("numero_sei", ""))
         x = (r.get("achados") or [None])[0] if "erro" not in r else None
         if not x:
-            enviar(f"⚠️ O documento <b>{esc(doc.get('numero_sei', ''))}</b> está no processo <b>{processo}</b>, mas não veio "
-                   "na coleta (cancelado, sem acesso para a unidade ou de outra unidade sem assinatura).", html=True)
+            enviar(f"⚠️ O documento <b>{esc(doc.get('numero_sei', ''))}</b> está no processo <b>{processo}</b>, mas não "
+                   "consegui lê-lo (cancelado, sem acesso para a unidade ou de outra unidade e sem assinatura).", html=True)
         else:
             if x["via"] == "indisponivel":
-                enviar(f"🔐 <b>{esc(x['nome'])}</b>: {esc(x['motivo'] or 'sem acesso')}.", html=True)
+                enviar(f"🔒 <b>{esc(x['nome'])}</b>: {esc(x['motivo'] or 'sem acesso')}.", html=True)
             elif x.get("assinado") is False:
-                enviar(f"📝 <b>{esc(x['nome'])}</b> ainda <b>não tem assinatura</b>.", html=True)
+                enviar(f"✍️ <b>{esc(x['nome'])}</b> ainda <b>não tem assinatura</b>.", html=True)
             cmd_documento(d, x["ordem"])
     if restricoes:
         enviar("⚠️ <b>Restrições no processo</b>\n" + "\n".join(restricoes), html=True)
@@ -14593,17 +14632,17 @@ def depois_de_criar(digitos, mid):
     m = ler_minuta(mid) or {}
     numero = modulo_resumo().formatar_numero(digitos)
     if tarefa.ocupada():
-        enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}); o processo {numero} não foi atualizado. "
-               "Toque em 🔄 Atualizar do SEI no cartão depois.")
+        enviar(msg_ocupado() + f"\nO processo {numero} não foi atualizado; depois, toque em 🔄 Atualizar do SEI no cartão.")
         return
-    painel = Painel(f"Atualizando o processo {numero}", "📥")
+    painel = Painel(f"Atualizando o processo {numero}", "🔄")
     if not tarefa.ocupar(f"atualização de {numero}", painel, True):
         painel.concluir(msg_ocupado(), "⏳")
         return
     try:
         codigo = coletar_processo(numero, painel)
-        painel.concluir("O documento novo já está na base do robô." if codigo == 0 else
-                        f"A varredura terminou com problema (código {codigo}).", "✅" if codigo == 0 else "⚠️")
+        painel.concluir("Li o processo de novo: o documento novo já aparece aqui." if codigo == 0 else
+                        "A leitura do processo terminou com problema; confira o documento no SEI.",
+                        "✅" if codigo == 0 else "⚠️")
     finally:
         tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
         tarefa.chrome = False
@@ -14615,19 +14654,19 @@ def depois_de_criar(digitos, mid):
     nome = m.get("documento_sei") or m.get("tipo", "Documento")
     linhas = []
     if x:
-        linhas.append([b("⬇️ Baixar para conferir", f"dl:{digitos}:{x['ordem']}")]
+        linhas.append([b("📎 Baixar e conferir", f"dl:{digitos}:{x['ordem']}")]
                       + ([b("✍️ Assinar", f"sg:{digitos}:{x['ordem']}")] if pode_assinar(chat_atual()) else []))
-    linhas += [[b("⚡ Análise rápida", f"ar:{digitos}"), b("⏭️ Sem análise", f"sa:{digitos}")],
+    linhas += [[b("🧠 Análise rápida", f"ar:{digitos}"), b("▶️ Sem análise", f"sa:{digitos}")],
                [b("📄 Cartão do processo", f"pc:{digitos}")]]
     enviar(f"📄 <b>{esc(nome)}</b> no processo <b>{numero}</b>"
-           + ("" if x else "\n⚠️ <i>O documento não apareceu na coleta; baixar e assinar ficam pelo SEI.</i>")
-           + "\n⚡ <b>Análise rápida</b>: atualiza a análise só com o que mudou (o documento da GEREST), sem reler "
+           + ("" if x else "\n⚠️ <i>Não encontrei o documento na leitura do processo; baixe e assine pelo SEI.</i>")
+           + "\n🧠 <b>Análise rápida</b>: atualizo a análise só com o que mudou (o documento novo), sem reler "
              "o processo inteiro. Quer?", html=True, botoes=_filtrar(linhas))
 
 
 def analise_rapida(digitos):
     numero = modulo_resumo().formatar_numero(digitos)
-    tarefa_claude(f"Análise rápida de {numero}", "⚡", numero, "atualizar-analise.md", "analise.json",
+    tarefa_claude(f"Análise rápida de {numero}", "🧠", numero, "atualizar-analise.md", "analise.json",
                   lambda: enviar_resumo(numero), "só o que mudou desde a última análise; 1 a 3 min", manual=True)
 
 
@@ -14637,14 +14676,14 @@ def abrir_documento_sei(numsei, msg_id=None):
     try:
         achados = modulo_resumo().achar_documento_sei(numsei)
     except Exception as e:
-        enviar(f"Não consegui procurar o documento: {e}")
+        enviar(f"⚠️ Não consegui procurar o documento. Tente de novo; se repetir, avise o administrador. ({e})")
         return
     if not achados:
         if permitido(nivel_de(chat_atual()), botao="ps:"):
-            enviar(f"🔎 O documento SEI <b>{numsei}</b> não está na base do robô. Vou procurar no SEI.", html=True)
+            enviar(f"🔎 Ainda não li o documento SEI <b>{numsei}</b>. Vou procurar no SEI.", html=True)
             procurar_no_sei(numsei, documento=True)
         else:
-            enviar(f"🔎 Não achei o documento SEI <b>{numsei}</b> nos processos coletados.", html=True)
+            enviar(f"🔎 Não encontrei o documento SEI <b>{numsei}</b> nos processos já lidos.", html=True)
         return
     if len(achados) == 1:
         a = achados[0]
@@ -14680,7 +14719,8 @@ def texto_do_diario(texto):
         if dom_pode_ler():
             em_thread(dom_pedido_livre, texto)
         else:
-            dom_tela(antes="ℹ️ A leitura pelo Claude é feita pelo administrador. Você pode pesquisar e baixar o PDF.")
+            dom_tela(antes="ℹ️ O seu nível de acesso não inclui a leitura pelo Claude. Você pode pesquisar na edição e "
+                           "baixar o PDF.")
         return True
     return False
 
@@ -14721,21 +14761,21 @@ def texto_livre(texto, nome=""):
     em_thread(responder_ja_sei, texto)             # qualquer outra mensagem é uma pergunta ao Já SEI!
 
 
-MENU = [("caixa", "Painel e lista da caixa"), ("painel", "Pendências: prazos, assinatura, sem análise"),
+MENU = [("caixa", "Painel e lista da caixa"), ("painel", "Pendências: prazos, assinaturas e processos sem análise"),
         ("gargalos", "Etapas, tempo parado e carga por responsável"), ("reuniao", "Pauta para a reunião da unidade"), ("buscar", "Buscar palavras nos processos: /buscar <palavras>"),
         ("processo", "Cartão de um processo: /processo <número>"),
         ("dom", "Diário Oficial: pesquisa e leitura completa da edição"),
         ("conferencia", "Relatório técnico (PDF) da conferência de um projeto: /conferencia <número>"),
         ("docs", "Documentos de um processo: /docs <número>"), ("doc", "Enviar um documento: /doc <número> <nome>"),
-        ("varrer", "Coletar a caixa (ou um processo)"), ("analisar", "Analisar no Claude Code"),
-        ("planilha", "Enviar a planilha Excel"), ("novidades", "O que mudou na última coleta"),
+        ("varrer", "Atualizar a caixa no SEI (ou um processo)"), ("analisar", "Analisar um processo com o Claude"),
+        ("planilha", "Planilha da caixa (Excel)"), ("novidades", "O que mudou na última atualização"),
         ("palavras", "Palavras monitoradas (etiquetas)"), ("desempenho", "Movimentação dos servidores no SEI"),
         ("relatorio", "Relatórios da gestão: semanal, diário (dia), mensal (mes) e anual (ano)"),
-        ("status", "Chrome, sessão do SEI e tarefa"), ("parar", "Interromper a tarefa em andamento"),
+        ("status", "Situação: navegador, login no SEI e tarefa em andamento"), ("parar", "Interromper a tarefa em andamento"),
         ("ajuda", "Menu com botões"), ("novo", "Criar processo no SEI com os seus arquivos (administrador)"), ("pergunta", "Pergunte ao Já SEI! (normas, competências, processos)"), ("minutas", "Minutas de documentos"), ("chrome", "Abrir o navegador do SEI"),
-        ("revisoes", "Revisão processual e saídas (administrador)"), ("rotina", "Rotina noturna (administrador)"),
-        ("log", "Log para estudo do funcionamento (administrador)"),
-        ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Cota do Claude à noite (administrador)"),
+        ("revisoes", "Revisão processual e saídas (administrador)"), ("rotina", "Rotina da noite (administrador)"),
+        ("log", "Registro do funcionamento (administrador)"),
+        ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Limite de uso do Claude à noite (administrador)"),
         ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
         ("usuarios", "Usuários e convites (administrador)")]
 
@@ -14784,7 +14824,7 @@ def main():
     try:                                         # nome oficial do robô no Telegram
         if api("getMyName", {}, timeout=15).get("result", {}).get("name") != NOME_ROBO:
             api("setMyName", {"name": NOME_ROBO}, timeout=15)
-            api("setMyShortDescription", {"short_description": "Caixa do SEI da GEREST/SEINFRA: processos, análises, "
+            api("setMyShortDescription", {"short_description": "Caixa do SEI da SEINFRA: processos, análises, "
                                                                "normas e perguntas."}, timeout=15)
     except Exception as e:
         print(f"(não consegui trocar o nome do robô no Telegram: {e})")
@@ -14798,7 +14838,7 @@ def main():
     except Exception as e:
         print(f"não consegui registrar o menu de comandos: {e}")
     if CHAT_ID:
-        enviar("🤖 Já SEI! ligado. Use os botões do teclado ou toque em 🏠 Início.", botoes=teclado_fixo(CHAT_ID))
+        enviar("✅ Já SEI! ligado. Use os botões do teclado ou toque em 🏠 Início.", botoes=teclado_fixo(CHAT_ID))
         garantir_teclado(CHAT_ID, so_marcar=True)
         try:
             retomar_depois_de_reiniciar(interrompido, rotina_antes)
@@ -14865,13 +14905,15 @@ def atender_update(u):
                 tratar_botao(u["callback_query"])
             except Exception as e:
                 evento("erro", onde="tratar botão", erro=repr(e)[:300])
-                enviar(f"Erro ao tratar o botão: {e}")
+                enviar(f"⚠️ Não consegui atender o botão por um erro interno. Tente de novo; se repetir, avise o "
+                       f"administrador. ({e})")
         elif "message" in u:
             try:
                 tratar(u["message"])
             except Exception as e:
                 evento("erro", onde="tratar mensagem", erro=repr(e)[:300])
-                enviar(f"Erro ao tratar o comando: {e}")
+                enviar(f"⚠️ Não consegui atender a mensagem por um erro interno. Tente de novo; se repetir, avise o "
+                       f"administrador. ({e})")
 
 
 def _trabalhar_fila(f):
@@ -14934,7 +14976,7 @@ def laco_sessao():
                     SESSAO["codigo"], SESSAO["ts"] = codigo_ping, time.time()
                 if codigo_ping in (0, 6):
                     if avisou:
-                        enviar("✅ A sessão do SEI no navegador do robô voltou.", chat=CHAT_ID)
+                        enviar("✅ O login no SEI voltou.", chat=CHAT_ID)
                     falhas, avisou = 0, False
                 else:
                     falhas += 1
@@ -14943,20 +14985,21 @@ def laco_sessao():
                             and _hm(SESSAO_AVISO_DE) <= agora < _hm(SESSAO_AVISO_ATE)):
                         avisou = True
                         ATUAL.chat = CHAT_ID
-                        enviar(f"⚠️ A sessão do SEI no navegador do robô está fora há {falhas} conferências "
-                               f"(~{falhas * MANTER_SESSAO_MIN} min): {DESCR_SESSAO.get(codigo_ping, codigo_ping)}"
+                        enviar(f"⚠️ O login no SEI caiu há cerca de {falhas * MANTER_SESSAO_MIN} min "
+                               f"({falhas} verificações seguidas): {DESCR_SESSAO.get(codigo_ping, codigo_ping)}"
                                + (f" — {SESSAO['motivo']}" if SESSAO.get("motivo") else "")
-                               + ". Já tentei reabrir o Chrome e entrar com a credencial. Toque em 🔐 Entrar no SEI "
-                               "ou faça login na tela do aparelho.",
-                               chat=CHAT_ID, botoes={"inline_keyboard": [[b("🔐 Entrar no SEI", "go:entrar")]]})
+                               + ". Já tentei reabrir o navegador do SEI e entrar com a credencial. Toque em "
+                               "🔑 Entrar no SEI ou faça o login na tela do computador onde o Já SEI! roda.",
+                               chat=CHAT_ID, botoes={"inline_keyboard": [[b("🔑 Entrar no SEI", "go:entrar")]]})
         except Exception as e:
             evento("erro", onde="laco_sessao", erro=repr(e)[:300])
         time.sleep(max(MANTER_SESSAO_MIN, 1) * 60)
 
 
 # 2026-10-30.1: trabalhos de segundo plano sem barra própria aparecem no 📈 Status enquanto rodam
-for _nome, _rotulo in (("ler_plano_auto", "🧠 leitura dos limites do plano"), ("conferencia_leve", "🧾 conferência leve"),
-                       ("gerar_e_enviar_relatorio_diario", "📑 relatório diário")):
+for _nome, _rotulo in (("ler_plano_auto", "🧠 leitura do limite de uso do Claude"),
+                       ("conferencia_leve", "🔄 verificação de movimentações"),
+                       ("gerar_e_enviar_relatorio_diario", "📊 relatório diário")):
     if callable(globals().get(_nome)):
         globals()[_nome] = com_atividade(_rotulo, globals()[_nome])
 
