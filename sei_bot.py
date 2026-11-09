@@ -9111,7 +9111,8 @@ def evento(tipo, **campos):
             linhas = arq.read_text(encoding="utf-8").splitlines()[-30000:]
             arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
         with open(arq, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "tipo": tipo, **campos},
+            f.write(json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "tipo": tipo,
+                                "unidade": sei_unidades.ativa(), **campos},
                                ensure_ascii=False, default=str) + "\n")
     except Exception:
         pass
