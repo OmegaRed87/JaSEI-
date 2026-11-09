@@ -909,7 +909,6 @@ def enviar_normas(numero):
         enviar(m, html=True, botoes={"inline_keyboard": [[b("📄 Cartão", f"pc:{d}"), b("🏠 Início", "aj:inicio")]]}
                if fim else None)
         time.sleep(0.4)
-AJUDA = __doc__.split("Comandos:")[1].split("Configuração")[0].strip()
 
 
 def carregar_config():
@@ -5356,12 +5355,6 @@ def fracao_janela(j, c=None):
     return min(1.0, uso_desde(j[0], c) / cap) if cap else None
 
 
-def capacidade_semana(c=None):
-    c = c if c is not None else ler_cota()
-    obs = [x for x in c.get("obs_semana", []) if x > 0][-4:]
-    return max(obs) if obs else None
-
-
 def controle_semanal(c=None):
     """O controle da semana (teto do dia, reta final, estimativa) vale? Com LIMITE_SEMANAL False, só depois que o
     administrador retomou o robô pausado pelo limite semanal que apareceu na página de uso."""
@@ -7141,6 +7134,21 @@ def legenda_relatorio(ini):
             "com férias e licenças, as aprovações de projeto concluídas (com mapa) e os pontos de atenção.")
 
 
+def ler_relatorio_semanal():
+    """Semanas já enviadas, ou None se o arquivo existe e não dá para ler (não reenvia às cegas)."""
+    try:
+        return json.loads(ARQ_RELATORIO.read_text(encoding="utf-8")).get("enviados", [])
+    except FileNotFoundError:
+        return []
+    except Exception:
+        return None
+
+
+def marcar_relatorio_semanal(ini):
+    feitos = ler_relatorio_semanal() or []
+    ARQ_RELATORIO.write_text(json.dumps({"enviados": (feitos + [ini.isoformat()])[-60:]}), encoding="utf-8")
+
+
 def gerar_e_enviar_relatorio(ini=None, chats=None, automatico=False):
     """Gera o PDF (sei_relatorio.py) e manda para os chats (padrão: todos os destinatários)."""
     with RELATORIO_TRAVA:
@@ -7166,6 +7174,8 @@ def gerar_e_enviar_relatorio(ini=None, chats=None, automatico=False):
             return False
         chats = chats or destinatarios_relatorio()
         enviados = sum(enviar_pdf(c, caminho, legenda_relatorio(ini)) for c in chats)
+        if automatico and enviados:                 # marca só depois do envio (também na repetição de 1 h)
+            marcar_relatorio_semanal(ini)
         if automatico or len(chats) > 1:
             outros = len(chats) - 1
             enviar(f"📊 Relatório semanal ({ini:%d/%m}) enviado para {enviados} de {len(chats)} destinatário(s)"
@@ -7343,6 +7353,8 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
                          + f". A rotina noturna volta {proxima_varredura_txt()}; a movimentação acumulada vai no relatório seguinte.")
                 for ch in chats:
                     enviar(aviso, html=True, chat=ch)
+            if automatico:
+                gravar_relatorio_diario(dia=date.today().isoformat())         # sem varredura: nada a reenviar hoje
             return False
         if not msgs:
             enviar(f"⚠️ Não consegui montar o relatório diário: {h_(erro)[:800]}", html=True, chat=CHAT_ID)
@@ -7362,13 +7374,26 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
             enviados += 1 if ok else 0
         if not pdf and not automatico:
             enviar("⚠️ O PDF do relatório diário não saiu (erro no LaTeX); as mensagens foram enviadas.", chat=CHAT_ID)
-        if automatico:
-            gravar_relatorio_diario(corte=corte.isoformat(timespec="minutes"))
+        if automatico and enviados:                # marca só depois do envio confirmado
+            gravar_relatorio_diario(corte=corte.isoformat(timespec="minutes"), dia=date.today().isoformat())
         if len(chats) > 1:
             enviar(f"📅 Relatório diário enviado para {enviados} de {len(chats)} destinatário(s).", chat=CHAT_ID)
         if CHAT_ID in chats:
             enviar_gestao_tokens()                 # 2026-10-30.1: só para o administrador
         return enviados > 0
+
+
+_TENTOU = {}
+
+
+def _espera(chave, minutos=10):
+    """True se `chave` foi tentada há menos de N min: a marca de "enviado" só sai depois do envio, então a falha
+    é repetida na volta do relógio, no máximo uma vez a cada N min (não a cada 30 s)."""
+    agora = time.time()
+    if agora - _TENTOU.get(chave, 0) < minutos * 60:
+        return True
+    _TENTOU[chave] = agora
+    return False
 
 
 def relatorio_diario_relogio(agora):
@@ -7386,7 +7411,8 @@ def relatorio_diario_relogio(agora):
     limite = datetime.combine(agora.date(), _hm(RELATORIO_DIARIO_HORA)) + timedelta(minutes=RELATORIO_DIARIO_ESPERA_MIN)
     if varredura_em_curso() and agora < limite:
         return
-    gravar_relatorio_diario(dia=hoje)
+    if _espera("diario"):
+        return
 
     def diario_e_periodos():
         gerar_e_enviar_relatorio_diario(None, True)
@@ -7468,14 +7494,14 @@ def relatorios_de_periodo_devidos(hoje):
     fim_mes = hoje.replace(day=1) - timedelta(days=1)
     chave_m = f"{fim_mes:%Y-%m}"
     if RELATORIO_MENSAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, hoje.month) and chave_m not in est["mensal"]:
-        est["mensal"] = (est["mensal"] + [chave_m])[-36:]
-        ARQ_RELATORIO_PERIODO.write_text(json.dumps(est), encoding="utf-8")
-        gerar_e_enviar_relatorio_periodo("mensal", fim_mes.replace(day=1), automatico=True)
+        if gerar_e_enviar_relatorio_periodo("mensal", fim_mes.replace(day=1), automatico=True):
+            est["mensal"] = (est["mensal"] + [chave_m])[-36:]
+            ARQ_RELATORIO_PERIODO.write_text(json.dumps(est), encoding="utf-8")
     chave_a = str(hoje.year - 1)
     if RELATORIO_ANUAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, 1, 2) and chave_a not in est["anual"]:
-        est["anual"] = (est["anual"] + [chave_a])[-10:]
-        ARQ_RELATORIO_PERIODO.write_text(json.dumps(est), encoding="utf-8")
-        gerar_e_enviar_relatorio_periodo("anual", date(hoje.year - 1, 1, 1), automatico=True)
+        if gerar_e_enviar_relatorio_periodo("anual", date(hoje.year - 1, 1, 1), automatico=True):
+            est["anual"] = (est["anual"] + [chave_a])[-10:]
+            ARQ_RELATORIO_PERIODO.write_text(json.dumps(est), encoding="utf-8")
 
 
 RELACIONADOS = {"ultima": 0.0, "rodando": False}
@@ -7523,7 +7549,7 @@ def avisar_relacionados_novos(recalcular=True):
         except Exception:
             avisados = []
         r = modulo_resumo()
-        blocos = []
+        blocos, novos_avisados = [], []
         for item in novos:
             num = item.get("numero", "")
             if not num or num in avisados:
@@ -7531,17 +7557,17 @@ def avisar_relacionados_novos(recalcular=True):
             cands = [c for c in r.relacionados_auto(num) if c.get("nivel") == "provável"]
             if not cands:
                 continue
-            avisados.append(num)
+            novos_avisados.append(num)
             linhas = [f"🆕 <b>{h_(num)}</b> {r.atalho(num)} · {h_(r.curto(item.get('especificacao') or item.get('tipo', ''), 70))}"]
             linhas += [f"   🔗 <b>{h_(c['processo'])}</b> {r.atalho(c['processo'])} ({h_(c['situacao'])})\n"
                        f"      <i>{h_(r.curto(c['motivo'], 140))}</i>" for c in cands[:3]]
             blocos.append("\n".join(linhas))
-        arq_rel_avisados().write_text(json.dumps(avisados[-500:]), encoding="utf-8")
-        if blocos:
-            enviar(f"🔗 <b>Chegou processo com provável relacionado</b> ({len(blocos)})\n"
-                   "<i>Confira se é pedido repetido, duplicidade ou dependência. Achado por regras (citação, contrato, "
-                   "endereço do objeto, palavras-chave), sem IA.</i>\n\n" + "\n\n".join(blocos[:10]),
-                   html=True, chat=CHAT_ID)
+        if blocos and enviar(f"🔗 <b>Chegou processo com provável relacionado</b> ({len(blocos)})\n"
+                             "<i>Confira se é pedido repetido, duplicidade ou dependência. Achado por regras (citação, contrato, "
+                             "endereço do objeto, palavras-chave), sem IA.</i>\n\n" + "\n\n".join(blocos[:10]),
+                             html=True, chat=CHAT_ID):
+            avisados += novos_avisados                       # marca só depois do envio
+            arq_rel_avisados().write_text(json.dumps(avisados[-500:]), encoding="utf-8")
     except Exception as e:
         print(f"(aviso de relacionados: {e})", flush=True)
 
@@ -7580,8 +7606,8 @@ def afastamentos_relogio():
             for chave, txt, numero in avisos:
                 icone = "🟢" if chave.startswith("ini:") else ("🔚" if chave.startswith("fim:") else "📅")
                 linhas.append(f"{icone} {h_(txt[0].upper() + txt[1:])}\n   📄 {h_(numero)} {r.atalho(numero)}")
-            enviar("🏖️ <b>Férias, licenças e afastamentos</b>\n\n" + "\n\n".join(linhas), html=True, chat=CHAT_ID)
-            A.marcar_avisados([c for c, _, _ in avisos])
+            if enviar("🏖️ <b>Férias, licenças e afastamentos</b>\n\n" + "\n\n".join(linhas), html=True, chat=CHAT_ID):
+                A.marcar_avisados([c for c, _, _ in avisos])
         except Exception as e:
             print(f"(afastamentos: {e})", flush=True)
         finally:
@@ -7750,13 +7776,13 @@ def relatorio_relogio(agora):
         return
     ini = seg - timedelta(days=7)
     ini -= timedelta(days=ini.weekday())
-    try:
-        feitos = json.loads(ARQ_RELATORIO.read_text(encoding="utf-8")).get("enviados", [])
-    except Exception:
-        feitos = []
-    if ini.isoformat() in feitos or RELATORIO_TRAVA.locked():
+    feitos = ler_relatorio_semanal()
+    if feitos is None:                       # arquivo ilegível: avisa o administrador (1x/dia) e não reenvia
+        if not _espera("semanal_ilegivel", 24 * 60):
+            enviar(f"⚠️ {ARQ_RELATORIO.name} está ilegível: não reenviei o relatório semanal. Confira o arquivo.", chat=CHAT_ID)
         return
-    ARQ_RELATORIO.write_text(json.dumps({"enviados": (feitos + [ini.isoformat()])[-60:]}), encoding="utf-8")
+    if ini.isoformat() in feitos or RELATORIO_TRAVA.locked() or _espera("semanal", 90):
+        return
     em_thread(gerar_e_enviar_relatorio, ini, None, True)
 
 
@@ -7960,6 +7986,7 @@ def _minuciosa_de_fundo(r, numero, origem, pasta):
             codigo = proc.returncode
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.communicate()                 # colhe o processo (sem zumbi) e esvazia o pipe
             saida, codigo = "tempo esgotado", 124
         except Exception as e:
             saida, codigo = repr(e), -1
@@ -8804,30 +8831,42 @@ def conferencia_leve(hm="", tentativa=1):
 def relogio_da_rotina():
     """Thread que dispara a rotina no horário (uma vez por noite), a abertura opcional da janela do
     Claude e as verificações do acompanhamento processual."""
+    def noturna(agora):
+        noite = data_da_noite(agora)
+        marca = f"noite {noite.isoformat()}"
+        if (not KILL["ativo"] and ROTINA_ATIVA and noite.weekday() in ROTINA_DIAS and dentro_da_rotina(margem_min=30)
+                and ROTINA["ultima"] != marca and not tarefa.ocupada()):
+            gravar_rotina(ultima=marca)
+            em_thread(rotina_noturna)
+
+    def recuperacao(agora):
+        if not KILL["ativo"] and not tarefa.ocupada() and not ROTINA.get("em_curso"):
+            recuperar_noite(agora)
+
+    def so_destravado(f):                     # 🛑 travado: sem janela nem acompanhamento no SEI
+        def g(agora):
+            if not KILL["ativo"]:
+                f(agora)
+        g.__name__ = f.__name__
+        return g
+
+    def sem_agora(f):
+        def g(agora):
+            f()
+        g.__name__ = f.__name__
+        return g
+
+    relogios = (noturna, recuperacao, so_destravado(abrir_janela_se_preciso), so_destravado(completa_relogio),
+                so_destravado(acomp_relogio), so_destravado(conferencia_leve_relogio),
+                so_destravado(melhoria_relogio), relatorio_relogio, relatorio_diario_relogio,
+                sem_agora(relacionados_relogio), sem_agora(afastamentos_relogio))
     while True:
-        try:
-            agora = datetime.now()
-            noite = data_da_noite(agora)
-            marca = f"noite {noite.isoformat()}"
-            travado = KILL["ativo"]               # 🛑 travado: sem rotina, recuperação, janela nem acompanhamento no SEI
-            if (not travado and ROTINA_ATIVA and noite.weekday() in ROTINA_DIAS and dentro_da_rotina(margem_min=30)
-                    and ROTINA["ultima"] != marca and not tarefa.ocupada()):
-                gravar_rotina(ultima=marca)
-                em_thread(rotina_noturna)
-            if not travado and not tarefa.ocupada() and not ROTINA.get("em_curso"):
-                recuperar_noite(agora)
-            if not travado:
-                abrir_janela_se_preciso(agora)
-                completa_relogio(agora)
-                acomp_relogio(agora)
-                conferencia_leve_relogio(agora)
-                melhoria_relogio(agora)
-            relatorio_relogio(agora)
-            relatorio_diario_relogio(agora)
-            relacionados_relogio()
-            afastamentos_relogio()
-        except Exception as e:
-            print(f"(rotina: {e})")
+        agora = datetime.now()
+        for f in relogios:                    # uma falha não pula os relógios seguintes
+            try:
+                f(agora)
+            except Exception as e:
+                evento("erro", onde=getattr(f, "__name__", "relogio"), erro=repr(e)[:200])
         time.sleep(30)
 
 

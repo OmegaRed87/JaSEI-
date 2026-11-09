@@ -35,6 +35,7 @@ import urllib.request
 import zipfile
 
 MAX_BYTES = 200 * 1024 * 1024
+MAX_DESCOMPACTADO = 2 * 1024 ** 3     # zip/7z que descompacta acima disto é recusado (bomba de descompressão)
 TIMEOUT = 90
 UA = "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho",
@@ -76,19 +77,24 @@ def baixar(url, destino):
     os.makedirs(os.path.dirname(destino), exist_ok=True)
     parte = destino + ".part"
     n = 0
-    with _req(url) as r, open(parte, "wb") as f:
-        esperado = r.headers.get("Content-Length")
-        esperado = int(esperado) if esperado and esperado.isdigit() else None
-        if esperado and esperado > MAX_BYTES:
-            raise IOError(f"{url}: {esperado} bytes > teto {MAX_BYTES}")
-        while True:
-            bloco = r.read(1 << 20)
-            if not bloco:
-                break
-            n += len(bloco)
-            if n > MAX_BYTES:
-                raise IOError(f"{url}: passou do teto de {MAX_BYTES} bytes")
-            f.write(bloco)
+    try:
+        with _req(url) as r, open(parte, "wb") as f:
+            esperado = r.headers.get("Content-Length")
+            esperado = int(esperado) if esperado and esperado.isdigit() else None
+            if esperado and esperado > MAX_BYTES:
+                raise IOError(f"{url}: {esperado} bytes > teto {MAX_BYTES}")
+            while True:
+                bloco = r.read(1 << 20)
+                if not bloco:
+                    break
+                n += len(bloco)
+                if n > MAX_BYTES:
+                    raise IOError(f"{url}: passou do teto de {MAX_BYTES} bytes")
+                f.write(bloco)
+    except IOError:
+        if os.path.exists(parte):               # teto estourado: não deixa o .part parcial no disco
+            os.remove(parte)
+        raise
     # r.read() não levanta erro se a conexão cair no meio: compara com o Content-Length.
     if esperado is not None and n != esperado:
         os.remove(parte)
@@ -120,22 +126,29 @@ def verificar(caminho):
         raise IOError(f"{caminho}: não é PDF")
 
 
+def _checar_descompactado(arquivo, total):
+    if total > MAX_DESCOMPACTADO:
+        raise IOError(f"{arquivo}: descompactaria {total} bytes > teto {MAX_DESCOMPACTADO}")
+
+
 def extrair(arquivo, pasta):
     """Extrai zip/7z numa pasta nova, recusando caminhos que escapem dela."""
     os.makedirs(pasta, exist_ok=True)
     raiz = os.path.realpath(pasta)
     if arquivo.lower().endswith(".zip"):
         with zipfile.ZipFile(arquivo) as z:
+            _checar_descompactado(arquivo, sum(i.file_size for i in z.infolist()))
             for m in z.namelist():
                 if not os.path.realpath(os.path.join(raiz, m)).startswith(raiz + os.sep):
                     raise IOError(f"{arquivo}: caminho suspeito {m}")
             z.extractall(raiz)
     else:
         lst = subprocess.run(["7z", "l", "-slt", "-ba", arquivo], capture_output=True, text=True).stdout
+        _checar_descompactado(arquivo, sum(int(t) for t in re.findall(r"^Size = (\d+)$", lst, re.M)))
         for m in re.findall(r"^Path = (.+)$", lst, re.M):
             if not os.path.realpath(os.path.join(raiz, m)).startswith(raiz + os.sep):
                 raise IOError(f"{arquivo}: caminho suspeito {m}")
-        r = subprocess.run(["7z", "x", "-y", f"-o{raiz}", arquivo], capture_output=True, text=True)
+        r = subprocess.run(["7z", "x", "-y", "-snl-", f"-o{raiz}", arquivo], capture_output=True, text=True)
         if r.returncode != 0:
             raise IOError(f"7z x falhou: {r.stdout[-300:]}")
     return sorted(os.path.join(d, f) for d, _, fs in os.walk(raiz) for f in fs)
@@ -258,7 +271,7 @@ def baixar_goinfra(dest):
             if u in vistos:
                 continue
             vistos.add(u)
-            nome = urllib.parse.unquote(u.rsplit("/", 1)[1])
+            nome = os.path.basename(urllib.parse.unquote(u.rsplit("/", 1)[1]))
             if grupo == "obras_civis":
                 nome = f"T{n}_{nome}"
             info = baixar(u, os.path.join(dest, "goinfra", grupo, f"T{n}" + (f"_{reg}" if reg else ""), nome))

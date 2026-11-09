@@ -12,6 +12,8 @@
 # Só o Chrome da automação (porta 9222) é fechado; um Chrome seu, sem essa porta, não é tocado.
 # Usado pelo atalho "Chrome do SEI", pelos botões 🙈/👁️ do robô e pela rotina da madrugada.
 # Navegador: no Steam Deck, o Chrome Flatpak; no Raspberry Pi (ARM, sem Chrome do Google), o Chromium do sistema.
+mkdir -p "$HOME/.cache"
+exec 9>"$HOME/.cache/sei_chrome.lock"; flock 9      # duas chamadas ao mesmo tempo não abrem dois Chromes no mesmo perfil
 if flatpak info com.google.Chrome >/dev/null 2>&1; then
   NAVEGADOR=(flatpak run com.google.Chrome)
   PERFIL="$HOME/.var/app/com.google.Chrome/agente"
@@ -53,7 +55,6 @@ if PORTA_OK; then
   fi
 fi
 
-echo "$MODO" > "$ARQ_MODO"
 export DISPLAY="${DISPLAY:-:0}"
 if [ "$MODO" = "oculto" ]; then
   EXTRA=(--headless=new --window-size=1366,900 --disable-gpu)
@@ -68,10 +69,11 @@ if command -v systemd-run >/dev/null 2>&1 && [ -n "$XDG_RUNTIME_DIR" ] \
   ESCOPO=(systemd-run --user --scope --quiet --collect --unit="sei-chrome-$(date +%s)" --)
 fi
 nohup "${ESCOPO[@]}" "${NAVEGADOR[@]}" --remote-debugging-port=9222 --user-data-dir="$PERFIL" \
-  --no-first-run "${EXTRA_NAV[@]}" "${EXTRA[@]}" https://sei.goiania.go.gov.br >/dev/null 2>&1 &
+  --no-first-run "${EXTRA_NAV[@]}" "${EXTRA[@]}" https://sei.goiania.go.gov.br >/dev/null 2>&1 9>&- &
 for i in $(seq 1 45); do              # o Raspberry demora mais na primeira abertura
   sleep 1
   if PORTA_OK; then
+    echo "$MODO" > "$ARQ_MODO"                # só no caminho de sucesso: o modo guardado nunca diverge do Chrome aberto
     if [ "$MODO" = "oculto" ]; then
       echo "Chrome do SEI aberto em segundo plano (sem janela)."
     else
