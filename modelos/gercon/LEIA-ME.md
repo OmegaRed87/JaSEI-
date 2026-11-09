@@ -55,3 +55,8 @@
 ## Outros modelos
 - TR e ETP de aquisição: documentos 10379243 (TR) e 10314845 (ETP) do processo 25.18.000003075-0 (licenças Autodesk, autor Gustavo).
 - Planilha de orçamento: padrão das planilhas da Rua da Divisa (~/Processos/26.18.000001400-8_Rua da Divisa 2026/Orçamento R.03/Editaveis/).
+
+## Orçamento a partir de projeto (📐 Orçar projeto)
+- Modelos: as três planilhas da revisão mais alta da obra (Anexo V onerado e desonerado, Anexo VIII memória). O robô preenche só as células de entrada das abas L. e acrescenta três abas que não vão para o PDF: ORIGEM (de onde veio cada valor; "herdado da planilha-modelo (não medido)" para quantidades digitadas no modelo), DIVERGÊNCIAS (revisão do projeto, robô × projetista, premissa × projetista, composição × premissa; bloco "informativo" no fim) e AVISOS (alertas por grupo, com R$ quando houver).
+- Premissas do modelo (largura de fundo de vala 2,80 m na L. GAP, bocas de lobo no RESUMO) ficam como estão até o orçamentista decidir; no formulário: `vala: 1,5 x Dext` ou `largura vala: <m>`.
+- Antes de juntar ao SEI, a memória (Anexo VIII) precisa estar sem #REF! na área de impressão e na mesma data-base do Anexo V (o modelo R07 da memória ainda vincula SINAPI 07/2026, DNIT 04/2026 e a planilha da Rua da Divisa).
