@@ -3137,7 +3137,7 @@ async def baixar_documentos(page, numero, pedidos, estado):
             await asyncio.sleep(PAUSA)
         await voltar_controle(page, estado)
     finally:
-        (BASE / "envios" / "_resultado.json").write_text(
+        (sei_unidades.raiz() / "envios" / "_resultado.json").write_text(
             json.dumps({"numero": numero, "resultados": resultados}, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0 if any(r["ok"] for r in resultados) else 1
 
@@ -3279,7 +3279,7 @@ async def main():
             return 1
         baixar = (formatar_numero(resto[0]), resto[1:])
         (BASE / "envios").mkdir(parents=True, exist_ok=True)
-        (BASE / "envios" / "_resultado.json").unlink(missing_ok=True)
+        (sei_unidades.raiz() / "envios" / "_resultado.json").unlink(missing_ok=True)
     diagnostico, usar_pdf = "--diagnostico" in args, USAR_PDF_DO_PROCESSO and "--sem-pdf" not in args
     diag_arvore = "--arvore" in args
     completa = "--completa" in args or completa_vencida()

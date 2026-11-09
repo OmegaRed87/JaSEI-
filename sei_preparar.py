@@ -59,7 +59,7 @@ from sei_caixa import (BASE, CDP, SessaoPerdida, abrir_processo, clicar, descend
 
 NIVEL_ACESSO_PADRAO = "Público"         # "Público", "Restrito" ou "Sigiloso" (o SEI de Goiânia não pede hipótese legal)
 ESPERA = 20
-RESULTADO = BASE / "envios" / "_preparar.json"
+RESULTADO = sei_unidades.raiz() / "envios" / "_preparar.json"   # por unidade (SEI_UNIDADE já vem do robô no import)
 URL_INICIAL = "https://sei.goiania.go.gov.br"      # só a página de login (sem infra_hash)
 
 

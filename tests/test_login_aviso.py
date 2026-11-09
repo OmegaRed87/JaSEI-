@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import sei_bot
+import sei_unidades
 
 
 class LoginTests(unittest.TestCase):
@@ -22,7 +23,7 @@ class LoginTests(unittest.TestCase):
 
     def tentar(self, res):
         (self.base / "envios" / "_preparar.json").write_text(json.dumps(res), encoding="utf-8")
-        with patch.object(sei_bot, "BASE", self.base), patch.object(sei_bot, "tem_credencial", return_value=True), \
+        with patch.object(sei_unidades, "BASE", self.base), patch.object(sei_bot, "tem_credencial", return_value=True), \
                 patch.object(sei_bot.subprocess, "run"), \
                 patch.object(sei_bot, "evento", side_effect=lambda t, **k: self.eventos.append((t, k))), \
                 patch.object(sei_bot, "enviar", side_effect=lambda t, **k: self.avisos.append(t)):

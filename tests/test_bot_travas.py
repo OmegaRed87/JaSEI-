@@ -65,6 +65,22 @@ class BotTravasTests(unittest.TestCase):
         finally:
             sei_bot.tarefa.nome = ""
 
+    def test_ocupar_so_uma_thread_ganha(self):
+        t, ganhos = sei_bot.Tarefa(), []
+        ts = [threading.Thread(target=lambda n=n: ganhos.append(t.ocupar(f"t{n}"))) for n in range(8)]
+        [x.start() for x in ts]
+        [x.join() for x in ts]
+        self.assertEqual(sum(ganhos), 1)
+        self.assertTrue(t.ocupada())
+
+    def test_arquivos_de_troca_por_unidade(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(U, "BASE", Path(d)):
+            with U.usar("GERCON"):
+                esperado = Path(d) / "unidades" / "GERCON" / "envios"
+                self.assertEqual(U.raiz() / "envios", esperado)
+                self.assertTrue(esperado.is_dir())
+            self.assertEqual(U.raiz("GEREST") / "envios", Path(d) / "envios")
+
 
 if __name__ == "__main__":
     unittest.main()

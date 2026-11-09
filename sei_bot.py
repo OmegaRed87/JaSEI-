@@ -1250,6 +1250,14 @@ class Tarefa:
     def ocupada(self):
         return self._nome != ""
 
+    def ocupar(self, nome, painel=None, chrome=False):
+        """"Se livre, ocupa" atômico para quem roda inline ou em thread própria (sem rodar_em_segundo_plano)."""
+        with self.trava:
+            if self.ocupada():
+                return False
+            self.nome, self.inicio, self.painel, self.chrome, self.parar = nome, time.time(), painel, chrome, False
+            return True
+
     def resumo(self):
         """Texto da tarefa para o /status (o mesmo da barra, sem o título repetido)."""
         if not self.ocupada():
@@ -2337,7 +2345,9 @@ def cmd_analisar(texto):
     m_pend = re.search(r"pendentes?\s*(\d+)?", texto, re.I)
     if m_pend:
         qtd = int(m_pend.group(1) or 20)
-        tarefa.nome, tarefa.inicio, tarefa.parar = f"triagem de {qtd} pendentes", time.time(), False
+        if not tarefa.ocupar(f"triagem de {qtd} pendentes"):
+            enviar(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.")
+            return
         em_thread(analisar_caixa_em_lotes, lotes_max=1, lote=qtd, pular_novidades=True)
         return
     numeros = numeros_do_texto(texto)
@@ -2361,11 +2371,15 @@ def cmd_analisar(texto):
             finally:
                 tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
 
-        tarefa.nome, tarefa.inicio, tarefa.painel = f"análise de {numero}", time.time(), painel
+        if not tarefa.ocupar(f"análise de {numero}", painel):
+            painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+            return
         em_thread(alvo)
         return
     so_novidades = bool(re.search(r"novidades", texto, re.I))
-    tarefa.nome, tarefa.inicio, tarefa.parar = "análise da caixa", time.time(), False
+    if not tarefa.ocupar("análise da caixa"):
+        enviar(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.")
+        return
     em_thread(analisar_caixa_em_lotes, so_novidades)
 
 
@@ -2509,7 +2523,9 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
         finally:
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
 
-    tarefa.nome, tarefa.inicio, tarefa.painel = titulo.lower(), time.time(), painel
+    if not tarefa.ocupar(titulo.lower(), painel):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
     em_thread(alvo)
 
 
@@ -2892,7 +2908,9 @@ def analisar_documento(digitos, ordem):
         finally:
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
 
-    tarefa.nome, tarefa.inicio, tarefa.painel = f"análise do documento {ordem}", time.time(), painel
+    if not tarefa.ocupar(f"análise do documento {ordem}", painel):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
     em_thread(alvo)
 
 
@@ -2940,7 +2958,7 @@ def mandar_documentos(numero, achados):
             painel.atualizar((contagem["n"] - 1) / len(do_sei), etapa=f"📄 Documento {contagem['n']} de {len(do_sei)}",
                              detalhe=linha.split(":", 1)[1].strip()[:90])
 
-    (BASE / "envios" / "_resultado.json").unlink(missing_ok=True)   # nunca reaproveitar um resultado antigo
+    (sei_unidades.raiz() / "envios" / "_resultado.json").unlink(missing_ok=True)   # nunca reaproveitar um resultado antigo
 
     def fim(codigo, ultimas):
         if codigo == 6:
@@ -2955,7 +2973,7 @@ def mandar_documentos(numero, achados):
                         f"Terminou com código {codigo}.", "✅" if codigo == 0 else "⚠️")
         res = {}
         try:
-            res = json.loads((BASE / "envios" / "_resultado.json").read_text(encoding="utf-8"))
+            res = json.loads((sei_unidades.raiz() / "envios" / "_resultado.json").read_text(encoding="utf-8"))
         except Exception:
             pass
         if not res.get("resultados"):
@@ -4494,7 +4512,7 @@ def assinar(digitos, ordem, senha=None):
 
     def fim(codigo, ultimas):
         try:
-            res = json.loads((BASE / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+            res = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
         except Exception:
             res = {"ok": False, "mensagem": "não terminou"}
         registrar("assinatura", f"{numero} · {d['nome']} · {'ok' if res.get('ok') else 'falhou'}")
@@ -5253,10 +5271,9 @@ def tratar_botao(cq):
                 tratar({"chat": {"id": chat_atual()}, "text": "/rotina"})
                 return
             if resto == "revsaidas":
-                if tarefa.ocupada():
+                if not tarefa.ocupar("verificação das saídas"):
                     enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}).")
                     return
-                tarefa.nome, tarefa.inicio, tarefa.parar = "verificação das saídas", time.time(), False
 
                 def alvo_saidas():
                     try:
@@ -8114,7 +8131,8 @@ def triagem_prioritaria(pend, motivo_virada=""):
     qtd = min(pend, LOTE_ANALISE)
     ATUAL.chat = CHAT_ID
     evento("cota", etapa="triagem_prioritaria", pendentes=pend, motivo=(motivo_virada or "fundo")[:160])
-    tarefa.nome, tarefa.inicio, tarefa.parar = f"análise de {qtd} processo(s) sem análise", time.time(), False
+    if not tarefa.ocupar(f"análise de {qtd} processo(s) sem análise"):
+        return
     analisar_caixa_em_lotes(lotes_max=1, lote=qtd, pular_novidades=True, planilha=False)
 
 
@@ -9172,7 +9190,9 @@ def escolher_retomada(opcao, automatico=False):
         cmd_varrer("/varrer completa")
         return
     if opcao == "analise":
-        tarefa.nome, tarefa.inicio, tarefa.parar = "análise da caixa", time.time(), False
+        if not tarefa.ocupar("análise da caixa"):
+            enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}); peça de novo quando ela terminar.")
+            return
         em_thread(analisar_caixa_em_lotes)
         return
     if opcao == "encerrar":
@@ -9193,7 +9213,9 @@ def escolher_retomada(opcao, automatico=False):
     if opcao == "varredura":                   # a rápida não reabre o que já foi conferido nesta noite
         em_thread(varrer_na_rotina, "/varrer sem limite")
     elif opcao == "analise":
-        tarefa.nome, tarefa.inicio, tarefa.parar = "análise da caixa", time.time(), False
+        if not tarefa.ocupar("análise da caixa"):
+            enviar(f"⏳ Há uma tarefa em andamento ({tarefa.nome}); peça de novo quando ela terminar.")
+            return
         em_thread(analisar_caixa_em_lotes)
     else:
         em_thread(rotina_continuar, pular_saidas=opcao == "profundas")
@@ -9525,7 +9547,8 @@ def avaliar_agentes(manual=False, semana=None):
     semana = semana or semana_iso(agora.date())
     pasta = PASTA_MELHORIAS / agora.strftime("%Y-%m-%d")
     dossie = pasta / "dossie"
-    tarefa.nome, tarefa.inicio, tarefa.parar = "avaliação semanal dos agentes", time.time(), False
+    if not tarefa.ocupar("avaliação semanal dos agentes"):
+        return
     painel = Painel("Avaliação semanal dos agentes", "🧭")
     try:
         painel.atualizar(None, etapa="📦 Montando o dossiê da semana (logs, correções, minutas)", forcar=True)
@@ -9869,7 +9892,7 @@ def entrar_no_sei(avisar=True):
         if p_.returncode == 6:                   # Chrome ocupado: o _preparar.json que existe é de outra execução
             evento("login", ok=False, motivo="não tentou: Chrome ocupado por outra execução")
             return False
-        res = json.loads((BASE / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+        res = json.loads((sei_unidades.raiz(sei_unidades.PADRAO) / "envios" / "_preparar.json").read_text(encoding="utf-8"))
     except Exception as e:
         res = {"ok": False, "mensagem": f"não consegui rodar o login ({e})"}
     ok, motivo = bool(res.get("ok")), str(res.get("mensagem", ""))[:200]
@@ -9968,7 +9991,9 @@ def processar_minuta(mid, titulo, depois=None):
         finally:
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
 
-    tarefa.nome, tarefa.inicio, tarefa.painel = titulo.lower(), time.time(), painel
+    if not tarefa.ocupar(titulo.lower(), painel):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
     em_thread(alvo)
 
 
@@ -10283,7 +10308,7 @@ def preparar_no_sei(acao, digitos, alvo):
 
     def fim(codigo, ultimas):
         try:
-            r = json.loads((BASE / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+            r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
         except Exception:
             r = {"ok": False, "mensagem": "\n".join(ultimas[-4:])}
         if r.get("ok"):
@@ -10793,7 +10818,9 @@ def ler_tipos_no_sei(nid):
         return
     painel = Painel("Lendo os tipos de processo do SEI", "📋")
     painel.atualizar(0.0, etapa="🌐 Usando o navegador do robô", detalhe="só leitura: nada é criado", forcar=True)
-    tarefa.nome, tarefa.inicio, tarefa.painel, tarefa.chrome = "leitura dos tipos de processo", time.time(), painel, True
+    if not tarefa.ocupar("leitura dos tipos de processo", painel, True):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
 
     def alvo():
         try:
@@ -11186,7 +11213,9 @@ def classificar_novo(nid):
         finally:
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
 
-    tarefa.nome, tarefa.inicio, tarefa.painel = "classificação dos documentos", time.time(), painel
+    if not tarefa.ocupar("classificação dos documentos", painel):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
     em_thread(alvo)
 
 
@@ -11311,7 +11340,7 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
     try:
         if codigo == 6:                          # OCUPADO: o _preparar.json que existe é de outra execução, não deste pedido
             raise RuntimeError("ocupado")
-        r = json.loads((BASE / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+        r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
     except Exception:
         r = {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or f"sei_preparar terminou com código {codigo}"}
     evento("preparar", acao=args[0], ok=r.get("ok"), mensagem=str(r.get("mensagem", ""))[:200])
@@ -11334,8 +11363,9 @@ def criar_novo_no_sei(nid):
     n = ler_novo(nid)
     painel = Painel("Novo processo no SEI", "🏛️")
     painel.atualizar(0.0, etapa="🌐 Usando o navegador do robô", detalhe="nada é assinado nem enviado", forcar=True)
-    tarefa.nome, tarefa.inicio, tarefa.painel, tarefa.chrome, tarefa.parar = \
-        "criação de processo", time.time(), painel, True, False
+    if not tarefa.ocupar("criação de processo", painel, True):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
 
     def alvo():
         try:
@@ -11642,7 +11672,9 @@ def pre_parecer(digitos, modalidade=""):
         finally:
             tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
 
-    tarefa.nome, tarefa.inicio, tarefa.painel = "pré-parecer", time.time(), painel
+    if not tarefa.ocupar("pré-parecer", painel):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
     em_thread(alvo)
 
 
@@ -14369,8 +14401,9 @@ def procurar_no_sei(numero, documento=False):
         return
     painel = Painel(f"Procurando o {rotulo} no SEI", "🔎")
     painel.atualizar(0.0, etapa="🌐 Pesquisa Rápida do SEI", detalhe="só leitura: nada é criado nem enviado", forcar=True)
-    tarefa.nome, tarefa.inicio, tarefa.painel, tarefa.chrome, tarefa.parar = \
-        f"busca do {rotulo} no SEI", time.time(), painel, True, False
+    if not tarefa.ocupar(f"busca do {rotulo} no SEI", painel, True):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
     achado = {}
 
     def alvo():
@@ -14446,8 +14479,9 @@ def depois_de_criar(digitos, mid):
                "Toque em 🔄 Atualizar do SEI no cartão depois.")
         return
     painel = Painel(f"Atualizando o processo {numero}", "📥")
-    tarefa.nome, tarefa.inicio, tarefa.painel, tarefa.chrome, tarefa.parar = \
-        f"atualização de {numero}", time.time(), painel, True, False
+    if not tarefa.ocupar(f"atualização de {numero}", painel, True):
+        painel.concluir(f"⏳ Já há uma tarefa em andamento: {tarefa.nome}. Peça de novo quando ela terminar.", "⏳")
+        return
     try:
         codigo = coletar_processo(numero, painel)
         painel.concluir("O documento novo já está na base do robô." if codigo == 0 else
