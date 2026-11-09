@@ -13,7 +13,7 @@ class DownloadsPreparacaoTests(unittest.TestCase):
             with patch.object(sei_bot, "enviar") as enviar:
                 sei_bot.novo_terminei(nid)
             enviar.assert_called_once()
-            self.assertIn("aguarde", enviar.call_args.args[0].lower())
+            self.assertIn("ainda estou baixando", enviar.call_args.args[0].lower())
         finally:
             with sei_bot.DOWNLOADS_TRAVA:
                 sei_bot.DOWNLOADS_PENDENTES.pop(nid, None)
