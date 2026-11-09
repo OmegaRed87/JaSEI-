@@ -6517,7 +6517,7 @@ def conferir_conta():
         return False
     PLANO.update(ok=None, dados={}, motivo="", ultima="", ts=0.0, avisou="", login_em=0)
     evento("conta_claude", antes=antes.get("email", ""), agora=nova["email"], plano=nova["plano"], conhecida=conhecida)
-    enviar(f"🔄 <b>A conta do Claude Code mudou</b>: {esc(rotulo_conta(antes))} → <b>{esc(rotulo_conta(nova))}</b>.\n"
+    enviar(f"🔄 <b>A conta do Claude mudou</b>: {esc(rotulo_conta(antes))} → <b>{esc(rotulo_conta(nova))}</b>.\n"
            f"• Guardei as medidas de uso da conta anterior; " + ("voltei ao que já sei desta conta." if conhecida else
                                                       "esta conta é nova para mim: aprendo o consumo dela a partir de agora.")
            + "\n• Limite semanal: " + ("controlado." if limite_semanal() else "não há nesta conta (só o limite de 5 h).")

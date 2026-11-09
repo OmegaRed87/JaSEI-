@@ -184,7 +184,7 @@ async def ler_pagina():
     esperado = email_esperado()
     if conta and esperado and conta != esperado:   # outra conta: os números seriam de outro plano
         return 6, {"ok": False, "outra_conta": conta,
-                   "motivo": f"o claude.ai do navegador do robô está na conta {conta}, não na do Claude Code ({esperado})"}
+                   "motivo": f"o claude.ai do navegador do SEI está na conta {conta}, não na do Claude Code ({esperado})"}
     r = ler_texto(texto)
     if "sessao_pct" not in r and "semana_pct" not in r:
         return 1, {"ok": False, "motivo": "não achei os percentuais na página de uso", "print": tela}
@@ -280,7 +280,7 @@ async def guardar_tela(page, nome):
 
 
 MSG_VERIFICACAO = ("o claude.ai ficou parado na verificação de humano (Cloudflare) no Chrome em segundo plano; "
-                   "use 🖥️ Entrar pelo Deck uma vez (janela visível)")
+                   "use 🔑 Entrar no SEI com a janela visível uma vez")
 
 
 def fora_do_login(url):

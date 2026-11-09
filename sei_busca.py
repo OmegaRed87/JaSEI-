@@ -44,8 +44,8 @@ MAX_CHAVES = 12                 # palavras-chave mostradas por processo
 PESOS = {"principal": 6, "classe": 3, "analise": 3, "nomes": 2, "texto": 1}
 
 EXEMPLO_LISTA = """# Palavras monitoradas: um termo por linha; sinônimos separados por "|".
-# O robô marca em cada processo os termos desta lista que aparecem nele
-# (coluna Palavras-chave da planilha e linha 🏷️ do cartão).
+# O Já SEI! marca em cada processo os termos desta lista que aparecem nele
+# (coluna Palavras-chave da planilha e do cartão).
 # Linhas que começam com # são ignoradas.
 Corredor T-7 | T-7 | T7
 BRT

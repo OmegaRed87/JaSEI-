@@ -44,7 +44,6 @@ GENERO = [(r"f[ée]rias", "Férias"), (r"paternidade", "Licença-paternidade"), 
           (r"ado[çc][ãa]o", "Licença-adoção"), (r"luto|nojo", "Licença por luto"), (r"gala|casamento", "Licença-gala"),
           (r"capacita", "Licença para capacitação"), (r"afastamento", "Afastamento"), (r"abono", "Abono"),
           (r"recesso|folga", "Folga/recesso"), (r"licen[çc]a", "Licença")]
-ICONE = {"Férias": "🏖️", "Licença-paternidade": "👶", "Licença-maternidade": "👶", "Licença médica": "🩺"}
 
 DATA = r"(\d{1,2}/\d{1,2}/\d{4})"
 INTERVALO = re.compile(rf"{DATA}\s*(?:a|at[ée]|à|ao|-|–)\s*{DATA}", re.I)
@@ -302,7 +301,7 @@ def nome_de(r):
 
 def rotulo(p, com_status=False):
     nome = nome_de(p)
-    txt = f"{ICONE.get(p['tipo'], '📅')} {nome} · {p['tipo'].lower()} de {p['ini']:%d/%m} a {p['fim']:%d/%m}"
+    txt = f"📅 {nome} · {p['tipo'].lower()} de {p['ini']:%d/%m} a {p['fim']:%d/%m}"
     if com_status and p.get("status") != "deferido":
         txt += f" ({p['status']})"
     return txt

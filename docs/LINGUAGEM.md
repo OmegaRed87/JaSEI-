@@ -92,6 +92,22 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | sessão do SEI | **login no SEI** | "O login no SEI caiu", não "a sessão expirou". |
 | Pergunte ao Já SEI! | **Pergunte ao Já SEI!** | Pergunta livre ao Claude (normas, competências, processos). |
 
+
+**Acrescentados na fase 2** (escolhas dos redatores, já aplicadas no código):
+
+| Termo interno | Escreva | Observação |
+|---|---|---|
+| coleta, coletado, varredura de um processo | **leitura do SEI**, **lido no SEI em 09/11 15:00**, **ler o processo no SEI** | "coleta parcial" fica só no alerta gerencial (há teste). |
+| teto do dia / teto semanal (regra interna de consumo) | **teto do dia**, **teto semanal** | Diferente de "limite de uso do Claude", que é o limite do plano. |
+| rotina diurna | **rotina do dia** | |
+| log para estudo | **registro para estudo** | O comando `/log` fica. |
+| pausa semanal do Claude | **Pausei o uso do Claude** | |
+| aparelho do robô, Raspberry, Deck | **computador do Já SEI!** | |
+| Opus | **Opus** | Nome do modelo; aparece só em botão do administrador ("🔬 Aprofundar com Opus"). |
+| o robô, em PDF e planilha | **o Já SEI!** (3ª pessoa) | Documento não é conversa: nos PDFs e planilhas a 1ª pessoa não cabe. |
+| ícones de classificação (cartão) | aditivo 💰 · projeto ou TR 📝 · diligência de controle ⚖️ · manifestação técnica 💬 · ciência ou arquivamento 📋 · outros 📄 | |
+| afastamentos (férias, licenças) | **📅** para todos os tipos | Saíram 🏖️ 👶 🩺. |
+
 ## 6. Emojis
 
 Regras: no máximo **um emoji por linha, no início**; nenhum dentro de frase ("toque em 🔑 Entrar no SEI" é

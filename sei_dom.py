@@ -565,8 +565,8 @@ def secao_palavras(eds, palavras, linhas, limite=10):
         nota = (linhas.get(uid) or [None, ""])[1] or a["trecho"][:300]
         pal = ", ".join(f"“{p}”" for p in a["palavras"])
         itens.append(f"• {pal}: {onde[:110] + ' · ' if onde else ''}{nota} (pág. {u.get('pag', '?')})")
-    mais = f"\n… e mais {len(achados) - limite} ato(s)." if len(achados) > limite else ""
-    return "🔑 Suas palavras-chave\n" + "\n".join(itens) + mais
+    mais = f"\n… e mais {len(achados) - limite} atos." if len(achados) > limite else ""
+    return "📌 Suas palavras-chave\n" + "\n".join(itens) + mais
 
 
 # ---------------------------------------------------------------- leitura completa pelo Claude
@@ -743,15 +743,15 @@ def cobertura(eds, uni, partes_lidas, linhas):
 def texto_cobertura(cob, uni):
     if not cob["faltam"]:
         item = "atos" if cob["tem_atos"] else "páginas com texto"
-        t = (f"📖 Leitura completa: {cob['paginas']} de {cob['paginas']} páginas e {cob['lidos']} de {cob['atos']} "
-             f"{item}, em {cob['partes']} parte(s) ✅")
+        t = (f"✅ Leitura completa: {cob['paginas']} de {cob['paginas']} páginas e {cob['lidos']} de {cob['atos']} "
+             f"{item}, em {cob['partes']} parte{'s' if cob['partes'] != 1 else ''}")
     else:
         lista = ", ".join(f"{uni[u]['titulo'][:40]} (pág. {uni[u]['pag']})" for u in cob["faltam"][:6])
         mais = f" e mais {len(cob['faltam']) - 6}" if len(cob["faltam"]) > 6 else ""
         t = (f"⚠️ Leitura incompleta: {cob['lidos']} de {cob['atos']} itens. Ficaram sem leitura: {lista}{mais}.")
     if cob["sem_texto"]:
         pgs = ", ".join(str(p) for _, p in cob["sem_texto"][:10])
-        t += f"\n🖼️ {len(cob['sem_texto'])} página(s) só com imagem, sem texto para ler (pág. {pgs})."
+        t += f"\n⚠️ {len(cob['sem_texto'])} página{'s' if len(cob['sem_texto']) != 1 else ''} só com imagem, sem texto para ler (pág. {pgs})."
     return t
 
 
@@ -853,7 +853,7 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
     res = {"ok": False, "final": "", "cobertura": cob, "texto_cobertura": texto_cobertura(cob, uni), "chave": chave,
            "parou": parou, "reaproveitada": False, "nada": False, "pedido": pedido, "linhas": d["linhas"]}
     if parou:
-        res["texto_cobertura"] = (f"📖 Lidos até agora: {cob['lidos']} de {cob['atos']} itens "
+        res["texto_cobertura"] = (f"⏳ Lidos até agora: {cob['lidos']} de {cob['atos']} itens "
                                   f"({sum(1 for p in d['partes'].values() if p.get('ok'))} de {len(partes)} partes).")
         gravar_leitura(eds, chave, d)
         return res
@@ -865,7 +865,7 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
         ok, final = rodar(instrucao_final(pedido, dia, eds, palavras), "\n".join(linhas_para_final(uni, linhas, so_rel)))
         if not ok:
             res["parou"] = final or "o Claude não respondeu"
-            res["texto_cobertura"] = "📖 Todas as partes foram lidas; faltou só escrever o resumo."
+            res["texto_cobertura"] = "⏳ Todas as partes foram lidas; faltou só escrever o resumo."
             gravar_leitura(eds, chave, d)
             return res
         final = final.strip()
