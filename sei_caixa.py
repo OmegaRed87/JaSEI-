@@ -136,7 +136,8 @@ PAUSA = 1.2                     # segundos entre cliques (não apresse o SEI)
 MAX_MB_GUARDAR = 40             # anexos até este tamanho ficam guardados (cache_anexos/) para envio sem abrir o SEI
 MAX_PAGINAS_IMAGEM = 8          # páginas de desenho/digitalizado salvas como imagem para o Claude Code olhar
                                 # (2026-10-24.8: eram 4; processos antigos manuscritos precisam de mais páginas)
-OCR_PAGINAS = 8                 # digitalizado: páginas lidas por OCR (só se o tesseract estiver instalado)
+OCR_PAGINAS = 30                # 2026-11-09.5: páginas por documento lidas por OCR (só se o tesseract estiver instalado)
+OCR_SEGUNDOS = 90               # ...e tempo máximo de OCR por documento (2,2 s/página a 200 dpi no Pi)
 FORMATOS_IMAGEM = ("jpg", "png", "tif", "bmp", "gif", "webp")   # anexos que são foto/print: viram PNG para o Claude Code
 TEXTO_MINIMO_PAGINA = 80        # menos caracteres por página que isto = digitalizado ou desenho
 TIMEOUT_DOC = 45
@@ -1061,9 +1062,18 @@ def texto_de_escritorio(dados, fmt):
                                 return "\n".join(linhas)
                 return "\n".join(linhas)
             if fmt in FORMATOS_IMAGEM and shutil.which("tesseract"):
-                r = subprocess.run(["nice", "-n", "10", "tesseract", str(arq), "stdout", "-l", "por"],
-                                   capture_output=True, text=True, timeout=180)
-                t = corrigir_texto(r.stdout or "")
+                t = ""
+                if fitz is not None:      # 2026-11-09.5: mesmo caminho do PDF, com o giro automático (foto de lado)
+                    try:
+                        with fitz.open(str(arq)) as im:
+                            pdf = fitz.open("pdf", im.convert_to_pdf())
+                        t = "\n".join(ocr_das_paginas(pdf, range(len(pdf)))[0].values())
+                    except Exception as e:
+                        print(f"      (OCR da imagem pelo PyMuPDF: {e})")
+                if not t:
+                    r = subprocess.run(["nice", "-n", "10", "tesseract", str(arq), "stdout", "-l", "por"],
+                                       capture_output=True, text=True, timeout=180)
+                    t = corrigir_texto(r.stdout or "")
                 return t if len(PALAVRAS_PT.findall(t)) >= 5 else ""
         except Exception as e:
             print(f"      (leitura do anexo {fmt}: {e})")
@@ -1116,14 +1126,17 @@ def _ocr_pagina(pg):
     return corrigir_texto(pg.get_text("text", textpage=tp))
 
 
-def ocr_das_paginas(pdf, limite=OCR_PAGINAS):
-    """Texto por OCR das primeiras páginas de um PDF digitalizado (pode ter erros; manuscrito quase não sai).
+def ocr_das_paginas(pdf, indices):
+    """OCR das páginas `indices` (0-based) de um PDF digitalizado (pode ter erros; manuscrito quase não sai).
+    Devolve ({índice: texto}, índice da página onde parou ou None). Para ao passar de OCR_PAGINAS páginas ou
+    OCR_SEGUNDOS (2026-11-09.5; antes eram só as 8 primeiras páginas).
     2026-11-07: página escaneada de lado ou de cabeça para baixo (poucas palavras do português na leitura normal)
     é lida de novo girada 90°, 180° e 270°, e fica a leitura com mais palavras."""
-    partes = []
-    for i, pg in enumerate(pdf):
-        if i >= limite:
-            break
+    saida, ini = {}, time.time()
+    for k, i in enumerate(indices):
+        if k >= OCR_PAGINAS or time.time() - ini > OCR_SEGUNDOS:
+            return saida, i
+        pg = pdf[i]
         try:
             giro0 = pg.rotation
             t, rot = _ocr_pagina(pg), 0
@@ -1136,10 +1149,10 @@ def ocr_das_paginas(pdf, limite=OCR_PAGINAS):
                 pg.set_rotation(giro0)
                 _, t, rot = melhor
         except Exception:
-            return ""
+            return saida, None
         if t.strip():
-            partes.append(f"--- página {i + 1} (OCR{f', girada {rot}°' if rot else ''}) ---\n{t.strip()}")
-    return "\n\n".join(partes)
+            saida[i] = f"{t.strip()}" if rot == 0 else f"[girada {rot}°]\n{t.strip()}"
+    return saida, None
 
 
 def pdf_para_texto(dados):
@@ -1148,25 +1161,32 @@ def pdf_para_texto(dados):
     if fitz is not None:
         try:
             pdf = fitz.open(stream=dados, filetype="pdf")
-            paginas, grandes = [], 0
+            paginas, grandes, grande = [], 0, []
             for pg in pdf:
                 paginas.append(corrigir_texto(pg.get_text("text") or "").strip())
-                if max(pg.rect.width, pg.rect.height) > A3_PONTOS * 1.05:
-                    grandes += 1
+                grande.append(max(pg.rect.width, pg.rect.height) > A3_PONTOS * 1.05)
+                grandes += grande[-1]
             n = len(paginas)
             total = sum(len(p) for p in paginas)
-            texto = "\n\n".join(f"--- página {i} ---\n{t}" for i, t in enumerate(paginas, 1) if t)
-            avisos = []
+            avisos, ocr, parou = [], {}, None
+            # 2026-11-09.5: OCR por página (página sem texto no meio de páginas com texto também); prancha > A3 vai como imagem
+            vazias = [i for i, t in enumerate(paginas) if len(t) < TEXTO_MINIMO_PAGINA and not grande[i]]
+            if vazias and ocr_disponivel():
+                ocr, parou = ocr_das_paginas(pdf, vazias)
+            texto = "\n\n".join(f"--- página {i}{' (OCR)' if i - 1 in ocr else ''} ---\n{ocr.get(i - 1) or t}"
+                                for i, t in enumerate(paginas, 1) if t or i - 1 in ocr)
             if grandes:
                 avisos.append(f"[Desenho/prancha: {grandes} de {n} folha(s) maiores que A3]")
             if total < TEXTO_MINIMO_PAGINA * n:
                 avisos.append(f"[PDF de {n} página(s) com pouco ou nenhum texto: digitalizado ou desenho; "
                               "veja as imagens das páginas, se houver]")
-                if not grandes and ocr_disponivel():      # 2026-10-24.8: digitalizado datilografado sai bem no OCR
-                    ocr = ocr_das_paginas(pdf)
-                    if ocr:
-                        avisos.append("[Texto abaixo lido por OCR: pode ter erros; confira na imagem da página]")
-                        texto = "\n\n".join(x for x in (texto, ocr) if x)
+            if vazias and ocr_disponivel():       # 2026-10-24.8: digitalizado datilografado sai bem no OCR
+                if ocr:
+                    avisos.append("[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]")
+                else:                             # a marca evita reler o documento (cache_valido) sem fim
+                    avisos.append("[OCR tentado: nenhum texto reconhecido]")
+                if parou is not None:
+                    avisos.append(f"[OCR parou na página {parou + 1} de {n}: limite de {OCR_PAGINAS} páginas ou {OCR_SEGUNDOS} s]")
             return "\n".join(avisos + ([texto] if texto else []))
         except Exception:
             pass                                     # cai para o pypdf
@@ -1335,12 +1355,15 @@ def cache_valido(t):
     if tipo == "pdf" and fitz is not None and "pouco ou nenhum texto" in texto[:400] and not (
             t.get("original") or t.get("previa") or t.get("previa_tentada")):
         return False                         # digitalizado grande de antes da prévia: relido uma vez para ter as imagens
+    if tipo == "pdf" and ocr_disponivel() and "pouco ou nenhum texto" in texto[:400] and "[desenho/prancha" not in texto[:400] \
+            and "ocr" not in texto[:600]:
+        return False                         # 2026-11-09.5: lido antes do OCR (ou sem marca de OCR tentado): relê uma vez
     if tipo in ("pdf_processo", "pdf", "digitalizado") or tipo in LIDOS:
         return True
     if tipo == "nao_lido" and not t.get("leitor_novo_tentado") and (
             t.get("formato") in FORMATOS_TEXTO + FORMATOS_PLANILHA or (t.get("imagem") and shutil.which("tesseract"))):
         return False                         # 2026-11-07: Word/Excel/imagem de antes do Writer e do OCR: relê uma vez
-    if tipo == "nao_lido" and "text/html" in t.get("motivo", ""):
+    if tipo == "nao_lido" and "text/html" in t.get("motivo", "") and t.get("tentativas", 0) < 3:
         return False                         # 2026-10-24.8: era a tela do SEI baixada no lugar do anexo: baixa de novo
     if tipo == "nao_lido" and eh_cad(t) and not (t.get("original") and Path(t["original"]).exists()):
         return False                         # 2026-10-25.1: DWG/DXF sem o arquivo guardado (antes não guardava): baixa
@@ -1415,7 +1438,11 @@ async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falha
             seguidos_sem += 1
         else:
             seguidos_sem, lidos = 0, lidos + 1
-        if cache_valido(r):
+        if r.get("tipo") == "nao_lido" and "text/html" in r.get("motivo", ""):
+            # 2026-11-09.5: o mesmo anexo vinha como tela do SEI a cada coleta; após 3 tentativas vale o registro
+            r["tentativas"] = (ler_cache(doc["id"]) or {}).get("tentativas", 0) + 1
+            arq_cache.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+        elif cache_valido(r):
             arq_cache.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
         textos[doc["id"]] = r
         await asyncio.sleep(PAUSA if not rapido else 0.5)
