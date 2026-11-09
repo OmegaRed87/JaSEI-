@@ -2508,8 +2508,14 @@ def gravar_documentos(pasta_proc, docs, textos):
     for i, doc in enumerate(docs, 1):
         t = textos.get(doc["id"]) or {"tipo": "nao_lido", "texto": "[sem texto]"}
         nome_arq = f"{i:03d}_{slug(doc['texto'])}.txt"
-        (pasta_docs / nome_arq).unlink(missing_ok=True)   # pode ser hardlink de outro dia: grava num arquivo novo
-        (pasta_docs / nome_arq).write_text(f"{doc['texto']}\n{'=' * 70}\n{t['texto']}\n", encoding="utf-8")
+        conteudo = f"{doc['texto']}\n{'=' * 70}\n{t['texto']}\n"
+        try:
+            igual = (pasta_docs / nome_arq).read_text(encoding="utf-8") == conteudo
+        except (OSError, UnicodeDecodeError):
+            igual = False
+        if not igual:                            # idêntico (ex.: hardlink de outra unidade/dia): não regrava
+            (pasta_docs / nome_arq).unlink(missing_ok=True)   # pode ser hardlink: grava num arquivo novo
+            (pasta_docs / nome_arq).write_text(conteudo, encoding="utf-8")
         item = {"ordem": i, "id": doc["id"], "nome": doc["texto"], "tipo": t["tipo"],
                 "paginas_pdf": t.get("paginas", ""), "arquivo": nome_arq, "motivo_leitura": t.get("motivo", "")}
         if t["tipo"] in LIDOS and str(t.get("texto", "")).lstrip().startswith("[Erro ao ler PDF"):
@@ -2723,6 +2729,37 @@ def copiar_documentos(pasta_ant, pasta_proc):
                     copy_function=ligar_ou_copiar)
 
 
+def ligar_de_outra_unidade(numero, docs, pasta_proc):
+    """Processo que outra unidade já coletou: liga por hardlink os documentos/*.txt com o mesmo id e nome da árvore
+    atual (o resto é baixado/gravado normalmente). Só os documentos: estado, análise e minuta são de cada unidade."""
+    ativo = (sei_unidades.raiz() / "estado").resolve()
+    achados = []
+    for est in [sei_unidades.BASE / "estado", *(sei_unidades.BASE / "unidades").glob("*/estado")]:
+        try:
+            e = json.loads((est / f"{slug(numero)}.json").read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        pasta = Path(e.get("pasta") or "/nao")
+        if est.resolve() != ativo and (pasta / "dados.json").exists() and (pasta / "documentos").is_dir():
+            achados.append((e.get("coletado_em", ""), pasta))
+    if not achados:
+        return 0
+    pasta = max(achados)[1]
+    try:
+        itens = {d["id"]: d["arquivo"] for d in json.loads((pasta / "dados.json").read_text(encoding="utf-8"))["documentos"]}
+    except Exception:
+        return 0
+    (pasta_proc / "documentos").mkdir(parents=True, exist_ok=True)
+    n = 0
+    for i, doc in enumerate(docs, 1):
+        nome_arq = f"{i:03d}_{slug(doc['texto'])}.txt"
+        origem = pasta / "documentos" / itens.get(doc["id"], "")
+        if itens.get(doc["id"]) and origem.is_file():    # mesmo id do SEI, mesmo que o número de ordem tenha mudado
+            ligar_ou_copiar(origem, pasta_proc / "documentos" / nome_arq)
+            n += 1
+    return n
+
+
 def extra_mais_recente(pasta_ant, pasta_proc, nome):
     """Arquivo de análise (analise.json, minuta.md…) mais novo do processo entre as coletas anteriores.
     A análise profunda grava na coleta mais recente, que pode ser mais nova que a "pasta" do estado/;
@@ -2923,6 +2960,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     ja_coletado = bool(anterior and anterior.get("pasta"))
     rapido = reg.get("coluna") == "(informado)" or bool(reg.get("acesso_restrito"))
     arvore, textos = await obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado, rapido)
+    if not (pasta_ant and (pasta_ant / "documentos").exists()):    # sem coleta aqui: aproveita a de outra unidade
+        ligar_de_outra_unidade(numero, docs, pasta_proc)
     reg["documentos"] = gravar_documentos(pasta_proc, docs, textos)
     arq_estado.parent.mkdir(parents=True, exist_ok=True)
     agora = datetime.now().isoformat(timespec="minutes")
