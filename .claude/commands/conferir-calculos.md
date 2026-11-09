@@ -11,6 +11,8 @@ Você NÃO refaz as contas e NÃO julga o projeto: só copia os dados com cuidad
    - Cada trecho/item leva "fonte": documento e lugar ("Memorial descritivo (SEI 11638599), quadro 2"; "Prancha 03/05 (SEI 11638601), tabela de PV").
    - O que o processo não traz fica FORA do JSON (não ponha zero nem estimativa) e vai em "nao_encontrado" com uma frase ("cotas de terreno dos PVs", "capacidade das bocas de lobo").
    - Só inclua as seções que o processo tem. Um processo só de ligação predial de águas pluviais tem só "ligacao_predial": true e "lancamentos".
+   - Trecho de rede fora do leito da via (rede de lançamento até o dissipador ou escada, travessia de lote, área verde, APP, fundo de bacia): grave `"fora_da_via": true` e, se o projeto descrever o trecho, `"descricao"` (ex.: "rede de lançamento, fora do pavimento"); o recobrimento de 1,00 m da norma vale sob o pavimento, e o robô só alerta nesses trechos.
+   - Pavimento: se o projeto declarar a largura da base ou sub-base (maior que a do revestimento, porque passa sob a sarjeta e o meio-fio), grave `"largura_base_m"`.
    - "parametros" são os que o PROJETO declarou (T, C, tc inicial, equação, constantes da IDF), não os da norma.
    - "c" e "area_ha" de cada trecho: a área de contribuição PRÓPRIA do trecho (não a acumulada). Se o projeto só traz a área acumulada, ponha-a em "area_acum_ha" e explique em "nao_encontrado".
    - "pavimento": uma linha por via ou seção tipo dimensionada. "classe" exatamente como um destes: "expressa", "arterial pesado", "arterial" (meio pesado), "coletora", "local com passagem", "local sem passagem"; se o projeto usa outro nome, ponha o nome dele em "classe_projeto" e deixe "classe" de fora. "classe_comprovada": true só se o processo traz o documento da Secretaria de Planejamento que classifica a via. CBR do subleito é o de projeto (o adotado no dimensionamento); se o projeto substitui o subleito, "cbr_substituicao" e "espessura_substituicao_cm". Cada camada com "camada" (revestimento, base, sub-base, reforço), "material" como está no projeto (CBUQ, TSD, BGS, cascalho, solo-cimento…) e "espessura_cm"; solo-cimento leva "resistencia_kgf_cm2" se constar; "K" só se o projeto o declarar. Se o processo trouxer a extensão e a largura pavimentada da rua, grave "extensao_m" e "largura_m" e as quantidades declaradas por rua ("volume_sub_base_m3", "volume_base_m3", "volume_reforco_m3", "area_revestimento_m2") da planilha de quantitativos ou do memorial.
@@ -30,6 +32,7 @@ Formato (todas as chaves são opcionais, menos "processo"):
   "rede": [{"pv_mont": "PV1", "pv_jus": "PV2", "extensao": 48.5, "cota_terreno_mont": 801.2, "cota_terreno_jus": 800.4,
             "cota_fundo_mont": 799.6, "cota_fundo_jus": 799.0, "material": "concreto | PVC | PEAD | celular",
             "dn": 400, "linhas": 1, "area_ha": 0.82, "c": 0.5, "n": 0.013, "declividade": "1,24%",
+            "fora_da_via": false, "descricao": "",
             "q_proj_ls": 210.4, "v_proj": 2.1, "hd_proj": 0.71, "tc_proj": 10.4, "fonte": "..."}],
   "sarjetas": [{"pv_mont": "PV1", "pv_jus": "PV2", "lado": "D", "via": "RUA | AVENIDA", "area_ha": 0.35,
                 "declividade_pct": 2.0, "tc": 10, "lamina": 0.13, "decl_transv_pct": 3, "n_bl": 2, "cap_bl_ls": 60,
@@ -52,7 +55,7 @@ Formato (todas as chaves são opcionais, menos "processo"):
                              {"camada": "base", "material": "BGS", "espessura_cm": 15},
                              {"camada": "sub-base", "material": "cascalho", "espessura_cm": 20}],
                  "extensao_m": 320, "largura_m": 7, "volume_sub_base_m3": 448, "volume_base_m3": 336,
-                 "area_revestimento_m2": 2240, "fonte": "..."}],
+                 "area_revestimento_m2": 2240, "largura_base_m": 7.6, "fonte": "..."}],
   "terraplenagem": {"vias": [{"via": "Rua 1", "espessura_pavimento_cm": 37.5, "justificativa": "",
                               "estacas": [{"estaca": "0", "dist_m": 0, "cota_terreno": 801.25, "cota_greide": 801.40,
                                            "area_corte_m2": 0, "area_aterro_m2": 1.8}],
