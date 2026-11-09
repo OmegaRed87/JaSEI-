@@ -627,7 +627,7 @@ def resumir(des, nome, extra=""):
     if areas:
         linhas += ["", f"POLÍGONOS FECHADOS: {len(areas)}. Por camada: quantidade, soma das áreas e maiores áreas "
                    "(unidade do desenho ao quadrado; em metro, m²); \"(hachura PADRÃO)\" = área de hachura pela fronteira "
-                   "externa (ex.: revestimento)"]
+                   "externa (ex.: revestimento); área muito maior que as demais costuma ser fundo ou moldura, não quantidade"]
         por = defaultdict(list)
         for cam, a, _ in areas:
             por[cam].append(a)
