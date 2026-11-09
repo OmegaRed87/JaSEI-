@@ -11950,9 +11950,13 @@ FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, pre
                   "Deixe em branco o que for igual à planilha-modelo: vira premissa e aparece no aviso do orçamento.\n"
                   "<code>obra: \nprazo: \n"
                   "data-base: \nbdi: \naterro: \nbrita: \ncascalho: \ncbuq: \nlocal: \nbl simples: \nbl dupla: \n"
-                  "bl tripla: \nlaudos: \ntrafego: \neiv: </code>\nPrazo em meses; distâncias de transporte em km; "
-                  "BDI em %; laudos, tráfego e EIV (estudo de impacto de vizinhança): sim ou não (“não” zera a seção "
-                  "nas PRELIMINARES).")
+                  "bl tripla: \nlaudos: \ntrafego: \neiv: \nvala: \nlargura vala: </code>\nPrazo em meses; "
+                  "distâncias de transporte em km; BDI em %; laudos, tráfego e EIV (estudo de impacto de vizinhança): "
+                  "sim ou não (“não” zera a seção nas PRELIMINARES).\n"
+                  "Vala: largura do fundo da vala proporcional ao tubo, como o projetista (ex.: <code>vala: 1,5 x Dext</code>, "
+                  "1,5 vez o diâmetro externo).\n"
+                  "Largura vala: largura fixa do fundo da vala em metros (ex.: <code>largura vala: 1,20</code>). "
+                  "Use só uma das duas.")
 
 
 def gravar_info_obra(digitos, texto):
@@ -12039,6 +12043,10 @@ def _alertas_orcamento(r):
         m = re.match(r"Sem tabela local para (.+?): na conferência", txt)
         if m:
             sem_tabela.add(m[1])
+        elif re.match(r"Revisão do projeto|Quantidades herdadas da planilha-modelo", txt):
+            por("📐", txt, 0.5)                 # logo abaixo de erro: muda o que foi medido
+        elif txt.startswith("Premissa × projetista"):
+            por("⚠️", txt, 0.5)
         elif re.search(r"premissa|informado|herdado|RESUMO sem", txt, re.I):
             por("⚠️", txt, 3)
         elif re.search(r"Data-base|BDI|preço|tabela", txt, re.I):
@@ -12107,7 +12115,8 @@ def texto_orcamento(numero, r, sug=None):
                  "Não são erros da medição.")
     al = _alertas_orcamento(r)
     if al:
-        l.append(f"\n<b>{plural(len(al), 'alerta')}</b>, os mais importantes primeiro")
+        l.append(f"\n<b>{plural(len(al), 'alerta')}</b>, os mais importantes primeiro "
+                 "(lista completa na aba AVISOS da planilha)")
         mostrar = al[:LIMITE_ALERTAS]
         for emo, nome in GRUPOS_ALERTA:
             do_grupo = [t for g, t, _ in mostrar if g == emo]
@@ -12115,7 +12124,8 @@ def texto_orcamento(numero, r, sug=None):
                 l.append(f"{emo} <b>{nome}</b>")
                 l += [f"• {esc(t[:500] if emo == '⚠️' else t[:200])}" for t in do_grupo]
         if len(al) > LIMITE_ALERTAS:
-            l.append(f"… e mais {len(al) - LIMITE_ALERTAS}: a lista completa vai no arquivo abaixo.")
+            l.append(f"… e mais {len(al) - LIMITE_ALERTAS}: a lista completa está na aba AVISOS da planilha e no "
+                     "arquivo abaixo.")
     itens = (sug or {}).get("itens_sugeridos") or []
     if itens:
         l.append("\nℹ️ <b>Itens sugeridos</b> (ficam fora do orçamento até você aceitar)")
@@ -12273,9 +12283,12 @@ def juntar_ao_sei(digitos):
 def _juntar_ao_sei(M, digitos, plan, est, numero):
     conf = M.conferir_final(plan)
     if conf["erros"] or not conf["coerentes"]:
+        msgs = conf.get("mensagens") or []
         enviar(f"🛑 Juntada bloqueada: a conferência da versão final achou {plural(conf['erros'], 'erro')}"
                + ("" if conf["coerentes"] else " e as entradas de onerado, desonerado e memória não batem")
-               + ". Corrija a planilha e mande de novo.")
+               + ". Corrija a planilha e mande de novo."
+               + "".join(f"\n• {m}" for m in msgs[:5])
+               + (f"\n… e mais {len(msgs) - 5}" if len(msgs) > 5 else ""))
         return
     sessao = verificar_sessao()
     if sessao == 2 and tem_credencial():

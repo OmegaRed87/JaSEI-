@@ -52,6 +52,50 @@ class AlertasTests(unittest.TestCase):
             self.assertIn("⚠️ Premissa (1)", texto)
 
 
+class AcabamentosT36Tests(unittest.TestCase):
+    def test_juntada_bloqueada_mostra_as_mensagens(self):
+        msgs = [f"Memória L. GAP!F{i}: #REF! (vínculo quebrado). Refaça a fórmula" for i in range(7)]
+        M = type("M", (), {"conferir_final": staticmethod(lambda plan: {"erros": 7, "coerentes": True,
+                                                                          "mensagens": msgs})})
+        enviados = []
+        with patch.object(sei_bot, "enviar", side_effect=lambda t, **k: enviados.append(t)), \
+                patch.object(sei_bot, "verificar_sessao") as sessao:
+            sei_bot._juntar_ao_sei(M, "1", {}, {}, "26.18.000000001-1")
+        sessao.assert_not_called()
+        t = enviados[0]
+        self.assertIn("🛑 Juntada bloqueada", t)
+        self.assertIn("• Memória L. GAP!F4: #REF!", t)
+        self.assertNotIn("F5:", t)
+        self.assertIn("… e mais 2", t)
+
+    def test_revisao_herdado_e_premissa_vem_logo_depois_dos_erros(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = resultado(tmp)
+            r["alertas"] = r["alertas"] + [
+                "[onerado] Revisão do projeto — quadro rev 03 × projeto REV04: 120,00 m → 150,00 m (detalhe por trecho "
+                "na aba DIVERGÊNCIAS).",
+                "[onerado] Quantidades herdadas da planilha-modelo, não medidas no projeto (2 itens: GAP 4.1, GAP 4.2) — "
+                "R$ 12.345,67 no onerado. Conferir cada uma com o projeto (aba ORIGEM).",
+                "[onerado] Premissa × projetista na L. GAP: com a largura de fundo de vala da planilha (1,2 m) a planilha "
+                "dá escavação 900 × 1.000 (-10 %) em relação ao projetista."]
+            al = sei_bot._alertas_orcamento(r)
+            self.assertIn("parcial R$ 6.964,85", al[0][1])                   # erro primeiro
+            self.assertEqual({a[1][:12] for a in al[1:4]}, {"Revisão do p", "Quantidades ", "Premissa × p"})
+            t = sei_bot.texto_orcamento("x", r)
+            self.assertIn("aba AVISOS da planilha", t)
+            self.assertIn("Revisão do projeto", t)
+
+    def test_formulario_explica_vala_e_largura_vala(self):
+        import sei_montagem as M
+        f = sei_bot.FORM_INFO_OBRA
+        self.assertIn("vala: \nlargura vala: </code>", f)
+        self.assertIn("vala: 1,5 x Dext", f)
+        self.assertIn("largura vala: 1,20", f)
+        info, erros = M.ler_info("vala: 1,5 x Dext\nlargura vala: 1,20")
+        self.assertEqual(erros, [])
+        self.assertEqual(info.get("largura_vala"), 1.2)
+
+
 class DataBaseTests(unittest.TestCase):
     def test_sugestoes_na_data_base_da_planilha(self):
         with tempfile.TemporaryDirectory() as tmp:
