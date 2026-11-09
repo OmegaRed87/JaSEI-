@@ -27,7 +27,7 @@ def origem(pasta):
     """Nome legível de quem usou, pela pasta da transcrição."""
     nome = pasta.name
     if "perfis/nadyelle" in str(pasta) or "nadyelle" in nome:
-        return "🤖 Clotildo (Nady)"
+        return "👤 Clotildo (Nady)"
     if "sei-dom-claude" in nome:
         return "📰 Já SEI! · Diário Oficial"
     if "sei-coleta-consulta" in nome:
@@ -35,12 +35,12 @@ def origem(pasta):
     if "sei-coleta" in nome:
         return "🧠 Já SEI! · análises"
     if nome.endswith("--cache"):
-        return "⏰ Já SEI! · abertura da janela"
+        return "⏳ Já SEI! · abertura do limite de 5 h"
     if "assistente" in nome:
-        return "🤖 Clotildo (Gustavo)"
+        return "👤 Clotildo (Gustavo)"
     if "claude-mem" in nome:
-        return "🧩 claude-mem (memória)"
-    return "💻 Terminal (Claude Code)"
+        return "📋 claude-mem (memória)"
+    return "🔒 Terminal (Claude Code)"
 
 
 def familia(modelo):
@@ -119,7 +119,7 @@ def linhas_periodo(titulo, tot):
                           for f, m in sorted(v["modelos"].items(), key=lambda x: -peso(x[1], x[0])))
         cache = sum(m["cr"] for m in v["modelos"].values())
         saida = sum(m["out"] for m in v["modelos"].values())
-        out.append(f"• {o}: <b>{pesos[o] / total:.0%}</b> do peso · {v['sessoes']} sessão(ões) · {mods}"
+        out.append(f"• {o}: <b>{pesos[o] / total:.0%}</b> do peso · {v['sessoes']} {'sessão' if v['sessoes'] == 1 else 'sessões'} · {mods}"
                    f" · saída {mil(saida)} · cache lido {mil(cache)}")
     return out
 
@@ -140,14 +140,14 @@ def relatorio(horas=24, reset="sab 13:00", plano_linhas=None):
     semana = inicio_semana(reset, agora)
     dia = somar(agora - timedelta(hours=horas))
     sem = somar(semana)
-    txt = ["🧮 <b>Gestão dos tokens da conta</b> · " + agora.strftime("%d/%m %H:%M"), ""]
+    txt = ["📊 <b>Uso do Claude na conta</b> · " + agora.strftime("%d/%m %H:%M"), ""]
     txt += linhas_periodo(f"Últimas {horas} h", dia) + [""]
-    txt += linhas_periodo(f"Semana do plano (desde {semana:%d/%m %H:%M})", sem)
+    txt += linhas_periodo(f"Limite semanal (desde {semana:%d/%m %H:%M})", sem)
     if plano_linhas:
-        txt += ["", "<b>Plano (leitura do claude.ai)</b>"] + list(plano_linhas)
+        txt += ["", "<b>Limite de uso (lido no claude.ai)</b>"] + list(plano_linhas)
     txt += ["", "<i>Peso: estimativa proporcional ao preço da API (Opus 5 · Sonnet 3 · Haiku 1; saída vale 5× a "
                 "entrada, cache lido 0,1×). O que foi usado no claude.ai, no celular ou em outro computador não "
-                "aparece aqui: é a diferença para o uso medido no plano.</i>"]
+                "aparece aqui: é a diferença para o uso medido no limite.</i>"]
     return "\n".join(txt)
 
 

@@ -375,13 +375,13 @@ def teclado_caixa(filtro, pagina, paginas):
                        {"text": f"{pagina}/{paginas}", "callback_data": "noop"},
                        {"text": "▶️", "callback_data": f"cx:{min(paginas, pagina + 1)}:{f}"},
                        {"text": "⏭️", "callback_data": f"cx:{paginas}:{f}"}])
-    linhas.append([rapido("@meus", "🙋 Atribuídos a mim"), rapido("@externo", "⚖️ MP, Justiça e controle")])
+    linhas.append([rapido("@meus", "👤 Atribuídos a mim"), rapido("@externo", "⚖️ MP, Justiça e controle")])
     linhas.append([rapido("@alta", "🔴 Alta"), rapido("@media", "🟡 Média"), rapido("@sem_analise", "🧠 Sem análise")])
     linhas.append([rapido("@sem_atribuicao", "👤 Sem atribuição"), rapido("@novos", "🆕 Novos"),
                    rapido("@30dias", "⏳ +30 dias")])
-    linhas.append([rapido("@nao_vis", "👁️ Não visualizados"), rapido("@andamento", "📝 Com andamento"),
-                   rapido("@fora", "↪️ Fora da competência")])
-    linhas.append([rapido("@prazo", "⏰ Prazo"), rapido("@assinar", "✍️ A assinar"),
+    linhas.append([rapido("@nao_vis", "🆕 Não visualizados"), rapido("@andamento", "📝 Com andamento"),
+                   rapido("@fora", "📤 Fora da competência")])
+    linhas.append([rapido("@prazo", "📅 Prazo"), rapido("@assinar", "✍️ A assinar"),
                    {"text": "🧭 Painel", "callback_data": "go:painel"}])
     ultima = [{"text": "🔎 Buscar", "callback_data": "ask:buscar"}, {"text": "🔄 Atualizar", "callback_data": f"cx:{pagina}:{f}"}]
     if filtro:
@@ -2805,7 +2805,7 @@ def cmd_processo(texto):
 
 
 # ------------------------------------------------------------ documentos
-ICONE_VIA = {"pdf_baixado": "📎", "sei": "🌐", "indisponivel": "🚫"}
+ICONE_VIA = {"pdf_baixado": "📎", "sei": "📄", "indisponivel": "🔒"}
 MAX_DOCS_POR_PEDIDO = 3
 
 
@@ -2838,7 +2838,7 @@ DOCS_POR_PAGINA = 10
 
 # filtros da lista de documentos por categoria (sei_classes): letra no botão → (categorias, rótulo)
 FILTROS_DOCS = {"a": (("ato",), "📝 Atos do SEI"), "d": (("desenho",), "📐 Desenhos"),
-                "t": (("tecnico",), "📊 Técnicos"), "n": (("normativo",), "📘 Normativos"),
+                "t": (("tecnico",), "📊 Técnicos"), "n": (("normativo",), "⚖️ Normativos"),
                 "x": (("anexo", "pessoal"), "📄 Anexos e pessoais")}
 
 
@@ -2867,10 +2867,10 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
                                        x.get("formato", "").upper() if x.get("formato") not in ("", "html") else "",
                                        mr.tamanho_txt(x.get("tamanho") or 0)) if y)
         linhas_txt.append(f"{mr.icone_documento(x)} <b>{x['ordem']}.</b> {_html.escape(x['nome'])}"
-                          + (f" <i>({extra})</i>" if extra else "") + ("  🚫" if x["via"] == "indisponivel" else ""))
-    titulo = FILTROS_DOCS[filtro][1] if filtro else "📂 Documentos"
+                          + (f" <i>({extra})</i>" if extra else "") + (" <i>(sem acesso)</i>" if x["via"] == "indisponivel" else ""))
+    titulo = FILTROS_DOCS[filtro][1] if filtro else "📎 Documentos"
     texto_msg = (f"{titulo} · <b>{_html.escape(r['numero'])}</b> · {len(docs)}\n"
-                 "📘 normativo · ✍️ assinado · 📝 sem assinatura · 📐 desenho · 📊 técnico · 🪪 pessoal · 📄 anexo · 🚫 sem acesso\n"
+                 "<i>Legenda: ⚖️ normativo · ✍️ assinado · 📝 sem assinatura · 📐 desenho · 📊 técnico · 👤 pessoal · 📄 anexo</i>\n"
                  "<i>(SEI) = documento nativo do SEI, baixado convertido em PDF · (PDF), (DWG)… = arquivo enviado ao SEI</i>\n\n"
                  + ("\n".join(linhas_txt) or "<i>Nenhum.</i>")
                  + f"\n\n<i>Página {pagina} de {paginas} · toque num documento para ver a análise e baixar</i>")
@@ -2889,7 +2889,7 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
         if n and letra != filtro:
             tipos.append(b(f"{rotulo.split()[0]} {rotulo.split(' ', 1)[1].split()[0]} ({n})", f"dc:{d}:1:{letra}"))
     if filtro:
-        tipos.insert(0, b(f"📂 Todos ({len(todos)})", f"dc:{d}:1:"))
+        tipos.insert(0, b(f"📎 Todos ({len(todos)})", f"dc:{d}:1:"))
     for i in range(0, len(tipos), 3):
         linhas.append(tipos[i:i + 3])
     linhas.append([b("🔎 Pedir por nome", f"ask:doc:{d}")])

@@ -532,7 +532,7 @@ def conferir_sarjetas(conf, ent):
             else:
                 passa = max(0.0, Q * 1000 - nbl * cap)
                 if passa > CRIT["passa_bl"] * cap:
-                    item(sec, ref, "VERIFICAR", f"Vazão que passa pelas {int(nbl)} boca(s) de lobo: {fmt(passa, 1)} L/s, acima "
+                    item(sec, ref, "VERIFICAR", f"Vazão que passa {'pela' if int(nbl) == 1 else 'pelas'} {int(nbl)} {'boca' if int(nbl) == 1 else 'bocas'} de lobo: {fmt(passa, 1)} L/s, acima "
                          f"de 50% da capacidade de uma boca de lobo ({fmt(cap, 1)} L/s).", f"{DIR}, item 4.9.4, I")
         qd = num(s.get("q_proj_ls"))
         if qd is not None and diverge(qd / 1000, Q):
@@ -1050,7 +1050,7 @@ def conferir_terraplenagem(conf, ent):
                  "processo: rampas, cortes, aterros e volumes não verificados", f"{PAV}, item 2.4.5, I")
         sem_cota = [str(e.get("estaca")) for e in est if num(e.get("cota_greide")) is None or num(e.get("cota_terreno")) is None]
         if sem_cota:
-            item(sec, f"{nome}: item 2.4.3 III g", "ALERTA", f"Estaca(s) sem cota de terreno ou de greide: {', '.join(sem_cota[:8])}"
+            item(sec, f"{nome}: item 2.4.3 III g", "ALERTA", f"Estacas sem cota de terreno ou de greide: {', '.join(sem_cota[:8])}"
                  + ("…" if len(sem_cota) > 8 else "") + "; não verificadas", f"{PAV}, item 2.4.3, III, g")
         # coerência com a seção tipo do pavimento da mesma rua
         e_ns = num(v.get("espessura_pavimento_cm"))
@@ -1098,7 +1098,7 @@ def conferir_terraplenagem(conf, ent):
             if g is not None and tr is not None and abs(g - desc - tr) > 0.50 + 1e-6:
                 fora.append(f"{e.get('estaca')} ({'+' if g - desc > tr else '−'}{fmt(abs(g - desc - tr), 2)} m)")
         if fora:
-            txt = (f"Corte ou aterro no subleito acima de 50 cm em {len(fora)} estaca(s): " + ", ".join(fora[:8]) +
+            txt = (f"Corte ou aterro no subleito acima de 50 cm em {len(fora)} {'estaca' if len(fora) == 1 else 'estacas'}: " + ", ".join(fora[:8]) +
                    ("…" if len(fora) > 8 else ""))
             if v.get("justificativa"):
                 item(sec, f"{nome}: item 2.4.3 I", "ALERTA", txt + f". Justificativa do projeto: {v['justificativa']}; conferir as "

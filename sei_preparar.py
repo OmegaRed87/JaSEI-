@@ -120,7 +120,7 @@ async def entrar(browser):
     if principal:
         try:
             if await principal.locator("#lnkControleProcessos, a:has-text('Controle de Processos')").count():
-                return {"ok": True, "acao": "entrar", "mensagem": "A sessão do SEI já estava ativa."}
+                return {"ok": True, "acao": "entrar", "mensagem": "O login no SEI já estava ativo."}
         except Exception:
             pass
     from sei_credencial import ler
@@ -171,7 +171,7 @@ async def entrar(browser):
                 except Exception:
                     pass
             return {"ok": True, "acao": "entrar", "mensagem": f"Entrei no SEI como {cred['usuario']}."
-                    + (f" Fechei {fechadas} janela(s) do SEI da sessão anterior." if fechadas else "")}
+                    + (f" Fechei {fechadas} {'janela' if fechadas == 1 else 'janelas'} do SEI do login anterior." if fechadas else "")}
         erro = await procurar(page, [".infraException", "#divInfraExcecao", "text=inválid", "text=incorret"], 1)
         if erro:
             raise Parou(f"o SEI recusou o login: {(await erro.inner_text())[:120]}")
@@ -609,7 +609,7 @@ async def criar_documento(page, estado, numero, minuta):
             await alterar_nome(page, estado, numero, numero_doc or f"ultimo:{tipo}", nome_arvore)
             aviso_nome = f" Nome na árvore: {tipo} {nome_arvore}."
         except Parou as e:
-            aviso_nome = f" ⚠️ Não gravei o nome na árvore ({e}): use 🏷️ Nome na árvore na minuta."
+            aviso_nome = f" ⚠️ Não gravei o nome na árvore ({e}). Toque em Nome na árvore, na minuta."
     await editor.bring_to_front()
     acesso = f"Nível de acesso: {nivel}."
     if datas_removidas:
@@ -619,7 +619,7 @@ async def criar_documento(page, estado, numero, minuta):
     return {"ok": True, "acao": "criar", "documento": f"{tipo} {numero_doc}".strip(), "numero_sei": numero_doc,
             "nome_gravado": bool(aviso_nome and "⚠️" not in aviso_nome), "nivel_acesso": nivel,
             "mensagem": f"{tipo} {numero_doc} criado no processo {numero} com o texto salvo, pronto para assinar "
-                        f"(ainda SEM assinatura). {acesso}{aviso_nome} O editor ficou aberto no Chrome do Deck: "
+                        f"(ainda sem assinatura). {acesso}{aviso_nome} O editor ficou aberto no navegador do SEI: "
                         "assine com a sua senha."}
 
 
@@ -688,7 +688,7 @@ async def preparar_envio(page, estado, numero, sigla):
     await clicar(opcao)
     await asyncio.sleep(1.5)
     return {"ok": True, "acao": "enviar", "destino": sigla,
-            "mensagem": f"Tela de envio do processo {numero} aberta no Chrome do Deck, com {sigla} escolhida. "
+            "mensagem": f"Tela de envio do processo {numero} aberta no navegador do SEI, com {sigla} escolhida. "
                         "Confira o destino e as opções e clique em Enviar você mesmo."}
 
 # ------------------------------------------------------------ iniciar processo
@@ -1033,7 +1033,7 @@ async def incluir_externos(page, estado, numero, novo, arq_novo):
     faltam = len(docs) - len(ok)
     erro = next((x["erro"] for x in feitos if not x.get("ok")), "")
     return {"ok": faltam == 0, "acao": "externo", "documentos": feitos, "incluidos": len(ok), "faltam": faltam,
-            "mensagem": f"{len(ok)} de {len(docs)} documento(s) incluído(s) no processo {numero}."
+            "mensagem": f"{len(ok)} de {len(docs)} {'documento incluído' if len(docs) == 1 else 'documentos incluídos'} no processo {numero}."
                         + (f" Parei em {feitos[-1]['arquivo']}: {erro}." if erro else "")}
 
 
@@ -1129,7 +1129,7 @@ async def principal(args):
         try:
             browser = await pw.chromium.connect_over_cdp(CDP)
         except Exception:
-            resultado["mensagem"] = "Chrome do Deck fechado ou sem a porta 9222."
+            resultado["mensagem"] = "O navegador do SEI está fechado ou não responde (porta 9222)."
             RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False), encoding="utf-8")
             return 4
         page = None
@@ -1143,7 +1143,7 @@ async def principal(args):
             page = await pagina_sei(browser)
             if sigla != sei_unidades.PADRAO and await sei_caixa.entrar_na_unidade(page, sigla) == 7:
                 resultado = {"ok": False, "acao": acao, "codigo": 7,
-                             "mensagem": f"O login do robô não tem acesso à unidade {sigla} no SEI; nada foi feito."}
+                             "mensagem": f"O login do Já SEI! não tem acesso à unidade {sigla} no SEI. Nada foi feito."}
                 RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")
                 print(resultado["mensagem"])
                 return 7
