@@ -26,7 +26,8 @@ Saída em ~/sei_coleta/caixa/AAAA-MM-DD/:
   <processo>/resumo.txt            dados principais
   <processo>/andamentos.txt        histórico completo
   <processo>/documentos/NNN_*.txt  um arquivo por documento, na ordem da árvore
-  <processo>/para_analise.txt      versão enxuta para análise
+  <processo>/para_analise.txt      versão enxuta para análise (índice com a linha de cada documento; curtos primeiro;
+                                   corpo cortado em MAX_CHARS_DOC_ANALISE com a marca "[… continua em documentos/…]")
   <processo>/processo_completo.txt tudo junto
   <processo>/dados.json            dados estruturados
 
@@ -125,6 +126,7 @@ MAX_MB_DOWNLOAD = 200           # limite para baixar um documento pedido pelo ro
 MAX_DOCS_NAVEGADOR = 30         # processo já coletado com mais documentos sem cache do que isto
                                 # (ex.: cache_docs apagado) volta a usar o PDF do processo
 MAX_DOCS_PARA_ANALISE = 10      # limite de documentos no para_analise.txt
+MAX_CHARS_DOC_ANALISE = 20000   # corpo de cada documento no para_analise.txt (o resto fica em documentos/); o Read lê 2.000 linhas por vez
 DIAS_PARADO = 30                # processo sem andamento há mais que isto é "parado"
 VERIFICAR_PARADOS_A_CADA_DIAS = 3   # parados conferidos há menos que isto não são reabertos na varredura rápida
 COMPLETA_A_CADA_DIAS = 7        # a cada N dias a varredura confere todos, mesmo os parados
@@ -945,6 +947,14 @@ def dividir_pdf(dados):
         raise RuntimeError("pypdf não instalado")
     leitor = PdfReader(io.BytesIO(dados))
     paginas = [corrigir_texto(p.extract_text() or "") for p in leitor.pages]
+    grandes = [n for n, p in enumerate(leitor.pages) if max(float(p.mediabox.width), float(p.mediabox.height)) > A3_PONTOS * 1.05]
+    if grandes and fitz is not None:             # prancha > A3 do processo: texto por linha (PyMuPDF) no lugar do pypdf
+        try:
+            pdf = fitz.open(stream=dados, filetype="pdf")
+            for n in grandes:
+                paginas[n] = corrigir_texto(texto_pagina(pdf[n]))
+        except Exception:
+            pass                                 # fica o texto do pypdf
     marcos = []
     for item in leitor.outline:
         if isinstance(item, list):
@@ -964,6 +974,8 @@ def dividir_pdf(dados):
             corpo = limpar_pagina(paginas[n], titulo)
             vazias += corpo == SEM_TEXTO
             blocos.append(f"--- página {n + 1} do PDF ---\n{corpo}")
+        if any(n in grandes for n in range(ini, fim + 1)):
+            blocos.insert(0, "[Prancha: texto reagrupado por linha]")     # marca para reler_pranchas
         partes.append({"titulo": titulo, "pag_ini": ini + 1, "pag_fim": fim + 1,
                        "digitalizado": vazias == fim - ini + 1, "texto": "\n\n".join(blocos)})
     return partes
@@ -1000,6 +1012,25 @@ def mapear_documentos(docs, partes):
 # ------------------------------------------------------------ LEITURA UM A UM (reserva)
 A3_PONTOS = 1190                # lado maior de uma folha A3 em pontos; maior que isto = prancha de desenho
 # (desenhos são identificados por sei_classes.categoria)
+
+
+def eh_prancha(pg):
+    return max(pg.rect.width, pg.rect.height) > A3_PONTOS * 1.05
+
+
+def texto_pagina(pg):
+    """Texto da página. Em prancha > A3 o "text" do PyMuPDF sai um item por linha (rótulo separado do valor): aqui as
+    palavras são agrupadas em linhas por y (tolerância de meia altura da palavra) e ordenadas por x."""
+    if not eh_prancha(pg):
+        return pg.get_text("text") or ""
+    linhas = []                                  # [y do centro da 1ª palavra, tolerância, [palavras]]
+    for w in sorted(pg.get_text("words"), key=lambda w: w[1] + w[3]):
+        cy, tol = (w[1] + w[3]) / 2, min(w[2] - w[0], w[3] - w[1]) / 2
+        if linhas and abs(cy - linhas[-1][0]) <= max(tol, linhas[-1][1]):
+            linhas[-1][2].append(w)
+        else:
+            linhas.append([cy, tol, [w]])
+    return "\n".join(" ".join(w[4] for w in sorted(l[2], key=lambda w: w[0])) for l in linhas)
 
 
 def formato_arquivo(dados, tipo=""):
@@ -1184,7 +1215,7 @@ def pdf_para_texto(dados):
             pdf = fitz.open(stream=dados, filetype="pdf")
             paginas, grandes, grande = [], 0, []
             for pg in pdf:
-                paginas.append(corrigir_texto(pg.get_text("text") or "").strip())
+                paginas.append(corrigir_texto(texto_pagina(pg)).strip())
                 grande.append(max(pg.rect.width, pg.rect.height) > A3_PONTOS * 1.05)
                 grandes += grande[-1]
             n = len(paginas)
@@ -1197,7 +1228,7 @@ def pdf_para_texto(dados):
             texto = "\n\n".join(f"--- página {i}{' (OCR)' if i - 1 in ocr else ''} ---\n{ocr.get(i - 1) or t}"
                                 for i, t in enumerate(paginas, 1) if t or i - 1 in ocr)
             if grandes:
-                avisos.append(f"[Desenho/prancha: {grandes} de {n} folha(s) maiores que A3]")
+                avisos.append(f"[Desenho/prancha: {grandes} de {n} folha(s) maiores que A3; texto reagrupado por linha]")
             if total < TEXTO_MINIMO_PAGINA * n:
                 avisos.append(f"[PDF de {n} página(s) com pouco ou nenhum texto: digitalizado ou desenho; "
                               "veja as imagens das páginas, se houver]")
@@ -1824,6 +1855,22 @@ def paginas_para_imagem(indices, corpo):
     return sorted(indices, key=lambda i: i not in marcadas)[:MAX_PAGINAS_IMAGEM]
 
 
+def recortes_quadrantes(pg, destino):
+    """Prancha > A3: 4 recortes (q1 NO, q2 SO, q3 NE, q4 SE, com 4% de sobra como em sei_dwg.quadrantes), lado maior
+    até 1568 px (o que o modelo enxerga sem reduzir). Salva destino_q1.png ... e devolve os nomes."""
+    r = pg.rect
+    cx, cy, ox, oy = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, r.width * 0.04, r.height * 0.04
+    clips = [fitz.Rect(r.x0, r.y0, cx + ox, cy + oy), fitz.Rect(r.x0, cy - oy, cx + ox, r.y1),
+             fitz.Rect(cx - ox, r.y0, r.x1, cy + oy), fitz.Rect(cx - ox, cy - oy, r.x1, r.y1)]
+    nomes = []
+    for n, clip in enumerate(clips, 1):
+        zoom = 1560 / max(clip.width, clip.height)   # folga de arredondamento: lado <= 1568
+        arq = Path(f"{destino}_q{n}.png")
+        pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip).save(str(arq))
+        nomes.append(arq.name)
+    return nomes
+
+
 def gerar_imagens(reg, pasta_proc):
     """Desenhos e digitalizados: salva as primeiras páginas como PNG em documentos/, para o
     Claude Code olhar (ele lê imagens). Usa o anexo guardado ou o PDF do processo."""
@@ -1845,8 +1892,9 @@ def gerar_imagens(reg, pasta_proc):
             continue
         base_nome = f"{d['ordem']:03d}_img"
         existentes = sorted(pasta_docs.glob(f"{base_nome}_p*.png"), key=lambda x: int(re.sub(r"\D", "", x.stem.split("_p")[-1]) or 0))
+        recortes = sorted(x.name for x in pasta_docs.glob(f"{base_nome}_q*.png"))     # prancha > A3: não entram na contagem de páginas
         if len(existentes) >= MAX_PAGINAS_IMAGEM or (existentes and eh_imagem):
-            d["imagens"] = [x.name for x in existentes]
+            d["imagens"] = [x.name for x in existentes] + recortes
             continue
         try:
             if eh_imagem:                                # foto/print: o PyMuPDF abre como documento de 1 página
@@ -1871,9 +1919,26 @@ def gerar_imagens(reg, pasta_proc):
                 nome = f"{base_nome}_p{k}.png"
                 pix.save(str(pasta_docs / nome))
                 nomes.append(nome)
-            d["imagens"] = nomes
+            if d.get("desenho") and not recortes:        # só a 1ª prancha > A3 do documento (shortcut: 4 recortes por documento, não por página; subir se houver desenho com várias pranchas grandes)
+                grande = next((i for i in indices if eh_prancha(pdf[i])), None)
+                if grande is not None:
+                    recortes = recortes_quadrantes(pdf[grande], pasta_docs / f"{base_nome}")
+            d["imagens"] = nomes + recortes
         except Exception as e:
             print(f"      (imagens de {d.get('nome', '')}: {e})")
+
+
+def cortar_corpo(corpo, arquivo):
+    """Corpo de documento para o para_analise.txt: até MAX_CHARS_DOC_ANALISE, cortado no fim de uma linha, com a marca de
+    onde está o resto (e as páginas, se o texto as marca). O texto inteiro continua em documentos/ e processo_completo.txt."""
+    if len(corpo) <= MAX_CHARS_DOC_ANALISE:
+        return corpo
+    corte = corpo.rfind("\n", 0, MAX_CHARS_DOC_ANALISE)
+    corte = corte if corte > 0 else MAX_CHARS_DOC_ANALISE
+    marca = r"^--- página (\d+)"
+    ate, todas = re.findall(marca, corpo[:corte], re.M), re.findall(marca, corpo, re.M)
+    pags = f", págs. {ate[-1]}–{todas[-1]}" if ate and todas else ""
+    return f"{corpo[:corte]}\n[… continua em documentos/{arquivo}{pags}]"
 
 
 def gravar_processo(pasta_proc, reg):
@@ -1952,11 +2017,23 @@ def gravar_processo(pasta_proc, reg):
     analise = [f"##### RESUMO\n{resumo}",
                f"##### ÚLTIMOS ANDAMENTOS (mais recente primeiro)\n{texto_andamentos(reg.get('andamentos', [])[:15])}",
                secao_prod,
-               f"##### TODOS OS DOCUMENTOS DO PROCESSO (abrir o arquivo indicado se precisar)\n{lista}",
-               f"##### DOCUMENTOS SELECIONADOS ({criterio})"]
-    analise += [f"##### DOCUMENTO {d['ordem']:03d}: {d['nome']}{', de ' + d['data'] if d.get('data') else ''}\n{corpo(d)}"
-                for d in escolhidos]
-    (pasta_proc / "para_analise.txt").write_text("\n\n".join(analise) + "\n", encoding="utf-8")
+               f"##### TODOS OS DOCUMENTOS DO PROCESSO (abrir o arquivo indicado se precisar)\n{lista}"]
+    # Documentos curtos (despacho, ofício, memorando) primeiro, relatórios longos por último: o pedido aparece cedo
+    # (nada no roteiro depende da ordem cronológica). Índice com a linha inicial de cada um; sort estável.
+    secoes = []
+    for d in escolhidos:
+        c = cortar_corpo(corpo(d), d["arquivo"])
+        secoes.append((len(c), d, f"##### DOCUMENTO {d['ordem']:03d}: {d['nome']}{', de ' + d['data'] if d.get('data') else ''}\n{c}"))
+    secoes.sort(key=lambda x: x[0])
+    inicios = [0] * len(secoes)
+    for _ in range(2):                         # 2ª volta: o índice tem o mesmo nº de linhas, só os números mudam
+        indice = "\n".join(f"{d['ordem']:03d} {d['nome']} — linha {ini}" for (_, d, _), ini in zip(secoes, inicios))
+        cab = (f"##### DOCUMENTOS SELECIONADOS ({criterio})\nDOCUMENTOS NESTE ARQUIVO (curtos primeiro; corpo longo cortado, "
+               f"o resto em documentos/):\n{indice}")
+        n = "\n\n".join(analise + [cab]).count("\n") + 3
+        for k, (_, _, sec) in enumerate(secoes):
+            inicios[k], n = n, n + sec.count("\n") + 2
+    (pasta_proc / "para_analise.txt").write_text("\n\n".join(analise + [cab] + [x[2] for x in secoes]) + "\n", encoding="utf-8")
     gravar_json_atomico(pasta_proc / "dados.json", reg, indent=2)
 
 
@@ -2535,12 +2612,52 @@ def so_carimbo(t):
     return False
 
 
+def reler_pranchas(textos, docs, numero):
+    """2026-11-09.7: prancha > A3 lida antes do texto por linha (rótulo separado do valor): refaz o texto a partir do PDF
+    já guardado (anexo em cache_anexos/, PDF do processo em cache_pdf/), sem baixar nada. A marca "reagrupado" no texto
+    evita repetir. Grava em cache_docs o que mudou."""
+    if fitz is None:
+        return
+    pdf_proc, aberto = BASE / "cache_pdf" / f"{slug(numero)}.pdf", None
+    for d in docs:
+        t = textos.get(d["id"])
+        if not t or "reagrupado" in t["texto"][:400]:
+            continue
+        try:
+            if t.get("tipo") == "pdf" and "[desenho/prancha" in t["texto"][:400].lower():
+                orig = Path(t.get("original") or "x")
+                orig = orig if orig.is_file() else BASE / "cache_anexos" / orig.name    # o caminho gravado pode ser de outra máquina
+                if not orig.is_file():
+                    continue
+                novo = {**t, "texto": pdf_para_texto(orig.read_bytes())}
+            elif t.get("tipo") == "pdf_processo" and t.get("paginas") and pdf_proc.exists():
+                ini, fim = (int(x) for x in t["paginas"].split("-"))
+                aberto = aberto or fitz.open(str(pdf_proc))
+                grandes = [n for n in range(ini - 1, fim) if eh_prancha(aberto[n])]
+                if not grandes:                  # shortcut: sem marca, o PDF é aberto a cada coleta só para medir as páginas; subir se pesar
+                    continue
+                texto = t["texto"]
+                for n in grandes:
+                    corpo = limpar_pagina(corrigir_texto(texto_pagina(aberto[n])), d["texto"])
+                    texto = re.sub(rf"(--- página {n + 1} do PDF(?: \(OCR\))? ---\n).*?(?=\n\n--- página \d+ do PDF|\Z)",
+                                   lambda m: m.group(1) + corpo, texto, flags=re.S)
+                novo = {**t, "texto": "[Prancha: texto reagrupado por linha]\n" + texto}
+            else:
+                continue
+        except Exception as e:
+            print(f"      (releitura da prancha {d['texto']}: {e})")
+            continue
+        textos[d["id"]] = novo
+        (BASE / "cache_docs" / f"{d['id']}.json").write_text(json.dumps(novo, ensure_ascii=False), encoding="utf-8")
+
+
 def ler_digitalizados(textos, docs, numero):
     """2026-11-09.6: documentos do PDF do processo com páginas sem texto (escaneadas): OCR dessas páginas no PDF guardado
     em cache_pdf/ (até OCR_PAGINAS/OCR_SEGUNDOS por documento e OCR_SEGUNDOS_PROCESSO no processo), com os mesmos avisos
     do pdf_para_texto. Registro antigo só com o carimbo é refeito antes pelo próprio texto guardado (é o texto do pypdf;
     reextrair do PDF custa ~3 s por página escaneada no Pi). Grava em cache_docs o que mudou."""
     mudou = set()
+    reler_pranchas(textos, docs, numero)
     for d in docs:
         t = textos.get(d["id"])
         if so_carimbo(t):

@@ -80,7 +80,7 @@ Nada disso vai para o git (ver "Versionamento").
 
 | Pasta | Conteúdo |
 |---|---|
-| `caixa/AAAA-MM-DD/` | Cada coleta: `_novidades.txt`, `_indice.tsv`; e, por processo, `documentos/`, `andamentos.txt`, `dados.json`, `para_analise.txt`, `analise.json`. `caixa/_mapa.tsv` lista todos os processos, inclusive os que saíram. |
+| `caixa/AAAA-MM-DD/` | Cada coleta: `_novidades.txt`, `_indice.tsv`; e, por processo, `documentos/`, `andamentos.txt`, `dados.json`, `para_analise.txt` (índice com a linha de cada documento, curtos primeiro, cada corpo cortado em 20.000 caracteres com a marca de onde está o resto), `analise.json`. `caixa/_mapa.tsv` lista todos os processos, inclusive os que saíram. |
 | `estado/` | Estado do robô: contas e cotas, rotina, fila de análises, sessão, correções, usuários. Arquivos globais e por unidade. |
 | `cache_pdf/` | PDF do processo, guardado para não abrir o SEI de novo. Limpo quando o processo sai da unidade há muito tempo. |
 | `cache_docs/` | Registro de leitura de cada documento (um JSON por documento). |
