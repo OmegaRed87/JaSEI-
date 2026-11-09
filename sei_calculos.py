@@ -35,7 +35,8 @@ from datetime import datetime
 from pathlib import Path
 
 # 2026-11-09.1: auditoria T16 (rampa 9% exata, Reforço do subleito, unidades por sufixo, milhar, diverge 0, guardas e try por seção)
-VERSAO = "2026-11-09.1"
+# 2026-11-09.2: auditoria T32 (ábaco tabelado, 0,8×H20, recobrimento com uma parede e fora da via, n retrocalculado, soma das parciais, sarjeta 15 cm, unidades, tc inicial, textos)
+VERSAO = "2026-11-09.2"
 G = 9.81
 
 # ------------------------------------------------------------------ parâmetros normativos de Goiânia
