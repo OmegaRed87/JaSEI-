@@ -16,10 +16,13 @@ Terminal (sem formatação):
   python sei_resumo.py --caixa [filtro]          painel e lista
 """
 import calendar
+import copy
 import html
 import json
+import os
 import re
 import sys
+import time
 from datetime import date, datetime
 from pathlib import Path
 import sei_unidades
@@ -57,8 +60,6 @@ def __getattr__(nome):          # constantes antigas: agora seguem a unidade ati
     raise AttributeError(nome)
 
 LIMITE_TELEGRAM = 3800          # por mensagem (o Telegram aceita até 4096; o robô corta em 3900)
-UMA_MENSAGEM_POR_COLUNA = False # True = no "Completo", uma mensagem para cada coluna
-MOSTRAR_VAZIAS = False          # True = manda também as colunas vazias ("Coluna: —")
 DIAS_NOVO, DIAS_RECEM = 7, 3    # os mesmos critérios da planilha
 LIDOS = ("pdf_processo", "html", "pdf", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "imagem_ocr")
 TAM_PEDIDO = 280                # caracteres do pedido e da provável resposta no cartão
@@ -494,10 +495,6 @@ def carregar(numero):
         reg["saida"] = e.get("saida") or reg.get("saida")
     a, origem = analise_de(pasta, reg)
     return pasta, reg, a, origem
-
-
-def saiu_da_unidade(reg):
-    return not reg.get("em_caixa", True)
 
 
 def saida_corrigida(s):
@@ -1197,7 +1194,6 @@ def quantas_normas(numero):
 
 
 # ------------------------------------------------------------ documentos (lista e cartão)
-ICONE_DOC = {"pdf_baixado": "📎", "sei": "🌐", "indisponivel": "🚫"}
 
 
 def tamanho_txt(n):
@@ -1626,8 +1622,30 @@ def pastas_da_caixa(incluir_saidos=False):
     return pastas
 
 
+def _assinatura_caixa():
+    """Muda quando qualquer arquivo de estado/ (inclusive _prazos, _gestao, _ordem_caixa) é regravado."""
+    ed = estado_dir()
+    try:
+        return (str(ed), ed.stat().st_mtime_ns, sum(e.stat().st_mtime_ns for e in os.scandir(ed)),
+                caixa_dir().stat().st_mtime_ns)
+    except OSError:
+        return None
+
+
 def processos_na_caixa():
-    """Processos que estão hoje na caixa, cada um pela sua coleta mais recente."""
+    """Processos na caixa (cada um pela coleta mais recente), com cache de 30 s por unidade.
+    O cache fica em sei_unidades porque sei_bot.modulo_resumo() recarrega este módulo a cada chamada."""
+    cache = sei_unidades.__dict__.setdefault("_CACHE_CAIXA", {})
+    chave, ass = str(estado_dir()), _assinatura_caixa()
+    ent = cache.get(chave)
+    if ass and ent and ent[0] == ass and time.time() - ent[1] < 30:
+        return copy.deepcopy(ent[2])
+    linhas = _processos_na_caixa()
+    cache[chave] = (ass, time.time(), linhas)
+    return copy.deepcopy(linhas)
+
+
+def _processos_na_caixa():
     linhas = []
     try:
         sys.path.insert(0, str(BASE))

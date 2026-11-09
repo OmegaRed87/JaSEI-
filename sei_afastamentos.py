@@ -14,7 +14,9 @@ Uso:  python sei_afastamentos.py          → lista o que achou (em curso, próx
 """
 import json
 import re
+import os
 import sys
+import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -177,6 +179,9 @@ def ler_processo(pasta):
 
 
 # ------------------------------------------------------------ estado
+_TRAVA = threading.Lock()        # ler→gravar de atualizar() e definir_manual() não se atropelam
+
+
 def ler_estado():
     try:
         d = json.loads(ARQ.read_text(encoding="utf-8"))
@@ -191,30 +196,34 @@ def gravar_estado(d):
     ARQ.parent.mkdir(parents=True, exist_ok=True)
     tmp = ARQ.with_suffix(".tmp")
     tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(ARQ)
+    os.replace(tmp, ARQ)
 
 
 def atualizar():
     """Relê os processos de pessoal (inclusive os que já saíram da caixa) e grava o estado.
     Devolve a lista de registros, com a correção manual aplicada."""
-    d = ler_estado()
-    antigos, d["processos"] = d["processos"], {}     # só fica o que ainda é processo de pessoal
-    vistos = set()
-    for pasta in R.pastas_da_caixa(incluir_saidos=True):
-        try:
-            r = ler_processo(pasta)
-        except Exception as e:
-            print(f"(afastamentos {pasta.name}: {e})", file=sys.stderr)
-            continue
-        if not r or not r["numero"] or r["numero"] in vistos:
-            continue
-        vistos.add(r["numero"])
-        antigo = antigos.get(r["numero"], {})
-        r["manual"] = antigo.get("manual") or {}
-        r["achado_em"] = antigo.get("achado_em") or date.today().isoformat()
-        d["processos"][r["numero"]] = r
-    gravar_estado(d)
-    return registros(d)
+    with _TRAVA:
+        d = ler_estado()
+        antigos, d["processos"] = d["processos"], {}     # só fica o que ainda é processo de pessoal
+        vistos = set()
+        for pasta in R.pastas_da_caixa(incluir_saidos=True):
+            try:
+                r = ler_processo(pasta)
+            except Exception as e:
+                print(f"(afastamentos {pasta.name}: {e})", file=sys.stderr)
+                continue
+            if not r or not r["numero"] or r["numero"] in vistos:
+                continue
+            vistos.add(r["numero"])
+            antigo = antigos.get(r["numero"], {})
+            r["manual"] = antigo.get("manual") or {}
+            r["achado_em"] = antigo.get("achado_em") or date.today().isoformat()
+            d["processos"][r["numero"]] = r
+        for n, a in antigos.items():                     # leitura falhou: não perde a correção manual
+            if n not in d["processos"] and a.get("manual"):
+                d["processos"][n] = a
+        gravar_estado(d)
+        return registros(d)
 
 
 def efetivo(r):
@@ -230,19 +239,20 @@ def registros(d=None):
 
 def definir_manual(numero, periodos=None, servidor="", tipo=""):
     """Correção do administrador. periodos: [(date, date)]; lista vazia apaga a correção dos períodos."""
-    d = ler_estado()
-    num = next((n for n in d["processos"] if R.so_digitos(n) == R.so_digitos(numero)), None)
-    if not num:
-        return False
-    m = d["processos"][num].setdefault("manual", {})
-    if periodos is not None:
-        m["periodos"] = [[i.isoformat(), f.isoformat()] for i, f in periodos]
-    if servidor:
-        m["servidor"] = servidor
-    if tipo:
-        m["tipo"] = tipo
-    gravar_estado(d)
-    return num
+    with _TRAVA:
+        d = ler_estado()
+        num = next((n for n in d["processos"] if R.so_digitos(n) == R.so_digitos(numero)), None)
+        if not num:
+            return False
+        m = d["processos"][num].setdefault("manual", {})
+        if periodos is not None:
+            m["periodos"] = [[i.isoformat(), f.isoformat()] for i, f in periodos]
+        if servidor:
+            m["servidor"] = servidor
+        if tipo:
+            m["tipo"] = tipo
+        gravar_estado(d)
+        return num
 
 
 # ------------------------------------------------------------ consulta
@@ -272,15 +282,14 @@ def no_intervalo(ini, fim, regs=None):
 
 
 def dias_uteis(ini, fim):
-    return sum(1 for k in range((fim - ini).days + 1) if (ini + timedelta(days=k)).weekday() < 5)
+    import sei_relatorio                             # import local: sei_relatorio puxa sei_resumo como este módulo
+    return sum(1 for k in range((fim - ini).days + 1) if sei_relatorio.dia_util(ini + timedelta(days=k)))
 
 
 def retorno(p):
-    """Primeiro dia útil depois do fim do período."""
-    d = p["fim"] + timedelta(days=1)
-    while d.weekday() >= 5:
-        d += timedelta(days=1)
-    return d
+    """Primeiro dia útil (sem feriado) depois do fim do período."""
+    import sei_relatorio
+    return sei_relatorio.proximo_dia_util(p["fim"] + timedelta(days=1))
 
 
 def nome_de(r):

@@ -195,7 +195,13 @@ def atualizar_indice(so_pastas=None):
             procs.pop(chave, None)
             (pasta_indice() / f"{chave}.json").unlink(missing_ok=True)
     indice["_lista"] = ass_lista
-    arq_indice().write_text(json.dumps(indice, ensure_ascii=False, indent=1), encoding="utf-8")
+    novo = json.dumps(indice, ensure_ascii=False, indent=1)
+    try:
+        igual = arq_indice().read_text(encoding="utf-8") == novo
+    except OSError:
+        igual = False
+    if not igual:                                        # sem mudança, não regrava o arquivo (SD)
+        arq_indice().write_text(novo, encoding="utf-8")
     return indice
 
 

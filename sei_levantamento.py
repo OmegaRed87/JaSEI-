@@ -1,5 +1,6 @@
 """Levantamento de quantidades a partir do projeto (GERCON): lê os quadros do projetista, mede no DWG/PDF e
 cruza os dois. Toda quantidade sai com a origem (arquivo, aba/camada, linha/trecho)."""
+import contextlib
 import re
 import unicodedata
 from pathlib import Path
@@ -422,12 +423,17 @@ def _grupo(nome):
     return m[1] if m else ""
 
 
+@contextlib.contextmanager
 def _para_xlsx(arq):
+    """xlsx para ler; .xls/.xlsm são convertidos numa pasta temporária que some ao sair (o soffice deixa o
+    perfil .lo_perfil de dezenas de MB em /tmp, que é RAM)."""
     if arq.suffix.lower() == ".xlsx":
-        return arq
+        yield arq
+        return
     import tempfile
     import sei_orcamento
-    return Path(sei_orcamento.para_xlsx(arq, Path(tempfile.mkdtemp(prefix="lev_"))))
+    with tempfile.TemporaryDirectory(prefix="lev_") as tmp:
+        yield Path(sei_orcamento.para_xlsx(arq, Path(tmp)))
 
 
 RE_REV = re.compile(r"(?<![a-z])rev(?:isao)?\.?\s*0*(\d+)|(?<![a-z0-9])r\.?0*(\d+)(?![\d])")
@@ -477,18 +483,18 @@ def levantamento(arquivos):
             g["medido"] = g["medido"] or bool(m["rotulos"])
             tipo = "PDF"
         elif ext in (".xls", ".xlsx", ".xlsm"):
-            x = _para_xlsx(a)
-            notas = ler_notas_gap(x)
-            if notas:
-                for t in notas:
-                    t["origem"] = t["origem"].replace(x.name, a.name)
-                g["notas"] += notas
-                g["resumo"] = ler_resumo_gap(x)
-                tipo = "quadro GAP"
-            else:
-                p = ler_nota_pav(x)
-                pav += p
-                tipo = "nota PAV" if p else None
+            with _para_xlsx(a) as x:
+                notas = ler_notas_gap(x)
+                if notas:
+                    for t in notas:
+                        t["origem"] = t["origem"].replace(x.name, a.name)
+                    g["notas"] += notas
+                    g["resumo"] = ler_resumo_gap(x)
+                    tipo = "quadro GAP"
+                else:
+                    p = ler_nota_pav(x)
+                    pav += p
+                    tipo = "nota PAV" if p else None
         if tipo:
             arqs.append({"nome": a.name, "sha256": _sha(a), "tipo": tipo})
     perfis.sort(key=lambda x: x[:2])                    # eixos do DWG de pavimentação antes dos perfis da drenagem

@@ -45,11 +45,6 @@ TEXTO_DIAS = 180                                    # texto guardado para a pesq
 BUSCA_MAX = 20
 LETRAS = "ABCDEFGH"                                 # edição principal = A, suplemento/extra = B, C...
 
-TEMAS_PADRAO = ("SEINFRA", "Infraestrutura Urbana", "servidor", "remuneração", "vencimento", "reajuste",
-                "data-base", "progressão", "gratificação", "13º", "ponto facultativo", "expediente",
-                "GoiâniaPrev", "IMAS", "previdência", "concurso", "estatuto", "plano de carreira",
-                "calendário de pagamento", "teletrabalho")
-
 
 # ---------------------------------------------------------------- texto e datas
 def normalizar(t):
@@ -115,7 +110,10 @@ def data_do_texto(texto, hoje=None):
     except ValueError:
         return None
     if not m.group(3) and d > hoje:              # "28/12" em janeiro = dezembro do ano passado
-        d = d.replace(year=d.year - 1)
+        try:
+            d = d.replace(year=d.year - 1)
+        except ValueError:                       # 29/02 num ano anterior não bissexto
+            return None
     return d
 
 
@@ -381,8 +379,16 @@ def baixar_dia(dia, estado=None, so_local=False):
         extras = [(n0, "_suplemento"), (n0 + 1, ""), (n0 + 1, "_suplemento")]
         achados = [(n0, "", achado[1])] + [(n, s, d) for (n, s), d in
                                            zip(extras, io.map(lambda e: baixar_pdf(url(dia, *e)), extras)) if d]
+    gravadas = []
     for n, s, d in achados:
-        guardar_edicao(dia, n, s, d)
+        try:
+            guardar_edicao(dia, n, s, d)
+            gravadas.append(pasta_do_dia(dia) / f"edicao-{nome_edicao(n, s)}.json")
+        except Exception as e:                   # dia incompleto: desfaz as já gravadas e tenta de novo na próxima
+            print(f"(DOM {dia} edição {n}{s}: {e!r})", file=sys.stderr)
+            for g in gravadas:
+                g.unlink(missing_ok=True)
+            return []
     estado["num"] = max(estado.get("num") or 0, max(n for n, _, _ in achados))
     if not estado.get("ultimo") or dia.isoformat() >= estado["ultimo"]:
         estado["ultimo"] = dia.isoformat()
