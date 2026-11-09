@@ -16,6 +16,7 @@ Uso:  python sei_relatorio.py              → semana anterior; grava relatorios
       python sei_relatorio.py --tex        → só o .tex (sem compilar)
 """
 import json
+import math
 import re
 import shutil
 import statistics
@@ -161,10 +162,13 @@ def mais_recente(pasta, nome):
     return achados[-1] if achados else (pasta / nome)
 
 
-def revisao_da_saida(pasta):
-    """Resultado da revisão processual da saída (revisao.json): conforme, atenção, não conforme ou sem revisão."""
+def revisao_da_saida(pasta, saida=None):
+    """Resultado da revisão processual da saída (revisao.json): conforme, atenção, não conforme ou sem revisão.
+    Com a data da saída, revisão feita antes dela é de outra passagem e não vale (como em resposta_da_saida)."""
     rv = R.ler_json(mais_recente(pasta, "revisao.json")) if pasta else {}
     itens = rv.get("itens") or []
+    if saida and str(rv.get("revisado_em") or "")[:10] < f"{saida:%Y-%m-%d}":
+        itens = []
     if not itens:
         return "sem revisão", {}
     cont = {}
@@ -244,7 +248,9 @@ JANELA_DOC_SAIDA = 3            # documento da unidade "que acompanhou a saída"
 def dias_uteis_entre(a, b):
     """Dias úteis (segunda a sexta) depois de a até b, inclusive; 0 no mesmo dia."""
     a, b = a.date(), b.date()
-    return sum(1 for k in range(1, (b - a).days + 1) if (a + timedelta(days=k)).weekday() < 5)
+    fer = {ano: feriados_do_ano(ano) for ano in range(a.year, b.year + 1)}      # feriados: mesma regra de dia_util
+    return sum(1 for k in range(1, (b - a).days + 1)
+               if (d := a + timedelta(days=k)).weekday() < 5 and d not in fer[d.year])
 
 
 def nomes_da_arvore(reg):
@@ -622,8 +628,8 @@ def ler_tudo():
     passagens, eventos, termos, nomes, vistos = [], [], [], {}, set()
     for pasta, reg, estado, a, ands, ps in processos():
         num = reg["numero"]
-        rev = revisao_da_saida(pasta)
         fechadas = [p for p in ps if p.get("saida")]
+        rev = revisao_da_saida(pasta, fechadas[-1]["saida"] if fechadas else None)
         for p in ps:
             p.update(numero=num, classe=a.get("classificacao", "") or "sem análise",
                      assunto=reg.get("especificacao") or reg.get("tipo", ""), confianca=confianca_curta(a),
@@ -676,7 +682,7 @@ def metricas(passagens, eventos, ini, fim):
     leads = [p["lead"] for p in com_lead]
     cycles = [p["cycle"] for p in sa if p.get("cycle") is not None]
     return {"chegadas": len(ch), "saidas": len(sa), "saldo": len(ch) - len(sa),
-            "lead": mediana(leads), "lead_p85": (sorted(leads)[int(0.85 * (len(leads) - 1))] if leads else None),
+            "lead": mediana(leads), "lead_p85": (sorted(leads)[min(len(leads) - 1, math.ceil(0.85 * len(leads)) - 1)] if leads else None),
             "cycle": mediana(cycles), "espera": mediana(p["espera"] for p in com_lead),
             "eficiencia": taxa(sum(cycles), sum(p["lead"] for p in sa if p.get("cycle") is not None)),
             "no_prazo": taxa(sum(1 for p in com_lead if p["lead"] <= p["prazo"]), len(com_lead)),
@@ -891,7 +897,7 @@ def mesma_pessoa(a, b):
 # ------------------------------------------------------------ LaTeX
 SUBST = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_", "{": r"\{",
          "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
-         "/": r"/\allowbreak{}"}                     # siglas longas (SEINFRA/DIRPPO) quebram na barra
+         "/": r"/\allowbreak{}", "[": "{[}"}                     # siglas longas (SEINFRA/DIRPPO) quebram na barra
 
 
 # Símbolos de engenharia que a fonte não tem: viram matemática do LaTeX (antes "≥ 1,0 m" saía "1,0 m")
@@ -913,7 +919,8 @@ def esc(t, n=None):
     t = t.replace("⌀", "Ø")
     t = "".join(ch for ch in t if (ord(ch) < 0x2190 and not 0x370 <= ord(ch) < 0x400) or ch in "–—…•"
                 or ch in MATEMATICA)   # sem emojis nem letras gregas que a fonte não tem
-    t = "".join(ch for ch in t if unicodedata.category(ch) != "So")
+    t = "".join(ch for ch in t if unicodedata.category(ch) != "So"
+                and (unicodedata.category(ch) not in ("Cf", "Cc") or ch in MATEMATICA))   # invisíveis abortam o pdflatex
     t = t.replace("“", "``").replace("”", "''")
     if n:
         t = R.curto(t, n)
@@ -1427,13 +1434,14 @@ def texto_semana(ini=None):
     fim = ini + timedelta(days=6)
     d = dados_da_semana(ini, fim)
     at, an = d["atual"], d["anterior"]
-    f = lambda x: "—" if x is None else (f"{x:.0%}" if isinstance(x, float) and x <= 1 else f"{x:.1f}".replace(".", ","))
+    pct = lambda x: "—" if x is None else f"{x:.0%}"
+    dd = lambda x: "—" if x is None else f"{x:.1f}".replace(".", ",")
     return "\n".join([
         f"Semana de {ini:%d/%m} a {fim:%d/%m/%Y} (anterior entre parênteses)",
         f"• Chegadas {at['chegadas']} ({an['chegadas']}) · saídas {at['saidas']} ({an['saidas']}) · saldo {at['saldo']:+d}",
-        f"• Lead time mediano {f(at['lead'])} d ({f(an['lead'])}) · no prazo {f(at['no_prazo'])} ({f(an['no_prazo'])})",
-        f"• Resposta correta {f(at['correta'])} ({f(an['correta'])}) · retorno {f(at['retorno'])} · "
-        f"conformidade {f(at['conformidade'])} em {at['revisadas']} revisadas"])
+        f"• Lead time mediano {dd(at['lead'])} d ({dd(an['lead'])}) · no prazo {pct(at['no_prazo'])} ({pct(an['no_prazo'])})",
+        f"• Resposta correta {pct(at['correta'])} ({pct(an['correta'])}) · retorno {pct(at['retorno'])} · "
+        f"conformidade {pct(at['conformidade'])} em {at['revisadas']} revisadas"])
 
 
 def main():

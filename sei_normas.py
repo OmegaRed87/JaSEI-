@@ -16,6 +16,10 @@ BASE = Path(__file__).resolve().parent
 N = BASE / "normas"
 
 # (padrão que reconhece a norma no texto, nome completo, arquivo(s) relativo(s) a normas/)
+# palavras soltas do catálogo: só valem como norma citada quando o artigo vem colado ao nome
+SOLTAS = re.compile(r"plano\s+diretor|c[óo]digo\s+de\s+obras|parcelamento\s+do\s+solo|\breurb\b|acessibilidade|\bAPP\b|\bSPDA\b",
+                    re.I)
+
 CATALOGO = [
     (r"regimento\s+(interno\s+)?(da\s+)?seinfra|regimento\s+interno(?!\s+da\s+secretaria\s+municipal\s+d[aoe]\s+(?!infra))",
      "Regimento Interno da Secretaria Municipal de Infraestrutura Urbana – SEINFRA (2021)", "regimento"),
@@ -145,9 +149,13 @@ CATALOGO = [
      "biblioteca/dnit_ipr_736_album_dispositivos_drenagem.txt"),
 ]
 
+_ROM = r"(?-i:[IVXLC]{1,6})\b(?!\s*[\d/])"          # inciso em maiúsculas ("civil" não é inciso; "LC 349" não é "LC")
 ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,3})(?:\s*[º°o](?!\w))?(?:\s*-\s*([A-Z])\b)?"
-                 r"((?:\s*,\s*(?:inc(?:iso)?\.?\s*)?[IVXLC]{1,6}\b|\s*,?\s*§\s*\d+[º°]?|\s*,?\s*par[áa]grafo\s+[úu]nico"
-                 r"|\s*,?\s*al[íi]nea\s+[a-z]\b|\s*,\s*[a-z]\))*)", re.I)
+                 rf"((?:\s*,\s*(?:inc(?:iso)?s?\.?\s*)?{_ROM}(?:\s*(?:,|e|ou|a)\s*{_ROM})*"
+                 rf"|\s*,?\s*inc(?:iso)?s?\.?\s+{_ROM}(?:\s*(?:,|e|ou|a)\s*{_ROM})*"
+                 r"|\s*,?\s*§\s*\d+[º°]?|\s*,?\s*par[áa]grafo\s+[úu]nico"
+                 r"|\s*,?\s*al[íi]neas?\s+[a-z]\b(?:\s*(?:,|e|ou)\s*[b-df-np-z]\b)*|\s*,\s*[a-z]\))*)"
+                 r"((?:\s*(?:,|e)\s*\d{1,3}(?:\s*[º°o](?!\w))?(?![\d/]))*)", re.I)   # grupo 4: "arts. 15 e 16"
 ITEM = re.compile(r"\bite(?:m|ns)\s+(\d+(?:\.\d+){0,3})(?:,?\s+(?:inciso\s+)?([IVXLC]{1,6})\b(?!\w))?", re.I)
 
 
@@ -194,6 +202,18 @@ def linhas_do_artigo(rel, numero, letra=""):
     return [l.strip() for l in texto.split("\n") if l.strip()]
 
 
+def _expande(d):
+    """"I a III" -> "I, II, III" (para o inciso do meio não se perder)."""
+    return re.sub(r"\b([IVXLC]{1,6})\s+a\s+([IVXLC]{1,6})\b",
+                  lambda m: ", ".join(_ROMANOS[k] for k in range(_romano(m.group(1)), _romano(m.group(2)) + 1))
+                  if 0 < _romano(m.group(1)) < _romano(m.group(2)) < 40 else m.group(0), d or "")
+
+
+_ROMANOS = {i: r for i, r in enumerate(
+    "- I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI XXII XXIII XXIV XXV XXVI XXVII XXVIII "
+    "XXIX XXX XXXI XXXII XXXIII XXXIV XXXV XXXVI XXXVII XXXVIII XXXIX".split())}
+
+
 def selecionar(linhas, detalhe=""):
     """Índices das linhas pedidas no detalhe ("V, alínea c", "§ 2º", "II e IV"). A alínea vale para o inciso
     citado antes dela (há uma alínea "c" em cada inciso). Sem detalhe: as primeiras linhas do artigo."""
@@ -202,7 +222,7 @@ def selecionar(linhas, detalhe=""):
     eh_inciso = lambda l: re.match(r"[IVXLC]{1,6}\s*[-–]", l)
     idx, inciso_atual = [0], None
     for tok in re.finditer(r"§\s*(\d+)|par[áa]grafo\s+[úu]nico|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b([IVXLC]{1,6})\b",
-                           detalhe or "", re.I):
+                           _expande(detalhe), re.I):
         par, al1, al2, inc = tok.group(1), tok.group(2), tok.group(3), tok.group(4)
         if inc:
             i = next((k for k, l in enumerate(linhas) if k and re.match(rf"{inc}\s*[-–]", l)), None)
@@ -258,17 +278,17 @@ def texto_do_item(rel, item, inc=""):
 
 
 def _mencoes(texto):
-    """Posição de cada menção a uma norma no texto: [(início, nome, arquivo)]."""
+    """Posição de cada menção a uma norma no texto: [(início, nome, arquivo, fim, palavra_solta)]."""
     mencoes = []
     for m in re.finditer(r"regimento\s+(?:interno\s+)?d[aoe]s?\s+(?:secretaria\s+municipal\s+d[aoe]s?\s+[a-zçãâêéíóõôú ]{4,60}|"
                          r"gabinete\s+do\s+prefeito)", texto, re.I):
         reg = _regimento_regional(m.group(0))
         if reg and "infraestrutura" not in m.group(0).lower():
-            mencoes.append((m.start(), reg[0], reg[1]))
+            mencoes.append((m.start(), reg[0], reg[1], m.end(), False))
     for padrao, nome, rel in CATALOGO:
         for m in re.finditer(padrao, texto, re.I):
             if not any(abs(m.start() - x[0]) < 3 for x in mencoes):
-                mencoes.append((m.start(), nome, rel))
+                mencoes.append((m.start(), nome, rel, m.end(), bool(SOLTAS.fullmatch(m.group()))))
     return sorted(mencoes)
 
 
@@ -283,22 +303,35 @@ def citacoes(texto, limite=10):
 
     def norma_de(m):
         antes = [x for x in mencoes if x[0] <= m.start()]
+        # palavra solta ("acessibilidade") só vale se o artigo vem colado: "..., art. 5" ou "de Goiânia, art. 5"
+        antes = [x for x in antes if not x[4] or re.fullmatch(r"[\s,;:()–-]*(?:de\s+\w+[\s,;:()–-]*)?",
+                                                              texto[x[3]: m.start()])]
         depois = [x for x in mencoes if x[0] >= m.end()]
         # "art. 23, VIII, do Regimento": o artigo vem antes e o texto o liga à norma seguinte
         if depois and re.match(r"^[\s,]*(?:d[oa]s?|da|do|na|no)\s", texto[m.end(): depois[0][0]] + " ") \
                 and depois[0][0] - m.end() < 25:
             return depois[0]
+        # "art. 15 do Código Civil": o artigo é de outra norma, não da última citada
+        if re.match(r"(?:[\s,]|(?-i:[IVXLC]{1,6})\b|§\s*\d+[º°]?|inc\w*\.?|al[íi]nea\s+[a-z]\b){0,40}?d[oa]s?\s+"
+                    r"(?!(?i:lei|decreto|portaria|resolu|instru|regimento|mesm|referid|supracit))"
+                    r"(?:[A-ZÁÉÍÓÚÂÊÔÃÕÇ]|(?i:c[óo]digo|constitui))", texto[m.end(): m.end() + 60]):
+            return None
         return antes[-1] if antes else None
 
     achados, vistos = [], set()
-    alvos = [(m.start(), "art", m) for m in ART.finditer(texto)] + [(m.start(), "item", m) for m in ITEM.finditer(texto)]
-    for pos, tipo, m in sorted(alvos, key=lambda x: x[0]):
+    alvos = [(m.start(), "art", m, (m.group(1), m.group(2) or "", (m.group(3) or "").strip(" ,")))
+             for m in ART.finditer(texto)]
+    for m in ART.finditer(texto):        # "arts. 15 e 16": cada número da lista é um artigo
+        if m.group(4) and m.group(0).lower().startswith("arts"):
+            alvos += [(m.start(), "art", m, (n, "", "")) for n in re.findall(r"\d+", m.group(4))]
+    alvos += [(m.start(), "item", m, None) for m in ITEM.finditer(texto)]
+    for pos, tipo, m, art in sorted(alvos, key=lambda x: x[0]):
         norma = norma_de(m)
         if not norma:
             continue
-        _, nome, rel = norma
+        nome, rel = norma[1], norma[2]
         if tipo == "art":
-            num, letra, det = m.group(1), m.group(2) or "", (m.group(3) or "").strip(" ,")
+            num, letra, det = art
             ref = f"art. {num}{'º' if int(num) < 10 else ''}{('-' + letra) if letra else ''}" + (f", {det}" if det else "")
             corpo = texto_do_artigo(rel, num, letra, det)
         else:
@@ -334,7 +367,7 @@ def _junta_detalhes(dets):
     for d in dets:
         atual = None
         for tok in re.finditer(r"§\s*(\d+)|(par[áa]grafo\s+[úu]nico)|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b([IVXLC]{1,6})\b",
-                               d or "", re.I):
+                               _expande(d), re.I):
             par, pu, al1, al2, inc = tok.groups()
             if inc:
                 atual = inc.upper()

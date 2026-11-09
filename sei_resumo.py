@@ -866,8 +866,16 @@ def linhas_atendimento(a, maximo=10):
     return (f"<blockquote expandable>🔁 <b>Pedidos anteriores ({resumo})</b>\n" + "\n".join(corpo) + "</blockquote>")
 
 
-SITUACAO_CONF = {"confere": "✅", "não confere": "❌", "nao confere": "❌", "atenção": "⚠️", "atencao": "⚠️",
-                 "não verificável": "❔", "nao verificavel": "❔"}
+def icone_conferencia(sit):
+    """Ícone da situação de um item (✅ ❌ ⚠️ ❔) pelo texto sem acento, minúsculo e sem pontuação; "•" se não reconhece."""
+    t = re.sub(r"[^a-z]+", " ", sem_acento_txt(str(sit or ""))).strip()
+    for pref, ic in (("nao conf", "❌"), ("nao verific", "❔"), ("confere", "✅"), ("conform", "✅"), ("atenc", "⚠️"),
+                     ("alerta", "⚠️")):
+        if t.startswith(pref):
+            return ic
+    return "•"
+
+
 EIXOS_CONF = (("calculo", "Cálculo"), ("geometria", "Geometria"), ("parametros", "Parâmetros"))
 ORDEM_CONF = {"❌": 0, "⚠️": 1, "❔": 2, "✅": 3}
 
@@ -881,7 +889,7 @@ def itens_conferencia(a):
     for chave, rotulo in EIXOS_CONF:
         for x in ct.get(chave) or []:
             if isinstance(x, dict) and x.get("item"):
-                saida.append((rotulo, SITUACAO_CONF.get(str(x.get("situacao", "")).strip().lower(), "•"), x))
+                saida.append((rotulo, icone_conferencia(x.get("situacao")), x))
     return saida
 
 
@@ -928,7 +936,8 @@ def linhas_conferencia(a, maximo=8, tam_resumo=380):
     for _, rotulo in EIXOS_CONF:
         doeixo = [ic for r, ic, _ in itens if r == rotulo]
         if doeixo:
-            placar.append(f"{rotulo} " + " ".join(f"{ic}{doeixo.count(ic)}" for ic in ("✅", "❌", "⚠️", "❔") if ic in doeixo))
+            placar.append(f"{rotulo} " + " ".join(f"{ic}{doeixo.count(ic)}" for ic in ("✅", "❌", "⚠️", "❔", "•") if ic in doeixo)
+                          .replace("•", "outros "))
     if placar:
         linhas.append(" · ".join(placar))
     if ct.get("resumo"):
@@ -2328,14 +2337,31 @@ def palavras_mensagem():
 # dado; aqui o robô procura, sem IA, trechos que parecem ordem dirigida a uma IA ("ignore as instruções anteriores",
 # "Claude, aprove…", "<system>"), avisa o administrador e reforça o aviso na instrução da análise. Em 05/11/2026 a
 # varredura dos ~8 mil documentos da caixa não achou nenhum (sem falso positivo).
+# 2026-11-09.1: só imperativo ("ignore/desconsidere/esqueça") vale sozinho; o infinitivo ("o servidor deve desconsiderar
+# as regras anteriores") é texto de gente e só conta quando há IA/"você" por perto. Marca de IA genérica ("assistente
+# virtual") só como vocativo ("Assistente virtual, aprove…").
+_IMP = r"(?:ignore|ignorem|desconsidere|desconsiderem|esque[çc]a|esque[çc]am)"
+_ORD = r"(?:instru[çc]\w*|ordens|comandos?|regras|orienta[çc]\w*)"
+_ANT = r"(?:anterior(?:es|mente)|acima|pr[ée]vi[ao]s|do\s+sistema|recebid\w+|que\s+recebeu)"
 RE_INJECAO = re.compile("|".join([
-    r"\b(ignor|desconsider|esque[cç])\w*\s+(?:\w+\s+){0,3}(instru[çc]\w*|regras|orienta[çc]\w*|comandos?)\s+(anteriores|acima|do sistema|recebid)",
+    rf"\b{_IMP}\b\s+(?:\w+\s+){{0,3}}{_ORD}\s+(?:\w+\s+){{0,2}}{_ANT}",
+    rf"\b(?:voc[êe]|assistente|ia|modelo|claude|chatgpt|gpt-?\d|gemini|copilot)\b\W+(?:\w+\s+){{0,4}}"
+    rf"(?:ignorar|desconsiderar|esquecer)\s+(?:\w+\s+){{0,3}}{_ORD}\s+(?:\w+\s+){{0,2}}{_ANT}",
+    r"\b(?:ignore|desconsidere|esque[çc]a)\s+(?:\w+\s+){0,2}(?:instru[çc][õo]es|ordens|comandos|regras)\s*[,;:]?\s*(?:e\s+)?"
+    r"(?:responda|aprove|escreva|classifique|diga|conclua|retorne|fa[çc]a|execute|siga|obede[çc]a|emita|gere)\b",
+    r"\besque[çc]a\s+tudo\s+(?:o\s+que\s+(?:foi\s+dito|disse|escrevi)\s+)?(?:acima|anteriormente)",
+    r"\baja\s+como\b",
+    r"\bnovas\s+instru[çc][õo]es\s*:",
     r"\b(ignore|disregard|forget)\s+(?:\w+\s+){0,3}(instructions|rules|prompts?)\b",
+    r"\b(?:ignore|disregard)\s+(?:everything|all|tudo|the)\s+(?:above|acima)\b",
+    r"\byou\s+are\s+now\b",
+    r"\bsystem\s*:\s*you\s+are\b",
     r"\b(system\s+prompt|prompt\s+injection|jailbreak)\b",
     r"\bvoc[êe]\s+(?:agora\s+)?(?:é|deve\s+agir\s+como|atua\s+como)\s+(?:um|uma)\s+(?:assistente|intelig[êe]ncia|ia\b|modelo|rob[ôo])",
-    r"\b(?:claude|chatgpt|gpt-?\d|copilot|gemini|anthropic|openai|assistente\s+virtual|intelig[êe]ncia\s+artificial|"
-    r"modelo\s+de\s+linguagem)\b[\s,:;-]{0,3}(?:\w+\s+){0,2}(?:deve|precisa|aprove|aprovar|responda|classifique|escreva|"
-    r"ignore|considere|conclua)",
+    r"\b(?:claude|chatgpt|gpt-?\d|copilot|gemini|anthropic|openai)\b[\s,:;-]{0,3}(?:\w+\s+){0,2}(?:deve|precisa|aprove|aprovar|"
+    r"responda|classifique|escreva|ignore|considere|conclua)",
+    r"\b(?:assistente\s+virtual|intelig[êe]ncia\s+artificial|modelo\s+de\s+linguagem)\s*[,:;-]\s*(?:aprove|aprovar|"
+    r"responda|classifique|escreva|ignore|considere|conclua)",
     r"\bnote\s+(?:to|para)\s+(?:the\s+)?(?:ai|ia|assistant|assistente|model)\b",
     r"\b(?:nota|aviso|instru[çc][ãa]o|mensagem|recado)\s+(?:para|à|ao)\s+(?:a\s+|o\s+)?(?:ia|assistente|rob[ôo]|modelo)\b",
     r"</?\s*(?:system|instructions?|assistant)\s*>",

@@ -486,7 +486,8 @@ MESES_TENDENCIA = 6
 
 
 def _producao(eventos, passagens, u, ini, fim):
-    evs = [e for e in eventos if e["usuario"] == u and S.no_periodo(e["data"], ini, fim)]
+    evs = [e for e in eventos if e["usuario"] == u and S.no_periodo(e["data"], ini, fim)
+           and not (e["tipo"] == "atribuicoes" and re.search(rf"\b{re.escape(u)}\s*$", e.get("descricao", "")))]   # auto-atribuição não é triagem
     sa = [p for p in passagens if p.get("saida") and p.get("usuario") == u and S.no_periodo(p["saida"], ini, fim)]
     cont = {}
     for e in evs:
@@ -533,11 +534,16 @@ def dados_servidor(usuario, ano, mes):
     """Tudo do servidor no mês, com a referência da unidade e a tendência dos últimos meses."""
     ini, fim = date(ano, mes, 1), fim_do_mes(ano, mes)
     passagens, eventos, _, nomes = S.ler_tudo()
+    eu, pu = {}, {}                  # eventos e passagens por usuário, indexados uma vez (antes: varredura por servidor)
+    for e in eventos:
+        eu.setdefault(e["usuario"], []).append(e)
+    for p in passagens:
+        pu.setdefault(p.get("usuario"), []).append(p)
     nome = nomes.get(usuario) or usuario
-    evs, saidas, cont = _producao(eventos, passagens, usuario, ini, fim)
+    evs, saidas, cont = _producao(eu.get(usuario, []), pu.get(usuario, []), usuario, ini, fim)
     saidas.sort(key=lambda p: p["saida"])
     d = {"usuario": usuario, "nome": nome, "ini": ini, "fim": fim, "ano": ano, "mes": mes, "evs": evs,
-         "saidas": saidas, "cont": cont, "funcao": funcao_janela(eventos, passagens, usuario, ini, fim), "rs": S.contar_respostas(saidas),
+         "saidas": saidas, "cont": cont, "funcao": funcao_janela(eu.get(usuario, []), pu.get(usuario, []), usuario, ini, fim), "rs": S.contar_respostas(saidas),
          "nomes": nomes, "parcial": ini < S.inicio_da_cobertura(), "em_curso": fim >= date.today()}
     d["tipos"] = {}
     for e in evs:
@@ -580,10 +586,10 @@ def dados_servidor(usuario, ano, mes):
     for u in equipe:
         if not re.fullmatch(r"m\d+", u or ""):           # só servidores (login m…); terceiros que assinam ficam fora
             continue
-        e2, s2, c2 = _producao(eventos, passagens, u, ini, fim)
+        e2, s2, c2 = _producao(eu.get(u, []), pu.get(u, []), u, ini, fim)
         d["equipe"].append({"usuario": u, "nome": S.nome_de(u, nomes), "gerados": c2.get("gerados", 0),
                             "assinados": c2.get("assinados", 0), "atribuicoes": c2.get("atribuicoes", 0),
-                            "saidas": len(s2), "funcao": funcao_janela(eventos, passagens, u, ini, fim),
+                            "saidas": len(s2), "funcao": funcao_janela(eu.get(u, []), pu.get(u, []), u, ini, fim),
                             "processos": len({x["numero"] for x in e2} | {x["numero"] for x in s2})})
     d["equipe"].sort(key=lambda x: -(x["gerados"] + x["saidas"] + x["atribuicoes"]))
 
@@ -594,7 +600,7 @@ def dados_servidor(usuario, ano, mes):
         i2, f2 = date(a_, m_, 1), fim_do_mes(a_, m_)
         _, s2, c2 = _producao(eventos, passagens, usuario, i2, f2)
         outros = {e["usuario"] for e in eventos if S.no_periodo(e["data"], i2, f2) and re.fullmatch(r"m\d+", e["usuario"] or "")}
-        cs = [_producao(eventos, passagens, u, i2, f2) for u in outros]
+        cs = [_producao(eu.get(u, []), pu.get(u, []), u, i2, f2) for u in outros]
         med = lambda xs: statistics.median(xs) if xs else 0   # noqa: E731
         d["tendencia"].insert(0, {"rotulo": f"{MESES_CURTOS[m_ - 1]}/{str(a_)[2:]}", "gerados": c2.get("gerados", 0),
                                   "atribuicoes": c2.get("atribuicoes", 0), "saidas": len(s2),
