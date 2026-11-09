@@ -57,7 +57,8 @@ def _col_com_numero(ws, c, linhas, largura=3):
 
 
 ROT_GAP = {"trecho": ("trecho",), "logradouro": ("logradouro",), "material": ("material",),
-           "comp": ("comp",), "prof": ("profundid",), "secao": ("secao",), "classe": ("classificacao",)}
+           "comp": ("comp",), "prof": ("profundid",), "secao": ("secao",), "classe": ("classificacao",),
+           "bl": ("b.l",), "vol_esc": ("volume de escavacao",), "vol_reat": ("volume de reaterro",)}
 
 
 def _secao(v):
@@ -107,6 +108,8 @@ def ler_notas_gap(xlsx):
              and numero(ws.cell(r, cols["comp"]).value)]
     c_comp = _col_com_numero(ws, cols["comp"], dados)
     c_prof = cols.get("prof")
+    c_escor = next((c.column for row in ws.iter_rows(max_row=30) for c in row
+                    if norm_rotulo(c.value) == "escoramento"), None)   # m² de escoramento (só acima de 2 m)
     rede, out = "", []
     log = cols.get("logradouro", 6)
     for r in range(linha + 1, ws.max_row + 1):
@@ -125,6 +128,9 @@ def ler_notas_gap(xlsx):
                     "tipo": tipo, "classe": str(cel(cols.get("classe")) or "").strip(),
                     "material": str(cel(cols.get("material")) or "").strip(),
                     "prof_mont": numero(cel(c_prof)), "prof_jus": numero(cel(c_prof + 1 if c_prof else None)),
+                    "bl": numero(cel(cols.get("bl"))), "vol_esc": numero(cel(cols.get("vol_esc"))),
+                    "vol_reat": numero(cel(cols.get("vol_reat"))),
+                    "escoramento": (numero(cel(c_escor)) or 0) if c_escor else None,
                     "origem": f"{xlsx.name}, aba {ws.title}, linha {r}"})
     return out
 
@@ -325,6 +331,54 @@ def medir_pdf(pdf):
     return {"rotulos": rot, "origem": f"PDF {pdf.name}"}
 
 
+RE_TRECHO_PDF = re.compile(r"^\s*PV\s*([\w.]+)\s*-?\s*(PV\s*[\w.]+|EXIS\.|E\.L\.)\s+(.+?)\s+(\d+,\d{3})\s+(\d+,\d{3})\s+"
+                           r"([A-Z]{2,}(?:\s+[A-Z]{2,})?)\s+(\d.*)$")
+
+
+def _linha_quadro_pdf(linha):
+    """Linha do quadro de trechos impresso no PDF (planilha de cálculo da GAP): PV a - PV b, logradouro, cotas,
+    material, comp., cotas corrigidas, profundidades, tp, tc, i, área, contrib., vazão, seção, decliv., h/D, veloc.,
+    B.L, classe, volumes de escavação e reaterro, degrau. Devolve o trecho ou None."""
+    m = RE_TRECHO_PDF.match(linha)
+    if not m:
+        return None
+    t = re.sub(r"\b(\d)\s*x\s+", r"\1x", m[7]).split()
+    if len(t) < 16 or numero(t[0]) is None:
+        return None
+    secao, tipo = _secao(t[11])
+    resto = t[15:]
+    classe = next((x for x in resto if re.match(r"P[AS]\d", x)), "")
+    bl = numero(resto[0]) if resto and re.fullmatch(r"\d+", resto[0]) else None
+    vols = [numero(x) for x in resto[1 if bl is not None else 0:] if re.fullmatch(r"\d+,\d+", x)]
+    return {"de": f"PV {m[1]}", "para": re.sub(r"\s+", " ", m[2]), "logradouro": m[3].strip(), "comp": numero(t[0]),
+            "secao": secao, "tipo": tipo, "classe": classe, "material": m[6].split()[0],
+            "prof_mont": numero(t[3]), "prof_jus": numero(t[4]), "bl": bl,
+            "vol_esc": vols[0] if len(vols) == 3 else None, "vol_reat": vols[1] if len(vols) == 3 else None,
+            "escoramento": None}
+
+
+def ler_quadros_pdf(pdf):
+    """Quadros de trechos da GAP impressos num PDF (memorial/projeto básico): [[trecho, ...] por página]."""
+    import subprocess
+    pdf = Path(pdf)
+    try:
+        txt = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True,
+                             timeout=300).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    quadros = []
+    for i, pg in enumerate(txt.split("\f"), 1):
+        q = []
+        for linha in pg.splitlines():
+            t = _linha_quadro_pdf(linha)
+            if t:
+                t["origem"] = f"PDF {pdf.name} (pág. {i}), quadro de trechos {t['de']}–{t['para']}"
+                q.append(t)
+        if len(q) >= 2:
+            quadros.append(q)
+    return quadros
+
+
 def medir_dwg(arq, camadas=None):
     arq = Path(arq)
     try:
@@ -360,8 +414,7 @@ def _div(item, robo, proj, onde, tipo):
 
 
 def _nome(t):
-    return f"Trecho {t['de']}–{t['para']} (Ø{t['secao']:.2f})".replace(".", ",") if t.get("secao") else \
-        f"Trecho {t['de']}–{t['para']}"
+    return f"Trecho {t['de']}–{t['para']}" + (f" (Ø{t['secao']:.2f})".replace(".", ",") if t.get("secao") else "")
 
 
 def cruzar_gap(notas, dwg, resumo):
@@ -370,13 +423,16 @@ def cruzar_gap(notas, dwg, resumo):
     livres = list(range(len(notas)))
     so_diam = [c for c in casados if c.get("comp_rotulo") is None]
     casados = [c for c in casados if c.get("comp_rotulo") is not None]
-    if so_diam:                                         # desenho só com "Ø600mm": confere quantos trechos por seção
-        for s in sorted({c["secao"] for c in so_diam} | {t.get("secao") for t in notas if t.get("secao")}):
-            n_d = sum(1 for c in so_diam if c["secao"] == s)
+    for dren in (True, False):                          # desenho só com "Ø600mm": confere quantos trechos por seção
+        rot = [c for c in so_diam if c.get("drenagem", True) == dren]
+        for s in sorted({c["secao"] for c in rot} | ({t.get("secao") for t in notas if t.get("secao")} if rot else set())):
+            n_d = sum(1 for c in rot if c["secao"] == s)
             n_q = sum(1 for t in notas if t.get("secao") == s)
-            if diverge(n_d, n_q, contagem=True):
-                out.append(_div(f"Nº de trechos Ø{s:.2f}".replace(".", ","), n_d, n_q,
-                                f"{so_diam[0]['origem']}; {notas[0]['origem'] if notas else 'quadro'}", "contagem — conferir"))
+            if diverge(n_d, n_q, contagem=True) and abs(n_d - n_q) > TOLERANCIA[0] * max(n_d, n_q):
+                x = _div(f"Nº de trechos Ø{s:.2f}".replace(".", ","), n_d, n_q,
+                         f"{rot[0]['origem']}; {notas[0]['origem'] if notas else 'quadro'}", "contagem — conferir")
+                x["informativo"] = not dren               # rótulos de DWG de pavimentação/estrutural: só informa
+                out.append(x)
     for c in casados:
         rot = c["comp_rotulo"]
         mesma = [i for i in livres if notas[i].get("secao") == c["secao"] and notas[i]["comp"]
@@ -416,6 +472,9 @@ def cruzar_gap(notas, dwg, resumo):
                 out.append(_div(f"Quadro-resumo Ø{s:.2f} não bate com a planilha de cálculo".replace(".", ","),
                                 round(somas.get(s, 0), 2), round(tot, 2),
                                 f"aba Resumos (logradouros: {logs})", "resumo"))
+    if not notas:                                       # nada a cruzar: rótulos de desenhos sem quadro só informam
+        for x in out:
+            x["informativo"] = True
     return out
 
 
@@ -441,7 +500,7 @@ def _para_xlsx(arq):
         yield Path(sei_orcamento.para_xlsx(arq, Path(tmp)))
 
 
-RE_REV = re.compile(r"(?<![a-z])rev(?:isao)?\.?\s*0*(\d+)|(?<![a-z0-9])r\.?0*(\d+)(?![\d])")
+RE_REV = re.compile(r"(?<![a-z])rev(?:isao)?\.?\s*\(?0*(\d+)|(?<![a-z0-9])r\.?0*(\d+)(?![\d])")
 
 
 def revisao_do_desenho(nome):
@@ -464,8 +523,84 @@ def so_ultima_revisao(arquivos):
     return [a for a in map(Path, arquivos) if a in ficam], fora
 
 
+def _drenagem(nome, gap=None):
+    """Arquivo do projeto de drenagem (GAP)? Pelo nome; sem pista no nome, pelas camadas de rede do desenho
+    (modelos/gercon/camadas_cad.json)."""
+    n = norm_rotulo(nome)
+    if re.search(r"gap|drenag|pluvi", n):
+        return True
+    if re.search(r"pav|estrut|geometr|terrap|sinaliz|ilumin", n):
+        return False
+    return bool((gap or {}).get("redes_medidas"))
+
+
+def _pv(x):
+    return re.sub(r"\.0\b", "", norm_rotulo(x).replace(" ", ""))
+
+
+def _rev(nome):
+    r = revisao_do_desenho(nome)
+    return int(r) if r else None
+
+
+def _div_revisao(velho, novo, rotulo, onde):
+    """Diferença por trecho entre o quadro usado antes (revisão anterior) e o da revisão maior."""
+    pre = f"revisão: {rotulo}"
+    ant = {(_pv(t["de"]), _pv(t["para"])): t for t in velho}
+    nov = {(_pv(t["de"]), _pv(t["para"])): t for t in novo}
+    tot = lambda ts: round(sum(t.get("comp") or 0 for t in ts), 2)
+    out = [_div(f"{pre} — total da rede ({len(velho)} → {len(novo)} trechos; vale o da revisão maior)", tot(novo),
+                tot(velho), onde, "revisão")]
+    for s in sorted({t.get("secao") for t in velho + novo if t.get("secao")}):
+        a, b = tot(t for t in velho if t.get("secao") == s), tot(t for t in novo if t.get("secao") == s)
+        if a != b:
+            out.append(_div(f"{pre} — total Ø{s:.2f}".replace(".", ","), b, a, onde, "revisão"))
+    for k, t in ant.items():
+        if k not in nov:
+            out.append(_div(f"{pre} — {_nome(t)}: só na revisão anterior (saiu)", None, t["comp"], t["origem"], "revisão"))
+    for k, t in nov.items():
+        if k not in ant:
+            out.append(_div(f"{pre} — {_nome(t)}: só na revisão maior (entrou)", t["comp"], None, t["origem"], "revisão"))
+        elif (t["comp"], t.get("secao")) != (ant[k]["comp"], ant[k].get("secao")):
+            out.append(_div(f"{pre} — {_nome(t)}: mudou", t["comp"], ant[k]["comp"], t["origem"], "revisão"))
+    bl_a, bl_n = sum(t.get("bl") or 0 for t in velho), sum(t.get("bl") or 0 for t in novo)
+    if bl_a != bl_n:
+        out.append(_div(f"{pre} — bocas de lobo (coluna B.L)", bl_n, bl_a, onde, "revisão"))
+    return out
+
+
+def _revisao_dos_quadros(grupos, quadros_pdf, revs):
+    """Quadro de revisão anterior à maior revisão do projeto de GAP no processo: troca pelo quadro da revisão maior
+    impresso no PDF (quando legível) e lança a diferença por trecho; sem quadro legível, avisa."""
+    rev_max = max((r for _, r in revs if r is not None), default=None)
+    div = []
+    for g in grupos.values():
+        if not g.get("quadro") or rev_max is None:
+            continue
+        nome, rq = g["quadro"]
+        if rq is None or rq >= rev_max:
+            continue
+        pares = {(_pv(t["de"]), _pv(t["para"])) for t in g["notas"]}
+        cand = [(len(pares & {(_pv(t["de"]), _pv(t["para"])) for t in q}), arq, rv, q)
+                for arq, rv, q in quadros_pdf if rv is not None and rv > rq]
+        cand = [c for c in cand if c[0] * 2 >= min(len(c[3]), len(pares))]
+        maiores = ", ".join(n for n, r in revs if r == rev_max)
+        if not cand:
+            div.append(_div(f"revisão: quadro rev {rq:02d} × projeto REV{rev_max:02d} — o quadro da revisão maior não "
+                            f"foi lido; usado o quadro rev {rq:02d} (conferir trecho a trecho)", None, None,
+                            f"{nome}; {maiores}", "revisão"))
+            continue
+        _, arq, rv, q = max(cand, key=lambda c: (c[2], c[0]))
+        rede = g["notas"][0].get("rede", "") if g["notas"] else ""
+        novos = [dict(t, rede=rede) for t in q]
+        div += _div_revisao(g["notas"], novos, f"quadro rev {rq:02d} × projeto REV{rv:02d}", f"{nome}; {arq}")
+        g["notas"] = novos
+    return div
+
+
 def levantamento(arquivos):
     grupos, pav, pav_areas, arqs, erros, perfis = {}, [], [], [], [], []
+    quadros_pdf, revs = [], []
     arquivos, descartados = so_ultima_revisao(arquivos)
     for a in arquivos:
         ext = a.suffix.lower()
@@ -476,7 +611,8 @@ def levantamento(arquivos):
             if "erro" in m:
                 erros.append(m["erro"])
             else:
-                g["casados"] += m["gap"].get("casados") or []
+                dren = _drenagem(a.name, m["gap"])
+                g["casados"] += [dict(c, drenagem=dren) for c in m["gap"].get("casados") or []]
                 g["medido"] = g["medido"] or bool(m["gap"].get("casados"))
                 pav_areas += m["pav"].get("areas") or []
                 perfis.append(("pav" not in norm_rotulo(a.name), not m["pav"].get("eixos"), m["pav"]))
@@ -484,7 +620,9 @@ def levantamento(arquivos):
         elif ext == ".pdf":
             m = medir_pdf(a)
             g["casados"] += [{"comp_rotulo": r["comp"], "comp_medido": None, "secao": r["secao"], "tipo": r["tipo"],
-                              "texto": r["texto"], "origem": r["origem"]} for r in m["rotulos"]]
+                              "texto": r["texto"], "origem": r["origem"], "drenagem": _drenagem(a.name)}
+                             for r in m["rotulos"]]
+            quadros_pdf += [(a.name, _rev(a.name), q) for q in ler_quadros_pdf(a)]
             g["medido"] = g["medido"] or bool(m["rotulos"])
             tipo = "PDF"
         elif ext in (".xls", ".xlsx", ".xlsm"):
@@ -495,6 +633,7 @@ def levantamento(arquivos):
                         t["origem"] = t["origem"].replace(x.name, a.name)
                     g["notas"] += notas
                     g["resumo"] = ler_resumo_gap(x)
+                    g["quadro"] = (a.name, _rev(a.name))
                     tipo = "quadro GAP"
                 else:
                     p = ler_nota_pav(x)
@@ -502,10 +641,13 @@ def levantamento(arquivos):
                     tipo = "nota PAV" if p else None
         if tipo:
             arqs.append({"nome": a.name, "sha256": _sha(a), "tipo": tipo})
+            if tipo != "nota PAV" and _drenagem(a.name):
+                revs.append((a.name, _rev(a.name)))
     perfis.sort(key=lambda x: x[:2])                    # eixos do DWG de pavimentação antes dos perfis da drenagem
     eixos = perfis[0][2].get("eixos") or [] if perfis else []
     trafego = next((x[2]["trafego"] for x in perfis if x[2].get("trafego")), None)
-    trechos, div, sem = [], [], []
+    trechos, sem = [], []
+    div = _revisao_dos_quadros(grupos, quadros_pdf, revs)
     for k, g in sorted(grupos.items()):
         trechos += g["notas"]
         div += cruzar_gap(g["notas"], {"casados": g["casados"]} if g["casados"] else None, g["resumo"] or None)
