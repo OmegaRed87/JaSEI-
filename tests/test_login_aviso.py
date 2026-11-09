@@ -37,7 +37,7 @@ class LoginTests(unittest.TestCase):
         self.assertEqual(len(self.avisos), 1)
         self.assertTrue(all(t == "login" for t, _ in self.eventos))
         self.assertTrue(self.tentar({"ok": True, "mensagem": "Entrei no SEI"}))
-        self.assertIn("Voltei", self.avisos[-1])
+        self.assertIn("Entrei de novo", self.avisos[-1])
 
     def test_credencial_recusada_para_de_tentar(self):
         self.tentar({"ok": False, "mensagem": "o SEI recusou o login: Usuário ou senha inválida"})

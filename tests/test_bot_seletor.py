@@ -75,9 +75,17 @@ class SeletorTests(unittest.TestCase):
 
     def test_teclado_fixo_tem_trocar_caixa_so_para_multiunidade(self):
         rotulos = lambda chat: [x["text"] for l in sei_bot.teclado_fixo(chat)["keyboard"] for x in l]
-        self.assertIn("🔁 Trocar caixa", rotulos(222))
-        self.assertNotIn("🔁 Trocar caixa", rotulos(111))
-        self.assertEqual(sei_bot.botao_do_rotulo("🔁 Trocar caixa"), "sx:?")
+        self.assertIn("📍 Trocar caixa", rotulos(222))
+        self.assertNotIn("📍 Trocar caixa", rotulos(111))
+        self.assertEqual(sei_bot.botao_do_rotulo("📍 Trocar caixa"), "sx:?")
+        self.assertEqual(sei_bot.ROTULOS_FIXOS["🔁 trocar caixa"], "sx:?")   # teclado antigo
+
+    def test_rotulo_antigo_do_teclado_vira_o_botao(self):
+        with patch.object(sei_bot, "tratar_botao") as tb, patch.object(sei_bot, "tratar") as tr:
+            self.em(111, sei_bot.texto_livre, "⚙️ Varrer e analisar")
+            self.assertEqual(tb.call_args[0][0]["data"], "aj:acoes")
+            self.em(111, sei_bot.texto_livre, "📈 Status")
+            self.assertEqual(tr.call_args[0][0]["text"], "/status")
 
     def test_usuario_so_gerest_menu_inalterado(self):
         self.em(111, sei_bot.mostrar_menu, "inicio")
