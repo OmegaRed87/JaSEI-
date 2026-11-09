@@ -52,7 +52,7 @@ class BotTravasTests(unittest.TestCase):
                 sei_bot.rodar_em_segundo_plano("outra", ["true"], lambda *a: None)
             self.assertIn("varredura da caixa", nome)
             self.assertEqual(sei_bot.tarefa.nome, nome)
-            self.assertTrue(avisos and "Já há uma tarefa" in avisos[0])
+            self.assertTrue(avisos and "Estou fazendo outra tarefa" in avisos[0])
         finally:
             sei_bot.tarefa.nome = ""
             sei_bot.tarefa.chrome = False
