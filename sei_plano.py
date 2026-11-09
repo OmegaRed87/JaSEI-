@@ -428,6 +428,11 @@ async def abrir_login():
 
 def main():
     args = sys.argv[1:]
+    if "--texto" not in args:                   # offline; o resto usa o Chrome: mesma trava do sei_caixa.py
+        import sei_caixa
+        if not sei_caixa.travar():
+            print(json.dumps({"ok": False, "ocupado": True, "motivo": "Chrome em uso por outra execução"}, ensure_ascii=False))
+            return 6
     if "--abrir-login" in args:
         codigo, r = asyncio.run(abrir_login())
         print(json.dumps(r, ensure_ascii=False))
