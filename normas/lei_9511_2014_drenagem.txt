@@ -273,7 +273,7 @@ anos e a Equação 2, onde o tempo de retorno é superior a 8 (oito) anos e infe
 anos:
 Equação 1:
 P/ 1 ≤ T ≤ 8 anos
-[Nota do robô, 2026-11-09: no texto legal a equação é imagem. A fórmula que a lei adota é a das Diretrizes Básicas de Microdrenagem (2010), item 4.9.2.2: i = B1 · (T^α + β / T^γ)^δ / (t + c)^b, com B1 = 56,7928; α = 0,1471; β = 0,22; γ = 0,09; δ = 0,6274; c = 24,8; b = 0,974711 (i em mm/min, t em min, T em anos). Cite como Diretrizes 4.9.2.2 adotadas pelo art. 15, IV, da Lei 9.511/2014; não transcreva como texto literal da lei.]
+[Nota do robô (não é texto da lei), 2026-11-09, corrigida em 2026-11-09: no texto legal a equação é imagem. A fórmula que a lei adota é a das Diretrizes Básicas de Microdrenagem (2010), item 4.9.2.2: i = B1 · (T^(α + β / T^γ))^δ / (t + c)^b (o expoente de T é α + β/T^γ; nesta forma a Equação 1 dá o mesmo valor da Equação 2 em T = 8 anos), com B1 = 56,7928; α = 0,1471; β = 0,22; γ = 0,09; δ = 0,6274; c = 24,8; b = 0,974711 (i em mm/min, t em min, T em anos). Cite como Diretrizes 4.9.2.2 adotadas pelo art. 15, IV, da Lei 9.511/2014; não transcreva como texto literal da lei.]
 
 Equação 2:
 P/ 8 < T ≤ 100 anos
