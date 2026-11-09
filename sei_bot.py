@@ -142,8 +142,9 @@ ENTRAR_SOZINHO = True           # sessão caiu e há credencial guardada (sei_cr
 ANALISE_ATIVA = True            # False = desliga /analisar e a análise automática
 ANALISAR_APOS_VARRER = True     # /varrer <um processo> sem análise (ou com andamento novo) já analisa
 ANALISAR_APOS_VARREDURA = True  # /varrer (caixa inteira): ao terminar, já analisa novidades e pendentes
-CONFERENCIA_LEVE_HORARIOS = ["12:00", "20:00"]   # 2026-11-05.3 (dias úteis; a completa da madrugada abre todos) dias úteis: lê só a lista da caixa e coleta o que mudou (conferencia_leve);
-                                        # 2026-10-31.1: é a mesma regra da varredura rápida (só o que se mexeu na ordem)
+CONFERENCIA_LEVE_HORARIOS = ["09:00", "11:00", "13:00", "15:00", "17:00", "19:00"]   # 2026-11-09.5: de 2 em 2 horas, dias úteis: lê só a
+                                        # lista da caixa (GEREST e depois as outras unidades) e coleta o que mudou (conferencia_leve);
+                                        # é a única varredura rápida agendada (a completa da madrugada abre todos)
                                         # [] desliga. Ex.: ["10:00", "12:30", "16:00"]
 CONFERENCIA_LEVE_TOLERANCIA_MIN = 60    # robô ocupado no horário: tenta de novo até N min depois
 # Rotina noturna: varredura completa + análise + revisão das saídas (só aparece para o administrador)
@@ -1506,17 +1507,61 @@ def unidades_coletadas():
     return [s for s in sei_unidades.perfis() if destinatarios_da_unidade(s)]
 
 
-def coletar_unidade(sigla):
-    """Conferência leve da caixa de outra unidade (bloqueia). 7 = o login do SEI não tem acesso a ela."""
-    leve = sei_unidades.estado("_varredura.json", sigla).exists() and not completa_nesta_noite()
+def coletar_unidade(sigla, leve=None):
+    """Conferência leve da caixa de outra unidade (bloqueia). 7 = o login do SEI não tem acesso a ela.
+    Devolve (código, dict da linha "LEVE:" do sei_caixa ou None). leve=True força a leve (2026-11-09.5: varredura
+    de 2 em 2 horas); None decide como a rotina: leve quando já houve varredura e não é noite de completa."""
+    if leve is None:
+        leve = sei_unidades.estado("_varredura.json", sigla).exists() and not completa_nesta_noite()
     try:
         r = subprocess.run([PY, "sei_caixa.py", "--unidade", sigla, *(["--leve"] if leve else [])], cwd=BASE,
                            env=env_unidade(sigla),
                            capture_output=True, text=True, timeout=3600)
-        return r.returncode
+        d = None
+        for linha in (r.stdout or "").splitlines():
+            if linha.startswith("LEVE: "):
+                try:
+                    d = json.loads(linha[6:])
+                except Exception:
+                    pass
+        return r.returncode, d
     except Exception as e:
         print(f"(coleta da {sigla}: {e})", flush=True)
-        return 1
+        return 1, None
+
+
+def leve_outras_caixas(painel=None, texto="", icone="✅"):
+    """2026-11-09.5: depois da leve da GEREST, a leve de cada outra caixa, uma por vez (ocupa a trava `tarefa`). Sem
+    acesso (código 7): pula em silêncio (a rotina da noite já avisa 1×/dia). Sem análise de dia. Acrescenta ao painel
+    da GEREST uma linha por unidade."""
+    outras = [s for s in unidades_coletadas() if s != sei_unidades.PADRAO]
+    if not outras or not tarefa.ocupar("conferência leve das outras caixas", chrome=True):
+        return
+    linhas = []
+    try:
+        for sigla in outras:
+            if KILL["ativo"]:
+                break
+            with sei_unidades.usar(sigla):
+                codigo, d = coletar_unidade(sigla, leve=True)
+            if codigo == 7:
+                continue
+            if codigo != 0:
+                evento("conferencia_leve", unidade=sigla, codigo=codigo)
+                continue
+            d = d or {}
+            n, s_, x = len(d.get("novos", [])), len(d.get("subiram", [])), len(d.get("sairam", []))
+            partes = ([f"{n} novo{'s' if n > 1 else ''}"] if n else []) + \
+                     ([f"{s_} {'subiram' if s_ > 1 else 'subiu'}"] if s_ else []) + \
+                     ([f"{x} {'saíram' if x > 1 else 'saiu'}"] if x else [])
+            evento("conferencia_leve", unidade=sigla, codigo=0, novos=n, subiram=s_, sairam=x)
+            if d:
+                linhas.append(f"🏢 {sigla}: " + (", ".join(partes) if partes else "nada mudou"))
+    finally:
+        tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+        tarefa.chrome = False
+    if painel and linhas:
+        painel.concluir(texto + "\n" + "\n".join(linhas), icone)
 
 
 def analisar_novos_da_unidade(sigla):
@@ -1535,7 +1580,7 @@ def rotina_outras_unidades():
         if sigla == sei_unidades.PADRAO:
             continue
         with sei_unidades.usar(sigla):
-            codigo = coletar_unidade(sigla)
+            codigo, _ = coletar_unidade(sigla)
             evento("rotina", etapa="unidade", unidade=sigla, codigo=codigo)
             if codigo == 7:
                 arq = sei_unidades.estado("_sem_acesso.json")
@@ -4879,14 +4924,13 @@ def tratar(msg):
         else:
             enviar(f"🌙 Rotina noturna: <b>{'ligada' if ROTINA_ATIVA else 'desligada'}</b>, começa às {ROTINA_HORA} "
                    f"({dias_da_rotina()}) e vai até as {ROTINA_FIM}. Última: {ROTINA['ultima'] or 'nunca'}.\n"
-                   f"Faz: varredura rápida pela ordem da caixa (nas noites antes de segunda a sexta, completa "
-                   f"à meia-noite) → análise das novidades e pendentes → até "
+                   f"Faz: varredura completa à meia-noite (antes dela, análise do que a conferência leve guardou) → análise das novidades e pendentes → até "
                    f"{qtd_saidas_noite()} verificadas → análises profundas (mais urgentes primeiro).\n"
                    f"🧠 Plano: às {COTA_LIVRE_AS}, pelo menos {COTA_LIVRE_FRACAO:.0%} da janela livre; profundas no "
                    f"passo da semana (e o que sobrar na reta final). Detalhes: /cota\nPara rodar agora: /rotina agora"
-                   + (f"\n🕛 Conferência leve (= varredura rápida) nos dias úteis, às {', '.join(CONFERENCIA_LEVE_HORARIOS)}: "
-                      "lê só a lista do SEI e coleta os processos que chegaram, subiram na lista (movimento na GEREST) "
-                      "ou saíram; a análise fica para a rotina da noite." if CONFERENCIA_LEVE_HORARIOS else ""),
+                   + (f"\n🕛 Conferência leve (única varredura rápida agendada) nos dias úteis, às {', '.join(CONFERENCIA_LEVE_HORARIOS)}: "
+                      "lê só a lista do SEI, de cada caixa, e coleta os processos que chegaram, subiram na lista "
+                      "(movimento na unidade) ou saíram; a análise fica para a rotina da noite." if CONFERENCIA_LEVE_HORARIOS else ""),
                    html=True)
         return
     if comando == "/minutas":
@@ -8552,9 +8596,7 @@ def rotina_noturna():
                     "As análises profundas seguem o limite semanal previsto para o dia.")
     enviar(f"🌙 <b>Rotina noturna iniciada</b> · {agora_r:%d/%m} às {agora_r:%H:%M} (término previsto às {ROTINA_FIM})\n\n"
            "<b>Etapas</b>\n"
-           + ("1. Varredura completa da caixa à meia-noite (antes dela, análise do que a conferência leve guardou)\n"
-              if completa_nesta_noite(agora_r) else
-              "1. Varredura rápida da caixa no SEI (só os processos que se mexeram na ordem)\n") +
+           "1. Varredura completa da caixa à meia-noite (antes dela, análise do que a conferência leve guardou)\n"
            "2. Análise dos processos novos, alterados ou ainda sem análise\n"
            "3. Conferência dos processos que saíram da caixa\n"
            "4. Análises profundas\n"
@@ -8593,13 +8635,10 @@ def rotina_noturna():
         evento("rotina", etapa="completa_direto")
         varrer_na_rotina("/varrer completa sem limite")
         return
-    if completa_nesta_noite():               # 2026-10-31.1: noite de completa: sem a rápida das 20:00; analisa o que a
-        evento("rotina", etapa="sem_rapida")  # conferência leve guardou e, à meia-noite, a completa (aprofundar_ate_o_fim)
-        tarefa.nome, tarefa.inicio, tarefa.parar = "análise da caixa", time.time(), False
-        analisar_caixa_em_lotes()
-        return
-    varrer_na_rotina("/varrer sem limite")   # 2026-10-30.1: rápida (pela ordem da caixa), a mesma regra da conferência
-                                              # leve. Ao terminar, a varredura já chama a análise
+    # 2026-11-09.5: sem rápida noturna (a conferência leve de 2 em 2 h a substitui; COMPLETA_DIAS == ROTINA_DIAS): analisa
+    evento("rotina", etapa="sem_rapida")      # o que a conferência leve guardou e, à meia-noite, a completa (aprofundar_ate_o_fim)
+    tarefa.nome, tarefa.inicio, tarefa.parar = "análise da caixa", time.time(), False
+    analisar_caixa_em_lotes()
 
 
 def varrer_na_rotina(texto):
@@ -8889,15 +8928,18 @@ def conferencia_leve(hm="", tentativa=1):
             painel.concluir(texto_erro + " A varredura da noite confere tudo.", "⚠️")
             avisar_erro_admin(codigo, ultimas)
             return
-        if codigo != 0:
+        def fechar(texto, icone):                  # 2026-11-09.5: fecha o painel e segue para as outras caixas
+            painel.concluir(texto, icone)
+            em_thread(depois_da_tarefa, leve_outras_caixas, painel, texto, icone)
+        if codigo != 0:                            # Chrome ocupado ou erro: as outras caixas falhariam igual; ficam para a próxima
             painel.concluir(("Outra execução está usando o Chrome" if codigo == 6 else f"Terminou com problema "
                              f"(código {codigo})") + ": fica para a próxima conferência ou para a varredura da noite.",
                             "⏳" if codigo == 6 else "⚠️")
             evento("conferencia_leve", codigo=codigo)
             return
         if not (novos or subiram or sairam):
-            painel.concluir("Referência da ordem da caixa criada: a próxima conferência compara com ela."
-                            if not d.get("referencia") else "Nada mudou na caixa desde a última conferência.", "✅")
+            fechar("Referência da ordem da caixa criada: a próxima conferência compara com ela."
+                   if not d.get("referencia") else "Nada mudou na caixa desde a última conferência.", "✅")
             evento("conferencia_leve", codigo=0, novos=0, subiram=0, sairam=0)
             return
         # 2026-10-30.1: de dia, nada de análise automática: o que precisa vai para a rotina da noite
@@ -8914,7 +8956,7 @@ def conferencia_leve(hm="", tentativa=1):
                  ([f"📋 Ordem da caixa: comparados só os {sum(v.get('olhados', 0) for v in corte.values())} do topo; "
                    f"os {sum(v.get('iguais_ate_o_fim', 0) for v in corte.values())} de baixo estão na mesma ordem da "
                    "última conferência (sem movimento)"] if corte else [])
-        painel.concluir("\n".join(linhas), "✅")
+        fechar("\n".join(linhas), "✅")
         evento("conferencia_leve", codigo=0, novos=len(novos), subiram=len(subiram), sairam=len(sairam),
                para_a_noite=len(analisar))
         gerar_planilha_silenciosa()

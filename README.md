@@ -122,7 +122,7 @@ Os horários estão em `sei_bot.py` (constantes no começo do arquivo; horário 
 |---|---|---|
 | Seg a sex, 00:00 | Rotina noturna: varredura completa da caixa, análise das novidades e revisão das saídas, até 07:00. | `COMPLETA_DIAS`, `COMPLETA_HORA`, `ROTINA_DIAS`, `ROTINA_HORA`, `ROTINA_FIM` |
 | Seg a sex, 07:15, 13:00 e 18:00 | Verificação dos processos acompanhados; avisa só se houver andamento novo. | `ACOMP_HORAS`, `ACOMP_DIAS` |
-| Dias úteis, 12:00 e 20:00 | Conferência leve (varredura rápida): lê a ordem da caixa e coleta só o que mudou. Não analisa. | `CONFERENCIA_LEVE_HORARIOS` |
+| Dias úteis, 09:00, 11:00, 13:00, 15:00, 17:00 e 19:00 | Conferência leve (única varredura rápida agendada): lê a ordem de cada caixa e coleta só o que mudou; registra cada verificação em `caixa/<dia>/_movimentacoes.json`. Não analisa. | `CONFERENCIA_LEVE_HORARIOS` |
 | Dias úteis, 06:00 | Relatório diário (mensagem; PDF sob pedido). Na segunda, cobre a sexta. | `RELATORIO_DIARIO_HORA` |
 | Segunda, 05:00 | Relatório semanal da unidade (PDF). | `RELATORIO_DIA`, `RELATORIO_HORA` |
 | 1º dia útil do mês | Relatório mensal (mês anterior); a partir de 2 de janeiro, o anual. | `RELATORIO_MENSAL_ATIVO`, `RELATORIO_ANUAL_ATIVO` |
@@ -183,7 +183,7 @@ Os tipos, da chamada `evento("…")` em `sei_bot.py`:
 | `claude` | Chamada ao Claude Code (`claude -p`): comando, segundos, código de saída, se bateu no limite e os tokens. |
 | `claude_reservado` | Chamada ao Claude que não rodou: kill switch ativo ou limite de cota (`motivo`). |
 | `conexao` | Queda e volta da conexão com o SEI durante uma tarefa, e a decisão de retomar. |
-| `conferencia_leve` | Conferência leve da caixa: processos novos, que subiram ou saíram na ordem. |
+| `conferencia_leve` | Conferência leve de cada caixa (2 em 2 h): processos novos, que subiram ou saíram na ordem. |
 | `conta_claude` | Troca de conta do Claude Code detectada (conta antes e depois, plano). |
 | `cota` | Controle da cota do plano Claude: janelas, semana, login e logout, leitura do uso, virada e triagem prioritária. |
 | `dom` | Diário Oficial: download, leitura, pedidos do usuário, horário fixo e edições novas. |

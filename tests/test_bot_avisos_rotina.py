@@ -61,14 +61,14 @@ class AvisosRotinaTests(unittest.TestCase):
 
         def coleta(sigla):
             vistos.append((sigla, U.ativa()))
-            return 0
+            return 0, None
         with patch.object(sei_bot, "CHAT_ID", 0), patch.object(sei_bot, "coletar_unidade", side_effect=coleta), \
              patch.object(sei_bot, "analisar_novos_da_unidade"):
             sei_bot.rotina_outras_unidades()
         self.assertEqual(vistos, [("GERCON", "GERCON")])
 
     def test_unidade_sem_acesso_avisa_uma_vez(self):
-        with patch.object(sei_bot, "CHAT_ID", 0), patch.object(sei_bot, "coletar_unidade", return_value=7), \
+        with patch.object(sei_bot, "CHAT_ID", 0), patch.object(sei_bot, "coletar_unidade", return_value=(7, None)), \
              patch.object(sei_bot, "analisar_novos_da_unidade") as analisar:
             sei_bot.rotina_outras_unidades()
             sei_bot.rotina_outras_unidades()

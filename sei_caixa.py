@@ -21,7 +21,8 @@ Se a geração do PDF falhar, o script lê documento por documento.
 
 Saída em ~/sei_coleta/caixa/AAAA-MM-DD/:
   _indice.tsv                      uma linha por processo
-  _novidades.txt                   o que entrou, mudou ou saiu desde a última coleta
+  _novidades.txt                   o que entrou, mudou ou saiu desde a última coleta (a leve mescla no do dia)
+  _movimentacoes.json              cada vez que a lista da caixa foi lida: hora, modo, novos, subiram, sairam
   <processo>/resumo.txt            dados principais
   <processo>/andamentos.txt        histórico completo
   <processo>/documentos/NNN_*.txt  um arquivo por documento, na ordem da árvore
@@ -51,7 +52,7 @@ Uso:
   python sei_caixa.py --completa              abre todos os processos (sem o rodízio dos parados)
   python sei_caixa.py --leve                  conferência leve: lê só a lista da caixa e coleta os processos
                                               novos, os que subiram na lista e os que saíram desde a última
-                                              conferência (usado pelo sei_bot.py às 12:30)
+                                              conferência (usado pelo sei_bot.py, de 2 em 2 horas nos dias úteis)
   python sei_caixa.py --sem-limite            baixa anexos de qualquer tamanho (usado na madrugada)
   python sei_caixa.py --unidade GERCON --sem-trocar 23.18.000001744-2
                                               coleta para a pasta da unidade sem trocar a unidade no SEI
@@ -1899,7 +1900,19 @@ def gravar_processo(pasta_proc, reg):
     gravar_json_atomico(pasta_proc / "dados.json", reg, indent=2)
 
 
-def comparar_com_anterior(pasta_dia, regs, sairam=()):
+def registrar_movimentacao(pasta_dia, entrada):
+    """2026-11-09.5: uma linha por vez que a lista da caixa foi lida (leve, rápida ou completa), mesmo sem mudança:
+    fica registrado que a caixa foi verificada. Lista em caixa/<dia>/_movimentacoes.json (escrita atômica)."""
+    pasta_dia.mkdir(parents=True, exist_ok=True)
+    arq = pasta_dia / "_movimentacoes.json"
+    try:
+        lista = json.loads(arq.read_text(encoding="utf-8"))
+    except Exception:
+        lista = []
+    gravar_json_atomico(arq, lista + [entrada], indent=1)
+
+
+def comparar_com_anterior(pasta_dia, regs, sairam=(), total=None, mesclar=False):
     """Compara com a coleta anterior MAIS RECENTE DE CADA PROCESSO (em qualquer dia antes de
     hoje), e não só com a pasta do dia anterior: uma coleta interrompida não gera falsos "novos"."""
     anteriores = sorted((p for p in pasta_dia.parent.iterdir() if p.is_dir() and p.name < pasta_dia.name),
@@ -1946,15 +1959,38 @@ def comparar_com_anterior(pasta_dia, regs, sairam=()):
            ["", f"COM ANDAMENTO NOVO ({len(grupos['mudou'])}):"] + [linha(r) for r in grupos["mudou"]] +
            ["", f"SAÍRAM DA UNIDADE ({len(saida_txt)}):"] + saida_txt +
            ["", f"SEM ANDAMENTO DESDE A ÚLTIMA COLETA: {len(grupos['igual'])} processo(s)"])
-    (pasta_dia / "_novidades.txt").write_text("\n".join(txt) + "\n", encoding="utf-8")
     item = lambda r: {"numero": r["numero"], "tipo": r.get("tipo", ""), "especificacao": r.get("especificacao", ""),
                       "dias": r.get("dias_na_unidade", ""), "remetente": r.get("remetente_unidade", ""),
                       "novidade": r.get("novidade", "")}
-    (pasta_dia / "_novidades.json").write_text(json.dumps({
-        "dia": pasta_dia.name, "comparado_com": ref, "na_caixa": sum(len(v) for v in grupos.values()),
-        "novos": [item(r) for r in grupos["novo"]], "com_andamento": [item(r) for r in grupos["mudou"]],
-        "sem_mudanca": len(grupos["igual"]), "sairam": list(sairam)}, ensure_ascii=False, indent=1),
-        encoding="utf-8")
+    dados = {"dia": pasta_dia.name, "comparado_com": ref, "na_caixa": sum(len(v) for v in grupos.values()),
+             "novos": [item(r) for r in grupos["novo"]], "com_andamento": [item(r) for r in grupos["mudou"]],
+             "sem_mudanca": len(grupos["igual"]), "sairam": list(sairam)}
+    if mesclar:      # 2026-11-09.5: conferência leve não apaga o que a coleta anterior do dia registrou
+        try:
+            ant = json.loads((pasta_dia / "_novidades.json").read_text(encoding="utf-8"))
+        except Exception:
+            ant = {}
+        for chave in ("novos", "com_andamento"):
+            novos_n = {so_digitos(x["numero"]) for x in dados[chave]}
+            dados[chave] = [x for x in ant.get(chave, []) if so_digitos(x["numero"]) not in novos_n] + dados[chave]
+        dados["comparado_com"] = ant.get("comparado_com") or ref
+        vistas = {x["numero"] if isinstance(x, dict) else x for x in ant.get("sairam", [])}
+        dados["sairam"] = list(ant.get("sairam", [])) + [x for x in sairam
+                                                         if (x["numero"] if isinstance(x, dict) else x) not in vistas]
+        dados["na_caixa"] = total if total is not None else dados["na_caixa"]
+        dados["sem_mudanca"] = max(dados["na_caixa"] - len(dados["novos"]) - len(dados["com_andamento"]), 0)
+        grupos = {"novo": dados["novos"], "mudou": dados["com_andamento"], "igual": [0] * dados["sem_mudanca"]}
+        saida_txt = [f"  {x['numero']} | {x.get('acao', '')} | por {x.get('usuario_nome') or x.get('usuario') or '?'} | "
+                     f"{x.get('data', '')}" if isinstance(x, dict) else f"  {x}" for x in dados["sairam"]]
+        linha = lambda r: (f"  {r['numero']} | {r.get('tipo', '')} | {r.get('dias', '')} dias na unidade"
+                           f" | de {r.get('remetente', '')} | {r.get('novidade', '')}")
+        txt = ([f"Novidades de {pasta_dia.name} (comparado com a coleta de {dados['comparado_com']})", "",
+                f"NOVOS NA CAIXA ({len(grupos['novo'])}):"] + [linha(r) for r in grupos["novo"]] +
+               ["", f"COM ANDAMENTO NOVO ({len(grupos['mudou'])}):"] + [linha(r) for r in grupos["mudou"]] +
+               ["", f"SAÍRAM DA UNIDADE ({len(saida_txt)}):"] + saida_txt +
+               ["", f"SEM ANDAMENTO DESDE A ÚLTIMA COLETA: {len(grupos['igual'])} processo(s)"])
+    (pasta_dia / "_novidades.txt").write_text("\n".join(txt) + "\n", encoding="utf-8")
+    gravar_json_atomico(pasta_dia / "_novidades.json", dados, indent=1)
 
 
 def gravar_indice(pasta_dia, regs):
@@ -3395,6 +3431,14 @@ async def main():
                 conferida = {}
             novos, subiram, sairam_lista = mudancas_na_ordem(itens, conferida) if conferida else ([], [], [])
             mudaram = {so_digitos(n) for n in novos + subiram}   # a varredura rápida abre estes mesmo se parados
+            if leve or not so_estes:                 # 2026-11-09.5: registro de que a caixa foi verificada agora
+                try:
+                    registrar_movimentacao(pasta_dia, {
+                        "em": datetime.now().strftime("%H:%M"),
+                        "modo": "leve" if leve else "completa" if completa else "rapida",
+                        "na_caixa": len(itens), "novos": novos, "subiram": subiram, "sairam": sairam_lista})
+                except Exception as e:
+                    print(f"(não registrei a movimentação da caixa: {e})")
             if leve:
                 print("LEVE: " + json.dumps({"novos": novos, "subiram": subiram, "sairam": sairam_lista,
                                              "referencia": conferida.get("em", ""), "na_caixa": len(itens),
@@ -3604,6 +3648,8 @@ async def main():
                                    "remetente_unidade": r.get("remetente_unidade", ""), "classificacao": "", "pedido": ""})
             # Varredura de processos escolhidos não sobrescreve as novidades da varredura completa
             # (o estado/ e a planilha já recebem tudo).
+            if leve and regs:         # 2026-11-09.5: leve mescla em _novidades (não mexe em _sairam nem no índice)
+                comparar_com_anterior(pasta_dia, regs, sairam, total=len(lista_caixa), mesclar=True)
             if not so_estes:
                 if sairam:
                     (pasta_dia / "_sairam.json").write_text(json.dumps(sairam, ensure_ascii=False, indent=2),

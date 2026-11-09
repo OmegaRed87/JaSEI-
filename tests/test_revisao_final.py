@@ -115,7 +115,7 @@ class RevisaoFinalTests(Base):
 
     # M5
     def test_sem_acesso_vira_uma_mensagem_so(self):
-        with patch.object(sei_bot, "coletar_unidade", return_value=7), \
+        with patch.object(sei_bot, "coletar_unidade", return_value=(7, None)), \
              patch.object(sei_bot, "analisar_novos_da_unidade"):
             sei_bot.rotina_outras_unidades()
             sei_bot.rotina_outras_unidades()
