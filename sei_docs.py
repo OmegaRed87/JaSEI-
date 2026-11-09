@@ -15,6 +15,7 @@ baixado, o robô pede ao sei_caixa.py --baixar-doc para abri-lo no SEI.
 """
 import json
 import re
+import shutil
 import sys
 import unicodedata
 from pathlib import Path
@@ -244,7 +245,7 @@ def extrair(numero, ordem):
         destino.mkdir(parents=True, exist_ok=True)
         ext = Path(d["original"]).suffix
         arq = destino / f"{d['ordem']:03d}_{slug(d['nome'])}{ext}"
-        arq.write_bytes(Path(d["original"]).read_bytes())
+        shutil.copyfile(d["original"], arq)          # sem carregar o anexo inteiro na RAM
         return {**preparar(arq), "nome": d["nome"], "paginas": "", "pdf_de": "coleta"}
     pdf = pdf_do_processo(reg)
     m = re.fullmatch(r"(\d+)-(\d+)", d["paginas_pdf"] or "")

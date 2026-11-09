@@ -349,7 +349,7 @@ FILTROS_LONGOS = {}             # filtros que não cabem nos 64 bytes do botão
 def codificar_filtro(filtro):
     if len(filtro.encode()) <= 44:
         return filtro
-    chave = f"#{len(FILTROS_LONGOS) + 1}"
+    chave = "#" + hashlib_curto(filtro)         # estável entre reinícios: botão antigo abre o mesmo filtro
     FILTROS_LONGOS[chave] = filtro
     return chave
 
@@ -946,8 +946,14 @@ def em_thread(funcao, *args, **kwargs):
 
     def alvo():
         ATUAL.chat = chat
-        with sei_unidades.usar(unidade):
-            funcao(*args, **kwargs)
+        try:
+            with sei_unidades.usar(unidade):
+                funcao(*args, **kwargs)
+        except Exception as e:                   # antes, a thread morria só com traceback no stderr
+            evento("erro", onde=getattr(funcao, "__name__", "thread"), erro=repr(e)[:300])
+            if funcao is rotina_noturna and ROTINA.get("em_curso"):
+                gravar_rotina(em_curso=False, etapa="interrompida")
+                enviar(f"🌙 A rotina noturna parou com erro ({repr(e)[:160]}). Marquei como interrompida.", chat=CHAT_ID)
 
     threading.Thread(target=alvo, daemon=True).start()
 
@@ -8450,7 +8456,7 @@ def aprofundar_ate_o_fim(painel):
                 contar_virada(j[1])
             continue
         t = (erro or "").lower()
-        if limite_do_plano(erro) or "limite" in t or "não chamado" in t or "cota" in t:
+        if limite_do_plano(erro) or "não chamado" in t:   # "limite"/"cota" soltos no texto de um erro não encerram a noite
             motivo = sem_tags(erro)[:160]
             break                                 # limite ou folga da manhã: para aqui (o laço de fundo continua depois)
     evento("rotina", etapa="minuciosas_fim", feitos=feitos, motivo=motivo[:160])
@@ -9798,7 +9804,10 @@ def entrar_no_sei(avisar=True):
         evento("login", ok=False, motivo="não tentou: o SEI recusou a credencial; aguardando login manual")
         return False
     try:
-        subprocess.run([PY, "sei_preparar.py", "entrar"], cwd=BASE, capture_output=True, text=True, timeout=120)
+        p_ = subprocess.run([PY, "sei_preparar.py", "entrar"], cwd=BASE, capture_output=True, text=True, timeout=120)
+        if p_.returncode == 6:                   # Chrome ocupado: o _preparar.json que existe é de outra execução
+            evento("login", ok=False, motivo="não tentou: Chrome ocupado por outra execução")
+            return False
         res = json.loads((BASE / "envios" / "_preparar.json").read_text(encoding="utf-8"))
     except Exception as e:
         res = {"ok": False, "mensagem": f"não consegui rodar o login ({e})"}

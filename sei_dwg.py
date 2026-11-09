@@ -727,6 +727,9 @@ def processar(d, orig, pasta_docs, limite_s):
                                timeout=max(60, min(TIMEOUT_LER, limite_s)), cwd=str(CACHE))
             erro = "" if r.returncode == 0 else ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1][:200]
         except subprocess.TimeoutExpired:
+            if limite_s < TIMEOUT_LER:               # faltou tempo da análise, não do DWG: sem marca, tenta na próxima profunda
+                shutil.rmtree(cache, ignore_errors=True)
+                return {"erro": f"sem tempo nesta análise ({limite_s} s); será lido na próxima profunda"}
             erro = f"leitura passou de {TIMEOUT_LER} s"
         if erro or not (cache / "dwg.txt").exists():
             (cache / "erro.txt").write_text(erro or "sem resumo", encoding="utf-8")
