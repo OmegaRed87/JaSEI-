@@ -15,6 +15,7 @@ Terminal: python sei_orcamento.py <planilha.xls[x]> [--json]
 """
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -523,3 +524,18 @@ if __name__ == "__main__":
     ref, ult = referencias_padrao()
     r = conferir(sys.argv[1], referencias=ref, ultimas=ult)
     print(json.dumps(r, ensure_ascii=False, indent=1, default=list) if "--json" in sys.argv else texto(r, 200))
+
+
+def exportar_pdf(xlsx, saida):
+    """Pasta de trabalho → PDF (todas as abas com área de impressão) pelo LibreOffice, perfil próprio, nice 19."""
+    xlsx, saida = Path(xlsx), Path(saida)
+    with tempfile.TemporaryDirectory() as tmp:
+        perfil = Path(tmp) / ".lo_perfil"
+        subprocess.run(["nice", "-n", "19", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
+                        "--convert-to", "pdf", "--outdir", tmp, str(xlsx)], capture_output=True, timeout=1800)
+        gerado = Path(tmp) / (xlsx.stem + ".pdf")
+        if not gerado.exists():
+            raise RuntimeError(f"o LibreOffice não gerou o PDF de {xlsx.name}")
+        saida.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(gerado), saida)
+    return saida

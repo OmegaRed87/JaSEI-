@@ -13,6 +13,7 @@
 !/modelos/
 /modelos/exemplos/
 /modelos/*/exemplos/
+/modelos/*/orcamento/
 __pycache__/
 !/unidades/
 /unidades/*/caixa/

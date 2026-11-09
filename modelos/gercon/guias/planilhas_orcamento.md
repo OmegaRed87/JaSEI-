@@ -26,6 +26,7 @@ Foram identificados **quatro formatos**:
 - **BDI PROJETOS** (tabela de consultoria): AC 10% CD, DF 1,35%, R 0,71%, S+G 0,14%, L 12%, PIS 1,65%, COFINS 7,60%, ISS 3% → **41,53% sobre CD** (29,35% sobre PV).
 - DT por aba própria (prints de rota) em vez de só um quadro no RESUMO.
 - **Diferenças vs. R03 da Rua da Divisa:** +L. REC/REC/RECUPERAÇÃO (disciplina recuperação), +BDI PROJETOS, +4 abas DT, sem aba ABC, sem aba INT; memória de cálculo em **workbook separado** (Anexo VIII), não em coluna; RESUMO rotula SICRO como "DNIT".
+- **Abas de entrada (o que o 📐 robô preenche):** `L. GAP ` — cabeçalho na linha 4; blocos "REDE 01"/"REDE 02" com uma linha por trecho (A–E = PV, nº, "-", PV, nº), entradas sem fórmula em F (comprimento), G (seção Ø m), H (simples/dupla/tripla), I (classe ou POLIETILENO), L/M (profundidade do PV a montante/jusante) e O (largura da vala, premissa 2,8); J, K, N, P–X são fórmulas; TOTAIS na linha 39, lida pelas abas de itens (`GAP '!G12 = 'L. GAP '!P39…`). As redes do quadro do projetista não seguem a numeração dos blocos (o quadro "Rede 1" rev 03 = bloco REDE 02). `L. PAV ` (linha 14: estaqueamento, comp., largura útil, caimento, tráfego, espessura CBUQ; linha 19 "QUANT. CONFORME PROJETO") e `L. REC.` (segmentos de recuperação) ainda à mão. Gabaritos do robô: `modelos/gercon/orcamento/` (R07).
 - ⚠️ **Memorial de Cálculo R07 dessincronizado:** RESUMO com DNIT ABRIL/2026, SINAPI JULHO/2026, GOINFRA ABRIL/2025, ANP JUNHO/2026 e `#REF!` nos totais.
 
 ### Simulação R.07 (06/11/2026)

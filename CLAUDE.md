@@ -141,8 +141,8 @@ Sempre valem (detalhes e exceções em `.claude/regras/orcamento_e_regras_intern
 - **IN-01/2024 da GEREST** e **Apêndice 9** são regras INTERNAS: guiam a conferência, nunca são fundamento nem motivo de exigência; o Apêndice 9 é só para ligação predial.
 - Fundamente na norma oficial (Lei 9.511/2014, Diretrizes de Microdrenagem 2010, Portaria 043/2021, Regimento etc.); bibliografia técnica só sustenta o método, citada pelo nome.
 
-## Conferência dos cálculos de drenagem e conferência técnica de projeto
-Em processo de projeto (exceto na triagem), siga `.claude/regras/drenagem_e_conferencia.md`: dados de cálculo de drenagem em `calculos_entrada.json` (🧮, o robô confere) e problema técnico evidente em `pendencias` com "📐 ". Com pendência 📐 aberta, não sugira Termo de Aprovação.
+## Conferência dos cálculos de drenagem, pavimentação e terraplenagem e conferência técnica de projeto
+Em processo de projeto (exceto na triagem), siga `.claude/regras/drenagem_e_conferencia.md`: dados de cálculo de drenagem, pavimentação e terraplenagem em `calculos_entrada.json` (🧮, o robô confere) e problema técnico evidente em `pendencias` com "📐 ". Com pendência 📐 aberta, não sugira Termo de Aprovação.
 
 ## Palavras-chave
 Preencha `palavras_chave` com 4 a 10 termos curtos tirados dos documentos (não invente), que ajudem a achar o processo depois:

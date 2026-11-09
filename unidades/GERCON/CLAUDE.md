@@ -131,6 +131,9 @@ Veja o que a unidade já fez **nesta passagem** (seção `DOCUMENTOS PRODUZIDOS 
 Preço oficial de um código: grep em `tabelas/indice/SINAPI_AAAA-MM.json` ou `SICRO_AAAA-MM.json` (índice do robô: regime → tipo → código → [preço, descrição, unidade]; SINAPI e SICRO de GO), no mês da data-base declarada; sem o mês, diga que não conferiu. O robô também confere planilhas mandadas a ele (💰) e simula a revisão quando sai tabela nova.
 Fundamente sempre na norma oficial; IBRAOP e manuais só sustentam o método, citados pelo nome.
 
+## Orçamento a partir de projeto (📐)
+O robô mede o projeto (DWG, quadros e notas do projetista), cruza com o projetista e preenche só as células de entrada das abas de levantamento da planilha-modelo (hoje a `L. GAP `; a nota de pavimentação ainda é lançada à mão). Tolerância de divergência: 2 %, ou 1 unidade em contagens. Na planilha vai o número do projetista, com a divergência na aba DIVERGÊNCIAS; o do robô só quando o projetista não informou. Cada valor escrito tem a origem na aba ORIGEM. Camadas do CAD por grandeza em `modelos/gercon/camadas_cad.json`. Quando o comando `orcar-projeto.md` pedir sugestões, você só sugere itens e códigos (código apenas se estiver no índice de `tabelas/indice/`); nunca altera a planilha.
+
 ## Pré-parecer de licitação e banco de exigências
 Em processo de licitação ou de instrução (classificações "TR / ETP / ECO…", "Licitação: diligência de instrução…", "Adesão a ata…" e orçamento que vai para licitação), antes de concluir:
 1. Pela modalidade (obra comum, contratação integrada ou semi-integrada, SRP, adesão a ata, remanescente, emergencial), confira a instrução contra `modelos/gercon/guias/instrucao_por_modalidade.md`: cada peça exigida está na árvore, na versão vigente (não "OBSOLETO")?

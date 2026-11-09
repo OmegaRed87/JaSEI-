@@ -90,7 +90,7 @@ def rotulo_norma(d):
     """Nome curto da norma + dispositivo, para os quadros do resumo."""
     nome = d["norma"]
     curtos = ((r"Microdrenagem", "Diretrizes de Microdrenagem (2010)"), (r"Pavimenta[çc][ãa]o Urbana", "Diretrizes de Pavimentação (2010)"),
-              (r"9\.511", "Lei 9.511/2014"), (r"043/2021", "Portaria 043/2021"), (r"2\.827", "Decreto 2.827/2025"),
+              (r"9\.511", "Lei 9.511/2014"), (r"DNER, Publica[çc][ãa]o 667", "DNER 667"), (r"043/2021", "Portaria 043/2021"), (r"2\.827", "Decreto 2.827/2025"),
               (r"2\.845", "Decreto 2.845/2025"), (r"Regimento Interno da Secretaria Municipal de Infraestrutura", "Regimento SEINFRA"),
               (r"IN-01", "IN-01/2024 (interna)"), (r"Plano Diretor", "LC 349/2022"), (r"C[óo]digo de Obras", "LC 364/2023"))
     for pad, curto in curtos:
@@ -242,7 +242,7 @@ def gerar_tex(d):
     if d["robo"]:
         add(r"\section{Conferência automática das contas (robô)}")
         rc = d["robo_contagem"]
-        add(rf"O robô refaz as contas de drenagem com os dados que a análise extraiu do processo (sei\_calculos): "
+        add(rf"O robô refaz as contas do projeto (drenagem, pavimentação e terraplenagem) com os dados que a análise extraiu do processo (sei\_calculos): "
             rf"{rc.get('OK', 0)} conferem, {rc.get('VERIFICAR', 0)} não conferem e {rc.get('ALERTA', 0)} avisos. Abaixo, o que não confere.")
         add(r"{\small\begin{longtable}{@{}L{30mm}L{82mm}L{58mm}@{}}\toprule Trecho/item & O que não confere & Norma ou bibliografia \\ \midrule\endhead")
         for it in d["robo"]:
