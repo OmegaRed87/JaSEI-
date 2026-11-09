@@ -42,6 +42,7 @@ Resultado em envios/_preparar.json.
 """
 import asyncio
 import json
+import os
 import re
 import sys
 import time
@@ -51,6 +52,8 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sei_unidades  # noqa: E402
+import sei_caixa  # noqa: E402
 from sei_caixa import (BASE, CDP, SessaoPerdida, abrir_processo, clicar, descendentes, formatar_numero,  # noqa: E402
                        janela_principal, procurar, slug, so_digitos, travar, voltar_controle)
 
@@ -1130,6 +1133,7 @@ async def principal(args):
             RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False), encoding="utf-8")
             return 4
         page = None
+        sigla = os.environ.get("SEI_UNIDADE") or sei_unidades.PADRAO
         try:
             if acao == "entrar":
                 resultado = await entrar(browser)
@@ -1137,6 +1141,12 @@ async def principal(args):
                 print(resultado.get("mensagem", ""))
                 return 0
             page = await pagina_sei(browser)
+            if sigla != sei_unidades.PADRAO and await sei_caixa.entrar_na_unidade(page, sigla) == 7:
+                resultado = {"ok": False, "acao": acao, "codigo": 7,
+                             "mensagem": f"O login do robô não tem acesso à unidade {sigla} no SEI; nada foi feito."}
+                RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")
+                print(resultado["mensagem"])
+                return 7
 
             def on_dialog(d):
                 estado["alerta_doc"] = d.message
@@ -1176,6 +1186,8 @@ async def principal(args):
             if page and acao != "assinar":
                 resultado["diagnostico"] = await diagnostico(page, repr(e))
         finally:
+            if page and acao != "entrar":
+                await sei_caixa.voltar_para_padrao(page, sigla)     # a troca vale para a sessão inteira do Chrome
             if quem:
                 quem["senha"] = ""                  # não deixa a senha em memória além do necessário
     RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")

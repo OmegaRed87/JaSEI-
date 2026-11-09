@@ -61,8 +61,8 @@ def ler_json(arq, padrao=None):
 
 
 def tamanho(caminho, vistos=None):
-    """Bytes de um arquivo ou pasta (hardlinks contados uma vez, como o du). Com vistos (set), o arquivo
-    já contado em outra pasta (hardlink entre dias da caixa) não conta de novo."""
+    """Bytes de um arquivo ou pasta (hardlinks contados uma vez, como o du). Com vistos (dict inode->links vistos),
+    o arquivo só conta quando o último link dele (entre dias e unidades) está sendo apagado."""
     p = Path(caminho)
     if vistos is not None and p.is_dir():
         total = 0
@@ -71,8 +71,11 @@ def tamanho(caminho, vistos=None):
                 st = arq.lstat()
             except OSError:
                 continue
-            if arq.is_file() and (st.st_dev, st.st_ino) not in vistos:
-                vistos.add((st.st_dev, st.st_ino))
+            if not arq.is_file():
+                continue
+            ch = (st.st_dev, st.st_ino)
+            vistos[ch] = vistos.get(ch, 0) + 1
+            if vistos[ch] == st.st_nlink:       # só libera bytes quando o último link do inode sai (unidades dividem hardlinks)
                 total += st.st_size
         return total
     if p.is_file():
@@ -169,7 +172,7 @@ def candidatos_limpeza(agora=None):
 def limpar(simular=False):
     """Apaga (ou só conta, com simular). Devolve {"categorias": {cat: [qtd, bytes]}, "bytes": total, "erros": [...]}."""
     res = {"categorias": {}, "bytes": 0, "erros": []}
-    vistos = set()
+    vistos = {}
     for cat, p in candidatos_limpeza():
         try:
             n = tamanho(p, vistos if p.name == "documentos" else None)

@@ -119,12 +119,12 @@ def arquivo_privado(nome, nome_antigo=None):
     return novo
 
 
-def _gravar_json_atomico(caminho, dados, modo=0o600):
+def _gravar_json_atomico(caminho, dados, modo=0o600, indent=None):
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     temporario = caminho.with_name(f".{caminho.name}-{uuid.uuid4().hex}.tmp")
     try:
-        temporario.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+        temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=indent), encoding="utf-8")
         temporario.chmod(modo)
         os.replace(temporario, caminho)
     finally:
@@ -1815,7 +1815,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None):
     a["analisado_em"] = gravado
     a.setdefault("unidade", sei_unidades.ativa())
     mover_leituras_para_confianca(a)                  # M-20261107-8
-    arq.write_text(json.dumps(a, ensure_ascii=False, indent=2), encoding="utf-8")
+    _gravar_json_atomico(arq, a, indent=2)
     try:
         avisar_pessoal_da_analise(arq, a)            # 2026-11-01.5: 👤 aviso ao gerente/diretor responsável
     except Exception as e:
@@ -2365,7 +2365,7 @@ def aplicar_calculos(numero):
                                     for s_ in conf.get("secoes", [])
                                     for it in s_.get("itens", []) if it.get("status") == "INTERNO"]
             a["calculos"] = {"conferido_em": conf.get("gerado_em", ""), "contagem": conf.get("contagem", {})}
-            arq.write_text(json.dumps(a, ensure_ascii=False, indent=2), encoding="utf-8")
+            _gravar_json_atomico(arq, a, indent=2)
         except Exception as e:
             print(f"(juntar a conferência ao analise.json de {numero}: {e})", flush=True)
     return conf
@@ -4157,7 +4157,7 @@ def salvar_correcao(digitos, texto):
     numero = modulo_resumo().formatar_numero(digitos)
     lista.append({"texto": texto.strip()[:1500], "por": nome_de(chat_atual()),
                   "em": datetime.now().isoformat(timespec="minutes")})
-    arq.write_text(json.dumps(lista, ensure_ascii=False, indent=1), encoding="utf-8")
+    _gravar_json_atomico(arq, lista, indent=1)
     try:
         a = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
     except Exception:
@@ -4230,7 +4230,7 @@ def revisar_saidas(limite=ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None):
                 e.setdefault("remessas_revisadas", []).append(chave)
             else:
                 e["saida_revisada"] = datetime.now().isoformat(timespec="minutes")
-            arq_estado.write_text(json.dumps(e, ensure_ascii=False), encoding="utf-8")
+            _gravar_json_atomico(arq_estado, e)
         except Exception:
             pass
         if arq_rev and arq_rev.exists() and arq_rev.stat().st_mtime >= inicio - 5:
@@ -4370,7 +4370,7 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
         for item in prod.get("atual", []) + prod.get("anteriores", []):
             if str(item.get("ordem")) == str(ordem):
                 item.update(assinado=True, situacao=f"assinado em {quando} por {'; '.join(nomes) or assinante}")
-        arq.write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding="utf-8")
+        _gravar_json_atomico(arq, reg, indent=1)
     except Exception as e:
         evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
     try:
@@ -4383,7 +4383,7 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
                 a["documento_gerest"] = dg
                 a.setdefault("historico", []).append({"em": datetime.now().strftime("%Y-%m-%d"),
                                                       "mudou": f"documento {numsei} assinado pelo robô ({assinante})"})
-                an.write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
+                _gravar_json_atomico(an, a, indent=1)
     except Exception as e:
         evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
     try:
@@ -4394,7 +4394,7 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
             e = json.loads(arq_e.read_text(encoding="utf-8"))
             if numsei and str(numsei) not in e.get("assinados_robo", []):
                 e["assinados_robo"] = (e.get("assinados_robo", []) + [str(numsei)])[-50:]
-                arq_e.write_text(json.dumps(e, ensure_ascii=False), encoding="utf-8")
+                _gravar_json_atomico(arq_e, e)
             break
     except Exception as e:
         evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
@@ -7843,10 +7843,8 @@ def gravar_rotina(**campos):
     ROTINA.update(campos)
     try:
         (BASE / "estado").mkdir(parents=True, exist_ok=True)
-        (BASE / "estado" / "_rotina.json").write_text(json.dumps(
-            {k: ROTINA.get(k, "") for k in ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada")},
-            ensure_ascii=False),
-            encoding="utf-8")
+        _gravar_json_atomico(BASE / "estado" / "_rotina.json",
+            {k: ROTINA.get(k, "") for k in ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada")})
     except Exception as e:
         print(f"(não gravei o estado da rotina: {e})")
 AVISO_ROTINA = {"noite": "", "chats": set()}      # quem já recebeu o aviso da rotina nesta noite
@@ -9795,7 +9793,7 @@ def ler_minuta(mid):
 
 def gravar_minuta(m):
     pasta_minutas().mkdir(parents=True, exist_ok=True)
-    caminho_minuta(m["id"]).write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
+    _gravar_json_atomico(caminho_minuta(m["id"]), m, indent=1)
 
 
 def nova_minuta(digitos, tipo, modo, texto_usuario=""):
@@ -12379,7 +12377,7 @@ def ler_revisao(digitos):
 def gravar_revisao(digitos, r):
     arq = arq_revisao(digitos)
     if arq:
-        arq.write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+        _gravar_json_atomico(arq, r, indent=1)
 
 
 def menu_produzir(digitos, msg_id=None):
@@ -12526,7 +12524,7 @@ def fechar_revisao(digitos):
             + [f"- NÃO PROCEDE: {x['texto'][:300]}" for x in grupos["descartada"]])
         lista = [c for c in lista if not str(c.get("texto", "")).startswith("Pendências revisadas pelo servidor")]
         lista.append({"texto": texto[:6000], "por": nome_de(chat_atual()), "em": r["concluida_em"]})
-        arq.write_text(json.dumps(lista, ensure_ascii=False, indent=1), encoding="utf-8")
+        _gravar_json_atomico(arq, lista, indent=1)
     linhas = [f"📝 <b>Revisão das pendências concluída</b> · {esc(r.get('numero', ''))}",
               f"✅ {len(grupos['mantida'])} mantida(s) · 💬 {len(grupos['justificada'])} justificada(s) · "
               f"🗑️ {len(grupos['descartada'])} descartada(s)"]
@@ -13590,7 +13588,7 @@ def garantir_teclado(chat, so_marcar=False):
             return
         d[str(chat)] = TECLADO_VERSAO
         arq.parent.mkdir(parents=True, exist_ok=True)
-        arq.write_text(json.dumps(d), encoding="utf-8")
+        _gravar_json_atomico(arq, d)
     except Exception as e:
         print(f"(teclado fixo: {e})")
         return

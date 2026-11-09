@@ -1896,7 +1896,7 @@ def gravar_processo(pasta_proc, reg):
     analise += [f"##### DOCUMENTO {d['ordem']:03d}: {d['nome']}{', de ' + d['data'] if d.get('data') else ''}\n{corpo(d)}"
                 for d in escolhidos]
     (pasta_proc / "para_analise.txt").write_text("\n\n".join(analise) + "\n", encoding="utf-8")
-    (pasta_proc / "dados.json").write_text(json.dumps(reg, ensure_ascii=False, indent=2), encoding="utf-8")
+    gravar_json_atomico(pasta_proc / "dados.json", reg, indent=2)
 
 
 def comparar_com_anterior(pasta_dia, regs, sairam=()):
@@ -2192,17 +2192,22 @@ def analisar_atribuicao(reg, unidade):
     reg["atribuicao"] = r
 
 
-def marcar_estado(numero, **campos):
-    arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
-    dados = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {"chaves": [], "ids": []}
-    dados.update(numero=numero, **campos)
+def gravar_json_atomico(arq, dados, indent=None):
+    """tmp + os.replace: leitores (claude -p, bot) nunca veem arquivo vazio ou pela metade."""
     temporario = arq.with_name(f".{arq.name}-{os.getpid()}-{time.time_ns()}.tmp")
     try:
-        temporario.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+        temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=indent), encoding="utf-8")
         temporario.chmod(0o600)
         os.replace(temporario, arq)
     finally:
         temporario.unlink(missing_ok=True)
+
+
+def marcar_estado(numero, **campos):
+    arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
+    dados = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {"chaves": [], "ids": []}
+    dados.update(numero=numero, **campos)
+    gravar_json_atomico(arq, dados)
 
 
 CABECALHO_DOC = re.compile(r"^(prefeitura|secretaria|ger[êe]ncia|diretoria|superintend|despacho|of[íi]cio|"
@@ -2913,7 +2918,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
               + (" (só a atribuição mudou)" if mud_atrib else ""))
         anterior["chaves"] = chaves
         anterior["verificado_em"] = datetime.now().isoformat(timespec="minutes")
-        arq_estado.write_text(json.dumps(anterior, ensure_ascii=False), encoding="utf-8")
+        gravar_json_atomico(arq_estado, anterior)
         await voltar_controle(page, estado)
         return
 
@@ -2928,9 +2933,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
         reg["documentos"] = gravar_documentos(pasta_proc, docs, textos)
         copiar_extras(pasta_ant, pasta_proc)
         agora = datetime.now().isoformat(timespec="minutes")
-        arq_estado.write_text(json.dumps({**anterior, "chaves": chaves, "ids": ids, "pasta": str(pasta_proc),
-                                          "coletado_em": agora, "verificado_em": agora, "releitura_em": agora},
-                                         ensure_ascii=False), encoding="utf-8")
+        gravar_json_atomico(arq_estado, {**anterior, "chaves": chaves, "ids": ids, "pasta": str(pasta_proc),
+                                         "coletado_em": agora, "verificado_em": agora, "releitura_em": agora})
         await voltar_controle(page, estado)
         return
     if anterior and pasta_ant:
@@ -2967,7 +2971,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     agora = datetime.now().isoformat(timespec="minutes")
     novo_estado = {**(anterior or {}), "chaves": chaves, "ids": ids, "pasta": str(pasta_proc),
                    "coletado_em": agora, "verificado_em": agora, "releitura_em": agora}
-    arq_estado.write_text(json.dumps(novo_estado, ensure_ascii=False), encoding="utf-8")
+    gravar_json_atomico(arq_estado, novo_estado)
     await voltar_controle(page, estado)
 
 
