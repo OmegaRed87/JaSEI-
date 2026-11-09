@@ -729,7 +729,16 @@ SELETORES_BOTAO_PDF = ['a:has(img[title*="Gerar Arquivo PDF"])', 'a[title*="Gera
 SELETORES_TODOS = ["label:has-text('Todos os documentos dispon')"]
 SELETORES_GERAR = ["button:has-text('Gerar')", "input[type=submit][value*='Gerar']",
                    "input[type=button][value*='Gerar']"]
-RODAPE = re.compile(r"^\s*SEI\s+\d[\d.]*-\d+\s*/\s*pg\.\s*\d+\s*$")
+# 2026-11-09.6: o carimbo vem na mesma linha do título ("Título (nº)   SEI 26.18.000001921-2 / pg. 103"); antes só se
+# reconhecia a linha começando com "SEI", e toda página escaneada parecia ter texto (nunca virava digitalizado)
+CARIMBO = re.compile(r"\s*SEI\s+\d[\d.]*-\d+\s*/\s*pg\.\s*\d+\s*$")
+CARIMBOS = re.compile(r"\s*SEI\s+\d[\d.]*-\d+\s*/\s*pg\.\s*\d+")   # processo anexado: dois carimbos na mesma linha
+CAMSCANNER = re.compile(r"^\s*((digitalizado|scanned)\s+(com|with)\s+)?camscanner\s*$", re.I)
+SEM_TEXTO = "[página sem texto: imagem ou digitalização]"
+OCR_SEGUNDOS_PROCESSO = 300     # OCR por processo (somando os documentos): varredura de 400 processos não trava o Pi;
+OCR_SEGUNDOS_VARREDURA = 1800   # ...e por execução do sei_caixa (uma completa com 200 processos digitalizados espalha o OCR por noites)
+_OCR_GASTO = [0.0]
+                                # o que sobrar fica sem marca de OCR e é lido nas próximas coletas
 
 
 async def procurar(page, seletores, timeout):
@@ -915,6 +924,21 @@ def corrigir_texto(t):
     return t
 
 
+def limpar_pagina(texto, titulo):
+    """Corpo de uma página do PDF do processo sem o carimbo do SEI, a linha do título e "CamScanner";
+    SEM_TEXTO se sobrar menos de 20 caracteres."""
+    linhas = []
+    for l in texto.splitlines():
+        sem = l
+        if CARIMBO.search(l):           # antes de cada carimbo vem o título do documento: "Nome (nº SEI)"
+            pedacos = CARIMBOS.split(l)
+            sem = "".join(p for p in pedacos[:-1] if not re.search(r"\(\d{6,}\)\s*$", p)) + pedacos[-1]
+        if (sem.strip() or not l.strip()) and not CAMSCANNER.match(sem) and (not titulo or normalizar(sem) != normalizar(titulo)):
+            linhas.append(sem)
+    corpo = "\n".join(linhas).strip()
+    return corpo if len(corpo) >= 20 else SEM_TEXTO
+
+
 def dividir_pdf(dados):
     """Divide o PDF do processo pelos marcadores (um por documento)."""
     if PdfReader is None:
@@ -937,12 +961,8 @@ def dividir_pdf(dados):
         fim = max(ini, (marcos[k + 1][1] - 1) if k + 1 < len(marcos) else len(paginas) - 1)
         blocos, vazias = [], 0
         for n in range(ini, fim + 1):
-            linhas = [l for l in paginas[n].splitlines()
-                      if not RODAPE.match(l) and re.sub(r"\s+", " ", l).strip() != titulo]
-            corpo = "\n".join(linhas).strip()
-            if len(corpo) < 20:
-                vazias += 1
-                corpo = "[página sem texto: imagem ou digitalização]"
+            corpo = limpar_pagina(paginas[n], titulo)
+            vazias += corpo == SEM_TEXTO
             blocos.append(f"--- página {n + 1} do PDF ---\n{corpo}")
         partes.append({"titulo": titulo, "pag_ini": ini + 1, "pag_fim": fim + 1,
                        "digitalizado": vazias == fim - ini + 1, "texto": "\n\n".join(blocos)})
@@ -1127,7 +1147,7 @@ def _ocr_pagina(pg):
     return corrigir_texto(pg.get_text("text", textpage=tp))
 
 
-def ocr_das_paginas(pdf, indices):
+def ocr_das_paginas(pdf, indices, segundos=OCR_SEGUNDOS):
     """OCR das páginas `indices` (0-based) de um PDF digitalizado (pode ter erros; manuscrito quase não sai).
     Devolve ({índice: texto}, índice da página onde parou ou None). Para ao passar de OCR_PAGINAS páginas ou
     OCR_SEGUNDOS (2026-11-09.5; antes eram só as 8 primeiras páginas).
@@ -1135,7 +1155,7 @@ def ocr_das_paginas(pdf, indices):
     é lida de novo girada 90°, 180° e 270°, e fica a leitura com mais palavras."""
     saida, ini = {}, time.time()
     for k, i in enumerate(indices):
-        if k >= OCR_PAGINAS or time.time() - ini > OCR_SEGUNDOS:
+        if k >= OCR_PAGINAS or time.time() - ini > min(segundos, OCR_SEGUNDOS):
             return saida, i
         pg = pdf[i]
         try:
@@ -1697,7 +1717,7 @@ def texto_resumo(reg):
         f"Documentos: {len(docs)} na árvore, {len(lidos)} lidos ({reg.get('fonte_textos', '')})",
     ]
     for rotulo, tipos in (("Fora do PDF / sem acesso (outra unidade, não assinados)", ("fora_do_pdf", "sem_acesso")),
-                          ("Digitalizados sem texto (abrir manualmente)", ("digitalizado",)),
+                          ("Digitalizados (texto só por OCR, se houver; ver imagens)", ("digitalizado",)),
                           ("Cancelados", ("cancelado",)),
                           ("Não lidos (abrir manualmente)", ("nao_lido", "nao_abriu"))):
         lista = contar(docs, *tipos)
@@ -1792,6 +1812,18 @@ def cabeca_arquivo(caminho, n=16):
         return b""
 
 
+def paginas_escaneadas(corpo):
+    """Índices (0-based) das páginas sem texto ou lidas por OCR, pelos cabeçalhos "--- página N[ do PDF] ---"."""
+    return {int(n) - 1 for n in re.findall(r"^--- página (\d+)(?: do PDF)? (?:\(OCR\) ---|---\n" + re.escape(SEM_TEXTO) + ")",
+                                           corpo, re.M)}
+
+
+def paginas_para_imagem(indices, corpo):
+    """2026-11-09.6: documento misto: primeiro as páginas escaneadas, depois as outras (até MAX_PAGINAS_IMAGEM)."""
+    marcadas = paginas_escaneadas(corpo)
+    return sorted(indices, key=lambda i: i not in marcadas)[:MAX_PAGINAS_IMAGEM]
+
+
 def gerar_imagens(reg, pasta_proc):
     """Desenhos e digitalizados: salva as primeiras páginas como PNG em documentos/, para o
     Claude Code olhar (ele lê imagens). Usa o anexo guardado ou o PDF do processo."""
@@ -1807,7 +1839,8 @@ def gerar_imagens(reg, pasta_proc):
             continue
         arq_txt = pasta_docs / d.get("arquivo", "")
         corpo = arq_txt.read_text(encoding="utf-8", errors="ignore") if arq_txt.exists() else ""
-        pouco_texto = "pouco ou nenhum texto" in corpo or d.get("tipo") == "digitalizado" or len(corpo) < 400
+        pouco_texto = ("pouco ou nenhum texto" in corpo or d.get("tipo") == "digitalizado" or len(corpo) < 400
+                       or bool(paginas_escaneadas(corpo)))
         if not (d.get("desenho") or pouco_texto or eh_imagem):
             continue
         base_nome = f"{d['ordem']:03d}_img"
@@ -1827,7 +1860,7 @@ def gerar_imagens(reg, pasta_proc):
                 pdf, paginas = fitz.open(str(pdf_proc)), range(ini - 1, fim)
             else:
                 continue
-            indices = list(paginas or range(len(pdf)))[:MAX_PAGINAS_IMAGEM]
+            indices = paginas_para_imagem(list(paginas or range(len(pdf))), corpo)
             nomes = [x.name for x in existentes]
             for k, i in enumerate(indices, 1):
                 if k <= len(existentes):
@@ -2148,7 +2181,7 @@ def anotar_motivos_documentos(reg):
             else:
                 motivo = "não disponível para a unidade (restrito ou não incluído pelo SEI)"
         elif tipo == "digitalizado":
-            motivo = "digitalizado (imagem, sem texto): abrir no SEI"
+            motivo = "digitalizado (imagem; texto só por OCR, se houver): conferir no SEI"   # 2026-11-09.6
         elif tipo == "nao_lido":
             motivo = doc.get("motivo_leitura") or "formato não legível (planilha, imagem ou outro arquivo): abrir no SEI"
         else:
@@ -2491,6 +2524,71 @@ def ultimo_andamento(andamentos):
     return max(datas) if datas else None
 
 
+def so_carimbo(t):
+    """Registro do PDF do processo lido antes de 2026-11-09.6 com página que só tem o carimbo do SEI (e "CamScanner")."""
+    if not t or t.get("tipo") not in ("pdf_processo", "digitalizado"):
+        return False
+    for corpo in re.split(r"^--- página \d+ do PDF[^\n]*---$", t.get("texto", ""), flags=re.M)[1:]:
+        linhas = [l for l in corpo.splitlines() if l.strip()]
+        if linhas and all(CARIMBO.search(l) or CAMSCANNER.match(l) for l in linhas):
+            return True
+    return False
+
+
+def ler_digitalizados(textos, docs, numero):
+    """2026-11-09.6: documentos do PDF do processo com páginas sem texto (escaneadas): OCR dessas páginas no PDF guardado
+    em cache_pdf/ (até OCR_PAGINAS/OCR_SEGUNDOS por documento e OCR_SEGUNDOS_PROCESSO no processo), com os mesmos avisos
+    do pdf_para_texto. Registro antigo só com o carimbo é refeito antes pelo próprio texto guardado (é o texto do pypdf;
+    reextrair do PDF custa ~3 s por página escaneada no Pi). Grava em cache_docs o que mudou."""
+    mudou = set()
+    for d in docs:
+        t = textos.get(d["id"])
+        if so_carimbo(t):
+            blocos = re.split(r"^(--- página \d+ do PDF ---)\n?", t["texto"], flags=re.M)[1:]
+            paginas = [f"{h}\n{limpar_pagina(c, '')}" for h, c in zip(blocos[::2], blocos[1::2])]
+            vazias = sum(p.endswith(SEM_TEXTO) for p in paginas)
+            textos[d["id"]] = {**t, "tipo": "digitalizado" if vazias == len(paginas) else "pdf_processo",
+                               "texto": "\n\n".join(paginas)}
+            mudou.add(d["id"])
+    arq = BASE / "cache_pdf" / f"{slug(numero)}.pdf"
+    if ocr_disponivel() and arq.exists():
+        if OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0] <= 0:
+            print(f"      OCR: limite de {OCR_SEGUNDOS_VARREDURA} s desta execução; fica para a próxima coleta")
+            return
+        inicio = time.time()
+        pdf, fim = None, inicio + min(OCR_SEGUNDOS_PROCESSO, OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0])
+        for d in docs:
+            t = textos.get(d["id"])
+            if not t or t.get("tipo") not in ("pdf_processo", "digitalizado") or "OCR" in t["texto"][:400]:
+                continue
+            vazias = [int(n) - 1 for n in re.findall(r"^--- página (\d+) do PDF ---\n" + re.escape(SEM_TEXTO), t["texto"], re.M)]
+            if not vazias:
+                continue
+            if time.time() >= fim:      # sem marca de OCR: fica para a próxima coleta
+                print(f"      OCR: limite de {OCR_SEGUNDOS_PROCESSO} s do processo; o resto fica para a próxima coleta")
+                break
+            try:
+                pdf = pdf or fitz.open(str(arq))
+                ocr, parou = ocr_das_paginas(pdf, vazias, fim - time.time())
+            except Exception as e:
+                print(f"      (OCR de {d['texto']}: {e})")
+                continue
+            texto = t["texto"]
+            for i, lido in ocr.items():
+                texto = texto.replace(f"--- página {i + 1} do PDF ---\n{SEM_TEXTO}", f"--- página {i + 1} do PDF (OCR) ---\n{lido}")
+            avisos = ["[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]" if ocr
+                      else "[OCR tentado: nenhum texto reconhecido]"]
+            if parou is not None:
+                avisos.append(f"[OCR parou na página {parou + 1} do PDF: limite de {OCR_PAGINAS} páginas ou "
+                              f"{OCR_SEGUNDOS} s por documento ({OCR_SEGUNDOS_PROCESSO} s por processo)]")
+            textos[d["id"]] = {**t, "texto": "\n".join(avisos + [texto])}
+            mudou.add(d["id"])
+            print(f"      OCR de {d['texto']}: {len(ocr)} de {len(vazias)} página(s) sem texto lidas")
+        _OCR_GASTO[0] += time.time() - inicio
+    for i in mudou:
+        (BASE / "cache_docs" / f"{i}.json").write_text(json.dumps(textos[i], ensure_ascii=False), encoding="utf-8")
+
+
 async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado=False, rapido=False):
     falharam = set(reg.get("_ids_falharam", []))
     """Processo novo: gera o PDF do processo (se falhar, lê um a um).
@@ -2511,6 +2609,7 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             print(f"      já coletado antes: {reaproveitados} documento(s) do cache, "
                   f"{len(pend)} para abrir no navegador")
             textos = await ler_um_a_um(page, arvore, numero, docs, estado, ja_falharam=falharam)
+            ler_digitalizados(textos, docs, numero)    # 2026-11-09.6: cache do PDF do processo de antes do OCR
             reg["fonte_textos"] = (f"navegador (incremental): {len(pend)} documento(s) aberto(s) agora, "
                                    f"{reaproveitados} reaproveitado(s) de coletas anteriores")
             return arvore, textos
@@ -2530,12 +2629,14 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             if all(textos.values()):
                 reg["fonte_textos"] = f"PDF do processo de {m['gerado_em'][:10]} (sem mudanças desde então)"
                 print("      sem mudanças desde o último PDF: textos reaproveitados")
+                ler_digitalizados(textos, docs, numero)
                 return arvore, textos
     if usar_pdf:
         try:
             dados = await gerar_pdf_processo(page, arvore, raiz_id, estado)
             textos = mapear_documentos(docs, dividir_pdf(dados))
             (BASE / "cache_pdf" / f"{slug(numero)}.pdf").write_bytes(dados)
+            ler_digitalizados(textos, docs, numero)
             for i, t in textos.items():
                 if t["tipo"] in ("pdf_processo", "digitalizado"):
                     (BASE / "cache_docs" / f"{i}.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")

@@ -67,7 +67,7 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 - "minuciosa": a "análise profunda" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
 
 ## Desenhos, digitalizados e imagens
-Regras em `.claude/regras/desenhos_e_imagens.md` (limite de imagens, transcrição de digitalizados com [ilegível], carimbo, DWG só na minuciosa, `[fora do PDF]`/`[sem acesso]`). Leia quando houver `[DESENHO]`, imagens, `[digitalizado]` ou DWG importantes para o pedido.
+Regras em `.claude/regras/desenhos_e_imagens.md` (limite de imagens, transcrição de digitalizados com [ilegível], carimbo, DWG só na minuciosa, `[fora do PDF]`/`[sem acesso]`). Leia quando houver `[DESENHO]`, imagens, `[digitalizado]`, "[página sem texto…]", texto "(OCR)" ou DWG importantes para o pedido.
 
 ## Documento do pedido
 É o documento com o pedido dirigido à unidade (em geral o último despacho, ofício ou memorando enviado a ela). `documento_pedido` = tipo e número/ano como no texto ("DESPACHO Nº 466/2026" → "Despacho 466/2026") + número SEI entre parênteses (o do nome na árvore) + data da lista de documentos do `para_analise.txt`, ou, sem ela, a da assinatura; sem nenhuma, omita. Não repita essa referência em "pedido".
