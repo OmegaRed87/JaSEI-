@@ -27,7 +27,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 CACHE = BASE / "cache_dwg"
-VERSAO_LEITOR = 3                   # sobe quando o resumo muda: o cache antigo é refeito
+VERSAO_LEITOR = 4                   # sobe quando o resumo muda: o cache antigo é refeito
 TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
 TIMEOUT_LER = 420                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava)
 TEMPO_TOTAL = 15 * 60               # s no máximo por profunda; o que sobrar fica para a próxima (cache)
@@ -35,6 +35,8 @@ MAX_JSON_MB = 300                   # JSON maior que isto não cabe com folga na
 MAX_TEXTOS = 350                    # linhas de texto (TEXT/MTEXT/atributos) por arquivo
 MAX_COTAS = 150
 MAX_AREAS = 60
+MAX_LINHAS_TABELA = 200             # 2026-11-09.6: inserções por tabela de atributos de bloco…
+MAX_LINHAS_TABELAS_ARQ = 400        # …e linhas de tabelas por arquivo (topografia tem blocos com milhares de pontos)
 MAX_CHARS = 30000                   # tamanho máximo do NNN_dwg.txt
 LADO_IMAGEM = 2400                  # px do lado maior da imagem
 ENTIDADES_QUADRANTES = 400          # acima disto, além da visão geral, 4 quadrantes ampliados
@@ -347,6 +349,7 @@ def resumir(des, nome, extra=""):
 
     por_camada, tipos_camada, comp_camada = Counter(), defaultdict(Counter), defaultdict(float)
     textos, cotas, areas, blocos, atributos = [], [], [], Counter(), defaultdict(Counter)
+    ins = defaultdict(list)                                   # 2026-11-09.6: inserções por bloco (tabela de atributos)
     for e in ents:
         cam, t = e["cam"], e["t"]
         if t == "VPORT":
@@ -360,14 +363,31 @@ def resumir(des, nome, extra=""):
             cotas.append((cam, e["med"], e["txt"]))
         elif t == "INSERT":
             if not e["bloco"].startswith("*"):
-                blocos[e["bloco"]] += 1
+                blocos[(e["bloco"], cam)] += 1
+            ins[e["bloco"]].append(e)
             for tag, val, *_ in e["atr"]:
                 atributos[e["bloco"]][f"{tag}={val}"] += 1
-                textos.append((e["esp"], cam, f"[{e['bloco']}.{tag}] {val}"))
         elif t == "PLINE" and (e["fechada"] or (len(e["pts"]) > 3 and math.dist(e["pts"][0], e["pts"][-1]) < 1e-6)):
             a = area_poligono(e["pts"])
             if a > 0:
                 areas.append((cam, a, comprimento(e)))
+
+    # 2026-11-09.6: bloco com >=2 tags de valores variáveis vira tabela (uma linha por inserção), não "8 mais frequentes"
+    tabs, cand = {}, {}
+    for b, lst in ins.items():
+        tags = list(dict.fromkeys(a[0] for e in lst for a in e["atr"]))
+        if sum(1 for t in tags if len({a[1] for e in lst for a in e["atr"] if a[0] == t}) > 1) >= 2:
+            cand[b] = tags
+    # tabelas de blocos técnicos primeiro (PV, BL, cota…); topografia com milhares de pontos só se sobrar orçamento
+    tecnico = lambda b: bool(re.search(r"PV|BL|BOCA|COTA|GAP|PROF|TUBO|REDE|GALERIA|EST", b + " " + " ".join(cand[b]), re.I))
+    orcamento = MAX_LINHAS_TABELAS_ARQ
+    for b in sorted(cand, key=lambda b: (not tecnico(b), len(ins[b]))):
+        n = min(len(ins[b]), MAX_LINHAS_TABELA) + 2
+        if n <= orcamento:
+            tabs[b], orcamento = cand[b], orcamento - n
+    for b, lst in ins.items():
+        if b not in tabs:
+            textos += [(e["esp"], e["cam"], f"[{b}.{tag}] {val}") for e in lst for tag, val, *_ in e["atr"]]
 
     linhas += ["", f"CAMADAS (layers) com entidades: {len(por_camada)} — nome: quantidade (tipos); comprimento total "
                "de linhas, polilinhas e arcos na unidade do desenho"]
@@ -381,9 +401,10 @@ def resumir(des, nome, extra=""):
     if blocos:
         linhas += ["", "BLOCOS INSERIDOS (contagem — útil para PV, boca de lobo, poste, árvore, vaga…; atributos "
                    "mais frequentes):"]
-        for b, n in blocos.most_common(40):
-            at = "; ".join(k + (f" ×{v}" if v > 1 else "") for k, v in atributos[b].most_common(8))
-            linhas.append(f"- {b}: {n}" + (f" — {at}" if at else ""))
+        for (b, cam), n in blocos.most_common(40):
+            at = "ver a TABELA DE ATRIBUTOS abaixo" if b in tabs else "; ".join(
+                k + (f" ×{v}" if v > 1 else "") for k, v in atributos[b].most_common(8))
+            linhas.append(f"- {b} (camada {cam}): {n}" + (f" — {at}" if at else ""))
 
     if areas:
         linhas += ["", f"POLÍGONOS FECHADOS: {len(areas)}. Por camada: quantidade, soma das áreas e maiores áreas "
@@ -407,6 +428,22 @@ def resumir(des, nome, extra=""):
             linhas.append(f"- [{cam}] medido {'?' if med is None else fmt_num(med, 3)}"
                           + (f" | escrito \"{txt}\"" if txt else "") + (f" (×{n})" if n > 1 else ""))
 
+    for b, tags in tabs.items():
+        lst = ins[b]
+        chave = next((t for t in tags if re.search(r"NOME|PV|NUM|ID|BL|PONTO|EST", t, re.I)), tags[0])
+        valor = lambda e, t: next((a[1] for a in e["atr"] if a[0] == t), "")
+        lst = sorted(lst, key=lambda e: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", valor(e, chave))])
+        cams = sorted({e["cam"] for e in lst})
+        linhas += ["", f"TABELA DE ATRIBUTOS {b} ({'camada ' if len(cams) == 1 else 'camadas '}{', '.join(cams[:5])}): "
+                   f"{len(lst)} inserções, ordenadas por {chave}; última coluna = X / Y da inserção", " | ".join(tags + ["X / Y"])]
+        for e in lst[:MAX_LINHAS_TABELA]:
+            linhas.append(" | ".join([valor(e, t) for t in tags]
+                                     + [f"{fmt_num(e['p'][0])} / {fmt_num(e['p'][1])}" if e.get("p") else ""]))
+        if len(lst) > MAX_LINHAS_TABELA:
+            linhas.append(f"... e mais {len(lst) - MAX_LINHAS_TABELA}")
+
+    linhas = [l for l in linhas if l]
+    n_antes = len(linhas)
     if textos:
         linhas += ["", f"TEXTOS DO DESENHO: {len(textos)} (repetidos agrupados; carimbo, quadros, notas, rótulos de "
                    "PV/trecho, cotas de terreno e de fundo, declividades, diâmetros; [BLOCO.TAG] = atributo)"]
@@ -422,7 +459,11 @@ def resumir(des, nome, extra=""):
             linhas.append(f"- ({esp} · {camada_de[(esp, tx)]}) {tx[:300]}" + (f" (×{n})" if n > 1 else ""))
         if len(ordem) > MAX_TEXTOS:
             linhas.append(f"- … mais {len(ordem) - MAX_TEXTOS} textos diferentes")
-    texto = "\n".join(l for l in linhas if l)
+    texto = "\n".join(linhas[:n_antes])
+    if len(texto) < MAX_CHARS and len(linhas) > n_antes:      # só os textos soltos são cortados, nunca as tabelas
+        resto = "\n".join(linhas[n_antes:])
+        texto += "\n" + resto[:MAX_CHARS - len(texto) - 1] + ("\n[… resumo cortado: arquivo grande]" if len(texto) + len(resto) + 1 > MAX_CHARS else "")
+        return texto
     if len(texto) > MAX_CHARS:
         texto = texto[:MAX_CHARS] + "\n[… resumo cortado: arquivo grande]"
     return texto
