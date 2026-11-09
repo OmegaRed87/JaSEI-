@@ -20,7 +20,7 @@ def linha_trecho(ws, r, a, b, comp, prof_formula=False):
         ws[f"{c}{r}"] = v
     ws[f"F{r}"], ws[f"G{r}"], ws[f"H{r}"], ws[f"I{r}"] = comp, 0.6, "simples", "PA1"
     ws[f"J{r}"] = f"=+G{r}*1.2"
-    ws[f"L{r}"], ws[f"M{r}"] = ("=1+0", "=1+0") if prof_formula else (1.8, 1.8)
+    ws[f"L{r}"], ws[f"M{r}"] = ("=RESUMO!A1+0", "=RESUMO!A1+0") if prof_formula else (1.8, 1.8)
     ws[f"N{r}"] = f"=(L{r}+M{r})/2"
     ws[f"O{r}"] = 2.8
     ws[f"P{r}"] = f"=ROUND(N{r}*O{r}*F{r},2)"
@@ -125,7 +125,7 @@ class TestPreencher(unittest.TestCase):
 
     def test_nao_escreve_sobre_formula(self):
         r, wb = self.rodar(TRES, prof_formula=True)
-        self.assertEqual(wb["L. GAP "]["L7"].value, "=1+0")
+        self.assertEqual(wb["L. GAP "]["L7"].value, "=RESUMO!A1+0")
         self.assertTrue(any("fórmula" in a for a in r["alertas"]))
 
     def test_aba_com_espaco_no_nome(self):
