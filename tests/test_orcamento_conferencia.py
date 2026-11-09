@@ -95,7 +95,7 @@ class ConferenciaTests(unittest.TestCase):
         novos = {"SINAPI": {"onerado": {"composicao": {"95875": [2.75, "", ""]}}, "_mes": "2026-09"}}
         r = O.simular_revisao(res, novos)
         self.assertEqual((r["atualizados"], r["mantidos"]), (1, 1))
-        self.assertEqual(r["itens"][0]["parcial_novo"], round(20 * round(2.75 * 1.22, 2), 2))
+        self.assertEqual(r["itens"][0]["parcial_novo"], O.r2(20 * O.r2(2.75 * 1.22)))   # 3,355 → 3,36 (ROUND do Excel; round() do Python dava 3,35)
         self.assertEqual(r["itens"][1]["parcial_novo"], 7.20)
 
     def test_numero_em_texto_com_virgula(self):

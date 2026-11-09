@@ -11577,6 +11577,9 @@ def proxima_peca_pacote(digitos):
     pac = ler_pacote(digitos)
     if not pac or pac.get("cancelado_em") or pac.get("concluido_em"):
         return
+    if pac.get("em_redacao") and tarefa.ocupada():    # toque duplo em ▶️ Continuar: não redige a mesma peça 2×
+        enviar("⏳ Há uma peça deste pacote em redação; o pacote segue sozinho quando ela terminar.")
+        return
     if not pac.get("fila"):
         pac["concluido_em"] = datetime.now().isoformat(timespec="minutes")
         _gravar_json_atomico(arq_pacote(digitos), pac)
@@ -11624,13 +11627,15 @@ def proxima_peca_pacote(digitos):
 
     def depois(mid):
         p2 = ler_pacote(digitos) or {}
-        if p2.get("fila") and p2.get("em_redacao") == mid:
+        minha = p2.get("em_redacao") == mid
+        if p2.get("fila") and minha:
             p2["fila"].pop(0)
             p2["feitos"].append(mid)
             p2.pop("em_redacao", None)
             _gravar_json_atomico(arq_pacote(digitos), p2)
         mostrar_minuta(mid)
-        em_thread(proxima_peca_pacote, digitos)
+        if minha:                                     # peça de outra rodada não dispara a próxima de novo
+            em_thread(proxima_peca_pacote, digitos)
 
     processar_minuta(m["id"], f"📦 {ordem}/{total} {rotulo_peca(peca)[:40]}", depois=depois)
 
@@ -11926,7 +11931,7 @@ def _orcar_projeto(digitos):
         enviar("📐 Faltam os arquivos do projeto ou a planilha-modelo. Toque em 📐 Orçar projeto de novo para ver.")
         return
     est = M.estado_obra(digitos)
-    ass = _assinatura_orcamento(arqs, mods, est)
+    ass = _assinatura_orcamento(arqs, est)
     ultima = M.pasta_obra(digitos) / f"R{est.get('rev')}" / "resultado.json"
     if est.get("rev") and est.get("assinatura") == ass and ultima.exists():
         r = json.loads(ultima.read_text(encoding="utf-8"))
@@ -11961,7 +11966,7 @@ def _orcar_projeto(digitos):
         return
     registrar("orçar projeto", f"{numero} R{r['rev']}")
     est = M.estado_obra(digitos)
-    est["assinatura"] = _assinatura_orcamento(arqs, mods, est)
+    est["assinatura"] = _assinatura_orcamento(arqs, est)
     M.gravar_estado_obra(digitos, est)
     for papel in M.PAPEIS:
         enviar_arquivo(r["planilhas"][papel], f"📐 {numero} · R{r['rev']} · {papel}")
@@ -11977,11 +11982,12 @@ def _hash_arquivo(a, n=12):
     return h.hexdigest()[:n]
 
 
-def _assinatura_orcamento(arqs, mods, est):
-    """Conteúdo dos arquivos do projeto, das planilhas-modelo e das aprovadas: igual = nada mudou."""
+def _assinatura_orcamento(arqs, est):
+    """Conteúdo dos arquivos do projeto, das informações da obra e das aprovadas: igual = nada mudou. Os modelos
+    ficam de fora: depois da R1 o modelo é a própria última revisão do robô e mudaria a cada rodada."""
     aprov = [(est.get("aprovada") or {}).get(p, {}).get("arquivo") for p in sorted(est.get("aprovada") or {})]
     partes = [json.dumps(est.get("info") or {}, sort_keys=True)]          # informações da obra mudaram = refazer
-    for a in [*sorted(map(str, arqs)), *(str(mods[p]) for p in sorted(mods)), *filter(None, aprov)]:
+    for a in [*sorted(map(str, arqs)), *filter(None, aprov)]:
         try:
             partes.append(f"{Path(a).name}:{_hash_arquivo(a)}")
         except OSError:
@@ -12106,18 +12112,31 @@ def receber_projeto(msg, digitos):
         import shutil
         import zipfile
         total, recusados = 0, []
-        with zipfile.ZipFile(arq) as z:
-            for i in z.infolist():
-                alvo = pasta / Path(i.filename).name    # só o nome: nada sai da pasta do projeto
-                if i.is_dir() or alvo.suffix.lower() not in EXT_PROJETO:
-                    continue
-                if i.file_size > MAX_MEMBRO_ZIP or total + i.file_size > MAX_TOTAL_ZIP:
-                    recusados.append(i.filename)
-                    continue
-                total += i.file_size
-                with z.open(i) as origem, open(alvo, "wb") as destino:
-                    shutil.copyfileobj(origem, destino, 1024 * 1024)
+        gravados, renomeados = set(), []
+        try:
+            with zipfile.ZipFile(arq) as z:
+                for i in z.infolist():
+                    alvo = pasta / Path(i.filename).name    # só o nome: nada sai da pasta do projeto
+                    if i.is_dir() or alvo.suffix.lower() not in EXT_PROJETO:
+                        continue
+                    if i.file_size > MAX_MEMBRO_ZIP or total + i.file_size > MAX_TOTAL_ZIP:
+                        recusados.append(i.filename)
+                        continue
+                    if alvo in gravados:                    # mesmo nome em subpastas: não sobrescreve o anterior
+                        alvo = pasta / (re.sub(r"[^\w.\- ]", "_", Path(i.filename).parent.name) + "_" + alvo.name)
+                        renomeados.append(alvo.name)
+                    gravados.add(alvo)
+                    total += i.file_size
+                    with z.open(i) as origem, open(alvo, "wb") as destino:
+                        shutil.copyfileobj(origem, destino, 1024 * 1024)
+        except zipfile.BadZipFile:
+            arq.unlink()
+            enviar(f"⚠️ {esc(nome)} não é um zip válido (corrompido no envio?). Mande de novo.", html=True)
+            return
         arq.unlink()
+        if renomeados:
+            enviar("ℹ️ Nomes repetidos em subpastas do zip, renomeados com o nome da pasta: "
+                   + esc(", ".join(renomeados[:10])), html=True)
         if recusados:
             enviar("⚠️ Arquivos do zip grandes demais para o Raspberry, não extraídos: " + esc(", ".join(recusados[:10])),
                    html=True)
@@ -12145,7 +12164,13 @@ def tratar_botao_orcar(acao, resto, msg_id):
         M = _montagem()
         papel, pasta_id = partes[2], partes[3]
         pasta = sei_unidades.raiz() / "envios" / "orcamentos" / re.sub(r"[^\w]", "", pasta_id)
-        arq = next((a for a in sorted(pasta.glob("*")) if a.suffix.lower() in (".xls", ".xlsx", ".xlsm")), None)
+        try:                                        # a planilha conferida (não o comparativo_R+1 gerado ao lado)
+            arq = pasta / Path(json.loads((pasta / "conferencia.json").read_text(encoding="utf-8"))["arquivo"]).name
+        except (OSError, ValueError, KeyError, TypeError):
+            arq = None
+        if not arq or not arq.exists():
+            arq = next((a for a in sorted(pasta.glob("*")) if a.suffix.lower() in (".xls", ".xlsx", ".xlsm")
+                        and not a.name.lower().startswith("comparativo_")), None)
         if not arq or papel not in M.PAPEIS:
             enviar("⚠️ Não achei a planilha recebida.")
             return
@@ -12926,11 +12951,16 @@ def dom_teste_modelos(modelos=("haiku",)):
     finally:
         dm.caminho_leitura = original
         DOM.update(ativo=False, atual="")
+        with DOM["trava"]:
+            seguinte = DOM["fila"].pop(0) if DOM["fila"] else None     # pedidos que chegaram durante o teste
     linhas += ["", "<i>Os resumos de cada modelo vêm a seguir em arquivo. Para trocar o modelo do Diário, mude "
                    "DOM_MODELO no topo do sei_bot.py (ou peça aqui).</i>"]
     enviar("\n".join(linhas), html=True, chat=CHAT_ID)
     for arq in arquivos:
         enviar_pdf(CHAT_ID, arq, f"📰 Resumo do Diário de {dia:%d/%m} · {arq.stem.split('_', 1)[1].capitalize()}")
+    if seguinte:
+        ATUAL.chat = seguinte[0]
+        dom_ler(*seguinte[1:])
 
 
 def dom_foco(dm, chat=None):
@@ -13116,23 +13146,37 @@ def dom_ler(pedido, dia_iso="", automatico=False, refazer=False):
                        "começa assim que esta leitura terminar.")
             return
         DOM.update(ativo=True, parar=False)
-    while True:
-        try:
-            _dom_ler(pedido, dia_iso, automatico, refazer)
-        except Exception as e:
-            evento("erro", onde="dom_ler", erro=repr(e)[:300])
-            if automatico and dia_iso:
-                dom_auto_marcar(__import__("datetime").date.fromisoformat(dia_iso), parou=f"falha interna: {e}")
-            else:
-                enviar(f"⚠️ Falha interna na leitura do Diário: {e}")
-        with DOM["trava"]:
-            if not DOM["fila"]:
-                DOM.update(ativo=False, atual="", parar=False)
-                return
-            chat, pedido, dia_iso, automatico = DOM["fila"].pop(0)
-            refazer = False
-            DOM["parar"] = False
-        ATUAL.chat = chat
+    saiu = False                                  # saída normal já liberou DOM["ativo"] sob a trava
+    try:
+        while True:
+            try:
+                _dom_ler(pedido, dia_iso, automatico, refazer)
+            except Exception as e:
+                evento("erro", onde="dom_ler", erro=repr(e)[:300])
+                try:
+                    if automatico and dia_iso:
+                        dom_auto_marcar(__import__("datetime").date.fromisoformat(dia_iso), parou=f"falha interna: {e}")
+                    else:
+                        enviar(f"⚠️ Falha interna na leitura do Diário: {e}")
+                except Exception as e2:             # Telegram fora do ar não pode deixar a leitura "ativa" para sempre
+                    evento("erro", onde="dom_ler aviso", erro=repr(e2)[:200])
+            with DOM["trava"]:
+                prox = None
+                while DOM["fila"] and prox is None:
+                    c = DOM["fila"].pop(0)
+                    if not (c[3] and c[2] and modulo_dom().ler_estado().get("lido_ok") == c[2]):
+                        prox = c                    # automático de dia já lido: não repassa 2× a todos
+                if prox is None:
+                    DOM.update(ativo=False, atual="", parar=False)
+                    saiu = True
+                    return
+                chat, pedido, dia_iso, automatico = prox
+                refazer = False
+                DOM["parar"] = False
+            ATUAL.chat = chat
+    finally:
+        if not saiu:
+            DOM.update(ativo=False, atual="", parar=False)
 
 
 def _dom_ler(pedido, dia_iso, automatico, refazer):

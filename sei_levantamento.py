@@ -19,7 +19,10 @@ def numero(v):
         return None
     if isinstance(v, (int, float)):
         return float(v)
-    m = re.search(r"-?\d+(?:[.,]\d+)?", str(v))
+    s = str(v)
+    if re.search(r"\d,\d", s):                         # "1.234,56": o ponto é milhar quando há vírgula decimal
+        s = re.sub(r"\.(?=\d{3}\b)", "", s)
+    m = re.search(r"(?:^\s*-)?\d+(?:[.,]\d+)?", s)      # sinal só no início ("PV-12" → 12)
     return float(m[0].replace(",", ".")) if m else None
 
 
@@ -117,7 +120,7 @@ def ler_notas_gap(xlsx):
         a, b = cel(c_tr), cel(c_tr + 1)
         d, e = cel(c_tr + 3), cel(c_tr + 4)
         secao, tipo = _secao_linha(ws, r, cols["secao"])
-        out.append({"rede": rede, "de": f"{a} {b}".strip(), "para": f"{d or ''} {e or ''}".strip(),
+        out.append({"rede": rede, "de": f"{a or ''} {b or ''}".strip(), "para": f"{d or ''} {e or ''}".strip(),
                     "logradouro": str(cel(log) or "").strip(), "comp": numero(cel(c_comp)), "secao": secao,
                     "tipo": tipo, "classe": str(cel(cols.get("classe")) or "").strip(),
                     "material": str(cel(cols.get("material")) or "").strip(),
@@ -139,8 +142,8 @@ def ler_resumo_gap(xlsx):
                 continue
             secoes = {}
             k = c.column + 1
-            while numero(ws.cell(c.row, k).value) is not None:
-                secoes[k] = numero(ws.cell(c.row, k).value)
+            while _secao(ws.cell(c.row, k).value)[0] is not None:     # "3x0,90" → 0,90 (não 3)
+                secoes[k] = _secao(ws.cell(c.row, k).value)[0]
                 k += 1
             if not secoes:
                 continue
@@ -173,6 +176,8 @@ def ler_nota_pav(xlsx):
         for r in range(linha + 1, ws.max_row + 1):
             cel = lambda k: ws.cell(r, cols[k]).value if k in cols else None
             comp = numero(cel("comp"))
+            if any(norm_rotulo(ws.cell(r, k).value).startswith("total") for k in range(1, min(ws.max_column, 8) + 1)):
+                continue                                        # linha TOTAL não entra na soma
             if not comp or not cel("local") and not numero(cel("largura")):
                 continue
             out.append({"local": str(cel("local") or "").strip(), "largura": numero(cel("largura")), "comp": comp,

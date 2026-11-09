@@ -9,6 +9,7 @@ from pathlib import Path
 import openpyxl
 import openpyxl.drawing.image
 import openpyxl.reader.drawings
+from openpyxl.cell.cell import MergedCell
 from openpyxl.formula.tokenizer import Tokenizer
 from openpyxl.formula.translate import Translator
 
@@ -123,6 +124,19 @@ def ajustar_linhas(wb, ws, fim, delta, modelo=None):
     if ws.print_area:                                   # Anexo VIII em PDF: a área de impressão acompanha as linhas
         areas = [_desloca_ref(a.rsplit("!", 1)[-1], fim, delta) for a in str(ws.print_area).split(",")]
         ws.print_area = ",".join(a for a in areas if a != "#REF!")
+    for nome in list(wb.defined_names.values()) + [d for w in wb.worksheets for d in w.defined_names.values()]:
+        if nome.attr_text and "!" in nome.attr_text:    # nomes definidos que apontam para a aba
+            nome.attr_text = _desloca_formula("=" + nome.attr_text, ws.title, None, fim, delta)[1:]
+    dims = {k: (d.height, d.hidden) for k, d in ws.row_dimensions.items()}      # altura/oculta das linhas
+    for k in [k for k in dims if k > fim + min(delta, 0)]:
+        ws.row_dimensions[k].height, ws.row_dimensions[k].hidden = None, False
+    for k, (h, ocul) in dims.items():
+        if k > fim:
+            ws.row_dimensions[k + delta].height, ws.row_dimensions[k + delta].hidden = h, ocul
+    if delta > 0 and modelo in dims:
+        for k in range(fim + 1, fim + delta + 1):
+            ws.row_dimensions[k].height, ws.row_dimensions[k].hidden = dims[modelo]
+    # shortcut: conditional_formatting, data_validations e row_breaks não são deslocados; tratar se o modelo usar
     for w in wb.worksheets:
         for row in w.iter_rows():
             for c in row:
@@ -207,6 +221,10 @@ def _classe(t):
 
 def _escrever(ws, r, col, valor, origem, res, nome_col):
     c = ws.cell(r, col)
+    if isinstance(c, MergedCell):
+        res["alertas"].append(f"{ws.title.strip()}!{c.coordinate}: célula mesclada em \"{nome_col}\"; "
+                              f"valor do projeto ({valor}) não escrito")
+        return
     if formula(c.value):
         res["alertas"].append(f"{ws.title.strip()}!{c.coordinate}: o modelo tem fórmula em \"{nome_col}\"; "
                               f"valor do projeto ({valor}) não escrito")
@@ -425,8 +443,8 @@ def _local(wb):
 
 def mesma_obra(wb, obra):
     c = _local(wb)
-    n = _nucleo(c.value.split(":", 1)[1].split(" - ")[0]) if c else ""
-    return bool(n) and n in _nucleo(obra)
+    n = _nucleo(c.value.split(":", 1)[1]) if c else ""          # LOCAL inteiro: "Trecho A" ≠ "Trecho B"
+    return bool(n) and n == _nucleo(obra)
 
 
 def _obra_e_herdado(wb, obra, res):
@@ -470,6 +488,10 @@ def _abas_novas(wb, lev, res):
     for x in res.get("escolhas") or []:                 # modelo da mesma obra ≠ projeto: o orçamentista decide
         d.append([x["item"], x["projeto"], x["modelo"], round(x["projeto"] - x["modelo"], 2), None,
                   f"{x['onde']} × planilha-modelo (valor do orçamentista)", "escolha do orçamentista"])
+    for row in o.iter_rows():                           # valor "=…" é texto, não fórmula
+        for c in row:
+            if c.data_type == "f":
+                c.data_type = "s"
     for ws, larg in ((o, (14, 10, 16, 90)), (d, (60, 12, 12, 12, 10, 80, 22))):
         for i, w in enumerate(larg):
             ws.column_dimensions[chr(65 + i)].width = w
@@ -521,6 +543,11 @@ def _por(c, valor, origem, res):
         res["alertas"].append(f"{c.parent.title.strip()}!{c.coordinate}: fórmula no modelo; valor informado "
                               f"({valor}) não escrito")
         return
+    if isinstance(c, MergedCell) or (c.value not in (None, "") and not formula(c.value)
+                                     and (isinstance(c.value, bool) or not isinstance(c.value, (int, float)))):
+        res["alertas"].append(f"{c.parent.title.strip()}!{c.coordinate}: a célula tem \"{c.value}\" (não é número); "
+                              f"valor informado ({valor}) não escrito — layout do modelo mudou?")
+        return
     c.value = valor
     res["escritas"].append({"aba": c.parent.title, "celula": c.coordinate, "valor": valor, "origem": origem})
 
@@ -537,6 +564,19 @@ def _quadro_resumo(rs, titulo, chaves):
         if k:
             out[k] = rs.cell(r, t.column + 1)
     return out
+
+
+def _data_base_confere(db, texto_modelo):
+    """Compara por fonte (SINAPI agosto ≠ SICRO agosto) com o parser de mês do sei_orcamento; sem fonte, o mês
+    tem de aparecer em alguma fonte do modelo; texto que não vira mês: compara o texto."""
+    import sei_orcamento as so
+    dm, tm = so.declarados_do_texto(db), so.declarados_do_texto(texto_modelo)
+    if dm:
+        return all(tm.get(f) == ms for f, ms in dm.items())
+    m = so.mes_declarado(db)
+    if m:
+        return any(m in ms for ms in tm.values()) or m == so.mes_declarado(texto_modelo)
+    return norm_rotulo(db) in norm_rotulo(texto_modelo)
 
 
 def _aplicar_info(wb, info, res, bdi_modelo=None):
@@ -586,7 +626,7 @@ def _aplicar_info(wb, info, res, bdi_modelo=None):
                 _por(pre.cell(r, cols["quant"]), 0, f"não se aplica ({ORIGEM_BOT})", res)
     db = info.get("data_base")
     texto_db = _rotulo(rs, "data base")
-    if db and not (texto_db and norm_rotulo(db) in norm_rotulo(texto_db.value)):
+    if db and not _data_base_confere(db, texto_db.value if texto_db else ""):
         # shortcut: só avisa; trocar as tabelas de preço exige o modelo na data-base nova (sei_tabelas)
         res["alertas"].append(f"Data-base informada ({db}) ≠ planilha-modelo ({texto_db.value if texto_db else '?'}): "
                               "os preços continuam os do modelo — atualizar as tabelas antes de enviar")
@@ -596,6 +636,22 @@ def _aplicar_info(wb, info, res, bdi_modelo=None):
             res["alertas"].append(f"BDI informado {info['bdi']:.2f}% ≠ modelo ({modelo}): ajustar a aba BDI")
     if premissas:
         res["alertas"].append("Premissas da planilha-modelo (não informadas no bot): " + "; ".join(premissas))
+
+
+def _bdi_resumo(xlsx):
+    rs = aba(openpyxl.load_workbook(xlsx, data_only=True), "RESUMO")
+    c = _rotulo(rs, "bdi =")
+    v = rs.cell(c.row, c.column + 1).value if c else None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _do_resultado(xlsx, chave):
+    """Valor guardado no resultado.json da pasta da revisão (a planilha do robô, salva pelo openpyxl, não tem
+    valores calculados; o resultado.json guarda BDI e premissas lidos da cópia recalculada)."""
+    try:
+        return json.loads((Path(xlsx).parent / "resultado.json").read_text(encoding="utf-8")).get(chave)
+    except (OSError, ValueError):
+        return None
 
 
 def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None):
@@ -618,9 +674,9 @@ def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None):
     _obra_e_herdado(wb, obra, res)
     bdi = None
     if (info or {}).get("bdi") is not None:
-        rs = aba(openpyxl.load_workbook(modelo, data_only=True), "RESUMO")
-        bdi = _rotulo(rs, "bdi =")
-        bdi = rs.cell(bdi.row, bdi.column + 1).value if bdi else None
+        bdi = _bdi_resumo(modelo)
+        if bdi is None:                                   # salvo pelo openpyxl (revisão): sem valores em cache
+            bdi = _do_resultado(modelo, "bdi")
     _aplicar_info(wb, info, res, bdi)
     _abas_novas(wb, lev, res)
     Path(saida).parent.mkdir(parents=True, exist_ok=True)
@@ -651,11 +707,13 @@ def pasta_obra(dig):
 
 
 def _rev_do_nome(nome):
-    m = re.search(r"\bR\.?\s*0*(\d+)\b|_R0*(\d+)", nome, re.I)
-    return int(m[1] or m[2]) if m else -1
+    m = re.search(r"(?<![A-Za-z])R\.?\s*0*(\d{1,2})\b", nome, re.I)      # "R 2026" não é revisão
+    return int(m[1]) if m else -1
 
 
 def papel_do_nome(nome):
+    if Path(nome).suffix.lower() not in (".xls", ".xlsx", ".xlsm"):   # DWG/PDF "des"/"memorial" é projeto
+        return None
     n = norm_rotulo(nome)
     return ("memoria" if "anexo viii" in n or "memorial" in n or "memoria de calculo" in n else
             "desonerado" if "desonerad" in n or re.search(r"\bdes\b", n) else
@@ -669,7 +727,7 @@ def modelos_da_obra(pasta):
         if a.suffix.lower() not in (".xls", ".xlsx") or a.name.startswith("~$") or "obsolet" in str(a).lower():
             continue
         papel = papel_do_nome(a.name)
-        if papel and _rev_do_nome(a.name) > _rev_do_nome(achados.get(papel, Path("")).name):
+        if papel and (papel not in achados or _rev_do_nome(a.name) > _rev_do_nome(achados[papel].name)):
             achados[papel] = a
     return achados
 
@@ -758,6 +816,8 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
             out["alertas"] += [f"[{papel}] {a}" for a in al]
             calc = recalcular(copia)
             out[f"total_{papel}"] = total_geral(calc)
+            if papel == "onerado":
+                out["bdi"], out["premissas"] = _bdi_resumo(calc), premissas_do_modelo(calc)
             conf = sei_orcamento.conferir(calc)
             out["conferencia"][papel] = {"erros": sum(1 for a in conf.get("achados", []) if a.get("nivel") == "erro"),
                                          "achados": conf.get("achados", [])[:40]}
@@ -791,8 +851,17 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None):
                      {"modelos": {p: str(m) for p, m in modelos.items()}})
     est = estado_obra(dig)
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
+    est.pop("aprovada", None)                             # a base aprovada já foi consumida por esta rodada
     gravar_estado_obra(dig, est)
     return out
+
+
+def _fill_de(d):
+    if not d.get("t"):
+        return PatternFill()
+    cor = Color(rgb=d["rgb"]) if d.get("rgb") else Color(theme=d["theme"], tint=d.get("tint") or 0) \
+        if d.get("theme") is not None else None
+    return PatternFill(d["t"], fgColor=cor) if cor else PatternFill()
 
 
 def pdfs(dir_rev, planilhas=None):
@@ -811,9 +880,9 @@ def pdfs(dir_rev, planilhas=None):
             for nome in TITULOS_EXTRAS + ("COMPARATIVO",):
                 if nome in wb.sheetnames:
                     del wb[nome]
-            for aba_, cel in pintadas.get(p, []):
+            for aba_, cel, *f0 in pintadas.get(p, []):
                 if aba_ in wb.sheetnames:
-                    wb[aba_][cel].fill = PatternFill()
+                    wb[aba_][cel].fill = _fill_de(f0[0]) if f0 and f0[0] else PatternFill()
             limpa = Path(tmp) / f"{Path(NOMES_PDF[p]).stem}.xlsx"
             wb.save(limpa)
             saida.append(sei_orcamento.exportar_pdf(limpa, dir_rev / "pdf" / NOMES_PDF[p]))
@@ -821,7 +890,7 @@ def pdfs(dir_rev, planilhas=None):
 
 
 # ---------------------------------------------------------------- revisões do projeto e versão aprovada
-from openpyxl.styles import PatternFill  # noqa: E402
+from openpyxl.styles import Color, PatternFill  # noqa: E402
 
 AMARELO = PatternFill("solid", fgColor="FFFF00")
 
@@ -883,8 +952,12 @@ def _comparativo(arq, comp, base_valores, escritas):
     pintadas = []
     for e in escritas:
         if base_valores.get((e["aba"], e["celula"])) != e["valor"] and e["aba"] in wb.sheetnames:
+            f0 = wb[e["aba"]][e["celula"]].fill
             wb[e["aba"]][e["celula"]].fill = AMARELO
-            pintadas.append([e["aba"], e["celula"]])
+            cor = f0.fgColor
+            pintadas.append([e["aba"], e["celula"], {"t": f0.patternType, "rgb": cor.rgb if cor.type == "rgb" else None,
+                                                     "theme": cor.theme if cor.type == "theme" else None,
+                                                     "tint": cor.tint}])    # fill original, restaurado no PDF
     if "COMPARATIVO" in wb.sheetnames:
         del wb["COMPARATIVO"]
     ws = wb.create_sheet("COMPARATIVO")
@@ -936,6 +1009,7 @@ def revisar(numero, arquivos, obra=None, lev=None):
     out = _resultado(dig, rev, obra, lev, res, saidas, base_dir,
                      {"comparativo": comp, "base": base, "pintadas": pintadas})
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
+    est.pop("aprovada", None)                             # a base aprovada já foi consumida: _versao_final usa a última
     gravar_estado_obra(dig, est)
     return out
 
@@ -1027,7 +1101,7 @@ def premissas_do_modelo(xlsx):
                 if isinstance(v, (int, float)) and norm_rotulo(rot) != "local":
                     nome = rot.strip().lower()
                     out.append((f"DT {nome} (km)" if dt else f"Boca de lobo {nome} (un)", v))
-    return out
+    return out or [tuple(x) for x in _do_resultado(xlsx, "premissas") or []]   # revisão: valores do R anterior
 
 
 def _entradas(xlsx):
