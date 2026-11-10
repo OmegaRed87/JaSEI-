@@ -1,6 +1,6 @@
 """'L. PAV ', 'L. REC.' e ramais (sei_montagem.preencher): estacas e tráfego lidos do DWG de pavimentação; o que o
-projeto não traz (ramais, segmentos de restauração, quantitativo do projetista) fica como escolha do orçamentista
-quando a planilha-modelo é da mesma obra, e é zerado quando é de outra. Layout imita a João Leite R07."""
+projeto não traz (ramais, segmentos de restauração, quantitativo do projetista) fica como premissa declarada e
+item de DECISÕES, seja a planilha-modelo da mesma obra ou de outra. Layout imita a João Leite R07."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,31 +68,25 @@ class TestPavRec(unittest.TestCase):
         self.assertEqual((p["L16"].value, p["H16"].value), ("médio", "=ROUND(D16*20+F16,2)"))
         self.assertIn("perfil LD", self.origem(r, "L. PAV", "F16"))
 
-    def test_outra_obra_sem_eixo_zera_e_apaga_quantitativo(self):
-        r, wb = self.rodar("RUA X")
-        p = wb["L. PAV "]
-        self.assertEqual((p["D16"].value, p["F16"].value), (0, 0))
-        self.assertIsNone(p["H19"].value)
-        self.assertTrue(any("QUANT. CONFORME PROJETO" in a for a in r["alertas"]))
-        self.assertEqual(wb["L. REC."]["F15"].value, 0)
-        self.assertTrue(any("L. REC." in a and "zerados" in a for a in r["alertas"]))
+    def test_sem_dado_do_projeto_fica_premissa_declarada_em_qualquer_obra(self):
+        # 2026-11-09: mesma_obra/ESCOLHA saíram; o modelo é só estrutura e nada é mantido nem zerado sozinho
+        for obra in ("RUA X", JL):
+            r, wb = self.rodar(obra, ramal=True)
+            self.assertEqual(wb["L. PAV "]["F16"].value, 16.09)
+            self.assertEqual(wb["L. PAV "]["H19"].value, 1546.59)
+            self.assertEqual(wb["L. REC."]["F15"].value, 380)
+            self.assertEqual(wb["L. GAP "]["F10"].value, 50.0)
+            for aba, cel in (("L. PAV", "F16"), ("L. PAV", "H19"), ("L. REC.", "F15"), ("L. GAP", "F10")):
+                self.assertTrue(self.origem(r, aba, cel).startswith("premissa declarada —"), (aba, cel))
+            self.assertFalse(any("zerad" in a for a in r["alertas"]))
+            ids = [x["id"] for x in r["decididos"]]
+            self.assertTrue({"L. REC.:segmento_1", "L. GAP:ramal c/ corte"} <= set(ids)
+                            and any(i.startswith("L. PAV:") for i in ids), ids)
 
-    def test_mesma_obra_sem_dado_do_projeto_e_escolha_do_orcamentista(self):
-        r, wb = self.rodar(JL, ramal=True)
-        self.assertEqual(wb["L. PAV "]["F16"].value, 16.09)
-        self.assertEqual(wb["L. PAV "]["H19"].value, 1546.59)
-        self.assertEqual(wb["L. REC."]["F15"].value, 380)
-        self.assertEqual(wb["L. GAP "]["F10"].value, 50.0)                 # ramal medido pelo orçamentista
-        for aba, cel in (("L. PAV", "F16"), ("L. PAV", "H19"), ("L. REC.", "F15"), ("L. GAP", "F10")):
-            self.assertIn("escolha do orçamentista", self.origem(r, aba, cel) or "", (aba, cel))
-        self.assertFalse(any("zerad" in a for a in r["alertas"]))
-
-    def test_mesma_obra_comprimento_diferente_vai_para_divergencias(self):
+    def test_comprimento_diferente_do_modelo_vale_o_projeto_sem_divergencia(self):
         r, wb = self.rodar(JL, trechos=[("1", "2", 130.0), ("2", "3", 74.34), ("3", "4", 74.39)])
-        self.assertEqual(wb["L. GAP "]["F7"].value, 130.0)                 # o projeto vale; o modelo fica registrado
-        d = [[c.value for c in row] for row in wb["DIVERGÊNCIAS"].iter_rows(min_row=2)]
-        self.assertEqual(len(d), 1)
-        self.assertEqual((d[0][1], d[0][2], d[0][6]), (130.0, 126.2, "escolha do orçamentista"))
+        self.assertEqual(wb["L. GAP "]["F7"].value, 130.0)                 # o modelo não é alvo
+        self.assertEqual(wb["DIVERGÊNCIAS"].max_row, 1)
 
 
 def txt(t, p, cam):

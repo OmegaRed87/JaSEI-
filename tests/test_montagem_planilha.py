@@ -169,10 +169,13 @@ class TestPreencher(unittest.TestCase):
         self.assertEqual([ws[f"O{k}"].value for k in (10, 11)], [2.8, 2.8])
         self.assertEqual(ws["P11"].value, "=ROUND(N11*O11*F11,2)")
 
-    def test_ramais_do_modelo_zerados(self):
+    def test_ramais_sem_levantamento_ficam_como_premissa(self):
+        # 2026-11-09: o robô não zera sozinho; sem ramais no levantamento, o do modelo fica declarado e vai a DECISÕES
         r, wb = self.rodar(TRES, ramal=True)
-        self.assertEqual(wb["L. GAP "]["F10"].value, 0)
-        self.assertTrue(any("RAMAL C/ CORTE" in a and "zerad" in a for a in r["alertas"]))
+        self.assertEqual(wb["L. GAP "]["F10"].value, 50.0)
+        e = next(e for e in r["escritas"] if e["celula"] == "F10")
+        self.assertTrue(e["origem"].startswith("premissa declarada —"))
+        self.assertIn("L. GAP:ramal c/ corte", [x["id"] for x in r["decididos"]])
 
     def test_area_de_impressao_acompanha_as_linhas(self):
         m = modelo(self.p)

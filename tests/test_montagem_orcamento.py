@@ -85,8 +85,8 @@ class TestOrcamento(unittest.TestCase):
             mods[papel] = modelo(d)
         real = M.preencher
 
-        def preencher(modelo_, lev_, saida, obra, regime, info=None):
-            r = real(modelo_, lev_, saida, obra, regime)
+        def preencher(modelo_, lev_, saida, obra, regime, info=None, decisoes=None):
+            r = real(modelo_, lev_, saida, obra, regime, decisoes=decisoes)
             if mexer and regime == "desonerado":            # célula de entrada diferente no desonerado
                 wb = openpyxl.load_workbook(saida)
                 wb["L. GAP "]["F7"] = 999

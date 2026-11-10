@@ -95,13 +95,6 @@ class TestMes(unittest.TestCase):
 
 
 class TestMontagem(unittest.TestCase):
-    def test_mesma_obra_compara_o_local_inteiro(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            wb = openpyxl.load_workbook(modelo(Path(tmp)))
-            wb["RESUMO"]["K19"] = "LOCAL: Av. Anhanguera - Trecho A"
-            self.assertFalse(M.mesma_obra(wb, "Av. Anhanguera - Trecho B"))
-            self.assertTrue(M.mesma_obra(wb, "AV. ANHANGUERA - TRECHO A"))
-
     def test_papel_so_em_planilha(self):
         self.assertIsNone(M.papel_do_nome("memorial descritivo.pdf"))
         self.assertIsNone(M.papel_do_nome("rede des 01.dwg"))

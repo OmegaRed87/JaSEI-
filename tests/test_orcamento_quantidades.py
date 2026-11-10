@@ -119,16 +119,19 @@ class TestDefeitos(unittest.TestCase):
         self.assertIn("escora a partir de 1,30 m", res["alertas"][0])
         self.assertEqual(res["valores"][res["alertas"][0]], 318629.0)
 
-    # 4. ramais com soma digitada são zerados em obra diferente
-    def test_4_ramal_com_soma_digitada_zerado(self):
+    # 4. a soma digitada do modelo é valor, não fórmula: é trocada pela soma dos ramais do projeto (2026-11-09: antes,
+    # zerada; agora o robô calcula os ramais)
+    def test_4_ramal_com_soma_digitada_trocada_pelos_ramais_do_projeto(self):
         arq = modelo(self.p, ramal=True)
         wb = openpyxl.load_workbook(arq)
         wb["L. GAP "]["F10"] = "=18.57+3.51+19.72"
         wb.save(arq)
-        r, wb = self.preencher(lev(TRES), arq)
-        self.assertEqual(wb["L. GAP "]["F10"].value, 0)
+        lv = lev(TRES)
+        lv["ramais"] = {"itens": [{"grupo": "1", "pv": "2", "tipo": "PV-BL", "classe": "projeto", "comp": c,
+                                   "corte": True, "premissa": False, "origem": "DWG REDE 1.dwg"} for c in (12.5, 7.25)]}
+        r, wb = self.preencher(lv, arq)
+        self.assertEqual(wb["L. GAP "]["F10"].value, "=12.5+7.25")
         self.assertFalse(any("fórmula" in a for a in r["alertas"]))
-        self.assertTrue(any("comprimento zerado" in a for a in r["alertas"]))
 
     # 5. quantidades digitadas fora das abas L. (herdadas da planilha-modelo)
     def test_5_quantidades_herdadas_na_origem_e_aviso_em_reais(self):
