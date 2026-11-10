@@ -11653,7 +11653,8 @@ def abrir_pedido_do_portal(pasta):
             pedido = sei_portal.ler_pedido(pasta)
             try:
                 import sei_correio
-                sei_correio.enviar(pedido["requerimento"]["email"], *sei_portal.mensagem_do_processo(pedido, numero))
+                assunto, texto, formatado = sei_portal.mensagem_do_processo(pedido, numero)
+                sei_correio.enviar(pedido["requerimento"]["email"], assunto, texto, html=formatado)
                 correio = ""
             except Exception as e:
                 correio = str(e)[:200] or type(e).__name__

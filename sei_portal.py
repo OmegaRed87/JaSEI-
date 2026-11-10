@@ -465,19 +465,32 @@ def concluir(pasta, numero):
     return destino
 
 
+PESQUISA_PUBLICA = ("https://sei.goiania.go.gov.br/sei/modulos/pesquisa/md_pesq_processo_pesquisar.php?acao_externa="
+                    "protocolo_pesquisar&acao_origem_externa=protocolo_pesquisar&id_orgao_acesso_externo=0")
+
+
 def mensagem_do_processo(pedido, numero):
-    """(assunto, texto) do e-mail que informa o número do processo ao requerente."""
+    """(assunto, texto, html) do e-mail que informa o número do processo ao requerente; o html traz o link da
+    pesquisa pública do SEI em "acompanhe por aqui"."""
     p = pedido["requerimento"]
-    return (f"Processo SEI nº {numero} - {p['empreendimento']}",
-            f"Prezado(a) {p['representante']},\n\n"
-            f"Recebemos o pedido de {'reaprovação' if p['reaprovacao'] else 'aprovação'} dos projetos de infraestrutura do "
-            f"{p['empreendimento']}, com {len(pedido['arquivos'])} arquivos, e abrimos o processo SEI nº {numero} na Gerência de "
-            "Estudos e Projetos (GEREST) da Secretaria Municipal de Infraestrutura Urbana (SEINFRA).\n\n"
-            "Guarde esse número: é por ele que se acompanha o processo. As comunicações da análise técnica serão enviadas "
-            "a este endereço de e-mail.\n\n"
-            f"Protocolo do envio pelo portal: {pedido['id'].upper()}.\n\n"
-            "Esta é uma mensagem automática.\n\n"
-            "Gerência de Estudos e Projetos\nSecretaria Municipal de Infraestrutura Urbana\nPrefeitura de Goiânia")
+    paragrafos = [
+        f"Prezado(a) {p['representante']},",
+        f"Recebemos o pedido de {'reaprovação' if p['reaprovacao'] else 'aprovação'} dos projetos de infraestrutura do "
+        f"{p['empreendimento']}, com {len(pedido['arquivos'])} arquivos, e abrimos o processo SEI nº {numero} na Gerência de "
+        "Estudos e Projetos (GEREST) da Secretaria Municipal de Infraestrutura Urbana (SEINFRA).",
+        "Guarde esse número: é por ele que se acompanha o processo. As comunicações da análise técnica serão enviadas "
+        "a este endereço de e-mail.",
+        None,                                                    # o parágrafo do acompanhamento, diferente em cada versão
+        f"Protocolo do envio pelo portal: {pedido['id'].upper()}.",
+        "Esta é uma mensagem automática."]
+    assinatura = ["Gerência de Estudos e Projetos", "Secretaria Municipal de Infraestrutura Urbana", "Prefeitura de Goiânia"]
+    acompanhe = "Para consultar o andamento na pesquisa pública do SEI, informando o número do processo, acompanhe por "
+    texto = "\n\n".join(x if x else acompanhe + f"este endereço:\n{PESQUISA_PUBLICA}" for x in paragrafos) \
+        + "\n\n" + "\n".join(assinatura)
+    e = html.escape
+    corpo = "".join(f"<p>{e(x)}</p>" if x else f'<p>{e(acompanhe)}<a href="{e(PESQUISA_PUBLICA)}">aqui</a>.</p>' for x in paragrafos)
+    return (f"Processo SEI nº {numero} - {p['empreendimento']}", texto,
+            f"<html><body>{corpo}<p>{'<br>'.join(e(x) for x in assinatura)}</p></body></html>")
 
 
 class Atendente(BaseHTTPRequestHandler):

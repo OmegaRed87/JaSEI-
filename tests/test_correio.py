@@ -49,6 +49,15 @@ class EnviarTests(unittest.TestCase):
         self.assertEqual((m["e"], m["su"]["_content"], m["mp"][0]["content"]["_content"]),
                          ([{"t": "t", "a": "fulano@exemplo.com"}], "Assunto", "Texto"))
 
+    def test_com_html_vai_texto_e_versao_formatada(self):
+        urlopen, pedidos = _zimbra(AUTH_OK, {"SendMsgResponse": {"m": [{"id": "258"}]}})
+        with patch("sei_correio.urllib.request.urlopen", urlopen):
+            sei_correio.enviar("fulano@exemplo.com", "Assunto", "Texto", CRED, html="<p>Texto <a href='x'>aqui</a></p>")
+        partes = pedidos[1]["Body"]["SendMsgRequest"]["m"]["mp"]
+        self.assertEqual(partes[0]["ct"], "multipart/alternative")
+        self.assertEqual([(x["ct"], x["content"]["_content"]) for x in partes[0]["mp"]],
+                         [("text/plain", "Texto"), ("text/html", "<p>Texto <a href='x'>aqui</a></p>")])
+
     def test_senha_errada_vira_mensagem_clara_e_nao_envia(self):
         urlopen, pedidos = _zimbra({"Fault": {"Reason": {"Text": "authentication failed"},
                                               "Detail": {"Error": {"Code": "account.AUTH_FAILED"}}}})

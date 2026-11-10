@@ -61,8 +61,9 @@ def entrar(usuario, senha):
     return r["authToken"][0]["_content"]
 
 
-def enviar(para, assunto, texto, credencial=None):
-    """Manda uma mensagem de texto simples pela caixa guardada. Devolve o identificador da mensagem enviada."""
+def enviar(para, assunto, texto, credencial=None, html=None):
+    """Manda uma mensagem pela caixa guardada: texto simples e, se vier html, também a versão com formatação (o
+    programa de e-mail de quem recebe mostra a que souber). Devolve o identificador da mensagem enviada."""
     if credencial is None:
         from sei_credencial import ler_correio
         credencial = ler_correio()
@@ -73,7 +74,9 @@ def enviar(para, assunto, texto, credencial=None):
     token = entrar(credencial["usuario"], credencial["senha"])
     r = _chamar({"SendMsgRequest": {"_jsns": "urn:zimbraMail", "m": {
         "e": [{"t": "t", "a": para.strip()}], "su": {"_content": assunto},
-        "mp": [{"ct": "text/plain", "content": {"_content": texto}}]}}}, token)
+        "mp": [{"ct": "text/plain", "content": {"_content": texto}}] if not html else
+              [{"ct": "multipart/alternative", "mp": [{"ct": "text/plain", "content": {"_content": texto}},
+                                                      {"ct": "text/html", "content": {"_content": html}}]}]}}}, token)
     return r["SendMsgResponse"]["m"][0]["id"]
 
 

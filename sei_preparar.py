@@ -1026,7 +1026,8 @@ async def incluir_externo(page, estado, numero, doc, tipos_vistos):
             try:
                 if f.name == "ifrArvore" and doc.get("nome_arvore"):
                     t = await f.locator("body").inner_text(timeout=2000)
-                    m = re.search(re.escape(doc["nome_arvore"][:30]) + r".{0,40}?\((\d{6,9})\)", t, re.S)
+                    m = re.search(re.escape(f"{tipo} {doc['nome_arvore']}"[:60]) + r".{0,40}?\((\d{6,9})\)", t, re.S) \
+                        or re.search(re.escape(doc["nome_arvore"][:30]) + r".{0,40}?\((\d{6,9})\)", t, re.S)
                     if m:
                         numsei = m.group(1)
             except Exception:

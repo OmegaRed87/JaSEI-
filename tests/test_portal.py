@@ -234,6 +234,9 @@ class DaFilaAoProcessoTests(unittest.TestCase):
         self.assertEqual(chamadas, ["iniciar", "externo"])
         self.assertEqual(correio.call_args.args[0], "fulano@exemplo.com")
         self.assertIn("26.18.000009999-9", correio.call_args.args[1])
+        self.assertIn(sei_portal.PESQUISA_PUBLICA, correio.call_args.args[2])                  # texto simples: endereço inteiro
+        self.assertIn('acompanhe por <a href="' + sei_portal.PESQUISA_PUBLICA.replace("&", "&amp;") + '">aqui</a>',
+                      correio.call_args.kwargs["html"])
         self.assertFalse(d.exists())
         pedido = sei_portal.ler_pedido(self.pasta / "abertos" / d.name)
         self.assertEqual((pedido["estado"], pedido["processo_sei"], pedido["email"]), ("aberto", "26.18.000009999-9", "enviado"))
