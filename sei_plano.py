@@ -138,6 +138,15 @@ async def conectar(pw, espera=20):
     raise erro
 
 
+PRAZO_LEITURA = 100                               # o robô mata este script aos 120 s: antes disso, fecha a aba e desiste
+
+
+def abas_sobrando(paginas):
+    """Abas do claude.ai que sobraram de uma leitura morta no meio (ficavam abertas, gastando processador). A aba
+    de login que espera o código do e-mail não entra."""
+    return [p for p in paginas if "claude.ai" in p.url and fora_do_login(p.url)]
+
+
 async def ler_pagina():
     from playwright.async_api import async_playwright
     async with async_playwright() as pw:
@@ -146,9 +155,16 @@ async def ler_pagina():
         except Exception:
             return 4, {"ok": False, "motivo": "Chrome fechado ou sem a porta 9222"}
         ctx = browser.contexts[0] if browser.contexts else await browser.new_context()
+        for velha in abas_sobrando(ctx.pages):
+            try:
+                await velha.close()
+            except Exception:
+                pass
         page = await nova_aba(ctx)
-        preso, tela, conta = False, "", ""
-        try:
+        preso, tela, conta, url, texto, demorou = False, "", "", "", "", False
+
+        async def ler():
+            nonlocal preso, tela, conta, url, texto
             await page.goto(URL_USO, wait_until="domcontentloaded", timeout=45000)
             preso = not await passar_verificacao(page)
             texto = ""
@@ -166,6 +182,11 @@ async def ler_pagina():
                 conta = (await page.evaluate(JS_CONTA) or "").strip().lower()
             if preso or (fora_do_login(url) and not PCT.search(texto)):
                 tela = await guardar_tela(page, "plano_pagina")
+
+        try:
+            await asyncio.wait_for(ler(), PRAZO_LEITURA)
+        except asyncio.TimeoutError:
+            demorou = True
         finally:
             try:
                 await page.close()
@@ -177,6 +198,8 @@ async def ler_pagina():
                                                         encoding="utf-8")
     except Exception:
         pass
+    if demorou:
+        return 1, {"ok": False, "motivo": "a página de uso do claude.ai demorou demais para carregar"}
     if preso:
         return 1, {"ok": False, "motivo": MSG_VERIFICACAO, "verificacao": True, "print": tela}
     if not fora_do_login(url):

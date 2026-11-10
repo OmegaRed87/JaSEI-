@@ -220,6 +220,31 @@ async def esperar_frame(page, nome, timeout=30):
     return None
 
 
+def nova_leitura(estado):
+    """Começa a leitura de outro documento. O corpo de um PDF grande pode terminar de chegar depois que o robô já
+    passou ao documento seguinte: sem esta marca, o seguinte ficava com o arquivo do anterior."""
+    estado["leitura"] = estado.get("leitura", 0) + 1
+    estado.setdefault("pdfs_vistos", set()).update(estado["pdfs"])   # o visualizador pode pedir de novo o PDF anterior
+    estado["pdfs"].clear()
+
+
+async def ao_responder(estado, r):
+    """Guarda o PDF que o SEI devolve, só se ele for do documento (ou da geração de PDF) em curso quando a resposta
+    COMEÇOU a chegar."""
+    if "pdf" not in r.headers.get("content-type", "").lower():
+        return
+    leitura, gerando = estado.get("leitura", 0), estado["gerando_pdf"]
+    try:
+        corpo = await r.body()
+    except Exception:
+        return
+    if gerando and estado["gerando_pdf"]:
+        estado["pdf_processo"] = corpo
+    elif (not gerando and not estado["gerando_pdf"] and leitura == estado.get("leitura", 0)
+          and r.url not in estado.get("pdfs_vistos", ())):
+        estado["pdfs"][r.url] = corpo
+
+
 def urls_vis(page):
     return tuple((achar_frame(page, n).url if achar_frame(page, n) else "") for n in FRAMES_VIS)
 
@@ -1380,7 +1405,7 @@ async def anexo_do_quadro(vis, doc_id=""):
 
 async def ler_documento(page, arvore, doc, estado, timeout=TIMEOUT_DOC):
     antes = urls_vis(page)
-    estado["pdfs"].clear()
+    nova_leitura(estado)
     estado["alerta_doc"] = None
     await clicar(arvore.locator(f"#anchor{doc['id']}"))
     vis = await esperar_troca(page, antes, estado, timeout)
@@ -3327,7 +3352,7 @@ async def baixar_um_documento(page, arvore, doc, destino, estado):
         return {"ok": False, "motivo": "documento cancelado no SEI"}
     nome = slug(doc["texto"])
     antes = urls_vis(page)
-    estado["pdfs"].clear()
+    nova_leitura(estado)
     estado["alerta_doc"] = None
     await clicar(arvore.locator(f"#anchor{doc['id']}"))
     vis = await esperar_troca(page, antes, estado)
@@ -3619,20 +3644,8 @@ async def main():
                 estado["alerta_doc"] = d.message
                 asyncio.ensure_future(d.dismiss())
 
-        async def on_resp(r):
-            if "pdf" not in r.headers.get("content-type", "").lower():
-                return
-            try:
-                corpo = await r.body()
-            except Exception:
-                return
-            if estado["gerando_pdf"]:
-                estado["pdf_processo"] = corpo
-            else:
-                estado["pdfs"][r.url] = corpo
-
         page.on("dialog", on_dialog)
-        page.on("response", lambda r: asyncio.ensure_future(on_resp(r)))
+        page.on("response", lambda r: asyncio.ensure_future(ao_responder(estado, r)))
         await preparar_downloads(browser, estado)
 
         if baixar:
