@@ -1156,7 +1156,7 @@ def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, deciso
     "memoria" (só informativo: o modelo de cada regime já traz suas tabelas). decisoes: decisões do orçamentista
     sobre os itens decididos pelo robô (docs/superpowers/specs/2026-11-09-decisoes-contrato.md)."""
     wb = openpyxl.load_workbook(modelo, keep_links=True)
-    _validar_decisoes(decisoes)
+    validar_decisoes(decisoes)
     res = {"saida": Path(saida), "escritas": [], "alertas": list(lev.get("avisos") or []), "nao_coube": [],
            "regime": regime, "divergencias": [], "valores": {}, "_itens": {}}
     _preencher_gap(wb, lev, res, anterior, info)
@@ -1381,7 +1381,7 @@ DECISOES = ("manter", "retirar", "alterar")
 _ROUND = re.compile(r"^=ROUND\((.+)\*(\$?[A-Z]+\$?\d+),2\)$")   # recomposição: =ROUND(largura*F7,2)
 
 
-def _validar_decisoes(decisoes):
+def validar_decisoes(decisoes):
     """Retirar e alterar só com justificativa; alterar com novo valor numérico. Erro claro, nada é gravado."""
     for d in decisoes or []:
         id_, dec = d.get("id"), d.get("decisao")
