@@ -127,3 +127,29 @@ Camada de rede com outras redes misturadas (por isso o filtro por PV do quadro);
 coordenadas (descartar repetidas); cores sem legenda; desenho grande para o Pi (`SANTA GENOVEVA…` gera 92 MB
 de JSON: leitura em subprocesso, um DWG por vez, com teto de memória); o R07 não é gabarito de ramais nem de
 recuperação (revisão anterior e parcelas digitadas sem rastro): o alvo de 2 % não vale para essas linhas.
+
+## 7. Correções após a conferência independente (09/11/2026) — prevalecem sobre as seções 1 a 6
+
+Segunda medição, feita sem ler este desenho (`.superpowers/sdd/2026-11-09-orcamento-completo/conferencia-independente.md`).
+Decisões do dono no mesmo dia: `decisoes-do-dono.md` na mesma pasta.
+
+- **Leitura do DWG é confiável:** tronco medido de centro a centro do PV, ao longo do eixo, bate com o quadro GAP
+  rev 03 em 31 de 33 trechos (rede 1: 610,80 = 610,80 m; rede 2: 2.085,38 × 2.086,10 m). O "−11 %" da seção 1 era
+  método (linha que para na borda do círculo do PV) mais os PVs 25 e 26, que não estão desenhados (173,02 m, 14 BL).
+  **Regra:** tronco de centro a centro; PV do quadro ausente no DWG vira aviso e os ramais das suas BL viram
+  premissa declarada (nº de BL do quadro × comprimento médio dos ramais da rede), item de DECISÕES.
+- **PV do projeto:** tem `COTAS_PV` com `NOME_PV` que não começa por "E" (EX, E.L. = existente ou lançamento).
+  A seção 1 contou como do projeto 14 ramais + 2 BL↔BL (246,33 m) de PVs existentes, azuis/cinza: são de outras redes.
+- **Ramais (substitui a tabela da seção 1):** rede 1 = 14 PV–BL (140,99 m) + 2 BL↔BL (22,53 m), as mesmas 16 parcelas
+  do R07; rede 2, PVs do projeto = 43 ramais, 661,64 m. Ramais na cor do projeto (vermelho/magenta) ligados a PV
+  existente ("BL avulsas" do quadro): 28 ramais, 418,45 m → **item próprio** calculado e levado a DECISÕES.
+  Azuis e cinza ficam fora. BL↔BL conta em todas as redes. Tolerância de encaixe não altera o resultado.
+  O comprimento do ramal é o desenhado (começa na borda do símbolo do PV), como no R07: premissa declarada.
+- **Pav-Rec (substitui 31.631,56 m² da seção 2c):** área real ≈ 22.775 m². O número anterior somava como área os
+  contornos de texto das hachuras (6.642,89 m²) e hachuras empilhadas (≈ 2.100 m²). **Regra:** descartar anéis com
+  o bit 8 (contorno de texto), área por união (sem contar duas vezes), cópia reconhecida pela transformação dos
+  `COTAS_PV` (a das pranchas é a mesma girada 34,39°). A hachura cobre 58,8 % do tronco da rede 2 e nada da rede 1.
+- **`sei_dwg.py` l. 201 e 330 (`flag & 17`)** deixa entrar contorno de texto em toda área de hachura: corrigir na etapa 2.
+- **Calçadas das BL:** os 385,73 m² eram uma faixa de seção-tipo, não calçada. Sem fonte no DWG → premissa declarada.
+- **Sem conferência:** cor → solução (sem legenda), divisão com × sem corte (a lista de ramais mudou), origem das
+  parcelas verde/azul/laranja da aba RECUPERAÇÃO.
