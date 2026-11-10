@@ -47,6 +47,7 @@ MAX_PEDIDO = 2 * 1024 * 1024 * 1024
 MAX_POR_DOCUMENTO = 20                            # arquivos num mesmo campo
 MAX_ABERTOS = 40                                  # pedidos em andamento ao mesmo tempo
 MAX_POR_HORA = 10                                 # pedidos novos por endereço de rede
+MAX_POR_DIA = 20                                  # pedidos completos por dia, de todos os endereços (cada um vira processo no SEI)
 VALIDADE_ABERTO = 24 * 3600
 
 RE_ID = re.compile(r"^\d{8}-[0-9a-f]{8}$")
@@ -179,8 +180,15 @@ def _gravar(pasta, pedido):
     os.replace(tmp, pasta / "pedido.json")
 
 
+def conferir_teto_do_dia():
+    hoje = f"{datetime.now():%Y%m%d}-"
+    if sum(1 for sub in ("fila", "abertos") for _ in (PASTA / sub).glob(hoje + "*")) >= MAX_POR_DIA:
+        raise Recusa(429, "O limite diário de envios pelo portal foi atingido. Tente de novo amanhã.")
+
+
 def criar_pedido(dados, ip):
     p = validar_pedido(dados)
+    conferir_teto_do_dia()
     agora = time.time()
     with _trava:
         (PASTA / "recebendo").mkdir(parents=True, exist_ok=True)
@@ -267,6 +275,7 @@ def enviar_pedido(ident, token):
     faltam = [d["nome"] for d in documentos_esperados(pedido["requerimento"]) if d["obrigatorio"] and d["id"] not in tem]
     if not any(campo.startswith("art-") for campo in tem):
         faltam.append("ART ou RRT (ao menos uma)")
+    conferir_teto_do_dia()
     if faltam:
         raise Recusa(422, "Faltam documentos obrigatórios.", pendencias=faltam)
     with _trava:
@@ -500,8 +509,11 @@ class Atendente(BaseHTTPRequestHandler):
         pass
 
     def _ip(self):
-        local = self.client_address[0] in ("127.0.0.1", "::1")  # atrás do túnel, o endereço real vem no cabeçalho
-        return (local and self.headers.get("CF-Connecting-IP")) or self.client_address[0]
+        if self.client_address[0] in ("127.0.0.1", "::1"):      # atrás do túnel, o endereço real vem no cabeçalho
+            real = self.headers.get("CF-Connecting-IP") or (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            if real:
+                return real[:64]
+        return self.client_address[0]
 
     def _responder(self, codigo, corpo=None, tipo="application/json; charset=utf-8"):
         dados = corpo if isinstance(corpo, bytes) else json.dumps(corpo or {}, ensure_ascii=False).encode("utf-8")

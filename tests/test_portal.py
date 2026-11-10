@@ -44,9 +44,11 @@ class PortalTests(unittest.TestCase):
             r.stop()
         self.tmp.cleanup()
 
-    def pedir(self, metodo, caminho, corpo=b"", token=None, origem=None):
+    def pedir(self, metodo, caminho, corpo=b"", token=None, origem=None, de=None):
         dados = json.dumps(corpo).encode() if isinstance(corpo, dict) else corpo
         cab = {"X-Pedido-Token": token} if token else {}
+        if de:
+            cab["X-Forwarded-For"] = de
         if origem:
             cab["Origin"] = origem
         try:
@@ -118,6 +120,10 @@ class PortalTests(unittest.TestCase):
     def test_limite_por_endereco_e_origem_permitida(self):
         with patch.object(sei_portal, "MAX_POR_HORA", 2):
             self.assertEqual([self.pedir("POST", "/pedidos", REQ)[0] for _ in range(3)], [200, 200, 429])
+            self.assertEqual(self.pedir("POST", "/pedidos", REQ, de="203.0.113.7, 10.0.0.1")[0], 200)   # outro endereço, pelo túnel
+        (self.pasta / "fila" / f"{sei_portal.datetime.now():%Y%m%d}-aaaaaaaa").mkdir(parents=True)
+        with patch.object(sei_portal, "MAX_POR_DIA", 1):
+            self.assertEqual(self.pedir("POST", "/pedidos", REQ, de="203.0.113.8")[0], 429)                 # teto do dia
         _, _, cab = self.pedir("OPTIONS", "/pedidos", origem="https://omegared87.github.io")
         self.assertEqual(cab["Access-Control-Allow-Origin"], "https://omegared87.github.io")
         _, _, cab = self.pedir("OPTIONS", "/pedidos", origem="https://outro.exemplo")
