@@ -29,7 +29,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 CACHE = BASE / "cache_dwg"
-VERSAO_LEITOR = 5                   # sobe quando o resumo muda: o cache antigo é refeito
+VERSAO_LEITOR = 6                   # sobe quando o resumo muda: o cache antigo é refeito (6: hachura sem texto, união)
 TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
 TIMEOUT_LER = 420                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava)
 TEMPO_TOTAL = 15 * 60               # s no máximo por profunda; o que sobrar fica para a próxima (cache)
@@ -90,7 +90,9 @@ def versao_dwg(arq):
 # Entidade: {"t": LINE|PLINE|ARC|CIRCLE|TEXT|INSERT|DIM|POINT|HATCH|VPORT, "cam": camada,
 #            "esp": "modelo"|"folha" (a ativa)|"folha:<nome>" (as outras), ...}
 #   LINE p1 p2 · PLINE pts fechada · ARC c r a1 a2 (rad) · CIRCLE c r · TEXT p h rot txt
-#   INSERT bloco p sx sy rot atr=[(tag, valor, p, h, rot)] · DIM med txt p · POINT p · HATCH area pts padrao
+#   INSERT bloco p sx sy rot atr=[(tag, valor, p, h, rot)] · DIM med txt p · POINT p · HATCH area pts padrao aneis
+#   Todas: "cor" = índice de cor AutoCAD (ACI) já resolvido (DUCAMADA → cor da camada). HATCH "aneis" = anéis da
+#   fronteira sem os contornos de texto; "area" = par-ímpar (ilha desconta). Soma sem sobreposição: area_uniao().
 # Desenho: {"ents": [...], "blocos": {nome: {"base": (x, y), "ents": [...]}}, "unid": int,
 #           "folhas": [nomes], "folha_ativa": nome, "aviso": ""}
 
@@ -142,12 +144,16 @@ def do_json(arq):
     ref = lambda r: r[-1] if isinstance(r, list) and r else None
     por_h = {hnd(o): o for o in objs}
     camadas = {hnd(o): conserta(o.get("name", "")) for o in objs if o.get("object") == "LAYER"}
+    cor_idx = lambda c: c.get("index", 256) if isinstance(c, dict) else (c if isinstance(c, int) else 256)
+    cor_cam = {hnd(o): abs(cor_idx(o.get("color"))) % 256 or 7 for o in objs if o.get("object") == "LAYER"}
 
     def converte(o, esp):
         t = o.get("entity", "")
         if o.get("invisible"):
             return None
-        e = {"cam": camadas.get(ref(o.get("layer")), "?"), "esp": esp}
+        ci = cor_idx(o.get("color"))
+        e = {"cam": camadas.get(ref(o.get("layer")), "?"), "esp": esp,
+             "cor": cor_cam.get(ref(o.get("layer")), 7) if ci in (0, 256) else abs(ci)}
         if t == "LINE":
             e.update(t="LINE", p1=xy(o.get("start")), p2=xy(o.get("end")))
         elif t == "LWPOLYLINE":
@@ -196,14 +202,16 @@ def do_json(arq):
             e.update(t="VPORT", c=xy(o.get("center")), w=float(o.get("width") or 0), h=float(o.get("height") or 0),
                      vctr=xy(o.get("VIEWCTR")), vsize=float(o["VIEWSIZE"]), alvo=xy(o.get("view_target")) or (0, 0),
                      giro=float(o.get("twist_angle") or 0))
-        elif t == "HATCH":                           # 2026-11-09.7: área pela fronteira externa
-            aneis = [anel_hachura(p) for p in o.get("paths") or []]
-            externos = [a for p, a in zip(o.get("paths") or [], aneis) if (p.get("flag") or 0) & 17]  # 1 externo, 16 mais externo
+        elif t == "HATCH":                           # 2026-11-09.7: área pela fronteira; 2026-11-09.10: sem texto
+            paths = [p for p in o.get("paths") or [] if not (p.get("flag") or 0) & 8]   # bit 8: contorno de texto
+            aneis = [anel_hachura(p) for p in paths]
+            externos = [a for p, a in zip(paths, aneis) if (p.get("flag") or 0) & 17]  # 1 externo, 16 mais externo
             externos = externos or sorted(aneis, key=area_poligono)[-1:]
-            area = sum(area_poligono(a) for a in externos)
+            area = area_hachura(aneis)
             if area <= 0:
                 return None
-            e.update(t="HATCH", area=area, pts=max(externos, key=len), padrao=conserta(o.get("name", "")))
+            e.update(t="HATCH", area=area, pts=max(externos, key=len), padrao=conserta(o.get("name", "")),
+                     aneis=[a for a in aneis if len(a) >= 3])
         elif t == "MULTILEADER":                     # 2026-11-09.7: o texto do chamada entra como TEXT
             txt = limpar(conserta(o.get("ctx.content.txt.default_text")))
             if not txt:
@@ -287,7 +295,9 @@ def do_dxf(arq):
 
     def converte(x, esp):
         t = x.dxftype()
-        e = {"cam": x.dxf.get("layer", "0"), "esp": esp}
+        e = {"cam": x.dxf.get("layer", "0"), "esp": esp, "cor": x.dxf.get("color", 256)}
+        if e["cor"] in (0, 256):
+            e["cor"] = abs(cor_cam.get(e["cam"], 7)) or 7
         try:
             if t == "LINE":
                 e.update(t="LINE", p1=xy(x.dxf.start), p2=xy(x.dxf.end))
@@ -326,13 +336,14 @@ def do_dxf(arq):
                          alvo=xy(x.dxf.get("view_target_point", (0, 0))), giro=math.radians(x.dxf.get("view_twist_angle", 0)))
             elif t == "HATCH":
                 from ezdxf import path
-                aneis = [[(v.x, v.y) for v in path.from_hatch_boundary_path(bp).flattening(0.1)] for bp in x.paths
-                         if bp.path_type_flags & 17] or [[(v.x, v.y) for v in path.from_hatch_boundary_path(bp).flattening(0.1)]
-                                                         for bp in x.paths][:1]
-                area = sum(area_poligono(a) for a in aneis)
+                bps = [bp for bp in x.paths if not bp.path_type_flags & 8]          # bit 8: contorno de texto
+                pares = [(bp, [(v.x, v.y) for v in path.from_hatch_boundary_path(bp).flattening(0.1)]) for bp in bps]
+                aneis = [a for _, a in pares if len(a) >= 3]
+                area = area_hachura(aneis)
                 if area <= 0:
                     return None
-                e.update(t="HATCH", area=area, pts=max(aneis, key=len), padrao=x.dxf.get("pattern_name", ""))
+                ext = [a for bp, a in pares if bp.path_type_flags & 17 and len(a) >= 3] or aneis
+                e.update(t="HATCH", area=area, pts=max(ext, key=len), padrao=x.dxf.get("pattern_name", ""), aneis=aneis)
             elif t == "MULTILEADER":
                 m = x.context.mtext
                 txt = limpar(m.default_content if m else "")
@@ -346,6 +357,7 @@ def do_dxf(arq):
             return None
         return e
 
+    cor_cam = {l.dxf.name: l.dxf.get("color", 7) for l in doc.layers}
     ents = [e for e in (converte(x, "modelo") for x in doc.modelspace()) if e]
     folhas = [l for l in doc.layouts if l.name.lower() != "model"]
     ativa = doc.layouts.active_layout().name
@@ -367,6 +379,106 @@ def area_poligono(pts):
         return 0.0
     s = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]))
     return abs(s) / 2
+
+
+def dentro_poligono(p, poli):
+    x, y, ok = p[0], p[1], False
+    for (x1, y1), (x2, y2) in zip(poli, poli[1:] + poli[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            ok = not ok
+    return ok
+
+
+def _caixa(pts):
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _mascara(aneis, x0, y1, px):
+    """Pixels pintados pela regra par-ímpar (cada anel inverte o que cobre), pelo centro do pixel (sem viés de borda;
+    peças encostadas não se sobrepõem), na grade de canto superior esquerdo (x0, y1) e passo px.
+    Devolve (i0, j0, máscara da caixa dos anéis)."""
+    import numpy as np
+    c = _caixa([p for a in aneis for p in a])
+    i0, j0 = int((c[0] - x0) / px), int((y1 - c[3]) / px)
+    H, W = int((y1 - c[1]) / px) + 2 - j0, int((c[2] - x0) / px) + 2 - i0
+    d = np.zeros((H, W + 1), dtype=np.uint8)
+    for a in aneis:
+        P = np.asarray(a, dtype=float)
+        Q = np.roll(P, -1, axis=0)
+        ra, rb = (y1 - P[:, 1]) / px - 0.5 - j0, (y1 - Q[:, 1]) / px - 0.5 - j0    # linha (fracionária) das pontas
+        lo, hi = np.ceil(np.minimum(ra, rb)), np.ceil(np.maximum(ra, rb))         # linhas j com lo <= j < hi
+        n = (hi - lo).astype(int)
+        if not n.sum():
+            continue
+        k = np.repeat(np.arange(len(P)), n)
+        j = lo[k] + np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)
+        x = P[k, 0] + (j - ra[k]) / (rb[k] - ra[k]) * (Q[k, 0] - P[k, 0])
+        col = np.clip(np.ceil((x - x0) / px - 0.5 - i0), 0, W).astype(int)
+        ok = (j >= 0) & (j < H)
+        np.add.at(d, (j[ok].astype(int), col[ok]), 1)
+    return i0, j0, (np.cumsum(d, axis=1, dtype=np.uint8) & 1)[:, :W].astype(bool)
+
+
+def area_hachura(aneis, lado_px=2000):
+    """Área pintada pela regra par-ímpar (estilo Normal do AutoCAD: ilha desconta, anéis que se cruzam pintam só o
+    que não é comum). Um anel: área exata. Vários: soma exata dos anéis × (pixels pintados ÷ soma dos pixels de cada
+    anel). shortcut: par-ímpar medido em raster (lado_px pixels na caixa da hachura, erro < 0,5 % nas ilhas); trocar
+    por recorte exato de polígonos se houver biblioteca de geometria."""
+    aneis = [a for a in aneis if len(a) >= 3]
+    exata = sum(area_poligono(a) for a in aneis)
+    if len(aneis) <= 1 or not exata:
+        return exata
+    c = _caixa([p for a in aneis for p in a])
+    px = max(c[2] - c[0], c[3] - c[1]) / lado_px or 1.0
+    conta = sum(int(_mascara([a], c[0], c[3], px)[2].sum()) for a in aneis)
+    return exata * int(_mascara(aneis, c[0], c[3], px)[2].sum()) / conta if conta else 0.0
+
+
+def area_uniao(hachuras, lado_px=3000):
+    """Soma das áreas de várias hachuras sem contar duas vezes o que se sobrepõe (empilhadas, Tipo 1 × Tipo 2).
+    Hachura cuja caixa não toca a de nenhuma outra entra pela área própria; cada grupo de caixas que se tocam é
+    rasterizado e a soma das áreas do grupo é multiplicada por (pixels da união ÷ soma dos pixels de cada hachura).
+    shortcut: sobreposição medida em raster (até lado_px pixels de lado por grupo, pelo centro do pixel; erro ~0,5 %);
+    trocar por união exata se houver biblioteca de geometria."""
+    import numpy as np
+    hs = [(h, _caixa([p for a in h["aneis"] for p in a])) for h in hachuras if h.get("aneis")]
+    hs.sort(key=lambda x: x[1][0])
+    grupo = list(range(len(hs)))
+
+    def raiz(i):
+        while grupo[i] != i:
+            grupo[i] = grupo[grupo[i]]
+            i = grupo[i]
+        return i
+    for i, (_, a) in enumerate(hs):                       # varredura em x: só compara caixas que ainda se alcançam
+        for j in range(i + 1, len(hs)):
+            b = hs[j][1]
+            if b[0] > a[2]:
+                break
+            if b[1] <= a[3] and a[1] <= b[3]:
+                grupo[raiz(j)] = raiz(i)
+    grupos = defaultdict(list)
+    for i in range(len(hs)):
+        grupos[raiz(i)].append(hs[i])
+    total = 0.0
+    for g in grupos.values():
+        soma_area = sum(h["area"] for h, _ in g)
+        if len(g) == 1:
+            total += soma_area
+            continue
+        x0, y0 = min(c[0] for _, c in g), min(c[1] for _, c in g)
+        x1, y1 = max(c[2] for _, c in g), max(c[3] for _, c in g)
+        px = max(x1 - x0, y1 - y0) / lado_px or 1.0
+        uni = np.zeros((int((y1 - y0) / px) + 3, int((x1 - x0) / px) + 3), dtype=bool)
+        soma = 0
+        for h, _ in g:
+            i0, j0, m = _mascara(h["aneis"], x0, y1, px)
+            m = m[:uni.shape[0] - j0, :uni.shape[1] - i0]
+            soma += int(m.sum())
+            uni[j0:j0 + m.shape[0], i0:i0 + m.shape[1]] |= m
+        total += soma_area * (int(uni.sum()) / soma if soma else 1.0)
+    return total
 
 
 def comprimento(e):
@@ -565,6 +677,7 @@ def resumir(des, nome, extra=""):
     por_camada, tipos_camada, comp_camada = Counter(), defaultdict(Counter), defaultdict(float)
     textos, cotas, areas, blocos, atributos = [], [], [], Counter(), defaultdict(Counter)
     ins = defaultdict(list)                                   # 2026-11-09.6: inserções por bloco (tabela de atributos)
+    hach = defaultdict(list)                                  # 2026-11-09.10: hachuras por camada/padrão (união)
     for e in ents:
         cam, t = e["cam"], e["t"]
         if t == "VPORT":
@@ -584,6 +697,7 @@ def resumir(des, nome, extra=""):
                 atributos[e["bloco"]][f"{tag}={val}"] += 1
         elif t == "HATCH":                                   # 2026-11-09.7: área de hachura, por camada e padrão
             areas.append((f"{cam} (hachura {e['padrao'] or '?'})", e["area"], comprimento({**e, "t": "PLINE", "fechada": True})))
+            hach[areas[-1][0]].append(e)
         elif t == "PLINE" and (e["fechada"] or (len(e["pts"]) > 3 and math.dist(e["pts"][0], e["pts"][-1]) < 1e-6)):
             a = area_poligono(e["pts"])
             if a > 0:
@@ -626,14 +740,16 @@ def resumir(des, nome, extra=""):
 
     if areas:
         linhas += ["", f"POLÍGONOS FECHADOS: {len(areas)}. Por camada: quantidade, soma das áreas e maiores áreas "
-                   "(unidade do desenho ao quadrado; em metro, m²); \"(hachura PADRÃO)\" = área de hachura pela fronteira "
-                   "externa (ex.: revestimento); área muito maior que as demais costuma ser fundo ou moldura, não quantidade"]
+                   "(unidade do desenho ao quadrado; em metro, m²); \"(hachura PADRÃO)\" = área pintada da hachura (ilha "
+                   "desconta, contorno de texto não; ex.: revestimento); área muito maior que as demais costuma ser fundo ou moldura, não quantidade"]
         por = defaultdict(list)
         for cam, a, _ in areas:
             por[cam].append(a)
         for cam, lst in sorted(por.items(), key=lambda kv: -sum(kv[1]))[:25]:
             lst.sort(reverse=True)
-            linhas.append(f"- {cam}: {len(lst)} polígono(s), soma {fmt_num(sum(lst))}; maiores: "
+            u = area_uniao(hach[cam]) if cam in hach else sum(lst)
+            sob = f" (sem contar duas vezes a sobreposição; soma simples {fmt_num(sum(lst))})" if sum(lst) - u > 0.005 * u else ""
+            linhas.append(f"- {cam}: {len(lst)} polígono(s), soma {fmt_num(u)}{sob}; maiores: "
                           + ", ".join(fmt_num(x) for x in lst[:6]))
         maiores = sorted(areas, key=lambda x: -x[1])[:MAX_AREAS]
         linhas.append("Maiores polígonos (camada: área / perímetro): "
