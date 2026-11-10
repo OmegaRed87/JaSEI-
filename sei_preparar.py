@@ -16,8 +16,9 @@ conferir e concluir. ÚNICA parte do projeto que escreve no SEI, e com limites f
                                                      entrada padrão em JSON {"usuario","senha","cargo"}
                                                      ou, se vazio, da credencial guardada.
   python sei_preparar.py iniciar NOVO.json           inicia um processo novo na unidade (tipo,
-                                                     especificação, interessado, público) e devolve
+                                                     especificação, assunto, interessado, público) e devolve
                                                      o número; não inclui documento nem envia
+                                                     ("so_conferir": true preenche a tela e não salva)
   python sei_preparar.py nome NUMERO DOC "87/2026"   Consultar/Alterar Documento: grava o número da GEREST
                                                      no "Nome na Árvore" de UM documento (DOC = número
                                                      SEI, ordem na árvore ou "ultimo:TIPO")
@@ -32,7 +33,8 @@ conferir e concluir. ÚNICA parte do projeto que escreve no SEI, e com limites f
                                                      documento: diz o processo achado (só leitura)
 
 NUNCA: clica em "Enviar", conclui, exclui ou tramita. Documento externo entra sem assinatura
-(o SEI não pede assinatura para externo); iniciar processo só acontece com o pedido confirmado no robô. Assinar só acontece com o pedido
+(o SEI não pede assinatura para externo); iniciar processo só acontece com o pedido confirmado no robô ou com pedido
+completo recebido pelo site dos empreendedores. Assinar só acontece com o pedido
 confirmado no robô, documento a documento; a senha nunca é impressa nem gravada aqui.
 Navega só por cliques e digitação nos campos, como uma pessoa; não monta endereços do SEI.
 
@@ -870,9 +872,31 @@ async def iniciar_processo(page, estado, novo):
                 avisos.append("o interessado não está cadastrado no SEI: inclua-o no processo")
         else:
             avisos.append("não achei o campo de interessados: inclua-o no processo")
+    if novo.get("assunto"):                      # tipo sem assunto sugerido: o SEI não salva sem ao menos um
+        etapa(f"Classificando por assunto: {novo['assunto'][:40]}")
+        lista = await procurar(page, ["#selAssuntos", "select[name='selAssuntos']"], 5)
+        tem = lista and await lista.evaluate("(s, a) => [...s.options].some(o => o.text.includes(a))", novo["assunto"])
+        if not tem:
+            campo = await procurar(page, ["#txtAssunto", "input[name='txtAssunto']"], 5)
+            if not campo:
+                raise Parou("não achei o campo de classificação por assuntos")
+            await campo.type(novo["assunto"][:60], delay=60)
+            await asyncio.sleep(2.5)
+            opcao = await procurar(page, ["#divInfraAjaxtxtAssunto li", "#divInfraAjaxtxtAssunto a",
+                                          "div[id*='AjaxtxtAssunto'] li"], 6)
+            if not opcao:
+                raise Parou(f"o assunto \"{novo['assunto']}\" não aparece na tabela de assuntos do SEI")
+            await clicar(opcao)
+            await asyncio.sleep(1)
+            if not lista or not await lista.evaluate("s => s.options.length"):
+                raise Parou("escolhi o assunto, mas ele não entrou na lista do processo")
     radio = await procurar(page, ["#optPublico", "label:has-text('Público')"], 5)
     if radio:
         await clicar(radio)
+    if novo.get("so_conferir"):                  # ensaio: preenche tudo, tira o print e não salva
+        return {"ok": True, "acao": "iniciar", "numero": "", "tipo": tipo_usado, "avisos": avisos,
+                "diagnostico": await diagnostico(page, "ensaio: parei antes de Salvar"),
+                "mensagem": "Ensaio: formulário preenchido, nada foi salvo."}
     etapa("Salvando (o SEI gera o número do processo)")
     estado["alerta_doc"] = None
     await clicar(await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Salvar')", "input[value='Salvar']"]))

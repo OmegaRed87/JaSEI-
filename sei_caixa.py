@@ -313,7 +313,22 @@ async def recuperar_conexao(page, estado):
     raise SemConexao("não consegui voltar ao Controle de Processos depois da queda de conexão")
 
 
+async def fechar_avisos(page):
+    """Fecha no X as janelas que o SEI abre por cima da tela (ex.: "Novidades", sozinha depois do login):
+    enquanto abertas, seguram todos os cliques. Devolve quantas fechou."""
+    fechadas = 0
+    for _ in range(5):                           # os avisos podem vir empilhados
+        x = page.locator(".sparkling-modal-close").last
+        if not await x.count():
+            break
+        await clicar(x, 3000)
+        await asyncio.sleep(1)
+        fechadas += 1
+    return fechadas
+
+
 async def voltar_controle(page, estado):
+    await fechar_avisos(page)                    # voltar à caixa abandona o que estiver aberto por cima
     for sel in ["#lnkControleProcessos", "a:has-text('Controle de Processos')"]:
         link = page.locator(sel).first
         if await link.count():
