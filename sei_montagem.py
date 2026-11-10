@@ -293,7 +293,8 @@ def _ramal(ws, r):
 def _sob_pavimento(lev, t):
     """Subrede do trecho do quadro (rede.trechos casado pela linha do quadro na origem) → subrede ou None."""
     rede = lev.get("rede") or {}
-    rt = next((x for x in rede.get("trechos") or [] if t.get("origem") and t["origem"] in x.get("origem", "")), None)
+    rt = next((x for x in rede.get("trechos") or []
+               if t.get("origem") and x.get("origem", "").split("quadro: ")[-1] == t["origem"]), None)
     return next((s for s in rede.get("subredes") or [] if rt and s["grupo"] == rt["grupo"] and t.get("de") in s["pvs"]),
                 None)
 
@@ -766,6 +767,8 @@ def _preencher_rec(wb, lev, res):
         if not c.get("solucao_sugerida"):
             res["alertas"].append(f"L. REC.: placas de cor {c['cor']} ({_br(c['area'])} m²) sem solução sugerida — "
                                   "lançar à mão")
+    # shortcut: supõe os segmentos do modelo em linhas seguidas (como na GERCON); trocar se surgir modelo com
+    # linha em branco ou subtotal no meio dos segmentos
     ajustar_linhas(wb, ws, linhas[-1], -(len(linhas) - 1), escritas=res["escritas"])  # fica o 1º segmento do modelo
     ajustar_linhas(wb, ws, linhas[0], len(segs) - 1, modelo=linhas[0], escritas=res["escritas"])
     sug = next((p["texto"] for p in lev.get("premissas") or [] if p["id"] == "cor_solucao"),
@@ -973,7 +976,7 @@ def _abas_novas(wb, lev, res):
             if x[0] == g:
                 a.append(list(x))
     x = wb.create_sheet("DECISÕES")
-    x.append(["Item", "Id", "Células", "Valor do robô", "Unidade", "R$ (linhas do orçamento que dependem do item)",
+    x.append(["Item", "Id", "Células", "Valor do robô", "Unidade", "R$ das linhas que dependem do item (teto)",
               "Decisão", "Novo valor", "Justificativa", "Servidor", "Data", "Revisão", "Origem"])
     for it in res.get("decididos") or []:
         refs = [f"'{a}'!{c}" for a, c in it["parciais"]]
@@ -1510,6 +1513,8 @@ def _decididos(wb, res, serv):
         out.append({"id": id_, "descricao": it["descricao"], "unidade": it["unidade"], "valor": valor,
                     "origem": origem, "celulas": [f"{a.strip()}!{c}" for a, c in sorted(cels, key=_ordem_cel)],
                     "parciais": [(t, f"{get_column_letter(serv[t][1]['parcial'])}{r}") for t, r in linhas],
+                    "_quant": [(t, f"{get_column_letter(serv[t][1]['quant'])}{r}") for t, r in linhas],
+                    "_cels": sorted(cels),
                     "rs": None, "decisao": d.get("decisao") or "a decidir",
                     **{k: d.get(k) for k in ("novo_valor", "justificativa", "servidor", "quando", "rev")}})
     for t, (lin, cols) in serv.items():                 # memória: tira a frase antiga, põe a da decisão de agora
@@ -1691,7 +1696,8 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     for papel in PAPEIS:
         out["alertas"] += [f"[{papel}] {a}" for a in res[papel]["alertas"]] if papel == "onerado" else []
         out["nao_coube"] += res[papel]["nao_coube"] if papel == "onerado" else []
-    out["decididos"] = [dict(x, parciais=[f"{a.strip()}!{c}" for a, c in x["parciais"]])
+    out["decididos"] = [{**{k: v for k, v in x.items() if not k.startswith("_")},
+                         "parciais": [f"{a.strip()}!{c}" for a, c in x["parciais"]]}
                         for x in res["onerado"].get("decididos") or []]
     for papel in ("onerado", "desonerado"):
         with tempfile.TemporaryDirectory(dir=base_dir) as tmp:
@@ -1712,18 +1718,55 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     return out
 
 
+def _num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _parte(wf, wv, a, cel, cels, memo, prof=0):
+    """Fração do valor da célula que vem das células do item, pelos valores recalculados: soma (+, −, SUM, ROUND)
+    reparte pelo valor de cada parcela; outra conta (produto, IF) depende por inteiro da parcela que depende do item.
+    # shortcut: linearização (o efeito de zerar o item, sem recalcular a planilha); trocar por um recálculo por item
+    # se a diferença importar"""
+    k = (a, cel)
+    if k in cels:
+        return 1.0
+    if k in memo or prof > 15:
+        return memo.get(k, 0.0)
+    memo[k] = 0.0
+    f = wf[a][cel].value
+    if not formula(f):
+        return 0.0
+    toks = Tokenizer(f).items
+    soma = all(t.value in "+-" for t in toks if t.type == "OPERATOR-INFIX") and \
+        all(t.value.upper() in ("SUM(", "ROUND(", "") for t in toks if t.type == "FUNC" and t.subtype == "OPEN")
+    pares = []
+    for fo, r, c in _refs(f, a):
+        if fo in wf.sheetnames:
+            cc = wf[fo].cell(r, c).coordinate
+            v = _num(wv[fo][cc].value)
+            pares.append((_parte(wf, wv, fo, cc, cels, memo, prof + 1),
+                          abs(v if v is not None else _conta(wf[fo][cc].value) or 0)))
+    tot = sum(v for _, v in pares)
+    memo[k] = sum(p * v for p, v in pares) / tot if soma and tot else max((p for p, _ in pares), default=0.0)
+    return memo[k]
+
+
 def _rs_decididos(calc, decididos, saida, chave):
-    """R$ de cada item decidido = soma das parciais (recalculadas) das linhas de serviço que dependem dele."""
-    wb = openpyxl.load_workbook(calc, read_only=True, data_only=True)
-    try:
-        por_id = {x["id"]: x for x in decididos}         # cada regime com as linhas do seu arquivo
-        for o in saida:
-            x = por_id.get(o["id"]) or {"parciais": []}
-            vs = [wb[a][c].value for a, c in x["parciais"] if a in wb.sheetnames]
-            vs = [v for v in vs if isinstance(v, (int, float)) and not isinstance(v, bool)]
-            o[chave] = round(sum(vs), 2) if vs or not x["parciais"] else None
-    finally:
-        wb.close()
+    """R$ de cada item decidido, pelos valores recalculados: chave = a parte do item nas parciais das linhas de
+    serviço que dependem dele (_parte); chave + "_linhas" = a soma inteira dessas parciais (teto)."""
+    wv, wf = openpyxl.load_workbook(calc, data_only=True), openpyxl.load_workbook(calc)
+    por_id = {x["id"]: x for x in decididos}             # cada regime com as linhas do seu arquivo
+    for o in saida:
+        x = por_id.get(o["id"]) or {"parciais": [], "_quant": [], "_cels": []}
+        cels, memo, parte, linhas, ok = set(map(tuple, x["_cels"])), {}, 0.0, 0.0, False
+        for (a, c), (_, q) in zip(x["parciais"], x["_quant"]):
+            v = _num(wv[a][c].value) if a in wv.sheetnames else None
+            if v is None:
+                continue
+            ok, linhas = True, linhas + v
+            parte += v * _parte(wf, wv, a, q, cels, memo)
+        o[chave] = round(parte, 2) if ok or not x["parciais"] else None
+        o[chave + "_linhas"] = round(linhas, 2) if ok or not x["parciais"] else None
 
 
 def _para_xlsx_modelo(arq, pasta):

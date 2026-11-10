@@ -2,8 +2,8 @@
 
 **Itens decididos pelo robô**: `montar_orcamento(...)["decididos"]` e `revisar(...)["decididos"]` (também em
 `R<n>/resultado.json`), lista de:
-`{"id", "descricao", "unidade", "valor", "origem", "celulas", "parciais", "rs", "rs_desonerado", "decisao",
-"novo_valor", "justificativa", "servidor", "quando", "rev"}`
+`{"id", "descricao", "unidade", "valor", "origem", "celulas", "parciais", "rs", "rs_linhas", "rs_desonerado",
+"rs_desonerado_linhas", "decisao", "novo_valor", "justificativa", "servidor", "quando", "rev"}`
 - `id` estável (aba + chave): `L. GAP:ramal_c`, `L. GAP:ramal_s`, `L. GAP:ramal_bl_avulsa`, `L. GAP:ramal_pv_ausente`,
   `L. GAP:prof_ramal`, `L. GAP:vala_ramal`, `L. GAP:vala_tronco`, `L. GAP:recomposicao_ramal`,
   `L. GAP:recomposicao_tronco`, `L. GAP:base_recomposicao`, `L. REC.:sol_<n>`, `RECUPERAÇÃO:tipo_<n>`,
@@ -13,8 +13,9 @@
 - `valor`: quantidade do robô na `unidade` (soma das células; nas de profundidade/largura/espessura, o valor de cada
   célula; recomposição: área em m²). `origem` começa por "premissa declarada —" ou "sugestão do robô —" quando é o caso.
 - `celulas`: células de entrada ("L. GAP!F41"); `parciais`: preço parcial das linhas de serviço que dependem delas.
-- `rs` / `rs_desonerado`: R$ = soma dessas parciais depois do recálculo (uma linha que depende de dois itens conta
-  nos dois). Ordenar por `rs` decrescente no cartão.
+- `rs_linhas`: soma inteira dessas parciais depois do recálculo (teto: a linha de escavação depende de cada ramal,
+  mas também dos trechos). `rs`: a parte do item nelas (nas somas, pela parcela do item; em produto/IF, por inteiro)
+  — é o R$ para mostrar e ordenar (decrescente). `_desonerado`: o mesmo no desonerado.
 - `decisao`: "a decidir" | "manter" | "retirar" | "alterar" (com os campos da decisão aplicada).
 
 **Decisões**: lista em `estado_obra(dig)["decisoes"]` (o bot grava com `gravar_estado_obra`), de

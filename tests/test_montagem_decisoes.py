@@ -218,10 +218,24 @@ class TestOrcamentoCompleto(unittest.TestCase):
         saida = [{"id": x["id"]} for x in r["decididos"]]
         M._rs_decididos(r["saida"], r["decididos"], saida, "rs")
         rs = {x["id"]: x["rs"] for x in saida}
-        self.assertEqual(rs["L. GAP:ramal_c"], 1200)
+        tetos = {x["id"]: x["rs_linhas"] for x in saida}
+        self.assertEqual(tetos["L. GAP:ramal_c"], 1200)                           # linhas inteiras que dependem
+        total_f = 72.57 + 101.13 + 55.77 + 19.75 + 3.1 + 9 + 4 + 30                # 4.1 = 'L. GAP '!F (soma)
+        self.assertAlmostEqual(rs["L. GAP:ramal_c"], 1000 * 19.75 / total_f + 200, 1)   # parte do item
         self.assertEqual(rs["RECUPERAÇÃO:tipo_1"], 30)
         self.assertEqual(rs["GAP:item 4.5"], 14)                                  # herdado do modelo
-        self.assertEqual(rs["L. REC.:sol_1"], 500)
+        self.assertEqual(rs["L. REC.:sol_1"], 166.67)                             # 100 m de 300 m
+
+    def test_parte_do_item_nas_somas(self):
+        wf, wv = openpyxl.Workbook(), openpyxl.Workbook()
+        for ws, vals in ((wf.active, (10, 30, "=SUM(A1:A2)", "=A3*2", "=IF(B1=1,A1,0)")),
+                         (wv.active, (10, 30, 40, 80, 10))):
+            ws.title = "L"
+            for k, v in enumerate(vals, 1):
+                ws[f"A{k}"] = v
+        cels = {("L", "A1")}
+        self.assertEqual(M._parte(wf, wv, "L", "A4", cels, {}), 0.25)          # soma: pela parcela; produto: inteiro
+        self.assertEqual(M._parte(wf, wv, "L", "A5", cels, {}), 1.0)
 
     def test_retirar_zera_e_registra(self):
         d = [{"id": "L. GAP:ramal_bl_avulsa", "decisao": "retirar", "justificativa": "BL avulsas de outro contrato",
