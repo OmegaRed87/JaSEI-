@@ -283,12 +283,27 @@ ASSUNTO = "02.07.03.01"
 MAX_TENTATIVAS = 3
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro")
-# Tipo do documento externo no SEI por campo da página; o que não existir na lista do SEI cai no tipo genérico.
-TIPOS_SEI = {"justificativa": "Justificativa", "licenca": "Licença", "identificacao": "Documento de Identificação",
-             "terreno": "Certidão", "procuracao": "Procuração", "termo": "Termo", "area": "Certidão",
-             "alvara": "Alvará", "urbanistico": "Projeto", "memorial": "Memorial", "dwg": "Projeto", "pdf": "Projeto",
-             "planta": "Planta", "topografia": "Levantamento", "ensaios": "Relatório", "dimensionamento": "Memória de Cálculo",
-             "art": "Anotação de Responsabilidade Técnica", "outros": "Documento"}
+# Tipo do documento externo no SEI por campo da página, com o nome exato da lista do SEI de Goiânia (por
+# aproximação, "Licença" caía em "Comunicação de Licença Médica"). Sem tipo próprio, entra como "Anexo".
+TIPOS_SEI = {"justificativa": "Justificativa", "procuracao": "Procuração", "alvara": "Alvará", "urbanistico": "Projeto",
+             "memorial": "Memorial Descritivo", "dwg": "Projeto", "pdf": "Projeto", "ensaios": "Relatório",
+             "art": "Anotação de Responsabilidade Técnica-ART"}
+NUMEROS_SEI = {"procuracao": "ao Representante", "art": "dos Projetos"}
+COM_FORMATO = {"dwg", "pdf", "urbanistico"}       # campos em que o DWG e o PDF têm o mesmo nome padronizado
+
+
+def nome_no_sei(campo, n, arquivo):
+    """(tipo, número) do documento externo. O SEI recusa dois documentos do mesmo tipo com o mesmo número no
+    processo, então o número distingue o formato (DWG × PDF) e a ordem dos arquivos de um mesmo campo."""
+    raiz = campo.split("-")[0]
+    tipo = TIPOS_SEI.get(raiz, "Anexo")
+    padrao = Path(arquivo).stem.split(" - ")[0]
+    numero = NUMEROS_SEI.get(raiz) or (padrao[len(tipo):].strip() if padrao.startswith(tipo + " ") else padrao)
+    if raiz in COM_FORMATO:
+        numero += f" ({Path(arquivo).suffix.lstrip('.').upper()})"
+    return tipo, (numero + (f" {n + 1}" if n else ""))[:50]
+
+
 DIGITALIZADOS = {"licenca", "identificacao", "terreno", "procuracao", "termo", "area", "alvara"}
 
 # Mesmo texto da declaração da página (fonte/Main.dc.html do portal): mudou lá, muda aqui.
@@ -391,13 +406,13 @@ def preparar_abertura(pasta):
     hoje = datetime.now().strftime("%d/%m/%Y")
     requerimento = gerar_requerimento(pasta)
     docs = [{"arquivo": requerimento, "caminho": str(pasta / requerimento), "tipo_sei": "Requerimento",
-             "nome_arvore": "Requerimento", "formato": "nato-digital", "nivel": "Restrito", "data": hoje}]
+             "nome_arvore": f"de {'Reaprovação' if p['reaprovacao'] else 'Aprovação'} de Projetos", "formato": "nato-digital",
+             "nivel": "Restrito", "data": hoje}]
     ordem = {d["id"]: i for i, d in enumerate(documentos_esperados(p))}
     for chave, a in sorted(pedido["arquivos"].items(), key=lambda x: (ordem.get(x[1]["documento"], 99), int(x[0].split("/")[1]))):
         campo = a["documento"]
-        docs.append({"arquivo": a["arquivo"], "caminho": str(pasta / a["arquivo"]),
-                     "tipo_sei": TIPOS_SEI.get(campo, TIPOS_SEI.get(campo.split("-")[0], "Documento")),
-                     "nome_arvore": Path(a["arquivo"]).stem.split(" - ")[0][:50],
+        tipo, numero = nome_no_sei(campo, int(chave.split("/")[1]), a["arquivo"])
+        docs.append({"arquivo": a["arquivo"], "caminho": str(pasta / a["arquivo"]), "tipo_sei": tipo, "nome_arvore": numero,
                      "formato": "digitalizado" if campo in DIGITALIZADOS else "nato-digital",
                      "nivel": "Restrito" if a["restrito"] else "Público", "data": hoje})
     novo.update({"id": pedido["id"], "tipo_processo": TIPO_PROCESSO, "assunto": ASSUNTO, "interessado": p["nome"],

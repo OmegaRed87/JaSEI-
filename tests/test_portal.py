@@ -168,7 +168,20 @@ class DaFilaAoProcessoTests(unittest.TestCase):
         self.assertEqual([(c["arquivo"].split(" - ")[0], c["nivel"]) for c in novo["classificacao"]],
                          [("Requerimento", "Restrito"), ("identificacao", "Restrito"), ("dwg-galeria", "Público"), ("art", "Público")])
         self.assertTrue((d / novo["classificacao"][0]["arquivo"]).read_bytes().startswith(b"%PDF"))
+        self.assertEqual((novo["classificacao"][0]["tipo_sei"], novo["classificacao"][0]["nome_arvore"]),
+                         ("Requerimento", "de Aprovação de Projetos"))
         self.assertTrue(all(Path(c["caminho"]).exists() for c in novo["classificacao"]))
+
+    def test_tipo_e_numero_no_sei_nao_se_repetem(self):
+        nomes = [sei_portal.nome_no_sei(*x) for x in (
+            ("dwg-galeria", 0, "Projeto de GAP - X.dwg"), ("dwg-galeria", 1, "Projeto de GAP - X 2.dwg"),
+            ("pdf-galeria", 0, "Projeto de GAP - X.pdf"), ("memorial-galeria", 0, "Memorial Descritivo de GAP - X.pdf"),
+            ("licenca", 0, "Licença Ambiental Prévia - X.pdf"), ("art", 0, "ART - X.pdf"), ("art", 1, "ART - X 2.pdf"),
+            ("urbanistico", 0, "Projeto Urbanístico Aprovado - X.pdf"), ("urbanistico", 1, "Projeto Urbanístico Aprovado - X 2.dwg"))]
+        self.assertEqual(nomes[:5], [("Projeto", "de GAP (DWG)"), ("Projeto", "de GAP (DWG) 2"), ("Projeto", "de GAP (PDF)"),
+                                     ("Memorial Descritivo", "de GAP"), ("Anexo", "Licença Ambiental Prévia")])
+        self.assertEqual(nomes[5], ("Anotação de Responsabilidade Técnica-ART", "dos Projetos"))
+        self.assertEqual(len(set(nomes)), len(nomes))
 
     def test_fila_pula_reaprovacao_e_pedido_que_ja_falhou_demais(self):
         self.pedido("20261110-bbbbbbbb", reaprovacao=True, processo="26.18.1-0")

@@ -11596,7 +11596,9 @@ def abrir_pedido_do_portal(pasta):
             if faltam:
                 painel.concluir(f"Processo <b>{numero}</b> criado pelo portal ({esc(nome)}), mas "
                                 f"{plural(faltam, 'documento ficou', 'documentos ficaram')} de fora: {esc(r.get('mensagem', ''))} "
-                                "Tento de novo em seguida; o requerente só recebe o número com tudo incluído.", "⚠️")
+                                + ("Tento de novo em seguida" if pedido.get("tentativas", 0) + 1 < sei_portal.MAX_TENTATIVAS
+                                   else f"Parei de tentar (pedido em <code>portal/fila/{pasta.name}</code>)")
+                                + "; o requerente só recebe o número com tudo incluído.", "⚠️")
                 return
             pedido = sei_portal.ler_pedido(pasta)
             try:
