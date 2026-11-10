@@ -8,6 +8,12 @@ cair e para assinar documentos com a sua confirmação.
   python sei_credencial.py ver        mostra a matrícula e o órgão guardados (nunca a senha)
   python sei_credencial.py apagar     apaga a credencial
 
+  python sei_credencial.py salvar-correio   pede o endereço e a senha da caixa de e-mail (Zimbra) que o robô
+                                            usa para escrever ao empreendedor (sei_correio.py); com verificação
+                                            em duas etapas, a senha é a de aplicativo
+  python sei_credencial.py ver-correio      mostra o endereço guardado (nunca a senha)
+  python sei_credencial.py apagar-correio   apaga a credencial do correio (fica em correio.json, na mesma pasta)
+
 Onde fica: ~/.config/sei_coleta/credencial.json, com permissão só para o seu usuário do Deck,
 FORA da pasta sei_coleta (o Claude Code lê aquela pasta; o Hermes não enxerga ~/.config).
 Proteção = permissões do arquivo: quem tiver o seu usuário do Deck consegue lê-la. Não é
@@ -50,19 +56,35 @@ def ler():
         return None
 
 
-def salvar(usuario, senha, orgao="SEINFRA"):
+def _gravar(arq, dados):
     PASTA.mkdir(parents=True, exist_ok=True)
     os.chmod(PASTA, 0o700)
-    tmp = ARQ.with_suffix(".tmp")
+    tmp = arq.with_suffix(".tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"usuario": normalizar_matricula(usuario), "senha": senha, "orgao": orgao.strip().upper()}, f)
-    os.replace(tmp, ARQ)
-    os.chmod(ARQ, 0o600)
+        json.dump(dados, f)
+    os.replace(tmp, arq)
+    os.chmod(arq, 0o600)
+
+
+def salvar(usuario, senha, orgao="SEINFRA"):
+    _gravar(ARQ, {"usuario": normalizar_matricula(usuario), "senha": senha, "orgao": orgao.strip().upper()})
 
 
 def apagar():
     ARQ.unlink(missing_ok=True)
+
+
+def ler_correio():
+    """{'usuario': 'caixa@goiania.go.gov.br', 'senha': '…'} ou None."""
+    try:
+        return json.loads((PASTA / "correio.json").read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def salvar_correio(usuario, senha):
+    _gravar(PASTA / "correio.json", {"usuario": usuario.strip().lower(), "senha": senha})
 
 
 if __name__ == "__main__":
@@ -88,5 +110,19 @@ if __name__ == "__main__":
     elif acao == "apagar":
         apagar()
         print("Credencial apagada.")
+    elif acao == "salvar-correio":
+        usuario = input("Endereço da caixa (ex.: seinfra.gerest@goiania.go.gov.br): ").strip()
+        senha = getpass.getpass("Senha da caixa (não aparece; com duas etapas, a senha de aplicativo): ")
+        if "@" not in usuario or not senha:
+            print("Endereço completo e senha são obrigatórios. Nada foi salvo.")
+            sys.exit(1)
+        salvar_correio(usuario, senha)
+        print(f"Guardado para {usuario.lower()} em {PASTA / 'correio.json'} (só o seu usuário lê).")
+    elif acao == "ver-correio":
+        c = ler_correio()
+        print(f"{c['usuario']} — senha guardada" if c else "Nenhuma credencial do correio guardada.")
+    elif acao == "apagar-correio":
+        (PASTA / "correio.json").unlink(missing_ok=True)
+        print("Credencial do correio apagada.")
     else:
         print(__doc__)
