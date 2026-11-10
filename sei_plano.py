@@ -185,6 +185,10 @@ async def ler_pagina():
     if conta and esperado and conta != esperado:   # outra conta: os números seriam de outro plano
         return 6, {"ok": False, "outra_conta": conta,
                    "motivo": f"o claude.ai do navegador do SEI está na conta {conta}, não na do Claude Code ({esperado})"}
+    if re.search(r"Organiza[çc][ãa]o desativada|organization has been disabled", texto, re.I):
+        # com a organização desativada a página mostra percentuais parados: não servem de medida
+        return 1, {"ok": False, "desativada": True,
+                   "motivo": "a página de uso do claude.ai diz que a organização da conta está desativada"}
     r = ler_texto(texto)
     if "sessao_pct" not in r and "semana_pct" not in r:
         return 1, {"ok": False, "motivo": "não achei os percentuais na página de uso", "print": tela}

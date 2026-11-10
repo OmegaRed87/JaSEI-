@@ -2374,6 +2374,46 @@ def _rodar_claude(instrucao, painel=None):
     return tarefa.proc.returncode, texto, custo
 
 
+RELER_SE_COLETA_MAIS_VELHA_MIN = 10
+
+
+def reler_antes_de_analisar(numero, painel):
+    """Análise pedida por alguém: antes, lê o processo de novo no SEI, para ela enxergar documento ou andamento que
+    entrou depois da última coleta (coleta de menos de 10 min vale como está). Sem sessão ou com o navegador ocupado,
+    a análise segue com a última coleta, e quem pediu é avisado. Roda dentro da tarefa atual (bloqueia)."""
+    numero = (numeros_do_texto(str(numero)) or [modulo_resumo().formatar_numero(numero)])[0]
+    pasta = pasta_do_processo(numero)
+    try:
+        coletado = (pasta / "dados.json").stat().st_mtime
+    except Exception:
+        coletado = 0
+    if time.time() - coletado < RELER_SE_COLETA_MAIS_VELHA_MIN * 60:
+        return
+    motivo = ""
+    if verificar_sessao() != 0:
+        motivo = "o SEI não está com a sessão ativa"
+    else:
+        if painel:
+            painel.atualizar(None, etapa="🔄 Conferindo no SEI se entrou documento ou andamento novo", forcar=True)
+        tarefa.chrome = True
+        try:
+            r = subprocess.run([PY, "sei_caixa.py", numero], cwd=BASE, env=env_unidade(), capture_output=True, text=True,
+                               timeout=900)
+            if r.returncode != 0:
+                motivo = MSG_NAVEGADOR_OCUPADO.rstrip(".") if r.returncode == 6 else f"a leitura no SEI parou (código {r.returncode})"
+        except Exception as e:
+            motivo = f"a leitura no SEI não terminou ({type(e).__name__})"
+        finally:
+            tarefa.chrome = False
+        if painel:
+            painel.atualizar(None, etapa="🧠 O Claude está lendo os documentos e as normas", forcar=True)
+    evento("reler", processo=numero, ok=not motivo, motivo=motivo)
+    if motivo:
+        de = f" de {datetime.fromtimestamp(coletado):%d/%m às %H:%M}" if coletado else ""
+        enviar(f"⚠️ Não reli o processo {numero} no SEI antes da análise ({motivo}). A análise usa a última leitura{de}: "
+               "documento que entrou depois disso não aparece nela.")
+
+
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     if not achar_claude():
@@ -2423,6 +2463,7 @@ def cmd_analisar(texto):
 
         def alvo():
             try:
+                reler_antes_de_analisar(numero, painel)
                 ok, erro = analisar_processo_agora(numero, painel)
                 if ok:
                     painel.concluir("Análise gravada. O cartão vem a seguir.")
@@ -2559,6 +2600,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
         try:
             inicio = time.time()
             arg = numero if isinstance(numero, str) and " " in numero else modulo_resumo().formatar_numero(numero)
+            if comando in ("analisar-processo.md", "analisar-minucioso.md"):
+                reler_antes_de_analisar(arg, painel)
             codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
             arq = (pasta_do_processo(numero) or pasta) / arquivo_saida
             if arq.exists() and arq.stat().st_mtime >= inicio - 5:
@@ -6412,6 +6455,13 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
     if d.get("ok"):
         registrar_leitura_plano(d)
         return True
+    if d.get("desativada"):
+        if PLANO["avisou"] != datetime.now().date().isoformat():
+            PLANO["avisou"] = datetime.now().date().isoformat()
+            enviar("⚠️ Não estou medindo o consumo do Claude: a página de uso do <b>claude.ai</b> mostra o aviso "
+                   "\"Organização desativada\" e os percentuais estão parados. Confira a conta no claude.ai.", html=True,
+                   chat=CHAT_ID)
+        return False
     if d.get("outra_conta") and sair_do_claude():   # claude.ai na conta antiga: sai e entra na do Claude Code
         PLANO["motivo"] = f"o claude.ai não está logado (saí da conta {d['outra_conta']})"
     if d.get("verificacao") and PLANO.get("avisou_verif") != datetime.now().date().isoformat():

@@ -975,7 +975,8 @@ async def incluir_externo(page, estado, numero, doc, tipos_vistos):
     data = await procurar(page, ["#txtDataElaboracao", "input[name='txtDataElaboracao']"], 5)
     if data:
         await data.fill(doc.get("data") or datetime.now().strftime("%d/%m/%Y"))
-    nome = await procurar(page, ["#txtNumero", "input[name='txtNumero']", "#txtNomeArvore", "input[id*='NomeArvore']"], 5)
+    # o complemento do nome vai em "Nome na Árvore"; "Número" só se o cadastro não tiver esse campo
+    nome = await procurar(page, ["#txtNomeArvore", "input[id*='NomeArvore']", "#txtNumero", "input[name='txtNumero']"], 5)
     if nome and doc.get("nome_arvore"):
         await nome.fill(doc["nome_arvore"][:50])
     digitalizado = doc.get("formato") == "digitalizado"

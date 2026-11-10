@@ -1,11 +1,14 @@
 """Recebimento dos pedidos do portal do empreendedor (sei_portal): requerimento, arquivos em partes e envio."""
 import json
+import os
 import tempfile
+import time
 import threading
 import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 from unittest.mock import patch
 from urllib.parse import quote
 
@@ -66,7 +69,7 @@ class PortalTests(unittest.TestCase):
         _, p, _ = self.pedir("POST", "/pedidos", {**REQ, "projetos": ["galeria", "pavimentacao"], "outro_projeto": "Ciclovia"})
         ids = [d["id"] for d in p["documentos"]]
         for k in ("galeria", "pavimentacao", "outro"):
-            self.assertTrue({f"memorial-{k}", f"dwg-{k}", f"pdf-{k}"} <= set(ids))
+            self.assertTrue({f"memorial-{k}", f"dwg-{k}", f"pdf-{k}", f"art-{k}"} <= set(ids))
         self.assertIn("planta", ids)
         _, predial, _ = self.pedir("POST", "/pedidos", {**REQ, "tipo": "predial", "reaprovacao": True, "processo": "26.18.1-0"})
         docs = {d["id"]: d for d in predial["documentos"]}
@@ -94,15 +97,18 @@ class PortalTests(unittest.TestCase):
             if d["obrigatorio"]:
                 ext = d["ext"][0]
                 self.assertEqual(self.subir(p, d["id"], DWG if ext == "dwg" else PDF, f"meu arquivo.{ext}")[0], 200, d["id"])
-        self.assertEqual(self.subir(p, "art", PDF[:6], "art2.pdf", n=1, total=len(PDF))[1], {"recebido": 6})   # em duas partes
-        self.assertEqual(self.subir(p, "art", PDF[6:], "art2.pdf", n=1, pos=6, total=len(PDF))[0], 200)
+        codigo, r, _ = self.pedir("POST", f"/pedidos/{p['id']}/enviar", token=p["token"])
+        self.assertEqual((codigo, r["pendencias"]), (422, ["ART ou RRT (ao menos uma)"]))                 # nenhuma ART ainda
+        self.assertEqual(self.subir(p, "art-galeria", PDF[:6], "art.pdf", total=len(PDF))[1], {"recebido": 6})   # em duas partes
+        self.assertEqual(self.subir(p, "art-galeria", PDF[6:], "art.pdf", pos=6, total=len(PDF))[0], 200)
+        self.assertEqual(self.subir(p, "dwg-galeria", DWG, "prancha 2.dwg", n=1)[0], 200)
         codigo, r, _ = self.pedir("POST", f"/pedidos/{p['id']}/enviar", token=p["token"])
         self.assertEqual((codigo, r["protocolo"]), (200, p["id"].upper()))
         fila = self.pasta / "fila" / p["id"]
         nomes = {a.name for a in fila.iterdir()}
         self.assertTrue({"pedido.json", "Licença Ambiental de Instalação - Novos Ares Luar.pdf", "Projeto de GAP - Novos Ares Luar.dwg",
-                         "Projeto de GAP - Novos Ares Luar.pdf", "ART - Novos Ares Luar.pdf", "ART - Novos Ares Luar 2.pdf"} <= nomes)
-        self.assertEqual((fila / "ART - Novos Ares Luar 2.pdf").read_bytes(), PDF)
+                         "Projeto de GAP - Novos Ares Luar.pdf", "ART de GAP - Novos Ares Luar.pdf", "Projeto de GAP - Novos Ares Luar 2.dwg"} <= nomes)
+        self.assertEqual((fila / "ART de GAP - Novos Ares Luar.pdf").read_bytes(), PDF)
         pedido = json.loads((fila / "pedido.json").read_text(encoding="utf-8"))
         self.assertEqual(pedido["estado"], "recebido")
         self.assertTrue(pedido["arquivos"]["identificacao/0"]["restrito"])
@@ -150,7 +156,7 @@ class DaFilaAoProcessoTests(unittest.TestCase):
         d.mkdir(parents=True)
         req = sei_portal.validar_pedido({**REQ, **mais})
         arquivos = {}
-        for campo, restrito in (("art", False), ("identificacao", True), ("dwg-galeria", False)):
+        for campo, restrito in (("art-galeria", False), ("identificacao", True), ("dwg-galeria", False)):
             nome = f"{campo} - Novos Ares Luar.pdf"
             (d / nome).write_bytes(PDF)
             arquivos[f"{campo}/0"] = {"documento": campo, "arquivo": nome, "tamanho": len(PDF), "restrito": restrito}
@@ -166,22 +172,31 @@ class DaFilaAoProcessoTests(unittest.TestCase):
                          ("Estudos, Análise de Documentos", "02.07.03.01", "Análise de Empreendimentos - Novos Ares: Luar",
                           "Construtora Exemplo Ltda"))
         self.assertEqual([(c["arquivo"].split(" - ")[0], c["nivel"]) for c in novo["classificacao"]],
-                         [("Requerimento", "Restrito"), ("identificacao", "Restrito"), ("dwg-galeria", "Público"), ("art", "Público")])
+                         [("Requerimento", "Restrito"), ("identificacao", "Restrito"), ("dwg-galeria", "Público"), ("art-galeria", "Público")])
         self.assertTrue((d / novo["classificacao"][0]["arquivo"]).read_bytes().startswith(b"%PDF"))
-        self.assertEqual((novo["classificacao"][0]["tipo_sei"], novo["classificacao"][0]["nome_arvore"]),
-                         ("Requerimento", "de Aprovação de Projetos"))
+        self.assertEqual([(c["tipo_sei"], c["nome_arvore"]) for c in novo["classificacao"]],
+                         [("Requerimento", ""), ("Documentação", "de Identificação do Proponente"),
+                          ("Projeto", "de Galeria de Águas Pluviais"), ("Anotação de Responsabilidade Técnica-ART", "")])
         self.assertTrue(all(Path(c["caminho"]).exists() for c in novo["classificacao"]))
 
-    def test_tipo_e_numero_no_sei_nao_se_repetem(self):
-        nomes = [sei_portal.nome_no_sei(*x) for x in (
-            ("dwg-galeria", 0, "Projeto de GAP - X.dwg"), ("dwg-galeria", 1, "Projeto de GAP - X 2.dwg"),
-            ("pdf-galeria", 0, "Projeto de GAP - X.pdf"), ("memorial-galeria", 0, "Memorial Descritivo de GAP - X.pdf"),
-            ("licenca", 0, "Licença Ambiental Prévia - X.pdf"), ("art", 0, "ART - X.pdf"), ("art", 1, "ART - X 2.pdf"),
-            ("urbanistico", 0, "Projeto Urbanístico Aprovado - X.pdf"), ("urbanistico", 1, "Projeto Urbanístico Aprovado - X 2.dwg"))]
-        self.assertEqual(nomes[:5], [("Projeto", "de GAP (DWG)"), ("Projeto", "de GAP (DWG) 2"), ("Projeto", "de GAP (PDF)"),
-                                     ("Memorial Descritivo", "de GAP"), ("Anexo", "Licença Ambiental Prévia")])
-        self.assertEqual(nomes[5], ("Anotação de Responsabilidade Técnica-ART", "dos Projetos"))
-        self.assertEqual(len(set(nomes)), len(nomes))
+    def test_tipo_e_nome_na_arvore_como_a_gerest_cadastra(self):
+        p = {"outro_projeto": "Ciclovia"}
+        casos = {("licenca", 0, "Licença Ambiental Prévia - X.pdf"): ("Documentação", "de Licença Ambiental"),
+                 ("terreno", 0, "Comprovante de Propriedade - X.pdf"): ("Certidão", "de Matrícula do Imóvel"),
+                 ("memorial-galeria", 0, "Memorial Descritivo de GAP - X.pdf"): ("Memorial", "Descritivo de Galeria de Águas Pluviais"),
+                 ("dwg-galeria", 0, "Projeto de GAP - X.dwg"): ("Projeto", "de Galeria de Águas Pluviais"),
+                 ("dwg-galeria", 1, "Projeto de GAP - X 2.dwg"): ("Projeto", "de Galeria de Águas Pluviais 2"),
+                 ("pdf-galeria", 0, "Projeto de GAP - X.pdf"): ("Projeto", "de Galeria de Águas Pluviais (PDF)"),
+                 ("pdf-outro", 0, "Projeto de Ciclovia - X.pdf"): ("Projeto", "de Ciclovia (PDF)"),
+                 ("planta", 0, "Planta Urbanística Aprovada - X.pdf"): ("Projeto", "Urbanístico Aprovado"),
+                 ("topografia", 0, "Levantamento Topográfico - X.dwg"): ("Projeto", "do Levantamento Topográfico"),
+                 ("ensaios", 0, "Relatório de Ensaios - X.pdf"): ("Relatório", "de Ensaios"),
+                 ("dimensionamento", 1, "Memória de Cálculo - X 2.xlsx"): ("Memorial", "de Cálculo 2"),
+                 ("art-galeria", 0, "ART de GAP - X.pdf"): ("Anotação de Responsabilidade Técnica-ART", "")}
+        for entrada, esperado in casos.items():
+            self.assertEqual(sei_portal.nome_no_sei(*entrada, p), esperado, entrada)
+        self.assertEqual(sei_portal.nome_no_sei("art-pavimentacao", 0, "ART de Pavimentação - X.pdf", p, varias_art=True),
+                         ("Anotação de Responsabilidade Técnica-ART", "de Pavimentação Asfáltica"))
 
     def test_fila_pula_reaprovacao_e_pedido_que_ja_falhou_demais(self):
         self.pedido("20261110-bbbbbbbb", reaprovacao=True, processo="26.18.1-0")
@@ -241,6 +256,38 @@ class DaFilaAoProcessoTests(unittest.TestCase):
         correio.assert_not_called()
         self.assertEqual(sei_portal.ler_pedido(d)["estado"], "conferir")
         self.assertIsNone(sei_portal.proximo_da_fila())
+
+
+class RelerAntesDeAnalisarTests(unittest.TestCase):
+    """Análise pedida por alguém: o robô lê o processo de novo no SEI antes, salvo se a coleta for de agora há pouco."""
+
+    def rodar(self, idade_min, sessao=0, codigo=0):
+        with tempfile.TemporaryDirectory() as d:
+            dados = Path(d) / "dados.json"
+            dados.write_text("{}")
+            quando = time.time() - idade_min * 60
+            os.utime(dados, (quando, quando))
+            with patch.object(sei_bot, "pasta_do_processo", return_value=Path(d)), patch.object(sei_bot, "verificar_sessao", return_value=sessao), \
+                    patch.object(sei_bot.subprocess, "run", return_value=mock.Mock(returncode=codigo)) as rodou, \
+                    patch.object(sei_bot, "enviar") as enviar, patch.object(sei_bot, "evento"):
+                sei_bot.reler_antes_de_analisar("26.18.000003628-1", None)
+        return rodou, enviar
+
+    def test_coleta_antiga_e_relida_no_sei(self):
+        rodou, enviar = self.rodar(idade_min=140)
+        self.assertEqual(rodou.call_args.args[0][1:], ["sei_caixa.py", "26.18.000003628-1"])
+        enviar.assert_not_called()
+
+    def test_coleta_de_agora_ha_pouco_nao_e_relida(self):
+        rodou, _ = self.rodar(idade_min=3)
+        rodou.assert_not_called()
+
+    def test_sem_sessao_ou_com_falha_a_pessoa_e_avisada(self):
+        rodou, enviar = self.rodar(idade_min=140, sessao=2)
+        rodou.assert_not_called()
+        self.assertIn("Não reli o processo", enviar.call_args.args[0])
+        _, enviar = self.rodar(idade_min=140, codigo=6)
+        self.assertIn("ocupado", enviar.call_args.args[0])
 
 
 if __name__ == "__main__":

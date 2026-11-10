@@ -117,8 +117,10 @@ def documentos_esperados(p):
     docs += [
         _doc("topografia", "Levantamento topográfico planialtimétrico", "Levantamento Topográfico", ("dwg",), obrigatorio=not predial),
         _doc("ensaios", "Relatório de sondagens e ensaios", "Relatório de Ensaios", obrigatorio=not predial),
-        _doc("dimensionamento", "Memórias e planilhas de dimensionamento", "Memória de Cálculo", ("pdf", "xlsx", "xls"), varios=True),
-        _doc("art", "ART ou RRT", "ART", varios=True),
+        _doc("dimensionamento", "Memórias e planilhas de dimensionamento", "Memória de Cálculo", ("pdf", "xlsx", "xls"), varios=True)]
+    # uma ART pode cobrir vários projetos: cada projeto tem o seu campo, e o envio exige ao menos uma (enviar_pedido)
+    docs += [_doc(f"art-{k}", f"ART ou RRT: {nome}", f"ART de {curto}", obrigatorio=False) for k, nome, curto in disciplinas]
+    docs += [
         _doc("outros", "Outros documentos", "Documento Complementar", ("pdf", "dwg", "docx", "xlsx", "xls"), varios=True, obrigatorio=False)]
     return docs
 
@@ -263,6 +265,8 @@ def enviar_pedido(ident, token):
     pasta, pedido = abrir_pedido(ident, token)
     tem = {a["documento"] for a in pedido["arquivos"].values()}
     faltam = [d["nome"] for d in documentos_esperados(pedido["requerimento"]) if d["obrigatorio"] and d["id"] not in tem]
+    if not any(campo.startswith("art-") for campo in tem):
+        faltam.append("ART ou RRT (ao menos uma)")
     if faltam:
         raise Recusa(422, "Faltam documentos obrigatórios.", pendencias=faltam)
     with _trava:
@@ -283,25 +287,33 @@ ASSUNTO = "02.07.03.01"
 MAX_TENTATIVAS = 3
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro")
-# Tipo do documento externo no SEI por campo da página, com o nome exato da lista do SEI de Goiânia (por
-# aproximação, "Licença" caía em "Comunicação de Licença Médica"). Sem tipo próprio, entra como "Anexo".
-TIPOS_SEI = {"justificativa": "Justificativa", "procuracao": "Procuração", "alvara": "Alvará", "urbanistico": "Projeto",
-             "memorial": "Memorial Descritivo", "dwg": "Projeto", "pdf": "Projeto", "ensaios": "Relatório",
-             "art": "Anotação de Responsabilidade Técnica-ART"}
-NUMEROS_SEI = {"procuracao": "ao Representante", "art": "dos Projetos"}
-COM_FORMATO = {"dwg", "pdf", "urbanistico"}       # campos em que o DWG e o PDF têm o mesmo nome padronizado
+# Tipo do documento externo no SEI (nome exato da lista do SEI de Goiânia) e complemento em "Nome na Árvore",
+# por campo da página; a árvore do processo mostra "tipo + complemento" (ex.: "Documentação de Licença Ambiental").
+NOMES_SEI = {"justificativa": ("Justificativa", "da Reaprovação"), "licenca": ("Documentação", "de Licença Ambiental"),
+             "identificacao": ("Documentação", "de Identificação do Proponente"), "terreno": ("Certidão", "de Matrícula do Imóvel"),
+             "procuracao": ("Procuração", ""), "termo": ("Documentação", "de Termo de Servidão"),
+             "area": ("Certidão", "de Matrícula da Área de Servidão"), "alvara": ("Alvará", "de Construção"),
+             "urbanistico": ("Projeto", "Urbanístico Aprovado"), "planta": ("Projeto", "Urbanístico Aprovado"),
+             "topografia": ("Projeto", "do Levantamento Topográfico"), "ensaios": ("Relatório", "de Ensaios"),
+             "dimensionamento": ("Memorial", "de Cálculo"), "outros": ("Documentação", "Complementar")}
+# campos de cada projeto marcado: {} recebe o nome do projeto, sem a sigla ("Galeria de Águas Pluviais")
+NOMES_SEI_PROJETO = {"memorial": ("Memorial", "Descritivo de {}"), "dwg": ("Projeto", "de {}"), "pdf": ("Projeto", "de {}"),
+                     "art": ("Anotação de Responsabilidade Técnica-ART", "de {}")}
 
 
-def nome_no_sei(campo, n, arquivo):
-    """(tipo, número) do documento externo. O SEI recusa dois documentos do mesmo tipo com o mesmo número no
-    processo, então o número distingue o formato (DWG × PDF) e a ordem dos arquivos de um mesmo campo."""
-    raiz = campo.split("-")[0]
-    tipo = TIPOS_SEI.get(raiz, "Anexo")
-    padrao = Path(arquivo).stem.split(" - ")[0]
-    numero = NUMEROS_SEI.get(raiz) or (padrao[len(tipo):].strip() if padrao.startswith(tipo + " ") else padrao)
-    if raiz in COM_FORMATO:
-        numero += f" ({Path(arquivo).suffix.lstrip('.').upper()})"
-    return tipo, (numero + (f" {n + 1}" if n else ""))[:50]
+def nome_no_sei(campo, n, arquivo, p, varias_art=False):
+    """(tipo, nome na árvore) do documento externo do pedido p. O PDF leva "(PDF)" onde o mesmo campo ou o campo
+    irmão aceita DWG, e o 2º arquivo em diante de um campo leva a ordem. A ART só tem complemento se vier mais de uma."""
+    raiz, _, projeto = campo.partition("-")
+    if raiz in NOMES_SEI_PROJETO:
+        tipo, molde = NOMES_SEI_PROJETO[raiz]
+        nome = re.sub(r"\s*\([A-Z]+\)$", "", PROJETOS[projeto][0]) if projeto in PROJETOS else p["outro_projeto"]
+        complemento = "" if raiz == "art" and not varias_art else molde.format(nome)
+    else:
+        tipo, complemento = NOMES_SEI.get(raiz, ("Documentação", "Complementar"))
+    if raiz in ("pdf", "urbanistico") and arquivo.lower().endswith(".pdf"):
+        complemento += " (PDF)"
+    return tipo, (complemento + (f" {n + 1}" if n else ""))[:50].strip()
 
 
 DIGITALIZADOS = {"licenca", "identificacao", "terreno", "procuracao", "termo", "area", "alvara"}
@@ -405,13 +417,13 @@ def preparar_abertura(pasta):
         novo = {}
     hoje = datetime.now().strftime("%d/%m/%Y")
     requerimento = gerar_requerimento(pasta)
-    docs = [{"arquivo": requerimento, "caminho": str(pasta / requerimento), "tipo_sei": "Requerimento",
-             "nome_arvore": f"de {'Reaprovação' if p['reaprovacao'] else 'Aprovação'} de Projetos", "formato": "nato-digital",
-             "nivel": "Restrito", "data": hoje}]
+    docs = [{"arquivo": requerimento, "caminho": str(pasta / requerimento), "tipo_sei": "Requerimento", "nome_arvore": "",
+             "formato": "nato-digital", "nivel": "Restrito", "data": hoje}]
+    varias_art = sum(1 for a in pedido["arquivos"].values() if a["documento"].startswith("art-")) > 1
     ordem = {d["id"]: i for i, d in enumerate(documentos_esperados(p))}
     for chave, a in sorted(pedido["arquivos"].items(), key=lambda x: (ordem.get(x[1]["documento"], 99), int(x[0].split("/")[1]))):
         campo = a["documento"]
-        tipo, numero = nome_no_sei(campo, int(chave.split("/")[1]), a["arquivo"])
+        tipo, numero = nome_no_sei(campo, int(chave.split("/")[1]), a["arquivo"], p, varias_art)
         docs.append({"arquivo": a["arquivo"], "caminho": str(pasta / a["arquivo"]), "tipo_sei": tipo, "nome_arvore": numero,
                      "formato": "digitalizado" if campo in DIGITALIZADOS else "nato-digital",
                      "nivel": "Restrito" if a["restrito"] else "Público", "data": hoje})
