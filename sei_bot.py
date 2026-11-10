@@ -3768,7 +3768,8 @@ SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias"}
 BOTOES_COMPLETO = ("anl:", "var:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
                    "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "dmr:",
-                   "lp:", "lm:", "lq:", "lx:", "op:")
+                   "lp:", "lm:", "lq:", "lx:", "op:",
+                   "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
 BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ur:", "um:", "uy:", "un:", "ux:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
@@ -5227,7 +5228,7 @@ def tratar_botao(cq):
         tratar_botao_conferir(acao, resto, msg_id)
     elif acao in ("lp", "lm", "lq", "lx"):
         tratar_botao_licitacao(acao, resto, msg_id)
-    elif acao in ("op", "oj"):
+    elif acao in ("op", "oj", "od"):
         tratar_botao_orcar(acao, resto, msg_id)
     elif acao in ("sg", "sk"):
         digitos, _, ordem = resto.partition(":")
@@ -12108,11 +12109,20 @@ def texto_orcamento(numero, r, sug=None):
     if comp:
         l.append(f"🔄 Revisão: {len(comp['entram'])} entram, {len(comp['saem'])} saem, {len(comp['mudam'])} mudam "
                  "(aba COMPARATIVO; células trocadas em amarelo)")
-    if r.get("mantidas") or r.get("escolhas"):
-        l.append(f"👤 Escolhas do orçamentista: {plural(r.get('mantidas', 0), 'célula mantida', 'células mantidas')} "
-                 f"da planilha-modelo da mesma obra (o projeto não traz o dado) · "
-                 f"{plural(len(r.get('escolhas') or []), 'diferença')} com o projeto (aba DIVERGÊNCIAS). "
-                 "Não são erros da medição.")
+    dec = r.get("decididos") or []
+    if dec:
+        a_decidir = sum(1 for d in dec if d.get("decisao") == "a decidir")
+        l.append(f"🧑‍💼 Decisões do orçamentista: {plural(len(dec), 'item calculado', 'itens calculados')} sem todos os "
+                 f"dados no projeto ({_brl(sum(d.get('rs') or 0 for d in dec))}), {a_decidir} a decidir. Toque no botão "
+                 "abaixo para manter, retirar ou alterar cada um.")
+        try:
+            antes = {d.get("id") for d in _montagem().estado_obra(re.sub(r"\D", "", numero)).get("decisoes") or []}
+        except Exception:
+            antes = set()
+        voltaram = sum(1 for d in dec if d.get("decisao") == "a decidir" and d.get("id") in antes)
+        if voltaram:
+            l.append(f"⚠️ {plural(voltaram, 'item voltou', 'itens voltaram')} a decidir: o valor que calculei mudou "
+                     "mais de 2 % desde a decisão.")
     al = _alertas_orcamento(r)
     if al:
         l.append(f"\n<b>{plural(len(al), 'alerta')}</b>, os mais importantes primeiro "
@@ -12141,8 +12151,11 @@ def texto_orcamento(numero, r, sug=None):
 
 def _enviar_orcamento(numero, r, sug, digitos):
     """Cartão do orçamento montado + arquivo com todos os alertas quando passam do limite do cartão."""
+    dec = r.get("decididos") or []
+    linha_dec = [[b(f"🧑‍💼 Decisões do orçamentista ({plural(len(dec), 'item', 'itens')} · "
+                    f"{_brl(sum(d.get('rs') or 0 for d in dec))})", f"od:lst:{digitos}:1")]] if dec else []
     enviar(texto_orcamento(numero, r, sug), html=True,
-           botoes=_filtrar([[b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
+           botoes=_filtrar(linha_dec + [[b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
     if len(_alertas_orcamento(r)) > LIMITE_ALERTAS:
         try:
             arq = Path(r["planilhas"]["onerado"]).parent / "alertas.txt"
@@ -12176,7 +12189,7 @@ def _orcar_projeto(digitos):
     ultima = M.pasta_obra(digitos) / f"R{est.get('rev')}" / "resultado.json"
     if est.get("rev") and est.get("assinatura") == ass and ultima.exists():
         r = json.loads(ultima.read_text(encoding="utf-8"))
-        enviar(f"🔄 Nada mudou nos arquivos do projeto nem nas planilhas desde a R{r['rev']}: reenvio a mesma revisão "
+        enviar(f"🔄 Nada mudou nos arquivos do projeto, nas planilhas nem nas decisões desde a R{r['rev']}: reenvio a mesma revisão "
                "em vez de abrir outra.")
         for papel in M.PAPEIS:
             enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
@@ -12227,6 +12240,8 @@ def _assinatura_orcamento(arqs, est):
     ficam de fora: depois da R1 o modelo é a própria última revisão do robô e mudaria a cada rodada."""
     aprov = [(est.get("aprovada") or {}).get(p, {}).get("arquivo") for p in sorted(est.get("aprovada") or {})]
     partes = [json.dumps(est.get("info") or {}, sort_keys=True)]          # informações da obra mudaram = refazer
+    if est.get("decisoes"):                                               # decisão nova do orçamentista = refazer
+        partes.append(json.dumps(est["decisoes"], sort_keys=True))
     for a in [*sorted(map(str, arqs)), *filter(None, aprov)]:
         try:
             partes.append(f"{Path(a).name}:{_hash_arquivo(a)}")
@@ -12398,6 +12413,208 @@ def receber_projeto(msg, digitos):
     menu_orcar(digitos)
 
 
+# ------------------------------------------------------------ 🧑‍💼 decisões do orçamentista sobre os itens do robô
+MARCA_DECISAO = {"manter": "✅", "retirar": "✖️", "alterar": "✏️"}
+POR_PAGINA_DECISOES = 8
+
+
+def _decididos(digitos):
+    """Itens decididos pelo robô na última revisão, maior R$ primeiro: (rev, itens). O botão leva a revisão e a
+    posição do item nesta lista (o id é longo e tem acento; o Telegram aceita só 64 bytes no botão)."""
+    M = _montagem()
+    rev = M.estado_obra(digitos).get("rev")
+    try:
+        r = json.loads((M.pasta_obra(digitos) / f"R{rev}" / "resultado.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return rev, []
+    return rev, sorted(r.get("decididos") or [], key=lambda d: (-(d.get("rs") or 0), d["id"]))
+
+
+def _decisao_atual(it, decisoes):
+    """(decisão gravada para o item, True se o valor do robô mudou mais de 2 % desde ela: volta a "a decidir")."""
+    M = _montagem()
+    d = next((x for x in decisoes if x.get("id") == it["id"]), None)
+    ant, v = (d or {}).get("valor_robo"), it.get("valor")
+    if d and isinstance(ant, (int, float)) and isinstance(v, (int, float)) and M.diverge(ant, v):
+        return None, True
+    return d, False
+
+
+def _num_br(v):
+    return f"{v:,.4f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".") \
+        if isinstance(v, (int, float)) else str(v if v is not None else "—")
+
+
+def _item_da_lista(digitos, rev, i):
+    """Item na posição i da revisão rev, ou None se a revisão mudou (lista velha) ou a posição não existe."""
+    atual, itens = _decididos(digitos)
+    if str(atual) != str(rev) or not (0 <= i < len(itens)):
+        enviar("⚠️ Esta lista é de uma revisão anterior do orçamento. Abra 🧑‍💼 Decisões do orçamentista no cartão "
+               "mais recente.")
+        return None
+    return itens[i]
+
+
+def lista_decisoes(digitos, pagina=1, msg_id=None):
+    M = _montagem()
+    rev, itens = _decididos(digitos)
+    if not itens:
+        enviar("Não há itens para decidir neste orçamento. Toque em 📐 Orçar projeto para montar uma revisão.")
+        return
+    decisoes = M.estado_obra(digitos).get("decisoes") or []
+    atuais = [_decisao_atual(it, decisoes) for it in itens]
+    voltaram = sum(1 for _, m in atuais if m)
+    a_decidir = sum(1 for d, _ in atuais if not d)
+    fora = sum(1 for it, (d, _) in zip(itens, atuais)            # gravadas depois da revisão: ainda fora da planilha
+               if d and [d.get(k) for k in ("decisao", "novo_valor", "justificativa")]
+               != [it.get(k) for k in ("decisao", "novo_valor", "justificativa")])
+    paginas = (len(itens) - 1) // POR_PAGINA_DECISOES + 1
+    pagina = min(max(pagina, 1), paginas)
+    l = [f"🧑‍💼 <b>Decisões do orçamentista</b> · R{rev} · processo {esc(numero_do_processo(digitos))}",
+         "",
+         "Calculei estes itens sem todos os dados no projeto. Decida cada um: manter, retirar ou alterar o valor. "
+         "O maior valor em R$ vem primeiro.",
+         f"⏳ {a_decidir} a decidir · decididos: {len(itens) - a_decidir} de {len(itens)}"]
+    if voltaram:
+        l.append(f"⚠️ {plural(voltaram, 'item voltou', 'itens voltaram')} a decidir: o valor que calculei mudou mais "
+                 "de 2 % desde a decisão.")
+    if fora:
+        l.append(f"ℹ️ {plural(fora, 'decisão ainda não entrou', 'decisões ainda não entraram')} na planilha. "
+                 "Toque em 🔁 Refazer com as decisões.")
+    l.append(f"Página {pagina} de {paginas}")
+    ini = (pagina - 1) * POR_PAGINA_DECISOES
+    teclado = []
+    for i in range(ini, min(ini + POR_PAGINA_DECISOES, len(itens))):
+        d, mudou = atuais[i]
+        marca = "⚠️" if mudou else MARCA_DECISAO.get((d or {}).get("decisao"), "⏳")
+        teclado.append([b(f"{marca} {_brl(itens[i].get('rs'))} · {itens[i]['descricao'][:45]}",
+                          f"od:it:{digitos}:{rev}:{i}")])
+    nav = ([b("◀️ Anterior", f"od:lst:{digitos}:{pagina - 1}")] if pagina > 1 else []) + \
+          ([b("▶️ Próxima", f"od:lst:{digitos}:{pagina + 1}")] if pagina < paginas else [])
+    teclado += [nav] if nav else []
+    teclado.append([b("🔁 Refazer com as decisões", f"od:gen:{digitos}")])
+    botoes = _filtrar(teclado)
+    if msg_id:
+        editar(msg_id, "\n".join(l), html=True, botoes=botoes)
+    else:
+        enviar("\n".join(l), html=True, botoes=botoes)
+
+
+def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
+    M = _montagem()
+    it = _item_da_lista(digitos, rev, i)
+    if not it:
+        return
+    d, mudou = _decisao_atual(it, M.estado_obra(digitos).get("decisoes") or [])
+    origem = it.get("origem") or ""
+    for prefixo, rotulo in (("premissa declarada —", "📌 Premissa (adotei sem dado do projeto):"),
+                            ("sugestão do robô —", "💡 Sugestão minha:")):
+        if origem.startswith(prefixo):
+            origem = f"{rotulo} {origem[len(prefixo):].strip()}"
+            break
+    else:
+        origem = f"De onde veio: {origem}"
+    _, itens = _decididos(digitos)
+    l = [f"🧑‍💼 <b>{esc(it['descricao'])}</b>", f"Item {i + 1} de {len(itens)} · R{rev}", "",
+         f"Valor que calculei: <b>{_num_br(it.get('valor'))} {esc(it.get('unidade') or '')}</b>",
+         f"Peso no orçamento onerado: <b>{_brl(it.get('rs'))}</b>", esc(origem[:900]), ""]
+    if mudou:
+        l.append("⚠️ O valor que calculei mudou mais de 2 % desde a decisão anterior. Decida de novo.")
+    if d:
+        l.append(f"{MARCA_DECISAO[d['decisao']]} {esc(M.frase_decisao(d).rstrip(' —'))} ({esc(d.get('servidor') or '')})")
+    else:
+        l.append("⏳ A decidir.")
+    if aviso:
+        l.append(aviso)
+    a = f"{digitos}:{rev}:{i}"
+    teclado = [[b("✅ Manter", f"od:m:{a}"), b("✖️ Retirar", f"od:r:{a}"), b("✏️ Alterar valor", f"od:a:{a}")]]
+    if d and d["decisao"] == "manter" and not d.get("justificativa"):
+        teclado.append([b("📝 Escrever o motivo (opcional)", f"od:j:{a}")])
+    teclado.append([b("⬅️ Voltar", f"od:lst:{digitos}:{i // POR_PAGINA_DECISOES + 1}")])
+    botoes = _filtrar(teclado)
+    if msg_id:
+        editar(msg_id, "\n".join(l), html=True, botoes=botoes)
+    else:
+        enviar("\n".join(l), html=True, botoes=botoes)
+
+
+def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa=""):
+    """Grava (ou troca) a decisão do item em estado_obra. Devolve o texto do problema, ou "" se gravou."""
+    M = _montagem()
+    d = {"id": it["id"], "decisao": decisao, "novo_valor": novo_valor, "justificativa": justificativa.strip(),
+         "servidor": nome_de(chat_atual()), "quando": datetime.now().isoformat(timespec="seconds"),
+         "rev": int(rev), "valor_robo": it.get("valor")}
+    try:
+        M.validar_decisoes([d])
+    except ValueError as e:
+        return str(e).split(": ", 1)[-1]
+    with _TRAVA_ORCANDO:                # revisão em andamento grava o estado no fim: a decisão se perderia
+        if digitos in ORCANDO:
+            return "estou refazendo o orçamento deste processo. Decida de novo quando a revisão nova chegar"
+        est = M.estado_obra(digitos)
+        est["decisoes"] = [x for x in est.get("decisoes") or [] if x.get("id") != it["id"]] + [d]
+        M.gravar_estado_obra(digitos, est)
+    registrar("decisão do orçamento", f"{digitos} R{rev} {it['id']}: {decisao}")
+    return ""
+
+
+EXEMPLO_ALTERAR = "<code>1,20; largura da vala no projeto revisado</code>"
+
+
+def pedir_texto_decisao(digitos, rev, i, modo):
+    """✖️ Retirar (r), ✏️ Alterar (a) ou o motivo opcional do ✅ Manter (m): espera o texto por 30 min."""
+    it = _item_da_lista(digitos, rev, i)
+    if not it:
+        return
+    ESPERAS[chat_atual()] = {"acao": "orc_decisao", "extra": f"{digitos}:{rev}:{modo}:{it['id']}",
+                             "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
+    titulo = esc(it["descricao"])
+    if modo == "r":
+        texto = (f"✖️ <b>Retirar do orçamento</b>\n{titulo}\n\nO item fica com zero na planilha; as fórmulas não mudam.\n"
+                 "Mande a justificativa: por que o item sai. Sem ela, não gravo.")
+    elif modo == "a":
+        texto = (f"✏️ <b>Alterar o valor</b>\n{titulo}\n\nValor que calculei: {_num_br(it.get('valor'))} "
+                 f"{esc(it.get('unidade') or '')}.\nMande o novo valor e a justificativa, separados por ponto e "
+                 f"vírgula. Exemplo: {EXEMPLO_ALTERAR}\nSem justificativa, não gravo.")
+    else:
+        texto = f"📝 <b>Motivo para manter</b>\n{titulo}\n\nMande o motivo em uma frase."
+    enviar(texto, html=True, botoes=teclado("Digite aqui"))
+
+
+def responder_decisao(extra, texto):
+    digitos, rev, modo, id_ = extra.split(":", 3)
+    _, itens = _decididos(digitos)
+    i = next((k for k, it in enumerate(itens) if it["id"] == id_), None)
+    it = _item_da_lista(digitos, rev, i if i is not None else -1)
+    if not it:
+        return
+    texto = texto.strip()
+    if modo == "a":
+        valor, _, just = texto.partition(";")
+        valor, just = valor.strip(), just.strip()
+        if _montagem().numero(valor) is None:
+            problema = (f"“{esc(valor[:40])}” não é um número. Mande o novo valor e a justificativa, separados por "
+                        f"ponto e vírgula. Exemplo: {EXEMPLO_ALTERAR}")
+        elif not just:
+            problema = ("falta a justificativa. Mande o novo valor e o motivo, separados por ponto e vírgula. "
+                        f"Exemplo: {EXEMPLO_ALTERAR}")
+        else:
+            problema = gravar_decisao(digitos, it, rev, "alterar", valor, just)
+    elif modo == "r":
+        problema = ("falta a justificativa. Escreva por que o item sai do orçamento e mande de novo." if not texto
+                    else gravar_decisao(digitos, it, rev, "retirar", None, texto))
+    else:
+        problema = gravar_decisao(digitos, it, rev, "manter", None, texto)
+    if problema:
+        if "refazendo" not in problema:     # mesma espera: a pessoa corrige e manda de novo
+            ESPERAS[chat_atual()] = {"acao": "orc_decisao", "extra": extra, "ate": time.time() + 1800,
+                                     "unidade": sei_unidades.ativa()}
+        enviar(f"⚠️ Não gravei: {problema}", html=True)
+        return
+    tela_item_decisao(digitos, rev, i, aviso="✔️ Decisão gravada. Ela entra na planilha quando você tocar em "
+                                             "🔁 Refazer com as decisões.")
+
+
 def tratar_botao_orcar(acao, resto, msg_id):
     if sei_unidades.ativa() != "GERCON":
         enviar("🔒 O orçamento a partir de projeto só existe na caixa da GERCON. Para usá-lo, troque de caixa em "
@@ -12443,6 +12660,25 @@ def tratar_botao_orcar(acao, resto, msg_id):
     elif acao == "oj" and sub == "ok":
         editar(msg_id, "📎 Conferindo a versão final e juntando ao SEI…")
         em_thread(juntar_ao_sei, digitos)
+    elif acao == "od" and sub == "lst":
+        lista_decisoes(digitos, int(partes[2]) if len(partes) > 2 and partes[2].isdigit() else 1, msg_id)
+    elif acao == "od" and sub in ("it", "m", "r", "a", "j") and len(partes) >= 4 and partes[3].isdigit():
+        rev, i = partes[2], int(partes[3])
+        if sub == "it":
+            tela_item_decisao(digitos, rev, i, msg_id)
+        elif sub == "m":
+            it = _item_da_lista(digitos, rev, i)
+            problema = gravar_decisao(digitos, it, rev, "manter") if it else None
+            if problema:
+                enviar(f"⚠️ Não gravei: {problema}")
+            elif it:
+                tela_item_decisao(digitos, rev, i, msg_id, aviso="✔️ Decisão gravada. Ela entra na planilha quando "
+                                                                 "você tocar em 🔁 Refazer com as decisões.")
+        else:
+            pedir_texto_decisao(digitos, rev, i, {"j": "m"}.get(sub, sub))
+    elif acao == "od" and sub == "gen":
+        editar(msg_id, "⏳ Refazendo o orçamento com as decisões…")
+        em_thread(orcar_projeto, digitos)
 
 
 def gerar_peca(digitos, i, nid=""):
@@ -14406,6 +14642,9 @@ def _responder_pergunta(texto):
         return True
     if acao == "orc_info":
         gravar_info_obra(extra, texto)
+        return True
+    if acao == "orc_decisao":
+        responder_decisao(extra, texto)
         return True
     if acao == "resp_gestao":
         nome = re.sub(r"\s+", " ", texto).strip()[:60]

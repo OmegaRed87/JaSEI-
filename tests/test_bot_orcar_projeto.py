@@ -246,3 +246,141 @@ class TestOrcarProjeto(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDecisoesOrcamentista(Base):
+    """🧑‍💼 Decisões do orçamentista: lista, item, manter/retirar/alterar com justificativa e 🔁 Refazer."""
+    def setUp(self):
+        super().setUp()
+        self.res = self.obra()
+        self.dec = [{"id": f"RECUPERAÇÃO:espessura_tipo_{k}", "descricao": f"Espessura do CBUQ, Pav-Rec Tipo {k}",
+                     "unidade": "m", "valor": 0.035, "origem": "premissa declarada — espessura da planilha-modelo",
+                     "rs": 1000.0 * k, "decisao": "a decidir", "novo_valor": None} for k in range(1, 11)]
+        self.res["decididos"] = self.dec
+        (M.pasta_obra(DIG) / "R1" / "resultado.json").write_text(json.dumps(self.res), encoding="utf-8")
+        self.chat = sei_bot.chat_atual()
+        sei_bot.ESPERAS.pop(self.chat, None)
+
+    def tearDown(self):
+        sei_bot.ESPERAS.pop(self.chat, None)
+        super().tearDown()
+
+    def decisoes(self):
+        return M.estado_obra(DIG).get("decisoes") or []
+
+    def test_botao_no_cartao_com_itens_e_rs(self):
+        sei_bot._enviar_orcamento(NUM, self.res, {}, DIG)
+        bt = [x for linha in self.msgs[-1][1]["botoes"]["inline_keyboard"] for x in linha]
+        dec = next(x for x in bt if x["callback_data"] == f"od:lst:{DIG}:1")
+        self.assertIn("10 itens", dec["text"])
+        self.assertIn("R$ 55.000,00", dec["text"])
+        self.assertIn("10 a decidir", self.msgs[-1][0])
+        self.assertNotIn("mesma obra", self.msgs[-1][0])
+
+    def test_lista_ordenada_e_paginada(self):
+        sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
+        bt = [x for linha in self.msgs[-1][1]["botoes"]["inline_keyboard"] for x in linha]
+        itens = [x for x in bt if x["callback_data"].startswith("od:it:")]
+        self.assertEqual(len(itens), 8)
+        self.assertIn("R$ 10.000,00", itens[0]["text"])            # maior R$ primeiro
+        self.assertIn("R$ 3.000,00", itens[-1]["text"])
+        self.assertIn(f"od:lst:{DIG}:2", [x["callback_data"] for x in bt])
+        sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:2", 1)
+        self.assertEqual(len([c for c in self.botoes() if c.startswith("od:it:")]), 2)
+
+    def test_callback_cabe_em_64_bytes_com_id_acentuado(self):
+        sei_bot.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
+        self.assertIn("Tipo 10", self.msgs[-1][0])
+        for c in self.botoes():
+            self.assertLessEqual(len(c.encode()), 64, c)
+            self.assertNotIn("RECUPERA", c)
+
+    def test_manter_grava_na_hora(self):
+        with patch.object(sei_bot, "nome_de", return_value="Maria"):
+            sei_bot.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
+        d = self.decisoes()
+        self.assertEqual([(x["id"], x["decisao"], x["servidor"], x["rev"], x["valor_robo"]) for x in d],
+                         [("RECUPERAÇÃO:espessura_tipo_10", "manter", "Maria", 1, 0.035)])
+        self.assertIn("mantido", self.msgs[-1][0])
+
+    def test_retirar_sem_justificativa_recusa(self):
+        sei_bot.tratar_botao_orcar("od", f"r:{DIG}:1:2", 1)
+        self.assertEqual(sei_bot.ESPERAS[self.chat]["acao"], "orc_decisao")
+        self.assertTrue(sei_bot.responder_pergunta("   "))
+        self.assertEqual(self.decisoes(), [])
+        self.assertIn("falta a justificativa", self.msgs[-1][0])
+        self.assertIn(self.chat, sei_bot.ESPERAS)                   # pode mandar de novo
+        sei_bot.responder_pergunta("o projeto revisado não tem a hachura")
+        self.assertEqual([(x["id"], x["decisao"]) for x in self.decisoes()], [("RECUPERAÇÃO:espessura_tipo_8", "retirar")])
+
+    def test_alterar_com_valor_e_justificativa_grava(self):
+        sei_bot.tratar_botao_orcar("od", f"a:{DIG}:1:0", 1)
+        sei_bot.responder_pergunta("0,05")
+        self.assertEqual(self.decisoes(), [])
+        self.assertIn("justificativa", self.msgs[-1][0])
+        sei_bot.responder_pergunta("abc; nota 3")
+        self.assertIn("não é um número", self.msgs[-1][0])
+        sei_bot.responder_pergunta("0,05; nota 3 da prancha 2")
+        d = self.decisoes()[0]
+        self.assertEqual((d["decisao"], d["novo_valor"], d["justificativa"]), ("alterar", "0,05", "nota 3 da prancha 2"))
+
+    def test_espera_vencida_nao_grava(self):
+        sei_bot.tratar_botao_orcar("od", f"r:{DIG}:1:0", 1)
+        sei_bot.ESPERAS[self.chat]["ate"] = 0
+        self.assertFalse(sei_bot.responder_pergunta("motivo"))
+        self.assertEqual(self.decisoes(), [])
+
+    def test_lista_de_revisao_anterior_nao_grava(self):
+        sei_bot.tratar_botao_orcar("od", f"m:{DIG}:0:0", 1)        # botão da R0: a revisão mudou
+        self.assertEqual(self.decisoes(), [])
+        self.assertIn("revisão anterior", self.msgs[-1][0])
+
+    def test_refazer_chama_a_revisao_com_as_decisoes_e_respeita_a_trava(self):
+        sei_bot.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
+        vistas = []
+        with patch.object(sei_bot, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
+                patch.object(sei_bot, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
+                patch.object(sei_bot, "sugestoes_do_claude", return_value={}), \
+                patch.object(M, "revisar", side_effect=lambda *a, **k: (vistas.append(self.decisoes()),
+                                                                       {**self.res, "rev": 2})[1]) as rev:
+            sei_bot.ORCANDO.add(DIG)
+            try:
+                sei_bot.tratar_botao_orcar("od", f"gen:{DIG}", 1)
+            finally:
+                sei_bot.ORCANDO.discard(DIG)
+            rev.assert_not_called()                                 # segundo toque com a revisão em andamento
+            sei_bot.tratar_botao_orcar("od", f"gen:{DIG}", 1)
+        self.assertEqual(rev.call_count, 1)
+        self.assertEqual(vistas[0][0]["decisao"], "manter")         # revisar() lê as decisões gravadas
+
+    def test_decisao_durante_revisao_nao_grava(self):
+        sei_bot.ORCANDO.add(DIG)
+        try:
+            sei_bot.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
+        finally:
+            sei_bot.ORCANDO.discard(DIG)
+        self.assertEqual(self.decisoes(), [])
+        self.assertIn("refazendo", self.msgs[-1][0])
+
+    def test_item_que_mudou_mais_de_2_porcento_volta_a_decidir(self):
+        est = M.estado_obra(DIG)
+        est["decisoes"] = [{"id": "RECUPERAÇÃO:espessura_tipo_10", "decisao": "retirar", "justificativa": "x",
+                            "valor_robo": 0.05, "quando": "2026-11-09", "rev": 1}]
+        M.gravar_estado_obra(DIG, est)
+        sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
+        self.assertIn("voltou a decidir", self.msgs[-1][0])
+        sei_bot.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
+        self.assertIn("mudou mais de 2 %", self.msgs[-1][0])
+
+    def test_sem_permissao_ve_a_lista_mas_nao_decide(self):
+        with patch.object(sei_bot, "nivel_de", return_value="observador"):
+            self.assertTrue(sei_bot.permitido("observador", botao=f"od:lst:{DIG}:1"))
+            self.assertTrue(sei_bot.permitido("observador", botao=f"od:it:{DIG}:1:0"))
+            for c in ("m", "r", "a", "j"):
+                self.assertFalse(sei_bot.permitido("observador", botao=f"od:{c}:{DIG}:1:0"))
+            self.assertFalse(sei_bot.permitido("observador", botao=f"od:gen:{DIG}"))
+            sei_bot.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
+            self.assertEqual([c for c in self.botoes() if c.startswith(("od:m", "od:r", "od:a"))], [])
+            self.assertIn(f"od:lst:{DIG}:1", self.botoes())
+            sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
+            self.assertNotIn(f"od:gen:{DIG}", self.botoes())
