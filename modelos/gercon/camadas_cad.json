@@ -1,2 +1,3 @@
 {"rede": ["GAP", "DRENAGEM", "REDE"], "pv": ["PV"], "boca_lobo": ["BL", "BOCA"],
- "pavimento": ["ASFALTO", "PAVIMENTO"], "eixo_estaca": ["F-HZ-ESTACA"]}
+ "pavimento": ["ASFALTO", "PAVIMENTO"], "eixo_estaca": ["F-HZ-ESTACA"],
+ "bloco_pv": ["COTAS_PV"], "chamada_pv": ["Cotas GAP"], "cores_projeto": [1, 6], "pav_rec": ["Pav-Rec"]}

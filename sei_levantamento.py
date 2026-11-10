@@ -168,7 +168,7 @@ def ler_resumo_gap(xlsx):
 
 ROT_PAV = {"local": ("localizacao",), "largura": ("largura da pista", "largura util", "largura"),
            "comp": ("comprimento", "comp"), "area": ("area",), "caimento": ("abaulamento", "caimento"),
-           "inicio": ("inicio",), "fim": ("fim",), "tubo": ("tubo", "diametro")}
+           "inicio": ("inicio",), "fim": ("fim",), "tubo": ("tubo", "diametro"), "corte": ("largura do corte",)}
 
 
 def ler_nota_pav(xlsx):
@@ -179,14 +179,20 @@ def ler_nota_pav(xlsx):
         linha, cols = achar_colunas(ws, ROT_PAV)
         if not {"comp", "largura"} <= set(cols):
             continue
+        ant = {}
         for r in range(linha + 1, ws.max_row + 1):
             cel = lambda k: ws.cell(r, cols[k]).value if k in cols else None
             comp = numero(cel("comp"))
             if any(norm_rotulo(ws.cell(r, k).value).startswith("total") for k in range(1, min(ws.max_column, 8) + 1)):
                 continue                                        # linha TOTAL não entra na soma
-            if not comp or not cel("local") and not numero(cel("largura")):
+            if not comp or not cel("local") and not numero(cel("largura")) and not numero(cel("tubo")):
                 continue
-            out.append({"local": str(cel("local") or "").strip(), "largura": numero(cel("largura")), "comp": comp,
+            # 2026-11-09.10: linha sem logradouro nem largura (célula mesclada com a de cima) herda as da linha de cima
+            local, largura = str(cel("local") or "").strip() or ant.get("local", ""), numero(cel("largura")) or ant.get("largura")
+            ant = {"local": local, "largura": largura}
+            cm = lambda v: v / 100 if v and v > 5 else v       # Ø e largura do corte em cm na nota
+            out.append({"local": local, "largura": largura, "comp": comp,
+                        "tubo": cm(numero(cel("tubo"))), "largura_corte": cm(numero(cel("corte"))),
                         "area": numero(cel("area")), "caimento": str(cel("caimento") or "").strip(),
                         "inicio": str(cel("inicio") or "").strip(), "fim": str(cel("fim") or "").strip(),
                         "recomposicao": "tubo" in cols,          # nota de recomposição de vala (Ø tubo, corte)
@@ -208,7 +214,8 @@ def camadas_cad():
         return json.loads(CAMADAS_PADRAO.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"rede": ["GAP", "DRENAGEM", "REDE"], "pv": ["PV"], "boca_lobo": ["BL", "BOCA"],
-                "pavimento": ["ASFALTO", "PAVIMENTO"]}
+                "pavimento": ["ASFALTO", "PAVIMENTO"], "bloco_pv": ["COTAS_PV"], "chamada_pv": ["Cotas GAP"],
+                "cores_projeto": [1, 6], "pav_rec": ["Pav-Rec"]}
 
 
 def _da_camada(e, nomes):
@@ -389,7 +396,524 @@ def medir_dwg(arq, camadas=None):
     cam = camadas or camadas_cad()
     gap = medir_gap(des, cam, arq.name)
     gap["casados"] = casar_rotulos(gap)
-    return {"gap": gap, "pav": medir_pav(des, cam, arq.name), "arquivo": arq.name}
+    return {"gap": gap, "pav": medir_pav(des, cam, arq.name), "arquivo": arq.name,
+            "rede": medir_rede(des, cam, arq.name) if _drenagem(arq.name, gap) else None,
+            "pav_rec": medir_pav_rec(des, cam, arq.name), "restauracao": medir_restauracao(des, arq.name)}
+
+
+# ---------------------------------------------------------------- rede, ramais e recuperação medidos no DWG
+# 2026-11-09.10 (orçamento completo, desenho seção 7): tronco de centro a centro do PV, PV do projeto pelo COTAS_PV,
+# ramais em três grupos, com × sem corte, restauração por cor de placa e Pav-Rec por união.
+TOL_PV, TOL_BL = 0.6, 2.5                               # m: ponta do ramal no círculo do PV / na caixa da BL
+PLACA_M2 = (100, 400)                                   # placa de restauração ≈ 20 m × 9 m (mediana por cor)
+PLACA_M = 20                                            # comprimento de uma placa (uma por estaca)
+
+
+def _nome_pv(x):
+    """"PV 4A" → "4A"; "EXIS." → "EXIS"; "E.L." → "EL"."""
+    return re.sub(r"[\s.]", "", re.sub(r"(?i)^pv[\s-]*", "", str(x or ""))).upper()
+
+
+def _do_projeto(nome):
+    return bool(nome) and not nome.upper().startswith("E")       # EX, E.L. = existente ou lançamento
+
+
+def _comp(pts):
+    return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+
+
+def _proj(pts, p):
+    """(distância ao longo da polilinha até o ponto mais perto de p, distância de p à polilinha)."""
+    best, acc = (0.0, math.inf), 0.0
+    for a, b in zip(pts, pts[1:]):
+        L = math.dist(a, b)
+        t = 0 if L == 0 else max(0, min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / L ** 2))
+        d = math.dist(p, (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+        if d < best[1]:
+            best = (acc + t * L, d)
+        acc += L
+    return best
+
+
+def _ponto_em(pts, s):
+    for a, b in zip(pts, pts[1:]):
+        L = math.dist(a, b)
+        if s <= L and L:
+            return (a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L)
+        s -= L
+    return pts[-1]
+
+
+def _cruza(p1, p2, q1, q2):
+    cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    return cr(p1, p2, q1) * cr(p1, p2, q2) < 0 and cr(q1, q2, p1) * cr(q1, q2, p2) < 0
+
+
+def _na_hachura(p, hachuras):
+    from sei_dwg import dentro_poligono
+    return any(sum(dentro_poligono(p, a) for a in h["aneis"]) % 2 for h in hachuras)
+
+
+def _caixa_bl(e):
+    pts = e.get("pts") or []
+    if len(pts) == 5 and math.dist(pts[0], pts[-1]) < 1e-6:
+        pts = pts[:4]
+    return pts if e["t"] == "PLINE" and e.get("fechada") and len(pts) == 4 and 4 < _comp(pts + pts[:1]) < 25 else None
+
+
+def _dist_caixa(p, b):
+    from sei_dwg import dentro_poligono
+    return 0.0 if dentro_poligono(p, b) else min(_dist_segmento(p, x, y) for x, y in zip(b, b[1:] + b[:1]))
+
+
+def medir_rede(des, camadas, nome_arquivo):
+    """Rede desenhada no DWG de drenagem: PVs com rótulo COTAS_PV (NOME_PV), linhas candidatas a tronco, ramais
+    (linha aberta da camada da rede com uma ponta no círculo do PV e a outra na caixa da BL) e ligações BL↔BL,
+    cada um com a classe: "projeto" (PV do projeto), "bl_avulsa" (cor do projeto em PV existente) ou "fora".
+    Geometria só para uso interno do levantamento (não vai ao levantamento.json). None sem rótulo de PV."""
+    ents = [e for e in des.get("ents", []) if e.get("esp") == "modelo"]
+    rede = [e for e in ents if _da_camada(e, camadas.get("rede", []))]
+    rot = [e for e in ents if e["t"] == "INSERT" and e.get("bloco") in camadas.get("bloco_pv", []) and e.get("p")]
+    circ = [e for e in rede if e["t"] == "CIRCLE" and e.get("c") and e.get("r")]
+    if not rot or not circ:
+        return None
+    cores = set(camadas.get("cores_projeto", []))
+    caixas = [b for b in (_caixa_bl(e) for e in rede) if b]
+    linhas = [(e, _pts(e)) for e in rede if e["t"] in ("LINE", "PLINE") and not e.get("fechada") and len(_pts(e)) >= 2]
+    grade = {}                                          # caixas por célula de 20 m (busca rápida)
+    for k, b in enumerate(caixas):
+        cx = sum(p[0] for p in b) / 4 // 20, sum(p[1] for p in b) / 4 // 20
+        grade.setdefault(cx, []).append(k)
+
+    def caixa_perto(p):
+        cand = [k for i in (-1, 0, 1) for j in (-1, 0, 1) for k in grade.get((p[0] // 20 + i, p[1] // 20 + j), [])]
+        k = min(cand, key=lambda k: _dist_caixa(p, caixas[k]), default=None)
+        return k if k is not None and _dist_caixa(p, caixas[k]) <= TOL_BL else None
+
+    def circulo(p, folga=TOL_PV):
+        c = min(range(len(circ)), key=lambda k: math.dist(p, circ[k]["c"]))
+        return c if math.dist(p, circ[c]["c"]) <= circ[c]["r"] + folga else None
+
+    chamadas = [_pts(e) for e in ents if e["t"] in ("LINE", "PLINE") and _da_camada(e, camadas.get("chamada_pv", []))]
+    nome_de, pvs = {}, []
+    for e in rot:
+        nome = _nome_pv(next((a[1] for a in e["atr"] if a[0] == "NOME_PV"), ""))
+        c = None
+        perto = [l for l in chamadas if min(math.dist(e["p"], l[0]), math.dist(e["p"], l[-1])) < 15]
+        if perto:                                       # linha de chamada: a ponta longe do rótulo aponta o PV
+            l = min(perto, key=lambda l: min(math.dist(e["p"], l[0]), math.dist(e["p"], l[-1])))
+            c = circulo(max((l[0], l[-1]), key=lambda q: math.dist(e["p"], q)), 1.0)
+        if c is None:                                   # sem chamada: o círculo mais perto do bloco, a até 50 m
+            k = min(range(len(circ)), key=lambda k: math.dist(e["p"], circ[k]["c"]))
+            c = k if math.dist(e["p"], circ[k]["c"]) <= 50 else None
+        if c is not None and nome:
+            nome_de.setdefault(c, nome)
+            pvs.append({"nome": nome, "c": circ[c]["c"], "r": circ[c]["r"], "k": c, "projeto": _do_projeto(nome),
+                        "p": e["p"]})
+    proj = {p["k"] for p in pvs if p["projeto"]}
+    ramais, outros, tronco = [], [], []
+    for e, pts in linhas:
+        ca, cb = circulo(pts[0]), circulo(pts[-1])
+        if ca is not None and cb is not None and ca != cb:
+            tronco.append(pts)
+            continue
+        c = ca if ca is not None else cb
+        if c is not None:
+            longe = pts[-1] if ca is not None else pts[0]
+            bx = caixa_perto(longe)
+            bx = bx if bx is not None else next((caixa_perto(p) for p in pts[1:-1] if caixa_perto(p) is not None), None)
+            if bx is not None:
+                classe = "projeto" if c in proj else ("bl_avulsa" if e.get("cor") in cores else "fora")
+                ramais.append({"pv": nome_de.get(c, ""), "k": c, "classe": classe, "cor": e.get("cor"), "comp": _comp(pts),
+                               "pts": pts, "caixa": bx, "tipo": "PV-BL"})
+                continue
+        outros.append((e, pts))
+    if not ramais and not tronco:
+        return None
+    # caixas encostadas (BL dupla/tripla) formam um grupo; ligação BL↔BL = linha com as pontas em grupos diferentes
+    grupo = list(range(len(caixas)))
+
+    def raiz(i):
+        while grupo[i] != i:
+            i = grupo[i]
+        return i
+    for i, a in enumerate(caixas):
+        ci, cj = sum(p[0] for p in a) / 4 // 20, sum(p[1] for p in a) / 4 // 20
+        for j in [j for di in (-1, 0, 1) for dj in (-1, 0, 1) for j in grade.get((ci + di, cj + dj), [])]:
+            if j > i and min(_dist_caixa(p, caixas[j]) for p in a) < 0.3:
+                grupo[raiz(j)] = raiz(i)
+    ordem = {"projeto": 0, "bl_avulsa": 1, "fora": 2}
+    classe_g = {}
+    for r in ramais:                                    # caixa da ponta e as que o ramal atravessa ou encosta
+        x0, y0 = min(p[0] for p in r["pts"]) - 1, min(p[1] for p in r["pts"]) - 1
+        x1, y1 = max(p[0] for p in r["pts"]) + 1, max(p[1] for p in r["pts"]) + 1
+        toca = {r["caixa"]} | {k for k, b in enumerate(caixas) if all(x0 <= p[0] <= x1 and y0 <= p[1] <= y1 for p in b[:1])
+                               and any(_dist_segmento(p, a, c) < 0.3 for p in b for a, c in zip(r["pts"], r["pts"][1:]))}
+        for g in {raiz(k) for k in toca}:
+            classe_g[g] = min(classe_g.get(g, "fora"), r["classe"], key=ordem.get)
+    lig = []
+    for e, pts in outros:
+        ba, bb = caixa_perto(pts[0]), caixa_perto(pts[-1])
+        if ba is not None and bb is not None and raiz(ba) != raiz(bb):
+            lig.append({"g": (raiz(ba), raiz(bb)), "cor": e.get("cor"), "comp": _comp(pts), "pts": pts, "tipo": "BL-BL"})
+    mudou = True
+    while mudou:                                        # BL↔BL encadeada herda a classe do ramal que chega à cadeia
+        mudou = False
+        for l in lig:
+            melhor = min((classe_g.get(g, "nenhuma") for g in l["g"]), key=lambda c: ordem.get(c, 9))
+            for g in l["g"]:
+                if melhor in ordem and ordem.get(classe_g.get(g), 9) > ordem[melhor]:
+                    classe_g[g], mudou = melhor, True
+    diretos = list(ramais)
+    for l in lig:                                       # fora da rede do projeto, vale a cor da ligação (como no ramal)
+        c = min((classe_g.get(g, "nenhuma") for g in l["g"]), key=lambda c: ordem.get(c, 9))
+        c = c if c == "projeto" else ("bl_avulsa" if l["cor"] in cores else "fora")
+        pv = next((r["pv"] for r in diretos if raiz(r["caixa"]) in l["g"] and r["classe"] == c), "")
+        ramais.append(dict(l, classe=c, pv=pv))
+    asfalto = [(a, b) for e in ents if _da_camada(e, camadas.get("pavimento", [])) and e["t"] in ("LINE", "PLINE", "HATCH")
+               for pts in ([_pts(e)] if e["t"] != "HATCH" else e.get("aneis") or [])
+               for a, b in zip(pts, pts[1:] + (pts[:1] if e["t"] == "HATCH" or e.get("fechada") else []))]
+    candidatos = [pts for _, pts in outros if _comp(pts) > 15] + tronco
+    return {"arquivo": nome_arquivo, "pvs": pvs, "ramais": ramais, "candidatos": candidatos, "asfalto": asfalto,
+            "projeto_k": proj, "circ": [(c["c"], c["r"]) for c in circ]}
+
+
+def medir_tronco(rede, notas):
+    """Cada trecho do quadro medido no eixo desenhado, de centro a centro do PV (projeção do centro na polilinha
+    mais próxima dos dois PVs). Trecho até EXIS./E.L.: até a ponta da polilinha (no círculo do PV existente, até o
+    centro dele). Devolve [{de, para, quadro, dwg, meio}] — dwg None quando o PV de montante não está no DWG."""
+    pv = {}
+    for p in rede["pvs"]:
+        pv.setdefault(p["nome"], p)
+    proj_c = [p for p in rede["pvs"] if p["projeto"]]
+    out = []
+    for t in notas:
+        de, pa = pv.get(_nome_pv(t["de"])), _nome_pv(t["para"])
+        best = None
+        for pts in rede["candidatos"] if de else []:
+            sd, gd = _proj(pts, de["c"])
+            if gd > de["r"] + TOL_PV:
+                continue
+            if pa.startswith("E"):                      # EXIS. / E.L.: até a ponta oposta da polilinha (centro do PV)
+                if gd > 0.5 and min(sd, _comp(pts) - sd) > 1:
+                    continue                            # nem começa no PV nem passa pelo centro: linha paralela
+                for fim in (0.0, _comp(pts)):
+                    pf = pts[0] if fim == 0 else pts[-1]
+                    if abs(fim - sd) < 5:
+                        continue
+                    cf = next((c for c in rede["circ"] if math.dist(pf, c[0]) <= c[1] + TOL_PV), None)
+                    if cf and any(math.dist(cf[0], p["c"]) < 0.01 for p in proj_c):
+                        continue
+                    lo, hi = sorted((sd, fim))
+                    if any(p is not de and _proj(pts, p["c"])[1] < p["r"] + TOL_PV and lo + 1 < _proj(pts, p["c"])[0] < hi - 1
+                           for p in proj_c):
+                        continue                        # passa por outro PV do projeto: não é este trecho
+                    gf = math.dist(pf, cf[0]) if cf else 0.0
+                    if best is None or gd + gf < best[1]:
+                        best = (abs(fim - sd) + gd + gf, gd + gf, pts, (sd + fim) / 2)
+            elif pa in pv:
+                sp, gp = _proj(pts, pv[pa]["c"])
+                if gp <= pv[pa]["r"] + TOL_PV and (best is None or gd + gp < best[1]):
+                    best = (abs(sp - sd) + gd + gp, gd + gp, pts, (sd + sp) / 2)
+        out.append({"de": t["de"], "para": t["para"], "quadro": t.get("comp"), "bl": t.get("bl") or 0,
+                    "dwg": round(best[0], 2) if best else None, "meio": _ponto_em(best[2], best[3]) if best else None,
+                    "pv_no_dwg": bool(de), "origem": t.get("origem", "")})
+    return out
+
+
+def _subredes(notas):
+    """Redes do quadro = trechos encadeados até o deságue (PV de jusante = PV de montante do trecho seguinte)."""
+    pai = {}
+
+    def raiz(x):
+        while pai.setdefault(x, x) != x:
+            x = pai[x]
+        return x
+    for t in notas:
+        a, b = _nome_pv(t["de"]), _nome_pv(t["para"])
+        raiz(a)
+        if not b.startswith("E"):
+            pai[raiz(b)] = raiz(a)
+    grupos = {}
+    for t in notas:
+        grupos.setdefault(raiz(_nome_pv(t["de"])), []).append(t)
+    return list(grupos.values())
+
+
+def _nota_cobre(sub, nota):
+    """Linha da nota de recomposição de PV a PV cujo comprimento bate (2 %) com o caminho no quadro a partir do PV
+    de início: o trecho está sob pavimento existente. Devolve a origem da linha ou ""."""
+    por_de = {_nome_pv(t["de"]): t for t in sub}
+    for n in nota:
+        m = re.match(r"(?i)\s*pv\s*-?\s*(\d+\w?)\b", n.get("inicio") or "")
+        if not m or not str(n.get("fim") or "").strip().upper().startswith("PV") or not n.get("comp"):
+            continue
+        k, soma = m[1].upper(), 0.0
+        while k in por_de:
+            soma += por_de[k]["comp"] or 0
+            if not diverge(soma, n["comp"]):
+                return n["origem"]
+            k = _nome_pv(por_de[k]["para"])
+    return ""
+
+
+def medir_pav_rec(des, camadas, nome_arquivo):
+    """Hachuras de recomposição (camada com "Pav-Rec", Tipo n no nome) e os rótulos COTAS_PV do mesmo DWG (para achar
+    a cópia que cai sobre a rede). None se não houver."""
+    ents = [e for e in des.get("ents", []) if e.get("esp") == "modelo"]
+    pr = [n.lower() for n in camadas.get("pav_rec", [])]
+    hs = [{"aneis": e["aneis"], "area": e["area"], "camada": e["cam"],
+           "tipo": (re.search(r"tipo\s*(\d+)", e["cam"], re.I) or [None, "?"])[1]}
+          for e in ents if e["t"] == "HATCH" and e.get("aneis") and any(p in e["cam"].lower() for p in pr)]
+    if not hs:
+        return None
+    rot = [{"nome": _nome_pv(next((a[1] for a in e["atr"] if a[0] == "NOME_PV"), "")), "p": e["p"]}
+           for e in ents if e["t"] == "INSERT" and e.get("bloco") in camadas.get("bloco_pv", []) and e.get("p")]
+    return {"arquivo": nome_arquivo, "hachuras": hs, "rotulos": rot}
+
+
+RE_SOLUCAO = re.compile(r"SOLU[ÇC](?:[ÃA]O|[ÕO]ES)\s*0*(\d+)(?:\s*E\s*0*(\d+))?", re.I)
+RE_CM = re.compile(r"(\d+(?:[.,]\d+)?)\s*\)?\s*CM\b", re.I)
+SERVICOS = (("sub-base", r"SUB-?\s*BASE"), ("fresagem", r"FRESAGEM"), ("remoção", r"REMO[ÇC][ÃA]O"),
+            ("cbuq", r"CBUQ|CAPA|RECAPE"), ("base", r"BASE"))
+
+
+def notas_solucao(textos):
+    """Espessuras das notas "SOLUÇÃO n" do DWG: {"1": {"sub-base": 0.20, ...}}. Cada espessura vai para a primeira
+    solução citada depois dela no texto; texto sem solução citada usa o título "SOLUÇÃO n" mais perto acima dele."""
+    out, titulos = {}, [t for t in textos if len(RE_SOLUCAO.findall(t["txt"])) == 1 and not RE_CM.search(t["txt"])]
+    for t in textos:
+        s = t["txt"].upper()
+        sols = [(m.start(), m[1]) for m in RE_SOLUCAO.finditer(s)]
+        for m in RE_CM.finditer(s):
+            depois = [n for p, n in sols if p > m.start()]
+            if depois:
+                sol = depois[0]
+            else:
+                acima = [x for x in titulos if t.get("p") and x.get("p") and x["p"][1] > t["p"][1]]
+                if not acima:
+                    continue
+                sol = RE_SOLUCAO.search(min(acima, key=lambda x: math.dist(x["p"], t["p"]))["txt"])[1]
+            antes = s[:m.start()]
+            serv = max(((antes.rfind(k), n) for n, r in SERVICOS for k in
+                        [x.group(0) for x in re.finditer(r, antes)][-1:]), default=None)
+            if serv and serv[0] >= 0:
+                nome = serv[1] if not (serv[1] == "base" and re.search(r"SUB-?\s*$", antes[:serv[0]])) else "sub-base"
+                out.setdefault(sol, {}).setdefault(nome, float(m[1].replace(",", ".")) / 100)
+    return out
+
+
+def medir_restauracao(des, nome_arquivo):
+    """Restauração da pista: placas de hachura sólida por cor (mediana PLACA_M2, uma por estaca) e as espessuras
+    das notas "SOLUÇÃO n" do mesmo DWG. None se o DWG não tiver as duas coisas."""
+    from sei_dwg import area_uniao
+    ents = [e for e in des.get("ents", []) if e.get("esp") == "modelo"]
+    sol = notas_solucao([e for e in ents if e["t"] == "TEXT" and (RE_SOLUCAO.search(e["txt"]) or RE_CM.search(e["txt"]))])
+    por = {}
+    for e in ents:
+        if e["t"] == "HATCH" and "SOLID" in (e.get("padrao") or "").upper() and e.get("aneis"):
+            por.setdefault((e["cam"], e.get("cor")), []).append(e)
+    cores = []
+    for (cam, cor), hs in sorted(por.items(), key=lambda kv: -sum(h["area"] for h in kv[1])):
+        if len(hs) >= 5 and PLACA_M2[0] <= statistics.median(h["area"] for h in hs) <= PLACA_M2[1]:
+            area = area_uniao(hs)
+            cores.append({"cor": cor, "camada": cam, "area": round(area, 2), "placas": len(hs),
+                          "comprimento": len(hs) * PLACA_M, "largura_media": round(area / (len(hs) * PLACA_M), 2),
+                          "origem": f"DWG {nome_arquivo}, camada {cam}, hachuras sólidas cor {cor}"})
+    if not sol or not cores:
+        return None
+    return {"arquivo": nome_arquivo, "cores": cores, "solucoes": sol}
+
+
+def sugerir_solucoes(cores, solucoes):
+    """Sugestão cor → solução (não há legenda): a solução só de fresagem e CBUQ (sem base) fica com a cor de maior
+    área — é a intervenção mais comum numa restauração; as outras cores, da maior para a menor área, seguem a ordem
+    numérica das demais soluções. É sugestão: o orçamentista confirma."""
+    leve = [n for n, s in solucoes.items() if "fresagem" in s and not ({"base", "sub-base"} & set(s))]
+    resto = sorted((n for n in solucoes if n not in leve[:1]), key=lambda n: int(n) if n.isdigit() else 99)
+    ordem = leve[:1] + resto
+    return {c["cor"]: (ordem[i] if i < len(ordem) else None) for i, c in enumerate(cores)}
+
+
+def _copia_sobre_a_rede(pav_rec, redes):
+    """Hachuras Pav-Rec da cópia que cai sobre a rede: cada hachura pertence à cópia do rótulo COTAS_PV mais perto
+    dela; vale a cópia cujos rótulos coincidem (mesmo NOME_PV a ≤ 1 m) com os do DWG de drenagem — a outra é a
+    mesma planta girada nas pranchas. Sem rótulo no DWG de pavimentação: hachuras a ≤ 300 m de um PV da rede."""
+    pvs = [p for r in redes for p in r["pvs"]]
+    centro = lambda h: ((min(p[0] for a in h["aneis"] for p in a) + max(p[0] for a in h["aneis"] for p in a)) / 2,
+                        (min(p[1] for a in h["aneis"] for p in a) + max(p[1] for a in h["aneis"] for p in a)) / 2)
+    if not pvs:
+        return pav_rec["hachuras"], "sem DWG de drenagem com PV rotulado: somadas todas as hachuras Pav-Rec (conferir cópias)"
+    sobre = [any(p["nome"] == r["nome"] and math.dist(p["p"], r["p"]) <= 1 for p in pvs) for r in pav_rec["rotulos"]]
+    if pav_rec["rotulos"] and any(sobre):
+        fica = [h for h in pav_rec["hachuras"]
+                if sobre[min(range(len(pav_rec["rotulos"])), key=lambda k: math.dist(centro(h), pav_rec["rotulos"][k]["p"]))]]
+        return fica, (f"cópia sobre a rede: rótulos COTAS_PV do DWG {pav_rec['arquivo']} na mesma posição dos do DWG de "
+                      f"drenagem; {len(pav_rec['hachuras']) - len(fica)} hachura(s) da outra cópia (pranchas) descartadas")
+    fica = [h for h in pav_rec["hachuras"] if min(math.dist(centro(h), p["c"]) for p in pvs) <= 300]
+    return fica, f"hachuras a até 300 m de um PV da rede ({len(fica)} de {len(pav_rec['hachuras'])})"
+
+
+def _tot(itens):
+    return {"n": len(itens), "m": round(sum(r["comp"] for r in itens), 2)}
+
+
+def levantar_ramais(redes, notas_por_grupo, pav_recs, nota_pav, restauracoes):
+    """Junta as medidas dos DWG: tronco × quadro, ramais por grupo com e sem corte, largura da recomposição da
+    vala, restauração e Pav-Rec. Devolve (rede, ramais, recuperacao, premissas, avisos, divergencias) — formato em
+    docs/superpowers/specs/2026-11-09-levantamento-contrato.md."""
+    from sei_dwg import area_uniao
+    premissas, avisos, divs, itens, trechos_out, subs_out = [], [], [], [], [], []
+    hachuras, copia = [], ""
+    for pr in pav_recs:
+        h, copia = _copia_sobre_a_rede(pr, [r for _, r in redes])
+        hachuras += h
+    medias = {}
+    for g, rede in redes:
+        proj = [r for r in rede["ramais"] if r["classe"] == "projeto" and r["tipo"] == "PV-BL"]
+        medias[g] = sum(r["comp"] for r in proj) / len(proj) if proj else None
+    todos = [r["comp"] for _, rede in redes for r in rede["ramais"] if r["classe"] == "projeto" and r["tipo"] == "PV-BL"]
+    for g, rede in redes:
+        notas = notas_por_grupo.get(g) or []
+        rotulo = f"rede {g}" if g else "rede"
+        orig = f"DWG {rede['arquivo']}, camada da rede"
+        tr = medir_tronco(rede, notas)
+        for t in tr:
+            trechos_out.append({"grupo": g, "de": t["de"], "para": t["para"], "quadro": t["quadro"], "dwg": t["dwg"],
+                                "dif_pct": round(100 * (t["dwg"] - t["quadro"]) / t["quadro"], 2) if t["dwg"] and t["quadro"] else None,
+                                "origem": f"{orig}, eixo de centro a centro do PV; quadro: {t['origem']}"})
+            if t["dwg"] and t["quadro"] and diverge(t["dwg"], t["quadro"]):
+                divs.append(_div(f"Tronco {t['de']}–{t['para']} ({rotulo}): eixo do DWG × quadro", t["dwg"], t["quadro"],
+                                 f"{orig}; {t['origem']}", "comprimento (eixo do DWG) — conferir"))
+        ausentes = {}
+        for t in tr:
+            if not t["pv_no_dwg"]:
+                ausentes.setdefault(t["de"], []).append(t)
+        if ausentes:
+            n_bl = sum(t["bl"] for ts in ausentes.values() for t in ts)
+            comp = sum(t["quadro"] or 0 for ts in ausentes.values() for t in ts)
+            nomes = ", ".join(ausentes)
+            avisos.append(f"{rotulo}: {nomes} do quadro não estão desenhados no DWG {rede['arquivo']} "
+                          f"({fmt(comp)} m de tronco e {int(n_bl)} BL sem medição no desenho)")
+            media = medias.get(g) or (sum(todos) / len(todos) if todos else None)
+            if n_bl:
+                v = round(n_bl * media, 2) if media else None
+                premissas.append({"id": f"ramais_pv_ausente:{g}", "item": f"Ramais das BL de {nomes} ({rotulo})",
+                                  "valor": v, "unidade": "m", "n": int(n_bl),
+                                  "texto": f"premissa declarada — {int(n_bl)} BL do quadro × comprimento médio dos ramais "
+                                           f"da rede ({fmt(media)} m): os PVs não estão no DWG" if media else
+                                           f"premissa declarada — {int(n_bl)} BL do quadro sem ramal medido em nenhuma rede: "
+                                           f"comprimento a informar",
+                                  "origem": "; ".join(t["origem"] for ts in ausentes.values() for t in ts)})
+                itens.append({"grupo": g, "subrede": "", "pv": nomes, "tipo": "premissa", "classe": "projeto",
+                              "comp": v or 0.0, "cor": None, "corte": None, "premissa": True,
+                              "motivo_corte": "sem desenho: com ou sem corte fica para o orçamentista",
+                              "origem": premissas[-1]["texto"]})
+        # rede (sub-rede do quadro) sob pavimento existente → todos os ramais com corte
+        sob, sub_de, subs_g = {}, {}, []
+        for k, sub in enumerate(_subredes(notas)):
+            nomes_sub = {_nome_pv(t["de"]) for t in sub}
+            for n in nomes_sub:
+                sub_de[n] = k
+            motivo = ""
+            for t in tr:
+                if _nome_pv(t["de"]) in nomes_sub and t["meio"] and _na_hachura(t["meio"], hachuras):
+                    motivo = f"trecho {t['de']}–{t['para']} dentro da hachura Pav-Rec"
+                    break
+            motivo = motivo or next((f"ramal do PV {r['pv']} dentro da hachura Pav-Rec" for r in rede["ramais"]
+                                     if r["pv"] in nomes_sub and r["classe"] == "projeto"
+                                     and _na_hachura(_ponto_em(r["pts"], r["comp"] / 2), hachuras)), "")
+            n = _nota_cobre(sub, nota_pav) if not motivo else ""
+            motivo = motivo or (f"trecho na nota de recomposição ({n})" if n else "")
+            sob[k] = motivo
+            subs_g.append({"grupo": g, "pvs": [t["de"] for t in sub], "sob_pavimento": bool(motivo),
+                             "motivo": motivo or "nenhum trecho ou ramal sob hachura Pav-Rec nem na nota de recomposição"})
+        for r in rede["ramais"]:
+            k = sub_de.get(r["pv"]) if r["classe"] == "projeto" else None
+            pts = r["pts"]
+            cruza = any(_cruza(a, b, p, q) for a, b in zip(pts, pts[1:]) for p, q in rede["asfalto"])
+            dentro = _na_hachura(_ponto_em(pts, r["comp"] / 2), hachuras)
+            if k is not None and sob.get(k):
+                corte, motivo = True, f"rede sob pavimento existente ({sob[k]})"
+            elif dentro:
+                corte, motivo = True, "ramal dentro da hachura Pav-Rec"
+            elif cruza:
+                corte, motivo = True, "cruza a camada de pavimento existente (ASFALTO)"
+            else:
+                corte, motivo = False, "não cruza pavimento existente"
+            meio = _ponto_em(pts, r["comp"] / 2)
+            itens.append({"grupo": g, "subrede": "" if k is None else f"{rotulo} — {subs_g[k]['pvs'][0]}",
+                          "pv": r["pv"], "tipo": r["tipo"], "classe": r["classe"], "comp": round(r["comp"], 2),
+                          "cor": r["cor"], "corte": corte, "motivo_corte": motivo, "premissa": False,
+                          "origem": f"{orig}, {r['tipo']} cor {r['cor']} em X {meio[0]:.1f} / Y {meio[1]:.1f}"})
+        subs_out += subs_g
+    ramais = {}
+    for c in ("projeto", "bl_avulsa", "fora"):
+        lst = [x for x in itens if x["classe"] == c]
+        ramais[c] = dict(_tot(lst), com_corte=_tot([x for x in lst if x["corte"] is True]),
+                         sem_corte=_tot([x for x in lst if x["corte"] is False]))
+    ramais["itens"] = itens
+    # largura da recomposição da vala do ramal: a do projetista (nota, linhas BL → PV), senão premissa
+    lin = [n for n in nota_pav if n.get("largura_corte") and str(n.get("inicio") or "").strip().upper().startswith("BL")]
+    if lin:
+        larg = statistics.mode(n["largura_corte"] for n in lin)
+        n0 = next(n for n in lin if n["largura_corte"] == larg)
+        ramais["largura_recomposicao"] = {"valor": larg, "tubo": n0.get("tubo"), "premissa": False,
+                                          "origem": f"largura do corte do projetista, {n0['origem']}"}
+    else:
+        ramais["largura_recomposicao"] = {"valor": None, "tubo": None, "premissa": True,
+                                          "origem": "sem nota do projetista: largura de vala da planilha (L. GAP)"}
+        premissas.append({"id": "largura_recomposicao_ramal", "item": "Largura da recomposição da vala do ramal",
+                          "valor": None, "unidade": "m",
+                          "texto": "premissa declarada — sem nota de recomposição do projetista: usar a largura de vala "
+                                   "do ramal da planilha (L. GAP)", "origem": "planilha-modelo"})
+    for c in ("projeto", "bl_avulsa"):
+        v = ramais["largura_recomposicao"]["valor"]
+        ramais[c]["area_recomposicao"] = round(ramais[c]["com_corte"]["m"] * v, 2) if v else None
+    if itens:
+        premissas.append({"id": "comprimento_ramal_desenhado", "item": "Comprimento dos ramais", "valor": None,
+                          "unidade": "m", "texto": "premissa declarada — comprimento desenhado, da borda do símbolo do PV "
+                                                   "à borda da caixa da BL (o real é um pouco maior)",
+                          "origem": "DWG de drenagem"})
+        premissas.append({"id": "profundidade_ramal", "item": "Profundidade do ramal", "valor": None, "unidade": "m",
+                          "texto": "premissa declarada — o projeto não informa (COTA_DE_RAMAL = NC): usar a do modelo",
+                          "origem": "blocos COTAS_PV"})
+    n_bl = sum(t.get("bl") or 0 for ns in notas_por_grupo.values() for t in ns)
+    if n_bl:
+        premissas.append({"id": "calcada_bl", "item": "Calçada das bocas de lobo", "valor": None, "unidade": "m²",
+                          "n": int(n_bl), "texto": f"premissa declarada — o DWG não tem hachura de calçada de boca de lobo; "
+                                                   f"{int(n_bl)} BL no quadro × área por BL do modelo",
+                          "origem": "quadro GAP, coluna B.L"})
+    recuperacao = {"restauracao": None, "pav_rec": None}
+    if restauracoes:
+        r = max(restauracoes, key=lambda x: sum(c["area"] for c in x["cores"]))
+        sug = sugerir_solucoes(r["cores"], r["solucoes"])
+        for c in r["cores"]:
+            c["solucao_sugerida"] = sug.get(c["cor"])
+        recuperacao["restauracao"] = dict(r, sugestao=True)
+        premissas.append({"id": "cor_solucao", "item": "Cor da placa → solução da restauração", "valor": {str(k): v for k, v in sug.items()},
+                          "unidade": "", "texto": "sugestão do robô — não há legenda no DWG: a solução só de fresagem e CBUQ "
+                                                  "fica com a cor de maior área; as outras seguem a ordem numérica",
+                          "origem": f"DWG {r['arquivo']}"})
+        premissas.append({"id": "comprimento_placas", "item": "Comprimento da restauração por solução", "valor": PLACA_M,
+                          "unidade": "m/placa", "texto": f"premissa declarada — nº de placas × {PLACA_M} m (uma placa por "
+                                                         "estaca); largura média = área ÷ comprimento",
+                          "origem": f"DWG {r['arquivo']}"})
+    if hachuras:
+        tipos = {}
+        for h in hachuras:
+            tipos.setdefault(h["tipo"], []).append(h)
+        recuperacao["pav_rec"] = {"tipos": {t: {"area": round(area_uniao(hs), 2), "hachuras": len(hs),
+                                                "camada": hs[0]["camada"]} for t, hs in sorted(tipos.items())},
+                                  "uniao": round(area_uniao(hachuras), 2), "copia": copia,
+                                  "origem": f"DWG {', '.join(p['arquivo'] for p in pav_recs)}, hachuras Pav-Rec sem contorno "
+                                            "de texto, área por união (sem contar duas vezes a sobreposição)"}
+    rede_out = {"trechos": trechos_out, "subredes": subs_out}
+    return rede_out, ramais, recuperacao, premissas, avisos, divs
+
+
+def fmt(v):
+    return "?" if v is None else f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 # ---------------------------------------------------------------- cruzamento robô × projetista
@@ -606,7 +1130,7 @@ def _revisao_dos_quadros(grupos, quadros_pdf, revs):
 
 def levantamento(arquivos):
     grupos, pav, pav_areas, arqs, erros, perfis = {}, [], [], [], [], []
-    quadros_pdf, revs = [], []
+    quadros_pdf, revs, redes, pav_recs, restauracoes = [], [], [], [], []
     arquivos, descartados = so_ultima_revisao(arquivos)
     for a in arquivos:
         ext = a.suffix.lower()
@@ -621,6 +1145,10 @@ def levantamento(arquivos):
                 g["casados"] += [dict(c, drenagem=dren) for c in m["gap"].get("casados") or []]
                 g["medido"] = g["medido"] or bool(m["gap"].get("casados"))
                 pav_areas += m["pav"].get("areas") or []
+                if m.get("rede"):
+                    redes.append((_grupo(a.name), m["rede"]))
+                pav_recs += [m["pav_rec"]] if m.get("pav_rec") and not dren else []
+                restauracoes += [m["restauracao"]] if m.get("restauracao") else []
                 perfis.append(("pav" not in norm_rotulo(a.name), not m["pav"].get("eixos"), m["pav"]))
             tipo = "DWG"
         elif ext == ".pdf":
@@ -661,6 +1189,9 @@ def levantamento(arquivos):
             sem.append(f"GAP{' rede ' + k if k else ''}: sem medida própria — usado o quadro do projetista")
     if pav and not pav_areas:
         sem.append("PAV: sem área medida no desenho — usada a nota do projetista")
+    rede, ramais, recup, premissas, avisos, div_rede = levantar_ramais(
+        redes, {k: g["notas"] for k, g in grupos.items()}, pav_recs, [p for p in pav if p.get("recomposicao")], restauracoes)
     return {"gap": {"trechos": trechos}, "pav": {"trechos": pav, "areas": pav_areas, "eixos": eixos,
-                                                                "trafego": trafego}, "divergencias": div,
-            "sem_medida": sem, "erros": erros, "arquivos": arqs, "descartados": [a.name for a in descartados]}
+                                                                "trafego": trafego}, "divergencias": div + div_rede,
+            "sem_medida": sem, "erros": erros, "arquivos": arqs, "descartados": [a.name for a in descartados],
+            "rede": rede, "ramais": ramais, "recuperacao": recup, "premissas": premissas, "avisos": avisos}
