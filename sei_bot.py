@@ -12113,7 +12113,7 @@ def texto_orcamento(numero, r, sug=None):
     if dec:
         a_decidir = sum(1 for d in dec if d.get("decisao") == "a decidir")
         l.append(f"🧑‍💼 Decisões do orçamentista: {plural(len(dec), 'item calculado', 'itens calculados')} sem todos os "
-                 f"dados no projeto ({_brl(sum(d.get('rs') or 0 for d in dec))}), {a_decidir} a decidir. Toque no botão "
+                 f"dados no projeto, {a_decidir} a decidir. Toque no botão "
                  "abaixo para manter, retirar ou alterar cada um.")
         try:
             antes = {d.get("id") for d in _montagem().estado_obra(re.sub(r"\D", "", numero)).get("decisoes") or []}
@@ -12152,8 +12152,10 @@ def texto_orcamento(numero, r, sug=None):
 def _enviar_orcamento(numero, r, sug, digitos):
     """Cartão do orçamento montado + arquivo com todos os alertas quando passam do limite do cartão."""
     dec = r.get("decididos") or []
+    # sem total em R$: itens que mexem nas mesmas linhas (área e espessura) contariam duas vezes
     linha_dec = [[b(f"🧑‍💼 Decisões do orçamentista ({plural(len(dec), 'item', 'itens')} · "
-                    f"{_brl(sum(d.get('rs') or 0 for d in dec))})", f"od:lst:{digitos}:1")]] if dec else []
+                    f"{sum(1 for d in dec if d.get('decisao') == 'a decidir')} a decidir)",
+                    f"od:lst:{digitos}:1")]] if dec else []
     enviar(texto_orcamento(numero, r, sug), html=True,
            botoes=_filtrar(linha_dec + [[b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
     if len(_alertas_orcamento(r)) > LIMITE_ALERTAS:

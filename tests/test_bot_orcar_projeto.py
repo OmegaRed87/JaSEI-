@@ -268,12 +268,13 @@ class TestDecisoesOrcamentista(Base):
     def decisoes(self):
         return M.estado_obra(DIG).get("decisoes") or []
 
-    def test_botao_no_cartao_com_itens_e_rs(self):
+    def test_botao_no_cartao_com_itens_a_decidir_sem_total(self):
         sei_bot._enviar_orcamento(NUM, self.res, {}, DIG)
         bt = [x for linha in self.msgs[-1][1]["botoes"]["inline_keyboard"] for x in linha]
         dec = next(x for x in bt if x["callback_data"] == f"od:lst:{DIG}:1")
         self.assertIn("10 itens", dec["text"])
-        self.assertIn("R$ 55.000,00", dec["text"])
+        self.assertIn("10 a decidir", dec["text"])
+        self.assertNotIn("R$", dec["text"])                        # a soma contaria duas vezes as mesmas linhas
         self.assertIn("10 a decidir", self.msgs[-1][0])
         self.assertNotIn("mesma obra", self.msgs[-1][0])
 
