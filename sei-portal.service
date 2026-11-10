@@ -1,0 +1,13 @@
+[Unit]
+Description=Já SEI! - recebimento dos pedidos do portal do empreendedor
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/sei_coleta
+ExecStart=%h/sei-venv/bin/python %h/sei_coleta/sei_portal.py servir
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=default.target

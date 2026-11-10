@@ -929,6 +929,18 @@ async def campo_arquivo(page, espera=ESPERA):
     return None, None
 
 
+async def nivel_do_externo(page, doc):
+    """Nível de acesso do documento externo: Público, salvo se o documento pedir outro em "nivel" (ex.: os
+    documentos com dados pessoais dos pedidos do portal entram como Restrito, e aí o robô confere se marcou)."""
+    nivel = doc.get("nivel") or "Público"
+    if nivel != "Público":
+        etapa(f"Nível de acesso: {nivel}")
+        return await marcar_nivel(page, nivel)
+    radio = await procurar(page, ["#optPublico", "label:has-text('Público')"], 5)
+    if radio:
+        await clicar(radio)
+
+
 async def incluir_externo(page, estado, numero, doc, tipos_vistos):
     arq = Path(doc["caminho"])
     if not arq.exists():
@@ -979,9 +991,7 @@ async def incluir_externo(page, estado, numero, doc, tipos_vistos):
             escolha, _ = escolher_opcao(ops, "Cópia Simples")
             if escolha or ops:
                 await conf.select_option(label=escolha or ops[0])
-    radio = await procurar(page, ["#optPublico", "label:has-text('Público')"], 5)
-    if radio:
-        await clicar(radio)
+    await nivel_do_externo(page, doc)
     etapa(f"{arq.name}: enviando o arquivo ao SEI")
     entrada, quadro = await campo_arquivo(page)
     if not entrada:

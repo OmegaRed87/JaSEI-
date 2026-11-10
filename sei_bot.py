@@ -9035,7 +9035,7 @@ def relogio_da_rotina():
 
     relogios = (noturna, recuperacao, so_destravado(abrir_janela_se_preciso), so_destravado(completa_relogio),
                 so_destravado(acomp_relogio), so_destravado(conferencia_leve_relogio),
-                so_destravado(melhoria_relogio), relatorio_relogio, relatorio_diario_relogio,
+                so_destravado(melhoria_relogio), so_destravado(portal_relogio), relatorio_relogio, relatorio_diario_relogio,
                 sem_agora(relacionados_relogio), sem_agora(afastamentos_relogio))
     while True:
         agora = datetime.now()
@@ -11518,6 +11518,109 @@ def criar_novo_no_sei(nid):
             tarefa.chrome = False
 
     em_thread(alvo)
+
+
+# ------------------------------------------------------------ 🌐 pedidos do portal do empreendedor
+def portal_relogio(agora):
+    """Pedido completo na fila do portal do empreendedor: abre o processo assim que o robô estiver livre, um por
+    vez. Reaprovação não abre sozinha: avisa o administrador e espera a conferência do processo original."""
+    import sei_portal
+    fila = sei_portal.PASTA / "fila"
+    if not fila.exists():
+        return
+    for pasta in sorted(fila.glob("*")):
+        try:
+            pedido = sei_portal.ler_pedido(pasta)
+        except Exception:
+            continue
+        if pedido.get("estado") == "aguardando_analista" and not pedido.get("avisado"):
+            sei_portal.anotar(pasta, avisado=True)
+            r = pedido["requerimento"]
+            enviar(f"🌐 <b>Pedido de reaprovação pelo portal</b>: {esc(r['empreendimento'])} ({esc(r['nome'])}), processo "
+                   f"original nº <code>{esc(r['processo'])}</code>, {plural(len(pedido['arquivos']), 'arquivo', 'arquivos')}. "
+                   "Não juntei nada: confira o processo original. Os arquivos estão em "
+                   f"<code>portal/fila/{pasta.name}</code>.", html=True, chat=CHAT_ID)
+    if tarefa.ocupada() or ROTINA.get("em_curso") or varredura_em_curso():
+        return
+    pasta = sei_portal.proximo_da_fila()
+    if pasta:
+        em_thread(abrir_pedido_do_portal, pasta)
+
+
+def abrir_pedido_do_portal(pasta):
+    """Abre no SEI o processo de um pedido completo do portal: o requerimento e os documentos (os de dados pessoais,
+    restritos) e, no fim, o e-mail com o número ao requerente. Nada é assinado nem tramitado."""
+    import sei_portal
+    with sei_unidades.usar(sei_unidades.PADRAO):                # os pedidos do portal são da GEREST
+        pedido = sei_portal.ler_pedido(pasta)
+        nome = pedido["requerimento"]["empreendimento"]
+        sessao = verificar_sessao()
+        if sessao == 2 and tem_credencial():
+            sessao = 0 if entrar_no_sei(avisar=False) else 2
+        if sessao != 0:
+            if not pedido.get("avisado_sessao"):                # um aviso só; abre sozinho quando a sessão voltar
+                sei_portal.anotar(pasta, avisado_sessao=True)
+                enviar(f"🌐 Chegou um pedido pelo portal ({esc(nome)}), mas o SEI não está pronto "
+                       f"({DESCR_SESSAO.get(sessao, sessao)}). Abro o processo sozinho quando a sessão voltar.", html=True,
+                       chat=CHAT_ID, botoes={"inline_keyboard": [[b("🔑 Entrar no SEI", "go:entrar")]]})
+            return
+        painel = Painel(f"Pedido do portal: {nome[:40]}", "🌐")
+        painel.atualizar(0.0, etapa="Preparando o requerimento…", detalhe="nada é assinado nem enviado", forcar=True)
+        if not tarefa.ocupar("abertura de processo do portal", painel, True):
+            painel.concluir("O robô ficou ocupado; abro este pedido em seguida.", "⏳")
+            return
+        try:
+            sei_portal.anotar(pasta, tentativas=pedido.get("tentativas", 0) + 1, avisado_sessao=False)
+            arq = sei_portal.preparar_abertura(pasta)
+            novo = json.loads(arq.read_text(encoding="utf-8"))
+            numero = novo.get("numero", "")
+            if not numero:
+                r = rodar_preparar(["iniciar", str(arq)], painel, 0.0, 0.1)
+                if not r.get("ok"):
+                    if "número do processo" in r.get("mensagem", ""):   # pode ter sido criado: não repetir sozinho
+                        sei_portal.anotar(pasta, estado="conferir")
+                    painel.concluir(esc(r.get("mensagem") or "A criação não terminou.")
+                                    + f"\nPedido em <code>portal/fila/{pasta.name}</code>.", "⚠️")
+                    avisar_erro_admin(1, [r.get("mensagem", "")])
+                    return
+                numero = r["numero"]
+                novo = json.loads(arq.read_text(encoding="utf-8"))
+                novo["numero"] = numero
+                arq.write_text(json.dumps(novo, ensure_ascii=False, indent=1), encoding="utf-8")
+                sei_portal.anotar(pasta, processo_sei=numero)
+                registrar("processo novo (portal)", numero)
+            painel.atualizar(0.1, etapa=f"Processo {numero} criado. Incluindo os documentos…", forcar=True)
+            r = rodar_preparar(["externo", numero, str(arq)], painel, 0.1, 0.9)
+            novo = json.loads(arq.read_text(encoding="utf-8"))
+            faltam = len(novo["classificacao"]) - len(novo.get("anexados") or [])
+            if faltam:
+                painel.concluir(f"Processo <b>{numero}</b> criado pelo portal ({esc(nome)}), mas "
+                                f"{plural(faltam, 'documento ficou', 'documentos ficaram')} de fora: {esc(r.get('mensagem', ''))} "
+                                "Tento de novo em seguida; o requerente só recebe o número com tudo incluído.", "⚠️")
+                return
+            pedido = sei_portal.ler_pedido(pasta)
+            try:
+                import sei_correio
+                sei_correio.enviar(pedido["requerimento"]["email"], *sei_portal.mensagem_do_processo(pedido, numero))
+                correio = ""
+            except Exception as e:
+                correio = str(e)[:200] or type(e).__name__
+            sei_portal.anotar(pasta, email="enviado" if not correio else f"não enviado: {correio}")
+            sei_portal.concluir(pasta, numero)
+            trocados = [d["arquivo"] for d in r.get("documentos") or [] if d.get("tipo_trocado")]
+            final = [f"Processo <b>{numero}</b> aberto na GEREST pelo portal: {esc(nome)}, "
+                     f"{plural(len(novo['classificacao']), 'documento', 'documentos')}. <b>Nada foi assinado nem tramitado.</b>"]
+            final.append("📧 Número enviado ao requerente por e-mail." if not correio else
+                         f"⚠️ O e-mail ao requerente ({esc(pedido['requerimento']['email'])}) não saiu: {esc(correio)}")
+            if trocados:
+                final.append(f"⚠️ {plural(len(trocados), 'documento entrou', 'documentos entraram')} com o tipo genérico do SEI.")
+            painel.concluir("\n".join(final), "✅" if not correio else "⚠️")
+        except Exception as e:
+            evento("erro", onde="abrir_pedido_do_portal", erro=repr(e)[:300])
+            painel.concluir(f"A abertura do pedido do portal ({esc(nome)}) parou: {esc(repr(e)[:200])}", "⚠️")
+        finally:
+            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.chrome = False
 
 
 def perguntar_analise_novo(nid):
