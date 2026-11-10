@@ -45,7 +45,7 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 | `sei_mapa.py` | Localiza empreendimentos (coordenadas, UTM ou endereço) e gera o mapa do relatório. |
 | `sei_orcamento.py` | Confere planilha orçamentária no padrão da GERCON (contas, erros, origem dos preços, data-base). |
 | `sei_tabelas.py` | Baixa e indexa as tabelas oficiais de preços (SINAPI, SICRO, GOINFRA, ANP). |
-| `sei_montagem.py` | Monta o orçamento na planilha-modelo da GERCON a partir do levantamento. |
+| `sei_montagem.py` | Monta o orçamento na planilha-modelo da GERCON a partir do levantamento e aplica as decisões do orçamentista (aba DECISÕES). |
 | `sei_plano.py` | Lê o uso do plano do Claude na página de uso, pelo Chrome do robô (aba própria, fechada no fim). |
 | `sei_tokens.py` | Soma os tokens das transcrições do Claude Code neste aparelho, por origem e modelo. |
 | `sei_preparar.py` | "Preparar no SEI": cria rascunho, escolhe a unidade de destino e para antes de enviar. |
