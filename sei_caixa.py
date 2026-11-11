@@ -289,6 +289,9 @@ class SemConexao(Exception):
 
 
 SEI_HOST = "sei.goiania.go.gov.br"
+URL_INICIAL = f"https://{SEI_HOST}"   # página inicial do SEI, sem parâmetros (com sessão ativa, cai na tela normal)
+RECUPERAR_TELA_MIN = 5                # tela do SEI sem o menu: insiste por N min antes de interromper a varredura
+RECUPERAR_PAUSA_S = 20                # pausa entre as tentativas
 
 
 def rede_ok(timeout=8):
@@ -308,7 +311,8 @@ def erro_de_conexao(e):
 
 async def recuperar_conexao(page, estado):
     """Internet ou SEI caiu: espera voltar (até REDE_ESPERA_MAX_MIN), recarrega a página atual e volta ao
-    Controle de Processos. Levanta SemConexao se não voltar. Não monta URL: só recarrega ou volta."""
+    Controle de Processos. Levanta SemConexao se não voltar. Não monta URL: recarrega, volta e, por último, abre
+    a página inicial (endereço fixo). Tela de login no caminho: SessaoPerdida, para o robô entrar de novo."""
     t0 = time.time()
     if not rede_ok():
         print(f"      sem conexão com o SEI; esperando voltar (até {REDE_ESPERA_MAX_MIN} min)...", flush=True)
@@ -317,22 +321,38 @@ async def recuperar_conexao(page, estado):
                 raise SemConexao(f"sem conexão com o SEI há {REDE_ESPERA_MAX_MIN} min")
             await asyncio.sleep(30)
         print(f"      conexão de volta após {(time.time() - t0) / 60:.1f} min", flush=True)
-    for _ in range(3):
+    # 2026-11-11.1: antes eram 3 tentativas em menos de um minuto, só recarregando e voltando. Em 11/11 a aba ficou
+    # numa tela do SEI sem o menu (página de erro passageira), a varredura completa parou no processo 199 de 401 e
+    # a aba só saiu de lá quando o login automático a levou à página inicial. Agora insiste por RECUPERAR_TELA_MIN
+    # e, da 3ª tentativa em diante, vai à página inicial do SEI (endereço fixo, o mesmo do login no sei_preparar).
+    t1, tentativa = time.time(), 0
+    while True:
+        tentativa += 1
         try:
-            await page.reload(wait_until="load", timeout=60000)
+            if tentativa >= 3:
+                await page.goto(URL_INICIAL, wait_until="load", timeout=60000)
+            else:
+                await page.reload(wait_until="load", timeout=60000)
         except Exception:
             pass
+        if "login.php" in page.url:
+            raise SessaoPerdida("O SEI voltou para a tela de login.")
         try:
             await voltar_controle(page, estado)
+            if tentativa > 1:
+                print(f"      o SEI voltou a mostrar a tela normal na {tentativa}ª tentativa", flush=True)
             return
         except SessaoPerdida:
             raise
         except Exception:
-            try:
-                await page.go_back(wait_until="load", timeout=30000)
-            except Exception:
-                pass
-        await asyncio.sleep(15)
+            if tentativa < 3:
+                try:
+                    await page.go_back(wait_until="load", timeout=30000)
+                except Exception:
+                    pass
+        if time.time() - t1 > RECUPERAR_TELA_MIN * 60:
+            break
+        await asyncio.sleep(RECUPERAR_PAUSA_S)
     if time.time() - t0 > REDE_ESPERA_MAX_MIN * 60 or not rede_ok():
         raise SemConexao("o SEI não respondeu depois que a conexão voltou")
     raise SemConexao("não consegui voltar ao Controle de Processos depois da queda de conexão")
@@ -3658,9 +3678,17 @@ async def main():
                 print(f"\nPARADO: {e}")
                 return 2
 
-        regs, sairam = [], []
+        regs, sairam, itens = [], [], []
         try:
-            await voltar_controle(page, estado)
+            try:
+                await voltar_controle(page, estado)
+            except SessaoPerdida:
+                raise
+            except Exception as e:
+                # 2026-11-11.1: a aba pode ter ficado numa tela sem o menu (a 2ª tentativa da rotina de 11/11
+                # caiu aqui em segundos, com erro genérico); tenta sair dela antes de desistir
+                print(f"      erro: {e}"[:300])
+                await recuperar_conexao(page, estado)
             # --sem-trocar (2026-11-07): processos informados lidos pelo acesso do perfil ao processo, sem trocar a
             # unidade do SEI; a coleta é feita do ponto de vista da unidade pedida (passagens, documentos dela)
             sem_trocar = "--sem-trocar" in args and bool(so_estes) and unidade_pedida != sei_unidades.PADRAO

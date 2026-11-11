@@ -1362,6 +1362,10 @@ DESCR_SESSAO = {0: "ativo", 2: "caiu (entre no SEI de novo)", 3: "sem página do
 
 
 # ------------------------------------------------------------ comandos
+ENTRAR_E_REPETIR_MIN = 30          # entrar no SEI sozinho e repetir a varredura: no máximo uma vez nesse intervalo
+ENTROU_E_REPETIU = {"em": 0.0}     # time.time() da última vez
+
+
 def cmd_varrer(texto):
     numeros = numeros_do_texto(texto)
     palavras_extra = [w for w in texto.split()[1:] if not re.fullmatch(r"complet[ao]|tud[oa]|r[aá]pid[ao]|sem|limite", w, re.I)]
@@ -1403,6 +1407,20 @@ def cmd_varrer(texto):
         elif linha.startswith("      erro:") or linha.startswith("      lendo o documento da saída"):
             painel.atualizar(detalhe=linha.strip()[:90])
 
+    def seguir_com_a_analise():
+        """Rotina da noite: a varredura falhou e não vai ser repetida; a análise segue com o que foi coletado e, ao
+        terminar, chama o rotina_continuar. Só nos pontos do `fim` em que nenhuma outra continuação foi disparada:
+        duas ao mesmo tempo usam a mesma `tarefa` e uma zera o processo da outra (11/11/2026: a rotina acabou sem
+        as análises aprofundadas, com "'NoneType' object has no attribute 'communicate'")."""
+        if ROTINA["em_curso"] and not unico:
+            em_thread(depois_da_tarefa, analisar_caixa_em_lotes)
+
+    def pode_entrar_e_repetir():
+        """Entrar no SEI e repetir a varredura: uma vez a cada ENTRAR_E_REPETIR_MIN. Cada repetição é um /varrer novo,
+        então a marca fica fora dele; sem ela, um SEI que aceita o login e derruba a varredura repetiria sem fim."""
+        return (ENTRAR_SOZINHO and tem_credencial() and not estado_var.get("tentou_login")
+                and time.time() - ENTROU_E_REPETIU["em"] > ENTRAR_E_REPETIR_MIN * 60)
+
     def fim(codigo, ultimas):
         if (ROTINA["em_curso"] and not unico and codigo not in (0, 6) and not tarefa.parar
                 and not ROTINA.get("varredura_repetida") and dentro_da_rotina(margem_min=120)):
@@ -1420,22 +1438,22 @@ def cmd_varrer(texto):
             painel.concluir(MSG_NAVEGADOR_OCUPADO + " A rotina da noite espera e continua depois.", "⏳")
             em_thread(varrer_na_rotina, "/varrer sem limite")
             return
-        if ROTINA["em_curso"] and codigo != 0 and not unico:          # rotina: segue com a análise mesmo assim
-            em_thread(depois_da_tarefa, analisar_caixa_em_lotes)
         if codigo == 6:
             painel.concluir(MSG_NAVEGADOR_OCUPADO + " Peça de novo em alguns minutos.", "⏳")
             return
         if codigo in (3, 4):
             texto_erro, _ = explicar_coleta(codigo, ultimas)
-            if codigo == 3 and ENTRAR_SOZINHO and tem_credencial() and not estado_var.get("tentou_login"):
+            if codigo == 3 and pode_entrar_e_repetir():
                 painel.concluir(texto_erro + " Vou entrar no SEI e começar de novo.", "🔑")
                 tarefa.proc, tarefa.nome = None, ""
                 if entrar_no_sei(avisar=False):
                     estado_var["tentou_login"] = True
+                    ENTROU_E_REPETIU["em"] = time.time()
                     em_thread(depois_da_tarefa, cmd_varrer, texto)
                     return
             painel.concluir(texto_erro + ("" if chat_atual() == CHAT_ID else " O administrador foi avisado."), "⚠️")
             avisar_erro_admin(codigo, ultimas)
+            seguir_com_a_analise()
             return
         if unico:
             pasta = pasta_do_processo(numeros[0])
@@ -1481,21 +1499,21 @@ def cmd_varrer(texto):
                 gerar_planilha_silenciosa()        # 2026-10-23.2: a planilha só vai quando pedida (/planilha)
                 if ROTINA["em_curso"]:
                     em_thread(rotina_continuar)
-        elif (any(x.startswith("PARADO:") for x in ultimas) and ENTRAR_SOZINHO and tem_credencial()
-              and not estado_var.get("tentou_login")):
+        elif any(x.startswith("PARADO:") for x in ultimas) and pode_entrar_e_repetir():
             painel.concluir("O login no SEI caiu no meio. Vou entrar de novo e continuar de onde parei.", "🔑")
             tarefa.proc, tarefa.nome = None, ""
             if entrar_no_sei(avisar=False):
                 estado_var["tentou_login"] = True
+                ENTROU_E_REPETIU["em"] = time.time()
                 em_thread(depois_da_tarefa, cmd_varrer, texto)
             else:
                 enviar("❌ Não consegui entrar de novo no SEI. Entre pelo navegador do SEI e peça a varredura de novo.")
+                seguir_com_a_analise()
         else:
             painel.concluir(f"A varredura terminou com problema; o que foi lido até aqui ficou salvo. Últimas linhas (código {codigo}):\n"
                             + "\n".join(sem_tags(x) for x in ultimas[-6:]), "⚠️")
             gerar_planilha_silenciosa()
-            if ROTINA["em_curso"]:
-                em_thread(rotina_continuar)   # sem conexão: a rotina segue com o que foi coletado
+            seguir_com_a_analise()   # antes disparava também o rotina_continuar, que a análise já chama ao terminar
 
     rodar_em_segundo_plano(f"varredura {alvo}", [PY, "sei_caixa.py", *numeros, *(["--completa"] if completa else []),
                                                  *(["--sem-limite"] if sem_limite else [])],
