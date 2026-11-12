@@ -274,6 +274,8 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
             if len(meses) == 1:
                 oficiais[f] = referencias(f, next(iter(meses)))
     comparados = 0
+    meses_db = {f: max(ms) for f, ms in declarados.items() if ms}         # data-base de cada fonte (AAAA-MM)
+    cache = {}                                                            # ANP lida uma vez por conferência
     sem_ref = {}                                          # motivo → valor (R$) dos itens sem preço de referência
     bdis_lidos, tipo_obra_txt, grupo, adm_local = set(), "", "", 0.0
     for ws in wv.worksheets:
@@ -389,12 +391,16 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                 achar("atenção", ws.title, ws.cell(r, cols["unit"]).coordinate,
                       f"{ref}: preço de {tabela.title()} digitado, sem vínculo com a tabela referencial")
             cod = g("codigo")
-            motivo = "composição própria" if tabela.startswith(("COMP", "CP")) else "ANP" if "ANP" in tabela \
-                else "sem código" if str(cod or "").strip() in ("", "-") else None
+            cod_txt = str(cod or "").strip()
+            motivo = "composição própria" if tabela.startswith(("COMP", "CP")) or \
+                (tabela == "C" and re.fullmatch(r"C\d+", cod_txt)) else "ANP" if "ANP" in tabela \
+                else "sem código" if cod_txt in ("", "-") else None
             if motivo == "sem código":
                 achar("atenção", ws.title, ws.cell(r, cols["codigo"] if "codigo" in cols else cols["unit"]).coordinate,
                       f"{ref}: item sem código de referência (cotação ou composição própria?); anexe a cotação "
                       "ou a composição")
+            if motivo == "ANP" and referencias and cod_txt not in ("", "-"):
+                motivo = None                        # conferido com a planilha da ANP da unidade (outra_referencia)
             if motivo:
                 sem_ref[motivo] = sem_ref.get(motivo, 0) + (parc or 0)
             if cod not in (None, "-", ""):
@@ -405,9 +411,14 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                           f"{ref}: código {cod} com unitário {brl(unit)}, mas {brl(anterior[0])} "
                           f"em {anterior[1]} ({anterior[2]})")
                 ofic = oficial_do_item(oficiais, tabela, str(cod).strip(), regime)
-                if not ofic and regime == "desonerado" and sem_referencia_desonerada(oficiais, tabela, str(cod).strip()):
-                    k = "sem referência desonerada (SICRO)"
-                    sem_ref[k] = sem_ref.get(k, 0) + (parc or 0)
+                if not ofic and referencias and motivo is None:
+                    extra, mot, conf = outra_referencia(tabela, cod_txt, str(desc or ""), str(g("un") or ""), unit,
+                                                        oficiais, regime, declarados, cache)
+                    for nivel, txt in extra:
+                        achar(nivel, ws.title, ws.cell(r, cols["unit"]).coordinate, f"{ref}: {txt}")
+                    if mot:
+                        sem_ref[mot] = sem_ref.get(mot, 0) + (parc or 0)
+                    comparados += conf
                 if ofic:
                     comparados += 1
                     preco_of, desc_of, un_of = ofic[0][:3]
@@ -500,6 +511,10 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
               "sem preço de referência para conferir: " + "; ".join(f"{k} {brl(v)}" for k, v in
                                                                    cobertura["por_motivo"].items()))
     tcu = conferir_tcu(bdis_lidos, tipo_obra_txt, adm_local, total_itens, regime)
+    if referencias and meses_db:                     # BDI adotado pela unidade (sem a pasta dela, nada)
+        import sei_bdi
+        tipo_bdi = "civil" if tcu["tipo_obra"] == "construção de edifícios" else "infra"
+        tcu["achados"] += sei_bdi.conferir_bdi(bdis_lidos, regime, tipo_bdi, max(meses_db.values()))
     for a in tcu["achados"]:
         achar(a[0], "BDI e administração local", "", a[1])
     erradas = {(a["aba"], int(re.sub(r"\D", "", a["celula"]))) for a in achados if a["nivel"] == "erro"
@@ -581,18 +596,25 @@ def conferir_tcu(bdis_lidos, tipo_txt, adm_local, total, regime):
             "pct_adm_local": p_al / 100, "achados": achados}
 
 
+def fonte_da_tabela(tabela):
+    """Fonte oficial pela coluna TABELA ("SINAPI REF.", "DNIT", "AGETOP"…; nas planilhas de obra civil, a letra
+    S = SINAPI e G = GOINFRA), ou None."""
+    t = norm(tabela)
+    return "SINAPI" if t.startswith("SINAPI") or t == "S" else "SICRO" if t.startswith(("SICRO", "DNIT")) else \
+        "GOINFRA" if t.startswith(("GOINFRA", "AGETOP")) or t == "G" else None
+
+
 def oficial_do_item(oficiais, tabela, cod, regime):
     """([preço, descrição, unidade], fonte, mês) da tabela oficial para o item, ou None.
     TABELA da planilha: "SINAPI REF." (composição), "SINAPI INS." (insumo), "SICRO REF.", "SICRO MO.", "SICRO EQ."…"""
     t = norm(tabela)
-    fonte = "SINAPI" if t.startswith("SINAPI") else "SICRO" if t.startswith(("SICRO", "DNIT")) else \
-        "GOINFRA" if t.startswith(("GOINFRA", "AGETOP")) else None
+    fonte = fonte_da_tabela(t)
     idx = oficiais.get(fonte) if fonte else None
     if not idx:
         return None
     por_regime = idx.get(regime) or {}
     if fonte == "SINAPI":
-        tipos = ["insumo"] if "INS" in t else ["composicao"]
+        tipos = ["insumo"] if "INS" in t else ["composicao", "insumo"] if t == "S" else ["composicao"]
     elif fonte == "SICRO":
         tipos = ["composicao", "material", "mao_de_obra", "equipamento"]
         if regime == "desonerado" and not idx.get("_composicao_desonerada"):
@@ -603,7 +625,8 @@ def oficial_do_item(oficiais, tabela, cod, regime):
     for tipo in tipos:
         v = (por_regime.get(tipo) or {}).get(cod)
         if v:
-            bdi = (idx.get("_bdi") or {}).get(regime) if tipo == "servico" else None
+            bdis = (idx.get("_bdi_servico") or {}).get(cod, idx.get("_bdi"))    # projetos/civil: BDI do ramo
+            bdi = (bdis or {}).get(regime) if tipo == "servico" else None
             if bdi:                          # serviço GOINFRA vem com BDI: compara o custo sem BDI
                 return [round(v[0] / (1 + bdi), 4), v[1], v[2], v[0], bdi], fonte, idx.get("_mes", "")
             return v, fonte, idx.get("_mes", "")
@@ -614,6 +637,83 @@ def sem_referencia_desonerada(oficiais, tabela, cod):
     """Composição SICRO que só tem o preço onerado: no desonerado não há com o que comparar."""
     return bool(norm(tabela).startswith(("SICRO", "DNIT")) and not oficial_do_item(oficiais, tabela, cod, "desonerado")
                 and oficial_do_item(oficiais, tabela, cod, "onerado"))
+
+
+def _mm(mes):
+    return f"{mes[5:]}/{mes[:4]}" if mes else "?"
+
+
+def outra_referencia(tabela, cod, desc, un, unit, oficiais, regime, declarados, cache):
+    """Item que a tabela oficial do mês não confere: tabela SEINFRA reprecificada na data-base, ligante pela
+    planilha da ANP da unidade, SICRO desonerado calculado pelo robô; senão, o motivo de ficar sem referência.
+    declarados = {fonte: {AAAA-MM}}. Devolve ([(nível, texto)], motivo para a cobertura ou None, 1 se conferido)."""
+    t = norm(tabela)
+    meses = {f: max(ms) for f, ms in declarados.items() if ms}
+    if t in ("C", "SEINFRA") and re.fullmatch(r"\d{2}-\d{3}|ADM-\d+", cod):
+        import sei_seinfra
+        ms = {f: meses[f] for f in ("SINAPI", "GOINFRA") if meses.get(f)}
+        if not ms:
+            return [], "tabela SEINFRA sem data-base SINAPI ou GOINFRA declarada", 0
+        refs = {b: sei_seinfra.reprecificar(cod, ms, regime, b) for b in ("SINAPI", "GOINFRA")}
+        ed = next((r["edicao"] for r in refs.values() if r), None)
+        if not ed:
+            return [], "código não existe na tabela SEINFRA vigente" if sei_seinfra.indexado(max(ms.values())) \
+                else "tabela SEINFRA ainda não indexada pelo robô", 0
+        datas = ", ".join(f"{f} {_mm(m)}" for f, m in ms.items())
+        casou = [b for b, r in refs.items() if r and r["total"] is not None and abs(r["total"] - unit) <= TOL]
+        if casou:
+            return [("info", f"SEINFRA {cod} {brl(unit)} confere com a composição da tabela SEINFRA de {_mm(ed)} "
+                             f"recalculada com os preços da data-base ({datas}), na base {casou[0]}")], None, 1
+        partes = [f"base {b}: " + (brl(r["total"]) if r and r["total"] is not None else "sem preço")
+                  for b, r in refs.items()]
+        alertas = sorted({a for r in refs.values() if r for a in r["alertas"]})[:3]
+        return [("info", f"SEINFRA {cod} {brl(unit)} na planilha; composição da tabela SEINFRA de {_mm(ed)} "
+                         f"recalculada com os preços da data-base ({datas}): " + "; ".join(partes)
+                         + ". Só informação: confira a composição usada"
+                         + (". Atenção: " + "; ".join(alertas) if alertas else ""))], \
+            "tabela SEINFRA (não casou com a composição recalculada)", 0
+    if "ANP" in t:
+        mes = meses.get("ANP") or max(meses.values(), default=None)
+        if not re.fullmatch(r"MB \d+", cod) or not mes:
+            return [], "ANP", 0
+        import sei_ligante
+        if "anp" not in cache:
+            cache["anp"] = sei_ligante.precos(mes) or {}
+        lig = cache["anp"]
+        r = lig.get(cod)
+        if not r:
+            return [], "ANP", 0
+        if sei_ligante._chave(r["produto"]) not in sei_ligante._chave(desc):
+            return [("atenção", f"ANP {cod}: na planilha da ANP de {_mm(lig.get('_edicao'))} o código {cod} é "
+                                f"{r['produto']}, mas o item é \"{desc[:60]}\"; a numeração MB muda entre "
+                                "edições: "
+                                "confira o código e a edição")], "ANP", 0
+        esperado = r2(r["preco_kg"] * (1000 if norm(un) in ("T", "TON") else 1))
+        if abs(esperado - unit) <= TOL:
+            return [], None, 1
+        return [("atenção", f"ANP {cod} {brl(unit)} na planilha × {brl(esperado)} na planilha da ANP da unidade "
+                            f"({r['origem']})" + (f". {lig['_aviso']}" if lig.get("_aviso") else ""))], None, 1
+    if regime == "desonerado" and sem_referencia_desonerada(oficiais, tabela, cod):
+        import sei_composicoes
+        v, alertas = sei_composicoes.sicro_desonerado(oficiais["SICRO"].get("_mes", ""), cod)
+        if v is None:
+            return [], "sem referência desonerada (SICRO)", 0
+        alertas = [a for a in alertas if a != sei_composicoes.CALCULADO]
+        if abs(v - unit) <= TOL and not alertas:
+            return [], None, 0
+        return [("info", f"SICRO {cod} {brl(unit)} na planilha; {brl(v)} no custo desonerado calculado pelo robô "
+                         "(o DNIT não publica a composição desonerada). Só informação: a planilha desonerada da "
+                         "unidade usa outro método"
+                         + (". Atenção: " + "; ".join(alertas) if alertas else ""))], None, 0
+    fonte = fonte_da_tabela(t)
+    if not fonte:
+        return [], f"tabela {(t.split() or ['sem nome'])[0]} não está na biblioteca do robô", 0
+    if oficiais.get(fonte):
+        return [], f"código não existe na tabela {fonte} de {_mm(oficiais[fonte].get('_mes'))}", 0
+    if len(declarados.get(fonte) or ()) > 1:
+        return [], (f"mais de um mês declarado para o {fonte} "
+                    f"({', '.join(_mm(m) for m in sorted(declarados[fonte]))})"), 0
+    return [], f"sem a tabela {fonte} do mês declarado", 0
 
 
 def simular_revisao(res, novos, saida=None):
@@ -690,17 +790,34 @@ def texto_revisao(r, meses):
 
 
 def referencias_padrao():
-    """(referencias, ultimas) a partir da biblioteca do robô (sei_tabelas): SINAPI de qualquer mês é baixado
-    se faltar; SICRO só do mês já baixado. Sem a biblioteca, (None, None)."""
+    """(referencias, ultimas) a partir da biblioteca do robô (sei_tabelas). Mês sem índice: lido da pasta de
+    tabelas da unidade (sei_tabelas_unidade.garantir, pode levar minutos); o SINAPI que nem lá estiver é baixado da
+    Caixa. Sem a biblioteca, (None, None)."""
     try:
         import sei_tabelas as T
+        import sei_tabelas_unidade as TU
     except Exception:
         return None, None
+    def da_unidade(fonte, mes):
+        motivo = TU.MOTIVO.get((fonte, mes))           # já tentada neste processo do robô
+        # não converteu ou não leu: não repete; "a pasta não tem a edição" pode mudar e é tentado de novo
+        if motivo and not motivo.startswith("As pastas de tabelas não têm"):
+            return None
+        try:
+            return TU.garantir(fonte, mes)
+        except Exception:
+            return None
 
     def referencias(fonte, mes):
         try:
-            d = T.garantir_sinapi(mes) if fonte == "SINAPI" else T.indice_goinfra(mes) if fonte == "GOINFRA" \
-                else T.indice(fonte, mes)
+            if fonte == "SINAPI":
+                d = T.indice(fonte, mes) or da_unidade(fonte, mes) or T.garantir_sinapi(mes)
+            elif fonte == "GOINFRA":
+                for f in ("GOINFRA_INFRA", "GOINFRA_PROJETOS", "GOINFRA_CIVIS"):
+                    T.indice(f, mes) or da_unidade(f, mes)
+                d = T.indice_goinfra(mes)
+            else:
+                d = T.indice(fonte, mes) or da_unidade(fonte, mes)
         except Exception:
             d = None
         return {**d, "_mes": mes} if d else None

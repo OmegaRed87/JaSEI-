@@ -155,6 +155,104 @@ class TestOrcamentoCompleto(unittest.TestCase):
         self.assertFalse(any("99" in str(cel.value) for row in g.iter_rows() for cel in row))   # classe fora
         self.assertEqual(g[f"F{self.linha(g, 'TOTAIS')}"].value, f"=SUM(F7:F{self.linha(g, 'TOTAIS') - 1})")
 
+    def test_legenda_executado_fica_fora_e_vai_para_origem_e_avisos(self):
+        lv = lev_completo()
+        for t in lv["gap"]["trechos"]:
+            t["bl"] = 5                                         # 15 BL a executar × 20 no RESUMO: avisa
+        lv["ramais"]["itens"] += [ramal("executada", 777.0, True), ramal("existente", 888.0, False)]
+        lv["rede"]["fora_do_orcamento"] = {"m": 50.0, "bl_quadro": 3, "trechos": [
+            {"grupo": "1", "de": "PV 4", "para": "EXIS.", "comp": 50.0, "secao": 0.6, "tipo": "simples", "bl": 3,
+             "classe": "executada", "origem": "legenda do projeto: Rede executada em outro contrato (cor 6)"}]}
+        r, wb = self.rodar(lv)
+        g = wb["L. GAP "]
+        self.assertFalse(any(n in str(cel.value) for row in g.iter_rows(min_col=6, max_col=6) for cel in row
+                             for n in ("777", "888")))                    # executada e existente: fora da planilha
+        o = [row for row in wb["ORIGEM"].iter_rows(values_only=True) if "legenda do projeto" in str(row[3])]
+        self.assertEqual(len(o), 1)
+        self.assertIn("fora do orçamento", o[0][3])
+        self.assertIn("PV 4–EXIS.", o[0][3])
+        self.assertEqual(o[0][2], 50.0)
+        self.assertTrue(any("3 BL de trechos que a legenda do projeto marca" in a for a in r["alertas"]), r["alertas"])
+
+    def test_pv_existente_nao_conta_e_poco_de_ligacao_fica(self):
+        from tests.test_montagem_planilha import modelo as modelo_simples
+        arq = modelo_simples(self.p)
+        wb = openpyxl.load_workbook(arq)
+        g = wb["L. GAP "]
+        g["X3"], g["X4"], g["Y4"], g["Z3"] = "POÇOS DE VISITA", "PVs. p/ TUBOS (und)", "Acréscimo de PV (m)", "ESCORAMENTO"
+        for r in (7, 8, 9):
+            g[f"X{r}"], g[f"Y{r}"], g[f"Z{r}"] = f'=IF($G{r}=0.6,1,0)', f"=IF(L{r}>2,L{r}-2,0)", f"=F{r}*2"
+        wb.save(arq)
+        lv = lev(TRES)
+        lv["gap"]["trechos"][1]["pv_existente"] = True
+        lv["gap"]["trechos"][2].update(comp=0, bl=0, pv_ligacao=True,
+                                       origem=lv["gap"]["trechos"][2]["origem"] + " — poço de ligação à rede "
+                                       "executada: o trecho saiu (legenda do projeto: Rede executada); fica o PV")
+        r, wb = self.rodar(lv, base=arq)
+        g = wb["L. GAP "]
+        self.assertEqual((g["X7"].value, g["X8"].value, g["Y8"].value, g["Z8"].value),
+                         ("=IF($G7=0.6,1,0)", 0, 0, "=F8*2"))               # só as colunas de PV do trecho 2
+        self.assertIn("PV existente", self.origem(r, "L. GAP", "X8"))
+        self.assertEqual((g["F9"].value, g["X9"].value), (0, "=IF($G9=0.6,1,0)"))   # ligação: só o PV
+        self.assertIn("poço de ligação", self.origem(r, "L. GAP", "F9"))
+        r, _ = self.rodar(lv, saida="s2.xlsx")                     # modelo sem colunas de PV: avisa
+        self.assertTrue(any("PV 2" in a and "não achou as colunas de PV" in a for a in r["alertas"]), r["alertas"])
+
+    def test_executado_em_obra_nova_vira_item_para_incluir(self):
+        from tests.test_montagem_planilha import modelo as modelo_simples
+        arq = modelo_simples(self.p)
+        wb = openpyxl.load_workbook(arq)
+        g = wb["L. GAP "]
+        g["X3"], g["X4"], g["Z3"] = "POÇOS DE VISITA", "PVs. p/ TUBOS (und)", "ESCORAMENTO"
+        for r in (7, 8, 9):
+            g[f"X{r}"] = f'=IF($G{r}=0.6,1,0)'
+        wb.save(arq)
+        lv = lev(TRES)
+        lv["gap"]["trechos"][1].update(comp=0, bl=0, fora_legenda=True, comp_projeto=101.13, pv_fora=True,
+                                       origem=lv["gap"]["trechos"][1]["origem"] + " — executada em outro contrato")
+        r, wb = self.rodar(lv, base=arq)
+        g = wb["L. GAP "]
+        self.assertEqual((g["F8"].value, g["X8"].value), (0, 0))
+        it = self.item(r, "L. GAP:executado_outro_contrato")
+        self.assertEqual((it["valor"], it["decisao"]), (101.13, "a decidir"))
+        d = [{"id": "L. GAP:executado_outro_contrato", "decisao": "alterar", "novo_valor": 101.13,
+              "justificativa": "é obra nova: o trecho entra", "valor_robo": 101.13}]
+        r, wb = self.rodar(lv, base=arq, decisoes=d, saida="s2.xlsx")
+        g = wb["L. GAP "]
+        self.assertEqual((g["F8"].value, g["X8"].value), (101.13, "=IF($G8=0.6,1,0)"))   # tubo e PV de volta
+
+    def test_incluir_executado_devolve_bocas_de_lobo_e_avisa_ramais(self):
+        lv = lev_completo()
+        for t in lv["gap"]["trechos"]:
+            t["bl"] = 5
+        lv["gap"]["trechos"][1].update(comp=0, bl=0, fora_legenda=True, comp_projeto=101.13, bl_projeto=4,
+                                       pv_fora=True)
+        lv["ramais"]["executada"] = {"n": 3, "m": 41.5}
+        r, wb = self.rodar(lv)
+        it = self.item(r, "L. GAP:executado_outro_contrato")
+        self.assertIn("os 3 ramais (41,50 m) não voltam: lance-os nos itens de ramal", it["descricao"])
+        self.assertIn("bocas de lobo", it["descricao"])
+        self.assertIn("O tubo volta na proporção do comprimento digitado; as bocas de lobo desses trechos voltam "
+                      "todas, qualquer que seja o valor: para incluir só parte, ajuste as bocas de lobo à mão",
+                      it["descricao"])
+        self.assertEqual(wb["RECUPERAÇÃO "]["C14"].value, "=40/20*30")            # fora: as 30 BL a executar
+        d = [{"id": "L. GAP:executado_outro_contrato", "decisao": "alterar", "novo_valor": 101.13,
+              "justificativa": "obra nova", "valor_robo": 101.13}]
+        r, wb = self.rodar(lv, decisoes=d, saida="s2.xlsx")
+        self.assertEqual(wb["L. GAP "]["F8"].value, 101.13)
+        self.assertEqual(wb["RECUPERAÇÃO "]["C14"].value, "=40/20*34")            # + 4 BL do trecho incluído
+        self.assertTrue(any("soma 14" in a for a in r["alertas"] if a.startswith("Bocas de lobo")), r["alertas"])
+
+    def test_linha_executada_segue_a_recomposicao_da_subrede(self):
+        lv = lev_completo()
+        t = lv["gap"]["trechos"][2]                                           # PV 3–4: subrede fora do pavimento
+        t.update(comp=0, bl=0, fora_legenda=True, comp_projeto=55.77, bl_projeto=0, pv_fora=True,
+                 origem=t["origem"] + " — rede que o projeto marca como executada em outro contrato: decidir")
+        d = [{"id": "L. GAP:executado_outro_contrato", "decisao": "alterar", "novo_valor": 55.77,
+              "justificativa": "obra nova", "valor_robo": 55.77}]
+        r, wb = self.rodar(lv, decisoes=d)
+        self.assertEqual((wb["L. GAP "]["F9"].value, wb["L. GAP "]["R9"].value), (55.77, 0))   # sem recomposição
+
     def test_premissa_de_pv_ausente_com_corte(self):
         r, wb = self.rodar()
         g = wb["L. GAP "]
@@ -192,9 +290,9 @@ class TestOrcamentoCompleto(unittest.TestCase):
         r, wb = self.rodar()
         x = wb["RECUPERAÇÃO "]
         self.assertEqual((x["B8"].value, x["C8"].value, x["D8"].value, x["C9"].value),
-                         ("Pav-Rec Tipo 1", 500.0, 0.035, 0))
-        self.assertTrue(self.origem(r, "RECUPERAÇÃO", "D8").startswith("premissa declarada —"))
-        self.assertEqual(self.item(r, "RECUPERAÇÃO:espessura_tipo_1")["valor"], 0.035)
+                         ("Pav-Rec Tipo 1", 500.0, 0.03, 0))                     # capa das Diretrizes: 3 cm
+        self.assertIn("item 5", self.origem(r, "RECUPERAÇÃO", "D8"))
+        self.assertEqual(self.item(r, "RECUPERAÇÃO:espessura_tipo_1")["valor"], 0.03)
         self.assertFalse(any("GAP 4.3" in a for a in r["alertas"] if "herdadas" in a))   # RECUPERAÇÃO não é herdada
 
     def test_calcada_das_bl_premissa(self):

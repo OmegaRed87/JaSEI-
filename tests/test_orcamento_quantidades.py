@@ -90,11 +90,10 @@ class TestDefeitos(unittest.TestCase):
             t.update(vol_esc=round(t["comp"] * 1.125 * 1.08, 2), vol_reat=1.0, escoramento=0)
         r, wb = self.preencher(lv)
         d = [x for x in r["divergencias"] if x["tipo"] == "premissa × projetista"]
-        esc = next(x for x in d if "Volume de escavação" in x["item"])
-        self.assertAlmostEqual(esc["robo"], round(229.47 * 1.125 * 2.8, 2), places=1)
-        self.assertAlmostEqual(esc["dif_pct"], round((2.8 / 1.08 - 1) * 100, 1), places=0)
-        self.assertEqual(wb["L. GAP "]["O7"].value, 2.8)                   # a premissa não é trocada sozinha
-        self.assertTrue(any("vala: 1,5 x Dext" in a for a in r["alertas"]))
+        esc = next(x for x in d if "Volume de escavação" in x["item"])     # Diretrizes: + talude (1² + 1,25²)/6
+        self.assertAlmostEqual(esc["robo"], round(229.47 * (1.125 * 1.08 + (1 + 1.25 ** 2) / 6), 2), places=1)
+        self.assertEqual(wb["L. GAP "]["O7"].value, "=ROUND(1.5*J7,2)")    # vala das Diretrizes
+        self.assertTrue(any("vala das Diretrizes" in a for a in r["alertas"]))
         self.assertIn("premissa × projetista", [row[6] for row in wb["DIVERGÊNCIAS"].iter_rows(values_only=True)])
         info, erros = M.ler_info("vala: 1,5 x Dext\nlargura vala: \n")
         self.assertEqual((info["vala"], erros), ("1,5 x Dext", []))

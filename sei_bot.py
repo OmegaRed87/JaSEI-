@@ -171,10 +171,14 @@ JANELA_CLAUDE_H = 5
 CLAUDE_MODELO = "sonnet"        # análises padrão, documentos, revisões e perguntas ("sonnet" rende mais no Pro)
 CLAUDE_MODELO_PROFUNDA = "opus" # 🔬 análise profunda: o melhor modelo (gasta mais do plano; o teto da semana segura)
 MODELO_HIBRIDO = True           # 🔬 profunda com Opus só nas classes abaixo; nas outras, CLAUDE_MODELO (Sonnet). Comparativo
+CLASSES_GERCON_ORCAMENTO = ("Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
+                            "Orçamento: atualização de data-base / revisão",
+                            "TR / ETP / ECO / Projeto Básico / instrução de licitação")   # 2026-11-11: é dinheiro público
 CLASSES_OPUS = ("Análise/aprovação de projeto", "Vistoria / laudo técnico",   # de 18/10/2026: em projeto de drenagem, o
                 "Diligência de órgão de controle", "Aditivo / reprogramação contratual")  # Sonnet extraiu 29 valores de
                                 # cálculo contra 1.696 do Opus, custando 4,5× menos. Sem classificação, vai Opus. O cartão
                                 # tem "✨ Profunda com Opus" para refazer com ele qualquer análise que não seja do Opus.
+CLASSES_OPUS += CLASSES_GERCON_ORCAMENTO          # 2026-11-11: orçamento e TR da GERCON sempre com a profunda (Opus)
 CLASSES_PROFUNDA_AUTO = CLASSES_OPUS + ("Elaboração de estudo, projeto ou termo de referência",)
                                 # 2026-11-09: a fila AUTOMÁTICA de profundas (fundo, contínua, virada, rotina) só recebe estas
                                 # classes (nas 3 semanas até 09/11, profunda contínua em outras classes foi a maior linha de
@@ -813,6 +817,8 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
     if sei_unidades.ativa() == "GERCON":            # fase 3: instrução de licitação
         teclado.append([b("📝 Pacote de instrução", f"lp:{digitos}"), b("🔎 Pré-parecer", f"lq:{digitos}")])
         teclado.append([b("📐 Orçar projeto", f"op:ini:{digitos}")])
+        teclado.append([b("🛣️ Orçar recapeamento", "op:rec"), b("💲 Preços de projetos", "op:prc")])
+        teclado.append([b("🧩 Abrir composição", "op:cmp")])
     if nivel_de(chat_atual()) == "admin":
         teclado.append([b("📌 Parar de acompanhar", f"ac:rm:{digitos}") if acompanhado(digitos)
                         else b("📌 Acompanhar", f"ac:add:{digitos}")])
@@ -2068,7 +2074,8 @@ def tipo_da_instrucao(instrucao):
 
 # 2026-11-01.2: roteiro por tipo de processo (.claude/roteiros/). A análise anterior diz a classificação; sem ela, o
 # CLAUDE.md (passo 4 do roteiro) manda o próprio Claude abrir o roteiro depois de classificar.
-ROTEIROS_DO_TIPO = {"Análise/aprovação de projeto": "empreendimento"}
+ROTEIROS_DO_TIPO = {"Análise/aprovação de projeto": "empreendimento",
+                    **{c: "orcamento_gercon" for c in CLASSES_GERCON_ORCAMENTO}}
 EMPREENDIMENTO_COM_OPUS = True   # 2026-11-01.3 (pedido do Gustavo): toda análise de empreendimento (completa,
                                  # atualização, revisão, profunda) vai com Opus; False volta ao Sonnet fora da profunda
 
@@ -2100,9 +2107,12 @@ def aviso_roteiro(pasta, arquivo_comando):
     tipo = ROTEIROS_DO_TIPO.get(classe)
     if not tipo or not (BASE / ".claude" / "roteiros" / f"{tipo}.md").exists():
         return ""
+    primeiro = ("triagem inicial: documentos de protocolo primeiro" if tipo == "empreendimento"
+                else "primeiro passo: o que está sendo pedido")
     texto = (f"\nA análise anterior classificou o processo como \"{classe}\": siga o roteiro do tipo, "
-             f"`.claude/roteiros/{tipo}.md` (triagem inicial: documentos de protocolo primeiro)")
-    if arquivo_comando in ("analisar-minucioso.md", "revisar-processo.md"):
+             f"`.claude/roteiros/{tipo}.md` ({primeiro})")
+    if arquivo_comando in ("analisar-minucioso.md", "revisar-processo.md") and \
+            (BASE / ".claude" / "roteiros" / f"{tipo}_profunda.md").exists():
         texto += f", e leia inteiro `.claude/roteiros/{tipo}_profunda.md`"
     return texto + ". Se a classificação mudar, vale a nova."
 
@@ -3837,7 +3847,9 @@ BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:"
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc",
-                "ac:", "ask:acompanhar", "ask:desacompanhar", "rn:", "np:", "pnm:", "rz:", "rq:", "dmp:", "ks:",
+                "ac:", "ask:acompanhar", "ask:desacompanhar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
+                # "dmp:" saiu daqui em 2026-11-11: as palavras-chave do Diário Oficial são de cada usuário
+                # (dom_palavras_gravar grava no cadastro de quem pede), não do administrador
                 "rs:",                          # 2026-10-24.8: ✍️ Responder automático
                 "oj:")                          # 📎 juntar o orçamento ao SEI (navegador do robô)
 NOMES = {}                                     # primeiro nome de cada chat (do Telegram)
@@ -6293,7 +6305,9 @@ def janelas_noturnas_ate_reset(agora, c=None):
         ini = datetime.combine(dia, _hm(ROTINA_HORA))
         if ini >= r:
             break
-        fim = datetime.combine(dia + timedelta(days=1), _hm(ROTINA_FIM))
+        fim = datetime.combine(dia, _hm(ROTINA_FIM))
+        if fim <= ini:                           # só a noite que atravessa a meia-noite termina no dia seguinte
+            fim += timedelta(days=1)             # (com a rotina às 00:00, cada noite era contada com 31 h)
         if ini <= inicio_reta_final(r) < fim or fim > r:
             fim = r
         if ini > agora:
@@ -6553,26 +6567,36 @@ def rotulo_conta(c):
     return c.get("email", "?") + (f" ({plano})" if plano else "")
 
 
+def arq_cota_de(conta):
+    """Arquivo que guarda a cota de uma conta: uma por e-mail + organização + plano."""
+    return PASTA_COTAS / (re.sub(r"[^\w@.+-]+", "_", "_".join(conta.get(k) or "" for k in ("email", "org", "plano"))) + ".json")
+
+
 def conferir_conta():
-    """Se a conta do Claude Code mudou, troca a cota e o leitor de uso para a nova. Devolve True se trocou."""
+    """Se a conta do Claude Code mudou (e-mail, organização ou plano), troca a cota e o leitor de uso para a nova.
+    Devolve True se trocou."""
     nova = conta_logada()
     if not nova:
         return False
     antes = ler_conta()
-    if antes.get("email") == nova["email"]:
-        if antes != nova:                        # mesmo e-mail, plano ou organização diferente
+    # O limite é da organização e do plano, não do e-mail: em 10/11/2026 o mesmo e-mail passou de Pro para Team e o
+    # robô seguiu medindo a semana pelo plano antigo. Campo vazio na resposta não conta como troca.
+    if antes.get("email") == nova["email"] and all(not nova[k] or (antes.get(k) or nova[k]) == nova[k]
+                                                   for k in ("org", "plano")):
+        if antes != nova:                        # só completou um campo que faltava
             ARQ_CONTA.write_text(json.dumps(nova, ensure_ascii=False), encoding="utf-8")
         return False
     if antes.get("email"):
         with COTA_TRAVA:
             PASTA_COTAS.mkdir(parents=True, exist_ok=True)
-            (PASTA_COTAS / f"{antes['email']}.json").write_text(json.dumps(ler_cota(), ensure_ascii=False),
-                                                                encoding="utf-8")
-            try:
-                c = json.loads((PASTA_COTAS / f"{nova['email']}.json").read_text(encoding="utf-8"))
-                conhecida = True
-            except Exception:
-                c, conhecida = {}, False
+            arq_cota_de(antes).write_text(json.dumps(ler_cota(), ensure_ascii=False), encoding="utf-8")
+            c, conhecida = {}, False
+            for arq in (arq_cota_de(nova), PASTA_COTAS / f"{nova['email']}.json"):   # o 2º: guardada antes de 11/11/2026
+                try:
+                    c, conhecida = json.loads(arq.read_text(encoding="utf-8")), True
+                    break
+                except Exception:
+                    pass
             gravar_cota(c)
     ARQ_CONTA.parent.mkdir(parents=True, exist_ok=True)
     ARQ_CONTA.write_text(json.dumps(nova, ensure_ascii=False), encoding="utf-8")
@@ -11986,7 +12010,7 @@ def texto_pre_parecer(numero, r, limite=30):
 def tratar_botao_licitacao(acao, resto, msg_id):
     if sei_unidades.ativa() != "GERCON":
         enviar("🔒 O pacote de instrução e o pré-parecer só existem na caixa da GERCON. Para usá-los, troque de caixa "
-               "em 📍 Trocar caixa.")
+               "em 📍 Caixas.")
         return
     partes = resto.split(":")
     digitos = partes[0]
@@ -12125,13 +12149,15 @@ FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, pre
                   "Deixe em branco o que for igual à planilha-modelo: vira premissa e aparece no aviso do orçamento.\n"
                   "<code>obra: \nprazo: \n"
                   "data-base: \nbdi: \naterro: \nbrita: \ncascalho: \ncbuq: \nlocal: \nbl simples: \nbl dupla: \n"
-                  "bl tripla: \nlaudos: \ntrafego: \neiv: \nvala: \nlargura vala: </code>\nPrazo em meses; "
+                  "bl tripla: \nlaudos: \ntrafego: \neiv: \nvala: \nlargura vala: \nescopo: </code>\nPrazo em meses; "
                   "distâncias de transporte em km; BDI em %; laudos, tráfego e EIV (estudo de impacto de vizinhança): "
                   "sim ou não (“não” zera a seção nas PRELIMINARES).\n"
                   "Vala: largura do fundo da vala proporcional ao tubo, como o projetista (ex.: <code>vala: 1,5 x Dext</code>, "
                   "1,5 vez o diâmetro externo).\n"
                   "Largura vala: largura fixa do fundo da vala em metros (ex.: <code>largura vala: 1,20</code>). "
-                  "Use só uma das duas.")
+                  "Use só uma das duas.\n"
+                  "Escopo: <code>tudo</code> (obra nova: orça tudo o que o projeto traz) ou <code>remanescente</code> "
+                  "(só o que não foi executado). Vale mais que a análise do processo.")
 
 
 def gravar_info_obra(digitos, texto):
@@ -12266,7 +12292,8 @@ def texto_alertas_completo(numero, r):
 
 
 def texto_orcamento(numero, r, sug=None):
-    l = [f"📐 <b>Orçamento R{r['rev']}</b> · {esc(numero)} · {esc(r.get('obra', ''))}",
+    l = ([esc(r["escopo_texto"])] if r.get("escopo_texto") else []) + [
+         f"📐 <b>Orçamento R{r['rev']}</b> · {esc(numero)} · {esc(r.get('obra', ''))}",
          f"💰 Onerado: <b>{_brl(r.get('total_onerado'))}</b> · Desonerado: <b>{_brl(r.get('total_desonerado'))}</b>",
          f"🔎 {plural(r.get('divergencias', 0), 'divergência')} com o projetista (aba DIVERGÊNCIAS) · "
          f"{plural(r.get('sem_medida', 0), 'parte')} sem medida própria"]
@@ -12353,6 +12380,37 @@ def orcar_projeto(digitos):
         ORCANDO.discard(digitos)
 
 
+ESCOPOS = {"tudo": "obra nova (tudo o que o projeto traz)",
+           "remanescente": "remanescente (só o que não foi executado)", "parcial": "parcial",
+           "a confirmar": "a confirmar"}
+
+
+def escopo_do_orcamento(digitos, est):
+    """(escopo, o_que_entra, frase para o servidor): o do formulário "✏️ Informar dados da obra" vale mais que o
+    `demanda` da análise do processo; sem nenhum, None (obra nova), dito como premissa (task 12)."""
+    info = (est or {}).get("info") or {}
+    if info.get("escopo") in ESCOPOS:
+        return info["escopo"], None, f"🎯 Escopo: {ESCOPOS[info['escopo']]} — informado no formulário."
+    pasta = pasta_do_processo(numero_do_processo(digitos))
+    try:                                                # análise ilegível ou malformada: sem escopo, nunca cai
+        dem = json.loads((pasta / "analise.json").read_text(encoding="utf-8")).get("demanda")
+    except Exception:
+        dem = None
+    dem = dem if isinstance(dem, dict) else {}
+    bruto = dem.get("escopo") if isinstance(dem.get("escopo"), str) else ""
+    esc_ = bruto if bruto in ESCOPOS else None
+    if not esc_:
+        if bruto == "não se aplica":
+            return None, None, ("🎯 Escopo: obra nova (premissa) — A análise do processo marcou que o escopo não "
+                                "se aplica a este pedido; considerei obra nova, orçando tudo o que o projeto traz.")
+        return None, None, ("🎯 Escopo: obra nova (premissa) — O processo não diz se é obra nova ou "
+                            "remanescente: considerei obra nova, orçando tudo o que o projeto traz.")
+    o_que = dem.get("o_que_entra") if isinstance(dem.get("o_que_entra"), str) else None
+    nome = f"parcial ({o_que})" if esc_ == "parcial" and o_que else ESCOPOS[esc_]
+    fonte = dem.get("fonte") if isinstance(dem.get("fonte"), str) and dem.get("fonte") else "sem fonte"
+    return esc_, o_que, f"🎯 Escopo: {nome} — da análise do processo: {fonte}."
+
+
 def _orcar_projeto(digitos):
     M = _montagem()
     numero = numero_do_processo(digitos)
@@ -12361,7 +12419,8 @@ def _orcar_projeto(digitos):
         enviar("📐 Faltam os arquivos do projeto ou a planilha-modelo. Toque em 📐 Orçar projeto de novo para ver o que falta.")
         return
     est = M.estado_obra(digitos)
-    ass = _assinatura_orcamento(arqs, est)
+    escopo, o_que_entra, frase_escopo = escopo_do_orcamento(digitos, est)
+    ass = _assinatura_orcamento(arqs, est, escopo)
     ultima = M.pasta_obra(digitos) / f"R{est.get('rev')}" / "resultado.json"
     if est.get("rev") and est.get("assinatura") == ass and ultima.exists():
         r = json.loads(ultima.read_text(encoding="utf-8"))
@@ -12373,16 +12432,16 @@ def _orcar_projeto(digitos):
             sug = json.loads((ultima.parent / "sugestoes.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             sug = {}
-        _enviar_orcamento(numero, r, sug, digitos)
+        _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo), sug, digitos)
         return
     enviar(f"⏳ Orçando o projeto do processo <b>{esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
            "Leva de 5 a 20 min.", html=True)
     try:
         obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
         if est.get("rev"):
-            r = M.revisar(numero, arqs, obra=obra)
+            r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra)
         else:
-            r = M.montar_orcamento(numero, arqs, mods, obra, 1)
+            r = M.montar_orcamento(numero, arqs, mods, obra, 1, escopo=escopo, o_que_entra=o_que_entra)
         dir_rev = M.pasta_obra(digitos) / f"R{r['rev']}"
         try:
             sug = sugestoes_do_claude(dir_rev, data_base_atual(r["planilhas"]["onerado"]))
@@ -12396,11 +12455,11 @@ def _orcar_projeto(digitos):
         return
     registrar("orçar projeto", f"{numero} R{r['rev']}")
     est = M.estado_obra(digitos)
-    est["assinatura"] = _assinatura_orcamento(arqs, est)
+    est["assinatura"] = _assinatura_orcamento(arqs, est, escopo)
     M.gravar_estado_obra(digitos, est)
     for papel in M.PAPEIS:
         enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
-    _enviar_orcamento(numero, r, sug, digitos)
+    _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo), sug, digitos)
 
 
 def _hash_arquivo(a, n=12):
@@ -12411,11 +12470,13 @@ def _hash_arquivo(a, n=12):
     return h.hexdigest()[:n]
 
 
-def _assinatura_orcamento(arqs, est):
+def _assinatura_orcamento(arqs, est, escopo=None):
     """Conteúdo dos arquivos do projeto, das informações da obra e das aprovadas: igual = nada mudou. Os modelos
     ficam de fora: depois da R1 o modelo é a própria última revisão do robô e mudaria a cada rodada."""
     aprov = [(est.get("aprovada") or {}).get(p, {}).get("arquivo") for p in sorted(est.get("aprovada") or {})]
     partes = [json.dumps(est.get("info") or {}, sort_keys=True)]          # informações da obra mudaram = refazer
+    if escopo:                                                            # escopo da análise mudou = refazer
+        partes.append(f"escopo:{escopo}")
     if est.get("decisoes"):                                               # decisão nova do orçamentista = refazer
         partes.append(json.dumps(est["decisoes"], sort_keys=True))
     for a in [*sorted(map(str, arqs)), *filter(None, aprov)]:
@@ -12791,10 +12852,317 @@ def responder_decisao(extra, texto):
                                              "🔁 Refazer com as decisões.")
 
 
+# ------------------------------------------------------------ 🛣️ recapeamento, 💲 preços de projetos, 🧩 composição
+# Contas em Python (sem Claude): respondem na hora e não gastam o plano. Botões op:rec, op:prc, op:prp, op:cmp.
+ESPERAS_ORC_NOVO = ("orc_recape", "orc_preco_busca", "orc_preco_pesq", "orc_comp")
+SOLUCOES_RECAPE = {"reconstrucao": "reconstrucao", "fresagem e recape": "fresagem_recape", "micro": "micro",
+                   "microrrevestimento": "micro", "lama": "lama", "lama asfaltica": "lama"}
+PREMISSAS_FORM = ("fresagem_cm", "cbuq_reconstrucao_cm", "cbuq_recape_cm", "base_cm", "dt_jazida_km", "dt_massa_km",
+                  "dt_entulho_km", "dt_ligante_km", "indice_pav")
+
+
+def _sa(s):
+    """Minúsculas, sem acento e sem espaço sobrando."""
+    import unicodedata
+    sem = "".join(c for c in unicodedata.normalize("NFD", str(s)) if not unicodedata.combining(c))
+    return " ".join(sem.lower().split())
+
+
+def _numero_br(s):
+    """'1500', '1.500' (milhar), '1.500,5' ou '12,5' → float; None se não for número positivo. Ponto sozinho com
+    outro tamanho de grupo ('1.5') é recusado: decimal é com vírgula."""
+    s = s.strip()
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+", s) or re.fullmatch(r"\d{1,3}(\.\d{3})*,\d+", s):
+        s = s.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d+,\d+", s):
+        s = s.replace(",", ".")
+    elif not re.fullmatch(r"\d+", s):
+        return None
+    v = float(s)
+    return v if v > 0 else None
+
+
+def _mes_aaaa_mm(s):
+    m = re.fullmatch(r"(\d{1,2})/(\d{4})", s.strip())
+    return f"{m.group(2)}-{int(m.group(1)):02d}" if m and 1 <= int(m.group(1)) <= 12 else None
+
+
+def form_recape():
+    import sei_recape
+    linhas = ["área: ", "solução: ", "data-base: ", "regime: "] + [
+        f"{sei_recape.PREMISSAS[k][2]} ({sei_recape.PREMISSAS[k][1]}): " if sei_recape.PREMISSAS[k][1] else
+        f"{sei_recape.PREMISSAS[k][2]}: " for k in PREMISSAS_FORM]
+    return ("🛣️ <b>Orçar recapeamento</b>\nCopie o modelo, preencha e mande de volta (um campo por linha). "
+            "Só <b>área</b> e <b>solução</b> são obrigatórias; o resto em branco usa o padrão.\n"
+            "<code>" + "\n".join(linhas) + "</code>\n"
+            "Área em m² (milhar com ponto, decimal com vírgula: 1.500 ou 1.500,5). Solução: reconstrução, "
+            "fresagem e recape, micro ou lama. Data-base: MM/AAAA (em branco, a "
+            "mais nova que o robô tem). Regime: onerado ou desonerado (padrão onerado). As demais linhas trocam as "
+            "premissas do orçamento; mande só as que quiser mudar.")
+
+
+def ler_form_recape(texto):
+    """Formulário do recapeamento → ({area_m2, solucao, mes, regime, premissas}, [erros em linguagem simples])."""
+    import sei_recape
+    rotulos = {_sa(sei_recape.PREMISSAS[k][2]): k for k in PREMISSAS_FORM}
+    d, erros = {"area_m2": None, "solucao": None, "mes": None, "regime": "onerado", "premissas": {}}, []
+    for linha in texto.splitlines():
+        chave, _, valor = linha.partition(":")
+        chave, valor = _sa(re.sub(r"\([^)]*\)\s*$", "", chave)), valor.strip()
+        if not chave or not valor:
+            continue
+        if chave in ("area", "area m2"):
+            d["area_m2"] = _numero_br(valor)
+            if d["area_m2"] is None:
+                erros.append(f"área “{valor}”: mande um número maior que zero, em m² (ex.: 1500, 1.500 ou 1.500,5; "
+                             "use vírgula para decimais)")
+        elif chave == "solucao":
+            d["solucao"] = SOLUCOES_RECAPE.get(_sa(valor))
+            if not d["solucao"]:
+                erros.append(f"solução “{valor}”: use reconstrução, fresagem e recape, micro ou lama")
+        elif chave in ("data-base", "data base"):
+            d["mes"] = _mes_aaaa_mm(valor)
+            if not d["mes"]:
+                erros.append(f"data-base “{valor}”: use MM/AAAA (ex.: 08/2026)")
+        elif chave == "regime":
+            d["regime"] = _sa(valor)
+            if d["regime"] not in ("onerado", "desonerado"):
+                erros.append(f"regime “{valor}”: use onerado ou desonerado")
+        elif chave in rotulos:
+            v = _numero_br(valor)
+            if v is None:
+                erros.append(f"{linha.partition(':')[0].strip()} “{valor}”: mande um número maior que zero "
+                             "(use vírgula para decimais)")
+            else:
+                d["premissas"][rotulos[chave]] = v
+        else:
+            erros.append(f"“{linha.partition(':')[0].strip()}” não é um campo do modelo")
+    if d["area_m2"] is None and not any(e.startswith("área") for e in erros):
+        erros.append("falta a área, em m² (ex.: área: 1500)")
+    if d["solucao"] is None and not any(e.startswith("solução") for e in erros):
+        erros.append("falta a solução: reconstrução, fresagem e recape, micro ou lama")
+    return d, erros
+
+
+def _fonte_projetos(token):
+    """FONTE digitada (chave inteira ou começo único, sem hífen) → (chave de sei_projetos_preco.FONTES, erro)."""
+    import sei_projetos_preco as P
+    t = token.upper().replace("-", "")
+    achadas = [k for k in P.FONTES if k == t] or [k for k in P.FONTES if k.startswith(t)]
+    if len(achadas) == 1:
+        return achadas[0], None
+    if achadas:
+        return None, f"fonte “{token}” é ambígua; escreva uma destas: {', '.join(achadas)}"
+    return None, f"“{token}” não é uma fonte (ex.: SUDECAP, DERMG, GOINFRA ou UNIDADE_R1)"
+
+
+def ler_linha_pesquisa(linha):
+    """'serviço | unidade | quantidade | FONTE código | …' → ({servico, unidade, quantidade, refs}, erro|None)."""
+    campos = [c.strip() for c in linha.split("|")]
+    if len(campos) < 4 or not all(campos[:3]):
+        return None, f"“{linha.strip()[:50]}”: use serviço | unidade | quantidade | FONTE código"
+    qtd = _numero_br(campos[2])
+    if qtd is None:
+        return None, (f"“{campos[0]}”: quantidade “{campos[2]}” não é um número maior que zero "
+                      "(use vírgula para decimais)")
+    refs = []
+    for c in campos[3:]:
+        partes = c.split()
+        if len(partes) != 2:
+            return None, f"“{campos[0]}”: “{c}” não é FONTE código"
+        fonte, erro = _fonte_projetos(partes[0])
+        if erro:
+            return None, f"“{campos[0]}”: {erro}"
+        if fonte in dict(refs):
+            return None, f"“{campos[0]}”: a fonte {fonte} aparece mais de uma vez; ponha só um código por fonte"
+        refs.append((fonte, partes[1]))
+    return {"servico": campos[0], "unidade": campos[1], "quantidade": qtd, "refs": refs}, None
+
+
+def ler_pedido_composicao(texto):
+    """'FONTE código [regime] [MM/AAAA] [base]' → ((fonte, código, regime, mês AAAA-MM|None, base|None), erro|None).
+    A base (SINAPI ou GOINFRA, padrão SINAPI) só vale para a SEINFRA."""
+    t = texto.split()
+    if len(t) < 2 or t[0].upper() not in ("SINAPI", "SICRO", "GOINFRA", "SEINFRA"):
+        return None, "use FONTE código (SINAPI, SICRO, GOINFRA ou SEINFRA), ex.: SINAPI 92824 desonerado"
+    fonte, regime, mes, base = t[0].upper(), "onerado", None, None
+    for x in t[2:]:
+        if _sa(x) in ("onerado", "desonerado"):
+            regime = _sa(x)
+        elif _mes_aaaa_mm(x):
+            mes = _mes_aaaa_mm(x)
+        elif fonte == "SEINFRA" and x.upper() in ("SINAPI", "GOINFRA"):
+            base = x.upper()
+        else:
+            return None, (f"não entendi “{x}”: depois do código, só o regime (onerado ou desonerado), o mês (MM/AAAA)"
+                          + (" e a base (SINAPI ou GOINFRA)" if fonte == "SEINFRA" else ""))
+    return (fonte, t[1], regime, mes, "SINAPI" if fonte == "SEINFRA" and not base else base), None
+
+
+def _mes_mais_novo_comp(fonte):
+    """Mês (AAAA-MM) mais novo com índice de composições da fonte; None se não há."""
+    import sei_composicoes as C
+    return max(C.meses(fonte), default=None)
+
+
+def _mes_txt(mes):
+    return f"{mes[5:]}/{mes[:4]}"
+
+
+def _orc_seguro(rotulo, funcao, *args):
+    """Roda a conta; erro vira mensagem simples e linha no log, nunca derruba o robô."""
+    try:
+        funcao(*args)
+    except Exception as e:
+        evento("erro", onde=rotulo, erro=repr(e)[:300])
+        enviar(f"❌ Não consegui concluir ({rotulo}). Confira os dados e tente de novo; se continuar, avise o "
+               "administrador.")
+
+
+def _enviar_planilha(gerar, resultado, nome, legenda):
+    with tempfile.TemporaryDirectory() as tmp:
+        enviar_arquivo(gerar(resultado, Path(tmp) / nome), legenda)
+
+
+def _recapear(d):
+    import sei_recape
+    import sei_tabelas as T
+    mes = d["mes"] or max(T.meses_no_indice("GOINFRA_INFRA"), default=None)
+    if not mes:
+        enviar("⚠️ O robô ainda não tem nenhuma tabela de preços da GOINFRA. Avise o administrador.")
+        return
+    try:
+        res = sei_recape.orcar(d["area_m2"], d["solucao"], mes, d["regime"], **d["premissas"])
+    except ValueError as e:
+        enviar(f"⚠️ Não consegui orçar: {esc(str(e))}.", html=True)
+        return
+    registrar("orçamento de recapeamento", f"{d['solucao']} {d['area_m2']} m²")
+    enviar(sei_recape.texto(res))
+    _enviar_planilha(sei_recape.planilha, res, "orcamento_recapeamento.xlsx", "🛣️ Planilha do recapeamento")
+
+
+def _buscar_projetos(termo):
+    import sei_projetos_preco as P
+    achados = P.buscar(termo)
+    if not achados:
+        enviar(f"Não achei preço de projeto com “{termo}”. Tente menos palavras ou outro termo "
+               "(se o índice ainda não foi montado, ele é montado na atualização da noite).")
+        return
+    linhas = [f"💲 <b>Preços de projetos</b> · “{esc(termo)}”"]
+    for fonte in P.FONTES:
+        itens = [i for i in achados if i["fonte"] == fonte]
+        if not itens:
+            continue
+        f = P.FONTES[fonte]
+        linhas.append(f"\n<b>{esc(f['rotulo'])}</b> (na pesquisa, escreva <code>{fonte}</code>)")
+        for i in itens[:8]:
+            marca = (f" · preço de {f['regional']}" if f["regional"] else "") + (" · rascunho" if f["rascunho"] else "")
+            linhas.append(f"• <code>{esc(i['codigo'])}</code> {esc(i['descricao'][:70])} · {esc(i['unidade'])} · "
+                          f"{_brl(i['preco'])} · {esc(str(i['data_base']))}{marca}")
+        if len(itens) > 8:
+            linhas.append(f"… e mais {len(itens) - 8} nesta fonte; use mais palavras para afinar.")
+    enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": [[b("📋 Montar a pesquisa", "op:prp")]]})
+
+
+def _montar_pesquisa(itens):
+    import sei_projetos_preco as P
+    res = P.pesquisa(itens)
+    registrar("pesquisa de preços de projetos", f"{len(itens)} serviço(s)")
+    enviar(P.texto(res))
+    _enviar_planilha(P.planilha, res, "pesquisa_precos_projetos.xlsx", "💲 Planilha da pesquisa de preços")
+
+
+def _abrir_composicao(pedido):
+    import sei_composicoes as C
+    fonte, codigo, regime, mes, base = pedido
+    mes = mes or _mes_mais_novo_comp(fonte)
+    if not mes:
+        enviar(f"Ainda não há composições montadas para {fonte}. O índice é montado na atualização da noite.")
+        return
+    comp = C.abrir(fonte, mes, codigo, regime, base) if base else C.abrir(fonte, mes, codigo, regime)
+    if comp is None:
+        enviar(f"Não achei a composição {codigo} do {fonte} em {_mes_txt(mes)}. Confira o código.")
+        return
+    cabeca = f"🧩 {fonte} {codigo} · {_mes_txt(mes)} · {regime}" + (f" · base {base}" if base else "") + "\n"
+    if comp.get("itens") == [] and "total" in comp and comp["total"] is None:   # sem índice ou fonte: só o aviso
+        enviar(cabeca + "\n".join(f"⚠️ {a}" for a in comp.get("alertas") or ["composição sem itens"]))
+        return
+    enviar(cabeca + C.texto(comp))
+
+
+def responder_orcamento_novo(acao, texto):
+    """Resposta digitada às três entradas novas. Erro no que foi digitado: diz qual e espera de novo."""
+    erros, tarefa = [], None
+    if acao == "orc_recape":
+        d, erros = ler_form_recape(texto)
+        tarefa = (_orc_seguro, "orçamento de recapeamento", _recapear, d)
+    elif acao == "orc_preco_busca":
+        tarefa = (_orc_seguro, "busca de preços de projetos", _buscar_projetos, texto.strip())
+    elif acao == "orc_preco_pesq":
+        import sei_projetos_preco as P
+        indice = P.carregar()
+        indexados = {(i["fonte"], i["codigo"]): i for i in (indice or {}).get("itens", [])}
+        itens = []
+        if indice is None:
+            erros.append("o índice de preços de projetos ainda não foi montado (a atualização da noite monta)")
+        for linha in (x for x in texto.splitlines() if x.strip()):
+            it, erro = ler_linha_pesquisa(linha)
+            precos = {}
+            for fonte, cod in (it or {}).get("refs", []):
+                achado = indexados.get((fonte, cod))
+                if achado is None:
+                    if indice is not None:
+                        erros.append(f"“{it['servico']}”: não achei o código {cod} em {P.FONTES[fonte]['rotulo']}")
+                else:
+                    precos[fonte] = (cod, achado["preco"])
+            if erro:
+                erros.append(erro)
+            elif it and indice is not None:
+                itens.append({"servico": it["servico"], "unidade": it["unidade"], "quantidade": it["quantidade"],
+                              "precos": precos})
+        if not itens and not erros:
+            erros.append("não encontrei nenhuma linha; use serviço | unidade | quantidade | FONTE código")
+        tarefa = (_orc_seguro, "pesquisa de preços de projetos", _montar_pesquisa, itens)
+    elif acao == "orc_comp":
+        pedido, erro = ler_pedido_composicao(texto)
+        erros = [erro] if erro else []
+        tarefa = (_orc_seguro, "abertura de composição", _abrir_composicao, pedido)
+    if erros:
+        ESPERAS[chat_atual()] = {"acao": acao, "extra": "", "ate": time.time() + 900, "unidade": sei_unidades.ativa()}
+        enviar("⚠️ Não entendi:\n" + "\n".join(f"• {esc(e)}" for e in erros) + "\nCorrija e mande de novo. O que você "
+               f"mandou, para copiar:\n<code>{esc(texto)}</code>", html=True)
+    else:
+        em_thread(*tarefa)
+    return True
+
+
+def pedir_orcamento_novo(sub):
+    """Botões op:rec, op:prc, op:prp e op:cmp: guarda a espera e mostra o que mandar."""
+    acao, aviso = {
+        "rec": ("orc_recape", None),
+        "prc": ("orc_preco_busca", "💲 <b>Preços de projetos</b>\nDigite o que procura (ex.: "
+                                   "<code>projeto geométrico</code> ou <code>sondagem</code>). Mostro o preço de cada "
+                                   "fonte, com código, unidade e data-base."),
+        "prp": ("orc_preco_pesq", "📋 <b>Pesquisa de preços</b>\nUma linha por serviço, no formato\n"
+                                  "<code>serviço | unidade | quantidade | FONTE código | FONTE código</code>\n"
+                                  "Ex.: <code>Projeto geométrico | km | 3 | SUDECAP_CONSULTORIA 62.03.01 | "
+                                  "GOINFRA_PROJETOS 45831</code>\nÉ o preço sem BDI que entra; o critério segue a IN 001/2022-SEMAD."),
+        "cmp": ("orc_comp", "🧩 <b>Abrir composição</b>\nDigite <code>FONTE código [regime] [MM/AAAA]</code>, ex.: "
+                            "<code>SINAPI 92824 desonerado</code>, <code>SICRO 4011463</code>, "
+                            "<code>GOINFRA 41811</code>, <code>SEINFRA 20-005 onerado GOINFRA</code> (a base da "
+                            "SEINFRA é SINAPI ou "
+                            "GOINFRA; sem base, SINAPI). Sem mês, uso o mais novo; sem regime, onerado."),
+    }[sub]
+    ESPERAS[chat_atual()] = {"acao": acao, "extra": "", "ate": time.time() + 900, "unidade": sei_unidades.ativa()}
+    dica = {"rec": "área: 1500", "prc": "projeto geométrico", "prp": "serviço | unidade | quantidade | FONTE código",
+            "cmp": "SINAPI 92824 desonerado"}[sub]
+    enviar(aviso or form_recape(), html=True, botoes=teclado(dica))
+
+
 def tratar_botao_orcar(acao, resto, msg_id):
     if sei_unidades.ativa() != "GERCON":
         enviar("🔒 O orçamento a partir de projeto só existe na caixa da GERCON. Para usá-lo, troque de caixa em "
-               "📍 Trocar caixa.")
+               "📍 Caixas.")
         return
     partes = resto.split(":")
     sub, digitos = partes[0], (partes[1] if len(partes) > 1 else "")
@@ -12805,6 +13173,8 @@ def tratar_botao_orcar(acao, resto, msg_id):
         em_thread(orcar_projeto, digitos)
     elif acao == "op" and sub == "x":
         editar(msg_id, "✖️ Orçamento cancelado.")
+    elif acao == "op" and sub in ("rec", "prc", "prp", "cmp"):
+        pedir_orcamento_novo(sub)
     elif acao == "op" and sub == "inf":
         ESPERAS[chat_atual()] = {"acao": "orc_info", "extra": digitos, "ate": time.time() + 900}
         enviar(FORM_INFO_OBRA, html=True, botoes=teclado("prazo: 8"))
@@ -14113,8 +14483,8 @@ def dom_palavras(acao="lista", valor="", msg_id=None):
     admin = str(chat) == str(CHAT_ID)
     pal = dom_palavras_de(chat)
     aviso = ""
-    if acao == "add" and valor.strip():
-        v = valor.strip()[:80]
+    if acao == "add" and dm.sem_aspas(valor):
+        v = dm.sem_aspas(valor)[:80]            # termo composto já vale como expressão: aspas digitadas saem
         if dm.normalizar(v) in [dm.normalizar(x) for x in pal]:
             aviso = f"“{esc(v)}” já estava na lista."
         elif len(pal) >= DOM_PALAVRAS_MAX:
@@ -14417,25 +14787,26 @@ def linha_dom_status():
         return [f"• indisponível ({esc(str(e)[:80])})"]
 
 
-TECLADO_VERSAO = "2026-11-09.linguagem"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
-LINHA_ADMIN_INICIO = [{"text": "🆕 Novo processo", "callback_data": "np:inicio"},
-                      {"text": "🔒 Administração", "callback_data": "aj:admin"}]
+TECLADO_VERSAO = "2026-11-11.3x3"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
+                      {"text": "🔒 Admin", "callback_data": "aj:admin"}]
+BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
 
 
-def botoes_inicio(nivel):
-    """Botões do 🏠 Início que esse nível pode usar (os mesmos do teclado fixo desde 2026-11-05.12)."""
+def botoes_inicio(nivel, caixas=False):
+    """Botões do 🏠 Início que esse nível pode usar, na ordem do teclado fixo (📍 Caixas só se caixas=True)."""
     linhas = [[x for x in l if permitido(nivel or "", botao=x["callback_data"])] for l in MENUS["inicio"][1]]
-    if nivel == "admin":
-        linhas.insert(-1, list(LINHA_ADMIN_INICIO))
+    extra = ([BOTAO_CAIXAS] if caixas else []) + (LINHA_ADMIN_INICIO if nivel == "admin" else [])
+    if extra:
+        linhas.insert(-1, list(extra))
     return [l for l in linhas if l]
 
 
 def teclado_fixo(chat=None, dica=""):
-    """Teclado fixo do Telegram: os botões do 🏠 Início; tocar num deles faz o mesmo que o botão do menu."""
+    """Teclado fixo do Telegram: os botões do 🏠 Início em linhas de 3; tocar num deles faz o mesmo que o menu."""
     chat = chat or chat_atual() or CHAT_ID
-    linhas = [[{"text": x["text"]} for x in l] for l in botoes_inicio(nivel_de(chat))]
-    if multiunidade(chat):
-        linhas.append([{"text": "📍 Trocar caixa"}])
+    rotulos = [{"text": x["text"]} for l in botoes_inicio(nivel_de(chat), multiunidade(chat)) for x in l]
+    linhas = [rotulos[i:i + 3] for i in range(0, len(rotulos), 3)]
     return {"keyboard": linhas,
             "resize_keyboard": True, "is_persistent": True,
             "input_field_placeholder": (dica or "Pergunte ao Já SEI! ou mande um número")[:64]}
@@ -14444,15 +14815,15 @@ def teclado_fixo(chat=None, dica=""):
 def botao_do_rotulo(texto):
     """callback_data do botão do Início com esse rótulo (teclado fixo), ou None."""
     t = texto.strip().lower()
-    if t == "📍 trocar caixa":
-        return "sx:?"
-    return next((x["callback_data"] for l in botoes_inicio("admin") for x in l if x["text"].lower() == t), None)
+    return next((x["callback_data"] for l in botoes_inicio("admin", True) for x in l if x["text"].lower() == t), None)
 ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 novidades": "/novidades", "🔎 buscar": "ask:buscar",
                  "🔎 buscar processo": "ask:buscar", "💬 pergunte ao já sei!": "ask:pergunta",
                  "📄 processo": "ask:processo", "📈 status": "/status", "🏠 início": "/ajuda", "📰 diário oficial": "/dom",
                  "❓ menu": "/ajuda", "📖 ajuda": "aj:ajuda", "📈 status": "/status",
                  "📊 desempenho e planilha": "aj:desempenho", "⚙️ varrer e analisar": "aj:acoes",
-                 "🛡️ administração": "aj:admin", "🔁 trocar caixa": "sx:?"}
+                 "🛡️ administração": "aj:admin", "🔁 trocar caixa": "sx:?",
+                 "🔄 atualizar e analisar": "aj:acoes", "🆕 novo processo": "np:inicio", "🔒 administração": "aj:admin",
+                 "📍 trocar caixa": "sx:?"}
 # ↑ rótulos antigos do teclado fixo (celulares que ainda não receberam o novo): "/comando", "ask:pergunta" ou
 # callback_data. Nunca apague uma entrada; ao mudar um rótulo do 🏠 Início, acrescente o antigo aqui (docs/LINGUAGEM.md).
 
@@ -14491,15 +14862,12 @@ def b(texto, dado):
 
 MENUS = {
     "inicio": ("{SAUDACAO}\n"
-               "O <b>Já SEI!</b> é o assistente da caixa do SEI da SEINFRA. Leio os processos e documentos da sua "
-               "unidade, sugiro respostas com base nas normas e aviso o que mudou. Você revisa e decide.\n\n"
-               "<b>Você também pode digitar:</b>\n"
-               "📄 o <b>número do processo</b>, para abrir o cartão (o número SEI de um documento abre o documento)\n"
-               "🔎 <b>buscar</b> e as palavras, para procurar em todos os processos (ex.: <i>buscar Corredor T-7</i>)\n"
-               "💬 qualquer outra mensagem, como pergunta ao Já SEI! (normas, competências, processos)",
-               [[b("📥 Caixa", "aj:caixa"), b("📰 Diário Oficial", "dm:tela")],
-                [b("📊 Desempenho", "aj:desempenho")],     # 2026-11-05.6: saiu da 📥 Caixa
-                [b("🔄 Atualizar e analisar", "aj:acoes"), b("⏳ Situação", "go:status")],
+               "Sou o <b>Já SEI!</b>, o assistente da caixa do SEI da sua unidade. Os botões ficam no teclado, "
+               "logo abaixo.\n\n"
+               "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou qualquer "
+               "pergunta.",
+               [[b("📥 Caixa", "aj:caixa"), b("🔄 Atualizar", "aj:acoes"), b("⏳ Situação", "go:status")],
+                [b("📰 Diário", "dm:tela"), b("📊 Desempenho", "aj:desempenho")],
                 [b("ℹ️ Ajuda", "aj:ajuda")]]),
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
@@ -14589,7 +14957,7 @@ MENUS = {
               "nome), MP, Justiça e órgãos de controle, prioridade alta, sem análise, sem atribuição, novos e "
               "parados há mais de 30 dias. Toque de novo no filtro para desligar.\n\n"
               "📍 <b>Várias caixas</b> · quem trabalha em mais de uma unidade escolhe a caixa ao abrir o Início. "
-              "O 📍 no topo mostra em qual você está, e o botão Trocar caixa muda. Os avisos chegam com o nome da "
+              "O 📍 no topo mostra em qual você está, e o botão 📍 Caixas, no teclado, muda. Os avisos chegam com o nome da "
               "unidade na frente.\n\n"
               "🔎 <b>Buscar</b> · procura em todos os processos, inclusive no texto dos documentos. "
               "Use \"aspas\" para expressão exata.\n\n"
@@ -14674,7 +15042,8 @@ PERGUNTAS = {
     "dom_data": "📅 De que dia é a edição? (ex.: 14/10, 14/10/2026, ontem)",
     "dom_resumo": "📰 <b>Resumo sob medida</b>\nO que você quer saber desta edição? O Claude lê o Diário inteiro com esse "
                   "foco. (ex.: \"licitações e contratos de obras\", \"nomeações na SEINFRA\", \"tudo sobre o IMAS\")",
-    "dom_palavra": "📌 Qual é a nova <b>palavra-chave</b> do Diário? (ex.: GEREST, o seu nome, Corredor T-7)",
+    "dom_palavra": ("📌 Qual é a nova <b>palavra-chave</b> do Diário? (ex.: GEREST, o seu nome, Corredor T-7)\n"
+                    "Nome com mais de uma palavra é procurado inteiro, na ordem em que você escrever: não precisa de aspas."),
     "senha_assinatura": "🔑 Digite a sua <b>senha do SEI</b> para assinar.\nApago a mensagem <b>assim que ler</b>. "
                         "A senha não fica guardada e só é usada nesta assinatura.",
 }
@@ -14751,6 +15120,8 @@ def mostrar_menu(nome="inicio", msg_id=None):
     # cópias: os selos (✔️, 🆕 n) não podem grudar nos botões guardados em MENUS
     linhas = [[dict(x) for x in linha if permitido(nivel, botao=x["callback_data"])] for linha in linhas]
     linhas = [linha for linha in linhas if linha]
+    if nome == "inicio":                         # os botões do Início ficam só no teclado fixo
+        linhas = []
     if nivel == "admin" and nome == "admin":
         atual = modo_chrome()
         for linha in linhas:
@@ -14764,8 +15135,10 @@ def mostrar_menu(nome="inicio", msg_id=None):
                 for x in linha:
                     if x["callback_data"] in ("aj:acompanhar", "aj:caixa"):
                         x["text"] += f" ({nov})"
+            if nome == "inicio":                 # sem botões no Início, o aviso vai no texto
+                texto += (f"\n\n📌 {plural(nov, 'processo acompanhado', 'processos acompanhados')} com novidade: toque em 📥 Caixa e depois "
+                          "em 📌 Acompanhamento.")
     if nivel == "admin" and nome == "inicio":
-        linhas.insert(-1, [dict(x) for x in LINHA_ADMIN_INICIO])
         texto += linhas_afastamentos_inicio()
     if nivel in ("admin", "gerente", "diretor") and nome == "inicio":
         texto += linhas_pessoal_inicio(chat_atual(), nivel)
@@ -14774,12 +15147,10 @@ def mostrar_menu(nome="inicio", msg_id=None):
         linhas.insert(0, [b("📌 Processos acompanhados" + (f" ({nov})" if nov else ""), "ac:painel")])
     if multiunidade(chat):                       # quem tem várias caixas vê sempre em qual está
         texto = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto
-        if nome == "inicio":
-            linhas.append([b("📍 Trocar caixa", "sx:?")])
     if msg_id:
         editar(msg_id, texto, botoes={"inline_keyboard": linhas})
-    else:
-        enviar(texto, html=True, botoes={"inline_keyboard": linhas})
+    else:                                        # Início novo leva o teclado fixo (quem ainda não o tem recebe)
+        enviar(texto, html=True, botoes=teclado_fixo(chat) if nome == "inicio" else {"inline_keyboard": linhas})
 
 
 def perguntar(acao, extra=""):
@@ -14816,6 +15187,8 @@ def _responder_pergunta(texto):
     if acao == "prazo":
         gravar_prazo(extra, texto)
         return True
+    if acao in ESPERAS_ORC_NOVO:
+        return responder_orcamento_novo(acao, texto)
     if acao == "orc_info":
         gravar_info_obra(extra, texto)
         return True
@@ -15050,13 +15423,10 @@ def conversa(texto, nome=""):
         else:
             ola = f"Aqui está o menu{primeiro}."
         rapido = resumo_rapido()
-        texto_menu, linhas = MENUS["inicio"]
-        nivel = nivel_de(chat_atual())
-        linhas = [[x for x in linha if permitido(nivel, botao=x["callback_data"])] for linha in linhas]
-        linhas = [linha for linha in linhas if linha]
+        texto_menu = MENUS["inicio"][0]
         corpo = texto_menu.split("\n\n", 1)[1] if "\n\n" in texto_menu else texto_menu
         enviar(f"{ola}\n\n" + (rapido + "\n\n" if rapido else "") + corpo,
-               html=True, botoes={"inline_keyboard": linhas})
+               html=True, botoes=teclado_fixo(chat_atual()))
         return True
     if AGRADECIMENTO.match(frase):
         enviar(f"De nada{primeiro}. Estou à disposição.", html=True,

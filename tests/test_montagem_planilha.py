@@ -103,8 +103,7 @@ class TestPreencher(unittest.TestCase):
         self.assertEqual(ws["I7"].value, "POLIETILENO")
         self.assertEqual((ws["L7"].value, ws["M7"].value), (1.0, 1.25))
         self.assertEqual(ws["J7"].value, "=+G7*1.2")
-        self.assertEqual(ws["O7"].value, 2.8)                        # largura do modelo: premissa
-        self.assertTrue(any("premissa do modelo" in a for a in r["alertas"]))
+        self.assertEqual(ws["O7"].value, "=ROUND(1.5*J7,2)")         # largura das Diretrizes (1,5 × Dext)
 
     def test_mais_trechos_que_o_modelo(self):
         r, wb = self.rodar(TRES + [("4", "5", 10.0), ("5", "6", 20.0)])
@@ -166,8 +165,8 @@ class TestPreencher(unittest.TestCase):
     def test_linhas_novas_copiam_a_primeira_linha_do_bloco(self):
         r, wb = self.rodar(TRES + [("4", "5", 10.0), ("5", "6", 20.0)], ultima_especial=True)
         ws = wb["L. GAP "]
-        self.assertEqual([ws[f"O{k}"].value for k in (10, 11)], [2.8, 2.8])
-        self.assertEqual(ws["P11"].value, "=ROUND(N11*O11*F11,2)")
+        self.assertEqual([ws[f"O{k}"].value for k in (10, 11)], ["=ROUND(1.5*J10,2)", "=ROUND(1.5*J11,2)"])
+        self.assertEqual(ws["P11"].value, "=ROUND(((L11+M11)/2*O11+(L11^2+M11^2)/6)*F11,2)")   # talude 3:1
 
     def test_ramais_sem_levantamento_ficam_como_premissa(self):
         # 2026-11-09: o robô não zera sozinho; sem ramais no levantamento, o do modelo fica declarado e vai a DECISÕES

@@ -91,6 +91,45 @@ class ModeloTests(unittest.TestCase):
             with patch.object(sei_bot, "correcoes_pendentes", return_value={"1"}):
                 self.assertIn("1", sei_bot.candidatos_minuciosa())
 
+    def test_fila_automatica_classes_da_gercon(self):
+        casos = {"a": "Orçamento: elaboração a partir de projeto", "b": "Orçamento: análise/aprovação",
+                 "c": "Orçamento: atualização de data-base / revisão",
+                 "d": "TR / ETP / ECO / Projeto Básico / instrução de licitação", "e": "Acompanhamento de contrato",
+                 "f": "Análise/aprovação de projeto", "g": "Ciência / arquivamento"}
+        pastas = []
+        for k, cls in casos.items():
+            d = self.p / k
+            d.mkdir()
+            (d / "analise.json").write_text(json.dumps({"classificacao": cls, "profundidade": "completa"}), encoding="utf-8")
+            (d / "dados.json").write_text(json.dumps({"numero": str(ord(k) - 96), "dias_na_unidade": "1"}), encoding="utf-8")
+            pastas.append(d)
+        r = MagicMock()
+        r.pastas_da_caixa.return_value = pastas
+        r.profundidade_de.side_effect = lambda a: a.get("profundidade")
+        with patch.object(sei_bot, "modulo_resumo", return_value=r), \
+                patch.object(sei_bot, "correcoes_pendentes", return_value=set()), \
+                patch.object(sei_bot, "ler_profundas", return_value={}), \
+                patch.object(sei_bot, "ler_interrompidas", return_value=set()), \
+                patch.object(sei_bot, "pastas_recentes", return_value={}), \
+                patch.object(sei_bot, "projeto_novo", return_value=[]), \
+                patch.object(sei_bot, "dias_sem_andamento", return_value=1):
+            self.assertEqual(sorted(sei_bot.candidatos_minuciosa()), ["1", "2", "3", "4", "6"])
+        for cls in list(casos.values())[:4]:
+            self.assertIn(cls, sei_bot.CLASSES_OPUS)
+
+    def test_roteiro_da_gercon_pela_classificacao(self):
+        rot = self.p / ".claude" / "roteiros"
+        rot.mkdir(parents=True)
+        (rot / "orcamento_gercon.md").write_text("roteiro", encoding="utf-8")
+        d = self.p / "orc"
+        d.mkdir()
+        (d / "analise.json").write_text(json.dumps({"classificacao": "Orçamento: análise/aprovação"}), encoding="utf-8")
+        txt = sei_bot.aviso_roteiro(d, "analisar-minucioso.md")
+        self.assertIn(".claude/roteiros/orcamento_gercon.md", txt)
+        self.assertNotIn("orcamento_gercon_profunda", txt)          # não existe: não manda ler
+        self.assertIn("(primeiro passo: o que está sendo pedido)", txt)
+        self.assertNotIn("documentos de protocolo", txt)
+
 
 if __name__ == "__main__":
     unittest.main()

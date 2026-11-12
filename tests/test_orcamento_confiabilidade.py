@@ -75,7 +75,8 @@ class SicroDesoneradoTests(unittest.TestCase):
         comp = {"4805751": [62.32, "Escavação manual", "m³"]}
         idx = indice({"composicao": comp, "material": {"M0047": [85.88, "", ""]}},
                      {"composicao": comp, "material": {"M0047": [85.88, "", ""]}})
-        with tempfile.TemporaryDirectory() as tmp:
+        # sem composições abertas do mês (pasta vazia): não há como calcular o desonerado, fica "sem referência"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(T, "ANALITICO", Path(tmp) / "analitico"):
             arq = planilha(tmp, "orc_Desonerado.xlsx", [
                 ("4.1.1", "SICRO REF.", "4805751", "ESCAVAÇÃO", 100, 59.27, False, "projeto"),
                 ("4.1.2", "SICRO INS.", "M0047", "CONE", 10, 85.88, False, "projeto")])

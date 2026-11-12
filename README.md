@@ -46,6 +46,14 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 | `sei_orcamento.py` | Confere planilha orçamentária no padrão da GERCON (contas, erros, origem dos preços, data-base). |
 | `sei_tabelas.py` | Baixa e indexa as tabelas oficiais de preços (SINAPI, SICRO, GOINFRA, ANP). |
 | `sei_montagem.py` | Monta o orçamento na planilha-modelo da GERCON a partir do levantamento e aplica as decisões do orçamentista (aba DECISÕES). |
+| `sei_tabelas_unidade.py` | Pasta de tabelas da unidade como biblioteca do robô: acha o arquivo e indexa edições de datas-base antigas. |
+| `sei_bdi.py` | BDI adotado pela unidade e conferência com o BDI de uma planilha orçamentária. |
+| `sei_composicoes.py` | Abre a composição de SINAPI, SICRO, GOINFRA e SEINFRA (esta com base SINAPI ou GOINFRA) com os preços do mês e do regime. |
+| `sei_goinfra_comp.py` | Composições abertas da GOINFRA (obras civis e infraestrutura). |
+| `sei_seinfra.py` | Tabela própria da SEINFRA para obras civis (preços e composições com coeficientes). |
+| `sei_ligante.py` | Preço dos ligantes asfálticos (ANP) e frete (Portaria DNIT 1.977/2017). |
+| `sei_recape.py` | Orçamento de recapeamento por m² (reconstrução, fresagem e recape, micro, lama), em Python. |
+| `sei_projetos_preco.py` | Preços de projetos (GOINFRA, SUDECAP, DER-MG, tabelas da unidade) e pesquisa pela IN 001/2022-SEMAD. |
 | `sei_plano.py` | Lê o uso do plano do Claude na página de uso, pelo Chrome do robô (aba própria, fechada no fim). |
 | `sei_tokens.py` | Soma os tokens das transcrições do Claude Code neste aparelho, por origem e modelo. |
 | `sei_preparar.py` | "Preparar no SEI": cria rascunho, escolhe a unidade de destino e para antes de enviar. |
@@ -58,6 +66,18 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 Fora dos módulos: `atualizar_claude_md.py` (acrescenta ao `CLAUDE.md` as regras novas, sem mexer no que já foi
 gravado), `abrir_chrome_sei.sh` (abre o Chrome da automação, porta 9222 e perfil próprio, oculto ou visível) e
 `sei-bot.service`.
+
+## Orçamento na caixa da GERCON: entradas sem IA
+
+No cartão do processo, em "Mais ações" (só na caixa da GERCON, mesma permissão do 📐 Orçar projeto), há três
+entradas que são contas em Python: respondem na hora, rodam numa thread e não gastam o plano do Claude.
+
+- **🛣️ Orçar recapeamento** (`op:rec`): formulário `campo: valor` (área, solução, data-base, regime e premissas);
+  responde com o custo por m², o total, as premissas e os avisos, e manda a planilha (`sei_recape`).
+- **💲 Preços de projetos** (`op:prc`, `op:prp`): busca por termo nas fontes de preço de projeto e, depois, monta a
+  pesquisa a partir de linhas `serviço | unidade | quantidade | FONTE código` (`sei_projetos_preco`).
+- **🧩 Abrir composição** (`op:cmp`): `FONTE código [regime] [MM/AAAA]` (na SEINFRA, também a base SINAPI ou GOINFRA); usa o índice de composições montado na
+  atualização da noite (`sei_composicoes`).
 
 ## Unidades
 

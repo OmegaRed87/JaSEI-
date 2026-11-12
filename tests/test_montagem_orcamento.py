@@ -40,6 +40,16 @@ def com_vinculo(arq, alvo):
     tmp.replace(arq)
 
 
+def pastas(biblioteca, unidade):
+    """Biblioteca do robô e pasta da unidade de teste (sei_tabelas_unidade.achar procura nas duas)."""
+    import contextlib
+    import sei_tabelas
+    pilha = contextlib.ExitStack()
+    pilha.enter_context(mock.patch.object(sei_tabelas, "BIBLIOTECA", biblioteca))
+    pilha.enter_context(mock.patch.object(sei_tabelas, "PASTA_UNIDADE", unidade))
+    return pilha
+
+
 class TestOrcamento(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -61,7 +71,7 @@ class TestOrcamento(unittest.TestCase):
         bib = self.p / "bib"
         (bib / "2-DNIT").mkdir(parents=True)
         (bib / "2-DNIT" / "GO 07-2026 Sintético.xlsx").write_bytes(b"x")
-        with mock.patch.object(M, "BIBLIOTECA", bib):
+        with pastas(bib, self.p / "unidade"):
             copia, alertas = M.copia_com_tabelas_locais(arq, self.p / "copia.xlsx")
         with zipfile.ZipFile(copia) as z:
             rels = z.read("xl/externalLinks/_rels/externalLink1.xml.rels").decode()
@@ -73,9 +83,34 @@ class TestOrcamento(unittest.TestCase):
     def test_copia_sem_tabela_local_avisa(self):
         arq = modelo(self.p)
         com_vinculo(arq, "../../GER_CCV/40_Tabelas Atuais/6-SINAPI/SINAPI_2026_08_ONE_SINTÉTICO.xlsx")
-        with mock.patch.object(M, "BIBLIOTECA", self.p / "vazia"):
+        with pastas(self.p / "vazia", self.p / "unidade"):
             _, alertas = M.copia_com_tabelas_locais(arq, self.p / "copia.xlsx")
         self.assertTrue(alertas and "SINAPI_2026_08_ONE_SINTÉTICO" in alertas[0])
+
+    def test_copia_acha_tabela_so_na_pasta_da_unidade(self):
+        arq = modelo(self.p)
+        com_vinculo(arq, "../../GER_CCV/40_Tabelas Atuais/2-DNIT/DNIT_OBRA/GO 05-2026 Sintético.xlsx")
+        uni = self.p / "unidade" / "2-DNIT" / "DNIT_OBRA"
+        uni.mkdir(parents=True)
+        (uni / "GO 05-2026 Sintético.xlsx").write_bytes(b"x")
+        with pastas(self.p / "bib", self.p / "unidade"):
+            copia, alertas = M.copia_com_tabelas_locais(arq, self.p / "copia.xlsx")
+        with zipfile.ZipFile(copia) as z:
+            rels = z.read("xl/externalLinks/_rels/externalLink1.xml.rels").decode()
+        self.assertIn(str(uni), rels.replace("%20", " "))
+        self.assertEqual(alertas, [])
+
+    def test_copia_nao_segue_vinculo_para_fora_da_pasta(self):
+        arq = modelo(self.p)
+        (self.p / "segredo.xlsx").write_bytes(b"x")
+        for alvo in ("../../GER_CCV/40_Tabelas Atuais/../segredo.xlsx", "../../GER_CCV/40_Tabelas Atuais/"):
+            com_vinculo(arq, alvo)
+            (self.p / "bib").mkdir(exist_ok=True)
+            with pastas(self.p / "bib", self.p):
+                copia, alertas = M.copia_com_tabelas_locais(arq, self.p / "copia.xlsx")
+            with zipfile.ZipFile(copia) as z:
+                self.assertIn("GER_CCV", z.read("xl/externalLinks/_rels/externalLink1.xml.rels").decode())
+            self.assertTrue(alertas and "Sem tabela local" in alertas[0], alertas)
 
     def montar(self, mexer=None):
         mods = {}

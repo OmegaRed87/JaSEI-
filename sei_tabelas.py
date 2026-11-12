@@ -494,6 +494,10 @@ RAIZ = Path.home() / "sei_coleta" / "tabelas"
 DL = RAIZ / "downloads"
 BIBLIOTECA = RAIZ / "40_Tabelas Atuais"
 INDICE = RAIZ / "indice"
+ANALITICO = RAIZ / "analitico"                       # composições abertas (coeficientes) e demais índices que não
+#                                                      são "<FONTE>_<AAAA-MM>.json": fora de indice/ (meses_no_indice)
+PASTA_UNIDADE = Path.home() / "40_Tabelas Atuais"    # cópia da pasta de trabalho da unidade (K:\GER_CCV): só leitura,
+#                                                      atualizada à mão pelo dono; pode faltar ou estar defasada
 UF_COL = {"insumo": 13, "composicao": 20}     # GO no SINAPI nacional: insumos col. N, composições col. U (0-based)
 ABAS_SINAPI = {"ISD": ("onerado", "insumo"), "ICD": ("desonerado", "insumo"),
                "CSD": ("onerado", "composicao"), "CCD": ("desonerado", "composicao")}
@@ -556,7 +560,8 @@ def indexar_sicro(pasta, mes):
         itens = {}
         for row in wb.worksheets[0].iter_rows(min_row=2, values_only=True):
             if len(row) > col and row[0] and isinstance(row[col], (int, float)):
-                itens[str(row[0]).strip()] = [round(float(row[col]), 4), str(row[1] or "")[:160], str(row[2] or "")]
+                un = "h" if tipo == "equipamento" else str(row[2] or "")    # equipamento: col. C é a aquisição
+                itens[str(row[0]).strip()] = [round(float(row[col]), 4), str(row[1] or "")[:160], un]
         for r in regimes:
             dados[r].setdefault(tipo, {}).update(itens)
     return _gravar_indice("SICRO", mes, dados)
@@ -659,30 +664,75 @@ def indexar_goinfra(man, timeout=3600):
     return feitos, erros
 
 
+def _sem_oficial(fonte, mes):
+    """Falta o índice do download oficial: não há índice, ou o que há veio da pasta da unidade ("_origem")."""
+    d = indice(fonte, mes)
+    return not d or "_origem" in d
+
+
 def processar_pendentes(timeout=3600):
-    """Madrugada: indexa o que ainda não tem índice (SINAPI, SICRO e a conversão lenta da GOINFRA)."""
+    """Madrugada: indexa o que ainda não tem índice oficial (SINAPI, SICRO e a conversão lenta da GOINFRA), depois
+    as composições abertas, a tabela SEINFRA e os preços de projetos (_indexar_extras)."""
     mpath = DL / "manifest.json"
     if not mpath.exists():
         return {"feitos": [], "erros": []}
     man = json.loads(mpath.read_text(encoding="utf-8"))
     feitos, erros = [], []
     s, c = man.get("sinapi") or {}, man.get("sicro") or {}
-    if (s.get("mes") and not indice("SINAPI", s["mes"])) or \
-            ((c.get("mes") or {}).get("obras") and not indice("SICRO", c["mes"]["obras"])):
+    if (s.get("mes") and _sem_oficial("SINAPI", s["mes"])) or \
+            ((c.get("mes") or {}).get("obras") and _sem_oficial("SICRO", c["mes"]["obras"])):
         feitos += _indexar_manifest(man)
     g = man.get("goinfra") or {}
     faltam = [k for k, f in (("infra", "GOINFRA_INFRA"), ("projetos", "GOINFRA_PROJETOS"),
                              ("obras_civis", "GOINFRA_CIVIS")) if (g.get("mes") or {}).get(k)
-              and not indice(f, g["mes"][k])]
+              and _sem_oficial(f, g["mes"][k])]
     if faltam:
         f2, e2 = indexar_goinfra(man, timeout)
         feitos += f2
         erros += e2
+    erros += _indexar_extras(man)
     return {"feitos": [str(f) for f in feitos], "erros": erros}
 
 
+def _indexar_extras(man):
+    """Composições abertas (SINAPI e SICRO) das edições do manifest, tabela SEINFRA vigente e preços de projetos
+    (refeitos quando há índice GOINFRA de projetos mais novo). Devolve os avisos; falha não derruba a noite.
+    Cada garantir pega a trava comum sozinho: não chamar com a trava na mão."""
+    import datetime
+    import sei_composicoes
+    import sei_projetos_preco
+    import sei_seinfra
+    avisos = []
+    for fonte, mes in (("SINAPI", (man.get("sinapi") or {}).get("mes")),
+                       ("SICRO", ((man.get("sicro") or {}).get("mes") or {}).get("obras"))):
+        if not mes or (ANALITICO / f"{fonte}_{mes}.json").exists():
+            continue
+        try:
+            idx, alertas = sei_composicoes.garantir(fonte, mes)
+            if idx is None:
+                avisos.append(f"composições do {fonte} de {mes}: " + "; ".join(alertas))
+        except Exception as e:
+            avisos.append(f"composições do {fonte} de {mes}: {e!r}"[:200])
+    try:
+        ind = sei_seinfra.garantir(datetime.date.today().strftime("%Y-%m"))
+        if ind and ind.get("_incompleto"):
+            avisos.append(f"tabela SEINFRA de {ind['_edicao']}: alguma planilha não pôde ser lida")
+    except Exception as e:
+        avisos.append(f"tabela SEINFRA: {e!r}"[:200])
+    proj = ANALITICO / "PROJETOS.json"
+    novos = (a.stat().st_mtime for a in INDICE.glob("GOINFRA_PROJETOS_*.json"))
+    if not proj.exists() or any(m > proj.stat().st_mtime for m in novos):
+        try:
+            sei_projetos_preco.indexar()
+        except Exception as e:
+            avisos.append(f"preços de projetos: {e!r}"[:200])
+    return avisos
+
+
 def indice_goinfra(mes):
-    """Os três índices da GOINFRA do mês juntos (infra primeiro, depois projetos e obras civis)."""
+    """Os três índices da GOINFRA do mês juntos (infra primeiro, depois projetos e obras civis). "_bdi" é o da
+    infra; o serviço de projetos ou da civil leva o BDI do próprio ramo em "_bdi_servico" ({código: {regime: BDI}};
+    {} = sem BDI embutido), para a conferência não descontar o BDI da infra de um preço de outro ramo."""
     junto = {}
     for f in ("GOINFRA_INFRA", "GOINFRA_PROJETOS", "GOINFRA_CIVIS"):
         d = indice(f, mes) or {}
@@ -690,10 +740,13 @@ def indice_goinfra(mes):
             if regime == "_bdi":
                 for r, v in tipos.items():
                     junto.setdefault("_bdi", {}).setdefault(r, v)
+            if regime.startswith("_"):
                 continue
             for tipo, itens in tipos.items():
                 alvo = junto.setdefault(regime, {}).setdefault(tipo, {})
                 for k, v in itens.items():
+                    if k not in alvo and tipo == "servico" and f != "GOINFRA_INFRA":
+                        junto.setdefault("_bdi_servico", {})[k] = d.get("_bdi") or {}
                     alvo.setdefault(k, v)
     return junto or None
 
@@ -706,7 +759,8 @@ def indice(fonte, mes):
 
 
 def meses_no_indice(fonte):
-    return sorted(a.stem.split("_", 1)[1] for a in INDICE.glob(f"{fonte}_*.json"))
+    """Meses ("AAAA-MM") com índice da fonte (ex.: "GOINFRA_INFRA"). "GOINFRA" junta os três ramos."""
+    return sorted({a.stem.rsplit("_", 1)[1] for a in INDICE.glob(f"{fonte}_*.json")})
 
 
 def _indexar_manifest(man):

@@ -70,14 +70,15 @@ class SeletorTests(unittest.TestCase):
         self.em(222, sei_bot.escolher_caixa, "GERCON", None)
         texto, k = self.enviados[-1]
         self.assertTrue(texto.startswith("📍 <b>💰 GERCON</b>"), texto[:40])
-        self.assertIn("sx:?", callbacks(k["botoes"]))
+        self.assertIn("📍 Caixas", [x["text"] for l in k["botoes"]["keyboard"] for x in l])   # só no teclado fixo
         self.assertEqual(sei_bot.unidade_ativa_de(222), "GERCON")
 
     def test_teclado_fixo_tem_trocar_caixa_so_para_multiunidade(self):
         rotulos = lambda chat: [x["text"] for l in sei_bot.teclado_fixo(chat)["keyboard"] for x in l]
-        self.assertIn("📍 Trocar caixa", rotulos(222))
-        self.assertNotIn("📍 Trocar caixa", rotulos(111))
-        self.assertEqual(sei_bot.botao_do_rotulo("📍 Trocar caixa"), "sx:?")
+        self.assertIn("📍 Caixas", rotulos(222))
+        self.assertNotIn("📍 Caixas", rotulos(111))
+        self.assertEqual(sei_bot.botao_do_rotulo("📍 Caixas"), "sx:?")
+        self.assertEqual(sei_bot.ROTULOS_FIXOS["📍 trocar caixa"], "sx:?")
         self.assertEqual(sei_bot.ROTULOS_FIXOS["🔁 trocar caixa"], "sx:?")   # teclado antigo
 
     def test_rotulo_antigo_do_teclado_vira_o_botao(self):
@@ -91,7 +92,7 @@ class SeletorTests(unittest.TestCase):
         self.em(111, sei_bot.mostrar_menu, "inicio")
         texto, k = self.enviados[-1]
         self.assertNotIn("📍", texto)
-        self.assertFalse([c for c in callbacks(k["botoes"]) if c.startswith("sx:")])
+        self.assertNotIn("📍 Caixas", [x["text"] for l in sei_bot.teclado_fixo(111)["keyboard"] for x in l])
 
     def test_cartao_de_outra_caixa_oferece_trabalhar_como(self):
         def cartao(numero):

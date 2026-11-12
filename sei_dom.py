@@ -474,6 +474,20 @@ def termos_da_busca(texto):
     return [normalizar(t) for t in exatas + palavras if t.strip()]
 
 
+def sem_aspas(termo):
+    """Palavra-chave como a pessoa quis dizer: sem espaços nem aspas em volta (as aspas valem na 🔎 pesquisa; na
+    palavra-chave o termo composto já é procurado como expressão)."""
+    return (termo or "").strip(" \t\n\"“”'‘’«»")
+
+
+def _achar(norm, termo, de=0):
+    """Próxima ocorrência do termo (já normalizado) em norm a partir de `de`: (posição, tamanho) ou (-1, 0).
+    Espaço no termo casa com qualquer espaço ou quebra de linha: o Diário quebra a linha no meio das expressões."""
+    partes = termo.split()
+    m = re.compile(r"\s+".join(map(re.escape, partes))).search(norm, de) if partes else None
+    return (m.start(), m.end() - m.start()) if m else (-1, 0)
+
+
 def _trecho(pag, norm, pos, n):
     ini, fim = max(0, pos - 160), pos + n + 160
     t = re.sub(r"\s+", " ", pag[ini:fim]).strip()
@@ -501,17 +515,17 @@ def pesquisar(texto, dias=None, edicoes=None, limite=BUSCA_MAX):
     for ed in edicoes:
         for i, pag in enumerate(ed["paginas"], 1):
             norm = normalizar(pag)
-            if not all(t in norm for t in termos):
+            if not all(_achar(norm, t)[0] != -1 for t in termos):
                 continue
-            pos = norm.find(termos[0])
+            pos, n = _achar(norm, termos[0])
             while pos != -1:
                 total += 1
                 if len(achados) < limite:
                     ato = ato_da_pagina(ed, i, pos)
                     achados.append({"dia": ed["dia"], "edicao": rotulo_edicao(ed), "pag": i,
                                     "ato": ato["titulo"] if ato else "", "secao": ato["secao"] if ato else "",
-                                    "trecho": _trecho(pag, norm, pos, len(termos[0]))})
-                pos = norm.find(termos[0], pos + len(termos[0]) + 300)
+                                    "trecho": _trecho(pag, norm, pos, n)})
+                pos, n = _achar(norm, termos[0], pos + n + 300)
     return achados, total
 
 
@@ -519,7 +533,7 @@ def palavras_nas_edicoes(eds, palavras, por_palavra=3):
     """[(palavra, edição, pág, ato, trecho)] das palavras-chave (até 3 por palavra)."""
     saida = []
     for p in palavras:
-        achados, _ = pesquisar(f'"{p}"', edicoes=eds, limite=por_palavra)
+        achados, _ = pesquisar(f'"{sem_aspas(p)}"', edicoes=eds, limite=por_palavra)
         saida += [(p, a["edicao"], a["pag"], a["ato"], a["trecho"]) for a in achados]
     return saida
 
@@ -527,24 +541,24 @@ def palavras_nas_edicoes(eds, palavras, por_palavra=3):
 def atos_das_palavras(eds, palavras):
     """{ID do ato (o mesmo da leitura): {"palavras": [...], "trecho"}} dos atos em que aparece cada palavra-chave,
     na ordem do Diário (edição sem marcadores de ato: a página)."""
-    termos = [(p, normalizar(p)) for p in palavras if normalizar(p)]
+    termos = [(p, normalizar(sem_aspas(p))) for p in palavras if normalizar(sem_aspas(p))]
     saida = {}
     for ed in eds:
         larg = 3 if len(ed.get("atos", [])) > 99 else 2
         for i, pag in enumerate(ed["paginas"], 1):
             norm = normalizar(pag)
             for p, t in termos:
-                pos = norm.find(t)
+                pos, n = _achar(norm, t)
                 while pos != -1:
                     ato = ato_da_pagina(ed, i, pos) if ed.get("atos") else None
                     if ed.get("atos") and not ato:       # antes do primeiro ato (sumário): o próprio ato também cita
-                        pos = norm.find(t, pos + len(t))
+                        pos, n = _achar(norm, t, pos + n)
                         continue
                     uid = f"{ed['letra']}{ed['atos'].index(ato) + 1:0{larg}d}" if ato else f"{ed['letra']}p{i}"
-                    item = saida.setdefault(uid, {"palavras": [], "trecho": _trecho(pag, norm, pos, len(t))})
+                    item = saida.setdefault(uid, {"palavras": [], "trecho": _trecho(pag, norm, pos, n)})
                     if p not in item["palavras"]:
                         item["palavras"].append(p)
-                    pos = norm.find(t, pos + len(t))
+                    pos, n = _achar(norm, t, pos + n)
     ordem = list(unidades(eds))
     return dict(sorted(saida.items(), key=lambda kv: ordem.index(kv[0]) if kv[0] in ordem else len(ordem)))
 

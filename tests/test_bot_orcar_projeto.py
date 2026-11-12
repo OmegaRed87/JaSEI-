@@ -385,3 +385,78 @@ class TestDecisoesOrcamentista(Base):
             self.assertIn(f"od:lst:{DIG}:1", self.botoes())
             sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
             self.assertNotIn(f"od:gen:{DIG}", self.botoes())
+
+
+class TestEscopo(Base):
+    """Task 12: o 📐 Orçar projeto usa demanda.escopo da análise do processo; o formulário vale mais."""
+    def orcar(self, analise=None, info=None):
+        res = self.obra()
+        pasta = self.p / "proc"
+        pasta.mkdir(exist_ok=True)
+        if analise is not None:
+            (pasta / "analise.json").write_text(json.dumps(analise), encoding="utf-8")
+        with patch.object(sei_bot, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
+                patch.object(sei_bot, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
+                patch.object(sei_bot, "numero_do_processo", return_value=NUM), \
+                patch.object(sei_bot, "pasta_do_processo", return_value=pasta), \
+                patch.object(M, "estado_obra", return_value={"info": info} if info else {}), \
+                patch.object(M, "montar_orcamento", return_value=res) as montar, \
+                patch.object(sei_bot, "sugestoes_do_claude", return_value={}):
+            sei_bot.orcar_projeto(DIG)
+        return montar.call_args.kwargs, self.msgs[-1][0]
+
+    def test_escopo_da_analise(self):
+        dem = {"peca": "orçamento de remanescente", "escopo": "remanescente", "o_que_entra": "o não executado",
+               "fonte": "ETP 123 (\"remanescente de obra iniciada\")"}
+        kw, t = self.orcar({"demanda": dem})
+        self.assertEqual((kw["escopo"], kw["o_que_entra"]), ("remanescente", "o não executado"))
+        self.assertTrue(t.startswith("🎯 Escopo: remanescente"), t)
+        self.assertIn("ETP 123", t.split("\n")[0])
+
+    def test_formulario_vale_mais(self):
+        kw, t = self.orcar({"demanda": {"escopo": "remanescente", "fonte": "x"}}, info={"escopo": "tudo"})
+        self.assertEqual(kw["escopo"], "tudo")
+        self.assertIn("informado no formulário", t.split("\n")[0])
+
+    def test_sem_escopo_e_premissa(self):
+        kw, t = self.orcar()
+        self.assertIsNone(kw["escopo"])
+        self.assertIn("O processo não diz se é obra nova ou remanescente: considerei obra nova, orçando tudo o "
+                      "que o projeto traz", t.split("\n")[0])
+
+    def test_formulario_le_escopo(self):
+        self.assertEqual(M.ler_info("escopo: Remanescente")[0], {"escopo": "remanescente"})
+        self.assertEqual(M.ler_info("escopo: tudo")[0], {"escopo": "tudo"})
+        self.assertTrue(M.ler_info("escopo: metade")[1])
+
+
+class TestEscopoRobusto(Base):
+    """Rodada 1 da task 12: demanda malformada não derruba o 📐; assinatura muda com o escopo; 'não se aplica'."""
+    def escopo(self, conteudo):
+        pasta = self.p / "proc"
+        pasta.mkdir(exist_ok=True)
+        (pasta / "analise.json").write_text(conteudo, encoding="utf-8")
+        with patch.object(sei_bot, "pasta_do_processo", return_value=pasta), \
+                patch.object(sei_bot, "numero_do_processo", return_value=NUM):
+            return sei_bot.escopo_do_orcamento(DIG, {})
+
+    def test_demanda_malformada_vira_premissa(self):
+        for c in (json.dumps({"demanda": "remanescente"}), json.dumps({"demanda": {"escopo": "xyz"}}),
+                  json.dumps({"demanda": {"escopo": ["tudo"]}}), "{corrompido", json.dumps([1, 2])):
+            esc_, _, frase = self.escopo(c)
+            self.assertIsNone(esc_, c)
+            self.assertIn("(premissa)", frase, c)
+
+    def test_nao_se_aplica_tem_frase_propria(self):
+        esc_, _, frase = self.escopo(json.dumps({"demanda": {"escopo": "não se aplica", "fonte": "x"}}))
+        self.assertIsNone(esc_)
+        self.assertIn("A análise do processo marcou que o escopo não se aplica a este pedido; considerei obra nova, "
+                      "orçando tudo o que o projeto traz", frase)
+
+    def test_assinatura_muda_com_o_escopo(self):
+        a = self.p / "a.dwg"
+        a.write_bytes(b"x")
+        base = sei_bot._assinatura_orcamento([a], {}, None)
+        self.assertNotEqual(base, sei_bot._assinatura_orcamento([a], {}, "remanescente"))
+        self.assertNotEqual(sei_bot._assinatura_orcamento([a], {}, "tudo"),
+                            sei_bot._assinatura_orcamento([a], {}, "remanescente"))

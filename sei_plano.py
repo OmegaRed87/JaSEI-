@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Lê o uso do plano do Claude na página claude.ai → Configurações → Uso, pelo mesmo Chrome do SEI
-(porta 9222), numa aba própria que é fechada no fim. Não mexe na aba do SEI.
+Lê o uso do plano do Claude (o que aparece em claude.ai → Configurações → Uso), pelo mesmo Chrome do SEI
+(porta 9222), numa aba própria que é fechada no fim. Não mexe na aba do SEI. Lê os dados que a página consulta
+(/api/organizations/<organização do Claude Code>/usage), sem desenhar a tela.
 
 Precisa: a conta do Claude Code (a mesma do plano) logada no claude.ai nesse Chrome.
 
@@ -9,8 +10,8 @@ Saída (stdout, uma linha JSON):
   {"ok": true, "sessao_pct": 0.23, "sessao_reinicia": "2026-10-08T14:10", "semana_pct": 0.41,
    "semana_reinicia": "2026-10-09T09:00", "lido_em": "..."}
   {"ok": false, "motivo": "..."}
-Códigos: 0 = lido; 1 = página sem os números (login? layout novo?); 4 = Chrome fechado.
-Grava o texto da página em logs/plano_pagina.txt (para ajustar a leitura se o layout mudar).
+Códigos: 0 = lido; 1 = sem os números (login? dados em outro formato?); 4 = Chrome fechado.
+Grava os dados lidos em logs/plano_pagina.txt (para ajustar a leitura se o formato mudar).
 
 Uso: python sei_plano.py           ·   python sei_plano.py --texto arquivo.txt  (só testa a leitura)
      python sei_plano.py --login EMAIL [email|google]   entra no claude.ai (código por e-mail ou conta Google)
@@ -28,12 +29,10 @@ from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
 CDP = "http://127.0.0.1:9222"
+URL = "https://claude.ai"
 URL_USO = "https://claude.ai/settings/usage"
 URL_LOGIN = "https://claude.ai/login"
 ARQ_CLAUDE = Path.home() / ".config" / "sei_coleta" / "claude.json"   # e-mail da conta do Claude Code (o robô atualiza)
-JS_CONTA = """async () => { try { const r = await fetch('/api/account', {credentials: 'include'});
-  if (!r.ok) return ''; const j = await r.json(); return (j.email_address || (j.account || {}).email_address || ''); }
-  catch (e) { return ''; } }"""
 
 
 def email_esperado():
@@ -147,6 +146,49 @@ def abas_sobrando(paginas):
     return [p for p in paginas if "claude.ai" in p.url and fora_do_login(p.url)]
 
 
+def ler_dados(d):
+    """Leitura a partir dos dados de uso do claude.ai (/api/organizations/<id>/usage): sessão = five_hour, semana =
+    seven_day (todos os modelos). Os horários vêm em UTC e saem no horário daqui, no minuto mais próximo."""
+    r = {}
+    for nome, chave in (("sessao", "five_hour"), ("semana", "seven_day")):
+        b = (d.get(chave) if isinstance(d, dict) else None) or {}
+        if not isinstance(b.get("utilization"), (int, float)):
+            continue
+        r[nome + "_pct"] = round(min(1.0, b["utilization"] / 100), 4)
+        try:
+            reinicia = datetime.fromisoformat(b.get("resets_at") or "").astimezone().replace(tzinfo=None)
+        except ValueError:
+            continue
+        r[nome + "_reinicia"] = (reinicia + timedelta(seconds=30)).isoformat(timespec="minutes")
+    return r
+
+
+def org_do_claude_code():
+    """Organização em que o Claude Code está, a do plano que o robô gasta. O mesmo e-mail pode ter mais de uma no
+    claude.ai: em 11/11/2026 eram três, uma delas a antiga, desativada, com os percentuais parados."""
+    try:
+        org = json.loads((Path.home() / ".claude.json").read_text(encoding="utf-8"))["oauthAccount"]["organizationUuid"]
+    except Exception:
+        return ""
+    return org if re.fullmatch(r"[0-9a-f-]{36}", org or "") else ""
+
+
+async def dados_de(page, caminho):
+    """(dados, preso na verificação?) de um endereço de dados do claude.ai, aberto na aba com a sessão do navegador.
+    Não desenha a tela do claude.ai: desde 10/11/2026 ela trava o Chrome em segundo plano antes de mostrar os números."""
+    r = await page.goto(URL + caminho, wait_until="domcontentloaded", timeout=45000)
+    if r and "json" in (r.headers.get("content-type") or ""):
+        texto = await r.text()
+    elif await passar_verificacao(page):          # tela de verificação: passada, ela recarrega os dados na aba
+        texto = await page.evaluate("() => document.body ? document.body.innerText : ''")
+    else:
+        return None, True
+    try:
+        return json.loads(texto), False
+    except ValueError:
+        return None, False
+
+
 async def ler_pagina():
     from playwright.async_api import async_playwright
     async with async_playwright() as pw:
@@ -161,26 +203,19 @@ async def ler_pagina():
             except Exception:
                 pass
         page = await nova_aba(ctx)
-        preso, tela, conta, url, texto, demorou = False, "", "", "", "", False
+        preso, tela, conta, dados, demorou = False, "", "", None, False
+        esperado = email_esperado()
 
         async def ler():
-            nonlocal preso, tela, conta, url, texto
-            await page.goto(URL_USO, wait_until="domcontentloaded", timeout=45000)
-            preso = not await passar_verificacao(page)
-            texto = ""
-            for _ in range(20):                   # a página carrega os números depois
-                await asyncio.sleep(1.5)
-                texto = await page.evaluate("() => document.body ? document.body.innerText : ''")
-                if PCT.search(texto) and (SESSAO.search(texto) or SEMANA.search(texto)):
-                    await asyncio.sleep(1.5)
-                    texto = await page.evaluate("() => document.body.innerText")
-                    break
-                if not fora_do_login(page.url):
-                    break
-            url = page.url
-            if not preso and fora_do_login(url):  # de quem é a página? (troca de conta do Claude Code)
-                conta = (await page.evaluate(JS_CONTA) or "").strip().lower()
-            if preso or (fora_do_login(url) and not PCT.search(texto)):
+            nonlocal preso, tela, conta, dados
+            d, preso = await dados_de(page, "/api/account")
+            d = d if isinstance(d, dict) else {}
+            conta = (d.get("email_address") or (d.get("account") or {}).get("email_address") or "").strip().lower()
+            if conta and conta == (esperado or conta):
+                org = org_do_claude_code() or next((c["value"] for c in await ctx.cookies(URL)
+                                                    if c["name"] == "lastActiveOrg"), "")
+                dados, preso = await dados_de(page, f"/api/organizations/{org}/usage")
+            if preso:
                 tela = await guardar_tela(page, "plano_pagina")
 
         try:
@@ -194,28 +229,24 @@ async def ler_pagina():
                 pass
     try:
         (BASE / "logs").mkdir(parents=True, exist_ok=True)
-        (BASE / "logs" / "plano_pagina.txt").write_text(f"{datetime.now():%d/%m/%Y %H:%M} · {url}\n\n{texto}",
-                                                        encoding="utf-8")
+        (BASE / "logs" / "plano_pagina.txt").write_text(
+            f"{datetime.now():%d/%m/%Y %H:%M} · dados de uso do claude.ai\n\n{json.dumps(dados, ensure_ascii=False)}",
+            encoding="utf-8")
     except Exception:
         pass
     if demorou:
         return 1, {"ok": False, "motivo": "a página de uso do claude.ai demorou demais para carregar"}
     if preso:
         return 1, {"ok": False, "motivo": MSG_VERIFICACAO, "verificacao": True, "print": tela}
-    if not fora_do_login(url):
+    if not conta:
         return 1, {"ok": False, "motivo": "o claude.ai não está logado no Chrome do Deck"}
-    esperado = email_esperado()
-    if conta and esperado and conta != esperado:   # outra conta: os números seriam de outro plano
+    if conta != (esperado or conta):               # outra conta: os números seriam de outro plano
         return 6, {"ok": False, "outra_conta": conta,
                    "motivo": f"o claude.ai do navegador do SEI está na conta {conta}, não na do Claude Code ({esperado})"}
-    if re.search(r"Organiza[çc][ãa]o desativada|organization has been disabled", texto, re.I):
-        # com a organização desativada a página mostra percentuais parados: não servem de medida
-        return 1, {"ok": False, "desativada": True,
-                   "motivo": "a página de uso do claude.ai diz que a organização da conta está desativada"}
-    r = ler_texto(texto)
-    if "sessao_pct" not in r and "semana_pct" not in r:
-        return 1, {"ok": False, "motivo": "não achei os percentuais na página de uso", "print": tela}
-    return 0, {"ok": True, **r, **({"conta": conta} if conta else {})}
+    r = ler_dados(dados)
+    if not r:
+        return 1, {"ok": False, "motivo": "não achei os percentuais nos dados de uso do claude.ai"}
+    return 0, {"ok": True, **r, "conta": conta}
 
 
 async def sair():

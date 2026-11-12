@@ -89,7 +89,7 @@ def versao_dwg(arq):
 # ------------------------------------------------------------ modelo comum
 # Entidade: {"t": LINE|PLINE|ARC|CIRCLE|TEXT|INSERT|DIM|POINT|HATCH|VPORT, "cam": camada,
 #            "esp": "modelo"|"folha" (a ativa)|"folha:<nome>" (as outras), ...}
-#   LINE p1 p2 · PLINE pts fechada · ARC c r a1 a2 (rad) · CIRCLE c r · TEXT p h rot txt
+#   LINE p1 p2 · PLINE pts fechada · ARC c r a1 a2 (rad) · CIRCLE c r · TEXT p h rot txt [ancora: MTEXT 1–9]
 #   INSERT bloco p sx sy rot atr=[(tag, valor, p, h, rot)] · DIM med txt p · POINT p · HATCH area pts padrao aneis
 #   Todas: "cor" = índice de cor AutoCAD (ACI) já resolvido (DUCAMADA → cor da camada). HATCH "aneis" = anéis da
 #   fronteira sem os contornos de texto; "area" = par-ímpar (ilha desconta). Soma sem sobreposição: area_uniao().
@@ -179,6 +179,8 @@ def do_json(arq):
             else:
                 rot, h = float(o.get("rotation") or 0), float(o.get("height") or 1)
             e.update(t="TEXT", p=xy(o.get("ins_pt")), h=h, rot=rot, txt=txt)
+            if t == "MTEXT":                         # 2026-11-11: 1–3 = ponto no topo, 4–6 no meio, 7–9 no pé
+                e["ancora"] = int(o.get("attachment") or 1)
         elif t == "INSERT" or t == "MINSERT":
             bh = por_h.get(ref(o.get("block_header"))) or {}
             atr = []
@@ -316,6 +318,8 @@ def do_dxf(arq):
                     return None
                 h = x.dxf.get("char_height" if t == "MTEXT" else "height", 1)
                 e.update(t="TEXT", p=xy(x.dxf.insert), h=h, rot=math.radians(x.dxf.get("rotation", 0)), txt=txt)
+                if t == "MTEXT":
+                    e["ancora"] = int(x.dxf.get("attachment_point", 1))
             elif t == "INSERT":
                 atr = [(a.dxf.tag, limpar(a.dxf.text), xy(a.dxf.insert), a.dxf.get("height", 1),
                         math.radians(a.dxf.get("rotation", 0))) for a in x.attribs if limpar(a.dxf.text)]

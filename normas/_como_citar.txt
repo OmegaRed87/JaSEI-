@@ -47,6 +47,7 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
 - Referências técnicas, só quando a norma municipal for omissa ou remeter a elas (diga isso ao citar):
   GOINFRA, Instrução de Projetos Rodoviários IP-13/2018 – Projeto de Drenagem [GOINFRA IP-13/2018]; IP-10/2018 – Projeto de Pavimentação [GOINFRA IP-10/2018]; IP-08/2018 – Projeto Geométrico [GOINFRA IP-08/2018]; IP-09/2018 – Projeto de Terraplenagem [GOINFRA IP-09/2018];
   GOINFRA, Especificação de Serviço PAV-005/2018 – Pavimentação: Brita Graduada [GOINFRA ES PAV-005/2018];
+  GOINFRA (PL-GECOC), Critérios para Orçamento de Obras Civis, de 29 de setembro de 2025 [Critérios GOINFRA 2025] (só orçamento de obras civis);
   DNIT, Publicação IPR-726 – Diretrizes Básicas para Elaboração de Estudos e Projetos Rodoviários: Escopos Básicos/Instruções de Serviço (2006) [DNIT IPR-726];
   DNIT, Publicação IPR-714 – Manual de Pavimentos Rígidos [DNIT IPR-714]; IPR-715 – Manual de Hidrologia Básica para Estruturas de Drenagem [DNIT IPR-715];
   DNIT, Publicação IPR-720 – Manual de Restauração de Pavimentos Asfálticos [DNIT IPR-720]; IPR-724 – Manual de Drenagem de Rodovias [DNIT IPR-724];

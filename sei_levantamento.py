@@ -466,10 +466,95 @@ def _dist_caixa(p, b):
     return 0.0 if dentro_poligono(p, b) else min(_dist_segmento(p, x, y) for x, y in zip(b, b[1:] + b[:1]))
 
 
+# 2026-11-11 (Task 11): legenda do projeto "a ser executada" × "existente" × "executada em outro contrato".
+LEG_TIPO = (("bl", r"^(boca|bocas) de lobo\b|^bl\b"), ("rede", r"^(rede|galeria|tubulacao)\b"))
+LEG_CLASSE = (("a_executar", r"a ser executad|a executar|projetad|a implantar"), ("executada", r"executad"),
+              ("existente", r"existente"))
+FORA_DO_ORCAMENTO = ("existente", "executada")
+NOME_CLASSE = {"a_executar": "a executar", "existente": "existente", "executada": "executada em outro contrato"}
+
+
+LEG_TITULO = r"^legendas?\s*:?$"
+LEG_OUTRA = r"esgoto|agua|eletric|gas\b|telefon|fibra|iluminac"   # legenda de interferências: não é da drenagem
+
+
+def titulos_legenda(des):
+    """Textos "LEGENDA"/"LEGENDAS" do desenho (modelo ou folhas)."""
+    return [e for e in des.get("ents", []) if e["t"] == "TEXT" and e.get("p")
+            and re.match(LEG_TITULO, norm_rotulo(e.get("txt")))]
+
+
+def _meio_do_texto(e):
+    """Altura do meio do texto: TEXT tem o ponto no pé; MTEXT, pela âncora (1–3 topo, 4–6 meio, 7–9 pé)."""
+    h, y, a = e.get("h") or 1, e["p"][1], e.get("ancora")
+    return y - h / 2 if a in (1, 2, 3) else y if a in (4, 5, 6) else y + h / 2
+
+
+def ler_legenda(des, nome_arquivo):
+    """Linhas da legenda de rede e de boca de lobo do desenho (modelo ou folhas). Vale o texto curto que está no
+    bloco de um título "LEGENDA(S)" (mesma coluna, logo abaixo dele), começa por "Rede", "Galeria", "Tubulação",
+    "Boca de lobo" ou "BL", não é de outra disciplina (esgoto, água, elétrica, gás, telefonia, fibra, iluminação)
+    e diz a classe ("a ser executada"/"projetada" → a_executar, "executada" → executada, "existente" →
+    existente; material não muda a classe). A amostra é a linha, polilinha ou hachura logo à esquerda do texto;
+    a cor dela (já resolvida: "pela camada" = cor da camada) é a da classe. Cópias iguais contam uma vez.
+    [{"tipo": "rede"|"bl", "texto", "cor", "classe", "origem"}]."""
+    ents = des.get("ents", [])
+    titulos = titulos_legenda(des)
+    amostras = {}
+    for e in ents:                                      # shortcut: amostra em bloco (INSERT) não é lida
+        pts = (e.get("pts") if e["t"] in ("PLINE", "HATCH") else [e.get("p1"), e.get("p2")] if e["t"] == "LINE"
+               else None)
+        if pts and all(pts):
+            amostras.setdefault(e.get("esp"), []).append((e, min(p[0] for p in pts), max(p[0] for p in pts),
+                                                          min(p[1] for p in pts), max(p[1] for p in pts)))
+    out = {}
+    for e in ents:
+        n = norm_rotulo(e.get("txt")) if e["t"] == "TEXT" and e.get("p") else ""
+        tipo = next((t for t, r in LEG_TIPO if re.search(r, n)), None) if len(n) <= 60 else None
+        classe = next((c for c, r in LEG_CLASSE if re.search(r, n)), None) if tipo else None
+        if not classe or re.search(LEG_OUTRA, n):
+            continue
+        h, (x, y) = e.get("h") or 1, e["p"]
+        if not any(t.get("esp") == e.get("esp") and abs(x - t["p"][0]) <= 40 * h
+                   and -30 * h <= y - t["p"][1] <= (t.get("h") or h) for t in titulos):
+            continue                                    # fora do bloco de um título LEGENDA: anotação solta
+        ym = _meio_do_texto(e)
+        dy = lambda y0, y1: abs((y0 + y1) / 2 - ym)    # centro da amostra × meio da altura do texto
+        perto = [(dy(y0, y1), x - x1, a) for a, x0, x1, y0, y1 in amostras.get(e.get("esp"), [])
+                 if 0 <= x - x1 <= 5 * h and x1 - x0 <= 20 * h and dy(y0, y1) <= 1.5 * h]
+        if not perto:
+            continue
+        a = min(perto, key=lambda p: p[:2])[2]
+        chave = (tipo, a.get("cor"), classe, n)
+        out.setdefault(chave, {"tipo": tipo, "texto": e["txt"].strip(), "cor": a.get("cor"), "classe": classe,
+                               "origem": f"DWG {nome_arquivo}, legenda \"{e['txt'].strip()}\" (amostra na camada "
+                                         f"{a.get('cam')}, cor {a.get('cor')})"})
+    return list(out.values())
+
+
+def cores_contraditorias(legenda, tipo):
+    """Cores que a legenda (do tipo "rede" ou "bl") põe em mais de uma classe."""
+    por = {}
+    for x in legenda or []:
+        if x["tipo"] == tipo:
+            por.setdefault(x["cor"], set()).add(x["classe"])
+    return {c for c, cl in por.items() if len(cl) > 1}
+
+
+def mapa_legenda(legenda, tipo):
+    """{cor: linha da legenda} do tipo ("rede" ou "bl"); cor que a legenda põe em duas classes fica de fora."""
+    por = {}
+    for x in legenda or []:
+        if x["tipo"] == tipo:
+            por.setdefault(x["cor"], []).append(x)
+    return {c: xs[0] for c, xs in por.items() if c not in cores_contraditorias(legenda, tipo)}
+
+
 def medir_rede(des, camadas, nome_arquivo):
     """Rede desenhada no DWG de drenagem: PVs com rótulo COTAS_PV (NOME_PV), linhas candidatas a tronco, ramais
     (linha aberta da camada da rede com uma ponta no círculo do PV e a outra na caixa da BL) e ligações BL↔BL,
-    cada um com a classe: "projeto" (PV do projeto), "bl_avulsa" (cor do projeto em PV existente) ou "fora".
+    cada um com a classe: "projeto" (PV do projeto), "bl_avulsa" (a executar em PV existente: pela legenda ou, sem
+    ela, a cor do projeto), "existente"/"executada" (pela legenda do desenho, fora do orçamento) ou "fora".
     Geometria só para uso interno do levantamento (não vai ao levantamento.json). None sem rótulo de PV."""
     ents = [e for e in des.get("ents", []) if e.get("esp") == "modelo"]
     rede = [e for e in ents if _da_camada(e, camadas.get("rede", []))]
@@ -478,7 +563,8 @@ def medir_rede(des, camadas, nome_arquivo):
     if not rot or not circ:
         return None
     cores = set(camadas.get("cores_projeto", []))
-    caixas = [b for b in (_caixa_bl(e) for e in rede) if b]
+    cxs = [(b, e.get("cor")) for e in rede for b in [_caixa_bl(e)] if b]
+    caixas = [b for b, _ in cxs]
     linhas = [(e, _pts(e)) for e in rede if e["t"] in ("LINE", "PLINE") and not e.get("fechada") and len(_pts(e)) >= 2]
     grade = {}                                          # caixas por célula de 20 m (busca rápida)
     for k, b in enumerate(caixas):
@@ -509,13 +595,13 @@ def medir_rede(des, camadas, nome_arquivo):
         if c is not None and nome:
             nome_de.setdefault(c, nome)
             pvs.append({"nome": nome, "c": circ[c]["c"], "r": circ[c]["r"], "k": c, "projeto": _do_projeto(nome),
-                        "p": e["p"]})
+                        "p": e["p"], "cor": circ[c].get("cor")})
     proj = {p["k"] for p in pvs if p["projeto"]}
     ramais, outros, tronco = [], [], []
     for e, pts in linhas:
         ca, cb = circulo(pts[0]), circulo(pts[-1])
         if ca is not None and cb is not None and ca != cb:
-            tronco.append(pts)
+            tronco.append((pts, e.get("cor")))
             continue
         c = ca if ca is not None else cb
         if c is not None:
@@ -570,18 +656,31 @@ def medir_rede(des, camadas, nome_arquivo):
         c = c if c == "projeto" else ("bl_avulsa" if l["cor"] in cores else "fora")
         pv = next((r["pv"] for r in diretos if raiz(r["caixa"]) in l["g"] and r["classe"] == c), "")
         ramais.append(dict(l, classe=c, pv=pv))
+    legenda, titulo = ler_legenda(des, nome_arquivo), bool(titulos_legenda(des))
+    leg_rede, leg_bl = mapa_legenda(legenda, "rede"), mapa_legenda(legenda, "bl")
+    for r in ramais:                                    # a legenda manda; cor que ela não explica: regra antiga
+        r["legenda"] = leg_rede.get(r["cor"])
+        c = r["legenda"]["classe"] if r["legenda"] else None
+        if c in FORA_DO_ORCAMENTO:
+            r["classe"] = c
+        elif c == "a_executar" and r["classe"] == "fora":
+            r["classe"] = "bl_avulsa"
+    tocadas = {raiz(r["caixa"]) for r in diretos} | {g for l in lig for g in l["g"]}
+    bls = [{"cor": cxs[g][1], "legenda": leg_bl.get(cxs[g][1])} for g in sorted(tocadas)]
     asfalto = [(a, b) for e in ents if _da_camada(e, camadas.get("pavimento", [])) and e["t"] in ("LINE", "PLINE", "HATCH")
                for pts in ([_pts(e)] if e["t"] != "HATCH" else e.get("aneis") or [])
                for a, b in zip(pts, pts[1:] + (pts[:1] if e["t"] == "HATCH" or e.get("fechada") else []))]
-    candidatos = [pts for _, pts in outros if _comp(pts) > 15] + tronco
+    candidatos = [(pts, e.get("cor")) for e, pts in outros if _comp(pts) > 15] + tronco
     return {"arquivo": nome_arquivo, "pvs": pvs, "ramais": ramais, "candidatos": candidatos, "asfalto": asfalto,
-            "projeto_k": proj, "circ": [(c["c"], c["r"]) for c in circ]}
+            "projeto_k": proj, "circ": [(c["c"], c["r"]) for c in circ], "legenda": legenda, "bls": bls,
+            "titulo_legenda": titulo}
 
 
 def medir_tronco(rede, notas):
     """Cada trecho do quadro medido no eixo desenhado, de centro a centro do PV (projeção do centro na polilinha
     mais próxima dos dois PVs). Trecho até EXIS./E.L.: até a ponta da polilinha (no círculo do PV existente, até o
-    centro dele). Devolve [{de, para, quadro, dwg, meio}] — dwg None quando o PV de montante não está no DWG."""
+    centro dele). Devolve [{de, para, quadro, dwg, meio, cor, ...}] — dwg None quando o PV de montante não está no
+    DWG; cor = a da polilinha medida (a legenda do desenho diz se o trecho é a executar)."""
     pv = {}
     for p in rede["pvs"]:
         pv.setdefault(p["nome"], p)
@@ -589,8 +688,9 @@ def medir_tronco(rede, notas):
     out = []
     for t in notas:
         de, pa = pv.get(_nome_pv(t["de"])), _nome_pv(t["para"])
-        best = None
-        for pts in rede["candidatos"] if de else []:
+        best, cor = None, None
+        for pts, c in rede["candidatos"] if de else []:
+            antes = best
             sd, gd = _proj(pts, de["c"])
             if gd > de["r"] + TOL_PV:
                 continue
@@ -615,9 +715,11 @@ def medir_tronco(rede, notas):
                 sp, gp = _proj(pts, pv[pa]["c"])
                 if gp <= pv[pa]["r"] + TOL_PV and (best is None or gd + gp < best[1]):
                     best = (abs(sp - sd) + gd + gp, gd + gp, pts, (sd + sp) / 2)
+            cor = c if best is not antes else cor
         out.append({"de": t["de"], "para": t["para"], "quadro": t.get("comp"), "bl": t.get("bl") or 0,
                     "dwg": round(best[0], 2) if best else None, "meio": _ponto_em(best[2], best[3]) if best else None,
-                    "pv_no_dwg": bool(de), "origem": t.get("origem", "")})
+                    "pv_no_dwg": bool(de), "origem": t.get("origem", ""), "cor": cor, "secao": t.get("secao"),
+                    "tipo": t.get("tipo"), "de_cor": de.get("cor") if de else None})
     return out
 
 
@@ -758,12 +860,15 @@ def _tot(itens):
     return {"n": len(itens), "m": round(sum(r["comp"] for r in itens), 2)}
 
 
-def levantar_ramais(redes, notas_por_grupo, pav_recs, nota_pav, restauracoes):
+def levantar_ramais(redes, notas_por_grupo, pav_recs, nota_pav, restauracoes, escopo=None, o_que_entra=None):
     """Junta as medidas dos DWG: tronco × quadro, ramais por grupo com e sem corte, largura da recomposição da
     vala, restauração e Pav-Rec. Devolve (rede, ramais, recuperacao, premissas, avisos, divergencias) — formato em
-    docs/superpowers/specs/2026-11-09-levantamento-contrato.md."""
+    docs/superpowers/specs/2026-11-09-levantamento-contrato.md. escopo (demanda.escopo da análise do processo:
+    None/"tudo", "remanescente", "parcial", "a confirmar") muda só os avisos: o que a legenda marca como existente
+    ou executado fica fora em qualquer escopo."""
     from sei_dwg import area_uniao
     premissas, avisos, divs, itens, trechos_out, subs_out = [], [], [], [], [], []
+    legendas, fora, bls, av_leg = [], [], {}, []
     hachuras, copia = [], ""
     for pr in pav_recs:
         h, copia = _copia_sobre_a_rede(pr, [r for _, r in redes])
@@ -778,13 +883,26 @@ def levantar_ramais(redes, notas_por_grupo, pav_recs, nota_pav, restauracoes):
         rotulo = f"rede {g}" if g else "rede"
         orig = f"DWG {rede['arquivo']}, camada da rede"
         tr = medir_tronco(rede, notas)
+        legendas += [dict(x, grupo=g) for x in rede.get("legenda") or []]
+        av_leg += _classificar_tronco(tr, rede, rotulo, escopo)
         for t in tr:
             trechos_out.append({"grupo": g, "de": t["de"], "para": t["para"], "quadro": t["quadro"], "dwg": t["dwg"],
                                 "dif_pct": round(100 * (t["dwg"] - t["quadro"]) / t["quadro"], 2) if t["dwg"] and t["quadro"] else None,
-                                "origem": f"{orig}, eixo de centro a centro do PV; quadro: {t['origem']}"})
+                                "origem": f"{orig}, eixo de centro a centro do PV; quadro: {t['origem']}",
+                                "cor": t["cor"], "classe": t["classe"], "legenda": t["legenda"],
+                                "pv_ligacao": bool(t.get("pv_ligacao")), "pv_existente": bool(t.get("pv_existente"))})
+            if t["classe"] in FORA_DO_ORCAMENTO:
+                fora.append({"grupo": g, "de": t["de"], "para": t["para"], "comp": t["quadro"], "secao": t["secao"],
+                             "tipo": t["tipo"], "bl": t["bl"], "classe": t["classe"],
+                             "pv_ligacao": bool(t.get("pv_ligacao")),
+                             "origem": f"legenda do projeto: {t['legenda']} (cor {t['cor']}, {orig}); quadro: "
+                                       f"{t['origem']}"})
             if t["dwg"] and t["quadro"] and diverge(t["dwg"], t["quadro"]):
                 divs.append(_div(f"Tronco {t['de']}–{t['para']} ({rotulo}): eixo do DWG × quadro", t["dwg"], t["quadro"],
                                  f"{orig}; {t['origem']}", "comprimento (eixo do DWG) — conferir"))
+        for b in rede.get("bls") or []:
+            k = b["legenda"]["classe"] if b["legenda"] else "sem legenda"
+            bls[k] = bls.get(k, 0) + 1
         ausentes = {}
         for t in tr:
             if not t["pv_no_dwg"]:
@@ -845,10 +963,11 @@ def levantar_ramais(redes, notas_por_grupo, pav_recs, nota_pav, restauracoes):
             itens.append({"grupo": g, "subrede": "" if k is None else f"{rotulo} — {subs_g[k]['pvs'][0]}",
                           "pv": r["pv"], "tipo": r["tipo"], "classe": r["classe"], "comp": round(r["comp"], 2),
                           "cor": r["cor"], "corte": corte, "motivo_corte": motivo, "premissa": False,
+                          "legenda": r["legenda"]["texto"] if r.get("legenda") else None,
                           "origem": f"{orig}, {r['tipo']} cor {r['cor']} em X {meio[0]:.1f} / Y {meio[1]:.1f}"})
         subs_out += subs_g
     ramais = {}
-    for c in ("projeto", "bl_avulsa", "fora"):
+    for c in ("projeto", "bl_avulsa", "fora") + FORA_DO_ORCAMENTO:
         lst = [x for x in itens if x["classe"] == c]
         ramais[c] = dict(_tot(lst), com_corte=_tot([x for x in lst if x["corte"] is True]),
                          sem_corte=_tot([x for x in lst if x["corte"] is False]))
@@ -878,7 +997,7 @@ def levantar_ramais(redes, notas_por_grupo, pav_recs, nota_pav, restauracoes):
         premissas.append({"id": "profundidade_ramal", "item": "Profundidade do ramal", "valor": None, "unidade": "m",
                           "texto": "premissa declarada — o projeto não informa (COTA_DE_RAMAL = NC): usar a do modelo",
                           "origem": "blocos COTAS_PV"})
-    n_bl = sum(t.get("bl") or 0 for ns in notas_por_grupo.values() for t in ns)
+    n_bl = sum(t.get("bl") or 0 for ns in notas_por_grupo.values() for t in ns) - sum(t["bl"] for t in fora)
     if n_bl:
         premissas.append({"id": "calcada_bl", "item": "Calçada das bocas de lobo", "valor": None, "unidade": "m²",
                           "n": int(n_bl), "texto": f"premissa declarada — o DWG não tem hachura de calçada de boca de lobo; "
@@ -908,8 +1027,145 @@ def levantar_ramais(redes, notas_por_grupo, pav_recs, nota_pav, restauracoes):
                                   "uniao": round(area_uniao(hachuras), 2), "copia": copia,
                                   "origem": f"DWG {', '.join(p['arquivo'] for p in pav_recs)}, hachuras Pav-Rec sem contorno "
                                             "de texto, área por união (sem contar duas vezes a sobreposição)"}
-    rede_out = {"trechos": trechos_out, "subredes": subs_out}
+    avisos += av_leg + _relato_fora(fora, ramais, bls)
+    primeiro = _aviso_do_escopo(escopo, o_que_entra, fora, ramais, bls, legendas)
+    avisos[:0] = [primeiro] if primeiro else []
+    rede_out = {"trechos": trechos_out, "subredes": subs_out, "legenda": legendas, "bocas_de_lobo": bls,
+                "fora_do_orcamento": {"trechos": fora, "m": round(sum(t["comp"] or 0 for t in fora), 2),
+                                      "bl_quadro": int(sum(t["bl"] for t in fora))}}
     return rede_out, ramais, recuperacao, premissas, avisos, divs
+
+
+def incluir_devolve(ramais_executados):
+    """O que o item de decisão "incluir de volta" entrega (e o que não entrega), dito com todas as letras."""
+    r = ramais_executados or {}
+    frase = ("Para incluir, decida \"alterar\" no item da rede executada em outro contrato (aba DECISÕES): devolve o "
+             "tubo, os poços de visita e as bocas de lobo desses trechos")
+    parcial = (" O tubo volta na proporção do comprimento digitado; as bocas de lobo desses trechos voltam todas, "
+               "qualquer que seja o valor: para incluir só parte, ajuste as bocas de lobo à mão.")
+    return frase + (f"; os {r['n']} ramal(is) ({fmt(r['m'])} m) não voltam: lance-os nos itens de ramal." if r.get("n")
+                    else ".") + parcial
+
+
+def _aviso_do_escopo(escopo, o_que_entra, fora, ramais, bls, legendas):
+    """Primeiro aviso ao servidor quando o que o projeto mostra não combina com o escopo pedido (task 12)."""
+    ex = [t for t in fora if t["classe"] == "executada"]
+    m, r_ex = sum(t["comp"] or 0 for t in ex), ramais.get("executada") or {"n": 0, "m": 0}
+    n_bl = int(sum(t["bl"] for t in ex)) or bls.get("executada", 0)
+    partes = ([f"{fmt(m)} m de rede"] if ex else []) + ([f"{r_ex['n']} ramal(is)"] if r_ex["n"] else []) \
+        + ([f"{n_bl} bocas de lobo"] if n_bl else [])
+    lista = (", ".join(partes[:-1]) + " e " if len(partes) > 1 else "") + (partes[-1] if partes else "")
+    marca = (f"o projeto marca {lista} como executados em outro contrato; deixei fora. Confirme se é remanescente. "
+             + (incluir_devolve(r_ex) if ex else "Não há trecho de rede executado, então não há item de decisão "
+                "para incluir: se for obra nova, lance esses ramais e bocas de lobo à mão."))
+    tem = bool(m or r_ex["n"] or bls.get("executada"))
+    if escopo in (None, "tudo") and tem:
+        return ("O processo pede obra nova, mas " if escopo else
+                "O processo não diz se é obra nova ou remanescente (considerei obra nova), mas ") + marca
+    if escopo == "a confirmar":
+        return ("A análise do processo não fechou o escopo (obra nova ou remanescente), e " + marca if tem else
+                "A análise do processo não fechou o escopo (obra nova ou remanescente) e o projeto não separa o que "
+                "já foi executado: orcei tudo. Confirme o escopo.")
+    if escopo == "remanescente" and not any(x["classe"] == "executada" for x in legendas):
+        return ("O processo pede só o remanescente, mas o projeto não separa o que já foi executado: orcei tudo. "
+                "Peça o levantamento do que foi executado.")
+    if escopo == "parcial":
+        return (f"O pedido é só de {o_que_entra or 'parte do projeto'}: o robô mediu o projeto inteiro; retire nas "
+                "decisões o que não entra.")
+    return None
+
+
+def _classificar_tronco(tr, rede, rotulo, escopo=None):
+    """Classe de cada trecho medido pela legenda do desenho (cor da polilinha): a_executar, existente, executada, ou
+    None (sem legenda, cor fora dela ou trecho não desenhado: entra no orçamento, como antes). Marca o PV de montante
+    (a planilha conta 1 PV na linha do trecho que sai dele): `pv_ligacao` = trecho fora do orçamento com PV a executar
+    (círculo na cor a executar ou recebe trecho a executar) — o PV fica; `pv_existente` = trecho a executar com PV
+    desenhado como existente/executado que não recebe trecho a executar — o PV não conta. Devolve os avisos."""
+    leg = rede.get("legenda") or []
+    mapa, contra = mapa_legenda(leg, "rede"), cores_contraditorias(leg, "rede")
+    for t in tr:
+        x = mapa.get(t["cor"]) if t["cor"] is not None else None
+        t["classe"], t["legenda"] = (x["classe"], x["texto"]) if x else (None, None)
+    arq = rede["arquivo"]
+    if not mapa and not contra:
+        if escopo in (None, "tudo", "remanescente") and not rede.get("titulo_legenda"):
+            return []                                   # obra nova sem legenda é o normal; remanescente: 1º aviso
+        if rede.get("titulo_legenda"):
+            return [f"{rotulo}: não foi possível ler a legenda do desenho {arq} (há o título LEGENDA, mas o robô "
+                    "não achou a amostra de cor ao lado de cada texto); todo o tronco do quadro e os ramais seguiram "
+                    "a regra de antes (PV do projeto pelo nome, cor do projeto). Conferir na legenda do projeto se "
+                    "parte da rede já está executada."]
+        return [f"{rotulo}: o desenho {arq} não traz legenda de rede a executar × existente × executada; todo o "
+                "tronco do quadro e os ramais seguiram a regra de antes (PV do projeto pelo nome, cor do projeto). "
+                "Conferir no projeto se parte da rede já está executada."]
+    avisos = [f"{rotulo}: a legenda do desenho {arq} dá duas classes para a cor {c} ("
+              + "; ".join(sorted({x['texto'] for x in leg if x['tipo'] == 'rede' and x['cor'] == c}))
+              + "); trechos e ramais nessa cor seguiram a regra de antes — conferir" for c in sorted(contra)]
+    sem_cor = {}
+    for t in tr:
+        if t["cor"] is not None and t["classe"] is None and t["cor"] not in contra:
+            sem_cor.setdefault(t["cor"], []).append(f"{t['de']}–{t['para']}")
+    for c, ts in sem_cor.items():
+        avisos.append(f"{rotulo}: a cor {c} do trecho {', '.join(ts)} não está na legenda do desenho {arq}; o trecho "
+                      "entrou no orçamento (regra de antes) — conferir")
+    ram = {}
+    for r in rede["ramais"]:
+        if r.get("legenda") is None and r["cor"] not in contra:
+            ram.setdefault(r["cor"], []).append(r)
+    for c, rs in sorted(ram.items(), key=lambda kv: str(kv[0])):
+        avisos.append(f"{rotulo}: a cor {c} de {len(rs)} ramal(is) ({fmt(sum(r['comp'] for r in rs))} m) não está na "
+                      f"legenda do desenho {arq}; ficaram pela regra de antes (cor do projeto e PV do projeto)")
+    nd = [f"{t['de']}–{t['para']}" for t in tr if t["dwg"] is None]
+    if nd:
+        avisos.append(f"{rotulo}: {', '.join(nd)} não estão desenhados; a legenda não diz se são a executar e eles "
+                      "entraram no orçamento — conferir")
+    for t in tr:
+        cpv = (mapa.get(t["de_cor"]) or {}).get("classe")
+        recebe = any(u["classe"] not in FORA_DO_ORCAMENTO and _nome_pv(u["para"]) == _nome_pv(t["de"]) for u in tr)
+        if t["classe"] in FORA_DO_ORCAMENTO and (cpv == "a_executar" or recebe):
+            t["pv_ligacao"] = True
+            porque = "está desenhado como a executar" if cpv == "a_executar" else "recebe rede a executar"
+            avisos.append(f"{rotulo}: o {t['de']} ficou no orçamento como poço de ligação à rede executada (linha "
+                          f"só com o PV, sem tubo nem bocas de lobo): o trecho {t['de']}–{t['para']} está na cor "
+                          f"da rede {NOME_CLASSE[t['classe']]}, mas o PV {porque}")
+        elif t["classe"] == "a_executar" and cpv in FORA_DO_ORCAMENTO and not recebe:
+            t["pv_existente"] = True
+            avisos.append(f"{rotulo}: o {t['de']} está desenhado como {NOME_CLASSE[cpv]}: a linha do trecho "
+                          f"{t['de']}–{t['para']} (a executar) entra só com o tubo, sem contar o PV")
+    return avisos
+
+
+def _relato_fora(fora, ramais, bls):
+    """Avisos em linguagem simples: o que a legenda do projeto tirou do orçamento (tronco por diâmetro, BL do quadro,
+    ramais) e quantas bocas de lobo ligadas aos ramais o desenho mostra em cada classe."""
+    out = []
+    for c in FORA_DO_ORCAMENTO:
+        ts = [t for t in fora if t["classe"] == c]
+        r = ramais.get(c) or {"n": 0, "m": 0}
+        if not ts and not r["n"]:
+            continue
+        diam = {}
+        for t in ts:
+            diam[t["secao"]] = diam.get(t["secao"], 0) + (t["comp"] or 0)
+        nomes = ", ".join(f"{t['de']}–{t['para']}" + (f" rede {t['grupo']}" if t["grupo"] else "") for t in ts)
+        partes = [f"{fmt(sum(diam.values()))} m de rede em {len(ts)} trecho(s) ("
+                  + "; ".join(f"Ø {fmt(d)} m: {fmt(m)} m" for d, m in sorted(diam.items(), key=lambda kv: kv[0] or 0))
+                  + f": {nomes})"] if ts else []
+        if ts and sum(t["bl"] for t in ts):
+            partes.append(f"{int(sum(t['bl'] for t in ts))} boca(s) de lobo do quadro nesses trechos")
+        if r["n"]:
+            partes.append(f"{r['n']} ramal(is) com {fmt(r['m'])} m")
+        out.append(f"Legenda do projeto: ficou fora do orçamento o que o desenho marca como rede {NOME_CLASSE[c]} — "
+                   + "; ".join(partes) + ". Só entra no orçamento o que a legenda chama de \"a ser executada\".")
+    av = [i for i in ramais.get("itens") or [] if i["classe"] == "bl_avulsa" and i.get("legenda")]
+    if av:
+        out.append(f"Legenda do projeto: {len(av)} ramal(is) ({fmt(sum(i['comp'] for i in av))} m) de bocas de lobo "
+                   "a ser executadas ligadas a PV existente (BL avulsas) estão na cor da rede a ser executada e "
+                   "entram no orçamento, em linha própria.")
+    if bls and set(bls) - {"sem legenda"}:
+        out.append("Bocas de lobo ligadas aos ramais no desenho, pela cor da legenda: "
+                   + ", ".join(f"{n} {NOME_CLASSE.get(k, k)}" for k, n in sorted(bls.items())) + ".")
+    return out
 
 
 def fmt(v):
@@ -1128,7 +1384,36 @@ def _revisao_dos_quadros(grupos, quadros_pdf, revs):
     return div
 
 
-def levantamento(arquivos):
+def trechos_a_executar(notas, grupo, rede, decidir_executado=False):
+    """Trechos do quadro da rede `grupo` sem os que a legenda do desenho marca como existentes ou executados
+    (rede["trechos"][*]["classe"]; ficam em rede["fora_do_orcamento"]). decidir_executado (obra nova ou escopo a
+    confirmar): o executado em outro contrato fica como linha zerada (`fora_legenda`, `comp_projeto`, `pv_fora`) para
+    o orçamentista decidir incluir. Poço de ligação (`pv_ligacao`): a linha fica
+    só com o PV (comprimento, BL, volumes e escoramento zerados); PV existente (`pv_existente`): a linha leva a marca
+    e a 2b não conta o PV."""
+    info = {(t["de"], t["para"]): t for t in rede.get("trechos") or [] if t.get("grupo") == grupo}
+    out = []
+    for t in notas:
+        r = info.get((t["de"], t["para"])) or {}
+        if r.get("classe") == "executada" and decidir_executado:   # obra nova: a 2b põe a linha zerada num item
+            out.append(dict(t, comp=0, bl=0, vol_esc=0, vol_reat=0, escoramento=0, fora_legenda=True,
+                            comp_projeto=t.get("comp"), bl_projeto=t.get("bl") or 0,
+                            pv_ligacao=bool(r.get("pv_ligacao")),
+                            pv_fora=not r.get("pv_ligacao"),
+                            origem=f"{t.get('origem', '')} — rede que o projeto marca como executada em outro "
+                                   f"contrato ({r.get('legenda')}): fora do orçamento, decidir"))
+            continue
+        if r.get("classe") in FORA_DO_ORCAMENTO:
+            if r.get("pv_ligacao"):
+                out.append(dict(t, comp=0, bl=0, vol_esc=0, vol_reat=0, escoramento=0, pv_ligacao=True,
+                                origem=f"{t.get('origem', '')} — poço de ligação à rede executada: o trecho "
+                                       f"saiu (legenda do projeto: {r.get('legenda')}); fica o PV"))
+            continue
+        out.append(dict(t, pv_existente=True) if r.get("pv_existente") else t)
+    return out
+
+
+def levantamento(arquivos, escopo=None, o_que_entra=None):
     grupos, pav, pav_areas, arqs, erros, perfis = {}, [], [], [], [], []
     quadros_pdf, revs, redes, pav_recs, restauracoes = [], [], [], [], []
     arquivos, descartados = so_ultima_revisao(arquivos)
@@ -1180,17 +1465,19 @@ def levantamento(arquivos):
     perfis.sort(key=lambda x: x[:2])                    # eixos do DWG de pavimentação antes dos perfis da drenagem
     eixos = perfis[0][2].get("eixos") or [] if perfis else []
     trafego = next((x[2]["trafego"] for x in perfis if x[2].get("trafego")), None)
+    div = _revisao_dos_quadros(grupos, quadros_pdf, revs)     # antes da legenda: ela classifica o quadro novo
+    rede, ramais, recup, premissas, avisos, div_rede = levantar_ramais(
+        redes, {k: g["notas"] for k, g in grupos.items()}, pav_recs, [p for p in pav if p.get("recomposicao")],
+        restauracoes, escopo=escopo, o_que_entra=o_que_entra)
     trechos, sem = [], []
-    div = _revisao_dos_quadros(grupos, quadros_pdf, revs)
     for k, g in sorted(grupos.items()):
-        trechos += g["notas"]
+        trechos += trechos_a_executar(g["notas"], k, rede,    # o já executado (legenda) fica fora do orçamento
+                                      decidir_executado=escopo in (None, "tudo", "a confirmar"))
         div += cruzar_gap(g["notas"], {"casados": g["casados"]} if g["casados"] else None, g["resumo"] or None)
         if g["notas"] and not g["medido"]:
             sem.append(f"GAP{' rede ' + k if k else ''}: sem medida própria — usado o quadro do projetista")
     if pav and not pav_areas:
         sem.append("PAV: sem área medida no desenho — usada a nota do projetista")
-    rede, ramais, recup, premissas, avisos, div_rede = levantar_ramais(
-        redes, {k: g["notas"] for k, g in grupos.items()}, pav_recs, [p for p in pav if p.get("recomposicao")], restauracoes)
     return {"gap": {"trechos": trechos}, "pav": {"trechos": pav, "areas": pav_areas, "eixos": eixos,
                                                                 "trafego": trafego}, "divergencias": div + div_rede,
             "sem_medida": sem, "erros": erros, "arquivos": arqs, "descartados": [a.name for a in descartados],

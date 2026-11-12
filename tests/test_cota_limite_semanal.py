@@ -57,3 +57,22 @@ class TetoSemanalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JanelasNoturnasTests(unittest.TestCase):
+    """Quantos limites de 5 h ainda cabem nas noites até o reinício: é o que decide o piso contra perda."""
+
+    def contar(self, quando, reset, inicio, fim):
+        cota = {"reset_semanal": reset, "semanal": "ativo"}
+        with patch.multiple(sei_bot, ROTINA_HORA=inicio, ROTINA_FIM=fim, RETA_FINAL_H=15, JANELA_CLAUDE_H=5):
+            return sei_bot.janelas_noturnas_ate_reset(quando, cota)
+
+    def test_noite_que_comeca_a_meia_noite_tem_7_horas(self):
+        """Com a rotina de 00:00 a 07:00, cada noite era contada até as 07:00 do dia seguinte (31 h): o robô achava
+        que sobravam noites de sobra e segurava as análises aprofundadas."""
+        self.assertEqual(2, self.contar(datetime(2026, 11, 16, 2, 0), "ter 22:00", "00:00", "07:00"))   # só a de terça
+        self.assertEqual(6, self.contar(datetime(2026, 11, 14, 2, 0), "ter 22:00", "00:00", "07:00"))   # dom, seg, ter
+
+    def test_noite_que_atravessa_a_meia_noite(self):
+        """20:00–07:00, reinício sábado 13:00: quinta (11 h = 3) + sexta, que entra na reta final e vai até o reinício (4)."""
+        self.assertEqual(7, self.contar(datetime(2026, 11, 12, 12, 0), "sab 13:00", "20:00", "07:00"))

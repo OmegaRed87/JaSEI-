@@ -19,8 +19,11 @@ from sei_levantamento import revisao_do_desenho as L_revisao_do_desenho
 
 ENTRADAS_GAP = {"trecho": ("trecho",), "comp": ("comp.",), "secao": ("secao",), "tipo": ("tipo (simples",),
                 "classe": ("classificacao tubo",), "prof_mont": ("prof. pv mont",), "prof_jus": ("prof. pv jus",),
-                "largura": ("largura fundo vala",), "dext": ("diam. externo",)}
+                "largura": ("largura fundo vala",), "dext": ("diam. externo",), "vol_esc": ("volume escavacao",)}
 N_TUBOS = {"simples": 1, "dupla": 2, "tripla": 3}
+VALA_DIRETRIZ = ("Diretrizes de Projeto de Microdrenagem (SEINFRA/GEREST, dez/2023), item 5.3, e Diretrizes de "
+                 "Execução 2010, itens 9.1 e 17.3-I: fundo da vala = 1,5 × diâmetro externo (Dext = 1,2 × Ø), talude "
+                 "3:1 (V:H); seção St = 1,5·Dext·h + h²/3")
 TITULOS_EXTRAS = ("ORIGEM", "DIVERGÊNCIAS", "AVISOS", "DECISÕES")       # abas do robô: não vão para o PDF
 PREMISSA = "premissa declarada — "
 
@@ -119,6 +122,8 @@ def ajustar_linhas(wb, ws, fim, delta, modelo=None, escritas=None):
     if not delta:
         return fim
     for e in list(escritas or ()):                      # o que já foi escrito abaixo de fim desce/sobe junto
+        if formula(e["valor"]):                         # fórmula escrita pelo robô: as referências também mudam
+            e["valor"] = _desloca_formula(e["valor"], ws.title, e["aba"], fim, delta)
         m = RE_CEL.match(e["celula"]) if e["aba"] == ws.title else None
         if m:
             r = _nova_linha(int(m[3]), fim, delta, "cel")
@@ -293,8 +298,8 @@ def _ramal(ws, r):
 def _sob_pavimento(lev, t):
     """Subrede do trecho do quadro (rede.trechos casado pela linha do quadro na origem) → subrede ou None."""
     rede = lev.get("rede") or {}
-    rt = next((x for x in rede.get("trechos") or []
-               if t.get("origem") and x.get("origem", "").split("quadro: ")[-1] == t["origem"]), None)
+    o = (t.get("origem") or "").split(" — ")[0]          # linha zerada pela legenda: origem do quadro + " — …"
+    rt = next((x for x in rede.get("trechos") or [] if o and x.get("origem", "").split("quadro: ")[-1] == o), None)
     return next((s for s in rede.get("subredes") or [] if rt and s["grupo"] == rt["grupo"] and t.get("de") in s["pvs"]),
                 None)
 
@@ -329,8 +334,78 @@ def _base_modelo(ws, cv, linhas):
     """Espessura da base da recomposição da planilha-modelo (primeira linha que a tem) → (valor, texto)."""
     v = next((ws.cell(r, cv["base"]).value for r in linhas if "base" in cv
               and isinstance(ws.cell(r, cv["base"]).value, (int, float))), None)
+    padrao = ("; igual a base 19 cm + sub-base 16 cm do padrão SEINFRA 2022 de reconstrução do pavimento sobre a vala "
+              "(SEINFRA-PADRÃO-RECUP_PAV-2022.dwg: e=19cm, e=16cm)") if v == 0.35 else ""
     return v, (f"{PREMISSA}espessura da base da recomposição da planilha-modelo"
-               + (f" ({_br(v)} m)" if v is not None else "") + "; o projeto não traz a seção da recomposição")
+               + (f" ({_br(v)} m)" if v is not None else "") + "; o projeto não traz a seção da recomposição" + padrao)
+
+
+def _vala_diretriz(ws, r, cols, t):
+    """(largura de fundo, escavação) da diretriz para o trecho simples da linha r, em fórmulas: fundo =ROUND(1,5×Dext)
+    e escavação = média das seções St = 1,5·Dext·h + h²/3 nas duas pontas × comprimento. None se não cabe: rede dupla
+    ou tripla, coluna ausente, largura com fórmula do modelo, escavação que não é largura × comprimento."""
+    if N_TUBOS.get(t.get("tipo"), 1) != 1 or not {"dext", "prof_mont", "prof_jus", "largura", "vol_esc", "comp"} <= set(cols):
+        return None
+    c = {k: f"{ws.cell(r, cols[k]).column_letter}{r}" for k in cols}
+    larg = f"=ROUND(1.5*{c['dext']},2)"
+    o, p = ws.cell(r, cols["largura"]).value, ws.cell(r, cols["vol_esc"]).value
+    tem = lambda k: re.search(rf"(?<![A-Z$]){ws.cell(r, cols[k]).column_letter}\$?{r}(?!\d)", str(p))
+    if formula(o) and o != larg or not (formula(p) and tem("largura") and tem("comp")):
+        return None
+    m, j = c["prof_mont"], c["prof_jus"]
+    return larg, f"=ROUND((({m}+{j})/2*{c['largura']}+({m}^2+{j}^2)/6)*{c['comp']},2)"
+
+
+def _cols_pv(ws, linha_cab):
+    """Colunas da 'L. GAP ' que contam o PV da linha (do título "POÇOS DE VISITA" até antes de "ESCORAMENTO":
+    PVs, acréscimo e chaminé, como no R07). [] se o modelo não tiver os títulos."""
+    acha = lambda chave: min((c.column for row in ws.iter_rows(max_row=linha_cab) for c in row
+                              if norm_rotulo(c.value).startswith(chave)), default=None)
+    ini, fim = acha("pocos de visita"), acha("escoramento")
+    return list(range(ini, fim)) if ini and fim and fim > ini else []
+
+
+def _pv_existente(ws, r, t, cols_pv, res, item=None):
+    """Linha de trecho cujo PV de montante não é orçado (desenhado como existente/executado, ou trecho executado
+    posto para decisão): zera as colunas que contam o PV (a fórmula do modelo contaria 1 PV por linha). Com item, a
+    escrita guarda o valor do modelo em "original" (a decisão "alterar" o devolve)."""
+    if not cols_pv:
+        res["alertas"].append(f"L. GAP: o {t['de']} está desenhado como existente/executado, mas o robô não achou "
+                              "as colunas de PV do modelo para tirá-lo da conta — conferir o nº de PV")
+        return
+    for c in cols_pv:
+        v = ws.cell(r, c).value
+        if formula(v) or isinstance(v, (int, float)):
+            _escrever(ws, r, c, 0, f"PV existente/executado no desenho (legenda do projeto): a linha do trecho "
+                      f"{t['de']}–{t['para']} conta só o tubo" if not item else
+                      f"PV do trecho {t['de']}–{t['para']}, que o projeto marca como executado em outro contrato: "
+                      "fora do orçamento até a decisão", res, "PV", item=item, forcar=True)
+            if item:
+                res["escritas"][-1]["original"] = v
+
+
+EXECUTADO = "L. GAP:executado_outro_contrato"
+
+
+def _executado_para_decidir(ws, r, t, cols, cols_pv, res, lev):
+    """Trecho que o projeto marca como executado em outro contrato num pedido de obra nova (fora_legenda): a linha
+    fica zerada e vai ao item de decisão; "alterar" devolve tubo, PV e as BL do quadro desses trechos (calçadas e
+    coluna B.L); os ramais executados não voltam e a descrição diz isso (task 12)."""
+    rx = ((lev.get("ramais") or {}).get("executada") or {})
+    ram = (f"; os {rx['n']} {'ramais' if rx['n'] > 1 else 'ramal'} ({_br(rx.get('m') or 0)} m) não voltam: lance-os "
+           "nos itens de ramal" if rx.get("n") else "")
+    _item(res, EXECUTADO, "Rede que o projeto marca como executada em outro contrato (fora do orçamento; o processo "
+          "pede obra nova ou não fechou o escopo). Manter deixa fora; alterar para o comprimento total devolve o "
+          f"tubo, os poços de visita e as bocas de lobo desses trechos (coluna B.L do quadro e calçadas){ram}. "
+          "O tubo volta na proporção do comprimento digitado; as bocas de lobo desses trechos voltam todas, "
+          "qualquer que seja o valor: para incluir só parte, ajuste as bocas de lobo à mão", "m", valor=0)
+    res["_itens"][EXECUTADO]["valor"] = round(res["_itens"][EXECUTADO]["valor"] + (t.get("comp_projeto") or 0), 2)
+    e = next((e for e in reversed(res["escritas"]) if e["aba"] == ws.title
+              and e["celula"] == ws.cell(r, cols["comp"]).coordinate), None)
+    if e:
+        e.update(item=EXECUTADO, original=t.get("comp_projeto") or 0)
+    if t.get("pv_fora"):
+        _pv_existente(ws, r, t, cols_pv, res, item=EXECUTADO)
 
 
 def _preencher_gap(wb, lev, res, anterior=None, info=None):
@@ -355,6 +430,7 @@ def _preencher_gap(wb, lev, res, anterior=None, info=None):
     larg_info = _largura_info(info)
     cv, lc, area_rec = _cols_vala(ws), _largura_corte(lev), 0.0
     base = _base_modelo(ws, cv, [r for b in blocos for r in b["linhas"]])
+    cols_pv = _cols_pv(ws, linha)
     for inicio, acao, g, b in sorted(tarefas, key=lambda x: -x[0]):     # de baixo para cima: linhas não se movem
         if acao == "zerar":
             for r in b["linhas"] + [r for r in b.get("outras", []) if not _ramal(ws, r)]:
@@ -381,16 +457,19 @@ def _preencher_gap(wb, lev, res, anterior=None, info=None):
             c0 = cols["trecho"]
             for dc, v in ((0, de[0]), (1, de[1]), (2, "-"), (3, para[0]), (4, para[1] or None)):
                 _escrever(ws, r, c0 + dc, v, o, res, "trecho")
-            larg = t.get("largura")
+            larg, vd = t.get("largura"), None
             if larg is None and isinstance(larg_info, (int, float)):
                 larg = larg_info
             elif larg is None and larg_info and "dext" in cols:     # 1,5 × Dext (× nº de tubos), como as notas da L. GAP
                 larg = f"=ROUND({larg_info[1]}*{ws.cell(r, cols['dext']).column_letter}{r}" \
                        f"*{N_TUBOS.get(t.get('tipo'), 1)},2)"
+            elif larg is None:
+                vd = _vala_diretriz(ws, r, cols, t)
             for chave, v in (("comp", t.get("comp")), ("secao", t.get("secao")), ("tipo", t.get("tipo")),
                              ("classe", _classe(t)), ("prof_mont", t.get("prof_mont")),
                              ("prof_jus", t.get("prof_jus")),
-                             ("largura", larg if larg is None or t.get("largura") is not None else (larg, ORIGEM_BOT))):
+                             ("largura", (vd[0], VALA_DIRETRIZ) if vd else
+                              larg if larg is None or t.get("largura") is not None else (larg, ORIGEM_BOT))):
                 if isinstance(v, tuple):
                     v, o = v[0], f"{v[1]} (largura de vala)"
                 else:
@@ -400,7 +479,13 @@ def _preencher_gap(wb, lev, res, anterior=None, info=None):
                 if v is None:
                     if not formula(ws.cell(r, cols[chave]).value):
                         premissa.add(chave)
-                        if chave == "largura":
+                        if chave == "largura" and N_TUBOS.get(t.get("tipo"), 1) > 1:
+                            _item(res, "L. GAP:vala_tronco_multipla", "Largura de fundo de vala das redes duplas e "
+                                  "triplas (planilha-modelo; as Diretrizes não dão regra para mais de um tubo)", "m")
+                            _mantido(ws, r, cols[chave], f"{PREMISSA}largura de fundo de vala da planilha-modelo; as "
+                                     "Diretrizes (1,5 × diâmetro externo) não tratam de rede dupla ou tripla", res,
+                                     item="L. GAP:vala_tronco_multipla")
+                        elif chave == "largura":
                             _item(res, "L. GAP:vala_tronco", "Largura de fundo de vala da rede (planilha-modelo; "
                                   "o projetista usa 1,5 × diâmetro externo)", "m")
                             _mantido(ws, r, cols[chave], f"{PREMISSA}largura de fundo de vala da planilha-modelo; o "
@@ -411,9 +496,23 @@ def _preencher_gap(wb, lev, res, anterior=None, info=None):
                     res["alertas"].append(f"{ws.title.strip()}!{ws.cell(r, cols[chave]).coordinate}: mantida a edição "
                                           f"do orçamentista ({atual}; o projeto diz {v}, sem mudança nesta revisão)")
                     continue
-                _escrever(ws, r, cols[chave], v, o, res, chave)
+                if vd and chave == "largura":
+                    _item(res, "L. GAP:vala_tronco", "Largura de fundo de vala da rede (Diretrizes: 1,5 × diâmetro "
+                          "externo; a escavação leva o talude 3:1). Decidir \"alterar\" põe um valor único de fundo "
+                          "em todos os trechos e mantém o talude", "m")
+                _escrever(ws, r, cols[chave], v, o, res, chave, item="L. GAP:vala_tronco" if vd and chave == "largura"
+                          else None, forcar=bool(vd) and chave == "largura")
+            if vd:                                      # a fórmula do modelo é de parede vertical: entra o talude
+                _escrever(ws, r, cols["vol_esc"], vd[1], "volume pelo método das seções médias (escolha do robô, "
+                          "igual ao quadro do projetista); seção pela diretriz: fundo 1,5 × Dext e talude 3:1 — "
+                          f"{VALA_DIRETRIZ} (fórmula do modelo, de parede vertical, trocada)", res,
+                          "volume de escavação", forcar=True)
+            if t.get("pv_existente"):
+                _pv_existente(ws, r, t, cols_pv, res)
+            if t.get("fora_legenda"):
+                _executado_para_decidir(ws, r, t, cols, cols_pv, res, lev)
             if "largura" in cols:
-                medidas.append((t, _largura_numero(ws.cell(r, cols["largura"]).value, t)))
+                medidas.append((t, _largura_numero(ws.cell(r, cols["largura"]).value, t), bool(vd)))
             sub = _sob_pavimento(lev, t) if "area_vala" in cv else None
             if sub and not sub["sob_pavimento"]:
                 _escrever(ws, r, cv["area_vala"], 0, f"sem recomposição de pavimento: {sub['motivo']} (rede "
@@ -430,6 +529,9 @@ def _preencher_gap(wb, lev, res, anterior=None, info=None):
                 area_rec += (w or (medidas[-1][1] if medidas else None) or 0) * (t.get("comp") or 0)
     if "L. GAP:recomposicao_tronco" in res["_itens"]:
         res["_itens"]["L. GAP:recomposicao_tronco"]["valor"] = round(area_rec, 2)
+    fundos = [L for _, L, tal in medidas if tal and L is not None]
+    if fundos and "L. GAP:vala_tronco" in res["_itens"]:  # células com fórmula: o valor do item é a média dos fundos
+        res["_itens"]["L. GAP:vala_tronco"]["valor"] = round(sum(fundos) / len(fundos), 3)
     _premissa_x_projetista(ws, cols, medidas, lev, res)
     for chave in sorted(premissa):
         res["alertas"].append(f"L. GAP, coluna \"{chave}\": o projeto não informa; ficou o valor da planilha-modelo "
@@ -449,8 +551,9 @@ RAMAIS = (("ramal c/ corte", "RAMAL C/ CORTE", "L. GAP:ramal_c",
 
 
 def _grupo_ramal(i):
-    """Linha da L. GAP de um ramal de ramais.itens (classe "fora" nunca vai à planilha)."""
-    if i["classe"] == "fora":
+    """Linha da L. GAP de um ramal de ramais.itens (só "projeto" e "bl_avulsa" vão à planilha; "fora", "existente" e
+    "executada" nunca)."""
+    if i["classe"] not in ("projeto", "bl_avulsa"):
         return None
     if i.get("premissa"):                               # PV ausente: com corte, o lado conservador
         return "ramal c/ corte (premissa pv ausente)"
@@ -462,6 +565,31 @@ def _soma(vals):
     """Soma digitada como o orçamentista faz (=18.57+3.51+…); uma parcela: o número; nenhuma: 0."""
     vals = [f"{v:.2f}".rstrip("0").rstrip(".") for v in vals]
     return 0 if not vals else float(vals[0]) if len(vals) == 1 else "=" + "+".join(vals)
+
+
+RAMAL_DIRETRIZ = {0.4: (0.90, 0.72), 0.6: (1.62, 1.21)}   # Ø: escavação e reaterro (m³/m), Execução 2010, 17.3-II
+
+
+def _vala_ramal(ws, r, cols):
+    """(fórmula da largura, largura com a profundidade do modelo, origem) da linha de ramal r: largura = escavação da
+    diretriz ÷ profundidade média, para largura × profundidade × comprimento dar o volume da diretriz qualquer que
+    seja a profundidade. None: Ø fora da diretriz, coluna ausente, largura ou escavação com outra fórmula do modelo."""
+    if not {"secao", "prof_mont", "prof_jus", "largura", "vol_esc", "comp"} <= set(cols):
+        return None
+    d = numero(ws.cell(r, cols["secao"]).value)
+    esc, reat = RAMAL_DIRETRIZ.get(round(d, 2) if d else None, (None, None))
+    m, j = (ws.cell(r, cols[k]) for k in ("prof_mont", "prof_jus"))
+    f = f"=IF({m.coordinate}+{j.coordinate}>0,{esc}*2/({m.coordinate}+{j.coordinate}),0)"
+    o, p = ws.cell(r, cols["largura"]).value, str(ws.cell(r, cols["vol_esc"]).value)
+    tem = lambda k: re.search(rf"(?<![A-Z$]){ws.cell(r, cols[k]).column_letter}\$?{r}(?!\d)", p)
+    if not esc or formula(o) and o != f or not (formula(p) and tem("largura") and tem("comp")) \
+            or m.value in (None, "") or j.value in (None, ""):
+        return None
+    h = (m.value + j.value) / 2 if all(isinstance(c.value, (int, float)) for c in (m, j)) else None
+    return f, round(esc / h, 3) if h else None, (
+        f"Diretrizes de Execução 2010, item 17.3-II: ramal Ø {_br(d)} m → {_br(esc)} m³/m de escavação e {_br(reat)} "
+        f"m³/m de reaterro; largura = {_br(esc)} ÷ profundidade média do ramal, para a escavação da planilha dar "
+        f"{_br(esc)} m³/m (o reaterro da planilha = escavação − tubo − base da recomposição)")
 
 
 def _preencher_ramais(wb, lev, res):
@@ -538,7 +666,13 @@ def _preencher_ramais(wb, lev, res):
                 _item(res, "L. GAP:prof_ramal", "Profundidade dos ramais (o projeto não informa)", "m")
                 _mantido(ws, r, cols[k], (prem.get("profundidade_ramal") or {}).get("texto")
                          or f"{PREMISSA}profundidade do ramal da planilha-modelo", res, item="L. GAP:prof_ramal")
-        if "largura" in cols:
+        vr = _vala_ramal(ws, r, cols)
+        if vr:
+            _item(res, "L. GAP:vala_ramal", "Largura de vala dos ramais (Diretrizes de Execução 2010, item 17.3-II: "
+                  "escavação fixa por metro conforme o diâmetro)", "m", valor=vr[1])
+            _escrever(ws, r, cols["largura"], vr[0], vr[2], res, "largura", item="L. GAP:vala_ramal",
+                      forcar=formula(ws.cell(r, cols["largura"]).value))
+        elif "largura" in cols:
             _item(res, "L. GAP:vala_ramal", "Largura de fundo de vala dos ramais (planilha-modelo)", "m")
             _mantido(ws, r, cols["largura"], f"{PREMISSA}largura de fundo de vala do ramal da planilha-modelo (o "
                      "projeto não informa a da escavação)", res, item="L. GAP:vala_ramal")
@@ -550,7 +684,7 @@ def _preencher_ramais(wb, lev, res):
                    (prem.get("largura_recomposicao_ramal") or {}).get("texto")
                    or f"{PREMISSA}largura de fundo de vala do ramal da planilha (o projetista não dá a do corte)")
             _recompor(ws, r, w, txt, res, "L. GAP:recomposicao_ramal", cv, base, cols)
-            area += (w or _largura_numero(ws.cell(r, cols["largura"]).value, {}) or 0) * m
+            area += (w or (vr and vr[1]) or _largura_numero(ws.cell(r, cols["largura"]).value, {}) or 0) * m
         elif "area_vala" in cv and formula(ws.cell(r, cv["area_vala"]).value):   # linha copiada da com corte
             _escrever(ws, r, cv["area_vala"], 0, "ramal sem corte: sem recomposição de pavimento", res, "área da vala",
                       forcar=True)
@@ -589,15 +723,16 @@ def _premissa_x_projetista(ws, cols, medidas, lev, res):
                   if norm_rotulo(c.value).startswith("escoramento")), None)
     lim = next((float(m[1]) for r in range(1, ws.max_row + 1) for f in [ws.cell(r, c_esc).value if c_esc else None]
                 if formula(f) for m in [re.search(r">=?\s*(\d+(?:\.\d+)?)", f)] if m), None)
-    ok = [(t, L, ((t.get("prof_mont") or 0) + (t.get("prof_jus") or 0)) / 2, t.get("comp") or 0)
-          for t, L in medidas if L is not None]
-    res["_vala"] = {"larg": sorted({round(L, 2) for _, L, _, _ in ok}), "lim": lim}
+    pm, pj = (lambda t: t.get("prof_mont") or 0), (lambda t: t.get("prof_jus") or 0)
+    ok = [(t, L, (pm(t) + pj(t)) / 2, t.get("comp") or 0, (pm(t) ** 2 + pj(t) ** 2) / 6 if tal else 0)
+          for t, L, tal in medidas if L is not None]       # último: o acréscimo do talude 3:1 na seção (m²)
+    res["_vala"] = {"larg": sorted({round(L, 2) for _, L, _, _, _ in ok}), "lim": lim}
     tubo = lambda t: math.pi * (1.2 * (t.get("secao") or 0) / 2) ** 2 * N_TUBOS.get(t.get("tipo"), 1)
-    contas = [("Volume de escavação de vala (m³)", "vol_esc", lambda t, L, H, F: H * L * F),
+    contas = [("Volume de escavação de vala (m³)", "vol_esc", lambda t, L, H, F, X: (H * L + X) * F),
               ("Volume de reaterro de vala (m³; escavação − tubo)", "vol_reat",
-               lambda t, L, H, F: (H * L - tubo(t)) * F),
+               lambda t, L, H, F, X: (H * L + X - tubo(t)) * F),
               ("Escoramento de vala (m²)", "escoramento",
-               lambda t, L, H, F: 2 * F * H if lim is not None and H >= lim else 0)]
+               lambda t, L, H, F, X: 2 * F * H if lim is not None and H >= lim else 0)]
     linhas = []
     for nome, k, conta in contas:
         sel = [x for x in ok if x[0].get(k) is not None]
@@ -611,7 +746,7 @@ def _premissa_x_projetista(ws, cols, medidas, lev, res):
                   if t.get("recomposicao")}.values())
     if notas and ok and not _largura_corte(lev):       # com a largura do corte, a recomposição já é a do projetista
         linhas.append(("Área de recomposição de vala (m²; largura × comprimento)",
-                       round(sum(L * F for _, L, _, F in ok), 2), round(sum(t.get("area") or 0 for t in notas), 2),
+                       round(sum(L * F for _, L, _, F, _ in ok), 2), round(sum(t.get("area") or 0 for t in notas), 2),
                        f"L. GAP (largura × comprimento) × nota de recomposição do projetista ({len(notas)} linhas, "
                        f"{notas[0]['origem'].split(',')[0]})"))
     difs = []
@@ -622,6 +757,13 @@ def _premissa_x_projetista(ws, cols, medidas, lev, res):
                         f"{nome.split(' (')[0].lower()} {_br(a)} × {_br(b)}")
     if difs:
         larg = ", ".join(_br(x) for x in res["_vala"]["larg"]) or "?"
+        if any(x[4] for x in ok):                       # a vala já é a das Diretrizes (onde a diretriz cabe)
+            res["alertas"].append(f"Premissa × projetista na L. GAP: com a vala das Diretrizes (fundo 1,5 × diâmetro "
+                                  f"externo, talude 3:1) e, nas redes duplas e triplas, a largura da planilha-modelo "
+                                  f"(fundo {larg} m), a planilha dá {'; '.join(difs)} em relação ao quadro do "
+                                  "projetista. Conferir o quadro do projetista; para outra largura, decida o item na "
+                                  "aba DECISÕES ou informe \"largura vala: <m>\" no formulário ✏️ e gere de novo.")
+            return
         res["alertas"].append(f"Premissa × projetista na L. GAP: com a largura de fundo de vala da planilha ({larg} m) "
                               f"a planilha dá {'; '.join(difs)} em relação ao projetista, que usa 1,5 × diâmetro "
                               "externo (as notas da própria L. GAP dizem o mesmo). Isso muda escavação, reaterro, "
@@ -646,7 +788,9 @@ def _conta(v):
 
 def _bocas_de_lobo(wb, lev, res):
     """Bocas de lobo do RESUMO (premissa do modelo) × soma da coluna B.L do quadro do projetista."""
-    bl = [t.get("bl") for t in (lev.get("gap") or {}).get("trechos") or [] if t.get("bl") is not None]
+    inc = res.get("_incluir_executado")                 # incluído o executado: conta as BL do quadro dele
+    bl = [t.get("bl_projeto") if inc and t.get("fora_legenda") else t.get("bl")
+          for t in (lev.get("gap") or {}).get("trechos") or [] if t.get("bl") is not None]
     cel = _quadro_resumo(aba(wb, "RESUMO"), "boca de lobo", {t: t for t in ("simples", "dupla", "tripla")})
     vals = [_conta(c.value) for c in cel.values() if _conta(c.value) is not None]
     if not bl or not vals:
@@ -663,8 +807,12 @@ def _bocas_de_lobo(wb, lev, res):
                f"({len(bl)} trechos)"
         res["divergencias"].append(_div_res("premissa × projetista: bocas de lobo (un)", a, b, onde,
                                             "premissa × projetista"))
+        fora = ((lev.get("rede") or {}).get("fora_do_orcamento") or {}).get("bl_quadro")
         res["alertas"].append(f"Bocas de lobo: o RESUMO da planilha-modelo tem {_br(a, 0)} (simples, dupla e tripla); "
-                              f"a coluna B.L do quadro do projetista soma {_br(b, 0)}. O valor não foi trocado: informe "
+                              f"a coluna B.L do quadro do projetista soma {_br(b, 0)}"
+                              + (f" nos trechos a executar ({_br(fora, 0)} BL de trechos que a legenda do projeto "
+                                 "marca como já executados ficaram fora)" if fora else "")
+                              + ". O valor não foi trocado: informe "
                               "\"bl simples/bl dupla/bl tripla\" no formulário ✏️ se for o caso.")
 
 
@@ -822,6 +970,12 @@ def _espessuras_rec(ws, rest, r_seg, res):
                                   f"base + CBUQ somam {_br((vals['base'] + vals['cbuq']) * 100, 0)} cm — conferir")
 
 
+CAPA_DIRETRIZ = 0.03                                    # m de CBUQ na recomposição sobre a vala
+CAPA_ORIGEM = ("padrão SEINFRA 2022 de reconstrução do pavimento sobre a vala, fonte dos 3 cm (X-DIRETRIZES/…/"
+               "02-DESENHOS BASICOS - PAV/SEINFRA-PADRÃO-RECUP_PAV-2022.dwg: \"REVESTIMENTO ASFÁLTICO TIPO CBUQ\" "
+               "e=3cm); Diretrizes de Execução 2010, item 5: espessura mínima de 3,00 cm de CBUQ do pavimento novo")
+
+
 def _preencher_recuperacao(wb, lev, res):
     """Aba 'RECUPERAÇÃO' (fresagem e CBUQ sobre as valas): área por Tipo das hachuras Pav-Rec do projeto; a
     espessura por Tipo o projeto não liga à hachura: a da linha correspondente do modelo, premissa declarada.
@@ -853,10 +1007,12 @@ def _preencher_recuperacao(wb, lev, res):
         _escrever(ws, r, hdr.column, f"Pav-Rec Tipo {n}", o, res, "rótulo")
         _item(res, f"RECUPERAÇÃO:tipo_{n}", f"Fresagem e CBUQ sobre as valas: área da hachura Pav-Rec Tipo {n}", "m²")
         _escrever(ws, r, hdr.column + 1, t["area"], o, res, "área", item=f"RECUPERAÇÃO:tipo_{n}")
-        _item(res, f"RECUPERAÇÃO:espessura_tipo_{n}", f"Espessura do CBUQ sobre as valas, Pav-Rec Tipo {n} (o projeto "
-              "não liga espessura à hachura)", "m")
-        _mantido(ws, r, ce, f"{PREMISSA}espessura da linha {k + 1} da planilha-modelo; o projeto não diz a espessura "
-                 f"do Tipo {n} da hachura Pav-Rec", res, item=f"RECUPERAÇÃO:espessura_tipo_{n}")
+        _item(res, f"RECUPERAÇÃO:espessura_tipo_{n}", f"Espessura do CBUQ sobre as valas, Pav-Rec Tipo {n} (projeto; "
+              "sem ela, a das Diretrizes)", "m")
+        e, oe = (t["espessura"], t.get("origem_espessura") or o) if t.get("espessura") else \
+            (CAPA_DIRETRIZ, f"{CAPA_ORIGEM}; o projeto não diz a espessura do Tipo {n} da hachura Pav-Rec (a linha "
+                            f"{k + 1} da planilha-modelo tinha {ws.cell(r, ce).value})")
+        _escrever(ws, r, ce, e, oe, res, "espessura", item=f"RECUPERAÇÃO:espessura_tipo_{n}")
     for r in rows[len(tipos):] if tipos else ():
         _escrever(ws, r, hdr.column + 1, 0, "parcela digitada da planilha-modelo sem hachura correspondente no "
                   "projeto (saiu)", res, "área")
@@ -872,6 +1028,9 @@ def _calcada_bl(wb, ws, lev, res):
     c = ws.cell(r, t.column + 1)
     n = next((p.get("n") for p in lev.get("premissas") or [] if p["id"] == "calcada_bl"), None) \
         or round(sum(x.get("bl") or 0 for x in (lev.get("gap") or {}).get("trechos") or []))
+    if res.get("_incluir_executado"):                   # decisão de incluir o executado: as BL desses trechos voltam
+        n += round(sum(x.get("bl_projeto") or 0 for x in (lev.get("gap") or {}).get("trechos") or []
+                       if x.get("fora_legenda")))
     m = re.match(r"^=([\d.]+)/([\d.]+)\*[\d.]+$", str(c.value))   # revisão: a conta do robô já está na célula
     area, bl = (float(m[1]), float(m[2])) if m else (_conta(c.value), sum(
         v for v in (_conta(x.value) for x in _quadro_resumo(aba(wb, "RESUMO"), "boca de lobo",
@@ -954,6 +1113,12 @@ def _abas_novas(wb, lev, res):
         o.append([e["aba"].strip(), e["celula"], e["valor"], e["origem"]])
     for s in lev.get("sem_medida") or []:
         o.append(["—", "—", "—", s])
+    for t in ((lev.get("rede") or {}).get("fora_do_orcamento") or {}).get("trechos") or []:
+        dados = [f"rede {t['grupo']}" if t.get("grupo") else "", f"Ø {_br(t['secao'])} m" if t.get("secao") else "",
+                 f"{_br(t.get('bl') or 0, 0)} BL no quadro", "o PV ficou como poço de ligação" if t.get("pv_ligacao")
+                 else ""]
+        o.append(["—", "—", t["comp"], f"fora do orçamento — trecho {t['de']}–{t['para']} "
+                  f"({', '.join(x for x in dados if x)}): {t['origem']}"])
     d = wb.create_sheet("DIVERGÊNCIAS")
     d.append(["Item", "Robô", "Projetista", "Diferença", "Dif. %", "Onde olhar", "Tipo"])
     divs = (lev.get("divergencias") or []) + (res.get("divergencias") or [])
@@ -1002,8 +1167,8 @@ INFO_CHAVES = {"obra": "obra", "prazo": "prazo", "local": "dt_local", "aterro": 
                "bl simples": "bl_simples", "bl dupla": "bl_dupla", "bl tripla": "bl_tripla", "laudos": "laudos",
                "trafego": "trafego", "estudo de trafego": "trafego", "eiv": "eiv", "data-base": "data_base",
                "data base": "data_base", "bdi": "bdi", "largura vala": "largura_vala", "largura de vala": "largura_vala",
-               "largura_vala": "largura_vala", "vala": "vala"}
-INFO_TEXTO = ("obra", "data_base", "vala")                # vala: "1,5 x Dext" (largura de fundo = 1,5 × diâmetro externo)
+               "largura_vala": "largura_vala", "vala": "vala", "escopo": "escopo"}
+INFO_TEXTO = ("obra", "data_base", "vala", "escopo")   # vala: "1,5 x Dext"; escopo: tudo ou remanescente
 INFO_SIM_NAO = {"laudos": ("laudo",), "trafego": ("trafego",), "eiv": ("vizinhanca",)}   # seção das PRELIMINARES
 ORIGEM_BOT = "informado no bot"
 _ARITMETICA = re.compile(r"^=[\d.,+\-*/() ]+$")         # soma digitada (=37+6): pode ser trocada
@@ -1022,6 +1187,10 @@ def ler_info(texto):
             erros.append(f"campo desconhecido: {k}")
         elif not v or v in ("-", "—"):
             info[chave] = None
+        elif chave == "escopo" and norm_rotulo(v) not in ("tudo", "remanescente"):
+            erros.append(f"escopo: \"{v}\" — use tudo (obra nova) ou remanescente")
+        elif chave == "escopo":
+            info[chave] = norm_rotulo(v)
         elif chave in INFO_TEXTO:
             info[chave] = v
         elif chave in INFO_SIM_NAO:
@@ -1161,7 +1330,9 @@ def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, deciso
     wb = openpyxl.load_workbook(modelo, keep_links=True)
     validar_decisoes(decisoes)
     res = {"saida": Path(saida), "escritas": [], "alertas": list(lev.get("avisos") or []), "nao_coube": [],
-           "regime": regime, "divergencias": [], "valores": {}, "_itens": {}}
+           "regime": regime, "divergencias": [], "valores": {}, "_itens": {},
+           "_incluir_executado": any(d.get("id") == EXECUTADO and d.get("decisao") == "alterar"
+                                     and (numero(d.get("novo_valor")) or 0) > 0 for d in decisoes or [])}
     _preencher_gap(wb, lev, res, anterior, info)
     _preencher_ramais(wb, lev, res)
     _preencher_pav(wb, lev, res)
@@ -1196,6 +1367,10 @@ def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, deciso
     _composicao_escoramento(wb, serv, cache, res)
     _memoria_incoerente(wb, serv, cache, res)
     _aplicar_decisoes(wb, res, decisoes)
+    if res["_incluir_executado"] and EXECUTADO not in res["_decisoes"]:
+        res["alertas"].append("Decisão de incluir a rede executada em outro contrato não foi aplicada ao tubo e aos "
+                              "poços (o item mudou); as calçadas e a soma da coluna B.L já contaram as bocas de "
+                              "lobo desses trechos — decida o item de novo")
     res["decididos"] = _decididos(wb, res, serv)
     _abas_novas(wb, lev, res)
     Path(saida).parent.mkdir(parents=True, exist_ok=True)
@@ -1451,6 +1626,11 @@ def _aplicar_decisoes(wb, res, decisoes):
             m = _ROUND.match(str(c.value))
             if d["decisao"] == "retirar":
                 nv = 0
+            elif "original" in e:                       # linha zerada pelo robô: volta o do projeto/modelo
+                o = e["original"]
+                nv = (o if novo else 0) if isinstance(o, str) else round(o * novo / v, 2) if v else 0
+            elif it["igual"]:                           # largura/profundidade/espessura: o valor em cada célula
+                nv = novo
             elif m and k is not None:
                 a = float(m[1]) * k if re.fullmatch(r"[\d.]+", m[1]) else None
                 nv = f"=ROUND({a:.4g}*{m[2]},2)" if a is not None else f"=ROUND({k:.4g}*{m[1]}*{m[2]},2)"
@@ -1579,7 +1759,8 @@ import zipfile  # noqa: E402
 from datetime import date  # noqa: E402
 from urllib.parse import quote, unquote  # noqa: E402
 
-from sei_tabelas import BIBLIOTECA  # noqa: E402
+import sei_tabelas_unidade  # noqa: E402
+
 
 PAPEIS = ("onerado", "desonerado", "memoria")
 NOMES_PDF = {"onerado": "Anexo V Orçamento Onerado.pdf", "desonerado": "Anexo V Orçamento Desonerado.pdf",
@@ -1618,8 +1799,9 @@ def modelos_da_obra(pasta):
 
 
 def copia_com_tabelas_locais(xlsx, destino):
-    """Cópia do xlsx com os vínculos '.../40_Tabelas Atuais/<resto>' apontando para BIBLIOTECA/<resto>, para o
-    recálculo de conferência no Pi. Vínculo sem tabela local: fica o valor guardado no arquivo (alerta)."""
+    """Cópia do xlsx com os vínculos '.../40_Tabelas Atuais/<resto>' apontando para o arquivo na biblioteca do robô
+    ou, se lá não houver, na pasta da unidade (sei_tabelas_unidade.achar), para o recálculo de conferência no Pi.
+    Vínculo sem tabela local (ou que sai da pasta, como '..'): fica o valor guardado no arquivo (alerta)."""
     alertas = []
     destino = Path(destino)
     with zipfile.ZipFile(xlsx) as zi, zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as zo:
@@ -1631,8 +1813,8 @@ def copia_com_tabelas_locais(xlsx, destino):
                 alvo = unquote(m[1]) if m else ""
                 if "40_Tabelas Atuais/" in alvo:
                     resto = alvo.split("40_Tabelas Atuais/", 1)[1]
-                    local = Path(BIBLIOTECA) / resto
-                    if local.exists():
+                    local = sei_tabelas_unidade.achar(resto)     # vínculo de terceiros: recusa '..' e absoluto
+                    if local and local.is_file():                  # achar("") devolve a própria pasta
                         txt = txt.replace(m[0], f'Target="{quote("file://" + str(local), safe=":/")}"')
                         dado = txt.encode("utf-8")
                     else:
@@ -1774,12 +1956,13 @@ def _para_xlsx_modelo(arq, pasta):
     return Path(sei_orcamento.para_xlsx(arq, pasta)) if Path(arq).suffix.lower() != ".xlsx" else Path(arq)
 
 
-def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=None):
+def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=None, escopo=None, o_que_entra=None):
+    """escopo/o_que_entra: demanda.escopo da análise do processo ou do formulário (sei_levantamento.levantamento)."""
     import sei_levantamento
     dig = re.sub(r"\D", "", numero)
     base_dir = pasta_obra(dig) / f"R{rev}"
     base_dir.mkdir(parents=True, exist_ok=True)
-    lev = lev or sei_levantamento.levantamento(arquivos)
+    lev = lev or sei_levantamento.levantamento(arquivos, escopo=escopo, o_que_entra=o_que_entra)
     info = estado_obra(dig).get("info")                   # formulário "Informações da obra" do bot
     (base_dir / "levantamento.json").write_text(json.dumps(lev, ensure_ascii=False, indent=1, default=str),
                                                 encoding="utf-8")
@@ -1916,7 +2099,7 @@ def _comparativo(arq, comp, base_valores, escritas):
     return pintadas
 
 
-def revisar(numero, arquivos, obra=None, lev=None, decisoes=None):
+def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o_que_entra=None):
     """Revisão nova do projeto: novo levantamento sobre a versão aprovada (ou a última do robô). As decisões do
     orçamentista (padrão: estado_obra[dig]["decisoes"]) valem de novo pelo id do item."""
     import sei_levantamento
@@ -1928,7 +2111,7 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None):
             for p in PAPEIS}
     if not all(base.values()):
         raise RuntimeError("revisão sem planilha anterior: rode o orçamento inicial")
-    lev = lev or sei_levantamento.levantamento(arquivos)
+    lev = lev or sei_levantamento.levantamento(arquivos, escopo=escopo, o_que_entra=o_que_entra)
     try:
         lev_ant = json.loads((pasta_obra(dig) / f"R{rev - 1}" / "levantamento.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):

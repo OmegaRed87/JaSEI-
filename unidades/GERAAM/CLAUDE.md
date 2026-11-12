@@ -55,6 +55,8 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 ## Competência da unidade e correções dos servidores
 **Correções.** Se a pasta do processo tiver `correcao.json`, ela vale mais que a sua leitura. Em `aprendizados.md`, leia as ~40 últimas linhas e faça grep pela sigla da unidade remetente e pelo assunto.
 
+**Papel da unidade e dever de responder.** Siga `.claude/regras/papel_da_unidade.md`: tudo o que for atribuição da GERAAM (art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico, apoio à desapropriação) sai com resposta sugerida, fundamentada primeiro no contrato e nas regras de medição que a unidade aplica (as da seção "Conferências da unidade"), no ato que a unidade usa.
+
 **Competência.** `competencia_gerest` (= competência da unidade) sempre, pelo Regimento da SEINFRA, art. 24 para a GERAAM. Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação; DIRPPO, art. 21: decisão da diretoria). Com "não" ou "em parte", `destino_sugerido` leva a sigla e a sugestão de resposta é o encaminhamento (`.claude/regras/rede_competencias.md` para fora da SEINFRA).
 
 **Confiança.** "alta" só com o documento do pedido e os da unidade na passagem lidos e competência clara; "média" se faltou documento (ex.: planilha só em PDF ilegível) ou a competência depende de interpretação; "baixa" na triagem ("baixa — triagem"). Diga sempre o motivo em uma frase que o servidor administrativo entenda (ex.: "média: a planilha 1180 não abriu").

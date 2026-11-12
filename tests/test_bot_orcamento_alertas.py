@@ -88,7 +88,7 @@ class AcabamentosT36Tests(unittest.TestCase):
     def test_formulario_explica_vala_e_largura_vala(self):
         import sei_montagem as M
         f = sei_bot.FORM_INFO_OBRA
-        self.assertIn("vala: \nlargura vala: </code>", f)
+        self.assertIn("vala: \nlargura vala: \nescopo: </code>", f)
         self.assertIn("vala: 1,5 x Dext", f)
         self.assertIn("largura vala: 1,20", f)
         info, erros = M.ler_info("vala: 1,5 x Dext\nlargura vala: 1,20")
