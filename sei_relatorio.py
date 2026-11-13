@@ -897,7 +897,8 @@ def mesma_pessoa(a, b):
 # ------------------------------------------------------------ LaTeX
 SUBST = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_", "{": r"\{",
          "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
-         "/": r"/\allowbreak{}", "[": "{[}"}                     # siglas longas (SEINFRA/DIRPPO) quebram na barra
+         "/": r"/\allowbreak{}", "[": "{[}",                     # siglas longas (SEINFRA/DIRPPO) quebram na barra
+         '"': r"\textquotedbl{}"}    # 2026-11-13: aspas antes de "}" abortavam o pdflatex (atalho do babel brazil)
 
 
 # Símbolos de engenharia que a fonte não tem: viram matemática do LaTeX (antes "≥ 1,0 m" saía "1,0 m")

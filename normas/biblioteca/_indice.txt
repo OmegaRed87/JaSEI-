@@ -53,6 +53,7 @@ Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são gran
 - [referência técnica] goinfra_ip_10_2018_projeto_pavimentacao.txt — GOINFRA IP-10/2018 — Projeto de Pavimentação (referência estadual)
 - [referência técnica] goinfra_ip_13_2018_projeto_drenagem.txt — GOINFRA IP-13/2018 — Projeto de Drenagem (referência estadual)
 - [referência técnica] criterios_orcamento_goinfra_2025_09.txt — GOINFRA (PL-GECOC) — Critérios para Orçamento de Obras Civis, 29/09/2025 (referência estadual; só obras civis)
+- [referência técnica] abnt_nbr_8890_2020_tubos_concreto.txt — ABNT NBR 8890:2020 — Tubos de concreto para água pluvial e esgoto: classes, espessuras e forças mínimas (só os dados da conferência; não é a norma inteira)
 - [procedimento interno] in_01_2024_gerest_procedimento_interno.txt — IN-01/2024 GEREST — procedimento interno de análise de projetos (NÃO oficial)
 
 Desenhos padrão municipais (imagens): ../desenhos_padrao/_indice.txt

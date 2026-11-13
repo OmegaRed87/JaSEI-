@@ -37,6 +37,8 @@ SITUACAO = {"não confere": ("nc", "Não confere", r"\respostanc"), "nao confere
             "atenção": ("at", "Atenção", r"\respostaat"), "atencao": ("at", "Atenção", r"\respostaat"),
             "não verificável": ("nv", "Não verificável", r"\respostanr"),
             "nao verificavel": ("nv", "Não verificável", r"\respostanr"),
+            "não verificada": ("nv", "Não verificada", r"\respostanr"),
+            "nao verificada": ("nv", "Não verificada", r"\respostanr"),
             "confere": ("ok", "Confere", r"\respostaok")}
 ORDEM = {"nc": 0, "at": 1, "nv": 2, "ok": 3}
 MAX_TRECHO = 900                # caracteres do texto de cada dispositivo no detalhamento
@@ -98,6 +100,67 @@ def rotulo_norma(d):
             nome = curto
             break
     return f"{nome}, {d['referencia']}" if d.get("referencia") else nome
+
+
+# ------------------------------------------------------------ pranchas
+def pranchas_faltando(pasta, a=None):
+    """2026-11-13: confere se a análise registrou uma linha por prancha (.claude/regras/pranchas.md). Para cada desenho
+    do processo, o esperado é o número de folhas (páginas com imagem do PDF; folhas com imagem do DWG) e o achado são
+    as linhas de "pranchas" que citam o número SEI dele. PDF e DWG de mesmo nome são o mesmo jogo de pranchas (vale o
+    maior). Devolve [{"desenho", "esperado", "achado"}] só dos que ficaram incompletos."""
+    pasta = Path(pasta)
+    a = a if a is not None else R.ler_json(pasta / "analise.json")
+    linhas = [str(p.get("documento") or "") for p in a.get("pranchas") or (a.get("conferencia_tecnica") or {}).get("pranchas")
+              or [] if isinstance(p, dict)]
+    grupos = {}
+    for d in R.ler_json(pasta / "dados.json").get("documentos") or []:
+        if not d.get("desenho"):
+            continue
+        nome = str(d.get("nome") or "")
+        num = re.search(r"\((\d{6,})\)", nome)
+        if d.get("formato") in ("dwg", "dxf"):
+            txt = pasta / "documentos" / f"{int(d.get('ordem') or 0):03d}_dwg.txt"
+            if not txt.exists():
+                continue                                 # DWG não lido: a falta já aparece em _cad.txt
+            legenda = next((l for l in txt.read_text(encoding="utf-8", errors="ignore").splitlines()[:4]
+                            if l.startswith("Imagens:")), "")
+            folhas = len(re.findall(r"folha[^;]*? inteira", legenda)) or 1
+        else:
+            folhas = sum(1 for x in d.get("imagens") or [] if re.search(r"_img_p\d+\.png$", x))
+        if not folhas:
+            continue
+        g = grupos.setdefault(re.sub(r"\s*\(\d+\)\s*$", "", nome).strip().lower(), {"desenho": nome, "esperado": 0, "nums": []})
+        g["esperado"] = max(g["esperado"], folhas)
+        if num:
+            g["nums"].append(num.group(1))
+    falta = []
+    for g in grupos.values():
+        achado = sum(1 for l in linhas if any(n in l for n in g["nums"]))
+        if achado < g["esperado"]:
+            falta.append({"desenho": re.sub(r"\s*\(\d+\)\s*$", "", g["desenho"]) + " (" + ", ".join(g["nums"]) + ")",
+                          "esperado": g["esperado"], "achado": achado})
+    return falta
+
+
+def lacunas(pasta, a=None):
+    """2026-11-13: o que a análise aprofundada de projeto deixou incompleto ou incoerente, em frases para o servidor:
+    prancha sem linha de conferência, dados de cálculo não gravados (sem eles o robô não refaz as contas) e número
+    de itens "não conferem" da sugestão de resposta diferente do da conferência técnica."""
+    pasta = Path(pasta)
+    a = a if a is not None else R.ler_json(pasta / "analise.json")
+    ct = a.get("conferencia_tecnica")
+    avisos = [f"Pranchas sem registro de conferência — {f['desenho']}: {f['achado']} de {f['esperado']}"
+              for f in pranchas_faltando(pasta, a)]
+    if isinstance(ct, dict):
+        if not (pasta / "calculos_entrada.json").exists():
+            avisos.append("A análise não gravou os dados de cálculo: as contas não foram refeitas pelo robô. "
+                          "Use 🧮 Conferir cálculos no cartão do processo")
+        nc = sum(1 for chave, _, _ in EIXOS for x in ct.get(chave) or [] if isinstance(x, dict) and situacao(x)[0] == "nc")
+        dito = re.search(r"(\d+)\s+(?:itens\s+)?não conferem", str(a.get("provavel_resposta") or ""))
+        if dito and int(dito.group(1)) != nc:
+            avisos.append(f"A sugestão de resposta fala em {dito.group(1)} itens que não conferem, e a conferência "
+                          f"técnica tem {nc}: vale a conferência técnica")
+    return avisos
 
 
 # ------------------------------------------------------------ dados
@@ -198,6 +261,28 @@ def gerar_tex(d):
                 add(rf"\quad {esc(ref)} & " + ", ".join(rf"{x['sit'][2]}\,{x['id']}" for x in lista) + r" \\")
         add(r"\bottomrule\end{longtable}}")
         add(r"\notarodape{\respostanc\ não confere · \respostaat\ atenção · \respostanr\ não verificável · \respostaok\ confere.}")
+
+    pranchas = [p for p in a.get("pranchas") or ct.get("pranchas") or [] if isinstance(p, dict) and (p.get("folha") or p.get("titulo"))]
+    if pranchas:                                     # 2026-11-13: toda prancha do projeto tem a sua linha
+        sit = [SITUACAO.get(str(p.get("resultado", "")).strip().lower(), ("nv", str(p.get("resultado") or "—"), r"\respostanr"))
+               for p in pranchas]
+        fora = sum(1 for s in sit if s[0] == "nv")
+        add(rf"\subsection{{Pranchas conferidas ({len(pranchas) - fora} de {len(pranchas)})}}")
+        add(r"{\small\begin{longtable}{@{}L{40mm}L{13mm}L{38mm}L{24mm}L{48mm}@{}}\toprule "
+            r"Documento & Folha & Título & Resultado & O que foi conferido e o que se achou \\ \midrule\endhead")
+        for p, s in zip(pranchas, sit):
+            texto = " — ".join(t for t in (str(p.get("conferido") or "").strip(), str(p.get("observacao") or "").strip()) if t)
+            add(rf"{esc(p.get('documento') or '', 90)} & {esc(p.get('folha') or '', 12)} & {esc(p.get('titulo') or '', 80)} & "
+                rf"{marca(s)} & {{\footnotesize {esc(texto, 400)}}} \\")
+        add(r"\bottomrule\end{longtable}}")
+        if fora:
+            add(rf"\notarodape{{{fora} prancha(s) não verificada(s): o motivo está na última coluna.}}")
+    try:
+        avisos = lacunas(d["pasta"], a)
+    except Exception:
+        avisos = []
+    if avisos:                                       # o que ficou incompleto na análise fica à vista
+        add(r"\aviso{\textbf{Conferir nesta análise:} " + "; ".join(esc(x) for x in avisos) + ".}")
 
     if a.get("provavel_resposta"):
         add(r"\subsection{Conclusão e sugestão de resposta}")

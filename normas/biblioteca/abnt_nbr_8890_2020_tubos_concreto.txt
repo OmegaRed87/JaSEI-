@@ -1,0 +1,74 @@
+ABNT NBR 8890:2020 — Tubo de concreto de seção circular para água pluvial e esgoto sanitário — Requisitos e métodos de ensaios
+Quarta edição, 2020 (35 páginas). Norma de PRODUTO: diz o que o tubo tem de resistir no ensaio, não como calcular a carga no tubo enterrado.
+Vigência: em vigor (edição de 2020, a mais recente conhecida em 12/11/2026).
+Como citar: ABNT NBR 8890:2020 (Tubo de concreto de seção circular para água pluvial e esgoto sanitário), Tabela A.5.
+Uso: referência técnica. Pela regra do robô, NBR só fundamenta exigência se constar do processo; aqui serve para conferir e alertar.
+
+[Nota do robô (não é texto da norma), 2026-11-12: este arquivo NÃO é a norma inteira. A norma é protegida por direito
+autoral; aqui ficam só os dados que a conferência usa (classes, espessuras e forças mínimas), com a origem de cada um.
+- Identificação, escopo, definições e Tabelas A.1 e A.2: texto da edição de 2020 copiado pelo servidor em 12/11/2026.
+- Forças mínimas de compressão diametral (Tabelas A.4 e A.5): valores reproduzidos em trabalho acadêmico público
+  (UTFPR, Toledo, 2019, "Adaptado de NBR 8890 (ABNT, 2018)"). FALTA CONFERIR com as Tabelas A.4 e A.5 da edição de 2020.]
+
+1 ESCOPO (resumo)
+Requisitos para fabricação e aceitação de tubos de concreto de seção circular simples, armados, reforçados com fibras
+de aço e armados com reforço secundário de fibras, para água pluvial, esgoto sanitário e efluente industrial. Não se
+aplica a tubos para cravação (ABNT NBR 15319).
+
+3 DEFINIÇÃO DE CLASSE (item 3)
+classe: designação dada aos tubos de concreto de acordo com os resultados correspondentes às forças isentas de fissura
+e ruptura.
+Classes: PS1 e PS2 = água pluvial, concreto simples; PA1 a PA4 = água pluvial, concreto armado; ES = esgoto, simples;
+EA2 a EA4 = esgoto, armado.
+
+5.2 DIMENSÕES E TOLERÂNCIAS (resumo)
+Diâmetro interno médio: até 1 % de diferença do diâmetro nominal. Espessura de parede: não se admite diferença para
+menos de 5 % da espessura declarada ou 5 mm, o que for menor.
+
+TABELA A.1 — Tubos para água pluvial com encaixe ponta e bolsa: espessura mínima de parede (mm)
+DN (mm) | PS1 | PS2 | PA1 | PA2 | PA3 | PA4
+200 | 30 | 30 | – | – | – | –
+300 | 30 | 30 | 45 | 45 | 45 | 45
+400 | 40 | 40 | 45 | 45 | 45 | 45
+500 | 50 | 50 | 50 | 50 | 50 | 60
+600 | 55 | 55 | 60 | 60 | 60 | 70
+700 | – | – | 66 | 66 | 75 | 80
+800 | – | – | 72 | 72 | 80 | 95
+900 | – | – | 75 | 75 | 90 | 100
+1000 | – | – | 80 | 80 | 100 | 115
+1100 | – | – | 90 | 90 | 112 | 125
+1200 | – | – | 96 | 96 | 125 | 140
+1300 | – | – | 105 | 105 | 130 | 155
+1500 | – | – | 120 | 120 | 155 | 160
+1750 | – | – | 140 | 140 | 165 | 175
+2000 | – | – | 160 | 160 | 170 | 180
+Comprimento útil mínimo: 1 000 mm. Tabela A.2 (encaixe macho e fêmea, DN a partir de 500): mesmas espessuras;
+comprimento útil mínimo de 950 mm.
+
+TABELA A.4 — Compressão diametral de tubos simples, água pluvial: força mínima de ruptura (kN/m)  [a conferir com a edição de 2020]
+DN (mm) | PS1 | PS2
+200 | 16 | 24
+300 | 16 | 24
+400 | 16 | 24
+500 | 20 | 30
+600 | 24 | 36
+
+TABELA A.5 — Compressão diametral de tubos armados, água pluvial (kN/m)  [a conferir com a edição de 2020]
+Força mínima isenta de fissura | Força mínima de ruptura
+DN (mm) | PA1 | PA2 | PA3 | PA4 | PA1 | PA2 | PA3 | PA4
+300 | 12 | 18 | 27 | 36 | 18 | 27 | 41 | 54
+400 | 16 | 24 | 36 | 48 | 24 | 36 | 54 | 72
+500 | 20 | 30 | 45 | 60 | 30 | 45 | 68 | 90
+600 | 24 | 36 | 54 | 72 | 36 | 54 | 81 | 108
+700 | 28 | 42 | 63 | 84 | 42 | 63 | 95 | 126
+800 | 32 | 48 | 72 | 96 | 48 | 72 | 108 | 144
+900 | 36 | 54 | 81 | 108 | 54 | 81 | 122 | 162
+1000 | 40 | 60 | 90 | 120 | 60 | 90 | 135 | 180
+1100 | 44 | 66 | 99 | 132 | 66 | 99 | 149 | 198
+1200 | 48 | 72 | 108 | 144 | 72 | 108 | 162 | 216
+1500 | 60 | 90 | 135 | 180 | 90 | 135 | 203 | 270
+1750 | 70 | 105 | 158 | 210 | 105 | 158 | 237 | 315
+2000 | 80 | 120 | 180 | 240 | 120 | 180 | 270 | 360
+Regra da tabela: força isenta de fissura = 40, 60, 90 e 120 kN/m por metro de diâmetro (PA1 a PA4); a força mínima de
+ruptura do tubo armado é 1,5 vez a força mínima isenta de fissura. Outras classes só por acordo entre fabricante e
+comprador.

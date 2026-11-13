@@ -44,5 +44,18 @@ class ExtrasTests(unittest.TestCase):
             self.assertEqual(json.loads((hoje / "analise.json").read_text())["profundidade"], "completa")
 
 
+    def test_conferencia_de_calculos_acompanha_a_analise(self):
+        """2026-11-13: sem isso, a aprofundada do dia seguinte saía sem as contas refeitas (26.18.000001902-6)."""
+        with tempfile.TemporaryDirectory() as tmp, patch.object(U, "BASE", Path(tmp)):
+            antiga = Path(tmp) / "caixa" / "2026-11-01" / "26_18_000000001-0"
+            hoje = Path(tmp) / "caixa" / "2026-11-02" / "26_18_000000001-0"
+            antiga.mkdir(parents=True)
+            for nome in ("analise.json", "calculos_entrada.json", "conferencia_calculos.json", "conferencia_calculos.xlsx"):
+                (antiga / nome).write_text("{}")
+            C.copiar_extras(antiga, hoje)
+            for nome in ("calculos_entrada.json", "conferencia_calculos.json", "conferencia_calculos.xlsx"):
+                self.assertTrue((hoje / nome).exists(), nome)
+
+
 if __name__ == "__main__":
     unittest.main()

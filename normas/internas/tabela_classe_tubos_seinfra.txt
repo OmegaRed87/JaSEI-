@@ -1,0 +1,27 @@
+TABELA DE CLASSE DOS TUBOS DE CONCRETO POR PROFUNDIDADE — planilha de conferência usada na SEINFRA
+Regra INTERNA e empírica: guia a conferência do analista; NUNCA é fundamento de exigência nem se cita ao interessado.
+Origem: planilha de conferência da SEINFRA, passada pelo servidor em 12/11/2026. Profundidade do coletor em metros.
+O robô usa esta tabela em sei_tubos.py, ao lado da conta pela ABNT NBR 8890:2020 (normas/biblioteca/abnt_nbr_8890_2020_tubos_concreto.txt).
+
+DN (mm) | Classe | Profundidade mínima (m) | Profundidade máxima (m)
+600 | PA-1 | 1,72 | 2,02
+600 | PA-2 | 2,02 | 3,07
+600 | PA-3 | 3,07 | 5,71
+800 | PA-1 | 1,96 | 2,40
+800 | PA-2 | 2,40 | 3,89
+800 | PA-3 | 3,89 | 6,86
+1000 | PA-1 | 2,21 | 2,76
+1000 | PA-2 | 2,76 | 4,31
+1000 | PA-3 | 4,31 | 7,21
+1200 | PA-1 | 2,44 | 3,06
+1200 | PA-2 | 3,06 | 4,64
+1200 | PA-3 | 4,64 | 7,44
+1500 | PA-1 | 2,81 | 3,52
+1500 | PA-2 | 3,52 | 5,17
+1500 | PA-3 | 5,17 | 7,81
+
+[Nota do robô, 2026-11-12: a tabela não traz os demais diâmetros (400, 500, 700, 900 mm…), nem profundidade abaixo da
+mínima da PA-1 ou acima da máxima da PA-3; nesses casos a conferência diz que o trecho está fora da tabela. Conferida
+com a conta de Marston–Spangler do sei_tubos.py (solo de 18 kN/m³, vala com o diâmetro externo mais 0,60 m, roda de
+75 kN, berço comum): as classes coincidem em quase todos os limites; a diferença aparece no tubo de 600 mm, em que a
+conta pede PA-2 na faixa que a tabela dá como PA-1.]

@@ -3,15 +3,17 @@
 """
 sei_bot.py - Comandos pelo Telegram para a caixa do SEI.
 
-Roda no Steam Deck (fora do Docker) e só obedece ao seu chat do Telegram.
-Executa os scripts locais (sei_caixa.py e sei_planilha.py) e devolve a
-planilha pelo Telegram. Não acessa o SEI por conta própria: quem acessa é o
+Roda no Raspberry Pi como serviço sei-bot e só obedece ao administrador e às pessoas que ele liberou
+(veja "Acesso", abaixo).
+Executa os scripts locais (sei_caixa.py e sei_planilha.py) e responde pelo
+Telegram. Não acessa o SEI por conta própria: quem acessa é o
 sei_caixa.py, com as mesmas regras de sempre (somente leitura, só cliques).
 
 Comandos:
-  /varrer                     coleta a caixa inteira e envia a planilha
-  /varrer 25.18.000003980-3   coleta só esse processo e responde aqui mesmo, sem planilha
-                              (também aceita 25180000039803; com vários números, envia a planilha)
+  /varrer                     atualiza a caixa (lê a lista e o que mudou), manda as novidades e analisa;
+                              /varrer completa abre todos os processos (a planilha só vai com /planilha)
+  /varrer 25.18.000003980-3   coleta só esse processo e responde aqui mesmo
+                              (também aceita 25180000039803 e vários números de uma vez)
   /processo 25.18.000003980-3 mostra o resumo da última coleta, sem abrir o SEI
   /docs 25.18.000003980-3     lista os documentos do processo, numerados
   /doc 25.18.000003980-3 despacho 466
@@ -44,13 +46,18 @@ Comandos:
   /afastamento                (administrador) férias e licenças achadas nos processos de pessoal;
                               /afastamento 26.18.000003278-2 05/10/2026 a 24/10/2026 corrige o período
                               (vários: "… a … e … a …"; "limpar" volta à leitura automática)
-  /convidar [consulta|completo]  (administrador) link de convite para uma pessoa, válido por 24 h
+  /convidar [observador|servidor|gerente|diretor]
+                              (administrador) link de convite para uma pessoa, válido por 24 h
+                              (sem o nível, o convite é de observador)
   /id                         mostra o seu chat_id (único comando aceito de qualquer pessoa)
 
 Acesso: o administrador é o chat_id do telegram.json. Outras pessoas pedem acesso mandando
 qualquer mensagem (o pedido chega ao administrador com botões) ou entram por um convite.
-Níveis: "consulta" (caixa, processos, documentos já baixados, busca, novidades, planilha) e
-"completo" (também varrer, analisar, desempenho e buscar documentos no SEI). Fica em usuarios.json.
+Níveis (NIVEIS e DESCR_NIVEL): "observador" (só consulta a caixa, os processos, a busca e as novidades) e
+os que trabalham, "servidor", "gerente" e "diretor" (leem processos, pedem análises com aprovação do
+administrador, criam documentos e assinam com a própria matrícula e senha; gerente e diretor recebem
+também os relatórios da sua unidade). Os nomes antigos "consulta" e "completo" ainda são aceitos e
+viram "observador" e "servidor". Fica em ~/.config/sei_coleta/usuarios.json.
 
 Atalhos: toque em /p_25180000039803 (abre o cartão do processo) ou em /d_25180000039803_12
 (envia o documento 12). Os botões embaixo do cartão abrem documentos, analisam, atualizam
@@ -147,6 +154,9 @@ CONFERENCIA_LEVE_HORARIOS = ["09:00", "11:00", "13:00", "15:00", "17:00", "19:00
                                         # é a única varredura rápida agendada (a completa da madrugada abre todos)
                                         # [] desliga. Ex.: ["10:00", "12:30", "16:00"]
 CONFERENCIA_LEVE_TOLERANCIA_MIN = 60    # robô ocupado no horário: tenta de novo até N min depois
+TRIAGEM_NA_LEVE = True          # 2026-11-12.4: a verificação de 2 em 2 h faz a triagem inicial dos processos que chegaram
+                                # sem análise nenhuma (do que se trata e o que se pede, sem decidir; usa o plano). A leitura
+                                # completa continua na rotina da noite. Só na caixa da GEREST. False = nada de Claude de dia
 # Rotina noturna: varredura completa + análise + revisão das saídas (só aparece para o administrador)
 ROTINA_ATIVA = True
 ROTINA_HORA = "00:00"           # começa à meia-noite (horário de Brasília)…
@@ -733,22 +743,43 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
         analise = b("🔬 Refazer aprofundada", f"am:{digitos}")
     else:
         analise = b("🔬 Análise aprofundada", f"am:{digitos}")
-    teclado = [[b("📎 Documentos", f"docs:{digitos}"), b("📋 Completo", f"full:{digitos}")],
-               [analise, b("🔄 Atualizar do SEI", f"var:{digitos}")]]
-    if tem_analise and analise_nao_e_opus(digitos):     # análise de Sonnet (padrão ou profunda híbrida)
-        teclado.append([b("🔬 Aprofundar com Opus", f"ao:{digitos}")])
-    teclado.append([b("📝 Produzir documento", f"px:{digitos}")])
-    if tem_analise:                                    # 2026-10-24.8: só o administrador vê (BOTOES_ADMIN)
-        teclado.append([b("📝 Resposta automática", f"rs:{digitos}")])
-    if tem_analise and tem_conferencia(digitos):       # 📐 empreendimento com conferência técnica (análise profunda)
-        teclado.append([b("📐 Relatório técnico", f"ctr:{digitos}")])
+    # 2026-11-12.7 (cartão mais leve): botões agrupados por assunto e lado a lado, dois por linha: ler, analisar,
+    # responder; a última linha é a de navegação. Cada grupo é filtrado pelo nível antes de formar os pares.
+    ler = [b("📎 Documentos", f"docs:{digitos}"), b("📋 Completo", f"full:{digitos}")]
     if desenhos:
-        teclado.append([b(f"📐 Desenhos ({desenhos})", f"dc:{digitos}:1:d")])
+        ler.append(b(f"📐 Desenhos ({desenhos})", f"dc:{digitos}:1:d"))
+    if tem_analise and tem_conferencia(digitos):       # 📐 empreendimento com conferência técnica (análise profunda)
+        ler.append(b("📐 Relatório técnico", f"ctr:{digitos}"))
+    analisar = [analise, b("🔄 Atualizar do SEI", f"var:{digitos}")]
+    if tem_analise and analise_nao_e_opus(digitos):     # análise de Sonnet (padrão ou profunda híbrida)
+        analisar.append(b("🔬 Aprofundar com Opus", f"ao:{digitos}"))
+    responder = [b("📝 Produzir documento", f"px:{digitos}")]
+    mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
+    if mid:
+        responder.append(b("⚖️ Justificativas", f"mf:{mid}"))
+    if tem_analise:                                    # 2026-10-24.8: só o administrador vê (BOTOES_ADMIN)
+        responder.append(b("📝 Resposta automática", f"rs:{digitos}"))
+    navegar = []
     mais = "Mais ações" + (" (📌)" if nivel_de(chat_atual()) == "admin" and acompanhado(digitos) else "")
     if len(botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"]) > 1:
-        teclado.append([b(mais, f"pm:{digitos}")])        # só aparece se houver ação permitida lá dentro
-    teclado.append([b("📥 Caixa", "go:caixa"), b("🏠 Início", "aj:inicio")])
+        navegar.append(b(mais, f"pm:{digitos}"))          # só aparece se houver ação permitida lá dentro
+    navegar += [b("📥 Caixa", "go:caixa"), b("🏠 Início", "aj:inicio")]
+    nivel = nivel_de(chat_atual())
+    teclado = []
+    for grupo in (ler, analisar, responder):
+        grupo = [x for x in grupo if permitido(nivel, botao=x["callback_data"])]
+        teclado += [grupo[i:i + 2] for i in range(0, len(grupo), 2)]
+    teclado.append(navegar)
     return _filtrar(teclado)
+
+
+def minuta_com_justificativas(digitos):
+    """Id da minuta mais nova do processo que tem ⚖️ justificativas (material só do analista), ou ""."""
+    try:
+        minutas = sorted(pasta_minutas().glob(f"{digitos}_*.json"), key=lambda p: int(p.stem.split("_")[1]), reverse=True)
+    except Exception:
+        return ""
+    return next((p.stem for p in minutas if (ler_minuta(p.stem) or {}).get("justificativas")), "")
 
 
 def tem_conferencia(digitos):
@@ -757,6 +788,20 @@ def tem_conferencia(digitos):
         return isinstance(json.loads((pasta / "analise.json").read_text(encoding="utf-8")).get("conferencia_tecnica"), dict)
     except Exception:
         return False
+
+
+def avisar_pranchas(numero):
+    """2026-11-13: depois da análise aprofundada, avisa o que ficou incompleto: prancha sem linha de conferência,
+    dados de cálculo não gravados, contagem da sugestão de resposta diferente da conferência técnica."""
+    try:
+        avisos = modulo_conferencia().lacunas(pasta_do_processo(modulo_resumo().formatar_numero(so_digitos(numero))))
+    except Exception as e:
+        print(f"(lacunas de {numero}: {e})")
+        return
+    if avisos:
+        import html as _html
+        enviar("⚠️ <b>Conferir nesta análise aprofundada</b>:\n"
+               + "\n".join(f"• {_html.escape(x, quote=False)}." for x in avisos), html=True)
 
 
 def modulo_conferencia():
@@ -2179,6 +2224,18 @@ def instrucao_de(arquivo_comando, argumento):
                      "só entram em \"relacionados\" os que se confirmarem): "
                      + "; ".join(f"{c['processo']} ({c['motivo'][:120]})" for c in cands[:5]) + ".")
         onde += preparar_cad(pasta, argumento)            # 2026-10-25.1: DWG/DXF lidos só na profunda
+    if arquivo_comando in ("analisar-minucioso.md", "conferir-calculos.md") and pasta:
+        try:                                             # 2026-11-12.13: todas as folhas dos desenhos em PDF como imagem
+            r_img = subprocess.run([PY, "sei_caixa.py", "--mais-imagens", argumento], cwd=BASE, env=env_unidade(),
+                                   capture_output=True, text=True, timeout=600)
+            if "IMAGENS:" in (r_img.stdout or ""):       # 2026-11-13: todas as pranchas são conferidas (regra do dono)
+                onde += ("\nOs desenhos em PDF têm agora imagem de todas as folhas (lista no para_analise.txt). "
+                         "Abra e confira TODAS as pranchas, uma a uma, conforme `.claude/regras/pranchas.md`: uma linha "
+                         "por prancha no campo \"pranchas\", nenhuma de fora; diga em \"confianca\" quantas o "
+                         "processo tem e quantas foram conferidas.")
+        except Exception as e:
+            print(f"(mais imagens de {argumento}: {e})")
+    if arquivo_comando == "analisar-minucioso.md" and pasta:
         reg_p, _ = _documentos_da_pasta(pasta)           # 2026-10-24.6: reapresentação depois de uma profunda
         novos = projeto_novo(reg_p, ler_profundas()) if reg_p else []
         if novos:
@@ -2680,7 +2737,8 @@ def analise_minuciosa(digitos, opus=False):
         return
     tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus else ""), "🔬", numero,
                   "analisar-minucioso.md", "analise.json",
-                  lambda: (enviar_resumo(numero), enviar_relatorio_conferencia(numero, avisar_sem=False)),
+                  lambda: (enviar_resumo(numero), enviar_relatorio_conferencia(numero, avisar_sem=False),
+                           avisar_pranchas(numero)),
                   "lê todos os documentos e confere cada ponto nas normas; 5 a 15 min", manual=True)
 
 
@@ -2781,9 +2839,75 @@ def analise_desde(numero, quando):
         return False
 
 
+def so_triagem(numero):
+    """A análise gravada do processo é só a triagem (a leitura completa ainda não foi feita)."""
+    try:
+        a = json.loads((pasta_do_processo(numero) / "analise.json").read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    return modulo_resumo().profundidade_de(a) == "triagem"
+
+
+def pendentes_da_noite():
+    """Da fila da noite, quem ainda espera a análise completa: sem análise desde que entrou na fila, ou só com a
+    triagem inicial da verificação de movimentações (2026-11-12.4: ela não dispensa a leitura completa)."""
+    return {n: q for n, q in ler_fila_da_noite().items()
+            if pasta_do_processo(n) and (not analise_desde(n, q) or so_triagem(n))}
+
+
+CARTOES_DA_LEVE_MAX = 6         # cartões que a verificação de movimentações manda (os demais, só a contagem)
+
+
+def triagem_inicial(numeros, painel=None):
+    """2026-11-12.4: triagem inicial, numa chamada só, dos processos que a verificação de movimentações achou sem
+    análise nenhuma: do que se trata e o que se pede, sem decidir (CLAUDE.md, "triagem"). Quem já tem análise fica
+    como está (a triagem não troca uma análise completa). Devolve (linhas para a mensagem, números triados); a
+    leitura completa continua na fila da noite (pendentes_da_noite)."""
+    alvos = [(n, pasta_do_processo(n)) for n in numeros]
+    alvos = [(n, p) for n, p in alvos if p and not (p / "analise.json").exists()][:LOTE_ANALISE]
+    if not (TRIAGEM_NA_LEVE and ANALISE_ATIVA and alvos and achar_claude()):
+        return [], []
+    inicio = time.time()
+    codigo, saida = rodar_claude(instrucao_de("analisar-caixa.md", "triagem\n" + "\n".join(f"{n}\t{p}" for n, p in alvos)),
+                                 painel)
+    carimbar_lote(inicio)
+    feitos = [n for n, p in alvos if (p / "analise.json").exists()]
+    evento("conferencia_leve", etapa="triagem", pedidos=len(alvos), feitos=len(feitos), codigo=codigo)
+    if not feitos:
+        return ["🧠 Não fiz a triagem inicial agora. "
+                + (explicar_claude(codigo, saida) if codigo else "O Claude terminou sem gravar a triagem.")
+                + " A análise fica para a rotina da noite."], []
+    linhas = [f"🧠 Fiz a triagem inicial de {plural(len(feitos), 'processo')} (primeira leitura, sem decidir): "
+              "o cartão de cada um vem a seguir."]
+    if len(feitos) < len(alvos):
+        linhas.append(f"{plural(len(alvos) - len(feitos), 'processo ficou', 'processos ficaram')} sem triagem; "
+                      "a rotina da noite analisa.")
+    return linhas, feitos
+
+
+def cartoes_da_leve(novos, triados):
+    """2026-11-12.5: depois da verificação de movimentações, o cartão de cada processo que chegou (e de quem ganhou a
+    triagem inicial sem ter chegado agora), com um aviso curto antes: chegou, e o que o cartão traz."""
+    alvos = list(dict.fromkeys(list(novos) + list(triados)))
+    for n in alvos[:CARTOES_DA_LEVE_MAX]:
+        pasta = pasta_do_processo(n)
+        if so_triagem(n):
+            traz = ("O cartão abaixo diz do que se trata. É a triagem inicial (primeira leitura, sem decidir): falta o "
+                    "estudo completo do processo, que a rotina da noite faz.")
+        elif pasta and (pasta / "analise.json").exists():
+            traz = "O cartão abaixo traz a análise anterior; a rotina da noite analisa o que mudou."
+        else:
+            traz = "Ainda sem análise; a rotina da noite analisa."
+        chegou = f"🆕 Chegou na caixa da {sei_unidades.ativa()}" if n in novos else "🔄 Teve andamento novo e estava sem análise"
+        enviar_cartao(n, aviso=f"{chegou}: {n}. {traz}", buscar_no_sei=False)
+        time.sleep(0.4)
+    if len(alvos) > CARTOES_DA_LEVE_MAX:
+        enviar(f"… e mais {plural(len(alvos) - CARTOES_DA_LEVE_MAX, 'processo')}: veja em 📥 Caixa.")
+
+
 def analisar_fila_da_noite():
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
-    pendentes = {n: q for n, q in ler_fila_da_noite().items() if pasta_do_processo(n) and not analise_desde(n, q)}
+    pendentes = pendentes_da_noite()
     fila = list(pendentes)
     if not fila:
         arq_fila_noite().unlink(missing_ok=True)
@@ -6700,7 +6824,7 @@ def falha_login_claude(d):
 
 
 def login_claude_pelo_deck():
-    """Chrome do SEI em janela + aba do claude.ai/login, para você entrar no Deck. Depois: ✅ Já entrei."""
+    """Chrome do SEI em janela + aba do claude.ai/login, para você entrar pela tela do computador do Já SEI! Depois: ✅ Já entrei."""
     if tarefa.ocupada() and tarefa.chrome:
         enviar(f"⏳ {MSG_NAVEGADOR_OCUPADO} Peça de novo quando ela terminar ({tarefa.nome}).")
         return
@@ -6718,9 +6842,8 @@ def login_claude_pelo_deck():
             volta = PLANO.pop("voltar_oculto", False)
             reabrir_chrome_fechado("oculto" if volta else "")
             enviar("⚠️ A janela do navegador do SEI fechou logo depois de abrir. "
-                   "No Steam Deck, isso costuma acontecer no <b>Modo de Jogo</b>: a janela precisa do <b>Modo Desktop</b>. "
-                   "Passe para o Modo Desktop e toque de novo (no Raspberry Pi, a janela visível precisa de monitor ligado e da "
-                   "área de trabalho aberta). Já reabri o navegador "
+                   "No computador do Já SEI!, a janela visível precisa de monitor ligado e da área de trabalho aberta: "
+                   "confira e toque de novo. Já reabri o navegador "
                    + ("em segundo plano" if volta else "no modo de antes") + " para seguir trabalhando.",
                    html=True, chat=CHAT_ID, botoes={"inline_keyboard": [[b("🔑 Entrar pela tela", "go:claude_deck")]]})
             return
@@ -8081,12 +8204,12 @@ def trocar_modo_chrome(modo, msg_id=None):
     except Exception as e:
         saida, ok = f"não consegui reabrir: {e}", False
     if ok and modo == "visivel":
-        time.sleep(8)                          # a janela abre e às vezes fecha logo (Deck no Modo de Jogo)
+        time.sleep(8)                          # a janela abre e às vezes fecha logo (sem monitor ligado ou sem a área de trabalho aberta)
         if not chrome_na_porta():
             evento("chrome", modo=modo, ok=False, fechou_sozinho=True)
             reabrir_chrome_fechado("oculto")
-            enviar("⚠️ A janela do navegador do SEI abriu e fechou sozinha. No Steam Deck, no <b>Modo de Jogo</b>, isso acontece: "
-                   "passe para o <b>Modo Desktop</b> e toque de novo. Reabri o navegador em segundo plano.", html=True,
+            enviar("⚠️ A janela do navegador do SEI abriu e fechou sozinha. No computador do Já SEI!, a janela visível precisa de "
+                   "monitor ligado e da área de trabalho aberta: confira e toque de novo. Reabri o navegador em segundo plano.", html=True,
                    botoes={"inline_keyboard": [[b("🔒 Administração", "aj:admin")]]})
             return False
     evento("chrome", modo=modo, ok=ok)
@@ -8098,7 +8221,7 @@ def trocar_modo_chrome(modo, msg_id=None):
 
 
 def abrir_chrome():
-    """Abre o Chrome da automação no Deck (o login no SEI continua sendo seu)."""
+    """Abre o Chrome da automação no computador do Já SEI! (o login no SEI continua sendo seu)."""
     script = BASE / "abrir_chrome_sei.sh"
     if not script.exists():
         enviar("❌ Falta o arquivo que abre o navegador do SEI (abrir_chrome_sei.sh). Reinstale o pacote.")
@@ -8654,6 +8777,7 @@ def aprofundar_ate_o_fim(painel):
                     feitos += 1
                     enviar_resumo(numero)
                     enviar_relatorio_conferencia(numero, avisar_sem=False)
+                    avisar_pranchas(numero)
                 else:
                     enviar(f"⚠️ Não concluí a análise aprofundada pedida de {numero}. Peça de novo pelo cartão do processo.\n{sem_tags(erro or '')[:300]}")
             finally:
@@ -9022,7 +9146,8 @@ def conferencia_leve(hm="", tentativa=1):
     """Lê só a lista da caixa no SEI (sei_caixa.py --leve) e compara com a da última conferência que olhou todos os
     processos. No SEI, o processo sobe na lista quando a unidade mexe nele (documento, assinatura, anexo, atribuição)
     ou quando chega. Coleta só os novos, os que subiram e os que saíram; os que precisam de análise vão para a rotina
-    da noite (2026-10-30.1). A completa da madrugada (seg–sex) abre todos de novo (2026-11-05.4)."""
+    da noite (2026-10-30.1) e, se ainda não têm análise nenhuma, ganham na hora a triagem inicial (triagem_inicial,
+    2026-11-12.4). A completa da madrugada (seg–sex) abre todos de novo (2026-11-05.4)."""
     if KILL["ativo"] or tarefa.ocupada():
         return
     painel = Painel("Verificação de movimentações" + (f" · {hm}" if hm else ""), "🔄")
@@ -9074,23 +9199,36 @@ def conferencia_leve(hm="", tentativa=1):
                    if not d.get("referencia") else "Nada mudou na caixa desde a última verificação.", "✅")
             evento("conferencia_leve", codigo=0, novos=0, subiram=0, sairam=0)
             return
-        # 2026-10-30.1: de dia, nada de análise automática: o que precisa vai para a rotina da noite
+        # 2026-10-30.1: de dia, nada de análise completa automática: o que precisa vai para a rotina da noite
         analisar = [n for n in novos + subiram if precisa_analisar(n)] if ANALISE_ATIVA else []
+        triagem, triados = [], []
         if analisar:
             guardar_para_a_noite(analisar)
+            if TRIAGEM_NA_LEVE:                    # 2026-11-12.4: quem chegou sem análise ganha a triagem inicial já
+                painel.atualizar(0.7, etapa="🧠 Triagem inicial do que chegou", forcar=True,
+                                 detalhe="primeira leitura, sem decidir · usa o limite de uso do Claude")
+                tarefa.nome, tarefa.parar, tarefa.chrome = "triagem inicial", False, False   # a triagem não usa o Chrome
+                try:
+                    triagem, triados = triagem_inicial(analisar, painel)
+                except Exception as e:
+                    evento("erro", onde="triagem_inicial", erro=repr(e)[:300])
         corte = d.get("corte") or {}
         lista = lambda xs: ", ".join(xs[:8]) + (f" e mais {len(xs) - 8}" if len(xs) > 8 else "")
         linhas = ([f"🆕 Chegaram {len(novos)}: {lista(novos)}"] if novos else []) + \
                  ([f"🔄 Subiram na lista (andamento na {sei_unidades.ativa()}) {len(subiram)}: {lista(subiram)}"] if subiram else []) + \
                  ([f"📤 Saíram {len(sairam)}: {lista(sairam)}"] if sairam else []) + \
                  ([f"🌙 {plural(len(analisar), 'vai', 'vão')} para a análise da rotina da noite: {lista(analisar)}"]
-                  if analisar else ["🧠 Nenhum precisou de análise nova (sem andamento no processo)."]) + \
+                  if analisar else ["🧠 Nenhum precisou de análise nova (sem andamento no processo)."]) + triagem + \
                  ([f"📋 Ordem da caixa: comparei só os {sum(v.get('olhados', 0) for v in corte.values())} do topo; "
                    f"os {sum(v.get('iguais_ate_o_fim', 0) for v in corte.values())} de baixo estão na mesma ordem da "
                    "última verificação (sem movimento)"] if corte else [])
         fechar("\n".join(linhas), "✅")
+        try:
+            cartoes_da_leve(novos, triados)        # 2026-11-12.5: o cartão de quem chegou, logo depois do resumo
+        except Exception as e:
+            evento("erro", onde="cartoes_da_leve", erro=repr(e)[:300])
         evento("conferencia_leve", codigo=0, novos=len(novos), subiram=len(subiram), sairam=len(sairam),
-               para_a_noite=len(analisar))
+               para_a_noite=len(analisar), triagem=len(triados))
         gerar_planilha_silenciosa()
 
     rodar_em_segundo_plano("conferência leve da caixa", [PY, "sei_caixa.py", "--leve"], fim, ao_ler=ao_ler,
@@ -10284,7 +10422,15 @@ def arquivo_justificativas(m):
     for j in itens:
         linhas = "".join(f"<dt>{rot}</dt><dd>{'<pre>' + esc(j[k]) + '</pre>' if k == 'calculo' else esc(j[k])}</dd>"
                          for k, rot in CAMPOS_JUSTIFICATIVA if str(j.get(k) or "").strip())
-        cartoes.append(f"<section><h2><span>{esc(j.get('item'))}</span> {esc(j.get('titulo'))}</h2><dl>{linhas}</dl></section>")
+        desenho = ""                                 # 2026-11-12.11: perfil dos trechos, quando o item é de cotas
+        if isinstance(j.get("desenho"), dict):
+            try:
+                import sei_desenho
+                desenho = sei_desenho.figura(j["desenho"])
+            except Exception as e:
+                print(f"(desenho da justificativa {j.get('item')}: {e})")
+        cartoes.append(f"<section><h2><span>{esc(j.get('item'))}</span> {esc(j.get('titulo'))}</h2><dl>{linhas}</dl>"
+                       f"{desenho}</section>")
     fora = [str(x) for x in m.get("alertas") or [] if str(x).strip()]
     fora_html = ("<section class='alertas'><h2>Atenção / pontos deixados fora do documento</h2><ul>"
                  + "".join(f"<li>{esc(x)}</li>" for x in fora) + "</ul></section>") if fora else ""
@@ -10300,6 +10446,8 @@ dl {{ margin: 0; display: grid; grid-template-columns: 48mm 1fr; gap: 3px 10px; 
 dt {{ font-weight: bold; color: #1f5f8b; }} dd {{ margin: 0; }}
 pre {{ font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; white-space: pre-wrap; margin: 0; background: #f3f6f8; padding: 4px 6px; border-radius: 4px; }}
 .alertas {{ border-color: #d9a441; background: #fffaf0; }} .alertas h2 {{ color: #8a5a00; }}
+figure.desenho {{ margin: 8px 0 0; break-inside: avoid; }} figure.desenho svg {{ display: block; width: 100%; height: auto; }}
+figure.desenho figcaption {{ font-size: 8.5pt; color: #555; margin-top: 2px; }}
 </style></head><body><header><h1>Justificativas para o analista</h1>
 <p>{esc(titulo)} · processo {esc(m.get('numero'))}</p>
 <p>Material de apoio interno: não vai ao SEI. Cada item mostra onde o problema está e como sustentá-lo diante do projetista.</p></header>
@@ -11305,7 +11453,7 @@ def baixar_anexo(nid, file_id, nome, dica=""):
 
 
 def sincronizar_pasta(n):
-    """Arquivos copiados direto no Deck (acima de 20 MB) entram na lista."""
+    """Arquivos copiados direto no computador do Já SEI! (acima de 20 MB) entram na lista."""
     pasta = PASTA_NOVOS / n["id"] / "arquivos"
     conhecidos = {a["arquivo"] for a in n["arquivos"]}
     for p in sorted(pasta.iterdir()) if pasta.exists() else []:
@@ -11744,6 +11892,7 @@ def analisar_novo(nid, profunda):
         enviar_resumo(numero)
         if profunda:
             enviar_relatorio_conferencia(numero, avisar_sem=False)
+            avisar_pranchas(numero)
         produzir_analise(so_digitos(numero), nid)
 
     if profunda:

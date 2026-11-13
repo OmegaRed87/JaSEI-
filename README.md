@@ -40,6 +40,8 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 | `sei_dom.py` | Diário Oficial do Município: baixa as edições, pesquisa e prepara a leitura completa. |
 | `sei_dwg.py` | Lê DWG (LibreDWG) e DXF (ezdxf) para a análise profunda: resumo em texto (textos por camada com "rótulo valor", números soltos resumidos, áreas de hachura, textos de cada folha em `[folha:<nome>]`) e imagens (até 10, uma por folha com viewport). |
 | `sei_calculos.py` | Refaz as contas de drenagem, pavimentação e terraplenagem a partir de `calculos_entrada.json`. |
+| `sei_desenho.py` | Desenho de apoio das justificativas do analista: perfil de trechos da rede (terreno, poços, tubos e cotas) em SVG, feito em Python a partir dos números da planilha. |
+| `sei_tubos.py` | Classe de resistência dos tubos de concreto por trecho: tabela empírica da SEINFRA (regra interna) e estimativa pela ABNT NBR 8890:2020 com Marston–Spangler; usado pelo `sei_calculos.py`. |
 | `sei_relatorio_conferencia.py` | PDF da conferência técnica de um empreendimento (resumo, detalhe, normas). |
 | `sei_levantamento.py` | Levantamento de quantidades a partir do projeto: quadros do projetista cruzados com DWG/PDF. |
 | `sei_mapa.py` | Localiza empreendimentos (coordenadas, UTM ou endereço) e gera o mapa do relatório. |
@@ -56,7 +58,7 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 | `sei_projetos_preco.py` | Preços de projetos (GOINFRA, SUDECAP, DER-MG, tabelas da unidade) e pesquisa pela IN 001/2022-SEMAD. |
 | `sei_plano.py` | Lê o uso do plano do Claude na página de uso, pelo Chrome do robô (aba própria, fechada no fim). |
 | `sei_tokens.py` | Soma os tokens das transcrições do Claude Code neste aparelho, por origem e modelo. |
-| `sei_preparar.py` | "Preparar no SEI": cria rascunho, escolhe a unidade de destino e para antes de enviar. |
+| `sei_preparar.py` | "Preparar no SEI": cria rascunho, edita por trocas exatas o conteúdo de documento ainda sem assinatura, escolhe a unidade de destino e para antes de enviar. |
 | `sei_relatorio.py` | Relatório semanal da unidade para a gestão (PDF, LaTeX). |
 | `sei_relatorio_diario.py` | Relatório diário: chegadas, saídas e o que a unidade fez entre duas varreduras. |
 | `sei_relatorio_periodo.py` | Relatórios mensal e anual da unidade (PDF). |
@@ -145,13 +147,14 @@ Os horários estão em `sei_bot.py` (constantes no começo do arquivo; horário 
 |---|---|---|
 | Seg a sex, 00:00 | Rotina noturna: varredura completa da caixa, análise das novidades e revisão das saídas, até 07:00. | `COMPLETA_DIAS`, `COMPLETA_HORA`, `ROTINA_DIAS`, `ROTINA_HORA`, `ROTINA_FIM` |
 | Seg a sex, 07:15, 13:00 e 18:00 | Verificação dos processos acompanhados; avisa só se houver andamento novo. | `ACOMP_HORAS`, `ACOMP_DIAS` |
-| Dias úteis, 09:00, 11:00, 13:00, 15:00, 17:00 e 19:00 | Conferência leve (única varredura rápida agendada): lê a ordem de cada caixa e coleta só o que mudou; registra cada verificação em `caixa/<dia>/_movimentacoes.json`. Não analisa. | `CONFERENCIA_LEVE_HORARIOS` |
+| Dias úteis, 09:00, 11:00, 13:00, 15:00, 17:00 e 19:00 | Conferência leve (única varredura rápida agendada): lê a ordem de cada caixa e coleta só o que mudou; registra cada verificação em `caixa/<dia>/_movimentacoes.json`. Na caixa da GEREST, quem chegou sem análise ganha a triagem inicial (do que se trata e o que se pede, sem decidir) e o robô manda o cartão de cada processo que chegou; a análise completa fica para a rotina noturna. | `CONFERENCIA_LEVE_HORARIOS`, `TRIAGEM_NA_LEVE` |
 | Dias úteis, 06:00 | Relatório diário (mensagem; PDF sob pedido). Na segunda, cobre a sexta. | `RELATORIO_DIARIO_HORA` |
 | Segunda, 05:00 | Relatório semanal da unidade (PDF). | `RELATORIO_DIA`, `RELATORIO_HORA` |
 | 1º dia útil do mês | Relatório mensal (mês anterior); a partir de 2 de janeiro, o anual. | `RELATORIO_MENSAL_ATIVO`, `RELATORIO_ANUAL_ATIVO` |
 | Sábado, 13:15 | Avaliação semanal dos agentes (sugestões, não aplica nada). | `MELHORIA_DIA`, `MELHORIA_HORA` |
+| Dias úteis, a partir das 08:00 | Procura a edição do Diário Oficial a cada 5 min, até ela sair; quando sai, o Claude lê a edição inteira e avisa. | `DOM_INICIO`, `DOM_MINUTOS`, `DOM_LER_SOZINHO` |
 | Sábado, domingo e feriado, 12:00 e 20:00 | Procura a edição do Diário Oficial. | `DOM_HORARIOS_FIXOS`, `DOM_FIM` |
-| Fora da rotina noturna (08:00 a 23:59) | Só pedidos do Telegram e a conferência leve; nenhuma análise automática. | `ROTINA_DIURNA_INICIO`, `ROTINA_DIURNA_FIM` |
+| Fora da rotina noturna (08:00 a 23:59) | Só pedidos do Telegram e a conferência leve (com a triagem inicial do que chegou); nenhuma análise completa automática. | `ROTINA_DIURNA_INICIO`, `ROTINA_DIURNA_FIM` |
 
 Regras gerais, valem em qualquer horário: limite de uso do plano esgotado bloqueia tudo; o limite semanal
 previsto para o dia vale para todo uso automático; a rotina de recuperação de noite perdida roda até

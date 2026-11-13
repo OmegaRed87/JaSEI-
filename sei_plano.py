@@ -239,7 +239,7 @@ async def ler_pagina():
     if preso:
         return 1, {"ok": False, "motivo": MSG_VERIFICACAO, "verificacao": True, "print": tela}
     if not conta:
-        return 1, {"ok": False, "motivo": "o claude.ai não está logado no Chrome do Deck"}
+        return 1, {"ok": False, "motivo": "o claude.ai não está logado no Chrome do computador do Já SEI!"}
     if conta != (esperado or conta):               # outra conta: os números seriam de outro plano
         return 6, {"ok": False, "outra_conta": conta,
                    "motivo": f"o claude.ai do navegador do SEI está na conta {conta}, não na do Claude Code ({esperado})"}
@@ -413,7 +413,7 @@ async def entrar(email, metodo="email"):
                 return 1, {"ok": False, "print": tela, "motivo": "o Google recusa login em Chrome controlado por automação "
                                                                  "(\"navegador não seguro\"); use o login por e-mail"}
             return 1, {"ok": False, "print": tela,
-                       "motivo": "o Google pediu senha ou confirmação; termine o login pelo Deck"}
+                       "motivo": "o Google pediu senha ou confirmação; termine o login pela tela do computador do Já SEI!"}
         if not await campo.count():
             return 1, {"ok": False, "motivo": "não achei o campo de e-mail na tela de login",
                        "print": await guardar_tela(page, "claude_login")}
@@ -470,7 +470,7 @@ async def digitar_codigo(codigo):
 
 
 async def abrir_login():
-    """Abre o claude.ai/login numa aba e a deixa aberta (para você entrar pela janela do Chrome, no Deck)."""
+    """Abre o claude.ai/login numa aba e a deixa aberta (para você entrar pela janela do Chrome, no computador do Já SEI!)."""
     from playwright.async_api import async_playwright
     async with async_playwright() as pw:
         try:

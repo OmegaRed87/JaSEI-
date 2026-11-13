@@ -14,9 +14,9 @@ cair e para assinar documentos com a sua confirmação.
   python sei_credencial.py ver-correio      mostra o endereço guardado (nunca a senha)
   python sei_credencial.py apagar-correio   apaga a credencial do correio (fica em correio.json, na mesma pasta)
 
-Onde fica: ~/.config/sei_coleta/credencial.json, com permissão só para o seu usuário do Deck,
-FORA da pasta sei_coleta (o Claude Code lê aquela pasta; o Hermes não enxerga ~/.config).
-Proteção = permissões do arquivo: quem tiver o seu usuário do Deck consegue lê-la. Não é
+Onde fica: ~/.config/sei_coleta/credencial.json, com permissão só para o seu usuário no computador do Já SEI!,
+FORA da pasta sei_coleta (o Claude Code lê aquela pasta e não enxerga ~/.config/sei_coleta).
+Proteção = permissões do arquivo: quem tiver o seu usuário no computador do Já SEI! consegue lê-la. Não é
 enviada pelo Telegram em nenhum momento; só o sei_preparar.py a lê, na hora de usar.
 """
 import getpass

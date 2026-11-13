@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Autoria: Gustavo de Lemos Nunes — SEINFRA/GEREST, Prefeitura de Goiânia.
 """
-sei_preparar.py - "Preparar no SEI": deixa o trabalho pronto no Chrome do Deck para VOCÊ
+sei_preparar.py - "Preparar no SEI": deixa o trabalho pronto no Chrome do computador do Já SEI! para VOCÊ
 conferir e concluir. ÚNICA parte do projeto que escreve no SEI, e com limites fixos:
 
   python sei_preparar.py criar  NUMERO MINUTA.json   cria o documento como RASCUNHO
@@ -26,13 +26,22 @@ conferir e concluir. ÚNICA parte do projeto que escreve no SEI, e com limites f
                                                      como documentos externos, um a um (tipo, data,
                                                      nome na árvore, nato-digital, público); pula os
                                                      que já constam em "anexados"
+  python sei_preparar.py editar NUMERO DOC [TROCAS.json]
+                                                     Editar Conteúdo de UM documento interno ainda SEM assinatura
+                                                     (DOC = número SEI ou ordem na árvore). Sem TROCAS.json só lê:
+                                                     guarda o HTML das seções editáveis em envios/editar_*.json e
+                                                     fecha o editor sem salvar. Com TROCAS.json
+                                                     ([{"de": "...", "para": "...", "vezes": 1}]) faz as trocas
+                                                     exatas e salva; se alguma não bater com o documento, nada muda
   python sei_preparar.py tipos-doc NUMERO            só lê a lista completa de tipos de documento (processo →
                                                      Incluir Documento → "+" de Escolha o Tipo do Documento) e
                                                      volta, sem escolher nem criar nada (estado/_tipos_documento.json)
   python sei_preparar.py localizar NUMERO            Pesquisa Rápida com um número de processo ou de
                                                      documento: diz o processo achado (só leitura)
 
-NUNCA: clica em "Enviar", conclui, exclui ou tramita. Documento externo entra sem assinatura
+NUNCA: clica em "Enviar", conclui, exclui ou tramita. Editar conteúdo só vale para documento ainda sem assinatura,
+por trocas exatas de texto (o resto do documento fica como está) e com o conteúdo de antes guardado em envios/.
+Documento externo entra sem assinatura
 (o SEI não pede assinatura para externo); iniciar processo só acontece com o pedido confirmado no robô ou com pedido
 completo recebido pelo site dos empreendedores. Assinar só acontece com o pedido
 confirmado no robô, documento a documento; a senha nunca é impressa nem gravada aqui.
@@ -109,7 +118,7 @@ async def achar_em_quadros(page, seletores, timeout=ESPERA):
 async def pagina_sei(browser, logada=True):
     page = await janela_principal(browser)       # a janela do editor de um documento não serve de tela principal
     if not page:
-        raise Parou("nenhuma aba do SEI logada no Chrome do Deck")
+        raise Parou("nenhuma aba do SEI logada no Chrome do computador do Já SEI!")
     return page
 
 
@@ -128,7 +137,7 @@ async def entrar(browser):
     from sei_credencial import ler
     cred = ler()
     if not cred:
-        raise Parou("não há credencial guardada: rode  python sei_credencial.py salvar  no Deck")
+        raise Parou("não há credencial guardada: rode  python sei_credencial.py salvar  no computador do Já SEI!")
     # o SEI derruba a sessão em todas as janelas quando uma janela antiga é usada depois de um login novo:
     # entra sempre numa janela que já existe (a de login ou a principal), sem abrir outra
     page = next((p for p in abas if "login.php" in p.url), None) or principal
@@ -432,8 +441,8 @@ async def pagina_do_editor(contexto, antes, espera=60):
     while time.time() < fim:
         for p in [p for p in contexto.pages if p not in antes]:
             try:
-                if await p.evaluate("""() => typeof CKEDITOR !== 'undefined' &&
-                        Object.values(CKEDITOR.instances).some(i => i.status === 'ready')"""):
+                if await asyncio.wait_for(p.evaluate("""() => typeof CKEDITOR !== 'undefined' &&
+                        Object.values(CKEDITOR.instances).some(i => i.status === 'ready')"""), 8):
                     return p
             except Exception:
                 pass
@@ -623,6 +632,127 @@ async def criar_documento(page, estado, numero, minuta):
             "mensagem": f"{tipo} {numero_doc} criado no processo {numero} com o texto salvo, pronto para assinar "
                         f"(ainda sem assinatura). {acesso}{aviso_nome} O editor ficou aberto no navegador do SEI: "
                         "assine com a sua senha."}
+
+
+# ------------------------------------------------------------ editar o conteúdo de um documento sem assinatura
+def aplicar_trocas(secoes, trocas):
+    """2026-11-12.9: trocas exatas no HTML das seções editáveis, numa passada só (uma troca não mexe no resultado de
+    outra). Cada troca {"de", "para", "vezes" (padrão 1)} tem de aparecer exatamente "vezes" no documento inteiro;
+    se alguma não bater, Parou e nada muda. Devolve {nome da seção: HTML novo} só das seções que mudaram."""
+    trocas = [t for t in trocas or [] if t.get("de")]
+    para = {t["de"]: t.get("para", "") for t in trocas}
+    if not trocas or len(para) != len(trocas):
+        raise Parou("lista de trocas vazia ou com a mesma expressão repetida")
+    padrao = re.compile("|".join(re.escape(d) for d in sorted(para, key=len, reverse=True)))
+    achadas = dict.fromkeys(para, 0)
+
+    def trocar(m):
+        achadas[m.group()] += 1
+        return para[m.group()]
+
+    novas = {s["nome"]: novo for s in secoes if (novo := padrao.sub(trocar, s["html"])) != s["html"]}
+    erradas = [f"\"{t['de'][:60]}\": esperava {int(t.get('vezes', 1))}, achei {achadas[t['de']]}"
+               for t in trocas if achadas[t["de"]] != int(t.get("vezes", 1))]
+    if erradas:
+        raise Parou("o documento não está como as trocas esperam (" + "; ".join(erradas[:5]) + "): nada foi alterado")
+    return novas
+
+
+JS_SECOES = "() => Object.values(CKEDITOR.instances).filter(i => !i.readOnly).map(i => ({nome: i.name, html: i.getData()}))"
+
+
+async def editar_documento(page, estado, numero, doc_ref, trocas=None):
+    """Editar Conteúdo de UM documento interno ainda sem assinatura. Sem trocas: só lê (guarda o HTML das seções
+    editáveis em envios/ e fecha o editor sem salvar). Com trocas: confere, guarda o HTML de antes, troca e salva."""
+    etapa(f"Abrindo o processo {numero}")
+    await voltar_controle(page, estado)
+    arvore = await abrir_processo(page, numero, estado)
+    from sei_caixa import listar_documentos, numero_sei, texto_do_frame
+    _, docs = await listar_documentos(arvore, numero)
+    doc = next((d for d in docs if numero_sei(d["texto"]) == doc_ref), None) or (
+        docs[int(doc_ref) - 1] if doc_ref.isdigit() and len(doc_ref) <= 3 and int(doc_ref) <= len(docs) else None)
+    if not doc:
+        raise Parou(f"o documento {doc_ref} não está na árvore do processo")
+    etapa(f"Abrindo o documento {doc['texto']}")
+    await clicar(arvore.locator(f"#anchor{doc['id']}"))
+    await asyncio.sleep(3)
+    assinantes = await assinantes_no_documento(page, texto_do_frame)
+    if assinantes:
+        raise Parou(f"o documento já está assinado por {', '.join(assinantes[:3])}: só edito documento sem assinatura")
+    contexto = page.context
+    sei_doc = numero_sei(doc["texto"])
+    antigo = None                                # editor deste documento que ficou aberto (o "criar" deixa): tem o texto
+    for p in list(contexto.pages):               # antigo, e o SEI reaproveita a janela em vez de abrir uma nova
+        try:
+            if p is not page and sei_doc and "editor_montar" in p.url \
+                    and sei_doc in await asyncio.wait_for(p.title(), 5):     # aba antiga pode estar congelada: não espera
+                antigo = p
+        except Exception:
+            pass
+    botao = await achar_em_quadros(page, ['a:has(img[title*="Editar Conte"])', 'a[title*="Editar Conte"]',
+                                          'img[title*="Editar Conte"]'])
+    if antigo:
+        # Janela antiga: o botão do SEI só a traz para a frente, com o texto velho. Ela é recarregada pelo mesmo link que
+        # o botão usa numa janela nova (variável linkEditarConteudo da tela do documento; o robô não monta o endereço).
+        # Não se fecha a janela: em 12/11/2026, fechar e clicar em seguida travou o navegador do SEI.
+        etapa("Recarregando o editor que já estava aberto")
+        link = None
+        for f in descendentes(page.main_frame):
+            try:
+                link = await asyncio.wait_for(f.evaluate(
+                    "() => typeof linkEditarConteudo === 'string' ? new URL(linkEditarConteudo, location.href).href : null"), 5)
+            except Exception:
+                link = None
+            if link:
+                break
+        if not link:
+            raise Parou("o editor deste documento já estava aberto e não achei como recarregá-lo")
+        antigo.on("dialog", lambda d: asyncio.ensure_future(d.accept()))   # "alterações não salvas" da janela velha
+        await asyncio.wait_for(antigo.goto(link, wait_until="domcontentloaded"), 60)
+        editor = await pagina_do_editor(contexto, set(contexto.pages) - {antigo}, 60)
+    else:
+        paginas_antes = set(contexto.pages)
+        etapa("Clicando em Editar Conteúdo")
+        await clicar(botao)
+        etapa("Esperando o editor do SEI abrir")
+        editor = await pagina_do_editor(contexto, paginas_antes, 60)
+    if not editor:
+        raise Parou("o editor do documento não abriu")
+    await asyncio.sleep(2)
+    secoes = await editor.evaluate(JS_SECOES)
+    try:
+        arq = RESULTADO.parent / (f"editar_{so_digitos(numero)}_{numero_sei(doc['texto']) or doc['id']}_"
+                                  f"{datetime.now():%Y%m%d-%H%M%S}.json")
+        arq.write_text(json.dumps({"processo": numero, "documento": doc["texto"], "secoes": secoes},
+                                  ensure_ascii=False, indent=1), encoding="utf-8")       # o conteúdo de antes
+        if trocas is None:
+            return {"ok": True, "acao": "editar", "documento": doc["texto"], "arquivo": str(arq),
+                    "mensagem": f"Li {doc['texto']} ({len(secoes)} seções editáveis) sem alterar nada. Conteúdo em {arq}."}
+        novas = aplicar_trocas(secoes, trocas)
+        etapa(f"Fazendo {sum(int(t.get('vezes', 1)) for t in trocas if t.get('de'))} trocas no texto")
+        for nome, html in novas.items():
+            await editor.evaluate("([n, h]) => new Promise(r => CKEDITOR.instances[n].setData(h, {callback: r}))",
+                                  [nome, html])
+        await asyncio.sleep(2)
+        depois = {s["nome"]: s["html"] for s in await editor.evaluate(JS_SECOES)}
+        import html as _html                         # o editor regrava acentos como entidades (&aacute;): compara o texto
+        igual = lambda x, y: " ".join(_html.unescape(x or "").split()) == " ".join(_html.unescape(y or "").split())
+        diferentes = [n for n, h in novas.items() if not igual(depois.get(n), h)]
+        if diferentes:                               # o editor mudou o que recebeu: nada foi salvo; devolve o que estava
+            for s in secoes:
+                if s["nome"] in novas:
+                    await editor.evaluate("([n, h]) => CKEDITOR.instances[n].setData(h)", [s["nome"], s["html"]])
+            raise Parou(f"o editor não ficou com o texto esperado (seção {diferentes[0]}): não salvei; o documento ficou "
+                        "como estava")
+        etapa("Salvando o texto (sem assinar)")
+        salvo, como = await salvar_editor(editor)
+        if not salvo:
+            raise Parou(f"as trocas estão no editor, mas {como}: confira no SEI se o documento foi salvo")
+        return {"ok": True, "acao": "editar", "documento": doc["texto"], "arquivo": str(arq), "trocas": len(trocas),
+                "mensagem": f"{doc['texto']} editado e salvo, ainda sem assinatura. O conteúdo de antes ficou em {arq}. "
+                            "O editor ficou aberto no navegador do SEI."}
+    finally:
+        pass                                         # o editor fica aberto, como no "criar" (não se fecha janela pelo robô)
 
 
 # ------------------------------------------------------------ nome na árvore (Consultar/Alterar Documento)
@@ -1135,7 +1265,7 @@ async def principal(args):
     RESULTADO.parent.mkdir(parents=True, exist_ok=True)
     minimo = {"entrar": 1, "tipos": 1, "iniciar": 2, "nome": 4, "localizar": 2, "tipos-doc": 2}.get(args[0] if args else "", 3)
     if not args or args[0] not in ("criar", "enviar", "entrar", "assinar", "iniciar", "externo", "nome", "tipos", "localizar",
-                                   "tipos-doc") \
+                                   "tipos-doc", "editar") \
             or len(args) < minimo:
         print(__doc__)
         return 1
@@ -1197,6 +1327,9 @@ async def principal(args):
                 resultado = await assinar_documento(page, estado, numero, args[2], quem)
             elif acao == "nome":
                 resultado = await alterar_nome(page, estado, numero, args[2], args[3])
+            elif acao == "editar":
+                trocas = json.loads(Path(args[3]).read_text(encoding="utf-8")) if len(args) > 3 else None
+                resultado = await editar_documento(page, estado, numero, args[2], trocas)
             elif acao == "tipos":
                 resultado = await ler_tipos_processo(page, estado)
             elif acao == "tipos-doc":

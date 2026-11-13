@@ -77,5 +77,72 @@ class ColetarUnidadeTests(unittest.TestCase):
             self.assertEqual((7, None), sei_bot.coletar_unidade("GERCON", leve=True))
 
 
+class TriagemInicialTests(unittest.TestCase):
+    """2026-11-12.4: a verificação de movimentações faz a triagem inicial de quem chegou sem análise."""
+
+    def pastas(self, d):
+        nova, antiga = Path(d) / "novo", Path(d) / "antigo"
+        nova.mkdir(), antiga.mkdir()
+        (antiga / "analise.json").write_text('{"profundidade": "completa"}', encoding="utf-8")
+        return {"1": nova, "2": antiga}
+
+    def test_tria_so_quem_nao_tem_analise(self):
+        with tempfile.TemporaryDirectory() as d:
+            pastas = self.pastas(d)
+
+            def claude(instrucao, painel=None):
+                (pastas["1"] / "analise.json").write_text(json.dumps(
+                    {"profundidade": "triagem", "classificacao": "Vistoria / laudo técnico", "prioridade": "média",
+                     "pedido": "Interessado: <Fulano> quer vistoria."}), encoding="utf-8")
+                return 0, "ok"
+
+            with patch.object(sei_bot, "pasta_do_processo", side_effect=pastas.get), \
+                    patch.object(sei_bot, "achar_claude", return_value="claude"), \
+                    patch.object(sei_bot, "instrucao_de", side_effect=lambda arq, arg: arg) as inst, \
+                    patch.object(sei_bot, "rodar_claude", side_effect=claude), \
+                    patch.object(sei_bot, "carimbar_lote"):
+                linhas, triados = sei_bot.triagem_inicial(["1", "2", "3"])
+            self.assertEqual(f"triagem\n1\t{pastas['1']}", inst.call_args.args[1])   # o 2 tem análise; o 3 não foi lido
+            self.assertEqual(["1"], triados)
+            self.assertIn("triagem inicial de 1 processo", linhas[0])
+            self.assertEqual('{"profundidade": "completa"}', (pastas["2"] / "analise.json").read_text(encoding="utf-8"))
+
+    def test_sem_cota_avisa_e_nao_quebra(self):
+        with tempfile.TemporaryDirectory() as d:
+            pastas = self.pastas(d)
+            with patch.object(sei_bot, "pasta_do_processo", side_effect=pastas.get), \
+                    patch.object(sei_bot, "achar_claude", return_value="claude"), \
+                    patch.object(sei_bot, "instrucao_de", return_value="x"), \
+                    patch.object(sei_bot, "rodar_claude", return_value=(-3, "COTA_RESERVADA: limite do dia")), \
+                    patch.object(sei_bot, "carimbar_lote"):
+                linhas, triados = sei_bot.triagem_inicial(["1"])
+            self.assertEqual((1, []), (len(linhas), triados))
+            self.assertIn("rotina da noite", linhas[0])
+
+    def test_cartao_de_quem_chegou(self):
+        with tempfile.TemporaryDirectory() as d:
+            pastas = self.pastas(d)                                   # 1 = sem análise; 2 = análise completa
+            (pastas["1"] / "analise.json").write_text('{"profundidade": "triagem"}', encoding="utf-8")
+            with patch.object(sei_bot, "pasta_do_processo", side_effect=pastas.get), \
+                    patch.object(sei_bot, "enviar_cartao") as cartao, patch.object(sei_bot.time, "sleep"):
+                sei_bot.cartoes_da_leve(["2", "9"], ["1"])
+            avisos = {c.args[0]: c.kwargs["aviso"] for c in cartao.call_args_list}
+            self.assertEqual(["2", "9", "1"], list(avisos))
+            self.assertIn("Chegou na caixa", avisos["2"])
+            self.assertIn("análise anterior", avisos["2"])
+            self.assertIn("Ainda sem análise", avisos["9"])
+            self.assertIn("falta o estudo completo do processo", avisos["1"])
+            self.assertNotIn("Chegou", avisos["1"])
+
+    def test_triagem_nao_tira_da_fila_da_noite(self):
+        with tempfile.TemporaryDirectory() as d:
+            pastas = self.pastas(d)
+            (pastas["1"] / "analise.json").write_text('{"profundidade": "triagem"}', encoding="utf-8")
+            with patch.object(sei_bot, "pasta_do_processo", side_effect=pastas.get), \
+                    patch.object(sei_bot, "ler_fila_da_noite", return_value={"1": "2000-01-01T00:00:00",
+                                                                             "2": "2000-01-01T00:00:00"}):
+                self.assertEqual(["1"], list(sei_bot.pendentes_da_noite()))   # triagem espera a completa; a completa saiu
+
+
 if __name__ == "__main__":
     unittest.main()

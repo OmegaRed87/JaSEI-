@@ -29,11 +29,24 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 CACHE = BASE / "cache_dwg"
-VERSAO_LEITOR = 6                   # sobe quando o resumo muda: o cache antigo é refeito (6: hachura sem texto, união)
+VERSAO_LEITOR = 8                   # sobe quando o resumo muda: o cache antigo é refeito (8: rampas e K dos perfis, recortes das folhas)
 TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
-TIMEOUT_LER = 420                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava)
-TEMPO_TOTAL = 15 * 60               # s no máximo por profunda; o que sobrar fica para a próxima (cache)
-MAX_JSON_MB = 300                   # JSON maior que isto não cabe com folga na memória do Pi
+TIMEOUT_LER = 600                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava); 2026-11-13: 420 → 600, imagem de todas as folhas (25 folhas = 210 s)
+TEMPO_TOTAL = 25 * 60               # s no máximo por profunda; o que sobrar fica para a próxima (cache); 2026-11-13: 15 → 25 min
+MAX_JSON_MB = 1500                  # 2026-11-12: o JSON é lido aos poucos (ler_json_grande); o que pesa é MAX_OBJETOS
+MAX_OBJETOS = 1_500_000             # objetos úteis na memória; topografia com 1,27 milhão deu pico de 2,2 GB e 180 s
+BLOCO_JSON = 4 << 20                # caracteres lidos do JSON por vez
+OBJETOS_USADOS = {"LAYER", "BLOCK_HEADER", "LAYOUT"}
+ENTIDADES_USADAS = {"LINE", "LWPOLYLINE", "POLYLINE_2D", "POLYLINE_3D", "ARC", "CIRCLE", "TEXT", "MTEXT", "INSERT",
+                    "MINSERT", "POINT", "VIEWPORT", "HATCH", "MULTILEADER", "ATTRIB", "VERTEX_2D", "VERTEX_3D"}
+# campos que o do_json lê de cada objeto; campo novo no do_json entra aqui também (test_dwg_json_grande confere)
+CAMPOS_USADOS = {"act_measurement", "attachment", "attribs", "base_pt", "block_header", "center", "color",
+                 "ctx.content.txt.default_text", "ctx.content.txt.direction", "ctx.content.txt.location",
+                 "ctx.text_height", "end", "end_angle", "entities", "entity", "entmode", "flag", "handle", "height",
+                 "ins_pt", "invisible", "layer", "layout", "layout_name", "name", "object", "paths", "point", "points",
+                 "radius", "rotation", "scale", "start", "start_angle", "tab_order", "tag", "text", "text_height",
+                 "text_midpt", "text_value", "twist_angle", "user_text", "vertex", "VIEWCTR", "VIEWSIZE",
+                 "view_target", "width", "x", "x_axis_dir", "y"}
 MAX_TEXTOS = 350                    # linhas de texto (TEXT/MTEXT/atributos) por arquivo
 MAX_COTAS = 150
 MAX_AREAS = 60
@@ -41,8 +54,7 @@ MAX_LINHAS_TABELA = 200             # 2026-11-09.6: inserções por tabela de at
 MAX_LINHAS_TABELAS_ARQ = 400        # …e linhas de tabelas por arquivo (topografia tem blocos com milhares de pontos)
 MAX_CHARS = 30000                   # tamanho máximo do NNN_dwg.txt
 COTA_CAMADA = 40                    # 2026-11-09.7: textos garantidos por camada antes de repartir o resto de MAX_TEXTOS
-MAX_FOLHAS = 6                      # shortcut: imagem só das 6 primeiras folhas não ativas com viewport; subir se o analista pedir
-MAX_IMAGENS = 10                    # imagens por DWG = limite de imagens da profunda (passo 3e/3f)
+MAX_IMAGENS = 10                    # 2026-11-13: só limita os quadrantes; toda folha com viewport tem imagem
 LADO_IMAGEM = 2400                  # px do lado maior da imagem
 ENTIDADES_QUADRANTES = 400          # acima disto, além da visão geral, 4 quadrantes ampliados
 PROFUNDIDADE_BLOCOS = 4             # blocos dentro de blocos
@@ -120,6 +132,71 @@ def xy(p):
     return (float(p[0]), float(p[1])) if p and len(p) >= 2 else None
 
 
+def ler_json_grande(caminho):
+    """HEADER e objetos úteis do JSON do dwgread, lido aos poucos: desenho grande passa de 500 MB em JSON e não
+    cabe inteiro na memória do Pi. Guarda só os tipos e os campos que o do_json usa."""
+    dec = json.JSONDecoder()
+    with open(caminho, encoding="latin-1") as f:
+        buf, pos = f.read(BLOCO_JSON), 0
+
+        def encher():
+            nonlocal buf, pos
+            novo = f.read(BLOCO_JSON)
+            buf, pos = buf[pos:] + novo, 0
+            if len(buf) > 30 * BLOCO_JSON:
+                raise RuntimeError("JSON do DWG com objeto grande demais ou malformado")
+            return bool(novo)
+
+        def sinal():                                 # próximo caractere que não é espaço nem separador
+            nonlocal pos
+            while True:
+                while pos < len(buf) and buf[pos] in " \t\r\n,:":
+                    pos += 1
+                if pos < len(buf) or not encher():
+                    return buf[pos:pos + 1]
+
+        def valor():
+            nonlocal pos
+            while True:
+                sinal()
+                try:
+                    v, fim = dec.raw_decode(buf, pos)
+                except json.JSONDecodeError:
+                    fim = None
+                if fim is not None and fim < len(buf):   # só vale com algo depois: número cortado no bloco engana
+                    pos = fim
+                    return v
+                if not encher():
+                    if fim is None:
+                        raise RuntimeError("JSON do DWG truncado")
+                    pos = fim
+                    return v
+
+        header, objs = {}, []
+        if sinal() != "{":
+            raise RuntimeError("JSON do DWG fora do formato esperado")
+        pos += 1
+        while sinal() == '"':
+            chave = valor()
+            if chave != "OBJECTS":
+                v = valor()
+                if chave == "HEADER":
+                    header = v
+                continue
+            if sinal() != "[":
+                raise RuntimeError("JSON do DWG fora do formato esperado")
+            pos += 1
+            while sinal() not in ("]", ""):
+                o = valor()
+                t = o.get("entity", "")
+                if o.get("object") in OBJETOS_USADOS or t in ENTIDADES_USADAS or t.startswith("DIMENSION"):
+                    if len(objs) >= MAX_OBJETOS:
+                        raise RuntimeError(f"desenho grande demais para o robô (mais de {MAX_OBJETOS} objetos)")
+                    objs.append({k: o[k] for k in o.keys() & CAMPOS_USADOS})
+            break
+    return header, objs
+
+
 def do_json(arq):
     """Desenho a partir do DWG (dwgread -O JSON)."""
     exe = dwgread()
@@ -138,8 +215,7 @@ def do_json(arq):
                                + (f" ({erro[-1].strip()[:120]})" if erro else f" (código {r.returncode})"))
         if saida.stat().st_size > MAX_JSON_MB * 1_000_000:
             raise RuntimeError(f"desenho grande demais para o robô ({saida.stat().st_size / 1e6:.0f} MB em JSON)")
-        d = json.loads(saida.read_bytes().decode("latin-1"))
-    objs = d.get("OBJECTS", [])
+        header, objs = ler_json_grande(saida)
     hnd = lambda o: (o.get("handle") or [0, 0, 0])[-1]
     ref = lambda r: r[-1] if isinstance(r, list) and r else None
     por_h = {hnd(o): o for o in objs}
@@ -250,10 +326,10 @@ def do_json(arq):
                 continue
             blocos[nome] = {"base": xy(o.get("base_pt")) or (0.0, 0.0),
                             "ents": [f for f in (converte(x, "bloco") for x in filhos) if f]}
-    for _, fl, filhos in sorted(outras, key=lambda x: x[0]):         # textos de todas; imagem só de MAX_FOLHAS
+    for _, fl, filhos in sorted(outras, key=lambda x: x[0]):         # textos e imagem de todas
         ents += [e for e in (converte(x, f"folha:{fl}") for x in filhos) if e]
     folhas = [conserta(o.get("layout_name", "")) for o in objs if o.get("object") == "LAYOUT"]
-    return {"ents": ents, "blocos": blocos, "unid": (d.get("HEADER") or {}).get("INSUNITS", 0),
+    return {"ents": ents, "blocos": blocos, "unid": header.get("INSUNITS", 0),
             "folhas": [f for f in folhas if f and f.lower() != "model"], "folha_ativa": ativa, "aviso": ""}
 
 
@@ -654,6 +730,58 @@ def secao_textos(textos, ativa=""):
     return out
 
 
+RAMPA_MAX, K_MIN = 9.0, 8.0         # Diretrizes de Pavimentação (2010), item 2.4.3, I e II: só para destacar na lista
+RE_RAMPA = re.compile(r"^\s*i\s*=\s*(-?\d+(?:[.,]\d+)?)\s*%")
+RE_K = re.compile(r"^\s*k\s*=\s*(\d+(?:[.,]\d+)?)\s*$", re.I)
+RE_TITULO_PERFIL = re.compile(r"^(RUA|AVENIDA|AV\.|ROTAT[OÓ]RIA|ALAMEDA|TRAVESSA|VIA|VIELA|ESTRADA)\b", re.I)
+
+
+def perfis(des):
+    """2026-11-13: rampas ("i=9,64%") e parâmetros K ("k=5.878") escritos nos perfis do modelo, cada um com a via do
+    título de perfil mais próximo. Lê todos: na imagem da folha o número pequeno some. Devolve (rampas, ks), listas
+    de (valor, via)."""
+    textos = [e for e in des["ents"] if e["t"] == "TEXT" and e["esp"] == "modelo" and e.get("p")]
+    titulos = [e for e in textos if RE_TITULO_PERFIL.match(e["txt"].strip()) and " X " not in e["txt"].upper()
+               and len(e["txt"]) < 60]
+
+    def via(e):
+        return min(titulos, key=lambda t: math.dist(t["p"], e["p"]))["txt"].strip() if titulos else "via não identificada"
+
+    rampas, ks = [], []
+    for e in textos:
+        for padrao, lista in ((RE_RAMPA, rampas), (RE_K, ks)):
+            m = padrao.match(e["txt"])
+            if m:
+                lista.append((abs(float(m.group(1).replace(",", "."))), via(e)))
+    return rampas, ks
+
+
+def linhas_perfis(des):
+    rampas, ks = perfis(des)
+    if not ks or all(r == "via não identificada" for _, r in rampas + ks):
+        return []                                    # "i=" sem K nem título de via é declividade de galeria, não rampa de via
+    br = lambda v, casas=2: f"{v:.{casas}f}".replace(".", ",")
+    linhas = ["RAMPAS E CURVAS VERTICAIS DOS PERFIS (todos os textos \"i=\" e \"k=\" do modelo, lidos do desenho e não da "
+              "imagem; a via é a do título de perfil mais próximo: confira na folha antes de apontar)"]
+    if rampas:
+        fora = sorted(((v, r) for v, r in rampas if v > RAMPA_MAX), reverse=True)
+        linhas.append(f"- Rampas: {len(rampas)} lidas, de {br(min(v for v, _ in rampas))}% a {br(max(v for v, _ in rampas))}%. "
+                      f"Acima de {br(RAMPA_MAX, 0)}%: " + ("; ".join(f"{r}: {br(v)}%" for v, r in fora) or "nenhuma") + ".")
+    if ks:
+        fora = sorted((v, r) for v, r in ks if v < K_MIN)
+        linhas.append(f"- K: {len(ks)} lidos, de {br(min(v for v, _ in ks), 3)} a {br(max(v for v, _ in ks), 3)}. "
+                      f"Abaixo de {br(K_MIN, 0)}: " + ("; ".join(f"{r}: {br(v, 3)}" for v, r in fora) or "nenhum") + ".")
+    por_via = defaultdict(lambda: [None, None])
+    for v, r in rampas:
+        por_via[r][0] = max(v, por_via[r][0] or 0)
+    for v, r in ks:
+        por_via[r][1] = min(v, por_via[r][1] or 1e9)
+    linhas.append("- Por via (rampa máxima; K mínimo): " + " | ".join(
+        f"{r}: " + "; ".join(x for x in (f"{br(i)}%" if i is not None else "", f"K {br(k, 3)}" if k is not None else "") if x)
+        for r, (i, k) in sorted(por_via.items())))
+    return linhas
+
+
 def resumir(des, nome, extra=""):
     ents = des["ents"]
     unid = UNIDADES.get(des["unid"], str(des["unid"]))
@@ -674,9 +802,10 @@ def resumir(des, nome, extra=""):
     linhas.append("Folhas (layouts): " + (", ".join(des["folhas"]) or "nenhuma") + (f" (ativa: {ativa})" if ativa else ""))
     if len(des["folhas"]) > 1:
         linhas.append(f"Os textos de cada folha (carimbo, título, quadros, notas) estão em [folha:<nome>]; a folha ativa e "
-                      f"até {MAX_FOLHAS} outras com viewport têm imagem — confira as demais no PDF.")
+                      "todas as outras com viewport têm imagem.")
     n_modelo = sum(1 for e in ents if e["esp"] == "modelo")
     linhas.append(f"Entidades: {n_modelo} no modelo, {len(ents) - n_modelo} nas folhas, {len(des['blocos'])} blocos definidos")
+    linhas += linhas_perfis(des)
 
     por_camada, tipos_camada, comp_camada = Counter(), defaultdict(Counter), defaultdict(float)
     textos, cotas, areas, blocos, atributos = [], [], [], Counter(), defaultdict(Counter)
@@ -896,7 +1025,7 @@ def achatar(des, esp):
 
 def desenhar_um(des, esp, janela, arq):
     """Desenha o espaço esp ("modelo"/"folha") dentro da janela (x0, y0, x1, y1) em arq.png; na folha, também
-    o modelo visto pelas viewports, como na prancha impressa."""
+    o modelo visto pelas viewports, como na prancha impressa. Devolve quantos textos ficaram ilegíveis."""
     import pymupdf
     x0, y0, x1, y1 = janela
     larg, alt = max(x1 - x0, 1e-9), max(y1 - y0, 1e-9)
@@ -959,6 +1088,7 @@ def desenhar_um(des, esp, janela, arq):
     doc.update_stream(xref, b"q 0 0 0 RG 0.1 0.1 0.6 rg 0.5 w 1 J 1 j\n" + b"\n".join(corpo) + b"\nQ\n")
     pg.get_pixmap(alpha=False).save(str(arq))
     doc.close()
+    return sum(1 for _, h, _, _ in textos if h < TEXTO_MIUDO)     # textos que não se leem nesta imagem
 
 
 def janela_de(pts, lo, hi, folga):
@@ -974,19 +1104,31 @@ def quadrantes(jan):
             (cx - ox, cy - oy, jan[2], jan[3]), (cx - ox, jan[1], jan[2], cy + oy)]
 
 
+def pontos_da_folha(des, esp):
+    """Pontos que dão o enquadramento da folha: as peças dela e os cantos das janelas que mostram o modelo.
+    2026-11-13: folha só com carimbo (um bloco) e janela ficava sem imagem por ter menos de 5 pontos."""
+    pf = [p for e in des["ents"] if e["esp"] == esp and e["t"] != "VPORT" for p in pontos_de(e)]
+    for v in viewports(des, esp):
+        pf += [(v["c"][0] + sx * v["w"] / 2, v["c"][1] + sy * v["h"] / 2) for sx in (-1, 1) for sy in (-1, 1)]
+    return pf
+
+
+TEXTO_MIUDO = 4.5                   # px na imagem da folha inteira: abaixo disso não se lê (abaixo de 3 nem é desenhado)
+MIN_TEXTO_MIUDO = 30                # a partir de tantos textos miúdos, a folha ganha 4 recortes ampliados (2026-11-13)
+
+
 def desenhar(des, saida_base):
     """Imagens: a folha ativa (prancha, com o modelo nas viewports) inteira; o modelo em visão geral; cada outra folha
-    com viewport inteira (até MAX_FOLHAS); depois os 4 quadrantes da folha ativa (ou do modelo, se não houver folha
-    com viewport e o desenho for grande). No máximo MAX_IMAGENS. Devolve [(arq, rótulo)]."""
+    com viewport inteira (todas: a análise confere todas as pranchas); os 4 quadrantes do modelo, se não houver folha
+    com viewport e o desenho for grande (até MAX_IMAGENS); e, por fim, 4 recortes de cada folha com texto miúdo.
+    Devolve [(arq, rótulo)]."""
     alvos, quads = [], []
-    pf = [p for e in des["ents"] if e["esp"] == "folha" and e["t"] != "VPORT" for p in pontos_de(e)]
+    pf = pontos_da_folha(des, "folha")
     com_vp = bool(viewports(des))
     if len(pf) > 4:
         jan = janela_de(pf, 0, 1, 0.01)
         nome = f"folha {des.get('folha_ativa') or ''}".strip()
         alvos.append(("folha", jan, f"{nome} (prancha ativa) inteira" + (", com o modelo nas viewports" if com_vp else "")))
-        if com_vp:
-            quads = [("folha", q, f"{nome}, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
     pts = [p for e in des["ents"] if e["esp"] == "modelo" for p in pontos_de(e)]
     if pts:
         jan = janela_de(pts, 0.05, 0.95, 0.15)          # sem as peças soltas e distantes da área do projeto
@@ -994,20 +1136,43 @@ def desenhar(des, saida_base):
         if not com_vp and sum(1 for e in des["ents"] if e["esp"] == "modelo") > ENTIDADES_QUADRANTES:
             quads = [("modelo", q, f"modelo, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
     outras = [esp for esp in dict.fromkeys(e["esp"] for e in des["ents"]) if esp.startswith("folha:")]
-    for esp in [esp for esp in outras if viewports(des, esp)][:MAX_FOLHAS]:     # 2026-11-09.7: uma imagem por folha
-        pf = [p for e in des["ents"] if e["esp"] == esp and e["t"] != "VPORT" for p in pontos_de(e)]
+    for esp in [esp for esp in outras if viewports(des, esp)]:     # 2026-11-09.7: uma imagem por folha; 2026-11-13: todas
+        pf = pontos_da_folha(des, esp)
         if len(pf) > 4:
-            alvos.append((esp, janela_de(pf, 0, 1, 0.01), f"{esp} inteira, com o modelo nas viewports"))
-    alvos = (alvos + quads)[:MAX_IMAGENS]
+            jan = janela_de(pf, 0, 1, 0.01)
+            alvos.append((esp, jan, f"{esp} inteira, com o modelo nas viewports"))
+    alvos += quads[:max(0, MAX_IMAGENS - len(alvos))]   # quadrantes do modelo só se sobrar lugar; folha nenhuma fica de fora
     feitos = []
-    for k, (esp, jan, rotulo) in enumerate(alvos, 1):
+    for k, (esp, jan, rotulo) in enumerate(alvos, 1):   # a lista cresce: os recortes entram no fim, depois das folhas
         arq = Path(f"{saida_base}_p{k}.png")
         try:
-            desenhar_um(des, esp, jan, arq)
+            miudos = desenhar_um(des, esp, jan, arq)
             feitos.append((arq, rotulo))
+            if esp.startswith("folha") and " inteira" in rotulo and miudos >= MIN_TEXTO_MIUDO:
+                nome = rotulo.split(" inteira")[0].split(" (prancha")[0]
+                alvos += [(esp, q, f"{nome}, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
         except Exception as e:
             print(f"(imagem {k}: {e})", file=sys.stderr)
     return feitos
+
+
+def legenda_imagens(imgs):
+    """"p3 folha:02 inteira…" por imagem; os 4 recortes de uma folha numa entrada só ("p27 a p30 folha:02, quadrantes
+    NO, SO, NE, SE"), para a lista de 100 imagens não tomar o resumo."""
+    pn = lambda a: a.name.split("_")[-1][:-4]
+    saida, i = [], 0
+    while i < len(imgs):
+        grupo = [imgs[i]]
+        base = imgs[i][1].split(", quadrante ")[0] if ", quadrante " in imgs[i][1] else None
+        while base and i + len(grupo) < len(imgs) and imgs[i + len(grupo)][1].startswith(base + ", quadrante "):
+            grupo.append(imgs[i + len(grupo)])
+        if len(grupo) > 1:
+            saida.append(f"{pn(grupo[0][0])} a {pn(grupo[-1][0])} {base}, quadrantes "
+                         + ", ".join(r.split(", quadrante ")[1] for _, r in grupo))
+        else:
+            saida.append(f"{pn(imgs[i][0])} {imgs[i][1]}")
+        i += len(grupo)
+    return saida
 
 
 def ler_um(orig, saida_base, nome):
@@ -1026,8 +1191,9 @@ def ler_um(orig, saida_base, nome):
     imgs = desenhar(des, saida_base)
     texto = resumir(des, nome, extra)
     if imgs:
-        legenda = "Imagens: " + "; ".join(f"{a.name.split('_')[-1][:-4]} {r}" for a, r in imgs) + \
-            ". Textos menores que ~3 px na escala da imagem não são desenhados."
+        legenda = "Imagens: " + "; ".join(legenda_imagens(imgs)) + \
+            ". Textos menores que ~3 px na escala da imagem não são desenhados; nos recortes (quadrantes) o texto sai " \
+            "com o dobro do tamanho."
         texto = texto.replace("\n", "\n" + legenda + "\n", 1)
     saida_base.with_suffix(".txt").write_text(texto + "\n", encoding="utf-8")
     print(f"ok {nome}: {len(texto)} caracteres, {len(imgs)} imagem(ns), {time.time() - t0:.0f} s")

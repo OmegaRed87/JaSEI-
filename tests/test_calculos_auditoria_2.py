@@ -114,12 +114,21 @@ class TestRede(unittest.TestCase):
     def test_03_recobrimento_fora_da_via(self):
         raso = dict(cota_fundo_mont=798.7, cota_fundo_jus=798.2)
         for kw in ({"pv_jus": "E.L. 1"}, {"pv_mont": "CAIXA 2"}, {"fora_da_via": True},
-                   {"fonte": "Prancha 3, planilha da rede de lançamento"}):
+                   {"fonte": "Prancha 3, planilha da rede de lançamento"},
+                   {"pv_jus": "RES"}, {"pv_mont": "V02"}, {"pv_jus": "Reservatório 1"}, {"pv_jus": "R2-RES"},
+                   {"pv_mont": "R1-V01"}):   # 2026-11-12.1
             sec = secao(rede(trecho(**raso, **kw)), "rede")
             self.assertFalse(com(sec, "VERIFICAR", "Recobrimento"), kw)
             self.assertTrue(com(sec, "ALERTA", "Recobrimento", "proteção do tubo"), kw)
         sec = secao(rede(trecho(**raso, fonte="Tabela dos poços de visita (SEI 1)")), "rede")
         self.assertTrue(com(sec, "VERIFICAR", "Recobrimento", "Documento: Tabela dos poços de visita (SEI 1)."))
+
+    def test_03b_recobrimento_diz_a_extensao_e_orienta(self):
+        # 2026-11-12.1: 0,86 m de recobrimento a montante e 2,60 m a jusante: só o começo do trecho fica abaixo de 1,00 m
+        sec = secao(rede(trecho(cota_fundo_mont=798.7, cota_fundo_jus=796.46, extensao=13.57)), "rede")
+        self.assertTrue(com(sec, "VERIFICAR", "Recobrimento estimado de 0,86 m", "Só 1,1 m do trecho, junto a PV1",
+                            "confirme se o trecho fica sob a via", "chegada a reservatório"))
+        self.assertFalse(C.fora_da_via({"pv_mont": "PV3", "pv_jus": "PV4", "descricao": "Residencial Boa Vista"}))
 
     def test_04_n_retrocalculado(self):
         def caso(n_real, hd=0.75):

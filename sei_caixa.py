@@ -137,6 +137,7 @@ PARAR_NO_CONHECIDO = True       # histórico: para de paginar ao achar os andame
 ANCORA_ANDAMENTOS = 3           # quantos andamentos mais recentes da coleta anterior formam o ponto de parada
 PAUSA = 1.2                     # segundos entre cliques (não apresse o SEI)
 MAX_MB_GUARDAR = 40             # anexos até este tamanho ficam guardados (cache_anexos/) para envio sem abrir o SEI
+MAX_IMAGENS_PROFUNDA = 80       # 2026-11-12.13: na análise aprofundada, todas as folhas do desenho em PDF (teto de segurança; 2026-11-13: 30 → 80)
 MAX_PAGINAS_IMAGEM = 8          # páginas de desenho/digitalizado salvas como imagem para o Claude Code olhar
                                 # (2026-10-24.8: eram 4; processos antigos manuscritos precisam de mais páginas)
 OCR_PAGINAS = 30                # 2026-11-09.5: páginas por documento lidas por OCR (só se o tesseract estiver instalado)
@@ -295,7 +296,7 @@ RECUPERAR_PAUSA_S = 20                # pausa entre as tentativas
 
 
 def rede_ok(timeout=8):
-    """O Deck alcança o SEI (DNS e conexão)?"""
+    """O computador do Já SEI! alcança o SEI (DNS e conexão)?"""
     try:
         socket.create_connection((SEI_HOST, 443), timeout=timeout).close()
         return True
@@ -1904,15 +1905,32 @@ def cabeca_arquivo(caminho, n=16):
 
 
 def paginas_escaneadas(corpo):
-    """Índices (0-based) das páginas sem texto ou lidas por OCR, pelos cabeçalhos "--- página N[ do PDF] ---"."""
-    return {int(n) - 1 for n in re.findall(r"^--- página (\d+)(?: do PDF)? (?:\(OCR\) ---|---\n" + re.escape(SEM_TEXTO) + ")",
-                                           corpo, re.M)}
+    """Índices (0-based, no PDF de onde o texto veio) das páginas sem texto ou lidas por OCR, pelos cabeçalhos
+    "--- página N[ do PDF] ---" ou "--- página N do documento (M do PDF do processo) ---" (aqui vale o M)."""
+    return {int(m or n) - 1 for n, m in re.findall(
+        r"^--- página (\d+)(?: do PDF| do documento \((\d+) do PDF do processo\))? (?:\(OCR\) ---|---\n"
+        + re.escape(SEM_TEXTO) + ")", corpo, re.M)}
 
 
-def paginas_para_imagem(indices, corpo):
+def paginas_do_documento(texto, paginas):
+    """2026-11-12.8: documento lido do PDF do processo inteiro ("paginas" = "158-202"): no arquivo gravado, o marcador
+    de cada página diz a página do próprio documento, que é a que se cita, e deixa entre parênteses a do PDF do
+    processo. Antes só havia a do processo, e as análises citavam "pág. 179" de um memorial de 45 páginas. Documento
+    que começa na página 1 do processo, ou lido do seu próprio PDF, fica como está (o número já é o dele)."""
+    m = re.fullmatch(r"(\d+)-\d+", paginas or "")
+    ini = int(m.group(1)) if m else 1
+    primeiro = re.search(r"^--- página (\d+) do PDF", texto, re.M)
+    if ini <= 1 or not primeiro or int(primeiro[1]) != ini:    # só quando os marcadores contam mesmo o PDF do processo
+        return texto
+    return re.sub(r"^--- página (\d+) do PDF( \(OCR\))? ---$",
+                  lambda x: (f"--- página {int(x[1]) - ini + 1} do documento ({x[1]} do PDF do processo){x[2] or ''} ---"
+                             if int(x[1]) >= ini else x[0]), texto, flags=re.M)
+
+
+def paginas_para_imagem(indices, corpo, maximo=None):
     """2026-11-09.6: documento misto: primeiro as páginas escaneadas, depois as outras (até MAX_PAGINAS_IMAGEM)."""
     marcadas = paginas_escaneadas(corpo)
-    return sorted(indices, key=lambda i: i not in marcadas)[:MAX_PAGINAS_IMAGEM]
+    return sorted(indices, key=lambda i: i not in marcadas)[:maximo or MAX_PAGINAS_IMAGEM]
 
 
 def recortes_quadrantes(pg, destino):
@@ -1931,11 +1949,13 @@ def recortes_quadrantes(pg, destino):
     return nomes
 
 
-def gerar_imagens(reg, pasta_proc):
+def gerar_imagens(reg, pasta_proc, maximo=None):
     """Desenhos e digitalizados: salva as primeiras páginas como PNG em documentos/, para o
-    Claude Code olhar (ele lê imagens). Usa o anexo guardado ou o PDF do processo."""
+    Claude Code olhar (ele lê imagens). Usa o anexo guardado ou o PDF do processo. maximo: teto de páginas por
+    documento (padrão MAX_PAGINAS_IMAGEM; a análise aprofundada pede MAX_IMAGENS_PROFUNDA, só para desenhos)."""
     if fitz is None:
         return
+    teto = maximo or MAX_PAGINAS_IMAGEM
     pasta_docs = pasta_proc / "documentos"
     pdf_proc = BASE / "cache_pdf" / f"{slug(reg.get('numero', ''))}.pdf"
     for d in reg.get("documentos", []):
@@ -1953,7 +1973,8 @@ def gerar_imagens(reg, pasta_proc):
         base_nome = f"{d['ordem']:03d}_img"
         existentes = sorted(pasta_docs.glob(f"{base_nome}_p*.png"), key=lambda x: int(re.sub(r"\D", "", x.stem.split("_p")[-1]) or 0))
         recortes = sorted(x.name for x in pasta_docs.glob(f"{base_nome}_q*.png"))     # prancha > A3: não entram na contagem de páginas
-        if len(existentes) >= MAX_PAGINAS_IMAGEM or (existentes and eh_imagem):
+        limite = teto if d.get("desenho") else MAX_PAGINAS_IMAGEM      # mais folhas só para desenho
+        if len(existentes) >= limite or (existentes and eh_imagem):
             d["imagens"] = [x.name for x in existentes] + recortes
             continue
         try:
@@ -1968,7 +1989,7 @@ def gerar_imagens(reg, pasta_proc):
                 pdf, paginas = fitz.open(str(pdf_proc)), range(ini - 1, fim)
             else:
                 continue
-            indices = paginas_para_imagem(list(paginas or range(len(pdf))), corpo)
+            indices = paginas_para_imagem(list(paginas or range(len(pdf))), corpo, limite)
             nomes = [x.name for x in existentes]
             for k, i in enumerate(indices, 1):
                 if k <= len(existentes):
@@ -2001,9 +2022,28 @@ def cortar_corpo(corpo, arquivo):
     return f"{corpo[:corte]}\n[… continua em documentos/{arquivo}{pags}]"
 
 
+def atualizar_marcadores(pasta_proc, docs):
+    """Arquivos de documentos/ gravados antes de 2026-11-12.8 e reaproveitados de outra coleta: troca o marcador de
+    página do PDF do processo pelo da página do documento (paginas_do_documento). Grava num arquivo novo, porque o
+    antigo pode ser hardlink de outro dia ou de outra unidade."""
+    for d in docs:
+        if not d.get("paginas_pdf") or not d.get("arquivo"):
+            continue
+        arq = pasta_proc / "documentos" / d["arquivo"]
+        try:
+            antes = arq.read_text(encoding="utf-8")
+            novo = paginas_do_documento(antes, d["paginas_pdf"])
+            if novo != antes:
+                arq.unlink()
+                arq.write_text(novo, encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            pass
+
+
 def gravar_processo(pasta_proc, reg):
     pasta_proc.mkdir(parents=True, exist_ok=True)
     reg.pop("_ids_falharam", None)
+    atualizar_marcadores(pasta_proc, reg.get("documentos", []))   # antes de montar o para_analise e o processo_completo
     gerar_imagens(reg, pasta_proc)
     resumo = texto_resumo(reg)
     andam = texto_andamentos(reg.get("andamentos", []))
@@ -2854,7 +2894,7 @@ def gravar_documentos(pasta_proc, docs, textos):
     for i, doc in enumerate(docs, 1):
         t = textos.get(doc["id"]) or {"tipo": "nao_lido", "texto": "[sem texto]"}
         nome_arq = f"{i:03d}_{slug(doc['texto'])}.txt"
-        conteudo = f"{doc['texto']}\n{'=' * 70}\n{t['texto']}\n"
+        conteudo = f"{doc['texto']}\n{'=' * 70}\n{paginas_do_documento(t['texto'], t.get('paginas'))}\n"
         try:
             igual = (pasta_docs / nome_arq).read_text(encoding="utf-8") == conteudo
         except (OSError, UnicodeDecodeError):
@@ -3120,8 +3160,15 @@ def extra_mais_recente(pasta_ant, pasta_proc, nome):
     return max(achados, key=lambda a: a.stat().st_mtime) if achados else None
 
 
-def copiar_extras(pasta_ant, pasta_proc, nomes=(("analise.json", "analise.json"), ("minuta.md", "minuta.md"),
-                                                 ("correcao.json", "correcao.json"))):
+# 2026-11-13: a conferência dos cálculos acompanha a análise para a coleta nova. Sem isso, o processo parado perdia o
+# calculos_entrada.json na pasta do dia e a análise aprofundada seguinte saía sem as contas refeitas (🧮).
+EXTRAS_DA_ANALISE = (("analise.json", "analise.json"), ("minuta.md", "minuta.md"), ("correcao.json", "correcao.json"),
+                     ("calculos_entrada.json", "calculos_entrada.json"),
+                     ("conferencia_calculos.json", "conferencia_calculos.json"),
+                     ("conferencia_calculos.xlsx", "conferencia_calculos.xlsx"))
+
+
+def copiar_extras(pasta_ant, pasta_proc, nomes=EXTRAS_DA_ANALISE):
     for nome, novo in nomes:
         arq = extra_mais_recente(pasta_ant, pasta_proc, nome)
         if arq:
@@ -3597,9 +3644,25 @@ def travar():
         return False
 
 
+def mais_imagens(numero):
+    """2026-11-12.13: análise aprofundada: imagem de todas as folhas dos desenhos em PDF do processo (até
+    MAX_IMAGENS_PROFUNDA por documento), sem abrir o SEI; refaz o para_analise com a lista nova. Devolve quantas há."""
+    pasta = max((p for p in (sei_unidades.raiz() / "caixa").glob(f"????-??-??/{slug(formatar_numero(numero))}")
+                 if (p / "dados.json").exists()), default=None)
+    if not pasta:
+        return 0
+    reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    gerar_imagens(reg, pasta, MAX_IMAGENS_PROFUNDA)
+    gravar_processo(pasta, reg)
+    return sum(len(d.get("imagens") or []) for d in reg.get("documentos", []))
+
+
 async def main():
     opcoes = opcoes_da_linha(a.strip() for a in sys.argv[1:] if a.strip())
     args, unidade_pedida = opcoes["args"], opcoes["unidade"]
+    if "--mais-imagens" in args:                 # só arquivos locais: não usa o Chrome nem a trava
+        print(f"IMAGENS: {mais_imagens(args[args.index('--mais-imagens') + 1])}")
+        return 0
     if not travar():
         print("OCUPADO: outra execução do sei_caixa.py está usando o Chrome agora "
               "(terminal ou robô). Espere ela terminar.")

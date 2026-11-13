@@ -125,5 +125,43 @@ class HachuraMultileaderFolhas(unittest.TestCase):
         self.assertIn(("folha:BACIA", "PLANTA AMPLIADA DA BACIA"), [(e["esp"], e["txt"]) for e in des["ents"] if e["t"] == "TEXT"])
 
 
+class FolhaSoComCarimboEJanela(unittest.TestCase):
+    """2026-11-13: folha com um bloco de carimbo e a janela do modelo também ganha imagem."""
+
+    def test_folha_com_janela_e_um_bloco_tem_imagem(self):
+        import tempfile
+        vp = {"t": "VPORT", "cam": "0", "cor": 7, "c": (500.0, 0.0), "w": 800.0, "h": 500.0, "vctr": (50.0, 50.0),
+              "vsize": 100.0, "alvo": (0.0, 0.0), "giro": 0.0}
+        carimbo = {"t": "INSERT", "cam": "0", "cor": 7, "bloco": "A1", "p": (100.0, -300.0), "sx": 1.0, "sy": 1.0,
+                   "rot": 0.0, "atr": []}
+        ents = [{"t": "LINE", "cam": "0", "cor": 7, "esp": "modelo", "p1": (0.0, 0.0), "p2": (100.0, 100.0)}]
+        for esp in ("folha", "folha:02"):
+            ents += [dict(vp, esp=esp), dict(carimbo, esp=esp)]
+        des = {"ents": ents, "blocos": {}, "unid": 6, "folhas": ["01", "02"], "folha_ativa": "01", "aviso": ""}
+        self.assertEqual(len(sei_dwg.pontos_da_folha(des, "folha:02")), 5)
+        with tempfile.TemporaryDirectory() as tmp:
+            rotulos = [r for _, r in sei_dwg.desenhar(des, Path(tmp) / "d")]
+        self.assertTrue(any(r.startswith("folha 01 (prancha ativa)") for r in rotulos), rotulos)
+        self.assertTrue(any(r.startswith("folha:02 inteira") for r in rotulos), rotulos)
+
+    def test_toda_folha_com_janela_tem_imagem(self):
+        """2026-11-13: sem limite de folhas — a análise confere todas as pranchas."""
+        import tempfile
+        vp = {"t": "VPORT", "cam": "0", "cor": 7, "c": (500.0, 0.0), "w": 800.0, "h": 500.0, "vctr": (50.0, 50.0),
+              "vsize": 100.0, "alvo": (0.0, 0.0), "giro": 0.0}
+        carimbo = {"t": "INSERT", "cam": "0", "cor": 7, "bloco": "A1", "p": (100.0, -300.0), "sx": 1.0, "sy": 1.0,
+                   "rot": 0.0, "atr": []}
+        ents = [{"t": "LINE", "cam": "0", "cor": 7, "esp": "modelo", "p1": (0.0, 0.0), "p2": (100.0, 100.0)}]
+        folhas = ["folha"] + [f"folha:{n:02d}" for n in range(2, 16)]
+        for esp in folhas:
+            ents += [dict(vp, esp=esp), dict(carimbo, esp=esp)]
+        des = {"ents": ents, "blocos": {}, "unid": 6, "folhas": [], "folha_ativa": "01", "aviso": ""}
+        with tempfile.TemporaryDirectory() as tmp:
+            rotulos = [r for _, r in sei_dwg.desenhar(des, Path(tmp) / "d")]
+        for n in range(2, 16):
+            self.assertTrue(any(r.startswith(f"folha:{n:02d} inteira") for r in rotulos), n)
+        self.assertFalse(any("quadrante" in r for r in rotulos), rotulos)     # quadrante só quando sobra lugar
+
+
 if __name__ == "__main__":
     unittest.main()

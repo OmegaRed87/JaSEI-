@@ -20,7 +20,7 @@
 Nesta ordem (as seções abaixo seguem os passos):
 1. `_novidades.txt`: o que analisar.
 2. `correcao.json` e `aprendizados.md`; com `analise_anterior.json`, análise incremental (`.claude/regras/incremental.md`).
-3. `para_analise.txt`; depois, só os documentos necessários. Se ele avisar processo de fora da unidade ou restrito, leia `.claude/regras/fora_ou_restrito.md`; se houver `[DESENHO]`, imagens, digitalizado ou DWG relevantes, `.claude/regras/desenhos_e_imagens.md`.
+3. **Ler o processo inteiro antes de qualquer conclusão** (`.claude/regras/leitura_completa.md`): o `para_analise.txt` e, pela lista "TODOS OS DOCUMENTOS DO PROCESSO", cada documento que ele não trouxe por inteiro, mais o `andamentos.txt`. Só depois se diz o que está sendo pedido: o pedido original, por que o processo está na unidade agora, os pedidos feitos no meio do caminho e os paralelos. Se ele avisar processo de fora da unidade ou restrito, leia `.claude/regras/fora_ou_restrito.md`; se houver `[DESENHO]`, imagens, digitalizado ou DWG relevantes, `.claude/regras/desenhos_e_imagens.md`.
 4. Documento do pedido, separando o que o interessado quer do que a chefia mandou fazer; competência, classificação, prioridade.
    **Roteiro do tipo:** classificado como "Análise/aprovação de projeto" (empreendimento: loteamento, condomínio, rede, drenagem, pavimentação, OAC/OAE), siga `.claude/roteiros/empreendimento.md` (triagem inicial: documentos de protocolo primeiro) antes dos passos 5 a 8.
 5. Processo inteiro: pedidos anteriores ao interessado e se foram atendidos.
@@ -32,7 +32,7 @@ Nesta ordem (as seções abaixo seguem os passos):
 ## Economia de uso (o plano tem limite)
 A qualidade vem primeiro, mas não gaste leitura à toa:
 1. Analise só os processos **novos na caixa** ou **com andamento novo** em `_novidades.txt`. "Sem andamento" não se reanalisa (a análise anterior já foi copiada para o dia); "SAÍRAM DA UNIDADE" ou `"em_caixa": false` no `dados.json` não se analisam.
-2. `para_analise.txt` primeiro; `documentos/` só se ele não bastar; `processo_completo.txt` só em último caso, exceto o grep de pedidos anteriores (passo 5).
+2. A economia não dispensa a leitura completa do processo (`.claude/regras/leitura_completa.md`): leia o `para_analise.txt` e os documentos de `documentos/` que ele não trouxe por inteiro. O `processo_completo.txt` serve para procurar (grep de pedidos anteriores, passo 5), não para ser lido de novo.
 3. Regimento: pelo `_indice.txt`, só os artigos necessários (em geral o 23 e o da unidade remetente); nunca `regimento_completo.txt` inteiro.
 4. Normas, regimentos da Prefeitura, `siglas.md` e `caixa/_mapa.tsv`: grep no trecho, nunca o arquivo todo.
 
@@ -66,7 +66,7 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 
 **Profundidade** (sempre com `"analisado_em"`, data de hoje; o robô grava a hora):
 - "completa": o padrão, com o roteiro inteiro.
-- "triagem": só em lote grande (primeira coleta ou mais de ~20 para analisar). Lê o RESUMO, os últimos andamentos, o documento do pedido e os da unidade na passagem. Faz a **fundamentação básica**: a norma e o dispositivo principais do pedido, citados por extenso, com o trecho essencial entre aspas copiado do arquivo da norma (grep), sem levantamento amplo. Pula os passos 5 e 8: `"atendimento_anteriores": null` (não levantado; `[]` quer dizer que não houve pedido). Completa só os de prioridade alta ou os que o usuário pedir; as demais triagens o robô aprofunda depois.
+- "triagem": só em lote grande (primeira coleta ou mais de ~20 para analisar) ou quando o robô pede a triagem inicial dos processos que acabaram de chegar. Lê o RESUMO, os últimos andamentos, o documento do pedido e os da unidade na passagem. Faz a **fundamentação básica**: a norma e o dispositivo principais do pedido, citados por extenso, com o trecho essencial entre aspas copiado do arquivo da norma (grep), sem levantamento amplo. Pula os passos 5 e 8: `"atendimento_anteriores": null` (não levantado; `[]` quer dizer que não houve pedido). Completa só os de prioridade alta ou os que o usuário pedir; as demais triagens o robô aprofunda depois. Triagem não decide: o processo ainda não foi lido por inteiro, então a classificação e a prioridade são provisórias e `provavel_resposta` diz "A definir depois da leitura completa do processo." (`.claude/regras/leitura_completa.md`).
 - "minuciosa": a "análise aprofundada" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
 
 ## Desenhos, digitalizados e imagens

@@ -18,7 +18,9 @@ Chaves aceitas além do formato de .claude/commands/conferir-calculos.md:
   rede[].fora_da_via    true quando o trecho não fica sob o pavimento (lançamento, área verde, faixa de servidão):
                         recobrimento abaixo de 1,00 m vira aviso sobre a proteção do tubo, não desconformidade
                         (o mínimo do item 4.9, V, é medido sobre o pavimento). Nomes de PV, descrição ou fonte com
-                        E.L, LANÇ, DISSIP, ESCADA, CAIXA, POÇO (não "poço de visita"), E.E ou EXIS têm o mesmo efeito.
+                        E.L, LANÇ, DISSIP, ESCADA, CAIXA, POÇO (não "poço de visita"), E.E ou EXIS têm o mesmo efeito,
+                        e também o trecho que chega ao reservatório ou sai dele (PV chamado RES, RESERVATÓRIO, BACIA,
+                        V01, V02…).
   rede[].descricao      texto livre do trecho (entra no teste acima)
   rede[].declividade    sempre em % (sem unidade); "m/m" escrito no campo fica como está
   pavimento[].largura_base_m   largura da base e da sub-base (passam sob a sarjeta e o meio-fio); sem ela, a
@@ -36,7 +38,7 @@ from pathlib import Path
 
 # 2026-11-09.1: auditoria T16 (rampa 9% exata, Reforço do subleito, unidades por sufixo, milhar, diverge 0, guardas e try por seção)
 # 2026-11-09.2: auditoria T32 (ábaco tabelado, 0,8×H20, recobrimento com uma parede e fora da via, n retrocalculado, soma das parciais, sarjeta 15 cm, unidades, tc inicial, textos)
-VERSAO = "2026-11-09.2"
+VERSAO = "2026-11-12.3"
 G = 9.81
 
 # ------------------------------------------------------------------ parâmetros normativos de Goiânia
@@ -47,6 +49,12 @@ LEI = "Lei Municipal nº 9.511/2014 (Controle de Águas Pluviais e Drenagem Urba
 DIR = "Diretrizes Básicas de Elaboração de Projetos de Microdrenagem (2010)"
 PORT = "Portaria SEINFRA nº 043/2021 (HUT para OAC e OAE)"
 AP9 = "Apêndice 9 – Tipologias de lançamento (regra interna da GEREST)"
+TAB_TUBOS = "Tabela de classe dos tubos por profundidade (regra interna da SEINFRA)"
+NBR_TUBOS = "ABNT NBR 8890:2020, Tabela A.5"
+
+
+def plural_trechos(n):
+    return f"{n} trecho" + ("s" if n != 1 else "")
 
 TR_NORMA = {"galeria": 2, "bueiro": 10, "ponte": 25, "canal": 10, "vertedouro": 10}   # Lei art. 15, I
 C_NOVO, C_MACROZONA = 0.50, 0.70                                                       # Lei art. 15, II
@@ -301,10 +309,17 @@ def ordenar_trechos(trechos):
 LANCAMENTO = ("E.L", "LANÇ", "LANC", "DISSIP", "ESCADA", "CAIXA", "POÇO", "E.E", "EXIS")
 
 
+# 2026-11-12.1: quem chega ao reservatório ou sai dele (RES, RESERVATÓRIO, BACIA, V01, V02…) também está fora da via
+RESERVATORIO = re.compile(r"(?:R(?:EDE)?\s?\d+\s?[-_ ]\s?)?(RES|RESERVAT.*|BACIA\b.*|V\.?\s?0?\d{1,2})\.?", re.I)   # "R2-RES" também
+
+
 def fora_da_via(r):
     """Trecho de lançamento ou fora do pavimento: "fora_da_via": true no JSON, ou o nome dos PVs, a descrição ou a
-    fonte falam de lançamento, dissipador, escada, caixa, poço (que não seja poço de visita) ou rede existente."""
+    fonte falam de lançamento, dissipador, escada, caixa, poço (que não seja poço de visita) ou rede existente, ou
+    uma das pontas é o reservatório ou a saída dele."""
     if r.get("fora_da_via") is True:
+        return True
+    if any(RESERVATORIO.fullmatch(str(r.get(k) or "").strip()) for k in ("pv_mont", "pv_jus")):
         return True
     txt = " ".join(str(r.get(k) or "") for k in ("pv_mont", "pv_jus", "descricao")).upper()
     txt = re.sub(r"PO[ÇC]OS? DE VISITA", "", txt)
@@ -348,7 +363,8 @@ def conferir_rede(conf, ent):
              "c": num(t.get("c")), "n_proj": num(t.get("n")), "q_proj": num(t.get("q_proj_ls")),
              "v_proj": num(t.get("v_proj")), "hd_proj": None, "i_proj": None,
              "tc_proj": num(t.get("tc_proj")), "A_acum": num(t.get("area_acum_ha")), "fonte": t.get("fonte", ""),
-             "descricao": t.get("descricao", ""), "fora_da_via": t.get("fora_da_via")}
+             "descricao": t.get("descricao", ""), "fora_da_via": t.get("fora_da_via"),
+             "classe": t.get("classe_tubo") or (ent.get("parametros") or {}).get("classe_tubo") or ""}
         # unidade escrita no campo vale mais que o limiar (sem unidade: DN > 5 = mm; h/D > 1,5 = %)
         dn, un = num_unidade(t.get("dn"))
         r["dn"] = dn / 1000 if un == "mm" else dn / 100 if un == "cm" else dn / 1000 if un == "" and dn and dn > 5 else dn
@@ -474,6 +490,19 @@ def conferir_rede(conf, ent):
         if t["ct_m"] is not None and t["ct_j"] is not None:
             pm, pj = t["ct_m"] - t["cf_m"], t["ct_j"] - t["cf_j"]
             t["prof"] = (pm, pj)
+            if "CONCRETO" in t["mat"]:              # 2026-11-12.2: classe do tubo (tabela da SEINFRA e NBR 8890)
+                import sei_tubos
+                ct_ = t["tubo"] = sei_tubos.conferir(dn, pm, pj, not (t.get("sem_area") or fora_da_via(t)), t["classe"])
+                R = sei_tubos.rotulo
+                if ct_["declarada"] and ct_["seinfra"] and sei_tubos.ordem(ct_["declarada"]) < sei_tubos.ordem(ct_["seinfra"]):
+                    item(sec, ref, "INTERNO", f"Classe do tubo: o projeto indica {R(ct_['declarada'])} e a tabela da "
+                         f"SEINFRA pede {R(ct_['seinfra'])} para {fmt(dn * 1000, 0)} mm com {fmt(max(pm, pj))} m de "
+                         "profundidade.", TAB_TUBOS, "regra_interna", fonte=fo)
+                if ct_["declarada"] and ct_["carga"] > ct_["resistencia"] * sei_tubos.MARGEM + 1e-6:
+                    item(sec, ref, "ALERTA", f"Classe do tubo: o projeto indica {R(ct_['declarada'])}, que resiste a "
+                         f"{fmt(ct_['resistencia'], 1)} kN/m sem fissura, e a carga estimada no tubo é de "
+                         f"{fmt(ct_['carga'], 1)} kN/m, o que pede {R(ct_['nbr']) or 'mais que PA-4'}. Estimativa por "
+                         f"Marston–Spangler com {sei_tubos.TEXTO_PREMISSAS}.", NBR_TUBOS, "bibliografia", fonte=fo)
             tubo = dn * (1 + (FATOR_DN_EXTERNO - 1) / 2)   # do fundo interno à geratriz externa: D + uma parede
             parede = f"tubo de {fmt(dn * 1000, 0)} mm e a parede, estimada em {fmt(tubo * 1000 - dn * 1000, 0)} mm"
             final = not any(x["pv_mont"] == t["pv_jus"] for x in trechos)
@@ -495,17 +524,22 @@ def conferir_rede(conf, ent):
                      "bibliografia", fonte=fo)
             elif rec + 1e-6 < CRIT["recobrimento"]:
                 txt = f"Recobrimento estimado de {fmt(rec)} m {cotas}, descontados o {parede}."
+                outro = (pj if mont else pm) - tubo           # 2026-11-12.1: em que extensão falta recobrimento
+                if outro + 1e-6 >= CRIT["recobrimento"] and outro > rec and L > 0:
+                    txt += (f" Só {fmt(L * (CRIT['recobrimento'] - rec) / (outro - rec), 1)} m do trecho, junto a {pv}, "
+                            "ficam abaixo de 1,00 m.")
                 if t.get("sem_area") or fora_da_via(t):
-                    item(sec, ref, "ALERTA", txt + " O trecho chega a estrutura de lançamento, caixa ou rede existente, "
-                         "ou fica fora da via: o mínimo de 1,00 m é medido sobre o pavimento. Confira a proteção do "
-                         "tubo ou a classe de resistência adotada.", f"{DIR}, item 4.9, inciso V", fonte=fo)
+                    item(sec, ref, "ALERTA", txt + " O trecho chega a reservatório, estrutura de lançamento, caixa ou "
+                         "rede existente, ou fica fora da via: o mínimo de 1,00 m é medido sobre o pavimento. Confira a "
+                         "proteção do tubo ou a classe de resistência adotada.", f"{DIR}, item 4.9, inciso V", fonte=fo)
                 elif rec + 0.02 + 1e-6 >= CRIT["recobrimento"]:
                     item(sec, ref, "ALERTA", txt + " Diferença de até 2 cm, dentro da incerteza da parede estimada. "
                          "Exigido 1,00 m sobre o pavimento; confirme se o trecho fica sob a via.",
                          f"{DIR}, item 4.9, inciso V", fonte=fo)
                 else:
                     item(sec, ref, "VERIFICAR", txt + " Exigido 1,00 m sobre o pavimento; confirme se o trecho fica sob "
-                         "a via.", f"{DIR}, item 4.9, inciso V", fonte=fo)
+                         "a via: fora dela (fim de rede, chegada a reservatório, lançamento, área verde ou de "
+                         "preservação) é só aviso sobre a proteção do tubo.", f"{DIR}, item 4.9, inciso V", fonte=fo)
             if max(pm, pj) > CRIT["prof_max"]:
                 item(sec, ref, "ALERTA", f"Profundidade de {fmt(max(pm, pj))} m, acima de 5,0 m (alcance médio das "
                      "escavadeiras convencionais).", f"{DIR}, item 4.9.5, inciso IV", fonte=fo)
@@ -573,6 +607,31 @@ def conferir_rede(conf, ent):
         item(sec, "Rugosidade (n)", "ALERTA", "O projeto não declara o coeficiente de rugosidade n de Manning, e o n "
              "retrocalculado pela vazão e pela lâmina (ou velocidade) declaradas fica fora da faixa do material: "
              + "; ".join(n_fora) + ". A conferência usou o menor n da faixa.", f"{DIR}, item 4.9, inciso IV")
+    com_classe = [t for t in trechos if t.get("tubo")]
+    if com_classe and not any(t["tubo"]["declarada"] for t in com_classe):   # 2026-11-12.2: projeto sem a classe
+        import sei_tubos
+        R = sei_tubos.rotulo
+
+        def contagem(chave):
+            por = {}
+            for t in com_classe:
+                por.setdefault(R(t["tubo"][chave]) or "fora", []).append(t["ref"])
+            return por
+        cs, cn = contagem("seinfra"), contagem("nbr")
+        resumo = lambda por, fora: "; ".join(f"{c} em {plural_trechos(len(por[c]))}" for c in sorted(por) if c != "fora") \
+            + (f"; {fora} em {plural_trechos(len(por['fora']))}" if por.get("fora") else "")
+        lista = lambda xs: ", ".join(xs[:12]) + (" e outros" if len(xs) > 12 else "")
+        mais = [f"{t['ref']} ({R(t['tubo']['seinfra'])})" for t in com_classe if sei_tubos.ordem(t["tubo"]["seinfra"]) >= 2]
+        acima = [f"{t['ref']} (conta {R(t['tubo']['nbr']) or 'mais que PA-4'}, tabela {R(t['tubo']['seinfra'])})"
+                 for t in com_classe if t["tubo"]["seinfra"]
+                 and (sei_tubos.ordem(t["tubo"]["nbr"]) or 5) > sei_tubos.ordem(t["tubo"]["seinfra"])]
+        item(sec, "Classe dos tubos", "INTERNO", "O projeto não informa a classe dos tubos de concreto. Pela tabela da "
+             f"SEINFRA: {resumo(cs, 'fora da tabela')}."
+             + (f" Pedem PA-2 ou mais pela tabela: {lista(mais)}." if mais else "")
+             + f" Pela conta com a NBR 8890: {resumo(cn, 'mais que PA-4')}."
+             + (f" A conta pede classe acima da tabela em: {lista(acima)}." if acima else "")
+             + f" A conta é uma estimativa por Marston–Spangler com {sei_tubos.TEXTO_PREMISSAS}; fora de via, sem a "
+             "roda.", TAB_TUBOS, "regra_interna")
     for t in (trechos[k] for k in ordem):
         sec["tabela"].append({
             "Trecho": t["ref"], "Extensão (m)": t["L"], "DN (mm)": t["dn"] and round(t["dn"] * 1000),
@@ -584,6 +643,10 @@ def conferir_rede(conf, ent):
             "h/D (%)": "SOBRECARGA" if t.get("Qp") and t.get("hd") is None else (t.get("hd") is not None and round(t["hd"] * 100, 1) or None),
             "V (m/s)": t.get("V") and round(t["V"], 2), "V declarada (m/s)": t["v_proj"],
             "Recobrimento (m)": t.get("rec") is not None and round(t["rec"], 2) or None,
+            "Classe do projeto": t.get("tubo") and t["tubo"]["declarada"] or None,
+            "Classe (tabela SEINFRA)": t.get("tubo") and (t["tubo"]["seinfra"] or t["tubo"]["obs_seinfra"]) or None,
+            "Classe (NBR 8890, estimada)": t.get("tubo") and (t["tubo"]["nbr"] or "mais que PA4") or None,
+            "Carga estimada (kN/m)": t.get("tubo") and round(t["tubo"]["carga"], 1) or None,
             "Fonte": t["fonte"]})
     return sec
 
@@ -753,7 +816,8 @@ def conferir_reservatorio(conf, ent):
         elif un == "cm":
             D /= 100
         carga = hu - D / 2
-        qs_orif = cd * math.pi * D * D / 4 * math.sqrt(2 * G * carga) if carga > 0 else 0
+        n_orif = max(int(num(r.get("n_orificios"), 1) or 1), 1)     # 2026-11-12.3: descargas de fundo iguais, em paralelo
+        qs_orif = n_orif * cd * math.pi * D * D / 4 * math.sqrt(2 * G * carga) if carga > 0 else 0
     qs_proj = num(r.get("qs_proj"))
     qs = qs_orif if qs_orif is not None else (qs_proj if qs_proj is not None else q_pre)
     if qs > q_pre * (1 + CRIT["tol"]):

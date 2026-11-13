@@ -25,3 +25,5 @@ Argumento: $ARGUMENTS  (número do processo e o caminho do JSON a gravar; opcion
 }
 ```
 "ok" só com a evidência lida; "conferir" quando não deu para verificar (documento ilegível, fora da coleta). Liste primeiro os "falta", depois os "conferir"; os "ok" no fim. Não rode outros comandos. No fim, uma linha de resumo.
+
+Pranchas: quando o pré-parecer avaliar o projeto básico ou os desenhos (e não só as peças de instrução), vale `.claude/regras/pranchas.md`: todas as pranchas abertas e conferidas, com o campo "pranchas" no JSON gravado.

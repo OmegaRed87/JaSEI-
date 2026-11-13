@@ -68,7 +68,7 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | caixa, caixa de entrada | **caixa** | Lista de processos que estão na unidade no SEI. |
 | varredura completa (`/varrer completa`, rotina 00:00) | **varredura completa** | Abre e lê no SEI todos os processos da caixa (cerca de 2 h). |
 | varredura rápida (`/varrer`) | **atualização da caixa** | Abre no SEI só os processos novos e os que tiveram andamento. |
-| conferência leve, leve, rápida (2 em 2 h) | **verificação de movimentações** | Confere a lista da caixa no SEI (entrou, saiu, subiu); não abre processos nem analisa. |
+| conferência leve, leve, rápida (2 em 2 h) | **verificação de movimentações** | Confere a lista da caixa no SEI (entrou, saiu, subiu) e lê só o que mudou; quem chegou sem análise ganha a triagem inicial, e a análise completa fica para a rotina da noite. |
 | triagem | **triagem** | Primeira leitura: pedido, prioridade, competência e classificação. |
 | análise, análise padrão, completa | **análise** | Leitura do processo com sugestão de resposta e pendências. |
 | profunda, minuciosa | **análise aprofundada** | Lê todos os documentos e confere cada ponto nas normas (5 a 15 min). |

@@ -5,13 +5,15 @@ Argumento: $ARGUMENTS  (número do processo)
 Você NÃO refaz as contas e NÃO julga o projeto: só copia os dados com cuidado. Depois que você terminar, o robô roda `sei_calculos.py`, que refaz tudo pelas normas de Goiânia (Lei 9.511/2014, Diretrizes de Microdrenagem 2010, Portaria SEINFRA 043/2021, Diretrizes de Pavimentação 2010 com o método do DNER 667) e pela bibliografia, e põe o que não confere nas pendências.
 
 1. Use a coleta mais recente do processo em caixa/. Em `para_analise.txt`, ache os documentos com cálculo: memorial descritivo, memória de cálculo, planilhas de dimensionamento, pranchas do projeto (tabelas de PV, perfis, quadros de vazão), estudo hidrológico, detalhe de lançamento; de pavimentação, o memorial de dimensionamento (classe da via, N, ensaios de CBR, camadas e materiais) e a seção tipo; de terraplenagem, as notas de serviço (estaca, cota do terreno, cota do greide, áreas de corte e aterro), o perfil longitudinal (curvas verticais) e o quadro de volumes por rua. Os dados podem estar em qualquer documento do processo, sempre vindo de PDF.
-2. Leia o texto desses documentos em `documentos/NNN_*.txt`. Tabelas e pranchas costumam estar só em imagem: abra `documentos/NNN_img_*` dos documentos que importam (no máximo 8 imagens) e leia os números na figura. Se dois documentos trazem valores diferentes para o mesmo dado, use o mais recente e registre a divergência em "nao_encontrado".
+2. Leia o texto desses documentos em `documentos/NNN_*.txt`. Tabelas e pranchas costumam estar só em imagem: abra TODAS as pranchas e quadros do projeto, sem limite (`.claude/regras/pranchas.md`; grave o campo "pranchas" no `calculos_entrada.json`), e leia os números na figura. Se dois documentos trazem valores diferentes para o mesmo dado, use o mais recente e registre a divergência em "nao_encontrado".
 3. Grave `<processo>/calculos_entrada.json` na pasta da coleta, no formato abaixo. Regras:
    - Copie os números como estão (pode ser "1,25", "400 mm", "2%"; o robô entende vírgula e unidade). Não arredonde, não converta, não calcule nada.
    - Cada trecho/item leva "fonte": documento e lugar ("Memorial descritivo (SEI 11638599), quadro 2"; "Prancha 03/05 (SEI 11638601), tabela de PV").
    - O que o processo não traz fica FORA do JSON (não ponha zero nem estimativa) e vai em "nao_encontrado" com uma frase ("cotas de terreno dos PVs", "capacidade das bocas de lobo").
    - Só inclua as seções que o processo tem. Um processo só de ligação predial de águas pluviais tem só "ligacao_predial": true e "lancamentos".
-   - Trecho de rede fora do leito da via (rede de lançamento até o dissipador ou escada, travessia de lote, área verde, APP, fundo de bacia): grave `"fora_da_via": true` e, se o projeto descrever o trecho, `"descricao"` (ex.: "rede de lançamento, fora do pavimento"); o recobrimento de 1,00 m da norma vale sob o pavimento, e o robô só alerta nesses trechos.
+   - Reservatório com mais de uma descarga de fundo igual (ex.: "2 tubos DN 1000"): grave o diâmetro de UMA em `"d_orificio"` e a quantidade em `"n_orificios"`; `"qs_proj"` é a vazão total de saída declarada.
+   - Classe do tubo: se o memorial, a planilha, a legenda ou a nota da prancha disserem a classe de resistência do tubo de concreto (PA-1, PA-2, PA-3, PA-4, PS-1, PS-2), grave em `"classe_tubo"` do trecho como está escrito; se a classe for uma só para a rede toda, grave em `"parametros": {"classe_tubo": "PA-1"}`. Sem indicação no projeto, deixe "" (o robô confere pela tabela da SEINFRA e pela NBR 8890 e avisa que o projeto não informa).
+   - Trecho de rede fora do leito da via (fim de rede: chegada ao reservatório e saída dele até o lançamento; rede de lançamento até o dissipador ou escada, travessia de lote, área verde, APP, fundo de bacia): confira na planta onde o trecho fica, grave `"fora_da_via": true` e diga o local em `"descricao"` (ex.: "chegada ao reservatório, em APP, fora do pavimento"; "rede de lançamento até o córrego, fora de via"); o recobrimento de 1,00 m da norma vale sob o pavimento, e o robô só alerta nesses trechos.
    - Pavimento: se o projeto declarar a largura da base ou sub-base (maior que a do revestimento, porque passa sob a sarjeta e o meio-fio), grave `"largura_base_m"`.
    - "parametros" são os que o PROJETO declarou (T, C, tc inicial, equação, constantes da IDF), não os da norma.
    - "c" e "area_ha" de cada trecho: a área de contribuição PRÓPRIA do trecho (não a acumulada). Se o projeto só traz a área acumulada, ponha-a em "area_acum_ha" e explique em "nao_encontrado".
@@ -32,13 +34,13 @@ Formato (todas as chaves são opcionais, menos "processo"):
   "rede": [{"pv_mont": "PV1", "pv_jus": "PV2", "extensao": 48.5, "cota_terreno_mont": 801.2, "cota_terreno_jus": 800.4,
             "cota_fundo_mont": 799.6, "cota_fundo_jus": 799.0, "material": "concreto | PVC | PEAD | celular",
             "dn": 400, "linhas": 1, "area_ha": 0.82, "c": 0.5, "n": 0.013, "declividade": "1,24%",
-            "fora_da_via": false, "descricao": "",
+            "fora_da_via": false, "descricao": "", "classe_tubo": "",
             "q_proj_ls": 210.4, "v_proj": 2.1, "hd_proj": 0.71, "tc_proj": 10.4, "fonte": "..."}],
   "sarjetas": [{"pv_mont": "PV1", "pv_jus": "PV2", "lado": "D", "via": "RUA | AVENIDA", "area_ha": 0.35,
                 "declividade_pct": 2.0, "tc": 10, "lamina": 0.13, "decl_transv_pct": 3, "n_bl": 2, "cap_bl_ls": 60,
                 "q_proj_ls": 48.0, "fonte": "..."}],
   "reservatorio": {"area_ha": 3.2, "c_pos": 0.7, "tc_min": 12, "kc": 1.15, "perimetro_m": 780, "T": 20,
-                   "cd_orificio": 0.61, "d_orificio": 0.3, "profundidade_util": 1.8, "qs_proj": 0.15,
+                   "cd_orificio": 0.61, "d_orificio": 0.3, "n_orificios": 1, "profundidade_util": 1.8, "qs_proj": 0.15,
                    "volume_proj": 950, "largura_fundo": 12, "talude_z": 1.5, "comprimento_proj": 40,
                    "vertedouro_largura": 2.0, "vertedouro_carga": 0.3, "vertedouro_cd": 1.71,
                    "q_vertedouro_proj": 0.56, "fonte": "..."},

@@ -711,13 +711,20 @@ def cartao_processo(numero):
         linhas += [x for x in linhas_da_saida(s_) if x.startswith(("📄", "📝", "💬", "⚠️ <i>Saída", "📎"))] \
             if s_ else ["📤 <b>Saiu da unidade</b>"]
     else:
-        linhas += linhas_do_tramite(tramite_do_processo(reg, a))
-        linhas.append(situacao_curta(v, reg))
-        quem = atribuido(v)
-        linhas.append(f"👤 {h(quem)}" + (f" · há {v['Dias atribuído']} d" if quem and v['Dias atribuído'] else "")
-                      if quem else "👤 Sem atribuição")
-        linhas.append(linha_gestao(gestao_de(numero, reg, a)))
+        # 2026-11-12.7 (cartão mais leve): em grupos. Primeiro o que importa agora (próxima ação, há quanto tempo e
+        # com quem, etapa, prazo); a tramitação, as palavras-chave e os avisos de documentos ficam recolhidos em
+        # "Tramitação e detalhes" (um toque abre).
+        detalhes = linhas_do_tramite(tramite_do_processo(reg, a))
         p = prazo_de(numero)
+        prox = proxima_acao(reg, a, p)
+        linhas.append("")
+        if prox:
+            linhas.append(f"▶️ <b>Próxima ação:</b> {h(prox)}")
+        quem = atribuido(v)
+        linhas.append(situacao_curta(v, reg) + " · "
+                      + (f"👤 {h(quem)}" + (f" há {v['Dias atribuído']} d" if v['Dias atribuído'] else "")
+                         if quem else "👤 sem atribuição"))
+        linhas.append(linha_gestao(gestao_de(numero, reg, a)))
         if p:
             linhas.append(h(prazo_txt(p)))
         fase = (a or {}).get("fase_licitacao") if isinstance(a, dict) else None
@@ -727,25 +734,26 @@ def cartao_processo(numero):
                           + (f" · prazo: {h(fase['prazo'])}" if fase.get("prazo") else "")
                           + (f"\n📝 Refazer: {h(', '.join(map(str, fase['pecas_a_revisar'][:6])))}"
                              if isinstance(fase.get("pecas_a_revisar"), list) and fase["pecas_a_revisar"] else ""))
-        prox = proxima_acao(reg, a, p)
-        if prox:
-            linhas.append(f"▶️ <b>Próxima ação:</b> {h(prox)}")
     if reg.get("houve_andamento") and passou is not False:
         linhas.append("🆕 <b>Andamento novo</b> desde a coleta anterior")
-    if chaves:
-        linhas.append("📌 " + h(" · ".join(chaves[:5])) + (" …" if len(chaves) > 5 else ""))
     docs_ = reg.get("documentos", [])
     dwg, pranchas = contar_desenhos(reg)
-    if dwg or pranchas:
-        linhas.append("📐 <b>Desenhos:</b> " + " · ".join(x for x in (f"{dwg} DWG/DXF" if dwg else "",
-                                                                    f"{pranchas} em PDF" if pranchas else "") if x)
-                      + " · toque em 📐 Desenhos para baixar")
     sem_acesso = sum(1 for d in docs_ if d.get("tipo") in ("sem_acesso", "nao_abriu"))
     if reg.get("acesso_restrito") or (docs_ and sem_acesso == len(docs_)):
         linhas.append(f"🔒 <b>Acesso restrito ou sigiloso</b>: {sem_acesso} de {len(docs_)} documentos sem acesso "
                       "para a unidade · análise pelo histórico e pelos títulos")
-    elif sem_acesso:
-        linhas.append(f"🔒 {plural(sem_acesso, 'documento')} sem acesso (de outra unidade, sem assinatura ou restritos)")
+        sem_acesso = 0
+    secundarias = linhas if passou is False or saiu else detalhes   # na caixa: no bloco recolhido
+    if chaves:
+        secundarias.append("📌 " + h(" · ".join(chaves[:5])) + (" …" if len(chaves) > 5 else ""))
+    if dwg or pranchas:
+        secundarias.append("📐 <b>Desenhos:</b> " + " · ".join(x for x in (f"{dwg} DWG/DXF" if dwg else "",
+                                                                         f"{pranchas} em PDF" if pranchas else "") if x)
+                           + " · toque em 📐 Desenhos para baixar")
+    if sem_acesso:
+        secundarias.append(f"🔒 {plural(sem_acesso, 'documento')} sem acesso (de outra unidade, sem assinatura ou restritos)")
+    if secundarias is not linhas and detalhes:
+        linhas += ["", "<blockquote expandable>🧭 <b>Tramitação e detalhes</b>\n" + "\n".join(detalhes) + "</blockquote>"]
 
     if passou is False and not a:
         linhas += ["", "🧠 <i>Ainda sem análise. Toque em Analisar para um resumo do processo.</i>"]
@@ -761,7 +769,8 @@ def cartao_processo(numero):
             if a.get("_anterior"):
                 linhas.append(f"🔄 <b>Há novidades ainda não analisadas</b> · abaixo, a análise anterior ({selo})")
             elif selo:
-                linhas.append(f"<i>{selo}</i>" + (" · toque em 🔬 para a análise aprofundada" if prof != "minuciosa" else ""))
+                linhas.append(f"<i>{selo}</i>" + (" · ⚠️ <i>confiança baixa: confira antes de usar</i>"
+                                                  if texto(a.get("confianca")).lower().startswith("baixa") else ""))
         if a:                                       # 📨 o que pediram (em citação, para diferenciar)
             ref = re.sub(r",\s*de\s+\d{2}/\d{2}/\d{4}$", "", texto(a.get("documento_pedido")))
             linhas.append("📄 <b>Pedido</b>" + (f" · <i>{h(ref)}</i>" if ref else ""))
@@ -798,8 +807,8 @@ def cartao_processo(numero):
             rel = linhas_relacionados(a) or linhas_relacionados_auto(v["Processo"])
             if rel:
                 linhas.append(rel)
-            if texto(a.get("confianca")).lower().startswith("baixa"):
-                linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")
+            if texto(a.get("confianca")).lower().startswith("baixa") and (a.get("_anterior") or not selo):
+                linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")   # sem o selo, o aviso fica aqui
         else:
             linhas.append("🧠 <i>Ainda sem análise. Toque em Analisar.</i>")
 

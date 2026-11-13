@@ -43,6 +43,9 @@ completa, faça o passo 1 inteiro e deixe os passos 3 a 5 para a aprofundada.
 ## 3. Leitura do projeto
 - **Revisão:** vale a maior revisão de cada peça. Desenho editável (DWG) de revisão anterior à do PDF é pendência: peça
   o da revisão vigente e diga o que muda entre as duas.
+- **Todas as pranchas:** na aprofundada e no orçamento a partir de projeto, toda prancha de todo desenho é aberta e
+  conferida, com uma linha por prancha (`.claude/regras/pranchas.md`). Quantidade levantada sem a prancha de origem
+  conferida não entra no orçamento como certa.
 - **Legendas e convenções de cada prancha:** a executar × existente × executada em outro contrato; material do tubo;
   tipos de pavimento e de recuperação. Transcreva a legenda na análise e confira se o que o desenho mostra combina com o
   escopo do passo 1.

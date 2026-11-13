@@ -45,6 +45,7 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
   Lei Federal nº 13.465, de 11 de julho de 2017 (regularização fundiária rural e urbana – Reurb) [Lei 13.465/2017];
   Decreto Federal nº 9.310, de 15 de março de 2018 (normas gerais e procedimentos da Reurb) [Decreto 9.310/2018] — o arquivo é a publicação original: confirme a redação vigente antes de citar.
 - Referências técnicas, só quando a norma municipal for omissa ou remeter a elas (diga isso ao citar):
+  - ABNT NBR 8890:2020 (Tubo de concreto de seção circular para água pluvial e esgoto sanitário — Requisitos e métodos de ensaios) [NBR 8890:2020] — biblioteca/abnt_nbr_8890_2020_tubos_concreto.txt; só fundamenta exigência se a norma constar do processo
   GOINFRA, Instrução de Projetos Rodoviários IP-13/2018 – Projeto de Drenagem [GOINFRA IP-13/2018]; IP-10/2018 – Projeto de Pavimentação [GOINFRA IP-10/2018]; IP-08/2018 – Projeto Geométrico [GOINFRA IP-08/2018]; IP-09/2018 – Projeto de Terraplenagem [GOINFRA IP-09/2018];
   GOINFRA, Especificação de Serviço PAV-005/2018 – Pavimentação: Brita Graduada [GOINFRA ES PAV-005/2018];
   GOINFRA (PL-GECOC), Critérios para Orçamento de Obras Civis, de 29 de setembro de 2025 [Critérios GOINFRA 2025] (só orçamento de obras civis);

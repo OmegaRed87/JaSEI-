@@ -21,7 +21,7 @@
 Nesta ordem:
 1. `caixa/<dia>/_novidades.txt`: o que analisar.
 2. `correcao.json` e `aprendizados.md`; com `analise_anterior.json`, análise incremental (`.claude/regras/incremental.md`).
-3. `para_analise.txt`; depois, só os documentos necessários. Processo de fora da unidade ou restrito: `.claude/regras/fora_ou_restrito.md`.
+3. **Ler o processo inteiro antes de qualquer conclusão** (`.claude/regras/leitura_completa.md`): o `para_analise.txt` e, pela lista "TODOS OS DOCUMENTOS DO PROCESSO", cada documento que ele não trouxe por inteiro, mais o `andamentos.txt`. Só depois se diz o que está sendo pedido: o pedido original, por que o processo está na unidade agora, os pedidos feitos no meio do caminho e os paralelos. Processo de fora da unidade ou restrito: `.claude/regras/fora_ou_restrito.md`.
 4. Documento do pedido, separando o que o interessado quer do que a chefia mandou fazer; competência, classificação, prioridade.
 5. Processo inteiro: diligências e pedidos anteriores (PGM, SEMAD/GERELA, CGM, TCM, SEFAZ, Comitê de Gastos) e se foram atendidos.
 6. O que a unidade já produziu nesta passagem; sugestão de resposta (fora da competência, o encaminhamento).
@@ -32,7 +32,7 @@ Nesta ordem:
 ## Economia de uso (o plano tem limite)
 A qualidade vem primeiro, mas não gaste leitura à toa:
 1. Analise só os processos **novos na caixa** ou **com andamento novo** em `_novidades.txt`.
-2. `para_analise.txt` primeiro; `documentos/` só se ele não bastar; `processo_completo.txt` só em último caso, exceto o grep de diligências anteriores (passo 5).
+2. A economia não dispensa a leitura completa do processo (`.claude/regras/leitura_completa.md`): leia o `para_analise.txt` e os documentos de `documentos/` que ele não trouxe por inteiro. O `processo_completo.txt` serve para procurar (grep de diligências anteriores, passo 5), não para ser lido de novo.
 3. Regimento: pelo `normas/regimento/_indice.txt`, só os artigos necessários (em geral o 21 e o da unidade remetente).
 4. Normas (em especial `normas/gercon/tcu_licitacoes_contratos_5a_ed.txt`, muito grande), `siglas.md` e `caixa/_mapa.tsv`: grep no trecho, nunca o arquivo todo.
 
@@ -66,7 +66,7 @@ As demais estão em `siglas.md` (grep pela sigla). Se não estiver lá, deduza p
 
 **Profundidade** (sempre com `"analisado_em"`, data de hoje):
 - "completa": o padrão, com o roteiro inteiro.
-- "triagem": só em lote grande. Lê o RESUMO, os últimos andamentos, o documento do pedido e os da unidade na passagem, com fundamentação básica; `"atendimento_anteriores": null`.
+- "triagem": só em lote grande. Lê o RESUMO, os últimos andamentos, o documento do pedido e os da unidade na passagem, com fundamentação básica; `"atendimento_anteriores": null`. Triagem não decide: o processo ainda não foi lido por inteiro, então a classificação e a prioridade são provisórias e `provavel_resposta` diz "A definir depois da leitura completa do processo." (`.claude/regras/leitura_completa.md`).
 - "minuciosa": a "análise aprofundada" do robô, pelas regras de `.claude/commands/analisar-minucioso.md`.
 
 ## Documento do pedido
