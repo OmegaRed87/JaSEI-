@@ -16,8 +16,11 @@ biblioteca, vale a transcrição da análise, marcada como tal.
 
 Uso:  python sei_relatorio_conferencia.py 26.18.000002758-4 [--tex]
 """
+import json
+import os
 import re
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -110,11 +113,21 @@ def pranchas_faltando(pasta, a=None):
     maior). Devolve [{"desenho", "esperado", "achado"}] só dos que ficaram incompletos."""
     pasta = Path(pasta)
     a = a if a is not None else R.ler_json(pasta / "analise.json")
-    linhas = [str(p.get("documento") or "") for p in a.get("pranchas") or (a.get("conferencia_tecnica") or {}).get("pranchas")
-              or [] if isinstance(p, dict)]
+    linhas = [(str(p.get("documento") or ""), str(p.get("folha") or ""))
+              for p in a.get("pranchas") or (a.get("conferencia_tecnica") or {}).get("pranchas") or [] if isinstance(p, dict)]
+
+    def paginas(folha):
+        """'págs. 1–8 e 11' → {1..8, 11}; sem página escrita, None (a linha vale uma prancha)."""
+        m = re.search(r"p[áa]gs?\.?\s*([\d\s,e–—-]+)", folha, re.I)
+        if not m:
+            return None
+        ps = set()
+        for a_, b_ in re.findall(r"(\d+)\s*(?:[–—-]\s*(\d+))?", m.group(1)):
+            ps.update(range(int(a_), int(b_ or a_) + 1) if int(b_ or a_) - int(a_) < 500 else [])
+        return ps
     grupos = {}
     for d in R.ler_json(pasta / "dados.json").get("documentos") or []:
-        if not d.get("desenho"):
+        if not d.get("desenho") or RE_PADRAO.search(str(d.get("nome") or "")):
             continue
         nome = str(d.get("nome") or "")
         num = re.search(r"\((\d{6,})\)", nome)
@@ -135,11 +148,110 @@ def pranchas_faltando(pasta, a=None):
             g["nums"].append(num.group(1))
     falta = []
     for g in grupos.values():
-        achado = sum(1 for l in linhas if any(n in l for n in g["nums"]))
+        dele = [paginas(f) for doc, f in linhas if any(n in doc for n in g["nums"])]
+        achado = sum(1 for p in dele if p is None) + len(set().union(*[p for p in dele if p]))
         if achado < g["esperado"]:
             falta.append({"desenho": re.sub(r"\s*\(\d+\)\s*$", "", g["desenho"]) + " (" + ", ".join(g["nums"]) + ")",
                           "esperado": g["esperado"], "achado": achado})
     return falta
+
+
+# ------------------------------------------------------------ lista de conferência (cobertura)
+ROTEIRO = Path(__file__).resolve().parent / ".claude" / "roteiros" / "empreendimento_profunda.md"
+DISCIPLINAS = (("D", "Drenagem", "dren"), ("P", "Pavimentação", "pavim"), ("G", "Projeto geométrico", "geom"),
+               ("T", "Terraplenagem", "terrap"))
+RESULTADO_LISTA = {**SITUACAO, "não se aplica": ("na", "Não se aplica", r"\respostanr"),
+                   "nao se aplica": ("na", "Não se aplica", r"\respostanr"),
+                   "não verificado": ("nv", "Não verificado", r"\respostanr"),
+                   "nao verificado": ("nv", "Não verificado", r"\respostanr")}
+
+
+def lista_do_roteiro(arq=None):
+    """{código: texto do item} da Parte 3 do roteiro (linhas "- D01 [eixo] o que conferir — regra")."""
+    try:
+        texto = Path(arq or ROTEIRO).read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    return {m.group(1): m.group(2).strip() for m in re.finditer(r"^- ([DPGT]\d{2}) (\[.+)$", texto, re.M)}
+
+
+def cobertura(a, roteiro=None):
+    """2026-11-13: a análise respondeu a todos os itens da lista de conferência das disciplinas pedidas?
+    Devolve None se a análise não usa a lista (formato antigo); senão {"itens": [(código, texto, resultado, obs)],
+    "faltam": [códigos sem resultado]}. As disciplinas vêm de "disciplinas" ou, sem ele, dos códigos gravados."""
+    lista = a.get("lista_conferencia")
+    if not isinstance(lista, dict):
+        return None
+    esperado = lista_do_roteiro(roteiro)
+    ditas = " ".join(str(x).lower() for x in a.get("disciplinas") or [])
+    letras = {l for l, _, chave in DISCIPLINAS if chave in ditas} or {str(c)[:1] for c in lista}
+    itens, faltam = [], []
+    for cod, texto in esperado.items():
+        if cod[0] not in letras:
+            continue
+        r = lista.get(cod)
+        r = r if isinstance(r, dict) else {"resultado": r} if isinstance(r, str) else {}
+        res = str(r.get("resultado") or "").strip()
+        if res.lower() not in RESULTADO_LISTA:
+            faltam.append(cod)
+        itens.append((cod, texto, res, str(r.get("obs") or "").strip()))
+    return {"itens": itens, "faltam": faltam}
+
+
+RE_PADRAO = re.compile(r"projeto[s]? padr[ãa]o|desenho[s]? padr[ãa]o|10940430", re.I)   # padrão da SEINFRA anexado não é prancha do projeto
+RE_SEM_LEITURA = re.compile(r"ileg[ií]ve|pouco leg[ií]ve|não (?:ficou|ficaram) leg[ií]ve|não distingu|não deu para (?:ler|abrir)"
+                            r"|recortes?\b[^.;]{0,40}não (?:foram |foi )?abert|não identifiquei", re.I)  # 2026-11-14
+
+
+def pranchas_a_reabrir(pasta, a=None):
+    """2026-11-13: pranchas que a análise anterior registrou sem leitura completa ("não verificada", ou observação de
+    texto ilegível). A análise que parte da anterior tem de reabri-las (com os recortes), não repetir a linha."""
+    a = a if a is not None else R.ler_json(Path(pasta) / "analise.json")
+    saida, anterior = [], False
+    for p in a.get("pranchas") or (a.get("conferencia_tecnica") or {}).get("pranchas") or []:
+        if not isinstance(p, dict) or RE_PADRAO.search(str(p.get("documento") or "")):
+            continue
+        texto = f"{p.get('observacao') or ''} {p.get('conferido') or ''}"
+        if re.match(r"\s*idem\b", str(p.get("observacao") or ""), re.I):
+            sem = anterior                           # "Idem" repete a situação da prancha de cima
+        else:
+            sem = situacao({"situacao": p.get("resultado")})[0] == "nv" or bool(RE_SEM_LEITURA.search(texto))
+        if sem:
+            saida.append(f"{p.get('documento') or ''}, folha {p.get('folha') or '?'}")
+        anterior = sem
+    return saida
+
+
+def alinhar_contagem(pasta):
+    """2026-11-13: a sugestão de resposta abre com a contagem da conferência técnica, escrita à mão pelo modelo; quando
+    ela diverge dos itens gravados (26.18.000002045-8: "5 não conferem" com 4 itens), o robô troca os números pelos
+    da conferência. Mexe só nos números da frase de abertura. Devolve True se corrigiu."""
+    arq = Path(pasta) / "analise.json"
+    a = R.ler_json(arq)
+    ct, texto = a.get("conferencia_tecnica"), str(a.get("provavel_resposta") or "")
+    if not isinstance(ct, dict) or not texto:
+        return False
+    cont = Counter(situacao(x)[0] for chave, _, _ in EIXOS for x in ct.get(chave) or [] if isinstance(x, dict))
+    fim = min([i for i in (texto.find(". "), texto.find("\n")) if i > 0] or [len(texto)])
+    frase = texto[:fim]
+    if "conferência técnica" not in frase.lower():
+        return False
+    trocas = ((r"(\d+)(\s+(?:itens?\s+)?não\s+conferem?)", cont["nc"]),
+              (r"(\d+)(\s+(?:itens?\s+)?(?:pedem\s+atenção|em\s+atenção|com\s+atenção))", cont["at"]),
+              (r"(\d+)(\s+(?:itens?\s+)?(?:não\s+(?:é|são)\s+verificáve(?:l|is)|não\s+verificáve(?:l|is)))", cont["nv"]),
+              (r"(\d+)(\s+(?:itens?\s+)?conferem?)", cont["ok"]))
+    nova = frase
+    for padrao, n in trocas:
+        nova = re.sub(padrao, lambda m, n=n: f"{n}{m.group(2)}", nova, count=1)
+    nova = re.sub(r"\b1 itens\b", "1 item", nova)                     # singular depois da troca
+    nova = re.sub(r"\b1((?: item)?) (não )?conferem\b", lambda m: f"1{m.group(1)} {m.group(2) or ''}confere", nova)
+    if nova == frase:
+        return False
+    a["provavel_resposta"] = nova + texto[fim:]
+    tmp = arq.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(a, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, arq)
+    return True
 
 
 def lacunas(pasta, a=None):
@@ -151,11 +263,42 @@ def lacunas(pasta, a=None):
     ct = a.get("conferencia_tecnica")
     avisos = [f"Pranchas sem registro de conferência — {f['desenho']}: {f['achado']} de {f['esperado']}"
               for f in pranchas_faltando(pasta, a)]
+    for d in R.ler_json(pasta / "dados.json").get("documentos") or []:      # digitalizado com página que ninguém viu
+        arq = pasta / "documentos" / str(d.get("arquivo") or "-")
+        m = re.search(r"\[PDF de (\d+) página\(s\) com pouco ou nenhum texto", arq.read_text(encoding="utf-8", errors="ignore")[:600]) \
+            if arq.is_file() else None
+        vistas = sum(1 for x in d.get("imagens") or [] if re.search(r"_img_p\d+\.png$", x))
+        if m and vistas < int(m.group(1)):
+            avisos.append(f"{d.get('nome')}: {int(m.group(1)) - vistas} de {m.group(1)} páginas digitalizadas ficaram sem "
+                          "imagem para leitura; o que está nelas não foi visto")
     if isinstance(ct, dict):
+        cob = cobertura(a)
+        if cob is None and a.get("pranchas"):
+            avisos.append("A análise não trouxe a lista de conferência por item (cada item da norma com seu resultado)")
+        elif cob and cob["faltam"]:
+            avisos.append(f"{len(cob['faltam'])} item(ns) da lista de conferência ficaram sem resultado: "
+                          + ", ".join(cob["faltam"][:30]) + ("…" if len(cob["faltam"]) > 30 else ""))
+        if cob:                                      # item com problema na lista que não virou pendência
+            pend = " ".join(str(p) for p in a.get("pendencias") or [])
+            soltos = [cod for cod, _, res, obs in cob["itens"]
+                      if RESULTADO_LISTA.get(res.lower(), ("",))[0] in ("nc", "at") and not re.search(rf"\b{cod}\b", pend)
+                      and "sem exigência" not in obs.lower()]
+            if soltos:
+                avisos.append(f"{len(soltos)} item(ns) da lista com \"não confere\" ou \"atenção\" não aparecem nas "
+                              "pendências: " + ", ".join(soltos[:30]) + ("…" if len(soltos) > 30 else ""))
+        pend = [p for p in a.get("pendencias") or [] if str(p).startswith("📐")]
+        just = [j for j in a.get("justificativas") or [] if isinstance(j, dict)]
+        if len(just) < len(pend):                    # 2026-11-13: cada 📐 tem a sua justificativa para o analista
+            avisos.append(f"Só {len(just)} justificativa(s) para {len(pend)} pendência(s) 📐: o analista fica sem o "
+                          "fundamento de parte delas")
         if not (pasta / "calculos_entrada.json").exists():
             avisos.append("A análise não gravou os dados de cálculo: as contas não foram refeitas pelo robô. "
                           "Use 🧮 Conferir cálculos no cartão do processo")
         nc = sum(1 for chave, _, _ in EIXOS for x in ct.get(chave) or [] if isinstance(x, dict) and situacao(x)[0] == "nc")
+        sem = pranchas_a_reabrir(pasta, a)
+        if sem:
+            avisos.append(f"{len(sem)} prancha(s) ficaram sem leitura completa (texto ilegível na imagem): "
+                          + "; ".join(sem[:12]) + ("…" if len(sem) > 12 else ""))
         dito = re.search(r"(\d+)\s+(?:itens\s+)?não conferem", str(a.get("provavel_resposta") or ""))
         if dito and int(dito.group(1)) != nc:
             avisos.append(f"A sugestão de resposta fala em {dito.group(1)} itens que não conferem, e a conferência "
@@ -277,6 +420,27 @@ def gerar_tex(d):
         add(r"\bottomrule\end{longtable}}")
         if fora:
             add(rf"\notarodape{{{fora} prancha(s) não verificada(s): o motivo está na última coluna.}}")
+    cob = cobertura(a)
+    if cob:                                          # 2026-11-13: cada item da lista de conferência com seu resultado
+        feitos = len(cob["itens"]) - len(cob["faltam"])
+        nv = sum(1 for _, _, res, _ in cob["itens"] if RESULTADO_LISTA.get(res.lower(), ("",))[0] == "nv")
+        add(rf"\subsection{{Lista de conferência ({feitos} de {len(cob['itens'])} itens com resultado; {nv} não verificados)}}")
+        add(r"{\small\begin{longtable}{@{}L{9mm}L{66mm}L{26mm}L{62mm}@{}}\toprule "
+            r"Item & O que a norma pede & Resultado & Onde foi visto ou por que não \\ \midrule\endhead")
+        for letra, nome, _ in DISCIPLINAS:
+            doeixo = [x for x in cob["itens"] if x[0][0] == letra]
+            if not doeixo:
+                continue
+            add(rf"\multicolumn{{4}}{{@{{}}l}}{{\textbf{{{esc(nome)}}}}} \\")
+            for cod, texto, res, obs in doeixo:
+                s = RESULTADO_LISTA.get(res.lower())
+                celula = marca(s) if s else r"\textcolor{problema}{\textbf{Sem resultado}}"
+                add(rf"\textbf{{{cod}}} & {{\footnotesize {esc(re.sub(r'^\[[^]]*\]\s*', '', texto), 170)}}} & {celula} & "
+                    rf"{{\footnotesize {esc(obs, 260)}}} \\")
+        add(r"\bottomrule\end{longtable}}")
+        add(r"\notarodape{Todos os itens da lista de conferência das disciplinas pedidas aparecem aqui, inclusive os que "
+            r"não se aplicam e os que não puderam ser verificados: o que não está nesta tabela não foi olhado.}")
+
     try:
         avisos = lacunas(d["pasta"], a)
     except Exception:

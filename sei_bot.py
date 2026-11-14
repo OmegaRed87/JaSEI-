@@ -774,12 +774,34 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
 
 
 def minuta_com_justificativas(digitos):
-    """Id da minuta mais nova do processo que tem ⚖️ justificativas (material só do analista), ou ""."""
+    """Id da minuta mais nova do processo que tem ⚖️ justificativas (material só do analista), ou "". 2026-11-13: se a
+    análise aprofundada é mais nova e tem justificativas, "a<dígitos>" (as justificativas vêm do analise.json)."""
     try:
         minutas = sorted(pasta_minutas().glob(f"{digitos}_*.json"), key=lambda p: int(p.stem.split("_")[1]), reverse=True)
     except Exception:
-        return ""
-    return next((p.stem for p in minutas if (ler_minuta(p.stem) or {}).get("justificativas")), "")
+        minutas = []
+    mid = next((p.stem for p in minutas if (ler_minuta(p.stem) or {}).get("justificativas")), "")
+    try:
+        arq = pasta_do_processo(modulo_resumo().formatar_numero(digitos)) / "analise.json"
+        if json.loads(arq.read_text(encoding="utf-8")).get("justificativas") and (
+                not mid or arq.stat().st_mtime > caminho_minuta(mid).stat().st_mtime):
+            return f"a{so_digitos(digitos)}"
+    except Exception:
+        pass
+    return mid
+
+
+def justificativas_da_analise(digitos):
+    """Justificativas gravadas pela análise aprofundada, no formato que arquivo_justificativas lê."""
+    numero = modulo_resumo().formatar_numero(digitos)
+    try:
+        a = json.loads((pasta_do_processo(numero) / "analise.json").read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not a.get("justificativas"):
+        return None
+    return {"id": f"analise_{so_digitos(digitos)}", "numero": numero, "tipo": "Análise aprofundada",
+            "justificativas": a["justificativas"], "alertas": []}
 
 
 def tem_conferencia(digitos):
@@ -794,7 +816,12 @@ def avisar_pranchas(numero):
     """2026-11-13: depois da análise aprofundada, avisa o que ficou incompleto: prancha sem linha de conferência,
     dados de cálculo não gravados, contagem da sugestão de resposta diferente da conferência técnica."""
     try:
-        avisos = modulo_conferencia().lacunas(pasta_do_processo(modulo_resumo().formatar_numero(so_digitos(numero))))
+        conf, pasta = modulo_conferencia(), pasta_do_processo(modulo_resumo().formatar_numero(so_digitos(numero)))
+        if conf.alinhar_contagem(pasta):             # contagem da sugestão = a da conferência técnica
+            print(f"(contagem da sugestão de resposta de {numero} alinhada à conferência técnica)")
+        avisos = conf.lacunas(pasta)
+        if justificativas_da_analise(numero):        # 2026-11-13: o material do analista sai junto com a análise
+            enviar_justificativas(f"a{so_digitos(numero)}")
     except Exception as e:
         print(f"(lacunas de {numero}: {e})")
         return
@@ -1884,7 +1911,7 @@ def comando_claude(instrucao):
             + (["--model", modelo] if modelo else []))
 
 
-TETO_CONSUMO_PROFUNDA_AUTO = 3.0   # consumo máximo de uma profunda automática (mediana ≈ 0,35; 0 desliga)
+TETO_CONSUMO_PROFUNDA_AUTO = 7.0   # consumo máximo de uma profunda automática; 2026-11-13: 3 → 7, a profunda que abre todas as pranchas mede 1,6 a 5,7 (o teto do dia segue valendo)
 PROFUNDA_AUTO = threading.local()  # .ativa = True enquanto a thread roda uma profunda automática
 
 
@@ -2224,10 +2251,43 @@ def instrucao_de(arquivo_comando, argumento):
                      "só entram em \"relacionados\" os que se confirmarem): "
                      + "; ".join(f"{c['processo']} ({c['motivo'][:120]})" for c in cands[:5]) + ".")
         onde += preparar_cad(pasta, argumento)            # 2026-10-25.1: DWG/DXF lidos só na profunda
+        try:                                             # 2026-11-13: análise anterior sem os campos novos: completar
+            ant = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
+            faltam = [c for c, ok in (("\"justificativas\" (uma por pendência 📐 ou de documento)", ant.get("justificativas")),
+                                      ("\"lista_conferencia\" com todos os códigos das disciplinas pedidas",
+                                       ant.get("lista_conferencia") or ant.get("classificacao") != "Análise/aprovação de projeto"),
+                                      ("\"pranchas\" (uma linha por prancha)", ant.get("pranchas") or not ant))
+                      if not ok]
+            if ant and faltam:
+                onde += ("\nA análise anterior não tem " + "; ".join(faltam) + ". Mesmo sem documento novo, grave esses "
+                         "campos agora, completos, conforme o passo 5.")
+        except Exception as e:
+            print(f"(campos novos de {argumento}: {e})")
+        try:                                             # 2026-11-13: prancha sem leitura na análise anterior é reaberta
+            sem = modulo_conferencia().pranchas_a_reabrir(pasta)
+            if sem:
+                onde += ("\nNa análise anterior estas pranchas ficaram sem leitura completa: " + "; ".join(sem[:40])
+                         + ". Mesmo sem documento novo, reabra cada uma agora, com os recortes ampliados (quadrantes "
+                           "listados na linha \"Imagens:\" do NNN_dwg.txt, ou `_qN` no PDF) e o texto do NNN_dwg.txt, "
+                           "confira o conteúdo e reescreva a linha dela em \"pranchas\" "
+                           "(`.claude/regras/pranchas.md`, itens 1a e 8).")
+        except Exception as e:
+            print(f"(pranchas a reabrir de {argumento}: {e})")
     if arquivo_comando in ("analisar-minucioso.md", "conferir-calculos.md") and pasta:
         try:                                             # 2026-11-12.13: todas as folhas dos desenhos em PDF como imagem
             r_img = subprocess.run([PY, "sei_caixa.py", "--mais-imagens", argumento], cwd=BASE, env=env_unidade(),
                                    capture_output=True, text=True, timeout=600)
+            cortadas = re.findall(r"^CORTADAS: (.+)$", r_img.stdout or "", re.M)
+            if cortadas and not KILL["ativo"]:           # 2026-11-14: prévia antiga só com 8 folhas: baixa o desenho de novo
+                ids = cortadas[0].split()
+                print(f"(desenhos: baixando de novo {len(ids)} com prévia incompleta de {argumento})", flush=True)
+                try:
+                    subprocess.run([PY, "sei_caixa.py", "--guardar-desenhos", argumento, *ids], cwd=BASE,
+                                   env=env_unidade(), capture_output=True, text=True, timeout=20 * 60)
+                except subprocess.TimeoutExpired:
+                    print("(desenhos: download passou de 20 min)", flush=True)
+                r_img = subprocess.run([PY, "sei_caixa.py", "--mais-imagens", argumento], cwd=BASE, env=env_unidade(),
+                                       capture_output=True, text=True, timeout=600)
             if "IMAGENS:" in (r_img.stdout or ""):       # 2026-11-13: todas as pranchas são conferidas (regra do dono)
                 onde += ("\nOs desenhos em PDF têm agora imagem de todas as folhas (lista no para_analise.txt). "
                          "Abra e confira TODAS as pranchas, uma a uma, conforme `.claude/regras/pranchas.md`: uma linha "
@@ -10419,7 +10479,22 @@ def arquivo_justificativas(m):
     if not itens:
         return None
     cartoes = []
+    entrada = m.get("entrada")                       # 2026-11-13: desenho de apoio feito pelo robô a partir dos dados de cálculo
+    if entrada is None:
+        try:
+            entrada = json.loads((pasta_do_processo(m.get("numero")) / "calculos_entrada.json").read_text(encoding="utf-8"))
+        except Exception:
+            entrada = None
     for j in itens:
+        if not isinstance(j.get("desenho"), dict) and entrada:
+            try:
+                import sei_desenho
+                auto = sei_desenho.desenho_automatico(" ".join(str(j.get(k) or "") for k in
+                                                               ("item", "titulo", "exigencia", "onde", "constatado", "calculo")), entrada)
+                if auto:
+                    j = {**j, "desenho": auto}
+            except Exception as e:
+                print(f"(desenho automático da justificativa {j.get('item')}: {e})")
         linhas = "".join(f"<dt>{rot}</dt><dd>{'<pre>' + esc(j[k]) + '</pre>' if k == 'calculo' else esc(j[k])}</dd>"
                          for k, rot in CAMPOS_JUSTIFICATIVA if str(j.get(k) or "").strip())
         desenho = ""                                 # 2026-11-12.11: perfil dos trechos, quando o item é de cotas
@@ -10477,7 +10552,7 @@ def html_para_pdf(arq_html):
 
 
 def enviar_justificativas(mid):
-    m = ler_minuta(mid)
+    m = justificativas_da_analise(mid[1:]) if re.fullmatch(r"a\d{10,}", mid) else ler_minuta(mid)
     arq = arquivo_justificativas(m) if m else None
     if arq:
         enviar_arquivo(arq, f"⚖️ Justificativas · {m.get('tipo', '')} · {m['numero']} (só para o analista)")

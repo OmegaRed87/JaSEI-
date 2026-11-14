@@ -1,0 +1,713 @@
+ARQUIVO DE CAD: Projeto Padrão dos Poços de Visita (10940430).dwg
+Imagens: p1 folha BLT (7) (prancha ativa) inteira, com o modelo nas viewports; p2 modelo, visão geral da área principal; p3 folha:PV 60 inteira, com o modelo nas viewports; p4 folha:PV100 inteira, com o modelo nas viewports; p5 folha:PV120 inteira, com o modelo nas viewports; p6 folha:PV150 inteira, com o modelo nas viewports; p7 folha:PV(2)120 inteira, com o modelo nas viewports; p8 folha:PV(2)150 inteira, com o modelo nas viewports; p9 folha:BLS inteira, com o modelo nas viewports; p10 folha:BLD inteira, com o modelo nas viewports; p11 folha:BLT inteira, com o modelo nas viewports; p12 folha:EL60 inteira, com o modelo nas viewports; p13 folha:EL80 inteira, com o modelo nas viewports; p14 folha:EL100 inteira, com o modelo nas viewports; p15 folha:EL120 inteira, com o modelo nas viewports; p16 folha:EL150 inteira, com o modelo nas viewports; p17 folha:EL150 (2) inteira, com o modelo nas viewports. Textos menores que ~3 px na escala da imagem não são desenhados; nos recortes (quadrantes) o texto sai com o dobro do tamanho.
+Formato: DWG (AutoCAD 2018) · 8.0 MB
+Unidade declarada no arquivo ($INSUNITS): mm
+Extensão do modelo (1% a 99% dos pontos): X -8.044,67 a -6.526,75; Y -4.193,99 a -3.880,14 (largura 1.517,93 × altura 313,85)
+Folhas (layouts): PV150, PV100, PV120, PV 60, PV(2)120, PV(2)150, BLS, BLD, BLT, EL80, EL60, EL100, EL120, EL150, BLT (7), EL150 (2) (ativa: BLT (7))
+Os textos de cada folha (carimbo, título, quadros, notas) estão em [folha:<nome>]; a folha ativa e todas as outras com viewport têm imagem.
+Entidades: 22564 no modelo, 1600 nas folhas, 31 blocos definidos
+CAMADAS (layers) com entidades: 159 — nome: quantidade (tipos); comprimento total de linhas, polilinhas e arcos na unidade do desenho
+- Acrescentar: 2748 (PLINE 2054, LINE 434, CIRCLE 130, ARC 130); comprimento 2.922,42
+- 0: 2243 (LINE 1586, TEXT 342, PLINE 152, INSERT 75); comprimento 8.388,54
+- ARM_TRANSVERSAL_Ø5: 969 (LINE 930, PLINE 39); comprimento 405,70
+- INF_FLH_MARGEM2: 784 (LINE 560, PLINE 128, HATCH 64, CIRCLE 32); comprimento 42.269,66
+- 008: 757 (LINE 721, HATCH 24, PLINE 8, INSERT 4); comprimento 890,30
+- linha planta baixa tijolo 30: 712 (LINE 712); comprimento 695,14
+- SFN_GER_TAB: 694 (TEXT 418, LINE 258, PLINE 12, HATCH 6); comprimento 1.106,61
+- VIG_FACES: 678 (LINE 611, PLINE 37, CIRCLE 30); comprimento 2.747,02
+- INF_FLH_TXT: 672 (TEXT 560, INSERT 112)
+- TEXTO_TABELAS: 663 (TEXT 657, LINE 6); comprimento 53,47
+- WALL: 626 (LINE 410, TEXT 152, PLINE 61, HATCH 2); comprimento 1.274,78
+- TABELAS: 566 (LINE 302, TEXT 159, PLINE 105); comprimento 3.027,94
+- DRE_DICIPADOR-ENERGIA-DET: 470 (LINE 442, PLINE 28); comprimento 1.394,04
+- ELE_COT_COMPRIMENTO_PROJETADO: 417 (LINE 417); comprimento 287,87
+- Cotas: 409 (DIM 384, PLINE 13, LINE 9, TEXT 2); comprimento 9.296,61
+- grelha: 359 (LINE 328, HATCH 31); comprimento 599,59
+- ARM_TRANSVERSAL_Ø6_3: 351 (LINE 198, PLINE 153); comprimento 481,39
+- linha planta baixa tubos: 334 (LINE 334); comprimento 1.641,60
+- FO-Vigas: 333 (LINE 306, CIRCLE 27); comprimento 1.467,51
+- DT-Barras rebatidas: 321 (TEXT 321)
+- ARQ_CTA_GER: 321 (DIM 318, LINE 3); comprimento 16,64
+- azimute_marco: 306 (LINE 306); comprimento 1.079,53
+- 025: 300 (LINE 222, PLINE 78); comprimento 1.833,65
+- DT-Barras na forma: 295 (LINE 295); comprimento 1.659,39
+- DRE_DIMENSÕES: 294 (DIM 282, LINE 6, INSERT 4, TEXT 2); comprimento 8,28
+- ELE_COT_COT_EST: 288 (CIRCLE 144, LINE 72, PLINE 72); comprimento 215,71
+- DT-Título: 247 (TEXT 244, LINE 2, PLINE 1); comprimento 5,26
+- PILAR_BETAO: 246 (PLINE 246); comprimento 482,16
+- linha planta baixa 40: 240 (LINE 149, ARC 84, PLINE 6, CIRCLE 1); comprimento 861,52
+- _SEINFRA_Tubo: 222 (LINE 150, PLINE 72); comprimento 304,03
+- ARM_LONGITUDINAL_Ø10: 222 (PLINE 192, CIRCLE 30); comprimento 244,02
+- ELE_CONT_NOS: 219 (PLINE 111, LINE 108); comprimento 128,40
+- _SEINFRA_Cotas: 204 (TEXT 69, PLINE 55, CIRCLE 26, LINE 22); comprimento 340,03
+- DIM: 190 (LINE 109, DIM 53, PLINE 14, INSERT 12); comprimento 404,54
+- 0 HACHURA: 182 (LINE 152, CIRCLE 16, ARC 8, HATCH 6); comprimento 25,70
+- ARM_LONGITUDINAL_Ø12_5: 171 (PLINE 105, CIRCLE 66); comprimento 1.153,95
+- PAREDE: 159 (LINE 122, PLINE 29, TEXT 8); comprimento 459,99
+- VIGA: 157 (LINE 157); comprimento 85,18
+- DRE_COLCHÃO-HATCH: 145 (HATCH 145)
+- DRE_TUBULAÇÃO-DET: 145 (LINE 67, PLINE 42, ARC 22, INSERT 14); comprimento 265,70
+- DRE_INDICAÇÃO-CORTE: 142 (LINE 69, PLINE 39, TEXT 34); comprimento 175,80
+- ESTRUTURA: 128 (LINE 102, PLINE 26); comprimento 39,11
+- _SEINFRA_Alvenaria: 122 (PLINE 71, LINE 51); comprimento 343,02
+- CORTE_SEGMENTOS_DE_CORTE_DE_SECOES: 120 (LINE 48, PLINE 24, HATCH 24, TEXT 24); comprimento 31,78
+- ELE_CONT_VIG_CONCRETO: 108 (LINE 105, PLINE 3); comprimento 392,53
+- FO-Pilares: 105 (LINE 105); comprimento 418,12
+- CORTE_TEXTOS_DA_TABELA_DE_QUANTITATIVOS: 99 (TEXT 99)
+- TAB_MED_LINHAS: 96 (TEXT 96)
+- COTA: 94 (LINE 69, TEXT 16, INSERT 7, HATCH 2); comprimento 974,44
+- pv: 93 (LINE 89, ARC 4); comprimento 92,17
+- ELE_REF_COT_LIN_AUX_COTA: 90 (LINE 90); comprimento 131,90
+- PILCP_ARM_LONG_LINHAS_DAS_ETIQUETAS_DAS_POSICOES_DE_ARMADURA_LONGITUDINAL: 84 (CIRCLE 30, HATCH 30, PLINE 24); comprimento 23,44
+- SECAO_COTAS: 84 (LINE 84); comprimento 23,18
+- FO-Cortes: 80 (LINE 32, TEXT 28, PLINE 20); comprimento 93,34
+- PILAR_HACH: 78 (LINE 78); comprimento 25,44
+- ELE_REF_REF_NOME: 78 (PLINE 78); comprimento 143,26
+- ELE_REF_TEXTO_REF_NOME: 78 (TEXT 78)
+- ARQ_TXT_GER: 72 (TEXT 50, PLINE 16, LINE 6); comprimento 45,51
+- ELE_COT_COT_ANCORAGENS: 72 (TEXT 72)
+- ELE_COT_TEXTOS_ESTRIBOS: 72 (TEXT 72)
+- TEXTO: 67 (LINE 60, TEXT 6, PLINE 1); comprimento 76,10
+- ELE_COT_COT_LIN_APOIOS: 66 (LINE 66); comprimento 424,92
+- hachras 00: 66 (HATCH 34, LINE 29, INSERT 3); comprimento 17,45
+- texto fino: 64 (TEXT 60, LINE 4); comprimento 5,61
+- ELE_COT_TEXTOS_COMPRIMENTO_PROJETADO: 63 (TEXT 63)
+- ARM_LONGITUDINAL_Ø16: 63 (CIRCLE 30, PLINE 27, LINE 6); comprimento 353,80
+- ELE_ARM_TRANS_TXT_EST: 57 (TEXT 57)
+- EQUIP: 57 (LINE 38, PLINE 18, CIRCLE 1); comprimento 8,50
+- ELE_REF_REF_REFERENCIA: 54 (CIRCLE 54)
+- ELE_REF_TEXTO_REF_REFERENCIA: 54 (TEXT 54)
+- … mais 89 camadas
+BLOCOS INSERIDOS (contagem — útil para PV, boca de lobo, poste, árvore, vaga…; atributos mais frequentes):
+- _DOT (camada 0): 67
+- Eixos do pilar (camada PILAR_EIXOS): 48
+- Brasão Prefeitura de Goiânia (camada INF_FLH_LOGO): 16
+- CARIMBO - Nome e Etapa do projeto (camada INF_FLH_TXT): 16
+- CARIMBO - nº de pranchas (camada INF_FLH_TXT): 16
+- CARIMBO - Tema do projeto (camada INF_FLH_TXT): 16
+- CARIMBO - Gestor Responsável (camada INF_FLH_TXT): 16
+- CARIMBO - Autor do Projeto (camada INF_FLH_TXT): 16
+- CARIMBO - Data (camada INF_FLH_TXT): 16
+- CARIMBO - Endereço (camada INF_FLH_TXT): 16
+- tubo150 (camada _SEINFRA_Cotas): 14
+- A$C3E996424 (camada DRE_TUBULAÇÃO-DET): 14
+- _CLOSEDBLANK (camada CT01-A): 12
+- DOT (camada DIM): 12
+- linha-de-corte_01 (camada notações): 8 — B=A ×4; B=B ×4
+- _DOT (camada COTA): 7
+- DOT (camada 008): 4
+- _ArchTick (camada DRE_DIMENSÕES): 4
+- viga corte (camada hachras 00): 2
+- grelha corte2 (camada hachras 00): 1
+- grelha.1 (camada Cotas): 1
+POLÍGONOS FECHADOS: 2859. Por camada: quantidade, soma das áreas e maiores áreas (unidade do desenho ao quadrado; em metro, m²); "(hachura PADRÃO)" = área pintada da hachura (ilha desconta, contorno de texto não; ex.: revestimento); área muito maior que as demais costuma ser fundo ou moldura, não quantidade
+- INF_FLH_MARGEM: 32 polígono(s), soma 3.724.775,57; maiores: 124.740,00, 124.740,00, 124.740,00, 124.740,00, 124.740,00, 124.740,00
+- Defpoints: 16 polígono(s), soma 1.995.840,00; maiores: 124.740,00, 124.740,00, 124.740,00, 124.740,00, 124.740,00, 124.740,00
+- Cotas: 13 polígono(s), soma 1.959.500,25; maiores: 1.917.061,12, 4.399,43, 4.399,43, 4.399,43, 4.399,43, 4.399,43
+- INF_FLH_MARGEM2: 96 polígono(s), soma 1.912.067,25; maiores: 114.829,20, 114.829,20, 114.829,20, 114.829,20, 114.829,20, 114.829,20
+- 0 (hachura ANSI31): 10 polígono(s), soma 128.090,01; maiores: 45.446,07, 45.446,07, 18.327,22, 7.319,28, 7.319,28, 1.141,93
+- F-HZ-EIXO (hachura AR-CONC): 10 polígono(s), soma 72.216,42; maiores: 42.643,99, 14.154,25, 14.154,25, 369,29, 206,55, 206,55
+- CORTE E RECONSTRUÇÃO: 2 polígono(s), soma 35.196,76; maiores: 29.446,30, 5.750,46
+- 0 (hachura AR-CONC): 21 polígono(s), soma 12.310,86; maiores: 2.329,83, 2.329,83, 2.329,83, 1.388,78, 1.388,78, 674,85
+- FOSSA (hachura EARTH): 4 polígono(s), soma 6.975,45; maiores: 2.100,16, 2.100,16, 2.100,16, 674,96
+- 0 (hachura EARTH): 7 polígono(s), soma 5.331,15; maiores: 1.252,49, 1.252,49, 607,92, 607,92, 607,92, 501,20
+- INF_FLH_MARGEM2 (hachura SOLID): 64 polígono(s), soma 300,00 (sem contar duas vezes a sobreposição; soma simples 4.800,00); maiores: 75,00, 75,00, 75,00, 75,00, 75,00, 75,00
+- 0 (hachura SOLID): 12 polígono(s), soma 3.523,23; maiores: 612,11, 612,11, 612,11, 385,73, 385,73, 193,41
+- TR03-B (hachura SOLID): 11 polígono(s), soma 1.128,56 (sem contar duas vezes a sobreposição; soma simples 1.497,82); maiores: 304,69, 304,69, 143,74, 143,74, 115,28, 115,28
+- TR03-B: 7 polígono(s), soma 1.128,56; maiores: 304,69, 304,69, 115,28, 115,28, 115,28, 86,67
+- TABELAS: 99 polígono(s), soma 941,59; maiores: 25,80, 25,80, 25,80, 23,17, 23,17, 23,17
+- DRE_COLCHÃO-HATCH (hachura HONEY): 145 polígono(s), soma 668,44; maiores: 32,67, 29,77, 21,55, 20,46, 20,46, 19,72
+- 0 (hachura AR-SAND): 8 polígono(s), soma 625,38; maiores: 86,62, 86,62, 86,62, 86,62, 86,62, 86,62
+- 008: 8 polígono(s), soma 501,56; maiores: 92,25, 92,25, 92,25, 92,25, 33,14, 33,14
+- VIG_FACES: 4 polígono(s), soma 406,64; maiores: 105,68, 105,68, 105,68, 89,60
+- _SEINFRA_Cotas: 29 polígono(s), soma 359,20; maiores: 119,19, 119,19, 119,19, 0,14, 0,14, 0,14
+- Acrescentar: 1410 polígono(s), soma 198,61; maiores: 0,14, 0,14, 0,14, 0,14, 0,14, 0,14
+- 008 (hachura AR-CONC): 18 polígono(s), soma 108,33; maiores: 13,32, 11,59, 11,16, 9,43, 7,80, 6,96
+- SFN_GER_TAB: 12 polígono(s), soma 101,91; maiores: 11,16, 11,16, 11,16, 11,16, 11,16, 11,16
+- 0 (hachura GRAVEL): 6 polígono(s), soma 83,44; maiores: 17,36, 17,36, 17,36, 11,64, 9,86, 9,86
+- DRE_DICIPADOR-ENERGIA-DET: 9 polígono(s), soma 69,71; maiores: 11,70, 11,70, 11,70, 11,70, 11,70, 2,80
+Maiores polígonos (camada: área / perímetro): Cotas: 1.917.061,12 / 5.739,81; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00; INF_FLH_MARGEM: 124.740,00 / 1.434,00; Defpoints: 124.740,00 / 1.434,00
+COTAS (dimension): 1037 — valor medido pela geometria e o texto escrito, quando diferente (escrito ≠ medido é indício de cota forçada)
+- [Cotas] medido 15,000 (×64)
+- [DRE_DIMENSÕES] medido 100,000 (×62)
+- [ARQ_CTA_GER] medido 60,000 (×61)
+- [ARQ_CTA_GER] medido 30,000 (×42)
+- [ARQ_CTA_GER] medido 38,000 (×35)
+- [Cotas] medido 20,000 (×32)
+- [Cotas] medido 30,000 (×30)
+- [DRE_DIMENSÕES] medido 50,000 (×29)
+- [DRE_DIMENSÕES] medido 150,000 | escrito "1,00" (×27)
+- [ARQ_CTA_GER] medido 596,000 (×16)
+- [ARQ_CTA_GER] medido 716,000 (×16)
+- [ARQ_CTA_GER] medido 776,000 (×15)
+- [ARQ_CTA_GER] medido 1.536,000 (×15)
+- [ARQ_CTA_GER] medido 446,898 (×12)
+- [ARQ_CTA_GER] medido 390,000 (×12)
+- [ARQ_CTA_GER] medido 1.476,224 (×11)
+- [DRE_DIMENSÕES] medido 200,000 (×11)
+- [ARQ_CTA_GER] medido 443,102 (×10)
+- [Cotas] medido 200,000 (×10)
+- [ARQ_CTA_GER] medido 15,000 (×9)
+- [ARQ_CTA_GER] medido 20,000 (×9)
+- [ARQ_CTA_GER] medido 19,000 (×9)
+- [DIM] medido 0,100 (×8)
+- [DIM] medido 0,240 (×8)
+- [Cotas] medido 0,150 (×8)
+- [ARQ_CTA_GER] medido 40,000 (×6)
+- [ARQ_CTA_GER] medido 100,000 (×6)
+- [Cotas] medido 5,000 (×6)
+- [Cotas] medido 20,903 (×6)
+- [Cotas] medido 0,802 | escrito "15" (×6)
+- [DRE_DIMENSÕES] medido 77,448 | escrito "0,50" (×6)
+- [DRE_DIMENSÕES] medido 78,374 | escrito "0,50" (×6)
+- [DRE_DIMENSÕES] medido 75,300 | escrito "0,50" (×6)
+- [DRE_DIMENSÕES] medido 225,000 | escrito "1,50" (×6)
+- [DRE_DIMENSÕES] medido 30,000 | escrito "0,30" (×6)
+- [DRE_DIMENSÕES] medido 44,587 | escrito "var." (×6)
+- [DIM] medido 1,480 (×6)
+- [Cotas] medido 267,183 (×5)
+- [Cotas] medido 13,359 (×5)
+- [Cotas] medido 2,672 (×5)
+- [DRE_DIMENSÕES] medido 150,000 | escrito "1,50" (×5)
+- [DRE_DIMENSÕES] medido 150,224 | escrito "1,50" (×5)
+- [DRE_DIMENSÕES] medido 650,000 | escrito "7,50" (×5)
+- [DRE_DIMENSÕES] medido 975,224 | escrito "7,50" (×5)
+- [DIM] medido 0,500 (×5)
+- [ARQ_CTA_GER] medido 670,000 (×4)
+- [ARQ_CTA_GER] medido 670,224 (×4)
+- [ARQ_CTA_GER] medido 1.476,000 (×4)
+- [Cotas] medido 60,000 (×4)
+- [Cotas] medido 4,450 | escrito "5" (×4)
+- [Cotas] medido 17,799 | escrito "20" (×4)
+- [Cotas] medido 40,048 | escrito "15" (×4)
+- [Cotas] medido 242,602 (×4)
+- [Cotas] medido 26,571 (×4)
+- [Cotas] medido 71,396 (×4)
+- [Cotas] medido 132,750 (×4)
+- [DRE_DIMENSÕES] medido 141,262 | escrito "1,42" (×4)
+- [DRE_DIMENSÕES] medido 35,000 (×4)
+- [DRE_DIMENSÕES] medido 99,000 | escrito "1,50" (×4)
+- [DRE_DIMENSÕES] medido 101,000 | escrito "1,50" (×4)
+- [DRE_DIMENSÕES] medido 43,638 | escrito "var." (×4)
+- [DIM] medido 0,600 (×4)
+- [ARQ_CTA_GER] medido 30,008 (×3)
+- [ARQ_CTA_GER] medido 600,000 (×3)
+- [ARQ_CTA_GER] medido 30,224 (×3)
+- [ARQ_CTA_GER] medido 1.536,224 (×3)
+- [Cotas] medido 165,000 (×3)
+- [Cotas] medido 265,000 (×3)
+- [Cotas] medido 330,000 (×3)
+- [Cotas] medido 290,000 (×3)
+- [Cotas] medido 260,000 (×3)
+- [Cotas] medido 325,000 (×3)
+- [Cotas] medido 235,000 (×3)
+- [Cotas] medido 365,000 (×3)
+- [Cotas] medido 295,000 (×3)
+- [DRE_DIMENSÕES] medido 196,518 | escrito "1,975" (×3)
+- [DRE_DIMENSÕES] medido 348,262 | escrito "3,49" (×3)
+- [DRE_DIMENSÕES] medido 200,000 | escrito "1,50" (×3)
+- [DRE_DIMENSÕES] medido 144,000 (×3)
+- [DRE_DIMENSÕES] medido 395,000 (×3)
+- [DIM] medido 11,000 (×3)
+- [Cotas] medido 0,100 (×3)
+- [ARQ_CTA_GER] medido 600,021 (×2)
+- [ARQ_CTA_GER] medido 29,986 (×2)
+- [ARQ_CTA_GER] medido 443,326 (×2)
+- [Cotas] medido 160,000 (×2)
+- [Cotas] medido 410,000 (×2)
+- [Cotas] medido 225,000 (×2)
+- [Cotas] medido 285,000 (×2)
+- [Cotas] medido 185,000 (×2)
+- [Cotas] medido 150,000 (×2)
+- [Cotas] medido 42,346 (×2)
+- [Cotas] medido 42,654 (×2)
+- [Cotas] medido 245,000 (×2)
+- [Cotas] medido 215,000 (×2)
+- [Cotas] medido 40,000 (×2)
+- [Cotas] medido 42,500 (×2)
+- [Cotas] medido 210,000 (×2)
+- [Cotas] medido 460,000 (×2)
+- [Cotas] medido 393,000 (×2)
+- [Cotas] medido 64,000 (×2)
+- [Cotas] medido 453,000 (×2)
+- [Cotas] medido 49,542 (×2)
+- [Cotas] medido 119,915 (×2)
+- [Cotas] medido 180,000 (×2)
+- [Cotas] medido 465,000 (×2)
+- [Cotas] medido 5,340 | escrito "6" (×2)
+- [Cotas] medido 8,899 | escrito "10" (×2)
+- [Cotas] medido 23,913 | escrito "28" (×2)
+- [Cotas] medido 26,698 | escrito "10" (×2)
+- [Cotas] medido 8,899 | escrito "15" (×2)
+- [Cotas] medido 10,687 (×2)
+- [Cotas] medido 32,062 (×2)
+- [Cotas] medido 49,162 (×2)
+- [Cotas] medido 17,100 (×2)
+- [Cotas] medido 36,337 (×2)
+- [Cotas] medido 286,420 | escrito "VARIÁVEL" (×2)
+- [Cotas] medido 286,860 | escrito "1.08" (×2)
+- [Cotas] medido 71,741 (×2)
+- [Cotas] medido 63,725 (×2)
+- [Cotas] medido 86,113 (×2)
+- [Cotas] medido 278,844 (×2)
+- [Cotas] medido 0,802 (×2)
+- [Cotas] medido 0,668 (×2)
+- [Cotas] medido 53,437 | escrito "10" (×2)
+- [Cotas] medido 0,534 | escrito "10" (×2)
+- [Cotas] medido 1,603 | escrito "30" (×2)
+- [Cotas] medido 80,155 | escrito "15" (×2)
+- [Cotas] medido 0,427 | escrito "8" (×2)
+- [Cotas] medido 1,817 (×2)
+- [DRE_DIMENSÕES] medido 196,518 | escrito "1,965" (×2)
+- [DRE_DIMENSÕES] medido 148,000 | escrito "1,44" (×2)
+- [DRE_DIMENSÕES] medido 280,000 (×2)
+- [DRE_DIMENSÕES] medido 180,000 (×2)
+- [DRE_DIMENSÕES] medido 306,469 (×2)
+- [DRE_DIMENSÕES] medido 50,042 (×2)
+- [DRE_DIMENSÕES] medido 124,795 (×2)
+- [DRE_DIMENSÕES] medido 196,518 | escrito "1,96" (×2)
+- [DIM] medido 1,640 (×2)
+- [DIM] medido 0,235 (×2)
+- [DIM] medido 1,400 (×2)
+- [DIM] medido 1,884 (×2)
+- [DIM] medido 0,120 (×2)
+- [DIM] medido 0,221 (×2)
+- [DIM] medido 0,800 (×2)
+- [DIM] medido 0,250 (×2)
+- [Cotas] medido 0,830 (×2)
+- [Cotas] medido 0,950 (×2)
+- [Cotas] medido 1,050 (×2)
+- [Cotas] medido 0,030 (×2)
+
+TEXTOS DO DESENHO: 4603 por camada — camadas de projeto primeiro, base cadastral por último; [folha:<nome>] = textos da folha (prancha); em cada camada, de cima para baixo; "rótulo valor" = número juntado ao texto ao lado; números soltos resumidos por camada; repetidos (×n); [BLOCO.TAG] = atributo
+[folha:BLT (7)] 17 linha(s)
+- 14 valores soltos, de 00 a 8
+- PRANCHA A3
+- A (×2)
+- B (×2)
+- C (×2)
+- D (×2)
+- E (×2)
+- GESTOR (A) RESPONSÁVEL :
+- ENDEREÇO:
+- PREFEITURA MUNICIPAL DE GOIÂNIA SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA - SEINFRA
+- DATA:
+- F
+- AUTOR(A) DO PROJETO:
+- CONTEÚDO: F
+- FOLHA:
+- CALHA DE ESCOAMENTO COM GRELHA 1 2
+- A3
+[folha:PV 60] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 14 valores soltos, de 00 a 8
+- POÇO DE VISITA - (DN = Ø0.80m e DN = Ø0.80m) 1 2
+[folha:PV100] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 14 valores soltos, de 00 a 8
+- POÇO DE VISITA - (DN = Ø1.00m) 1 2
+[folha:PV120] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 14 valores soltos, de 00 a 8
+- POÇO DE VISITA - (DN = Ø1.20m) 1 2
+[folha:PV150] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 14 valores soltos, de 00 a 8
+- POÇO DE VISITA - (DN = Ø1.50m) 1 2
+[folha:PV(2)120] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 14 valores soltos, de 00 a 8
+- POÇO DE VISITA DUPLO - (DN = 2Ø1.20m) 1 2
+[folha:PV(2)150] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 14 valores soltos, de 00 a 8
+- POÇO DE VISITA DUPLO - (DN = 2Ø1.50m) 1 2
+[folha:BLS] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+- BOLA DE LOBO SIMPLES 1
+[folha:BLD] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+- BOCA DE LOBO DUPLA 1
+[folha:BLT] 3 linha(s)
+- (15 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+- BOCA DE LOBO TRIPLA 1
+[folha:EL60] 2 linha(s)
+- (16 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+[folha:EL80] 2 linha(s)
+- (16 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+[folha:EL100] 2 linha(s)
+- (16 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+[folha:EL120] 2 linha(s)
+- (16 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+[folha:EL150] 2 linha(s)
+- (16 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+[folha:EL150 (2)] 2 linha(s)
+- (16 textos iguais aos de folha anterior omitidos)
+- 15 valores soltos, de 00 a 8
+[modelo · _SEINFRA_Cotas] 10 linha(s)
+- Tampa de Concreto Armado (×6)
+- +0,00 m (×6)
+- CHAMINÉ Parede em Bloco de Concreto maciço (10x15x30cm) ou Aduela Ø60cm (padrão Saneago) (×6)
+- Escada chumbada na alvenaria - Ø 10,0 mm (×6)
+- H max = 3,0 m (×7)
+- max. -3,00 m (×6)
+- Canaleta 19x19x19 (×10)
+- 1 Ø 10.0 mm - corrido (×10)
+- max. -6.15 m (×6)
+- Lastro de pedra amarroada (×6)
+[modelo · CORTE_COTAS_DAS_PLANTAS] 1 linha(s)
+- 6 valores soltos, de +0.000 a +3.000
+[modelo · CORTE_TEXTO_DAS_COTAS] 3 linha(s)
+- valores soltos: 5; 5; 5
+- 20Ø6.3 (×3)
+- N2 c/15 (×3)
+[modelo · SECAO_TEXTO_DAS_COTAS] 1 linha(s)
+- 6 valores soltos, de 19 a 19
+[modelo · SEC_COTAS_TEXTOS_DIMENSOES] 1 linha(s)
+- 42 valores soltos, de 9 a 20
+[modelo · COTA] 3 linha(s)
+- 12 valores soltos, de 7 a 40
+- Variável (×2)
+- 40cm (×2)
+[modelo · Cotas] 1 linha(s)
+- valores soltos: 8; 19
+[modelo · PAREDE] 1 linha(s)
+- valores soltos: 7; 24; 18; 5; 6
+[modelo · notações] 2 linha(s)
+- [linha-de-corte_01.B] A (×4)
+- [linha-de-corte_01.B] B (×4)
+[modelo · DT-Barras rebatidas] 89 linha(s)
+- 66 valores soltos, de 10 a 320
+- 30 N5 ø10.0 c/10 - 498 cm
+- 19 N5 ø8.0 c/12 - 240 cm
+- 25 N5 ø10.0 c/12 - 305 cm
+- 21 N5 ø8.0 c/12 - 260 cm
+- 33 N5 ø10.0 c/10 - 570 cm
+- 19 N6 ø8.0 c/12 - 240 cm
+- 19 N6 ø8.0 c/12 - 240 cm 10 220
+- 25 N6 ø10.0 c/12 - 305 cm 285
+- 25 N6 ø10.0 c/12 - 305 cm
+- 21 N6 ø8.0 c/12 - 260 cm 240
+- 49 N6 ø10.0 c/10 - 320 cm
+- 49 N6 ø10.0 - 320 cm 300
+- 21 N6 ø8.0 c/12 - 260 cm
+- 25 N6 ø10.0 c/12 - 340 cm
+- 25 N6 ø10.0 c/12 - 340 cm 320
+- 56 N6 ø10.0 c/10 - 340 cm
+- 56 N6 ø10.0 - 340 cm 320
+- 19 N5 ø8.0 c/12 - 240 cm 220 10
+- 30 N5 ø10.0 - 498 cm 478
+- 21 N5 ø8.0 c/12 - 260 cm 240
+- 25 N5 ø10.0 c/12 - 305 cm 285
+- 25 N5 ø10.0 c/12 - 340 cm (×2)
+- 33 N5 ø10.0 - 570 cm 550
+- 2 N2 ø10.0 c - 230
+- N4 ø10.0 - variável 10 10 (×3)
+- TAMPÃO DE CONCRETO ARMADO (×2)
+- ARTICULADO (×2)
+- 2 N2 ø10.0 c - 210
+- tampa de concreto armado (ver detalhe) (×4)
+- N4 ø10.0 - variável 10
+- anel de concreto armado (ver detalhe) (×4)
+- 5 N3 ø8.0 c/10 - variável (×4)
+- 3 N2 ø10.0 c/12- 230 (×2)
+- 5 N4 ø8.0 c/12 - variável (×4)
+- 3 N2 ø10.0 c/12- 210 (×2)
+- N4 ø10.0 c/12 - variável 10 10 (×2)
+- 3 N1 ø10.0 - 540
+- 3 N1 ø10.0 c/12 - 275 (×2)
+- N3 ø10.0 - variável 10 10
+- 3 N1 ø10.0 c/12 - 310 (×2)
+- 3 N1 ø10.0 - 468
+- 5 N3 ø10.0 c/12 - variável (×4)
+- 9 N1 ø8.0 c/12 - 230 (×2)
+- 6 N3 ø10.0 c/10 - variável (×2)
+- 5 N4 ø10.0 c/12 - variável (×4)
+- 8 N1 ø8.0 c/12 - 210 (×2)
+- CHAMINÉ. Parede em blocos de concreto maciço 10x15x30 ou aduela = Ø 60cm (padrão SANEAGO). (×6)
+- 3 N2 ø10.0 c/12- 275 (×2)
+- 3 N2 ø10.0 c/10 - 540
+- 3 N2 ø10.0 c/12- 310 (×2)
+- N8 / N9 ø10.0 - 275 255
+- 3 N2 ø10.0 c/10 - 468
+- 2 N2 ø10.0 - 230
+- N8 / N9 ø10.0 - 310 290
+- 6 N4 ø10.0 c/10 - variável (×4)
+- 2 N2 ø10.0 - 210
+- laje superior - h=15 cm (concreto armado vibrado) (×12)
+- 41 N8 ø10.0 c/10 - 310
+- 6 N7 ø10.0 c/10 - variável (×2)
+- 34 N8 ø10.0 c/10 - 275
+- 3 N9 ø10.0 c/10 - 275
+- N6 ø10.0 - variável (×2)
+- 3 N8 ø10.0 - 275
+- Parede em blocos de concreto maciço 10x15x30. Assentamento em argamassa cimento x areia 1:4. (×6)
+- 3 N9 ø10.0 c/10- 310
+- 3 N8 ø10.0 - 310
+- 14 N1 ø10.0 c/12 - 275 (×2)
+- N1 ø8.0 - 230 210 (×2)
+- 14 N1 ø10.0 c/10 - 468
+- N1 ø8.0 - 210 190 (×2)
+- 18 N1 ø10.0 c/10 - 540
+- i=2% (×11)
+- laje inferior - h=15 cm (concreto armado vibrado) (×6)
+- 17 N1 ø10.0 c/12 - 310 (×2)
+- N2 ø10.0 - 230 210 (×2)
+- N2 ø10.0 - 210 190 (×2)
+- N1 / N2 ø10.0 c/12 - 275 255 (×2)
+- concreto magro - h=5 cm (×6)
+- N1 / N2 ø10.0 - 468 448
+- N1 / N2 ø10.0 - 540 520
+- N4 ø10.0 - variável 10 10 10 (×4)
+- N3 ø10.0 - variável 10 (×3)
+- N4 ø10.0 c/12 - variável 10 10 10 (×2)
+- N3 ø10.0 c/12 - variável 10 (×3)
+- N1 / N2 ø10.0 c/12 - 310 290 (×2)
+- colchão de brita - h=15 cm (×6)
+- N3 ø10.0 - variável (×2)
+- N3 ø10.0 c/12 - variável
+[modelo · DT-Título] 98 linha(s), 10 mostradas
+- - POÇO DE VISITA - (DN = Ø0.80m e DN = Ø0.80m)
+- com paredes em blocos de concreto maciço - 10x15x30cm (×4)
+- - CONCRETO DOS BLOCOS - Fck> 20 MPa (×4)
+- LAJE INFERIOR - h = 15 cm (×6)
+- POÇO DE VISITA - (DN = Ø0.80m e DN = Ø0.60m)
+- Escala: 1:25 (×22)
+- planta baixa
+- esc. 1:25
+- - POÇO DE VISITA - (DN = Ø1.20m)
+- POÇO DE VISITA - (DN = Ø1.20m) (×2)
+[modelo · FO-Cortes] 5 linha(s), 4 mostradas
+- A (×20)
+- CORTE BB
+- Esc. 1:30
+- B 115
+[modelo · SFN_GER_TAB] 93 linha(s), 4 mostradas
+- 152 valores soltos, de 0.63 a 487.0
+- COMPR 288.6
+- PESO/m 0.63 (×4)
+- PESO(kg) 181.8
+[modelo · FO-Títulos] 15 linha(s), 4 mostradas
+- RECUPERALÇAO DOS PAVIMENTOS
+- DN = 1.00m
+- DN = 1.20m
+- DN = 0.80m e DN = 0.60m
+[modelo · LC-Textos] 12 linha(s), 4 mostradas
+- Planta de formas - Laje de fundo (×2)
+- Planta de formas - Laje da tampa (×2)
+- Detalhe Poço Visita PV17 - Vista em planta
+- Detalhe Poço Visita 2 - Vista em planta (×3)
+[modelo · TABELAS] 12 linha(s), 4 mostradas
+- Laje Fundação (×3)
+- Piso (×3)
+- Fundação (×15)
+- Detalhamento armações (×6)
+[modelo · ARR_LONG_INF_TXT] 4 linha(s)
+- 18 valores soltos, de 10 a 14
+- 73N1Ø10c/10 C=406 (×3)
+- 10N3Ø12.5c/10 C=var-300 (×3)
+- 66N1Ø12.5c/10 C=376 (×3)
+[modelo · TEXTO_TABELAS] 53 linha(s), 4 mostradas
+- 171 valores soltos, de 0.197 a 1260
+- Fôrmas (×6)
+- Superfície (×6)
+- Volume (×6)
+[modelo · ARR_TRANS_INF_TXT] 4 linha(s)
+- 12 valores soltos, de 10 a 10
+- 35N2Ø10c/10 C=786 (×3)
+- 10N4Ø10c/10 C=680 (×3)
+- 23N4Ø10c/10 C=760 (×3)
+[modelo · ARR_LONG_SUP_TXT] 4 linha(s)
+- 12 valores soltos, de 10 a 14
+- 73N3Ø8c/10 C=406 (×3)
+- 55N7Ø8c/10 C=150 10 (×3)
+- 73N8Ø8c/10 C=150 10 (×3)
+[modelo · ARR_TRANS_SUP_TXT] 4 linha(s)
+- 12 valores soltos, de 14 a 14
+- 38N4Ø8c/10 C=786 (×3)
+- 23N3Ø8c/10 C=150 10 10 (×3)
+- 33N1Ø8c/10 C=150 10 10 (×3)
+[modelo · VIG_DIM_VIGAS] 20 linha(s), 4 mostradas
+- V-101: 19/30 (×3)
+- V-001: 15/20 (×4)
+- V-003: 15/20 (×4)
+- V-107: 19/30 (×2)
+[modelo · PA_NUM_ALTUR] 3 linha(s)
+- h=15 (×3)
+- L1 (×6)
+- h=20 (×3)
+[modelo · VIG_REF_VIGAS] 11 linha(s), 4 mostradas
+- Vf 1 (×3)
+- VT 1 (×3)
+- Vf 4 (×3)
+- Vf 5 (×2)
+[modelo · PILAR_REF] 8 linha(s), 4 mostradas
+- P1 (×6)
+- P2 (×6)
+- P3 (×6)
+- P4 (×6)
+[modelo · PILAR_DIM] 2 linha(s)
+- (30x19) (×24)
+- (19x30) (×20)
+[modelo · ELE_REF_NOME_PORTICO] 9 linha(s), 4 mostradas
+- Vf 1 (×3)
+- Vf 3 (×3)
+- Vf 4 (×3)
+- Vf 2 (×3)
+[modelo · ELE_COT_TEXTOS_COMPRIMENTO_PROJETADO] 1 linha(s)
+- 51 valores soltos, de 0.225 a 3.691
+[modelo · ELE_REF_TEXTO_REF_NOME] 14 linha(s), 4 mostradas
+- V-008 (×3)
+- V-009 (×3)
+- V-010 (×3)
+- V-001 (×3)
+[modelo · ELE_REF_TEXTO_REF_REFERENCIA] 10 linha(s), 4 mostradas
+- P2 0.245 (×3)
+- P1 (×9)
+- P2 0.225 (×3)
+- P1 0.245 (×3)
+[modelo · POR_ARM_LONG_TXT_COMP] 7 linha(s), 4 mostradas
+- C=808 (×12)
+- C=418 (×6)
+- C=403 (×3)
+- C=783 (×6)
+[modelo · POR_ARM_LONG_ARM_TEXTOS] 5 linha(s), 4 mostradas
+- 2N1Ø10 (×6)
+- 2N1Ø16 (×3)
+- 2N1Ø12.5 (×18)
+- 2N2Ø16 (×9)
+[modelo · ELE_COT_COT_ANCORAGENS] 1 linha(s)
+- 72 valores soltos, de 9 a 22
+[modelo · TAB_MED_LINHAS] 10 linha(s), 4 mostradas
+- Laje Tampa (×9)
+- Planta de fôrmas (×6)
+- Concreto: C25, em geral (×12)
+- Aço das barras: CA-50 e CA-60 (×12)
+[modelo · ARQ_TXT_GER] 31 linha(s), 4 mostradas
+- 2 x Ø150 (×2)
+- 3 x Ø120 (×2)
+- 3 x Ø150 (×2)
+- Peso+10%
+[modelo · DRE_INDICAÇÃO-CORTE] 2 linha(s)
+- B (×16)
+- A (×18)
+[modelo · CORTE_LINHAS_DA_TABELA_DE_DETALHE] 3 linha(s)
+- P1=P2=P3=P4=P5=P6=P7 (×2)
+- Laje Tapa (×2)
+- Fundação (×2)
+[modelo · CORTE_SEGMENTOS_DE_CORTE_DE_SECOES] 2 linha(s)
+- B (×12)
+- A (×12)
+[modelo · PILCP_ARM_LONG_REFERENCIA] 5 linha(s), 4 mostradas
+- valores soltos: 30; 30; 30
+- 6N1 (×6)
+- 6N1Ø12.5 C=300 300 (×3)
+- 6N3Ø12.5 C=115 85 (×3)
+[modelo · CORTE_TEXTO_DAS_ELEVACOES_DOS_PILARES] 4 linha(s)
+- Corte B-B (×3)
+- Vista XX (×3)
+- Vista YY (×3)
+- Corte A-A (×3)
+[modelo · PILCPSECC_ARM_LONG_REFERENCIA] 4 linha(s)
+- 6N1 (×3)
+- 6N1Ø12.5 30 (×3)
+- 6N3 (×3)
+- 6N3Ø12.5 30 (×3)
+[modelo · ARM_TRANSVERSAL_DIMENSOES_DOS_ESTRIBOS] 1 linha(s)
+- 12 valores soltos, de 5 a 14
+[modelo · ARM_TRANSVERSAL_REFERENCIA] 2 linha(s)
+- N2Ø6.3c/15 C=87 25 (×3)
+- N4Ø6.3c/4 C=77 22 (×3)
+[modelo · CORTE_TEXTOS_DA_TABELA_DE_QUANTITATIVOS] 12 linha(s), 4 mostradas
+- 51 valores soltos, de 1 a 12180
+- Pos. (×3)
+- Diam. (×3)
+- Q. (×3)
+[modelo · CORTE_TEXTOS_DA_TABELA_DE_DADOS_DOS_PILARES] 7 linha(s), 4 mostradas
+- Aço: CA-50 e CA-60 (100.1 kg). Taxa: 133.07 kg/m3 (×3)
+- Planta: Laje Tapa (×3)
+- Concreto: C25, em geral (1.36 m3) (×3)
+- Tamanho máximo do agregado: 19 mm (×3)
+[modelo · ELE_ARM_TRANS_TXT_EST] 17 linha(s), 4 mostradas
+- 95N3Ø5 c/8 c=52 9 (×3)
+- 48N2Ø5 c/8 c=52 (×3)
+- 95N2Ø5 c/8 c=52 (×3)
+- 33N2Ø5 c/8 c=52 263 (×3)
+[modelo · ELE_COT_TEXTOS_ESTRIBOS] 1 linha(s)
+- 36 valores soltos, de 15 a 30
+[modelo · CORTE_TITULO_DA_TABELA_DE_DETALHE] 1 linha(s)
+- P1=P2=P3=P4=P5=P6=P7
+[modelo · CORTE_NOMES_DAS_PLANTAS] 2 linha(s)
+- Laje Tapa
+- Fundação
+[modelo · F-VT-TITULO] 1 linha(s)
+- SEÇÃO TIPO DO PAVIMENTO (×3)
+[modelo · 0] 84 linha(s), 4 mostradas
+- 16 valores soltos, de 4 a 821,500
+- 2,14m
+- 2,72m
+- 1,84m
+[modelo · WALL] 35 linha(s), 4 mostradas
+- 70 valores soltos, de 0.19 a 10350
+- MEIO FIO (×2)
+- VIGA CAVALETE (×3)
+- SARJETA
+[modelo · TEXTO] 4 linha(s)
+- TAMPA (×3)
+- OBS.: 1) - MEDIDAS EM MILÍMETROS (mm)
+- QUANTITATIVO DE MATERIAL
+- Simbologia das soldas
+[modelo · DRE_TEXTO-TÍTULO] 3 linha(s)
+- CORTE A-A (×6)
+- PLANTA BAIXA (×6)
+- CORTE B-B (×6)
+[modelo · DRE_TEXTO-EXPLICATIVO] 1 linha(s)
+- ESC.: 1:75 (×18)
+[modelo · HID-TEXTO-EXPLICATIVO] 7 linha(s), 4 mostradas
+- COLCHÃO RENO (×12)
+- PEDRA MARROADA (×6)
+- E CONCRETO MAGRO (×6)
+- H=50cm SOBRE A PEDRA (×6)
+[modelo · DRE_DIMENSÕES] 1 linha(s)
+- valores soltos: 1,80; 1,80
+[modelo · GEO_TEXTO-TÍTULO] 1 linha(s)
+- VOLUMES (m³) (×6)
+[modelo · GEO_TEXTO-EXPLICATIVO] 12 linha(s), 4 mostradas
+- GABIÃO=61,60
+- GABIÃO=43,05
+- GABIÃO=38,67
+- COLCHÃO RENO= 17,60 ou 70,94 m2
+[modelo · 042] 2 linha(s)
+- NOTAS (×6)
+- REVISÕES (×6)
+[modelo · EP] 9 linha(s), 4 mostradas
+- PROJETO DE GALERIA DE ÁGUAS PLUVIAIS (×6)
+- ESTRUTURA DE LANÇAMENTO - Ø80 E 60
+- ESTRUTURA DE LANÇAMENTO - Ø100
+- ESTRUTURA DE LANÇAMENTO - Ø150
+[modelo · letras] 10 linha(s), 4 mostradas
+- RAMPA EM CONCRETO E=15 CM // i = 5% (×2)
+- GRELHA
+- TUBO DE LIGAÇÃO 600 mm (×3)
+- TRILHO FERRVIÁRIO (×2)
+[modelo · FOLHA1] 2 linha(s)
+- A (×4)
+- B (×4)
+[modelo · texto grosso] 9 linha(s), 4 mostradas
+- Vista Superior escala 1:30
+- Perspectiva sem escala
+- CORTE AA Escala 1:30
+- Corte BB escala 1:30
+[modelo · texto fino] 19 linha(s), 4 mostradas
+- enchimento com concreto Fck 25 Mpa (×2)
+- tubo (×4)
+- i=3% (×8)
+- parede de bloco concreto 30x15x10 cm última fiada de bloco concreto vazado para fixação da grelha (×2)

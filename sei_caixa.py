@@ -1210,12 +1210,15 @@ def guardar_original(doc_id, dados, formato):
 
 def guardar_previa(doc_id, dados, texto, original):
     """PDF digitalizado/desenho grande demais para guardar inteiro (MAX_MB_GUARDAR): guarda só as primeiras
-    MAX_PAGINAS_IMAGEM páginas (cache_anexos/<id>_previa.pdf), para as imagens que o Claude Code lê."""
+    MAX_PAGINAS_IMAGEM páginas (desenho: MAX_IMAGENS_PROFUNDA) em cache_anexos/<id>_previa.pdf, para as imagens."""
     if original or fitz is None or not doc_id or not ("pouco ou nenhum texto" in texto[:400] or "[Desenho/prancha" in texto[:200]):
         return {}
     try:
         src, novo = fitz.open(stream=dados, filetype="pdf"), fitz.open()
-        novo.insert_pdf(src, to_page=min(MAX_PAGINAS_IMAGEM, len(src)) - 1)
+        # 2026-11-14: desenho guarda todas as folhas (até MAX_IMAGENS_PROFUNDA), não só as 8 primeiras: a profunda
+        # confere todas as pranchas (23.24.000040466-4: PDF de 44 MB com as folhas 09 e 10 fora da prévia)
+        paginas = MAX_IMAGENS_PROFUNDA if "[Desenho/prancha" in texto[:200] else MAX_PAGINAS_IMAGEM
+        novo.insert_pdf(src, to_page=min(paginas, len(src)) - 1)
         pasta = BASE / "cache_anexos"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / f"{doc_id}_previa.pdf"
@@ -1973,7 +1976,7 @@ def gerar_imagens(reg, pasta_proc, maximo=None):
         base_nome = f"{d['ordem']:03d}_img"
         existentes = sorted(pasta_docs.glob(f"{base_nome}_p*.png"), key=lambda x: int(re.sub(r"\D", "", x.stem.split("_p")[-1]) or 0))
         recortes = sorted(x.name for x in pasta_docs.glob(f"{base_nome}_q*.png"))     # prancha > A3: não entram na contagem de páginas
-        limite = teto if d.get("desenho") else MAX_PAGINAS_IMAGEM      # mais folhas só para desenho
+        limite = teto      # 2026-11-13: na aprofundada (maximo), também o digitalizado inteiro; antes só o desenho passava de 8 páginas
         if len(existentes) >= limite or (existentes and eh_imagem):
             d["imagens"] = [x.name for x in existentes] + recortes
             continue
@@ -3644,6 +3647,26 @@ def travar():
         return False
 
 
+def previas_cortadas(reg, pasta):
+    """2026-11-14: desenhos cuja prévia guardada tem menos folhas que o documento (prévia antiga, de 8 páginas):
+    ids a baixar de novo (--guardar-desenhos) para a profunda ter imagem de todas as pranchas."""
+    ids = []
+    for d in reg.get("documentos", []):
+        if not (d.get("desenho") and d.get("previa") and Path(d["previa"]).exists() and fitz is not None):
+            continue
+        arq = Path(pasta) / "documentos" / d.get("arquivo", "")   # o texto do documento diz quantas páginas ele tem
+        corpo = arq.read_text(encoding="utf-8", errors="ignore") if d.get("arquivo") and arq.exists() else ""
+        total = len(re.findall(r"^--- página \d+", corpo, re.M))
+        try:
+            with fitz.open(d["previa"]) as pdf:
+                tem = len(pdf)
+        except Exception:
+            continue
+        if tem < min(total, MAX_IMAGENS_PROFUNDA):
+            ids.append(d["id"])
+    return ids
+
+
 def mais_imagens(numero):
     """2026-11-12.13: análise aprofundada: imagem de todas as folhas dos desenhos em PDF do processo (até
     MAX_IMAGENS_PROFUNDA por documento), sem abrir o SEI; refaz o para_analise com a lista nova. Devolve quantas há."""
@@ -3654,6 +3677,9 @@ def mais_imagens(numero):
     reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
     gerar_imagens(reg, pasta, MAX_IMAGENS_PROFUNDA)
     gravar_processo(pasta, reg)
+    cortadas = previas_cortadas(reg, pasta)
+    if cortadas:
+        print("CORTADAS: " + " ".join(cortadas))
     return sum(len(d.get("imagens") or []) for d in reg.get("documentos", []))
 
 

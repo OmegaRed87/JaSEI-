@@ -47,5 +47,64 @@ class PerfilTests(unittest.TestCase):
         self.assertIn("&lt;script&gt;", f)
 
 
+
+
+class DesenhoDaRede(unittest.TestCase):
+    """2026-11-13: o robô desenha o perfil das justificativas de cotas a partir da planilha (sem depender do modelo)."""
+    REDE = [{"pv_mont": "PV-01", "pv_jus": "PV-02", "extensao": "23,24", "dn": 600, "cota_terreno_mont": "785,966",
+             "cota_terreno_jus": "783,400", "cota_fundo_mont": "784,216", "cota_fundo_jus": "781,900", "fonte": "planilha"},
+            {"pv_mont": "PV-02", "pv_jus": "PV EXIST.", "extensao": "9,0", "dn": 600, "cota_terreno_mont": "783,400",
+             "cota_terreno_jus": "783,0", "cota_fundo_mont": "781,900", "cota_fundo_jus": "781,10"},
+            {"pv_mont": "PV INT", "pv_jus": "PV-01", "extensao": "4,80", "dn": 600, "cota_terreno_mont": "788,240",
+             "cota_terreno_jus": "785,966", "cota_fundo_mont": "784,260", "cota_fundo_jus": "784,216"}]
+
+    def test_recobrimento_do_pv2_gera_perfil_em_volta(self):
+        import sei_desenho
+        d = sei_desenho.desenho_da_rede("Recobrimento no PV 2 abaixo de 1,00 m", self.REDE)
+        self.assertEqual([t["de"] for t in d["trechos"]] + [d["trechos"][-1]["para"]], ["PV INT", "PV-01", "PV-02", "PV EXIST."])
+        self.assertIn("<svg", sei_desenho.figura(d))
+
+    def test_sem_cotas_ou_sem_pv_conhecido_nao_desenha(self):
+        import sei_desenho
+        self.assertIsNone(sei_desenho.desenho_da_rede("Apresentar a ART do PV-02", self.REDE))
+        self.assertIsNone(sei_desenho.desenho_da_rede("Cota de fundo do PV 99", self.REDE))
+
+
+class DesenhosDeTerraplenagemEPavimentacao(unittest.TestCase):
+    """2026-11-13: perfil de terraplenagem, rampas e K, e seção do pavimento, a partir dos dados de cálculo."""
+    ENTRADA = {"terraplenagem": {"vias": [
+        {"via": "Rua RPE-1", "espessura_pavimento_cm": 35, "estacas": [
+            {"estaca": "0+0", "dist_m": 0, "cota_terreno": 743.14, "cota_greide": 743.14},
+            {"estaca": "1+0", "dist_m": 20, "cota_terreno": 741.721, "cota_greide": 743.037},
+            {"estaca": "2+0", "dist_m": 40, "cota_terreno": 742.5, "cota_greide": 742.9}]},
+        {"via": "Rua RPE-26", "rampas_pct": [4.01, 10.2, 3.0],
+         "curvas_verticais": [{"pi": "PIV 1+11,659", "L_m": 36.367, "i1_pct": -4.01, "i2_pct": -10.2}]},
+        {"via": "Rua RPE-2", "rampas_pct": [3.6, 9.64]}]},
+        "pavimento": [{"via": "Vias locais", "cbr_base": 40, "camadas": [{"camada": "revestimento", "espessura_cm": 3},
+                                                                         {"camada": "base", "espessura_cm": 15}]}]}
+
+    def test_corte_e_aterro_viram_perfil_da_via_citada(self):
+        import sei_desenho as S
+        d = S.desenho_automatico("Aterro de 1,31 m no subleito da Rua RPE-1", self.ENTRADA)
+        self.assertEqual((d["tipo"], d["via"]), ("greide", "Rua RPE-1"))
+        svg = S.figura(d)
+        self.assertIn("aterro 0,97 m", svg)            # 743,037 − 0,35 − 741,721
+        self.assertNotIn("0+0</text>" * 2, svg)
+
+    def test_rampa_e_k_sem_estacas_e_via_certa(self):
+        import sei_desenho as S
+        d = S.desenho_automatico("Rampa de 10,20% e K de 5,9 na Rua RPE-26", self.ENTRADA)
+        self.assertEqual((d["tipo"], d["via"]), ("rampas", "Rua RPE-26"))     # RPE-2 não casa dentro de RPE-26
+        self.assertAlmostEqual(d["curvas"][0]["K"], 36.367 / 6.19, places=3)
+        self.assertIn("10,20%", S.figura(d))
+
+    def test_camadas_e_nada_quando_nao_cabe(self):
+        import sei_desenho as S
+        d = S.desenho_automatico("Revestimento de 3 cm abaixo do mínimo", self.ENTRADA)
+        self.assertEqual(d["tipo"], "camadas")
+        self.assertIn("CBR 40%", S.figura(d))
+        self.assertIsNone(S.desenho_automatico("Apresentar a ART", self.ENTRADA))
+
+
 if __name__ == "__main__":
     unittest.main()

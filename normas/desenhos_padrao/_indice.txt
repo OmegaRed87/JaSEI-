@@ -1,5 +1,25 @@
 # Desenhos padrão (Anexos) — projetos-tipo municipais de drenagem e pavimentação
 
+## PADRÃO VIGENTE de poços de visita, bocas de lobo e estruturas de lançamento (SEINFRA, SEI 10940430)
+Projeto padrão encaminhado pela GEREST aos projetistas (Análise Técnica 80/2026: "adequando-os aos padrões atualmente
+utilizados conforme padrão a ser encaminhado (10940430)"). Prevalece sobre os Anexos III a XV de 2010 abaixo, que
+ficam só como referência histórica. Arquivo lido do DWG: textos e quadros em `pv_padrao_atual/pv_padrao_10940430.txt`
+(seção [folha:<nome>]), imagem de cada folha em `pv_padrao_atual/pv_padrao_10940430_pN.png`:
+- p3 PV 60 — poço de visita DN 0,60 m e 0,80 m: paredes em blocos de concreto maciço 10×15×30 cm (fck > 20 MPa),
+  assentados em argamassa cimento:areia 1:4; laje inferior e laje superior de 15 cm em concreto armado; concreto magro
+  de 5 cm sobre colchão de brita de 15 cm; chaminé em blocos ou aduela Ø 60 cm; anel e tampa de concreto armado;
+  H máx = 3,0 m (corte AA); quadros de aço e de concreto na folha
+- p4 PV100 — poço de visita DN 1,00 m · p5 PV120 — DN 1,20 m · p6 PV150 — DN 1,50 m
+- p7 PV(2)120 — poço de visita duplo 2 × DN 1,20 m · p8 PV(2)150 — poço de visita duplo 2 × DN 1,50 m
+- p9 BLS, p10 BLD, p11 BLT — boca de lobo simples, dupla e tripla (p1 é a folha "BLT (7)")
+- p12 EL60, p13 EL80, p14 EL100, p15 EL120, p16 EL150, p17 EL150 (2) — estruturas de lançamento por diâmetro
+Como usar: compare o detalhe do projeto com a folha do mesmo dispositivo e diâmetro (dimensões, material das paredes,
+lajes, altura máxima, armaduras). Divergência sem justificativa vira pendência pedindo a adequação ao padrão vigente
+"Projeto Padrão dos Poços de Visita (SEI 10940430)", que o servidor encaminha ao interessado. Projeto que reproduz o
+Anexo de 2010 em lugar do vigente também é pendência de adequação.
+
+## Anexos de 2010 (referência histórica)
+
 Imagens das pranchas-padrão (digitalizadas). Abra com a ferramenta de leitura quando o processo tratar do dispositivo
 correspondente, para comparar com o projeto apresentado (dimensões, materiais, detalhes). Fonte: anexos das diretrizes
 municipais de drenagem e pavimentação.
