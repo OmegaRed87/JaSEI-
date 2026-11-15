@@ -25,6 +25,7 @@ sinônimos na mesma linha separados por "|" (ex.: "Corredor T-7 | T-7 | T7").
 import hashlib
 import json
 import os
+import threading
 import re
 import sys
 from pathlib import Path
@@ -209,7 +210,7 @@ def atualizar_indice(so_pastas=None):
 def _gravar(arq, texto):
     """2026-11-09.5: planilha, resumo e busca gravam o índice em processos diferentes; meio arquivo lido vira
     processo sumido do resultado ou reindexação dos 400."""
-    tmp = arq.with_suffix(".tmp")
+    tmp = arq.with_name(f"{arq.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(texto, encoding="utf-8")
     os.replace(tmp, arq)
 

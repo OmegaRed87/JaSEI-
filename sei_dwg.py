@@ -20,6 +20,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -205,7 +206,8 @@ def do_json(arq):
     with tempfile.TemporaryDirectory(dir=str(CACHE) if CACHE.exists() else None) as tmp:
         saida = Path(tmp) / "d.json"
         try:
-            r = subprocess.run(["nice", "-n", "15", exe, "-O", "JSON", "-o", str(saida), str(arq)],
+            # timeout: o leitor se limita sozinho mesmo se quem o chamou morrer (--foreground: fica no mesmo grupo)
+            r = subprocess.run(["timeout", "--foreground", "-k", "10", str(TIMEOUT_DWGREAD), "nice", "-n", "15", exe, "-O", "JSON", "-o", str(saida), str(arq)],
                                capture_output=True, text=True, timeout=TIMEOUT_DWGREAD)
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"leitura do DWG passou de {TIMEOUT_DWGREAD} s")
@@ -1267,10 +1269,17 @@ def processar(d, orig, pasta_docs, limite_s):
         shutil.rmtree(cache, ignore_errors=True)
         cache.mkdir(parents=True, exist_ok=True)
         try:
-            r = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "--arquivo", orig,
-                                str(cache / "dwg"), d.get("nome", "")], capture_output=True, text=True,
-                               timeout=max(60, min(TIMEOUT_LER, limite_s)), cwd=str(CACHE))
-            erro = "" if r.returncode == 0 else ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1][:200]
+            # grupo próprio: no tempo estourado, morre junto o dwgread (senão fica órfão, sem limite)
+            with subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve()), "--arquivo", orig,
+                                   str(cache / "dwg"), d.get("nome", "")], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True, cwd=str(CACHE), start_new_session=True) as p:
+                try:
+                    saida, erros = p.communicate(timeout=max(60, min(TIMEOUT_LER, limite_s)))
+                except subprocess.TimeoutExpired:
+                    os.killpg(p.pid, signal.SIGKILL)
+                    p.communicate()
+                    raise
+            erro = "" if p.returncode == 0 else ((erros or saida).strip().splitlines() or ["?"])[-1][:200]
         except subprocess.TimeoutExpired:
             if limite_s < TIMEOUT_LER:               # faltou tempo da análise, não do DWG: sem marca, tenta na próxima profunda
                 shutil.rmtree(cache, ignore_errors=True)

@@ -1750,7 +1750,6 @@ def _memoria_incoerente(wb, serv, cache, res):
 
 
 # ---------------------------------------------------------------- os três arquivos, recálculo, conferência e PDF
-import hashlib  # noqa: E402
 import json  # noqa: E402
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
@@ -1773,7 +1772,7 @@ def pasta_obra(dig):
 
 
 def _rev_do_nome(nome):
-    m = re.search(r"(?<![A-Za-z])R\.?\s*0*(\d{1,2})\b", nome, re.I)      # "R 2026" não é revisão
+    m = re.search(r"(?<![A-Za-z])R(?:EV)?\.?\s*0*(\d{1,2})\b", nome, re.I)   # R07, REV04, Rev.05; "R 2026" não é revisão
     return int(m[1]) if m else -1
 
 
@@ -1793,7 +1792,8 @@ def modelos_da_obra(pasta):
         if a.suffix.lower() not in (".xls", ".xlsx") or a.name.startswith("~$") or "obsolet" in str(a).lower():
             continue
         papel = papel_do_nome(a.name)
-        if papel and (papel not in achados or _rev_do_nome(a.name) > _rev_do_nome(achados[papel].name)):
+        chave = lambda x: (_rev_do_nome(x.name), x.stat().st_mtime)     # mesma revisão: a modificada por último
+        if papel and (papel not in achados or chave(a) > chave(achados[papel])):
             achados[papel] = a
     return achados
 
@@ -1861,10 +1861,6 @@ def _coerentes(res, saidas):
             if nome not in wb.sheetnames or wb[nome][cel].value != v:
                 return False
     return True
-
-
-def _sha(arq):
-    return hashlib.sha256(Path(arq).read_bytes()).hexdigest()
 
 
 def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
@@ -1963,7 +1959,8 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=No
     base_dir = pasta_obra(dig) / f"R{rev}"
     base_dir.mkdir(parents=True, exist_ok=True)
     lev = lev or sei_levantamento.levantamento(arquivos, escopo=escopo, o_que_entra=o_que_entra)
-    info = estado_obra(dig).get("info")                   # formulário "Informações da obra" do bot
+    est0 = estado_obra(dig)
+    info, aprovada0 = est0.get("info"), est0.get("aprovada")   # info: formulário "Informações da obra" do bot
     (base_dir / "levantamento.json").write_text(json.dumps(lev, ensure_ascii=False, indent=1, default=str),
                                                 encoding="utf-8")
     res, saidas = {}, {}
@@ -1977,7 +1974,8 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=No
                      {"modelos": {p: str(m) for p, m in modelos.items()}})
     est = estado_obra(dig)
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
-    est.pop("aprovada", None)                             # a base aprovada já foi consumida por esta rodada
+    if est.get("aprovada") == aprovada0:                  # a base aprovada já foi consumida por esta rodada;
+        est.pop("aprovada", None)                         # a aprovada durante a montagem fica
     gravar_estado_obra(dig, est)
     return out
 
@@ -2022,15 +2020,30 @@ AMARELO = PatternFill("solid", fgColor="FFFF00")
 
 
 def estado_obra(dig):
+    arq = pasta_obra(dig) / "estado.json"
     try:
-        return json.loads((pasta_obra(dig) / "estado.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        txt = arq.read_text(encoding="utf-8")
+    except OSError:
         return {}
+    try:
+        return json.loads(txt)
+    except ValueError:                      # devolver {} faria a próxima gravação apagar decisões, info e aprovada
+        shutil.copy(arq, arq.with_name("estado.json.corrompido"))
+        raise ValueError(f"o estado do orçamento ({arq}) está corrompido; guardei uma cópia em "
+                         "estado.json.corrompido. Corrija ou apague o arquivo antes de continuar") from None
 
 
 def gravar_estado_obra(dig, est):
-    pasta_obra(dig).mkdir(parents=True, exist_ok=True)
-    (pasta_obra(dig) / "estado.json").write_text(json.dumps(est, ensure_ascii=False, indent=1), encoding="utf-8")
+    pasta = pasta_obra(dig)
+    pasta.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=pasta, prefix="estado.", suffix=".tmp")
+    try:
+        with open(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(est, ensure_ascii=False, indent=1))
+        Path(tmp).replace(pasta / "estado.json")
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def marcar_aprovada(dig, arquivo, papel, origem):
@@ -2136,8 +2149,11 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
             pintadas[papel] = _comparativo(saidas[papel], comp, valores, res[papel]["escritas"])
     out = _resultado(dig, rev, obra, lev, res, saidas, base_dir,
                      {"comparativo": comp, "base": base, "pintadas": pintadas})
+    aprovada0 = est.get("aprovada")
+    est = estado_obra(dig)                                # relida: info/decisões/aprovada gravadas durante a revisão
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
-    est.pop("aprovada", None)                             # a base aprovada já foi consumida: _versao_final usa a última
+    if est.get("aprovada") == aprovada0:                  # a base aprovada já foi consumida: _versao_final usa a última
+        est.pop("aprovada", None)
     gravar_estado_obra(dig, est)
     return out
 
@@ -2196,6 +2212,8 @@ def validar_sugestoes(sug, data_base):
     for it in sug.get("itens_sugeridos") or []:
         tab = norm_rotulo(it.get("tabela")).upper().split(" ")[0]
         cod = str(it.get("cod") or "").strip()
+        if tab in ("SICRO", "DNIT") and cod.isdigit():
+            cod = cod.zfill(7)                      # a tabela do SICRO guarda o zero à esquerda
         nomes = [n for n in FONTES_INDICE.get(tab, tuple(meses)) if n in meses]
         achado = next(((n, meses[n], cat[cod]) for n in nomes
                        for reg in ((sei_tabelas.indice(n, meses[n]) or {}).get(r) or {} for r in ("onerado", "desonerado"))

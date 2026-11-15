@@ -193,7 +193,7 @@ def ler_estado():
 
 def gravar_estado(d):
     ARQ.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ARQ.with_suffix(".tmp")
+    tmp = ARQ.with_name(f"{ARQ.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, ARQ)
 

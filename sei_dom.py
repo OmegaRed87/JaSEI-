@@ -22,9 +22,11 @@ Uso no terminal:
 import hashlib
 import json
 import re
+import os
 import shutil
 import subprocess
 import sys
+import threading
 import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -146,7 +148,7 @@ def ler_estado():
 
 def gravar_estado(e):
     ARQ_ESTADO.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ARQ_ESTADO.with_suffix(".tmp")
+    tmp = ARQ_ESTADO.with_name(f"{ARQ_ESTADO.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(e, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(ARQ_ESTADO)
 
@@ -482,10 +484,30 @@ def sem_aspas(termo):
 
 def _achar(norm, termo, de=0):
     """Próxima ocorrência do termo (já normalizado) em norm a partir de `de`: (posição, tamanho) ou (-1, 0).
-    Espaço no termo casa com qualquer espaço ou quebra de linha: o Diário quebra a linha no meio das expressões."""
-    partes = termo.split()
-    m = re.compile(r"\s+".join(map(re.escape, partes))).search(norm, de) if partes else None
+    Espaço no termo casa com qualquer espaço ou quebra de linha: o Diário quebra a linha no meio das expressões.
+    Palavra hifenizada na quebra de linha ("drena-\ngem") também casa."""
+    hifen = _HIFEN if "-\n" in norm or "- \n" in norm else ""   # sem hífen no fim de linha, a busca simples (rápida)
+    partes = ["".join((hifen if a.isalnum() and b.isalnum() else "") + re.escape(b) for a, b in zip(" " + p, p))
+              for p in termo.split()]
+    m = re.compile(r"\s+".join(partes)).search(norm, de) if partes else None
     return (m.start(), m.end() - m.start()) if m else (-1, 0)
+
+
+_HIFEN = r"(?:- ?\n\s*)?"                    # quebra de linha com hífen no meio da palavra
+
+
+def _mapa(pag):
+    """(norm, origem): o texto normalizado e, para cada posição dele (e o fim), a posição no texto original.
+    normalizar() muda o tamanho ("ﬁ" vira "fi"); ato["pos"] e o trecho são do texto original."""
+    if all(len(normalizar(c)) == 1 for c in set(re.findall(r"[^\x00-\x7f]", pag))):
+        return normalizar(pag), range(len(pag) + 1)      # caso comum: cada letra continua uma letra (rápido)
+    norm, origem = [], []
+    for j, c in enumerate(pag):
+        n = c.lower() if c.isascii() else normalizar(c)
+        norm.append(n)
+        origem += [j] * len(n)
+    origem.append(len(pag))
+    return "".join(norm), origem
 
 
 def _trecho(pag, norm, pos, n):
@@ -514,17 +536,17 @@ def pesquisar(texto, dias=None, edicoes=None, limite=BUSCA_MAX):
     achados, total = [], 0
     for ed in edicoes:
         for i, pag in enumerate(ed["paginas"], 1):
-            norm = normalizar(pag)
+            norm, origem = _mapa(pag)
             if not all(_achar(norm, t)[0] != -1 for t in termos):
                 continue
             pos, n = _achar(norm, termos[0])
             while pos != -1:
                 total += 1
                 if len(achados) < limite:
-                    ato = ato_da_pagina(ed, i, pos)
+                    ato = ato_da_pagina(ed, i, origem[pos])
                     achados.append({"dia": ed["dia"], "edicao": rotulo_edicao(ed), "pag": i,
                                     "ato": ato["titulo"] if ato else "", "secao": ato["secao"] if ato else "",
-                                    "trecho": _trecho(pag, norm, pos, n)})
+                                    "trecho": _trecho(pag, norm, origem[pos], origem[pos + n] - origem[pos])})
                 pos, n = _achar(norm, termos[0], pos + n + 300)
     return achados, total
 
@@ -546,16 +568,17 @@ def atos_das_palavras(eds, palavras):
     for ed in eds:
         larg = 3 if len(ed.get("atos", [])) > 99 else 2
         for i, pag in enumerate(ed["paginas"], 1):
-            norm = normalizar(pag)
+            norm, origem = _mapa(pag)
             for p, t in termos:
                 pos, n = _achar(norm, t)
                 while pos != -1:
-                    ato = ato_da_pagina(ed, i, pos) if ed.get("atos") else None
+                    ato = ato_da_pagina(ed, i, origem[pos]) if ed.get("atos") else None
                     if ed.get("atos") and not ato:       # antes do primeiro ato (sumário): o próprio ato também cita
                         pos, n = _achar(norm, t, pos + n)
                         continue
                     uid = f"{ed['letra']}{ed['atos'].index(ato) + 1:0{larg}d}" if ato else f"{ed['letra']}p{i}"
-                    item = saida.setdefault(uid, {"palavras": [], "trecho": _trecho(pag, norm, pos, n)})
+                    item = saida.setdefault(uid, {"palavras": [], "trecho": _trecho(pag, norm, origem[pos],
+                                                                                   origem[pos + n] - origem[pos])})
                     if p not in item["palavras"]:
                         item["palavras"].append(p)
                     pos, n = _achar(norm, t, pos + n)

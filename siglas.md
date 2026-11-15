@@ -75,6 +75,7 @@ Mantida pelo Claude Code (o CLAUDE.md é protegido); você também pode editar. 
 | COMURG/GERPD | Gerência de Pesquisa e Desenvolvimento (COMURG) — regimento não disponível | cabeçalho do Despacho 2312/2026 (proc. 26.17.000001058-7) |
 | COMURG/COORDPEJD | Coordenadoria de Ajardinamento Diurno (COMURG) — regimento não disponível | cabeçalho do Despacho 1173/2026 (proc. 26.17.000001058-7) |
 | COMURG/NUCLEOPROJ | Núcleo Portfólio de Projetos (COMURG) — regimento não disponível | nome da unidade nos andamentos de 07/10 e 15/10/2026 (proc. 26.17.000001058-7) |
+| COMURG/GAB | Gabinete do Presidente (COMURG) — regimento não disponível | cabeçalho e assinatura ("Presidente da Companhia de Urbanização de Goiânia") do Ofício 128/2026/COMURG/GAB (proc. 26.30.000013801-1) |
 | SEHAB/GERPRU | Gerência de Projetos de Reestruturação Urbana (Secretaria Municipal de Habitação e Regularização Fundiária) — regimento não disponível | cabeçalho do Despacho 709/2026 e do Parecer 35/2026, e Despacho 2743/2026 (proc. 23.33.000000121-6) |
 | SEHAB/CHEADV | Chefia da Advocacia Setorial (Secretaria Municipal de Habitação e Regularização Fundiária) — regimento não disponível | cabeçalho do Despacho 577/2026 e do Parecer Jurídico 805/2026 (proc. 23.33.000000121-6) |
 | SEFIC/DIRLIC | Diretoria de Licenciamento (Secretaria Municipal de Eficiência) — artigo não conferido | cabeçalho do Despacho 99/2026 (proc. 23.33.000000121-6) |
@@ -157,3 +158,7 @@ Mantida pelo Claude Code (o CLAUDE.md é protegido); você também pode editar. 
 | CRQ / CAT | Certidão de Registro e Quitação (CREA) / Certidão de Acervo Técnico | MT 028/2024 (documentos da GERCON) |
 | CHP / CHI | custo horário produtivo / improdutivo (SINAPI/SICRO) | MT 008/2026 (documentos da GERCON) |
 | CPRB | Contribuição Previdenciária sobre a Receita Bruta (desoneração) | MT 002/2026 (documentos da GERCON) |
+| SME/CHEADV | Chefia da Advocacia Setorial (SME) — Regimento da SME (Decreto nº 182/2021), art. 13, citado no parecer | cabeçalho do Parecer Jurídico 541/2026/CHEADV ("Secretaria Municipal de Educação / Chefia da Advocacia Setorial") (proc. 26.24.000037406-0) |
+| SME/SECGER | Secretaria-Geral (SME) — artigo não conferido | Despacho 2427/2025 ("Encaminhem-se os autos à Secretaria-Geral/SME") e andamentos em que a SME/SECGER recebe o processo e gera o Ofício 1801/2025/SME (proc. 25.24.000009448-8) |
+| GOIANIAPREV/DIRADM | Diretoria Administrativa (GOIANIAPREV) — regimento não disponível | cabeçalho do Despacho 532/2025 (8012191), gerado na GOIANIAPREV/DIRADM nos andamentos (proc. 25.20.000003873-2) |
+| SME/CMEICRB | Centro Municipal de Educação Infantil Condomínio Rio Branco (unidade educacional da SME) | origem no resumo e cabeçalho do Ofício 039/2024 do CMEI (proc. 24.24.000014656-3) |

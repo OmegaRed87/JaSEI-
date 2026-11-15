@@ -240,7 +240,7 @@ class Cobertura(unittest.TestCase):
 
     def test_roteiro_real_tem_codigo_em_todos_os_itens(self):
         lista = RC.lista_do_roteiro()
-        self.assertEqual(len(lista), 65)
+        self.assertEqual(len(lista), 70)          # 2026-11-14.7: D24 a D28 (literatura técnica)
         texto = RC.ROTEIRO.read_text(encoding="utf-8")
         self.assertNotRegex(texto[texto.index("## Parte 3"):], r"(?m)^- \[")     # item novo sem código não passa
 

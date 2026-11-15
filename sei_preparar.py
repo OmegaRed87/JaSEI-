@@ -210,6 +210,16 @@ async def contar_assinaturas(page, texto_do_frame):
     return len(await assinantes_no_documento(page, texto_do_frame))
 
 
+def escolher_cargo(opcoes, cargo):
+    """O cargo pedido (parte do texto basta); sem cargo pedido, o primeiro da lista. Pedido e ausente: para."""
+    if not cargo:
+        return opcoes[0] if opcoes else None
+    escolha = next((o for o in opcoes if cargo.lower() in o.lower()), None)
+    if not escolha:
+        raise Parou(f"o cargo {cargo} não está na lista de cargos da assinatura ({', '.join(opcoes) or 'lista vazia'})")
+    return escolha
+
+
 async def assinar_documento(page, estado, numero, doc_ref, quem):
     """Abre o documento na árvore, clica em Assinar Documento, preenche assinante, cargo e
     senha e assina. Confere se ficou assinado."""
@@ -252,8 +262,7 @@ async def assinar_documento(page, estado, numero, doc_ref, quem):
     sel = await procurar(page, ["#selCargoFuncao", "select[name='selCargoFuncao']", "select[id*='Cargo']"], 8)
     if sel:
         opcoes = [o for o in await sel.evaluate("s => [...s.options].map(o => o.text.trim())") if o]
-        escolha = next((o for o in opcoes if quem.get("cargo") and quem["cargo"].lower() in o.lower()), None) \
-            or (opcoes[0] if opcoes else None)
+        escolha = escolher_cargo(opcoes, quem.get("cargo"))
         if escolha:
             await sel.select_option(label=escolha)
             cargo_usado = escolha
@@ -1192,7 +1201,7 @@ async def incluir_externos(page, estado, numero, novo, arq_novo):
             atual = json.loads(arq_novo.read_text(encoding="utf-8"))
             atual.setdefault("anexados", []).append(doc["arquivo"])
             atual.setdefault("anexos_sei", {})[doc["arquivo"]] = r
-            arq_novo.write_text(json.dumps(atual, ensure_ascii=False, indent=1), encoding="utf-8")
+            sei_caixa.gravar_json_atomico(arq_novo, atual, indent=1)
         except Exception:
             pass
     ok = [x for x in feitos if x.get("ok")]

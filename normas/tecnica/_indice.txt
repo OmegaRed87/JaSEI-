@@ -1,0 +1,54 @@
+# Biblioteca técnica (literatura de engenharia — NÃO é norma)
+
+Livros, manuais e apostilas de hidrologia, drenagem, canais e dissipadores. Servem para conferir MÉTODO, PARÂMETRO
+e BOA PRÁTICA de engenharia quando a norma municipal (normas/*.txt e normas/biblioteca/) for omissa ou não detalhar
+o cálculo. Nunca são fundamento legal: o que vem daqui entra como observação técnica ou recomendação, citando
+autor, obra e página ("Canholi, Drenagem urbana e controle de enchentes, pág. 212 — referência técnica"), e a norma
+municipal sempre prevalece (ex.: período de retorno de ponte é o da Lei 9.511/2014, não os 100 anos do DNIT).
+Regras de uso: .claude/regras/literatura_tecnica.md.
+
+Cada arquivo começa com "Fonte:" (nome do PDF) e marca as páginas com "[pág. N]" (número da página do PDF, que pode
+diferir do número impresso). Os arquivos são grandes: use grep pelo assunto e abra só o trecho
+(ex.: grep -n "Froude" normas/tecnica/henriques_*.txt).
+
+## Hidrologia (chuva, bacia, tempo de concentração, vazão de projeto)
+- dnit_curso_m1_conceitos_hidrologia.txt — DNIT, curso Conceitos Básicos de Hidrologia e Drenagem para Projetos Rodoviários (2022), Módulo 1: clima, ciclo hidrológico, etapas do estudo hidrológico.
+- dnit_curso_m2_pluviometria.txt — idem, Módulo 2: chuvas intensas, IDF, tempo de concentração (Kirpich e outras).
+- dnit_curso_m3_bacias_hidrograficas.txt — idem, Módulo 3: características físicas da bacia (área, talvegue, declividade, forma).
+- chow_hidrologia_aplicada.txt — Chow, Maidment e Mays, Hidrología Aplicada (edição em espanhol): hidrograma unitário, SCS/CN, chuva de projeto, propagação de cheias, risco e período de retorno.
+- tucci_hidrologia_ciencia_e_aplicacao.txt — Tucci (org.), Hidrologia: ciência e aplicação (UFRGS/ABRH): tempo de concentração (vários métodos e quando usar cada um), coeficiente de escoamento, vazão máxima, drenagem urbana.
+- pinto_hidrologia_basica_blucher.txt — Pinto, Holtz, Martins e Gomide, Hidrologia Básica (Blucher): precipitação, escoamento superficial, método racional, hidrograma unitário.
+- torrico_praticas_hidrologicas.txt — Torrico, Práticas Hidrológicas (OCR de cópia digitalizada; confira números na fonte).
+- criterios_mudanca_climatica_chuvas_regiao_sul.txt — Critérios de adaptação à mudança climática para chuvas e cheias extremas (Região SUL do Brasil): fatores de 15 % (TR ≤ 10 anos) e 20 % (TR > 10 anos) e TR majorado. Feito para o Sul: em Goiânia só como análise de sensibilidade, nunca como exigência.
+
+## Drenagem urbana e microdrenagem
+- canholi_drenagem_urbana_controle_enchentes.txt — Canholi, Drenagem urbana e controle de enchentes: reservatórios de detenção, canais, medidas não estruturais, velocidades usuais em canais (concreto, gabião, enrocamento).
+- daee_cetesb_1980_drenagem_urbana_manual.txt — DAEE/CETESB, Drenagem Urbana — Manual de Projeto (1980): microdrenagem, sarjetas, bocas de lobo, galerias, canais. Texto por OCR (cópia digitalizada); confira números na fonte.
+- curitiba_pddu_plano_diretor_drenagem.txt — SUDERHSA, Plano Diretor de Drenagem da RM de Curitiba: vazão de restrição, reservatórios, critérios de TR por tipo de obra (referência comparativa de outro município).
+- ipt_2023_planicies_areas_inundaveis.txt — IPT (2023), Delimitação de planícies de inundação e áreas inundáveis: mapeamento, mancha de inundação, critérios de risco.
+
+## Drenagem rodoviária, bueiros (OAC) e pontes (OAE)
+- dnit_curso_m4_drenagem_superficial.txt — DNIT, curso, Módulo 4: valetas, sarjetas, descidas d'água, entradas e saídas, dissipadores; danos da água ao pavimento.
+- dnit_curso_m5_bueiros_e_pontes.txt — DNIT, curso, Módulo 5: bueiros tubulares e celulares (tabelas 2.5 a 2.9: vazão crítica como canal e vazão como orifício com H = 1,2D, 1,5D e 2D), pontilhões e pontes (TR, borda livre, gabarito).
+- dnit_744_recuperacao_pontes_viadutos.txt — DNIT IPR-744 (2010), Manual de recuperação de pontes e viadutos rodoviários: patologias e recuperação.
+- dnit_sinalizacao_obras_emergencias.txt — DNIT IPR-738 (2010), Manual de sinalização de obras e emergências em rodovias.
+
+## Drenagem subsuperficial e profunda
+- dnit_curso_m6_drenagem_subsuperficial_profunda.txt — DNIT, curso, Módulo 6: camada drenante, drenos longitudinais profundos, quando o lençol freático exige rebaixamento (1,50 a 2,00 m abaixo do subleito), material filtrante.
+- drenagem_subterranea.txt — MMA/CODEVASF, Drenagem como instrumento de desalinização e prevenção da salinização de solos (drenagem agrícola; pouco aplicável a via urbana).
+
+## Canais e revestimentos
+- maccaferri_revestimento_de_canais.txt — Maccaferri, Revestimento de canais: gabiões, colchões Reno, geomantas; velocidade crítica e limite por espessura de colchão; tensão de arraste; solo de base.
+- maccaferri_manual_de_canais_2021.txt — Maccaferri, Manual técnico de revestimento de canais e cursos de água (2021): mesmo conteúdo, revisado.
+- maccaferri_macra_manual_referencia.txt — Maccaferri, Macra Studio — Manual de Referência (2018): borda livre, velocidade admissível de solos (Chow, 1959) e de revestimentos, tensão de arraste.
+- maccaferri_macra_guia_usuario.txt — Maccaferri, Macra Studio — Guia do usuário (software).
+(Os dois manuais Macra traziam marca d'água com dados de uma pessoa; essas linhas foram retiradas.)
+
+## Dissipadores de energia
+- henriques_isel_dissipacao_energia_drenagem_vias.txt — Henriques, Dimensionamento de obras de dissipação de energia em drenagem de vias de comunicação (dissertação, ISEL): Quadro 4.1 (pág. 82 do PDF) com Froude, velocidade e vazão admissíveis de cada dissipador (tapete e bacia de enrocamento, gabiões, impacto USBR VI, SAF, PWD, WES, Contra Costa, USBR IV, quedas).
+- plinio_dissipadores_de_energia.txt — Plínio Tomaz, Curso de manejo de águas pluviais — dissipadores de energia (v.02, 2022): escadas hidráulicas, bacias USBR, ressalto, enrocamento.
+- dissipador_tipo_peterka.txt — UFPI, Vertedores — Dissipador tipo VI (Peterka), apostila (OCR de cópia digitalizada).
+
+## Meio ambiente
+- protecao_de_nascentes.txt — Epagri/SC, Boletim didático 164, Proteções de nascentes (2022): técnicas de proteção.
+- ebook_procedimentos_licenciamento_ambiental.txt — MMA, Procedimentos de licenciamento ambiental do Brasil (e-book): procedimentos por estado. Para competência e exigências legais, valem as normas, não este livro.

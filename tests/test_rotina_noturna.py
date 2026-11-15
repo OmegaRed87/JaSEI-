@@ -25,6 +25,7 @@ def _tenta(agora, dias, abrir="23:55", rotina="00:00"):
          patch.object(sei_bot, "achar_claude", return_value="/usr/bin/claude"), \
          patch.object(sei_bot, "gravar_cota", lambda *a, **k: None), \
          patch.object(sei_bot, "cota_permite", return_value=(True, "")), \
+         patch.object(sei_bot, "registrar_uso_claude", lambda *a, **k: None), \
          patch.object(sei_bot.subprocess, "run",      # M-20261107-7: devolve um resultado, como o subprocess real
                       lambda *a, **k: chamou.append(a) or types.SimpleNamespace(returncode=0, stdout="", stderr="")):
         sei_bot.abrir_janela_se_preciso(agora)

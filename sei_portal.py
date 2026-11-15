@@ -108,7 +108,7 @@ def documentos_esperados(p):
                  _doc("urbanistico", "Projeto urbanístico aprovado", "Projeto Urbanístico Aprovado", ("pdf", "dwg"), varios=True)]
     disciplinas = [(k, *PROJETOS[k]) for k in PROJETOS if k in p["projetos"]]
     if p["outro_projeto"]:
-        disciplinas.append(("outro", p["outro_projeto"], p["outro_projeto"]))
+        disciplinas.append(("outro", p["outro_projeto"], nome_de_arquivo(p["outro_projeto"])))   # o curto vira nome de arquivo
     for k, nome, curto in disciplinas:
         docs += [_doc(f"memorial-{k}", f"Memorial descritivo: {nome}", f"Memorial Descritivo de {curto}"),
                  _doc(f"dwg-{k}", f"Projeto técnico em DWG: {nome}", f"Projeto de {curto}", ("dwg",), varios=True),
@@ -174,10 +174,10 @@ def _ler(pasta):
 ler_pedido = _ler
 
 
-def _gravar(pasta, pedido):
-    tmp = pasta / "pedido.json.tmp"
+def _gravar(pasta, pedido, nome="pedido.json"):
+    tmp = pasta / f"{nome}.tmp"
     tmp.write_text(json.dumps(pedido, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, pasta / "pedido.json")
+    os.replace(tmp, pasta / nome)
 
 
 def conferir_teto_do_dia():
@@ -233,10 +233,11 @@ def receber_parte(ident, token, doc_id, n, pos, total, nome, entrada, tamanho):
     if not 0 < total <= MAX_ARQUIVO:
         raise Recusa(413, f"{doc['nome']}: o arquivo passa de {MAX_ARQUIVO // 2**20} MB ou está vazio.")
     chave = f"{doc_id}/{n}"
+    parte = pasta / f".{doc_id}.{n}.parte"
     outros = sum(a["tamanho"] for c, a in pedido["arquivos"].items() if c != chave)
+    outros += sum(f.stat().st_size for f in pasta.glob(".*.parte") if f != parte)   # envios ainda pela metade
     if outros + total > MAX_PEDIDO:
         raise Recusa(413, f"O pedido passa de {MAX_PEDIDO // 2**30} GB no total.")
-    parte = pasta / f".{doc_id}.{n}.parte"
     if pos == 0:
         parte.unlink(missing_ok=True)
     if pos != (parte.stat().st_size if parte.exists() else 0) or pos + tamanho > total:
@@ -261,6 +262,10 @@ def receber_parte(ident, token, doc_id, n, pos, total, nome, entrada, tamanho):
         antigo = pedido["arquivos"].get(chave)
         if antigo:
             (pasta / antigo["arquivo"]).unlink(missing_ok=True)
+        usados = {a["arquivo"] for c, a in pedido["arquivos"].items() if c != chave}
+        base, k = final[:-len(ext) - 1], 2
+        while final in usados:                                 # outro campo com o mesmo nome padronizado
+            final, k = f"{base} ({k}).{ext}", k + 1
         os.replace(parte, pasta / final)
         pedido["arquivos"][chave] = {"documento": doc_id, "arquivo": final, "original": limpo(nome, 120),
                                      "tamanho": total, "restrito": doc["restrito"]}
@@ -421,9 +426,12 @@ def preparar_abertura(pasta):
     p = pedido["requerimento"]
     arq = pasta / "novo.json"
     try:
-        novo = json.loads(arq.read_text(encoding="utf-8"))
-    except Exception:
-        novo = {}
+        novo = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+    except ValueError:                       # recomeçar do zero abriria um 2º processo no SEI
+        raise RuntimeError(f"O novo.json do pedido {pasta.name} está corrompido; confira no SEI se o processo "
+                           "já foi criado antes de tentar de novo.") from None
+    if pedido.get("processo_sei"):
+        novo.setdefault("numero", pedido["processo_sei"])
     hoje = datetime.now().strftime("%d/%m/%Y")
     requerimento = gerar_requerimento(pasta)
     docs = [{"arquivo": requerimento, "caminho": str(pasta / requerimento), "tipo_sei": "Requerimento", "nome_arvore": "",
@@ -438,7 +446,7 @@ def preparar_abertura(pasta):
                      "nivel": "Restrito" if a["restrito"] else "Público", "data": hoje})
     novo.update({"id": pedido["id"], "tipo_processo": TIPO_PROCESSO, "assunto": ASSUNTO, "interessado": p["nome"],
                  "especificacao": f"Análise de Empreendimentos - {p['empreendimento']}"[:100], "classificacao": docs})
-    arq.write_text(json.dumps(novo, ensure_ascii=False, indent=1), encoding="utf-8")
+    _gravar(pasta, novo, "novo.json")
     return arq
 
 
@@ -534,6 +542,8 @@ class Atendente(BaseHTTPRequestHandler):
     def _atender(self, acao):
         tamanho = int(self.headers.get("Content-Length") or 0)
         self._lido = 0
+        if tamanho < 0:
+            return self._responder(400, {"erro": "Pedido mal formado."})
         try:
             self._responder(200, acao(tamanho))
         except Recusa as e:
@@ -553,6 +563,8 @@ class Atendente(BaseHTTPRequestHandler):
             self._responder(500, {"erro": "O serviço teve um problema. Tente de novo em alguns minutos."})
 
     def _json(self, tamanho):
+        if tamanho < 0:
+            raise Recusa(400, "O requerimento não veio no formato esperado.")
         if tamanho > MAX_JSON:
             raise Recusa(413, "Requerimento grande demais.")
         self._lido = tamanho

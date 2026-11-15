@@ -1,0 +1,3298 @@
+Fonte: Práticas Hidrológicas - José J. T. Torrico.pdf
+
+[pág. 2]
+|
+|
+é
+i
+
+ÍNDICE
+
+APRESENTAÇÃO
+PREFÁCIO
+
+CAPÍTULO 1
+
+isozonas
+
+CAPÍTULO
+Altura de Chuva/Área/Tempo de Duração
+
+CAPÍTULO ti
+Distribuição das Chuvas de Projeto
+
+CAPÍTULO IV
+Relações Chuva Descarga Superficial
+
+CAPÍTULO V
+Drenagem Superficial
+
+CAPÍTULO VI
+Hidrógrafo Unitário Instantâneo
+
+CAPÍTULO VIH
+Erosão nos Taludes de Aterros
+
+19
+
+21
+
+a7
+
+87
+
+103
+
+[pág. 3]
+TABORGA TORRICO, Jaime — Práticas hidrológicas. 2. ed. Rio de
+Janeiro, TRANSCON, 1975. 120p.
+
+1. Hidrologia |. TRANSCON 1H. Título
+
+CDD. 551.48
+
+O
+
+APRESENTAÇÃO
+
+Prosseguindo com a iniciativa criada pelo trabalho Transporte
+Ferroviário Pesado a Velocidades Médias, o Grupo TRANSCON entrega
+ao público especializado a obra do engenheiro Jaime Taborga, com o
+intuito de contribuir para o campo da elaboração de projetos de vias
+terrestres de transporte.
+
+A componente de hidrologia, requerida como estudo preliminar à
+construção de vias terrestres, desempenha importante papel, refletido
+diretamente nos futuros custos de conservação e na própria preservação
+da vida útil do empreendimento. Considerando os crescertes custos de
+construção e conservação rodoferroviária, esta obra permite orientar os
+procedimentos do projetista, acelerando sua atuação sem prejuízo da
+qualidade de trabalho.
+
+O Grupo TRANSCON
+engenheiro e professor Jaime Taborga” e inclui este trabalho como o
+segundo da série de publicações técnicas orientada para a distribuição
+gratuita ao meio técnico e às Universidades, com o exclusivo fito de
+colaborar no aprimoramento da Engenharia e do Desenvolvimento.
+
+Grupo TRANSCON
+
+. O engenheiro José Jaime Taborga Torrico, de nacionalidade boliviana, reside
+no Brasil desde meados de 1971. Graduado engenheiro civil na Faculdade Nacional
+de Engenharia, em Oruro, Bolívia, 1952, exerceu o magistério, entre 1968 e 1970,
+na Universidade de Santo Andrés, em La Paz, regendo a cadeira de Hidrolos
+Portos e Navegação.
+
+[pág. 4]
+Participou ativamente de seminário sobre portos e navegação em Copenhage,
+Lima e Peru, bem como de curso intensivo de programação e desenvolvimento
+econômico ministrado, em La Paz, pela ONU,
+
+Presidiu entre 1966 e 1967 o Decênio Hidrológico internacional, em La Paz,
+e participou ativamente do Decênio em Paris, em 1966, sob patrocínio da
+UNESCO,
+
+Dentre as atividades profissionais exercidas, destacam-se:
+
+Chefe de Projeto de irrigação em Vila Montes.
+
+Chefe de Obras das rodovias Santa Cruz—Cochabamba e Caranaví—Alto
+Benf,
+
+Especialista em transportes para O Plano de Desenvolvimento Econômico e
+Social da Bolívia, 1961/1962.
+
+Diretor do Serviço de Hidrografia, Bolívia, responsável por cinco campanhas
+hidrográficas entre 1962/1967, no pa fs e no Paraguai.
+
+Diretor do Departamento de Transportes, ALALC/Bolívia, e espe
+Hidrografia, Portos e Navegação na Bacia do Prata, 1966/1969.
+
+Diretor do Estudo de Viabilidade do Puerto Busch e Desenvolvimento do
+Oriente Bo! no, para o BID, 1969/1971.
+
+Consultor do Grupo TRANSCON desde 1971.
+
+sta em
+
+Seu relacionamento com o Brasil, contudo, antecede bastante a data de
+transferência a este país. Desde 1966, em sucessivas reuniões de interesse das bacias
+Amazônica e do Prata, como elemento de alto nível na Chancelaria de seu país,
+participou ativamente das discussões em prol da interiorização continental e do
+esforço pelo melhor aproveitamento das bacias hidrográficas de interesse
+multinacional. Graças à experiênci adquirida no desempenho de funções no
+exterior, participou também de dois trabalhos prestados por TRANSCON na
+Sub-Região Andina: Estudo de Intercâmbio de Produtos Alimentícios entre os
+Países Andinos, encomendado pela Corporación Andina de Fomento, sediada em
+Caracas, e Estudo da Complementação da Rede Rodoviária Mínima entre Os Países
+Andinos, para a Junta cel Acuerdo de Cartagena, sediada em Lima.
+
+Publicou, anteriormente:
+
+Hidrografia e Navegação Fluvial nas Bacias dos Rios lcl
+Bolívia, 1963.
+
+Hidrografia e Navegação Fluvial nas Bacias dos Rios Benf, Madre de Dios e
+Orton, Bolívia, 1964.
+
+Hidrografia e Navegação Fluvial na Bacia do Rio Paraguai Bolívia, 1966.
+
+Puerto Busch e sua Vinculação com o Sistema Oriental de Ferrovias, Bolívia,
+
+e Mamoré,
+
+1971.
+
+PREFÁCIO
+
+Práticas Hidrológicas, do engenheiro Taborga Torrico, é o fruto de
+um ano de pesquisas buscando a avaliação do escoamento superficial
+para fins de dimensionamento de obras de drenagem, como bueiros,
+pontes, valetas, sarjetas, vertedouros e pequenas barragens.
+
+Conjugando a experiência de hidrólogo com a prática corrente de
+cálculo de probabilidades e sua habilidade nomográfica, o autor
+conseguiu, com propriedade e elegância, elaborar tabelas, gráficos e
+ábacos que condensam o que de mais moderno existe na bibliografia
+mundial.
+
+A introdução do conceito de isozonas e os resultados obtidos são
+de molde a conferir uma confiabi dade até então não encontrada para
+chuvas intensas de curta duração, em locais (o caso mais habitual) onde
+
+não há postos pluviográficos em suas proximidades.
+É
+
+A relação altura de chuva/área/tempo de duração, à distribuição
+das chuvas de projeto e a relação chuva/escoamento superficial foram
+submetidas a um tratamento onde os critérios americanos, canadenses €
+russos são considerados e traduzidos em gráficos e ábacos.
+
+Expõe com clareza as metodologias para finalmente, e em função
+do conhecimento ou não das áreas contribuintes, determinar O
+escoamento superficial, difuso ou em canal, principal parâmetro para O
+dimensionamento das estruturas.
+
+Uma nova metodologia para á determinação dos parâmetros do
+Hidrógrafo Unitário instantâneo, de emprego cada vez mais frequente na
+obtenção do Hidrógrafo Unitário, resolve com presteza O modelo de
+Nash.
+
+Complementarmente, O eng? Taborga, examina a erosão nos
+taludes de aterros, expondo a metodologia, os parâmetros, as tabelas,
+gráficos e ábacos elaborados de maneira genérica, quando so citado para
+resolver o problema casuístico apresentado no texto, como exemplo.
+
+[pág. 5]
+A contribuição do engenheiro Taborga para a solução de
+importantes problemas de engenharia, principalmente rodoferroviária,
+onde a proteção das custosas superestruturas depende, em sua maior
+dose, das boas condições de drenagem, torna-o merecedor de respeito e
+consideração entre os que, cada vez mais, desejam ver aprimorada a
+qualidade das obras de engenharia.
+
+Ary de Pinho
+
+Rio, setembro de 1974.
+
+PREFÁCIO DA SEGUNDA EDIÇÃO
+
+Os múltiplos pedidos continuamente recebidos deste trabalho
+fevaram-nos à segunda edição, ora distribuída. Ac mesmo tempo,
+confirmaram nossa previsão da real valia da iniciativa de contribuir
+para o campo da Engenharia editando gratuitamente trabalhos
+
+técnicos, oportunos e objetivos.
+
+No caso presente, a obra de Jaime Taborga ultrapassou nossas
+fronteiras e encontrou repercussão favorável nos países vizinhos, onde
+
+a leitura no nosso idioma é facilitada por sua semelhança com o
+espanhol.
+
+Esperamos, que “Práticas Hidrológicas” continue sendo uma
+contribuição efetiva às Universidades, empresas e especialistas que,
+neste ramo, participam e colaboram para a aplicação adequada da
+Engenharia na trilha do desenvolvimento.
+
+Grupo TRANSCON
+
+[pág. 6]
+CAPÍTULO |
+
+kozonas
+
+A determinação das relações precipitação/descarga em projetos de
+pequenas barragens e de outras obras de drenagem referentes a estradas
+requer o conhecimento das alturas de precipitação para períodos às vezes
+bastante inferiores a 24 horas.
+
+Infelizmente, é pequena a rede de estações pluviográficas capazes
+de proporcionar estes dados, o que obriga os hidrologistas a
+extrapolações a partir de postos pluviográficos distantes da área do
+projeto, ignorando-se se os dados dos postos aludidos são representativos
+para as bacias do projeto e desconhecendo-se a eventual existência de
+microclima em alguma delas.
+
+Entretanto, a existência de um número relativamente bem maior
+de estações pluviométricas, com registros de precipitações diárias, sugere
+a possibilidade do desenvolvimento de metodologias que correlacionem
+os dados dos postos pluviométricos com os dos postos pluviográficos e
+permitam deduzir, em forma simples, as precipitações para períodos
+inferiofes a 24 horas.
+
+Assim, torna-se possível maior utilização da informação disponível
+(pluviográfica e pluviométrica), poss ando calcular, com razoável
+aproximação, as precipitações de projeto, inclusive para áreas afetadas
+por microclimas.
+
+Ao desenhar, em um papel de probabilidades(!), as precipitações
+de 24 horas e t hora de diferentes estações pluviográficas do Brasil,
+observou-se que, prolongando-se as respectivas retas de altura de
+precipitação/duração, estas tendem a cortar o eixo das abscissas em um
+mesmo ponto, para determinadas áreas geográficas.
+
+1 O papet de probabilidades u ado é o papel de Hershfield e Wilson, que figura
+no Guide to Hidrometeorological Practices da WOM (pág. A.15).
+
+WMO
+
+[pág. 7]
+Esta tendência significa que, em cada área homóloga, a relação
+recipitações de 1 e 24horas, para um mesmo tempo de
+recorrência, é constante e independe das alturas de precipitação.
+
+Esta relação constante tem permitido determinar a correlação entre
+os dados das estações pluviográficas e pluviométricas, para tempos de
+duração inferiores a 24 horas.
+
+1 ISOZONAS NO BRASIL
+
+Construiu-se o mapa de isozonas relacionando as alturas de
+precipitação máxima anual de uma hora com a máxima anual de 24
+horas, para cada posto pluviográfico(? ).
+
+Uma análise sumária do mapa de isozonas do Brasil mostra as
+seguintes características:
+
+— As isozonas B e C tipificam a zona de influência marítima, com
+
+— As isozonas E e F tipificam as zonas continental e do noroeste,
+ici intensid altos.
+
+As isozonas D tipificam as zonas de transição (entre continental
+e marítima). Esta isozona se prolonga, caracterizando a zona de
+influência do Rio Amazonas.
+
+— As isozonas G e H tipificam a zona da caatinga nordestina, com
+
+A isozona A coincide com a
+e intensidade baixos.
+
+De forma curiosa, a zona da Guanabara aparece com características
+típicas de coeficientes de intensidade continentais (isozonas E e F).
+
+2 Trabalhou-se com as mesmas estações utilizadas por O. Pfafstetter, em seu livro
+
+“Chuvas Intensas no Brasi
+
+10
+
+2 RELAÇÃO 24 HORAS/1 DIA
+
+Para correlacionar as precipitações nas estações pluviométricas com
+
+O tempo de recorrência nesta relação não tem influência prática,
+porque a precipitação de um dia equivale a uma duração média de
+15 horas e 50 minutos, para um tempo de recorrência de um ano, e a
+16 horas e 10minutos, para 10.000 anos de tempo de recorrência
+(+ 0,1% de influência nas alturas de precipitação).
+
+3 RELAÇÃO 1 HORA/24 HORAS
+
+A tabela inserida no mapa de isozonas identifica zonas de igual
+relação, 1 hora/24 horas de altura de precipitação, para diferentes
+tempos de recorrência.
+
+Os valores médios de cada uma das isozonas, para o tempo de
+recorrência base de um ano, são:
+
+37% de 24 horas
+39% de 24 horas
+41% de 24 horas
+43% de 24 horas
+45% de 24 horas
+47% de 24 horas
+49% de 24 horas
+51% de 24 horas
+
+Isozona
+
+<á
+
+Do auwu
+asas
+
+OT
+
+4 RELAÇÃO 6 MINUTOS/24 HORAS
+
+A tabela incluída no mapa de isozonas identifica, para cada uma
+delas, a relação 6 minutos/24 horas(?) de alturas de precipitação, para
+tempos de recorrência entre 5 e 50 anos.
+
+3 A relação 6 minutos/24 horas é válida somente para tempos de duração entre 6
+
+—E> minutos e 1 hora.
+
+1”
+
+[pág. 8]
+Os erros que se cometem ao tomar a média dos tempos de
+recorrência de 5 a 50 anos são práticamente, desprezíveis, como se
+demonstra: — 1% para 5 anos; 0% para 15 anos (base); +1% para 50 anos.
+
+Inseriu-se também na tabela citada uma coluna com coeficientes
+para 100 anos de tempo de recorrência e 6 minutos/24 horas de
+duração, embora, na prática sejam pouco usados (para o intervalo de
+duração 6 minutos/1 hora).
+
+5 TEMPOS DE RECORRÊNCIA
+A percentagem básica de cada uma das isozonas, para o tempo de
+
+recorrência de 1 ano, foi afetada pelo coeficiente empírico
+
+Tp MA
+
+para a determinação de outros tempos de recorrência T,.
+
+Deduziu-se esse coeficiente da relação dos coeficientes empíricos
+de O. Pfafstetter:
+
+B
+
+0,156 + ——
+K4 hora o T, Tó
+
+K
+
+T 0014
+70,170 + Bo
+r Tê
+
+24 horas
+
+Tal coeficiente, testado no intervalo de uma hora para 24 horas,
+tem, praticamente, uma coincidência total com os resultados fornecidos
+pelas fórmulas de Pfafstetter.
+
+Para o intervalo de uma hora até 6 minutos, produz-se um desvio
+padrão progressivo, desde zero para uma hora, até atingir, nos 6
+minutos, um desvio padrão de £17,3%, com um coeficiente de
+correlação r = 0,802, para um tempo de recorrência T, = 15 anos.
+
+12
+
+6 METODOLOGIA
+Descreve-se, a seguir, a metodoiogia a ser adotada:
+
+— Compilam:-s:
+
+diferentes, ou que contenham microclimas, deverão ser divididos
+
+em sub-regiões.
+
+— Determina-se, no mapa do
+
+a média ponderada das máximas chuvas diárias de cada posto
+
+ara o tempo de recorrência previsto.
+
+rojeto, com o método de Thiessen,
+
+Esta é a metodologia normalmente empregada para a determinação
+
+da média das máximas chuvas diárias.
+
+Para a conversão das máximas chuvas diárias, em chuvas com
+
+duração entre 6 minutos e 24 horas, adota-se a seguinte metodologia:
+
+— Converte-se a chuva de um dia em chuva de 24 horas,
+
+multi
+item nº 2).
+
+— Determina-se, na Figura 1, a isozona correspondente ao
+
+ara o tem
+minutos e 1 hora.
+
+— Deli
+
+hora e 6 minutos de duração.
+
+icando-se a primeira pelo fator 1,10. (1,10 = 1.095 do
+
+13
+
+[pág. 9]
+Aproximação da Metodologia Proposta
+
+A raiz quadrada da soma dos quadrados dos desvios padrões
+resume-se no quadro apresentado a seguir:
+
+DESVIO PADRÃO —= TT N
+L———————————>——[[[wn
+Durações
+Ss gcáãcçgc mma
+9 18 1 24
+
+minutos minutos hora horas
+
+Relações
+
+24 horas/1 dia + 6,6% t 6,6% + 6,6% + 6,6%
+1 hora/24 horas = = t0,7% *0,7%
+6 minutos/24 horas *17,3% + 9,6% - -
+
+PO ARE + + + +
+Ls? 18,5% [11,7% E 6,6% T 6,6%
+
+Deste quadro, depreende-se que, entre 18 minutos e 24 horas, a
+aproximação é razoável para a determinação de enchentes de projetos.
+
+Entre 6 minutos e 18 minutos, a aproximação também parece
+razoável, levando-se em consideração que as enchentes de projeto
+correspondentes serão utilizadas para obras de arte comuns, de pequenas
+dimensões bem como para o escoamento superficial.
+
+14
+
+3
+
+e mera it
+
+[pág. 10]
+à
++ eunbia o
+E T T
+oro co» [nur cargas jar se» | 18r| brerjaso H
+i
+! 8 suo [eco | pos | 104 | 0:36 | 00 | RD) PAM
+5) vze | vovo | ovo [ovo [avr | rar em| eso
++
+a pe qo» [são | oz+ | 6ar [oco [Far | cer) des
+— — os |rorisor lose jim [atm ie | Dr
+od r to
+, IN A q | po [eve] os |996|60€ | TUE | CLS vit | GUE| OLE
+er ) «T y +
+EO 3 co | ou lou fome /uvejos [us |pss |S'oc | NES |U 6
+amo goi |O VANHO SVUOH 42/ VHOH |
+SONY WI VIONIEHODIN 30 OdWIL
+
+ovóvmias TvnoI ad SvNOZOSI
+
+ev.
+
+Fortes memos
+
+[pág. 11]
+wo we DAN4S DP OiniIy
+
+Tempo ds duração em noras
+
+ALTURA DE CHUVA E TEMPO DE DURAÇÃO
+
+/
+
+Figura 2
+
+[pág. 12]
+——— es
+
+CAPÍTULO |
+Altura de Chuva - Área - Tempo de Duração
+
+Os gráficos das relações altura de chuva/área da bacia/tempo de
+duração (desenhados em papel mono-log) mostram, em geral, para os
+tempos de duração contidos nos limites 6 horas/48 horas, entre as áreas
+25 km2/2.500 km2, uma tendência retilínea para o mesmo tempo de
+duração, bem como paralelismo das linhas de um tempo de duração para
+outro tempo. Donde se deduz a relação empírica a segui
+
+Relação Figura 3
+
+P = PM —-Wilog A/Ag)
+para:
+25km? <A< 2.500 km? (1)
+
+Onde:
+
+precipitação média sobre a bacia
+precipitação no centro de gravidade
+
+tg a (na Figura 3)
+
+área da bacia
+
+área base na qual P = Pq (Linsley, Kohler e
+
+Paulhus adotam para Ap = 25 km?)
+
+li
+
+]
+acs<f
+
+19
+
+ema e tai (DS AD rara
+
+1
+
+[pág. 13]
+Para tempos de duração menores que 6 horas, a tendência é a
+mesma, porém restrita a áreas progressivamente menores, e como a área
+
+é proporcional ao tempo de duração conclui-se que, na prática, pode-se
+
+ar a equação (1) até o limite de uma hora do tempo de duração.
+
+Os valores de W obtidos dos dados fornecidos pelos hidrologistas
+norte-americanos e canadenses tabelam-se, desse modo:
+
+Ao leste do Meridiano 105º, nos U.S.A., 0,15 < W< 0,22 (nove
+zonas) W médio = 0,18
+
+Ao oeste do Meridiano 105º, nos U.S.A., W =0,09 (uma zona)
+
+Ao sudeste do Canadá, W =0,10
+
+As pesquisas em andamento, para o zoneamento das relações altura
+de chuva/área/tempo de duração no Brasil, apresentam por enquanto um
+valor médio de W = 0,10, donde resulta:
+
+P = Po(1 — 0,10 log A/Aç)
+e, adotando para Ag = 25 km?, obtém-se:
+
+P Po (1 — 0,10 log A/25) (2)
+
+para:
+25km? <A < 2500kmlelhora<t< 48horas
+
+ou:
+
+R Pg im 0.87 AO.043
+
+A equação (2) foi utilizada para a construção dos gráficos coaxiais
+do Capítulo IV.
+
+20
+
+CAPÍTULO Il
+Distribuição das Chuvas de Projeto
+
+Admitindo-se a hipótese de que a distribuição de chuvas num dado
+tempo de duração obedece a uma distribuição aleatória do tipo da
+binomial de Poisson:
+
+p= AM SA
+
+t
+
+onde:
+P = altura de chuva para o tempo t
+É unidades do tempo de duração
+PN t = momento de primeira ordem,
+
+foram comparados os valores relativos fornecidos pelas isozonas (nas
+médias dos tempos de decorrência de 5O a 100 anos) com os
+hietogramas de pico único das chuvas intensas, ocorridas no Brasil, nas
+respectivas isozonas, encontrando-se uma excelente coincidência.
+
+Para a média do Brasil, nos tempos de duração de 6, 12, 18e 24
+horas, e para T, entre 50 e 100 anos, resulta:
+
+tp S 2 horas Para: D= 6horas
+= 3 horas D = 12 horas
+< tp < Bhoras D = 18 horas
+< tp < 6 horas D= 24 horas
+
+Na Figura 4, mostram-se as distribuições acumuladas segundo as
+relações altura de chuva/duração (a); distribuição aleatória (b); e a
+
+21
+
+[pág. 14]
+pelos hidrólogos do “Soil Conservation
+
+Service” U.S.A. (1964).
+
+100%,
+
+50%
+
+Figura 4 2%
+
+horos
+
+Para (a) e (b): Isozona C; T, = 50 — 100 anos
+
+Apesar das referências anteriores, a distribuição altura de
+chuva/duração (b) fornece na prática (do hidrograma unitário para
+unidades de tempo
+
+Dar«
+
+5 ),
+
+alo
+
+valores finais bem aproximados da distribuição aleatória, com a
+vantagem de maior simplicidade de cálculo.
+
+Este último critério é o utilizado pelos hidrólogos da URSS
+(Chevotarev, 1962) e os da África do Sul (Pullen, Wiederhol e Midgley,
+1966).
+
+22
+
+CAPÍTULO IV
+Relações Chuva/Descarga Superficial
+
+Para a determinação das relações chuva/descarga superficial para
+áreas com menos de 2.500 km?, na falta de dados de descarga, foram
+utilizados estes três métodos sintéticos:
+
+— Método Racional
+— Método do Index-Área
+— Hidrógrafo Unitário Triangular.
+
+1 MÉTODO RACIONAL
+
+Os limites de aplicação do chamado método Racional, segundo os
+hidrólogos, são muito variáveis:
+
+Até 40 ha (100 acres), no máximo 81 ha (200 acres) para tempos
+de recorrência de 5 até 10 anos, segundo Ven Te Chow.
+
+Até 40 ha (100 acres), com precaução para não exceder 486 ha
+
+(1.200 acres), sem limite para os tempos de recorrência, segundo
+Linstey, Kohler e Paulhus.
+
+Até 40,5 km? (10.000 acres), para tempos de recorrência de 50
+até 100 anos, segundo o ábaco da “'Califor
+
+Division Highways”
+(os valores da intensidade de chuva, neste ábaco, são válidos
+apenas para o Estado da Ca
+
+órnia).
+
+23
+
+[pág. 15]
+Acredita-se que, para o cálculo de descarga de pico em áreas rurais, Pesquisas Hidráulicas da Universidade do Paraná fornece a tabela
+poderá ser usado este método, no qual: apresentada a seguir:
+
+PxA
+To
+
+-040 Coeficiente de Escoamento Valores em %
+
+p= 27,8C para: À < 50 hectares (1)
+
+AR: 175 . + Superfícies impermeáveis 90 — 95
+. Terreno Estéril Montanhoso 80 — 90
+Terreno Estéril Ondulado 60 — 80
+50 — 70
+
+Pe 9 , Prados, Campinas, Terreno Ondulado 40 — 65
+p = descarga de pico (litro/s) o Matas Decíduas, Folhagem Caduca 35 — 60
+altura de chuva para o tempo de concentração (cm) patos Confferas, Folhagem Permanente 25 — pa
+
+: . 'omares 15 — 4
+
+área da bacia (hectares) : * Terrenos Cultivados — Zonas Altas 15 40
+Te tempo de concentração (horas) = tempo de duração Terrenos Cultivados — Vales 10 — 30
+
+c = coeficiente de escoamento
+
+onde: +
+
+H
+Ja
+
+mero f,
+
+pe estes
+not
+
+Na ausência de dados, experimentais ou de correlação, para a 2 MÉDOTO DO INDEX-ÁREA
+
+determinação do tempo de concentração nos canais naturais, sugere-se a
+utilização da fórmula de Kirpich, adotada pela “California D
+Highways” e “Bureau of Reclamation”, para tempos de concentração
+
+inferiores a 10 horas: LA fm
+
+Este método, recomendado pela “World Meteorological
+Organization” para áreas de até 10 km?, considera que o produto do
+coeficiente de escoamento pela altura de chuva é variável em função: da
+precipitação antecedente, impermeabilidade do solo, cobertura vegetal e
+
+; E o período do ano, agrupando todos esses fatores em um só coeficiente
+
+po 0,385 + 11 ,
+Te = 0,39 (.) (2) simples.
+
+s
+
++
+a
+
+O corpo de especialistas do “Soil Conservation Service”
+desenvolveu uma metodologia, também preconizada pela W.M,O,., na
+Te = — tempo de concentração (horas) . qual são levados em conta estes fatores:
+
+L = — comprimento do desenvolvimento da corrente
+
+principal (km) ' — Umidade antecedente em função da altura de chuva nos cinco
+s = declividade (%) . dias anteriores ao da precipitação, considerada em seis
+classificações, três para o estágio de crescimento e outras três,
+
+A solução dessa expressão pode ser feita mediante a Figura 6. no estágio de pousio.
+Para o cálculo da altura de precipitação propõe-se o emprego do — Permeabilidade dos solos em quatro categorias (A, B, C e D).
+método das Isozonas, preconizado no Capítulo 1.
+— Os efeitos do uso atual da terra ou previsão do uso futuro em
+Para os coeficientes de escoamento, o Centro de Estudos e . relação à cobertura vegetal.
+
+24 25
+
+[pág. 16]
+— As práticas de manejo de solos em termos de avançado, médio e
+primitivo.
+
+Esses fatores, combinados em tabelas baseadas na experiência,
+fornecem os números das curvas (CN) que permitem, conhecido o CN,
+
+converter a precipitação real P em preci itação efetiva [9.8
+a um
+
+Na Figura 7, acoplou-se no papel de probabilidades, referido no
+Capítulo |, as curvas dos complexos hidrológicos solo-vegetação do “Soil
+Conservation Service”, com o objetivo de relacionar diretamente as
+
+variáveis: tempo de duração, altura da precipitação real e altura da
+precipitação efetiva.
+
+Conhecida a precipitação efetiva Q (em)
+
+no tempo de
+concentração, a descarga de pico O, (m?/s) resulta:
+
+H
+
+3
+QpM"!S = 2,78 Q (em) A (km?) (3)
+
+Tc (horas)
+para: 0,5 km? LA < 10km?
+
+Nesta fórmula:
+
+Te = tempo de concentração = tempo de duração da chuva efetiva.
+
+Na Figura 7, uma vez conhecido o CN e traçadas as relações
+tempo de duração/chuva real, pode-se determinar com faci dade a
+parcela do tempo sem escoamento para incrementar, neste valor, o
+tempo de concentração de forma a obter a igualdade entre o tempo de
+duração efetiva e o tempo de concentração.
+
+3 — HIDRÓGRAFO UNITÁRIO TRIANGULAR
+
+O método do Hidrógrafo Unitário Triangular, desenvolvido pelo
+“U.S. Soil Conservation Service” (1957), pode ser aplicado para a
+
+obtenção das relações chuva/defluvio, em bacias com áreas até
+2.500 km?.
+
+Para áreas maiores que 2.500 km?, as bacias podem ser decompostas
+em sub-bacias, com áreas até 2,500 km?.
+
+26
+
+Os fluviogramas das enchentes, calculados com este métoro e
+testados com os dados reais, mostram para o Brasil uma aproximação
+geralmente bem sucedida.
+
+Os parâmetros do Hidrógrafo Unitário Triangular (HUT), para uma
+chuva efetiva (Pe) igual a um centímetro de altura no tempo unitário
+(At) são os seguintes:
+2,08 A
+
+t
+
+(4)
+
+E (to) =
+p
+
+to +
+
+onde: , Figura 5
+descarga (m2/8) “cer
+área da bacia (km?)
+tempo de pico (horas)
+tp - Lot
+2
+te = — tempo de concentração (horas)
+
+[RI
+“a
+Red
+ad
+
+< tempo unitário (horas)
+
+1.67 tp tempo de descida (horas)
+2,87 tp tempo base (horas)
+
+]
+ã
+
+mo
++49
+
+27
+
+vier
+
+a atire qe
+
+teres
+
+[pág. 17]
+Conhecidas: uttp), tpetr, calculam-se as ordenadas | (tj) para
+qualquer tempo t;, por simples proporção entre triângulos. Para
+tomam-se múltiplos exatos ou aproximados do tempo unitário
+ti = nÃ£t
+
+Descricão dos Gráficos Coaxiais
+
+As Figuras 8 e 9 (gráficos coaxiais) fornecem soluções para a
+determinação da chuva efetiva. A aplicação desses gráticos é geral para
+qualquer hidrograma unitário.
+
+Essas duas figuras oferecem soluções para tempo de recorrência T
+= 50 até 10.000 anos.
+
+A Figura 8 é apenas uma parcela da Figura 9, em escala maior.
+
+O quadrante Sudeste desses gráficos é a correlação do tempo de
+duração da chuva (horas) com a altura relativa da chuva, para cada
+isozona do Capítulo |, Nesse quadrante, aparece de forma implícita que
+a curva de altura de chuva/duração é a síntese da curva de distribuição
+de chuvas, coincidente com o critério adotado no Capítulo ll.
+
+O quadrante Nordeste, resolve a equação P=P9 (1 0.10 log A/25)
+(ver Capítulo Il), para os valores relativos (percentuais) da precipitação
+real,
+
+O quadrante Noroeste converte a precipitação relativa em
+precipitação absoluta para valores conhecidos da precipitação de 24
+horas, de tempo de duração.
+
+Finalmente, no quadrante Sudoeste, converte-se a altura de
+precipitação real em precipitação efetiva, conhecida a curva CN dos
+complexos hidrológicos solo/vegetação.
+
+Metodologia
+
+Para a aplicação particular dos gráficos coaxiais, na determinação
+das descargas com o HUT, proceda-se segundo o método descrito a
+seguir:
+
+— determinam-se as ordenadas | (t) para cada tempo de duração t
+no HUT;
+
+28
+
+— para cada t;, traça-se uma linha horizontal até interceptar a
+linha da isozona (determinada no mapa de isozona do Brasil,
+Capítulo |);
+
+— da intercepção antes referida, traça-se uma vertical até
+interceptar a linha da área da bacia (km?);
+
+— da última intercepção mencionada, traça-se uma horizontal até
+interceptar a linha de precipitação do projeto (para o tempo de
+duração de 24 horas):
+
+— do último ponto citado, baixa-se uma vertical até atingir a curva
+CN dos complexos solo/vegetação. Lê-se, em seguida, a
+quantidade da chuva efetiva (cm);
+
+— calculam-se as chuvas efetivas (q;) parciais para os tempos t; por
+simples diferença: Pe; — Peq ;
+
+— conhecidas as chuvas efetivas parciais q; procede-se à
+construção de tabela típica da obtenção dos valores de Qj;, pelo
+método do Hidrógrafo Unitário:
+
+= ta tota gtat tam (5)
+
+Exemplo do Método de Index-Área
+
+Dados:
+
+Localidade: Recife (Pernambuco)
+
+Área da Bacia: A = 6,0 km?
+
+Declividade: S — 4%
+
+Comprimento do talvegue: L = 5,5 km
+
+Número da curva do complexo solo/vegetação: CN = 50
+
+Precipitação em 24 horas e 100 anos de tempo de recorrência:
+
+P=20em
+
+Solução:
+
+Na Figura 1 para Recife (PE) Isozona “B”
+
+29
+
+[pág. 18]
+1 hora
+
+24 horas
+6 minutos
+
+24 horas
+Pi hora 20 x 0,366 = 7,3 cm
+P6 minutos = 20 x 0,075 = 1,5 em
+
+Para a isozona “B” e T, = 100 anos:
+
+II
+
+Na Figura 11 para CN = 50, resulta: tempo de chuva sem escoamento:
+
+0,48 horas
+
+Na Figura 10 para L = 5,5kmes = 4%, resulta tempo de concentração:
+
+0,85 horas
+
+Tempo total de duração de chuva: 0,48 + 0,85 = 1,33 hora
+
+Na Figura 11 para uma duração de 1,33 hora e CN =50 resulta
+
+-0=0,4cm
+Da fórmula (3):
+
+o - 2,78x 0,4x 60
+p =
+0,85
+
+= 7,85m?/s
+
+Exemplo do Método de Hidrógrafo Unitário Triangular (HUT)
+
+Dados:
+
+tocalidade: São Francisco de Sales (Minas Gerais)
+
+Área da Bacia: A = 170 km?
+
+Declividade:S = 0,8%
+
+Comprimento do talvegue: L = 38,0 km
+
+Número da curva do complexo solo/vegetação: CN = 70
+
+recipitação em 24 horas e 100 anos de tempo de recorrência: P
+
+8cm
+
+= 36,6% e
+
+= 7,5%
+
+Solução:
+
+a Cálculo de HUT:
+
+Tempo de concentração: no ábaco da Figura 10 para L =38,0 km e
+
+S=0,8%, resulta:
+
+to = 79 horas
+At = Je = 1.4 horas
+
+Tempo de pico
+
+tp = — + 06 to =4,9 horas
+
+Tempo base
+tp = 2,67 tp = 13,1 horas /
+
+Descarga de ponta no HUT:
+Htto)= 2.08,A = 72,2 m?/s/em
+t
+p
+b Cálculo do Excesso de Precipitação:
+
+Na Figura 1 para São Francisco de Sales (MG),
+
+Isozona “D”.
+
+No gráfico coaxial, Figura 12: para isozona “D”, A =170 km?,
+P;4=18ecm e CN =70 resultam para cada t; (múltiplos de At) os
+
+valores da tabela a seguir.
+
+resulta:
+
+e Excesso de Precipitação
+
+thoras) Fa.
+
+HUT
+
+15 1,8 1,8 2241
+3,0 3.0 1,2 44,2
+45 38 0,8 66,3
+80 44 0,6 62,5
+75 0,5 49,3
+9,0 54 0,5 36,1
+10,5 0,4 22,9
+12,0 6,2 04 9,7
+
+ER a se
+
++
+
+[pág. 19]
+c Cálculo dos Valores Q; do Hidrograma:
+
+a)
+[<!
+
+= qM ta lota qug+t.. ta Hj na tabela a seguir:
+
+t; Hj q=18 q=12 aqy= 08 q4=06 95-05 q,=05 q=04 aqg=04 a;
+
+o (o) o o
+15 224 39,8 o 39,8
+30 442 796 265 0 106,1
+45 66,3 119,3 53,0 13 o 190,0
+80 67,5 1125 79,6 354 133 o 240,8
+75. 49,3 88,7 75,0 53,0 265 na (o) 254,3
+90 36,1 65,0 59,2 50,0 39,8 22,1 “a o 2472
+10,5 229 “2 433 39,4 375 33,2 221 88 0 225,5
+
+12,0 9,7 17,5 27,5 28,9 29,6 31,3 33,2 17,7 88 194,5
+
+=
+2
+
+oo
+cos
+00»
+008
+
+-|" 008”
+oo:
+
+-[ 000
+
+008
+'
+3
+s
+.
+a
+.
+4
+s
+.
+o
+os
+oe
+o
+oe
+
+5
+1
+
+e) aOVaIAIIDIO <
+1900 «o
+
+(SDsoy) 24
+
+t
+
+OFÍVULNISKOS 30 O4RIL + d4
+2
+soro zT
+
+tavson)
+
+,
+|
+
+oo
+oro
+oco
+
+sto +
+
+OvóvH LNIONOD 34 OdNIL
+
+(um) TuelQNIta DANTESOD VO OLMINIAIDANHHIO 04 OLHBRIVSROS «
+
+9 esmbta
+
+[pág. 20]
+De a “po —.
+
+tu) O
+'
+
+(sD10U) op5ding
+
+ô 5 io 5 E“ - 28 E)
+o Precipitação (cm)
+
+RELAÇÕES DO TEMPO DE DURAÇÃO
+
+ALTURA DE CHUVA-CHUVA EFETIVA
+
+Figura 7
+
+[pág. 21]
+PRECIPITAÇÃO REAL EM 24 HORAS (em) ÁREA (amé À
+so )
+
+2 26 4 22 20 10 16 14 1200 4 6 ATÉ 25 50 100 200 s0d o
+
+, :
+
+aa A 888 . ON
+
+1000 Lu
+
+se E 368 . x
+
+36 e
+
+h)
+
+ss 4 - . É
+so msm
+
+“2 - 3
+
++“. Cuca
+
+as . E
+so nos
+
+O
+
+. “a
+
+. ar
+
+: a
+
+o SE sam GB manto DR sim ea: ESTES im Da A
+BEE EEE
+
+DES
+
+= SEA
+
+VAILI43
+
+A ZA AA [
+E EEE DA DESDE
+EPE SPA
+
+OyóvlIdidaud
+
+as
+
+(svBOn) ovóvena 30 OdWIL
+
+CÁLCULO DA CHUVA EFETIVA o É Tl o N
+
+Figura 8
+
+[pág. 22]
+PRECIPITAÇÃO REAL EM 24 HORAS (cm)
+
+ÁREA (km?)
+
+CÁLCULO DA CHUVA EFETIVA
+
+(ua)
+VAILI43 OWSyLididave
+
+(e)
+e
+5
+
+2
+
+q
+
+[pág. 23]
+Te (horas) E
+so
+ER a
+pi NE
+
+LlKm)
+
+2 0.388
+re per
+oo e» ox tp Es
+
+t ve» euro DE concentração (Monas)
+am L + COMPRIMENTO DO DESENVOLVIMENTO OA CORRENTE PRINCIPAL (hm)
+
+5 « OECLIVIDADE Co
+
+«300 |
+
+f TEMPO DE CONCENTRAÇÃO — EXEMPLO
+
+Figura 10
+
+[pág. 24]
+quo) D (SDJ0U) ODdDING
+
+ui,
+
+DE
+EFES
+
+E
+
+RELAÇÕES
+BATURA DA é
+
+CHUVA
+
+[pág. 25]
+PRECIPITAÇÃO REAL EM 24 HORAS (om) ÁREA (Ref)
+20 25 05 E4 27 EO 10 16 à4 12 10 6 & ATÉ 25 50 190 ROO sOd]
+
+388
+190
+iso
+200
+ao
+
+coco
+
+ISOZONAS
+aBcoEror
+
+2 valL343
+
+|
+
+|
+
+|
+(uso)
+
+i
+oydvlldiIIHA
+
+tSvBOH] oyóvuna 20 OdWIL
+
+Figura 12
+
+1 ESPERA NT, So DR quer
+PEN GR
+
+[pág. 26]
+comam gre maremena —
+
+Luiz Edmundo
+
+CAPÍTULO V
+Drenagem Superficial
+
+No cálculo do escoamento superficial para O dimensionamento de
+valetas e sarjetas, a principal dificuldade aparece no efeito de
+autocorrelação das fórmulas convencionais, que obrigam a cálculos
+demorados por aproximações sucessivas.
+
+As alternativas para estes cálculos são:
+
+— A utilização de fórmulas simplifi atórias, embora com precisão
+duvidosa, ou
+
+— a utilização excessiva de computadores eletrônicos.
+
+Na presente metodologia, usaram-se as fórmulas convencionais,
+procurando-se apenas reduzir ao máximo os cálculos, com o emprego de
+ábacos e gráficos coaxiais de autocorrelação.
+
+1 TEMPO DE CONCENTRAÇÃO
+
+Considera-se que o tempo total de concentração Tç é composto de
+duas parcelas:
+
+t = tempo de escoamento difuso (minutos)
+tempo de escoamento no canal, deduzido da
+fórmula de Manning (minutos).
+
+"
+Po
+
+47
+
+[pág. 27]
+Tempo de Escoamento Difuso
+
+Para faixas pequenas de terreno, sem canais definidos utiliza-se a
+fórmula de Izzard válida para I.Lg <390:
+
+526 bLo!/3 0,000276.1+C,
+to = : b =
+(C.)2/3 s1/3
+
+tempo de concentração em minutos
+
+comprimento do trecho de escoamento difuso,
+em metros
+
+| = — intensidade média em cm/hora
+
+declividade em porcentagem
+
+Cr coeficiente de retardamento (Figura 16)
+
+c = coeficiente de escoamento (ver 12 tabela, Capítulo |V)
+
+u
+2
+
+Com a simplificação proposta por Linsley:
+0,000276.1 =0
+
+Resulta:
+
+526 Cr Lo!/3
+to = (1)
+st/3 (c.1)2/3
+
+A resolução dessa expressão pode ser feita com auxílio da
+Figura 16.
+
+Tempo de Escoamento no Canal
+
+Quando a declividade do fundo do canal é constante (ou
+
+aproximadamente constante), calcula-se o tempo de escoamento no
+mesmo utilizando a fórmula:
+
+tm = — (2)
+
+onde:
+
+]
+PE
+
+im tempo de escoamento (minutos)
+m = — comprimento do canal (m)
+
+velocidade média do canal (m/s)
+
+)
+Ii
+
+H
+I>
+
+2 v.do (3)
+
+|
+[o]
+
+A descarga na seção inicial do trecho
+> descarga na seção final do trecho
+
+|
+o
+
+Para seções triangular e trapezoidal das Figuras 18 e 19 (ábacos)
+resulta:
+
+Vo = 08Vmx (4)
+
+Para outras seções, além da fórmula (3), pode-se calcular a
+velocidade média pela relação
+
+o
+
+a
+>
+
+(5)
+
+onde:
+
+Fe (6)
+
+Q = seção molhada para Q
+As Figuras 18 e 19 resolvem a fórmula de Manning para as seções
+
+previstas nos próprios ábacos. O ábaco matriz, Figura 20, permite a
+construção de outros ábacos para diferentes seções.
+
+49
+
+o
+
+Din te.to
+
+ua
+
+27
+
+ERA
+
+Esta vç
+
+dad aire do
+
+[pág. 28]
+Área
+
+METODOLOGIAS
+Na drenagem superficial, apresentam-se dois problemas típicos:
+
+- Conhecidas a seção típica, determinar o comprimento crítico
+(sarjetas).
+
+— Conhecida a área de drenagem, determinar a profundidade do
+canal (valetas).
+
+Conhecida
+
+Com C€, Cr, Lo e S da fórmula de Izzard (Tempo de Escoamento
+Difuso) determina-se, na Figura 17, o valor de «x
+
+Determina-se com a metodologia do Capítulo | (Isozonas), a altura
+de precipitação para os tempos t 2 6 min.
+
+Dividem-se as alturas de precipitação pelos tempos respectivos para
+obter as intensidades de precipitação (cm/hora) respectivas.
+
+Desenha-se, no quadrante Nordeste da Figura 21, a curva das
+intensidades. No trecho t 2 6 minutos, desenhe-se uma ha
+horizontal na altura do valor numérico da intensidade de chuva
+para seis minutos de duração.
+
+Assume-se como primeira aproximação tm = 0 e com w calculado
+em (a) e o desenho (c) da curva das intensidades. adotando-se um
+valor qualquer para tg, girase na Figura 21, no sentido
+anti-horário, até obter um valor constante para a intensidade de
+chuva (observe-se no exemplo que a convergência é bem veloz).
+
+Com a fórmula racional Qmáx = 27,8. C.I.A. (Método Racional),
+determina-se a descarga Qmáx.
+
+Com os dados do coeficiente de rugosidade n, a declividade S e
+Qmáx (de 2), calcula-se HQ nas Figuras 18 e 19; com Ho = Hy,
+calcula-se Vmáx no mesmo ábaco. O valor de Vmáx em geral não
+deverá ultrapassar de 0,80 m/s, quando não há revestimento ou de
+3,30 m/s para revestimento de concreto (13 tabela do
+Capítulo VII).
+
+|
+
+Em
+g — Com Vmáx calcula-se tm = tpara as seções previstas nas
+48 Vmáx
+Figuras 18 ou 19, para outras seções, rever O item Tempo de
+Escoamento no Canal).
+
+h — Com tm de (g) e «o de (a) repetem-se os passos (d), te) e (f); em
+geral, obter-se-á uma boa aproximação com a primeira repetição.
+
+Área Desconhecida (Comprimento Crítico)
+
+Na determinação do comprimento crítico (sarjetas), utiliza-se esta
+metodologia:
+
+18.000
+
+a — Determina-se a constante M = PES sendo:
+
+)
+o)
+
+largura média (m) do trecho a drenar
+c = coeficiente médio de escoamento
+(ver 12 tabela, Capítulo IV).
+
+b — Dado Vmáx e conhecidos o coeficiente n de Manning e a
+declividade do fundo do canal, com auxílio das Figuras 180u 19,
+determina-se o valor de Qmáx-
+
+c — Preparase o gráfico coaxial, Figura 22, da mesma maneira
+assinalada em (b) e (c), do item Área Conhecida.
+
+d — Determinase V = 0,8 Vmáx lpara as seções previstas nas
+180u 19, para outras seções, rever O item Tempo de Escoamento
+
+no Canal).
+
+e — Para Qmáx de tb) e M de (a), traça-se uma vertical no gráfico
+coaxial, Figura 22, até atingir o eixo horizontal de L. A vertical é
+o lugar geométrico das soluções do passo a seguir.
+
+£ — Com os dados de V, to =4 minutos (como primeira aproximação)
+gira-se no gráfico coaxial no sentido horário, partindo de um valor
+qualquer de L, atingido pela vertical de (e) até obter um valor
+constante para o comprimento crítico L e a intensidade |.
+
+51
+
+[pág. 29]
+g — Calcula-se o valor de tg no ábaco, Figura 16, de Izzard. Para Lo
+(trecho de escoamento difuso), ver a seção 3 e a Figura 44, do
+Capítulo VII.
+
+h — Com tg de (g) repetem-se os procedimentos (f) e (g); em geral,
+obter-se-á uma boa aproximação com a primeira repetição.
+
+Observação: Para Qmax < 100 litros/s, calcula-se M = mas
+
+a.c
+
+Qmáx dez vezes maior na escala respectiva da Figura 22.
+
+Área Desconhecida e Declividade Muito Variável
+
+Quando a declividade do canal é muito variável, parcela-se em
+subtrechos de área conhecida e declividade constante (de 100 m a 200 m
+de largura) e calcula-se em forma acumulativa para cada área:
+
+— do]
+
+La La Ln-1 Figura 13
+
+— a primeira parcela é calculada com a mesma metodologia do
+item Área Conhecida, mudando apenas a nomenclatura:
+Vmáx = Vi Omóx = Va;
+
+— na segunda e subseguentes parcelas, também calcula-se de forma
+análoga, acumulando as parcelas de área e tempo; para o
+
+procedimento (d) (do item antes citado), pode-se adotar para a
+primeira aproximação: At, = Atn.7 (no lugar de tm = 0).
+
+52
+
+Para uma parcela qualquer, a metodologia é a seguinte:
+
+a — adota-se como primeira aproximação At, E Atn-1:
+
+b — com At, calcula-se ty = tn 1 + At;
+
+c — com tn (estimado) calcula-se In (estimado) no coaxial, Figura 25;
+
+czA
+
+3
+
+n
+
+d — com lp (estimado) calcula-se OQ, =
+
+— Qu + a,
+
+e — com Q, 4 e Qn calcula-se O = E
+
+v= HH ev;
+AL
+
+— com V, determina-se: Atn (calculado) = =
+9 , n 60 V
+
+h — para At, (calculado) * Atn (estimado), repetem-se novamente os
+procedimentos (a) até (g);
+
+i — continua-se para a Atn,7 de forma análoga,
+Exemplo de Área Conhecida (Valeta)
+
+Dados:
+
+Comprimento do escoamento difuso: Lg = 30m
+Comprimento da valeta: Lm = 100 m
+
+Relações intensidade/duração segundo o desenho da Figura 25
+Declividade de Lo , So = 10%
+
+Declividade de Lm. Sm = 1%
+
+Para gramado aparade:
+
+Coeficiente de retardamento: C/=0,046
+Coeficiente de escoamento: € =0,50
+
+53
+
+[pág. 30]
+Valeta trapezoidal construída em terra, coeficiente de Manning:
+m = 0,020
+(Vmáx = 0,90 m/s).
+
+Solução:
+No ábaco (Figura 23), para Sy = 10%; € = 0,50; C = 0,046 e
+Lo = 30m resulta O = o
+
+13 Tentativa:
+
+Da rotação no gráfico (Figura 25), para (0 =410, tm = O, e um valor
+qualquer para to tto = 20), resulta: | = 134 em/hora e
+to = 9,8 minutos.
+
+Qmáx = 27,8 CIA =278 x 0,5 x 13,4 x 100 x 0,30 = 55,9 litros/s
+
+No ábaco (Figura 24), para n = 0,020; Sm = 1% e Qmx = 55,9
+resulta:
+
+H = Ha = 125 cm, e Vmáx = 0,96 m/s
+
+L
+m = 100 = 2,2 minutos
+
+“48 Vmáx 48x 0,96
+
+22 Tentativa:
+
+Da rotação no gráfico (Figura 21), para «O = 410, tm = 2.2 minutos e
+to = 9,8 minutos resulta:
+
+tm
+
+1 = 12emhoraeto = 10,2 minutos
+Qmáx = 278 x 0,5 x 12 x 1,00 x 0,30 = 50,0 litros/s
+
+No ábaco (Figura 24), para n = 0,020, Sm =1%e Qmáx = 50,0,
+resulta:
+
+Hy = Ho = 12eme Vmax = 0,90 m/s
+
+Controle:
+
+L 100
+- Do. = 2,3 minutos (0.K.)
+AB Vmáx 28 x 0,090
+
+tm
+
+[Lo = 12x30 = 360 (360 << 390) (0.K.)
+
+54
+
+Exemplo de Cálculo do Comprimento Crítico (Sarjeta)
+
+Dados:
+
+Largura média da bacia contribuinte: a = 18m
+
+Largura no lugar do escoamento dituso:2=8m
+
+Declividade da sarjeta: É = 2%
+
+Declividade no lugar do escoamento difuso: «= 4%
+
+Coeficiente de retardamento: C, = 0,030 (pavimento e acostamento)
+Coeficiente de escoamento: € = 0,65
+
+Sarjeta triangular com revestimento de concreto, coeficiente de Manning
+n = 0,012 (Vmax = 3,00 m/s)
+
+Relações de intensidade/duração, segundo a Figura 25
+
+Solução:
+
+M = 18.000 - 18.000 = 1.540
+
+“ axe 18x0,65
+
+12 Tentativa:
+
+No ábaco, Figura 26, paran = 0,012,S = 2%,e Vmáx = 30 m/s,
+resulta: Hg = Ho = 3 cm, e Omáx = 350 litros/s.
+
+Da rotação no gráfico (Figura 27), para Qmax E 350,
+V =08 Vmáx = 240 m/s, e to = 4 minutos (tentativo), e um valor
+qualquer para O comprimento crítico (L = 1.000); resulta:
+
+L = 650m. e | = 16,5cm/hora
+
+crítico —
+Controle:
+No ábaco, Figura 28, para largura de escoamento difuso À? = 8m e
+
+Bla = 0,5 resulta Lo = 90m.
+
+No ábaco, Figura 29, para & = 4%, C = 0,65,€C, = 0,030, [9 =9e
+| = 16,5 cm/hora; resulta to = 4,3 (0.K,)
+
+Não é preciso fazer a segunda tentativa.
+
+55
+
+[pág. 31]
+3
+
+x
+
+CONSTRUÇÃO DOS GRÁFICOS COAXIAIS 526 C, Lo!/3
+
+Ao conferir a validade das relações geométricas, mostra-se a técnica
+
+De: =
+to s1/3 (c12/3
+
+de construção dos gráficos coaxiais, Figuras 21,22,25 e 27.
+
+12064 €,3/2 L51/2
+
+Relações Geométricas no Gráfico Coaxial da Figura 21 7 resulta: to?! 3 = —>———
+
+h
+
+!
+
+s1/2 ci.
+
+12064 C,3/2 1912
+fazendo (o) = á º ea= 13/2
+st /2.c
+
+resulta: I = a.
+Na Figura obtem-se à relação wW = ——
+
+Relações Geométricas no Gráfico Coaxial da Figura 22
+
+2400 V Ao
+
+Po)
+
+20
+
+to + tm
+v Crotall
+
+1000
+
+tempo de escoamento difuso segundo Izzard (min)
+tempo de escoamento no canal segundo Manning tmin)
+intensidade de chuva (em/hora)
+
+Figura 15
+
+57
+
+[pág. 32]
+total = to * tm SUPERFICIE ASFÁLTICA LISA Er 40,007
+
+s MENTO DE CONCRETO "0,012
+) = (total) Es PavIMEN
+
+zo -
+
+Onde: so
+
+PAVIMENTO OE CASCALHO -BEYUME +0,017
+GAAMADO APARADO 10,006
+
+LEVAS DE GRAMA DENSA 0,060
+
+so
+
+to = tempo de escoamento difuso segundo Izzard (min) ” so E
+
+tm tempo de escoamento no canal segundo Manning (min)
+
+1 = — intensidade de chuva (cm/hora) ,
+
+Relações: to or sora
+
+.
+e
+5
+
++
+
+tem nora)
+
+2400 V LL
+
+LV = L
+40 im 60 tm
+
+os
+
+8
+“
+
+10 - oa
+
+Onde: ; º
+
+' - as
+
+;
+&
+
+mt
+
+m— 7 oz +
+
+= — velocidade média no canal (m/s) o 24
+
+L = — comprimento do canal (m) s . pi
+
+|
+>
+
+Por outra parte:
+
+20 ! 20 nador
+
+(4) so
+
+e também: o
+M x M
+
+px = Q 2 nao
+
+1000 Qmáx 1000 máx (2)
+
+Igualando (1) e (2) e substituindo M, por seu valor resulta: o
+
+CI.L.a
+Q = ed CIA
+máx 360 360
+
+e SEDA D O trama Dama 0 307) -
+
+Onde:
+
+c = coeficiente de escoamento [ES] o
+largura média do trecho (m)
+
+al A = área de drenagem (m?) 13) FÓRMULA DE IZZARD
+Qmáx = — descarga máxima (litros/s)
+
+h
+o
+
+tt
+
+Figura 16
+58
+
+[pág. 33]
+SUPERFICIE ASFÁLTICA LISA cr:0,007
+PAVIMENTO DE CONCRETO +o,012
+PAVIMENTO DE CASCALHO -BETUME 10,017
+GRAMADO APARADO «0,246
+
+LEIVAS DE GRAMA DENSA «0.080
+
+oo 7
+
+Los
+8 2”
+
+8 38
+
+8
+
+160
+
+=[
+' vet u
+Ta to « szos ga o do -
+
+ts)
+
+ESCOAMENTO DIFUSO SEGUNDO IZZARD
+(COEFICIENTE wo)
+
+Figura 17
+
+[pág. 34]
+gt eanbt
+
+ooo
+
+ooo?
+
+oos1
+
+0001
+009
+coa
+cos
+
+oo:
+
+00!
+oq
+os
+ou
+o
+
+os
+
+o
+
+or
+
+o
+
+E)
+
+(essosit) O
+
+++
+
+al
+a
+
+(ua) DM
+
+4
+ent ao! 170100
+
+anº an! TETO O
+
+“a
+
+s
+”
+e
+º
+º
+'
+
+o
+o: e
+os
+o
+o
+
+(uoyam os
+
+ver o o
+2
+a
+
+07 (Seszu) À
+
+HYINDNVIBL OVÕIS VHVd
+OLNIINVODSA JA SVENITV
+
+[pág. 35]
+Hrros seg)
+
+ALTURAS DE ESCOAMENTO T'
+PARA A SEÇÃO TRAPEZOIDAL
+
+s%
+
+30
+
+v Im/seg) 20
+
+os
+
+0.60
+
+os “
+ezo to
+Hutem) Ha (em)
+
+Í oso 3
+0.00 os
+| vão “q
+
+s so
+e+
+1º
+I “o
+ts 2 oz
+30 so
+48 so
+
+2
+.
+é Loso fe
+“o .
+o te
+.
+
+et gr tosintro comi
++ Ea
+- (aarm + 0401
+
+3000
+
+Figura 19
+
+[pág. 36]
+q (litros seg)
+
+s%
+
+so Rf2 Vo:
+
+oo
+
+i vim/seg) zo Loo
+ous
+tooos
+oa coz
+10 opna
+: ,
+oso e oos 0008
+,
+) .
+
+oro
+oso 3
+oro
+100
+
+030 0080 | “o
+
++-o0e0 L.030 109
+
+Laoro (2)
+
+. eo ooo
+e o a) Looro
+
+so oso Q100
+
+-ecro a
+
+ro oro 200
+
+so -
+100 «oo
+0.200
+
+0,800
+
++osoo to00
+
+Lozo0
+
+1500
+
+ALTURAS DE ESCOAMENTO 2000
+ÁBACO MATRIZ
+
+3000
+
+Figura 20
+
+[pág. 37]
+RNNANHASSDTO a
+
+vz eunbia
+OLarodd 3a VANHO 3d
+3avaIsNILNI VA OvôvVNINHILIO —
+
+“IWIDIJHAdNS OLNIINVODSA VEVd
+IVIXVOD OCOLIN
+
+frosnuiu)
+
+aos ep uDIO OdWar = IDISL
+
+wu, 40) = poi
+
+Pané
+senossy Li + em
+
+7379021
+antena roOê
+
+(0104 / W2)
+
+[pág. 38]
+e
+E
+E
+3
+pl
+u
+
+MÉTODO COAXIAL
+DETERMINAÇÃO
+
+Ss e cu uco oo a
+
+[o]
+o
+Em
+[n
+Õ
+o
+t=
+z
+uu
+E
+E
+A.
+s
+fe)
+Ea)
+o
+al
+
+(9000) IrDA! 472900 temoo! 484001 18900
+4000 B800 8400 1400 Sê 3000
+
+[pág. 39]
+SUPERFICIE ASFÁLTICA LISA Cr :0,007
+PAVIMENTO DE CONCRETO «o,012
+
+PAVIMENTO DE CASCALHO-DETUME 10,017
+
+GRAMADO APARADO 10,946
+LEIVAS DE GRAMA DENSA «0,050
+
+“ 1
+
+*o
+
+N sei 1
+
+(o) to sos to 29,
+E o tê)
+
+ESCOAMENTO DIFUSO SEGUNDO IZZARD
+(COEFICIENTE «) — EXEMPLO
+
+Figura 23
+
+[pág. 40]
+vz cunbia
+
+"> aros MEsO ) ut
+
+ne seo
+qua) Pu tuapam
+o
+
+.
+.
+“
+“
+
+(Despuj a
+
+oe
+“s
+
+OTdNIXI
+7valozadvHL OvÕaS V vHVvd
+o OLNINVO9SI 3 SVENLTV
+
+[pág. 41]
+MÉTODO COAXIAL
+PARA ESCOAMENTO SUPERFICIAL
+
+— DETERMINAÇÃO DA INTENSIDADE
+DA CHUVA DE PROJETO — EXEMPLO
+
+(9r0u 7 wa)
+
+. 12064Cr
+
+(rosn ur)
+
+da
+
+iminu tos)
+
+s2Lçi/2
+
+(Resolver no figura 14)
+417 q
+tottm
+
+tempo total de escoamento (min)
+
+temos de escoomento no canol segundo
+
+Manning (min)
+
+Sentito do rotação
+
+Figura 25
+
+[pág. 42]
+oz esmBis
+
+o00r
+
+N A à z
+Ai ,
+
++
+
+oro
+
+:
+.
+
+“ '
+el .
+.
+
+o
+
+tu) om
+
+ro
+
+OZ (bes/iw A
+
+OTdWNaIXI
+HYINDNVIHL OvÕIS VHVd
+OLNINVODSI JA SVENLTIV
+
+[pág. 43]
+Vmédio (m/000) no trecho CL”
+L
+
+MÉTODO COAXIAL
+PARA ESCOAMENTO SUPERFICIAL
+
+S DETERMINAÇÃO
+
+7 NÃ DO COMPRIMENTO CRÍTICO
+e A una dd Ea EXEMPLO
+rd o o a o o a ]
+
+to tm em/rora
+
+« Tempo iniciol da ascoomênto aifuso am minutos
+* Tempo da tscoomento no conoi (sorieto)em minctos
+
+oº Volocisade médio no trecho L do conoitrariste) m /r0g
+
+Figura 27
+
+[pág. 44]
+| Leo Virgo
+
+g
++ A
+
+E
+
+30 (300;
+
+Hom
+8
+
++
+
+20-+ (200)
+
+RA 1
+;o
+
+a
+
+= (100) e,
+
+8-+-(80)
+
+(60) 22
+
+(50) 20
+
+(40)
+
+o 1.4
+
+See
+| | O DA AROS SS na
+8
++
+
+i
+
+N 2) to)
+
+RETA DE MÁXIMA DECLIVIDADE
+NA PLATAFORMA — EXEMPLO
+
+Figura 28
+
+[pág. 45]
+20
+
+s
+1%)
+
+oz
+
+os
+
+13)
+
+sf
+
+oo7
+
+oio
+
+oco
+ta)
+
+SUPERFÍCIE ASFÁLTICA LISA cr10.007
+
+PAVIMENTO DE CONCRETO vo.012
+
+PAVIMENTO DE CASCALMO- BETUME 49,017
+
+GRAMADO APARADO 10,046
+
+LEVAS DECRAMA DENSA «e.060
+
+120
+so
+180
+
+180
+200
+
+E
+F
+1
+1
+ih
+:
+E
+r
+ce
+
+| tem more)
+20
+—: 18
+
+16
+
+z
+'
+Space ppp AHH
+
+to)
+
+FÓRMULA DE IZZARD
+EXEMPLO
+
+Figura 29
+
+(PARA Li ho < 307)
+
+[pág. 46]
+CAPÍTULO VI
+Hidrógrafo Unitário Instantâneo
+
+Nos últimos anos, o emprego do IUH é cada vez mais frequente
+para o cálculo do hidrógrafo unitário.
+
+No presente capítulo, desenvolve-se uma nova metodologia, criada
+para a determinação dos parâmetros do IUH para a solução proposta por
+L.E. Nash, para a integral de Duhamel ou integral de convulação:
+
+"
+
+t
+fatt-r).Ultndr (1)
+[o]
+
+descarga
+função de Kernel (chuva efetiva)
+hidrógrafo unitário instantâneo (UH). ,
+
+ot)
+
+att)
+qtt—7T)
+Utr)
+
+4
+
+O modelo de Nash (1957) é um modelo conceitual, considerando
+que a bacia de drenagem está composta de uma série “n” de idênticos
+reservatórios:
+
+Ut = .—— Qrtk(9
+
+onde: N
+
+K = constante de armazenamento.
+
+O IUH, na área de drenagem simulada, representa a distribuição
+
+87
+
+[pág. 47]
+Gamma. Segundo os hidrólogos da URSS, G.P. Kal
+IUH é:
+
+« Miljukov, o
+
+UV = À giro (3
+
+onde:
+At =  éo período de referência.
+
+A fórmula (2) aparece como o caso particular da fórmula (3),
+quando mostra At = 1 (tempo de duração da chuva = 1).
+
+Para a determinação dos parâmetros “K” e “n”, é usual a
+utilização de computadores eletrônicos, embora O próprio Nash não seja
+muito partidário deste procedimento, conforme foi dito no Simpósio da
+"Institution of Civil Engineers” (Londres, 1966):
+
+“This was justified by the difficulty of solving the fundamental
+equations but it was an abuse of computers to use them to solve
+the degenerate equations when as often happened they could
+almost as easily solve the correct equations”.
+
+Para a determinação dos parâmetros “n” e "K” do modelo de
+Nash, emprega-se usualmente O método dos momentos, onde o primeiro
+e o segundo momentos, referidos à origem t = O do IUH são:
+
+M,j = nkK
+Mm = ntn+9K?
+
+onde:
+
+M1 representa o tempo de origem até o centróide do IUH.
+
+Quando são conhecidos o hietógrafo efetivo ERH (Effective
+
+ss
+
+Rainfall Hyetograph) e o escoamento superficial DRH (Direct Runoff
+Hydrograph), calculam-se os parâmetros “ne “K” da seguinte forma:
+
+nKk =  MpaH1 — MERH1
+n(n+1)K?+2nK MERHI = MDRH2 — MERH2
+
+Onde:
+
+MERH1 e MERHZ2 são o primeiro e o segundo momentos do ERH;
+e MDRH1 e MDRHZ são o primeiro e o segundo momentos do
+DRH.
+
+1 DETERMINAÇÃO DOS PARÂMETROS “n” E “K” DO HUM
+
+Na metodologia a seguir para a determinação do parâmetro “K”
+estabelece-se, para cada ordenada do DRH, o “K” respectivo.
+
+Com esse objetivo desenvolveu-se uma solução nomográfica para,
+dado “n”, encontrar “K” da função:
+
+- (RD G=yK
+Ve) K(n-1)! e
+
+Os ábacos, Figuras 35, 36, 37, 38, resolvem o IUH para n = 2,3,
+4e5.
+
+Para uma chuva intensa e de curta duração, resulta O) =lo- Ut)
+onde ly é à precipitação no tempo unitário At; o) são as ordenadas
+da descarga no tempo t, medidas nas mesmas dimensões da ordenada
+de lo; t é o tempo de IUH em unidades At.
+
+Os procedimentos a seguir são estes:
+
+a — Determina-se no ERH o tempo unitário At.
+b — Desenha-se o DRH, com ordenadas da mesma dimensão de lo, e
+planimetra-se a área para obter to.
+
+89
+
+[pág. 48]
+c — Para cada ordenada Qf(t) resulta: Uít) que, multiplicado por lo, deverá reproduzir aproximadamente o /
+DRH original.
+
+Ort) ;
+
+o) io Com os parâmetros “K” e “n” assim calculados tem-se: ;
+
+lt
+
+' n—1 t/k
+d — No desenho do DRH (procedimento (b)) determina-se as - Ult) = s mr
+n—tit
+
+ordenadas: do ponto médio da curva ascendente, do ponto onde a
+curva atinge o máximo, e do ponto médio na descida da curva.
+
+(2)
+
+onde a unidade de te “K” 6 At.
+
+e — Calculam-se os U(t) (procedimento (c)) para esses três pontos. . .
+(o Ao transformar a unidade t e “K” nas próprias unidades de At
+
+k
+|
+(horas, dias, etc.) tem-se: E!
+
+f  — Calculam-se os parâmetros “K” (preliminares) dos três valores de
+U em cada ábaco (Figuras 35a 38) com o seguinte o
+tt) g 9 At. tun! q t/k
+
+di to: = LD
+procedimento , Ui) KinDiA (8)
+
+a
+
+A partir de U( (1), traça-se uma reta até o tempo t (2) e
+determina-se o ponto de cruzamento no pivô (3); a partir do pivô
+(3), traça-se uma tangente à curva (4) e determina-se o ponto de
+cruzamento no pivô (5); a partir do pivô (5), traça-se uma reta até
+o mesmo tempo t (6) e determina-se o valor de K+ (7).
+
+Para ambas expressões:
+Ot) = to Ut
+
+onde lo é a altura da chuva no período de referência At.
+
+g — Adota-se o parâmetro “n” do ábaco onde o cálculo preliminar dos
+parâmetros “K” fornece a menor dispersão. Para dispersões
+aproximadamente iguais, preferir o ábaco no qual a média
+ponderada dos três “K” preliminares, esteja mais próximo da
+relação: jempo de pico Os ábacos, Figuras 35a 38, deverão
+fornecer, em geral, parâmetros “n” satisfatórios, para o IUH em
+bacias de até 1.000 km do comprimento da corrente.
+
+'
+
+, 2 | CONSTRUÇÃO DOS ÁBACOS PARA O IUH |
+
+Mostra-se, agora, a técnica da construção dos ábacos para o IUH, ;
+quando “n“ 22.
+
+n-1 t/k
+h — Entra-se no ábaco do “'n” adotado no procedimento (g) e repete-se 1 Ut) = At) La (2)
+
+. . =
+o explicado para cada uma das anteriores ordenadas. K (n=1)!
+
+i — Determina-se a média ponderada de “K”: Fazendo: A = t/k :
+
+Zutt.Kt e
+Zutt) NM A
+tn— 1)! IN
+
+K =
+
+Para testar a precisão do “K” calculado em (i), pode-se empregar o
+mesmo ábaco, invertendo-se o processo de (7) para (1), até obter cada
+
+go
+
+[pág. 49]
+resulta:
+
+log. Wi
+
+a
+
+PR —
+
+O ábaco acima resolve a relação:
+
+q - mM A
+(n—1)!
+
+A curva é o lugar geométrico dos À
+
+O ábaco a seguir resolve a relação
+
+7)
+
+"
+
+Um-t
+
+log U(t) tog. 0 2
+
+Figura 30
+
+82
+
+Figura 31
+
+Finalmente o terceiro ábaco resolve a relação
+
+A = o tk log. A” log. t
+
+Wan
+
+"bo|
+
+0) (3) (5) (2)
+(6)
+
+A
+n-i
+
+log K
+
+(7)
+
+Figura 32
+
+Superpondo os ábacos e suprimindo as linhas de construção, obtem-se a
+solução dos ábacos das Figuras 35, 36,37 e38para “n" =2,3,4e5,
+
+respectivamente.
+A construção do ábaco para o caso particular “n” = 1
+Q=tk
+
+Um =
+K
+
+pode ser feito desta maneira:
+
+Os dois primeiros ábacos para 2 = ALÃeN= U (+).t são semelhantes
+
+aos ábacos do caso anterior (“n” > 2).
+
+E
+
+[pág. 50]
+O terceiro ábaco adota a forma:
+
+log. À log. tYo tog. K
+
+Figura 33
+Feita a superposição dos efeitos, tem-se:
+
+logU(t) log.t tog.K
+
+(1) (3) (5) (2) (6) (0) (7)
+
+Figura 34
+
+Neste ábaco deverá ser acrescentado o pivô (o) para fornecer na coluna
+(6) a quantia de log t 12,
+
+Este ábaco do IUH para “n” = 1 não foi construído, devido a sua
+pequena utilização no cálculo das relações chuva efetiva/escoamento
+superficial, embora possa ser muito usado no cálculo da propagação de
+enchentes, conjuntamente com os outros ábacos para “n” 2.
+
+PARA Nº 2 v
+
+HIDROGRAMA UNITARIO INSTANTÂNEO (N = 2)
+
+Figura
+
+35
+
+[pág. 51]
+gg esnbia
+
+tl
+
+tg
+
+19»
+te
+
+tos
+
+sas TS
+
+N) O3NY INV ISNI OLHY LINN VINVHDOHCIH
+
+o
+
+[pág. 52]
+nas es am
+
+o
+
+HIDROGRAMA UNITÁRIO INSTANTÂNEO (N = 4)
+
+Eigura 37
+
+[pág. 53]
+. ; ag enfia |
+
+(9 = N) O3NVLNVISNI OIHVLINN VINVHDOUCIH
+
+em
+
+ts
+eo a E e
+
+rose
+
++
+t
+
+[pág. 54]
+Í
+i
+
+CAPÍTULO VI
+Erosão nos Taludes de Aterros
+
+Os tratados de Hidrologia utilizados com maior frequência (Ven Te
+Chow, Linsley etc.) na solução dos problemas da prática hidrológica
+infelizmente não enfocam diretamente o problema da erosão nos taludes
+de aterros, como efeito do escoamento supe: | da chuva na direção
+da declividade.
+
+Tais considerações determinam a necessidade de desenvolver os
+elementos de cálculo e conferir estes experimentalmente,
+
+1. RELAÇÃO DAS FORÇAS DE CARREAMENTO
+
+Segundo Leliavsky, “An Introduction to Fluvial Hydraulics”, a
+força de carreamento nos taludes dos canais, como consequência do
+escoamento da água no próprio canal, é dada na relação:
+
+(GP +w? se a =W Log atg é
+
+Figura 39
+
+103
+
+gula Neg rsitm
+
+E
+
+o bai agir Ve RÃ ta dar De di iEiar et
+
+[pág. 55]
+nas quais:
+
+T” força de carreamento no talude
+Wsena = componente tangencial
+
+wW peso da partícula submersa
+
+a ângulo do talude
+
+E) ângulo de repouso
+
+h
+
+Para o caso do carreamento como efeito do escoamento na direção
+de máxima declividade do talude, as duas forças (tangencial e de
+carreamento) têm a mesma direção e sentido e, portanto, modifica-se a
+relação de Leliavsky na forma a seguir:
+
+7" +Wsena=Wcosatg À
+donde resulta:
+q” = Wíicosa.tgp-—sena)
+
+A força de carregamento 7º no fundo do leito será dada,
+para q =0
+
+T' = W.tg d
+
+Donde a relação das forças de carreamento, no talude e no fundo
+do leito, é:
+K = TO -c an- EL
+Tr"! 19 6
+Os valores de K desta fórmula são fornecidos na Figura 42.
+
+Va
+
+Expressando-se a força inicial de carreamento no leito, em função
+da velocidade inicial de carreamento no próprio leito, a velocidade inicial
+de carreamento no talude é:
+
+ve K.v (2)
+
+tl
+
+Exemplo
+
+Dados a 330 40' (talude 3/2)
+4 = 45º
+
+104
+
+resulta:
+K = 028eV" =0.28V'
+
+A tabela a seguir fornece os valores das velocidades máximas
+permissíveis (V') quanto à erosão nos canais rasos (Design, Data Book
+for Civil Engineers, Elwyn E. Seelye).
+
+v
+Material do Leito do Canal Velocidade (m/seg)
+
+Areia fina ou silte, não-coloidal 0,15 — 0,46
+Areia grossa ou solo franco arenoso, não-coloidal 0,30 — 0,46
+Solo siltoso ou areia franca, não-coloidal 0,30 — 0,53
+Solo franco argitoso ou argila arenosa, não-coloidal 0,46 — 0,61
+Cascalho fino 0,61 — 0,76
+Argila coloidal ou franco cascalhamento, não-coloidal 0,61 — 0,91
+
+=]
+
+>>> e
+Estes valores deverão ser conferidos experimentalmente.
+
+2. TEMPOS DE ESCOAMENTO
+
+O escoamento da chuva no talude dos aterros é tipicamente difuso.
+Aplicando a fórmula de Izzard, desenvolvida para o escoamento difuso,
+resulta o tempo de concentração:
+
+13
+526.b.L
+te = e válida para |. Lo < 390
+
+(c1)2/3
+
+0,000276.1 +-Cr
+g13
+
+!
+o
+
+tempo de concentração (minutos)
+
+comprimento do trecho de escoamento difuso (metros)
+intensidade média de chuva (cm/hora)
+
+declividade (%)
+
+coeficiente de retardo
+
+coeficiente de escoamento
+
+l
+q
++$
+
+1
+S
+
+Ena
+— sd
+
+Chamando:
+Cc, =  0,000276.1+€Cr (3)
+
+105
+
+à ita
+
+[pág. 56]
+Para tempos de concentração menores que 5 minutos (ou 1/10
+hora =6 minutos), é usual adotar o critério (Ven Te Chow, Handbook
+of Applied Hydroiogy), onde a intensidade da chuva é constante e igual
+à intensidade no limite dos 5 minutos (ou 6 minutos). O valor de Cr
+aparece constante e possibilita a utilização da fórmula exata de Izzard:
+
+(o = B0Cr Lot/3
+
+c st/3 (€.1)2/3 (a)
+
+A resolução desta fórmula pode ser feita com a Figura 16,
+substituindo apenas nesse ábaco o valor da coluna do coeficiente de
+retardamento Cr pelo valor de C'r.
+
+Derivando o percurso Lo em função do tempo e fazendo a
+conversão de unidades para obter a velocidade em m2/seg, resulta:
+
+dl - Lo
+ao V ZOte
+
+velocidade de escoamento (m/seg)
+comprimento do trecho de escoamento (m)
+tempo de escoamento (min)
+
+V
+Lo
+t
+
+A velocidade total de escoamento no talude resulta:
+
+Vo = V4W= — + (5)
+
+velocidade i | no bordo superior do talude
+componente da velocidade no: próprio talude
+tempo de escoamento na plataforma
+
+tempo de escoamento no talude
+
+na
+33028
+
+3. RETA DE MAIOR DECLIVIDADE
+
+No cálculo da velocidade de escoamento, é preciso determinar o
+
+106
+
+comprimento da reta de declividade. Da Figura 43 deduz-se que a
+declividade de L, é:
+
+aa+Bx
+
+Va 4x2
+ds
+
+Para a =0 resulta a máxima declividade:
+
+Smáx = a«v1+1(B/0) (8)
+
+e a reta de maior declividade na plataforma:
+
+Limáx = Limáx = av1+(b/a)? (27)
+
+O cálculo da reta de maior declividade pode ser feito com a
+Figura 44,
+
+Nos taludes como É = 0 resulta:
+
+ua
+
+Lomáx Lz
+
+Para o cálculo do tempo de concentração, com a fórmula de
+Izzard (4), não é preciso determinar a reta de maior declividade e sua
+declividade, desde que, nesta fórmula, ocorra a relação:
+
+Lmáx 1/3 substituindo-se pelos valores algébricos, (6) e (7)
+
+resulta:
+
+Lméx, 1/3 -
+
+(máx, EA + (B/oy2 8 = (21/83
+Smáx CA +18 (Bar a
+
+Por conseguinte o cálculo da reta de maior declividade é apenas
+necessário para determinar L; da fórmula (5).
+
+107
+
+AEEtido
+
+k
+
+ás
+
+pa
+sa des
+
+(ESPE e
+
+ab iii
+
+MNE
+
+[pág. 57]
+4. METODOLOGIA Para os coeficientes de escoamento, adotaram-se valores:
+
+0,80 (na plataforma)
+
+Os dados de entrada são os seguintes: c;
+0,65 (no talude)
+
+o)
+
+Ú
+
+— Intensidade de chuva para seis minutos de tempo de duração e
+
+tempo de recorrência previsto no projeto (2 a 5 anos). ” Para o cálculo do comprimento de escoamento no talude resulta:
+
+. . . . L 1,8 h (talude 1 12,1)
+— Características geométricas dos aterros, seções transversais-tipo e
+
+máxima declividade no eixo longitudinal. Elaboraram-se com estes dados as duas tabelas apresentadas a seguir:
+
+— Caracterização dos materiais dos aterros: classificação dos
+materiáis e dados dos ângulos de repouso para os mesmos. Para .
+melhor visualizar esta metodologia, apresenta-se como exemplo Declividade % 1 2 3 4 5 e
+prático o desenvolvido para Manaus:
+
+TABELA DA PLATAFORMA
+
+Comprimento de Escoamento m 77 B4 94 10,3 123 138
+
+Chuva de projeto | = 18,7 cm/hora (para +=6 mine T,=5 Tempo ty de Escoamento min 38 38 38 38 38 38
+anos) Velocidade no Bordo V4 m/seg 0,10 0,11 0,12 0,14 0,16 0,18
+
+DD
+
+6
+
+— com o valor da largura da plataforma a=7,4 e as relações
+para 4=3.8, calcularam-se na Figura 44 os comprimentos Ly
+
+de escoamento;
+
+Coeficiente de retardamento adotado para a plataforma:
+Cri = 0,030 (média do pavimento e do acostamento);
+
+| Coeficiente de retardamento adotado no talude: Cr, = 0,046;
+
+, — com os dados de largura da plataforma a =7,4, a declividade
+Da fórmula (3): C'r = 0,000276 . | + Cr, donde: transversal s=3,5%, o coeficiente Cr = 0,035, o coeficiente
+de escoamento C; =0,80 e a intensidade de chuva 1=18,7,
+
+Cr = 0,035 (na plataforma) determinou-se o tempo de escoamento t; na Figura 16;
+
+Cr 0,051 (no talude);
+
+h
+
+— para cada coluna da tabela, fixou-se a velocidade no bordo:
+
+O perfil-tipo é mostrado a seguir: = Oo
+
+E— 7.4 —+ TABELA DO TALUDE
+
+Q=389
+
+30 35 40
+72
+1,8 19 20
+
+Altura do Talude m 10
+Longitude L do Escoamento m 18
+Tempo t de Escoamento min 1,3
+
+Componente da
+Va Velocidade no Talude m/seg 0,07 0,10 0,11 0,13 0,15 0,17 0,18
+
+a
+o
+=
+o]
+mam
+qr -
+ova
+NO -—
+
+mm
+en
+
+Figura 40
+
+108 109 ER
+
+[pág. 58]
+— com a relação L, = 1,8 h (para taludes 1 1/2.1), calcularam-se
+os valores do comprimento de escoamento no talude;
+
+— com cada dado do comprimento de escoamento no talude, a
+declividade s = 66,7%, o coeficiente Cr, = 0,051 e o
+coeficiente de escoamento C, = 0,65, foram determinados os
+tempos de escoamento no talude na Figura 16;
+
+— para cada coluna da tabela do talude fixou-se o componente da
+velocidade no talude:
+
+Lo
+20t,
+
+Va =
+
+Por outra parte, fazendo V” = V total das fórmulas (2) e (5)
+resulta:
+
+Vmáx = K.Vmx=Vi tVa2
+ou
+
+wo = KVmix-V (8)
+
+Elaboradas as duas tabelas anteriores e utilizando-se a relação da
+fórmula (8) pode-se calcular a altura máxima de aterro para quaisquer
+materiais no trecho do projeto.
+
+Exemplo
+
+Dados:
+Talude 1 1/2:1
+
+(7) = 450 (ângulo de repouso)
+V'máx = 0,85 (argila coloidal — ver tabela na pág. 105)
+Da Figura 42 resulta: K = 0,28
+
+Da fórmula (8):
+
+NA = 024-Vi
+
+110
+
+Da tabela da plataforma para É = 1%,
+
+Vi = 0,10 e, por conseguinte, Vo = 0,24 — 0,10 = 0,14.
+Da tabela do talude, para V, = 0,14,
+
+h =º 2,75
+
+Da mesma forma, para 8 = 4%,
+
+NA 0,24 — 0,14 = 0,10
+
+e para
+VW =0/10,h=1,50
+
+Calculados os pares de valores 8 e h, para um mesmo material de
+aterro traça-se O gráfico correspondente:
+
+e)
+
+q
+
+(4)
+
+a
+
+(W )OJ0Ly OP DANHIV
+
+fm
+
+Deciividade Longitudinal (%) Figura 41
+
+11
+
+[pág. 59]
+jagdo lets tado
+
+a
+o oo o so oo ooo “+
+j i : £
+» bispos 1 ! 3
+1 t i ! i E)
+++ | de
+| |
+I
+i TT T TH
++ =—+ + - —— a E 1 tom
++ 1 k; | :
+: | tw
+, o
+i >
+: i 5
+. — A | vai a
+1 | r
+| j
+T
+| | É
+1 i
+T 7 7 T
+| |
+' T
+| |
+a am ' : mma) VR
+E r:6 E EIS
+
+omnodes ep oro 6
+
+e cI) se tod =X
+
+COMI OU DANS POPA OP OMI O DIM IDIMORHOU OU OU DU epopisosa DP Opónpos Bp J044 =X
+
+OHHILV OG JGNTVL ON OVSOHI '
+
+[pág. 60]
+io
+
+A em
+
+PLANTA
+
+CORTE A-B
+
+d&- Declividoda transversal da plototorma
+B - dectividade longitudinal do bordo do plataforma
+S- Dectividodo Ly 1%)
+
+Ly-Projeção de Lj tm)
+L'g-Projeção de Lo Um)
+
+h - atturo do ejerro (projeção de Lg no verticot )
+
+RETA DE MAIOR DECLIVIDADE
+
+Figura 43
+
+[pág. 61]
+[ à (100)
+
+o
+
+(so)
+
+8
+
+LD)
+(300)
+
+so!
+
+8
+
+g
+
+(o
+
+10)
+ET '3)
+
+(200)
+
+(100)
+
+eo
+Go
+
+tao)
+
+(20)
+
+RETA DE MAIOR DECLIVIDADE
+NA PLATAFORMA (ÁBACO)

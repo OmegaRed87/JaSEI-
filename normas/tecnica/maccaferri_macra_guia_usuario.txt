@@ -1,0 +1,632 @@
+Fonte: Guia do Usuário_R1.pdf
+
+[pág. 1]
+Guia do Usuário
+
+[pág. 2]
+M A C R A S T U D I O | Cross Section Design
+
+                   Sumário
+
+                   2                 Introdução
+
+                   3                 Tela inicial
+
+                   4                 Funções do menu
+
+                   8                 Dados de entrada
+
+                   19                Resultados
+
+                   21                Exemplo de cálculo
+
+                              MACCAFERRI | Engineering a better solution
+                                                                                                                    1
+
+[pág. 3]
+M A C R A S T U D I O | Cross Section Design
+
+                   Introdução
+
+                   O objetivo desse documento é guiar o usuário na utilização do Macra Studio para análise de revestimentos de
+
+                   canais. Portanto, será demonstrado passo a passo, como definir e verificar hidraulicamente uma seção de canal
+
+                   com auxílio do software.
+
+                   O revestimento de canalizações é um tipo de proteção para estabilização e controle de cursos d’água. É realizado
+
+                   a fim de limitar processos erosivos, proteger estruturas ribeirinhas, aumentar a capacidade de fluxo e/ou
+
+                   promover a revitalização do curso e seu entorno.
+
+                              MACCAFERRI | Engineering a better solution
+                                                                                                                                2
+
+[pág. 4]
+M A C R A S T U D I O | Cross Section Design
+
+                   Tela inicial
+
+                   Ao iniciar o software, uma janela com quatro opções irá aparecer: você pode abrir um projeto existente, abrir o
+
+                   último projeto salvo recentemente, abri um projeto de exemplo ou selecionar uma seção pré-definida (Modelos
+
+                   de Projeto).. Se você está fazendo um projeto novo, selecione um dos modelos para iniciar.
+
+                   Os modelos são apenas um modo prático de iniciar o seu projeto. Depois de selecionar um, você poderá alterá-lo
+
+                   como desejar.
+
+                              MACCAFERRI | Engineering a better solution
+                                                                                                                               3
+
+[pág. 5]
+M A C R A S T U D I O | Cross Section Design
+
+                   Funções do menu
+
+                   Opções de arquivo
+
+                   Clique em:
+
+                   Novo                     Para iniciar um novo projeto
+
+                   Abrir projeto            Para abrir um projeto existente
+
+                   Salvar projeto           Para salvar as alterações do projeto atual
+
+                   Salvar como...           Para escolher um novo diretório ou nome para o projeto atual
+
+                   Sair                     Encerrar o software
+
+                                MACCAFERRI | Engineering a better solution
+                                                                                                                             4
+
+[pág. 6]
+M A C R A S T U D I O | Cross Section Design
+
+                   Ferramentas
+
+                   Clique em:
+
+                   Alterar idioma                      Para selecionar outro idioma
+
+                   Alterar sistema de unidades         Para escolher o sistema métrico ou imperial de medidas
+
+                   Ajuda
+
+                                MACCAFERRI | Engineering a better solution
+                                                                                                                               5
+
+[pág. 7]
+M A C R A S T U D I O | Cross Section Design
+
+                   Clique em:
+
+                   Manual de Referência                   Para abrir o Manual de Referência
+
+                   Guia de usuário                        Para abrir o Guia do Usuário
+
+                   www.maccaferri.com                     Para acessar o website da MACCAFERRI
+
+                   Barra de acesso rápido
+
+                                                                                                              11
+
+                        12 345 6 7                               8                            9                 10
+
+                   Clique em:
+
+                   1        Para iniciar um novo projeto
+
+                   2        Para abrir um projeto existente
+
+                   3        Para salvar as alterações do projeto atual
+
+                   4        Para visualizar o relatório
+
+                   5        Para imprimir o relatório
+
+                   6        Para gerar o relatório em formato “pdf”
+
+                   7        Para gerar o relatório em formato “jpg”
+
+                   8        Para o software realizar as análises
+
+                   9        Para mostrar ou ocultar a área de dados de entrada
+
+                   10       Para mostrar ou ocultar a janela de materiais selecionados
+
+                   11       O software mostra o sistema de unidades ativo
+
+                                MACCAFERRI | Engineering a better solution
+                                                                                                                                  6
+
+[pág. 8]
+M A C R A S T U D I O | Cross Section Design
+
+                   Dados de Entrada e Resultados
+
+                     1
+
+                                                        2
+
+                   1 - Dados de entrada             Onde todos os dados de entrada devem ser inseridos
+
+                   2 - Resultados                   Onde são exibidos os resultados e a seção verificada
+
+                              MACCAFERRI | Engineering a better solution
+                                                                                                                            7
+
+[pág. 9]
+M A C R A S T U D I O | Cross Section Design
+
+                   Dados de entrada
+
+                   Informações de projeto
+
+                   Há três abas que podem ser preenchidas (opcional):
+
+                     Essa aba mostra a identificação        Essa aba mostra a descrição e os     Essa aba mostra os dados da
+
+                         do projeto, o Cliente e o             comentários sobre o projeto      Empresa que está realizando o
+
+                                 Projetista                                                                projeto
+
+                              MACCAFERRI | Engineering a better solution
+                                                                                                                                8
+
+[pág. 10]
+M A C R A S T U D I O | Cross Section Design
+
+                   Dados Hidráulicos
+
+                                                                              Selecione “Vazão de Projeto” para inserir uma
+                                                                            vazão conhecida ou selecione “Vazão Máxima” e
+                                                                              o software calculará automaticamente a vazão
+                                                                                                    que atinge a borda livre
+
+                                                                                    Insira o intervalo mínimo entre a lâmina
+                                                                                         d’água e o topo da seção do canal
+
+                                                                            Insira a inclinação longitudinal em porcentagem
+
+                                                                                   Clique aqui para abrir a janela de ajuda:
+                                                                                   “Velocidade Admissível do Solo de Base”
+
+                         Insira a velocidade admissível do
+                         solo abaixo do revestimento. Você
+                         pode escolher um valor da tabela de
+                         ajuda “Velocidade Admissível do
+                         Solo de Base” ou inserir um valor
+                         customizado. Para maiores
+                         informações consulte o Manual de
+                         Referência
+
+                   Se desejar selecionar algum valor dessa
+                   tabela, escolha o solo e clique em “Ok”
+
+                              MACCAFERRI | Engineering a better solution
+                                                                                                                         9
+
+[pág. 11]
+M A C R A S T U D I O | Cross Section Design
+
+                                                                               Selecione o formato do perfil do canal que
+                                                                                                    você está verificando
+
+                                                                                          Vista em planta do canal reto e
+                                                                                                          do canal curvo
+
+                                                                               Quando selecionar a opção “Curvo”, insira
+                                                                                             aqui o raio do eixo da curva
+
+                                                                                            Selecione o lado da margem
+                                                                                                        externa da curva
+
+                   Geometria
+
+                                                                                          Selecione o número do trecho
+                                                                                                      que deseja alterar
+
+                                                                                                               Exemplo:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                   10
+
+[pág. 12]
+M A C R A S T U D I O | Cross Section Design
+
+                                                                                                  Defina a inclinação do trecho
+
+                                                                                                      Defina a altura do trecho
+
+                                                                                    Clique aqui para salvar as alterações feitas
+                                                                                                         no trecho selecionado
+
+                                                                                  Clique aqui para deletar o trecho selecionado
+
+                   Para definir um trecho plano:
+
+                                                                                                             Selecione “Plano”
+
+                                                                                                     Insira a largura do trecho
+
+                   Para definir um trecho inclinado com ângulo customizado:
+
+                                                                                                          Selecione “By angle”
+
+                                                                                                       Insira o valor do ângulo
+
+                                                                                                      Insira a altura do trecho
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                          11
+
+[pág. 13]
+M A C R A S T U D I O | Cross Section Design
+
+                   Materiais
+
+                   Para definir os materiais dos trechos, clique em “Selecionar Materiais”:
+
+                   Então, a janela de Materiais abrirá:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                           12
+
+[pág. 14]
+M A C R A S T U D I O | Cross Section Design
+
+                                                     Primeiro, selecione o número do trecho no qual
+                                                     você deseja aplicar o revestimento
+
+                                                             Então, selecione o material desejado para o trecho
+
+                                                                                           Quando você selecionar um material,
+
+                                                                                           essa janela com sua foto será aberta.
+
+                                                                                           Se você desejar ocultar essa janela,
+
+                                                                                           desmarque “Mostrar descrição dos
+
+                                                                                           materiais”.
+
+                   Você pode selecionar um material da aba “Soluções de Engenharia” ou “Naturais”. Você também pode editar
+
+                   esses materiais ou criar um “Novo Material”:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                                  13
+
+[pág. 15]
+M A C R A S T U D I O | Cross Section Design
+
+                   Você pode selecionar as seguintes opções para:
+
+                   Filtro Geotêxtil                                  Considerar geotêxtil abaixo do revestimento
+
+                   Com Vegetação                                     Considerar vegetação bem estabelecida sobre o revestimento
+
+                   Aplicar material em todos os trechos              Selecionar o mesmo material para todos os trechos da seção
+
+                   Depois de configurar o revestimento do trecho, clique em “Selecionar”. Uma janela com resumo dos materiais irá
+
+                   aparecer:
+
+                   Se você selecionar MacMat R como revestimento, é necessário especificar a duração do fluxo e então o software
+                   irá redefinir a tensão de arraste admissível do material:
+
+                   Essa ferramenta não está disponível para MacMat customizado e outros geossintéticos.
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                                  14
+
+[pág. 16]
+M A C R A S T U D I O | Cross Section Design
+
+                   Para materiais customizados, você pode clicar em “Editar Material” ou “Novo Material”:
+
+                   Se você clicar em “Novo Material” a janela de Novo Material irá abrir:
+
+                                                                                                            Insira o novo do material
+
+                                                                                            Insira os dados do material customizado
+
+                                                                                             Clique aqui para salvar o novo material
+
+                   O novo material irá aparecer na aba “Custom Materials”:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                                15
+
+[pág. 17]
+M A C R A S T U D I O | Cross Section Design
+
+                   Se você clicar em “Editar Material” uma janela similar, irá abrir:
+
+                   Se você alterar apenas a “Cor do Material”, o material será atualizado na própria aba “Soluções de Engenharia”
+
+                   (Os Gabiões possuem uma textura especial e não permitem alteração de cor). Se você alterar outra característica,
+
+                   ao clicar em “Salvar”, automaticamente será criado um novo material customizado. Se você alterar o diâmetro
+
+                   médio do material de preenchimento, automaticamente será redefinida uma nova tensão de arraste admissível.
+
+                   Para selecionar mais de um material por trecho, selecione a opção Subtrecho e clique no botão Subtrecho:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                               16
+
+[pág. 18]
+M A C R A S T U D I O | Cross Section Design
+
+                   A janela de configuração do Subsetor irá aparecer:
+
+                                            1. Selecione o número do trecho que você deseja subdividir
+
+                                                                     Aqui aparece o comprimento total do trecho selecionado
+
+                                                                        2. Selecione a quantidade de subdivisões
+
+                                                   3. Reduza esse valor para o comprimento desejado para esse subtrecho
+
+                                                   4. Defina o comprimento desse subtrecho
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                              17
+
+[pág. 19]
+M A C R A S T U D I O | Cross Section Design
+
+                                                                     5. Clique nesses botões para definir o material de cada subtrecho
+
+                                                                       6. Para salvar as modificações, clique em “Confirmar”
+
+                   Após realizar todas as definições da seção, apenas clique no botão indicado para que o software calcule:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                                   18
+
+[pág. 20]
+M A C R A S T U D I O | Cross Section Design
+
+                   Resultados
+
+                   Seção
+
+                                                    Valores principais
+
+                            Clique aqui para visualizar outras abas      Seção esquemática    Barra de visualização da seção
+
+                   Curva NA x Vazão
+
+                                                                                  Vazão de Projeto
+
+                                                                                                     Vazão Máxima
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                           19
+
+[pág. 21]
+M A C R A S T U D I O | Cross Section Design
+
+                   Materiais
+
+                   Essa aba apresenta as verificações de tensão de arraste e velocidade residual, e alguns outros dados.
+
+                   Resultados Gerais
+
+                   Essa aba mostra as considerações de vazão, velocidade média do fluxo, altura da lâmina d’água, número de
+
+                   Froude e alguns dados de entrada.
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                           20
+
+[pág. 22]
+M A C R A S T U D I O | Cross Section Design
+
+                   Exemplo de Cálculo
+
+                   Imagine uma situação na qual a seção do canal é assimétrica. Há um projeto de revitalização onde a margem
+
+                   direita precisa ser estabilizada e irá comportar uma ciclovia. Do outro lado, a margem esquerda só precisa ser
+
+                   revestida a fim definir o traçado do curso d’água. Portanto, o projetista decidiu especificar uma contenção à
+
+                   gravidade de gabiões no lado direito da seção, e um revestimento de Colchão Reno no perímetro restante. No
+
+                   lado esquerdo, na parte superior do canal, o projetista decidiu indicar MacMat R que além de controlar o processo
+
+                   erosivo ocasionado pelo vento e água da chuva, com uma vegetação bem estabelecida protegerá a margem
+
+                   durante períodos de cheia. Verifique se a seção atende a vazão exigida e se os materiais irão suportar as
+
+                   solicitações do fluxo.
+
+                   Os dados a seguir foram retirados do estudo hidrológico para verificar a seção no Macra Studio:
+
+                   Vazão                             10 m³/s
+
+                   Borda livre                       50 cm
+
+                   Declividade longitudinal          0.005 m/m (0.5 %)
+
+                   Solo natural da seção             Areia e cascalho
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                              21
+
+[pág. 23]
+M A C R A S T U D I O | Cross Section Design
+
+                   1. Selecione o Modelo de Projeto número 1:
+
+                   2. Insira os dados hidráulicos conforme o exemplo:
+
+                                                                             Clique nesse botão e selecione
+                                                                             “Areia e cascalho”
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                22
+
+[pág. 24]
+M A C R A S T U D I O | Cross Section Design
+
+                   3. Para desenhar a seção no software, é necessário verificar suas dimensões internas:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                       23
+
+[pág. 25]
+M A C R A S T U D I O | Cross Section Design
+
+                   4. Insira as dimensões dos trechos 1, 2, 3, 4 e 5 (sempre clique em “Confirmar” após a configuração do trecho
+
+                   para aplicar as modificações) e delete os trechos 6 e 7:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                          24
+
+[pág. 26]
+M A C R A S T U D I O | Cross Section Design
+
+                   A seção será:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                25
+
+[pág. 27]
+M A C R A S T U D I O | Cross Section Design
+
+                   5. Clique em “Selecionar Materiais”:
+
+                   6. Configure cada trecho e clique em “Selecionar”:
+
+                   Trecho 1
+
+                                     1
+
+                                         2
+                                                                         3
+                                                                                                        4
+
+                   Trecho 2
+
+                                         1
+
+                                         2
+                                                                         3
+                                                                                                        4
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                26
+
+[pág. 28]
+M A C R A S T U D I O | Cross Section Design
+
+                   Trecho 3
+
+                                              1
+
+                                         2
+
+                                                                                                        3
+
+                   Trecho 4
+
+                                                    1
+
+                                         2
+
+                                                                                                        3
+
+                   Trecho 5
+
+                                                        1
+
+                                         2
+
+                                                                                                        3
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                27
+
+[pág. 29]
+M A C R A S T U D I O | Cross Section Design
+
+                   6. Selecione e clique em “Subtrecho”:
+
+                                            1
+                                                                     2
+
+                   7. Configure os subtrechos:
+
+                                           1                                                            2
+
+                                                                                                    3
+                     4
+
+                   8. Selecione o material do subtrecho:
+
+                                      1
+                                                                         2
+                                                                                                        3
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                28
+
+[pág. 30]
+M A C R A S T U D I O | Cross Section Design
+
+                   9. Selecione o tempo de fluxo ao que o MacMat estará sujeito:
+
+                                                                     1
+
+                                                                                   2
+
+                   10. Clique em “Confirmar”:
+
+                   11. Clique para na seta para o software realizar as verificações:
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                         29
+
+[pág. 31]
+M A C R A S T U D I O | Cross Section Design
+
+                   12. Resultados:
+
+                   Seção
+
+                             Vazão informada e declividade longitudinal                  Velocidade média calculada
+
+                                                                          Nível d’água
+                                                                             calculado
+
+                   Curva NA x Vazão
+
+                                           Nível d’água calculado                        Vazão máxima que atinge a
+                                           para vazão de projeto                                       borda livre
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                        30
+
+[pág. 32]
+M A C R A S T U D I O | Cross Section Design
+
+                   Materiais
+
+                                                                               Verificação Verificação da
+                                                                              da tensão de      velocidade
+                                                                                    arraste      residual
+
+                   Resultados Gerais
+
+                   Essa aba mostra outros dados hidráulicos (de entrada e saída).
+
+                            MACCAFERRI | Engineering a better solution
+                                                                                                                           31

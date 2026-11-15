@@ -470,7 +470,7 @@ def main(argv):
         return 0
     os.makedirs(dest, exist_ok=True)
     mpath = os.path.join(dest, "manifest.json")
-    man = json.load(open(mpath, encoding="utf-8")) if os.path.exists(mpath) else {}
+    man = _ler_manifest(mpath)
     falhas = 0
     for f in so:
         try:
@@ -480,7 +480,7 @@ def main(argv):
             falhas += 1
             man[f + "_erro"] = repr(e)
             print(f"FALHOU {f}: {e!r}")
-        json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        _gravar_json(mpath, man, indent=1)
     if "--gercon" in argv:
         feitos = organizar_como_gercon(dest, argv[argv.index("--gercon") + 1])
         print(f"layout GERCON: {len(feitos)} arquivos")
@@ -503,13 +503,33 @@ ABAS_SINAPI = {"ISD": ("onerado", "insumo"), "ICD": ("desonerado", "insumo"),
                "CSD": ("onerado", "composicao"), "CCD": ("desonerado", "composicao")}
 
 
+def _gravar_json(arq, dados, **kw):
+    """Grava por inteiro ou nada: temporário na mesma pasta + troca (reinício no meio não deixa JSON cortado)."""
+    arq = Path(arq)
+    tmp = arq.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(dados, ensure_ascii=False, **kw), encoding="utf-8")
+        tmp.replace(arq)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return arq
+
+
+def _ler_manifest(mpath):
+    """manifest.json ou {} se faltar ou estiver ilegível: ele se reconstrói (só faz baixar e indexar de novo)."""
+    try:
+        return json.loads(Path(mpath).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        print(f"aviso: {mpath} ilegível ({e}); sigo como se estivesse vazio e as tabelas serão baixadas de novo")
+        return {}
+
+
 def _gravar_indice(fonte, mes, dados):
     INDICE.mkdir(parents=True, exist_ok=True)
-    arq = INDICE / f"{fonte}_{mes}.json"
-    tmp = arq.with_suffix(".tmp")
-    tmp.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(arq)
-    return arq
+    return _gravar_json(INDICE / f"{fonte}_{mes}.json", dados)
 
 
 def indexar_sinapi(xlsx, mes):
@@ -676,7 +696,7 @@ def processar_pendentes(timeout=3600):
     mpath = DL / "manifest.json"
     if not mpath.exists():
         return {"feitos": [], "erros": []}
-    man = json.loads(mpath.read_text(encoding="utf-8"))
+    man = _ler_manifest(mpath)
     feitos, erros = [], []
     s, c = man.get("sinapi") or {}, man.get("sicro") or {}
     if (s.get("mes") and _sem_oficial("SINAPI", s["mes"])) or \
@@ -801,7 +821,7 @@ def atualizar(so=None):
     Devolve {"novidades": [(fonte, mes)], "erros": [(fonte, erro)], "atuais": {fonte: mes}}."""
     DL.mkdir(parents=True, exist_ok=True)
     mpath = DL / "manifest.json"
-    man = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {}
+    man = _ler_manifest(mpath)
     novidades, erros = [], []
     for f in so or list(FONTES):
         try:
@@ -822,7 +842,7 @@ def atualizar(so=None):
         except Exception as e:
             erros.append((f, repr(e)[:200]))
             man[f + "_erro"] = repr(e)[:300]
-        mpath.write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf-8")
+        _gravar_json(mpath, man, indent=1)
     if novidades:
         organizar_como_gercon(str(DL), str(BIBLIOTECA))
         _indexar_manifest(man)

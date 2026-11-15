@@ -21,6 +21,9 @@ import html
 import re
 import sys
 
+import sei_calculos
+import sei_tubos
+
 W, H = 760, 450
 ESQ, DIR, TOPO, BASE_Y = 70, 60, 86, 330        # margens do desenho; BASE_Y = linha de baixo do terreno
 POCO = 8                                          # meia largura do poço, em px (esquemático)
@@ -28,7 +31,6 @@ PERTO = 105                                       # poços mais próximos que is
 COR = {"traco": "#1d2328", "suave": "#5a6575", "solo": "#e6e9ed", "vao": "#ffffff", "agua": "#8fbde9", "ac": "#b93a0b"}
 DEGRAU_MAX = 2.0                                  # Diretrizes de Microdrenagem, item 4.5.2: altura máxima do degrau
 RECOBRIMENTO = 1.0                                # Diretrizes, item 4.9, V (medido sobre o pavimento)
-PAREDE = 0.10                                     # parede do tubo estimada em 10% do diâmetro, como no sei_calculos
 
 
 def num(v, casas=3):
@@ -49,12 +51,8 @@ def _trechos(d):
     """Trechos válidos, com dn em metros; [] se faltar número ou se a lista não servir."""
     saida = []
     for t in (d.get("trechos") or [])[:4]:
-        try:
-            r = {k: float(str(t[k]).replace(",", ".")) for k in ("extensao", "dn", "greide_mont", "greide_jus",
-                                                                  "fundo_mont", "fundo_jus")}
-        except (KeyError, TypeError, ValueError):
-            return []
-        if r["extensao"] <= 0 or r["dn"] <= 0:
+        r = {k: _f(t.get(k)) for k in ("extensao", "dn", "greide_mont", "greide_jus", "fundo_mont", "fundo_jus")}
+        if None in r.values() or r["extensao"] <= 0 or r["dn"] <= 0:
             return []
         r["dn"] = r["dn"] / 1000 if r["dn"] > 5 else r["dn"]
         r["de"], r["para"] = str(t.get("de") or "")[:14], str(t.get("para") or "")[:14]
@@ -118,7 +116,7 @@ def perfil(d):
     for k in range(len(xs)):                            # recobrimento menor que 1,00 m (o menor entre o que chega e o que sai)
         pontas = ([(tr[k - 1]["fundo_jus"], tr[k - 1]["dn"])] if k else []) + \
                  ([(tr[k]["fundo_mont"], tr[k]["dn"])] if k < len(tr) else [])
-        rec = min(greides[k] - f - dn * (1 + PAREDE) for f, dn in pontas)
+        rec = min(greides[k] - f - dn - sei_tubos.parede(dn) for f, dn in pontas)   # parede: NBR 8890, Tabela A.1
         if rec < RECOBRIMENTO - 0.005:
             notas.setdefault(k, []).append((f"recobrimento {num(rec, 2)} m" if rec > 0 else "tubo aflora", False))
     for k, x in enumerate(xs):                          # nome e greide no topo, com guia até o terreno
@@ -228,10 +226,8 @@ RAMPA_MAX, K_MIN, CORTE_ATERRO = 9.0, 8.0, 0.50      # Diretrizes de Pavimentaç
 
 
 def _f(v):
-    try:
-        return float(str(v).replace(",", "."))
-    except (TypeError, ValueError):
-        return None
+    """Número no formato do calculos_entrada.json ("400 mm", "1.800,20"), pelo leitor do sei_calculos; None se não for."""
+    return sei_calculos.num(v)
 
 
 def _svg(p, rotulo):
@@ -260,7 +256,7 @@ def greide(d):
     p = [f'<polygon fill="{COR["solo"]}" points="' + " ".join(f"{X(x):.1f},{Y(t):.1f}" for x, t, _, _ in est)
          + f' {X(x1):.1f},{BASE_Y} {X(x0):.1f},{BASE_Y}"/>']
     fora = []
-    for (xa, ta, ga, _), (xb, tb, gb, _) in zip(est, est[1:]):
+    for (xa, ta, ga, _), (xb, tb, gb, _) in zip(est, est[1:]) if esp else []:   # sem espessura não há subleito
         for x, t, g in ((xa, ta, ga), (xb, tb, gb)):
             if abs(g - esp - t) > CORTE_ATERRO + 1e-6 and (x, t, g) not in fora:
                 fora.append((x, t, g))
@@ -291,7 +287,9 @@ def greide(d):
     p.append(_txt(ESQ, 20, f"{d.get('via') or 'Via'}: terreno (linha fina), greide (grossa) e subleito (tracejada)",
                   "start", peso="bold", tam=12))
     p.append(_txt(ESQ, 36, f"Em destaque: corte ou aterro no subleito acima de {num(CORTE_ATERRO, 2)} m "
-                           f"({len(fora)} estaca(s)); pavimento de {num(esp * 100, 1)} cm", "start", cor="suave", tam=10))
+                           f"({len(fora)} estaca(s)); pavimento de {num(esp * 100, 1)} cm" if esp else
+                  "Espessura do pavimento não informada: corte e aterro no subleito não marcados.", "start", cor="suave",
+                  tam=10))
     return _svg(p, f"Perfil de terraplenagem de {d.get('via') or 'via'}")
 
 

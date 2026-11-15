@@ -68,7 +68,6 @@ coluna "Andamento" do _indice.tsv informa isso. Se a sessão cair, faça login e
 rode de novo.
 """
 import asyncio
-import base64
 import logging
 import os
 import mimetypes
@@ -76,6 +75,7 @@ import io
 import json
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -87,6 +87,7 @@ from pathlib import Path
 import sei_unidades
 
 from playwright.async_api import async_playwright
+from playwright.async_api import TimeoutError as TimeoutNavegador
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sei_classes import categoria as categoria_documento  # noqa: E402
@@ -116,8 +117,8 @@ PASTA_PDF = Path.home() / "Downloads" / "sei_pdf"  # o script manda o Chrome sal
 PASTAS_DOWNLOAD = [PASTA_PDF, Path.home() / "Downloads"]
 TIMEOUT_PDF = 600               # segundos para o SEI gerar o PDF (processos grandes demoram)
 MAX_MB_ANEXO = 150               # anexos maiores que isto não são baixados na leitura um a um
-MAX_MB_MEMORIA = 80              # teto absoluto, mesmo com --sem-limite: o anexo passa pela memória do Chrome,
-                                 # do Playwright e do Python em base64; um de centenas de MB travou o Pi (27/10/2026)
+MAX_MB_MEMORIA = 80              # teto absoluto, mesmo com --sem-limite: o anexo fica inteiro na memória do Python
+                                 # (até 2026-11-14.4 passava pelo Chrome em base64; um de centenas de MB travou o Pi em 27/10)
 JANELA_DOC_SAIDA_DIAS = 60      # documento da GEREST que justifica a saída: até N dias antes dela
 REDE_ESPERA_MAX_MIN = 30        # internet ou SEI fora no meio da varredura: espera voltar até N min e continua
                                 # do mesmo processo; passou disso, interrompe (sem marcar todos como erro)
@@ -160,6 +161,20 @@ FRAMES_VIS = ("ifrConteudoVisualizacao", "ifrVisualizacao")
 
 class SessaoPerdida(Exception):
     pass
+
+
+class ListaIncompleta(RuntimeError):
+    """A lista da caixa não foi lida inteira (paginador sumiu, página não trocou ou lista bem menor que a anterior)."""
+
+
+def grande_demais(headers):
+    """2026-11-14 (revisão): resposta acima de MAX_MB_MEMORIA pelo content-length não é lida (o corpo ficaria inteiro
+    na memória do Python). Sem content-length, segue como antes; o caminho do anexo (buscar_arquivo) registra
+    "arquivo grande: abrir no SEI"."""
+    try:
+        return int(headers.get("content-length") or 0) > MAX_MB_MEMORIA * 1_000_000
+    except ValueError:
+        return False
 
 
 def so_digitos(texto):
@@ -235,6 +250,8 @@ async def ao_responder(estado, r):
     if "pdf" not in r.headers.get("content-type", "").lower():
         return
     leitura, gerando = estado.get("leitura", 0), estado["gerando_pdf"]
+    if not gerando and grande_demais(r.headers):     # o PDF do processo (gerando) pode passar disso e segue como antes
+        return
     try:
         corpo = await r.body()
     except Exception:
@@ -244,6 +261,40 @@ async def ao_responder(estado, r):
     elif (not gerando and not estado["gerando_pdf"] and leitura == estado.get("leitura", 0)
           and r.url not in estado.get("pdfs_vistos", ())):
         estado["pdfs"][r.url] = corpo
+
+
+RE_ANEXO_SEI = re.compile(r"controlador\.php\?acao=documento_download_anexo")
+PAGINA_NO_LUGAR_DO_PDF = "<html><body>PDF lido pelo robô</body></html>"   # curta: ler_documento a trata como vazia
+
+
+async def ao_rotear_anexo(estado, route):
+    """2026-11-14.5: o anexo em PDF que o SEI abre no quadro do documento não vai mais ao visualizador do Chrome (que
+    chegou a 1,1 GB desenhando o PDF de 44 MB do 23.24.000040466-4). O Playwright busca o arquivo, o robô guarda os
+    bytes como ao_responder guardava e o quadro recebe uma página mínima. Outros formatos seguem como antes."""
+    if route.request.resource_type != "document":
+        await route.continue_()
+        return
+    leitura, gerando = estado.get("leitura", 0), estado["gerando_pdf"]
+    try:
+        resp = await route.fetch()
+    except Exception:
+        await route.continue_()
+        return
+    if gerando or "pdf" not in resp.headers.get("content-type", "").lower():
+        await route.fulfill(response=resp)
+        return
+    if grande_demais(resp.headers):                 # não lê nem entrega ao Chrome: anexo_do_quadro registra "arquivo grande"
+        try:
+            await resp.dispose()
+        except Exception:
+            pass
+        await route.fulfill(status=200, content_type="text/html; charset=utf-8", body=PAGINA_NO_LUGAR_DO_PDF)
+        return
+    corpo = await resp.body()
+    if (not estado["gerando_pdf"] and leitura == estado.get("leitura", 0)
+            and route.request.url not in estado.get("pdfs_vistos", ())):
+        estado["pdfs"][route.request.url] = corpo
+    await route.fulfill(status=200, content_type="text/html; charset=utf-8", body=PAGINA_NO_LUGAR_DO_PDF)
 
 
 def urls_vis(page):
@@ -273,11 +324,24 @@ async def esperar_troca(page, antes, estado, timeout=TIMEOUT_DOC):
     return None
 
 
+PRAZO_NAVEGADOR = 30            # segundos para um evaluate responder; passou disso, a aba está presa
+
+
+async def avaliar(alvo, js, arg=None, t=None):
+    """evaluate com prazo: aba presa não segura a varredura para sempre. O estouro vira o TimeoutError do Playwright
+    ("Timeout ... exceeded"), que erro_de_conexao já trata como queda (recupera a aba e tenta o processo de novo)."""
+    t = PRAZO_NAVEGADOR if t is None else t
+    try:
+        return await asyncio.wait_for(alvo.evaluate(js) if arg is None else alvo.evaluate(js, arg), t)
+    except asyncio.TimeoutError:
+        raise TimeoutNavegador(f"Timeout {int(t * 1000)}ms exceeded: o navegador não respondeu") from None
+
+
 async def texto_do_frame(f):
     partes = []
     for fr in descendentes(f):
         try:
-            t = await fr.evaluate("document.body ? document.body.innerText : ''")
+            t = await avaliar(fr, "document.body ? document.body.innerText : ''")
             if t and t.strip():
                 partes.append(t.strip())
         except Exception:
@@ -387,7 +451,7 @@ async def voltar_controle(page, estado):
 
 
 async def detectar_unidade(page):
-    return await page.evaluate(r"""() => {
+    return await avaliar(page, r"""() => {
         for (const sel of ['#lnkInfraUnidade', '#selInfraUnidades option:checked',
                            'a[title*="Unidade"]']) {
             const el = document.querySelector(sel);
@@ -543,21 +607,23 @@ async def listar_caixa(page, estado, tabela):
     """tabela = 'Recebidos' ou 'Gerados'. Lê todas as páginas usando o seletor de página
     que fica no fim da coluna (o mesmo que você usa à mão)."""
     id_tabela = f"tblProcessos{tabela}"
-    itens = await page.evaluate(JS_LISTA, id_tabela)
-    pag = await page.evaluate(JS_PAGINACAO, id_tabela)
+    itens = await avaliar(page, JS_LISTA, id_tabela)
+    pag = await avaliar(page, JS_PAGINACAO, id_tabela)
     if pag and pag["total"] > 1:
         print(f"   {tabela}: {pag['total']} páginas")
         for k in range(pag["total"]):
             if k == pag["atual"]:
                 continue
-            info = await page.evaluate(JS_PAGINACAO, id_tabela)
-            if not info:
-                print(f"   aviso: paginador de {tabela} sumiu na página {k + 1}")
-                break
+            info = await avaliar(page, JS_PAGINACAO, id_tabela)
+            if not info:          # 2026-11-14 (revisão): lista pela metade virava "saíram da unidade"
+                raise ListaIncompleta(f"o paginador de {tabela} sumiu na página {k + 1} de {pag['total']}")
             await trocar_pagina(page, info["seletor"], k)
             checar_sessao(page, estado)
-            itens += await page.evaluate(JS_LISTA, id_tabela)
-        info = await page.evaluate(JS_PAGINACAO, id_tabela)     # volta para a 1ª página
+            agora = await avaliar(page, JS_PAGINACAO, id_tabela)
+            if not agora or agora["atual"] != k:
+                raise ListaIncompleta(f"a lista de {tabela} não foi para a página {k + 1} de {pag['total']}")
+            itens += await avaliar(page, JS_LISTA, id_tabela)
+        info = await avaliar(page, JS_PAGINACAO, id_tabela)     # volta para a 1ª página
         if info and info["atual"] != 0:
             await trocar_pagina(page, info["seletor"], 0)
     vistos, unicos = set(), []
@@ -568,6 +634,19 @@ async def listar_caixa(page, estado, tabela):
             unicos.append(it)
     print(f"   {tabela}: {len(unicos)} processo(s)")
     return unicos
+
+
+LISTA_MINIMA = 0.9      # lista nova com menos que 90 % da última conferida (de LISTA_PISO processos ou mais) não é confiável
+LISTA_PISO = 10
+
+
+def lista_confiavel(n_nova, conferida):
+    """A lista da caixa lida agora pode marcar saídas e virar a nova ordem? Lista bem menor que a da última
+    conferência quase sempre é leitura pela metade (SEI lento, paginador). Redistribuição real em massa: o
+    administrador roda com SEI_ACEITAR_LISTA_MENOR=1."""
+    n_ant = len((conferida or {}).get("ordem") or [])
+    return (os.environ.get("SEI_ACEITAR_LISTA_MENOR") == "1" or n_ant < LISTA_PISO
+            or n_nova >= n_ant * LISTA_MINIMA)
 
 
 def registro_basico(it, unidade):
@@ -789,9 +868,6 @@ async def listar_documentos(arvore, numero):
 # ------------------------------------------------------------ PDF DO PROCESSO
 SELETORES_BOTAO_PDF = ['a:has(img[title*="Gerar Arquivo PDF"])', 'a[title*="Gerar Arquivo PDF"]',
                        'img[title*="Gerar Arquivo PDF"]', 'img[alt*="Gerar Arquivo PDF"]']
-SELETORES_TODOS = ["label:has-text('Todos os documentos dispon')"]
-SELETORES_GERAR = ["button:has-text('Gerar')", "input[type=submit][value*='Gerar']",
-                   "input[type=button][value*='Gerar']"]
 # 2026-11-09.6: o carimbo vem na mesma linha do título ("Título (nº)   SEI 26.18.000001921-2 / pg. 103"); antes só se
 # reconhecia a linha começando com "SEI", e toda página escaneada parecia ter texto (nunca virava digitalizado)
 CARIMBO = re.compile(r"\s*SEI\s+\d[\d.]*-\d+\s*/\s*pg\.\s*\d+\s*$")
@@ -1079,6 +1155,13 @@ def eh_prancha(pg):
     return max(pg.rect.width, pg.rect.height) > A3_PONTOS * 1.05
 
 
+def liberar_mupdf():
+    """2026-11-14.5: esvazia o cache do MuPDF entre páginas. Sem isso ele guarda tudo o que leu: as 34 folhas do PDF de
+    44 MB do 23.24.000040466-4 levaram o Python a 1,8 GB (com a limpeza por página, pico de 760 MB)."""
+    if fitz is not None:
+        fitz.TOOLS.store_shrink(100)
+
+
 def texto_pagina(pg):
     """Texto da página. Em prancha > A3 o "text" do PyMuPDF sai um item por linha (rótulo separado do valor): aqui as
     palavras são agrupadas em linhas por y (tolerância de meia altura da palavra) e ordenadas por x."""
@@ -1136,8 +1219,19 @@ MAX_CHARS_ESCRITORIO = 200_000                  # texto de um anexo Word/Excel (
 
 def _soffice(entrada, formato, pasta, timeout=300):
     perfil = Path(pasta) / ".lo_perfil"           # perfil próprio: não briga com outro LibreOffice aberto
-    subprocess.run(["nice", "-n", "10", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
-                    "--convert-to", formato, "--outdir", str(pasta), str(entrada)], capture_output=True, timeout=timeout)
+    # 2026-11-14 (revisão): grupo próprio; no tempo esgotado mata o grupo inteiro (oosplash/soffice.bin ficavam órfãos)
+    p = subprocess.Popen(["nice", "-n", "10", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
+                          "--convert-to", formato, "--outdir", str(pasta), str(entrada)],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        p.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.wait()
+        raise
 
 
 def texto_de_escritorio(dados, fmt):
@@ -1176,16 +1270,23 @@ def texto_de_escritorio(dados, fmt):
                 return "\n".join(linhas)
             if fmt in FORMATOS_IMAGEM and shutil.which("tesseract"):
                 t = ""
+                if OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0] <= 0:   # 2026-11-14 (revisão): fora do saldo de OCR da execução
+                    print("      OCR: limite desta execução; a imagem fica sem texto")
+                    return ""
                 if fitz is not None:      # 2026-11-09.5: mesmo caminho do PDF, com o giro automático (foto de lado)
                     try:
                         with fitz.open(str(arq)) as im:
                             pdf = fitz.open("pdf", im.convert_to_pdf())
-                        t = "\n".join(ocr_das_paginas(pdf, range(len(pdf)))[0].values())
+                        t = "\n".join((_ocr_com_saldo(pdf, range(len(pdf))) or ({}, None))[0].values())
                     except Exception as e:
                         print(f"      (OCR da imagem pelo PyMuPDF: {e})")
                 if not t:
-                    r = subprocess.run(["nice", "-n", "10", "tesseract", str(arq), "stdout", "-l", "por"],
-                                       capture_output=True, text=True, timeout=180)
+                    inicio = time.time()
+                    try:
+                        r = subprocess.run(["nice", "-n", "10", "tesseract", str(arq), "stdout", "-l", "por"],
+                                           capture_output=True, text=True, timeout=180)
+                    finally:
+                        _OCR_GASTO[0] += time.time() - inicio
                     t = corrigir_texto(r.stdout or "")
                 return t if len(PALAVRAS_PT.findall(t)) >= 5 else ""
         except Exception as e:
@@ -1202,7 +1303,7 @@ def guardar_original(doc_id, dados, formato):
     pasta.mkdir(parents=True, exist_ok=True)
     arq = pasta / f"{doc_id}.{formato}"
     try:
-        arq.write_bytes(dados)
+        gravar_atomico(arq, dados)
         return str(arq)
     except Exception:
         return ""
@@ -1237,8 +1338,28 @@ def ocr_disponivel():
 PALAVRAS_PT = re.compile(r"\b(de|da|do|que|para|com|os|as|em|no|na|ao|por|se)\b", re.I)
 
 
+def dpi_ocr(rect, maximo=200, megapixels=12):
+    """dpi do OCR: até `maximo`, mas a imagem da página não passa de `megapixels` (foto 4000×3000 sem DPI vira página
+    de 1,4 × 1 m: a 200 dpi seriam 480 Mpx, ~1,4 GB por giro, e o Pi travava)."""
+    polegadas2 = max(rect.width * rect.height, 1) / 72 ** 2
+    return max(1, min(maximo, int((megapixels * 1e6 / polegadas2) ** 0.5)))
+
+
+def _ocr_com_saldo(pdf, indices):
+    """ocr_das_paginas dentro do saldo de OCR desta execução (OCR_SEGUNDOS_VARREDURA), somando o tempo gasto em
+    _OCR_GASTO como ler_digitalizados. None = sem saldo (nada lido; o documento fica sem marca de OCR)."""
+    saldo = OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0]
+    if saldo <= 0:
+        return None
+    inicio = time.time()
+    try:
+        return ocr_das_paginas(pdf, indices, saldo)
+    finally:
+        _OCR_GASTO[0] += time.time() - inicio
+
+
 def _ocr_pagina(pg):
-    tp = pg.get_textpage_ocr(language="por", dpi=200, full=True)   # guardar a referência: inline, o PyMuPDF a descarta antes de ler
+    tp = pg.get_textpage_ocr(language="por", dpi=dpi_ocr(pg.rect), full=True)   # guardar a referência: inline, o PyMuPDF a descarta antes de ler
     return corrigir_texto(pg.get_text("text", textpage=tp))
 
 
@@ -1253,6 +1374,7 @@ def ocr_das_paginas(pdf, indices, segundos=OCR_SEGUNDOS):
         if k >= OCR_PAGINAS or time.time() - ini > min(segundos, OCR_SEGUNDOS):
             return saida, i
         pg = pdf[i]
+        liberar_mupdf()
         try:
             giro0 = pg.rotation
             t, rot = _ocr_pagina(pg), 0
@@ -1280,15 +1402,18 @@ def pdf_para_texto(dados):
             paginas, grandes, grande = [], 0, []
             for pg in pdf:
                 paginas.append(corrigir_texto(texto_pagina(pg)).strip())
+                liberar_mupdf()
                 grande.append(max(pg.rect.width, pg.rect.height) > A3_PONTOS * 1.05)
                 grandes += grande[-1]
             n = len(paginas)
             total = sum(len(p) for p in paginas)
-            avisos, ocr, parou = [], {}, None
+            avisos, ocr, parou, tentou = [], {}, None, False
             # 2026-11-09.5: OCR por página (página sem texto no meio de páginas com texto também); prancha > A3 vai como imagem
             vazias = [i for i, t in enumerate(paginas) if len(t) < TEXTO_MINIMO_PAGINA and not grande[i]]
             if vazias and ocr_disponivel():
-                ocr, parou = ocr_das_paginas(pdf, vazias)
+                r = _ocr_com_saldo(pdf, vazias)
+                if r is not None:
+                    (ocr, parou), tentou = r, True
             texto = "\n\n".join(f"--- página {i}{' (OCR)' if i - 1 in ocr else ''} ---\n{ocr.get(i - 1) or t}"
                                 for i, t in enumerate(paginas, 1) if t or i - 1 in ocr)
             if grandes:
@@ -1296,7 +1421,7 @@ def pdf_para_texto(dados):
             if total < TEXTO_MINIMO_PAGINA * n:
                 avisos.append(f"[PDF de {n} página(s) com pouco ou nenhum texto: digitalizado ou desenho; "
                               "veja as imagens das páginas, se houver]")
-            if vazias and ocr_disponivel():       # 2026-10-24.8: digitalizado datilografado sai bem no OCR
+            if tentou:                            # 2026-10-24.8: digitalizado datilografado sai bem no OCR
                 if ocr:
                     avisos.append("[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]")
                 else:                             # a marca evita reler o documento (cache_valido) sem fim
@@ -1317,43 +1442,41 @@ def pdf_para_texto(dados):
         return f"[Erro ao ler PDF: {e}]"
 
 
+def baixar_direto(url, cabecalhos, limite):
+    """Baixa em partes, no Python, com os cookies da sessão do Chrome; desiste ao passar de `limite` bytes.
+    Devolve (tipo, bytes) ou (motivo, None)."""
+    import urllib.request
+    abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open   # o Chrome do SEI não usa proxy
+    with abrir(urllib.request.Request(url, headers=cabecalhos), timeout=120) as r:
+        tipo = (r.headers.get("content-type") or "").lower()
+        tam = int(r.headers.get("content-length") or 0)
+        if tam > limite:
+            return f"arquivo grande ({tam / 1e6:.0f} MB): abrir no SEI", None
+        partes, total = [], 0
+        while True:
+            parte = r.read(1 << 20)
+            if not parte:
+                break
+            total += len(parte)
+            if total > limite:
+                return f"arquivo grande (mais de {total / 1e6:.0f} MB): abrir no SEI", None
+            partes.append(parte)
+    return tipo, b"".join(partes)
+
+
 async def buscar_arquivo(frame, url, limite_mb=MAX_MB_ANEXO):
-    """Baixa, de dentro da página (mesma sessão), o arquivo de um anexo. Devolve
-    (tipo, bytes) ou (motivo, None)."""
+    """Baixa o arquivo de um anexo com a sessão do SEI. Devolve (tipo, bytes) ou (motivo, None).
+    2026-11-14.5: o download sai do Chrome. Antes, um fetch dentro da página juntava o arquivo e o devolvia em base64
+    pelo Playwright: um PDF de 44 MB (23.24.000040466-4, doc 11211590) levou a aba a 4,2 GB e travou o Pi (14/11).
+    Agora o Python baixa direto, em partes, com os cookies da sessão: a aba não toca nos bytes."""
+    limite = min(limite_mb, MAX_MB_MEMORIA) * 1_000_000
     try:
-        # 2026-10-27.1: lê em partes e desiste ao passar do limite (sem content-length, o arrayBuffer()
-        # carregava o arquivo inteiro antes de conferir o tamanho).
-        r = await frame.evaluate(r"""async ([u, limite]) => {
-            const ctl = new AbortController();
-            const r = await fetch(u, {credentials: 'include', signal: ctl.signal});
-            const tipo = (r.headers.get('content-type') || '').toLowerCase();
-            const tam = parseInt(r.headers.get('content-length') || '0');
-            if (tam > limite) { ctl.abort(); return {tipo, tam, grande: true}; }
-            const leitor = r.body.getReader(), partes = [];
-            let total = 0;
-            for (;;) {
-                const {done, value} = await leitor.read();
-                if (done) break;
-                total += value.length;
-                if (total > limite) { ctl.abort(); return {tipo, tam: Math.max(tam, total), grande: true, parcial: !tam}; }
-                partes.push(value);
-            }
-            const b = new Uint8Array(total);
-            let pos = 0;
-            for (const p of partes) { b.set(p, pos); pos += p.length; }
-            partes.length = 0;
-            let s = '';
-            for (let i = 0; i < b.length; i += 8192)
-                s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
-            return {tipo, tam: b.length, b64: btoa(s)};
-        }""", [url, min(limite_mb, MAX_MB_MEMORIA) * 1_000_000])
+        cookies = await frame.page.context.cookies(url)
+        cabecalhos = {"Cookie": "; ".join(f"{c['name']}={c['value']}" for c in cookies),
+                      "User-Agent": await frame.evaluate("navigator.userAgent"), "Referer": frame.url}
+        return await asyncio.to_thread(baixar_direto, url, cabecalhos, limite)
     except Exception as e:
         return f"erro ao baixar ({e})", None
-    if r.get("grande"):
-        mais = "mais de " if r.get("parcial") else ""
-        return f"arquivo grande ({mais}{r['tam'] / 1e6:.0f} MB): abrir no SEI", None
-    dados = base64.b64decode(r["b64"])
-    return r["tipo"], dados
 
 
 JS_LINKS_ANEXO = r"""() => {
@@ -2002,6 +2125,8 @@ def gerar_imagens(reg, pasta_proc, maximo=None):
                 pix = pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom))
                 nome = f"{base_nome}_p{k}.png"
                 pix.save(str(pasta_docs / nome))
+                pix = None
+                liberar_mupdf()
                 nomes.append(nome)
             if d.get("desenho") and not recortes:        # só a 1ª prancha > A3 do documento (shortcut: 4 recortes por documento, não por página; subir se houver desenho com várias pranchas grandes)
                 grande = next((i for i in indices if eh_prancha(pdf[i])), None)
@@ -2050,8 +2175,8 @@ def gravar_processo(pasta_proc, reg):
     gerar_imagens(reg, pasta_proc)
     resumo = texto_resumo(reg)
     andam = texto_andamentos(reg.get("andamentos", []))
-    (pasta_proc / "resumo.txt").write_text(resumo + "\n", encoding="utf-8")
-    (pasta_proc / "andamentos.txt").write_text(andam + "\n", encoding="utf-8")
+    gravar_atomico(pasta_proc / "resumo.txt", resumo + "\n")
+    gravar_atomico(pasta_proc / "andamentos.txt", andam + "\n")
 
     def corpo(d):
         arq = pasta_proc / "documentos" / d["arquivo"]
@@ -2062,7 +2187,7 @@ def gravar_processo(pasta_proc, reg):
     completo += [f"##### DOCUMENTO {d['ordem']:03d}: {d['nome']}{', de ' + d['data'] if d.get('data') else ''} "
                  f"[{ROTULO_TIPO.get(d['tipo'], d['tipo'])}]\n{corpo(d)}"
                  for d in docs]
-    (pasta_proc / "processo_completo.txt").write_text("\n\n".join(completo) + "\n", encoding="utf-8")
+    gravar_atomico(pasta_proc / "processo_completo.txt", "\n\n".join(completo) + "\n")
 
     escolhidos, criterio = selecionar_para_analise(reg)
     prod = producao_da_unidade(reg, corpo)
@@ -2136,7 +2261,7 @@ def gravar_processo(pasta_proc, reg):
         n = "\n\n".join(analise + [cab]).count("\n") + 3
         for k, (_, _, sec) in enumerate(secoes):
             inicios[k], n = n, n + sec.count("\n") + 2
-    (pasta_proc / "para_analise.txt").write_text("\n\n".join(analise + [cab] + [x[2] for x in secoes]) + "\n", encoding="utf-8")
+    gravar_atomico(pasta_proc / "para_analise.txt", "\n\n".join(analise + [cab] + [x[2] for x in secoes]) + "\n")
     gravar_json_atomico(pasta_proc / "dados.json", reg, indent=2)
 
 
@@ -2231,6 +2356,19 @@ def comparar_com_anterior(pasta_dia, regs, sairam=(), total=None, mesclar=False)
                ["", f"SEM ANDAMENTO DESDE A ÚLTIMA COLETA: {len(grupos['igual'])} processo(s)"])
     (pasta_dia / "_novidades.txt").write_text("\n".join(txt) + "\n", encoding="utf-8")
     gravar_json_atomico(pasta_dia / "_novidades.json", dados, indent=1)
+
+
+def gravar_novidades_do_dia(pasta_dia, regs, sairam, total=None, concluida=True):
+    """Fim da varredura da caixa (rápida ou completa). 2026-11-14 (revisão): a 2ª varredura do dia (já existe
+    _novidades.json) e a interrompida (exceção, regs parciais) mesclam nas novidades do dia em vez de reescrevê-las;
+    a interrompida não regrava o _indice.tsv. A primeira do dia, concluída, grava como sempre."""
+    mesclar = not concluida or (pasta_dia / "_novidades.json").exists()
+    if sairam:
+        gravar_atomico(pasta_dia / "_sairam.json", json.dumps(sairam, ensure_ascii=False, indent=2))
+    if regs or sairam:
+        comparar_com_anterior(pasta_dia, regs, sairam, total=total if mesclar else None, mesclar=mesclar)
+        if concluida:
+            gravar_indice(pasta_dia, regs)
 
 
 def gravar_indice(pasta_dia, regs):
@@ -2468,15 +2606,26 @@ def analisar_atribuicao(reg, unidade):
     reg["atribuicao"] = r
 
 
-def gravar_json_atomico(arq, dados, indent=None):
-    """tmp + os.replace: leitores (claude -p, bot) nunca veem arquivo vazio ou pela metade."""
+def gravar_atomico(arq, conteudo, modo=None):
+    """tmp + os.replace: leitores (claude -p, bot) nunca veem arquivo vazio ou pela metade, e um reinício no meio
+    deixa o arquivo antigo inteiro. conteudo: str (UTF-8) ou bytes. Como o replace troca o arquivo (inode novo),
+    nunca escreve por cima de um hardlink de outro dia ou de outra unidade."""
+    arq = Path(arq)
     temporario = arq.with_name(f".{arq.name}-{os.getpid()}-{time.time_ns()}.tmp")
     try:
-        temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=indent), encoding="utf-8")
-        temporario.chmod(0o600)
+        if isinstance(conteudo, (bytes, bytearray)):
+            temporario.write_bytes(conteudo)
+        else:
+            temporario.write_text(conteudo, encoding="utf-8")
+        if modo is not None:
+            temporario.chmod(modo)
         os.replace(temporario, arq)
     finally:
         temporario.unlink(missing_ok=True)
+
+
+def gravar_json_atomico(arq, dados, indent=None):
+    gravar_atomico(arq, json.dumps(dados, ensure_ascii=False, indent=indent), modo=0o600)
 
 
 def marcar_estado(numero, **campos):
@@ -2594,7 +2743,7 @@ async def consultar_saida(page, numero, unidade, estado):
         pasta = sei_unidades.raiz() / "estado" / "saidas"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / f"{slug(numero)}_andamentos.json"
-        arq.write_text(json.dumps(andamentos, ensure_ascii=False), encoding="utf-8")
+        gravar_atomico(arq, json.dumps(andamentos, ensure_ascii=False))
         s["andamentos_arquivo"] = str(arq)
     numsei, doc_nome, texto, data_doc = "", "", "", ""
     achado, docs, arvore = None, None, None
@@ -2810,10 +2959,10 @@ def ler_digitalizados(textos, docs, numero):
 
 
 async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado=False, rapido=False):
-    falharam = set(reg.get("_ids_falharam", []))
     """Processo novo: gera o PDF do processo (se falhar, lê um a um).
     Processo já coletado: lê no navegador só os documentos sem cache válido.
     Processo fora da unidade ou restrito: não gera PDF (falha ou demora) e lê um a um, rápido."""
+    falharam = set(reg.get("_ids_falharam", []))
     numero = reg["numero"]
     if rapido:
         motivo = "restrito/sigiloso" if reg.get("acesso_restrito") else "fora da caixa da unidade"
@@ -2837,8 +2986,11 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
               f"(mais que {MAX_DOCS_NAVEGADOR}): gerando o PDF do processo")
     manifesto = BASE / "cache_pdf" / f"{slug(numero)}.json"
     ids = [d["id"] for d in docs]
-    if manifesto.exists():
-        m = json.loads(manifesto.read_text(encoding="utf-8"))
+    try:                         # 2026-11-14 (revisão): manifesto ilegível (reinício no meio da gravação) = sem manifesto
+        m = json.loads(manifesto.read_text(encoding="utf-8")) if manifesto.exists() else None
+    except (OSError, ValueError):
+        m = None
+    if isinstance(m, dict) and m.get("gerado_em"):
         ult = ultimo_andamento(reg.get("andamentos", []))
         if m.get("ids") == ids and (not ult or ult <= datetime.fromisoformat(m["gerado_em"])):
             textos = {}
@@ -2855,15 +3007,14 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
         try:
             dados = await gerar_pdf_processo(page, arvore, raiz_id, estado)
             textos = mapear_documentos(docs, dividir_pdf(dados))
-            (BASE / "cache_pdf" / f"{slug(numero)}.pdf").write_bytes(dados)
+            gravar_atomico(BASE / "cache_pdf" / f"{slug(numero)}.pdf", dados)
             ler_digitalizados(textos, docs, numero)
             for i, t in textos.items():
                 if t["tipo"] in ("pdf_processo", "digitalizado"):
                     (BASE / "cache_docs" / f"{i}.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
-            manifesto.write_text(json.dumps({
+            gravar_json_atomico(manifesto, {
                 "ids": ids, "gerado_em": datetime.now().isoformat(timespec="minutes"),
-                "fora": {i: t for i, t in textos.items() if t["tipo"] not in ("pdf_processo", "digitalizado")}},
-                ensure_ascii=False), encoding="utf-8")
+                "fora": {i: t for i, t in textos.items() if t["tipo"] not in ("pdf_processo", "digitalizado")}})
             reg["fonte_textos"] = "PDF do processo gerado pelo SEI"
             fora = [d for d in docs if textos.get(d["id"], {}).get("tipo") == "fora_do_pdf" and not d["riscado"]]
             print(f"      PDF dividido: {sum(1 for t in textos.values() if t['tipo'] == 'pdf_processo')} "
@@ -2986,10 +3137,10 @@ def arq_ordem_conferida():
 
 
 def gravar_ordem_conferida(itens):
-    arq_ordem_conferida().write_text(json.dumps(
+    gravar_atomico(arq_ordem_conferida(), json.dumps(
         {"em": datetime.now().isoformat(timespec="minutes"),
          "ordem": [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in itens]},
-        ensure_ascii=False), encoding="utf-8")
+        ensure_ascii=False))
 
 
 def maior_sequencia_crescente(seq):
@@ -3463,8 +3614,8 @@ async def baixar_um_documento(page, arvore, doc, destino, estado):
         try:                                   # reserva: conversão própria do HTML
             from sei_docs import html_para_pdf
             pdf = html_para_pdf(arq)
-            if pdf:
-                return {"ok": True, "arquivo": pdf, "formato": "pdf"}
+            if pdf:                            # 2026-11-14.6: o robô avisa que não é o PDF oficial do SEI
+                return {"ok": True, "arquivo": pdf, "formato": "pdf", "convertido": True}
         except Exception as e:
             print(f"  (não converti para PDF: {e})")
         return {"ok": True, "arquivo": str(arq), "formato": "html"}
@@ -3755,6 +3906,7 @@ async def main():
 
         page.on("dialog", on_dialog)
         page.on("response", lambda r: asyncio.ensure_future(ao_responder(estado, r)))
+        await page.route(RE_ANEXO_SEI, lambda route: ao_rotear_anexo(estado, route))
         await preparar_downloads(browser, estado)
 
         if baixar:
@@ -3767,7 +3919,7 @@ async def main():
                 print(f"\nPARADO: {e}")
                 return 2
 
-        regs, sairam, itens = [], [], []
+        regs, sairam, itens, lista_caixa, concluida = [], [], [], [], False
         try:
             try:
                 await voltar_controle(page, estado)
@@ -3805,20 +3957,23 @@ async def main():
                     if it["numero"] not in vistos:
                         vistos.add(it["numero"])
                         itens.append(it)
-            na_caixa = {it["numero"] for it in itens}
-            try:                               # ordem da caixa como aparece no SEI (Recebidos, depois Gerados)
-                (sei_unidades.raiz() / "estado").mkdir(exist_ok=True)
-                (sei_unidades.raiz() / "estado" / "_ordem_caixa.json").write_text(json.dumps(
-                    {"em": datetime.now().isoformat(timespec="minutes"),
-                     "ordem": [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in itens]},
-                    ensure_ascii=False), encoding="utf-8")
-            except Exception as e:
-                print(f"(não gravei a ordem da caixa: {e})")
-            lista_caixa = list(itens)
             try:
                 conferida = json.loads(arq_ordem_conferida().read_text(encoding="utf-8"))
             except Exception:
                 conferida = {}
+            if not sem_trocar and not lista_confiavel(len(itens), conferida):
+                raise ListaIncompleta(f"a caixa veio com {len(itens)} processos e a última conferência tinha "
+                                      f"{len(conferida.get('ordem') or [])}")
+            na_caixa = {it["numero"] for it in itens}
+            try:                               # ordem da caixa como aparece no SEI (Recebidos, depois Gerados)
+                (sei_unidades.raiz() / "estado").mkdir(exist_ok=True)
+                gravar_atomico(sei_unidades.raiz() / "estado" / "_ordem_caixa.json", json.dumps(
+                    {"em": datetime.now().isoformat(timespec="minutes"),
+                     "ordem": [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in itens]},
+                    ensure_ascii=False))
+            except Exception as e:
+                print(f"(não gravei a ordem da caixa: {e})")
+            lista_caixa = list(itens)
             novos, subiram, sairam_lista = mudancas_na_ordem(itens, conferida) if conferida else ([], [], [])
             mudaram = {so_digitos(n) for n in novos + subiram}   # a varredura rápida abre estes mesmo se parados
             if leve or not so_estes:                 # 2026-11-09.5: registro de que a caixa foi verificada agora
@@ -3994,8 +4149,7 @@ async def main():
                     marcar_estado(e["numero"], em_caixa=False, saida=s_)
             if not so_estes:
                 if completa:
-                    arq_varredura().write_text(json.dumps({"ultima_completa": datetime.now().isoformat(timespec="minutes")}),
-                                             encoding="utf-8")
+                    gravar_atomico(arq_varredura(), json.dumps({"ultima_completa": datetime.now().isoformat(timespec="minutes")}))
                 elif pulados:
                     print(f"\n{pulados} processo(s) parado(s) reaproveitado(s) sem abrir (varredura rápida).")
             if tempos:
@@ -4018,7 +4172,13 @@ async def main():
                     pass
             if leve or not so_estes:                 # todos os processos da caixa foram conferidos agora
                 gravar_ordem_conferida(lista_caixa)
+            concluida = True
             print(f"\nColeta concluída: {pasta_dia}")
+        except ListaIncompleta as e:
+            # 2026-11-14 (revisão): sem marcar saídas e sem gravar a ordem; o sei_bot trata como falha da varredura (1)
+            print(f"\nLISTA INCOMPLETA: {e}. Varredura interrompida sem marcar saídas; a ordem conferida não mudou. "
+                  "Se a caixa diminuiu de verdade (redistribuição), rode de novo com SEI_ACEITAR_LISTA_MENOR=1.")
+            return 1
         except SessaoPerdida as e:
             print(f"\nPARADO: {e}")
             print("Faça login de novo e rode o mesmo comando; o que já foi coletado hoje será pulado.")
@@ -4041,12 +4201,7 @@ async def main():
             if leve and regs:         # 2026-11-09.5: leve mescla em _novidades (não mexe em _sairam nem no índice)
                 comparar_com_anterior(pasta_dia, regs, sairam, total=len(lista_caixa), mesclar=True)
             if not so_estes:
-                if sairam:
-                    (pasta_dia / "_sairam.json").write_text(json.dumps(sairam, ensure_ascii=False, indent=2),
-                                                            encoding="utf-8")
-                if regs or sairam:
-                    comparar_com_anterior(pasta_dia, regs, sairam)
-                    gravar_indice(pasta_dia, regs)
+                gravar_novidades_do_dia(pasta_dia, regs, sairam, total=len(lista_caixa) or None, concluida=concluida)
     return 0
 
 

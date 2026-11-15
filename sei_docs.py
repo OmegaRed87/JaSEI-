@@ -103,11 +103,12 @@ def procurar(numero, termo):
     docs, termo = lst["documentos"], (termo or "").strip()
     if not termo:
         return {**lst, "achados": []}
+    achados = []
     if re.fullmatch(r"\d{1,3}", termo):
         achados = [d for d in docs if str(d["ordem"]) == termo]
     elif re.fullmatch(r"\d{6,}", termo):
         achados = [d for d in docs if d["numsei"] == termo or termo in d["nome"]]
-    else:
+    if not achados and not re.fullmatch(r"\d{6,}", termo):   # número curto sem ordem igual cai nas palavras ("Despacho 466")
         palavras = [p for p in re.split(r"[\s,;]+", sem_acento(termo)) if p]
         achados = [d for d in docs if all(p in sem_acento(d["nome"]) for p in palavras)]
         if not achados:

@@ -613,6 +613,8 @@ def oficial_do_item(oficiais, tabela, cod, regime):
     if not idx:
         return None
     por_regime = idx.get(regime) or {}
+    if fonte == "SICRO" and str(cod).isdigit():
+        cod = str(cod).zfill(7)              # a planilha lê 0407819 como número (407819)
     if fonte == "SINAPI":
         tipos = ["insumo"] if "INS" in t else ["composicao", "insumo"] if t == "S" else ["composicao"]
     elif fonte == "SICRO":

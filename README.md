@@ -160,6 +160,10 @@ Regras gerais, valem em qualquer horário: limite de uso do plano esgotado bloqu
 previsto para o dia vale para todo uso automático; a rotina de recuperação de noite perdida roda até
 `RECUPERAR_ATE` (18:00). A cota do plano Claude tem janelas de 5 h e um limite semanal (`TETO_SEMANA_HORAS`).
 
+Lista da caixa incompleta: quando a lista lida no SEI vem com menos de 90 % dos processos da última conferência
+(`LISTA_MINIMA`, `LISTA_PISO` em `sei_caixa.py`), a varredura para sem marcar saídas e o administrador é avisado. Se a
+caixa diminuiu de verdade (redistribuição em massa), `/varrer aceitar` roda a varredura com `SEI_ACEITAR_LISTA_MENOR=1`.
+
 ## Testes
 
 Os testes ficam em `tests/` (arquivos `test_*.py`, `unittest`). Rode a partir da raiz do repositório:

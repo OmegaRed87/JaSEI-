@@ -307,34 +307,6 @@ def situacao_gerest(reg, a):
     return {"linhas": linhas, "resumo": resumo}
 
 
-def producao_gerest(reg, a, curta=False):
-    """O que a GEREST já produziu nesta passagem: pelo histórico e pelo texto (coleta) e,
-    se houver análise, se atende ao pedido. Texto vazio = coleta antiga sem essa informação."""
-    prod = reg.get("producao_unidade")
-    dg = (a or {}).get("documento_gerest") or {}
-    atende = dg.get("atende", "")
-    atende = "" if not atende or "avali" in atende.lower() else f"atende {atende}" if atende in ("em parte",) \
-        else ("atende" if atende.lower().startswith("sim") else "não atende" if atende.lower().startswith("n") else atende)
-    if prod is None:
-        if not dg:
-            return ""
-        partes = [dg.get("situacao", ""), dg.get("documento", ""), atende]
-        return " · ".join(x for x in partes if x)
-    validos = [x for x in prod.get("atual", []) if not x.get("cancelado")]
-    if not validos:
-        return "nada produzido nesta passagem"
-    ult = validos[-1]
-    sit = "assinado" if ult["assinado"] else "minuta SEM ASSINATURA"
-    nome = re.sub(r"\s+", " ", ult["nome"])
-    if curta:
-        extra = f" (+{len(validos) - 1})" if len(validos) > 1 else ""
-        return " · ".join(x for x in (sit, nome + extra, atende) if x)
-    linhas = [f"{x['nome']}{', de ' + x['data'] if x.get('data') else ''}: {x['situacao']}" for x in validos]
-    if atende:
-        linhas.append(f"Análise: {atende}" + (f" — {dg['observacao']}" if dg.get("observacao") else ""))
-    return "\n".join(linhas)
-
-
 def valores_das_colunas(reg, a, origem_analise, chaves=None):
     """Os mesmos valores da aba Caixa, já calculados para hoje (sem fórmulas)."""
     atr = reg.get("atribuicao", {}) or {}

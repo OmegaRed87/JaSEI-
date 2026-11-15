@@ -355,11 +355,30 @@ def numeros_do_texto(texto):
     return saida
 
 
+_MODULO_LIDO_EM = {}
+
+
+def _recarregar(modulo):
+    """Recarrega o módulo só quando o arquivo mudou (versão nova sem reiniciar o robô) ou quando a unidade ativa é
+    outra: sei_relatorio e sei_relatorio_diario fixam UNIDADE ao carregar, e era o recarregamento a cada chamada que
+    fazia o valor seguir a caixa de quem pede. Antes recarregava sempre: 92 chamadas no arquivo, ~13 ms cada no
+    Raspberry, várias por toque de botão."""
+    import importlib
+    try:
+        marca = (os.stat(modulo.__file__).st_mtime_ns, sei_unidades.ativa())
+    except (OSError, AttributeError, TypeError):
+        return importlib.reload(modulo)
+    if _MODULO_LIDO_EM.get(modulo.__name__) != marca:
+        modulo = importlib.reload(modulo)
+        _MODULO_LIDO_EM[modulo.__name__] = marca
+    return modulo
+
+
 def modulo_resumo():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
     import importlib, sei_resumo
-    return importlib.reload(sei_resumo)     # pega a versão mais nova sem reiniciar o robô
+    return _recarregar(sei_resumo)     # pega a versão mais nova sem reiniciar o robô
 
 
 FILTROS_LONGOS = {}             # filtros que não cabem nos 64 bytes do botão
@@ -714,7 +733,7 @@ def cmd_palavras(texto):
     try:
         sys.path.insert(0, str(BASE))
         import importlib, sei_busca
-        importlib.reload(sei_busca)
+        _recarregar(sei_busca)
         if resto.startswith("+"):
             ok = sei_busca.adicionar_termo(resto[1:])
             enviar("✅ Termo acrescentado. Os processos são marcados de novo na próxima busca ou planilha."
@@ -743,33 +762,25 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
         analise = b("🔬 Refazer aprofundada", f"am:{digitos}")
     else:
         analise = b("🔬 Análise aprofundada", f"am:{digitos}")
-    # 2026-11-12.7 (cartão mais leve): botões agrupados por assunto e lado a lado, dois por linha: ler, analisar,
-    # responder; a última linha é a de navegação. Cada grupo é filtrado pelo nível antes de formar os pares.
-    ler = [b("📎 Documentos", f"docs:{digitos}"), b("📋 Completo", f"full:{digitos}")]
-    if desenhos:
-        ler.append(b(f"📐 Desenhos ({desenhos})", f"dc:{digitos}:1:d"))
-    if tem_analise and tem_conferencia(digitos):       # 📐 empreendimento com conferência técnica (análise profunda)
-        ler.append(b("📐 Relatório técnico", f"ctr:{digitos}"))
-    analisar = [analise, b("🔄 Atualizar do SEI", f"var:{digitos}")]
+    # 2026-11-14.2 (cartão em 2 colunas, 3–4 linhas): ler · analisar · produzir · mais. 📐 Desenhos fica no filtro da aba
+    # 📎 Documentos; 📐 Relatório técnico foi para Mais ações e ✍️ Resposta automática para 📝 Produzir documento;
+    # 📥 Caixa sempre no fim (🏠 Início completa a linha quando sobra um botão).
+    nivel = nivel_de(chat_atual())
+    botoes = [b("📎 Documentos", f"docs:{digitos}"), b("📋 Completo", f"full:{digitos}"), analise]
     if tem_analise and analise_nao_e_opus(digitos):     # análise de Sonnet (padrão ou profunda híbrida)
-        analisar.append(b("🔬 Aprofundar com Opus", f"ao:{digitos}"))
-    responder = [b("📝 Produzir documento", f"px:{digitos}")]
+        botoes.append(b("🔬 Aprofundar com Opus", f"ao:{digitos}"))
+    botoes += [b("🔄 Atualizar do SEI", f"var:{digitos}"), b("📝 Produzir documento", f"px:{digitos}")]
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
     if mid:
-        responder.append(b("⚖️ Justificativas", f"mf:{mid}"))
-    if tem_analise:                                    # 2026-10-24.8: só o administrador vê (BOTOES_ADMIN)
-        responder.append(b("📝 Resposta automática", f"rs:{digitos}"))
-    navegar = []
-    mais = "Mais ações" + (" (📌)" if nivel_de(chat_atual()) == "admin" and acompanhado(digitos) else "")
-    if len(botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"]) > 1:
-        navegar.append(b(mais, f"pm:{digitos}"))          # só aparece se houver ação permitida lá dentro
-    navegar += [b("📥 Caixa", "go:caixa"), b("🏠 Início", "aj:inicio")]
-    nivel = nivel_de(chat_atual())
-    teclado = []
-    for grupo in (ler, analisar, responder):
-        grupo = [x for x in grupo if permitido(nivel, botao=x["callback_data"])]
-        teclado += [grupo[i:i + 2] for i in range(0, len(grupo), 2)]
-    teclado.append(navegar)
+        botoes.append(b("⚖️ Justificativas", f"mf:{mid}"))
+    mais = "🛠️ Mais ações" + (" (📌)" if nivel == "admin" and acompanhado(digitos) else "")
+    if sum(map(len, botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"])) > 1:
+        botoes.append(b(mais, f"pm:{digitos}"))           # só aparece se houver ação permitida lá dentro
+    botoes = [x for x in botoes if permitido(nivel, botao=x["callback_data"])]
+    botoes.append(b("📥 Caixa", "go:caixa"))           # 2026-11-14.3: a Caixa sempre no cartão (pedido do dono)
+    if len(botoes) % 2:
+        botoes.append(b("🏠 Início", "aj:inicio"))
+    teclado = [botoes[i:i + 2] for i in range(0, len(botoes), 2)]
     return _filtrar(teclado)
 
 
@@ -835,9 +846,9 @@ def modulo_conferencia():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
     import importlib, sei_normas, sei_relatorio, sei_relatorio_conferencia
-    importlib.reload(sei_normas)
-    importlib.reload(sei_relatorio)
-    return importlib.reload(sei_relatorio_conferencia)
+    _recarregar(sei_normas)
+    _recarregar(sei_relatorio)
+    return _recarregar(sei_relatorio_conferencia)
 
 
 def enviar_relatorio_conferencia(numero, avisar_sem=True):
@@ -874,28 +885,30 @@ def analise_nao_e_opus(digitos):
 
 
 def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
-    teclado = []
+    """2026-11-14.2: em 2 colunas, agrupado por assunto (análise · prazos e envio · GERCON · acompanhar); ◀️ Voltar
+    fecha a última linha."""
+    bt = []
     if tem_analise and profundidade != "minuciosa":
-        teclado.append([b("🧠 Reanálise padrão", f"anl:{digitos}")])
+        bt.append(b("🧠 Reanálise padrão", f"anl:{digitos}"))
     if tem_analise:
-        teclado.append([b("📝 Corrigir a análise", f"ca:{digitos}")])
-    teclado.append([b("🔎 Ver a revisão" if tem_revisao else "🔎 Revisão processual",
-                      f"rr:{digitos}" if tem_revisao else f"rv:{digitos}")])
-    if tem_analise:
-        teclado.append([b("🧮 Conferir cálculos", f"cc:{digitos}")])
-    teclado.append([b("📋 Etapa e responsável", f"gs:{digitos}"), b("📅 Prazo", f"pz:{digitos}")])
-    teclado.append([b("📤 Preparar envio", f"pe:{digitos}")])
-    teclado.append([b("📝 Só a peça técnica", f"pp:{digitos}")])
+        bt.append(b("📝 Corrigir a análise", f"ca:{digitos}"))
+        bt.append(b("🧮 Conferir cálculos", f"cc:{digitos}"))
+        if tem_conferencia(digitos):                   # 📐 empreendimento com conferência técnica (análise profunda)
+            bt.append(b("📐 Relatório técnico", f"ctr:{digitos}"))
+    bt.append(b("🔎 Ver a revisão" if tem_revisao else "🔎 Revisão processual",
+                f"rr:{digitos}" if tem_revisao else f"rv:{digitos}"))
+    bt += [b("📋 Etapa e responsável", f"gs:{digitos}"), b("📅 Prazo", f"pz:{digitos}"),
+           b("📤 Preparar envio", f"pe:{digitos}"), b("📝 Só a peça técnica", f"pp:{digitos}")]
     if sei_unidades.ativa() == "GERCON":            # fase 3: instrução de licitação
-        teclado.append([b("📝 Pacote de instrução", f"lp:{digitos}"), b("🔎 Pré-parecer", f"lq:{digitos}")])
-        teclado.append([b("📐 Orçar projeto", f"op:ini:{digitos}")])
-        teclado.append([b("🛣️ Orçar recapeamento", "op:rec"), b("💲 Preços de projetos", "op:prc")])
-        teclado.append([b("🧩 Abrir composição", "op:cmp")])
+        bt += [b("📝 Pacote de instrução", f"lp:{digitos}"), b("🔎 Pré-parecer", f"lq:{digitos}"),
+               b("📐 Orçar projeto", f"op:ini:{digitos}"), b("🛣️ Orçar recapeamento", "op:rec"),
+               b("💲 Preços de projetos", "op:prc"), b("🧩 Abrir composição", "op:cmp")]
     if nivel_de(chat_atual()) == "admin":
-        teclado.append([b("📌 Parar de acompanhar", f"ac:rm:{digitos}") if acompanhado(digitos)
-                        else b("📌 Acompanhar", f"ac:add:{digitos}")])
-    teclado.append([b("◀️ Voltar", f"pv:{digitos}")])
-    return _filtrar(teclado)
+        bt.append(b("📌 Parar de acompanhar", f"ac:rm:{digitos}") if acompanhado(digitos)
+                  else b("📌 Acompanhar", f"ac:add:{digitos}"))
+    nivel = nivel_de(chat_atual())
+    bt = [x for x in bt if permitido(nivel, botao=x["callback_data"])] + [b("◀️ Voltar", f"pv:{digitos}")]
+    return {"inline_keyboard": [bt[i:i + 2] for i in range(0, len(bt), 2)]}
 
 
 def trocar_botoes(msg_id, botoes):
@@ -1220,14 +1233,6 @@ def gerar_e_enviar_planilha(legenda_extra=""):
     enviar_arquivo(planilhas[-1], f"📊 Planilha da caixa · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
 
 
-def texto_novidades():
-    pasta = pasta_mais_recente()
-    arq = pasta / "_novidades.txt" if pasta else None
-    if not arq or not arq.exists():
-        return "Ainda não há lista de novidades. Ela sai depois da próxima atualização da caixa."
-    return arq.read_text(encoding="utf-8")
-
-
 # ------------------------------------------------------------ tarefas em segundo plano
 INTERVALO_EDICAO_S = 8          # de quantos em quantos segundos a barra de progresso é atualizada
 BOTAO_PARAR = {"inline_keyboard": [[{"text": "🛑 Parar", "callback_data": "go:parar"},
@@ -1343,6 +1348,10 @@ class Tarefa:
             self.nome, self.inicio, self.painel, self.chrome, self.parar = nome, time.time(), painel, chrome, False
             return True
 
+    def liberar(self):
+        """Solta a vaga no fim da tarefa (um só ponto: eram 19 cópias da mesma linha)."""
+        self.proc, self.nome, self.progresso, self.painel = None, "", "", None
+
     def resumo(self):
         """Texto da tarefa para o /status (o mesmo da barra, sem o título repetido)."""
         if not self.ocupada():
@@ -1375,29 +1384,36 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
     def alvo():
         ultimas = []
         try:
-            tarefa.proc = subprocess.Popen(cmd, cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                           stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL,
-                                           text=True, bufsize=1, env={**(env or os.environ), "SEI_UNIDADE": unidade,
-                                                                      "PYTHONUNBUFFERED": "1"})
-            if entrada is not None:                  # ex.: matrícula e senha da assinatura, só pela entrada padrão
-                tarefa.proc.stdin.write(entrada)
-                tarefa.proc.stdin.close()
-            for linha in tarefa.proc.stdout:
-                linha = linha.rstrip()
-                print(linha)
-                ultimas = (ultimas + [linha])[-15:]
-                m = re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha)
-                if m:
-                    tarefa.progresso = f"{m.group(1)} de {m.group(2)} ({m.group(3)})"
-                if ao_ler:
-                    try:
-                        ao_ler(linha)
-                    except Exception as e:
-                        print(f"(barra de progresso: {e})")
-                if linha.startswith("PARADO:"):
-                    enviar(f"⚠️ A leitura do SEI parou: {linha[7:].strip()}\nEntre no SEI pelo navegador do SEI e "
-                           "mande /varrer de novo. O que já foi lido é aproveitado.")
-            codigo = tarefa.proc.wait()
+            for tentativa in range(TENTATIVAS_MEMORIA + 1):   # 2026-11-14.4: repete se a guarda de memória fechou algo
+                inicio_cmd = time.time()
+                # proc local: quem roda fora da vaga não troca o processo que esta tarefa lê e espera
+                proc = tarefa.proc = subprocess.Popen(
+                    cmd, cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL, text=True, bufsize=1,
+                    env={**(env or os.environ), "SEI_UNIDADE": unidade, "PYTHONUNBUFFERED": "1"})
+                if entrada is not None:                  # ex.: matrícula e senha da assinatura, só pela entrada padrão
+                    proc.stdin.write(entrada)
+                    proc.stdin.close()
+                for linha in proc.stdout:
+                    linha = linha.rstrip()
+                    print(linha)
+                    ultimas = (ultimas + [linha])[-15:]
+                    m = re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha)
+                    if m:
+                        tarefa.progresso = f"{m.group(1)} de {m.group(2)} ({m.group(3)})"
+                    if ao_ler:
+                        try:
+                            ao_ler(linha)
+                        except Exception as e:
+                            print(f"(barra de progresso: {e})")
+                    if linha.startswith("PARADO:"):
+                        enviar(f"⚠️ A leitura do SEI parou: {linha[7:].strip()}\nEntre no SEI pelo navegador do SEI e "
+                               "mande /varrer de novo. O que já foi lido é aproveitado.")
+                codigo = proc.wait()
+                corte = corte_de_memoria(inicio_cmd) if codigo != 0 and not tarefa.parar else None
+                if corte and tentativa < TENTATIVAS_MEMORIA and aguardar_memoria(corte, painel, nome):
+                    continue
+                break
             evento("tarefa", nome=nome, comando=" ".join(str(x) for x in cmd[1:3]), codigo=codigo,
                    minutos=round((time.time() - tarefa.inicio) / 60, 1), ultimas=[l[:160] for l in ultimas[-4:]])
             ao_final(codigo, ultimas)
@@ -1408,7 +1424,7 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
                    "cartão do processo. Se o erro se repetir, avise o administrador.\n"
                    f"<code>{__import__('html').escape(str(e)[:200])}</code>", html=True)
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
             tarefa.chrome = False
 
     with tarefa.trava:                          # "se livre, ocupa" atômico: dois toques simultâneos não passam juntos
@@ -1444,9 +1460,31 @@ ENTRAR_E_REPETIR_MIN = 30          # entrar no SEI sozinho e repetir a varredura
 ENTROU_E_REPETIU = {"em": 0.0}     # time.time() da última vez
 
 
+MSG_LISTA_INCOMPLETA = ("A lista da caixa veio do SEI bem menor que a da última leitura. Parei sem marcar nenhum "
+                        "processo como saída, porque isso costuma ser leitura pela metade.")
+_AVISOU_LISTA = {}                               # unidade -> hora do último aviso (um a cada 6 h)
+
+
+def lista_incompleta(ultimas, sigla=None):
+    """O sei_caixa parou com "LISTA INCOMPLETA:" (lista bem menor que a anterior)? Avisa o administrador, com o que
+    fazer se a caixa diminuiu de verdade. Devolve True se foi esse o motivo."""
+    if not any("LISTA INCOMPLETA:" in (l or "") for l in ultimas or []):
+        return False
+    sigla = sigla or sei_unidades.ativa()
+    if time.time() - _AVISOU_LISTA.get(sigla, 0) > 6 * 3600:
+        _AVISOU_LISTA[sigla] = time.time()
+        evento("erro", onde="lista da caixa incompleta", unidade=sigla)
+        enviar(f"⚠️ <b>Lista da caixa {sigla} incompleta</b>\n{MSG_LISTA_INCOMPLETA}\nTento de novo na próxima "
+               "verificação. Se a caixa diminuiu mesmo (muitos processos redistribuídos de uma vez), confira no SEI e "
+               "mande <code>/varrer aceitar</code> com essa caixa escolhida.", html=True, chat=CHAT_ID)
+    return True
+
+
 def cmd_varrer(texto):
     numeros = numeros_do_texto(texto)
-    palavras_extra = [w for w in texto.split()[1:] if not re.fullmatch(r"complet[ao]|tud[oa]|r[aá]pid[ao]|sem|limite", w, re.I)]
+    palavras_extra = [w for w in texto.split()[1:]
+                      if not re.fullmatch(r"complet[ao]|tud[oa]|r[aá]pid[ao]|sem|limite|aceitar", w, re.I)]
+    aceitar_menor = bool(re.search(r"\baceitar\b", texto, re.I))     # redistribuição real: aceita a lista menor
     sem_limite = bool(re.search(r"sem\s*limite", texto, re.I))
     if palavras_extra and not numeros:
         enviar("Não reconheci o número do processo. Use, por exemplo, /varrer 25.18.000003980-3 "
@@ -1500,6 +1538,11 @@ def cmd_varrer(texto):
                 and time.time() - ENTROU_E_REPETIU["em"] > ENTRAR_E_REPETIR_MIN * 60)
 
     def fim(codigo, ultimas):
+        if codigo != 0 and lista_incompleta(ultimas):      # repetir daria no mesmo: avisa e segue com o que há
+            painel.concluir(MSG_LISTA_INCOMPLETA + ("" if chat_atual() == CHAT_ID else " O administrador foi avisado."),
+                            "⚠️")
+            seguir_com_a_analise()
+            return
         if (ROTINA["em_curso"] and not unico and codigo not in (0, 6) and not tarefa.parar
                 and not ROTINA.get("varredura_repetida") and dentro_da_rotina(margem_min=120)):
             ROTINA["varredura_repetida"] = True       # caiu no meio (rede, navegador): mais uma vez, reaproveitando
@@ -1595,7 +1638,8 @@ def cmd_varrer(texto):
 
     rodar_em_segundo_plano(f"varredura {alvo}", [PY, "sei_caixa.py", *numeros, *(["--completa"] if completa else []),
                                                  *(["--sem-limite"] if sem_limite else [])],
-                           fim, ao_ler=ao_ler, painel=painel)
+                           fim, ao_ler=ao_ler, painel=painel,
+                           env={**os.environ, "SEI_ACEITAR_LISTA_MENOR": "1"} if aceitar_menor else None)
 
 
 def prefixo_aviso(chat, sigla=None):
@@ -1629,6 +1673,7 @@ def coletar_unidade(sigla, leve=None):
                            env=env_unidade(sigla),
                            capture_output=True, text=True, timeout=3600)
         d = None
+        lista_incompleta((r.stdout or "").splitlines()[-8:], sigla)
         for linha in (r.stdout or "").splitlines():
             if linha.startswith("LEVE: "):
                 try:
@@ -1669,7 +1714,7 @@ def leve_outras_caixas(painel=None, texto="", icone="✅"):
             if d:
                 linhas.append(f"📍 {sigla}: " + (", ".join(partes) if partes else "nada mudou"))
     finally:
-        tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+        tarefa.liberar()
         tarefa.chrome = False
     if painel and linhas:
         painel.concluir(texto + "\n" + "\n".join(linhas), icone)
@@ -1790,8 +1835,7 @@ def pasta_consulta():
         if not link.exists() and not link.is_symlink():
             os.symlink(alvo, link)
     regras = _regras_bloqueio(str(Path.home()), str(BASE), consulta=True)
-    (pasta / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"deny": regras}}, ensure_ascii=False,
-                                                                indent=1), encoding="utf-8")
+    _gravar_json_atomico(pasta / ".claude" / "settings.json", {"permissions": {"deny": regras}}, indent=1)
     return pasta
 
 
@@ -1818,8 +1862,7 @@ def montar_unidade(sigla):
         except Exception as e:
             print(f"(atalho {link}: {e})")
     arq = r / ".claude" / "settings.json"
-    arq.write_text(json.dumps({"permissions": {"deny": regras_da_pasta(sigla)}}, ensure_ascii=False, indent=1),
-                   encoding="utf-8")
+    _gravar_json_atomico(arq, {"permissions": {"deny": regras_da_pasta(sigla)}}, indent=1)
     return r
 
 
@@ -1837,7 +1880,7 @@ def proteger_claude():
             negar = [r for r in perm.get("deny", []) if not r.startswith(("Read(//", "Edit(//", "Write(//", "Edit(**",
                                                                              "Write(**", "NotebookEdit("))]
             perm["deny"] = negar + (_regras_bloqueio(home, base, consulta) if consulta else regras_da_pasta(sei_unidades.PADRAO))
-            arq.write_text(json.dumps(atual, ensure_ascii=False, indent=1), encoding="utf-8")
+            _gravar_json_atomico(arq, atual, indent=1)
         except Exception as e:
             print(f"(não consegui gravar as regras do Claude em {pasta}: {e})")
     for sigla in sei_unidades.perfis():           # 2026-11: pasta de trabalho de cada outra unidade
@@ -2330,7 +2373,7 @@ def preparar_cad(pasta, numero):
         if str(BASE) not in sys.path:
             sys.path.insert(0, str(BASE))
         import importlib, sei_dwg
-        sei_dwg = importlib.reload(sei_dwg)
+        sei_dwg = _recarregar(sei_dwg)
 
         def baixar(ids):
             if KILL["ativo"]:
@@ -2380,6 +2423,46 @@ def precisa_analisar(numero):
     return not (pasta / "analise.json").exists() or bool(reg.get("houve_andamento"))
 
 
+ARQ_CORTES = Path.home() / "diag" / "caixa_preta" / "cortes.jsonl"   # 2026-11-14.4: protocolo com a caixa-preta
+TENTATIVAS_MEMORIA = 2
+
+
+def corte_de_memoria(desde):
+    """Processo fechado pela guarda de memória do Pi (~/diag/caixa_preta.py) desde `desde` (time.time()), ou None.
+    Uma tarefa que falhou com um corte no meio não é erro do processo: espera e repete."""
+    try:
+        for linha in reversed(ARQ_CORTES.read_text(encoding="utf-8").splitlines()[-30:]):
+            c = json.loads(linha)
+            if c.get("t", 0) >= desde - 5:
+                return c
+    except Exception:
+        pass
+    return None
+
+
+def aguardar_memoria(corte, painel=None, nome=""):
+    """Espera a pausa da caixa-preta e a memória voltar (até 15 min). False se a tarefa foi parada."""
+    volta = datetime.fromtimestamp(corte.get("retomar_em", time.time()))
+    aviso = (f"🧠 O Pi ficou sem memória e fechou {corte.get('mb', '?')} MB ({str(corte.get('cmd', ''))[:40]}); "
+             f"retomo {('a ' + nome) if nome else 'a tarefa'} às {volta:%H:%M}")
+    evento("memoria", etapa="espera", tarefa=nome or tarefa.nome, corte=str(corte.get("cmd", ""))[:120])
+    if painel:
+        painel.atualizar(detalhe=aviso, forcar=True)
+    limite = time.time() + 900
+    while time.time() < limite:
+        if tarefa.parar:
+            return False
+        livre = 0
+        try:
+            livre = int(next(l for l in open("/proc/meminfo") if l.startswith("MemAvailable")).split()[1]) // 1024
+        except Exception:
+            pass
+        if datetime.now() >= volta and livre > 1500:
+            break
+        time.sleep(10)
+    return True
+
+
 def rodar_claude(instrucao, painel=None, tipo=None, manual=False):
     """Chamada ao Claude Code. Na rotina da noite, se o limite do plano acabar, espera o reinício
     (ou ROTINA_ESPERA_LIMITE_MIN) e tenta de novo, continuando de onde parou. Entre ROTINA_HORA e
@@ -2387,6 +2470,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False):
     Com o limite esgotado (horário de reinício conhecido), não chama: devolve COTA_RESERVADA na hora."""
     comando = instrucao.split("\n", 1)[0][:80]
     tipo = tipo or tipo_da_instrucao(instrucao)
+    cortes = 0
     while True:
         if KILL["ativo"]:
             evento("claude_reservado", comando=comando, motivo="kill switch", tarefa=tarefa.nome)
@@ -2410,6 +2494,12 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False):
             if aguardar_conexao(tarefa.nome or comando):
                 continue                          # o que já foi gravado (analise.json de cada processo) fica
             tarefa.parar = True                   # encerrar: as tarefas em lotes param aqui
+            return codigo, saida
+        corte = corte_de_memoria(inicio) if codigo != 0 and not lim and not tarefa.parar else None
+        if corte and cortes < TENTATIVAS_MEMORIA:   # 2026-11-14.4: fechado pela guarda de memória: espera e repete
+            cortes += 1
+            if aguardar_memoria(corte, painel, tarefa.nome or comando):
+                continue
             return codigo, saida
         if not (lim and ROTINA.get("em_curso") and not tarefa.parar and dentro_da_rotina(margem_min=ROTINA_ESPERA_LIMITE_MIN)):
             return codigo, saida
@@ -2495,28 +2585,31 @@ def _rodar_claude(instrucao, painel=None):
     """Uma chamada ao Claude Code dentro da tarefa atual, mantendo a barra viva enquanto
     espera. Devolve (código, texto, consumo)."""
     try:
-        tarefa.proc = subprocess.Popen(comando_claude(instrucao), cwd=cwd_claude(), stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, text=True, env=ambiente_claude())
+        # processo local: outra tarefa pode trocar ou zerar tarefa.proc enquanto esta espera (erro de 11/11/2026)
+        proc = subprocess.Popen(comando_claude(instrucao), cwd=cwd_claude(), stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, env=ambiente_claude())
     except Exception as e:
         return -1, str(e), None
+    if tarefa.proc is None or tarefa.proc.poll() is not None:   # o 🛑 Parar acha este processo; o de outra tarefa viva fica
+        tarefa.proc = proc
     # a minuciosa lê o processo inteiro e confere norma por norma: tem teto próprio (TIMEOUT_PROFUNDA_MIN)
     teto = {"minuciosa": TIMEOUT_PROFUNDA_MIN, "melhoria": TIMEOUT_MELHORIA_MIN}.get(tipo_da_instrucao(instrucao),
                                                                                     TIMEOUT_ANALISE_MIN)
     limite = time.time() + teto * 60
     while True:
         try:
-            saida, _ = tarefa.proc.communicate(timeout=INTERVALO_EDICAO_S)
+            saida, _ = proc.communicate(timeout=INTERVALO_EDICAO_S)
             break
         except subprocess.TimeoutExpired:
             if time.time() > limite:
-                tarefa.proc.kill()
-                saida, _ = tarefa.proc.communicate()
+                proc.kill()
+                saida, _ = proc.communicate()
                 return -1, f"passou de {teto} min e foi interrompida", resultado_claude(saida)[1]
             if painel:
                 painel.atualizar()
     texto, custo = resultado_claude(saida)
     print(texto)
-    return tarefa.proc.returncode, texto, custo
+    return proc.returncode, texto, custo
 
 
 RELER_SE_COLETA_MAIS_VELHA_MIN = 10
@@ -2616,7 +2709,7 @@ def cmd_analisar(texto):
                 else:
                     painel.concluir(f"A análise não terminou: {erro}", "⚠️")
             finally:
-                tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+                tarefa.liberar()
 
         if not tarefa.ocupar(f"análise de {numero}", painel):
             painel.concluir(msg_ocupado(), "⏳")
@@ -2634,7 +2727,7 @@ def modulo_calculos():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
     import importlib, sei_calculos
-    return importlib.reload(sei_calculos)
+    return _recarregar(sei_calculos)
 
 
 def aplicar_calculos(numero):
@@ -2771,7 +2864,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
             else:
                 painel.concluir(explicar_claude(codigo, saida), "⚠️")
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
 
     if not tarefa.ocupar(titulo.lower(), painel):
         painel.concluir(msg_ocupado(), "⏳")
@@ -2870,6 +2963,9 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
             em_thread(rotina_continuar)
 
 
+FILA_NOITE_TRAVA = threading.Lock()     # ler-alterar-gravar da fila: a leve acrescenta enquanto a rotina analisa
+
+
 def arq_fila_noite():   # 2026-10-30.1: o que a conferência leve achou de dia
     return sei_unidades.raiz() / "estado" / "_analisar_a_noite.json"
 
@@ -2884,10 +2980,11 @@ def ler_fila_da_noite():
 def guardar_para_a_noite(numeros):
     """{número: quando entrou na fila}. A varredura da noite reaproveita a coleta da conferência leve (o processo não
     se mexe de novo na ordem) e zera o "houve_andamento": por isso vale a hora em que entrou, não o precisa_analisar."""
-    fila = ler_fila_da_noite()
-    for n in numeros:
-        fila.setdefault(n, datetime.now().isoformat(timespec="seconds"))
-    arq_fila_noite().write_text(json.dumps({"processos": fila}, ensure_ascii=False), encoding="utf-8")
+    with FILA_NOITE_TRAVA:
+        fila = ler_fila_da_noite()
+        for n in numeros:
+            fila.setdefault(n, datetime.now().isoformat(timespec="seconds"))
+        _gravar_json_atomico(arq_fila_noite(), {"processos": fila})
     return fila
 
 
@@ -2967,21 +3064,33 @@ def cartoes_da_leve(novos, triados):
 
 def analisar_fila_da_noite():
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
+    antes = set(ler_fila_da_noite())
     pendentes = pendentes_da_noite()
     fila = list(pendentes)
     if not fila:
         arq_fila_noite().unlink(missing_ok=True)
         return
+    if not tarefa.ocupar("análise dos processos da verificação de movimentações"):
+        return                                   # outro pedido pegou a vaga: a fila fica para a próxima noite
     painel = Painel(f"Rotina da noite · {plural(len(fila), 'processo')} da verificação de movimentações", "🌙")
-    resto = dict(pendentes)
-    for i, n in enumerate(fila, 1):
-        if tarefa.parar or not dentro_da_rotina(margem_min=5) or not cota_permite(previsto=custo_previsto("analise"))[0]:
-            break
-        painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n, forcar=True)
-        ok, _ = analisar_processo_agora(n, painel)
-        if ok:
-            resto.pop(n, None)
-    arq_fila_noite().write_text(json.dumps({"processos": resto}, ensure_ascii=False), encoding="utf-8")
+    feitos = []
+    try:
+        for i, n in enumerate(fila, 1):
+            if (tarefa.parar or not dentro_da_rotina(margem_min=5)
+                    or not cota_permite(previsto=custo_previsto("analise"))[0]):
+                break
+            painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n, forcar=True)
+            ok, _ = analisar_processo_agora(n, painel)
+            if ok:
+                feitos.append(n)
+    finally:
+        tarefa.liberar()                         # sem isto o nome ficava preso e a rotina esperava 10 min à toa
+    with FILA_NOITE_TRAVA:                       # relê: tira só o que analisou, sem perder o que entrou no meio
+        atual = ler_fila_da_noite()
+        for n in feitos + [n for n in antes if n not in pendentes]:   # analisados agora e os que já não esperavam
+            atual.pop(n, None)
+        _gravar_json_atomico(arq_fila_noite(), {"processos": atual})
+    resto = [n for n in fila if n not in feitos]
     painel.concluir(f"Analisei {len(fila) - len(resto)} de {plural(len(fila), 'processo')}"
                     + (f"; {len(resto)} ficam para a próxima noite." if resto else "."))
 
@@ -3152,8 +3261,7 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
         tipos.insert(0, b(f"📎 Todos ({len(todos)})", f"dc:{d}:1:"))
     for i in range(0, len(tipos), 3):
         linhas.append(tipos[i:i + 3])
-    linhas.append([b("🔎 Pedir por nome", f"ask:doc:{d}")])
-    linhas.append([b("📄 Cartão do processo", f"pc:{d}")])
+    linhas.append([b("🔎 Pedir por nome", f"ask:doc:{d}"), b("📄 Cartão do processo", f"pc:{d}")])
     botoes = {"inline_keyboard": linhas}
     if msg_id:
         editar(msg_id, texto_msg, botoes=botoes)
@@ -3224,7 +3332,7 @@ def analisar_documento(digitos, ordem):
             else:
                 painel.concluir(explicar_claude(codigo, saida), "⚠️")
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
 
     if not tarefa.ocupar(f"análise do documento {ordem}", painel):
         painel.concluir(msg_ocupado(), "⏳")
@@ -3304,7 +3412,9 @@ def mandar_documentos(numero, achados):
             if "erro" in p:
                 enviar(f"{x['nome']}: {p['erro']}")
             else:
-                aviso = "\n(página do SEI em HTML: abra no navegador)" if x.get("formato") == "html" else ""
+                aviso = ("\n(página do SEI em HTML: abra no navegador)" if x.get("formato") == "html" else
+                         "\n⚠️ PDF convertido pelo robô (o SEI não gerou o PDF oficial): a formatação pode diferir do SEI."
+                         if x.get("convertido") else "")
                 enviar_preparado(p, f"{x['nome']} — {numero}{aviso}")
 
     rodar_em_segundo_plano("download de documento", [PY, "sei_caixa.py", "--baixar-doc", numero, *pedidos], fim,
@@ -3670,8 +3780,7 @@ def fundo_pausado_ate():
 
 
 def pausar_fundo(ate):
-    ARQ_FUNDO_PAUSA.write_text(json.dumps({"ate": ate, "pausado_em": datetime.now().isoformat(timespec="seconds")}),
-                               encoding="utf-8")
+    _gravar_json_atomico(ARQ_FUNDO_PAUSA, {"ate": ate, "pausado_em": datetime.now().isoformat(timespec="seconds")})
 
 
 def proxima_rotina(agora=None):
@@ -3814,6 +3923,7 @@ def resolver_queda(decisao, automatico=False):
 ARQ_KILL = BASE / "estado" / "_kill.json"
 KILL = {"ativo": False, "desde": "", "quem": ""}
 TRAVADO = "TRAVADO: 🛑 o administrador interrompeu tudo; não uso o Claude nem o SEI até ele liberar."
+MSG_TRAVADO = "🛑 O administrador interrompeu tudo. Não uso o Claude nem o SEI até ele liberar."
 
 
 def carregar_kill():
@@ -3826,7 +3936,7 @@ def carregar_kill():
 def gravar_kill():
     try:
         ARQ_KILL.parent.mkdir(parents=True, exist_ok=True)
-        ARQ_KILL.write_text(json.dumps(KILL, ensure_ascii=False), encoding="utf-8")
+        _gravar_json_atomico(ARQ_KILL, KILL)
     except Exception as e:
         print(f"(kill switch: {e})")
 
@@ -4035,7 +4145,12 @@ BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:"
                 # "dmp:" saiu daqui em 2026-11-11: as palavras-chave do Diário Oficial são de cada usuário
                 # (dom_palavras_gravar grava no cadastro de quem pede), não do administrador
                 "rs:",                          # 2026-10-24.8: ✍️ Responder automático
-                "oj:")                          # 📎 juntar o orçamento ao SEI (navegador do robô)
+                "oj:",                          # 📎 juntar o orçamento ao SEI (navegador do robô)
+                "cx:continuar", "cx:encerrar")  # decisão depois da queda de conexão (a pergunta só vai ao admin)
+# Perguntas que um botão (callback "ask:<tipo>") pode abrir. As outras (edit_usuario, correcao, texto_minuta,
+# claude_email...) só são abertas pelo código, depois do botão próprio, que já passou pela permissão.
+ASK_POR_BOTAO = frozenset({"processo", "buscar", "varrer", "analisar", "doc", "destino", "pergunta", "acompanhar",
+                           "desacompanhar", "msg_usuario", "aviso_todos"})
 NOMES = {}                                     # primeiro nome de cada chat (do Telegram)
 ARQ_ATIVIDADE = arquivo_privado("atividade.jsonl")
 # Contato do administrador mostrado a quem pede acesso (pode ser trocado no telegram.json:
@@ -4049,8 +4164,19 @@ USUARIOS_TRAVA = threading.RLock()    # ler→alterar→gravar do _usuarios.json
 def ler_usuarios():
     try:
         d = json.loads(ARQ_USUARIOS.read_text(encoding="utf-8"))
-    except Exception:
+    except FileNotFoundError:
         d = {}
+    except Exception as e:
+        # arquivo ilegível (queda de energia, cartão): NÃO é cadastro vazio. Guarda uma cópia e marca, para ninguém
+        # gravar o vazio por cima (gravar_usuarios recusa) e ninguém cair no fluxo de pedido de acesso (nivel_de).
+        d = {"_ilegivel": True}
+        try:
+            copia = ARQ_USUARIOS.with_name(ARQ_USUARIOS.name + ".corrompido")
+            if not copia.exists():
+                shutil.copy2(ARQ_USUARIOS, copia)
+                evento("erro", onde="ler_usuarios", erro=repr(e)[:200])
+        except Exception:
+            pass
     d.setdefault("usuarios", {})
     d.setdefault("recusados", [])
     d.setdefault("convites", {})
@@ -4063,6 +4189,9 @@ def ler_usuarios():
 
 
 def gravar_usuarios(d):
+    if d.get("_ilegivel"):                      # o cadastro não abriu: gravar agora apagaria todos os usuários
+        print("(usuários) cadastro ilegível: gravação recusada; restaure o arquivo", flush=True)
+        return
     tmp = ARQ_USUARIOS.with_name(f".usuarios-{uuid.uuid4().hex}.tmp")  # nome único: threads simultâneas
     tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
     try:
@@ -4075,8 +4204,9 @@ def gravar_usuarios(d):
 def nivel_de(chat):
     if chat == CHAT_ID:
         return "admin"
-    u = ler_usuarios()["usuarios"].get(str(chat)) or {}
-    if u.get("suspenso"):
+    d = ler_usuarios()
+    u = d["usuarios"].get(str(chat)) or {}
+    if u.get("suspenso") or d.get("_ilegivel"):   # cadastro ilegível: fechado até o administrador restaurar
         return "suspenso"
     return u.get("nivel")
 
@@ -4623,16 +4753,18 @@ def revisar_saidas(limite=ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None):
         codigo, saida = rodar_claude(instrucao_de("revisar-processo.md", f"{numero} saida"), painel)
         pasta = pasta_do_processo(numero)
         arq_rev = pasta / "revisao.json" if pasta else None
-        try:
-            e = json.loads(arq_estado.read_text(encoding="utf-8"))
-            if chave:
-                e.setdefault("remessas_revisadas", []).append(chave)
-            else:
-                e["saida_revisada"] = datetime.now().isoformat(timespec="minutes")
-            _gravar_json_atomico(arq_estado, e)
-        except Exception:
-            pass
-        if arq_rev and arq_rev.exists() and arq_rev.stat().st_mtime >= inicio - 5:
+        revisada = bool(arq_rev and arq_rev.exists() and arq_rev.stat().st_mtime >= inicio - 5)
+        if revisada or codigo == 0:              # o Claude não rodou (limite, parada, rede): a saída continua na fila
+            try:
+                e = json.loads(arq_estado.read_text(encoding="utf-8"))
+                if chave:
+                    e.setdefault("remessas_revisadas", []).append(chave)
+                else:
+                    e["saida_revisada"] = datetime.now().isoformat(timespec="minutes")
+                _gravar_json_atomico(arq_estado, e)
+            except Exception:
+                pass
+        if revisada:
             feitos += 1
             carimbar_revisao(arq_rev)
             c = modulo_resumo().revisao_cartao(numero) or {}
@@ -5115,7 +5247,7 @@ def tratar(msg):
             cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
             if not cfg.get("admin_telegram"):
                 cfg["admin_telegram"] = ADMIN_CONTATO["telegram"]
-                CONFIG.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
+                _gravar_json_atomico(CONFIG, cfg)
         except Exception:
             pass
     ATUAL.msg_id = msg.get("message_id")
@@ -5208,8 +5340,8 @@ def tratar(msg):
             enviar(f"🌙 <b>Rotina da noite</b>: {'ligada' if ROTINA_ATIVA else 'desligada'}, de {ROTINA_HORA} às {ROTINA_FIM} "
                    f"({dias_da_rotina()}). Última: {ROTINA['ultima'] or 'nunca'}.\n"
                    f"Faz, nesta ordem: varredura completa à meia-noite (antes dela, a análise do que a verificação de "
-                   f"movimentações guardou) → análise das novidades e dos pendentes → até "
-                   f"{plural(qtd_saidas_noite(), 'saída conferida', 'saídas conferidas')} → análises aprofundadas "
+                   f"movimentações guardou) → análise das novidades e dos pendentes → "
+                   f"conferência de {qtd_saidas_noite()} → análises aprofundadas "
                    f"(as mais urgentes primeiro).\n"
                    f"🧠 Limite de uso do Claude: às {COTA_LIVRE_AS}, pelo menos {COTA_LIVRE_FRACAO * 100:.0f} % do limite "
                    f"de 5 h livre; as análises aprofundadas seguem o ritmo do limite semanal. Detalhes: /cota\n"
@@ -5554,6 +5686,9 @@ def tratar_botao(cq):
         trabalhar_como(sigla, digitos)
     elif acao == "ask":
         tipo, _, extra = resto.partition(":")
+        if tipo not in ASK_POR_BOTAO:            # botão forjado (ex.: ask:edit_usuario): as demais perguntas só o
+            avisar_bloqueio()                    # próprio robô abre, depois de conferir a permissão
+            return
         perguntar(tipo, extra)
     elif acao == "bs":
         cmd_buscar(f"/buscar {SUGESTOES.get(resto, '')}")
@@ -5609,7 +5744,7 @@ def tratar_botao(cq):
                     try:
                         revisar_saidas()
                     finally:
-                        tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+                        tarefa.liberar()
                 em_thread(alvo_saidas)
                 return
             if resto == "meudes":
@@ -6768,12 +6903,12 @@ def conferir_conta():
     if antes.get("email") == nova["email"] and all(not nova[k] or (antes.get(k) or nova[k]) == nova[k]
                                                    for k in ("org", "plano")):
         if antes != nova:                        # só completou um campo que faltava
-            ARQ_CONTA.write_text(json.dumps(nova, ensure_ascii=False), encoding="utf-8")
+            _gravar_json_atomico(ARQ_CONTA, nova)
         return False
     if antes.get("email"):
         with COTA_TRAVA:
             PASTA_COTAS.mkdir(parents=True, exist_ok=True)
-            arq_cota_de(antes).write_text(json.dumps(ler_cota(), ensure_ascii=False), encoding="utf-8")
+            _gravar_json_atomico(arq_cota_de(antes), ler_cota())
             c, conhecida = {}, False
             for arq in (arq_cota_de(nova), PASTA_COTAS / f"{nova['email']}.json"):   # o 2º: guardada antes de 11/11/2026
                 try:
@@ -6783,13 +6918,13 @@ def conferir_conta():
                     pass
             gravar_cota(c)
     ARQ_CONTA.parent.mkdir(parents=True, exist_ok=True)
-    ARQ_CONTA.write_text(json.dumps(nova, ensure_ascii=False), encoding="utf-8")
+    _gravar_json_atomico(ARQ_CONTA, nova)
     try:
         cfg = json.loads(ARQ_CLAUDE.read_text(encoding="utf-8"))
     except Exception:
         cfg = {}
     cfg["email"] = nova["email"]
-    ARQ_CLAUDE.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
+    _gravar_json_atomico(ARQ_CLAUDE, cfg)
     if not antes.get("email"):                   # primeira vez: só anota a conta atual
         return False
     PLANO.update(ok=None, dados={}, motivo="", ultima="", ts=0.0, avisou="", login_em=0)
@@ -7544,7 +7679,7 @@ def modulo_relatorio():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
     import importlib, sei_relatorio
-    return importlib.reload(sei_relatorio)
+    return _recarregar(sei_relatorio)
 
 
 def destinatarios_relatorio():
@@ -7586,7 +7721,7 @@ def ler_relatorio_semanal():
 
 def marcar_relatorio_semanal(ini):
     feitos = ler_relatorio_semanal() or []
-    ARQ_RELATORIO.write_text(json.dumps({"enviados": (feitos + [ini.isoformat()])[-60:]}), encoding="utf-8")
+    _gravar_json_atomico(ARQ_RELATORIO, {"enviados": (feitos + [ini.isoformat()])[-60:]})
 
 
 def gerar_e_enviar_relatorio(ini=None, chats=None, automatico=False):
@@ -7696,8 +7831,8 @@ def modulo_relatorio_diario():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
     import importlib, sei_relatorio, sei_relatorio_diario
-    importlib.reload(sei_relatorio)
-    return importlib.reload(sei_relatorio_diario)
+    _recarregar(sei_relatorio)
+    return _recarregar(sei_relatorio_diario)
 
 
 def destinatarios_relatorio_diario():
@@ -7720,7 +7855,7 @@ def ler_relatorio_diario():
 def gravar_relatorio_diario(**campos):
     d = {**ler_relatorio_diario(), **campos}
     try:
-        ARQ_RELATORIO_DIARIO.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        _gravar_json_atomico(ARQ_RELATORIO_DIARIO, d)
     except Exception as e:
         print(f"(não gravei o estado do relatório diário: {e})")
 
@@ -7752,7 +7887,7 @@ def enviar_gestao_tokens(horas=24):
         if str(BASE) not in sys.path:
             sys.path.insert(0, str(BASE))
         import importlib, sei_tokens
-        T = importlib.reload(sei_tokens)
+        T = _recarregar(sei_tokens)
         try:
             plano = [l for l in linhas_plano_status() if "Limite" in l or "janela" in l.lower()][:4]
         except Exception:
@@ -7870,8 +8005,8 @@ def modulo_relatorio_periodo():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
     import importlib, sei_relatorio, sei_relatorio_periodo
-    importlib.reload(sei_relatorio)
-    return importlib.reload(sei_relatorio_periodo)
+    _recarregar(sei_relatorio)
+    return _recarregar(sei_relatorio_periodo)
 
 
 def ler_relatorio_periodo():
@@ -7938,12 +8073,12 @@ def relatorios_de_periodo_devidos(hoje):
     if RELATORIO_MENSAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, hoje.month) and chave_m not in est["mensal"]:
         if gerar_e_enviar_relatorio_periodo("mensal", fim_mes.replace(day=1), automatico=True):
             est["mensal"] = (est["mensal"] + [chave_m])[-36:]
-            ARQ_RELATORIO_PERIODO.write_text(json.dumps(est), encoding="utf-8")
+            _gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
     chave_a = str(hoje.year - 1)
     if RELATORIO_ANUAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, 1, 2) and chave_a not in est["anual"]:
         if gerar_e_enviar_relatorio_periodo("anual", date(hoje.year - 1, 1, 1), automatico=True):
             est["anual"] = (est["anual"] + [chave_a])[-10:]
-            ARQ_RELATORIO_PERIODO.write_text(json.dumps(est), encoding="utf-8")
+            _gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
 
 
 RELACIONADOS = {"ultima": 0.0, "rodando": False}
@@ -7974,7 +8109,7 @@ def modulo_relacionados():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
     import importlib, sei_relacionados
-    return importlib.reload(sei_relacionados)
+    return _recarregar(sei_relacionados)
 
 
 def avisar_relacionados_novos(recalcular=True):
@@ -8009,7 +8144,7 @@ def avisar_relacionados_novos(recalcular=True):
                              "endereço do objeto, palavras-chave), sem IA.</i>\n\n" + "\n\n".join(blocos[:10]),
                              html=True, chat=CHAT_ID):
             avisados += novos_avisados                       # marca só depois do envio
-            arq_rel_avisados().write_text(json.dumps(avisados[-500:]), encoding="utf-8")
+            _gravar_json_atomico(arq_rel_avisados(), avisados[-500:])
     except Exception as e:
         print(f"(aviso de relacionados: {e})", flush=True)
 
@@ -8024,7 +8159,7 @@ def modulo_afastamentos():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
     import importlib, sei_afastamentos
-    return importlib.reload(sei_afastamentos)
+    return _recarregar(sei_afastamentos)
 
 
 def afastamentos_relogio():
@@ -8574,7 +8709,13 @@ def minuciosa_continua():
             numero = fila[0]
             MINUC.update(atual=numero, situacao="")
             _painel_minuc()
+            inicio_p = time.time()
             res = minuciosa_de_fundo(numero, origem="continua")
+            corte = corte_de_memoria(inicio_p) if res in ("erro", "erro_vazio") and not MINUC["parar"] else None
+            if corte and falhas.get(numero, 0) > -TENTATIVAS_MEMORIA:   # 2026-11-14.4: não é falha do processo
+                falhas[numero] = falhas.get(numero, 0) - 1
+                aguardar_memoria(corte, nome=f"análise aprofundada de {numero}")
+                continue
             if res == "ok":
                 MINUC["feitos"] += 1
             elif res == "limite" and not MINUC["parar"]:
@@ -8867,6 +9008,9 @@ def aprofundar_ate_o_fim(painel):
         PROFUNDA_AUTO.ativa = True
         try:
             ok, erro = analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")
+            corte = None if ok or tarefa.parar else corte_de_memoria(inicio)
+            if corte and aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
+                ok, erro = analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")   # 2026-11-14.4
         finally:
             PROFUNDA_AUTO.ativa = False
         evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
@@ -9008,7 +9152,7 @@ def manutencao_da_rotina():
         if str(BASE) not in sys.path:
             sys.path.insert(0, str(BASE))
         import importlib, sei_manutencao
-        M = importlib.reload(sei_manutencao)
+        M = _recarregar(sei_manutencao)
         limpeza = M.limpar()
         M.registrar_limpeza(limpeza)
         codigo = verificar_sessao()
@@ -9037,7 +9181,7 @@ def atualizar_tabelas_precos():
         return ""
     try:
         import importlib, sei_tabelas
-        r = importlib.reload(sei_tabelas).atualizar()
+        r = _recarregar(sei_tabelas).atualizar()
     except Exception as e:
         evento("tabelas", erro=repr(e)[:200])
         return f"\n⚠️ Tabelas de preços: a procura por edição nova falhou ({h_(repr(e))[:150]})"
@@ -9077,8 +9221,8 @@ def completa_devida(agora=None):
 
 
 def marcar_completa():
-    arq_completa().write_text(json.dumps({"dia": datetime.now().date().isoformat(),
-                                        "em": datetime.now().isoformat(timespec="minutes")}), encoding="utf-8")
+    _gravar_json_atomico(arq_completa(), {"dia": datetime.now().date().isoformat(),
+                                          "em": datetime.now().isoformat(timespec="minutes")})
 
 
 def completa_nesta_noite(agora=None):
@@ -9136,7 +9280,7 @@ def rotina_continuar(pular_saidas=False):
     finally:
         if ROTINA.pop("completa_agora", False) and ROTINA.get("em_curso") and not KILL["ativo"]:
             evento("rotina", etapa="completa_meia_noite", profundas=minuc)
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
             enviar(f"🌙 {datetime.now():%H:%M}: pausa nas análises aprofundadas para a <b>varredura completa da "
                    f"meia-noite</b> ({plural(minuc, 'feita')} até aqui). Depois dela vêm a análise das novidades e "
                    "a volta às análises aprofundadas.", html=True, chat=CHAT_ID)
@@ -9168,7 +9312,7 @@ def rotina_continuar(pular_saidas=False):
                html=True, botoes={"inline_keyboard": [[b("📋 Novidades", "go:novidades"), b("🔎 Revisões", "go:revisoes")],
                                                       [b("📋 Registro para estudo", "go:log")]]})
         gravar_rotina(em_curso=False, etapa="fim")
-        tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+        tarefa.liberar()
 
 
 # ------------------------------------------------------------ 🕧 conferência leve da caixa (2026-10-24.7)
@@ -9198,7 +9342,7 @@ def conferencia_leve_relogio(agora):
         if agora.weekday() >= 5:
             return
     marca = f"{agora.date().isoformat()} {pendentes[0]}"
-    arq_conferencia_leve().write_text(json.dumps({"feitas": (feitas + [marca])[-20:]}), encoding="utf-8")
+    _gravar_json_atomico(arq_conferencia_leve(), {"feitas": (feitas + [marca])[-20:]})
     em_thread(conferencia_leve, pendentes[0])
 
 
@@ -9249,8 +9393,9 @@ def conferencia_leve(hm="", tentativa=1):
             painel.concluir(texto, icone)
             em_thread(depois_da_tarefa, leve_outras_caixas, painel, texto, icone)
         if codigo != 0:                            # Chrome ocupado ou erro: as outras caixas falhariam igual; ficam para a próxima
-            painel.concluir((MSG_NAVEGADOR_OCUPADO if codigo == 6 else f"A verificação terminou com erro "
-                             f"(código {codigo}).") + " Fica para a próxima verificação ou para a varredura da noite.",
+            painel.concluir((MSG_NAVEGADOR_OCUPADO if codigo == 6 else MSG_LISTA_INCOMPLETA if lista_incompleta(ultimas)
+                             else f"A verificação terminou com erro (código {codigo}).")
+                            + " Fica para a próxima verificação ou para a varredura da noite.",
                             "⏳" if codigo == 6 else "⚠️")
             evento("conferencia_leve", codigo=codigo)
             return
@@ -9428,12 +9573,12 @@ def gravar_execucao():
     cair ou for reinstalado, o retrato que sobra diz o que foi interrompido."""
     try:
         ARQ_EXECUCAO.parent.mkdir(parents=True, exist_ok=True)
-        ARQ_EXECUCAO.write_text(json.dumps({
+        _gravar_json_atomico(ARQ_EXECUCAO, {
             "em": datetime.now().isoformat(timespec="seconds"), "tarefa": tarefa.nome,
             "tarefa_desde": datetime.fromtimestamp(tarefa.inicio).isoformat(timespec="minutes")
             if tarefa.nome and tarefa.inicio else "",
             "rotina": ROTINA.get("etapa", "") if ROTINA.get("em_curso") else "",
-            "continua": bool(MINUC.get("ativa")) and not MINUC.get("parar")}, ensure_ascii=False), encoding="utf-8")
+            "continua": bool(MINUC.get("ativa")) and not MINUC.get("parar")})
     except Exception:
         pass
 
@@ -9812,7 +9957,7 @@ def ler_melhoria():
 
 def gravar_melhoria(d):
     ARQ_MELHORIA.parent.mkdir(parents=True, exist_ok=True)
-    ARQ_MELHORIA.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    _gravar_json_atomico(ARQ_MELHORIA, d)
 
 
 def semana_iso(dia):
@@ -9965,7 +10110,7 @@ def avaliar_agentes(manual=False, semana=None):
         evento("melhoria", ok=False, erro=repr(e)[:200])
         painel.concluir(f"A avaliação não terminou. Peça de novo com /melhorias.\n<code>{h_(repr(e))[:200]}</code>", "⚠️")
     finally:
-        tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+        tarefa.liberar()
 
 
 def enviar_melhorias(pasta, res):
@@ -10071,6 +10216,9 @@ def responder_ja_sei(pergunta):
     if pergunta_indisponivel(chat_atual()):
         enviar(MSG_PERGUNTA_ROTINA, html=True)
         return
+    if KILL["ativo"]:                            # 🛑 Finalizar tudo: nada de Claude, nem pedido
+        enviar(MSG_TRAVADO)
+        return
     if pausa_semanal():
         enviar("⏳ O uso do Claude está pausado porque ele voltou a ter limite semanal. "
                "Assim que o administrador retomar, as perguntas voltam a funcionar.")
@@ -10123,7 +10271,17 @@ def _responder_ja_sei(pergunta):
     try:
         proteger_claude()
         proc = subprocess.Popen(cmd, cwd=pasta_consulta(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                env=ambiente_claude())
+                                env=ambiente_claude(), start_new_session=True)
+
+        def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+        # claude mudo (rede, login) não escreve linha nenhuma: sem o relógio, o teto abaixo nunca era conferido
+        relogio = threading.Timer(PERGUNTA_TIMEOUT_MIN * 60, encerrar)
+        relogio.daemon = True
+        relogio.start()
         for linha in proc.stdout:
             if time.time() - inicio > PERGUNTA_TIMEOUT_MIN * 60:
                 proc.kill()
@@ -10159,6 +10317,7 @@ def _responder_ja_sei(pergunta):
                 corpo = texto[-3300:] if texto else ""
                 editar(msg, f"💬 Já SEI!\n\n{corpo}\n\n{status} · {duracao(time.time() - inicio)}", html=False,
                        so_editar=True)
+        relogio.cancel()
         codigo = proc.wait(timeout=30)
     except Exception as e:
         bruto.append(repr(e))
@@ -10258,7 +10417,7 @@ def entrar_no_sei(avisar=True):
     """Login com a credencial guardada (sem tarefa em andamento). Devolve True se entrou.
     Cada tentativa vira evento("login", ok, motivo). Depois de LOGIN_AVISAR_APOS falhas seguidas o administrador é
     avisado (a qualquer hora); com a credencial recusada pelo SEI, o login automático para até alguém entrar."""
-    if not tem_credencial():
+    if not tem_credencial() or KILL["ativo"]:    # 🛑 Finalizar tudo: nem login automático
         return False
     if tarefa.ocupada():
         evento("login", ok=False, motivo=f"não tentou: tarefa em andamento ({tarefa.nome})"[:200])
@@ -10369,7 +10528,7 @@ def processar_minuta(mid, titulo, depois=None):
             else:
                 painel.concluir(explicar_claude(codigo, saida), "⚠️")
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
 
     if not tarefa.ocupar(titulo.lower(), painel):
         painel.concluir(msg_ocupado(), "⏳")
@@ -10674,6 +10833,20 @@ def destinos_sugeridos(digitos):
     return saida[:6]
 
 
+def resultado_do_preparar(codigo, ultimas, acao):
+    """Lê o envios/_preparar.json desta execução. Com o navegador ocupado (código 6) o sei_preparar sai antes de
+    apagar o arquivo: o que está lá é de outra execução e não pode ser mostrado como resultado deste pedido."""
+    if codigo == 6:
+        return {"ok": False, "mensagem": MSG_NAVEGADOR_OCUPADO + " Peça de novo em alguns minutos."}
+    try:
+        r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {"ok": False, "mensagem": "\n".join(ultimas[-4:])}
+    if r.get("acao") and r["acao"] != acao:      # sobra de outra ação
+        return {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or "A tarefa no SEI não terminou."}
+    return r
+
+
 def preparar_no_sei(acao, digitos, alvo):
     """Roda o sei_preparar.py (cria rascunho ou prepara envio) com barra. Só o administrador."""
     if tarefa.ocupada():
@@ -10713,10 +10886,7 @@ def preparar_no_sei(acao, digitos, alvo):
             painel.atualizar(min(feitos["n"] / passos, 0.95), etapa=linha[6:].strip())
 
     def fim(codigo, ultimas):
-        try:
-            r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
-        except Exception:
-            r = {"ok": False, "mensagem": "\n".join(ultimas[-4:])}
+        r = resultado_do_preparar(codigo, ultimas, acao)
         if r.get("ok"):
             if acao == "criar":
                 m = ler_minuta(alvo)
@@ -11047,7 +11217,7 @@ def ler_novo(nid):
 def gravar_novo(n):
     arq = caminho_novo(n["id"])
     arq.parent.mkdir(parents=True, exist_ok=True)
-    arq.write_text(json.dumps(n, ensure_ascii=False, indent=1), encoding="utf-8")
+    _gravar_json_atomico(arq, n, indent=1)
 
 
 def alterar_novo(nid, **campos):
@@ -11218,9 +11388,7 @@ def ler_tipos_no_sei(nid):
     if tarefa.ocupada():
         enviar(msg_ocupado())
         return
-    sessao = verificar_sessao()
-    if sessao == 2 and tem_credencial():
-        sessao = 0 if entrar_no_sei(avisar=False) else 2
+    sessao = sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
     if sessao != 0:
         enviar(f"⚠️ Não consegui ler a lista de tipos (SEI: {DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "ou escreva o tipo como aparece no SEI.",
@@ -11237,7 +11405,7 @@ def ler_tipos_no_sei(nid):
             r = rodar_preparar(["tipos"], painel)
             painel.concluir(esc(r.get("mensagem") or "A leitura não terminou."), "✅" if r.get("ok") else "⚠️")
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
             tarefa.chrome = False
         novo_perguntar(nid)
 
@@ -11382,7 +11550,7 @@ def conferir_planilha(msg):
         if str(BASE) not in sys.path:
             sys.path.insert(0, str(BASE))
         import importlib, sei_orcamento
-        O = importlib.reload(sei_orcamento)
+        O = _recarregar(sei_orcamento)
         ref, ult = O.referencias_padrao()
         res = O.conferir(arq, referencias=ref, ultimas=ult)
     except Exception as e:
@@ -11391,7 +11559,7 @@ def conferir_planilha(msg):
                f"({str(e).replace(TOKEN, '***')[:300]})")
         return
     res["chat"] = chat_atual()                     # a rotina noturna avisa quem mandou quando sair tabela nova
-    (pasta / "conferencia.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    _gravar_json_atomico((pasta / "conferencia.json"), res, indent=1)
     registrar("conferir planilha", f"{nome}: {len(res['achados'])} achados")
     try:                                           # 📐 planilha de um orçamento do robô, editada: vira a aprovada?
         aprovar = botoes_aprovacao(nome, msg.get("caption"), pasta.name)
@@ -11433,7 +11601,7 @@ def reavaliar_planilhas(dias=120):
     """🌙 Madrugada: planilhas conferidas nos últimos `dias` (a última de cada nome de arquivo) com data-base
     anterior à tabela mais nova ganham a simulação da revisão, uma vez por conjunto de edições, para quem mandou."""
     import importlib, sei_orcamento
-    O = importlib.reload(sei_orcamento)
+    O = _recarregar(sei_orcamento)
     ref, ult = O.referencias_padrao()
     enviados = 0
     with sei_unidades.usar("GERCON"):
@@ -11474,7 +11642,7 @@ def preparar_tabelas_e_planilhas():
     por arquivo no Pi, com prioridade baixa) e reavalia as planilhas já conferidas. Roda em segundo plano."""
     try:
         import importlib, sei_tabelas
-        r = importlib.reload(sei_tabelas).processar_pendentes()
+        r = _recarregar(sei_tabelas).processar_pendentes()
         evento("tabelas", indexados=len(r["feitos"]), erros=r["erros"][:5])
         if r["erros"]:
             enviar("⚠️ Tabelas oficiais de preços: não consegui converter ou indexar " + "; ".join(r["erros"][:3])
@@ -11625,7 +11793,7 @@ def classificar_novo(nid):
                 painel.concluir("O Claude não classificou; usei o nome dos arquivos. Confira abaixo.", "⚠️")
             mostrar_novo(nid)
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
 
     if not tarefa.ocupar("classificação dos documentos", painel):
         painel.concluir(msg_ocupado(), "⏳")
@@ -11735,6 +11903,8 @@ def corrigir_novo(nid, texto):
 
 def rodar_preparar(args, painel, de=0.0, ate=1.0):
     """sei_preparar.py dentro da tarefa atual (bloqueia). Devolve o _preparar.json."""
+    if KILL["ativo"]:                            # 🛑 Finalizar tudo: nada de SEI, nem pedido
+        return {"ok": False, "mensagem": MSG_TRAVADO}
     proc = subprocess.Popen([PY, "sei_preparar.py", *args], cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             stdin=subprocess.DEVNULL, text=True, bufsize=1,
                             env={**env_unidade(), "PYTHONUNBUFFERED": "1"})
@@ -11767,9 +11937,7 @@ def criar_novo_no_sei(nid):
     if tarefa.ocupada():
         enviar(msg_ocupado(), botoes={"inline_keyboard": [[b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
         return
-    sessao = verificar_sessao()
-    if sessao == 2 and tem_credencial():
-        sessao = 0 if entrar_no_sei(avisar=False) else 2
+    sessao = sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
     if sessao != 0:
         enviar(f"⚠️ Não comecei: o SEI não está pronto ({DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "e depois em 🔄 Tentar de novo.",
@@ -11829,7 +11997,7 @@ def criar_novo_no_sei(nid):
                 mostrar_novo(nid)
             perguntar_analise_novo(nid)
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
             tarefa.chrome = False
 
     em_thread(alvo)
@@ -11869,9 +12037,7 @@ def abrir_pedido_do_portal(pasta):
     with sei_unidades.usar(sei_unidades.PADRAO):                # os pedidos do portal são da GEREST
         pedido = sei_portal.ler_pedido(pasta)
         nome = pedido["requerimento"]["empreendimento"]
-        sessao = verificar_sessao()
-        if sessao == 2 and tem_credencial():
-            sessao = 0 if entrar_no_sei(avisar=False) else 2
+        sessao = sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
         if sessao != 0:
             if not pedido.get("avisado_sessao"):                # um aviso só; abre sozinho quando a sessão voltar
                 sei_portal.anotar(pasta, avisado_sessao=True)
@@ -11901,7 +12067,7 @@ def abrir_pedido_do_portal(pasta):
                 numero = r["numero"]
                 novo = json.loads(arq.read_text(encoding="utf-8"))
                 novo["numero"] = numero
-                arq.write_text(json.dumps(novo, ensure_ascii=False, indent=1), encoding="utf-8")
+                _gravar_json_atomico(arq, novo, indent=1)
                 sei_portal.anotar(pasta, processo_sei=numero)
                 registrar("processo novo (portal)", numero)
             painel.atualizar(0.1, etapa=f"Processo {numero} criado. Incluindo os documentos…", forcar=True)
@@ -11937,7 +12103,7 @@ def abrir_pedido_do_portal(pasta):
             evento("erro", onde="abrir_pedido_do_portal", erro=repr(e)[:300])
             painel.concluir(f"A abertura do pedido do portal ({esc(nome)}) parou: {esc(repr(e)[:200])}", "⚠️")
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
             tarefa.chrome = False
 
 
@@ -12201,7 +12367,7 @@ def pre_parecer(digitos, modalidade=""):
             painel.concluir("Pré-parecer pronto: o resultado está na mensagem abaixo.")
             enviar(texto_pre_parecer(numero, r), html=True)
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
 
     if not tarefa.ocupar("pré-parecer", painel):
         painel.concluir(msg_ocupado(), "⏳")
@@ -12238,6 +12404,8 @@ def tratar_botao_licitacao(acao, resto, msg_id):
         return
     partes = resto.split(":")
     digitos = partes[0]
+    if not digitos.isdigit():                    # botão forjado: o número vira nome de arquivo (arq_pacote)
+        return
     if acao == "lp":
         menu_pacote(digitos, msg_id)
     elif acao == "lm" and len(partes) >= 2 and partes[1] == "cont":
@@ -12275,7 +12443,7 @@ _TRAVA_ORCANDO = threading.Lock()
 def _montagem():
     import importlib
     import sei_montagem
-    return sei_montagem if "unittest" in sys.modules else importlib.reload(sei_montagem)
+    return sei_montagem if "unittest" in sys.modules else _recarregar(sei_montagem)
 
 
 def numero_do_processo(digitos):
@@ -12386,6 +12554,10 @@ FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, pre
 
 def gravar_info_obra(digitos, texto):
     M = _montagem()
+    with _TRAVA_ORCANDO:                # o orçamento em andamento grava o estado no fim: o formulário se perderia
+        if digitos in ORCANDO:
+            enviar("⏳ Estou refazendo o orçamento deste processo. Mande as informações de novo quando a revisão chegar.")
+            return
     novo, erros = M.ler_info(texto)
     est = M.estado_obra(digitos)
     info = {**(est.get("info") or {}), **novo}
@@ -12408,7 +12580,7 @@ def sugestoes_do_claude(dir_rev, data_base):
     except Exception:
         return {}
     sug = _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
-    alvo.write_text(json.dumps(sug, ensure_ascii=False, indent=1), encoding="utf-8")
+    _gravar_json_atomico(alvo, sug, indent=1)
     return sug
 
 
@@ -12752,7 +12924,7 @@ def juntar_ao_sei(digitos):
     try:
         _juntar_ao_sei(M, digitos, plan, est, numero)
     finally:
-        tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+        tarefa.liberar()
         tarefa.chrome = False
 
 
@@ -12766,9 +12938,7 @@ def _juntar_ao_sei(M, digitos, plan, est, numero):
                + "".join(f"\n• {m}" for m in msgs[:5])
                + (f"\n… e mais {len(msgs) - 5}" if len(msgs) > 5 else ""))
         return
-    sessao = verificar_sessao()
-    if sessao == 2 and tem_credencial():
-        sessao = 0 if entrar_no_sei(avisar=False) else 2
+    sessao = sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
     if sessao != 0:
         enviar(f"⚠️ Não comecei: o SEI não está pronto ({DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "e peça de novo.",
@@ -13390,6 +13560,8 @@ def tratar_botao_orcar(acao, resto, msg_id):
         return
     partes = resto.split(":")
     sub, digitos = partes[0], (partes[1] if len(partes) > 1 else "")
+    if digitos and not digitos.isdigit():        # botão forjado: o número vira nome de pasta (pasta_obra)
+        return
     if acao == "op" and sub == "ini":
         menu_orcar(digitos, msg_id)
     elif acao == "op" and sub == "ok":
@@ -13416,6 +13588,10 @@ def tratar_botao_orcar(acao, resto, msg_id):
         if not arq or papel not in M.PAPEIS:
             enviar("⚠️ Não encontrei a planilha recebida. Mande-a de novo com o número do processo na legenda.")
             return
+        with _TRAVA_ORCANDO:            # o orçamento em andamento grava o estado no fim: a aprovação se perderia
+            if digitos in ORCANDO:
+                enviar("⏳ Estou refazendo o orçamento deste processo. Aprove de novo quando a revisão chegar.")
+                return
         M.marcar_aprovada(digitos, arq, papel, "telegram")
         registrar("orçamento aprovado", f"{digitos} {papel}: {arq.name}")
         editar(msg_id, f"✅ {esc(arq.name)} é agora a versão aprovada ({papel}). A próxima revisão parte dela.", html=True)
@@ -13829,17 +14005,23 @@ def menu_produzir(digitos, msg_id=None):
     """📝 Produzir documento: análise técnica (com revisão das pendências), as outras peças pelos modelos
     da GEREST, ou um documento livre (Despacho, Ofício, Memorando…)."""
     numero = modulo_resumo().formatar_numero(digitos)
-    linhas = [[b("📐 Análise técnica", f"pa:{digitos}")]]
+    bt = [b("📐 Análise técnica", f"pa:{digitos}")]
     for i, mod in enumerate(ler_modelos()):
         if not modelo_numerado(mod):                 # termo e despachos pelos modelos, direto
-            linhas.append([b(mod.get("botao") or mod["nome"], f"pt:{digitos}:{i}")])
-    linhas.append([b("📝 Outro documento", f"rd:{digitos}")])
-    linhas.append([b("◀️ Voltar", f"pc:{digitos}")])
+            bt.append(b(mod.get("botao") or mod["nome"], f"pt:{digitos}:{i}"))
+    bt.append(b("📝 Outro documento", f"rd:{digitos}"))
+    pasta = pasta_do_processo(digitos)
+    if pasta and (pasta / "analise.json").exists():  # 2026-11-14.3: veio do cartão; só o administrador vê (BOTOES_ADMIN)
+        bt.append(b("✍️ Resposta automática", f"rs:{digitos}"))
+    nivel = nivel_de(chat_atual())
+    bt = [x for x in bt if permitido(nivel, botao=x["callback_data"])] + [b("◀️ Voltar", f"pc:{digitos}")]
+    linhas = [bt[i:i + 2] for i in range(0, len(bt), 2)]
     texto = (f"📝 <b>Produzir documento</b> · {numero}\nQual documento?\n\n"
              "📐 <b>Análise técnica</b>: mostro as pendências da análise para você manter, justificar ou descartar; "
              "depois, você escolhe o modelo (correções ou aprovação).\n"
              "📝 <b>Outro documento</b> (Despacho, Ofício, Memorando, Nota Técnica, Informação, Parecer ou o tipo que "
              "você digitar): não tem modelo. O Claude redige a partir da leitura do processo ou revisa o seu texto.\n"
+             "✍️ <b>Resposta automática</b>: o Claude escolhe e redige a resposta do processo sozinho.\n"
              "Os demais botões são os modelos da unidade.\n"
              "<i>Em todos, você confere os trechos marcados [CONFERIR] e escolhe o nível de acesso antes de ir ao SEI.</i>")
     if msg_id:
@@ -14062,7 +14244,7 @@ def modulo_dom():
         import sei_dom
         _DOM_MOD.update(mod=sei_dom, mtime=mtime)
     elif mtime and mtime != _DOM_MOD["mtime"]:
-        _DOM_MOD.update(mod=importlib.reload(_DOM_MOD["mod"]), mtime=mtime)
+        _DOM_MOD.update(mod=_recarregar(_DOM_MOD["mod"]), mtime=mtime)
     return _DOM_MOD["mod"]
 
 
@@ -15378,6 +15560,8 @@ def mostrar_menu(nome="inicio", msg_id=None):
 
 
 def perguntar(acao, extra=""):
+    if acao not in PERGUNTAS:                    # tipo desconhecido não deixa espera gravada
+        return
     if acao == "pergunta" and pergunta_indisponivel(chat_atual()):
         enviar(MSG_PERGUNTA_ROTINA, html=True)
         return
@@ -15471,7 +15655,7 @@ def _responder_pergunta(texto):
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             enviar("❔ Isto não parece um e-mail. Toque em 🔑 Entrar no Claude e mande de novo.")
             return True
-        ARQ_CLAUDE.write_text(json.dumps({"email": email}), encoding="utf-8")
+        _gravar_json_atomico(ARQ_CLAUDE, {"email": email})
         enviar("🔑 Anotado. Abrindo o login do claude.ai…")
         em_thread(entrar_no_claude)
         return True
@@ -15524,7 +15708,7 @@ def _responder_pergunta(texto):
         elif chat_atual() == CHAT_ID:
             cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
             cfg["matricula"] = mat
-            CONFIG.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
+            _gravar_json_atomico(CONFIG, cfg)
             enviar(f"✅ Anotado: {mat}.", botoes={"inline_keyboard": [[b("👤 Meus processos", "go:meus")]]})
         else:
             with USUARIOS_TRAVA:
@@ -15665,6 +15849,8 @@ def conversa(texto, nome=""):
 # ------------------------------------------------------------ busca no SEI e depois de criar documento
 def coletar_processo(numero, painel, de=0.0, ate=1.0):
     """sei_caixa.py de um processo só, dentro da tarefa atual (bloqueia). Devolve o código de saída."""
+    if KILL["ativo"]:                            # 🛑 Finalizar tudo: nada de SEI, nem pedido
+        return -1
     try:
         proc = subprocess.Popen([PY, "sei_caixa.py", numero], cwd=BASE, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, bufsize=1,
@@ -15768,7 +15954,7 @@ def procurar_no_sei(numero, documento=False):
                                ". A leitura do processo terminou com problema; o que foi lido vem a seguir."),
                             "✅" if codigo == 0 else "⚠️")
         finally:
-            tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+            tarefa.liberar()
             tarefa.chrome = False
         if achado:
             mostrar_achado(achado["processo"], achado["doc"])
@@ -15827,7 +16013,7 @@ def depois_de_criar(digitos, mid):
                         "A leitura do processo terminou com problema; confira o documento no SEI.",
                         "✅" if codigo == 0 else "⚠️")
     finally:
-        tarefa.proc, tarefa.nome, tarefa.progresso, tarefa.painel = None, "", "", None
+        tarefa.liberar()
         tarefa.chrome = False
     numsei = m.get("numero_sei", "")
     x = None
@@ -16146,7 +16332,7 @@ def laco_sessao():
     while True:
         try:
             chrome_livre = not tarefa.ocupada() or not tarefa.chrome
-            if MANTER_SESSAO_MIN and chrome_livre:
+            if MANTER_SESSAO_MIN and chrome_livre and not KILL["ativo"]:   # travado: nem o ping abre o SEI
                 codigo_ping = verificar_sessao()
                 SESSAO["ultima"], SESSAO["codigo"], SESSAO["ts"] = datetime.now().strftime("%d/%m %H:%M"), codigo_ping, time.time()
                 evento("sessao", codigo=codigo_ping, durante=tarefa.nome or "", motivo=SESSAO.get("motivo", ""))

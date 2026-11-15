@@ -84,12 +84,18 @@ def texto(v):
 def analise_de(pasta_proc, dia, novidade):
     arq = pasta_proc / "analise.json"
     if arq.exists():
-        return json.loads(arq.read_text(encoding="utf-8")), ""
+        try:
+            return json.loads(arq.read_text(encoding="utf-8")), ""
+        except Exception:                          # arquivo truncado/ilegível = sem análise (como sei_resumo.ler_json)
+            return {}, "sem análise"
     if novidade in ("sem mudança", "sem andamento"):
         for anterior in sorted((p for p in (sei_unidades.raiz() / "caixa").iterdir() if p.is_dir() and p.name < dia), reverse=True):
             arq = anterior / pasta_proc.name / "analise.json"
             if arq.exists():
-                return json.loads(arq.read_text(encoding="utf-8")), f"análise de {anterior.name}"
+                try:
+                    return json.loads(arq.read_text(encoding="utf-8")), f"análise de {anterior.name}"
+                except Exception:
+                    continue
     return {}, "sem análise"
 
 

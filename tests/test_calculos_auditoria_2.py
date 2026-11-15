@@ -106,8 +106,8 @@ class TestRede(unittest.TestCase):
         sec = secao(rede(trecho(cota_fundo_mont=798.575, cota_fundo_jus=798.075)), "rede")   # 0,985 m
         self.assertFalse(com(sec, "VERIFICAR", "Recobrimento"))
         self.assertTrue(com(sec, "ALERTA", "Recobrimento", "2 cm"))
-        sec = secao(rede(trecho(cota_fundo_mont=798.7, cota_fundo_jus=798.2)), "rede")       # 0,86 m
-        self.assertTrue(com(sec, "VERIFICAR", "Recobrimento estimado de 0,86 m", "poço de visita PV1",
+        sec = secao(rede(trecho(cota_fundo_mont=798.7, cota_fundo_jus=798.2)), "rede")       # 0,85 m (parede 45 mm)
+        self.assertTrue(com(sec, "VERIFICAR", "Recobrimento estimado de 0,85 m", "poço de visita PV1",
                             "terreno 800,00", "fundo 798,70", "parede, estimada", "1,00 m sobre o pavimento",
                             "confirme se o trecho fica sob a via"))
 
@@ -126,7 +126,7 @@ class TestRede(unittest.TestCase):
     def test_03b_recobrimento_diz_a_extensao_e_orienta(self):
         # 2026-11-12.1: 0,86 m de recobrimento a montante e 2,60 m a jusante: só o começo do trecho fica abaixo de 1,00 m
         sec = secao(rede(trecho(cota_fundo_mont=798.7, cota_fundo_jus=796.46, extensao=13.57)), "rede")
-        self.assertTrue(com(sec, "VERIFICAR", "Recobrimento estimado de 0,86 m", "Só 1,1 m do trecho, junto a PV1",
+        self.assertTrue(com(sec, "VERIFICAR", "Recobrimento estimado de 0,85 m", "Só 1,1 m do trecho, junto a PV1",
                             "confirme se o trecho fica sob a via", "chegada a reservatório"))
         self.assertFalse(C.fora_da_via({"pv_mont": "PV3", "pv_jus": "PV4", "descricao": "Residencial Boa Vista"}))
 
@@ -198,7 +198,7 @@ class TestSarjetas(unittest.TestCase):
         sec = secao({"sarjetas": [sarjeta(declividade_pct=0.4)]}, "sarjetas")
         self.assertTrue(com(sec, "VERIFICAR", "0,5%", "4.2.3") or [i for i in sec["itens"] if i["base"].endswith("4.2.3")])
         grande = sarjeta(area_ha=3.0)                                        # Q bem acima da capacidade
-        sec = secao({"sarjetas": [grande]}, "sarjetas")
+        sec = secao({"sarjetas": [dict(grande, n_bl=0)]}, "sarjetas")    # sem n_bl é ALERTA (dado ausente)
         self.assertTrue(com(sec, "VERIFICAR", "não há boca de lobo"))
         sec = secao({"sarjetas": [dict(grande, n_bl=1, cap_bl_ls=50)]}, "sarjetas")
         self.assertFalse(com(sec, "VERIFICAR", "boca de lobo"))

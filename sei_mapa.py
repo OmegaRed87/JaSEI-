@@ -17,6 +17,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -154,7 +155,7 @@ def geocodificar(consulta):
         r = None
     cache[chave] = r
     ARQ_GEOCODE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ARQ_GEOCODE.with_suffix(".tmp")                # leitura concorrente de meio arquivo apagaria o cache inteiro
+    tmp = ARQ_GEOCODE.with_name(f"{ARQ_GEOCODE.name}.{os.getpid()}.{threading.get_ident()}.tmp")                # leitura concorrente de meio arquivo apagaria o cache inteiro
     tmp.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
     os.replace(tmp, ARQ_GEOCODE)
     return tuple(r) if r else None

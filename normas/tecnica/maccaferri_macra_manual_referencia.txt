@@ -1,0 +1,624 @@
+Fonte: Manual de Referência_Macra_R4.pdf
+
+[pág. 1]
+Manual de Referência
+
+[pág. 2]
+Sumário
+
+               2                 Introdução
+
+               8                 Considerações de cálculo
+
+               10                Determinação das velocidades e da vazão
+
+               16                Determinação das tensões de arraste
+
+               21                Referências
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018   Página | 2
+
+[pág. 3]
+Introdução
+
+               Esse documento descreve o método de cálculo utilizado no Macra Studio para verificação de seções de canais.
+
+               Portanto, as equações, conceitos e parâmetros hidráulicos adotados serão demonstrados.
+
+               O revestimento de canalizações é um tipo de proteção para estabilização e controle de cursos d’água. É realizado a
+
+               fim de limitar processos erosivos, proteger estruturas ribeirinhas, aumentar a capacidade de fluxo e/ou promover a
+
+               revitalização do curso e seu entorno.
+
+               Dados de entrada
+
+               Vazão de projeto
+
+               É a vazão de enchente estimada para um curso d’água de acordo com a contribuição de sua bacia hidrográfica para
+
+               um determinado período de retorno.
+
+               Borda livre (mínima)
+
+               É o desnível medido entre o topo da seção do canal e a lâmina d’água, conforme demonstra a Figura 1. A borda livre
+
+               mínima é um intervalo de segurança para possíveis vazões superiores à vazão de projeto (deve respeitar as diretrizes
+
+               do órgão regulador responsável pelo local de realização da obra hidráulica).
+
+                                                                       Figura 1
+
+               Declividade longitudinal
+
+               É relação entre o desnível do ponto inicial (montante) e final (jusante) do canal pela distância horizontal entre os
+
+               dois pontos. Pode ser expressa em m/m ou em porcentagem, conforme a Figura 2.
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                                    Página | 3
+
+[pág. 4]
+Figura 2 – Inclinação de uma reta
+
+               Velocidade admissível do solo
+
+               Parte do fluxo de água se desvia entre as pedras do Colchão Reno ® ou Gabião e atinge o solo de base, ou seja, o
+
+               solo abaixo do revestimento está sujeito a uma velocidade de fluxo residual conforme demonstra a Figura 3. A
+
+               velocidade admissível do solo deve ser maior que a velocidade residual incidente.
+
+                                      Figura 3 – Esquema do fluxo em canais revestidos com Colchão Reno® ou Gabiões
+
+               Dados da curva (quando se aplicar)
+
+               Caso um trecho curvo esteja sendo analisado, deve-se informar o raio do eixo do canal conforme indica a Figura 4.
+
+                                                           Figura 4 - Indicação do raio da curva
+
+               Geometria da seção
+
+               Deve-se informar a dimensão e a inclinação de cada trecho da seção para determinar a geometria.
+
+               Materiais de revestimento
+
+               Após a definição da geometria, deve-se selecionar o material de cada trecho da seção a partir do banco de dados.
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                                   Página | 4
+
+[pág. 5]
+Dados de saída
+
+               Velocidade média
+
+               A velocidade média é determinada a partir da equação de Manning e deve ser comparada com os valores admissíveis
+
+               dos materiais.
+
+               Área molhada
+
+               É a área da seção do canal em que efetivamente passa o fluxo de água, conforme indicado na Figura 5.
+
+                                                                        Figura 5
+
+               Perímetro molhado
+
+               É o perímetro da área molhada, descontando-se a superfície da lâmina d’água conforme indica a Figura 6.
+
+                                                                        Figura 6
+
+               Raio hidráulico
+
+               É a relação entre a área molhada e o perímetro molhado.
+
+                                                                       Área molhada
+                                                              Rh=
+                                                                     Perímetro molhado
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                                     Página | 5
+
+[pág. 6]
+Altura da lâmina d’água
+
+               É o desnível entre o fundo do canal e lâmina d’água, conforme indica a Figura 7.
+
+                                                                       Figura 7
+
+               Vazão máxima
+
+               É a vazão máxima que atinge a borda livre limite, conforme indica Figura 8.
+
+                                                                       Figura 8
+
+               Tensão de arraste
+
+               É a tensão de cisalhamento atuante sobre o leito do canal, ocasionada pelo fluxo. O critério de cálculo varia se a
+
+               tensão calculada está atuando no fundo ou nas margens da seção, e também, se o trecho analisado é reto ou curvo.
+
+               Os valores obtidos devem ser comparados com a tensão de arraste admissível dos materiais selecionados.
+
+               Velocidade residual
+
+               É a velocidade do fluxo que passa entre as pedras de preenchimento do Colchão Reno® ou Gabião e atinge o solo de
+
+               base, conforme já indicado na Figura 3. Se houver geotêxtil na interface solo-gabião, considera-se o fluxo entre o
+
+               geotêxtil e o solo de base.
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                                    Página | 6
+
+[pág. 7]
+Número de Froude
+
+               É um número adimensional, quociente da força de inércia pela força da gravidade que caracteriza o fluxo como
+
+               subcrítico/fluvial, crítico ou supercrítico/torrencial.
+
+               Borda livre (calculada)
+
+               É o desnível medido entre o topo da seção do canal e a lâmina d’água calculada (se a vazão de projeto for
+
+               considerada).
+
+               Rugosidade equivalente
+
+               Quando a seção do canal é composta por subtrechos de materiais distintos, ou seja, cada subtrecho apresenta uma
+
+               rugosidade diferente, a rugosidade equivalente é determinada antes de calcular a vazão.
+
+      MACRA 1                                                     Rev 3 – Outubro, 2018                            Página | 7
+
+[pág. 8]
+Considerações de cálculo
+
+               O Macra Studio analisa canais com escoamento de superfície livre com base no escoamento permanente uniforme
+
+               turbulento em condutos rugosos.
+
+               Escoamento de superfície livre: Ocorre pela ação da aceleração da gravidade;
+
+                                                                       Figura 9
+
+               Escoamento permanente: A lâmina d’água ou vazão não varia com o passar do tempo;
+
+                                                                       Figura 10
+
+               Escoamento uniforme: A profundidade do fluxo é a mesma em qualquer seção do canal (seção constante);
+
+                                                                       Figura 11
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                             Página | 8
+
+[pág. 9]
+Escoamento turbulento: As partículas se movem em trajetórias irregulares;
+
+                                                                       Figura 12
+
+               Fluxo turbulento em conduto rugoso: As asperezas do revestimento superam a subcamada limite laminar.
+
+                                                                       Figura 13
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                              Página | 9
+
+[pág. 10]
+Determinação das velocidades e da vazão
+
+               Equação de Manning
+
+               Elaborada por Robert Manning a partir de várias equações diferentes, verificada e simplificada por outros estudiosos,
+
+               essa equação pode ser considerada a mais utilizada para determinação da velocidade de fluxos uniformes em canais
+
+               abertos:
+
+                            1     2                                                                                              (I)
+                       𝑉=     . 𝑅ℎ3 . 𝐼
+                            𝑛
+
+               Onde:
+
+                       𝑉 → Velocidade média [m/s]
+
+                       𝑛 → Coeficiente de rugosidade
+
+                       𝑅ℎ → Raio hidráulico [m]
+
+                       𝐼 → Declividade longitudinal do canal [m/m]
+
+               Equação da continuidade
+
+               Para qualquer fluxo, a vazão pode ser expressa por:
+
+                       𝑄 = 𝑉. 𝐴                                                                                                 (II)
+
+               Onde “A” é área molhada. Se o escoamento for permanente uniforme, então o fluxo é contínuo, ou seja, em
+
+               diferentes seções do canal será:
+
+                       𝑄 = 𝑉1 . 𝐴1 = 𝑉2 . 𝐴2 = ⋯ 𝑉𝑥 . 𝐴𝑥                                                                       (III)
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                                   P á g i n a | 10
+
+[pág. 11]
+Determinação da vazão
+
+               Portanto, a vazão pode ser expressa por: I → II
+
+                            𝐴     2    1                                                                                     (IV)
+                       𝑄=     . 𝑅ℎ3 . 𝐼2
+                            𝑛
+
+               Rugosidade equivalente
+
+               O coeficiente “𝑛” é uma variável estabelecida para cada tipo de material. Quando há mais de um tipo de material no
+
+               perímetro molhado da seção, determina-se a rugosidade equivalente conforme sugerido por Horton e Einstein
+
+               (Chow, 1959):
+
+                                                        2
+                                                                                                                              (V)
+                                        ∑𝑁         1,5 3
+                                         1 (𝑃𝑁 . 𝑛𝑁 )
+                       𝑛𝑒𝑞𝑢𝑖𝑣𝑎𝑙𝑒𝑛𝑡𝑒 = [                ]
+                                              𝑃
+
+               Onde:
+
+                       𝑃𝑁 → Comprimento do subtrecho [m]
+
+                       𝑛𝑁 → Rugosidade do subtrecho
+
+               A Figura 14 demonstra exemplo de coeficientes mistos de rugosidade:
+
+                                                                            Figura 14
+
+               Observa-se que existe mais de um material revestindo o perímetro do canal.
+
+               Destrinchando a equação “V”:
+
+                                                                      2
+                                                                                                                             (VI)
+                           (𝑃1 . 𝑛11,5 + 𝑃2 . 𝑛21,5 + ⋯ + 𝑃𝑁 . 𝑛𝑁1,5 ) 3
+                       𝑛=[                                            ]
+                                                𝑃
+
+      MACRA 1                                                       Rev 3 – Outubro, 2018                            P á g i n a | 11
+
+[pág. 12]
+Coeficientes de rugosidade de alguns materiais podem ser verificados na Tabela 1.
+
+                                                                                                                    Tabela 1 - Valores
+
+                                                                                    Rugosidade                      do coeficiente "n"
+                                                   Material
+                                                                            Não vegetado    Vegetado                 de rugosidade
+                                       Areia fina                                0,0200                   ~
+                                       Areia e cascalho                          0,0200                   ~
+                                       Cascalho grosso                           0,0250                   ~
+                                       Seixo e brita                             0,0350                   ~
+                                       Argila rija (coesiva)                     0,0250                   ~
+                                       Xisto com base coesiva                    0,0250                   ~
+                                       Silte com seixo                           0,0300                   ~
+                                       Placa de grama                            0,0400                0,0800
+                                       Arbustos                                  0,0400                0,1200
+                                       Grade de galhos                           0,0400                0,1500
+                                       Capim                                     0,0400                0,1100
+                                       Proteção com salgueiros                   0,0400                0,1400
+                                       GabionMats 0.30m                          0,0301                0,1000
+                                       Gabiões 0.50m                             0,0301                0,1000
+                                       Gabiões 1.00m                             0,0301                0,1000
+                                       Colchão Reno 0.17m                        0,0277                0,1200
+                                       Colchão Reno 0.23m                        0,0277                0,1200
+                                       Colchão Reno 0.30m                        0,0277                0,1200
+                                       Macmat R1 6822                            0,0303                0,1000
+                                       Macmat R1 8127                            0,0303                0,1000
+                                       Riprap/Pedra Argamassada                  0,0400                0,1000
+                                       Blocos Articulados                        0,0200                0,0800
+
+               Determinação da vazão em canais compostos
+
+               Quando a seção é composta, sabe-se pela experiência que o fluxo tem um comportamento diferenciado nos setores
+
+               laterais em relação ao setor principal. Isso pode ser verificado na Figura 15:
+
+                                        Figura 15 – Isopletas de velocidade em uma seção (adaptado de Chow, 1959)
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                                    P á g i n a | 12
+
+[pág. 13]
+Portanto, calcula-se separadamente a vazão de cada setor e faz-se a somatória final, conforme é demonstrado pela
+
+               equação “VII” e a Figura 16.
+
+                       𝑄𝑇 = 𝑄1 +𝑄2 +𝑄3                                                                                           (VII)
+
+                                                                Figura 16 – Seção composta
+
+               Determinação da velocidade média
+
+               Para determinar a velocidade média final, faz-se a relação da vazão total pela área molhada total (Equação II):
+
+                            𝑄
+                       𝑉=
+                            𝐴
+
+               Deve-se comparar a velocidade média com a velocidade admissível de cada material de revestimento do canal.
+
+               Algumas velocidades admissíveis de materiais podem ser verificadas nas Tabelas 2 e 3 e na Figura 17.
+
+                                      Tabela 2 - Velocidade admissível de alguns tipos de solo (adaptado de Chow, 1959)
+
+                                                                                   Velocidade Admissível
+                                                        Material
+                                                                                             [m/s]
+                                           Areia Fina                                         0,76
+                                           Areia e Cascalho                                   1,50
+                                           Cascalho Grosso                                    1,82
+                                           Seixo e brita                                      1,67
+                                           Argila rija (coesiva)                              1,52
+                                           Xisto com base coesiva                             1,80
+                                           Silte com seixo                                    1,67
+
+      MACRA 1                                                      Rev 3 – Outubro, 2018                                  P á g i n a | 13
+
+[pág. 14]
+Tabela 3 - Velocidade admissível das soluções MACCAFERRI
+
+                                                                                            Velocidade Admissível
+                                                            Material
+                                                                                                     [m/s]
+                                            Gabião 0.50m - d 50 = 0.21 m                              7.60
+                                            Colchão Reno 0.17m - d 50 = 0.10 m                        4.20
+                                            Colchão Reno 0.23m - d 50 = 0.12 m                        5.50
+                                            Colchão Reno 0.30m - d 50 = 0.15 m                        6.40
+                                            Macmat R                                            1,50 - 3,00(*)
+                                     * Para duração menor que 60 horas (Utah water research Laboratory)
+
+                                            Figura 17 – Velocidade admissível de solos coesivos (adaptado de Chow, 1959)
+
+               Para determinação da velocidade admissível dos solos granulares, pode-se utilizar a equação “VIII” (Chen, et al.,
+
+               1984):
+
+                        𝑉𝑎 = 1,67. 𝑑𝑚 0,5                                                                                        (VIII)
+
+               Onde:
+
+                        𝑉𝑎 → Velocidade admissível [m/s]
+
+                        𝑑𝑚 → Diâmetro médio do material [mm]
+
+      MACRA 1                                                       Rev 3 – Outubro, 2018                                  P á g i n a | 14
+
+[pág. 15]
+Velocidade residual
+
+               Para os gabiões e sistemas riprap, deve-se calcular a velocidade do fluxo residual que passa por dentro do
+
+               revestimento e chega na interface do revestimento com o solo. Essa velocidade residual pode ser estimada através
+
+               da equação adaptada de Manning (Chen, et al., 1984):
+
+                            1
+                                       2
+                                  𝑑𝑚 3 1                                                                                        (IX)
+                       𝑉𝑏 =    . ( ) . 𝐼2
+                            𝑛𝑓     2
+
+               Onde:
+
+                       𝑉𝑏 → Velocidade residual [m/s]
+
+                       𝑛𝑓 → Coeficiente de rugosidade médio (abaixo do revestimento)
+
+                       𝑑𝑚 → Diâmetro médio da pedra de preenchimento [m]
+
+                       𝐼 → Declividade longitudinal do canal [m/m]
+
+               Na presença de geotêxtil, para encontrar a velocidade aproximada na interface geotêxtil/solo de base, divide-se o
+
+               valor de “Vb” por três (adaptado de Chen, et al., 1984).
+
+               A velocidade residual atuante na interface do solo com o geotêxtil deve ser inferior à velocidade admissível do solo
+
+               em questão. Algumas velocidades admissíveis de solos podem ser verificadas na Tabela 2 e na Figura 17.
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                                    P á g i n a | 15
+
+[pág. 16]
+Determinação das tensões de arraste
+
+               Em um curso d’água, o fluxo exerce uma força que atua no leito do canal, paralela ao fluxo, chamada de tensão de
+
+               arraste ou tensão de cisalhamento. O esquema de forças do canal está representado na Figura 18, onde as forças
+
+               atuantes são representadas: pela força atuante da água a montante do bloco em análise na direção do escoamento
+
+               “F1” mais o peso do bloco, “γ.A.L.senα” , onde “γ” é o peso específico da água, “A” é a área molhada da seção, “L” é
+
+               o comprimento do bloco em análise e “α” é o ângulo de inclinação do fundo. As forças resistentes são representadas:
+
+               pela força resistente da água a jusante do bloco em análise contra a direção do escoamento “F2” mais a tensão
+
+               resistente ocasionada pelo leito “τ0 . P. L”, onde “τ0 " é a tensão de arraste e “P” é o perímetro molhado (Porto, 2006):
+
+                                  Figura 18 – Forças atuantes em uma determinada massa de fluido (adaptado de Porto, 2006)
+
+                       ∑ 𝐹𝑥 = F1 + γ. A. L. senα − F2 − τ0 . P. L                                                                     (X)
+
+               Se o escoamento é uniforme, então F1 = F2:
+
+                                                          γ. A. senα
+                       γ. A. L. senα = τ0 . P. L → τ0 =              → τ0 = γ. Rh. senα
+                                                               𝑃
+
+               Para ângulos α < 6°, pode ser feita a aproximação:
+
+                       senα ≅ tgα ≅ I
+
+               Portanto:
+
+      MACRA 1                                                        Rev 3 – Outubro, 2018                                   P á g i n a | 16
+
+[pág. 17]
+𝜏0 = 𝛾 . 𝑅ℎ . 𝐼                                                                                                  (XI)
+
+               Onde “𝛾” é o peso específico da água.
+
+               Tensão de arraste nas margens
+
+               A tensão de arraste não é uniformemente distribuída em um canal. Ela pode variar conforme o formato da seção,
+
+               conforme ilustra a Figura 19:
+
+                               Figura 19 – Distribuição da tensão de arraste em uma seção trapezoidal (adaptada de Chow, 1959)
+
+               Para determinar a tensão máxima atuante nas margens do canal pode-se extrair o valor do coeficiente de minoração
+
+               (Km) da Figura 20 conforme a geometria da seção (onde “Z” é a relação de inclinação do talude, H:Z; V:1). Para a
+
+               simplificação do processo de verificação de revestimentos uniformes, Km=0.75 pode ser adotado.
+
+                                Figura 20 – Relação de tensão atuante nas margens pela tensão atuante no fundo (Lane, 1952)
+
+      MACRA 1                                                    Rev 3 – Outubro, 2018                                           P á g i n a | 17
+
+[pág. 18]
+Portanto, para obter a tensão de arraste atuante nas margens:
+
+                              𝜏𝑚 = 𝜏0 . 𝐾𝑚                                                                                                (XII)
+
+               À medida que o ponto de análise se aproxima à lâmina d’água, a tensão de arraste atuante é reduzida conforme
+
+               mostra a Figura 19 (adaptado de OLSEN e FLOREY, 1952, apud LANE, 1952). Quando as margens são divididas em
+
+               dois ou três subtrechos, é possível estimar o novo coeficiente de tensão arraste proporcional a altura d’água que
+
+               cada um está localizado, conforme demonstrado no exemplo da Figura 21.
+
+                          Figura 21 - Exemplo de coeficiente de tensão de arraste proporcional à altura de aplicação dos revestimentos
+
+               Para determinar a variação do coeficiente, foi utilizada a pesquisa de Olsen e Florey (1952).
+
+               Tensão de arraste em trechos curvos
+
+               Trechos curvos podem apresentar um acréscimo de tensão no fundo e na margem externa do canal. Para determinar
+
+               a relação de acréscimo é possível utilizar o gráfico da Figura 22.
+
+                                 Figura 22 – Coeficiente de acréscimo de tensão em canais curvos (adaptado de S.C.S., 1977)
+
+      MACRA 1                                                     Rev 3 – Outubro, 2018                                            P á g i n a | 18
+
+[pág. 19]
+Multiplica-se o coeficiente “Kc” encontrado na abcissa do gráfico pelas tensões atuantes de um trecho reto, para se
+
+               obter as tensões do trecho curvo.
+
+                              𝜏𝑚𝑐 = 𝜏𝑚 . 𝐾𝑐                                                                                  (XV)
+
+                              𝜏0𝑐 = 𝜏0 . 𝐾𝑐                                                                                  (XVI)
+
+               Onde “𝜏𝑚𝑐 ” é a tensão de arraste atuante na margem externa da curva, e “𝜏0𝑐 ” é a tensão de arraste atuante no
+
+               fundo do trecho curvo.
+
+               Os resultados obtidos de tensão de arraste em qualquer uma das situações já citadas devem ser comparados com os
+
+               valores admissíveis dos materiais. Alguns valores podem ser verificados na Tabela 4.
+
+                                                 Tabela 4 – Tensão de arraste admissível de alguns materiais
+
+                                                                               Tensão de arraste admissível
+                                                  Material
+                                                                              Sem vegetação Com vegetação
+                                    Areia fina                                       3.5                       ~
+                                    Areia e cascalho                                 15.3                      ~
+                                    Cascalho grosso                                   32                       ~
+                                    Seixo e brita                                    52.6                      ~
+                                    Argila rija (coesiva)                             22                       ~
+                                    Xisto com base coesiva                            32                       ~
+                                    Silte com seixo                                   38                       ~
+                                    Placa de grama                                    10                       30
+                                    Arbustos                                          10                       60
+                                    Grade de galhos                                   50                       300
+                                    Capim                                             10                       50
+                                    Proteção com salgueiros                           20                       100
+                                    GabionMats 0.30m                                  336                      450
+                                    Gabiões 0.50m - d50 = 21 cm                       470                      500
+                                    Gabiões 1.00m - d50 = 21 cm                       470                      500
+                                    Colchão Reno 0.17m - d50 = 10 cm                  224                      400
+                                    Colchão Reno 0.23m - d50 = 12 cm                  268                      450
+                                    Colchão Reno 0.30m - d50 = 15 cm                  336                      450
+                                    Macmat R1 6822                                    171                      332
+                                    Macmat R1 8127                                    188                      349
+                                    Riprap/Pedra Argamassada                          300                      350
+                                    Blocos Articulados                                250                      350
+
+               Para Gabiões e Colchões Reno® é possível estimar a tensão de arraste admissível através do parâmetro de Shields:
+
+                              𝜏𝑎 = 𝐶∗ . (𝛾𝑆 − 𝛾). 𝑑𝑚                                                                       (XIII)
+
+      MACRA 1                                                    Rev 3 – Outubro, 2018                                P á g i n a | 19
+
+[pág. 20]
+Onde “𝐶∗ ” é o parâmetro de Shields (para gabiões e colchões Reno pode-se considerar no máximo 0,14) e “𝛾𝑆 ” é o
+
+               peso específico da pedra de preenchimento em N/m³.
+
+               Nas margens, a tensão admissível de gabiões, colchões e solos granulares sofre uma redução. Essa tensão pode ser
+
+               obtida através da equação “XIV”.
+
+                                                                                                                           (XIV)
+                                          𝑠𝑒𝑛2 𝜃
+                       𝜏𝑐,𝑚 = 𝜏𝑐 . √1 −
+                                          𝑠𝑒𝑛2 𝜙
+
+               Onde “𝜃” é o ângulo do talude e “𝜙” é o ângulo de repouso do material. Para margens com inclinação superior a
+
+               45°, a tensão admissível nas laterais do canal pode ser estimada através da multiplicação da tensão admissível do
+
+               material por 0,57.
+
+               A tensão admissível do geocomposto MacMat R pode ser determinada através das equações da Tabela 5. A duração
+
+               máxima estudada é de 60 horas.
+
+                                                        Tabela 5 – Tensão admissível do MacMat R
+
+                                                                   Tensão admissível [N/m²]
+                                    Material
+                                                           Sem vegetação              Com vegetação
+                              MacMat R 6822         𝜏𝑐= 0.011 t² – 2.567 t + 184 𝜏𝑐 = 0.0314 t² – 4.994 t + 356
+                              MacMat R 8127         𝜏𝑐= 0.0079 t² – 2.425 t + 201 𝜏𝑐= 0.0414 t² – 5.638 t + 376
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018                                P á g i n a | 20
+
+[pág. 21]
+Referências
+
+               CHOW, V. T. Open-channel Hydraulics. Tokyo: McGRAW-HILL, 1959.
+
+               Soil Conservation Service, Design of Open Channels - Technical Release N° 25. Washington
+               D.C.:, Engineering Division, U.S. Department of Agriculture, 1977.
+
+               LANE, E. W.. Progress report on results of studies on design of stable channels – Hyd -
+               352. Denver:, U.S. Department of the interior , 1952.
+
+               Natural Resources Conservation Service, National Engineering Handbook – Part 654.
+               Washington D.C.: Engineering Division, U.S. Department of Agriculture, 2007. Chap. 8
+
+               OLSEN, O.J. FLOREY Q.L. Sedimentation Studies in Open Channels: Boundary Shear and
+               Velocity Distribution by Membrane Analogy, Analytical and Finite Difference Method,
+               reviewed by D. Metterry and R.F. Glover, USBR, Lab. Report No. SP-34, 1952.
+
+               PORTO, R. M. Hidráulica básica. 4ª Ed. São Carlos: EESC-USP, 2006.
+
+               CHEN, Y.H. SIMONS, D.B. SWENSON, L. J. – Hydraulic test to develop design criteria for
+               the use of Reno mattress. Fort Collins: Civil Engineering Department – Engineering Research
+               Center – Colorado State University, 1984.
+
+      MACRA 1                                                  Rev 3 – Outubro, 2018            P á g i n a | 21

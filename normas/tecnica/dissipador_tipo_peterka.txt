@@ -1,0 +1,1862 @@
+Fonte: DISSIPADOR TIPO PETERKA.pdf
+
+[pág. 1]
+VERTEDORES
+
+DISSIPADOR TIPO VI - PETERKA
+
+LLLLLLLLLLILLALLLALL LADA da a
+
+[pág. 2]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA |
+DEPART.º DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+CAPÍTULO IV
+VERTEDORES
+
+4.1 — Generalidades
+
+Vertedores: são aberturas ou entalhes na parte superior de uma
+parede, através dos quais o líquido escoa. Sua principal
+utilização é na medição de vazão das canalizações
+abertas e no controle do escoamento em galerias e
+
+canais.
+
+na é; a N Face ou
+N N Montante
+
+N N
+
+RE
+o
+a
+
+(H) Carga > é a altura d' água sobre a soleira, medida suficientemente a
+montante para não ser influenciada pelo abaixamento da superfície (d >
+5H).
+
+e — espessura da soleira
+
+Veia ou Lâmina Vertente > é a veia líquida que escoa pelo vertedor.
+Altura do Vertedor ( P ) — é a diferença entre a soleira do vertedor e
+fundo do canal.
+
+Vertedor de soleira Fina ou Delgada — quando a lamina vertente toca a
+crista do vertedor segundo uma linha.
+
+P, > altura da água a fusante do vetor.
+
+Vertedor de Soleira Espessa — Existe atrito entre a lamina e o vertedor.
+
+[pág. 3]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA |
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Lâmina livre — quando existe aeração na sua face inferior e a água escoa
+
+livremente no canal de jusante.
+
+Classificação dos Vertedores:
+
+Simples ( retangular , triangular , etc.)
+Quanto a Forma E
+Compostas (retangular + triangular, etc)
+
+Livres ou Completos — nível de água a jusante
+y inferior a crista. (P >P,)
+Quanto a altura da Soleira
+Incompletos ou Afogados — nível de água a
+
+jusante acima da crista (P< P,)
+
+Vertedor de Soleira delgada
+
+Quanto a Espessura da Parede Vertedor de Soleira espessa (e > 0,66 H)
+
+Vertedores contraídos ou com contração lateral
+Quanto a Largura ( comprimento soleira < largura do canal )
+Vertedores sem contração lateral
+
+(comprimento soleira = largura do canal)
+
+GULLLLLLLLDLLLLLLLLLLLLLLLLLL54400444500040446
+
+60
+
+[pág. 4]
+LLLSLLLSSSLL545555L55555555555550501504152333227
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Fatores que Influenciam na Vazão de um Vertedor
+a) Forma do Vertedor
+b) Espessura da Soleira
+c) Rugosidade das Paredes
+d) Altura do Vertedor (P)
+e) Carga (H)
+£) Nível d'água a jusante (P,)
+
+g) Forma da lâmina vertente
+
+4.2 — Vertedores Retangulares
+
+TN | dz
+
+A descarga de um orifício retangular de grande altura em
+
+relação à carga é dada pela fórmula:
+
+61
+
+[pág. 5]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+O = €Calb 28 aticida
+h
+2 hã
+WS GR ra (Ee |
+3 Hs
+2 2 ERP
+Es e al 2g (hn, = ny! )
+
+Ou se a velocidade de aproximação não é desprezível:
+
+o SR 2N3
+0 = SCabv2s ERR [ras
+-8
+
+28
+
+Os vertedores podem ser considerados orifícios em que a altura
+sobre o bordo supérior é nula, tem h; = 0, e chamando H a altura d” água
+sobre a crista, fo respectivo comprimento, obtém-se a fórmula
+fundamental dos vertedores retangulares:
+
+Ê ( a yº : 312
+= vê —-tgq yr :
+Ú = qe I/2g MM +as (o: 3) Formula de Weissbach
+Ca Coeficiente de descarga do orifício
+o — Coeficiente de Coriolis, em media vale 1,66, na prática = 1
+
+Desprezando-se a velocidade de aproximação:
+
+Q = =€ j / /2g H 3/2 Fórmula simplificada de Du Buat
+
+Quando não se despreza o efeito da velocidade de aproximação
+o emprego da expressão de Weissbach torna-se um pouco difícil, uma vez
+que a velocidade de aproximação depende da vazão. Procede-se por
+aproximação, calculando-se a vazão pela fórmula simplificada e
+
+velocidade = Q/A
+
+62
+
+[pág. 6]
+ad
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Uma transformação da expressão de Weissbach permite
+considerar o efeito da velocidade de aproximação em função das dimensões
+
+do vertedor e da carga.
+
+5 2 E
+Desenvolvendo-se o parênteses | | & vos pelo
+28
+
+binômio de Newton, obtém-se:
+
+= 2 = =D) qu
+(a+b) =7" na pá ni: 1) ap? + ntn dt a pb"
+
+n = inteiro — desenvolve-se até ar
+
+n = fracionário — desenvolve-se até o primeiroa negativo,exclusive
+
+2 3/2 2 2 3/2
+pr nº? 4 > ral + am
+28 2 2g | 28
+
+5 3N312 REI)
+oca" sura (E
+3 2 2g 128 28
+
+mas es Rr
+ê Can se q]
+= Cal? Ra e
+Q 34 8 2H 2]
+2 a [o
+0=5Co/28 HP|14 V=E uV'=-
+3 27 “a mas 7 V É
+2 o o
+Q=-CiJ28 H'lI+—a A
+3 E 2 2gHAº |
+A=L(H+P)
+
+L = largura do canal
+
+63
+
+[pág. 7]
+ez)
+nd)
+ad
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART.º DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+2 Ens
+mas o = q E abs E Hºº —s Du Buat
+
+2 a ate rear
+E é lne HC a - E -
+30º é 22HL “(H + P)
+
+= Sb ide dp |
+
+L(H + PY
+
+(08)
+
+[)
+]
+
+19
+
+8)
+9
+
+(95)
+U
+
+9 ;
+fazendo aC, =C,
+3
+
+5) DIE 2 2
+Q=>Cail 28 Hºiis E Cl :
+5) L Lº(H + P)'
+
+Caso comprimento da soleira (1) seja igual à largura do canal de acesso (L),
+
+obtém-se:
+
+Ei cada 1 Hº
+rose lda EIA CE
+3 (H + P)
+
+4.3- Contração da Lâmina Vertente
+
+Quando a largura do canal de aproximação é maior que O
+comprimento da soleira do vertedor, a lâmina vertente sofre uma ou duas
+contrações laterais, conforme o vertedor esteja junto de umas das margens
+ou no centro do canal. A contração diminui o comprimento útil da soleira, O
+qual, segundo Francis, e dada por:
+
+V=L-NH
+Hs altura da carga 10
+N — número de contrações
+
+64
+
+[pág. 8]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+— ESSA ipi | =
+
+T Hro
+
+A contração da lâmina no plano vertical é considerada nos
+
+coeficientes de descarga.
+
+4.4 — Principais Fórmulas
+
+2 2
+Os q uid 28H *'? —s Du Bumt
+
+5 v? 35/12 vº 3di 2
+Q="Calv2g|/H+a = = Wessibach
+3 E 28 28
+
+a) Fórmula de Porcelet e Lesbros — útil para cálculos rápidos (Cd = 0,6)
+
+O =0,41/28H'? o Q=7MIH'?
+
+b) Fórmula de Bazin — válida para 0,10 < H < 0,60, é muito usada no
+
+Brasil.
+O = ml J28H'º'?
+
+2
+[0,405 + 0,003 140,55 E 5
+H (H + P)
+
+3
+ll
+
+ou, quando não se leva em conta a velocidade de aproximação
+
+m = [0,405 4
+
+65
+
+[pág. 9]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+c) Fórmula de Francis — muito usada no EEUU e na Inglaterra.
+
+2 S/D A ERR
+Q = 1,838 H+L a é !
+28 2 B
+
+O = 1,838 (1+0.0 UE —)a 312]
+
+Desprezando-se a velocidade de aproximação: Q = 1,8381H e
+
+d) Fórmula da Sociedade Suíça de Engenheiros e Arquitetos (válida para
+
+P>0,3:0,10<H<080;P>H)
+
+2
+Q =| 1,816 4 ABA 1+0,5 a > IH"?
+1000 H + 1,6 (H + P)
+
+e) Fórmula de Rehbock
+
+(H + 0,0011 )”
+
+a= [1,782 Ecs ao ]
+
+Das fórmulas apresentas, as mais usadas são as de Bazin e
+Francis; a de Rehbock e da Sociedade Suíça dão bons resultados, porém
+
+parecem mais adaptadas as condições de laboratório.
+
+Quando o vertedor apresenta contração lateral leva-se em conta
+
+esse fenômeno através da correção de Francis.
+
+66
+
+[pág. 10]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA |
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+4.5 - Emprego dos vertedores na Determinação das Vazões
+
+Requisitos para se obter bons resultados com o emprego das
+fórmulas dos vertedouros:
+
+a) A crista deve ser delgada, reta, horizontal e normal à direção
+dos filetes líquidos; a crista e os montantes devem ser agudos e
+lisos, convindo utilizar uma placa de metal.
+
+b) A distância da crista ao fundo e ao lados do canal deve ser
+igual a 2 ou 3H e, no mínimo, de 20 a 30 em.
+
+c) A parede do vertedor deve ser lisa e vertical.
+
+d) Deve haver livre admissão de ar debaixo da lâmina, que deve
+tocar a crista segundo um linha.
+
+e) Para que a lâmina não goteje, a carga deve ser maior que 5 cm.
+
+f) O comprimento da soleira deve ser, no mínimo, igual a 3H.
+
+gs) A carga não deve ultrapassar 60 cm e deve ser medida
+
+suficientemente a montante, no mínimo a uma distância igual a
+
+5H, para não ser influenciada pelo abaixamento superficial da
+
+=,
+=o
+8
+=
+(a)
+=
+=
+es)
+ao)
+=2
+23
+o
+E)
+=
+E)
+o
+=
+=
+=)
+e)
+id
+=
+q
+pi
+4
+pol)
+
+lâmina. Segundo Bazin e Francis a medição deve ser feita de
+1,80 a 5,0 m a montante.
+
+h) Convém que haja, a montante, um trecho retilíneo do canal de
+acesso, para regularizar o movimento da água.
+
+i) Onível da água a jusante não deve estar próximo da crista.
+
+4.6 — Formas da Lâmina Vertente
+
+Depende: carga, altura da soleira, altura d'água jusante,
+
+disposição do vertedor, aeração.
+
+67
+
+[pág. 11]
+DB5L555555555555)5555555555555545554555504555303559%
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Quando não existe suficiente aeração debaixo da lâmina
+vertente, como, por exemplo, quando as paredes do canal a jusante do
+vertedor coincidem com os respectivos montantes, pode haver modificação
+da forma da lâmina, que toma um dos aspectos descritos adiante; também a
+
+elevação do nível de jusante pode provocar uma mudança da forma da
+
+lâmina.
+
+A descarga, em qualquer caso, pode ser calculada pela fórmula:
+
+O=ml/2gH'º"”
+TAP = m — coeficiente de Bazin
+
+]
+
+| Se
+
+ÍI É
+
+OLEO DOOR MOO EO IODO
+LÂMINA LIVRE LÂMINA DEPRMIDA LÂMINA ADERENTE
+
+BE f PL FERAS fi Há BH! E) Hi PRE PERUA
+
+LÂMINA AFOGADA,
+
+Lâmina Livre —> quando o ar circula livremente no espaço W abaixo da
+
+veia.
+
+Lâmina Deprimida > o ar é arrastado pela água, ocorrendo um vácuo
+parcial em W, que modifica a posição da veia. A descarga é
+
+maior que o vertedor de lâmina livre, chegando-se ater x = 1,1.
+
+68
+
+[pág. 12]
+LULLLLELLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLtLo LO dE
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Lâmina Aderente — ocorre quando o ar sai totalmente, o valor de x varia de
+1,2 a 1,3. Também pode ocorrer quando a carga é pequena e a
+força viva da água não é suficiente para afastá-la.
+
+Lâmina Afogada — Quando o nível da água a jusante é superior ao da
+
+soleira.
+Pal
+Nos vertedores afogados, a vazão diminui à medida que
+aumenta a submergência. A vazão desses vertedores pode ser
+estimada com base nos valores relativos à descarga dos
+
+vertedores livres aplicando-se um coeficiente de correção.
+
+A forma da lâmina depende da carga, da altura da soleira, da
+disposição do vertedor, da maior ou menor aeração do espaço debaixo da
+lâmina, e da alturá d'água a jusante. Os coeficientes variam para cada tipo
+
+de vertedor, em média, segundo as experiências de Bazin, obtem-se :
+
+= 0,433 para lâmina livre
+= 0,460 para lâmina deprimida
+
+= 0,497 para lâmina afogada na face inferior
+
+BBESB
+
+= 0,553 para lâmina aderente
+
+4.7 — Vertedor Afogado ou Incompleto
+
+O vertedor é afogado ou incompleto quando o nível de jusante
+é superior ao da crista. Nesses vertedores a forma da lâmina é de dois tipos:
+Lâmina Ondulada — quando escoa sobre a superfície de jusante,
+
+apresentando uma série de ondas.
+
+69
+
+[pág. 13]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Lâmina Submersa — quando mergulha sob a superfície de jusante, o que
+ocorre quando a carga é elevada de modo que a queda
+d'água afasta o líquido de jusante.
+
+A lâmina submersa é menos fregiiente que a ondulada, e
+
+quando a diferença H — h < 1/SP, ou 1/6 P,, a lâmina submersa passa à
+
+ondulatória.
+e . h
+H h H e 5 |
+Es
+——— e SIT — E pe
+q
+P P
+P P '
+PRETA | f EERRRREESEEREE RELER EEE RREO
+LÂMINA ONDULADA LÂMINA SUBMERSA
+A vazão dos vertedouros afogados pode ser estimada com base
+
+nos valores relativos à descarga dos vertedores livres, aplicando-se um
+
+coeficiente de correção.
+
+o
+o
+”
+&
+>
+>
+”
+2
+»
+»
+E)
+»
+>
+»
+»
+E)
+”
+E,
+»
+»
+”
+r,
+”
+s
+”
+r,
+”
+A
+q
+ss
+
+h/H Coeficiente
+0,0 1,00
+o: 0,991
+0;2 0,983
+0,3 : 0,972
+0,4 0,956
+0,5 0,937
+0,6 0,907
+0,7 0,856
+0,8 0,778
+0,9 0,621
+
+FONTE: AZEVEDO NETO, J.M.. MANUAL DE HIDRAULICA
+
+70
+
+[pág. 14]
+=
+e
+=
+o
+o
+e”
+e
+”
+”
+”
+|
+ex)
+”
+E,
+”
+O
+”
+”
+”
+»
+e
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA |
+DEPART.º DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Segundo Bazin a descarga pode ser calculada pela fórmula:
+
+'
+
+m = 0 xm
+
+Os valores de x podem ser tirados da tabela seguinte:
+
+H-H, HP;
+H
+0,0 0,05 [0,10 [0,20 [0,30 [040 [0,60 [0,80 [10 [12 [15
+0,05 LOS [0,84 [0,74 [0,64 [0,58 [0,54 [0,50 |0,47 | 0,45 | 0,44 | 0,43
+0,10 a 0,93 |0,85 |0,76 [0,70 |0,61 |0,61 |0,58 | 0,57 [0,55 | 0,54
+0,15 d 0,96 [0,90 [082 [0,77 |0,69 |0,69 | 0,66 | 0,64 | 0,63 | 0,61
+0,20 “ 098 1094 |0,87 |0,83 |0,74 |0,74 |071 |0,69 | 0,68 | 0,67
+0,25 hj 1,00 |0,96 [0,90 |0,86 |0,78 |078 |0,75 |0,74 | 0,72 | 0,71
+0,30 A 101 |0,97 |0,92 |088 |0,81 |0,81 |0,78 |0,77 | 0,76 | 0,75
+0,40 õ 1,02 1099 [095 [0,92 |0,87 |0,87 | 0,84 |0,83 | 0,82 | 0,81
+0,50 R 103 | 101 |098 |0,95 |0,990 |0,90 | 0,89 |0,87 | 0,87 | 0,86
+0,70 E 104 |1,02 |1,00 |0,99 |0,96 | 0,96 |0,94 | 0,94 | 0,93 | 0,92
+Lâmina ,
+mergulhada | 1,06 | 1,05 [1,04 [1,02 [1,00 [0,97 [0,97 | 0,95 0,94 | 0,93 | 0,92
+
+A descarga do vertedor de lâmina ondulada pode ser
+
+determinada aplicando a teoria de Du Buant:
+
+Q vertedor = Q1+ Qu Q, — vertedor livre
+Qr> orifício afogado
+
+A ara Cy > coef. Descarga vertedor
+Co — Coef. De descarga orifício
+
+RARA R ERROR ALR LARA AREA LAR ER REA RAR RUAS
+
+A
+
+[pág. 15]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA |
+DEPART: DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+2 3/2
+O, = 5 Caln2g (H —h))
+Om = Colhy 28(H -h)
+0 == ue (tt hj" +Colh/2g(H —h)
+
+Supondo c,=€
+
+v o
+
+o = 01/28. [(H =hXt = h) +Colh/28(H —h)
+0=SCh2g NH -h+ H-h+sh
+O == Cie H -h+(8 12)
+
+=g
+=
+ad
+id
+ad
+ad
+ad
+A)
+ed
+8
+ed
+=
+ed
+=
+Ed
+o
+pd
+e)
+e)
+pd
+Pd
+pd
+
+Seguindo DU BUAT, o coeficiente 2/3c vale 0,41, e pelas
+experiências de FRANCIS, FITLEY e STEARNS, o valor pode ser obtido
+
+da tabela seguinte:
+
+E> | 000 | 001 | 002 |003| 004 | 0,05 | 0,06 | 0,07 | 0,08 | 0,09
+
+0,0 - 0,415 | 0,415 | 0,416 | 0,417 | 0,419 | 0,420 | 0,420 0,420 | 0,420
+0,1 0,420 | 0,419 | 0,418 | 0,417 | 0,416 | 0,415 | 0,414 0,413 | 0,412 | 0,411
+0,2 0,410 | 0,409 | 0,408 | 0,407 | 0,406 | 0,405 | 0,404 0,403 | 0,402 | 0,401
+0,3 0,401 | 0,400 | 0,399 | 0,398 | 0,398 | 0,397 | 0,396 0,395 | 0,395 | 0,394
+0,4 0,393 | 0,393 | 0,392 | 0,392 | 0,392 | 0,390 | 0,390 0,389 | 0,389 | 0,380
+0,5 0,388 | 0,388 | 0,387 | 0,387 | 0,387 | 0,387 | 0,386 0,386 | 0,386 | 0,386
+0,6 0,386 | 0,385 | 0,385 | 0,385 | 0,385 | 0,385 0,385 | 0,385 | 0,385 | 0,385
+0,7 0,386 | 0,386 | 0,386 | 0,386 | 0,386 | 0,387 | 0,387 0,388 | 0,388 | 0,389
+0,8 0,389 | 0,390 | 0,390 | 0,391 | 0,392 | 0,393 | 0,394 0,395 | 0,396 | 0,397
+0,9 0,398 | 0,399 | 0,400 | 0,402 | 0,403 | 0,405 0,407 | 0,409 | 0,411 | 0,415
+
+2
+
+[pág. 16]
+LLLLLLLLLLLELELLLLLLLLLLLLLLD5D55555DLDLDDLDOCSS/
+
+b
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART.º DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+4.8 — Vertedores Triangulares
+
+Para medida de pequenas vazões (Q < 0,03 m/s) é preferível o
+emprego dos vertedores triangulares, por que, como é evidente, a carga H é
+
+medida mais facilmente que nos vertedores retangulares.
+
+a
+H
+>
+Sé (TSM
+Fa]
+PR
+3
+
+Q = VA
+dO =Cin2gz dz
+
+do = C,l2gz (b-bzH Jaz
+H
+
+O = [Ca28: (b-buH Jaz
+(9)
+
+H
+EH qulDs fe!” dz - Cu 28 fera dz
+(o) (o)
+
+2 ob 2)
+Q =bC,/2 E gr O 2 E mê
+1 NE , H “4 gs 5º
+
+H
+
+(0)
+2 2 2
+a RE aah Ho og CiN2s E o2
+ea E esto Ip *!
+
+73
+
+[pág. 17]
+tb
+
+BLLLLLLLLLELLLELLLLLLLLELELELLLLLLLLLLLLLLLLLLOO
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART.º DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+4.8.1 - Vertedor Circular — facilidade de execução, não requer o
+nivelamento da soleira.
+D — Diâmetro do furo
+
+H > Altura da lamina de água
+
+A De 0,693
+
+| Q=1,518D H
+q / IH
+
+1,807
+
+4.9 — Vertedores de Soleira Espessa
+
+O vertedor é considerado de soleira espessa quando a largura
+da crista é maior que H/2. (e>H/2).
+Quando H/2 <e < 2/3H aveia é instável, podendo ou
+
+não aderir à crista.
+
+[ERRRNR RR RRRR ERR RRENRARR ERR RRR NR ERRAR RE R NIE
+
+CIRTRRC RA RIR ERREI RR AA RARA RARERARARRERERARELLALLELA |
+
++ TA Ai
+
+Quando H < 1,5e a descarga pode ser calculada pela fórmula de
+
+Q = m'l 2 8 jap 62
+
+m =mxX
+
+Bazin:
+
+x = 0,70 + 0,185 H/e
+
+4
+
+[pág. 18]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART.' DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Quando a espessura da soleira é bastante grande (e > 3H),a
+superfície da água sofre um abaixamento no início da soleira, tornado-se
+depois os filetes líquidos paralelos á mesma.
+
+A máxima descarga compatível com a altura H é dada pela
+
+fórmula:
+p= bas tõe E -1m Em”
+
+O = 34133 1º"
+
+Aplicando Bemoulli entre A eB
+
+H +0+0=h+04
+
+-—-——
+
+o =n S2g(H-h)
+
+LLLLLLLLLLLL555555500O
+
+Para vazão ser máxima do —
+dh
+Qº="pº2ea(H -—h |
+Dies e ha - A) 28? =0
+afln'(H -nN.4 d(hºH = Body
+dh dh
+ahH -3hº=0
+hQH -3h)=0
+iv — .
+MÍNIMO R
+2H -3h=0 h= 2H
+2 f 2
+o=>HlelH-çH) MÁXIMO
+
+Q =
+
+Segundo LESBROS, para levar em conta O atrito sobre a soleira,
+
+deve-se dd para 0,35. Q — 0,351 2.8 H 3/0
+| | Q=1,551H*” a
+
+[pág. 19]
+dh rh dd de
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+4.10 — Vertedores Trapezoidais
+
+A descarga do vertedor trapezoidal é calculada como a soma
+
+das vazões de um vertedor e de um vertedor retangular.
+
+e SCuiZgH 32 4 Cult a2gHº"”
+lh + h2ctg O = lh + mhº
+
+P=iI+2h/sen 0=1+2hvNl+m
+
+Il
+
+Vertedor Cipoletti—> — é um vertedor trapezoidal com as faces inclinadas
+de1:4 (tga = ),o-que compensa a redução de descarga
+que haveria no vertedor retangular, de mesmo comprimento da
+
+soleira, em consequência da contração lateral.
+
+Co=di =» Q=80 1 E
+
+O coeficiente é praticamente constante para valores de H entre
+
+8 e 60 cm, deve-se ter ainda:
+L>3 a 4H
+
+pP> 3H
+Largura do canal> 7H
+
+76
+
+[pág. 20]
+999999993427
+
++»
+3
+e
+=)
+s
+ed
+nd
+a.
++.
+r
+pe
+s
+5
+E)
+La
+2
+.»
+LD
+
+4.11 - Vertedores Laterais
+
+Nos vertedores laterais a soleira é paralela a direção do
+
+escoamento.
+
+São usados para descarregar o excesso de vazão do canal para
+que o nível da água não ultrapasse determinada cota.
+
+Admite-se que a superfície da água no canal, ao longo do
+vertedor, varie segundo uma reta; a altura d'água H, sobre a crista na
+extremidade de jusante é maior que altura Ho na Extremidade de montante
+
+quando o escoamento no canal é tranquilo, e menor quando o regime é
+
+rápido.
+
+ESCOAMENTO TRANQUILO
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART.º DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+777
+
+474 |
+PeVA
+EeMA
+tt
+!
+Vea
+FAMA
+PUMA
+Pera
+
+REGIME RÁPIDO
+
+HERO HO O HA DONO SODA RRHRRERVOSDODBPRRRRO HA CEBUHHARHNVHNAD O HMDORDHHDVA AO VON HUBHEVONÓH
+
+|P mm
+
+PUMA
+TUA
+“HH
+
+4H
+4H
+
+[440777777 0// 00 UA or or io rio ore ro PORCARIA
+
+Q - Em V2s É,
+
+Canal com vertedor
+
+Lateral
+
+BRA 54 2
+o
+
+H,- Hs,
+
+Essa expressão permite calcular a vazão em função das alturas
+
+dágua no início e no fim da soleira, ou o comprimento necessário deve ser
+
+descarregado. Da: soleira quando se conhece o volume que deve ser
+
+descarregado. '
+
+qa
+
+[pág. 21]
+s
+
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART.º DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+Alguns pesquisadores aconselham a calcular a descarga usando
+
+, H —- H
+as fórmulas de vertedores comunse H = — Lt +
+
+Segundo Engels, a descarga é dada pela formula:
+
+q = 044 2 Nº HO
+
+4.12 — Vertedores de Crista de Barragem
+
+Quando o nível da água num reservatório ultrapassa a cota da
+crista da barragem, escoando-se sobre ela, a barragem funciona como um
+
+vertedor.
+
+9 = Eca2sH
+
+A soleira plana é utilizada somente em barragens de pequena
+altura, tanto por causa do impacto da água sobre o terreno a jusante da
+barragem, como pelo perigo de, com o arrastamento do ar no espaço
+debaixo da lâmina, haver a formação de uma depressão, que implicaria num
+esforço adicional sobre a barragem.
+
+Nas barragens de crista arredondada os filetes líquidos são
+guiados sobre o paramento de jusante, sem haver deslocamento da lâmina,
+que é também guiada junto a base para mudar de direção sem impacto sobre
+o solo.
+
+O traçado da crista é feito de modo que a mesma coincida com
+a face inferior da lâmina líquida, sendo um dos métodos mais usado o de
+
+CREAGER.
+
+78
+
+[pág. 22]
+UNIVERSIDADE FEDERAL DO PIAUÍ
+CENTRO DE TECNOLOGIA
+DEPART. DE RECURSOS HÍDRICOS E GEOLOGIA APLICADA
+
+O traçado da crista é feito para máxima descarga admissível.
+
+Quando a velocidade de aproximação £0 => m=H+V2i2g
+
+a] EA O arredondamento da crista da barragem tem efeito
+"DEI
+4 ny de proporcionar maior descarga. Ho = H+ 0,126 H
+| N ;
+Í f
+| Nau
+
+Q=2,1961 Hº? * Curva do pé da barragem é
+
+arco de círculo.
+
+VLLLLLELLLDLDDLDLLDDDDLLDUDO
+
+VERTEDORES
+
+COORDENADAS PARA O TRAÇADO DO PERFIL DE CREAGER (H=Im).
+
+y (parâmetro de montante vertical y (parâmetro de montante inclinado 45º)
+
+x Alvenaria | Face sup. Face Alvenaria | Face sup. Face inferior
+
+da lâmina inferior da lâmina
+
+0,00 0,126 : - 0:83 0,126 0,043 - 0,781 0,043
+0,10 0,036 * - 0,803 0,036 0,010 - 0,756 0,010
+0,20 0,007 - 0,772 0,007 0,000 - 0,724 0,000
+0,30 0,000 - 0,740 0,000 0,005 - 0,689 0,005
+0,40 0,007 - 0,702 0,007 0,023 - 0,648 0,023
+0,60 0,060 - 0,620 0,063 0,090 - 0,552 0,090
+0,80 0,142 - 0,511 0,153 0,189 -0,435 0,193
+10 0,257 - 0,380 0,267 0,321 - 0,293 0,333
+1,2 0,397 - 0,219 0,410 | 0,480 - 0,121 0,500
+1,4 0,565 - 0,030 0,590 0,665 + 0,075 0,700
+17 0,870 + 0,305 0,920 0,902 + 0,438 L,05
+2,0 1,220 + 0,693 1,31 157 + 0,860 1,47
+PR) 1,960 + 1,50 2,10 2,14 + 1,71 2,34
+3,0 2,BA + 2,50 811 3,06 +2,16 399
+do 3,82 +3,66 4,26 4,08 + 4,00 4,61
+4,0 4,93 + 5,00 5,61 + 5,24 +5,42 6,04
+4,5 6,52 + 6,54 mato) 6,58 + 7,02 7,61
+
+79
+
+[pág. 23]
+Capitulo 107- Dissipador Tipo Vi do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.bt
+
+Capítulo 107
+Dissipador Tipo VI do USBR modelo FIWA
+
+JIILLLLLLLLELLLLUL LULU LU UVA
+
+107-1
+
+[pág. 24]
+,
+
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+Capítulo 107- Dissipador Tipo VI do USBR modelo
+
+107.1 Introdução
+
+Como os cálculos dos dissipadores requerem uma grande quantidade de gráficos e que
+englobam barragens de grande porte até uso de tubos de galerias de águas pluviais, vamos apresentar
+uma solução ótima e simples de ser aplicada para saída de tubulações e de pequenos canais
+denominada por Peterka como Tipo VI.
+
+O Tipo VI do USBR é recomendado pela Prefeitura Municipal de São Paulo, pelo FAWA
+(Federal Highway Administration) e pelo Departamento de Águas e Esgotos de Araraquara, bem
+como pelo autor. A PMSP a chama de dissipador de impacto ou bloco de impacto e informa que
+são econômicas e versáteis.
+
+O dissipador de energia de impacto Tipo VI tem duas condições básicas conforme Peterka,
+2005 e entre parentes estão as condições básicas usadas pelo FHWA que são um pouco maiores.
+
+V<9,0m/s (15,2 m/s FHWA)
+0,3mº/s <Q<9,3m?/s (11.3mº/s FHWA)
+Sendo:
+V = velocidade média em m/s
+Q= vazão de pico em m/s.
+
+Aonde existe muito lixo nas águas pluviais não se aplica a bacia Tipo VI.
+
+Não é necessário haver tailwater Tw no curso natural.
+
+Vamos mostrar três métodos de cálculo, sendo um analítico usado no Estado da Geórgia,
+2005, outro por Peterka, 2005 e o método usado pelo FHWA..
+
+Conforme Peterka para número de Froude igual a 10, a perda de energia é 83%. Para F=4
+temos perda de energia de 60%. Para F=2,3 a perda de energia é 50%. Para F=1,2 a perda de energia
+é 25%.
+
+107.2 Método analítico usado no Estado da Geórgia, 2005
+Peterka, 2005 salienta que o número de Froude é importantíssimo em bacias de dissipação de
+energia, pois é um número que é facilmente usado em modelos.
+Segundo Geórgia, 2005 o número de Fronde está entre 1 e 9.
+O número de Froude F tem a seguinte apresentação conforme Peterka, 2005.
+F=V/(g xD)
+Sendo:
+F= número de Froude
+V= velocidade (m/s)
+D= altura de uma seção retangular com seção quadrada com altura igual à altura do tubo ou
+Altura equivalente D do canal ou tubulação conforme Peterka, 2005.
+Dx D=A
+D= A!$
+Dica: a entrada D é como se fosse uma seção quadrada.
+
+Segundo FHWA, 2006 ao invés de usar a seção quadrada opta por retangular com altura D e
+largura 2D e sendo a área da seção de escoamento A teremos:
+Dx (2D)= A
+D= (A/2) *$
+| Portanto, mesmo que a seção de entrada seja circular é necessário achar a altura D e
+adotaremos para achar a altura D o critério de Peterka, 2005 que usa seção quadrada.
+
+107-2
+
+[pág. 25]
+LLC LL LLLLLLLLLLLLLLLLLLLLL LU LULU LULU LULU UU a Ut
+
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+Cálculo de W
+W/D= 2,88 x OS
+
+Relações conforme Estado da Geórgia, 2005 conforme Figura (49.6). Salientamos que a
+Figura (49.1) do Estado da Geórgia, 2005 as representações são diferentes da Figura (49.7) de
+Perterka, 2005.
+
+L= (4/3) W
+
+f= (1/6) W
+
+e=(1/12) W
+
+H= (3/4) W
+
+a= (1/2) W
+
+b= (3/8) W
+
+c= (1/3) W
+
+d= (1/6) W
+
+estro
+
+L = UW)
+Pes tw)
+Bi tha lia)
+
+À He (uy)
+a= o (W)
+“al p= (Ur)
+1 c="4o tw)
+
+Figura 107.1- Esquema do dissipador de energia tipo basin VI do USBR
+: Fonte: Geórgia, 2005
+
+107-3
+
+[pág. 26]
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+LILLLLLLLLLLLLLLELLLLLLLLLLLLDLLDODO 6,
+
+Exemplo 107.1-adaptado de Geórgia, 2005. .
+Calcular uma bacia de dissipação Tipo VI com vazão de um bueiro com 4,0m”/s que vêm de um
+
+bueiro de travessia de uma estrada com desnível de h=4,0m. Não interessa se O bueiro é circular,
+
+quadrado ou retangular ou outra secção qualquer. Vamos supor que O tailwater do curso natural seja
+
+TW=0,90
+Cálculo da velocidade teórica
+v=(gxgxh”
+h=4,5m
+v= (2x 9,81 x 4,0) =8,0m/s <9m/s OK
+Q=4,0mº/s< 9,3m”/s OK
+Altura equivalente D; conforme Peterka, 2005.
+Q=AxV portanto A=Q/V= 4,0/8,9=0,45m?
+Ye=Di=A?= (0,45)=0,67m
+F=Vo/ (gx Di)0,5 = 9,33/ (9,81 x 0,67)? =3,5
+Cálculo de W
+WID= 2,88 x Fº
+W=Dx 2,88 x Fº58= 0,67 x 2,88 x 3,5%%*= 3,92m. Adoto W=4,0m
+O valor da relação W/D varia de 3 a 10 e no caso temos W/D=4,0m/0,67m=5,97.
+L= (4/3) W=5,33m
+= (1/6) W=0,67m *.
+e=(1/12) W=0,33m «
+H= (3/4) W=3,00m
+a= (1/2) W=2,00m
+b= (3/8) W=1,50m
+c= (1/3) W=1,33m
+d= (1/6) W=0,67m
+Rip-rap '
+Após o Basin tipo VI com redução de energia por impacto ainda temos velocidade na saída do
+dissipador de energia e portanto é necessário na transição com o canal natural que se faça um rip-rap.
+Segundo Geórgia, 2005 a largura do rip-rap é Wo comprimento mínimo do rip-rap é W sendo
+o mínimo de 1,5m.
+A profundidade do rip-rap é f=w/6
+O diâmetro médio da rocha é W/20
+A declividade dos taludes é 1,5: 1.
+
+Tailwater existente: Tw
+
+O dissipador de energia por impacto tipo basin VI não necessita de tailwater para o seu
+funcionamento. Mas um tailwater com altura b/2+f reduzirá o impacto da velocidade.
+
+Como o tailwater Tw do curso natural é necessário que a geratriz inferior da tubulação de
+entrada esteja a distancia b/2 + f abaixo do tailwater Tw. Então (b/2+8)-Tw.
+
+Portando, o fundo tubo de entrada deverá estar a (b/2+8)-Tw abaixo do nível de água do
+tailwater.
+
+Para vazões maiores podem ser feitas descargas múltiplas uma ao lado da outra conforme
+aconselhado por Peterka, 2005.
+
+107-4
+
+[pág. 27]
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+107.3 Bacia de dissipação Tipo VI do USBR com método de Peterka, 2005
+Vamos usar o método de Peterka, 2005 e observemos novamente que a Tabela (49.1)
+
+corresponde às indicações da Figura (49.26). Não confundir!
+
+da
+
+414151131
+
+STILLING BASIN FOR PIPE OR OPEN CHANNEL QUTLETS 83
+
+: z
+
+: 5
+. ! 1 . L IR
+
+3 |
+
+| fed
+
+' EM
+
+H
+
+PLAN
+
+SECTION
+
+SECTION
+ALTERNATE
+STILLING BASIN DESIGN ENO SILL
+E MO SA MÓ RR RS GO NAO CARAS UU UT RAS LA CAL RITA UIT
+
+- &
+a E os$
+er
+=
+
+a
+
+a
+a us are AA mA u PINI TA ND A ERRA RR Ea
+zo so ao 200 so 200
+
+eo CORRO
+DISCHARGE IN CFS.
+
+DISCHARGE LIMITS
+
+fuduul
+
+Figune 42.—Impoch-type enargy diasipolor (Bosin VI).
+
+Figura 107.2- Dissipador de energia Tipo VI
+Fonte: Peterka, 2005
+
+=>)
+=>)
+[a À
+==
+=)
+=)
+==)
+a À
+=)
+Ed
+=
+a)
+=
+O
+=
+ad
+2
+ad
+À)
+=
+a
+2
+4)
+8
+aê
+E)
+e]
+ib
+
+107-5
+
+[pág. 28]
+Capitulo 107- Dissipador Tipo Vi do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+Usamos a Tabela (107.1) que foi feita por Peterka, 2005 para velocidade de 3,6m/s da água na
+entrada.
+Tabela 107.1- Dimensões básicas do dissipador de impacto Tipo VI USBR para
+velocidade de 3,6m/s
+Diâmetro | Vazão | W H L a b ec | d e f tw tf tp K dso
+(m) mis [am [(m [im | (m mo lim im jm [(m im |(m (mim | im
+0,40 555 [17 | 124| 220) 083] 083) 083 | 028] 0,14 | 0.28 0,15 | 0,17 | 0,15 | 0,08 | 0,10
+0,50 To | 20 | 1,40] 200 | 098 | 098 | 0,98] 0,33] 0,16] 0,3 0,15 | 0,17 | 0,15 | 0,08 | 0,18
+0,80 1,67 26 | 191] 340 | 1,28| 1,28] 1,28 | 043] 021 | 0,43 0,15 | 0,17 | 0,18 | 0,08 | 0,22
+0,90 2,41 Z5 | 214] 380] 145] 143) 143] 0,48 | 0,24] 0,48 | 0,18 | 0,19 | 0,20 0,08 | 0,23
+1,00 325 [32 | 236 | 4,20] 1,58 | 1,58 | 158 | 0,53] 0,26] 0,53 | 0,20 0,22 | 0,23 | 0,10 | 0,24
+1,20 427 [55 | 259] 460] 173] 173] 173] 0,58 | 0,29] 0.58 | 0,28 0,24 | 0,25 | 0,10 | 0,27
+1,30 ga | 414 | 304| 540| 203| 203] 203] 0,68 [034 068 | 0,25 | 0,27 | 0,25 | 0,10 | 0,30
+[771,50 66 | 44 | 326 | 580] 218] 218] 215 | 0,73 | 036 | 0,73 | 0,28 | 0,29 | 0,28 | 0,18 0,33 |
+1,80 Í 9,59 50 | 371 [ 660 248 | 248 | 248 | 0,83| 041] 0,83 [ 0:30 0,32 | 0,30 | 0,15 | 0,36
+Como a velocidade normalmente é diferente então temos que fazer que achar o diâmetro
+equivalente a ve ocidade de 3,6m/s.
+
+Para o cálculo do diâmetro com a seção plena é necessário
+A=3,1416xD*/4 usar a velocidade de 3,6m/s conforme Geórgia, 2005.
+Q=AxXV
+
+V=3,6m/s
+
+Q=Ax3,6
+
+A=0/3,6
+
+Q/3,6=PI x DY4
+
+Como temos o valor de Q achamos o valor de D.
+
+Exemplo 107.2- para o caso de Peterka, 2005
+Calcular uma bacia de dissipação Tipo VI com vazão de um bueiro com 4,0m?/s que vem de um
+bueiro de travessia de uma estrada com desnível de h=4,0m. Não interessa se o bueiro é circular,
+quadrado ou retangular ou outra secção qualquer.
+
+Verifiquemos primeiro a velocidade se não é maior que 9m/s.
+Cálculo da velocidade teórica
+
+v=(2xgxh”
+
+h=4,5m
+
+V= (2x 9,81 x 4,0) =8,9m/s <9m/s OK
+
+Q=4,0m?/s< 9,3m”/s OK
+Diâmetro equivalente para velocidade de 3,6m/s
+
+Q=AxV
+
+V=3,6m/s
+Q=Ax3,6
+A=Q/3,6=4,0m"/s/3,6=1, 1 m”
+A=PIx D'/4
+1,11m?=3,1416 x DY/4
+D=1,20m
+
+Entrando na Tabela (49.1) com o diâmetro D=1,20m achamos as dimensões que são:
+W=3,5m
+H=2,59m
+
+107-6
+
+[pág. 29]
+wi] ]ÀÉ]]]||<[õ<O<=— — (—
+
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+L=4,60m
+
+a=1,73
+
+b=1,73
+c=1,73m
+d=9,58
+e=0,29
+=(,58
+w=0,23
+f=0,24
+p=0,25
+K=0,10
+dso=0,27m
+As rochas para o rip-rap deverão ter 0,27m de diâmetro.
+
+Figura 107.3 Esquema do dissipador de energia denominado Tipo VI
+Fonte: Peterka, 2005
+
+Peterka, 2005 apresenta tabela com tubos variando de 0,40m a 1,80m e das dimensões básicas
+a serem usadas, sendo importante notar que os cálculos foram feitos para velocidade 3,6m/s usado a
+equação da continuidade Q=A x V.
+
+Rip-rap
+
+Após o Basin tipo VI com redução de energia por impacto ainda temos velocidade na saída do
+dissipador de energia e, portanto é necessário na transição com o canal natural que se faça um rip-rap.
+
+Segundo Geórgia, 2005 a largura do rip-rap é W=4,04m o comprimento mínimo do rip-rap é
+W sendo o mínimo de 1,5m.
+
+A profundidade do rip-rap é f=W/6= 4,04/6=0,67m
+
+O diâmetro médio da rocha é W/20=4,04/20=0,202m
+
+A declividade dos taludes é 1,5: 1.
+
+107-7"
+
+[pág. 30]
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+107.4 Bacias de dissipação Tipo VI do USBR conforme Cetesb, 1986
+
+14
+T
+I 1
+: a
+ê pi
++
+Lol
+
+| ts
+
+jo
+
+ALTERNATIVA COM
+
+CORTE LONGITUDINAL SOLEIRA DE SalDAa
+DIMENSÕES RECOMENDADAS FARA CONCRETO
+
+& e ty tr to to
+
+tem) tem) tem) tem? tem) Vem?
+
+8 100 20 20 zs | 20
+To 1
+
+10 100 as 30 2s | 20
+
+15 100 30 so 30 | 20
+
++
+12.0 15 100 “se 35 so | 20
+õBS
+Recomenda -se para espessura minima do concreto =-15em
+
+Figura 107.4- Bacia de dissipação Tipo VI conforme CETESB, 1986 para bacia de dissipação
+por impacto
+
+q
+
+o
+
+E)
+
+q
+
+q
+
+e)
+
+=
+
+=)
+
+[ed
+ad
+ed
+E,
+ad
+E,
+É
+q
+q
+8
+=.
+Ed
+E,
+E)
+=
+O
+ad
+ad
+=
+ad
+2
+4
+
+107-8
+
+[pág. 31]
+5144444543 34344 456
+
+d
+
+bb4 4
+
+PRLSSLIDALLSSLLDALLLLDLLAD À
+
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+“
+o
+
+X
+o
+
+w
+o
+psi
+
+LARGURA EM METROS (W)
+
+Rn
+o
+
+Aa IF to ES E ES CSN ga
+os Os OS OS O7 G8 0,910 zo so So 8070 8OSOlO 12
+
+DESCARGA EM m/s
+
+Figura 107.5- Dimensionamento da bacia de dissipação por impacto Tipo VI conforme
+CETESB, 1986.
+
+107-9
+
+[pág. 32]
+5
+
+=»
+
+-0
+
+ca
+
+co
+
+a)
+
+[a]
+
+=»
+e)
+o)
+a
+o
+o
+a
+=
+8
+8
+8
+=
+<a
+8
+Ed
+A
+a
+E.
+=
+=
+|
+=»
+id
+rd
+ih
+=
+nd
+
+Capitulo 107- Dissipador Tipo Vi do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQQuol.com.br
+
+107.5 Modelo do FHWA para o Dissipador de impacto Tipo VI do USBR
+
+O FHWA informa que o dissipador pode ser usado na saída de bueiro, mas também em canais.
+Recomenda que a declividade máxima que possui a melhor eficiente é de 15º, ou seja, 27%.
+
+A vazão máxima é um pouco maior, ou seja, 11,3mº/s e a velocidade máxima também é um
+pouco maior, ou seja, 15,2m/s. .
+
+Pode ser usado quando a saída do bueiro é um tubo ou uma aduela.
+
+Uma grande vantagem do dissipador de impacto Tipo VI é de não precisar de tailwater TW.
+
+| ERR
+so ERA 70 o ER
+
+“o 20 3.5 ao
+Fr = Vollgyo)?
+
+Ho Ng
+
+Figura 107.6- Gráfico que fornece Ho/WB em função do numero de Froude Í
+
+107-10
+
+[pág. 33]
+Capitulo 107- Dissipador Tipo Vl do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 'pliniotomazQuol.com.br
+
+sa;
+
+IMPAGT
+BASIN
+
+=HYDRAULIC JUMP
+“É HORIZONTAL FLOOR
+
+LOSS OF ENERGY, Hi/Ho (PERCENT),
+
+40 5.0 Bo Talk
+
+Fr= Vo ltyyçj!'2
+
+Figura 107.7- Dissipação de energia em função do numero de Froude
+
+Co
+ps
+”,
+a
+e
+
+107-11
+
+[pág. 34]
+robbbbbbbbbbLbs444D54hLLhhLh4h44444444444454054446
+
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQduol.com.br
+
+DISSIPADOR DE ENERGIA TIPO VI DE
+
+SEGTON
+ALTERNATE ENO SAL
+
+Figura 107.8 Localização das medidas do dissipador de impacto Tipo VI
+Fonte: FHWA Loo
+
+107-12
+
+[pág. 35]
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+Tabela 107.2- Dado o valor da largura WB acha-se todas as medidas do dissipador de impacto
+Tipo VI conforme FHWA
+
+268 1.14
+
+[pág. 36]
+Capitulo 107- Dissipador Tipo Vi do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+12.0 917 ENE
+a [Ta
+075
+| a
+“46. 1225 | 600.
+
+17º 1300 633
+
+Tabela 107.3- Dado o valor da largura WB acha-se todas as medidas do dissipador de impacto
+
+po VI conforme FHWA (continuação)
+
+í
+í
+
+o o
+
+2150.
+
+2392 |
+
+2533 | 1083 |
+26.58 11.42
+
+[pág. 37]
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+075
+083
+"os. O
+
+14. 108
+5 117
+[16 | 1.25
+
+Exemplo 107.1
+Calcular um dissipador de energia conforme Figura (107.11) com desnivel de 4,5m e comprimento na
+horizontal de 18m. A vazão é 0,1585m3/s em um tubo de concreto com diametro 0,60m.
+
+Verificação do ângulo '
+O FHWA recomenda no máximo 15º para se ter a máxima eficiência.
+L=I8m tan 0=4,5/18=0,25 0= 14º < 15º FAWA OK
+
+Verificação da vazão
+0,1585mº/s < 11,3mº/s OK
+
+Velocidade pela formula de Manning
+
+S=0,25 m/m n=0,015 D=0,60m
+
+e K=(Qn/D*.s?] K'=(0,1584x0,015) / [0,60 *º x 0,254]=0,019
+
+Tabela Metcalf e Eddy achamos y/D= 0,17
+Velocidade
+y/D=0,17 achamos Am/At= 0,1
+At= PIx D?/4= 3,1416 x 0,60/4= 0,2827m?
+Am= 0,1 x 0,2827= 0,02827mº
+Vo= Q/Am = 0,1585/ 0,02827= 5,6 m/s < 9m/s OK
+Ye= (Am/2) “= (0,02827/2) “= 0,12m
+Froude F= Vo / (g. Ye) “É =5,6/ (9,81x0,12) * = 5,16
+Gráfico de perda de energia da Figura (107.8) entrando com F=5,16 achamos Hi/Ho=
+0,67 (67%)
+
+107-15 -
+
+[pág. 38]
+Capitulo 107- Dissipador Tipo VI do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomazQuol.com.br
+
+Ho= Ye + Vo?/2g= 0,12 +5,6/ (2 x 9,81)= 1,72m
+
+Do gráfico da Figura (107.7) Ho/Wb entrando com F=5,16 obtemos Ho/Wb=1,8
+Wb= Ho/ (Ho/WB) = 1,72/ 1,8= 0,96. Adoto Wb=1,00m
+
+As demais medidás saem da Tabela (107.2).
+
+DISSIPADOR DE ENERGI
+
+NÍVEL DE 4,50M
+
+Figura 107.11- Exemplo de calculo de dissipador Tipo VI do USBR
+
+Velocidade de saída Vp
+Hp= Q (We x VB) + Ve” (2g)= Ho (1-Hy/Ho)
+Hs= 0,1585 (1,0 x VB) + VB” (2x9,81)= 1,72(1-0,67)= 0,2236
+0,1585/Vp + VB? / 19,62= 0,5676
+Por tentativas achamos V=0,40m/s OK.
+
+Conclusão:
+Tubo de entrada na caixa D=0,60m
+Largura Wp= 1,00m ( calculado)
+Comprimento L = 1,40m da Tabela (102.2)
+
+107-16
+
+[pág. 39]
+22222) 2 2 2 2 2 2 2 72 32 2 2 2 2] 2 2 2 2 2 3] LITTLE
+
+Capitulo 107- Dissipador Tipo Vi do USBR modelo FHWA
+Engenheiro Plínio Tomaz 6 de junho de 2012 pliniotomaz(Quol.com.br
+
+107.6 Bibliografia e livros consultados
+
+-CETESB- Drenagem Urbana- Manual de projeto. 3º Ed. 1986, 452páginas.
+
+-DAEE (DEPARTAMENTO DE AGUAS E ENERGIA ELETRICA DO ESTADO DE SAO
+PAULO). Guia prático para projetos de pequenas obras hidráulicas, 2005,124 páginas.
+
+-ESTADO DA GEORGIA. Georgia Stormwater Management Manual, 2005. l
+
+-FHWA- Hydraulic Design of energy dissipators for culverts and channels, July, 2006.
+-LENCASTRE, ARMANDO. Hidráulica geral. Edição Luso-Brasileira, 1983, 653 páginas.
+
+-MAYS, LARRY W. Stormwater collection systems design handbook- Handbook. McGraw-Hill,
+2001.
+-MAYS, LARRY W. Water Resources Engineering. John Wiley& Sons, 2001, 76l páginas.
+
+-MAYS, LARRY W. Hydraulic design handbook. John Wiley& Sons, 2001, 76lpáginas.
+-PETERKA, A. J. Hydraulic design of stilling basins and energy. Havaii, 2005. US Department of
+the Interior-Bureau of Reclamation. ISBN 1-4102-2341-8. Nota: é uma reimpressão do original.
+-PMSP (PREFEITURA MUNICIPAL DE SÃO PAULO). Diretrizes básicas para projetos de
+drenagem urbana no municipio de São Paulo, 1998, 279 páginas, elaborado pela Fundação Centro
+Tecnológico de Hidráulica (FCTH) coordenado por Carlos Lhoret Ramos, Mário T. L. de Barros e
+José Carlos F. Palos.
+
+-SUBRAMANYA, KK. Flow in open lchannels. Tata McGraw-Hill, New Delhi, 3º ed, 2009, 548
+páginas ISBN (13) 978-0-07-06966-3
+
+-TAMADA, KIKUO. Passando de energia na engenharia hidráulica. EPUSP, 70 páginas, 1994,
+Notas de aula, PHD-727.
+
+-TOSCANO, MAURO. Expudo” “dos dissipadores de energia para obras hidráulicas de pequeno
+porte. Dissertação de mestrado, Escola Politécnica da Universidade de Sao Paulo, 1999, 119 páginas.
+-VEN TE CHOW, Open-Chânnel Hydraulics, 1983, 680 páginas.
+
+107-17

@@ -364,74 +364,84 @@ async def entrar(email, metodo="email"):
             return 4, {"ok": False, "motivo": "Chrome fechado ou sem a porta 9222"}
         ctx = browser.contexts[0] if browser.contexts else await browser.new_context()
         page = await nova_aba(ctx)
-        await page.goto(URL_LOGIN, wait_until="domcontentloaded", timeout=45000)
-        if not await passar_verificacao(page):
-            return 1, {"ok": False, "motivo": MSG_VERIFICACAO, "verificacao": True,
-                       "print": await guardar_tela(page, "claude_login")}
-        campo = page.locator("input[type='email'], input#email, input[name='email']")
-
-        async def pronta():
-            return fora_do_login(page.url) or await campo.count() > 0 or (
-                metodo == "google" and await page.locator("button:has-text('Google')").count() > 0)
-        await esperar(pronta, 25)
-        if fora_do_login(page.url):
-            await page.close()
-            return 0, {"ok": True, "motivo": "o claude.ai já estava logado"}
-        if metodo == "google":
-            botao = page.get_by_role("button", name=re.compile(r"google", re.I))
-            if not await botao.count():
-                botao = page.locator("a:has-text('Google'), button:has-text('Google')")
-            if not await botao.count():
-                return 1, {"ok": False, "motivo": "não achei o botão do Google na tela de login",
+        manter = False                       # só a aba que espera o código do e-mail (5) fica aberta
+        try:
+            await page.goto(URL_LOGIN, wait_until="domcontentloaded", timeout=45000)
+            if not await passar_verificacao(page):
+                return 1, {"ok": False, "motivo": MSG_VERIFICACAO, "verificacao": True,
                            "print": await guardar_tela(page, "claude_login")}
-            await botao.first.click()
-            await asyncio.sleep(4)
-            g = next((p for p in ctx.pages if "accounts.google.com" in p.url), None)
-            if g:
-                conta = g.locator(f"[data-email='{email}' i], [data-identifier='{email}' i]")
-                if not await conta.count():
-                    conta = g.get_by_text(email, exact=False)
-                if await conta.count():
-                    await conta.first.click()
-                    await asyncio.sleep(4)
-                for nome in ("Continuar", "Continue", "Permitir", "Allow"):
-                    b = g.get_by_role("button", name=nome)
-                    if not g.is_closed() and await b.count():
-                        await b.first.click()
-                        await asyncio.sleep(3)
+            campo = page.locator("input[type='email'], input#email, input[name='email']")
 
-            async def logou():
-                return any(fora_do_login(p.url) for p in ctx.pages if not p.is_closed())
-            if await esperar(logou, 40):
-                if not page.is_closed():
+            async def pronta():
+                return fora_do_login(page.url) or await campo.count() > 0 or (
+                    metodo == "google" and await page.locator("button:has-text('Google')").count() > 0)
+            await esperar(pronta, 25)
+            if fora_do_login(page.url):
+                await page.close()
+                return 0, {"ok": True, "motivo": "o claude.ai já estava logado"}
+            if metodo == "google":
+                botao = page.get_by_role("button", name=re.compile(r"google", re.I))
+                if not await botao.count():
+                    botao = page.locator("a:has-text('Google'), button:has-text('Google')")
+                if not await botao.count():
+                    return 1, {"ok": False, "motivo": "não achei o botão do Google na tela de login",
+                               "print": await guardar_tela(page, "claude_login")}
+                await botao.first.click()
+                await asyncio.sleep(4)
+                g = next((p for p in ctx.pages if "accounts.google.com" in p.url), None)
+                if g:
+                    conta = g.locator(f"[data-email='{email}' i], [data-identifier='{email}' i]")
+                    if not await conta.count():
+                        conta = g.get_by_text(email, exact=False)
+                    if await conta.count():
+                        await conta.first.click()
+                        await asyncio.sleep(4)
+                    for nome in ("Continuar", "Continue", "Permitir", "Allow"):
+                        b = g.get_by_role("button", name=nome)
+                        if not g.is_closed() and await b.count():
+                            await b.first.click()
+                            await asyncio.sleep(3)
+
+                async def logou():
+                    return any(fora_do_login(p.url) for p in ctx.pages if not p.is_closed())
+                if await esperar(logou, 40):
+                    if not page.is_closed():
+                        await page.close()
+                    return 0, {"ok": True, "motivo": "entrei no claude.ai pela conta Google"}
+                g = next((p for p in ctx.pages if "accounts.google.com" in p.url and not p.is_closed()), None)
+                tela = await guardar_tela(g or page, "claude_login")
+                if g and re.search(r"n[aã]o (é|e) seguro|may not be secure|couldn.t sign you in|n[aã]o foi poss[ií]vel fazer login",
+                                   await texto_da(g), re.I):
+                    return 1, {"ok": False, "print": tela, "motivo": "o Google recusa login em Chrome controlado por automação "
+                                                                     "(\"navegador não seguro\"); use o login por e-mail"}
+                manter = True                    # a pessoa termina o login nesta tela
+                return 1, {"ok": False, "print": tela,
+                           "motivo": "o Google pediu senha ou confirmação; termine o login pela tela do computador do Já SEI!"}
+            if not await campo.count():
+                return 1, {"ok": False, "motivo": "não achei o campo de e-mail na tela de login",
+                           "print": await guardar_tela(page, "claude_login")}
+            await campo.first.fill(email)
+            botao = page.get_by_role("button", name=re.compile(r"e-?mail", re.I))
+            if await botao.count():
+                await botao.first.click()
+            else:
+                await campo.first.press("Enter")
+
+            async def pede_codigo():
+                return await page.locator(CAMPO_CODIGO).count() > 0
+            if await esperar(pede_codigo, 25):
+                manter = True
+                return 5, {"ok": False, "codigo": True, "motivo": f"o claude.ai mandou um código para {email}"}
+            tela = await guardar_tela(page, "claude_login")
+            if VERIFICACAO.search(await texto_da(page)):
+                return 1, {"ok": False, "motivo": MSG_VERIFICACAO, "verificacao": True, "print": tela}
+            return 1, {"ok": False, "print": tela, "motivo": "a tela do código não apareceu depois do e-mail (veja o print)"}
+        finally:
+            if not manter and not page.is_closed():
+                try:
                     await page.close()
-                return 0, {"ok": True, "motivo": "entrei no claude.ai pela conta Google"}
-            g = next((p for p in ctx.pages if "accounts.google.com" in p.url and not p.is_closed()), None)
-            tela = await guardar_tela(g or page, "claude_login")
-            if g and re.search(r"n[aã]o (é|e) seguro|may not be secure|couldn.t sign you in|n[aã]o foi poss[ií]vel fazer login",
-                               await texto_da(g), re.I):
-                return 1, {"ok": False, "print": tela, "motivo": "o Google recusa login em Chrome controlado por automação "
-                                                                 "(\"navegador não seguro\"); use o login por e-mail"}
-            return 1, {"ok": False, "print": tela,
-                       "motivo": "o Google pediu senha ou confirmação; termine o login pela tela do computador do Já SEI!"}
-        if not await campo.count():
-            return 1, {"ok": False, "motivo": "não achei o campo de e-mail na tela de login",
-                       "print": await guardar_tela(page, "claude_login")}
-        await campo.first.fill(email)
-        botao = page.get_by_role("button", name=re.compile(r"e-?mail", re.I))
-        if await botao.count():
-            await botao.first.click()
-        else:
-            await campo.first.press("Enter")
-
-        async def pede_codigo():
-            return await page.locator(CAMPO_CODIGO).count() > 0
-        if await esperar(pede_codigo, 25):
-            return 5, {"ok": False, "codigo": True, "motivo": f"o claude.ai mandou um código para {email}"}
-        tela = await guardar_tela(page, "claude_login")
-        if VERIFICACAO.search(await texto_da(page)):
-            return 1, {"ok": False, "motivo": MSG_VERIFICACAO, "verificacao": True, "print": tela}
-        return 1, {"ok": False, "print": tela, "motivo": "a tela do código não apareceu depois do e-mail (veja o print)"}
+                except Exception:                    # Chrome caiu: não esconde o erro de verdade
+                    pass
 
 
 async def digitar_codigo(codigo):

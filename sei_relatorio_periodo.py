@@ -109,7 +109,7 @@ def dados(ini, fim, tipo):
     a_ini, a_fim = periodo_anterior(ini, fim, tipo)
     d["ant"] = S.metricas(passagens, eventos, a_ini, a_fim)
     d["ant_periodo"] = (a_ini, a_fim)
-    d["ant_parcial"] = a_fim < d["cobertura"]
+    d["ant_parcial"] = a_ini < d["cobertura"]
     d["parcial"] = ini < d["cobertura"]
     d["sem_dados"] = not serie or fim < serie[0][0]
     d["inicio_coleta"] = serie[0][0] if serie else None
