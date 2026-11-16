@@ -85,6 +85,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import sei_unidades
+from sei_texto import slug  # noqa: E402
+from sei_texto import so_digitos  # noqa: E402
 
 from playwright.async_api import async_playwright
 from playwright.async_api import TimeoutError as TimeoutNavegador
@@ -177,8 +179,6 @@ def grande_demais(headers):
         return False
 
 
-def so_digitos(texto):
-    return re.sub(r"\D", "", texto or "")
 
 
 def formatar_numero(texto):
@@ -192,8 +192,6 @@ def formatar_numero(texto):
     return (texto or "").strip()
 
 
-def slug(texto):
-    return re.sub(r"[^\w\-]+", "_", texto, flags=re.UNICODE).strip("_")[:80]
 
 
 def achar_frame(page, nome):
@@ -671,10 +669,12 @@ def registro_basico(it, unidade):
 
 # ------------------------------------------------------------ PROCESSO
 async def expandir_pastas(arvore):
-    """Abre todas as pastas fechadas da árvore e espera o 'Aguarde...' sumir."""
+    """Abre todas as pastas fechadas da árvore e espera o 'Aguarde...' sumir. Devolve as pastas clicadas que
+    continuaram fechadas (os documentos delas não aparecem na lista)."""
     clicadas = set()
-    for _ in range(40):
-        fechadas = await arvore.evaluate(r"""() => {
+
+    async def fechadas():
+        return await arvore.evaluate(r"""() => {
             const ids = [];
             document.querySelectorAll('[id^="joinPASTA"]').forEach(el => {
                 const n = el.id.replace('joinPASTA', '');
@@ -683,17 +683,30 @@ async def expandir_pastas(arvore):
             });
             return ids;
         }""")
-        pendentes = [i for i in fechadas if i not in clicadas]
-        if not pendentes:
-            break
-        clicadas.add(pendentes[0])
-        await clicar(arvore.locator(f"#{pendentes[0]}"))
+
+    async def abrir(pasta):
+        await clicar(arvore.locator(f"#{pasta}"))
         await asyncio.sleep(PAUSA)
         fim = time.time() + 40
         while time.time() < fim:
             if "Aguarde" not in await arvore.evaluate("document.body.innerText"):
                 break
             await asyncio.sleep(0.7)
+
+    for _ in range(40):
+        pendentes = [i for i in await fechadas() if i not in clicadas]
+        if not pendentes:
+            break
+        clicadas.add(pendentes[0])
+        await abrir(pendentes[0])
+    # 2026-11-15 (revisão 2): pasta clicada que não abriu sumia com os documentos dela (voltavam como "novos").
+    # Tenta de novo, uma por vez (a de dentro só aparece depois da de fora); a coleta trata a que não abrir.
+    for _ in range(2):
+        tentadas = set()
+        while teimosas := [i for i in await fechadas() if i in clicadas and i not in tentadas]:
+            tentadas.add(teimosas[0])
+            await abrir(teimosas[0])
+    return [i for i in await fechadas() if i in clicadas]
 
 
 async def abrir_processo(page, numero, estado):
@@ -714,7 +727,7 @@ async def abrir_processo(page, numero, estado):
         raise RuntimeError("O processo não abriu (a árvore não apareceu).")
     await arvore.wait_for_load_state("load")
     await asyncio.sleep(PAUSA)
-    await expandir_pastas(arvore)
+    estado["pastas_fechadas"] = await expandir_pastas(arvore)
     return arvore
 
 
@@ -896,12 +909,14 @@ async def procurar(page, seletores, timeout):
         await asyncio.sleep(1)
 
 
-def pdfs_nas_pastas():
-    return {p for pasta in PASTAS_DOWNLOAD if pasta.exists() for p in pasta.glob("*.pdf")}
+def pdfs_nas_pastas(sem_cdp=False):
+    """2026-11-15 (revisão 2): só PASTA_PDF, para onde o Chrome é mandado salvar; ~/Downloads (PDFs do usuário, que
+    eram apagados) só quando não deu para definir a pasta pelo CDP e o Chrome salva no padrão."""
+    return {p for pasta in (PASTAS_DOWNLOAD if sem_cdp else [PASTA_PDF]) if pasta.exists() for p in pasta.glob("*.pdf")}
 
 
-def download_novo(antes, inicio):
-    for p in pdfs_nas_pastas() - antes:
+def download_novo(antes, inicio, sem_cdp=False):
+    for p in pdfs_nas_pastas(sem_cdp) - antes:
         try:
             if p.stat().st_mtime < inicio - 5 or Path(str(p) + ".crdownload").exists():
                 continue
@@ -996,7 +1011,7 @@ async def gerar_pdf_processo(page, arvore, raiz_id, estado, so_documento=False):
     if not icone:
         raise RuntimeError("ícone 'Gerar Arquivo PDF do " + ("Documento" if so_documento else "Processo") + "' não encontrado")
     estado.update(pdf_processo=None, gerando_pdf=True)
-    antes_pastas, inicio = pdfs_nas_pastas(), time.time()
+    antes_pastas, inicio = pdfs_nas_pastas(not estado.get("cdp")), time.time()
     try:
         await icone.click()
         form = await frame_do_formulario_pdf(page)
@@ -1027,7 +1042,7 @@ async def gerar_pdf_processo(page, arvore, raiz_id, estado, so_documento=False):
                 return estado["pdf_processo"]
             concluidos = [g for g, d in estado["dl"].items() if d.get("estado") == "completed"]
             if concluidos or not estado["cdp"]:
-                dados = download_novo(antes_pastas, inicio)
+                dados = download_novo(antes_pastas, inicio, not estado.get("cdp"))
                 if dados:
                     return dados
             if any(d.get("estado") == "canceled" for d in estado["dl"].values()):
@@ -1624,6 +1639,16 @@ def ler_cache(doc_id):
         return None
 
 
+def renovar_anexos(t):
+    """2026-11-15 (revisão 2): anexo guardado reaproveitado ganha data nova (a limpeza apaga os parados há muito)."""
+    for k in ("original", "previa"):
+        try:
+            if t.get(k):
+                os.utime(t[k])
+        except OSError:
+            pass
+
+
 def docs_pendentes(docs):
     """Documentos da árvore que precisam ser abertos no navegador."""
     return [d for d in docs if not d["riscado"] and not d.get("pular") and not cache_valido(ler_cache(d["id"]))]
@@ -1642,6 +1667,7 @@ async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falha
         t = ler_cache(doc["id"])
         if cache_valido(t):
             textos[doc["id"]] = t
+            renovar_anexos(t)
         elif doc.get("pular"):               # sem acesso já conhecido e nada mudou na árvore: não abre
             textos[doc["id"]] = {"tipo": "sem_acesso", "texto": f"[Sem acesso: {doc['pular']}]", "pulado": doc["pular"]}
         else:
@@ -1680,9 +1706,9 @@ async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falha
         if r.get("tipo") == "nao_lido" and "text/html" in r.get("motivo", ""):
             # 2026-11-09.5: o mesmo anexo vinha como tela do SEI a cada coleta; após 3 tentativas vale o registro
             r["tentativas"] = (ler_cache(doc["id"]) or {}).get("tentativas", 0) + 1
-            arq_cache.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+            gravar_json_atomico(arq_cache, r)
         elif cache_valido(r):
-            arq_cache.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+            gravar_json_atomico(arq_cache, r)
         textos[doc["id"]] = r
         await asyncio.sleep(PAUSA if not rapido else 0.5)
     return textos
@@ -1806,6 +1832,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None):
     pronto = await parar_aqui(1)
     if pronto is not None:
         return pronto
+    repetidas = 0
     # O histórico completo vem em páginas de 100: segue para as próximas (antes, só a 1ª era lida).
     if len(linhas) >= 50 and len(linhas) % 50 == 0:
         chave = chave_linha
@@ -1825,9 +1852,11 @@ async def ler_andamentos(page, arvore, estado, anteriores=None):
                 novas = await historico_nos_quadros(page)
                 if novas and chave(novas[-1]) != primeira and chave(novas[0]) not in vistas:
                     break
+            bruto = len(novas)
             novas = [l for l in novas if chave(l) not in vistas]
             if not novas:
                 break
+            repetidas += bruto - len(novas)      # linha igual a outra (mesmo minuto, usuário e texto): o SEI conta as duas
             pagina += 1
             vistas.update(chave(l) for l in novas)
             linhas += novas
@@ -1836,6 +1865,11 @@ async def ler_andamentos(page, arvore, estado, anteriores=None):
                 return pronto
         if len(linhas) > 100:
             print(f"      histórico com {len(linhas)} andamentos (várias páginas)")
+    # 2026-11-15 (revisão 2): "histórico completo" que não abriu ou página seguinte que não veio davam histórico parcial
+    # em silêncio; com o total do SEI na legenda, menos linhas que ele vira erro do processo (fica a coleta anterior)
+    total = await total_do_historico(page)
+    if total and len(linhas) + repetidas < total:
+        raise RuntimeError(f"histórico incompleto: {len(linhas)} de {total} andamentos lidos")
     return linhas
 
 
@@ -2084,6 +2118,14 @@ def gerar_imagens(reg, pasta_proc, maximo=None):
     teto = maximo or MAX_PAGINAS_IMAGEM
     pasta_docs = pasta_proc / "documentos"
     pdf_proc = BASE / "cache_pdf" / f"{slug(reg.get('numero', ''))}.pdf"
+    # 2026-11-15 (revisão 2): as imagens têm o nome da ordem na árvore e vêm do dia anterior por hardlink; o registro
+    # diz de qual documento são, para não mostrar as de outro documento quando a ordem muda
+    arq_registro = pasta_docs / "_imagens.json"
+    try:
+        registro = json.loads(arq_registro.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        registro = {}
+    registro_antes = dict(registro)
     for d in reg.get("documentos", []):
         original = d.get("original", "")
         eh_imagem = bool(original) and Path(original).exists() and (
@@ -2097,6 +2139,13 @@ def gerar_imagens(reg, pasta_proc, maximo=None):
         if not (d.get("desenho") or pouco_texto or eh_imagem):
             continue
         base_nome = f"{d['ordem']:03d}_img"
+        dono = registro.get(str(d["ordem"]))
+        if dono != d.get("id") and (dono is not None or any(
+                x.name != d.get("arquivo") and not x.name.endswith("_dwg.txt")
+                for x in pasta_docs.glob(f"{d['ordem']:03d}_*.txt"))):    # sem registro: outro texto nesta ordem = mudou
+            for x in [*pasta_docs.glob(f"{base_nome}_p*.png"), *pasta_docs.glob(f"{base_nome}_q*.png")]:
+                x.unlink()                               # unlink do link do dia anterior; nunca grava por cima
+        registro[str(d["ordem"])] = d.get("id")
         existentes = sorted(pasta_docs.glob(f"{base_nome}_p*.png"), key=lambda x: int(re.sub(r"\D", "", x.stem.split("_p")[-1]) or 0))
         recortes = sorted(x.name for x in pasta_docs.glob(f"{base_nome}_q*.png"))     # prancha > A3: não entram na contagem de páginas
         limite = teto      # 2026-11-13: na aprofundada (maximo), também o digitalizado inteiro; antes só o desenho passava de 8 páginas
@@ -2135,6 +2184,8 @@ def gerar_imagens(reg, pasta_proc, maximo=None):
             d["imagens"] = nomes + recortes
         except Exception as e:
             print(f"      (imagens de {d.get('nome', '')}: {e})")
+    if registro != registro_antes and pasta_docs.is_dir():
+        gravar_json_atomico(arq_registro, registro)
 
 
 def cortar_corpo(corpo, arquivo):
@@ -2308,6 +2359,11 @@ def comparar_com_anterior(pasta_dia, regs, sairam=(), total=None, mesclar=False)
             r["novidade"] = "sem andamento"
             grupos["igual"].append(r)
             continue
+        if "houve_andamento" not in r and "Erro na coleta" in (r.get("observacao") or ""):
+            # 2026-11-15 (revisão 2): erro não é andamento; na mescla, a lista do dia mantém o que já dizia dele
+            r["novidade"] = "sem mudança"
+            grupos["igual"].append(r)
+            continue
         ant = antes[so_digitos(r["numero"])]
         novos = sum(1 for d in docs if d["id"] not in ant)
         liberados = sum(1 for d in docs if ant.get(d["id"]) in ("fora_do_pdf", "sem_acesso") and d["tipo"] in LIDOS)
@@ -2364,7 +2420,14 @@ def gravar_novidades_do_dia(pasta_dia, regs, sairam, total=None, concluida=True)
     a interrompida não regrava o _indice.tsv. A primeira do dia, concluída, grava como sempre."""
     mesclar = not concluida or (pasta_dia / "_novidades.json").exists()
     if sairam:
-        gravar_atomico(pasta_dia / "_sairam.json", json.dumps(sairam, ensure_ascii=False, indent=2))
+        # 2026-11-15 (revisão 2): a 2ª varredura do dia soma às saídas da 1ª (mesmo processo: vale a entrada nova)
+        try:
+            antes = json.loads((pasta_dia / "_sairam.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            antes = []
+        agora = {x.get("numero") for x in sairam}
+        antes = [x for x in antes if isinstance(x, dict) and x.get("numero") not in agora] if isinstance(antes, list) else []
+        gravar_atomico(pasta_dia / "_sairam.json", json.dumps(antes + list(sairam), ensure_ascii=False, indent=2))
     if regs or sairam:
         comparar_com_anterior(pasta_dia, regs, sairam, total=total if mesclar else None, mesclar=mesclar)
         if concluida:
@@ -2468,7 +2531,7 @@ def anotar_motivos_documentos(reg):
         hist = eventos.get(num, [])
         texto_hist = " ".join(a["descricao"] for a in hist).lower()
         gerador = next((a["unidade"] for a in reversed(hist)
-                        if re.search(r"gerad|inclu|cria", a["descricao"], re.I)), "")
+                        if re.search(r"gerad|inclu|cria|registro de documento", a["descricao"], re.I)), "")   # anexo: "Registro de documento externo"
         doc["unidade_geradora"] = gerador
         assinaturas = [a for a in hist if re.search(r"assinad", a["descricao"], re.I)]
         if assinaturas:                          # histórico do mais recente para o mais antigo
@@ -2549,15 +2612,21 @@ ORGAOS_CONHECIDOS = {"SEINFRA": "Secretaria Municipal de Infraestrutura Urbana"}
 def nomes_usuarios(andamentos):
     """Matrícula -> nome, acumulado entre processos (o SEI mostra o nome ao passar o mouse)."""
     arq = BASE / "estado" / "_usuarios.json"
+    legivel = True
     try:
         mapa = json.loads(arq.read_text(encoding="utf-8"))
-    except Exception:
+    except FileNotFoundError:
         mapa = {}
+    except Exception:
+        mapa, legivel = {}, False
     novos = {a["usuario"]: a["usuario_nome"] for a in andamentos if a.get("usuario") and a.get("usuario_nome")}
     if any(mapa.get(k) != v for k, v in novos.items()):
         mapa.update(novos)
-        arq.parent.mkdir(parents=True, exist_ok=True)
-        arq.write_text(json.dumps(mapa, ensure_ascii=False, indent=1), encoding="utf-8")
+        if legivel:
+            arq.parent.mkdir(parents=True, exist_ok=True)
+            gravar_json_atomico(arq, mapa, indent=1)
+        else:      # 2026-11-15 (revisão 2): não troca a lista de todas as unidades por uma quase vazia
+            print(f"      aviso: {arq} ilegível; nomes novos não gravados")
     return mapa
 
 
@@ -2626,6 +2695,43 @@ def gravar_atomico(arq, conteudo, modo=None):
 
 def gravar_json_atomico(arq, dados, indent=None):
     gravar_atomico(arq, json.dumps(dados, ensure_ascii=False, indent=indent), modo=0o600)
+
+
+def gravar_log(nome, dados):
+    """Uma linha em logs/<nome> (processos.jsonl, varreduras.jsonl) com a unidade ativa; falha não para a varredura."""
+    try:
+        with open(BASE / "logs" / nome, "a", encoding="utf-8") as f:
+            f.write(json.dumps({**dados, "unidade": sei_unidades.ativa()}, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def pos_coleta(reg, pasta_proc, unidade):
+    """Depois da coleta (ou do reaproveitamento): saída, anotações, atribuição e gravação da pasta do processo.
+    2026-11-15 (revisão 2): erro aqui é erro deste processo (fica na observação) e a varredura segue; sessão perdida,
+    sem conexão e lista incompleta continuam parando a varredura."""
+    try:
+        if reg.get("andamentos"):
+            # Processo procurado fora da caixa: passou alguma vez pela unidade? Onde está agora?
+            reg["passou_pela_unidade"] = reg["em_caixa"] or any(
+                x.get("unidade") == unidade or unidade in x.get("descricao", "") for x in reg["andamentos"])
+            reg["unidade_atual"] = reg["andamentos"][0].get("unidade", "")
+            reg["unidade_atual_desde"] = reg["andamentos"][0].get("data", "")
+        if not reg["em_caixa"] and reg.get("andamentos"):
+            reg["saida"] = saida_pelos_textos(reg, pasta_proc, unidade)
+        if reg["em_caixa"] and reg.get("andamentos"):
+            reg["remessas_mantido_aberto"] = remessas_mantendo_aberto(reg, unidade)
+        anotar_datas_documentos(reg)
+        anotar_motivos_documentos(reg)
+        anotar_origem(reg, pasta_proc)
+        if reg.get("andamentos"):
+            analisar_atribuicao(reg, unidade)
+        gravar_processo(pasta_proc, reg)
+    except (SessaoPerdida, SemConexao, ListaIncompleta):
+        raise
+    except Exception as e:
+        reg["observacao"] = (reg.get("observacao", "") + f" Erro na coleta: {e}").strip()
+        print(f"      erro depois da coleta: {e}")
 
 
 def marcar_estado(numero, **campos):
@@ -2900,7 +3006,7 @@ def reler_pranchas(textos, docs, numero):
             print(f"      (releitura da prancha {d['texto']}: {e})")
             continue
         textos[d["id"]] = novo
-        (BASE / "cache_docs" / f"{d['id']}.json").write_text(json.dumps(novo, ensure_ascii=False), encoding="utf-8")
+        gravar_json_atomico((BASE / "cache_docs" / f"{d['id']}.json"), novo)
 
 
 def ler_digitalizados(textos, docs, numero):
@@ -2921,12 +3027,12 @@ def ler_digitalizados(textos, docs, numero):
             mudou.add(d["id"])
     arq = BASE / "cache_pdf" / f"{slug(numero)}.pdf"
     if ocr_disponivel() and arq.exists():
-        if OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0] <= 0:
+        sem_saldo = OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0] <= 0
+        if sem_saldo:                             # segue até a gravação: o que já foi refeito acima não se perde
             print(f"      OCR: limite de {OCR_SEGUNDOS_VARREDURA} s desta execução; fica para a próxima coleta")
-            return
         inicio = time.time()
         pdf, fim = None, inicio + min(OCR_SEGUNDOS_PROCESSO, OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0])
-        for d in docs:
+        for d in ([] if sem_saldo else docs):
             t = textos.get(d["id"])
             if not t or t.get("tipo") not in ("pdf_processo", "digitalizado") or "OCR" in t["texto"][:400]:
                 continue
@@ -2955,7 +3061,7 @@ def ler_digitalizados(textos, docs, numero):
             print(f"      OCR de {d['texto']}: {len(ocr)} de {len(vazias)} página(s) sem texto lidas")
         _OCR_GASTO[0] += time.time() - inicio
     for i in mudou:
-        (BASE / "cache_docs" / f"{i}.json").write_text(json.dumps(textos[i], ensure_ascii=False), encoding="utf-8")
+        gravar_json_atomico((BASE / "cache_docs" / f"{i}.json"), textos[i])
 
 
 async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado=False, rapido=False):
@@ -2996,9 +3102,10 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             textos = {}
             for i in ids:
                 c = BASE / "cache_docs" / f"{i}.json"
-                textos[i] = (json.loads(c.read_text(encoding="utf-8")) if c.exists()
-                             else m.get("fora", {}).get(i))
+                textos[i] = ler_cache(i) or m.get("fora", {}).get(i)   # cache truncado = sem cache (relê)
             if all(textos.values()):
+                for t in textos.values():
+                    renovar_anexos(t)
                 reg["fonte_textos"] = f"PDF do processo de {m['gerado_em'][:10]} (sem mudanças desde então)"
                 print("      sem mudanças desde o último PDF: textos reaproveitados")
                 ler_digitalizados(textos, docs, numero)
@@ -3011,7 +3118,7 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             ler_digitalizados(textos, docs, numero)
             for i, t in textos.items():
                 if t["tipo"] in ("pdf_processo", "digitalizado"):
-                    (BASE / "cache_docs" / f"{i}.json").write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+                    gravar_json_atomico((BASE / "cache_docs" / f"{i}.json"), t)
             gravar_json_atomico(manifesto, {
                 "ids": ids, "gerado_em": datetime.now().isoformat(timespec="minutes"),
                 "fora": {i: t for i, t in textos.items() if t["tipo"] not in ("pdf_processo", "digitalizado")}})
@@ -3346,8 +3453,10 @@ def reaproveitar_sem_abrir(reg, pasta_proc, pulo):
         copiar_extras(pasta_ant, pasta_proc)
         if (pasta_ant / "analises_docs").exists():
             shutil.copytree(pasta_ant / "analises_docs", pasta_proc / "analises_docs", dirs_exist_ok=True)
-    da_lista = {k: reg[k] for k in ("numero", "coluna", "tipo", "especificacao", "marcadores", "restricao",
-                                    "atribuido_a", "unidade", "nao_visualizado") if reg.get(k) not in (None, "")}
+    da_lista = {k: reg[k] for k in ("numero", "coluna", "tipo", "especificacao", "unidade", "nao_visualizado")
+                if reg.get(k) not in (None, "")}
+    # 2026-11-15 (revisão 2): atribuição, marcadores e restrição vêm sempre da lista, mesmo vazios (atribuição removida)
+    da_lista.update({k: reg[k] for k in ("atribuido_a", "marcadores", "restrito") if k in reg})
     reg.update({k: v for k, v in prev.items() if k not in ("observacao",)})
     reg.update(da_lista)
     reg["houve_andamento"] = False
@@ -3393,6 +3502,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     reaproveita a coleta anterior. Se houve, atualiza os documentos (PDF do processo)."""
     numero = reg["numero"]
     arvore = await abrir_processo(page, numero, estado)
+    if estado.get("pastas_fechadas"):      # documentos da pasta sumiriam e voltariam como novos: fica a coleta anterior
+        raise RuntimeError("pasta da árvore não abriu")
     raiz_id, docs = await listar_documentos(arvore, numero)
     reg["acesso_restrito"] = await detectar_restricao(arvore)
     if reg["acesso_restrito"]:
@@ -3407,6 +3518,10 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
         except Exception:
             prev_dados = {}
     reg["andamentos"] = await ler_andamentos(page, arvore, estado, anteriores=prev_dados.get("andamentos") or None)
+    if not reg["andamentos"] and anterior and anterior.get("chaves"):
+        # 2026-11-15 (revisão 2): todo processo tem andamento; vazio é falha ao abrir o histórico. Vira erro deste
+        # processo (o laço mantém o estado e a coleta anterior) em vez de "sem andamento" com as chaves apagadas.
+        raise RuntimeError("histórico não carregou")
     reg.update(calcular_datas(reg["andamentos"], reg["unidade"]))
     print(f"      {len(reg['andamentos'])} andamentos, {len(docs)} documentos")
     chaves = chaves_andamentos(reg["andamentos"])
@@ -3705,7 +3820,7 @@ async def guardar_desenhos(page, numero, ids, estado):
             if tentativa < TENTATIVAS:
                 arvore = await reabrir(page, numero, estado)
         if r and cache_valido(r):              # qualquer leitura válida melhora o cache (a coleta aproveita)
-            (BASE / "cache_docs" / f"{doc_id}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+            gravar_json_atomico((BASE / "cache_docs" / f"{doc_id}.json"), r)
         if r and r.get("original") and r.get("formato") in ("dwg", "dxf"):
             print(f"GUARDADO {doc_id} {r.get('formato', '')} {r['original']}")
             ok += 1
@@ -4047,22 +4162,7 @@ async def main():
                 if reg.get("coluna") == "Gerados" and not reg.get("remetente_unidade"):
                     reg["remetente_unidade"] = f"(gerado na {unidade})"
                 reg["em_caixa"] = reg["numero"] in na_caixa
-                if reg.get("andamentos"):
-                    # Processo procurado fora da caixa: passou alguma vez pela unidade? Onde está agora?
-                    reg["passou_pela_unidade"] = reg["em_caixa"] or any(
-                        x.get("unidade") == unidade or unidade in x.get("descricao", "") for x in reg["andamentos"])
-                    reg["unidade_atual"] = reg["andamentos"][0].get("unidade", "")
-                    reg["unidade_atual_desde"] = reg["andamentos"][0].get("data", "")
-                if not reg["em_caixa"] and reg.get("andamentos"):
-                    reg["saida"] = saida_pelos_textos(reg, pasta_proc, unidade)
-                if reg["em_caixa"] and reg.get("andamentos"):
-                    reg["remessas_mantido_aberto"] = remessas_mantendo_aberto(reg, unidade)
-                anotar_datas_documentos(reg)
-                anotar_motivos_documentos(reg)
-                anotar_origem(reg, pasta_proc)
-                if reg.get("andamentos"):
-                    analisar_atribuicao(reg, unidade)
-                gravar_processo(pasta_proc, reg)
+                pos_coleta(reg, pasta_proc, unidade)
                 modo = ("reaproveitado" if pulo else "nao_visualizado" if it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS
                         else "aberto")
                 modos[modo] += 1
@@ -4071,31 +4171,33 @@ async def main():
                                sum(1 for d in reg.get("documentos", []) if d.get("tipo") in LIDOS)))
                 print(f"      ⏱ {dur:.1f} s · {modo} · {len(reg.get('andamentos', []))} andamentos · "
                       f"{tempos[-1][4]}/{tempos[-1][3]} documentos lidos", flush=True)
+                gravar_log("processos.jsonl", {
+                    "varredura": inicio_txt, "t": datetime.now().isoformat(timespec="seconds"),
+                    "n": n, "de": len(itens), "processo": it["numero"], "segundos": round(dur, 1),
+                    "modo": modo, "andamentos": len(reg.get("andamentos", [])),
+                    "docs": tempos[-1][3], "lidos": tempos[-1][4],
+                    "status": (reg.get("andamento_status") or "")[:80],
+                    "erro": "Erro na coleta" in (reg.get("observacao") or ""),
+                    "hist_parada": estado.get("historico_parada"),
+                    "pulados": sum(1 for d in reg.get("documentos", []) if d.get("pulado"))})
                 try:
-                    with open(BASE / "logs" / "processos.jsonl", "a", encoding="utf-8") as f:
-                        f.write(json.dumps({"varredura": inicio_txt, "t": datetime.now().isoformat(timespec="seconds"),
-                                            "n": n, "de": len(itens), "processo": it["numero"], "segundos": round(dur, 1),
-                                            "modo": modo, "andamentos": len(reg.get("andamentos", [])),
-                                            "docs": tempos[-1][3], "lidos": tempos[-1][4],
-                                            "status": (reg.get("andamento_status") or "")[:80],
-                                            "erro": "Erro na coleta" in (reg.get("observacao") or ""),
-                                            "hist_parada": estado.get("historico_parada"),
-                                            "pulados": sum(1 for d in reg.get("documentos", []) if d.get("pulado"))},
-                                           ensure_ascii=False) + "\n")
-                except Exception:
-                    pass
-                if reg.get("andamentos"):
-                    if reg["em_caixa"]:
-                        marcar_estado(reg["numero"], em_caixa=True, sem_coleta="", pasta_lista=str(pasta_proc),
+                    if reg.get("andamentos"):
+                        if reg["em_caixa"]:
+                            marcar_estado(reg["numero"], em_caixa=True, sem_coleta="", pasta_lista=str(pasta_proc),
+                                          **voltou_campos(reg["numero"]))
+                        else:
+                            marcar_estado(reg["numero"], em_caixa=False, saida=reg.get("saida"))
+                    elif reg["em_caixa"]:
+                        # Não visualizado ou erro: não tem histórico, mas está na caixa. Registra para contar
+                        # (sem "pasta", que é só de coleta completa e decide o que reaproveitar).
+                        marcar_estado(reg["numero"], em_caixa=True, pasta_lista=str(pasta_proc),
+                                      sem_coleta="não visualizado" if it.get("nao_visualizado") else "erro na coleta",
                                       **voltou_campos(reg["numero"]))
-                    else:
-                        marcar_estado(reg["numero"], em_caixa=False, saida=reg.get("saida"))
-                elif reg["em_caixa"]:
-                    # Não visualizado ou erro: não tem histórico, mas está na caixa. Registra para contar
-                    # (sem "pasta", que é só de coleta completa e decide o que reaproveitar).
-                    marcar_estado(reg["numero"], em_caixa=True, pasta_lista=str(pasta_proc),
-                                  sem_coleta="não visualizado" if it.get("nao_visualizado") else "erro na coleta",
-                                  **voltou_campos(reg["numero"]))
+                except (SessaoPerdida, SemConexao, ListaIncompleta):
+                    raise
+                except Exception as e:           # 2026-11-15 (revisão 2): erro de um processo não derruba a varredura
+                    reg["observacao"] = (reg.get("observacao", "") + f" Erro na coleta: {e}").strip()
+                    print(f"      erro ao registrar o estado: {e}")
                 regs.append(reg)
 
             # Processos que estavam na caixa na coleta anterior e não estão mais (só na coleta completa)
@@ -4160,16 +4262,12 @@ async def main():
                       f"(média {sum(t[0] for t in abertos) / max(len(abertos), 1):.1f} s) · {modos['reaproveitado']} "
                       f"reaproveitados · {modos['nao_visualizado']} não visualizados")
                 print("TEMPO: mais lentos: " + "; ".join(f"{t[1]} {t[0]:.0f} s ({t[3]} docs)" for t in lentos))
-                try:
-                    with open(BASE / "logs" / "varreduras.jsonl", "a", encoding="utf-8") as f:
-                        f.write(json.dumps({"fim": datetime.now().isoformat(timespec="seconds"), "dia": pasta_dia.name,
-                                            "total_min": round(total / 60, 1), **modos,
-                                            "media_aberto_s": round(sum(t[0] for t in abertos) / max(len(abertos), 1), 1),
-                                            "completa": completa and not so_estes, "leve": leve,
-                                            "lentos": [t[1:] + (round(t[0]),) for t in lentos]},
-                                           ensure_ascii=False) + "\n")
-                except Exception:
-                    pass
+                gravar_log("varreduras.jsonl", {
+                    "fim": datetime.now().isoformat(timespec="seconds"), "dia": pasta_dia.name,
+                    "total_min": round(total / 60, 1), **modos,
+                    "media_aberto_s": round(sum(t[0] for t in abertos) / max(len(abertos), 1), 1),
+                    "completa": completa and not so_estes, "leve": leve,
+                    "lentos": [t[1:] + (round(t[0]),) for t in lentos]})
             if leve or not so_estes:                 # todos os processos da caixa foram conferidos agora
                 gravar_ordem_conferida(lista_caixa)
             concluida = True

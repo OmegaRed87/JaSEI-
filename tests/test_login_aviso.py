@@ -11,23 +11,23 @@ import sei_unidades
 
 class LoginTests(unittest.TestCase):
     def setUp(self):
-        sei_bot.LOGIN.update(falhas=0, avisou=False, recusada=False)
+        sei_bot.SC.LOGIN.update(falhas=0, avisou=False, recusada=False)
         self.tmp = tempfile.TemporaryDirectory()
         self.base = Path(self.tmp.name)
         (self.base / "envios").mkdir()
         self.eventos, self.avisos = [], []
 
     def tearDown(self):
-        sei_bot.LOGIN.update(falhas=0, avisou=False, recusada=False)
+        sei_bot.SC.LOGIN.update(falhas=0, avisou=False, recusada=False)
         self.tmp.cleanup()
 
     def tentar(self, res):
         (self.base / "envios" / "_preparar.json").write_text(json.dumps(res), encoding="utf-8")
-        with patch.object(sei_unidades, "BASE", self.base), patch.object(sei_bot, "tem_credencial", return_value=True), \
+        with patch.object(sei_unidades, "BASE", self.base), patch.object(sei_bot.SC, "tem_credencial", return_value=True), \
                 patch.object(sei_bot.subprocess, "run"), \
-                patch.object(sei_bot, "evento", side_effect=lambda t, **k: self.eventos.append((t, k))), \
-                patch.object(sei_bot, "enviar", side_effect=lambda t, **k: self.avisos.append(t)):
-            return sei_bot.entrar_no_sei(avisar=False)
+                patch.object(sei_bot.N, "evento", side_effect=lambda t, **k: self.eventos.append((t, k))), \
+                patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: self.avisos.append(t)):
+            return sei_bot.SC.entrar_no_sei(avisar=False)
 
     def test_avisa_na_segunda_falha_e_uma_vez(self):
         self.tentar({"ok": False, "mensagem": "o login não terminou em 40 s"})
@@ -41,7 +41,7 @@ class LoginTests(unittest.TestCase):
 
     def test_credencial_recusada_para_de_tentar(self):
         self.tentar({"ok": False, "mensagem": "o SEI recusou o login: Usuário ou senha inválida"})
-        self.assertTrue(sei_bot.LOGIN["recusada"])
+        self.assertTrue(sei_bot.SC.LOGIN["recusada"])
         self.assertEqual(len(self.avisos), 1)
         n = len(self.eventos)
         self.assertFalse(self.tentar({"ok": True, "mensagem": "Entrei"}))     # nem chama o login

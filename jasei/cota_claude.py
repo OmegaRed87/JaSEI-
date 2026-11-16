@@ -1,0 +1,1548 @@
+"""jasei/cota_claude.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+import jasei.relatorios as R  # noqa: E402,F401
+import jasei.pergunte as PG  # noqa: E402,F401
+import jasei.unidades.gerest as E  # noqa: E402,F401
+import jasei.processo_novo as PN  # noqa: E402,F401
+import jasei.redacao as RD  # noqa: E402,F401
+import jasei.sei_chrome as SC  # noqa: E402,F401
+
+
+ARQ_COTA = N.BASE / "estado" / "_cota_claude.json"
+COTA_TRAVA = threading.Lock()
+NOMES_DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
+MESES_EN = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+DIAS_EN = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def dias_da_rotina():
+    dias = sorted(N.ROTINA_DIAS, key=lambda d: (d + 1) % 7)      # domingo primeiro
+    if [((d + 1) % 7) for d in dias] == list(range((dias[0] + 1) % 7, (dias[0] + 1) % 7 + len(dias))) and len(dias) > 2:
+        return f"noites de {NOMES_DIAS[dias[0]]} a {NOMES_DIAS[dias[-1]]}"
+    return "noites de " + ", ".join(NOMES_DIAS[d] for d in dias)
+
+
+def proxima(hora_txt, agora=None):
+    """Próxima ocorrência do horário (hoje, se ainda não passou; senão amanhã)."""
+    agora = agora or datetime.now()
+    alvo = datetime.combine(agora.date(), N._hm(hora_txt))
+    return alvo if alvo > agora else alvo + timedelta(days=1)
+
+
+def ler_cota():
+    try:
+        return json.loads(ARQ_COTA.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def gravar_cota(d):
+    try:
+        N._gravar_json_atomico(ARQ_COTA, d)        # nunca deixa o arquivo pela metade (ler_cota devolveria {} e apagaria o histórico)
+    except Exception:
+        pass
+
+
+def janela_atual(agora=None):
+    """(início, fim, fonte) da janela de JANELA_CLAUDE_H do plano em curso, se o robô souber de uma."""
+    agora = agora or datetime.now()
+    c = ler_cota()
+    try:
+        fim = datetime.fromisoformat(c["fim"])
+    except Exception:
+        return None
+    if fim <= agora:
+        return None
+    inicio = datetime.fromisoformat(c["inicio"]) if c.get("inicio") else fim - timedelta(hours=N.JANELA_CLAUDE_H)
+    return inicio, fim, c.get("fonte", "")
+
+
+# --- consumo: cada chamada anota o que o Claude Code informou (total_cost_usd). O valor em si não importa
+# (o plano não cobra por chamada); serve para medir a proporção: quanto cabe numa janela e numa semana.
+def registrar_consumo(custo, tipo):
+    if custo is None:
+        return
+    agora = datetime.now()
+    with COTA_TRAVA:
+        c = ler_cota()
+        corte = (agora - timedelta(days=8)).isoformat(timespec="seconds")
+        uso = [u for u in c.get("uso", []) if u[0] >= corte]
+        uso.append([agora.isoformat(timespec="seconds"), round(float(custo), 4), tipo])
+        c["uso"] = uso[-3000:]
+        gravar_cota(c)
+
+
+def uso_desde(t0, c=None):
+    c = c if c is not None else ler_cota()
+    ini = t0.isoformat(timespec="seconds")
+    return sum(u[1] for u in c.get("uso", []) if u[0] >= ini)
+
+
+def custo_previsto(tipo, c=None):
+    """Consumo típico (mediana das 10 últimas) de uma chamada desse tipo; 0 se ainda não houver medida."""
+    c = c if c is not None else ler_cota()
+    v = sorted([u[1] for u in c.get("uso", []) if u[2] == tipo][-10:])
+    return v[len(v) // 2] if v else 0.0
+
+
+def capacidade_janela(c=None):
+    """Quanto cabe numa janela de 5 h: pelo que o robô tinha gastado quando o limite bateu e pelas suas leituras
+    (/cota 18:50 70%: consumo do robô na janela ÷ % lido). Uso seu fora do robô faz a medida sair menor, nunca
+    maior, por isso vale a maior. None = ainda não medida."""
+    c = c if c is not None else ler_cota()
+    obs = [x for x in c.get("obs_janela", []) if x > 0][-6:]
+    for l in c.get("leituras_janela", [])[-6:]:
+        if l.get("pct", 0) >= 0.15 and l.get("uso_robo", 0) > 0:
+            obs.append(l["uso_robo"] / l["pct"])
+    return max(obs) if obs else None
+
+
+def fracao_janela(j, c=None):
+    """Quanto da janela j já foi usado (0 a 1), ou None. Leitura sua dentro da janela conta (inclui o seu uso)."""
+    c = c if c is not None else ler_cota()
+    cap = capacidade_janela(c)
+    lei = [l for l in c.get("leituras_janela", []) if l.get("em", "") >= j[0].isoformat(timespec="seconds")]
+    if lei:
+        l = lei[-1]
+        depois = uso_desde(datetime.fromisoformat(l["em"]), c)
+        if depois and not cap:
+            return None
+        return min(1.0, l["pct"] + (depois / cap if cap else 0.0))
+    return min(1.0, uso_desde(j[0], c) / cap) if cap else None
+
+
+def controle_semanal(c=None):
+    """O controle da semana (teto do dia, reta final, estimativa) vale? Com LIMITE_SEMANAL False, só depois que o
+    administrador retomou o robô pausado pelo limite semanal que apareceu na página de uso."""
+    c = c if c is not None else ler_cota()
+    return limite_semanal() or c.get("semanal") == "ativo"
+
+
+def pausa_semanal(c=None):
+    """Motivo da pausa, se o limite semanal apareceu e o administrador ainda não retomou; senão ""."""
+    c = c if c is not None else ler_cota()
+    if c.get("semanal") != "pausa":
+        return ""
+    return "o Claude voltou a ter limite semanal; as análises estão pausadas até o administrador retomar"
+
+
+def proximo_reset_semanal(agora=None, c=None):
+    """Próximo reinício do limite semanal (RESET_SEMANAL, /cota semana ou aprendido no limite).
+    None quando o plano não tem limite semanal (controle_semanal)."""
+    agora = agora or datetime.now()
+    c = c if c is not None else ler_cota()
+    if not controle_semanal(c):
+        return None
+    txt =(c.get("reset_semanal") or N.RESET_SEMANAL or "").strip().lower().replace("á", "a").replace("ç", "c")
+    m = re.fullmatch(r"(seg|ter|qua|qui|sex|sab|dom)\w*\s+(\d{1,2})[:h](\d{2})", txt)
+    if not m:
+        return None
+    dia, h, mi = DIAS_CURTOS.index(m.group(1)), int(m.group(2)), int(m.group(3))
+    if h > 23 or mi > 59:
+        return None
+    alvo = datetime.combine(agora.date() + timedelta(days=(dia - agora.weekday()) % 7), datetime.min.time()).replace(
+        hour=h, minute=mi)
+    return alvo if alvo > agora else alvo + timedelta(days=7)
+
+
+def inicio_reta_final(reinicio):
+    """Início da reta final: RETA_FINAL_H horas antes do reinício semanal.
+
+    Medida como distância da virada, ela a acompanha sozinha quando o plano muda de dia — o
+    que um dia fixo não faria: bastaria a virada mudar para o dia configurado cair depois
+    dela, e a reta final abriria a semana nova sem teto diário. O limite de 168 h impede que
+    uma configuração exagerada cubra mais que um ciclo.
+    """
+    return reinicio - timedelta(hours=min(max(N.RETA_FINAL_H, 0), 168))
+
+
+def na_reta_final(agora=None, c=None):
+    agora = agora or datetime.now()
+    r = proximo_reset_semanal(agora, c)
+    return bool(r and agora >= inicio_reta_final(r))
+
+
+def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=True):
+    """(True, "") se o robô pode chamar o Claude agora.
+    1) Limite esgotado com horário de reinício conhecido: não chama até lá.
+    2) Entre ROTINA_HORA e COTA_LIVRE_AS (regra da manhã): janela que reinicia até COTA_LIVRE_AS pode ser
+       usada inteira; janela que passa desse horário só até (1 - COTA_LIVRE_FRACAO) do tamanho medido.
+       Sem medida do tamanho ainda, não usa janela que passe de COTA_LIVRE_AS (regra antiga, segura).
+    O robô conhece a janela pela primeira chamada que ele mesmo fez ou pelo horário de reinício que o
+    Claude informa ao atingir o limite; uso pelo claude.ai ou pelo terminal ele não vê (use /cota HH:MM).
+    Antes de tudo: pausado pelo limite semanal que apareceu (pausa_semanal), não chama, nem com PROTEGER_COTA False."""
+    c = ler_cota()
+    pausa = pausa_semanal(c)
+    if pausa:
+        return False, pausa
+    if not N.PROTEGER_COTA:
+        return True, ""
+    agora = agora or datetime.now()
+    try:
+        bloq = datetime.fromisoformat(c["bloqueado_ate"]) if c.get("bloqueado_ate") else None
+    except Exception:
+        bloq = None
+    if bloq and bloq > agora:
+        quando = f"{bloq:%d/%m %H:%M}" if bloq.date() != agora.date() else f"{bloq:%H:%M}"
+        qual = "semanal" if c.get("bloqueio") == "semana" else "de 5 h"
+        return False, f"o limite {qual} do Claude acabou e volta às {quando}"
+    if not regra_manha or not N.no_intervalo(N.ROTINA_HORA, N.COTA_LIVRE_AS, agora) or AN.rotina_estendida(agora):
+        return True, ""                          # regra_manha=False: análise profunda pedida à mão
+    if na_reta_final(agora, c):
+        return True, ""                          # véspera do reinício semanal: usa tudo, sem reservar a manhã
+    alvo = proxima(N.COTA_LIVRE_AS, agora)
+    cap = capacidade_janela(c)
+    teto = (1 - N.COTA_LIVRE_FRACAO) * cap if cap else None
+    livre = f"{N.COTA_LIVRE_FRACAO * 100:.0f} %"
+    j = None if ignorar_janela else janela_atual(agora)
+    if j:
+        if j[1] <= alvo:
+            return True, ""
+        usado = fracao_janela(j, c)
+        if usado is None:
+            return False, (f"o limite de 5 h atual só reinicia às {j[1]:%H:%M}, depois das {N.COTA_LIVRE_AS}, e ainda "
+                           "não sei quanto dele já foi usado")
+        if usado + (previsto / cap if cap else 0.0) <= 1 - N.COTA_LIVRE_FRACAO:
+            return True, ""
+        return False, (f"o limite de 5 h atual vai até {j[1]:%H:%M} e já está em cerca de {usado * 100:.0f} %; às "
+                       f"{N.COTA_LIVRE_AS} precisa sobrar {livre}")
+    fim_nova = agora + timedelta(hours=N.JANELA_CLAUDE_H)
+    if fim_nova <= alvo:
+        return True, ""
+    if teto is not None and previsto <= teto:
+        return True, ""
+    return False, (f"um limite de 5 h novo começaria agora e só reiniciaria às {fim_nova:%H:%M}, depois das "
+                   f"{N.COTA_LIVRE_AS}" + ("" if teto is not None else ", e ainda não medi o tamanho do limite de 5 h"))
+
+
+def reset_da_mensagem(saida):
+    """Horário de reinício que o Claude Code informa ao atingir o limite: "resets 6:20am",
+    "resets Oct 9, 3pm", "resets Thu 3pm" ou o formato antigo "…limit reached|1696000000"."""
+    t = saida or ""
+    agora = datetime.now()
+    m = re.search(r"limit reached\|(\d{10})", t)
+    if m:
+        return datetime.fromtimestamp(int(m.group(1)))
+    m = re.search(r"resets?\s+(?:on\s+|at\s+)?(?:(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?"
+                  r"(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+)?"
+                  r"(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s?m\b", t, re.I) or \
+        re.search(r"resets?\s+(?:at\s+)?()()()(\d{1,2}):(\d{2})()", t, re.I)
+    if not m:
+        return None
+    dsem, mes, dia, h, mi, ap = m.groups()
+    h, mi, ap = int(h), int(mi or 0), (ap or "").lower()
+    if ap == "p" and h < 12:
+        h += 12
+    elif ap == "a" and h == 12:
+        h = 0
+    if h > 23 or mi > 59:
+        return None
+    if mes and dia:
+        try:
+            alvo = datetime(agora.year, MESES_EN.index(mes.lower()[:3]) + 1, int(dia), h, mi)
+        except ValueError:
+            return None
+        return alvo if alvo > agora - timedelta(days=1) else alvo.replace(year=agora.year + 1)
+    if dsem:
+        d = DIAS_EN.index(dsem.lower()[:3])
+        alvo = datetime.combine(agora.date() + timedelta(days=(d - agora.weekday()) % 7), datetime.min.time()).replace(
+            hour=h, minute=mi)
+        return alvo if alvo > agora else alvo + timedelta(days=7)
+    alvo = datetime.combine(agora.date(), datetime.min.time()).replace(hour=h, minute=mi)
+    return alvo if alvo > agora else alvo + timedelta(days=1)
+
+
+TIPOS_LER_DEPOIS = ("analise", "minuciosa", "caixa", "revisao")
+
+
+# 2026-10-30.1: toda chamada ao Claude avisa o administrador. Chamadas próximas (até AVISO_CLAUDE_JUNTAR_MIN) entram
+# na mesma mensagem, editada, para a rotina e o Diário não virarem dezenas de mensagens.
+AVISAR_CLAUDE = True
+AVISO_CLAUDE_JUNTAR_MIN = 20
+AVISO_CLAUDE_MAX_LINHAS = 25
+AVISO_CLAUDE = {"msg": None, "linhas": [], "ts": 0.0, "custo": 0.0, "tk": 0}
+AVISO_CLAUDE_TRAVA = threading.Lock()
+ROTULO_CHAMADA = {"minuciosa": "análise aprofundada", "analise": "análise", "caixa": "análise da caixa",
+                  "revisao": "revisão", "redacao": "redação", "documento": "documento",
+                  "melhoria": "avaliação dos agentes", "dom": "Diário Oficial", "pergunta": "pergunta",
+                  "janela": "abertura do limite de 5 h", "outro": "outra chamada"}   # 1 emoji por linha: o do título
+
+
+def pct_semana(custo):
+    """Consumo do robô em % do limite semanal do plano (2026-11-05.11: é o número que o Gustavo entende)."""
+    try:
+        tam = tamanho_semana()[0]
+    except Exception:
+        tam = None
+    if not tam:
+        return f"consumo {custo:.2f}".replace(".", ",")
+    p = custo / tam * 100
+    return (f"{p:.2f}" if p < 1 else f"{p:.1f}").replace(".", ",") + " % da semana"
+
+
+def avisar_uso_claude(inicio_ts, tipo, custo, limite):
+    if not AVISAR_CLAUDE:
+        return
+    instr = getattr(AN.USO_MODELO, "instrucao", "") or ""
+    AN.USO_MODELO.instrucao = ""
+    m = re.search(r"Argumento:\s*(\S+(?: \S+)?)", instr) if tipo not in ("dom", "pergunta", "janela", "melhoria") else None
+    tk = getattr(AN.TOKENS, "ultimo", None) or {}             # sem consumir: o evento da chamada ainda lê
+    total = sum(int(tk.get(k) or 0) for k in ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida"))
+    quem = N.chat_atual()
+    modelo = getattr(AN.USO_MODELO, "nome", "") or ""
+    linha = (f"{datetime.now():%H:%M} {ROTULO_CHAMADA.get(tipo, tipo)}" + (f" {N.h_(m[1])}" if m else "")
+             + (f" · {modelo}" if modelo else "") + f" · {N.duracao(time.time() - inicio_ts)}"
+             + (f" · {total / 1000:.0f} mil tokens" if total else "")
+             + (f" · {pct_semana(custo)}" if custo else "")
+             + (" · atingiu o limite" if limite else "")
+             + ("" if quem == N.CHAT_ID else f" · pedido de {N.h_(US.nome_de(quem))}"))
+    with AVISO_CLAUDE_TRAVA:
+        a = AVISO_CLAUDE
+        nova = (not a["msg"] or time.time() - a["ts"] > AVISO_CLAUDE_JUNTAR_MIN * 60
+                or len(a["linhas"]) >= AVISO_CLAUDE_MAX_LINHAS)
+        if nova:
+            a.update(msg=None, linhas=[], custo=0.0, tk=0)
+        a["linhas"].append(linha)
+        a["custo"] += custo or 0.0
+        a["tk"] += total
+        a["ts"] = time.time()
+        n = len(a["linhas"])
+        texto = (f"📊 <b>Uso do Claude</b>" + (f" · {n} chamadas · {a['tk'] / 1000:.0f} mil tokens · "
+                                               f"{pct_semana(a['custo'])}" if n > 1 else "")
+                 + "\n" + "\n".join(a["linhas"]))
+        if nova:
+            a["msg"] = N.enviar(texto, html=True, chat=N.CHAT_ID)
+        else:
+            a["msg"] = N.editar(a["msg"], texto, chat=N.CHAT_ID) or a["msg"]
+
+
+def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="outro"):
+    """Anota o consumo da chamada e a janela do plano: pela mensagem de limite (exata) ou pela 1ª chamada
+    do robô (estimada). No limite: bloqueia novas chamadas até o reinício e mede o tamanho da janela/semana."""
+    registrar_consumo(custo, tipo)
+    try:
+        avisar_uso_claude(inicio_ts, tipo, custo, limite)
+    except Exception as e:
+        print(f"(aviso de uso do Claude: {e})")
+    USO_CLAUDE["ts"] = time.time()
+    perto = ((PLANO.get("dados") or {}).get("sessao_pct") or 0) >= 0.8
+    if N.PLANO_APOS_ANALISE and N.PLANO_AUTO_MIN and tipo in TIPOS_LER_DEPOIS and (perto or plano_idade_min() >= N.PLANO_DEPOIS_MIN):
+        threading.Thread(target=ler_plano_auto, kwargs={"depois": tipo, "consumo": custo}, daemon=True).start()
+    agora = datetime.now()
+    with COTA_TRAVA:
+        c = ler_cota()
+        if limite:
+            reinicio = reset_da_mensagem(saida)
+            semanal = bool(re.search(r"week", saida or "", re.I))
+            if reinicio and (semanal or reinicio - agora > timedelta(hours=N.JANELA_CLAUDE_H, minutes=5)):
+                c.update(bloqueado_ate=reinicio.isoformat(timespec="minutes"), bloqueio="semana", semanal_bateu=True)
+                c["obs_semana"] = (c.get("obs_semana", []) + [
+                    round(uso_desde(_inicio_real(reinicio - timedelta(days=7), reinicio, c), c), 4)])[-6:]
+                if not (c.get("reset_semanal") or N.RESET_SEMANAL):
+                    c["reset_semanal"] = f"{DIAS_CURTOS[reinicio.weekday()]} {reinicio:%H:%M}"
+                    c["reset_fonte"] = "aprendido na mensagem de limite"
+                if agora < inicio_reta_final(reinicio):
+                    c["semanal_cedo"] = True
+            else:
+                fonte = "horário informado pelo Claude"
+                if not reinicio:
+                    reinicio, fonte = agora + timedelta(minutes=N.ROTINA_ESPERA_LIMITE_MIN), "limite sem horário (espera curta)"
+                else:
+                    medida = uso_desde(reinicio - timedelta(hours=N.JANELA_CLAUDE_H), c)
+                    if medida > 0:
+                        c["obs_janela"] = (c.get("obs_janela", []) + [round(medida, 4)])[-8:]
+                    c.update(inicio=(reinicio - timedelta(hours=N.JANELA_CLAUDE_H)).isoformat(timespec="minutes"),
+                             fim=reinicio.isoformat(timespec="minutes"), fonte=fonte)
+                c.update(bloqueado_ate=reinicio.isoformat(timespec="minutes"), bloqueio="janela")
+        elif not janela_atual(datetime.fromtimestamp(inicio_ts)):
+            ini = datetime.fromtimestamp(inicio_ts)
+            c.update(inicio=ini.isoformat(timespec="minutes"),
+                     fim=(ini + timedelta(hours=N.JANELA_CLAUDE_H)).isoformat(timespec="minutes"),
+                     fonte="estimada pela 1ª chamada do robô")
+        gravar_cota(c)
+
+
+# --- minuciosas de fundo pelo teto diário da semana, nas viradas de janela e na reta final
+SEMANA_EM_JANELAS_PRUDENTE = 4  # só enquanto não há medida da semana: estimativa baixa (o robô gasta de menos)
+
+
+def dia_do_fundo(agora=None):
+    """O "dia" do fundo vai de COTA_LIVRE_AS a COTA_LIVRE_AS (a madrugada conta para o dia anterior)."""
+    agora = agora or datetime.now()
+    h = N._hm(N.COTA_LIVRE_AS)
+    return (agora - timedelta(hours=h.hour, minutes=h.minute)).date().isoformat()
+
+
+def fundo_feitos_hoje(c=None, agora=None):
+    c = c if c is not None else ler_cota()
+    f = c.get("fundo") or {}
+    return int(f.get("feitos", 0)) if f.get("dia") == dia_do_fundo(agora) else 0
+
+
+def contar_fundo():
+    with COTA_TRAVA:
+        c = ler_cota()
+        dia = dia_do_fundo()
+        f = c.get("fundo") or {}
+        c["fundo"] = {"dia": dia, "feitos": (int(f.get("feitos", 0)) if f.get("dia") == dia else 0) + 1}
+        gravar_cota(c)
+
+
+def inicio_da_semana(agora=None, c=None):
+    """Início da semana do plano: reinício − 7 dias, ou o início real (M-20261107-6), quando o plano renovou fora do
+    horário dentro desta semana (semana_inicio_real, confirmado em duas leituras)."""
+    r = proximo_reset_semanal(agora, c)
+    if not r:
+        return None
+    return _inicio_real(r - timedelta(days=7), r, c)
+
+
+def _inicio_real(base, reinicio, c=None):
+    c = c if c is not None else ler_cota()
+    try:
+        real = datetime.fromisoformat(c.get("semana_inicio_real") or "")
+    except ValueError:
+        return base
+    return real if base < real < reinicio else base
+
+
+QUEDA_SEMANA_PP = 0.20           # M-20261107-6: queda do % semanal que indica renovação fora do horário
+
+
+def detectar_renovacao_semanal(c, pct, em):
+    """Duas leituras seguidas com o % semanal 20 pp abaixo da anterior (ou do pico) = o plano renovou antes do
+    previsto: grava semana_inicio_real (uma leitura só pode ser falha da página: fica como candidata)."""
+    ant = [l.get("pct", 0) for l in c.get("leituras_semana", [])[-6:]]
+    cand = c.get("semana_renovou_candidata")
+    if cand and pct <= cand["pct"] + 0.15:
+        c["semana_inicio_real"] = cand["em"]
+        c.pop("semana_renovou_candidata", None)
+        N.evento("cota", etapa="semana_renovou", inicio_real=cand["em"], pct=pct)
+        return True
+    c.pop("semana_renovou_candidata", None)
+    if ant and max(ant) - pct >= QUEDA_SEMANA_PP:
+        c["semana_renovou_candidata"] = {"em": em, "pct": pct}
+    return False
+
+
+def tamanho_semana(c=None, agora=None):
+    """(tamanho estimado da semana, fonte). Medidas: o limite semanal batendo e as suas leituras (/cota semana 35%),
+    que dão um piso (consumo do robô ÷ % lido). Sem medida: estimativa prudente pela janela de 5 h."""
+    c = c if c is not None else ler_cota()
+    pisos = [x for x in c.get("obs_semana", []) if x > 0][-4:]
+    for l in c.get("leituras_semana", [])[-6:]:
+        if l.get("pct", 0) >= 0.1 and l.get("uso_robo", 0) > 0:
+            pisos.append(l["uso_robo"] / l["pct"])
+    if pisos:
+        return max(pisos), "medido"
+    cap = capacidade_janela(c)
+    if cap:
+        return cap * SEMANA_EM_JANELAS_PRUDENTE, "estimado pela janela"
+    return None, ""
+
+
+def fracao_semana(agora=None, c=None):
+    """Quanto do limite semanal já foi usado (0 a 1), ou None se o robô ainda não tem como saber.
+    Com leitura sua desta semana, parte dela e soma o que o robô usou depois."""
+    agora = agora or datetime.now()
+    c = c if c is not None else ler_cota()
+    ini = inicio_da_semana(agora, c)
+    if not ini:
+        return None
+    if c.get("bloqueio") == "semana" and c.get("bloqueado_ate", "") > agora.isoformat():
+        return 1.0
+    tam, _ = tamanho_semana(c, agora)
+    leituras = [l for l in c.get("leituras_semana", []) if l.get("em", "") >= ini.isoformat()]
+    if leituras:
+        l = leituras[-1]
+        depois = uso_desde(datetime.fromisoformat(l["em"]), c)
+        return min(1.0, l["pct"] + (depois / tam if tam else 0.0))
+    if tam:
+        return min(1.0, uso_desde(ini, c) / tam)
+    return None
+
+
+def fracao_tempo_semana(agora=None, c=None):
+    agora = agora or datetime.now()
+    ini = inicio_da_semana(agora, c)
+    return None if not ini else max(0.0, min(1.0, (agora - ini) / timedelta(days=7)))
+
+
+def faixas_do_teto():
+    """A tabela do teto, da faixa mais distante da virada para a mais próxima."""
+    return tuple(N.TETO_SEMANA_HORAS)
+
+
+def teto_semana(agora=None, c=None):
+    """Quanto do limite semanal pode estar usado agora (0 a 1), ou None sem reinício conhecido.
+
+    Medido pelas horas que faltam para a virada (TETO_SEMANA_HORAS), não por dia da semana:
+    assim a tabela acompanha o reinício quando o plano muda de dia, como mudou de sexta para
+    sábado. Antes, cada mudança da virada exigia reajuste e o texto do /cota ficou para trás.
+    """
+    agora = agora or datetime.now()
+    r = proximo_reset_semanal(agora, c)
+    if not r:
+        return None
+    faltam = (r - agora).total_seconds() / 3600
+    for horas, teto in N.TETO_SEMANA_HORAS:
+        if faltam >= horas:
+            return round(min(1.0, teto), 4)
+    return 1.0
+
+
+def abaixo_do_teto(agora, c):
+    """(True/False, texto) pelo teto do dia; None no 1º item se o uso da semana ainda não é conhecido."""
+    usado, teto = fracao_semana(agora, c), teto_efetivo(agora, c)
+    if usado is None or teto is None:
+        return None, "uso da semana ainda não conhecido"
+    if usado < teto:
+        return True, f"uso da semana abaixo do teto de hoje (usado cerca de {usado * 100:.0f} %, teto {teto * 100:.0f} %)"
+    return False, f"teto de hoje atingido (usado cerca de {usado * 100:.0f} %, teto {teto * 100:.0f} %)"
+
+
+def periodo_atual(agora=None):
+    """'noturna' (ROTINA_HORA–ROTINA_FIM), 'diurna' (ROTINA_DIURNA_INICIO–ROTINA_DIURNA_FIM) ou 'geral' (fora das duas)."""
+    agora = agora or datetime.now()
+    if N.no_intervalo(N.ROTINA_HORA, N.ROTINA_FIM, agora) or AN.rotina_estendida(agora):
+        return "noturna"
+    if N.no_intervalo(N.ROTINA_DIURNA_INICIO, N.ROTINA_DIURNA_FIM, agora):
+        return "diurna"
+    return "geral"
+
+
+NOME_PERIODO = {"noturna": f"rotina da noite ({N.ROTINA_HORA}–{N.ROTINA_FIM})",
+                "diurna": f"rotina do dia ({N.ROTINA_DIURNA_INICIO}–{N.ROTINA_DIURNA_FIM})",
+                "geral": "só a regra geral (fora das duas rotinas)"}
+
+
+def cota_batida(agora=None, c=None):
+    """(motivo, renova_em) do primeiro limite batido agora (janela de 5 h, semana do plano ou teto do dia do robô),
+    ou None se nenhum. renova_em é datetime ou None (desconhecido)."""
+    agora = agora or datetime.now()
+    c = c if c is not None else ler_cota()
+    try:
+        bloq = datetime.fromisoformat(c["bloqueado_ate"]) if c.get("bloqueado_ate") else None
+    except Exception:
+        bloq = None
+    if bloq and bloq > agora:
+        return ("limite semanal do Claude" if c.get("bloqueio") == "semana" else "limite de 5 h do Claude"), bloq
+    d = PLANO.get("dados") or {}
+    for chave, nome in (("semana", "limite semanal do Claude"), ("sessao", "limite de 5 h do Claude")):
+        try:
+            pct, quando = d.get(f"{chave}_pct"), d.get(f"{chave}_reinicia")
+            renova = datetime.fromisoformat(quando) if quando else None
+        except Exception:
+            pct, renova = None, None
+        if pct is not None and pct >= 0.99 and (renova is None or renova > agora):
+            return nome, renova
+    if controle_semanal(c) and not na_reta_final(agora, c):
+        ok, texto = abaixo_do_teto(agora, c)
+        if ok is False:
+            return f"teto do dia ({texto})", proxima(N.COTA_LIVRE_AS, agora)
+    return None
+
+
+def fundo_permite(agora=None):
+    """Minuciosa de fundo (sem ninguém pedir) pode rodar agora? Reta final: sim, até o limite. Fora dela, só de
+    na rotina noturna (2026-10-30.1: de dia, nunca) e só se o uso da semana estiver abaixo do teto do dia."""
+    if not N.ANALISE_ATIVA:
+        return False, "a análise está desligada"
+    agora = agora or datetime.now()
+    if periodo_atual(agora) != "noturna":         # 2026-10-30.1: de dia, nenhuma análise automática
+        return False, f"análises automáticas só na rotina da noite ({N.ROTINA_HORA}–{N.ROTINA_FIM})"
+    c = ler_cota()
+    if na_reta_final(agora, c):
+        return True, "reta final da semana: usando tudo o que sobrou até o reinício"
+    periodo = periodo_atual(agora)
+    usado, piso = fracao_semana(agora, c), piso_semana(agora, c)
+    if usado is not None and piso is not None and usado < piso and periodo != "noturna":
+        j = janela_atual(agora)                  # recuperação (regra geral): as noites não dão conta do que sobra
+        fj = fracao_janela(j, c) if j else 0.0
+        if periodo == "diurna" and fj is not None and fj >= 1 - N.COTA_LIVRE_FRACAO:
+            return False, (f"recuperação da semana: o limite de 5 h já está em {fj * 100:.0f} %; o resto fica para o "
+                           "expediente até ele reiniciar")
+        return True, (f"recuperação da semana: usado cerca de {usado * 100:.0f} %, e as noites que faltam só dão "
+                      f"conta até cerca de {(1 - piso + usado) * 100:.0f} %; usando o limite agora para não perder")
+    if periodo == "geral":
+        return False, "fora das rotinas do dia e da noite: só a regra geral vale agora"
+    if not controle_semanal(c):
+        return True, "sem limite semanal: só o limite de 5 h e a reserva da manhã valem"
+    ok, texto = abaixo_do_teto(agora, c)
+    if ok is None:
+        if fundo_feitos_hoje(c, agora) < 1:       # ainda aprendendo o tamanho do plano: uma por noite
+            return True, "medindo o limite semanal (uma análise por noite)"
+        return False, "medindo o limite semanal: uma análise aprofundada por noite até a primeira medida"
+    return ok, texto + ("" if ok else ": o resto fica para amanhã ou para a reta final")
+
+
+def virada_feitos(c, j):
+    v = c.get("virada") or {}
+    return int(v.get("feitos", 0)) if j and v.get("janela_fim") == j[1].isoformat(timespec="minutes") else 0
+
+
+def virada_permite(agora=None):
+    """Virada da janela de 5 h: nos últimos VIRADA_MIN minutos de uma janela com sobra, a qualquer hora, faz até
+    VIRADA_MAX profundas (as que couberem). A sobra se perderia no reinício; o teto da semana continua valendo."""
+    if not (N.ANALISE_ATIVA and N.VIRADA_MAX > 0):
+        return False, "viradas desligadas"
+    agora = agora or datetime.now()
+    c = ler_cota()
+    j = janela_atual(agora)
+    if periodo_atual(agora) != "diurna":
+        return False, f"o fim do limite de 5 h é regra da rotina do dia ({N.ROTINA_DIURNA_INICIO}–{N.ROTINA_DIURNA_FIM})"
+    if not j or j[1] - agora > timedelta(minutes=N.VIRADA_MIN):
+        return False, "fora do fim do limite de 5 h"
+    if controle_semanal(c) and not na_reta_final(agora, c):
+        ok, texto = abaixo_do_teto(agora, c)
+        if not ok:
+            return False, texto if ok is False else "fim do limite de 5 h: uso da semana ainda não conhecido"
+    feitos = virada_feitos(c, j)
+    usado, cap, pm = fracao_janela(j, c), capacidade_janela(c), custo_previsto("minuciosa", c)
+    if usado is None or not cap or not pm:
+        quantas = N.VIRADA_SEM_MEDIDA
+    else:
+        quantas = int((1 - usado) * cap / pm) + feitos   # as que cabem na sobra, mais as já feitas nesta virada
+    quantas = min(N.VIRADA_MAX, quantas)
+    if feitos >= quantas:
+        return False, f"fim do limite de 5 h das {j[1]:%H:%M}: {N.plural(feitos, 'feita')}, sem sobra para mais"
+    return True, f"fim do limite de 5 h das {j[1]:%H:%M}: sobra para {N.plural(quantas - feitos, 'análise')}"
+
+
+def contar_virada(fim):
+    """Conta uma profunda na virada da janela que terminava em fim (lido antes de ela começar)."""
+    with COTA_TRAVA:
+        c = ler_cota()
+        chave = fim.isoformat(timespec="minutes")
+        v = c.get("virada") or {}
+        c["virada"] = {"janela_fim": chave, "feitos": (int(v.get("feitos", 0)) if v.get("janela_fim") == chave else 0) + 1}
+        gravar_cota(c)
+
+
+def abrir_janela_se_preciso(agora):
+    """COTA_ABRIR_JANELA_AS (opcional): chamada mínima ao Claude antes da rotina, para a janela vencer
+    cedo e caber uma segunda janela inteira antes de COTA_LIVRE_AS."""
+    if not (N.COTA_ABRIR_JANELA_AS and N.ROTINA_ATIVA and N.ANALISE_ATIVA):
+        return
+    # O dia que importa é o da ROTINA, não o de agora: com a rotina à meia-noite, o disparo das
+    # 23:55 cai na véspera, e conferir agora.weekday() barraria todas as noites em silêncio.
+    dia_da_rotina = (agora + timedelta(days=1)).weekday() \
+        if N._hm(N.COTA_ABRIR_JANELA_AS) > N._hm(N.ROTINA_HORA) else agora.weekday()
+    if dia_da_rotina not in N.ROTINA_DIAS or not N.no_intervalo(N.COTA_ABRIR_JANELA_AS, N.ROTINA_HORA, agora):
+        return
+    if ler_cota().get("aberta_em") == agora.date().isoformat() or janela_atual(agora) or not AN.achar_claude():
+        return
+    if not cota_permite(agora)[0]:
+        return
+    with COTA_TRAVA:                             # ler+gravar juntos: registrar_consumo grava o mesmo arquivo em outra thread
+        c = ler_cota()
+        if c.get("aberta_em") == agora.date().isoformat():
+            return
+        c["aberta_em"] = agora.date().isoformat()
+        gravar_cota(c)
+    inicio = time.time()
+    try:
+        D.PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)   # pasta sem CLAUDE.md: só abre a janela, nada a ler
+        r = subprocess.run([AN.achar_claude(), "-p", "Responda apenas: ok", "--output-format", "json", "--model", "haiku",
+                            "--tools", "", "--disallowedTools", ",".join(D.DOM_SEM_FERRAMENTAS)] + N.CLAUDE_ENXUTO,
+                           cwd=D.PASTA_DOM_CLAUDE, capture_output=True, text=True, timeout=180, env=AN.ambiente_claude())
+        texto, custo = AN.resultado_claude(r.stdout + r.stderr)
+        lim = r.returncode != 0 and limite_do_plano(texto)
+        registrar_uso_claude(inicio, texto, lim, custo, "janela")
+        N.evento("cota", etapa="janela_aberta", codigo=r.returncode, **AN.tokens_ultimos())
+    except Exception as e:
+        N.evento("erro", onde="abrir janela", erro=repr(e)[:200])
+
+
+def linhas_cota(agora=None):
+    """📊 Uso da cota (HTML do Telegram): situação agora, regra geral, rotina diurna e rotina noturna.
+    Usada no /cota, no botão da Administração e no log para estudo."""
+    agora = agora or datetime.now()
+    c = ler_cota()
+    j = janela_atual(agora)
+    cap = capacidade_janela(c)
+    pm = custo_previsto("minuciosa", c)
+    pode, motivo = cota_permite(agora)
+    periodo = periodo_atual(agora)
+    reta = na_reta_final(agora, c)
+    r = proximo_reset_semanal(agora, c)
+    fs, ft, teto = fracao_semana(agora, c), fracao_tempo_semana(agora, c), teto_semana(agora, c)
+    piso, (ppj, ppj_fonte) = piso_semana(agora, c), pp_janela(c)
+    marca = lambda p: " · <b>em vigor</b>" if periodo == p else ""
+    pc = lambda x: f"{x * 100:.0f} %"
+    linhas = ["📊 <b>Limite de uso do Claude</b>" + (f" · modelo padrão {N.CLAUDE_MODELO}" if N.CLAUDE_MODELO else ""),
+              ("✅ Uso liberado agora." if pode else f"⏳ Uso em espera: {motivo}."),
+              f"Agora: {NOME_PERIODO[periodo]}" + (" · reta final da semana" if reta else ""), "",
+              "⏳ <b>Situação</b>"]
+    if j:
+        fj = fracao_janela(j, c)
+        linhas.append(f"• Limite de {N.JANELA_CLAUDE_H} h: desde {j[0]:%H:%M}, reinicia às <b>{j[1]:%H:%M}</b>"
+                      + (f" · {pc(fj)} usado" if fj is not None else ""))
+    else:
+        linhas.append(f"• Limite de {N.JANELA_CLAUDE_H} h: nenhum em curso (o próximo começa no primeiro uso)")
+    if cap and pm:
+        linhas.append(f"• Capacidade medida: cerca de {cap / pm:.0f} análises aprofundadas por limite de {N.JANELA_CLAUDE_H} h")
+    if r:
+        fonte = c.get("reset_fonte") if c.get("reset_semanal") else "configurado no Já SEI!"
+        tam, fonte_tam = tamanho_semana(c, agora)
+        linhas.append(f"• Semana: reinicia {NOMES_DIAS[r.weekday()]}, {r:%d/%m} às {r:%H:%M} ({fonte or 'informado por você'})")
+        linhas.append(f"• Usado na semana: <b>{pc(fs)}</b> · decorrido {pc(ft)} da semana"
+                      + (f" (valor {fonte_tam})" if tam else "") if fs is not None and ft is not None else
+                      "• Usado na semana: ainda não lido (toque em 📊 Limite do Claude)")
+    elif pausa_semanal(c):
+        linhas.append("• Semana: ⚠️ <b>o limite semanal apareceu na página de uso; as análises estão pausadas</b> "
+                      "até você retomar (<code>/cota retomar</code>)")
+    elif not controle_semanal(c):
+        linhas.append(f"• Semana: sem limite semanal (só o de {N.JANELA_CLAUDE_H} h). Se ele aparecer, pauso as análises e aviso.")
+    else:
+        linhas.append("• Semana: dia e hora do reinício ainda não conhecidos (<code>/cota semana sab 13:00</code>)")
+    linhas += ["", "<b>Regra geral</b> · vale sempre, em qualquer horário",
+               "• Limite esgotado: nenhuma chamada até ele reiniciar."]
+    if controle_semanal(c):
+        # As faixas saem da mesma tabela que o teto aplica, para o texto não divergir do cálculo.
+        faixa = " · ".join(f"{pc(t)} a mais de {h} h" if h else f"{pc(t)} na última faixa"
+                           for h, t in faixas_do_teto())
+        linhas.append(f"• Teto semanal pelas horas até o reinício: {faixa}; vale para todo uso automático"
+                      + (f" · agora: <b>{pc(teto)}</b>" if teto is not None and not reta else "") + ".")
+    else:
+        linhas.append("• Sem limite semanal: o teto do dia, a reta final e a estimativa da semana estão desligados.")
+    if r:
+        ini_rf = inicio_reta_final(r)
+        linhas.append("• <b>Reta final em curso:</b> sem teto do dia nem reserva da manhã até o reinício." if reta
+                      else f"• Reta final: de {NOMES_DIAS[ini_rf.weekday()]} às {ini_rf:%H:%M} até o reinício, "
+                           "o que sobrou do limite é usado por completo.")
+    if controle_semanal(c):
+        linhas.append(f"• Contra perda: um limite de {N.JANELA_CLAUDE_H} h inteiro gasta cerca de {pc(ppj)} da semana "
+                      f"({ppj_fonte}). Se as noites que faltam não derem conta do que sobra, a rotina da noite usa mais "
+                      "(de dia, nada automático)"
+                      + (f" · precisa estar em <b>{pc(piso)}</b> agora" if piso else "") + ".")
+    linhas.append("• Pedidos feitos por pessoas (análises, perguntas) não seguem o teto do dia; de noite, "
+                  "respeitam a reserva da manhã.")
+    pv, mv = virada_permite(agora)
+    linhas += ["", f"<b>Rotina do dia</b> · {N.ROTINA_DIURNA_INICIO}–{N.ROTINA_DIURNA_FIM}" + marca("diurna"),
+               (f"• Fim do limite de {N.JANELA_CLAUDE_H} h: nos últimos {N.VIRADA_MIN} min, até "
+                f"{N.plural(N.VIRADA_MAX, 'análise')} com o que sobrou" + (f" · agora: {mv}" if pv else "") + "."
+                if N.VIRADA_MAX > 0 else f"• Fim do limite de {N.JANELA_CLAUDE_H} h: desligado."),
+               "• Nenhuma análise automática de dia: só os pedidos feitos por pessoas (os de usuários, com a "
+               "aprovação do administrador).",
+               "", f"🌙 <b>Rotina da noite</b> · {N.ROTINA_HORA}–{N.ROTINA_FIM}" + marca("noturna"),
+               "• Varredura completa, análise das novidades, conferência das saídas e análises aprofundadas.",
+               f"• Reserva da manhã: às {N.COTA_LIVRE_AS}, pelo menos {pc(N.COTA_LIVRE_FRACAO)} do limite de "
+               f"{N.JANELA_CLAUDE_H} h fica livre para o expediente.",
+               "", "• Em todas: processos sem análise vêm antes das análises aprofundadas."]
+    if periodo == "geral":
+        linhas.append(f"• Entre {N.ROTINA_FIM} e {N.ROTINA_DIURNA_INICIO} (e fora dos horários acima), nenhuma análise "
+                      "automática começa; só a regra geral vale.")
+    fila = len(RT.candidatos_minuciosa())          # (a guarda "in globals()" deixou de valer com a divisão em módulos)
+    pf, mf = fundo_permite(agora)
+    linhas += ["", "🔬 <b>Análises aprofundadas automáticas</b>",
+               f"• Hoje: {fundo_feitos_hoje(c, agora)} · na fila: {fila}",
+               f"• {'Podem rodar agora' if (pf or pv) else 'Em espera'}: {mf if pf or not pv else mv}"]
+    return linhas
+
+
+def linhas_plano_status(agora=None, detalhado=True):
+    """Bloco do plano do Claude no /status, em linguagem direta. Sem detalhado (usuários): só a disponibilidade."""
+    agora = agora or datetime.now()
+    c = ler_cota()
+    pode, motivo = cota_permite(agora)
+    pc = lambda x: f"{x * 100:.0f} %"
+    linhas = ["• Uso do Claude agora: " + ("disponível" if pode else f"em espera ({motivo})")]
+    if not detalhado:
+        return linhas
+    if ler_conta().get("email"):
+        linhas.append(f"• Conta: {N.esc(rotulo_conta(ler_conta()))}")
+    linhas.append(f"• Período: {NOME_PERIODO[periodo_atual(agora)]}" + (" · reta final" if na_reta_final(agora, c) else ""))
+    j = janela_atual(agora)
+    if j:
+        fj = fracao_janela(j, c)
+        linhas.append(f"• Limite de 5 h: reinicia às {j[1]:%H:%M}" + (f" · {pc(fj)} usado" if fj is not None else ""))
+    else:
+        linhas.append("• Limite de 5 h: nenhum em curso (o próximo começa no primeiro uso)")
+    fs, teto = fracao_semana(agora, c), teto_efetivo(agora, c)
+    r = proximo_reset_semanal(agora, c)
+    renova = f" · reinicia {NOMES_DIAS[r.weekday()]} às {r:%H:%M}" if r else ""
+    if pausa_semanal(c):
+        linhas.append("• Limite semanal: ⚠️ apareceu na página de uso; análises pausadas até o administrador retomar")
+    elif not controle_semanal(c):
+        linhas.append("• Limite semanal: não há (só o limite de 5 h)")
+    elif fs is None:
+        linhas.append("• Limite semanal: uso ainda não lido" + renova)
+    elif na_reta_final(agora, c):
+        linhas.append(f"• Limite semanal: {pc(fs)} usado · reta final, sem teto do dia" + renova)
+    else:
+        linhas.append(f"• Limite semanal: {pc(fs)} usado · teto previsto até hoje: {pc(teto)}" + renova
+                      if teto is not None else f"• Limite semanal: {pc(fs)} usado" + renova)
+    feitas = fundo_feitos_hoje(c, agora)
+    linhas.append(f"• Análises aprofundadas automáticas hoje: {feitas}"
+                  + (f" · em andamento: {RT.FUNDO['atual']}" if RT.FUNDO["atual"] else "")
+                  )
+    if PLANO.get("ultima"):
+        linhas.append(f"• Última leitura do limite: {PLANO['ultima']}" + ("" if PLANO.get("ok") else " (falhou)"))
+    return linhas
+
+
+PLANO = {"ultima": "", "ok": None, "motivo": "", "dados": {}, "rodando": False, "avisou": "", "ts": 0.0}
+USO_CLAUDE = {"ts": 0.0}         # última vez que o robô usou o Claude (para não reler o plano à toa)
+
+
+def plano_idade_min():
+    return (time.time() - PLANO["ts"]) / 60 if PLANO.get("ts") else 1e9
+
+
+def plano_precisa_ler(max_min):
+    """Vale abrir o claude.ai de novo? Só se o robô usou o Claude depois da última leitura (e ela tem mais de
+    max_min min) ou se a última leitura passou de PLANO_OCIOSO_MIN (o seu uso fora do robô também conta)."""
+    idade = plano_idade_min()
+    usou = USO_CLAUDE["ts"] > PLANO.get("ts", 0)
+    return idade >= max_min and (usou or idade >= N.PLANO_OCIOSO_MIN)
+
+
+def medir_pp_janela(c, fim, sessao, semana):
+    """Quanto da semana uma janela de 5 h inteira consome: dentro da mesma janela, Δsemana ÷ Δsessão desde a
+    primeira leitura dela (só com Δsessão ≥ 40%, porque a semana vem em pontos inteiros)."""
+    if semana is None:
+        return
+    base = c.get("base_janela") or {}
+    if base.get("fim") != fim or sessao < base.get("sessao", 0):
+        c["base_janela"] = {"fim": fim, "sessao": sessao, "semana": semana}
+        return
+    ds, dw = sessao - base["sessao"], semana - base["semana"]
+    if ds >= 0.4 and dw >= 0:
+        obs = c.get("pp_janela_obs") or {}
+        obs[fim] = round(dw / ds, 4)
+        c["pp_janela_obs"] = dict(sorted(obs.items())[-8:])
+
+
+def pp_janela(c=None):
+    """Fração da semana que uma janela de 5 h inteira consome (mediana das medidas; PP_JANELA_PADRAO sem medida)."""
+    c = c if c is not None else ler_cota()
+    v = sorted(x for x in (c.get("pp_janela_obs") or {}).values() if 0.01 <= x <= 0.5)
+    return (v[len(v) // 2], "medido") if v else (N.PP_JANELA_PADRAO, "estimado")
+
+
+def janelas_noturnas_ate_reset(agora, c=None):
+    """Quantas janelas de 5 h ainda cabem nas noites que começam depois de agora, até o reinício semanal
+    (a da reta final vai até o reinício). Uma janela que começa até 45 min antes do fim da noite ainda é usada."""
+    r = proximo_reset_semanal(agora, c)
+    if not r:
+        return None
+    total, dia = 0, agora.date()
+    while True:
+        ini = datetime.combine(dia, N._hm(N.ROTINA_HORA))
+        if ini >= r:
+            break
+        fim = datetime.combine(dia, N._hm(N.ROTINA_FIM))
+        if fim <= ini:                           # só a noite que atravessa a meia-noite termina no dia seguinte
+            fim += timedelta(days=1)             # (com a rotina às 00:00, cada noite era contada com 31 h)
+        if ini <= inicio_reta_final(r) < fim or fim > r:
+            fim = r
+        if ini > agora:
+            h = (fim - ini).total_seconds() / 3600
+            total += int(h // N.JANELA_CLAUDE_H) + (1 if h % N.JANELA_CLAUDE_H >= 0.75 else 0)
+        dia += timedelta(days=1)
+    return total
+
+
+def piso_semana(agora=None, c=None):
+    """Regra geral contra perda: o uso da semana que precisa estar feito AGORA para que as noites que faltam deem
+    conta do resto. Abaixo dele o robô usa a cota em qualquer horário (recuperação). None sem dados."""
+    agora = agora or datetime.now()
+    c = c if c is not None else ler_cota()
+    n = janelas_noturnas_ate_reset(agora, c)
+    if n is None:
+        return None
+    return max(0.0, 1 - n * pp_janela(c)[0] * N.EFICIENCIA_NOITE)
+
+
+def teto_efetivo(agora=None, c=None):
+    """Teto do dia: o passo da semana (20/40/60/80%) ou, se for maior, o piso contra perda."""
+    t, p = teto_semana(agora, c), piso_semana(agora, c)
+    if t is None:
+        return p
+    return max(t, p) if p is not None else t
+
+
+def registrar_leitura_plano(d, fonte="lida no claude.ai"):
+    """Grava uma leitura da página de uso: janela (fim e %), semana (% e reinício) e o bloqueio, se 100%."""
+    agora = datetime.now()
+    em = agora.isoformat(timespec="seconds")
+    with COTA_TRAVA:
+        c = ler_cota()
+        if d.get("semana_reinicia"):
+            r = datetime.fromisoformat(d["semana_reinicia"])
+            c.update(reset_semanal=f"{DIAS_CURTOS[r.weekday()]} {r:%H:%M}", reset_fonte=fonte)
+        if d.get("sessao_pct") is not None:
+            pct = d["sessao_pct"]
+            if d.get("sessao_reinicia"):
+                fim = datetime.fromisoformat(d["sessao_reinicia"])
+                ini = fim - timedelta(hours=N.JANELA_CLAUDE_H)
+                c.update(inicio=ini.isoformat(timespec="minutes"), fim=fim.isoformat(timespec="minutes"), fonte=fonte)
+                c["leituras_janela"] = (c.get("leituras_janela", []) + [
+                    {"em": em, "pct": pct, "uso_robo": round(uso_desde(ini, c), 4)}])[-12:]
+                medir_pp_janela(c, fim.isoformat(timespec="minutes"), pct, d.get("semana_pct"))
+                if pct >= 0.99:
+                    c.update(bloqueado_ate=fim.isoformat(timespec="minutes"), bloqueio="janela")
+            elif pct == 0:
+                for k in ("inicio", "fim", "fonte"):      # nenhuma sessão em curso
+                    c.pop(k, None)
+            if c.get("bloqueio") == "janela" and pct < 0.95:
+                c.pop("bloqueado_ate", None)
+                c.pop("bloqueio", None)
+        if d.get("semana_pct") is not None:
+            pct = d["semana_pct"]
+            if detectar_renovacao_semanal(c, pct, em):     # leituras da semana anterior não servem de medida
+                c["leituras_semana"] = []
+            ini = inicio_da_semana(agora, c)
+            c["leituras_semana"] = (c.get("leituras_semana", []) + [
+                {"em": em, "pct": pct, "uso_robo": round(uso_desde(ini, c), 4) if ini else 0}])[-12:]
+            if pct >= 0.99 and d.get("semana_reinicia"):
+                c.update(bloqueado_ate=d["semana_reinicia"], bloqueio="semana")
+            elif c.get("bloqueio") == "semana" and pct < 0.95:
+                c.pop("bloqueado_ate", None)
+                c.pop("bloqueio", None)
+        # Plano sem limite semanal e a página voltou a mostrar um: pausa tudo até o administrador retomar
+        avisar = False
+        if d.get("semana_pct") is not None and not controle_semanal(c):
+            if c.get("semanal") != "pausa":
+                c.update(semanal="pausa", semanal_desde=em)
+                N.evento("cota", etapa="semanal_apareceu", semana=d.get("semana_pct"), reinicia=d.get("semana_reinicia"))
+            avisar = time.time() - c.get("semanal_avisado", 0) >= N.SEMANAL_LEMBRAR_H * 3600
+            if avisar:
+                c["semanal_avisado"] = time.time()
+        gravar_cota(c)
+    if avisar:
+        avisar_limite_semanal(d, c)
+
+
+def avisar_limite_semanal(d, c):
+    """Aviso enfático ao administrador: o limite semanal apareceu e o robô está pausado até ele retomar."""
+    pct, quando = d.get("semana_pct"), ""
+    if d.get("semana_reinicia"):
+        r = datetime.fromisoformat(d["semana_reinicia"])
+        quando = f" · reinicia {NOMES_DIAS[r.weekday()]}, {r:%d/%m} às {r:%H:%M}"
+    desde = datetime.fromisoformat(c["semanal_desde"]).strftime("%d/%m %H:%M") if c.get("semanal_desde") else "agora"
+    N.enviar("⚠️ <b>O Claude voltou a ter limite semanal</b>\n\n"
+           f"A página de uso do claude.ai (conta do Já SEI!) mostra o limite semanal: <b>{pct * 100:.0f} % usado</b>{quando}.\n\n"
+           f"🛑 <b>Pausei o uso do Claude desde {desde}</b>: nenhuma análise, pergunta, redação ou leitura do Diário "
+           "Oficial usa o Claude até você mandar. A varredura do SEI e os acompanhamentos continuam.\n\n"
+           "Confira em claude.ai → Configurações → Uso. Ao retomar, o controle da semana volta a valer (teto do dia, "
+           "reta final e reserva da manhã).\n"
+           "Para retomar: toque em 🔑 Retomar abaixo ou mande <code>/cota retomar</code>."
+           + (f"\n\n<i>Lembro de novo a cada {N.SEMANAL_LEMBRAR_H} h enquanto estiver pausado.</i>" if N.SEMANAL_LEMBRAR_H else ""),
+           html=True, chat=N.CHAT_ID,
+           botoes={"inline_keyboard": [[N.b("🔑 Retomar", "go:semanal_retomar")],
+                                       [N.b("📊 Regras de uso", "go:cota")]]})
+
+
+def retomar_semanal():
+    """O administrador mandou retomar: liga o controle da semana e libera o Claude. Devolve o texto da resposta."""
+    with COTA_TRAVA:
+        c = ler_cota()
+        if c.get("semanal") != "pausa":
+            return "ℹ️ O uso do Claude não está pausado pelo limite semanal; nada a retomar."
+        c["semanal"] = "ativo"
+        for k in ("semanal_desde", "semanal_avisado"):
+            c.pop(k, None)
+        gravar_cota(c)
+    N.evento("cota", etapa="semanal_retomado")
+    r = proximo_reset_semanal(None, c)
+    return ("✅ <b>Uso do Claude retomado</b>, agora com o controle do limite semanal ligado"
+            + (f" (reinicia {NOMES_DIAS[r.weekday()]} às {r:%H:%M})" if r else "") + ". Veja em 📊 Regras de uso.")
+
+
+def ler_plano_auto(forcar=False, depois="", consumo=None):
+    """Roda sei_plano.py (aba própria no Chrome do SEI) e grava a leitura. Devolve True se leu.
+    depois: tipo da análise que acabou de terminar (vai para o log, para estudo do consumo)."""
+    if not (N.PLANO_AUTO_MIN or forcar):
+        return False
+    for _ in range(90):                          # uma leitura por vez: espera a que está em curso
+        if not PLANO["rodando"]:
+            break
+        time.sleep(1)
+    if PLANO["rodando"]:
+        return False
+    PLANO["rodando"] = True
+    try:
+        for tentativa in (1, 2):
+            try:
+                r = subprocess.run([N.PY, "sei_plano.py"], cwd=N.BASE, capture_output=True, text=True, timeout=120)
+                linha = next((l for l in reversed(r.stdout.splitlines()) if l.startswith("{")), "{}")
+                d = json.loads(linha)
+            except Exception as e:
+                d = {"ok": False, "motivo": f"falha ao ler: {e}"[:160]}
+            if tentativa == 1 and "9222" in d.get("motivo", "") and not (N.tarefa.ocupada() and N.tarefa.chrome) \
+                    and SC.reabrir_chrome_fechado():      # Chrome caiu: reabre e tenta de novo
+                continue
+            break
+    finally:
+        PLANO["rodando"] = False
+    if d.get("ocupado"):                         # Chrome com outra execução (código 6): tenta depois, sem alerta
+        return False
+    PLANO.update(ultima=datetime.now().strftime("%d/%m %H:%M"), ok=bool(d.get("ok")), motivo=d.get("motivo", ""), ts=time.time(),
+                 dados={k: v for k, v in d.items() if k not in ("ok", "motivo")})
+    PLANO["dados"]["depois"] = depois
+    N.evento("cota", etapa="leitura_auto", ok=PLANO["ok"], motivo=PLANO["motivo"][:120], depois=depois,
+           consumo=consumo, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
+           sessao_reinicia=d.get("sessao_reinicia"), semana_reinicia=d.get("semana_reinicia"))
+    if d.get("ok"):
+        registrar_leitura_plano(d)
+        return True
+    if d.get("desativada"):
+        if PLANO["avisou"] != datetime.now().date().isoformat():
+            PLANO["avisou"] = datetime.now().date().isoformat()
+            N.enviar("⚠️ Não estou medindo o consumo do Claude: a página de uso do <b>claude.ai</b> mostra o aviso "
+                   "\"Organização desativada\" e os percentuais estão parados. Confira a conta no claude.ai.", html=True,
+                   chat=N.CHAT_ID)
+        return False
+    if d.get("outra_conta") and sair_do_claude():   # claude.ai na conta antiga: sai e entra na do Claude Code
+        PLANO["motivo"] = f"o claude.ai não está logado (saí da conta {d['outra_conta']})"
+    if d.get("verificacao") and PLANO.get("avisou_verif") != datetime.now().date().isoformat():
+        PLANO["avisou_verif"] = datetime.now().date().isoformat()
+        falha_login_claude(d)
+    if "logado" in PLANO["motivo"]:
+        if N.CLAUDE_LOGIN_AUTO and claude_email() and time.time() - PLANO.get("login_em", 0) > 6 * 3600:
+            PLANO["login_em"] = time.time()
+            entrar_no_claude(automatico=True)
+            return False
+        hoje = datetime.now().date().isoformat()
+        if PLANO["avisou"] != hoje:
+            PLANO["avisou"] = hoje
+            N.enviar("⚠️ Não consegui ler o limite de uso do Claude: o <b>claude.ai</b> não está logado no navegador do SEI. "
+                   "Toque em 🔑 Entrar no Claude.",
+                   html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🔑 Entrar no Claude", "go:claude_login")]]})
+    return False
+
+
+ARQ_CLAUDE = N.arquivo_privado("claude.json")
+
+
+def claude_email():
+    try:
+        return json.loads(ARQ_CLAUDE.read_text(encoding="utf-8")).get("email", "")
+    except Exception:
+        return ""
+
+
+# Trocar a conta (/login no Claude Code deste aparelho) não atrapalha o robô (20/10/2026): relogio_conta percebe a
+# troca, guarda a cota da conta anterior em estado/_cotas/<e-mail>.json e põe no lugar a da nova (o que o robô
+# aprendeu dela, ou do zero), ajusta o limite semanal ao plano e passa o leitor de uso (claude.ai no Chrome do
+# robô) para a conta nova: sai da antiga e entra na nova, pedindo aqui o código do e-mail.
+ARQ_CONTA = N.BASE / "estado" / "_conta_claude.json"
+PASTA_COTAS = N.BASE / "estado" / "_cotas"
+ARQS_LOGIN = (Path.home() / ".claude.json", Path.home() / ".claude" / ".credentials.json")
+CONTA_CONFERIR_MIN = 30          # confere a conta de tempos em tempos, além de quando o login do Claude Code muda
+
+
+def conta_logada():
+    """{"email", "org", "plano"} da conta do Claude Code neste aparelho (claude auth status); None se deslogado."""
+    claude = AN.achar_claude()
+    if not claude:
+        return None
+    try:
+        r = subprocess.run([claude, "auth", "status"], capture_output=True, text=True, timeout=60, env=AN.ambiente_claude())
+        d = json.loads(r.stdout[r.stdout.find("{"):])
+    except Exception:
+        return None
+    if not d.get("loggedIn") or not d.get("email"):
+        return None
+    return {"email": d["email"].strip().lower(), "org": d.get("orgName") or "", "plano": d.get("subscriptionType") or ""}
+
+
+def ler_conta():
+    try:
+        return json.loads(ARQ_CONTA.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def limite_semanal():
+    if N.LIMITE_SEMANAL is not None:
+        return N.LIMITE_SEMANAL
+    return ler_conta().get("plano", "") not in ("team", "enterprise")
+
+
+def rotulo_conta(c):
+    plano = {"pro": "Pro", "max": "Max", "team": "Team", "enterprise": "Enterprise"}.get(c.get("plano", ""), c.get("plano", ""))
+    return c.get("email", "?") + (f" ({plano})" if plano else "")
+
+
+def arq_cota_de(conta):
+    """Arquivo que guarda a cota de uma conta: uma por e-mail + organização + plano."""
+    return PASTA_COTAS / (re.sub(r"[^\w@.+-]+", "_", "_".join(conta.get(k) or "" for k in ("email", "org", "plano"))) + ".json")
+
+
+def conferir_conta():
+    """Se a conta do Claude Code mudou (e-mail, organização ou plano), troca a cota e o leitor de uso para a nova.
+    Devolve True se trocou."""
+    nova = conta_logada()
+    if not nova:
+        return False
+    antes = ler_conta()
+    # O limite é da organização e do plano, não do e-mail: em 10/11/2026 o mesmo e-mail passou de Pro para Team e o
+    # robô seguiu medindo a semana pelo plano antigo. Campo vazio na resposta não conta como troca.
+    if antes.get("email") == nova["email"] and all(not nova[k] or (antes.get(k) or nova[k]) == nova[k]
+                                                   for k in ("org", "plano")):
+        if antes != nova:                        # só completou um campo que faltava
+            N._gravar_json_atomico(ARQ_CONTA, nova)
+        return False
+    if antes.get("email"):
+        with COTA_TRAVA:
+            PASTA_COTAS.mkdir(parents=True, exist_ok=True)
+            N._gravar_json_atomico(arq_cota_de(antes), ler_cota())
+            c, conhecida = {}, False
+            for arq in (arq_cota_de(nova), PASTA_COTAS / f"{nova['email']}.json"):   # o 2º: guardada antes de 11/11/2026
+                try:
+                    c, conhecida = json.loads(arq.read_text(encoding="utf-8")), True
+                    break
+                except Exception:
+                    pass
+            gravar_cota(c)
+    ARQ_CONTA.parent.mkdir(parents=True, exist_ok=True)
+    N._gravar_json_atomico(ARQ_CONTA, nova)
+    try:
+        cfg = json.loads(ARQ_CLAUDE.read_text(encoding="utf-8"))
+    except Exception:
+        cfg = {}
+    cfg["email"] = nova["email"]
+    N._gravar_json_atomico(ARQ_CLAUDE, cfg)
+    if not antes.get("email"):                   # primeira vez: só anota a conta atual
+        return False
+    PLANO.update(ok=None, dados={}, motivo="", ultima="", ts=0.0, avisou="", login_em=0)
+    N.evento("conta_claude", antes=antes.get("email", ""), agora=nova["email"], plano=nova["plano"], conhecida=conhecida)
+    N.enviar(f"🔄 <b>A conta do Claude mudou</b>: {N.esc(rotulo_conta(antes))} → <b>{N.esc(rotulo_conta(nova))}</b>.\n"
+           f"• Guardei as medidas de uso da conta anterior; " + ("voltei ao que já sei desta conta." if conhecida else
+                                                      "esta conta é nova para mim: aprendo o consumo dela a partir de agora.")
+           + "\n• Limite semanal: " + ("controlado." if limite_semanal() else "não há nesta conta (só o limite de 5 h).")
+           + "\n• Agora passo o claude.ai do navegador do SEI para a conta nova; se o claude.ai pedir, "
+             "mando aqui o pedido do código que chegar no e-mail.", html=True, chat=N.CHAT_ID)
+    threading.Thread(target=ler_plano_auto, kwargs={"forcar": True}, daemon=True).start()
+    return True
+
+
+def sair_do_claude():
+    try:
+        r = subprocess.run([N.PY, "sei_plano.py", "--sair"], cwd=N.BASE, capture_output=True, text=True, timeout=180)
+        d = json.loads(next((l for l in reversed(r.stdout.splitlines()) if l.startswith("{")), "{}"))
+    except Exception as e:
+        d = {"ok": False, "motivo": f"não consegui rodar a saída ({e})"[:160]}
+    N.evento("cota", etapa="sair_claude", ok=bool(d.get("ok")), motivo=d.get("motivo", "")[:160])
+    return bool(d.get("ok"))
+
+
+def assinatura_login():
+    """O que muda num /login ou /logout: a data das credenciais e o e-mail da conta no .claude.json.
+    2026-10-24.5: o .claude.json é regravado a cada execução do Claude Code (do robô, do Clotildo, do terminal);
+    pela data dele, o `claude auth status` (~1 s de CPU) rodava a cada minuto de atividade."""
+    conta, cred = ARQS_LOGIN
+    try:
+        email = (json.loads(conta.read_text(encoding="utf-8")).get("oauthAccount") or {}).get("emailAddress", "")
+    except Exception:
+        email = ""
+    return (cred.stat().st_mtime if cred.exists() else 0, email)
+
+
+def relogio_conta():
+    """Confere a conta do Claude Code quando os arquivos de login mudam (/login, /logout) ou a cada
+    CONTA_CONFERIR_MIN; `claude auth status` leva uns segundos, por isso não roda a todo minuto."""
+    vistos, ultima = None, 0.0
+    while True:
+        try:
+            agora = assinatura_login()
+            if agora != vistos or time.time() - ultima > CONTA_CONFERIR_MIN * 60:
+                vistos, ultima = agora, time.time()
+                conferir_conta()
+        except Exception as e:
+            N.evento("erro", onde="relogio_conta", erro=repr(e)[:300])
+        time.sleep(60)
+
+
+def entrar_no_claude(automatico=False):
+    """Login no claude.ai pelo Chrome do SEI (sei_plano.py --login). Por e-mail, o claude.ai manda um código e o
+    robô pede a você aqui; pela conta Google, entra sozinho se o Google não pedir senha."""
+    email = claude_email()
+    if not email:
+        N.ESPERAS[N.CHAT_ID] = {"acao": "claude_email", "extra": "", "ate": time.time() + 1800}
+        N.enviar("🔑 Para entrar no claude.ai, mande aqui o <b>e-mail da conta do Claude</b> (a mesma do Claude Code).",
+               html=True, chat=N.CHAT_ID)
+        return
+    try:
+        r = subprocess.run([N.PY, "sei_plano.py", "--login", email, N.CLAUDE_LOGIN], cwd=N.BASE, capture_output=True,
+                           text=True, timeout=180)
+        linha = next((l for l in reversed(r.stdout.splitlines()) if l.startswith("{")), "{}")
+        d = json.loads(linha)
+    except Exception as e:
+        d = {"ok": False, "motivo": f"não consegui rodar o login ({e})"[:160]}
+    N.evento("cota", etapa="login_claude", ok=bool(d.get("ok")), codigo=bool(d.get("codigo")), automatico=automatico,
+           motivo=d.get("motivo", "")[:160])
+    if d.get("ok"):
+        N.enviar(f"🔑 {d.get('motivo', 'Entrei no claude.ai')}.", chat=N.CHAT_ID)
+        N.em_thread(cmd_plano_agora)
+    elif d.get("codigo"):
+        N.ESPERAS[N.CHAT_ID] = {"acao": "claude_codigo", "extra": "", "ate": time.time() + 900}
+        N.enviar(("🔑 O claude.ai saiu da conta no navegador do SEI e pedi um login novo. " if automatico else "🔑 ")
+               + f"Mandei o pedido de login para <b>{N.sem_tags(email)}</b>: responda aqui com o <b>código</b> que chegou "
+               "no e-mail (vale por alguns minutos).", html=True, chat=N.CHAT_ID)
+    else:
+        falha_login_claude(d)
+
+
+def falha_login_claude(d):
+    """Explica a falha e manda o print da tela do claude.ai (o robô não enxerga o Chrome em segundo plano)."""
+    N.enviar(f"⚠️ Não consegui entrar no claude.ai: {N.sem_tags(d.get('motivo', '') or 'sem resposta')}.\n"
+           "Se continuar, use 🔑 <b>Entrar pela tela</b>: o navegador do SEI abre em janela, você entra uma vez "
+           "(prefira <b>Continuar com e-mail</b>; o Google costuma recusar login em navegador automatizado) e eu "
+           "volto o navegador para segundo plano. O login fica guardado.", html=True, chat=N.CHAT_ID,
+           botoes={"inline_keyboard": [[N.b("🔄 Tentar de novo", "go:claude_login"), N.b("🔑 Entrar pela tela", "go:claude_deck")]]})
+    if d.get("print") and Path(d["print"]).exists():
+        N.ATUAL.chat = N.CHAT_ID
+        N.enviar_arquivo(d["print"], "📎 Tela do claude.ai no navegador do SEI")
+
+
+def login_claude_pelo_deck():
+    """Chrome do SEI em janela + aba do claude.ai/login, para você entrar pela tela do computador do Já SEI! Depois: ✅ Já entrei."""
+    if N.tarefa.ocupada() and N.tarefa.chrome:
+        N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO} Peça de novo quando ela terminar ({N.tarefa.nome}).")
+        return
+    if SC.modo_chrome() != "visivel":
+        if not SC.trocar_modo_chrome("visivel"):
+            return
+        PLANO["voltar_oculto"] = True
+    try:
+        r = subprocess.run([N.PY, "sei_plano.py", "--abrir-login"], cwd=N.BASE, capture_output=True, text=True, timeout=90)
+        d = json.loads(next((l for l in reversed(r.stdout.splitlines()) if l.startswith("{")), "{}"))
+    except Exception as e:
+        d = {"ok": False, "motivo": str(e)[:120]}
+    if not d.get("ok"):
+        if "9222" in d.get("motivo", ""):
+            volta = PLANO.pop("voltar_oculto", False)
+            SC.reabrir_chrome_fechado("oculto" if volta else "")
+            N.enviar("⚠️ A janela do navegador do SEI fechou logo depois de abrir. "
+                   "No computador do Já SEI!, a janela visível precisa de monitor ligado e da área de trabalho aberta: "
+                   "confira e toque de novo. Já reabri o navegador "
+                   + ("em segundo plano" if volta else "no modo de antes") + " para seguir trabalhando.",
+                   html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🔑 Entrar pela tela", "go:claude_deck")]]})
+            return
+        N.enviar(f"⚠️ Não consegui abrir o claude.ai no navegador do SEI: {N.sem_tags(d.get('motivo', ''))}. Tente de novo em alguns minutos.")
+        return
+    N.enviar("🔑 Abri o <b>claude.ai</b> na janela do navegador do SEI. Entre com a conta do Claude Code "
+           "(de preferência <b>Continuar com e-mail</b> e o código que chega no e-mail). Quando terminar, toque em "
+           "<b>✅ Já entrei</b>.", html=True, chat=N.CHAT_ID,
+           botoes={"inline_keyboard": [[N.b("✅ Já entrei", "go:claude_pronto")]]})
+
+
+def login_claude_pronto():
+    ok = ler_plano_auto(forcar=True, depois="login")
+    if not ok:
+        N.enviar(f"⚠️ Ainda não consegui ler o limite de uso: {N.sem_tags(PLANO['motivo'])}. Termine o login na tela do aparelho e toque de novo.",
+               chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("✅ Já entrei", "go:claude_pronto")]]})
+        return
+    N.enviar("✅ Login no claude.ai guardado.", chat=N.CHAT_ID)
+    if PLANO.pop("voltar_oculto", False):
+        SC.trocar_modo_chrome("oculto")
+    cmd_plano_agora(msg_id=True)
+
+
+def digitar_codigo_claude(codigo):
+    try:
+        r = subprocess.run([N.PY, "sei_plano.py", "--codigo", codigo], cwd=N.BASE, capture_output=True, text=True,
+                           timeout=120)
+        d = json.loads(next((l for l in reversed(r.stdout.splitlines()) if l.startswith("{")), "{}"))
+    except Exception as e:
+        d = {"ok": False, "motivo": f"não consegui rodar ({e})"[:160]}
+    N.evento("cota", etapa="login_claude_codigo", ok=bool(d.get("ok")), motivo=d.get("motivo", "")[:160])
+    if d.get("ok"):
+        N.enviar("🔑 Entrei no claude.ai. Lendo o limite de uso do Claude…", chat=N.CHAT_ID)
+        cmd_plano_agora()
+    else:
+        falha_login_claude(d)
+
+
+def texto_plano_agora():
+    d, ok = PLANO["dados"], PLANO["ok"]
+    if not ok:
+        return f"⚠️ Não consegui ler o limite de uso agora: {N.sem_tags(PLANO['motivo'] or 'sem resposta')}. Toque em 🔄 Ler de novo."
+    def rein(k):
+        try:
+            t = datetime.fromisoformat(d[k])
+            return f"{NOMES_DIAS[t.weekday()]} {t:%d/%m %H:%M}" if t.date() != datetime.now().date() else f"{t:%H:%M}"
+        except Exception:
+            return ""
+    linhas = [f"📊 <b>Limite de uso do Claude agora</b> ({PLANO['ultima']})"]
+    if d.get("sessao_pct") is not None:
+        linhas.append(f"⏳ Limite de {N.JANELA_CLAUDE_H} h: <b>{d['sessao_pct'] * 100:.0f} %</b> usado"
+                      + (f" · reinicia {rein('sessao_reinicia')}" if d.get("sessao_reinicia") else " · nenhum em curso"))
+    if d.get("semana_pct") is not None:
+        teto = teto_semana()
+        linhas.append(f"📅 Limite semanal: <b>{d['semana_pct'] * 100:.0f} %</b> usado"
+                      + (f" (teto de hoje {teto * 100:.0f} %)" if teto is not None else "")
+                      + (f" · reinicia {rein('semana_reinicia')}" if d.get("semana_reinicia") else ""))
+    if na_reta_final():
+        linhas.append("✅ Reta final da semana: as análises automáticas usam tudo o que sobrou.")
+    return "\n".join(linhas)
+
+
+def linhas_leituras_plano(ev):
+    """Tabela para estudo: cada leitura do claude.ai, depois do quê, e quanto o robô gastou desde a anterior
+    (consumo do Claude Code) contra quanto a semana e a sessão andaram."""
+    le = [e for e in ev if e.get("tipo") == "cota" and e.get("etapa") == "leitura_auto"]
+    if not le:
+        return ["- nenhuma leitura (claude.ai logado no navegador do robô? PLANO_AUTO_MIN ligado?)"]
+    falhas = [e for e in le if not e.get("ok")]
+    ok = [e for e in le if e.get("ok")]
+    uso = ler_cota().get("uso", [])
+    linhas = [f"- {len(ok)} leituras ok · {len(falhas)} falharam"
+              + (f" (última falha: {falhas[-1].get('motivo', '')})" if falhas else ""), "",
+              "| quando | depois de | sessão | semana | Δ semana | consumo do robô desde a anterior |",
+              "|---|---|---|---|---|---|"]
+    ant = None
+    for e in ok[-80:]:
+        sem, ses = e.get("semana"), e.get("sessao")
+        d_sem, gasto = "", ""
+        if ant:
+            gasto_v = sum(u[1] for u in uso if ant["t"] <= u[0] < e["t"])
+            gasto = f"{gasto_v:.2f}" if gasto_v else "0"
+            if sem is not None and ant.get("semana") is not None:
+                d_sem = f"{(sem - ant['semana']) * 100:+.1f} pp"
+        linhas.append(f"| {e['t'][8:10]}/{e['t'][5:7]} {e['t'][11:16]} | {e.get('depois') or 'rotina'} | "
+                      f"{'' if ses is None else f'{ses:.0%}'} | {'' if sem is None else f'{sem:.0%}'} | {d_sem} | {gasto} |")
+        ant = e
+    pares = [(a_, b_) for a_, b_ in zip(ok, ok[1:]) if a_.get("semana") is not None and b_.get("semana") is not None
+             and b_["semana"] > a_["semana"]]
+    tot_pp = sum((b_["semana"] - a_["semana"]) * 100 for a_, b_ in pares)
+    tot_g = sum(sum(u[1] for u in uso if a_["t"] <= u[0] < b_["t"]) for a_, b_ in pares)
+    if tot_pp and tot_g:
+        linhas += ["", f"- Estimativa: 1% da semana ≈ {tot_g / tot_pp:.2f} de consumo do robô "
+                       f"(semana inteira ≈ {tot_g / tot_pp * 100:.0f}); o seu uso fora do robô entra no Δ, então é um piso."]
+    return linhas
+
+
+def cmd_plano_agora(msg_id=None):
+    """🧠 Limites do plano em tempo real (administrador): lê agora em claude.ai → Configurações → Uso."""
+    if not msg_id:
+        N.enviar("📊 Lendo o limite de uso no claude.ai…", chat=N.CHAT_ID)
+    ler_plano_auto(forcar=True, depois="consulta")
+    tela = PLANO["dados"].get("print")
+    if not PLANO["ok"] and tela and Path(tela).exists() and not PLANO["dados"].get("verificacao"):
+        N.ATUAL.chat = N.CHAT_ID
+        N.enviar_arquivo(tela, "📎 Página de uso do claude.ai como eu a vi")
+    N.enviar(texto_plano_agora(), html=True, chat=N.CHAT_ID,
+           botoes={"inline_keyboard": [[N.b("🔄 Ler de novo", "go:plano"), N.b("📊 Regras de uso", "go:cota")],
+                                       [N.b("🔑 Entrar no Claude", "go:claude_login"), N.b("🔑 Entrar pela tela", "go:claude_deck")]]})
+
+
+def plano_atualizado(max_min=10):
+    """Lê o plano agora se a última leitura tiver mais de max_min minutos e o Chrome estiver livre."""
+    if not N.PLANO_AUTO_MIN or (N.tarefa.ocupada() and N.tarefa.chrome):
+        return
+    if plano_precisa_ler(max_min):
+        ler_plano_auto()
+
+
+def linha_leitura_plano():
+    if not N.PLANO_AUTO_MIN:
+        return "Leitura automática do limite: desligada (PLANO_AUTO_MIN = 0)."
+    if not PLANO["ultima"]:
+        return "Leitura automática do limite: ainda não feita."
+    d = PLANO["dados"]
+    if PLANO["ok"]:
+        partes = [f"limite de 5 h {d['sessao_pct'] * 100:.0f} %" if d.get("sessao_pct") is not None else "",
+                  f"semana {d['semana_pct'] * 100:.0f} %" if d.get("semana_pct") is not None else ""]
+        return f"Lido no claude.ai às {PLANO['ultima']}: " + " · ".join(x for x in partes if x)
+    return f"⚠️ A leitura automática falhou às {PLANO['ultima']}: {PLANO['motivo']}"
+
+
+def _mil(n):
+    return f"{n / 1e6:.1f} mi".replace(".", ",") if n >= 1e6 else f"{n / 1e3:.0f} mil"
+
+
+def linhas_tokens(agora=None, horas=24):
+    """🧮 Tokens por tipo de chamada nas últimas `horas` (eventos com tk_*, gravados desde 20/10/2026)."""
+    agora = agora or datetime.now()
+    corte = (agora - timedelta(hours=horas)).isoformat(timespec="seconds")
+    grupos = {}
+    try:
+        with open(N.BASE / "logs" / "eventos.jsonl", encoding="utf-8") as f:
+            linhas_log = f.readlines()[-6000:]
+    except Exception:
+        return []
+    for l in linhas_log:
+        try:
+            ev = json.loads(l)
+        except Exception:
+            continue
+        if ev.get("t", "") < corte or "tk_lido" not in ev:
+            continue
+        tipo = ev.get("chamada") or ev.get("tipo", "")
+        if tipo.startswith("minuciosa"):
+            tipo = "minuciosa"
+        elif tipo == "cota":
+            tipo = "abrir janela"
+        chave = f"{tipo} ({ev['modelo']})" if ev.get("modelo") else tipo
+        g = grupos.setdefault(chave, {"n": 0, "lido": 0, "novo": 0, "saida": 0})
+        g["n"] += 1
+        g["lido"] += ev.get("tk_lido") or 0
+        g["novo"] += (ev.get("tk_gravado") or 0) + (ev.get("tk_entrada") or 0)
+        g["saida"] += ev.get("tk_saida") or 0
+    if not grupos:
+        return []
+    saida = ["", f"🧮 <b>Tokens nas últimas {horas} h</b> <i>(lido = contexto relido do cache, mais barato; novo = "
+                 "contexto novo; saída = o que o Claude escreveu)</i>"]
+    for chave, g in sorted(grupos.items(), key=lambda kv: -(kv[1]["lido"] / 10 + kv[1]["novo"] + kv[1]["saida"] * 5)):
+        saida.append(f"• {N.esc(chave)}: {g['n']}× · {_mil(g['lido'])} lidos · {_mil(g['novo'])} novos · "
+                     f"{_mil(g['saida'])} de saída")
+    return saida
+
+
+def cmd_cota(texto=""):
+    """/cota · /cota 18:50 70% (leitura da sessão no claude.ai: reinicia às 18:50, 70% usada) · /cota semana 5%
+    (leitura da semana) · /cota semana sab 13:00 (reinício semanal) · /cota limpar (esquece janela e bloqueio) ·
+    /cota zerar (troca de conta ou de plano: apaga também as medidas) · /cota retomar (pausa do limite semanal)"""
+    arg = texto.split(maxsplit=1)[1].strip().lower() if len(texto.split()) > 1 else ""
+    agora = datetime.now()
+    if arg in ("ler", "atualizar"):
+        if N.tarefa.ocupada() and N.tarefa.chrome:
+            N.enviar("⏳ O navegador do SEI está ocupado com outra tarefa. Leio o limite do Claude quando ela terminar.")
+            return
+        ler_plano_auto(forcar=True)
+        arg = ""
+    if arg in ("retomar", "continuar"):
+        N.enviar(retomar_semanal(), html=True)
+        return
+    if arg in ("limpar", "apagar"):
+        with COTA_TRAVA:
+            c = ler_cota()
+            for k in ("inicio", "fim", "fonte", "bloqueado_ate", "bloqueio", "aberta_em"):
+                c.pop(k, None)
+            gravar_cota(c)
+        N.enviar("✅ Esqueci o limite de 5 h e o bloqueio anotados. As medidas de uso ficaram (para apagar tudo, "
+               "como numa troca de conta: <code>/cota zerar</code>).", html=True)
+        return
+    if arg in ("zerar", "zerar tudo"):
+        gravar_cota({})
+        N.enviar("✅ Tudo zerado: limite de 5 h, bloqueio, medidas e leituras. Volto a medir o uso a partir de agora. "
+               "Ajuda muito mandar as leituras do claude.ai → Configurações → Uso, ex.: <code>/cota 18:50 70%</code> "
+               "e <code>/cota semana 5%</code>.", html=True)
+        return
+    m = re.fullmatch(r"semana\s+(\d{1,3})\s*%", arg)
+    if m:
+        pct = min(100, int(m.group(1))) / 100
+        ini = inicio_da_semana(agora)
+        with COTA_TRAVA:
+            c = ler_cota()
+            c["leituras_semana"] = (c.get("leituras_semana", []) + [{
+                "em": agora.isoformat(timespec="seconds"), "pct": pct,
+                "uso_robo": round(uso_desde(ini, c), 4) if ini else 0}])[-12:]
+            gravar_cota(c)
+    m = re.fullmatch(r"semana\s+(seg|ter|qua|qui|sex|s[aá]b|dom)\w*\s+(\d{1,2})[:h](\d{2})", arg)
+    if m:
+        valor = f"{m.group(1).replace('á', 'a')} {int(m.group(2)):02d}:{m.group(3)}"
+        with COTA_TRAVA:
+            c = ler_cota()
+            c.update(reset_semanal=valor, reset_fonte="informado por você")
+            gravar_cota(c)
+        if not proximo_reset_semanal(agora):
+            N.enviar("❌ Não entendi o horário. Mande no formato: /cota semana qui 15:00")
+            return
+    elif arg.startswith("semana") and not re.fullmatch(r"semana\s+(\d{1,3})\s*%", arg):
+        N.enviar("ℹ️ Use /cota semana <dia> <hora> (reinício semanal) ou /cota semana <N>% (quanto já foi usado), como "
+               "aparece em claude.ai → Configurações → Uso. Exemplos: /cota semana sab 13:00 · /cota semana 5%")
+        return
+    m = re.fullmatch(r"(\d{1,2})[:h](\d{2})(?:\s+(\d{1,3})\s*%)?", arg)
+    if m:
+        fim = proxima(f"{int(m.group(1)):02d}:{m.group(2)}", agora)
+        if fim - agora > timedelta(hours=N.JANELA_CLAUDE_H):
+            N.enviar(f"❌ Esse horário está a mais de {N.JANELA_CLAUDE_H} h daqui. Mande o horário em que o limite de 5 h atual reinicia.")
+            return
+        with COTA_TRAVA:
+            c = ler_cota()
+            ini_j = fim - timedelta(hours=N.JANELA_CLAUDE_H)
+            c.update(inicio=ini_j.isoformat(timespec="minutes"), fim=fim.isoformat(timespec="minutes"),
+                     fonte="informada por você")
+            if m.group(3):
+                c["leituras_janela"] = (c.get("leituras_janela", []) + [{
+                    "em": agora.isoformat(timespec="seconds"), "pct": min(100, int(m.group(3))) / 100,
+                    "uso_robo": round(uso_desde(ini_j, c), 4)}])[-12:]
+            gravar_cota(c)
+    linhas = linhas_cota(agora)
+    linhas.insert(1, linha_leitura_plano())
+    linhas += linhas_tokens(agora)
+    if N.COTA_ABRIR_JANELA_AS:
+        linhas.append(f"🔑 Abertura antecipada do limite de 5 h: {N.COTA_ABRIR_JANELA_AS} (noites de rotina).")
+    linhas += ["", "<i>Não vejo o que você usa no claude.ai ou no terminal (conta para os mesmos limites). "
+               "Mande as leituras de claude.ai → Configurações → Uso quando quiser: <code>/cota 18:50 70%</code> = limite "
+               "de 5 h reinicia às 18:50, 70 % usado · <code>/cota semana 5%</code> = semana 5 % usada · "
+               "<code>/cota semana sab 13:00</code> = reinício semanal · <code>/cota limpar</code> esquece o limite de 5 h · "
+               "<code>/cota zerar</code> apaga tudo (troca de conta) · <code>/cota ler</code> lê agora no claude.ai.</i>"]
+    N.enviar("\n".join(linhas), html=True)
+
+
+def limite_do_plano(saida):
+    t = (saida or "").lower()
+    return "limit" in t and ("session" in t or "usage" in t or "hit your" in t or "reset" in t)
+
+
+def explicar_claude(codigo, saida):
+    """Traduz a saída do Claude Code (o 'código 1' é só 'terminou com erro')."""
+    if "TRAVADO:" in (saida or ""):
+        return ("🛑 <b>Claude não chamado</b>: o administrador travou o Já SEI! (🛑 Finalizar tudo). "
+                "Peça de novo quando ele liberar.")
+    if "COTA_RESERVADA" in (saida or ""):
+        return (f"⏳ <b>Claude não chamado</b>: {N.sem_tags(saida.split(':', 1)[1].strip())}. "
+                "Fica para depois; peça de novo mais tarde.")
+    t = (saida or "").lower()
+    m = re.search(r"resets? (?:at )?([0-9:apm ]+)(?:\s*\(([^)]+)\))?", saida or "", re.I)
+    if "limit" in t and ("session" in t or "usage" in t or "hit your" in t or "reached" in t):
+        volta = reset_da_mensagem(saida)
+        semanal = "week" in t or bool(volta and volta - datetime.now() > timedelta(hours=N.JANELA_CLAUDE_H, minutes=5))
+        if volta:
+            quando = (f"{NOMES_DIAS[volta.weekday()]} {volta:%d/%m} às {volta:%H:%M}" if volta.date() != datetime.now().date()
+                      else f"às {volta:%H:%M}")
+        else:
+            quando = f"às {m.group(1).strip()}" if m else ""
+        return (f"🛑 <b>O {'limite semanal' if semanal else 'limite de 5 h'} de uso do Claude acabou</b>"
+                + (f": volta {quando}" if quando else "") + ". A leitura do SEI continua normal e fica salva; a análise "
+                "fica para depois (a rotina da noite retoma sozinha).")
+    if "log in" in t or "login" in t or "authenticat" in t or "not logged" in t or "/login" in t:
+        return ("🔑 <b>O Claude Code está sem login</b> neste aparelho. O administrador precisa rodar <code>claude</code> "
+                "no terminal e entrar com a conta.")
+    if "not found" in t and "claude" in t or codigo == 127:
+        return "❌ <b>Não achei o Claude instalado neste aparelho.</b> Avise o administrador (ele confere CLAUDE_BIN no sei_bot.py)."
+    if "overloaded" in t or "529" in t or "rate" in t:
+        return "⏳ <b>Os servidores do Claude estão sobrecarregados</b>. Tente de novo em alguns minutos."
+    ult = [l for l in (saida or "").strip().splitlines() if l.strip()][-2:]
+    return (f"⚠️ O Claude terminou com erro. Tente de novo em alguns minutos; se repetir, avise o administrador. "
+            f"<code>código {codigo}</code>" + (" " + N.h_(N.sem_tags(" ".join(ult))[:200]) if ult else ""))
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.rotinas as RT  # noqa: E402
+import jasei.usuarios as US  # noqa: E402
+import jasei.analise as AN  # noqa: E402

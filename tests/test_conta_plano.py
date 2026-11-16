@@ -26,11 +26,12 @@ class TrocaDePlanoTests(unittest.TestCase):
             (d / "cotas").mkdir()
             for nome, c in (guardadas or {}).items():
                 (d / "cotas" / nome).write_text(json.dumps(c), encoding="utf-8")
-            with patch.multiple(sei_bot, ARQ_CONTA=d / "conta.json", ARQ_COTA=d / "cota.json", PASTA_COTAS=d / "cotas",
+            with patch.multiple(sei_bot.Q, ARQ_CONTA=d / "conta.json", ARQ_COTA=d / "cota.json", PASTA_COTAS=d / "cotas",
                                 ARQ_CLAUDE=d / "claude.json", conta_logada=lambda: dict(nova),
-                                enviar=lambda *a, **k: None, evento=lambda *a, **k: None,
-                                ler_plano_auto=lambda **k: None), patch.dict(sei_bot.PLANO):
-                trocou = sei_bot.conferir_conta()
+                                ler_plano_auto=lambda **k: None), \
+                    patch.multiple(sei_bot.N, enviar=lambda *a, **k: None, evento=lambda *a, **k: None), \
+                    patch.dict(sei_bot.Q.PLANO):
+                trocou = sei_bot.Q.conferir_conta()
             return (trocou, json.loads((d / "cota.json").read_text(encoding="utf-8")),
                     {p.name: json.loads(p.read_text(encoding="utf-8")) for p in (d / "cotas").iterdir()})
 

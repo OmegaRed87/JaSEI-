@@ -37,7 +37,7 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
   diga quem faz ou o que acontece sozinho.
   - antes (l. 9890): `⏳ Outra execução está usando o Chrome agora (terminal?).`
   - depois: `⏳ O navegador do SEI está ocupado com outra tarefa. Peça de novo em alguns minutos.`
-- **Ocupado:** sempre `msg_ocupado()` (sei_bot.py): "⏳ Estou fazendo outra tarefa: <nome>. Peça de novo quando
+- **Ocupado:** sempre `msg_ocupado()` (jasei/nucleo.py): "⏳ Estou fazendo outra tarefa: <nome>. Peça de novo quando
   ela terminar." Não escreva variantes. Navegador ocupado (código 6): `MSG_NAVEGADOR_OCUPADO` + o que fazer.
 - **Progresso** (`Painel`): título fixo; linha de etapa no formato `Etapa X de Y: <o que faz>` quando houver
   contagem, senão só `<o que faz>…`; barra; `Tempo: 3 min · faltam cerca de 5 min`. Fim (`painel.concluir`):
@@ -217,7 +217,7 @@ O teclado fixo fica salvo no celular de cada servidor e manda **o texto do rótu
 rótulo do 🏠 Início (o teclado sai de `MENUS["inicio"]`) muda, o celular continua mandando o rótulo antigo até
 receber o teclado novo. Por isso, a cada rótulo de teclado que mudar:
 
-1. acrescente o rótulo antigo, **em minúsculas**, a `ROTULOS_FIXOS` em `sei_bot.py`, apontando para o comando
+1. acrescente o rótulo antigo, **em minúsculas**, a `ROTULOS_FIXOS` em `jasei/menu.py`, apontando para o comando
    (`"/status"`), a pergunta (`"ask:buscar"`) ou o `callback_data` do botão (`"aj:acoes"`);
 2. troque `TECLADO_VERSAO`, para cada pessoa receber o teclado novo uma vez (`garantir_teclado`);
 3. procure o rótulo antigo em `tests/` e em todo o repositório (`grep -rn`).

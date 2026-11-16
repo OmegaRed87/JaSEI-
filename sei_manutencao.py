@@ -149,8 +149,17 @@ def candidatos_limpeza(agora=None):
             if docs.is_dir():
                 saida.append(("documentos de processos que saíram da unidade", docs))
 
+    # 2026-11-15 (revisão 2): anexo de documento de processo ainda na caixa de alguma unidade não sai pela idade
+    # (o processo parado não reabre o documento e a data não se renovava). Mesma regra do cache_pdf: só "em_caixa"
+    # False libera; "ids" do estado são os documentos da árvore; o nome do anexo é o id (<id>.pdf, <id>_previa.pdf).
+    na_caixa = set()
+    for a in (a for r in raizes for a in (r / "estado").glob("*.json") if not a.name.startswith("_")):
+        e = ler_json(a, None)
+        if isinstance(e, dict) and e.get("em_caixa") is not False:
+            na_caixa.update(str(i) for i in e.get("ids") or [])
     for arq in (BASE / "cache_anexos").glob("*"):
-        if arq.is_file() and idade_dias(arq, agora) > LIMPEZA_ANEXOS_DIAS:
+        if arq.is_file() and idade_dias(arq, agora) > LIMPEZA_ANEXOS_DIAS \
+                and arq.name.split(".")[0].split("_")[0] not in na_caixa:
             saida.append(("anexos antigos guardados", arq))
 
     for arq in (BASE / "diagnostico").glob("*"):

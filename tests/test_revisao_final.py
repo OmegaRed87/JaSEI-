@@ -25,9 +25,9 @@ class Base(unittest.TestCase):
             "222": {"nome": "Chefe", "nivel": "gerente", "unidades": ["GERCON", "GEREST"]},
         }, "recusados": [], "convites": {}}), encoding="utf-8")
         self.enviados = []
-        self.patches = [patch.object(U, "BASE", self.base), patch.object(sei_bot, "BASE", self.base),
-                        patch.object(sei_bot, "ARQ_USUARIOS", arq), patch.object(sei_bot, "CHAT_ID", 999),
-                        patch.object(sei_bot, "enviar",
+        self.patches = [patch.object(U, "BASE", self.base), patch.object(sei_bot.N, "BASE", self.base),
+                        patch.object(sei_bot.US, "ARQ_USUARIOS", arq), patch.object(sei_bot.N, "CHAT_ID", 999),
+                        patch.object(sei_bot.N, "enviar",
                                      side_effect=lambda t, chat=None, **k: self.enviados.append((chat, t, k)))]
         for p in self.patches:
             p.start()
@@ -67,32 +67,32 @@ class RevisaoFinalTests(Base):
         chamadas = []
         with patch.object(sei_bot.subprocess, "run",
                           side_effect=lambda cmd, **k: chamadas.append(cmd) or SimpleNamespace(returncode=0)):
-            sei_bot.coletar_unidade("GERCON")
+            sei_bot.CM.coletar_unidade("GERCON")
             (U.raiz("GERCON") / "estado" / "_varredura.json").write_text("{}", encoding="utf-8")
-            with patch.object(sei_bot, "completa_nesta_noite", return_value=False):
-                sei_bot.coletar_unidade("GERCON")
+            with patch.object(sei_bot.RT, "completa_nesta_noite", return_value=False):
+                sei_bot.CM.coletar_unidade("GERCON")
         self.assertNotIn("--leve", chamadas[0])
         self.assertIn("--leve", chamadas[1])
 
     def test_sem_novidades_nao_chama_o_claude(self):
-        with patch.object(sei_bot, "_analisar_caixa_em_lotes") as lote, \
-             patch.object(sei_bot, "novidades_pendentes", return_value=None):
-            sei_bot.analisar_novos_da_unidade("GERCON")
+        with patch.object(sei_bot.AN, "_analisar_caixa_em_lotes") as lote, \
+             patch.object(sei_bot.AN, "novidades_pendentes", return_value=None):
+            sei_bot.CM.analisar_novos_da_unidade("GERCON")
         lote.assert_not_called()
 
     # I4
     def test_trabalhar_como_passa_a_caixa_para_a_unidade(self):
-        with patch.object(sei_bot, "chat_atual", return_value=222), patch.object(sei_bot, "enviar_cartao"):
-            sei_bot.trabalhar_como("GERCON", "26180000014008")
-        self.assertEqual(sei_bot.unidade_ativa_de(222), "GERCON")
+        with patch.object(sei_bot.N, "chat_atual", return_value=222), patch.object(sei_bot.CM, "enviar_cartao"):
+            sei_bot.MN.trabalhar_como("GERCON", "26180000014008")
+        self.assertEqual(sei_bot.US.unidade_ativa_de(222), "GERCON")
 
     # I5
     def test_gerest_nao_edita_as_outras_unidades(self):
-        regras = sei_bot.regras_da_pasta("GEREST")
+        regras = sei_bot.AN.regras_da_pasta("GEREST")
         self.assertIn(f"Edit(//{str(self.base).lstrip('/')}/unidades/**)", regras)
 
     def test_unidade_nao_edita_a_gerest_nem_as_outras(self):
-        regras = sei_bot.regras_da_pasta("GERCON")
+        regras = sei_bot.AN.regras_da_pasta("GERCON")
         b = str(self.base).lstrip("/")
         for alvo in ("caixa/**", "estado/**", "minutas/**", "relatorios/**", "unidades/GERAAM/**",
                      "unidades/DIRPPO/**", "unidades/*.json", "unidades/GERCON/CLAUDE.md"):
@@ -101,24 +101,24 @@ class RevisaoFinalTests(Base):
     # I6
     def test_pergunte_usa_a_caixa_da_unidade(self):
         with U.usar("GERCON"):
-            pasta = sei_bot.pasta_consulta()
+            pasta = sei_bot.AN.pasta_consulta()
         self.assertEqual(pasta, U.raiz("GERCON") / "consulta")
         self.assertEqual((pasta / "caixa").resolve(), (U.raiz("GERCON") / "caixa").resolve())
-        self.assertEqual(sei_bot.pasta_consulta(), sei_bot.PASTA_CONSULTA)
+        self.assertEqual(sei_bot.AN.pasta_consulta(), sei_bot.AN.PASTA_CONSULTA)
 
     # M3
     def test_codigo_7_explica_sem_acesso(self):
         with U.usar("GERCON"):
-            texto, _ = sei_bot.explicar_coleta(7, ["SEM ACESSO: SEINFRA/GERCON"])
+            texto, _ = sei_bot.SC.explicar_coleta(7, ["SEM ACESSO: SEINFRA/GERCON"])
         self.assertIn("GERCON", texto)
         self.assertIn("acesso", texto)
 
     # M5
     def test_sem_acesso_vira_uma_mensagem_so(self):
-        with patch.object(sei_bot, "coletar_unidade", return_value=(7, None)), \
-             patch.object(sei_bot, "analisar_novos_da_unidade"):
-            sei_bot.rotina_outras_unidades()
-            sei_bot.rotina_outras_unidades()
+        with patch.object(sei_bot.CM, "coletar_unidade", return_value=(7, None)), \
+             patch.object(sei_bot.CM, "analisar_novos_da_unidade"):
+            sei_bot.CM.rotina_outras_unidades()
+            sei_bot.CM.rotina_outras_unidades()
         avisos = [t for c, t, k in self.enviados if "Sem acesso" in t]
         self.assertEqual(len(avisos), 1)
         for s in ("DIRPPO", "GERCON", "GERAAM"):

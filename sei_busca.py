@@ -31,6 +31,7 @@ import sys
 from pathlib import Path
 
 import sei_unidades
+from sei_texto import slug  # noqa: E402
 
 BASE = Path.home() / "sei_coleta"
 LISTA = BASE / "palavras_monitoradas.txt"
@@ -124,8 +125,6 @@ def contem(texto_norm, variacao):
 
 
 # ------------------------------------------------------------ índice
-def slug(texto):
-    return re.sub(r"[^\w\-]+", "_", texto, flags=re.UNICODE).strip("_")[:80]
 
 
 def assinatura_pasta(pasta):
@@ -245,9 +244,10 @@ def juntar_chaves(a, item):
 # ------------------------------------------------------------ busca
 def termos_da_consulta(consulta):
     """'"reparo profundo" bgs' -> ['reparo profundo', 'bgs']"""
+    consulta = re.sub(r"[“”„«»]", '"', consulta)       # aspas do teclado do celular
     frases = re.findall(r'"([^"]+)"', consulta)
     resto = re.sub(r'"[^"]+"', " ", consulta)
-    return [normalizar(t).strip() for t in frases + resto.split() if normalizar(t).strip()]
+    return [n for n in (normalizar(t).strip().strip("‘’'") for t in frases + resto.split()) if n]
 
 
 def trecho(texto_original_norm, termo, largura=70):
@@ -282,6 +282,17 @@ def contar(texto_norm, termo, maximo=5):
     return n
 
 
+def casa_numero(termo, numero):
+    """O termo é o número do processo sem os zeros do sequencial? "3671", "3671-0" e "26.18.3671-0" acham
+    26.18.000003671-0 (o texto do índice só tem o número completo, e a busca exige começo de palavra)."""
+    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)-(\d)", numero or "")
+    d = re.sub(r"\D", "", termo or "")
+    if not m or len(d) < 3 or re.search(r"[^\d.\-/ ]", termo):
+        return False
+    seq = m[3].lstrip("0")
+    return d in (seq, seq + m[4], m[1] + m[2] + seq + m[4], m[1] + m[2] + seq)
+
+
 def buscar(consulta, limite=MAX_RESULTADOS):
     """Processos em que TODAS as palavras aparecem, do mais relevante ao menos."""
     termos = termos_da_consulta(consulta)
@@ -309,6 +320,10 @@ def buscar(consulta, limite=MAX_RESULTADOS):
                         primeiro = primeiro or t
                         onde.add(campo)
                         pontos += peso * min(n, 5)
+            if not achou and any(casa_numero(t, item.get("numero", "")) for t in grupo):
+                achou, primeiro = True, primeiro or grupo[0]
+                onde.add("principal")
+                pontos += PESOS["principal"]
             if not achou:
                 ok = False
                 break

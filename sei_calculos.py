@@ -1163,8 +1163,8 @@ DISSIPADORES = (
     ("bacia por impacto (USBR VI)", ("impacto", "vi", "peterka"), 1.1, 10, 15, 11),
     ("bacia USBR IV", ("tipo iv", "usbr iv"), 2.5, 4.5, 15, None),
     ("bacia SAF", ("saf",), 1.7, 17, None, 11.3),
-    ("bacia PWD", ("pwd",), None, 2, None, None),
-    ("bacia WES", ("wes",), None, 2, None, None),
+    ("bacia PWD", ("pwd",), None, 2, 2, None),
+    ("bacia WES", ("wes",), None, 2, 2, None),
     ("bacia Contra Costa", ("contra costa",), None, 3, 15, None),
     ("bacia de enrocamento", ("bacia de enroc", "bacia em enroc"), None, 3, None, None),
     ("tapete de enrocamento", ("tapete", "enrocamento", "rip"), None, None, 4.5, None),
@@ -1181,10 +1181,15 @@ def _tipo_diss(txt):
     return None
 
 
-def _cabe(d, fr, v, q):
+DIAM_DISS = {"bacia PWD": (0.45, 1.85), "bacia WES": (0.45, 1.85)}   # passagem circular, D em m (Quadro 4.1)
+
+
+def _cabe(d, fr, v, q, dn=None):
     _, _, fmin, fmax, vmax, qmax = d
+    dmin, dmax = DIAM_DISS.get(d[0], (None, None))
     return ((fr is None or ((fmin is None or fr >= fmin) and (fmax is None or fr <= fmax)))
-            and (v is None or vmax is None or v <= vmax) and (q is None or qmax is None or q <= qmax))
+            and (v is None or vmax is None or v <= vmax) and (q is None or qmax is None or q <= qmax)
+            and (dn is None or dmin is None or dmin <= dn <= dmax))
 
 
 def conferir_dissipadores(conf, ent):
@@ -1201,7 +1206,7 @@ def conferir_dissipadores(conf, ent):
         prof = y or dn                                  # Fr pela lâmina; sem ela, pelo diâmetro da saída (FEMA, 2010)
         fr = v / math.sqrt(G * prof) if v and prof else None
         tipo = _tipo_diss(d.get("tipo"))
-        cabem = [x[0] for x in DISSIPADORES if _cabe(x, fr, v, q)]
+        cabem = [x[0] for x in DISSIPADORES if _cabe(x, fr, v, q, dn)]
         if fr is None and v is None:
             item(sec, ref, "ALERTA", "Velocidade, vazão ou lâmina na entrada do dissipador não encontradas: a escolha do "
                  "tipo não foi conferida.", fonte=fo)
@@ -1210,14 +1215,17 @@ def conferir_dissipadores(conf, ent):
                  + (f"; com Fr = {fmt(fr)}" if fr else "") + (f" e V = {fmt(v)} m/s" if v else "")
                  + (", são adequados: " + ", ".join(cabem) if cabem else ", nenhum tipo do quadro atende") + ".",
                  QUADRO_DISS, "bibliografia", fonte=fo)
-        elif not _cabe(tipo, fr, v, q):
+        elif not _cabe(tipo, fr, v, q, dn):
             _, _, fmin, fmax, vmax, qmax = tipo
+            dmin, dmax = DIAM_DISS.get(tipo[0], (None, None))
             lim = "; ".join(x for x in ((f"Fr de {fmt(fmin, 1) if fmin else '0'} a {fmt(fmax, 1)}" if fmax else ""),
                                         (f"V até {fmt(vmax, 1)} m/s" if vmax else ""),
-                                        (f"Q até {fmt(qmax, 1)} m³/s" if qmax else "")) if x)
+                                        (f"Q até {fmt(qmax, 1)} m³/s" if qmax else ""),
+                                        (f"diâmetro da saída de {fmt(dmin)} a {fmt(dmax)} m" if dmin else "")) if x)
             item(sec, ref, "ALERTA", f"{tipo[0][0].upper() + tipo[0][1:]} fora da faixa de aplicação ({lim}): no projeto, "
                  + ", ".join(x for x in ((f"Fr = {fmt(fr)}" if fr else ""), (f"V = {fmt(v)} m/s" if v else ""),
-                                         (f"Q = {fmt(q)} m³/s" if q else "")) if x)
+                                         (f"Q = {fmt(q)} m³/s" if q else ""),
+                                         (f"D = {fmt(dn)} m" if dn and dmin else "")) if x)
                  + (". Cabem: " + ", ".join(cabem) if cabem else ". Nenhum tipo do quadro atende: estudo específico")
                  + ".", QUADRO_DISS, "bibliografia", fonte=fo)
         else:

@@ -12,19 +12,19 @@ def msg(nome, legenda=""):
 
 class DesvioPlanilhaTests(unittest.TestCase):
     def test_regras(self):
-        with patch.object(sei_bot, "chat_atual", return_value=1), patch.dict(sei_bot.NOVO_ATIVO, {}, clear=True):
+        with patch.object(sei_bot.N, "chat_atual", return_value=1), patch.dict(sei_bot.PN.NOVO_ATIVO, {}, clear=True):
             with U.usar("GERCON"):
-                self.assertTrue(sei_bot.planilha_para_conferir(msg("Orçamento R03.xls"), "analista"))
-                self.assertFalse(sei_bot.planilha_para_conferir(msg("projeto.pdf"), "analista"))
+                self.assertTrue(sei_bot.G.planilha_para_conferir(msg("Orçamento R03.xls"), "analista"))
+                self.assertFalse(sei_bot.G.planilha_para_conferir(msg("projeto.pdf"), "analista"))
             with U.usar("GEREST"):
-                self.assertFalse(sei_bot.planilha_para_conferir(msg("orc.xlsx"), "admin"))
-                self.assertTrue(sei_bot.planilha_para_conferir(msg("orc.xlsx", "conferir"), "admin"))
+                self.assertFalse(sei_bot.G.planilha_para_conferir(msg("orc.xlsx"), "admin"))
+                self.assertTrue(sei_bot.G.planilha_para_conferir(msg("orc.xlsx", "conferir"), "admin"))
 
     def test_admin_montando_processo_novo_continua_recebendo(self):
-        with patch.object(sei_bot, "chat_atual", return_value=1), patch.dict(sei_bot.NOVO_ATIVO, {1: "n1"}), \
-             patch.object(sei_bot, "ler_novo", return_value={"etapa": "arquivos"}), U.usar("GERCON"):
-            self.assertFalse(sei_bot.planilha_para_conferir(msg("orc.xlsx"), "admin"))
-            self.assertTrue(sei_bot.planilha_para_conferir(msg("orc.xlsx"), "analista"))
+        with patch.object(sei_bot.N, "chat_atual", return_value=1), patch.dict(sei_bot.PN.NOVO_ATIVO, {1: "n1"}), \
+             patch.object(sei_bot.PN, "ler_novo", return_value={"etapa": "arquivos"}), U.usar("GERCON"):
+            self.assertFalse(sei_bot.G.planilha_para_conferir(msg("orc.xlsx"), "admin"))
+            self.assertTrue(sei_bot.G.planilha_para_conferir(msg("orc.xlsx"), "analista"))
 
 
 class BancoExigenciasTests(unittest.TestCase):
@@ -37,8 +37,8 @@ class BancoExigenciasTests(unittest.TestCase):
             a = {"exigencias_novas": [{"exigencia": "Índices econômicos definidos e justificados",
                                        "quem": "SEMAD/GERELA", "documento": "Diligência 251/2026",
                                        "fundamento": "Lei 14.133/2021, art. 69, § 5º"}]}
-            self.assertEqual(sei_bot.aprender_exigencias(arq, a), 1)
-            self.assertEqual(sei_bot.aprender_exigencias(arq, a), 0)
+            self.assertEqual(sei_bot.AN.aprender_exigencias(arq, a), 1)
+            self.assertEqual(sei_bot.AN.aprender_exigencias(arq, a), 0)
             txt = U.estado("banco_exigencias_aprendidas.md").read_text(encoding="utf-8")
             self.assertIn("art. 69", txt)
             self.assertIn("26_18_000000001-0", txt)
@@ -54,8 +54,8 @@ class ReavaliarPlanilhasTests(unittest.TestCase):
         enviados = []
         with tempfile.TemporaryDirectory() as tmp, patch.object(U, "BASE", Path(tmp)), \
                 patch.object(sei_orcamento, "referencias_padrao", return_value=(ref, {"SINAPI": "2026-09"})), \
-                patch.object(sei_bot, "enviar", side_effect=lambda t, **k: enviados.append(("txt", k.get("chat")))), \
-                patch.object(sei_bot, "enviar_arquivo", side_effect=lambda c, l="": enviados.append(("arq", sei_bot.chat_atual()))), \
+                patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: enviados.append(("txt", k.get("chat")))), \
+                patch.object(sei_bot.N, "enviar_arquivo", side_effect=lambda c, l="": enviados.append(("arq", sei_bot.N.chat_atual()))), \
                 patch("importlib.reload", side_effect=lambda m: m):
             with U.usar("GERCON"):
                 pasta = U.raiz() / "envios" / "orcamentos" / "20261107_120000"
@@ -66,10 +66,10 @@ class ReavaliarPlanilhasTests(unittest.TestCase):
                 "lista": [{"aba": "PAV", "item": "1", "tabela": "SINAPI REF.", "codigo": "95875", "descricao": "",
                            "un": "", "dt": None, "quant": 10, "unit": 2.71, "fator": 1.22, "parcial": 33.1}]}),
                 encoding="utf-8")
-            self.assertEqual(sei_bot.reavaliar_planilhas(), 1)
+            self.assertEqual(sei_bot.G.reavaliar_planilhas(), 1)
             self.assertIn(("arq", 555), enviados)
             self.assertTrue((pasta / "comparativo_R+1_orc.xlsx").exists())
-            self.assertEqual(sei_bot.reavaliar_planilhas(), 0)
+            self.assertEqual(sei_bot.G.reavaliar_planilhas(), 0)
 
 
 if __name__ == "__main__":

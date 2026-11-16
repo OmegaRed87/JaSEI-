@@ -1,0 +1,1804 @@
+"""jasei/rotinas.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+import jasei.relatorios as R  # noqa: E402,F401
+import jasei.pergunte as PG  # noqa: E402,F401
+import jasei.unidades.gerest as E  # noqa: E402,F401
+import jasei.processo_novo as PN  # noqa: E402,F401
+import jasei.redacao as RD  # noqa: E402,F401
+import jasei.sei_chrome as SC  # noqa: E402,F401
+import jasei.cota_claude as Q  # noqa: E402,F401
+
+
+# Pedido do Gustavo (22/10/2026): se a conexão cair no meio de uma análise, o robô espera a rede voltar e
+# pergunta no Telegram se continua de onde parou. Uma pergunta só, mesmo com várias análises paradas.
+CONEXAO_TESTE = (("api.anthropic.com", 443), ("api.telegram.org", 443))
+CONEXAO_TESTE_S = 30            # sem rede: confere de novo a cada N s
+CONEXAO_AUTO_MIN = 5            # sem resposta à pergunta em 5 min, continua de onde parou (pedido de 22/10/2026)
+RE_FALHA_CONEXAO = re.compile(
+    r"connection error|connection (refused|reset|closed)|econnreset|econnrefused|etimedout|enotfound|eai_again|"
+    r"enetunreach|ehostunreach|enetdown|socket hang up|fetch failed|network (error|is unreachable)|getaddrinfo|"
+    r"unable to connect|could not resolve|request timed out|und_err_", re.I)
+QUEDA = {"id": 0, "msg": None, "evento": None, "decisao": "", "o_que": [], "desde": None, "voltou": None}
+QUEDA_TRAVA = threading.Lock()
+
+
+def tem_internet(timeout=5):
+    for alvo in CONEXAO_TESTE:
+        try:
+            socket.create_connection(alvo, timeout=timeout).close()
+            return True
+        except OSError:
+            pass
+    return False
+
+
+def falha_de_conexao(codigo, saida):
+    """A chamada ao Claude falhou porque a rede caiu (e não por limite, cota ou erro da análise)?"""
+    if codigo in (0, -3) or Q.limite_do_plano(saida) or "TRAVADO:" in (saida or ""):
+        return False
+    return bool(RE_FALHA_CONEXAO.search(saida or "")) or not tem_internet()
+
+
+def aguardar_conexao(o_que):
+    """Quem teve a análise interrompida pela queda chama aqui e fica parado até a decisão: espera a rede voltar,
+    pergunta ao administrador e devolve True para continuar de onde parou (False: encerrar o que parou)."""
+    with QUEDA_TRAVA:
+        if QUEDA["evento"] is None:              # a primeira análise a cair abre a pergunta
+            QUEDA.update(id=QUEDA["id"] + 1, evento=threading.Event(), decisao="", o_que=[], msg=None,
+                         desde=datetime.now(), voltou=None)
+            N.evento("conexao", etapa="queda", o_que=o_que)
+            threading.Thread(target=_queda_perguntar, args=(QUEDA["id"],), daemon=True).start()
+        if o_que not in QUEDA["o_que"]:
+            QUEDA["o_que"].append(o_que)
+        ev = QUEDA["evento"]
+    ev.wait()
+    return QUEDA["decisao"] == "continuar" and not N.KILL["ativo"]
+
+
+def _queda_perguntar(qid):
+    while not tem_internet():
+        if QUEDA["id"] != qid or QUEDA["evento"] is None:
+            return                               # já decidido (⏹️ Parar, 🛑 Finalizar tudo)
+        time.sleep(CONEXAO_TESTE_S)
+    if QUEDA["id"] != qid or QUEDA["evento"] is None:
+        return
+    QUEDA["voltou"] = datetime.now()
+    N.evento("conexao", etapa="voltou", fora_min=round((QUEDA["voltou"] - QUEDA["desde"]).total_seconds() / 60, 1))
+    N.ATUAL.chat = N.CHAT_ID
+    lista = "\n".join(f"• {N.h_(x)}" for x in QUEDA["o_que"])
+    QUEDA["msg"] = N.enviar(
+        f"⚠️ <b>A internet caiu no meio das análises</b>\n\nCaiu às {QUEDA['desde']:%H:%M} e voltou às "
+        f"{QUEDA['voltou']:%H:%M}. Estas tarefas pararam e esperam a sua decisão:\n{lista}\n\n"
+        "O que já foi gravado ficou salvo. A análise da caixa continua nos processos que faltam; uma análise "
+        "aprofundada interrompida recomeça aquele processo.\n\n"
+        "Continuo de onde parei?"
+        + (f" Sem resposta em {CONEXAO_AUTO_MIN} min, continuo sozinho." if CONEXAO_AUTO_MIN else ""),
+        html=True, chat=N.CHAT_ID,
+        botoes={"inline_keyboard": [[N.b("▶️ Continuar", "cx:continuar")],
+                                    [N.b("🛑 Não continuar", "cx:encerrar")],
+                                    [N.b("🛑 Finalizar tudo", "ks:pedir")]]})
+    if CONEXAO_AUTO_MIN:
+        time.sleep(CONEXAO_AUTO_MIN * 60)
+        if QUEDA["id"] == qid:
+            resolver_queda("continuar", automatico=True)
+
+
+def resolver_queda(decisao, automatico=False):
+    """Botão cx: da pergunta (ou o tempo esgotado, ⏹️ Parar e 🛑 Finalizar tudo): libera quem está esperando."""
+    with QUEDA_TRAVA:
+        ev = QUEDA["evento"]
+        if ev is None:
+            return False
+        QUEDA.update(decisao=decisao, evento=None)
+        msg, o_que = QUEDA.get("msg"), list(QUEDA["o_que"])
+    N.evento("conexao", etapa="decisao", decisao=decisao, automatico=automatico, o_que=o_que)
+    if msg:
+        CM.trocar_botoes(msg, {"inline_keyboard": []})
+    ev.set()
+    if decisao == "continuar":
+        N.enviar(("Sem resposta em " + str(CONEXAO_AUTO_MIN) + " min: c" if automatico else "C")
+               + "ontinuo de onde parei.", chat=N.CHAT_ID)
+    elif decisao == "encerrar":
+        N.enviar("🛑 Encerrei as tarefas que pararam na queda da internet. O resto segue normalmente.", chat=N.CHAT_ID)
+    return True
+
+
+ROTINA = {"em_curso": False, "ultima": "", "etapa": "", "inicio": ""}
+ETAPAS_ROTINA = {"varredura": "1. varredura completa da caixa", "analise": "2. análise dos processos novos e alterados",
+                 "saidas": "3. conferência das saídas", "profundas": "4. análises aprofundadas"}
+RETOMADA = {"id": 0, "msg": None, "escolhido": False}
+
+
+def gravar_rotina(**campos):
+    """Guarda em estado/_rotina.json a noite, se a rotina está em curso e em que etapa: é o que permite retomá-la
+    quando o robô reinicia (reinstalação, queda de energia, serviço reiniciado)."""
+    ROTINA.update(campos)
+    try:
+        (N.BASE / "estado").mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(N.BASE / "estado" / "_rotina.json",
+            {k: ROTINA.get(k, "") for k in ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada")})
+    except Exception as e:
+        print(f"(não gravei o estado da rotina: {e})")
+AVISO_ROTINA = {"noite": "", "chats": set()}      # quem já recebeu o aviso da rotina nesta noite
+
+
+def pergunta_indisponivel(chat):
+    """Durante a rotina noturna o 💬 Pergunte ao Já SEI! fica só com o administrador."""
+    return bool(ROTINA.get("em_curso")) and str(chat) != str(N.CHAT_ID)
+
+
+def avisar_rotina_em_curso(chat):
+    """Usuário (não o administrador) falou com o robô durante a rotina noturna: avisa uma vez por noite."""
+    if not pergunta_indisponivel(chat):
+        return
+    if AVISO_ROTINA["noite"] != ROTINA.get("ultima"):
+        AVISO_ROTINA["noite"], AVISO_ROTINA["chats"] = ROTINA.get("ultima"), set()
+    if chat in AVISO_ROTINA["chats"]:
+        return
+    AVISO_ROTINA["chats"].add(chat)
+    N.enviar(f"🌙 Estou na <b>rotina da noite</b> até as {N.ROTINA_FIM}.\nAs respostas podem demorar mais que o "
+           "normal, e o Pergunte ao Já SEI! fica fora do ar até o fim da rotina.",
+           html=True, chat=chat)
+
+
+# Duas formas, ambas pelas mesmas regras do plano (cota_permite: limite esgotado e regra da manhã):
+#  - fundo gradual (laco_fundo, automático): à noite, enquanto o uso da semana estiver abaixo do teto do dia; a
+#    qualquer hora, nos últimos VIRADA_MIN min de uma janela de 5 h com sobra (viradas); na reta final (rotina da
+#    véspera do reinício semanal), tudo o que sobrar. A rotina faz as suas pela mesma regra (aprofundar_ate_o_fim).
+#  - contínua (/minuciosa, administrador): sem travas (pedido do Gustavo, 20/10/2026): não segue o teto da semana,
+#    a regra da manhã, a pausa semanal nem espera a rotina ou outra tarefa. Só espera quando o Claude diz que o
+#    limite do plano acabou de fato.
+MINUC = {"ativa": False, "parar": False, "feitos": 0, "falhas": 0, "atual": "", "fila": 0, "inicio": 0.0,
+         "proc": None, "msg": None, "situacao": ""}
+FUNDO = {"atual": "", "proc": None, "ultima": ""}
+FUNDO_TRAVA = threading.Lock()                  # uma profunda fora da fila por vez (fundo ou contínua)
+
+
+def _status_minuc():
+    if not MINUC["ativa"]:
+        return ""
+    return (f"🔬 Análises aprofundadas em sequência: {N.plural(MINUC['feitos'], 'feita')}, {MINUC['fila']} na fila"
+            + (f" · agora: {MINUC['atual']}" if MINUC["atual"] else "")
+            + (f"\n   {MINUC['situacao']}" if MINUC["situacao"] else ""))
+
+
+def _painel_minuc(final=False):
+    texto = ("🔬 <b>Análises aprofundadas em sequência</b>" + (" · terminou" if final else " · em andamento") + "\n"
+             f"✅ {N.plural(MINUC['feitos'], 'feita')} · {MINUC['falhas']} com erro · {MINUC['fila']} na fila\n"
+             + (f"Agora: {MINUC['atual']}\n" if MINUC["atual"] and not final else "")
+             + (f"{MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
+             + f"Tempo: {N.duracao(time.time() - MINUC['inicio'])}\n\n"
+             "<i>Não seguem o teto da semana, a reserva da manhã nem a pausa semanal, e rodam junto com a "
+             f"rotina e as outras tarefas. Só esperam quando o limite do Claude acaba de fato (tento de novo a cada "
+             f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>")
+    botoes = None if final else {"inline_keyboard": [[N.b("🛑 Parar a sequência", "go:parar_minuc")]]}
+    MINUC["msg"] = N.editar(MINUC["msg"], texto, botoes=botoes, chat=N.CHAT_ID, so_editar=bool(MINUC["msg"])) or MINUC["msg"]
+
+
+def _esperar(segundos, situacao):
+    MINUC["situacao"] = situacao
+    _painel_minuc()
+    for _ in range(int(segundos // 5)):
+        if MINUC["parar"]:
+            return
+        time.sleep(5)
+
+
+DISJUNTOR_FALHAS = 3            # M-20261107-4: falhas "vazias" seguidas (sem tokens) que param a fila de profundas
+
+
+def minuciosa_de_fundo(numero, origem="fundo"):
+    """Uma análise profunda fora da fila de tarefas (não ocupa o robô). Confere antes se o processo ainda
+    precisa dela. Devolve "ok", "limite", "pulado" ou "erro"."""
+    with FUNDO_TRAVA:
+        r = N.modulo_resumo()
+        pasta = AN.pasta_do_processo(numero)
+        if not pasta:
+            return "pulado"
+        try:
+            atual = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
+        except Exception:
+            atual = {}
+        if not atual or r.profundidade_de(atual) == "minuciosa":
+            return "pulado"                       # já feita (por outra via) ou sem análise base
+        while True:
+            res = _minuciosa_de_fundo(r, numero, origem, pasta)
+            if res != "conexao":
+                return res
+            if not aguardar_conexao(f"análise profunda de {numero}"):
+                return "parado"                   # a queda conta como parada, não como falha
+
+
+def _minuciosa_de_fundo(r, numero, origem, pasta):
+    if N.KILL["ativo"]:
+        return "parado"
+    if True:
+        FUNDO["atual"], FUNDO["origem"], FUNDO["inicio"] = numero, origem, time.time()
+        inicio, saida, codigo = time.time(), "", None
+        proc = None
+        try:
+            AN.PROFUNDA_AUTO.ativa = True
+            try:
+                cmd = AN.comando_claude(AN.instrucao_de("analisar-minucioso.md", numero))
+            finally:
+                AN.PROFUNDA_AUTO.ativa = False
+            proc = subprocess.Popen(cmd, cwd=N.cwd_claude(),
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
+            FUNDO["proc"] = proc
+            if origem == "continua":
+                MINUC["proc"] = proc
+            saida, _ = proc.communicate(timeout=N.TIMEOUT_PROFUNDA_MIN * 60)
+            codigo = proc.returncode
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()                 # colhe o processo (sem zumbi) e esvazia o pipe
+            saida, codigo = "tempo esgotado", 124
+        except Exception as e:
+            saida, codigo = repr(e), -1
+        finally:
+            parado = FUNDO.pop("parado", False)
+            FUNDO.update(proc=None, atual="")
+            MINUC["proc"] = None
+        texto, custo = AN.resultado_claude(saida)
+        if parado:
+            Q.registrar_uso_claude(inicio, texto, False, custo, "minuciosa")
+            N.evento("minuciosa_" + origem, processo=numero, ok=False, parado=True, segundos=round(time.time() - inicio))
+            return "parado"
+        print(f"[profunda {origem}] {numero}: {texto[:400]}", flush=True)
+        lim = codigo != 0 and Q.limite_do_plano(texto)
+        Q.registrar_uso_claude(inicio, texto, lim, custo, "minuciosa")
+        arq = (AN.pasta_do_processo(numero) or pasta) / "analise.json"
+        ok = False
+        if arq.exists() and arq.stat().st_mtime >= inicio:
+            try:
+                ok = r.profundidade_de(json.loads(arq.read_text(encoding="utf-8"))) == "minuciosa"
+            except Exception:
+                ok = False
+        tk = AN.tokens_ultimos()
+        segundos = round(time.time() - inicio)
+        N.evento("minuciosa_" + origem, processo=numero, ok=ok, codigo=codigo, segundos=segundos,
+               limite=lim, consumo=custo, modelo=getattr(AN.USO_MODELO, "nome", ""), **tk,
+               **({} if ok else {"erro": re.sub(r"\s+", " ", texto or saida or "")[:300]}))   # M-20261107-4
+        if not ok and not lim and falha_de_conexao(codigo, texto):
+            return "conexao"
+        if ok:
+            AN.carimbar_modelo(numero, inicio)
+            AN.aplicar_calculos(numero)
+            FUNDO["ultima"] = f"{numero} às {datetime.now():%H:%M}"
+            return "ok"
+        if lim:
+            return "limite"
+        if AN.interrompida_pelo_teto(texto, saida, custo):
+            AN.marcar_interrompida(numero, custo)
+            return "erro"
+        # falha "vazia": o Claude Code nem trabalhou (sem tokens, poucos segundos) → problema do ambiente, não do processo
+        vazia = not any(v for k, v in tk.items() if "entrada" in k or "saida" in k) and not custo and segundos < 60
+        FUNDO["ultimo_erro"] = re.sub(r"\s+", " ", texto or saida or "")[:300]
+        return "erro_vazio" if vazia else "erro"
+
+
+def triagem_prioritaria(pend, motivo_virada=""):
+    """Processos sem análise vêm antes das profundas no fundo, nas viradas e na reta final: um lote de análise
+    padrão (Sonnet), na vaga de tarefas, para que cheguem analisados ao reinício do limite."""
+    if N.tarefa.ocupada():
+        return
+    qtd = min(pend, N.LOTE_ANALISE)
+    N.ATUAL.chat = N.CHAT_ID
+    N.evento("cota", etapa="triagem_prioritaria", pendentes=pend, motivo=(motivo_virada or "fundo")[:160])
+    if not N.tarefa.ocupar(f"análise de {N.plural(qtd, 'processo')} sem análise"):
+        return
+    AN.analisar_caixa_em_lotes(lotes_max=1, lote=qtd, pular_novidades=True, planilha=False)
+
+
+def laco_fundo():
+    """Thread: a cada 5 min, se a cota de fundo e o plano permitem e o robô está livre, faz uma minuciosa."""
+    time.sleep(180)
+    falhas = {}
+    while True:
+        try:
+            if (N.ANALISE_ATIVA and not N.KILL["ativo"] and not ROTINA.get("em_curso") and not MINUC["ativa"] and not FUNDO["atual"]
+                    and not N.tarefa.ocupada() and time.time() >= CM.fundo_pausado_ate() and AN.achar_claude()):
+                Q.plano_atualizado(N.PLANO_AUTO_MIN)
+                pode_f, _ = Q.fundo_permite()
+                pode_v, motivo_v = (False, "") if pode_f else Q.virada_permite()
+                if (pode_f or pode_v) and time.time() > falhas.get("_triagem_ate", 0) \
+                        and Q.cota_permite(previsto=Q.custo_previsto("analise"))[0]:
+                    pend = AN.contar_sem_analise()       # antes das profundas: quem ainda não tem análise nenhuma
+                    if not pend:
+                        falhas["_triagem_ate"] = time.time() + 1800   # nada pendente: reconta em 30 min
+                    else:
+                        triagem_prioritaria(pend, motivo_v if pode_v else "")
+                        if AN.contar_sem_analise() >= pend:
+                            falhas["_triagem_ate"] = time.time() + 3600   # não avançou: tenta de novo em 1 h
+                        time.sleep(20)
+                        continue
+                if (pode_f or pode_v) and Q.cota_permite(previsto=Q.custo_previsto("minuciosa"))[0]:
+                    fila = [n for n in candidatos_minuciosa() if falhas.get(n, 0) < 2]
+                    j = Q.janela_atual()
+                    if fila:
+                        if pode_v:
+                            N.evento("cota", etapa="virada", processo=fila[0], motivo=motivo_v[:160])
+                        res = minuciosa_de_fundo(fila[0], "virada" if pode_v else "fundo")
+                        if res == "ok":
+                            Q.contar_fundo()
+                            if pode_v and j:
+                                Q.contar_virada(j[1])
+                        elif res == "erro":
+                            falhas[fila[0]] = 2       # M-20261107-4: falhou depois de trabalhar: vai para o fim
+                            falhas["_vazias"] = 0
+                        elif res == "erro_vazio":
+                            falhas["_vazias"] = falhas.get("_vazias", 0) + 1
+                            if falhas["_vazias"] >= DISJUNTOR_FALHAS:
+                                falhas["_vazias"] = 0
+                                CM.pausar_fundo(time.time() + 3600)
+                                N.enviar(f"⚠️ <b>Análises aprofundadas automáticas pausadas por 1 h</b>: {DISJUNTOR_FALHAS} falhas "
+                                       f"seguidas sem o Claude trabalhar (sem tokens). Volto a tentar sozinho. Último erro: "
+                                       f"<code>{N.h_(FUNDO.get('ultimo_erro', '')[:250])}</code>", chat=N.CHAT_ID, html=True)
+                        elif res == "pulado":
+                            falhas[fila[0]] = 99      # já tinha profunda (ou não tem análise base): não insiste
+                        if res in ("ok", "pulado"):
+                            falhas["_vazias"] = 0
+                        if res in ("ok", "pulado"):
+                            time.sleep(20)
+                            continue              # ainda cabe outra? confere já, sem esperar 5 min
+        except Exception as e:
+            N.evento("erro", onde="laco_fundo", erro=repr(e)[:300])
+        time.sleep(300)
+
+
+def minuciosa_continua():
+    """Análise profunda de todos os processos da caixa, um a um, sem ocupar a vaga das tarefas. Sem travas
+    (pedido do Gustavo, 20/10/2026): não consulta cota_permite (teto da semana, regra da manhã, pausa semanal,
+    bloqueio previsto) e não pausa pela rotina nem por outra tarefa. Só quando o Claude responde que o limite
+    acabou espera ROTINA_ESPERA_LIMITE_MIN e tenta o mesmo processo de novo, sem contar como falha.
+    A fila é recalculada a cada processo (nada é refeito). Para com ⏹️ ou quando não houver mais o que aprofundar."""
+    if MINUC["ativa"]:
+        N.enviar("🔬 As análises aprofundadas em sequência já estão rodando.", chat=N.CHAT_ID)
+        return
+    if N.KILL["ativo"]:
+        N.enviar(Q.explicar_claude(-3, CM.TRAVADO), html=True, chat=N.CHAT_ID)
+        return
+    MINUC.update(ativa=True, parar=False, feitos=0, falhas=0, atual="", situacao="", inicio=time.time(), msg=None)
+    gravar_execucao()
+    N.ATUAL.chat = N.CHAT_ID
+    N.evento("minuciosa_continua", etapa="inicio")
+    falhas, vazias = {}, 0
+    try:
+        _painel_minuc()
+        while not MINUC["parar"]:
+            fila = [n for n in candidatos_minuciosa() if falhas.get(n, 0) < 2]
+            MINUC["fila"] = len(fila)
+            if not fila:
+                break
+            numero = fila[0]
+            MINUC.update(atual=numero, situacao="")
+            _painel_minuc()
+            inicio_p = time.time()
+            res = minuciosa_de_fundo(numero, origem="continua")
+            corte = AN.corte_de_memoria(inicio_p) if res in ("erro", "erro_vazio") and not MINUC["parar"] else None
+            if corte and falhas.get(numero, 0) > -AN.TENTATIVAS_MEMORIA:   # 2026-11-14.4: não é falha do processo
+                falhas[numero] = falhas.get(numero, 0) - 1
+                AN.aguardar_memoria(corte, nome=f"análise aprofundada de {numero}")
+                continue
+            if res == "ok":
+                MINUC["feitos"] += 1
+            elif res == "limite" and not MINUC["parar"]:
+                MINUC["atual"] = ""
+                _esperar(N.ROTINA_ESPERA_LIMITE_MIN * 60, f"⏳ o limite do Claude acabou; tento de novo em "
+                                                        f"{N.ROTINA_ESPERA_LIMITE_MIN} min")
+                continue
+            elif res == "erro" and not MINUC["parar"]:
+                MINUC["falhas"] += 1
+                falhas[numero] = 2                # M-20261107-4: falhou depois de trabalhar: fim da fila, sem repetir já
+                vazias = 0
+            elif res == "erro_vazio" and not MINUC["parar"]:
+                vazias += 1                       # não conta contra o processo: o problema é do ambiente
+                if vazias >= DISJUNTOR_FALHAS:
+                    N.evento("minuciosa_continua", etapa="disjuntor", erro=FUNDO.get("ultimo_erro", "")[:300])
+                    N.enviar(f"⚠️ <b>Análises aprofundadas em sequência paradas</b>: {DISJUNTOR_FALHAS} falhas seguidas sem o Claude "
+                           f"trabalhar (sem tokens). Confira o registro e peça de novo com /profunda. Último erro: <code>{N.h_(FUNDO.get('ultimo_erro', '')[:250])}</code>",
+                           chat=N.CHAT_ID, html=True)
+                    break
+            elif res == "pulado":
+                falhas[numero] = 99
+            if res in ("ok", "pulado"):
+                vazias = 0
+            MINUC["atual"] = ""
+    except Exception as e:
+        N.evento("erro", onde="minuciosa_continua", erro=repr(e)[:300])
+        N.enviar(f"⚠️ As análises aprofundadas em sequência pararam por erro. Peça de novo com /profunda.\n{e}", chat=N.CHAT_ID)
+    finally:
+        MINUC.update(ativa=False, atual="", situacao="")
+        gravar_execucao()
+        _painel_minuc(final=True)
+        N.evento("minuciosa_continua", etapa="fim", feitos=MINUC["feitos"], falhas=MINUC["falhas"])
+        N.enviar(f"🔬 Análises aprofundadas em sequência {'paradas' if MINUC['parar'] else 'concluídas'}: "
+               f"{N.plural(MINUC['feitos'], 'processo analisado', 'processos analisados')}"
+               + (f", {MINUC['falhas']} com erro" if MINUC["falhas"] else "") + ".",
+               chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
+
+
+def parar_minuciosa():
+    if not MINUC["ativa"]:
+        N.enviar("ℹ️ As análises aprofundadas em sequência não estão rodando; nada a parar.")
+        return
+    MINUC["parar"] = True
+    if MINUC.get("proc"):
+        FUNDO["parado"] = True
+        try:
+            MINUC["proc"].kill()
+        except Exception:
+            pass
+    N.enviar("🛑 Parando as análises aprofundadas em sequência. O que já foi feito fica salvo.")
+
+
+def dias_sem_andamento(reg):
+    datas = []
+    for a in reg.get("andamentos", []):
+        try:
+            datas.append(datetime.strptime(str(a.get("data", ""))[:10], "%d/%m/%Y"))
+        except ValueError:
+            pass
+    return (datetime.now() - max(datas)).days if datas else 9999
+
+
+# 2026-10-24.6: processo com análise profunda que recebe documento de projeto novo (reapresentação com planta,
+# memorial, memória de cálculo…) volta à fila de profundas. A incremental mantém a etiqueta "minuciosa", mas é feita
+# no nível da completa: sem isto, a conferência técnica ficava a da versão antiga e a fila não pegava o processo.
+def arq_profundas():   # dígitos -> {"em", "ids"}: documentos da última profunda
+    return sei_unidades.raiz() / "estado" / "_profundas.json"
+PROFUNDAS_TRAVA = threading.Lock()
+DOC_LEGIVEL = ("pdf_processo", "html", "pdf", "digitalizado")
+DOC_PROJETO = re.compile(r"memorial|mem[óo]ria\s+de\s+c[áa]lculo|planilha|estudo|sondagem|ensaio|laudo|"
+                         r"relat[óo]rio|projeto", re.I)
+DOC_NAO_PROJETO = re.compile(r"nota\s+fiscal|fatura|medi[çc][ãa]o|boletim|cronograma|or[çc]amento|"
+                             r"composi[çc][ãa]o|\bART\b|\bRRT\b", re.I)
+
+
+def doc_de_projeto(d):
+    """Desenho (planta, perfil, prancha, DWG) ou documento técnico de projeto (memorial, memória de cálculo,
+    planilha, estudo, sondagem, ensaio, laudo, relatório), já legível. Nota fiscal, medição, orçamento e ART não."""
+    if d.get("tipo") not in DOC_LEGIVEL:
+        return False
+    nome = d.get("nome", "")
+    return d.get("categoria") == "desenho" or (d.get("categoria") == "tecnico" and bool(DOC_PROJETO.search(nome))
+                                              and not DOC_NAO_PROJETO.search(nome))
+
+
+def _documentos_da_pasta(pasta):
+    """(dados.json, ids dos documentos) da coleta."""
+    try:
+        reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    except Exception:
+        return None, []
+    return reg, [d["id"] for d in reg.get("documentos", []) if d.get("id")]
+
+
+def pastas_recentes():
+    """{dígitos: pasta da coleta mais recente} de todos os processos coletados, numa passada só pelos dias da caixa.
+    2026-10-24.6: achar_pasta processo a processo custava ~5 s de CPU a cada montagem da fila de profundas."""
+    ultima = {}
+    for dia in sorted((sei_unidades.raiz() / "caixa").glob("????-??-??")):
+        for p in dia.iterdir():
+            if p.is_dir() and (p / "dados.json").exists():
+                ultima[so_digitos(p.name)] = p
+    return ultima
+
+
+def _gravar_profundas(dados):
+    tmp = arq_profundas().with_suffix(".tmp")
+    tmp.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(arq_profundas())
+
+
+def ler_profundas():
+    """Registro das profundas. Na primeira vez (ou se o arquivo se perder), parte das profundas que já existem na
+    caixa, com os documentos de agora: reapresentações anteriores ao registro não voltam à fila."""
+    with PROFUNDAS_TRAVA:
+        try:
+            return json.loads(arq_profundas().read_text(encoding="utf-8"))
+        except Exception:
+            pass
+        dados, r = {}, N.modulo_resumo()
+        ultima = pastas_recentes()                   # a profunda grava na coleta mais recente do processo
+        for pasta in r.pastas_da_caixa():
+            pasta = ultima.get(so_digitos(pasta.name), pasta)
+            a = r.ler_json(pasta / "analise.json") if (pasta / "analise.json").exists() else {}
+            if r.profundidade_de(a) != "minuciosa":
+                continue
+            reg, ids = _documentos_da_pasta(pasta)
+            if reg:
+                dados[so_digitos(reg.get("numero", "") or pasta.name)] = {"em": str(a.get("analisado_em", "")),
+                                                                          "ids": ids}
+        arq_profundas().parent.mkdir(parents=True, exist_ok=True)
+        _gravar_profundas(dados)
+        return dados
+
+
+def registrar_profunda(pasta):
+    """Guarda os documentos que o processo tinha quando a profunda terminou (para saber depois o que é novo)."""
+    reg, ids = _documentos_da_pasta(pasta)
+    if not reg:
+        return
+    dados = ler_profundas()                          # cria o registro inicial, se ainda não existe
+    with PROFUNDAS_TRAVA:
+        try:
+            dados = json.loads(arq_profundas().read_text(encoding="utf-8"))
+        except Exception:
+            pass
+        dados[so_digitos(reg.get("numero", "") or pasta.name)] = {"em": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                                                  "ids": ids}
+        _gravar_profundas(dados)
+    inter = AN.ler_interrompidas()                      # profunda concluída: deixa de estar "interrompida pelo teto"
+    if inter.pop(so_digitos(reg.get("numero", "") or pasta.name), None) is not None:
+        N._gravar_json_atomico(AN.arq_interrompidas(), inter)
+
+
+def projeto_novo(reg, profundas):
+    """Documentos de projeto (doc_de_projeto) que entraram no processo depois da última profunda dele."""
+    vista = profundas.get(so_digitos(reg.get("numero", "")))
+    if not vista:
+        return []
+    ja = set(vista.get("ids") or [])
+    return [d for d in reg.get("documentos", []) if d.get("id") and d["id"] not in ja and doc_de_projeto(d)]
+
+
+def correcoes_pendentes():
+    """Dígitos dos processos cuja correcao.json (na pasta mais recente que a tem) é mais nova que o analise.json:
+    a correção do servidor ainda não entrou na análise (2026-10-24.4). As cópias entre dias guardam as datas."""
+    ultimas = {}
+    for c in sorted((sei_unidades.raiz() / "caixa").glob("????-??-??/*/correcao.json")):
+        ultimas[c.parent.name] = c                     # em ordem de dia: fica a mais recente
+    pendentes = set()
+    for nome, c in ultimas.items():
+        a = c.parent / "analise.json"
+        try:
+            if not a.exists() or c.stat().st_mtime > a.stat().st_mtime:
+                pendentes.add(so_digitos(nome))
+        except OSError:
+            continue
+    return pendentes
+
+
+def candidatos_minuciosa():
+    """Processos da caixa com análise que ainda pode melhorar, do mais urgente ao menos.
+    Na frente, os que têm correção do servidor ainda fora da análise; logo atrás, os que receberam documento de
+    projeto depois da última profunda (projeto_novo). Os dois voltam mesmo que já tenham profunda.
+    Depois, primeiro os que andaram há pouco (até 30 dias, depois até 90; os parados por último), porque quase toda
+    a caixa é "alta" pela regra dos 15 dias na unidade; ciência/arquivamento e fora da competência vão para o fim.
+    Dentro de cada grupo: prioridade alta, confiança baixa, triagem, há mais tempo na unidade.
+    Lido na hora (nada é refeito)."""
+    r = N.modulo_resumo()
+    lista = []
+    corrigidos = correcoes_pendentes()
+    profundas = ler_profundas()
+    interrompidas = AN.ler_interrompidas()
+    recentes = pastas_recentes()
+    for pasta in r.pastas_da_caixa():
+        try:
+            a = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
+            reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        corrigida = so_digitos(reg.get("numero", "")) in corrigidos
+        reapresentado = r.profundidade_de(a) == "minuciosa" and bool(projeto_novo(reg, profundas))
+        volta = corrigida or reapresentado
+        if so_digitos(reg.get("numero", "")) in interrompidas and not volta:
+            continue                              # M-20261107-5: passou do teto; só com pedido manual
+        if not a or (r.profundidade_de(a) == "minuciosa" and not volta) or reg.get("em_caixa") is False:
+            continue
+        if not volta and a.get("classificacao") and a["classificacao"] not in N.CLASSES_PROFUNDA_AUTO:
+            continue                              # 2026-11-09: a profunda automática só onde a profundidade vale
+        recente = recentes.get(so_digitos(reg.get("numero", "")))   # a profunda grava na coleta mais recente, que
+        if recente and recente != pasta:                  # pode ser mais nova que a do estado/: confere a análise dela
+            a2 = r.ler_json(recente / "analise.json") if (recente / "analise.json").exists() else {}
+            if r.profundidade_de(a2) == "minuciosa" and not volta:
+                continue
+        prio = {"alta": 0, "média": 1, "media": 1, "baixa": 2}.get(str(a.get("prioridade", "")).split(" ")[0].lower(), 3)
+        conf = str(a.get("confianca", "")).lower()
+        conf_n = 0 if conf.startswith("baixa") else (1 if conf.startswith("m") else 2)
+        prof = 0 if r.profundidade_de(a) == "triagem" else 1
+        dias = int(reg["dias_na_unidade"]) if str(reg.get("dias_na_unidade", "")).isdigit() else 0
+        parado = dias_sem_andamento(reg)
+        faixa = 0 if parado <= 30 else 1 if parado <= 90 else 2
+        cls = str(a.get("classificacao", ""))
+        fim_da_fila = int("Ciência" in cls or "Não é competência" in cls
+                          or str(a.get("competencia_gerest", "")).lower().startswith("não"))
+        lista.append((0 if corrigida else 1 if reapresentado else 2, fim_da_fila, faixa, prio, conf_n, prof, -dias,
+                      reg["numero"]))
+    lista.sort()
+    # Sem duas análises do mesmo processo ao mesmo tempo (a contínua roda junto com a rotina e as tarefas).
+    em_curso = {FUNDO.get("atual") or ""}
+    if N.tarefa.ocupada() and "análise de " in str(N.tarefa.nome or ""):
+        em_curso.add(N.tarefa.nome.split("análise de ", 1)[1])
+    return [x[-1] for x in lista if x[-1] not in em_curso]
+
+
+def aprofundar_ate_o_fim(painel):
+    """Rotina: análises profundas, uma a uma, enquanto a cota de fundo (teto do dia, virada ou reta final) e o
+    plano permitirem, até ROTINA_FIM. A fila é relida a cada processo; limite do plano encerra a etapa."""
+    feitos, tentados, motivo = 0, set(), ""
+    total = len(candidatos_minuciosa())
+    while True:
+        if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
+            motivo = "fim do horário da rotina"
+            break
+        if completa_devida():
+            marcar_completa()
+            ROTINA["completa_agora"] = True
+            motivo = "varredura completa da meia-noite"
+            break
+        if AN.PROFUNDAS_PEDIDAS:                     # pedidos à mão: na frente, sem o teto da semana e sem a reserva da manhã
+            numero, chat_p = AN.PROFUNDAS_PEDIDAS.pop(0)
+            tentados.add(numero)
+            painel.atualizar(None, etapa=f"Análise aprofundada pedida: {numero}…", forcar=True)
+            inicio = time.time()
+            ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md", manual=True)
+            N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
+                   erro=(erro or "")[:150], pedida=True)
+            N.ATUAL.chat = chat_p
+            try:
+                if ok:
+                    feitos += 1
+                    CM.enviar_resumo(numero)
+                    CM.enviar_relatorio_conferencia(numero, avisar_sem=False)
+                    CM.avisar_pranchas(numero)
+                else:
+                    N.enviar(f"⚠️ Não concluí a análise aprofundada pedida de {numero}. Peça de novo pelo cartão do processo.\n{N.sem_tags(erro or '')[:300]}")
+            finally:
+                N.ATUAL.chat = N.CHAT_ID
+            continue
+        Q.plano_atualizado(15)
+        pode_f, motivo = Q.fundo_permite()
+        virada = False
+        if not pode_f:
+            virada, motivo_v = Q.virada_permite()   # janela de 5 h acabando com sobra: aproveita antes do reinício
+            if not virada:
+                break
+            motivo = motivo_v
+        j = Q.janela_atual()
+        pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"))
+        if not pode:
+            break
+        fila = [n for n in candidatos_minuciosa() if n not in tentados]
+        if not fila:
+            motivo = "não há mais processos para a análise aprofundada"
+            break
+        numero = fila[0]
+        tentados.add(numero)
+        painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
+                         detalhe=f"até as {N.ROTINA_FIM} · {len(fila)} na fila", forcar=True)
+        inicio = time.time()
+        AN.PROFUNDA_AUTO.ativa = True
+        try:
+            ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")
+            corte = None if ok or N.tarefa.parar else AN.corte_de_memoria(inicio)
+            if corte and AN.aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
+                ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")   # 2026-11-14.4
+        finally:
+            AN.PROFUNDA_AUTO.ativa = False
+        N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
+               erro=(erro or "")[:150])
+        if not ok and "budget" in (erro or "").lower():
+            AN.marcar_interrompida(numero)
+        if ok:
+            feitos += 1
+            Q.contar_fundo()
+            if virada and j:
+                Q.contar_virada(j[1])
+            continue
+        t = (erro or "").lower()
+        if Q.limite_do_plano(erro) or "não chamado" in t:   # "limite"/"cota" soltos no texto de um erro não encerram a noite
+            motivo = N.sem_tags(erro)[:160]
+            break                                 # limite ou folga da manhã: para aqui (o laço de fundo continua depois)
+    N.evento("rotina", etapa="minuciosas_fim", feitos=feitos, motivo=motivo[:160])
+    return feitos, total
+
+
+def ocupar_na_rotina(nome):
+    """Rotina da noite: espera a vaga ficar livre e a ocupa de verdade. Antes escrevia tarefa.nome por cima de quem
+    estivesse: a rotina e o pedido de um usuário rodavam juntos e o fim de um soltava a vaga do outro.
+    Devolve False se a rotina foi encerrada, se o robô foi travado ou se a janela da noite acabou esperando."""
+    avisou = False
+    while not N.tarefa.ocupar(nome):
+        if N.KILL["ativo"] or not ROTINA.get("em_curso"):
+            return False
+        if not AN.dentro_da_rotina(margem_min=5):     # a noite acabou esperando: encerra a rotina, sem atropelar ninguém
+            N.evento("rotina", etapa="vaga_nao_liberou", tarefa=N.tarefa.nome, queria=nome)
+            N.enviar(f"🌙 A rotina da noite terminou sem a etapa \"{nome}\": estava fazendo outra tarefa "
+                   f"({N.tarefa.nome}) até o fim do horário. O que faltou fica para a próxima noite.", chat=N.CHAT_ID)
+            gravar_rotina(em_curso=False, etapa="fim")
+            return False
+        if not avisou:
+            avisou = True
+            N.evento("rotina", etapa="esperando_vaga", tarefa=N.tarefa.nome, queria=nome)
+        time.sleep(2)
+    return True
+
+
+def rotina_noturna():
+    """Seg a sex, ROTINA_HORA: varredura completa → análise (novidades e pendentes) → aprofunda triagens →
+    verifica as saídas. Mensagens silenciosas; o resumo fica para a manhã."""
+    if N.KILL["ativo"]:
+        return
+    if ROTINA.get("em_curso") and (N.tarefa.ocupada() or CM.varredura_rodando()):
+        N.evento("rotina", etapa="duplicada_recusada", em=ROTINA.get("etapa", ""), tarefa=N.tarefa.nome)
+        N.enviar(f"🌙 A rotina desta noite já está em andamento (etapa {ETAPAS_ROTINA.get(ROTINA.get('etapa'), '?')}"
+               + (f", tarefa: {N.tarefa.nome}" if N.tarefa.nome else "") + "). Não comecei outra.", chat=N.CHAT_ID)
+        return
+    gravar_rotina(em_curso=True, etapa="varredura", inicio=datetime.now().isoformat(timespec="minutes"))
+    N.ATUAL.chat = N.CHAT_ID
+    N.evento("rotina", etapa="inicio")
+    agora_r, c_r = datetime.now(), Q.ler_cota()
+    teto_r = Q.teto_semana(agora_r, c_r)
+    regra_semana = ("<b>Reta final da semana:</b> o limite semanal restante pode ser usado por completo até o "
+                    "reinício." if Q.na_reta_final(agora_r, c_r) else
+                    f"As análises aprofundadas param quando o uso semanal chegar a {teto_r * 100:.0f} %, o teto "
+                    "previsto até hoje." if teto_r is not None else
+                    "As análises aprofundadas seguem o teto semanal previsto para o dia.")
+    N.enviar(f"🌙 <b>Rotina da noite iniciada</b> · {agora_r:%d/%m} às {agora_r:%H:%M} (término previsto às {N.ROTINA_FIM})\n\n"
+           "<b>Etapas</b>\n"
+           "1. Varredura completa da caixa à meia-noite (antes dela, análise do que a verificação de movimentações guardou)\n"
+           "2. Análise dos processos novos, alterados ou ainda sem análise\n"
+           "3. Conferência dos processos que saíram da caixa\n"
+           "4. Análises aprofundadas\n"
+           "5. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
+           "<b>Limite de uso do Claude</b>\n"
+           + ("" if Q.na_reta_final(agora_r, c_r) else
+              f"• Às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite de 5 h fica disponível para o "
+              "expediente.\n")
+           + "• Processos sem análise têm prioridade sobre as análises aprofundadas.\n"
+           f"• {regra_semana}", html=True)
+    ROTINA["varredura_repetida"] = False
+    N.tarefa.parar = False
+    codigo = sei_pronto_para_rotina()
+    for n in range(1, N.ROTINA_SEI_TENTATIVAS):
+        if codigo == 0 or not AN.dentro_da_rotina(margem_min=120) or not ROTINA.get("em_curso"):
+            break
+        if n == 1:
+            N.enviar(f"⚠️ Rotina da noite: o SEI não está acessível agora ({N.DESCR_SESSAO.get(codigo, codigo)}). Tento de novo a "
+                   f"cada 10 min, por até {N.ROTINA_SEI_TENTATIVAS * 10 - 10} min, antes de seguir só com a análise.")
+        time.sleep(600)
+        codigo = sei_pronto_para_rotina()
+    if not ROTINA.get("em_curso"):
+        return
+    if codigo != 0:
+        N.enviar("⚠️ Rotina da noite: o SEI não está acessível (navegador do SEI fechado ou login no SEI caído). Sigo com a "
+               "análise do que já foi lido. Toque em 🔑 Entrar no SEI para a varredura da próxima noite.",
+               botoes={"inline_keyboard": [[N.b("🔑 Abrir o navegador", "go:chrome"), N.b("🔑 Entrar no SEI", "go:entrar")]]})
+        if ocupar_na_rotina("análise da caixa"):
+            AN.analisar_caixa_em_lotes()
+        return
+    try:                                      # 2026-11: as outras caixas (GERCON, GERAAM, DIRPPO) antes da GEREST
+        CM.rotina_outras_unidades()
+    except Exception as e:
+        N.evento("erro", onde="rotina outras unidades", erro=repr(e)[:300])
+    if completa_nesta_noite() and completa_devida():   # M-20261107-3: já é hora da completa: vai direto a ela (uma
+        marcar_completa()                                # varredura só); a análise das novidades vem depois dela
+        N.evento("rotina", etapa="completa_direto")
+        varrer_na_rotina("/varrer completa sem limite")
+        return
+    # 2026-11-09.5: sem rápida noturna (a conferência leve de 2 em 2 h a substitui; COMPLETA_DIAS == ROTINA_DIAS): analisa
+    N.evento("rotina", etapa="sem_rapida")      # o que a conferência leve guardou e, à meia-noite, a completa (aprofundar_ate_o_fim)
+    if ocupar_na_rotina("análise da caixa"):
+        AN.analisar_caixa_em_lotes()
+
+
+def varrer_na_rotina(texto):
+    """Começa a varredura da rotina sem atropelar outra (22/10/2026: depois de o Pi reiniciar, a retomada abriu
+    uma segunda varredura por cima da primeira, que ficou órfã, e a rotina analisou a caixa pela metade).
+    Se o próprio robô já está varrendo, a rotina segue quando ela terminar (o fim da varredura chama a análise);
+    se é outra execução (órfã ou do terminal), espera ela acabar e faz a rápida, que aproveita o que já foi visto."""
+    if N.tarefa.ocupada() and "varredura" in N.tarefa.nome.lower():
+        N.evento("rotina", etapa="varredura_em_curso", tarefa=N.tarefa.nome)
+        N.enviar(f"🔄 A varredura já está em andamento ({N.tarefa.nome}); a rotina segue quando ela terminar.",
+               chat=N.CHAT_ID)
+        return
+    avisou = False
+    while (CM.varredura_rodando() or N.tarefa.ocupada()) and ROTINA.get("em_curso") and not N.KILL["ativo"] \
+            and AN.dentro_da_rotina(margem_min=60):
+        if not avisou:
+            N.evento("rotina", etapa="espera_outra_execucao", tarefa=N.tarefa.nome)
+            N.enviar("⏳ Há outra varredura ou tarefa em andamento. A rotina da noite espera ela terminar e continua.",
+                   chat=N.CHAT_ID)
+            avisou = True
+        time.sleep(60)
+    if not ROTINA.get("em_curso") or N.KILL["ativo"]:
+        return
+    if avisou:
+        texto = "/varrer sem limite"              # a outra já conferiu parte da caixa: a rápida aproveita
+    CM.cmd_varrer(texto)
+
+
+def sei_pronto_para_rotina():
+    """Confere a sessão; com o Chrome fechado, abre; com a sessão caída, entra. Devolve o código da conferência."""
+    codigo = N.verificar_sessao()
+    if codigo in (4, 5) and (N.BASE / "abrir_chrome_sei.sh").exists() \
+            and not (codigo == 5 and FUNDO.get("proc")):          # Chrome fechado ou travado: abre (não sob a profunda)
+        import os
+        try:
+            subprocess.run(["bash", str(N.BASE / "abrir_chrome_sei.sh")], capture_output=True, timeout=90,
+                           env={**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0")})
+        except Exception as e:
+            print(f"(abrir o navegador na rotina: {e})")
+        time.sleep(10)
+        codigo = N.verificar_sessao()
+    if codigo in (2, 3) and SC.tem_credencial():
+        SC.entrar_no_sei(avisar=False)
+        codigo = N.verificar_sessao()
+    N.evento("rotina", etapa="sei", codigo=codigo)
+    return codigo
+
+
+def manutencao_da_rotina():
+    """2026-10-23.2: fim da rotina → 🩺 autodiagnóstico e 🧹 limpeza (sei_manutencao.py), em texto para o resumo.
+    Nunca derruba o resumo: qualquer erro vira uma linha de aviso."""
+    try:
+        if str(N.BASE) not in sys.path:
+            sys.path.insert(0, str(N.BASE))
+        import importlib, sei_manutencao
+        M = N._recarregar(sei_manutencao)
+        limpeza = M.limpar()
+        M.registrar_limpeza(limpeza)
+        codigo = N.verificar_sessao()
+        desde = None
+        try:
+            desde = datetime.fromisoformat(ROTINA.get("inicio") or "")
+        except ValueError:
+            pass
+        itens = M.diagnosticar(sessao_codigo=codigo, sessao_texto=re.sub(r"\s*[✅❌⚠️⏳]+", "", N.DESCR_SESSAO.get(codigo, str(codigo))),
+                               desde=desde, claude_ok=bool(AN.achar_claude()))
+        N.evento("manutencao", alertas=sum(1 for ok, _ in itens if not ok), liberados=limpeza["bytes"],
+               apagados=sum(n for n, _ in limpeza["categorias"].values()), erros=len(limpeza["erros"]))
+        return "\n\n" + M.texto(itens, limpeza) + G.atualizar_tabelas_precos()
+    except Exception as e:
+        N.evento("manutencao", erro=repr(e)[:200])
+        return f"\n\n⚠️ O autodiagnóstico não rodou; tento de novo na próxima noite. {N.h_(repr(e))[:200]}"
+
+
+def arq_completa():
+    return sei_unidades.raiz() / "estado" / "_completa_meia_noite.json"
+
+
+def completa_devida(agora=None):
+    """Hora da varredura completa: COMPLETA_HORA de um dia de COMPLETA_DIAS, até o fim da rotina, uma vez por dia."""
+    agora = agora or datetime.now()
+    if agora.weekday() not in N.COMPLETA_DIAS or not (N._hm(N.COMPLETA_HORA) <= agora.time() < N._hm(N.ROTINA_FIM)):
+        return False
+    try:
+        return json.loads(arq_completa().read_text(encoding="utf-8")).get("dia") != agora.date().isoformat()
+    except Exception:
+        return True
+
+
+def marcar_completa():
+    N._gravar_json_atomico(arq_completa(), {"dia": datetime.now().date().isoformat(),
+                                          "em": datetime.now().isoformat(timespec="minutes")})
+
+
+def completa_nesta_noite(agora=None):
+    """A completa desta noite cai em dia de COMPLETA_DIAS? M-20261107-3: com ROTINA_HORA = 00:00, a regra antiga
+    (horário ≥ ROTINA_HORA → amanhã) olhava sempre o dia seguinte: na madrugada de sexta via sábado, rodava a rápida
+    e depois a completa. Agora: tarde/noite → a madrugada de amanhã; madrugada/manhã → hoje."""
+    agora = agora or datetime.now()
+    dia = agora + timedelta(days=1) if agora.time() >= N._hm("12:00") else agora
+    return dia.weekday() in N.COMPLETA_DIAS
+
+
+def completa_relogio(agora):
+    """A rotina acabou antes da meia-noite (ou não rodou): a completa sai sozinha, e a análise vem depois dela."""
+    if N.KILL["ativo"] or ROTINA.get("em_curso") or N.tarefa.ocupada() or CM.varredura_rodando() or not completa_devida(agora):
+        return
+    marcar_completa()
+    N.evento("rotina", etapa="completa_avulsa")
+    N.ATUAL.chat = N.CHAT_ID
+    N.enviar(f"🌙 {agora:%H:%M}: <b>varredura completa da meia-noite</b> começando (segunda a sexta).",
+           html=True, chat=N.CHAT_ID)
+    N.em_thread(CM.cmd_varrer, "/varrer completa sem limite")
+
+
+def rotina_continuar(pular_saidas=False):
+    """Depois da varredura e da análise da caixa: verifica as saídas e faz análises profundas até ROTINA_FIM.
+    Se o limite do plano do Claude acabar, rodar_claude espera e tenta de novo de 10 em 10 minutos.
+    pular_saidas: retomada depois de reiniciar já na etapa das profundas."""
+    if not ROTINA["em_curso"]:
+        return
+    N.ATUAL.chat = N.CHAT_ID
+    if not ocupar_na_rotina("rotina da noite"):   # antes: esperava 10 min e tomava a vaga mesmo ocupada
+        return
+    painel = N.Painel("Rotina da noite · saídas e análises aprofundadas", "🌙")
+    rev, problemas, minuc, total = 0, [], 0, 0
+    noite = ROTINA.get("ultima", "")
+    pular_saidas = pular_saidas or ROTINA.get("saidas_feitas") == noite   # depois da completa da meia-noite
+    try:
+        if not pular_saidas:
+            ROTINA["saidas_feitas"] = noite
+            gravar_rotina(etapa="saidas")
+            N.evento("rotina", etapa="saidas")
+            rev, problemas = AN.revisar_saidas(N.ROTINA_REVISOES_SAIDA, painel=painel) if AN.dentro_da_rotina(5) else (0, [])
+        painel = N.Painel("Rotina da noite · análises aprofundadas", "🔬")
+        gravar_rotina(etapa="profundas")
+        N.evento("rotina", etapa="minuciosas")
+        minuc, total = aprofundar_ate_o_fim(painel)
+        painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
+                        f"{max(total - minuc, 0)} na fila para as próximas noites.")
+    except Exception as e:
+        N.evento("erro", onde="rotina_continuar", erro=repr(e)[:300])  # o return do finally abaixo pode descartá-la
+        raise
+    finally:
+        if ROTINA.pop("completa_agora", False) and ROTINA.get("em_curso") and not N.KILL["ativo"]:
+            N.evento("rotina", etapa="completa_meia_noite", profundas=minuc)
+            N.tarefa.liberar()
+            N.enviar(f"🌙 {datetime.now():%H:%M}: pausa nas análises aprofundadas para a <b>varredura completa da "
+                   f"meia-noite</b> ({N.plural(minuc, 'feita')} até aqui). Depois dela vêm a análise das novidades e "
+                   "a volta às análises aprofundadas.", html=True, chat=N.CHAT_ID)
+            N.em_thread(varrer_na_rotina, "/varrer completa sem limite")
+            return
+        N.evento("rotina", etapa="fim", saidas=rev, profundas=minuc, fila=total)
+        calibrar = ""
+        try:
+            c = Q.ler_cota()
+            ini = Q.inicio_da_semana(None, c)
+            leu = ini and any(l.get("em", "") >= ini.isoformat() for l in c.get("leituras_semana", [])
+                              if l.get("em", "") >= (datetime.now() - timedelta(days=1)).isoformat())
+            if "teto" in Q.fundo_permite()[1] and Q.tamanho_semana(c)[1] != "medido" and not leu:
+                calibrar = ("\n\n⚠️ As análises aprofundadas pararam no teto previsto para o dia, calculado com o uso "
+                            "semanal <b>estimado</b>. Para corrigir a conta, toque em 📊 Limite do Claude (Administração) "
+                            "ou envie a leitura de claude.ai → Configurações → Uso, por exemplo "
+                            "<code>/cota semana 40%</code>.")
+        except Exception:
+            pass
+        try:
+            plano = "\n\n📊 <b>Limite de uso do Claude ao final</b>\n" + "\n".join(Q.linhas_plano_status())
+        except Exception:
+            plano = ""
+        N.enviar(f"🌙 <b>Resumo da rotina da noite</b> · {datetime.now():%d/%m às %H:%M}\n\n"
+               f"🔬 Análises aprofundadas concluídas: {minuc}"
+               + (f" · {max(total - minuc, 0)} aguardam as próximas noites" if total else "") + "\n"
+               f"📤 Saídas conferidas: {rev}" + (f" · {len(problemas)} com ponto de atenção" if problemas else "")
+               + plano + calibrar + manutencao_da_rotina(),
+               html=True, botoes={"inline_keyboard": [[N.b("📋 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes")],
+                                                      [N.b("📋 Registro para estudo", "go:log")]]})
+        gravar_rotina(em_curso=False, etapa="fim")
+        N.tarefa.liberar()
+
+
+def arq_conferencia_leve():   # {"feitas": ["AAAA-MM-DD HH:MM", ...]}
+    return sei_unidades.raiz() / "estado" / "_conferencia_leve.json"
+
+
+def conferencia_leve_relogio(agora):
+    """Nos dias úteis, uma conferência leve em cada horário de CONFERENCIA_LEVE_HORARIOS. Robô ocupado (outra
+    tarefa, varredura, rotina): tenta de novo a cada giro do relógio, até CONFERENCIA_LEVE_TOLERANCIA_MIN depois."""
+    na_janela = [hm for hm in N.CONFERENCIA_LEVE_HORARIOS
+                 if timedelta(0) <= agora - datetime.combine(agora.date(), N._hm(hm))
+                 < timedelta(minutes=N.CONFERENCIA_LEVE_TOLERANCIA_MIN)]
+    if not na_janela or ROTINA.get("em_curso") or N.tarefa.ocupada() or R.varredura_em_curso():
+        return                                     # fora do horário (quase sempre): nada a ler
+    try:
+        feitas = json.loads(arq_conferencia_leve().read_text(encoding="utf-8")).get("feitas", [])
+    except Exception:
+        feitas = []
+    pendentes = [hm for hm in na_janela if f"{agora.date().isoformat()} {hm}" not in feitas]
+    if not pendentes:
+        return
+    try:
+        if not R.modulo_relatorio().dia_util(agora.date()):
+            return
+    except Exception:
+        if agora.weekday() >= 5:
+            return
+    marca = f"{agora.date().isoformat()} {pendentes[0]}"
+    N._gravar_json_atomico(arq_conferencia_leve(), {"feitas": (feitas + [marca])[-20:]})
+    N.em_thread(conferencia_leve, pendentes[0])
+
+
+def conferencia_leve(hm="", tentativa=1):
+    """Lê só a lista da caixa no SEI (sei_caixa.py --leve) e compara com a da última conferência que olhou todos os
+    processos. No SEI, o processo sobe na lista quando a unidade mexe nele (documento, assinatura, anexo, atribuição)
+    ou quando chega. Coleta só os novos, os que subiram e os que saíram; os que precisam de análise vão para a rotina
+    da noite (2026-10-30.1) e, se ainda não têm análise nenhuma, ganham na hora a triagem inicial (triagem_inicial,
+    2026-11-12.4). A completa da madrugada (seg–sex) abre todos de novo (2026-11-05.4)."""
+    if N.KILL["ativo"] or N.tarefa.ocupada():
+        return
+    painel = N.Painel("Verificação de movimentações" + (f" · {hm}" if hm else ""), "🔄")
+    painel.atualizar(0.0, etapa="Lendo a lista da caixa no SEI…", detalhe="sem abrir os processos", forcar=True)
+    info = {"leve": {}}
+
+    def ao_ler(linha):
+        if linha.startswith("LEVE: "):
+            try:
+                info["leve"] = json.loads(linha[6:])
+            except Exception:
+                return
+            d = info["leve"]
+            n = len(d.get("novos", [])) + len(d.get("subiram", [])) + len(d.get("sairam", []))
+            painel.atualizar(0.1, etapa=(f"{N.plural(n, 'processo mudou', 'processos mudaram')} na caixa" if n
+                                         else "Nada mudou na caixa"),
+                             forcar=True)
+            return
+        m = re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha)
+        if m:
+            i, n = int(m.group(1)), int(m.group(2))
+            painel.atualizar(0.1 + 0.5 * (i - 1) / n, etapa=f"Etapa {i} de {n}: lendo o processo no SEI", detalhe=m.group(3))
+
+    def fim(codigo, ultimas):
+        d = info["leve"]
+        novos, subiram, sairam = d.get("novos", []), d.get("subiram", []), d.get("sairam", [])
+        if codigo == 3 and tentativa == 1 and N.ENTRAR_SOZINHO and SC.tem_credencial():
+            painel.concluir("O login no SEI tinha caído. Vou entrar de novo e repetir a verificação.", "🔑")
+            N.tarefa.proc, N.tarefa.nome = None, ""
+            if SC.entrar_no_sei(avisar=False):
+                N.em_thread(depois_da_tarefa, conferencia_leve, hm, 2)
+            return
+        if codigo in (3, 4):
+            texto_erro, _ = SC.explicar_coleta(codigo, ultimas)
+            painel.concluir(texto_erro + " A varredura completa da noite confere tudo.", "⚠️")
+            SC.avisar_erro_admin(codigo, ultimas)
+            return
+        def fechar(texto, icone):                  # 2026-11-09.5: fecha o painel e segue para as outras caixas
+            painel.concluir(texto, icone)
+            N.em_thread(depois_da_tarefa, CM.leve_outras_caixas, painel, texto, icone)
+        if codigo != 0:                            # Chrome ocupado ou erro: as outras caixas falhariam igual; ficam para a próxima
+            painel.concluir((N.MSG_NAVEGADOR_OCUPADO if codigo == 6 else CM.MSG_LISTA_INCOMPLETA if CM.lista_incompleta(ultimas)
+                             else f"A verificação terminou com erro (código {codigo}).")
+                            + " Fica para a próxima verificação ou para a varredura da noite.",
+                            "⏳" if codigo == 6 else "⚠️")
+            N.evento("conferencia_leve", codigo=codigo)
+            return
+        if not (novos or subiram or sairam):
+            fechar("Guardei a ordem atual da caixa: a próxima verificação compara com ela."
+                   if not d.get("referencia") else "Nada mudou na caixa desde a última verificação.", "✅")
+            N.evento("conferencia_leve", codigo=0, novos=0, subiram=0, sairam=0)
+            return
+        # 2026-10-30.1: de dia, nada de análise completa automática: o que precisa vai para a rotina da noite
+        analisar = [n for n in novos + subiram if AN.precisa_analisar(n)] if N.ANALISE_ATIVA else []
+        triagem, triados = [], []
+        if analisar:
+            AN.guardar_para_a_noite(analisar)
+            if N.TRIAGEM_NA_LEVE:                    # 2026-11-12.4: quem chegou sem análise ganha a triagem inicial já
+                painel.atualizar(0.7, etapa="🧠 Triagem inicial do que chegou", forcar=True,
+                                 detalhe="primeira leitura, sem decidir · usa o limite de uso do Claude")
+                N.tarefa.nome, N.tarefa.parar, N.tarefa.chrome = "triagem inicial", False, False   # a triagem não usa o Chrome
+                try:
+                    triagem, triados = AN.triagem_inicial(analisar, painel)
+                except Exception as e:
+                    N.evento("erro", onde="triagem_inicial", erro=repr(e)[:300])
+        corte = d.get("corte") or {}
+        lista = lambda xs: ", ".join(xs[:8]) + (f" e mais {len(xs) - 8}" if len(xs) > 8 else "")
+        linhas = ([f"🆕 Chegaram {len(novos)}: {lista(novos)}"] if novos else []) + \
+                 ([f"🔄 Subiram na lista (andamento na {sei_unidades.ativa()}) {len(subiram)}: {lista(subiram)}"] if subiram else []) + \
+                 ([f"📤 Saíram {len(sairam)}: {lista(sairam)}"] if sairam else []) + \
+                 ([f"🌙 {N.plural(len(analisar), 'vai', 'vão')} para a análise da rotina da noite: {lista(analisar)}"]
+                  if analisar else ["🧠 Nenhum precisou de análise nova (sem andamento no processo)."]) + triagem + \
+                 ([f"📋 Ordem da caixa: comparei só os {sum(v.get('olhados', 0) for v in corte.values())} do topo; "
+                   f"os {sum(v.get('iguais_ate_o_fim', 0) for v in corte.values())} de baixo estão na mesma ordem da "
+                   "última verificação (sem movimento)"] if corte else [])
+        fechar("\n".join(linhas), "✅")
+        try:
+            AN.cartoes_da_leve(novos, triados)        # 2026-11-12.5: o cartão de quem chegou, logo depois do resumo
+        except Exception as e:
+            N.evento("erro", onde="cartoes_da_leve", erro=repr(e)[:300])
+        N.evento("conferencia_leve", codigo=0, novos=len(novos), subiram=len(subiram), sairam=len(sairam),
+               para_a_noite=len(analisar), triagem=len(triados))
+        CM.gerar_planilha_silenciosa()
+
+    N.rodar_em_segundo_plano("conferência leve da caixa", [N.PY, "sei_caixa.py", "--leve"], fim, ao_ler=ao_ler,
+                           painel=painel)
+
+
+def relogio_da_rotina():
+    """Thread que dispara a rotina no horário (uma vez por noite), a abertura opcional da janela do
+    Claude e as verificações do acompanhamento processual."""
+    def noturna(agora):
+        noite = AN.data_da_noite(agora)
+        marca = f"noite {noite.isoformat()}"
+        if (not N.KILL["ativo"] and N.ROTINA_ATIVA and noite.weekday() in N.ROTINA_DIAS and AN.dentro_da_rotina(margem_min=30)
+                and ROTINA["ultima"] != marca and not N.tarefa.ocupada()):
+            gravar_rotina(ultima=marca)
+            N.em_thread(rotina_noturna)
+
+    def recuperacao(agora):
+        if not N.KILL["ativo"] and not N.tarefa.ocupada() and not ROTINA.get("em_curso"):
+            recuperar_noite(agora)
+
+    def so_destravado(f):                     # 🛑 travado: sem janela nem acompanhamento no SEI
+        def g(agora):
+            if not N.KILL["ativo"]:
+                f(agora)
+        g.__name__ = f.__name__
+        return g
+
+    def sem_agora(f):
+        def g(agora):
+            f()
+        g.__name__ = f.__name__
+        return g
+
+    relogios = (noturna, recuperacao, so_destravado(Q.abrir_janela_se_preciso), so_destravado(completa_relogio),
+                so_destravado(R.acomp_relogio), so_destravado(conferencia_leve_relogio),
+                so_destravado(melhoria_relogio), so_destravado(E.portal_relogio), R.relatorio_relogio, R.relatorio_diario_relogio,
+                sem_agora(R.relacionados_relogio), sem_agora(R.afastamentos_relogio))
+    while True:
+        agora = datetime.now()
+        for f in relogios:                    # uma falha não pula os relógios seguintes
+            try:
+                f(agora)
+            except Exception as e:
+                N.evento("erro", onde=getattr(f, "__name__", "relogio"), erro=repr(e)[:200])
+        time.sleep(30)
+
+
+RECUPERACAO = {"id": 0, "msg": None, "escolhido": False}
+
+
+def noite_pendente(agora=None):
+    """Noite anterior (com rotina prevista) que não chegou ao fim: o robô estava fora do ar no início da rotina e só voltou
+    de manhã, ou caiu no meio e voltou depois do ROTINA_FIM. Devolve a data da noite ou None."""
+    agora = agora or datetime.now()
+    if not N.ROTINA_ATIVA or N.no_intervalo(N.ROTINA_HORA, N.ROTINA_FIM, agora) or agora.time() >= N._hm(N.RECUPERAR_ATE) \
+            or AN.rotina_estendida(agora):
+        return None
+    noite = agora.date() - timedelta(days=1) if N._hm(N.ROTINA_HORA) > N._hm(N.ROTINA_FIM) else agora.date()
+    if noite.weekday() not in N.ROTINA_DIAS:
+        return None
+    arq = N.BASE / "estado" / "_rotina.json"
+    if not arq.exists():
+        return None                              # instalação nova: nada a recuperar
+    try:
+        rot = json.loads(arq.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    marca = f"noite {noite.isoformat()}"
+    if rot.get("recuperada") == marca or (rot.get("ultima") == marca and rot.get("etapa") == "fim"):
+        return None
+    if rot.get("ultima") == marca and (rot.get("parou_em") or rot.get("etapa")) in ("saidas", "profundas"):
+        return None                              # varredura e análise feitas; as profundas seguem de dia, pela cota
+    return noite
+
+
+def recuperar_noite(agora=None):
+    noite = noite_pendente(agora)
+    if not noite:
+        return
+    marca = f"noite {noite.isoformat()}"
+    try:
+        rot = json.loads((N.BASE / "estado" / "_rotina.json").read_text(encoding="utf-8"))
+    except Exception:
+        rot = {}
+    gravar_rotina(recuperada=marca, ultima=rot.get("ultima", ROTINA.get("ultima", "")),
+                  etapa=rot.get("etapa", ""), parou_em=rot.get("parou_em", ""))
+    if rot.get("ultima") == marca:
+        o_que = ("parou na etapa <b>" + ETAPAS_ROTINA.get(rot.get("parou_em") or rot.get("etapa"), "?") + "</b>")
+    else:
+        o_que = "não rodou (o Já SEI! estava fora do ar no horário)"
+    N.evento("rotina", etapa="recuperacao", noite=noite.isoformat(), situacao=rot.get("parou_em") or rot.get("etapa") or "")
+    N.ATUAL.chat = N.CHAT_ID
+    RECUPERACAO.update(id=RECUPERACAO["id"] + 1, escolhido=False)
+    rid = RECUPERACAO["id"]
+    RECUPERACAO["msg"] = N.enviar(
+        f"🌙 A rotina da noite de {noite:%d/%m} {o_que}.\nDe dia não analiso sozinho: sem resposta em "
+        f"{N.RETOMAR_AUTO_MIN} min, fica para a rotina desta noite. 🔄 Rodar agora faz a <b>varredura</b> e a "
+        "<b>análise das novidades</b> já (usa o limite de uso do Claude).",
+        html=True, botoes={"inline_keyboard": [[N.b("🔄 Rodar agora", "rq:agora"), N.b("🌙 Deixar para a noite", "rq:noite")]]})
+    N.em_thread(_recuperar_automatico, rid)
+
+
+def _recuperar_automatico(rid):
+    time.sleep(N.RETOMAR_AUTO_MIN * 60)
+    if RECUPERACAO["id"] == rid and not RECUPERACAO["escolhido"]:
+        escolher_recuperacao("noite", automatico=True)   # 2026-10-30.1: de dia, nada automático
+
+
+def escolher_recuperacao(opcao, automatico=False):
+    if RECUPERACAO["escolhido"] or N.KILL["ativo"]:
+        return
+    RECUPERACAO["escolhido"] = True
+    N.ATUAL.chat = N.CHAT_ID
+    if RECUPERACAO.get("msg"):
+        CM.trocar_botoes(RECUPERACAO["msg"], {"inline_keyboard": []})
+    N.evento("rotina", etapa="recuperacao_escolha", opcao=opcao, automatico=automatico)
+    if opcao == "noite":
+        N.enviar("🌙 Combinado: a varredura fica para a rotina desta noite.")
+        return
+    for _ in range(3600):                       # espera a tarefa em curso (ex.: um pedido seu) e varredura órfã
+        if not N.tarefa.ocupada() and not CM.varredura_rodando():
+            break
+        time.sleep(5)
+    N.enviar(f"🔄 {'Sem resposta em ' + str(N.RETOMAR_AUTO_MIN) + ' min: r' if automatico else 'R'}odando a varredura e a "
+           "análise das novidades da noite perdida.")
+    CM.cmd_varrer("/varrer sem limite")
+
+
+ARQ_EXECUCAO = N.BASE / "estado" / "_execucao.json"
+
+
+def gravar_execucao():
+    """Retrato do que o robô está fazendo (tarefa, rotina, profunda contínua), regravado a cada 20 s. Se o robô
+    cair ou for reinstalado, o retrato que sobra diz o que foi interrompido."""
+    try:
+        ARQ_EXECUCAO.parent.mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(ARQ_EXECUCAO, {
+            "em": datetime.now().isoformat(timespec="seconds"), "tarefa": N.tarefa.nome,
+            "tarefa_desde": datetime.fromtimestamp(N.tarefa.inicio).isoformat(timespec="minutes")
+            if N.tarefa.nome and N.tarefa.inicio else "",
+            "rotina": ROTINA.get("etapa", "") if ROTINA.get("em_curso") else "",
+            "continua": bool(MINUC.get("ativa")) and not MINUC.get("parar")})
+    except Exception:
+        pass
+
+
+def laco_execucao():
+    while True:
+        gravar_execucao()
+        time.sleep(20)
+
+
+def ler_interrupcao():
+    """No início do main, antes de o laço regravar: o que estava em andamento quando o robô parou."""
+    try:
+        ex = json.loads(ARQ_EXECUCAO.read_text(encoding="utf-8"))
+    except Exception:
+        ex = {}
+    try:
+        rot = json.loads((N.BASE / "estado" / "_rotina.json").read_text(encoding="utf-8"))
+    except Exception:
+        rot = {}
+    return ex, rot
+
+
+def retomar_depois_de_reiniciar(ex, rot):
+    """Robô religado: se a rotina noturna ou a profunda contínua foram interrompidas, avisa o administrador com
+    um menu (continuar, recomeçar, pular etapa, encerrar). Sem resposta em RETOMAR_AUTO_MIN, continua sozinho."""
+    N.ATUAL.chat = N.CHAT_ID
+    if N.KILL["ativo"]:
+        N.enviar(f"🔒 Continuo travado pelo 🛑 Finalizar tudo (desde {N.KILL['desde'][11:16]}), então não retomo nada. "
+               "Toque em 🔑 Liberar o Já SEI! para voltar a trabalhar.",
+               botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")]]})
+        return
+    agora = datetime.now()
+    marca = f"noite {AN.data_da_noite(agora).isoformat()}"
+    quando = ex.get("em", "")[11:16]
+    parou = f" (parou às {quando})" if quando else ""
+    tarefa_antes = ex.get("tarefa", "")
+    ROTINA["ultima"] = rot.get("ultima", ROTINA.get("ultima", ""))
+    if rot.get("em_curso") and rot.get("etapa") in ETAPAS_ROTINA:
+        etapa = rot["etapa"]
+        if rot.get("ultima") == marca and AN.dentro_da_rotina(margem_min=5):
+            ROTINA.update(em_curso=True, etapa=etapa, ultima=marca, inicio=rot.get("inicio", ""))
+            RETOMADA.update(id=RETOMADA["id"] + 1, escolhido=False)
+            rid = RETOMADA["id"]
+            RETOMADA["msg"] = N.enviar(
+                f"🔄 <b>O Já SEI! reiniciou no meio da rotina da noite</b>{parou}.\n"
+                f"Etapa interrompida: <b>{ETAPAS_ROTINA[etapa]}</b>"
+                + (f" · tarefa: {N.h_(tarefa_antes)}" if tarefa_antes else "") + ".\n\n"
+                f"Como continuar? Sem resposta em {N.RETOMAR_AUTO_MIN} min, continuo de onde parou.",
+                html=True, botoes={"inline_keyboard": botoes_retomada(etapa)})
+            N.em_thread(retomada_automatica, rid, etapa)
+            return
+        gravar_rotina(em_curso=False, etapa="interrompida", parou_em=etapa)
+        return                                  # fora do horário: a recuperação (relógio da rotina) cuida dela
+    linhas = []
+    if ex.get("continua"):
+        linhas.append("🔬 As <b>análises aprofundadas em sequência</b> estavam ligadas.")
+    if tarefa_antes:
+        linhas.append(f"⏳ Estava em andamento: <b>{N.h_(tarefa_antes)}</b>"
+                      + (f" (desde {ex['tarefa_desde'][11:16]})" if ex.get("tarefa_desde") else "") + ".")
+    if not linhas:
+        return
+    botoes = []
+    if ex.get("continua"):
+        botoes.append([N.b("🔬 Retomar a sequência", "rz:continua")])
+    if re.search(r"varredura", tarefa_antes, re.I):
+        botoes.append([N.b("🔄 Varrer de novo", "rz:varrer")])
+    elif re.search(r"análise da caixa|triagem", tarefa_antes, re.I):
+        botoes.append([N.b("🧠 Continuar a análise", "rz:analise")])
+    botoes.append([N.b("✖️ Deixar como está", "rz:nada")])
+    RETOMADA.update(id=RETOMADA["id"] + 1, escolhido=False)
+    rid = RETOMADA["id"]
+    auto = ex.get("continua") and Q.periodo_atual(agora) == "diurna"
+    RETOMADA["msg"] = N.enviar(
+        f"🔄 <b>O Já SEI! reiniciou</b>{parou}.\n" + "\n".join(linhas) + "\n\n"
+        "De dia não há análise automática: só a rotina da noite e os pedidos."
+        + (f" Sem resposta em {N.RETOMAR_AUTO_MIN} min, retomo as análises aprofundadas em sequência." if auto else ""),
+        html=True, botoes={"inline_keyboard": botoes})
+    if auto:
+        N.em_thread(retomada_automatica, rid, "continua")
+
+
+def botoes_retomada(etapa):
+    ordem = list(ETAPAS_ROTINA)
+    curto = {"varredura": "a varredura", "analise": "a análise", "saidas": "as saídas", "profundas": "aprofundadas"}
+    linhas = [[N.b("▶️ Continuar daqui", f"rz:{etapa}")],
+              [N.b("🔄 Recomeçar a rotina", "rz:inicio")]]
+    depois = [e for e in ordem[ordem.index(etapa) + 1:]]
+    if depois:
+        linhas.append([N.b(f"▶️ Pular para {curto.get(e, e)}", f"rz:{e}") for e in depois[:2]])
+    linhas.append([N.b("🛑 Encerrar a rotina", "rz:encerrar")])
+    return linhas
+
+
+def retomada_automatica(rid, etapa):
+    time.sleep(N.RETOMAR_AUTO_MIN * 60)
+    if RETOMADA["id"] == rid and not RETOMADA["escolhido"]:
+        N.evento("rotina", etapa="retomada_auto", ponto=etapa)
+        escolher_retomada(etapa, automatico=True)
+
+
+def escolher_retomada(opcao, automatico=False):
+    """Botão rz: do menu de retomada (ou o tempo esgotado)."""
+    if RETOMADA["escolhido"] or N.KILL["ativo"]:
+        return
+    RETOMADA["escolhido"] = True
+    N.ATUAL.chat = N.CHAT_ID
+    if RETOMADA.get("msg"):
+        CM.trocar_botoes(RETOMADA["msg"], {"inline_keyboard": []})
+    quem = f"Sem resposta em {N.RETOMAR_AUTO_MIN} min: " if automatico else ""
+
+    def frase(texto):                          # "Retomando…" ou "Sem resposta em 15 min: retomando…"
+        return quem + texto if quem else texto[:1].upper() + texto[1:]
+    N.evento("rotina", etapa="retomada", opcao=opcao, automatico=automatico)
+    if opcao == "nada":
+        N.enviar("✅ Combinado: deixei como está.")
+        return
+    if opcao == "continua":
+        N.enviar("🔬 " + frase("retomando as análises aprofundadas em sequência."))
+        N.em_thread(minuciosa_continua)
+        return
+    if opcao == "varrer":
+        CM.cmd_varrer("/varrer completa")
+        return
+    if opcao == "analise":
+        if not N.tarefa.ocupar("análise da caixa"):
+            N.enviar(N.msg_ocupado())
+            return
+        N.em_thread(AN.analisar_caixa_em_lotes)
+        return
+    if opcao == "encerrar":
+        gravar_rotina(em_curso=False, etapa="fim")
+        N.enviar("🛑 Rotina desta noite encerrada. A próxima começa no horário de sempre.")
+        return
+    if not AN.dentro_da_rotina(margem_min=5):
+        gravar_rotina(em_curso=False, etapa="interrompida", parou_em=opcao)
+        N.enviar(f"⏳ O horário da rotina ({N.ROTINA_HORA}–{N.ROTINA_FIM}) já acabou. A varredura e a análise das novidades "
+               "rodam na recuperação de dia.")
+        return
+    if opcao == "inicio":
+        N.enviar("🔄 " + frase("recomeçando a rotina da noite do início."))
+        N.em_thread(rotina_noturna)
+        return
+    gravar_rotina(em_curso=True, etapa=opcao)
+    N.enviar("▶️ " + frase(f"retomando a rotina da noite em <b>{ETAPAS_ROTINA[opcao]}</b>."), html=True)
+    if opcao == "varredura":                   # a rápida não reabre o que já foi conferido nesta noite
+        N.em_thread(varrer_na_rotina, "/varrer sem limite")
+    elif opcao == "analise":
+        if not N.tarefa.ocupar("análise da caixa"):
+            N.enviar(N.msg_ocupado())
+            return
+        N.em_thread(AN.analisar_caixa_em_lotes)
+    else:
+        N.em_thread(rotina_continuar, pular_saidas=opcao == "profundas")
+
+
+def depois_da_tarefa(funcao, *args):
+    """Espera a tarefa atual liberar (ex.: o fim de uma varredura) e então chama a função."""
+    for _ in range(120):
+        if not N.tarefa.ocupada():
+            break
+        time.sleep(1)
+    time.sleep(2)
+    funcao(*args)
+
+
+NOME_ROBO = "Já SEI!"
+
+
+def gerar_log_estudo():
+    """Pacote para estudar o funcionamento: resumo com estatísticas + log do serviço (72 h) + eventos.
+    Sem token, sem senhas e sem o texto digitado pelos usuários."""
+    import zipfile
+    import statistics as st
+    agora = datetime.now()
+    limite = (agora - __import__("datetime").timedelta(days=7)).isoformat()
+    ev = []
+    for arq in (N.PASTA_LOGS / "eventos.jsonl",):
+        if arq.exists():
+            for l in arq.read_text(encoding="utf-8").splitlines():
+                try:
+                    e = json.loads(l)
+                    if e.get("t", "") >= limite:
+                        ev.append(e)
+                except Exception:
+                    pass
+    var = []
+    if (N.PASTA_LOGS / "varreduras.jsonl").exists():
+        var = [json.loads(l) for l in (N.PASTA_LOGS / "varreduras.jsonl").read_text(encoding="utf-8").splitlines()[-15:] if l.strip()]
+    try:
+        journal = subprocess.run(["journalctl", "--user", "-u", "sei-bot", "--since", "72 hours ago", "--no-pager"],
+                                 capture_output=True, text=True, timeout=60).stdout
+    except Exception as e:
+        journal = f"(não consegui ler o journalctl: {e})"
+    journal = re.sub(r"\d{8,10}:[A-Za-z0-9_-]{30,}", "[TOKEN]", journal)
+    journal = "\n".join(re.sub(r"(AÇÃO [^:]+: texto · ).*", r"\1[texto omitido]", l) for l in journal.splitlines())
+    md = ["# Log para estudo — Já SEI!", "", f"Gerado em {agora:%d/%m/%Y %H:%M}. Versão "
+          f"{(N.BASE / 'VERSAO.txt').read_text().strip() if (N.BASE / 'VERSAO.txt').exists() else '?'}.", "",
+          "## Configuração", ""]
+    for k in ("MANTER_SESSAO_MIN", "ENTRAR_SOZINHO", "ANALISE_ATIVA", "ANALISAR_APOS_VARREDURA", "LOTE_ANALISE",
+              "TIMEOUT_ANALISE_MIN", "TIMEOUT_PROFUNDA_MIN", "ROTINA_ATIVA", "ROTINA_HORA", "ROTINA_FIM", "ROTINA_DIAS", "ROTINA_REVISOES_SAIDA",
+              "ROTINA_ESPERA_LIMITE_MIN", "PROTEGER_COTA", "COTA_LIVRE_AS", "COTA_LIVRE_FRACAO", "JANELA_CLAUDE_H", "COTA_ABRIR_JANELA_AS",
+              "CLAUDE_MODELO", "CLAUDE_MODELO_PROFUNDA", "INTERNET_NA_PROFUNDA", "RESET_SEMANAL", "TETO_SEMANA_HORAS", "RETA_FINAL_H",
+              "VIRADA_MIN", "VIRADA_MAX", "VIRADA_SEM_MEDIDA", "FUNDO_DE_DIA",
+              "ACOMP_ATIVO", "ACOMP_HORAS", "ACOMP_DIAS"):
+        md.append(f"- {k} = {getattr(N, k, None)!r}")          # as constantes de configuração moram no núcleo
+    try:
+        c_ = Q.ler_cota()
+        md += ["", "## Plano do Claude", "", f"- {N.sem_tags(Q.linha_leitura_plano())}"] + [
+            f"- {N.sem_tags(l)}" for l in Q.linhas_cota() if l.strip()]
+        por_tipo = {}
+        for u in c_.get("uso", []):
+            if u[0] >= (agora - timedelta(days=7)).isoformat():
+                por_tipo.setdefault(u[2], []).append(u[1])
+        cap_ = Q.capacidade_janela(c_)
+        for t_, v_ in sorted(por_tipo.items()):
+            md.append(f"- consumo {t_}: {len(v_)} chamada(s), média {sum(v_) / len(v_):.3f}"
+                      + (f" ({sum(v_) / len(v_) / cap_:.0%} de uma janela)" if cap_ else ""))
+        md.append(f"- medidas da janela: {c_.get('obs_janela', [])} · da semana: {c_.get('obs_semana', [])} · "
+                  f"leituras: janela {c_.get('leituras_janela', [])[-3:]} · semana {c_.get('leituras_semana', [])[-3:]}")
+    except Exception as e_:
+        md.append(f"(plano: {e_})")
+    md += ["", "## Varreduras (últimas)", "", "| fim | total (min) | abertos | média aberto (s) | reaproveitados | completa |",
+           "|---|---|---|---|---|---|"]
+    md += [f"| {v['fim'][:16]} | {v['total_min']} | {v.get('aberto', '')} | {v.get('media_aberto_s', '')} | "
+           f"{v.get('reaproveitado', '')} | {v.get('completa', '')} |" for v in var] or ["| — | | | | | |"]
+    if var and var[-1].get("lentos"):
+        md += ["", "Mais lentos na última: " + "; ".join(f"{x[0]} ({x[-1]} s, {x[2]} docs)" for x in var[-1]["lentos"])]
+    procs = []
+    if (N.PASTA_LOGS / "processos.jsonl").exists():
+        for l in (N.PASTA_LOGS / "processos.jsonl").read_text(encoding="utf-8").splitlines()[-20000:]:
+            try:
+                x = json.loads(l)
+                if x.get("t", "") >= limite:
+                    procs.append(x)
+            except Exception:
+                pass
+    if procs:
+        md += ["", "## Processos por varredura (inclui varreduras interrompidas)", "",
+               "| início | processos | abertos | média aberto (s) | reaproveitados | erros | mais lentos |", "|---|---|---|---|---|---|---|"]
+        por_var = {}
+        for x in procs:
+            por_var.setdefault(x["varredura"], []).append(x)
+        for ini_v, lst in sorted(por_var.items())[-8:]:
+            ab = [x for x in lst if x["modo"] == "aberto"]
+            lentos = sorted(ab, key=lambda x: -x["segundos"])[:3]
+            md.append(f"| {ini_v[:16]} | {len(lst)} de {lst[-1]['de']} | {len(ab)} | "
+                      f"{(sum(x['segundos'] for x in ab) / max(len(ab), 1)):.0f} | {sum(1 for x in lst if x['modo'] == 'reaproveitado')} | "
+                      f"{sum(1 for x in lst if x.get('erro'))} | " + ", ".join(f"{x['processo']} {x['segundos']:.0f}s" for x in lentos) + " |")
+    cl = [e for e in ev if e["tipo"] == "claude"]
+    md += ["", "## Claude Code (7 dias)", "",
+           f"- chamadas: {len(cl)} · ok: {sum(1 for e in cl if e.get('codigo') == 0)} · limite do plano: "
+           f"{sum(1 for e in cl if e.get('limite'))} · outros erros: {sum(1 for e in cl if e.get('codigo') not in (0,) and not e.get('limite'))}"]
+    if cl:
+        md.append(f"- duração: média {st.mean(e['segundos'] for e in cl) / 60:.1f} min · máx {max(e['segundos'] for e in cl) / 60:.1f} min")
+        por_cmd = {}
+        for e in cl:
+            por_cmd.setdefault(e.get("comando", "")[:60], []).append(e["segundos"])
+        md += [f"  - {k}: {len(v)}× · média {st.mean(v) / 60:.1f} min" for k, v in sorted(por_cmd.items(), key=lambda x: -len(x[1]))[:8]]
+    tf = [e for e in ev if e["tipo"] == "tarefa"]
+    md += ["", "## Tarefas (7 dias)", ""] + [f"- {e['t'][:16]} · {e['nome']} · {e.get('minutos')} min · código {e.get('codigo')}"
+                                             for e in tf[-25:]] or ["- nenhuma"]
+    ro = [e for e in ev if e["tipo"] == "rotina"]
+    md += ["", "## Rotina noturna", ""] + [f"- {e['t'][:16]} · {e.get('etapa')} " +
+                                                " ".join(f"{k}={v}" for k, v in e.items() if k not in ("t", "tipo", "etapa"))
+                                                for e in ro[-40:]] or ["- não rodou nos últimos 7 dias"]
+    md += ["", "## Leituras do plano (claude.ai, 7 dias)", ""] + Q.linhas_leituras_plano(ev)
+    lg = [e for e in ev if e.get("tipo") == "cota" and str(e.get("etapa", "")).startswith("login_claude")]
+    if lg:
+        md += ["", "Logins no claude.ai:"] + [f"- {e['t'][:16]} · {e['etapa']} · ok={e.get('ok')} · {e.get('motivo', '')}"
+                                            for e in lg[-10:]]
+    se = [e for e in ev if e["tipo"] == "sessao"]
+    md += ["", "## Sessão do SEI (conferências automáticas)", "",
+           f"- {len(se)} conferências · ok {sum(1 for e in se if e.get('codigo') == 0)} · caiu {sum(1 for e in se if e.get('codigo') == 2)} · "
+           f"sem aba {sum(1 for e in se if e.get('codigo') == 3)} · Chrome fechado {sum(1 for e in se if e.get('codigo') == 4)}"]
+    le = [e for e in ev if e["tipo"] == "lento"]
+    md += ["", f"## Respostas lentas (mais de {N.LENTO_SEG} s, 7 dias)", ""]
+    if le:
+        por = {}
+        for e in le:
+            chave = re.sub(r"[:_]\d[\d_:]*.*$", "", str(e.get("acao", "")))[:30] or "?"
+            por.setdefault(chave, []).append(e.get("segundos", 0))
+        md += [f"- {len(le)} respostas lentas"] + [
+            f"  - {k}: {len(v)}× · média {sum(v) / len(v):.1f} s · máx {max(v):.1f} s"
+            for k, v in sorted(por.items(), key=lambda x: -sum(x[1]))[:12]]
+    else:
+        md.append("- nenhuma")
+    er = [e for e in ev if e["tipo"] == "erro"]
+    md += ["", "## Erros", ""] + [f"- {e['t'][:16]} · {e.get('onde')} · {e.get('erro')}" for e in er[-30:]] or ["- nenhum"]
+    md += ["", "## Erros e avisos no log do serviço (72 h)", ""]
+    md += [f"    {l[:220]}" for l in journal.splitlines()
+           if re.search(r"\berro\b|erro:|traceback|exception|\bparado\b|\bfalh|não consegui|adiad|limite do plano|timeout|travou",
+                        l, re.I)][-80:] or ["    nenhum"]
+    ativ = {}
+    if N.ARQ_ATIVIDADE.exists():
+        for l in N.ARQ_ATIVIDADE.read_text(encoding="utf-8").splitlines()[-5000:]:
+            try:
+                e = json.loads(l)
+            except Exception:
+                continue
+            if e.get("t", "") >= limite:
+                chave = (e.get("nome", "?"), e.get("acao", "?"))
+                ativ[chave] = ativ.get(chave, 0) + 1
+    md += ["", "## Uso do robô (7 dias, só contagens)", ""] + [f"- {n} · {a}: {q}" for (n, a), q in
+                                                                sorted(ativ.items(), key=lambda x: -x[1])[:40]] or ["- sem uso registrado"]
+    destino = N.BASE / "envios" / f"log_estudo_{agora:%Y%m%d_%H%M}.zip"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("resumo.md", "\n".join(md))
+        z.writestr("journal_72h.txt", journal)
+        z.writestr("eventos_7dias.jsonl", "\n".join(json.dumps(e, ensure_ascii=False) for e in ev))
+        z.writestr("varreduras.jsonl", "\n".join(json.dumps(v, ensure_ascii=False) for v in var))
+        z.writestr("processos_7dias.jsonl", "\n".join(json.dumps(x, ensure_ascii=False) for x in procs))
+        for nome in ("plano_pagina.txt", "plano_pagina.png", "claude_login.txt", "claude_login.png"):
+            if (N.PASTA_LOGS / nome).exists():       # o que o robô viu no claude.ai (leitura do plano e login)
+                z.write(N.PASTA_LOGS / nome, nome)
+    return destino
+
+
+def cmd_log_estudo():
+    N.enviar("📋 Montando o registro para estudo (resumo, registro do serviço de 72 h e eventos de 7 dias)…")
+    try:
+        arq = gerar_log_estudo()
+        N.enviar_arquivo(arq, "📋 Registro para estudo · resumo.md tem as estatísticas; journal_72h.txt, o registro completo. "
+                            "Sem token, senhas ou textos digitados.")
+        N.evento("log_estudo", arquivo=arq.name)
+    except Exception as e:
+        N.evento("erro", onde="log_estudo", erro=repr(e)[:300])
+        N.enviar(f"⚠️ Não consegui montar o registro para estudo. Peça de novo com /log.\n{e}")
+
+
+PASTA_MELHORIAS = N.BASE / "relatorios" / "melhorias"
+ARQ_MELHORIA = N.BASE / "estado" / "_melhorias.json"     # {"feitas": ["AAAA-Www", ...], "tentativa": "iso"}
+CORES_PRIORIDADE = {"alta": "#a3332b", "média": "#9a6a12", "baixa": "#3b5a86"}
+
+
+def ler_melhoria():
+    try:
+        return json.loads(ARQ_MELHORIA.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def gravar_melhoria(d):
+    ARQ_MELHORIA.parent.mkdir(parents=True, exist_ok=True)
+    N._gravar_json_atomico(ARQ_MELHORIA, d)
+
+
+def semana_iso(dia):
+    a, s, _ = dia.isocalendar()
+    return f"{a}-W{s:02d}"
+
+
+def melhoria_relogio(agora):
+    """Sexta (MELHORIA_DIA), a partir de MELHORIA_HORA (logo depois do reinício semanal), no início de uma janela nova do plano: sem janela
+    em curso (a chamada abre uma) ou janela aberta há até MELHORIA_JANELA_NOVA_MIN. Uma vez por semana; robô fora
+    do ar na sexta, tenta no sábado e no domingo. Reservada pela cota: tenta de novo a cada 20 min."""
+    if not N.MELHORIA_ATIVA or (agora.weekday() - N.MELHORIA_DIA) % 7 > 2:
+        return
+    if agora.time() < N._hm(N.MELHORIA_HORA) or agora.time() >= N._hm(N.MELHORIA_ATE):
+        return
+    if ROTINA.get("em_curso") or N.tarefa.ocupada() or R.varredura_em_curso() or noite_pendente(agora):
+        return
+    d = ler_melhoria()
+    sexta = agora.date() - timedelta(days=(agora.weekday() - N.MELHORIA_DIA) % 7)
+    if semana_iso(sexta) in d.get("feitas", []):
+        return
+    try:
+        if agora - datetime.fromisoformat(d.get("tentativa", "")) < timedelta(minutes=20):
+            return
+    except ValueError:
+        pass
+    j = Q.janela_atual(agora)
+    if j and agora - j[0] > timedelta(minutes=N.MELHORIA_JANELA_NOVA_MIN):
+        return                                     # janela já gasta pela metade: espera a próxima começar
+    d["tentativa"] = agora.isoformat(timespec="seconds")
+    gravar_melhoria(d)
+    N.em_thread(avaliar_agentes, False, semana_iso(sexta))
+
+
+def dossie_qualidade(desde):
+    """O que os servidores corrigiram e como saíram as minutas e as análises na semana (para o 🧭)."""
+    md = ["# Qualidade da semana", "", f"Desde {desde:%d/%m/%Y}.", "", "## Correções dos servidores (aprendizados.md)", ""]
+    dias = {(desde + timedelta(days=i)).strftime("%d/%m/%Y") for i in range((datetime.now() - desde).days + 1)}
+    try:
+        linhas = [l for l in (N.BASE / "aprendizados.md").read_text(encoding="utf-8").splitlines()
+                  if any(x in l for x in dias)]
+    except Exception:
+        linhas = []
+    md += linhas or ["- nenhuma"]
+    md += ["", "## correcao.json alterados na semana", ""]
+    vistos = set()
+    for arq in sorted((sei_unidades.raiz() / "caixa").glob("*/*/correcao.json"), key=lambda p: -p.stat().st_mtime):
+        if arq.stat().st_mtime < desde.timestamp() or arq.parent.name in vistos:
+            continue
+        vistos.add(arq.parent.name)
+        md.append(f"- {arq.parent.name} ({arq.relative_to(N.BASE)}): {arq.read_text(encoding='utf-8')[:600]}")
+    if not vistos:
+        md.append("- nenhum")
+    md += ["", "## Minutas da semana", "", "| minuta | tipo | modo | status | versões | ajuste pedido | alertas | justif. |",
+           "|---|---|---|---|---|---|---|---|"]
+    n = 0
+    for arq in sorted(RD.pasta_minutas().glob("*.json")):
+        try:
+            m = json.loads(arq.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if (m.get("criado_em") or "") < desde.isoformat(timespec="minutes") and arq.stat().st_mtime < desde.timestamp():
+            continue
+        n += 1
+        md.append(f"| {m.get('id')} | {m.get('tipo', '')[:40]} | {m.get('modo')} | {m.get('status')} | "
+                  f"{len(m.get('versoes') or [])} | {str(m.get('ajuste') or '')[:120]} | {len(m.get('alertas') or [])} | "
+                  f"{len(m.get('justificativas') or [])} |")
+    if not n:
+        md.append("| — | | | | | | | |")
+    md += ["", "## Análises gravadas na semana (a mais recente de cada processo)", ""]
+    recentes = {}
+    for arq in (sei_unidades.raiz() / "caixa").glob("*/*/analise.json"):
+        mt = arq.stat().st_mtime
+        if mt >= desde.timestamp() and mt > recentes.get(arq.parent.name, (0, None))[0]:
+            recentes[arq.parent.name] = (mt, arq)
+    md.append(f"- processos: {len(recentes)}")
+    cont = {}
+    for _, arq in recentes.values():
+        try:
+            a = json.loads(arq.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for chave, valor in (("profundidade", a.get("profundidade")), ("confiança", str(a.get("confianca", "")).split(" ")[0]),
+                             ("modelo", a.get("modelo")), ("classificação", a.get("classificacao"))):
+            cont.setdefault(chave, {}).setdefault(valor or "?", 0)
+            cont[chave][valor or "?"] += 1
+    md += [f"- {k}: " + ", ".join(f"{v} {q}" for v, q in sorted(d.items(), key=lambda x: -x[1])) for k, d in cont.items()] or ["- sem análises"]
+    md += ["", "## Versões instaladas e backups (14 dias)", "",
+           f"- versão atual: {(N.BASE / 'VERSAO.txt').read_text().strip() if (N.BASE / 'VERSAO.txt').exists() else '?'}"]
+    corte = (datetime.now() - timedelta(days=14)).strftime("%Y%m%d")
+    md += [f"- backup/{p.name}: " + ", ".join(sorted(x.name for x in p.rglob("*") if x.is_file())[:12])
+           for p in sorted((N.BASE / "backup").glob("2*")) if p.name[:8] >= corte]
+    return "\n".join(md)
+
+
+def avaliar_agentes(manual=False, semana=None):
+    """🧭 Monta o dossiê da semana, chama o agente de planejamento (modelo e esforço das diretrizes do agente) e manda as sugestões ao
+    administrador. Não muda nada no robô: quem aplica é o administrador."""
+    import zipfile
+    if N.tarefa.ocupada():
+        if manual:
+            N.enviar(N.msg_ocupado())
+        return
+    N.ATUAL.chat = N.CHAT_ID
+    agora = datetime.now()
+    semana = semana or semana_iso(agora.date())
+    pasta = PASTA_MELHORIAS / agora.strftime("%Y-%m-%d")
+    dossie = pasta / "dossie"
+    if not N.tarefa.ocupar("avaliação semanal dos agentes"):
+        return
+    painel = N.Painel("Avaliação semanal dos agentes", "📊")
+    try:
+        painel.atualizar(None, etapa="Montando o dossiê da semana (registros, correções, minutas)…", forcar=True)
+        dossie.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(gerar_log_estudo()) as z:
+            for nome in ("resumo.md", "journal_72h.txt", "eventos_7dias.jsonl", "varreduras.jsonl"):
+                if nome in z.namelist():
+                    (dossie / nome).write_bytes(z.read(nome))
+        (dossie / "qualidade.md").write_text(dossie_qualidade(agora - timedelta(days=7)), encoding="utf-8")
+        anteriores = sorted(p for p in PASTA_MELHORIAS.glob("*/sugestoes.json") if p.parent != pasta)
+        if anteriores:
+            shutil.copy(anteriores[-1], pasta / "anteriores.json")
+        (pasta / "sugestoes.json").unlink(missing_ok=True)
+        comorodar = ", ".join(x for x in (N.MELHORIA_MODELO or N.CLAUDE_MODELO,
+                                          f"esforço {N.MELHORIA_ESFORCO}" if N.MELHORIA_ESFORCO else "") if x)
+        painel.atualizar(None, etapa=f"O Claude ({comorodar}) está avaliando a semana…",
+                         detalhe="pode levar de 10 a 40 min", forcar=True)
+        codigo, saida = AN.rodar_claude(AN.instrucao_de("avaliar-agentes.md", str(pasta.relative_to(N.BASE))), painel,
+                                     tipo="melhoria", manual=manual)
+        try:
+            res = json.loads((pasta / "sugestoes.json").read_text(encoding="utf-8"))
+        except Exception:
+            res = None
+        if not res:
+            N.evento("melhoria", ok=False, codigo=codigo, manual=manual)
+            if codigo == -3 and not manual:
+                painel.concluir("O limite de uso do Claude não deixou rodar agora. Tento de novo daqui a pouco.", "⏳")
+            else:
+                painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
+            return
+        d = ler_melhoria()
+        d["feitas"] = (d.get("feitas", []) + [semana])[-60:]
+        gravar_melhoria(d)
+        sug = [s for s in res.get("sugestoes") or [] if isinstance(s, dict)]
+        N.evento("melhoria", ok=True, sugestoes=len(sug), manual=manual,
+               altas=sum(1 for s in sug if s.get("prioridade") == "alta"))
+        painel.concluir(f"{N.plural(len(sug), 'sugestão', 'sugestões')}. Os detalhes estão no PDF abaixo.")
+        enviar_melhorias(pasta, res)
+    except Exception as e:
+        N.evento("melhoria", ok=False, erro=repr(e)[:200])
+        painel.concluir(f"A avaliação não terminou. Peça de novo com /melhorias.\n<code>{N.h_(repr(e))[:200]}</code>", "⚠️")
+    finally:
+        N.tarefa.liberar()
+
+
+def enviar_melhorias(pasta, res):
+    import html as _html
+    esc = lambda t: _html.escape(str(t or ""), quote=False)
+    sug = [s for s in res.get("sugestoes") or [] if isinstance(s, dict)]
+    icone = {"bom": "🟢", "atenção": "🟡", "problema": "🔴"}
+    linhas = [f"📊 <b>Avaliação semanal dos agentes</b> · {esc(res.get('semana'))}", "", esc(res.get("resumo"))]
+    saude = [x for x in res.get("saude") or [] if isinstance(x, dict)]
+    if saude:
+        linhas += ["", "<b>Saúde por área</b>"] + [f"{icone.get(x.get('nota'), '❔')} {esc(x.get('area'))}: "
+                                                   f"{esc(str(x.get('motivo'))[:140])}" for x in saude]
+    if sug:
+        linhas += ["", "<b>Sugestões</b>"] + [f"{i}. [{esc(s.get('prioridade'))}] {esc(s.get('titulo'))} "
+                                             f"<i>({esc(s.get('esforco'))})</i>" for i, s in enumerate(sug[:10], 1)]
+    linhas += ["", "<i>Nada foi alterado. Para aplicar, peça ao Claude Code no Pi citando o id (ex.: M-…-1); "
+                   f"tudo está em {esc(pasta.relative_to(N.BASE))}/.</i>"]
+    N.enviar("\n".join(linhas)[:4000], html=True)
+    cartoes = []
+    for s in sug:
+        cor = CORES_PRIORIDADE.get(s.get("prioridade"), "#5b6862")
+        campos = "".join(f"<dt>{rot}</dt><dd>{esc(s.get(k))}</dd>" for k, rot in (
+            ("problema", "Problema"), ("evidencia", "Evidência"), ("proposta", "Proposta"), ("onde", "Onde mudar"),
+            ("ganho", "Ganho e como medir"), ("risco", "Risco")) if str(s.get(k) or "").strip())
+        cartoes.append(f"<section style='border-left:5px solid {cor}'><h2><span style='background:{cor}'>"
+                       f"{esc(s.get('prioridade'))}</span> {esc(s.get('titulo'))}</h2><p class='meta'>{esc(s.get('id'))} · "
+                       f"{esc(s.get('area'))} · esforço {esc(s.get('esforco'))}</p><dl>{campos}</dl></section>")
+    ant = [a for a in res.get("anteriores") or [] if isinstance(a, dict)]
+    ant_html = ("<section><h2>Sugestões da semana anterior</h2><ul>" + "".join(
+        f"<li><b>{esc(a.get('id'))}</b>: {esc(a.get('situacao'))}. {esc(a.get('evidencia'))}</li>" for a in ant)
+        + "</ul></section>") if ant else ""
+    sem = res.get("sem_evidencia") or []
+    sem_html = ("<section><h2>Sem dados suficientes</h2><ul>" + "".join(f"<li>{esc(x)}</li>" for x in sem)
+                + "</ul></section>") if sem else ""
+    html = f"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>Avaliação dos agentes</title><style>
+@page {{ size: A4; margin: 16mm 14mm; }}
+body {{ font-family: "DejaVu Sans", sans-serif; font-size: 10.5pt; color: #1d2328; line-height: 1.45; }}
+header {{ border-bottom: 2px solid #1d5c4a; margin-bottom: 14px; padding-bottom: 6px; }}
+header h1 {{ font-size: 16pt; margin: 0; color: #1d5c4a; }} header p {{ margin: 4px 0; }}
+section {{ border: 1px solid #cdd6dd; border-radius: 6px; padding: 8px 12px; margin: 0 0 10px; }}
+h2 {{ font-size: 11.5pt; margin: 0 0 4px; }} h2 span {{ color: #fff; border-radius: 4px; padding: 1px 6px; margin-right: 4px; font-size: 9pt; }}
+.meta {{ margin: 0 0 6px; color: #5b6862; font-size: 9pt; }}
+dl {{ margin: 0; display: grid; grid-template-columns: 38mm 1fr; gap: 3px 10px; }} dt {{ font-weight: bold; color: #1d5c4a; }} dd {{ margin: 0; }}
+</style></head><body><header><h1>Avaliação semanal dos agentes</h1><p>{esc(res.get('semana'))}</p><p>{esc(res.get('resumo'))}</p></header>
+{''.join(cartoes)}{ant_html}{sem_html}</body></html>"""
+    arq = pasta / "sugestoes.html"
+    arq.write_text(html, encoding="utf-8")
+    N.enviar_arquivo(RD.html_para_pdf(arq), "📊 Sugestões de melhoria da semana (só leitura: nada foi alterado)")
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.analise as AN  # noqa: E402
+import jasei.comandos as CM  # noqa: E402

@@ -40,10 +40,10 @@ class EscritaAtomicaTests(unittest.TestCase):
     def test_atomico_nao_deixa_arquivo_parcial_nem_sobras(self):
         with tempfile.TemporaryDirectory() as d:
             arq = Path(d) / "a.json"
-            sei_bot._gravar_json_atomico(arq, {"x": 1})
+            sei_bot.N._gravar_json_atomico(arq, {"x": 1})
             with patch.object(sei_bot.os, "replace", side_effect=OSError("disk")):
                 with self.assertRaises(OSError):
-                    sei_bot._gravar_json_atomico(arq, {"x": 2})
+                    sei_bot.N._gravar_json_atomico(arq, {"x": 2})
             self.assertEqual(json.loads(arq.read_text(encoding="utf-8")), {"x": 1})
             self.assertEqual(list(Path(d).glob(".*.tmp")), [])
 
@@ -54,8 +54,8 @@ class EscritaAtomicaTests(unittest.TestCase):
             (pasta / "analise.json").write_text(json.dumps({
                 "documento_gerest": {"documento": "Despacho 1 (123456)", "situacao": "em construção"},
                 "profunda_nova": "gravada pela profunda"}), encoding="utf-8")
-            with patch.object(sei_bot, "pasta_do_processo", return_value=pasta):
-                sei_bot.registrar_assinatura_local("25180000039803", 1, "123456", "Fulano", "01/01/2026 10:00")
+            with patch.object(sei_bot.AN, "pasta_do_processo", return_value=pasta):
+                sei_bot.RD.registrar_assinatura_local("25180000039803", 1, "123456", "Fulano", "01/01/2026 10:00")
             a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
         self.assertEqual(a["documento_gerest"]["situacao"], "pronto e assinado")
         self.assertEqual(a["profunda_nova"], "gravada pela profunda")

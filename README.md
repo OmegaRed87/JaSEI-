@@ -26,7 +26,8 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 
 | Módulo | Função |
 |---|---|
-| `sei_bot.py` | Robô do Telegram: comandos e botões, agenda, rotinas, tarefas, sessão do SEI e cota do Claude. |
+| `sei_bot.py` | Processo do serviço: carrega os módulos de `jasei/` e inicia o robô (`main`). |
+| `jasei/` | O robô por assunto (o `sei_bot.py` ficou só com a partida). `nucleo.py`: configuração e horários, Telegram, `Tarefa`, eventos. `roteador.py`: recebe mensagens e botões e chama o módulo certo. `menu.py`: teclado, menus e perguntas. `comandos.py`: caixa, cartão, varredura, Status, finalizar tudo. `documentos.py`: listar e enviar documentos. `gestao.py`: prazo, etapa interna, responsável, reunião. `usuarios.py`: acesso, níveis e aprovações. `analise.py`: chamadas ao Claude e análises. `cota_claude.py`: limite do plano e troca de conta. `rotinas.py`: rotina da noite, varreduras, retomada, avaliação semanal. `sei_chrome.py`: navegador e login do SEI, busca no SEI. `redacao.py`: minutas, [CONFERIR], assinatura. `processo_novo.py`: abrir processo. `relatorios.py`, `dom.py` (Diário Oficial), `pergunte.py`. `unidades/gercon.py` e `unidades/gerest.py`: o que é próprio de cada unidade. Quem usa algo de outro módulo chama pelo módulo (`N.enviar(...)`); nos testes, a substituição é feita no módulo dono (`patch.object(sei_bot.N, "enviar")`). |
 | `sei_caixa.py` | Coleta somente leitura da caixa: lista, andamentos, documentos (pelo PDF do SEI) e sinais de mudança. |
 | `sei_caixa` (modo `--leve`) | Mesmo script: conferência leve, que só lê a ordem da caixa e coleta o que mudou. |
 | `sei_planilha.py` | Monta a planilha da caixa (Painel, Caixa, Saíram da unidade, Leia-me), sem IA e sem custo. |
@@ -122,7 +123,7 @@ Nada disso vai para o git (ver "Versionamento").
 | `tabelas/` | Biblioteca das tabelas oficiais de preços (`downloads/`, `40_Tabelas Atuais/`, `indice/`). |
 | `dom/` | Diário Oficial: uma pasta por dia, com PDF, texto e leituras do Claude. |
 | `backup/` | Cópias de versões anteriores (ver "Convenção de edição"). |
-| `.claude/` | Prompts e regras do Claude: `commands/` (comandos como `analisar-caixa`), `roteiros/` (roteiro por tipo de processo), `regras/` (casos específicos, lidos quando o caso aparece), `settings.json` (permissões gravadas pela função `_regras_bloqueio` do `sei_bot.py`: nega ler credenciais, logs e backup, e nega gravar em código, `VERSAO.txt`, `CLAUDE.md` e `.claude/`). |
+| `.claude/` | Prompts e regras do Claude: `commands/` (comandos como `analisar-caixa`), `roteiros/` (roteiro por tipo de processo), `regras/` (casos específicos, lidos quando o caso aparece), `settings.json` (permissões gravadas pela função `_regras_bloqueio` de `jasei/analise.py`: nega ler credenciais, logs e backup, e nega gravar em código, `VERSAO.txt`, `CLAUDE.md` e `.claude/`). |
 | `~/.config/sei_coleta/` | Fora do repositório: credencial do SEI, token do Telegram e pasta privada (`atividade.jsonl`). Permissão só do usuário. |
 
 `CLAUDE.md` e `siglas.md` são as instruções e a tabela de siglas que o Claude lê em cada análise;
@@ -141,7 +142,7 @@ aparece.
 
 ## Rotina diária
 
-Os horários estão em `sei_bot.py` (constantes no começo do arquivo; horário de Brasília). Os de cada tarefa:
+Os horários estão em `jasei/nucleo.py` (constantes no começo do arquivo; horário de Brasília). Os de cada tarefa:
 
 | Quando | O que roda | Constante |
 |---|---|---|
@@ -202,7 +203,7 @@ Com `unittest` em `sys.modules`, `evento()` grava o log em uma pasta temporária
 `unidade` do próprio evento quando ele já traz uma) e os campos do evento. Quando passa de 8 MB, fica só com as
 últimas 30 mil linhas. Nunca grava senha nem texto digitado pelos usuários.
 
-Os tipos, da chamada `evento("…")` em `sei_bot.py`:
+Os tipos, da chamada `evento("…")` nos módulos de `jasei/`:
 
 | Tipo | Significado |
 |---|---|
@@ -255,5 +256,5 @@ Outros arquivos de log:
 - Um processo só é analisado de novo quando entra na caixa ou ganha andamento novo (`_novidades.txt`).
 - A análise de um processo fica em `caixa/<data>/<processo>/analise.json`, com a sugestão de resposta, a
   competência, a prioridade e as pendências. O servidor sempre revisa antes de qualquer ato.
-- Para mudar o comportamento do robô, prefira mexer nas constantes do topo de `sei_bot.py` e nos prompts em
+- Para mudar o comportamento do robô, prefira mexer nas constantes do topo de `jasei/nucleo.py` e nos prompts em
   `.claude/` em vez de espalhar números pelo código.

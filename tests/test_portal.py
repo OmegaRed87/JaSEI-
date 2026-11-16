@@ -225,12 +225,12 @@ class DaFilaAoProcessoTests(unittest.TestCase):
                 novo["anexados"] = [c["arquivo"] for c in novo["classificacao"]]
                 arq.write_text(json.dumps(novo, ensure_ascii=False), encoding="utf-8")
             return r
-        with patch.object(sei_bot, "verificar_sessao", return_value=0), patch.object(sei_bot, "rodar_preparar", preparar), \
-                patch.object(sei_bot, "Painel") as painel, patch.object(sei_bot, "registrar"), patch.object(sei_bot, "enviar"), \
-                patch.object(sei_bot, "avisar_erro_admin"), patch.object(sei_bot, "evento"), \
+        with patch.object(sei_bot.N, "verificar_sessao", return_value=0), patch.object(sei_bot.PN, "rodar_preparar", preparar), \
+                patch.object(sei_bot.N, "Painel") as painel, patch.object(sei_bot.N, "registrar"), patch.object(sei_bot.N, "enviar"), \
+                patch.object(sei_bot.SC, "avisar_erro_admin"), patch.object(sei_bot.N, "evento"), \
                 patch("sei_correio.enviar") as correio:
-            sei_bot.abrir_pedido_do_portal(d)
-        self.assertFalse(sei_bot.tarefa.ocupada())
+            sei_bot.E.abrir_pedido_do_portal(d)
+        self.assertFalse(sei_bot.N.tarefa.ocupada())
         return chamadas, correio, painel.return_value.concluir.call_args.args
 
     def test_abre_inclui_manda_email_e_tira_da_fila(self):
@@ -276,10 +276,10 @@ class RelerAntesDeAnalisarTests(unittest.TestCase):
             dados.write_text("{}")
             quando = time.time() - idade_min * 60
             os.utime(dados, (quando, quando))
-            with patch.object(sei_bot, "pasta_do_processo", return_value=Path(d)), patch.object(sei_bot, "verificar_sessao", return_value=sessao), \
+            with patch.object(sei_bot.AN, "pasta_do_processo", return_value=Path(d)), patch.object(sei_bot.N, "verificar_sessao", return_value=sessao), \
                     patch.object(sei_bot.subprocess, "run", return_value=mock.Mock(returncode=codigo)) as rodou, \
-                    patch.object(sei_bot, "enviar") as enviar, patch.object(sei_bot, "evento"):
-                sei_bot.reler_antes_de_analisar("26.18.000003628-1", None)
+                    patch.object(sei_bot.N, "enviar") as enviar, patch.object(sei_bot.N, "evento"):
+                sei_bot.AN.reler_antes_de_analisar("26.18.000003628-1", None)
         return rodou, enviar
 
     def test_coleta_antiga_e_relida_no_sei(self):

@@ -22,10 +22,10 @@ class ModeloTests(unittest.TestCase):
             d.mkdir()
             (d / "analise.json").write_text(json.dumps({"classificacao": cls}), encoding="utf-8")
         self.pastas = {"26.18.000000001-1": self.emp, "26.18.000000002-2": self.outro}
-        self.ps = [patch.object(sei_bot, "BASE", self.p),
-                   patch.object(sei_bot, "pasta_do_processo", side_effect=lambda n: self.pastas.get(n)),
-                   patch.object(sei_bot, "cwd_claude", return_value=self.p),
-                   patch.object(sei_bot, "aviso_injecao", return_value="")]
+        self.ps = [patch.object(sei_bot.N, "BASE", self.p),
+                   patch.object(sei_bot.AN, "pasta_do_processo", side_effect=lambda n: self.pastas.get(n)),
+                   patch.object(sei_bot.N, "cwd_claude", return_value=self.p),
+                   patch.object(sei_bot.AN, "aviso_injecao", return_value="")]
         for x in self.ps:
             x.start()
 
@@ -35,7 +35,7 @@ class ModeloTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def modelo(self, cmd, arg):
-        return sei_bot.modelo_para(sei_bot.instrucao_de(cmd, arg))
+        return sei_bot.AN.modelo_para(sei_bot.AN.instrucao_de(cmd, arg))
 
     def test_conferir_calculos(self):
         self.assertEqual(self.modelo("conferir-calculos.md", "26.18.000000001-1"), "opus")
@@ -56,14 +56,14 @@ class ModeloTests(unittest.TestCase):
         def claude(instr, painel):
             m["texto"] = "novo"
             return 0, ""
-        with patch.object(sei_bot, "achar_claude", return_value=True), \
-                patch.object(sei_bot, "Painel", MagicMock()), \
-                patch.object(sei_bot, "em_thread", side_effect=lambda f: f()), \
-                patch.object(sei_bot, "caminho_minuta", return_value=arq), \
-                patch.object(sei_bot, "ler_minuta", side_effect=lambda mid: m), \
-                patch.object(sei_bot, "gravar_minuta", side_effect=lambda x: guardada.update(m=x)), \
-                patch.object(sei_bot, "rodar_claude", side_effect=claude):
-            sei_bot.processar_minuta("1", "t", depois=lambda mid: None)
+        with patch.object(sei_bot.AN, "achar_claude", return_value=True), \
+                patch.object(sei_bot.N, "Painel", MagicMock()), \
+                patch.object(sei_bot.N, "em_thread", side_effect=lambda f: f()), \
+                patch.object(sei_bot.RD, "caminho_minuta", return_value=arq), \
+                patch.object(sei_bot.RD, "ler_minuta", side_effect=lambda mid: m), \
+                patch.object(sei_bot.RD, "gravar_minuta", side_effect=lambda x: guardada.update(m=x)), \
+                patch.object(sei_bot.AN, "rodar_claude", side_effect=claude):
+            sei_bot.RD.processar_minuta("1", "t", depois=lambda mid: None)
         self.assertEqual(guardada["m"]["modelo"], "opus")
 
     def test_fila_automatica_por_classe(self):
@@ -79,17 +79,17 @@ class ModeloTests(unittest.TestCase):
         r = MagicMock()
         r.pastas_da_caixa.return_value = pastas
         r.profundidade_de.side_effect = lambda a: a.get("profundidade")
-        with patch.object(sei_bot, "modulo_resumo", return_value=r), \
-                patch.object(sei_bot, "correcoes_pendentes", return_value=set()), \
-                patch.object(sei_bot, "ler_profundas", return_value={}), \
-                patch.object(sei_bot, "ler_interrompidas", return_value=set()), \
-                patch.object(sei_bot, "pastas_recentes", return_value={}), \
-                patch.object(sei_bot, "projeto_novo", return_value=[]), \
-                patch.object(sei_bot, "dias_sem_andamento", return_value=1):
-            self.assertEqual(sorted(sei_bot.candidatos_minuciosa()), ["2", "3", "4"])
+        with patch.object(sei_bot.N, "modulo_resumo", return_value=r), \
+                patch.object(sei_bot.RT, "correcoes_pendentes", return_value=set()), \
+                patch.object(sei_bot.RT, "ler_profundas", return_value={}), \
+                patch.object(sei_bot.AN, "ler_interrompidas", return_value=set()), \
+                patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
+                patch.object(sei_bot.RT, "projeto_novo", return_value=[]), \
+                patch.object(sei_bot.RT, "dias_sem_andamento", return_value=1):
+            self.assertEqual(sorted(sei_bot.RT.candidatos_minuciosa()), ["2", "3", "4"])
             # correção do servidor volta mesmo fora das classes
-            with patch.object(sei_bot, "correcoes_pendentes", return_value={"1"}):
-                self.assertIn("1", sei_bot.candidatos_minuciosa())
+            with patch.object(sei_bot.RT, "correcoes_pendentes", return_value={"1"}):
+                self.assertIn("1", sei_bot.RT.candidatos_minuciosa())
 
     def test_fila_automatica_classes_da_gercon(self):
         casos = {"a": "Orçamento: elaboração a partir de projeto", "b": "Orçamento: análise/aprovação",
@@ -106,16 +106,16 @@ class ModeloTests(unittest.TestCase):
         r = MagicMock()
         r.pastas_da_caixa.return_value = pastas
         r.profundidade_de.side_effect = lambda a: a.get("profundidade")
-        with patch.object(sei_bot, "modulo_resumo", return_value=r), \
-                patch.object(sei_bot, "correcoes_pendentes", return_value=set()), \
-                patch.object(sei_bot, "ler_profundas", return_value={}), \
-                patch.object(sei_bot, "ler_interrompidas", return_value=set()), \
-                patch.object(sei_bot, "pastas_recentes", return_value={}), \
-                patch.object(sei_bot, "projeto_novo", return_value=[]), \
-                patch.object(sei_bot, "dias_sem_andamento", return_value=1):
-            self.assertEqual(sorted(sei_bot.candidatos_minuciosa()), ["1", "2", "3", "4", "6"])
+        with patch.object(sei_bot.N, "modulo_resumo", return_value=r), \
+                patch.object(sei_bot.RT, "correcoes_pendentes", return_value=set()), \
+                patch.object(sei_bot.RT, "ler_profundas", return_value={}), \
+                patch.object(sei_bot.AN, "ler_interrompidas", return_value=set()), \
+                patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
+                patch.object(sei_bot.RT, "projeto_novo", return_value=[]), \
+                patch.object(sei_bot.RT, "dias_sem_andamento", return_value=1):
+            self.assertEqual(sorted(sei_bot.RT.candidatos_minuciosa()), ["1", "2", "3", "4", "6"])
         for cls in list(casos.values())[:4]:
-            self.assertIn(cls, sei_bot.CLASSES_OPUS)
+            self.assertIn(cls, sei_bot.N.CLASSES_OPUS)
 
     def test_roteiro_da_gercon_pela_classificacao(self):
         rot = self.p / ".claude" / "roteiros"
@@ -124,7 +124,7 @@ class ModeloTests(unittest.TestCase):
         d = self.p / "orc"
         d.mkdir()
         (d / "analise.json").write_text(json.dumps({"classificacao": "Orçamento: análise/aprovação"}), encoding="utf-8")
-        txt = sei_bot.aviso_roteiro(d, "analisar-minucioso.md")
+        txt = sei_bot.AN.aviso_roteiro(d, "analisar-minucioso.md")
         self.assertIn(".claude/roteiros/orcamento_gercon.md", txt)
         self.assertNotIn("orcamento_gercon_profunda", txt)          # não existe: não manda ler
         self.assertIn("(primeiro passo: o que está sendo pedido)", txt)

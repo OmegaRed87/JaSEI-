@@ -1,0 +1,628 @@
+"""jasei/roteador.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+import jasei.relatorios as R  # noqa: E402,F401
+import jasei.pergunte as PG  # noqa: E402,F401
+import jasei.unidades.gerest as E  # noqa: E402,F401
+import jasei.processo_novo as PN  # noqa: E402,F401
+import jasei.redacao as RD  # noqa: E402,F401
+import jasei.sei_chrome as SC  # noqa: E402,F401
+import jasei.cota_claude as Q  # noqa: E402,F401
+import jasei.rotinas as RT  # noqa: E402,F401
+import jasei.usuarios as US  # noqa: E402,F401
+import jasei.analise as AN  # noqa: E402,F401
+import jasei.gestao as GS  # noqa: E402,F401
+import jasei.documentos as DC  # noqa: E402,F401
+import jasei.menu as MN  # noqa: E402,F401
+
+
+def tratar(msg):
+    chat = msg.get("chat", {}).get("id")
+    texto = (msg.get("text") or "").strip()
+    comando = texto.split()[0].split("@")[0].lower() if texto else ""
+    if comando == "/id":
+        N.enviar(f"Seu chat_id é {chat}", chat=chat)
+        return
+    if msg.get("chat", {}).get("type", "private") != "private":
+        return                                   # só conversas individuais (nada de grupos)
+    nivel = US.nivel_de(chat)
+    if not nivel:
+        US.tratar_desconhecido(msg, texto)          # pede acesso ao administrador ou usa um convite
+        return
+    if nivel == "suspenso":
+        N.enviar("🔒 O seu acesso ao Já SEI! está <b>suspenso</b>. Fale com o administrador.\n\n" + US.contato_admin(), html=True, chat=chat)
+        return
+    N.ATUAL.chat = chat
+    if (msg.get("from") or {}).get("first_name"):
+        N.NOMES[chat] = msg["from"]["first_name"]
+    if chat == N.CHAT_ID and (msg.get("from") or {}).get("username") and not US.ADMIN_CONTATO["telegram"]:
+        US.ADMIN_CONTATO["telegram"] = "@" + msg["from"]["username"]
+        try:
+            cfg = json.loads(N.CONFIG.read_text(encoding="utf-8"))
+            if not cfg.get("admin_telegram"):
+                cfg["admin_telegram"] = US.ADMIN_CONTATO["telegram"]
+                N._gravar_json_atomico(N.CONFIG, cfg)
+        except Exception:
+            pass
+    N.ATUAL.msg_id = msg.get("message_id")
+    RT.avisar_rotina_em_curso(chat)
+    if not comando.startswith("/start"):
+        MN.garantir_teclado(chat)
+    if (N.ESPERAS.get(chat) or {}).get("acao") == "senha_assinatura" and not texto.startswith("/"):
+        N.registrar("assinatura", "senha informada (não registrada)")
+    else:
+        N.registrar(comando if comando.startswith("/") else "texto", texto[:150])
+    if not US.permitido(nivel, comando, texto):
+        US.avisar_bloqueio()
+        return
+    if US.precisa_aprovacao(nivel, comando=comando):
+        US.pedir_aprovacao(chat, texto=texto)
+        return
+    dig_projeto = G.projeto_para_orcar(msg) if sei_unidades.ativa() == "GERCON" and nivel != "observador" else None
+    if dig_projeto and not G._montagem().papel_do_nome((msg.get("document") or {}).get("file_name", "")):
+        N.em_thread(G.receber_projeto, msg, dig_projeto)  # 📐 arquivo de projeto para orçar (orçamento pronto: conferência)
+        return
+    if G.planilha_para_conferir(msg, nivel):        # 💰 planilha orçamentária → conferência (GERCON ou legenda "conferir")
+        N.em_thread(G.conferir_planilha, msg)
+        return
+    if msg.get("document") or msg.get("photo"):  # arquivos: só para o processo novo (administrador)
+        if nivel == "admin":
+            PN.receber_arquivo(msg)
+        else:
+            N.enviar("📎 Recebi o arquivo, mas não guardo arquivos enviados por aqui. Para juntar ao processo, inclua no SEI.")
+        return
+    if comando == "/novo":
+        PN.novo_menu()
+        return
+    if comando == "/domteste":                   # 🧪 Diário Oficial com outros modelos (administrador)
+        modelos = tuple(m for m in texto.lower().split()[1:] if m in ("haiku", "sonnet", "opus")) or ("haiku",)
+        N.em_thread(D.dom_teste_modelos, modelos)
+        return
+    if comando == "/tokens":                     # 🧮 gestão dos tokens da conta (administrador)
+        m = re.search(r"\d+", texto[7:])
+        N.em_thread(R.enviar_gestao_tokens, int(m.group()) if m else 24)
+        return
+    if comando in ("/dom", "/diario"):
+        D.cmd_dom(texto)
+        return
+    if comando == "/atividade":
+        US.cmd_atividade()
+        return
+    if comando == "/chrome":
+        SC.abrir_chrome()
+        return
+    if comando in ("/conferencia", "/conferência"):
+        nums = N.numeros_do_texto(texto)
+        if not nums:
+            N.enviar("📐 Mande o número do processo junto: /conferencia 26.18.000002758-4. Mando o relatório técnico (PDF) da análise aprofundada do projeto.")
+        else:
+            N.enviar("📐 Gerando o relatório técnico em PDF…")
+            N.em_thread(CM.enviar_relatorio_conferencia, nums[0])
+        return
+    if comando in ("/minuciosa", "/profunda"):
+        if "parar" in texto.lower():
+            RT.parar_minuciosa()
+        else:
+            N.em_thread(RT.minuciosa_continua)
+        return
+    if comando == "/pergunta":
+        resto_p = texto.split(maxsplit=1)[1].strip() if len(texto.split()) > 1 else ""
+        if resto_p:
+            N.em_thread(PG.responder_ja_sei, resto_p)
+        else:
+            MN.perguntar("pergunta")
+        return
+    if comando == "/revisoes":
+        AN.cmd_revisoes()
+        return
+    if comando == "/log":
+        N.em_thread(RT.cmd_log_estudo)
+        return
+    if comando == "/melhorias":
+        if N.tarefa.ocupada():
+            N.enviar(N.msg_ocupado())
+        else:
+            N.em_thread(RT.avaliar_agentes, True)
+        return
+    if comando == "/rotina":
+        if "agora" in texto.lower():
+            if N.tarefa.ocupada():
+                N.enviar(N.msg_ocupado())
+            else:
+                N.em_thread(RT.rotina_noturna)
+        else:
+            N.enviar(f"🌙 <b>Rotina da noite</b>: {'ligada' if N.ROTINA_ATIVA else 'desligada'}, de {N.ROTINA_HORA} às {N.ROTINA_FIM} "
+                   f"({Q.dias_da_rotina()}). Última: {RT.ROTINA['ultima'] or 'nunca'}.\n"
+                   f"Faz, nesta ordem: varredura completa à meia-noite (antes dela, a análise do que a verificação de "
+                   f"movimentações guardou) → análise das novidades e dos pendentes → "
+                   f"conferência de {AN.qtd_saidas_noite()} → análises aprofundadas "
+                   f"(as mais urgentes primeiro).\n"
+                   f"🧠 Limite de uso do Claude: às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite "
+                   f"de 5 h livre; as análises aprofundadas seguem o ritmo do limite semanal. Detalhes: /cota\n"
+                   f"Para rodar agora: /rotina agora"
+                   + (f"\n🔄 Verificação de movimentações nos dias úteis, às {', '.join(N.CONFERENCIA_LEVE_HORARIOS)}: "
+                      "confere a lista de cada caixa no SEI e coleta os processos que chegaram, subiram na lista "
+                      "(andamento na unidade) ou saíram. A análise fica para a rotina da noite." if N.CONFERENCIA_LEVE_HORARIOS else ""),
+                   html=True)
+        return
+    if comando == "/minutas":
+        RD.cmd_minutas()
+        return
+    if comando == "/cota":
+        Q.cmd_cota(texto)
+        return
+    if comando == "/plano":
+        N.em_thread(Q.cmd_plano_agora)
+        return
+    if comando == "/arvore":
+        CM.cmd_arvore(texto)
+        return
+    if comando in ("/acompanhar", "/acompanhamento"):
+        if N.numeros_do_texto(texto):
+            R.acomp_adicionar(texto)
+        else:
+            R.acomp_painel()
+        return
+    if comando == "/desacompanhar":
+        R.acomp_remover(texto)
+        return
+    if comando in ("/varrer", "/analisar") and nivel != "admin" and not N.tarefa.ocupada():
+        US.avisar_admin(f"ℹ️ <b>{N.sem_tags(US.nome_de(chat))}</b> pediu: <code>{N.sem_tags(texto[:80])}</code>")
+    if comando == "/usuarios":
+        US.cmd_usuarios()
+        return
+    if comando == "/convidar":
+        US.cmd_convidar(texto.split()[1] if len(texto.split()) > 1 else "observador")
+        return
+    if texto and not texto.startswith("/"):
+        MN.texto_livre(texto, (msg.get("from") or {}).get("first_name", ""))
+        return
+    # Atalhos clicáveis: /caixa_tudo_alta = "/caixa tudo alta"; /analisar_pendentes_20 = "/analisar pendentes 20"
+    m = re.fullmatch(r"/(caixa|analisar|buscar|novidades)_([a-z0-9_]+)", comando)
+    if m:
+        texto = f"/{m.group(1)} " + m.group(2).replace("_", " ")
+        comando = f"/{m.group(1)}"
+    m = re.fullmatch(r"/p_(\d{13,14})", comando)
+    if m:
+        CM.enviar_cartao(m.group(1))
+        return
+    m = re.fullmatch(r"/d_(\d{13,14})_(\d{1,3})", comando)
+    if m:
+        DC.cmd_doc(f"/doc {m.group(1)} {m.group(2)}")
+        return
+    if comando in ("/varrer", "/analisar") and N.tarefa.ocupada():
+        N.enviar(N.msg_ocupado())
+    elif comando == "/varrer":
+        CM.cmd_varrer(texto)
+    elif comando == "/analisar":
+        AN.cmd_analisar(texto)
+    elif comando == "/planilha":
+        if N.tarefa.ocupada():
+            N.enviar(f"⚠️ Estou fazendo outra tarefa: {N.tarefa.nome}. A planilha pode sair incompleta; se faltar algo, peça de "
+                   "novo quando ela terminar.")
+        CM.gerar_e_enviar_planilha()
+    elif comando == "/processo":
+        CM.cmd_processo(texto)
+    elif comando == "/caixa":
+        CM.cmd_caixa(texto)
+    elif comando == "/painel":
+        CM.cmd_painel()
+    elif comando == "/gargalos":
+        GS.cmd_gargalos()
+    elif comando == "/reuniao":
+        GS.cmd_reuniao()
+    elif comando == "/auditoria":
+        CM.cmd_auditoria(texto)
+    elif comando == "/buscar":
+        CM.cmd_buscar(texto)
+    elif comando == "/palavras":
+        CM.cmd_palavras(texto)
+    elif comando == "/docs":
+        DC.cmd_docs(texto)
+    elif comando == "/doc":
+        DC.cmd_doc(texto)
+    elif comando == "/novidades":
+        CM.enviar_novidades()
+    elif comando == "/status":
+        CM.cmd_status(texto)
+    elif comando == "/desempenho":
+        CM.cmd_desempenho(texto)
+    elif comando == "/relatorio":
+        R.cmd_relatorio(texto)
+    elif comando == "/afastamento":
+        R.cmd_afastamento(texto)
+    elif comando == "/parar":
+        CM.cmd_parar(texto)
+    elif comando == "/finalizar":
+        N.enviar("🛑 Interromper tudo? Paro todas as tarefas e travo o Já SEI! até você liberar.", botoes={"inline_keyboard": [[N.b("🛑 Sim, finalizar tudo", "ks:sim")],
+                                                                  [N.b("✖️ Cancelar", "aj:admin")]]})
+    elif comando == "/liberar":
+        CM.liberar_kill()
+    else:                                        # /ajuda, /start, /menu ou comando desconhecido
+        if comando == "/start":                  # 🏠 Início do teclado chega como /ajuda: só o menu
+            N.enviar(MN.MSG_TECLADO, botoes=MN.teclado_fixo())
+            MN.garantir_teclado(N.chat_atual(), so_marcar=True)
+        MN.mostrar_menu("inicio")
+
+
+def tratar_botao(cq):
+    """Toque num botão (menus, páginas, cartão do processo, confirmações)."""
+    chat = cq.get("message", {}).get("chat", {}).get("id")
+    msg_id = cq.get("message", {}).get("message_id")
+    dado = cq.get("data") or ""
+    acao, _, resto = dado.partition(":")
+    avisos = {"docs": "Listando os documentos…", "full": "Montando todas as colunas…", "anl": "Pedindo a análise…",
+              "var": "Pedindo a atualização…", "ok": "Começando…", "go": "", "cx": "", "dc": "", "aj": ""}
+    try:
+        N.api("answerCallbackQuery", {"callback_query_id": cq["id"], "text": avisos.get(acao, "")}, timeout=15)
+    except Exception:
+        pass
+    nivel = US.nivel_de(chat)
+    if not nivel or nivel == "suspenso" or dado == "noop":
+        return
+    N.ATUAL.chat = chat
+    RT.avisar_rotina_em_curso(chat)
+    if (cq.get("from") or {}).get("first_name"):
+        N.NOMES[chat] = cq["from"]["first_name"]
+    if not US.permitido(nivel, botao=dado):
+        US.avisar_bloqueio()
+        return
+    if dado != "noop":
+        N.registrar("botão", dado)
+    if US.precisa_aprovacao(nivel, acao=acao):
+        US.pedir_aprovacao(chat, botao=dado)
+        return
+    if acao == "apv":                            # ✅/❌ pedido de análise de um usuário (administrador)
+        US.decidir_aprovacao(resto, msg_id)
+        return
+    if acao == "pz" and resto.isdigit():         # 📅 prazo do processo
+        GS.pedir_prazo(resto)
+        return
+    if acao in ("gs", "ge", "gr", "gu", "gh", "gob"):   # 🗂️ etapa interna e responsável
+        GS.tratar_botao_gestao(acao, resto, msg_id)
+        return
+    if acao == "rn" and resto == "fim":          # 🗓️ encerrar a reunião: as mudanças passam a contar daqui
+        GS.gravar_reuniao(datetime.now())
+        N.editar(msg_id, "✅ Reunião encerrada. A próxima pauta mostra as mudanças a partir de agora.")
+        return
+    if acao in ("ua", "ur", "um", "uy", "un", "ux", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
+        US.tratar_botao_admin(acao, resto, msg_id)
+        return
+    if acao in ("dm", "dmr", "dmp", "dml"):      # Diário Oficial do Município
+        D.tratar_botao_dom(acao, resto, msg_id)
+        return
+    if acao == "ac":                             # acompanhamento processual (administrador)
+        R.tratar_acomp(resto, msg_id)
+        return
+    if acao == "pa":                             # 📝 produzir análise técnica (revisão das pendências)
+        RD.tratar_botao_pend(resto, msg_id)
+        return
+    if acao == "px":                             # 📝 produzir documento: escolher qual
+        RD.menu_produzir(resto, msg_id)
+        return
+    if acao in ("np", "pt", "pp", "pn", "pnx", "pnm"):               # processo novo e peça técnica pelos modelos
+        PN.tratar_botao_novo(acao, resto, msg_id)
+        return
+    if dado == "go:usuarios":
+        US.cmd_usuarios(msg_id)
+        return
+    if acao == "aj":                             # menus da ajuda: edita a mesma mensagem
+        MN.mostrar_menu(resto, msg_id)
+    elif acao == "cx" and resto in ("continuar", "encerrar"):   # 📡 queda de conexão: continuar ou encerrar
+        if not RT.resolver_queda(resto):                           # (antes deste ramo, o da caixa engolia o botão)
+            CM.trocar_botoes(msg_id, {"inline_keyboard": []})
+    elif acao == "cx":                           # caixa: página e filtro
+        pag, _, filtro = resto.partition(":")
+        filtro = CM.FILTROS_LONGOS.get(filtro, filtro)
+        CM.cmd_caixa(f"/caixa {filtro}", msg_id=msg_id, pagina=int(pag or 1))
+    elif acao == "rl":                           # 📑 relatórios semanal e diário (administração)
+        if resto == "tela":
+            R.tela_relatorio(msg_id)
+        elif resto in ("dia", "dia_todos"):
+            R.cmd_relatorio("/relatorio dia enviar" if resto == "dia_todos" else "/relatorio dia")
+        elif resto in ("mes", "ano"):
+            R.cmd_relatorio(f"/relatorio {resto}")
+        else:
+            R.cmd_relatorio("/relatorio enviar" if resto == "todos" else "/relatorio")
+    elif acao == "ds":
+        CM.cmd_desempenho(f"/desempenho {resto}", msg_id=msg_id)
+    elif acao == "dp":
+        dias, _, usuario = resto.partition(":")
+        CM.cmd_desempenho(f"/desempenho {dias}", msg_id=msg_id, usuario=usuario)
+    elif acao == "dr":                          # 📅 relatório do mês de um servidor
+        mes, _, usuario = resto.partition(":")
+        N.em_thread(CM.cmd_desempenho_mes, usuario, mes)
+    elif acao == "dq":                          # 📄 PDF do mês de um servidor (gráficos e comparação com a unidade)
+        mes, _, usuario = resto.partition(":")
+        N.em_thread(CM.cmd_desempenho_pdf, usuario, mes)
+    elif acao == "dc":
+        partes = resto.split(":")
+        DC.cmd_docs(f"/docs {partes[0]}", msg_id=msg_id, pagina=int(partes[1] if len(partes) > 1 and partes[1] else 1),
+                 filtro=partes[2] if len(partes) > 2 else "")
+    elif acao in ("rd", "rt", "ro", "mg", "mj", "ma", "mu", "mx", "mt", "mf", "ms", "mm", "mk", "pe", "pd", "pk", "rs"):
+        RD.tratar_botao_minuta(acao, resto, msg_id)
+    elif acao in ("mc", "mcx", "mcf", "mv"):
+        RD.tratar_botao_conferir(acao, resto, msg_id)
+    elif acao in ("lp", "lm", "lq", "lx"):
+        G.tratar_botao_licitacao(acao, resto, msg_id)
+    elif acao in ("op", "oj", "od"):
+        G.tratar_botao_orcar(acao, resto, msg_id)
+    elif acao in ("sg", "sk"):
+        digitos, _, ordem = resto.partition(":")
+        if acao == "sg":
+            RD.confirmar_assinatura(digitos, ordem, msg_id)
+        else:
+            N.editar(msg_id, "✍️ Assinatura pedida. Acompanhe na mensagem a seguir.")
+            RD.assinar(digitos, ordem)
+    elif acao == "md":
+        CM.cmd_meu_desempenho(int(resto or 30), msg_id)
+    elif acao == "ca":
+        MN.perguntar("correcao", resto)
+    elif acao == "am":
+        AN.analise_minuciosa(resto)
+    elif acao == "ao":                          # ✨ profunda com Opus, mesmo fora das CLASSES_OPUS
+        AN.OPUS_PEDIDO.add(N.modulo_resumo().formatar_numero(resto))
+        AN.analise_minuciosa(resto, opus=True)
+    elif acao == "ps":                          # procurar no SEI (processo de 13/14 dígitos ou documento)
+        if len(resto) in (13, 14):
+            SC.procurar_no_sei(N.modulo_resumo().formatar_numero(resto))
+        else:
+            SC.procurar_no_sei(resto, documento=True)
+    elif acao == "ar":                          # ⚡ análise rápida depois de produzir um documento
+        SC.analise_rapida(resto)
+    elif acao == "sa":
+        N.editar(msg_id, "✅ Sem análise por enquanto. O cartão do processo continua com os botões de análise.",
+               botoes={"inline_keyboard": [[N.b("📄 Cartão do processo", f"pc:{resto}")]]})
+    elif acao == "nc":                          # 📚 normas citadas (depois do Completo)
+        CM.enviar_normas(resto)
+    elif acao == "pq":                          # texto solto enviado como pergunta
+        pergunta = MN.SUGESTOES.get(resto, "")
+        if pergunta:
+            N.em_thread(PG.responder_ja_sei, pergunta)
+    elif acao in ("pm", "pv"):                  # 🛠️ Mais ações / ⬅️ Voltar no próprio cartão
+        CM.menu_do_cartao(resto, msg_id, acao == "pm")
+    elif acao == "rz":                          # 🔄 menu de retomada depois de reiniciar
+        RT.escolher_retomada(resto)
+    elif acao == "ks":                          # 🛑 finalizar tudo (kill switch) e 🔓 liberar
+        CM.botao_kill(resto, msg_id)
+    elif acao == "rq":                          # 🌙 noite perdida: rodar agora ou deixar para a noite
+        N.em_thread(RT.escolher_recuperacao, resto)
+    elif acao == "ctr":                         # 📐 relatório da conferência técnica (PDF)
+        N.enviar("📐 Gerando o relatório técnico em PDF…")
+        N.em_thread(CM.enviar_relatorio_conferencia, resto)
+    elif acao == "cc":                          # 🧮 conferência dos cálculos (drenagem, pavimentação, terraplenagem)
+        digitos, _, modo = resto.partition(":")
+        AN.conferir_calculos(digitos, refazer=modo == "novo")
+    elif acao == "rv":
+        AN.revisao_processual(resto)
+    elif acao == "rr":
+        AN.mostrar_revisao(resto)
+    elif acao in ("dk", "dl", "da"):
+        digitos, _, ordem = resto.partition(":")
+        if acao == "dk":
+            DC.cmd_documento(digitos, ordem, msg_id)
+        elif acao == "dl":
+            DC.baixar_documento(digitos, ordem)
+        else:
+            DC.analisar_documento(digitos, ordem)
+    elif acao == "pc":
+        CM.enviar_cartao(resto)
+    elif acao == "sx":                           # 🔁 seletor de caixa (quem tem mais de uma lotação)
+        MN.mostrar_seletor(msg_id) if resto == "?" else MN.escolher_caixa(resto, msg_id)
+    elif acao == "tc":                           # Trabalhar como <unidade>: cartão de outra caixa da pessoa
+        sigla, _, digitos = resto.partition(":")
+        MN.trabalhar_como(sigla, digitos)
+    elif acao == "ask":
+        tipo, _, extra = resto.partition(":")
+        if tipo not in US.ASK_POR_BOTAO:            # botão forjado (ex.: ask:edit_usuario): as demais perguntas só o
+            US.avisar_bloqueio()                    # próprio robô abre, depois de conferir a permissão
+            return
+        MN.perguntar(tipo, extra)
+    elif acao == "bs":
+        CM.cmd_buscar(f"/buscar {MN.SUGESTOES.get(resto, '')}")
+    elif acao == "cf":                           # confirmação antes das tarefas longas
+        texto, _ = MN.CONFIRMAR.get(resto, ("", ""))
+        if N.tarefa.ocupada():
+            N.editar(msg_id, N.msg_ocupado(),
+                   botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
+        elif texto:
+            N.editar(msg_id, texto, botoes={"inline_keyboard": [[N.b("✅ Sim, começar", f"ok:{resto}"),
+                                                                N.b("✖️ Cancelar", "aj:acoes")]]})
+    elif acao == "ok":
+        _, comando = MN.CONFIRMAR.get(resto, ("", ""))
+        if comando:
+            N.editar(msg_id, "✅ Pedido recebido. Acompanhe o andamento na mensagem a seguir.", botoes=None)
+            tratar({"chat": {"id": chat}, "text": comando})
+    elif acao == "go":
+        if resto == "status_editar":
+            CM.cmd_status(msg_id=msg_id)
+        else:
+            if resto == "chrome":
+                SC.abrir_chrome()
+                return
+            if resto == "parar_minuc":
+                RT.parar_minuciosa()
+                return
+            if resto == "fundo_retomar":
+                CM.pausar_fundo(0)
+                N.registrar("/parar", "profundas de fundo retomadas")
+                N.enviar("🔬 As análises aprofundadas automáticas voltam a rodar quando o limite de uso do Claude permitir.")
+                return
+            if resto in ("chrome_oculto", "chrome_visivel"):
+                N.em_thread(SC.trocar_modo_chrome, resto.split("_")[1])
+                return
+            if resto == "meus":
+                CM.cmd_meus_processos(msg_id)
+                return
+            if resto == "revisoes":
+                AN.cmd_revisoes()
+                return
+            if resto == "log":
+                N.em_thread(RT.cmd_log_estudo)
+                return
+            if resto == "rotina":
+                tratar({"chat": {"id": N.chat_atual()}, "text": "/rotina"})
+                return
+            if resto == "revsaidas":
+                if not N.tarefa.ocupar("verificação das saídas"):
+                    N.enviar(N.msg_ocupado())
+                    return
+
+                def alvo_saidas():
+                    try:
+                        AN.revisar_saidas()
+                    finally:
+                        N.tarefa.liberar()
+                N.em_thread(alvo_saidas)
+                return
+            if resto == "meudes":
+                CM.cmd_meu_desempenho(30)
+                return
+            if resto == "plano":
+                N.em_thread(Q.cmd_plano_agora)
+                return
+            if resto.startswith("fundo_dia"):      # 2026-10-30.1: o botão 🔬 saiu (de dia, nada automático)
+                N.enviar("ℹ️ Este botão saiu: de dia não faço análise automática. As análises aprofundadas rodam só na "
+                       "rotina da noite, dentro do limite de uso do Claude.")
+                return
+            if resto == "cota":
+                Q.cmd_cota("/cota")
+                return
+            if resto == "semanal_retomar":
+                N.enviar(Q.retomar_semanal(), html=True)
+                return
+            if resto == "claude_deck":
+                N.em_thread(Q.login_claude_pelo_deck)
+                return
+            if resto == "claude_pronto":
+                N.em_thread(Q.login_claude_pronto)
+                return
+            if resto == "claude_login":
+                N.enviar("🔑 Abrindo o login do claude.ai no navegador do SEI…")
+                N.em_thread(Q.entrar_no_claude)
+                return
+            if resto == "entrar":
+                if not SC.tem_credencial():
+                    N.enviar("🔑 Não há senha do SEI guardada, então não consigo entrar sozinho. O administrador guarda a senha no "
+                           "terminal do aparelho com:\n<code>~/sei-venv/bin/python ~/sei_coleta/sei_credencial.py salvar</code>",
+                           html=True)
+                elif N.tarefa.ocupada():
+                    N.enviar(N.msg_ocupado())
+                else:
+                    N.enviar("🔑 Entrando no SEI…")
+                    N.em_thread(SC.entrar_no_sei)
+                return
+            comando = {"caixa": "/caixa", "painel": "/painel", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
+                       "palavras": "/palavras", "parar": "/parar", "desempenho": "/desempenho",
+                       "minutas": "/minutas"}.get(resto)
+            if comando:
+                tratar({"chat": {"id": chat}, "text": comando})
+    elif resto.isdigit():                        # botões do cartão do processo
+        if acao == "docs":
+            DC.cmd_docs(f"/docs {resto}")
+        elif acao == "full":
+            CM.enviar_completo(resto)
+        elif acao in ("anl", "var"):
+            tratar({"chat": {"id": chat}, "text": f"/{'analisar' if acao == 'anl' else 'varrer'} {resto}"})
+
+
+FILAS = {}                       # chat → fila de atualizações (cada pessoa na sua ordem, uma de cada vez)
+FILAS_TRAVA = threading.Lock()
+
+
+def despachar(u):
+    """Cada mensagem ou botão vai para a fila da pessoa e é tratado numa thread dela. O laço do Telegram não espera
+    a resposta: uma ação demorada (status, caixa, cartão) não segura as outras pessoas nem a leitura das próximas
+    mensagens. Na mesma pessoa a ordem é mantida."""
+    origem = u.get("callback_query") or u.get("message") or {}
+    chat = ((origem.get("message") or {}).get("chat") or origem.get("chat") or {}).get("id")
+    import queue
+    try:                                         # quem não tem cadastro divide uma fila só: antes, cada chat ou grupo
+        chave = chat if (chat == N.CHAT_ID or US.nivel_de(chat)) else "sem cadastro"   # desconhecido criava uma thread
+    except Exception:                            # permanente, sem limite
+        chave = chat
+    with FILAS_TRAVA:
+        f = FILAS.get(chave)
+        if f is None:
+            f = FILAS[chave] = {"fila": queue.Queue(), "ocupada": False}
+            threading.Thread(target=_trabalhar_fila, args=(f,), daemon=True).start()
+        ocupada = f["ocupada"]
+    if ocupada and "callback_query" in u:      # o botão responde na hora, mesmo com o pedido anterior em curso
+        try:
+            N.api("answerCallbackQuery", {"callback_query_id": u["callback_query"]["id"],
+                                        "text": "⏳ Terminando o pedido anterior…"}, timeout=15)
+        except Exception:
+            pass
+    f["fila"].put(u)
+
+
+def atender_update(u):
+    """Uma mensagem ou botão, atendido na caixa (unidade) que a pessoa escolheu."""
+    origem = u.get("callback_query") or u.get("message") or {}
+    chat = ((origem.get("message") or {}).get("chat") or origem.get("chat") or {}).get("id")
+    try:
+        unidade = US.unidade_ativa_de(chat) if chat else sei_unidades.PADRAO
+    except Exception:
+        unidade = sei_unidades.PADRAO
+    with sei_unidades.usar(unidade):
+        if "callback_query" in u:
+            try:
+                tratar_botao(u["callback_query"])
+            except Exception as e:
+                N.evento("erro", onde="tratar botão", erro=repr(e)[:300])
+                N.enviar(f"⚠️ Não consegui atender o botão por um erro interno. Tente de novo; se repetir, avise o "
+                       f"administrador. ({e})")
+        elif "message" in u:
+            try:
+                tratar(u["message"])
+            except Exception as e:
+                N.evento("erro", onde="tratar mensagem", erro=repr(e)[:300])
+                N.enviar(f"⚠️ Não consegui atender a mensagem por um erro interno. Tente de novo; se repetir, avise o "
+                       f"administrador. ({e})")
+
+
+def _trabalhar_fila(f):
+    while True:
+        u = f["fila"].get()
+        f["ocupada"] = True
+        inicio = time.time()
+        try:
+            atender_update(u)
+        finally:
+            f["ocupada"] = False
+            seg = time.time() - inicio
+            if seg > N.LENTO_SEG:
+                o = u.get("callback_query") or {}
+                acao = (o.get("data") or "")[:40] if o else ((u.get("message") or {}).get("text") or "arquivo")[:40]
+                if re.fullmatch(r"\s*\d[\d.\-/\s]*", acao or ""):
+                    acao = "número"
+                N.evento("lento", acao=acao, segundos=round(seg, 1))
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.comandos as CM  # noqa: E402

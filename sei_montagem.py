@@ -1772,8 +1772,8 @@ def pasta_obra(dig):
 
 
 def _rev_do_nome(nome):
-    m = re.search(r"(?<![A-Za-z])R(?:EV)?\.?\s*0*(\d{1,2})\b", nome, re.I)   # R07, REV04, Rev.05; "R 2026" não é revisão
-    return int(m[1]) if m else -1
+    """Revisão no nome do arquivo (R07, REV04, Rev.05), pela mesma regra do levantamento: "Rua R7" não é revisão."""
+    return int(L_revisao_do_desenho(nome) or -1)
 
 
 def papel_do_nome(nome):

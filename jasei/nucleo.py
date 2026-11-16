@@ -1,0 +1,873 @@
+"""jasei/nucleo.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+
+
+# IPv4 primeiro (22/10/2026): nesta rede o IPv6 até o Telegram não responde (SYN sem resposta), e cada conexão
+# esperava o tempo limite inteiro antes de tentar o IPv4. O robô levava minutos para ligar e os botões demoravam.
+_getaddrinfo_original = socket.getaddrinfo
+
+
+def _ipv4_primeiro(*args, **kwargs):
+    return sorted(_getaddrinfo_original(*args, **kwargs), key=lambda r: r[0] != socket.AF_INET)
+
+
+socket.getaddrinfo = _ipv4_primeiro
+BASE = Path.home() / "sei_coleta"
+PY = str(Path.home() / "sei-venv" / "bin" / "python")
+
+# Arquivos sensíveis ficam FORA da pasta do projeto, em ~/.config/sei_coleta/ (permissão só sua): o Claude
+# Code trabalha dentro de ~/sei_coleta e não deve enxergá-los. Na primeira vez, são movidos sozinhos.
+PRIVADO = Path.home() / ".config" / "sei_coleta"
+
+
+def arquivo_privado(nome, nome_antigo=None):
+    import os
+    import shutil
+    novo, antigo = PRIVADO / nome, BASE / (nome_antigo or nome)
+    try:
+        PRIVADO.mkdir(parents=True, exist_ok=True)
+        os.chmod(PRIVADO, 0o700)
+        if antigo.exists() and not novo.exists():
+            shutil.move(str(antigo), str(novo))
+            print(f"(segurança) {antigo.name} movido para {novo}")
+        if novo.exists():
+            os.chmod(novo, 0o600)
+    except Exception as e:
+        print(f"(não consegui proteger {nome}: {e})")
+        return antigo if antigo.exists() else novo
+    return novo
+
+
+def _gravar_json_atomico(caminho, dados, modo=0o600, indent=None):
+    caminho = Path(caminho)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    temporario = caminho.with_name(f".{caminho.name}-{uuid.uuid4().hex}.tmp")
+    try:
+        temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=indent), encoding="utf-8")
+        temporario.chmod(modo)
+        os.replace(temporario, caminho)
+    finally:
+        temporario.unlink(missing_ok=True)
+
+
+CONFIG = arquivo_privado("telegram.json", ".telegram.json")
+try:
+    VERSAO = (BASE / "VERSAO.txt").read_text(encoding="utf-8").strip()
+except Exception:
+    VERSAO = ""
+MANTER_SESSAO_MIN = 20          # a cada N minutos sem tarefa, confere a sessão do SEI (0 = desliga)
+ENTRAR_SOZINHO = True           # sessão caiu e há credencial guardada (sei_credencial.py): o robô entra de novo
+
+# Análise pelo Claude Code (usa o limite do seu plano; não usa a API da Anthropic).
+ANALISE_ATIVA = True            # False = desliga /analisar e a análise automática
+ANALISAR_APOS_VARRER = True     # /varrer <um processo> sem análise (ou com andamento novo) já analisa
+ANALISAR_APOS_VARREDURA = True  # /varrer (caixa inteira): ao terminar, já analisa novidades e pendentes
+CONFERENCIA_LEVE_HORARIOS = ["09:00", "11:00", "13:00", "15:00", "17:00", "19:00"]   # 2026-11-09.5: de 2 em 2 horas, dias úteis: lê só a
+
+                                        # lista da caixa (GEREST e depois as outras unidades) e coleta o que mudou (conferencia_leve);
+                                        # é a única varredura rápida agendada (a completa da madrugada abre todos)
+                                        # [] desliga. Ex.: ["10:00", "12:30", "16:00"]
+CONFERENCIA_LEVE_TOLERANCIA_MIN = 60    # robô ocupado no horário: tenta de novo até N min depois
+TRIAGEM_NA_LEVE = True          # 2026-11-12.4: a verificação de 2 em 2 h faz a triagem inicial dos processos que chegaram
+
+                                # sem análise nenhuma (do que se trata e o que se pede, sem decidir; usa o plano). A leitura
+                                # completa continua na rotina da noite. Só na caixa da GEREST. False = nada de Claude de dia
+# Rotina noturna: varredura completa + análise + revisão das saídas (só aparece para o administrador)
+ROTINA_ATIVA = True
+ROTINA_HORA = "00:00"           # começa à meia-noite (horário de Brasília)…
+ROTINA_FIM = "07:00"            # …e trabalha até as 7h (para de pegar processo novo depois disso)
+ROTINA_DIURNA_INICIO = "08:00"  # rotina diurna: fora da noturna, das 8h à meia-noite. Regras independentes:
+ROTINA_DIURNA_FIM = "23:59"     # 2026-10-30.1: de dia, nenhuma análise automática (só pedidos e a conferência leve).
+
+# Regra geral (sempre, em qualquer horário): limite esgotado bloqueia; limite semanal previsto para o dia vale para
+# todo uso automático; reta final libera tudo. Fora das duas rotinas (ex.: 7h–8h) só a regra geral vale.
+ROTINA_DIAS = (0, 1, 2, 3, 4)   # dia em que a rotina COMEÇA: 0 = segunda … 4 = sexta. Com a rotina à meia-noite,
+
+                                # são as mesmas noites que antecedem os dias úteis — às 20:00 elas começavam na
+                                # véspera (domingo a quinta). Mudar ROTINA_HORA de lado da meia-noite move isto junto.
+# Plano do Claude (Pro): janelas de 5 h, contadas da primeira mensagem, e um limite semanal.
+# Regra da manhã: às COTA_LIVRE_AS, pelo menos COTA_LIVRE_FRACAO da janela tem de estar livre. Entre ROTINA_HORA
+# e COTA_LIVRE_AS o robô usa à vontade uma janela que reinicia até COTA_LIVRE_AS; se a janela for passar desse
+# horário, usa no máximo (1 - COTA_LIVRE_FRACAO) dela. O tamanho da janela é aprendido sozinho: cada chamada
+# registra o consumo informado pelo Claude Code e, quando o limite bate, o robô anota quanto cabia.
+# Vale para todas as chamadas do robô nesse horário (rotina, análises e pedidos pelo Telegram).
+PROTEGER_COTA = True
+COTA_LIVRE_AS = "08:00"
+COTA_LIVRE_FRACAO = 0.5
+JANELA_CLAUDE_H = 5
+CLAUDE_MODELO = "sonnet"        # análises padrão, documentos, revisões e perguntas ("sonnet" rende mais no Pro)
+CLAUDE_MODELO_PROFUNDA = "opus" # 🔬 análise profunda: o melhor modelo (gasta mais do plano; o teto da semana segura)
+MODELO_HIBRIDO = True           # 🔬 profunda com Opus só nas classes abaixo; nas outras, CLAUDE_MODELO (Sonnet). Comparativo
+CLASSES_GERCON_ORCAMENTO = ("Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
+                            "Orçamento: atualização de data-base / revisão",
+                            "TR / ETP / ECO / Projeto Básico / instrução de licitação")   # 2026-11-11: é dinheiro público
+CLASSES_OPUS = ("Análise/aprovação de projeto", "Vistoria / laudo técnico",   # de 18/10/2026: em projeto de drenagem, o
+                "Diligência de órgão de controle", "Aditivo / reprogramação contratual")  # Sonnet extraiu 29 valores de
+
+                                # cálculo contra 1.696 do Opus, custando 4,5× menos. Sem classificação, vai Opus. O cartão
+                                # tem "✨ Profunda com Opus" para refazer com ele qualquer análise que não seja do Opus.
+CLASSES_OPUS += CLASSES_GERCON_ORCAMENTO          # 2026-11-11: orçamento e TR da GERCON sempre com a profunda (Opus)
+CLASSES_PROFUNDA_AUTO = CLASSES_OPUS + ("Elaboração de estudo, projeto ou termo de referência",)
+
+                                # 2026-11-09: a fila AUTOMÁTICA de profundas (fundo, contínua, virada, rotina) só recebe estas
+                                # classes (nas 3 semanas até 09/11, profunda contínua em outras classes foi a maior linha de
+                                # consumo, ≈ Opus); sem classificação entra. Manual, correção e projeto novo não passam por isto.
+INTERNET_NA_PROFUNDA = True     # 🔬 análise profunda pode pesquisar na internet (normas técnicas, leis, manuais),
+
+                                # sem dados do processo nas buscas; as outras análises e as perguntas, não
+# Limite semanal e análises minuciosas graduais (de fundo, sem ninguém pedir):
+LIMITE_SEMANAL = None           # o plano tem limite semanal? None = pelo plano da conta logada no Claude Code (limite_semanal():
+
+                                # Team/Enterprise só têm a janela de 5 h; Pro/Max têm o semanal). True/False força. False desliga o
+                                # teto do dia, a reta final e a estimativa da semana. Se a página de uso voltar a mostrar um
+                                # limite semanal, o robô PAUSA todo uso do Claude e avisa o administrador; o controle da
+                                # semana só liga quando você retomar (/cota retomar ou o botão ▶️ do aviso).
+SEMANAL_LEMBRAR_H = 6           # pausado pelo limite semanal: repete o aviso ao administrador a cada N horas
+RESET_SEMANAL = "sab 13:00"     # reinício do limite semanal (claude.ai → Configurações → Uso). Também por
+
+                                # /cota semana sab 13:00; vazio = o robô aprende quando o limite semanal bater.
+                                # Só vale de reserva: o valor lido no claude.ai (estado/_cota_claude.json) tem preferência.
+# Teto do uso semanal por HORAS que faltam para a virada (da mais distante para a mais próxima).
+# Medido assim, acompanha o reinício se o plano mudar de dia — em dias da semana, cada mudança
+# exigia reajuste. Com a virada no sábado 13:00: 20% até terça, 40% quarta, 60% quinta, 80% sexta.
+# Abaixo do teto as profundas de fundo rodam; no teto, esperam a faixa seguinte.
+TETO_SEMANA_HORAS = ((72, 0.20), (48, 0.40), (24, 0.60), (0, 0.80))
+
+# Reta final: sem teto e sem a regra da manhã, o fundo usa tudo o que sobrou da semana para zerar até a virada.
+RETA_FINAL_H = 15               # quantas horas antes da virada ela começa. Medida da virada para trás, acompanha
+
+                                # o reinício se o plano mudar de dia (com sab 13:00: começa sexta às 22:00).
+PLANO_AUTO_MIN = 20             # lê o uso do plano sozinho em claude.ai → Configurações → Uso (pelo Chrome do SEI, aba
+
+                                # própria) a cada N min, com o Chrome livre. Precisa do claude.ai logado nesse Chrome. 0 = só /cota.
+PLANO_OCIOSO_MIN = 60           # sem uso do Claude pelo robô desde a última leitura, só relê o plano depois de N min
+
+                                # (cada leitura abre o claude.ai no navegador do robô: pesa no Raspberry)
+PLANO_DEPOIS_MIN = 10           # depois de análises seguidas, no máximo uma leitura a cada N min (salvo perto do limite)
+LENTO_SEG = 3                   # resposta a uma mensagem ou botão que passar disso entra no log para estudo
+PLANO_APOS_ANALISE = True       # lê o plano também depois de cada análise (padrão, profunda, caixa, revisão): registra no
+
+                                # log o uso medido após cada uma e, se foi você quem pediu, informa os limites
+CLAUDE_LOGIN = "email"          # login no claude.ai pelo robô: "email" (o claude.ai manda um código; você responde no
+
+                                # Telegram) ou "google" (usa a conta Google já logada no Chrome do SEI)
+CLAUDE_LOGIN_AUTO = True        # se a leitura achar o claude.ai deslogado, o robô tenta entrar sozinho (no máximo a cada 6 h)
+VIRADA_MIN = 45                 # fim de janela (rotina diurna): nos últimos N minutos de uma janela com sobra,
+VIRADA_MAX = 0                  # 2026-10-30.1: 0 = desligado (de dia, nada automático; era 15). Faz até VIRADA_MAX profundas (as que couberem na sobra; 2 se o tamanho da janela ainda
+VIRADA_SEM_MEDIDA = 2           # não foi medido). Respeita o teto da semana. 0 em VIRADA_MAX desliga.
+PP_JANELA_PADRAO = 0.08         # quanto da semana uma janela de 5 h inteira consome (log de 09/10: ~8 pp). O robô mede
+EFICIENCIA_NOITE = 0.9          # pelas leituras do claude.ai; isto é só o ponto de partida. Eficiência: parte das janelas
+
+                                # noturnas que o robô de fato consegue usar.
+FUNDO_DE_DIA = False            # False = fora da reta final e das viradas, as profundas de fundo só rodam à noite (ROTINA_HORA–ROTINA_FIM)
+
+# Como o fundo decide: compara quanto do limite semanal já foi usado com o teto do dia. O tamanho da semana é aprendido:
+# pelo limite semanal (quando bate), pelas leituras que você manda (/cota semana 35%) e, enquanto não há
+# nenhuma medida, por uma estimativa prudente a partir do tamanho da janela de 5 h.
+COTA_ABRIR_JANELA_AS = "23:55"  # chamada mínima ao Claude nesse horário (nas noites de rotina, antes de ROTINA_HORA): a janela
+
+                                # de 5 h começa junto com a rotina e reinicia ~1h, e cabe outra inteira (1h–6h) antes das 8h.
+                                # Sem isso, a janela só abria depois da varredura (~22h) e a noite rendia uma janela só.
+                                # Não abre se já houver uma janela em curso. Vazio = desligado.
+# Acompanhamento processual (administrador): processos acompanhados, dentro ou fora da caixa.
+ACOMP_ATIVO = True
+RELATORIO_ATIVO = True          # 📊 relatório semanal em PDF (Tufte) para a gestão: semana anterior, de segunda a domingo
+RELATORIO_DIA = 0               # 0 = segunda-feira
+RELATORIO_HORA = "05:00"        # vai para o administrador e para quem estiver marcado em 👥 Usuários › 📊
+RELATORIO_DIARIO_ATIVO = True   # 📅 relatório diário (mensagem; PDF só a pedido): chegadas, saídas (a resposta estava correta?) e o
+RELATORIO_DIARIO_HORA = "06:00" # que a unidade fez entre as duas últimas varreduras; vai para o administrador e para quem
+
+                                # estiver marcado em 👥 Usuários › 📅. Só em dia útil (seg–sex, fora dos feriados): na
+                                # segunda vai a sexta. Sem varredura nova num dia útil, avisa uma vez só.
+RELATORIO_MENSAL_ATIVO = True   # 🗓️ mensal (PDF): o mês anterior, no 1º dia útil do mês, junto com o diário
+RELATORIO_ANUAL_ATIVO = True    # 📆 anual (PDF): o ano anterior, no 1º dia útil a partir de 2 de janeiro
+RELATORIO_DIARIO_ESPERA_MIN = 90    # varredura ainda rodando no horário: espera até N min por ela antes de mandar
+
+# 🧭 Avaliação semanal dos agentes (2026-10-26.2): no dia do reinício do plano, no início de uma janela nova,
+# um agente de planejamento lê os logs da semana e sugere melhorias (só sugere; /melhorias roda na hora)
+MELHORIA_ATIVA = True
+MELHORIA_DIA = 5                # 5 = sábado, dia do reinício; robô fora do ar: tenta no domingo e na segunda
+MELHORIA_HORA = "13:15"         # logo depois do reinício semanal (sab 13:00), com a semana cheia. Mantenha estes dois
+
+                                # colados ao RESET_SEMANAL: antes eram sexta 09:15, para o reinício de sexta 09:00, e
+                                # com a mudança para sábado passariam a rodar na véspera, com a semana esgotada.
+MELHORIA_ATE = "23:30"          # não começa depois disso (a rotina noturna vem à meia-noite)
+MELHORIA_JANELA_NOVA_MIN = 15   # "início da nova janela": sem janela em curso, ou janela aberta há até N min
+MELHORIA_MODELO = "opus"        # vazio = diretrizes básicas do agente (CLAUDE_MODELO); preenchido, força o modelo
+MELHORIA_ESFORCO = "medium"     # era "max", que pesava demais: a avaliação roda logo após a virada da semana
+
+                                # (MELHORIA_DIA/MELHORIA_HORA colados ao RESET_SEMANAL), com a cota cheia.
+TIMEOUT_MELHORIA_MIN = 60
+ACOMP_HORAS = ("07:15", "13:00", "18:00")   # verificações automáticas (só avisa se houver andamento novo)
+ACOMP_DIAS = (0, 1, 2, 3, 4)                # segunda a sexta
+ALERTA_USO_MIN = 30             # alerta ao administrador quando outro usuário começa a usar o robô (uma vez a cada
+
+                                # N min de uso contínuo por pessoa). Detalhes em 🛡️ Administração → 📜 Atividade. 0 desliga.
+ACOMP_FRESCO_MIN = 120                      # processo conferido no SEI há menos que isto (ex.: pela varredura) não é reaberto
+ROTINA_REVISOES_SAIDA = 0       # por noite: saídas novas verificadas (cada uma usa o Claude, modelo padrão); 0 = todas
+ROTINA_SEI_TENTATIVAS = 6        # SEI fora do ar no início da rotina: tenta de novo a cada 10 min, até N vezes
+COMPLETA_DIAS = (0, 1, 2, 3, 4)  # 2026-11-05.1: varredura completa à 00:00 de segunda a sexta (0 = segunda; era seg/qua/sex)
+COMPLETA_HORA = "00:00"
+RECUPERAR_ATE = "18:00"          # noite perdida (robô fora do ar): de dia, roda a varredura e a análise até este horário
+RETOMAR_AUTO_MIN = 15           # reinício no meio da rotina: sem resposta ao menu do administrador, continua sozinho em N min
+ROTINA_ESPERA_LIMITE_MIN = 10   # limite do plano do Claude atingido: tenta de novo a cada N minutos, até ROTINA_FIM
+TIMEOUT_ANALISE_MIN = 20        # tempo máximo de uma análise (de um processo ou de um lote)
+TIMEOUT_PROFUNDA_MIN = 40       # tempo máximo da análise MINUCIOSA (Opus, com conferência técnica e internet): em
+
+                                # 22/10/2026 a de 26.18.000003030-5 passou dos 20 min e foi interrompida sem gravar,
+                                # perdendo o trabalho. A profunda tem teto próprio; as demais seguem em 20.
+LOTE_ANALISE = 20               # /analisar: processos sem análise por chamada ao Claude Code
+CLAUDE_BIN = ""                 # vazio = procurar o comando "claude" sozinho (veja achar_claude)
+
+# Diário Oficial do Município de Goiânia (DOM), pelo sei_dom.py (2026-10-16.1)
+DOM_ATIVO = True                # a partir de DOM_INICIO procura a edição do dia sem parar, até achar, e avisa o administrador
+DOM_INICIO = "08:00"            # achou: só volta a procurar no dia seguinte, a partir deste horário
+DOM_FIM = "20:00"               # leitura automática que parou: insiste até este horário e depois avisa
+DOM_MINUTOS = 5                 # de quanto em quanto tempo procura a edição do dia, até ela sair
+DOM_RETOMAR_MINUTOS = 20        # leitura automática que parou (limite do plano, falha): intervalo entre as tentativas
+DOM_LER_SOZINHO = True          # quando a edição sai, o Claude lê o Diário INTEIRO e manda o que importa (usa o plano)
+DOM_MODELO = "opus"             # 2026-11-05.11: Opus (teste de 05/11: ≈0,45% da semana por edição). Vazio = CLAUDE_MODELO
+DOM_HORARIOS_FIXOS = ("12:00", "20:00")   # 2026-10-31.1: sábado, domingo e feriado: procura a edição só nestes horários
+DOM_FIXOS_TOLERANCIA_MIN = 60   # busca do horário fixo que falhou (rede, site): tenta de novo até N min depois
+DOM_TIMEOUT_MIN = 12            # tempo máximo de cada parte da leitura
+
+# O Claude Code roda sem terminal (Bash) nem internet: só lê os arquivos e grava o analise.json.
+# Assim ele não tem como chegar ao Chrome nem ao SEI, mesmo por engano.
+FERRAMENTAS_CLAUDE = ["Read", "Grep", "Glob", "Write", "Edit"]
+FERRAMENTAS_BLOQUEADAS = ["Bash", "WebFetch", "WebSearch"]
+
+# 2026-11-05.8 (barreira contra ordens escondidas nos documentos): as ferramentas de arquivo NÃO vão mais em
+# --allowedTools sem caminho. Assim o Claude só lê e grava dentro da pasta em que roda (BASE; a pergunta também lê
+# normas/ e caixa/ por --add-dir) e as regras deny do .claude/settings.json valem lá dentro. Fora dela (ex.:
+# ~/.claude, ~/.bashrc, os serviços do Pi, o Clotildo) tudo é negado: testado em 05/11/2026 com claude -p.
+# A internet da profunda: busca livre, mas o WebFetch só abre domínios oficiais (um texto do processo não consegue
+# mandar o conteúdo dele para um site qualquer).
+DOMINIOS_WEB = ["*.gov.br", "*.leg.br", "*.jus.br", "*.mp.br", "*.edu.br", "*.def.br", "normas.com.br", "*.normas.com.br",
+                "abnt.org.br", "*.abnt.org.br", "confea.org.br", "*.confea.org.br", "crea-go.org.br", "*.crea-go.org.br",
+                "cbic.org.br", "*.cbic.org.br"]
+
+# Chamadas enxutas: sem as conexões do claude.ai da conta (Gmail, Agenda, Drive, Docs) e sem a lista de habilidades
+# e comandos (as instruções do robô vão em texto, não como /comando). No teste de 20/10/2026 o contexto fixo de
+# uma chamada caiu de 20,9 mil para 12,3 mil tokens. Não muda o modelo nem a profundidade das análises.
+# 2026-10-23.1: sem o plugin claude-mem (instalado na conta em 23/10). Os ganchos dele não obedecem ao
+# --strict-mcp-config: injetariam contexto (+3,7 mil tokens no teste), gravariam os processos do SEI na base dele
+# e fariam chamadas extras ao Claude na mesma conta. Nas sessões de terminal do Gustavo ele continua ligado.
+# 2026-11-02.1: também sem superpowers, ponytail e obsidian (instalados na conta em 02/11). Os ganchos de início de
+# sessão deles injetariam instruções próprias em toda análise (estilo e cota); continuam ligados no terminal.
+PLUGINS_FORA_DO_ROBO = ["claude-mem@thedotmack", "superpowers@claude-plugins-official",
+                        "ponytail@ponytail", "obsidian@obsidian-skills"]
+CLAUDE_ENXUTO = ["--strict-mcp-config", "--disable-slash-commands",
+                 "--settings", json.dumps({"enabledPlugins": {p: False for p in PLUGINS_FORA_DO_ROBO}})]
+NUMERO = re.compile(r"(?<!\d)\d[\d.\-/]{11,22}\d(?!\d)")   # com ou sem pontuação
+
+
+def numeros_do_texto(texto):
+    """Números de processo no texto, com ou sem pontuação, no formato do SEI e sem repetição.
+    25180000039803 e 25.18.000003980-3 viram 25.18.000003980-3."""
+    vistos, saida = set(), []
+    for bruto in NUMERO.findall(texto):
+        d = so_digitos(bruto)
+        if len(d) == 14:
+            num = f"{d[:2]}.{d[2:4]}.{d[4:13]}-{d[13]}"
+        elif len(d) == 13:                  # segundo grupo com um dígito: 23.6.000004557-1
+            num = f"{d[:2]}.{d[2]}.{d[3:12]}-{d[12]}"
+        elif re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", bruto):
+            num = bruto
+        else:
+            continue
+        if d not in vistos:
+            vistos.add(d)
+            saida.append(num)
+    if not saida and re.fullmatch(r"[\d\s.\-/]+", texto.split(maxsplit=1)[-1] if texto.startswith("/") else texto):
+        d = so_digitos(texto)                     # número digitado com espaços: "2518 0000 0398 03"
+        if len(d) == 14:
+            saida.append(f"{d[:2]}.{d[2:4]}.{d[4:13]}-{d[13]}")
+        elif len(d) == 13:
+            saida.append(f"{d[:2]}.{d[2]}.{d[3:12]}-{d[12]}")
+    return saida
+
+
+_MODULO_LIDO_EM = {}
+
+
+def _recarregar(modulo):
+    """Recarrega o módulo só quando o arquivo mudou (versão nova sem reiniciar o robô) ou quando a unidade ativa é
+    outra: sei_relatorio e sei_relatorio_diario fixam UNIDADE ao carregar, e era o recarregamento a cada chamada que
+    fazia o valor seguir a caixa de quem pede. Antes recarregava sempre: 92 chamadas no arquivo, ~13 ms cada no
+    Raspberry, várias por toque de botão."""
+    import importlib
+    try:
+        marca = (os.stat(modulo.__file__).st_mtime_ns, sei_unidades.ativa())
+    except (OSError, AttributeError, TypeError):
+        return importlib.reload(modulo)
+    if _MODULO_LIDO_EM.get(modulo.__name__) != marca:
+        modulo = importlib.reload(modulo)
+        _MODULO_LIDO_EM[modulo.__name__] = marca
+    return modulo
+
+
+def modulo_resumo():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import importlib, sei_resumo
+    return _recarregar(sei_resumo)     # pega a versão mais nova sem reiniciar o robô
+
+
+def carregar_config():
+    if not CONFIG.exists():
+        print(f"Crie {CONFIG} com {{\"token\": \"...\", \"chat_id\": 0}} (veja o topo deste arquivo).")
+        sys.exit(1)
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    return cfg["token"], int(cfg.get("chat_id") or 0)
+
+
+TOKEN, CHAT_ID = carregar_config()          # CHAT_ID = administrador (você)
+ATUAL = threading.local()                     # chat da pessoa que está sendo atendida nesta thread
+
+
+def chat_atual():
+    return getattr(ATUAL, "chat", None) or CHAT_ID
+
+
+def env_unidade(sigla=None):
+    """Ambiente dos scripts (sei_caixa, sei_planilha, sei_docs…): a pasta da unidade vai em SEI_UNIDADE."""
+    return {**os.environ, "SEI_UNIDADE": sigla or sei_unidades.ativa()}
+
+
+def cwd_claude(sigla=None):
+    """Pasta em que o Claude Code roda as análises: a da unidade (com o CLAUDE.md dela); GEREST = BASE."""
+    return sei_unidades.raiz(sigla) if (sigla or sei_unidades.ativa()) != sei_unidades.PADRAO else BASE
+
+
+def em_thread(funcao, *args, **kwargs):
+    """Thread que continua respondendo para a mesma pessoa que pediu, na mesma caixa (unidade)."""
+    chat = chat_atual()
+    unidade = sei_unidades.ativa()
+
+    def alvo():
+        ATUAL.chat = chat
+        try:
+            with sei_unidades.usar(unidade):
+                funcao(*args, **kwargs)
+        except Exception as e:                   # antes, a thread morria só com traceback no stderr
+            evento("erro", onde=getattr(funcao, "__name__", "thread"), erro=repr(e)[:300])
+            if funcao is RT.rotina_noturna and RT.ROTINA.get("em_curso"):
+                RT.gravar_rotina(em_curso=False, etapa="interrompida")
+                enviar(f"🌙 A rotina da noite parou com erro e ficou marcada como interrompida. Detalhe: {repr(e)[:160]}", chat=CHAT_ID)
+
+    threading.Thread(target=alvo, daemon=True).start()
+
+
+CONEXAO_TG = threading.local()                 # uma conexão HTTPS aberta por thread (keep-alive)
+CONEXAO_TG_OCIOSA_S = 240                      # parada há mais que isto: abre outra (teste de 18/10: o Telegram mantém
+
+
+def _conexao_tg(timeout):
+    import http.client
+    c = getattr(CONEXAO_TG, "c", None)
+    if c is None or time.time() - getattr(CONEXAO_TG, "uso", 0) > CONEXAO_TG_OCIOSA_S:
+        if c is not None:
+            c.close()
+        c = CONEXAO_TG.c = http.client.HTTPSConnection("api.telegram.org", timeout=timeout)
+        CONEXAO_TG.nova = True
+    else:
+        CONEXAO_TG.nova = False
+    c.timeout = timeout
+    if c.sock is not None:
+        c.sock.settimeout(timeout)
+    return c
+
+
+def api(metodo, dados=None, arquivo=None, timeout=70):
+    """Chamada à API do Telegram reaproveitando a conexão (antes, cada chamada abria TCP+TLS do zero:
+    ~0,6 s por chamada do Pi; reaproveitada, ~0,2 s). Erro HTTP sai como urllib.error.HTTPError, como antes."""
+    import http.client, io
+    caminho = f"/bot{TOKEN}/{metodo}"
+    if arquivo:
+        limite = uuid.uuid4().hex
+        corpo = b""
+        for k, v in (dados or {}).items():
+            corpo += f'--{limite}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+        corpo += (f'--{limite}\r\nContent-Disposition: form-data; name="document"; '
+                  f'filename="{Path(arquivo).name}"\r\nContent-Type: application/octet-stream\r\n\r\n').encode()
+        corpo += Path(arquivo).read_bytes() + f"\r\n--{limite}--\r\n".encode()
+        tipo = f"multipart/form-data; boundary={limite}"
+    else:
+        corpo, tipo = urllib.parse.urlencode(dados or {}).encode(), "application/x-www-form-urlencoded"
+    for tentativa in (1, 2):
+        c = _conexao_tg(timeout)
+        try:
+            c.request("POST", caminho, body=corpo, headers={"Content-Type": tipo})
+            r = c.getresponse()
+            bruto = r.read()
+        except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError, http.client.CannotSendRequest):
+            c.close()
+            CONEXAO_TG.c = None
+            if tentativa == 1 and not CONEXAO_TG.nova:   # conexão reaproveitada que o Telegram já tinha fechado
+                continue
+            raise
+        except Exception:
+            c.close()
+            CONEXAO_TG.c = None
+            raise
+        CONEXAO_TG.uso = time.time()
+        if r.status >= 400:
+            raise urllib.error.HTTPError(f"https://api.telegram.org/bot…/{metodo}", r.status, r.reason,
+                                         r.headers, io.BytesIO(bruto))
+        return json.loads(bruto)
+
+
+def sem_tags(t):
+    import html as _html
+    return _html.unescape(re.sub(r"</?[a-z][^>]*>", "", t))
+
+
+def enviar(texto, chat=None, html=False, botoes=None, previa=""):
+    """html=True usa a formatação do Telegram (<b>, <i>, <blockquote>...). Se o Telegram
+    recusar a formatação, a mensagem vai em texto simples. previa: endereço mostrado como prévia
+    no fim da mensagem (ex.: o PDF do Diário)."""
+    opcoes_previa = json.dumps({"url": previa}) if previa else None
+    if html and len(texto) <= 4000:
+        dados = {"chat_id": chat or chat_atual(), "text": texto, "parse_mode": "HTML"}
+        if opcoes_previa:
+            dados["link_preview_options"] = opcoes_previa
+        if RT.ROTINA.get("em_curso") and no_intervalo(ROTINA_HORA, ROTINA_FIM):
+            if str(dados["chat_id"]) == str(CHAT_ID):
+                dados["disable_notification"] = True     # rotina noturna: mensagens de status sem som
+        if botoes:
+            dados["reply_markup"] = json.dumps(botoes, ensure_ascii=False)
+        try:
+            return api("sendMessage", dados, timeout=30).get("result", {}).get("message_id")
+        except Exception as e:
+            print(f"formatação recusada, enviando sem formatação: {e}")
+            texto = sem_tags(texto)
+    elif html:
+        texto = sem_tags(texto)
+    ultimo = None
+    for i in range(0, len(texto) or 1, 3900):
+        dados = {"chat_id": chat or chat_atual(), "text": texto[i:i + 3900]}
+        if botoes and i + 3900 >= len(texto):
+            dados["reply_markup"] = json.dumps(botoes, ensure_ascii=False)
+        if opcoes_previa:                          # sem prévia nos pedaços do meio; a do PDF vai no último
+            dados["link_preview_options"] = opcoes_previa if i + 3900 >= len(texto) else json.dumps({"is_disabled": True})
+        try:
+            ultimo = api("sendMessage", dados, timeout=30).get("result", {}).get("message_id")
+        except Exception as e:
+            print(f"falha ao enviar mensagem: {e}")
+    return ultimo
+
+
+EDICAO = threading.local()                      # EDICAO.ok: a última edição desta thread chegou?
+
+
+def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
+    """Troca o texto de uma mensagem já enviada (barra de progresso, páginas, menus).
+    Se não der para editar (mensagem antiga ou apagada), envia uma nova e devolve o id dela."""
+    chat = chat or chat_atual()
+    if not msg_id:
+        return enviar(texto, html=html, botoes=botoes, chat=chat)
+    dados = {"chat_id": chat, "message_id": msg_id, "text": texto[:4000]}
+    if html:
+        dados["parse_mode"] = "HTML"
+    dados["reply_markup"] = json.dumps(botoes or {"inline_keyboard": []}, ensure_ascii=False)
+    EDICAO.ok = False
+    try:
+        api("editMessageText", dados, timeout=30)
+        EDICAO.ok = True
+        return msg_id
+    except urllib.error.HTTPError as e:
+        corpo = ""
+        try:
+            corpo = e.read().decode(errors="ignore")
+        except Exception:
+            pass
+        if "not modified" in corpo:
+            EDICAO.ok = True
+            return msg_id                          # mesmo texto: nada a fazer
+        if "can't parse" in corpo.lower() and html:
+            return editar(msg_id, sem_tags(texto), html=False, botoes=botoes, chat=chat, so_editar=so_editar)
+        if e.code == 429 or so_editar and "not found" not in corpo:
+            # Limite de edições do Telegram ou falha passageira: a barra pula esta atualização e
+            # continua na MESMA mensagem na próxima (antes, isso criava uma segunda barra).
+            print(f"edição adiada ({e.code}: {corpo[:80]})")
+            return msg_id
+        print(f"não consegui editar a mensagem ({e}: {corpo[:120]}); enviando outra")
+    except Exception as e:
+        if so_editar:
+            print(f"edição adiada ({e})")
+            return msg_id
+        print(f"não consegui editar a mensagem ({e}); enviando outra")
+    return enviar(texto, html=html, botoes=botoes, chat=chat)
+
+
+def enviar_arquivo(caminho, legenda=""):
+    try:
+        tam = Path(caminho).stat().st_size
+        api("sendDocument", {"chat_id": chat_atual(), "caption": legenda[:1000]}, arquivo=caminho,
+            timeout=max(120, int(tam / 50_000)))      # arquivos grandes: até ~15 min de envio
+    except Exception as e:
+        enviar(f"❌ Não consegui enviar o arquivo pelo Telegram. Peça de novo; se o erro continuar, avise o administrador. "
+               f"(O arquivo ficou em {caminho}. Detalhe: {e})")
+
+
+INTERVALO_EDICAO_S = 8          # de quantos em quantos segundos a barra de progresso é atualizada
+BOTAO_PARAR = {"inline_keyboard": [[{"text": "🛑 Parar", "callback_data": "go:parar"},
+                                    {"text": "⏳ Situação", "callback_data": "go:status"}]]}
+
+
+def barra(frac, largura=12):
+    frac = min(max(frac, 0.0), 1.0)
+    cheios = round(largura * frac)
+    return "▰" * cheios + "▱" * (largura - cheios)
+
+
+def duracao(seg):
+    m = int(seg // 60)
+    return f"{m // 60} h {m % 60:02d} min" if m >= 60 else (f"{m} min" if m else f"{int(seg)} s")
+
+
+def plural(n, singular, plural_=None):
+    """"1 processo", "3 processos" (docs/LINGUAGEM.md: nada de "processo(s)"). Plural irregular: plural_="ações"."""
+    return f"{n} {singular if n == 1 else (plural_ or singular + 's')}"
+
+
+class Painel:
+    """Uma mensagem só por tarefa, editada com a barra de progresso.
+    frac None = progresso desconhecido (o Claude Code não informa quanto falta): mostra
+    a etapa e o tempo decorrido com uma barra em movimento."""
+
+    def __init__(self, titulo, icone="⏳"):
+        self.titulo, self.icone, self.msg, self.chat = titulo, icone, None, chat_atual()
+        self.trava = threading.Lock()
+        self.inicio, self.ultima_edicao = time.time(), 0.0
+        self.frac, self.etapa, self.detalhe, self.texto = 0.0, "", "", ""
+
+    def montar(self):
+        decorrido = time.time() - self.inicio
+        linhas = [f"{self.icone} <b>{self.titulo}</b>"]
+        if self.etapa:
+            linhas.append(self.etapa)
+        if self.frac is None:
+            passo = int(decorrido / INTERVALO_EDICAO_S) % 10
+            linhas.append("▱" * passo + "▰▰▰" + "▱" * (9 - passo) + f"  Tempo: {duracao(decorrido)}")
+        else:
+            pct = int(self.frac * 100)
+            resto = ""
+            if 0.02 < self.frac < 1:
+                resto = f" · faltam cerca de {duracao(decorrido / self.frac * (1 - self.frac))}"
+            linhas.append(f"{barra(self.frac)} <b>{pct} %</b>")
+            linhas.append(f"Tempo: {duracao(decorrido)}{resto}")
+        if self.detalhe:
+            linhas.append(f"<i>{self.detalhe}</i>")
+        self.texto = "\n".join(linhas)
+        return self.texto
+
+    def atualizar(self, frac="manter", etapa=None, detalhe=None, forcar=False):
+        if frac != "manter":
+            self.frac = frac
+        if etapa is not None:
+            self.etapa = etapa
+        if detalhe is not None:
+            self.detalhe = detalhe
+        agora = time.time()
+        if not forcar and self.msg and agora - self.ultima_edicao < INTERVALO_EDICAO_S:
+            return
+        self.ultima_edicao = agora
+        with self.trava:                        # duas threads atualizando ao mesmo tempo não criam 2 barras
+            if not self.msg:
+                self.msg = enviar(self.montar(), html=True, botoes=BOTAO_PARAR, chat=self.chat)
+            else:                                # se a mensagem foi apagada, segue na nova
+                self.msg = editar(self.msg, self.montar(), botoes=BOTAO_PARAR, chat=self.chat, so_editar=True) or self.msg
+
+    def concluir(self, texto, icone="✅"):
+        """Troca a barra pela mensagem final (sem botões)."""
+        final = f"{icone} <b>{self.titulo}</b> · {duracao(time.time() - self.inicio)}\n{texto}"
+        with self.trava:
+            if not self.msg:
+                self.msg = enviar(final, html=True, chat=self.chat)
+                return
+            for _ in range(4):                   # a mensagem final precisa chegar (limite de edições do Telegram)
+                self.msg = editar(self.msg, final, botoes=None, chat=self.chat, so_editar=True) or self.msg
+                if getattr(EDICAO, "ok", True):
+                    break
+                time.sleep(5)
+
+
+class Tarefa:
+    def __init__(self):
+        self.proc, self.inicio, self.progresso = None, None, ""
+        self._nome = ""
+        self.parar = False                      # /parar durante uma tarefa feita em etapas (lotes)
+        self.painel = None                      # barra de progresso da tarefa (mensagem editada)
+        self.chrome = False                     # a tarefa atual usa o Chrome (coleta, preparar, assinar)?
+        self.trava = threading.Lock()
+
+    @property
+    def nome(self):
+        return self._nome
+
+    @nome.setter
+    def nome(self, valor):
+        # com mais de uma caixa, o nome diz de qual ("[GERCON] varredura da caixa"); um só ponto para os ~45 usos
+        if valor and len(sei_unidades.perfis()) > 1 and not valor.startswith("["):
+            valor = f"[{sei_unidades.ativa()}] {valor}"
+        self._nome = valor
+
+    def ocupada(self):
+        return self._nome != ""
+
+    def ocupar(self, nome, painel=None, chrome=False):
+        """"Se livre, ocupa" atômico para quem roda inline ou em thread própria (sem rodar_em_segundo_plano)."""
+        with self.trava:
+            if self.ocupada():
+                return False
+            self.nome, self.inicio, self.painel, self.chrome, self.parar = nome, time.time(), painel, chrome, False
+            return True
+
+    def liberar(self):
+        """Solta a vaga no fim da tarefa (um só ponto: eram 19 cópias da mesma linha)."""
+        self.proc, self.nome, self.progresso, self.painel = None, "", "", None
+
+    def resumo(self):
+        """Texto da tarefa para o /status (o mesmo da barra, sem o título repetido)."""
+        if not self.ocupada():
+            return "Nenhuma tarefa em andamento"
+        if self.painel:
+            return self.painel.montar()
+        return f"⏳ <b>{self.nome}</b> · {duracao(time.time() - (self.inicio or time.time()))}"
+
+
+tarefa = Tarefa()
+MSG_NAVEGADOR_OCUPADO = "O navegador do SEI está ocupado com outra tarefa."
+
+
+def msg_ocupado():
+    """Aviso único de "tarefa em andamento" (docs/LINGUAGEM.md): não escreva variantes."""
+    return f"⏳ Estou fazendo outra tarefa: {tarefa.nome}. Peça de novo quando ela terminar."
+
+
+def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=None, entrada=None):
+    """Roda um comando como tarefa. ao_ler(linha) atualiza a barra de progresso (painel)."""
+    if KILL["ativo"]:
+        aviso = "🛑 Não comecei: o administrador interrompeu tudo (Finalizar tudo). Peça de novo quando ele liberar."
+        painel.concluir(aviso, "🛑") if painel else enviar(aviso)
+        return
+
+    unidade = sei_unidades.ativa()
+
+    def alvo():
+        ultimas = []
+        try:
+            for tentativa in range(AN.TENTATIVAS_MEMORIA + 1):   # 2026-11-14.4: repete se a guarda de memória fechou algo
+                inicio_cmd = time.time()
+                # proc local: quem roda fora da vaga não troca o processo que esta tarefa lê e espera
+                proc = tarefa.proc = subprocess.Popen(
+                    cmd, cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL, text=True, bufsize=1,
+                    env={**(env or os.environ), "SEI_UNIDADE": unidade, "PYTHONUNBUFFERED": "1"})
+                if entrada is not None:                  # ex.: matrícula e senha da assinatura, só pela entrada padrão
+                    proc.stdin.write(entrada)
+                    proc.stdin.close()
+                for linha in proc.stdout:
+                    linha = linha.rstrip()
+                    print(linha)
+                    ultimas = (ultimas + [linha])[-15:]
+                    m = re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha)
+                    if m:
+                        tarefa.progresso = f"{m.group(1)} de {m.group(2)} ({m.group(3)})"
+                    if ao_ler:
+                        try:
+                            ao_ler(linha)
+                        except Exception as e:
+                            print(f"(barra de progresso: {e})")
+                    if linha.startswith("PARADO:"):
+                        enviar(f"⚠️ A leitura do SEI parou: {linha[7:].strip()}\nEntre no SEI pelo navegador do SEI e "
+                               "mande /varrer de novo. O que já foi lido é aproveitado.")
+                codigo = proc.wait()
+                corte = AN.corte_de_memoria(inicio_cmd) if codigo != 0 and not tarefa.parar else None
+                if corte and tentativa < AN.TENTATIVAS_MEMORIA and AN.aguardar_memoria(corte, painel, nome):
+                    continue
+                break
+            evento("tarefa", nome=nome, comando=" ".join(str(x) for x in cmd[1:3]), codigo=codigo,
+                   minutos=round((time.time() - tarefa.inicio) / 60, 1), ultimas=[l[:160] for l in ultimas[-4:]])
+            ao_final(codigo, ultimas)
+        except Exception as e:
+            evento("erro", onde=f"tarefa {nome}", erro=repr(e)[:300])
+            enviar(f"❌ <b>Erro interno do Já SEI!</b> em {__import__('html').escape(nome)}\n"
+                   "Não é problema do SEI nem do limite do Claude. O que já foi lido e analisado ficou salvo: veja o "
+                   "cartão do processo. Se o erro se repetir, avise o administrador.\n"
+                   f"<code>{__import__('html').escape(str(e)[:200])}</code>", html=True)
+        finally:
+            tarefa.liberar()
+            tarefa.chrome = False
+
+    with tarefa.trava:                          # "se livre, ocupa" atômico: dois toques simultâneos não passam juntos
+        if tarefa.ocupada():
+            aviso = msg_ocupado()
+            painel.concluir(aviso, "⏳") if painel else enviar(aviso)
+            return
+        tarefa.nome, tarefa.inicio, tarefa.painel = nome, time.time(), painel
+        tarefa.chrome = True                   # sei_caixa / sei_preparar usam o Chrome
+    em_thread(alvo)
+
+
+def verificar_sessao():
+    """0 = sessão ok; 2 = caiu; 3 = sem aba do SEI logada; 4 = Chrome fechado. O motivo (última linha do ping)
+    fica em SESSAO["motivo"]."""
+    try:
+        r = subprocess.run([PY, "sei_caixa.py", "--ping"], cwd=BASE, capture_output=True, text=True, timeout=120)
+        SC.SESSAO["motivo"] = ((r.stdout or "").strip().splitlines() or [""])[-1][:160]
+        if r.returncode == 0 and SC.LOGIN["recusada"]:    # alguém entrou à mão: o login automático volta a valer
+            SC.LOGIN.update(falhas=0, avisou=False, recusada=False)
+        return r.returncode
+    except subprocess.TimeoutExpired:
+        SC.SESSAO["motivo"] = "o ping não respondeu em 120 s"
+        return 5
+
+
+DESCR_SESSAO = {0: "ativo", 2: "caiu (entre no SEI de novo)", 3: "sem página do SEI com login",
+                4: "navegador do SEI fechado", 5: "não respondeu", 6: "navegador do SEI ocupado com outra tarefa"}
+
+# --- 2026-10-30.1: o 📈 Status mostra QUALQUER atividade (antes só a tarefa da fila e a profunda do instante)
+ATIVIDADES = {}                                  # id → (rótulo, início): trabalhos de segundo plano sem barra própria
+ATIVIDADES_TRAVA = threading.Lock()
+
+
+def com_atividade(rotulo, funcao):
+    """Envolve funcao para que, enquanto roda, apareça no 📈 Status."""
+    @functools.wraps(funcao)
+    def envolvida(*args, **kwargs):
+        chave = object()
+        with ATIVIDADES_TRAVA:
+            ATIVIDADES[chave] = (rotulo, time.time())
+        try:
+            return funcao(*args, **kwargs)
+        finally:
+            with ATIVIDADES_TRAVA:
+                ATIVIDADES.pop(chave, None)
+    return envolvida
+
+
+KILL = {"ativo": False, "desde": "", "quem": ""}
+BOT_NOME = ""                                  # @ do robô (preenchido no início, para o link de convite)
+NOMES = {}                                     # primeiro nome de cada chat (do Telegram)
+ARQ_ATIVIDADE = arquivo_privado("atividade.jsonl")
+
+
+def registrar(acao, detalhe=""):
+    """Registro das atividades de todos (o administrador aparece como "Administrador"), para o 📜 Atividade
+    e para o log do serviço (journalctl)."""
+    chat = chat_atual()
+    if acao == "botão":
+        detalhe = US.descrever_acao(detalhe)
+    print(f"AÇÃO {US.nome_de(chat)}: {acao} · {str(detalhe)[:160]}", flush=True)
+    US.alertar_uso(chat, acao, detalhe)
+    try:
+        if ARQ_ATIVIDADE.exists() and ARQ_ATIVIDADE.stat().st_size > 5_000_000:
+            linhas = ARQ_ATIVIDADE.read_text(encoding="utf-8").splitlines()[-20000:]
+            ARQ_ATIVIDADE.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+        with open(ARQ_ATIVIDADE, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "chat": chat,
+                                "nome": US.nome_de(chat), "acao": acao, "detalhe": str(detalhe)[:200]},
+                               ensure_ascii=False) + "\n")
+        ARQ_ATIVIDADE.chmod(0o600)
+    except Exception as e:
+        print(f"(registro de atividade: {e})")
+
+
+PASTA_LOGS = BASE / "logs"
+
+
+def evento(tipo, **campos):
+    """Uma linha em logs/eventos.jsonl: tarefas, chamadas do Claude, sessão, rotina, erros.
+    Nunca grava senha nem texto digitado pelos usuários."""
+    try:
+        pasta = PASTA_LOGS
+        if "unittest" in sys.modules and not os.environ.get("SEI_EVENTOS_REAIS"):
+            # M-20261107-7: os testes automáticos não gravam no log de produção (o dossiê contava erros falsos)
+            pasta = Path(tempfile.gettempdir()) / "sei_bot_testes_logs"
+        pasta.mkdir(parents=True, exist_ok=True)
+        arq = pasta / "eventos.jsonl"
+        if arq.exists() and arq.stat().st_size > 8_000_000:
+            linhas = arq.read_text(encoding="utf-8").splitlines()[-30000:]
+            arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+        with open(arq, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "tipo": tipo,
+                                "unidade": sei_unidades.ativa(), **campos},
+                               ensure_ascii=False, default=str) + "\n")
+    except Exception:
+        pass
+
+
+def _hm(txt):
+    return datetime.strptime(txt, "%H:%M").time()
+
+
+def no_intervalo(inicio, fim, agora=None):
+    """Agora está entre os horários inicio e fim (atravessando a meia-noite, se for o caso)?"""
+    t = (agora or datetime.now()).time()
+    a, b_ = _hm(inicio), _hm(fim)
+    return (t >= a or t < b_) if a > b_ else (a <= t < b_)
+
+
+def esc(t):
+    import html as _html
+    return _html.escape(str(t or ""), quote=False)
+
+
+def b(texto, dado):
+    return {"text": texto, "callback_data": dado}
+
+
+def h_(texto):
+    import html as _html
+    return _html.escape(str(texto), quote=False)
+
+
+MSG_TRAVADO = "🛑 O administrador interrompeu tudo. Não uso o Claude nem o SEI até ele liberar."
+
+
+class _Esperas(dict):
+    """chat -> {acao, extra, ate, unidade}: a unidade ativa ao perguntar fica gravada em todo ponto que cria."""
+    def __setitem__(self, chat, espera):
+        espera.setdefault("unidade", sei_unidades.ativa())
+        super().__setitem__(chat, espera)
+
+
+ESPERAS = _Esperas()            # pergunta em aberto de cada pessoa
+
+
+def normalizar_txt(t):
+    import unicodedata
+    t = "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9 ]+", " ", t).split()
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.sei_chrome as SC  # noqa: E402
+import jasei.rotinas as RT  # noqa: E402
+import jasei.usuarios as US  # noqa: E402
+import jasei.analise as AN  # noqa: E402

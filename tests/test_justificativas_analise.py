@@ -24,22 +24,22 @@ class Justificativas(unittest.TestCase):
         return p
 
     def test_vem_da_analise_e_vira_arquivo(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sei_bot, "pasta_do_processo",
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sei_bot.AN, "pasta_do_processo",
                                                                       return_value=self.pasta(tmp, JUST)), \
-                mock.patch.object(sei_bot, "BASE", Path(tmp)), mock.patch.object(sei_bot, "html_para_pdf", lambda a: a):
-            m = sei_bot.justificativas_da_analise("26180000020458")
+                mock.patch.object(sei_bot.N, "BASE", Path(tmp)), mock.patch.object(sei_bot.RD, "html_para_pdf", lambda a: a):
+            m = sei_bot.CM.justificativas_da_analise("26180000020458")
             self.assertEqual((m["id"], m["tipo"], len(m["justificativas"])), ("analise_26180000020458", "Análise aprofundada", 1))
-            arq = sei_bot.arquivo_justificativas(m)
+            arq = sei_bot.RD.arquivo_justificativas(m)
             self.assertIn("PV fora do padrão vigente", arq.read_text(encoding="utf-8"))
-            with mock.patch.object(sei_bot, "pasta_minutas", return_value=Path(tmp) / "nada"):
-                self.assertEqual(sei_bot.minuta_com_justificativas("26180000020458"), "a26180000020458")
+            with mock.patch.object(sei_bot.RD, "pasta_minutas", return_value=Path(tmp) / "nada"):
+                self.assertEqual(sei_bot.CM.minuta_com_justificativas("26180000020458"), "a26180000020458")
 
     def test_sem_justificativas_nao_oferece(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sei_bot, "pasta_do_processo",
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sei_bot.AN, "pasta_do_processo",
                                                                       return_value=self.pasta(tmp, [])), \
-                mock.patch.object(sei_bot, "pasta_minutas", return_value=Path(tmp) / "nada"):
-            self.assertIsNone(sei_bot.justificativas_da_analise("26180000020458"))
-            self.assertEqual(sei_bot.minuta_com_justificativas("26180000020458"), "")
+                mock.patch.object(sei_bot.RD, "pasta_minutas", return_value=Path(tmp) / "nada"):
+            self.assertIsNone(sei_bot.CM.justificativas_da_analise("26180000020458"))
+            self.assertEqual(sei_bot.CM.minuta_com_justificativas("26180000020458"), "")
 
     def test_lacuna_quando_falta_justificativa(self):
         with tempfile.TemporaryDirectory() as tmp:

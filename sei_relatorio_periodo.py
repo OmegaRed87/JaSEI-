@@ -25,12 +25,11 @@ from pathlib import Path
 BASE = Path.home() / "sei_coleta"
 
 
-def pasta_saida():
-    return sei_unidades.raiz() / "relatorios"
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
 import sei_relatorio as S  # noqa: E402
+pasta_saida = S.pasta_saida
 import sei_unidades
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",

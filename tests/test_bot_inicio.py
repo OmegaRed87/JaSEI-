@@ -25,25 +25,25 @@ class InicioTests(unittest.TestCase):
             "333": {"nome": "Adm", "nivel": "admin", "unidades": ["GERCON", "GEREST"]},
         }, "recusados": [], "convites": {}}), encoding="utf-8")
         self.env = []
-        ps = [patch.object(U, "BASE", base), patch.object(sei_bot, "ARQ_USUARIOS", arq),
-              patch.object(sei_bot, "CHAT_ID", 999),
-              patch.object(sei_bot, "enviar", side_effect=lambda t, **k: self.env.append((t, k))),
-              patch.object(sei_bot, "editar", side_effect=lambda m, t, **k: self.env.append((t, k))),
-              patch.object(sei_bot, "contar_caixa", return_value=7),
-              patch.object(sei_bot, "linhas_afastamentos_inicio", return_value=""),
-              patch.object(sei_bot, "linhas_pessoal_inicio", return_value="")]
+        ps = [patch.object(U, "BASE", base), patch.object(sei_bot.US, "ARQ_USUARIOS", arq),
+              patch.object(sei_bot.N, "CHAT_ID", 999),
+              patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: self.env.append((t, k))),
+              patch.object(sei_bot.N, "editar", side_effect=lambda m, t, **k: self.env.append((t, k))),
+              patch.object(sei_bot.MN, "contar_caixa", return_value=7),
+              patch.object(sei_bot.R, "linhas_afastamentos_inicio", return_value=""),
+              patch.object(sei_bot.R, "linhas_pessoal_inicio", return_value="")]
         for p in ps:
             p.start()
             self.addCleanup(p.stop)
         self.addCleanup(self.tmp.cleanup)
-        sei_bot.ESCOLHEU_CAIXA.update({111, 333, "111", "333"})
+        sei_bot.MN.ESCOLHEU_CAIXA.update({111, 333, "111", "333"})
 
     def em(self, chat, f, *a, **k):
-        with patch.object(sei_bot, "chat_atual", return_value=chat):
+        with patch.object(sei_bot.N, "chat_atual", return_value=chat):
             return f(*a, **k)
 
     def teclado(self, chat):
-        return self.em(chat, sei_bot.teclado_fixo)["keyboard"]
+        return self.em(chat, sei_bot.MN.teclado_fixo)["keyboard"]
 
     def test_admin_com_varias_caixas_tem_3_linhas_de_3(self):
         t = self.teclado(333)
@@ -62,13 +62,13 @@ class InicioTests(unittest.TestCase):
     def test_rotulo_novo_e_antigo_levam_ao_mesmo_destino(self):
         for rotulo, dado in ANTIGOS.items():
             with self.subTest(rotulo=rotulo):
-                alvo = sei_bot.botao_do_rotulo(rotulo) or sei_bot.ROTULOS_FIXOS[rotulo.lower()]
+                alvo = sei_bot.MN.botao_do_rotulo(rotulo) or sei_bot.MN.ROTULOS_FIXOS[rotulo.lower()]
                 self.assertEqual(alvo, dado)
         for rotulo in ADMIN_VARIAS:
-            self.assertTrue(sei_bot.botao_do_rotulo(rotulo), rotulo)
+            self.assertTrue(sei_bot.MN.botao_do_rotulo(rotulo), rotulo)
 
     def test_inicio_novo_manda_so_texto_e_teclado_fixo(self):
-        self.em(333, sei_bot.mostrar_menu, "inicio")
+        self.em(333, sei_bot.MN.mostrar_menu, "inicio")
         texto, k = self.env[-1]
         self.assertIn("keyboard", k["botoes"])
         self.assertNotIn("inline_keyboard", k["botoes"])
@@ -77,25 +77,25 @@ class InicioTests(unittest.TestCase):
     def test_novidade_em_processo_acompanhado_aparece_no_texto_do_inicio(self):
         # antes o aviso ia como selo "(2)" no botão 📥 Caixa embaixo da mensagem; sem os botões, vai no texto
         acomp = {"processos": {"a": {"novos": 1}, "b": {"novos": 3}, "c": {}}}
-        with patch.object(sei_bot, "ler_acomp", return_value=acomp):
-            self.em(333, sei_bot.mostrar_menu, "inicio")
+        with patch.object(sei_bot.R, "ler_acomp", return_value=acomp):
+            self.em(333, sei_bot.MN.mostrar_menu, "inicio")
         self.assertIn("2 processos acompanhados com novidade", self.env[-1][0])
-        with patch.object(sei_bot, "ler_acomp", return_value={"processos": {"c": {}}}):
-            self.em(333, sei_bot.mostrar_menu, "inicio")
+        with patch.object(sei_bot.R, "ler_acomp", return_value={"processos": {"c": {}}}):
+            self.em(333, sei_bot.MN.mostrar_menu, "inicio")
         self.assertNotIn("com novidade", self.env[-1][0])
 
     def test_inicio_editado_fica_sem_botoes(self):
-        self.em(111, sei_bot.mostrar_menu, "inicio", 55)
+        self.em(111, sei_bot.MN.mostrar_menu, "inicio", 55)
         self.assertEqual(self.env[-1][1]["botoes"], {"inline_keyboard": []})
 
     def test_outros_menus_continuam_com_botoes(self):
-        self.em(111, sei_bot.mostrar_menu, "caixa")
+        self.em(111, sei_bot.MN.mostrar_menu, "caixa")
         self.assertIn("go:caixa", [x["callback_data"] for l in self.env[-1][1]["botoes"]["inline_keyboard"] for x in l])
 
     def test_saudacao_usa_corpo_do_texto_e_teclado_fixo(self):
-        with patch.object(sei_bot, "resumo_rapido", return_value=""), \
-                patch.object(sei_bot, "chat_atual", return_value=111):
-            self.assertTrue(sei_bot.conversa("oi"))
+        with patch.object(sei_bot.MN, "resumo_rapido", return_value=""), \
+                patch.object(sei_bot.N, "chat_atual", return_value=111):
+            self.assertTrue(sei_bot.MN.conversa("oi"))
         texto, k = self.env[-1]
         self.assertIn("Você também pode digitar", texto)
         self.assertIn("keyboard", k["botoes"])

@@ -104,9 +104,9 @@ def ler_notas_gap(xlsx):
     linha, _ = achar_colunas(ws, ROT_GAP)
     c_tr = cols["trecho"]
     dados = [r for r in range(linha + 1, ws.max_row + 1)
-             if norm_rotulo(ws.cell(r, c_tr).value) in ("pv", "bl", "cx", "el", "e.l.")
-             and numero(ws.cell(r, cols["comp"]).value)]
+             if norm_rotulo(ws.cell(r, c_tr).value) in ("pv", "bl", "cx", "el", "e.l.")]
     c_comp = _col_com_numero(ws, cols["comp"], dados)
+    dados = [r for r in dados if numero(ws.cell(r, c_comp).value)]
     c_prof = cols.get("prof")
     c_escor = next((c.column for row in ws.iter_rows(max_row=30) for c in row
                     if norm_rotulo(c.value) == "escoramento"), None)   # m² de escoramento (só acima de 2 m)
@@ -179,6 +179,12 @@ def ler_nota_pav(xlsx):
         linha, cols = achar_colunas(ws, ROT_PAV)
         if not {"comp", "largura"} <= set(cols):
             continue
+        cab = lambda k: " ".join(norm_rotulo(ws.cell(r, cols[k]).value) for r in range(max(1, linha - 1), linha + 3))
+        if "corte" in cols and cols["largura"] == cols["corte"]:   # "largura do corte" à esquerda da largura da pista
+            cols["largura"] = next((c.column for r in range(max(1, linha - 1), linha + 3) for c in ws[r]
+                                    if norm_rotulo(c.value).startswith("largura") and c.column != cols["corte"]),
+                                   cols["largura"])
+        em_mm = {k for k in ("tubo", "corte") if k in cols and re.search(r"\bmm\b", cab(k))}
         ant = {}
         for r in range(linha + 1, ws.max_row + 1):
             cel = lambda k: ws.cell(r, cols[k]).value if k in cols else None
@@ -190,9 +196,10 @@ def ler_nota_pav(xlsx):
             # 2026-11-09.10: linha sem logradouro nem largura (célula mesclada com a de cima) herda as da linha de cima
             local, largura = str(cel("local") or "").strip() or ant.get("local", ""), numero(cel("largura")) or ant.get("largura")
             ant = {"local": local, "largura": largura}
-            cm = lambda v: v / 100 if v and v > 5 else v       # Ø e largura do corte em cm na nota
+            # Ø e largura do corte em cm na nota; em mm pelo cabeçalho, ou Ø > 250 (não há tubo de 2,5 m)
+            cm = lambda v, k: v / 1000 if v and (k in em_mm or k == "tubo" and v > 250) else v / 100 if v and v > 5 else v
             out.append({"local": local, "largura": largura, "comp": comp,
-                        "tubo": cm(numero(cel("tubo"))), "largura_corte": cm(numero(cel("corte"))),
+                        "tubo": cm(numero(cel("tubo")), "tubo"), "largura_corte": cm(numero(cel("corte")), "corte"),
                         "area": numero(cel("area")), "caimento": str(cel("caimento") or "").strip(),
                         "inicio": str(cel("inicio") or "").strip(), "fim": str(cel("fim") or "").strip(),
                         "recomposicao": "tubo" in cols,          # nota de recomposição de vala (Ø tubo, corte)
@@ -232,16 +239,27 @@ def _pts(e):
     return [p for p in (e.get("c") or e.get("p"),) if p]
 
 
-def _caixa_perfil(ents):
-    pts = [p for e in ents if (e.get("cam") or "").upper().startswith(PERFIL) for p in _pts(e)]
-    if not pts:
-        return None
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    return min(xs), min(ys), max(xs), max(ys)
+def _caixa_perfil(ents, folga=5):
+    """Uma caixa por perfil: as entidades F-VT a até 2 × folga umas das outras formam um grupo. Uma caixa só em volta
+    de todos os perfis cobria a planta quando eles ficavam em lados opostos dela."""
+    cxs = []
+    for e in ents:
+        pts = _pts(e) if (e.get("cam") or "").upper().startswith(PERFIL) else []
+        if not pts:
+            continue
+        b = [min(p[0] for p in pts) - folga, min(p[1] for p in pts) - folga,
+             max(p[0] for p in pts) + folga, max(p[1] for p in pts) + folga]
+        while toca := [c for c in cxs if c[0] <= b[2] and b[0] <= c[2] and c[1] <= b[3] and b[1] <= c[3]]:
+            for c in toca:
+                cxs.remove(c)
+            b = [min(c[0] for c in toca + [b]), min(c[1] for c in toca + [b]),
+                 max(c[2] for c in toca + [b]), max(c[3] for c in toca + [b])]
+        cxs.append(b)
+    return [(c[0] + folga, c[1] + folga, c[2] - folga, c[3] - folga) for c in cxs]
 
 
-def _dentro(pts, cx):
-    return cx and pts and all(cx[0] <= x <= cx[2] and cx[1] <= y <= cx[3] for x, y in pts)
+def _dentro(pts, cxs):
+    return pts and any(all(cx[0] <= x <= cx[2] and cx[1] <= y <= cx[3] for x, y in pts) for cx in cxs or [])
 
 
 def rotulos_de_texto(txt, pos=None, origem=""):
@@ -306,16 +324,27 @@ def eixos_pav(ents, nome_arquivo):
     logo abaixo dele; início/fim = menor/maior estaca, em metros (estaca × 20 + resto)."""
     txt = [e for e in ents if e["t"] == "TEXT" and e.get("p")]
     titulos = [e for e in txt if norm_rotulo(e["txt"]).startswith("perfil ")]
-    est = {}
+    est, duvida = {}, set()
     for e in txt:
         if not (e.get("cam") or "").upper().startswith(PERFIL) or e in titulos:
             continue
         acima = [t for t in titulos if t["p"][1] > e["p"][1]]
-        for m in RE_ESTACA.finditer(e["txt"]) if acima else ():
-            t = min(acima, key=lambda t: t["p"][1] - e["p"][1])
+        if not acima:
+            continue
+        # a linha de títulos mais perto acima (perfis empilhados, LD/LE); na mesma linha (lado a lado), o mais perto em X
+        dy = min(t["p"][1] - e["p"][1] for t in acima)
+        linha = sorted((t for t in acima if t["p"][1] - e["p"][1] <= dy + 5), key=lambda t: abs(t["p"][0] - e["p"][0]))
+        t = linha[0]
+        ambiguo = len(linha) > 1 and abs(linha[1]["p"][0] - e["p"][0]) - abs(t["p"][0] - e["p"][0]) < \
+            0.2 * abs(linha[1]["p"][0] - e["p"][0])
+        for m in RE_ESTACA.finditer(e["txt"]):
             est.setdefault(t["txt"].strip(), []).append(int(m[1]) * 20 + float(m[2].replace(",", ".")))
+            duvida |= {t["txt"].strip()} if ambiguo else set()
     return [{"nome": re.sub(r"(?i)^perfil\s+", "", t), "inicio": min(v), "final": max(v),
-             "origem": f"DWG {nome_arquivo}, perfil \"{t}\" (estacas PIV)"} for t, v in est.items()]
+             "origem": f"DWG {nome_arquivo}, perfil \"{t}\" (estacas PIV)"}
+            | ({"aviso": f"L. PAV: estacas do perfil \"{t}\" ({nome_arquivo}) ficam a distância parecida de dois títulos "
+                         f"de perfil — conferir início e fim do eixo"} if t in duvida else {})
+            for t, v in est.items()]
 
 
 def medir_pav(des, camadas, nome_arquivo):
@@ -686,8 +715,16 @@ def medir_tronco(rede, notas):
         pv.setdefault(p["nome"], p)
     proj_c = [p for p in rede["pvs"] if p["projeto"]]
     out = []
+    todos = {}
+    for p in rede["pvs"]:
+        todos.setdefault(p["nome"], []).append(p)
     for t in notas:
         de, pa = pv.get(_nome_pv(t["de"])), _nome_pv(t["para"])
+        if de and pa in todos and t.get("comp") and len(todos[_nome_pv(t["de"])]) + len(todos[pa]) > 2:
+            # nome de PV repetido em duas redes do mesmo DWG: o par (montante, jusante) cuja distância mais se
+            # aproxima do comprimento do quadro (sem isso, a 2ª rede media o trecho da 1ª)
+            de, pv[pa] = min(((a, b) for a in todos[_nome_pv(t["de"])] for b in todos[pa]),
+                             key=lambda ab: abs(math.dist(ab[0]["c"], ab[1]["c"]) - t["comp"]))
         best, cor = None, None
         for pts, c in rede["candidatos"] if de else []:
             antes = best
@@ -750,8 +787,9 @@ def _nota_cobre(sub, nota):
         m = re.match(r"(?i)\s*pv\s*-?\s*(\d+\w?)\b", n.get("inicio") or "")
         if not m or not str(n.get("fim") or "").strip().upper().startswith("PV") or not n.get("comp"):
             continue
-        k, soma = m[1].upper(), 0.0
-        while k in por_de:
+        k, soma, vistos = m[1].upper(), 0.0, set()
+        while k in por_de and k not in vistos:          # quadro com ciclo (PV 3→4 e 4→3): para em vez de travar
+            vistos.add(k)
             soma += por_de[k]["comp"] or 0
             if not diverge(soma, n["comp"]):
                 return n["origem"]
@@ -1280,11 +1318,18 @@ def _para_xlsx(arq):
         yield Path(sei_orcamento.para_xlsx(arq, Path(tmp)))
 
 
-RE_REV = re.compile(r"(?<![a-z])rev(?:isao)?\.?\s*\(?0*(\d+)|(?<![a-z0-9])r\.?0*(\d+)(?![\d])")
+# "R07" só no fim do nome (antes da extensão): "Rua R7", "QD R1", "R. R05" são logradouro/quadra, não revisão
+RE_REV = re.compile(r"(?<![a-z])rev(?:isao)?\.?\s*\(?0*(\d+)|(?<![a-z0-9])r\.?0*(\d+)(?=\)?\s*(?:\.[a-z0-9]{1,5})?$)")
+RE_NAO_REV = re.compile(r"(?:^|[^a-z])(?:rua|r|qd|quadra|lt|lote|av|avenida|trecho)\.?[\s-]*$")
+
+
+def _busca_rev(s):
+    m = RE_REV.search(s)
+    return None if m and m[2] and RE_NAO_REV.search(s[:m.start()]) else m
 
 
 def revisao_do_desenho(nome):
-    m = RE_REV.search(norm_rotulo(nome).replace("_", " "))
+    m = _busca_rev(norm_rotulo(nome).replace("_", " "))
     return f"{int(m[1] or m[2]):02d}" if m else None
 
 
@@ -1292,7 +1337,9 @@ def so_ultima_revisao(arquivos):
     """Mesmo arquivo em várias revisões (rev 02, rev 03): fica só a mais nova. Devolve (ficam, descartados)."""
     por_base = {}
     for a in map(Path, arquivos):
-        base = (RE_REV.sub("", norm_rotulo(a.stem).replace("_", " ")).strip(" -_"), a.suffix.lower())
+        s = norm_rotulo(a.stem).replace("_", " ")
+        m = _busca_rev(s)
+        base = ((s[:m.start()] + s[m.end():] if m else s).strip(" -_"), a.suffix.lower())
         rev = int(revisao_do_desenho(a.name) or -1)
         por_base.setdefault(base, []).append((rev, a))
     ficam, fora = [], []
@@ -1434,7 +1481,7 @@ def levantamento(arquivos, escopo=None, o_que_entra=None):
                     redes.append((_grupo(a.name), m["rede"]))
                 pav_recs += [m["pav_rec"]] if m.get("pav_rec") and not dren else []
                 restauracoes += [m["restauracao"]] if m.get("restauracao") else []
-                perfis.append(("pav" not in norm_rotulo(a.name), not m["pav"].get("eixos"), m["pav"]))
+                perfis.append(("pav" not in norm_rotulo(a.name), not m["pav"].get("eixos"), m["pav"], a.name))
             tipo = "DWG"
         elif ext == ".pdf":
             m = medir_pdf(a)
@@ -1463,7 +1510,16 @@ def levantamento(arquivos, escopo=None, o_que_entra=None):
             if tipo != "nota PAV" and _drenagem(a.name):
                 revs.append((a.name, _rev(a.name)))
     perfis.sort(key=lambda x: x[:2])                    # eixos do DWG de pavimentação antes dos perfis da drenagem
-    eixos = perfis[0][2].get("eixos") or [] if perfis else []
+    eixos, av_eixos = {}, []                            # todos os DWG da melhor categoria; via repetida: revisão maior
+    for x in sorted((x for x in perfis if x[:2] == perfis[0][:2]), key=lambda x: -int(revisao_do_desenho(x[3]) or -1)):
+        for e in x[2].get("eixos") or []:
+            e0 = eixos.setdefault(e["nome"], e)
+            if e0 is not e and round(e0["final"] - e0["inicio"], 2) != round(e["final"] - e["inicio"], 2):
+                av_eixos.append(f"L. PAV: o eixo \"{e['nome']}\" aparece em dois DWG com extensão diferente "
+                                f"({e0['final'] - e0['inicio']:.2f} m em {e0['origem']}; {e['final'] - e['inicio']:.2f} m "
+                                f"em {e['origem']}) — usado o da revisão mais nova; conferir")
+    eixos = list(eixos.values())
+    av_eixos += [e["aviso"] for e in eixos if e.get("aviso")]
     trafego = next((x[2]["trafego"] for x in perfis if x[2].get("trafego")), None)
     div = _revisao_dos_quadros(grupos, quadros_pdf, revs)     # antes da legenda: ela classifica o quadro novo
     rede, ramais, recup, premissas, avisos, div_rede = levantar_ramais(
@@ -1481,4 +1537,4 @@ def levantamento(arquivos, escopo=None, o_que_entra=None):
     return {"gap": {"trechos": trechos}, "pav": {"trechos": pav, "areas": pav_areas, "eixos": eixos,
                                                                 "trafego": trafego}, "divergencias": div + div_rede,
             "sem_medida": sem, "erros": erros, "arquivos": arqs, "descartados": [a.name for a in descartados],
-            "rede": rede, "ramais": ramais, "recuperacao": recup, "premissas": premissas, "avisos": avisos}
+            "rede": rede, "ramais": ramais, "recuperacao": recup, "premissas": premissas, "avisos": avisos + av_eixos}

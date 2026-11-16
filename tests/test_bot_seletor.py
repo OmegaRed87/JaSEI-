@@ -23,14 +23,14 @@ class SeletorTests(unittest.TestCase):
             "222": {"nome": "Chefe", "nivel": "gerente", "unidades": ["GERCON", "GEREST"]},
         }, "recusados": [], "convites": {}}), encoding="utf-8")
         self.enviados = []
-        self.patches = [patch.object(U, "BASE", self.base), patch.object(sei_bot, "ARQ_USUARIOS", arq),
-                        patch.object(sei_bot, "CHAT_ID", 999),
-                        patch.object(sei_bot, "enviar", side_effect=lambda t, **k: self.enviados.append((t, k))),
-                        patch.object(sei_bot, "editar", side_effect=lambda m, t, **k: self.enviados.append((t, k))),
-                        patch.object(sei_bot, "contar_caixa", return_value=7)]
+        self.patches = [patch.object(U, "BASE", self.base), patch.object(sei_bot.US, "ARQ_USUARIOS", arq),
+                        patch.object(sei_bot.N, "CHAT_ID", 999),
+                        patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: self.enviados.append((t, k))),
+                        patch.object(sei_bot.N, "editar", side_effect=lambda m, t, **k: self.enviados.append((t, k))),
+                        patch.object(sei_bot.MN, "contar_caixa", return_value=7)]
         for p in self.patches:
             p.start()
-        sei_bot.ESCOLHEU_CAIXA.clear()
+        sei_bot.MN.ESCOLHEU_CAIXA.clear()
 
     def tearDown(self):
         for p in self.patches:
@@ -38,61 +38,61 @@ class SeletorTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def em(self, chat, f, *a, **k):
-        with patch.object(sei_bot, "chat_atual", return_value=chat), \
-             U.usar(sei_bot.unidade_ativa_de(chat)):
+        with patch.object(sei_bot.N, "chat_atual", return_value=chat), \
+             U.usar(sei_bot.US.unidade_ativa_de(chat)):
             return f(*a, **k)
 
     def test_escolhas_simultaneas_nao_se_perdem(self):
         import threading, time
-        real = sei_bot._ler_unidades_ativas
+        real = sei_bot.US._ler_unidades_ativas
         def lento():                       # abre a janela da corrida: ler, esperar, gravar
             d = real(); time.sleep(0.05); return d
-        u = json.loads(sei_bot.ARQ_USUARIOS.read_text(encoding="utf-8"))
+        u = json.loads(sei_bot.US.ARQ_USUARIOS.read_text(encoding="utf-8"))
         u["usuarios"]["333"] = {"nome": "Bia", "nivel": "gerente", "unidades": ["GERCON", "GEREST"]}
-        sei_bot.ARQ_USUARIOS.write_text(json.dumps(u), encoding="utf-8")
-        with patch.object(sei_bot, "_ler_unidades_ativas", side_effect=lento):
-            ts = [threading.Thread(target=sei_bot.definir_unidade_ativa, args=(c, "GERCON")) for c in (222, 333)]
+        sei_bot.US.ARQ_USUARIOS.write_text(json.dumps(u), encoding="utf-8")
+        with patch.object(sei_bot.US, "_ler_unidades_ativas", side_effect=lento):
+            ts = [threading.Thread(target=sei_bot.US.definir_unidade_ativa, args=(c, "GERCON")) for c in (222, 333)]
             [t.start() for t in ts]; [t.join() for t in ts]
-        d = sei_bot._ler_unidades_ativas()
+        d = sei_bot.US._ler_unidades_ativas()
         self.assertEqual((d.get("222"), d.get("333")), ("GERCON", "GERCON"))
 
     def test_seletor_lista_unidades_do_usuario(self):
-        t = sei_bot.teclado_seletor(222)
+        t = sei_bot.MN.teclado_seletor(222)
         self.assertEqual(callbacks(t), ["sx:GEREST", "sx:GERCON"])
         self.assertIn("💰 GERCON", t["inline_keyboard"][1][0]["text"])
         self.assertIn("7", t["inline_keyboard"][1][0]["text"])
 
     def test_inicio_multiunidade_mostra_seletor_primeiro(self):
-        self.em(222, sei_bot.mostrar_menu, "inicio")
+        self.em(222, sei_bot.MN.mostrar_menu, "inicio")
         self.assertIn("sx:GERCON", callbacks(self.enviados[-1][1]["botoes"]))
 
     def test_escolher_unidade_abre_menu_com_marcador(self):
-        self.em(222, sei_bot.escolher_caixa, "GERCON", None)
+        self.em(222, sei_bot.MN.escolher_caixa, "GERCON", None)
         texto, k = self.enviados[-1]
         self.assertTrue(texto.startswith("📍 <b>💰 GERCON</b>"), texto[:40])
         self.assertIn("📍 Caixas", [x["text"] for l in k["botoes"]["keyboard"] for x in l])   # só no teclado fixo
-        self.assertEqual(sei_bot.unidade_ativa_de(222), "GERCON")
+        self.assertEqual(sei_bot.US.unidade_ativa_de(222), "GERCON")
 
     def test_teclado_fixo_tem_trocar_caixa_so_para_multiunidade(self):
-        rotulos = lambda chat: [x["text"] for l in sei_bot.teclado_fixo(chat)["keyboard"] for x in l]
+        rotulos = lambda chat: [x["text"] for l in sei_bot.MN.teclado_fixo(chat)["keyboard"] for x in l]
         self.assertIn("📍 Caixas", rotulos(222))
         self.assertNotIn("📍 Caixas", rotulos(111))
-        self.assertEqual(sei_bot.botao_do_rotulo("📍 Caixas"), "sx:?")
-        self.assertEqual(sei_bot.ROTULOS_FIXOS["📍 trocar caixa"], "sx:?")
-        self.assertEqual(sei_bot.ROTULOS_FIXOS["🔁 trocar caixa"], "sx:?")   # teclado antigo
+        self.assertEqual(sei_bot.MN.botao_do_rotulo("📍 Caixas"), "sx:?")
+        self.assertEqual(sei_bot.MN.ROTULOS_FIXOS["📍 trocar caixa"], "sx:?")
+        self.assertEqual(sei_bot.MN.ROTULOS_FIXOS["🔁 trocar caixa"], "sx:?")   # teclado antigo
 
     def test_rotulo_antigo_do_teclado_vira_o_botao(self):
-        with patch.object(sei_bot, "tratar_botao") as tb, patch.object(sei_bot, "tratar") as tr:
-            self.em(111, sei_bot.texto_livre, "⚙️ Varrer e analisar")
+        with patch.object(sei_bot.RO, "tratar_botao") as tb, patch.object(sei_bot.RO, "tratar") as tr:
+            self.em(111, sei_bot.MN.texto_livre, "⚙️ Varrer e analisar")
             self.assertEqual(tb.call_args[0][0]["data"], "aj:acoes")
-            self.em(111, sei_bot.texto_livre, "📈 Status")
+            self.em(111, sei_bot.MN.texto_livre, "📈 Status")
             self.assertEqual(tr.call_args[0][0]["text"], "/status")
 
     def test_usuario_so_gerest_menu_inalterado(self):
-        self.em(111, sei_bot.mostrar_menu, "inicio")
+        self.em(111, sei_bot.MN.mostrar_menu, "inicio")
         texto, k = self.enviados[-1]
         self.assertNotIn("📍", texto)
-        self.assertNotIn("📍 Caixas", [x["text"] for l in sei_bot.teclado_fixo(111)["keyboard"] for x in l])
+        self.assertNotIn("📍 Caixas", [x["text"] for l in sei_bot.MN.teclado_fixo(111)["keyboard"] for x in l])
 
     def test_cartao_de_outra_caixa_oferece_trabalhar_como(self):
         def cartao(numero):
@@ -101,28 +101,28 @@ class SeletorTests(unittest.TestCase):
         resumo = type("R", (), {"cartao_processo": staticmethod(cartao),
                                 "achar_pasta": staticmethod(lambda n: U.ativa() == "GEREST" or None),
                                 "formatar_numero": staticmethod(lambda n: n)})
-        sei_bot.definir_unidade_ativa(222, "GERCON")
-        with patch.object(sei_bot, "modulo_resumo", return_value=resumo), \
-             patch.object(sei_bot, "procurar_no_sei") as procurar:
-            self.em(222, sei_bot.enviar_cartao, "26.18.000001400-8")
+        sei_bot.US.definir_unidade_ativa(222, "GERCON")
+        with patch.object(sei_bot.N, "modulo_resumo", return_value=resumo), \
+             patch.object(sei_bot.SC, "procurar_no_sei") as procurar:
+            self.em(222, sei_bot.CM.enviar_cartao, "26.18.000001400-8")
         procurar.assert_not_called()
         self.assertIn("tc:GEREST:26180000014008", callbacks(self.enviados[-1][1]["botoes"]))
 
     def test_tc_passa_para_a_unidade_do_cartao(self):   # revisão final: os botões do cartão seguem a unidade
-        sei_bot.definir_unidade_ativa(222, "GERCON")
+        sei_bot.US.definir_unidade_ativa(222, "GERCON")
         visto = {}
-        with patch.object(sei_bot, "enviar_cartao", side_effect=lambda n, **k: visto.setdefault("u", U.ativa())):
-            self.em(222, sei_bot.trabalhar_como, "GEREST", "26180000014008")
+        with patch.object(sei_bot.CM, "enviar_cartao", side_effect=lambda n, **k: visto.setdefault("u", U.ativa())):
+            self.em(222, sei_bot.MN.trabalhar_como, "GEREST", "26180000014008")
         self.assertEqual(visto["u"], "GEREST")
-        self.assertEqual(sei_bot.unidade_ativa_de(222), "GEREST")
+        self.assertEqual(sei_bot.US.unidade_ativa_de(222), "GEREST")
 
     def test_caixa_mostra_marcador_para_multiunidade(self):
         resumo = type("R", (), {"caixa_pagina": staticmethod(lambda f, pg, eu=None: {"texto": "CAIXA", "pagina": 1,
                                                                                       "paginas": 1, "total": 0})})
-        with patch.object(sei_bot, "modulo_resumo", return_value=resumo), patch.object(sei_bot, "quem_sou", return_value={}):
-            self.em(222, sei_bot.cmd_caixa, "/caixa")
+        with patch.object(sei_bot.N, "modulo_resumo", return_value=resumo), patch.object(sei_bot.US, "quem_sou", return_value={}):
+            self.em(222, sei_bot.CM.cmd_caixa, "/caixa")
             self.assertTrue(self.enviados[-1][0].startswith("📍 <b>📐 GEREST</b>"))
-            self.em(111, sei_bot.cmd_caixa, "/caixa")
+            self.em(111, sei_bot.CM.cmd_caixa, "/caixa")
             self.assertTrue(self.enviados[-1][0].startswith("CAIXA"))
 
 

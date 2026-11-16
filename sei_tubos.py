@@ -34,7 +34,7 @@ FISSURA_POR_M = {"PA1": 40.0, "PA2": 60.0, "PA3": 90.0, "PA4": 120.0}
 PAREDE_PA1 = {300: 45, 400: 45, 500: 50, 600: 60, 700: 66, 800: 72, 900: 75, 1000: 80, 1100: 90, 1200: 96, 1300: 105,
               1500: 120, 1750: 140, 2000: 160}
 PREMISSAS = {"peso_solo": 18.0,          # kN/m³
-             "k_mu": 0.150,              # K·μ' de Marston para solo comum (areia e pedregulho 0,165; argila 0,130)
+             "k_mu": 0.150,              # K·μ' de Marston para solo saturado (ABTC, Tabela 1: areia e pedregulho 0,165; argila 0,130)
              "folga_vala": 0.60,         # largura da vala = diâmetro externo + 0,60 m
              "roda": 75.0,               # kN por roda (veículo de 450 kN), contato de 0,20 m × 0,50 m
              "espalhamento": 1.4,        # a carga da roda abre 35° de cada lado: lado + 1,4 × recobrimento
@@ -89,8 +89,17 @@ def carga(dn, recobrimento, sob_via=True):
     roda = 0.0
     if sob_via:
         impacto = 1.3 if h < 0.3 else 1.2 if h < 0.6 else 1.1 if h < 0.9 else 1.0
-        area = (0.20 + p["espalhamento"] * h) * (0.50 + p["espalhamento"] * h)
-        roda = impacto * p["roda"] / area * min(de, 0.50 + p["espalhamento"] * h)
+        # superposição das rodas (El Debs/Fiorelli 2005, Fig. 5.25); reproduz o exemplo da ABTC, Guia do Consumidor 2021, pág. 20
+        comp = 0.20 + p["espalhamento"] * (h + 0.75 * de)   # no sentido do tubo, até 3/4 do De; 3 rodas a 1,50 m
+        larg = 0.50 + p["espalhamento"] * h                 # transversal; 2 rodas a 2,00 m
+        n_comp, comp = (3, comp + 3.0) if comp > 1.5 else (1, comp)
+        n_larg, larg = (2, larg + 2.0) if larg > 2.0 else (1, larg)
+        varias = impacto * n_comp * n_larg * p["roda"] / (comp * larg) * min(de, larg)
+        # com pouco recobrimento a roda isolada pesa mais que o conjunto espalhado: vale a mais desfavorável das duas
+        # (o guia da ABTC não traz a fórmula; só com as rodas somadas a classe baixaria em recobrimento raso)
+        larg1 = 0.50 + p["espalhamento"] * h
+        uma = impacto * p["roda"] / ((0.20 + p["espalhamento"] * h) * larg1) * min(de, larg1)
+        roda = max(uma, varias)
     return {"terra": terra, "roda": roda, "ensaio": (terra + roda) / p["fator_equivalencia"]}
 
 

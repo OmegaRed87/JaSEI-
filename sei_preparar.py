@@ -220,6 +220,18 @@ def escolher_cargo(opcoes, cargo):
     return escolha
 
 
+async def abrir_documento(page, arvore, doc, estado):
+    """Clica no documento da árvore e espera o quadro trocar para ele (num SEI lento, ler 3 s depois do clique
+    lia a tela anterior). Não abriu: para."""
+    antes = sei_caixa.urls_vis(page)
+    estado["alerta_doc"] = None
+    await clicar(arvore.locator(f"#anchor{doc['id']}"))
+    if not await sei_caixa.esperar_troca(page, antes, estado):
+        raise Parou(f"o documento {doc['texto']} não abriu"
+                    + (f" (o SEI avisou: {estado['alerta_doc'][:150]})" if estado.get("alerta_doc") else "")
+                    + "; não fiz nada nele")
+
+
 async def assinar_documento(page, estado, numero, doc_ref, quem):
     """Abre o documento na árvore, clica em Assinar Documento, preenche assinante, cargo e
     senha e assina. Confere se ficou assinado."""
@@ -233,8 +245,7 @@ async def assinar_documento(page, estado, numero, doc_ref, quem):
     if not doc:
         raise Parou(f"o documento {doc_ref} não está na árvore do processo")
     etapa(f"Abrindo o documento {doc['texto']}")
-    await clicar(arvore.locator(f"#anchor{doc['id']}"))
-    await asyncio.sleep(3)
+    await abrir_documento(page, arvore, doc, estado)
     antes = await contar_assinaturas(page, texto_do_frame)       # coassinatura: já pode haver assinaturas
     etapa("Clicando em Assinar Documento")
     await clicar(await achar_em_quadros(page, ['a:has(img[title*="Assinar Documento"])', 'a[title*="Assinar Documento"]',
@@ -401,11 +412,15 @@ async def link_do_tipo(page, tipo, espera=ESPERA):
 NIVEIS_SEI = {"Público": "optPublico", "Restrito": "optRestrito", "Sigiloso": "optSigiloso"}
 
 
-async def marcar_nivel(page, nivel):
+async def marcar_nivel(page, nivel_pedido):
     """Marca Público/Restrito/Sigiloso no cadastro e confere se ficou marcado (o SEI 4 esconde o círculo
     verdadeiro atrás de um desenho, então o clique pode cair no lugar errado sem dar erro). O SEI de
-    Goiânia não pede hipótese legal nem justificativa: o robô não mexe nisso."""
-    ident = NIVEIS_SEI.get(nivel, "optPublico")
+    Goiânia não pede hipótese legal nem justificativa: o robô não mexe nisso. Aceita "restrito", "PUBLICO"…;
+    nível que não seja um dos três para (antes, virava Público)."""
+    nivel = {_sem_acento(k): k for k in NIVEIS_SEI}.get(_sem_acento(nivel_pedido))
+    if not nivel:
+        raise Parou(f"nível de acesso desconhecido ({nivel_pedido}): use Público, Restrito ou Sigiloso; não marquei nada")
+    ident = NIVEIS_SEI[nivel]
     for f in page.frames:
         loc = f.locator(f"#{ident}, input[type=radio][value*='{nivel[:4]}']").first
         try:
@@ -683,8 +698,7 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
     if not doc:
         raise Parou(f"o documento {doc_ref} não está na árvore do processo")
     etapa(f"Abrindo o documento {doc['texto']}")
-    await clicar(arvore.locator(f"#anchor{doc['id']}"))
-    await asyncio.sleep(3)
+    await abrir_documento(page, arvore, doc, estado)
     assinantes = await assinantes_no_documento(page, texto_do_frame)
     if assinantes:
         raise Parou(f"o documento já está assinado por {', '.join(assinantes[:3])}: só edito documento sem assinatura")
@@ -716,8 +730,11 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
                 break
         if not link:
             raise Parou("o editor deste documento já estava aberto e não achei como recarregá-lo")
-        antigo.on("dialog", lambda d: asyncio.ensure_future(d.accept()))   # "alterações não salvas" da janela velha
+        estado["alerta_doc"] = None
+        antigo.on("dialog", lambda d: dialogo_do_editor_antigo(d, estado))
         await asyncio.wait_for(antigo.goto(link, wait_until="domcontentloaded"), 60)
+        if estado.get("alerta_doc"):             # ex.: "Este documento já foi assinado… Deseja editar?": recusado
+            raise Parou(f"o SEI avisou ao reabrir o editor ({estado['alerta_doc'][:150]}); recusei o aviso e não editei nada")
         editor = await pagina_do_editor(contexto, set(contexto.pages) - {antigo}, 60)
     else:
         paginas_antes = set(contexto.pages)
@@ -727,6 +744,7 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         editor = await pagina_do_editor(contexto, paginas_antes, 60)
     if not editor:
         raise Parou("o editor do documento não abriu")
+    await conferir_editor(editor, sei_doc)
     await asyncio.sleep(2)
     secoes = await editor.evaluate(JS_SECOES)
     try:
@@ -764,7 +782,48 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         pass                                         # o editor fica aberto, como no "criar" (não se fecha janela pelo robô)
 
 
+def dialogo_do_editor_antigo(d, estado):
+    """Janela velha do editor sendo recarregada: só o aviso de sair da página ("alterações não salvas") é aceito.
+    Qualquer outro aviso do SEI (documento já assinado, por exemplo) é recusado e guardado, e a edição para: aceitar
+    sozinho poderia derrubar as assinaturas do documento."""
+    if d.type == "beforeunload":
+        asyncio.ensure_future(d.accept())
+    else:
+        estado["alerta_doc"] = d.message or "aviso sem texto"
+        asyncio.ensure_future(d.dismiss())
+
+
+async def conferir_editor(editor, sei_doc):
+    """A janela do editor é de OUTRO documento? Só para quando o título ou o texto da janela trazem número SEI de
+    outro documento e não o do pedido. Sem número nenhum para comparar, segue como antes: as trocas exatas já param
+    se o texto não bater, e parar aqui bloquearia toda edição caso o SEI não ponha o número no título."""
+    if not sei_doc:
+        return
+    vistos = set()
+    for ler in (lambda: editor.title(), lambda: editor.evaluate("() => document.body ? document.body.innerText : ''")):
+        try:
+            texto = await asyncio.wait_for(ler(), 10) or ""
+        except Exception:
+            continue
+        if sei_doc in texto:
+            return
+        vistos.update(re.findall(r"(?<!\d)\d{6,9}(?!\d)", texto))
+    if vistos:
+        raise Parou(f"a janela do editor que abriu não é do documento {sei_doc}: não editei nada")
+
+
 # ------------------------------------------------------------ nome na árvore (Consultar/Alterar Documento)
+async def nome_no_documento(page, doc_id, nome):
+    """O nome aparece no próprio documento alterado na árvore (não em outro documento qualquer)?"""
+    for f in page.frames:
+        try:
+            if f.name == "ifrArvore" and nome[:30] in await f.locator(f"#anchor{doc_id}").inner_text(timeout=2000):
+                return True
+        except Exception:
+            pass
+    return False
+
+
 async def alterar_nome(page, estado, numero, doc_ref, nome):
     """Abre o documento, Consultar/Alterar Documento, grava o nome na árvore (ex.: "87/2026") e salva."""
     etapa(f"Abrindo o processo {numero}")
@@ -797,14 +856,10 @@ async def alterar_nome(page, estado, numero, doc_ref, nome):
     await asyncio.sleep(4)
     if estado.get("alerta_doc"):
         raise Parou(f"o SEI não salvou: {estado['alerta_doc'][:150]}")
-    for _ in range(10):                              # confere na árvore
-        for f in page.frames:
-            try:
-                if f.name == "ifrArvore" and nome[:30] in await f.locator("body").inner_text(timeout=2000):
-                    return {"ok": True, "acao": "nome", "documento": doc["texto"], "nome": nome,
-                            "mensagem": f"Nome na árvore gravado: {nome} ({doc['texto']})."}
-            except Exception:
-                pass
+    for _ in range(10):                              # confere na árvore, no próprio documento
+        if await nome_no_documento(page, doc["id"], nome):
+            return {"ok": True, "acao": "nome", "documento": doc["texto"], "nome": nome,
+                    "mensagem": f"Nome na árvore gravado: {nome} ({doc['texto']})."}
         await asyncio.sleep(2)
     raise Parou(f"salvei, mas não vi \"{nome}\" na árvore: confira o documento no SEI")
 

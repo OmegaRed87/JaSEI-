@@ -1,0 +1,1311 @@
+"""jasei/redacao.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+import jasei.relatorios as R  # noqa: E402,F401
+import jasei.pergunte as PG  # noqa: E402,F401
+import jasei.unidades.gerest as E  # noqa: E402,F401
+import jasei.processo_novo as PN  # noqa: E402,F401
+
+
+def confirmar_assinatura(digitos, ordem, msg_id):
+    import html as _html
+    chat = N.chat_atual()
+    mat = US.matricula_de(chat)
+    if not US.pode_assinar(chat) or not mat:
+        N.enviar("🔒 Para assinar por aqui, é preciso ter a matrícula informada e a autorização do administrador. Peça ao administrador.")
+        return
+    c = N.modulo_resumo().documento_cartao(digitos, ordem)
+    if not c:
+        N.enviar("❌ Não encontrei esse documento na coleta. Abra o processo de novo e escolha o documento.")
+        return
+    orgao_ass = (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("orgao") or "SEINFRA"
+    quem = ("você (credencial guardada)" if chat == N.CHAT_ID and SC.tem_credencial()
+            else f"{US.nome_de(chat)} ({mat} · órgão {orgao_ass})")
+    texto = (f"✍️ <b>Assinar {_html.escape(c['nome'])}?</b>\nComo: <b>{_html.escape(quem)}</b>\n"
+             + (f"Já assinado{' por ' + _html.escape(c['assinado_por']) if c.get('assinado_por') else ''}: a sua "
+                "assinatura será <b>acrescentada</b> (coassinatura).\n" if c.get("coassinatura") else "") + "\n"
+             + c["texto"].split("\n\n", 1)[-1][:2500]
+             + "\n\n⚠️ <b>A assinatura no SEI tem validade jurídica em nome de quem assina.</b> Confira o texto "
+               "(o completo está em 📎 Baixar para ler) antes de confirmar.")
+    N.editar(msg_id, texto, botoes={"inline_keyboard": [[N.b("✅ Li e quero assinar", f"sk:{digitos}:{ordem}")],
+                                                     [N.b("📎 Baixar para ler", f"dl:{digitos}:{ordem}"),
+                                                      N.b("✖️ Cancelar", f"dk:{digitos}:{ordem}")]]})
+
+
+def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assinantes=None):
+    """Depois de uma assinatura feita pelo robô, atualiza o cartão sem nova análise: o documento em dados.json
+    (assinado, por quem, quando), a produção da unidade e, se a análise apontava esse documento como
+    "em construção", a situação na GEREST. Anota o número no estado/ para a próxima varredura não tratar essa
+    assinatura como andamento novo (e não gastar o plano reanalisando)."""
+    pasta = AN.pasta_do_processo(digitos)
+    if not pasta:
+        return
+    try:
+        arq = pasta / "dados.json"
+        reg = json.loads(arq.read_text(encoding="utf-8"))
+        nomes = []
+        for d in reg.get("documentos", []):
+            if str(d.get("ordem")) != str(ordem):
+                continue
+            atuais = [x.strip() for x in (d.get("assinado_por") or "").split(";") if x.strip()]
+            for n_ in (assinantes or []) + [assinante]:
+                if n_ and n_ not in atuais:
+                    atuais.append(n_)
+            d.update(assinado=True, assinado_arvore=True, assinado_em=quando, assinado_por="; ".join(atuais))
+            nomes = atuais
+            m_sei = re.search(r"\((\d{6,9})\)\s*$", d.get("nome", "") or "")
+            numsei = numsei or (m_sei.group(1) if m_sei else "")
+        prod = reg.get("producao_unidade") if isinstance(reg.get("producao_unidade"), dict) else {}
+        for item in prod.get("atual", []) + prod.get("anteriores", []):
+            if str(item.get("ordem")) == str(ordem):
+                item.update(assinado=True, situacao=f"assinado em {quando} por {'; '.join(nomes) or assinante}")
+        N._gravar_json_atomico(arq, reg, indent=1)
+    except Exception as e:
+        N.evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
+    try:
+        an = pasta / "analise.json"
+        if an.exists() and numsei:
+            a = json.loads(an.read_text(encoding="utf-8"))
+            dg = a.get("documento_gerest") or {}
+            if str(numsei) in str(dg.get("documento", "")) and "constru" in str(dg.get("situacao", "")).lower():
+                dg["situacao"] = "pronto e assinado"
+                a["documento_gerest"] = dg
+                a.setdefault("historico", []).append({"em": datetime.now().strftime("%Y-%m-%d"),
+                                                      "mudou": f"documento {numsei} assinado pelo robô ({assinante})"})
+                N._gravar_json_atomico(an, a, indent=1)
+    except Exception as e:
+        N.evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
+    try:
+        alvo = re.sub(r"\D", "", digitos)
+        for arq_e in (sei_unidades.raiz() / "estado").glob("*.json"):
+            if arq_e.name.startswith("_") or re.sub(r"\D", "", arq_e.stem) != alvo:
+                continue
+            e = json.loads(arq_e.read_text(encoding="utf-8"))
+            if numsei and str(numsei) not in e.get("assinados_robo", []):
+                e["assinados_robo"] = (e.get("assinados_robo", []) + [str(numsei)])[-50:]
+                N._gravar_json_atomico(arq_e, e)
+            break
+    except Exception as e:
+        N.evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
+
+
+def assinar(digitos, ordem, senha=None):
+    """Roda a assinatura (tarefa com barra). Senha só pela entrada padrão; nunca registrada."""
+    chat = N.chat_atual()
+    if not US.pode_assinar(chat) or not US.matricula_de(chat):
+        N.registrar("assinatura", f"bloqueada (sem permissão) {digitos}:{ordem}")
+        N.enviar("🔒 Para assinar por aqui, é preciso ter a matrícula informada e a autorização do administrador. Peça ao administrador.")
+        return
+    c_doc = N.modulo_resumo().documento_cartao(digitos, ordem)
+    if not c_doc or not c_doc.get("assinavel"):
+        N.enviar("❌ Não posso assinar esse documento: ele está cancelado, é de outra unidade e já foi assinado, não é "
+               "documento interno ou o processo não está na caixa.")
+        return
+    if N.tarefa.ocupada():
+        N.enviar(N.msg_ocupado())
+        return
+    r = DC.sei_docs("listar", digitos)
+    d = next((x for x in r.get("documentos", []) if str(x["ordem"]) == str(ordem)), None)
+    if not d:
+        N.enviar("❌ Não encontrei esse documento na coleta. Abra o processo de novo e escolha o documento.")
+        return
+    numero = r["numero"]
+    if senha is None and not (chat == N.CHAT_ID and SC.tem_credencial()):
+        MN.perguntar("senha_assinatura", f"{digitos}:{ordem}")
+        return
+    u_ass = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
+    entrada = "" if senha is None else json.dumps({"usuario": US.matricula_de(chat), "senha": senha,
+                                                   "cargo": u_ass.get("cargo", ""), "orgao": u_ass.get("orgao") or "SEINFRA"})
+    painel = N.Painel(f"Assinando {d['nome'][:40]}", "✍️")
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe=f"processo {numero}", forcar=True)
+    feitos = {"n": 0}
+
+    def ao_ler(linha):
+        if linha.startswith("ETAPA:"):
+            feitos["n"] += 1
+            painel.atualizar(min(feitos["n"] / 7, 0.95), etapa=linha[6:].strip())
+
+    def fim(codigo, ultimas):
+        try:
+            res = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+        except Exception:
+            res = {"ok": False, "mensagem": "não terminou"}
+        N.registrar("assinatura", f"{numero} · {d['nome']} · {'ok' if res.get('ok') else 'falhou'}")
+        if res.get("ok"):
+            quem_assinou = res.get("novo_assinante") or (US.nome_de(chat) if chat != N.CHAT_ID else "") or US.matricula_de(chat)
+            registrar_assinatura_local(digitos, ordem, d.get("numsei"), quem_assinou,
+                                       res.get("assinado_em") or datetime.now().strftime("%d/%m/%Y %H:%M"),
+                                       res.get("assinantes"))
+            painel.concluir(res.get("mensagem", "Documento assinado.") + " O cartão já mostra a assinatura.")
+            if chat != N.CHAT_ID:
+                N.enviar(f"✍️ <b>{N.sem_tags(US.nome_de(chat))}</b> assinou pelo Já SEI!: {N.sem_tags(d['nome'])} ({numero}).",
+                       html=True, chat=N.CHAT_ID)
+        else:
+            painel.concluir(res.get("mensagem", "Não consegui assinar. Abra o documento no SEI e confira."), "⚠️")
+        try:                                     # volta ao cartão do documento (já com a assinatura nova)
+            DC.cmd_documento(digitos, ordem)
+        except Exception as e:
+            N.evento("erro", onde="voltar ao cartão", erro=repr(e)[:200])
+
+    N.rodar_em_segundo_plano("assinatura", [N.PY, "sei_preparar.py", "assinar", numero, d["numsei"] or str(ordem)], fim,
+                           ao_ler=ao_ler, painel=painel, entrada=entrada)
+    del entrada, senha
+
+
+def pasta_minutas():
+    return sei_unidades.raiz() / "minutas"
+TIPOS_DOC = ["Despacho", "Ofício", "Memorando", "Nota Técnica", "Informação", "Parecer"]   # sem modelo: o Claude redige
+STATUS_MINUTA = {"rascunho": "📝 Rascunho", "aprovada": "✅ Aprovada", "no_sei": "📤 Criada no SEI (sem assinatura)"}
+
+
+def caminho_minuta(mid):
+    return pasta_minutas() / f"{re.sub(r'[^0-9_]', '', mid)}.json"
+
+
+def ler_minuta(mid):
+    try:
+        return json.loads(caminho_minuta(mid).read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def gravar_minuta(m):
+    pasta_minutas().mkdir(parents=True, exist_ok=True)
+    N._gravar_json_atomico(caminho_minuta(m["id"]), m, indent=1)
+
+
+def nova_minuta(digitos, tipo, modo, texto_usuario=""):
+    pasta_minutas().mkdir(parents=True, exist_ok=True)
+    n = 1 + max([int(p.stem.split("_")[1]) for p in pasta_minutas().glob(f"{digitos}_*.json")] or [0])
+    m = {"id": f"{digitos}_{n}", "numero": N.modulo_resumo().formatar_numero(digitos), "tipo": tipo, "tipo_sei": tipo,
+         "modo": modo, "status": "rascunho", "texto_usuario": texto_usuario, "texto": "", "ajuste": "",
+         "pedido_usuario": "", "versoes": [], "criado_em": datetime.now().isoformat(timespec="minutes"),
+         "por": US.nome_de(N.chat_atual())}
+    gravar_minuta(m)
+    return m
+
+
+def processar_minuta(mid, titulo, depois=None):
+    """Chama o Claude Code para redigir, revisar ou ajustar a minuta (com barra). depois(mid): o que fazer com o texto
+    pronto (padrão: mostrar a minuta)."""
+    if N.tarefa.ocupada():
+        N.enviar(N.msg_ocupado())
+        return
+    m = ler_minuta(mid)
+    if not m or not AN.achar_claude():
+        N.enviar("❌ Não consegui preparar a redação: a minuta não foi encontrada ou o Claude não está disponível. "
+               "Peça de novo; se repetir, avise o administrador.")
+        return
+    painel = N.Painel(titulo, "📝")
+    painel.atualizar(None, etapa="O Claude está redigindo o texto…",
+                     detalhe="costuma levar de 1 a 4 min", forcar=True)
+
+    def alvo():
+        try:
+            arq = caminho_minuta(mid)
+            antes = json.loads(arq.read_text(encoding="utf-8")).get("texto", "")
+            inicio = time.time()
+            instr = AN.instrucao_de("redigir-documento.md", f"{m['numero']} {arq}")
+            codigo, saida = AN.rodar_claude(instr, painel)
+            novo = ler_minuta(mid) or {}
+            novo["modelo"] = AN.modelo_para(instr)         # 2026-11-09: o 🧭 semanal compara por modelo
+            if arq.stat().st_mtime >= inicio - 5 and novo.get("texto") and novo.get("texto") != antes:
+                if antes:
+                    novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
+                novo["status"] = "rascunho"
+                gravar_minuta(novo)
+                painel.concluir("Texto pronto. Confira abaixo.")
+                (depois or mostrar_minuta)(mid)
+                if novo.get("justificativas"):          # 2026-10-26.1: o material do analista já vai junto
+                    enviar_justificativas(mid)
+            elif novo.get("escolher_tipo") and arq.stat().st_mtime >= inicio - 5 and not novo.get("texto"):
+                motivo = "; ".join(str(x) for x in (novo.get("alertas") or [])[:2]) or "sem explicação"
+                painel.concluir(f"O Claude concluiu que não há resposta a redigir agora: {motivo}", "ℹ️")
+            else:
+                painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
+        finally:
+            N.tarefa.liberar()
+
+    if not N.tarefa.ocupar(titulo.lower(), painel):
+        painel.concluir(N.msg_ocupado(), "⏳")
+        return
+    N.em_thread(alvo)
+
+
+ARQ_TIPOS_DOCUMENTO = N.BASE / "estado" / "_tipos_documento.json"   # lista oficial do SEI (sei_preparar.py tipos-doc)
+
+
+def responder_automatico(digitos, msg_id=None):
+    """✍️ Responder (só o administrador): o Claude escolhe o documento que responde ao processo (um modelo da GEREST
+    ou um tipo da lista oficial do SEI) e redige; sem nada a conferir, o robô já cria o rascunho no SEI e oferece
+    assinar. Nada é assinado nem enviado sem você."""
+    if N.tarefa.ocupada():
+        N.enviar(N.msg_ocupado())
+        return
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    pasta = AN.pasta_do_processo(numero)
+    if not pasta or not (pasta / "analise.json").exists():
+        N.enviar("Este processo ainda não tem análise. Toque em 🧠 Analisar e, depois, em Responder.")
+        return
+    m = nova_minuta(digitos, "Resposta (o Claude escolhe o tipo)", "redigir")
+    m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.relative_to(N.BASE)),
+              "modelos": [{"id": x.get("id"), "nome": x.get("nome"), "tipo_sei": x.get("tipo_sei"),
+                           "arquivo": f"modelos/{x.get('arquivo')}"} for x in PN.ler_modelos()]})
+    rv = arq_revisao(digitos)
+    if rv and rv.exists() and (ler_revisao(digitos) or {}).get("concluida_em"):
+        m["revisao_pendencias"] = str(rv)
+    gravar_minuta(m)
+    aviso = ("📝 <b>Responder</b>\nO Claude escolhe o tipo de documento e redige. Se não houver nada a conferir, crio o "
+             "rascunho no SEI e mostro para você revisar e assinar.")
+    N.editar(msg_id, aviso) if msg_id else N.enviar(aviso, html=True)
+    pedir_orientacao(m)                              # 2026-11-01.1: a instrução vem antes da redação
+
+
+def ajustar_minuta_automatica(m):
+    """Depois do ✍️ Responder: aplica o modelo da GEREST que o Claude escolheu (como gerar_peca) e confere se o tipo
+    existe na lista oficial do SEI (m["tipo_ok"])."""
+    mod = next((x for x in PN.ler_modelos() if x.get("id") == m.get("modelo_id")), None) if m.get("modelo_id") else None
+    if mod:
+        tipo_sei = mod.get("tipo_sei") or "Despacho"
+        m.update({"tipo": mod.get("nome") or m.get("tipo"), "tipo_sei": TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei),
+                  "modelo": str(PN.PASTA_MODELOS / mod["arquivo"]), "numerada": modelo_numerado(mod)})
+        if m["numerada"]:
+            m["nome_arvore"] = mod.get("nome_arvore") or "Técnica {numero}"
+    tipo = m.get("tipo_sei") or m.get("tipo") or ""
+    tipo = TIPO_SEI_CORRIGIDO.get(tipo, tipo)
+    try:
+        lista = json.loads(ARQ_TIPOS_DOCUMENTO.read_text(encoding="utf-8")).get("tipos", [])
+    except Exception:
+        lista = []
+    if lista:
+        exato = next((t for t in lista if t == tipo), None) or next((t for t in lista if t.lower() == tipo.lower()), None)
+        m["tipo_ok"] = bool(exato)
+        tipo = exato or tipo
+    m["tipo_sei"] = tipo
+    if not m.get("tipo") or m["tipo"].startswith("Resposta (o Claude"):
+        m["tipo"] = tipo
+
+
+def responder_depois_de_redigir(mid):
+    """Texto pronto: mostra para você e, sem pendência (itens a conferir, nº da GEREST, tipo fora da lista do SEI),
+    cria o rascunho no SEI. Depois de criado, o robô oferece assinar (depois_de_criar)."""
+    m = ler_minuta(mid)
+    if not m:
+        return
+    ajustar_minuta_automatica(m)
+    if not m.get("nivel_acesso"):
+        try:
+            reg = json.loads((AN.pasta_do_processo(m["numero"]) / "dados.json").read_text(encoding="utf-8"))
+        except Exception:
+            reg = {}
+        m["nivel_acesso"] = "Restrito" if reg.get("acesso_restrito") or reg.get("restrito") else "Público"
+    gravar_minuta(m)
+    mostrar_minuta(mid)
+    falta = []
+    if marcas_conferir(m.get("texto")):
+        falta.append("os itens marcados para conferir (🔎 Conferir)")
+    if m.get("numerada") and not m.get("numero_peca"):
+        falta.append(f"o número do documento na {sei_unidades.ativa()} (📝 Informar o número)")
+    if m.get("tipo_ok") is False:
+        falta.append(f"o tipo \"{m.get('tipo_sei')}\", que não está na lista do SEI (em 📝 Revisar o texto, peça outro tipo)")
+    if falta:
+        N.enviar("⚠️ Antes de criar no SEI, resolva " + " e ".join(falta) + ". Depois, toque em 📤 Criar no SEI.")
+        return
+    m["status"] = "aprovada"
+    gravar_minuta(m)
+    N.enviar(f"📤 Criando o rascunho de <b>{m.get('tipo_sei')}</b> no SEI (nível de acesso: {m['nivel_acesso']}). Ele fica "
+           "pronto para você revisar e assinar: nada é assinado nem enviado sem a sua confirmação.", html=True)
+    N.em_thread(RT.depois_da_tarefa, preparar_no_sei, "criar", mid.split("_")[0], mid)
+
+
+CAMPOS_JUSTIFICATIVA = (("exigencia", "O que se pede"), ("onde", "Onde ver no processo"),
+                         ("constatado", "O que o projeto apresenta"), ("norma", "Fundamento"),
+                         ("calculo", "Cálculo"), ("argumento", "Como sustentar com o projetista"),
+                         ("atende_se", "Para dar o item como atendido"))
+
+
+def arquivo_justificativas(m):
+    """2026-10-26.1: 📚 Justificativas da peça técnica, só para o analista (nunca vai ao SEI): por item, o que se
+    pede, onde está no processo, a norma, o cálculo e como argumentar. PDF pelo Chromium; sem ele, o .html."""
+    import html as _html
+    esc = lambda t: _html.escape(str(t or ""), quote=False)
+    itens = [j for j in m.get("justificativas") or [] if isinstance(j, dict)]
+    if not itens:
+        return None
+    cartoes = []
+    entrada = m.get("entrada")                       # 2026-11-13: desenho de apoio feito pelo robô a partir dos dados de cálculo
+    if entrada is None:
+        try:
+            entrada = json.loads((AN.pasta_do_processo(m.get("numero")) / "calculos_entrada.json").read_text(encoding="utf-8"))
+        except Exception:
+            entrada = None
+    for j in itens:
+        if not isinstance(j.get("desenho"), dict) and entrada:
+            try:
+                import sei_desenho
+                auto = sei_desenho.desenho_automatico(" ".join(str(j.get(k) or "") for k in
+                                                               ("item", "titulo", "exigencia", "onde", "constatado", "calculo")), entrada)
+                if auto:
+                    j = {**j, "desenho": auto}
+            except Exception as e:
+                print(f"(desenho automático da justificativa {j.get('item')}: {e})")
+        linhas = "".join(f"<dt>{rot}</dt><dd>{'<pre>' + esc(j[k]) + '</pre>' if k == 'calculo' else esc(j[k])}</dd>"
+                         for k, rot in CAMPOS_JUSTIFICATIVA if str(j.get(k) or "").strip())
+        desenho = ""                                 # 2026-11-12.11: perfil dos trechos, quando o item é de cotas
+        if isinstance(j.get("desenho"), dict):
+            try:
+                import sei_desenho
+                desenho = sei_desenho.figura(j["desenho"])
+            except Exception as e:
+                print(f"(desenho da justificativa {j.get('item')}: {e})")
+        cartoes.append(f"<section><h2><span>{esc(j.get('item'))}</span> {esc(j.get('titulo'))}</h2><dl>{linhas}</dl>"
+                       f"{desenho}</section>")
+    fora = [str(x) for x in m.get("alertas") or [] if str(x).strip()]
+    fora_html = ("<section class='alertas'><h2>Atenção / pontos deixados fora do documento</h2><ul>"
+                 + "".join(f"<li>{esc(x)}</li>" for x in fora) + "</ul></section>") if fora else ""
+    titulo = f"{m.get('tipo', '')}" + (f" nº {m['numero_peca']}" if m.get("numero_peca") else "")
+    html = f"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>Justificativas</title><style>
+@page {{ size: A4; margin: 16mm 14mm; }}
+body {{ font-family: "DejaVu Sans", sans-serif; font-size: 10.5pt; color: #1d2328; line-height: 1.45; }}
+header {{ border-bottom: 2px solid #1f5f8b; margin-bottom: 14px; padding-bottom: 6px; }}
+header h1 {{ font-size: 15pt; margin: 0; color: #1f5f8b; }} header p {{ margin: 2px 0; color: #555; font-size: 9.5pt; }}
+section {{ border: 1px solid #cdd6dd; border-radius: 6px; padding: 8px 12px; margin: 0 0 10px; break-inside: avoid; }}
+h2 {{ font-size: 11.5pt; margin: 0 0 6px; }} h2 span {{ background: #1f5f8b; color: #fff; border-radius: 4px; padding: 1px 6px; margin-right: 4px; }}
+dl {{ margin: 0; display: grid; grid-template-columns: 48mm 1fr; gap: 3px 10px; }}
+dt {{ font-weight: bold; color: #1f5f8b; }} dd {{ margin: 0; }}
+pre {{ font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; white-space: pre-wrap; margin: 0; background: #f3f6f8; padding: 4px 6px; border-radius: 4px; }}
+.alertas {{ border-color: #d9a441; background: #fffaf0; }} .alertas h2 {{ color: #8a5a00; }}
+figure.desenho {{ margin: 8px 0 0; break-inside: avoid; }} figure.desenho svg {{ display: block; width: 100%; height: auto; }}
+figure.desenho figcaption {{ font-size: 8.5pt; color: #555; margin-top: 2px; }}
+</style></head><body><header><h1>Justificativas para o analista</h1>
+<p>{esc(titulo)} · processo {esc(m.get('numero'))}</p>
+<p>Material de apoio interno: não vai ao SEI. Cada item mostra onde o problema está e como sustentá-lo diante do projetista.</p></header>
+{''.join(cartoes)}{fora_html}</body></html>"""
+    pasta = N.BASE / "envios"
+    pasta.mkdir(parents=True, exist_ok=True)
+    arq_html = pasta / f"justificativas_{m['id']}.html"
+    arq_html.write_text(html, encoding="utf-8")
+    return html_para_pdf(arq_html)
+
+
+def html_para_pdf(arq_html):
+    """PDF de uma página HTML pelo Chromium sem janela; sem ele (ou se falhar), devolve o próprio .html."""
+    arq_pdf = arq_html.with_suffix(".pdf")
+    navegador = shutil.which("chromium") or shutil.which("chromium-browser")
+    if navegador:
+        try:
+            arq_pdf.unlink(missing_ok=True)
+            subprocess.run([navegador, "--headless", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
+                            f"--user-data-dir={(N.BASE / 'envios' / '.chromium_pdf').resolve()}",
+                            f"--print-to-pdf={arq_pdf.resolve()}", arq_html.resolve().as_uri()], capture_output=True, timeout=120)
+            if arq_pdf.exists() and arq_pdf.stat().st_size > 0:
+                return arq_pdf
+        except Exception as e:
+            print(f"(PDF de {arq_html.name}: {e})")
+    return arq_html
+
+
+def enviar_justificativas(mid):
+    m = CM.justificativas_da_analise(mid[1:]) if re.fullmatch(r"a\d{10,}", mid) else ler_minuta(mid)
+    arq = arquivo_justificativas(m) if m else None
+    if arq:
+        N.enviar_arquivo(arq, f"⚖️ Justificativas · {m.get('tipo', '')} · {m['numero']} (só para o analista)")
+    else:
+        N.enviar("ℹ️ Esta minuta não tem justificativas: elas acompanham só as análises técnicas mais recentes. "
+               "Para tê-las nesta, toque em 📝 Revisar o texto e peça para refazer.")
+
+
+SITUACAO_CONFORMIDADE = {"conforme": "✅", "com ressalvas": "⚠️", "não conforme": "❌", "nao conforme": "❌"}
+
+
+def linhas_conformidade(m):
+    """🏛️ Conformidade com a normativa da SEINFRA (gravada pelo Claude em "conformidade_seinfra" a cada redação ou
+    revisão): situação geral e os itens que não estão conformes."""
+    import html as _html
+    esc_ = lambda t: _html.escape(str(t or ""), quote=False)
+    c = m.get("conformidade_seinfra")
+    if not m.get("texto"):
+        return []
+    if not isinstance(c, dict) or not c.get("situacao"):
+        return ["", "❔ <b>Normativa da SEINFRA</b>: não conferida nesta versão. Para conferir, toque em 📝 Revisar o texto."]
+    sit = str(c["situacao"]).strip().lower()
+    linhas = ["", f"{SITUACAO_CONFORMIDADE.get(sit, '❔')} <b>Normativa da SEINFRA</b>: <b>{esc_(sit)}</b>"
+              + (f"\n<i>{esc_(str(c.get('resumo'))[:300])}</i>" if c.get("resumo") else "")]
+    itens = [i for i in c.get("itens") or [] if isinstance(i, dict)]
+    ruins = [i for i in itens if str(i.get("situacao", "")).lower() not in ("conforme", "ok", "")]
+    ok = len(itens) - len(ruins)
+    if ok:
+        linhas.append(f"✅ {N.plural(ok, 'critério')} {'conforme' if ok == 1 else 'conformes'}")
+    for i in ruins[:6]:
+        linhas.append(f"{SITUACAO_CONFORMIDADE.get(str(i.get('situacao')).lower(), '⚠️')} {esc_(i.get('criterio'))}"
+                      + (f": {esc_(str(i.get('observacao'))[:180])}" if i.get("observacao") else ""))
+    return linhas
+
+
+def mostrar_minuta(mid, msg_id=None):
+    import html as _html
+    m = ler_minuta(mid)
+    if not m:
+        N.enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
+        return
+    esc = lambda t: _html.escape(str(t or ""), quote=False)
+    linhas = [f"📝 <b>{esc(m['tipo'])}</b>" + (f" nº {esc(m['numero_peca'])}" if m.get("numero_peca") else
+                                             " nº XX/202X" if m.get("numerada") else "") + f" · {esc(m['numero'])}",
+              f"{STATUS_MINUTA.get(m['status'], m['status'])}" + (f" · para <b>{esc(m['destinatario'])}</b>" if m.get("destinatario") else ""),
+              f"Assunto: <i>{esc(m['assunto'])}</i>" if m.get("assunto") else ""]
+    texto = m.get("texto") or ""
+    limite = 2600                                   # o texto inteiro vai no ⬇️ Baixar .txt
+    if m.get("pedido_usuario"):
+        linhas.append(f"Sua instrução: <i>{esc(str(m['pedido_usuario'])[:200])}</i>")
+    linhas += linhas_conformidade(m)                # 2026-11-01.1: antes do texto, a conferência com a normativa
+    linhas += ["", "📎 <b>Texto</b> <i>(toque para abrir)</i>",
+               f"<blockquote expandable>{esc(texto[:limite])}{'… (continua no arquivo .txt)' if len(texto) > limite else ''}</blockquote>"]
+    marcas = marcas_conferir(texto)
+    m["conferir"] = marcas                          # a lista acompanha as marcas que ainda estão no texto
+    for rot, chave, icone in (("Sugestões da revisão", "sugestoes", "ℹ️"), ("Atenção antes de assinar", "alertas", "⚠️"),
+                              ("Conferir com você antes de ir ao SEI", "conferir", "🔎")):
+        itens = [str(x) for x in (m.get(chave) or []) if str(x).strip()]
+        if itens:
+            linhas.append(f"{icone} <b>{rot}</b>\n" + "\n".join(f"• {esc(x[:200])}" for x in itens[:8]))
+    try:                                            # 🔁 o que a análise anterior pediu e foi atendido
+        ant = N.modulo_resumo().linhas_atendimento(m, maximo=6)
+        if ant:
+            linhas.append(ant)
+    except Exception as e:
+        print(f"(pedidos anteriores na minuta: {e})")
+    if m.get("fundamentacao"):
+        linhas.append(f"⚖️ <i>{esc(str(m['fundamentacao'])[:300])}</i>")
+    t = "\n".join(x for x in linhas if x)
+    if len(t) > 4000:                               # muitas sugestões: corta as listas, não o HTML
+        t = "\n".join(x for x in linhas[:6] if x) + "\n<i>(as sugestões e os alertas completos estão no arquivo .txt)</i>"
+    teclado = []
+    if m["modo"] == "revisar" and m.get("texto_usuario") and m["status"] == "rascunho":
+        teclado.append([N.b("✅ Usar o revisado", f"ma:{mid}"), N.b("◀️ Manter o meu", f"mu:{mid}")])
+    elif marcas and m["status"] != "no_sei":
+        teclado.append([N.b(f"🔎 Conferir {N.plural(len(marcas), 'item', 'itens')}", f"mc:{mid}"),
+                        N.b("📝 Revisar o texto", f"mj:{mid}")])
+    elif m["status"] == "rascunho":
+        teclado.append([N.b("✅ Aprovar o texto", f"ma:{mid}"), N.b("📝 Revisar o texto", f"mj:{mid}")])
+    if m.get("numerada"):
+        linha_num = [N.b(f"📝 Nº {m['numero_peca']}" if m.get("numero_peca") else "📝 Informar o número", f"pnx:{mid}")]
+        if m["status"] == "no_sei" and not m.get("nome_gravado"):
+            linha_num.append(N.b("📝 Nome na árvore", f"pnm:{mid}"))
+        teclado.append(linha_num)
+    if m["status"] in ("aprovada", "no_sei") and not marcas:
+        if m["status"] == "aprovada":             # já criado: o botão criava um 2º rascunho no mesmo processo
+            teclado.append([N.b("📤 Criar no SEI", f"ms:{mid}")])
+        teclado.append([N.b("📝 Revisar o texto", f"mj:{mid}")])
+    teclado.append([N.b("📎 Baixar o texto", f"mt:{mid}"), N.b("✖️ Descartar", f"mx:{mid}")])
+    if m.get("justificativas"):
+        teclado.append([N.b("⚖️ Justificativas", f"mf:{mid}")])
+    teclado.append([N.b("📄 Cartão do processo", f"pc:{mid.split('_')[0]}")])
+    nivel = US.nivel_de(N.chat_atual())
+    teclado = [[x for x in l if US.permitido(nivel, botao=x["callback_data"])] for l in teclado]
+    botoes = {"inline_keyboard": [l for l in teclado if l]}
+    if msg_id:
+        N.editar(msg_id, t, botoes=botoes)
+    else:
+        N.enviar(t, html=True, botoes=botoes)
+
+
+def destinos_sugeridos(digitos):
+    """Unidades citadas na sugestão de resposta e por onde o processo passou."""
+    pasta = AN.pasta_do_processo(digitos)
+    if not pasta:
+        return []
+    try:
+        a = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
+        reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    texto = " ".join(str(a.get(k, "")) for k in ("provavel_resposta", "competencia"))
+    citadas = re.findall(r"\b(?:SEINFRA/)?(GER[A-Z]{2,5}|DIR[A-Z]{2,6}|SUP[A-Z]{2,6}|SECGER|GAB)\b", texto)
+    passou = [x.get("unidade", "").split("/")[-1] for x in reg.get("andamentos", [])]
+    vistos, saida = set(), []
+    for u in citadas + [reg.get("remetente_unidade", "").split("/")[-1]] + passou:
+        if u and u != "GEREST" and u not in vistos:
+            vistos.add(u)
+            saida.append(u)
+    return saida[:6]
+
+
+def ja_criada_no_sei(m):
+    """A minuta já virou documento no SEI? Avisa e devolve True: criar de novo deixaria dois rascunhos no processo."""
+    if not m or m.get("status") != "no_sei":
+        return False
+    N.enviar("📤 Este documento já foi criado no SEI"
+           + (f" ({N.esc(m.get('documento_sei'))})" if m.get("documento_sei") else "")
+           + ". Para mudar o texto, toque em 📝 Revisar o texto. Para outro documento, redija uma minuta nova.", html=True)
+    return True
+
+
+def resultado_do_preparar(codigo, ultimas, acao):
+    """Lê o envios/_preparar.json desta execução. Com o navegador ocupado (código 6) o sei_preparar sai antes de
+    apagar o arquivo: o que está lá é de outra execução e não pode ser mostrado como resultado deste pedido."""
+    if codigo == 6:
+        return {"ok": False, "mensagem": N.MSG_NAVEGADOR_OCUPADO + " Peça de novo em alguns minutos."}
+    try:
+        r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {"ok": False, "mensagem": "\n".join(ultimas[-4:])}
+    if r.get("acao") and r["acao"] != acao:      # sobra de outra ação
+        return {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or "A tarefa no SEI não terminou."}
+    return r
+
+
+def preparar_no_sei(acao, digitos, alvo):
+    """Roda o sei_preparar.py (cria rascunho ou prepara envio) com barra. Só o administrador."""
+    if N.tarefa.ocupada():
+        N.enviar(N.msg_ocupado())
+        return
+    if acao == "enviar" and SC.modo_chrome() == "oculto":
+        # a tela de envio fica para você clicar em Enviar: o Chrome precisa estar visível
+        N.enviar("ℹ️ Para você conferir e clicar em Enviar, vou deixar o navegador do SEI visível antes de preparar.")
+
+        def mostrar_e_preparar():
+            SC.trocar_modo_chrome("visivel")
+            if SC.modo_chrome() == "visivel":
+                preparar_no_sei(acao, digitos, alvo)
+        N.em_thread(mostrar_e_preparar)
+        return
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    if acao == "criar":
+        m = ler_minuta(alvo)
+        if ja_criada_no_sei(m):                  # qualquer caminho (ms, mk, mv): um documento só por minuta
+            return
+        titulo, args, passos = f"Criando {m['tipo']} no SEI", ["criar", numero, str(caminho_minuta(alvo))], 8
+        if nome_arvore_da_minuta(m):
+            passos += 6
+    elif acao == "nome":
+        m = ler_minuta(alvo)
+        ref = m.get("numero_sei") or f"ultimo:{m.get('tipo_sei') or m['tipo']}"
+        nome = nome_arvore_da_minuta(m)
+        titulo, args, passos = f"Nome na árvore: {nome}", ["nome", numero, ref, nome], 6
+    else:
+        titulo, args, passos = f"Preparando envio para {alvo}", ["enviar", numero, alvo], 4
+    painel = N.Painel(titulo, "📤")
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado sem a sua confirmação",
+                     forcar=True)
+    feitos = {"n": 0}
+
+    def ao_ler(linha):
+        if linha.startswith("ETAPA:"):
+            feitos["n"] += 1
+            painel.atualizar(min(feitos["n"] / passos, 0.95), etapa=linha[6:].strip())
+
+    def fim(codigo, ultimas):
+        r = resultado_do_preparar(codigo, ultimas, acao)
+        if r.get("ok"):
+            if acao == "criar":
+                m = ler_minuta(alvo)
+                m["status"], m["documento_sei"] = "no_sei", r.get("documento", "")
+                m["numero_sei"], m["nome_gravado"] = r.get("numero_sei", ""), bool(r.get("nome_gravado"))
+                gravar_minuta(m)
+                N.em_thread(RT.depois_da_tarefa, SC.depois_de_criar, digitos, alvo)
+            elif acao == "nome":
+                m = ler_minuta(alvo)
+                m["nome_gravado"] = True
+                gravar_minuta(m)
+            painel.concluir(r.get("mensagem", "Concluído.") + ("\n🔄 A seguir, atualizo o processo e ofereço baixar, assinar e "
+                                                           "analisar o documento. <b>O envio continua com você.</b>" if acao == "criar"
+                                                           else "\n✍️ <b>Assinar e enviar continuam com você, no SEI.</b>")
+                            + ("\nℹ️ O navegador do SEI está oculto, mas o rascunho já está salvo no SEI. Abra-o no seu "
+                               "navegador ou assine por aqui (✍️ no cartão do documento)."
+                               if SC.modo_chrome() == "oculto" and acao == "criar" else ""))
+        else:
+            painel.concluir((r.get("mensagem") or "A tarefa não terminou.") + (
+                "\n📎 Salvei uma imagem da tela em <code>diagnostico/</code> para ajustar o passo." if r.get("diagnostico") else ""), "⚠️")
+            SC.avisar_erro_admin(codigo, [r.get("mensagem", "")] + ultimas)
+
+    N.rodar_em_segundo_plano(titulo.lower(), [N.PY, "sei_preparar.py", *args], fim, ao_ler=ao_ler, painel=painel)
+
+
+RE_CONFERIR = re.compile(r"\[\s*CONFERIR[^\]]*\]", re.I)
+
+def marcas_conferir(texto):
+    return [x.group(0) for x in RE_CONFERIR.finditer(texto or "")]
+
+
+def paragrafo_da_marca(texto):
+    """O parágrafo onde está a primeira marca [CONFERIR] (para o servidor ver o contexto)."""
+    achou = RE_CONFERIR.search(texto or "")
+    if not achou:
+        return ""
+    ini = texto.rfind("\n", 0, achou.start()) + 1
+    fim = texto.find("\n", achou.end())
+    return texto[ini:fim if fim >= 0 else len(texto)].strip()
+
+
+def resolver_marca(texto, como, valor=""):
+    """Resolve a PRIMEIRA marca: 'trocar' por um texto, 'marca' (tira só a marca) ou 'frase' (tira a frase)."""
+    achou = RE_CONFERIR.search(texto)
+    if not achou:
+        return texto
+    if como == "trocar":
+        return texto[:achou.start()] + valor.strip() + texto[achou.end():]
+    ini = texto.rfind("\n", 0, achou.start()) + 1
+    fim = texto.find("\n", achou.end())
+    fim = len(texto) if fim < 0 else fim
+    par = texto[ini:fim]
+    pos = achou.start() - ini
+    if como == "frase":
+        frases = re.split(r"(?<=[.;!?])\s+", par)
+        acc, novas = 0, []
+        for f in frases:
+            if not (acc <= pos < acc + len(f) + 1):
+                novas.append(f)
+            acc += len(f) + 1
+        novo = " ".join(novas).strip()
+    else:
+        novo = (par[:pos] + par[pos + len(achou.group(0)):])
+        novo = re.sub(r"\s+([,.;:)])", r"\1", re.sub(r"[ \t]{2,}", " ", novo)).strip()
+        novo = re.sub(r"^[,;:]\s*", "", novo)
+    if not novo or re.fullmatch(r"[\W_]*", novo):
+        return (texto[:ini] + texto[fim + 1:]) if fim < len(texto) else texto[:max(ini - 1, 0)]
+    return texto[:ini] + novo + texto[fim:]
+
+
+def mostrar_conferencia(mid, msg_id=None):
+    """Mostra a próxima marca [CONFERIR] do texto: o servidor escreve o que fica no lugar ou tira."""
+    import html as _html
+    m = ler_minuta(mid)
+    if not m:
+        N.enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
+        return
+    marcas = marcas_conferir(m.get("texto"))
+    if not marcas:
+        N.ESPERAS.pop(N.chat_atual(), None)
+        m["conferir"], m["conferido_em"] = [], datetime.now().isoformat(timespec="minutes")
+        gravar_minuta(m)
+        if msg_id:
+            N.editar(msg_id, "✅ <b>Tudo conferido.</b> O texto não tem mais nenhum [CONFERIR].")
+        mostrar_minuta(mid)
+        return
+    esc = lambda t: _html.escape(str(t or ""), quote=False)
+    par = paragrafo_da_marca(m["texto"])
+    marca = marcas[0]
+    trecho = esc(par[:900]).replace(esc(marca), f"<b><u>{esc(marca)}</u></b>", 1)
+    n = len(marcas)
+    falta = "falta 1 item" if n == 1 else f"faltam {n} itens"
+    t = (f"🔎 <b>Conferir: {falta}</b> · {esc(m['tipo'])} · {esc(m['numero'])}\n\n"
+         f"<blockquote>{trecho}</blockquote>\n"
+         "📝 <b>Escreva o texto que fica no lugar da marca</b> (ex.: o número da licença) "
+         "ou escolha uma opção abaixo. O documento só vai ao SEI depois de conferidas todas as marcas.")
+    botoes = {"inline_keyboard": [[N.b("✖️ Tirar só a marca", f"mcx:{mid}:{n}"), N.b("✖️ Tirar a frase", f"mcf:{mid}:{n}")],
+                                  [N.b("📝 Pedir ajuste", f"mj:{mid}"), N.b("◀️ Voltar", f"mm:{mid}")]]}
+    N.ESPERAS[N.chat_atual()] = {"acao": "conf_minuta", "extra": f"{mid}:{n}", "ate": time.time() + 1800}
+    if msg_id:
+        N.editar(msg_id, t, botoes=botoes)
+    else:
+        N.enviar(t, html=True, botoes=botoes)
+
+
+def aplicar_conferencia(mid, n, como, valor="", msg_id=None):
+    m = ler_minuta(mid)
+    if not m:
+        N.enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
+        return
+    if len(marcas_conferir(m.get("texto"))) != int(n or 0):   # botão antigo: mostra a marca atual
+        mostrar_conferencia(mid, msg_id)
+        return
+    m.setdefault("versoes", []).append({"texto": m["texto"], "em": datetime.now().isoformat(timespec="minutes")})
+    m["texto"] = resolver_marca(m["texto"], como, valor)
+    m["conferir"] = marcas_conferir(m["texto"])
+    m["status"] = "rascunho" if m["status"] == "aprovada" else m["status"]
+    gravar_minuta(m)
+    mostrar_conferencia(mid, msg_id)
+
+
+def perguntar_nivel_acesso(mid, msg_id):
+    m = ler_minuta(mid)
+    if not m:
+        return
+    nome = nome_arvore_da_minuta(m)
+    N.editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}</b>" + (f" (na árvore: {m.get('tipo_sei') or m['tipo']} {nome})" if nome else "")
+           + "\n🔒 <b>Qual é o nível de acesso do documento?</b>",
+           botoes={"inline_keyboard": [[N.b("Público", f"mv:{mid}:P"), N.b("🔒 Restrito", f"mv:{mid}:R"),
+                                        N.b("🔒 Sigiloso", f"mv:{mid}:S")],
+                                       [N.b("✖️ Cancelar", f"mm:{mid}")]]})
+
+
+def confirmar_criar(mid, msg_id):
+    m = ler_minuta(mid)
+    if not m:
+        return
+    nivel = m.get("nivel_acesso") or "Público"
+    acesso = nivel
+    nome = nome_arvore_da_minuta(m)
+    N.editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}?</b>\n🔒 Nível de acesso: <b>{acesso}</b>"
+                   + (f"\n📝 Nome na árvore: <b>{m.get('tipo_sei') or m['tipo']} {nome}</b>" if nome else "")
+                   + "\nAbro o processo no navegador do SEI, crio o documento, colo o texto conferido e salvo: ele fica "
+                     "<b>pronto para assinar</b>. <b>Não assino e não envio.</b>",
+           botoes={"inline_keyboard": [[N.b("✅ Sim, criar", f"mk:{mid}"), N.b("🔒 Trocar o nível", f"ms:{mid}")],
+                                       [N.b("✖️ Cancelar", f"mm:{mid}")]]})
+
+
+def tratar_botao_conferir(acao, resto, msg_id):
+    if acao == "mc":
+        mostrar_conferencia(resto, msg_id)
+    elif acao in ("mcx", "mcf"):
+        mid, _, n = resto.rpartition(":")
+        aplicar_conferencia(mid, n, "marca" if acao == "mcx" else "frase", msg_id=msg_id)
+    elif acao == "mv":                               # nível de acesso (o SEI de Goiânia não pede hipótese legal)
+        mid, _, qual = resto.rpartition(":")
+        m = ler_minuta(mid)
+        if not m:
+            return
+        m["nivel_acesso"] = {"P": "Público", "R": "Restrito", "S": "Sigiloso"}.get(qual, "Público")
+        m.pop("hipotese_legal", None)
+        gravar_minuta(m)
+        confirmar_criar(mid, msg_id)
+
+
+def tratar_botao_minuta(acao, resto, msg_id):
+    if acao == "rs":                                 # ✍️ Responder automático (só o administrador)
+        responder_automatico(resto, msg_id)
+        return
+    if acao == "rd":                                 # escolher o tipo (documentos sem modelo da GEREST)
+        linhas = [[N.b(t, f"rt:{resto}:{i}") for i, t in list(enumerate(TIPOS_DOC))[j:j + 2]]
+                  for j in range(0, len(TIPOS_DOC), 2)]
+        N.editar(msg_id, "📝 <b>Outro documento</b>\nQual é o tipo? Estes não têm modelo da unidade: o Claude redige a "
+                       "partir da leitura do processo, com as mesmas regras dos modelos (conferência aqui no Telegram, "
+                       "nível de acesso, formatação e links do SEI).",
+               botoes={"inline_keyboard": linhas + [[N.b("📝 Digitar outro tipo", f"rt:{resto}:x")],
+                                                    [N.b("◀️ Voltar", f"px:{resto}")]]})
+    elif acao == "rt":                               # escolher quem escreve
+        digitos, _, i = resto.partition(":")
+        if i == "x":
+            MN.perguntar("tipo_minuta", digitos)
+            return
+        tipo = TIPOS_DOC[int(i)]
+        N.editar(msg_id, f"📝 <b>{tipo}</b>\nComo você quer fazer?\n\n🧠 <b>O Claude escreve</b> a partir da leitura do "
+                       "processo e da análise; depois, você confere e pede ajustes.\n📝 <b>Eu escrevo</b>: você manda o "
+                       "texto, e o Claude revisa e sugere melhorias.",
+               botoes={"inline_keyboard": [[N.b("🧠 O Claude escreve", f"ro:{digitos}:{i}:c")],
+                                           [N.b("📝 Eu escrevo", f"ro:{digitos}:{i}:u")], [N.b("◀️ Voltar", f"rd:{digitos}")]]})
+    elif acao == "ro":
+        digitos, i, quem = resto.split(":")
+        tipo = TIPOS_DOC[int(i)]
+        if quem == "c":
+            m = nova_minuta(digitos, tipo, "redigir")
+            pedir_orientacao(m, msg_id)
+        else:
+            m = nova_minuta(digitos, tipo, "revisar")
+            MN.perguntar("texto_minuta", m["id"])
+    elif acao == "mg":
+        N.ESPERAS.pop(N.chat_atual(), None)
+        iniciar_redacao(resto)
+    elif acao == "mj":
+        MN.perguntar("ajuste_minuta", resto)
+    elif acao == "ma":
+        m = ler_minuta(resto)
+        if m and marcas_conferir(m.get("texto")):
+            mostrar_conferencia(resto, msg_id)
+        elif m:
+            m["status"] = "aprovada"
+            gravar_minuta(m)
+            mostrar_minuta(resto, msg_id)
+            sit = str((m.get("conformidade_seinfra") or {}).get("situacao", "")).lower()
+            if sit in ("não conforme", "nao conforme", "com ressalvas") or not sit:
+                N.enviar("⚠️ O texto foi aprovado com a normativa da SEINFRA "
+                       + ("<b>" + sit + "</b>" if sit else "<b>não conferida</b>")
+                       + ". Veja os itens no cartão acima ou toque em 📝 Revisar o texto antes de criar no SEI.", html=True)
+    elif acao == "mu":                               # manter o texto do servidor
+        m = ler_minuta(resto)
+        if m:
+            m["versoes"].append({"texto": m["texto"], "em": datetime.now().isoformat(timespec="minutes")})
+            m["texto"], m["status"] = m["texto_usuario"], "aprovada"
+            gravar_minuta(m)
+            mostrar_minuta(resto, msg_id)
+    elif acao == "mx":
+        caminho_minuta(resto).unlink(missing_ok=True)
+        N.editar(msg_id, "✖️ Minuta descartada.")
+    elif acao == "mf":
+        enviar_justificativas(resto)
+    elif acao == "mt":
+        m = ler_minuta(resto)
+        if m:
+            arq = N.BASE / "envios" / f"minuta_{resto}.txt"
+            arq.parent.mkdir(parents=True, exist_ok=True)
+            extras = "".join(f"\n\n{rot}:\n" + "\n".join(f"- {x}" for x in m.get(k) or [])
+                             for rot, k in (("Sugestões", "sugestoes"), ("Alertas", "alertas"), ("Conferir", "conferir"))
+                             if m.get(k))
+            arq.write_text(f"{m['tipo']} — processo {m['numero']}\nAssunto: {m.get('assunto', '')}\n\n{m.get('texto', '')}\n"
+                           f"{extras}\n", encoding="utf-8")
+            N.enviar_arquivo(arq, f"{m['tipo']} · {m['numero']}")
+    elif acao == "ms":                               # criar no SEI: conferência, nível de acesso, confirmação
+        m = ler_minuta(resto)
+        if m and ja_criada_no_sei(m):                # botão de uma mensagem antiga: não cria o documento de novo
+            pass
+        elif m and marcas_conferir(m.get("texto")):
+            mostrar_conferencia(resto, msg_id)
+        elif m:
+            perguntar_nivel_acesso(resto, msg_id)
+    elif acao == "mm":
+        if (N.ESPERAS.get(N.chat_atual()) or {}).get("acao") == "conf_minuta":
+            N.ESPERAS.pop(N.chat_atual(), None)
+        mostrar_minuta(resto, msg_id)
+    elif acao == "mk":
+        m = ler_minuta(resto)
+        if m and marcas_conferir(m.get("texto")):
+            mostrar_conferencia(resto, msg_id)
+            return
+        if m and not m.get("nivel_acesso"):
+            perguntar_nivel_acesso(resto, msg_id)
+            return
+        N.editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
+        preparar_no_sei("criar", resto.split("_")[0], resto)
+    elif acao == "pe":                               # preparar envio: escolher destino
+        sug = destinos_sugeridos(resto)
+        linhas = [[N.b(f"📤 {u}", f"pd:{resto}:{u}") for u in sug[i:i + 3]] for i in range(0, len(sug), 3)]
+        linhas += [[N.b("📝 Digitar a unidade", f"ask:destino:{resto}")], [N.b("◀️ Voltar", f"pc:{resto}")]]
+        N.editar(msg_id, "📤 <b>Preparar envio</b>\nPara qual unidade? As opções vêm da análise e das unidades por onde o "
+                       "processo passou.",
+               botoes={"inline_keyboard": linhas})
+    elif acao == "pd":
+        digitos, _, sigla = resto.partition(":")
+        N.editar(msg_id, f"📤 <b>Preparar o envio para {sigla}?</b>\nAbro a tela “Enviar Processo” no navegador do SEI "
+                       f"e escolho {sigla}. <b>Não clico em Enviar</b>: você confere e envia.",
+               botoes={"inline_keyboard": [[N.b("✅ Sim, preparar", f"pk:{digitos}:{sigla}"), N.b("✖️ Cancelar", f"pc:{digitos}")]]})
+    elif acao == "pk":
+        digitos, _, sigla = resto.partition(":")
+        N.editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
+        preparar_no_sei("enviar", digitos, sigla)
+
+
+def cmd_minutas():
+    pasta_minutas().mkdir(parents=True, exist_ok=True)
+    arqs = sorted(pasta_minutas().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:10]
+    if not arqs:
+        N.enviar("Nenhuma minuta ainda. No cartão de um processo, toque em 📝 Produzir documento.")
+        return
+    linhas = []
+    for p in arqs:
+        try:
+            m = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        linhas.append([N.b(f"{STATUS_MINUTA.get(m['status'], '')[:2]} {m['tipo']} · {m['numero']}", f"mm:{m['id']}")])
+    N.enviar("📝 <b>Minutas recentes</b>", html=True, botoes={"inline_keyboard": linhas})
+
+
+def oferecer_peca(digitos, nid="", recomendado=None):
+    modelos = PN.ler_modelos()
+    if not modelos:
+        N.enviar("❌ Não encontrei os modelos de peça técnica desta unidade. Avise o administrador.")
+        return
+    sufixo = f":{nid}" if nid else ""
+    ordem = ([recomendado] if recomendado is not None else []) + [i for i in range(len(modelos)) if i != recomendado]
+    linhas = [[N.b(("✅ " if i == recomendado else "") + (modelos[i].get("botao") or modelos[i]["nome"]),
+                 f"pt:{digitos}:{i}{sufixo}")] for i in ordem]
+    linhas.append([N.b("▶️ Agora não", f"pc:{digitos}")])
+    N.enviar("📝 <b>Redigir a peça técnica?</b>\nEscolha o modelo" + (" (✅ = recomendado)" if recomendado is not None else "")
+           + ". O Claude mantém os títulos e os textos fixos do modelo e preenche os dados do processo e da análise; o que "
+           "não achar fica marcado [CONFERIR]. Você confere, pede ajustes e, se quiser, cria no SEI como rascunho.",
+           html=True, botoes=CM._filtrar(linhas))
+
+
+TIPO_SEI_CORRIGIDO = {"Análise Técnica": "Análise"}   # o SEI de Goiânia não tem "Análise Técnica"
+
+
+def nome_arvore_da_minuta(m):
+    """Nome na árvore da peça (ex.: "Técnica 87/2026"; sem número: "Técnica XX/202X")."""
+    modelo = m.get("nome_arvore") or ("Técnica {numero}" if m.get("numerada") else "")
+    return modelo.replace("{numero}", m.get("numero_peca") or "XX/202X") if modelo else ""
+
+
+def modelo_numerado(mod):
+    """Análises técnicas: numeração própria da GEREST no título (ex.: ANÁLISE TÉCNICA nº 87/2026)."""
+    return bool(mod.get("numerada", str(mod.get("id", "")).startswith("at_")))
+
+
+def gerar_peca(digitos, i, nid=""):
+    modelos = PN.ler_modelos()
+    if not (0 <= i < len(modelos)):
+        N.enviar("❌ Não encontrei este modelo. Toque de novo em 📝 Produzir documento.")
+        return
+    mod = modelos[i]
+    m = nova_minuta(digitos, mod["nome"], "redigir")
+    tipo_sei = mod.get("tipo_sei") or "Despacho"
+    m.update({"tipo_sei": TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei), "modelo": str(PN.PASTA_MODELOS / mod["arquivo"]),
+              "modelo_id": mod.get("id", ""), "numerada": modelo_numerado(mod)})
+    if m["numerada"]:
+        m["nome_arvore"] = mod.get("nome_arvore") or "Técnica {numero}"
+    if nid and PN.caminho_novo(nid).exists():
+        m["novo"] = str(PN.caminho_novo(nid))
+    rv = arq_revisao(digitos)
+    if rv and rv.exists() and (ler_revisao(digitos) or {}).get("concluida_em"):
+        m["revisao_pendencias"] = str(rv)
+    gravar_minuta(m)
+    if m["numerada"]:
+        pedir_numero_peca(m)
+    else:
+        pedir_orientacao(m)
+
+
+def pedir_numero_peca(m, depois="orientacao"):
+    N.ESPERAS[N.chat_atual()] = {"acao": "novo_pecanum", "extra": f"{m['id']}:{depois}", "ate": time.time() + 1800}
+    N.enviar(f"📝 <b>{N.esc(m['tipo'])}</b> · qual é o <b>número do documento na {sei_unidades.ativa()}</b>? (ex.: 87, que "
+           f"vira 87/{datetime.now().year})\nEle vai no título da análise e no nome do documento na árvore do SEI. Se "
+           "ainda não tiver, fica XX/202X e você informa depois.", html=True,
+           botoes={"inline_keyboard": [[N.b("▶️ Ainda não tenho", f"pn:{m['id']}:{depois}")]]})
+
+
+def pedir_orientacao(m, msg_id=None):
+    """2026-11-01.1: antes de redigir QUALQUER documento, pergunta a instrução (foco, destaque ou informação que não está no
+    processo). A resposta vai em "pedido_usuario" e o Claude a segue com prioridade."""
+    N.ESPERAS[N.chat_atual()] = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800}
+    texto = (f"📝 <b>{N.esc(m['tipo'])}</b>"
+             + (f" nº {N.esc(m['numero_peca'])}" if m.get("numero_peca") else "") + f" · {N.esc(m['numero'])}\n\n"
+             "<b>Alguma instrução para este documento?</b>\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
+             "<b>informar</b> algo que não está no processo. Exemplos:\n"
+             "• \"foque na falta da ART de pavimentação\"\n"
+             "• \"o interessado informou por telefone que vai reapresentar o memorial\"\n"
+             "• \"tom mais firme, é a terceira reapresentação\"\n"
+             "• \"encaminhar à SEPLANH, e não à DIRPPO\"\n\n"
+             "Mande agora ou toque em <b>▶️ Sem instrução</b> para seguir só a análise do processo.")
+    botoes = {"inline_keyboard": [[N.b("▶️ Sem instrução", f"mg:{m['id']}")]]}
+    N.editar(msg_id, texto, botoes=botoes) if msg_id else N.enviar(texto, html=True, botoes=botoes)
+
+
+def iniciar_redacao(mid):
+    """Depois da instrução (ou do Sem instrução): manda redigir. O ✍️ Responder automático segue para o rascunho no SEI."""
+    m = ler_minuta(mid)
+    if not m:
+        N.enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
+        return
+    if m.get("automatica"):
+        processar_minuta(mid, f"Resposta automática de {m['numero']}", depois=responder_depois_de_redigir)
+    else:
+        processar_minuta(mid, "Redigindo o documento")
+
+
+NUM_PECA = re.compile(r"\b(\d{1,4})\s*/\s*(\d{4})\b")
+NUM_PECA_LIVRE = re.compile(r"^\s*(?:n[º°o.]*\s*)?(\d{1,4})(?:\s*[/\-.]\s*(\d{2}|\d{4}))?\s*$", re.I)
+
+
+def interpretar_numero_peca(texto):
+    """"103" vira 103/<ano atual>; "103/26" ou "103-2026" viram 103/2026. Sem número reconhecível: ""."""
+    texto = (texto or "").strip()
+    achado = NUM_PECA.search(texto)
+    if achado:
+        return f"{int(achado.group(1))}/{achado.group(2)}"
+    achado = NUM_PECA_LIVRE.match(texto)
+    if not achado:
+        return ""
+    ano = achado.group(2)
+    if not ano:
+        ano = str(datetime.now().year)
+    elif len(ano) == 2:
+        ano = "20" + ano
+    return f"{int(achado.group(1))}/{ano}"
+
+
+def gravar_numero_peca(mid, texto, depois):
+    """Número informado (ou não) para a análise técnica: guarda, troca no título do texto e segue."""
+    m = ler_minuta(mid)
+    if not m:
+        N.enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
+        return
+    numero = ""
+    if texto is not None:
+        numero = interpretar_numero_peca(texto)
+        if not numero:
+            pedir_numero_peca(m, depois)
+            N.enviar("❔ Não reconheci o número. Mande só o número (ex.: 87, que vira 87/" + str(datetime.now().year)
+                   + ") ou no formato 87/2026.")
+            return
+    m["numero_peca"] = numero
+    if numero and m.get("texto"):                    # texto já pronto: troca o número do título
+        linhas = m["texto"].split("\n")
+        for k, linha in enumerate(linhas):
+            if linha.strip():
+                if re.match(r"^\s*AN[AÁ]LISE T[EÉ]CNICA", linha, re.I):
+                    linhas[k] = re.sub(r"(n[º°o.]*\s*)(X+/20\d?X+|\d{1,4}/\d{4})", rf"\g<1>{numero}", linha, flags=re.I)
+                break
+        m["texto"] = "\n".join(linhas)
+    gravar_minuta(m)
+    if depois == "orientacao":
+        pedir_orientacao(m)
+    elif numero and m.get("status") == "no_sei" and US.nivel_de(N.chat_atual()) == "admin":
+        N.enviar(f"✅ Número anotado: <b>{numero}</b>. O documento já está no SEI. Gravo o nome na árvore "
+               f"(<b>{N.esc(nome_arvore_da_minuta(m))}</b>)?\n<i>O título dentro do texto já criado precisa ser ajustado "
+               "por você no editor do SEI.</i>", html=True,
+               botoes={"inline_keyboard": [[N.b("📝 Gravar no SEI", f"pnm:{mid}"), N.b("◀️ Voltar", f"mm:{mid}")]]})
+    else:
+        mostrar_minuta(mid)
+
+
+ROTULO_PEND = {"pendente": "a revisar", "mantida": "mantida", "justificada": "justificada", "descartada": "descartada"}
+
+
+def arq_revisao(digitos):
+    pasta = AN.pasta_do_processo(digitos)
+    return pasta / "revisao_pendencias.json" if pasta else None
+
+
+def ler_revisao(digitos):
+    arq = arq_revisao(digitos)
+    try:
+        return json.loads(arq.read_text(encoding="utf-8")) if arq and arq.exists() else None
+    except Exception:
+        return None
+
+
+def gravar_revisao(digitos, r):
+    arq = arq_revisao(digitos)
+    if arq:
+        N._gravar_json_atomico(arq, r, indent=1)
+
+
+def menu_produzir(digitos, msg_id=None):
+    """📝 Produzir documento: análise técnica (com revisão das pendências), as outras peças pelos modelos
+    da GEREST, ou um documento livre (Despacho, Ofício, Memorando…)."""
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    bt = [N.b("📐 Análise técnica", f"pa:{digitos}")]
+    for i, mod in enumerate(PN.ler_modelos()):
+        if not modelo_numerado(mod):                 # termo e despachos pelos modelos, direto
+            bt.append(N.b(mod.get("botao") or mod["nome"], f"pt:{digitos}:{i}"))
+    bt.append(N.b("📝 Outro documento", f"rd:{digitos}"))
+    pasta = AN.pasta_do_processo(digitos)
+    if pasta and (pasta / "analise.json").exists():  # 2026-11-14.3: veio do cartão; só o administrador vê (BOTOES_ADMIN)
+        bt.append(N.b("✍️ Resposta automática", f"rs:{digitos}"))
+    nivel = US.nivel_de(N.chat_atual())
+    bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])] + [N.b("◀️ Voltar", f"pc:{digitos}")]
+    linhas = [bt[i:i + 2] for i in range(0, len(bt), 2)]
+    texto = (f"📝 <b>Produzir documento</b> · {numero}\nQual documento?\n\n"
+             "📐 <b>Análise técnica</b>: mostro as pendências da análise para você manter, justificar ou descartar; "
+             "depois, você escolhe o modelo (correções ou aprovação).\n"
+             "📝 <b>Outro documento</b> (Despacho, Ofício, Memorando, Nota Técnica, Informação, Parecer ou o tipo que "
+             "você digitar): não tem modelo. O Claude redige a partir da leitura do processo ou revisa o seu texto.\n"
+             "✍️ <b>Resposta automática</b>: o Claude escolhe e redige a resposta do processo sozinho.\n"
+             "Os demais botões são os modelos da unidade.\n"
+             "<i>Em todos, você confere os trechos marcados [CONFERIR] e escolhe o nível de acesso antes de ir ao SEI.</i>")
+    if msg_id:
+        N.editar(msg_id, texto, botoes=CM._filtrar(linhas))
+    else:
+        N.enviar(texto, html=True, botoes=CM._filtrar(linhas))
+
+
+def produzir_analise(digitos, nid=""):
+    """📝 Produzir análise técnica: (analisa, se preciso) → revisão das pendências uma a uma → peça pelo modelo."""
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    pasta = AN.pasta_do_processo(digitos)
+    if not pasta:
+        if US.nivel_de(N.chat_atual()) == "admin":
+            PN.processo_montado(numero)
+        else:
+            N.enviar(f"O processo {numero} ainda não foi lido no SEI. Mande /varrer {numero} e, depois, toque de novo.")
+        return
+    if not (pasta / "analise.json").exists():
+        if US.nivel_de(N.chat_atual()) != "admin":
+            N.enviar(f"O processo {numero} ainda não tem análise. Toque em 🧠 Analisar no cartão e, depois, em "
+                   "📝 Produzir documento de novo.")
+            return
+        if not nid:
+            nid = datetime.now().strftime("%Y%m%d_%H%M%S")
+            PN.gravar_novo({"id": nid, "numero": numero, "origem": "existente", "etapa": "montado", "arquivos": [],
+                         "anexados": [], "criado_em": datetime.now().isoformat(timespec="minutes"), "por": US.nome_de(N.chat_atual())})
+        PN.perguntar_analise_novo(nid)
+        return
+    try:
+        a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
+    except Exception:
+        a = {}
+    analise_em = datetime.fromtimestamp((pasta / "analise.json").stat().st_mtime).isoformat(timespec="minutes")
+    r = ler_revisao(digitos)
+    if not r or r.get("analise_em") != analise_em:      # análise nova: revisão nova
+        pend = [str(x).strip() for x in (a.get("pendencias") or []) if str(x).strip()]
+        r = {"numero": numero, "analise_em": analise_em, "profundidade": a.get("profundidade", ""),
+             "itens": [{"texto": t, "status": "pendente"} for t in pend], "nid": nid}
+        gravar_revisao(digitos, r)
+    tipo = " aprofundada" if r.get("profundidade") == "minuciosa" else ""
+    n = len(r["itens"])
+    if not n:
+        N.enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nA análise{tipo} não apontou pendências.", html=True)
+        fechar_revisao(digitos)
+        return
+    feitos = sum(1 for x in r["itens"] if x["status"] != "pendente")
+    if feitos == n:                                  # revisão já feita: resumo e modelos (ou revisar de novo)
+        N.enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\n"
+               + ("A pendência" if n == 1 else f"As {n} pendências") + f" da análise{tipo} já "
+               + ("foi revisada." if n == 1 else "foram revisadas."),
+               html=True, botoes={"inline_keyboard": [[N.b("🔄 Revisar de novo", f"pa:rs:{digitos}")],
+                                                      [N.b("🔬 Refazer aprofundada", f"am:{digitos}")]]})
+        fechar_revisao(digitos)
+        return
+    N.enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nA análise{tipo} de {analise_em[8:10]}/{analise_em[5:7]} "
+           f"apontou <b>{N.plural(n, 'pendência')}</b>"
+           + (f" ({N.plural(feitos, 'já revisada', 'já revisadas')})" if feitos else "") + ". Mostro uma por vez:\n"
+           "✅ <b>Mantém</b>: entra na análise técnica como adequação ou documento pendente.\n"
+           "💬 <b>Justificar</b>: você explica por que não se exige; sai da lista, e a justificativa pode ir para o histórico.\n"
+           "✖️ <b>Descartar</b>: não procede.\nNo fim, sugiro o modelo: com algo mantido, correções; sem nada mantido, aprovação.",
+           html=True, botoes={"inline_keyboard": [[N.b("🔬 Refazer aprofundada", f"am:{digitos}")]]})
+    proxima = next((i for i, x in enumerate(r["itens"]) if x["status"] == "pendente"), None)
+    if proxima is None:
+        fechar_revisao(digitos)
+    else:
+        mostrar_pendencia(digitos, proxima)
+
+
+def mostrar_pendencia(digitos, i, msg_id=None):
+    r = ler_revisao(digitos)
+    if not r or not (0 <= i < len(r["itens"])):
+        return
+    it = r["itens"][i]
+    t = (f"⚠️ <b>Pendência {i + 1} de {len(r['itens'])}</b> · {ROTULO_PEND[it['status']]}\n\n{N.esc(it['texto'][:3300])}"
+         + (f"\n\n💬 <i>{N.esc(it.get('justificativa', ''))[:400]}</i>" if it.get("justificativa") else ""))
+    teclado = [[N.b("✅ Mantém", f"pa:k:{digitos}:{i}"), N.b("💬 Justificar", f"pa:j:{digitos}:{i}"),
+                N.b("✖️ Descartar", f"pa:d:{digitos}:{i}")]]
+    nav = []
+    if i > 0:
+        nav.append(N.b("◀️ Anterior", f"pa:v:{digitos}:{i - 1}"))
+    nav.append(N.b("✅ Manter as restantes", f"pa:ka:{digitos}"))
+    teclado.append(nav)
+    if msg_id:
+        N.editar(msg_id, t, botoes={"inline_keyboard": teclado})
+    else:
+        N.enviar(t, html=True, botoes={"inline_keyboard": teclado})
+
+
+def marcar_pendencia(digitos, i, status, msg_id=None, justificativa=""):
+    r = ler_revisao(digitos)
+    if not r or not (0 <= i < len(r["itens"])):
+        return
+    it = r["itens"][i]
+    it["status"] = status
+    if justificativa:
+        it["justificativa"] = justificativa.strip()[:1500]
+    elif status != "justificada":
+        it.pop("justificativa", None)
+    it["por"], it["em"] = US.nome_de(N.chat_atual()), datetime.now().isoformat(timespec="minutes")
+    gravar_revisao(digitos, r)
+    proxima = next((k for k in list(range(i + 1, len(r["itens"]))) + list(range(0, i))
+                    if r["itens"][k]["status"] == "pendente"), None)
+    if justificativa:                                  # resposta digitada: o cartão antigo fica, segue em mensagem nova
+        N.enviar(f"💬 Justificativa anotada na pendência {i + 1}. Se ela vale também para outros processos, toque em "
+               "⚖️ Vale como regra.", botoes={"inline_keyboard": [[N.b("⚖️ Vale como regra", f"pa:r:{digitos}:{i}")]]})
+        msg_id = None
+    if proxima is None:
+        if msg_id:
+            N.editar(msg_id, f"✅ Pendência {i + 1}: {ROTULO_PEND[status]}.")
+        fechar_revisao(digitos)
+    else:
+        mostrar_pendencia(digitos, proxima, msg_id)
+
+
+def fechar_revisao(digitos):
+    """Resumo da revisão, registro das justificativas no processo e escolha do modelo."""
+    r = ler_revisao(digitos) or {"itens": []}
+    grupos = {s: [x for x in r["itens"] if x["status"] == s] for s in ("mantida", "justificada", "descartada")}
+    r["concluida_em"] = datetime.now().isoformat(timespec="minutes")
+    gravar_revisao(digitos, r)
+    if grupos["justificada"] or grupos["descartada"]:   # a próxima análise deste processo não volta a exigir
+        pasta = AN.pasta_do_processo(digitos)
+        arq = pasta / "correcao.json"
+        try:
+            lista = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
+        except Exception:
+            lista = []
+        texto = "Pendências revisadas pelo servidor (não exigir de novo):\n" + "\n".join(
+            [f"- JUSTIFICADA: {x['texto'][:300]} → {x.get('justificativa', '')}" for x in grupos["justificada"]]
+            + [f"- NÃO PROCEDE: {x['texto'][:300]}" for x in grupos["descartada"]])
+        lista = [c for c in lista if not str(c.get("texto", "")).startswith("Pendências revisadas pelo servidor")]
+        lista.append({"texto": texto[:6000], "por": US.nome_de(N.chat_atual()), "em": r["concluida_em"]})
+        N._gravar_json_atomico(arq, lista, indent=1)
+    linhas = [f"📝 <b>Revisão das pendências concluída</b> · {N.esc(r.get('numero', ''))}",
+              f"✅ {N.plural(len(grupos['mantida']), 'mantida')} · {N.plural(len(grupos['justificada']), 'justificada')} · "
+              f"{N.plural(len(grupos['descartada']), 'descartada')}"]
+    for rot, s in (("Entram na análise técnica", "mantida"), ("Justificadas", "justificada")):
+        if grupos[s]:
+            itens = "\n".join(f"• {N.esc(x['texto'][:110])}" for x in grupos[s][:12])
+            linhas.append(f"<blockquote expandable><b>{rot}</b>\n{itens}</blockquote>")
+    N.enviar("\n".join(linhas)[:4000], html=True)
+    modelos = PN.ler_modelos()
+    alvo = "at_correcoes" if grupos["mantida"] else "at_aprovacao"
+    recomendado = next((i for i, m in enumerate(modelos) if m.get("id") == alvo), None)
+    oferecer_peca(digitos, r.get("nid", ""), recomendado)
+
+
+def tratar_botao_pend(resto, msg_id):
+    sub, _, arg = resto.partition(":")
+    if sub in ("k", "d", "j", "v", "r"):
+        digitos, _, i = arg.partition(":")
+        i = int(i or 0)
+        if sub == "k":
+            marcar_pendencia(digitos, i, "mantida", msg_id)
+        elif sub == "d":
+            marcar_pendencia(digitos, i, "descartada", msg_id)
+        elif sub == "v":
+            mostrar_pendencia(digitos, i, msg_id)
+        elif sub == "j":
+            N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": f"{digitos}:{i}", "ate": time.time() + 1800}
+            N.enviar(f"💬 Escreva a <b>justificativa</b> da pendência {i + 1} (ex.: \"a LI só é emitida pela SEFIC depois "
+                   "do projeto aprovado, porque o impacto depende do projeto a executar\").", html=True,
+                   botoes=MN.teclado("Justificativa"))
+        elif sub == "r":                             # vale como regra: entra nos aprendizados
+            rv = ler_revisao(digitos) or {"itens": []}
+            if i < len(rv["itens"]) and rv["itens"][i].get("justificativa"):
+                it = rv["itens"][i]
+                linha = (f"- {datetime.now():%d/%m/%Y} · {rv.get('numero', '')} · REGRA DO SERVIDOR (pendência que não se "
+                         f"exige): {it['texto'][:250]} → {it['justificativa'][:400]}\n")
+                antigas = AN.ARQ_APRENDIZADOS.read_text(encoding="utf-8").splitlines(keepends=True) if AN.ARQ_APRENDIZADOS.exists() \
+                    else ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
+                AN._gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
+                if msg_id:
+                    N.editar(msg_id, "⚖️ Guardado como regra: as próximas análises levam esta justificativa em conta.")
+    elif sub == "rs":                                # revisar de novo
+        rv = ler_revisao(arg) or {"itens": []}
+        for it in rv["itens"]:
+            it["status"] = "pendente"
+        rv.pop("concluida_em", None)
+        gravar_revisao(arg, rv)
+        produzir_analise(arg)
+    elif sub == "ka":                                # manter as restantes
+        digitos = arg
+        rv = ler_revisao(digitos) or {"itens": []}
+        for it in rv["itens"]:
+            if it["status"] == "pendente":
+                it["status"] = "mantida"
+        gravar_revisao(digitos, rv)
+        if msg_id:
+            N.editar(msg_id, "✅ As pendências restantes ficaram mantidas.")
+        fechar_revisao(digitos)
+    else:                                            # pa:<dígitos>
+        produzir_analise(resto)
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.sei_chrome as SC  # noqa: E402
+import jasei.cota_claude as Q  # noqa: E402
+import jasei.rotinas as RT  # noqa: E402
+import jasei.usuarios as US  # noqa: E402
+import jasei.analise as AN  # noqa: E402
+import jasei.documentos as DC  # noqa: E402
+import jasei.menu as MN  # noqa: E402
+import jasei.comandos as CM  # noqa: E402

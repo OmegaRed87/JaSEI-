@@ -1,0 +1,735 @@
+"""jasei/menu.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+import jasei.relatorios as R  # noqa: E402,F401
+import jasei.pergunte as PG  # noqa: E402,F401
+import jasei.unidades.gerest as E  # noqa: E402,F401
+import jasei.processo_novo as PN  # noqa: E402,F401
+import jasei.redacao as RD  # noqa: E402,F401
+import jasei.sei_chrome as SC  # noqa: E402,F401
+import jasei.cota_claude as Q  # noqa: E402,F401
+import jasei.rotinas as RT  # noqa: E402,F401
+import jasei.usuarios as US  # noqa: E402,F401
+import jasei.analise as AN  # noqa: E402,F401
+import jasei.gestao as GS  # noqa: E402,F401
+import jasei.documentos as DC  # noqa: E402,F401
+
+
+TECLADO_VERSAO = "2026-11-11.3x3"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
+                      {"text": "🔒 Admin", "callback_data": "aj:admin"}]
+BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
+
+
+def botoes_inicio(nivel, caixas=False):
+    """Botões do 🏠 Início que esse nível pode usar, na ordem do teclado fixo (📍 Caixas só se caixas=True)."""
+    linhas = [[x for x in l if US.permitido(nivel or "", botao=x["callback_data"])] for l in MENUS["inicio"][1]]
+    extra = ([BOTAO_CAIXAS] if caixas else []) + (LINHA_ADMIN_INICIO if nivel == "admin" else [])
+    if extra:
+        linhas.insert(-1, list(extra))
+    return [l for l in linhas if l]
+
+
+def teclado_fixo(chat=None, dica=""):
+    """Teclado fixo do Telegram: os botões do 🏠 Início em linhas de 3; tocar num deles faz o mesmo que o menu."""
+    chat = chat or N.chat_atual() or N.CHAT_ID
+    rotulos = [{"text": x["text"]} for l in botoes_inicio(US.nivel_de(chat), US.multiunidade(chat)) for x in l]
+    linhas = [rotulos[i:i + 3] for i in range(0, len(rotulos), 3)]
+    return {"keyboard": linhas,
+            "resize_keyboard": True, "is_persistent": True,
+            "input_field_placeholder": (dica or "Pergunte ao Já SEI! ou mande um número")[:64]}
+
+
+def botao_do_rotulo(texto):
+    """callback_data do botão do Início com esse rótulo (teclado fixo), ou None."""
+    t = texto.strip().lower()
+    return next((x["callback_data"] for l in botoes_inicio("admin", True) for x in l if x["text"].lower() == t), None)
+ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 novidades": "/novidades", "🔎 buscar": "ask:buscar",
+                 "🔎 buscar processo": "ask:buscar", "💬 pergunte ao já sei!": "ask:pergunta",
+                 "📄 processo": "ask:processo", "📈 status": "/status", "🏠 início": "/ajuda", "📰 diário oficial": "/dom",
+                 "❓ menu": "/ajuda", "📖 ajuda": "aj:ajuda", "📈 status": "/status",
+                 "📊 desempenho e planilha": "aj:desempenho", "⚙️ varrer e analisar": "aj:acoes",
+                 "🛡️ administração": "aj:admin", "🔁 trocar caixa": "sx:?",
+                 "🔄 atualizar e analisar": "aj:acoes", "🆕 novo processo": "np:inicio", "🔒 administração": "aj:admin",
+                 "📍 trocar caixa": "sx:?"}
+
+
+MSG_TECLADO = ("Os botões do Início ficam sempre no teclado, logo abaixo. Qualquer outra mensagem que você "
+               "escrever vai como pergunta ao Já SEI!.")
+
+
+def teclado(dica=""):
+    """Teclado fixo (🏠 Início e 📥 Ver a caixa), com a dica do que digitar na caixa de texto.
+    Substitui o force_reply, que deixava "Resposta a Já SEI!" preso no campo de texto e escondia o teclado."""
+    return teclado_fixo(dica=dica)
+
+
+def garantir_teclado(chat, so_marcar=False):
+    """Quem ainda não recebeu o teclado fixo desta versão recebe uma vez (sem precisar mandar /start)."""
+    try:
+        arq = N.BASE / "estado" / "_teclado.json"
+        d = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+        if d.get(str(chat)) == TECLADO_VERSAO:
+            return
+        d[str(chat)] = TECLADO_VERSAO
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(arq, d)
+    except Exception as e:
+        print(f"(teclado fixo: {e})")
+        return
+    if so_marcar:
+        return
+    N.enviar(MSG_TECLADO, chat=chat, botoes=teclado_fixo(chat))
+
+
+MENUS = {
+    "inicio": ("{SAUDACAO}\n"
+               "Sou o <b>Já SEI!</b>, o assistente da caixa do SEI da sua unidade. Os botões ficam no teclado, "
+               "logo abaixo.\n\n"
+               "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou qualquer "
+               "pergunta.",
+               [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status")],
+                [N.b("📰 Diário", "dm:tela"), N.b("📊 Desempenho", "aj:desempenho")],
+                [N.b("ℹ️ Ajuda", "aj:ajuda")]]),
+    "caixa": ("📥 <b>Caixa</b>\n\n"
+              "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
+              "📋 <b>Novidades</b> · o que entrou, mudou ou saiu na última atualização\n"
+              "📋 <b>Painel de pendências</b> · prazos, assinaturas, processos sem análise e parados\n"
+              "🆕 <b>Processos novos</b> · só os que acabaram de chegar\n"
+              "📌 <b>Acompanhamento</b> · os seus processos e as palavras monitoradas",
+              [[N.b("📥 Ver a caixa", "go:caixa"), N.b("📋 Novidades", "go:novidades")],
+               [N.b("📋 Painel de pendências", "go:painel")],
+               [N.b("🆕 Processos novos", "cx:1:@novos"), N.b("📌 Acompanhamento", "aj:acompanhar")],
+               [N.b("🏠 Início", "aj:inicio")]]),
+    "acompanhar": ("📌 <b>Acompanhamento</b>\n\n"
+                   "👤 <b>Meus processos</b> · os processos atribuídos a você no SEI (pela matrícula)\n"
+                   "📌 <b>Palavras monitoradas</b> · termos que viram etiquetas nos processos e sinônimos na busca",
+                   [[N.b("👤 Meus processos", "go:meus"), N.b("📌 Palavras monitoradas", "go:palavras")],
+                    [N.b("◀️ Voltar", "aj:caixa"), N.b("🏠 Início", "aj:inicio")]]),
+    "desempenho": ("📊 <b>Desempenho</b>\n\n"
+                   "📊 <b>Meu desempenho</b> · a sua movimentação no SEI em 7, 30 ou 90 dias\n"
+                   "👤 <b>Desempenho da equipe</b> · movimentação dos servidores da unidade e, para cada pessoa, o "
+                   "relatório do mês (produção no SEI, respostas corretas, carga e afastamentos). Para gerente e "
+                   "diretor da unidade\n"
+                   "📊 <b>Planilha da caixa</b> · arquivo Excel com todos os processos, análises e saídas",
+                   [[N.b("📊 Meu desempenho", "go:meudes"), N.b("👤 Desempenho da equipe", "go:desempenho")],
+                    [N.b("📊 Planilha da caixa", "go:planilha")],
+                    [N.b("🏠 Início", "aj:inicio")]]),
+    "admin": ("🔒 <b>Administração</b> <i>(só o administrador)</i>\n\n"
+              "👤 <b>Usuários e convites</b> · níveis de acesso, suspensões, mensagens e atividade\n"
+              "🔎 <b>Revisões e saídas</b> · revisão processual e conferência dos processos que saíram\n"
+              "🌙 <b>Rotina da noite</b> · situação e execução imediata\n"
+              "📋 <b>Registro (log)</b> · pacote com os registros de funcionamento, para estudo\n"
+              "🔑 <b>Navegador oculto</b> ou <b>visível</b> · reabre o navegador do SEI e entra de novo\n"
+              "🔑 <b>Entrar no SEI</b> · login com a senha guardada\n"
+              "🔑 <b>Entrar no Claude</b> · login no claude.ai, necessário para ler o limite de uso\n"
+              "📊 <b>Limite do Claude</b> · uso agora: limite de 5 h e limite semanal\n"
+              "📊 <b>Regras de uso</b> · o que vale de dia, à noite e em qualquer horário\n"
+              "📊 <b>Relatórios</b> · semanal da gestão (PDF, às segundas), diário (mensagem, dias úteis às "
+              f"{N.RELATORIO_DIARIO_HORA[:5]}), mensal e anual: gerar agora, reenviar e quem recebe\n"
+              "🛑 <b>Finalizar tudo</b> · interrompe tarefas, rotina, análises, Diário e verificações e trava o "
+              "Já SEI! até você liberar",
+              [[N.b("👤 Usuários e convites", "go:usuarios"), N.b("🔎 Revisões e saídas", "go:revisoes")],
+               [N.b("🌙 Rotina da noite", "go:rotina"), N.b("📋 Registro (log)", "go:log")],
+               [N.b("Navegador oculto", "go:chrome_oculto"), N.b("Navegador visível", "go:chrome_visivel")],
+               [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
+               [N.b("📊 Limite do Claude", "go:plano"), N.b("📊 Regras de uso", "go:cota")],
+               [N.b("📊 Relatórios", "rl:tela")],
+               [N.b("🛑 Finalizar tudo", "ks:pedir")],
+               [N.b("🏠 Início", "aj:inicio")]]),
+    "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente da caixa do SEI da SEINFRA (Prefeitura de Goiânia).\n"
+              "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
+              [[N.b("ℹ️ Como funciona", "aj:guia1"), N.b("📋 Todos os comandos", "aj:comandos")],
+               [N.b("🏠 Início", "aj:inicio")]]),
+    "acoes": ("🔄 <b>Atualizar e analisar</b>\n\n"
+              "Estas tarefas usam o SEI ou o Claude (a inteligência artificial que lê e redige) e rodam uma de "
+              "cada vez. O andamento aparece numa só mensagem, com barra de progresso.\n\n"
+              "🔄 <b>Atualizar a caixa</b> · abre no SEI os processos novos e os que tiveram andamento\n"
+              "🔄 <b>Varredura completa</b> · abre no SEI todos os processos da caixa (cerca de 2 h)\n"
+              "🔄 <b>Atualizar processo</b> · só o processo informado; analisa de novo se ele mudou\n"
+              "🧠 <b>Analisar tudo</b> · novidades e todos os processos sem análise, em lotes\n"
+              "🧠 <b>Só novidades</b> · processos novos ou com andamento novo\n"
+              "🧠 <b>Analisar processo</b> · análise de um processo\n"
+              "📝 <b>Minutas</b> · documentos redigidos pelo Claude\n"
+              "🔬 <b>Aprofundar todas</b> · análises aprofundadas em sequência, sem esperar a noite\n\n"
+              "<i>As análises gastam o limite de uso do Claude.</i>",
+              [[N.b("🔄 Atualizar a caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
+               [N.b("🔄 Atualizar processo", "ask:varrer")],
+               [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
+               [N.b("🧠 Analisar processo", "ask:analisar"), N.b("📝 Minutas", "go:minutas")],
+               [N.b("🔬 Aprofundar todas", "cf:minuciosa")],
+               [N.b("🛑 Parar tarefa", "go:parar"), N.b("🏠 Início", "aj:inicio")]]),
+    "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
+              "Cada processo tem um <b>cartão</b> curto: prioridade, situação, quem enviou, a quem está atribuído, "
+              "o que a unidade já produziu (minuta, documento assinado ou nada) e o pedido com a sugestão de "
+              "resposta.\n\n"
+              "Botões do cartão:\n"
+              "📎 <b>Documentos</b> · cada documento, com análise e download\n"
+              "📋 <b>Completo</b> · todas as informações do processo\n"
+              "🔬 <b>Análise aprofundada</b> · lê todos os documentos e confere nas normas (sem análise ainda: "
+              "🧠 <b>Analisar</b>)\n"
+              "🔄 <b>Atualizar do SEI</b> · lê o processo de novo no SEI\n"
+              "📝 <b>Produzir documento</b> · análise técnica, termo, despacho e outros\n"
+              "<b>Mais ações</b> · corrigir a análise, revisão processual, preparar envio, acompanhar\n\n"
+              "Quando o processo tem andamento novo, a análise é atualizada sozinha.\n\n"
+              "Nas listas, toque em <b>/p_…</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
+              [[N.b("▶️ Próximo", "aj:guia2")], [N.b("🏠 Início", "aj:inicio")]]),
+    "guia2": ("ℹ️ <b>Como funciona</b> · 2 de 3 · <i>caixa, busca e etiquetas</i>\n\n"
+              "📥 <b>Caixa</b> · uma mensagem só, com páginas e filtros: atribuídos a você (pela matrícula ou "
+              "nome), MP, Justiça e órgãos de controle, prioridade alta, sem análise, sem atribuição, novos e "
+              "parados há mais de 30 dias. Toque de novo no filtro para desligar.\n\n"
+              "📍 <b>Várias caixas</b> · quem trabalha em mais de uma unidade escolhe a caixa ao abrir o Início. "
+              "O 📍 no topo mostra em qual você está, e o botão 📍 Caixas, no teclado, muda. Os avisos chegam com o nome da "
+              "unidade na frente.\n\n"
+              "🔎 <b>Buscar</b> · procura em todos os processos, inclusive no texto dos documentos. "
+              "Use \"aspas\" para expressão exata.\n\n"
+              "📌 <b>Palavras monitoradas</b> · termos que você quer acompanhar (ex.: Corredor T-7). "
+              "Viram etiquetas nos processos e sinônimos na busca.",
+              [[N.b("◀️ Anterior", "aj:guia1"), N.b("▶️ Próximo", "aj:guia3")], [N.b("🏠 Início", "aj:inicio")]]),
+    "guia3": ("ℹ️ <b>Como funciona</b> · 3 de 3 · <i>segurança</i>\n\n"
+              "🔒 Não envio, não tramito e não assino nada sem a sua confirmação. Documento criado no SEI fica "
+              "como rascunho para você conferir.\n"
+              "🔒 Assinatura só com a sua matrícula e senha do SEI. Apago a mensagem da senha assim que leio e "
+              "não a guardo.\n"
+              "🔒 A análise é rascunho: o servidor sempre revisa antes de qualquer ato.\n"
+              "🔒 Só pessoas liberadas pelo administrador usam o Já SEI!. O nível de acesso define o que cada uma "
+              "pode fazer.\n\n"
+              "As conversas com robôs do Telegram não têm criptografia de ponta a ponta: documentos e "
+              "planilhas enviados passam pelos servidores do Telegram.",
+              [[N.b("◀️ Anterior", "aj:guia2")], [N.b("🏠 Início", "aj:inicio")]]),
+    "comandos": ("📋 <b>Todos os comandos</b> (também podem ser digitados)\n\n"
+                 "/caixa · caixa com páginas e filtros\n/novidades · o que mudou na última atualização\n"
+                 "/buscar <i>palavras</i> · busca nos processos\n/palavras · palavras monitoradas (+ termo · - termo)\n"
+                 "/processo <i>nº</i> · cartão do processo\n/docs <i>nº</i> · documentos\n"
+                 "/doc <i>nº</i> <i>nome</i> · um documento\n"
+                 "/varrer · atualiza a caixa · /varrer completa · varredura completa · /varrer <i>nº</i> · um processo\n"
+                 "/analisar · tudo · /analisar novidades · /analisar <i>nº</i> · /analisar pendentes <i>N</i>\n"
+                 "/planilha · planilha Excel · /status · situação · /parar · interrompe a tarefa\n"
+                 "/desempenho · movimentação dos servidores (7, 30 ou 90 dias)\n"
+                 "/usuarios · quem tem acesso · /convidar · link de convite (administrador)\n"
+                 "/acompanhar <i>nº</i> <i>nota</i> · acompanhar andamentos · /desacompanhar <i>nº</i> (administrador)\n"
+                 "/dom · Diário Oficial: pesquisa, PDF e leitura · /dom 14/10 · /dom resumo <i>pedido</i>\n"
+                 "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras-chave do Diário\n"
+                 "/novo · criar processo no SEI com os seus arquivos (administrador)\n"
+                 "/cota · regras de uso do Claude · /arvore <i>nº</i> · situação dos documentos (administrador)\n"
+                 "/relatorio · relatório semanal em PDF · /relatorio enviar · manda a todos que recebem (administrador)\n"
+                 "/relatorio dia · relatório diário (chegadas, saídas, o que foi feito) · /relatorio dia AAAA-MM-DD\n"
+                 "/relatorio mes [AAAA-MM] · relatório mensal em PDF · /relatorio ano [AAAA] · anual\n\n"
+                 "<i>Números de processo com ou sem pontuação.</i>",
+                 [[N.b("🏠 Início", "aj:inicio")]]),
+}
+CONFIRMAR = {
+    "varrer": ("🔄 <b>Atualizar a caixa?</b>\nAbro no SEI os processos novos e os que tiveram andamento. Os parados "
+               "(sem andamento há mais de 30 dias) conferidos nos últimos 3 dias são reaproveitados. Uma vez por "
+               "semana a atualização vira varredura completa sozinha.", "/varrer"),
+    "minuciosa": ("🔬 <b>Fazer agora as análises aprofundadas?</b>\nElas já rodam sozinhas, aos poucos, à noite. "
+                  "Isto faz todas agora, uma atrás da outra e junto com as outras tarefas, sem as pausas que poupam "
+                  f"o limite semanal do Claude (inclusive a folga das {N.COTA_LIVRE_AS}). Pode gastar o limite antes do "
+                  "expediente. Só espero quando o limite acaba de fato. Paro quando você tocar em 🛑 Parar ou quando "
+                  "não houver mais o que aprofundar.", "/minuciosa"),
+    "varrer_completa": ("🔄 <b>Varredura completa?</b>\nAbro no SEI <b>todos</b> os processos da caixa, inclusive os "
+                        "parados. Leva cerca de 2 h para 390 processos.", "/varrer completa"),
+    "analisar": ("🧠 <b>Analisar a caixa toda?</b>\nPrimeiro as novidades, depois todos os processos sem análise, em "
+                 f"lotes de {N.LOTE_ANALISE}. Gasta o limite de uso do Claude; paro sozinho se o limite acabar.",
+                 "/analisar"),
+    "analisar_nov": ("🧠 <b>Analisar só as novidades?</b>\nProcessos novos e com andamento novo desde a última "
+                     "atualização.", "/analisar novidades"),
+}
+PERGUNTAS = {
+    "processo": "📄 Mande o <b>número do processo</b> (com ou sem pontuação).",
+    "buscar": "🔎 Mande as <b>palavras</b> que quer procurar (\"aspas\" para expressão exata).",
+    "varrer": "🔄 Mande o <b>número do processo</b> que quer atualizar do SEI.",
+    "analisar": "🧠 Mande o <b>número do processo</b> que quer analisar.",
+    "doc": "📎 Mande o <b>nome ou número SEI</b> do documento (ex.: despacho 466).",
+    "texto_minuta": "📝 Mande o <b>seu texto</b> (pode colar inteiro). O Claude revisa e sugere melhorias.",
+    "tipo_minuta": "📝 Qual é o <b>tipo do documento</b>, como aparece na lista do SEI? (ex.: Relatório, Comunicação "
+                   "Interna, Notificação) Não há modelo: o Claude redige a partir da leitura do processo.",
+    "ajuste_minuta": "📝 <b>Revisar o documento</b>\nO texto atual fica como base: o Claude muda <b>só</b> o que você "
+                     "pedir e confere de novo a normativa da SEINFRA. O que você quer ajustar? (ex.: \"cite o art. 23, "
+                     "VIII\", \"mais curto\", \"tire o item 2.1.3\", \"acrescente que a vistoria foi em 28/10\")",
+    "destino": "📤 Mande a <b>sigla da unidade</b> de destino (ex.: GERAAM ou SEINFRA/GERAAM).",
+    "pergunta": "💬 <b>Pergunte ao Já SEI!</b>\nEscreva a sua pergunta. Qualquer mensagem mandada aqui também vale "
+                "como pergunta (ex.: \"qual o coeficiente de escoamento para galerias em área adensada?\" ou "
+                "\"de quem é a competência para fiscalizar calçadas?\").",
+    "matricula": "👤 Mande a sua <b>matrícula no SEI</b> (ex.: m1526723).",
+    "orgao": "📍 Qual é o seu <b>órgão no SEI</b>, o mesmo da tela de login? (ex.: SEINFRA, SME, SMS)",
+    "msg_usuario": "💬 Mande a mensagem para essa pessoa.",
+    "aviso_todos": "💬 Mande o aviso para <b>todos</b> os usuários ativos.",
+    "correcao": "📝 O que está errado na análise? Escreva a correção como explicaria a um colega "
+                "(ex.: \"não é da GEREST, é da GERSOV, art. 32\" ou \"o pedido é a revisão do quantitativo de BGS\").",
+    "acompanhar": "📌 Mande o <b>número do processo</b> a acompanhar (pode ser mais de um e, depois, uma nota curta).",
+    "desacompanhar": "✖️ Mande o <b>número do processo</b> que não quer mais acompanhar.",
+    "dom_buscar": "🔎 <b>Pesquisar no Diário Oficial</b>\nQual palavra, nome ou número? (\"aspas\" = expressão exata; "
+                  "ex.: SEINFRA, progressão, o seu nome)",
+    "dom_data": "📅 De que dia é a edição? (ex.: 14/10, 14/10/2026, ontem)",
+    "dom_resumo": "📰 <b>Resumo sob medida</b>\nO que você quer saber desta edição? O Claude lê o Diário inteiro com esse "
+                  "foco. (ex.: \"licitações e contratos de obras\", \"nomeações na SEINFRA\", \"tudo sobre o IMAS\")",
+    "dom_palavra": ("📌 Qual é a nova <b>palavra-chave</b> do Diário? (ex.: GEREST, o seu nome, Corredor T-7)\n"
+                    "Nome com mais de uma palavra é procurado inteiro, na ordem em que você escrever: não precisa de aspas."),
+    "senha_assinatura": "🔑 Digite a sua <b>senha do SEI</b> para assinar.\nApago a mensagem <b>assim que ler</b>. "
+                        "A senha não fica guardada e só é usada nesta assinatura.",
+}
+
+
+SUGESTOES = {}
+
+
+ESCOLHEU_CAIXA = set()          # quem já escolheu a caixa desde que o robô ligou (quem tem várias vê o seletor antes)
+_CONTAGEM_CAIXA = {}            # sigla → (quando, quantos)
+
+
+def contar_caixa(sigla):
+    """Quantos processos há na caixa da unidade (guardado por 5 min)."""
+    quando, n = _CONTAGEM_CAIXA.get(sigla, (0, 0))
+    if time.time() - quando > 300:
+        try:
+            with sei_unidades.usar(sigla):
+                n = len(N.modulo_resumo().pastas_da_caixa())
+        except Exception:
+            n = 0
+        _CONTAGEM_CAIXA[sigla] = (time.time(), n)
+    return n
+
+
+def teclado_seletor(chat):
+    p = sei_unidades.perfis()
+    return {"inline_keyboard": [[N.b(f"{p[s]['icone']} {s} · {p[s]['curto']}  {contar_caixa(s)}", f"sx:{s}")]
+                                for s in US.unidades_do_chat(chat)]}
+
+
+def mostrar_seletor(msg_id=None):
+    texto = "📍 <b>Em qual caixa você vai trabalhar agora?</b>\nO número é a quantidade de processos em cada caixa."
+    botoes = teclado_seletor(N.chat_atual())
+    N.editar(msg_id, texto, botoes=botoes) if msg_id else N.enviar(texto, html=True, botoes=botoes)
+
+
+def escolher_caixa(sigla, msg_id=None):
+    chat = N.chat_atual()
+    US.definir_unidade_ativa(chat, sigla)
+    ESCOLHEU_CAIXA.add(chat)
+    with sei_unidades.usar(sigla):
+        mostrar_menu("inicio", msg_id)
+
+
+def trabalhar_como(sigla, digitos):
+    """Abre o cartão como outra unidade da pessoa, sem trocar a caixa em que ela está."""
+    if sigla not in US.unidades_do_chat(N.chat_atual()):
+        US.avisar_bloqueio()
+        return
+    US.definir_unidade_ativa(N.chat_atual(), sigla)     # os botões do cartão (analisar, atualizar…) seguem a unidade
+    ESCOLHEU_CAIXA.add(N.chat_atual())
+    with sei_unidades.usar(sigla):
+        N.enviar(f"📍 Agora você está na caixa <b>{sei_unidades.rotulo(sigla)}</b>.", html=True)
+        CM.enviar_cartao(digitos)
+
+
+def mostrar_menu(nome="inicio", msg_id=None):
+    chat = N.chat_atual()
+    if nome == "inicio" and chat not in ESCOLHEU_CAIXA and US.multiunidade(chat):
+        mostrar_seletor(msg_id)
+        return
+    texto, linhas = MENUS.get(nome, MENUS["inicio"])
+    primeiro = N.NOMES.get(N.chat_atual(), "")
+    if nome == "inicio":                         # nome que a pessoa usa no Telegram
+        texto = texto.replace("{SAUDACAO}", f"Olá, <b>{N.sem_tags(primeiro)}</b>!" if primeiro else "Olá!")
+    nivel = US.nivel_de(N.chat_atual())
+    # cópias: os selos (✔️, 🆕 n) não podem grudar nos botões guardados em MENUS
+    linhas = [[dict(x) for x in linha if US.permitido(nivel, botao=x["callback_data"])] for linha in linhas]
+    linhas = [linha for linha in linhas if linha]
+    if nome == "inicio":                         # os botões do Início ficam só no teclado fixo
+        linhas = []
+    if nivel == "admin" and nome == "admin":
+        atual = SC.modo_chrome()
+        for linha in linhas:
+            for x in linha:
+                if x["callback_data"] == f"go:chrome_{atual}":
+                    x["text"] = "✅ " + x["text"]
+    if nivel == "admin" and nome in ("inicio", "caixa"):
+        nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
+        if nov:                                  # novidade nos processos acompanhados aparece já no Início
+            for linha in linhas:
+                for x in linha:
+                    if x["callback_data"] in ("aj:acompanhar", "aj:caixa"):
+                        x["text"] += f" ({nov})"
+            if nome == "inicio":                 # sem botões no Início, o aviso vai no texto
+                texto += (f"\n\n📌 {N.plural(nov, 'processo acompanhado', 'processos acompanhados')} com novidade: toque em 📥 Caixa e depois "
+                          "em 📌 Acompanhamento.")
+    if nivel == "admin" and nome == "inicio":
+        texto += R.linhas_afastamentos_inicio()
+    if nivel in ("admin", "gerente", "diretor") and nome == "inicio":
+        texto += R.linhas_pessoal_inicio(N.chat_atual(), nivel)
+    if nivel == "admin" and nome == "acompanhar":
+        nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
+        linhas.insert(0, [N.b("📌 Processos acompanhados" + (f" ({nov})" if nov else ""), "ac:painel")])
+    if US.multiunidade(chat):                       # quem tem várias caixas vê sempre em qual está
+        texto = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto
+    if msg_id:
+        N.editar(msg_id, texto, botoes={"inline_keyboard": linhas})
+    else:                                        # Início novo leva o teclado fixo (quem ainda não o tem recebe)
+        N.enviar(texto, html=True, botoes=teclado_fixo(chat) if nome == "inicio" else {"inline_keyboard": linhas})
+
+
+def perguntar(acao, extra=""):
+    if acao not in PERGUNTAS:                    # tipo desconhecido não deixa espera gravada
+        return
+    if acao == "pergunta" and RT.pergunta_indisponivel(N.chat_atual()):
+        N.enviar(PG.MSG_PERGUNTA_ROTINA, html=True)
+        return
+    N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": extra, "ate": time.time() + 600}
+    numero = acao in ("processo", "varrer", "analisar", "acompanhar", "desacompanhar")
+    N.enviar(PERGUNTAS[acao], html=True, botoes=teclado("Ex.: 25180000039803" if numero else "Digite aqui"))
+
+
+def responder_pergunta(texto):
+    """Resposta a um 'Mande o número…'. Devolve True se tratou. Roda na caixa em que a pergunta foi feita
+    (quem troca de caixa no meio não grava o prazo na outra)."""
+    espera = N.ESPERAS.get(N.chat_atual()) or {}
+    with sei_unidades.usar(espera.get("unidade") or sei_unidades.ativa()):
+        return _responder_pergunta(texto)
+
+
+def _responder_pergunta(texto):
+    espera = N.ESPERAS.pop(N.chat_atual(), None)
+    if not espera or time.time() > espera["ate"]:
+        return False
+    acao, extra = espera["acao"], espera["extra"]
+    if acao.startswith("dom_"):
+        D.dom_responder(acao, extra, texto)
+        return True
+    if acao.startswith("novo_"):
+        PN.responder_novo(acao, extra, texto)
+        return True
+    if acao == "pergunta":
+        N.em_thread(PG.responder_ja_sei, texto)
+        return True
+    if acao == "prazo":
+        GS.gravar_prazo(extra, texto)
+        return True
+    if acao in G.ESPERAS_ORC_NOVO:
+        return G.responder_orcamento_novo(acao, texto)
+    if acao == "orc_info":
+        G.gravar_info_obra(extra, texto)
+        return True
+    if acao == "orc_decisao":
+        G.responder_decisao(extra, texto)
+        return True
+    if acao == "resp_gestao":
+        nome = re.sub(r"\s+", " ", texto).strip()[:60]
+        if nome:
+            GS.alterar_gestao(extra, "responsavel", nome)
+            GS.menu_gestao(extra, None, f"✅ Responsável: {nome}")
+        return True
+    if acao == "obs_gestao":
+        GS.anotar_obs_gestao(extra, texto)
+        return True
+    if acao == "texto_minuta":
+        m = RD.ler_minuta(extra)
+        if m:
+            m["texto_usuario"] = texto
+            RD.gravar_minuta(m)
+            RD.processar_minuta(extra, "Revisando o seu texto")
+        return True
+    if acao == "tipo_minuta":                       # tipo digitado: sem modelo, o Claude redige
+        tipo = re.sub(r"\s+", " ", texto).strip(" .:;\"'")[:60]
+        if not tipo:
+            perguntar("tipo_minuta", extra)
+            return True
+        tipo = RD.TIPO_SEI_CORRIGIDO.get(tipo, tipo)
+        m = RD.nova_minuta(extra, tipo, "redigir")
+        RD.pedir_orientacao(m)
+        return True
+    if acao == "pacote_orientacao":
+        digitos, _, modalidade = extra.partition(":")
+        G.iniciar_pacote(digitos, modalidade, texto)
+        return True
+    if acao == "orientacao_minuta":
+        m = RD.ler_minuta(extra)
+        if m:
+            m["pedido_usuario"] = texto
+            RD.gravar_minuta(m)
+            RD.iniciar_redacao(extra)
+        return True
+    if acao == "conf_minuta":
+        mid, _, n = extra.rpartition(":")
+        RD.aplicar_conferencia(mid, n, "trocar", texto)
+        return True
+    if acao == "ajuste_minuta":
+        m = RD.ler_minuta(extra)
+        if m:
+            m["modo"], m["ajuste"] = "ajustar", texto
+            RD.gravar_minuta(m)
+            RD.processar_minuta(extra, "Revisando o texto (mantendo a base)")
+        return True
+    if acao == "claude_email":
+        email = texto.strip()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            N.enviar("❔ Isto não parece um e-mail. Toque em 🔑 Entrar no Claude e mande de novo.")
+            return True
+        N._gravar_json_atomico(Q.ARQ_CLAUDE, {"email": email})
+        N.enviar("🔑 Anotado. Abrindo o login do claude.ai…")
+        N.em_thread(Q.entrar_no_claude)
+        return True
+    if acao == "claude_codigo":
+        codigo = re.sub(r"\D", "", texto)
+        if len(codigo) < 4:
+            N.ESPERAS[N.chat_atual()] = espera
+            N.enviar("Mande só o código numérico que chegou no e-mail.")
+            return True
+        N.enviar("🔑 Digitando o código…")
+        N.em_thread(Q.digitar_codigo_claude, codigo)
+        return True
+    if acao == "destino":
+        sigla = texto.strip().upper().split("/")[-1][:12]
+        RO.tratar_botao({"id": "0", "data": f"pd:{extra}:{sigla}", "message": {"chat": {"id": N.chat_atual()}, "message_id": None}})
+        return True
+    if acao == "gerencia":
+        with US.USUARIOS_TRAVA:
+            d = US.ler_usuarios()
+            u = d["usuarios"].get(str(N.chat_atual()))
+            if u:
+                u["gerencia"] = texto.strip()[:60]
+                US.gravar_usuarios(d)
+                US.avisar_admin(f"👤 <b>{N.sem_tags(u['nome'])}</b> informou a gerência: <b>{N.sem_tags(u['gerencia'])}</b>")
+                if not u.get("orgao"):
+                    perguntar("orgao")
+                elif not u.get("matricula"):
+                    perguntar("matricula")
+                else:
+                    N.enviar(f"✅ Anotado: {N.sem_tags(u['gerencia'])}. Mande \"menu\" quando quiser começar.")
+    elif acao == "orgao":
+        org = US.orgao_valido(texto)
+        with US.USUARIOS_TRAVA:
+            d = US.ler_usuarios()
+            u = d["usuarios"].get(str(N.chat_atual()))
+            if not org:
+                N.enviar(f"❔ Não reconheci o órgão. Mande a sigla como aparece no login do SEI:\n{US.lista_orgaos()}")
+                perguntar("orgao")
+            elif u:
+                u["orgao"] = org
+                US.gravar_usuarios(d)
+                if not u.get("matricula"):
+                    perguntar("matricula")
+                else:
+                    N.enviar(f"✅ Anotado: {org}.")
+    elif acao == "matricula":
+        mat = US.matricula_valida(texto)
+        if not mat:
+            N.enviar("❔ Não reconheci a matrícula. Toque no botão de novo e mande no formato m1526723.")
+        elif N.chat_atual() == N.CHAT_ID:
+            cfg = json.loads(N.CONFIG.read_text(encoding="utf-8"))
+            cfg["matricula"] = mat
+            N._gravar_json_atomico(N.CONFIG, cfg)
+            N.enviar(f"✅ Anotado: {mat}.", botoes={"inline_keyboard": [[N.b("👤 Meus processos", "go:meus")]]})
+        else:
+            with US.USUARIOS_TRAVA:
+                d = US.ler_usuarios()
+                u = d["usuarios"].get(str(N.chat_atual()))
+                if u:
+                    u["matricula"] = mat
+                    US.gravar_usuarios(d)
+                    US.avisar_admin(f"👤 <b>{N.sem_tags(u['nome'])}</b> informou a matrícula <b>{mat}</b> (confira se é dela).")
+            N.enviar(f"✅ Anotado: {mat}. Mande \"menu\" quando quiser começar.",
+                   botoes={"inline_keyboard": [[N.b("👤 Meus processos", "go:meus"), N.b("🏠 Início", "aj:inicio")]]})
+    elif acao == "msg_usuario":
+        try:
+            N.enviar(f"💬 <b>Mensagem do administrador</b>\n{N.sem_tags(texto)}", html=True, chat=int(extra))
+            N.enviar("✅ Mensagem enviada.")
+        except Exception as e:
+            N.enviar(f"⚠️ Não consegui enviar a mensagem: {e}")
+    elif acao == "aviso_todos":
+        d = US.ler_usuarios()["usuarios"]
+        enviados = 0
+        for c, u in d.items():
+            if not u.get("suspenso"):
+                N.enviar(f"💬 <b>Aviso do administrador</b>\n{N.sem_tags(texto)}", html=True, chat=int(c))
+                enviados += 1
+                time.sleep(0.3)
+        N.enviar(f"✅ Aviso enviado a {N.plural(enviados, 'pessoa')}.")
+    elif acao == "edit_usuario":
+        chat_u, _, campo = extra.partition(":")
+        with US.USUARIOS_TRAVA:
+            d = US.ler_usuarios()
+            u = d["usuarios"].get(chat_u)
+            valor = (US.matricula_valida(texto) if campo == "matricula" else US.orgao_valido(texto) if campo == "orgao"
+                     else [US.sigla_curta(x) for x in re.split(r"[,;\s]+", texto) if x.strip()][:10] if campo == "chefia"
+                     else texto.strip()[:80])
+            if u and valor:
+                u[campo] = valor
+                if campo in ("chefia", "gerencia"):
+                    u["relatorio"] = u["relatorio_diario"] = US.recebe_relatorios(u)
+                US.gravar_usuarios(d)
+                N.enviar(f"✅ Campo {campo} atualizado.")
+                US.cmd_usuarios(None, detalhe=chat_u)
+            else:
+                N.enviar("❔ Valor não reconhecido; nada mudou. Toque no campo de novo e mande outro valor.")
+    elif acao == "correcao":
+        AN.salvar_correcao(extra, texto)
+    elif acao == "senha_assinatura":
+        msg_senha = getattr(N.ATUAL, "msg_id", None)
+        if msg_senha:                            # apaga a mensagem com a senha na hora
+            try:
+                N.api("deleteMessage", {"chat_id": N.chat_atual(), "message_id": msg_senha}, timeout=15)
+            except Exception:
+                N.enviar("⚠️ Não consegui apagar a mensagem com a senha: apague-a você mesmo na conversa.")
+        digitos, _, ordem = extra.partition(":")
+        RD.assinar(digitos, ordem, senha=texto)
+    elif acao == "buscar":
+        CM.cmd_buscar(f"/buscar {texto}")
+    elif acao == "doc":
+        DC.cmd_doc(f"/doc {extra} {texto}")
+    elif not N.numeros_do_texto(texto):
+        N.enviar("❔ Não reconheci o número do processo. Toque no botão de novo e mande, por exemplo, 25180000039803.")
+    elif acao == "processo":
+        CM.cmd_processo(f"/processo {texto}")
+    else:
+        RO.tratar({"chat": {"id": N.chat_atual()}, "text": f"/{acao} {texto}"})
+    return True
+
+
+SAUDACAO = re.compile(r"^(oi+|ola+|opa+|ei+|eae|eai|e ai|hey|hello|salve|fala|bom dia|boa tarde|boa noite|"
+                      r"bom diaa+|boa tardee+|boa noitee+|buenas|tudo bem|tudo bom|como vai)\b")
+MENU_PALAVRAS = {"menu", "ajuda", "help", "socorro", "comandos", "opcoes", "inicio", "start", "comecar", "botoes"}
+AGRADECIMENTO = re.compile(r"^(obrigad[oa]|obg|brigad[oa]|valeu|vlw|thanks|grat[oa]|agradec)")
+DESPEDIDA = re.compile(r"^(tchau|ate mais|ate logo|ate amanha|falou|flw|fui)\b")
+
+
+def periodo_do_dia():
+    hora = datetime.now().hour
+    return "Bom dia" if 5 <= hora < 12 else ("Boa tarde" if 12 <= hora < 18 else "Boa noite")
+
+
+def resumo_rapido():
+    """Uma linha com a situação da caixa, para as saudações."""
+    try:
+        caixa = N.modulo_resumo().processos_na_caixa()
+        novos = sum(1 for v in caixa if v["Situação"].startswith(("Novo", "Recém")))
+        sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
+        alta = sum(1 for v in caixa if v["_prio"] == "alta")
+        txt = (f"📥 {N.plural(len(caixa), 'processo')} na caixa · {novos} novos · {alta} de prioridade alta"
+               + (f" · {sem} sem análise" if sem else ""))
+    except Exception:
+        txt = ""
+    if N.tarefa.ocupada():
+        txt += f"\n⏳ Fazendo agora: <b>{N.tarefa.nome}</b>"
+    return txt
+
+
+def conversa(texto, nome=""):
+    """Saudações, pedido de menu, agradecimento e despedida, sem barra. Devolve True se tratou."""
+    palavras = N.normalizar_txt(texto)
+    frase = " ".join(palavras)
+    if not palavras or len(palavras) > 8:
+        return False
+    primeiro = f", {nome}" if nome else ""
+    m = SAUDACAO.match(frase)
+    if m and (len(frase[m.end():].split()) > 2 or "?" in texto):
+        return False                             # "bom dia, qual o prazo de…?" é pergunta, não cumprimento
+    if (AGRADECIMENTO.match(frase) or DESPEDIDA.match(frase)) and (len(palavras) > 4 or "?" in texto):
+        return False
+    if m or frase in MENU_PALAVRAS or (palavras[0] in MENU_PALAVRAS and len(palavras) <= 3):
+        if m and m.group(1).startswith(("bom dia", "boa tarde", "boa noite")):
+            cumprimento = {"bom": "Bom dia", "boa tarde": "Boa tarde", "boa noite": "Boa noite"}
+            ola = next(v for k, v in cumprimento.items() if m.group(1).startswith(k)) + primeiro + "!"
+        elif m:
+            ola = f"Olá{primeiro}! {periodo_do_dia()}!"
+        else:
+            ola = f"Aqui está o menu{primeiro}."
+        rapido = resumo_rapido()
+        texto_menu = MENUS["inicio"][0]
+        corpo = texto_menu.split("\n\n", 1)[1] if "\n\n" in texto_menu else texto_menu
+        N.enviar(f"{ola}\n\n" + (rapido + "\n\n" if rapido else "") + corpo,
+               html=True, botoes=teclado_fixo(N.chat_atual()))
+        return True
+    if AGRADECIMENTO.match(frase):
+        N.enviar(f"De nada{primeiro}. Estou à disposição.", html=True,
+               botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
+        return True
+    if DESPEDIDA.match(frase):
+        N.enviar(f"Até mais{primeiro}. Continuo acompanhando a caixa e aviso o que mudar.")
+        return True
+    return False
+
+
+def texto_livre(texto, nome=""):
+    """Mensagem sem comando: botão do teclado fixo, resposta a pergunta, conversa, número, Diário ou, no resto,
+    pergunta ao Já SEI!."""
+    dado = botao_do_rotulo(texto)
+    if dado:                                           # botão do teclado fixo = o mesmo botão do Início
+        RO.tratar_botao({"id": "", "data": dado, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
+        return
+    rotulo = ROTULOS_FIXOS.get(texto.strip().lower())
+    if rotulo:
+        if rotulo.startswith("ask:"):
+            perguntar(rotulo[4:])
+        elif rotulo.startswith("/"):
+            RO.tratar({"chat": {"id": N.chat_atual()}, "text": rotulo})
+        else:                                          # callback_data de um botão do Início que mudou de rótulo
+            RO.tratar_botao({"id": "", "data": rotulo, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
+        return
+    if responder_pergunta(texto):
+        return
+    m_doc = re.fullmatch(r"\s*(?:sei\s*(?:n[ºo°.]*)?\s*|doc(?:umento)?\s*)?(\d{6,9})\s*", texto, re.I)
+    if m_doc:                                          # número SEI de documento: abre o documento
+        SC.abrir_documento_sei(m_doc.group(1))
+        return
+    if N.numeros_do_texto(texto) and len(texto) < 80:   # "bom dia, 25180000039803" abre o processo
+        CM.cmd_processo(f"/processo {texto}")
+        return
+    if D.texto_do_diario(texto):
+        return
+    m_busca = re.match(r"\s*(?:/?busca[r]?|procur[ae]r?|pesquis[ae]r?)\s+(.+)", texto, re.I | re.S)
+    if m_busca and len(texto) < 200:                   # "buscar Corredor T-7": busca nos processos
+        CM.cmd_buscar(f"/buscar {m_busca.group(1).strip()}")
+        return
+    if conversa(texto, nome):
+        return
+    N.em_thread(PG.responder_ja_sei, texto)             # qualquer outra mensagem é uma pergunta ao Já SEI!
+
+
+MENU = [("caixa", "Painel e lista da caixa"), ("painel", "Pendências: prazos, assinaturas e processos sem análise"),
+        ("gargalos", "Etapas, tempo parado e carga por responsável"), ("reuniao", "Pauta para a reunião da unidade"), ("buscar", "Buscar palavras nos processos: /buscar <palavras>"),
+        ("processo", "Cartão de um processo: /processo <número>"),
+        ("dom", "Diário Oficial: pesquisa e leitura completa da edição"),
+        ("conferencia", "Relatório técnico (PDF) da conferência de um projeto: /conferencia <número>"),
+        ("docs", "Documentos de um processo: /docs <número>"), ("doc", "Enviar um documento: /doc <número> <nome>"),
+        ("varrer", "Atualizar a caixa no SEI (ou um processo)"), ("analisar", "Analisar um processo com o Claude"),
+        ("planilha", "Planilha da caixa (Excel)"), ("novidades", "O que mudou na última atualização"),
+        ("palavras", "Palavras monitoradas (etiquetas)"), ("desempenho", "Movimentação dos servidores no SEI"),
+        ("relatorio", "Relatórios da gestão: semanal, diário (dia), mensal (mes) e anual (ano)"),
+        ("status", "Situação: navegador, login no SEI e tarefa em andamento"), ("parar", "Interromper a tarefa em andamento"),
+        ("ajuda", "Menu com botões"), ("novo", "Criar processo no SEI com os seus arquivos (administrador)"), ("pergunta", "Pergunte ao Já SEI! (normas, competências, processos)"), ("minutas", "Minutas de documentos"), ("chrome", "Abrir o navegador do SEI"),
+        ("revisoes", "Revisão processual e saídas (administrador)"), ("rotina", "Rotina da noite (administrador)"),
+        ("log", "Registro do funcionamento (administrador)"),
+        ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Limite de uso do Claude à noite (administrador)"),
+        ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
+        ("usuarios", "Usuários e convites (administrador)")]
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.roteador as RO  # noqa: E402
+import jasei.comandos as CM  # noqa: E402

@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/*.py
+!/jasei/
 !/*.sh
 !/*.service
 !/CLAUDE.md

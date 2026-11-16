@@ -13,13 +13,13 @@ class CartaoJustificativasTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for nome, m in minutas.items():
                 (Path(d) / f"{nome}.json").write_text(json.dumps(m), encoding="utf-8")
-            with patch.object(sei_bot, "pasta_minutas", return_value=Path(d)), \
-                    patch.object(sei_bot, "nivel_de", return_value="admin"), \
-                    patch.object(sei_bot, "analise_nao_e_opus", return_value=False), \
-                    patch.object(sei_bot, "tem_conferencia", return_value=False), \
-                    patch.object(sei_bot, "acompanhado", return_value=False), \
-                    patch.object(sei_bot, "botoes_mais_acoes", return_value={"inline_keyboard": [[{}, {}]]}):
-                linhas = sei_bot.botoes_processo("111", True)["inline_keyboard"]
+            with patch.object(sei_bot.RD, "pasta_minutas", return_value=Path(d)), \
+                    patch.object(sei_bot.US, "nivel_de", return_value="admin"), \
+                    patch.object(sei_bot.CM, "analise_nao_e_opus", return_value=False), \
+                    patch.object(sei_bot.CM, "tem_conferencia", return_value=False), \
+                    patch.object(sei_bot.R, "acompanhado", return_value=False), \
+                    patch.object(sei_bot.CM, "botoes_mais_acoes", return_value={"inline_keyboard": [[{}, {}]]}):
+                linhas = sei_bot.CM.botoes_processo("111", True)["inline_keyboard"]
         return [[x["callback_data"] for x in l] for l in linhas]
 
     def test_botao_ao_lado_de_produzir_documento(self):
@@ -37,10 +37,10 @@ class CartaoJustificativasTests(unittest.TestCase):
         self.assertEqual(["go:caixa", "aj:inicio"], linhas[-1])        # 2026-11-14.3: Caixa sempre no cartão
 
     def test_mais_acoes_em_duas_colunas_com_voltar(self):
-        with patch.object(sei_bot, "nivel_de", return_value="admin"), \
-                patch.object(sei_bot, "tem_conferencia", return_value=True), \
-                patch.object(sei_bot, "acompanhado", return_value=False):
-            linhas = sei_bot.botoes_mais_acoes("111", True)["inline_keyboard"]
+        with patch.object(sei_bot.US, "nivel_de", return_value="admin"), \
+                patch.object(sei_bot.CM, "tem_conferencia", return_value=True), \
+                patch.object(sei_bot.R, "acompanhado", return_value=False):
+            linhas = sei_bot.CM.botoes_mais_acoes("111", True)["inline_keyboard"]
         cbs = [x["callback_data"] for l in linhas for x in l]
         self.assertTrue(all(len(l) == 2 for l in linhas[:-1]))
         self.assertEqual("pv:111", cbs[-1])

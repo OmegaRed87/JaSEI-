@@ -25,34 +25,34 @@ class TetoSemanalTests(unittest.TestCase):
             (datetime(2026, 11, 13, 18, 0), 0.80),  # sexta
         ):
             with self.subTest(quando=quando.strftime("%a %d/%m %H:%M")):
-                with patch.object(sei_bot, "ler_cota", return_value=COTA):
-                    self.assertAlmostEqual(esperado, sei_bot.teto_semana(quando, COTA), places=4)
+                with patch.object(sei_bot.Q, "ler_cota", return_value=COTA):
+                    self.assertAlmostEqual(esperado, sei_bot.Q.teto_semana(quando, COTA), places=4)
 
     def test_a_tabela_nao_muda_quando_a_virada_muda_de_dia(self):
         """Mesma distância da virada, mesmo teto — qualquer que seja o dia do reinício."""
         for reset in ("sab 13:00", "sex 09:00", "qua 02:00"):
             cota = {"reset_semanal": reset, "semanal": "ativo"}
             with self.subTest(reset=reset):
-                with patch.object(sei_bot, "ler_cota", return_value=cota):
-                    r = sei_bot.proximo_reset_semanal(c=cota)
-                    self.assertAlmostEqual(0.80, sei_bot.teto_semana(r - timedelta(hours=20), cota), places=4)
-                    self.assertAlmostEqual(0.20, sei_bot.teto_semana(r - timedelta(hours=100), cota), places=4)
+                with patch.object(sei_bot.Q, "ler_cota", return_value=cota):
+                    r = sei_bot.Q.proximo_reset_semanal(c=cota)
+                    self.assertAlmostEqual(0.80, sei_bot.Q.teto_semana(r - timedelta(hours=20), cota), places=4)
+                    self.assertAlmostEqual(0.20, sei_bot.Q.teto_semana(r - timedelta(hours=100), cota), places=4)
 
     def test_faixas_do_teto_saem_da_mesma_tabela_do_calculo(self):
         """O texto do /cota não pode divergir do que o teto aplica de fato."""
-        with patch.object(sei_bot, "ler_cota", return_value=COTA):
-            faixas = sei_bot.faixas_do_teto()
+        with patch.object(sei_bot.Q, "ler_cota", return_value=COTA):
+            faixas = sei_bot.Q.faixas_do_teto()
         self.assertTrue(faixas, "sem faixas não há o que anunciar")
         for horas, teto in faixas:
-            quando = sei_bot.proximo_reset_semanal(c=COTA) - timedelta(hours=horas + 1)
+            quando = sei_bot.Q.proximo_reset_semanal(c=COTA) - timedelta(hours=horas + 1)
             with self.subTest(horas=horas):
-                self.assertAlmostEqual(teto, sei_bot.teto_semana(quando, COTA), places=4)
+                self.assertAlmostEqual(teto, sei_bot.Q.teto_semana(quando, COTA), places=4)
 
     def test_sem_reinicio_conhecido_nao_ha_teto(self):
         cota = {"semanal": "ativo"}
-        with patch.object(sei_bot, "ler_cota", return_value=cota), \
-             patch.object(sei_bot, "RESET_SEMANAL", ""):
-            self.assertIsNone(sei_bot.teto_semana(datetime(2026, 11, 10, 18, 0), cota))
+        with patch.object(sei_bot.Q, "ler_cota", return_value=cota), \
+             patch.object(sei_bot.N, "RESET_SEMANAL", ""):
+            self.assertIsNone(sei_bot.Q.teto_semana(datetime(2026, 11, 10, 18, 0), cota))
 
 
 if __name__ == "__main__":
@@ -64,8 +64,8 @@ class JanelasNoturnasTests(unittest.TestCase):
 
     def contar(self, quando, reset, inicio, fim):
         cota = {"reset_semanal": reset, "semanal": "ativo"}
-        with patch.multiple(sei_bot, ROTINA_HORA=inicio, ROTINA_FIM=fim, RETA_FINAL_H=15, JANELA_CLAUDE_H=5):
-            return sei_bot.janelas_noturnas_ate_reset(quando, cota)
+        with patch.multiple(sei_bot.N, ROTINA_HORA=inicio, ROTINA_FIM=fim, RETA_FINAL_H=15, JANELA_CLAUDE_H=5):
+            return sei_bot.Q.janelas_noturnas_ate_reset(quando, cota)
 
     def test_noite_que_comeca_a_meia_noite_tem_7_horas(self):
         """Com a rotina de 00:00 a 07:00, cada noite era contada até as 07:00 do dia seguinte (31 h): o robô achava

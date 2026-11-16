@@ -1,0 +1,1036 @@
+"""jasei/dom.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+
+
+PASTA_DOM_CLAUDE = Path.home() / ".cache" / "sei_dom_claude"   # fora de ~/sei_coleta: o CLAUDE.md do SEI não entra
+DOM_SEM_FERRAMENTAS = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch", "NotebookEdit", "Task"]
+DOM = {"ativo": False, "parar": False, "proc": None, "fila": [], "trava": threading.Lock(), "atual": "",
+       "ultima_busca": "", "ultima_retomada": 0.0}
+DOM_FOCO = {}                    # chat → dia (aaaa-mm-dd) da edição em uso na tela do Diário
+DOM_REF = {}                     # id curto → pedido ou termo (os botões só levam 64 bytes)
+_DOM_MOD = {"mod": None, "mtime": 0.0}
+
+
+def modulo_dom():
+    """sei_dom.py, recarregado só quando o arquivo muda (versão nova instalada sem reiniciar o robô)."""
+    if str(N.BASE) not in sys.path:
+        sys.path.insert(0, str(N.BASE))
+    import importlib
+    try:
+        mtime = (N.BASE / "sei_dom.py").stat().st_mtime
+    except Exception:
+        mtime = 0.0
+    if _DOM_MOD["mod"] is None:
+        import sei_dom
+        _DOM_MOD.update(mod=sei_dom, mtime=mtime)
+    elif mtime and mtime != _DOM_MOD["mtime"]:
+        _DOM_MOD.update(mod=N._recarregar(_DOM_MOD["mod"]), mtime=mtime)
+    return _DOM_MOD["mod"]
+
+
+def dom_ref(valor):
+    chave = hashlib_curto(json.dumps(valor, ensure_ascii=False, sort_keys=True))
+    DOM_REF[chave] = valor
+    return chave
+
+
+def hashlib_curto(t):
+    import hashlib
+    return hashlib.sha1(t.encode()).hexdigest()[:10]
+
+
+def dom_pode_ler(chat=None):
+    return US.permitido(US.nivel_de(chat or N.chat_atual()), comando="/varrer")
+
+
+def dom_claude(instrucao, texto, modelo=None, acum=None):
+    """Uma parte da leitura do Diário: o texto vai pela entrada padrão e o Claude responde sem ferramentas.
+    Respeita o limite do plano (cota_permite) e registra o consumo como "dom"."""
+    if DOM["parar"] or N.KILL["ativo"]:
+        return False, "parado a pedido"
+    claude = AN.achar_claude()
+    if not claude:
+        return False, "o Claude não está disponível neste computador"
+    pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("dom"))
+    if not pode:
+        N.evento("claude_reservado", comando="dom", motivo=motivo)
+        return False, f"COTA_RESERVADA: {motivo}"
+    PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)
+    modelo = modelo or N.DOM_MODELO or N.CLAUDE_MODELO
+    AN.USO_MODELO.nome = modelo
+    cmd = ([claude, "-p", instrucao, "--output-format", "json", "--tools", "",
+            "--disallowedTools", ",".join(DOM_SEM_FERRAMENTAS)]
+           + N.CLAUDE_ENXUTO
+           + (["--model", modelo] if modelo else []))
+    inicio = time.time()
+    try:
+        DOM["proc"] = subprocess.Popen(cmd, cwd=PASTA_DOM_CLAUDE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
+        try:
+            saida, _ = DOM["proc"].communicate(texto, timeout=N.DOM_TIMEOUT_MIN * 60)
+            codigo = DOM["proc"].returncode
+        except subprocess.TimeoutExpired:
+            DOM["proc"].kill()
+            saida, _ = DOM["proc"].communicate()
+            codigo = -1
+            saida = (saida or "") + f"\npassou de {N.DOM_TIMEOUT_MIN} min e foi interrompido"
+    except Exception as e:
+        return False, str(e)[:200]
+    finally:
+        DOM["proc"] = None
+    resposta, custo = AN.resultado_claude(saida)
+    lim = Q.limite_do_plano(resposta) and codigo != 0
+    if acum is not None:                          # 🧪 teste de modelos: soma consumo, tokens e tempo
+        tk = getattr(AN.TOKENS, "ultimo", None) or {}
+        acum["consumo"] = acum.get("consumo", 0.0) + (custo or 0.0)
+        acum["tokens"] = acum.get("tokens", 0) + sum(int(tk.get(k) or 0) for k in ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida"))
+        acum["saida"] = acum.get("saida", 0) + int(tk.get("tk_saida") or 0)
+        acum["segundos"] = acum.get("segundos", 0.0) + (time.time() - inicio)
+        acum["chamadas"] = acum.get("chamadas", 0) + 1
+    Q.registrar_uso_claude(inicio, resposta, lim, custo, "dom")
+    N.evento("claude", comando="dom", segundos=round(time.time() - inicio), codigo=codigo, limite=lim, chamada="dom",
+           consumo=custo, modelo=modelo or "", **AN.tokens_ultimos())
+    if DOM["parar"]:
+        return False, "parado a pedido"
+    if codigo != 0:
+        if lim:
+            return False, "o limite de uso do Claude acabou"
+        return False, (resposta or "o Claude não respondeu").strip()[:300]
+    return True, resposta
+
+
+def dom_teste_modelos(modelos=("haiku",)):
+    """🧪 2026-10-30.1 (pedido do Gustavo): relê com outro(s) modelo(s) a edição mais recente que já tem a leitura
+    padrão completa (feita com DOM_MODELO/CLAUDE_MODELO) e manda ao administrador a comparação: tempo, consumo,
+    tokens, atos com ★ em comum e diferentes, e os dois resumos em arquivo. A leitura em uso não é tocada: a do
+    teste fica em leituras_teste/ da pasta do dia."""
+    if DOM["ativo"]:
+        N.enviar("⏳ Há uma leitura do Diário Oficial em andamento; o teste de modelos fica para depois.", chat=N.CHAT_ID)
+        return
+    dm = modulo_dom()
+    ref = eds = None
+    for i in range(0, 21):
+        d = datetime.now().date() - timedelta(days=i)
+        eds_d = dm.edicoes_locais(d)
+        if not eds_d:
+            continue
+        r = dm.ler_leitura(eds_d, dm.chave_leitura(eds_d, "padrao", []))
+        if r and r.get("final") and not (r.get("cobertura") or {}).get("faltam"):
+            ref, eds = r, eds_d
+            break
+    if not ref:
+        N.enviar("❔ Não encontrei edição do Diário Oficial com a leitura padrão completa nos últimos 21 dias.", chat=N.CHAT_ID)
+        return
+    dia = date.fromisoformat(eds[0]["dia"])
+    base_modelo = N.DOM_MODELO or N.CLAUDE_MODELO
+    ev_ref = {"consumo": 0.0, "tokens": 0, "saida": 0, "chamadas": 0}
+    try:                                          # o que a leitura em uso gastou (eventos entre o início e o fim)
+        ini, fim = ref.get("inicio", ""), ref.get("fim", "") or "9999"
+        for l in open(N.BASE / "logs" / "eventos.jsonl", encoding="utf-8"):
+            if '"dom"' not in l:
+                continue
+            e = json.loads(l)
+            if e.get("tipo") == "claude" and e.get("chamada") == "dom" and ini <= e.get("t", "")[:16] <= fim:
+                ev_ref["consumo"] += e.get("consumo") or 0.0
+                ev_ref["saida"] += e.get("tk_saida") or 0
+                ev_ref["tokens"] += sum(e.get(k) or 0 for k in ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida"))
+                ev_ref["chamadas"] += 1
+    except Exception:
+        pass
+    estrela = lambda r: {k for k, v in (r.get("linhas") or {}).items() if v and v[0]}
+    ref_rel = estrela(ref)
+    pasta_t = dm.pasta_do_dia(dia) / "leituras_teste"
+    pasta_t.mkdir(parents=True, exist_ok=True)
+    arq_ref = pasta_t / f"resumo_{base_modelo}.md"
+    arq_ref.write_text(ref["final"], encoding="utf-8")
+    N.enviar(f"📊 <b>Teste de modelos no Diário Oficial</b> · edição de {dia:%d/%m/%Y} ({N.esc(dm.resumo_edicoes(eds))})\n"
+           f"Referência: a leitura em uso ({base_modelo.capitalize()}). Relendo com: "
+           f"{', '.join(m.capitalize() for m in modelos)}…", html=True, chat=N.CHAT_ID)
+    original = dm.caminho_leitura
+    DOM.update(ativo=True, parar=False, atual=f"teste de modelos ({', '.join(modelos)})")
+    linhas = [f"📊 <b>Diário Oficial · comparação de modelos</b> · {dia:%d/%m/%Y}", "",
+              f"<b>{base_modelo.capitalize()}</b> (em uso): {len(ref_rel)} atos com ★ · {ev_ref['chamadas']} chamadas · "
+              f"{ev_ref['tokens'] / 1000:.0f} mil tokens · saída {ev_ref['saida'] / 1000:.0f} mil · "
+              f"{Q.pct_semana(ev_ref['consumo'])}"]
+    arquivos = [arq_ref]
+    try:
+        for modelo in modelos:
+            acum = {}
+            dm.caminho_leitura = lambda e, c, m=modelo: pasta_t / f"{c}_{m}.json"
+            res = dm.ler_completo(eds, "padrao", dom_palavras_todas(),
+                                  lambda i, t, m=modelo, a=acum: dom_claude(i, t, modelo=m, acum=a),
+                                  parar=lambda: DOM["parar"], refazer=True)
+            N.evento("dom", etapa="teste_modelo", modelo=modelo, dia=dia.isoformat(), ok=res["ok"], **acum)
+            if not res["ok"]:
+                linhas.append(f"\n<b>{modelo.capitalize()}</b>: não terminou ({N.esc(res.get('parou', ''))[:200]})")
+                continue
+            rel = estrela(res)
+            comum, so_ref, so_novo = ref_rel & rel, ref_rel - rel, rel - ref_rel
+            texto_ato = lambda k, r: N.esc(((r.get("linhas") or {}).get(k) or [0, ""])[1][:110])
+            linhas += ["", f"<b>{modelo.capitalize()}</b>: {len(rel)} atos com ★ · {acum.get('chamadas', 0)} chamadas · "
+                           f"{acum.get('tokens', 0) / 1000:.0f} mil tokens · saída {acum.get('saida', 0) / 1000:.0f} mil · "
+                           f"{Q.pct_semana(acum.get('consumo', 0.0))} · {N.duracao(acum.get('segundos', 0))}",
+                       f"• ★ em comum: {len(comum)} · só no {base_modelo.capitalize()}: {len(so_ref)} · "
+                       f"só no {modelo.capitalize()}: {len(so_novo)}"]
+            linhas += [f"  − perdeu: {texto_ato(k, ref)}" for k in sorted(so_ref)[:8]]
+            linhas += [f"  + a mais: {texto_ato(k, res)}" for k in sorted(so_novo)[:8]]
+            if ev_ref["consumo"]:
+                linhas.append(f"• Consumo: {acum.get('consumo', 0.0) / ev_ref['consumo']:.0%} do {base_modelo.capitalize()}")
+            arq = pasta_t / f"resumo_{modelo}.md"
+            arq.write_text(res["final"], encoding="utf-8")
+            arquivos.append(arq)
+    finally:
+        dm.caminho_leitura = original
+        DOM.update(ativo=False, atual="")
+        with DOM["trava"]:
+            seguinte = DOM["fila"].pop(0) if DOM["fila"] else None     # pedidos que chegaram durante o teste
+    linhas += ["", "<i>Os resumos de cada modelo vêm a seguir em arquivo. Para trocar o modelo do Diário, mude "
+                   "DOM_MODELO no topo do sei_bot.py (ou peça aqui).</i>"]
+    N.enviar("\n".join(linhas), html=True, chat=N.CHAT_ID)
+    for arq in arquivos:
+        R.enviar_pdf(N.CHAT_ID, arq, f"📰 Resumo do Diário de {dia:%d/%m} · {arq.stem.split('_', 1)[1].capitalize()}")
+    if seguinte:
+        N.ATUAL.chat = seguinte[0]
+        dom_ler(*seguinte[1:])
+
+
+def dom_foco(dm, chat=None):
+    """(dia, edições) em uso na tela do Diário: o dia escolhido ou a edição mais recente guardada."""
+    chat = chat or N.chat_atual()
+    if DOM_FOCO.get(chat):
+        d = __import__("datetime").date.fromisoformat(DOM_FOCO[chat])
+        eds = dm.edicoes_locais(d)
+        if eds:
+            return d, eds
+    return dm.ultimo_guardado()
+
+
+def dom_situacao_hoje(dm, e):
+    hoje = datetime.now().date()
+    if e.get("dia_ok") == hoje.isoformat():
+        eds = dm.edicoes_locais(hoje)
+        t = f"✅ Edição de hoje baixada ({dm.resumo_edicoes(eds)})." if eds else "✅ Edição de hoje baixada."
+        if e.get("lido_ok") == hoje.isoformat():
+            t += " Lida inteira pelo Claude."
+        elif (e.get("auto_parou") or {}).get("dia") == hoje.isoformat():
+            t = "⚠️" + t[1:] + (f" A leitura automática parou ({e['auto_parou'].get('motivo', '')[:80]}). Tento de novo "
+                                f"a cada {N.DOM_RETOMAR_MINUTOS} min; para ler já, toque em 📰 Ler a edição agora.")
+        return t
+    if not N.DOM_ATIVO:
+        return "🛑 A busca automática do Diário Oficial está desligada."
+    if dom_dia_fixo(dm, hoje, e):
+        motivo = dm.sem_diario(hoje, e.get("extras", [])) or "sábado"
+        quando = "domingo" if motivo == "domingo" else "sábado" if motivo == "sábado" else f"feriado ({motivo})"
+        ultima = f" Última busca às {DOM['ultima_busca']}." if DOM["ultima_busca"] else ""
+        return f"📅 Hoje é {quando}: procuro a edição só às {' e às '.join(N.DOM_HORARIOS_FIXOS)}.{ultima}"
+    ultima = f" Última busca às {DOM['ultima_busca']}." if DOM["ultima_busca"] else ""
+    return f"⏳ A edição de hoje ainda não saiu. Procuro a cada {N.DOM_MINUTOS} min, até encontrar.{ultima}"
+
+
+def dom_tela(msg_id=None, antes=""):
+    dm = modulo_dom()
+    e = dm.ler_estado()
+    dia, eds = dom_foco(dm)
+    admin = US.nivel_de(N.chat_atual()) == "admin"
+    linhas = ([antes, ""] if antes else []) + ["📰 <b>Diário Oficial do Município de Goiânia</b>",
+                                               N.esc(dom_situacao_hoje(dm, e))]
+    if eds:
+        linhas.append(f"📅 <b>Edição em uso:</b> {dm.rotulo_dia(dia)} · {N.esc(dm.resumo_edicoes(eds))}")
+    else:
+        linhas.append("<i>Nenhuma edição baixada ainda. Toque em 📎 Edição mais recente.</i>")
+    if DOM["ativo"]:
+        linhas.append(f"⏳ <i>Lendo agora: {N.esc(DOM['atual'])}</i>")
+    u = None if admin else US.ler_usuarios()["usuarios"].get(str(N.chat_atual()))
+    if admin or u is not None:
+        pal = dom_palavras_de(N.chat_atual())
+        linhas += ["", "📌 <b>Suas palavras-chave</b> <i>(" + ("padrão; " if dom_palavras_padrao(N.chat_atual()) else "")
+                   + "a leitura do dia traz à parte os atos que as citam)</i>",
+                   N.esc(" · ".join(pal)) if pal else "<i>nenhuma</i>"]
+    if admin:
+        n = len(destinatarios_dom())
+        linhas.append("📰 A leitura do dia chega para você" + (f" e para {N.plural(n, 'usuário')}" if n else "") + ".")
+    elif u is not None:
+        linhas += ["", "📰 <b>Leitura do dia</b>: " + ("chega aqui sozinha quando a edição sai." if u.get("dom_auto")
+                   else "desligada. Toque em 📰 Receber a leitura para receber aqui o que importa de cada edição.")]
+    linhas += ["", "🔎 <b>Pesquisar</b> procura palavras, nomes ou números na edição (\"aspas\" = expressão exata).",
+               "📰 <b>Ler a edição agora</b> faz na hora a leitura do dia (SEINFRA, servidores e as suas "
+               "palavras-chave). Se a edição já foi lida, o resultado chega na hora, sem usar o limite do Claude.",
+               "ℹ️ As leituras pelo Claude leem a edição <b>inteira</b>, ato por ato, e dizem no fim quantas páginas "
+               "e atos foram lidos."]
+    teclado = []
+    if eds:
+        teclado.append([N.b("📰 Ler a edição agora", "dml:ler")])
+    teclado.append([N.b("📎 Edição mais recente", "dm:ult"), N.b("📅 Outra data", "dm:data")])
+    if eds:
+        teclado.append([N.b("🔎 Pesquisar", "dm:busca"), N.b("📎 PDF", "dm:pdf")])
+        teclado.append([N.b("📋 Resumo completo", "dmr:geral")])
+    if admin or u is not None:
+        teclado.append([N.b("📌 Palavras-chave", "dmp:lista")])
+    if u is not None:
+        teclado.append([N.b("🛑 Parar a leitura" if u.get("dom_auto") else "📰 Receber a leitura", "dm:auto")])
+    teclado.append([N.b("🏠 Início", "aj:inicio")])
+    teclado = CM._filtrar(teclado)
+    if msg_id:
+        N.editar(msg_id, "\n".join(linhas), botoes=teclado)
+    else:
+        N.enviar("\n".join(linhas), html=True, botoes=teclado)
+
+
+def dom_baixar(dia=None, msg_id=None):
+    """Baixa a edição do dia (ou a mais recente) e mostra a tela com ela."""
+    dm = modulo_dom()
+    aviso = N.editar(msg_id, "⏳ Procurando a edição " + (f"de {dia:%d/%m/%Y}" if dia else "mais recente")
+                   + " no site da Prefeitura…", botoes={"inline_keyboard": []}) if msg_id else \
+        N.enviar("⏳ Procurando a edição " + (f"de {dia:%d/%m/%Y}" if dia else "mais recente") + " no site da Prefeitura…")
+    try:
+        if dia:
+            eds = dm.baixar_dia(dia)
+        else:
+            dia, eds = dm.mais_recente()
+    except Exception as e:
+        N.evento("erro", onde="dom_baixar", erro=repr(e)[:300])
+        eds = []
+    if not eds:
+        texto = (f"⚠️ Não encontrei edição de {dia:%d/%m/%Y}: nesse dia pode não ter saído o Diário Oficial, ou o site "
+                 "da Prefeitura não respondeu. Tente outra data ou peça de novo mais tarde."
+                 if dia else "⚠️ Não encontrei nenhuma edição nos últimos 12 dias. O site da Prefeitura pode estar fora "
+                 "do ar; peça de novo mais tarde.")
+        N.editar(aviso, texto, html=False, botoes={"inline_keyboard": [[N.b("📅 Outra data", "dm:data"),
+                                                                      N.b("📰 Diário Oficial", "dm:tela")]]})
+        return
+    DOM_FOCO[N.chat_atual()] = dia.isoformat()
+    dom_tela(aviso, antes=f"✅ Edição de {dm.rotulo_dia(dia)} pronta.")
+
+
+def dom_pdf():
+    dm = modulo_dom()
+    dia, eds = dom_foco(dm)
+    if not eds:
+        N.enviar("Baixe uma edição primeiro: toque em 📎 Edição mais recente.")
+        return
+    for ed in eds:
+        arq = dm.arquivo_pdf(ed)
+        if not arq:
+            N.enviar(f"📎 O PDF da edição {dm.rotulo_edicao(ed)} já foi apagado daqui (guardo só {dm.PDF_DIAS} dias). "
+                   f"Baixe pelo site: {ed['url']}")
+        elif arq.stat().st_size > 50 * 1024 * 1024:
+            N.enviar(f"📎 A edição {dm.rotulo_edicao(ed)} passa de 50 MB, o limite do Telegram. Baixe pelo site: {ed['url']}")
+        else:
+            N.enviar_arquivo(str(arq), f"📰 Diário Oficial de Goiânia – {dia:%d/%m/%Y} – {dm.rotulo_edicao(ed)}")
+
+
+def dom_pesquisar(termo, todas=False, msg_id=None):
+    dm = modulo_dom()
+    termo = termo.strip()[:120]
+    if not termo:
+        MN.perguntar("dom_buscar")
+        return
+    if todas:
+        achados, total = dm.pesquisar(termo)
+        onde = f"nas edições guardadas (últimos {dm.TEXTO_DIAS} dias)"
+    else:
+        dia, eds = dom_foco(dm)
+        if not eds:
+            N.enviar("Baixe uma edição primeiro.", botoes={"inline_keyboard": [[N.b("📎 Edição mais recente", "dm:ult")]]})
+            return
+        achados, total = dm.pesquisar(termo, edicoes=eds)
+        onde = f"no Diário de {dm.rotulo_dia(dia)}"
+    ref = dom_ref({"termo": termo})
+    linhas = [f"🔎 <b>“{N.esc(termo)}”</b> {onde}"]
+    if total:
+        linhas.append(f"<i>{N.plural(total, 'ocorrência')}" + (f", mostrando as {len(achados)} primeiras" if total > len(achados)
+                                                    else "") + "</i>\n")
+        for a in achados:
+            quando = f"{a['dia'][8:10]}/{a['dia'][5:7]} · " if todas else ""
+            ato = " · ".join(x for x in (a["secao"], a["ato"]) if x)
+            linhas.append(f"• <b>{quando}pág. {a['pag']}</b>" + (f" · {N.esc(ato[:110])}" if ato else "")
+                          + f"\n<i>{N.esc(a['trecho'][:300])}</i>\n")
+    else:
+        linhas.append("\n<i>Não aparece" + (" em nenhuma edição guardada." if todas else " nesta edição.") + "</i>")
+    texto = "\n".join(linhas)
+    if len(texto) > 3900:
+        texto = texto[:3900].rsplit("\n•", 1)[0] + "\n<i>(lista cortada)</i>"
+    teclado = [[N.b("🔎 Outra busca", "dm:busca")] + ([] if todas else [N.b("🔎 Em todas as edições", f"dm:bt:{ref}")])]
+    teclado.append([N.b("📌 Virar palavra-chave", f"dmp:add:{ref}")])
+    teclado.append([N.b("📰 Diário Oficial", "dm:tela"), N.b("🏠 Início", "aj:inicio")])
+    N.registrar("/dom", f"busca: {termo[:80]}")
+    if msg_id:
+        N.editar(msg_id, texto, botoes={"inline_keyboard": teclado})
+    else:
+        N.enviar(texto, html=True, botoes={"inline_keyboard": teclado})
+
+
+NOME_PEDIDO = {"padrao": "o que afeta a SEINFRA e os servidores", "geral": "resumo completo da edição"}
+
+
+def dom_motivo(motivo):
+    if motivo.startswith("COTA_RESERVADA:"):
+        return "o limite de uso do Claude está reservado agora (" + motivo.split(":", 1)[1].strip() + ")"
+    return motivo
+
+
+def dom_ler(pedido, dia_iso="", automatico=False, refazer=False):
+    """Leitura completa da edição pelo Claude (uma por vez; as outras esperam na fila)."""
+    with DOM["trava"]:
+        if DOM["ativo"]:
+            DOM["fila"].append((N.chat_atual(), pedido, dia_iso, automatico))
+            if not automatico:
+                N.enviar(f"⏳ Já estou lendo o Diário Oficial ({DOM['atual']}). O seu pedido é o {len(DOM['fila'])}º da fila e "
+                       "começa assim que esta leitura terminar.")
+            return
+        DOM.update(ativo=True, parar=False)
+    saiu = False                                  # saída normal já liberou DOM["ativo"] sob a trava
+    try:
+        while True:
+            try:
+                _dom_ler(pedido, dia_iso, automatico, refazer)
+            except Exception as e:
+                N.evento("erro", onde="dom_ler", erro=repr(e)[:300])
+                try:
+                    if automatico and dia_iso:
+                        dom_auto_marcar(__import__("datetime").date.fromisoformat(dia_iso), parou=f"falha interna: {e}")
+                    else:
+                        N.enviar(f"⚠️ A leitura do Diário Oficial falhou por um erro interno. Peça de novo; se repetir, "
+                               f"avise o administrador. ({e})")
+                except Exception as e2:             # Telegram fora do ar não pode deixar a leitura "ativa" para sempre
+                    N.evento("erro", onde="dom_ler aviso", erro=repr(e2)[:200])
+            with DOM["trava"]:
+                prox = None
+                while DOM["fila"] and prox is None:
+                    c = DOM["fila"].pop(0)
+                    if not (c[3] and c[2] and modulo_dom().ler_estado().get("lido_ok") == c[2]):
+                        prox = c                    # automático de dia já lido: não repassa 2× a todos
+                if prox is None:
+                    DOM.update(ativo=False, atual="", parar=False)
+                    saiu = True
+                    return
+                chat, pedido, dia_iso, automatico = prox
+                refazer = False
+                DOM["parar"] = False
+            N.ATUAL.chat = chat
+    finally:
+        if not saiu:
+            DOM.update(ativo=False, atual="", parar=False)
+
+
+def _dom_ler(pedido, dia_iso, automatico, refazer):
+    dm = modulo_dom()
+    if dia_iso:
+        dia = __import__("datetime").date.fromisoformat(dia_iso)
+        eds = dm.baixar_dia(dia)
+    else:
+        dia, eds = dom_foco(dm)
+    if not eds:
+        if not automatico:
+            N.enviar("Não há edição do Diário Oficial para ler. Toque em 📎 Edição mais recente.",
+                   botoes={"inline_keyboard": [[N.b("📎 Edição mais recente", "dm:ult")]]})
+        return
+    if not N.ANALISE_ATIVA:
+        N.enviar("🛑 O uso do Claude está desligado pelo administrador; a leitura do Diário Oficial não está disponível.")
+        return
+    palavras = dom_palavras_todas()               # ★ para as palavras de todos; cada um recebe a parte das suas
+    nome = NOME_PEDIDO.get(pedido, f"“{pedido[:80]}”")
+    DOM["atual"] = f"{dia:%d/%m} · {nome}"
+    ref = dom_ref({"pedido": pedido, "dia": dia.isoformat()})
+    cab = f"📰 <b>Leitura do Diário Oficial de {dm.rotulo_dia(dia)}</b>\n{N.esc(dm.resumo_edicoes(eds))}\n<i>Pedido: {N.esc(nome)}</i>"
+    painel = {"msg": None, "ultima": 0.0}
+    parar = {"inline_keyboard": [[N.b("🛑 Parar", "dmr:parar")]]}
+
+    def progresso(n, total, etapa):
+        DOM["atual"] = f"{dia:%d/%m} · {nome} · parte {n} de {total}"
+        if automatico:                           # leitura da edição do dia: sem aviso nem barra, só o resultado
+            return
+        texto = f"{cab}\n\n{N.barra(max(0.0, (n - 1) / max(total, 1)) if etapa != 'escrevendo o resumo' else 0.97)} " \
+                f"parte {n} de {total} · {etapa}"
+        DOM["atual"] = f"{dia:%d/%m} · {nome} · parte {n} de {total}"
+        if not painel["msg"]:
+            painel["msg"] = N.enviar(texto, html=True, botoes=parar)
+        elif time.time() - painel["ultima"] > 3:
+            N.editar(painel["msg"], texto, botoes=parar, so_editar=True)
+        painel["ultima"] = time.time()
+
+    res = dm.ler_completo(eds, pedido, palavras, dom_claude, progresso, parar=lambda: DOM["parar"], refazer=refazer)
+    N.evento("dom", pedido=pedido[:60], dia=dia.isoformat(), ok=res["ok"], parou=res.get("parou", "")[:120],
+           lidos=res["cobertura"]["lidos"], atos=res["cobertura"]["atos"], reaproveitada=res.get("reaproveitada"))
+    if not res["ok"]:
+        if automatico:                           # sem aviso: o relógio tenta de novo e só avisa no fim do dia
+            dom_auto_marcar(dia, parou=dom_motivo(res["parou"]))
+            return
+        texto = (f"{cab}\n\n🛑 <b>A leitura parou</b>: {N.esc(dom_motivo(res['parou']))}.\n"
+                 f"{N.esc(res['texto_cobertura'])}\n<i>O que já foi lido ficou guardado: ao continuar, não leio de novo.</i>")
+        botoes = {"inline_keyboard": [[N.b("▶️ Continuar a leitura", f"dmr:c:{ref}")]]}
+        if painel["msg"]:
+            N.editar(painel["msg"], texto, botoes=botoes)
+        else:
+            N.enviar(texto, html=True, botoes=botoes)
+        return
+    if painel["msg"]:                            # a barra some: fica só a mensagem com o resultado
+        try:
+            N.api("deleteMessage", {"chat_id": N.chat_atual(), "message_id": painel["msg"]}, timeout=15)
+        except Exception:
+            N.editar(painel["msg"], f"{cab}\n\n✅ Leitura concluída.", botoes={"inline_keyboard": []})
+    if automatico:
+        dom_auto_marcar(dia, ok=True)
+    links = "\n".join(f"📎 {dm.rotulo_edicao(e)}: {e['url']}" for e in eds)
+    reap = f"\n🔄 Leitura de {res.get('fim', '')[11:16] or 'antes'} reaproveitada (não usou o limite do Claude)." \
+        if res.get("reaproveitada") else ""
+    titulo = f"📰 Diário Oficial de Goiânia – {dia:%d/%m/%Y} ({', '.join(dm.rotulo_edicao(e) for e in eds)})"
+    if res["nada"]:
+        corpo = ("Li a edição inteira e não há nada que afete a SEINFRA ou os servidores."
+                 if pedido == "padrao" else "O Diário não trata do que foi pedido.")
+    else:
+        corpo = res["final"]
+
+    def texto_para(chat):
+        """A parte comum (SEINFRA e servidores) + os atos das palavras-chave de quem recebe, das anotações já feitas."""
+        sua = dm.secao_palavras(eds, dom_palavras_de(chat), res.get("linhas") or {}) if pedido == "padrao" else ""
+        return (f"{titulo}\n{'Pedido: ' + nome if pedido != 'padrao' else 'O que importa: SEINFRA, servidores e as suas palavras-chave'}"
+                f"\n\n{corpo}" + (f"\n\n{sua}" if sua else "") + f"\n\n{res['texto_cobertura']}{reap}\n{links}")
+
+    texto = texto_para(N.chat_atual())
+    # Sem botões: a leitura já foi feita e o PDF aparece na própria mensagem (prévia do link da edição).
+    # Só quando faltou ler algum ato aparece o botão para completar.
+    botoes = {"inline_keyboard": [[N.b("🔄 Ler o que faltou", f"dmr:c:{ref}")]]} if res["cobertura"]["faltam"] else None
+    N.enviar(texto, botoes=botoes, previa=eds[0].get("url", ""))
+    base_arq = dm.caminho_leitura(eds, res["chave"])
+    arq = dom_arquivo_longo(texto, base_arq, N.chat_atual())
+    if arq:
+        N.enviar_arquivo(str(arq), "📎 O mesmo resumo em arquivo")
+    if automatico and pedido == "padrao":        # leitura da edição do dia: também a quem pediu para receber
+        dom_repassar(texto_para, eds[0].get("url", ""), base_arq)
+    elif pedido == "padrao":                     # 📖 manual da edição do dia cuja leitura automática não saiu:
+        e = dm.ler_estado()                      # vale como a automática (quem recebe a leitura do dia recebe)
+        if e.get("dia_ok") == dia.isoformat() and e.get("lido_ok") != dia.isoformat():
+            dom_auto_marcar(dia, ok=True)
+            dom_repassar(texto_para, eds[0].get("url", ""), base_arq, exceto=N.chat_atual(), admin=True)
+
+
+def destinatarios_dom():
+    """Usuários que pediram a leitura automática do Diário (📰 Diário › 📬 Receber a leitura do dia), além do
+    administrador, que sempre recebe (pedido do Gustavo, 20/10/2026)."""
+    chats = []
+    for c, u in US.ler_usuarios()["usuarios"].items():
+        if u.get("dom_auto") and not u.get("suspenso") and str(c).lstrip("-").isdigit() and int(c) != N.CHAT_ID:
+            chats.append(int(c))
+    return chats
+
+
+DOM_PALAVRAS_PADRAO = ["Gerência de Estudos e Projetos", "GEREST",
+                       "Diretoria de Políticas e Programação de Obras Públicas", "DIRPPO"]
+
+
+def dom_palavras_de(chat=None):
+    """Palavras-chave do Diário de uma pessoa: as do administrador ficam em estado/_dom.json ("palavras"),
+    as dos usuários em "dom_palavras" no cadastro (cada um tem a sua lista, pedido do Gustavo, 20/10/2026).
+    Usuário sem nenhuma usa DOM_PALAVRAS_PADRAO (GEREST e DIRPPO; a SEINFRA já vem na parte comum)."""
+    chat = chat or N.chat_atual()
+    if str(chat) == str(N.CHAT_ID):
+        return list(modulo_dom().ler_estado().get("palavras") or [])
+    u = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
+    return list(u.get("dom_palavras") or palavras_padrao_de(u))
+
+
+def palavras_padrao_de(u):
+    """Palavras padrão do Diário: as das unidades da pessoa (só GEREST = DOM_PALAVRAS_PADRAO, como antes)."""
+    saida = []
+    for s in sei_unidades.unidades_de(u):
+        for p_ in sei_unidades.perfis()[s].get("dom_palavras") or []:
+            if p_ not in saida:
+                saida.append(p_)
+    return saida or list(DOM_PALAVRAS_PADRAO)
+
+
+def dom_palavras_padrao(chat):
+    return str(chat) != str(N.CHAT_ID) and not (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("dom_palavras")
+
+
+def dom_palavras_gravar(chat, pal):
+    if str(chat) == str(N.CHAT_ID):
+        dm = modulo_dom()
+        e = dm.ler_estado()
+        e["palavras"] = pal
+        dm.gravar_estado(e)
+        return True
+    with US.USUARIOS_TRAVA:
+        d = US.ler_usuarios()
+        u = d["usuarios"].get(str(chat))
+        if u is None:
+            return False
+        u["dom_palavras"] = pal
+        US.gravar_usuarios(d)
+    return True
+
+
+def dom_palavras_todas():
+    """União das listas (administrador + usuários ativos): a leitura pelo Claude, feita uma vez só, dá ★ e
+    anotação completa aos atos de todas; depois cada leitor recebe só os das suas (sei_dom.secao_palavras)."""
+    dm = modulo_dom()
+    todas = dom_palavras_de(N.CHAT_ID)
+    for u in US.ler_usuarios()["usuarios"].values():
+        if not u.get("suspenso"):
+            todas += u.get("dom_palavras") or palavras_padrao_de(u)
+    vistas, saida = set(), []
+    for p in todas:
+        if dm.normalizar(p) not in vistas:
+            vistas.add(dm.normalizar(p))
+            saida.append(p)
+    return saida
+
+
+def dom_arquivo_longo(texto, base, chat):
+    """Resumo longo (passa de 3.800 caracteres): também em arquivo, para guardar ou repassar. Um por leitor,
+    porque a parte das palavras-chave muda de um para outro."""
+    if len(texto) <= 3800:
+        return None
+    arq = base.with_name(f"{base.stem}-{chat}.md")
+    try:
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text(texto, encoding="utf-8")
+        return arq
+    except Exception as e:
+        print(f"(resumo do Diário em arquivo: {e})")
+        return None
+
+
+def dom_repassar(texto_para, previa, base_arq, exceto=None, admin=False):
+    """A leitura automática do dia para cada usuário marcado (sem botões): a mesma parte comum que o
+    administrador recebe, com a parte das palavras-chave de cada um. admin=True inclui o administrador (quando
+    a leitura do dia foi pedida à mão por outra pessoa); exceto = quem já recebeu."""
+    for c in ([N.CHAT_ID] if admin else []) + destinatarios_dom():
+        if c == exceto:
+            continue
+        try:
+            texto = texto_para(c)
+            N.enviar(texto, chat=c, previa=previa)
+            arq = dom_arquivo_longo(texto, base_arq, c)
+            if arq:
+                R.enviar_pdf(c, str(arq), "📎 O mesmo resumo em arquivo")
+        except Exception as e:
+            print(f"(Diário para {c}: {e})", flush=True)
+    N.evento("dom", repassado=len(destinatarios_dom()))
+
+
+def dom_auto_marcar(dia, ok=False, parou=""):
+    """Situação da leitura automática da edição do dia (estado/_dom.json): lido_ok, tentativas e motivo."""
+    try:
+        dm = modulo_dom()
+        e = dm.ler_estado()
+        if ok:
+            e["lido_ok"] = dia.isoformat()
+            e.pop("auto_parou", None)
+        else:
+            e["auto_parou"] = {"dia": dia.isoformat(), "motivo": parou[:200],
+                               "tentativas": (e.get("auto_parou") or {}).get("tentativas", 0) + 1
+                               if (e.get("auto_parou") or {}).get("dia") == dia.isoformat() else 1}
+        dm.gravar_estado(e)
+    except Exception as ex:
+        print(f"(estado da leitura automática do Diário: {ex})")
+    N.evento("dom", automatico=True, dia=dia.isoformat(), ok=ok, parou=parou[:120])
+
+
+def dom_pedido_livre(texto):
+    """"resumo do diário de hoje", "o que saiu no DOM sobre licitações de drenagem?" → leitura com esse pedido."""
+    dm = modulo_dom()
+    dia = dm.data_do_texto(texto)
+    resto = dm.normalizar(texto)
+    resto = re.sub(r"\b\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?\b", " ", resto)
+    vazias = {"resumo", "resuma", "resumir", "resume", "faca", "faz", "fazer", "me", "um", "uma", "o", "a", "os", "as",
+              "do", "da", "de", "dos", "das", "no", "na", "diario", "oficial", "municipio", "dom", "hoje", "ontem",
+              "edicao", "completo", "completa", "geral", "inteiro", "inteira", "tudo", "todo", "que", "saiu", "tem",
+              "ha", "leia", "ler", "le", "mande", "manda", "por", "favor", "pf", "qual", "quais", "foi", "publicado",
+              "publicou", "e", "em", "goiania", "ultimo", "ultima", "mais", "recente", "atual", "novidades", "sobre"}
+    sobra = [w for w in re.findall(r"[a-z0-9º°\-]+", resto) if w not in vazias]
+    pedido = "geral" if len(sobra) < 2 and not re.search(r"\bsobre\b", resto) else texto.strip()[:300]
+    if pedido != "geral" and re.search(r"\b(seinfra|servidor|servidores)\b", resto) and len(sobra) <= 3:
+        pedido = "padrao"
+    if dia and not dm.edicoes_locais(dia):
+        N.enviar(f"⏳ Baixando a edição de {dia:%d/%m/%Y}…")
+        if not dm.baixar_dia(dia):
+            N.enviar(f"⚠️ Não encontrei edição de {dia:%d/%m/%Y}: nesse dia pode não ter saído o Diário Oficial. "
+                   "Tente outra data.", botoes={"inline_keyboard": [[N.b("📰 Diário Oficial", "dm:tela")]]})
+            return
+    if dia:
+        DOM_FOCO[N.chat_atual()] = dia.isoformat()
+    elif not dom_foco(dm)[1]:
+        dia, eds = dm.mais_recente()
+        if not eds:
+            N.enviar("⚠️ Não consegui baixar o Diário Oficial agora. Tente de novo em alguns minutos.")
+            return
+    dom_ler(pedido, dia.isoformat() if dia else "")
+
+
+DOM_PALAVRAS_MAX = 30                 # palavras-chave do Diário por pessoa
+
+
+def dom_palavras(acao="lista", valor="", msg_id=None):
+    dm = modulo_dom()
+    e = dm.ler_estado()
+    chat = N.chat_atual()
+    admin = str(chat) == str(N.CHAT_ID)
+    pal = dom_palavras_de(chat)
+    aviso = ""
+    if acao == "add" and dm.sem_aspas(valor):
+        v = dm.sem_aspas(valor)[:80]            # termo composto já vale como expressão: aspas digitadas saem
+        if dm.normalizar(v) in [dm.normalizar(x) for x in pal]:
+            aviso = f"“{N.esc(v)}” já estava na lista."
+        elif len(pal) >= DOM_PALAVRAS_MAX:
+            aviso = f"A lista já tem {DOM_PALAVRAS_MAX} palavras-chave: retire alguma antes."
+        elif len(dm.normalizar(v)) < 3:
+            aviso = "Palavra-chave curta demais: use pelo menos 3 letras."
+        else:
+            pal.append(v)
+            aviso = f"✅ “{N.esc(v)}” virou palavra-chave do Diário Oficial."
+    elif acao == "rm":
+        try:
+            aviso = f"✖️ Palavra-chave retirada: {N.esc(pal.pop(int(valor) - 1))}"
+        except (ValueError, IndexError):
+            aviso = "❔ Não encontrei esse número na lista."
+    if acao in ("add", "rm") and aviso.startswith(("✅", "✖️")):
+        if not dom_palavras_gravar(chat, pal):
+            aviso = "⚠️ Não encontrei o seu cadastro, e a lista não foi gravada. Avise o administrador."
+        else:
+            N.registrar("/dom", f"palavra-chave {'+' if acao == 'add' else '-'} {valor.strip()[:60]}")
+    linhas = ([aviso, ""] if aviso else []) + ["📌 <b>Suas palavras-chave do Diário Oficial</b>",
+              "<i>A lista é só sua. Na leitura do dia, os atos que citam estas palavras chegam à parte, só para você.</i>", ""]
+    linhas += [f"{i}. {N.esc(p)}" for i, p in enumerate(pal, 1)] or ["<i>nenhuma</i>"]
+    if dom_palavras_padrao(chat):
+        linhas.append("\n<i>Lista padrão (GEREST e DIRPPO), usada enquanto você não cadastra as suas. Ao incluir ou "
+                      "retirar uma palavra, a lista passa a ser sua.</i>")
+    if not admin and not (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("dom_auto"):
+        linhas.append("\n<i>Para receber a leitura do dia, toque em 📰 Receber a leitura na tela do Diário Oficial.</i>")
+    if admin and e.get("importado_de") and not e.get("importado_avisado"):
+        linhas.append("\n<i>Lista trazida do robô antigo do Diário Oficial.</i>")
+    bts = [N.b(f"✖️ {i}. {p[:18]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)][:20]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
+    teclado += [[N.b("📌 Nova palavra-chave", "dmp:nova")], [N.b("📰 Diário Oficial", "dm:tela"), N.b("🏠 Início", "aj:inicio")]]
+    if msg_id:
+        N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": teclado})
+    else:
+        N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": teclado})
+
+
+def cmd_dom(texto):
+    """/dom · /dom 14/10 · /dom buscar <termo> · /dom resumo [pedido] · /dom + palavra · /dom - 2"""
+    resto = texto.split(maxsplit=1)[1].strip() if len(texto.split()) > 1 else ""
+    if not resto:
+        dom_tela()
+        return
+    dm = modulo_dom()
+    acao, _, arg = resto.partition(" ")
+    acao_n = dm.normalizar(acao)
+    if acao_n in ("+", "add", "adicionar") or acao_n in ("-", "rm", "remover"):
+        dom_palavras("add" if acao_n in ("+", "add", "adicionar") else "rm", arg)
+        return
+    if acao_n in ("palavras", "palavra", "chaves"):
+        dom_palavras()
+        return
+    if acao_n in ("resumo", "resumir", "ler", "leia", "importa", "seinfra"):
+        if not dom_pode_ler():
+            US.avisar_bloqueio()
+        elif acao_n in ("importa", "seinfra"):
+            N.em_thread(dom_ler, "padrao")
+        else:
+            N.em_thread(dom_pedido_livre, arg.strip() or "resumo")
+        return
+    if acao_n in ("buscar", "busca", "pesquisar", "procurar", "b"):
+        dom_pesquisar(arg) if arg.strip() else MN.perguntar("dom_buscar")
+        return
+    dia = dm.data_do_texto(resto)
+    if dia and len(resto) <= 12:
+        N.em_thread(dom_baixar, dia)
+        return
+    dom_pesquisar(resto)
+
+
+def dom_responder(acao, extra, texto):
+    dm = modulo_dom()
+    if acao == "dom_buscar":
+        dom_pesquisar(texto)
+    elif acao == "dom_data":
+        dia = dm.data_do_texto(texto)
+        if not dia:
+            N.enviar("❔ Não entendi a data. Mande, por exemplo, 14/10, 14/10/2026 ou ontem.")
+            MN.perguntar("dom_data")
+        else:
+            N.em_thread(dom_baixar, dia)
+    elif acao == "dom_resumo":
+        if dom_pode_ler():
+            N.em_thread(dom_ler, texto.strip()[:300] or "geral", extra)
+    elif acao == "dom_palavra":
+        dom_palavras("add", texto)
+
+
+def tratar_botao_dom(acao, resto, msg_id):
+    sub, _, arg = resto.partition(":")
+    if acao == "dml":                            # 📖 Ler a edição agora: aberto a todos (a leitura é uma por edição)
+        N.em_thread(dom_ler, "padrao", DOM_FOCO.get(N.chat_atual(), ""))
+        return
+    if acao == "dm":
+        if sub == "tela":
+            dom_tela(msg_id)
+        elif sub == "ult":
+            DOM_FOCO.pop(N.chat_atual(), None)
+            N.em_thread(dom_baixar, None, msg_id)
+        elif sub == "data":
+            MN.perguntar("dom_data")
+        elif sub == "busca":
+            MN.perguntar("dom_buscar")
+        elif sub == "bt":
+            termo = (DOM_REF.get(arg) or {}).get("termo")
+            dom_pesquisar(termo, todas=True) if termo else MN.perguntar("dom_buscar")
+        elif sub == "pdf":
+            N.em_thread(dom_pdf)
+        elif sub == "auto":                      # 📬 recebe (ou não) a leitura automática da edição do dia
+            with US.USUARIOS_TRAVA:
+                d = US.ler_usuarios()
+                u = d["usuarios"].get(str(N.chat_atual()))
+                if u:
+                    u["dom_auto"] = not u.get("dom_auto")
+                    US.gravar_usuarios(d)
+                    N.registrar("/dom", "leitura do dia " + ("ligada" if u["dom_auto"] else "desligada"))
+            dom_tela(msg_id, antes=("✅ A leitura do dia vai chegar aqui quando cada edição sair." if u and u.get("dom_auto")
+                                    else "✖️ Você não recebe mais a leitura do dia." if u else ""))
+    elif acao == "dmr":
+        if sub == "parar":
+            DOM["parar"] = True
+            if DOM.get("proc"):
+                try:
+                    DOM["proc"].terminate()
+                except Exception:
+                    pass
+            DOM["fila"].clear()
+            N.enviar("🛑 Parando a leitura do Diário Oficial. O que já foi lido fica guardado.")
+        elif sub in ("padrao", "geral"):
+            N.em_thread(dom_ler, sub, DOM_FOCO.get(N.chat_atual(), ""))
+        elif sub == "pedir":
+            dia = DOM_FOCO.get(N.chat_atual(), "")
+            MN.perguntar("dom_resumo", dia)
+        elif sub == "c":
+            r = DOM_REF.get(arg)
+            if not r:
+                N.enviar("Este botão é de antes de eu reiniciar. Peça a leitura de novo pela tela do Diário Oficial.",
+                       botoes={"inline_keyboard": [[N.b("📰 Diário Oficial", "dm:tela")]]})
+            else:
+                N.em_thread(dom_ler, r["pedido"], r["dia"])
+        elif sub == "t":
+            termo = (DOM_REF.get(arg) or {}).get("termo")
+            if termo:
+                N.em_thread(dom_ler, f"Tudo o que a edição traz sobre “{termo}”: o que cada ato decide, quem é citado, "
+                                   "números, valores, prazos e datas.", DOM_FOCO.get(N.chat_atual(), ""))
+    elif acao == "dmp":
+        if sub == "lista":
+            dom_palavras(msg_id=msg_id)
+        elif sub == "rm":
+            dom_palavras("rm", arg, msg_id)
+        elif sub == "nova":
+            MN.perguntar("dom_palavra")
+        elif sub == "add":
+            termo = (DOM_REF.get(arg) or {}).get("termo")
+            dom_palavras("add", termo) if termo else N.enviar("Pesquise um termo antes (🔎 Pesquisar, na tela do Diário Oficial).")
+
+
+def dom_avisar_nova(dm, dia, eds, e):
+    """Edição do dia saiu. Com a leitura automática ligada, não há aviso: o Claude lê a edição inteira e o
+    administrador recebe só o resultado, com os pontos de interesse e o PDF (pedido do Gustavo, 16/10/2026).
+    Sem leitura automática, avisa as palavras-chave encontradas."""
+    DOM_FOCO[N.CHAT_ID] = dia.isoformat()
+    N.evento("dom", nova=dia.isoformat(), edicoes=dm.resumo_edicoes(eds))
+    if dom_le_sozinho():
+        dom_ler("padrao", dia.isoformat(), automatico=True)
+        return
+    quando = "de hoje" if dia == datetime.now().date() else f"de {dia:%d/%m}"
+    for c in [N.CHAT_ID] + destinatarios_dom():    # cada um com as suas palavras-chave
+        pal = dom_palavras_de(c)
+        achados = dm.palavras_nas_edicoes(eds, pal)
+        linhas = [f"📰 <b>Saiu o Diário Oficial {quando}</b> ({N.esc(dm.resumo_edicoes(eds))})"]
+        if achados:
+            linhas.append(f"\n📌 <b>Suas palavras-chave</b> ({N.plural(len(achados), 'ocorrência')})")
+            for p, ed, pag, ato, trecho in achados[:8]:
+                linhas.append(f"• <b>{N.esc(p)}</b> · {N.esc(ed)}, pág. {pag}" + (f" · {N.esc(ato[:70])}" if ato else "")
+                              + f"\n<i>{N.esc(trecho[:220])}</i>")
+        elif pal:
+            linhas.append("\n📌 Nenhuma das suas palavras-chave aparece nesta edição.")
+        linhas.append("\n" + "\n".join(f"📎 {dm.rotulo_edicao(x)}: {x['url']}" for x in eds))
+        try:
+            N.enviar("\n".join(linhas), html=True, chat=c, previa=eds[0].get("url", ""))
+        except Exception as ex:
+            print(f"(Diário para {c}: {ex})", flush=True)
+
+
+def dom_le_sozinho():
+    return bool(N.DOM_LER_SOZINHO and N.ANALISE_ATIVA and AN.achar_claude())
+
+
+def dom_retomar_automatica(dm, e, agora):
+    """A leitura automática da última edição achada parou (cota, limite, falha): tenta de novo a cada
+    DOM_RETOMAR_MINUTOS, sem avisar, até DOM_FIM (edição de ontem achada de madrugada: até DOM_INICIO).
+    Passado esse horário sem conseguir, avisa uma vez, com o botão para continuar."""
+    dia = e.get("dia_ok") or ""
+    madrugada = agora.time() < N._hm(N.DOM_INICIO) and dia == (agora.date() - timedelta(days=1)).isoformat()
+    if (dia != agora.date().isoformat() and not madrugada) or e.get("lido_ok") == dia \
+            or not dom_le_sozinho() or DOM["ativo"]:
+        return False
+    parou = e.get("auto_parou") or {}
+    if parou.get("dia") != dia:
+        return False                             # ainda não tentou (ou a leitura está na fila)
+    if madrugada or N.no_intervalo(N.DOM_INICIO, N.DOM_FIM, agora):
+        if time.time() - DOM["ultima_retomada"] < N.DOM_RETOMAR_MINUTOS * 60:
+            return False
+        DOM["ultima_retomada"] = time.time()
+        N.ATUAL.chat = N.CHAT_ID
+        N.em_thread(dom_ler, "padrao", dia, True)
+        return True
+    if agora.strftime("%H:%M") > N.DOM_FIM and e.get("auto_avisado") != dia:
+        e["auto_avisado"] = dia
+        dm.gravar_estado(e)
+        N.ATUAL.chat = N.CHAT_ID
+        DOM_FOCO[N.CHAT_ID] = dia
+        N.enviar(f"📰 Não consegui terminar hoje a leitura do Diário Oficial ({parou.get('motivo') or 'motivo não informado'}). "
+               "O que já foi lido ficou guardado.", chat=N.CHAT_ID,
+               botoes={"inline_keyboard": [[N.b("▶️ Continuar a leitura", "dmr:padrao")]]})
+    return False
+
+
+def dom_dia_fixo(dm, dia, e):
+    """2026-10-31.1: sábado, domingo e feriado: a edição é procurada só em DOM_HORARIOS_FIXOS, não a cada DOM_MINUTOS."""
+    return dia.weekday() >= 5 or bool(dm.sem_diario(dia, e.get("extras", [])))
+
+
+def dom_dia_pendente(dm, e, agora):
+    """Dia cuja edição ainda se procura: hoje, a partir de DOM_INICIO; antes disso, ontem, se ainda não foi achada
+    (a busca não para à noite). None se não há o que procurar (já achada, ou sábado, domingo e feriado, que têm
+    horários fixos: dom_fixo_pendente)."""
+    dia = agora.date() if agora.time() >= N._hm(N.DOM_INICIO) else agora.date() - timedelta(days=1)
+    if (e.get("dia_ok") or "") >= dia.isoformat() or dom_dia_fixo(dm, dia, e):
+        return None
+    return dia
+
+
+def dom_fixo_pendente(dm, e, agora):
+    """Sábado, domingo e feriado: o horário de DOM_HORARIOS_FIXOS que chegou e ainda não teve busca bem-sucedida
+    (até DOM_FIXOS_TOLERANCIA_MIN depois dele), ou None."""
+    hoje = agora.date()
+    if (e.get("dia_ok") or "") >= hoje.isoformat() or not dom_dia_fixo(dm, hoje, e):
+        return None
+    feitas = e.get("fixos_feitos") or []
+    for hm in N.DOM_HORARIOS_FIXOS:
+        inicio = datetime.combine(hoje, N._hm(hm))
+        if inicio <= agora < inicio + timedelta(minutes=N.DOM_FIXOS_TOLERANCIA_MIN) and f"{hoje} {hm}" not in feitas:
+            return hm
+    return None
+
+
+def relogio_dom():
+    """A partir de DOM_INICIO procura a edição do dia a cada DOM_MINUTOS, sem horário para parar, até ela sair;
+    depois só no dia seguinte, de novo a partir de DOM_INICIO."""
+    ultima = 0.0
+    while True:
+        time.sleep(60)
+        try:
+            if not N.DOM_ATIVO or not N.CHAT_ID:
+                continue
+            agora = datetime.now()
+            if time.time() - ultima < N.DOM_MINUTOS * 60:
+                continue
+            dm = modulo_dom()
+            e = dm.ler_estado()
+            hoje = agora.date()
+            if dom_retomar_automatica(dm, e, agora):
+                continue
+            dia, fixo = dom_dia_pendente(dm, e, agora), dom_fixo_pendente(dm, e, agora)
+            if fixo:
+                dia = hoje
+            if not dia:
+                continue
+            ultima = time.time()
+            DOM["ultima_busca"] = agora.strftime("%H:%M")
+            eds = dm.baixar_dia(dia, e)
+            if fixo:                        # busca feita (com ou sem edição): este horário fixo não se repete
+                e = dm.ler_estado()
+                e["fixos_feitos"] = ((e.get("fixos_feitos") or []) + [f"{hoje} {fixo}"])[-10:]
+                dm.gravar_estado(e)
+                N.evento("dom", etapa="horario_fixo", horario=fixo, achou=bool(eds))
+            if not eds:
+                continue
+            e = dm.ler_estado()
+            e["dia_ok"] = dia.isoformat()
+            dm.gravar_estado(e)
+            N.ATUAL.chat = N.CHAT_ID
+            dom_avisar_nova(dm, dia, eds, e)
+        except Exception as ex:
+            N.evento("erro", onde="relogio_dom", erro=repr(ex)[:300])
+            print(f"(Diário Oficial: {ex})")
+
+
+def linha_dom_status():
+    try:
+        dm = modulo_dom()
+        t = dom_situacao_hoje(dm, dm.ler_estado())
+        if DOM["ativo"]:
+            t += f" Lendo agora: {DOM['atual']}."
+        return [f"• {N.esc(t)}"]
+    except Exception as e:
+        return [f"• indisponível ({N.esc(str(e)[:80])})"]
+
+
+RE_DOM = re.compile(r"\b(diario( oficial)?|dom)\b")
+RE_DOM_PEDIDO = re.compile(r"\b(resum\w*|leia|ler|le|o que (saiu|tem|ha|foi publicado)|saiu|publicou|publicado|"
+                           r"novidades?|mande|manda)\b")
+RE_DOM_BUSCA = re.compile(r"^\s*(?:pesquis\w*|busc\w*|procur\w*)\s+(.+?)\s+n[oa]\s+(?:di[aá]rio(?:\s+oficial)?|dom)\b.*$",
+                          re.I)
+
+
+def texto_do_diario(texto):
+    """Pedidos sobre o Diário em texto livre: "diário", "resumo do diário de hoje", "o que saiu no DOM sobre
+    licitações?", "procure SEINFRA no diário". Devolve True se tratou."""
+    t = " ".join(N.normalizar_txt(texto))
+    if not RE_DOM.search(t) or len(texto) > 400:
+        return False
+    if t in ("dom", "diario", "diario oficial", "diario oficial do municipio", "o diario", "abrir o diario"):
+        dom_tela()
+        return True
+    m = RE_DOM_BUSCA.match(texto)
+    if m:
+        dom_pesquisar(m.group(1).strip(" \"'“”"))
+        return True
+    if RE_DOM_PEDIDO.search(t):
+        if dom_pode_ler():
+            N.em_thread(dom_pedido_livre, texto)
+        else:
+            dom_tela(antes="ℹ️ O seu nível de acesso não inclui a leitura pelo Claude. Você pode pesquisar na edição e "
+                           "baixar o PDF.")
+        return True
+    return False
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.relatorios as R  # noqa: E402
+import jasei.cota_claude as Q  # noqa: E402
+import jasei.usuarios as US  # noqa: E402
+import jasei.analise as AN  # noqa: E402
+import jasei.menu as MN  # noqa: E402
+import jasei.comandos as CM  # noqa: E402

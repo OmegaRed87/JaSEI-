@@ -36,12 +36,27 @@ import sei_resumo as R  # noqa: E402
 import sei_relatorio as S  # noqa: E402
 import sei_unidades
 
-UNIDADE = R.UNIDADE
+
+
+def _unidade():
+    """Unidade ativa no SEI (ex.: SEINFRA/GERCON), lida na hora: o módulo fica carregado entre unidades."""
+    return R.sei_un()
+
+
+def __getattr__(nome):          # compatibilidade: modulo.UNIDADE segue a unidade ativa
+    if nome == "UNIDADE":
+        return _unidade()
+    raise AttributeError(nome)
+
+
+def _da_unidade(e):
+    """Linha dos logs globais (processos.jsonl, varreduras.jsonl) é da unidade ativa? Sem o campo, é da GEREST
+    (o histórico antigo é todo dela)."""
+    return (e.get("unidade") or "GEREST") == sei_unidades.ativa()
+
 VARREDURA_MIN = 50              # varredura com menos processos que isto é de processos escolhidos, não da caixa
 COBERTURA_MIN = 0.9             # a varredura precisa ter passado por esta fração da caixa para servir de limite
 FOLGA_CORTE_MIN = 3             # o corte é o início da varredura menos isto (a lista da caixa é lida antes)
-MAX_LINHAS = 15                 # chegadas e saídas listadas por extenso no PDF
-MAX_DOCS_SERVIDOR = 4           # nomes de documentos citados por servidor
 LIMITE_MSG = 3900               # tamanho de cada mensagem do Telegram
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 
@@ -75,6 +90,8 @@ def varreduras():
             e = json.loads(l)
         except Exception:
             continue
+        if not _da_unidade(e):
+            continue
         g = grupos.setdefault(e.get("varredura", ""), {"de": 0, "modos": {}, "erros": 0, "processos": set()})
         g["de"] = max(g["de"], e.get("de") or 0)
         g["modos"][e.get("modo", "")] = g["modos"].get(e.get("modo", ""), 0) + 1
@@ -85,6 +102,8 @@ def varreduras():
         for l in (BASE / "logs" / "varreduras.jsonl").read_text(encoding="utf-8").splitlines():
             try:
                 v = json.loads(l)
+                if not _da_unidade(v):
+                    continue
                 fim = datetime.fromisoformat(v["fim"])
                 fins.append((fim - timedelta(minutes=v.get("total_min") or 0), fim, v))
             except Exception:
@@ -174,16 +193,11 @@ def dados(ini_v, fim_v):
     d = {"ini": ini, "fim": fim, "ini_v": ini_v, "fim_v": fim_v, "dias": dias_cobertos(ini, fim),
          "chegadas": [], "saidas": [], "sobrestados": [], "retomados": [], "termos": [],
          "por_servidor": {}, "totais": {}, "atribuicoes": {}, "gerado": datetime.now()}
-    nomes, por_num, conf_caixa = {}, {}, {}
+    nomes, por_num = {}, {}
     tot = d["totais"]
     for pasta, reg, estado, a, ands, ps in S.processos():
         num = reg["numero"]
         por_num[R.so_digitos(num)] = (pasta, reg, estado, a)
-        if estado.get("em_caixa") is not False and pasta:
-            k = S.confianca_curta(a) if a else "sem análise"
-            if R.profundidade_de(a) == "triagem":
-                k = "triagem"
-            conf_caixa[k] = conf_caixa.get(k, 0) + 1
         for x in ands:
             if x.get("usuario_nome"):
                 nomes[x.get("usuario", "")] = x["usuario_nome"]
@@ -207,7 +221,7 @@ def dados(ini_v, fim_v):
         arvore = S.nomes_da_arvore(reg)
         for x in ands:
             q = R.data_flex(x.get("data"))
-            if x.get("unidade") != UNIDADE or not dentro(q):
+            if x.get("unidade") != _unidade() or not dentro(q):
                 continue
             desc, quem = x.get("descricao", ""), x.get("usuario", "")
             s = d["por_servidor"].setdefault(quem, {"gerados": [], "assinados": 0, "externos": 0, "blocos": 0,
@@ -229,7 +243,7 @@ def dados(ini_v, fim_v):
                 s["cancelados"] += 1
                 tot["cancelados"] = tot.get("cancelados", 0) + 1
             elif RE_EXCLUI.match(desc):
-                tot["excluidos"] = tot.get("excluidos", 0) + 1
+                pass                              # não tem total próprio, mas conta como trabalho no processo
             elif RE_ATRIBUI.match(desc):
                 alvo = RE_ATRIBUI.match(desc)[1]
                 d["atribuicoes"][alvo] = d["atribuicoes"].get(alvo, 0) + 1
@@ -257,7 +271,6 @@ def dados(ini_v, fim_v):
     ch_hist = {R.so_digitos(x["numero"]) for x in d["chegadas"]}
     sa_hist = {R.so_digitos(x["numero"]) for x in d["saidas"]}
     sob = {R.so_digitos(x["numero"]) for x in d["sobrestados"] + d["retomados"]}   # sobrestado some da lista
-    d["so_lista_chegadas"], d["sumiram"] = [], []
     for n in sorted(depois - antes):
         if R.so_digitos(n) in ch_hist or R.so_digitos(n) in sob:
             continue
@@ -283,7 +296,6 @@ def dados(ini_v, fim_v):
                             "nivel_motivo": ("sumiu da caixa; " + (sd.get("acao") or "sem registro da consulta ao SEI")).strip(),
                             "lead": None, "fonte_saida": "lista", "registro": sd, "revisao": "sem revisão",
                             "resposta": S.resposta_da_saida(None, None, {})})
-        d["sumiram"].append(n)
 
     # Atribuição atual de quem chegou (pela lista da caixa do fim da janela)
     caixa = {R.so_digitos(v["Processo"]): v for v in R.processos_na_caixa()}
@@ -296,7 +308,6 @@ def dados(ini_v, fim_v):
         if x["fonte"] == "lista" and x["atribuido"]:
             x["atribuido"] = nome(x["atribuido"].split(" ")[0] if re.match(r"m\d+$", x["atribuido"]) else x["atribuido"], nomes)
     d["nomes"] = nomes
-    d["conf_caixa"] = conf_caixa
     d["chegadas"].sort(key=lambda x: (x["quando"] is None, x["quando"] or fim))
     d["saidas"].sort(key=lambda x: (x["saida"] is None, x["saida"] or fim))
     d["respostas"] = S.contar_respostas(d["saidas"])
@@ -518,7 +529,7 @@ def linha_servidor(u, s, nomes):
 def blocos(d):
     """O relatório em pedaços de HTML; montar_mensagens junta os pedaços em mensagens do Telegram."""
     nomes = d["nomes"]
-    b = [f"📅 <b>Relatório diário · {h(unidade_curta(UNIDADE))}</b>\n"
+    b = [f"📅 <b>Relatório diário · {h(unidade_curta(_unidade()))}</b>\n"
          f"<b>{h(titulo_dos_dias(d['dias']) or 'Sem dia útil na janela')}</b>\n\n{frase_resumo(d)}"]
     atencao = pede_atencao(d)
     if len(atencao) > MAX_LINHAS_MSG:

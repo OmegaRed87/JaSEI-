@@ -1,0 +1,325 @@
+"""jasei/documentos.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+import jasei.relatorios as R  # noqa: E402,F401
+import jasei.pergunte as PG  # noqa: E402,F401
+import jasei.unidades.gerest as E  # noqa: E402,F401
+import jasei.processo_novo as PN  # noqa: E402,F401
+import jasei.redacao as RD  # noqa: E402,F401
+import jasei.sei_chrome as SC  # noqa: E402,F401
+import jasei.cota_claude as Q  # noqa: E402,F401
+import jasei.rotinas as RT  # noqa: E402,F401
+import jasei.usuarios as US  # noqa: E402,F401
+import jasei.analise as AN  # noqa: E402,F401
+import jasei.gestao as GS  # noqa: E402,F401
+
+
+ICONE_VIA = {"pdf_baixado": "📎", "sei": "📄", "indisponivel": "🔒"}
+MAX_DOCS_POR_PEDIDO = 3
+
+
+def sei_docs(*args, timeout=300):
+    """Roda o sei_docs.py (não abre o SEI) e devolve o JSON da resposta."""
+    try:
+        r = subprocess.run([N.PY, "sei_docs.py", *map(str, args)], cwd=N.BASE, env=N.env_unidade(), capture_output=True,
+                           text=True, timeout=timeout)
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception as e:
+        return {"erro": f"falha no sei_docs.py: {e}"}
+
+
+def termo_do_texto(texto, numero):
+    """O que sobra do pedido depois de tirar o comando e o número do processo."""
+    resto = texto.split(maxsplit=1)[1] if len(texto.split()) > 1 else ""
+    for bruto in N.NUMERO.findall(resto):
+        if so_digitos(bruto) == so_digitos(numero):
+            resto = resto.replace(bruto, " ", 1)
+    return " ".join(resto.split())
+
+
+def linha_doc(numero, d):
+    import html as _html
+    return f"{ICONE_VIA[d['via']]} <b>{d['ordem']}.</b> {_html.escape(d['nome'], quote=False)}  /d_{so_digitos(numero)}_{d['ordem']}"
+
+
+DOCS_POR_PAGINA = 10
+
+
+# filtros da lista de documentos por categoria (sei_classes): letra no botão → (categorias, rótulo)
+FILTROS_DOCS = {"a": (("ato",), "📝 Atos do SEI"), "d": (("desenho",), "📐 Desenhos"),
+                "t": (("tecnico",), "📊 Técnicos"), "n": (("normativo",), "⚖️ Normativos"),
+                "x": (("anexo", "pessoal"), "📄 Anexos e pessoais")}
+
+
+def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
+    """Documentos do processo numa mensagem só: cada um é um botão que abre o cartão do documento."""
+    import html as _html
+    numeros = N.numeros_do_texto(texto)
+    if not numeros:
+        N.enviar("Mande o número junto: /docs 25.18.000003980-3")
+        return
+    r = sei_docs("listar", numeros[0])
+    if "erro" in r:
+        N.enviar(r["erro"])
+        return
+    todos, d = r["documentos"], so_digitos(r["numero"])
+    filtro = filtro if filtro in FILTROS_DOCS else ""
+    da_categoria = lambda x, f: x.get("categoria") in FILTROS_DOCS[f][0]
+    docs = [x for x in todos if da_categoria(x, filtro)] if filtro else todos
+    paginas = max(1, -(-len(docs) // DOCS_POR_PAGINA))
+    pagina = min(max(1, pagina), paginas)
+    ini = (pagina - 1) * DOCS_POR_PAGINA
+    mr = N.modulo_resumo()
+    linhas_txt = []
+    for x in docs[ini:ini + DOCS_POR_PAGINA]:
+        extra = " · ".join(y for y in ("SEI" if mr.eh_interno(x) else
+                                       x.get("formato", "").upper() if x.get("formato") not in ("", "html") else "",
+                                       mr.tamanho_txt(x.get("tamanho") or 0)) if y)
+        linhas_txt.append(f"{mr.icone_documento(x)} <b>{x['ordem']}.</b> {_html.escape(x['nome'])}"
+                          + (f" <i>({extra})</i>" if extra else "") + (" <i>(sem acesso)</i>" if x["via"] == "indisponivel" else ""))
+    titulo = FILTROS_DOCS[filtro][1] if filtro else "📎 Documentos"
+    texto_msg = (f"{titulo} · <b>{_html.escape(r['numero'])}</b> · {len(docs)}\n"
+                 "<i>Legenda: ⚖️ normativo · ✍️ assinado · 📝 sem assinatura · 📐 desenho · 📊 técnico · 👤 pessoal · 📄 anexo</i>\n"
+                 "<i>(SEI) = documento nativo do SEI, baixado convertido em PDF · (PDF), (DWG)… = arquivo enviado ao SEI</i>\n\n"
+                 + ("\n".join(linhas_txt) or "<i>Nenhum documento.</i>")
+                 + f"\n\n<i>Página {pagina} de {paginas} · toque num documento para ver a análise e baixar</i>")
+    f = filtro
+    linhas = []
+    pagina_docs = docs[ini:ini + DOCS_POR_PAGINA]
+    for i in range(0, len(pagina_docs), 2):
+        linhas.append([N.b(f"{mr.icone_documento(x)} {x['ordem']}. {x['nome'][:22]}", f"dk:{d}:{x['ordem']}")
+                       for x in pagina_docs[i:i + 2]])
+    if paginas > 1:
+        linhas.append([N.b("◀️", f"dc:{d}:{max(1, pagina - 1)}:{f}"), N.b(f"{pagina}/{paginas}", "noop"),
+                       N.b("▶️", f"dc:{d}:{min(paginas, pagina + 1)}:{f}")])
+    tipos = []                                   # um botão por tipo presente no processo, com a contagem
+    for letra, (cats, rotulo) in FILTROS_DOCS.items():
+        n = sum(1 for x in todos if da_categoria(x, letra))
+        if n and letra != filtro:
+            tipos.append(N.b(f"{rotulo.split()[0]} {rotulo.split(' ', 1)[1].split()[0]} ({n})", f"dc:{d}:1:{letra}"))
+    if filtro:
+        tipos.insert(0, N.b(f"📎 Todos ({len(todos)})", f"dc:{d}:1:"))
+    for i in range(0, len(tipos), 3):
+        linhas.append(tipos[i:i + 3])
+    linhas.append([N.b("🔎 Pedir por nome", f"ask:doc:{d}"), N.b("📄 Cartão do processo", f"pc:{d}")])
+    botoes = {"inline_keyboard": linhas}
+    if msg_id:
+        N.editar(msg_id, texto_msg, botoes=botoes)
+    else:
+        N.enviar(texto_msg, html=True, botoes=botoes)
+
+
+def cmd_documento(digitos, ordem, msg_id=None):
+    """Cartão de um documento: análise (ou trecho), dados e botões para baixar e analisar."""
+    try:
+        c = N.modulo_resumo().documento_cartao(digitos, ordem)
+    except Exception as e:
+        N.enviar(f"❌ Não consegui montar o documento. Tente de novo; se o erro continuar, avise o administrador. ({e})")
+        return
+    if not c:
+        N.enviar("Não achei esse documento na última leitura do processo. Abra a lista de novo em 📎 Documentos.")
+        return
+    teclado = [[N.b("📎 Baixar", f"dl:{digitos}:{ordem}"),
+                N.b("🧠 Refazer a análise" if c["tem_analise"] else "🧠 Analisar documento", f"da:{digitos}:{ordem}")],
+               [N.b("◀️ Documentos", f"dc:{digitos}:1:"), N.b("📄 Cartão do processo", f"pc:{digitos}")]]
+    if c.get("assinavel") and US.pode_assinar(N.chat_atual()):
+        teclado.insert(0, [N.b("✍️ Coassinar" if c.get("coassinatura") else "✍️ Assinar",
+                             f"sg:{digitos}:{ordem}")])
+    nivel = US.nivel_de(N.chat_atual())
+    teclado = [[x for x in l if US.permitido(nivel, botao=x["callback_data"])] for l in teclado]
+    botoes = {"inline_keyboard": [l for l in teclado if l]}
+    if msg_id:
+        N.editar(msg_id, c["texto"], botoes=botoes)
+    else:
+        N.enviar(c["texto"], html=True, botoes=botoes)
+
+
+def baixar_documento(digitos, ordem):
+    """Botão ⬇️ Baixar: envia do que já foi coletado; se não houver, busca no SEI (tarefa)."""
+    r = sei_docs("listar", digitos)
+    if "erro" in r:
+        N.enviar(r["erro"])
+        return
+    d = next((x for x in r["documentos"] if str(x["ordem"]) == str(ordem)), None)
+    if d:
+        N.registrar("documento", f"{r['numero']} · {d['nome']}")
+        N.em_thread(mandar_documentos, r["numero"], [d])
+
+
+def analisar_documento(digitos, ordem):
+    """Análise de um documento pelo Claude Code (resumo, pontos, valores, prazos), com barra."""
+    if N.tarefa.ocupada():
+        N.enviar(N.msg_ocupado())
+        return
+    pasta = AN.pasta_do_processo(digitos)
+    if not pasta or not AN.achar_claude():
+        N.enviar("❌ Não consegui preparar a análise: o processo ainda não foi lido no SEI ou o Claude não foi encontrado "
+               "neste aparelho. Mande /varrer com o número e tente de novo; se continuar, avise o administrador.")
+        return
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    painel = N.Painel(f"Análise do documento {ordem} de {numero}", "🧠")
+    painel.atualizar(None, etapa="🧠 O Claude está lendo o documento (e as imagens, se for desenho)",
+                     detalhe="costuma levar de 1 a 3 min", forcar=True)
+
+    def alvo():
+        try:
+            arq = pasta / "analises_docs" / f"{int(ordem):03d}.json"
+            inicio = time.time()
+            codigo, saida = AN.rodar_claude(AN.instrucao_de("analisar-documento.md", f"{numero} {ordem}"), painel)
+            if arq.exists() and arq.stat().st_mtime >= inicio - 5:
+                painel.concluir("Análise do documento gravada.")
+                cmd_documento(digitos, ordem)
+            else:
+                painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
+        finally:
+            N.tarefa.liberar()
+
+    if not N.tarefa.ocupar(f"análise do documento {ordem}", painel):
+        painel.concluir(N.msg_ocupado(), "⏳")
+        return
+    N.em_thread(alvo)
+
+
+def enviar_preparado(r, legenda):
+    arquivos = r.get("arquivos", [])
+    for i, arq in enumerate(arquivos, 1):
+        parte = f" (parte {i} de {len(arquivos)})" if len(arquivos) > 1 else ""
+        N.enviar_arquivo(arq, legenda + parte)
+
+
+def mandar_documentos(numero, achados):
+    """Envia os que já estão no PDF baixado; os demais, abre no SEI numa tarefa só."""
+    do_sei = []
+    for d in achados:
+        if d["via"] == "indisponivel":
+            N.enviar(f"🔒 {d['nome']}: {d['motivo'] or 'indisponível'}. Esse documento só pode ser visto no SEI, "
+                   "quando for liberado para a unidade.")
+        elif d["via"] == "pdf_baixado":
+            r = sei_docs("extrair", numero, d["ordem"])
+            if "erro" in r and r.get("via") == "sei":
+                do_sei.append(d)
+            elif "erro" in r:
+                N.enviar(f"❌ Não consegui preparar {d['nome']}: {r['erro']}. Peça de novo; se continuar, avise o administrador.")
+            else:
+                enviar_preparado(r, f"{d['nome']} — {numero}\n("
+                                 + ("documento nativo do SEI, convertido em PDF; " if N.modulo_resumo().eh_interno(d) else "")
+                                 + f"recorte do PDF do processo gerado em {r.get('pdf_de', '')})")
+        else:
+            do_sei.append(d)
+    if not do_sei:
+        return
+    if N.tarefa.ocupada():
+        N.enviar(f"Para enviar {', '.join(d['nome'] for d in do_sei)} preciso abrir o SEI.\n" + N.msg_ocupado())
+        return
+    pedidos = [f"{d['id']}:{d['numsei']}" if d["numsei"] else d["id"] for d in do_sei]
+    painel = N.Painel(f"Busca de {N.plural(len(do_sei), 'documento')} no SEI", "📎")
+    painel.atualizar(0.0, etapa="Abrindo o processo no SEI…", detalhe=", ".join(d["nome"] for d in do_sei)[:150],
+                     forcar=True)
+    contagem = {"n": 0}
+
+    def ao_ler(linha):
+        if linha.startswith("  baixando:"):
+            contagem["n"] += 1
+            painel.atualizar((contagem["n"] - 1) / len(do_sei), etapa=f"📄 Documento {contagem['n']} de {len(do_sei)}",
+                             detalhe=linha.split(":", 1)[1].strip()[:90])
+
+    (sei_unidades.raiz() / "envios" / "_resultado.json").unlink(missing_ok=True)   # nunca reaproveitar um resultado antigo
+
+    def fim(codigo, ultimas):
+        if codigo == 6:
+            painel.concluir(N.MSG_NAVEGADOR_OCUPADO + " Peça de novo em alguns minutos.", "⏳")
+            return
+        if codigo in (3, 4):
+            painel.concluir(SC.explicar_coleta(codigo, ultimas)[0], "⚠️")
+            SC.avisar_erro_admin(codigo, ultimas)
+            return
+        painel.concluir("Download concluído; os arquivos vêm a seguir." if codigo == 0 else
+                        f"O download terminou com problema (código {codigo}).", "✅" if codigo == 0 else "⚠️")
+        res = {}
+        try:
+            res = json.loads((sei_unidades.raiz() / "envios" / "_resultado.json").read_text(encoding="utf-8"))
+        except Exception:
+            pass
+        if not res.get("resultados"):
+            N.enviar(f"❌ Não consegui baixar os documentos. Peça de novo; se continuar, avise o administrador.\n"
+                   f"Últimas linhas (código {codigo}):\n" + "\n".join(ultimas[-6:]))
+            return
+        for x in res["resultados"]:
+            if not x.get("ok"):
+                N.enviar(f"❌ Não consegui baixar {x.get('nome', x['pedido'])}: {x.get('motivo', '')}")
+                continue
+            p = sei_docs("preparar", x["arquivo"])
+            if "erro" in p:
+                N.enviar(f"{x['nome']}: {p['erro']}")
+            else:
+                aviso = ("\n(página do SEI em HTML: abra no navegador)" if x.get("formato") == "html" else
+                         "\n⚠️ PDF convertido pelo robô (o SEI não gerou o PDF oficial): a formatação pode diferir do SEI."
+                         if x.get("convertido") else "")
+                enviar_preparado(p, f"{x['nome']} — {numero}{aviso}")
+
+    N.rodar_em_segundo_plano("download de documento", [N.PY, "sei_caixa.py", "--baixar-doc", numero, *pedidos], fim,
+                           ao_ler=ao_ler, painel=painel)
+
+
+def cmd_doc(texto):
+    numeros = N.numeros_do_texto(texto)
+    m_doc = re.fullmatch(r"/doc\S*\s+(\d{6,9})\s*", texto.strip(), re.I)
+    if not numeros and m_doc:
+        SC.abrir_documento_sei(m_doc.group(1))
+        return
+    if not numeros:
+        N.enviar("Mande o número do processo e o documento: /doc 25.18.000003980-3 despacho 466")
+        return
+    numero = numeros[0]
+    termo = termo_do_texto(texto, numero)
+    if not termo:
+        cmd_docs(f"/docs {numero}")
+        return
+    r = sei_docs("procurar", numero, *termo.split())
+    if "erro" in r:
+        N.enviar(r["erro"])
+        return
+    achados = r.get("achados", [])
+    if not achados:
+        N.enviar(f"Não achei \"{termo}\" nos documentos de {r['numero']}. Veja a lista com /docs {r['numero']}.")
+        return
+    if len(achados) > MAX_DOCS_POR_PEDIDO:
+        import html as _html
+        linhas = [f"🔎 Achei <b>{len(achados)}</b> documentos com <i>{_html.escape(termo, quote=False)}</i>. "
+                  "Qual deles?"]
+        linhas += [linha_doc(r["numero"], d) for d in achados[:30]]
+        linhas.append("Toque no /d_… do documento que quer receber.")
+        N.enviar("\n".join(linhas), html=True)
+        return
+    if any(d.get("achado_no_texto") for d in achados):
+        N.enviar("Nenhum nome de documento tem esse termo; achei pelo texto: "
+               + "; ".join(f"{d['ordem']}. {d['nome']}" for d in achados))
+    N.em_thread(mandar_documentos, r["numero"], achados)
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402

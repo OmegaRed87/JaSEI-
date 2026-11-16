@@ -1,0 +1,1059 @@
+"""jasei/relatorios.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+
+
+ARQ_ACOMP = N.BASE / "estado" / "_acompanhamento.json"
+ACOMP_TRAVA = threading.Lock()
+IGNORAR_ACOMP = re.compile(r"arquivo pdf|\bpdf\b|\bzip\b|visualiza", re.I)   # ações da própria coleta
+
+
+def ler_acomp():
+    try:
+        d = json.loads(ARQ_ACOMP.read_text(encoding="utf-8"))
+    except Exception:
+        d = {}
+    d.setdefault("processos", {})
+    d.setdefault("rodadas", [])
+    return d
+
+
+def gravar_acomp(d):
+    ARQ_ACOMP.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ARQ_ACOMP.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(ARQ_ACOMP)
+
+
+def chave_andamento(a):
+    return f"{a.get('data')}|{a.get('unidade')}|{a.get('descricao')}"
+
+
+def dados_do_processo(numero):
+    pasta = AN.pasta_do_processo(numero)
+    try:
+        return json.loads((pasta / "dados.json").read_text(encoding="utf-8")) if pasta else {}
+    except Exception:
+        return {}
+
+
+def acomp_atualizar_item(item, reg):
+    """Compara os andamentos da coleta mais recente com o último já visto. Devolve os novos."""
+    ands = reg.get("andamentos") or []
+    if not ands:
+        return []
+    chaves = [chave_andamento(a) for a in ands]
+    novos = []
+    visto = item.get("visto_ate")
+    if visto and visto in chaves:
+        novos = [a for a in ands[:chaves.index(visto)] if not IGNORAR_ACOMP.search(a.get("descricao", ""))]
+    item["visto_ate"] = chaves[0]
+    item["unidade_atual"] = ands[0].get("unidade", "")
+    item["ultimo"] = {"data": ands[0].get("data", ""), "unidade": ands[0].get("unidade", ""),
+                      "descricao": ands[0].get("descricao", "")[:220]}
+    item["em_caixa"] = reg.get("em_caixa")
+    item["especificacao"] = (reg.get("especificacao") or reg.get("tipo") or "")[:120]
+    item["verificado_em"] = datetime.now().isoformat(timespec="minutes")
+    if novos:
+        ja = {chave_andamento(x) for x in item.get("novos", [])}
+        item["novos"] = ([{"data": a.get("data", ""), "unidade": a.get("unidade", ""),
+                           "descricao": a.get("descricao", "")[:220]} for a in novos if chave_andamento(a) not in ja]
+                         + item.get("novos", []))[:40]
+    return novos
+
+
+def acomp_adicionar(texto):
+    nums = N.numeros_do_texto(texto)
+    if not nums:
+        acomp_painel()
+        return
+    nota = N.NUMERO.sub("", texto.split(maxsplit=1)[1] if texto.startswith("/") and len(texto.split()) > 1 else texto)
+    nota = re.sub(r"\s+", " ", nota).strip(" -–:·,")[:120]
+    coletados, faltam = [], []
+    with ACOMP_TRAVA:
+        d = ler_acomp()
+        for n in nums:
+            dig = so_digitos(n)
+            item = d["processos"].get(dig) or {"numero": n, "desde": datetime.now().isoformat(timespec="minutes"),
+                                               "novos": []}
+            if nota:
+                item["nota"] = nota
+            reg = dados_do_processo(n)
+            if reg.get("andamentos"):
+                acomp_atualizar_item(item, reg)       # ponto de partida: só o que vier depois vira novidade
+                coletados.append(n)
+            else:
+                faltam.append(n)
+            d["processos"][dig] = item
+        gravar_acomp(d)
+    partes = [f"📌 Acompanhando {N.plural(len(nums), 'processo')}."]
+    if coletados:
+        partes.append(f"Já lidos no SEI: {', '.join(coletados)}. Aviso os andamentos que vierem depois do último que já tenho.")
+    if faltam:
+        partes.append(f"Ainda não lidos no SEI: {', '.join(faltam)}. A primeira verificação só registra o ponto de partida.")
+    N.enviar(" ".join(partes), botoes={"inline_keyboard": [[N.b("🔄 Verificar agora", "ac:verificar"),
+                                                          N.b("📌 Acompanhamento", "ac:painel")]]})
+
+
+def acomp_remover(texto):
+    nums = N.numeros_do_texto(texto) or ([texto] if so_digitos(texto) else [])
+    with ACOMP_TRAVA:
+        d = ler_acomp()
+        tirados = [d["processos"].pop(so_digitos(n))["numero"] for n in nums if so_digitos(n) in d["processos"]]
+        gravar_acomp(d)
+    N.enviar(f"✖️ Deixei de acompanhar: {', '.join(tirados)}." if tirados else "ℹ️ Esse processo não estava em acompanhamento.",
+           botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel")]]})
+
+
+def _data_and(txt):
+    for f in ("%d/%m/%Y %H:%M", "%d/%m/%Y"):
+        try:
+            return datetime.strptime((txt or "")[:16 if f.endswith("M") else 10], f)
+        except ValueError:
+            pass
+    return datetime.min
+
+
+def acomp_painel(msg_id=None):
+    d = ler_acomp()
+    procs = list(d["processos"].items())
+    procs.sort(key=lambda x: (not x[1].get("novos"), -_data_and((x[1].get("ultimo") or {}).get("data")).timestamp()
+                              if (x[1].get("ultimo") or {}).get("data") else 0))
+    com_nov = sum(1 for _, it in procs if it.get("novos"))
+    linhas = [f"📌 <b>Acompanhamento processual</b> · {N.plural(len(procs), 'processo')}"
+              + (f" · {com_nov} com novidade" if com_nov else ""),
+              f"<i>Verificação automática: {', '.join(N.ACOMP_HORAS)} ({'seg a sex' if tuple(N.ACOMP_DIAS) == (0, 1, 2, 3, 4) else 'dias configurados'})"
+              + (f" · última: {d['ultima_verificacao'][8:10]}/{d['ultima_verificacao'][5:7]} {d['ultima_verificacao'][11:16]}"
+                 if d.get("ultima_verificacao") else "") + "</i>", ""]
+    if not procs:
+        linhas.append("Nenhum processo em acompanhamento. Toque em 📌 Adicionar ou mande "
+                      "<code>/acompanhar 25.18.000003980-3 nota opcional</code>. No cartão do processo também há o botão 📌.")
+    mostrados = 0
+    for dig, it in procs:
+        bloco = [f"{'🆕 ' if it.get('novos') else '• '}/p_{dig} <b>{it['numero']}</b>"
+                 + (" · na caixa" if it.get("em_caixa") else "")]
+        if it.get("nota"):
+            bloco.append(f"   📝 <i>{N.sem_tags(it['nota'])}</i>")
+        ult = it.get("ultimo") or {}
+        if ult:
+            bloco.append(f"   📍 {N.sem_tags(it.get('unidade_atual', ''))} · {ult.get('data', '')[:16]} · "
+                         f"{N.sem_tags(ult.get('descricao', ''))[:90]}")
+        else:
+            bloco.append("   ⏳ ainda não verificado")
+        if it.get("novos"):
+            bloco.append(f"   🆕 {N.plural(len(it['novos']), 'andamento novo', 'andamentos novos')}")
+        if len("\n".join(linhas + bloco)) > 3700:
+            linhas.append(f"… e mais {N.plural(len(procs) - mostrados, 'processo')}.")
+            break
+        linhas += bloco
+        mostrados += 1
+    botoes = [[N.b("🔄 Verificar agora", "ac:verificar"), N.b("📌 Adicionar", "ask:acompanhar")]]
+    if com_nov:
+        botoes.append([N.b(f"🆕 Ver novidades ({com_nov})", "ac:novidades"), N.b("✅ Marcar como visto", "ac:visto")])
+    if procs:
+        botoes.append([N.b("✖️ Remover", "ask:desacompanhar"), N.b("🏠 Início", "aj:inicio")])
+    else:
+        botoes.append([N.b("🏠 Início", "aj:inicio")])
+    texto = "\n".join(linhas)
+    if msg_id:
+        N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
+    else:
+        N.enviar(texto, html=True, botoes={"inline_keyboard": botoes})
+
+
+def acomp_texto_novidades(itens, max_linhas=5):
+    linhas = []
+    for dig, it, novos in itens:
+        linhas.append(f"🆕 /p_{dig} <b>{it['numero']}</b> · 📍 {N.sem_tags(it.get('unidade_atual', ''))}"
+                      + (f"\n   📝 <i>{N.sem_tags(it['nota'])}</i>" if it.get("nota") else ""))
+        for a in novos[:max_linhas]:
+            linhas.append(f"   • {a.get('data', '')[:16]} · {N.sem_tags(a.get('unidade', ''))} · "
+                          f"{N.sem_tags(a.get('descricao', ''))[:120]}")
+        if len(novos) > max_linhas:
+            linhas.append(f"   … e mais {N.plural(len(novos) - max_linhas, 'andamento')}")
+        linhas.append("")
+    return linhas
+
+
+def acomp_ver_novidades():
+    d = ler_acomp()
+    itens = [(dig, it, it["novos"]) for dig, it in d["processos"].items() if it.get("novos")]
+    if not itens:
+        N.enviar("✅ Nenhuma novidade pendente no acompanhamento.", botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel")]]})
+        return
+    texto = "\n".join(["📌 <b>Novidades do acompanhamento</b> (do mais recente para o mais antigo)", ""]
+                      + acomp_texto_novidades(itens, 8))
+    N.enviar(texto[:3990], html=True, botoes={"inline_keyboard": [[N.b("✅ Marcar como visto", "ac:visto"),
+                                                                    N.b("📌 Acompanhamento", "ac:painel")]]})
+
+
+def acomp_marcar_visto(msg_id=None):
+    with ACOMP_TRAVA:
+        d = ler_acomp()
+        for it in d["processos"].values():
+            it["novos"] = []
+        gravar_acomp(d)
+    acomp_painel(msg_id)
+
+
+def acomp_comparar(automatico, painel=None, problema=""):
+    """Depois da coleta: compara cada processo acompanhado com o último andamento já visto."""
+    with ACOMP_TRAVA:
+        d = ler_acomp()
+        com_novos, sem_dados = [], []
+        for dig, it in d["processos"].items():
+            reg = dados_do_processo(it["numero"])
+            if not reg.get("andamentos"):
+                sem_dados.append(it["numero"])
+                continue
+            novos = acomp_atualizar_item(it, reg)
+            if novos:
+                com_novos.append((dig, it, novos))
+        d["ultima_verificacao"] = datetime.now().isoformat(timespec="minutes")
+        gravar_acomp(d)
+    N.evento("acompanhamento", processos=len(d["processos"]), com_novidade=len(com_novos), sem_dados=len(sem_dados),
+           automatico=automatico, problema=problema[:120])
+    extra = (f"\n⚠️ Sem histórico (número inexistente ou sem acesso): {', '.join(sem_dados)}" if sem_dados else "") + \
+            (f"\n⚠️ {problema}" if problema else "")
+    if com_novos:
+        if painel:
+            painel.concluir(f"{N.plural(len(com_novos), 'processo')} com andamento novo." + extra)
+        texto = "\n".join([f"📌 <b>Acompanhamento: andamento novo em {N.plural(len(com_novos), 'processo')}</b>", ""]
+                          + acomp_texto_novidades(com_novos))
+        N.enviar(texto[:3990], html=True, chat=N.CHAT_ID,
+               botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel"), N.b("✅ Marcar como visto", "ac:visto")]]})
+    elif painel:
+        painel.concluir(f"Nenhum andamento novo: {N.plural(len(d['processos']), 'processo acompanhado', 'processos acompanhados')}." + extra)
+    elif problema:
+        N.enviar(f"⚠️ Não consegui verificar o acompanhamento no SEI ({problema}). Tento de novo no próximo horário.", chat=N.CHAT_ID)
+
+
+def acomp_conferir(automatico=False):
+    """Coleta no SEI os processos acompanhados (os conferidos há pouco pela varredura não são reabertos)
+    e avisa os andamentos novos. Automático: só manda mensagem se houver novidade."""
+    if not automatico:
+        N.ATUAL.chat = N.CHAT_ID
+    d = ler_acomp()
+    if not d["processos"]:
+        if not automatico:
+            acomp_painel()
+        return
+    if N.tarefa.ocupada():
+        if not automatico:
+            N.enviar(f"⏳ Estou fazendo outra tarefa: {N.tarefa.nome}. Verifico o acompanhamento quando ela terminar.")
+            N.em_thread(esperar_e_rodar, acomp_conferir, False)
+        return
+    agora, numeros = datetime.now(), []
+    r = N.modulo_resumo()
+    for it in d["processos"].values():
+        e = r.estado_do_processo(it["numero"])
+        quando = e.get("verificado_em") or e.get("coletado_em") or ""
+        try:
+            fresco = quando and agora - datetime.fromisoformat(quando) < timedelta(minutes=N.ACOMP_FRESCO_MIN)
+        except ValueError:
+            fresco = False
+        if not fresco:
+            numeros.append(it["numero"])
+    if not numeros:
+        acomp_comparar(automatico)
+        return
+    painel = None
+    if not automatico:
+        painel = N.Painel(f"Acompanhamento processual · {N.plural(len(numeros), 'processo')} no SEI", "📌")
+        painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", forcar=True)
+
+    def ao_ler(linha):
+        m = re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha)
+        if m and painel:
+            painel.atualizar((int(m.group(1)) - 1) / int(m.group(2)), etapa=f"Etapa {m.group(1)} de {m.group(2)}: lendo o processo",
+                             detalhe=m.group(3))
+
+    def fim(codigo, ultimas):
+        problema = ""
+        if codigo in (3, 4):
+            problema = SC.explicar_coleta(codigo, ultimas)[0]
+            if not automatico:
+                SC.avisar_erro_admin(codigo, ultimas)
+        elif codigo == 6:
+            problema = "o navegador do SEI estava ocupado com outra tarefa"
+        elif codigo != 0:
+            problema = f"a leitura no SEI terminou com erro (código {codigo})"
+        acomp_comparar(automatico, painel, N.sem_tags(problema))
+
+    N.rodar_em_segundo_plano("acompanhamento processual", [N.PY, "sei_caixa.py", *numeros], fim, ao_ler=ao_ler,
+                           painel=painel)
+
+
+def esperar_e_rodar(funcao, *args):
+    """Espera a tarefa atual terminar (até 4 h) e roda a função."""
+    fim = time.time() + 4 * 3600
+    while N.tarefa.ocupada() and time.time() < fim:
+        time.sleep(20)
+    if not N.tarefa.ocupada():
+        funcao(*args)
+
+
+def acomp_relogio(agora):
+    """Verificações automáticas do acompanhamento (ACOMP_HORAS), fora da rotina e sem tarefa em curso."""
+    if not N.ACOMP_ATIVO or agora.weekday() not in N.ACOMP_DIAS:
+        return
+    d = ler_acomp()
+    if not d["processos"]:
+        return
+    # Horário perdido (robô fora do ar) é feito na volta, no mesmo dia; vários perdidos viram uma conferência só.
+    perdidas = [f"{agora.date().isoformat()} {h}" for h in N.ACOMP_HORAS
+                if datetime.combine(agora.date(), N._hm(h)) <= agora
+                and f"{agora.date().isoformat()} {h}" not in d["rodadas"]]
+    if perdidas:
+        if N.tarefa.ocupada() or RT.ROTINA.get("em_curso"):
+            return                                  # tenta de novo em 30 s
+        with ACOMP_TRAVA:
+            d = ler_acomp()
+            d["rodadas"] = (d["rodadas"] + perdidas)[-30:]
+            gravar_acomp(d)
+        N.em_thread(acomp_conferir, True)
+
+
+def acompanhado(digitos):
+    try:
+        return so_digitos(digitos) in ler_acomp()["processos"]
+    except Exception:
+        return False
+
+
+def tratar_acomp(resto, msg_id):
+    acao, _, arg = resto.partition(":")
+    if acao == "painel":
+        acomp_painel(msg_id)
+    elif acao == "verificar":
+        acomp_conferir(False)
+    elif acao == "novidades":
+        acomp_ver_novidades()
+    elif acao == "visto":
+        acomp_marcar_visto(msg_id)
+    elif acao == "add" and arg:
+        acomp_adicionar(arg)
+    elif acao == "rm" and arg:
+        acomp_remover(arg)
+
+
+ARQ_RELATORIO = N.BASE / "estado" / "_relatorio.json"     # semanas já enviadas
+RELATORIO_TRAVA = threading.Lock()
+
+
+def modulo_relatorio():
+    if str(N.BASE) not in sys.path:
+        sys.path.insert(0, str(N.BASE))
+    import importlib, sei_relatorio
+    return N._recarregar(sei_relatorio)
+
+
+def destinatarios_relatorio():
+    """O administrador e quem estiver marcado (👥 Usuários › 📊 Receber o relatório semanal)."""
+    chats = [N.CHAT_ID]
+    for c, u in US.ler_usuarios()["usuarios"].items():
+        if u.get("relatorio") and US.recebe_relatorios(u) and not u.get("suspenso") and str(c).lstrip("-").isdigit() \
+                and int(c) != N.CHAT_ID:
+            chats.append(int(c))
+    return chats
+
+
+def enviar_pdf(chat, caminho, legenda):
+    try:
+        N.api("sendDocument", {"chat_id": chat, "caption": legenda[:1000], "parse_mode": "HTML"}, arquivo=caminho,
+            timeout=180)
+        return True
+    except Exception as e:
+        print(f"(relatório para {chat}: {e})", flush=True)
+        return False
+
+
+def legenda_relatorio(ini):
+    fim = ini + timedelta(days=6)
+    return (f"📊 <b>Relatório semanal da {N.modulo_resumo().UNIDADE}</b>\n{ini:%d/%m} a {fim:%d/%m/%Y}: painel da gestão "
+            "com comparativos, fluxo, lead e cycle time, capacidade, qualidade (erro, retorno, conformidade), a equipe "
+            "com férias e licenças, as aprovações de projeto concluídas (com mapa) e os pontos de atenção.")
+
+
+def ler_relatorio_semanal():
+    """Semanas já enviadas, ou None se o arquivo existe e não dá para ler (não reenvia às cegas)."""
+    try:
+        return json.loads(ARQ_RELATORIO.read_text(encoding="utf-8")).get("enviados", [])
+    except FileNotFoundError:
+        return []
+    except Exception:
+        return None
+
+
+def marcar_relatorio_semanal(ini):
+    feitos = ler_relatorio_semanal() or []
+    N._gravar_json_atomico(ARQ_RELATORIO, {"enviados": (feitos + [ini.isoformat()])[-60:]})
+
+
+def gerar_e_enviar_relatorio(ini=None, chats=None, automatico=False):
+    """Gera o PDF (sei_relatorio.py) e manda para os chats (padrão: todos os destinatários)."""
+    with RELATORIO_TRAVA:
+        rel = modulo_relatorio()
+        ini = ini or rel.semana_anterior()[0]
+        try:
+            caminho, erro = rel.gerar(ini)
+        except Exception as e:
+            caminho, erro = None, repr(e)[:300]
+        N.evento("relatorio", semana=ini.isoformat(), ok=bool(caminho), automatico=automatico, erro=(erro or "")[:300])
+        if not caminho:
+            N.enviar(f"⚠️ Não consegui gerar o relatório semanal ({ini:%d/%m}). Se foi automático, tento de novo em 1 h.\n"
+                   f"<code>{N.h_(erro)[:800]}</code>", html=True, chat=N.CHAT_ID)
+            if automatico:                       # M-20261107-9: texto agora e nova tentativa do PDF em 1 h
+                try:
+                    txt = rel.texto_semana(ini)
+                    for c in chats or destinatarios_relatorio():
+                        N.enviar(f"📊 <b>Relatório semanal da {N.modulo_resumo().UNIDADE}</b> (o PDF falhou; resumo em "
+                               f"texto)\n{N.h_(txt)}", chat=c, html=True)
+                except Exception as e2:
+                    N.evento("relatorio", semana=ini.isoformat(), ok=False, texto=False, erro=repr(e2)[:200])
+                if automatico != "repeticao":
+                    threading.Timer(3600, lambda: gerar_e_enviar_relatorio(ini, chats, automatico="repeticao")).start()
+            return False
+        chats = chats or destinatarios_relatorio()
+        enviados = sum(enviar_pdf(c, caminho, legenda_relatorio(ini)) for c in chats)
+        if automatico and enviados:                 # marca só depois do envio (também na repetição de 1 h)
+            marcar_relatorio_semanal(ini)
+        if automatico or len(chats) > 1:
+            outros = len(chats) - 1
+            N.enviar(f"📊 Relatório semanal ({ini:%d/%m}) enviado para {enviados} de {N.plural(len(chats), 'destinatário')}"
+                   + ("" if outros else " (só você: marque o gestor em 👤 Usuários e convites › a pessoa › 📊)") + ".", chat=N.CHAT_ID)
+        return enviados > 0
+
+
+def tela_relatorio(msg_id=None):
+    """🛡️ Administração › 📑 Relatórios: quando vão, para quem, e os botões de gerar e reenviar."""
+    nomes = [US.nome_de(c) for c in destinatarios_relatorio()]
+    nomes_d = [US.nome_de(c) for c in destinatarios_relatorio_diario()]
+    dia = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"][N.RELATORIO_DIA]
+    corte = ler_relatorio_diario().get("corte", "")
+    texto = (f"📊 <b>Relatório semanal da gestão</b> (PDF)\n"
+             f"{'✅ Envio automático: toda ' + dia + ' às ' + N.RELATORIO_HORA if N.RELATORIO_ATIVO else '🛑 Envio automático desligado'}"
+             f", com a semana anterior.\n👤 Recebem: <b>{N.h_(', '.join(nomes))}</b>\n\n"
+             f"📅 <b>Relatório diário</b> (mensagem; o PDF sai quando gerado aqui): chegadas, saídas (a resposta estava "
+             f"correta?) e o que a unidade fez no dia útil anterior.\n"
+             f"{'✅ Envio automático: de segunda a sexta (dias úteis) às ' + N.RELATORIO_DIARIO_HORA if N.RELATORIO_DIARIO_ATIVO else '🛑 Envio automático desligado'}"
+             f"{' · último até ' + corte[8:10] + '/' + corte[5:7] + ' ' + corte[11:16] if corte else ''}\n"
+             f"👤 Recebem: <b>{N.h_(', '.join(nomes_d))}</b>\n"
+             f"📅 <b>Mensal</b> (PDF): {'no 1º dia útil do mês, junto com o diário' if N.RELATORIO_MENSAL_ATIVO else 'desligado'}. "
+             f"<b>Anual</b> (PDF): {'no 1º dia útil a partir de 2 de janeiro' if N.RELATORIO_ANUAL_ATIVO else 'desligado'}; "
+             "vão para quem recebe o diário (o anual também para quem recebe o semanal).\n"
+             "<i>Para incluir alguém: 👤 Usuários e convites › a pessoa › 📊 (semanal) ou 📅 (diário).</i>\n\n"
+             "📄 <b>… para mim</b>: só neste chat · 📤 <b>… a todos</b>: para todos que recebem\n"
+             "<i>Outra semana: /relatorio AAAA-MM-DD (a segunda-feira dela). Outro dia: /relatorio dia AAAA-MM-DD. "
+             "Outro mês: /relatorio mes AAAA-MM. Outro ano: /relatorio ano AAAA.</i>")
+    botoes = {"inline_keyboard": [[N.b("📄 Semanal para mim", "rl:eu"), N.b("📤 Semanal a todos", "rl:todos")],
+                                  [N.b("📄 Diário para mim", "rl:dia"), N.b("📤 Diário a todos", "rl:dia_todos")],
+                                  [N.b("📅 Mensal para mim", "rl:mes"), N.b("📅 Anual para mim", "rl:ano")],
+                                  [N.b("🔒 Administração", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]}
+    if msg_id:
+        N.editar(msg_id, texto, botoes=botoes)
+    else:
+        N.enviar(texto, html=True, botoes=botoes)
+
+
+def cmd_relatorio(texto):
+    """/relatorio: gera o da semana anterior e manda só para você. /relatorio enviar: manda a todos os
+    destinatários. /relatorio AAAA-MM-DD: semana que começa nessa segunda.
+    /relatorio dia: o relatório diário da última varredura (/relatorio dia AAAA-MM-DD: o daquele dia).
+    /relatorio mes [AAAA-MM]: o mensal (padrão: o mês anterior). /relatorio ano [AAAA]: o anual (padrão: o anterior)."""
+    m = re.search(r"(\d{4}-\d{2}-\d{2})", texto)
+    todos = bool(re.search(r"\benviar\b|\btodos\b", texto, re.I))
+    for tipo, pad in (("mensal", r"\bm[eê]s\b|\bmensal\b"), ("anual", r"\bano\b|\banual\b")):
+        if re.search(pad, texto, re.I):
+            mm = re.search(r"\b(\d{4})(?:-(\d{2}))?\b", texto)
+            ini = (date(int(mm[1]), int(mm[2] or 1), 1) if mm and (mm[2] or tipo == "anual") else None)
+            nomes = [US.nome_de(c) for c in destinatarios_relatorio_periodo(tipo)]
+            N.enviar(f"📅 Gerando o relatório {tipo} em PDF (cerca de 1 min)…"
+                   + (f" Vai para: {', '.join(nomes)}." if todos else ""))
+            N.em_thread(gerar_e_enviar_relatorio_periodo, tipo, ini, None if todos else [N.chat_atual()])
+            return
+    if re.search(r"\bdi[aá]ri[oa]\b|\bdia\b|\bhoje\b|\bontem\b", texto, re.I):
+        dia = datetime.strptime(m.group(1), "%Y-%m-%d").date() if m else None
+        nomes = [US.nome_de(c) for c in destinatarios_relatorio_diario()]
+        N.enviar("📅 Montando o relatório diário…" + (f" Vai para: {', '.join(nomes)}." if todos else ""))
+        N.em_thread(gerar_e_enviar_relatorio_diario, None if todos else [N.chat_atual()], False, dia)
+        return
+    ini = None
+    if m:
+        ini = datetime.strptime(m.group(1), "%Y-%m-%d").date()
+        ini -= timedelta(days=ini.weekday())
+    nomes = [US.nome_de(c) for c in destinatarios_relatorio()]
+    N.enviar("📊 Gerando o relatório semanal em PDF (cerca de 1 min)…"
+           + (f" Vai para: {', '.join(nomes)}." if todos else ""))
+    N.em_thread(gerar_e_enviar_relatorio, ini, None if todos else [N.chat_atual()])
+
+
+ARQ_RELATORIO_DIARIO = N.BASE / "estado" / "_relatorio_diario.json"   # dia do último envio e até onde ele foi (corte)
+RELATORIO_DIARIO_TRAVA = threading.Lock()
+
+
+def modulo_relatorio_diario():
+    if str(N.BASE) not in sys.path:
+        sys.path.insert(0, str(N.BASE))
+    import importlib, sei_relatorio, sei_relatorio_diario
+    N._recarregar(sei_relatorio)
+    return N._recarregar(sei_relatorio_diario)
+
+
+def destinatarios_relatorio_diario():
+    """O administrador e quem estiver marcado (👥 Usuários › 📅 Receber o relatório diário)."""
+    chats = [N.CHAT_ID]
+    for c, u in US.ler_usuarios()["usuarios"].items():
+        if u.get("relatorio_diario") and US.recebe_relatorios(u) and not u.get("suspenso") \
+                and str(c).lstrip("-").isdigit() and int(c) != N.CHAT_ID:
+            chats.append(int(c))
+    return chats
+
+
+def ler_relatorio_diario():
+    try:
+        return json.loads(ARQ_RELATORIO_DIARIO.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def gravar_relatorio_diario(**campos):
+    d = {**ler_relatorio_diario(), **campos}
+    try:
+        N._gravar_json_atomico(ARQ_RELATORIO_DIARIO, d)
+    except Exception as e:
+        print(f"(não gravei o estado do relatório diário: {e})")
+
+
+def proxima_varredura_txt(agora=None):
+    """Quando a rotina noturna roda de novo (ROTINA_DIAS, ROTINA_HORA), em texto."""
+    agora = agora or datetime.now()
+    nomes = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+    for k in range(0, 8):
+        d = agora.date() + timedelta(days=k)
+        if d.weekday() in N.ROTINA_DIAS and (k or agora.time() < N._hm(N.ROTINA_HORA)):
+            return ("hoje" if not k else "amanhã" if k == 1 else nomes[d.weekday()]) + f" às {N.ROTINA_HORA[:2]}h"
+    return "na próxima rotina"
+
+
+def varredura_em_curso():
+    return bool((RT.ROTINA.get("em_curso") and RT.ROTINA.get("etapa") == "varredura") or re.search(r"varredura", N.tarefa.nome))
+
+
+def legenda_diario(pdf):
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", pdf.name)
+    return (f"📅 Relatório diário da {N.modulo_resumo().UNIDADE}" + (f" · {m[3]}/{m[2]}/{m[1]}" if m else "")
+            + " (PDF para arquivar ou repassar)")
+
+
+def enviar_gestao_tokens(horas=24):
+    """🧮 Gestão dos tokens da conta (sei_tokens.py), com a leitura do plano, para o administrador."""
+    try:
+        if str(N.BASE) not in sys.path:
+            sys.path.insert(0, str(N.BASE))
+        import importlib, sei_tokens
+        T = N._recarregar(sei_tokens)
+        try:
+            plano = [l for l in Q.linhas_plano_status() if "Limite" in l or "janela" in l.lower()][:4]
+        except Exception:
+            plano = []
+        reset = (Q.ler_cota().get("reset_semanal") or N.RESET_SEMANAL or "sab 13:00")
+        N.enviar(T.relatorio(horas, reset, plano), html=True, chat=N.CHAT_ID)
+    except Exception as e:
+        N.enviar(f"⚠️ Não consegui montar o relatório de tokens. Peça de novo com /tokens.\n<code>{N.h_(repr(e))[:300]}</code>", html=True, chat=N.CHAT_ID)
+
+
+def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
+    """Monta as mensagens e o PDF (sei_relatorio_diario.py) e manda. Automático: a janela começa no corte do último
+    relatório enviado e o corte avança; sem varredura nova, avisa uma vez. Manual: a última janela (ou a do dia
+    pedido), só para quem pediu ou para todos, sem mexer no corte."""
+    with RELATORIO_DIARIO_TRAVA:
+        est = ler_relatorio_diario()
+        desde = None
+        if automatico and est.get("corte"):
+            try:
+                desde = datetime.fromisoformat(est["corte"])
+            except ValueError:
+                desde = None
+        try:
+            msgs, corte, pdf = modulo_relatorio_diario().gerar(desde=desde, dia=dia)
+            erro = "" if msgs else str(corte)
+        except Exception as e:
+            msgs, corte, pdf, erro = None, None, None, repr(e)[:300]
+        N.evento("relatorio_diario", ok=bool(msgs), automatico=automatico, erro=erro[:300], pdf=bool(pdf),
+               corte=corte.isoformat(timespec="minutes") if msgs else "")
+        chats = chats or destinatarios_relatorio_diario()
+        if not msgs and erro == "sem varredura nova":
+            if not automatico:
+                N.enviar(f"📅 Ainda não há duas varreduras completas da caixa para comparar. A próxima é {proxima_varredura_txt()}.", chat=chats[0])
+            elif est.get("aviso_corte") != est.get("corte"):
+                gravar_relatorio_diario(aviso_corte=est.get("corte"))
+                c = est.get("corte", "")
+                aviso = ("📅 <b>Relatório diário</b>: sem varredura nova da caixa"
+                         + (f" desde {c[8:10]}/{c[5:7]} {c[11:16]}" if c else "")
+                         + f". A rotina da noite volta {proxima_varredura_txt()}; a movimentação acumulada vai no relatório seguinte.")
+                for ch in chats:
+                    N.enviar(aviso, html=True, chat=ch)
+            if automatico:
+                gravar_relatorio_diario(dia=date.today().isoformat())         # sem varredura: nada a reenviar hoje
+            return False
+        if not msgs:
+            N.enviar(f"⚠️ Não consegui montar o relatório diário. Peça de novo com /relatorio dia.\n<code>{N.h_(erro)[:800]}</code>", html=True, chat=N.CHAT_ID)
+            return False
+        try:
+            alerta = N.modulo_resumo().alerta_prazos()
+        except Exception as e:
+            alerta = ""
+            N.evento("erro", onde="alerta_prazos", erro=repr(e)[:300])
+        if alerta:
+            msgs = list(msgs) + [alerta]
+        enviados = 0
+        for ch in chats:
+            ok = all(N.enviar(m, html=True, chat=ch) for m in msgs)
+            if pdf and not automatico:            # 2026-10-23.2: o automático vai só em mensagem; o PDF fica
+                ok = enviar_pdf(ch, pdf, legenda_diario(pdf)) and ok   # em relatorios/diario/ e sai pelo /relatorio dia
+            enviados += 1 if ok else 0
+        if not pdf and not automatico:
+            N.enviar("⚠️ As mensagens do relatório diário foram enviadas, mas o PDF não saiu (erro na montagem do PDF).", chat=N.CHAT_ID)
+        if automatico and enviados:                # marca só depois do envio confirmado
+            gravar_relatorio_diario(corte=corte.isoformat(timespec="minutes"), dia=date.today().isoformat())
+        if len(chats) > 1:
+            N.enviar(f"📅 Relatório diário enviado para {enviados} de {N.plural(len(chats), 'destinatário')}.", chat=N.CHAT_ID)
+        if N.CHAT_ID in chats:
+            enviar_gestao_tokens()                 # 2026-10-30.1: só para o administrador
+        return enviados > 0
+
+
+_TENTOU = {}
+
+
+def _espera(chave, minutos=10):
+    """True se `chave` foi tentada há menos de N min: a marca de "enviado" só sai depois do envio, então a falha
+    é repetida na volta do relógio, no máximo uma vez a cada N min (não a cada 30 s)."""
+    agora = time.time()
+    if agora - _TENTOU.get(chave, 0) < minutos * 60:
+        return True
+    _TENTOU[chave] = agora
+    return False
+
+
+def relatorio_diario_relogio(agora):
+    """Dia útil a partir de RELATORIO_DIARIO_HORA, uma vez. Sábado, domingo e feriado não têm relatório (não há
+    expediente a relatar): o que acontecer neles vai no do próximo dia útil. Varredura em curso: espera por ela até
+    RELATORIO_DIARIO_ESPERA_MIN. Robô fora do ar no horário: vai na volta. No 1º dia útil do mês vai também o
+    mensal; a partir de 2 de janeiro, o anual."""
+    if not N.RELATORIO_DIARIO_ATIVO or agora.time() < N._hm(N.RELATORIO_DIARIO_HORA):
+        return
+    hoje = agora.date().isoformat()
+    if ler_relatorio_diario().get("dia") == hoje or RELATORIO_DIARIO_TRAVA.locked():
+        return
+    if not modulo_relatorio().dia_util(agora.date()):
+        return
+    limite = datetime.combine(agora.date(), N._hm(N.RELATORIO_DIARIO_HORA)) + timedelta(minutes=N.RELATORIO_DIARIO_ESPERA_MIN)
+    if varredura_em_curso() and agora < limite:
+        return
+    if _espera("diario"):
+        return
+
+    def diario_e_periodos():
+        gerar_e_enviar_relatorio_diario(None, True)
+        relatorios_de_periodo_devidos(agora.date())
+    N.em_thread(diario_e_periodos)
+
+
+ARQ_RELATORIO_PERIODO = N.BASE / "estado" / "_relatorio_periodo.json"   # meses e anos já enviados
+RELATORIO_PERIODO_TRAVA = threading.Lock()
+
+
+def modulo_relatorio_periodo():
+    if str(N.BASE) not in sys.path:
+        sys.path.insert(0, str(N.BASE))
+    import importlib, sei_relatorio, sei_relatorio_periodo
+    N._recarregar(sei_relatorio)
+    return N._recarregar(sei_relatorio_periodo)
+
+
+def ler_relatorio_periodo():
+    try:
+        d = json.loads(ARQ_RELATORIO_PERIODO.read_text(encoding="utf-8"))
+    except Exception:
+        d = {}
+    d.setdefault("mensal", [])
+    d.setdefault("anual", [])
+    return d
+
+
+def destinatarios_relatorio_periodo(tipo):
+    """Mensal: quem recebe o diário (vai junto). Anual: quem recebe o diário ou o semanal."""
+    chats = destinatarios_relatorio_diario()
+    if tipo == "anual":
+        chats += [c for c in destinatarios_relatorio() if c not in chats]
+    return chats
+
+
+def legenda_periodo(tipo, r):
+    nome = "anual" if tipo == "anual" else "mensal"
+    txt = (f"📅 <b>Relatório {nome} da {N.modulo_resumo().UNIDADE}</b> · {r['nome']}\n"
+           f"📥 {N.plural(r['chegadas'], 'chegada')} · {N.plural(r['saidas'], 'saída')} · "
+           f"{r['estoque'] if r['estoque'] is not None else '—'} na caixa")
+    if r["avaliadas"]:
+        txt += f"\n✅ Respostas corretas: {r['corretas']} de {r['avaliadas']} avaliadas" + (
+            f" ({r['ressalvas']} com ressalva)" if r.get("ressalvas") else "") + (
+            f" · {r['problemas']} com problema" if r["problemas"] else "")
+    if r["sem_dados"]:
+        txt += "\n<i>Sem coleta neste período.</i>"
+    elif r["parcial"]:
+        txt += "\n<i>Período parcial: a coleta completa da caixa começou depois do início.</i>"
+    return txt
+
+
+def gerar_e_enviar_relatorio_periodo(tipo, ini=None, chats=None, automatico=False):
+    """Gera o PDF mensal ou anual (sei_relatorio_periodo.py) e manda."""
+    with RELATORIO_PERIODO_TRAVA:
+        try:
+            caminho, erro, resumo = modulo_relatorio_periodo().gerar(tipo, ini)
+        except Exception as e:
+            caminho, erro, resumo = None, repr(e)[:300], {}
+        N.evento("relatorio_" + tipo, ok=bool(caminho), automatico=automatico, periodo=resumo.get("nome", ""),
+               erro=(erro or "")[:300])
+        if not caminho:
+            N.enviar(f"⚠️ Não consegui gerar o relatório {tipo}. Peça de novo pela tela 📊 Relatórios.\n<code>{N.h_(erro)[:800]}</code>", html=True, chat=N.CHAT_ID)
+            return False
+        chats = chats or destinatarios_relatorio_periodo(tipo)
+        enviados = sum(enviar_pdf(c, caminho, legenda_periodo(tipo, resumo)) for c in chats)
+        if len(chats) > 1:
+            N.enviar(f"📅 Relatório {tipo} ({resumo.get('nome', '')}) enviado para "
+                   f"{enviados} de {N.plural(len(chats), 'destinatário')}.", chat=N.CHAT_ID)
+        return enviados > 0
+
+
+def relatorios_de_periodo_devidos(hoje):
+    """Depois do diário: o mensal do mês anterior a partir do 1º dia útil do mês e o anual do ano anterior a partir
+    do 1º dia útil desde 2 de janeiro, uma vez cada (estado/_relatorio_periodo.json)."""
+    rel = modulo_relatorio()
+    est = ler_relatorio_periodo()
+    fim_mes = hoje.replace(day=1) - timedelta(days=1)
+    chave_m = f"{fim_mes:%Y-%m}"
+    if N.RELATORIO_MENSAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, hoje.month) and chave_m not in est["mensal"]:
+        if gerar_e_enviar_relatorio_periodo("mensal", fim_mes.replace(day=1), automatico=True):
+            est["mensal"] = (est["mensal"] + [chave_m])[-36:]
+            N._gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
+    chave_a = str(hoje.year - 1)
+    if N.RELATORIO_ANUAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, 1, 2) and chave_a not in est["anual"]:
+        if gerar_e_enviar_relatorio_periodo("anual", date(hoje.year - 1, 1, 1), automatico=True):
+            est["anual"] = (est["anual"] + [chave_a])[-10:]
+            N._gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
+
+
+RELACIONADOS = {"ultima": 0.0, "rodando": False}
+RELACIONADOS_MIN = 60           # 🔗 recalcula os possíveis relacionados (sei_relacionados.py) a cada N min
+RELACIONADOS_AVISO_DE, RELACIONADOS_AVISO_ATE = "07:00", "20:00"   # aviso de novo com relacionado: fora da madrugada
+def arq_rel_avisados():
+    return sei_unidades.raiz() / "estado" / "_relacionados_avisados.json"
+
+
+def relacionados_relogio():
+    if RELACIONADOS["rodando"] or time.time() - RELACIONADOS["ultima"] < RELACIONADOS_MIN * 60:
+        return
+    RELACIONADOS.update(rodando=True, ultima=time.time())
+
+    def alvo():
+        try:
+            modulo_relacionados().atualizar(RELACIONADOS_MIN)
+            if N.no_intervalo(RELACIONADOS_AVISO_DE, RELACIONADOS_AVISO_ATE):
+                avisar_relacionados_novos(recalcular=False)    # depois da análise, os novos têm mais sinais
+        except Exception as e:
+            print(f"(relacionados: {e})", flush=True)
+        finally:
+            RELACIONADOS["rodando"] = False
+    threading.Thread(target=alvo, daemon=True).start()
+
+
+def modulo_relacionados():
+    if str(N.BASE) not in sys.path:
+        sys.path.insert(0, str(N.BASE))
+    import importlib, sei_relacionados
+    return N._recarregar(sei_relacionados)
+
+
+def avisar_relacionados_novos(recalcular=True):
+    """🔗 Processo que chegou na última varredura e tem relacionado PROVÁVEL (citação, contrato, endereço do objeto…):
+    avisa o administrador uma vez por processo, para conferir pedido repetido, duplicidade ou dependência."""
+    try:
+        rel_mod = modulo_relacionados()
+        rel_mod.atualizar(0 if recalcular else RELACIONADOS_MIN)
+        dias = sorted((p_ for p_ in (sei_unidades.raiz() / "caixa").glob("????-??-??") if (p_ / "_novidades.json").exists()),
+                      reverse=True)
+        novos = json.loads((dias[0] / "_novidades.json").read_text(encoding="utf-8")).get("novos", []) if dias else []
+        try:
+            avisados = json.loads(arq_rel_avisados().read_text(encoding="utf-8"))
+        except Exception:
+            avisados = []
+        r = N.modulo_resumo()
+        blocos, novos_avisados = [], []
+        for item in novos:
+            num = item.get("numero", "")
+            if not num or num in avisados:
+                continue
+            cands = [c for c in r.relacionados_auto(num) if c.get("nivel") == "provável"]
+            if not cands:
+                continue
+            novos_avisados.append(num)
+            linhas = [f"🆕 <b>{N.h_(num)}</b> {r.atalho(num)} · {N.h_(r.curto(item.get('especificacao') or item.get('tipo', ''), 70))}"]
+            linhas += [f"   ↳ <b>{N.h_(c['processo'])}</b> {r.atalho(c['processo'])} ({N.h_(c['situacao'])})\n"
+                       f"      <i>{N.h_(r.curto(c['motivo'], 140))}</i>" for c in cands[:3]]
+            blocos.append("\n".join(linhas))
+        if blocos and N.enviar(f"🔎 <b>Chegou processo com provável relacionado</b> ({len(blocos)})\n"
+                             "<i>Confira se é pedido repetido, duplicidade ou dependência. Achado por regras (citação, contrato, "
+                             "endereço do objeto, palavras-chave), sem IA.</i>\n\n" + "\n\n".join(blocos[:10]),
+                             html=True, chat=N.CHAT_ID):
+            avisados += novos_avisados                       # marca só depois do envio
+            N._gravar_json_atomico(arq_rel_avisados(), avisados[-500:])
+    except Exception as e:
+        print(f"(aviso de relacionados: {e})", flush=True)
+
+
+AFASTAMENTOS = {"ultima": 0.0, "rodando": False}
+AFASTAMENTOS_MIN = 30           # relê os processos de pessoal e confere os avisos a cada N min
+AFASTAMENTOS_AVISO_DE, AFASTAMENTOS_AVISO_ATE = "07:00", "20:00"   # avisos fora da madrugada
+
+
+def modulo_afastamentos():
+    if str(N.BASE) not in sys.path:
+        sys.path.insert(0, str(N.BASE))
+    import importlib, sei_afastamentos
+    return N._recarregar(sei_afastamentos)
+
+
+def afastamentos_relogio():
+    """🏖️ Avisa o administrador quando um afastamento começa (com a data de retorno) e no dia em que termina:
+    só enquanto o servidor está em gozo (sem aviso de afastamento futuro ou de processo novo)."""
+    if AFASTAMENTOS["rodando"] or time.time() - AFASTAMENTOS["ultima"] < AFASTAMENTOS_MIN * 60:
+        return
+    if not N.no_intervalo(AFASTAMENTOS_AVISO_DE, AFASTAMENTOS_AVISO_ATE):
+        return
+    AFASTAMENTOS.update(rodando=True, ultima=time.time())
+
+    def alvo():
+        try:
+            A = modulo_afastamentos()
+            regs = A.atualizar()
+            avisos = A.avisos_pendentes(regs=regs)
+            if not avisos:
+                return
+            r = N.modulo_resumo()
+            linhas = []
+            for chave, txt, numero in avisos:
+                icone = "✅" if chave.startswith("fim:") else "📅"
+                linhas.append(f"{icone} {N.h_(txt[0].upper() + txt[1:])}\n   📄 {N.h_(numero)} {r.atalho(numero)}")
+            if N.enviar("📅 <b>Férias, licenças e afastamentos</b>\n\n" + "\n\n".join(linhas), html=True, chat=N.CHAT_ID):
+                A.marcar_avisados([c for c, _, _ in avisos])
+        except Exception as e:
+            print(f"(afastamentos: {e})", flush=True)
+        finally:
+            AFASTAMENTOS["rodando"] = False
+    threading.Thread(target=alvo, daemon=True).start()
+
+
+ARQ_PESSOAL_AVISADOS = lambda: sei_unidades.estado("_pessoal_avisados.json")
+
+
+def responsaveis_pessoal(gerencia, diretoria):
+    """👤 Quem recebe o aviso de um processo de pessoal: o administrador, o gerente da gerência do servidor e o
+    diretor da diretoria dela (campos "gerencia" e "chefia" do cadastro; comparação pela sigla curta)."""
+    alvo = {US.sigla_curta(x) for x in (gerencia, diretoria) if x}
+    chats = [N.CHAT_ID]
+    for c, u in US.ler_usuarios()["usuarios"].items():
+        if u.get("suspenso") or not str(c).lstrip("-").isdigit() or int(c) == N.CHAT_ID:
+            continue
+        siglas = {US.sigla_curta(x) for x in [u.get("gerencia", "")] + list(u.get("chefia") or []) if x}
+        if (u.get("nivel") == "gerente" and US.sigla_curta(gerencia) in siglas) or \
+                (u.get("nivel") == "diretor" and siglas & alvo):
+            chats.append(int(c))
+    return chats
+
+
+def ve_pessoal(chat, nivel, item):
+    """O item de pessoal aparece no cartão de quem é responsável por ele (o administrador vê todos)."""
+    return nivel == "admin" or int(chat) in responsaveis_pessoal(item.get("gerencia", ""), item.get("diretoria", ""))
+
+
+def ler_pessoal_avisados():
+    try:
+        d = json.loads(ARQ_PESSOAL_AVISADOS().read_text(encoding="utf-8"))
+    except Exception:
+        d = {}
+    return d if isinstance(d.get("itens"), dict) else {"itens": {}}
+
+
+def avisar_pessoal_da_analise(arq, a):
+    """2026-11-01.5 (pedido do Gustavo): a análise de um processo de pessoal grava o campo "pessoal" (servidor,
+    tipo, período, gerência, diretoria); ao fim dela, o robô avisa o gerente e o diretor responsáveis (e o
+    administrador) e guarda o item para o cartão de Início deles. Avisa de novo só se servidor/tipo/período mudarem."""
+    pes = a.get("pessoal")
+    if not isinstance(pes, dict) or not (pes.get("servidor") or pes.get("tipo")):
+        return
+    try:
+        numero = json.loads((arq.parent / "dados.json").read_text(encoding="utf-8")).get("numero", "") \
+            or arq.parent.name.replace("_", ".")
+    except Exception:
+        numero = arq.parent.name.replace("_", ".")
+    chave = "|".join(str(pes.get(k, "")).strip().lower() for k in ("servidor", "tipo", "periodo"))
+    d = ler_pessoal_avisados()
+    if (d["itens"].get(numero) or {}).get("chave") == chave:
+        return
+    item = {k: str(pes.get(k, "") or "")[:200] for k in ("servidor", "tipo", "periodo", "gerencia", "diretoria",
+                                                          "providencia")}
+    item.update(chave=chave, numero=numero, em=date.today().isoformat())
+    d["itens"][numero] = item
+    N._gravar_json_atomico(ARQ_PESSOAL_AVISADOS(), d)
+    r_ = N.modulo_resumo()
+    unidade = " / ".join(x for x in (item["gerencia"], item["diretoria"]) if x) or "unidade não identificada"
+    texto = (f"👤 <b>Processo de pessoal</b> · {N.h_(unidade)}\n\n"
+             f"• {N.h_(item['tipo'] or 'Pessoal')}: {N.h_(item['servidor'] or 'servidor não identificado')}"
+             + (f" — {N.h_(item['periodo'])}" if item["periodo"] else "")
+             + (f"\n   → {N.h_(item['providencia'])}" if item["providencia"] else "")
+             + f"\n   📄 {N.h_(numero)} {r_.atalho(numero)}")
+    for chat in responsaveis_pessoal(item["gerencia"], item["diretoria"]):
+        try:
+            N.enviar(texto, html=True, chat=chat)
+        except Exception as e:
+            print(f"(pessoal → {chat}: {e})", flush=True)
+
+
+def linhas_pessoal_inicio(chat, nivel, dias=30):
+    """Bloco do cartão de Início do gerente, do diretor e do administrador: processos de pessoal da unidade
+    avisados nos últimos `dias` dias."""
+    corte = (date.today() - timedelta(days=dias)).isoformat()
+    try:
+        itens = [x for x in ler_pessoal_avisados()["itens"].values()
+                 if x.get("em", "") >= corte and ve_pessoal(chat, nivel, x)]
+    except Exception as e:
+        print(f"(pessoal no início: {e})", flush=True)
+        return ""
+    linhas = [f"• {N.h_(x.get('tipo') or 'Pessoal')}: {N.h_(x.get('servidor') or '?')}"
+              + (f" — {N.h_(x['periodo'])}" if x.get("periodo") else "") + f" ({N.h_(x.get('numero', ''))})"
+              for x in sorted(itens, key=lambda x: x.get("em", ""), reverse=True)[:8]]
+    return ("\n\n👤 <b>Pessoal da unidade</b>\n" + "\n".join(linhas)) if linhas else ""
+
+
+def linhas_afastamentos_inicio():
+    """Bloco do cartão inicial (só o administrador): só quem está afastado hoje."""
+    try:
+        A = modulo_afastamentos()
+        s = A.situacao()
+    except Exception as e:
+        print(f"(afastamentos no início: {e})", flush=True)
+        return ""
+    linhas = []
+    for p in s["em_curso"]:
+        linhas.append(f"• {N.h_(A.rotulo(p))} · volta em {A.retorno(p):%d/%m}")
+    return ("\n\n📅 <b>Afastamentos da equipe</b>\n" + "\n".join(linhas)) if linhas else ""
+
+
+def cmd_afastamento(texto):
+    """/afastamento: lista o que foi achado. /afastamento <processo> dd/mm/aaaa a dd/mm/aaaa [e …]: corrige o período.
+    /afastamento <processo> limpar: volta à leitura automática."""
+    A = modulo_afastamentos()
+    r = N.modulo_resumo()
+    nums = N.numeros_do_texto(texto)
+    if not nums:
+        regs = A.atualizar()
+        s = A.situacao(regs=regs)
+        linhas = []
+        for rotulo, lista in (("Em curso", s["em_curso"]), ("Próximos 30 dias", s["proximos"]),
+                              ("Voltaram (últimos 7 dias)", s["voltaram"])):
+            if lista:
+                linhas.append(f"<b>{rotulo}</b>")
+                linhas += [f"• {N.h_(A.rotulo(p, com_status=True))}\n   📄 {N.h_(p['numero'])} {r.atalho(p['numero'])}" for p in lista]
+        outros = [x for x in regs if not any(x["numero"] == p["numero"] for k in ("em_curso", "proximos", "voltaram") for p in s[k])]
+        if outros:
+            linhas.append("<b>Outros processos de pessoal</b>")
+            for x in outros:
+                ps = "; ".join(f"{datetime.fromisoformat(i):%d/%m/%Y} a {datetime.fromisoformat(f):%d/%m/%Y}"
+                               for i, f in x.get("periodos") or []) or "período não identificado"
+                linhas.append(f"• {N.h_(A.nome_de(x))} · {N.h_(x['tipo'].lower())}: {ps}"
+                              + (" (corrigido à mão)" if x.get("corrigido") else "") + f"\n   📄 {N.h_(x['numero'])} {r.atalho(x['numero'])}")
+        N.enviar("📅 <b>Férias, licenças e afastamentos</b>\n<i>Achados nos processos de pessoal (tipo e especificação "
+               "do SEI).</i>\n\n" + ("\n".join(linhas) or "Nenhum processo de pessoal na caixa.")
+               + "\n\n<i>Corrigir: /afastamento &lt;processo&gt; dd/mm/aaaa a dd/mm/aaaa (vários: … e …) · "
+               "limpar: /afastamento &lt;processo&gt; limpar</i>", html=True)
+        return
+    numero = nums[0]
+    resto = texto.split(numero, 1)[-1] if numero in texto else texto
+    A.atualizar()
+    if re.search(r"\blimpar\b|\bapagar\b", resto, re.I):
+        ok = A.definir_manual(numero, periodos=[])
+        N.enviar(f"✅ Período de {numero} volta à leitura automática." if ok else
+               f"❔ {numero} não está entre os processos de pessoal que achei. Confira o número.")
+        return
+    periodos = []
+    for m in re.finditer(r"(\d{1,2}/\d{1,2}/\d{4})\s*(?:a|até|-|–)\s*(\d{1,2}/\d{1,2}/\d{4})", resto):
+        try:
+            i, f = datetime.strptime(m[1], "%d/%m/%Y").date(), datetime.strptime(m[2], "%d/%m/%Y").date()
+        except ValueError:
+            continue
+        if f >= i:
+            periodos.append((i, f))
+    if not periodos:
+        N.enviar("❌ Não entendi o período. Mande assim: /afastamento 26.18.000003278-2 05/10/2026 a 24/10/2026")
+        return
+    ok = A.definir_manual(numero, periodos=periodos)
+    if not ok:
+        N.enviar(f"❔ {numero} não está entre os processos de pessoal que achei (tipo do SEI de férias, licença ou afastamento). Confira o número.")
+        return
+    N.enviar(f"✅ {ok}: " + "; ".join(f"{i:%d/%m/%Y} a {f:%d/%m/%Y}" for i, f in periodos)
+           + ". Aviso no início e no fim do afastamento, no cartão inicial e no relatório semanal.")
+
+
+def relatorio_relogio(agora):
+    """Segunda (RELATORIO_DIA) a partir de RELATORIO_HORA: uma vez por semana; segunda feriado → o próximo dia útil.
+    Robô fora do ar no horário: vai na volta (no mesmo dia)."""
+    if not N.RELATORIO_ATIVO or agora.time() < N._hm(N.RELATORIO_HORA):
+        return
+    seg = agora.date() - timedelta(days=(agora.weekday() - N.RELATORIO_DIA) % 7)
+    if agora.date() != modulo_relatorio().proximo_dia_util(seg):
+        return
+    ini = seg - timedelta(days=7)
+    ini -= timedelta(days=ini.weekday())
+    feitos = ler_relatorio_semanal()
+    if feitos is None:                       # arquivo ilegível: avisa o administrador (1x/dia) e não reenvia
+        if not _espera("semanal_ilegivel", 24 * 60):
+            N.enviar(f"⚠️ Não reenviei o relatório semanal: o registro de envios está ilegível. Confira o arquivo.\n{ARQ_RELATORIO.name}", chat=N.CHAT_ID)
+        return
+    if ini.isoformat() in feitos or RELATORIO_TRAVA.locked() or _espera("semanal", 90):
+        return
+    N.em_thread(gerar_e_enviar_relatorio, ini, None, True)
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.sei_chrome as SC  # noqa: E402
+import jasei.cota_claude as Q  # noqa: E402
+import jasei.rotinas as RT  # noqa: E402
+import jasei.usuarios as US  # noqa: E402
+import jasei.analise as AN  # noqa: E402

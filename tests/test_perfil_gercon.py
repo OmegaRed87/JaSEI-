@@ -36,11 +36,11 @@ class PerfilGerconTests(unittest.TestCase):
 
     def test_redigir_lista_modelos_da_unidade(self):
         with U.usar("GERCON"):
-            ids = [m["id"] for m in sei_bot.ler_modelos()]
+            ids = [m["id"] for m in sei_bot.PN.ler_modelos()]
         self.assertIn("projeto_basico_obra", ids)
         self.assertNotIn("at_correcoes", ids)
         with U.usar("GEREST"):
-            self.assertIn("at_correcoes", [m["id"] for m in sei_bot.ler_modelos()])
+            self.assertIn("at_correcoes", [m["id"] for m in sei_bot.PN.ler_modelos()])
 
     def test_raiz_da_unidade_montada_para_o_claude(self):
         import tempfile
@@ -48,8 +48,8 @@ class PerfilGerconTests(unittest.TestCase):
             base = Path(d)
             (base / "normas").mkdir()
             (base / ".claude" / "commands").mkdir(parents=True)
-            with patch.object(U, "BASE", base), patch.object(sei_bot, "BASE", base):
-                r = sei_bot.montar_unidade("GERCON")
+            with patch.object(U, "BASE", base), patch.object(sei_bot.N, "BASE", base):
+                r = sei_bot.AN.montar_unidade("GERCON")
             self.assertTrue((r / "CLAUDE.md").exists())
             self.assertTrue((r / "normas").is_symlink())
             self.assertTrue((r / ".claude" / "commands").is_symlink())
@@ -58,11 +58,11 @@ class PerfilGerconTests(unittest.TestCase):
 
     def test_claude_da_unidade_le_as_normas_da_base(self):
         with U.usar("GERCON"):
-            cmd = sei_bot.comando_claude("Analise o processo 23.18.000001744-2 (teste)")
+            cmd = sei_bot.AN.comando_claude("Analise o processo 23.18.000001744-2 (teste)")
         self.assertIn("--add-dir", cmd)
-        self.assertEqual(cmd[cmd.index("--add-dir") + 1], str(sei_bot.BASE))
+        self.assertEqual(cmd[cmd.index("--add-dir") + 1], str(sei_bot.N.BASE))
         with U.usar("GEREST"):
-            self.assertNotIn("--add-dir", sei_bot.comando_claude("Analise o processo 23.18.000001744-2 (teste)"))
+            self.assertNotIn("--add-dir", sei_bot.AN.comando_claude("Analise o processo 23.18.000001744-2 (teste)"))
 
 
 if __name__ == "__main__":

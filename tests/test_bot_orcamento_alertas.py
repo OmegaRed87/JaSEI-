@@ -35,7 +35,7 @@ class AlertasTests(unittest.TestCase):
     def test_todos_os_alertas_agrupados_e_arquivo_com_a_lista(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = resultado(tmp)
-            t = sei_bot.texto_orcamento("26.18.000000001-1", r)
+            t = sei_bot.G.texto_orcamento("26.18.000000001-1", r)
             # o erro e as linhas zeradas/apagadas vêm antes das 14 células "não escrito" de mesmo peso
             for trecho in ("💰 <b>Preço e conta</b>", "📐 <b>Quantidade</b>", "parcial R$ 6.964,85",
                            "L. REC.: 9 segmentos", "QUANT. CONFORME PROJETO", "REC: 20 itens com quantidade zerada",
@@ -44,9 +44,9 @@ class AlertasTests(unittest.TestCase):
             self.assertEqual(t.count("Sem tabela local"), 0)            # 12 tabelas viram uma linha
             self.assertLess(len(t), 4000)
             enviados = []
-            with patch.object(sei_bot, "enviar"), \
-                    patch.object(sei_bot, "enviar_arquivo", side_effect=lambda a, leg="": enviados.append(a)):
-                sei_bot._enviar_orcamento("26.18.000000001-1", r, {}, "2618000000011")
+            with patch.object(sei_bot.N, "enviar"), \
+                    patch.object(sei_bot.N, "enviar_arquivo", side_effect=lambda a, leg="": enviados.append(a)):
+                sei_bot.G._enviar_orcamento("26.18.000000001-1", r, {}, "2618000000011")
             texto = enviados[0].read_text(encoding="utf-8")
             self.assertEqual(texto.count("não escrito"), 14)
             self.assertIn("⚠️ Premissa (1)", texto)
@@ -58,9 +58,9 @@ class AcabamentosT36Tests(unittest.TestCase):
         M = type("M", (), {"conferir_final": staticmethod(lambda plan: {"erros": 7, "coerentes": True,
                                                                           "mensagens": msgs})})
         enviados = []
-        with patch.object(sei_bot, "enviar", side_effect=lambda t, **k: enviados.append(t)), \
-                patch.object(sei_bot, "verificar_sessao") as sessao:
-            sei_bot._juntar_ao_sei(M, "1", {}, {}, "26.18.000000001-1")
+        with patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: enviados.append(t)), \
+                patch.object(sei_bot.N, "verificar_sessao") as sessao:
+            sei_bot.G._juntar_ao_sei(M, "1", {}, {}, "26.18.000000001-1")
         sessao.assert_not_called()
         t = enviados[0]
         self.assertIn("🛑 Juntada bloqueada", t)
@@ -78,16 +78,16 @@ class AcabamentosT36Tests(unittest.TestCase):
                 "R$ 12.345,67 no onerado. Conferir cada uma com o projeto (aba ORIGEM).",
                 "[onerado] Premissa × projetista na L. GAP: com a largura de fundo de vala da planilha (1,2 m) a planilha "
                 "dá escavação 900 × 1.000 (-10 %) em relação ao projetista."]
-            al = sei_bot._alertas_orcamento(r)
+            al = sei_bot.G._alertas_orcamento(r)
             self.assertIn("parcial R$ 6.964,85", al[0][1])                   # erro primeiro
             self.assertEqual({a[1][:12] for a in al[1:4]}, {"Revisão do p", "Quantidades ", "Premissa × p"})
-            t = sei_bot.texto_orcamento("x", r)
+            t = sei_bot.G.texto_orcamento("x", r)
             self.assertIn("aba AVISOS da planilha", t)
             self.assertIn("Revisão do projeto", t)
 
     def test_formulario_explica_vala_e_largura_vala(self):
         import sei_montagem as M
-        f = sei_bot.FORM_INFO_OBRA
+        f = sei_bot.G.FORM_INFO_OBRA
         self.assertIn("vala: \nlargura vala: \nescopo: </code>", f)
         self.assertIn("vala: 1,5 x Dext", f)
         self.assertIn("largura vala: 1,20", f)
@@ -101,7 +101,7 @@ class DataBaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             arq = planilha(tmp, "onerado.xlsx", [("1", "SINAPI REF.", "95875", "T", 1, 1.0, False, "x")])
             with patch.object(sei_tabelas, "meses_no_indice", return_value=["2026-08", "2026-09"]):
-                db = sei_bot.data_base_atual(arq)
+                db = sei_bot.G.data_base_atual(arq)
         self.assertEqual(db["SINAPI"], "2026-08")                    # não a 2026-09 mais nova do índice
         self.assertEqual(db["SICRO"], "2026-07")
         self.assertEqual(db["GOINFRA_INFRA"], "2026-09")            # a planilha não declara GOINFRA
@@ -117,12 +117,12 @@ class DataBaseTests(unittest.TestCase):
         sug = {"itens_sugeridos": [{"descricao": "Escavação", "tabela": "SICRO REF.", "cod": "4805751",
                                     "situacao": "código conferido em SICRO 2026-07"}]}
         with patch.object(O, "referencias_padrao", return_value=(ref, None)):
-            it = sei_bot._precos_por_regime(sug, {"SICRO": "2026-07"})["itens_sugeridos"][0]
+            it = sei_bot.G._precos_por_regime(sug, {"SICRO": "2026-07"})["itens_sugeridos"][0]
         self.assertEqual(pedidos, [("SICRO", "2026-07")])
         self.assertEqual(it["preco_onerado"], 62.32)
         self.assertIsNone(it["preco_desonerado"])
         self.assertIn("sem referência desonerada", it["situacao"])
-        self.assertIn("desonerado sem referência", sei_bot.texto_orcamento("x", {"rev": 1}, sug))
+        self.assertIn("desonerado sem referência", sei_bot.G.texto_orcamento("x", {"rev": 1}, sug))
 
 
 if __name__ == "__main__":

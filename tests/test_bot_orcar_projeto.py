@@ -20,12 +20,12 @@ class Base(unittest.TestCase):
         self.p = Path(self.tmp.name)
         self.msgs, self.arquivos, self.preparar = [], [], []
         self.ctx = [patch.object(U, "BASE", self.p), U.usar("GERCON"),
-                    patch.object(sei_bot, "enviar", side_effect=lambda t, **k: self.msgs.append((t, k))),
-                    patch.object(sei_bot, "editar", side_effect=lambda mid, t, **k: self.msgs.append((t, k))),
-                    patch.object(sei_bot, "enviar_arquivo", side_effect=lambda c, legenda="": self.arquivos.append(Path(c))),
-                    patch.object(sei_bot, "registrar"),
-                    patch.object(sei_bot, "em_thread", side_effect=lambda f, *a, **k: f(*a, **k)),
-                    patch.object(sei_bot, "rodar_preparar",
+                    patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: self.msgs.append((t, k))),
+                    patch.object(sei_bot.N, "editar", side_effect=lambda mid, t, **k: self.msgs.append((t, k))),
+                    patch.object(sei_bot.N, "enviar_arquivo", side_effect=lambda c, legenda="": self.arquivos.append(Path(c))),
+                    patch.object(sei_bot.N, "registrar"),
+                    patch.object(sei_bot.N, "em_thread", side_effect=lambda f, *a, **k: f(*a, **k)),
+                    patch.object(sei_bot.PN, "rodar_preparar",
                                  side_effect=lambda a, p, de=0, ate=1: (self.preparar.append(a), {"ok": True, "incluidos": 3})[1])]
         for c in self.ctx:
             c.__enter__()
@@ -58,12 +58,12 @@ class Base(unittest.TestCase):
 
 class TestOrcarProjeto(Base):
     def test_cartao_inicio_lista_arquivos_e_premissas(self):
-        with patch.object(sei_bot, "arquivos_do_projeto",
+        with patch.object(sei_bot.G, "arquivos_do_projeto",
                           return_value=[Path("JOÃO LEITE_GAP_PB_REDE 1_rev 03.dwg"), Path("PLANILHA_GAP_REDE 1.xlsx")]), \
-                patch.object(sei_bot, "modelos_para_orcar", return_value={p: Path(f"{p}_R07.xls") for p in M.PAPEIS}), \
+                patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path(f"{p}_R07.xls") for p in M.PAPEIS}), \
                 patch.object(M, "_para_xlsx_modelo", side_effect=lambda a, p: a), \
                 patch.object(M, "premissas_do_modelo", return_value=[("DT aterro sanitário (km)", 16.8)]):
-            sei_bot.menu_orcar(DIG)
+            sei_bot.G.menu_orcar(DIG)
         t = self.msgs[-1][0]
         self.assertIn("REDE 1_rev 03.dwg", t)
         self.assertIn("onerado_R07.xls", t)
@@ -73,33 +73,33 @@ class TestOrcarProjeto(Base):
     def test_cartao_mostra_orcamento_pronto_deixado_de_fora(self):
         def arqs(d, prontos=False):
             return [Path("2.05_Anexo V_Orcamento_Onerado_R06.xls")] if prontos else [Path("rede.dwg")]
-        with patch.object(sei_bot, "arquivos_do_projeto", side_effect=arqs), \
-                patch.object(sei_bot, "modelos_para_orcar", return_value={}):
-            sei_bot.menu_orcar(DIG)
+        with patch.object(sei_bot.G, "arquivos_do_projeto", side_effect=arqs), \
+                patch.object(sei_bot.G, "modelos_para_orcar", return_value={}):
+            sei_bot.G.menu_orcar(DIG)
         t = self.msgs[-1][0]
         self.assertIn("Orcamento_Onerado_R06.xls", t)
         self.assertIn("orçamento pronto", t.lower())
 
     def test_botao_sei_some_para_quem_nao_pode(self):
         res = self.obra()
-        with patch.object(sei_bot, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
-                patch.object(sei_bot, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
-                patch.object(sei_bot, "numero_do_processo", return_value=NUM), \
+        with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
+                patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
+                patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
                 patch.object(M, "montar_orcamento", return_value=res), patch.object(M, "estado_obra", return_value={}), \
-                patch.object(sei_bot, "sugestoes_do_claude", return_value={}), \
-                patch.object(sei_bot, "permitido", return_value=False):
-            sei_bot.orcar_projeto(DIG)
+                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}), \
+                patch.object(sei_bot.US, "permitido", return_value=False):
+            sei_bot.G.orcar_projeto(DIG)
         self.assertNotIn(f"oj:sei:{DIG}", self.botoes())
 
     def test_orcar_envia_tres_planilhas_e_botao_sei(self):
         res = self.obra()
-        with patch.object(sei_bot, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
-                patch.object(sei_bot, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
-                patch.object(sei_bot, "numero_do_processo", return_value=NUM), \
+        with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
+                patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
+                patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
                 patch.object(M, "estado_obra", return_value={}), \
                 patch.object(M, "montar_orcamento", return_value=res), \
-                patch.object(sei_bot, "sugestoes_do_claude", return_value={"itens_sugeridos": [{"descricao": "BL"}]}):
-            sei_bot.orcar_projeto(DIG)
+                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={"itens_sugeridos": [{"descricao": "BL"}]}):
+            sei_bot.G.orcar_projeto(DIG)
         self.assertEqual(sorted(a.name for a in self.arquivos), ["desonerado.xlsx", "memoria.xlsx", "onerado.xlsx"])
         t = self.msgs[-1][0]
         self.assertIn("13.848.222,18", t)
@@ -108,7 +108,7 @@ class TestOrcarProjeto(Base):
 
     def test_juntar_ao_sei_pede_confirmacao(self):
         self.obra()
-        sei_bot.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+        sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
         self.assertEqual(self.preparar, [])
         self.assertIn(f"oj:ok:{DIG}", self.botoes())
         pdfs = [self.p / n for n in M.NOMES_PDF.values()]
@@ -116,9 +116,9 @@ class TestOrcarProjeto(Base):
             x.write_bytes(b"%PDF")
         with patch.object(M, "conferir_final", return_value={"erros": 0, "coerentes": True}), \
                 patch.object(M, "pdfs", return_value=pdfs), \
-                patch.object(sei_bot, "verificar_sessao", return_value=0), \
-                patch.object(sei_bot, "Painel"), patch.object(sei_bot.tarefa, "ocupada", return_value=False):
-            sei_bot.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
+                patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
+                patch.object(sei_bot.N, "Painel"), patch.object(sei_bot.N.tarefa, "ocupada", return_value=False):
+            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
         self.assertEqual(self.preparar[0][:2], ["externo", NUM])
         novo = json.loads(Path(self.preparar[0][2]).read_text(encoding="utf-8"))
         self.assertEqual([Path(d["caminho"]).suffix for d in novo["classificacao"]], [".pdf"] * 3)
@@ -130,9 +130,9 @@ class TestOrcarProjeto(Base):
             x.write_bytes(b"%PDF")
         with patch.object(M, "conferir_final", return_value={"erros": 0, "coerentes": True}), \
                 patch.object(M, "pdfs", return_value=pdfs), \
-                patch.object(sei_bot, "verificar_sessao", return_value=0), \
-                patch.object(sei_bot, "Painel"), patch.object(sei_bot.tarefa, "ocupada", return_value=False):
-            sei_bot.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
+                patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
+                patch.object(sei_bot.N, "Painel"), patch.object(sei_bot.N.tarefa, "ocupada", return_value=False):
+            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
         return Path(self.preparar[-1][2])
 
     def test_planilha_corrigida_volta_a_ser_juntada(self):
@@ -153,20 +153,20 @@ class TestOrcarProjeto(Base):
                   numero_do_processo=NUM, sugestoes_do_claude={})
         (self.p / "a.dwg").write_bytes(b"AC1027")
         (self.p / "m.xls").write_bytes(b"x")
-        ctx = [patch.object(sei_bot, k, return_value=v) for k, v in kw.items()]
+        ctx = [patch.object(sei_bot.G, k, return_value=v) for k, v in kw.items()]
         for c in ctx:
             c.__enter__()
         try:
             with patch.object(M, "revisar", return_value={**res, "rev": 2}) as rev:
-                sei_bot.orcar_projeto(DIG)
+                sei_bot.G.orcar_projeto(DIG)
                 self.assertEqual(rev.call_count, 1)
                 n = len(self.arquivos)
-                sei_bot.orcar_projeto(DIG)
+                sei_bot.G.orcar_projeto(DIG)
                 self.assertEqual(rev.call_count, 1)              # nada mudou: não abre R3
                 self.assertEqual(len(self.arquivos), n + 3)      # reenvia as três planilhas da última revisão
                 self.assertTrue(any("nada mudou" in t.lower() for t, _ in self.msgs))
                 (self.p / "a.dwg").write_bytes(b"AC1027 rev 04")
-                sei_bot.orcar_projeto(DIG)
+                sei_bot.G.orcar_projeto(DIG)
                 self.assertEqual(rev.call_count, 2)
         finally:
             for c in reversed(ctx):
@@ -175,9 +175,9 @@ class TestOrcarProjeto(Base):
     def test_juntar_bloqueado_com_erro_de_conferencia(self):
         self.obra()
         with patch.object(M, "conferir_final", return_value={"erros": 2, "coerentes": True}), \
-                patch.object(sei_bot, "verificar_sessao", return_value=0), \
-                patch.object(sei_bot, "Painel"), patch.object(sei_bot.tarefa, "ocupada", return_value=False):
-            sei_bot.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
+                patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
+                patch.object(sei_bot.N, "Painel"), patch.object(sei_bot.N.tarefa, "ocupada", return_value=False):
+            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
         self.assertEqual(self.preparar, [])
         self.assertTrue(any("bloque" in t.lower() for t, _ in self.msgs))
 
@@ -185,21 +185,21 @@ class TestOrcarProjeto(Base):
         self.obra()
         vista = []
         with patch.object(M, "conferir_final",
-                          side_effect=lambda p: (vista.append(sei_bot.tarefa.ocupada()), {"erros": 1, "coerentes": True})[1]):
-            sei_bot.juntar_ao_sei(DIG)
+                          side_effect=lambda p: (vista.append(sei_bot.N.tarefa.ocupada()), {"erros": 1, "coerentes": True})[1]):
+            sei_bot.G.juntar_ao_sei(DIG)
         self.assertEqual(vista, [True])
-        self.assertFalse(sei_bot.tarefa.ocupada())               # liberada no fim, mesmo bloqueada
+        self.assertFalse(sei_bot.N.tarefa.ocupada())               # liberada no fim, mesmo bloqueada
 
     def test_orcar_duas_vezes_ao_mesmo_tempo(self):
-        sei_bot.ORCANDO.add(DIG)
+        sei_bot.G.ORCANDO.add(DIG)
         try:
             with patch.object(M, "montar_orcamento") as montar, patch.object(M, "revisar") as rev:
-                sei_bot.orcar_projeto(DIG)
+                sei_bot.G.orcar_projeto(DIG)
             montar.assert_not_called()
             rev.assert_not_called()
             self.assertIn("já", self.msgs[-1][0].lower())
         finally:
-            sei_bot.ORCANDO.discard(DIG)
+            sei_bot.G.ORCANDO.discard(DIG)
 
     def test_zip_grande_e_recusado(self):
         import io
@@ -209,9 +209,9 @@ class TestOrcarProjeto(Base):
             z.writestr("../../fora.dwg", b"A" * 5000)
             z.writestr("rede.dwg", b"AC1027")
         msg = {"document": {"file_name": "projeto.zip", "file_id": "f1", "file_size": 10}, "caption": f"orçar {NUM}"}
-        with patch.object(sei_bot, "baixar_do_telegram", return_value=buf.getvalue()), \
-                patch.object(sei_bot, "menu_orcar"), patch.object(sei_bot, "MAX_MEMBRO_ZIP", 1000):
-            sei_bot.receber_projeto(msg, DIG)
+        with patch.object(sei_bot.PN, "baixar_do_telegram", return_value=buf.getvalue()), \
+                patch.object(sei_bot.G, "menu_orcar"), patch.object(sei_bot.G, "MAX_MEMBRO_ZIP", 1000):
+            sei_bot.G.receber_projeto(msg, DIG)
         pasta = M.pasta_obra(DIG) / "projeto"
         self.assertEqual(sorted(a.name for a in pasta.iterdir()), ["rede.dwg"])
         self.assertTrue(any("fora.dwg" in t for t, _ in self.msgs))
@@ -221,26 +221,26 @@ class TestOrcarProjeto(Base):
         pasta = U.raiz() / "envios" / "orcamentos" / "20261108_101500"
         pasta.mkdir(parents=True)
         (pasta / "Orcamento_Onerado_JL_editado.xlsx").write_bytes(b"x")
-        sei_bot.tratar_botao_orcar("op", f"apr:{DIG}:onerado:20261108_101500", 1)
+        sei_bot.G.tratar_botao_orcar("op", f"apr:{DIG}:onerado:20261108_101500", 1)
         est = M.estado_obra(DIG)
         self.assertEqual(est["aprovada"]["onerado"]["origem"], "telegram")
         self.assertTrue(Path(est["aprovada"]["onerado"]["arquivo"]).exists())
 
     def test_planilha_recebida_oferece_aprovacao(self):
         self.obra()
-        bt = sei_bot.botoes_aprovacao("Orcamento_Desonerado_editado.xlsx", f"versão final {NUM}", "20261108_1")
+        bt = sei_bot.G.botoes_aprovacao("Orcamento_Desonerado_editado.xlsx", f"versão final {NUM}", "20261108_1")
         dados = [x["callback_data"] for linha in bt["inline_keyboard"] for x in linha]
         self.assertEqual(dados[0], f"op:apr:{DIG}:desonerado:20261108_1")
-        self.assertIsNone(sei_bot.botoes_aprovacao("x.xlsx", "sem número", "1"))
+        self.assertIsNone(sei_bot.G.botoes_aprovacao("x.xlsx", "sem número", "1"))
 
     def test_projeto_mandado_ao_robo(self):
         msg = {"document": {"file_name": "REDE 1_rev 03.dwg", "file_id": "f1", "file_size": 10},
                "caption": f"orçar {NUM}"}
-        self.assertEqual(sei_bot.projeto_para_orcar(msg), DIG)
-        self.assertIsNone(sei_bot.projeto_para_orcar({"document": {"file_name": "a.dwg"}, "caption": "oi"}))
-        with patch.object(sei_bot, "baixar_do_telegram", return_value=b"AC1027"), \
-                patch.object(sei_bot, "menu_orcar"):
-            sei_bot.receber_projeto(msg, DIG)
+        self.assertEqual(sei_bot.G.projeto_para_orcar(msg), DIG)
+        self.assertIsNone(sei_bot.G.projeto_para_orcar({"document": {"file_name": "a.dwg"}, "caption": "oi"}))
+        with patch.object(sei_bot.PN, "baixar_do_telegram", return_value=b"AC1027"), \
+                patch.object(sei_bot.G, "menu_orcar"):
+            sei_bot.G.receber_projeto(msg, DIG)
         self.assertTrue((M.pasta_obra(DIG) / "projeto" / "REDE 1_rev 03.dwg").exists())
 
 
@@ -258,18 +258,18 @@ class TestDecisoesOrcamentista(Base):
                      "rs": 1000.0 * k, "decisao": "a decidir", "novo_valor": None} for k in range(1, 11)]
         self.res["decididos"] = self.dec
         (M.pasta_obra(DIG) / "R1" / "resultado.json").write_text(json.dumps(self.res), encoding="utf-8")
-        self.chat = sei_bot.chat_atual()
-        sei_bot.ESPERAS.pop(self.chat, None)
+        self.chat = sei_bot.N.chat_atual()
+        sei_bot.N.ESPERAS.pop(self.chat, None)
 
     def tearDown(self):
-        sei_bot.ESPERAS.pop(self.chat, None)
+        sei_bot.N.ESPERAS.pop(self.chat, None)
         super().tearDown()
 
     def decisoes(self):
         return M.estado_obra(DIG).get("decisoes") or []
 
     def test_botao_no_cartao_com_itens_a_decidir_sem_total(self):
-        sei_bot._enviar_orcamento(NUM, self.res, {}, DIG)
+        sei_bot.G._enviar_orcamento(NUM, self.res, {}, DIG)
         bt = [x for linha in self.msgs[-1][1]["botoes"]["inline_keyboard"] for x in linha]
         dec = next(x for x in bt if x["callback_data"] == f"od:lst:{DIG}:1")
         self.assertIn("10 itens", dec["text"])
@@ -279,87 +279,87 @@ class TestDecisoesOrcamentista(Base):
         self.assertNotIn("mesma obra", self.msgs[-1][0])
 
     def test_lista_ordenada_e_paginada(self):
-        sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
+        sei_bot.G.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
         bt = [x for linha in self.msgs[-1][1]["botoes"]["inline_keyboard"] for x in linha]
         itens = [x for x in bt if x["callback_data"].startswith("od:it:")]
         self.assertEqual(len(itens), 8)
         self.assertIn("R$ 10.000,00", itens[0]["text"])            # maior R$ primeiro
         self.assertIn("R$ 3.000,00", itens[-1]["text"])
         self.assertIn(f"od:lst:{DIG}:2", [x["callback_data"] for x in bt])
-        sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:2", 1)
+        sei_bot.G.tratar_botao_orcar("od", f"lst:{DIG}:2", 1)
         self.assertEqual(len([c for c in self.botoes() if c.startswith("od:it:")]), 2)
 
     def test_callback_cabe_em_64_bytes_com_id_acentuado(self):
-        sei_bot.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
+        sei_bot.G.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
         self.assertIn("Tipo 10", self.msgs[-1][0])
         for c in self.botoes():
             self.assertLessEqual(len(c.encode()), 64, c)
             self.assertNotIn("RECUPERA", c)
 
     def test_manter_grava_na_hora(self):
-        with patch.object(sei_bot, "nome_de", return_value="Maria"):
-            sei_bot.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
+        with patch.object(sei_bot.US, "nome_de", return_value="Maria"):
+            sei_bot.G.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
         d = self.decisoes()
         self.assertEqual([(x["id"], x["decisao"], x["servidor"], x["rev"], x["valor_robo"]) for x in d],
                          [("RECUPERAÇÃO:espessura_tipo_10", "manter", "Maria", 1, 0.035)])
         self.assertIn("mantido", self.msgs[-1][0])
 
     def test_retirar_sem_justificativa_recusa(self):
-        sei_bot.tratar_botao_orcar("od", f"r:{DIG}:1:2", 1)
-        self.assertEqual(sei_bot.ESPERAS[self.chat]["acao"], "orc_decisao")
-        self.assertTrue(sei_bot.responder_pergunta("   "))
+        sei_bot.G.tratar_botao_orcar("od", f"r:{DIG}:1:2", 1)
+        self.assertEqual(sei_bot.N.ESPERAS[self.chat]["acao"], "orc_decisao")
+        self.assertTrue(sei_bot.MN.responder_pergunta("   "))
         self.assertEqual(self.decisoes(), [])
         self.assertIn("falta a justificativa", self.msgs[-1][0])
-        self.assertIn(self.chat, sei_bot.ESPERAS)                   # pode mandar de novo
-        sei_bot.responder_pergunta("o projeto revisado não tem a hachura")
+        self.assertIn(self.chat, sei_bot.N.ESPERAS)                   # pode mandar de novo
+        sei_bot.MN.responder_pergunta("o projeto revisado não tem a hachura")
         self.assertEqual([(x["id"], x["decisao"]) for x in self.decisoes()], [("RECUPERAÇÃO:espessura_tipo_8", "retirar")])
 
     def test_alterar_com_valor_e_justificativa_grava(self):
-        sei_bot.tratar_botao_orcar("od", f"a:{DIG}:1:0", 1)
-        sei_bot.responder_pergunta("0,05")
+        sei_bot.G.tratar_botao_orcar("od", f"a:{DIG}:1:0", 1)
+        sei_bot.MN.responder_pergunta("0,05")
         self.assertEqual(self.decisoes(), [])
         self.assertIn("justificativa", self.msgs[-1][0])
-        sei_bot.responder_pergunta("abc; nota 3")
+        sei_bot.MN.responder_pergunta("abc; nota 3")
         self.assertIn("não é um número", self.msgs[-1][0])
-        sei_bot.responder_pergunta("0,05; nota 3 da prancha 2")
+        sei_bot.MN.responder_pergunta("0,05; nota 3 da prancha 2")
         d = self.decisoes()[0]
         self.assertEqual((d["decisao"], d["novo_valor"], d["justificativa"]), ("alterar", "0,05", "nota 3 da prancha 2"))
 
     def test_espera_vencida_nao_grava(self):
-        sei_bot.tratar_botao_orcar("od", f"r:{DIG}:1:0", 1)
-        sei_bot.ESPERAS[self.chat]["ate"] = 0
-        self.assertFalse(sei_bot.responder_pergunta("motivo"))
+        sei_bot.G.tratar_botao_orcar("od", f"r:{DIG}:1:0", 1)
+        sei_bot.N.ESPERAS[self.chat]["ate"] = 0
+        self.assertFalse(sei_bot.MN.responder_pergunta("motivo"))
         self.assertEqual(self.decisoes(), [])
 
     def test_lista_de_revisao_anterior_nao_grava(self):
-        sei_bot.tratar_botao_orcar("od", f"m:{DIG}:0:0", 1)        # botão da R0: a revisão mudou
+        sei_bot.G.tratar_botao_orcar("od", f"m:{DIG}:0:0", 1)        # botão da R0: a revisão mudou
         self.assertEqual(self.decisoes(), [])
         self.assertIn("revisão anterior", self.msgs[-1][0])
 
     def test_refazer_chama_a_revisao_com_as_decisoes_e_respeita_a_trava(self):
-        sei_bot.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
+        sei_bot.G.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
         vistas = []
-        with patch.object(sei_bot, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
-                patch.object(sei_bot, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
-                patch.object(sei_bot, "sugestoes_do_claude", return_value={}), \
+        with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
+                patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
+                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}), \
                 patch.object(M, "revisar", side_effect=lambda *a, **k: (vistas.append(self.decisoes()),
                                                                        {**self.res, "rev": 2})[1]) as rev:
-            sei_bot.ORCANDO.add(DIG)
+            sei_bot.G.ORCANDO.add(DIG)
             try:
-                sei_bot.tratar_botao_orcar("od", f"gen:{DIG}", 1)
+                sei_bot.G.tratar_botao_orcar("od", f"gen:{DIG}", 1)
             finally:
-                sei_bot.ORCANDO.discard(DIG)
+                sei_bot.G.ORCANDO.discard(DIG)
             rev.assert_not_called()                                 # segundo toque com a revisão em andamento
-            sei_bot.tratar_botao_orcar("od", f"gen:{DIG}", 1)
+            sei_bot.G.tratar_botao_orcar("od", f"gen:{DIG}", 1)
         self.assertEqual(rev.call_count, 1)
         self.assertEqual(vistas[0][0]["decisao"], "manter")         # revisar() lê as decisões gravadas
 
     def test_decisao_durante_revisao_nao_grava(self):
-        sei_bot.ORCANDO.add(DIG)
+        sei_bot.G.ORCANDO.add(DIG)
         try:
-            sei_bot.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
+            sei_bot.G.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
         finally:
-            sei_bot.ORCANDO.discard(DIG)
+            sei_bot.G.ORCANDO.discard(DIG)
         self.assertEqual(self.decisoes(), [])
         self.assertIn("refazendo", self.msgs[-1][0])
 
@@ -368,22 +368,22 @@ class TestDecisoesOrcamentista(Base):
         est["decisoes"] = [{"id": "RECUPERAÇÃO:espessura_tipo_10", "decisao": "retirar", "justificativa": "x",
                             "valor_robo": 0.05, "quando": "2026-11-09", "rev": 1}]
         M.gravar_estado_obra(DIG, est)
-        sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
+        sei_bot.G.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
         self.assertIn("voltou a decidir", self.msgs[-1][0])
-        sei_bot.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
+        sei_bot.G.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
         self.assertIn("mudou mais de 2 %", self.msgs[-1][0])
 
     def test_sem_permissao_ve_a_lista_mas_nao_decide(self):
-        with patch.object(sei_bot, "nivel_de", return_value="observador"):
-            self.assertTrue(sei_bot.permitido("observador", botao=f"od:lst:{DIG}:1"))
-            self.assertTrue(sei_bot.permitido("observador", botao=f"od:it:{DIG}:1:0"))
+        with patch.object(sei_bot.US, "nivel_de", return_value="observador"):
+            self.assertTrue(sei_bot.US.permitido("observador", botao=f"od:lst:{DIG}:1"))
+            self.assertTrue(sei_bot.US.permitido("observador", botao=f"od:it:{DIG}:1:0"))
             for c in ("m", "r", "a", "j"):
-                self.assertFalse(sei_bot.permitido("observador", botao=f"od:{c}:{DIG}:1:0"))
-            self.assertFalse(sei_bot.permitido("observador", botao=f"od:gen:{DIG}"))
-            sei_bot.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
+                self.assertFalse(sei_bot.US.permitido("observador", botao=f"od:{c}:{DIG}:1:0"))
+            self.assertFalse(sei_bot.US.permitido("observador", botao=f"od:gen:{DIG}"))
+            sei_bot.G.tratar_botao_orcar("od", f"it:{DIG}:1:0", 1)
             self.assertEqual([c for c in self.botoes() if c.startswith(("od:m", "od:r", "od:a"))], [])
             self.assertIn(f"od:lst:{DIG}:1", self.botoes())
-            sei_bot.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
+            sei_bot.G.tratar_botao_orcar("od", f"lst:{DIG}:1", 1)
             self.assertNotIn(f"od:gen:{DIG}", self.botoes())
 
 
@@ -395,14 +395,14 @@ class TestEscopo(Base):
         pasta.mkdir(exist_ok=True)
         if analise is not None:
             (pasta / "analise.json").write_text(json.dumps(analise), encoding="utf-8")
-        with patch.object(sei_bot, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
-                patch.object(sei_bot, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
-                patch.object(sei_bot, "numero_do_processo", return_value=NUM), \
-                patch.object(sei_bot, "pasta_do_processo", return_value=pasta), \
+        with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
+                patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
+                patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
+                patch.object(sei_bot.AN, "pasta_do_processo", return_value=pasta), \
                 patch.object(M, "estado_obra", return_value={"info": info} if info else {}), \
                 patch.object(M, "montar_orcamento", return_value=res) as montar, \
-                patch.object(sei_bot, "sugestoes_do_claude", return_value={}):
-            sei_bot.orcar_projeto(DIG)
+                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}):
+            sei_bot.G.orcar_projeto(DIG)
         return montar.call_args.kwargs, self.msgs[-1][0]
 
     def test_escopo_da_analise(self):
@@ -436,9 +436,9 @@ class TestEscopoRobusto(Base):
         pasta = self.p / "proc"
         pasta.mkdir(exist_ok=True)
         (pasta / "analise.json").write_text(conteudo, encoding="utf-8")
-        with patch.object(sei_bot, "pasta_do_processo", return_value=pasta), \
-                patch.object(sei_bot, "numero_do_processo", return_value=NUM):
-            return sei_bot.escopo_do_orcamento(DIG, {})
+        with patch.object(sei_bot.AN, "pasta_do_processo", return_value=pasta), \
+                patch.object(sei_bot.G, "numero_do_processo", return_value=NUM):
+            return sei_bot.G.escopo_do_orcamento(DIG, {})
 
     def test_demanda_malformada_vira_premissa(self):
         for c in (json.dumps({"demanda": "remanescente"}), json.dumps({"demanda": {"escopo": "xyz"}}),
@@ -456,7 +456,7 @@ class TestEscopoRobusto(Base):
     def test_assinatura_muda_com_o_escopo(self):
         a = self.p / "a.dwg"
         a.write_bytes(b"x")
-        base = sei_bot._assinatura_orcamento([a], {}, None)
-        self.assertNotEqual(base, sei_bot._assinatura_orcamento([a], {}, "remanescente"))
-        self.assertNotEqual(sei_bot._assinatura_orcamento([a], {}, "tudo"),
-                            sei_bot._assinatura_orcamento([a], {}, "remanescente"))
+        base = sei_bot.G._assinatura_orcamento([a], {}, None)
+        self.assertNotEqual(base, sei_bot.G._assinatura_orcamento([a], {}, "remanescente"))
+        self.assertNotEqual(sei_bot.G._assinatura_orcamento([a], {}, "tudo"),
+                            sei_bot.G._assinatura_orcamento([a], {}, "remanescente"))

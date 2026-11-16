@@ -30,7 +30,9 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 CACHE = BASE / "cache_dwg"
-VERSAO_LEITOR = 8                   # sobe quando o resumo muda: o cache antigo é refeito (8: rampas e K dos perfis, recortes das folhas)
+VERSAO_LEITOR = 9                   # sobe quando o resumo muda: o cache antigo é refeito (8: rampas e K dos perfis, recortes das folhas;
+                                    # 9: linha que cruza a borda, imagem da folha sem viewport, área só do modelo)
+MAX_MORTES = 2                      # novas tentativas quando o leitor morre por sinal (falta de memória); na 3ª, erro definitivo
 TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
 TIMEOUT_LER = 600                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava); 2026-11-13: 420 → 600, imagem de todas as folhas (25 folhas = 210 s)
 TEMPO_TOTAL = 25 * 60               # s no máximo por profunda; o que sobrar fica para a próxima (cache); 2026-11-13: 15 → 25 min
@@ -804,7 +806,7 @@ def resumir(des, nome, extra=""):
     linhas.append("Folhas (layouts): " + (", ".join(des["folhas"]) or "nenhuma") + (f" (ativa: {ativa})" if ativa else ""))
     if len(des["folhas"]) > 1:
         linhas.append(f"Os textos de cada folha (carimbo, título, quadros, notas) estão em [folha:<nome>]; a folha ativa e "
-                      "todas as outras com viewport têm imagem.")
+                      "todas as outras com desenho têm imagem (folha quase vazia fica só com o texto).")
     n_modelo = sum(1 for e in ents if e["esp"] == "modelo")
     linhas.append(f"Entidades: {n_modelo} no modelo, {len(ents) - n_modelo} nas folhas, {len(des['blocos'])} blocos definidos")
     linhas += linhas_perfis(des)
@@ -830,6 +832,8 @@ def resumir(des, nome, extra=""):
             ins[e["bloco"]].append(e)
             for tag, val, *_ in e["atr"]:
                 atributos[e["bloco"]][f"{tag}={val}"] += 1
+        elif e["esp"] != "modelo":                           # 2026-11-15: área do papel (mm², legenda) não soma com o modelo
+            continue
         elif t == "HATCH":                                   # 2026-11-09.7: área de hachura, por camada e padrão
             areas.append((f"{cam} (hachura {e['padrao'] or '?'})", e["area"], comprimento({**e, "t": "PLINE", "fechada": True})))
             hach[areas[-1][0]].append(e)
@@ -874,7 +878,7 @@ def resumir(des, nome, extra=""):
             linhas.append(f"- {b} (camada {cam}): {n}" + (f" — {at}" if at else ""))
 
     if areas:
-        linhas += ["", f"POLÍGONOS FECHADOS: {len(areas)}. Por camada: quantidade, soma das áreas e maiores áreas "
+        linhas += ["", f"POLÍGONOS FECHADOS: {len(areas)}, só do modelo (os das folhas, em papel, ficam de fora). Por camada: quantidade, soma das áreas e maiores áreas "
                    "(unidade do desenho ao quadrado; em metro, m²); \"(hachura PADRÃO)\" = área pintada da hachura (ilha "
                    "desconta, contorno de texto não; ex.: revestimento); área muito maior que as demais costuma ser fundo ou moldura, não quantidade"]
         por = defaultdict(list)
@@ -1025,6 +1029,23 @@ def achatar(des, esp):
     return prims
 
 
+def recortar(p, q, r):
+    """Liang–Barsky: o trecho do segmento p–q dentro do retângulo r (x0, y0, x1, y1), ou None."""
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    t0, t1 = 0.0, 1.0
+    for pk, qk in ((-dx, p[0] - r[0]), (dx, r[2] - p[0]), (-dy, p[1] - r[1]), (dy, r[3] - p[1])):
+        if pk == 0:
+            if qk < 0:
+                return None
+        elif pk < 0:
+            t0 = max(t0, qk / pk)
+        else:
+            t1 = min(t1, qk / pk)
+    if t0 > t1:
+        return None
+    return (p[0] + t0 * dx, p[1] + t0 * dy), (p[0] + t1 * dx, p[1] + t1 * dy)
+
+
 def desenhar_um(des, esp, janela, arq):
     """Desenha o espaço esp ("modelo"/"folha") dentro da janela (x0, y0, x1, y1) em arq.png; na folha, também
     o modelo visto pelas viewports, como na prancha impressa. Devolve quantos textos ficaram ilegíveis."""
@@ -1059,15 +1080,17 @@ def desenhar_um(des, esp, janela, arq):
             if cx[2] < bx0 or cx[0] > bx1 or cx[3] < by0 or cx[1] > by1:
                 continue
             if pr[0] == "L":
-                trecho = []
-                for q in [aplica(m, q) for q in pr[1]] + [None]:     # só os trechos com as duas pontas dentro
-                    if q is not None and dentro(q):
-                        trecho.append(q)
+                qs = [aplica(m, q) for q in pr[1]]
+                trecho = []                            # 2026-11-15: cada segmento recortado na janela (antes sumia o que cruzava a borda)
+                for a, b in list(zip(qs, qs[1:])) + [(None, None)]:
+                    s = a and recortar(a, b, r)
+                    if s and trecho and s[0] == trecho[-1]:
+                        trecho.append(s[1])
                         continue
                     if len(trecho) >= 2:               # PDF tem y para cima
                         ops.append(f"{trecho[0][0]:.1f} {H - trecho[0][1]:.1f} m "
                                    + " ".join(f"{x:.1f} {H - y:.1f} l" for x, y in trecho[1:]) + " S")
-                    trecho = []
+                    trecho = list(s) if s else []
             else:
                 q = aplica(m, pr[1])
                 vx, vy = m[0] * pr[2][0] + m[2] * pr[2][1], m[1] * pr[2][0] + m[3] * pr[2][1]
@@ -1087,7 +1110,7 @@ def desenhar_um(des, esp, janela, arq):
                    f"{math.cos(r):.4f} {q[0]:.1f} {H - q[1]:.1f} Tm (".encode() + t + b") Tj ET")
     xref = pg.get_contents()[0]
     corpo = [o if isinstance(o, bytes) else o.encode() for o in ops]
-    doc.update_stream(xref, b"q 0 0 0 RG 0.1 0.1 0.6 rg 0.5 w 1 J 1 j\n" + b"\n".join(corpo) + b"\nQ\n")
+    doc.update_stream(xref, compress=0, stream=b"q 0 0 0 RG 0.1 0.1 0.6 rg 0.5 w 1 J 1 j\n" + b"\n".join(corpo) + b"\nQ\n")
     pg.get_pixmap(alpha=False).save(str(arq))
     doc.close()
     return sum(1 for _, h, _, _ in textos if h < TEXTO_MIUDO)     # textos que não se leem nesta imagem
@@ -1138,11 +1161,11 @@ def desenhar(des, saida_base):
         if not com_vp and sum(1 for e in des["ents"] if e["esp"] == "modelo") > ENTIDADES_QUADRANTES:
             quads = [("modelo", q, f"modelo, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
     outras = [esp for esp in dict.fromkeys(e["esp"] for e in des["ents"]) if esp.startswith("folha:")]
-    for esp in [esp for esp in outras if viewports(des, esp)]:     # 2026-11-09.7: uma imagem por folha; 2026-11-13: todas
+    for esp in outras:          # 2026-11-09.7: uma imagem por folha; 2026-11-13: todas; 2026-11-15: também sem viewport
         pf = pontos_da_folha(des, esp)
-        if len(pf) > 4:
+        if len(pf) > 4:         # folha sem desenho (só um texto ou nada) fica só com o texto
             jan = janela_de(pf, 0, 1, 0.01)
-            alvos.append((esp, jan, f"{esp} inteira, com o modelo nas viewports"))
+            alvos.append((esp, jan, f"{esp} inteira" + (", com o modelo nas viewports" if viewports(des, esp) else "")))
     alvos += quads[:max(0, MAX_IMAGENS - len(alvos))]   # quadrantes do modelo só se sobrar lugar; folha nenhuma fica de fora
     feitos = []
     for k, (esp, jan, rotulo) in enumerate(alvos, 1):   # a lista cresce: os recortes entram no fim, depois das folhas
@@ -1266,6 +1289,10 @@ def processar(d, orig, pasta_docs, limite_s):
     chave = chave_de(orig)
     marca = cache / "chave.txt"
     if not (marca.exists() and marca.read_text().strip() == chave):
+        try:                                     # 2026-11-15: mortes por sinal seguidas (falta de memória); sobrevive ao rmtree
+            mortes = int((cache / "mortes.txt").read_text())
+        except (OSError, ValueError):
+            mortes = 0
         shutil.rmtree(cache, ignore_errors=True)
         cache.mkdir(parents=True, exist_ok=True)
         try:
@@ -1280,9 +1307,18 @@ def processar(d, orig, pasta_docs, limite_s):
                     p.communicate()
                     raise
             erro = "" if p.returncode == 0 else ((erros or saida).strip().splitlines() or ["?"])[-1][:200]
+            if p.returncode < 0 and mortes < MAX_MORTES:     # morto pelo sistema: sem marca, até 2 novas tentativas
+                shutil.rmtree(cache, ignore_errors=True)
+                cache.mkdir(parents=True, exist_ok=True)
+                (cache / "mortes.txt").write_text(str(mortes + 1))
+                return {"erro": "a leitura foi interrompida pelo sistema (provável falta de memória); será tentada de "
+                                "novo na próxima análise aprofundada"}
         except subprocess.TimeoutExpired:
             if limite_s < TIMEOUT_LER:               # faltou tempo da análise, não do DWG: sem marca, tenta na próxima profunda
                 shutil.rmtree(cache, ignore_errors=True)
+                if mortes:
+                    cache.mkdir(parents=True, exist_ok=True)
+                    (cache / "mortes.txt").write_text(str(mortes))
                 return {"erro": f"sem tempo nesta análise ({limite_s} s); será lido na próxima profunda"}
             erro = f"leitura passou de {TIMEOUT_LER} s"
         if erro or not (cache / "dwg.txt").exists():

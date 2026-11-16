@@ -15,6 +15,7 @@ Uso:  python sei_relatorio.py              → semana anterior; grava relatorios
       python sei_relatorio.py 2026-10-12   → semana que começa na segunda indicada
       python sei_relatorio.py --tex        → só o .tex (sem compilar)
 """
+import functools
 import json
 import math
 import re
@@ -37,7 +38,22 @@ if str(BASE) not in sys.path:
 import sei_resumo as R  # noqa: E402
 import sei_unidades
 
-UNIDADE = R.UNIDADE
+
+
+def _unidade():
+    """Unidade ativa no SEI (ex.: SEINFRA/GERCON), lida na hora: o módulo fica carregado entre unidades."""
+    return R.sei_un()
+
+
+def __getattr__(nome):          # compatibilidade: modulo.UNIDADE / modulo.RE_REMESSA seguem a unidade ativa
+    if nome == "UNIDADE":
+        return _unidade()
+    if nome == "RE_REMESSA":
+        return re_remessa()
+    if nome == "RE_CHEGADA":
+        return _re_chegada(_unidade())
+    raise AttributeError(nome)
+
 MAX_LINHAS = 40                 # chegadas/saídas listadas por extenso no anexo; o resto vira "e mais N"
 SEMANAS_SERIE = 10              # semanas nos gráficos de fluxo e de tempo
 SEMANAS_MEDIA = 8               # janela da média, da capacidade e dos indicadores por servidor
@@ -47,10 +63,22 @@ PRAZO_ASSINATURA = 15           # IN-01/2024: assinaturas do Termo de Aprovaçã
 RETORNO_DIAS = 30               # volta à unidade em até N dias depois de sair = retorno
 FAIXAS_IDADE = ((15, "até 15"), (30, "16–30"), (90, "31–90"), (180, "91–180"), (10 ** 6, "> 180"))
 
-RE_CHEGADA = re.compile(r"^processo remetido pela unidade (?!SEINFRA/GEREST\b)(\S+)", re.I)
+@functools.lru_cache(maxsize=None)
+def _re_chegada(unidade):
+    """Remessa de OUTRA unidade para a unidade ativa (antes excluía sempre a GEREST: no relatório da GERCON, a
+    chegada vinda da GEREST não abria passagem)."""
+    return re.compile(rf"^processo remetido pela unidade (?!{re.escape(unidade)}\b)(\S+)", re.I)
 RE_ABRE = re.compile(r"reabertura do processo|processo (?:p[úu]blico |restrito |sigiloso )?gerado", re.I)
 RE_FECHA = re.compile(r"conclus[ãa]o (autom[áa]tica )?(?:de|do) processo na unidade", re.I)
-RE_REMESSA = re.compile(rf"^processo remetido pela unidade {re.escape(UNIDADE)}\b", re.I)
+
+
+def re_remessa():
+    return _re_remessa(_unidade())
+
+
+@functools.lru_cache(maxsize=None)
+def _re_remessa(unidade):
+    return re.compile(rf"^processo remetido pela unidade {re.escape(unidade)}\b", re.I)
 RE_TRABALHO = re.compile(r"gerad[oa] documento|documento externo|assinad[oa] documento|arquivo .*anexad|"
                          r"inclu[íi]d[oa] documento", re.I)    # atribuição não conta: a chefia distribui na chegada
 EVENTOS_DOC = (("gerados", re.compile(r"^gerad[oa] documento", re.I)),
@@ -278,7 +306,7 @@ def documento_da_passagem(p, ands, arvore=None):
             break
         m = RE_DOC_UNIDADE.match(desc)
         if m:
-            if a.get("unidade") == UNIDADE and re.match(r"^gerad", desc, re.I):
+            if a.get("unidade") == _unidade() and re.match(r"^gerad", desc, re.I):
                 nomes[m[1]] = m[2] or (arvore or {}).get(m[1]) or "documento"
             if m[1] in nomes and (not ini or quando >= ini):
                 mov[m[1]] = quando
@@ -373,6 +401,8 @@ def resposta_da_saida(pasta, saida=None, analise=None):
                       rotulo="resposta não verificável")
     a = R.ler_json(mais_recente(pasta, "analise.json")) if pasta else {}
     a = a or analise or {}
+    if saida and str(a.get("analisado_em") or "")[:10] > f"{saida:%Y-%m-%d}":
+        a = {}                                    # análise feita depois da saída é de outra passagem: não julga esta
     dg = a.get("documento_gerest") or {}
     atende = str(dg.get("atende", "")).lower()
     if str(dg.get("situacao", "")).startswith("pronto") and atende in ("sim", "em parte", "não", "nao"):
@@ -437,7 +467,7 @@ MARCA = BASE / "modelos" / "marca_prefeitura.png"   # logomarca oficial, extraí
 
 def documento_latex(titulo, periodo, subtitulo, corpo, gerado=None):
     """Preenche o modelo (modelos/relatorio_gerest.tex). Os campos @@NOME@@ das linhas de comentário ficam como estão."""
-    campos = {"TITULO": titulo, "UNIDADE": esc(UNIDADE), "PERIODO": periodo, "SUBTITULO": subtitulo,
+    campos = {"TITULO": titulo, "UNIDADE": esc(_unidade()), "PERIODO": periodo, "SUBTITULO": subtitulo,
               "GERADO": f"{gerado or datetime.now():%d/%m/%Y às %H:%M}",
               "MARCA": MARCA.as_posix()}   # absoluto: o pdflatex roda numa pasta temporária
     linhas = []
@@ -461,14 +491,14 @@ def passagens_de(reg, estado, ands=None):
     arvore = nomes_da_arvore(reg)
     destinos = {}
     for a in ands:
-        if a.get("unidade") != UNIDADE and RE_REMESSA.search(a.get("descricao", "")):
+        if a.get("unidade") != _unidade() and re_remessa().search(a.get("descricao", "")):
             destinos.setdefault(a["data"][:16], []).append(a.get("unidade", ""))
     ps, cur = [], None
     for a in ands:
         quando, desc, un = R.data_flex(a["data"]), a.get("descricao", ""), a.get("unidade")
-        if un != UNIDADE:
+        if un != _unidade():
             continue
-        m = RE_CHEGADA.search(desc)
+        m = _re_chegada(_unidade()).search(desc)
         if cur is None and (m or RE_ABRE.search(desc)):
             cur = {"chegada": quando, "de": m[1] if m else "", "inicio": None,
                    "entrada": "remessa" if m else "reabertura" if re.search(r"reabertura", desc, re.I) else "gerado"}
@@ -642,7 +672,7 @@ def ler_tudo():
         for x in ands:
             if x.get("usuario_nome"):
                 nomes[x.get("usuario", "")] = x["usuario_nome"]
-            if x.get("unidade") != UNIDADE:
+            if x.get("unidade") != _unidade():
                 continue
             desc = x.get("descricao", "")
             for chave, pad in EVENTOS_DOC:
@@ -1125,7 +1155,7 @@ def gerar_tex(d):
 \definecolor{ok}{HTML}{2E8B57}\definecolor{atencao}{HTML}{D99A00}\definecolor{problema}{HTML}{C0392B}
 \newcommand{\respostaok}{\textcolor{ok}{\rule{5pt}{5pt}}}\newcommand{\respostaat}{\textcolor{atencao}{\rule{5pt}{5pt}}}
 \newcommand{\respostanc}{\textcolor{problema}{\rule{5pt}{5pt}}}\newcommand{\respostanr}{\textcolor{gray!50}{\rule{5pt}{5pt}}}""")
-    a(rf"\title{{Relatório semanal da {esc(UNIDADE)}}}")
+    a(rf"\title{{Relatório semanal da {esc(_unidade())}}}")
     a(rf"\author{{Gestão e equipe — semana de {per}}}")
     a(rf"\date{{Já SEI! · gerado em {d['gerado']:%d/%m/%Y às %H:%M}}}")
     a(r"\begin{document}")
@@ -1133,7 +1163,7 @@ def gerar_tex(d):
     # A marca ocupa a margem larga, à direita do título, sem deslocá-lo.
     a(r"\thispagestyle{empty}")   # o cabeçalho corrente repetia o título na própria página dele
     a(r"{\color{institucionalverde}\rule{\textwidth}{2pt}}\par\vspace{6pt}")
-    a(rf"{{\LARGE\color{{tinta}}Relatório semanal da {esc(UNIDADE)}}}\par\vspace{{4pt}}")
+    a(rf"{{\LARGE\color{{tinta}}Relatório semanal da {esc(_unidade())}}}\par\vspace{{4pt}}")
     a(rf"{{\normalsize\color{{secundario}}Gestão e equipe — semana de {per}}}\par\vspace{{2pt}}")
     a(rf"{{\small\color{{neutro}}Já SEI! · gerado em {d['gerado']:%d/%m/%Y às %H:%M}}}\par\vspace{{10pt}}")
     a(r"{\color{fio}\rule{\textwidth}{0.6pt}}\par\vspace{12pt}")

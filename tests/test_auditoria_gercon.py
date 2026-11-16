@@ -172,13 +172,13 @@ class TestAssinatura(Base):
             return {p: self.p / f"m{len(chamadas)}.xls" for p in M.PAPEIS}
         for i in (1, 2, 3):
             (self.p / f"m{i}.xls").write_bytes(b"x" * i)
-        with patch.object(sei_bot, "arquivos_do_projeto", return_value=[self.p / "a.dwg"]), \
-                patch.object(sei_bot, "modelos_para_orcar", side_effect=modelos), \
-                patch.object(sei_bot, "numero_do_processo", return_value=NUM), \
-                patch.object(sei_bot, "sugestoes_do_claude", return_value={}), \
+        with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[self.p / "a.dwg"]), \
+                patch.object(sei_bot.G, "modelos_para_orcar", side_effect=modelos), \
+                patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
+                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}), \
                 patch.object(M, "revisar", return_value={**res, "rev": 2}) as rev:
-            sei_bot.orcar_projeto(DIG)
-            sei_bot.orcar_projeto(DIG)
+            sei_bot.G.orcar_projeto(DIG)
+            sei_bot.G.orcar_projeto(DIG)
             self.assertEqual(rev.call_count, 1)
         self.assertTrue(any("nada mudou" in t.lower() for t, _ in self.msgs))
 

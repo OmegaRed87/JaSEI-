@@ -1,0 +1,914 @@
+"""jasei/usuarios.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+import jasei.relatorios as R  # noqa: E402,F401
+import jasei.pergunte as PG  # noqa: E402,F401
+import jasei.unidades.gerest as E  # noqa: E402,F401
+import jasei.processo_novo as PN  # noqa: E402,F401
+import jasei.redacao as RD  # noqa: E402,F401
+import jasei.sei_chrome as SC  # noqa: E402,F401
+import jasei.cota_claude as Q  # noqa: E402,F401
+import jasei.rotinas as RT  # noqa: E402,F401
+
+
+ARQ_USUARIOS = N.arquivo_privado("usuarios.json")
+# 2026-10-30.1: níveis pedidos pelo Gustavo. Administrador: tudo. Diretor: relatórios da unidade e das gerências que
+# chefia, ler processos, pedir análises (aprovadas pelo administrador), criar e assinar documentos com a própria
+# matrícula e senha. Gerente: o mesmo, com o relatório da sua gerência. Servidor: ler, pedir análises, criar e assinar.
+# Observador: só observa.
+NIVEIS = {"diretor": "Diretor", "gerente": "Gerente", "servidor": "Servidor", "observador": "Observador"}
+NIVEIS_ANTIGOS = {"consulta": "observador", "completo": "servidor", "colaborador": "servidor"}
+DESCR_NIVEL = {"diretor": "relatórios da unidade e das gerências que chefia; lê processos, pede análises (com aprovação "
+                          "do administrador), cria documentos e assina com a sua matrícula e senha",
+               "gerente": "relatórios da sua gerência; lê processos, pede análises (com aprovação do administrador), "
+                          "cria documentos e assina com a sua matrícula e senha",
+               "servidor": "lê processos, pede análises (com aprovação do administrador), cria documentos e assina com "
+                           "a sua matrícula e senha",
+               "observador": "só observa: consulta a caixa, os processos, a busca e as novidades"}
+TRABALHAM = ("diretor", "gerente", "servidor")   # pedem análise, criam e assinam documentos
+UNIDADE_SIGLA = "GEREST"                       # unidade do robô no SEI…
+UNIDADE_SUPERIORES = ("DIRPPO",)               # …e quem a chefia (Regimento da SEINFRA, arts. 21 e 23)
+
+
+def sigla_curta(texto):
+    return (texto or "").strip().upper().rsplit("/", 1)[-1].strip()
+
+
+def recebe_relatorios(u):
+    """Diretor: se chefia a unidade do robô ou a diretoria acima dela (campo "chefia", ou o local). Gerente: se a
+    gerência dele é a do robô. Os demais não recebem os relatórios da unidade."""
+    nivel = u.get("nivel")
+    siglas = {sigla_curta(x) for x in [u.get("gerencia", "")] + list(u.get("chefia") or []) if x}
+    if nivel == "gerente":
+        return UNIDADE_SIGLA in siglas
+    if nivel == "diretor":
+        return bool(siglas & {UNIDADE_SIGLA, *UNIDADE_SUPERIORES})
+    return False
+ARQ_PEDIDOS = N.arquivo_privado("pedidos.json")            # pedidos de acesso em aberto (sobrevivem a reinícios do robô)
+
+
+class Pedidos(dict):
+    """Dicionário de pedidos que se grava sozinho a cada mudança."""
+    def gravar(self):
+        try:
+            N._gravar_json_atomico(ARQ_PEDIDOS, {str(k): v for k, v in self.items()}, modo=0o600)
+        except Exception:
+            pass
+
+    def __setitem__(self, k, v):
+        super().__setitem__(k, v)
+        self.gravar()
+
+    def pop(self, k, *padrao):
+        r = super().pop(k, *padrao)
+        self.gravar()
+        return r
+
+
+PEDIDOS = Pedidos()
+try:
+    for _k, _v in json.loads(ARQ_PEDIDOS.read_text(encoding="utf-8")).items():
+        dict.__setitem__(PEDIDOS, int(_k), _v)
+except Exception:
+    pass
+# Observador: só observa. Diretor, gerente e servidor: pedem análise (com aprovação), criam e assinam documentos.
+# Administrador (você): tudo, inclusive desempenho, usuários e o registro de atividades.
+SO_COMPLETO = {"/analisar", "/minutas"}         # nome antigo: o que o observador não faz
+SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
+            "/acompanhar", "/desacompanhar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
+            "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias"}
+BOTOES_COMPLETO = ("anl:", "var:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
+                   "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "dmr:",
+                   "lp:", "lm:", "lq:", "lx:", "op:",
+                   "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
+# Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
+BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ur:", "um:", "uy:", "un:", "ux:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
+                "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
+                "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
+                "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
+                "cf:minuciosa", "go:parar_minuc",
+                "ac:", "ask:acompanhar", "ask:desacompanhar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
+                # "dmp:" saiu daqui em 2026-11-11: as palavras-chave do Diário Oficial são de cada usuário
+                # (dom_palavras_gravar grava no cadastro de quem pede), não do administrador
+                "rs:",                          # 2026-10-24.8: ✍️ Responder automático
+                "oj:",                          # 📎 juntar o orçamento ao SEI (navegador do robô)
+                "cx:continuar", "cx:encerrar")  # decisão depois da queda de conexão (a pergunta só vai ao admin)
+# Perguntas que um botão (callback "ask:<tipo>") pode abrir. As outras (edit_usuario, correcao, texto_minuta,
+# claude_email...) só são abertas pelo código, depois do botão próprio, que já passou pela permissão.
+ASK_POR_BOTAO = frozenset({"processo", "buscar", "varrer", "analisar", "doc", "destino", "pergunta", "acompanhar",
+                           "desacompanhar", "msg_usuario", "aviso_todos"})
+# Contato do administrador mostrado a quem pede acesso (pode ser trocado no telegram.json:
+# "admin_nome", "admin_telegram" (@usuario) e "admin_whatsapp"). O @ do Telegram é preenchido sozinho.
+ADMIN_CONTATO = {"nome": "Gustavo Nunes", "telegram": "", "whatsapp": "62 99802-0123"}
+
+
+USUARIOS_TRAVA = threading.RLock()    # ler→alterar→gravar do _usuarios.json numa só thread por vez
+
+
+def ler_usuarios():
+    try:
+        d = json.loads(ARQ_USUARIOS.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        d = {}
+    except Exception as e:
+        # arquivo ilegível (queda de energia, cartão): NÃO é cadastro vazio. Guarda uma cópia e marca, para ninguém
+        # gravar o vazio por cima (gravar_usuarios recusa) e ninguém cair no fluxo de pedido de acesso (nivel_de).
+        d = {"_ilegivel": True}
+        try:
+            copia = ARQ_USUARIOS.with_name(ARQ_USUARIOS.name + ".corrompido")
+            if not copia.exists():
+                shutil.copy2(ARQ_USUARIOS, copia)
+                N.evento("erro", onde="ler_usuarios", erro=repr(e)[:200])
+        except Exception:
+            pass
+    d.setdefault("usuarios", {})
+    d.setdefault("recusados", [])
+    d.setdefault("convites", {})
+    for u in d["usuarios"].values():           # níveis da versão anterior
+        u["nivel"] = NIVEIS_ANTIGOS.get(u.get("nivel"), u.get("nivel"))
+        u.setdefault("unidades", [sei_unidades.PADRAO])   # 2026-11: caixas da pessoa (antes, só a GEREST)
+    for c in d["convites"].values():
+        c["nivel"] = NIVEIS_ANTIGOS.get(c.get("nivel"), c.get("nivel"))
+    return d
+
+
+def gravar_usuarios(d):
+    if d.get("_ilegivel"):                      # o cadastro não abriu: gravar agora apagaria todos os usuários
+        print("(usuários) cadastro ilegível: gravação recusada; restaure o arquivo", flush=True)
+        return
+    tmp = ARQ_USUARIOS.with_name(f".usuarios-{uuid.uuid4().hex}.tmp")  # nome único: threads simultâneas
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    try:
+        tmp.chmod(0o600)
+    except Exception:
+        pass
+    tmp.replace(ARQ_USUARIOS)
+
+
+def nivel_de(chat):
+    if chat == N.CHAT_ID:
+        return "admin"
+    d = ler_usuarios()
+    u = d["usuarios"].get(str(chat)) or {}
+    if u.get("suspenso") or d.get("_ilegivel"):   # cadastro ilegível: fechado até o administrador restaurar
+        return "suspenso"
+    return u.get("nivel")
+
+
+def unidades_do_chat(chat):
+    """Caixas que a pessoa vê (o administrador vê todas)."""
+    if chat == N.CHAT_ID:
+        return list(sei_unidades.perfis())
+    return sei_unidades.unidades_de(ler_usuarios()["usuarios"].get(str(chat)))
+
+
+def multiunidade(chat):
+    return len(unidades_do_chat(chat)) > 1
+
+
+_TRAVA_UNIDADE_ATIVA = threading.Lock()
+
+
+def _ler_unidades_ativas():
+    try:
+        return json.loads(sei_unidades.estado("_unidade_ativa.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def unidade_ativa_de(chat):
+    minhas = unidades_do_chat(chat)
+    escolhida = _ler_unidades_ativas().get(str(chat))
+    return escolhida if escolhida in minhas else minhas[0]
+
+
+def definir_unidade_ativa(chat, sigla):
+    if sigla not in unidades_do_chat(chat):
+        raise ValueError(f"{sigla} não é uma caixa desta pessoa")
+    with _TRAVA_UNIDADE_ATIVA:          # duas escolhas ao mesmo tempo: ler+gravar juntos, nenhuma se perde
+        d = _ler_unidades_ativas()
+        d[str(chat)] = sigla
+        N._gravar_json_atomico(sei_unidades.estado("_unidade_ativa.json"), d)
+
+
+def nome_de(chat):
+    if chat == N.CHAT_ID:
+        return "Administrador"
+    u = ler_usuarios()["usuarios"].get(str(chat)) or {}
+    return u.get("nome") or str(chat)
+
+
+BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho")
+
+
+def pode_ver_desempenho(nivel):
+    """2026-11-05.1: desempenho dos servidores = administrador, ou gerente/diretor que chefia a unidade do robô
+    (recebe_relatorios). Os de outras unidades não veem: o robô só coleta a caixa da GEREST."""
+    if nivel == "admin":
+        return True
+    return nivel in ("gerente", "diretor") and recebe_relatorios(ler_usuarios()["usuarios"].get(str(N.chat_atual())) or {})
+
+
+def permitido(nivel, comando="", texto="", botao=""):
+    if nivel == "admin":
+        return True
+    if comando == "/desempenho" or botao.startswith(BOTOES_DESEMPENHO):
+        return pode_ver_desempenho(nivel)
+    if comando in SO_ADMIN or botao.startswith(BOTOES_ADMIN):
+        return False
+    if comando == "/palavras" and re.search(r"^\S+\s+[+-]", texto):
+        return False                            # a lista é global (todas as caixas): só o admin muda; listar fica aberto
+    if nivel in TRABALHAM:
+        return True
+    if comando in SO_COMPLETO or botao.startswith(BOTOES_COMPLETO):
+        return False
+    return True
+
+
+def avisar_bloqueio():
+    nivel = nivel_de(N.chat_atual())
+    texto = (f"🔒 Esta função é do administrador.\nO seu nível de acesso é <b>{NIVEIS.get(nivel, nivel)}</b>: "
+             f"{DESCR_NIVEL.get(nivel, '')}. Se precisar dela, peça ao administrador."
+             if nivel in NIVEIS else "🔒 Esta função é do administrador.")
+    N.enviar(texto, html=True, botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
+
+
+ULTIMO_USO = {}                                # chat → hora da última ação (alerta de uso ao administrador)
+
+
+def alertar_uso(chat, acao, detalhe):
+    """Outro usuário começou a usar o robô (após ALERTA_USO_MIN sem atividade): avisa o administrador em uma
+    linha. O detalhe fica no 📜 Atividade."""
+    if not (N.ALERTA_USO_MIN and N.CHAT_ID) or str(chat) == str(N.CHAT_ID):
+        return
+    agora = time.time()
+    anterior = ULTIMO_USO.get(chat, 0)
+    ULTIMO_USO[chat] = agora
+    if agora - anterior < N.ALERTA_USO_MIN * 60:
+        return
+    o_que = (str(detalhe)[:60] if acao == "botão" else acao if acao.startswith("/") else
+             "mensagem de texto" if acao == "texto" else acao)
+    try:
+        N.enviar(f"👤 <b>{N.sem_tags(nome_de(chat))}</b> está utilizando o Já SEI! ({N.sem_tags(o_que)}, às "
+               f"{datetime.now():%H:%M}).", html=True, chat=N.CHAT_ID,
+               botoes={"inline_keyboard": [[N.b("📋 Ver atividade", f"at:{chat}:1")]]})
+    except Exception:
+        pass
+
+
+ICONE_ATIVIDADE = {"/caixa": "📥", "/processo": "📄", "/buscar": "🔎", "/docs": "📎", "/doc": "📎", "/novidades": "📋",
+                   "/varrer": "🔄", "/analisar": "🧠", "/planilha": "📊", "/status": "⏳", "botão": "•", "texto": "💬",
+                   "documento": "📎", "acesso": "🔑"}
+
+
+def _proc(d):
+    try:
+        return N.modulo_resumo().formatar_numero(d)
+    except Exception:
+        return d
+
+
+def _doc(d, ordem):
+    try:
+        reg = json.loads((AN.pasta_do_processo(d) / "dados.json").read_text(encoding="utf-8"))
+        nome = next((x["nome"] for x in reg.get("documentos", []) if str(x.get("ordem")) == str(ordem)), "")
+        return f"documento {ordem}" + (f" ({nome})" if nome else "")
+    except Exception:
+        return f"documento {ordem}"
+
+
+def descrever_acao(dado):
+    """Toque num botão, em português: o que foi feito, em qual processo e documento."""
+    acao, _, resto = dado.partition(":")
+    partes = resto.split(":")
+    d = partes[0] if partes else ""
+    o = partes[1] if len(partes) > 1 else ""
+    try:
+        f = {
+            "pc": lambda: f"abriu o cartão do processo {_proc(d)}",
+            "full": lambda: f"abriu o Completo do processo {_proc(d)}",
+            "docs": lambda: f"listou os documentos do processo {_proc(d)}",
+            "dc": lambda: f"listou os {'desenhos' if len(partes) > 2 and partes[2] == 'd' else 'documentos'} do processo {_proc(d)}",
+            "dk": lambda: f"abriu o {_doc(d, o)} do processo {_proc(d)}",
+            "dl": lambda: f"baixou o {_doc(d, o)} do processo {_proc(d)}",
+            "da": lambda: f"pediu a análise do {_doc(d, o)} do processo {_proc(d)}",
+            "sg": lambda: f"abriu a assinatura do {_doc(d, o)} do processo {_proc(d)}",
+            "sk": lambda: f"confirmou a assinatura do {_doc(d, o)} do processo {_proc(d)}",
+            "anl": lambda: f"pediu a análise do processo {_proc(d)}",
+            "am": lambda: f"pediu a análise profunda do processo {_proc(d)}",
+            "ao": lambda: f"pediu a análise profunda com Opus do processo {_proc(d)}",
+            "rv": lambda: f"pediu a revisão processual do processo {_proc(d)}",
+            "rr": lambda: f"viu a revisão processual do processo {_proc(d)}",
+            "var": lambda: f"pediu a varredura do processo {_proc(d)}",
+            "ca": lambda: f"abriu a correção da análise do processo {_proc(d)}",
+            "rd": lambda: f"começou a redigir um documento no processo {_proc(d)}",
+            "rs": lambda: f"pediu a resposta automática do processo {_proc(d)}",
+            "pe": lambda: f"abriu o preparo de envio do processo {_proc(d)}",
+            "pk": lambda: f"confirmou o preparo de envio do processo {_proc(d)} para {o}",
+            "mk": lambda: f"confirmou criar no SEI a minuta {resto}",
+            "mc": lambda: f"abriu a conferência da minuta {resto}", "mv": lambda: f"escolheu o nível de acesso {resto}",
+
+            "ma": lambda: f"aprovou a minuta {resto}", "mx": lambda: f"descartou a minuta {resto}",
+            "mj": lambda: f"pediu ajuste na minuta {resto}", "mt": lambda: f"baixou a minuta {resto}",
+            "mf": lambda: f"baixou as justificativas da minuta {resto}",
+            "cx": lambda: "navegou na caixa" + (f" (filtro {':'.join(partes[1:])})" if len(partes) > 1 and partes[1] else ""),
+            "go": lambda: f"abriu {resto}", "aj": lambda: f"menu {resto}",
+            "cf": lambda: f"abriu a confirmação de {resto}", "ok": lambda: f"confirmou {resto}",
+            "ask": lambda: f"abriu a pergunta {resto}",
+            "ua": lambda: f"liberou o acesso de {nome_de(int(d)) if d.isdigit() else d} como {o}",
+            "ur": lambda: f"recusou o pedido de {d}", "un": lambda: f"mudou o nível de {nome_de(int(d))} para {o}",
+            "ux": lambda: f"removeu o acesso de {nome_de(int(d))}", "uz": lambda: f"suspendeu/reativou {nome_de(int(d))}",
+            "us": lambda: f"mudou a permissão de assinar de {nome_de(int(d))}",
+            "ue": lambda: f"editou {o} de {nome_de(int(d))}", "uw": lambda: f"mandou mensagem a {nome_de(int(d))}",
+        }.get(acao)
+        if f:
+            return f()
+    except Exception:
+        pass
+    return descrever_botao(dado)
+
+
+def descrever_botao(dado):
+    acao, _, resto = dado.partition(":")
+    nomes = {"dk": "abriu documento", "dl": "baixou documento", "dc": "documentos", "cx": "caixa", "pc": "cartão",
+             "full": "completo", "docs": "documentos", "var": "varrer", "anl": "analisar", "da": "analisar documento",
+             "bs": "buscar", "aj": "menu", "go": "ação", "ask": "pergunta", "ok": "confirmou", "cf": "confirmar"}
+    return f"{nomes.get(acao, acao)} {resto}".strip()
+
+
+def cmd_atividade(msg_id=None, chat_alvo=None, pagina=1):
+    """Monitoramento: resumo dos últimos 7 dias e as ações mais recentes (de todos ou de uma pessoa)."""
+    try:
+        linhas_arq = N.ARQ_ATIVIDADE.read_text(encoding="utf-8").splitlines() if N.ARQ_ATIVIDADE.exists() else []
+    except Exception:
+        linhas_arq = []
+    eventos = []
+    for l in linhas_arq:
+        try:
+            e = json.loads(l)
+        except Exception:
+            continue
+        if chat_alvo is None or str(e.get("chat")) == str(chat_alvo):
+            eventos.append(e)
+    eventos.reverse()
+    semana = [e for e in eventos if e["t"] >= (datetime.now() - __import__("datetime").timedelta(days=7)).isoformat()]
+    quem = nome_de(int(chat_alvo)) if chat_alvo else "todos os usuários"
+    contagem = {}
+    for e in semana:
+        chave = e["acao"] if e["acao"] in ICONE_ATIVIDADE else "botão"
+        contagem[chave] = contagem.get(chave, 0) + 1
+    por_pessoa = {}
+    for e in semana:
+        por_pessoa[e["nome"]] = por_pessoa.get(e["nome"], 0) + 1
+    import html as _html
+    texto = [f"📋 <b>Atividade · {_html.escape(quem)}</b>",
+             f"<i>Últimos 7 dias: {N.plural(len(semana), 'ação', 'ações')}</i> · " + "  ".join(
+                 f"{ICONE_ATIVIDADE.get(k, '•')} {n}" for k, n in sorted(contagem.items(), key=lambda x: -x[1]))]
+    if not chat_alvo and por_pessoa:
+        texto.append("👤 " + " · ".join(f"{_html.escape(k)} {n}" for k, n in sorted(por_pessoa.items(), key=lambda x: -x[1])))
+    por_pag = 15
+    paginas = max(1, -(-len(eventos) // por_pag))
+    pagina = min(max(1, pagina), paginas)
+    texto.append("")
+    for e in eventos[(pagina - 1) * por_pag: pagina * por_pag]:
+        t = e["t"][8:10] + "/" + e["t"][5:7] + " " + e["t"][11:16]
+        det = e["detalhe"] if e["acao"] != "botão" or " " in e["detalhe"] else descrever_botao(e["detalhe"])
+        texto.append(f"{ICONE_ATIVIDADE.get(e['acao'], '•')} {t}" + ("" if chat_alvo else f" · <b>{_html.escape(e['nome'])}</b>")
+                     + f" · {_html.escape(det[:90])}")
+    if not eventos:
+        texto.append("<i>Nenhuma atividade registrada.</i>")
+    alvo = chat_alvo or "all"
+    botoes = []
+    if paginas > 1:
+        botoes.append([N.b("◀️", f"at:{alvo}:{max(1, pagina - 1)}"), N.b(f"{pagina}/{paginas}", "noop"),
+                       N.b("▶️", f"at:{alvo}:{min(paginas, pagina + 1)}")])
+    botoes.append([N.b("◀️ Usuários", "go:usuarios")])
+    if msg_id:
+        N.editar(msg_id, "\n".join(texto), botoes={"inline_keyboard": botoes})
+    else:
+        N.enviar("\n".join(texto), html=True, botoes={"inline_keyboard": botoes})
+
+
+def avisar_admin(texto):
+    if N.chat_atual() != N.CHAT_ID:
+        N.enviar(texto, html=True, chat=N.CHAT_ID)
+
+
+def descrever_pessoa(de):
+    nome = " ".join(x for x in (de.get("first_name", ""), de.get("last_name", "")) if x) or "Sem nome"
+    return nome, (f"@{de['username']}" if de.get("username") else "")
+
+
+def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricula="", orgao=""):
+    with USUARIOS_TRAVA:
+        d = ler_usuarios()
+        nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
+        d["usuarios"][str(chat)] = {"nome": nome, "usuario": usuario, "nivel": nivel, "gerencia": gerencia,
+                                    "matricula": matricula, "orgao": orgao,
+                                    "desde": datetime.now().strftime("%d/%m/%Y %H:%M"), "por": por}
+        u = d["usuarios"][str(chat)]
+        u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)
+        if chat in d["recusados"]:
+            d["recusados"].remove(chat)
+        gravar_usuarios(d)
+    PEDIDOS.pop(chat, None)
+    primeiro = nome.split()[0] if nome else ""
+    N.enviar(f"✅ <b>Acesso liberado{', ' + primeiro if primeiro else ''}</b> (nível {NIVEIS[nivel]})\n"
+           f"O Já SEI! é o assistente da caixa do SEI da SEINFRA. Com este nível você: {DESCR_NIVEL[nivel]}.\n"
+           "Use os botões do teclado, logo abaixo, ou toque em 🏠 Início.", html=True, botoes=MN.teclado_fixo(chat), chat=chat)
+    if not d["usuarios"][str(chat)].get("gerencia"):
+        N.ESPERAS[chat] = {"acao": "gerencia", "extra": "", "ate": time.time() + 7 * 24 * 3600}
+        N.enviar("📍 Para organizar os acessos: qual é a sua <b>gerência ou unidade</b>? (ex.: SEINFRA/GERSOV)",
+               html=True, chat=chat, botoes=MN.teclado("Ex.: SEINFRA/GERSOV"))
+
+
+def tratar_desconhecido(msg, texto):
+    """Pessoa ainda sem acesso: convite pelo link ou pedido ao administrador."""
+    chat = msg["chat"]["id"]
+    nome, usuario = descrever_pessoa(msg.get("from") or {})
+    with USUARIOS_TRAVA:
+        d = ler_usuarios()
+        if chat in d["recusados"]:
+            return
+        m = re.match(r"/start\s+(c[0-9a-f]{10})$", texto or "")
+        if m:
+            conv = d["convites"].pop(m.group(1), None)
+            gravar_usuarios(d)
+            if conv and time.time() < conv["ate"]:
+                conceder(chat, conv["nivel"], nome, usuario, por="convite")
+                N.enviar(f"👤 <b>{N.sem_tags(nome)}</b> {usuario} entrou pelo convite ({NIVEIS[conv['nivel']]}).",
+                       html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("👤 Usuários", "go:usuarios")]]})
+                return
+            N.enviar("Esse convite expirou ou já foi usado. Vou fazer o pedido de acesso ao administrador por você.", chat=chat)
+    pedido = PEDIDOS.get(chat)
+    primeiro = nome.split()[0] if nome else ""
+    resposta = (texto or "").strip()
+    livre = resposta and not resposta.startswith("/")
+    # Pedido em 3 passos: nome completo → local de trabalho → matrícula. Depois vai para o administrador.
+    if pedido and pedido.get("etapa") == "nome" and livre:
+        pedido.update(nome_completo=resposta[:80], etapa="gerencia", quando=time.time())
+        PEDIDOS.gravar()
+        N.enviar(f"Obrigado, {resposta.split()[0]}.\n📍 Pergunta 2 de 4: qual é o seu <b>local de trabalho</b> "
+               "(secretaria e gerência ou unidade)? (ex.: SEINFRA/GERSOV)", html=True, chat=chat)
+        return
+    if pedido and pedido.get("etapa") == "gerencia" and livre:
+        pedido.update(gerencia=resposta[:60], etapa="orgao", quando=time.time())
+        PEDIDOS.gravar()
+        N.enviar("📍 Pergunta 3 de 4: qual é o seu <b>órgão no SEI</b>, o mesmo que você escolhe na tela de login? "
+               "(ex.: SEINFRA, SME, SMS)", html=True, chat=chat)
+        return
+    if pedido and pedido.get("etapa") == "orgao" and livre:
+        org = orgao_valido(resposta)
+        if not org:
+            N.enviar(f"Não reconheci “{N.sem_tags(resposta[:20])}”. Mande a sigla como aparece no login do SEI:\n"
+                   f"{lista_orgaos()}", chat=chat)
+            return
+        pedido.update(orgao=org, etapa="matricula", quando=time.time())
+        PEDIDOS.gravar()
+        N.enviar("👤 Pergunta 4 de 4: qual é a sua <b>matrícula no SEI</b>? (ex.: m1526723; pode ter mais ou menos "
+               "números) Com ela mostro os processos atribuídos a você. Se preferir, mande \"pular\".",
+               html=True, chat=chat)
+        return
+    if pedido and pedido.get("etapa") == "matricula" and livre:
+        mat = "" if resposta.lower() == "pular" else matricula_valida(resposta)
+        if resposta.lower() != "pular" and not mat:
+            N.enviar("Não reconheci a matrícula. Mande algo como m1526723 (ou \"pular\").", chat=chat)
+            return
+        pedido.update(matricula=mat, etapa="enviado", quando=time.time())
+        PEDIDOS.gravar()
+        nome_p = pedido.get("nome_completo") or nome
+        N.enviar(f"✅ <b>Pedido enviado ao administrador</b>, {nome_p.split()[0]}.\n"
+               "Você recebe uma mensagem aqui quando ele responder.\n\n" + contato_admin(), html=True, chat=chat)
+        N.enviar(f"👤 <b>Pedido de acesso ao Já SEI!</b>\n\n<b>{N.sem_tags(nome_p)}</b>"
+               + (f" ({N.sem_tags(nome)} no Telegram)" if nome and nome != nome_p else "") + (f" {usuario}" if usuario else "")
+               + f"\n📍 {N.sem_tags(pedido.get('gerencia', ''))}"
+               + (f" · órgão no SEI: <b>{pedido['orgao']}</b>" if pedido.get("orgao") else "")
+               + (f"\n👤 Matrícula {pedido['matricula']} <i>(confira se é dela)</i>" if pedido.get("matricula") else "\n👤 Sem matrícula")
+               + f"\n<i>chat {chat} · {datetime.now():%d/%m %H:%M}</i>\n\n"
+               + "\n".join(f"{NIVEIS[n]}: {DESCR_NIVEL[n]}." for n in NIVEIS)
+               + "\n\n<i>Liberar como:</i>",
+               html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [
+                   [N.b("Diretor", f"ua:{chat}:diretor"), N.b("Gerente", f"ua:{chat}:gerente")],
+                   [N.b("Servidor", f"ua:{chat}:servidor"), N.b("Observador", f"ua:{chat}:observador")],
+                   [N.b("✖️ Recusar", f"ur:{chat}")]]})
+        return
+    if pedido and time.time() - pedido["quando"] < 24 * 3600:
+        perguntas = {"nome": "👤 Qual é o seu <b>nome completo</b>?",
+                     "orgao": "📍 Qual é o seu <b>órgão no SEI</b>? (ex.: SEINFRA, SME, SMS)",
+                     "gerencia": "📍 Qual é o seu <b>local de trabalho</b>? (ex.: SEINFRA/GERSOV)",
+                     "matricula": "👤 Qual é a sua <b>matrícula no SEI</b>? (ou \"pular\")"}
+        if pedido.get("etapa") in perguntas:
+            N.enviar(perguntas[pedido["etapa"]], html=True, chat=chat)
+        else:
+            N.enviar(f"⏳ {primeiro + ', o' if primeiro else 'O'} seu pedido já está com o administrador. Você recebe "
+                   "uma mensagem aqui quando ele responder.\n\n"
+                   + contato_admin(), html=True, chat=chat)
+        return
+    if len([x for x in PEDIDOS.values() if time.time() - x["quando"] < 3600]) >= 5:
+        return                                   # proteção contra excesso de pedidos
+    PEDIDOS[chat] = {"nome": nome, "usuario": usuario, "quando": time.time(), "etapa": "nome"}
+    N.enviar(f"Olá{', ' + primeiro if primeiro else ''}! O <b>Já SEI!</b> é o assistente da caixa do SEI da SEINFRA.\n\n"
+           "🔒 O acesso depende de autorização do administrador. Faço agora o pedido por você: são 4 perguntas.\n\n"
+           + contato_admin() + "\n\n👤 Para começar: qual é o seu <b>nome completo</b>?",
+           html=True, chat=chat)
+
+
+def contato_admin():
+    """Como falar direto com o administrador (configurável no telegram.json)."""
+    try:
+        cfg = json.loads(N.CONFIG.read_text(encoding="utf-8"))
+    except Exception:
+        cfg = {}
+    nome = cfg.get("admin_nome") or ADMIN_CONTATO["nome"]
+    tg = cfg.get("admin_telegram") or ADMIN_CONTATO["telegram"]
+    zap = cfg.get("admin_whatsapp") or ADMIN_CONTATO["whatsapp"]
+    linhas = [f"💬 Se preferir, fale direto com o administrador, <b>{N.sem_tags(nome)}</b>:"]
+    if tg:
+        tg_link = tg if tg.startswith("http") else f"https://t.me/{tg.lstrip('@')}"
+        linhas.append(f"• Telegram: {tg_link}")
+    if zap:
+        d = re.sub(r"\D", "", zap)
+        linhas.append(f"• WhatsApp: https://wa.me/{'55' + d if not d.startswith('55') else d} ({N.sem_tags(zap)})")
+    return "\n".join(linhas)
+
+
+def orgao_valido(texto):
+    try:
+        sys.path.insert(0, str(N.BASE))
+        from sei_credencial import orgao_valido as _ov
+        return _ov(texto)
+    except Exception:
+        t = (texto or "").strip().upper()
+        return t if re.fullmatch(r"[A-Z]{2,12}", t) else ""
+
+
+def lista_orgaos():
+    try:
+        from sei_credencial import ORGAOS
+        return ", ".join(ORGAOS)
+    except Exception:
+        return "SEINFRA, SME, SMS…"
+
+
+def matricula_valida(texto):
+    """'m1526723', 'M1526723' ou '1526723' -> 'm1526723' (de 3 a 10 dígitos); senão ''."""
+    t = (texto or "").strip().lower()
+    m = re.fullmatch(r"m?\s*(\d{3,10})", t)
+    return f"m{m.group(1)}" if m else ""
+
+
+def matricula_de(chat):
+    """Matrícula no SEI de quem está falando: a da credencial (administrador) ou a informada."""
+    if chat == N.CHAT_ID:
+        try:
+            sys.path.insert(0, str(N.BASE))
+            from sei_credencial import ler
+            c = ler()
+            if c and c.get("usuario"):
+                return c["usuario"]
+        except Exception:
+            pass
+        try:
+            return json.loads(N.CONFIG.read_text(encoding="utf-8")).get("matricula", "")
+        except Exception:
+            return ""
+    return (ler_usuarios()["usuarios"].get(str(chat)) or {}).get("matricula", "")
+
+
+def pode_assinar(chat):
+    """2026-10-30.1: diretor, gerente e servidor assinam com a própria matrícula e senha (o nível dá o direito)."""
+    if chat == N.CHAT_ID:
+        return True
+    u = ler_usuarios()["usuarios"].get(str(chat)) or {}
+    return bool(u.get("nivel") in TRABALHAM and not u.get("suspenso") and u.get("matricula"))
+
+
+def quem_sou(chat):
+    """Matrícula e nome de quem pergunta, para o filtro 🙋 Atribuídos a mim da caixa (sei_resumo.atribuido_a_mim)."""
+    nome = ADMIN_CONTATO.get("nome", "") if chat == N.CHAT_ID else \
+        (ler_usuarios()["usuarios"].get(str(chat)) or {}).get("nome", "")
+    return {"matricula": matricula_de(chat), "nome": nome}
+
+
+def ultima_atividade():
+    """chat -> (data da última ação, ações nos últimos 7 dias)."""
+    res = {}
+    try:
+        linhas = N.ARQ_ATIVIDADE.read_text(encoding="utf-8").splitlines()[-20000:] if N.ARQ_ATIVIDADE.exists() else []
+    except Exception:
+        linhas = []
+    limite = (datetime.now() - __import__("datetime").timedelta(days=7)).isoformat()
+    for l in linhas:
+        try:
+            e = json.loads(l)
+        except Exception:
+            continue
+        c = str(e.get("chat"))
+        ult, n = res.get(c, ("", 0))
+        res[c] = (max(ult, e["t"]), n + (1 if e["t"] >= limite else 0))
+    return res
+
+
+def cmd_usuarios(msg_id=None, detalhe=None):
+    d = ler_usuarios()["usuarios"]
+    ativ = ultima_atividade()
+    if detalhe:
+        u = d.get(str(detalhe))
+        if not u:
+            return cmd_usuarios(msg_id)
+        ult, n7 = ativ.get(str(detalhe), ("", 0))
+        texto = (f"👤 <b>{N.sem_tags(u['nome'])}</b> {u.get('usuario', '')}"
+                 + ("  🔒 <b>acesso suspenso</b>" if u.get("suspenso") else "") + "\n"
+                 f"📍 {N.sem_tags(u.get('gerencia') or 'local não informado')} · "
+                 f"matrícula {N.sem_tags(u.get('matricula') or 'não informada')} · "
+                 f"órgão {N.sem_tags(u.get('orgao') or 'não informado')}\n"
+                 f"Nível: <b>{NIVEIS.get(u['nivel'], u['nivel'])}</b> — {DESCR_NIVEL.get(u['nivel'], '')}\n"
+                 + (f"👤 Chefia: <b>{N.sem_tags(', '.join(u.get('chefia') or []) or u.get('gerencia') or '—')}</b>\n"
+                    if u.get("nivel") == "diretor" else "")
+                 + f"✍️ Assina pelo Já SEI!: <b>{'sim' if pode_assinar(int(detalhe)) else ('falta a matrícula' if u.get('nivel') in TRABALHAM else 'não (nível)')}</b>\n"
+                 + (f"📊 Relatório semanal: <b>{'recebe' if u.get('relatorio') else 'não recebe'}</b>\n"
+                    f"📅 Relatório diário: <b>{'recebe' if u.get('relatorio_diario') else 'não recebe'}</b>\n"
+                    if recebe_relatorios(u) else "📊 Relatórios da unidade: <b>não</b> (só diretor ou gerente que chefia a "
+                    f"{UNIDADE_SIGLA})\n")
+                 + f"📰 Leitura do Diário: <b>{'recebe' if u.get('dom_auto') else 'não recebe'}</b>\n"
+                 f"📅 Desde {u.get('desde', '')} · {u.get('por', '')}\n"
+                 f"⏳ Última atividade: {ult[8:10] + '/' + ult[5:7] + ' ' + ult[11:16] if ult else 'nenhuma'}"
+                 f" · {N.plural(n7, 'ação', 'ações')} em 7 dias\n\n<i>Toque num nível para trocar.</i>")
+        niveis = [N.b(("✅ " if u["nivel"] == n else "") + r, f"un:{detalhe}:{n}") for n, r in NIVEIS.items()]
+        botoes = [niveis[:2], niveis[2:]]
+        if u.get("nivel") == "diretor":
+            botoes.append([N.b("📝 Gerências que chefia", f"ue:{detalhe}:chefia")])
+        if recebe_relatorios(u):
+            botoes += [[N.b(("📊 Parar o relatório semanal" if u.get("relatorio") else "📊 Receber o relatório semanal"),
+                          f"uq:{detalhe}")],
+                       [N.b(("📅 Parar o relatório diário" if u.get("relatorio_diario") else "📅 Receber o relatório diário"),
+                          f"ud:{detalhe}")]]
+        botoes += [
+                  [N.b("🔑 Reativar" if u.get("suspenso") else "🔒 Suspender", f"uz:{detalhe}"),
+                   N.b("💬 Mandar mensagem", f"uw:{detalhe}")],
+                  [N.b(("✅ " if s in sei_unidades.unidades_de(u) else "") + sei_unidades.rotulo(s), f"uy:{detalhe}:{s}")
+                   for s in sei_unidades.perfis()],
+                  [N.b("📝 Nome", f"ue:{detalhe}:nome"), N.b("📝 Local", f"ue:{detalhe}:gerencia")],
+                  [N.b("📝 Matrícula", f"ue:{detalhe}:matricula"), N.b("📝 Órgão", f"ue:{detalhe}:orgao")],
+                  [N.b("📋 Atividade", f"at:{detalhe}:1"), N.b("✖️ Remover acesso", f"ux:{detalhe}")],
+                  [N.b("◀️ Usuários", "go:usuarios")]]
+    else:
+        ativos = [u for u in d.values() if not u.get("suspenso")]
+        pend = [p for p in PEDIDOS.values() if p.get("etapa") == "enviado"]
+        linhas = ["👤 <b>Usuários do Já SEI!</b>",
+                  f"{N.plural(len(ativos), 'ativo')} · {N.plural(len(d) - len(ativos), 'suspenso')}"
+                  + (f" · {N.plural(len(pend), 'pedido')} esperando você" if pend else ""), "", "Você (administrador)"]
+        for c, u in sorted(d.items(), key=lambda x: x[1].get("nome", "")):
+            ult, n7 = ativ.get(c, ("", 0))
+            acoes7 = N.plural(n7, "ação", "ações")
+            linhas.append(f"{'🔒' if u.get('suspenso') else '👤'} <b>{N.sem_tags(u['nome'])}</b>"
+                          + f" · {NIVEIS.get(u['nivel'], u['nivel'])}"
+                          + (" ✍️" if u.get("pode_assinar") else "")
+                          + (f" · {N.sem_tags(u['gerencia'])}" if u.get("gerencia") else "")
+                          + f" · <i>{(ult[8:10] + '/' + ult[5:7]) if ult else 'sem uso'}{f', {acoes7} em 7 dias' if n7 else ''}</i>")
+        if not d:
+            linhas.append("<i>Ninguém mais tem acesso.</i>")
+        linhas += ["", "<i>Toque numa pessoa para trocar o nível, suspender, editar, mandar mensagem ou ver a atividade.</i>"]
+        texto = "\n".join(linhas)
+        botoes = [[N.b(f"{'🔒' if u.get('suspenso') else '👤'} {u['nome'][:22]}", f"um:{c}")]
+                  for c, u in sorted(d.items(), key=lambda x: x[1].get("nome", ""))]
+        if pend:
+            botoes.insert(0, [N.b(f"👤 Pedidos de acesso ({len(pend)})", "up:0")])
+        botoes += [[N.b("👤 Convidar servidor", "uc:servidor"), N.b("👤 Convidar observador", "uc:observador")],
+                   [N.b("💬 Aviso a todos", "ub:0"), N.b("📋 Atividade de todos", "at:all:1")], [N.b("🏠 Início", "aj:inicio")]]
+    if msg_id:
+        N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
+    else:
+        N.enviar(texto, html=True, botoes={"inline_keyboard": botoes})
+
+
+def cmd_pedidos_pendentes(msg_id=None):
+    pend = {c: p for c, p in PEDIDOS.items() if p.get("etapa") == "enviado"}
+    if not pend:
+        return cmd_usuarios(msg_id)
+    for c, p in pend.items():
+        N.enviar(f"⏳ <b>{N.sem_tags(p.get('nome_completo') or p.get('nome', ''))}</b> {p.get('usuario', '')}\n"
+               f"📍 {N.sem_tags(p.get('gerencia', ''))} · matrícula {p.get('matricula') or 'não informada'}",
+               html=True, botoes={"inline_keyboard": [[N.b("Diretor", f"ua:{c}:diretor"), N.b("Gerente", f"ua:{c}:gerente")],
+                                                      [N.b("Servidor", f"ua:{c}:servidor"),
+                                                       N.b("Observador", f"ua:{c}:observador")],
+                                                      [N.b("✖️ Recusar", f"ur:{c}")]]})
+
+
+def cmd_convidar(nivel="observador"):
+    nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
+    nivel = nivel if nivel in NIVEIS else "observador"
+    with USUARIOS_TRAVA:
+        d = ler_usuarios()
+        codigo = "c" + uuid.uuid4().hex[:10]
+        d["convites"] = {k: v for k, v in d["convites"].items() if v["ate"] > time.time()}
+        d["convites"][codigo] = {"nivel": nivel, "ate": time.time() + 24 * 3600}
+        gravar_usuarios(d)
+    link = f"https://t.me/{N.BOT_NOME}?start={codigo}" if N.BOT_NOME else f"/start {codigo}"
+    N.enviar(f"👤 <b>Convite</b> ({NIVEIS[nivel]}) · vale por 24 h e para <b>uma</b> pessoa:\n\n{link}\n\n"
+           "Mande esse link para a pessoa. Ao abrir e tocar em <b>Começar</b>, o acesso é liberado e você recebe um aviso.",
+           html=True, botoes={"inline_keyboard": [[N.b("👤 Usuários", "go:usuarios")]]})
+
+
+def tratar_botao_admin(acao, resto, msg_id):
+    if acao == "ua":                             # liberar pedido
+        chat_s, _, nivel = resto.partition(":")
+        chat = int(chat_s)
+        pedido = PEDIDOS.get(chat) or {"nome": str(chat), "usuario": ""}
+        conceder(chat, nivel, pedido.get("nome_completo") or pedido["nome"], pedido["usuario"], por="aprovado por você",
+                 gerencia=pedido.get("gerencia", ""), matricula=pedido.get("matricula", ""),
+                 orgao=pedido.get("orgao", ""))
+        N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags(pedido['nome'])}</b> ({NIVEIS[nivel]}).",
+               botoes={"inline_keyboard": [[N.b("👤 Usuários", "go:usuarios")]]})
+    elif acao == "ur":                           # recusar pedido
+        chat = int(resto)
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            if chat not in d["recusados"]:
+                d["recusados"].append(chat)
+            gravar_usuarios(d)
+        pedido = PEDIDOS.pop(chat, {"nome": str(chat)})
+        N.editar(msg_id, f"🔒 Pedido de <b>{N.sem_tags(pedido['nome'])}</b> recusado. Novos pedidos dessa pessoa serão ignorados.")
+        N.enviar("🔒 Seu pedido de acesso ao Já SEI! não foi aprovado.", chat=chat)
+    elif acao == "um":
+        cmd_usuarios(msg_id, detalhe=resto)
+    elif acao == "uy":                           # caixas (unidades) da pessoa: marca/desmarca, nunca fica sem nenhuma
+        chat_s, _, sigla = resto.partition(":")
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(chat_s)
+            if u is not None and sigla in sei_unidades.perfis():
+                atuais = sei_unidades.unidades_de(u)
+                novas = [x for x in atuais if x != sigla] if sigla in atuais else atuais + [sigla]
+                if novas:
+                    u["unidades"] = [x for x in sei_unidades.perfis() if x in novas]
+                    gravar_usuarios(d)
+        cmd_usuarios(msg_id, detalhe=chat_s)
+    elif acao == "un":                           # trocar nível
+        chat_s, _, nivel = resto.partition(":")
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            if chat_s in d["usuarios"] and nivel in NIVEIS:
+                u = d["usuarios"][chat_s]
+                u["nivel"] = nivel
+                u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # só diretor/gerente da unidade
+                gravar_usuarios(d)
+                N.enviar(f"👤 Seu nível de acesso ao Já SEI! mudou para <b>{NIVEIS[nivel]}</b>: {DESCR_NIVEL[nivel]}.", html=True,
+                       chat=int(chat_s))
+        cmd_usuarios(msg_id, detalhe=chat_s)
+    elif acao == "ux":                           # remover
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].pop(resto, None)
+            gravar_usuarios(d)
+        if u:
+            N.enviar("🔒 O administrador encerrou o seu acesso ao Já SEI!.", chat=int(resto),
+                   botoes={"remove_keyboard": True})
+        cmd_usuarios(msg_id)
+    elif acao == "uc":
+        cmd_convidar(resto)
+    elif acao == "uz":                           # suspender / reativar
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(resto)
+            if u:
+                u["suspenso"] = not u.get("suspenso")
+                gravar_usuarios(d)
+                N.enviar("🔒 O administrador suspendeu o seu acesso ao Já SEI!." if u["suspenso"]
+                       else "🔑 O seu acesso ao Já SEI! foi reativado. Mande \"menu\" para começar.", chat=int(resto))
+        cmd_usuarios(msg_id, detalhe=resto)
+    elif acao == "uw":                           # mensagem para uma pessoa
+        MN.perguntar("msg_usuario", resto)
+    elif acao == "ue":                           # editar nome, local ou matrícula
+        chat_u, _, campo = resto.partition(":")
+        N.ESPERAS[N.chat_atual()] = {"acao": "edit_usuario", "extra": f"{chat_u}:{campo}", "ate": time.time() + 600}
+        rotulo = {"nome": "o nome completo", "gerencia": "o local de trabalho", "matricula": "a matrícula (ex.: m1526723)",
+                  "chefia": "as siglas das unidades que a pessoa chefia, separadas por vírgula (ex.: DIRPPO, GEREST)",
+                  "orgao": "o órgão no SEI (ex.: SEINFRA, SME, SMS)"}
+        N.enviar(f"📝 Mande {rotulo.get(campo, campo)}.", botoes=MN.teclado())
+    elif acao == "ub":
+        MN.perguntar("aviso_todos")
+    elif acao == "up":
+        cmd_pedidos_pendentes(msg_id)
+    elif acao == "us":                           # permitir / tirar a assinatura pelo robô
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(resto)
+            if u:
+                if not u.get("matricula") and not u.get("pode_assinar"):
+                    N.enviar("❌ Essa pessoa ainda não informou a matrícula. Preencha em 📝 Matrícula, no cadastro dela.")
+                else:
+                    u["pode_assinar"] = not u.get("pode_assinar")
+                    gravar_usuarios(d)
+                    N.enviar("✍️ Agora você pode assinar documentos por aqui, com a sua senha a cada assinatura."
+                           if u["pode_assinar"] else "🔒 A assinatura por aqui foi desativada para você.", chat=int(resto))
+        cmd_usuarios(msg_id, detalhe=resto)
+    elif acao == "at":
+        alvo, _, pag = resto.partition(":")
+        cmd_atividade(msg_id, None if alvo == "all" else alvo, int(pag or 1))
+    elif acao in ("uq", "ud"):                   # 📊 / 📅 recebe (ou não) o relatório semanal / diário
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(resto)
+            if u:
+                chave = "relatorio" if acao == "uq" else "relatorio_diario"
+                u[chave] = not u.get(chave)
+                gravar_usuarios(d)
+        cmd_usuarios(msg_id, detalhe=resto)
+
+
+# 2026-10-30.1: pedidos de análise de quem não é o administrador chegam a ele para aprovar ou recusar.
+PEDEM_APROVACAO = ("anl", "am", "ao", "da", "rv", "ar")
+ARQ_APROVACOES = N.BASE / "estado" / "_aprovacoes.json"
+APROVACOES_TRAVA = threading.Lock()
+
+
+def ler_aprovacoes():
+    try:
+        return json.loads(ARQ_APROVACOES.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def pedir_aprovacao(chat, botao="", texto=""):
+    pid = uuid.uuid4().hex[:8]
+    o_que = descrever_acao(botao) if botao else texto
+    with APROVACOES_TRAVA:
+        pend = ler_aprovacoes()
+        pend[pid] = {"chat": chat, "botao": botao, "texto": texto, "o_que": o_que, "unidade": sei_unidades.ativa(),
+                     "em": datetime.now().isoformat(timespec="minutes")}
+        N._gravar_json_atomico(ARQ_APROVACOES, pend)
+    N.evento("aprovacao", etapa="pedido", id=pid, chat=chat, o_que=o_que[:150])
+    u = ler_usuarios()["usuarios"].get(str(chat)) or {}
+    N.enviar(f"👤 <b>Pedido de análise</b>\n{N.h_(nome_de(chat))} · {NIVEIS.get(u.get('nivel'), '')}"
+           + (f" · {N.h_(u.get('gerencia'))}" if u.get("gerencia") else "") + f"\nPedido: {N.h_(o_que)}\n\n"
+           "<i>Usa o limite de uso do Claude.</i>", html=True, chat=N.CHAT_ID,
+           botoes={"inline_keyboard": [[N.b("✅ Aprovar", f"apv:s:{pid}"), N.b("❌ Recusar", f"apv:n:{pid}")]]})
+    N.enviar("📤 Pedido de análise enviado ao administrador. Mando o resultado aqui quando ele aprovar.",
+           chat=chat)
+
+
+def decidir_aprovacao(resto, msg_id):
+    decisao, _, pid = resto.partition(":")
+    with APROVACOES_TRAVA:
+        pend = ler_aprovacoes()
+        p = pend.pop(pid, None)
+        N._gravar_json_atomico(ARQ_APROVACOES, pend)
+    if not p:
+        N.editar(msg_id, "ℹ️ Esse pedido já foi aprovado ou recusado antes.", botoes=None)
+        return
+    aprovado = decisao == "s"
+    N.evento("aprovacao", etapa="aprovado" if aprovado else "recusado", id=pid, chat=p["chat"])
+    N.editar(msg_id, f"{'✅ Aprovado' if aprovado else '❌ Recusado'}: {N.h_(nome_de(p['chat']))} · {N.h_(p['o_que'])}",
+           botoes=None)
+    if not aprovado:
+        N.enviar(f"❌ O administrador não aprovou o pedido: {p['o_que']}.", chat=p["chat"])
+        return
+    N.enviar(f"✅ O administrador aprovou: {p['o_que']}. Começando agora.", chat=p["chat"])
+    N.ATUAL.aprovado = True                        # executa como a pessoa que pediu, sem pedir de novo
+    try:
+        with sei_unidades.usar(p.get("unidade") or sei_unidades.ativa()):   # …e na caixa dela, não na do administrador
+            if p.get("botao"):
+                RO.tratar_botao({"id": "", "data": p["botao"], "from": {},
+                              "message": {"chat": {"id": p["chat"]}, "message_id": None}})
+            else:
+                RO.tratar({"chat": {"id": p["chat"], "type": "private"}, "text": p["texto"]})
+    finally:
+        N.ATUAL.aprovado = False
+        N.ATUAL.chat = N.CHAT_ID
+
+
+def precisa_aprovacao(nivel, acao="", comando=""):
+    return (nivel != "admin" and not getattr(N.ATUAL, "aprovado", False)
+            and (acao in PEDEM_APROVACAO or comando == "/analisar"))
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.analise as AN  # noqa: E402
+import jasei.menu as MN  # noqa: E402
+import jasei.roteador as RO  # noqa: E402

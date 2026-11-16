@@ -15,20 +15,20 @@ import sei_bot
 def _tenta(agora, dias, abrir="23:55", rotina="00:00"):
     """Devolve True se a janela seria aberta nesse instante."""
     chamou = []
-    with patch.object(sei_bot, "COTA_ABRIR_JANELA_AS", abrir), \
-         patch.object(sei_bot, "ROTINA_HORA", rotina), \
-         patch.object(sei_bot, "ROTINA_DIAS", dias), \
-         patch.object(sei_bot, "ROTINA_ATIVA", True), \
-         patch.object(sei_bot, "ANALISE_ATIVA", True), \
-         patch.object(sei_bot, "ler_cota", return_value={}), \
-         patch.object(sei_bot, "janela_atual", return_value=None), \
-         patch.object(sei_bot, "achar_claude", return_value="/usr/bin/claude"), \
-         patch.object(sei_bot, "gravar_cota", lambda *a, **k: None), \
-         patch.object(sei_bot, "cota_permite", return_value=(True, "")), \
-         patch.object(sei_bot, "registrar_uso_claude", lambda *a, **k: None), \
+    with patch.object(sei_bot.N, "COTA_ABRIR_JANELA_AS", abrir), \
+         patch.object(sei_bot.N, "ROTINA_HORA", rotina), \
+         patch.object(sei_bot.N, "ROTINA_DIAS", dias), \
+         patch.object(sei_bot.N, "ROTINA_ATIVA", True), \
+         patch.object(sei_bot.N, "ANALISE_ATIVA", True), \
+         patch.object(sei_bot.Q, "ler_cota", return_value={}), \
+         patch.object(sei_bot.Q, "janela_atual", return_value=None), \
+         patch.object(sei_bot.AN, "achar_claude", return_value="/usr/bin/claude"), \
+         patch.object(sei_bot.Q, "gravar_cota", lambda *a, **k: None), \
+         patch.object(sei_bot.Q, "cota_permite", return_value=(True, "")), \
+         patch.object(sei_bot.Q, "registrar_uso_claude", lambda *a, **k: None), \
          patch.object(sei_bot.subprocess, "run",      # M-20261107-7: devolve um resultado, como o subprocess real
                       lambda *a, **k: chamou.append(a) or types.SimpleNamespace(returncode=0, stdout="", stderr="")):
-        sei_bot.abrir_janela_se_preciso(agora)
+        sei_bot.Q.abrir_janela_se_preciso(agora)
     return bool(chamou)
 
 # 2026-11-08 é um domingo; 09 segunda … 13 sexta.

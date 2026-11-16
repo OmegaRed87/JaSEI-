@@ -24,6 +24,7 @@ BASE = Path.home() / "sei_coleta"
 sys.path.insert(0, str(BASE))
 from sei_resumo import achar_pasta, formatar_numero, ler_json  # noqa: E402
 import sei_unidades  # noqa: E402
+from sei_texto import slug  # noqa: E402
 
 LIMITE_MB = 45                  # o Telegram aceita arquivos de até 50 MB enviados por robô
 LIDOS = ("pdf_processo", "html", "pdf", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "imagem_ocr")
@@ -31,8 +32,6 @@ INDISPONIVEIS = {"fora_do_pdf": "não incluído no PDF do SEI (em geral, de outr
                  "sem_acesso": "sem acesso para a unidade", "cancelado": "cancelado no SEI"}
 
 
-def slug(texto):
-    return re.sub(r"[^\w\-]+", "_", texto, flags=re.UNICODE).strip("_")[:80]
 
 
 def sem_acento(t):

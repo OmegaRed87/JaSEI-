@@ -1,0 +1,1663 @@
+"""jasei/unidades/gercon.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+
+
+NOMES_TABELAS = {"sinapi": "SINAPI", "sicro": "SICRO (DNIT)", "goinfra": "GOINFRA", "anp": "ANP"}
+
+
+def atualizar_tabelas_precos():
+    """💰 Fim da rotina: procura edição nova do SINAPI, SICRO, GOINFRA e ANP (sei_tabelas.atualizar); se houver,
+    baixa, organiza no layout da GERCON, indexa e avisa quem vê a caixa da GERCON. Linha para o resumo."""
+    if not CM.destinatarios_da_unidade("GERCON"):
+        return ""
+    try:
+        import importlib, sei_tabelas
+        r = N._recarregar(sei_tabelas).atualizar()
+    except Exception as e:
+        N.evento("tabelas", erro=repr(e)[:200])
+        return f"\n⚠️ Tabelas de preços: a procura por edição nova falhou ({N.h_(repr(e))[:150]})"
+    N.evento("tabelas", novidades=r["novidades"], erros=r["erros"])
+    N.em_thread(preparar_tabelas_e_planilhas)          # conversão/índice + planilhas, sem segurar o resumo
+    def fmt(f, m):
+        return f"{NOMES_TABELAS.get(f, f)} " + (", ".join(f"{k} {v}" for k, v in m.items() if v)
+                                                if isinstance(m, dict) else str(m or "?"))
+    if r["novidades"]:
+        aviso = ("💰 <b>Tabela de preços nova</b>\n" + "\n".join("• " + N.h_(fmt(f, m)) for f, m in r["novidades"]) +
+                 "\n\nJá está na minha biblioteca (layout <i>40_Tabelas Atuais</i>). Planilha com data-base anterior: "
+                 "mande a planilha aqui para ver o que muda.")
+        for c in CM.destinatarios_da_unidade("GERCON"):
+            try:
+                N.enviar(aviso, chat=c, html=True)
+            except Exception:
+                pass
+    linhas = [f"💰 Tabelas de preços: {'novas — ' + '; '.join(fmt(f, m) for f, m in r['novidades']) if r['novidades'] else 'sem edição nova'}"]
+    if r["erros"]:
+        linhas.append("⚠️ Tabelas que falharam: " + ", ".join(f for f, _ in r["erros"]))
+    return "\n" + "\n".join(N.h_(l) for l in linhas)
+
+
+def planilha_para_conferir(msg, nivel):
+    """Planilha .xls/.xlsx com a caixa GERCON ativa ou com "conferir" na legenda. O administrador montando
+    um processo novo (etapa que recebe arquivos) continua mandando planilhas para o processo."""
+    nome = ((msg.get("document") or {}).get("file_name") or "").lower()
+    if not nome.endswith((".xls", ".xlsx", ".xlsm")):
+        return False
+    if "confer" in (msg.get("caption") or "").lower():
+        return True
+    if sei_unidades.ativa() != "GERCON":
+        return False
+    nid = PN.NOVO_ATIVO.get(N.chat_atual())
+    recebendo = nivel == "admin" and nid and (PN.ler_novo(nid) or {}).get("etapa") in PN.ETAPAS_RECEBENDO
+    return not recebendo
+
+
+def conferir_planilha(msg):
+    """💰 Confere a planilha orçamentária (sei_orcamento.py) e responde com os achados; o relatório completo
+    vai como arquivo quando não cabe na mensagem."""
+    d = msg["document"]
+    nome = d.get("file_name") or "planilha.xlsx"
+    if d.get("file_size", 0) > PN.LIMITE_TELEGRAM_MB * 1048576:
+        N.enviar(f"⚠️ {nome} passa de {PN.LIMITE_TELEGRAM_MB} MB, o limite do Telegram para arquivos. Reduza o arquivo "
+               "e mande de novo.")
+        return
+    N.enviar(f"⏳ Conferindo <b>{N.esc(nome)}</b>: contas, BDI (benefícios e despesas indiretas), totais, memória de "
+           "cálculo, tabelas vinculadas e data-base. Leva de 1 a 3 min.", html=True)
+    try:
+        dados = PN.baixar_do_telegram(d["file_id"])
+        pasta = sei_unidades.raiz() / "envios" / "orcamentos" / datetime.now().strftime("%Y%m%d_%H%M%S")
+        pasta.mkdir(parents=True, exist_ok=True)
+        arq = pasta / re.sub(r"[^\w.\- ]", "_", nome)
+        arq.write_bytes(dados)
+        if str(N.BASE) not in sys.path:
+            sys.path.insert(0, str(N.BASE))
+        import importlib, sei_orcamento
+        O = N._recarregar(sei_orcamento)
+        ref, ult = O.referencias_padrao()
+        res = O.conferir(arq, referencias=ref, ultimas=ult)
+    except Exception as e:
+        N.evento("erro", onde="conferir planilha", erro=repr(e)[:200])
+        N.enviar(f"⚠️ Não consegui conferir {nome}. Confira se o arquivo abre no Excel e mande de novo. "
+               f"({str(e).replace(N.TOKEN, '***')[:300]})")
+        return
+    res["chat"] = N.chat_atual()                     # a rotina noturna avisa quem mandou quando sair tabela nova
+    N._gravar_json_atomico((pasta / "conferencia.json"), res, indent=1)
+    N.registrar("conferir planilha", f"{nome}: {len(res['achados'])} achados")
+    try:                                           # 📐 planilha de um orçamento do robô, editada: vira a aprovada?
+        aprovar = botoes_aprovacao(nome, msg.get("caption"), pasta.name)
+    except Exception:
+        aprovar = None
+    N.enviar(O.texto(res), html=True, **({"botoes": aprovar} if aprovar else {}))
+    if sum(1 for a in res["achados"] if a["nivel"] != "info") > 25:
+        completo = pasta / "conferencia.txt"
+        completo.write_text(re.sub(r"<[^>]+>", "", O.texto(res, limite=10000)), encoding="utf-8")
+        N.enviar_arquivo(completo, "💰 Conferência completa da planilha")
+    # 📈 tabela mais nova que a data-base da planilha: simula a revisão R+1 com a última edição de cada fonte
+    try:
+        enviar_revisao(O, res, pasta, ref, ult)
+    except Exception as e:
+        N.evento("erro", onde="simular revisão", erro=repr(e)[:200])
+
+
+def enviar_revisao(O, res, pasta, ref, ult, chat=None):
+    """📈 Simulação R+1 com as tabelas mais novas que a data-base da planilha: texto + comparativo .xlsx.
+    Devolve a chave das edições usadas ("" se não há tabela nova)."""
+    novos = O.novos_para_revisao(res, ref, ult)
+    if not novos:
+        return ""
+    chave = ", ".join(f"{f} {i['_mes']}" for f, i in sorted(novos.items()))
+    comp = pasta / f"comparativo_R+1_{Path(res['arquivo']).stem}.xlsx"
+    rev = O.simular_revisao(res, novos, comp)
+    N.enviar(O.texto_revisao(rev, chave), chat=chat, html=True)
+    anterior = getattr(N.ATUAL, "chat", None)
+    if chat is not None:
+        N.ATUAL.chat = chat                              # enviar_arquivo manda para a pessoa do atendimento
+    try:
+        N.enviar_arquivo(comp, "📊 Comparativo da revisão (simulação)")
+    finally:
+        N.ATUAL.chat = anterior
+    return chave
+
+
+def reavaliar_planilhas(dias=120):
+    """🌙 Madrugada: planilhas conferidas nos últimos `dias` (a última de cada nome de arquivo) com data-base
+    anterior à tabela mais nova ganham a simulação da revisão, uma vez por conjunto de edições, para quem mandou."""
+    import importlib, sei_orcamento
+    O = N._recarregar(sei_orcamento)
+    ref, ult = O.referencias_padrao()
+    enviados = 0
+    with sei_unidades.usar("GERCON"):
+        avisos_arq = sei_unidades.estado("_revisoes_avisadas.json")
+        try:
+            avisados = json.loads(avisos_arq.read_text(encoding="utf-8"))
+        except Exception:
+            avisados = {}
+        limite = time.time() - dias * 86400
+        ultimas_por_nome = {}
+        for conf in sorted((sei_unidades.raiz() / "envios" / "orcamentos").glob("*/conferencia.json")):
+            if conf.stat().st_mtime >= limite:
+                try:
+                    res = json.loads(conf.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                ultimas_por_nome[Path(res.get("arquivo", "")).name] = (conf, res)   # pastas em ordem de data
+        for nome, (conf, res) in ultimas_por_nome.items():
+            novos = O.novos_para_revisao(res, ref, ult)
+            chave = ", ".join(f"{f} {i['_mes']}" for f, i in sorted(novos.items()))
+            if not novos or avisados.get(str(conf.parent)) == chave:
+                continue
+            chat = res.get("chat") or N.CHAT_ID
+            try:
+                N.enviar(f"🌙 Saiu uma edição nova das tabelas oficiais de preços depois da conferência de <b>{N.esc(nome)}</b>. "
+                       "Simulei a revisão:", chat=chat, html=True)
+                enviar_revisao(O, res, conf.parent, ref, ult, chat=chat)
+                avisados[str(conf.parent)] = chave
+                enviados += 1
+            except Exception as e:
+                N.evento("erro", onde="reavaliar planilha", erro=repr(e)[:200])
+        N._gravar_json_atomico(avisos_arq, avisados)
+    return enviados
+
+
+def preparar_tabelas_e_planilhas():
+    """🌙 Depois da procura de edições (fim da rotina): converte e indexa o que falta (a GOINFRA leva minutos
+    por arquivo no Pi, com prioridade baixa) e reavalia as planilhas já conferidas. Roda em segundo plano."""
+    try:
+        import importlib, sei_tabelas
+        r = N._recarregar(sei_tabelas).processar_pendentes()
+        N.evento("tabelas", indexados=len(r["feitos"]), erros=r["erros"][:5])
+        if r["erros"]:
+            N.enviar("⚠️ Tabelas oficiais de preços: não consegui converter ou indexar " + "; ".join(r["erros"][:3])
+                   + ". Tento de novo na próxima noite.")
+    except Exception as e:
+        N.evento("erro", onde="indexar tabelas", erro=repr(e)[:200])
+    try:
+        n = reavaliar_planilhas()
+        if n:
+            N.evento("tabelas", planilhas_reavaliadas=n)
+    except Exception as e:
+        N.evento("erro", onde="reavaliar planilhas", erro=repr(e)[:200])
+
+
+# Peças por modalidade, na ordem da instrução (spec 5.7). "modelo": id em modelos/gercon/modelos.json; "livre": peça
+# sem modelo (o Claude redige pela estrutura habitual do tipo e pelos guias da unidade).
+PACOTES = {
+    "obra": ("Obra comum (preço unitário ou global)", [
+        {"modelo": "memorando_autorizacao"}, {"modelo": "dfd_obra"}, {"modelo": "etp_obra"}, {"modelo": "eco_tr_obra"},
+        {"modelo": "gerenciamento_riscos"}, {"modelo": "justificativa_preco"}, {"modelo": "declaracao_compatibilidade"},
+        {"livre": "Declaração de Vantajosidade (orçamento onerado × desonerado)", "tipo_sei": "Declaração"}]),
+    "integrada": ("Contratação integrada ou semi-integrada", [
+        {"modelo": "memorando_autorizacao"}, {"modelo": "dfd_obra"}, {"modelo": "etp_integrada"},
+        {"modelo": "projeto_basico_obra"}, {"modelo": "gerenciamento_riscos"}, {"modelo": "justificativa_preco"},
+        {"modelo": "declaracao_compatibilidade"},
+        {"livre": "Declaração de Vantajosidade (orçamento onerado × desonerado)", "tipo_sei": "Declaração"}]),
+    "adesao": ("Adesão a ata de registro de preços", [
+        {"modelo": "memorando_autorizacao"}, {"modelo": "dfd_obra"}, {"modelo": "etp_obra"},
+        {"livre": "Justificativa da vantagem da adesão à ata (Lei 14.133/2021, art. 86, § 2º)", "tipo_sei": "Justificativa"},
+        {"modelo": "justificativa_preco"}, {"modelo": "declaracao_compatibilidade"}]),
+    "remanescente": ("Remanescente de obra", [
+        {"modelo": "memorando_autorizacao"}, {"modelo": "dfd_obra"}, {"modelo": "etp_obra"}, {"modelo": "eco_tr_obra"},
+        {"livre": "Atestado de compatibilidade do projeto com o estágio físico da obra", "tipo_sei": "Declaração"},
+        {"modelo": "gerenciamento_riscos"}, {"modelo": "justificativa_preco"}, {"modelo": "declaracao_compatibilidade"}]),
+    "emergencial": ("Contratação direta emergencial", [
+        {"modelo": "memorando_autorizacao"}, {"modelo": "dfd_obra"},
+        {"livre": "Justificativa da situação emergencial (Lei 14.133/2021, art. 72 e art. 75, VIII)", "tipo_sei": "Justificativa"},
+        {"modelo": "etp_obra"}, {"modelo": "eco_tr_obra"}, {"modelo": "justificativa_preco"},
+        {"modelo": "declaracao_compatibilidade"}]),
+}
+
+
+def arq_pacote(digitos):
+    return sei_unidades.raiz() / "minutas" / "licitacao" / f"{digitos}_pacote.json"   # fora do glob das minutas
+
+
+def ler_pacote(digitos):
+    try:
+        return json.loads(arq_pacote(digitos).read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def menu_pacote(digitos, msg_id=None):
+    pac = ler_pacote(digitos)
+    linhas = [f"📝 <b>Pacote de instrução</b> · {N.esc(N.modulo_resumo().formatar_numero(digitos))}",
+              "Escolha a modalidade. O Claude redige as peças em sequência, cada uma lendo as anteriores, para que "
+              "objeto, valor, prazos e data-base fiquem iguais em todas. No fim, faço o pré-parecer (conferência da "
+              "instrução contra o banco de exigências).",
+              "A planilha do orçamento não é redigida aqui: mande-a nesta conversa para eu conferir."]
+    if pac and pac.get("fila") and not pac.get("cancelado_em"):
+        linhas.append(f"\n⏳ Há um pacote em andamento ({len(pac.get('feitos', []))} de "
+                      f"{len(pac.get('feitos', [])) + len(pac['fila'])} peças).")
+    teclado = [[N.b(nome, f"lm:{digitos}:{k}")] for k, (nome, _) in PACOTES.items()]
+    if pac and pac.get("fila") and not pac.get("cancelado_em"):
+        teclado.append([N.b("▶️ Continuar o pacote", f"lm:{digitos}:cont"),
+                        N.b("✖️ Cancelar", f"lx:{digitos}")])
+    teclado.append([N.b("◀️ Voltar", f"pv:{digitos}")])
+    N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": teclado}) if msg_id else \
+        N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": teclado})
+
+
+def pedir_orientacao_pacote(digitos, modalidade, msg_id=None):
+    nome, pecas = PACOTES[modalidade]
+    N.ESPERAS[N.chat_atual()] = {"acao": "pacote_orientacao", "extra": f"{digitos}:{modalidade}", "ate": time.time() + 1800}
+    lista = "\n".join(f"{i}. {N.esc(rotulo_peca(p))}" for i, p in enumerate(pecas, 1))
+    texto = (f"📝 <b>{N.esc(nome)}</b> · {N.plural(len(pecas), 'peça')}\n{lista}\n\n<b>Dados comuns do pacote</b>\nMande o que "
+             "vale para todas as peças e não está claro no processo: objeto, valor estimado, data-base, prazo de "
+             "execução, regime, critério de julgamento, fonte de recursos. Ou toque em <b>▶️ Seguir o processo</b>.")
+    botoes = {"inline_keyboard": [[N.b("▶️ Seguir o processo", f"lm:{digitos}:{modalidade}:ir")]]}
+    N.editar(msg_id, texto, botoes=botoes) if msg_id else N.enviar(texto, html=True, botoes=botoes)
+
+
+def rotulo_peca(p):
+    if p.get("livre"):
+        return p["livre"]
+    mod = next((m for m in PN.ler_modelos() if m.get("id") == p["modelo"]), None)
+    return mod["nome"] if mod else p["modelo"]
+
+
+def iniciar_pacote(digitos, modalidade, instrucao=""):
+    nome, pecas = PACOTES[modalidade]
+    pac = {"digitos": digitos, "modalidade": modalidade, "nome": nome, "instrucao": instrucao.strip(),
+           "fila": list(pecas), "fila_original": list(pecas), "feitos": [], "chat": N.chat_atual(),
+           "inicio": datetime.now().isoformat(timespec="minutes")}
+    N._gravar_json_atomico(arq_pacote(digitos), pac)
+    N.registrar("pacote de instrução", f"{digitos} {nome}")
+    N.enviar(f"📝 Pacote <b>{N.esc(nome)}</b> iniciado: {N.plural(len(pecas), 'peça')}, redigidas uma de cada vez (de 1 a 4 "
+           "min cada). Cada minuta aparece aqui quando fica pronta; no fim, vem o pré-parecer.", html=True)
+    proxima_peca_pacote(digitos)
+
+
+def proxima_peca_pacote(digitos):
+    """Redige a próxima peça da fila. Espera a tarefa anterior liberar (a redação usa a barra única do robô)."""
+    pac = ler_pacote(digitos)
+    if not pac or pac.get("cancelado_em") or pac.get("concluido_em"):
+        return
+    if pac.get("em_redacao") and N.tarefa.ocupada():    # toque duplo em ▶️ Continuar: não redige a mesma peça 2×
+        N.enviar("⏳ Há uma peça deste pacote em redação; o pacote segue sozinho quando ela terminar.")
+        return
+    if not pac.get("fila"):
+        pac["concluido_em"] = datetime.now().isoformat(timespec="minutes")
+        N._gravar_json_atomico(arq_pacote(digitos), pac)
+        N.enviar(f"✅ Pacote <b>{N.esc(pac['nome'])}</b>: {N.plural(len(pac['feitos']), 'minuta pronta', 'minutas prontas')}. "
+               "Agora faço o pré-parecer.", html=True)
+        pre_parecer(digitos, pac.get("modalidade", ""))
+        return
+    for _ in range(120):                              # até 10 min esperando outra tarefa terminar
+        if not N.tarefa.ocupada():
+            break
+        time.sleep(5)
+    else:
+        N.enviar("⏳ Fiquei ocupado com outra tarefa por mais de 10 min e o pacote parou. Para continuar, toque em "
+               "Pacote de instrução e depois em ▶️ Continuar o pacote.")
+        return
+    peca, ordem = pac["fila"][0], len(pac["feitos"]) + 1
+    total = ordem + len(pac["fila"]) - 1
+    if peca.get("modelo"):
+        mod = next((m for m in PN.ler_modelos() if m.get("id") == peca["modelo"]), None)
+        if not mod:
+            pac["fila"].pop(0)
+            N._gravar_json_atomico(arq_pacote(digitos), pac)
+            N.enviar(f"⚠️ Não encontrei o modelo {peca['modelo']}; pulei esta peça e sigo com a próxima.")
+            return proxima_peca_pacote(digitos)
+        m = RD.nova_minuta(digitos, mod["nome"], "redigir")
+        tipo_sei = mod.get("tipo_sei") or "Despacho"
+        m.update({"tipo_sei": RD.TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei), "modelo": str(PN.PASTA_MODELOS / mod["arquivo"]),
+                  "modelo_id": mod.get("id", ""), "numerada": False})
+    else:
+        m = RD.nova_minuta(digitos, peca["livre"], "redigir")
+        m["tipo_sei"] = RD.TIPO_SEI_CORRIGIDO.get(peca.get("tipo_sei", ""), peca.get("tipo_sei") or "Despacho")
+    anteriores = [str(RD.caminho_minuta(mid)) for mid in pac["feitos"]]
+    m["pacote"] = {"modalidade": pac["nome"], "ordem": ordem, "total": total,
+                   "pecas": [rotulo_peca(p) for p in (pac.get("fila_original") or [])] or None,
+                   "anteriores": anteriores}
+    m["pedido_usuario"] = (
+        f"Peça {ordem} de {total} do 📦 pacote de instrução ({pac['nome']}). "
+        + (f"Dados comuns informados pelo servidor: {pac['instrucao']}. " if pac.get("instrucao") else "")
+        + ("Leia antes as minutas já redigidas deste pacote e mantenha EXATAMENTE os mesmos objeto, número do processo, "
+           f"valor total, data-base, prazos, regime e critério de julgamento: {'; '.join(anteriores)}. "
+           if anteriores else "É a primeira peça: fixe objeto, valor, data-base e prazos pelos documentos do processo. ")
+        + "O modelo é de outro processo: troque tudo o que for daquele caso; o que não estiver no processo fica [CONFERIR: …].")
+    RD.gravar_minuta(m)
+    pac["em_redacao"] = m["id"]                       # sai da fila só quando o texto fica pronto (falha → ▶️ Continuar)
+    N._gravar_json_atomico(arq_pacote(digitos), pac)
+
+    def depois(mid):
+        p2 = ler_pacote(digitos) or {}
+        minha = p2.get("em_redacao") == mid
+        if p2.get("fila") and minha:
+            p2["fila"].pop(0)
+            p2["feitos"].append(mid)
+            p2.pop("em_redacao", None)
+            N._gravar_json_atomico(arq_pacote(digitos), p2)
+        RD.mostrar_minuta(mid)
+        if minha:                                     # peça de outra rodada não dispara a próxima de novo
+            N.em_thread(proxima_peca_pacote, digitos)
+
+    RD.processar_minuta(m["id"], f"Peça {ordem} de {total}: {rotulo_peca(peca)[:40]}", depois=depois)
+
+
+def pre_parecer(digitos, modalidade=""):
+    """🔎 Confere a instrução (e as minutas do pacote, se houver) contra o checklist da modalidade e o banco de
+    exigências (.claude/commands/pre-parecer.md) e mostra o que falta."""
+    for _ in range(120):
+        if not N.tarefa.ocupada():
+            break
+        time.sleep(5)
+    else:
+        N.enviar(N.msg_ocupado())
+        return
+    if not AN.achar_claude():
+        N.enviar("❌ O Claude não está disponível agora, então não consigo fazer o pré-parecer. Avise o administrador.")
+        return
+    arq = sei_unidades.raiz() / "minutas" / "licitacao" / f"{digitos}_preparecer.json"
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    pac = ler_pacote(digitos) or {}
+    base = {"modalidade": PACOTES.get(modalidade, (modalidade,))[0] if modalidade else "",
+            "minutas": [str(RD.caminho_minuta(mid)) for mid in pac.get("feitos", []) if RD.caminho_minuta(mid).exists()]}
+    N._gravar_json_atomico(arq, base)
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    painel = N.Painel(f"Pré-parecer de {numero}", "🔎")
+    painel.atualizar(None, etapa="O Claude está conferindo a instrução contra o banco de exigências…",
+                     detalhe="costuma levar de 2 a 6 min", forcar=True)
+
+    def alvo():
+        try:
+            inicio = time.time()
+            codigo, saida = AN.rodar_claude(AN.instrucao_de("pre-parecer.md", f"{numero} {arq}"), painel)
+            r = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+            if arq.stat().st_mtime < inicio - 5 or not r.get("itens"):
+                painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
+                return
+            painel.concluir("Pré-parecer pronto: o resultado está na mensagem abaixo.")
+            N.enviar(texto_pre_parecer(numero, r), html=True)
+        finally:
+            N.tarefa.liberar()
+
+    if not N.tarefa.ocupar("pré-parecer", painel):
+        painel.concluir(N.msg_ocupado(), "⏳")
+        return
+    N.em_thread(alvo)
+
+
+def texto_pre_parecer(numero, r, limite=30):
+    itens = r.get("itens") or []
+    falta = [i for i in itens if i.get("situacao") == "falta"]
+    conferir = [i for i in itens if i.get("situacao") == "conferir"]
+    ok = [i for i in itens if i.get("situacao") == "ok"]
+    linhas = [f"🔎 <b>Pré-parecer</b> · {N.esc(numero)}" + (f" · {N.esc(r['modalidade'])}" if r.get("modalidade") else ""),
+              f"Resultado: falta {len(falta)} · a conferir {len(conferir)} · ok {len(ok)}", ""]
+    for marca, grupo in (("❌", falta), ("⚠️", conferir)):
+        for i in grupo[:limite]:
+            linhas.append(f"{marca} {N.esc(i.get('exigencia', ''))}"
+                          + (f" — <i>{N.esc(i['quem_cobra'])}</i>" if i.get("quem_cobra") else "")
+                          + (f"\n    ↳ {N.esc(i['providencia'])}" if i.get("providencia") else "")
+                          + (f" ({N.esc(i['fundamento'])})" if i.get("fundamento") else ""))
+    valores = {v.get("valor") for v in (r.get("valores") or []) if v.get("valor")}
+    if len(valores) > 1:
+        linhas += ["", "💰 <b>Valores diferentes entre as peças:</b>"] + \
+                  [f"• {N.esc(v.get('peca', ''))}: {N.esc(v.get('valor', ''))}" for v in r["valores"]]
+    if r.get("resumo"):
+        linhas += ["", f"📝 {N.esc(r['resumo'])}"]
+    return "\n".join(linhas)
+
+
+def tratar_botao_licitacao(acao, resto, msg_id):
+    if sei_unidades.ativa() != "GERCON":
+        N.enviar("🔒 O pacote de instrução e o pré-parecer só existem na caixa da GERCON. Para usá-los, troque de caixa "
+               "em 📍 Caixas.")
+        return
+    partes = resto.split(":")
+    digitos = partes[0]
+    if not digitos.isdigit():                    # botão forjado: o número vira nome de arquivo (arq_pacote)
+        return
+    if acao == "lp":
+        menu_pacote(digitos, msg_id)
+    elif acao == "lm" and len(partes) >= 2 and partes[1] == "cont":
+        N.editar(msg_id, "▶️ Continuando o pacote…")
+        N.em_thread(proxima_peca_pacote, digitos)
+    elif acao == "lm" and len(partes) >= 2 and partes[1] in PACOTES:
+        atual = ler_pacote(digitos) or {}
+        if atual.get("fila") and not atual.get("cancelado_em"):
+            N.enviar("⏳ Já há um pacote em andamento para este processo. Cancele-o antes de começar outro.")
+        elif len(partes) >= 3 and partes[2] == "ir":
+            N.ESPERAS.pop(N.chat_atual(), None)
+            N.em_thread(iniciar_pacote, digitos, partes[1], "")
+        else:
+            pedir_orientacao_pacote(digitos, partes[1], msg_id)
+    elif acao == "lx":
+        pac = ler_pacote(digitos)
+        if pac:
+            pac["fila"] = []
+            pac["cancelado_em"] = datetime.now().isoformat(timespec="minutes")
+            N._gravar_json_atomico(arq_pacote(digitos), pac)
+        N.editar(msg_id, "✖️ Pacote cancelado. As minutas já redigidas continuam em 📝 Minutas.")
+    elif acao == "lq":
+        modalidade = (ler_pacote(digitos) or {}).get("modalidade", "")
+        N.em_thread(pre_parecer, digitos, modalidade)
+
+
+EXT_PROJETO = (".dwg", ".dxf", ".xls", ".xlsx", ".pdf")
+MAX_MEMBRO_ZIP = 200 * 1024 * 1024              # zip de projeto: um arquivo de até 200 MB, 600 MB no total (Pi)
+MAX_TOTAL_ZIP = 600 * 1024 * 1024
+ORCANDO = set()                                  # processos com 📐 orçamento em andamento (toque duplo)
+_TRAVA_ORCANDO = threading.Lock()
+
+
+def _montagem():
+    import importlib
+    import sei_montagem
+    return sei_montagem if "unittest" in sys.modules else N._recarregar(sei_montagem)
+
+
+def numero_do_processo(digitos):
+    pasta = AN.pasta_do_processo(digitos)
+    try:
+        return json.loads((pasta / "dados.json").read_text(encoding="utf-8"))["numero"]
+    except Exception:
+        return _montagem().estado_obra(digitos).get("numero") or digitos
+
+
+def arquivos_do_projeto(digitos, prontos=False):
+    """Anexos do processo guardados pela coleta (DWG, planilhas, PDF) + os mandados ao robô (📐 legenda "orçar").
+    prontos=True devolve os que ficaram de fora por serem orçamento pronto (onerado, desonerado, memória)."""
+    M = _montagem()
+    achados = []
+    pasta = AN.pasta_do_processo(digitos)
+    try:
+        docs = json.loads((pasta / "dados.json").read_text(encoding="utf-8")).get("documentos", []) if pasta else []
+    except Exception:
+        docs = []
+    for d in docs:
+        o = d.get("original") or ""
+        if o and Path(o).suffix.lower() in EXT_PROJETO and Path(o).exists():
+            achados.append(Path(o))
+    mandados = M.pasta_obra(digitos) / "projeto"
+    if mandados.exists():
+        achados += sorted(a for a in mandados.rglob("*") if a.suffix.lower() in EXT_PROJETO)
+    return [a for a in achados if bool(M.papel_do_nome(a.name)) == prontos]   # orçamento pronto não é projeto
+
+
+def modelos_para_orcar(digitos):
+    """Planilhas-modelo: a versão aprovada/última do robô, senão as do processo, senão os gabaritos da unidade."""
+    M = _montagem()
+    est = M.estado_obra(digitos)
+    if est.get("ultima"):
+        return {p: Path((est.get("aprovada", {}).get(p) or {}).get("arquivo") or est["ultima"][p]) for p in M.PAPEIS}
+    for pasta in [M.pasta_obra(digitos) / "projeto", sei_unidades.raiz() / "modelos" / "gercon" / "orcamento"]:
+        m = M.modelos_da_obra(pasta) if pasta.exists() else {}
+        if len(m) == 3:
+            return m
+    return {}
+
+
+def menu_orcar(digitos, msg_id=None):
+    M = _montagem()
+    arqs, mods = arquivos_do_projeto(digitos), modelos_para_orcar(digitos)
+    est = M.estado_obra(digitos)
+    linhas = [f"📐 <b>Orçar projeto</b> · processo {N.esc(numero_do_processo(digitos))}",
+              ("Revisão nova sobre a versão " + ("aprovada pelo orçamentista" if est.get("aprovada") else
+                                                 f"R{est.get('rev')}, que preparei") + ".") if est.get("rev") else "",
+              f"\n📎 <b>Arquivos do projeto ({len(arqs)})</b>"]
+    linhas += [f"• {N.esc(a.name)}" for a in arqs[:15]] + ([f"… e mais {len(arqs) - 15}"] if len(arqs) > 15 else [])
+    if not arqs:
+        linhas.append("Não encontrei DWG, planilha nem PDF de projeto no processo. Mande os arquivos aqui com a legenda "
+                      f"<code>orçar {N.esc(numero_do_processo(digitos))}</code>.")
+    prontos = arquivos_do_projeto(digitos, prontos=True)
+    if prontos:
+        linhas.append(f"ℹ️ Ficam fora da medição, por serem orçamento pronto ({len(prontos)}): "
+                      + ", ".join(N.esc(a.name) for a in prontos[:6]) + (" …" if len(prontos) > 6 else ""))
+    linhas.append("\n📊 <b>Planilha-modelo</b>")
+    linhas += [f"• {p}: {N.esc(m.name)}" for p, m in mods.items()] or [
+        "Nenhuma. Peça ao administrador para pôr as planilhas onerada, desonerada e a memória de um orçamento anterior "
+        "em <code>modelos/gercon/orcamento</code>."]
+    if mods.get("onerado"):
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                prem = M.premissas_do_modelo(M._para_xlsx_modelo(mods["onerado"], tmp))
+        except Exception as e:
+            prem = []
+            N.evento("erro", onde="premissas do modelo", erro=repr(e)[:200])
+        if prem:
+            linhas.append("\n📋 <b>Premissas que vêm da planilha-modelo</b> (confira; podem ser mudadas na planilha depois)")
+            linhas += [f"• {N.esc(n)}: {str(v).replace('.', ',')}" for n, v in prem]
+    info = {k: v for k, v in (est.get("info") or {}).items() if v is not None}
+    linhas.append("\n📝 <b>Informações da obra</b> " + ("(informadas por você; o resto vem da planilha-modelo)" if info else
+                  "(nenhuma informada: vale tudo da planilha-modelo; para informar, toque em 📝 Dados da obra)"))
+    linhas += [f"• {N.esc(k)}: {N.esc(_info_txt(v))}" for k, v in info.items()]
+    linhas.append("\nMeço o projeto, confiro com as quantidades do projetista e preencho só as abas de levantamento. "
+                  "Leva alguns minutos. <b>Nada vai ao SEI</b> sem a sua confirmação.")
+    pode = bool(arqs and mods)
+    teclado = ([[N.b("▶️ Orçar", f"op:ok:{digitos}")]] if pode else []) + [
+        [N.b("📝 Dados da obra", f"op:inf:{digitos}")], [N.b("✖️ Cancelar", f"op:x:{digitos}")]]
+    texto = "\n".join(x for x in linhas if x)
+    if msg_id:
+        N.editar(msg_id, texto, html=True, botoes={"inline_keyboard": teclado})
+    else:
+        N.enviar(texto, html=True, botoes={"inline_keyboard": teclado})
+
+
+def _info_txt(v):
+    return ("sim" if v else "não") if isinstance(v, bool) else str(v).replace(".", ",")
+
+
+FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, preencha e mande de volta (um campo por linha). "
+                  "Deixe em branco o que for igual à planilha-modelo: vira premissa e aparece no aviso do orçamento.\n"
+                  "<code>obra: \nprazo: \n"
+                  "data-base: \nbdi: \naterro: \nbrita: \ncascalho: \ncbuq: \nlocal: \nbl simples: \nbl dupla: \n"
+                  "bl tripla: \nlaudos: \ntrafego: \neiv: \nvala: \nlargura vala: \nescopo: </code>\nPrazo em meses; "
+                  "distâncias de transporte em km; BDI em %; laudos, tráfego e EIV (estudo de impacto de vizinhança): "
+                  "sim ou não (“não” zera a seção nas PRELIMINARES).\n"
+                  "Vala: largura do fundo da vala proporcional ao tubo, como o projetista (ex.: <code>vala: 1,5 x Dext</code>, "
+                  "1,5 vez o diâmetro externo).\n"
+                  "Largura vala: largura fixa do fundo da vala em metros (ex.: <code>largura vala: 1,20</code>). "
+                  "Use só uma das duas.\n"
+                  "Escopo: <code>tudo</code> (obra nova: orça tudo o que o projeto traz) ou <code>remanescente</code> "
+                  "(só o que não foi executado). Vale mais que a análise do processo.")
+
+
+def gravar_info_obra(digitos, texto):
+    M = _montagem()
+    with _TRAVA_ORCANDO:                # o orçamento em andamento grava o estado no fim: o formulário se perderia
+        if digitos in ORCANDO:
+            N.enviar("⏳ Estou refazendo o orçamento deste processo. Mande as informações de novo quando a revisão chegar.")
+            return
+    novo, erros = M.ler_info(texto)
+    est = M.estado_obra(digitos)
+    info = {**(est.get("info") or {}), **novo}
+    est["info"] = {k: v for k, v in info.items() if v is not None}
+    M.gravar_estado_obra(digitos, est)
+    if erros:
+        N.enviar("⚠️ Não entendi: " + N.esc("; ".join(erros)) + ". Corrija essas linhas e mande de novo.", html=True)
+    menu_orcar(digitos)
+
+
+def sugestoes_do_claude(dir_rev, data_base):
+    """Itens e códigos que a planilha-modelo não cobre (.claude/commands/orcar-projeto.md), validados no índice."""
+    M = _montagem()
+    alvo = M.pedir_sugestoes(dir_rev, data_base)
+    if not AN.achar_claude():
+        return {}
+    codigo, _ = AN.rodar_claude(AN.instrucao_de("orcar-projeto.md", f"{dir_rev / 'sugestoes_pedido.json'} {alvo}"))
+    try:
+        sug = json.loads(alvo.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    sug = _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
+    N._gravar_json_atomico(alvo, sug, indent=1)
+    return sug
+
+
+def _brl(v):
+    return "—" if v is None else f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _precos_por_regime(sug, data_base):
+    """Preço onerado e desonerado de cada código sugerido, na data-base da planilha. Sem preço desonerado
+    (composição SICRO só publicada onerada), fica "sem referência desonerada": o onerado não vale no desonerado."""
+    import sei_orcamento as O
+    try:
+        ref, _ = O.referencias_padrao()
+    except Exception:
+        ref = None
+    if not ref:
+        return sug
+    oficiais = {}
+    for f, mes in (("SINAPI", data_base.get("SINAPI")), ("SICRO", data_base.get("SICRO")),
+                   ("GOINFRA", data_base.get("GOINFRA") or data_base.get("GOINFRA_INFRA"))):
+        idx = ref(f, mes) if mes else None
+        if idx:
+            oficiais[f] = idx
+    for it in sug.get("itens_sugeridos") or []:
+        if not it.get("cod"):
+            continue
+        for regime in ("onerado", "desonerado"):
+            o = O.oficial_do_item(oficiais, it.get("tabela") or "", str(it["cod"]).strip(), regime)
+            it[f"preco_{regime}"] = round(o[0][0], 2) if o else None
+        if it["preco_onerado"] is not None and it["preco_desonerado"] is None:
+            it["situacao"] = (it.get("situacao") or "") + "; sem referência desonerada (cotação ou composição no desonerado)"
+    return sug
+
+
+LIMITE_ALERTAS = 15
+GRUPOS_ALERTA = (("💰", "Preço e conta"), ("📐", "Quantidade"), ("⚠️", "Premissa"))
+
+
+def _valor_rs(t):
+    vals = [float(v.replace(".", "").replace(",", ".")) for v in re.findall(r"R\$\s*([\d.]+,\d{2})", t)]
+    return max(vals) if vals else 0.0
+
+
+def _alertas_orcamento(r):
+    """Todos os alertas do orçamento montado (montagem + conferência do onerado e do desonerado), sem repetição,
+    como [(emoji do grupo, texto, peso)], do mais importante para o menos: erro de conta ou preço, linha zerada ou
+    apagada, depois pelo valor em R$ citado."""
+    saida, vistos = [], set()
+
+    def por(grupo, texto, peso):
+        if texto not in vistos:
+            vistos.add(texto)
+            saida.append((grupo, texto, peso))
+    sem_tabela = set()
+    for a in r.get("alertas") or []:
+        txt = re.sub(r"^\[\w+\] ", "", a)
+        m = re.match(r"Sem tabela local para (.+?): na conferência", txt)
+        if m:
+            sem_tabela.add(m[1])
+        elif re.match(r"Revisão do projeto|Quantidades herdadas da planilha-modelo", txt):
+            por("📐", txt, 0.5)                 # logo abaixo de erro: muda o que foi medido
+        elif txt.startswith("Premissa × projetista"):
+            por("⚠️", txt, 0.5)
+        elif re.search(r"premissa|informado|herdado|RESUMO sem", txt, re.I):
+            por("⚠️", txt, 3)
+        elif re.search(r"Data-base|BDI|preço|tabela", txt, re.I):
+            por("💰", txt, 2)
+        else:                                   # abas de levantamento: linha, bloco, segmentos
+            por("📐", txt, 1 if re.search(r"zerad|apagad|outra obra", txt) else 2)
+    if sem_tabela:
+        por("💰", f"Sem cópia local de {N.plural(len(sem_tabela), 'tabela vinculada', 'tabelas vinculadas')}: na "
+                  "conferência vale o preço guardado na planilha. Confira os vínculos na pasta de tabelas da unidade", 3)
+    for a in r.get("nao_coube") or []:
+        por("📐", a, 2)
+    zeradas = {}
+    for c in (r.get("conferencia") or {}).values():
+        for a in c.get("achados") or []:
+            if a.get("nivel") not in ("erro", "atenção"):
+                continue
+            m = re.match(r"item ([\d.]+): quantidade 0(\.0)?$", a["texto"])
+            if m:
+                zeradas.setdefault(a["aba"].strip(), set()).add(m[1])
+                continue
+            onde = f"{a['aba'].strip()} {a.get('celula') or ''}".strip()
+            txt = f"{onde}: {a['texto']}" if onde else a["texto"]
+            quant = re.search(r"quantidade|memória|percentual", a["texto"]) and "unitário" not in a["texto"]
+            por("📐" if quant else "💰", txt, 0 if a["nivel"] == "erro" else 2)
+    for aba, itens in zeradas.items():
+        itens = sorted(itens, key=lambda x: [int(p) for p in x.split(".") if p.isdigit()])
+        por("📐", f"{aba}: {N.plural(len(itens), 'item', 'itens')} com quantidade zerada ({', '.join(itens[:8])}"
+                  f"{' …' if len(itens) > 8 else ''}). Lance o quantitativo do projeto ou retire o item", 1)
+    saida.sort(key=lambda x: (x[2], -_valor_rs(x[1])))
+    return saida
+
+
+def texto_alertas_completo(numero, r):
+    """Lista completa dos alertas (arquivo .txt), agrupada como no cartão."""
+    al = _alertas_orcamento(r)
+    linhas = [f"Orçamento R{r.get('rev')} · {numero} · {N.plural(len(al), 'alerta')}"]
+    for emo, nome in GRUPOS_ALERTA:
+        do_grupo = [t for g, t, _ in al if g == emo]
+        if do_grupo:
+            linhas += ["", f"{emo} {nome} ({len(do_grupo)})"] + [f"• {t}" for t in do_grupo]
+    return "\n".join(linhas) + "\n"
+
+
+def texto_orcamento(numero, r, sug=None):
+    l = ([N.esc(r["escopo_texto"])] if r.get("escopo_texto") else []) + [
+         f"📐 <b>Orçamento R{r['rev']}</b> · {N.esc(numero)} · {N.esc(r.get('obra', ''))}",
+         f"💰 Onerado: <b>{_brl(r.get('total_onerado'))}</b> · Desonerado: <b>{_brl(r.get('total_desonerado'))}</b>",
+         f"🔎 {N.plural(r.get('divergencias', 0), 'divergência')} com o projetista (aba DIVERGÊNCIAS) · "
+         f"{N.plural(r.get('sem_medida', 0), 'parte')} sem medida própria"]
+    conf = r.get("conferencia") or {}
+    erros = sum((conf.get(p) or {}).get("erros", 0) for p in conf)
+    l.append(f"{'⚠️' if erros else '✅'} Conferência: {N.plural(erros, 'erro')}" +
+             ("" if r.get("coerentes", True) else " · onerado, desonerado e memória com entradas diferentes"))
+    for papel in ("onerado", "desonerado"):         # cobertura: valor sem preço de referência para conferir
+        cob = next((a["texto"] for a in (conf.get(papel) or {}).get("achados") or [] if a.get("aba") == "cobertura"),
+                   None)
+        if cob:
+            l.append(f"ℹ️ {papel.capitalize()}: {N.esc(cob[:300])}")
+    comp = r.get("comparativo")
+    if comp:
+        l.append(f"🔄 Revisão: {len(comp['entram'])} entram, {len(comp['saem'])} saem, {len(comp['mudam'])} mudam "
+                 "(aba COMPARATIVO; células trocadas em amarelo)")
+    dec = r.get("decididos") or []
+    if dec:
+        a_decidir = sum(1 for d in dec if d.get("decisao") == "a decidir")
+        l.append(f"🧑‍💼 Decisões do orçamentista: {N.plural(len(dec), 'item calculado', 'itens calculados')} sem todos os "
+                 f"dados no projeto, {a_decidir} a decidir. Toque no botão "
+                 "abaixo para manter, retirar ou alterar cada um.")
+        try:
+            antes = {d.get("id") for d in _montagem().estado_obra(re.sub(r"\D", "", numero)).get("decisoes") or []}
+        except Exception:
+            antes = set()
+        voltaram = sum(1 for d in dec if d.get("decisao") == "a decidir" and d.get("id") in antes)
+        if voltaram:
+            l.append(f"⚠️ {N.plural(voltaram, 'item voltou', 'itens voltaram')} a decidir: o valor que calculei mudou "
+                     "mais de 2 % desde a decisão.")
+    al = _alertas_orcamento(r)
+    if al:
+        l.append(f"\n<b>{N.plural(len(al), 'alerta')}</b>, os mais importantes primeiro "
+                 "(lista completa na aba AVISOS da planilha)")
+        mostrar = al[:LIMITE_ALERTAS]
+        for emo, nome in GRUPOS_ALERTA:
+            do_grupo = [t for g, t, _ in mostrar if g == emo]
+            if do_grupo:
+                l.append(f"{emo} <b>{nome}</b>")
+                l += [f"• {N.esc(t[:500] if emo == '⚠️' else t[:200])}" for t in do_grupo]
+        if len(al) > LIMITE_ALERTAS:
+            l.append(f"… e mais {len(al) - LIMITE_ALERTAS}: a lista completa está na aba AVISOS da planilha e no "
+                     "arquivo abaixo.")
+    itens = (sug or {}).get("itens_sugeridos") or []
+    if itens:
+        l.append("\nℹ️ <b>Itens sugeridos</b> (ficam fora do orçamento até você aceitar)")
+        l += [f"• {N.esc(i.get('descricao', ''))} — {N.esc(str(i.get('quant', '')))} {N.esc(i.get('un', ''))} · "
+              f"{N.esc(i.get('cod') or 'sem código')} ({N.esc(i.get('situacao', ''))})"
+              + (f" · onerado {_brl(i['preco_onerado'])} · desonerado "
+                 + (_brl(i["preco_desonerado"]) if i.get("preco_desonerado") is not None else "sem referência")
+                 if i.get("preco_onerado") is not None else "") for i in itens[:8]]
+    l.append("\nConfira as planilhas abaixo. Se editar, mande de volta aqui com o número do processo na legenda "
+             "para virar a versão aprovada.")
+    return "\n".join(l)
+
+
+def _enviar_orcamento(numero, r, sug, digitos):
+    """Cartão do orçamento montado + arquivo com todos os alertas quando passam do limite do cartão."""
+    dec = r.get("decididos") or []
+    # sem total em R$: itens que mexem nas mesmas linhas (área e espessura) contariam duas vezes
+    linha_dec = [[N.b(f"🧑‍💼 Decisões do orçamentista ({N.plural(len(dec), 'item', 'itens')} · "
+                    f"{sum(1 for d in dec if d.get('decisao') == 'a decidir')} a decidir)",
+                    f"od:lst:{digitos}:1")]] if dec else []
+    N.enviar(texto_orcamento(numero, r, sug), html=True,
+           botoes=CM._filtrar(linha_dec + [[N.b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
+    if len(_alertas_orcamento(r)) > LIMITE_ALERTAS:
+        try:
+            arq = Path(r["planilhas"]["onerado"]).parent / "alertas.txt"
+            arq.write_text(texto_alertas_completo(numero, r), encoding="utf-8")
+            N.enviar_arquivo(arq, f"📎 Alertas do orçamento R{r['rev']} (lista completa)")
+        except (OSError, KeyError) as e:
+            N.evento("erro", onde="alertas do orçamento", erro=repr(e)[:200])
+
+
+def orcar_projeto(digitos):
+    with _TRAVA_ORCANDO:
+        if digitos in ORCANDO:
+            N.enviar("⏳ Já estou orçando este processo. Aguarde o resultado antes de pedir de novo.")
+            return
+        ORCANDO.add(digitos)
+    try:
+        _orcar_projeto(digitos)
+    finally:
+        ORCANDO.discard(digitos)
+
+
+ESCOPOS = {"tudo": "obra nova (tudo o que o projeto traz)",
+           "remanescente": "remanescente (só o que não foi executado)", "parcial": "parcial",
+           "a confirmar": "a confirmar"}
+
+
+def escopo_do_orcamento(digitos, est):
+    """(escopo, o_que_entra, frase para o servidor): o do formulário "✏️ Informar dados da obra" vale mais que o
+    `demanda` da análise do processo; sem nenhum, None (obra nova), dito como premissa (task 12)."""
+    info = (est or {}).get("info") or {}
+    if info.get("escopo") in ESCOPOS:
+        return info["escopo"], None, f"🎯 Escopo: {ESCOPOS[info['escopo']]} — informado no formulário."
+    pasta = AN.pasta_do_processo(numero_do_processo(digitos))
+    try:                                                # análise ilegível ou malformada: sem escopo, nunca cai
+        dem = json.loads((pasta / "analise.json").read_text(encoding="utf-8")).get("demanda")
+    except Exception:
+        dem = None
+    dem = dem if isinstance(dem, dict) else {}
+    bruto = dem.get("escopo") if isinstance(dem.get("escopo"), str) else ""
+    esc_ = bruto if bruto in ESCOPOS else None
+    if not esc_:
+        if bruto == "não se aplica":
+            return None, None, ("🎯 Escopo: obra nova (premissa) — A análise do processo marcou que o escopo não "
+                                "se aplica a este pedido; considerei obra nova, orçando tudo o que o projeto traz.")
+        return None, None, ("🎯 Escopo: obra nova (premissa) — O processo não diz se é obra nova ou "
+                            "remanescente: considerei obra nova, orçando tudo o que o projeto traz.")
+    o_que = dem.get("o_que_entra") if isinstance(dem.get("o_que_entra"), str) else None
+    nome = f"parcial ({o_que})" if esc_ == "parcial" and o_que else ESCOPOS[esc_]
+    fonte = dem.get("fonte") if isinstance(dem.get("fonte"), str) and dem.get("fonte") else "sem fonte"
+    return esc_, o_que, f"🎯 Escopo: {nome} — da análise do processo: {fonte}."
+
+
+def _orcar_projeto(digitos):
+    M = _montagem()
+    numero = numero_do_processo(digitos)
+    arqs, mods = arquivos_do_projeto(digitos), modelos_para_orcar(digitos)
+    if not arqs or not mods:
+        N.enviar("📐 Faltam os arquivos do projeto ou a planilha-modelo. Toque em 📐 Orçar projeto de novo para ver o que falta.")
+        return
+    est = M.estado_obra(digitos)
+    escopo, o_que_entra, frase_escopo = escopo_do_orcamento(digitos, est)
+    ass = _assinatura_orcamento(arqs, est, escopo)
+    ultima = M.pasta_obra(digitos) / f"R{est.get('rev')}" / "resultado.json"
+    if est.get("rev") and est.get("assinatura") == ass and ultima.exists():
+        r = json.loads(ultima.read_text(encoding="utf-8"))
+        N.enviar(f"🔄 Nada mudou nos arquivos do projeto, nas planilhas nem nas decisões desde a R{r['rev']}: reenvio a mesma revisão "
+               "em vez de abrir outra.")
+        for papel in M.PAPEIS:
+            N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
+        try:
+            sug = json.loads((ultima.parent / "sugestoes.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            sug = {}
+        _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo), sug, digitos)
+        return
+    N.enviar(f"⏳ Orçando o projeto do processo <b>{N.esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
+           "Leva de 5 a 20 min.", html=True)
+    try:
+        obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
+        if est.get("rev"):
+            r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra)
+        else:
+            r = M.montar_orcamento(numero, arqs, mods, obra, 1, escopo=escopo, o_que_entra=o_que_entra)
+        dir_rev = M.pasta_obra(digitos) / f"R{r['rev']}"
+        try:
+            sug = sugestoes_do_claude(dir_rev, data_base_atual(r["planilhas"]["onerado"]))
+        except Exception as e:
+            sug = {}
+            N.evento("erro", onde="sugestões do orçamento", erro=repr(e)[:200])
+    except Exception as e:
+        N.evento("erro", onde="orçar projeto", erro=repr(e)[:300])
+        N.enviar("⚠️ Não consegui montar o orçamento. Confira os arquivos do projeto e tente de novo; se repetir, avise "
+               f"o administrador.\n<i>{N.esc(str(e)[:300])}</i>", html=True)
+        return
+    N.registrar("orçar projeto", f"{numero} R{r['rev']}")
+    est = M.estado_obra(digitos)
+    est["assinatura"] = _assinatura_orcamento(arqs, est, escopo)
+    M.gravar_estado_obra(digitos, est)
+    for papel in M.PAPEIS:
+        N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
+    _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo), sug, digitos)
+
+
+def _hash_arquivo(a, n=12):
+    h = hashlib.sha1()
+    with open(a, "rb") as f:
+        for bloco in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloco)
+    return h.hexdigest()[:n]
+
+
+def _assinatura_orcamento(arqs, est, escopo=None):
+    """Conteúdo dos arquivos do projeto, das informações da obra e das aprovadas: igual = nada mudou. Os modelos
+    ficam de fora: depois da R1 o modelo é a própria última revisão do robô e mudaria a cada rodada."""
+    aprov = [(est.get("aprovada") or {}).get(p, {}).get("arquivo") for p in sorted(est.get("aprovada") or {})]
+    partes = [json.dumps(est.get("info") or {}, sort_keys=True)]          # informações da obra mudaram = refazer
+    if escopo:                                                            # escopo da análise mudou = refazer
+        partes.append(f"escopo:{escopo}")
+    if est.get("decisoes"):                                               # decisão nova do orçamentista = refazer
+        partes.append(json.dumps(est["decisoes"], sort_keys=True))
+    for a in [*sorted(map(str, arqs)), *filter(None, aprov)]:
+        try:
+            partes.append(f"{Path(a).name}:{_hash_arquivo(a)}")
+        except OSError:
+            partes.append(f"{Path(a).name}:?")
+    return hashlib.sha1("|".join(partes).encode()).hexdigest()
+
+
+def data_base_atual(planilha=None):
+    """Data-base das sugestões: a declarada na planilha (SINAPI, SICRO, GOINFRA); a fonte que ela não declara
+    fica com a edição mais recente do índice de tabelas (sei_tabelas)."""
+    import sei_tabelas
+    db = {}
+    if planilha:
+        try:
+            import sei_orcamento
+            dec, _ = sei_orcamento.data_base_da_planilha(planilha)
+            db = {f: m for f, m in dec.items() if f in ("SINAPI", "SICRO", "GOINFRA")}
+        except Exception as e:
+            N.evento("erro", onde="data-base da planilha", erro=repr(e)[:200])
+    for f in ("SINAPI", "SICRO", "GOINFRA_INFRA"):
+        meses = sei_tabelas.meses_no_indice(f)
+        if meses and f.split("_")[0] not in db:
+            db[f] = meses[-1]
+    return db
+
+
+def _versao_final(digitos):
+    M = _montagem()
+    est = M.estado_obra(digitos)
+    return {p: Path((est.get("aprovada", {}).get(p) or {}).get("arquivo") or (est.get("ultima") or {}).get(p) or "")
+            for p in M.PAPEIS}, est
+
+
+def juntar_ao_sei(digitos):
+    M = _montagem()
+    plan, est = _versao_final(digitos)
+    numero = est.get("numero") or numero_do_processo(digitos)
+    if not all(p.name and p.exists() for p in plan.values()):
+        N.enviar("❌ Não encontrei as três planilhas da versão final. Toque em 📐 Orçar projeto antes.")
+        return
+    with N.tarefa.trava:                              # trava antes da conferência (minutos de LibreOffice)
+        if N.tarefa.ocupada():
+            N.enviar(N.msg_ocupado())
+            return
+        N.tarefa.nome, N.tarefa.inicio, N.tarefa.parar = "juntar orçamento", time.time(), False
+    try:
+        _juntar_ao_sei(M, digitos, plan, est, numero)
+    finally:
+        N.tarefa.liberar()
+        N.tarefa.chrome = False
+
+
+def _juntar_ao_sei(M, digitos, plan, est, numero):
+    conf = M.conferir_final(plan)
+    if conf["erros"] or not conf["coerentes"]:
+        msgs = conf.get("mensagens") or []
+        N.enviar(f"🛑 Juntada bloqueada: a conferência da versão final achou {N.plural(conf['erros'], 'erro')}"
+               + ("" if conf["coerentes"] else " e as entradas de onerado, desonerado e memória não batem")
+               + ". Corrija a planilha e mande de novo."
+               + "".join(f"\n• {m}" for m in msgs[:5])
+               + (f"\n… e mais {len(msgs) - 5}" if len(msgs) > 5 else ""))
+        return
+    sessao = SC.sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
+    if sessao != 0:
+        N.enviar(f"⚠️ Não comecei: o SEI não está pronto ({N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
+               "e peça de novo.",
+               botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar")]]})
+        return
+    rev = est.get("rev", 1)
+    dir_rev = M.pasta_obra(digitos) / f"R{rev}"
+    arquivos = M.pdfs(dir_rev, plan)
+    novo = dir_rev / "sei.json"
+    nomes = {"onerado": f"Anexo V Orçamento Onerado R{rev:02d}", "desonerado": f"Anexo V Orçamento Desonerado R{rev:02d}",
+             "memoria": f"Anexo VIII Memória de Cálculo R{rev:02d}"}
+    anterior = {}
+    try:
+        anterior = json.loads(novo.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    N._gravar_json_atomico(novo, {"classificacao": [
+        {"arquivo": f"{a.stem} [{_hash_arquivo(plan[p], 8)}]{a.suffix}", "caminho": str(a), "tipo_sei": "Planilha", "nome_arvore": nomes[p], "formato": "nato-digital",
+         "data": datetime.now().strftime("%d/%m/%Y")} for p, a in zip(M.PAPEIS, arquivos)],
+        "anexados": anterior.get("anexados", [])})
+    painel = N.Painel("Juntar orçamento ao SEI", "📎")
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)
+    N.tarefa.painel, N.tarefa.chrome = painel, True
+    r = PN.rodar_preparar(["externo", numero, str(novo)], painel, 0.0, 0.95)
+    N.registrar("juntar orçamento ao SEI", f"{numero} R{rev}: {r.get('incluidos', 0)} PDF(s)")
+    painel.concluir(f"Processo <b>{N.esc(numero)}</b>: "
+                    f"{N.plural(r.get('incluidos', 0), 'PDF do orçamento incluído', 'PDFs do orçamento incluídos')} como "
+                    "documento externo. <b>Nada foi assinado nem enviado.</b>"
+                    + ("" if r.get("ok") else f"\n⚠️ {N.esc(r.get('mensagem', ''))}"), "✅" if r.get("ok") else "⚠️")
+
+
+def botoes_aprovacao(nome, legenda, pasta_id):
+    """Planilha recebida com o número de um processo que já tem orçamento do robô: oferece usá-la como aprovada."""
+    M = _montagem()
+    m = re.search(r"\d{2}\.\d{2}\.\d{9}-\d", legenda or "")
+    if not m:
+        return None
+    dig = re.sub(r"\D", "", m[0])
+    if not M.estado_obra(dig).get("rev"):
+        return None
+    papel = M.papel_do_nome(nome)
+    papeis = [papel] if papel else list(M.PAPEIS)
+    rot = {"onerado": "onerado", "desonerado": "desonerado", "memoria": "memória"}
+    return {"inline_keyboard": [[N.b(f"✅ Aprovar ({rot[p]})", f"op:apr:{dig}:{p}:{pasta_id}")]
+                                for p in papeis]}
+
+
+def projeto_para_orcar(msg):
+    """Arquivo de projeto mandado com a legenda "orçar <processo>" (ou "projeto <processo>"): devolve os dígitos."""
+    nome = ((msg.get("document") or {}).get("file_name") or "").lower()
+    leg = msg.get("caption") or ""
+    m = re.search(r"\d{2}\.\d{2}\.\d{9}-\d", leg)
+    if not m or not re.search(r"or[çc]a|projeto", leg, re.I) or not nome.endswith(EXT_PROJETO + (".zip",)):
+        return None
+    return re.sub(r"\D", "", m[0])
+
+
+def receber_projeto(msg, digitos):
+    M = _montagem()
+    d = msg["document"]
+    nome = re.sub(r"[^\w.\- ]", "_", d.get("file_name") or "projeto")
+    if d.get("file_size", 0) > PN.LIMITE_TELEGRAM_MB * 1048576:
+        N.enviar(f"⚠️ {nome} passa de {PN.LIMITE_TELEGRAM_MB} MB, o limite do Telegram para arquivos. Reduza o arquivo "
+               "e mande de novo.")
+        return
+    pasta = M.pasta_obra(digitos) / "projeto"
+    pasta.mkdir(parents=True, exist_ok=True)
+    arq = pasta / nome
+    arq.write_bytes(PN.baixar_do_telegram(d["file_id"]))
+    if arq.suffix.lower() == ".zip":
+        import shutil
+        import zipfile
+        total, recusados = 0, []
+        gravados, renomeados = set(), []
+        try:
+            with zipfile.ZipFile(arq) as z:
+                for i in z.infolist():
+                    alvo = pasta / Path(i.filename).name    # só o nome: nada sai da pasta do projeto
+                    if i.is_dir() or alvo.suffix.lower() not in EXT_PROJETO:
+                        continue
+                    if i.file_size > MAX_MEMBRO_ZIP or total + i.file_size > MAX_TOTAL_ZIP:
+                        recusados.append(i.filename)
+                        continue
+                    if alvo in gravados:                    # mesmo nome em subpastas: não sobrescreve o anterior
+                        alvo = pasta / (re.sub(r"[^\w.\- ]", "_", Path(i.filename).parent.name) + "_" + alvo.name)
+                        renomeados.append(alvo.name)
+                    gravados.add(alvo)
+                    total += i.file_size
+                    with z.open(i) as origem, open(alvo, "wb") as destino:
+                        shutil.copyfileobj(origem, destino, 1024 * 1024)
+        except zipfile.BadZipFile:
+            arq.unlink()
+            N.enviar(f"⚠️ Não consegui abrir {N.esc(nome)}: o arquivo .zip parece corrompido. Mande de novo.", html=True)
+            return
+        arq.unlink()
+        if renomeados:
+            N.enviar("ℹ️ Havia nomes repetidos em subpastas do zip; renomeei com o nome da pasta: "
+                   + N.esc(", ".join(renomeados[:10])), html=True)
+        if recusados:
+            N.enviar("⚠️ Não extraí estes arquivos do zip, grandes demais para processar: " + N.esc(", ".join(recusados[:10])),
+                   html=True)
+    N.registrar("projeto para orçar", f"{digitos}: {nome}")
+    menu_orcar(digitos)
+
+
+MARCA_DECISAO = {"manter": "✅", "retirar": "✖️", "alterar": "✏️"}
+POR_PAGINA_DECISOES = 8
+
+
+def _decididos(digitos):
+    """Itens decididos pelo robô na última revisão, maior R$ primeiro: (rev, itens). O botão leva a revisão e a
+    posição do item nesta lista (o id é longo e tem acento; o Telegram aceita só 64 bytes no botão)."""
+    M = _montagem()
+    rev = M.estado_obra(digitos).get("rev")
+    try:
+        r = json.loads((M.pasta_obra(digitos) / f"R{rev}" / "resultado.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return rev, []
+    return rev, sorted(r.get("decididos") or [], key=lambda d: (-(d.get("rs") or 0), d["id"]))
+
+
+def _decisao_atual(it, decisoes):
+    """(decisão gravada para o item, True se o valor do robô mudou mais de 2 % desde ela: volta a "a decidir")."""
+    M = _montagem()
+    d = next((x for x in decisoes if x.get("id") == it["id"]), None)
+    ant, v = (d or {}).get("valor_robo"), it.get("valor")
+    if d and isinstance(ant, (int, float)) and isinstance(v, (int, float)) and M.diverge(ant, v):
+        return None, True
+    return d, False
+
+
+def _num_br(v):
+    return f"{v:,.4f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".") \
+        if isinstance(v, (int, float)) else str(v if v is not None else "—")
+
+
+def _item_da_lista(digitos, rev, i):
+    """Item na posição i da revisão rev, ou None se a revisão mudou (lista velha) ou a posição não existe."""
+    atual, itens = _decididos(digitos)
+    if str(atual) != str(rev) or not (0 <= i < len(itens)):
+        N.enviar("⚠️ Esta lista é de uma revisão anterior do orçamento. Abra 🧑‍💼 Decisões do orçamentista no cartão "
+               "mais recente.")
+        return None
+    return itens[i]
+
+
+def lista_decisoes(digitos, pagina=1, msg_id=None):
+    M = _montagem()
+    rev, itens = _decididos(digitos)
+    if not itens:
+        N.enviar("Não há itens para decidir neste orçamento. Toque em 📐 Orçar projeto para montar uma revisão.")
+        return
+    decisoes = M.estado_obra(digitos).get("decisoes") or []
+    atuais = [_decisao_atual(it, decisoes) for it in itens]
+    voltaram = sum(1 for _, m in atuais if m)
+    a_decidir = sum(1 for d, _ in atuais if not d)
+    fora = sum(1 for it, (d, _) in zip(itens, atuais)            # gravadas depois da revisão: ainda fora da planilha
+               if d and [d.get(k) for k in ("decisao", "novo_valor", "justificativa")]
+               != [it.get(k) for k in ("decisao", "novo_valor", "justificativa")])
+    paginas = (len(itens) - 1) // POR_PAGINA_DECISOES + 1
+    pagina = min(max(pagina, 1), paginas)
+    l = [f"🧑‍💼 <b>Decisões do orçamentista</b> · R{rev} · processo {N.esc(numero_do_processo(digitos))}",
+         "",
+         "Calculei estes itens sem todos os dados no projeto. Decida cada um: manter, retirar ou alterar o valor. "
+         "O maior valor em R$ vem primeiro.",
+         f"⏳ {a_decidir} a decidir · decididos: {len(itens) - a_decidir} de {len(itens)}"]
+    if voltaram:
+        l.append(f"⚠️ {N.plural(voltaram, 'item voltou', 'itens voltaram')} a decidir: o valor que calculei mudou mais "
+                 "de 2 % desde a decisão.")
+    if fora:
+        l.append(f"ℹ️ {N.plural(fora, 'decisão ainda não entrou', 'decisões ainda não entraram')} na planilha. "
+                 "Toque em 🔁 Refazer com as decisões.")
+    l.append(f"Página {pagina} de {paginas}")
+    ini = (pagina - 1) * POR_PAGINA_DECISOES
+    teclado = []
+    for i in range(ini, min(ini + POR_PAGINA_DECISOES, len(itens))):
+        d, mudou = atuais[i]
+        marca = "⚠️" if mudou else MARCA_DECISAO.get((d or {}).get("decisao"), "⏳")
+        teclado.append([N.b(f"{marca} {_brl(itens[i].get('rs'))} · {itens[i]['descricao'][:45]}",
+                          f"od:it:{digitos}:{rev}:{i}")])
+    nav = ([N.b("◀️ Anterior", f"od:lst:{digitos}:{pagina - 1}")] if pagina > 1 else []) + \
+          ([N.b("▶️ Próxima", f"od:lst:{digitos}:{pagina + 1}")] if pagina < paginas else [])
+    teclado += [nav] if nav else []
+    teclado.append([N.b("🔁 Refazer com as decisões", f"od:gen:{digitos}")])
+    botoes = CM._filtrar(teclado)
+    if msg_id:
+        N.editar(msg_id, "\n".join(l), html=True, botoes=botoes)
+    else:
+        N.enviar("\n".join(l), html=True, botoes=botoes)
+
+
+def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
+    M = _montagem()
+    it = _item_da_lista(digitos, rev, i)
+    if not it:
+        return
+    d, mudou = _decisao_atual(it, M.estado_obra(digitos).get("decisoes") or [])
+    origem = it.get("origem") or ""
+    for prefixo, rotulo in (("premissa declarada —", "📌 Premissa (adotei sem dado do projeto):"),
+                            ("sugestão do robô —", "💡 Sugestão minha:")):
+        if origem.startswith(prefixo):
+            origem = f"{rotulo} {origem[len(prefixo):].strip()}"
+            break
+    else:
+        origem = f"De onde veio: {origem}"
+    _, itens = _decididos(digitos)
+    l = [f"🧑‍💼 <b>{N.esc(it['descricao'])}</b>", f"Item {i + 1} de {len(itens)} · R{rev}", "",
+         f"Valor que calculei: <b>{_num_br(it.get('valor'))} {N.esc(it.get('unidade') or '')}</b>",
+         f"Peso no orçamento onerado: <b>{_brl(it.get('rs'))}</b>", N.esc(origem[:900]), ""]
+    if mudou:
+        l.append("⚠️ O valor que calculei mudou mais de 2 % desde a decisão anterior. Decida de novo.")
+    if d:
+        l.append(f"{MARCA_DECISAO[d['decisao']]} {N.esc(M.frase_decisao(d).rstrip(' —'))} ({N.esc(d.get('servidor') or '')})")
+    else:
+        l.append("⏳ A decidir.")
+    if aviso:
+        l.append(aviso)
+    a = f"{digitos}:{rev}:{i}"
+    teclado = [[N.b("✅ Manter", f"od:m:{a}"), N.b("✖️ Retirar", f"od:r:{a}"), N.b("✏️ Alterar valor", f"od:a:{a}")]]
+    if d and d["decisao"] == "manter" and not d.get("justificativa"):
+        teclado.append([N.b("📝 Escrever o motivo (opcional)", f"od:j:{a}")])
+    teclado.append([N.b("⬅️ Voltar", f"od:lst:{digitos}:{i // POR_PAGINA_DECISOES + 1}")])
+    botoes = CM._filtrar(teclado)
+    if msg_id:
+        N.editar(msg_id, "\n".join(l), html=True, botoes=botoes)
+    else:
+        N.enviar("\n".join(l), html=True, botoes=botoes)
+
+
+def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa=""):
+    """Grava (ou troca) a decisão do item em estado_obra. Devolve o texto do problema, ou "" se gravou."""
+    M = _montagem()
+    d = {"id": it["id"], "decisao": decisao, "novo_valor": novo_valor, "justificativa": justificativa.strip(),
+         "servidor": US.nome_de(N.chat_atual()), "quando": datetime.now().isoformat(timespec="seconds"),
+         "rev": int(rev), "valor_robo": it.get("valor")}
+    try:
+        M.validar_decisoes([d])
+    except ValueError as e:
+        return str(e).split(": ", 1)[-1]
+    with _TRAVA_ORCANDO:                # revisão em andamento grava o estado no fim: a decisão se perderia
+        if digitos in ORCANDO:
+            return "estou refazendo o orçamento deste processo. Decida de novo quando a revisão nova chegar"
+        est = M.estado_obra(digitos)
+        est["decisoes"] = [x for x in est.get("decisoes") or [] if x.get("id") != it["id"]] + [d]
+        M.gravar_estado_obra(digitos, est)
+    N.registrar("decisão do orçamento", f"{digitos} R{rev} {it['id']}: {decisao}")
+    return ""
+
+
+EXEMPLO_ALTERAR = "<code>1,20; largura da vala no projeto revisado</code>"
+
+
+def pedir_texto_decisao(digitos, rev, i, modo):
+    """✖️ Retirar (r), ✏️ Alterar (a) ou o motivo opcional do ✅ Manter (m): espera o texto por 30 min."""
+    it = _item_da_lista(digitos, rev, i)
+    if not it:
+        return
+    N.ESPERAS[N.chat_atual()] = {"acao": "orc_decisao", "extra": f"{digitos}:{rev}:{modo}:{it['id']}",
+                             "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
+    titulo = N.esc(it["descricao"])
+    if modo == "r":
+        texto = (f"✖️ <b>Retirar do orçamento</b>\n{titulo}\n\nO item fica com zero na planilha; as fórmulas não mudam.\n"
+                 "Mande a justificativa: por que o item sai. Sem ela, não gravo.")
+    elif modo == "a":
+        texto = (f"✏️ <b>Alterar o valor</b>\n{titulo}\n\nValor que calculei: {_num_br(it.get('valor'))} "
+                 f"{N.esc(it.get('unidade') or '')}.\nMande o novo valor e a justificativa, separados por ponto e "
+                 f"vírgula. Exemplo: {EXEMPLO_ALTERAR}\nSem justificativa, não gravo.")
+    else:
+        texto = f"📝 <b>Motivo para manter</b>\n{titulo}\n\nMande o motivo em uma frase."
+    N.enviar(texto, html=True, botoes=MN.teclado("Digite aqui"))
+
+
+def responder_decisao(extra, texto):
+    digitos, rev, modo, id_ = extra.split(":", 3)
+    _, itens = _decididos(digitos)
+    i = next((k for k, it in enumerate(itens) if it["id"] == id_), None)
+    it = _item_da_lista(digitos, rev, i if i is not None else -1)
+    if not it:
+        return
+    texto = texto.strip()
+    if modo == "a":
+        valor, _, just = texto.partition(";")
+        valor, just = valor.strip(), just.strip()
+        if _montagem().numero(valor) is None:
+            problema = (f"“{N.esc(valor[:40])}” não é um número. Mande o novo valor e a justificativa, separados por "
+                        f"ponto e vírgula. Exemplo: {EXEMPLO_ALTERAR}")
+        elif not just:
+            problema = ("falta a justificativa. Mande o novo valor e o motivo, separados por ponto e vírgula. "
+                        f"Exemplo: {EXEMPLO_ALTERAR}")
+        else:
+            problema = gravar_decisao(digitos, it, rev, "alterar", valor, just)
+    elif modo == "r":
+        problema = ("falta a justificativa. Escreva por que o item sai do orçamento e mande de novo." if not texto
+                    else gravar_decisao(digitos, it, rev, "retirar", None, texto))
+    else:
+        problema = gravar_decisao(digitos, it, rev, "manter", None, texto)
+    if problema:
+        if "refazendo" not in problema:     # mesma espera: a pessoa corrige e manda de novo
+            N.ESPERAS[N.chat_atual()] = {"acao": "orc_decisao", "extra": extra, "ate": time.time() + 1800,
+                                     "unidade": sei_unidades.ativa()}
+        N.enviar(f"⚠️ Não gravei: {problema}", html=True)
+        return
+    tela_item_decisao(digitos, rev, i, aviso="✔️ Decisão gravada. Ela entra na planilha quando você tocar em "
+                                             "🔁 Refazer com as decisões.")
+
+
+# Contas em Python (sem Claude): respondem na hora e não gastam o plano. Botões op:rec, op:prc, op:prp, op:cmp.
+ESPERAS_ORC_NOVO = ("orc_recape", "orc_preco_busca", "orc_preco_pesq", "orc_comp")
+SOLUCOES_RECAPE = {"reconstrucao": "reconstrucao", "fresagem e recape": "fresagem_recape", "micro": "micro",
+                   "microrrevestimento": "micro", "lama": "lama", "lama asfaltica": "lama"}
+PREMISSAS_FORM = ("fresagem_cm", "cbuq_reconstrucao_cm", "cbuq_recape_cm", "base_cm", "dt_jazida_km", "dt_massa_km",
+                  "dt_entulho_km", "dt_ligante_km", "indice_pav")
+
+
+def _sa(s):
+    """Minúsculas, sem acento e sem espaço sobrando."""
+    import unicodedata
+    sem = "".join(c for c in unicodedata.normalize("NFD", str(s)) if not unicodedata.combining(c))
+    return " ".join(sem.lower().split())
+
+
+def _numero_br(s):
+    """'1500', '1.500' (milhar), '1.500,5' ou '12,5' → float; None se não for número positivo. Ponto sozinho com
+    outro tamanho de grupo ('1.5') é recusado: decimal é com vírgula."""
+    s = s.strip()
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+", s) or re.fullmatch(r"\d{1,3}(\.\d{3})*,\d+", s):
+        s = s.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d+,\d+", s):
+        s = s.replace(",", ".")
+    elif not re.fullmatch(r"\d+", s):
+        return None
+    v = float(s)
+    return v if v > 0 else None
+
+
+def _mes_aaaa_mm(s):
+    m = re.fullmatch(r"(\d{1,2})/(\d{4})", s.strip())
+    return f"{m.group(2)}-{int(m.group(1)):02d}" if m and 1 <= int(m.group(1)) <= 12 else None
+
+
+def form_recape():
+    import sei_recape
+    linhas = ["área: ", "solução: ", "data-base: ", "regime: "] + [
+        f"{sei_recape.PREMISSAS[k][2]} ({sei_recape.PREMISSAS[k][1]}): " if sei_recape.PREMISSAS[k][1] else
+        f"{sei_recape.PREMISSAS[k][2]}: " for k in PREMISSAS_FORM]
+    return ("🛣️ <b>Orçar recapeamento</b>\nCopie o modelo, preencha e mande de volta (um campo por linha). "
+            "Só <b>área</b> e <b>solução</b> são obrigatórias; o resto em branco usa o padrão.\n"
+            "<code>" + "\n".join(linhas) + "</code>\n"
+            "Área em m² (milhar com ponto, decimal com vírgula: 1.500 ou 1.500,5). Solução: reconstrução, "
+            "fresagem e recape, micro ou lama. Data-base: MM/AAAA (em branco, a "
+            "mais nova que o robô tem). Regime: onerado ou desonerado (padrão onerado). As demais linhas trocam as "
+            "premissas do orçamento; mande só as que quiser mudar.")
+
+
+def ler_form_recape(texto):
+    """Formulário do recapeamento → ({area_m2, solucao, mes, regime, premissas}, [erros em linguagem simples])."""
+    import sei_recape
+    rotulos = {_sa(sei_recape.PREMISSAS[k][2]): k for k in PREMISSAS_FORM}
+    d, erros = {"area_m2": None, "solucao": None, "mes": None, "regime": "onerado", "premissas": {}}, []
+    for linha in texto.splitlines():
+        chave, _, valor = linha.partition(":")
+        chave, valor = _sa(re.sub(r"\([^)]*\)\s*$", "", chave)), valor.strip()
+        if not chave or not valor:
+            continue
+        if chave in ("area", "area m2"):
+            d["area_m2"] = _numero_br(valor)
+            if d["area_m2"] is None:
+                erros.append(f"área “{valor}”: mande um número maior que zero, em m² (ex.: 1500, 1.500 ou 1.500,5; "
+                             "use vírgula para decimais)")
+        elif chave == "solucao":
+            d["solucao"] = SOLUCOES_RECAPE.get(_sa(valor))
+            if not d["solucao"]:
+                erros.append(f"solução “{valor}”: use reconstrução, fresagem e recape, micro ou lama")
+        elif chave in ("data-base", "data base"):
+            d["mes"] = _mes_aaaa_mm(valor)
+            if not d["mes"]:
+                erros.append(f"data-base “{valor}”: use MM/AAAA (ex.: 08/2026)")
+        elif chave == "regime":
+            d["regime"] = _sa(valor)
+            if d["regime"] not in ("onerado", "desonerado"):
+                erros.append(f"regime “{valor}”: use onerado ou desonerado")
+        elif chave in rotulos:
+            v = _numero_br(valor)
+            if v is None:
+                erros.append(f"{linha.partition(':')[0].strip()} “{valor}”: mande um número maior que zero "
+                             "(use vírgula para decimais)")
+            else:
+                d["premissas"][rotulos[chave]] = v
+        else:
+            erros.append(f"“{linha.partition(':')[0].strip()}” não é um campo do modelo")
+    if d["area_m2"] is None and not any(e.startswith("área") for e in erros):
+        erros.append("falta a área, em m² (ex.: área: 1500)")
+    if d["solucao"] is None and not any(e.startswith("solução") for e in erros):
+        erros.append("falta a solução: reconstrução, fresagem e recape, micro ou lama")
+    return d, erros
+
+
+def _fonte_projetos(token):
+    """FONTE digitada (chave inteira ou começo único, sem hífen) → (chave de sei_projetos_preco.FONTES, erro)."""
+    import sei_projetos_preco as P
+    t = token.upper().replace("-", "")
+    achadas = [k for k in P.FONTES if k == t] or [k for k in P.FONTES if k.startswith(t)]
+    if len(achadas) == 1:
+        return achadas[0], None
+    if achadas:
+        return None, f"fonte “{token}” é ambígua; escreva uma destas: {', '.join(achadas)}"
+    return None, f"“{token}” não é uma fonte (ex.: SUDECAP, DERMG, GOINFRA ou UNIDADE_R1)"
+
+
+def ler_linha_pesquisa(linha):
+    """'serviço | unidade | quantidade | FONTE código | …' → ({servico, unidade, quantidade, refs}, erro|None)."""
+    campos = [c.strip() for c in linha.split("|")]
+    if len(campos) < 4 or not all(campos[:3]):
+        return None, f"“{linha.strip()[:50]}”: use serviço | unidade | quantidade | FONTE código"
+    qtd = _numero_br(campos[2])
+    if qtd is None:
+        return None, (f"“{campos[0]}”: quantidade “{campos[2]}” não é um número maior que zero "
+                      "(use vírgula para decimais)")
+    refs = []
+    for c in campos[3:]:
+        partes = c.split()
+        if len(partes) != 2:
+            return None, f"“{campos[0]}”: “{c}” não é FONTE código"
+        fonte, erro = _fonte_projetos(partes[0])
+        if erro:
+            return None, f"“{campos[0]}”: {erro}"
+        if fonte in dict(refs):
+            return None, f"“{campos[0]}”: a fonte {fonte} aparece mais de uma vez; ponha só um código por fonte"
+        refs.append((fonte, partes[1]))
+    return {"servico": campos[0], "unidade": campos[1], "quantidade": qtd, "refs": refs}, None
+
+
+def ler_pedido_composicao(texto):
+    """'FONTE código [regime] [MM/AAAA] [base]' → ((fonte, código, regime, mês AAAA-MM|None, base|None), erro|None).
+    A base (SINAPI ou GOINFRA, padrão SINAPI) só vale para a SEINFRA."""
+    t = texto.split()
+    if len(t) < 2 or t[0].upper() not in ("SINAPI", "SICRO", "GOINFRA", "SEINFRA"):
+        return None, "use FONTE código (SINAPI, SICRO, GOINFRA ou SEINFRA), ex.: SINAPI 92824 desonerado"
+    fonte, regime, mes, base = t[0].upper(), "onerado", None, None
+    for x in t[2:]:
+        if _sa(x) in ("onerado", "desonerado"):
+            regime = _sa(x)
+        elif _mes_aaaa_mm(x):
+            mes = _mes_aaaa_mm(x)
+        elif fonte == "SEINFRA" and x.upper() in ("SINAPI", "GOINFRA"):
+            base = x.upper()
+        else:
+            return None, (f"não entendi “{x}”: depois do código, só o regime (onerado ou desonerado), o mês (MM/AAAA)"
+                          + (" e a base (SINAPI ou GOINFRA)" if fonte == "SEINFRA" else ""))
+    return (fonte, t[1], regime, mes, "SINAPI" if fonte == "SEINFRA" and not base else base), None
+
+
+def _mes_mais_novo_comp(fonte):
+    """Mês (AAAA-MM) mais novo com índice de composições da fonte; None se não há."""
+    import sei_composicoes as C
+    return max(C.meses(fonte), default=None)
+
+
+def _mes_txt(mes):
+    return f"{mes[5:]}/{mes[:4]}"
+
+
+def _orc_seguro(rotulo, funcao, *args):
+    """Roda a conta; erro vira mensagem simples e linha no log, nunca derruba o robô."""
+    try:
+        funcao(*args)
+    except Exception as e:
+        N.evento("erro", onde=rotulo, erro=repr(e)[:300])
+        N.enviar(f"❌ Não consegui concluir ({rotulo}). Confira os dados e tente de novo; se continuar, avise o "
+               "administrador.")
+
+
+def _enviar_planilha(gerar, resultado, nome, legenda):
+    with tempfile.TemporaryDirectory() as tmp:
+        N.enviar_arquivo(gerar(resultado, Path(tmp) / nome), legenda)
+
+
+def _recapear(d):
+    import sei_recape
+    import sei_tabelas as T
+    mes = d["mes"] or max(T.meses_no_indice("GOINFRA_INFRA"), default=None)
+    if not mes:
+        N.enviar("⚠️ O robô ainda não tem nenhuma tabela de preços da GOINFRA. Avise o administrador.")
+        return
+    try:
+        res = sei_recape.orcar(d["area_m2"], d["solucao"], mes, d["regime"], **d["premissas"])
+    except ValueError as e:
+        N.enviar(f"⚠️ Não consegui orçar: {N.esc(str(e))}.", html=True)
+        return
+    N.registrar("orçamento de recapeamento", f"{d['solucao']} {d['area_m2']} m²")
+    N.enviar(sei_recape.texto(res))
+    _enviar_planilha(sei_recape.planilha, res, "orcamento_recapeamento.xlsx", "🛣️ Planilha do recapeamento")
+
+
+def _buscar_projetos(termo):
+    import sei_projetos_preco as P
+    achados = P.buscar(termo)
+    if not achados:
+        N.enviar(f"Não achei preço de projeto com “{termo}”. Tente menos palavras ou outro termo "
+               "(se o índice ainda não foi montado, ele é montado na atualização da noite).")
+        return
+    linhas = [f"💲 <b>Preços de projetos</b> · “{N.esc(termo)}”"]
+    for fonte in P.FONTES:
+        itens = [i for i in achados if i["fonte"] == fonte]
+        if not itens:
+            continue
+        f = P.FONTES[fonte]
+        linhas.append(f"\n<b>{N.esc(f['rotulo'])}</b> (na pesquisa, escreva <code>{fonte}</code>)")
+        for i in itens[:8]:
+            marca = (f" · preço de {f['regional']}" if f["regional"] else "") + (" · rascunho" if f["rascunho"] else "")
+            linhas.append(f"• <code>{N.esc(i['codigo'])}</code> {N.esc(i['descricao'][:70])} · {N.esc(i['unidade'])} · "
+                          f"{_brl(i['preco'])} · {N.esc(str(i['data_base']))}{marca}")
+        if len(itens) > 8:
+            linhas.append(f"… e mais {len(itens) - 8} nesta fonte; use mais palavras para afinar.")
+    N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": [[N.b("📋 Montar a pesquisa", "op:prp")]]})
+
+
+def _montar_pesquisa(itens):
+    import sei_projetos_preco as P
+    res = P.pesquisa(itens)
+    N.registrar("pesquisa de preços de projetos", f"{len(itens)} serviço(s)")
+    N.enviar(P.texto(res))
+    _enviar_planilha(P.planilha, res, "pesquisa_precos_projetos.xlsx", "💲 Planilha da pesquisa de preços")
+
+
+def _abrir_composicao(pedido):
+    import sei_composicoes as C
+    fonte, codigo, regime, mes, base = pedido
+    mes = mes or _mes_mais_novo_comp(fonte)
+    if not mes:
+        N.enviar(f"Ainda não há composições montadas para {fonte}. O índice é montado na atualização da noite.")
+        return
+    comp = C.abrir(fonte, mes, codigo, regime, base) if base else C.abrir(fonte, mes, codigo, regime)
+    if comp is None:
+        N.enviar(f"Não achei a composição {codigo} do {fonte} em {_mes_txt(mes)}. Confira o código.")
+        return
+    cabeca = f"🧩 {fonte} {codigo} · {_mes_txt(mes)} · {regime}" + (f" · base {base}" if base else "") + "\n"
+    if comp.get("itens") == [] and "total" in comp and comp["total"] is None:   # sem índice ou fonte: só o aviso
+        N.enviar(cabeca + "\n".join(f"⚠️ {a}" for a in comp.get("alertas") or ["composição sem itens"]))
+        return
+    N.enviar(cabeca + C.texto(comp))
+
+
+def responder_orcamento_novo(acao, texto):
+    """Resposta digitada às três entradas novas. Erro no que foi digitado: diz qual e espera de novo."""
+    erros, tarefa = [], None
+    if acao == "orc_recape":
+        d, erros = ler_form_recape(texto)
+        tarefa = (_orc_seguro, "orçamento de recapeamento", _recapear, d)
+    elif acao == "orc_preco_busca":
+        tarefa = (_orc_seguro, "busca de preços de projetos", _buscar_projetos, texto.strip())
+    elif acao == "orc_preco_pesq":
+        import sei_projetos_preco as P
+        indice = P.carregar()
+        indexados = {(i["fonte"], i["codigo"]): i for i in (indice or {}).get("itens", [])}
+        itens = []
+        if indice is None:
+            erros.append("o índice de preços de projetos ainda não foi montado (a atualização da noite monta)")
+        for linha in (x for x in texto.splitlines() if x.strip()):
+            it, erro = ler_linha_pesquisa(linha)
+            precos = {}
+            for fonte, cod in (it or {}).get("refs", []):
+                achado = indexados.get((fonte, cod))
+                if achado is None:
+                    if indice is not None:
+                        erros.append(f"“{it['servico']}”: não achei o código {cod} em {P.FONTES[fonte]['rotulo']}")
+                else:
+                    precos[fonte] = (cod, achado["preco"])
+            if erro:
+                erros.append(erro)
+            elif it and indice is not None:
+                itens.append({"servico": it["servico"], "unidade": it["unidade"], "quantidade": it["quantidade"],
+                              "precos": precos})
+        if not itens and not erros:
+            erros.append("não encontrei nenhuma linha; use serviço | unidade | quantidade | FONTE código")
+        tarefa = (_orc_seguro, "pesquisa de preços de projetos", _montar_pesquisa, itens)
+    elif acao == "orc_comp":
+        pedido, erro = ler_pedido_composicao(texto)
+        erros = [erro] if erro else []
+        tarefa = (_orc_seguro, "abertura de composição", _abrir_composicao, pedido)
+    if erros:
+        N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": "", "ate": time.time() + 900, "unidade": sei_unidades.ativa()}
+        N.enviar("⚠️ Não entendi:\n" + "\n".join(f"• {N.esc(e)}" for e in erros) + "\nCorrija e mande de novo. O que você "
+               f"mandou, para copiar:\n<code>{N.esc(texto)}</code>", html=True)
+    else:
+        N.em_thread(*tarefa)
+    return True
+
+
+def pedir_orcamento_novo(sub):
+    """Botões op:rec, op:prc, op:prp e op:cmp: guarda a espera e mostra o que mandar."""
+    acao, aviso = {
+        "rec": ("orc_recape", None),
+        "prc": ("orc_preco_busca", "💲 <b>Preços de projetos</b>\nDigite o que procura (ex.: "
+                                   "<code>projeto geométrico</code> ou <code>sondagem</code>). Mostro o preço de cada "
+                                   "fonte, com código, unidade e data-base."),
+        "prp": ("orc_preco_pesq", "📋 <b>Pesquisa de preços</b>\nUma linha por serviço, no formato\n"
+                                  "<code>serviço | unidade | quantidade | FONTE código | FONTE código</code>\n"
+                                  "Ex.: <code>Projeto geométrico | km | 3 | SUDECAP_CONSULTORIA 62.03.01 | "
+                                  "GOINFRA_PROJETOS 45831</code>\nÉ o preço sem BDI que entra; o critério segue a IN 001/2022-SEMAD."),
+        "cmp": ("orc_comp", "🧩 <b>Abrir composição</b>\nDigite <code>FONTE código [regime] [MM/AAAA]</code>, ex.: "
+                            "<code>SINAPI 92824 desonerado</code>, <code>SICRO 4011463</code>, "
+                            "<code>GOINFRA 41811</code>, <code>SEINFRA 20-005 onerado GOINFRA</code> (a base da "
+                            "SEINFRA é SINAPI ou "
+                            "GOINFRA; sem base, SINAPI). Sem mês, uso o mais novo; sem regime, onerado."),
+    }[sub]
+    N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": "", "ate": time.time() + 900, "unidade": sei_unidades.ativa()}
+    dica = {"rec": "área: 1500", "prc": "projeto geométrico", "prp": "serviço | unidade | quantidade | FONTE código",
+            "cmp": "SINAPI 92824 desonerado"}[sub]
+    N.enviar(aviso or form_recape(), html=True, botoes=MN.teclado(dica))
+
+
+def tratar_botao_orcar(acao, resto, msg_id):
+    if sei_unidades.ativa() != "GERCON":
+        N.enviar("🔒 O orçamento a partir de projeto só existe na caixa da GERCON. Para usá-lo, troque de caixa em "
+               "📍 Caixas.")
+        return
+    partes = resto.split(":")
+    sub, digitos = partes[0], (partes[1] if len(partes) > 1 else "")
+    if digitos and not digitos.isdigit():        # botão forjado: o número vira nome de pasta (pasta_obra)
+        return
+    if acao == "op" and sub == "ini":
+        menu_orcar(digitos, msg_id)
+    elif acao == "op" and sub == "ok":
+        N.editar(msg_id, "⏳ Orçando o projeto…")
+        N.em_thread(orcar_projeto, digitos)
+    elif acao == "op" and sub == "x":
+        N.editar(msg_id, "✖️ Orçamento cancelado.")
+    elif acao == "op" and sub in ("rec", "prc", "prp", "cmp"):
+        pedir_orcamento_novo(sub)
+    elif acao == "op" and sub == "inf":
+        N.ESPERAS[N.chat_atual()] = {"acao": "orc_info", "extra": digitos, "ate": time.time() + 900}
+        N.enviar(FORM_INFO_OBRA, html=True, botoes=MN.teclado("prazo: 8"))
+    elif acao == "op" and sub == "apr" and len(partes) >= 4:
+        M = _montagem()
+        papel, pasta_id = partes[2], partes[3]
+        pasta = sei_unidades.raiz() / "envios" / "orcamentos" / re.sub(r"[^\w]", "", pasta_id)
+        try:                                        # a planilha conferida (não o comparativo_R+1 gerado ao lado)
+            arq = pasta / Path(json.loads((pasta / "conferencia.json").read_text(encoding="utf-8"))["arquivo"]).name
+        except (OSError, ValueError, KeyError, TypeError):
+            arq = None
+        if not arq or not arq.exists():
+            arq = next((a for a in sorted(pasta.glob("*")) if a.suffix.lower() in (".xls", ".xlsx", ".xlsm")
+                        and not a.name.lower().startswith("comparativo_")), None)
+        if not arq or papel not in M.PAPEIS:
+            N.enviar("⚠️ Não encontrei a planilha recebida. Mande-a de novo com o número do processo na legenda.")
+            return
+        with _TRAVA_ORCANDO:            # o orçamento em andamento grava o estado no fim: a aprovação se perderia
+            if digitos in ORCANDO:
+                N.enviar("⏳ Estou refazendo o orçamento deste processo. Aprove de novo quando a revisão chegar.")
+                return
+        M.marcar_aprovada(digitos, arq, papel, "telegram")
+        N.registrar("orçamento aprovado", f"{digitos} {papel}: {arq.name}")
+        N.editar(msg_id, f"✅ {N.esc(arq.name)} é agora a versão aprovada ({papel}). A próxima revisão parte dela.", html=True)
+    elif acao == "oj" and sub == "sei":
+        plan, est = _versao_final(digitos)
+        origem = "aprovada pelo orçamentista" if est.get("aprovada") else f"R{est.get('rev')}, que preparei"
+        N.editar(msg_id, f"📎 <b>Juntar ao SEI</b> o orçamento ({origem}) do processo "
+                       f"{N.esc(est.get('numero') or digitos)}?\nIncluo 3 PDFs como documento externo: Anexo V onerado, "
+                       "Anexo V desonerado e Anexo VIII memória de cálculo. Antes, confiro a versão final; se houver "
+                       "erro, não incluo nada. <b>Nada é assinado nem enviado.</b>", html=True,
+               botoes={"inline_keyboard": [[N.b("✅ Juntar", f"oj:ok:{digitos}"), N.b("✖️ Cancelar", f"op:x:{digitos}")]]})
+    elif acao == "oj" and sub == "ok":
+        N.editar(msg_id, "📎 Conferindo a versão final e juntando ao SEI…")
+        N.em_thread(juntar_ao_sei, digitos)
+    elif acao == "od" and sub == "lst":
+        lista_decisoes(digitos, int(partes[2]) if len(partes) > 2 and partes[2].isdigit() else 1, msg_id)
+    elif acao == "od" and sub in ("it", "m", "r", "a", "j") and len(partes) >= 4 and partes[3].isdigit():
+        rev, i = partes[2], int(partes[3])
+        if sub == "it":
+            tela_item_decisao(digitos, rev, i, msg_id)
+        elif sub == "m":
+            it = _item_da_lista(digitos, rev, i)
+            problema = gravar_decisao(digitos, it, rev, "manter") if it else None
+            if problema:
+                N.enviar(f"⚠️ Não gravei: {problema}")
+            elif it:
+                tela_item_decisao(digitos, rev, i, msg_id, aviso="✔️ Decisão gravada. Ela entra na planilha quando "
+                                                                 "você tocar em 🔁 Refazer com as decisões.")
+        else:
+            pedir_texto_decisao(digitos, rev, i, {"j": "m"}.get(sub, sub))
+    elif acao == "od" and sub == "gen":
+        N.editar(msg_id, "⏳ Refazendo o orçamento com as decisões…")
+        N.em_thread(orcar_projeto, digitos)
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402
+import jasei.processo_novo as PN  # noqa: E402
+import jasei.redacao as RD  # noqa: E402
+import jasei.sei_chrome as SC  # noqa: E402
+import jasei.cota_claude as Q  # noqa: E402
+import jasei.usuarios as US  # noqa: E402
+import jasei.analise as AN  # noqa: E402
+import jasei.menu as MN  # noqa: E402
+import jasei.comandos as CM  # noqa: E402

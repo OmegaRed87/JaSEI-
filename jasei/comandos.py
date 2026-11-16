@@ -1,0 +1,1357 @@
+"""jasei/comandos.py - parte do robô do Já SEI! separada do sei_bot.py.
+O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import functools
+import hashlib
+import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import jasei.nucleo as N  # noqa: E402,F401
+import jasei.dom as D  # noqa: E402,F401
+import jasei.unidades.gercon as G  # noqa: E402,F401
+import jasei.relatorios as R  # noqa: E402,F401
+import jasei.pergunte as PG  # noqa: E402,F401
+import jasei.unidades.gerest as E  # noqa: E402,F401
+import jasei.processo_novo as PN  # noqa: E402,F401
+import jasei.redacao as RD  # noqa: E402,F401
+import jasei.sei_chrome as SC  # noqa: E402,F401
+import jasei.cota_claude as Q  # noqa: E402,F401
+import jasei.rotinas as RT  # noqa: E402,F401
+import jasei.usuarios as US  # noqa: E402,F401
+import jasei.analise as AN  # noqa: E402,F401
+import jasei.gestao as GS  # noqa: E402,F401
+import jasei.documentos as DC  # noqa: E402,F401
+import jasei.menu as MN  # noqa: E402,F401
+import jasei.roteador as RO  # noqa: E402,F401
+
+
+FILTROS_LONGOS = {}             # filtros que não cabem nos 64 bytes do botão
+
+
+def codificar_filtro(filtro):
+    if len(filtro.encode()) <= 44:
+        return filtro
+    chave = "#" + D.hashlib_curto(filtro)         # estável entre reinícios: botão antigo abre o mesmo filtro
+    FILTROS_LONGOS[chave] = filtro
+    return chave
+
+
+def teclado_caixa(filtro, pagina, paginas):
+    f = codificar_filtro(filtro)
+    palavras = " ".join(t for t in filtro.split() if not t.startswith("@"))
+    ativo = next((t for t in filtro.split() if t.startswith("@")), "")
+
+    def rapido(chave, rotulo):
+        novo = (f"{chave} {palavras}".strip() if chave != ativo else palavras)    # tocar de novo desliga
+        return {"text": ("✅ " if chave == ativo else "") + rotulo, "callback_data": f"cx:1:{codificar_filtro(novo)}"}
+
+    linhas = []
+    if paginas > 1:
+        linhas.append([{"text": "◀️ Primeira", "callback_data": f"cx:1:{f}"},
+                       {"text": "◀️", "callback_data": f"cx:{max(1, pagina - 1)}:{f}"},
+                       {"text": f"{pagina}/{paginas}", "callback_data": "noop"},
+                       {"text": "▶️", "callback_data": f"cx:{min(paginas, pagina + 1)}:{f}"},
+                       {"text": "▶️ Última", "callback_data": f"cx:{paginas}:{f}"}])
+    linhas.append([rapido("@meus", "👤 Atribuídos a mim"), rapido("@externo", "⚖️ MP, Justiça e controle")])
+    linhas.append([rapido("@alta", "🔴 Alta"), rapido("@media", "🟡 Média"), rapido("@sem_analise", "🧠 Sem análise")])
+    linhas.append([rapido("@sem_atribuicao", "👤 Sem atribuição"), rapido("@novos", "🆕 Novos"),
+                   rapido("@30dias", "⏳ +30 dias")])
+    linhas.append([rapido("@nao_vis", "🆕 Não visualizados"), rapido("@andamento", "📋 Com andamento"),
+                   rapido("@fora", "📤 Fora da competência")])
+    linhas.append([rapido("@prazo", "📅 Prazo"), rapido("@assinar", "✍️ A assinar"),
+                   {"text": "📋 Painel", "callback_data": "go:painel"}])
+    ultima = [{"text": "🔎 Buscar", "callback_data": "ask:buscar"}, {"text": "🔄 Atualizar", "callback_data": f"cx:{pagina}:{f}"}]
+    if filtro:
+        ultima.insert(0, {"text": "✖️ Limpar filtro", "callback_data": "cx:1:"})
+    linhas.append(ultima)
+    linhas.append([{"text": "🏠 Início", "callback_data": "aj:inicio"}])
+    return {"inline_keyboard": linhas}
+
+
+def cmd_caixa(texto, msg_id=None, pagina=1):
+    """Caixa numa mensagem só: ◀️ ▶️ trocam a página e os filtros editam a mesma mensagem."""
+    filtro = texto.split(maxsplit=1)[1] if len(texto.split()) > 1 else ""
+    filtro = " ".join(t for t in filtro.split() if t.lower() != "tudo")     # "tudo" = todas as páginas
+    try:
+        r = N.modulo_resumo().caixa_pagina(filtro, pagina, eu=US.quem_sou(N.chat_atual()))
+    except Exception as e:
+        N.enviar(f"❌ Não consegui montar a caixa. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
+        return
+    texto_msg = r["texto"]
+    if US.multiunidade(N.chat_atual()):
+        texto_msg = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto_msg
+    if N.tarefa.ocupada():
+        texto_msg = f"⏳ <i>Estou fazendo outra tarefa: {N.tarefa.nome}. Os dados podem mudar quando ela terminar.</i>\n\n" + texto_msg
+    botoes = teclado_caixa(filtro, r["pagina"], r["paginas"])
+    if msg_id:
+        N.editar(msg_id, texto_msg, botoes=botoes)
+    else:
+        N.enviar(texto_msg, html=True, botoes=botoes)
+
+
+def cmd_painel(msg_id=None):
+    """🧭 Pendências da caixa em grupos; cada grupo abre a caixa já filtrada."""
+    try:
+        texto_msg, grupos = N.modulo_resumo().painel(eu=US.quem_sou(N.chat_atual()))
+    except Exception as e:
+        N.enviar(f"❌ Não consegui montar o painel. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
+        return
+    bts = [N.b(f"{rot.split(' ', 1)[0]} {rot.split(' ', 1)[1]} ({n})", f"cx:1:{f}") for f, rot, n in grupos]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("📊 Gargalos", "go:gargalos"), N.b("📅 Reunião", "go:reuniao")],
+                                                               [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]
+    teclado = _filtrar(teclado)
+    if msg_id:
+        N.editar(msg_id, texto_msg, botoes=teclado)
+    else:
+        N.enviar(texto_msg, html=True, botoes=teclado)
+
+
+def cmd_auditoria(texto):
+    """/auditoria <processo ou nome>: as últimas ações registradas que citam o termo."""
+    termo = texto.split(maxsplit=1)[1].strip() if len(texto.split()) > 1 else ""
+    if not termo:
+        N.enviar("Mande o que procurar. Ex.: /auditoria 25.18.000003980-3 ou /auditoria Bruno")
+        return
+    digitos = re.sub(r"\D", "", termo)
+    alvo = N.normalizar_txt(termo)
+    achadas = []
+    try:
+        for linha in N.ARQ_ATIVIDADE.read_text(encoding="utf-8").splitlines():
+            try:
+                x = json.loads(linha)
+            except ValueError:
+                continue
+            texto_x = f"{x.get('nome', '')} {x.get('acao', '')} {x.get('detalhe', '')}"
+            if alvo in N.normalizar_txt(texto_x) or (len(digitos) >= 13 and digitos in re.sub(r"\D", "", texto_x)):
+                achadas.append(x)
+    except FileNotFoundError:
+        pass
+    if not achadas:
+        N.enviar(f"Não há registro com “{termo}”. Confira a grafia ou tente outro termo.")
+        return
+    linhas = [f"📋 <b>Auditoria · {N.h_(termo)}</b> · {N.plural(len(achadas), 'registro')} (mostro os 25 mais recentes)"]
+    for x in reversed(achadas[-25:]):
+        linhas.append(f"• {x['t'][8:10]}/{x['t'][5:7]} {x['t'][11:16]} · {N.h_(x.get('nome', ''))} · {N.h_(x.get('acao', ''))}: "
+                      f"{N.h_(str(x.get('detalhe', ''))[:120])}")
+    for parte in N.modulo_resumo().partir("\n".join(linhas), 3800):
+        N.enviar(parte, html=True)
+
+
+def cmd_buscar(texto):
+    consulta = texto.split(maxsplit=1)[1] if len(texto.split()) > 1 else ""
+    m_doc = re.fullmatch(r"\s*(?:sei\s*(?:n[ºo°.]*)?\s*|doc(?:umento)?\s*)?(\d{6,9})\s*", consulta, re.I)
+    if m_doc:                                    # número de documento: base local e, se não houver, o SEI
+        SC.abrir_documento_sei(m_doc.group(1))
+        return
+    if N.numeros_do_texto(consulta) and not re.sub(r"[\d.\-/\s]", "", consulta):
+        cmd_processo(f"/processo {consulta}")    # número de processo: cartão ou busca no SEI
+        return
+    if consulta:
+        N.enviar("🔎 Buscando… A primeira busca depois de uma leitura grande do SEI pode levar alguns segundos.")
+    try:
+        msgs = N.modulo_resumo().busca_mensagens(consulta)
+    except Exception as e:
+        msgs = [f"❌ Não consegui fazer a busca. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
+    for m in msgs:
+        N.enviar(m, html=True)
+        time.sleep(0.4)
+
+
+def cmd_palavras(texto):
+    resto = texto.split(maxsplit=1)[1].strip() if len(texto.split()) > 1 else ""
+    try:
+        sys.path.insert(0, str(N.BASE))
+        import importlib, sei_busca
+        N._recarregar(sei_busca)
+        if resto.startswith("+"):
+            ok = sei_busca.adicionar_termo(resto[1:])
+            N.enviar("✅ Termo acrescentado. Os processos são marcados de novo na próxima busca ou planilha."
+                   if ok else "Esse termo já está na lista ou veio vazio.")
+        elif resto.startswith("-"):
+            ok = sei_busca.remover_termo(resto[1:])
+            N.enviar("✖️ Termo retirado da lista." if ok else "Não achei esse termo na lista. Mande /palavras para ver a lista.")
+        N.enviar(N.modulo_resumo().palavras_mensagem(), html=True)
+    except Exception as e:
+        N.enviar(f"❌ Não consegui alterar a lista. Tente de novo; se o erro continuar, avise o administrador. ({e})")
+
+
+def _filtrar(teclado):
+    nivel = US.nivel_de(N.chat_atual())
+    linhas = [[x for x in linha if US.permitido(nivel, botao=x["callback_data"])] for linha in teclado]
+    return {"inline_keyboard": [l for l in linhas if l]}
+
+
+def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revisao=False):
+    """Botões principais do cartão. A ação de análise depende do que já foi feito:
+    sem análise → 🧠 Analisar · análise comum → 🔬 Análise profunda · profunda → 🔬 Refazer profunda.
+    (Com movimentação nova, a análise é atualizada sozinha.) O resto fica em 🛠️ Mais ações."""
+    if not tem_analise:
+        analise = N.b("🧠 Analisar", f"anl:{digitos}")
+    elif profundidade == "minuciosa":
+        analise = N.b("🔬 Refazer aprofundada", f"am:{digitos}")
+    else:
+        analise = N.b("🔬 Análise aprofundada", f"am:{digitos}")
+    # 2026-11-14.2 (cartão em 2 colunas, 3–4 linhas): ler · analisar · produzir · mais. 📐 Desenhos fica no filtro da aba
+    # 📎 Documentos; 📐 Relatório técnico foi para Mais ações e ✍️ Resposta automática para 📝 Produzir documento;
+    # 📥 Caixa sempre no fim (🏠 Início completa a linha quando sobra um botão).
+    nivel = US.nivel_de(N.chat_atual())
+    botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📋 Completo", f"full:{digitos}"), analise]
+    if tem_analise and analise_nao_e_opus(digitos):     # análise de Sonnet (padrão ou profunda híbrida)
+        botoes.append(N.b("🔬 Aprofundar com Opus", f"ao:{digitos}"))
+    botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}")]
+    mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
+    if mid:
+        botoes.append(N.b("⚖️ Justificativas", f"mf:{mid}"))
+    mais = "🛠️ Mais ações" + (" (📌)" if nivel == "admin" and R.acompanhado(digitos) else "")
+    if sum(map(len, botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"])) > 1:
+        botoes.append(N.b(mais, f"pm:{digitos}"))           # só aparece se houver ação permitida lá dentro
+    botoes = [x for x in botoes if US.permitido(nivel, botao=x["callback_data"])]
+    botoes.append(N.b("📥 Caixa", "go:caixa"))           # 2026-11-14.3: a Caixa sempre no cartão (pedido do dono)
+    if len(botoes) % 2:
+        botoes.append(N.b("🏠 Início", "aj:inicio"))
+    teclado = [botoes[i:i + 2] for i in range(0, len(botoes), 2)]
+    return _filtrar(teclado)
+
+
+def minuta_com_justificativas(digitos):
+    """Id da minuta mais nova do processo que tem ⚖️ justificativas (material só do analista), ou "". 2026-11-13: se a
+    análise aprofundada é mais nova e tem justificativas, "a<dígitos>" (as justificativas vêm do analise.json)."""
+    try:
+        minutas = sorted(RD.pasta_minutas().glob(f"{digitos}_*.json"), key=lambda p: int(p.stem.split("_")[1]), reverse=True)
+    except Exception:
+        minutas = []
+    mid = next((p.stem for p in minutas if (RD.ler_minuta(p.stem) or {}).get("justificativas")), "")
+    try:
+        arq = AN.pasta_do_processo(N.modulo_resumo().formatar_numero(digitos)) / "analise.json"
+        if json.loads(arq.read_text(encoding="utf-8")).get("justificativas") and (
+                not mid or arq.stat().st_mtime > RD.caminho_minuta(mid).stat().st_mtime):
+            return f"a{so_digitos(digitos)}"
+    except Exception:
+        pass
+    return mid
+
+
+def justificativas_da_analise(digitos):
+    """Justificativas gravadas pela análise aprofundada, no formato que arquivo_justificativas lê."""
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    try:
+        a = json.loads((AN.pasta_do_processo(numero) / "analise.json").read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not a.get("justificativas"):
+        return None
+    return {"id": f"analise_{so_digitos(digitos)}", "numero": numero, "tipo": "Análise aprofundada",
+            "justificativas": a["justificativas"], "alertas": []}
+
+
+def tem_conferencia(digitos):
+    try:
+        pasta = AN.pasta_do_processo(N.modulo_resumo().formatar_numero(digitos))
+        return isinstance(json.loads((pasta / "analise.json").read_text(encoding="utf-8")).get("conferencia_tecnica"), dict)
+    except Exception:
+        return False
+
+
+def avisar_pranchas(numero):
+    """2026-11-13: depois da análise aprofundada, avisa o que ficou incompleto: prancha sem linha de conferência,
+    dados de cálculo não gravados, contagem da sugestão de resposta diferente da conferência técnica."""
+    try:
+        conf, pasta = modulo_conferencia(), AN.pasta_do_processo(N.modulo_resumo().formatar_numero(so_digitos(numero)))
+        if conf.alinhar_contagem(pasta):             # contagem da sugestão = a da conferência técnica
+            print(f"(contagem da sugestão de resposta de {numero} alinhada à conferência técnica)")
+        avisos = conf.lacunas(pasta)
+        if justificativas_da_analise(numero):        # 2026-11-13: o material do analista sai junto com a análise
+            RD.enviar_justificativas(f"a{so_digitos(numero)}")
+    except Exception as e:
+        print(f"(lacunas de {numero}: {e})")
+        return
+    if avisos:
+        import html as _html
+        N.enviar("⚠️ <b>Conferir nesta análise aprofundada</b>:\n"
+               + "\n".join(f"• {_html.escape(x, quote=False)}." for x in avisos), html=True)
+
+
+def modulo_conferencia():
+    if str(N.BASE) not in sys.path:
+        sys.path.insert(0, str(N.BASE))
+    import importlib, sei_normas, sei_relatorio, sei_relatorio_conferencia
+    N._recarregar(sei_normas)
+    N._recarregar(sei_relatorio)
+    return N._recarregar(sei_relatorio_conferencia)
+
+
+def enviar_relatorio_conferencia(numero, avisar_sem=True):
+    """📐 PDF da conferência técnica (sei_relatorio_conferencia.py): resumo primeiro, depois cada item cruzado com o
+    dispositivo da norma (texto tirado de normas/). Vai para quem pediu. avisar_sem=False: calado se não houver
+    conferência (análise profunda de processo que não é empreendimento)."""
+    numero = N.modulo_resumo().formatar_numero(so_digitos(numero))
+    if not tem_conferencia(numero):
+        if avisar_sem:
+            N.enviar(f"📐 O processo {numero} ainda não tem conferência técnica (cálculo, geometria e parâmetros). Ela é feita "
+                   "na análise aprofundada de projetos de empreendimento: toque em 🔬 Análise aprofundada no cartão.")
+        return False
+    try:
+        caminho, erro, r = modulo_conferencia().gerar(numero)
+    except Exception as e:
+        caminho, erro, r = None, repr(e)[:300], {}
+    N.evento("relatorio_conferencia", processo=numero, ok=bool(caminho), erro=(erro or "")[:200])
+    if not caminho:
+        N.enviar(f"❌ Não consegui gerar o relatório técnico de {numero}. Peça de novo; se o erro continuar, avise o administrador.\n<i>{N.h_(erro or '')[:600]}</i>", html=True)
+        return False
+    legenda = (f"📐 <b>Conferência técnica</b> · {numero}\n✅ {r['ok']} conferem · ❌ {r['nc']} não conferem · "
+               f"⚠️ {r['at']} atenção · ❔ {r['nv']} não verificáveis" + (f" · {r['robo']} contas refeitas por mim" if r.get("robo") else "")
+               + "\n<i>Resumo primeiro; no detalhamento, cada item com a norma, o dispositivo e o texto dele.</i>")
+    return R.enviar_pdf(N.chat_atual(), caminho, legenda)
+
+
+def analise_nao_e_opus(digitos):
+    try:
+        pasta = AN.pasta_do_processo(N.modulo_resumo().formatar_numero(digitos))
+        a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    return "opus" not in AN.modelo_da_analise(a).lower()
+
+
+def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
+    """2026-11-14.2: em 2 colunas, agrupado por assunto (análise · prazos e envio · GERCON · acompanhar); ◀️ Voltar
+    fecha a última linha."""
+    bt = []
+    if tem_analise and profundidade != "minuciosa":
+        bt.append(N.b("🧠 Reanálise padrão", f"anl:{digitos}"))
+    if tem_analise:
+        bt.append(N.b("📝 Corrigir a análise", f"ca:{digitos}"))
+        bt.append(N.b("🧮 Conferir cálculos", f"cc:{digitos}"))
+        if tem_conferencia(digitos):                   # 📐 empreendimento com conferência técnica (análise profunda)
+            bt.append(N.b("📐 Relatório técnico", f"ctr:{digitos}"))
+    bt.append(N.b("🔎 Ver a revisão" if tem_revisao else "🔎 Revisão processual",
+                f"rr:{digitos}" if tem_revisao else f"rv:{digitos}"))
+    bt += [N.b("📋 Etapa e responsável", f"gs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"),
+           N.b("📤 Preparar envio", f"pe:{digitos}"), N.b("📝 Só a peça técnica", f"pp:{digitos}")]
+    if sei_unidades.ativa() == "GERCON":            # fase 3: instrução de licitação
+        bt += [N.b("📝 Pacote de instrução", f"lp:{digitos}"), N.b("🔎 Pré-parecer", f"lq:{digitos}"),
+               N.b("📐 Orçar projeto", f"op:ini:{digitos}"), N.b("🛣️ Orçar recapeamento", "op:rec"),
+               N.b("💲 Preços de projetos", "op:prc"), N.b("🧩 Abrir composição", "op:cmp")]
+    if US.nivel_de(N.chat_atual()) == "admin":
+        bt.append(N.b("📌 Parar de acompanhar", f"ac:rm:{digitos}") if R.acompanhado(digitos)
+                  else N.b("📌 Acompanhar", f"ac:add:{digitos}"))
+    nivel = US.nivel_de(N.chat_atual())
+    bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])] + [N.b("◀️ Voltar", f"pv:{digitos}")]
+    return {"inline_keyboard": [bt[i:i + 2] for i in range(0, len(bt), 2)]}
+
+
+def trocar_botoes(msg_id, botoes):
+    """Troca só os botões de uma mensagem (o texto do cartão fica)."""
+    try:
+        N.api("editMessageReplyMarkup", {"chat_id": N.chat_atual(), "message_id": msg_id,
+                                       "reply_markup": json.dumps(botoes)}, timeout=20)
+    except Exception as e:
+        print(f"(não consegui trocar os botões: {e})")
+
+
+def menu_do_cartao(digitos, msg_id, mais):
+    try:
+        c = N.modulo_resumo().cartao_processo(digitos)
+    except Exception:
+        return
+    if mais:
+        trocar_botoes(msg_id, botoes_mais_acoes(c["digitos"], c["tem_analise"], c.get("profundidade", ""),
+                                                c.get("tem_revisao", False)))
+    else:
+        trocar_botoes(msg_id, botoes_processo(c["digitos"], c["tem_analise"], c.get("desenhos", 0),
+                                              c.get("profundidade", ""), c.get("tem_revisao", False)))
+
+
+def enviar_cartao(numero, aviso="", buscar_no_sei=True):
+    """Cartão curto do processo, com botões para as ações mais comuns. Processo fora da base local:
+    procura no SEI (Pesquisa Rápida e varredura), se a pessoa puder."""
+    if aviso:
+        N.enviar(aviso)
+    try:
+        c = N.modulo_resumo().cartao_processo(numero)
+    except Exception as e:
+        N.enviar(f"❌ Não consegui montar o cartão de {numero}. Tente de novo; se o erro continuar, avise o administrador. ({e})")
+        return
+    if not c["achou"] and US.multiunidade(N.chat_atual()):    # está em outra caixa da pessoa?
+        for s in US.unidades_do_chat(N.chat_atual()):
+            if s == sei_unidades.ativa():
+                continue
+            with sei_unidades.usar(s):
+                if N.modulo_resumo().achar_pasta(numero):
+                    N.enviar(f"{sei_unidades.rotulo(s)} · Este processo é da caixa <b>{s}</b>, não da caixa em que você está agora. "
+                           "Toque abaixo para trabalhar nela.",
+                           html=True, botoes={"inline_keyboard": [[N.b(f"Trabalhar como {s}", f"tc:{s}:{c['digitos']}"),
+                                                                   N.b("🏠 Início", "aj:inicio")]]})
+                    return
+    if not c["achou"] and buscar_no_sei and US.permitido(US.nivel_de(N.chat_atual()), botao="ps:"):
+        num = N.modulo_resumo().formatar_numero(numero)
+        N.enviar(f"🔎 O processo <b>{num}</b> ainda não foi lido por mim. Vou procurar no SEI.", html=True)
+        SC.procurar_no_sei(num)
+        return
+    if c["achou"]:
+        botoes = botoes_processo(c["digitos"], c["tem_analise"], c.get("desenhos", 0), c.get("profundidade", ""),
+                                 c.get("tem_revisao", False))
+    else:                                     # não coletado ou não é da GEREST: oferecer procurar no SEI
+        botoes = {"inline_keyboard": [[x for x in (N.b("🔎 Procurar no SEI", f"ps:{c['digitos']}"),
+                                                   N.b("🏠 Início", "aj:inicio"))
+                                       if US.permitido(US.nivel_de(N.chat_atual()), botao=x["callback_data"])]]}
+    N.enviar(c["texto"], html=True, botoes=botoes)
+
+
+enviar_resumo = enviar_cartao
+
+
+def enviar_completo(numero):
+    try:
+        msgs = N.modulo_resumo().resumo_mensagens(numero)
+    except Exception as e:
+        msgs = [f"❌ Não consegui montar o resumo de {numero}. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
+    d = so_digitos(numero)
+    try:
+        n_normas = N.modulo_resumo().quantas_normas(numero)
+    except Exception:
+        n_normas = 0
+    for i, m in enumerate(msgs):
+        fim = i == len(msgs) - 1
+        teclado = ([[N.b(f"⚖️ Normas citadas ({n_normas})", f"nc:{d}")]] if n_normas else []) + \
+                  [[N.b("📎 Documentos", f"dc:{d}:1:"), N.b("📄 Cartão", f"pc:{d}")], [N.b("📥 Caixa", "go:caixa")]]
+        N.enviar(m, html=True, botoes={"inline_keyboard": teclado} if fim else None)
+        time.sleep(0.4)
+
+
+def enviar_normas(numero):
+    """Botão 📚 do Completo: as normas citadas por extenso, com o texto dos artigos."""
+    try:
+        msgs = N.modulo_resumo().normas_mensagens(numero)
+    except Exception as e:
+        msgs = [f"❌ Não consegui montar as normas. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
+    if not msgs:
+        N.enviar("⚖️ A análise deste processo não cita nenhuma norma que eu reconheça na biblioteca.")
+        return
+    d = so_digitos(numero)
+    for i, m in enumerate(msgs):
+        fim = i == len(msgs) - 1
+        N.enviar(m, html=True, botoes={"inline_keyboard": [[N.b("📄 Cartão", f"pc:{d}"), N.b("🏠 Início", "aj:inicio")]]}
+               if fim else None)
+        time.sleep(0.4)
+
+
+def pasta_mais_recente():
+    pastas = sorted(p for p in (sei_unidades.raiz() / "caixa").iterdir() if p.is_dir()) if (sei_unidades.raiz() / "caixa").exists() else []
+    return pastas[-1] if pastas else None
+
+
+def gerar_planilha_silenciosa():
+    subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True, timeout=600)
+
+
+def gerar_e_enviar_planilha(legenda_extra=""):
+    r = subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True)
+    saida = (r.stdout + r.stderr).strip()
+    pasta = pasta_mais_recente()
+    planilhas = sorted(pasta.glob("planilha_caixa_*.xlsx")) if pasta else []
+    if r.returncode != 0 or not planilhas:
+        N.enviar(f"❌ Não consegui gerar a planilha. Peça de novo; se o erro continuar, avise o administrador.\n{saida[-1500:]}")
+        return
+    resumo = " ".join(l.strip() for l in saida.splitlines() if "processo" in l)
+    m = re.search(r"(\d+) processo\(s\) na unidade, (\d+) sa\w+, (\d+) ainda sem an\w+(?:, (\d+) não vis)?", resumo)
+    if m:
+        resumo = (f"📥 {m[1]} na unidade · {m[2]} saíram" + (f" · {m[3]} sem análise" if m[3] != "0" else "")
+                  + (f" · {m[4]} não visualizados" if m[4] else ""))
+    N.enviar_arquivo(planilhas[-1], f"📊 Planilha da caixa · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
+
+
+ENTRAR_E_REPETIR_MIN = 30          # entrar no SEI sozinho e repetir a varredura: no máximo uma vez nesse intervalo
+ENTROU_E_REPETIU = {"em": 0.0}     # time.time() da última vez
+
+
+MSG_LISTA_INCOMPLETA = ("A lista da caixa veio do SEI bem menor que a da última leitura. Parei sem marcar nenhum "
+                        "processo como saída, porque isso costuma ser leitura pela metade.")
+_AVISOU_LISTA = {}                               # unidade -> hora do último aviso (um a cada 6 h)
+
+
+def lista_incompleta(ultimas, sigla=None):
+    """O sei_caixa parou com "LISTA INCOMPLETA:" (lista bem menor que a anterior)? Avisa o administrador, com o que
+    fazer se a caixa diminuiu de verdade. Devolve True se foi esse o motivo."""
+    if not any("LISTA INCOMPLETA:" in (l or "") for l in ultimas or []):
+        return False
+    sigla = sigla or sei_unidades.ativa()
+    if time.time() - _AVISOU_LISTA.get(sigla, 0) > 6 * 3600:
+        _AVISOU_LISTA[sigla] = time.time()
+        N.evento("erro", onde="lista da caixa incompleta", unidade=sigla)
+        N.enviar(f"⚠️ <b>Lista da caixa {sigla} incompleta</b>\n{MSG_LISTA_INCOMPLETA}\nTento de novo na próxima "
+               "verificação. Se a caixa diminuiu mesmo (muitos processos redistribuídos de uma vez), confira no SEI e "
+               "mande <code>/varrer aceitar</code> com essa caixa escolhida.", html=True, chat=N.CHAT_ID)
+    return True
+
+
+def cmd_varrer(texto):
+    numeros = N.numeros_do_texto(texto)
+    palavras_extra = [w for w in texto.split()[1:]
+                      if not re.fullmatch(r"complet[ao]|tud[oa]|r[aá]pid[ao]|sem|limite|aceitar", w, re.I)]
+    aceitar_menor = bool(re.search(r"\baceitar\b", texto, re.I))     # redistribuição real: aceita a lista menor
+    sem_limite = bool(re.search(r"sem\s*limite", texto, re.I))
+    if palavras_extra and not numeros:
+        N.enviar("Não reconheci o número do processo. Use, por exemplo, /varrer 25.18.000003980-3 "
+               "ou /varrer 25180000039803 (14 dígitos).")
+        return
+    unico = len(numeros) == 1
+    completa = bool(re.search(r"\bcomplet", texto, re.I)) and not numeros
+    alvo = f"do processo {numeros[0]}" if unico else (f"de {len(numeros)} processos" if numeros else
+                                                      ("completa da caixa" if completa else "da caixa"))
+    painel = N.Painel(f"Atualização do processo {numeros[0]}" if unico else f"Atualização de {len(numeros)} processos" if numeros
+                    else "Varredura completa da caixa" if completa else "Atualização da caixa", "🔄")
+    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", forcar=True)
+    estado_var = {"saidas": 0, "saidas_feitas": 0}
+
+    def ao_ler(linha):
+        m = re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha)
+        if linha.startswith("Unidade:"):
+            painel.atualizar(0.0, etapa="📋 Lendo a lista da caixa…")
+        elif re.match(r"\d+ processo\(s\) para coletar", linha):
+            painel.atualizar(0.0, etapa=f"📥 {linha.split()[0]} processos para conferir", forcar=True)
+        elif m:
+            i, n = int(m.group(1)), int(m.group(2))
+            peso = 0.95 if not unico else 1.0
+            painel.atualizar(peso * (i - 1) / n, etapa=f"📥 Processo {i} de {n}", detalhe=m.group(3))
+        elif "saíram da caixa" in linha:
+            estado_var["saidas"] = int(re.match(r"\s*(\d+)", linha).group(1))
+            painel.atualizar(0.95, etapa=f"📤 Conferindo para onde foram {N.plural(estado_var['saidas'], 'processo')} que saíram", forcar=True)
+        elif estado_var["saidas"] and re.match(r"\s{2}(\(nova tentativa\) )?\d{2}\.\d{1,2}\.\d{9}-\d$", linha):
+            estado_var["saidas_feitas"] += 1
+            f = estado_var["saidas_feitas"] / max(estado_var["saidas"], 1)
+            painel.atualizar(0.95 + 0.05 * f, detalhe=linha.strip())
+        elif linha.startswith("Varredura rápida"):
+            painel.atualizar(detalhe="atualização: processos sem andamento conferidos há pouco não são reabertos")
+        elif linha.startswith("Coleta concluída"):
+            painel.atualizar(1.0, etapa="Gravando o que foi lido…", detalhe="", forcar=True)
+        elif linha.startswith("      erro:") or linha.startswith("      lendo o documento da saída"):
+            painel.atualizar(detalhe=linha.strip()[:90])
+
+    def seguir_com_a_analise():
+        """Rotina da noite: a varredura falhou e não vai ser repetida; a análise segue com o que foi coletado e, ao
+        terminar, chama o rotina_continuar. Só nos pontos do `fim` em que nenhuma outra continuação foi disparada:
+        duas ao mesmo tempo usam a mesma `tarefa` e uma zera o processo da outra (11/11/2026: a rotina acabou sem
+        as análises aprofundadas, com "'NoneType' object has no attribute 'communicate'")."""
+        if RT.ROTINA["em_curso"] and not unico:
+            N.em_thread(RT.depois_da_tarefa, AN.analisar_caixa_em_lotes)
+
+    def pode_entrar_e_repetir():
+        """Entrar no SEI e repetir a varredura: uma vez a cada ENTRAR_E_REPETIR_MIN. Cada repetição é um /varrer novo,
+        então a marca fica fora dele; sem ela, um SEI que aceita o login e derruba a varredura repetiria sem fim."""
+        return (N.ENTRAR_SOZINHO and SC.tem_credencial() and not estado_var.get("tentou_login")
+                and time.time() - ENTROU_E_REPETIU["em"] > ENTRAR_E_REPETIR_MIN * 60)
+
+    def fim(codigo, ultimas):
+        if codigo != 0 and lista_incompleta(ultimas):      # repetir daria no mesmo: avisa e segue com o que há
+            painel.concluir(MSG_LISTA_INCOMPLETA + ("" if N.chat_atual() == N.CHAT_ID else " O administrador foi avisado."),
+                            "⚠️")
+            seguir_com_a_analise()
+            return
+        if (RT.ROTINA["em_curso"] and not unico and codigo not in (0, 6) and not N.tarefa.parar
+                and not RT.ROTINA.get("varredura_repetida") and AN.dentro_da_rotina(margem_min=120)):
+            RT.ROTINA["varredura_repetida"] = True       # caiu no meio (rede, navegador): mais uma vez, reaproveitando
+            N.evento("rotina", etapa="varredura_de_novo", codigo=codigo)
+            painel.concluir(f"A varredura parou no meio (código {codigo}). Tento de novo em 5 min e aproveito o que já "
+                            "foi conferido.", "🔄")
+
+            def de_novo():
+                time.sleep(300)
+                RT.depois_da_tarefa(cmd_varrer, "/varrer sem limite")
+            N.em_thread(de_novo)
+            return
+        if RT.ROTINA["em_curso"] and codigo == 6 and not unico:
+            painel.concluir(N.MSG_NAVEGADOR_OCUPADO + " A rotina da noite espera e continua depois.", "⏳")
+            N.em_thread(RT.varrer_na_rotina, "/varrer sem limite")
+            return
+        if codigo == 6:
+            painel.concluir(N.MSG_NAVEGADOR_OCUPADO + " Peça de novo em alguns minutos.", "⏳")
+            return
+        if codigo in (3, 4):
+            texto_erro, _ = SC.explicar_coleta(codigo, ultimas)
+            if codigo == 3 and pode_entrar_e_repetir():
+                painel.concluir(texto_erro + " Vou entrar no SEI e começar de novo.", "🔑")
+                N.tarefa.proc, N.tarefa.nome = None, ""
+                if SC.entrar_no_sei(avisar=False):
+                    estado_var["tentou_login"] = True
+                    ENTROU_E_REPETIU["em"] = time.time()
+                    N.em_thread(RT.depois_da_tarefa, cmd_varrer, texto)
+                    return
+            painel.concluir(texto_erro + ("" if N.chat_atual() == N.CHAT_ID else " O administrador foi avisado."), "⚠️")
+            SC.avisar_erro_admin(codigo, ultimas)
+            seguir_com_a_analise()
+            return
+        if unico:
+            pasta = AN.pasta_do_processo(numeros[0])
+            dados = {}
+            try:
+                dados = json.loads((pasta / "dados.json").read_text(encoding="utf-8")) if pasta else {}
+            except Exception:
+                pass
+            if not dados.get("andamentos"):
+                painel.concluir("Não consegui abrir esse processo no SEI. O número pode estar errado, ou o processo é "
+                                "<b>sigiloso ou restrito</b> e a unidade não tem acesso. Confira o número.", "❌")
+                return
+            fora = dados.get("passou_pela_unidade") is False
+            if fora:
+                painel.atualizar(etapa=f"⚠️ Não passou pela {sei_unidades.ativa()}; analiso mesmo assim", forcar=True)
+            aviso = "" if codigo == 0 else (f"⚠️ A leitura no SEI terminou com problema (código {codigo}). "
+                                           "Abaixo, os dados da última leitura.\n"
+                                           + "\n".join(ultimas[-4:]))
+            if codigo == 0 and N.ANALISE_ATIVA and N.ANALISAR_APOS_VARRER and AN.precisa_analisar(numeros[0]):
+                painel.atualizar(None, etapa="🧠 Processo lido · o Claude está analisando",
+                                 detalhe="leva alguns minutos; não há como saber quanto falta", forcar=True)
+                ok, erro = AN.analisar_processo_agora(numeros[0], painel)
+                aviso = "" if ok else f"⚠️ A análise não terminou: {erro}\nAbaixo, os dados lidos no SEI. Peça a análise de novo pelo cartão."
+                painel.concluir(("Processo lido no SEI e analisado." if ok else "Processo lido no SEI; a análise não terminou.")
+                                + (f" Este processo <b>não passou pela {sei_unidades.ativa()}</b>." if fora else ""),
+                                "✅" if ok else "⚠️")
+            else:
+                painel.concluir("Processo lido no SEI." if codigo == 0 else "A leitura terminou com problema; veja o aviso abaixo.",
+                                "✅" if codigo == 0 else "⚠️")
+            enviar_resumo(numeros[0], aviso)
+            return
+        if codigo == 0:
+            analisar = N.ANALISE_ATIVA and N.ANALISAR_APOS_VARREDURA and AN.achar_claude()
+            painel.concluir("Caixa lida no SEI. " + ("As novidades vêm a seguir; depois começo a análise." if analisar else
+                                                    "As novidades vêm a seguir."))
+            enviar_novidades()
+            R.avisar_relacionados_novos()
+            if analisar:
+                N.tarefa.nome, N.tarefa.parar = "análise da caixa", False
+                N.tarefa.chrome = False              # a análise não usa o Chrome: a sessão pode ser conferida
+                AN.analisar_caixa_em_lotes()          # na mesma tarefa; uma barra nova só para a análise
+            else:
+                gerar_planilha_silenciosa()        # 2026-10-23.2: a planilha só vai quando pedida (/planilha)
+                if RT.ROTINA["em_curso"]:
+                    N.em_thread(RT.rotina_continuar)
+        elif any(x.startswith("PARADO:") for x in ultimas) and pode_entrar_e_repetir():
+            painel.concluir("O login no SEI caiu no meio. Vou entrar de novo e continuar de onde parei.", "🔑")
+            N.tarefa.proc, N.tarefa.nome = None, ""
+            if SC.entrar_no_sei(avisar=False):
+                estado_var["tentou_login"] = True
+                ENTROU_E_REPETIU["em"] = time.time()
+                N.em_thread(RT.depois_da_tarefa, cmd_varrer, texto)
+            else:
+                N.enviar("❌ Não consegui entrar de novo no SEI. Entre pelo navegador do SEI e peça a varredura de novo.")
+                seguir_com_a_analise()
+        else:
+            painel.concluir(f"A varredura terminou com problema; o que foi lido até aqui ficou salvo. Últimas linhas (código {codigo}):\n"
+                            + "\n".join(N.sem_tags(x) for x in ultimas[-6:]), "⚠️")
+            gerar_planilha_silenciosa()
+            seguir_com_a_analise()   # antes disparava também o rotina_continuar, que a análise já chama ao terminar
+
+    N.rodar_em_segundo_plano(f"varredura {alvo}", [N.PY, "sei_caixa.py", *numeros, *(["--completa"] if completa else []),
+                                                 *(["--sem-limite"] if sem_limite else [])],
+                           fim, ao_ler=ao_ler, painel=painel,
+                           env={**os.environ, "SEI_ACEITAR_LISTA_MENOR": "1"} if aceitar_menor else None)
+
+
+def prefixo_aviso(chat, sigla=None):
+    """Aviso para quem tem várias caixas leva a unidade na frente ("💰 GERCON · "); quem tem uma só, nada."""
+    return f"{sei_unidades.rotulo(sigla or sei_unidades.ativa())} · " if US.multiunidade(chat) else ""
+
+
+def destinatarios_da_unidade(sigla):
+    """Quem vê a caixa da unidade: o administrador e os usuários ativos ligados a ela."""
+    chats = [N.CHAT_ID] if N.CHAT_ID else []
+    for c, u in US.ler_usuarios()["usuarios"].items():
+        if not u.get("suspenso") and str(c).lstrip("-").isdigit() and int(c) != N.CHAT_ID \
+                and sigla in sei_unidades.unidades_de(u):
+            chats.append(int(c))
+    return chats
+
+
+def unidades_coletadas():
+    """Caixas que a rotina coleta: as que têm pelo menos uma pessoa ligada (o administrador conta)."""
+    return [s for s in sei_unidades.perfis() if destinatarios_da_unidade(s)]
+
+
+def coletar_unidade(sigla, leve=None):
+    """Conferência leve da caixa de outra unidade (bloqueia). 7 = o login do SEI não tem acesso a ela.
+    Devolve (código, dict da linha "LEVE:" do sei_caixa ou None). leve=True força a leve (2026-11-09.5: varredura
+    de 2 em 2 horas); None decide como a rotina: leve quando já houve varredura e não é noite de completa."""
+    if leve is None:
+        leve = sei_unidades.estado("_varredura.json", sigla).exists() and not RT.completa_nesta_noite()
+    try:
+        r = subprocess.run([N.PY, "sei_caixa.py", "--unidade", sigla, *(["--leve"] if leve else [])], cwd=N.BASE,
+                           env=N.env_unidade(sigla),
+                           capture_output=True, text=True, timeout=3600)
+        d = None
+        lista_incompleta((r.stdout or "").splitlines()[-8:], sigla)
+        for linha in (r.stdout or "").splitlines():
+            if linha.startswith("LEVE: "):
+                try:
+                    d = json.loads(linha[6:])
+                except Exception:
+                    pass
+        return r.returncode, d
+    except Exception as e:
+        print(f"(coleta da {sigla}: {e})", flush=True)
+        return 1, None
+
+
+def leve_outras_caixas(painel=None, texto="", icone="✅"):
+    """2026-11-09.5: depois da leve da GEREST, a leve de cada outra caixa, uma por vez (ocupa a trava `tarefa`). Sem
+    acesso (código 7): pula em silêncio (a rotina da noite já avisa 1×/dia). Sem análise de dia. Acrescenta ao painel
+    da GEREST uma linha por unidade."""
+    outras = [s for s in unidades_coletadas() if s != sei_unidades.PADRAO]
+    if not outras or not N.tarefa.ocupar("verificação de movimentações das outras caixas", chrome=True):
+        return
+    linhas = []
+    try:
+        for sigla in outras:
+            if N.KILL["ativo"]:
+                break
+            with sei_unidades.usar(sigla):
+                codigo, d = coletar_unidade(sigla, leve=True)
+            if codigo == 7:
+                continue
+            if codigo != 0:
+                N.evento("conferencia_leve", unidade=sigla, codigo=codigo)
+                continue
+            d = d or {}
+            n, s_, x = len(d.get("novos", [])), len(d.get("subiram", [])), len(d.get("sairam", []))
+            partes = ([f"{n} novo{'s' if n > 1 else ''}"] if n else []) + \
+                     ([f"{s_} {'subiram' if s_ > 1 else 'subiu'}"] if s_ else []) + \
+                     ([f"{x} {'saíram' if x > 1 else 'saiu'}"] if x else [])
+            N.evento("conferencia_leve", unidade=sigla, codigo=0, novos=n, subiram=s_, sairam=x)
+            if d:
+                linhas.append(f"📍 {sigla}: " + (", ".join(partes) if partes else "nada mudou"))
+    finally:
+        N.tarefa.liberar()
+        N.tarefa.chrome = False
+    if painel and linhas:
+        painel.concluir(texto + "\n" + "\n".join(linhas), icone)
+
+
+def analisar_novos_da_unidade(sigla):
+    """Análise dos processos novos ou alterados da caixa da unidade (sem profundas automáticas nesta fase)."""
+    with sei_unidades.usar(sigla):
+        if AN.novidades_pendentes() is None:          # nada coletado de novo: não gasta o Claude
+            return
+        AN._analisar_caixa_em_lotes(True, None, None, False, False)
+
+
+def rotina_outras_unidades():
+    """Antes da rotina da GEREST: as outras caixas com gente ligada. Sem acesso no SEI, avisa uma vez por dia."""
+    hoje = date.today().isoformat()
+    sem_acesso = []
+    for sigla in unidades_coletadas():
+        if sigla == sei_unidades.PADRAO:
+            continue
+        with sei_unidades.usar(sigla):
+            codigo, _ = coletar_unidade(sigla)
+            N.evento("rotina", etapa="unidade", unidade=sigla, codigo=codigo)
+            if codigo == 7:
+                arq = sei_unidades.estado("_sem_acesso.json")
+                try:
+                    avisado = json.loads(arq.read_text(encoding="utf-8")).get("avisado")
+                except Exception:
+                    avisado = ""
+                if avisado != hoje:
+                    N._gravar_json_atomico(arq, {"avisado": hoje})
+                    sem_acesso.append(sigla)
+                continue
+            if codigo == 0:
+                analisar_novos_da_unidade(sigla)
+    if sem_acesso:                                 # um aviso só por noite, com todas as caixas sem acesso
+        um = len(sem_acesso) == 1
+        N.enviar(f"🔒 Sem acesso no SEI {'à caixa' if um else 'às caixas'} {', '.join(sem_acesso)}: o seu login ainda não "
+               f"tem {'essa unidade' if um else 'essas unidades'}; pulei. Peça o acesso no SEI.", chat=N.CHAT_ID)
+
+
+def enviar_novidades(cabecalho=""):
+    try:
+        msgs = N.modulo_resumo().novidades_mensagens(cabecalho)
+    except Exception as e:
+        msgs = [f"❌ Não consegui montar as novidades. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
+    prefixo = prefixo_aviso(N.chat_atual())
+    for m in msgs:
+        N.enviar(prefixo + m, html=True)
+        time.sleep(0.4)
+
+
+def cmd_processo(texto):
+    numeros = N.numeros_do_texto(texto)
+    if not numeros:
+        N.enviar("Mande o número junto: /processo 25.18.000003980-3 ou /processo 25180000039803.")
+        return
+    for n in numeros[:5]:
+        enviar_cartao(n)
+        time.sleep(0.4)
+    if len(numeros) > 5:
+        N.enviar(f"Mostrei os 5 primeiros de {len(numeros)}. Para ver todos: /caixa")
+
+
+def cmd_desempenho(texto, msg_id=None, usuario=None):
+    m = re.search(r"\b(\d{1,3})\b", texto or "")
+    dias = int(m.group(1)) if m else 30
+    try:
+        corpo, servidores = N.modulo_resumo().desempenho_mensagem(dias, usuario)
+    except Exception as e:
+        N.enviar(f"❌ Não consegui montar o desempenho. Tente de novo; se o erro continuar, avise o administrador. ({e})")
+        return
+    linhas = [[N.b(("✅ " if dias == d else "") + f"{d} dias", f"ds:{d}") for d in (7, 30, 90)]]
+    if usuario:
+        hoje = date.today()
+        ant = (hoje.replace(day=1) - timedelta(days=1))
+        linhas.append([N.b(f"📅 Relatório de {m:%m/%Y}", f"dr:{m:%Y-%m}:{usuario}") for m in (hoje, ant)])
+        linhas.append([N.b(f"📎 PDF de {m:%m/%Y}", f"dq:{m:%Y-%m}:{usuario}") for m in (hoje, ant)])
+        linhas.append([N.b("◀️ Todos os servidores", f"ds:{dias}")])
+    else:
+        for i in range(0, len(servidores), 2):
+            linhas.append([N.b(f"👤 {nome}", f"dp:{dias}:{u}") for u, nome in servidores[i:i + 2]])
+    linhas.append([N.b("🏠 Início", "aj:inicio")])
+    if msg_id:
+        N.editar(msg_id, corpo, botoes={"inline_keyboard": linhas})
+    else:
+        N.enviar(corpo, html=True, botoes={"inline_keyboard": linhas})
+
+
+def cmd_desempenho_mes(usuario, mes):
+    """Relatório mensal de um servidor (sei_relatorio_periodo.servidor_mes): produção no SEI, saídas, correção das
+    respostas, carga, afastamentos e a referência da equipe. Leva ~30 s no Pi: avisa antes."""
+    ano, m = (int(x) for x in mes.split("-"))
+    N.enviar(f"⏳ Montando o relatório de {m:02d}/{ano}…")
+    try:
+        import sei_relatorio_periodo as P
+        corpo = P.servidor_mes(usuario, ano, m)
+    except Exception as e:
+        N.enviar(f"❌ Não consegui montar o relatório do servidor. Tente de novo; se o erro continuar, avise o administrador. ({e})")
+        return
+    pedacos = N.modulo_resumo().partir(corpo, 3800)
+    for i, t in enumerate(pedacos):
+        N.enviar(t, html=True, botoes={"inline_keyboard": [[N.b("📎 Baixar em PDF", f"dq:{mes}:{usuario}")],
+                                                         [N.b("◀️ Desempenho", f"dp:30:{usuario}"),
+                                                          N.b("🏠 Início", "aj:inicio")]]} if i == len(pedacos) - 1 else None)
+
+
+def cmd_desempenho_pdf(usuario, mes):
+    """2026-11-05.7: PDF do servidor no mês (sei_relatorio_periodo.servidor_pdf): indicadores pela função (triagem ou
+    processamento), produção por semana, comparação com a unidade, evolução de 6 meses e as listas completas."""
+    ano, m = (int(x) for x in mes.split("-"))
+    N.enviar(f"⏳ Montando o PDF de {m:02d}/{ano} (cerca de 1 min)…")
+    try:
+        import sei_relatorio_periodo as P
+        caminho, erro = P.servidor_pdf(usuario, ano, m)
+    except Exception as e:
+        caminho, erro = None, str(e)
+    if not caminho:
+        N.enviar(f"❌ Não consegui gerar o PDF. Tente de novo; se o erro continuar, avise o administrador. ({str(erro)[-300:]})")
+        return
+    N.enviar_arquivo(caminho, f"📊 Desempenho de {usuario} · {m:02d}/{ano}")
+
+
+DESCR_SESSAO_STATUS = {0: "ativo", 2: "caiu (é preciso entrar de novo)", 3: "sem página do SEI com login",
+                       4: "indisponível: navegador do SEI fechado", 5: "sem resposta", 6: "em uso por outra tarefa"}
+
+
+NOMES_SCRIPT = {"sei_caixa.py": "🔄 leitura do SEI", "sei_plano.py": "📊 leitura do limite de uso do Claude",
+                "sei_docs.py": "📎 baixando documentos do SEI", "sei_preparar.py": "✍️ preparo ou assinatura no SEI",
+                "sei_planilha.py": "📊 montando a planilha", "sei_relatorio.py": "📊 relatório",
+                "sei_relatorio_diario.py": "📊 relatório diário", "sei_relatorio_periodo.py": "📊 relatório do período",
+                "sei_relatorio_conferencia.py": "📊 relatório de conferência", "sei_manutencao.py": "🔄 manutenção",
+                "sei_dom.py": "📰 Diário Oficial", "sei_dwg.py": "📐 lendo desenho DWG", "sei_calculos.py": "🧮 conferência de cálculos"}
+NOMES_INSTRUCAO = {"minuciosa": "🔬 análise aprofundada", "melhoria": "📊 avaliação dos agentes"}
+
+
+def processos_do_robo():
+    """[(pid, rótulo, segundos)] de todos os processos que o robô abriu (netos inclusive), menos navegadores,
+    o driver do Playwright e embrulhos de shell. É a rede de segurança do Status: nada roda sem aparecer."""
+    filhos = {}
+    try:
+        tck = os.sysconf("SC_CLK_TCK")
+        boot = next(float(l.split()[1]) for l in open("/proc/stat") if l.startswith("btime"))
+    except Exception:
+        tck, boot = 100, None
+    inicio = {}
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            campos = (d / "stat").read_text().rsplit(")", 1)[1].split()
+            filhos.setdefault(int(campos[1]), []).append(int(d.name))
+            inicio[int(d.name)] = int(campos[19]) / tck
+        except Exception:
+            continue
+    fila, achados = list(filhos.get(os.getpid(), [])), []
+    while fila:
+        pid = fila.pop()
+        fila += filhos.get(pid, [])
+        try:
+            argv = [a for a in (Path("/proc") / str(pid) / "cmdline").read_bytes().decode(errors="ignore").split("\0") if a]
+        except Exception:
+            continue
+        if not argv:
+            continue
+        exe = os.path.basename(argv[0])
+        juntos = " ".join(argv)
+        if re.search(r"chrom|crashpad|playwright|headless_shell", juntos, re.I):
+            continue
+        rotulo = None
+        script = next((os.path.basename(a) for a in argv[1:] if a.endswith(".py")), None)
+        if script:
+            rotulo = NOMES_SCRIPT.get(script, f"🔄 {script}")
+            extra = [a for a in argv[argv.index(next(a for a in argv if a.endswith(script))) + 1:] if not a.startswith("-")]
+            if extra:
+                rotulo += f" ({' '.join(extra)[:40]})"
+        elif exe == "claude" or exe.startswith("claude"):
+            instr = argv[argv.index("-p") + 1] if "-p" in argv and argv.index("-p") + 1 < len(argv) else ""
+            try:
+                tipo = AN.tipo_da_instrucao(instr)
+            except Exception:
+                tipo = ""
+            m = re.search(r"Argumento:\s*(\S+)", instr)
+            rotulo = f"🧠 Claude · {NOMES_INSTRUCAO.get(tipo, tipo or 'chamada')}" + (f" {m[1]}" if m else "")
+        elif exe in ("bash", "sh", "timeout", "nice", "ionice", "setsid"):
+            continue
+        else:
+            rotulo = f"🔄 {exe}"
+        seg = (time.time() - (boot + inicio[pid])) if boot and pid in inicio else 0
+        achados.append((pid, rotulo, seg))
+    return achados
+
+
+NOMES_EVENTO = {"minuciosa_fundo": ("análise aprofundada automática", "análises aprofundadas automáticas"),
+                "minuciosa_virada": ("análise aprofundada de fim do limite de 5 h", "análises aprofundadas de fim do limite de 5 h"),
+                "minuciosa_continua": ("passo das análises aprofundadas em sequência", "passos das análises aprofundadas em sequência"),
+                "claude": ("chamada ao Claude", "chamadas ao Claude"), "pergunta": ("pergunta", "perguntas"),
+                "dom": ("evento do Diário Oficial", "eventos do Diário Oficial"), "rotina": ("etapa da rotina", "etapas da rotina"),
+                "tarefa": ("tarefa", "tarefas"), "melhoria": ("avaliação dos agentes", "avaliações dos agentes"),
+                "relatorio_diario": ("relatório diário", "relatórios diários"),
+                "conferencia_leve": ("verificação de movimentações", "verificações de movimentações"),
+                "cad": ("leitura de DWG", "leituras de DWG"), "preparar": ("preparo no SEI", "preparos no SEI"),
+                "manutencao": ("manutenção", "manutenções"), "chrome": ("evento do navegador do SEI", "eventos do navegador do SEI"),
+                "claude_reservado": ("chamada adiada pelo limite de uso", "chamadas adiadas pelo limite de uso"),
+                "erro": ("erro", "erros"), "parar": ("parada", "paradas")}
+
+
+def atividade_recente(minutos=60):
+    """Resumo dos eventos dos últimos minutos (menos a conferência da sessão e as leituras do plano)."""
+    arq = N.BASE / "logs" / "eventos.jsonl"
+    try:
+        with open(arq, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 400_000))
+            linhas = f.read().decode(errors="ignore").splitlines()[1:]
+    except Exception:
+        return [], ""
+    corte = (datetime.now() - timedelta(minutes=minutos)).isoformat(timespec="seconds")
+    cont, ultimo = {}, ""
+    for l in linhas:
+        try:
+            d = json.loads(l)
+        except Exception:
+            continue
+        t, tipo = d.get("t", ""), d.get("tipo", "")
+        if tipo == "sessao" or (tipo == "cota" and d.get("etapa") == "leitura_auto"):
+            continue
+        ultimo = f"{NOMES_EVENTO.get(tipo, (tipo,))[0]} às {t[11:16]}" + (f" ({d['processo']})" if d.get("processo") else "")
+        if t >= corte:
+            cont[tipo] = cont.get(tipo, 0) + 1
+    return [N.plural(n, *NOMES_EVENTO.get(t, (t, t))) for t, n in sorted(cont.items(), key=lambda x: -x[1])], ultimo
+
+
+def linhas_atividades(agora):
+    """Tudo o que está acontecendo ou armado agora, além da tarefa da fila e da profunda em curso."""
+    linhas = []
+    if RT.ROTINA.get("em_curso"):
+        linhas.append(f"🌙 Rotina da noite em andamento · etapa: {RT.ROTINA.get('etapa') or '—'}"
+                      + (f" · desde {RT.ROTINA['inicio'][11:16]}" if len(RT.ROTINA.get("inicio") or "") >= 16 else ""))
+    if D.DOM.get("ativo"):
+        linhas.append("📰 Leitura do Diário Oficial" + (f": {D.DOM['atual']}" if D.DOM.get("atual") else ""))
+    with N.ATIVIDADES_TRAVA:
+        registradas = list(N.ATIVIDADES.values())
+    for rotulo, ini in registradas:
+        linhas.append(f"{rotulo} · há {N.duracao(time.time() - ini)}")
+    conhecidos = {getattr(p, "pid", None) for p in (N.tarefa.proc, RT.FUNDO.get("proc"), RT.MINUC.get("proc"), D.DOM.get("proc")) if p}
+    for pid, rotulo, seg in processos_do_robo():
+        if pid not in conhecidos:
+            linhas.append(f"{rotulo} · há {N.duracao(seg)}")
+    c = Q.ler_cota()
+    batida = Q.cota_batida(agora, c)
+    if batida:
+        motivo, renova = batida
+        linhas.append(f"🛑 Limite de uso do Claude atingido: {motivo}" + (f" · renova {renova:%d/%m %H:%M}" if renova else "")
+                      + " · as análises automáticas esperam")
+    if AN.rotina_estendida(agora):
+        linhas.append("🌙 Rotina da noite estendida além das " + N.ROTINA_FIM + " (pedido do administrador)")
+    return linhas
+
+
+def cmd_status(_="", msg_id=None):
+    admin = US.nivel_de(N.chat_atual()) == "admin"
+    completo = US.permitido(US.nivel_de(N.chat_atual()), comando="/varrer")
+    agora = datetime.now()
+    linhas = ["⏳ <b>Situação do Já SEI!</b>" + (f" · versão {N.VERSAO}" if N.VERSAO else ""),
+              f"<i>Situação em {agora:%d/%m/%Y às %H:%M}</i>", "",
+              *([f"🔒 <b>Tudo interrompido</b> desde {N.KILL['desde'][8:10]}/{N.KILL['desde'][5:7]} às "
+                 f"{N.KILL['desde'][11:16]} (🛑 Finalizar tudo): não uso o Claude nem o SEI até o administrador liberar.", ""]
+                if N.KILL["ativo"] else []),
+              "🔄 <b>Atividades agora</b>", N.tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma"), ""]
+    if RT.FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
+        de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
+            RT.FUNDO.get("origem"), "da rotina da noite" if Q.periodo_atual(agora) == "noturna" else "com limite disponível")
+        prof = (f"🔬 Análise aprofundada automática {de_onde}: <b>{RT.FUNDO['atual']}</b> · há "
+                f"{N.duracao(time.time() - RT.FUNDO.get('inicio', time.time()))}\n<i>roda em segundo plano; continuo "
+                "livre para os seus pedidos</i>")
+        if not N.tarefa.ocupada():
+            linhas[-2] = prof
+        else:
+            linhas.insert(-1, prof)
+    if RT.MINUC["ativa"]:
+        linhas += [RT._status_minuc(), ""]
+    if fundo_pausado_ate() > time.time():
+        linhas += [f"⏳ Análises aprofundadas automáticas pausadas pelo 🛑 Parar até "
+                   f"{datetime.fromtimestamp(fundo_pausado_ate()):%d/%m %H:%M}", ""]
+    try:
+        extra = linhas_atividades(agora)
+    except Exception as e:
+        extra = [f"(não consegui listar as atividades de segundo plano: {e})"]
+    i = linhas.index("🔄 <b>Atividades agora</b>") + 1
+    if linhas[i] == "Nenhuma":
+        linhas[i:i + 1] = extra or ["Nenhuma atividade agora"]
+    else:
+        linhas[i + 1:i + 1] = extra
+    try:
+        hora, ultimo = atividade_recente(60)
+        linhas.insert(linhas.index("", i), "📋 Última hora: " + (", ".join(hora) if hora else "nada")
+                      + ("" if hora or not ultimo else f" · última atividade: {ultimo}"))
+    except Exception:
+        pass
+    chrome_fechado = not SC.chrome_na_porta()
+    linhas.append("🔑 <b>SEI</b>")
+    linhas.append("• Navegador do SEI: " + ("fechado" if chrome_fechado else
+                                            f"aberto ({'em segundo plano' if SC.modo_chrome() == 'oculto' else 'em janela'})"))
+    if N.tarefa.ocupada():
+        linhas.append("• Login no SEI: em uso pela tarefa em andamento")
+    elif completo:
+        recente = SC.SESSAO.get("codigo") is not None and time.time() - SC.SESSAO.get("ts", 0) < 300
+        codigo_s = SC.SESSAO["codigo"] if recente else N.verificar_sessao()
+        if not recente:
+            SC.SESSAO["ultima"], SC.SESSAO["codigo"], SC.SESSAO["ts"] = datetime.now().strftime("%d/%m %H:%M"), codigo_s, time.time()
+        linhas.append(f"• Login no SEI: {DESCR_SESSAO_STATUS.get(codigo_s, 'situação desconhecida')}"
+                      + (f" · conferido automaticamente a cada {N.MANTER_SESSAO_MIN} min" if SC.SESSAO["ultima"] else ""))
+    pasta = pasta_mais_recente()
+    if pasta and (pasta / "_indice.tsv").exists():
+        quando = datetime.fromtimestamp((pasta / "_indice.tsv").stat().st_mtime)
+        linhas.append(f"• Última varredura completa: {quando:%d/%m/%Y às %H:%M}")
+    try:
+        caixa = N.modulo_resumo().processos_na_caixa()
+        sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
+        nao_vis = sum(1 for v in caixa if v.get("_nao_vis"))
+        linhas += ["", "📥 <b>Caixa da unidade</b>", f"• {N.plural(len(caixa), 'processo')}"
+                   + (f" · {sem} aguardando análise" if sem else " · todos analisados")
+                   + (f" · {nao_vis} não visualizados" if nao_vis else "")]
+    except Exception:
+        pass
+    linhas += ["", "📰 <b>Diário Oficial</b>"] + D.linha_dom_status()
+    linhas += ["", "🧠 <b>Claude</b>"]
+    if not N.ANALISE_ATIVA:
+        linhas.append("• Análise pelo Claude: desligada")
+    elif not AN.achar_claude():
+        linhas.append("• Claude: não encontrado neste aparelho")
+    else:
+        try:
+            linhas += Q.linhas_plano_status(agora, detalhado=admin)
+        except Exception:
+            linhas.append("• Claude: instalado")
+    linhas.append(f"\n<i>Atualizado às {datetime.now():%H:%M:%S}</i>")
+    botoes = [[{"text": "🔄 Atualizar", "callback_data": "go:status_editar"}]]
+    if (N.tarefa.ocupada() or RT.FUNDO.get("atual") or RT.MINUC["ativa"]) and completo:
+        botoes[0].insert(0, {"text": "🛑 Parar", "callback_data": "go:parar"})
+    if fundo_pausado_ate() > time.time() and completo:
+        botoes.insert(0, [{"text": "▶️ Retomar aprofundadas", "callback_data": "go:fundo_retomar"}])
+    if admin:
+        botoes[0].append({"text": "📊 Limite do Claude", "callback_data": "go:cota"})
+    if chrome_fechado and admin:
+        botoes.insert(0, [{"text": "🔑 Abrir o navegador", "callback_data": "go:chrome"}])
+    elif admin and any(DESCR_SESSAO_STATUS[2] in l or DESCR_SESSAO_STATUS[3] in l for l in linhas):
+        botoes.insert(0, [{"text": "🔑 Entrar no SEI", "callback_data": "go:entrar"}])
+    botoes.append([{"text": "📥 Caixa", "callback_data": "go:caixa"}, {"text": "🏠 Início", "callback_data": "aj:inicio"}])
+    if msg_id:
+        N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": botoes})
+    else:
+        N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": botoes})
+
+
+ARQ_FUNDO_PAUSA = N.BASE / "estado" / "_fundo_pausa.json"   # ⏹️ Parar: profundas de fundo pausadas até a rotina
+
+
+def fundo_pausado_ate():
+    try:
+        return float(json.loads(ARQ_FUNDO_PAUSA.read_text(encoding="utf-8")).get("ate", 0))
+    except Exception:
+        return 0.0
+
+
+def pausar_fundo(ate):
+    N._gravar_json_atomico(ARQ_FUNDO_PAUSA, {"ate": ate, "pausado_em": datetime.now().isoformat(timespec="seconds")})
+
+
+def proxima_rotina(agora=None):
+    agora = agora or datetime.now()
+    h = N._hm(N.ROTINA_HORA)
+    alvo = agora.replace(hour=h.hour, minute=h.minute, second=0, microsecond=0)
+    return alvo if alvo > agora else alvo + timedelta(days=1)
+
+
+def cmd_parar(_):
+    """⏹️ Para tudo o que está rodando com o Claude: a tarefa da fila, a profunda contínua e a profunda de fundo,
+    e pausa as profundas de fundo até a rotina da noite. Antes só parava a tarefa da fila, e a profunda de fundo
+    (que roda fora dela) seguia sem botão para parar (20/10/2026)."""
+    parados = []
+    if N.tarefa.ocupada():
+        N.tarefa.parar = True                   # tarefas em lotes param depois do lote atual
+        if N.tarefa.proc:
+            N.tarefa.proc.send_signal(signal.SIGINT)    # o script encerra salvando o que já coletou
+        parados.append(f"a tarefa “{N.tarefa.nome}”" if N.tarefa.nome else "a tarefa em andamento")
+    if RT.MINUC["ativa"]:
+        RT.MINUC["parar"] = True
+        parados.append("as análises aprofundadas em sequência")
+    elif RT.FUNDO["atual"]:
+        parados.append(f"a análise aprofundada de {RT.FUNDO['atual']}")
+    ate = proxima_rotina()
+    pausar_fundo(ate.timestamp())
+    proc = RT.FUNDO.get("proc")
+    if proc:
+        RT.FUNDO["parado"] = True                # minuciosa_de_fundo não conta como falha
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    N.evento("parar", parados=parados, fundo_ate=ate.isoformat(timespec="minutes"))
+    texto = (("🛑 Parei " + " e ".join(parados) + ". O que já foi lido ou analisado ficou salvo.\n")
+             if parados else "Não havia nada rodando agora.\n")
+    texto += (f"🔬 As análises aprofundadas automáticas ficam pausadas até as {ate:%H:%M}"
+              + (" de amanhã" if ate.date() > datetime.now().date() else "") + ", quando começa a rotina da noite.")
+    N.enviar(texto, botoes={"inline_keyboard": [[N.b("▶️ Retomar aprofundadas", "go:fundo_retomar")],
+                                              [N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
+    RT.resolver_queda("parar")                   # análise esperando a conexão voltar: não continua
+
+
+ARQ_KILL = N.BASE / "estado" / "_kill.json"
+TRAVADO = "TRAVADO: 🛑 o administrador interrompeu tudo; não uso o Claude nem o SEI até ele liberar."
+
+
+def carregar_kill():
+    try:
+        N.KILL.update(json.loads(ARQ_KILL.read_text(encoding="utf-8")))
+    except Exception:
+        pass
+
+
+def gravar_kill():
+    try:
+        ARQ_KILL.parent.mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(ARQ_KILL, N.KILL)
+    except Exception as e:
+        print(f"(kill switch: {e})")
+
+
+def processos_filhos():
+    """PIDs de todos os descendentes do robô (Claude, sei_caixa, sei_preparar, driver do Playwright), lidos do /proc.
+    O Chrome do SEI roda num escopo próprio do systemd e não entra aqui."""
+    import os
+    pais = {}
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                with open(f"/proc/{d}/stat") as f:
+                    pais[int(d)] = int(f.read().rsplit(")", 1)[1].split()[1])
+            except Exception:
+                pass
+    filhos, fila = [], [os.getpid()]
+    while fila:
+        p = fila.pop()
+        novos = [c for c, pai in pais.items() if pai == p]
+        filhos += novos
+        fila += novos
+    return filhos
+
+
+def varredura_rodando():
+    """Algum sei_caixa.py (do robô, órfão ou do terminal) está coletando agora? O --ping não conta."""
+    import os
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                with open(f"/proc/{d}/cmdline", "rb") as f:
+                    args = f.read().decode(errors="replace").split("\0")
+            except Exception:
+                continue
+            if any(a.endswith("sei_caixa.py") for a in args) and "--ping" not in args:
+                return True
+    return False
+
+
+def matar_filhos():
+    """SIGINT primeiro (o sei_caixa encerra salvando o que já coletou); depois de 10 s, SIGKILL no que sobrou."""
+    import os
+    alvos = processos_filhos()
+    for p in alvos:
+        try:
+            os.kill(p, signal.SIGINT)
+        except Exception:
+            pass
+    for _ in range(10):
+        time.sleep(1)
+        alvos = [p for p in alvos if os.path.exists(f"/proc/{p}")]
+        if not alvos:
+            break
+    for p in alvos:
+        try:
+            os.kill(p, signal.SIGKILL)
+        except Exception:
+            pass
+    return len(processos_filhos()) == 0
+
+
+def finalizar_tudo():
+    """🛑 Kill switch: para a tarefa, a rotina desta noite, as profundas (contínua e de fundo), a leitura do Diário,
+    as perguntas pendentes de retomada e queda de conexão, e mata todo processo filho do robô (inclusive
+    varredura órfã). Fica travado até o administrador liberar: nada de Claude nem de SEI, nem automático nem
+    pedido. Consultar a caixa, os cartões e os documentos já baixados continua funcionando."""
+    N.KILL.update(ativo=True, desde=datetime.now().isoformat(timespec="minutes"), quem=str(N.chat_atual()))
+    gravar_kill()
+    N.ATUAL.chat = N.CHAT_ID
+    etapa = RT.ROTINA.get("etapa", "") if RT.ROTINA.get("em_curso") else ""
+    if RT.ROTINA.get("em_curso"):
+        RT.gravar_rotina(em_curso=False, etapa="fim", parou_em=etapa)
+    RT.RETOMADA["escolhido"] = RT.RECUPERACAO["escolhido"] = True
+    for menu in (RT.RETOMADA, RT.RECUPERACAO):
+        if menu.get("msg"):
+            trocar_botoes(menu["msg"], {"inline_keyboard": []})
+    N.tarefa.parar = True
+    RT.MINUC["parar"] = True
+    D.DOM["parar"] = True
+    RT.FUNDO["parado"] = True
+    nome = N.tarefa.nome
+    RT.resolver_queda("parar")
+    limpo = matar_filhos()
+    N.evento("kill", etapa="finalizar", rotina=etapa, tarefa=nome, limpo=limpo)
+    N.enviar("🛑 <b>Interrompi tudo</b>\n\n"
+           + (f"• Tarefa: {N.h_(nome)}\n" if nome else "")
+           + (f"• Rotina desta noite encerrada (estava em {RT.ETAPAS_ROTINA.get(etapa, etapa)})\n" if etapa else "")
+           + "• Análises aprofundadas, leitura do Diário Oficial e programas do Claude e do SEI encerrados"
+           + ("" if limpo else " (algum processo não respondeu; confira no /status)") + "\n\n"
+           "🔒 Fico <b>travado</b>: não uso o Claude nem o SEI, nem sozinho nem a pedido, até você liberar. "
+           "A consulta da caixa e dos cartões continua.", html=True, chat=N.CHAT_ID,
+           botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")], [N.b("⏳ Situação", "go:status")]]})
+
+
+def liberar_kill():
+    if not N.KILL["ativo"]:
+        N.enviar("O Já SEI! não está travado; não há nada a liberar.", chat=N.CHAT_ID)
+        return
+    N.KILL.update(ativo=False, desde="", quem="")
+    gravar_kill()
+    N.tarefa.parar, RT.MINUC["parar"], D.DOM["parar"] = False, False, False
+    RT.FUNDO.pop("parado", None)
+    N.evento("kill", etapa="liberar")
+    N.enviar("🔑 <b>Já SEI! liberado.</b> As tarefas automáticas voltam no horário de sempre. A rotina desta noite não "
+           "recomeça sozinha; se quiser, toque em 🌙 Rotina da noite e mande rodar agora.", html=True, chat=N.CHAT_ID,
+           botoes={"inline_keyboard": [[N.b("🌙 Rotina da noite", "go:rotina"), N.b("🏠 Início", "aj:inicio")]]})
+
+
+def botao_kill(resto, msg_id):
+    if resto == "pedir":
+        if N.KILL["ativo"]:
+            N.editar(msg_id, f"🔒 Já estou travado desde as {N.KILL['desde'][11:16]} (🛑 Finalizar tudo).",
+                   botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")]]})
+            return
+        N.editar(msg_id, "🛑 <b>Finalizar tudo?</b>\n\nInterrompe na hora a tarefa em andamento, a rotina desta noite, "
+                       "as análises aprofundadas, a leitura do Diário Oficial e qualquer varredura, e me trava até você "
+                       "liberar. O que já foi lido e analisado fica salvo.",
+               botoes={"inline_keyboard": [[N.b("🛑 Sim, finalizar tudo", "ks:sim")], [N.b("✖️ Cancelar", "aj:admin")]]})
+    elif resto == "sim":
+        N.editar(msg_id, "🛑 Interrompendo tudo…", botoes=None)
+        N.em_thread(finalizar_tudo)
+    elif resto == "liberar":
+        liberar_kill()
+
+
+def cmd_meus_processos(msg_id=None):
+    """Caixa com o filtro 🙋 Atribuídos a mim. Antes era a busca pela matrícula em todas as colunas, que trazia
+    também os processos em que a pessoa só tinha removido a atribuição ("Sem atribuição: removida por …")."""
+    eu = US.quem_sou(N.chat_atual())
+    if not eu["matricula"] and not eu["nome"]:
+        MN.perguntar("matricula")
+        return
+    cmd_caixa("/caixa @meus", msg_id=msg_id)
+
+
+def cmd_meu_desempenho(dias=30, msg_id=None):
+    mat = US.matricula_de(N.chat_atual())
+    if not mat:
+        MN.perguntar("matricula")
+        return
+    try:
+        corpo, _ = N.modulo_resumo().desempenho_mensagem(dias, mat)
+    except Exception as e:
+        corpo = f"❌ Não consegui montar o seu desempenho. Tente de novo; se o erro continuar, avise o administrador. ({e})"
+    botoes = {"inline_keyboard": [[N.b(("✅ " if dias == d else "") + f"{d} dias", f"md:{d}") for d in (7, 30, 90)],
+                                  [N.b("👤 Meus processos", "go:meus"), N.b("🏠 Início", "aj:inicio")]]}
+    if msg_id:
+        N.editar(msg_id, corpo, botoes=botoes)
+    else:
+        N.enviar(corpo, html=True, botoes=botoes)
+
+
+ROTULO_SIT = {"normal": "normal", "cancelado": "❌ cancelado", "sigiloso": "🔒 sigiloso",
+              "sem_assinatura": "✍️ sem assinatura", "sem_acesso_assinado": "🔒 assinado, sem acesso"}
+
+
+def cmd_arvore(texto):
+    nums = N.numeros_do_texto(texto)
+    if not nums:
+        N.enviar("ℹ️ Mande o número do processo: /arvore <número>. Mostro o que a árvore do SEI informa de cada documento "
+               "(cancelado, sem assinatura, sem acesso), sem abrir nenhum.")
+        return
+    if N.tarefa.ocupada():
+        N.enviar(N.msg_ocupado())
+        return
+    painel = N.Painel(f"Árvore de {nums[0]}", "📋")
+    painel.atualizar(None, etapa="Abrindo o processo no SEI (sem abrir documentos)…", forcar=True)
+
+    def fim(codigo, ultimas):
+        arq = next((l.split("ARQUIVO:", 1)[1].strip() for l in ultimas if l.startswith("ARQUIVO:")), "")
+        if codigo != 0 or not arq or not Path(arq).exists():
+            painel.concluir(f"Não consegui ler a árvore do processo. Tente de novo em alguns minutos.\n<code>código {codigo}</code>\n" + "\n".join(N.sem_tags(x) for x in ultimas[-4:]), "⚠️")
+            return
+        docs = json.loads(Path(arq).read_text(encoding="utf-8"))
+        from collections import Counter
+        cont = Counter(d.get("situacao", "?") for d in docs)
+        linhas = [f"📋 <b>{nums[0]}</b> · {N.plural(len(docs), 'documento')} · "
+                  + " · ".join(f"{ROTULO_SIT.get(k, k)}: {v}" for k, v in cont.most_common())]
+        for d in docs:
+            if d.get("situacao") != "normal":
+                linhas.append(f"{ROTULO_SIT.get(d.get('situacao'), d.get('situacao'))} · {N.sem_tags(d.get('texto', ''))}"
+                              f"{' · ' + d['sigla'] if d.get('sigla') else ''}")
+        painel.concluir(f"Árvore lida: {N.plural(len(docs), 'documento')}. O resumo está na mensagem abaixo.")
+        N.enviar("\n".join(linhas)[:3900], html=True)
+        N.enviar_arquivo(arq, "📎 Detalhes de cada documento (ícones, caneta, cor). Se algo estiver errado, "
+                            "mande este arquivo para o Claude ajustar a leitura.")
+
+    N.rodar_em_segundo_plano("diagnóstico da árvore", [N.PY, "sei_caixa.py", "--arvore", nums[0]], fim, painel=painel)
+
+
+# --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import sei_bot as B  # noqa: E402

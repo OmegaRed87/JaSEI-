@@ -8,21 +8,21 @@ import sei_bot
 class TetoTests(unittest.TestCase):
     def test_teto_so_na_profunda_automatica(self):
         instr = "Análise minuciosa (profunda) do processo X"
-        with patch.object(sei_bot, "tipo_da_instrucao", return_value="minuciosa"), \
-                patch.object(sei_bot, "modelo_para", return_value=""), \
-                patch.object(sei_bot, "achar_claude", return_value="/usr/bin/claude"):
-            self.assertNotIn("--max-budget-usd", sei_bot.comando_claude(instr))
-            sei_bot.PROFUNDA_AUTO.ativa = True
+        with patch.object(sei_bot.AN, "tipo_da_instrucao", return_value="minuciosa"), \
+                patch.object(sei_bot.AN, "modelo_para", return_value=""), \
+                patch.object(sei_bot.AN, "achar_claude", return_value="/usr/bin/claude"):
+            self.assertNotIn("--max-budget-usd", sei_bot.AN.comando_claude(instr))
+            sei_bot.AN.PROFUNDA_AUTO.ativa = True
             try:
-                cmd = sei_bot.comando_claude(instr)
+                cmd = sei_bot.AN.comando_claude(instr)
             finally:
-                sei_bot.PROFUNDA_AUTO.ativa = False
-            self.assertEqual(cmd[cmd.index("--max-budget-usd") + 1], str(sei_bot.TETO_CONSUMO_PROFUNDA_AUTO))
+                sei_bot.AN.PROFUNDA_AUTO.ativa = False
+            self.assertEqual(cmd[cmd.index("--max-budget-usd") + 1], str(sei_bot.AN.TETO_CONSUMO_PROFUNDA_AUTO))
 
     def test_reconhece_interrupcao_pelo_teto(self):
-        self.assertTrue(sei_bot.interrompida_pelo_teto("Error: exceeded max budget", "", 1.0))
-        self.assertTrue(sei_bot.interrompida_pelo_teto("", "", sei_bot.TETO_CONSUMO_PROFUNDA_AUTO))
-        self.assertFalse(sei_bot.interrompida_pelo_teto("erro de rede", "", 0.4))
+        self.assertTrue(sei_bot.AN.interrompida_pelo_teto("Error: exceeded max budget", "", 1.0))
+        self.assertTrue(sei_bot.AN.interrompida_pelo_teto("", "", sei_bot.AN.TETO_CONSUMO_PROFUNDA_AUTO))
+        self.assertFalse(sei_bot.AN.interrompida_pelo_teto("erro de rede", "", 0.4))
 
 
 if __name__ == "__main__":

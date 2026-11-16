@@ -5,7 +5,7 @@ sei_resumo.py - Textos do robô do Telegram sobre a caixa do SEI (formato HTML d
 
   cartao_processo(n)     cartão curto de um processo, para leitura rápida
   resumo_mensagens(n)    todas as colunas da planilha, agrupadas (botão "Completo")
-  caixa_mensagens(f)     painel e lista da caixa, com atalhos /p_<número> clicáveis
+  caixa_pagina(f, p)     painel e lista da caixa, uma página (botões ◀️ ▶️)
   novidades_mensagens()  o que entrou, mudou e saiu na última coleta
 
 Lê só os arquivos já coletados (caixa/, estado/). Não abre o SEI nem o Chrome.
@@ -26,6 +26,7 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 import sei_unidades
+from sei_texto import so_digitos  # noqa: E402
 
 
 def un():
@@ -55,7 +56,7 @@ def __getattr__(nome):          # constantes antigas: agora seguem a unidade ati
         return estado_dir() / "_prazos.json"
     if nome == "ARQ_GESTAO":
         return estado_dir() / "_gestao.json"
-    if nome in ("UNIDADE", "MINHA_UNIDADE"):
+    if nome == "UNIDADE":
         return sei_un()
     raise AttributeError(nome)
 
@@ -85,8 +86,6 @@ def colunas_da_planilha():
 
 
 # ------------------------------------------------------------ utilidades
-def so_digitos(texto):
-    return re.sub(r"\D", "", texto or "")
 
 
 def formatar_numero(texto):
@@ -105,14 +104,33 @@ def ler_json(arq):
         return {}
 
 
+def ler_json_estrito(arq):
+    """Para quem lê, muda e regrava o arquivo inteiro (_prazos.json, _gestao.json): inexistente → {};
+    ilegível → ValueError, para não regravar um arquivo vazio por cima dos dados."""
+    arq = Path(arq)
+    if not arq.exists():
+        return {}
+    try:
+        return json.loads(arq.read_text(encoding="utf-8"))
+    except Exception as e:
+        raise ValueError(f"não consegui ler {arq.name} ({e}); nada foi gravado para não apagar o que já existe") from e
+
+
 def achar_pasta(numero):
-    """Pasta mais recente do processo, comparando só os dígitos do número."""
+    """Pasta mais recente do processo, comparando só os dígitos do número. Se a leitura mais recente falhou
+    (dados.json só com os dados da lista), vale a última leitura completa ("pasta" do estado/), como na lista
+    da caixa (pastas_da_caixa). O não visualizado fica na pasta da lista."""
     alvo = so_digitos(numero)
     if not alvo or not caixa_dir().exists():
         return None
     for dia in sorted(caixa_dir().glob("????-??-??"), reverse=True):
         for pasta in dia.iterdir():
             if pasta.is_dir() and so_digitos(pasta.name) == alvo and (pasta / "dados.json").exists():
+                reg = ler_json(pasta / "dados.json")
+                if "andamentos" not in reg and not reg.get("nao_visualizado"):   # leitura que falhou
+                    completa = Path(estado_do_processo(reg.get("numero") or numero).get("pasta") or "/nao")
+                    if (completa / "dados.json").exists():
+                        return completa
                 return pasta
     return None
 
@@ -1581,7 +1599,6 @@ def documento_cartao(numero, ordem):
 
 
 # ------------------------------------------------------------ a caixa inteira
-MAX_LISTA = 50                  # processos listados por pedido (mande "tudo" para ver todos)
 
 
 def ultima_varredura_completa():
@@ -1702,78 +1719,9 @@ def linha_da_lista(v):
             f"      {h(detalhes)}  {atalho(v['Processo'])}")
 
 
-def comando_clicavel(base, palavras):
-    """'/caixa', ['tudo','alta'] -> '/caixa_tudo_alta'. O Telegram só torna clicável o que
-    tem letras sem acento, números e sublinhado; se não der, devolve o texto para copiar."""
-    resto = "_".join(sem_acento_txt(p) for p in palavras)
-    if re.fullmatch(r"[a-z0-9_]*", resto) and len(base) + 1 + len(resto) <= 32:
-        return f"{base}_{resto}" if resto else base
-    return f"<code>{h(base + ' ' + ' '.join(palavras))}</code>"
-
-
 def sem_acento_txt(t):
     import unicodedata
     return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
-
-
-def caixa_mensagens(filtro=""):
-    """Painel + lista (HTML). O filtro procura as palavras em todas as colunas
-    (ex.: "alta", "Gustavo", "T-7", "aditivo"); "tudo" mostra a lista sem limite."""
-    todas = processos_na_caixa()
-    if not todas:
-        return ["📥 Ainda não li a caixa. Mande /varrer."]
-    palavras = [p for p in (sem_acento_txt(x) for x in filtro.split()) if p]
-    sem_limite = "tudo" in palavras
-    palavras = [p for p in palavras if p != "tudo"]
-    lista = [v for v in todas if all(p in sem_acento_txt(" ".join(
-        str(x) for k, x in v.items() if not k.startswith("_"))) for p in palavras)] if palavras else todas
-    if not lista:
-        return [f"🔎 Nenhum processo com <b>{h(' '.join(palavras))}</b>."]
-
-    def conta(cond):
-        return sum(1 for v in lista if cond(v))
-
-    prios = {}
-    for v in lista:
-        prios[v["_prio"] or "sem análise"] = prios.get(v["_prio"] or "sem análise", 0) + 1
-    pessoas = {}
-    for v in lista:
-        pessoas[atribuido(v) or "Sem atribuição"] = pessoas.get(atribuido(v) or "Sem atribuição", 0) + 1
-    coletas = sorted(v["_coletado"] for v in todas if v["_coletado"])
-    try:
-        ultima = datetime.fromisoformat(coletas[-1]).strftime("%d/%m %H:%M") if coletas else ""
-    except Exception:
-        ultima = ""
-    painel = [f"📥 <b>Caixa da {un()}</b>" + (f" · filtro <i>{h(' '.join(palavras))}</i>" if palavras else ""),
-              f"<b>{len(lista)}</b> processos" + (f" de {len(todas)}" if palavras else "")
-              + (f" · lida em {ultima}" if ultima else ""),
-              "",
-              "  ".join(f"{ICONE_PRIORIDADE.get(k, '❔')} {n}" for k, n in
-                        sorted(prios.items(), key=lambda x: ORDEM_PRIORIDADE.get(x[0], 3))),
-              f"🆕 {conta(lambda v: v['Situação'].startswith('Novo'))} novos · "
-              f"{conta(lambda v: v['Situação'].startswith('Recém'))} recém-chegados · "
-              f"{conta(lambda v: v['_andamento'])} com andamento",
-              f"⏳ {conta(lambda v: v['_dias'] > 15)} há mais de 15 dias · {conta(lambda v: v['_dias'] > 30)} há mais de 30 dias",
-              "",
-              "👤 " + " · ".join(f"{h(k)} {n}" for k, n in sorted(pessoas.items(), key=lambda x: -x[1])[:6])]
-    blocos = ["\n".join(painel)]
-    mostrar = lista if sem_limite else lista[:MAX_LISTA]
-    blocos.append("\n".join(linha_da_lista(v) for v in mostrar[:25]))
-    for i in range(25, len(mostrar), 25):
-        blocos.append("\n".join(linha_da_lista(v) for v in mostrar[i:i + 25]))
-    rodape = "Toque no /p_… para abrir o processo."
-    if len(mostrar) < len(lista):
-        rodape = (f"… e mais {len(lista) - len(mostrar)}: {comando_clicavel('/caixa', ['tudo'] + palavras)}"
-                  + "\n" + rodape)
-    pessoa = next((sem_acento_txt(k.split()[0]) for k, _ in sorted(pessoas.items(), key=lambda x: -x[1])
-                   if k != "Sem atribuição" and k.split()), "")
-    atalhos = [comando_clicavel("/caixa", ["alta"]), comando_clicavel("/caixa", ["media"])]
-    if pessoa and re.fullmatch(r"[a-z0-9]+", pessoa):
-        atalhos.append(comando_clicavel("/caixa", [pessoa]))
-    atalhos.append(comando_clicavel("/caixa", ["aditivo"]))
-    blocos.append(rodape + "\nFiltrar: " + " · ".join(atalhos)
-                  + "\n<i>Outro filtro: /caixa seguido das palavras (ex.: /caixa T-7).</i>")
-    return juntar(blocos)
 
 
 # ------------------------------------------------------------ caixa em páginas (botões)
@@ -2380,7 +2328,7 @@ def sem_tags(t):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "--caixa":
-        print("\n\n".join(sem_tags(m) for m in caixa_mensagens(" ".join(a[1:]))))
+        print(sem_tags(caixa_pagina(" ".join(a[1:]))["texto"]))
     elif len(a) == 2 and a[0] == "--completo":
         print("\n\n".join(sem_tags(m) for m in resumo_mensagens(a[1])))
     elif len(a) == 1:
