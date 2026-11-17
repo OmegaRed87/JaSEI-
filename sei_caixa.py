@@ -207,7 +207,7 @@ async def clicar(loc, timeout=8000):
     try:
         await loc.click(timeout=timeout)
     except Exception:
-        await loc.evaluate("e => e.click()")
+        await avaliar(loc, "e => e.click()")
 
 
 def descendentes(f):
@@ -483,7 +483,7 @@ async def trocar_unidade(page, sei_sigla):
     try:
         sel = page.locator("#selInfraUnidades")
         if await sel.count():
-            valor = await page.evaluate("""(s) => { const o = [...document.querySelectorAll('#selInfraUnidades option')]
+            valor = await avaliar(page, """(s) => { const o = [...document.querySelectorAll('#selInfraUnidades option')]
                 .find(x => x.innerText.trim().toUpperCase() === s.toUpperCase()); return o ? o.value : ''; }""", sei_sigla)
             if not valor:
                 return False
@@ -674,7 +674,7 @@ async def expandir_pastas(arvore):
     clicadas = set()
 
     async def fechadas():
-        return await arvore.evaluate(r"""() => {
+        return await avaliar(arvore, r"""() => {
             const ids = [];
             document.querySelectorAll('[id^="joinPASTA"]').forEach(el => {
                 const n = el.id.replace('joinPASTA', '');
@@ -689,7 +689,7 @@ async def expandir_pastas(arvore):
         await asyncio.sleep(PAUSA)
         fim = time.time() + 40
         while time.time() < fim:
-            if "Aguarde" not in await arvore.evaluate("document.body.innerText"):
+            if "Aguarde" not in await avaliar(arvore, "document.body.innerText"):
                 break
             await asyncio.sleep(0.7)
 
@@ -857,10 +857,10 @@ async def listar_documentos(arvore, numero):
     """Devolve o id da raiz do processo e os documentos da árvore, na ordem do SEI, com o que a
     árvore mostra de cada um (ícone, caneta de assinatura, sigla da unidade, cor)."""
     try:
-        itens = await arvore.evaluate(JS_ARVORE)
+        itens = await avaliar(arvore, JS_ARVORE)
     except Exception as e:                        # se o leitor novo falhar, volta ao simples
         print(f"      (leitura da árvore simplificada: {e})")
-        itens = await arvore.evaluate(r"""() => [...document.querySelectorAll('a[id^="anchor"]')]
+        itens = await avaliar(arvore, r"""() => [...document.querySelectorAll('a[id^="anchor"]')]
             .filter(a => /^anchor\d+$/.test(a.id))
             .map(a => ({id: a.id.replace('anchor', ''), texto: (a.innerText || a.textContent || '').trim(),
                         riscado: (getComputedStyle(a).textDecorationLine || '').includes('line-through')
@@ -1488,7 +1488,7 @@ async def buscar_arquivo(frame, url, limite_mb=MAX_MB_ANEXO):
     try:
         cookies = await frame.page.context.cookies(url)
         cabecalhos = {"Cookie": "; ".join(f"{c['name']}={c['value']}" for c in cookies),
-                      "User-Agent": await frame.evaluate("navigator.userAgent"), "Referer": frame.url}
+                      "User-Agent": await avaliar(frame, "navigator.userAgent"), "Referer": frame.url}
         return await asyncio.to_thread(baixar_direto, url, cabecalhos, limite)
     except Exception as e:
         return f"erro ao baixar ({e})", None
@@ -1522,7 +1522,7 @@ async def anexo_do_quadro(vis, doc_id=""):
     motivo = None
     for fr in descendentes(vis):
         try:
-            urls = await fr.evaluate(JS_LINKS_ANEXO)
+            urls = await avaliar(fr, JS_LINKS_ANEXO)
         except Exception:
             urls = []
         for url in urls:
@@ -1736,7 +1736,7 @@ async def historico_nos_quadros(page):
             continue
         for fr in descendentes(f):
             try:
-                linhas = await fr.evaluate(JS_HISTORICO)
+                linhas = await avaliar(fr, JS_HISTORICO)
                 if len(linhas) > len(melhor):
                     melhor = linhas
             except Exception:
@@ -1781,7 +1781,7 @@ async def total_do_historico(page):
             continue
         for fr in descendentes(f):
             try:
-                v = await fr.evaluate(JS_TOTAL_HISTORICO)
+                v = await avaliar(fr, JS_TOTAL_HISTORICO)
                 if v:
                     total = max(total or 0, int(v))
             except Exception:
@@ -3211,7 +3211,7 @@ JS_RESTRICAO = r"""() => {
 async def detectar_restricao(arvore):
     """Texto do ícone de 'Acesso Restrito' ou 'Sigiloso' na árvore do processo, se houver."""
     try:
-        return await arvore.evaluate(JS_RESTRICAO)
+        return await avaliar(arvore, JS_RESTRICAO)
     except Exception:
         return ""
 
@@ -3703,7 +3703,7 @@ async def baixar_um_documento(page, arvore, doc, destino, estado):
         alvo = vis
         for fr in descendentes(vis):          # o corpo do documento costuma estar no quadro mais interno
             try:
-                if len(await fr.evaluate("document.body ? document.body.innerText : ''")) > len(texto) * 0.6:
+                if len(await avaliar(fr, "document.body ? document.body.innerText : ''")) > len(texto) * 0.6:
                     alvo = fr
             except Exception:
                 pass
@@ -3743,7 +3743,7 @@ async def baixar_um_documento(page, arvore, doc, destino, estado):
     motivo = ""
     for fr in descendentes(vis):
         try:
-            urls = await fr.evaluate(JS_LINKS_ANEXO)
+            urls = await avaliar(fr, JS_LINKS_ANEXO)
         except Exception:
             urls = []
         for url in urls:

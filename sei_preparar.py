@@ -232,6 +232,53 @@ async def abrir_documento(page, arvore, doc, estado):
                     + "; não fiz nada nele")
 
 
+async def sugestao_do_assinante(page, usuario, timeout):
+    """A sugestão que o SEI mostra ao digitar a matrícula, procurada só no quadro que tem o campo do assinante (a
+    janela de assinatura). Na barra do topo há um link com a matrícula de quem está logado que só mostra um aviso com
+    o nome: clicar nele deixava o assinante vazio ("Informe um Assinante.")."""
+    fim = time.time() + timeout
+    while True:
+        for f in page.frames:
+            try:
+                if not await f.locator("#txtUsuario, input[name='txtUsuario']").count():
+                    continue
+                for sel in (f"li a:has-text('{usuario}')", f"li:has-text('{usuario}')",
+                            f"div[id*='Ajax'] :text('{usuario}')"):
+                    loc = f.locator(sel).first
+                    if await loc.count() and await loc.is_visible():
+                        return loc
+            except Exception:
+                pass
+        if time.time() > fim:
+            return None
+        await asyncio.sleep(1)
+
+
+async def campo_escondido(page, seletor):
+    """Campo que existe na tela sem aparecer (procurar() só devolve o que está visível)."""
+    for f in page.frames:
+        try:
+            loc = f.locator(seletor).first
+            if await loc.count():
+                return loc
+        except Exception:
+            pass
+    return None
+
+
+async def conferir_assinante(campo_id, usuario):
+    """O SEI guarda o assinante escolhido num campo escondido. Vazio = ninguém escolhido: para antes de digitar a
+    senha. Sem esse campo na tela (versão diferente do SEI), segue como antes."""
+    if campo_id is None:
+        return
+    try:
+        valor = await campo_id.input_value()
+    except Exception:
+        return
+    if not (valor or "").strip():
+        raise Parou(f"não consegui escolher o assinante {usuario} na janela de assinatura; a senha não foi digitada")
+
+
 async def assinar_documento(page, estado, numero, doc_ref, quem):
     """Abre o documento na árvore, clica em Assinar Documento, preenche assinante, cargo e
     senha e assina. Confere se ficou assinado."""
@@ -264,11 +311,11 @@ async def assinar_documento(page, estado, numero, doc_ref, quem):
     await campo.fill("")
     await campo.type(quem["usuario"], delay=70)
     await asyncio.sleep(2.5)
-    opcao = await procurar(page, [f"li:has-text('{quem['usuario']}')", f"a:has-text('{quem['usuario']}')",
-                                  f"div[id*='Ajax'] :text('{quem['usuario']}')"], 8)
+    opcao = await sugestao_do_assinante(page, quem["usuario"], 8)
     if opcao:
         await clicar(opcao)
         await asyncio.sleep(2)
+    await conferir_assinante(await campo_escondido(page, "#hdnIdUsuario"), quem["usuario"])
     cargo_usado = ""
     sel = await procurar(page, ["#selCargoFuncao", "select[name='selCargoFuncao']", "select[id*='Cargo']"], 8)
     if sel:

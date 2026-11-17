@@ -170,6 +170,14 @@ class AvaliarComPrazoTests(unittest.TestCase):
                 child_frames=[], evaluate=self.Presa().evaluate)), 5))
         self.assertEqual("", r)
 
+    def test_arvore_presa_nao_trava_e_nenhum_evaluate_sem_prazo(self):
+        # 17/11/2026: evaluate direto na árvore segurou a varredura 2 h 32 min no 23.18.000002462-7
+        with patch.object(c, "PRAZO_NAVEGADOR", 0.1):
+            self.assertEqual("", asyncio.run(asyncio.wait_for(c.detectar_restricao(self.Presa()), 5)))
+        fonte = Path(c.__file__).read_text(encoding="utf-8")
+        self.assertEqual([], [l for l in fonte.splitlines() if "await" in l and ".evaluate(" in l
+                              and "asyncio.wait_for" not in l])
+
 
 class CodigoMortoTests(unittest.TestCase):
     def test_seletores_sem_uso_removidos(self):
