@@ -335,6 +335,16 @@ async def avaliar(alvo, js, arg=None, t=None):
         raise TimeoutNavegador(f"Timeout {int(t * 1000)}ms exceeded: o navegador não respondeu") from None
 
 
+async def contar_na_tela(loc, t=None):
+    """locator.count() com prazo: o count não tem timeout no Playwright e, com a aba presa, esperava para sempre
+    (17/11/2026: fechar_avisos segurou a rápida das 15h por 1 h 26 min)."""
+    t = PRAZO_NAVEGADOR if t is None else t
+    try:
+        return await asyncio.wait_for(loc.count(), t)
+    except asyncio.TimeoutError:
+        raise TimeoutNavegador(f"Timeout {int(t * 1000)}ms exceeded: o navegador não respondeu") from None
+
+
 async def texto_do_frame(f):
     partes = []
     for fr in descendentes(f):
@@ -369,7 +379,8 @@ def rede_ok(timeout=8):
 def erro_de_conexao(e):
     t = str(e)
     return (not rede_ok() or "Controle de Processos" in t or "net::ERR" in t
-            or "Timeout" in t and "exceeded" in t)
+            or "Timeout" in t and "exceeded" in t
+            or "Target crashed" in t or "has been closed" in t)   # aba morta: parar, não gravar processo vazio
 
 
 async def recuperar_conexao(page, estado):
@@ -427,7 +438,7 @@ async def fechar_avisos(page):
     fechadas = 0
     for _ in range(5):                           # os avisos podem vir empilhados
         x = page.locator(".sparkling-modal-close").last
-        if not await x.count():
+        if not await contar_na_tela(x):
             break
         await clicar(x, 3000)
         await asyncio.sleep(1)
@@ -439,7 +450,7 @@ async def voltar_controle(page, estado):
     await fechar_avisos(page)                    # voltar à caixa abandona o que estiver aberto por cima
     for sel in ["#lnkControleProcessos", "a:has-text('Controle de Processos')"]:
         link = page.locator(sel).first
-        if await link.count():
+        if await contar_na_tela(link):
             await link.click()
             await page.wait_for_load_state("load")
             await asyncio.sleep(PAUSA)
@@ -482,7 +493,7 @@ async def trocar_unidade(page, sei_sigla):
         return True
     try:
         sel = page.locator("#selInfraUnidades")
-        if await sel.count():
+        if await contar_na_tela(sel):
             valor = await avaliar(page, """(s) => { const o = [...document.querySelectorAll('#selInfraUnidades option')]
                 .find(x => x.innerText.trim().toUpperCase() === s.toUpperCase()); return o ? o.value : ''; }""", sei_sigla)
             if not valor:
@@ -491,12 +502,12 @@ async def trocar_unidade(page, sei_sigla):
                 await sel.select_option(valor)
         else:
             link = page.locator("#lnkInfraUnidade")
-            if not await link.count():
+            if not await contar_na_tela(link):
                 return False
             async with page.expect_navigation(timeout=30000):
                 await link.first.click()
             alvo = page.locator("table a, table td").filter(has_text=sei_sigla)
-            if not await alvo.count():
+            if not await contar_na_tela(alvo):
                 return False
             async with page.expect_navigation(timeout=30000):
                 await alvo.first.click()
@@ -599,6 +610,21 @@ async def trocar_pagina(page, seletor, indice):
         pass          # se o SEI trocar a página sem recarregar, segue após a pausa
     await page.wait_for_load_state("load")
     await asyncio.sleep(PAUSA * 2)
+
+
+async def listar_com_nova_tentativa(page, estado, tabela):
+    """listar_caixa com uma nova tentativa depois de recuperar a aba (17/11/2026 13:05: a página 2 da caixa não
+    terminou de carregar e a rápida inteira caiu). Na 2ª falha, ou se não for queda, o erro segue."""
+    try:
+        return await listar_caixa(page, estado, tabela)
+    except (SessaoPerdida, SemConexao, ListaIncompleta):
+        raise
+    except Exception as e:
+        if not erro_de_conexao(e):
+            raise
+        print(f"      erro ao listar {tabela}: {e}"[:300], flush=True)
+        await recuperar_conexao(page, estado)          # SemConexao: interrompe a varredura
+        return await listar_caixa(page, estado, tabela)
 
 
 async def listar_caixa(page, estado, tabela):
@@ -712,10 +738,10 @@ async def expandir_pastas(arvore):
 async def abrir_processo(page, numero, estado):
     checar_sessao(page, estado)
     campo = page.locator("#txtPesquisaRapida")
-    if await campo.count() == 0:
+    if await contar_na_tela(campo) == 0:
         await voltar_controle(page, estado)
         campo = page.locator("#txtPesquisaRapida")
-        if await campo.count() == 0:
+        if await contar_na_tela(campo) == 0:
             raise RuntimeError("Não achei o campo de Pesquisa Rápida no topo do SEI.")
     await campo.fill(numero)
     await campo.press("Enter")
@@ -900,7 +926,7 @@ async def procurar(page, seletores, timeout):
             for sel in seletores:
                 try:
                     loc = f.locator(sel).first
-                    if await loc.count() and await loc.is_visible():
+                    if await contar_na_tela(loc) and await loc.is_visible():
                         return loc
                 except Exception:
                     pass
@@ -938,7 +964,7 @@ async def frame_do_formulario_pdf(page, timeout=30):
     while time.time() < fim:
         for f in page.frames:
             try:
-                if await f.locator("text=Todos os documentos disponíveis").count():
+                if await contar_na_tela(f.locator("text=Todos os documentos disponíveis")):
                     return f
             except Exception:
                 pass
@@ -954,7 +980,7 @@ async def botao_gerar(form):
                   form.locator("button:has-text('Gerar')")]
     for c in candidatos:
         try:
-            if await c.count():
+            if await contar_na_tela(c):
                 return c.first
         except Exception:
             pass
@@ -964,7 +990,7 @@ async def botao_gerar(form):
 async def erro_do_sei(page):
     for f in page.frames:
         try:
-            if await f.locator("text=Erro gerando PDF").count():
+            if await contar_na_tela(f.locator("text=Erro gerando PDF")):
                 return True
         except Exception:
             pass
@@ -1022,7 +1048,7 @@ async def gerar_pdf_processo(page, arvore, raiz_id, estado, so_documento=False):
             if so_documento:
                 raise StopIteration           # mantém 'Apenas selecionados' (só este documento)
             radio = form.get_by_label("Todos os documentos disponíveis")
-            if await radio.count():
+            if await contar_na_tela(radio):
                 await radio.check()
             else:
                 await form.locator("text=Todos os documentos disponíveis").click()
@@ -1795,7 +1821,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None):
     de registros do SEI, quando ele aparece; se não bater, lê tudo como antes."""
     estado["historico_parada"] = None
     link = arvore.locator("a:has-text('Consultar Andamento')").first
-    if not await link.count():
+    if not await contar_na_tela(link):
         return []
     antes = urls_vis(page)
     await clicar(link)
@@ -3851,7 +3877,7 @@ async def janela_principal(browser):
             if "sei.goiania.go.gov.br" in p.url and "login.php" not in p.url and not janela_secundaria(p.url)]
     for p in reversed(abas):
         try:
-            if await p.locator("#lnkControleProcessos, a:has-text('Controle de Processos')").count():
+            if await contar_na_tela(p.locator("#lnkControleProcessos, a:has-text('Controle de Processos')")):
                 return p
         except Exception:
             pass
@@ -4068,7 +4094,7 @@ async def main():
 
             itens, vistos = [], set()
             for tab in (["Recebidos", "Gerados"] if INCLUIR_GERADOS else ["Recebidos"]):
-                for it in await listar_caixa(page, estado, tab):
+                for it in await listar_com_nova_tentativa(page, estado, tab):
                     if it["numero"] not in vistos:
                         vistos.add(it["numero"])
                         itens.append(it)

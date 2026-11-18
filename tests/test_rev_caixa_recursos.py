@@ -157,6 +157,10 @@ class AvaliarComPrazoTests(unittest.TestCase):
             asyncio.run(c.avaliar(self.Presa(), "1", t=0.1))
         with patch.object(c, "rede_ok", return_value=True):
             self.assertTrue(c.erro_de_conexao(ctx.exception))
+            # 17/11/2026 17:13: aba morta seguia a varredura e gravava 8 processos vazios por cima dos bons
+            self.assertTrue(c.erro_de_conexao(Exception("Locator.count: Target crashed")))
+            self.assertTrue(c.erro_de_conexao(Exception("Target page, context or browser has been closed")))
+            self.assertFalse(c.erro_de_conexao(Exception("documento sem texto")))
 
     def test_detectar_unidade_e_lista_nao_travam(self):
         with patch.object(c, "PRAZO_NAVEGADOR", 0.1):
@@ -177,6 +181,41 @@ class AvaliarComPrazoTests(unittest.TestCase):
         fonte = Path(c.__file__).read_text(encoding="utf-8")
         self.assertEqual([], [l for l in fonte.splitlines() if "await" in l and ".evaluate(" in l
                               and "asyncio.wait_for" not in l])
+
+    def test_count_preso_nao_trava(self):
+        # 17/11/2026: .count() sem prazo em fechar_avisos segurou a rápida das 15h por 1 h 26 min
+        class Loc:
+            last = first = property(lambda s: s)
+
+            async def count(self):
+                await asyncio.sleep(30)
+
+        aba = SimpleNamespace(locator=lambda sel: Loc())
+        with patch.object(c, "PRAZO_NAVEGADOR", 0.1):
+            with self.assertRaises(c.TimeoutNavegador):
+                asyncio.run(asyncio.wait_for(c.fechar_avisos(aba), 5))
+        fonte = Path(c.__file__).read_text(encoding="utf-8")
+        self.assertEqual([], [l for l in fonte.splitlines() if "await" in l and ".count()" in l
+                              and "asyncio.wait_for" not in l])
+
+    def test_lista_tenta_de_novo_apos_timeout(self):
+        # 17/11/2026 13:05: wait_for_load_state na troca de página derrubou a rápida inteira
+        chamadas = []
+
+        async def listar(page, estado, tab):
+            chamadas.append(tab)
+            if len(chamadas) == 1:
+                raise c.TimeoutNavegador("Timeout 30000ms exceeded.")
+            return [{"numero": "1"}]
+
+        async def recuperar(page, estado):
+            chamadas.append("recuperou")
+
+        with patch.object(c, "listar_caixa", listar), patch.object(c, "recuperar_conexao", recuperar), \
+                patch.object(c, "rede_ok", return_value=True):
+            r = asyncio.run(c.listar_com_nova_tentativa(None, {}, "Recebidos"))
+        self.assertEqual([{"numero": "1"}], r)
+        self.assertEqual(["Recebidos", "recuperou", "Recebidos"], chamadas)
 
 
 class CodigoMortoTests(unittest.TestCase):

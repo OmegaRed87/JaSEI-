@@ -447,8 +447,8 @@ def sem_tags(t):
 def enviar(texto, chat=None, html=False, botoes=None, previa=""):
     """html=True usa a formatação do Telegram (<b>, <i>, <blockquote>...). Se o Telegram
     recusar a formatação, a mensagem vai em texto simples. previa: endereço mostrado como prévia
-    no fim da mensagem (ex.: o PDF do Diário)."""
-    opcoes_previa = json.dumps({"url": previa}) if previa else None
+    no fim da mensagem; previa=False tira a prévia automática do Telegram."""
+    opcoes_previa = json.dumps({"url": previa} if previa else {"is_disabled": True}) if previa or previa is False else None
     if html and len(texto) <= 4000:
         dados = {"chat_id": chat or chat_atual(), "text": texto, "parse_mode": "HTML"}
         if opcoes_previa:

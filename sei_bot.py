@@ -34,7 +34,7 @@ Comandos:
   /novidades                  envia o resumo do que mudou na última coleta
   /dom                        Diário Oficial do Município: edição do dia, pesquisa, PDF e leitura completa pelo Claude
   /dom 14/10                  edição de outro dia · /dom buscar <termo> · /dom resumo [o que você quer saber]
-  /dom + palavra · /dom - 2   palavras-chave do Diário de cada um (a leitura do dia traz à parte os atos delas)
+  /dom + palavra · /dom - 2   palavras monitoradas do Diário de cada um (a leitura do dia traz à parte os atos delas)
   /status                     Chrome, sessão do SEI e tarefa em andamento
   /parar                      interrompe a tarefa em andamento
   /analisar 25.18.000003980-3 análise completa desse processo no Claude Code (usa o limite do plano)

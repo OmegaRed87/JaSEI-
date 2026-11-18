@@ -266,7 +266,7 @@ def dom_tela(msg_id=None, antes=""):
     u = None if admin else US.ler_usuarios()["usuarios"].get(str(N.chat_atual()))
     if admin or u is not None:
         pal = dom_palavras_de(N.chat_atual())
-        linhas += ["", "📌 <b>Suas palavras-chave</b> <i>(" + ("padrão; " if dom_palavras_padrao(N.chat_atual()) else "")
+        linhas += ["", "📌 <b>Suas palavras monitoradas</b> <i>(" + ("padrão; " if dom_palavras_padrao(N.chat_atual()) else "")
                    + "a leitura do dia traz à parte os atos que as citam)</i>",
                    N.esc(" · ".join(pal)) if pal else "<i>nenhuma</i>"]
     if admin:
@@ -277,7 +277,7 @@ def dom_tela(msg_id=None, antes=""):
                    else "desligada. Toque em 📰 Receber a leitura para receber aqui o que importa de cada edição.")]
     linhas += ["", "🔎 <b>Pesquisar</b> procura palavras, nomes ou números na edição (\"aspas\" = expressão exata).",
                "📰 <b>Ler a edição agora</b> faz na hora a leitura do dia (SEINFRA, servidores e as suas "
-               "palavras-chave). Se a edição já foi lida, o resultado chega na hora, sem usar o limite do Claude.",
+               "palavras monitoradas). Se a edição já foi lida, o resultado chega na hora, sem usar o limite do Claude.",
                "ℹ️ As leituras pelo Claude leem a edição <b>inteira</b>, ato por ato, e dizem no fim quantas páginas "
                "e atos foram lidos."]
     teclado = []
@@ -288,7 +288,7 @@ def dom_tela(msg_id=None, antes=""):
         teclado.append([N.b("🔎 Pesquisar", "dm:busca"), N.b("📎 PDF", "dm:pdf")])
         teclado.append([N.b("📋 Resumo completo", "dmr:geral")])
     if admin or u is not None:
-        teclado.append([N.b("📌 Palavras-chave", "dmp:lista")])
+        teclado.append([N.b("📌 Palavras monitoradas", "dmp:lista")])
     if u is not None:
         teclado.append([N.b("🛑 Parar a leitura" if u.get("dom_auto") else "📰 Receber a leitura", "dm:auto")])
     teclado.append([N.b("🏠 Início", "aj:inicio")])
@@ -374,7 +374,7 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
     if len(texto) > 3900:
         texto = texto[:3900].rsplit("\n•", 1)[0] + "\n<i>(lista cortada)</i>"
     teclado = [[N.b("🔎 Outra busca", "dm:busca")] + ([] if todas else [N.b("🔎 Em todas as edições", f"dm:bt:{ref}")])]
-    teclado.append([N.b("📌 Virar palavra-chave", f"dmp:add:{ref}")])
+    teclado.append([N.b("📌 Virar palavra monitorada", f"dmp:add:{ref}")])
     teclado.append([N.b("📰 Diário Oficial", "dm:tela"), N.b("🏠 Início", "aj:inicio")])
     N.registrar("/dom", f"busca: {termo[:80]}")
     if msg_id:
@@ -505,27 +505,28 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         corpo = res["final"]
 
     def texto_para(chat):
-        """A parte comum (SEINFRA e servidores) + os atos das palavras-chave de quem recebe, das anotações já feitas."""
+        """A parte comum (SEINFRA e servidores) + os atos das palavras monitoradas de quem recebe, das anotações já feitas."""
         sua = dm.secao_palavras(eds, dom_palavras_de(chat), res.get("linhas") or {}) if pedido == "padrao" else ""
-        return (f"{titulo}\n{'Pedido: ' + nome if pedido != 'padrao' else 'O que importa: SEINFRA, servidores e as suas palavras-chave'}"
+        return (f"{titulo}\n{'Pedido: ' + nome if pedido != 'padrao' else 'O que importa: SEINFRA, servidores e as suas palavras monitoradas'}"
                 f"\n\n{corpo}" + (f"\n\n{sua}" if sua else "") + f"\n\n{res['texto_cobertura']}{reap}\n{links}")
 
     texto = texto_para(N.chat_atual())
-    # Sem botões: a leitura já foi feita e o PDF aparece na própria mensagem (prévia do link da edição).
+    # Sem botões: a leitura já foi feita e o PDF da edição vai logo depois, como arquivo (dom_enviar_pdfs).
     # Só quando faltou ler algum ato aparece o botão para completar.
     botoes = {"inline_keyboard": [[N.b("🔄 Ler o que faltou", f"dmr:c:{ref}")]]} if res["cobertura"]["faltam"] else None
-    N.enviar(texto, botoes=botoes, previa=eds[0].get("url", ""))
+    N.enviar(texto, botoes=botoes, previa=False)
+    dom_enviar_pdfs(eds, N.chat_atual())
     base_arq = dm.caminho_leitura(eds, res["chave"])
     arq = dom_arquivo_longo(texto, base_arq, N.chat_atual())
     if arq:
         N.enviar_arquivo(str(arq), "📎 O mesmo resumo em arquivo")
     if automatico and pedido == "padrao":        # leitura da edição do dia: também a quem pediu para receber
-        dom_repassar(texto_para, eds[0].get("url", ""), base_arq)
+        dom_repassar(texto_para, eds, base_arq)
     elif pedido == "padrao":                     # 📖 manual da edição do dia cuja leitura automática não saiu:
         e = dm.ler_estado()                      # vale como a automática (quem recebe a leitura do dia recebe)
         if e.get("dia_ok") == dia.isoformat() and e.get("lido_ok") != dia.isoformat():
             dom_auto_marcar(dia, ok=True)
-            dom_repassar(texto_para, eds[0].get("url", ""), base_arq, exceto=N.chat_atual(), admin=True)
+            dom_repassar(texto_para, eds, base_arq, exceto=N.chat_atual(), admin=True)
 
 
 def destinatarios_dom():
@@ -543,14 +544,25 @@ DOM_PALAVRAS_PADRAO = ["Gerência de Estudos e Projetos", "GEREST",
 
 
 def dom_palavras_de(chat=None):
-    """Palavras-chave do Diário de uma pessoa: as do administrador ficam em estado/_dom.json ("palavras"),
+    """Palavras monitoradas do Diário de uma pessoa: as do administrador ficam em estado/_dom.json ("palavras"),
     as dos usuários em "dom_palavras" no cadastro (cada um tem a sua lista, pedido do Gustavo, 20/10/2026).
     Usuário sem nenhuma usa DOM_PALAVRAS_PADRAO (GEREST e DIRPPO; a SEINFRA já vem na parte comum)."""
     chat = chat or N.chat_atual()
     if str(chat) == str(N.CHAT_ID):
         return list(modulo_dom().ler_estado().get("palavras") or [])
     u = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
-    return list(u.get("dom_palavras") or palavras_padrao_de(u))
+    return com_nome(u, u.get("dom_palavras") or palavras_padrao_de(u))
+
+
+def com_nome(u, lista):
+    """O nome completo do cadastro entra na lista da pessoa (pedido do Gustavo, 17/11/2026), a não ser que ela o
+    tenha retirado ("dom_nome_fora", gravado em dom_palavras_gravar).
+    shortcut: nome de uma palavra só fica de fora (pegaria qualquer ato com esse nome)."""
+    lista, nome = list(lista), " ".join((u.get("nome") or "").split())
+    dm = modulo_dom()
+    if not u.get("dom_nome_fora") and len(nome.split()) >= 2 and dm.normalizar(nome) not in {dm.normalizar(p) for p in lista}:
+        lista.append(nome)
+    return lista
 
 
 def palavras_padrao_de(u):
@@ -580,6 +592,8 @@ def dom_palavras_gravar(chat, pal):
         if u is None:
             return False
         u["dom_palavras"] = pal
+        nome = modulo_dom().normalizar(" ".join((u.get("nome") or "").split()))
+        u["dom_nome_fora"] = nome not in {modulo_dom().normalizar(p) for p in pal}
         US.gravar_usuarios(d)
     return True
 
@@ -591,7 +605,7 @@ def dom_palavras_todas():
     todas = dom_palavras_de(N.CHAT_ID)
     for u in US.ler_usuarios()["usuarios"].values():
         if not u.get("suspenso"):
-            todas += u.get("dom_palavras") or palavras_padrao_de(u)
+            todas += com_nome(u, u.get("dom_palavras") or palavras_padrao_de(u))
     vistas, saida = set(), []
     for p in todas:
         if dm.normalizar(p) not in vistas:
@@ -600,12 +614,22 @@ def dom_palavras_todas():
     return saida
 
 
+def dom_enviar_pdfs(eds, chat):
+    """O PDF da edição vai como arquivo de verdade. A prévia do link no Telegram abria o endereço sem "www."
+    (goiania.go.gov.br/Download/...), que dá 404 no site da Prefeitura (17/11/2026)."""
+    dm = modulo_dom()
+    for ed in eds:
+        arq = dm.arquivo_pdf(ed)
+        if arq and arq.stat().st_size <= 50 * 1024 * 1024:     # acima disso o Telegram recusa; fica o link
+            R.enviar_pdf(chat, str(arq), f"📰 Diário Oficial de Goiânia – {dm.rotulo_edicao(ed)}")
+
+
 def dom_arquivo_longo(texto, base, chat):
     """Resumo longo (passa de 3.800 caracteres): também em arquivo, para guardar ou repassar. Um por leitor,
-    porque a parte das palavras-chave muda de um para outro."""
+    porque a parte das palavras monitoradas muda de um para outro."""
     if len(texto) <= 3800:
         return None
-    arq = base.with_name(f"{base.stem}-{chat}.md")
+    arq = base.with_name(f"{base.stem}-{chat}.txt")  # .txt: o celular abre; .md não abre no Telegram do celular
     try:
         arq.parent.mkdir(parents=True, exist_ok=True)
         arq.write_text(texto, encoding="utf-8")
@@ -615,16 +639,17 @@ def dom_arquivo_longo(texto, base, chat):
         return None
 
 
-def dom_repassar(texto_para, previa, base_arq, exceto=None, admin=False):
+def dom_repassar(texto_para, eds, base_arq, exceto=None, admin=False):
     """A leitura automática do dia para cada usuário marcado (sem botões): a mesma parte comum que o
-    administrador recebe, com a parte das palavras-chave de cada um. admin=True inclui o administrador (quando
+    administrador recebe, com a parte das palavras monitoradas de cada um. admin=True inclui o administrador (quando
     a leitura do dia foi pedida à mão por outra pessoa); exceto = quem já recebeu."""
     for c in ([N.CHAT_ID] if admin else []) + destinatarios_dom():
         if c == exceto:
             continue
         try:
             texto = texto_para(c)
-            N.enviar(texto, chat=c, previa=previa)
+            N.enviar(texto, chat=c, previa=False)
+            dom_enviar_pdfs(eds, c)
             arq = dom_arquivo_longo(texto, base_arq, c)
             if arq:
                 R.enviar_pdf(c, str(arq), "📎 O mesmo resumo em arquivo")
@@ -682,10 +707,10 @@ def dom_pedido_livre(texto):
     dom_ler(pedido, dia.isoformat() if dia else "")
 
 
-DOM_PALAVRAS_MAX = 30                 # palavras-chave do Diário por pessoa
+DOM_PALAVRAS_MAX = 30                 # palavras monitoradas do Diário por pessoa
 
 
-def dom_palavras(acao="lista", valor="", msg_id=None):
+def dom_palavras(acao="lista", valor="", msg_id=None, quieto=False):
     dm = modulo_dom()
     e = dm.ler_estado()
     chat = N.chat_atual()
@@ -697,23 +722,25 @@ def dom_palavras(acao="lista", valor="", msg_id=None):
         if dm.normalizar(v) in [dm.normalizar(x) for x in pal]:
             aviso = f"“{N.esc(v)}” já estava na lista."
         elif len(pal) >= DOM_PALAVRAS_MAX:
-            aviso = f"A lista já tem {DOM_PALAVRAS_MAX} palavras-chave: retire alguma antes."
+            aviso = f"A lista já tem {DOM_PALAVRAS_MAX} palavras monitoradas: retire alguma antes."
         elif len(dm.normalizar(v)) < 3:
-            aviso = "Palavra-chave curta demais: use pelo menos 3 letras."
+            aviso = "Palavra monitorada curta demais: use pelo menos 3 letras."
         else:
             pal.append(v)
-            aviso = f"✅ “{N.esc(v)}” virou palavra-chave do Diário Oficial."
+            aviso = f"✅ “{N.esc(v)}” virou palavra monitorada do Diário Oficial."
     elif acao == "rm":
         try:
-            aviso = f"✖️ Palavra-chave retirada: {N.esc(pal.pop(int(valor) - 1))}"
+            aviso = f"✖️ Palavra monitorada retirada: {N.esc(pal.pop(int(valor) - 1))}"
         except (ValueError, IndexError):
             aviso = "❔ Não encontrei esse número na lista."
     if acao in ("add", "rm") and aviso.startswith(("✅", "✖️")):
         if not dom_palavras_gravar(chat, pal):
             aviso = "⚠️ Não encontrei o seu cadastro, e a lista não foi gravada. Avise o administrador."
         else:
-            N.registrar("/dom", f"palavra-chave {'+' if acao == 'add' else '-'} {valor.strip()[:60]}")
-    linhas = ([aviso, ""] if aviso else []) + ["📌 <b>Suas palavras-chave do Diário Oficial</b>",
+            N.registrar("/dom", f"palavra monitorada {'+' if acao == 'add' else '-'} {valor.strip()[:60]}")
+    if quieto:
+        return
+    linhas = ([aviso, ""] if aviso else []) + ["📌 <b>Suas palavras monitoradas do Diário Oficial</b>",
               "<i>A lista é só sua. Na leitura do dia, os atos que citam estas palavras chegam à parte, só para você.</i>", ""]
     linhas += [f"{i}. {N.esc(p)}" for i, p in enumerate(pal, 1)] or ["<i>nenhuma</i>"]
     if dom_palavras_padrao(chat):
@@ -725,7 +752,7 @@ def dom_palavras(acao="lista", valor="", msg_id=None):
         linhas.append("\n<i>Lista trazida do robô antigo do Diário Oficial.</i>")
     bts = [N.b(f"✖️ {i}. {p[:18]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)][:20]
     teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
-    teclado += [[N.b("📌 Nova palavra-chave", "dmp:nova")], [N.b("📰 Diário Oficial", "dm:tela"), N.b("🏠 Início", "aj:inicio")]]
+    teclado += [[N.b("📌 Nova palavra monitorada", "dmp:nova")], [N.b("📰 Diário Oficial", "dm:tela"), N.b("🏠 Início", "aj:inicio")]]
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": teclado})
     else:
@@ -781,6 +808,14 @@ def dom_responder(acao, extra, texto):
             N.em_thread(dom_ler, texto.strip()[:300] or "geral", extra)
     elif acao == "dom_palavra":
         dom_palavras("add", texto)
+    elif acao == "dom_cad_palavras":
+        if texto.strip().lower().strip(".!") not in ("não", "nao", "n", "nenhuma"):
+            for p in re.split(r"[;\n]+", texto):
+                if p.strip():
+                    dom_palavras("add", p, quieto=True)
+        dom_palavras()
+        N.enviar("✅ Cadastro pronto. Mande \"menu\" quando quiser começar.",
+               botoes={"inline_keyboard": [[N.b("🏠 Início", "aj:inicio")]]})
 
 
 def tratar_botao_dom(acao, resto, msg_id):
@@ -803,6 +838,27 @@ def tratar_botao_dom(acao, resto, msg_id):
             dom_pesquisar(termo, todas=True) if termo else MN.perguntar("dom_buscar")
         elif sub == "pdf":
             N.em_thread(dom_pdf)
+        elif sub == "cad":                       # última pergunta do cadastro de quem entrou (17/11/2026)
+            with US.USUARIOS_TRAVA:
+                d = US.ler_usuarios()
+                u = d["usuarios"].get(str(N.chat_atual()))
+                if u:
+                    u["dom_auto"] = arg == "s"
+                    u.pop("dom_pendente", None)
+                    US.gravar_usuarios(d)
+            if not u:
+                return
+            if msg_id:
+                N.editar(msg_id, "📰 Leitura do Diário Oficial: " + ("✅ vai chegar aqui." if arg == "s" else "✖️ não."))
+            if arg != "s":
+                N.enviar("✅ Cadastro pronto. Se mudar de ideia, toque em 📰 Receber a leitura na tela do Diário. "
+                         "Mande \"menu\" quando quiser começar.", botoes={"inline_keyboard": [[N.b("🏠 Início", "aj:inicio")]]})
+                return
+            pal = dom_palavras_de(N.chat_atual())
+            N.ESPERAS[N.chat_atual()] = {"acao": "dom_cad_palavras", "extra": "", "ate": time.time() + 7 * 24 * 3600}
+            N.enviar("📌 Suas palavras monitoradas hoje: " + "; ".join(N.esc(p) for p in pal) + "\n\n"
+                     "Quer monitorar <b>mais alguma</b> (obra, bairro, contrato, outro nome)? Mande uma por linha ou "
+                     "separadas por ponto e vírgula. Se não, mande \"não\".", html=True)
         elif sub == "auto":                      # 📬 recebe (ou não) a leitura automática da edição do dia
             with US.USUARIOS_TRAVA:
                 d = US.ler_usuarios()
@@ -855,27 +911,27 @@ def tratar_botao_dom(acao, resto, msg_id):
 def dom_avisar_nova(dm, dia, eds, e):
     """Edição do dia saiu. Com a leitura automática ligada, não há aviso: o Claude lê a edição inteira e o
     administrador recebe só o resultado, com os pontos de interesse e o PDF (pedido do Gustavo, 16/10/2026).
-    Sem leitura automática, avisa as palavras-chave encontradas."""
+    Sem leitura automática, avisa as palavras monitoradas encontradas."""
     DOM_FOCO[N.CHAT_ID] = dia.isoformat()
     N.evento("dom", nova=dia.isoformat(), edicoes=dm.resumo_edicoes(eds))
     if dom_le_sozinho():
         dom_ler("padrao", dia.isoformat(), automatico=True)
         return
     quando = "de hoje" if dia == datetime.now().date() else f"de {dia:%d/%m}"
-    for c in [N.CHAT_ID] + destinatarios_dom():    # cada um com as suas palavras-chave
+    for c in [N.CHAT_ID] + destinatarios_dom():    # cada um com as suas palavras monitoradas
         pal = dom_palavras_de(c)
         achados = dm.palavras_nas_edicoes(eds, pal)
         linhas = [f"📰 <b>Saiu o Diário Oficial {quando}</b> ({N.esc(dm.resumo_edicoes(eds))})"]
         if achados:
-            linhas.append(f"\n📌 <b>Suas palavras-chave</b> ({N.plural(len(achados), 'ocorrência')})")
+            linhas.append(f"\n📌 <b>Suas palavras monitoradas</b> ({N.plural(len(achados), 'ocorrência')})")
             for p, ed, pag, ato, trecho in achados[:8]:
                 linhas.append(f"• <b>{N.esc(p)}</b> · {N.esc(ed)}, pág. {pag}" + (f" · {N.esc(ato[:70])}" if ato else "")
                               + f"\n<i>{N.esc(trecho[:220])}</i>")
         elif pal:
-            linhas.append("\n📌 Nenhuma das suas palavras-chave aparece nesta edição.")
+            linhas.append("\n📌 Nenhuma das suas palavras monitoradas aparece nesta edição.")
         linhas.append("\n" + "\n".join(f"📎 {dm.rotulo_edicao(x)}: {x['url']}" for x in eds))
         try:
-            N.enviar("\n".join(linhas), html=True, chat=c, previa=eds[0].get("url", ""))
+            N.enviar("\n".join(linhas), html=True, chat=c, previa=False)
         except Exception as ex:
             print(f"(Diário para {c}: {ex})", flush=True)
 

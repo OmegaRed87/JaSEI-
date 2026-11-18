@@ -371,6 +371,7 @@ def eh_titulo(linha):
 
 ESPACO = "<p class=\"Texto_Justificado\">&nbsp;</p>"
 LINHAS_ANTES = 1                                  # linha em branco entre o cabeçalho do SEI e o início do texto
+NEGRITO = re.compile(r"\*\*(.+?)\*\*")
 NUM_DOC_CITADO = re.compile(r"(?<![\d.\-/])(\d{7,9})(?![\d.\-/])")
 
 
@@ -391,6 +392,7 @@ def html_do_texto(texto, com_titulos=True, docs=None):
         if not x.strip():
             continue
         linha = re.sub(r"[<>&]", lambda m: {"<": "&lt;", ">": "&gt;", "&": "&amp;"}[m.group()], x.strip())
+        linha = NEGRITO.sub(r"<strong>\1</strong>", linha)   # **…** do modelo (padrão do servidor, Termo 127/2026)
         if com_titulos and not partes and re.match(r"^AN[AÁ]LISE T[EÉ]CNICA\b", x.strip(), re.I):
             partes.append(f"<p class=\"Texto_Centralizado\"><b>{linha}</b></p>")
         elif com_titulos and eh_titulo(x):
@@ -433,7 +435,12 @@ def tipo_oficial(tipo):
 
 def nome_arvore_da_minuta(m):
     modelo = m.get("nome_arvore") or ("Técnica {numero}" if m.get("numerada") else "")
-    return modelo.replace("{numero}", m.get("numero_peca") or "XX/202X") if modelo else ""
+    if not modelo:
+        return ""
+    # Termo: "de Aprovação de Projeto" ou "...Projetos", como o título do texto (Termos 119 e 120 da GEREST)
+    plural = re.search(r"TERMO DE APROVA\w+O DE PROJETOS", m.get("texto") or "")   # só o título, em maiúsculas
+    return modelo.replace("{numero}", m.get("numero_peca") or "XX/202X").replace(
+        "{projetos}", "Projetos" if plural else "Projeto")
 
 
 async def link_do_tipo(page, tipo, espera=ESPERA):
@@ -446,9 +453,12 @@ async def link_do_tipo(page, tipo, espera=ESPERA):
         for sel in (f"a:text-is('{tipo}')", f"a:has-text('{tipo}')"):
             for f in quadros:
                 try:
-                    loc = f.locator(sel).first
-                    if await loc.count() and await loc.is_visible():
-                        return loc
+                    todos = f.locator(sel)
+                    for k in range(min(await todos.count(), 60)):   # a 1ª pode estar na lista curta, escondida
+                        loc = todos.nth(k)
+                        if await loc.is_visible() and (
+                                "text-is" in sel or " ".join((await loc.inner_text()).split()) == tipo):
+                            return loc           # has-text só vale com o texto igual ("Termo" ≠ "Extrato do Termo…")
                 except Exception:
                     pass
         if time.time() > fim:
@@ -570,6 +580,37 @@ async def salvar_editor(editor, espera=20):
     return False, f"cliquei em Salvar ({como}), mas o editor não confirmou"
 
 
+# coloca o texto na 2ª caixa do corpo (fora título e data) e devolve "ok:datas:fixas:posição (tamanhos)"
+JS_COLOCAR_TEXTO = """([html, tipo]) => {
+        const inst = Object.values(CKEDITOR.instances).filter(i => !i.readOnly);
+        if (!inst.length) return 'sem seção editável';
+        // a seção de data do modelo do SEI ("Goiânia, 10 de outubro de 2026."): a assinatura já tem a data
+        const soTexto = h => { const d = document.createElement('div'); d.innerHTML = h || '';
+                               return (d.textContent || '').replace(/ /g, ' ').replace(/\\s+/g, ' ').trim(); };
+        const DATA = /^Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}\\.?$/i;
+        const datas = inst.filter(i => DATA.test(soTexto(i.getData())));
+        // regra do servidor (17/11/2026): o texto vai SEMPRE na 2ª caixa do corpo, na ordem da página; a 1ª (faixa logo
+        // abaixo do título) não aceita formatação. O título do documento ("Termo", "Termo 127 de aprovação…", "Despacho Nº
+        // 598/2026") e a data do modelo não contam como caixa. Conferido no Termo 127/2026 (12137550): título, faixa,
+        // corpo, data. Posição pela moldura visível (container): o textarea original (element) fica escondido, com top 0
+        const pos = i => { const e = (i.container && i.container.$) || (i.element && i.element.$); if (!e) return 0;
+                           const r = e.getBoundingClientRect(); return r.top + window.scrollY; };
+        const TITULO = /^.{0,60}\\bN[º°o]\\.?\\s*\\d+\\s*\\/\\s*\\d{4}$/i;
+        const ehTitulo = i => { const t = soTexto(i.getData()); return t.length > 0 && t.length < 90
+            && (TITULO.test(t) || (tipo && t.toLowerCase().startsWith(tipo.toLowerCase()))); };
+        const corpo = inst.filter(i => !datas.includes(i) && !ehTitulo(i)).sort((a, b) => pos(a) - pos(b));
+        if (!corpo.length) return 'sem seção editável para o texto';
+        const tam = i => soTexto(i.getData()).length;
+        const alvo = corpo[Math.min(1, corpo.length - 1)];
+        alvo.setData(html);
+        datas.forEach(i => i.setData(''));
+        const fixas = Object.values(CKEDITOR.instances).filter(i => i.readOnly
+            && /Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}/i.test(soTexto(i.getData()))).length;
+        return 'ok:' + datas.length + ':' + fixas + ':' + (corpo.indexOf(alvo) + 1) + '/' + corpo.length
+               + ' (tamanhos ' + corpo.map(tam).join(',') + ')';
+    }"""
+
+
 async def criar_documento(page, estado, numero, minuta):
     tipo = minuta.get("tipo_sei") or minuta.get("tipo") or "Despacho"
     tipo = tipo_oficial(TIPO_SEI_CORRIGIDO.get(tipo, tipo))
@@ -588,6 +629,11 @@ async def criar_documento(page, estado, numero, minuta):
                                                'img[title*="Incluir Documento"]']))
     etapa(f"Escolhendo o tipo: {tipo}")
     filtro = await procurar(page, ["#txtFiltro", "input[id*='Filtro']"], ESPERA)
+    todos = await procurar(page, ["#imgExibirSeries", "img[title*='Exibir todos']", "img[alt*='Exibir todos']",
+                                  "a:has(img[title*='Exibir todos'])"], 3)
+    if todos:                                    # a lista curta (mais usados) não tem todos os tipos, ex.: "Termo"
+        await clicar(todos)
+        await asyncio.sleep(2.5)
     if filtro:                                   # digitado (não colado): o filtro do SEI reage às teclas
         await filtro.fill("")
         await filtro.type(tipo, delay=40)
@@ -633,36 +679,7 @@ async def criar_documento(page, estado, numero, minuta):
     await asyncio.sleep(2)
     etapa("Colocando o texto no corpo do documento")
     html = html_do_texto(texto, docs=docs_arvore)
-    ok = await editor.evaluate("""(html) => {
-        const inst = Object.values(CKEDITOR.instances).filter(i => !i.readOnly);
-        if (!inst.length) return 'sem seção editável';
-        // a seção de data do modelo do SEI ("Goiânia, 10 de outubro de 2026."): a assinatura já tem a data
-        const soTexto = h => { const d = document.createElement('div'); d.innerHTML = h || '';
-                               return (d.textContent || '').replace(/ /g, ' ').replace(/\\s+/g, ' ').trim(); };
-        const DATA = /^Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}\\.?$/i;
-        const datas = inst.filter(i => DATA.test(soTexto(i.getData())));
-        // 2026-11-05: no Despacho a linha do título ("Despacho Nº 598/2026") é editável; não conta como seção do corpo
-        const TITULO = /^.{0,60}\\bN[º°o]\\.?\\s*\\d+\\s*\\/\\s*\\d{4}$/i;
-        // o corpo do texto é a seção editável com mais conteúdo, fora a da data. 2026-10-26.1: com todas vazias
-        // (modelo "Análise"), a 1ª é a faixa logo abaixo do cabeçalho, que não aceita a formatação do texto: o
-        // corpo é a seção seguinte, na ordem da página
-        // posição pela moldura visível (container): o textarea original (element) fica escondido, com top 0
-        const pos = i => { const e = (i.container && i.container.$) || (i.element && i.element.$); if (!e) return 0;
-                           const r = e.getBoundingClientRect(); return r.top + window.scrollY; };
-        const corpo = inst.filter(i => !datas.includes(i) && !TITULO.test(soTexto(i.getData())))
-                          .sort((a, b) => pos(a) - pos(b));
-        if (!corpo.length) return 'sem seção editável para o texto';
-        const tam = i => soTexto(i.getData()).length;
-        const maior = Math.max(...corpo.map(tam));
-        // só texto de verdade do modelo (> 40 caracteres) puxa o corpo para outra seção; senão, a 2ª (seta verde)
-        const alvo = maior > 40 ? corpo.find(i => tam(i) === maior) : corpo[Math.min(1, corpo.length - 1)];
-        alvo.setData(html);
-        datas.forEach(i => i.setData(''));
-        const fixas = Object.values(CKEDITOR.instances).filter(i => i.readOnly
-            && /Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}/i.test(soTexto(i.getData()))).length;
-        return 'ok:' + datas.length + ':' + fixas + ':' + (corpo.indexOf(alvo) + 1) + '/' + corpo.length
-               + ' (tamanhos ' + corpo.map(tam).join(',') + ')';
-    }""", html)
+    ok = await editor.evaluate(JS_COLOCAR_TEXTO, [html, tipo])
     datas_removidas, data_fixa = (int(ok.split(":")[1]), int(ok.split(":")[2])) if ok.startswith("ok:") else (0, 0)
     if ok.startswith("ok:"):
         print(f"      texto na seção editável {ok.split(':', 3)[3]}")

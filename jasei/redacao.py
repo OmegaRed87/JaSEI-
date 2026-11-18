@@ -293,7 +293,7 @@ def ajustar_minuta_automatica(m):
         tipo_sei = mod.get("tipo_sei") or "Despacho"
         m.update({"tipo": mod.get("nome") or m.get("tipo"), "tipo_sei": TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei),
                   "modelo": str(PN.PASTA_MODELOS / mod["arquivo"]), "numerada": modelo_numerado(mod)})
-        if m["numerada"]:
+        if m["numerada"] or mod.get("nome_arvore"):
             m["nome_arvore"] = mod.get("nome_arvore") or "Técnica {numero}"
     tipo = m.get("tipo_sei") or m.get("tipo") or ""
     tipo = TIPO_SEI_CORRIGIDO.get(tipo, tipo)
@@ -483,7 +483,7 @@ def mostrar_minuta(mid, msg_id=None):
         linhas.append(f"Sua instrução: <i>{esc(str(m['pedido_usuario'])[:200])}</i>")
     linhas += linhas_conformidade(m)                # 2026-11-01.1: antes do texto, a conferência com a normativa
     linhas += ["", "📎 <b>Texto</b> <i>(toque para abrir)</i>",
-               f"<blockquote expandable>{esc(texto[:limite])}{'… (continua no arquivo .txt)' if len(texto) > limite else ''}</blockquote>"]
+               f"<blockquote expandable>{re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', esc(texto[:limite]))}{'… (continua no arquivo .txt)' if len(texto) > limite else ''}</blockquote>"]
     marcas = marcas_conferir(texto)
     m["conferir"] = marcas                          # a lista acompanha as marcas que ainda estão no texto
     for rot, chave, icone in (("Sugestões da revisão", "sugestoes", "ℹ️"), ("Atenção antes de assinar", "alertas", "⚠️"),
@@ -935,7 +935,12 @@ TIPO_SEI_CORRIGIDO = {"Análise Técnica": "Análise"}   # o SEI de Goiânia nã
 def nome_arvore_da_minuta(m):
     """Nome na árvore da peça (ex.: "Técnica 87/2026"; sem número: "Técnica XX/202X")."""
     modelo = m.get("nome_arvore") or ("Técnica {numero}" if m.get("numerada") else "")
-    return modelo.replace("{numero}", m.get("numero_peca") or "XX/202X") if modelo else ""
+    if not modelo:
+        return ""
+    # Termo: "de Aprovação de Projeto" ou "...Projetos", como o título do texto (Termos 119 e 120 da GEREST)
+    plural = re.search(r"TERMO DE APROVA\w+O DE PROJETOS", m.get("texto") or "")   # só o título, em maiúsculas
+    return modelo.replace("{numero}", m.get("numero_peca") or "XX/202X").replace(
+        "{projetos}", "Projetos" if plural else "Projeto")
 
 
 def modelo_numerado(mod):
@@ -953,7 +958,7 @@ def gerar_peca(digitos, i, nid=""):
     tipo_sei = mod.get("tipo_sei") or "Despacho"
     m.update({"tipo_sei": TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei), "modelo": str(PN.PASTA_MODELOS / mod["arquivo"]),
               "modelo_id": mod.get("id", ""), "numerada": modelo_numerado(mod)})
-    if m["numerada"]:
+    if m["numerada"] or mod.get("nome_arvore"):
         m["nome_arvore"] = mod.get("nome_arvore") or "Técnica {numero}"
     if nid and PN.caminho_novo(nid).exists():
         m["novo"] = str(PN.caminho_novo(nid))

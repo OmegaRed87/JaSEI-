@@ -27,6 +27,13 @@ class PalavrasDoDiarioTests(unittest.TestCase):
         self.assertFalse(sei_bot.US.permitido("servidor", comando="/palavras", texto="/palavras + obra"))
         self.assertTrue(sei_bot.US.permitido("servidor", comando="/palavras", texto="/palavras"))
 
+    def test_nome_completo_entra_na_lista_de_cada_um(self):
+        D = sei_bot.D
+        self.assertEqual(D.com_nome({"nome": "Ana  Maria Souza"}, ["GEREST"]), ["GEREST", "Ana Maria Souza"])
+        self.assertEqual(D.com_nome({"nome": "ana maria souza"}, ["Ana Maria Souza"]), ["Ana Maria Souza"])
+        self.assertEqual(D.com_nome({"nome": "Ana"}, ["GEREST"]), ["GEREST"])
+        self.assertEqual(D.com_nome({}, []), [])
+
 
 if __name__ == "__main__":
     unittest.main()

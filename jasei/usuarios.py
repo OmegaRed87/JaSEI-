@@ -432,6 +432,9 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
                                     "desde": datetime.now().strftime("%d/%m/%Y %H:%M"), "por": por}
         u = d["usuarios"][str(chat)]
         u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)
+        u["dom_pendente"] = True                 # pergunta do Diário Oficial no fim do cadastro (17/11/2026)
+        if por == "convite":                     # pelo convite o nome é o do Telegram: pede o completo
+            u["nome_pendente"] = True
         if chat in d["recusados"]:
             d["recusados"].remove(chat)
         gravar_usuarios(d)
@@ -440,10 +443,7 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
     N.enviar(f"✅ <b>Acesso liberado{', ' + primeiro if primeiro else ''}</b> (nível {NIVEIS[nivel]})\n"
            f"O Já SEI! é o assistente da caixa do SEI da SEINFRA. Com este nível você: {DESCR_NIVEL[nivel]}.\n"
            "Use os botões do teclado, logo abaixo, ou toque em 🏠 Início.", html=True, botoes=MN.teclado_fixo(chat), chat=chat)
-    if not d["usuarios"][str(chat)].get("gerencia"):
-        N.ESPERAS[chat] = {"acao": "gerencia", "extra": "", "ate": time.time() + 7 * 24 * 3600}
-        N.enviar("📍 Para organizar os acessos: qual é a sua <b>gerência ou unidade</b>? (ex.: SEINFRA/GERSOV)",
-               html=True, chat=chat, botoes=MN.teclado("Ex.: SEINFRA/GERSOV"))
+    MN.continuar_cadastro(chat)
 
 
 def tratar_desconhecido(msg, texto):

@@ -233,7 +233,7 @@ MENUS = {
                  "/usuarios · quem tem acesso · /convidar · link de convite (administrador)\n"
                  "/acompanhar <i>nº</i> <i>nota</i> · acompanhar andamentos · /desacompanhar <i>nº</i> (administrador)\n"
                  "/dom · Diário Oficial: pesquisa, PDF e leitura · /dom 14/10 · /dom resumo <i>pedido</i>\n"
-                 "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras-chave do Diário\n"
+                 "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras monitoradas do Diário\n"
                  "/novo · criar processo no SEI com os seus arquivos (administrador)\n"
                  "/cota · regras de uso do Claude · /arvore <i>nº</i> · situação dos documentos (administrador)\n"
                  "/relatorio · relatório semanal em PDF · /relatorio enviar · manda a todos que recebem (administrador)\n"
@@ -288,7 +288,7 @@ PERGUNTAS = {
     "dom_data": "📅 De que dia é a edição? (ex.: 14/10, 14/10/2026, ontem)",
     "dom_resumo": "📰 <b>Resumo sob medida</b>\nO que você quer saber desta edição? O Claude lê o Diário inteiro com esse "
                   "foco. (ex.: \"licitações e contratos de obras\", \"nomeações na SEINFRA\", \"tudo sobre o IMAS\")",
-    "dom_palavra": ("📌 Qual é a nova <b>palavra-chave</b> do Diário? (ex.: GEREST, o seu nome, Corredor T-7)\n"
+    "dom_palavra": ("📌 Qual é a nova <b>palavra monitorada</b> do Diário? (ex.: GEREST, o seu nome, Corredor T-7)\n"
                     "Nome com mais de uma palavra é procurado inteiro, na ordem em que você escrever: não precisa de aspas."),
     "senha_assinatura": "🔑 Digite a sua <b>senha do SEI</b> para assinar.\nApago a mensagem <b>assim que ler</b>. "
                         "A senha não fica guardada e só é usada nesta assinatura.",
@@ -402,6 +402,26 @@ def perguntar(acao, extra=""):
     N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": extra, "ate": time.time() + 600}
     numero = acao in ("processo", "varrer", "analisar", "acompanhar", "desacompanhar")
     N.enviar(PERGUNTAS[acao], html=True, botoes=teclado("Ex.: 25180000039803" if numero else "Digite aqui"))
+
+
+def continuar_cadastro(chat):
+    """Próxima pergunta do cadastro de quem acabou de entrar. True se perguntou algo."""
+    u = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
+    if u.get("nome_pendente"):
+        N.ESPERAS[chat] = {"acao": "cad_nome", "extra": "", "ate": time.time() + 7 * 24 * 3600}
+        N.enviar("👤 Qual é o seu <b>nome completo</b>?", html=True, chat=chat, botoes=teclado("Digite aqui"))
+    elif not u.get("gerencia"):
+        N.ESPERAS[chat] = {"acao": "gerencia", "extra": "", "ate": time.time() + 7 * 24 * 3600}
+        N.enviar("📍 Para organizar os acessos: qual é a sua <b>gerência ou unidade</b>? (ex.: SEINFRA/GERSOV)",
+               html=True, chat=chat, botoes=teclado("Ex.: SEINFRA/GERSOV"))
+    elif u.get("dom_pendente"):
+        N.enviar("📰 Quer receber aqui a <b>leitura do Diário Oficial do Município</b> em cada edição? Ela traz o que "
+               "afeta a SEINFRA e os servidores e, à parte, os atos que citam as suas palavras monitoradas "
+               "(o seu nome completo já entra na lista).", html=True, chat=chat,
+               botoes={"inline_keyboard": [[N.b("✅ Sim, quero", "dm:cad:s"), N.b("✖️ Não", "dm:cad:n")]]})
+    else:
+        return False
+    return True
 
 
 def responder_pergunta(texto):
@@ -518,7 +538,7 @@ def _responder_pergunta(texto):
                     perguntar("orgao")
                 elif not u.get("matricula"):
                     perguntar("matricula")
-                else:
+                elif not continuar_cadastro(N.chat_atual()):
                     N.enviar(f"✅ Anotado: {N.sem_tags(u['gerencia'])}. Mande \"menu\" quando quiser começar.")
     elif acao == "orgao":
         org = US.orgao_valido(texto)
@@ -533,7 +553,7 @@ def _responder_pergunta(texto):
                 US.gravar_usuarios(d)
                 if not u.get("matricula"):
                     perguntar("matricula")
-                else:
+                elif not continuar_cadastro(N.chat_atual()):
                     N.enviar(f"✅ Anotado: {org}.")
     elif acao == "matricula":
         mat = US.matricula_valida(texto)
@@ -552,8 +572,25 @@ def _responder_pergunta(texto):
                     u["matricula"] = mat
                     US.gravar_usuarios(d)
                     US.avisar_admin(f"👤 <b>{N.sem_tags(u['nome'])}</b> informou a matrícula <b>{mat}</b> (confira se é dela).")
-            N.enviar(f"✅ Anotado: {mat}. Mande \"menu\" quando quiser começar.",
-                   botoes={"inline_keyboard": [[N.b("👤 Meus processos", "go:meus"), N.b("🏠 Início", "aj:inicio")]]})
+            if not continuar_cadastro(N.chat_atual()):
+                N.enviar(f"✅ Anotado: {mat}. Mande \"menu\" quando quiser começar.",
+                       botoes={"inline_keyboard": [[N.b("👤 Meus processos", "go:meus"), N.b("🏠 Início", "aj:inicio")]]})
+    elif acao == "cad_nome":
+        nome = " ".join(texto.split())[:80]
+        if len(nome.split()) < 2:
+            N.ESPERAS[N.chat_atual()] = espera
+            N.enviar("❔ Mande o nome completo, com sobrenome.")
+            return True
+        with US.USUARIOS_TRAVA:
+            d = US.ler_usuarios()
+            u = d["usuarios"].get(str(N.chat_atual()))
+            if u:
+                antes, u["nome"] = u["nome"], nome
+                u.pop("nome_pendente", None)
+                US.gravar_usuarios(d)
+                US.avisar_admin(f"👤 <b>{N.sem_tags(antes)}</b> informou o nome completo: <b>{N.sem_tags(nome)}</b>")
+        if not continuar_cadastro(N.chat_atual()):
+            N.enviar(f"✅ Anotado: {N.sem_tags(nome)}.")
     elif acao == "msg_usuario":
         try:
             N.enviar(f"💬 <b>Mensagem do administrador</b>\n{N.sem_tags(texto)}", html=True, chat=int(extra))

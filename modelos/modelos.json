@@ -23,7 +23,8 @@
    "id": "termo",
    "nome": "Termo de aprovação de projeto",
    "botao": "📜 Termo de aprovação",
-   "tipo_sei": "Termo de Aprovação",
+   "tipo_sei": "Termo",
+   "nome_arvore": "de Aprovação de {projetos}",
    "arquivo": "termo_de_aprovacao.txt"
   },
   {
