@@ -455,16 +455,30 @@ def tamanho_semana(c=None, agora=None):
     """(tamanho estimado da semana, fonte). Medidas: o limite semanal batendo e as suas leituras (/cota semana 35%),
     que dão um piso (consumo do robô ÷ % lido). Sem medida: estimativa prudente pela janela de 5 h."""
     c = c if c is not None else ler_cota()
-    pisos = [x for x in c.get("obs_semana", []) if x > 0][-4:]
-    for l in c.get("leituras_semana", [])[-6:]:
-        if l.get("pct", 0) >= 0.1 and l.get("uso_robo", 0) > 0:
-            pisos.append(l["uso_robo"] / l["pct"])
+    pisos = [x for x in c.get("obs_semana", []) if x > 0][-4:] + pisos_pela_subida(c, agora)
     if pisos:
         return max(pisos), "medido"
     cap = capacidade_janela(c)
     if cap:
         return cap * SEMANA_EM_JANELAS_PRUDENTE, "estimado pela janela"
     return None, ""
+
+
+SUBIDA_MIN_SEMANA = 0.05        # a página arredonda o % a 1 pp: subida menor que 5 pp daria medida torta
+
+
+def pisos_pela_subida(c, agora=None):
+    """2026-11-18.2: medida da semana pela SUBIDA do % enquanto o robô usava (uso do robô entre duas leituras ÷ o que
+    o % subiu). Antes era o total (uso do robô na semana ÷ % lido): numa conta que já chega com uso de outros (em
+    16/11 a conta nova estava em 35 % antes da 1ª chamada do robô) a semana saía 5× menor e o robô se via sem cota."""
+    ini = inicio_da_semana(agora, c)
+    lei = [l for l in c.get("leituras_semana", []) if not ini or l.get("em", "") >= ini.isoformat()]
+    pisos = []
+    for i, a in enumerate(lei):
+        b = next((x for x in lei[i + 1:] if x.get("pct", 0) - a.get("pct", 0) >= SUBIDA_MIN_SEMANA), None)
+        if b and b.get("uso_robo", 0) > a.get("uso_robo", 0):
+            pisos.append((b["uso_robo"] - a["uso_robo"]) / (b["pct"] - a["pct"]))
+    return pisos
 
 
 def fracao_semana(agora=None, c=None):
@@ -921,7 +935,7 @@ def registrar_leitura_plano(d, fonte="lida no claude.ai"):
                 c["leituras_semana"] = []
             ini = inicio_da_semana(agora, c)
             c["leituras_semana"] = (c.get("leituras_semana", []) + [
-                {"em": em, "pct": pct, "uso_robo": round(uso_desde(ini, c), 4) if ini else 0}])[-12:]
+                {"em": em, "pct": pct, "uso_robo": round(uso_desde(ini, c), 4) if ini else 0}])[-60:]   # a semana toda
             if pct >= 0.99 and d.get("semana_reinicia"):
                 c.update(bloqueado_ate=d["semana_reinicia"], bloqueio="semana")
             elif c.get("bloqueio") == "semana" and pct < 0.95:
@@ -1083,9 +1097,9 @@ def ler_conta():
 
 
 def limite_semanal():
-    if N.LIMITE_SEMANAL is not None:
-        return N.LIMITE_SEMANAL
-    return ler_conta().get("plano", "") not in ("team", "enterprise")
+    """2026-11-18.2: todo plano conta com limite semanal (o Team também tem). Antes o Team contava como "sem limite" e,
+    na troca para uma conta Team nova, a primeira leitura com a semana pausava o Claude até o administrador retomar."""
+    return N.LIMITE_SEMANAL if N.LIMITE_SEMANAL is not None else True
 
 
 def rotulo_conta(c):
@@ -1117,12 +1131,10 @@ def conferir_conta():
             PASTA_COTAS.mkdir(parents=True, exist_ok=True)
             N._gravar_json_atomico(arq_cota_de(antes), ler_cota())
             c, conhecida = {}, False
-            for arq in (arq_cota_de(nova), PASTA_COTAS / f"{nova['email']}.json"):   # o 2º: guardada antes de 11/11/2026
-                try:
-                    c, conhecida = json.loads(arq.read_text(encoding="utf-8")), True
-                    break
-                except Exception:
-                    pass
+            try:            # 2026-11-18.2: só a da mesma conta + organização + plano. A guardada só pelo e-mail (antes de
+                c, conhecida = json.loads(arq_cota_de(nova).read_text(encoding="utf-8")), True   # 11/11) era de outro
+            except Exception:                    # plano: em 16/11 a conta Team herdou a janela medida no Pro de outubro
+                pass
             gravar_cota(c)
     ARQ_CONTA.parent.mkdir(parents=True, exist_ok=True)
     N._gravar_json_atomico(ARQ_CONTA, nova)

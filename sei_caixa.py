@@ -432,6 +432,56 @@ async def recuperar_conexao(page, estado):
     raise SemConexao("não consegui voltar ao Controle de Processos depois da queda de conexão")
 
 
+# 2026-11-18.1: nas completas de 17 e 18/11 a aba do SEI inchou (~800 MB -> 1,8 GB) ao longo das 5 h, o Pi encheu o
+# swap, a aba parou de responder e a varredura caiu (171/404 e 240/407). O sei_chrome_teto não age durante a
+# varredura (espera a trava que ela segura) e recarregar a página mantém o mesmo processo inchado. Encerrar o processo
+# da aba mata o objeto page do Playwright ("Page crashed"); abrir uma aba nova e fechar a velha troca o processo e a
+# varredura segue. Quem segura a trava é a própria varredura, então ela troca a aba entre um processo e outro.
+TETO_ABA_MB = 700       # aba recém-aberta ~200 MB; de 1,4 GB para cima ela trava
+
+
+def mb_da_aba():
+    """Maior processo de página do Chrome do SEI (MB); 0 se não der para medir."""
+    try:
+        import sei_chrome_teto as T
+        return max((T.rss_mb(p) for p in T.renderers_do_sei(T.processos())), default=0)
+    except Exception:
+        return 0
+
+
+def aba_presa(erro):
+    """Timeout do navegador: a aba não responde mais, recarregar não resolve, só aba nova."""
+    t = str(erro)
+    return "Timeout" in t and "exceeded" in t
+
+
+async def trocar_aba(page, preparar):
+    """Abre uma aba nova (processo novo do Chrome) na página inicial do SEI e fecha a velha. Devolve a nova;
+    se não conseguir abrir, devolve a velha (a recuperação normal segue com ela)."""
+    nova = None
+    try:
+        nova = await page.context.new_page()
+        await preparar(nova)
+        await nova.goto(URL_INICIAL, wait_until="load", timeout=60000)
+    except Exception as e:
+        print(f"      não consegui abrir aba nova: {e}"[:300], flush=True)
+        if nova is not None:
+            try:
+                await asyncio.wait_for(nova.close(), 20)
+            except Exception:
+                pass
+        return page
+    try:
+        await asyncio.wait_for(page.close(), 20)
+    except Exception:
+        pass                                     # aba presa que não fecha: o sei_chrome_teto encerra depois
+    try:
+        await nova.bring_to_front()
+    except Exception:
+        pass
+    return nova
+
+
 async def fechar_avisos(page):
     """Fecha no X as janelas que o SEI abre por cima da tela (ex.: "Novidades", sozinha depois do login):
     enquanto abertas, seguram todos os cliques. Devolve quantas fechou."""
@@ -3468,6 +3518,37 @@ def copiar_extras(pasta_ant, pasta_proc, nomes=EXTRAS_DA_ANALISE):
             shutil.copy2(arq, destino)
 
 
+ARQ_LIDOS_NA_COMPLETA = "_lidos_na_completa.json"
+
+
+def ler_lidos_na_completa(pasta_dia):
+    """Processos que a varredura completa de hoje já abriu e leu (ela caiu no meio e está sendo repetida)."""
+    try:
+        return set(json.loads((pasta_dia / ARQ_LIDOS_NA_COMPLETA).read_text(encoding="utf-8")))
+    except Exception:
+        return set()
+
+
+def gravar_lidos_na_completa(pasta_dia, numeros):
+    try:
+        gravar_atomico(pasta_dia / ARQ_LIDOS_NA_COMPLETA, json.dumps(sorted(numeros)))
+    except Exception as e:
+        print(f"      (não gravei a lista dos já lidos: {e})")
+
+
+def retomar_sem_abrir(reg, pasta_proc):
+    """2026-11-18.1: completa repetida no mesmo dia (caiu no meio): o processo lido antes da queda não é reaberto.
+    Mantém tudo o que a leitura de hoje gravou (inclusive houve_andamento e o status do andamento, que alimentam as
+    novidades da noite); da lista da caixa vêm só os dados que podem ter mudado."""
+    prev = json.loads((pasta_proc / "dados.json").read_text(encoding="utf-8"))
+    da_lista = {k: reg[k] for k in ("numero", "coluna", "tipo", "especificacao", "unidade", "nao_visualizado")
+                if reg.get(k) not in (None, "")}
+    da_lista.update({k: reg[k] for k in ("atribuido_a", "marcadores", "restrito") if k in reg})
+    reg.update(prev)
+    reg.update(da_lista)
+    print("      já lido nesta varredura completa, antes da interrupção: não reaberto")
+
+
 def reaproveitar_sem_abrir(reg, pasta_proc, pulo):
     """Usa a coleta anterior de um processo parado, sem abrir o SEI (dados da lista da caixa
     ficam atualizados: atribuição, marcadores, especificação)."""
@@ -4045,9 +4126,12 @@ async def main():
                 estado["alerta_doc"] = d.message
                 asyncio.ensure_future(d.dismiss())
 
-        page.on("dialog", on_dialog)
-        page.on("response", lambda r: asyncio.ensure_future(ao_responder(estado, r)))
-        await page.route(RE_ANEXO_SEI, lambda route: ao_rotear_anexo(estado, route))
+        async def preparar(p):                     # também na aba nova de trocar_aba
+            p.on("dialog", on_dialog)
+            p.on("response", lambda r: asyncio.ensure_future(ao_responder(estado, r)))
+            await p.route(RE_ANEXO_SEI, lambda route: ao_rotear_anexo(estado, route))
+
+        await preparar(page)
         await preparar_downloads(browser, estado)
 
         if baixar:
@@ -4145,6 +4229,11 @@ async def main():
                       f"Varredura rápida: processos parados há mais de {DIAS_PARADO} dias e conferidos nos últimos "
                       f"{VERIFICAR_PARADOS_A_CADA_DIAS} dias não serão reabertos.")
             pulados = 0
+            completa_toda = completa and not so_estes
+            lidos_na_completa = ler_lidos_na_completa(pasta_dia) if completa_toda else set()
+            if lidos_na_completa:
+                print(f"Retomando a varredura completa de hoje: {len(lidos_na_completa)} processo(s) já lido(s) "
+                      "antes da interrupção não serão reabertos.")
 
             inicio_varredura, tempos, modos = time.time(), [], {"aberto": 0, "reaproveitado": 0, "nao_visualizado": 0}
             inicio_txt = datetime.now().isoformat(timespec="seconds")
@@ -4156,9 +4245,26 @@ async def main():
                 print(f"[{n}/{len(itens)}] {it['numero']}")
                 pulo = (None if (so_estes or completa or it.get("nao_visualizado") or so_digitos(it["numero"]) in mudaram)
                         else (pular_pela_ordem(it["numero"]) if conferida else None) or pode_pular(it["numero"]))
+                retomado = (completa_toda and it["numero"] in lidos_na_completa and so_digitos(it["numero"]) not in mudaram
+                            and (pasta_proc / "dados.json").exists())
+                if not (pulo or retomado or it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS):
+                    mb = mb_da_aba()
+                    if mb > TETO_ABA_MB:
+                        print(f"      aba do SEI com {mb} MB (teto {TETO_ABA_MB}): abrindo aba nova", flush=True)
+                        page = await trocar_aba(page, preparar)
+                        try:
+                            await voltar_controle(page, estado)
+                        except SessaoPerdida:
+                            raise
+                        except Exception as e:
+                            print(f"      erro: {e}"[:300])
+                            await recuperar_conexao(page, estado)
                 if it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS:
                     reg["observacao"] = "Não visualizado: não foi aberto (ABRIR_NAO_VISUALIZADOS=False)."
                     print("      não visualizado: pulado")
+                elif retomado:
+                    retomar_sem_abrir(reg, pasta_proc)
+                    pulados += 1
                 elif pulo:
                     reaproveitar_sem_abrir(reg, pasta_proc, pulo)
                     pulados += 1
@@ -4172,6 +4278,9 @@ async def main():
                         except Exception as e:
                             if tentativa == 1 and erro_de_conexao(e):
                                 print(f"      erro: {e}"[:300])
+                                if aba_presa(e):                    # recarregar mantém o processo travado
+                                    print("      aba do SEI travada: abrindo aba nova", flush=True)
+                                    page = await trocar_aba(page, preparar)
                                 await recuperar_conexao(page, estado)   # SemConexao: interrompe a varredura
                                 print("      tentando o processo de novo")
                                 reg = registro_basico(it, unidade)
@@ -4189,7 +4298,11 @@ async def main():
                     reg["remetente_unidade"] = f"(gerado na {unidade})"
                 reg["em_caixa"] = reg["numero"] in na_caixa
                 pos_coleta(reg, pasta_proc, unidade)
-                modo = ("reaproveitado" if pulo else "nao_visualizado" if it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS
+                if (completa_toda and not (pulo or retomado) and reg.get("andamentos")
+                        and "Erro na coleta" not in (reg.get("observacao") or "")):
+                    lidos_na_completa.add(it["numero"])
+                    gravar_lidos_na_completa(pasta_dia, lidos_na_completa)
+                modo = ("reaproveitado" if pulo or retomado else "nao_visualizado" if it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS
                         else "aberto")
                 modos[modo] += 1
                 dur = time.time() - t0
@@ -4278,6 +4391,7 @@ async def main():
             if not so_estes:
                 if completa:
                     gravar_atomico(arq_varredura(), json.dumps({"ultima_completa": datetime.now().isoformat(timespec="minutes")}))
+                    (pasta_dia / ARQ_LIDOS_NA_COMPLETA).unlink(missing_ok=True)   # a próxima completa abre todos
                 elif pulados:
                     print(f"\n{pulados} processo(s) parado(s) reaproveitado(s) sem abrir (varredura rápida).")
             if tempos:
