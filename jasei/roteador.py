@@ -297,6 +297,10 @@ def tratar_botao(cq):
     if not US.permitido(nivel, botao=dado):
         US.avisar_bloqueio(dado)
         return
+    m = re.search(r"(?<!\d)\d{13,17}(?!\d)", dado)
+    if m and not US.pode_ver_processo(chat, m.group()):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     if dado != "noop":
         N.registrar("botão", dado)
     if US.precisa_aprovacao(nivel, acao=acao):

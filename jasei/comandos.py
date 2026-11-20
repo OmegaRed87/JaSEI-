@@ -385,6 +385,9 @@ def menu_do_cartao(digitos, msg_id, mais):
 def enviar_cartao(numero, aviso="", buscar_no_sei=True):
     """Cartão curto do processo, com botões para as ações mais comuns. Processo fora da base local:
     procura no SEI (Pesquisa Rápida e varredura), se a pessoa puder."""
+    if not US.pode_ver_processo(N.chat_atual(), numero):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     if aviso:
         N.enviar(aviso)
     try:
@@ -422,6 +425,9 @@ enviar_resumo = enviar_cartao
 
 
 def enviar_completo(numero):
+    if not US.pode_ver_processo(N.chat_atual(), numero):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     try:
         msgs = N.modulo_resumo().resumo_mensagens(numero)
     except Exception as e:

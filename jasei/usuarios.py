@@ -186,6 +186,29 @@ def unidades_do_chat(chat):
     return sei_unidades.unidades_de(ler_usuarios()["usuarios"].get(str(chat)))
 
 
+NEGADO_RESTRITO = "🔒 Processo restrito, fora da sua unidade."
+
+
+def pode_ver_processo(chat, numero):
+    """Processo restrito só para quem tem caixa por onde ele tramitou (andamentos da última coleta).
+    Público ou nunca coletado: libera (a busca no SEI coleta e volta a passar aqui). Falha de leitura: nega."""
+    if chat == N.CHAT_ID:
+        return True
+    try:
+        pasta, reg, _a, _o = N.modulo_resumo().carregar(numero)
+    except Exception:
+        return True                              # sem pasta legível não há o que vazar
+    if not pasta or not (reg.get("acesso_restrito") or reg.get("restrito")):
+        return True
+    try:
+        minhas = {sei_unidades.perfis()[s]["sei"] for s in unidades_do_chat(chat)}
+        linhas = (Path(pasta) / "andamentos.txt").read_text(encoding="utf-8").splitlines()
+        tramitou = {p[1].strip() for p in (l.split("|") for l in linhas) if len(p) > 1}
+        return bool(minhas & tramitou)
+    except Exception:
+        return False
+
+
 def multiunidade(chat):
     return len(unidades_do_chat(chat)) > 1
 
