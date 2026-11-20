@@ -2354,6 +2354,15 @@ def gravar_processo(pasta_proc, reg):
                        and por_id[i].get("tipo") in ("pdf_processo", "html", "pdf", "digitalizado")]
         bloco = [f"##### ANÁLISE INCREMENTAL: há uma análise anterior (analise_anterior.json, coleta de {nov.get('desde', '')})",
                  "Complemente-a: releia só o que está abaixo e o que for necessário para atualizar os campos afetados."]
+        try:
+            de = json.loads((pasta_proc / "analise_anterior.json").read_text(encoding="utf-8")).get("de_outra_unidade")
+        except Exception:
+            de = None
+        if de:
+            dd = (de["analisado_em"][8:10] + "/" + de["analisado_em"][5:7]) if len(de.get("analisado_em", "")) >= 10 else "?"
+            bloco.insert(2, f"A análise anterior é da {de['unidade']}, de {dd} ({de['profundidade']}). A leitura do "
+                            "processo vale; refaça só o que é da função desta unidade "
+                            "(.claude/regras/analise_de_outra_unidade.md).")
         if nov.get("andamentos"):
             bloco += ["Andamentos novos:"] + [f"- {x}" for x in nov["andamentos"]]
         if novos:
@@ -3492,6 +3501,55 @@ def ligar_de_outra_unidade(numero, docs, pasta_proc):
     return n
 
 
+def analise_de_outra_unidade(numero, chaves, ids, docs, pasta_proc):
+    """Processo sem coleta própria que outra unidade já analisou a fundo: a análise dela vira analise_anterior.json
+    desta pasta (a análise daqui será o complemento incremental). Devolve o _novidades_analise ou None."""
+    try:
+        if (pasta_proc / "analise.json").exists() or (pasta_proc / "analise_anterior.json").exists():
+            return None
+        ativo = (sei_unidades.raiz() / "estado").resolve()
+        achados = []    # (mtime, analise, estado da outra, sigla)
+        for est in [sei_unidades.BASE / "estado", *(sei_unidades.BASE / "unidades").glob("*/estado")]:
+            if est.resolve() == ativo:
+                continue
+            try:
+                e = json.loads((est / f"{slug(numero)}.json").read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            pasta = Path(e.get("pasta") or "/nao")
+            cands = [pasta / "analise.json", *(est.parent / "caixa").glob(f"????-??-??/{pasta.name}/analise.json")]
+            for arq in cands:
+                try:
+                    a = json.loads(arq.read_text(encoding="utf-8"))
+                    prof = str(a.get("profundidade", "")).lower()    # triagem não serve
+                    if prof.startswith(("complet", "minuc")):
+                        achados.append((arq.stat().st_mtime, arq, a, e, est))
+                except Exception:
+                    continue
+        if not achados:
+            return None
+        _, arq, a, e, est = max(achados, key=lambda x: x[0])
+        sigla = (str(a.get("unidade", "")).replace("SEINFRA/", "").strip()
+                 or ("GEREST" if est.parent == sei_unidades.BASE else est.parent.name))
+        a["de_outra_unidade"] = {"unidade": sigla, "analisado_em": str(a.get("analisado_em", ""))[:16],
+                                 "profundidade": str(a.get("profundidade", "")).lower()}
+        pasta_proc.mkdir(parents=True, exist_ok=True)
+        gravar_json_atomico(pasta_proc / "analise_anterior.json", a)
+        for nome in ("correcao.json", "calculos_entrada.json"):
+            if (arq.parent / nome).exists() and not (pasta_proc / nome).exists():
+                shutil.copy2(arq.parent / nome, pasta_proc / nome)
+        if (arq.parent / "analises_docs").is_dir() and not (pasta_proc / "analises_docs").exists():
+            shutil.copytree(arq.parent / "analises_docs", pasta_proc / "analises_docs")
+        antes = set(e.get("chaves", []))
+        return {"desde": str(a.get("analisado_em", ""))[:16],
+                "andamentos": [c.split("|", 2)[2] for c in chaves if c not in antes][:30],
+                "ids_novos": [d["id"] for d in docs if d["id"] not in set(e.get("ids", []))],
+                "ids_antes_nao_lidos": []}
+    except Exception as exc:
+        print(f"      análise de outra unidade não aproveitada: {exc}")
+        return None
+
+
 def extra_mais_recente(pasta_ant, pasta_proc, nome):
     """Arquivo de análise (analise.json, minuta.md…) mais novo do processo entre as coletas anteriores.
     A análise profunda grava na coleta mais recente, que pode ser mais nova que a "pasta" do estado/;
@@ -3738,6 +3796,9 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     rapido = reg.get("coluna") == "(informado)" or bool(reg.get("acesso_restrito"))
     arvore, textos = await obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado, rapido)
     if not (pasta_ant and (pasta_ant / "documentos").exists()):    # sem coleta aqui: aproveita a de outra unidade
+        nov = analise_de_outra_unidade(numero, chaves, ids, docs, pasta_proc)
+        if nov and not reg.get("_novidades_analise"):
+            reg["_novidades_analise"] = nov
         ligar_de_outra_unidade(numero, docs, pasta_proc)
     reg["documentos"] = gravar_documentos(pasta_proc, docs, textos)
     arq_estado.parent.mkdir(parents=True, exist_ok=True)
