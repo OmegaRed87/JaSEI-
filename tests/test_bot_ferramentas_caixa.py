@@ -78,3 +78,27 @@ class FerramentasCaixaTests(unittest.TestCase):
                 patch.object(sei_bot.N, "chat_atual", return_value="999"):
             US.avisar_bloqueio("op:ini:1")
         self.assertIn("outra caixa", env.call_args[0][0])
+
+
+class MedicaoTests(unittest.TestCase):
+    def test_mostrar_medicao(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "medicao.json").write_text(json.dumps({"resumo": "Um item diverge.", "itens": [
+                {"item": "Item 3.1 escavação", "situacao": "diverge",
+                 "observacao": "acumulado 120 m³ > contratado 100 m³"}], "pendencias": []}), encoding="utf-8")
+            with patch.object(sei_bot.AN, "pasta_do_processo", return_value=Path(d)), \
+                    patch.object(sei_bot.N, "enviar") as env:
+                sei_bot.AN.mostrar_medicao("26180000036710")
+        txt = env.call_args[0][0]
+        self.assertIn("Um item diverge.", txt)
+        self.assertIn("❌ Item 3.1 escavação", txt)
+
+    def test_roteador_mdc(self):
+        with patch.object(sei_bot.AN, "conferir_medicao") as cm, patch.object(sei_bot.N, "api"), \
+                patch.object(US, "nivel_de", return_value="admin"), patch.object(US, "permitido", return_value=True), \
+                patch.object(US, "pode_ver_processo", return_value=True), \
+                patch.object(US, "precisa_aprovacao", return_value=False), \
+                patch.object(sei_bot.RT, "avisar_rotina_em_curso"):
+            sei_bot.RO.tratar_botao({"id": "1", "data": "mdc:26180000036710", "from": {"id": 999},
+                                     "message": {"chat": {"id": 999}, "message_id": 1}})
+        cm.assert_called_once_with("26180000036710")

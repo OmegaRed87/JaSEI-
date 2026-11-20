@@ -1076,6 +1076,39 @@ def conferir_calculos(digitos, refazer=False):
                   lambda: enviar_conferencia(numero), "lê memorial, tabelas e pranchas; 3 a 10 min")
 
 
+def mostrar_medicao(digitos):
+    """📏 Resultado da conferência da medição (medicao.json gravado pelo Claude)."""
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    pasta = pasta_do_processo(numero)
+    try:
+        m = json.loads((pasta / "medicao.json").read_text(encoding="utf-8"))
+    except Exception:
+        N.enviar(f"Ainda não há conferência de medição do processo {numero}.",
+               botoes={"inline_keyboard": [[N.b("📏 Conferir medição", f"mdc:{digitos}")]]})
+        return
+    import html as _html
+    h = _html.escape
+    marca = {"confere": "✅", "diverge": "❌"}
+    itens = m.get("itens") or []
+    linhas = [f"📏 <b>Conferência da medição</b> · {h(numero)}", h(str(m.get("resumo", "")))]
+    for it in itens[:20]:
+        onde = f" <i>({h(str(it['onde']))})</i>" if it.get("onde") else ""
+        linhas.append(f"{marca.get(it.get('situacao'), '❓')} {h(str(it.get('item', '')))}: {h(str(it.get('observacao', '')))}{onde}")
+    if len(itens) > 20:
+        linhas.append(f"… e mais {len(itens) - 20} itens")
+    if m.get("pendencias"):
+        linhas.append("📌 <i>Pendências:</i> " + h("; ".join(str(x) for x in m["pendencias"][:10])))
+    N.enviar("\n".join(linhas), html=True,
+           botoes={"inline_keyboard": [[N.b("🔄 Conferir de novo", f"mdc:{digitos}"), N.b("📄 Cartão", f"pv:{digitos}")]]})
+
+
+def conferir_medicao(digitos):
+    """📏 Conferir medição (GERAAM): planilha de medição × contrato, quantidades acumuladas e saldo."""
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    tarefa_claude(f"Conferência da medição de {numero}", "📏", numero, "conferir-medicao.md", "medicao.json",
+                  lambda: mostrar_medicao(digitos), "lê boletim, contrato e medições anteriores; 5 a 15 min")
+
+
 def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min", manual=False):
     """Roda um comando do Claude Code sobre um processo, com barra, e chama depois() se gravou o arquivo."""
     if N.tarefa.ocupada():
@@ -1105,7 +1138,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                 elif arquivo_saida == "revisao.json":
                     carimbar_revisao(arq)
                 painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
-                if comando != "conferir-calculos.md":
+                if comando not in ("conferir-calculos.md", "conferir-medicao.md"):
                     for n_ in N.numeros_do_texto(str(numero))[:1] or [numero]:
                         aplicar_calculos(n_)
                 depois()

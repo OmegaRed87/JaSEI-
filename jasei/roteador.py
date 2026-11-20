@@ -434,6 +434,8 @@ def tratar_botao(cq):
     elif acao == "cc":                          # 🧮 conferência dos cálculos (drenagem, pavimentação, terraplenagem)
         digitos, _, modo = resto.partition(":")
         AN.conferir_calculos(digitos, refazer=modo == "novo")
+    elif acao == "mdc":                         # 📏 conferência da medição (GERAAM)
+        AN.conferir_medicao(resto)
     elif acao == "rv":
         AN.revisao_processual(resto)
     elif acao == "rr":
