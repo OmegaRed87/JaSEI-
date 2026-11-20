@@ -2229,11 +2229,17 @@ def desempenho_mensagem(dias=30, usuario=None):
 
 
 # ------------------------------------------------------------ busca por palavras
-def busca_mensagens(consulta):
-    """Resultado de sei_busca.buscar em mensagens HTML, com atalhos /p_ clicáveis."""
+def busca_mensagens(consulta, pode_ver=None):
+    """Resultado de sei_busca.buscar em mensagens HTML, com atalhos /p_ clicáveis.
+    pode_ver(numero) → False tira o processo do resultado (restrito de outra unidade)."""
     sys.path.insert(0, str(BASE))
     import sei_busca
-    r = sei_busca.buscar(consulta)
+    if pode_ver:                                 # filtra tudo antes de cortar: o total não conta os ocultos
+        r = sei_busca.buscar(consulta, limite=10 ** 6)
+        vistos = [x for x in r["resultados"] if pode_ver(x["numero"])]
+        r.update(total=len(vistos), resultados=vistos[:sei_busca.MAX_RESULTADOS])
+    else:
+        r = sei_busca.buscar(consulta)
     if not r["termos"]:
         return ["🔎 Mande as palavras junto: /buscar corredor t-7 · /buscar \"reparo profundo\" bgs"]
     termos = " + ".join(r["termos"])

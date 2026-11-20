@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import call, MagicMock, patch
 
 import sei_bot
 import sei_unidades as U
@@ -118,7 +118,18 @@ class AcessoRestritoTests(unittest.TestCase):
     def test_comandos_digitados_permitidos(self):
         env, h = self.digitado(222, "/docs 26180000036710", "DC", "cmd_docs")
         h.assert_called()
-        self.assertNotIn(((US.NEGADO_RESTRITO,),), [c for c in env.call_args_list])
+        self.assertNotIn(call(US.NEGADO_RESTRITO), env.call_args_list)   # m9: compara a chamada inteira
+
+    def test_legenda_de_arquivo_passa_pelo_portao(self):
+        """m7: o número na legenda de um arquivo (orçar projeto) também é conferido."""
+        m = {"chat": {"id": 333, "type": "private"}, "caption": "orçar 26.18.000003671-0", "message_id": 1,
+             "document": {"file_name": "projeto.pdf"}, "from": {"first_name": "X"}}
+        with self.proc(True, ["SEINFRA/GERCON"]), patch.object(N, "enviar") as env, \
+                patch.object(sei_bot.G, "projeto_para_orcar") as orcar, patch.object(sei_bot.RT, "avisar_rotina_em_curso"), \
+                patch.object(sei_bot.MN, "garantir_teclado"), patch.object(N, "registrar"):
+            sei_bot.RO.tratar(m)
+        env.assert_called_once_with(US.NEGADO_RESTRITO)
+        orcar.assert_not_called()
 
     def test_documento_sei_so_mostra_permitidos(self):
         achados = [{"digitos": "26180000036710", "ordem": 1, "numero": "a", "nome": "n"},
@@ -224,3 +235,21 @@ class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
         self.assertIn("Processo", mapa)
         self.assertIn("000000001-0", mapa + nov)
         self.assertNotIn("000000002-0", mapa + nov)
+
+
+class BuscaPorPalavrasRestritoTests(unittest.TestCase):
+    def test_busca_tira_restrito_alheio_e_do_total(self):
+        """m8: /buscar por palavras não lista nem conta processo restrito que a pessoa não vê."""
+        import sei_busca
+        import sei_resumo
+        res = [{"numero": n, "pasta": "/nao/existe", "onde": ["texto"], "trecho": ""}
+               for n in ("26.18.000000001-0", "26.18.000000002-0")]
+        with patch.object(sei_busca, "buscar", return_value={"termos": ["drenagem"], "total": 2, "resultados": res}), \
+                patch.object(sei_resumo, "ler_json", return_value={}), \
+                patch.object(sei_resumo, "analise_de", return_value=({}, "")), \
+                patch.object(sei_resumo, "valores_das_colunas", return_value={"Dias na unidade": ""}):
+            msgs = sei_resumo.busca_mensagens("drenagem", pode_ver=lambda n: not n.endswith("2-0"))
+        texto = " ".join(msgs)
+        self.assertIn("000000001-0", texto)
+        self.assertNotIn("000000002-0", texto)
+        self.assertIn("<b>1</b> processo ", texto)

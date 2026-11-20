@@ -79,7 +79,8 @@ def tratar(msg):
     if not US.permitido(nivel, comando, texto):
         US.avisar_bloqueio()
         return
-    numeros = set(re.findall(r"(?<!\d)\d{13,17}(?!\d)", texto)) | {so_digitos(x) for x in N.NUMERO.findall(texto)}
+    alvo = texto + " " + (msg.get("caption") or "")   # a legenda do arquivo também leva o número (m7)
+    numeros = set(re.findall(r"(?<!\d)\d{13,17}(?!\d)", alvo)) | {so_digitos(x) for x in N.NUMERO.findall(alvo)}
     if any(not US.pode_ver_processo(chat, n) for n in numeros):   # portão único de processo restrito (texto digitado)
         N.enviar(US.NEGADO_RESTRITO)
         return

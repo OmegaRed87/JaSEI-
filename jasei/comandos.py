@@ -165,7 +165,8 @@ def cmd_buscar(texto):
     if consulta:
         N.enviar("🔎 Buscando… A primeira busca depois de uma leitura grande do SEI pode levar alguns segundos.")
     try:
-        msgs = N.modulo_resumo().busca_mensagens(consulta)
+        chat = N.chat_atual()
+        msgs = N.modulo_resumo().busca_mensagens(consulta, pode_ver=lambda n: US.pode_ver_processo(chat, n))
     except Exception as e:
         msgs = [f"❌ Não consegui fazer a busca. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
     for m in msgs:
