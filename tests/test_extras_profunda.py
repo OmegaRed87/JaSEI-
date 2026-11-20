@@ -9,12 +9,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-playwright = types.ModuleType("playwright")
-playwright_async = types.ModuleType("playwright.async_api")
-playwright_async.async_playwright = object()
-playwright.async_api = playwright_async
-sys.modules.setdefault("playwright", playwright)
-sys.modules.setdefault("playwright.async_api", playwright_async)
+try:
+    import playwright.async_api  # noqa: F401  (o real, quando instalado)
+except ImportError:              # sem playwright: stub mínimo para importar o sei_caixa
+    playwright = types.ModuleType("playwright")
+    playwright_async = types.ModuleType("playwright.async_api")
+    playwright_async.async_playwright = object()
+    playwright_async.TimeoutError = TimeoutError
+    playwright.async_api = playwright_async
+    sys.modules["playwright"] = playwright
+    sys.modules["playwright.async_api"] = playwright_async
 
 import sei_caixa as C
 import sei_unidades as U
