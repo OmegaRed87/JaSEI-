@@ -113,8 +113,12 @@ entradas que são contas em Python: respondem na hora, rodam numa thread e não 
   `unidades/<SIGLA>/CLAUDE.md`.
 - **Perfis:** `unidades/*.json` (um por unidade) com `sigla`, `ordem` e `icone`. `sei_unidades.perfis()` lê todos,
   na ordem do campo `ordem`. O perfil da GEREST é `unidades/GEREST.json`.
-- **Usuários:** cada usuário do Telegram tem a lista `unidades` (padrão: GEREST). `unidades_de(usuario)` devolve
-  só as unidades marcadas para ele.
+- **Usuários:** cada usuário do Telegram tem uma `lotacao` (a caixa principal, trocada pelos botões `ut:`) e, só se
+  o administrador marcar, `extras` (outras caixas, botões `uy:`). `unidades_de(usuario)` devolve a lotação, os
+  extras e, para diretor, as gerências da diretoria; cadastro antigo sem lotação ainda usa a lista `unidades`. As
+  ferramentas de cada caixa (GERCON, GERAAM…) aparecem só para quem tem aquela caixa. Para migrar o cadastro antigo:
+  `python3 ferramentas/lotacao_migrar.py [--definir CHAT=SIGLA[:nivel]]...` mostra a proposta (só leitura);
+  `--gravar` aplica.
 - **Unidade ativa:** `sei_unidades.ativa()` devolve, nesta ordem, a unidade da thread (`usar(sigla)`), a variável
   `SEI_UNIDADE` (que o robô passa aos subprocessos) e, por último, a GEREST. Por isso `sei_caixa.py`, o Claude e
   os relatórios gravam na pasta certa sem receber a sigla como argumento.

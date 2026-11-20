@@ -3,6 +3,7 @@
 !/.gitignore
 !/*.py
 !/jasei/
+!/ferramentas/
 !/*.sh
 !/*.service
 !/CLAUDE.md
