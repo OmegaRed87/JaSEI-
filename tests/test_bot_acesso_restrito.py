@@ -198,5 +198,29 @@ class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
             regras = PG.restritos_negados(333, self.base / "consulta")
             self.assertEqual(PG.restritos_negados(999, self.base / "consulta"), [])
         self.assertTrue(regras)
-        self.assertTrue(all(fechado.name in r and r.startswith("Read(//") for r in regras))
+        self.assertTrue(all(r.startswith("Read(//") for r in regras))
+        self.assertFalse(any(nosso.name in r or livre.name in r for r in regras))
+        self.assertTrue(any(fechado.name in r for r in regras))
         self.assertTrue(any("/consulta/caixa/*/" in r for r in regras))
+        self.assertTrue(any(r.endswith("/*/_*)") for r in regras))         # índices da caixa real fechados
+
+    def test_indices_filtrados_tiram_so_os_ocultos(self):
+        """Opção A do dono (20/11/2026): quem tem restrito escondido lê índices sem as linhas dele."""
+        PG = sei_bot.PG
+        caixa = self.base / "caixa"
+        (caixa / "2026-11-20").mkdir(parents=True)
+        (caixa / "_mapa.tsv").write_text("Processo\tEsp\n26.18.000000001-0\tlivre\n26.18.000000002-0\tsegredo\n",
+                                         encoding="utf-8")
+        (caixa / "2026-11-20" / "_novidades.txt").write_text("26_18_000000002-0 novo\n26_18_000000001-0 novo\n",
+                                                            encoding="utf-8")
+        with patch.object(sei_bot.PG.sei_unidades, "raiz", return_value=self.base):
+            dest = PG.indices_filtrados({"26_18_000000002-0"})
+        try:
+            mapa = (dest / "_mapa.tsv").read_text(encoding="utf-8")
+            nov = (dest / "2026-11-20" / "_novidades.txt").read_text(encoding="utf-8")
+        finally:
+            import shutil
+            shutil.rmtree(dest)
+        self.assertIn("Processo", mapa)
+        self.assertIn("000000001-0", mapa + nov)
+        self.assertNotIn("000000002-0", mapa + nov)

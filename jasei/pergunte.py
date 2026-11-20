@@ -118,18 +118,55 @@ def responder_ja_sei(pergunta):
         N.ATUAL.chat = chat                         # a próxima resposta vai para quem perguntou
 
 
-def restritos_negados(chat, consulta):
-    """Regras deny do Claude (Read vale também para Grep/Glob) para as pastas dos processos restritos da caixa que
-    quem pergunta não vê (US.pode_ver_processo): o conteúdo deles não chega à resposta."""
+def restritos_ocultos(chat):
+    """Pastas dos processos restritos da caixa que quem pergunta não vê (US.pode_ver_processo); admin vê tudo."""
     if str(chat) == str(N.CHAT_ID):
-        return []
+        return set()
     mr, nomes = N.modulo_resumo(), set()
     for pasta in mr.pastas_da_caixa(incluir_saidos=True):
         reg = mr.ler_json(pasta / "dados.json")
         if (reg.get("acesso_restrito") or reg.get("restrito")) and not US.pode_ver_processo(chat, reg.get("numero") or pasta.name):
             nomes.add(pasta.name)
-    raizes = {str((sei_unidades.raiz() / "caixa").resolve()), str(Path(consulta) / "caixa")}
-    return [f"Read(//{r.lstrip('/')}/*/{n}/**)" for r in sorted(raizes) for n in sorted(nomes)]
+    return nomes
+
+
+def restritos_negados(chat, consulta, nomes=None):
+    """Regras deny do Claude (Read vale também para Grep/Glob, conferido com claude -p em 20/11/2026) para as pastas
+    dos processos restritos que quem pergunta não vê e, havendo algum, para os índices da caixa (_mapa.tsv,
+    <dia>/_indice.tsv…), que listam todos os processos: essa pessoa lê a cópia de indices_filtrados."""
+    nomes = restritos_ocultos(chat) if nomes is None else nomes
+    if not nomes:
+        return []
+    raizes = sorted({str((sei_unidades.raiz() / "caixa").resolve()), str(Path(consulta) / "caixa")})
+    return ([f"Read(//{r.lstrip('/')}/*/{n}/**)" for r in raizes for n in sorted(nomes)]
+            + [f"Read(//{r.lstrip('/')}/{g})" for r in raizes for g in ("_*", "*/_*")])
+
+
+INDICES_DA_CAIXA = ("_indice.tsv", "_novidades.txt", "_sem_analise.txt")   # os .json não vão: o .txt/.tsv basta
+
+
+def indices_filtrados(nomes):
+    """Pasta temporária com _mapa.tsv e os índices da coleta mais recente sem as linhas dos processos `nomes`
+    (o número aparece com pontos ou, no nome da pasta, com _). Quem chama apaga a pasta."""
+    ocultos = {so_digitos(n) for n in nomes}
+    caixa = sei_unidades.raiz() / "caixa"
+    destino = Path(tempfile.mkdtemp(prefix="jasei_indices_"))
+
+    def copiar(origem, alvo):
+        try:
+            linhas = origem.read_text(encoding="utf-8").splitlines(keepends=True)
+        except OSError:
+            return
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_text("".join(l for l in linhas
+                                if not {so_digitos(m) for m in N.NUMERO.findall(l.replace("_", "."))} & ocultos),
+                        encoding="utf-8")
+    copiar(caixa / "_mapa.tsv", destino / "_mapa.tsv")
+    dias = sorted(p for p in caixa.glob("20*") if p.is_dir()) if caixa.exists() else []
+    if dias:
+        for nome in INDICES_DA_CAIXA:
+            copiar(dias[-1] / nome, destino / dias[-1].name / nome)
+    return destino
 
 
 def _responder_ja_sei(pergunta):
@@ -138,10 +175,16 @@ def _responder_ja_sei(pergunta):
     inicio = time.time()
     msg = N.enviar(f"💬 Pensando sobre:\n“{pergunta[:300]}”", html=False)
     consulta = AN.pasta_consulta()
-    cmd = [AN.achar_claude(), "-p", instrucao_pergunta(pergunta), "--output-format", "stream-json", "--verbose",
+    ocultos = restritos_ocultos(N.chat_atual())
+    indices = indices_filtrados(ocultos) if ocultos else None
+    instrucao = instrucao_pergunta(pergunta) + (
+        f"\n\nOs índices da caixa desta consulta (_mapa.tsv e _indice.tsv, _novidades.txt da coleta mais recente) "
+        f"estão em {indices}; os de caixa/ não abrem para você." if indices else "")
+    cmd = [AN.achar_claude(), "-p", instrucao, "--output-format", "stream-json", "--verbose",
            "--tools", "Read,Grep,Glob", "--add-dir", str((N.BASE / "normas").resolve()), str((sei_unidades.raiz() / "caixa").resolve()),
+           *([str(indices)] if indices else []),
            "--disallowedTools", ",".join(N.FERRAMENTAS_BLOQUEADAS + ["Write", "Edit", "NotebookEdit"]
-                                         + restritos_negados(N.chat_atual(), consulta))] + N.CLAUDE_ENXUTO
+                                         + restritos_negados(N.chat_atual(), consulta, ocultos))] + N.CLAUDE_ENXUTO
     if N.CLAUDE_MODELO:
         cmd += ["--model", N.CLAUDE_MODELO]
     custo = None
@@ -203,6 +246,8 @@ def _responder_ja_sei(pergunta):
         codigo = proc.wait(timeout=30)
     except Exception as e:
         bruto.append(repr(e))
+    if indices:
+        shutil.rmtree(indices, ignore_errors=True)
     resposta = (final or texto or "").strip()
     lim_p = bool(codigo) and Q.limite_do_plano("\n".join(bruto))
     Q.registrar_uso_claude(inicio, "\n".join(bruto), lim_p, custo, "pergunta")
