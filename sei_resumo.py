@@ -809,6 +809,13 @@ def cartao_processo(numero):
         coletado = datetime.fromisoformat(coletado).strftime("%d/%m %H:%M")
     except Exception:
         pass
+    o = a.get("de_outra_unidade")
+    if o:
+        try:
+            dia = datetime.fromisoformat(o.get("analisado_em", "")).strftime("%d/%m")
+        except Exception:
+            dia = ""
+        linhas.append(f"📎 Partiu da análise da {h(o.get('unidade', ''))}" + (f" de {h(dia)}" if dia else ""))
     linhas += [LINHA, f"📎 {plural(len(docs), 'documento')}" + (f" · {len(nao_lidos)} não lido{'s' if len(nao_lidos) > 1 else ''}"
                                                 if nao_lidos else "") + f" · lido no SEI em {h(coletado)}"]
     texto_final = re.sub(r"\n{3,}", "\n\n", "\n".join(linhas))

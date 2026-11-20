@@ -316,6 +316,13 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None):
     if modelo and not (modelo_se_faltar and a.get("modelo")):
         a["modelo"] = modelo
     a["analisado_em"] = gravado
+    try:
+        ant = json.loads((arq.parent / "analise_anterior.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        ant = {}
+    if ant.get("de_outra_unidade") and not a.get("de_outra_unidade"):   # a análise partiu de outra unidade
+        a["de_outra_unidade"] = ant["de_outra_unidade"]
+        a["unidade"] = sei_unidades.ativa()
     a.setdefault("unidade", sei_unidades.ativa())
     mover_leituras_para_confianca(a)                  # M-20261107-8
     N._gravar_json_atomico(arq, a, indent=2)
