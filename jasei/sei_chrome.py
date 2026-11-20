@@ -332,6 +332,9 @@ def procurar_no_sei(numero, documento=False):
                              + (f" · {doc.get('nome') or 'documento ' + numero}" if doc else ""), forcar=True)
             codigo = coletar_processo(processo, painel, 0.2, 1.0)
             achado.update(processo=processo, doc=doc, codigo=codigo)
+            if not US.pode_ver_processo(N.chat_atual(), processo):   # restrito de outra unidade: nem o nome do documento
+                painel.concluir(N.esc(US.NEGADO_RESTRITO.removeprefix("🔒 ")), "🔒")
+                return
             painel.concluir(f"Encontrado no SEI: processo <b>{N.esc(processo)}</b>"
                             + (f", onde está o documento <b>{N.esc(doc.get('nome') or numero)}</b>" if doc else "")
                             + (". Li o processo; o cartão e os documentos vêm a seguir." if codigo == 0 else
@@ -348,6 +351,9 @@ def procurar_no_sei(numero, documento=False):
 
 def mostrar_achado(processo, doc):
     """Depois da busca no SEI: cartão, restrições, o documento procurado, a lista com download e a análise."""
+    if not US.pode_ver_processo(N.chat_atual(), processo):   # a coleta acabou de gravar acesso_restrito
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     pasta = AN.pasta_do_processo(processo)
     dados = {}
     try:

@@ -82,6 +82,9 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
     if not numeros:
         N.enviar("Mande o número junto: /docs 25.18.000003980-3")
         return
+    if not US.pode_ver_processo(N.chat_atual(), numeros[0]):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     r = sei_docs("listar", numeros[0])
     if "erro" in r:
         N.enviar(r["erro"])
@@ -135,6 +138,9 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
 
 def cmd_documento(digitos, ordem, msg_id=None):
     """Cartão de um documento: análise (ou trecho), dados e botões para baixar e analisar."""
+    if not US.pode_ver_processo(N.chat_atual(), digitos):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     try:
         c = N.modulo_resumo().documento_cartao(digitos, ordem)
     except Exception as e:

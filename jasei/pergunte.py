@@ -118,14 +118,30 @@ def responder_ja_sei(pergunta):
         N.ATUAL.chat = chat                         # a próxima resposta vai para quem perguntou
 
 
+def restritos_negados(chat, consulta):
+    """Regras deny do Claude (Read vale também para Grep/Glob) para as pastas dos processos restritos da caixa que
+    quem pergunta não vê (US.pode_ver_processo): o conteúdo deles não chega à resposta."""
+    if str(chat) == str(N.CHAT_ID):
+        return []
+    mr, nomes = N.modulo_resumo(), set()
+    for pasta in mr.pastas_da_caixa(incluir_saidos=True):
+        reg = mr.ler_json(pasta / "dados.json")
+        if (reg.get("acesso_restrito") or reg.get("restrito")) and not US.pode_ver_processo(chat, reg.get("numero") or pasta.name):
+            nomes.add(pasta.name)
+    raizes = {str((sei_unidades.raiz() / "caixa").resolve()), str(Path(consulta) / "caixa")}
+    return [f"Read(//{r.lstrip('/')}/*/{n}/**)" for r in sorted(raizes) for n in sorted(nomes)]
+
+
 def _responder_ja_sei(pergunta):
     """Roda o Claude Code só com leitura e mostra a resposta na mesma mensagem, enquanto ela é escrita."""
     N.registrar("pergunta", pergunta[:150])
     inicio = time.time()
     msg = N.enviar(f"💬 Pensando sobre:\n“{pergunta[:300]}”", html=False)
+    consulta = AN.pasta_consulta()
     cmd = [AN.achar_claude(), "-p", instrucao_pergunta(pergunta), "--output-format", "stream-json", "--verbose",
            "--tools", "Read,Grep,Glob", "--add-dir", str((N.BASE / "normas").resolve()), str((sei_unidades.raiz() / "caixa").resolve()),
-           "--disallowedTools", ",".join(N.FERRAMENTAS_BLOQUEADAS + ["Write", "Edit", "NotebookEdit"])] + N.CLAUDE_ENXUTO
+           "--disallowedTools", ",".join(N.FERRAMENTAS_BLOQUEADAS + ["Write", "Edit", "NotebookEdit"]
+                                         + restritos_negados(N.chat_atual(), consulta))] + N.CLAUDE_ENXUTO
     if N.CLAUDE_MODELO:
         cmd += ["--model", N.CLAUDE_MODELO]
     custo = None
@@ -136,7 +152,7 @@ def _responder_ja_sei(pergunta):
     codigo = None
     try:
         AN.proteger_claude()
-        proc = subprocess.Popen(cmd, cwd=AN.pasta_consulta(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        proc = subprocess.Popen(cmd, cwd=consulta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 env=AN.ambiente_claude(), start_new_session=True)
 
         def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
@@ -214,3 +230,4 @@ import sei_bot as B  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
 import jasei.rotinas as RT  # noqa: E402
 import jasei.analise as AN  # noqa: E402
+import jasei.usuarios as US  # noqa: E402

@@ -138,3 +138,65 @@ class AcessoRestritoTests(unittest.TestCase):
         mod.carregar.side_effect = OSError
         with patch.object(N, "modulo_resumo", return_value=mod):
             self.assertFalse(US.pode_ver_processo(111, "26180000036710"))
+
+
+class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
+    """Revisão final C2 (🔎 Procurar no SEI) e I1 (💬 Pergunte ao Já SEI!)."""
+    setUp, tearDown, proc = AcessoRestritoTests.setUp, AcessoRestritoTests.tearDown, AcessoRestritoTests.proc
+
+    def test_mostrar_achado_negado_para_tudo(self):
+        SC = sei_bot.SC
+        with self.proc(True, ["SEINFRA/GAB"]), patch.object(N, "enviar") as env, \
+                patch.object(N, "chat_atual", return_value=333), patch.object(SC.DC, "cmd_documento") as cd, \
+                patch.object(SC.DC, "cmd_docs") as cds, patch.object(SC.CM, "enviar_cartao") as ec, \
+                patch.object(SC, "perguntar_analise_achado") as pa:
+            SC.mostrar_achado("26180000036710", {"numero_sei": "11655647", "nome": "Despacho 1"})
+        env.assert_called_once_with(US.NEGADO_RESTRITO)
+        for m in (cd, cds, ec, pa):
+            m.assert_not_called()
+
+    def test_busca_no_sei_restrito_nao_diz_o_documento(self):
+        SC = sei_bot.SC
+        painel = MagicMock()
+        achou = {"ok": True, "achou": True, "processo": "26.18.000003671-0",
+                 "documento": {"numero_sei": "11655647", "nome": "Despacho Secreto"}}
+        with self.proc(True, ["SEINFRA/GAB"]), patch.object(N, "enviar") as env, \
+                patch.object(N, "chat_atual", return_value=333), patch.object(N, "tarefa") as t, \
+                patch.object(N, "Painel", return_value=painel), patch.object(N, "em_thread", lambda f, *a: f(*a)), \
+                patch.object(SC, "sessao_para_tarefa", return_value=0), \
+                patch.object(SC.PN, "rodar_preparar", return_value=achou), \
+                patch.object(SC, "coletar_processo", return_value=0), patch.object(SC.DC, "cmd_docs") as cds, \
+                patch.object(SC.DC, "cmd_documento") as cd:
+            t.ocupada.return_value = False
+            SC.procurar_no_sei("11655647", documento=True)
+        env.assert_not_called()
+        cds.assert_not_called()
+        cd.assert_not_called()
+        self.assertIn("restrito", painel.concluir.call_args[0][0])
+        self.assertNotIn("Despacho Secreto", painel.concluir.call_args[0][0])
+
+    def test_cmd_docs_e_documento_negam_sozinhos(self):
+        DC = sei_bot.DC
+        with self.proc(True, ["SEINFRA/GAB"]), patch.object(N, "enviar") as env, \
+                patch.object(N, "chat_atual", return_value=333), patch.object(DC, "sei_docs") as sd:
+            DC.cmd_docs("/docs 26180000036710")
+            DC.cmd_documento("26180000036710", 1)
+        self.assertEqual(env.call_args_list, [((US.NEGADO_RESTRITO,),)] * 2)
+        sd.assert_not_called()
+
+    def test_pergunta_nega_pastas_restritas_alheias(self):
+        PG = sei_bot.PG
+        livre, fechado, nosso = (self.base / n for n in ("26_18_000000001-0", "26_18_000000002-0", "26_18_000000003-0"))
+        for p, reg in ((livre, {}), (fechado, {"acesso_restrito": "R"}), (nosso, {"acesso_restrito": "R"})):
+            p.mkdir()
+            (p / "dados.json").write_text(json.dumps({**reg, "numero": p.name}), encoding="utf-8")
+        mod = MagicMock()
+        mod.pastas_da_caixa.return_value = [livre, fechado, nosso]
+        mod.ler_json.side_effect = lambda a: json.loads(Path(a).read_text(encoding="utf-8"))
+        pode = lambda chat, n: n != fechado.name
+        with patch.object(N, "modulo_resumo", return_value=mod), patch.object(US, "pode_ver_processo", side_effect=pode):
+            regras = PG.restritos_negados(333, self.base / "consulta")
+            self.assertEqual(PG.restritos_negados(999, self.base / "consulta"), [])
+        self.assertTrue(regras)
+        self.assertTrue(all(fechado.name in r and r.startswith("Read(//") for r in regras))
+        self.assertTrue(any("/consulta/caixa/*/" in r for r in regras))
