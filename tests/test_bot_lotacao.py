@@ -274,6 +274,16 @@ class RevisaoFinalLotacaoTests(unittest.TestCase):
         self.assertEqual(sorted(chats), [302, 304, 999])
         self.assertFalse(sei_bot.R.ve_pessoal(301, "gerente", {"gerencia": "SEINFRA/GEREST"}))
 
+    def test_pessoal_de_gerencia_sem_perfil_usa_o_local(self):
+        """Gerência sem caixa no robô (ex.: GERSOV) não cabe em lotação: o gerente que escreveu ela como local recebe."""
+        d = sei_bot.US.ler_usuarios()
+        d["usuarios"].update({"401": {"nome": "G", "nivel": "gerente", "gerencia": "SEINFRA/GERSOV", "lotacao": "GEREST"},
+                              "402": {"nome": "S", "nivel": "servidor", "gerencia": "SEINFRA/GERSOV"},
+                              "403": {"nome": "H", "nivel": "gerente", "gerencia": "SEINFRA/GEREST", "lotacao": "GERCON"}})
+        sei_bot.US.gravar_usuarios(d)
+        self.assertEqual(sorted(sei_bot.R.responsaveis_pessoal("SEINFRA/GERSOV", "")), [401, 999])
+        self.assertNotIn(403, sei_bot.R.responsaveis_pessoal("SEINFRA/GEREST", ""))   # com perfil, só a caixa vale
+
     def test_ua_ul_malformado_nao_quebra(self):
         for acao, resto in (("ua", "555:xx"), ("ua", "abc:servidor"), ("ul", "555:xx:GEREST"), ("ul", "abc:servidor:GEREST")):
             env, ed = self._botao(acao, resto)

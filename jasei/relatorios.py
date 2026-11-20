@@ -928,7 +928,9 @@ def responsaveis_pessoal(gerencia, diretoria):
         if u.get("suspenso") or not str(c).lstrip("-").isdigit() or int(c) == N.CHAT_ID:
             continue
         siglas = set(sei_unidades.unidades_de(u))       # o local digitado ("gerencia") não vale; sem caixa, nada
-        if (u.get("nivel") == "gerente" and US.sigla_curta(gerencia) in siglas) or \
+        # gerência sem perfil no robô não cabe em lotação: só para ela vale o local digitado (aviso de 20/11/2026)
+        local = US.sigla_curta(u.get("gerencia")) if US.sigla_curta(gerencia) not in sei_unidades.perfis() else ""
+        if (u.get("nivel") == "gerente" and US.sigla_curta(gerencia) in siglas | {local} - {""}) or \
                 (u.get("nivel") == "diretor" and siglas & alvo):
             chats.append(int(c))
     return chats
