@@ -100,7 +100,8 @@ class SeletorTests(unittest.TestCase):
             return {"achou": achou, "digitos": "26180000014008", "texto": "cartão", "tem_analise": False}
         resumo = type("R", (), {"cartao_processo": staticmethod(cartao),
                                 "achar_pasta": staticmethod(lambda n: U.ativa() == "GEREST" or None),
-                                "formatar_numero": staticmethod(lambda n: n)})
+                                "formatar_numero": staticmethod(lambda n: n),
+                                "carregar": staticmethod(lambda n: (None, {}, {}, ""))})
         sei_bot.US.definir_unidade_ativa(222, "GERCON")
         with patch.object(sei_bot.N, "modulo_resumo", return_value=resumo), \
              patch.object(sei_bot.SC, "procurar_no_sei") as procurar:
