@@ -1,3 +1,4 @@
+import time
 import json
 import tempfile
 import unittest
@@ -81,7 +82,10 @@ class SemCaixaTests(unittest.TestCase):
         self.assertTrue(P("servidor", botao="aj:inicio"))
         self.assertTrue(P("servidor", botao="go:caixa"))
         self.assertTrue(P("servidor", comando="/processo"))
-        self.assertTrue(P("servidor", comando="/buscar"))
+        self.assertFalse(P("servidor", comando="/buscar"))
+        self.assertFalse(P("servidor", comando="/buscar", texto="/buscar pavimentação"))
+        self.assertTrue(P("servidor", comando="/buscar", texto="/buscar 26.18.000003671-0"))
+        self.assertFalse(P("servidor", comando="/buscar", texto="/buscar 26.18.000003671-0 drenagem"))
 
     def test_com_caixa_e_admin_nao_sao_sem_caixa(self):
         self.assertFalse(sei_bot.US.sem_caixa(222))
@@ -104,9 +108,11 @@ class SemCaixaTests(unittest.TestCase):
         self.assertTrue(P("servidor", comando="26180000036710", texto="26180000036710"))
         self.assertFalse(P("servidor", comando="oi", texto="oi tudo bem"))
         self.assertFalse(P("servidor", comando="26.18.000003671-0", texto="26.18.000003671-0 analise isso"))
-        sei_bot.N.ESPERAS[111] = {"acao": "nome"}
+        sei_bot.N.ESPERAS[111] = {"acao": "nome", "ate": time.time() + 600}
         self.addCleanup(sei_bot.N.ESPERAS.pop, 111, None)
         self.assertTrue(P("servidor", comando="Ana", texto="Ana Maria"))
+        sei_bot.N.ESPERAS[111]["ate"] = time.time() - 1          # pergunta vencida: não abre o texto livre
+        self.assertFalse(P("servidor", comando="buscar", texto="buscar pavimentação"))
 
 
 if __name__ == "__main__":
@@ -233,3 +239,48 @@ class LotacaoPorBotoesTests(unittest.TestCase):
         self.assertEqual(uy("GEREST"), ["GEREST"])          # única: não tira
         self.assertEqual(uy("GERAAM"), ["GEREST", "GERAAM"])
         self.assertEqual(uy("GEREST"), ["GERAAM"])
+
+
+class RevisaoFinalLotacaoTests(unittest.TestCase):
+    """Revisão final: I2 (relatórios e pessoal pela caixa), m5 (ua:/ul: malformado), m12 (aj:admin sem caixa)."""
+    setUp, tearDown = LotacaoTests.setUp, LotacaoTests.tearDown
+    _botao, _usuario = LotacaoPorBotoesTests._botao, LotacaoPorBotoesTests._usuario
+
+    def test_relatorios_pela_caixa_e_nao_pelo_local(self):
+        R = sei_bot.US.recebe_relatorios
+        self.assertFalse(R({"nivel": "gerente", "gerencia": "SEINFRA/GEREST", "lotacao": "GERCON"}))
+        self.assertFalse(R({"nivel": "gerente", "gerencia": "SEINFRA/GEREST"}))          # sem caixa
+        self.assertTrue(R({"nivel": "gerente", "gerencia": "outra", "lotacao": "GEREST"}))
+        self.assertTrue(R({"nivel": "diretor", "lotacao": "DIRPPO"}))
+        self.assertFalse(R({"nivel": "servidor", "lotacao": "GEREST"}))
+
+    def test_ut_recalcula_relatorios(self):
+        d = sei_bot.US.ler_usuarios()
+        d["usuarios"]["333"] = {"nome": "Gil", "nivel": "gerente", "lotacao": "GERCON", "relatorio": False}
+        sei_bot.US.gravar_usuarios(d)
+        self._botao("ut", "333:GEREST")
+        self.assertTrue(self._usuario(333)["relatorio"])
+        self._botao("ut", "333:GERAAM")
+        self.assertFalse(self._usuario(333)["relatorio_diario"])
+
+    def test_pessoal_pela_caixa(self):
+        d = sei_bot.US.ler_usuarios()
+        d["usuarios"].update({"301": {"nome": "G1", "nivel": "gerente", "gerencia": "SEINFRA/GEREST", "lotacao": "GERCON"},
+                              "302": {"nome": "G2", "nivel": "gerente", "gerencia": "x", "lotacao": "GEREST"},
+                              "303": {"nome": "G3", "nivel": "gerente", "gerencia": "SEINFRA/GEREST"},
+                              "304": {"nome": "D1", "nivel": "diretor", "gerencia": "x", "lotacao": "DIRPPO"}})
+        sei_bot.US.gravar_usuarios(d)
+        chats = sei_bot.R.responsaveis_pessoal("SEINFRA/GEREST", "SEINFRA/DIRPPO")
+        self.assertEqual(sorted(chats), [302, 304, 999])
+        self.assertFalse(sei_bot.R.ve_pessoal(301, "gerente", {"gerencia": "SEINFRA/GEREST"}))
+
+    def test_ua_ul_malformado_nao_quebra(self):
+        for acao, resto in (("ua", "555:xx"), ("ua", "abc:servidor"), ("ul", "555:xx:GEREST"), ("ul", "abc:servidor:GEREST")):
+            env, ed = self._botao(acao, resto)
+            ed.assert_not_called()
+        self.assertIsNone(self._usuario(555))
+
+    def test_sem_caixa_nao_abre_menu_do_admin(self):
+        with patch.object(sei_bot.N, "chat_atual", return_value=111):
+            self.assertFalse(sei_bot.US.permitido("servidor", botao="aj:admin"))
+            self.assertTrue(sei_bot.US.permitido("servidor", botao="aj:inicio"))

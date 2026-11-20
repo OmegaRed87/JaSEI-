@@ -921,13 +921,13 @@ ARQ_PESSOAL_AVISADOS = lambda: sei_unidades.estado("_pessoal_avisados.json")
 
 def responsaveis_pessoal(gerencia, diretoria):
     """👤 Quem recebe o aviso de um processo de pessoal: o administrador, o gerente da gerência do servidor e o
-    diretor da diretoria dela (campos "gerencia" e "chefia" do cadastro; comparação pela sigla curta)."""
+    diretor da diretoria dela, pelas caixas do cadastro (unidades_de: lotação, gerências da diretoria, extras)."""
     alvo = {US.sigla_curta(x) for x in (gerencia, diretoria) if x}
     chats = [N.CHAT_ID]
     for c, u in US.ler_usuarios()["usuarios"].items():
         if u.get("suspenso") or not str(c).lstrip("-").isdigit() or int(c) == N.CHAT_ID:
             continue
-        siglas = {US.sigla_curta(x) for x in [u.get("gerencia", "")] + list(u.get("chefia") or []) if x}
+        siglas = set(sei_unidades.unidades_de(u))       # o local digitado ("gerencia") não vale; sem caixa, nada
         if (u.get("nivel") == "gerente" and US.sigla_curta(gerencia) in siglas) or \
                 (u.get("nivel") == "diretor" and siglas & alvo):
             chats.append(int(c))

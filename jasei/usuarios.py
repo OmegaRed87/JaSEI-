@@ -51,7 +51,6 @@ DESCR_NIVEL = {"diretor": "relatórios da unidade e das gerências que chefia; l
                "observador": "só observa: consulta a caixa, os processos, a busca e as novidades"}
 TRABALHAM = ("diretor", "gerente", "servidor")   # pedem análise, criam e assinam documentos
 UNIDADE_SIGLA = "GEREST"                       # unidade do robô no SEI…
-UNIDADE_SUPERIORES = ("DIRPPO",)               # …e quem a chefia (Regimento da SEINFRA, arts. 21 e 23)
 
 
 def sigla_curta(texto):
@@ -59,15 +58,9 @@ def sigla_curta(texto):
 
 
 def recebe_relatorios(u):
-    """Diretor: se chefia a unidade do robô ou a diretoria acima dela (campo "chefia", ou o local). Gerente: se a
-    gerência dele é a do robô. Os demais não recebem os relatórios da unidade."""
-    nivel = u.get("nivel")
-    siglas = {sigla_curta(x) for x in [u.get("gerencia", "")] + list(u.get("chefia") or []) if x}
-    if nivel == "gerente":
-        return UNIDADE_SIGLA in siglas
-    if nivel == "diretor":
-        return bool(siglas & {UNIDADE_SIGLA, *UNIDADE_SUPERIORES})
-    return False
+    """Diretor ou gerente com a caixa da unidade do robô (lotação, gerências da diretoria ou extras: unidades_de).
+    O local que a pessoa escreveu no pedido ("gerencia") não vale sozinho. Os demais não recebem."""
+    return u.get("nivel") in ("gerente", "diretor") and UNIDADE_SIGLA in sei_unidades.unidades_de(u)
 ARQ_PEDIDOS = N.arquivo_privado("pedidos.json")            # pedidos de acesso em aberto (sobrevivem a reinícios do robô)
 
 
@@ -260,7 +253,7 @@ def pode_ver_desempenho(nivel):
 MSG_SEM_CAIXA = ("Sua lotação ainda não foi confirmada pelo administrador. "
                  "Até lá, você só consulta processos públicos pelo número.")
 SEM_CAIXA_BOTOES = ("aj:", "go:caixa", "docs:", "full:", "pv:", "ask:processo")
-SEM_CAIXA_COMANDOS = ("/start", "/ajuda", "/processo", "/buscar")
+SEM_CAIXA_COMANDOS = ("/start", "/ajuda", "/processo")   # /buscar: só com o número do processo (permitido)
 
 
 def sem_caixa(chat):
@@ -287,9 +280,13 @@ def permitido(nivel, comando="", texto="", botao=""):
         return True
     if sem_caixa(N.chat_atual()):
         livre = not botao and not comando.startswith("/") and bool(texto or comando)
-        so_numero = livre and bool(N.NUMERO.search(texto)) and not N.NUMERO.sub("", texto).strip()
-        return (comando in SEM_CAIXA_COMANDOS or botao.startswith(SEM_CAIXA_BOTOES) or so_numero
-                or (livre and bool(N.ESPERAS.get(N.chat_atual()))))   # número puro ou resposta a pergunta do robô
+        e_numero = lambda t: bool(N.NUMERO.search(t)) and not N.NUMERO.sub("", t).strip()
+        so_numero = livre and e_numero(texto)
+        busca_numero = comando == "/buscar" and e_numero(texto.split(None, 1)[1] if " " in texto.strip() else "")
+        espera = N.ESPERAS.get(N.chat_atual()) or {}
+        return not botao.startswith(BOTOES_ADMIN) and (     # aj:admin/aj:acoes ficam com o admin
+            comando in SEM_CAIXA_COMANDOS or botao.startswith(SEM_CAIXA_BOTOES) or so_numero or busca_numero
+            or (livre and time.time() <= espera.get("ate", 0)))   # número puro ou resposta a pergunta do robô (no prazo)
     if comando == "/desempenho" or botao.startswith(BOTOES_DESEMPENHO):
         return pode_ver_desempenho(nivel)
     if botao == "pg:meu":                       # 📊 Painel: link direto para quem já tem acesso ao painel
@@ -815,14 +812,18 @@ def cmd_convidar(nivel="observador", lotacao=None):
 def tratar_botao_admin(acao, resto, msg_id):
     if acao == "ua":                             # liberar pedido
         chat_s, _, nivel = resto.partition(":")
+        if nivel not in NIVEIS or not chat_s.lstrip("-").isdigit():   # callback malformado
+            return
         pedido = PEDIDOS.get(int(chat_s)) or {"nome": chat_s}
         N.editar(msg_id, f"👤 <b>{N.sem_tags(pedido['nome'])}</b> ({NIVEIS[nivel]}): em qual <b>caixa</b> ela vai trabalhar?",
                botoes={"inline_keyboard": _botoes_caixa(f"ul:{chat_s}:{nivel}")})
     elif acao == "ul":                           # caixa escolhida: agora sim libera
         chat_s, _, resto2 = resto.partition(":")
         nivel, _, sigla = resto2.partition(":")
+        if not chat_s.lstrip("-").isdigit():
+            return
         chat = int(chat_s)
-        if sigla != "-" and sigla not in sei_unidades.perfis():
+        if (sigla != "-" and sigla not in sei_unidades.perfis()) or nivel not in NIVEIS:
             return
         pedido = PEDIDOS.get(chat) or {"nome": str(chat), "usuario": ""}
         conceder(chat, nivel, pedido.get("nome_completo") or pedido["nome"], pedido["usuario"], por="aprovado por você",
@@ -852,6 +853,7 @@ def tratar_botao_admin(acao, resto, msg_id):
                 u["lotacao"] = sigla
                 u["extras"] = [x for x in u.get("extras") or [] if x != sigla]
                 u.pop("unidades", None)          # o campo antigo deixa de valer
+                u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # relatórios seguem a caixa
                 gravar_usuarios(d)
                 N.enviar(f"📍 Sua caixa no Já SEI! mudou para <b>{sei_unidades.rotulo(sigla)}</b>.", html=True, chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
