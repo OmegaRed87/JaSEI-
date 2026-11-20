@@ -62,11 +62,11 @@ class LotacaoTests(unittest.TestCase):
         self.assertNotIn("unidades", u)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
+class SemCaixaTests(unittest.TestCase):
+    setUp = LotacaoTests.setUp
+    tearDown = LotacaoTests.tearDown
 
-class SemCaixaTests(LotacaoTests):
     def _como(self, chat):
         p = patch.object(sei_bot.N, "chat_atual", return_value=chat)
         p.start()
@@ -95,3 +95,19 @@ class SemCaixaTests(LotacaoTests):
             sei_bot.US.avisar_bloqueio()
         self.assertIn("Sua lotação ainda não foi confirmada pelo administrador. Até lá, você só consulta "
                       "processos públicos pelo número.", env.call_args[0][0])
+
+    def test_sem_caixa_texto_livre(self):
+        self._como(111)
+        P = sei_bot.US.permitido
+        self.assertTrue(P("servidor", botao="ask:processo"))
+        self.assertTrue(P("servidor", comando="26.18.000003671-0", texto="26.18.000003671-0"))
+        self.assertTrue(P("servidor", comando="26180000036710", texto="26180000036710"))
+        self.assertFalse(P("servidor", comando="oi", texto="oi tudo bem"))
+        self.assertFalse(P("servidor", comando="26.18.000003671-0", texto="26.18.000003671-0 analise isso"))
+        sei_bot.N.ESPERAS[111] = {"acao": "nome"}
+        self.addCleanup(sei_bot.N.ESPERAS.pop, 111, None)
+        self.assertTrue(P("servidor", comando="Ana", texto="Ana Maria"))
+
+
+if __name__ == "__main__":
+    unittest.main()

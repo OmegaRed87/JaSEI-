@@ -236,7 +236,7 @@ def pode_ver_desempenho(nivel):
 
 MSG_SEM_CAIXA = ("Sua lotação ainda não foi confirmada pelo administrador. "
                  "Até lá, você só consulta processos públicos pelo número.")
-SEM_CAIXA_BOTOES = ("aj:", "go:caixa", "docs:", "full:", "pv:")
+SEM_CAIXA_BOTOES = ("aj:", "go:caixa", "docs:", "full:", "pv:", "ask:processo")
 SEM_CAIXA_COMANDOS = ("/start", "/ajuda", "/processo", "/buscar")
 
 
@@ -249,7 +249,10 @@ def permitido(nivel, comando="", texto="", botao=""):
     if nivel == "admin":
         return True
     if sem_caixa(N.chat_atual()):
-        return comando in SEM_CAIXA_COMANDOS or botao.startswith(SEM_CAIXA_BOTOES)
+        livre = not botao and not comando.startswith("/") and bool(texto or comando)
+        so_numero = livre and bool(N.NUMERO.search(texto)) and not N.NUMERO.sub("", texto).strip()
+        return (comando in SEM_CAIXA_COMANDOS or botao.startswith(SEM_CAIXA_BOTOES) or so_numero
+                or (livre and bool(N.ESPERAS.get(N.chat_atual()))))   # número puro ou resposta a pergunta do robô
     if comando == "/desempenho" or botao.startswith(BOTOES_DESEMPENHO):
         return pode_ver_desempenho(nivel)
     if botao == "pg:meu":                       # 📊 Painel: link direto para quem já tem acesso ao painel
