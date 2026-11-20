@@ -35,5 +35,22 @@ class DecidirTests(unittest.TestCase):
         self.assertEqual([12], T.renderers_do_sei(procs))
 
 
+class RecarregarTests(unittest.TestCase):
+    def test_nao_recarrega_o_editor(self):
+        """20/11/2026: o Page.reload no editor travou a aba e pendurou o robô por 10 h."""
+        import json
+        from unittest.mock import MagicMock, patch
+        abas = [{"type": "page", "url": "https://sei.goiania.go.gov.br/controlador.php?acao=procedimento_controlar",
+                 "webSocketDebuggerUrl": "ws://principal"},
+                {"type": "page", "url": "https://sei.goiania.go.gov.br/sei/controlador.php?acao=editor_montar&x=1",
+                 "webSocketDebuggerUrl": "ws://editor"}]
+        resp = MagicMock()
+        resp.read.return_value = json.dumps(abas).encode()
+        with patch.object(T.urllib.request, "urlopen", return_value=resp), \
+                patch.object(T.subprocess, "run", return_value=MagicMock(returncode=0)) as run:
+            self.assertEqual(1, T.recarregar_abas_do_sei(), T.__file__)
+        self.assertEqual(["ws://principal"], [c.args[0][-1] for c in run.call_args_list])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -991,8 +991,35 @@ def retomar_semanal():
             + (f" (reinicia {NOMES_DIAS[r.weekday()]} às {r:%H:%M})" if r else "") + ". Veja em 📊 Regras de uso.")
 
 
+def uso_do_evento(ev):
+    """rate_limit_event do stream-json do Claude Code → leitura no formato do sei_plano (None se não servir)."""
+    janelas = ((ev or {}).get("rate_limit_info") or {}).get("unifiedWindows") or {}
+    s, w = janelas.get("five_hour") or {}, janelas.get("seven_day") or {}
+    if s.get("utilization") is None and w.get("utilization") is None:
+        return None
+    hora = lambda t: datetime.fromtimestamp(t).isoformat(timespec="minutes") if t else None   # noqa: E731
+    return {"ok": True, "sessao_pct": s.get("utilization"), "sessao_reinicia": hora(s.get("resetsAt")),
+            "semana_pct": w.get("utilization"), "semana_reinicia": hora(w.get("resetsAt")),
+            "lido_em": datetime.now().isoformat(timespec="seconds")}
+
+
+def ler_uso_pelo_claude_code():
+    """Uso do plano pela própria conta do Claude Code (20/11/2026): uma chamada mínima em haiku devolve no
+    stream-json o rate_limit_event com a janela de 5 h e a semana. Não usa o Chrome nem o login do claude.ai."""
+    cmd = [AN.achar_claude(), "-p", "ok", "--model", "haiku", "--output-format", "stream-json", "--verbose",
+           "--tools", "", "--max-turns", "1"] + N.CLAUDE_ENXUTO
+    r = subprocess.run(cmd, cwd=tempfile.gettempdir(), capture_output=True, text=True, timeout=90,
+                       env=AN.ambiente_claude())
+    for linha in r.stdout.splitlines():
+        if '"rate_limit_event"' in linha:
+            d = uso_do_evento(json.loads(linha))
+            if d:
+                return d
+    return {"ok": False, "motivo": f"o Claude Code não informou o uso (código {r.returncode})"}
+
+
 def ler_plano_auto(forcar=False, depois="", consumo=None):
-    """Roda sei_plano.py (aba própria no Chrome do SEI) e grava a leitura. Devolve True se leu.
+    """Lê o uso do plano pelo Claude Code (ler_uso_pelo_claude_code) e grava a leitura. Devolve True se leu.
     depois: tipo da análise que acabou de terminar (vai para o log, para estudo do consumo)."""
     if not (N.PLANO_AUTO_MIN or forcar):
         return False
@@ -1004,17 +1031,10 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
         return False
     PLANO["rodando"] = True
     try:
-        for tentativa in (1, 2):
-            try:
-                r = subprocess.run([N.PY, "sei_plano.py"], cwd=N.BASE, capture_output=True, text=True, timeout=120)
-                linha = next((l for l in reversed(r.stdout.splitlines()) if l.startswith("{")), "{}")
-                d = json.loads(linha)
-            except Exception as e:
-                d = {"ok": False, "motivo": f"falha ao ler: {e}"[:160]}
-            if tentativa == 1 and "9222" in d.get("motivo", "") and not (N.tarefa.ocupada() and N.tarefa.chrome) \
-                    and SC.reabrir_chrome_fechado():      # Chrome caiu: reabre e tenta de novo
-                continue
-            break
+        try:
+            d = ler_uso_pelo_claude_code()
+        except Exception as e:
+            d = {"ok": False, "motivo": f"falha ao ler: {e}"[:160]}
     finally:
         PLANO["rodando"] = False
     if d.get("ocupado"):                         # Chrome com outra execução (código 6): tenta depois, sem alerta
@@ -1026,7 +1046,7 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
            consumo=consumo, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
            sessao_reinicia=d.get("sessao_reinicia"), semana_reinicia=d.get("semana_reinicia"))
     if d.get("ok"):
-        registrar_leitura_plano(d)
+        registrar_leitura_plano(d, fonte="lida no Claude Code")
         return True
     if d.get("desativada"):
         if PLANO["avisou"] != datetime.now().date().isoformat():

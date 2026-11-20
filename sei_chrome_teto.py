@@ -110,7 +110,8 @@ def recarregar_abas_do_sei():
     alvos = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{PORTA}/json/list", timeout=5).read())
     ok = 0
     for t in alvos:
-        if t.get("type") == "page" and "sei.goiania.go.gov.br" in t.get("url", ""):
+        # recarregar o editor trava a aba e pendura todo connect_over_cdp (20/11/2026: robô cego por 10 h)
+        if t.get("type") == "page" and "sei.goiania.go.gov.br" in t.get("url", "") and "acao=editor_" not in t["url"]:
             r = subprocess.run(["node", "-e", """const w=new WebSocket(process.argv[1]);
 w.onopen=()=>w.send(JSON.stringify({id:1,method:'Page.reload'}));
 w.onmessage=m=>{process.exit(String(m.data).includes('"id":1')?0:1)};setTimeout(()=>process.exit(2),20000)""",
