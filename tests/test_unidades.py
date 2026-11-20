@@ -87,8 +87,8 @@ class UnidadesTests(unittest.TestCase):
     def test_estado_da_unidade(self):
         self.assertEqual(U.estado("_ordem_caixa.json", "GERCON").parent, U.raiz("GERCON") / "estado")
 
-    def test_usuario_sem_unidades_e_gerest(self):
-        self.assertEqual(U.unidades_de({"nome": "x", "gerencia": "SEINFRA/GERSOV"}), ["GEREST"])
+    def test_usuario_sem_unidades_fica_sem_caixa(self):
+        self.assertEqual(U.unidades_de({"nome": "x", "gerencia": "SEINFRA/GERSOV"}), [])
         self.assertEqual(U.unidades_de({"unidades": ["GERCON", "XYZ", "GEREST"]}), ["GEREST", "GERCON"])
 
     def test_perfis_tem_as_quatro_unidades(self):

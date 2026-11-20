@@ -14,7 +14,7 @@ class BotUnidadesTests(unittest.TestCase):
         self.base = Path(self.tmp.name)
         (self.base / "estado").mkdir()
         self.usuarios = {"usuarios": {
-            "111": {"nome": "Ana", "nivel": "analista", "gerencia": "SEINFRA/GERSOV"},
+            "111": {"nome": "Ana", "nivel": "analista", "gerencia": "SEINFRA/GERSOV", "unidades": ["GEREST"]},
             "222": {"nome": "Chefe", "nivel": "gerente", "unidades": ["GERCON", "GEREST"]},
         }, "recusados": [], "convites": {}}
         arq = self.base / "usuarios.json"
@@ -29,8 +29,7 @@ class BotUnidadesTests(unittest.TestCase):
             p.stop()
         self.tmp.cleanup()
 
-    def test_usuario_antigo_vira_gerest(self):
-        self.assertEqual(sei_bot.US.ler_usuarios()["usuarios"]["111"]["unidades"], ["GEREST"])
+    def test_usuario_antigo_mantem_unidades(self):
         self.assertEqual(sei_bot.US.unidades_do_chat(111), ["GEREST"])
 
     def test_admin_tem_todas_as_unidades(self):

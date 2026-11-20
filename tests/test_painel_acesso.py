@@ -75,7 +75,7 @@ class Cadastro(unittest.TestCase):
     def test_arquivo_antigo_e_nivel_antigo(self):
         self._usuarios({"11": {"nome": "Ana", "nivel": "consulta", "matricula": "m1"}})
         p = A.pessoa_da_matricula("m1")
-        self.assertEqual((p["nivel"], p["unidades"]), ("observador", ["GEREST"]))
+        self.assertEqual((p["nivel"], p["unidades"]), ("observador", []))
 
     def test_sem_matricula_suspenso_desconhecida(self):
         self._usuarios({"usuarios": {"1": {"nome": "A"}, "2": {"matricula": "m2", "suspenso": True}}})

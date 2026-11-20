@@ -151,7 +151,6 @@ def ler_usuarios():
     d.setdefault("convites", {})
     for u in d["usuarios"].values():           # níveis da versão anterior
         u["nivel"] = NIVEIS_ANTIGOS.get(u.get("nivel"), u.get("nivel"))
-        u.setdefault("unidades", [sei_unidades.PADRAO])   # 2026-11: caixas da pessoa (antes, só a GEREST)
     for c in d["convites"].values():
         c["nivel"] = NIVEIS_ANTIGOS.get(c.get("nivel"), c.get("nivel"))
     return d
@@ -204,7 +203,7 @@ def _ler_unidades_ativas():
 def unidade_ativa_de(chat):
     minhas = unidades_do_chat(chat)
     escolhida = _ler_unidades_ativas().get(str(chat))
-    return escolhida if escolhida in minhas else minhas[0]
+    return escolhida if escolhida in minhas else (minhas[0] if minhas else sei_unidades.PADRAO)
 
 
 def definir_unidade_ativa(chat, sigla):
@@ -765,11 +764,12 @@ def tratar_botao_admin(acao, resto, msg_id):
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             u = d["usuarios"].get(chat_s)
-            if u is not None and sigla in sei_unidades.perfis():
-                atuais = sei_unidades.unidades_de(u)
+            if u is not None and sigla in sei_unidades.perfis() and sigla != u.get("lotacao"):
+                campo = "extras" if u.get("lotacao") else "unidades"     # a lotação não se desmarca por aqui
+                atuais = u.get(campo) or []
                 novas = [x for x in atuais if x != sigla] if sigla in atuais else atuais + [sigla]
-                if novas:
-                    u["unidades"] = [x for x in sei_unidades.perfis() if x in novas]
+                if novas or campo == "extras":
+                    u[campo] = [x for x in sei_unidades.perfis() if x in novas]
                     gravar_usuarios(d)
         cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "un":                           # trocar nível

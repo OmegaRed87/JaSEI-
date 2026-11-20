@@ -60,8 +60,20 @@ def estado(nome, sigla=None):
     return BASE / "estado" / nome if nome in ESTADO_GLOBAL else raiz(sigla) / "estado" / nome
 
 
+def gerencias_da_diretoria(sigla):
+    sei = perfis().get(sigla, {}).get("sei")
+    return [s for s, p in perfis().items() if sei and p.get("diretoria") == sei]
+
+
 def unidades_de(usuario):
-    marcadas = (usuario or {}).get("unidades") or [PADRAO]
+    """Caixas da pessoa: a lotação (+ gerências, se diretor) + extras; sem lotação, as `unidades` antigas; senão nenhuma."""
+    u = usuario or {}
+    if u.get("lotacao"):
+        marcadas = [u["lotacao"], *(u.get("extras") or [])]
+        if u.get("nivel") == "diretor":
+            marcadas += gerencias_da_diretoria(u["lotacao"])
+    else:
+        marcadas = u.get("unidades") or []
     return [s for s in perfis() if s in marcadas]
 
 

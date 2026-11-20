@@ -16,7 +16,7 @@ class AvisosRotinaTests(unittest.TestCase):
         (self.base / "estado").mkdir()
         arq = self.base / "usuarios.json"
         arq.write_text(json.dumps({"usuarios": {
-            "111": {"nome": "Ana", "nivel": "analista"},
+            "111": {"nome": "Ana", "nivel": "analista", "unidades": ["GEREST"]},
             "222": {"nome": "Chefe", "nivel": "gerente", "unidades": ["GERCON", "GEREST"]},
             "333": {"nome": "Bia", "nivel": "analista", "unidades": ["GERCON"], "suspenso": True},
         }, "recusados": [], "convites": {}}), encoding="utf-8")
