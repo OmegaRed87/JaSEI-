@@ -195,7 +195,9 @@ def pode_ver_processo(chat, numero):
         return True
     try:
         minhas = {sei_unidades.perfis()[s]["sei"] for s in unidades_do_chat(chat)}
-        linhas = (Path(pasta) / "andamentos.txt").read_text(encoding="utf-8").splitlines()
+        if reg.get("em_caixa") is not False and reg.get("unidade") in minhas:
+            return True                         # está na caixa dela agora (vale mesmo com "[Histórico não lido]")
+        linhas =(Path(pasta) / "andamentos.txt").read_text(encoding="utf-8").splitlines()
         tramitou = {p[1].strip() for p in (l.split("|") for l in linhas) if len(p) > 1}
         return bool(minhas & tramitou)
     except Exception:

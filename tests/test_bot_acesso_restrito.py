@@ -60,6 +60,19 @@ class AcessoRestritoTests(unittest.TestCase):
         with self.proc(True, ["SEINFRA/GAB"]):
             self.assertFalse(US.pode_ver_processo(333, "26180000036710"))
 
+    def test_restrito_na_propria_caixa_sem_historico(self):
+        """Teste com os dados reais (20/11/2026): 2 restritos na caixa da GEREST com "[Histórico não lido]" sumiam
+        para a própria GEREST. Quem tem a caixa onde o processo está agora vê; saído da caixa, volta a valer o trâmite."""
+        pasta = self.base / "proc"
+        pasta.mkdir(exist_ok=True)
+        (pasta / "andamentos.txt").write_text("[Histórico não lido]\n", encoding="utf-8")
+        for em_caixa, chat, esperado in ((True, 222, True), (True, 333, False), (False, 222, False)):
+            mod = MagicMock()
+            mod.carregar.return_value = (pasta, {"acesso_restrito": "R", "unidade": "SEINFRA/GERCON",
+                                                 "em_caixa": em_caixa}, {}, "")
+            with patch.object(N, "modulo_resumo", return_value=mod):
+                self.assertEqual(esperado, US.pode_ver_processo(chat, "26180000036710"), (em_caixa, chat))
+
     def test_restrito_sem_andamentos(self):
         with self.proc(True, ["SEINFRA/GERCON"], sem_andamentos=True):
             self.assertFalse(US.pode_ver_processo(222, "26180000036710"))
