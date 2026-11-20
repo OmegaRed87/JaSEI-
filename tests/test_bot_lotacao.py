@@ -85,6 +85,7 @@ class SemCaixaTests(unittest.TestCase):
 
     def test_sem_caixa_toca_caixa_de_ponta_a_ponta(self):
         """m2: 📥 Caixa (go:caixa) → /caixa → aviso de lotação pendente, sem montar a caixa."""
+        self.addCleanup(setattr, sei_bot.N.ATUAL, "chat", getattr(sei_bot.N.ATUAL, "chat", None))   # o roteador grava o chat na thread
         cq = {"id": "1", "data": "go:caixa", "message": {"chat": {"id": 111}, "message_id": 5},
               "from": {"first_name": "X"}}
         with patch.object(sei_bot.N, "api"), patch.object(sei_bot.N, "enviar") as env, \

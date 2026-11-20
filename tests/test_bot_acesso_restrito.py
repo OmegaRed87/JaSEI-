@@ -135,6 +135,7 @@ class AcessoRestritoTests(unittest.TestCase):
 
     def test_legenda_de_arquivo_passa_pelo_portao(self):
         """m7: o número na legenda de um arquivo (orçar projeto) também é conferido."""
+        self.addCleanup(setattr, sei_bot.N.ATUAL, "chat", getattr(sei_bot.N.ATUAL, "chat", None))   # o roteador grava o chat na thread
         m = {"chat": {"id": 333, "type": "private"}, "caption": "orçar 26.18.000003671-0", "message_id": 1,
              "document": {"file_name": "projeto.pdf"}, "from": {"first_name": "X"}}
         with self.proc(True, ["SEINFRA/GERCON"]), patch.object(N, "enviar") as env, \
