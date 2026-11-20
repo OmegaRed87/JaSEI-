@@ -81,6 +81,9 @@ class FerramentasCaixaTests(unittest.TestCase):
 
 
 class MedicaoTests(unittest.TestCase):
+    def setUp(self):    # o roteador grava o chat atendido na thread; sem isto o chat 999 vaza para os testes seguintes
+        self.addCleanup(setattr, sei_bot.N.ATUAL, "chat", getattr(sei_bot.N.ATUAL, "chat", None))
+
     def test_mostrar_medicao(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "medicao.json").write_text(json.dumps({"resumo": "Um item diverge.", "itens": [
