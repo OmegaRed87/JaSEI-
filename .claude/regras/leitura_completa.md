@@ -21,7 +21,9 @@ O `processo_completo.txt` é o mesmo conteúdo num arquivo só: use-o para procu
 ## 2. O que a leitura tem de responder, antes de pensar na resposta
 1. **Pedido original:** quem abriu o processo, o que pediu e por quê (os primeiros documentos).
 2. **Por que está nesta unidade agora:** quem mandou, com que documento, para fazer o quê (os últimos despachos e os
-   andamentos).
+   andamentos). Entre as unidades da DIRPPO o processo pode chegar sem documento de saída, só com o andamento de
+   envio, porque a conversa foi entre os servidores. Nesse caso diga isso ("remetido pela <UNIDADE> em dd/mm, sem
+   despacho") e não procure nem invente o despacho: o que se espera vem do processo e da atribuição da unidade.
 3. **Pedidos feitos no meio do caminho:** o que outras unidades e órgãos pediram, exigiram ou decidiram ao longo do
    processo, e se foi atendido.
 4. **Pedidos paralelos:** o que corre junto (outro pedido no mesmo processo, parte que cabe a outra unidade, processo
