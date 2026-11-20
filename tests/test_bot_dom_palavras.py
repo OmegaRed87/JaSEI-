@@ -18,6 +18,7 @@ class PalavrasDoDiarioTests(unittest.TestCase):
 
     def test_botao_aparece_na_tela_de_quem_nao_e_administrador(self):
         with patch.object(sei_bot.US, "nivel_de", return_value="servidor"), \
+                patch.object(sei_bot.US, "sem_caixa", return_value=False), \
                 patch.object(sei_bot.N, "chat_atual", return_value=111):
             t = sei_bot.CM._filtrar([[sei_bot.N.b("📌 Palavras-chave", "dmp:lista")],
                                   [sei_bot.N.b("🔒 Administração", "aj:admin")]])

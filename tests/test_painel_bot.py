@@ -123,6 +123,7 @@ class PainelBotTests(unittest.TestCase):
         sei_bot.US.ler_usuarios()
         d = json.loads(sei_bot.US.ARQ_USUARIOS.read_text())
         d["usuarios"]["222"]["matricula"] = "m222"
+        d["usuarios"]["222"]["lotacao"] = "GEREST"   # sem lotação o usuário não tem caixa (2026-11-20)
         sei_bot.US.ARQ_USUARIOS.write_text(json.dumps(d))
         sei_bot.N.ATUAL.chat = 222
         self.addCleanup(setattr, sei_bot.N.ATUAL, "chat", 999)

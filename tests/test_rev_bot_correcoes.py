@@ -130,7 +130,8 @@ class BotaoAskForjado(Base):
             self.assertIn(tipo, B.US.ASK_POR_BOTAO)
             self.assertIn(tipo, B.MN.PERGUNTAS)
 
-    def test_decisao_da_queda_de_conexao_so_do_administrador(self):
+    @patch.object(B.US, "sem_caixa", return_value=False)
+    def test_decisao_da_queda_de_conexao_so_do_administrador(self, _):
         for nivel in ("observador", "servidor", "gerente", "diretor"):
             self.assertFalse(B.US.permitido(nivel, botao="cx:encerrar"))
             self.assertFalse(B.US.permitido(nivel, botao="cx:continuar"))

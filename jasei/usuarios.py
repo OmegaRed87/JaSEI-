@@ -234,9 +234,22 @@ def pode_ver_desempenho(nivel):
     return nivel in ("gerente", "diretor") and recebe_relatorios(ler_usuarios()["usuarios"].get(str(N.chat_atual())) or {})
 
 
+MSG_SEM_CAIXA = ("Sua lotação ainda não foi confirmada pelo administrador. "
+                 "Até lá, você só consulta processos públicos pelo número.")
+SEM_CAIXA_BOTOES = ("aj:", "go:caixa", "docs:", "full:", "pv:")
+SEM_CAIXA_COMANDOS = ("/start", "/ajuda", "/processo", "/buscar")
+
+
+def sem_caixa(chat):
+    """Não-admin sem lotação confirmada (nenhuma caixa): só consulta processo público."""
+    return str(chat) != str(N.CHAT_ID) and not unidades_do_chat(chat)
+
+
 def permitido(nivel, comando="", texto="", botao=""):
     if nivel == "admin":
         return True
+    if sem_caixa(N.chat_atual()):
+        return comando in SEM_CAIXA_COMANDOS or botao.startswith(SEM_CAIXA_BOTOES)
     if comando == "/desempenho" or botao.startswith(BOTOES_DESEMPENHO):
         return pode_ver_desempenho(nivel)
     if botao == "pg:meu":                       # 📊 Painel: link direto para quem já tem acesso ao painel
@@ -254,7 +267,7 @@ def permitido(nivel, comando="", texto="", botao=""):
 
 def avisar_bloqueio():
     nivel = nivel_de(N.chat_atual())
-    texto = (f"🔒 Esta função é do administrador.\nO seu nível de acesso é <b>{NIVEIS.get(nivel, nivel)}</b>: "
+    texto = MSG_SEM_CAIXA if sem_caixa(N.chat_atual()) else (f"🔒 Esta função é do administrador.\nO seu nível de acesso é <b>{NIVEIS.get(nivel, nivel)}</b>: "
              f"{DESCR_NIVEL.get(nivel, '')}. Se precisar dela, peça ao administrador."
              if nivel in NIVEIS else "🔒 Esta função é do administrador.")
     N.enviar(texto, html=True, botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})

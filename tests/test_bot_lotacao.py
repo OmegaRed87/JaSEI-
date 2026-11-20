@@ -64,3 +64,34 @@ class LotacaoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SemCaixaTests(LotacaoTests):
+    def _como(self, chat):
+        p = patch.object(sei_bot.N, "chat_atual", return_value=chat)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_sem_caixa_so_consulta_publica(self):
+        self._como(111)
+        P = sei_bot.US.permitido
+        self.assertTrue(sei_bot.US.sem_caixa(111))
+        self.assertFalse(P("servidor", botao="anl:26180000036710"))
+        self.assertFalse(P("servidor", comando="/caixa"))
+        self.assertTrue(P("servidor", botao="aj:inicio"))
+        self.assertTrue(P("servidor", botao="go:caixa"))
+        self.assertTrue(P("servidor", comando="/processo"))
+        self.assertTrue(P("servidor", comando="/buscar"))
+
+    def test_com_caixa_e_admin_nao_sao_sem_caixa(self):
+        self.assertFalse(sei_bot.US.sem_caixa(222))
+        self.assertFalse(sei_bot.US.sem_caixa(999))
+        self._como(222)
+        self.assertTrue(sei_bot.US.permitido("servidor", botao="anl:26180000036710"))
+
+    def test_aviso_sem_caixa(self):
+        self._como(111)
+        with patch.object(sei_bot.N, "enviar") as env:
+            sei_bot.US.avisar_bloqueio()
+        self.assertIn("Sua lotação ainda não foi confirmada pelo administrador. Até lá, você só consulta "
+                      "processos públicos pelo número.", env.call_args[0][0])
