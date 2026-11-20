@@ -245,7 +245,7 @@ def sem_caixa(chat):
     return str(chat) != str(N.CHAT_ID) and not unidades_do_chat(chat)
 
 
-FERRAMENTA_DO_BOTAO = {"cc:": "calculos", "op:": "orcamento", "lp:": "licitacao", "lq:": "licitacao", "mdc:": "medicao"}
+FERRAMENTA_DO_BOTAO = {"cc:": "projeto", "ctr:": "projeto", "op:": "orcamento", "lp:": "licitacao", "lq:": "licitacao", "mdc:": "medicao"}
 
 
 def tem_ferramenta(nome, sigla=None):
@@ -284,9 +284,14 @@ def permitido(nivel, comando="", texto="", botao=""):
 
 def avisar_bloqueio(botao=""):
     nivel = nivel_de(N.chat_atual())
-    texto = "🔒 Esta função é de outra caixa." if ferramenta_bloqueada(botao) else MSG_SEM_CAIXA if sem_caixa(N.chat_atual()) else (f"🔒 Esta função é do administrador.\nO seu nível de acesso é <b>{NIVEIS.get(nivel, nivel)}</b>: "
-             f"{DESCR_NIVEL.get(nivel, '')}. Se precisar dela, peça ao administrador."
-             if nivel in NIVEIS else "🔒 Esta função é do administrador.")
+    if ferramenta_bloqueada(botao):
+        texto = "🔒 Esta função é de outra caixa."
+    elif sem_caixa(N.chat_atual()):
+        texto = MSG_SEM_CAIXA
+    else:
+        texto = (f"🔒 Esta função é do administrador.\nO seu nível de acesso é <b>{NIVEIS.get(nivel, nivel)}</b>: "
+                 f"{DESCR_NIVEL.get(nivel, '')}. Se precisar dela, peça ao administrador."
+                 if nivel in NIVEIS else "🔒 Esta função é do administrador.")
     N.enviar(texto, html=True, botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
 
 

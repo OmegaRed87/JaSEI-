@@ -35,6 +35,10 @@ class FerramentasCaixaTests(unittest.TestCase):
         self.assertTrue(self.ok("GERCON", "lp:26180000036710"))
         self.assertFalse(self.ok("GERCON", "mdc:26180000036710"))
 
+    def test_ctr(self):
+        self.assertFalse(self.ok("GERCON", "ctr:1"))
+        self.assertTrue(self.ok("GEREST", "ctr:1"))
+
     def test_gerest(self):
         self.assertTrue(self.ok("GEREST", "cc:26180000036710"))
         self.assertFalse(self.ok("GEREST", "op:ok:26180000036710"))
