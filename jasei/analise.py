@@ -1099,12 +1099,17 @@ def mostrar_medicao(digitos):
     if m.get("pendencias"):
         linhas.append("📌 <i>Pendências:</i> " + h("; ".join(str(x) for x in m["pendencias"][:10])))
     N.enviar("\n".join(linhas), html=True,
-           botoes={"inline_keyboard": [[N.b("🔄 Conferir de novo", f"mdc:{digitos}"), N.b("📄 Cartão", f"pv:{digitos}")]]})
+           botoes={"inline_keyboard": [[N.b("🔄 Conferir de novo", f"mdc:{digitos}:novo"), N.b("📄 Cartão", f"pv:{digitos}")]]})
 
 
-def conferir_medicao(digitos):
-    """📏 Conferir medição (GERAAM): planilha de medição × contrato, quantidades acumuladas e saldo."""
+def conferir_medicao(digitos, refazer=False):
+    """📏 Conferir medição (GERAAM): planilha de medição × contrato, quantidades acumuladas e saldo. Já conferida:
+    mostra o resultado guardado (5 a 15 min de Claude só com 🔄 Conferir de novo)."""
     numero = N.modulo_resumo().formatar_numero(digitos)
+    pasta = pasta_do_processo(numero)
+    if pasta and not refazer and (pasta / "medicao.json").exists():
+        mostrar_medicao(digitos)
+        return
     tarefa_claude(f"Conferência da medição de {numero}", "📏", numero, "conferir-medicao.md", "medicao.json",
                   lambda: mostrar_medicao(digitos), "lê boletim, contrato e medições anteriores; 5 a 15 min")
 

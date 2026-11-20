@@ -91,6 +91,9 @@ def tratar(msg):
         N.em_thread(G.receber_projeto, msg, dig_projeto)  # 📐 arquivo de projeto para orçar (orçamento pronto: conferência)
         return
     if G.planilha_para_conferir(msg, nivel):        # 💰 planilha orçamentária → conferência (GERCON ou legenda "conferir")
+        if not US.tem_ferramenta("orcamento"):      # legenda "conferir" numa caixa sem orçamento (vale para o admin)
+            US.avisar_bloqueio("op:")
+            return
         N.em_thread(G.conferir_planilha, msg)
         return
     if msg.get("document") or msg.get("photo"):  # arquivos: só para o processo novo (administrador)
@@ -121,7 +124,9 @@ def tratar(msg):
         return
     if comando in ("/conferencia", "/conferência"):
         nums = N.numeros_do_texto(texto)
-        if not nums:
+        if not US.tem_ferramenta("projeto"):        # 📐 relatório técnico = ferramenta de projeto (como o ctr:)
+            US.avisar_bloqueio("ctr:")
+        elif not nums:
             N.enviar("📐 Mande o número do processo junto: /conferencia 26.18.000002758-4. Mando o relatório técnico (PDF) da análise aprofundada do projeto.")
         else:
             N.enviar("📐 Gerando o relatório técnico em PDF…")
@@ -435,7 +440,8 @@ def tratar_botao(cq):
         digitos, _, modo = resto.partition(":")
         AN.conferir_calculos(digitos, refazer=modo == "novo")
     elif acao == "mdc":                         # 📏 conferência da medição (GERAAM)
-        AN.conferir_medicao(resto)
+        digitos, _, modo = resto.partition(":")
+        AN.conferir_medicao(digitos, refazer=modo == "novo")
     elif acao == "rv":
         AN.revisao_processual(resto)
     elif acao == "rr":

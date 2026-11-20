@@ -104,4 +104,56 @@ class MedicaoTests(unittest.TestCase):
                 patch.object(sei_bot.RT, "avisar_rotina_em_curso"):
             sei_bot.RO.tratar_botao({"id": "1", "data": "mdc:26180000036710", "from": {"id": 999},
                                      "message": {"chat": {"id": 999}, "message_id": 1}})
-        cm.assert_called_once_with("26180000036710")
+        cm.assert_called_once_with("26180000036710", refazer=False)
+
+
+class FerramentasPorTextoTests(unittest.TestCase):
+    """Revisão final I3: /conferencia exige "projeto" e a planilha com legenda "conferir" exige "orcamento"."""
+    tearDown = FerramentasCaixaTests.tearDown
+
+    def setUp(self):
+        FerramentasCaixaTests.setUp(self)
+        self.addCleanup(setattr, sei_bot.N.ATUAL, "chat", getattr(sei_bot.N.ATUAL, "chat", None))
+
+    def _mandar(self, sigla, msg):
+        msg = {"chat": {"id": 999, "type": "private"}, "from": {"first_name": "X"}, "message_id": 1, **msg}
+        with U.usar(sigla), patch.object(US, "unidade_ativa_de", return_value=sigla), \
+                patch.object(sei_bot.N, "enviar") as env, patch.object(sei_bot.N, "em_thread") as th, \
+                patch.object(sei_bot.RT, "avisar_rotina_em_curso"), patch.object(sei_bot.MN, "garantir_teclado"), \
+                patch.object(sei_bot.N, "registrar"), patch.object(US, "pode_ver_processo", return_value=True):
+            sei_bot.RO.tratar(msg)
+        return env, th
+
+    def test_conferencia_so_com_projeto(self):
+        env, th = self._mandar("GERCON", {"text": "/conferencia 26.18.000003671-0"})
+        th.assert_not_called()
+        self.assertIn("outra caixa", env.call_args[0][0])
+        env, th = self._mandar("GEREST", {"text": "/conferencia 26.18.000003671-0"})
+        self.assertEqual(th.call_args[0][0], sei_bot.CM.enviar_relatorio_conferencia)
+
+    def test_planilha_conferir_so_com_orcamento(self):
+        doc = {"document": {"file_name": "orc.xlsx", "file_id": "f"}, "caption": "conferir"}
+        env, th = self._mandar("GEREST", doc)
+        th.assert_not_called()
+        self.assertIn("outra caixa", env.call_args[0][0])
+        env, th = self._mandar("GERCON", doc)
+        self.assertEqual(th.call_args[0][0], sei_bot.G.conferir_planilha)
+
+
+class MedicaoGuardadaTests(unittest.TestCase):
+    setUp = MedicaoTests.setUp
+
+    def test_medicao_guardada_nao_chama_o_claude(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "medicao.json").write_text("{}", encoding="utf-8")
+            with patch.object(sei_bot.AN, "pasta_do_processo", return_value=Path(d)), \
+                    patch.object(sei_bot.AN, "mostrar_medicao") as mm, patch.object(sei_bot.AN, "tarefa_claude") as tc:
+                sei_bot.AN.conferir_medicao("26180000036710")
+                mm.assert_called_once()
+                tc.assert_not_called()
+                sei_bot.AN.conferir_medicao("26180000036710", refazer=True)
+                tc.assert_called_once()
+
+    def test_medicao_vai_para_o_dia_seguinte(self):
+        import sei_caixa
+        self.assertIn(("medicao.json", "medicao.json"), sei_caixa.EXTRAS_DA_ANALISE)

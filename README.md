@@ -216,6 +216,9 @@ Com `unittest` em `sys.modules`, `evento()` grava o log em uma pasta temporária
   no relatório de versões.
 - **Versão:** `VERSAO.txt` tem uma linha no formato `AAAA-MM-DD.N` (data da mudança e número da alteração do
   dia). O robô lê o arquivo na subida e o mostra na mensagem de início. Cada alteração de código sobe o `N`.
+- **Instalar uma versão:** depois de copiar os arquivos, reiniciar o `sei-bot` (`systemctl --user restart sei-bot`).
+  Reiniciar também o `sei-painel` (`systemctl --user restart sei-painel`): ele importa `sei_unidades.py` e o cadastro
+  de usuários e, sem reiniciar, continua com as regras de caixa antigas.
 - **Hashes:** `.manifesto_instalacao` lista o SHA-256 de cada arquivo instalado, no formato `hash  arquivo`.
   Os commits "Atualização automática" atualizam esse arquivo junto com `VERSAO.txt`. O gerador não está neste
   repositório.

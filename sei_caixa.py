@@ -3502,7 +3502,7 @@ def extra_mais_recente(pasta_ant, pasta_proc, nome):
 EXTRAS_DA_ANALISE = (("analise.json", "analise.json"), ("minuta.md", "minuta.md"), ("correcao.json", "correcao.json"),
                      ("calculos_entrada.json", "calculos_entrada.json"),
                      ("conferencia_calculos.json", "conferencia_calculos.json"),
-                     ("conferencia_calculos.xlsx", "conferencia_calculos.xlsx"))
+                     ("conferencia_calculos.xlsx", "conferencia_calculos.xlsx"), ("medicao.json", "medicao.json"))
 
 
 def copiar_extras(pasta_ant, pasta_proc, nomes=EXTRAS_DA_ANALISE):
