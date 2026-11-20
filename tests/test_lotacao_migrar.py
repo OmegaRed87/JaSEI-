@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import sei_unidades
 import sei_bot  # noqa: F401  (monta o pacote jasei como os outros testes)
 from jasei import usuarios as U
 from ferramentas import lotacao_migrar as M
@@ -15,6 +16,8 @@ USUARIOS = {"usuarios": {
     "2": {"nome": "Bia", "nivel": "servidor", "gerencia": "Gerência X", "unidades": ["GERAAM"]},
     "3": {"nome": "Cid", "nivel": "servidor", "gerencia": "Gerência Y", "unidades": ["GEREST", "GERAAM"]},
     "4": {"nome": "Dan", "nivel": "servidor", "gerencia": "SEINFRA/GEREST", "unidades": ["GEREST"]},
+    "6": {"nome": "Fla", "nivel": "diretor", "gerencia": "SEINFRA/DIRPPO", "unidades": ["DIRPPO"], "extras": ["GERAAM"],
+          "relatorio": True, "relatorio_diario": True},
     "5": {"nome": "Eva", "nivel": "servidor", "lotacao": "GERAAM", "gerencia": "GEREST"}}}
 
 
@@ -54,6 +57,35 @@ class LotacaoMigrarTests(unittest.TestCase):
         self.assertIn("GEREST (definida)", saida)
         self.assertIn("escolher", self.rodar())                          # sem override o 3 fica para o botão ut:
         self.assertIn("servidor→gerente", saida)
+
+    def depois(self, chat, *definir, sem=()):
+        d = U.ler_usuarios()
+        return next(x[5] for x in M.analisar(d, M.ler_definir(definir), set(sem)) if x[0] == chat)
+
+    def test_diretor_rebaixado_perde_so_as_derivadas_do_nivel_novo(self):
+        U_ = sei_unidades.unidades_de
+        d = self.depois("6", "6=DIRPPO:servidor")
+        self.assertEqual((d["nivel"], d["extras"]), ("servidor", ["GERAAM"]))
+        self.assertEqual(U_(d), ["DIRPPO", "GERAAM"])
+        self.assertEqual(U_(self.depois("6", "6=DIRPPO")), U_(self.depois("6", "6=DIRPPO:diretor")))
+
+    def test_promovido_a_diretor_nao_deixa_extra_redundante(self):
+        d = self.depois("1", "1=DIRPPO:diretor")
+        self.assertEqual(d["extras"], [])                # GEREST e GERCON vêm da diretoria
+
+    def test_mudar_nivel_recalcula_relatorios(self):
+        d = self.depois("6", "6=DIRPPO:servidor")
+        self.assertEqual((d["relatorio"], d["relatorio_diario"]), (False, False))
+        d = self.depois("6", "6=DIRPPO")                       # sem mudar o nível, a marca fica
+        self.assertTrue(d["relatorio"])
+
+    def test_sem_extras(self):
+        d = self.depois("1", sem=["1"])
+        self.assertEqual((d["lotacao"], d["extras"]), ("GERCON", []))
+        self.assertEqual(sei_unidades.unidades_de(d), ["GERCON"])
+        d = self.depois("5", sem=["5"])                          # já tinha lotação: só zera os extras
+        self.assertEqual(d["lotacao"], "GERAAM")
+        self.assertIn("sem extras", self.rodar("--sem-extras", "1"))
 
     def test_gravar_so_extras_verdadeiros(self):
         self.rodar("--gravar", "--definir", "3=GEREST:gerente")
