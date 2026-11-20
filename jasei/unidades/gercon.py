@@ -68,7 +68,7 @@ def planilha_para_conferir(msg, nivel):
         return False
     if "confer" in (msg.get("caption") or "").lower():
         return True
-    if sei_unidades.ativa() != "GERCON":
+    if not _tem("orcamento"):
         return False
     nid = PN.NOVO_ATIVO.get(N.chat_atual())
     recebendo = nivel == "admin" and nid and (PN.ler_novo(nid) or {}).get("etapa") in PN.ETAPAS_RECEBENDO
@@ -424,8 +424,13 @@ def texto_pre_parecer(numero, r, limite=30):
     return "\n".join(linhas)
 
 
+def _tem(ferramenta):
+    import jasei.usuarios as US                  # import tardio: usuarios importa este módulo
+    return US.tem_ferramenta(ferramenta)
+
+
 def tratar_botao_licitacao(acao, resto, msg_id):
-    if sei_unidades.ativa() != "GERCON":
+    if not _tem("licitacao"):
         N.enviar("🔒 O pacote de instrução e o pré-parecer só existem na caixa da GERCON. Para usá-los, troque de caixa "
                "em 📍 Caixas.")
         return
@@ -1578,7 +1583,7 @@ def pedir_orcamento_novo(sub):
 
 
 def tratar_botao_orcar(acao, resto, msg_id):
-    if sei_unidades.ativa() != "GERCON":
+    if not _tem("orcamento"):
         N.enviar("🔒 O orçamento a partir de projeto só existe na caixa da GERCON. Para usá-lo, troque de caixa em "
                "📍 Caixas.")
         return

@@ -202,7 +202,7 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     sem análise → 🧠 Analisar · análise comum → 🔬 Análise profunda · profunda → 🔬 Refazer profunda.
     (Com movimentação nova, a análise é atualizada sozinha.) O resto fica em 🛠️ Mais ações."""
     if not tem_analise:
-        analise = N.b("🧠 Analisar", f"anl:{digitos}")
+        analise = N.b("🧠 Analisar o processo", f"anl:{digitos}")
     elif profundidade == "minuciosa":
         analise = N.b("🔬 Refazer aprofundada", f"am:{digitos}")
     else:
@@ -344,9 +344,11 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
                 f"rr:{digitos}" if tem_revisao else f"rv:{digitos}"))
     bt += [N.b("📋 Etapa e responsável", f"gs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"),
            N.b("📤 Preparar envio", f"pe:{digitos}"), N.b("📝 Só a peça técnica", f"pp:{digitos}")]
-    if sei_unidades.ativa() == "GERCON":            # fase 3: instrução de licitação
-        bt += [N.b("📝 Pacote de instrução", f"lp:{digitos}"), N.b("🔎 Pré-parecer", f"lq:{digitos}"),
-               N.b("📐 Orçar projeto", f"op:ini:{digitos}"), N.b("🛣️ Orçar recapeamento", "op:rec"),
+    if US.tem_ferramenta("licitacao"):              # fase 3: instrução de licitação
+        bt += [N.b("📝 Pacote de instrução", f"lp:{digitos}"), N.b("🔎 Pré-parecer", f"lq:{digitos}")]
+    bt.append(N.b("📏 Conferir medição", f"mdc:{digitos}"))   # só aparece na caixa com a ferramenta "medicao"
+    if US.tem_ferramenta("orcamento"):
+        bt += [N.b("📐 Orçar projeto", f"op:ini:{digitos}"), N.b("🛣️ Orçar recapeamento", "op:rec"),
                N.b("💲 Preços de projetos", "op:prc"), N.b("🧩 Abrir composição", "op:cmp")]
     if US.nivel_de(N.chat_atual()) == "admin":
         if R.acompanhado(digitos):

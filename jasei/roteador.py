@@ -82,7 +82,7 @@ def tratar(msg):
     if US.precisa_aprovacao(nivel, comando=comando):
         US.pedir_aprovacao(chat, texto=texto)
         return
-    dig_projeto = G.projeto_para_orcar(msg) if sei_unidades.ativa() == "GERCON" and nivel != "observador" else None
+    dig_projeto = G.projeto_para_orcar(msg) if US.tem_ferramenta("orcamento") and nivel != "observador" else None
     if dig_projeto and not G._montagem().papel_do_nome((msg.get("document") or {}).get("file_name", "")):
         N.em_thread(G.receber_projeto, msg, dig_projeto)  # 📐 arquivo de projeto para orçar (orçamento pronto: conferência)
         return
@@ -295,7 +295,7 @@ def tratar_botao(cq):
     if (cq.get("from") or {}).get("first_name"):
         N.NOMES[chat] = cq["from"]["first_name"]
     if not US.permitido(nivel, botao=dado):
-        US.avisar_bloqueio()
+        US.avisar_bloqueio(dado)
         return
     if dado != "noop":
         N.registrar("botão", dado)

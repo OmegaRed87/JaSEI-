@@ -29,5 +29,10 @@
   "Não é competência da unidade (encaminhar)",
   "Ciência / arquivamento",
   "Outros"
+ ],
+ "ferramentas": [
+  "orcamento",
+  "licitacao",
+  "analise"
  ]
 }
