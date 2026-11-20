@@ -252,8 +252,15 @@ def pode_ver_desempenho(nivel):
 
 MSG_SEM_CAIXA = ("Sua lotação ainda não foi confirmada pelo administrador. "
                  "Até lá, você só consulta processos públicos pelo número.")
-SEM_CAIXA_BOTOES = ("aj:", "go:caixa", "docs:", "full:", "pv:", "ask:processo")
+SEM_CAIXA_BOTOES = ("aj:", "go:caixa", "docs:", "full:", "pv:", "ask:processo", "dm:cad:", "dmp:")   # m13: Diário
 SEM_CAIXA_COMANDOS = ("/start", "/ajuda", "/processo")   # /buscar: só com o número do processo (permitido)
+
+
+def caixas_da_lotacao(u):
+    """Caixas que vêm da lotação (e, para diretor, as gerências da diretoria): o botão uy: não as desmarca."""
+    if not u.get("lotacao"):
+        return []
+    return [u["lotacao"]] + (sei_unidades.gerencias_da_diretoria(u["lotacao"]) if u.get("nivel") == "diretor" else [])
 
 
 def sem_caixa(chat):
@@ -312,7 +319,8 @@ def avisar_bloqueio(botao=""):
         texto = (f"🔒 Esta função é do administrador.\nO seu nível de acesso é <b>{NIVEIS.get(nivel, nivel)}</b>: "
                  f"{DESCR_NIVEL.get(nivel, '')}. Se precisar dela, peça ao administrador."
                  if nivel in NIVEIS else "🔒 Esta função é do administrador.")
-    N.enviar(texto, html=True, botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
+    linha = [N.b("🏠 Início", "aj:inicio")] if sem_caixa(N.chat_atual()) else [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]
+    N.enviar(texto, html=True, botoes={"inline_keyboard": [linha]})     # m1: sem caixa, o 📥 só repetia o aviso
 
 
 ULTIMO_USO = {}                                # chat → hora da última ação (alerta de uso ao administrador)
@@ -734,7 +742,8 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                    N.b("💬 Mandar mensagem", f"uw:{detalhe}")],
                   [N.b(("✅ " if s == u.get("lotacao") else "") + sei_unidades.rotulo(s), f"ut:{detalhe}:{s}")
                    for s in sei_unidades.perfis()],
-                  [N.b(("✅ " if s in sei_unidades.unidades_de(u) else "➕ ") + sei_unidades.rotulo(s), f"uy:{detalhe}:{s}")
+                  [N.b(("📍 " if s in caixas_da_lotacao(u) else "✅ " if s in sei_unidades.unidades_de(u) else "➕ ")
+                       + sei_unidades.rotulo(s), f"uy:{detalhe}:{s}")    # m4: 📍 vem da lotação, não desmarca aqui
                    for s in sei_unidades.perfis()],
                   [N.b("📝 Nome", f"ue:{detalhe}:nome"), N.b("📝 Local", f"ue:{detalhe}:gerencia")],
                   [N.b("📝 Matrícula", f"ue:{detalhe}:matricula"), N.b("📝 Órgão", f"ue:{detalhe}:orgao")],
@@ -865,8 +874,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             u = d["usuarios"].get(chat_s)
-            propria = [u.get("lotacao")] + (sei_unidades.gerencias_da_diretoria(u.get("lotacao"))
-                                            if u.get("nivel") == "diretor" else []) if u else []
+            propria = caixas_da_lotacao(u) if u else []
             if u is not None and sigla in sei_unidades.perfis() and sigla not in propria:
                 campo = "extras" if u.get("lotacao") else "unidades"     # a lotação não se desmarca por aqui
                 atuais = u.get(campo) or []

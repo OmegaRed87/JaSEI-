@@ -1730,6 +1730,14 @@ def docs_pendentes(docs):
     return [d for d in docs if not d["riscado"] and not d.get("pular") and not cache_valido(ler_cache(d["id"]))]
 
 
+def marcar_restrito_sem_leitura(reg, textos):
+    """m10 (20/11/2026): nenhum documento abriu e algum deu "sem acesso" → trata como restrito (o portão do robô
+    só mostra o processo a quem tem caixa por onde ele tramitou)."""
+    tipos = [t.get("tipo") for t in textos.values()]
+    if not reg.get("acesso_restrito") and "sem_acesso" in tipos and not any(t in LIDOS for t in tipos):
+        reg["acesso_restrito"] = "sem acesso a nenhum documento"
+
+
 async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falharam=()):
     """Abre no navegador só os documentos sem cache válido; os demais vêm de cache_docs.
     rapido=True (processo fora da unidade ou restrito): espera menos e não repete.
@@ -3152,6 +3160,7 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
         textos = await ler_um_a_um(page, arvore, numero, docs, estado, rapido=True, ja_falharam=falharam)
         sem = sum(1 for t in textos.values() if t.get("tipo") in ("sem_acesso", "nao_abriu"))
         reg["fonte_textos"] = f"navegador (leitura rápida, processo {motivo}): {sem} documento(s) sem acesso"
+        marcar_restrito_sem_leitura(reg, textos)
         return arvore, textos
     if ja_coletado:
         pend = docs_pendentes(docs)

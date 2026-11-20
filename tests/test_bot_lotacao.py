@@ -73,6 +73,28 @@ class SemCaixaTests(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def test_sem_caixa_aviso_sem_botao_caixa_e_diario_liberado(self):
+        """m1: o aviso não traz 📥 Caixa (repetiria o aviso); m13: Diário Oficial do cadastro e palavras próprias."""
+        self._como(111)
+        with patch.object(sei_bot.N, "enviar") as env:
+            sei_bot.US.avisar_bloqueio()
+        rotulos = [b["callback_data"] for l in env.call_args.kwargs["botoes"]["inline_keyboard"] for b in l]
+        self.assertEqual(["aj:inicio"], rotulos)
+        self.assertTrue(sei_bot.US.permitido("servidor", botao="dm:cad:sim"))
+        self.assertTrue(sei_bot.US.permitido("servidor", botao="dmp:add"))
+
+    def test_sem_caixa_toca_caixa_de_ponta_a_ponta(self):
+        """m2: 📥 Caixa (go:caixa) → /caixa → aviso de lotação pendente, sem montar a caixa."""
+        cq = {"id": "1", "data": "go:caixa", "message": {"chat": {"id": 111}, "message_id": 5},
+              "from": {"first_name": "X"}}
+        with patch.object(sei_bot.N, "api"), patch.object(sei_bot.N, "enviar") as env, \
+                patch.object(sei_bot.N, "editar"), patch.object(sei_bot.N, "registrar"), \
+                patch.object(sei_bot.RT, "avisar_rotina_em_curso"), patch.object(sei_bot.MN, "garantir_teclado"), \
+                patch.object(sei_bot.N, "modulo_resumo") as mr:
+            sei_bot.RO.tratar_botao(cq)
+        self.assertIn(sei_bot.US.MSG_SEM_CAIXA, [c.args[0] for c in env.call_args_list if c.args])
+        mr.assert_not_called()
+
     def test_sem_caixa_so_consulta_publica(self):
         self._como(111)
         P = sei_bot.US.permitido
@@ -115,8 +137,6 @@ class SemCaixaTests(unittest.TestCase):
         self.assertFalse(P("servidor", comando="buscar", texto="buscar pavimentação"))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class LotacaoPorBotoesTests(unittest.TestCase):
@@ -219,7 +239,7 @@ class LotacaoPorBotoesTests(unittest.TestCase):
             sei_bot.US.cmd_usuarios(1, detalhe="333")
         self.assertIn("Lotação: <b>DIRPPO</b>", ed.call_args[0][1])
         rot = {b["callback_data"]: b["text"] for l in ed.call_args.kwargs["botoes"]["inline_keyboard"] for b in l}
-        self.assertTrue(rot["uy:333:GEREST"].startswith("✅"))
+        self.assertTrue(rot["uy:333:GEREST"].startswith("📍"))      # m4: vem da diretoria, não desmarca
         self.assertTrue(rot["ut:333:DIRPPO"].startswith("✅"))
         self.assertFalse(rot["ut:333:GEREST"].startswith("✅"))
 
@@ -294,3 +314,7 @@ class RevisaoFinalLotacaoTests(unittest.TestCase):
         with patch.object(sei_bot.N, "chat_atual", return_value=111):
             self.assertFalse(sei_bot.US.permitido("servidor", botao="aj:admin"))
             self.assertTrue(sei_bot.US.permitido("servidor", botao="aj:inicio"))
+
+
+if __name__ == "__main__":
+    unittest.main()
