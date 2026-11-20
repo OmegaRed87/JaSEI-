@@ -197,7 +197,7 @@ def pode_ver_processo(chat, numero):
     try:
         pasta, reg, _a, _o = N.modulo_resumo().carregar(numero)
     except Exception:
-        return True                              # sem pasta legível não há o que vazar
+        return False
     if not pasta or not (reg.get("acesso_restrito") or reg.get("restrito")):
         return True
     try:

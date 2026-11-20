@@ -95,3 +95,46 @@ class AcessoRestritoTests(unittest.TestCase):
                 patch.object(N, "chat_atual", return_value=333):
             sei_bot.CM.enviar_cartao("26180000036710")
         env.assert_called_once_with(US.NEGADO_RESTRITO)
+
+    def msg(self, chat, texto):
+        return {"chat": {"id": chat, "type": "private"}, "text": texto, "from": {"first_name": "X"}, "message_id": 1}
+
+    def digitado(self, chat, texto, alvo, nome):
+        with self.proc(True, ["SEINFRA/GERCON"]), patch.object(N, "enviar") as env, \
+                patch.object(sei_bot.RO, alvo) as h, patch.object(sei_bot.RT, "avisar_rotina_em_curso"), \
+                patch.object(sei_bot.MN, "garantir_teclado"), patch.object(N, "registrar"):
+            sei_bot.RO.tratar(self.msg(chat, texto))
+        return env, getattr(h, nome)
+
+    def test_comandos_digitados_negados(self):
+        n = "26180000036710"
+        for texto, alvo, nome in [(f"/docs {n}", "DC", "cmd_docs"), (f"/d_{n}_1", "DC", "cmd_doc"),
+                                  (f"/conferencia {n}", "CM", "enviar_relatorio_conferencia"),
+                                  ("/docs 26.18.000003671-0", "DC", "cmd_docs")]:
+            env, h = self.digitado(333, texto, alvo, nome)
+            env.assert_called_once_with(US.NEGADO_RESTRITO)
+            h.assert_not_called()
+
+    def test_comandos_digitados_permitidos(self):
+        env, h = self.digitado(222, "/docs 26180000036710", "DC", "cmd_docs")
+        h.assert_called()
+        self.assertNotIn(((US.NEGADO_RESTRITO,),), [c for c in env.call_args_list])
+
+    def test_documento_sei_so_mostra_permitidos(self):
+        achados = [{"digitos": "26180000036710", "ordem": 1, "numero": "a", "nome": "n"},
+                   {"digitos": "26180000099990", "ordem": 2, "numero": "b", "nome": "n"}]
+        mod = MagicMock()
+        mod.achar_documento_sei.return_value = achados
+        mod.carregar.side_effect = lambda n: (self.base / "proc", {"acesso_restrito": "R"} if n.endswith("9990") else {}, {}, "")
+        (self.base / "proc").mkdir(exist_ok=True)
+        with patch.object(N, "modulo_resumo", return_value=mod), patch.object(N, "enviar") as env, \
+                patch.object(N, "chat_atual", return_value=333), patch.object(sei_bot.SC.DC, "cmd_documento") as cd:
+            sei_bot.SC.abrir_documento_sei("11655647")
+        cd.assert_called_once_with("26180000036710", 1, None)
+        env.assert_not_called()
+
+    def test_carregar_com_erro_nega(self):
+        mod = MagicMock()
+        mod.carregar.side_effect = OSError
+        with patch.object(N, "modulo_resumo", return_value=mod):
+            self.assertFalse(US.pode_ver_processo(111, "26180000036710"))

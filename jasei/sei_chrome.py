@@ -431,6 +431,12 @@ def abrir_documento_sei(numsei, msg_id=None):
     except Exception as e:
         N.enviar(f"⚠️ Não consegui procurar o documento. Tente de novo; se repetir, avise o administrador. ({e})")
         return
+    if achados:
+        visiveis = [a for a in achados if US.pode_ver_processo(N.chat_atual(), a["digitos"])]
+        if not visiveis:
+            N.enviar(US.NEGADO_RESTRITO)
+            return
+        achados = visiveis
     if not achados:
         if US.permitido(US.nivel_de(N.chat_atual()), botao="ps:"):
             N.enviar(f"🔎 Ainda não li o documento SEI <b>{numsei}</b>. Vou procurar no SEI.", html=True)
