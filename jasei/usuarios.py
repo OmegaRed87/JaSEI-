@@ -98,8 +98,8 @@ except Exception:
 # Observador: só observa. Diretor, gerente e servidor: pedem análise (com aprovação), criam e assinam documentos.
 # Administrador (você): tudo, inclusive desempenho, usuários e o registro de atividades.
 SO_COMPLETO = {"/analisar", "/minutas"}         # nome antigo: o que o observador não faz
-SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
-            "/acompanhar", "/desacompanhar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
+SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar", "/painel", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
+            "/acompanhar", "/desacompanhar", "/marcar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias"}
 BOTOES_COMPLETO = ("anl:", "var:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
                    "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "dmr:",
@@ -111,16 +111,17 @@ BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:"
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc",
-                "ac:", "ask:acompanhar", "ask:desacompanhar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
+                "ac:", "ask:acompanhar", "ask:desacompanhar", "ask:marcar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
                 # "dmp:" saiu daqui em 2026-11-11: as palavras-chave do Diário Oficial são de cada usuário
                 # (dom_palavras_gravar grava no cadastro de quem pede), não do administrador
                 "rs:",                          # 2026-10-24.8: ✍️ Responder automático
                 "oj:",                          # 📎 juntar o orçamento ao SEI (navegador do robô)
+                "pg:",                          # painel do gestor: convites e acessos
                 "cx:continuar", "cx:encerrar")  # decisão depois da queda de conexão (a pergunta só vai ao admin)
 # Perguntas que um botão (callback "ask:<tipo>") pode abrir. As outras (edit_usuario, correcao, texto_minuta,
 # claude_email...) só são abertas pelo código, depois do botão próprio, que já passou pela permissão.
 ASK_POR_BOTAO = frozenset({"processo", "buscar", "varrer", "analisar", "doc", "destino", "pergunta", "acompanhar",
-                           "desacompanhar", "msg_usuario", "aviso_todos"})
+                           "desacompanhar", "marcar", "msg_usuario", "aviso_todos"})
 # Contato do administrador mostrado a quem pede acesso (pode ser trocado no telegram.json:
 # "admin_nome", "admin_telegram" (@usuario) e "admin_whatsapp"). O @ do Telegram é preenchido sozinho.
 ADMIN_CONTATO = {"nome": "Gustavo Nunes", "telegram": "", "whatsapp": "62 99802-0123"}
@@ -222,6 +223,7 @@ def nome_de(chat):
     return u.get("nome") or str(chat)
 
 
+NIVEIS_PAINEL = ("diretor", "gerente", "servidor", "observador", "completo", "consulta")   # com o admin: quem entra no painel
 BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho")
 
 
@@ -238,6 +240,8 @@ def permitido(nivel, comando="", texto="", botao=""):
         return True
     if comando == "/desempenho" or botao.startswith(BOTOES_DESEMPENHO):
         return pode_ver_desempenho(nivel)
+    if botao == "pg:meu":                       # 📊 Painel: link direto para quem já tem acesso ao painel
+        return nivel in NIVEIS_PAINEL
     if comando in SO_ADMIN or botao.startswith(BOTOES_ADMIN):
         return False
     if comando == "/palavras" and re.search(r"^\S+\s+[+-]", texto):
@@ -912,3 +916,114 @@ import sei_bot as B  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.menu as MN  # noqa: E402
 import jasei.roteador as RO  # noqa: E402
+
+
+# ---------- painel do gestor: convites e últimos acessos (administrador) ----------
+PAPEL_PAINEL = {"prefeito": "Prefeito", "secretario": "Secretário"}
+DIAS_CONVITE = 7
+
+
+def _link_convite(token):
+    import sei_painel_acesso as PA
+    return PA.ENDERECO_PUBLICO.rstrip("/") + f"/painel/convite?t={token}" if PA.ENDERECO_PUBLICO else f"/painel/convite?t={token}"
+
+
+def _ultimos_acessos(n=10):
+    """Últimas n linhas do registro de acessos; arquivo ausente ou linha estragada não derrubam a tela."""
+    import sei_painel_acesso as PA
+    try:
+        linhas = PA.ARQ_ACESSOS.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    achados = []
+    for linha in linhas[-(n * 3):]:   # folga para as linhas estragadas
+        try:
+            r = json.loads(linha)
+        except ValueError:
+            continue
+        if isinstance(r, dict):
+            achados.append(r)
+    return achados[-n:]
+
+
+def _linha_acesso(r):
+    hora = str(r.get("t", ""))
+    hora = f"{hora[8:10]}/{hora[5:7]} {hora[11:16]}" if len(hora) >= 16 else "—"
+    unidade = f" · {N.esc(r['unidade'])}" if r.get("unidade") else ""
+    return f"{hora} · {N.esc(r.get('quem', '—'))} · {N.esc(r.get('acao', '—'))}{unidade}"
+
+
+def cmd_painel(msg_id=None):
+    import sei_painel_acesso as PA
+    agora = datetime.now().isoformat()
+    ativos = [c for c in PA.convites() if not c["revogado"] and str(c["vence"]) > agora]
+    linhas = ["🏛️ <b>Painel do gestor</b>"]
+    linhas.append(f"Endereço: <code>{N.esc(PA.ENDERECO_PUBLICO + '/painel/')}</code>" if PA.ENDERECO_PUBLICO
+                  else "O painel ainda não foi publicado. Os convites já podem ser criados; o link funciona depois da publicação.")
+    linhas.append("\n<b>Convites</b>" if ativos else "\nNenhum convite ativo.")
+    botoes = []
+    for c in ativos[:8]:
+        usado = "já usado" if c["usado_em"] else "ainda não usado"
+        linhas.append(f"• {N.esc(c['nome'])} ({PAPEL_PAINEL.get(c['papel'], c['papel'])}) · vale até {str(c['vence'])[8:10]}/{str(c['vence'])[5:7]} · {usado}")
+        botoes.append([N.b(f"🚫 Cancelar: {c['nome'][:24]}", f"pg:rev:{c['id']}")])
+    acessos = _ultimos_acessos()
+    if acessos:
+        linhas.append("\n<b>Últimos acessos</b>")
+        linhas += [_linha_acesso(r) for r in reversed(acessos)]
+    botoes += [[N.b("➕ Convidar prefeito", "pg:novo:prefeito"), N.b("➕ Convidar secretário", "pg:novo:secretario")],
+               [N.b("📊 Painel", "pg:meu")],
+               [N.b("🔄 Atualizar", "pg:acessos"), N.b("🏠 Início", "aj:inicio")]]
+    texto = "\n".join(linhas)
+    if msg_id:
+        N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
+    else:
+        N.enviar(texto, html=True, botoes={"inline_keyboard": botoes})
+
+
+def criar_convite_painel(papel, nome):
+    import sei_painel_acesso as PA
+    try:
+        c = PA.criar_convite(nome, papel, dias=DIAS_CONVITE)
+    except ValueError as e:
+        N.enviar(f"❔ Não consegui criar o convite: {N.esc(e)}. Toque em ➕ e mande o nome de novo.", html=True)
+        return
+    import sei_painel_acesso as PA
+    aviso = "" if PA.ENDERECO_PUBLICO else "\n\nO painel ainda não foi publicado: o link só funciona depois da publicação."
+    N.enviar(f"🏛️ <b>Convite para {N.esc(nome)}</b> ({PAPEL_PAINEL[papel]}) · vale por {DIAS_CONVITE} dias.\n\n"
+             f"{N.esc(_link_convite(c['token']))}\n\nMande o link só para essa pessoa: ele fica preso ao primeiro "
+             f"navegador que o abrir. Este é o único momento em que o link aparece." + aviso, html=True,
+             botoes={"inline_keyboard": [[N.b("🏛️ Painel", "pg:acessos")]]})
+
+
+def enviar_link_painel():
+    """📊 Painel: link de uso único que abre o painel já autenticado, no chat de quem pediu."""
+    import sei_painel_acesso as PA
+    if not PA.ENDERECO_PUBLICO:
+        N.enviar("O painel ainda não foi publicado.")
+        return
+    r = PA.criar_link_direto(N.chat_atual())
+    if r["situacao"] == "sem_cadastro":
+        N.enviar("Sua matrícula não está no cadastro do Já SEI!. Peça ao administrador para incluir.")
+    elif r["situacao"] == "limite":
+        N.enviar("Você pediu muitos links nesta hora. Tente de novo mais tarde.")
+    else:
+        link = PA.ENDERECO_PUBLICO.rstrip("/") + "/painel/entrar?t=" + r["token"]
+        N.enviar("📊 <b>Painel do Já SEI!</b>\n\nToque no link para entrar (vale 5 minutos e só uma vez): "
+                 f"{N.esc(link)}\n\nNão encaminhe: quem tiver o link entra como você.", html=True, previa=False)
+
+
+def tratar_botao_painel(resto, msg_id):
+    import sei_painel_acesso as PA
+    acao, _, valor = resto.partition(":")
+    if acao == "meu":
+        enviar_link_painel()
+    elif acao == "novo" and valor in PAPEL_PAINEL:
+        N.ESPERAS[N.chat_atual()] = {"acao": "painel_nome", "extra": valor, "ate": time.time() + 600}
+        N.enviar(f"🏛️ Mande o <b>nome</b> de quem vai receber o convite ({PAPEL_PAINEL[valor]}).", html=True)
+    elif acao == "rev":
+        PA.revogar_convite(valor)
+        cmd_painel(msg_id)
+    elif acao == "acessos":
+        cmd_painel(msg_id)
+    else:
+        avisar_bloqueio()

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Painel do Já SEI!</title>
+<link rel="icon" href="/painel/marca_prefeitura.png">
+<link rel="stylesheet" href="/painel/painel.css">
+<script src="/painel/painel.js" defer></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<header class="topo">
+  <div class="largura topo-linha">
+    <img class="marca" src="/painel/marca_prefeitura.png" alt="Prefeitura de Goiânia" width="152" height="80">
+    <div class="topo-texto">
+      <div class="topo-orgao">Secretaria Municipal de Infraestrutura Urbana</div>
+      <div>Painel do gestor do Já SEI!</div>
+    </div>
+    <div class="topo-pessoa" id="pessoa" hidden>
+      <span id="pessoa-nome"></span>
+      <button type="button" class="botao secundario" id="sair">Sair</button>
+    </div>
+  </div>
+</header>
+<div class="faixa-laranja"></div>
+
+<div class="faixa-titulo">
+  <div class="largura">
+    <h1 id="titulo">Painel do gestor do Já SEI!</h1>
+    <p id="subtitulo">Acompanhamento das unidades da SEINFRA atendidas pelo Já SEI!</p>
+  </div>
+</div>
+
+<nav class="abas" id="abas" aria-label="Camadas do painel" hidden>
+  <div class="largura abas-linha">
+    <a href="#c1" data-camada="1" hidden>Visão geral</a>
+    <a href="#c2" data-camada="2" hidden>Unidades lado a lado</a>
+    <a href="#c3" data-camada="3" hidden>Unidade em detalhe</a>
+  </div>
+</nav>
+
+<main id="conteudo" class="largura" tabindex="-1">
+
+  <section id="entrada" class="cartao estreito" aria-labelledby="entrada-titulo">
+    <h2 id="entrada-titulo">Entrar no painel</h2>
+    <p>Digite a sua matrícula. Mando no seu Telegram um link para autorizar este navegador e um código de 6 dígitos.</p>
+    <form id="form-matricula" novalidate>
+      <label for="matricula">Matrícula</label>
+      <input id="matricula" name="matricula" type="text" inputmode="numeric" autocomplete="username" required maxlength="64">
+      <button type="submit" class="botao">Pedir código</button>
+    </form>
+    <p class="mensagem" id="entrada-msg" role="status" aria-live="polite"></p>
+    <p class="nota">Quem não tem matrícula no cadastro do Já SEI! não entra por aqui: peça ao administrador para completar o cadastro.</p>
+  </section>
+
+  <section id="espera" class="cartao estreito" aria-labelledby="espera-titulo" hidden>
+    <h2 id="espera-titulo">Confira o seu Telegram</h2>
+    <p>Se a matrícula estiver cadastrada, o código chegou no seu Telegram.</p>
+    <p>Toque no link da mensagem e em “Autorizar este acesso”: esta tela entra sozinha. Ou digite o código abaixo.</p>
+    <form id="form-codigo" novalidate>
+      <label for="codigo">Código de 6 dígitos</label>
+      <input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+      <button type="submit" class="botao">Entrar</button>
+    </form>
+    <p class="mensagem" id="espera-msg" role="status" aria-live="polite"></p>
+    <p class="nota"><span class="ponto-espera" aria-hidden="true"></span>Esperando a autorização. O pedido vale 5 minutos.</p>
+    <button type="button" class="botao secundario" id="outro-codigo">Pedir outro código</button>
+  </section>
+
+  <section id="falha" class="cartao estreito" aria-labelledby="falha-titulo" hidden>
+    <h2 id="falha-titulo">Não consegui carregar o painel</h2>
+    <p class="mensagem ruim" id="falha-msg" role="alert"></p>
+    <button type="button" class="botao" id="tentar">Tentar de novo</button>
+  </section>
+
+  <section id="c1" class="camada" aria-labelledby="c1-titulo" hidden>
+    <h2 id="c1-titulo" class="visivel-leitor">Visão geral</h2>
+    <div class="apresentacao">
+      <div class="cartao">
+        <h3>O que é o Já SEI!</h3>
+        <p>O Já SEI! é um assistente que lê, todos os dias, a caixa do SEI das unidades da SEINFRA que acompanha.</p>
+        <p>Ele lê cada processo por inteiro, aponta a prioridade e sugere a resposta, com a norma citada.</p>
+        <p>Não assina nem envia nada sozinho: o servidor revisa, ajusta e assina.</p>
+      </div>
+      <div class="cartao">
+        <h3>O caminho de um processo</h3>
+        <ol class="caminho">
+          <li>Chega à caixa da unidade no SEI</li>
+          <li>O Já SEI! lê o processo inteiro</li>
+          <li>Analisa e sugere a resposta</li>
+          <li>O servidor revisa e assina</li>
+        </ol>
+      </div>
+      <div class="cartao">
+        <h3>O que melhora</h3>
+        <ul class="melhora">
+          <li>Nenhum processo fica sem leitura.</li>
+          <li>Prioridade pelos mesmos critérios em todas as unidades: judicial e controle, cobrança, prazo.</li>
+          <li>Resposta sugerida com a norma citada.</li>
+          <li>Relatórios prontos, sem trabalho manual.</li>
+        </ul>
+      </div>
+    </div>
+    <h3 class="titulo-bloco">Números gerais</h3>
+    <p class="nota" id="c1-alcance"></p>
+    <div id="c1-numeros" class="bloco" aria-live="polite"></div>
+    <h3 class="titulo-bloco">Desde quando há dados</h3>
+    <div id="c1-desde" class="bloco"></div>
+    <p><a class="botao secundario" id="baixar-apresentacao" download hidden>⬇️ Baixar apresentação</a></p>
+    <p><a class="botao descer" href="#c2" data-descer="1" hidden>Descer um nível: unidades lado a lado</a></p>
+  </section>
+
+  <section id="c2" class="camada" aria-labelledby="c2-titulo" hidden>
+    <h2 id="c2-titulo" class="visivel-leitor">Unidades lado a lado</h2>
+    <p class="aviso" id="c2-aviso"></p>
+    <div id="c2-conteudo" class="bloco" aria-live="polite"></div>
+    <div class="cartao">
+      <h3>Vantagens de usar o Já SEI!</h3>
+      <ul class="melhora">
+        <li>A caixa inteira lida todos os dias, com a prioridade de cada processo.</li>
+        <li>Prazos vencidos e vencendo aparecem antes de virar cobrança.</li>
+        <li>Entradas e saídas contadas pelos andamentos do SEI, sem planilha manual.</li>
+        <li>Mesmos critérios em todas as unidades, cada uma com a sua função.</li>
+      </ul>
+    </div>
+    <p><a class="botao descer" href="#c3" data-descer="2" hidden>Descer um nível: unidade em detalhe</a></p>
+  </section>
+
+  <section id="c3" class="camada" aria-labelledby="c3-titulo" hidden>
+    <h2 id="c3-titulo" class="visivel-leitor">Unidade em detalhe</h2>
+    <div class="seletor">
+      <label for="c3-unidade">Unidade</label>
+      <select id="c3-unidade"></select>
+    </div>
+    <div id="c3-conteudo" class="bloco" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<footer class="rodape">
+  <div class="largura">
+    <p>Números lidos pelo Já SEI! na caixa do SEI de cada unidade. O SEI segue como a fonte oficial.</p>
+    <p>Toque ou passe o cursor num número para ver de onde ele vem e de quando é.</p>
+  </div>
+</footer>
+<svg id="molde-svg" hidden aria-hidden="true"></svg>
+</body>
+</html>

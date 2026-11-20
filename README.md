@@ -65,6 +65,28 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 | `sei_relatorio_periodo.py` | Relatórios mensal e anual da unidade (PDF). |
 | `sei_manutencao.py` | Autodiagnóstico e limpeza no fim da rotina noturna (disco, Chrome, sessão, caches antigos). |
 | `sei_unidades.py` | Perfis das unidades, pasta de dados de cada uma e a unidade ativa por thread. |
+| `sei_painel.py` | Painel do gestor: serviço HTTP só de leitura (biblioteca padrão), em 127.0.0.1:8789, sob `/painel`. Não importa o robô; lê os arquivos prontos. As páginas ficam em `painel/` (`index.html`, `painel.css`, `painel.js`, marca da Prefeitura). |
+| `sei_painel_acesso.py` | Entrada do painel: convites (prefeito e secretário), matrícula confirmada por código no Telegram, sessões de 8 horas, limites de tentativa e o registro de acessos. |
+| `sei_painel_dados.py` | Números do painel, montados a partir de `caixa/` e `estado/` (só leitura, com cache curto). |
+
+### Painel do gestor
+
+- **Serviço:** `sei-painel.service` (usuário, `Nice=10`, `MemoryMax=300M`) roda `sei_painel.py servir` na porta 8789,
+  só em 127.0.0.1. Fora do Pi ele aparece sob o caminho `/painel` do Tailscale Funnel
+  (`tailscale funnel --bg --set-path /painel http://127.0.0.1:8789`); o caminho `/` continua sendo o do portal.
+  Depois de publicar, confira `ENDERECO_PUBLICO` em `sei_painel_acesso.py`.
+- **Dar acesso:** o administrador usa `/painel` no robô. Para prefeito e secretário ele cria um **convite** (vale 7
+  dias, o link vem no Telegram). Os demais entram com a **matrícula**, que precisa estar no cadastro de usuários; o
+  painel manda um código de 5 minutos ao Telegram da pessoa e só abre depois da confirmação.
+- **Botão 📊 Painel:** quem já está no robô (e tem matrícula no cadastro) toca em 📊 Painel na Ajuda ou no Desempenho
+  e recebe um link de uso único, válido por 5 minutos, que abre o painel já autenticado, sem matrícula nem código
+  (`criar_link_direto` / `entrar_por_link_direto`; no máximo 5 links por hora). O `GET /painel/entrar` só mostra o
+  botão Entrar; quem gasta o link é o `POST`.
+- **Onde ficam os dados:** estado (convites, pedidos de entrada, sessões) em `~/.config/sei_coleta/painel/`, fora do
+  repositório e fora do alcance do Claude. Registro de acessos em `logs/painel_acessos.jsonl` (uma linha por
+  entrada, saída ou consulta; o `/painel` do robô mostra as últimas).
+- **Proteção contra o Claude:** `_regras_bloqueio` nega gravar em `painel/**` (além de `*.py`) e ler
+  `~/.config/sei_coleta/**` e `logs/**`.
 
 Fora dos módulos: `atualizar_claude_md.py` (acrescenta ao `CLAUDE.md` as regras novas, sem mexer no que já foi
 gravado), `abrir_chrome_sei.sh` (abre o Chrome da automação, porta 9222 e perfil próprio, oculto ou visível) e

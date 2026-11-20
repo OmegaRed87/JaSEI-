@@ -518,7 +518,8 @@ class Atendente(BaseHTTPRequestHandler):
 
     def _ip(self):
         if self.client_address[0] in ("127.0.0.1", "::1"):      # atrás do túnel, o endereço real vem no cabeçalho
-            real = self.headers.get("CF-Connecting-IP") or (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            # só o último item do X-Forwarded-For é do túnel (Tailscale Funnel); o resto, e o CF-Connecting-IP, quem pede escolhe
+            real = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
             if real:
                 return real[:64]
         return self.client_address[0]

@@ -91,8 +91,7 @@ def acomp_adicionar(texto):
     if not nums:
         acomp_painel()
         return
-    nota = N.NUMERO.sub("", texto.split(maxsplit=1)[1] if texto.startswith("/") and len(texto.split()) > 1 else texto)
-    nota = re.sub(r"\s+", " ", nota).strip(" -–:·,")[:120]
+    nota = _nota_do_texto(texto)
     coletados, faltam = [], []
     with ACOMP_TRAVA:
         d = ler_acomp()
@@ -119,6 +118,39 @@ def acomp_adicionar(texto):
                                                           N.b("📌 Acompanhamento", "ac:painel")]]})
 
 
+def _nota_do_texto(texto):
+    """O que sobra do texto tirando o comando e os números: o marcador (🏷️) do processo."""
+    nota = N.NUMERO.sub("", texto.split(maxsplit=1)[1] if texto.startswith("/") and len(texto.split()) > 1 else texto)
+    return re.sub(r"\s+", " ", nota).strip(" -–:·,")[:120]
+
+
+def acomp_marcar(texto):
+    """🏷️ Põe, troca ou apaga (texto vazio ou "-") o marcador dos processos acompanhados citados."""
+    nums = N.numeros_do_texto(texto)
+    if not nums:
+        N.enviar("🏷️ Mande o número do processo e, depois, o marcador (ex.: <code>25.18.000003980-3 Corredor T-7</code>).",
+                 html=True)
+        return
+    nota = _nota_do_texto(texto)
+    with ACOMP_TRAVA:
+        d = ler_acomp()
+        feitos = [d["processos"][so_digitos(n)]["numero"] for n in nums if so_digitos(n) in d["processos"]]
+        for n in nums:
+            it = d["processos"].get(so_digitos(n))
+            if it is None:
+                continue
+            if nota:
+                it["nota"] = nota
+            else:
+                it.pop("nota", None)
+        gravar_acomp(d)
+    if not feitos:
+        N.enviar("ℹ️ Esse processo não está em acompanhamento. Toque em 📌 Acompanhar no cartão dele primeiro.",
+                 botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel")]]})
+        return
+    acomp_painel()
+
+
 def acomp_remover(texto):
     nums = N.numeros_do_texto(texto) or ([texto] if so_digitos(texto) else [])
     with ACOMP_TRAVA:
@@ -141,7 +173,7 @@ def _data_and(txt):
 def acomp_painel(msg_id=None):
     d = ler_acomp()
     procs = list(d["processos"].items())
-    procs.sort(key=lambda x: (not x[1].get("novos"), -_data_and((x[1].get("ultimo") or {}).get("data")).timestamp()
+    procs.sort(key=lambda x: ((x[1].get("nota") or "").casefold() or "\uffff", not x[1].get("novos"), -_data_and((x[1].get("ultimo") or {}).get("data")).timestamp()
                               if (x[1].get("ultimo") or {}).get("data") else 0))
     com_nov = sum(1 for _, it in procs if it.get("novos"))
     linhas = [f"📌 <b>Acompanhamento processual</b> · {N.plural(len(procs), 'processo')}"
@@ -151,13 +183,17 @@ def acomp_painel(msg_id=None):
                  if d.get("ultima_verificacao") else "") + "</i>", ""]
     if not procs:
         linhas.append("Nenhum processo em acompanhamento. Toque em 📌 Adicionar ou mande "
-                      "<code>/acompanhar 25.18.000003980-3 nota opcional</code>. No cartão do processo também há o botão 📌.")
-    mostrados = 0
+                      "<code>/acompanhar 25.18.000003980-3 marcador opcional</code>. No cartão do processo também há o botão 📌.")
+    mostrados, grupo = 0, None
+    agrupar = any(it.get("nota") for _, it in procs)
     for dig, it in procs:
-        bloco = [f"{'🆕 ' if it.get('novos') else '• '}/p_{dig} <b>{it['numero']}</b>"
-                 + (" · na caixa" if it.get("em_caixa") else "")]
-        if it.get("nota"):
-            bloco.append(f"   📝 <i>{N.sem_tags(it['nota'])}</i>")
+        bloco = []
+        chave = (it.get("nota") or "").casefold()
+        if agrupar and chave != grupo:           # um título por marcador (🏷️), sem marcador por último
+            grupo = chave
+            bloco.append(f"🏷️ <b>{N.sem_tags(it['nota'])}</b>" if chave else "🏷️ <i>Sem marcador</i>")
+        bloco.append(f"{'🆕 ' if it.get('novos') else '• '}/p_{dig} <b>{it['numero']}</b>"
+                     + (" · na caixa" if it.get("em_caixa") else ""))
         ult = it.get("ultimo") or {}
         if ult:
             bloco.append(f"   📍 {N.sem_tags(it.get('unidade_atual', ''))} · {ult.get('data', '')[:16]} · "
@@ -175,7 +211,8 @@ def acomp_painel(msg_id=None):
     if com_nov:
         botoes.append([N.b(f"🆕 Ver novidades ({com_nov})", "ac:novidades"), N.b("✅ Marcar como visto", "ac:visto")])
     if procs:
-        botoes.append([N.b("✖️ Remover", "ask:desacompanhar"), N.b("🏠 Início", "aj:inicio")])
+        botoes.append([N.b("🏷️ Marcador", "ask:marcar"), N.b("✖️ Remover", "ask:desacompanhar")])
+        botoes.append([N.b("🏠 Início", "aj:inicio")])
     else:
         botoes.append([N.b("🏠 Início", "aj:inicio")])
     texto = "\n".join(linhas)
@@ -189,7 +226,7 @@ def acomp_texto_novidades(itens, max_linhas=5):
     linhas = []
     for dig, it, novos in itens:
         linhas.append(f"🆕 /p_{dig} <b>{it['numero']}</b> · 📍 {N.sem_tags(it.get('unidade_atual', ''))}"
-                      + (f"\n   📝 <i>{N.sem_tags(it['nota'])}</i>" if it.get("nota") else ""))
+                      + (f"\n   🏷️ <i>{N.sem_tags(it['nota'])}</i>" if it.get("nota") else ""))
         for a in novos[:max_linhas]:
             linhas.append(f"   • {a.get('data', '')[:16]} · {N.sem_tags(a.get('unidade', ''))} · "
                           f"{N.sem_tags(a.get('descricao', ''))[:120]}")

@@ -62,7 +62,7 @@ def _regras_bloqueio(home, base, consulta=False):
                 f"//{base.lstrip('/')}/backup/**"]
     regras = [f"{t}({c})" for c in privados for t in ("Read", "Edit")]   # Edit vale para todas as gravações
     protegidos = [f"//{base.lstrip('/')}/{x}" for x in ("*.py", "*.sh", "VERSAO.txt", "CLAUDE.md", ".claude/**",
-                                                        "jasei/**", "servico/**", "normas/**", "modelos/**", "consulta/**",
+                                                        "jasei/**", "servico/**", "normas/**", "modelos/**", "consulta/**", "painel/**",
                                                         "palavras_monitoradas.txt")]
     regras += [f"Edit({c})" for c in protegidos]
     # 2026-10-24.4: a coleta, as correções e o estado são do robô; o Claude Code só lê (CLAUDE.md, regras invioláveis)

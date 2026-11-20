@@ -1675,6 +1675,7 @@ def _processos_na_caixa():
         a, origem = analise_de(pasta, reg)
         chaves = sei_busca.juntar_chaves(a, indice.get(pasta.name, {})) if sei_busca else None
         v = valores_das_colunas(reg, a, origem, chaves)
+        v["_espec"] = reg.get("especificacao", "")
         v["_dias"] = int(v["Dias na unidade"]) if v["Dias na unidade"].isdigit() else -1
         v["_andamento"] = bool(reg.get("houve_andamento"))
         v["_prio"] = prioridade_de(a)
@@ -1878,6 +1879,17 @@ def carga_por_responsavel(todas):
     return sorted(c.items(), key=lambda x: -x[1])
 
 
+def estoque_por_etapa(todas, agora):
+    """[(etapa, rótulo, processos, dias parados dos que têm data, quantos automáticos)] das etapas não vazias."""
+    saida = []
+    for k, rot in ETAPAS.items():
+        grupo = [v for v in todas if v.get("_etapa") == k]
+        if grupo:
+            saida.append((k, rot, grupo, [dias_desde(v["_etapa_desde"], agora) for v in grupo if v.get("_etapa_desde")],
+                          sum(1 for v in grupo if v.get("_etapa_auto"))))
+    return saida
+
+
 def gargalos(agora=None):
     """Visão gerencial: estoque e tempo por etapa (na unidade × aguardando terceiros), tempo médio das etapas já
     encerradas, carga por responsável e os parados há mais tempo. Devolve (texto HTML, etapas, responsáveis)."""
@@ -1888,12 +1900,7 @@ def gargalos(agora=None):
     linhas = ["📊 <b>Gargalos da unidade</b> · controle interno (o SEI segue como fonte oficial)", "",
               "<b>Estoque por etapa</b> · quantidade · tempo médio parado na etapa"]
     por_etapa = []
-    for k, rot in ETAPAS.items():
-        grupo = [v for v in todas if v.get("_etapa") == k]
-        if not grupo:
-            continue
-        dias = [dias_desde(v["_etapa_desde"], agora) for v in grupo if v.get("_etapa_desde")]
-        auto = sum(1 for v in grupo if v.get("_etapa_auto"))
+    for k, rot, grupo, dias, auto in estoque_por_etapa(todas, agora):
         linhas.append(f"{rot}: <b>{len(grupo)}</b>" + (f" · {sum(dias) / len(dias):.0f} d (de {len(dias)} definidos)" if dias else "")
                       + (f" · <i>{plural(auto, 'automática')}</i>" if auto else ""))
         por_etapa.append((k, rot, len(grupo)))

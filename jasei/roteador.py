@@ -187,6 +187,9 @@ def tratar(msg):
         else:
             R.acomp_painel()
         return
+    if comando == "/marcar":
+        R.acomp_marcar(texto)
+        return
     if comando == "/desacompanhar":
         R.acomp_remover(texto)
         return
@@ -194,6 +197,9 @@ def tratar(msg):
         US.avisar_admin(f"ℹ️ <b>{N.sem_tags(US.nome_de(chat))}</b> pediu: <code>{N.sem_tags(texto[:80])}</code>")
     if comando == "/usuarios":
         US.cmd_usuarios()
+        return
+    if comando == "/painel":
+        US.cmd_painel()
         return
     if comando == "/convidar":
         US.cmd_convidar(texto.split()[1] if len(texto.split()) > 1 else "observador")
@@ -326,6 +332,9 @@ def tratar_botao(cq):
         return
     if acao in ("np", "pt", "pp", "pn", "pnx", "pnm"):               # processo novo e peça técnica pelos modelos
         PN.tratar_botao_novo(acao, resto, msg_id)
+        return
+    if acao == "pg":                             # 🏛️ painel do gestor (administrador)
+        US.tratar_botao_painel(resto, msg_id)
         return
     if dado == "go:usuarios":
         US.cmd_usuarios(msg_id)

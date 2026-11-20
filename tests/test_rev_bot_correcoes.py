@@ -452,6 +452,14 @@ class Diversos(Base):
         self.assertIn("Edit(//home/x/sei_coleta/jasei/**)", regras)
         self.assertIn("Edit(//home/x/sei_coleta/*.py)", regras)
 
+    def test_claude_nao_mexe_no_painel_do_gestor(self):
+        """Os arquivos do painel (painel/) e os dados dele (~/.config/sei_coleta/painel, logs/) ficam fora do Claude."""
+        regras = B.AN._regras_bloqueio("/home/x", "/home/x/sei_coleta")
+        self.assertIn("Edit(//home/x/sei_coleta/painel/**)", regras)
+        for t in ("Read", "Edit"):
+            self.assertIn(f"{t}(//home/x/.config/sei_coleta/**)", regras)   # inclui painel/ (convites, sessões)
+            self.assertIn(f"{t}(//home/x/sei_coleta/logs/**)", regras)      # inclui painel_acessos.jsonl
+
     def test_trabalhos_de_fundo_aparecem_no_status(self):
         """As três funções de segundo plano ficam embrulhadas (📈 Status), morem no sei_bot.py ou em jasei/."""
         import sys

@@ -349,8 +349,10 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
                N.b("📐 Orçar projeto", f"op:ini:{digitos}"), N.b("🛣️ Orçar recapeamento", "op:rec"),
                N.b("💲 Preços de projetos", "op:prc"), N.b("🧩 Abrir composição", "op:cmp")]
     if US.nivel_de(N.chat_atual()) == "admin":
-        bt.append(N.b("📌 Parar de acompanhar", f"ac:rm:{digitos}") if R.acompanhado(digitos)
-                  else N.b("📌 Acompanhar", f"ac:add:{digitos}"))
+        if R.acompanhado(digitos):
+            bt += [N.b("🏷️ Marcador", f"ask:marcar:{digitos}"), N.b("📌 Parar de acompanhar", f"ac:rm:{digitos}")]
+        else:
+            bt.append(N.b("📌 Acompanhar", f"ac:add:{digitos}"))
     nivel = US.nivel_de(N.chat_atual())
     bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])] + [N.b("◀️ Voltar", f"pv:{digitos}")]
     return {"inline_keyboard": [bt[i:i + 2] for i in range(0, len(bt), 2)]}

@@ -137,10 +137,11 @@ MENUS = {
                    "diretor da unidade\n"
                    "📊 <b>Planilha da caixa</b> · arquivo Excel com todos os processos, análises e saídas",
                    [[N.b("📊 Meu desempenho", "go:meudes"), N.b("👤 Desempenho da equipe", "go:desempenho")],
-                    [N.b("📊 Planilha da caixa", "go:planilha")],
+                    [N.b("📊 Planilha da caixa", "go:planilha"), N.b("📊 Painel", "pg:meu")],
                     [N.b("🏠 Início", "aj:inicio")]]),
     "admin": ("🔒 <b>Administração</b> <i>(só o administrador)</i>\n\n"
               "👤 <b>Usuários e convites</b> · níveis de acesso, suspensões, mensagens e atividade\n"
+              "🏛️ <b>Painel do gestor</b> · convites do prefeito e dos secretários e últimos acessos\n"
               "🔎 <b>Revisões e saídas</b> · revisão processual e conferência dos processos que saíram\n"
               "🌙 <b>Rotina da noite</b> · situação e execução imediata\n"
               "📋 <b>Registro (log)</b> · pacote com os registros de funcionamento, para estudo\n"
@@ -153,7 +154,8 @@ MENUS = {
               f"{N.RELATORIO_DIARIO_HORA[:5]}), mensal e anual: gerar agora, reenviar e quem recebe\n"
               "🛑 <b>Finalizar tudo</b> · interrompe tarefas, rotina, análises, Diário e verificações e trava o "
               "Já SEI! até você liberar",
-              [[N.b("👤 Usuários e convites", "go:usuarios"), N.b("🔎 Revisões e saídas", "go:revisoes")],
+              [[N.b("👤 Usuários e convites", "go:usuarios"), N.b("🏛️ Painel do gestor", "pg:acessos")],
+               [N.b("🔎 Revisões e saídas", "go:revisoes")],
                [N.b("🌙 Rotina da noite", "go:rotina"), N.b("📋 Registro (log)", "go:log")],
                [N.b("Navegador oculto", "go:chrome_oculto"), N.b("Navegador visível", "go:chrome_visivel")],
                [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
@@ -164,7 +166,7 @@ MENUS = {
     "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente da caixa do SEI da SEINFRA (Prefeitura de Goiânia).\n"
               "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
               [[N.b("ℹ️ Como funciona", "aj:guia1"), N.b("📋 Todos os comandos", "aj:comandos")],
-               [N.b("🏠 Início", "aj:inicio")]]),
+               [N.b("📊 Painel", "pg:meu"), N.b("🏠 Início", "aj:inicio")]]),
     "acoes": ("🔄 <b>Atualizar e analisar</b>\n\n"
               "Estas tarefas usam o SEI ou o Claude (a inteligência artificial que lê e redige) e rodam uma de "
               "cada vez. O andamento aparece numa só mensagem, com barra de progresso.\n\n"
@@ -231,7 +233,7 @@ MENUS = {
                  "/planilha · planilha Excel · /status · situação · /parar · interrompe a tarefa\n"
                  "/desempenho · movimentação dos servidores (7, 30 ou 90 dias)\n"
                  "/usuarios · quem tem acesso · /convidar · link de convite (administrador)\n"
-                 "/acompanhar <i>nº</i> <i>nota</i> · acompanhar andamentos · /desacompanhar <i>nº</i> (administrador)\n"
+                 "/acompanhar <i>nº</i> <i>marcador</i> · acompanhar andamentos · /marcar <i>nº</i> <i>marcador</i> · /desacompanhar <i>nº</i> (administrador)\n"
                  "/dom · Diário Oficial: pesquisa, PDF e leitura · /dom 14/10 · /dom resumo <i>pedido</i>\n"
                  "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras monitoradas do Diário\n"
                  "/novo · criar processo no SEI com os seus arquivos (administrador)\n"
@@ -282,6 +284,8 @@ PERGUNTAS = {
     "correcao": "📝 O que está errado na análise? Escreva a correção como explicaria a um colega "
                 "(ex.: \"não é da GEREST, é da GERSOV, art. 32\" ou \"o pedido é a revisão do quantitativo de BGS\").",
     "acompanhar": "📌 Mande o <b>número do processo</b> a acompanhar (pode ser mais de um e, depois, uma nota curta).",
+    "marcar": ("🏷️ Mande o <b>marcador</b>: uma palavra ou frase curta que lembre do que se trata (ex.: Corredor T-7). "
+               "Pelo painel, comece pelo número do processo. Para apagar, mande <code>-</code>."),
     "desacompanhar": "✖️ Mande o <b>número do processo</b> que não quer mais acompanhar.",
     "dom_buscar": "🔎 <b>Pesquisar no Diário Oficial</b>\nQual palavra, nome ou número? (\"aspas\" = expressão exata; "
                   "ex.: SEINFRA, progressão, o seu nome)",
@@ -442,6 +446,9 @@ def _responder_pergunta(texto):
         return True
     if acao.startswith("novo_"):
         PN.responder_novo(acao, extra, texto)
+        return True
+    if acao == "painel_nome":
+        US.criar_convite_painel(extra, re.sub(r"\s+", " ", texto).strip()[:80])
         return True
     if acao == "pergunta":
         N.em_thread(PG.responder_ja_sei, texto)
@@ -634,6 +641,8 @@ def _responder_pergunta(texto):
                 N.enviar("⚠️ Não consegui apagar a mensagem com a senha: apague-a você mesmo na conversa.")
         digitos, _, ordem = extra.partition(":")
         RD.assinar(digitos, ordem, senha=texto)
+    elif acao == "marcar":                           # do cartão o número vem no extra; do painel, no texto
+        R.acomp_marcar(f"{extra} {texto}")
     elif acao == "buscar":
         CM.cmd_buscar(f"/buscar {texto}")
     elif acao == "doc":
