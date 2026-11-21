@@ -162,3 +162,6 @@ Mantida pelo Claude Code (o CLAUDE.md é protegido); você também pode editar. 
 | SME/SECGER | Secretaria-Geral (SME) — artigo não conferido | Despacho 2427/2025 ("Encaminhem-se os autos à Secretaria-Geral/SME") e andamentos em que a SME/SECGER recebe o processo e gera o Ofício 1801/2025/SME (proc. 25.24.000009448-8) |
 | GOIANIAPREV/DIRADM | Diretoria Administrativa (GOIANIAPREV) — regimento não disponível | cabeçalho do Despacho 532/2025 (8012191), gerado na GOIANIAPREV/DIRADM nos andamentos (proc. 25.20.000003873-2) |
 | SME/CMEICRB | Centro Municipal de Educação Infantil Condomínio Rio Branco (unidade educacional da SME) | origem no resumo e cabeçalho do Ofício 039/2024 do CMEI (proc. 24.24.000014656-3) |
+| SEGENP/SGPM | Supervisão Geral do Parque Mutirama (SEGENP) — Decreto nº 2.844/2025, art. 43 | cabeçalho do Despacho 80/2026 (12021965), gerado na SEGENP/SGPM nos andamentos (proc. 26.25.000003616-2) |
+| SEGENP/DIRGEL | Diretoria de Gestão de Equipamentos de Lazer (SEGENP) — Decreto nº 2.844/2025, art. 36 | cabeçalho e assinatura do Despacho 561/2026 (12022469), gerado na SEGENP/DIRGEL nos andamentos (proc. 26.25.000003616-2) |
+| SEGENP/SECGER | Secretaria-Geral (SEGENP) — artigo não conferido | andamentos de 06/11/2026: remessa da SEGENP/SECGER à SEINFRA/SECGER (proc. 26.25.000003616-2) |
