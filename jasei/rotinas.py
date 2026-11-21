@@ -1603,17 +1603,24 @@ def semana_iso(dia):
 
 
 def melhoria_relogio(agora):
-    """Sexta (MELHORIA_DIA), a partir de MELHORIA_HORA (logo depois do reinício semanal), no início de uma janela nova do plano: sem janela
-    em curso (a chamada abre uma) ou janela aberta há até MELHORIA_JANELA_NOVA_MIN. Uma vez por semana; robô fora
-    do ar na sexta, tenta no sábado e no domingo. Reservada pela cota: tenta de novo a cada 20 min."""
-    if not N.MELHORIA_ATIVA or (agora.weekday() - N.MELHORIA_DIA) % 7 > 2:
+    """MELHORIA_APOS_RESET_MIN depois do reinício semanal do plano (lido pelo robô; acompanha quando o plano muda),
+    no início de uma janela nova: sem janela em curso (a chamada abre uma) ou janela aberta há até
+    MELHORIA_JANELA_NOVA_MIN. Uma vez por semana; robô fora do ar, tenta nos 2 dias seguintes. Reservada pela cota:
+    tenta de novo a cada 20 min. Plano sem limite semanal: cai no dia/hora fixos MELHORIA_DIA/MELHORIA_HORA."""
+    if not N.MELHORIA_ATIVA:
         return
-    if agora.time() < N._hm(N.MELHORIA_HORA) or agora.time() >= N._hm(N.MELHORIA_ATE):
+    reset = Q.proximo_reset_semanal(agora)
+    if reset:
+        inicio = reset - timedelta(days=7) + timedelta(minutes=N.MELHORIA_APOS_RESET_MIN)
+    else:
+        base = agora.date() - timedelta(days=(agora.weekday() - N.MELHORIA_DIA) % 7)
+        inicio = datetime.combine(base, N._hm(N.MELHORIA_HORA))
+    if not inicio <= agora < inicio + timedelta(days=3) or agora.time() >= N._hm(N.MELHORIA_ATE):
         return
     if ROTINA.get("em_curso") or N.tarefa.ocupada() or R.varredura_em_curso() or noite_pendente(agora):
         return
     d = ler_melhoria()
-    sexta = agora.date() - timedelta(days=(agora.weekday() - N.MELHORIA_DIA) % 7)
+    sexta = inicio.date()
     if semana_iso(sexta) in d.get("feitas", []):
         return
     try:

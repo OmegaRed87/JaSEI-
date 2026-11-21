@@ -208,17 +208,13 @@ RELATORIO_DIARIO_ESPERA_MIN = 90    # varredura ainda rodando no horário: esper
 # 🧭 Avaliação semanal dos agentes (2026-10-26.2): no dia do reinício do plano, no início de uma janela nova,
 # um agente de planejamento lê os logs da semana e sugere melhorias (só sugere; /melhorias roda na hora)
 MELHORIA_ATIVA = True
-MELHORIA_DIA = 5                # 5 = sábado, dia do reinício; robô fora do ar: tenta no domingo e na segunda
-MELHORIA_HORA = "13:15"         # logo depois do reinício semanal (sab 13:00), com a semana cheia. Mantenha estes dois
-
-                                # colados ao RESET_SEMANAL: antes eram sexta 09:15, para o reinício de sexta 09:00, e
-                                # com a mudança para sábado passariam a rodar na véspera, com a semana esgotada.
+MELHORIA_APOS_RESET_MIN = 5     # minutos depois do reinício semanal do plano (o robô lê o reinício e acompanha a mudança)
+MELHORIA_DIA = 5                # só para plano sem limite semanal (sem reinício conhecido): 5 = sábado
+MELHORIA_HORA = "13:15"
 MELHORIA_ATE = "23:30"          # não começa depois disso (a rotina noturna vem à meia-noite)
 MELHORIA_JANELA_NOVA_MIN = 15   # "início da nova janela": sem janela em curso, ou janela aberta há até N min
 MELHORIA_MODELO = "opus"        # vazio = diretrizes básicas do agente (CLAUDE_MODELO); preenchido, força o modelo
-MELHORIA_ESFORCO = "medium"     # era "max", que pesava demais: a avaliação roda logo após a virada da semana
-
-                                # (MELHORIA_DIA/MELHORIA_HORA colados ao RESET_SEMANAL), com a cota cheia.
+MELHORIA_ESFORCO = "medium"     # era "max", que pesava demais: a avaliação roda logo após a virada da semana, com a cota cheia
 TIMEOUT_MELHORIA_MIN = 60
 ACOMP_HORAS = ("07:15", "13:00", "18:00")   # verificações automáticas (só avisa se houver andamento novo)
 ACOMP_DIAS = (0, 1, 2, 3, 4)                # segunda a sexta
