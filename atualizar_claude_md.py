@@ -122,6 +122,9 @@ CAMPOS = [
 REFERENCIA = '  "confianca": "alta | média | baixa — motivo",'
 
 s = arq.read_text(encoding="utf-8")
+if "<!-- Manual comum com perfis por unidade -->" in s:
+    print("O CLAUDE.md já usa perfis por unidade. Nada a fazer.")
+    raise SystemExit(0)
 original, feito = s, []
 TROCAS = [('**Apêndice 9 (tipologias de lançamento) é REGRA INTERNA da GEREST** (`normas/internas/apendice_9_tipologias_lancamento.txt`): serve só para avisar o analista na conferência (DN e vazão máximos por tipologia, válvula de fluxo unidirecional, dados que devem aparecer no desenho).', '**Apêndice 9 (tipologias de lançamento) é REGRA INTERNA da GEREST** (`normas/internas/apendice_9_tipologias_lancamento.txt`) e vale **só para ligação predial** (águas pluviais de um lote ou edificação ligadas à rede do Município: sarjeta, boca de lobo, PV ou galeria). Não o aplique a loteamento, condomínio, rede de galerias, reservatório nem obra viária. Serve só para avisar o analista na conferência (DN e vazão máximos por tipologia, válvula de fluxo unidirecional, dados que devem aparecer no desenho).'),   # 12.1: Apêndice 9 só para ligação predial
           ("- Planilha orçamentária / composição de custos\n", ""),     # 10.10.8: orçamento fora das análises

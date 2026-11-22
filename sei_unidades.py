@@ -77,5 +77,9 @@ def unidades_de(usuario):
     return [s for s in perfis() if s in marcadas]
 
 
+def rotulo_situacao():
+    return f"Situação na {ativa()}"
+
+
 def rotulo(sigla):
     return f"{perfis()[sigla]['icone']} {sigla}"

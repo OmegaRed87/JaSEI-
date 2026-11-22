@@ -1,4 +1,4 @@
-Pré-parecer de licitação (GERCON): antes de a instrução sair da unidade, confira o processo contra o que a PGM, a SEMAD/GERELA, o Comitê de Gastos e o TCM-GO costumam cobrar, seguindo o CLAUDE.md da unidade.
+Pré-parecer de licitação (GERCON): antes de a instrução sair da unidade, confira o processo contra o que a PGM, a SEMAD/GERELA, o Comitê de Gastos e o TCM-GO costumam cobrar, seguindo o perfil da unidade.
 
 Argumento: $ARGUMENTS  (número do processo e o caminho do JSON a gravar; opcionalmente, a modalidade)
 

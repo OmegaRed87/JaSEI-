@@ -393,7 +393,9 @@ def main():
     pos = {nome: i + 1 for i, (nome, _) in enumerate(COLUNAS)}
     L = lambda nome: get_column_letter(pos[nome])
     unidade = sei_unidades.ativa()
-    cabecalho(ws, [(nome.replace("GEREST", unidade), largura) for nome, largura in COLUNAS])
+    # COLUNAS mantém as chaves usadas nas linhas e fórmulas. Só o cabeçalho usa a sigla ativa.
+    rotulos = {"Situação na GEREST": sei_unidades.rotulo_situacao(), "Competência da GEREST": f"Competência da {unidade}"}
+    cabecalho(ws, [(rotulos.get(nome, nome), largura) for nome, largura in COLUNAS])
     for i, l in enumerate(linhas, 2):
         g, a_ = f"{L('Dias de tramitação')}{i}", f"{L('Dias na unidade')}{i}"
         l["Dias de tramitação"] = f'=IF({L("Autuação")}{i}="","",INT(TODAY()-INT({L("Autuação")}{i})))'

@@ -5,10 +5,9 @@ caixa**: o que o Regimento manda ela fazer, a quem ela responde e como ela costu
 diretoria ou qualquer outra unidade que venha a ter caixa no robô.
 
 ## 1. O papel
-- **Onde ela está:** a que órgão pertence, a quem é subordinada e quem ela coordena (seção "Contexto" do CLAUDE.md da
-  unidade).
+- **Onde ela está:** a que órgão pertence, a quem é subordinada e quem ela coordena (seção "Contexto" do perfil anexado).
 - **O que é dela:** o artigo da unidade no Regimento (`normas/regimento/_indice.txt`, um arquivo por artigo). O resumo
-  "Matéria da unidade" do CLAUDE.md basta nos casos comuns; quando o pedido não se encaixa com clareza, leia o artigo
+  matéria indicada no perfil anexado basta nos casos comuns; quando o pedido não se encaixa com clareza, leia o artigo
   inteiro (são poucas linhas) e cite o inciso.
 - **O que não é dela, e de quem é:** as outras unidades da mesma diretoria e, fora da Secretaria,
   `.claude/regras/rede_competencias.md`.
@@ -32,7 +31,7 @@ com a resposta curta que o caso pede (tomar ciência e arquivar, ou encaminhar a
 
 ## 3. Fundamento: a norma mais próxima da realidade da unidade
 Procure nesta ordem:
-1. a norma específica da matéria que a unidade aplica no dia a dia (as citadas no CLAUDE.md da unidade e guardadas em
+1. a norma específica da matéria que a unidade aplica no dia a dia (as citadas no perfil anexado e guardadas em
    `normas/`);
 2. o Regimento, para dizer por que é a unidade que responde;
 3. a lei geral e a norma técnica, quando a específica for omissa ou remeter a elas.

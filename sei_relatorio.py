@@ -351,11 +351,12 @@ def nivel_saida(p):
 
 
 # ------------------------------------------------------------ a resposta da unidade estava correta?
-EIXO_RESPOSTA = "Resposta da GEREST"
+EIXO_RESPOSTA = "Resposta da unidade"
+EIXO_RESPOSTA_ANTIGO = "Resposta da GEREST"
 # O que decide se a resposta estava correta: o documento responde ao pedido e trata de todos os pontos. Fundamentação
 # e assinatura (os outros itens do eixo) só rebaixam a resposta quando estão não conformes.
 RE_NUCLEO_RESPOSTA = re.compile(r"respond|trata(?:do)? (?:de )?todos|todos os pontos|pedido [ée] tratado|justifica a sa[íi]da|"
-                                r"h[áa] documento da gerest", re.I)
+                                r"h[áa] documento da (?:unidade|gerest)", re.I)
 RESPOSTA = {"correta": ("✅", "resposta correta", r"\respostaok"),
             "ressalvas": ("✅", "resposta correta, com ressalva", r"\respostaat"),   # conta como correta (21/10)
             "incorreta": ("❌", "resposta com problema", r"\respostanc"),
@@ -365,8 +366,7 @@ RESPOSTA = {"correta": ("✅", "resposta correta", r"\respostaok"),
 def resposta_da_saida(pasta, saida=None, analise=None):
     """Se a unidade respondeu o processo de forma correta: o critério de confiança que importa para a gestão
     (pedido do servidor, 21/10/2026; dias na unidade e a forma da saída pesam pouco).
-    Vem da revisão processual da saída (revisao.json, que a rotina noturna faz em toda saída nova), no eixo "Resposta
-    da GEREST". Decidem os itens do núcleo (RE_NUCLEO_RESPOSTA: responde ao pedido, trata de todos os pontos):
+    Vem da revisão processual da saída (revisao.json, que a rotina noturna faz em toda saída nova), no eixo "Resposta da unidade". Decidem os itens do núcleo (RE_NUCLEO_RESPOSTA: responde ao pedido, trata de todos os pontos):
     não conforme → com problema; atenção → com ressalvas; conforme → correta, a menos que fundamentação ou
     assinatura estejam não conformes (→ com ressalvas). Tudo não verificável → não verificável. Revisão feita antes da saída é de outra passagem e não vale. Sem revisão, vale a
     análise do processo (documento_gerest.atende, só se o documento estava pronto), marcada como tal.
@@ -375,7 +375,7 @@ def resposta_da_saida(pasta, saida=None, analise=None):
         ic, rot, _ = RESPOSTA[nivel]
         return {"nivel": nivel, "icone": ic, "rotulo": rotulo or rot, "ponto": ponto, "fonte": fonte}
     rv = R.ler_json(mais_recente(pasta, "revisao.json")) if pasta else {}
-    itens = [i for i in rv.get("itens") or [] if i.get("eixo") == EIXO_RESPOSTA]
+    itens = [i for i in rv.get("itens") or [] if i.get("eixo") in (EIXO_RESPOSTA, EIXO_RESPOSTA_ANTIGO)]
     quando = str(rv.get("revisado_em") or "")[:10]
     valida = bool(itens) and (not saida or quando >= f"{saida:%Y-%m-%d}")
     if valida:

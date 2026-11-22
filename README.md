@@ -109,10 +109,10 @@ entradas que são contas em Python: respondem na hora, rodam numa thread e não 
 - **GEREST** é a unidade-base: seus dados ficam direto em `~/sei_coleta` (`caixa/`, `estado/`, `normas/`,
   `modelos/`, `logs/` e as demais pastas da raiz).
 - **DIRPPO, GERCON, GERAAM** (e as que vierem) têm `unidades/<SIGLA>/` com as subpastas `caixa/`, `estado/`,
-  `envios/`, `minutas/` e `relatorios/`, criadas sozinhas por `sei_unidades.raiz()`. Cada uma tem também seu
-  `unidades/<SIGLA>/CLAUDE.md`.
-- **Perfis:** `unidades/*.json` (um por unidade) com `sigla`, `ordem` e `icone`. `sei_unidades.perfis()` lê todos,
-  na ordem do campo `ordem`. O perfil da GEREST é `unidades/GEREST.json`.
+  `envios/`, `minutas/` e `relatorios/`, criadas sozinhas por `sei_unidades.raiz()`.
+- **Instruções:** o `CLAUDE.md` da raiz é comum. O robô acrescenta `unidades/<SIGLA>/perfil.md` à chamada
+  do Claude Code. A pasta `unidades/GEREST/` guarda o perfil de instruções da GEREST, cuja pasta de trabalho
+  continua sendo a raiz.
 - **Usuários:** cada usuário do Telegram tem uma `lotacao` (a caixa principal, trocada pelos botões `ut:`) e, só se
   o administrador marcar, `extras` (outras caixas, botões `uy:`). `unidades_de(usuario)` devolve a lotação, os
   extras e, para diretor, as gerências da diretoria; cadastro antigo sem lotação ainda usa a lista `unidades`. As
@@ -125,6 +125,17 @@ entradas que são contas em Python: respondem na hora, rodam numa thread e não 
 - **Estado global:** alguns arquivos de `estado/` valem para o robô inteiro, não para uma unidade (lista
   `ESTADO_GLOBAL` em `sei_unidades.py`): `_usuarios.json`, `_rotina.json`, `_dom.json`, `_cota_claude.json`,
   `_afastamentos.json` e outros. `sei_unidades.estado(nome)` escolhe o caminho certo.
+
+### Acrescentar uma unidade
+
+1. Copie um cadastro em `unidades/<SIGLA>.json` e ajuste os campos para a nova unidade, incluindo
+   `sigla`, nome e sigla no SEI, artigo do Regimento, subordinação, ordem, ícone e classificações aplicáveis.
+2. Copie `unidades/_modelo_perfil.md` para `unidades/<SIGLA>/perfil.md` e preencha as orientações específicas.
+   Deixe as instruções compartilhadas no manual comum.
+3. Carregue o cadastro na próxima inicialização planejada do robô. `sei_unidades.perfis()` descobre os JSON
+   automaticamente e guarda a lista em memória. As pastas de dados e os atalhos são criados pelo robô.
+   A nova caixa fica disponível a usuários com lotação ou acesso extra a ela. Consulte a documentação das
+   ferramentas específicas caso a unidade precise de algum fluxo além do atendimento comum.
 
 ## Pastas de dados
 
@@ -160,7 +171,7 @@ Nada disso vai para o git (ver "Versionamento").
 `.gitignore` é uma **lista branca**: começa com `/*` (ignora tudo na raiz) e depois libera, com `!`, só o que é
 código ou texto de referência (`*.py`, `*.sh`, `*.service`, `CLAUDE.md`, `siglas.md`, `aprendizados.md`,
 `VERSAO.txt`, `.manifesto_instalacao`, `README.md`, `docs/`, `.claude/`, `normas/`, `modelos/`, `unidades/`,
-`tests/`). Dentro de `unidades/<SIGLA>/` só `CLAUDE.md`, perfis e código passam; `caixa/`, `estado/`, `envios/`,
+`tests/`). Dentro de `unidades/<SIGLA>/` perfis e código passam; `caixa/`, `estado/`, `envios/`,
 `minutas/`, `relatorios/`, `.claude/` e as listas próprias da unidade ficam fora. `.claude/worktrees/` (checkouts
 de trabalho do Claude Code) e `.claude/settings.local.json` também ficam fora. Ao criar uma pasta de dado nova,
 confirme com `git check-ignore -v <caminho>` que ela cai no `/*`; e com `git status --short` que nada de dado

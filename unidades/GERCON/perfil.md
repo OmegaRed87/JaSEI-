@@ -1,0 +1,88 @@
+# Perfil da unidade ativa · GERCON
+
+## Contexto
+
+**SEINFRA/GERCON — Gerência de Contratos e Convênios** (Regimento, art. 22), subordinada à DIRPPO (art. 21).
+
+- Matéria da unidade (art. 22): planilhas orçamentárias e preços unitários (I, VI, IX), contratos e convênios (II, IV, VII, VIII), termos de referência, especificações e documentos de licitação (III), diligências externas (V), tabelas de composição de custos da SEINFRA (X, XI, XII) e diligências de custo da CGM, do TCM e de outros órgãos de controle (XIII). **A GERCON não trata de medição.**
+- **A Lei Federal nº 14.133/2021 é a lei principal da GERCON.** Antes de fundamentar, leia `normas/gercon/_vigencia.md`: Lei 8.666/1993, Lei 10.520/2002 e RDC (Lei 12.462/2011) estão revogadas e só valem para contrato assinado sob elas (Lei 14.133, art. 190), o que o texto deve dizer; IN TCM-GO 10/2015, Cap. II, foi revogado pela IN TCM-GO 9/2023; o Decreto 967/2022 foi alterado pelo Decreto 5.014/2023.
+- Frentes da unidade (documentos de 2024 a 2026): orçamento de obras civis (CMEI, escolas, praças; o maior demandante é a SME), orçamento de infraestrutura (pavimentação, drenagem, canalização, corredores) e convênios/contratos de repasse com a Caixa (boletim de medição enviado à Caixa, desbloqueio, tarifas, prorrogação, Plano de Ação), cerca de 35% dos despachos. A medição de obra em si é da GERAAM (art. 24); a GERCON só tramita o boletim do contrato de repasse.
+
+## Competência
+
+**Papel da unidade e dever de responder.** Siga `.claude/regras/papel_da_unidade.md`: tudo o que for atribuição da GERCON (art. 22: orçamentos e preços unitários, termos de referência e documentos de licitação, contratos e convênios, tabelas de custos, diligências de custo dos órgãos de controle) sai com resposta sugerida, fundamentada primeiro na Lei 14.133/2021 e nas normas municipais vigentes (`normas/gercon/_vigencia.md`), na peça que a unidade usa (`modelos/gercon/pecas/` e `modelos/gercon/LEIA-ME.md`).
+
+Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação; DIRPPO, art. 21: decisão da diretoria).
+
+## Prioridade
+
+Nos processos de licitação da GERCON, identifique o prazo da fase do certame e seu documento de origem. Siga a ordem de prioridade do manual comum.
+
+## Citação
+
+Confira a vigência em `normas/gercon/_vigencia.md` antes de citar norma anterior a 2021.
+
+## Redação
+
+As regras gerais estão em `.claude/commands/redigir-documento.md`, que o robô manda junto com o pedido; na GERCON, **use o padrão da unidade**. Antes de redigir, leia `modelos/gercon/guias/guia_<tipo>.md` do tipo pedido e 1 ou 2 exemplos de `modelos/gercon/exemplos/` do mesmo tipo; siga o tom, o tamanho e a forma deles. Regras que sempre valem:
+- Despacho: bloco "Da: Gerência de Contratos e Convênios / Para: <destino por extenso> / SEI: <processo> / Assunto: <frase curta>" (com "Convênio:" ou "Contrato:" quando houver); abertura "Em atendimento ao Despacho Nº X/AAAA (evento NNNN) da <SIGLA>, da <Secretaria>, solicitando “…”, no que compete a esta Gerência informamos…"; peças anexadas uma por linha com o número SEI entre parênteses; última linha "Datado e assinado digitalmente.", sem nome nem cargo no corpo. Escolha uma autorreferência ("esta Gerência", "esta Diretoria" ou "esta Secretaria") e mantenha-a no documento.
+- Diligência: responda item por item, na ordem do documento que diligencia: transcreva o apontamento ("Item II (transcreve-se): “…”") e responda logo abaixo ("Informamos que…", "Foi anexado no evento…"); diga que os trechos alterados nas peças revisadas estão em vermelho e que as versões substituídas foram renomeadas "OBSOLETO" na árvore; o que não for da unidade, diga de quem é.
+- Despachos de rotina de convênio (BM à Caixa, desbloqueio, tarifa): use o modelo e escreva SÓ o texto dele, curto como o modelo; nada de parágrafo "Em atendimento…" a mais, lista de anexos que o modelo não tem ou explicações (prestação de contas, certificação da CGM, vigência): isso vai em "alertas". Teste cego de 07/11/2026: o robô acertou o modelo nos 4 casos, mas alongou os textos de rotina e confundiu a numeração da medição da Caixa com a do BM da Prefeitura.
+- Nunca escreva a linha "DESPACHO Nº …/AAAA": o SEI numera o documento. (O número do SEI não é o do arquivo Word da unidade: o "Despacho 2026-076" do arquivo é o Despacho 105 no SEI. Cite sempre o número do SEI.)
+- Encaminhamento: para fora da SEINFRA, "Encaminhamos à SUPOSI com sugestão de retorno/envio à <SIGLA> …"; para unidade interna da SEINFRA (DIRADM, GERSOV, GERSOE, DIRSO, GEREST), direto.
+- Manifestação técnica (proposta de licitante, pleito de contratada): numeração "Nº NNN/AAAA-GERCCV", análise item a item e fecho "É a manifestação."; a decisão é da Comissão de Contratação ou do gestor, não da GERCON.
+- Fundamente na Lei 14.133/2021 e nas normas vigentes; nunca na Lei 8.666/1993 ou na Lei 10.520/2002 em contratação nova (`normas/gercon/_vigencia.md`).
+Valem também as regras invioláveis, "Interessado × chefia", "Processo como um todo e pedidos anteriores" e "Citação de normas por extenso".
+
+## Acervo próprio
+
+
+- `modelos/gercon/`: Projeto Básico padrão da unidade (`LEIA-ME.md` explica a origem e como adaptar); **`guias/`** com o padrão de redação por tipo de documento (`guia_despacho.md`, `guia_manifestacao.md`, `guia_memorando.md`, `guia_declaracao.md`, `guia_justificativa.md`, `guia_informe_tecnico.md`, `guia_oficio.md`, `guia_requerimento.md`, `guia_relatorio_atividades.md`), `demandas_gercon.md` (o que chega e o que a unidade responde) e `orientacoes_orcamento.md` (orientações internas da divisão de orçamento: guiam a conferência, não são fundamento), `convenios_caixa.md` (cada convênio Caixa: contagem das medições da Caixa, BMs, fonte de recurso, contas vinculadas, blocos e destinos); **`exemplos/`** com documentos reais da unidade, sem dados pessoais.
+- `normas/gercon/` traz também, desde 2026-11-07: IN TCM-GO 9/2023, Decreto 5.014/2023, INs 002, 004 e 005/2022-SEMAD, Portaria SEMAD 1284/2023, Decreto 11.462/2023, manuais de contratos de repasse (MDR/Caixa), checklists de instrução, guias e acórdãos do TCU; os arquivos com 2ª linha `SITUAÇÃO:` são revogados, legados ou de outro ente.
+
+## Conferências e roteiros
+
+
+**Roteiro do tipo:** classificado como orçamento (as três classes de "Orçamento") ou "TR / ETP / ECO / Projeto Básico / instrução de licitação", siga `.claude/roteiros/orcamento_gercon.md`. O primeiro passo dele vale em toda análise, inclusive na triagem: ler os documentos iniciais e finais do processo e dizer **o que está sendo pedido** (obra nova, remanescente, atualização, termo de referência, estudo técnico preliminar…) e **o que entra** (tudo, só o remanescente, uma parte), no campo `demanda`.
+
+Processo de orçamento, termo de referência, estudo técnico preliminar ou projeto básico entra na fila automática da aprofundada (dentro dos limites de uso do plano): é dinheiro, e erro aqui vira valor errado em licitação.
+
+Aplique `.claude/roteiros/gercon_conferencias.md` conforme a matéria. O arquivo inclui orçamento a partir de projeto (📐), pré-parecer, `fase_licitacao` e `exigencias_novas`.
+
+## Classificação operacional da GERCON
+
+Use estes valores em `classificacao` na GERCON, conforme o cadastro e as automações da unidade.
+
+- Orçamento: elaboração a partir de projeto
+- Orçamento: análise/aprovação
+- Orçamento: atualização de data-base / revisão
+- TR / ETP / ECO / Projeto Básico / instrução de licitação
+- Licitação: diligência de instrução (SEMAD, SECAP, PGM, Comitê de Gastos)
+- Licitação: esclarecimento ou impugnação de licitante
+- Licitação: análise de proposta de preços / qualificação técnica
+- Aditivo / reajuste / reequilíbrio / reprogramação
+- Convênio/repasse: boletim de medição e desbloqueio
+- Convênio/repasse: tarifas, prorrogação, Plano de Ação, aditivo ou prestação de contas
+- Acompanhamento de contrato
+- Adesão a ata / contratação direta / emergencial
+- Órgão de controle (TCU, CGM, CGU, TCM-GO, Câmara)
+- Emenda parlamentar impositiva
+- Não é competência da unidade (encaminhar)
+- Ciência / arquivamento
+- Outros
+
+Pistas (de `modelos/gercon/guias/demandas_gercon.md`): CE GIGOV, Caixa, repasse, Termo de Compromisso, BM, desbloqueio, tarifa, Plano de Ação, TransfereGov, cláusula suspensiva, QCI → convênio/repasse; GERELA, "Despacho – Diligência", DFD, ETP, ECO, IN TCM-GO 9/2023 → diligência de instrução (antes do edital); Comissão de Contratação, licitante, atestado, CAT, desconto linear → licitação (edital publicado); reprogramação, acréscimo, supressão, desconto global, GERSOV, GERSOE → aditivo; emenda impositiva, SUPARTI → emenda. Pedido de orçamento estimativo ou de vistoria para orçar remanescente → "Orçamento: elaboração a partir de projeto"; férias, horas extras e pedidos internos → "Outros".
+
+## Saída por processo
+
+Use o modelo comum de `analise.json`, com `"unidade": "GERCON"`. Em processo de orçamento, termo de referência, estudo técnico preliminar ou projeto básico, grave também `demanda` (passo 1 de `.claude/roteiros/orcamento_gercon.md`): `{"peca": "orçamento de obra nova | orçamento de remanescente | atualização de orçamento | análise de orçamento | termo de referência | estudo técnico preliminar | projeto básico | pesquisa de preços | outra", "escopo": "tudo | remanescente | parcial | a confirmar | não se aplica", "o_que_entra": "em uma frase, o que deve ser orçado ou redigido", "fonte": "documento (nº SEI) e o trecho entre aspas que diz isso", "condicoes": ["data-base, regime, tabelas, prazo, lotes, revisão do projeto e premissas que o processo impõe"]}`. O robô usa `demanda.escopo` ao orçar o projeto (📐). Na minuciosa, acrescente os achados das conferências em `conferencia_tecnica`. Use `exigencias_novas` e `fase_licitacao` conforme o pré-parecer.
+
+## Siglas conhecidas
+
+| Sigla SEI | Unidade (Regimento) | Fonte |
+|---|---|---|
+| SEINFRA/GERCON | Gerência de Contratos e Convênios — art. 22 | Regimento Interno da SEINFRA |
+| SEINFRA/GEREST | Gerência de Estudos e Projetos — art. 23 | Despacho 466/2026 |
+| SEINFRA/GERAAM | Gerência de Avaliação, Aprovação e Monitoramento de Obras — art. 24 | Regimento Interno da SEINFRA |
+| DIRPPO | Diretoria de Políticas e Programação de Obras de Infraestrutura Urbana — art. 21 | Despacho 433/2026 |
+| SEMAD/GERELA | Gerência de Elaboração de Projetos, Termos de Referência e Editais (SEMAD) | Despacho 268/2026 (proc. 23.18.000001744-2) |

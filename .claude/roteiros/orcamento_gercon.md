@@ -29,7 +29,7 @@ do processo: a legenda do desenho fica para a aprofundada e, sem ela, o escopo s
 3. **O que o processo diz sobre como orçar:** data-base, regime (com ou sem desoneração), tabelas, BDI, prazo, lotes,
    revisão do projeto a usar e premissas impostas (largura de vala, espessura, distância de transporte).
 
-Grave tudo no campo `demanda` do `analise.json` (formato no CLAUDE.md da unidade).
+Grave tudo no campo `demanda` do `analise.json` (formato no perfil GERCON).
 
 **Quando os documentos se contradizem, não escolha.** O processo pede obra nova e o projeto marca trechos como
 executados; o processo fala em remanescente e o projeto não separa o que foi executado; dois despachos pedem coisas
@@ -65,7 +65,7 @@ documento e diga o que a diretriz mandaria. Premissa sem fonte é pendência, n�
   anterior, orçamento do contrato encerrado, estimativa do estudo técnico preliminar), compare item a item e explique
   cada diferença acima de 2 %: vem da revisão do projeto, do escopo, da premissa, do preço (data-base) ou é erro.
   Diferença sem explicação é pendência.
-- As conferências da seção "Conferências da GERCON" do CLAUDE.md da unidade.
+- As conferências da seção "Conferências da GERCON" de `.claude/roteiros/gercon_conferencias.md`.
 - Valor total igual em todas as peças do processo.
 
 ## 6. Termo de referência, estudo técnico preliminar e projeto básico

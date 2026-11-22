@@ -27,6 +27,7 @@
    "Edit(//home/gustavo/sei_coleta/*.sh)",
    "Edit(//home/gustavo/sei_coleta/VERSAO.txt)",
    "Edit(//home/gustavo/sei_coleta/CLAUDE.md)",
+   "Edit(//home/gustavo/sei_coleta/unidades/*/perfil.md)",
    "Edit(//home/gustavo/sei_coleta/.claude/**)",
    "Edit(//home/gustavo/sei_coleta/jasei/**)",
    "Edit(//home/gustavo/sei_coleta/servico/**)",

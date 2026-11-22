@@ -95,7 +95,7 @@ class RevisaoFinalTests(Base):
         regras = sei_bot.AN.regras_da_pasta("GERCON")
         b = str(self.base).lstrip("/")
         for alvo in ("caixa/**", "estado/**", "minutas/**", "relatorios/**", "unidades/GERAAM/**",
-                     "unidades/DIRPPO/**", "unidades/*.json", "unidades/GERCON/CLAUDE.md"):
+                     "unidades/DIRPPO/**", "unidades/*.json", "unidades/*/perfil.md"):
             self.assertIn(f"Edit(//{b}/{alvo})", regras, alvo)
 
     # I6

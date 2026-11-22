@@ -12,7 +12,7 @@ Argumento: $ARGUMENTS  (número do processo e o número de ordem do documento, e
   "pontos": ["informações principais, decisões, pedidos"],
   "valores": ["valores, quantitativos e unidades citados"],
   "prazos": ["prazos e datas relevantes"],
-  "relacao_pedido": "como o documento se relaciona com o pedido atual à GEREST (se houver)",
+  "relacao_pedido": "como o documento se relaciona com o pedido atual à unidade ativa (se houver)",
   "confianca": "alta | média | baixa — motivo (ex.: desenho lido só pela imagem)"
 }
 ```

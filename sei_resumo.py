@@ -34,6 +34,10 @@ def un():
     return sei_unidades.ativa()
 
 
+# Chave histórica de valores_das_colunas() e dos relatórios.
+CHAVE_SITUACAO_UNIDADE = "Situação na GEREST"
+
+
 def sei_un():
     """Nome da unidade ativa no SEI (ex.: SEINFRA/GERCON)."""
     return sei_unidades.perfis().get(un(), {}).get("sei") or f"SEINFRA/{un()}"
@@ -380,7 +384,7 @@ def valores_das_colunas(reg, a, origem_analise, chaves=None):
             f"Atribuído a {reg['atribuido_a']}." if reg.get("atribuido_a") else "",
             reg.get("observacao", ""), reg.get("obs_datas", ""), origem_analise) if x),
         "Palavras-chave": ", ".join(chaves if chaves is not None else (a.get("palavras_chave") or [])),
-        "Situação na GEREST": (situacao_gerest(reg, a) or {}).get("resumo", ""),
+        CHAVE_SITUACAO_UNIDADE: (situacao_gerest(reg, a) or {}).get("resumo", ""),
         "Competência da GEREST": ("Não — encaminhar a " + fora_da_competencia(a)) if fora_da_competencia(a) else
                                  ("Sim" if a and str(a.get("competencia_gerest", "")).lower().startswith("s") else
                                   ("Em parte" if a and "parte" in str(a.get("competencia_gerest", "")).lower() else "")),
@@ -1064,7 +1068,7 @@ SECOES = [("📋 Processo", ["Processo", "Situação", "Andamento", "Classifica�
           ("👤 Pessoas", ["Enviado por (unidade)", "Enviado por (usuário)", "Atribuído a", "Atribuído por",
                          "Atribuído desde", "Dias atribuído", "Histórico de atribuição"]),
           ("📄 Pedido", ["Pedido"]),
-          ("📍 Situação na GEREST", ["Situação na GEREST"]),
+          ("📍 " + CHAVE_SITUACAO_UNIDADE, [CHAVE_SITUACAO_UNIDADE]),
           ("📝 Sugestão de resposta", ["Sugestão de resposta", "Fundamentação", "Competência", "Pendências",
                                      "Confiança"]),
           ("📎 Documentos", ["Documentos", "Observações"])]
@@ -1132,7 +1136,7 @@ def resumo_mensagens(numero):
     valores = valores_das_colunas(reg, a, origem, chaves_da_pasta(pasta, a))
     ordem = colunas_da_planilha()
     blocos = [f"📋 <b>Completo</b> · {h(valores['Processo'])}\n<i>Toque nos blocos recolhidos para abrir os textos longos.</i>"]
-    secoes = [(t.replace("GEREST", un()), [c for c in cols if c in ordem]) for t, cols in SECOES]
+    secoes = [(t.replace(CHAVE_SITUACAO_UNIDADE, sei_unidades.rotulo_situacao()), [c for c in cols if c in ordem]) for t, cols in SECOES]
     sobra = [c for c in ordem if not any(c in cols for _, cols in secoes)]
     if sobra:
         secoes.append(("📋 Outras", sobra))
@@ -1168,7 +1172,8 @@ def resumo_mensagens(numero):
         blocos.append(atual)
     for titulo, cols in secoes:
         itens = [x for x in (
-            item_completo(nome.replace("GEREST", un()), valores.get(nome, "")) for nome in cols
+            item_completo(sei_unidades.rotulo_situacao() if nome == CHAVE_SITUACAO_UNIDADE else nome.replace("GEREST", un()),
+                          valores.get(nome, "")) for nome in cols
         ) if x]
         if not itens:
             continue

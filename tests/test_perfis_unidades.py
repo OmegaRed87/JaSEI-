@@ -10,7 +10,7 @@ ESSENCIAIS = ("Regras invioláveis", "Roteiro de cada análise", "Classificaçã
 
 
 def md(sigla):
-    return (RAIZ / "unidades" / sigla / "CLAUDE.md").read_text(encoding="utf-8")
+    return (RAIZ / "unidades" / sigla / "perfil.md").read_text(encoding="utf-8")
 
 
 class PerfisUnidadesTests(unittest.TestCase):
@@ -25,17 +25,20 @@ class PerfisUnidadesTests(unittest.TestCase):
         self.assertIn("SEINFRA/GERAAM", t)
         self.assertIn("medição", t.lower())
 
-    def test_titulos_essenciais_nas_unidades(self):
-        for sigla in ("DIRPPO", "GERAAM", "GERCON"):
-            titulos = re.findall(r"^## (.+)$", md(sigla), re.M)
-            for t in ESSENCIAIS:
-                self.assertIn(t, titulos, (sigla, t))
+    def test_titulos_essenciais_no_manual_comum(self):
+        texto = (RAIZ / "CLAUDE.md").read_text(encoding="utf-8")
+        titulos = re.findall(r"^## (.+)$", texto, re.M)
+        for titulo in ESSENCIAIS:
+            self.assertIn(titulo, titulos)
 
-    def test_classificacoes_do_perfil_no_claude_md(self):
-        for sigla in ("DIRPPO", "GERAAM", "GERCON"):
-            t = md(sigla)
-            for c in U.perfis()[sigla]["classificacoes"]:
-                self.assertIn(f"- {c}\n", t, (sigla, c))
+    def test_classificacoes_do_cadastro_nas_instrucoes(self):
+        comum = (RAIZ / "CLAUDE.md").read_text(encoding="utf-8")
+        classes_comuns = comum.split("## Classificação", 1)[1].split("\n## ", 1)[0]
+        for sigla, cadastro in U.perfis().items():
+            classes = cadastro["classificacoes"]
+            texto = comum if all(f"- {classe}\n" in classes_comuns for classe in classes) else md(sigla)
+            for classe in cadastro["classificacoes"]:
+                self.assertIn(f"- {classe}\n", texto, (sigla, classe))
 
 
 if __name__ == "__main__":

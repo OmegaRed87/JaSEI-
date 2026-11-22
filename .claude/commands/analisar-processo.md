@@ -4,6 +4,6 @@ Use a coleta mais recente em caixa/ que contenha o processo. Aqui o objetivo é 
 
 Se o pedido for aprovação ou análise de projeto de drenagem (ou ligação de águas pluviais), pavimentação ou terraplenagem e o processo trouxer os cálculos (ou o dimensionamento do pavimento, ou as notas de serviço), grave também `<processo>/calculos_entrada.json` como manda `.claude/commands/conferir-calculos.md` (só os dados, sem refazer as contas).
 
-Olhe o processo como um todo: se a GEREST (ou outra unidade técnica) já pediu correções ou documentos em análises, despachos ou ofícios anteriores, confira item por item se o que veio depois atende, como manda a seção "Processo como um todo e pedidos anteriores" do CLAUDE.md, e grave `atendimento_anteriores`.
+Olhe o processo como um todo: se a unidade ativa (ou outra unidade técnica) já pediu correções ou documentos em análises, despachos ou ofícios anteriores, confira item por item se o que veio depois atende, como manda a seção "Processo como um todo e pedidos anteriores" do CLAUDE.md, e grave `atendimento_anteriores`.
 
-Grave ou atualize `<processo>/analise.json`, rode `~/sei-venv/bin/python sei_planilha.py` e mostre no terminal só o pedido, a situação na GEREST, a sugestão de resposta e as pendências.
+Grave ou atualize `<processo>/analise.json`, e mostre no terminal só o pedido, a situação na unidade, a sugestão de resposta e as pendências.

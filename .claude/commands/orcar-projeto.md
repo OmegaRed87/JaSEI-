@@ -1,4 +1,4 @@
-Orçamento a partir de projeto (GERCON): sugira o que a planilha-modelo não cobre. O robô já mediu, cruzou com o projetista e preencheu a planilha; você NÃO altera planilha nenhuma. Siga o CLAUDE.md da unidade (regras invioláveis valem aqui).
+Orçamento a partir de projeto (GERCON): sugira o que a planilha-modelo não cobre. O robô já mediu, cruzou com o projetista e preencheu a planilha; você NÃO altera planilha nenhuma. Siga o perfil da unidade (regras invioláveis valem aqui).
 
 Argumento: $ARGUMENTS  (caminho do `sugestoes_pedido.json` e o caminho do `sugestoes.json` a gravar)
 

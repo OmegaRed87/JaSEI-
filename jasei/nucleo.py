@@ -353,7 +353,7 @@ def env_unidade(sigla=None):
 
 
 def cwd_claude(sigla=None):
-    """Pasta em que o Claude Code roda as análises: a da unidade (com o CLAUDE.md dela); GEREST = BASE."""
+    """Pasta em que o Claude Code roda as análises: a da unidade; GEREST = BASE."""
     return sei_unidades.raiz(sigla) if (sigla or sei_unidades.ativa()) != sei_unidades.PADRAO else BASE
 
 

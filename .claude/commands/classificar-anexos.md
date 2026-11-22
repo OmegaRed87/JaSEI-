@@ -1,4 +1,4 @@
-Classifique os documentos de um processo novo da GEREST, que serão incluídos no SEI como documentos externos.
+Classifique os documentos de um processo novo da unidade ativa, que serão incluídos no SEI como documentos externos.
 
 Argumento: $ARGUMENTS  (caminho do arquivo do processo novo, ex.: "novos/20261009_1530/novo.json")
 
@@ -13,6 +13,6 @@ Argumento: $ARGUMENTS  (caminho do arquivo do processo novo, ex.: "novos/2026100
 4. Acrescente no novo.json, sem apagar os outros campos:
    - "classificacao": lista, na MESMA ordem de "arquivos", com {"arquivo","caminho","tipo_sei","nome_arvore","data","formato","observacao"} ("arquivo" e "caminho" copiados de "arquivos");
    - "resumo": duas ou três linhas sobre o conjunto (o que é pedido, empreendimento, interessado, CNPJ, responsável técnico e ART, se aparecerem);
-   - "faltando": lista do que costuma acompanhar esse tipo de pedido na GEREST e não veio (ex.: ART de drenagem, memorial de cálculo, licença ambiental, decreto do loteamento, planta urbanística aprovada). Use as normas em normas/ e os checklists em normas/checklists/ se houver; não invente exigência.
+   - "faltando": lista do que costuma acompanhar esse tipo de pedido na unidade ativa e não veio (ex.: ART de drenagem, memorial de cálculo, licença ambiental, decreto do loteamento, planta urbanística aprovada). Use as normas em normas/ e os checklists em normas/checklists/ se houver; não invente exigência.
 Se o novo.json tiver "origem": "anexar", os arquivos vão para um processo que JÁ EXISTE (campo "numero"): não há tipo nem especificação a definir; classifique cada arquivo do mesmo jeito e, se houver coleta desse processo em caixa/ (dados.json, para_analise.txt), use-a para entender o contexto; em "faltando", só o que esses arquivos pedem e não veio (pode ficar vazio).
 Não invente dados: o que não estiver no arquivo fica vazio. Grave só o novo.json. No fim, responda em uma linha.

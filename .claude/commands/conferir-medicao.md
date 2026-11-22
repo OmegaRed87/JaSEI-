@@ -1,4 +1,4 @@
-Confira a medição de um processo da GERAAM e grave `medicao.json`, seguindo o CLAUDE.md da unidade (seção "Medição") e as regras invioláveis do CLAUDE.md.
+Confira a medição de um processo da GERAAM e grave `medicao.json`, seguindo o perfil da unidade (seção "Medição") e as regras invioláveis do CLAUDE.md.
 
 Argumento: $ARGUMENTS  (número do processo)
 

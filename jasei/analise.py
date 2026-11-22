@@ -7,7 +7,6 @@ from sei_texto import so_digitos  # noqa: E402
 import json
 import os
 import re
-import shutil
 import signal
 import socket
 import subprocess
@@ -63,7 +62,7 @@ def _regras_bloqueio(home, base, consulta=False):
     regras = [f"{t}({c})" for c in privados for t in ("Read", "Edit")]   # Edit vale para todas as gravações
     protegidos = [f"//{base.lstrip('/')}/{x}" for x in ("*.py", "*.sh", "VERSAO.txt", "CLAUDE.md", ".claude/**",
                                                         "jasei/**", "servico/**", "normas/**", "modelos/**", "consulta/**", "painel/**",
-                                                        "palavras_monitoradas.txt")]
+                                                        "palavras_monitoradas.txt", "unidades/*/perfil.md")]
     regras += [f"Edit({c})" for c in protegidos]
     # 2026-10-24.4: a coleta, as correções e o estado são do robô; o Claude Code só lê (CLAUDE.md, regras invioláveis)
     so_leitura = [f"//{base.lstrip('/')}/{x}" for x in (
@@ -85,7 +84,7 @@ def regras_da_pasta(sigla):
         return _regras_bloqueio(home, str(N.BASE)) + [f"Edit(//{b}/unidades/**)"]
     r = sei_unidades.raiz(sigla)
     alheios = ["caixa/**", "estado/**", "minutas/**", "relatorios/**", "envios/**", "unidades/*.json",
-               f"unidades/{sigla}/CLAUDE.md", f"unidades/{sigla}/.claude/**"]
+               f"unidades/{sigla}/.claude/**"]
     alheios += [f"unidades/{s}/**" for s in sei_unidades.perfis() if s not in (sigla, sei_unidades.PADRAO)]
     regras = _regras_bloqueio(home, str(N.BASE)) + _regras_bloqueio(home, str(r)) + [f"Edit(//{b}/{x})" for x in alheios]
     return list(dict.fromkeys(regras))
@@ -109,15 +108,10 @@ def pasta_consulta():
 
 
 def montar_unidade(sigla):
-    """Pasta de trabalho do Claude para uma unidade que não é a GEREST: CLAUDE.md da unidade (no repositório,
-    unidades/<SIGLA>/CLAUDE.md), atalhos para o que é compartilhado e as mesmas regras de bloqueio."""
+    """Prepara os atalhos e as regras de bloqueio da pasta de trabalho da unidade."""
     import os
     r = sei_unidades.raiz(sigla)
     (r / ".claude").mkdir(parents=True, exist_ok=True)
-    if not (r / "CLAUDE.md").exists():
-        modelo = Path(B.__file__).resolve().parent / "unidades" / sigla / "CLAUDE.md"   # raiz do robô (pasta do sei_bot.py)
-        if modelo.exists() and modelo.resolve() != (r / "CLAUDE.md").resolve():
-            shutil.copyfile(modelo, r / "CLAUDE.md")
     atalhos = {r / "normas": N.BASE / "normas", r / "modelos": N.BASE / "modelos", r / "tabelas": N.BASE / "tabelas",
                r / "siglas.md": N.BASE / "siglas.md",
                r / "aprendizados.md": N.BASE / "aprendizados.md",
@@ -192,6 +186,16 @@ def ambiente_claude():
     return {**os.environ, "PATH": ":".join(final)}
 
 
+def argumentos_perfil_claude():
+    """Anexa o perfil cadastrado, inclusive quando a pasta de trabalho é a raiz."""
+    sigla = sei_unidades.ativa()
+    perfil = (sei_unidades.PERFIS_DIR / sigla / "perfil.md").resolve()
+    if perfil.is_file():
+        return ["--append-system-prompt-file", str(perfil)]
+    N.evento("erro", onde="perfil_claude", erro="perfil da unidade ausente", caminho=str(perfil))
+    return []
+
+
 def comando_claude(instrucao):
     """--output-format json: o texto vem em "result" e o consumo em "total_cost_usd" (veja resultado_claude)."""
     USO_MODELO.instrucao = instrucao              # para o aviso de uso ao administrador (avisar_uso_claude)
@@ -202,7 +206,8 @@ def comando_claude(instrucao):
             + (["--effort", N.MELHORIA_ESFORCO] if N.MELHORIA_ESFORCO else [])
         return ([achar_claude(), "-p", instrucao, "--permission-mode", "dontAsk", "--output-format", "json",
                  "--tools", "Read,Grep,Glob,Write", "--allowedTools", "Edit(./relatorios/melhorias/**)",
-                 "--disallowedTools", ",".join(N.FERRAMENTAS_BLOQUEADAS)] + extra + N.CLAUDE_ENXUTO)
+                 "--disallowedTools", ",".join(N.FERRAMENTAS_BLOQUEADAS)] + extra + N.CLAUDE_ENXUTO)   # 🧭 é do robô todo, não de uma unidade
+    perfil = argumentos_perfil_claude()
     profunda = tipo_da_instrucao(instrucao) == "minuciosa"
     web = N.INTERNET_NA_PROFUNDA and profunda
     permitidas = N.FERRAMENTAS_CLAUDE + (["WebSearch", "WebFetch"] if web else [])
@@ -219,7 +224,7 @@ def comando_claude(instrucao):
             if profunda and TETO_CONSUMO_PROFUNDA_AUTO and getattr(PROFUNDA_AUTO, "ativa", False) else [])
     return ([achar_claude(), "-p", instrucao, "--permission-mode", "acceptEdits", "--output-format", "json",
              "--tools", ",".join(permitidas)] + pastas + (["--allowedTools", ",".join(web_ok)] if web_ok else [])
-            + ["--disallowedTools", ",".join(bloqueadas)] + N.CLAUDE_ENXUTO + teto
+            + ["--disallowedTools", ",".join(bloqueadas)] + N.CLAUDE_ENXUTO + perfil + teto
             + (["--model", modelo] if modelo else []))
 
 

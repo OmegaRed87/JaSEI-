@@ -185,6 +185,7 @@ def _responder_ja_sei(pergunta):
            *([str(indices)] if indices else []),
            "--disallowedTools", ",".join(N.FERRAMENTAS_BLOQUEADAS + ["Write", "Edit", "NotebookEdit"]
                                          + restritos_negados(N.chat_atual(), consulta, ocultos))] + N.CLAUDE_ENXUTO
+    cmd += AN.argumentos_perfil_claude()
     if N.CLAUDE_MODELO:
         cmd += ["--model", N.CLAUDE_MODELO]
     custo = None
