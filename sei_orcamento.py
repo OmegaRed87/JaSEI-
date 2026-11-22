@@ -70,24 +70,42 @@ def para_xlsx(arq, pasta):
 
 
 def recalcular_se_preciso(xlsx, wf, wv, pasta):
-    """(wv, aviso). Planilha gravada sem os resultados das fórmulas (gerada por programa, não pelo Excel): openpyxl
-    lê None em toda fórmula e itens e totais somem calados. Recalcula pelo LibreOffice e avisa."""
+    """(wv, aviso). Tenta recalcular fórmulas com cache ausente ou com erro, mesmo com cache misto."""
     formulas = [(ws.title, c.coordinate) for ws in wf.worksheets for row in ws.iter_rows() for c in row
                 if c.data_type == "f"]
-    if not formulas or any(wv[a][c].value is not None for a, c in formulas):
+
+    def pendencias(valores):
+        abas = set(valores.sheetnames)
+        return [(aba, cel) for aba, cel in formulas
+                if aba not in abas or valores[aba][cel].value is None or valores[aba][cel].data_type == "e"]
+
+    if not pendencias(wv):
         return wv, None
     import openpyxl
     saida = Path(pasta) / "recalculada"
     saida.mkdir(exist_ok=True)
     perfil = Path(pasta) / ".lo_perfil"
-    subprocess.run(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
-                    "--outdir", str(saida), str(xlsx)], capture_output=True, timeout=600)
+    try:
+        subprocess.run(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
+                        "--outdir", str(saida), str(xlsx)], capture_output=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
     novo = saida / (Path(xlsx).stem + ".xlsx")
     if not novo.exists():
-        return wv, ("a planilha não tem os resultados das fórmulas gravados e o LibreOffice não a recalculou: "
-                    "itens e totais podem faltar; abra e salve no Excel ou no LibreOffice e envie de novo")
-    return openpyxl.load_workbook(novo, data_only=True), ("a planilha não tinha os resultados das fórmulas gravados; "
-                                                           "foi recalculada pelo LibreOffice antes da conferência")
+        return wv, ("há fórmulas sem resultado válido gravado e o LibreOffice não recalculou a planilha. "
+                    "Itens e totais podem faltar. Abra e salve no Excel ou no LibreOffice e envie de novo.")
+    valores = openpyxl.load_workbook(novo, data_only=True)
+    # só as células pendentes recebem o recálculo: o resto fica com o valor gravado pelo Excel (vínculos externos
+    # que o LibreOffice não acha aqui virariam erro se a planilha inteira fosse trocada)
+    pend = pendencias(wv)
+    for aba, cel in pend:
+        if aba in valores.sheetnames and aba in wv.sheetnames:
+            wv[aba][cel].value = valores[aba][cel].value
+    restantes = pendencias(wv)
+    aviso = f"{len(pend)} fórmula(s) sem resultado gravado foram recalculadas pelo LibreOffice antes da conferência"
+    if restantes:
+        aviso += f". Ainda há {len(restantes)} fórmula(s) sem resultado válido"
+    return wv, aviso
 
 
 def vinculos_externos(xlsx):
@@ -205,8 +223,10 @@ def ler_data_base(wv, wf=None):
         for linha in ws.iter_rows(min_row=1, max_row=12):
             for cel in linha:
                 v = norm(cel.value)
-                if re.match(r"DATA ?BASE", v) and not texto_db:
-                    texto_db = str(cel.value)
+                if re.match(r"DATA ?BASE", v):
+                    texto_db = texto_db or str(cel.value)
+                    for f, ms in declarados_do_texto(v).items():
+                        declarados.setdefault(f, set()).update(ms)
                 f = next((FONTES[k] for k in FONTES if v.startswith(k)), None)
                 if f and len(v) <= 15:
                     m = mes_declarado(ws.cell(cel.row, cel.column + 1).value)
@@ -223,9 +243,6 @@ def ler_data_base(wv, wf=None):
                         v = norm(wf[ws.title][cel.coordinate].value)
                     if re.match(r"DATA ?BASE", v) and "ONERAD" in v:
                         texto_resumo = texto_resumo or v
-    # data-base pelo texto "DATABASE: SICRO - JULHO/2026 / SINAPI - AGOSTO/2026" quando não há quadro
-    for f, ms in declarados_do_texto(texto_db).items():
-        declarados.setdefault(f, set()).update(ms)
     return declarados, texto_db, fontes_sem_mes, texto_resumo
 
 
@@ -262,7 +279,7 @@ def data_base_da_planilha(arquivo):
         wf = openpyxl.load_workbook(xlsx)
         wv = recalcular_se_preciso(xlsx, wf, wv, tmp)[0]
     dec, db, _, txt = ler_data_base(wv, wf)
-    return {f: max(m) for f, m in dec.items()}, regime_da_planilha(arquivo, txt or db)[0]
+    return {f: next(iter(m)) for f, m in dec.items() if len(m) == 1}, regime_da_planilha(arquivo, txt or db)[0]
 
 
 def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
@@ -289,6 +306,9 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
     itens = []                                            # para a simulação da revisão (R+1)
     if not declarados and (fontes_sem_mes or texto_db):
         achar("atenção", "data-base", "", "data-base não interpretada (esperado 'AGOSTO/2026', 'ago/26', '08/2026' ou '2026-08')")
+    for fonte, meses in declarados.items():
+        if len(meses) > 1:
+            achar("atenção", "data-base", "", f"{fonte}: datas-base conflitantes: {', '.join(sorted(meses))}")
     regime, aviso_regime = regime_da_planilha(arquivo, texto_resumo or texto_db)
     if aviso_regime:
         achar("atenção", "regime", "", aviso_regime)
@@ -299,7 +319,7 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
             if len(meses) == 1:
                 oficiais[f] = referencias(f, next(iter(meses)))
     comparados = 0
-    meses_db = {f: max(ms) for f, ms in declarados.items() if ms}         # data-base de cada fonte (AAAA-MM)
+    meses_db = {f: next(iter(ms)) for f, ms in declarados.items() if len(ms) == 1}         # data-base de cada fonte (AAAA-MM)
     cache = {}                                                            # ANP lida uma vez por conferência
     sem_ref = {}                                          # motivo → valor (R$) dos itens sem preço de referência
     bdis_lidos, tipo_obra_txt, grupo, adm_local = set(), "", "", 0.0
@@ -322,7 +342,11 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
             item, desc = g("item"), g("descricao")
             for campo in ("unit", "unit_bdi", "parcial", "total", "quant"):
                 v = g(campo)
-                if isinstance(v, str) and v.startswith(ERROS_EXCEL):
+                if campo in cols and v is None and wsf.cell(r, cols[campo]).data_type == "f":
+                    achar("atenção", ws.title, ws.cell(r, cols[campo]).coordinate,
+                          f"fórmula sem resultado (item {item or '?'}) mesmo após a tentativa de recálculo")
+                if campo in cols and (ws.cell(r, cols[campo]).data_type == "e" or
+                                      isinstance(v, str) and v.startswith(ERROS_EXCEL)):
                     achar("erro", ws.title, ws.cell(r, cols[campo]).coordinate,
                           f"célula com erro {v} (item {item or '?'}): vínculo quebrado ou fórmula inválida")
             unit, ubdi, parc, q = num(g("unit")), num(g("unit_bdi")), num(g("parcial")), num(g("quant"))
@@ -513,6 +537,8 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
         col_total = resumo.get("coluna")
         linhas_ref = [x for x in linhas_ref if col_total is None or re.match(r"[A-Z]+", x[0])[0] == col_total]
         for coord, aba, v in linhas_ref:
+            if v is None and ws[coord].value is None:
+                achar("atenção", "RESUMO", coord, f"fórmula sem resultado para o total da aba {aba}")
             if aba in totais_abas and v is not None and totais_abas[aba] and abs(totais_abas[aba] - v) > 0.05:
                 achar("erro", "RESUMO", coord, f"puxa {brl(v)} da aba {aba}, mas o total lido nela é "
                                                f"{brl(totais_abas[aba])}")

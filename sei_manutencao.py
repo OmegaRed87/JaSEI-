@@ -122,18 +122,30 @@ def candidatos_limpeza(agora=None):
     # PDFs de processos que saíram da unidade há mais de LIMPEZA_PDF_DIAS
     # cache_pdf/ é um só para todas as unidades: só sai se nenhuma unidade ainda precisa do processo
     for pdf in (BASE / "cache_pdf").glob("*.pdf"):
-        ests = [(a, ler_json(a, None)) for a in (r / "estado" / f"{pdf.stem}.json" for r in raizes) if a.exists()]
-        ests = [(a, e) for a, e in ests if isinstance(e, dict)]
-        if not ests:
-            velho = idade_dias(pdf, agora) > LIMPEZA_PDF_DIAS
+        ests = []
+        for r in raizes:
+            arq = r / "estado" / f"{pdf.stem}.json"
+            try:
+                estado = json.loads(arq.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError):
+                estado = None
+            if not isinstance(estado, dict):
+                print(f"Limpeza de PDF adiada: estado ilegível em {r.name if r != BASE else 'GEREST'}.")
+                break
+            ests.append((arq, estado))
         else:
-            velho = all(e.get("em_caixa") is False and (agora - _data_saida(e, a)).days > LIMPEZA_PDF_DIAS
-                        for a, e in ests)
-        if velho:
-            saida.append(("PDFs de processos que saíram da unidade", pdf))
-            man = pdf.with_suffix(".json")
-            if man.exists():
-                saida.append(("PDFs de processos que saíram da unidade", man))
+            if not ests:
+                velho = idade_dias(pdf, agora) > LIMPEZA_PDF_DIAS
+            else:
+                velho = all(e.get("em_caixa") is False and (agora - _data_saida(e, a)).days > LIMPEZA_PDF_DIAS
+                            for a, e in ests)
+            if velho:
+                saida.append(("PDFs de processos que saíram da unidade", pdf))
+                man = pdf.with_suffix(".json")
+                if man.exists():
+                    saida.append(("PDFs de processos que saíram da unidade", man))
 
     # documentos/ de processos que saíram da unidade há mais de LIMPEZA_DOCUMENTOS_DIAS (todos os dias da caixa);
     # a análise e o histórico do processo ficam

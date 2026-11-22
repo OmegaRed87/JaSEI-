@@ -63,6 +63,15 @@ class MelhoriaRelogioTests(unittest.TestCase):
         self.assertIsNotNone(_dispara(datetime(2026, 11, 21, 13, 5), "sab 13:00", e))
         self.assertIsNone(_dispara(datetime(2026, 11, 24, 10, 0), "seg 04:00", e))
 
+    def test_mudanca_descoberta_depois_do_horario_antigo(self):
+        e = _visto(datetime(2026, 11, 22, 12, 0), "seg 04:00")
+        self.assertIsNone(_dispara(datetime(2026, 11, 23, 4, 5), "qua 04:00", e))
+        self.assertNotIn("ultimo_reset", e)
+        self.assertIsNotNone(_dispara(datetime(2026, 11, 25, 4, 5), "qua 04:00", e))
+
+    def test_controle_semanal_com_horario_invalido_nao_usa_calendario_fixo(self):
+        self.assertIsNone(_dispara(datetime(2026, 11, 23, 13, 20), "sem horário", {"feitas": []}))
+
     def test_dois_reinicios_na_mesma_semana_iso_sao_dois(self):
         e = _visto(datetime(2026, 11, 22, 12, 0), "seg 04:00")
         self.assertIsNotNone(_dispara(datetime(2026, 11, 23, 4, 5), "seg 04:00", e))

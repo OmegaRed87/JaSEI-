@@ -38,7 +38,7 @@ from pathlib import Path
 
 # 2026-11-09.1: auditoria T16 (rampa 9% exata, Reforço do subleito, unidades por sufixo, milhar, diverge 0, guardas e try por seção)
 # 2026-11-09.2: auditoria T32 (ábaco tabelado, 0,8×H20, recobrimento com uma parede e fora da via, n retrocalculado, soma das parciais, sarjeta 15 cm, unidades, tc inicial, textos)
-VERSAO = "2026-11-14.7"
+VERSAO = "2026-11-22.4"
 G = 9.81
 
 # ------------------------------------------------------------------ parâmetros normativos de Goiânia
@@ -79,7 +79,7 @@ N_SARJETA = 0.016                                    # Diretrizes 4.9 IV e (asfa
 
 def num_unidade(v, padrao=None):
     """(valor, unidade vista) de um campo do JSON: "1,25", "1.250,5", "1,250.50", "1.000.000", "125 mm", "0,25%",
-    "−3" (U+2212). A unidade é "%", "mm", "cm", "m" ou "" (sem unidade; m² e m³ contam como "")."""
+    "−3" (U+2212). A unidade é "%", "mm", "cm", "m" ou "" (sem unidade; m² e m³ contam como ""; vazões mantêm o sufixo)."""
     if v is None or v == "":
         return padrao, ""
     if isinstance(v, (int, float)):
@@ -90,7 +90,7 @@ def num_unidade(v, padrao=None):
                 "m", "%", "min"):
         if t.lower().endswith(suf.lower()):
             t = t[: -len(suf)]
-            un = suf if suf in ("mm", "cm", "m", "%") else ""
+            un = suf if suf in ("mm", "cm", "m", "%", "m³/s", "m3/s", "l/s", "L/s") else ""
             break
     if "," in t and "." in t:
         if t.rfind(",") > t.rfind("."):               # 1.250,5 (BR)
@@ -110,6 +110,11 @@ def num_unidade(v, padrao=None):
 def num(v, padrao=None):
     """Número de um campo do JSON (aceita "1,25", "1.250,5", "125 mm" → 125)."""
     return num_unidade(v, padrao)[0]
+
+
+def vazao_ls(v):
+    q, un = num_unidade(v)
+    return q * 1000 if un in ("m³/s", "m3/s") else q
 
 
 def fmt(x, casas=2):
@@ -316,8 +321,8 @@ def fora_da_via(r):
     """Trecho de lançamento ou fora do pavimento: "fora_da_via": true no JSON, ou o nome dos PVs, a descrição ou a
     fonte falam de lançamento, dissipador, escada, caixa, poço (que não seja poço de visita) ou rede existente, ou
     uma das pontas é o reservatório ou a saída dele."""
-    if r.get("fora_da_via") is True:
-        return True
+    if isinstance(r.get("fora_da_via"), bool):
+        return r["fora_da_via"]
     if any(RESERVATORIO.fullmatch(str(r.get(k) or "").strip()) for k in ("pv_mont", "pv_jus")):
         return True
     txt = " ".join(str(r.get(k) or "") for k in ("pv_mont", "pv_jus", "descricao")).upper()
@@ -359,7 +364,7 @@ def conferir_rede(conf, ent):
              "cf_m": num(t.get("cota_fundo_mont")), "cf_j": num(t.get("cota_fundo_jus")),
              "mat": str(t.get("material") or "CONCRETO").upper().strip(), "dn": None,
              "linhas": int(num(t.get("linhas"), 1) or 1), "A": num(t.get("area_ha"), 0.0) or 0.0,
-             "c": num(t.get("c")), "n_proj": num(t.get("n")), "q_proj": num(t.get("q_proj_ls")),
+             "c": num(t.get("c")), "n_proj": num(t.get("n")), "q_proj": vazao_ls(t.get("q_proj_ls")),
              "v_proj": num(t.get("v_proj")), "hd_proj": None, "i_proj": None,
              "tc_proj": num(t.get("tc_proj")), "A_acum": num(t.get("area_acum_ha")), "fonte": t.get("fonte", ""),
              "descricao": t.get("descricao", ""), "fora_da_via": t.get("fora_da_via"),
@@ -418,7 +423,7 @@ def conferir_rede(conf, ent):
         t["Q_p"] = i_p * t["sca_p"] / 0.36 / 1000            # m³/s com os parâmetros do próprio projeto
         t["qe"] = {j: q for a in afl for j, q in a["qe"].items()}   # vazão externa por origem, sem repetir
         t["q_ext"] = sum(t["qe"].values())          # vazão externa (reservatório) que chega de montante
-        if not t["sA"] and t["q_proj"]:      # sem área na rede (saída de reservatório): vale a vazão declarada (21/10/2026)
+        if not t["sA"] and not t["qe"] and t["q_proj"]:  # 2026-11-22.4: só origina vazão sem afluência externa
             t["Q"] = t["Q_p"] = t["q_ext"] = t["q_proj"] / 1000
             t["qe"] = {k: t["q_ext"]}
             t["sem_area"] = True
@@ -428,6 +433,11 @@ def conferir_rede(conf, ent):
         else:
             t["Q"] += t["q_ext"]
             t["Q_p"] += t["q_ext"]
+        passagem = not t["sA"] and bool(t["qe"]) and not t.get("sem_area")
+        if passagem and t["q_proj"] is not None and diverge(t["q_proj"], t["Q_p"] * 1000):
+            item(sec, ref, "VERIFICAR", f"Vazão declarada de {fmt(t['q_proj'], 1)} L/s não confere com a "
+                 f"continuidade das vazões externas ({fmt(t['Q_p'] * 1000, 1)} L/s; diferença de "
+                 f"{fmt(abs(t['q_proj'] - t['Q_p'] * 1000), 1)} L/s).", fonte=fo)
         dados_ok = all(t[x] is not None for x in ("L", "cf_m", "cf_j", "dn"))
         if not dados_ok:
             item(sec, ref, "ALERTA", "Extensão, cotas de fundo ou diâmetro do trecho não encontrados nos documentos "
@@ -505,10 +515,11 @@ def conferir_rede(conf, ent):
                  f"{DIR}, item 4.5.4", fonte=fo)
         if t["ct_m"] is not None and t["ct_j"] is not None:
             pm, pj = t["ct_m"] - t["cf_m"], t["ct_j"] - t["cf_j"]
+            fora = t["fora_da_via"] if isinstance(t["fora_da_via"], bool) else (t.get("sem_area") or fora_da_via(t))
             t["prof"] = (pm, pj)
             if "CONCRETO" in t["mat"]:              # 2026-11-12.2: classe do tubo (tabela da SEINFRA e NBR 8890)
                 import sei_tubos
-                ct_ = t["tubo"] = sei_tubos.conferir(dn, pm, pj, not (t.get("sem_area") or fora_da_via(t)), t["classe"])
+                ct_ = t["tubo"] = sei_tubos.conferir(dn, pm, pj, not fora, t["classe"])
                 R = sei_tubos.rotulo
                 if ct_["declarada"] and ct_["seinfra"] and sei_tubos.ordem(ct_["declarada"]) < sei_tubos.ordem(ct_["seinfra"]):
                     item(sec, ref, "INTERNO", f"Classe do tubo: o projeto indica {R(ct_['declarada'])} e a tabela da "
@@ -523,13 +534,16 @@ def conferir_rede(conf, ent):
             tubo = dn + sei_tubos.parede(dn)   # do fundo interno à geratriz externa: D + uma parede (NBR 8890, Tabela A.1)
             parede = f"tubo de {fmt(dn * 1000, 0)} mm e a parede, estimada em {fmt(tubo * 1000 - dn * 1000, 0)} mm"
             final = not any(x["pv_mont"] == t["pv_jus"] for x in trechos)
+            pj_real = pj
             rec_j = None
-            if final and pj < pm:            # chega ao lançamento: a saída pode ser rasa; avisa, não reprova (21/10/2026)
+            # 2026-11-22.4: pontas iguais também contam quando o destino identifica o lançamento.
+            destino_lancamento = fora_da_via({"pv_jus": t["pv_jus"]})
+            if final and (pj < pm or (pj == pm and destino_lancamento)):
                 rec_j = pj - tubo
                 if rec_j + 1e-6 < CRIT["recobrimento"]:
                     sob_via = t.get("fora_da_via") is False      # o projeto diz que o trecho fica sob a via
-                    item(sec, ref, "VERIFICAR" if sob_via else "ALERTA", f"Na chegada ao lançamento ({t['pv_jus']}), "
-                         f"recobrimento estimado de {fmt(rec_j)} m (terreno {fmt(t['ct_j'], 2)}, fundo "
+                    item(sec, ref, "VERIFICAR" if sob_via else "ALERTA",
+                         f"Recobrimento estimado de {fmt(rec_j)} m na chegada ao lançamento ({t['pv_jus']}) (terreno {fmt(t['ct_j'], 2)}, fundo "
                          f"{fmt(t['cf_j'], 2)}: profundidade de {fmt(pj)} m, menos o {parede}), abaixo de 1,00 m. "
                          + ("O trecho fica sob a via: o mínimo de 1,00 m sobre o pavimento vale até o fim." if sob_via
                             else "Exigido 1,00 m sob o pavimento; se a ponta já estiver fora da via, confira a estrutura "
@@ -543,17 +557,17 @@ def conferir_rede(conf, ent):
             if prof < 0:
                 item(sec, ref, "VERIFICAR", f"Cota de fundo acima da cota do terreno {cotas}.", "conta das cotas",
                      "bibliografia", fonte=fo)
-            elif rec + 1e-6 < CRIT["recobrimento"]:
+            elif rec + 1e-6 < CRIT["recobrimento"] and not (rec_j is not None and pj_real == pm):
                 txt = f"Recobrimento estimado de {fmt(rec)} m {cotas}, descontados o {parede}."
                 outro = (pj if mont else pm) - tubo           # 2026-11-12.1: em que extensão falta recobrimento
                 if outro + 1e-6 >= CRIT["recobrimento"] and outro > rec and L > 0:
                     txt += (f" Só {fmt(L * (CRIT['recobrimento'] - rec) / (outro - rec), 1)} m do trecho, junto a {pv}, "
                             "ficam abaixo de 1,00 m.")
-                if t.get("sem_area") or fora_da_via(t):
+                if fora:
                     item(sec, ref, "ALERTA", txt + " O trecho chega a reservatório, estrutura de lançamento, caixa ou "
                          "rede existente, ou fica fora da via: o mínimo de 1,00 m é medido sobre o pavimento. Confira a "
                          "proteção do tubo ou a classe de resistência adotada.", f"{DIR}, item 4.9, inciso V", fonte=fo)
-                elif rec + 0.02 + 1e-6 >= CRIT["recobrimento"]:
+                elif t["fora_da_via"] is not False and rec + 0.02 + 1e-6 >= CRIT["recobrimento"]:
                     item(sec, ref, "ALERTA", txt + " Diferença de até 2 cm, dentro da incerteza da parede estimada. "
                          "Exigido 1,00 m sobre o pavimento; confirme se o trecho fica sob a via.",
                          f"{DIR}, item 4.9, inciso V", fonte=fo)
@@ -587,7 +601,7 @@ def conferir_rede(conf, ent):
                      "situações específicas de projeto.", f"{DIR}, item 4.5.2", fonte=fo)
         if t["q_proj"] is not None:
             qd = t["q_proj"] / 1000
-            if diverge(qd, t["Q_p"]):
+            if not passagem and diverge(qd, t["Q_p"]):
                 q_afl = [a["q_proj"] for a in afl]
                 q_loc = i_p * t["A"] * c_proj / 0.36 / 1000
                 soma = sum(q_afl) / 1000 + q_loc if afl and None not in q_afl else None
@@ -665,7 +679,7 @@ def conferir_rede(conf, ent):
             "Q plena (L/s)": t.get("Qp") and round(t["Qp"] * 1000, 1),
             "h/D (%)": "SOBRECARGA" if t.get("Qp") and t.get("hd") is None else (t.get("hd") is not None and round(t["hd"] * 100, 1) or None),
             "V (m/s)": t.get("V") and round(t["V"], 2), "V declarada (m/s)": t["v_proj"],
-            "Recobrimento (m)": t.get("rec") is not None and round(t["rec"], 2) or None,
+            "Recobrimento (m)": round(t["rec"], 2) if t.get("rec") is not None else None,
             "Classe do projeto": t.get("tubo") and t["tubo"]["declarada"] or None,
             "Classe (tabela SEINFRA)": t.get("tubo") and (t["tubo"]["seinfra"] or t["tubo"]["obs_seinfra"]) or None,
             "Classe (NBR 8890, estimada)": t.get("tubo") and (t["tubo"]["nbr"] or "mais que PA4") or None,
@@ -776,7 +790,7 @@ def conferir_sarjetas(conf, ent):
                          f"{'boca' if um else 'bocas'} de lobo: {fmt(passa, 1)} L/s, acima de 50% da capacidade de uma "
                          f"boca de lobo ({fmt(cap, 1)} L/s), com a {conta}. Recomenda-se evitar esse escape.",
                          f"{DIR}, item 4.9.4, inciso I", fonte=fo)
-        qd = num(s.get("q_proj_ls"))
+        qd = vazao_ls(s.get("q_proj_ls"))
         if qd is not None and diverge(qd / 1000, Q):
             item(sec, ref, "ALERTA", f"Vazão declarada de {fmt(qd, 1)} L/s difere da conferência ({conta}).",
                  "Método Racional", "bibliografia", fonte=fo)
@@ -834,25 +848,50 @@ def conferir_reservatorio(conf, ent):
     i_tc = intensidade(T, tc)
     q_pre = c_pre * i_tc * A / 360
     q_pico = C * i_tc * A / 360
-    cd, hu = num(r.get("cd_orificio"), 0.62), num(r.get("profundidade_util"))
+    # 2026-11-22.4: usa padrão com campo vazio e sinaliza os valores fora do domínio.
+    def parametro(chave, rotulo, padrao=None, maximo=math.inf):
+        bruto = r.get(chave)
+        if bruto is None or (isinstance(bruto, str) and not bruto.strip()):
+            return padrao, False, True
+        valor = num(bruto)
+        valido = valor is not None and math.isfinite(valor) and 0 < valor <= maximo
+        if not valido:
+            faixa = f" de até {fmt(maximo)}" if math.isfinite(maximo) else ""
+            item(sec, rotulo, "ALERTA", f"Parâmetro {chave} inválido; informe um valor positivo{faixa}.", fonte=fo)
+        return valor if valido else None, valido, valido
+
+    cd, cd_informado, cd_valido = parametro("cd_orificio", "Vazão de saída", 0.62, maximo=1)
+    hu, _, hu_valida = parametro("profundidade_util", "Vazão de saída")
+    _, _, d_valido = parametro("d_orificio", "Vazão de saída")
+    n, _, n_valido = parametro("n_orificios", "Vazão de saída", 1)
+    if n_valido and n != int(n):
+        item(sec, "Vazão de saída", "ALERTA", "Quantidade de orifícios inválida; informe um inteiro positivo.", fonte=fo)
+        n_valido = False
     D, un = num_unidade(r.get("d_orificio"))
     qs_orif = None
-    if D and hu:
+    if all((cd_valido, hu_valida, d_valido, n_valido)) and D and hu:
         if un == "mm" or (un == "" and D > 5):          # sem unidade, acima de 5 é mm
             D /= 1000
         elif un == "cm":
             D /= 100
         carga = hu - D / 2
-        n_orif = max(int(num(r.get("n_orificios"), 1) or 1), 1)     # 2026-11-12.3: descargas de fundo iguais, em paralelo
-        qs_orif = n_orif * cd * math.pi * D * D / 4 * math.sqrt(2 * G * carga) if carga > 0 else 0
+        if carga > 0:
+            qs_orif = n * cd * math.pi * D * D / 4 * math.sqrt(2 * G * carga)
+        else:
+            item(sec, "Vazão de saída", "ALERTA", "Carga até o centro do orifício inválida; descarga de fundo não calculada.", fonte=fo)
     qs_proj = num(r.get("qs_proj"))
+    bruto_qs = r.get("qs_proj")
+    if bruto_qs is not None and str(bruto_qs).strip() and (
+            qs_proj is None or not math.isfinite(qs_proj) or qs_proj < 0):
+        item(sec, "Vazão de saída declarada", "ALERTA", "Vazão de saída declarada inválida; informe um valor não negativo.", fonte=fo)
+        qs_proj = None
     sem_saida = qs_orif is None and qs_proj is None
     qs = qs_orif if qs_orif is not None else (qs_proj if qs_proj is not None else q_pre)
     if sem_saida:
-        item(sec, "Vazão de saída", "ALERTA", "Diâmetro do orifício de fundo (com a profundidade útil) e vazão de saída "
-             "não encontrados nos documentos analisados: descarga não verificada. O volume abaixo é estimativa com a "
-             f"saída igual à de antes da ocupação ({fmt(q_pre * 1000, 1)} L/s), o máximo que a lei admite.",
-             f"{LEI}, art. 15, inciso V, alínea a", fonte=fo)
+        item(sec, "Vazão de saída", "ALERTA", "Dados insuficientes ou inválidos para a saída de fundo: descarga não verificada. "
+             f"O volume abaixo usa como premissa a vazão estimada de antes da ocupação ({fmt(q_pre * 1000, 1)} L/s), "
+             f"calculada com o coeficiente C = {fmt(c_pre)} definido na alínea a.",
+             f"{LEI}, art. 15, inciso V, alínea a (coeficiente antes da ocupação); arts. 7º e 11", fonte=fo)
     elif qs > q_pre * (1 + CRIT["tol"]):
         item(sec, "Vazão de saída", "VERIFICAR", f"Vazão de saída de {fmt(qs * 1000, 1)} L/s, maior que a de antes da "
              f"ocupação ({fmt(q_pre * 1000, 1)} L/s, com C = {fmt(c_pre)}, T = {fmt(T, 0)} anos e tc = {fmt(tc, 1)} min).",
@@ -862,10 +901,10 @@ def conferir_reservatorio(conf, ent):
              f"({fmt(q_pre * 1000, 1)} L/s).", f"{LEI}, art. 15, inciso V, alínea a")
     if qs_orif is not None and qs_proj is not None and diverge(qs_proj, qs_orif):
         # Cd adotado pela conferência (o projeto não declarou): a diferença pode ser só do coeficiente
-        item(sec, "Vazão de saída", "VERIFICAR" if r.get("cd_orificio") is not None else "ALERTA", f"Vazão de saída declarada de {fmt(qs_proj * 1000, 1)} L/s não confere "
+        item(sec, "Vazão de saída", "VERIFICAR" if cd_informado else "ALERTA", f"Vazão de saída declarada de {fmt(qs_proj * 1000, 1)} L/s não confere "
              f"com a descarga pelo orifício de fundo, Q = Cd·A·√(2gh) = {fmt(qs_orif * 1000, 1)} L/s (diâmetro de "
              f"{fmt(D * 1000, 1)} mm, Cd = {fmt(cd)}"
-             + ("" if r.get("cd_orificio") is not None else " adotado: o projeto não o declara") + f", carga de {fmt(hu - D / 2)} m até o centro do orifício).",
+             + ("" if cd_informado else " adotado: o projeto não o declara") + f", carga de {fmt(hu - D / 2)} m até o centro do orifício).",
              "Porto, Hidráulica Básica, EESC-USP: orifício afogado/livre", "bibliografia", fonte=fo)
 
     def volume(qsaida):
@@ -890,7 +929,7 @@ def conferir_reservatorio(conf, ent):
              fonte=fo)
     elif vd is not None:
         item(sec, "Volume", "OK", f"Volume do reservatório de {fmt(vd, 1)} m³, até o necessário ({fmt(v_lei, 1)} m³"
-             + (", estimado com a saída máxima da lei" if sem_saida else "") + ").",
+             + (", estimado com a saída de antes da ocupação" if sem_saida else "") + ").",
              "Aron e Kibler (1990)", "bibliografia")
     z = num(r.get("talude_z"), 0) or 0
     b0, L_proj = num(r.get("largura_fundo")), num(r.get("comprimento_proj"))
@@ -901,8 +940,10 @@ def conferir_reservatorio(conf, ent):
                  f"({fmt(c_nec)} m) para o volume de {fmt(v_lei, 1)} m³ com largura de fundo de {fmt(b0)} m, "
                  f"profundidade útil de {fmt(hu)} m e talude {fmt(z)}:1.",
                  "V = h·L·C + z·h²·(L + C) + (4/3)·z²·h³ (tronco de pirâmide)", "bibliografia", fonte=fo)
-    bv, Hv, cdv = num(r.get("vertedouro_largura")), num(r.get("vertedouro_carga")), num(r.get("vertedouro_cd"), 1.71)
-    if bv and Hv:
+    bv, _, _ = parametro("vertedouro_largura", "Vertedouro")
+    Hv, _, _ = parametro("vertedouro_carga", "Vertedouro")
+    cdv, cdv_informado, _ = parametro("vertedouro_cd", "Vertedouro", 1.71)
+    if bv and Hv and cdv:
         qv = cdv * bv * Hv ** 1.5
         q_afl = C * intensidade(TR_NORMA["vertedouro"], tc) * A / 360
         if qv + qs < q_afl:
@@ -911,7 +952,7 @@ def conferir_reservatorio(conf, ent):
                  f"{LEI}, art. 15, inciso I", fonte=fo)
         qvd = num(r.get("q_vertedouro_proj"))
         if qvd is not None and diverge(qvd, qv):
-            item(sec, "Vertedouro", "VERIFICAR" if r.get("vertedouro_cd") is not None else "ALERTA", f"Vazão do vertedouro declarada de {fmt(qvd, 3)} m³/s não confere com "
+            item(sec, "Vertedouro", "VERIFICAR" if cdv_informado else "ALERTA", f"Vazão do vertedouro declarada de {fmt(qvd, 3)} m³/s não confere com "
                  f"Q = Cd·b·H^1,5 = {fmt(qv, 3)} m³/s (largura de {fmt(bv)} m, carga de {fmt(Hv)} m, Cd = {fmt(cdv)}).",
                  "Porto, Hidráulica Básica: vertedouro de soleira espessa", "bibliografia", fonte=fo)
     sec["tabela"].append({"Área (ha)": A, "C pós": C, "tc (min)": tc, "Kc": kc and round(kc, 3), "T (anos)": T,
@@ -1256,7 +1297,16 @@ def conferir_dissipadores(conf, ent):
                  + (". Cabem: " + ", ".join(cabem) if cabem else ". Nenhum tipo do quadro atende: estudo específico")
                  + ".", QUADRO_DISS, "bibliografia", fonte=fo)
         else:
-            item(sec, ref, "OK", f"{tipo[0][0].upper() + tipo[0][1:]} dentro da faixa de aplicação"
+            _, _, fmin, fmax, vmax, qmax = tipo
+            faltam = [nome for nome, valor, exigido in (
+                ("número de Froude", fr, fmin is not None or fmax is not None),
+                ("velocidade", v, vmax is not None), ("vazão", q, qmax is not None),
+                ("diâmetro", dn, tipo[0] in DIAM_DISS)) if valor is None and exigido]
+            if faltam:
+                item(sec, ref, "ALERTA", "Faixa de aplicação parcialmente conferida; sem dados para verificar "
+                     + ", ".join(faltam) + ".", QUADRO_DISS, "bibliografia", fonte=fo)
+            else:
+                item(sec, ref, "OK", f"{tipo[0][0].upper() + tipo[0][1:]} dentro da faixa de aplicação"
                  + (f" (Fr = {fmt(fr)})" if fr else "") + ".", QUADRO_DISS, "bibliografia")
         if fr is not None and 2.5 < fr < 4.5 and (tipo is None or "IV" not in tipo[0]):
             item(sec, ref, "ALERTA", f"Fr = {fmt(fr)}: ressalto oscilante (2,5 a 4,5), que forma ondas e erode o leito a "
@@ -1522,11 +1572,14 @@ def conferir_pavimento(conf, ent):
                 item(sec, f"{nome}: item 2.3, inciso III", "OK", f"CBR da {rot} {fmt(x, 0)}% (mínimo {minimo}%).")
         # camadas
         esp, ek, falta_k = {}, {}, []                # ek: soma de espessura × K por tipo (duas camadas do mesmo tipo)
+        revestimentos = []
         for cam in v.get("camadas") or []:
             t, e = _tipo_camada(cam), num(cam.get("espessura_cm"))
             if not t or e is None:
                 continue
             k = k_material(cam)
+            if t == "R":
+                revestimentos.append((_sem_acento(cam.get("material") or cam.get("camada")), e))
             esp[t], ek[t] = esp.get(t, 0) + e, ek.get(t, 0) + e * (k or 0)
             if k is None:
                 falta_k.append(f"{cam.get('camada')} ({cam.get('material') or 'material não informado'})")
@@ -1537,9 +1590,14 @@ def conferir_pavimento(conf, ent):
         if N and "R" in esp:
             rmin = _revest_min(N)
             linha["Revestimento (cm)"], linha["Revestimento mínimo (cm)"] = esp["R"], rmin or "tratamento superficial"
-            if esp["R"] < rmin:
+            # 2026-11-22.4: conta apenas a espessura do tipo recomendado pela Tabela 7.
+            tipo = r"\b(?:cbuq|cauq|concreto betuminoso|concreto asfaltico)\b" if rmin else (
+                r"\b(?:tss|tsd|tst|tratamento superficial)\b")
+            compativel = sum(e for mat, e in revestimentos if re.search(tipo, mat))
+            if rmin and compativel < rmin:          # N ≤ 10⁶ pede só tratamento superficial: CBUQ também serve
                 item(sec, f"{nome}: Tabela 7", "ALERTA", f"Revestimento de {fmt(esp['R'], 1)} cm; para N = {_pot(N)} o "
-                     f"recomendado pelo método é {fmt(rmin, 1)} cm de concreto betuminoso. A tabela é recomendação: "
+                     f"recomendado pelo método é " + (f"{fmt(rmin, 1)} cm de concreto betuminoso." if rmin else
+                     "tratamento superficial.") + " A tabela é recomendação: "
                      "confira a justificativa do projeto.", f"{DNER}, item 7, Tabela 7", tipo="bibliografia", fonte=fo)
             else:
                 item(sec, f"{nome}: Tabela 7", "OK", f"Revestimento de {fmt(esp['R'], 1)} cm (recomendado para N = "
@@ -1655,7 +1713,27 @@ def conferir_terraplenagem(conf, ent):
         fo = v.get("fonte", "")
         est = sorted((e for e in v.get("estacas") or [] if num(e.get("dist_m")) is not None),
                      key=lambda e: num(e["dist_m"]))    # nota de serviço em ordem decrescente dava volume negativo
-        dist = [num(e["dist_m"]) for e in est]
+        # 2026-11-22.4: seções coincidentes só podem ser fundidas quando os dados são compatíveis.
+        secoes, conflitos, posicoes = {}, {}, {}
+        for e in est:
+            pos = num(e["dist_m"])
+            posicoes[str(e.get("estaca")).strip()] = pos
+            if pos not in secoes:
+                secoes[pos] = dict(e)
+                continue
+            for campo in ("area_corte_m2", "area_aterro_m2", "cota_terreno", "cota_greide"):
+                anterior, atual = num(secoes[pos].get(campo)), num(e.get(campo))
+                if anterior is None:
+                    secoes[pos][campo] = atual
+                elif atual is not None and not math.isclose(anterior, atual):
+                    conflitos.setdefault(pos, set()).add(campo)
+        for pos, campos in conflitos.items():
+            item(sec, nome, "VERIFICAR", f"Seções conflitantes na distância {fmt(pos)} m: "
+                 + ", ".join(sorted(campos)) + ". Volumes pela semi-distância não conferidos.", fonte=fo)
+            for campo in campos:
+                secoes[pos][campo] = None
+        est = list(secoes.values())
+        dist = list(secoes)
         linha = {"Via": nome, "Estacas": len(est)}
         if len(est) < 2:
             item(sec, f"{nome}: item 2.4.5, inciso I", "ALERTA", "Nota de serviço (estacas com cotas de terreno e de "
@@ -1744,7 +1822,8 @@ def conferir_terraplenagem(conf, ent):
                  "via e estaca): pontos baixos em cruzamento não verificados.", f"{PAV}, item 2.4.5, inciso I", fonte=fo)
         g = [num(e.get("cota_greide")) for e in est]
         for c in cruz or []:
-            k = next((i for i, e in enumerate(est) if str(e.get("estaca")).strip() == str(c.get("estaca")).strip()), None)
+            pos = posicoes.get(str(c.get("estaca")).strip())
+            k = dist.index(pos) if pos in secoes else None
             if k is None or g[k] is None:
                 continue
             viz = [g[j] for j in (k - 1, k + 1) if 0 <= j < len(g) and g[j] is not None]
@@ -1759,7 +1838,7 @@ def conferir_terraplenagem(conf, ent):
         for lado in ("corte", "aterro"):
             decl = num(v.get(f"volume_{lado}_m3"))
             areas = [num(e.get(f"area_{lado}_m2")) for e in est]
-            calc = volume_semidistancia(dist, areas) if len(est) > 1 and None not in areas else None
+            calc = volume_semidistancia(dist, areas) if not conflitos and len(est) > 1 and None not in areas else None
             linha[f"{lado.capitalize()} declarado (m³)"], linha[f"{lado.capitalize()} semi-distância (m³)"] = decl, calc and round(calc, 2)
             if decl is None and calc == 0:
                 sem_volume[lado] += 1
@@ -1840,8 +1919,11 @@ def gravar_xlsx(conf, arq, entrada):
         for c in w[1]:
             c.font = Font(bold=True)
             c.alignment = Alignment(wrap_text=True)
+        recobrimento = cab.index("Recobrimento (m)") + 1 if "Recobrimento (m)" in cab else None
         for linha in s["tabela"]:
             w.append([linha.get(k) for k in cab])
+            if recobrimento is not None:
+                w.cell(w.max_row, recobrimento).number_format = "0.00"
         for i in range(1, len(cab) + 1):
             w.column_dimensions[openpyxl.utils.get_column_letter(i)].width = 14
     p = wb.create_sheet("Parâmetros")

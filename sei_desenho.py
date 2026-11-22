@@ -243,6 +243,7 @@ def greide(d):
         x, t, g = _f(e.get("dist_m")), _f(e.get("cota_terreno")), _f(e.get("cota_greide"))
         if None not in (x, t, g):
             est.append((x, t, g, str(e.get("estaca") or "")))
+    est.sort(key=lambda e: e[0])
     esp = (_f(d.get("espessura_cm")) or 0) / 100
     if len(est) < 2 or est[-1][0] <= est[0][0]:
         return ""

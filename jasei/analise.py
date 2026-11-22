@@ -768,18 +768,22 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False):
         N.evento("claude", comando=comando, segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
                tarefa=N.tarefa.nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
                modelo=getattr(USO_MODELO, "nome", ""), **tokens_ultimos())
+        # 2026-11-22.4: o registro de corte explica a falha antes da sonda de internet.
+        corte = corte_de_memoria(inicio) if codigo != 0 and not lim and not N.tarefa.parar else None
+        if corte:
+            if cortes < TENTATIVAS_MEMORIA:
+                cortes += 1
+                if aguardar_memoria(corte, painel, N.tarefa.nome or comando):
+                    if RT.tem_internet() or RT.aguardar_conexao(N.tarefa.nome or comando):
+                        continue
+                    N.tarefa.parar = True
+            return codigo, saida
         if not lim and not N.tarefa.parar and RT.falha_de_conexao(codigo, saida):
             if painel:
                 painel.atualizar(detalhe="⚠️ a internet caiu; espero voltar e pergunto se continuo", forcar=True)
             if RT.aguardar_conexao(N.tarefa.nome or comando):
                 continue                          # o que já foi gravado (analise.json de cada processo) fica
             N.tarefa.parar = True                   # encerrar: as tarefas em lotes param aqui
-            return codigo, saida
-        corte = corte_de_memoria(inicio) if codigo != 0 and not lim and not N.tarefa.parar else None
-        if corte and cortes < TENTATIVAS_MEMORIA:   # 2026-11-14.4: fechado pela guarda de memória: espera e repete
-            cortes += 1
-            if aguardar_memoria(corte, painel, N.tarefa.nome or comando):
-                continue
             return codigo, saida
         if not (lim and RT.ROTINA.get("em_curso") and not N.tarefa.parar and dentro_da_rotina(margem_min=N.ROTINA_ESPERA_LIMITE_MIN)):
             return codigo, saida

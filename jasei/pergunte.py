@@ -171,6 +171,10 @@ def indices_filtrados(nomes):
 
 def _responder_ja_sei(pergunta):
     """Roda o Claude Code só com leitura e mostra a resposta na mesma mensagem, enquanto ela é escrita."""
+    pode, motivo = Q.permite_janela()
+    if not pode:
+        N.enviar(Q.explicar_claude(-3, f"COTA_RESERVADA: {motivo}"), html=True)
+        return
     N.registrar("pergunta", pergunta[:150])
     inicio = time.time()
     msg = N.enviar(f"💬 Pensando sobre:\n“{pergunta[:300]}”", html=False)

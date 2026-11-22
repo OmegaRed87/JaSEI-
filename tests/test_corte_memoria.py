@@ -25,7 +25,8 @@ class CorteMemoriaTests(unittest.TestCase):
             with patch.object(sei_bot.AN, "ARQ_CORTES", arq), patch.object(sei_bot.AN, "_rodar_claude", falso), \
                     patch.object(sei_bot.Q, "cota_permite", return_value=(True, "")), \
                     patch.object(sei_bot.Q, "registrar_uso_claude"), patch.object(sei_bot.N, "evento"), \
-                    patch.object(sei_bot.AN, "aguardar_memoria", return_value=True):
+                    patch.object(sei_bot.AN, "aguardar_memoria", return_value=True), \
+                    patch.object(sei_bot.RT, "tem_internet", return_value=True):
                 self.assertEqual((0, "ok"), sei_bot.AN.rodar_claude("analisar-minucioso.md x"))
         self.assertEqual(2, len(chamadas))
 

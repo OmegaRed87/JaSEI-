@@ -237,6 +237,11 @@ def minuciosa_de_fundo(numero, origem="fundo"):
 def _minuciosa_de_fundo(r, numero, origem, pasta):
     if N.KILL["ativo"]:
         return "parado"
+    pode, motivo = Q.permite_janela()
+    if not pode:
+        if origem == "continua":
+            MINUC["situacao"] = motivo
+        return "reservada"
     if True:
         FUNDO["atual"], FUNDO["origem"], FUNDO["inicio"] = numero, origem, time.time()
         inicio, saida, codigo = time.time(), "", None
@@ -407,6 +412,9 @@ def minuciosa_continua():
                 continue
             if res == "ok":
                 MINUC["feitos"] += 1
+            elif res == "reservada" and not MINUC["parar"]:
+                _esperar(300, f"⏳ {MINUC['situacao']}")
+                continue
             elif res == "limite" and not MINUC["parar"]:
                 MINUC["atual"] = ""
                 _esperar(N.ROTINA_ESPERA_LIMITE_MIN * 60, f"⏳ o limite do Claude acabou; tento de novo em "
@@ -1418,6 +1426,20 @@ def depois_da_tarefa(funcao, *args):
 NOME_ROBO = "Já SEI!"
 
 
+# 2026-11-22.4: o que pode carregar texto digitado sai do dossiê; o resto fica legível para a 🧭
+def _evento_para_dossie(e):
+    if e.get("tipo") == "lento" and e.get("acao") not in ("botão", "mensagem"):
+        e["acao"] = "atendimento"
+    if e.get("tipo") == "erro" and e.get("onde") in ("tratar botão", "tratar mensagem"):
+        e["erro"] = "falha_atendimento"           # exceção do atendimento pode repetir a mensagem do usuário
+    return e
+
+
+def _journal_para_dossie(journal):
+    journal = re.sub(r"\d{8,10}:[A-Za-z0-9_-]{30,}", "[TOKEN]", journal)
+    return "\n".join(re.sub(r"(AÇÃO [^:]+: texto · ).*", r"\1[texto omitido]", l) for l in journal.splitlines())
+
+
 def gerar_log_estudo():
     """Pacote para estudar o funcionamento: resumo com estatísticas + log do serviço (72 h) + eventos.
     Sem token, sem senhas e sem o texto digitado pelos usuários."""
@@ -1431,10 +1453,9 @@ def gerar_log_estudo():
             for l in arq.read_text(encoding="utf-8").splitlines():
                 try:
                     e = json.loads(l)
-                    if e.get("t", "") >= limite:
-                        if e.get("tipo") == "lento" and e.get("acao") not in ("botão", "mensagem"):
-                            e["acao"] = "atendimento"
-                        ev.append(e)
+                    t = datetime.fromisoformat(e["t"])
+                    if t.isoformat() >= limite:
+                        ev.append(_evento_para_dossie({**e, "t": t.isoformat(timespec="seconds")}))
                 except Exception:
                     pass
     var = []
@@ -1443,10 +1464,9 @@ def gerar_log_estudo():
     try:
         journal = subprocess.run(["journalctl", "--user", "-u", "sei-bot", "--since", "72 hours ago", "--no-pager"],
                                  capture_output=True, text=True, timeout=60).stdout
-    except Exception as e:
-        journal = f"(não consegui ler o journalctl: {e})"
-    journal = re.sub(r"\d{8,10}:[A-Za-z0-9_-]{30,}", "[TOKEN]", journal)
-    journal = "\n".join(re.sub(r"(AÇÃO [^:]+: texto · ).*", r"\1[texto omitido]", l) for l in journal.splitlines())
+    except (OSError, subprocess.SubprocessError):
+        journal = "não consegui ler o journalctl"
+    journal = _journal_para_dossie(journal)
     md = ["# Log para estudo — Já SEI!", "", f"Gerado em {agora:%d/%m/%Y %H:%M}. Versão "
           f"{(N.BASE / 'VERSAO.txt').read_text().strip() if (N.BASE / 'VERSAO.txt').exists() else '?'}.", "",
           "## Configuração", ""]
@@ -1505,13 +1525,13 @@ def gerar_log_estudo():
            f"- chamadas: {len(cl)} · ok: {sum(1 for e in cl if e.get('codigo') == 0)} · limite do plano: "
            f"{sum(1 for e in cl if e.get('limite'))} · outros erros: {sum(1 for e in cl if e.get('codigo') not in (0,) and not e.get('limite'))}"]
     if cl:
-        md.append(f"- duração: média {st.mean(e['segundos'] for e in cl) / 60:.1f} min · máx {max(e['segundos'] for e in cl) / 60:.1f} min")
+        md.append(f"- duração: média {st.mean(e.get('segundos', 0) for e in cl) / 60:.1f} min · máx {max(e.get('segundos', 0) for e in cl) / 60:.1f} min")
         por_cmd = {}
         for e in cl:
-            por_cmd.setdefault(e.get("comando", "")[:60], []).append(e["segundos"])
+            por_cmd.setdefault(e.get("comando", "")[:60], []).append(e.get("segundos", 0))
         md += [f"  - {k}: {len(v)}× · média {st.mean(v) / 60:.1f} min" for k, v in sorted(por_cmd.items(), key=lambda x: -len(x[1]))[:8]]
     tf = [e for e in ev if e["tipo"] == "tarefa"]
-    md += ["", "## Tarefas (7 dias)", ""] + [f"- {e['t'][:16]} · {e['nome']} · {e.get('minutos')} min · código {e.get('codigo')}"
+    md += ["", "## Tarefas (7 dias)", ""] + [f"- {e['t'][:16]} · {e.get('nome')} · {e.get('minutos')} min · código {e.get('codigo')}"
                                              for e in tf[-25:]] or ["- nenhuma"]
     ro = [e for e in ev if e["tipo"] == "rotina"]
     md += ["", "## Rotina noturna", ""] + [f"- {e['t'][:16]} · {e.get('etapa')} " +
@@ -1612,20 +1632,26 @@ def melhoria_relogio(agora):
     if not N.MELHORIA_ATIVA:
         return
     d = ler_melhoria()
-    reset = Q.proximo_reset_semanal(agora)
+    cota = Q.ler_cota()
+    reset = Q.proximo_reset_semanal(agora, cota)
     if reset:
         # só conta reinício que o robô viu agendado e passar: o "seg 04:00" menos 7 dias, logo depois de o plano
         # mudar de dia, daria um reinício que nunca houve (2026-11-22.2)
         prev = d.get("proximo_reset")
         if prev != reset.isoformat():
-            if prev and datetime.fromisoformat(prev) <= agora:
-                d["ultimo_reset"] = prev
+            # 2026-11-22.4: a passagem confirma o horário antigo se a agenda avançou um ciclo.
+            if prev:
+                anterior = datetime.fromisoformat(prev)
+                if anterior <= agora and reset == anterior + timedelta(days=7):
+                    d["ultimo_reset"] = prev
             d["proximo_reset"] = reset.isoformat()
             gravar_melhoria(d)
         if not d.get("ultimo_reset"):
             return
         inicio = datetime.fromisoformat(d["ultimo_reset"]) + timedelta(minutes=N.MELHORIA_APOS_RESET_MIN)
         chave = d["ultimo_reset"]                  # um por reinício: dois reinícios na mesma semana ISO são dois
+    elif Q.controle_semanal(cota):
+        return
     else:
         base = agora.date() - timedelta(days=(agora.weekday() - N.MELHORIA_DIA) % 7)
         inicio = datetime.combine(base, N._hm(N.MELHORIA_HORA))

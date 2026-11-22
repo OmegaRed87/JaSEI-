@@ -65,8 +65,8 @@ def ler_cota():
 def gravar_cota(d):
     try:
         N._gravar_json_atomico(ARQ_COTA, d)        # nunca deixa o arquivo pela metade (ler_cota devolveria {} e apagaria o histórico)
-    except Exception:
-        pass
+    except OSError:                              # 2026-11-22.4: registra (não derruba os 14 chamadores no meio)
+        N.evento("erro", onde="gravar_cota", erro="falha_gravacao_cota")
 
 
 def janela_atual(agora=None):
@@ -159,7 +159,7 @@ def proximo_reset_semanal(agora=None, c=None):
     c = c if c is not None else ler_cota()
     if not controle_semanal(c):
         return None
-    txt =(c.get("reset_semanal") or N.RESET_SEMANAL or "").strip().lower().replace("á", "a").replace("ç", "c")
+    txt = str(c.get("reset_semanal") or N.RESET_SEMANAL or "").strip().lower().replace("á", "a").replace("ç", "c")
     m = re.fullmatch(r"(seg|ter|qua|qui|sex|sab|dom)\w*\s+(\d{1,2})[:h](\d{2})", txt)
     if not m:
         return None
@@ -201,9 +201,9 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     pausa = pausa_semanal(c)
     if pausa:
         return False, pausa
-    if not N.PROTEGER_COTA:
-        return True, ""
     agora = agora or datetime.now()
+    if not N.PROTEGER_COTA:
+        return permite_janela(agora, c) if not ignorar_janela else (True, "")
     try:
         bloq = datetime.fromisoformat(c["bloqueado_ate"]) if c.get("bloqueado_ate") else None
     except Exception:
@@ -212,6 +212,10 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
         quando = f"{bloq:%d/%m %H:%M}" if bloq.date() != agora.date() else f"{bloq:%H:%M}"
         qual = "semanal" if c.get("bloqueio") == "semana" else "de 5 h"
         return False, f"o limite {qual} do Claude acabou e volta às {quando}"
+    if not ignorar_janela:
+        pode, motivo = permite_janela(agora, c)
+        if not pode:
+            return pode, motivo
     if not regra_manha or not N.no_intervalo(N.ROTINA_HORA, N.COTA_LIVRE_AS, agora) or AN.rotina_estendida(agora):
         return True, ""                          # regra_manha=False: análise profunda pedida à mão
     if na_reta_final(agora, c):
@@ -556,6 +560,36 @@ NOME_PERIODO = {"noturna": f"rotina da noite ({N.ROTINA_HORA}–{N.ROTINA_FIM})"
                 "geral": "só a regra geral (fora das duas rotinas)"}
 
 
+def teto_janela_batido(agora, c, registrar=False):
+    """2026-11-22.4: teto sobre a leitura recente da janela em curso."""
+    try:
+        fim = datetime.fromisoformat(c["fim"])
+        inicio = datetime.fromisoformat(c["inicio"]) if c.get("inicio") else fim - timedelta(hours=N.JANELA_CLAUDE_H)
+        leituras = [(datetime.fromisoformat(l["em"]), l) for l in c.get("leituras_janela", [])]
+        em, leitura = max(((em, l) for em, l in leituras if inicio <= em <= agora and (not l.get("fim") or datetime.fromisoformat(l["fim"]) == fim)),
+                          key=lambda par: par[0])
+        if agora < fim and agora - em <= timedelta(minutes=30):
+            pct = float(leitura["pct"])
+            if 0 <= pct <= 1:
+                teto = N.TETO_JANELA_NOITE if periodo_atual(agora) == "noturna" else N.TETO_JANELA_DIA
+                return (f"teto de 5 h do robô atingido (uso lido {pct:.0%}, teto {teto:.0%})", fim) if pct >= teto else None
+    except (KeyError, TypeError, ValueError):
+        pass
+    if registrar:
+        N.evento("cota", etapa="teto_janela_sem_leitura_recente")
+    return None
+
+
+def permite_janela(agora=None, c=None):
+    agora = agora or datetime.now()
+    limite = teto_janela_batido(agora, c if c is not None else ler_cota(), registrar=True)
+    if limite:
+        motivo, fim = limite
+        quando = f"{fim:%d/%m %H:%M}" if fim.date() != agora.date() else f"{fim:%H:%M}"
+        return False, f"{motivo}; a janela reinicia às {quando}"
+    return True, ""
+
+
 def cota_batida(agora=None, c=None):
     """(motivo, renova_em) do primeiro limite batido agora (janela de 5 h, semana do plano ou teto do dia do robô),
     ou None se nenhum. renova_em é datetime ou None (desconhecido)."""
@@ -576,6 +610,9 @@ def cota_batida(agora=None, c=None):
             pct, renova = None, None
         if pct is not None and pct >= 0.99 and (renova is None or renova > agora):
             return nome, renova
+    janela = teto_janela_batido(agora, c)
+    if janela:
+        return janela
     if controle_semanal(c) and not na_reta_final(agora, c):
         ok, texto = abaixo_do_teto(agora, c)
         if ok is False:
@@ -633,6 +670,9 @@ def virada_permite(agora=None):
         return False, f"o fim do limite de 5 h é regra da rotina do dia ({N.ROTINA_DIURNA_INICIO}–{N.ROTINA_DIURNA_FIM})"
     if not j or j[1] - agora > timedelta(minutes=N.VIRADA_MIN):
         return False, "fora do fim do limite de 5 h"
+    janela = teto_janela_batido(agora, c)
+    if janela:
+        return janela
     if controle_semanal(c) and not na_reta_final(agora, c):
         ok, texto = abaixo_do_teto(agora, c)
         if not ok:
@@ -919,7 +959,7 @@ def registrar_leitura_plano(d, fonte="lida no claude.ai"):
                 ini = fim - timedelta(hours=N.JANELA_CLAUDE_H)
                 c.update(inicio=ini.isoformat(timespec="minutes"), fim=fim.isoformat(timespec="minutes"), fonte=fonte)
                 c["leituras_janela"] = (c.get("leituras_janela", []) + [
-                    {"em": em, "pct": pct, "uso_robo": round(uso_desde(ini, c), 4)}])[-12:]
+                    {"em": em, "pct": pct, "fim": c["fim"], "uso_robo": round(uso_desde(ini, c), 4)}])[-12:]
                 medir_pp_janela(c, fim.isoformat(timespec="minutes"), pct, d.get("semana_pct"))
                 if pct >= 0.99:
                     c.update(bloqueado_ate=fim.isoformat(timespec="minutes"), bloqueio="janela")
@@ -1520,7 +1560,7 @@ def cmd_cota(texto=""):
             if m.group(3):
                 c["leituras_janela"] = (c.get("leituras_janela", []) + [{
                     "em": agora.isoformat(timespec="seconds"), "pct": min(100, int(m.group(3))) / 100,
-                    "uso_robo": round(uso_desde(ini_j, c), 4)}])[-12:]
+                    "fim": c["fim"], "uso_robo": round(uso_desde(ini_j, c), 4)}])[-12:]
             gravar_cota(c)
     linhas = linhas_cota(agora)
     linhas.insert(1, linha_leitura_plano())

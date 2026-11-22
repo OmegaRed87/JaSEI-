@@ -618,14 +618,14 @@ def atender_update(u):
         if "callback_query" in u:
             try:
                 tratar_botao(u["callback_query"])
-            except Exception as e:
-                N.evento("erro", onde="tratar botão", erro=repr(e)[:300])
+            except Exception:
+                N.evento("erro", onde="tratar botão", erro="falha_atendimento")
                 N.enviar("⚠️ Não consegui executar a ação. Tente de novo. Se o problema continuar, avise o administrador.", chat=chat)
         elif "message" in u:
             try:
                 tratar(u["message"])
-            except Exception as e:
-                N.evento("erro", onde="tratar mensagem", erro=repr(e)[:300])
+            except Exception:
+                N.evento("erro", onde="tratar mensagem", erro="falha_atendimento")
                 N.enviar("⚠️ Não consegui concluir o pedido. Tente de novo. Se o problema continuar, avise o administrador.", chat=chat)
 
 

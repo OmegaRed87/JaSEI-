@@ -30,8 +30,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 CACHE = BASE / "cache_dwg"
-VERSAO_LEITOR = 9                   # sobe quando o resumo muda: o cache antigo é refeito (8: rampas e K dos perfis, recortes das folhas;
-                                    # 9: linha que cruza a borda, imagem da folha sem viewport, área só do modelo)
+VERSAO_LEITOR = 10                  # 2026-11-22.4: arcos em DXF e validação do fim do JSON do DWG
 MAX_MORTES = 2                      # novas tentativas quando o leitor morre por sinal (falta de memória); na 3ª, erro definitivo
 TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
 TIMEOUT_LER = 600                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava); 2026-11-13: 420 → 600, imagem de todas as folhas (25 folhas = 210 s)
@@ -196,7 +195,14 @@ def ler_json_grande(caminho):
                     if len(objs) >= MAX_OBJETOS:
                         raise RuntimeError(f"desenho grande demais para o robô (mais de {MAX_OBJETOS} objetos)")
                     objs.append({k: o[k] for k in o.keys() & CAMPOS_USADOS})
-            break
+            if sinal() != "]":
+                raise RuntimeError("JSON do DWG truncado")
+            pos += 1
+        if sinal() != "}":
+            raise RuntimeError("JSON do DWG truncado")
+        pos += 1
+        if sinal():
+            raise RuntimeError("JSON do DWG com dados depois do objeto raiz")
     return header, objs
 
 
@@ -384,7 +390,9 @@ def do_dxf(arq):
             if t == "LINE":
                 e.update(t="LINE", p1=xy(x.dxf.start), p2=xy(x.dxf.end))
             elif t == "LWPOLYLINE":
-                e.update(t="PLINE", pts=[(p[0], p[1]) for p in x.get_points("xy")], fechada=bool(x.closed))
+                vertices = x.get_points("xyb")
+                e.update(t="PLINE", pts=[(px, py) for px, py, _ in vertices],
+                         bulges=[b for _, _, b in vertices], fechada=bool(x.closed))
             elif t == "POLYLINE":
                 e.update(t="PLINE", pts=[xy(v.dxf.location) for v in x.vertices], fechada=bool(x.is_closed))
             elif t == "ARC":
@@ -570,7 +578,13 @@ def comprimento(e):
         return math.dist(e["p1"], e["p2"])
     if e["t"] == "PLINE":
         p = e["pts"]
-        return sum(math.dist(a, b) for a, b in zip(p, p[1:] + (p[:1] if e["fechada"] else [])))
+        total = 0.0
+        bulges = e.get("bulges") or [0] * len(p)
+        for a, b, bulge in zip(p, p[1:] + (p[:1] if e["fechada"] else []), bulges):
+            corda = math.dist(a, b)
+            arco = abs(bulge)
+            total += corda * (arco + 1 / arco) * math.atan(arco) if arco > 1e-12 else corda
+        return total
     if e["t"] == "ARC":
         return ((e["a2"] - e["a1"]) % (2 * math.pi)) * e["r"]
     return 0.0
