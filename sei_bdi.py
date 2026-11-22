@@ -3,6 +3,7 @@ import re
 import unicodedata
 
 import openpyxl
+from openpyxl.utils import get_column_letter
 
 import sei_tabelas
 
@@ -43,19 +44,28 @@ def _ler(arq):
         for ws in wb:
             if re.search(r"(?<![A-Z])GAP(?![A-Z])", ws.title.upper()):     # a palavra GAP, não "MEGAPAV"
                 continue
-            for linha in ws.iter_rows(min_row=1, max_row=45):
-                blocos, erro = [], False
-                for c in linha:
-                    if isinstance(c.value, str) and c.value.strip().upper().startswith("BDI "):
-                        viz = ws.cell(c.row, c.column + 2)
-                        if isinstance(viz.value, (int, float)) and viz.value >= 1:
-                            blocos.append(round(viz.value - 1, 4))
-                        elif isinstance(viz.value, str) and viz.value.startswith("#"):
-                            erro = True
-                            alertas.append(f"{nome}, aba \"{ws.title}\", célula {viz.coordinate}: erro no arquivo "
-                                           f"da unidade ({viz.value}); esse BDI não foi lido")
-                if len(blocos) in (2, 4) and not erro:
-                    achados.append((ws.title, (blocos[1], blocos[3]) if len(blocos) == 4 else tuple(blocos)))
+            for numero, linha in enumerate(ws.iter_rows(min_row=1, max_row=45), 1):
+                rotulos = [c for c in linha if isinstance(c.value, str) and c.value.strip().upper().startswith("BDI ")]
+                vals = [ws.cell(c.row, c.column + 2).value for c in rotulos]   # só .value: EmptyCell (read_only) quebra no ==
+                pos = lambda k: f"{get_column_letter(rotulos[k].column + 2)}{rotulos[k].row}"
+                erros = [k for k, v in enumerate(vals) if isinstance(v, str) and v.startswith("#")]
+                nums = [v for v in vals if type(v) in (int, float) and v >= 1]
+                for k in erros:
+                    alertas.append(f'{nome}, aba "{ws.title}", célula {pos(k)}: erro no arquivo da unidade '
+                                   f'({vals[k]}); esse BDI não foi lido')
+                if not nums:
+                    continue                             # título ou rótulo sem valores: não é quadro
+                # 2026-11-22.6: quadro com parte dos valores faltando não vale (antes, 4 rótulos com 2 valores
+                # viravam um quadro de 2 com os números errados)
+                if len(rotulos) not in (2, 4) or len(nums) != len(rotulos):
+                    if not erros:
+                        sem = [pos(k) for k, v in enumerate(vals) if not (type(v) in (int, float) and v >= 1)]
+                        alertas.append(f'{nome}, aba "{ws.title}", linha {numero}: quadro de BDI incompleto '
+                                       f'(sem valor em {", ".join(sem) or "?"}; {len(rotulos)} rótulos); '
+                                       'esse quadro não foi lido')
+                    continue
+                blocos = [round(v - 1, 4) for v in nums]
+                achados.append((ws.title, (blocos[1], blocos[3]) if len(blocos) == 4 else tuple(blocos)))
         wb.close()
     except Exception as e:   # arquivo corrompido ou travado não pode derrubar a conferência
         return [], [f"{nome}: não consegui abrir o arquivo da unidade ({type(e).__name__})"]

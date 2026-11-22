@@ -926,15 +926,20 @@ def conferir_reservatorio(conf, ent):
     v_proj_q, td_proj = volume(qs)
     v_lei, td_lei = volume(min(qs, q_pre))
     vd = num(r.get("volume_proj"))
-    if vd is not None and vd + 1e-6 < v_lei * (1 - CRIT["tol"]):
+    if sem_saida:
+        declarado = f"Volume declarado de {fmt(vd, 1)} m³. " if vd is not None else ""
+        item(sec, "Volume", "ALERTA", declarado + f"Suficiência inconclusiva sem a descarga de fundo. "
+             f"Volume necessário estimado de {fmt(v_lei, 1)} m³ usando como premissa a vazão de antes da ocupação "
+             f"({fmt(q_pre * 1000, 1)} L/s), com chuva crítica de {td_lei} min.",
+             "Aron e Kibler (1990)", "bibliografia", fonte=fo)
+    elif vd is not None and vd + 1e-6 < v_lei * (1 - CRIT["tol"]):
         item(sec, "Volume", "VERIFICAR", f"Volume do reservatório de {fmt(vd, 1)} m³, menor que o necessário "
              f"({fmt(v_lei, 1)} m³) para a vazão de saída de {fmt(min(qs, q_pre) * 1000, 1)} L/s (limitada à de antes "
              f"da ocupação, {fmt(q_pre * 1000, 1)} L/s); chuva crítica de {td_lei} min.",
              f"{LEI}, art. 15, inciso V; Aron e Kibler (1990), em Tucci (org.), Drenagem Urbana, ABRH, 1995", "norma",
              fonte=fo)
     elif vd is not None:
-        item(sec, "Volume", "OK", f"Volume do reservatório de {fmt(vd, 1)} m³, até o necessário ({fmt(v_lei, 1)} m³"
-             + (", estimado com a saída de antes da ocupação" if sem_saida else "") + ").",
+        item(sec, "Volume", "OK", f"Volume do reservatório de {fmt(vd, 1)} m³ atende ao necessário ({fmt(v_lei, 1)} m³).",
              "Aron e Kibler (1990)", "bibliografia")
     z = num(r.get("talude_z"), 0) or 0
     b0, L_proj = num(r.get("largura_fundo")), num(r.get("comprimento_proj"))
@@ -1884,6 +1889,9 @@ def pendencias(conf):
     """Textos curtos dos apontamentos VERIFICAR (vão para a revisão das pendências da análise técnica)."""
     out = []
     for s in conf.secoes:
+        # 2026-11-22.6: estas seções e suas falhas ficam na conferência para o analista.
+        if s["id"].removeprefix("falha_") in {"bueiros", "dissipadores", "canais", "lencol", "lençol"}:
+            continue
         for it in s["itens"]:
             if it["status"] == "VERIFICAR":
                 out.append(f"🧮 {it['ref']}: {it['texto']}" + (f" ({it['base']})" if it["base"] else ""))

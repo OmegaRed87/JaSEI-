@@ -1428,6 +1428,9 @@ NOME_ROBO = "Já SEI!"
 
 # 2026-11-22.4: o que pode carregar texto digitado sai do dossiê; o resto fica legível para a 🧭
 def _evento_para_dossie(e):
+    if e.get("tipo") == "conta_claude":
+        e.pop("antes", None)
+        e.pop("agora", None)
     if e.get("tipo") == "lento" and e.get("acao") not in ("botão", "mensagem"):
         e["acao"] = "atendimento"
     if e.get("tipo") == "erro" and e.get("onde") in ("tratar botão", "tratar mensagem"):

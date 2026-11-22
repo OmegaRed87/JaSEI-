@@ -468,11 +468,18 @@ def do_dxf(arq):
 
 
 # ------------------------------------------------------------ resumo em texto
-def area_poligono(pts):
-    if len(pts) < 3:
-        return 0.0
-    s = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]))
-    return abs(s) / 2
+def area_poligono(pts, bulges=None):
+    lados = list(zip(pts, pts[1:] + pts[:1]))
+    area = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in lados) / 2
+    for (a, b), bulge in zip(lados, bulges or ()):
+        if abs(bulge) > 1e-12:
+            angulo = 4 * math.atan(bulge)
+            raio = math.dist(a, b) * (abs(bulge) + 1 / abs(bulge)) / 4
+            # Segmento circular com sinal. A série evita o cancelamento para arcos rasos.
+            delta = (angulo ** 3 / 6 * (1 - angulo ** 2 / 20) if abs(angulo) < .01
+                     else angulo - math.sin(angulo))
+            area += raio ** 2 * delta / 2
+    return abs(area)
 
 
 def dentro_poligono(p, poli):
@@ -856,7 +863,7 @@ def resumir(des, nome, extra=""):
             areas.append((f"{cam} (hachura {e['padrao'] or '?'})", e["area"], comprimento({**e, "t": "PLINE", "fechada": True})))
             hach[areas[-1][0]].append(e)
         elif t == "PLINE" and (e["fechada"] or (len(e["pts"]) > 3 and math.dist(e["pts"][0], e["pts"][-1]) < 1e-6)):
-            a = area_poligono(e["pts"])
+            a = area_poligono(e["pts"], e.get("bulges"))
             if a > 0:
                 areas.append((cam, a, comprimento(e)))
 

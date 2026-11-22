@@ -340,11 +340,19 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
         for r in range(lin + 2, ws.max_row + 1):
             g = lambda campo: ws.cell(r, cols[campo]).value if campo in cols else None
             item, desc = g("item"), g("descricao")
-            for campo in ("unit", "unit_bdi", "parcial", "total", "quant"):
+            obrigatorios = ("unit", "unit_bdi", "parcial", "quant")
+            servico = any(
+                (valor := wsf.cell(r, cols[campo]).value) is not None and str(valor).strip() not in ("", "-", "–", "—")
+                for campo in (*obrigatorios, "codigo", "un") if campo in cols   # título de grupo traz "-" em código/un
+            )
+            for campo in (*obrigatorios, "total"):
                 v = g(campo)
                 if campo in cols and v is None and wsf.cell(r, cols[campo]).data_type == "f":
                     achar("atenção", ws.title, ws.cell(r, cols[campo]).coordinate,
                           f"fórmula sem resultado (item {item or '?'}) mesmo após a tentativa de recálculo")
+                elif servico and campo in obrigatorios and (v is None or isinstance(v, str) and not v.strip()):
+                    achar("atenção", ws.title, ws.cell(r, cols[campo]).coordinate,
+                          f"célula obrigatória em branco (item {item or '?'}); confira a linha de serviço")
                 if campo in cols and (ws.cell(r, cols[campo]).data_type == "e" or
                                       isinstance(v, str) and v.startswith(ERROS_EXCEL)):
                     achar("erro", ws.title, ws.cell(r, cols[campo]).coordinate,
@@ -354,7 +362,7 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                 achar("atenção", ws.title, ws.cell(r, cols["unit"]).coordinate,
                       f"item {item}: unitário gravado como texto ('{g('unit')}'); confira a fórmula (UPPER no PROCV?)")
             tot = num(g("total"))
-            if tot is not None and unit is None and parc is None:
+            if not servico and tot is not None and unit is None and parc is None:
                 if soma_grupo:                                  # total do grupo = soma dos parciais acima
                     if abs(tot - soma_grupo) > 0.05:
                         achar("erro", ws.title, ws.cell(r, cols["total"]).coordinate,
@@ -369,7 +377,7 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                     soma_totais = 0.0
                 continue
             if unit is None or ubdi is None:
-                if desc and str(desc).strip():
+                if not servico and desc and str(desc).strip():
                     grupo = norm(desc)                       # título do grupo (ex.: "1.3 ADMINISTRAÇÃO")
                 continue
             n_itens += 1

@@ -62,10 +62,18 @@ def ler_cota():
         return {}
 
 
+_TROCA_COTA = "_troca_conta"
+
+
 FALHA_GRAVACAO_COTA = "⚠️ Falha ao gravar as regras de uso do Claude. Tente novamente."
 
 
 def gravar_cota(d):
+    # 2026-11-22.6: até o término da troca, preserve o vínculo mesmo se /cota zerar for usado.
+    if _TROCA_COTA not in d:
+        troca = ler_cota().get(_TROCA_COTA)
+        if troca:
+            d = {**d, _TROCA_COTA: troca}
     try:
         N._gravar_json_atomico(ARQ_COTA, d)        # nunca deixa o arquivo pela metade (ler_cota devolveria {} e apagaria o histórico)
     except OSError:                              # 2026-11-22.5: sinaliza sem relançar
@@ -1184,38 +1192,46 @@ def arq_cota_de(conta):
 def conferir_conta():
     """Se a conta do Claude Code mudou (e-mail, organização ou plano), troca a cota e o leitor de uso para a nova.
     Devolve True se trocou."""
-    nova = conta_logada()
-    if not nova:
+    logada = conta_logada()
+    if not logada:
         return False
-    antes = ler_conta()
-    # O limite é da organização e do plano, não do e-mail: em 10/11/2026 o mesmo e-mail passou de Pro para Team e o
-    # robô seguiu medindo a semana pelo plano antigo. Campo vazio na resposta não conta como troca.
-    if antes.get("email") == nova["email"] and all(not nova[k] or (antes.get(k) or nova[k]) == nova[k]
-                                                   for k in ("org", "plano")):
-        if antes != nova:                        # só completou um campo que faltava
-            N._gravar_json_atomico(ARQ_CONTA, nova)
-        return False
-    if antes.get("email"):
-        with COTA_TRAVA:
-            PASTA_COTAS.mkdir(parents=True, exist_ok=True)
-            N._gravar_json_atomico(arq_cota_de(antes), ler_cota())
-            c, conhecida = {}, False
-            try:            # 2026-11-18.2: só a da mesma conta + organização + plano. A guardada só pelo e-mail (antes de
-                c, conhecida = json.loads(arq_cota_de(nova).read_text(encoding="utf-8")), True   # 11/11) era de outro
-            except Exception:                    # plano: em 16/11 a conta Team herdou a janela medida no Pro de outubro
-                pass
-            if not gravar_cota(c):
+    with COTA_TRAVA:
+        c = ler_cota()
+        troca = c.get(_TROCA_COTA)
+        if troca:
+            antes, nova, conhecida = troca["antes"], troca["nova"], troca["conhecida"]
+        else:
+            nova, antes = logada, ler_conta()
+            # O limite é da organização e do plano. Campo vazio na resposta não conta como troca.
+            if antes.get("email") == nova["email"] and all(
+                    not nova[k] or (antes.get(k) or nova[k]) == nova[k] for k in ("org", "plano")):
+                if antes != nova:
+                    N._gravar_json_atomico(ARQ_CONTA, {k: v or antes.get(k, "") for k, v in nova.items()})
                 return False
-    ARQ_CONTA.parent.mkdir(parents=True, exist_ok=True)
-    N._gravar_json_atomico(ARQ_CONTA, nova)
-    try:
-        cfg = json.loads(ARQ_CLAUDE.read_text(encoding="utf-8"))
-    except Exception:
-        cfg = {}
-    cfg["email"] = nova["email"]
-    N._gravar_json_atomico(ARQ_CLAUDE, cfg)
-    if not antes.get("email"):                   # primeira vez: só anota a conta atual
-        return False
+            if antes.get("email"):
+                PASTA_COTAS.mkdir(parents=True, exist_ok=True)
+                N._gravar_json_atomico(arq_cota_de(antes), c)
+                c, conhecida = {}, False
+                try:            # só a da mesma conta + organização + plano
+                    c, conhecida = json.loads(arq_cota_de(nova).read_text(encoding="utf-8")), True
+                except Exception:
+                    pass
+                # A cota nova e o registro de retomada entram juntos. Uma falha posterior não rearquiva a cota.
+                c[_TROCA_COTA] = {"antes": antes, "nova": nova, "conhecida": conhecida}
+                if not gravar_cota(c):
+                    return False
+        ARQ_CONTA.parent.mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(ARQ_CONTA, nova)
+        try:
+            cfg = json.loads(ARQ_CLAUDE.read_text(encoding="utf-8"))
+        except Exception:
+            cfg = {}
+        cfg["email"] = nova["email"]
+        N._gravar_json_atomico(ARQ_CLAUDE, cfg)
+        if not antes.get("email"):               # primeira vez: só anota a conta atual
+            return False
+        del c[_TROCA_COTA]
+        N._gravar_json_atomico(ARQ_COTA, c)
     PLANO.update(ok=None, dados={}, motivo="", ultima="", ts=0.0, avisou="", login_em=0)
     N.evento("conta_claude", antes=antes.get("email", ""), agora=nova["email"], plano=nova["plano"], conhecida=conhecida)
     N.enviar(f"🔄 <b>A conta do Claude mudou</b>: {N.esc(rotulo_conta(antes))} → <b>{N.esc(rotulo_conta(nova))}</b>.\n"
@@ -1554,6 +1570,9 @@ def cmd_cota(texto=""):
             return
     m = re.fullmatch(r"semana\s+(seg|ter|qua|qui|sex|s[aá]b|dom)\w*\s+(\d{1,2})[:h](\d{2})", arg)
     if m:
+        if int(m.group(2)) > 23 or int(m.group(3)) > 59:
+            N.enviar("❌ Não entendi o horário. Mande no formato: /cota semana qui 15:00")
+            return
         valor = f"{m.group(1).replace('á', 'a')} {int(m.group(2)):02d}:{m.group(3)}"
         with COTA_TRAVA:
             c = ler_cota()
@@ -1562,15 +1581,15 @@ def cmd_cota(texto=""):
         if not gravou:
             N.enviar(FALHA_GRAVACAO_COTA)
             return
-        if not proximo_reset_semanal(agora):
-            N.enviar("❌ Não entendi o horário. Mande no formato: /cota semana qui 15:00")
-            return
     elif arg.startswith("semana") and not re.fullmatch(r"semana\s+(\d{1,3})\s*%", arg):
         N.enviar("ℹ️ Use /cota semana <dia> <hora> (reinício semanal) ou /cota semana <N>% (quanto já foi usado), como "
                "aparece em claude.ai → Configurações → Uso. Exemplos: /cota semana sab 13:00 · /cota semana 5%")
         return
     m = re.fullmatch(r"(\d{1,2})[:h](\d{2})(?:\s+(\d{1,3})\s*%)?", arg)
     if m:
+        if int(m.group(1)) > 23 or int(m.group(2)) > 59:
+            N.enviar("❌ Não entendi o horário. Mande no formato: /cota 18:50 70%")
+            return
         fim = proxima(f"{int(m.group(1)):02d}:{m.group(2)}", agora)
         if fim - agora > timedelta(hours=N.JANELA_CLAUDE_H):
             N.enviar(f"❌ Esse horário está a mais de {N.JANELA_CLAUDE_H} h daqui. Mande o horário em que o limite de 5 h atual reinicia.")

@@ -190,8 +190,7 @@ class Programacao(unittest.TestCase):
             pdf.touch()
             with patch.object(M, "BASE", raiz), patch("builtins.print") as aviso:
                 self.assertNotIn(pdf, [p for _, p in M.candidatos_limpeza(agora)])
-                aviso.assert_called_once()
-                self.assertIn("GERCON", aviso.call_args.args[0])
+                aviso.assert_any_call("Limpeza de PDF adiada: estado ilegível em GERCON.")
 
     def test_tetos_janela_por_periodo_e_leitura_velha(self):
         agora = datetime(2026, 11, 23, 14)

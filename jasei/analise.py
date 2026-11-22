@@ -557,7 +557,10 @@ def instrucao_de(arquivo_comando, argumento):
             N.modulo_resumo().gerar_mapa()
         except Exception as e:
             print(f"(mapa da caixa: {e})")
-    grava = "o analise.json" if arquivo_comando.startswith("analisar") else "o arquivo pedido"
+    grava = "o arquivo pedido"
+    if arquivo_comando.startswith("analisar"):
+        grava = ("o analise.json e os demais arquivos de saída exigidos pelo comando "
+                 "(inclusive calculos_entrada.json quando exigido)")
     # Caminho exato da pasta: sem ele o modelo procura "26.18…" e a pasta é "26_18…" (no comparativo de 18/10/2026
     # o Sonnet concluiu que o processo não existia e desistiu)
     pasta = pasta_do_processo(argumento) if re.fullmatch(r"[\d.\-/]+", str(argumento).strip()) else None
