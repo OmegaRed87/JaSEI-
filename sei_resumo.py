@@ -1131,7 +1131,7 @@ def resumo_mensagens(numero):
         return [cartao_processo(numero)["texto"]]
     valores = valores_das_colunas(reg, a, origem, chaves_da_pasta(pasta, a))
     ordem = colunas_da_planilha()
-    blocos = [f"📋 <b>Completo</b> · {h(valores['Processo'])}\n<i>Toque nas citações para abrir os textos longos.</i>"]
+    blocos = [f"📋 <b>Completo</b> · {h(valores['Processo'])}\n<i>Toque nos blocos recolhidos para abrir os textos longos.</i>"]
     secoes = [(t.replace("GEREST", un()), [c for c in cols if c in ordem]) for t, cols in SECOES]
     sobra = [c for c in ordem if not any(c in cols for _, cols in secoes)]
     if sobra:
@@ -1167,7 +1167,9 @@ def resumo_mensagens(numero):
             atual += "\n\n" + x
         blocos.append(atual)
     for titulo, cols in secoes:
-        itens = [x for x in (item_completo(nome, valores.get(nome, "")) for nome in cols) if x]
+        itens = [x for x in (
+            item_completo(nome.replace("GEREST", un()), valores.get(nome, "")) for nome in cols
+        ) if x]
         if not itens:
             continue
         icone, _, nome_secao = titulo.partition(" ")

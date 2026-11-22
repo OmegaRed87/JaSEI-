@@ -668,7 +668,7 @@ def criar_novo_no_sei(nid):
                     else:
                         painel.concluir(N.esc(r.get("mensagem") or "A criação não terminou.") + (
                             "\n📎 Salvei uma imagem da tela em <code>diagnostico/</code>." if r.get("diagnostico") else ""), "⚠️")
-                        N.enviar("Nada foi criado no SEI. Corrija o que for preciso e tente de novo.",
+                        N.enviar("Não consegui confirmar a criação. Confira no SEI se o processo foi criado antes de tentar de novo.",
                                botoes={"inline_keyboard": [[N.b("◀️ Voltar", f"np:vw:{nid}")]]})
                     SC.avisar_erro_admin(1, [r.get("mensagem", "")])
                     return

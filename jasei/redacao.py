@@ -1249,7 +1249,7 @@ def fechar_revisao(digitos):
         if grupos[s]:
             itens = "\n".join(f"• {N.esc(x['texto'][:110])}" for x in grupos[s][:12])
             linhas.append(f"<blockquote expandable><b>{rot}</b>\n{itens}</blockquote>")
-    N.enviar("\n".join(linhas)[:4000], html=True)
+    N.enviar("\n".join(linhas), html=True)
     modelos = PN.ler_modelos()
     alvo = "at_correcoes" if grupos["mantida"] else "at_aprovacao"
     recomendado = next((i for i, m in enumerate(modelos) if m.get("id") == alvo), None)

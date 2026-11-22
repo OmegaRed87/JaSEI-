@@ -1095,7 +1095,7 @@ def conferencia_leve(hm="", tentativa=1):
                  ([f"🔄 Subiram na lista (andamento na {sei_unidades.ativa()}) {len(subiram)}: {lista(subiram)}"] if subiram else []) + \
                  ([f"📤 Saíram {len(sairam)}: {lista(sairam)}"] if sairam else []) + \
                  ([f"🌙 {N.plural(len(analisar), 'vai', 'vão')} para a análise da rotina da noite: {lista(analisar)}"]
-                  if analisar else ["🧠 Nenhum precisou de análise nova (sem andamento no processo)."]) + triagem + \
+                  if analisar else ["🧠 Nenhum processo entrou na fila de análise da noite nesta verificação."]) + triagem + \
                  ([f"📋 Ordem da caixa: comparei só os {sum(v.get('olhados', 0) for v in corte.values())} do topo; "
                    f"os {sum(v.get('iguais_ate_o_fim', 0) for v in corte.values())} de baixo estão na mesma ordem da "
                    "última verificação (sem movimento)"] if corte else [])
@@ -1432,6 +1432,8 @@ def gerar_log_estudo():
                 try:
                     e = json.loads(l)
                     if e.get("t", "") >= limite:
+                        if e.get("tipo") == "lento" and e.get("acao") not in ("botão", "mensagem"):
+                            e["acao"] = "atendimento"
                         ev.append(e)
                 except Exception:
                     pass
@@ -1772,7 +1774,7 @@ def enviar_melhorias(pasta, res):
                                              f"<i>({esc(s.get('esforco'))})</i>" for i, s in enumerate(sug[:10], 1)]
     linhas += ["", "<i>Nada foi alterado. Para aplicar, peça ao Claude Code no Pi citando o id (ex.: M-…-1); "
                    f"tudo está em {esc(pasta.relative_to(N.BASE))}/.</i>"]
-    N.enviar("\n".join(linhas)[:4000], html=True)
+    N.enviar("\n".join(linhas), html=True)
     cartoes = []
     for s in sug:
         cor = CORES_PRIORIDADE.get(s.get("prioridade"), "#5b6862")

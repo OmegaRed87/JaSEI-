@@ -440,6 +440,20 @@ def sem_tags(t):
     return _html.unescape(re.sub(r"</?[a-z][^>]*>", "", t))
 
 
+def partes_do_telegram(texto, limite=3900):
+    """Divide texto simples, preferindo o fim de uma seção ou linha."""
+    while len(texto) > limite:
+        corte = texto.rfind("\n\n", limite // 2, limite)
+        if corte < 0:
+            corte = texto.rfind("\n", limite // 2, limite)
+        if corte < 0:
+            corte = texto.rfind(" ", limite // 2, limite)
+        corte = limite if corte < 0 else corte + 1
+        yield texto[:corte]
+        texto = texto[corte:]
+    yield texto
+
+
 def enviar(texto, chat=None, html=False, botoes=None, previa=""):
     """html=True usa a formatação do Telegram (<b>, <i>, <blockquote>...). Se o Telegram
     recusar a formatação, a mensagem vai em texto simples. previa: endereço mostrado como prévia
@@ -462,12 +476,13 @@ def enviar(texto, chat=None, html=False, botoes=None, previa=""):
     elif html:
         texto = sem_tags(texto)
     ultimo = None
-    for i in range(0, len(texto) or 1, 3900):
-        dados = {"chat_id": chat or chat_atual(), "text": texto[i:i + 3900]}
-        if botoes and i + 3900 >= len(texto):
+    partes = list(partes_do_telegram(texto))
+    for i, parte in enumerate(partes, 1):
+        dados = {"chat_id": chat or chat_atual(), "text": parte}
+        if botoes and i == len(partes):
             dados["reply_markup"] = json.dumps(botoes, ensure_ascii=False)
         if opcoes_previa:                          # sem prévia nos pedaços do meio; a do PDF vai no último
-            dados["link_preview_options"] = opcoes_previa if i + 3900 >= len(texto) else json.dumps({"is_disabled": True})
+            dados["link_preview_options"] = opcoes_previa if i == len(partes) else json.dumps({"is_disabled": True})
         try:
             ultimo = api("sendMessage", dados, timeout=30).get("result", {}).get("message_id")
         except Exception as e:
@@ -484,14 +499,23 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
     chat = chat or chat_atual()
     if not msg_id:
         return enviar(texto, html=html, botoes=botoes, chat=chat)
-    dados = {"chat_id": chat, "message_id": msg_id, "text": texto[:4000]}
+    primeira, restante = texto, ""
+    if len(texto) > 4000:
+        texto = sem_tags(texto) if html else texto
+        html = False
+        primeira = next(partes_do_telegram(texto))
+        restante = texto[len(primeira):]
+    dados = {"chat_id": chat, "message_id": msg_id, "text": primeira}
     if html:
         dados["parse_mode"] = "HTML"
-    dados["reply_markup"] = json.dumps(botoes or {"inline_keyboard": []}, ensure_ascii=False)
+    dados["reply_markup"] = json.dumps((botoes if not restante else None) or {"inline_keyboard": []},
+                                       ensure_ascii=False)
     EDICAO.ok = False
     try:
         api("editMessageText", dados, timeout=30)
         EDICAO.ok = True
+        if restante:
+            return enviar(restante, botoes=botoes, chat=chat) or msg_id
         return msg_id
     except urllib.error.HTTPError as e:
         corpo = ""
@@ -524,8 +548,9 @@ def enviar_arquivo(caminho, legenda=""):
         api("sendDocument", {"chat_id": chat_atual(), "caption": legenda[:1000]}, arquivo=caminho,
             timeout=max(120, int(tam / 50_000)))      # arquivos grandes: até ~15 min de envio
     except Exception as e:
-        enviar(f"❌ Não consegui enviar o arquivo pelo Telegram. Peça de novo; se o erro continuar, avise o administrador. "
-               f"(O arquivo ficou em {caminho}. Detalhe: {e})")
+        evento("erro", onde="enviar arquivo", erro=type(e).__name__)
+        enviar("❌ Não consegui enviar o arquivo pelo Telegram. Peça de novo. "
+               "Se o problema continuar, avise o administrador.")
 
 
 INTERVALO_EDICAO_S = 8          # de quantos em quantos segundos a barra de progresso é atualizada

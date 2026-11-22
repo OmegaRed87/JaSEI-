@@ -192,12 +192,13 @@ MENUS = {
               "Botões do cartão:\n"
               "📎 <b>Documentos</b> · cada documento, com análise e download\n"
               "📋 <b>Completo</b> · todas as informações do processo\n"
-              "🔬 <b>Análise aprofundada</b> · lê todos os documentos e confere nas normas (sem análise ainda: "
-              "🧠 <b>Analisar</b>)\n"
+              "🧠 <b>Analisar o processo</b> · lê os documentos e sugere uma resposta\n"
+              "🔬 <b>Análise aprofundada</b> · confere também os pontos técnicos nas normas\n"
               "🔄 <b>Atualizar do SEI</b> · lê o processo de novo no SEI\n"
               "📝 <b>Produzir documento</b> · análise técnica, termo, despacho e outros\n"
               "<b>Mais ações</b> · corrigir a análise, revisão processual, preparar envio, acompanhar\n\n"
-              "Quando o processo tem andamento novo, a análise é atualizada sozinha.\n\n"
+              "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
+              "Se eu identificar uma mudança que exige análise, posso encaminhá-la para a rotina da noite.\n\n"
               "Nas listas, toque em <b>/p_…</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
               [[N.b("▶️ Próximo", "aj:guia2")], [N.b("🏠 Início", "aj:inicio")]]),
     "guia2": ("ℹ️ <b>Como funciona</b> · 2 de 3 · <i>caixa, busca e etiquetas</i>\n\n"
@@ -213,12 +214,12 @@ MENUS = {
               "Viram etiquetas nos processos e sinônimos na busca.",
               [[N.b("◀️ Anterior", "aj:guia1"), N.b("▶️ Próximo", "aj:guia3")], [N.b("🏠 Início", "aj:inicio")]]),
     "guia3": ("ℹ️ <b>Como funciona</b> · 3 de 3 · <i>segurança</i>\n\n"
-              "🔒 Não envio, não tramito e não assino nada sem a sua confirmação. Documento criado no SEI fica "
-              "como rascunho para você conferir.\n"
-              "🔒 Assinatura só com a sua matrícula e senha do SEI. Apago a mensagem da senha assim que leio e "
-              "não a guardo.\n"
-              "🔒 A análise é rascunho: o servidor sempre revisa antes de qualquer ato.\n"
-              "🔒 Só pessoas liberadas pelo administrador usam o Já SEI!. O nível de acesso define o que cada uma "
+              "🔒 Crio minutas no SEI para você conferir. Para tramitar um processo, confira o destino "
+              "e conclua o envio no SEI. A assinatura exige sua confirmação.\n"
+              "🔒 A assinatura usa sua matrícula e senha do SEI. Se você digitar a senha aqui, "
+              "tento apagar a mensagem assim que a recebo.\n"
+              "🔒 Confira a análise antes de usar o conteúdo em um ato oficial.\n"
+              "🔒 O administrador libera o acesso ao Já SEI! O nível de acesso define o que cada pessoa "
               "pode fazer.\n\n"
               "As conversas com robôs do Telegram não têm criptografia de ponta a ponta: documentos e "
               "planilhas enviados passam pelos servidores do Telegram.",
@@ -294,8 +295,7 @@ PERGUNTAS = {
                   "foco. (ex.: \"licitações e contratos de obras\", \"nomeações na SEINFRA\", \"tudo sobre o IMAS\")",
     "dom_palavra": ("📌 Qual é a nova <b>palavra monitorada</b> do Diário? (ex.: GEREST, o seu nome, Corredor T-7)\n"
                     "Nome com mais de uma palavra é procurado inteiro, na ordem em que você escrever: não precisa de aspas."),
-    "senha_assinatura": "🔑 Digite a sua <b>senha do SEI</b> para assinar.\nApago a mensagem <b>assim que ler</b>. "
-                        "A senha não fica guardada e só é usada nesta assinatura.",
+    "senha_assinatura": "🔑 Digite a sua <b>senha do SEI</b> para assinar.\nTento apagar a mensagem assim que a recebo.",
 }
 
 
@@ -636,9 +636,12 @@ def _responder_pergunta(texto):
         msg_senha = getattr(N.ATUAL, "msg_id", None)
         if msg_senha:                            # apaga a mensagem com a senha na hora
             try:
-                N.api("deleteMessage", {"chat_id": N.chat_atual(), "message_id": msg_senha}, timeout=15)
+                resposta = N.api("deleteMessage", {"chat_id": N.chat_atual(), "message_id": msg_senha}, timeout=15)
+                apagada = resposta.get("ok") is True
             except Exception:
-                N.enviar("⚠️ Não consegui apagar a mensagem com a senha: apague-a você mesmo na conversa.")
+                apagada = False
+            if not apagada:
+                N.enviar("⚠️ Não consegui apagar a mensagem com a senha. Apague-a na conversa.")
         digitos, _, ordem = extra.partition(":")
         RD.assinar(digitos, ordem, senha=texto)
     elif acao == "marcar":                           # do cartão o número vem no extra; do painel, no texto

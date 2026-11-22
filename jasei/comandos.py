@@ -205,7 +205,7 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     if not tem_analise:
         analise = N.b("🧠 Analisar o processo", f"anl:{digitos}")
     elif profundidade == "minuciosa":
-        analise = N.b("🔬 Refazer aprofundada", f"am:{digitos}")
+        analise = N.b("🔬 Refazer análise", f"am:{digitos}")
     else:
         analise = N.b("🔬 Análise aprofundada", f"am:{digitos}")
     # 2026-11-14.2 (cartão em 2 colunas, 3–4 linhas): ler · analisar · produzir · mais. 📐 Desenhos fica no filtro da aba

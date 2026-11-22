@@ -392,7 +392,8 @@ def main():
     # ------------------------------------------------------------ aba Caixa
     pos = {nome: i + 1 for i, (nome, _) in enumerate(COLUNAS)}
     L = lambda nome: get_column_letter(pos[nome])
-    cabecalho(ws, COLUNAS)
+    unidade = sei_unidades.ativa()
+    cabecalho(ws, [(nome.replace("GEREST", unidade), largura) for nome, largura in COLUNAS])
     for i, l in enumerate(linhas, 2):
         g, a_ = f"{L('Dias de tramitação')}{i}", f"{L('Dias na unidade')}{i}"
         l["Dias de tramitação"] = f'=IF({L("Autuação")}{i}="","",INT(TODAY()-INT({L("Autuação")}{i})))'
@@ -455,7 +456,7 @@ def main():
         por = f"{por} ({x['usuario']})" if por and x.get("usuario") else (por or x.get("usuario", ""))
         if re.fullmatch(r"\d{6,9}", (x.get("documento") or "").strip()):   # número solto: não era da árvore
             x = {**x, "documento": "", "documento_data": "",
-                 "motivo": "saída sem documento oficial da GEREST (tramitado sem despacho da unidade)"}
+                 "motivo": f"saída sem documento oficial da {unidade} (tramitado sem despacho da unidade)"}
         doc = x.get("documento", "")
         if doc and x.get("documento_data"):
             doc += f", de {x['documento_data']}"
@@ -509,7 +510,7 @@ def main():
             ("Com andamento novo desde a última coleta",
              f'=COUNTIF({andam},"*novo(s) andamento*")+COUNTIF({andam},"Primeira coleta*")'),
             ("Saíram da unidade desde a última coleta", len(sairam)),
-            ("Fora da competência da GEREST (encaminhar)", f'=COUNTIF({rng("Competência da GEREST")},"Não*")'),
+            (f"Fora da competência da {unidade} (encaminhar)", f'=COUNTIF({rng("Competência da GEREST")},"Não*")'),
             ("Média de dias na unidade", f'=IFERROR(ROUND(AVERAGE({rng("Dias na unidade")}),0),"")')]:
         linha += 1
         indicador(linha, rotulo, formula)
@@ -587,11 +588,11 @@ def main():
         ("Classificação, provável resposta...", "Rascunho do Claude Code a partir dos documentos e das normas "
                                                 "da pasta 'normas'. Conferir sempre antes de usar."),
         ("Saíram da unidade", f"Saídas dos últimos {SAIDAS_DIAS} dias (enviados, concluídos ou sobrestados): como, "
-                              "para onde, quando, por quem e o documento da GEREST que justificou a saída, com um "
+                              f"para onde, quando, por quem e o documento da {unidade} que justificou a saída, com um "
                               "trecho do texto. Cada saída é pesquisada uma vez só, na leitura da caixa em que é notada."),
         ("Mais problemáticos", "Ordenados por prioridade, dias na unidade, confiança baixa, documentos sem "
                                "acesso e ausência de análise."),
-        ("Competência da GEREST", "Sim, Não (encaminhar a…) ou Em parte, pela análise do Claude com base nos regimentos. "
+        (f"Competência da {unidade}", "Sim, Não (encaminhar a…) ou Em parte, pela análise do Claude com base nos regimentos. "
                                   "Linhas fora da competência ficam em laranja."),
         ("Cores", "Prioridade: vermelho alta, amarelo média, verde baixa. Dias na unidade e dias atribuído: verde até "
                   "15 dias, amarelo perto de 15, vermelho a partir de 60."),

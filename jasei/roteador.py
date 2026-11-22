@@ -620,15 +620,13 @@ def atender_update(u):
                 tratar_botao(u["callback_query"])
             except Exception as e:
                 N.evento("erro", onde="tratar botão", erro=repr(e)[:300])
-                N.enviar(f"⚠️ Não consegui atender o botão por um erro interno. Tente de novo; se repetir, avise o "
-                       f"administrador. ({e})")
+                N.enviar("⚠️ Não consegui executar a ação. Tente de novo. Se o problema continuar, avise o administrador.", chat=chat)
         elif "message" in u:
             try:
                 tratar(u["message"])
             except Exception as e:
                 N.evento("erro", onde="tratar mensagem", erro=repr(e)[:300])
-                N.enviar(f"⚠️ Não consegui atender a mensagem por um erro interno. Tente de novo; se repetir, avise o "
-                       f"administrador. ({e})")
+                N.enviar("⚠️ Não consegui concluir o pedido. Tente de novo. Se o problema continuar, avise o administrador.", chat=chat)
 
 
 def _trabalhar_fila(f):
@@ -642,10 +640,7 @@ def _trabalhar_fila(f):
             f["ocupada"] = False
             seg = time.time() - inicio
             if seg > N.LENTO_SEG:
-                o = u.get("callback_query") or {}
-                acao = (o.get("data") or "")[:40] if o else ((u.get("message") or {}).get("text") or "arquivo")[:40]
-                if re.fullmatch(r"\s*\d[\d.\-/\s]*", acao or ""):
-                    acao = "número"
+                acao = "botão" if "callback_query" in u else "mensagem"
                 N.evento("lento", acao=acao, segundos=round(seg, 1))
 
 
