@@ -1611,19 +1611,32 @@ def melhoria_relogio(agora):
     tenta de novo a cada 20 min. Plano sem limite semanal: cai no dia/hora fixos MELHORIA_DIA/MELHORIA_HORA."""
     if not N.MELHORIA_ATIVA:
         return
+    d = ler_melhoria()
     reset = Q.proximo_reset_semanal(agora)
     if reset:
-        inicio = reset - timedelta(days=7) + timedelta(minutes=N.MELHORIA_APOS_RESET_MIN)
+        # só conta reinício que o robô viu agendado e passar: o "seg 04:00" menos 7 dias, logo depois de o plano
+        # mudar de dia, daria um reinício que nunca houve (2026-11-22.2)
+        prev = d.get("proximo_reset")
+        if prev != reset.isoformat():
+            if prev and datetime.fromisoformat(prev) <= agora:
+                d["ultimo_reset"] = prev
+            d["proximo_reset"] = reset.isoformat()
+            gravar_melhoria(d)
+        if not d.get("ultimo_reset"):
+            return
+        inicio = datetime.fromisoformat(d["ultimo_reset"]) + timedelta(minutes=N.MELHORIA_APOS_RESET_MIN)
+        chave = d["ultimo_reset"]                  # um por reinício: dois reinícios na mesma semana ISO são dois
     else:
         base = agora.date() - timedelta(days=(agora.weekday() - N.MELHORIA_DIA) % 7)
         inicio = datetime.combine(base, N._hm(N.MELHORIA_HORA))
+        chave = semana_iso(base)
+        if agora.time() < N._hm(N.MELHORIA_HORA):  # dias de recuperação também só a partir da hora fixa
+            return
     if not inicio <= agora < inicio + timedelta(days=3) or agora.time() >= N._hm(N.MELHORIA_ATE):
         return
     if ROTINA.get("em_curso") or N.tarefa.ocupada() or R.varredura_em_curso() or noite_pendente(agora):
         return
-    d = ler_melhoria()
-    sexta = inicio.date()
-    if semana_iso(sexta) in d.get("feitas", []):
+    if chave in d.get("feitas", []):
         return
     try:
         if agora - datetime.fromisoformat(d.get("tentativa", "")) < timedelta(minutes=20):
@@ -1635,7 +1648,7 @@ def melhoria_relogio(agora):
         return                                     # janela já gasta pela metade: espera a próxima começar
     d["tentativa"] = agora.isoformat(timespec="seconds")
     gravar_melhoria(d)
-    N.em_thread(avaliar_agentes, False, semana_iso(sexta))
+    N.em_thread(avaliar_agentes, False, semana_iso(inicio.date()), chave)
 
 
 def dossie_qualidade(desde):
@@ -1699,7 +1712,7 @@ def dossie_qualidade(desde):
     return "\n".join(md)
 
 
-def avaliar_agentes(manual=False, semana=None):
+def avaliar_agentes(manual=False, semana=None, chave=None):
     """🧭 Monta o dossiê da semana, chama o agente de planejamento (modelo e esforço das diretrizes do agente) e manda as sugestões ao
     administrador. Não muda nada no robô: quem aplica é o administrador."""
     import zipfile
@@ -1745,7 +1758,7 @@ def avaliar_agentes(manual=False, semana=None):
                 painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
             return
         d = ler_melhoria()
-        d["feitas"] = (d.get("feitas", []) + [semana])[-60:]
+        d["feitas"] = (d.get("feitas", []) + [semana] + ([chave] if chave and chave != semana else []))[-60:]
         gravar_melhoria(d)
         sug = [s for s in res.get("sugestoes") or [] if isinstance(s, dict)]
         N.evento("melhoria", ok=True, sugestoes=len(sug), manual=manual,
