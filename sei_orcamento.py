@@ -69,6 +69,27 @@ def para_xlsx(arq, pasta):
     return novo
 
 
+def recalcular_se_preciso(xlsx, wf, wv, pasta):
+    """(wv, aviso). Planilha gravada sem os resultados das fórmulas (gerada por programa, não pelo Excel): openpyxl
+    lê None em toda fórmula e itens e totais somem calados. Recalcula pelo LibreOffice e avisa."""
+    formulas = [(ws.title, c.coordinate) for ws in wf.worksheets for row in ws.iter_rows() for c in row
+                if c.data_type == "f"]
+    if not formulas or any(wv[a][c].value is not None for a, c in formulas):
+        return wv, None
+    import openpyxl
+    saida = Path(pasta) / "recalculada"
+    saida.mkdir(exist_ok=True)
+    perfil = Path(pasta) / ".lo_perfil"
+    subprocess.run(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
+                    "--outdir", str(saida), str(xlsx)], capture_output=True, timeout=600)
+    novo = saida / (Path(xlsx).stem + ".xlsx")
+    if not novo.exists():
+        return wv, ("a planilha não tem os resultados das fórmulas gravados e o LibreOffice não a recalculou: "
+                    "itens e totais podem faltar; abra e salve no Excel ou no LibreOffice e envie de novo")
+    return openpyxl.load_workbook(novo, data_only=True), ("a planilha não tinha os resultados das fórmulas gravados; "
+                                                           "foi recalculada pelo LibreOffice antes da conferência")
+
+
 def vinculos_externos(xlsx):
     """{nº do vínculo: caminho da tabela} lido do pacote .xlsx ([2] = o 2º arquivo externo nas fórmulas)."""
     saida = {}
@@ -239,6 +260,7 @@ def data_base_da_planilha(arquivo):
         xlsx = para_xlsx(arquivo, tmp)
         wv = openpyxl.load_workbook(xlsx, data_only=True)
         wf = openpyxl.load_workbook(xlsx)
+        wv = recalcular_se_preciso(xlsx, wf, wv, tmp)[0]
     dec, db, _, txt = ler_data_base(wv, wf)
     return {f: max(m) for f, m in dec.items()}, regime_da_planilha(arquivo, txt or db)[0]
 
@@ -257,7 +279,10 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
         vinc = vinculos_externos(xlsx)
         wf = openpyxl.load_workbook(xlsx)                    # fórmulas
         wv = openpyxl.load_workbook(xlsx, data_only=True)    # valores calculados (cache do Excel)
+        wv, aviso_recalculo = recalcular_se_preciso(xlsx, wf, wv, tmp)
 
+    if aviso_recalculo:
+        achar("atenção", "fórmulas", "", aviso_recalculo)
     declarados, texto_db, fontes_sem_mes, texto_resumo = ler_data_base(wv, wf)
     abas, n_itens, totais_abas = [], 0, {}
     precos_por_codigo = {}
