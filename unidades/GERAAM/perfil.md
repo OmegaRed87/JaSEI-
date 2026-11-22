@@ -14,6 +14,8 @@ Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art
 
 ## Redação
 
+O padrão deste perfil para cada ato prevalece sobre o padrão geral do comando de redação.
+
 As regras estão em `.claude/commands/redigir-documento.md`, que o robô manda junto com o pedido. Na GERAAM, as respostas seguem o padrão dos Despachos da unidade: "Da/Para/Processo/Assunto", resposta item por item com a transcrição curta de cada item e a providência, e encerramento com o encaminhamento. Valem também as regras invioláveis, "Interessado × chefia", "Processo como um todo e pedidos anteriores" e "Citação de normas por extenso".
 
 ## Conferências da unidade

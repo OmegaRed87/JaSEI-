@@ -64,7 +64,7 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
         modelo = json.loads(texto.split("```json\n", 1)[1].split("```", 1)[0])
         self.assertEqual(set(modelo), {
             "documento_pedido", "classificacao", "prioridade", "pedido", "provavel_resposta",
-            "fundamentacao", "competencia", "pendencias", "confianca", "atendimento_anteriores",
+            "fundamentacao", "competencia", "pendencias", "alertas", "confianca", "atendimento_anteriores",
             "competencia_gerest", "destino_sugerido", "documento_gerest", "palavras_chave",
             "relacionados", "historico", "profundidade", "analisado_em", "arquivos_lidos",
         })

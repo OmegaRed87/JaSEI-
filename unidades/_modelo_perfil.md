@@ -1,6 +1,6 @@
 # Perfil da unidade ativa · <SIGLA>
 
-## Contexto e matéria
+## Contexto
 
 <!-- Indique a sigla no SEI, nome por extenso, órgão superior, atribuições e artigo/incisos do Regimento. -->
 

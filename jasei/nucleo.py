@@ -805,7 +805,9 @@ def registrar(acao, detalhe=""):
     chat = chat_atual()
     if acao == "botão":
         detalhe = US.descrever_acao(detalhe)
-    print(f"AÇÃO {US.nome_de(chat)}: {acao} · {str(detalhe)[:160]}", flush=True)
+    # 2026-11-22.5: o saneamento do dossiê trata uma linha por ação.
+    detalhe_journal = " ".join(str(detalhe)[:160].splitlines())
+    print(f"AÇÃO {US.nome_de(chat)}: {acao} · {detalhe_journal}", flush=True)
     US.alertar_uso(chat, acao, detalhe)
     try:
         if ARQ_ATIVIDADE.exists() and ARQ_ATIVIDADE.stat().st_size > 5_000_000:

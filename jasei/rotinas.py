@@ -1437,7 +1437,16 @@ def _evento_para_dossie(e):
 
 def _journal_para_dossie(journal):
     journal = re.sub(r"\d{8,10}:[A-Za-z0-9_-]{30,}", "[TOKEN]", journal)
-    return "\n".join(re.sub(r"(AÇÃO [^:]+: texto · ).*", r"\1[texto omitido]", l) for l in journal.splitlines())
+    # 2026-11-22.5: só o detalhe descrito pelo botão entra no dossiê.
+    linhas = []
+    for linha in journal.splitlines():
+        prefixo, separador, acao = linha.partition("AÇÃO ")
+        cabecalho, ponto, _ = acao.partition(" · ")
+        nome, dois_pontos, tipo = cabecalho.rpartition(": ")
+        if separador and ponto and dois_pontos and nome and tipo != "botão":
+            linha = prefixo + separador + cabecalho + ponto + "[texto omitido]"
+        linhas.append(linha)
+    return "\n".join(linhas)
 
 
 def gerar_log_estudo():

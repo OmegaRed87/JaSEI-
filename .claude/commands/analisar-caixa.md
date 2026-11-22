@@ -2,9 +2,11 @@ Analise a caixa do SEI seguindo o CLAUDE.md.
 
 Argumento: $ARGUMENTS
 
-**Se o argumento começar com "pendentes"** (ex.: "pendentes 20"): faça a triagem leve dos N primeiros processos listados em `_sem_analise.txt` da pasta mais recente em caixa/ (N = número do argumento; se faltar, 20). Cada linha tem o número e a pasta do processo; grave o `analise.json` nessa pasta, com `"confianca": "baixa — triagem"` (triagem não decide: `provavel_resposta` diz "A definir depois da leitura completa do processo."). Pule os que já tiverem analise.json.
+**Se o argumento começar com "pendentes"** (ex.: "pendentes 20"): faça a triagem leve dos N primeiros processos listados em `_sem_analise.txt` da pasta mais recente em caixa/ (N = número do argumento; se faltar, 20). Cada linha tem o número e a pasta do processo; grave o `analise.json` nessa pasta, com `"profundidade": "triagem"` e `"confianca": "baixa — triagem"` (triagem não decide: `provavel_resposta` diz "A definir depois da leitura completa do processo."). Pule os que já tiverem analise.json.
 
 **Se o argumento começar com "triagem"** (triagem inicial dos processos que acabaram de chegar): cada linha depois da primeira tem o número e a pasta de um processo. Faça a triagem leve só desses processos, rápida: diga do que o processo trata e quais são os pedidos (o do interessado e o da chefia), de forma superficial, pelo RESUMO, pelos últimos andamentos e pelo documento do pedido. Grave o `analise.json` na pasta de cada um, com `"profundidade": "triagem"` e `"confianca": "baixa — triagem inicial: falta o estudo completo do processo"` (triagem não decide: `provavel_resposta` diz "A definir depois da leitura completa do processo."). Pule os que já tiverem analise.json. O robô faz a leitura completa depois.
+
+Nos dois ramos de triagem, na GERCON, quando se aplicar o roteiro de orçamento e contratação, siga também o passo 1 de `.claude/roteiros/orcamento_gercon.md`: leia os textos dos documentos iniciais (DFD, ofício ou memorando de origem, ETP e despacho que abriu a demanda), dos despachos finais e do projeto, conforme o roteiro.
 
 **Caso contrário**, o argumento é a data da coleta (AAAA-MM-DD). Se vier vazio, use a pasta mais recente em caixa/ **que tenha `_novidades.txt`** (uma pasta com poucos processos e sem esse arquivo é de uma varredura de processo único).
 

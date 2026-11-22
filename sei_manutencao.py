@@ -167,12 +167,17 @@ def candidatos_limpeza(agora=None):
     na_caixa = set()
     for a in (a for r in raizes for a in (r / "estado").glob("*.json") if not a.name.startswith("_")):
         e = ler_json(a, None)
-        if isinstance(e, dict) and e.get("em_caixa") is not False:
-            na_caixa.update(str(i) for i in e.get("ids") or [])
-    for arq in (BASE / "cache_anexos").glob("*"):
-        if arq.is_file() and idade_dias(arq, agora) > LIMPEZA_ANEXOS_DIAS \
-                and arq.name.split(".")[0].split("_")[0] not in na_caixa:
-            saida.append(("anexos antigos guardados", arq))
+        if not isinstance(e, dict) or (e.get("em_caixa") is not False and not isinstance(e.get("ids"), list)):
+            # 2026-11-22.5: sem verificar o vínculo, conserva o cache compartilhado.
+            print(f"Limpeza de anexos adiada: estado sem a lista de documentos em {a.parent.parent.name}/{a.name}.")
+            break
+        if e.get("em_caixa") is not False:
+            na_caixa.update(str(i) for i in e["ids"])
+    else:
+        for arq in (BASE / "cache_anexos").glob("*"):
+            if arq.is_file() and idade_dias(arq, agora) > LIMPEZA_ANEXOS_DIAS \
+                    and arq.name.split(".")[0].split("_")[0] not in na_caixa:
+                saida.append(("anexos antigos guardados", arq))
 
     for arq in (BASE / "diagnostico").glob("*"):
         if idade_dias(arq, agora) > LIMPEZA_DIAGNOSTICO_DIAS:

@@ -62,11 +62,16 @@ def ler_cota():
         return {}
 
 
+FALHA_GRAVACAO_COTA = "⚠️ Falha ao gravar as regras de uso do Claude. Tente novamente."
+
+
 def gravar_cota(d):
     try:
         N._gravar_json_atomico(ARQ_COTA, d)        # nunca deixa o arquivo pela metade (ler_cota devolveria {} e apagaria o histórico)
-    except OSError:                              # 2026-11-22.4: registra (não derruba os 14 chamadores no meio)
+    except OSError:                              # 2026-11-22.5: sinaliza sem relançar
         N.evento("erro", onde="gravar_cota", erro="falha_gravacao_cota")
+        return False
+    return True
 
 
 def janela_atual(agora=None):
@@ -672,7 +677,7 @@ def virada_permite(agora=None):
         return False, "fora do fim do limite de 5 h"
     janela = teto_janela_batido(agora, c)
     if janela:
-        return janela
+        return False, janela[0]
     if controle_semanal(c) and not na_reta_final(agora, c):
         ok, texto = abaixo_do_teto(agora, c)
         if not ok:
@@ -990,9 +995,10 @@ def registrar_leitura_plano(d, fonte="lida no claude.ai"):
             avisar = time.time() - c.get("semanal_avisado", 0) >= N.SEMANAL_LEMBRAR_H * 3600
             if avisar:
                 c["semanal_avisado"] = time.time()
-        gravar_cota(c)
-    if avisar:
+        gravou = gravar_cota(c)
+    if avisar and gravou:
         avisar_limite_semanal(d, c)
+    return gravou
 
 
 def avisar_limite_semanal(d, c):
@@ -1024,7 +1030,8 @@ def retomar_semanal():
         c["semanal"] = "ativo"
         for k in ("semanal_desde", "semanal_avisado"):
             c.pop(k, None)
-        gravar_cota(c)
+        if not gravar_cota(c):
+            return FALHA_GRAVACAO_COTA
     N.evento("cota", etapa="semanal_retomado")
     r = proximo_reset_semanal(None, c)
     return ("✅ <b>Uso do Claude retomado</b>, agora com o controle do limite semanal ligado"
@@ -1086,8 +1093,10 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
            consumo=consumo, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
            sessao_reinicia=d.get("sessao_reinicia"), semana_reinicia=d.get("semana_reinicia"))
     if d.get("ok"):
-        registrar_leitura_plano(d, fonte="lida no Claude Code")
-        return True
+        if registrar_leitura_plano(d, fonte="lida no Claude Code"):
+            return True
+        PLANO.update(ok=False, motivo=FALHA_GRAVACAO_COTA)
+        return False
     if d.get("desativada"):
         if PLANO["avisou"] != datetime.now().date().isoformat():
             PLANO["avisou"] = datetime.now().date().isoformat()
@@ -1195,7 +1204,8 @@ def conferir_conta():
                 c, conhecida = json.loads(arq_cota_de(nova).read_text(encoding="utf-8")), True   # 11/11) era de outro
             except Exception:                    # plano: em 16/11 a conta Team herdou a janela medida no Pro de outubro
                 pass
-            gravar_cota(c)
+            if not gravar_cota(c):
+                return False
     ARQ_CONTA.parent.mkdir(parents=True, exist_ok=True)
     N._gravar_json_atomico(ARQ_CONTA, nova)
     try:
@@ -1512,12 +1522,19 @@ def cmd_cota(texto=""):
             c = ler_cota()
             for k in ("inicio", "fim", "fonte", "bloqueado_ate", "bloqueio", "aberta_em"):
                 c.pop(k, None)
-            gravar_cota(c)
+            gravou = gravar_cota(c)
+        if not gravou:
+            N.enviar(FALHA_GRAVACAO_COTA)
+            return
         N.enviar("✅ Esqueci o limite de 5 h e o bloqueio anotados. As medidas de uso ficaram (para apagar tudo, "
                "como numa troca de conta: <code>/cota zerar</code>).", html=True)
         return
     if arg in ("zerar", "zerar tudo"):
-        gravar_cota({})
+        with COTA_TRAVA:
+            gravou = gravar_cota({})
+        if not gravou:
+            N.enviar(FALHA_GRAVACAO_COTA)
+            return
         N.enviar("✅ Tudo zerado: limite de 5 h, bloqueio, medidas e leituras. Volto a medir o uso a partir de agora. "
                "Ajuda muito mandar as leituras do claude.ai → Configurações → Uso, ex.: <code>/cota 18:50 70%</code> "
                "e <code>/cota semana 5%</code>.", html=True)
@@ -1531,14 +1548,20 @@ def cmd_cota(texto=""):
             c["leituras_semana"] = (c.get("leituras_semana", []) + [{
                 "em": agora.isoformat(timespec="seconds"), "pct": pct,
                 "uso_robo": round(uso_desde(ini, c), 4) if ini else 0}])[-12:]
-            gravar_cota(c)
+            gravou = gravar_cota(c)
+        if not gravou:
+            N.enviar(FALHA_GRAVACAO_COTA)
+            return
     m = re.fullmatch(r"semana\s+(seg|ter|qua|qui|sex|s[aá]b|dom)\w*\s+(\d{1,2})[:h](\d{2})", arg)
     if m:
         valor = f"{m.group(1).replace('á', 'a')} {int(m.group(2)):02d}:{m.group(3)}"
         with COTA_TRAVA:
             c = ler_cota()
             c.update(reset_semanal=valor, reset_fonte="informado por você")
-            gravar_cota(c)
+            gravou = gravar_cota(c)
+        if not gravou:
+            N.enviar(FALHA_GRAVACAO_COTA)
+            return
         if not proximo_reset_semanal(agora):
             N.enviar("❌ Não entendi o horário. Mande no formato: /cota semana qui 15:00")
             return
@@ -1561,7 +1584,10 @@ def cmd_cota(texto=""):
                 c["leituras_janela"] = (c.get("leituras_janela", []) + [{
                     "em": agora.isoformat(timespec="seconds"), "pct": min(100, int(m.group(3))) / 100,
                     "fim": c["fim"], "uso_robo": round(uso_desde(ini_j, c), 4)}])[-12:]
-            gravar_cota(c)
+            gravou = gravar_cota(c)
+        if not gravou:
+            N.enviar(FALHA_GRAVACAO_COTA)
+            return
     linhas = linhas_cota(agora)
     linhas.insert(1, linha_leitura_plano())
     linhas += linhas_tokens(agora)

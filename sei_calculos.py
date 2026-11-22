@@ -817,6 +817,11 @@ def conferir_reservatorio(conf, ent):
     A = num(r.get("area_ha"))
     C = num(r.get("c_pos"))
     tc = num(r.get("tc_min"))
+    tc_bruto = r.get("tc_min")
+    if tc_bruto is not None and str(tc_bruto).strip() and (tc is None or not math.isfinite(tc) or tc <= 0):
+        item(sec, "dados", "ALERTA", "Tempo de concentração da bacia do reservatório inválido: "
+             "informe um valor finito maior que zero. Reservatório não verificado.", fonte=fo)
+        return sec
     if A is None or C is None or tc is None:
         item(sec, "dados", "ALERTA", "Área, coeficiente de escoamento depois da ocupação ou tempo de concentração da "
              "bacia do reservatório não encontrados nos documentos analisados: reservatório não verificado.", fonte=fo)
@@ -1104,7 +1109,7 @@ def conferir_lancamentos(conf, ent):
     for l in lst:
         tip = str(l.get("tipologia") or "").lower()
         nome, dn_max, q_max = TIPOLOGIAS.get(tip, (tip or "tipologia não identificada", None, None))
-        dn, q = num(l.get("dn_mm")), num(l.get("q_ls"))
+        dn, q = num(l.get("dn_mm")), vazao_ls(l.get("q_ls"))
         if dn is not None and dn < 5:
             dn *= 1000
         ref = l.get("descricao") or nome
@@ -1269,6 +1274,14 @@ def conferir_dissipadores(conf, ent):
         fo, ref = d.get("fonte", ""), d.get("descricao") or d.get("id") or "dissipador"
         q, v = num(d.get("q_m3s")), num(d.get("v_ms"))
         y, dn = metros(d.get("lamina_m")), metros(d.get("dn"))
+        invalidos = [nome for chave, nome, valor in (
+            ("q_m3s", "vazão", q), ("v_ms", "velocidade", v), ("lamina_m", "lâmina", y), ("dn", "diâmetro", dn))
+            if d.get(chave) is not None and str(d[chave]).strip()
+            and (valor is None or not math.isfinite(valor) or valor <= 0)]
+        if invalidos:
+            item(sec, ref, "ALERTA", "Dados inválidos na entrada do dissipador (" + ", ".join(invalidos)
+                 + "): use valores finitos maiores que zero. Faixa de aplicação não conferida.", fonte=fo)
+            continue
         if v is None and q is not None and dn:
             v = q / (math.pi * dn * dn / 4)
         prof = y or dn                                  # Fr pela lâmina; sem ela, pelo diâmetro da saída (FEMA, 2010)

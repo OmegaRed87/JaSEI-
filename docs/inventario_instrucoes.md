@@ -55,7 +55,7 @@ Origem `unidades/DIRPPO/CLAUDE.md`.
 | Prioridade | Removida por duplicação no comum (Prioridade); comum (**promovidos** sessão, impugnação e julgamento no passo de prazo) |
 | Processo de fora da unidade ou com acesso restrito | Removida por duplicação no comum (Processo de fora da unidade ou com acesso restrito) |
 | Processo como um todo e diligências anteriores | regra `licitacao.md` (**promovidos** fontes, buscas e exemplo); CLAUDE.md (comum) (**promovida** a explicação da resposta anterior insuficiente e mantida a mecânica geral) |
-| Situação na unidade e sugestão de resposta | Regra `situacao_na_unidade.md` (situação da passagem); regra `licitacao.md` (**promovidas** resposta à diligência e peças a revisar) |
+| Situação na unidade e sugestão de resposta | Na seção "Situação na unidade e sugestão de resposta" do `CLAUDE.md` (situação da passagem); regra `licitacao.md` (**promovidas** resposta à diligência e peças a revisar) |
 | Conferências da unidade | perfil DIRPPO |
 | Biblioteca de normas e procedimento interno | regra `licitacao.md` (jurisprudência) e perfil GERCON (vigência); regra compartilhada `biblioteca_normas.md` (**promovida** a instrução normativa na hierarquia) |
 | Citação de normas por extenso | regra `licitacao.md` (índice e exemplos do acervo de licitações); CLAUDE.md (comum) (formato e transcrição duplicados) |
@@ -84,7 +84,7 @@ Origem `unidades/GERAAM/CLAUDE.md`.
 | Prioridade | Removida por duplicação no comum (Prioridade); comum (**promovidos** sessão, impugnação e julgamento no passo de prazo) |
 | Processo de fora da unidade ou com acesso restrito | Removida por duplicação no comum (Processo de fora da unidade ou com acesso restrito) |
 | Processo como um todo e diligências anteriores | regra `licitacao.md` (**promovidos** fontes, buscas e exemplo); CLAUDE.md (comum) (**promovida** a explicação da resposta anterior insuficiente e mantida a mecânica geral) |
-| Situação na unidade e sugestão de resposta | Regra `situacao_na_unidade.md` (situação da passagem); regra `licitacao.md` (**promovidas** resposta à diligência e peças a revisar) |
+| Situação na unidade e sugestão de resposta | Na seção "Situação na unidade e sugestão de resposta" do `CLAUDE.md` (situação da passagem); regra `licitacao.md` (**promovidas** resposta à diligência e peças a revisar) |
 | Conferências da unidade | perfil GERAAM |
 | Biblioteca de normas e procedimento interno | regra `licitacao.md` (jurisprudência) e perfil GERCON (vigência); regra compartilhada `biblioteca_normas.md` (**promovida** a instrução normativa na hierarquia) |
 | Citação de normas por extenso | regra `licitacao.md` (índice e exemplos do acervo de licitações); CLAUDE.md (comum) (formato e transcrição duplicados) |
@@ -113,7 +113,7 @@ Origem `unidades/GERCON/CLAUDE.md`.
 | Prioridade | Removida por duplicação no comum (Prioridade); comum (**promovidos** sessão, impugnação e julgamento no passo de prazo) |
 | Processo de fora da unidade ou com acesso restrito | Removida por duplicação no comum (Processo de fora da unidade ou com acesso restrito) |
 | Processo como um todo e diligências anteriores | regra `licitacao.md` (**promovidos** fontes, buscas e exemplo); CLAUDE.md (comum) (**promovida** a explicação da resposta anterior insuficiente e mantida a mecânica geral) |
-| Situação na unidade e sugestão de resposta | Regra `situacao_na_unidade.md` (situação da passagem); regra `licitacao.md` (**promovidas** resposta à diligência e peças a revisar) |
+| Situação na unidade e sugestão de resposta | Na seção "Situação na unidade e sugestão de resposta" do `CLAUDE.md` (situação da passagem); regra `licitacao.md` (**promovidas** resposta à diligência e peças a revisar) |
 | Conferências da GERCON | Roteiro `.claude/roteiros/gercon_conferencias.md`, indicado pelo perfil GERCON |
 | Orçamento a partir de projeto (📐) | Roteiro `.claude/roteiros/gercon_conferencias.md`, indicado pelo perfil GERCON |
 | Pré-parecer de licitação e banco de exigências | Roteiro `.claude/roteiros/gercon_conferencias.md`, indicado pelo perfil GERCON |

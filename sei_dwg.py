@@ -131,7 +131,7 @@ def conserta(s):
 
 
 def xy(p):
-    return (float(p[0]), float(p[1])) if p and len(p) >= 2 else None
+    return (float(p[0]), float(p[1])) if p is not None and len(p) >= 2 else None
 
 
 def ler_json_grande(caminho):
@@ -395,6 +395,8 @@ def do_dxf(arq):
                          bulges=[b for _, _, b in vertices], fechada=bool(x.closed))
             elif t == "POLYLINE":
                 e.update(t="PLINE", pts=[xy(v.dxf.location) for v in x.vertices], fechada=bool(x.is_closed))
+                if x.is_2d_polyline:
+                    e["bulges"] = [v.dxf.get("bulge", 0) for v in x.vertices]
             elif t == "ARC":
                 e.update(t="ARC", c=xy(x.dxf.center), r=x.dxf.radius, a1=math.radians(x.dxf.start_angle),
                          a2=math.radians(x.dxf.end_angle))
@@ -581,6 +583,8 @@ def comprimento(e):
         total = 0.0
         bulges = e.get("bulges") or [0] * len(p)
         for a, b, bulge in zip(p, p[1:] + (p[:1] if e["fechada"] else []), bulges):
+            if a is None or b is None or not all(math.isfinite(v) for v in (*a, *b)):
+                continue
             corda = math.dist(a, b)
             arco = abs(bulge)
             total += corda * (arco + 1 / arco) * math.atan(arco) if arco > 1e-12 else corda
