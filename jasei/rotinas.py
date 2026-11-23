@@ -237,7 +237,7 @@ def minuciosa_de_fundo(numero, origem="fundo"):
 def _minuciosa_de_fundo(r, numero, origem, pasta):
     if N.KILL["ativo"]:
         return "parado"
-    pode, motivo = Q.permite_janela()
+    pode, motivo = Q.cota_permite(regra_manha=False)
     if not pode:
         if origem == "continua":
             MINUC["situacao"] = motivo
@@ -274,7 +274,6 @@ def _minuciosa_de_fundo(r, numero, origem, pasta):
             Q.registrar_uso_claude(inicio, texto, False, custo, "minuciosa")
             N.evento("minuciosa_" + origem, processo=numero, ok=False, parado=True, segundos=round(time.time() - inicio))
             return "parado"
-        print(f"[profunda {origem}] {numero}: {texto[:400]}", flush=True)
         lim = codigo != 0 and Q.limite_do_plano(texto)
         Q.registrar_uso_claude(inicio, texto, lim, custo, "minuciosa")
         arq = (AN.pasta_do_processo(numero) or pasta) / "analise.json"
@@ -286,9 +285,9 @@ def _minuciosa_de_fundo(r, numero, origem, pasta):
                 ok = False
         tk = AN.tokens_ultimos()
         segundos = round(time.time() - inicio)
+        print(f"[profunda {origem}] {numero} · código={codigo} · ok={ok} · limite={lim} · {segundos}s", flush=True)
         N.evento("minuciosa_" + origem, processo=numero, ok=ok, codigo=codigo, segundos=segundos,
-               limite=lim, consumo=custo, modelo=getattr(AN.USO_MODELO, "nome", ""), **tk,
-               **({} if ok else {"erro": re.sub(r"\s+", " ", texto or saida or "")[:300]}))   # M-20261107-4
+                 limite=lim, consumo=custo, modelo=getattr(AN.USO_MODELO, "nome", ""), **tk)
         if not ok and not lim and falha_de_conexao(codigo, texto):
             return "conexao"
         if ok:
@@ -303,7 +302,7 @@ def _minuciosa_de_fundo(r, numero, origem, pasta):
             return "erro"
         # falha "vazia": o Claude Code nem trabalhou (sem tokens, poucos segundos) → problema do ambiente, não do processo
         vazia = not any(v for k, v in tk.items() if "entrada" in k or "saida" in k) and not custo and segundos < 60
-        FUNDO["ultimo_erro"] = re.sub(r"\s+", " ", texto or saida or "")[:300]
+        FUNDO["ultimo_erro"] = f"código {codigo} ({'sem trabalho registrado' if vazia else 'análise não concluída'})"
         return "erro_vazio" if vazia else "erro"
 
 
@@ -371,16 +370,16 @@ def laco_fundo():
                         if res in ("ok", "pulado"):
                             time.sleep(20)
                             continue              # ainda cabe outra? confere já, sem esperar 5 min
-        except Exception as e:
-            N.evento("erro", onde="laco_fundo", erro=repr(e)[:300])
+        except Exception:
+            N.evento("erro", onde="laco_fundo", erro="falha_minuciosa")
         time.sleep(300)
 
 
 def minuciosa_continua():
-    """Análise profunda de todos os processos da caixa, um a um, sem ocupar a vaga das tarefas. Sem travas
-    (pedido do Gustavo, 20/10/2026): não consulta cota_permite (teto da semana, regra da manhã, pausa semanal,
-    bloqueio previsto) e não pausa pela rotina nem por outra tarefa. Só quando o Claude responde que o limite
-    acabou espera ROTINA_ESPERA_LIMITE_MIN e tenta o mesmo processo de novo, sem contar como falha.
+    """Análise profunda dos processos da caixa, um a um, sem ocupar a vaga das tarefas.
+    2026-11-22.7: respeita a pausa semanal, o bloqueio até o reinício e o teto da janela.
+    Continua livre da reserva da manhã, da previsão de consumo e das travas de rotina e de outras tarefas.
+    Se o Claude responder que o limite acabou, espera ROTINA_ESPERA_LIMITE_MIN e tenta de novo.
     A fila é recalculada a cada processo (nada é refeito). Para com ⏹️ ou quando não houver mais o que aprofundar."""
     if MINUC["ativa"]:
         N.enviar("🔬 As análises aprofundadas em sequência já estão rodando.", chat=N.CHAT_ID)
@@ -427,7 +426,7 @@ def minuciosa_continua():
             elif res == "erro_vazio" and not MINUC["parar"]:
                 vazias += 1                       # não conta contra o processo: o problema é do ambiente
                 if vazias >= DISJUNTOR_FALHAS:
-                    N.evento("minuciosa_continua", etapa="disjuntor", erro=FUNDO.get("ultimo_erro", "")[:300])
+                    N.evento("minuciosa_continua", etapa="disjuntor", falhas=vazias)
                     N.enviar(f"⚠️ <b>Análises aprofundadas em sequência paradas</b>: {DISJUNTOR_FALHAS} falhas seguidas sem o Claude "
                            f"trabalhar (sem tokens). Confira o registro e peça de novo com /profunda. Último erro: <code>{N.h_(FUNDO.get('ultimo_erro', '')[:250])}</code>",
                            chat=N.CHAT_ID, html=True)
@@ -438,7 +437,7 @@ def minuciosa_continua():
                 vazias = 0
             MINUC["atual"] = ""
     except Exception as e:
-        N.evento("erro", onde="minuciosa_continua", erro=repr(e)[:300])
+        N.evento("erro", onde="minuciosa_continua", erro="falha_minuciosa")
         N.enviar(f"⚠️ As análises aprofundadas em sequência pararam por erro. Peça de novo com /profunda.\n{e}", chat=N.CHAT_ID)
     finally:
         MINUC.update(ativa=False, atual="", situacao="")
@@ -1435,14 +1434,33 @@ def _evento_para_dossie(e):
         e["acao"] = "atendimento"
     if e.get("tipo") == "erro" and e.get("onde") in ("tratar botão", "tratar mensagem"):
         e["erro"] = "falha_atendimento"           # exceção do atendimento pode repetir a mensagem do usuário
+    if str(e.get("tipo", "")).startswith("minuciosa_"):
+        e.pop("erro", None)                           # registros históricos traziam saída livre
+    if e.get("tipo") == "erro" and e.get("onde") in ("minuciosa_continua", "laco_fundo"):
+        e["erro"] = "falha_minuciosa"
     return e
 
 
 def _journal_para_dossie(journal):
-    journal = re.sub(r"\d{8,10}:[A-Za-z0-9_-]{30,}", "[TOKEN]", journal)
-    # 2026-11-22.5: só o detalhe descrito pelo botão entra no dossiê.
+    # 2026-11-22.7: o registro antigo imprimia até 400 caracteres e o journal separava as quebras de linha.
+    emissor = re.compile(r"^\S+ +\d{1,2} \d{2}:\d{2}:\d{2} (?P<origem>.+?\[\d+\]: )")
+    antiga = re.compile(r"(\[profunda (?:continua|fundo|virada)\] [^:\s]+: )(.*)")
+    restantes = {}
     linhas = []
     for linha in journal.splitlines():
+        prefixo_journal = emissor.match(linha)
+        origem = prefixo_journal["origem"] if prefixo_journal else ""
+        inicio = prefixo_journal.end() if prefixo_journal else 0
+        msg = linha[inicio:]
+        if trecho := antiga.fullmatch(msg):
+            restantes[origem] = max(0, 399 - len(trecho[2]))
+            linhas.append(linha[:inicio] + trecho[1] + "[saída omitida]")
+            continue
+        if restantes.get(origem, 0) > 0:
+            restantes[origem] -= len(msg) + 1
+            continue
+        linha = re.sub(r"\d{8,10}:[A-Za-z0-9_-]{30,}", "[TOKEN]", linha)
+        # 2026-11-22.5: só o detalhe descrito pelo botão entra no dossiê.
         prefixo, separador, acao = linha.partition("AÇÃO ")
         cabecalho, ponto, _ = acao.partition(" · ")
         nome, dois_pontos, tipo = cabecalho.rpartition(": ")
@@ -1474,7 +1492,8 @@ def gerar_log_estudo():
     if (N.PASTA_LOGS / "varreduras.jsonl").exists():
         var = [json.loads(l) for l in (N.PASTA_LOGS / "varreduras.jsonl").read_text(encoding="utf-8").splitlines()[-15:] if l.strip()]
     try:
-        journal = subprocess.run(["journalctl", "--user", "-u", "sei-bot", "--since", "72 hours ago", "--no-pager"],
+        journal = subprocess.run(["journalctl", "--user", "-u", "sei-bot", "--since", "72 hours ago", "--no-pager",
+                                  "--output=short"],
                                  capture_output=True, text=True, timeout=60).stdout
     except (OSError, subprocess.SubprocessError):
         journal = "não consegui ler o journalctl"

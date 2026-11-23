@@ -2,7 +2,7 @@ Faça a análise completa do processo $ARGUMENTS seguindo o CLAUDE.md, mesmo que
 
 Use a coleta mais recente em caixa/ que contenha o processo. Aqui o objetivo é profundidade: leia o processo inteiro antes de qualquer conclusão (`.claude/regras/leitura_completa.md`): o `para_analise.txt` e cada documento de `documentos/` que ele não trouxe por inteiro. Consulte os artigos do Regimento e os trechos das normas pertinentes.
 
-Se o pedido for aprovação ou análise de projeto de drenagem (ou ligação de águas pluviais), pavimentação ou terraplenagem e o processo trouxer os cálculos (ou o dimensionamento do pavimento, ou as notas de serviço), grave também `<processo>/calculos_entrada.json` como manda `.claude/commands/conferir-calculos.md` (só os dados, sem refazer as contas).
+Se o pedido for aprovação ou análise de projeto de drenagem (ou ligação de águas pluviais), pavimentação ou terraplenagem e o processo trouxer os cálculos (ou o dimensionamento do pavimento, ou as notas de serviço), grave também `<processo>/calculos_entrada.json` como manda `.claude/commands/conferir-calculos.md` (só os dados, sem refazer as contas). Use no passo 2 a coleta limitada da análise completa.
 
 Olhe o processo como um todo: se a unidade ativa (ou outra unidade técnica) já pediu correções ou documentos em análises, despachos ou ofícios anteriores, confira item por item se o que veio depois atende, como manda a seção "Processo como um todo e pedidos anteriores" do CLAUDE.md, e grave `atendimento_anteriores`.
 

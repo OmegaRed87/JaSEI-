@@ -76,18 +76,25 @@ MSG_PERGUNTA_ROTINA = (f"🌙 O 💬 Pergunte ao Já SEI! fica indisponível dur
                        "Tente de novo depois desse horário.")
 
 
-def responder_ja_sei(pergunta):
-    """Aberto a todos os usuários (menos durante a rotina noturna). Uma pergunta por vez: as outras esperam
-    numa fila, na ordem."""
+def _pergunta_bloqueada():
+    """Confere os bloqueios de atendimento no chat que enviou a pergunta."""
     if RT.pergunta_indisponivel(N.chat_atual()):
         N.enviar(MSG_PERGUNTA_ROTINA, html=True)
-        return
+        return True
     if N.KILL["ativo"]:                            # 🛑 Finalizar tudo: nada de Claude, nem pedido
         N.enviar(N.MSG_TRAVADO)
-        return
+        return True
     if Q.pausa_semanal():
         N.enviar("⏳ O uso do Claude está pausado porque ele voltou a ter limite semanal. "
                "Assim que o administrador retomar, as perguntas voltam a funcionar.")
+        return True
+    return False
+
+
+def responder_ja_sei(pergunta):
+    """Aberto a todos os usuários (menos durante a rotina noturna). Uma pergunta por vez: as outras esperam
+    numa fila, na ordem."""
+    if _pergunta_bloqueada():
         return
     if not AN.achar_claude():
         N.enviar("❌ Não achei o Claude instalado neste aparelho. Avise o administrador.")
@@ -106,7 +113,8 @@ def responder_ja_sei(pergunta):
     while True:
         try:
             with sei_unidades.usar(unidade):      # a fila é drenada nesta thread: cada resposta na caixa de quem perguntou
-                _responder_ja_sei(pergunta)
+                if not _pergunta_bloqueada():
+                    _responder_ja_sei(pergunta)
         except Exception as e:
             N.evento("erro", onde="pergunta", erro=repr(e)[:300])
             N.enviar(f"⚠️ Não consegui responder. Mande a pergunta de novo em alguns minutos.\n{e}")
@@ -171,7 +179,7 @@ def indices_filtrados(nomes):
 
 def _responder_ja_sei(pergunta):
     """Roda o Claude Code só com leitura e mostra a resposta na mesma mensagem, enquanto ela é escrita."""
-    pode, motivo = Q.permite_janela()
+    pode, motivo = Q.cota_permite(regra_manha=False)
     if not pode:
         N.enviar(Q.explicar_claude(-3, f"COTA_RESERVADA: {motivo}"), html=True)
         return

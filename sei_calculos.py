@@ -438,13 +438,88 @@ def conferir_rede(conf, ent):
             item(sec, ref, "VERIFICAR", f"Vazão declarada de {fmt(t['q_proj'], 1)} L/s não confere com a "
                  f"continuidade das vazões externas ({fmt(t['Q_p'] * 1000, 1)} L/s; diferença de "
                  f"{fmt(abs(t['q_proj'] - t['Q_p'] * 1000), 1)} L/s).", fonte=fo)
+        L, dn = t["L"], t["dn"]
+        pm, pj = (t[ct] - t[cf] if t[ct] is not None and t[cf] is not None else None
+                  for ct, cf in (("ct_m", "cf_m"), ("ct_j", "cf_j")))
+        if dn and (pm is not None or pj is not None):
+            completo = pm is not None and pj is not None
+            if not completo:
+                ponta = "montante" if pm is None else "jusante"
+                item(sec, ref, "ALERTA", f"Recobrimento não verificado na ponta de {ponta}: falta cota de terreno "
+                     "ou de fundo. A tabela informa o recobrimento da ponta conhecida.", fonte=fo)
+            fora = t["fora_da_via"] if isinstance(t["fora_da_via"], bool) else (t.get("sem_area") or fora_da_via(t))
+            t["prof"] = (pm, pj)
+            if completo and "CONCRETO" in t["mat"]:              # 2026-11-12.2: classe do tubo (tabela da SEINFRA e NBR 8890)
+                import sei_tubos
+                ct_ = t["tubo"] = sei_tubos.conferir(dn, pm, pj, not fora, t["classe"])
+                R = sei_tubos.rotulo
+                if ct_["declarada"] and ct_["seinfra"] and sei_tubos.ordem(ct_["declarada"]) < sei_tubos.ordem(ct_["seinfra"]):
+                    item(sec, ref, "INTERNO", f"Classe do tubo: o projeto indica {R(ct_['declarada'])} e a tabela da "
+                         f"SEINFRA pede {R(ct_['seinfra'])} para {fmt(dn * 1000, 0)} mm com {fmt(max(pm, pj))} m de "
+                         "profundidade.", TAB_TUBOS, "regra_interna", fonte=fo)
+                if ct_["declarada"] and ct_["carga"] > ct_["resistencia"] * sei_tubos.MARGEM + 1e-6:
+                    item(sec, ref, "ALERTA", f"Classe do tubo: o projeto indica {R(ct_['declarada'])}, que resiste a "
+                         f"{fmt(ct_['resistencia'], 1)} kN/m sem fissura, e a carga estimada no tubo é de "
+                         f"{fmt(ct_['carga'], 1)} kN/m, o que pede {R(ct_['nbr']) or 'mais que PA-4'}. Estimativa por "
+                         f"Marston–Spangler com {sei_tubos.TEXTO_PREMISSAS}.", NBR_TUBOS, "bibliografia", fonte=fo)
+            import sei_tubos
+            tubo = dn + sei_tubos.parede(dn)   # do fundo interno à geratriz externa: D + uma parede (NBR 8890, Tabela A.1)
+            parede = f"tubo de {fmt(dn * 1000, 0)} mm e a parede, estimada em {fmt(tubo * 1000 - dn * 1000, 0)} mm"
+            final = not any(x["pv_mont"] == t["pv_jus"] for x in trechos)
+            pj_real = pj
+            rec_j = None
+            # 2026-11-22.4: pontas iguais também contam quando o destino identifica o lançamento.
+            destino_lancamento = fora_da_via({"pv_jus": t["pv_jus"]})
+            if final and pj is not None and ((pm is not None and pj < pm)
+                                              or (destino_lancamento and (pm is None or pj == pm))):
+                rec_j = pj - tubo
+                if rec_j + 1e-6 < CRIT["recobrimento"]:
+                    sob_via = t.get("fora_da_via") is False      # o projeto diz que o trecho fica sob a via
+                    item(sec, ref, "VERIFICAR" if sob_via else "ALERTA",
+                         f"Recobrimento estimado de {fmt(rec_j)} m na chegada ao lançamento ({t['pv_jus']}) (terreno {fmt(t['ct_j'], 2)}, fundo "
+                         f"{fmt(t['cf_j'], 2)}: profundidade de {fmt(pj)} m, menos o {parede}), abaixo de 1,00 m. "
+                         + ("O trecho fica sob a via: o mínimo de 1,00 m sobre o pavimento vale até o fim." if sob_via
+                            else "Exigido 1,00 m sob o pavimento; se a ponta já estiver fora da via, confira a estrutura "
+                            "de lançamento e a proteção do tubo."), f"{DIR}, itens 4.7 e 4.9, inciso V", fonte=fo)
+                if pm is not None:
+                    pj = pm
+            mont = pm is not None and (pj is None or pm <= pj)
+            pv, ct, cf, prof = (t["pv_mont"], t["ct_m"], t["cf_m"], pm) if mont else (t["pv_jus"], t["ct_j"], t["cf_j"], pj)
+            rec = prof - tubo
+            t["rec" if completo else "rec_parcial"] = rec if rec_j is None else min(rec, rec_j)
+            cotas = f"{_no(pv)} (terreno {fmt(ct, 2)}, fundo {fmt(cf, 2)}: profundidade de {fmt(prof)} m)"
+            if prof < 0:
+                item(sec, ref, "VERIFICAR", f"Cota de fundo acima da cota do terreno {cotas}.", "conta das cotas",
+                     "bibliografia", fonte=fo)
+            elif rec + 1e-6 < CRIT["recobrimento"] and not (rec_j is not None and (not completo or pj_real == pm)):
+                txt = f"Recobrimento estimado de {fmt(rec)} m {cotas}, descontados o {parede}."
+                prof_outra = pj if mont else pm
+                outro = prof_outra - tubo if completo else None           # 2026-11-12.1: em que extensão falta recobrimento
+                if outro is not None and outro + 1e-6 >= CRIT["recobrimento"] and outro > rec and L and L > 0:
+                    txt += (f" Só {fmt(L * (CRIT['recobrimento'] - rec) / (outro - rec), 1)} m do trecho, junto a {pv}, "
+                            "ficam abaixo de 1,00 m.")
+                if fora:
+                    item(sec, ref, "ALERTA", txt + " O trecho chega a reservatório, estrutura de lançamento, caixa ou "
+                         "rede existente, ou fica fora da via: o mínimo de 1,00 m é medido sobre o pavimento. Confira a "
+                         "proteção do tubo ou a classe de resistência adotada.", f"{DIR}, item 4.9, inciso V", fonte=fo)
+                elif t["fora_da_via"] is not False and rec + 0.02 + 1e-6 >= CRIT["recobrimento"]:
+                    item(sec, ref, "ALERTA", txt + " Diferença de até 2 cm, dentro da incerteza da parede estimada. "
+                         "Exigido 1,00 m sobre o pavimento; confirme se o trecho fica sob a via.",
+                         f"{DIR}, item 4.9, inciso V", fonte=fo)
+                else:
+                    item(sec, ref, "VERIFICAR", txt + " Exigido 1,00 m sobre o pavimento; confirme se o trecho fica sob "
+                         "a via: fora dela (fim de rede, chegada a reservatório, lançamento, área verde ou de "
+                         "preservação) é só aviso sobre a proteção do tubo.", f"{DIR}, item 4.9, inciso V", fonte=fo)
+            maior_prof = max(x for x in (pm, pj) if x is not None)
+            if maior_prof > CRIT["prof_max"]:
+                item(sec, ref, "ALERTA", f"Profundidade de {fmt(maior_prof)} m, acima de 5,0 m (alcance médio das "
+                     "escavadeiras convencionais).", f"{DIR}, item 4.9.5, inciso IV", fonte=fo)
         dados_ok = all(t[x] is not None for x in ("L", "cf_m", "cf_j", "dn"))
         if not dados_ok:
             item(sec, ref, "ALERTA", "Extensão, cotas de fundo ou diâmetro do trecho não encontrados nos documentos "
                  "analisados: trecho não verificado.", fonte=fo)
             t.update({"I": None, "Qp": None, "hd": None, "V": None, "tc_j": t["tc"], "tc_j_p": t["tc_p"]})
             continue
-        L, dn = t["L"], t["dn"]
         I = (t["cf_m"] - t["cf_j"]) / L if L else 0
         t["I"] = I
         nmin, nmax = N_MANNING.get(t["mat"], N_MANNING["CONCRETO"])
@@ -513,71 +588,6 @@ def conferir_rede(conf, ent):
         if L > CRIT["dist_pv"]:
             item(sec, ref, "VERIFICAR", f"Extensão de {fmt(L, 1)} m entre poços de visita, acima do máximo de 150 m.",
                  f"{DIR}, item 4.5.4", fonte=fo)
-        if t["ct_m"] is not None and t["ct_j"] is not None:
-            pm, pj = t["ct_m"] - t["cf_m"], t["ct_j"] - t["cf_j"]
-            fora = t["fora_da_via"] if isinstance(t["fora_da_via"], bool) else (t.get("sem_area") or fora_da_via(t))
-            t["prof"] = (pm, pj)
-            if "CONCRETO" in t["mat"]:              # 2026-11-12.2: classe do tubo (tabela da SEINFRA e NBR 8890)
-                import sei_tubos
-                ct_ = t["tubo"] = sei_tubos.conferir(dn, pm, pj, not fora, t["classe"])
-                R = sei_tubos.rotulo
-                if ct_["declarada"] and ct_["seinfra"] and sei_tubos.ordem(ct_["declarada"]) < sei_tubos.ordem(ct_["seinfra"]):
-                    item(sec, ref, "INTERNO", f"Classe do tubo: o projeto indica {R(ct_['declarada'])} e a tabela da "
-                         f"SEINFRA pede {R(ct_['seinfra'])} para {fmt(dn * 1000, 0)} mm com {fmt(max(pm, pj))} m de "
-                         "profundidade.", TAB_TUBOS, "regra_interna", fonte=fo)
-                if ct_["declarada"] and ct_["carga"] > ct_["resistencia"] * sei_tubos.MARGEM + 1e-6:
-                    item(sec, ref, "ALERTA", f"Classe do tubo: o projeto indica {R(ct_['declarada'])}, que resiste a "
-                         f"{fmt(ct_['resistencia'], 1)} kN/m sem fissura, e a carga estimada no tubo é de "
-                         f"{fmt(ct_['carga'], 1)} kN/m, o que pede {R(ct_['nbr']) or 'mais que PA-4'}. Estimativa por "
-                         f"Marston–Spangler com {sei_tubos.TEXTO_PREMISSAS}.", NBR_TUBOS, "bibliografia", fonte=fo)
-            import sei_tubos
-            tubo = dn + sei_tubos.parede(dn)   # do fundo interno à geratriz externa: D + uma parede (NBR 8890, Tabela A.1)
-            parede = f"tubo de {fmt(dn * 1000, 0)} mm e a parede, estimada em {fmt(tubo * 1000 - dn * 1000, 0)} mm"
-            final = not any(x["pv_mont"] == t["pv_jus"] for x in trechos)
-            pj_real = pj
-            rec_j = None
-            # 2026-11-22.4: pontas iguais também contam quando o destino identifica o lançamento.
-            destino_lancamento = fora_da_via({"pv_jus": t["pv_jus"]})
-            if final and (pj < pm or (pj == pm and destino_lancamento)):
-                rec_j = pj - tubo
-                if rec_j + 1e-6 < CRIT["recobrimento"]:
-                    sob_via = t.get("fora_da_via") is False      # o projeto diz que o trecho fica sob a via
-                    item(sec, ref, "VERIFICAR" if sob_via else "ALERTA",
-                         f"Recobrimento estimado de {fmt(rec_j)} m na chegada ao lançamento ({t['pv_jus']}) (terreno {fmt(t['ct_j'], 2)}, fundo "
-                         f"{fmt(t['cf_j'], 2)}: profundidade de {fmt(pj)} m, menos o {parede}), abaixo de 1,00 m. "
-                         + ("O trecho fica sob a via: o mínimo de 1,00 m sobre o pavimento vale até o fim." if sob_via
-                            else "Exigido 1,00 m sob o pavimento; se a ponta já estiver fora da via, confira a estrutura "
-                            "de lançamento e a proteção do tubo."), f"{DIR}, itens 4.7 e 4.9, inciso V", fonte=fo)
-                pj = pm
-            mont = pm <= pj
-            pv, ct, cf, prof = (t["pv_mont"], t["ct_m"], t["cf_m"], pm) if mont else (t["pv_jus"], t["ct_j"], t["cf_j"], pj)
-            rec = prof - tubo
-            t["rec"] = rec if rec_j is None else min(rec, rec_j)    # na tabela, o menor (a ponta rasa no lançamento)
-            cotas = f"{_no(pv)} (terreno {fmt(ct, 2)}, fundo {fmt(cf, 2)}: profundidade de {fmt(prof)} m)"
-            if prof < 0:
-                item(sec, ref, "VERIFICAR", f"Cota de fundo acima da cota do terreno {cotas}.", "conta das cotas",
-                     "bibliografia", fonte=fo)
-            elif rec + 1e-6 < CRIT["recobrimento"] and not (rec_j is not None and pj_real == pm):
-                txt = f"Recobrimento estimado de {fmt(rec)} m {cotas}, descontados o {parede}."
-                outro = (pj if mont else pm) - tubo           # 2026-11-12.1: em que extensão falta recobrimento
-                if outro + 1e-6 >= CRIT["recobrimento"] and outro > rec and L > 0:
-                    txt += (f" Só {fmt(L * (CRIT['recobrimento'] - rec) / (outro - rec), 1)} m do trecho, junto a {pv}, "
-                            "ficam abaixo de 1,00 m.")
-                if fora:
-                    item(sec, ref, "ALERTA", txt + " O trecho chega a reservatório, estrutura de lançamento, caixa ou "
-                         "rede existente, ou fica fora da via: o mínimo de 1,00 m é medido sobre o pavimento. Confira a "
-                         "proteção do tubo ou a classe de resistência adotada.", f"{DIR}, item 4.9, inciso V", fonte=fo)
-                elif t["fora_da_via"] is not False and rec + 0.02 + 1e-6 >= CRIT["recobrimento"]:
-                    item(sec, ref, "ALERTA", txt + " Diferença de até 2 cm, dentro da incerteza da parede estimada. "
-                         "Exigido 1,00 m sobre o pavimento; confirme se o trecho fica sob a via.",
-                         f"{DIR}, item 4.9, inciso V", fonte=fo)
-                else:
-                    item(sec, ref, "VERIFICAR", txt + " Exigido 1,00 m sobre o pavimento; confirme se o trecho fica sob "
-                         "a via: fora dela (fim de rede, chegada a reservatório, lançamento, área verde ou de "
-                         "preservação) é só aviso sobre a proteção do tubo.", f"{DIR}, item 4.9, inciso V", fonte=fo)
-            if max(pm, pj) > CRIT["prof_max"]:
-                item(sec, ref, "ALERTA", f"Profundidade de {fmt(max(pm, pj))} m, acima de 5,0 m (alcance médio das "
-                     "escavadeiras convencionais).", f"{DIR}, item 4.9.5, inciso IV", fonte=fo)
         for a in afl:
             if a.get("cf_j") is None or t["cf_m"] is None:
                 continue
@@ -680,6 +690,7 @@ def conferir_rede(conf, ent):
             "h/D (%)": "SOBRECARGA" if t.get("Qp") and t.get("hd") is None else (t.get("hd") is not None and round(t["hd"] * 100, 1) or None),
             "V (m/s)": t.get("V") and round(t["V"], 2), "V declarada (m/s)": t["v_proj"],
             "Recobrimento (m)": round(t["rec"], 2) if t.get("rec") is not None else None,
+            "Recobrimento parcial (m)": round(t["rec_parcial"], 2) if t.get("rec_parcial") is not None else None,
             "Classe do projeto": t.get("tubo") and t["tubo"]["declarada"] or None,
             "Classe (tabela SEINFRA)": t.get("tubo") and (t["tubo"]["seinfra"] or t["tubo"]["obs_seinfra"]) or None,
             "Classe (NBR 8890, estimada)": t.get("tubo") and (t["tubo"]["nbr"] or "mais que PA4") or None,
@@ -769,7 +780,7 @@ def conferir_sarjetas(conf, ent):
             item(sec, ref, "VERIFICAR", f"Velocidade na sarjeta de {fmt(V)} m/s, acima do máximo de 3 m/s ({conta}). "
                  "Valor maior só com estudo específico justificado.", f"{DIR}, item 4.9, inciso III", fonte=fo)
         nbl = num(s.get("n_bl"))
-        cap = num(s.get("cap_bl_ls"))
+        cap = vazao_ls(s.get("cap_bl_ls"))
         if qadm is not None and Q > qadm:
             adm = f"capacidade admissível da sarjeta de {fmt(qadm * 1000, 1)} L/s (lâmina de 15 cm, fator {fmt(F, 2)})"
             if nbl is None:
@@ -1360,21 +1371,30 @@ def conferir_canais(conf, ent):
     sec = conf.secao("canais", "Canais abertos (lâmina, velocidade e revestimento)")
     for c in lst:
         fo, ref = c.get("fonte", ""), c.get("descricao") or c.get("id") or "canal"
-        Q, b, z = num(c.get("q_m3s")), num(c.get("base_m")), num(c.get("talude_z"), 0) or 0
+        Q, b = num(c.get("q_m3s")), num(c.get("base_m"))
+        z = num(c.get("talude_z")) if c.get("talude_z") not in (None, "") else 0
         H, nn, S = num(c.get("altura_m")), num(c.get("n")), num_i(c.get("declividade"))
-        if None in (Q, b, nn, S) or S <= 0 or nn <= 0 or b < 0 or (b == 0 and z == 0):
+        if None in (Q, b, nn, S):
             item(sec, ref, "ALERTA", "Vazão, base, n de Manning ou declividade do canal não encontrados: lâmina e "
                  "velocidade não verificadas.", fonte=fo)
             continue
-        lo, hi = 0.0, max(H or 0, 1.0)
-        while (lambda A_R: A_R[0] * A_R[1] ** (2 / 3) * S ** 0.5 / nn)(_trap(b, z, hi)) < Q and hi < 100:
-            hi *= 2
-        for _ in range(60):
-            y = (lo + hi) / 2
+        if (z is None or not all(math.isfinite(x) for x in (Q, b, z, nn, S))
+                or Q < 0 or b < 0 or z < 0 or (b == 0 and z == 0) or S <= 0 or nn <= 0
+                or (c.get("altura_m") not in (None, "") and (H is None or not math.isfinite(H) or H <= 0))):
+            item(sec, ref, "ALERTA", "Vazão, geometria, n de Manning ou declividade do canal inválidos: lâmina e "
+                 "velocidade não verificadas.", fonte=fo)
+            continue
+        y = V = tau = 0.0
+        if Q:
+            lo, hi = 0.0, max(H or 0, 1.0)
+            while (lambda A_R: A_R[0] * A_R[1] ** (2 / 3) * S ** 0.5 / nn)(_trap(b, z, hi)) < Q and hi < 100:
+                hi *= 2
+            for _ in range(60):
+                y = (lo + hi) / 2
+                A, R = _trap(b, z, y)
+                lo, hi = (y, hi) if A * R ** (2 / 3) * S ** 0.5 / nn < Q else (lo, y)
             A, R = _trap(b, z, y)
-            lo, hi = (y, hi) if A * R ** (2 / 3) * S ** 0.5 / nn < Q else (lo, y)
-        A, R = _trap(b, z, y)
-        V, tau = Q / A, 9810 * R * S
+            V, tau = Q / A, 9810 * R * S
         if H is not None:
             if y > H:
                 item(sec, ref, "VERIFICAR", f"Pela fórmula de Manning (n = {fmt(nn, 3)}, I = {fmt(S * 100, 2)}%), a "
@@ -1575,10 +1595,14 @@ def conferir_pavimento(conf, ent):
                 item(sec, f"{nome}: item 2.3, inciso III", "VERIFICAR", f"CBR (índice de suporte) do subleito de "
                      f"{fmt(cbr_sl, 1)}%, abaixo do mínimo de 8%, sem substituição por material com CBR de 8% ou mais.",
                      f"{PAV}, item 2.3, inciso III", fonte=fo)
-            if cbr_sl < 2 and num(v.get("espessura_substituicao_cm"), 0) < 100:
+            esp, unidade = num_unidade(v.get("espessura_substituicao_cm"), 0)
+            esp_cm = esp * {"m": 100, "mm": 0.1}.get(unidade, 1)   # 2026-11-22.7: número sem sufixo já está em cm
+            if not math.isfinite(esp_cm):
+                esp_cm = 0
+            if cbr_sl < 2 and esp_cm < 100:
                 item(sec, f"{nome}: DNER 667, item 8", "VERIFICAR", f"Subleito com CBR de {fmt(cbr_sl, 1)}%: "
                      "o método manda substituir pelo menos 1,00 m do material; o projeto substitui "
-                     f"{fmt(num(v.get('espessura_substituicao_cm'), 0) or 0, 0)} cm.", f"{DNER}, item 8", fonte=fo)
+                     f"{fmt(esp_cm, 0)} cm.", f"{DNER}, item 8", fonte=fo)
         for chave, minimo, rot in (("cbr_sub_base", 20, "sub-base"),
                                    ("cbr_base", CBR_BASE_MIN.get(classe.split()[0] if classe else "local", 40), "base")):
             x = num(v.get(chave))
