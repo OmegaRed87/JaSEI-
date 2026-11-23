@@ -367,7 +367,7 @@ def gerar_tex(d):
         a(rf"\subsection{{Respostas com problema ({len(d['problemas'])})}}")
         a(r"{\small\begin{longtable}{@{}L{30mm}L{30mm}L{110mm}@{}}\toprule Processo & Servidor & O que a revisão apontou \\ \midrule\endhead")
         for p in sorted(d["problemas"], key=lambda p: p["saida"])[:MAX_PROBLEMAS]:
-            a(rf"{esc(p['numero'])}\newline{{\scriptsize {p['saida']:%d/%m}}} & {esc(S.nome_de(p['usuario'], d['nomes']), 30)} & "
+            a(rf"{S.num_tex(p['numero'])}\newline{{\scriptsize {p['saida']:%d/%m}}} & {esc(S.nome_de(p['usuario'], d['nomes']), 30)} & "
               rf"{{\scriptsize {esc((p.get('resposta') or {}).get('ponto') or '—', 300)}}} \\")
         if len(d["problemas"]) > MAX_PROBLEMAS:
             a(rf"\multicolumn{{3}}{{@{{}}l}}{{\itshape … e mais {len(d['problemas']) - MAX_PROBLEMAS}}} \\")
@@ -377,7 +377,7 @@ def gerar_tex(d):
         a(rf"\subsection{{Corretas com ressalva ({len(d['ressalvas'])})}}")
         a(r"{\small\begin{longtable}{@{}L{30mm}L{30mm}L{110mm}@{}}\toprule Processo & Servidor & Ressalva da revisão \\ \midrule\endhead")
         for p in sorted(d["ressalvas"], key=lambda p: p["saida"])[:MAX_PROBLEMAS]:
-            a(rf"{esc(p['numero'])}\newline{{\scriptsize {p['saida']:%d/%m}}} & {esc(S.nome_de(p['usuario'], d['nomes']), 30)} & "
+            a(rf"{S.num_tex(p['numero'])}\newline{{\scriptsize {p['saida']:%d/%m}}} & {esc(S.nome_de(p['usuario'], d['nomes']), 30)} & "
               rf"{{\scriptsize {esc((p.get('resposta') or {}).get('ponto') or '—', 300)}}} \\")
         if len(d["ressalvas"]) > MAX_PROBLEMAS:
             a(rf"\multicolumn{{3}}{{@{{}}l}}{{\itshape … e mais {len(d['ressalvas']) - MAX_PROBLEMAS}}} \\")
@@ -868,7 +868,7 @@ def gerar_tex_servidor(d):
             r = p.get("resposta") or {}
             cor = {"correta": r"\respostaok", "ressalvas": r"\respostaat", "incorreta": r"\respostanc"}.get(r.get("nivel"), r"\respostanr")
             destino = p.get("como", "") + (f" · {R.sigla(p['destino'])}" if p.get("destino") else "")
-            corpo(rf"{esc(p['numero'])} & {p['saida']:%d/%m} & {esc(destino, 40)} & "
+            corpo(rf"{S.num_tex(p['numero'])} & {p['saida']:%d/%m} & {esc(destino, 40)} & "
                   rf"{dias(p['lead']) if p.get('lead') is not None else '—'} & {cor}~{esc(r.get('rotulo', 'não revisada'))}"
                   + (rf": {esc(R.curto(r.get('ponto', ''), 160))}" if r.get("ponto") else "") + r" \\")
         corpo(r"\bottomrule\end{longtable}}")
@@ -878,7 +878,7 @@ def gerar_tex_servidor(d):
         corpo(r"\section{Documentos gerados}")
         corpo(r"{\small\begin{longtable}{@{}L{18mm}L{32mm}L{110mm}@{}}\toprule Data & Processo & Documento \\ \midrule\endhead")
         for e in gerados[:80]:
-            corpo(rf"{e['data']:%d/%m %H:%M} & {esc(e['numero'])} & {esc(e.get('descricao', ''), 120)} \\")
+            corpo(rf"{e['data']:%d/%m %H:%M} & {S.num_tex(e['numero'])} & {esc(e.get('descricao', ''), 120)} \\")
         if len(gerados) > 80:
             corpo(rf"\multicolumn{{3}}{{@{{}}l}}{{\textit{{… e mais {len(gerados) - 80}}}}} \\")
         corpo(r"\bottomrule\end{longtable}}")
@@ -889,7 +889,7 @@ def gerar_tex_servidor(d):
     if d["carga_lista"]:
         corpo(r"{\small\begin{longtable}{@{}L{32mm}R{14mm}L{120mm}@{}}\toprule Processo & Dias & Assunto \\ \midrule\endhead")
         for v in sorted(d["carga_lista"], key=lambda v: -v.get("_dias", 0))[:40]:
-            corpo(rf"{esc(v.get('Processo', ''))} & {v.get('_dias', '') if v.get('_dias', -1) >= 0 else '—'} & "
+            corpo(rf"{S.num_tex(v.get('Processo', ''))} & {v.get('_dias', '') if v.get('_dias', -1) >= 0 else '—'} & "
                   rf"{esc(v.get('Pedido') or v.get('Classificação') or '', 110)} \\")
         corpo(r"\bottomrule\end{longtable}}")
 

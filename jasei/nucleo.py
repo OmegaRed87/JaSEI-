@@ -452,26 +452,8 @@ def assunto_do_processo(numero):
     chave = (sei_unidades.ativa(), numero)
     if chave in _ASSUNTO_CACHE and time.time() - _ASSUNTO_CACHE[chave][0] < 3600:
         return _ASSUNTO_CACHE[chave][1]
-    raiz = sei_unidades.raiz()
-    desc = ""
-    try:
-        est = json.loads((raiz / "estado" / f"{numero.replace('.', '_')}.json").read_text(encoding="utf-8"))
-        pasta = Path(est.get("pasta") or est.get("pasta_lista") or "/nao")
-        reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
-        classe = ""
-        for nome in ("analise.json", "analise_anterior.json"):
-            if (pasta / nome).exists():
-                classe = json.loads((pasta / nome).read_text(encoding="utf-8")).get("classificacao", "")
-                break
-        espec = (reg.get("especificacao") or "").strip()
-        if espec.isupper():
-            espec = espec.title()
-        partes = [p for p in (classe or reg.get("tipo", ""), espec) if p]
-        desc = " - ".join(partes)
-        if len(desc) > 80:
-            desc = desc[:79].rstrip() + "…"
-    except Exception:
-        pass
+    import sei_relatorio
+    desc = sei_relatorio.assunto_do_processo(numero)
     _ASSUNTO_CACHE[chave] = (time.time(), desc)
     return desc
 

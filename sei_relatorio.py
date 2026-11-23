@@ -958,6 +958,34 @@ def esc(t, n=None):
     return "".join(MATEMATICA.get(ch) or SUBST.get(ch, ch) for ch in t)
 
 
+def assunto_do_processo(numero, raiz=None):
+    """'Análise/aprovação de projeto - Residencial Frei Galvão': classificação do Já SEI! (ou tipo do SEI) e
+    especificação, pela última coleta da unidade (só a unidade ativa, para não mostrar assunto de outra)."""
+    raiz = raiz or sei_unidades.raiz()
+    try:
+        est = json.loads((raiz / "estado" / f"{numero.replace('.', '_')}.json").read_text(encoding="utf-8"))
+        pasta = Path(est.get("pasta") or est.get("pasta_lista") or "/nao")
+        reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+        classe = ""
+        for nome in ("analise.json", "analise_anterior.json"):
+            if (pasta / nome).exists():
+                classe = json.loads((pasta / nome).read_text(encoding="utf-8")).get("classificacao", "")
+                break
+    except Exception:
+        return ""
+    espec = (reg.get("especificacao") or "").strip()
+    if espec.isupper():
+        espec = espec.title()
+    desc = " - ".join(p for p in (classe or reg.get("tipo", ""), espec) if p)
+    return desc[:79].rstrip() + "…" if len(desc) > 80 else desc
+
+
+def num_tex(numero):
+    r"""Número do processo no PDF com o assunto embaixo, em letra pequena (célula de tabela)."""
+    desc = assunto_do_processo(numero)
+    return esc(numero) + (rf"\newline{{\scriptsize {esc(desc, 80)}}}" if desc else "")
+
+
 def celula(*partes):
     r"""Junta partes de uma célula com \newline, pulando as vazias.
 
@@ -1400,7 +1428,7 @@ def gerar_tex(d):
           r"Processo & Destino & Servidor & Lead & Cycle & Revisão & Resp. \\ \midrule\endhead")
         for x in sorted(sa, key=lambda p: p["saida"])[:MAX_LINHAS]:
             destino = "concluído" if x["como"] == "Concluído" else (x.get("destino") or "enviado")
-            a(rf"{esc(x['numero'])} {{\tiny {x['saida']:%d/%m}}} & {esc(destino, 40)} & "
+            a(rf"{num_tex(x['numero'])} {{\tiny {x['saida']:%d/%m}}} & {esc(destino, 40)} & "
               rf"{esc(nome_de(x['usuario'], d['nomes']), 30)} & {dias(x['lead'])} & {dias(x.get('cycle'))} & {esc(x['revisao'])} & "
               rf"{RESPOSTA[(x.get('resposta') or {}).get('nivel', 'nao_revisada')][2]} \\")
         if len(sa) > MAX_LINHAS:
