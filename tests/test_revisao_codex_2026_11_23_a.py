@@ -66,7 +66,7 @@ class RevisaoCodex(unittest.TestCase):
                 dados = pasta / "dados.json"
                 dados.write_text(json.dumps({"numero": NUMERO, "documentos": [{"id": "1"}]}))
                 proc = Mock(returncode=0)
-                parcial = {"profundidade": "minuciosa"}
+                parcial = {"profundidade": "minuciosa", "pedido": "Pedido sintético"}
                 proxima = dict(parcial, cobertura={"documentos_total": 1, "documentos_lidos": 1, "nao_lidos": [],
                                                   "pranchas_total": 1, "pranchas_conferidas": 0})
                 completa = dict(parcial, cobertura={"documentos_total": 2, "documentos_lidos": 2, "nao_lidos": [],

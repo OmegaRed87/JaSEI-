@@ -38,7 +38,7 @@ from pathlib import Path
 
 # 2026-11-09.1: auditoria T16 (rampa 9% exata, Reforço do subleito, unidades por sufixo, milhar, diverge 0, guardas e try por seção)
 # 2026-11-09.2: auditoria T32 (ábaco tabelado, 0,8×H20, recobrimento com uma parede e fora da via, n retrocalculado, soma das parciais, sarjeta 15 cm, unidades, tc inicial, textos)
-VERSAO = "2026-11-23.11"
+VERSAO = "2026-11-23.12"
 G = 9.81
 
 # ------------------------------------------------------------------ parâmetros normativos de Goiânia
@@ -351,6 +351,7 @@ def fora_da_via(r):
     txt = " ".join(str(r.get(k) or "") for k in ("pv_mont", "pv_jus", "descricao")).upper()
     txt = re.sub(r"PO[ÇC]OS? DE VISITA", "", txt)
     fonte = str(r.get("fonte") or "").upper()      # na fonte, só palavras de lançamento: "caixa"/"poço" lá é ambíguo
+    # a fonte costuma nomear o trecho ("Rede Saída Bacia 1, PV 1 - PV 2 Lançamento"): decisão do revisor, 15ª rodada
     return any(p in txt for p in LANCAMENTO) or any(p in fonte for p in LANCAMENTO[:5])
 
 

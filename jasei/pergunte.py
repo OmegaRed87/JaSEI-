@@ -179,7 +179,7 @@ def indices_filtrados(nomes):
 
 def _responder_ja_sei(pergunta):
     """Roda o Claude Code só com leitura e mostra a resposta na mesma mensagem, enquanto ela é escrita."""
-    pode, motivo = Q.cota_permite(regra_manha=False)
+    pode, motivo = Q.cota_permite(regra_manha=False, previsto=Q.custo_previsto("pergunta"))
     if not pode:
         N.enviar(Q.explicar_claude(-3, f"COTA_RESERVADA: {motivo}"), html=True)
         return

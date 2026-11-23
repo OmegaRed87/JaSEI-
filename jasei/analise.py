@@ -1004,7 +1004,9 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
             raise
         if gravada:
             carimbar_modelo(numero, inicio)
-            aplicar_calculos(numero, processo_travado=True)
+            entrada = vigente.calculos[0]
+            if comando != "atualizar-analise.md" or (entrada.arq.is_file() and entrada.mudou()):
+                aplicar_calculos(numero, processo_travado=True)
             return True, ""
     if interrompida and not codigo:
         codigo = 1
@@ -1198,7 +1200,7 @@ def cobertura_integral_vigente(pasta):
             if carimbo:
                 totais[doc] = max(totais.get(doc, 0), int(carimbo[1]))
         return (all(len(registradas[doc]) >= total for doc, total in totais.items())
-                and not CM.modulo_conferencia().pranchas_faltando(pasta, entrada))
+                and not CM.modulo_conferencia().pranchas_faltando(pasta, entrada, conferir_fonte=True))
     except (OSError, ValueError):
         return False
 

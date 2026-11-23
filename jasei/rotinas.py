@@ -365,6 +365,10 @@ def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=Fa
     if not isinstance(atual, dict) or atual.get("profundidade") != "minuciosa":
         vigente.restaurar()
         return "erro"
+    pedido = atual.get("pedido")
+    if not isinstance(pedido, str) or not pedido.strip():
+        vigente.restaurar()
+        return "erro"
     continuada = estado == "continuar"
     try:
         if cobertura_suficiente(atual, arq.parent):

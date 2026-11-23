@@ -106,11 +106,12 @@ def rotulo_norma(d):
 
 
 # ------------------------------------------------------------ pranchas
-def pranchas_faltando(pasta, a=None):
+def pranchas_faltando(pasta, a=None, *, conferir_fonte=False):
     """2026-11-13: confere se a análise registrou uma linha por prancha (.claude/regras/pranchas.md). Para cada desenho
     do processo, o esperado é o número de folhas (páginas com imagem do PDF; folhas com imagem do DWG) e o achado são
     as linhas de "pranchas" que citam o número SEI dele. PDF e DWG de mesmo nome são o mesmo jogo de pranchas (vale o
-    maior). Devolve [{"desenho", "esperado", "achado"}] só dos que ficaram incompletos."""
+    maior). Na conferência avulsa, conta também o total declarado pela coleta da fonte, inclusive nas prévias.
+    Devolve [{"desenho", "esperado", "achado"}] só dos que ficaram incompletos."""
     pasta = Path(pasta)
     a = a if a is not None else R.ler_json(pasta / "analise.json")
     linhas = [(str(p.get("documento") or ""), str(p.get("folha") or ""))
@@ -140,16 +141,40 @@ def pranchas_faltando(pasta, a=None):
             folhas = len(re.findall(r"folha[^;]*? inteira", legenda)) or 1
         else:
             folhas = sum(1 for x in d.get("imagens") or [] if re.search(r"_img_p\d+\.png$", x))
-        if not folhas:
+        total_fonte = 0
+        if conferir_fonte and d.get("formato") not in ("dwg", "dxf"):
+            txt = pasta / "documentos" / (d.get("arquivo") or "")
+            if txt.is_file():
+                corpo = txt.read_text(encoding="utf-8", errors="ignore")
+                totais = re.findall(r"^\[(?:PDF de |Desenho/prancha: \d+ de )(\d+) (?:página|folha)", corpo, re.M)
+                total_fonte = max(map(int, totais), default=0)
+            if intervalo := re.fullmatch(r"(\d+)-(\d+)", d.get("paginas_pdf") or ""):
+                total_fonte = max(total_fonte, int(intervalo[2]) - int(intervalo[1]) + 1)
+        if not (folhas or total_fonte):
             continue
-        g = grupos.setdefault(re.sub(r"\s*\(\d+\)\s*$", "", nome).strip().lower(), {"desenho": nome, "esperado": 0, "nums": []})
-        g["esperado"] = max(g["esperado"], folhas)
+        chave = re.sub(r"\s*\(\d+\)\s*$", "", nome).strip().lower()
+        g = grupos.setdefault(chave, {"desenho": nome, "esperado": 0, "nums": [], "total_fonte": 0})
+        g["esperado"] = max(g["esperado"], folhas, total_fonte)
+        g["total_fonte"] = max(g["total_fonte"], total_fonte)
         if num:
             g["nums"].append(num.group(1))
     falta = []
     for g in grupos.values():
-        dele = [paginas(f) for doc, f in linhas if any(n in doc for n in g["nums"])]
-        achado = sum(1 for p in dele if p is None) + len(set().union(*[p for p in dele if p]))
+        dele = [f for doc, f in linhas if any(n in doc for n in g["nums"])]
+        if g["total_fonte"]:
+            unicas = set()
+            for folha in dele:
+                ps = paginas(folha)
+                if ps is not None:
+                    unicas.update(p for p in ps if 1 <= p <= g["esperado"])
+                elif carimbo := re.fullmatch(r"\s*(\d+)(?:\s*/\s*\d+)?\s*", folha):
+                    unicas.add(int(carimbo[1]))
+                else:
+                    unicas.add(" ".join(folha.casefold().split()))
+            achado = len(unicas)
+        else:
+            por_pagina = [paginas(f) for f in dele]
+            achado = sum(1 for p in por_pagina if p is None) + len(set().union(*[p for p in por_pagina if p]))
         if achado < g["esperado"]:
             falta.append({"desenho": re.sub(r"\s*\(\d+\)\s*$", "", g["desenho"]) + " (" + ", ".join(g["nums"]) + ")",
                           "esperado": g["esperado"], "achado": achado})
