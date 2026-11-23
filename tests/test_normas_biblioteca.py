@@ -32,6 +32,10 @@ INCORPORADAS = [
     ("Lei nº 10.098/2000, art. 2º", "10.098", "acessibilidade"),
     ("Resolução CONTRAN nº 303/2008, art. 1º", "303", "vagas"),
     ("Lei Estadual nº 15.802/2006, art. 1º", "15.802", "incêndio"),
+    # Estatuto dos Servidores (Estatuto2011.pdf, 23/11/2026)
+    ("LC 011/1992, art. 102", "011", "férias"),
+    ("Estatuto dos Servidores, art. 19", "011", "Junta Médica"),
+    ("Estatuto dos Servidores, art. 226", "011", "acidentado"),
 ]
 
 

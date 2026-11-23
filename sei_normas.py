@@ -42,6 +42,9 @@ CATALOGO = [
     (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?364|c[óo]digo\s+de\s+obras",
      "Lei Complementar nº 364, de 13 de janeiro de 2023 — Código de Obras e Edificações do Município de Goiânia",
      "biblioteca/lc_364_2023_codigo_de_obras.txt"),
+    (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?0{0,2}11\s*/\s*1992|estatuto\s+dos\s+servidores",
+     "Lei Complementar nº 011, de 11 de maio de 1992 — Estatuto dos Servidores Públicos do Município de Goiânia "
+     "(texto consolidado até dezembro/2011)", "biblioteca/lc_011_1992_estatuto_servidores.txt"),
     (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?371",
      "Lei Complementar nº 371, de 4 de janeiro de 2024 — vazios urbanos", "biblioteca/lc_371_2024_vazios_urbanos.txt"),
     (r"(lei\s+complementar|\blc)\s*(n[ºo°.]*\s*)?379",

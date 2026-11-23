@@ -12,6 +12,7 @@ base legal substituída, e isso muda o que pode servir de fundamento.
 
 Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são grandes: Plano Diretor 330 mil caracteres, IPR-726 930 mil).
 
+- [lei] lc_011_1992_estatuto_servidores.txt — LC 011/1992 — Estatuto dos Servidores Públicos do Município (consolidado até 12/2011; matérias de pessoal)
 - [lei] lc_324_2019_calcadas.txt — LC 324/2019 — Calçadas (construção, adaptação e manutenção)
 - [lei] lc_368_2023_codigo_de_posturas.txt — LC 368/2023 — Código de Posturas
 - [lei] lc_374_2024_arborizacao_urbana.txt — LC 374/2024 — Plano Diretor de Arborização Urbana

@@ -14,6 +14,7 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
 - Diretrizes Básicas de Elaboração de Projetos de Pavimentação Urbana (AMOB, 2010) [Diretrizes de Pavimentação (2010)]
 
 ## Biblioteca (normas/biblioteca/)
+- Lei Complementar nº 011, de 11 de maio de 1992 (Estatuto dos Servidores Públicos do Município de Goiânia) [LC 011/1992] — texto consolidado até dezembro/2011; alteração posterior: [CONFERIR]
 - Lei Complementar nº 349, de 4 de março de 2022 (Plano Diretor do Município de Goiânia) [LC 349/2022]
 - Lei Complementar nº 364, de 13 de janeiro de 2023 (Código de Obras e Edificações do Município de Goiânia) [LC 364/2023]
 - Lei Complementar nº 371, de 4 de janeiro de 2024 (ocupação dos vazios urbanos situados na Macrozona Construída) [LC 371/2024]
