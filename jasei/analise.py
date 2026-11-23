@@ -1,5 +1,6 @@
 """jasei/analise.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+from contextlib import nullcontext
 import functools
 import hashlib
 import sei_unidades
@@ -559,7 +560,9 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
         except Exception as e:
             print(f"(mapa da caixa: {e})")
     grava = "o arquivo pedido"
-    if arquivo_comando.startswith("analisar"):
+    if arquivo_comando == "analisar-documento.md":
+        grava = "`analises_docs/NNN.json`"
+    elif arquivo_comando.startswith("analisar"):
         grava = ("o analise.json e os demais arquivos de saída exigidos pelo comando "
                  "(inclusive calculos_entrada.json quando exigido)")
     # Caminho exato da pasta: sem ele o modelo procura "26.18…" e a pasta é "26_18…" (no comparativo de 18/10/2026
@@ -603,9 +606,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
             print(f"(pranchas a reabrir de {argumento}: {e})")
     if arquivo_comando in ("analisar-minucioso.md", "conferir-calculos.md") and pasta:
         try:                                             # 2026-11-12.13: todas as folhas dos desenhos em PDF como imagem
-            cmd_img = [N.PY, "sei_caixa.py", "--mais-imagens", argumento]
-            if arquivo_comando == "analisar-minucioso.md":
-                cmd_img.append("--integral")
+            cmd_img = [N.PY, "sei_caixa.py", "--mais-imagens", argumento, "--integral"]
             r_img = subprocess.run(cmd_img, cwd=N.BASE, env=N.env_unidade(),
                                    capture_output=True, text=True, timeout=600)
             cortadas = re.findall(r"^CORTADAS: (.+)$", r_img.stdout or "", re.M)
@@ -620,13 +621,18 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
                 r_img = subprocess.run(cmd_img, cwd=N.BASE, env=N.env_unidade(),
                                        capture_output=True, text=True, timeout=600)
             faltam = re.findall(r"^CORTADAS: (.+)$", r_img.stdout or "", re.M)
+            avulsa = arquivo_comando == "conferir-calculos.md"
             if faltam:
+                registro = ('registre cada folha indisponível em "pranchas" de `calculos_entrada.json`, '
+                            'com resultado "não verificada" e a causa em "observacao".' if avulsa
+                            else "registre em cobertura cada folha indisponível.")
                 onde += ("\nA fonte local ainda tem páginas faltando nos anexos SEI " + ", ".join(faltam[0].split())
-                         + ". Confira a lacuna e registre em cobertura cada folha indisponível.")
+                         + ". Confira a lacuna e " + registro)
             if "IMAGENS:" in (r_img.stdout or ""):       # 2026-11-13: todas as pranchas são conferidas (regra do dono)
+                resumo = "no resumo do serviço" if avulsa else 'em "confianca"'
                 onde += ("\nConsulte a lista de imagens disponíveis no para_analise.txt. "
                          "Abra e confira TODAS as pranchas, uma a uma, conforme `.claude/regras/pranchas.md`: uma linha "
-                         "por prancha no campo \"pranchas\", nenhuma de fora; diga em \"confianca\" quantas o "
+                         f'por prancha no campo "pranchas", nenhuma de fora; diga {resumo} quantas o '
                          "processo tem e quantas foram conferidas.")
         except Exception as e:
             print(f"(mais imagens de {argumento}: {e})")
@@ -950,7 +956,8 @@ def reler_antes_de_analisar(numero, painel):
                "documento que entrou depois disso não aparece nela.")
 
 
-def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False):
+def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
+                            processo_travado=False):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     if not achar_claude():
         return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
@@ -988,7 +995,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
         gravada = arq.exists() and arq.stat().st_mtime >= inicio - 5
     if gravada:
         carimbar_modelo(numero, inicio)
-        aplicar_calculos(numero)
+        aplicar_calculos(numero, processo_travado=processo_travado)
         return True, ""
     ultimas = "\n".join(saida.splitlines()[-4:])
     return False, Q.explicar_claude(codigo, saida) if codigo else f"o Claude terminou sem gravar a análise.\n{ultimas}"
@@ -1032,7 +1039,7 @@ def cmd_analisar(texto):
             finally:
                 N.tarefa.liberar()
 
-        if not N.tarefa.ocupar(f"análise de {numero}", painel):
+        if not N.tarefa.ocupar(f"análise de {numero}", painel, chave_analise=RT._chave_processo(numero)):
             painel.concluir(N.msg_ocupado(), "⏳")
             return
         N.em_thread(alvo)
@@ -1051,38 +1058,53 @@ def modulo_calculos():
     return N._recarregar(sei_calculos)
 
 
-def aplicar_calculos(numero):
+def aplicar_calculos(numero, *, processo_travado=False):
     """🧮 Se o Claude Code gravou dados de cálculo (calculos_entrada.json), refaz as contas pelas normas de Goiânia
     (sei_calculos.py) e junta ao analise.json: o que não confere vira pendência com 🧮; os avisos do Apêndice 9
-    (regra interna) ficam à parte, em "avisos_internos", só para o analista. Devolve a conferência ou None."""
+    (regra interna) ficam à parte, em "avisos_internos", só para o analista. Devolve a conferência ou None.
+    processo_travado=True indica que o chamador já detém a trava da unidade e do processo."""
     pasta = pasta_do_processo(numero)
     if not pasta:
         return None
     entrada, saida = pasta / "calculos_entrada.json", pasta / "conferencia_calculos.json"
-    try:
-        conf = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else None
-        if entrada.exists() and (not conf or entrada.stat().st_mtime > saida.stat().st_mtime
-                                 or conf.get("versao") != modulo_calculos().VERSAO):   # regras novas: refaz
-            conf = modulo_calculos().rodar(entrada)
-        if not conf:
+    arq = pasta / "analise.json"
+
+    def identidade():
+        try:
+            st = arq.stat()
+        except FileNotFoundError:
             return None
+        return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+    try:
+        # Uma publicação enquanto a consulta espera pela trava invalida esta aplicação.
+        esperada = identidade()
+        with nullcontext() if processo_travado else RT.trava_processo(numero):
+            if identidade() != esperada:
+                return None
+            a = json.loads(arq.read_text(encoding="utf-8")) if esperada is not None else None
+            conf = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else None
+            if entrada.exists() and (not conf or entrada.stat().st_mtime_ns > saida.stat().st_mtime_ns
+                                     or conf.get("versao") != modulo_calculos().VERSAO):
+                conf = modulo_calculos().rodar(entrada)
+            if identidade() != esperada:
+                return None
+            if not conf or esperada is None:
+                return conf
+            try:
+                pend = [x for x in (a.get("pendencias") or []) if not str(x).lstrip().startswith("🧮")]
+                a["pendencias"] = pend + conf.get("pendencias", [])
+                a["avisos_internos"] = [it["texto"] if it["texto"].startswith(it["ref"]) else f"{it['ref']}: {it['texto']}"
+                                        for s_ in conf.get("secoes", [])
+                                        for it in s_.get("itens", []) if it.get("status") == "INTERNO"]
+                a["calculos"] = {"conferido_em": conf.get("gerado_em", ""), "contagem": conf.get("contagem", {})}
+                N._gravar_json_atomico(arq, a, indent=2)
+            except Exception as e:
+                print(f"(juntar a conferência ao analise.json de {numero}: {e})", flush=True)
+            return conf
     except Exception as e:
         print(f"(conferência dos cálculos de {numero}: {e})", flush=True)
         return None
-    arq = pasta / "analise.json"
-    if arq.exists():
-        try:
-            a = json.loads(arq.read_text(encoding="utf-8"))
-            pend = [x for x in (a.get("pendencias") or []) if not str(x).lstrip().startswith("🧮")]
-            a["pendencias"] = pend + conf.get("pendencias", [])
-            a["avisos_internos"] = [it["texto"] if it["texto"].startswith(it["ref"]) else f"{it['ref']}: {it['texto']}"
-                                    for s_ in conf.get("secoes", [])
-                                    for it in s_.get("itens", []) if it.get("status") == "INTERNO"]
-            a["calculos"] = {"conferido_em": conf.get("gerado_em", ""), "contagem": conf.get("contagem", {})}
-            N._gravar_json_atomico(arq, a, indent=2)
-        except Exception as e:
-            print(f"(juntar a conferência ao analise.json de {numero}: {e})", flush=True)
-    return conf
 
 
 def texto_conferencia(numero, conf):
@@ -1201,7 +1223,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                 reler_antes_de_analisar(arg, painel)
             if comando == "analisar-minucioso.md":
                 with RT.trava_processo(arg):
-                    ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual)
+                    ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual,
+                                                       processo_travado=True)
                 if not ok:
                     painel.concluir("Análise aprofundada parcial." if erro == "parcial" else erro, "⚠️")
                     if erro == "parcial":
@@ -1234,7 +1257,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
         finally:
             N.tarefa.liberar()
 
-    if not N.tarefa.ocupar(titulo.lower(), painel):
+    chave_analise = RT._chave_processo(numero) if comando in ("analisar-processo.md", "analisar-minucioso.md") else None
+    if not N.tarefa.ocupar(titulo.lower(), painel, chave_analise=chave_analise):
         painel.concluir(N.msg_ocupado(), "⏳")
         return
     N.em_thread(alvo)

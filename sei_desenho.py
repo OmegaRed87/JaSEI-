@@ -289,8 +289,10 @@ def greide(d):
                   "start", peso="bold", tam=12))
     p.append(_txt(ESQ, 36, f"Em destaque: corte ou aterro no subleito acima de {num(CORTE_ATERRO, 2)} m "
                            f"({len(fora)} estaca(s)); pavimento de {num(esp * 100, 1)} cm" if esp else
-                  "Espessura do pavimento não informada: corte e aterro no subleito não marcados.", "start", cor="suave",
-                  tam=10))
+                  ("Espessura do pavimento inválida: corte e aterro no subleito não marcados."
+                   if d.get("espessura_cm") not in (None, "")
+                   else "Espessura do pavimento não informada: corte e aterro no subleito não marcados."),
+                  "start", cor="suave", tam=10))
     return _svg(p, f"Perfil de terraplenagem de {d.get('via') or 'via'}")
 
 
@@ -349,7 +351,12 @@ def camadas(d):
         for n, lin in enumerate(linhas[:2]):
             p.append(_txt(x, 50 + 14 * n, lin + ("…" if n == 1 and len(linhas) > 2 else ""), "start", peso="bold", tam=10))
         for c in s["camadas"]:
-            e = sei_calculos.espessura_cm(c.get("espessura_cm")) or 0
+            e = sei_calculos.espessura_cm(c.get("espessura_cm"))
+            if e is None:
+                estado = "ausente" if c.get("espessura_cm") in (None, "") else "inválida"
+                p.append(_txt(x, y + 11, f"{c.get('camada') or 'Camada'}: espessura {estado}", "start", cor="ac", tam=10))
+                y += 16
+                continue
             nome = str(c.get("camada") or "").lower()
             p.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{larg * 0.38:.1f}" height="{max(e * esc, 3):.1f}" '
                      f'fill="{tons.get(nome, "#ddd")}" stroke="{COR["traco"]}"/>')

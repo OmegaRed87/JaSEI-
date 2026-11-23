@@ -197,10 +197,11 @@ class Programacao(unittest.TestCase):
         fim = agora + timedelta(hours=3)
         for periodo, pct, minutos, permite in (
                 ("diurna", .70, 0, False), ("noturna", .89, 1, True),
-                ("noturna", .90, 30, False), ("geral", .75, 31, True)):
+                ("noturna", .90, 30, False), ("geral", .75, 31, False)):
             c = {"fim": fim.isoformat(), "leituras_janela": [
                 {"em": (agora - timedelta(minutes=minutos)).isoformat(), "pct": pct}]}
             with patch.object(Q, "ler_cota", return_value=c), patch.object(Q, "periodo_atual", return_value=periodo), \
+                 patch.object(Q, "_janela_sem_leitura_avisada", None), \
                  patch.object(Q.N, "PROTEGER_COTA", True), patch.object(Q.N, "evento") as evento:
                 ok, motivo = Q.cota_permite(agora, regra_manha=False)
                 self.assertEqual(ok, permite)

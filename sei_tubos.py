@@ -123,7 +123,7 @@ def conferir(dn, prof_mont, prof_jus, sob_via=True, declarada=""):
         obs = f"na ponta mais rasa ({raso:.2f} m) a profundidade é menor que a mínima da tabela".replace(".", ",")
     pior = max((classe_nbr(dn, p - dn - parede(dn), sob_via) for p in (prof_mont, prof_jus)), key=lambda r: r[1])
     dec = norm_classe(declarada)
-    return {"seinfra": cs, "obs_seinfra": obs, "nbr": pior[0], "carga": pior[1], "declarada": dec,
+    return {"seinfra": cs, "obs_seinfra": obs, "nbr": pior[0], "carga": pior[1], "declarada": dec or str(declarada or "").strip(),
             "resistencia": FISSURA_POR_M[dec] * dn if dec else None}
 
 

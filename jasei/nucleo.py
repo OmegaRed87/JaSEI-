@@ -679,6 +679,7 @@ class Tarefa:
     def __init__(self):
         self.proc, self.inicio, self.progresso = None, None, ""
         self._nome = ""
+        self.chave_analise = self._chave_analise_explicita = None
         self.parar = False                      # /parar durante uma tarefa feita em etapas (lotes)
         self.painel = None                      # barra de progresso da tarefa (mensagem editada)
         self.chrome = False                     # a tarefa atual usa o Chrome (coleta, preparar, assinar)?
@@ -691,24 +692,35 @@ class Tarefa:
     @nome.setter
     def nome(self, valor):
         # com mais de uma caixa, o nome diz de qual ("[GERCON] varredura da caixa"); um só ponto para os ~45 usos
-        if valor and len(sei_unidades.perfis()) > 1 and not valor.startswith("["):
-            valor = f"[{sei_unidades.ativa()}] {valor}"
+        unidade = sei_unidades.ativa()
+        prefixo = re.match(r"^\[([^\]]+)\] ", valor)
+        nome = valor
+        if prefixo:
+            unidade, nome = prefixo[1], valor[prefixo.end():]
+        elif valor and not valor.startswith("[") and len(sei_unidades.perfis()) > 1:
+            valor = f"[{unidade}] {valor}"
+        analise = re.fullmatch(r"análise de ([\d./-]+)", nome)
+        numero = so_digitos(analise[1]) if analise else ""
+        self.chave_analise = self._chave_analise_explicita or ((unidade, numero) if numero else None)
         self._nome = valor
 
     def ocupada(self):
         return self._nome != ""
 
-    def ocupar(self, nome, painel=None, chrome=False):
+    def ocupar(self, nome, painel=None, chrome=False, *, chave_analise=None):
         """"Se livre, ocupa" atômico para quem roda inline ou em thread própria (sem rodar_em_segundo_plano)."""
         with self.trava:
             if self.ocupada():
                 return False
+            self._chave_analise_explicita = chave_analise
             self.nome, self.inicio, self.painel, self.chrome, self.parar = nome, time.time(), painel, chrome, False
             return True
 
     def liberar(self):
         """Solta a vaga no fim da tarefa (um só ponto: eram 19 cópias da mesma linha)."""
-        self.proc, self.nome, self.progresso, self.painel = None, "", "", None
+        with self.trava:
+            self._chave_analise_explicita = None
+            self.proc, self.nome, self.progresso, self.painel = None, "", "", None
 
     def resumo(self):
         """Texto da tarefa para o /status (o mesmo da barra, sem o título repetido)."""

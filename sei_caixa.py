@@ -2244,8 +2244,10 @@ def gerar_imagens(reg, pasta_proc, maximo=None, integral=False):
                 continue
             with fitz.open(fonte) as pdf:
                 # sem inode/mtime/ctime: o cache é ligado por hardlink e o PDF do processo é baixado de novo, e as
-                # imagens (nome pela folha) continuam valendo; documento, intervalo e nº de folhas as identificam
-                identidade = {"id": d.get("id"), "folhas": len(pdf) if paginas is None else None,   # PDF do processo cresce
+                # imagens (nome pela folha) continuam valendo quando o tipo da fonte permanece o mesmo.
+                tipo_fonte = "pdf_processo" if paginas is not None else "original" if fonte == original else "previa"
+                identidade = {"id": d.get("id"), "fonte": tipo_fonte,
+                              "folhas": len(pdf) if paginas is None else None,   # PDF do processo cresce
                               "paginas": [paginas.start, paginas.stop] if paginas is not None else None}
                 if registro.get(chave) != identidade:
                     for img in pasta_docs.glob(f"{base_nome}_*.png"):

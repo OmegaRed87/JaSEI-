@@ -5,6 +5,7 @@ import hashlib
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
 import json
+import math
 import os
 import re
 import shutil
@@ -130,23 +131,44 @@ def capacidade_janela(c=None):
     maior, por isso vale a maior. None = ainda não medida."""
     c = c if c is not None else ler_cota()
     obs = [x for x in c.get("obs_janela", []) if x > 0][-6:]
-    for l in c.get("leituras_janela", [])[-6:]:
-        if l.get("pct", 0) >= 0.15 and l.get("uso_robo", 0) > 0:
-            obs.append(l["uso_robo"] / l["pct"])
+    for l in (c.get("leituras_janela") or [])[-6:]:
+        try:
+            pct, uso = float(l.get("pct", 0)), float(l.get("uso_robo", 0))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+        if 0.15 <= pct <= 1 and math.isfinite(uso) and uso > 0:
+            obs.append(uso / pct)
     return max(obs) if obs else None
 
 
-def fracao_janela(j, c=None):
-    """Quanto da janela j já foi usado (0 a 1), ou None. Leitura sua dentro da janela conta (inclui o seu uso)."""
+def _ultima_leitura_janela(inicio, fim, agora, c):
+    ultima = None
+    for leitura in c.get("leituras_janela") or []:
+        try:
+            em = datetime.fromisoformat(leitura["em"])
+            pct = float(leitura["pct"])
+            if not inicio <= em <= agora or not 0 <= pct <= 1:
+                continue
+            if leitura.get("fim") and datetime.fromisoformat(leitura["fim"]) != fim:
+                continue
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        if ultima is None or em >= ultima[0]:
+            ultima = em, pct
+    return ultima
+
+
+def fracao_janela(j, c=None, agora=None):
+    """Quanto da janela j já foi usado (0 a 1), ou None se ainda não houver medida."""
     c = c if c is not None else ler_cota()
     cap = capacidade_janela(c)
-    lei = [l for l in c.get("leituras_janela", []) if l.get("em", "") >= j[0].isoformat(timespec="seconds")]
-    if lei:
-        l = lei[-1]
-        depois = uso_desde(datetime.fromisoformat(l["em"]), c)
+    leitura = _ultima_leitura_janela(j[0], j[1], agora or datetime.now(), c)
+    if leitura:
+        em, pct = leitura
+        depois = uso_desde(em, c)
         if depois and not cap:
             return None
-        return min(1.0, l["pct"] + (depois / cap if cap else 0.0))
+        return min(1.0, pct + (depois / cap if cap else 0.0))
     return min(1.0, uso_desde(j[0], c) / cap) if cap else None
 
 
@@ -216,7 +238,7 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
         return False, pausa
     agora = agora or datetime.now()
     if not N.PROTEGER_COTA:
-        return permite_janela(agora, c) if not ignorar_janela else (True, "")
+        return permite_janela(agora, c, previsto=previsto) if not ignorar_janela else (True, "")
     try:
         bloq = datetime.fromisoformat(c["bloqueado_ate"]) if c.get("bloqueado_ate") else None
     except Exception:
@@ -226,7 +248,7 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
         qual = "semanal" if c.get("bloqueio") == "semana" else "de 5 h"
         return False, f"o limite {qual} do Claude acabou e volta às {quando}"
     if not ignorar_janela:
-        pode, motivo = permite_janela(agora, c)
+        pode, motivo = permite_janela(agora, c, previsto=previsto)
         if not pode:
             return pode, motivo
     if not regra_manha or not N.no_intervalo(N.ROTINA_HORA, N.COTA_LIVRE_AS, agora) or AN.rotina_estendida(agora):
@@ -241,7 +263,7 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     if j:
         if j[1] <= alvo:
             return True, ""
-        usado = fracao_janela(j, c)
+        usado = fracao_janela(j, c, agora=agora)
         if usado is None:
             return False, (f"o limite de 5 h atual só reinicia às {j[1]:%H:%M}, depois das {N.COTA_LIVRE_AS}, e ainda "
                            "não sei quanto dele já foi usado")
@@ -573,29 +595,42 @@ NOME_PERIODO = {"noturna": f"rotina da noite ({N.ROTINA_HORA}–{N.ROTINA_FIM})"
                 "geral": "só a regra geral (fora das duas rotinas)"}
 
 
-def teto_janela_batido(agora, c, registrar=False):
-    """2026-11-22.4: teto sobre a leitura recente da janela em curso."""
+_janela_sem_leitura_avisada = None
+_aviso_janela_trava = threading.Lock()
+
+
+def teto_janela_batido(agora, c, registrar=False, previsto=0.0):
+    """Aplica o teto ao uso estimado da janela em curso, com a leitura válida como piso."""
+    global _janela_sem_leitura_avisada
     try:
         fim = datetime.fromisoformat(c["fim"])
         inicio = datetime.fromisoformat(c["inicio"]) if c.get("inicio") else fim - timedelta(hours=N.JANELA_CLAUDE_H)
-        leituras = [(datetime.fromisoformat(l["em"]), l) for l in c.get("leituras_janela", [])]
-        em, leitura = max(((em, l) for em, l in leituras if inicio <= em <= agora and (not l.get("fim") or datetime.fromisoformat(l["fim"]) == fim)),
-                          key=lambda par: par[0])
-        if agora < fim and agora - em <= timedelta(minutes=30):
-            pct = float(leitura["pct"])
-            if 0 <= pct <= 1:
-                teto = N.TETO_JANELA_NOITE if periodo_atual(agora) == "noturna" else N.TETO_JANELA_DIA
-                return (f"teto de 5 h do robô atingido (uso lido {pct:.0%}, teto {teto:.0%})", fim) if pct >= teto else None
+        if not inicio <= agora < fim:
+            return None
     except (KeyError, TypeError, ValueError):
-        pass
-    if registrar:
-        N.evento("cota", etapa="teto_janela_sem_leitura_recente")
+        return None
+    ultima = _ultima_leitura_janela(inicio, fim, agora, c)
+    if registrar and (ultima is None or agora - ultima[0] > timedelta(minutes=30)):
+        with _aviso_janela_trava:
+            if _janela_sem_leitura_avisada != fim:
+                _janela_sem_leitura_avisada = fim
+                N.evento("cota", etapa="teto_janela_sem_leitura_recente")
+    pct = fracao_janela((inicio, fim), c, agora=agora)
+    if pct is None and ultima is not None:
+        pct = ultima[1]
+    if pct is not None:
+        teto = N.TETO_JANELA_NOITE if periodo_atual(agora) == "noturna" else N.TETO_JANELA_DIA
+        if pct >= teto:
+            return f"teto de 5 h do robô atingido (uso estimado {pct:.0%}, teto {teto:.0%})", fim
+        cap = capacidade_janela(c) if previsto else None
+        if cap and pct + previsto / cap > teto + 1e-9:
+            return f"a chamada ultrapassaria o teto de 5 h do robô (uso estimado {pct:.0%}, teto {teto:.0%})", fim
     return None
 
 
-def permite_janela(agora=None, c=None):
+def permite_janela(agora=None, c=None, previsto=0.0):
     agora = agora or datetime.now()
-    limite = teto_janela_batido(agora, c if c is not None else ler_cota(), registrar=True)
+    limite = teto_janela_batido(agora, c if c is not None else ler_cota(), registrar=True, previsto=previsto)
     if limite:
         motivo, fim = limite
         quando = f"{fim:%d/%m %H:%M}" if fim.date() != agora.date() else f"{fim:%H:%M}"

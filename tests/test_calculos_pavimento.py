@@ -158,10 +158,10 @@ class TestTerraplenagem(unittest.TestCase):
     def test_corte_maior_que_50cm_sem_e_com_justificativa(self):
         e = estacas([800, 800, 800], [800, 800.8, 800])
         _, ver, _ = rodar("terraplenagem", {"vias": [{"via": "Rua A", "estacas": e, "volume_corte_m3": 0,
-                                                       "volume_aterro_m3": 0, "espessura_pavimento_cm": 0}]})
+                                                       "volume_aterro_m3": 0, "espessura_pavimento_cm": 20}]})
         self.assertTrue(tem(ver, "50 cm"))
         _, ver, al = rodar("terraplenagem", {"vias": [{"via": "Rua A", "estacas": e, "volume_corte_m3": 0,
-                                                        "volume_aterro_m3": 0, "espessura_pavimento_cm": 0, "justificativa": "soleiras"}]})
+                                                        "volume_aterro_m3": 0, "espessura_pavimento_cm": 20, "justificativa": "soleiras"}]})
         self.assertFalse(tem(ver, "50 cm"))
         self.assertTrue(tem(al, "50 cm"))
 

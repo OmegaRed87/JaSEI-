@@ -132,7 +132,7 @@ class Revisao(unittest.TestCase):
         self.assertNotIn("🧮 lencol: teste lencol", pendencias)
 
     def test_c2_volume_sem_descarga_inconclusivo(self):
-        dados = {"area_ha": 20, "c_pos": .6, "tc_min": 15, "kc": 1.1, "volume_proj": 11000}
+        dados = {"area_ha": 20, "c_pos": .6, "tc_min": 15, "kc": 1.1, "T": 20, "volume_proj": 11000}
         for qs, status in ((None, "ALERTA"), (.05, "VERIFICAR"), (1.3, "OK")):
             with self.subTest(qs=qs):
                 res, _ = C.conferir({"reservatorio": dados | {"qs_proj": qs}})

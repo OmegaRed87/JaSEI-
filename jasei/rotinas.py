@@ -175,14 +175,18 @@ def avisar_rotina_em_curso(chat):
 #    limite do plano acabou de fato.
 MINUC = {"ativa": False, "parar": False, "feitos": 0, "falhas": 0, "atual": "", "fila": 0, "inicio": 0.0,
          "proc": None, "msg": None, "situacao": ""}
-FUNDO = {"atual": "", "proc": None, "ultima": ""}
+FUNDO = {"atual": "", "chave": None, "proc": None, "ultima": ""}
 FUNDO_TRAVA = threading.Lock()                  # uma minuciosa de fundo por vez
 _TRAVAS_PROCESSO = {}
 _TRAVAS_PROCESSO_LOCK = threading.Lock()
 
 
+def _chave_processo(numero):
+    return sei_unidades.ativa(), so_digitos(numero) or numero
+
+
 def trava_processo(numero):
-    chave = sei_unidades.ativa(), so_digitos(numero) or numero
+    chave = _chave_processo(numero)
     with _TRAVAS_PROCESSO_LOCK:
         if chave not in _TRAVAS_PROCESSO:
             _TRAVAS_PROCESSO[chave] = threading.Lock()
@@ -301,25 +305,28 @@ class AnaliseVigente:
         try:
             return self._versao(self.arq.stat()) == versao
         except FileNotFoundError:
-            return False
+            return versao is None
 
     def restaurar(self):
         try:
-            with self.arq.open("rb") as f:
-                versao = self._versao(os.fstat(f.fileno()))
-                if versao == self._versao(self.stat):
-                    return
-                try:
-                    atual = json.loads(f.read().decode("utf-8"))
-                except ValueError:
-                    pass                        # rascunho ilegível ou vazio
-                else:
-                    if not isinstance(atual, dict) or not str(atual.get("profundidade", "")).startswith("minuc"):
+            versao = self._versao(self.arq.stat())
+            if versao == self._versao(self.stat):
+                return
+            try:
+                with self.arq.open("rb") as f:
+                    versao = self._versao(os.fstat(f.fileno()))
+                    if versao == self._versao(self.stat):
                         return
+                    atual = json.loads(f.read().decode("utf-8"))
+            except (PermissionError, ValueError):
+                pass                        # rascunho ilegível ou vazio
+            else:
+                if isinstance(atual, dict) and atual.get("profundidade") in ("triagem", "completa", "rapida", "rápida"):
+                    return
         except FileNotFoundError:
-            return
+            versao = None
         if self.conteudo is None:
-            if self._ainda_e(versao):
+            if versao is not None and self._ainda_e(versao):
                 self.arq.unlink(missing_ok=True)
             return
         temporario = self.arq.with_name(f".{self.arq.name}-{uuid.uuid4().hex}.tmp")
@@ -382,12 +389,16 @@ def minuciosa_de_fundo(numero, origem="fundo"):
         if (estado == "esgotada" or not atual
                 or (r.profundidade_de(atual) == "minuciosa" and not (estado or reapresentado))):
             return "pulado"                       # já feita (por outra via) ou sem análise base
-        while True:
-            res = _minuciosa_de_fundo(r, numero, origem, pasta)
-            if res != "conexao":
-                return res
-            if not aguardar_conexao(f"análise profunda de {numero}"):
-                return "parado"                   # a queda conta como parada, não como falha
+        FUNDO["chave"] = _chave_processo(numero)
+        try:
+            while True:
+                res = _minuciosa_de_fundo(r, numero, origem, pasta)
+                if res != "conexao":
+                    return res
+                if not aguardar_conexao(f"análise profunda de {numero}"):
+                    return "parado"               # a queda conta como parada, não como falha
+        finally:
+            FUNDO["chave"] = None
 
 
 def _minuciosa_de_fundo(_r, numero, origem, pasta):
@@ -452,7 +463,7 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
             return "conexao"
         if ok:
             AN.carimbar_modelo(numero, inicio)
-            AN.aplicar_calculos(numero)
+            AN.aplicar_calculos(numero, processo_travado=True)
             FUNDO["ultima"] = f"{numero} às {datetime.now():%H:%M}"
             return "ok"
         if lim:
@@ -806,10 +817,8 @@ def candidatos_minuciosa():
                       reg["numero"]))
     lista.sort()
     # Sem duas análises do mesmo processo ao mesmo tempo (a contínua roda junto com a rotina e as tarefas).
-    em_curso = {FUNDO.get("atual") or ""}
-    if N.tarefa.ocupada() and "análise de " in str(N.tarefa.nome or ""):
-        em_curso.add(N.tarefa.nome.split("análise de ", 1)[1])
-    return [x[-1] for x in lista if x[-1] not in em_curso]
+    em_curso = {FUNDO["chave"], N.tarefa.chave_analise}
+    return [x[-1] for x in lista if _chave_processo(x[-1]) not in em_curso]
 
 
 def aprofundar_ate_o_fim(painel):
@@ -838,7 +847,8 @@ def aprofundar_ate_o_fim(painel):
                     painel.atualizar(None, etapa=f"Análise aprofundada pedida: {numero}…", forcar=True)
                     inicio = time.time()
                     with trava_processo(numero):
-                        ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md", manual=True)
+                        ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
+                                                              manual=True, processo_travado=True)
                     N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
                              resultado="ok" if ok else "parcial" if erro == "parcial" else "erro", pedida=True)
                     if ok:
@@ -884,10 +894,12 @@ def aprofundar_ate_o_fim(painel):
             tarefa = N.tarefa.nome
             AN.PROFUNDA_AUTO.ativa = True
             try:
-                ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")
+                ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
+                                                      processo_travado=True)
                 corte = None if ok or erro == "parcial" or N.tarefa.parar else AN.corte_de_memoria(inicio)
                 if corte and AN.aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
-                    ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")
+                    ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
+                                                          processo_travado=True)
             finally:
                 AN.PROFUNDA_AUTO.ativa = False
                 N.tarefa.nome = tarefa
