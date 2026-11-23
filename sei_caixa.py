@@ -2182,9 +2182,27 @@ def recortes_quadrantes(pg, destino):
     for n, clip in enumerate(clips, 1):
         zoom = 1560 / max(clip.width, clip.height)   # folga de arredondamento: lado <= 1568
         arq = Path(f"{destino}_q{n}.png")
-        pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip).save(str(arq))
+        if not arq.exists():
+            temporario = arq.with_name(f".{arq.stem}.tmp.png")
+            try:
+                pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip).save(str(temporario))
+                os.replace(temporario, arq)
+            finally:
+                temporario.unlink(missing_ok=True)
         nomes.append(arq.name)
     return nomes
+
+
+def fonte_pdf_imagens(d, pdf_proc):
+    """Caminho efetivo e, para o PDF do processo, intervalo do documento."""
+    for chave in ("original", "previa"):
+        caminho = d.get(chave) or ""
+        if caminho.lower().endswith(".pdf") and Path(caminho).is_file():
+            return caminho, None
+    if d.get("paginas_pdf") and pdf_proc.is_file():
+        ini, fim = (int(x) for x in d["paginas_pdf"].split("-"))
+        return str(pdf_proc), range(ini - 1, fim)
+    return None, None
 
 
 def gerar_imagens(reg, pasta_proc, maximo=None, integral=False):
@@ -2221,47 +2239,55 @@ def gerar_imagens(reg, pasta_proc, maximo=None, integral=False):
         if dono != d.get("id") and (dono is not None or any(
                 x.name != d.get("arquivo") and not x.name.endswith("_dwg.txt")
                 for x in pasta_docs.glob(f"{d['ordem']:03d}_*.txt"))):    # sem registro: outro texto nesta ordem = mudou
-            for x in [*pasta_docs.glob(f"{base_nome}_p*.png"), *pasta_docs.glob(f"{base_nome}_q*.png")]:
+            for x in pasta_docs.glob(f"{base_nome}_*.png"):
                 x.unlink()                               # unlink do link do dia anterior; nunca grava por cima
         registro[str(d["ordem"])] = d.get("id")
-        existentes = sorted(pasta_docs.glob(f"{base_nome}_p*.png"), key=lambda x: int(re.sub(r"\D", "", x.stem.split("_p")[-1]) or 0))
-        recortes = sorted(x.name for x in pasta_docs.glob(f"{base_nome}_q*.png"))     # prancha > A3: não entram na contagem de páginas
+        existentes = {x.name for x in pasta_docs.glob(f"{base_nome}_p*.png")
+                      if re.fullmatch(r".+_p\d+\.png", x.name)}
+        recortes = sorted(x.name for x in pasta_docs.glob(f"{base_nome}_*_q*.png"))
+        recortes_legados = sorted(x.name for x in pasta_docs.glob(f"{base_nome}_q*.png"))
         if (not integral and len(existentes) >= teto) or (existentes and eh_imagem):
-            d["imagens"] = [x.name for x in existentes] + recortes
+            d["imagens"] = sorted(existentes, key=lambda x: int(x.rsplit("_p", 1)[1][:-4])) + recortes + recortes_legados
             continue
+        nomes, ampliadas = [], []
+        d["imagens"] = []
         try:
-            if eh_imagem:                                # foto/print: o PyMuPDF abre como documento de 1 página
-                pdf, paginas = fitz.open(original), None
-            elif original.endswith(".pdf") and Path(original).exists():
-                pdf, paginas = fitz.open(original), None
-            elif d.get("previa") and Path(d["previa"]).exists():
-                pdf, paginas = fitz.open(d["previa"]), None
-            elif d.get("paginas_pdf") and pdf_proc.exists():
-                ini, fim = (int(x) for x in d["paginas_pdf"].split("-"))
-                pdf, paginas = fitz.open(str(pdf_proc)), range(ini - 1, fim)
-            else:
+            fonte, paginas = (original, None) if eh_imagem else fonte_pdf_imagens(d, pdf_proc)
+            if not fonte:
                 continue
-            todas = list(paginas or range(len(pdf)))
-            indices = paginas_para_imagem(todas, corpo, len(todas) if integral else teto)
-            nomes = [x.name for x in existentes]
-            for k, i in enumerate(indices, 1):
-                if k <= len(existentes):
-                    continue                             # já gerada numa coleta anterior
-                pg = pdf[i]
-                zoom = min(1.6, 2000 / max(pg.rect.width, pg.rect.height))   # lado maior até ~2000 px
-                pix = pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom))
-                nome = f"{base_nome}_p{k}.png"
-                pix.save(str(pasta_docs / nome))
-                pix = None
-                liberar_mupdf()
-                nomes.append(nome)
-            if d.get("desenho") and not recortes:        # só a 1ª prancha > A3 do documento (shortcut: 4 recortes por documento, não por página; subir se houver desenho com várias pranchas grandes)
-                grande = next((i for i in indices if eh_prancha(pdf[i])), None)
-                if grande is not None:
-                    recortes = recortes_quadrantes(pdf[grande], pasta_docs / f"{base_nome}")
-            d["imagens"] = nomes + recortes
+            with fitz.open(fonte) as pdf:
+                todas = range(len(pdf)) if paginas is None else range(paginas.start, min(paginas.stop, len(pdf)))
+                indices = paginas_para_imagem(todas, corpo, len(todas) if integral else teto)
+                for k, i in enumerate(indices, 1):
+                    nome = f"{base_nome}_p{k}.png"
+                    pg = None
+                    try:
+                        if nome not in existentes:
+                            pg = pdf[i]
+                            zoom = min(1.6, 2000 / max(pg.rect.width, pg.rect.height))
+                            arq = pasta_docs / nome
+                            temporario = arq.with_name(f".{arq.stem}.tmp.png")
+                            try:
+                                pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom)).save(str(temporario))
+                                os.replace(temporario, arq)
+                            finally:
+                                temporario.unlink(missing_ok=True)
+                        nomes.append(nome)
+                        if (integral and not eh_imagem) or (d.get("desenho") and not (recortes or recortes_legados or ampliadas)):
+                            if pg is None:
+                                pg = pdf[i]
+                            if eh_prancha(pg):
+                                folha = i - todas.start + 1
+                                sufixo = f"_folha{folha}" if folha != k else ""
+                                destino = pasta_docs / f"{base_nome}_p{k}{sufixo}"
+                                ampliadas.extend(recortes_quadrantes(pg, destino))
+                    finally:
+                        if pg is not None:
+                            del pg
+                            liberar_mupdf()
         except Exception as e:
             print(f"      (imagens de {d.get('nome', '')}: {e})")
+        d["imagens"] = nomes + (ampliadas if integral else ampliadas + recortes + recortes_legados)
     if registro != registro_antes and pasta_docs.is_dir():
         gravar_json_atomico(arq_registro, registro)
 
@@ -4088,20 +4114,28 @@ def travar():
 
 
 def previas_cortadas(reg, pasta, integral=False):
-    """2026-11-14: desenhos cuja prévia guardada tem menos folhas que o documento (prévia antiga, de 8 páginas):
-    ids a baixar de novo (--guardar-desenhos) para a profunda ter imagem de todas as pranchas."""
+    """Aponta anexos cuja fonte local tem menos folhas que o documento."""
+    if fitz is None:
+        return []
     ids = []
+    pdf_proc = BASE / "cache_pdf" / f"{slug(reg.get('numero', ''))}.pdf"
     for d in reg.get("documentos", []):
-        if not ((integral or d.get("desenho")) and d.get("previa") and Path(d["previa"]).exists() and fitz is not None):
+        if not (d.get("desenho") or integral and (d.get("previa") or d.get("tipo") in ("pdf_processo", "digitalizado"))):
             continue
-        arq = Path(pasta) / "documentos" / d.get("arquivo", "")   # o texto do documento diz quantas páginas ele tem
-        corpo = arq.read_text(encoding="utf-8", errors="ignore") if d.get("arquivo") and arq.exists() else ""
-        total = len(re.findall(r"^--- página \d+", corpo, re.M))
+        arq = Path(pasta) / "documentos" / d.get("arquivo", "")
+        corpo = arq.read_text(encoding="utf-8", errors="ignore") if arq.is_file() else ""
+        totais = [int(n) for n in re.findall(
+            r"^\[(?:PDF de |Desenho/prancha: \d+ de )(\d+) (?:página|folha)", corpo, re.M)]
+        if intervalo := re.fullmatch(r"(\d+)-(\d+)", d.get("paginas_pdf") or ""):
+            totais.append(int(intervalo[2]) - int(intervalo[1]) + 1)
+        totais.append(len(re.findall(r"^--- página \d+", corpo, re.M)))
+        total = max(totais)
         try:
-            with fitz.open(d["previa"]) as pdf:
-                tem = len(pdf)
-        except Exception:
-            continue
+            fonte, paginas = fonte_pdf_imagens(d, pdf_proc)
+            with (fitz.open(fonte) if fonte else fitz.open()) as pdf:
+                tem = len(pdf) if paginas is None else max(0, min(paginas.stop, len(pdf)) - paginas.start)
+        except (OSError, ValueError, RuntimeError):
+            tem = 0
         if tem < (total if integral else min(total, MAX_IMAGENS_PROFUNDA)):
             ids.append(d["id"])
     return ids
@@ -4114,6 +4148,28 @@ def mais_imagens(numero, integral=False):
     if not pasta:
         return 0
     reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    cortadas = set(previas_cortadas(reg, pasta, integral=integral))
+    for d in reg.get("documentos", []):
+        if d.get("id") not in cortadas:
+            continue
+        try:
+            cache = json.loads((BASE / "cache_docs" / f"{d['id']}.json").read_text(encoding="utf-8"))
+            original = cache.get("original") or ""
+            if (original != d.get("original") and original.lower().endswith(".pdf") and Path(original).is_file()):
+                with fitz.open(original) as pdf:
+                    fonte, paginas = fonte_pdf_imagens(d, BASE / "cache_pdf" / f"{slug(reg.get('numero', ''))}.pdf")
+                    if fonte:
+                        with fitz.open(fonte) as anterior:
+                            folhas = len(anterior) if paginas is None else max(0, min(paginas.stop, len(anterior)) - paginas.start)
+                    else:
+                        folhas = 0
+                    if len(pdf) <= folhas:
+                        continue
+                d["original"] = original
+                for img in (pasta / "documentos").glob(f"{d['ordem']:03d}_img_*.png"):
+                    img.unlink()
+        except (OSError, ValueError, RuntimeError):
+            continue
     if not integral:
         gerar_imagens(reg, pasta, MAX_IMAGENS_PROFUNDA)
     gravar_processo(pasta, reg, imagens_integrais=integral)

@@ -112,6 +112,11 @@ def num(v, padrao=None):
     return num_unidade(v, padrao)[0]
 
 
+def espessura_cm(v):
+    e, unidade = num_unidade(v)
+    return e * {"m": 100, "mm": 0.1}.get(unidade, 1) if e is not None else None
+
+
 def vazao_ls(v):
     q, un = num_unidade(v)
     return q * 1000 if un in ("m³/s", "m3/s") else q
@@ -1137,9 +1142,16 @@ def conferir_lancamentos(conf, ent):
     for l in lst:
         tip = str(l.get("tipologia") or "").lower()
         nome, dn_max, q_max = TIPOLOGIAS.get(tip, (tip or "tipologia não identificada", None, None))
-        dn, q = num(l.get("dn_mm")), vazao_ls(l.get("q_ls"))
-        if dn is not None and dn < 5:
-            dn *= 1000
+        dn_bruto, q_bruta = l.get("dn_mm"), l.get("q_ls")
+        dn, unidade_dn = num_unidade(dn_bruto)
+        q = vazao_ls(q_bruta)
+        dn = dn if not isinstance(dn_bruto, bool) and dn is not None and math.isfinite(dn) and dn > 0 else None
+        q = q if not isinstance(q_bruta, bool) and q is not None and math.isfinite(q) and q >= 0 else None
+        if dn is not None:
+            if unidade_dn == "m" or not unidade_dn and dn < 5:
+                dn *= 1000
+            elif unidade_dn == "cm":
+                dn *= 10
         ref = l.get("descricao") or nome
         if dn_max:
             if dn is not None and dn > dn_max:
@@ -1148,7 +1160,7 @@ def conferir_lancamentos(conf, ent):
             if q is not None and q > q_max:
                 item(sec, ref, "INTERNO", f"{nome}: Q {fmt(q, 1)} L/s acima do máximo de {q_max} L/s da tipologia.", AP9,
                      "regra_interna")
-            if (dn is None or dn <= dn_max) and (q is None or q <= q_max):
+            if dn is not None and q is not None and dn <= dn_max and q <= q_max:
                 item(sec, ref, "OK", f"{nome}: dentro do lançamento máximo (DN ≤ {dn_max} mm, Q ≤ {q_max} L/s).", AP9,
                      "regra_interna")
         elif tip == "pv_caixa":
@@ -1161,7 +1173,8 @@ def conferir_lancamentos(conf, ent):
         else:
             item(sec, ref, "INTERNO", "Tipologia de lançamento não identificada no projeto; confira com o Apêndice 9.", AP9,
                  "regra_interna")
-        faltam = [rot for chave, rot in (("dn_mm", "DN"), ("q_ls", "Q"), ("v_ms", "V"), ("declividade", "declividade"),
+        faltam = [rot for valor, rot in ((dn, "DN"), (q, "Q")) if valor is None]
+        faltam += [rot for chave, rot in (("v_ms", "V"), ("declividade", "declividade"),
                                          ("extensao", "extensão"), ("cota_tampa", "cota da tampa"),
                                          ("cota_fundo", "cota de fundo")) if num(l.get(chave)) is None]
         if faltam:
@@ -1563,7 +1576,7 @@ def conferir_pavimento(conf, ent):
         classe = _sem_acento(v.get("classe")).strip()
         N = num_n(v.get("N"))
         linha = {"Via": nome, "Classe": v.get("classe"), "N": N}
-        if not any(_tipo_camada(c) and num(c.get("espessura_cm")) is not None for c in v.get("camadas") or []):
+        if not any(_tipo_camada(c) and espessura_cm(c.get("espessura_cm")) is not None for c in v.get("camadas") or []):
             item(sec, f"{nome}: estrutura", "ALERTA", "Camadas do pavimento (material e espessura) não encontradas nos "
                  "documentos analisados: estrutura não verificada.", f"{PAV}, item 2.4.4, inciso II, alíneas a a c",
                  fonte=fo)
@@ -1628,7 +1641,7 @@ def conferir_pavimento(conf, ent):
         esp, ek, falta_k = {}, {}, []                # ek: soma de espessura × K por tipo (duas camadas do mesmo tipo)
         revestimentos = []
         for cam in v.get("camadas") or []:
-            t, e = _tipo_camada(cam), num(cam.get("espessura_cm"))
+            t, e = _tipo_camada(cam), espessura_cm(cam.get("espessura_cm"))
             if not t or e is None:
                 continue
             k = k_material(cam)
@@ -1799,11 +1812,11 @@ def conferir_terraplenagem(conf, ent):
                  f"{', '.join(sem_cota[:8])}" + ("…" if len(sem_cota) > 8 else "") + "; não verificadas.",
                  f"{PAV}, item 2.4.3, inciso III, alínea g", fonte=fo)
         # coerência com a seção tipo do pavimento da mesma rua
-        e_ns = num(v.get("espessura_pavimento_cm"))
+        e_ns = espessura_cm(v.get("espessura_pavimento_cm"))
         for pv in ent.get("pavimento") or []:
             if _sem_acento(pv.get("via")).strip() != _sem_acento(nome).strip():
                 continue
-            soma = sum(num(c.get("espessura_cm"), 0) or 0 for c in pv.get("camadas") or [] if _tipo_camada(c))
+            soma = sum(espessura_cm(c.get("espessura_cm")) or 0 for c in pv.get("camadas") or [] if _tipo_camada(c))
             if e_ns is not None and soma and abs(soma - e_ns) > 0.5:
                 item(sec, f"{nome}: coerência", "VERIFICAR", f"Espessura do pavimento usada na terraplenagem "
                      f"({fmt(e_ns, 1)} cm) diferente da seção tipo do pavimento ({fmt(soma, 1)} cm): a cota do subleito "
@@ -1883,11 +1896,14 @@ def conferir_terraplenagem(conf, ent):
             viz = [g[j] for j in (k - 1, k + 1) if 0 <= j < len(g) and g[j] is not None]
             if viz and all(g[k] < x for x in viz):
                 onde = f"Ponto baixo no cruzamento com {c.get('via') or 'outra via'} (estaca {c.get('estaca')})"
-                if c.get("captacao"):
+                if c.get("captacao") is True:
                     item(sec, f"{nome}: item 2.4.3, inciso I", "OK", onde + " com captação pluvial.")
-                else:
+                elif c.get("captacao") is False:
                     item(sec, f"{nome}: item 2.4.3, inciso I", "VERIFICAR", onde + " sem captação pluvial indicada; é "
                          "obrigatório locar uma captação (boca de lobo).", f"{PAV}, item 2.4.3, inciso I", fonte=fo)
+                else:
+                    item(sec, f"{nome}: item 2.4.3, inciso I", "VERIFICAR", onde + ": confirme a captação pluvial "
+                         "existente ou projetada.", f"{PAV}, item 2.4.3, inciso I", fonte=fo)
         # volumes
         for lado in ("corte", "aterro"):
             decl = num(v.get(f"volume_{lado}_m3"))

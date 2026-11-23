@@ -408,7 +408,6 @@ def tratar_botao(cq):
     elif acao == "am":
         AN.analise_minuciosa(resto)
     elif acao == "ao":                          # ✨ profunda com Opus, mesmo fora das CLASSES_OPUS
-        AN.OPUS_PEDIDO.add(N.modulo_resumo().formatar_numero(resto))
         AN.analise_minuciosa(resto, opus=True)
     elif acao == "ps":                          # procurar no SEI (processo de 13/14 dígitos ou documento)
         if len(resto) in (13, 14):

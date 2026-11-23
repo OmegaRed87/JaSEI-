@@ -234,13 +234,13 @@ class RevisaoCodex(unittest.TestCase):
             anterior = {"profundidade": "minuciosa parcial"}
             arq.write_text(json.dumps(anterior))
             parcial.write_text('{"ids": ["1"], "continuada": false}')
-            inicio = arq.stat().st_mtime + 1
+            vigente = RT.AnaliseVigente(arq)
             with patch.object(RT, "arq_parcial", return_value=parcial), patch.object(N, "enviar") as enviar:
                 for causa, codigo, parada in (("limite", 1, False), ("conexão", 1, False),
                                              ("memória", -9, False), ("⏹️", 0, True), ("🛑", -3, True)):
                     with self.subTest(causa=causa):
-                        self.assertEqual(RT.resultado_minuciosa(arq, inicio, NUMERO, "continuar", ["1"], anterior,
-                                                               codigo, interrompida=parada), "erro")
+                        self.assertEqual(RT.resultado_minuciosa(vigente, NUMERO, "continuar", ["1"], codigo,
+                                                               interrompida=parada), "erro")
                         self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "continuar")
                         self.assertEqual(json.loads(arq.read_text()), anterior)
                 enviar.assert_not_called()
@@ -248,7 +248,7 @@ class RevisaoCodex(unittest.TestCase):
     def test_revisao_cobertura_aceita_indisponibilidade_e_confere_contagem(self):
         with TemporaryDirectory() as tmp:
             for motivo in ("indisponível: PDF corrompido", "INDISPONIVEL: página em branco",
-                           "Download indisponível desde a coleta"):
+                           "indisponível: download falhou durante a coleta"):
                 with self.subTest(motivo=motivo):
                     cobertura = dict(documentos_total=1, documentos_lidos=0, pranchas_total=0, pranchas_conferidas=0,
                                      nao_lidos=[{"documento": "PDF 1", "motivo": motivo}])

@@ -274,8 +274,9 @@ def modelo_da_minuciosa(numero):
     if not N.MODELO_HIBRIDO:
         return opus
     num = N.modulo_resumo().formatar_numero(so_digitos(numero))
-    if num in OPUS_PEDIDO:
-        OPUS_PEDIDO.discard(num)
+    chave = (sei_unidades.ativa(), num)
+    if chave in OPUS_PEDIDO:
+        OPUS_PEDIDO.discard(chave)
         return opus
     pasta = pasta_do_processo(num)
     try:
@@ -547,7 +548,7 @@ def aviso_injecao(pasta, numero):
             + "; ".join(f"{d}: “{t[:200]}”" for d, t in achados) + ".")
 
 
-def instrucao_de(arquivo_comando, argumento):
+def instrucao_de(arquivo_comando, argumento, pasta=None):
     arq = N.BASE / ".claude" / "commands" / arquivo_comando
     if not arq.exists():
         raise FileNotFoundError(f"falta {arq}: reinstale o pacote (instalar.sh)")
@@ -563,7 +564,8 @@ def instrucao_de(arquivo_comando, argumento):
                  "(inclusive calculos_entrada.json quando exigido)")
     # Caminho exato da pasta: sem ele o modelo procura "26.18…" e a pasta é "26_18…" (no comparativo de 18/10/2026
     # o Sonnet concluiu que o processo não existia e desistiu)
-    pasta = pasta_do_processo(argumento) if re.fullmatch(r"[\d.\-/]+", str(argumento).strip()) else None
+    if pasta is None and re.fullmatch(r"[\d.\-/]+", str(argumento).strip()):
+        pasta = pasta_do_processo(argumento)
     try:
         rel = pasta.resolve().relative_to(N.cwd_claude().resolve()) if pasta else None
     except ValueError:
@@ -617,6 +619,10 @@ def instrucao_de(arquivo_comando, argumento):
                     print("(desenhos: download passou de 20 min)", flush=True)
                 r_img = subprocess.run(cmd_img, cwd=N.BASE, env=N.env_unidade(),
                                        capture_output=True, text=True, timeout=600)
+            faltam = re.findall(r"^CORTADAS: (.+)$", r_img.stdout or "", re.M)
+            if faltam:
+                onde += ("\nA fonte local ainda tem páginas faltando nos anexos SEI " + ", ".join(faltam[0].split())
+                         + ". Confira a lacuna e registre em cobertura cada folha indisponível.")
             if "IMAGENS:" in (r_img.stdout or ""):       # 2026-11-13: todas as pranchas são conferidas (regra do dono)
                 onde += ("\nConsulte a lista de imagens disponíveis no para_analise.txt. "
                          "Abra e confira TODAS as pranchas, uma a uma, conforme `.claude/regras/pranchas.md`: uma linha "
@@ -753,7 +759,7 @@ def aguardar_memoria(corte, painel=None, nome=""):
     return True
 
 
-def rodar_claude(instrucao, painel=None, tipo=None, manual=False):
+def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
     """Chamada ao Claude Code. Na rotina da noite, se o limite do plano acabar, espera o reinício
     (ou ROTINA_ESPERA_LIMITE_MIN) e tenta de novo, continuando de onde parou. Entre ROTINA_HORA e
     COTA_LIVRE_AS, não chama o Claude se isso deixar a janela das COTA_LIVRE_AS sem a folga combinada.
@@ -772,7 +778,15 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False):
             return -3, f"COTA_RESERVADA: {motivo}"
         inicio = time.time()
         codigo, saida, custo = _rodar_claude(instrucao, painel)
-        lim = Q.limite_do_plano(saida) and codigo != 0
+        lim = Q.limite_do_plano(saida) and (codigo != 0 or vigente is not None)
+        teto = (vigente is not None and getattr(PROFUNDA_AUTO, "ativa", False)
+                and interrompida_pelo_teto(saida, "", custo if codigo else None))
+        if vigente is not None and (codigo != 0 or lim or teto or N.tarefa.parar or N.KILL["ativo"]):
+            vigente.restaurar()                # também antes das novas tentativas dentro deste laço
+            if not codigo:
+                codigo = 1
+                if teto:
+                    saida = "budget: " + saida
         if codigo != -1 or time.time() - inicio > 10:
             Q.registrar_uso_claude(inicio, saida, lim, custo, tipo)
         N.evento("claude", comando=comando, segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
@@ -945,27 +959,32 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     N.tarefa.nome = f"análise de {numero}"
     minuciosa = comando == "analisar-minucioso.md"
     estado, ids = "", []
-    anterior = None
     if minuciosa:
         _, ids = RT._documentos_da_pasta(pasta) if pasta else (None, [])
         estado = "" if manual else RT.estado_parcial(numero, ids)
         if estado == "esgotada":
             return False, "parcial"
-        if pasta:
-            anterior = N.modulo_resumo().ler_json(pasta / "analise.json")
     try:
-        instrucao = instrucao_de(comando, numero)
+        if minuciosa and not pasta:
+            return False, "o processo ainda não foi coletado"
+        instrucao = instrucao_de(comando, numero, pasta) if minuciosa else instrucao_de(comando, numero)
     except Exception as e:
         return False, type(e).__name__ if minuciosa else str(e)
-    codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise", manual=manual)
-    arq = (pasta_do_processo(numero) or pasta or Path("/nao")) / "analise.json"
     if minuciosa:
-        resultado = RT.resultado_minuciosa(arq, inicio, numero, estado, ids, anterior, codigo,
-                                           interrompida=N.tarefa.parar or N.KILL["ativo"])
+        vigente = RT.AnaliseVigente(pasta / "analise.json")
+        try:
+            codigo, saida = rodar_claude(instrucao, painel, "minuciosa", manual=manual, vigente=vigente)
+        except Exception:
+            vigente.restaurar()
+            raise
+        resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo,
+                                           interrompida=N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida))
         if resultado == "parcial":
             return False, resultado
         gravada = resultado == "ok"
     else:
+        codigo, saida = rodar_claude(instrucao, painel, "analise", manual=manual)
+        arq = (pasta_do_processo(numero) or pasta or Path("/nao")) / "analise.json"
         gravada = arq.exists() and arq.stat().st_mtime >= inicio - 5
     if gravada:
         carimbar_modelo(numero, inicio)
@@ -1181,7 +1200,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
             if comando in ("analisar-processo.md", "analisar-minucioso.md"):
                 reler_antes_de_analisar(arg, painel)
             if comando == "analisar-minucioso.md":
-                ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual)
+                with RT.FUNDO_TRAVA:
+                    ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual)
                 if not ok:
                     painel.concluir("Análise aprofundada parcial." if erro == "parcial" else erro, "⚠️")
                     if erro == "parcial":
@@ -1220,18 +1240,22 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
     N.em_thread(alvo)
 
 
-PROFUNDAS_PEDIDAS = []          # (número, chat) pedidos à mão durante a rotina: entram na frente da fila dela
+PROFUNDAS_PEDIDAS = []          # (número, unidade, chat) pedidos à mão durante a rotina: entram na frente da fila dela
 
 
 def analise_minuciosa(digitos, opus=False):
     """🔬 pedida à mão: vale a qualquer hora, sem a reserva da manhã (só o limite real do plano segura).
-    Durante a rotina noturna, entra na frente da fila de profundas dela. opus=True: ✨ (OPUS_PEDIDO já marcado)."""
+    Durante a rotina noturna, entra na frente da fila de profundas dela. opus=True: ✨ usa Opus no pedido."""
     numero = N.modulo_resumo().formatar_numero(digitos)
-    if not opus:
-        OPUS_PEDIDO.discard(numero)
+    unidade = sei_unidades.ativa()
+    chave = (unidade, numero)
+    if opus:
+        OPUS_PEDIDO.add(chave)
+    else:
+        OPUS_PEDIDO.discard(chave)
     if RT.ROTINA.get("em_curso") and N.tarefa.ocupada():
-        if all(n != numero for n, _ in PROFUNDAS_PEDIDAS):
-            PROFUNDAS_PEDIDAS.append((numero, N.chat_atual()))
+        if all((n, u) != (numero, unidade) for n, u, _ in PROFUNDAS_PEDIDAS):
+            PROFUNDAS_PEDIDAS.append((numero, unidade, N.chat_atual()))
         N.enviar(f"🔬 Pedido anotado. A análise aprofundada de <b>{numero}</b> é a {len(PROFUNDAS_PEDIDAS)}ª da fila da rotina da "
                "noite. Ela começa quando a rotina chegar às análises aprofundadas; o resultado chega aqui.",
                html=True)

@@ -193,8 +193,8 @@ def _painel_minuc(final=False):
              + (f"Agora: {MINUC['atual']}\n" if MINUC["atual"] and not final else "")
              + (f"{MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
              + f"Tempo: {N.duracao(time.time() - MINUC['inicio'])}\n\n"
-             "<i>Não seguem o teto da semana, a reserva da manhã nem a pausa semanal, e rodam junto com a "
-             f"rotina e as outras tarefas. Só esperam quando o limite do Claude acaba de fato (tento de novo a cada "
+             "<i>Respeitam a pausa semanal, rodam sem o teto da semana e sem a reserva da manhã, junto com a "
+             f"rotina e as outras tarefas. Também esperam quando o limite do Claude acaba de fato (tento de novo a cada "
              f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>")
     botoes = None if final else {"inline_keyboard": [[N.b("🛑 Parar a sequência", "go:parar_minuc")]]}
     MINUC["msg"] = N.editar(MINUC["msg"], texto, botoes=botoes, chat=N.CHAT_ID, so_editar=bool(MINUC["msg"])) or MINUC["msg"]
@@ -249,12 +249,7 @@ def cobertura_suficiente(a, pasta):
         nome, motivo = item.get("documento"), item.get("motivo")
         if not isinstance(nome, str) or not nome.strip() or not isinstance(motivo, str):
             return False
-        indisponivel = re.search(
-            r"indispon[ií]vel|(?:arquivo|documento|prancha|p[áa]gina|imagem)\s+(?:ausente|corrompid[oa])"
-            r"|aus[êe]ncia de (?:arquivo|documento|prancha|p[áa]gina|imagem)|sem acesso", motivo, re.I)
-        ilegivel = re.search(r"ileg[ií]vel", motivo, re.I) and re.search(
-            r"(?:ap[óo]s|tent|mesmo com).*?(?:recorte|ocr)|(?:recorte|ocr).*?tent", motivo, re.I)
-        if not (indisponivel or ilegivel):
+        if not re.match(r"indispon[ií]vel:\s*\S", motivo, re.I):
             return False
         indisponiveis.add(nome.strip().casefold())
     pranchas = a.get("pranchas") or []
@@ -268,25 +263,67 @@ def cobertura_suficiente(a, pasta):
             and not relatorio.pranchas_faltando(pasta, a))
 
 
-def resultado_minuciosa(arq, inicio, numero, estado, ids, anterior, codigo, *, interrompida=False):
-    """Valida a gravação recente e mantém uma continuação por inventário de documentos."""
+class AnaliseVigente:
+    """Cópia da análise publicada, com identificação da gravação anterior à chamada."""
+
+    def __init__(self, arq):
+        self.arq = arq
+        try:
+            with arq.open("rb") as f:
+                self.conteudo = f.read()
+                self.stat = os.fstat(f.fileno())
+        except FileNotFoundError:
+            self.conteudo = self.stat = None
+
+    def mudou(self):
+        try:
+            atual = self.arq.stat()
+        except FileNotFoundError:
+            atual = None
+
+        def versao(st):
+            return (st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size) if st else None
+
+        return versao(atual) != versao(self.stat)
+
+    def restaurar(self):
+        if not self.mudou():
+            return
+        if self.conteudo is None:
+            self.arq.unlink(missing_ok=True)
+            return
+        temporario = self.arq.with_name(f".{self.arq.name}-{uuid.uuid4().hex}.tmp")
+        try:
+            temporario.write_bytes(self.conteudo)
+            temporario.chmod(self.stat.st_mode & 0o777)
+            os.utime(temporario, ns=(self.stat.st_atime_ns, self.stat.st_mtime_ns))
+            os.replace(temporario, self.arq)
+            self.stat = self.arq.stat()
+        finally:
+            temporario.unlink(missing_ok=True)
+
+
+def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=False):
+    """Só uma gravação nova, válida e terminada normalmente altera a continuação."""
+    arq = vigente.arq
     try:
-        atual = json.loads(arq.read_text(encoding="utf-8")) if arq.stat().st_mtime >= inicio else None
+        atual = json.loads(arq.read_text(encoding="utf-8")) if codigo == 0 and not interrompida and vigente.mudou() else None
     except (OSError, ValueError):
         atual = None
-    if isinstance(atual, dict) and atual.get("profundidade") == "minuciosa" and cobertura_suficiente(atual, arq.parent):
-        limpar_parcial(numero)
-        return "ok"
-    if not isinstance(atual, dict) or not atual:
-        if codigo != 0 or interrompida:
-            return "erro"
-        atual = dict(anterior or {})
-        if estado != "continuar":
-            atual.pop("cobertura", None)
-    atual["profundidade"] = "minuciosa parcial"
-    N._gravar_json_atomico(arq, atual, indent=2)
+    if not isinstance(atual, dict) or atual.get("profundidade") != "minuciosa":
+        vigente.restaurar()
+        return "erro"
     continuada = estado == "continuar"
-    N._gravar_json_atomico(arq_parcial(numero), {"ids": ids, "continuada": continuada})
+    try:
+        if cobertura_suficiente(atual, arq.parent):
+            limpar_parcial(numero)
+            return "ok"
+        atual["profundidade"] = "minuciosa parcial"
+        N._gravar_json_atomico(arq, atual, indent=2)
+        N._gravar_json_atomico(arq_parcial(numero), {"ids": ids, "continuada": continuada})
+    except Exception:
+        vigente.restaurar()
+        raise
     if continuada:
         N.enviar(f"⚠️ A análise aprofundada de {numero} ficou parcial após a continuação automática.", chat=N.CHAT_ID)
     return "parcial"
@@ -335,14 +372,15 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
         inicio, saida, codigo = time.time(), "", None
         _, ids = _documentos_da_pasta(pasta)
         estado = estado_parcial(numero, ids)
-        anterior = N.modulo_resumo().ler_json(pasta / "analise.json")
+        vigente = None
         proc = None
         try:
             AN.PROFUNDA_AUTO.ativa = True
             try:
-                cmd = AN.comando_claude(AN.instrucao_de("analisar-minucioso.md", numero))
+                cmd = AN.comando_claude(AN.instrucao_de("analisar-minucioso.md", numero, pasta))
             finally:
                 AN.PROFUNDA_AUTO.ativa = False
+            vigente = AnaliseVigente(pasta / "analise.json")
             proc = subprocess.Popen(cmd, cwd=N.cwd_claude(),
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
             FUNDO["proc"] = proc
@@ -361,14 +399,16 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
             FUNDO.update(proc=None, atual="")
             MINUC["proc"] = None
         texto, custo = AN.resultado_claude(saida)
+        lim = Q.limite_do_plano(texto)
+        teto = AN.interrompida_pelo_teto(texto, saida, custo if codigo else None)
+        parado = parado or N.KILL["ativo"]
+        resultado = resultado_minuciosa(vigente, numero, estado, ids, codigo,
+                                         interrompida=parado or lim or teto) if vigente else "erro"
         if parado:
             Q.registrar_uso_claude(inicio, texto, False, custo, "minuciosa")
             N.evento("minuciosa_" + origem, processo=numero, ok=False, parado=True, segundos=round(time.time() - inicio))
             return "parado"
-        lim = codigo != 0 and Q.limite_do_plano(texto)
         Q.registrar_uso_claude(inicio, texto, lim, custo, "minuciosa")
-        arq = (AN.pasta_do_processo(numero) or pasta) / "analise.json"
-        resultado = resultado_minuciosa(arq, inicio, numero, estado, ids, anterior, codigo)
         ok = resultado == "ok"
         tk = AN.tokens_ultimos()
         segundos = round(time.time() - inicio)
@@ -386,12 +426,13 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
             return "ok"
         if lim:
             return "limite"
-        if AN.interrompida_pelo_teto(texto, saida, custo):
+        if teto:
             AN.marcar_interrompida(numero, custo)
             return "erro"
         # falha "vazia": o Claude Code nem trabalhou (sem tokens, poucos segundos) → problema do ambiente, não do processo
-        vazia = not any(v for k, v in tk.items() if "entrada" in k or "saida" in k) and not custo and segundos < 60
-        FUNDO["ultimo_erro"] = f"código {codigo} ({'sem trabalho registrado' if vazia else 'análise não concluída'})"
+        vazia = codigo != 0 and not any(v for k, v in tk.items() if "entrada" in k or "saida" in k) and not custo and segundos < 60
+        FUNDO["ultimo_erro"] = ("terminou sem gravar análise válida" if codigo == 0
+                               else f"código {codigo} ({'sem trabalho registrado' if vazia else 'análise não concluída'})")
         return "erro_vazio" if vazia else "erro"
 
 
@@ -755,26 +796,32 @@ def aprofundar_ate_o_fim(painel):
             motivo = "varredura completa da meia-noite"
             break
         if AN.PROFUNDAS_PEDIDAS:                     # pedidos à mão: na frente, sem o teto da semana e sem a reserva da manhã
-            numero, chat_p = AN.PROFUNDAS_PEDIDAS.pop(0)
-            tentados.add(numero)
-            painel.atualizar(None, etapa=f"Análise aprofundada pedida: {numero}…", forcar=True)
-            inicio = time.time()
-            ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md", manual=True)
-            N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
-                     resultado="ok" if ok else "parcial" if erro == "parcial" else "erro", pedida=True)
+            numero, unidade, chat_p = AN.PROFUNDAS_PEDIDAS.pop(0)
+            if unidade == sei_unidades.ativa():
+                tentados.add(numero)
+            chat_anterior = getattr(N.ATUAL, "chat", None)
+            tarefa_anterior = N.tarefa.nome
             N.ATUAL.chat = chat_p
             try:
-                if ok:
-                    feitos += 1
-                    CM.enviar_resumo(numero)
-                    CM.enviar_relatorio_conferencia(numero, avisar_sem=False)
-                    CM.avisar_pranchas(numero)
-                elif erro == "parcial":
-                    CM.enviar_resumo(numero)
-                else:
-                    N.enviar(f"⚠️ Não concluí a análise aprofundada pedida de {numero}. Peça de novo pelo cartão do processo.\n{N.sem_tags(erro or '')[:300]}")
+                with sei_unidades.usar(unidade):
+                    painel.atualizar(None, etapa=f"Análise aprofundada pedida: {numero}…", forcar=True)
+                    inicio = time.time()
+                    with FUNDO_TRAVA:
+                        ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md", manual=True)
+                    N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
+                             resultado="ok" if ok else "parcial" if erro == "parcial" else "erro", pedida=True)
+                    if ok:
+                        feitos += 1
+                        CM.enviar_resumo(numero)
+                        CM.enviar_relatorio_conferencia(numero, avisar_sem=False)
+                        CM.avisar_pranchas(numero)
+                    elif erro == "parcial":
+                        CM.enviar_resumo(numero)
+                    else:
+                        N.enviar(f"⚠️ Não concluí a análise aprofundada pedida de {numero}. Peça de novo pelo cartão do processo.\n{N.sem_tags(erro or '')[:300]}")
             finally:
-                N.ATUAL.chat = N.CHAT_ID
+                N.ATUAL.chat = chat_anterior
+                N.tarefa.nome = tarefa_anterior
             continue
         Q.plano_atualizado(15)
         pode_f, motivo = Q.fundo_permite()
@@ -1558,6 +1605,22 @@ def _evento_para_dossie(e):
 # Mensagens do robô (nucleo.py, sei_bot.py) e dos coletores que ele retransmite
 # (sei_caixa.py, sei_preparar.py). Saídas livres de comandos de terminal ficam fora da lista.
 _PREFIXOS_JOURNAL = (
+    "(DWG: ", "(DWG de ", "(atalho ", "(não consegui gravar as regras do Claude em ", "(pasta da unidade ",
+    "(pasta de consulta: ", "(pessoal ", "(exigências ", "(carimbo do modelo em ", "(carimbo da revisão ",
+    "(carimbo de ", "(barreira: ", "(mapa da caixa: ", "(campos novos de ", "(pranchas a reabrir de ",
+    "(desenhos: ", "(mais imagens de ", "(conferência dos cálculos de ", "(juntar a conferência ao analise.json de ",
+    "(coleta de ", "(coleta da ", "(segurança) ", "(não consegui proteger ", "(barra de progresso: ",
+    "(registro de atividade: ", "(não gravei o estado da rotina: ", "(abrir o navegador na rotina: ",
+    "(desenho automático da justificativa ", "(desenho da justificativa ", "(PDF de ", "(pedidos anteriores na minuta: ",
+    "(contagem da sugestão de resposta de ", "(lacunas de ", "(não consegui trocar os botões: ", "(kill switch: ",
+    "(usuários) cadastro ilegível: ", "(aviso de uso do Claude: ", "(teclado fixo: ", "(resumo do Diário em arquivo: ",
+    "(Diário para ", "(estado da leitura automática do Diário: ", "(Diário Oficial: ", "(relatório para ",
+    "(não gravei o estado do relatório diário: ", "(relacionados: ", "(aviso de relacionados: ", "(afastamentos: ",
+    "(pessoal → ", "(pessoal no início: ", "(não consegui trocar o nome do robô no Telegram: ",
+    "(não voltei o SEI para a ", "(leitura da árvore simplificada: ", "(tela salva em ", "(OCR da imagem pelo PyMuPDF: ",
+    "(leitura do anexo ", "(prévia das páginas: ", "(imagens de ", "(releitura da prancha ", "(OCR de ",
+    "(não gravei a lista dos já lidos: ", "(PDF do SEI não veio: ", "(não converti para PDF: ",
+    "(não gravei a ordem da caixa: ", "(não registrei a movimentação da caixa: ", "(nova tentativa) ",
     "Crie ", "edição adiada (", "falha ao enviar mensagem: ",
     "formatação recusada, enviando sem formatação: ", "não consegui editar a mensagem (",
     "Outro sei_bot.py já está rodando", "chat_id ainda não configurado:",
@@ -1590,6 +1653,8 @@ _PREFIXOS_JOURNAL = (
 )
 _FORMAS_JOURNAL = re.compile(
     r"^(?:Traceback\b|  File \"|(?:\w+\.)*\w*(?:Error|Exception)\b"
+    r"|\[profunda (?:continua|fundo|virada)\] \S+ · código=-?\d+ · ok=(?:True|False) · limite=(?:True|False) · \d+s$"
+    r"|\s*\[(?:\d+/\d+|normal|CANCELADO|SIGILOSO|SEM ASSINATURA|ASSINADO, SEM ACESSO)\] "
     r"|\s+\.\.\. \d+ s\b|\s+processo .+?: leitura rápida no navegador"
     r"|\s+[^:]+: \d+ (?:páginas|processo\(s\))$"
     r"|\s*\d+ (?:processo\(s\) (?:para coletar|saíram da caixa|parado\(s\) reaproveitado\(s\))"
@@ -1599,10 +1664,10 @@ _FORMAS_JOURNAL = re.compile(
 
 
 def _journal_para_dossie(journal):
-    # 2026-11-22.7: o registro antigo imprimia até 400 caracteres e o journal separava as quebras de linha.
+    # O journal separava as linhas das respostas antigas da minuciosa.
     emissor = re.compile(r"^\S+ +\d{1,2} \d{2}:\d{2}:\d{2} (?P<origem>.+?\[\d+\]: )")
     antiga = re.compile(r"(\[profunda (?:continua|fundo|virada)\] [^:\s]+: )(.*)")
-    restantes = {}
+    resposta_antiga = set()
     linhas = []
     for linha in journal.splitlines():
         prefixo_journal = emissor.match(linha)
@@ -1610,11 +1675,8 @@ def _journal_para_dossie(journal):
         inicio = prefixo_journal.end() if prefixo_journal else 0
         msg = linha[inicio:]
         if trecho := antiga.fullmatch(msg):
-            restantes[origem] = max(0, 399 - len(trecho[2]))
+            resposta_antiga.add(origem)
             linhas.append(linha[:inicio] + trecho[1] + "[saída omitida]")
-            continue
-        if restantes.get(origem, 0) > 0:
-            restantes[origem] -= len(msg) + 1
             continue
         linha = re.sub(r"\d{8,10}:[A-Za-z0-9_-]{30,}", "[TOKEN]", linha)
         # 2026-11-22.5: só o detalhe descrito pelo botão entra no dossiê.
@@ -1625,11 +1687,11 @@ def _journal_para_dossie(journal):
             linha = prefixo + separador + cabecalho + ponto + "[texto omitido]"
         # Respostas antigas do executor comum eram impressas sem prefixo. Para o Python,
         # exporte apenas mensagens com estrutura operacional reconhecível.
-        if re.search(r"(?:^|/| )python[\d.]*\[\d+\]: $", origem) and not (
-            msg.lstrip().startswith(("(", "[") + _PREFIXOS_JOURNAL)
-            or _FORMAS_JOURNAL.match(msg)
-            or (separador and ponto and dois_pontos and nome)
-        ):
+        operacional = (msg.lstrip().startswith(_PREFIXOS_JOURNAL) or _FORMAS_JOURNAL.match(msg)
+                       or (msg.startswith("AÇÃO ") and ponto and dois_pontos and nome))
+        if operacional:
+            resposta_antiga.discard(origem)
+        elif origem in resposta_antiga or re.search(r"(?:^|/| )python[\d.]*\[\d+\]: $", origem):
             continue
         linhas.append(linha)
     return "\n".join(linhas)
