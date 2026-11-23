@@ -1084,7 +1084,8 @@ def aplicar_calculos(numero, *, processo_travado=False):
                 return None
             a = json.loads(arq.read_text(encoding="utf-8")) if esperada is not None else None
             conf = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else None
-            if entrada.exists() and (not conf or entrada.stat().st_mtime_ns > saida.stat().st_mtime_ns
+            if entrada.exists() and (not conf or "pranchas" not in conf
+                                     or entrada.stat().st_mtime_ns > saida.stat().st_mtime_ns
                                      or conf.get("versao") != modulo_calculos().VERSAO):
                 conf = modulo_calculos().rodar(entrada)
             if identidade() != esperada:
@@ -1129,6 +1130,15 @@ def texto_conferencia(numero, conf):
         if len(itens) > 15:
             corpo += f"\n… e mais {len(itens) - 15} na planilha"
         linhas.append(f"<blockquote expandable><b>{h(s_['titulo'])}</b>\n{corpo}</blockquote>")
+    pranchas = conf.get("pranchas") or []
+    if pranchas:
+        folha_indisponivel = modulo_calculos().folha_indisponivel
+        indisponiveis = [f for f in pranchas if folha_indisponivel(f)]
+        linhas.append(f"📐 <b>Pranchas</b> · {len(pranchas) - len(indisponiveis)} de {len(pranchas)} folhas conferidas.")
+        for folha in indisponiveis:
+            local = " · ".join(h(folha[c]) for c in ("documento", "folha", "titulo") if folha.get(c))
+            motivo = h(folha.get("observacao") or "Causa não informada")
+            linhas.append(f"⚠️ {local}: {motivo}")
     if conf.get("nao_encontrado"):
         linhas.append("🔎 <i>Não achado no processo:</i> " + h("; ".join(conf["nao_encontrado"][:8])))
     linhas.append("<i>❌ entra nas pendências. ℹ️ Apêndice 9 é regra interna: só para a sua conferência; não vai para "
@@ -1231,7 +1241,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                         CM.enviar_resumo(arg)
                     return
             else:
-                codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
+                with RT.trava_processo(arg) if comando == "conferir-calculos.md" else nullcontext():
+                    codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
             arq = (pasta_do_processo(numero) or pasta) / arquivo_saida
             if comando == "analisar-minucioso.md" or (arq.exists() and arq.stat().st_mtime >= inicio - 5):
                 if arquivo_saida == "analise.json" and comando != "analisar-minucioso.md":

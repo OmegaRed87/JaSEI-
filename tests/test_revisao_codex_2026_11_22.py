@@ -52,7 +52,7 @@ class TestRede(unittest.TestCase):
         self.assertTrue(any("se divide" in i["texto"] for i in sec["itens"]))
 
     def test_recobrimento_raso_no_lancamento_aparece_na_tabela(self):
-        rede = [self.trecho("PV1", "PV2", area_ha=1, cota_terreno_jus=99.5 + 0.34 + 0.6 + 0.07)]
+        rede = [self.trecho("PV1", "LANÇAMENTO", area_ha=1, cota_terreno_jus=99.5 + 0.34 + 0.6 + 0.07)]
         sec = secao({"rede": rede}, "rede")
         self.assertLess(sec["tabela"][0]["Recobrimento (m)"], 1.0)
         self.assertTrue(any(i["status"] == "ALERTA" and "lançamento" in i["texto"] for i in sec["itens"]))

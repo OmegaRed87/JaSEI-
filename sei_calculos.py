@@ -38,7 +38,7 @@ from pathlib import Path
 
 # 2026-11-09.1: auditoria T16 (rampa 9% exata, Reforço do subleito, unidades por sufixo, milhar, diverge 0, guardas e try por seção)
 # 2026-11-09.2: auditoria T32 (ábaco tabelado, 0,8×H20, recobrimento com uma parede e fora da via, n retrocalculado, soma das parciais, sarjeta 15 cm, unidades, tc inicial, textos)
-VERSAO = "2026-11-23.9"
+VERSAO = "2026-11-23.10"
 G = 9.81
 
 # ------------------------------------------------------------------ parâmetros normativos de Goiânia
@@ -217,6 +217,7 @@ def velocidade(dn, n, i_mm, y):
 class Conferencia:
     def __init__(self):
         self.secoes = []
+        self.pranchas = []
 
     def secao(self, ident, titulo):
         s = {"id": ident, "titulo": titulo, "itens": [], "tabela": []}
@@ -333,6 +334,10 @@ LANCAMENTO = ("E.L", "LANÇ", "LANC", "DISSIP", "ESCADA", "CAIXA", "POÇO", "E.E
 
 # 2026-11-12.1: quem chega ao reservatório ou sai dele (RES, RESERVATÓRIO, BACIA, V01, V02…) também está fora da via
 RESERVATORIO = re.compile(r"(?:R(?:EDE)?\s?\d+\s?[-_ ]\s?)?(RES|RESERVAT.*|BACIA\b.*|V\.?\s?0?\d{1,2})\.?", re.I)   # "R2-RES" também
+
+
+# nomes de destino usados nos projetos: "R2-EL", "PV EL", "PVEL", "EL1" (estrutura de lançamento), "PVBacia2"
+DESTINO_NOME = re.compile(r"(?:(?<![A-Z])|(?<=PV))E\.?L\.?\d*(?![A-Z])|BACIA")
 
 
 def fora_da_via(r):
@@ -494,10 +499,10 @@ def conferir_rede(conf, ent):
             final = not any(x["pv_mont"] == t["pv_jus"] for x in trechos)
             pj_real = pj
             rec_j = None
-            # 2026-11-22.4: pontas iguais também contam quando o destino identifica o lançamento.
-            destino_lancamento = fora_da_via({"pv_jus": t["pv_jus"]})
-            if final and pj is not None and ((pm is not None and pj < pm)
-                                              or (destino_lancamento and (pm is None or pj == pm))):
+            # destino identificado (lançamento, reservatório, bacia…); PV comum mais raso segue a regra geral
+            destino_lancamento = (fora_da_via({"pv_jus": t["pv_jus"]})
+                                  or bool(DESTINO_NOME.search(str(t["pv_jus"]).upper())))
+            if final and destino_lancamento and pj is not None and (pm is None or pj <= pm):
                 rec_j = pj - tubo
                 if rec_j + 1e-6 < CRIT["recobrimento"]:
                     sob_via = t.get("fora_da_via") is False      # o projeto diz que o trecho fica sob a via
@@ -1570,7 +1575,10 @@ def num_n(v):
         return float(v)
     t = re.sub("[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: "^" + m.group().translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")),
                str(v or "")).replace(" ", "")
-    m = re.search(r"(?:(\d+(?:[.,]\d+)?)[x×*·⋅.])?10(?:\^|\*\*|E\+?(?=-?\d))(-?\d+)", t, re.I)
+    m = re.fullmatch(r"[+-]?\d+(?:[.,]\d+)?e[+-]?\d+", t, re.I)
+    if m:
+        return float(t.replace(",", "."))
+    m = re.search(r"(?:(\d+(?:[.,]\d+)?)[x×*·⋅.])?10(?:\^|\*\*|E)([+-]?\d+)", t, re.I)
     if m:
         return float((m.group(1) or "1").replace(",", ".")) * 10 ** int(m.group(2))
     return num(t)
@@ -2061,6 +2069,10 @@ def pendencias(conf):
     return out
 
 
+def folha_indisponivel(folha):
+    return str(folha.get("resultado", "")).strip().casefold() == "não verificada"
+
+
 def gravar_xlsx(conf, arq, entrada):
     try:
         import openpyxl
@@ -2110,6 +2122,21 @@ def gravar_xlsx(conf, arq, entrada):
                 w.cell(w.max_row, recobrimento).number_format = "0.00"
         for i in range(1, len(cab) + 1):
             w.column_dimensions[openpyxl.utils.get_column_letter(i)].width = 14
+    if conf.pranchas:
+        w = wb.create_sheet("Pranchas")
+        w.append(["Folhas registradas", len(conf.pranchas), "Conferidas",
+                  sum(not folha_indisponivel(f) for f in conf.pranchas)])
+        campos = ("documento", "folha", "titulo", "conferido", "resultado", "observacao")
+        w.append(["Documento", "Folha", "Título", "Conferido", "Resultado", "Observação"])
+        for folha in conf.pranchas:
+            w.append([folha.get(c) for c in campos])
+        for c in w[2]:
+            c.font = Font(bold=True)
+        for col, larg in zip("ABCDEF", (36, 12, 30, 46, 20, 55)):
+            w.column_dimensions[col].width = larg
+        for linha in w.iter_rows(min_row=3):
+            for c in linha:
+                c.alignment = Alignment(wrap_text=True, vertical="top")
     p = wb.create_sheet("Parâmetros")
     p.append(["Parâmetro", "Valor", "Base"])
     for linha in (("IDF de Goiânia: b, c, B1, B2", "0,974711; 24,8; 56,7928; 64,3044", f"{DIR}, 4.9.2.2"),
@@ -2148,6 +2175,9 @@ def gravar_xlsx(conf, arq, entrada):
 
 def conferir(entrada):
     conf = Conferencia()
+    pranchas = entrada.get("pranchas")
+    if isinstance(pranchas, list):
+        conf.pranchas = [f for f in pranchas if isinstance(f, dict)]
     for nome, fn, chave in (("rede", conferir_rede, "rede"), ("sarjetas", conferir_sarjetas, "sarjetas"),
                             ("reservatório", conferir_reservatorio, None), ("HUT", conferir_hut, None),
                             ("lançamentos", conferir_lancamentos, None), ("bueiros", conferir_bueiros, "bueiros"),
@@ -2169,7 +2199,7 @@ def conferir(entrada):
     return {"versao": VERSAO, "gerado_em": datetime.now().isoformat(timespec="minutes"),
             "processo": entrada.get("processo", ""), "contagem": cont, "secoes": conf.secoes,
             "pendencias": pendencias(conf), "fontes": entrada.get("fontes", []),
-            "nao_encontrado": entrada.get("nao_encontrado", [])}, conf
+            "nao_encontrado": entrada.get("nao_encontrado", []), "pranchas": conf.pranchas}, conf
 
 
 def rodar(caminho):

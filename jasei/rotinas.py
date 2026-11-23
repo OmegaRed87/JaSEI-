@@ -277,8 +277,8 @@ def cobertura_suficiente(a, pasta):
             and not relatorio.pranchas_faltando(pasta, a))
 
 
-class AnaliseVigente:
-    """Cópia da análise publicada, com identificação da gravação anterior à chamada."""
+class _ArquivoVigente:
+    """Cópia de um arquivo publicado antes da tentativa."""
 
     def __init__(self, arq):
         self.arq = arq
@@ -289,56 +289,69 @@ class AnaliseVigente:
         except FileNotFoundError:
             self.conteudo = self.stat = None
 
-    def mudou(self):
+    def versao_atual(self):
         try:
-            atual = self.arq.stat()
+            return self._versao(self.arq.stat())
         except FileNotFoundError:
-            atual = None
+            return None
 
-        return self._versao(atual) != self._versao(self.stat)
+    def mudou(self):
+        return self.versao_atual() != self._versao(self.stat)
 
     @staticmethod
     def _versao(st):
         return (st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size) if st else None
 
     def _ainda_e(self, versao):
-        try:
-            return self._versao(self.arq.stat()) == versao
-        except FileNotFoundError:
-            return versao is None
+        return self.versao_atual() == versao
 
-    def restaurar(self):
-        try:
-            versao = self._versao(self.arq.stat())
-            if versao == self._versao(self.stat):
-                return
-            try:
-                with self.arq.open("rb") as f:
-                    versao = self._versao(os.fstat(f.fileno()))
-                    if versao == self._versao(self.stat):
-                        return
-                    atual = json.loads(f.read().decode("utf-8"))
-            except (PermissionError, ValueError):
-                pass                        # rascunho ilegível ou vazio
-            else:
-                if isinstance(atual, dict) and atual.get("profundidade") in ("triagem", "completa", "rapida", "rápida"):
-                    return
-        except FileNotFoundError:
-            versao = None
+    def restaurar(self, versao):
+        if versao == self._versao(self.stat):
+            return self._ainda_e(versao)
         if self.conteudo is None:
-            if versao is not None and self._ainda_e(versao):
-                self.arq.unlink(missing_ok=True)
-            return
+            if not self._ainda_e(versao):
+                return False
+            self.arq.unlink(missing_ok=True)
+            return True
         temporario = self.arq.with_name(f".{self.arq.name}-{uuid.uuid4().hex}.tmp")
         try:
             temporario.write_bytes(self.conteudo)
             temporario.chmod(self.stat.st_mode & 0o777)
             os.utime(temporario, ns=(self.stat.st_atime_ns, self.stat.st_mtime_ns))
-            if self._ainda_e(versao):
-                os.replace(temporario, self.arq)
-                self.stat = self.arq.stat()
+            if not self._ainda_e(versao):
+                return False
+            os.replace(temporario, self.arq)
+            self.stat = self.arq.stat()
+            return True
         finally:
             temporario.unlink(missing_ok=True)
+
+
+class AnaliseVigente(_ArquivoVigente):
+    """Análise e insumos de cálculo que a tentativa pode sobrescrever sob a trava do processo."""
+
+    def __init__(self, arq):
+        super().__init__(arq)
+        self.calculos = [_ArquivoVigente(arq.with_name(nome)) for nome in
+                         ("calculos_entrada.json", "conferencia_calculos.json", "conferencia_calculos.xlsx")]
+
+    def restaurar(self):
+        versao = self.versao_atual()
+        if versao is not None and versao != self._versao(self.stat):
+            try:
+                with self.arq.open("rb") as f:
+                    versao = self._versao(os.fstat(f.fileno()))
+                    atual = json.loads(f.read().decode("utf-8"))
+            except FileNotFoundError:
+                versao = None
+            except (PermissionError, ValueError):
+                pass                        # rascunho ilegível ou vazio
+            else:
+                if isinstance(atual, dict) and atual.get("profundidade") in ("triagem", "completa", "rapida", "rápida"):
+                    return
+        if super().restaurar(versao):
+            for arquivo in self.calculos:
+                arquivo.restaurar(arquivo.versao_atual())
 
 
 def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=False):
@@ -401,13 +414,17 @@ def minuciosa_de_fundo(numero, origem="fundo"):
             FUNDO["chave"] = None
 
 
+def _cota_minuciosa_de_fundo(origem):
+    pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False)
+    if not pode and origem == "continua":
+        MINUC["situacao"] = motivo
+    return pode
+
+
 def _minuciosa_de_fundo(_r, numero, origem, pasta):
     if N.KILL["ativo"]:
         return "parado"
-    pode, motivo = Q.cota_permite(regra_manha=False)
-    if not pode:
-        if origem == "continua":
-            MINUC["situacao"] = motivo
+    if not _cota_minuciosa_de_fundo(origem):
         return "reservada"
     if True:
         FUNDO["atual"], FUNDO["origem"], FUNDO["inicio"] = numero, origem, time.time()
@@ -423,6 +440,8 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
             finally:
                 AN.PROFUNDA_AUTO.ativa = False
             vigente = AnaliseVigente(pasta / "analise.json")
+            if not _cota_minuciosa_de_fundo(origem):   # o preparo de pranchas e CAD pode demorar
+                return "reservada"
             proc = subprocess.Popen(cmd, cwd=N.cwd_claude(),
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
             FUNDO["proc"] = proc
