@@ -77,9 +77,10 @@ N_MANNING = {"CONCRETO": (0.013, 0.015), "PVC": (0.009, 0.009), "PEAD": (0.010, 
 N_SARJETA = 0.016                                    # Diretrizes 4.9 IV e (asfalto pouco áspero)
 
 
-def num_unidade(v, padrao=None):
+def num_unidade(v, padrao=None, *, manter_unidade=False):
     """(valor, unidade vista) de um campo do JSON: "1,25", "1.250,5", "1,250.50", "1.000.000", "125 mm", "0,25%",
-    "−3" (U+2212). A unidade é "%", "mm", "cm", "m" ou "" (sem unidade; m² e m³ contam como ""; vazões mantêm o sufixo)."""
+    "−3" (U+2212). Por padrão, preserva unidades de comprimento, porcentagem e vazão.
+    Com manter_unidade, preserva todo sufixo reconhecido, inclusive área e volume."""
     if v is None or v == "":
         return padrao, ""
     if isinstance(v, (int, float)):
@@ -90,7 +91,7 @@ def num_unidade(v, padrao=None):
                 "m", "%", "min"):
         if t.lower().endswith(suf.lower()):
             t = t[: -len(suf)]
-            un = suf if suf in ("mm", "cm", "m", "%", "m³/s", "m3/s", "l/s", "L/s") else ""
+            un = suf if manter_unidade or suf in ("mm", "cm", "m", "%", "m³/s", "m3/s", "l/s", "L/s") else ""
             break
     if "," in t and "." in t:
         if t.rfind(",") > t.rfind("."):               # 1.250,5 (BR)
@@ -118,7 +119,9 @@ def espessura_cm(v):
 
 
 def vazao_ls(v):
-    q, un = num_unidade(v)
+    q, un = num_unidade(v, manter_unidade=True)
+    if q is None or un not in ("", "l/s", "L/s", "m³/s", "m3/s"):
+        return None
     return q * 1000 if un in ("m³/s", "m3/s") else q
 
 
@@ -1153,6 +1156,9 @@ def conferir_lancamentos(conf, ent):
             elif unidade_dn == "cm":
                 dn *= 10
         ref = l.get("descricao") or nome
+        if q is None and q_bruta is not None and str(q_bruta).strip():
+            item(sec, ref, "INTERNO", "Q não verificada: informe uma vazão válida em L/s ou m³/s. Confira o valor "
+                 "e a unidade do lançamento.", AP9, "regra_interna")
         if dn_max:
             if dn is not None and dn > dn_max:
                 item(sec, ref, "INTERNO", f"{nome}: DN {fmt(dn, 0)} mm acima do máximo de {dn_max} mm da tipologia.", AP9,
@@ -1891,11 +1897,14 @@ def conferir_terraplenagem(conf, ent):
         for c in cruz or []:
             pos = posicoes.get(str(c.get("estaca")).strip())
             k = dist.index(pos) if pos in secoes else None
-            if k is None or g[k] is None:
+            onde = f"Ponto baixo no cruzamento com {c.get('via') or 'outra via'} (estaca {c.get('estaca')})"
+            viz = [g[j] for j in (k - 1, k + 1) if 0 <= j < len(g)] if k is not None else []
+            if k is None or not all(x is not None and math.isfinite(x) for x in [g[k], *viz]):
+                item(sec, f"{nome}: item 2.4.3, inciso I", "ALERTA",
+                     onde + ": inconclusivo por falta de cota de greide válida no cruzamento ou em estaca vizinha.",
+                     f"{PAV}, item 2.4.3, inciso I", fonte=fo)
                 continue
-            viz = [g[j] for j in (k - 1, k + 1) if 0 <= j < len(g) and g[j] is not None]
             if viz and all(g[k] < x for x in viz):
-                onde = f"Ponto baixo no cruzamento com {c.get('via') or 'outra via'} (estaca {c.get('estaca')})"
                 if c.get("captacao") is True:
                     item(sec, f"{nome}: item 2.4.3, inciso I", "OK", onde + " com captação pluvial.")
                 elif c.get("captacao") is False:

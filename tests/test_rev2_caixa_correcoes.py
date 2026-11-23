@@ -181,17 +181,18 @@ class ImagensDeOutroDocumentoTests(Base):
         docs, ontem = self.preparar(registro={"5": "88"})
         self.assertEqual(b"IMAGEM-DO-DOCUMENTO-ANTIGO", ontem.read_bytes())       # o link do dia anterior fica
         self.assertTrue((docs / "005_img_p1.png").read_bytes().startswith(b"\x89PNG"))
-        self.assertEqual({"5": "99"}, json.loads((docs / "_imagens.json").read_text()))
+        self.assertEqual("99", json.loads((docs / "_imagens.json").read_text())["5"]["id"])
 
     def test_sem_registro_e_ordem_mudou_refaz(self):
         docs, ontem = self.preparar(txt_velho="005_oficio_antigo.txt")
         self.assertTrue((docs / "005_img_p1.png").read_bytes().startswith(b"\x89PNG"))
         self.assertEqual(b"IMAGEM-DO-DOCUMENTO-ANTIGO", ontem.read_bytes())
 
-    def test_sem_registro_e_mesma_ordem_reaproveita(self):
-        docs, _ = self.preparar()
-        self.assertEqual(b"IMAGEM-DO-DOCUMENTO-ANTIGO", (docs / "005_img_p1.png").read_bytes())
-        self.assertEqual({"5": "99"}, json.loads((docs / "_imagens.json").read_text()))
+    def test_sem_registro_e_mesma_ordem_refaz(self):
+        docs, ontem = self.preparar()
+        self.assertTrue((docs / "005_img_p1.png").read_bytes().startswith(b"\x89PNG"))
+        self.assertEqual(b"IMAGEM-DO-DOCUMENTO-ANTIGO", ontem.read_bytes())
+        self.assertEqual("99", json.loads((docs / "_imagens.json").read_text())["5"]["id"])
 
 
 # 5 ------------------------------------------------------------------------------------------------

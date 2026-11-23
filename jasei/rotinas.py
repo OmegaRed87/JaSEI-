@@ -176,7 +176,17 @@ def avisar_rotina_em_curso(chat):
 MINUC = {"ativa": False, "parar": False, "feitos": 0, "falhas": 0, "atual": "", "fila": 0, "inicio": 0.0,
          "proc": None, "msg": None, "situacao": ""}
 FUNDO = {"atual": "", "proc": None, "ultima": ""}
-FUNDO_TRAVA = threading.Lock()                  # serializa a minuciosa de fundo, da sequência e da rotina
+FUNDO_TRAVA = threading.Lock()                  # uma minuciosa de fundo por vez
+_TRAVAS_PROCESSO = {}
+_TRAVAS_PROCESSO_LOCK = threading.Lock()
+
+
+def trava_processo(numero):
+    chave = sei_unidades.ativa(), so_digitos(numero) or numero
+    with _TRAVAS_PROCESSO_LOCK:
+        if chave not in _TRAVAS_PROCESSO:
+            _TRAVAS_PROCESSO[chave] = threading.Lock()
+        return _TRAVAS_PROCESSO[chave]
 
 
 def _status_minuc():
@@ -281,24 +291,45 @@ class AnaliseVigente:
         except FileNotFoundError:
             atual = None
 
-        def versao(st):
-            return (st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size) if st else None
+        return self._versao(atual) != self._versao(self.stat)
 
-        return versao(atual) != versao(self.stat)
+    @staticmethod
+    def _versao(st):
+        return (st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size) if st else None
+
+    def _ainda_e(self, versao):
+        try:
+            return self._versao(self.arq.stat()) == versao
+        except FileNotFoundError:
+            return False
 
     def restaurar(self):
-        if not self.mudou():
+        try:
+            with self.arq.open("rb") as f:
+                versao = self._versao(os.fstat(f.fileno()))
+                if versao == self._versao(self.stat):
+                    return
+                try:
+                    atual = json.loads(f.read().decode("utf-8"))
+                except ValueError:
+                    pass                        # rascunho ilegível ou vazio
+                else:
+                    if not isinstance(atual, dict) or not str(atual.get("profundidade", "")).startswith("minuc"):
+                        return
+        except FileNotFoundError:
             return
         if self.conteudo is None:
-            self.arq.unlink(missing_ok=True)
+            if self._ainda_e(versao):
+                self.arq.unlink(missing_ok=True)
             return
         temporario = self.arq.with_name(f".{self.arq.name}-{uuid.uuid4().hex}.tmp")
         try:
             temporario.write_bytes(self.conteudo)
             temporario.chmod(self.stat.st_mode & 0o777)
             os.utime(temporario, ns=(self.stat.st_atime_ns, self.stat.st_mtime_ns))
-            os.replace(temporario, self.arq)
-            self.stat = self.arq.stat()
+            if self._ainda_e(versao):
+                os.replace(temporario, self.arq)
+                self.stat = self.arq.stat()
         finally:
             temporario.unlink(missing_ok=True)
 
@@ -336,7 +367,7 @@ def limpar_parcial(numero):
 def minuciosa_de_fundo(numero, origem="fundo"):
     """Uma análise profunda fora da fila de tarefas (não ocupa o robô). Confere antes se o processo ainda
     precisa dela. Devolve "ok", "limite", "pulado" ou "erro"."""
-    with FUNDO_TRAVA:
+    with FUNDO_TRAVA, trava_processo(numero):
         r = N.modulo_resumo()
         pasta = AN.pasta_do_processo(numero)
         if not pasta:
@@ -806,7 +837,7 @@ def aprofundar_ate_o_fim(painel):
                 with sei_unidades.usar(unidade):
                     painel.atualizar(None, etapa=f"Análise aprofundada pedida: {numero}…", forcar=True)
                     inicio = time.time()
-                    with FUNDO_TRAVA:
+                    with trava_processo(numero):
                         ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md", manual=True)
                     N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
                              resultado="ok" if ok else "parcial" if erro == "parcial" else "erro", pedida=True)
@@ -844,7 +875,7 @@ def aprofundar_ate_o_fim(painel):
         painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
                          detalhe=f"até as {N.ROTINA_FIM} · {len(fila)} na fila", forcar=True)
         inicio = time.time()
-        with FUNDO_TRAVA:
+        with trava_processo(numero):
             if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
                 motivo = "fim do horário da rotina"
                 break
@@ -1665,19 +1696,33 @@ _FORMAS_JOURNAL = re.compile(
 
 def _journal_para_dossie(journal):
     # O journal separava as linhas das respostas antigas da minuciosa.
-    emissor = re.compile(r"^\S+ +\d{1,2} \d{2}:\d{2}:\d{2} (?P<origem>.+?\[\d+\]: )")
+    emissor = re.compile(r"^(?P<dia>\S+ +\d{1,2}) (?P<hora>\d{2}:\d{2}:\d{2}) (?P<origem>.+?\[\d+\]: )")
     antiga = re.compile(r"(\[profunda (?:continua|fundo|virada)\] [^:\s]+: )(.*)")
-    resposta_antiga = set()
+    evento_profunda = re.compile(r"\[profunda (?:continua|fundo|virada)\] [^:\s]+ · código=-?\d+"
+                                r"(?: · ok=(?:True|False) · limite=(?:True|False) · \d+s)?")
+    resposta_antiga = {}
     linhas = []
     for linha in journal.splitlines():
         prefixo_journal = emissor.match(linha)
         origem = prefixo_journal["origem"] if prefixo_journal else ""
         inicio = prefixo_journal.end() if prefixo_journal else 0
         msg = linha[inicio:]
+        momento = None
+        if prefixo_journal:
+            h, m, s = map(int, prefixo_journal["hora"].split(":"))
+            momento = (prefixo_journal["dia"], h * 3600 + m * 60 + s)
         if trecho := antiga.fullmatch(msg):
-            resposta_antiga.add(origem)
+            resposta_antiga[origem] = momento
             linhas.append(linha[:inicio] + trecho[1] + "[saída omitida]")
             continue
+        if origem in resposta_antiga:
+            anterior = resposta_antiga[origem]
+            mudou_hora = momento and anterior and (momento[0] != anterior[0] or momento[1] - anterior[1] > 60)
+            if evento_profunda.fullmatch(msg) or mudou_hora:
+                del resposta_antiga[origem]
+            else:
+                resposta_antiga[origem] = momento
+                continue
         linha = re.sub(r"\d{8,10}:[A-Za-z0-9_-]{30,}", "[TOKEN]", linha)
         # 2026-11-22.5: só o detalhe descrito pelo botão entra no dossiê.
         prefixo, separador, acao = linha.partition("AÇÃO ")
@@ -1689,9 +1734,7 @@ def _journal_para_dossie(journal):
         # exporte apenas mensagens com estrutura operacional reconhecível.
         operacional = (msg.lstrip().startswith(_PREFIXOS_JOURNAL) or _FORMAS_JOURNAL.match(msg)
                        or (msg.startswith("AÇÃO ") and ponto and dois_pontos and nome))
-        if operacional:
-            resposta_antiga.discard(origem)
-        elif origem in resposta_antiga or re.search(r"(?:^|/| )python[\d.]*\[\d+\]: $", origem):
+        if not operacional and re.search(r"(?:^|/| )python[\d.]*\[\d+\]: $", origem):
             continue
         linhas.append(linha)
     return "\n".join(linhas)

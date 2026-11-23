@@ -1200,7 +1200,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
             if comando in ("analisar-processo.md", "analisar-minucioso.md"):
                 reler_antes_de_analisar(arg, painel)
             if comando == "analisar-minucioso.md":
-                with RT.FUNDO_TRAVA:
+                with RT.trava_processo(arg):
                     ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual)
                 if not ok:
                     painel.concluir("Análise aprofundada parcial." if erro == "parcial" else erro, "⚠️")

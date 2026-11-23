@@ -244,7 +244,7 @@ def greide(d):
         if None not in (x, t, g):
             est.append((x, t, g, str(e.get("estaca") or "")))
     est.sort(key=lambda e: e[0])
-    esp = (_f(d.get("espessura_cm")) or 0) / 100
+    esp = (sei_calculos.espessura_cm(d.get("espessura_cm")) or 0) / 100
     if len(est) < 2 or est[-1][0] <= est[0][0]:
         return ""
     x0, x1 = est[0][0], est[-1][0]
@@ -335,7 +335,7 @@ def camadas(d):
     if not secoes:
         return ""
     tons = {"revestimento": "#3b3b3b", "base": "#a7a29a", "sub-base": "#cfc9bd", "reforço": "#e3dfd6"}
-    total = max(sum(_f(c.get("espessura_cm")) or 0 for c in s["camadas"]) for s in secoes) or 1
+    total = max(sum(sei_calculos.espessura_cm(c.get("espessura_cm")) or 0 for c in s["camadas"]) for s in secoes) or 1
     esc = 250 / total
     larg = (W - ESQ - DIR) / len(secoes)
     p = [_txt(ESQ, 20, "Seção do pavimento (espessuras em escala)", "start", peso="bold", tam=12)]
@@ -349,7 +349,7 @@ def camadas(d):
         for n, lin in enumerate(linhas[:2]):
             p.append(_txt(x, 50 + 14 * n, lin + ("…" if n == 1 and len(linhas) > 2 else ""), "start", peso="bold", tam=10))
         for c in s["camadas"]:
-            e = _f(c.get("espessura_cm")) or 0
+            e = sei_calculos.espessura_cm(c.get("espessura_cm")) or 0
             nome = str(c.get("camada") or "").lower()
             p.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{larg * 0.38:.1f}" height="{max(e * esc, 3):.1f}" '
                      f'fill="{tons.get(nome, "#ddd")}" stroke="{COR["traco"]}"/>')

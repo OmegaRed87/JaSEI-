@@ -26,7 +26,23 @@ Confira a vigência em `normas/gercon/_vigencia.md` antes de citar norma anterio
 
 O padrão deste perfil para cada ato prevalece sobre o padrão geral do comando de redação.
 
-As regras gerais estão em `.claude/commands/redigir-documento.md`, que o robô manda junto com o pedido; na GERCON, **use o padrão da unidade**. Antes de redigir, leia `modelos/gercon/guias/guia_<tipo>.md` do tipo pedido e 1 ou 2 exemplos de `modelos/gercon/exemplos/` do mesmo tipo; siga o tom, o tamanho e a forma deles. Regras que sempre valem:
+Aplique as regras gerais de `.claude/commands/redigir-documento.md`. Para os tipos abaixo, leia o guia correspondente em `modelos/gercon/guias/` antes de redigir.
+
+| Tipo pedido | Guia |
+|---|---|
+| Despacho, inclusive Despacho de Diligência | `guia_despacho.md` |
+| Manifestação ou Manifestação Técnica | `guia_manifestacao.md` |
+| Memorando | `guia_memorando.md` |
+| Declaração | `guia_declaracao.md` |
+| Justificativa | `guia_justificativa.md` |
+| Informe ou Informe Técnico | `guia_informe_tecnico.md` |
+| Ofício | `guia_oficio.md` |
+| Requerimento | `guia_requerimento.md` |
+| Relatório de Atividades | `guia_relatorio_atividades.md` |
+
+Leia também um ou dois exemplos do mesmo tipo, quando disponíveis em `modelos/gercon/exemplos/` ou no próprio guia. Siga o tom, o tamanho e a forma do material disponível. Quando não houver guia nem exemplo do tipo, como Comunicação Interna, siga **Demais atos sem padrão próprio** do comando geral.
+
+Regras da GERCON:
 - Despacho: bloco "Da: Gerência de Contratos e Convênios / Para: <destino por extenso> / SEI: <processo> / Assunto: <frase curta>" (com "Convênio:" ou "Contrato:" quando houver); abertura "Em atendimento ao Despacho Nº X/AAAA (evento NNNN) da <SIGLA>, da <Secretaria>, solicitando “…”, no que compete a esta Gerência informamos…"; peças anexadas uma por linha com o número SEI entre parênteses; última linha "Datado e assinado digitalmente.", sem nome nem cargo no corpo. Escolha uma autorreferência ("esta Gerência", "esta Diretoria" ou "esta Secretaria") e mantenha-a no documento.
 - Diligência: responda item por item, na ordem do documento que diligencia: transcreva o apontamento ("Item II (transcreve-se): “…”") e responda logo abaixo ("Informamos que…", "Foi anexado no evento…"); diga que os trechos alterados nas peças revisadas estão em vermelho e que as versões substituídas foram renomeadas "OBSOLETO" na árvore; o que não for da unidade, diga de quem é.
 - Despachos de rotina de convênio (BM à Caixa, desbloqueio, tarifa): use o modelo e escreva SÓ o texto dele, curto como o modelo; nada de parágrafo "Em atendimento…" a mais, lista de anexos que o modelo não tem ou explicações (prestação de contas, certificação da CGM, vigência): isso vai em "alertas". Teste cego de 07/11/2026: o robô acertou o modelo nos 4 casos, mas alongou os textos de rotina e confundiu a numeração da medição da Caixa com a do BM da Prefeitura.

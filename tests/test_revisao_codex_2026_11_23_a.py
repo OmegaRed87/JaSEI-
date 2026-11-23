@@ -155,13 +155,15 @@ class RevisaoCodex(unittest.TestCase):
         eventos = []
 
         def analisar(*args, **kwargs):
-            self.assertTrue(RT.FUNDO_TRAVA.locked())
+            self.assertTrue(RT.trava_processo(NUMERO).locked())
+            self.assertFalse(RT.FUNDO_TRAVA.locked())
             self.assertTrue(AN.PROFUNDA_AUTO.ativa)
             eventos.append("análise")
             return (True, "") if len(eventos) == 3 else (False, "interrompida")
 
         def aguardar(*args):
-            self.assertTrue(RT.FUNDO_TRAVA.locked())
+            self.assertTrue(RT.trava_processo(NUMERO).locked())
+            self.assertFalse(RT.FUNDO_TRAVA.locked())
             eventos.append("espera")
             return True
 
@@ -196,7 +198,7 @@ class RevisaoCodex(unittest.TestCase):
         entrada = [livre, acao, *operacionais, antigo + "a" * 365, "[CONTINUAÇÃO OMITIDA]" + "x" * 15]
         entrada.append("ETAPA: depois da saída antiga")
         esperado = ["AÇÃO Pessoa Sintética: texto · [texto omitido]", *operacionais,
-                    antigo + "[saída omitida]", entrada[-1]]
+                    antigo + "[saída omitida]"]
         self.assertEqual(RT._journal_para_dossie("\n".join(prefixo + l for l in entrada)).splitlines(),
                          [prefixo + l for l in esperado])
 
