@@ -121,8 +121,8 @@ class OutraUnidade(unittest.TestCase):
             C.gravar_processo(self.proc, reg)
         linhas = (self.proc / "para_analise.txt").read_text(encoding="utf-8").split("\n")
         i = next(n for n, l in enumerate(linhas) if l.startswith("##### ANÁLISE INCREMENTAL"))
-        self.assertEqual(linhas[i + 2], "A análise anterior é da GEREST, de 10/11 (completa). A leitura do processo vale; "
-                         "refaça só o que é da função desta unidade (.claude/regras/analise_de_outra_unidade.md).")
+        self.assertEqual(linhas[i + 2], "A análise anterior é da GEREST, de 10/11 (completa). Reaproveite a leitura conforme a regra acima. "
+                         "A análise deve atender à função desta unidade (.claude/regras/analise_de_outra_unidade.md).")
 
 
 if __name__ == "__main__":

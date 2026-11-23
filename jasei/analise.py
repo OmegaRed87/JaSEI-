@@ -601,7 +601,10 @@ def instrucao_de(arquivo_comando, argumento):
             print(f"(pranchas a reabrir de {argumento}: {e})")
     if arquivo_comando in ("analisar-minucioso.md", "conferir-calculos.md") and pasta:
         try:                                             # 2026-11-12.13: todas as folhas dos desenhos em PDF como imagem
-            r_img = subprocess.run([N.PY, "sei_caixa.py", "--mais-imagens", argumento], cwd=N.BASE, env=N.env_unidade(),
+            cmd_img = [N.PY, "sei_caixa.py", "--mais-imagens", argumento]
+            if arquivo_comando == "analisar-minucioso.md":
+                cmd_img.append("--integral")
+            r_img = subprocess.run(cmd_img, cwd=N.BASE, env=N.env_unidade(),
                                    capture_output=True, text=True, timeout=600)
             cortadas = re.findall(r"^CORTADAS: (.+)$", r_img.stdout or "", re.M)
             if cortadas and not N.KILL["ativo"]:           # 2026-11-14: prévia antiga só com 8 folhas: baixa o desenho de novo
@@ -612,17 +615,21 @@ def instrucao_de(arquivo_comando, argumento):
                                    env=N.env_unidade(), capture_output=True, text=True, timeout=20 * 60)
                 except subprocess.TimeoutExpired:
                     print("(desenhos: download passou de 20 min)", flush=True)
-                r_img = subprocess.run([N.PY, "sei_caixa.py", "--mais-imagens", argumento], cwd=N.BASE, env=N.env_unidade(),
+                r_img = subprocess.run(cmd_img, cwd=N.BASE, env=N.env_unidade(),
                                        capture_output=True, text=True, timeout=600)
             if "IMAGENS:" in (r_img.stdout or ""):       # 2026-11-13: todas as pranchas são conferidas (regra do dono)
-                onde += ("\nOs desenhos em PDF têm agora imagem de todas as folhas (lista no para_analise.txt). "
+                onde += ("\nConsulte a lista de imagens disponíveis no para_analise.txt. "
                          "Abra e confira TODAS as pranchas, uma a uma, conforme `.claude/regras/pranchas.md`: uma linha "
                          "por prancha no campo \"pranchas\", nenhuma de fora; diga em \"confianca\" quantas o "
                          "processo tem e quantas foram conferidas.")
         except Exception as e:
             print(f"(mais imagens de {argumento}: {e})")
     if arquivo_comando == "analisar-minucioso.md" and pasta:
-        reg_p, _ = RT._documentos_da_pasta(pasta)           # 2026-10-24.6: reapresentação depois de uma profunda
+        reg_p, ids = RT._documentos_da_pasta(pasta)         # 2026-10-24.6: reapresentação depois de uma profunda
+        if RT.estado_parcial(argumento, ids) in ("continuar", "esgotada"):
+            onde += ("\nContinuação da minuciosa parcial: leia por inteiro o que faltou, incluindo as pranchas "
+                     "pendentes, e confira a cobertura de todo o processo antes de gravar. Se faltar cobertura "
+                     "estruturada na anterior, verifique a leitura pelo inventário inteiro.")
         novos = RT.projeto_novo(reg_p, RT.ler_profundas()) if reg_p else []
         if novos:
             onde += ("\nDesde a análise profunda anterior entraram estes documentos de projeto: "
@@ -884,7 +891,8 @@ def _rodar_claude(instrucao, painel=None):
             if painel:
                 painel.atualizar()
     texto, custo = resultado_claude(saida)
-    print(texto)
+    if tipo_da_instrucao(instrucao) != "minuciosa":
+        print(texto)
     return proc.returncode, texto, custo
 
 
@@ -935,13 +943,31 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     pasta = pasta_do_processo(numero)
     inicio = time.time()
     N.tarefa.nome = f"análise de {numero}"
+    minuciosa = comando == "analisar-minucioso.md"
+    estado, ids = "", []
+    anterior = None
+    if minuciosa:
+        _, ids = RT._documentos_da_pasta(pasta) if pasta else (None, [])
+        estado = "" if manual else RT.estado_parcial(numero, ids)
+        if estado == "esgotada":
+            return False, "parcial"
+        if pasta:
+            anterior = N.modulo_resumo().ler_json(pasta / "analise.json")
     try:
         instrucao = instrucao_de(comando, numero)
     except Exception as e:
-        return False, str(e)
-    codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if "minucios" in comando else "analise", manual=manual)
+        return False, type(e).__name__ if minuciosa else str(e)
+    codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise", manual=manual)
     arq = (pasta_do_processo(numero) or pasta or Path("/nao")) / "analise.json"
-    if arq.exists() and arq.stat().st_mtime >= inicio - 5:
+    if minuciosa:
+        resultado = RT.resultado_minuciosa(arq, inicio, numero, estado, ids, anterior, codigo,
+                                           interrompida=N.tarefa.parar or N.KILL["ativo"])
+        if resultado == "parcial":
+            return False, resultado
+        gravada = resultado == "ok"
+    else:
+        gravada = arq.exists() and arq.stat().st_mtime >= inicio - 5
+    if gravada:
         carimbar_modelo(numero, inicio)
         aplicar_calculos(numero)
         return True, ""
@@ -1154,15 +1180,23 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
             arg = numero if isinstance(numero, str) and " " in numero else N.modulo_resumo().formatar_numero(numero)
             if comando in ("analisar-processo.md", "analisar-minucioso.md"):
                 reler_antes_de_analisar(arg, painel)
-            codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
+            if comando == "analisar-minucioso.md":
+                ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual)
+                if not ok:
+                    painel.concluir("Análise aprofundada parcial." if erro == "parcial" else erro, "⚠️")
+                    if erro == "parcial":
+                        CM.enviar_resumo(arg)
+                    return
+            else:
+                codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
             arq = (pasta_do_processo(numero) or pasta) / arquivo_saida
-            if arq.exists() and arq.stat().st_mtime >= inicio - 5:
-                if arquivo_saida == "analise.json":
+            if comando == "analisar-minucioso.md" or (arq.exists() and arq.stat().st_mtime >= inicio - 5):
+                if arquivo_saida == "analise.json" and comando != "analisar-minucioso.md":
                     carimbar_modelo(numero, inicio)
                 elif arquivo_saida == "revisao.json":
                     carimbar_revisao(arq)
                 painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
-                if comando not in ("conferir-calculos.md", "conferir-medicao.md"):
+                if comando not in ("analisar-minucioso.md", "conferir-calculos.md", "conferir-medicao.md"):
                     for n_ in N.numeros_do_texto(str(numero))[:1] or [numero]:
                         aplicar_calculos(n_)
                 depois()

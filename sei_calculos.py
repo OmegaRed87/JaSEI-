@@ -441,6 +441,8 @@ def conferir_rede(conf, ent):
         L, dn = t["L"], t["dn"]
         pm, pj = (t[ct] - t[cf] if t[ct] is not None and t[cf] is not None else None
                   for ct, cf in (("ct_m", "cf_m"), ("ct_j", "cf_j")))
+        if dn and pm is None and pj is None and t["cf_m"] is not None and t["cf_j"] is not None:
+            item(sec, ref, "ALERTA", "Recobrimento não verificado nas duas pontas: faltam as cotas de terreno.", fonte=fo)
         if dn and (pm is not None or pj is not None):
             completo = pm is not None and pj is not None
             if not completo:
@@ -781,7 +783,17 @@ def conferir_sarjetas(conf, ent):
                  "Valor maior só com estudo específico justificado.", f"{DIR}, item 4.9, inciso III", fonte=fo)
         nbl = num(s.get("n_bl"))
         cap = vazao_ls(s.get("cap_bl_ls"))
-        if qadm is not None and Q > qadm:
+        nbl_invalido = s.get("n_bl") not in (None, "") and (
+            isinstance(s["n_bl"], bool) or nbl is None or not math.isfinite(nbl) or nbl < 0 or not nbl.is_integer())
+        cap_invalida = s.get("cap_bl_ls") not in (None, "") and (
+            isinstance(s["cap_bl_ls"], bool) or cap is None or not math.isfinite(cap) or cap < 0)
+        if nbl_invalido or cap_invalida:
+            campo = "quantidade e capacidade" if nbl_invalido and cap_invalida else "quantidade" if nbl_invalido else "capacidade"
+            item(sec, ref, "ALERTA", f"Dado inválido de {campo} de bocas de lobo. Escape por captação não verificado.",
+                 fonte=fo)
+            nbl = None if nbl_invalido else nbl
+            cap = None if cap_invalida else cap
+        elif qadm is not None and Q > qadm:
             adm = f"capacidade admissível da sarjeta de {fmt(qadm * 1000, 1)} L/s (lâmina de 15 cm, fator {fmt(F, 2)})"
             if nbl is None:
                 item(sec, ref, "ALERTA", f"A {conta} passa da {adm}. A quantidade de bocas de lobo do trecho não foi "

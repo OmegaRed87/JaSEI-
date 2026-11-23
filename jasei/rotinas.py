@@ -176,7 +176,7 @@ def avisar_rotina_em_curso(chat):
 MINUC = {"ativa": False, "parar": False, "feitos": 0, "falhas": 0, "atual": "", "fila": 0, "inicio": 0.0,
          "proc": None, "msg": None, "situacao": ""}
 FUNDO = {"atual": "", "proc": None, "ultima": ""}
-FUNDO_TRAVA = threading.Lock()                  # uma profunda fora da fila por vez (fundo ou contínua)
+FUNDO_TRAVA = threading.Lock()                  # serializa a minuciosa de fundo, da sequência e da rotina
 
 
 def _status_minuc():
@@ -212,6 +212,90 @@ def _esperar(segundos, situacao):
 DISJUNTOR_FALHAS = 3            # M-20261107-4: falhas "vazias" seguidas (sem tokens) que param a fila de profundas
 
 
+def arq_parcial(numero):
+    return sei_unidades.estado(f"minuciosas_parciais/{so_digitos(numero)}.json")
+
+
+def estado_parcial(numero, ids):
+    try:
+        estado = json.loads(arq_parcial(numero).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(estado, dict) or not isinstance(estado.get("ids"), list):
+        return ""
+    if set(ids).difference(estado["ids"]):
+        return "documento_novo"
+    return "esgotada" if estado.get("continuada") else "continuar"
+
+
+def cobertura_suficiente(a, pasta):
+    c = a.get("cobertura")
+    if not isinstance(c, dict):
+        return False
+    doc, lidos, pran, conferidas = (c.get(k) for k in
+        ("documentos_total", "documentos_lidos", "pranchas_total", "pranchas_conferidas"))
+    if any(type(n) is not int or n < 0 for n in (doc, lidos, pran, conferidas)):
+        return False
+    reg, _ = _documentos_da_pasta(pasta)
+    if reg and doc < sum(d.get("tipo") != "cancelado" for d in reg.get("documentos", [])):
+        return False
+    faltam = c.get("nao_lidos")
+    indisponiveis = set()
+    if not isinstance(faltam, list) or lidos > doc or conferidas > pran or len(faltam) != doc - lidos + pran - conferidas:
+        return False
+    for item in faltam:
+        if not isinstance(item, dict):
+            return False
+        nome, motivo = item.get("documento"), item.get("motivo")
+        if not isinstance(nome, str) or not nome.strip() or not isinstance(motivo, str):
+            return False
+        indisponivel = re.search(
+            r"indispon[ií]vel|(?:arquivo|documento|prancha|p[áa]gina|imagem)\s+(?:ausente|corrompid[oa])"
+            r"|aus[êe]ncia de (?:arquivo|documento|prancha|p[áa]gina|imagem)|sem acesso", motivo, re.I)
+        ilegivel = re.search(r"ileg[ií]vel", motivo, re.I) and re.search(
+            r"(?:ap[óo]s|tent|mesmo com).*?(?:recorte|ocr)|(?:recorte|ocr).*?tent", motivo, re.I)
+        if not (indisponivel or ilegivel):
+            return False
+        indisponiveis.add(nome.strip().casefold())
+    pranchas = a.get("pranchas") or []
+    if (len(indisponiveis) != len(faltam) or not isinstance(pranchas, list)
+            or sum(isinstance(p, dict) for p in pranchas) < conferidas):
+        return False
+    relatorio = CM.modulo_conferencia()
+    reabrir = relatorio.pranchas_a_reabrir(pasta, a)
+    return (len(reabrir) <= pran - conferidas
+            and all(nome.casefold() in indisponiveis for nome in reabrir)
+            and not relatorio.pranchas_faltando(pasta, a))
+
+
+def resultado_minuciosa(arq, inicio, numero, estado, ids, anterior, codigo, *, interrompida=False):
+    """Valida a gravação recente e mantém uma continuação por inventário de documentos."""
+    try:
+        atual = json.loads(arq.read_text(encoding="utf-8")) if arq.stat().st_mtime >= inicio else None
+    except (OSError, ValueError):
+        atual = None
+    if isinstance(atual, dict) and atual.get("profundidade") == "minuciosa" and cobertura_suficiente(atual, arq.parent):
+        limpar_parcial(numero)
+        return "ok"
+    if not isinstance(atual, dict) or not atual:
+        if codigo != 0 or interrompida:
+            return "erro"
+        atual = dict(anterior or {})
+        if estado != "continuar":
+            atual.pop("cobertura", None)
+    atual["profundidade"] = "minuciosa parcial"
+    N._gravar_json_atomico(arq, atual, indent=2)
+    continuada = estado == "continuar"
+    N._gravar_json_atomico(arq_parcial(numero), {"ids": ids, "continuada": continuada})
+    if continuada:
+        N.enviar(f"⚠️ A análise aprofundada de {numero} ficou parcial após a continuação automática.", chat=N.CHAT_ID)
+    return "parcial"
+
+
+def limpar_parcial(numero):
+    arq_parcial(numero).unlink(missing_ok=True)
+
+
 def minuciosa_de_fundo(numero, origem="fundo"):
     """Uma análise profunda fora da fila de tarefas (não ocupa o robô). Confere antes se o processo ainda
     precisa dela. Devolve "ok", "limite", "pulado" ou "erro"."""
@@ -224,7 +308,11 @@ def minuciosa_de_fundo(numero, origem="fundo"):
             atual = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
         except Exception:
             atual = {}
-        if not atual or r.profundidade_de(atual) == "minuciosa":
+        reg, ids = _documentos_da_pasta(pasta)
+        estado = estado_parcial(numero, ids)
+        reapresentado = reg and bool(projeto_novo(reg, ler_profundas())) if r.profundidade_de(atual) == "minuciosa" else False
+        if (estado == "esgotada" or not atual
+                or (r.profundidade_de(atual) == "minuciosa" and not (estado or reapresentado))):
             return "pulado"                       # já feita (por outra via) ou sem análise base
         while True:
             res = _minuciosa_de_fundo(r, numero, origem, pasta)
@@ -234,7 +322,7 @@ def minuciosa_de_fundo(numero, origem="fundo"):
                 return "parado"                   # a queda conta como parada, não como falha
 
 
-def _minuciosa_de_fundo(r, numero, origem, pasta):
+def _minuciosa_de_fundo(_r, numero, origem, pasta):
     if N.KILL["ativo"]:
         return "parado"
     pode, motivo = Q.cota_permite(regra_manha=False)
@@ -245,6 +333,9 @@ def _minuciosa_de_fundo(r, numero, origem, pasta):
     if True:
         FUNDO["atual"], FUNDO["origem"], FUNDO["inicio"] = numero, origem, time.time()
         inicio, saida, codigo = time.time(), "", None
+        _, ids = _documentos_da_pasta(pasta)
+        estado = estado_parcial(numero, ids)
+        anterior = N.modulo_resumo().ler_json(pasta / "analise.json")
         proc = None
         try:
             AN.PROFUNDA_AUTO.ativa = True
@@ -277,17 +368,15 @@ def _minuciosa_de_fundo(r, numero, origem, pasta):
         lim = codigo != 0 and Q.limite_do_plano(texto)
         Q.registrar_uso_claude(inicio, texto, lim, custo, "minuciosa")
         arq = (AN.pasta_do_processo(numero) or pasta) / "analise.json"
-        ok = False
-        if arq.exists() and arq.stat().st_mtime >= inicio:
-            try:
-                ok = r.profundidade_de(json.loads(arq.read_text(encoding="utf-8"))) == "minuciosa"
-            except Exception:
-                ok = False
+        resultado = resultado_minuciosa(arq, inicio, numero, estado, ids, anterior, codigo)
+        ok = resultado == "ok"
         tk = AN.tokens_ultimos()
         segundos = round(time.time() - inicio)
         print(f"[profunda {origem}] {numero} · código={codigo} · ok={ok} · limite={lim} · {segundos}s", flush=True)
-        N.evento("minuciosa_" + origem, processo=numero, ok=ok, codigo=codigo, segundos=segundos,
+        N.evento("minuciosa_" + origem, processo=numero, ok=ok, resultado=resultado, codigo=codigo, segundos=segundos,
                  limite=lim, consumo=custo, modelo=getattr(AN.USO_MODELO, "nome", ""), **tk)
+        if resultado == "parcial":
+            return resultado
         if not ok and not lim and falha_de_conexao(codigo, texto):
             return "conexao"
         if ok:
@@ -562,7 +651,8 @@ def registrar_profunda(pasta):
                                                                   "ids": ids}
         _gravar_profundas(dados)
     inter = AN.ler_interrompidas()                      # profunda concluída: deixa de estar "interrompida pelo teto"
-    if inter.pop(so_digitos(reg.get("numero", "") or pasta.name), None) is not None:
+    numero = reg.get("numero", "") or pasta.name
+    if inter.pop(so_digitos(numero), None) is not None:
         N._gravar_json_atomico(AN.arq_interrompidas(), inter)
 
 
@@ -613,15 +703,19 @@ def candidatos_minuciosa():
         except Exception:
             continue
         corrigida = so_digitos(reg.get("numero", "")) in corrigidos
-        reapresentado = r.profundidade_de(a) == "minuciosa" and bool(projeto_novo(reg, profundas))
-        volta = corrigida or reapresentado
+        recente = recentes.get(so_digitos(reg.get("numero", "")))
+        reg_recente, ids = _documentos_da_pasta(recente or pasta)
+        estado = estado_parcial(reg.get("numero", ""), ids)
+        if estado == "esgotada":
+            continue
+        reapresentado = r.profundidade_de(a) == "minuciosa" and bool(projeto_novo(reg_recente or reg, profundas))
+        volta = corrigida or reapresentado or bool(estado)
         if so_digitos(reg.get("numero", "")) in interrompidas and not volta:
             continue                              # M-20261107-5: passou do teto; só com pedido manual
         if not a or (r.profundidade_de(a) == "minuciosa" and not volta) or reg.get("em_caixa") is False:
             continue
         if not volta and a.get("classificacao") and a["classificacao"] not in N.CLASSES_PROFUNDA_AUTO:
             continue                              # 2026-11-09: a profunda automática só onde a profundidade vale
-        recente = recentes.get(so_digitos(reg.get("numero", "")))   # a profunda grava na coleta mais recente, que
         if recente and recente != pasta:                  # pode ser mais nova que a do estado/: confere a análise dela
             a2 = r.ler_json(recente / "analise.json") if (recente / "analise.json").exists() else {}
             if r.profundidade_de(a2) == "minuciosa" and not volta:
@@ -667,7 +761,7 @@ def aprofundar_ate_o_fim(painel):
             inicio = time.time()
             ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md", manual=True)
             N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
-                   erro=(erro or "")[:150], pedida=True)
+                     resultado="ok" if ok else "parcial" if erro == "parcial" else "erro", pedida=True)
             N.ATUAL.chat = chat_p
             try:
                 if ok:
@@ -675,6 +769,8 @@ def aprofundar_ate_o_fim(painel):
                     CM.enviar_resumo(numero)
                     CM.enviar_relatorio_conferencia(numero, avisar_sem=False)
                     CM.avisar_pranchas(numero)
+                elif erro == "parcial":
+                    CM.enviar_resumo(numero)
                 else:
                     N.enviar(f"⚠️ Não concluí a análise aprofundada pedida de {numero}. Peça de novo pelo cartão do processo.\n{N.sem_tags(erro or '')[:300]}")
             finally:
@@ -701,16 +797,31 @@ def aprofundar_ate_o_fim(painel):
         painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
                          detalhe=f"até as {N.ROTINA_FIM} · {len(fila)} na fila", forcar=True)
         inicio = time.time()
-        AN.PROFUNDA_AUTO.ativa = True
-        try:
-            ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")
-            corte = None if ok or N.tarefa.parar else AN.corte_de_memoria(inicio)
-            if corte and AN.aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
-                ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")   # 2026-11-14.4
-        finally:
-            AN.PROFUNDA_AUTO.ativa = False
-        N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
-               erro=(erro or "")[:150])
+        with FUNDO_TRAVA:
+            if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
+                motivo = "fim do horário da rotina"
+                break
+            if numero not in candidatos_minuciosa():
+                continue
+            tarefa = N.tarefa.nome
+            AN.PROFUNDA_AUTO.ativa = True
+            try:
+                ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")
+                corte = None if ok or erro == "parcial" or N.tarefa.parar else AN.corte_de_memoria(inicio)
+                if corte and AN.aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
+                    ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md")
+            finally:
+                AN.PROFUNDA_AUTO.ativa = False
+                N.tarefa.nome = tarefa
+        resultado = "ok" if ok else "parcial" if erro == "parcial" else "erro"
+        N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, resultado=resultado,
+                 segundos=round(time.time() - inicio))
+        if resultado == "parcial":
+            pasta = AN.pasta_do_processo(numero)
+            _, ids = _documentos_da_pasta(pasta) if pasta else (None, [])
+            if estado_parcial(numero, ids) == "continuar":
+                tentados.discard(numero)
+            continue
         if not ok and "budget" in (erro or "").lower():
             AN.marcar_interrompida(numero)
         if ok:
@@ -720,8 +831,8 @@ def aprofundar_ate_o_fim(painel):
                 Q.contar_virada(j[1])
             continue
         t = (erro or "").lower()
-        if Q.limite_do_plano(erro) or "não chamado" in t:   # "limite"/"cota" soltos no texto de um erro não encerram a noite
-            motivo = N.sem_tags(erro)[:160]
+        if Q.limite_do_plano(erro) or "não chamado" in t or "cota_reservada" in t:   # "limite"/"cota" soltos no texto de um erro não encerram a noite
+            motivo = "limite do plano" if Q.limite_do_plano(erro) else "cota reservada"
             break                                 # limite ou folga da manhã: para aqui (o laço de fundo continua depois)
     N.evento("rotina", etapa="minuciosas_fim", feitos=feitos, motivo=motivo[:160])
     return feitos, total
@@ -1434,11 +1545,57 @@ def _evento_para_dossie(e):
         e["acao"] = "atendimento"
     if e.get("tipo") == "erro" and e.get("onde") in ("tratar botão", "tratar mensagem"):
         e["erro"] = "falha_atendimento"           # exceção do atendimento pode repetir a mensagem do usuário
-    if str(e.get("tipo", "")).startswith("minuciosa_"):
+    if (str(e.get("tipo", "")).startswith("minuciosa_")
+            or (e.get("tipo") == "rotina" and e.get("etapa") in ("minuciosa", "minuciosas_fim"))):
         e.pop("erro", None)                           # registros históricos traziam saída livre
+    if e.get("tipo") == "rotina" and e.get("etapa") == "minuciosas_fim":
+        e.pop("motivo", None)
     if e.get("tipo") == "erro" and e.get("onde") in ("minuciosa_continua", "laco_fundo"):
         e["erro"] = "falha_minuciosa"
     return e
+
+
+# Mensagens do robô (nucleo.py, sei_bot.py) e dos coletores que ele retransmite
+# (sei_caixa.py, sei_preparar.py). Saídas livres de comandos de terminal ficam fora da lista.
+_PREFIXOS_JOURNAL = (
+    "Crie ", "edição adiada (", "falha ao enviar mensagem: ",
+    "formatação recusada, enviando sem formatação: ", "não consegui editar a mensagem (",
+    "Outro sei_bot.py já está rodando", "chat_id ainda não configurado:",
+    "Telegram indisponível no início: ", "falha no Telegram: ",
+    "não consegui registrar o menu de comandos: ",
+    "ARQUIVO: ", "Aviso: não consegui definir a pasta de downloads", "CHROME_FECHADO: ",
+    "Chrome fechado ou sem a porta 9222.", "Downloads do Chrome em: ", "FALHOU ",
+    "GUARDADO ", "IMAGENS: ", "LIDO ", "CORTADAS: ", "OCUPADO: ", "SEM ACESSO: ",
+    "SEM_SESSAO: ", "PARADO: ", "SEM CONEXÃO: ", "LISTA INCOMPLETA: ", "TEMPO: ",
+    "Coleta concluída: ", "Conferência leve: ", "LEVE: ", "Unidade: ", "Sessão ativa: ",
+    "Sessão caiu: ", "Sessão sem resposta: ", "Varredura completa: ", "Varredura rápida: ",
+    "Retomando a varredura completa", "Sem limite de tamanho de anexo",
+    "Não consegui identificar a unidade", "Não consegui trocar para ",
+    "Faça login de novo e rode o mesmo comando", "A aba do SEI está na tela de login.",
+    "Nenhuma aba do SEI aberta.", "Raiz do processo: ", "Árvore de ",
+    "aviso: ", "erro: ", "erro ao ", "análise de outra unidade não aproveitada: ",
+    "OCR de ", "OCR: ", "PDF dividido: ", "PDF do processo falhou ", "SEI perguntou: ",
+    "'Gerar' clicado", "formulário do PDF aberto", "aba do SEI com ", "aba do SEI travada:",
+    "conexão de volta após ", "histórico com ", "histórico: ", "já coletado antes",
+    "já lido nesta varredura completa", "lendo o documento da saída: ", "motivo: ",
+    "não consegui abrir aba nova: ", "não consegui ler a árvore do processo: ",
+    "não consegui ler o documento da saída: ", "não se mexeu na ordem ", "não visualizado: ",
+    "o SEI voltou a mostrar a tela normal", "sem conexão com o SEI", "sem mudanças desde o último PDF",
+    "sem andamento, mas ", "sem andamento desde a última coleta: ", "Sem andamento desde a última coleta (",
+    "Sem andamento novo;", "Primeira coleta; último andamento", "processo com restrição de acesso ",
+    "tentando no navegador os ", "tentando o processo de novo", "travou; voltando ao Controle de Processos",
+    "baixando: ", "não baixado: ", "ok: ", "⏱ ", "· ",
+    "ETAPA: ", "o SEI avisou: ", "texto na seção editável ", "Parei: ", "Erro inesperado: ",
+    "O navegador do SEI está fechado", "O login do Já SEI! não tem acesso à unidade",
+)
+_FORMAS_JOURNAL = re.compile(
+    r"^(?:Traceback\b|  File \"|(?:\w+\.)*\w*(?:Error|Exception)\b"
+    r"|\s+\.\.\. \d+ s\b|\s+processo .+?: leitura rápida no navegador"
+    r"|\s+[^:]+: \d+ (?:páginas|processo\(s\))$"
+    r"|\s*\d+ (?:processo\(s\) (?:para coletar|saíram da caixa|parado\(s\) reaproveitado\(s\))"
+    r"|andamentos, \d+ documentos|documentos(?: seguidos sem acesso|\. Botão 'Gerar)"
+    r"|documento\(s\) sem acesso já conhecidos|novo\(s\) andamento\(s\) desde))"
+)
 
 
 def _journal_para_dossie(journal):
@@ -1466,6 +1623,14 @@ def _journal_para_dossie(journal):
         nome, dois_pontos, tipo = cabecalho.rpartition(": ")
         if separador and ponto and dois_pontos and nome and tipo != "botão":
             linha = prefixo + separador + cabecalho + ponto + "[texto omitido]"
+        # Respostas antigas do executor comum eram impressas sem prefixo. Para o Python,
+        # exporte apenas mensagens com estrutura operacional reconhecível.
+        if re.search(r"(?:^|/| )python[\d.]*\[\d+\]: $", origem) and not (
+            msg.lstrip().startswith(("(", "[") + _PREFIXOS_JOURNAL)
+            or _FORMAS_JOURNAL.match(msg)
+            or (separador and ponto and dois_pontos and nome)
+        ):
+            continue
         linhas.append(linha)
     return "\n".join(linhas)
 

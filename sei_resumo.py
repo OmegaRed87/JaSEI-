@@ -1315,6 +1315,8 @@ def profundidade_de(a):
     if not a:
         return ""
     p = str(a.get("profundidade", "")).lower()
+    if p == "minuciosa parcial":
+        return p
     if p.startswith("minuc"):
         return "minuciosa"
     if p.startswith("triag") or "triagem" in texto(a.get("confianca")).lower():
@@ -1322,7 +1324,8 @@ def profundidade_de(a):
     return "completa"
 
 
-ROTULO_PROFUNDIDADE = {"triagem": "🧠 triagem", "completa": "🧠 análise", "minuciosa": "🔬 análise aprofundada"}
+ROTULO_PROFUNDIDADE = {"triagem": "🧠 triagem", "completa": "🧠 análise", "minuciosa": "🔬 análise aprofundada",
+                       "minuciosa parcial": "⚠️ análise aprofundada parcial"}
 ICONE_STATUS = {"conforme": "✅", "atencao": "⚠️", "nao_conforme": "❌", "nao_verificavel": "❔"}
 
 

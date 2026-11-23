@@ -1401,20 +1401,14 @@ def guardar_original(doc_id, dados, formato):
 
 
 def guardar_previa(doc_id, dados, texto, original):
-    """PDF digitalizado/desenho grande demais para guardar inteiro (MAX_MB_GUARDAR): guarda só as primeiras
-    MAX_PAGINAS_IMAGEM páginas (desenho: MAX_IMAGENS_PROFUNDA) em cache_anexos/<id>_previa.pdf, para as imagens."""
+    """Guarda as páginas do PDF digitalizado ou desenho grande para gerar imagens na minuciosa."""
     if original or fitz is None or not doc_id or not ("pouco ou nenhum texto" in texto[:400] or "[Desenho/prancha" in texto[:200]):
         return {}
     try:
-        src, novo = fitz.open(stream=dados, filetype="pdf"), fitz.open()
-        # 2026-11-14: desenho guarda todas as folhas (até MAX_IMAGENS_PROFUNDA), não só as 8 primeiras: a profunda
-        # confere todas as pranchas (23.24.000040466-4: PDF de 44 MB com as folhas 09 e 10 fora da prévia)
-        paginas = MAX_IMAGENS_PROFUNDA if "[Desenho/prancha" in texto[:200] else MAX_PAGINAS_IMAGEM
-        novo.insert_pdf(src, to_page=min(paginas, len(src)) - 1)
         pasta = BASE / "cache_anexos"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / f"{doc_id}_previa.pdf"
-        novo.save(str(arq), garbage=3, deflate=True)
+        gravar_atomico(arq, dados)
         return {"previa": str(arq)}
     except Exception as e:
         print(f"      (prévia das páginas: {e})")
@@ -2193,10 +2187,10 @@ def recortes_quadrantes(pg, destino):
     return nomes
 
 
-def gerar_imagens(reg, pasta_proc, maximo=None):
+def gerar_imagens(reg, pasta_proc, maximo=None, integral=False):
     """Desenhos e digitalizados: salva as primeiras páginas como PNG em documentos/, para o
     Claude Code olhar (ele lê imagens). Usa o anexo guardado ou o PDF do processo. maximo: teto de páginas por
-    documento (padrão MAX_PAGINAS_IMAGEM; a análise aprofundada pede MAX_IMAGENS_PROFUNDA, só para desenhos)."""
+    documento (padrão MAX_PAGINAS_IMAGEM). A minuciosa usa integral=True."""
     if fitz is None:
         return
     teto = maximo or MAX_PAGINAS_IMAGEM
@@ -2232,8 +2226,7 @@ def gerar_imagens(reg, pasta_proc, maximo=None):
         registro[str(d["ordem"])] = d.get("id")
         existentes = sorted(pasta_docs.glob(f"{base_nome}_p*.png"), key=lambda x: int(re.sub(r"\D", "", x.stem.split("_p")[-1]) or 0))
         recortes = sorted(x.name for x in pasta_docs.glob(f"{base_nome}_q*.png"))     # prancha > A3: não entram na contagem de páginas
-        limite = teto      # 2026-11-13: na aprofundada (maximo), também o digitalizado inteiro; antes só o desenho passava de 8 páginas
-        if len(existentes) >= limite or (existentes and eh_imagem):
+        if (not integral and len(existentes) >= teto) or (existentes and eh_imagem):
             d["imagens"] = [x.name for x in existentes] + recortes
             continue
         try:
@@ -2248,7 +2241,8 @@ def gerar_imagens(reg, pasta_proc, maximo=None):
                 pdf, paginas = fitz.open(str(pdf_proc)), range(ini - 1, fim)
             else:
                 continue
-            indices = paginas_para_imagem(list(paginas or range(len(pdf))), corpo, limite)
+            todas = list(paginas or range(len(pdf)))
+            indices = paginas_para_imagem(todas, corpo, len(todas) if integral else teto)
             nomes = [x.name for x in existentes]
             for k, i in enumerate(indices, 1):
                 if k <= len(existentes):
@@ -2303,11 +2297,11 @@ def atualizar_marcadores(pasta_proc, docs):
             pass
 
 
-def gravar_processo(pasta_proc, reg):
+def gravar_processo(pasta_proc, reg, imagens_integrais=False):
     pasta_proc.mkdir(parents=True, exist_ok=True)
     reg.pop("_ids_falharam", None)
     atualizar_marcadores(pasta_proc, reg.get("documentos", []))   # antes de montar o para_analise e o processo_completo
-    gerar_imagens(reg, pasta_proc)
+    gerar_imagens(reg, pasta_proc, integral=imagens_integrais)
     resumo = texto_resumo(reg)
     andam = texto_andamentos(reg.get("andamentos", []))
     gravar_atomico(pasta_proc / "resumo.txt", resumo + "\n")
@@ -2353,15 +2347,18 @@ def gravar_processo(pasta_proc, reg):
         agora_lidos = [por_id[i] for i in nov.get("ids_antes_nao_lidos", []) if i in por_id
                        and por_id[i].get("tipo") in ("pdf_processo", "html", "pdf", "digitalizado")]
         bloco = [f"##### ANÁLISE INCREMENTAL: há uma análise anterior (analise_anterior.json, coleta de {nov.get('desde', '')})",
-                 "Complemente-a: releia só o que está abaixo e o que for necessário para atualizar os campos afetados."]
+                 "Na rápida ou completa, complemente a análise anterior conforme a regra incremental. "
+                 "Na minuciosa, use a anterior como estrutura e leia o processo inteiro. Só reaproveite a leitura "
+                 "se a anterior for minuciosa com cobertura completa em cobertura (todos os documentos e pranchas, "
+                 "sem itens indisponíveis). Nesse caso, leia por inteiro tudo o que entrou depois."]
         try:
             de = json.loads((pasta_proc / "analise_anterior.json").read_text(encoding="utf-8")).get("de_outra_unidade")
         except Exception:
             de = None
         if de:
             dd = (de["analisado_em"][8:10] + "/" + de["analisado_em"][5:7]) if len(de.get("analisado_em", "")) >= 10 else "?"
-            bloco.insert(2, f"A análise anterior é da {de['unidade']}, de {dd} ({de['profundidade']}). A leitura do "
-                            "processo vale; refaça só o que é da função desta unidade "
+            bloco.insert(2, f"A análise anterior é da {de['unidade']}, de {dd} ({de['profundidade']}). Reaproveite a leitura conforme a regra acima. "
+                            "A análise deve atender à função desta unidade "
                             "(.claude/regras/analise_de_outra_unidade.md).")
         if nov.get("andamentos"):
             bloco += ["Andamentos novos:"] + [f"- {x}" for x in nov["andamentos"]]
@@ -2389,7 +2386,7 @@ def gravar_processo(pasta_proc, reg):
     analise = [f"##### RESUMO\n{resumo}",
                f"##### ÚLTIMOS ANDAMENTOS (mais recente primeiro)\n{texto_andamentos(reg.get('andamentos', [])[:15])}",
                secao_prod,
-               f"##### TODOS OS DOCUMENTOS DO PROCESSO (abrir o arquivo indicado se precisar)\n{lista}"]
+               f"##### TODOS OS DOCUMENTOS DO PROCESSO (na minuciosa, abra todo documento que não estiver integralmente neste resumo)\n{lista}"]
     # Documentos curtos (despacho, ofício, memorando) primeiro, relatórios longos por último: o pedido aparece cedo
     # (nada no roteiro depende da ordem cronológica). Índice com a linha inicial de cada um; sort estável.
     secoes = []
@@ -4090,12 +4087,12 @@ def travar():
         return False
 
 
-def previas_cortadas(reg, pasta):
+def previas_cortadas(reg, pasta, integral=False):
     """2026-11-14: desenhos cuja prévia guardada tem menos folhas que o documento (prévia antiga, de 8 páginas):
     ids a baixar de novo (--guardar-desenhos) para a profunda ter imagem de todas as pranchas."""
     ids = []
     for d in reg.get("documentos", []):
-        if not (d.get("desenho") and d.get("previa") and Path(d["previa"]).exists() and fitz is not None):
+        if not ((integral or d.get("desenho")) and d.get("previa") and Path(d["previa"]).exists() and fitz is not None):
             continue
         arq = Path(pasta) / "documentos" / d.get("arquivo", "")   # o texto do documento diz quantas páginas ele tem
         corpo = arq.read_text(encoding="utf-8", errors="ignore") if d.get("arquivo") and arq.exists() else ""
@@ -4105,22 +4102,22 @@ def previas_cortadas(reg, pasta):
                 tem = len(pdf)
         except Exception:
             continue
-        if tem < min(total, MAX_IMAGENS_PROFUNDA):
+        if tem < (total if integral else min(total, MAX_IMAGENS_PROFUNDA)):
             ids.append(d["id"])
     return ids
 
 
-def mais_imagens(numero):
-    """2026-11-12.13: análise aprofundada: imagem de todas as folhas dos desenhos em PDF do processo (até
-    MAX_IMAGENS_PROFUNDA por documento), sem abrir o SEI; refaz o para_analise com a lista nova. Devolve quantas há."""
+def mais_imagens(numero, integral=False):
+    """Gera imagens dos PDFs locais e atualiza o para_analise. Na minuciosa, gera todas as páginas disponíveis."""
     pasta = max((p for p in (sei_unidades.raiz() / "caixa").glob(f"????-??-??/{slug(formatar_numero(numero))}")
                  if (p / "dados.json").exists()), default=None)
     if not pasta:
         return 0
     reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
-    gerar_imagens(reg, pasta, MAX_IMAGENS_PROFUNDA)
-    gravar_processo(pasta, reg)
-    cortadas = previas_cortadas(reg, pasta)
+    if not integral:
+        gerar_imagens(reg, pasta, MAX_IMAGENS_PROFUNDA)
+    gravar_processo(pasta, reg, imagens_integrais=integral)
+    cortadas = previas_cortadas(reg, pasta, integral=integral)
     if cortadas:
         print("CORTADAS: " + " ".join(cortadas))
     return sum(len(d.get("imagens") or []) for d in reg.get("documentos", []))
@@ -4130,7 +4127,7 @@ async def main():
     opcoes = opcoes_da_linha(a.strip() for a in sys.argv[1:] if a.strip())
     args, unidade_pedida = opcoes["args"], opcoes["unidade"]
     if "--mais-imagens" in args:                 # só arquivos locais: não usa o Chrome nem a trava
-        print(f"IMAGENS: {mais_imagens(args[args.index('--mais-imagens') + 1])}")
+        print(f"IMAGENS: {mais_imagens(args[args.index('--mais-imagens') + 1], integral='--integral' in args)}")
         return 0
     if not travar():
         print("OCUPADO: outra execução do sei_caixa.py está usando o Chrome agora "

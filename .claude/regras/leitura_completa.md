@@ -49,7 +49,7 @@ fechou o que se pede, a resposta é a diligência que esclarece, dizendo a quem 
   `confianca` é "baixa — triagem". A análise que lê tudo vem depois.
 - **Incremental e atualização rápida:** a leitura completa já foi feita na análise anterior. Releia o `pedido` dela e
   leia por inteiro tudo o que entrou depois. Se a anterior foi triagem, ou disse que não leu algum documento, a
-  leitura completa é agora.
+  leitura completa é agora. Na minuciosa, só reaproveite a leitura se a anterior for minuciosa com cobertura completa em `cobertura`, conforme a regra incremental.
 
 ## 5. Página citada: a do documento, não a do processo
 Nos arquivos de `documentos/`, cada página começa com um marcador. Ao citar página (em `onde`, `pendencias`,
