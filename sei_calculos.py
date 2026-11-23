@@ -38,7 +38,7 @@ from pathlib import Path
 
 # 2026-11-09.1: auditoria T16 (rampa 9% exata, Reforço do subleito, unidades por sufixo, milhar, diverge 0, guardas e try por seção)
 # 2026-11-09.2: auditoria T32 (ábaco tabelado, 0,8×H20, recobrimento com uma parede e fora da via, n retrocalculado, soma das parciais, sarjeta 15 cm, unidades, tc inicial, textos)
-VERSAO = "2026-11-23.10"
+VERSAO = "2026-11-23.11"
 G = 9.81
 
 # ------------------------------------------------------------------ parâmetros normativos de Goiânia
@@ -472,7 +472,8 @@ def conferir_rede(conf, ent):
                 ponta = "montante" if pm is None else "jusante"
                 item(sec, ref, "ALERTA", f"Recobrimento não verificado na ponta de {ponta}: falta cota de terreno "
                      "ou de fundo. A tabela informa o recobrimento da ponta conhecida.", fonte=fo)
-            fora = t["fora_da_via"] if isinstance(t["fora_da_via"], bool) else (t.get("sem_area") or fora_da_via(t))
+            # Sem evidência de trecho fora da via, a estimativa considera a roda rodoviária.
+            fora = fora_da_via(t)
             t["prof"] = (pm, pj)
             if completo and "CONCRETO" in t["mat"]:              # 2026-11-12.2: classe do tubo (tabela da SEINFRA e NBR 8890)
                 import sei_tubos
@@ -2140,6 +2141,8 @@ def gravar_xlsx(conf, arq, entrada):
     p = wb.create_sheet("Parâmetros")
     p.append(["Parâmetro", "Valor", "Base"])
     for linha in (("IDF de Goiânia: b, c, B1, B2", "0,974711; 24,8; 56,7928; 64,3044", f"{DIR}, 4.9.2.2"),
+                  ("Tráfego na carga estimada do tubo", "Roda de 75 kN sob a via ou com posição desconhecida",
+                   "Premissa da estimativa de Marston–Spangler"),
                   ("Equação 1 (1 ≤ T ≤ 8) / Equação 2 (8 < T ≤ 100)", "automática pelo T", f"{LEI}, art. 15, IV"),
                   ("T galerias / bueiros / pontes / canal / vertedouro", "2 / 10 / 25 / 10 / 10 anos", f"{LEI}, art. 15, I"),
                   ("C novos projetos / Macrozona Construída", "0,50 / 0,70", f"{LEI}, art. 15, II"),

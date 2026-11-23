@@ -330,14 +330,15 @@ class _ArquivoVigente:
 class AnaliseVigente(_ArquivoVigente):
     """Análise e insumos de cálculo que a tentativa pode sobrescrever sob a trava do processo."""
 
-    def __init__(self, arq):
+    def __init__(self, arq, *, preservar_analise_simples=True):
         super().__init__(arq)
+        self.preservar_analise_simples = preservar_analise_simples
         self.calculos = [_ArquivoVigente(arq.with_name(nome)) for nome in
                          ("calculos_entrada.json", "conferencia_calculos.json", "conferencia_calculos.xlsx")]
 
     def restaurar(self):
         versao = self.versao_atual()
-        if versao is not None and versao != self._versao(self.stat):
+        if self.preservar_analise_simples and versao is not None and versao != self._versao(self.stat):
             try:
                 with self.arq.open("rb") as f:
                     versao = self._versao(os.fstat(f.fileno()))

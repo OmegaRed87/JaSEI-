@@ -962,41 +962,52 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     if not achar_claude():
         return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
     pasta = pasta_do_processo(numero)
+    if not pasta:
+        return False, "o processo ainda não foi coletado"
     inicio = time.time()
     N.tarefa.nome = f"análise de {numero}"
     minuciosa = comando == "analisar-minucioso.md"
     estado, ids = "", []
     if minuciosa:
-        _, ids = RT._documentos_da_pasta(pasta) if pasta else (None, [])
+        _, ids = RT._documentos_da_pasta(pasta)
         estado = "" if manual else RT.estado_parcial(numero, ids)
         if estado == "esgotada":
             return False, "parcial"
     try:
-        if minuciosa and not pasta:
-            return False, "o processo ainda não foi coletado"
-        instrucao = instrucao_de(comando, numero, pasta) if minuciosa else instrucao_de(comando, numero)
+        instrucao = instrucao_de(comando, numero, pasta)
     except Exception as e:
         return False, type(e).__name__ if minuciosa else str(e)
-    if minuciosa:
-        vigente = RT.AnaliseVigente(pasta / "analise.json")
+    with nullcontext() if processo_travado else RT.trava_processo(numero):
+        vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa)
         try:
-            codigo, saida = rodar_claude(instrucao, painel, "minuciosa", manual=manual, vigente=vigente)
+            codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise",
+                                         manual=manual, vigente=vigente)
+            interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+            if minuciosa:
+                resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo, interrompida=interrompida)
+                if resultado == "parcial":
+                    return False, resultado
+                gravada = resultado == "ok"
+            else:
+                atual = None
+                if codigo == 0 and not interrompida and vigente.mudou():
+                    try:
+                        atual = json.loads(vigente.arq.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        pass
+                pedido = atual.get("pedido") if isinstance(atual, dict) else None
+                gravada = isinstance(pedido, str) and bool(pedido.strip())
+                if not gravada:
+                    vigente.restaurar()
         except Exception:
             vigente.restaurar()
             raise
-        resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo,
-                                           interrompida=N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida))
-        if resultado == "parcial":
-            return False, resultado
-        gravada = resultado == "ok"
-    else:
-        codigo, saida = rodar_claude(instrucao, painel, "analise", manual=manual)
-        arq = (pasta_do_processo(numero) or pasta or Path("/nao")) / "analise.json"
-        gravada = arq.exists() and arq.stat().st_mtime >= inicio - 5
-    if gravada:
-        carimbar_modelo(numero, inicio)
-        aplicar_calculos(numero, processo_travado=processo_travado)
-        return True, ""
+        if gravada:
+            carimbar_modelo(numero, inicio)
+            aplicar_calculos(numero, processo_travado=True)
+            return True, ""
+    if interrompida and not codigo:
+        codigo = 1
     ultimas = "\n".join(saida.splitlines()[-4:])
     return False, Q.explicar_claude(codigo, saida) if codigo else f"o Claude terminou sem gravar a análise.\n{ultimas}"
 
@@ -1146,9 +1157,9 @@ def texto_conferencia(numero, conf):
     return "\n".join(linhas)
 
 
-def enviar_conferencia(numero):
+def enviar_conferencia(numero, *, processo_travado=False):
     pasta = pasta_do_processo(numero)
-    conf = aplicar_calculos(numero)
+    conf = aplicar_calculos(numero, processo_travado=processo_travado)
     if not conf:
         N.enviar(f"🧮 O Claude não achou dados de cálculo (drenagem, pavimentação ou terraplenagem) no processo {numero}; "
                "não há contas a conferir.")
@@ -1161,15 +1172,48 @@ def enviar_conferencia(numero):
         N.enviar_arquivo(xlsx, f"Conferência dos cálculos de {numero} (planilha)")
 
 
+def cobertura_integral_vigente(pasta):
+    """A entrada declara cobertura integral da coleta atual e registra as folhas conhecidas."""
+    arq = pasta / "calculos_entrada.json"
+    coleta = pasta / "dados.json"
+    try:
+        if coleta.exists() and arq.stat().st_mtime_ns < coleta.stat().st_mtime_ns:
+            return False
+        entrada = json.loads(arq.read_text(encoding="utf-8"))
+        if not isinstance(entrada, dict) or entrada.get("abrangencia_pranchas") != "integral":
+            return False
+        folhas = entrada.get("pranchas")
+        if not isinstance(folhas, list):
+            return False
+        indisponivel = modulo_calculos().folha_indisponivel
+        registradas, totais = {}, {}
+        for folha in folhas:
+            if not isinstance(folha, dict) or not folha.get("documento") or not folha.get("folha"):
+                return False
+            if indisponivel(folha) and not str(folha.get("observacao") or "").strip():
+                return False
+            doc, inscricao = str(folha["documento"]), str(folha["folha"])
+            registradas.setdefault(doc, set()).add(inscricao)
+            carimbo = re.fullmatch(r"\s*\d+\s*/\s*(\d+)\s*", inscricao)
+            if carimbo:
+                totais[doc] = max(totais.get(doc, 0), int(carimbo[1]))
+        return (all(len(registradas[doc]) >= total for doc, total in totais.items())
+                and not CM.modulo_conferencia().pranchas_faltando(pasta, entrada))
+    except (OSError, ValueError):
+        return False
+
+
 def conferir_calculos(digitos, refazer=False):
     """🧮 Conferir cálculos: o Claude Code tira os dados dos PDFs e o robô refaz as contas."""
     numero = N.modulo_resumo().formatar_numero(digitos)
     pasta = pasta_do_processo(numero)
-    if pasta and not refazer and (pasta / "conferencia_calculos.json").exists():
-        enviar_conferencia(numero)
-        return
+    if pasta and not refazer:
+        with RT.trava_processo(numero):
+            if (pasta / "conferencia_calculos.json").exists() and cobertura_integral_vigente(pasta):
+                enviar_conferencia(numero, processo_travado=True)
+                return
     tarefa_claude(f"Conferência dos cálculos de {numero}", "🧮", numero, "conferir-calculos.md", "calculos_entrada.json",
-                  lambda: enviar_conferencia(numero), "lê memorial, tabelas e pranchas; 3 a 10 min")
+                  lambda: enviar_conferencia(numero, processo_travado=True), "lê memorial, tabelas e pranchas; 3 a 10 min")
 
 
 def mostrar_medicao(digitos):
@@ -1231,29 +1275,44 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
             arg = numero if isinstance(numero, str) and " " in numero else N.modulo_resumo().formatar_numero(numero)
             if comando in ("analisar-processo.md", "analisar-minucioso.md"):
                 reler_antes_de_analisar(arg, painel)
-            if comando == "analisar-minucioso.md":
-                with RT.trava_processo(arg):
-                    ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual,
-                                                       processo_travado=True)
+            if arquivo_saida == "analise.json":
+                ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual)
                 if not ok:
                     painel.concluir("Análise aprofundada parcial." if erro == "parcial" else erro, "⚠️")
                     if erro == "parcial":
                         CM.enviar_resumo(arg)
                     return
+            elif comando == "conferir-calculos.md":
+                with RT.trava_processo(arg):
+                    pasta_atual = pasta_do_processo(arg) or pasta
+                    instrucao = instrucao_de(comando, arg, pasta_atual)
+                    vigente = RT.AnaliseVigente(pasta_atual / "analise.json", preservar_analise_simples=False)
+                    entrada = vigente.calculos[0]
+                    try:
+                        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
+                        interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+                        if codigo or interrompida or not entrada.mudou() or not cobertura_integral_vigente(pasta_atual):
+                            vigente.restaurar()
+                            erro = (Q.explicar_claude(codigo or 1, saida) if codigo or interrompida else
+                                    "A extração terminou sem registrar a cobertura integral das pranchas.")
+                            painel.concluir(erro, "⚠️")
+                            return
+                    except Exception:
+                        vigente.restaurar()
+                        raise
+                    painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
+                    depois()
             else:
-                with RT.trava_processo(arg) if comando == "conferir-calculos.md" else nullcontext():
-                    codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
+                codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
             arq = (pasta_do_processo(numero) or pasta) / arquivo_saida
-            if comando == "analisar-minucioso.md" or (arq.exists() and arq.stat().st_mtime >= inicio - 5):
-                if arquivo_saida == "analise.json" and comando != "analisar-minucioso.md":
-                    carimbar_modelo(numero, inicio)
-                elif arquivo_saida == "revisao.json":
+            if arquivo_saida == "analise.json" or comando == "conferir-calculos.md" or (
+                    arq.exists() and arq.stat().st_mtime >= inicio - 5):
+                if arquivo_saida == "revisao.json":
                     carimbar_revisao(arq)
-                painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
-                if comando not in ("analisar-minucioso.md", "conferir-calculos.md", "conferir-medicao.md"):
-                    for n_ in N.numeros_do_texto(str(numero))[:1] or [numero]:
-                        aplicar_calculos(n_)
-                depois()
+                    aplicar_calculos(arg)
+                if comando != "conferir-calculos.md":
+                    painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
+                    depois()
                 if N.PLANO_APOS_ANALISE and N.PLANO_AUTO_MIN and US.nivel_de(N.chat_atual()) == "admin":
                     time.sleep(3)                 # a leitura disparada no fim da chamada já está em curso
                     for _ in range(90):
