@@ -562,6 +562,8 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
     grava = "o arquivo pedido"
     if arquivo_comando == "analisar-documento.md":
         grava = "`analises_docs/NNN.json`"
+    elif arquivo_comando == "conferir-calculos.md":
+        grava = "`calculos_entrada.json` e `pranchas_conferidas.md` (registro imediato das pranchas)"
     elif arquivo_comando.startswith("analisar"):
         grava = ("o analise.json e os demais arquivos de saída exigidos pelo comando "
                  "(inclusive calculos_entrada.json quando exigido)")
@@ -1071,12 +1073,12 @@ def modulo_calculos():
     return N._recarregar(sei_calculos)
 
 
-def aplicar_calculos(numero, *, processo_travado=False):
+def aplicar_calculos(numero, *, processo_travado=False, pasta=None, extracao_nova=False):
     """🧮 Se o Claude Code gravou dados de cálculo (calculos_entrada.json), refaz as contas pelas normas de Goiânia
     (sei_calculos.py) e junta ao analise.json: o que não confere vira pendência com 🧮; os avisos do Apêndice 9
     (regra interna) ficam à parte, em "avisos_internos", só para o analista. Devolve a conferência ou None.
     processo_travado=True indica que o chamador já detém a trava da unidade e do processo."""
-    pasta = pasta_do_processo(numero)
+    pasta = pasta or pasta_do_processo(numero)
     if not pasta:
         return None
     entrada, saida = pasta / "calculos_entrada.json", pasta / "conferencia_calculos.json"
@@ -1096,7 +1098,7 @@ def aplicar_calculos(numero, *, processo_travado=False):
             if identidade() != esperada:
                 return None
             a = json.loads(arq.read_text(encoding="utf-8")) if esperada is not None else None
-            conf = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else None
+            conf = json.loads(saida.read_text(encoding="utf-8")) if not extracao_nova and saida.exists() else None
             if entrada.exists() and (not conf or "pranchas" not in conf
                                      or entrada.stat().st_mtime_ns > saida.stat().st_mtime_ns
                                      or conf.get("versao") != modulo_calculos().VERSAO):
@@ -1143,7 +1145,10 @@ def texto_conferencia(numero, conf):
         if len(itens) > 15:
             corpo += f"\n… e mais {len(itens) - 15} na planilha"
         linhas.append(f"<blockquote expandable><b>{h(s_['titulo'])}</b>\n{corpo}</blockquote>")
-    pranchas = conf.get("pranchas") or []
+    pranchas = [f for f in conf.get("pranchas") or []
+                if f.get("tipo") != "texto"
+                and not (str(f.get("titulo") or "").strip().casefold().endswith("(texto)")
+                         and re.match(r"\s*p[áa]gs?\.?\s*\d", str(f.get("folha") or ""), re.I))]
     if pranchas:
         folha_indisponivel = modulo_calculos().folha_indisponivel
         indisponiveis = [f for f in pranchas if folha_indisponivel(f)]
@@ -1159,10 +1164,14 @@ def texto_conferencia(numero, conf):
     return "\n".join(linhas)
 
 
-def enviar_conferencia(numero, *, processo_travado=False):
-    pasta = pasta_do_processo(numero)
-    conf = aplicar_calculos(numero, processo_travado=processo_travado)
-    if not conf:
+def enviar_conferencia(numero, pasta=None):
+    """Envia o resultado já guardado da conferência."""
+    pasta = pasta or pasta_do_processo(numero)
+    try:
+        conf = json.loads((pasta / "conferencia_calculos.json").read_text(encoding="utf-8")) if pasta else None
+    except (OSError, ValueError):
+        conf = None
+    if not isinstance(conf, dict) or not conf:
         N.enviar(f"🧮 O Claude não achou dados de cálculo (drenagem, pavimentação ou terraplenagem) no processo {numero}; "
                "não há contas a conferir.")
         return
@@ -1212,10 +1221,10 @@ def conferir_calculos(digitos, refazer=False):
     if pasta and not refazer:
         with RT.trava_processo(numero):
             if (pasta / "conferencia_calculos.json").exists() and cobertura_integral_vigente(pasta):
-                enviar_conferencia(numero, processo_travado=True)
+                enviar_conferencia(numero, pasta)
                 return
     tarefa_claude(f"Conferência dos cálculos de {numero}", "🧮", numero, "conferir-calculos.md", "calculos_entrada.json",
-                  lambda: enviar_conferencia(numero, processo_travado=True), "lê memorial, tabelas e pranchas; 3 a 10 min")
+                  lambda pasta: enviar_conferencia(numero, pasta), "lê memorial, tabelas e pranchas; 3 a 10 min")
 
 
 def mostrar_medicao(digitos):
@@ -1299,11 +1308,15 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                                     "A extração terminou sem registrar a cobertura integral das pranchas.")
                             painel.concluir(erro, "⚠️")
                             return
+                        if aplicar_calculos(arg, processo_travado=True, pasta=pasta_atual, extracao_nova=True) is None:
+                            vigente.restaurar()
+                            painel.concluir("Não foi possível conferir os dados extraídos.", "⚠️")
+                            return
                     except Exception:
                         vigente.restaurar()
                         raise
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
-                    depois()
+                    depois(pasta_atual)
             else:
                 codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
             arq = (pasta_do_processo(numero) or pasta) / arquivo_saida
@@ -1311,7 +1324,6 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                     arq.exists() and arq.stat().st_mtime >= inicio - 5):
                 if arquivo_saida == "revisao.json":
                     carimbar_revisao(arq)
-                    aplicar_calculos(arg)
                 if comando != "conferir-calculos.md":
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
                     depois()

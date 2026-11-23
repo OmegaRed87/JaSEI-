@@ -348,7 +348,9 @@ class AnaliseVigente(_ArquivoVigente):
             except (PermissionError, ValueError):
                 pass                        # rascunho ilegível ou vazio
             else:
-                if isinstance(atual, dict) and atual.get("profundidade") in ("triagem", "completa", "rapida", "rápida"):
+                # publicação concorrente válida traz "pedido"; o rascunho da tentativa sem ele é restaurado
+                if (isinstance(atual, dict) and atual.get("profundidade") in ("triagem", "completa", "rapida", "rápida")
+                        and isinstance(atual.get("pedido"), str) and atual["pedido"].strip()):
                     return
         if super().restaurar(versao):
             for arquivo in self.calculos:

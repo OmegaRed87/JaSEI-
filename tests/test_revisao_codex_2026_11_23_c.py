@@ -37,7 +37,7 @@ class RevisaoTests(unittest.TestCase):
                         arq.write_text('{"profundidade":"triagem","resumo":"anterior"}')
                         vigente = RT.AnaliseVigente(arq)
                         arq.write_text('{"profundidade":"minuciosa"}')
-                        publicado = json.dumps({"profundidade": profundidade, "resumo": "novo"})
+                        publicado = json.dumps({"profundidade": profundidade, "resumo": "novo", "pedido": "Pedido sintético"})
                         arq.write_text(publicado)
                         self.assertEqual(RT.resultado_minuciosa(vigente, NUMERO, "continuar", [], -9), "erro")
                         self.assertEqual(arq.read_text(), publicado)

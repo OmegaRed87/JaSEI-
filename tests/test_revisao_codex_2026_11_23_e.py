@@ -60,7 +60,7 @@ class Programacao(unittest.TestCase):
                 with self.subTest(publicada=profundidade):
                     arq.write_bytes(anterior)
                     vigente = RT.AnaliseVigente(arq)
-                    nova = json.dumps({"profundidade": profundidade, "resumo": "concorrente"}).encode()
+                    nova = json.dumps({"profundidade": profundidade, "resumo": "concorrente", "pedido": "Pedido sintético"}).encode()
                     arq.write_bytes(nova)
                     self.assertEqual(RT.resultado_minuciosa(vigente, NUMERO, "", [], -9), "erro")
                     self.assertEqual(arq.read_bytes(), nova)
