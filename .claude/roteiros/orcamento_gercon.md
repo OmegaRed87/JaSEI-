@@ -78,8 +78,8 @@ batem com a planilha.
 cálculo, declarações) e o que falta receber antes; em `pendencias`, cada confirmação pedida, com o documento que a
 motivou.
 
-Fluxo da unidade depois do orçamento (perfil GERCON, "Fluxo de trabalho"): se o solicitante mandou planilha de
-quantitativos, diga item a item se bate com o projeto (o que diverge vai em `pendencias`, com a prancha ou o quadro de
+Fluxo da unidade depois do orçamento (perfil GERCON, "Fluxo de trabalho"): se a planilha de quantitativos veio junto
+com o projeto (do projetista), diga item a item se bate com as pranchas, os quadros e o memorial (o que diverge vai em `pendencias`, com a prancha ou o quadro de
 origem); as peças são apresentadas ao analista, que confere a tabela e faz a ART do serviço; só então viram PDF e entram
 no SEI. Em `provavel_resposta`, diga o destino depois disso: de volta ao solicitante, quando houver, ou à SEMAD para o
 andamento da licitação. Sem ART do analista no processo, registre em `pendencias` que ela falta.

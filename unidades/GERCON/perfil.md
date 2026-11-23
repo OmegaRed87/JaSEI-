@@ -11,10 +11,10 @@
 ## Fluxo de trabalho da unidade (descrito pela gerência em 23/11/2026)
 
 1. **Ler o processo para saber o que é pedido** e classificá-lo, ou identificar logo que veio ao lugar errado. Os pedidos mais comuns são: orçamento de obra de infraestrutura, orçamento de obra civil, conferência de orçamento, atualização de orçamento (civil ou infraestrutura), aditivo, análise de proposta (conferência total contra o edital e o contrato), análise de certidão de acervo técnico (CAT), estudo de demanda, estudo técnico preliminar (ETP) e termo de referência (TR). Também chegam diligências e outros processos administrativos: por isso a leitura vem sempre antes da classificação.
-2. **Orçamento:** analisar o projeto; conferir se a planilha de quantitativos apresentada pelo solicitante, quando houver, está de acordo com o projeto; emitir a planilha orçamentária e o memorial de cálculo; apresentar ao analista; aprovado, transformar em PDF e incluir no processo SEI. O analista confere a tabela e faz a ART (Anotação de Responsabilidade Técnica) do serviço. Depois o processo volta ao solicitante, quando houver, ou vai à SEMAD para o andamento da licitação.
+2. **Orçamento:** analisar o projeto; conferir se a planilha de quantitativos que vem junto com o projeto (do projetista), quando houver, está de acordo com o projeto (pranchas, quadros e memorial); emitir a planilha orçamentária e o memorial de cálculo; apresentar ao analista; aprovado, transformar em PDF e incluir no processo SEI. O analista confere a tabela e faz a ART (Anotação de Responsabilidade Técnica) do serviço. Depois o processo volta ao solicitante, quando houver, ou vai à SEMAD para o andamento da licitação.
 3. **Outros pedidos:** ler o que está sendo pedido e responder no âmbito da gerência (art. 22); o que for de outra unidade, encaminhar.
 
-Tudo o que a gerência produz é regido pela Lei 14.133/2021 e, quando cabível, pelas instruções normativas da SEMAD. A IN 22 da SEMAD, citada pela gerência, ainda não está no acervo (`normas/gercon/`): não a cite de memória; onde ela for necessária, escreva [CONFERIR: IN 22/SEMAD].
+Tudo o que a gerência produz é regido pela Lei 14.133/2021 e, quando cabível, pelas instruções normativas da SEMAD, como a IN 002/2022-SEMAD (dispensa de licitação na forma eletrônica, `normas/gercon/in_002_2022_semad_dispensa_eletronica.txt`; não trata de orçamento) e a IN 001/2022-SEMAD (pesquisa de preços).
 
 ## Competência
 
