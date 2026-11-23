@@ -442,6 +442,59 @@ def sem_tags(t):
     return _html.unescape(re.sub(r"</?[a-z][^>]*>", "", t))
 
 
+RE_NUM_PROC = re.compile(r"(?<![\w./=-])(\d{2}\.\d{2}\.\d{9}-\d)(?![\w/])(</code>)?")
+_ASSUNTO_CACHE = {}
+
+
+def assunto_do_processo(numero):
+    """'Análise/aprovação de projeto - Residencial Frei Galvão': classificação do Já SEI! (ou tipo do SEI) e
+    especificação, pela última coleta da unidade ativa (não olha outras unidades, para não vazar o assunto)."""
+    chave = (sei_unidades.ativa(), numero)
+    if chave in _ASSUNTO_CACHE and time.time() - _ASSUNTO_CACHE[chave][0] < 3600:
+        return _ASSUNTO_CACHE[chave][1]
+    raiz = sei_unidades.raiz()
+    desc = ""
+    try:
+        est = json.loads((raiz / "estado" / f"{numero.replace('.', '_')}.json").read_text(encoding="utf-8"))
+        pasta = Path(est.get("pasta") or est.get("pasta_lista") or "/nao")
+        reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+        classe = ""
+        for nome in ("analise.json", "analise_anterior.json"):
+            if (pasta / nome).exists():
+                classe = json.loads((pasta / nome).read_text(encoding="utf-8")).get("classificacao", "")
+                break
+        espec = (reg.get("especificacao") or "").strip()
+        if espec.isupper():
+            espec = espec.title()
+        partes = [p for p in (classe or reg.get("tipo", ""), espec) if p]
+        desc = " - ".join(partes)
+        if len(desc) > 80:
+            desc = desc[:79].rstrip() + "…"
+    except Exception:
+        pass
+    _ASSUNTO_CACHE[chave] = (time.time(), desc)
+    return desc
+
+
+def com_assunto(texto, html=True):
+    """Número de processo citado sozinho numa linha ganha ' - assunto' logo depois (só para o usuário se situar).
+    Não mexe se a especificação já está na linha, nem em número dentro de tag (link)."""
+    import html as _html
+    linhas = []
+    for linha in (texto or "").split("\n"):
+        def troca(m):
+            antes = linha[:m.start()]
+            if antes.rfind("<") > antes.rfind(">"):          # dentro de uma tag: href, etc.
+                return m.group(0)
+            desc = assunto_do_processo(m.group(1))
+            espec = desc.split(" - ")[-1].lower()
+            if not desc or espec[:20] in sem_tags(linha).lower():
+                return m.group(0)
+            return m.group(0) + " - " + (_html.escape(desc, quote=False) if html else desc)
+        linhas.append(RE_NUM_PROC.sub(troca, linha))
+    return "\n".join(linhas)
+
+
 def partes_do_telegram(texto, limite=3900):
     """Divide texto simples, preferindo o fim de uma seção ou linha."""
     while len(texto) > limite:
@@ -460,6 +513,7 @@ def enviar(texto, chat=None, html=False, botoes=None, previa=""):
     """html=True usa a formatação do Telegram (<b>, <i>, <blockquote>...). Se o Telegram
     recusar a formatação, a mensagem vai em texto simples. previa: endereço mostrado como prévia
     no fim da mensagem; previa=False tira a prévia automática do Telegram."""
+    texto = com_assunto(texto, html)
     opcoes_previa = json.dumps({"url": previa} if previa else {"is_disabled": True}) if previa or previa is False else None
     if html and len(texto) <= 4000:
         dados = {"chat_id": chat or chat_atual(), "text": texto, "parse_mode": "HTML"}
@@ -499,6 +553,7 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
     """Troca o texto de uma mensagem já enviada (barra de progresso, páginas, menus).
     Se não der para editar (mensagem antiga ou apagada), envia uma nova e devolve o id dela."""
     chat = chat or chat_atual()
+    texto = com_assunto(texto, html)
     if not msg_id:
         return enviar(texto, html=html, botoes=botoes, chat=chat)
     primeira, restante = texto, ""

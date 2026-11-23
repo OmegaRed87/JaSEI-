@@ -631,11 +631,11 @@ def gerar_tex(d):
         a(r"\section{Sobrestamentos}")
         a(r"\begin{itemize}")
         for x in d["sobrestados"]:
-            a(rf"\item {esc(x['numero'])} — sobrestado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}"
+            a(rf"\item {esc(x['numero'])}{' - ' + esc(x.get('assunto'), 70) if x.get('assunto') else ''} — sobrestado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}"
               + (rf": \textit{{{esc(x['motivo'], 160)}}}" if x.get("motivo") else "")
               + (rf"\newline\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else ""))
         for x in d["retomados"]:
-            a(rf"\item {esc(x['numero'])} — retomado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}")
+            a(rf"\item {esc(x['numero'])}{' - ' + esc(x.get('assunto'), 70) if x.get('assunto') else ''} — retomado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}")
         a(r"\end{itemize}")
 
     a(r"\section{O que a unidade fez}")
