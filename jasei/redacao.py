@@ -183,7 +183,7 @@ STATUS_MINUTA = {"rascunho": "📝 Rascunho", "aprovada": "✅ Aprovada", "no_se
 
 
 def caminho_minuta(mid):
-    return pasta_minutas() / f"{re.sub(r'[^0-9_]', '', mid)}.json"
+    return pasta_minutas() / f"{re.sub(r'[^0-9a-f_]', '', mid)}.json"
 
 
 def ler_minuta(mid):
@@ -201,7 +201,7 @@ def gravar_minuta(m):
 def nova_minuta(digitos, tipo, modo, texto_usuario=""):
     pasta_minutas().mkdir(parents=True, exist_ok=True)
     n = 1 + max([int(p.stem.split("_")[1]) for p in pasta_minutas().glob(f"{digitos}_*.json")] or [0])
-    m = {"id": f"{digitos}_{n}", "numero": N.modulo_resumo().formatar_numero(digitos), "tipo": tipo, "tipo_sei": tipo,
+    m = {"id": f"{digitos}_{n}_{uuid.uuid4().hex[:8]}", "numero": N.modulo_resumo().formatar_numero(digitos), "tipo": tipo, "tipo_sei": tipo,
          "modo": modo, "status": "rascunho", "texto_usuario": texto_usuario, "texto": "", "ajuste": "",
          "pedido_usuario": "", "versoes": [], "criado_em": datetime.now().isoformat(timespec="minutes"),
          "por": US.nome_de(N.chat_atual())}
@@ -1169,6 +1169,32 @@ def menu_produzir(digitos, msg_id=None):
         N.enviar(texto, html=True, botoes=CM._filtrar(linhas))
 
 
+def pendencias_da_analise(pasta):
+    try:
+        a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        a = {}
+    pend = [str(x).strip() for x in (a.get("pendencias") or []) if str(x).strip()]
+    pendencias_hash = hashlib.sha256(json.dumps(pend, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return a, pend, pendencias_hash
+
+
+def chave_revisao(r):
+    return r["pendencias_hash"][:16] + r["cartao_id"]
+
+
+def conferir_cartao_pend(digitos, chave):
+    r = ler_revisao(digitos)
+    pasta = AN.pasta_do_processo(digitos)
+    if (pasta and r and r.get("cartao_id") and chave == chave_revisao(r)
+            and (pasta / "analise.json").is_file()
+            and r["pendencias_hash"] == pendencias_da_analise(pasta)[2]):
+        return r
+    N.enviar("⚠️ Esta revisão venceu. Veja a revisão vigente abaixo.")
+    produzir_analise(digitos, (r or {}).get("nid", ""))
+    return None
+
+
 def produzir_analise(digitos, nid=""):
     """📝 Produzir análise técnica: (analisa, se preciso) → revisão das pendências uma a uma → peça pelo modelo."""
     numero = N.modulo_resumo().formatar_numero(digitos)
@@ -1190,20 +1216,18 @@ def produzir_analise(digitos, nid=""):
                          "anexados": [], "criado_em": datetime.now().isoformat(timespec="minutes"), "por": US.nome_de(N.chat_atual())})
         PN.perguntar_analise_novo(nid)
         return
-    try:
-        a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
-    except Exception:
-        a = {}
+    a, pend, pendencias_hash = pendencias_da_analise(pasta)
     analise_em = datetime.fromtimestamp((pasta / "analise.json").stat().st_mtime).isoformat(timespec="minutes")
-    pend = [str(x).strip() for x in (a.get("pendencias") or []) if str(x).strip()]
-    pendencias_hash = hashlib.sha256(json.dumps(pend, ensure_ascii=False).encode("utf-8")).hexdigest()
     r = ler_revisao(digitos)
     mesma_revisao = r and (r["pendencias_hash"] == pendencias_hash if "pendencias_hash" in r
-                          else r.get("analise_em") == analise_em)
+                          else (r.get("analise_em") == analise_em
+                                and [it["texto"] for it in r["itens"]] == pend))
     if not mesma_revisao:
         r = {"numero": numero, "analise_em": analise_em, "pendencias_hash": pendencias_hash,
              "profundidade": a.get("profundidade", ""),
              "itens": [{"texto": t, "status": "pendente"} for t in pend], "nid": nid}
+    if not r.get("cartao_id"):
+        r.update(pendencias_hash=pendencias_hash, cartao_id=uuid.uuid4().hex[:12])
         gravar_revisao(digitos, r)
     tipo = " aprofundada" if r.get("profundidade") == "minuciosa" else ""
     n = len(r["itens"])
@@ -1216,7 +1240,7 @@ def produzir_analise(digitos, nid=""):
         N.enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\n"
                + ("A pendência" if n == 1 else f"As {n} pendências") + f" da análise{tipo} já "
                + ("foi revisada." if n == 1 else "foram revisadas."),
-               html=True, botoes={"inline_keyboard": [[N.b("🔄 Revisar de novo", f"pa:rs:{digitos}")],
+               html=True, botoes={"inline_keyboard": [[N.b("🔄 Revisar de novo", f"pa:rs:{digitos}:{chave_revisao(r)}")],
                                                       [N.b("🔬 Refazer aprofundada", f"am:{digitos}")]]})
         fechar_revisao(digitos)
         return
@@ -1239,14 +1263,15 @@ def mostrar_pendencia(digitos, i, msg_id=None):
     if not r or not (0 <= i < len(r["itens"])):
         return
     it = r["itens"][i]
+    chave = chave_revisao(r)
     t = (f"⚠️ <b>Pendência {i + 1} de {len(r['itens'])}</b> · {ROTULO_PEND[it['status']]}\n\n{N.esc(it['texto'][:3300])}"
          + (f"\n\n💬 <i>{N.esc(it.get('justificativa', ''))[:400]}</i>" if it.get("justificativa") else ""))
-    teclado = [[N.b("✅ Mantém", f"pa:k:{digitos}:{i}"), N.b("💬 Justificar", f"pa:j:{digitos}:{i}"),
-                N.b("✖️ Descartar", f"pa:d:{digitos}:{i}")]]
+    teclado = [[N.b("✅ Mantém", f"pa:k:{digitos}:{chave}:{i}"), N.b("💬 Justificar", f"pa:j:{digitos}:{chave}:{i}"),
+                N.b("✖️ Descartar", f"pa:d:{digitos}:{chave}:{i}")]]
     nav = []
     if i > 0:
-        nav.append(N.b("◀️ Anterior", f"pa:v:{digitos}:{i - 1}"))
-    nav.append(N.b("✅ Manter as restantes", f"pa:ka:{digitos}"))
+        nav.append(N.b("◀️ Anterior", f"pa:v:{digitos}:{chave}:{i - 1}"))
+    nav.append(N.b("✅ Manter as restantes", f"pa:ka:{digitos}:{chave}"))
     teclado.append(nav)
     if msg_id:
         N.editar(msg_id, t, botoes={"inline_keyboard": teclado})
@@ -1269,8 +1294,9 @@ def marcar_pendencia(digitos, i, status, msg_id=None, justificativa=""):
     proxima = next((k for k in list(range(i + 1, len(r["itens"]))) + list(range(0, i))
                     if r["itens"][k]["status"] == "pendente"), None)
     if justificativa:                                  # resposta digitada: o cartão antigo fica, segue em mensagem nova
+        chave = chave_revisao(r)
         N.enviar(f"💬 Justificativa anotada na pendência {i + 1}. Se ela vale também para outros processos, toque em "
-               "⚖️ Vale como regra.", botoes={"inline_keyboard": [[N.b("⚖️ Vale como regra", f"pa:r:{digitos}:{i}")]]})
+               "⚖️ Vale como regra.", botoes={"inline_keyboard": [[N.b("⚖️ Vale como regra", f"pa:r:{digitos}:{chave}:{i}")]]})
         msg_id = None
     if proxima is None:
         if msg_id:
@@ -1286,19 +1312,22 @@ def fechar_revisao(digitos):
     grupos = {s: [x for x in r["itens"] if x["status"] == s] for s in ("mantida", "justificada", "descartada")}
     r["concluida_em"] = datetime.now().isoformat(timespec="minutes")
     gravar_revisao(digitos, r)
-    if grupos["justificada"] or grupos["descartada"]:   # a próxima análise deste processo não volta a exigir
-        pasta = AN.pasta_do_processo(digitos)
-        arq = pasta / "correcao.json"
+    pasta = AN.pasta_do_processo(digitos)
+    arq = pasta / "correcao.json"
+    if arq.exists() or grupos["justificada"] or grupos["descartada"]:
         try:
             lista = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
-        except Exception:
+        except (OSError, ValueError):
             lista = []
-        texto = "Pendências revisadas pelo servidor (não exigir de novo):\n" + "\n".join(
-            [f"- JUSTIFICADA: {x['texto'][:300]} → {x.get('justificativa', '')}" for x in grupos["justificada"]]
-            + [f"- NÃO PROCEDE: {x['texto'][:300]}" for x in grupos["descartada"]])
-        lista = [c for c in lista if not str(c.get("texto", "")).startswith("Pendências revisadas pelo servidor")]
-        lista.append({"texto": texto[:6000], "por": US.nome_de(N.chat_atual()), "em": r["concluida_em"]})
-        N._gravar_json_atomico(arq, lista, indent=1)
+        cabecalho = "Pendências revisadas pelo servidor (não exigir de novo):\n"
+        correcoes = [c for c in lista if not str(c.get("texto", "")).startswith(cabecalho)]
+        if grupos["justificada"] or grupos["descartada"]:
+            texto = cabecalho + "\n".join(
+                [f"- JUSTIFICADA: {x['texto'][:300]} → {x.get('justificativa', '')}" for x in grupos["justificada"]]
+                + [f"- NÃO PROCEDE: {x['texto'][:300]}" for x in grupos["descartada"]])
+            correcoes.append({"texto": texto[:6000], "por": US.nome_de(N.chat_atual()), "em": r["concluida_em"]})
+        if correcoes != lista:
+            N._gravar_json_atomico(arq, correcoes, indent=1)
     linhas = [f"📝 <b>Revisão das pendências concluída</b> · {N.esc(r.get('numero', ''))}",
               f"✅ {N.plural(len(grupos['mantida']), 'mantida')} · {N.plural(len(grupos['justificada']), 'justificada')} · "
               f"{N.plural(len(grupos['descartada']), 'descartada')}"]
@@ -1315,9 +1344,17 @@ def fechar_revisao(digitos):
 
 def tratar_botao_pend(resto, msg_id):
     sub, _, arg = resto.partition(":")
+    if sub not in ("k", "d", "j", "v", "r", "rs", "ka"):
+        produzir_analise(resto)
+        return
+    digitos, _, dados = arg.partition(":")
+    chave, _, indice = dados.partition(":")
+    rv = conferir_cartao_pend(digitos, chave)
+    if not rv:
+        return
     if sub in ("k", "d", "j", "v", "r"):
-        digitos, _, i = arg.partition(":")
-        i = int(i or 0)
+        if not indice.isdecimal() or not 0 <= (i := int(indice)) < len(rv["itens"]):
+            return
         if sub == "k":
             marcar_pendencia(digitos, i, "mantida", msg_id)
         elif sub == "d":
@@ -1325,13 +1362,12 @@ def tratar_botao_pend(resto, msg_id):
         elif sub == "v":
             mostrar_pendencia(digitos, i, msg_id)
         elif sub == "j":
-            N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": f"{digitos}:{i}", "ate": time.time() + 1800}
+            N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": f"{digitos}:{chave}:{i}", "ate": time.time() + 1800}
             N.enviar(f"💬 Escreva a <b>justificativa</b> da pendência {i + 1} (ex.: \"a LI só é emitida pela SEFIC depois "
                    "do projeto aprovado, porque o impacto depende do projeto a executar\").", html=True,
                    botoes=MN.teclado("Justificativa"))
         elif sub == "r":                             # vale como regra: entra nos aprendizados
-            rv = ler_revisao(digitos) or {"itens": []}
-            if i < len(rv["itens"]) and rv["itens"][i].get("justificativa"):
+            if rv["itens"][i].get("justificativa"):
                 it = rv["itens"][i]
                 linha = (f"- {datetime.now():%d/%m/%Y} · {rv.get('numero', '')} · REGRA DO SERVIDOR (pendência que não se "
                          f"exige): {it['texto'][:250]} → {it['justificativa'][:400]}\n")
@@ -1341,15 +1377,13 @@ def tratar_botao_pend(resto, msg_id):
                 if msg_id:
                     N.editar(msg_id, "⚖️ Guardado como regra: as próximas análises levam esta justificativa em conta.")
     elif sub == "rs":                                # revisar de novo
-        rv = ler_revisao(arg) or {"itens": []}
         for it in rv["itens"]:
             it["status"] = "pendente"
         rv.pop("concluida_em", None)
-        gravar_revisao(arg, rv)
-        produzir_analise(arg)
+        rv["cartao_id"] = uuid.uuid4().hex[:12]
+        gravar_revisao(digitos, rv)
+        produzir_analise(digitos, rv.get("nid", ""))
     elif sub == "ka":                                # manter as restantes
-        digitos = arg
-        rv = ler_revisao(digitos) or {"itens": []}
         for it in rv["itens"]:
             if it["status"] == "pendente":
                 it["status"] = "mantida"
@@ -1357,8 +1391,6 @@ def tratar_botao_pend(resto, msg_id):
         if msg_id:
             N.editar(msg_id, "✅ As pendências restantes ficaram mantidas.")
         fechar_revisao(digitos)
-    else:                                            # pa:<dígitos>
-        produzir_analise(resto)
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

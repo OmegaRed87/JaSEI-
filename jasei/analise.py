@@ -894,7 +894,8 @@ def _rodar_claude(instrucao, painel=None):
     espera. Devolve (código, texto, consumo)."""
     try:
         # processo local: outra tarefa pode trocar ou zerar tarefa.proc enquanto esta espera (erro de 11/11/2026)
-        proc = subprocess.Popen(comando_claude(instrucao), cwd=N.cwd_claude(), stdout=subprocess.PIPE,
+        cwd = N.BASE if tipo_da_instrucao(instrucao) == "melhoria" else N.cwd_claude()
+        proc = subprocess.Popen(comando_claude(instrucao), cwd=cwd, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, env=ambiente_claude())
     except Exception as e:
         return -1, str(e), None

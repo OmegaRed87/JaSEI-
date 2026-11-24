@@ -2095,7 +2095,7 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
     N.ATUAL.chat = N.CHAT_ID
     agora = datetime.now()
     semana = semana or semana_iso(agora.date())
-    pasta = PASTA_MELHORIAS / agora.strftime("%Y-%m-%d")
+    pasta = (PASTA_MELHORIAS / agora.strftime("%Y-%m-%d")).resolve()
     dossie = pasta / "dossie"
     if not N.tarefa.ocupar("avaliação semanal dos agentes"):
         return
@@ -2111,23 +2111,40 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
         anteriores = sorted(p for p in PASTA_MELHORIAS.glob("*/sugestoes.json") if p.parent != pasta)
         if anteriores:
             shutil.copy(anteriores[-1], pasta / "anteriores.json")
-        (pasta / "sugestoes.json").unlink(missing_ok=True)
         comorodar = ", ".join(x for x in (N.MELHORIA_MODELO or N.CLAUDE_MODELO,
                                           f"esforço {N.MELHORIA_ESFORCO}" if N.MELHORIA_ESFORCO else "") if x)
         painel.atualizar(None, etapa=f"O Claude ({comorodar}) está avaliando a semana…",
                          detalhe="pode levar de 10 a 40 min", forcar=True)
-        codigo, saida = AN.rodar_claude(AN.instrucao_de("avaliar-agentes.md", str(pasta.relative_to(N.BASE))), painel,
-                                     tipo="melhoria", manual=manual)
+        arq = pasta / "sugestoes.json"
+        vigente = SaidaVigente(arq)
         try:
-            res = json.loads((pasta / "sugestoes.json").read_text(encoding="utf-8"))
-        except Exception:
-            res = None
-        if not res:
+            codigo, saida = AN.rodar_claude(AN.instrucao_de("avaliar-agentes.md", str(pasta)), painel,
+                                         tipo="melhoria", manual=manual, vigente=vigente)
+            if not codigo and (N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)):
+                codigo = 1
+            try:
+                res = json.loads(arq.read_text(encoding="utf-8")) if not codigo and vigente.mudou() else None
+            except (OSError, ValueError):
+                res = None
+            valida = (isinstance(res, dict)
+                      and all(isinstance(res.get(k), str) and res[k].strip() for k in ("semana", "resumo"))
+                      and all(isinstance(res.get(k), list) for k in ("saude", "sugestoes"))
+                      and all(isinstance(res.get(k, []), list) for k in ("anteriores", "sem_evidencia"))
+                      and all(isinstance(x, dict) and isinstance(x.get(campo, ""), str)
+                              for lista, campo in (("saude", "nota"), ("sugestoes", "prioridade"))
+                              for x in res[lista]))
+            if not valida:
+                vigente.restaurar()
+        except BaseException:
+            vigente.restaurar()
+            raise
+        if not valida:
             N.evento("melhoria", ok=False, codigo=codigo, manual=manual)
             if codigo == -3 and not manual:
                 painel.concluir("O limite de uso do Claude não deixou rodar agora. Tento de novo daqui a pouco.", "⏳")
             else:
-                painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
+                motivo = Q.explicar_claude(codigo, saida) if codigo else "A avaliação terminou sem gravar sugestões válidas."
+                painel.concluir(motivo, "⚠️")
             return
         d = ler_melhoria()
         d["feitas"] = (d.get("feitas", []) + [semana] + ([chave] if chave and chave != semana else []))[-60:]

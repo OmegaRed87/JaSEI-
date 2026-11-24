@@ -968,7 +968,10 @@ def responder_novo(acao, nid, texto):
     elif acao == "novo_corrigir":
         corrigir_novo(nid, texto)
     elif acao == "novo_justif":
-        digitos, _, i = nid.partition(":")
+        digitos, _, dados = nid.partition(":")
+        chave, _, i = dados.partition(":")
+        if not RD.conferir_cartao_pend(digitos, chave) or not i.isdecimal():
+            return
         if len(texto.strip()) < 5:
             N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": nid, "ate": time.time() + 1800}
             N.enviar("Escreva a justificativa com um pouco mais de detalhe.")

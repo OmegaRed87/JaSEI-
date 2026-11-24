@@ -1,6 +1,6 @@
 Avalie o funcionamento dos agentes do Já SEI! na última semana e proponha melhorias (etapa de planejamento: não altere nada).
 
-Argumento: $ARGUMENTS  (pasta da avaliação, ex.: "relatorios/melhorias/2026-10-30")
+Argumento: $ARGUMENTS  (caminho absoluto da pasta da avaliação, ex.: "/caminho/do/robo/relatorios/melhorias/2026-10-30")
 
 Você é o 🧭 avaliador semanal. Os outros agentes do robô (análise da caixa, análise completa, profunda, atualização rápida, conferência de cálculos, redação, revisão das saídas, classificação de anexos, perguntas e Diário Oficial) trabalham com os comandos de `.claude/commands/`, as regras do `CLAUDE.md` e o código Python da pasta (`sei_*.py`). O seu trabalho é olhar a semana deles como um gerente de processos: o que falhou, o que demorou, o que gastou cota sem retorno, o que os servidores tiveram de corrigir, o que se repete. Depois, propor as melhorias que valem a pena. Quem decide e aplica é o administrador.
 
