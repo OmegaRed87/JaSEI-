@@ -59,7 +59,7 @@ Numeração: no SEI, o número é dado pelo próprio SEI (ex.: Despacho 105/2026
 
 ### 2.4 Encaminhamento (fecho)
 
-Regra de tramitação: **para fora da SEINFRA o processo sai pela SUPOSI (ou SECGER), "com sugestão de" envio/retorno**; para unidades internas da SEINFRA (DIRADM, GERSOE, GERSOV, GERCMAT, DIRSO, GEREST) vai direto.
+Regra de tramitação: **para fora da SEINFRA o processo sai pela SUPOSI, "com sugestão de" envio/retorno**; para unidades internas da SEINFRA (DIRADM, GERSOE, GERSOV, GERCMAT, DIRSO, GEREST) vai direto.
 - "Encaminhamos à SUPOSI com sugestão de retorno a SME." (pacote de orçamento para a Educação)
 - "Encaminhamos à SUPOSI para conhecimento, com sugestão de posterior retorno dos autos à SEMAD para providências seguintes." (diligência/licitação)
 - "Sendo só o que essa gerência tem a informar, retornamos os autos à SUPOSI com sugestão de prosseguimento da licitação."

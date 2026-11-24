@@ -47,9 +47,10 @@ fechou o que se pede, a resposta é a diligência que esclarece, dizendo a quem 
 - **Triagem** (lote grande, ou triagem inicial de processo que acabou de chegar) não lê tudo, então **não decide**: serve para ordenar a fila. A classificação e a
   prioridade são provisórias, `provavel_resposta` diz "A definir depois da leitura completa do processo." e
   `confianca` é "baixa — triagem". A análise que lê tudo vem depois.
-- **Incremental e atualização rápida:** a leitura completa já foi feita na análise anterior. Releia o `pedido` dela e
-  leia por inteiro tudo o que entrou depois. Se a anterior foi triagem, ou disse que não leu algum documento, a
-  leitura completa é agora. Na minuciosa, só reaproveite a leitura se a anterior for minuciosa com cobertura completa em `cobertura`, conforme a regra incremental.
+- **Incremental e atualização rápida:** conforme `.claude/regras/incremental.md`, releia o `pedido` da análise
+  rápida ou completa anterior e considere que o documento já registrado como lido por inteiro conta como lido e a
+  conferência continua válida inclusive se o original faltar na coleta atual, e leia por inteiro os documentos novos,
+  reabertos ou que ela não leu (se a anterior foi triagem, faça a leitura integral agora). Na minuciosa, só reaproveite a leitura se a anterior for minuciosa com cobertura completa em `cobertura`, conforme a regra incremental.
 
 ## 5. Página citada: a do documento, não a do processo
 Nos arquivos de `documentos/`, cada página começa com um marcador. Ao citar página (em `onde`, `pendencias`,

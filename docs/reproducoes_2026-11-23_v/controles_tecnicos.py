@@ -1,0 +1,41 @@
+"""Controles aritméticos para a conferência técnica, sem sistemas externos."""
+import math
+
+import sei_calculos as C
+import sei_tubos as T
+
+d = [0, 20, 45]
+a = [2, 4, 1]
+volume = 20 * (2 + 4) / 2 + 25 * (4 + 1) / 2
+assert math.isclose(C.volume_semidistancia(d, a), volume)
+
+dn, rec = 0.6, 1.25
+p = T.PREMISSAS
+vala = dn + 2 * T.parede(dn) + p["folga_vala"]
+# Integração numérica da distribuição de tensão de Marston ao longo da altura.
+passos = 5000
+dh = rec / passos
+terra = p["peso_solo"] * vala * sum(
+    math.exp(-2 * p["k_mu"] * (i + 0.5) * dh / vala) * dh for i in range(passos)
+)
+carga = T.carga(dn, rec, sob_via=False)
+assert math.isclose(carga["terra"], terra, rel_tol=1e-8)
+assert carga["roda"] == 0
+assert T.carga(dn, rec, sob_via=True)["ensaio"] > carga["ensaio"]
+
+sarjeta = 394.507
+assert math.isclose(C.q_sarjeta(0.13, 0.02, 3.0, 0.016) * 1000, sarjeta, abs_tol=0.05)
+print(f"Semi-distância: {volume} m³; carga de terra: {terra:.4f} kN/m; sarjeta: {sarjeta} L/s.")
+
+reservatorio = {"area_ha": 20, "c_pos": 0.60, "tc_min": 15, "kc": 1.1, "T": 20,
+               "d_orificio": 0.30, "cd_orificio": 0.62, "profundidade_util": 2,
+               "volume_proj": 10000}
+saida = 0.62 * math.pi * 0.15**2 * math.sqrt(2 * 9.81 * 1.85)
+r, _ = C.conferir({"reservatorio": reservatorio})
+sec = next(s for s in r["secoes"] if s["id"] == "reservatorio")
+assert sec["tabela"][0]["Q saída (m³/s)"] == round(saida, 4)
+r, _ = C.conferir({"reservatorio": {**reservatorio, "d_orificio": None}})
+sec = next(s for s in r["secoes"] if s["id"] == "reservatorio")
+assert sec["tabela"][0]["Q saída (m³/s)"] is None
+assert any(i["ref"] == "Volume" and i["status"] == "ALERTA" for i in sec["itens"])
+print(f"Descarga pelo orifício: {saida:.4f} m³/s; sem diâmetro: volume inconclusivo.")
