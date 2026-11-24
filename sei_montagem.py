@@ -2210,17 +2210,38 @@ def validar_sugestoes(sug, data_base):
     import sei_tabelas
     meses = {nome: mes for f, mes in data_base.items() for nome in FONTES_INDICE.get(f.upper(), (f.upper(),))}
     for it in sug.get("itens_sugeridos") or []:
-        tab = norm_rotulo(it.get("tabela")).upper().split(" ")[0]
+        tabela = norm_rotulo(it.get("tabela")).upper()
+        tab = tabela.split(" ")[0]
+        for campo in ("fonte_validada", "mes_validado", "categoria_validada", "preco_tabela", "descricao_tabela",
+                      "un_tabela", "preco_onerado", "preco_desonerado"):
+            it.pop(campo, None)
         cod = str(it.get("cod") or "").strip()
         if tab in ("SICRO", "DNIT") and cod.isdigit():
             cod = cod.zfill(7)                      # a tabela do SICRO guarda o zero à esquerda
         nomes = [n for n in FONTES_INDICE.get(tab, tuple(meses)) if n in meses]
-        achado = next(((n, meses[n], cat[cod]) for n in nomes
-                       for reg in ((sei_tabelas.indice(n, meses[n]) or {}).get(r) or {} for r in ("onerado", "desonerado"))
-                       for cat in reg.values() if isinstance(cat, dict) and cod in cat), None) if cod else None
-        if cod and achado:
-            it.update(preco_tabela=achado[2][0], descricao_tabela=achado[2][1], un_tabela=achado[2][2],
-                      situacao=f"código conferido em {achado[0]} {achado[1]}")
+        achados = []
+        for fonte in nomes if cod else ():
+            idx = sei_tabelas.indice(fonte, meses[fonte]) or {}
+            categoria = None
+            if fonte == "SINAPI" and tab == "SINAPI":
+                if "INS" in tabela:
+                    categoria = "insumo"
+                elif "REF" in tabela:
+                    categoria = "composicao"
+            achados = [(tipo, cat[cod]) for regime in ("onerado", "desonerado")
+                       for tipo, cat in (idx.get(regime) or {}).items()
+                       if (categoria is None or tipo == categoria) and isinstance(cat, dict) and cod in cat]
+            if achados:
+                break
+        if achados:
+            it.update(cod=cod, fonte_validada=fonte, mes_validado=meses[fonte])
+            if fonte == "SINAPI" and len({tipo for tipo, _ in achados}) > 1:
+                it.update(categoria_validada=None, situacao="código SINAPI ambíguo: informe insumo ou composição")
+                continue
+            categoria, registro = achados[0]
+            preco, descricao, unidade = registro[:3]
+            it.update(categoria_validada=categoria, preco_tabela=preco, descricao_tabela=descricao, un_tabela=unidade,
+                      situacao=f"código conferido em {fonte} {meses[fonte]}")
         else:
             it.update(cod=None, situacao="sem código na tabela da data-base — cotação ou composição própria"
                       + (f" (sugerido {cod}, não existe)" if cod else ""))

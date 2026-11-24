@@ -654,23 +654,39 @@ def _precos_por_regime(sug, data_base):
     """Preço onerado e desonerado de cada código sugerido, na data-base da planilha. Sem preço desonerado
     (composição SICRO só publicada onerada), fica "sem referência desonerada": o onerado não vale no desonerado."""
     import sei_orcamento as O
-    try:
-        ref, _ = O.referencias_padrao()
-    except Exception:
-        ref = None
-    if not ref:
-        return sug
+    import sei_tabelas as T
+    itens = sug.get("itens_sugeridos") or []
     oficiais = {}
-    for f, mes in (("SINAPI", data_base.get("SINAPI")), ("SICRO", data_base.get("SICRO")),
-                   ("GOINFRA", data_base.get("GOINFRA") or data_base.get("GOINFRA_INFRA"))):
-        idx = ref(f, mes) if mes else None
-        if idx:
-            oficiais[f] = idx
-    for it in sug.get("itens_sugeridos") or []:
+    if any(it.get("cod") and "fonte_validada" not in it for it in itens):
+        try:
+            ref, _ = O.referencias_padrao()
+        except Exception:
+            ref = None
+        if ref:
+            for f, mes in (("SINAPI", data_base.get("SINAPI")), ("SICRO", data_base.get("SICRO")),
+                           ("GOINFRA", data_base.get("GOINFRA") or data_base.get("GOINFRA_INFRA"))):
+                idx = ref(f, mes) if mes else None
+                if idx:
+                    oficiais[f] = idx
+    indices_validados = {}
+    for it in itens:
         if not it.get("cod"):
             continue
+        fonte = it.get("fonte_validada")
+        categoria = it.get("categoria_validada")
+        tabela = it.get("tabela") or ""
+        indices = oficiais
+        if fonte:
+            if categoria is None:
+                it.update(preco_onerado=None, preco_desonerado=None)
+                continue
+            chave = (fonte, it["mes_validado"])
+            if chave not in indices_validados:
+                indices_validados[chave] = T.indice(*chave)
+            tabela = "SINAPI INS." if fonte == "SINAPI" and categoria == "insumo" else fonte
+            indices = {O.fonte_da_tabela(tabela): indices_validados[chave]}
         for regime in ("onerado", "desonerado"):
-            o = O.oficial_do_item(oficiais, it.get("tabela") or "", str(it["cod"]).strip(), regime)
+            o = O.oficial_do_item(indices, tabela, str(it["cod"]).strip(), regime, categoria=categoria)
             it[f"preco_{regime}"] = round(o[0][0], 2) if o else None
         if it["preco_onerado"] is not None and it["preco_desonerado"] is None:
             it["situacao"] = (it.get("situacao") or "") + "; sem referência desonerada (cotação ou composição no desonerado)"

@@ -663,7 +663,7 @@ def fonte_da_tabela(tabela):
         "GOINFRA" if t.startswith(("GOINFRA", "AGETOP")) or t == "G" else None
 
 
-def oficial_do_item(oficiais, tabela, cod, regime):
+def oficial_do_item(oficiais, tabela, cod, regime, categoria=None):
     """([preço, descrição, unidade], fonte, mês) da tabela oficial para o item, ou None.
     TABELA da planilha: "SINAPI REF." (composição), "SINAPI INS." (insumo), "SICRO REF.", "SICRO MO.", "SICRO EQ."…"""
     t = norm(tabela)
@@ -683,6 +683,8 @@ def oficial_do_item(oficiais, tabela, cod, regime):
     else:                                    # GOINFRA MO. / INS. / EQ. / REF. (serviço)
         tipos = ["mao_de_obra"] if "MO" in t.split() or "MO." in t else ["material"] if "INS" in t or "MAT" in t \
             else ["equipamento"] if "EQ" in t else ["servico", "material", "mao_de_obra", "equipamento"]
+    if categoria is not None:
+        tipos = [tipo for tipo in tipos if tipo == categoria]
     for tipo in tipos:
         v = (por_regime.get(tipo) or {}).get(cod)
         if v:
