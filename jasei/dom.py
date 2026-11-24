@@ -68,13 +68,14 @@ def dom_pode_ler(chat=None):
 
 def dom_claude(instrucao, texto, modelo=None, acum=None):
     """Uma parte da leitura do Diário: o texto vai pela entrada padrão e o Claude responde sem ferramentas.
-    Respeita o limite do plano (cota_permite) e registra o consumo como "dom"."""
+    Respeita o limite do plano (cota_permite, sem o teto da janela de 5 h) e registra o consumo como "dom"."""
     if DOM["parar"] or N.KILL["ativo"]:
         return False, "parado a pedido"
     claude = AN.achar_claude()
     if not claude:
         return False, "o Claude não está disponível neste computador"
-    pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("dom"))
+    # regra do dono (24/11/2026): o Diário não entra no teto de 70 % da janela de 5 h; limite real e semanal valem
+    pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("dom"), ignorar_janela=True)
     if not pode:
         N.evento("claude_reservado", comando="dom", motivo=motivo)
         return False, f"COTA_RESERVADA: {motivo}"
