@@ -1732,6 +1732,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
 
 
 ARQ_APRENDIZADOS = N.BASE / "aprendizados.md"
+TRAVA_APRENDIZADOS = threading.Lock()
 
 
 def _gravar_aprendizados(texto):
@@ -1741,6 +1742,13 @@ def _gravar_aprendizados(texto):
         os.replace(tmp, ARQ_APRENDIZADOS)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def acrescentar_aprendizado(linha):
+    with TRAVA_APRENDIZADOS:
+        antigas = ARQ_APRENDIZADOS.read_text(encoding="utf-8").splitlines(keepends=True) if ARQ_APRENDIZADOS.exists() else \
+            ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
+        _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
 
 
 def salvar_correcao(digitos, texto):
@@ -1764,9 +1772,7 @@ def salvar_correcao(digitos, texto):
         a = {}
     linha = (f"- {datetime.now():%d/%m/%Y} · {numero} · análise dizia: {a.get('classificacao', '?')} / "
              f"{str(a.get('competencia', ''))[:80]} → correção: {texto.strip()[:300]}\n")
-    antigas = ARQ_APRENDIZADOS.read_text(encoding="utf-8").splitlines(keepends=True) if ARQ_APRENDIZADOS.exists() else \
-        ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
-    _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
+    acrescentar_aprendizado(linha)
     N.registrar("correção", f"{numero}: {texto[:100]}")
     N.enviar("✅ Correção guardada. Ela vale para a próxima análise deste processo e entra na lista de aprendizados "
            "que o Claude consulta nos outros.",

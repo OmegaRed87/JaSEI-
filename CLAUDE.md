@@ -76,7 +76,9 @@ Consulte as siglas conhecidas no perfil. As demais estão em `siglas.md` (grep p
 
 ## Desenhos, digitalizados e imagens
 
-Regras em `.claude/regras/desenhos_e_imagens.md` (limite de imagens, transcrição de digitalizados com [ilegível], carimbo, DWG só na minuciosa, `[fora do PDF]`/`[sem acesso]`). Leia quando houver `[DESENHO]`, imagens, `[digitalizado]`, "[página sem texto…]", texto "(OCR)" ou DWG importantes para o pedido.
+Regras em `.claude/regras/desenhos_e_imagens.md` (limite de imagens, transcrição de digitalizados com [ilegível], carimbo, leitura do arquivo DWG reservada à minuciosa, `[fora do PDF]`/`[sem acesso]`). Leia quando houver `[DESENHO]`, imagens, `[digitalizado]`, "[página sem texto…]", texto "(OCR)" ou DWG importantes para o pedido.
+
+Na conferência avulsa, para uma folha que só existe em DWG, use a imagem `NNN_dwg_pN.png` se ela já estiver na pasta, para registrar a cobertura e ler valores quando for a única fonte, citando a prévia como fonte. Sem a prévia, registre a folha como "não verificada" com a observação "indisponível: folha só em DWG, não lido nesta conferência".
 
 ## Documento do pedido
 
