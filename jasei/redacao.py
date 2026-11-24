@@ -226,27 +226,51 @@ def processar_minuta(mid, titulo, depois=None):
 
     def alvo():
         try:
-            arq = caminho_minuta(mid)
-            antes = json.loads(arq.read_text(encoding="utf-8")).get("texto", "")
-            inicio = time.time()
-            instr = AN.instrucao_de("redigir-documento.md", f"{m['numero']} {arq}")
-            codigo, saida = AN.rodar_claude(instr, painel)
-            novo = ler_minuta(mid) or {}
-            novo["modelo"] = AN.modelo_para(instr)         # 2026-11-09: o 🧭 semanal compara por modelo
-            if arq.stat().st_mtime >= inicio - 5 and novo.get("texto") and novo.get("texto") != antes:
-                if antes:
-                    novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
-                novo["status"] = "rascunho"
-                gravar_minuta(novo)
-                painel.concluir("Texto pronto. Confira abaixo.")
-                (depois or mostrar_minuta)(mid)
-                if novo.get("justificativas"):          # 2026-10-26.1: o material do analista já vai junto
-                    enviar_justificativas(mid)
-            elif novo.get("escolher_tipo") and arq.stat().st_mtime >= inicio - 5 and not novo.get("texto"):
-                motivo = "; ".join(str(x) for x in (novo.get("alertas") or [])[:2]) or "sem explicação"
-                painel.concluir(f"O Claude concluiu que não há resposta a redigir agora: {motivo}", "ℹ️")
-            else:
-                painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
+            with RT.trava_processo(m["numero"]):
+                arq = caminho_minuta(mid)
+                anterior = ler_minuta(mid)
+                if not anterior:
+                    painel.concluir("A minuta não foi encontrada.", "⚠️")
+                    return
+                antes = anterior.get("texto", "")
+                instr = AN.instrucao_de("redigir-documento.md", f"{m['numero']} {arq}")
+                vigente = RT.SaidaVigente(arq)
+                try:
+                    codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente)
+                    if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida):
+                        vigente.restaurar()
+                        painel.concluir(Q.explicar_claude(codigo or 1, saida), "⚠️")
+                        return
+                    novo = ler_minuta(mid) if vigente.mudou() else None
+                    texto = novo.get("texto") if isinstance(novo, dict) else None
+                    if (not isinstance(texto, str) or novo.get("id") != mid
+                            or novo.get("numero") != anterior["numero"]):
+                        vigente.restaurar()
+                        painel.concluir("A tarefa terminou sem gravar uma minuta válida.", "⚠️")
+                        return
+                    if not texto.strip() and anterior.get("escolher_tipo"):
+                        alertas = novo.get("alertas")
+                        if isinstance(alertas, list):
+                            motivo = "; ".join(x.strip() for x in alertas[:2] if isinstance(x, str) and x.strip())
+                            if motivo:
+                                painel.concluir(f"O Claude concluiu que não há resposta a redigir agora: {motivo}", "ℹ️")
+                                return
+                    if not texto.strip() or texto == antes or not isinstance(novo.get("versoes", []), list):
+                        vigente.restaurar()
+                        painel.concluir("A tarefa terminou sem gravar um novo texto válido.", "⚠️")
+                        return
+                    novo["modelo"] = AN.modelo_para(instr)  # o 🧭 semanal compara por modelo
+                    if antes:
+                        novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
+                    novo["status"] = "rascunho"
+                    gravar_minuta(novo)
+                except BaseException:
+                    vigente.restaurar()
+                    raise
+            painel.concluir("Texto pronto. Confira abaixo.")
+            (depois or mostrar_minuta)(mid)
+            if novo.get("justificativas"):          # 2026-10-26.1: o material do analista já vai junto
+                enviar_justificativas(mid)
         finally:
             N.tarefa.liberar()
 
@@ -272,7 +296,7 @@ def responder_automatico(digitos, msg_id=None):
         N.enviar("Este processo ainda não tem análise. Toque em 🧠 Analisar e, depois, em Responder.")
         return
     m = nova_minuta(digitos, "Resposta (o Claude escolhe o tipo)", "redigir")
-    m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.relative_to(N.BASE)),
+    m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.resolve()),
               "modelos": [{"id": x.get("id"), "nome": x.get("nome"), "tipo_sei": x.get("tipo_sei"),
                            "arquivo": f"modelos/{x.get('arquivo')}"} for x in PN.ler_modelos()]})
     rv = arq_revisao(digitos)

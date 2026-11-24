@@ -957,6 +957,12 @@ def conferir_reservatorio(conf, ent):
              f"O volume abaixo usa como premissa a vazão estimada de antes da ocupação ({fmt(q_pre * 1000, 1)} L/s), "
              f"calculada com o coeficiente C = {fmt(c_pre)} definido na alínea a.",
              f"{LEI}, art. 15, inciso V, alínea a (coeficiente antes da ocupação); arts. 7º e 11", fonte=fo)
+    elif qs_orif is not None and qs_proj is not None and qs_proj > q_pre * (1 + CRIT["tol"]):
+        item(sec, "Vazão de saída", "VERIFICAR",
+             f"Vazão de saída total declarada de {fmt(qs_proj * 1000, 1)} L/s, maior que a de antes da "
+             f"ocupação ({fmt(q_pre * 1000, 1)} L/s, com C = {fmt(c_pre)}, T = {fmt(T, 0)} anos e tc = {fmt(tc, 1)} min). "
+             f"A descarga estimada pelo orifício de fundo é de {fmt(qs_orif * 1000, 1)} L/s.",
+             f"{LEI}, art. 15, inciso V, alínea a; arts. 7º e 11", fonte=fo)
     elif qs > q_pre * (1 + CRIT["tol"]):
         item(sec, "Vazão de saída", "VERIFICAR", f"Vazão de saída de {fmt(qs * 1000, 1)} L/s, maior que a de antes da "
              f"ocupação ({fmt(q_pre * 1000, 1)} L/s, com C = {fmt(c_pre)}, T = {fmt(T, 0)} anos e tc = {fmt(tc, 1)} min).",

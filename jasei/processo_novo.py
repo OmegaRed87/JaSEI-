@@ -19,6 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from contextlib import nullcontext
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -469,7 +470,10 @@ def classificar_novo(nid):
         N.enviar(N.msg_ocupado(), botoes={"inline_keyboard": [[N.b("🔄 Classificar agora", f"np:cl:{nid}")]]})
         return
     if not AN.achar_claude():
-        alterar_novo(nid, classificacao=classificacao_padrao(n), aviso_classificacao="pelo nome dos arquivos (o Claude não estava disponível)")
+        if n.get("classificacao"):
+            N.enviar("⚠️ O Claude não está disponível. A classificação anterior foi mantida.")
+        else:
+            alterar_novo(nid, classificacao=classificacao_padrao(n), aviso_classificacao="pelo nome dos arquivos (o Claude não estava disponível)")
         mostrar_novo(nid)
         return
     painel = N.Painel(f"Classificando {N.plural(len(n['arquivos']), 'documento')}", "📋")
@@ -478,21 +482,50 @@ def classificar_novo(nid):
 
     def alvo():
         try:
-            arq = caminho_novo(nid)
-            inicio = time.time()
-            codigo, saida = AN.rodar_claude(AN.instrucao_de("classificar-anexos.md", str(arq.relative_to(N.BASE))), painel)
-            novo = ler_novo(nid) or {}
-            cl = novo.get("classificacao") or []
-            if arq.stat().st_mtime >= inicio - 5 and len(cl) == len(novo.get("arquivos", [])):
-                novo.pop("aviso_classificacao", None)
-                for c, a in zip(cl, novo["arquivos"]):          # caminho sempre o real
-                    c["arquivo"], c["caminho"] = a["arquivo"], a["caminho"]
-                gravar_novo(novo)
-                painel.concluir("Concluído. Confira a classificação na mensagem abaixo.")
-            else:
-                alterar_novo(nid, classificacao=classificacao_padrao(novo),
-                             aviso_classificacao="pelo nome dos arquivos: " + N.sem_tags(Q.explicar_claude(codigo, saida))[:150])
-                painel.concluir("O Claude não classificou; usei o nome dos arquivos. Confira abaixo.", "⚠️")
+            with RT.trava_processo(n["numero"]) if n.get("numero") else nullcontext():
+                anterior = ler_novo(nid)
+                if not anterior:
+                    painel.concluir("O processo novo não foi encontrado.", "⚠️")
+                    return
+                arq = caminho_novo(nid)
+                instr = AN.instrucao_de("classificar-anexos.md", str(arq.relative_to(N.BASE)))
+                vigente = RT.SaidaVigente(arq)
+                try:
+                    codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente)
+                    erro = ""
+                    if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida):
+                        erro = Q.explicar_claude(codigo or 1, saida)
+                    else:
+                        novo = ler_novo(nid) if vigente.mudou() else None
+                        cl = novo.get("classificacao") if isinstance(novo, dict) else None
+                        arquivos = anterior["arquivos"]
+                        if (not isinstance(cl, list) or novo.get("id") != nid
+                                or novo.get("numero") != anterior.get("numero")
+                                or len(cl) != len(arquivos)
+                                # nome e caminho vêm do arquivo real (abaixo); o Claude pode escrevê-los diferente
+                                or not all(isinstance(c, dict)
+                                           and isinstance(c.get("tipo_sei"), str) and c["tipo_sei"].strip()
+                                           and all(isinstance(c.get(k, ""), str)
+                                                   for k in ("nome_arvore", "data", "formato", "observacao"))
+                                           for c, a in zip(cl, arquivos))):
+                            erro = "A tarefa terminou sem gravar uma classificação válida para todos os arquivos."
+                    if erro:
+                        vigente.restaurar()
+                        if anterior.get("classificacao"):
+                            painel.concluir(erro, "⚠️")
+                        else:
+                            alterar_novo(nid, classificacao=classificacao_padrao(anterior),
+                                         aviso_classificacao="pelo nome dos arquivos: " + N.sem_tags(erro)[:150])
+                            painel.concluir("O Claude não classificou; usei o nome dos arquivos. Confira abaixo.", "⚠️")
+                    else:
+                        novo.pop("aviso_classificacao", None)
+                        for c, a in zip(cl, arquivos):          # caminho sempre o real
+                            c["arquivo"], c["caminho"] = a["arquivo"], a["caminho"]
+                        gravar_novo(novo)
+                        painel.concluir("Concluído. Confira a classificação na mensagem abaixo.")
+                except BaseException:
+                    vigente.restaurar()
+                    raise
             mostrar_novo(nid)
         finally:
             N.tarefa.liberar()
@@ -985,3 +1018,4 @@ import jasei.usuarios as US  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.menu as MN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
+import jasei.rotinas as RT  # noqa: E402
