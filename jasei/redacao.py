@@ -209,6 +209,9 @@ def nova_minuta(digitos, tipo, modo, texto_usuario=""):
     return m
 
 
+_REDACOES_ATIVAS = {}
+
+
 def processar_minuta(mid, titulo, depois=None):
     """Chama o Claude Code para redigir, revisar ou ajustar a minuta (com barra). depois(mid): o que fazer com o texto
     pronto (padrão: mostrar a minuta)."""
@@ -224,19 +227,38 @@ def processar_minuta(mid, titulo, depois=None):
     painel.atualizar(None, etapa="O Claude está redigindo o texto…",
                      detalhe="costuma levar de 1 a 4 min", forcar=True)
 
+    class _SaidaMinuta(RT.SaidaVigente):
+        descartada = False
+
+        def __enter__(self):
+            _REDACOES_ATIVAS[self.arq] = self
+            return self
+
+        def __exit__(self, *_):
+            _REDACOES_ATIVAS.pop(self.arq)
+            if self.descartada:
+                # O executor ainda pode ter gravado depois do descarte.
+                self.arq.unlink(missing_ok=True)
+
+        def restaurar(self):
+            if not self.descartada:
+                return super().restaurar()
+
     def alvo():
         try:
-            with RT.trava_processo(m["numero"]):
-                arq = caminho_minuta(mid)
+            with RT.trava_processo(m["numero"]), _SaidaMinuta(caminho_minuta(mid)) as vigente:
+                arq = vigente.arq
                 anterior = ler_minuta(mid)
                 if not anterior:
                     painel.concluir("A minuta não foi encontrada.", "⚠️")
                     return
                 antes = anterior.get("texto", "")
                 instr = AN.instrucao_de("redigir-documento.md", f"{m['numero']} {arq}")
-                vigente = RT.SaidaVigente(arq)
                 try:
                     codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente)
+                    if vigente.descartada:
+                        painel.concluir("Minuta descartada.")
+                        return
                     if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida):
                         vigente.restaurar()
                         painel.concluir(Q.explicar_claude(codigo or 1, saida), "⚠️")
@@ -267,6 +289,9 @@ def processar_minuta(mid, titulo, depois=None):
                 except BaseException:
                     vigente.restaurar()
                     raise
+            if vigente.descartada:
+                painel.concluir("Minuta descartada.")
+                return
             painel.concluir("Texto pronto. Confira abaixo.")
             (depois or mostrar_minuta)(mid)
             if novo.get("justificativas"):          # 2026-10-26.1: o material do analista já vai junto
@@ -866,7 +891,11 @@ def tratar_botao_minuta(acao, resto, msg_id):
             gravar_minuta(m)
             mostrar_minuta(resto, msg_id)
     elif acao == "mx":
-        caminho_minuta(resto).unlink(missing_ok=True)
+        arq = caminho_minuta(resto)
+        vigente = _REDACOES_ATIVAS.get(arq)
+        if vigente is not None:
+            vigente.descartada = True
+        arq.unlink(missing_ok=True)
         N.editar(msg_id, "✖️ Minuta descartada.")
     elif acao == "mf":
         enviar_justificativas(resto)
@@ -1166,10 +1195,14 @@ def produzir_analise(digitos, nid=""):
     except Exception:
         a = {}
     analise_em = datetime.fromtimestamp((pasta / "analise.json").stat().st_mtime).isoformat(timespec="minutes")
+    pend = [str(x).strip() for x in (a.get("pendencias") or []) if str(x).strip()]
+    pendencias_hash = hashlib.sha256(json.dumps(pend, ensure_ascii=False).encode("utf-8")).hexdigest()
     r = ler_revisao(digitos)
-    if not r or r.get("analise_em") != analise_em:      # análise nova: revisão nova
-        pend = [str(x).strip() for x in (a.get("pendencias") or []) if str(x).strip()]
-        r = {"numero": numero, "analise_em": analise_em, "profundidade": a.get("profundidade", ""),
+    mesma_revisao = r and (r["pendencias_hash"] == pendencias_hash if "pendencias_hash" in r
+                          else r.get("analise_em") == analise_em)
+    if not mesma_revisao:
+        r = {"numero": numero, "analise_em": analise_em, "pendencias_hash": pendencias_hash,
+             "profundidade": a.get("profundidade", ""),
              "itens": [{"texto": t, "status": "pendente"} for t in pend], "nid": nid}
         gravar_revisao(digitos, r)
     tipo = " aprofundada" if r.get("profundidade") == "minuciosa" else ""

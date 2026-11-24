@@ -488,7 +488,9 @@ def classificar_novo(nid):
                     painel.concluir("O processo novo não foi encontrado.", "⚠️")
                     return
                 arq = caminho_novo(nid)
-                instr = AN.instrucao_de("classificar-anexos.md", str(arq.relative_to(N.BASE)))
+                tipos = (N.BASE / "estado" / "_tipos_externo.json").resolve()
+                instr = AN.instrucao_de("classificar-anexos.md",
+                                       f"`novo.json` em `{arq.resolve()}`; lista oficial em `{tipos}`")
                 vigente = RT.SaidaVigente(arq)
                 try:
                     codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente)
