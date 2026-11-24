@@ -2059,6 +2059,9 @@ def conferir_terraplenagem(conf, ent):
                 item(sec, f"{nome}: item 3.2", "VERIFICAR", f"Volume de {lado} da rua não encontrado nos documentos "
                      "analisados" + (f" (pela semi-distância: {fmt(calc, 1)} m³)" if calc else "") + ".",
                      f"{PAV}, item 3.2", fonte=fo)
+            elif not conflitos and len(est) > 1 and None in areas:
+                item(sec, nome, "ALERTA", f"Volume de {lado}: faltam as áreas das seções para conferir o volume declarado.",
+                     fonte=fo)
             elif calc is not None and abs(decl - calc) > 0.5 and diverge(decl, calc):
                 item(sec, f"{nome}: item 2.4.5, inciso II", "VERIFICAR", f"Volume de {lado} declarado de {fmt(decl, 1)} m³; "
                      f"pelas áreas das seções da nota de serviço (método da semi-distância), {fmt(calc, 1)} m³.",

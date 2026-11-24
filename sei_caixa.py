@@ -3568,7 +3568,15 @@ def analise_de_outra_unidade(numero, chaves, ids, docs, pasta_proc):
         return None
 
 
-def extra_mais_recente(pasta_ant, pasta_proc, nome):
+def data_da_analise(arq):
+    try:
+        dados = json.loads(arq.read_text(encoding="utf-8"))
+        return datetime.fromisoformat(str(dados.get("analisado_em", ""))).timestamp()
+    except (OSError, ValueError, AttributeError, OverflowError):
+        return arq.stat().st_mtime
+
+
+def extra_mais_recente(pasta_ant, pasta_proc, nome, *, incluir_destino=False):
     """Arquivo de análise (analise.json, minuta.md…) mais novo do processo entre as coletas anteriores.
     A análise profunda grava na coleta mais recente, que pode ser mais nova que a "pasta" do estado/;
     copiar só da pasta do estado/ trazia de volta a análise antiga e a profunda se perdia."""
@@ -3579,6 +3587,10 @@ def extra_mais_recente(pasta_ant, pasta_proc, nome):
             achados.append(arq)
     if pasta_ant and (pasta_ant / nome).exists() and pasta_ant.resolve() != pasta_proc.resolve():
         achados.append(pasta_ant / nome)
+    if incluir_destino and (pasta_proc / nome).exists():
+        achados.append(pasta_proc / nome)
+    if incluir_destino:
+        return max(achados, key=lambda a: (data_da_analise(a), a.stat().st_mtime), default=None)
     return max(achados, key=lambda a: a.stat().st_mtime) if achados else None
 
 
@@ -3591,16 +3603,43 @@ EXTRAS_DA_ANALISE = (("analise.json", "analise.json"), ("minuta.md", "minuta.md"
 
 
 def copiar_extras(pasta_ant, pasta_proc, nomes=EXTRAS_DA_ANALISE):
+    base = None
     for nome, novo in nomes:
-        arq = extra_mais_recente(pasta_ant, pasta_proc, nome)
+        incremental = (nome, novo) == ("analise.json", "analise_anterior.json")
+        arq = extra_mais_recente(pasta_ant, pasta_proc, nome, incluir_destino=incremental)
         if arq:
             destino = pasta_proc / novo
+            if incremental:
+                base = arq
+                if destino.exists() and destino.samefile(arq):
+                    continue
             # M-20261107-1: a profunda gravada hoje nesta pasta (fila contínua rodando junto com a varredura) não
             # pode ser trocada pela análise antiga de outra coleta: só copia se o arquivo daqui for mais velho
-            if destino.exists() and destino.stat().st_mtime >= arq.stat().st_mtime:
+            if not incremental and destino.exists() and destino.stat().st_mtime >= arq.stat().st_mtime:
                 continue
             pasta_proc.mkdir(parents=True, exist_ok=True)
             shutil.copy2(arq, destino)
+    return base
+
+
+def novidades_da_analise(base, chaves, docs):
+    try:
+        prev = json.loads((base.parent / "dados.json").read_text(encoding="utf-8"))
+        desde = prev.get("coletado_em", "")[:16]
+        # Uma coleta posterior pode ter sobrescrito os dados do dia sem publicar nova análise.
+        if desde and datetime.fromisoformat(desde).timestamp() > data_da_analise(base):
+            prev, desde = {}, ""
+    except (OSError, ValueError):
+        prev, desde = {}, ""
+    chaves_antes = set(chaves_andamentos(prev.get("andamentos", [])))
+    documentos = prev.get("documentos", [])
+    ids_antes = {d.get("id") for d in documentos}
+    nao_lidos_antes = {d.get("id") for d in documentos
+                       if d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu", "nao_lido")}
+    return {"desde": desde or base.parent.parent.name,
+            "andamentos": [c.split("|", 2)[2] for c in chaves if c not in chaves_antes][:30],
+            "ids_novos": [d["id"] for d in docs if d["id"] not in ids_antes],
+            "ids_antes_nao_lidos": sorted(nao_lidos_antes)}
 
 
 ARQ_LIDOS_NA_COMPLETA = "_lidos_na_completa.json"
@@ -3796,17 +3835,11 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     reg["houve_andamento"] = True
     print(f"      {reg['andamento_status']}")
     if anterior and pasta_ant and (pasta_ant / "dados.json").exists():
-        prev_dados = json.loads((pasta_ant / "dados.json").read_text(encoding="utf-8"))
-        ids_antes = {d.get("id") for d in prev_dados.get("documentos", [])}
-        nao_lidos_antes = {d.get("id") for d in prev_dados.get("documentos", [])
-                           if d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu", "nao_lido")}
-        reg["_novidades_analise"] = {
-            "desde": anterior.get("coletado_em", "")[:16],
-            "andamentos": [c.split("|", 2)[2] for c in chaves if c not in set(anterior.get("chaves", []))][:30],
-            "ids_novos": [d["id"] for d in docs if d["id"] not in ids_antes],
-            "ids_antes_nao_lidos": sorted(nao_lidos_antes)}
-        copiar_extras(pasta_ant, pasta_proc, (("analise.json", "analise_anterior.json"),
-                                              ("correcao.json", "correcao.json"), ("revisao.json", "revisao_anterior.json")))
+        base = copiar_extras(pasta_ant, pasta_proc, (("analise.json", "analise_anterior.json"),
+                                                    ("correcao.json", "correcao.json"),
+                                                    ("revisao.json", "revisao_anterior.json")))
+        if base:
+            reg["_novidades_analise"] = novidades_da_analise(base, chaves, docs)
         if (pasta_ant / "analises_docs").exists() and pasta_ant.resolve() != pasta_proc.resolve():
             shutil.copytree(pasta_ant / "analises_docs", pasta_proc / "analises_docs", dirs_exist_ok=True)
 
