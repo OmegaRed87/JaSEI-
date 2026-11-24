@@ -1691,9 +1691,14 @@ def conferir_pavimento(conf, ent):
         cbr_sl, cbr_sub = num(v.get("cbr_subleito")), num(v.get("cbr_substituicao"))
         esp_sub = v.get("espessura_substituicao_cm")
         substituido = cbr_sub is not None or bool(esp_sub)
-        # sem o CBR adotado declarado: o do subleito original, ou o da troca quando ela leva um subleito < 8% a ≥ 8%
+        # Sem CBR adotado, usa o menor dos dois se conhecidos, salvo a troca que leva o subleito de < 8% a ≥ 8%.
         troca_valida = cbr_sl is not None and cbr_sl < 8 and cbr_sub is not None and cbr_sub >= 8
-        cbr_proj = num(v.get("cbr_dimensionamento"), cbr_sub if troca_valida else cbr_sl)
+        cbr_padrao = cbr_sl
+        if troca_valida:
+            cbr_padrao = cbr_sub
+        elif cbr_sl is not None and cbr_sub is not None:
+            cbr_padrao = min(cbr_sl, cbr_sub)
+        cbr_proj = num(v.get("cbr_dimensionamento"), cbr_padrao)
         if cbr_sl is None:
             item(sec, f"{nome}: subleito", "ALERTA", "CBR (índice de suporte) do subleito original não encontrado nos "
                  "documentos analisados: a necessidade de substituição e de espessura mínima de 1,00 m não foi verificada.",

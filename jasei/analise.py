@@ -1306,7 +1306,7 @@ def conferir_medicao(digitos, refazer=False):
                   lambda: mostrar_medicao(digitos), "lê boletim, contrato e medições anteriores; 5 a 15 min")
 
 
-def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min", manual=False):
+def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min", manual=False, contexto=""):
     """Roda um comando do Claude Code sobre um processo, com barra, e chama depois() se gravou o arquivo."""
     if N.tarefa.ocupada():
         N.enviar(N.msg_ocupado())
@@ -1359,26 +1359,45 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
                     depois(pasta_atual)
             else:
-                codigo, saida = rodar_claude(instrucao_de(comando, arg), painel, manual=manual)
-            arq = (pasta_do_processo(numero) or pasta) / arquivo_saida
-            if arquivo_saida == "analise.json" or comando == "conferir-calculos.md" or (
-                    arq.exists() and arq.stat().st_mtime >= inicio - 5):
-                if arquivo_saida == "revisao.json":
-                    carimbar_revisao(arq)
-                if comando != "conferir-calculos.md":
+                with RT.trava_processo(numero):
+                    pasta_atual = pasta_do_processo(numero) or pasta
+                    arq = pasta_atual / arquivo_saida
+                    instrucao = instrucao_de(comando, f"{arg} {contexto}".strip(), pasta_atual)
+                    vigente = RT.SaidaVigente(arq)
+                    try:
+                        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
+                        interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+                        if codigo or interrompida:
+                            vigente.restaurar()
+                            painel.concluir(Q.explicar_claude(codigo or 1, saida), "⚠️")
+                            return
+                        try:
+                            atual = json.loads(arq.read_text(encoding="utf-8")) if vigente.mudou() else None
+                        except (OSError, ValueError):
+                            atual = None
+                        if not isinstance(atual, dict) or not atual:
+                            vigente.restaurar()
+                            painel.concluir("A tarefa terminou sem gravar um novo resultado válido.", "⚠️")
+                            return
+                    except Exception:
+                        vigente.restaurar()
+                        raise
+                    if arquivo_saida == "revisao.json":
+                        carimbar_revisao(arq)
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
                     depois()
-                if N.PLANO_APOS_ANALISE and N.PLANO_AUTO_MIN and US.nivel_de(N.chat_atual()) == "admin":
-                    time.sleep(3)                 # a leitura disparada no fim da chamada já está em curso
-                    for _ in range(90):
-                        if not Q.PLANO["rodando"]:
-                            break
-                        time.sleep(1)
-                    if Q.PLANO["ok"] and Q.PLANO["dados"].get("lido_em", "") >= datetime.fromtimestamp(inicio).isoformat():
-                        N.enviar(Q.texto_plano_agora().replace("Plano do Claude agora", "Plano depois desta análise"),
-                               html=True)
-            else:
-                painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
+            if arquivo_saida == "analise.json":
+                painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
+                depois()
+            if N.PLANO_APOS_ANALISE and N.PLANO_AUTO_MIN and US.nivel_de(N.chat_atual()) == "admin":
+                time.sleep(3)                 # a leitura disparada no fim da chamada já está em curso
+                for _ in range(90):
+                    if not Q.PLANO["rodando"]:
+                        break
+                    time.sleep(1)
+                if Q.PLANO["ok"] and Q.PLANO["dados"].get("lido_em", "") >= datetime.fromtimestamp(inicio).isoformat():
+                    N.enviar(Q.texto_plano_agora().replace("Plano do Claude agora", "Plano depois desta análise"),
+                           html=True)
         finally:
             N.tarefa.liberar()
 
@@ -1436,9 +1455,9 @@ def mostrar_revisao(digitos, enviar_arquivo_md=True):
 
 def revisao_processual(digitos, contexto=""):
     numero = N.modulo_resumo().formatar_numero(digitos)
-    tarefa_claude(f"Revisão processual de {numero}", "🔎", f"{numero} {contexto}".strip(), "revisar-processo.md",
+    tarefa_claude(f"Revisão processual de {numero}", "🔎", numero, "revisar-processo.md",
                   "revisao.json", lambda: mostrar_revisao(digitos),
-                  "confere documentação, normas, resposta e competência; 5 a 15 min")
+                  "confere documentação, normas, resposta e competência; 5 a 15 min", contexto=contexto)
 
 
 def contar_sem_analise():

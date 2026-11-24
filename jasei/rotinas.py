@@ -327,6 +327,13 @@ class _ArquivoVigente:
             temporario.unlink(missing_ok=True)
 
 
+class SaidaVigente(_ArquivoVigente):
+    """Saída avulsa que pode ser restaurada entre tentativas do Claude."""
+
+    def restaurar(self):
+        return super().restaurar(self.versao_atual())
+
+
 class AnaliseVigente(_ArquivoVigente):
     """Análise e insumos de cálculo que a tentativa pode sobrescrever sob a trava do processo."""
 
