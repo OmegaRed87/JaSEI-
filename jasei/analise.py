@@ -564,7 +564,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
         grava = "`analises_docs/NNN.json`"
     elif arquivo_comando == "conferir-calculos.md":
         grava = "`calculos_entrada.json` e `pranchas_conferidas.md` (registro imediato das pranchas)"
-    elif arquivo_comando.startswith("analisar"):
+    elif arquivo_comando.startswith("analisar") or arquivo_comando == "atualizar-analise.md":
         grava = ("o analise.json e os demais arquivos de saída exigidos pelo comando "
                  "(inclusive calculos_entrada.json quando exigido)")
     # Caminho exato da pasta: sem ele o modelo procura "26.18…" e a pasta é "26_18…" (no comparativo de 18/10/2026

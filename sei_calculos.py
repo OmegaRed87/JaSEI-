@@ -428,8 +428,8 @@ def conferir_rede(conf, ent):
         ref, fo = t["ref"], t["fonte"]
         afl = [trechos[a] for a in chegam.get(t["pv_mont"], [])]
         up = set().union(*(a["up"] for a in afl))   # trechos de montante, cada um uma vez (ramais que voltam a se unir)
-        sem_vazao = (t["A"] is None and t["A_acum"] is None and t["q_proj"] is None
-                     and (not afl or any(a["Q"] is None for a in afl)))
+        afluentes_sem_vazao = [a["ref"] for a in afl if a["Q"] is None]
+        sem_vazao = t["A"] is None and t["A_acum"] is None and t["q_proj"] is None and not afl
         t["A"] = t["A"] or 0.0
         a_up = sum(trechos[j]["A"] for j in up)
         if not t["A"] and t["A_acum"]:              # o projeto só trouxe a área acumulada
@@ -450,7 +450,7 @@ def conferir_rede(conf, ent):
         t["Q_p"] = i_p * t["sca_p"] / 0.36 / 1000            # m³/s com os parâmetros do próprio projeto
         t["qe"] = {j: q for a in afl for j, q in a["qe"].items()}   # vazão externa por origem, sem repetir
         t["q_ext"] = sum(t["qe"].values())          # vazão externa (reservatório) que chega de montante
-        if not t["sA"] and not t["qe"] and t["q_proj"] is not None:  # 2026-11-22.4: só origina vazão sem afluência externa
+        if not afluentes_sem_vazao and not t["sA"] and not t["qe"] and t["q_proj"] is not None:  # 2026-11-22.4: só origina vazão sem afluência externa
             t["Q"] = t["Q_p"] = t["q_ext"] = t["q_proj"] / 1000
             t["qe"] = {k: t["q_ext"]}
             t["sem_area"] = True
@@ -460,11 +460,14 @@ def conferir_rede(conf, ent):
         else:
             t["Q"] += t["q_ext"]
             t["Q_p"] += t["q_ext"]
-        if sem_vazao:
+        if sem_vazao or afluentes_sem_vazao:
             t["Q"] = t["Q_p"] = None
-            item(sec, ref, "ALERTA", "Falta base para calcular a vazão do trecho.", fonte=fo)
+            detalhe = (": " + "; ".join(f"falta a vazão do afluente {a}" for a in afluentes_sem_vazao)
+                       if afluentes_sem_vazao else "")
+            item(sec, ref, "ALERTA", f"Falta base para calcular a vazão do trecho{detalhe}.",
+                 fonte=fo)
         passagem = not t["sA"] and bool(t["qe"]) and not t.get("sem_area")
-        if passagem and t["q_proj"] is not None and diverge(t["q_proj"], t["Q_p"] * 1000):
+        if passagem and t["Q_p"] is not None and t["q_proj"] is not None and diverge(t["q_proj"], t["Q_p"] * 1000):
             item(sec, ref, "VERIFICAR", f"Vazão declarada de {fmt(t['q_proj'], 1)} L/s não confere com a "
                  f"continuidade das vazões externas ({fmt(t['Q_p'] * 1000, 1)} L/s; diferença de "
                  f"{fmt(abs(t['q_proj'] - t['Q_p'] * 1000), 1)} L/s).", fonte=fo)
@@ -574,7 +577,8 @@ def conferir_rede(conf, ent):
             item(sec, ref, "VERIFICAR", f"Declividade nula ou negativa: cota de fundo {fmt(t['cf_m'], 3)} "
                  f"{_no(t['pv_mont'])} e {fmt(t['cf_j'], 3)} {_no(t['pv_jus'])}.",
                  "Manning (escoamento por gravidade)", "bibliografia", fonte=fo)
-            t.update({"Qp": 0, "hd": None, "V": 0, "tc_j": t["tc"], "tc_j_p": t["tc_p"]})
+            t.update({"Qp": 0, "hd": None, "V": None if afluentes_sem_vazao else 0,
+                      "tc_j": t["tc"], "tc_j_p": t["tc_p"]})
             continue
         nr = False
         if not t["n_proj"] and t["q_proj"] and (t["hd_proj"] is not None or t["v_proj"]):
@@ -651,7 +655,7 @@ def conferir_rede(conf, ent):
             if degrau > CRIT["degrau_pv"]:
                 item(sec, ref, "ALERTA", f"Degrau de {fmt(degrau)} m {_no(t['pv_mont'])}, acima de 2,0 m, salvo "
                      "situações específicas de projeto.", f"{DIR}, item 4.5.2", fonte=fo)
-        if t["q_proj"] is not None:
+        if t["q_proj"] is not None and t["Q_p"] is not None:
             qd = t["q_proj"] / 1000
             if not passagem and diverge(qd, t["Q_p"]):
                 q_afl = [a["q_proj"] for a in afl]
