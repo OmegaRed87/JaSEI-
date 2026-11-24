@@ -1312,7 +1312,8 @@ def _saida_avulsa_valida(atual, arquivo, contexto):
     itens = atual["itens"]
     if arquivo == "medicao.json":
         return (isinstance(atual.get("resumo"), str) and isinstance(atual.get("pendencias"), list)
-                and all(isinstance(it, dict) and isinstance(it.get("situacao", ""), str) for it in itens))
+                and all(isinstance(it, dict) and isinstance(it.get("item"), str) and bool(it["item"].strip())
+                        and it.get("situacao") in ("confere", "diverge", "não verificável") for it in itens))
     return (atual.get("contexto") == (contexto or "processo")
             and all(isinstance(atual.get(k), str) for k in ("revisado_em", "checklist", "conclusao"))
             and isinstance(atual.get("recomendacoes"), list)
@@ -1322,9 +1323,12 @@ def _saida_avulsa_valida(atual, arquivo, contexto):
                     for it in itens))
 
 
-def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=False):
+def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=False, remessa=None):
     """Executa e valida a saída com a trava do processo já adquirida pelo chamador."""
-    instrucao = instrucao_de(comando, f"{numero} {contexto}".strip(), arq.parent)
+    argumento = f"{numero} {contexto}".strip()
+    if remessa:
+        argumento += " " + json.dumps(remessa, ensure_ascii=False)
+    instrucao = instrucao_de(comando, argumento, arq.parent)
     vigente = RT.SaidaVigente(arq)
     try:
         codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
@@ -1336,7 +1340,9 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
             atual = json.loads(arq.read_text(encoding="utf-8")) if vigente.mudou() else None
         except (OSError, ValueError):
             atual = None
-        if not _saida_avulsa_valida(atual, arq.name, contexto):
+        if (not _saida_avulsa_valida(atual, arq.name, contexto)
+                # sem remessa_chave (remessa não identificada) aceita como antes, para não repetir toda noite
+                or (remessa and atual.get("remessa_chave") not in (None, remessa["chave"]))):
             vigente.restaurar()
             return 0, "A tarefa terminou sem gravar um novo resultado válido e completo."
     except Exception:
@@ -1809,7 +1815,7 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
     fila = fila[:limite] if limite else fila
     feitos, problemas = 0, []
     painel = painel or N.Painel("Verificação das saídas", "📤")
-    for i, (_, numero, ctx, chave, arq_estado) in enumerate(fila, 1):
+    for i, (data, numero, ctx, chave, arq_estado) in enumerate(fila, 1):
         if N.tarefa.parar:
             break
         painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"Saída {i} de {len(fila)}: {numero}", forcar=True)
@@ -1817,8 +1823,10 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
             pasta = pasta_do_processo(numero)
             if not pasta:
                 continue
+            # A coleta forma a chave da remessa como data|destino.
+            remessa = {"chave": chave, "destino": chave.partition("|")[2], "data": data} if chave else None
             codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", pasta / "revisao.json", painel,
-                                                   contexto=ctx)
+                                                   contexto=ctx, remessa=remessa)
             if codigo:
                 painel.concluir(erro, "⚠️")
                 return feitos, problemas

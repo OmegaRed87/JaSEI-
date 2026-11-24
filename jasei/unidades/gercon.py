@@ -377,7 +377,6 @@ def pre_parecer(digitos, modalidade=""):
     pac = ler_pacote(digitos) or {}
     base = {"modalidade": PACOTES.get(modalidade, (modalidade,))[0] if modalidade else "",
             "minutas": [str(RD.caminho_minuta(mid)) for mid in pac.get("feitos", []) if RD.caminho_minuta(mid).exists()]}
-    N._gravar_json_atomico(arq, base)
     numero = N.modulo_resumo().formatar_numero(digitos)
     painel = N.Painel(f"Pré-parecer de {numero}", "🔎")
     painel.atualizar(None, etapa="O Claude está conferindo a instrução contra o banco de exigências…",
@@ -385,14 +384,34 @@ def pre_parecer(digitos, modalidade=""):
 
     def alvo():
         try:
-            inicio = time.time()
-            codigo, saida = AN.rodar_claude(AN.instrucao_de("pre-parecer.md", f"{numero} {arq}"), painel)
-            r = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
-            if arq.stat().st_mtime < inicio - 5 or not r.get("itens"):
-                painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
+            with RT.trava_processo(numero):
+                vigente = RT.SaidaVigente(arq)
+                mensagem = None
+                try:
+                    N._gravar_json_atomico(arq, base)
+                    insumos = RT.SaidaVigente(arq)   # repõe a base se rodar_claude repetir a tentativa
+                    instrucao = AN.instrucao_de("pre-parecer.md", f"{numero} {arq}")
+                    codigo, saida = AN.rodar_claude(instrucao, painel, vigente=insumos)
+                    interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+                    if codigo or interrompida:
+                        erro = Q.explicar_claude(codigo or 1, saida)
+                    else:
+                        try:
+                            r = json.loads(arq.read_text(encoding="utf-8")) if insumos.mudou() else None
+                        except (OSError, ValueError):
+                            r = None
+                        if _pre_parecer_valido(r):
+                            mensagem = texto_pre_parecer(numero, r)
+                        else:
+                            erro = "A tarefa terminou sem gravar um pré-parecer válido e completo."
+                finally:
+                    if mensagem is None:
+                        vigente.restaurar()
+            if mensagem is None:
+                painel.concluir(erro, "⚠️")
                 return
             painel.concluir("Pré-parecer pronto: o resultado está na mensagem abaixo.")
-            N.enviar(texto_pre_parecer(numero, r), html=True)
+            N.enviar(mensagem, html=True)
         finally:
             N.tarefa.liberar()
 
@@ -400,6 +419,18 @@ def pre_parecer(digitos, modalidade=""):
         painel.concluir(N.msg_ocupado(), "⏳")
         return
     N.em_thread(alvo)
+
+
+def _pre_parecer_valido(r):
+    if not isinstance(r, dict):
+        return False
+    itens = r.get("itens")
+    valores = r.get("valores", [])
+    return (isinstance(itens, list) and bool(itens)
+            and all(isinstance(i, dict) and i.get("situacao") in ("ok", "falta", "conferir")
+                    and isinstance(i.get("exigencia"), str) and bool(i["exigencia"].strip()) for i in itens)
+            and isinstance(valores, list)
+            and all(isinstance(v, dict) and isinstance(v.get("valor", ""), str) for v in valores))
 
 
 def texto_pre_parecer(numero, r, limite=30):
@@ -1664,5 +1695,6 @@ import jasei.sei_chrome as SC  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
 import jasei.usuarios as US  # noqa: E402
 import jasei.analise as AN  # noqa: E402
+import jasei.rotinas as RT  # noqa: E402
 import jasei.menu as MN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402

@@ -10,6 +10,7 @@ import sei_resumo
 
 
 NUMERO = "26.18.000000001-1"
+CHAVE_REMESSA = "23/11/2026 14:00|GERCON"
 REVISAO = {
     "contexto": "saida",
     "revisado_em": "2026-11-23 12:00",
@@ -35,7 +36,9 @@ class RevisaoCodexNTests(unittest.TestCase):
             raiz = Path(tmp)
             pasta = raiz / "coleta"
             pasta.mkdir()
-            dados = {"remessas_mantido_aberto": [{"chave": "teste", "data": "23/11/2026"}]} if remessa else {}
+            dados = {"remessas_mantido_aberto": [
+                {"chave": CHAVE_REMESSA, "data": "23/11/2026 14:00", "destino": "GERCON"}
+            ]} if remessa else {}
             (pasta / "dados.json").write_text(json.dumps(dados), encoding="utf-8")
             estado = raiz / "estado"
             estado.mkdir()
@@ -87,8 +90,9 @@ class RevisaoCodexNTests(unittest.TestCase):
     def test_b1_fila_publica_revisao_valida_sob_trava_com_restauracao(self):
         for remessa in (False, True):
             with self.subTest(remessa=remessa):
-                resultado, fila, atual, _, estado, args, trava = self.executar_fila(REVISAO, remessa=remessa)
-                self.assertEqual((resultado, fila, atual), ((1, []), 0, REVISAO))
+                revisao = {**REVISAO, "remessa_chave": CHAVE_REMESSA} if remessa else REVISAO
+                resultado, fila, atual, _, estado, args, trava = self.executar_fila(revisao, remessa=remessa)
+                self.assertEqual((resultado, fila, atual), ((1, []), 0, revisao))
                 self.assertTrue(estado.get("remessas_revisadas" if remessa else "saida_revisada"))
                 self.assertIsInstance(args.get("vigente"), AN.RT.SaidaVigente)
                 self.assertEqual(trava.args, (NUMERO,))
