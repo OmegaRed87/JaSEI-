@@ -966,12 +966,12 @@ def cmd_minutas():
     N.enviar("📝 <b>Minutas recentes</b>", html=True, botoes={"inline_keyboard": linhas})
 
 
-def oferecer_peca(digitos, nid="", recomendado=None):
+def oferecer_peca(digitos, nid="", recomendado=None, cartao_id=""):
     modelos = PN.ler_modelos()
     if not modelos:
         N.enviar("❌ Não encontrei os modelos de peça técnica desta unidade. Avise o administrador.")
         return
-    sufixo = f":{nid}" if nid else ""
+    sufixo = f":{nid}:{cartao_id}" if cartao_id else (f":{nid}" if nid else "")
     ordem = ([recomendado] if recomendado is not None else []) + [i for i in range(len(modelos)) if i != recomendado]
     linhas = [[N.b(("✅ " if i == recomendado else "") + (modelos[i].get("botao") or modelos[i]["nome"]),
                  f"pt:{digitos}:{i}{sufixo}")] for i in ordem]
@@ -1001,7 +1001,20 @@ def modelo_numerado(mod):
     return bool(mod.get("numerada", str(mod.get("id", "")).startswith("at_")))
 
 
-def gerar_peca(digitos, i, nid=""):
+def gerar_peca(digitos, i, nid="", cartao_id=None):
+    if cartao_id is None:
+        return _gerar_peca(digitos, i, nid)
+    with trava_revisao(digitos):
+        r = ler_revisao(digitos) or {}
+        if not cartao_id or cartao_id != r.get("cartao_id") or not r.get("concluida_em"):
+            N.enviar("⚠️ Esta revisão venceu. Veja a revisão vigente abaixo.")
+            _produzir_analise(digitos, r.get("nid", ""))
+            return
+        if conferir_cartao_pend(digitos, chave_revisao(r)):
+            _gerar_peca(digitos, i, nid)
+
+
+def _gerar_peca(digitos, i, nid):
     modelos = PN.ler_modelos()
     if not (0 <= i < len(modelos)):
         N.enviar("❌ Não encontrei este modelo. Toque de novo em 📝 Produzir documento.")
@@ -1183,6 +1196,18 @@ def chave_revisao(r):
     return r["pendencias_hash"][:16] + r["cartao_id"]
 
 
+_TRAVAS_REVISAO = {}
+_TRAVAS_REVISAO_GUARDA = threading.Lock()
+
+
+def trava_revisao(digitos):
+    chave = (sei_unidades.ativa(), so_digitos(digitos))
+    with _TRAVAS_REVISAO_GUARDA:
+        if chave not in _TRAVAS_REVISAO:
+            _TRAVAS_REVISAO[chave] = threading.Lock()
+        return _TRAVAS_REVISAO[chave]
+
+
 def conferir_cartao_pend(digitos, chave):
     r = ler_revisao(digitos)
     pasta = AN.pasta_do_processo(digitos)
@@ -1191,12 +1216,17 @@ def conferir_cartao_pend(digitos, chave):
             and r["pendencias_hash"] == pendencias_da_analise(pasta)[2]):
         return r
     N.enviar("⚠️ Esta revisão venceu. Veja a revisão vigente abaixo.")
-    produzir_analise(digitos, (r or {}).get("nid", ""))
+    _produzir_analise(digitos, (r or {}).get("nid", ""))
     return None
 
 
 def produzir_analise(digitos, nid=""):
     """📝 Produzir análise técnica: (analisa, se preciso) → revisão das pendências uma a uma → peça pelo modelo."""
+    with trava_revisao(digitos):
+        _produzir_analise(digitos, nid)
+
+
+def _produzir_analise(digitos, nid):
     numero = N.modulo_resumo().formatar_numero(digitos)
     pasta = AN.pasta_do_processo(digitos)
     if not pasta:
@@ -1339,7 +1369,7 @@ def fechar_revisao(digitos):
     modelos = PN.ler_modelos()
     alvo = "at_correcoes" if grupos["mantida"] else "at_aprovacao"
     recomendado = next((i for i, m in enumerate(modelos) if m.get("id") == alvo), None)
-    oferecer_peca(digitos, r.get("nid", ""), recomendado)
+    oferecer_peca(digitos, r.get("nid", ""), recomendado, cartao_id=r.get("cartao_id", ""))
 
 
 def tratar_botao_pend(resto, msg_id):
@@ -1349,48 +1379,49 @@ def tratar_botao_pend(resto, msg_id):
         return
     digitos, _, dados = arg.partition(":")
     chave, _, indice = dados.partition(":")
-    rv = conferir_cartao_pend(digitos, chave)
-    if not rv:
-        return
-    if sub in ("k", "d", "j", "v", "r"):
-        if not indice.isdecimal() or not 0 <= (i := int(indice)) < len(rv["itens"]):
+    with trava_revisao(digitos):
+        rv = conferir_cartao_pend(digitos, chave)
+        if not rv:
             return
-        if sub == "k":
-            marcar_pendencia(digitos, i, "mantida", msg_id)
-        elif sub == "d":
-            marcar_pendencia(digitos, i, "descartada", msg_id)
-        elif sub == "v":
-            mostrar_pendencia(digitos, i, msg_id)
-        elif sub == "j":
-            N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": f"{digitos}:{chave}:{i}", "ate": time.time() + 1800}
-            N.enviar(f"💬 Escreva a <b>justificativa</b> da pendência {i + 1} (ex.: \"a LI só é emitida pela SEFIC depois "
-                   "do projeto aprovado, porque o impacto depende do projeto a executar\").", html=True,
-                   botoes=MN.teclado("Justificativa"))
-        elif sub == "r":                             # vale como regra: entra nos aprendizados
-            if rv["itens"][i].get("justificativa"):
-                it = rv["itens"][i]
-                linha = (f"- {datetime.now():%d/%m/%Y} · {rv.get('numero', '')} · REGRA DO SERVIDOR (pendência que não se "
-                         f"exige): {it['texto'][:250]} → {it['justificativa'][:400]}\n")
-                antigas = AN.ARQ_APRENDIZADOS.read_text(encoding="utf-8").splitlines(keepends=True) if AN.ARQ_APRENDIZADOS.exists() \
-                    else ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
-                AN._gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
-                if msg_id:
-                    N.editar(msg_id, "⚖️ Guardado como regra: as próximas análises levam esta justificativa em conta.")
-    elif sub == "rs":                                # revisar de novo
-        for it in rv["itens"]:
-            it["status"] = "pendente"
-        rv.pop("concluida_em", None)
-        rv["cartao_id"] = uuid.uuid4().hex[:12]
-        gravar_revisao(digitos, rv)
-        produzir_analise(digitos, rv.get("nid", ""))
-    elif sub == "ka":                                # manter as restantes
-        for it in rv["itens"]:
-            if it["status"] == "pendente":
-                it["status"] = "mantida"
-        gravar_revisao(digitos, rv)
-        if msg_id:
-            N.editar(msg_id, "✅ As pendências restantes ficaram mantidas.")
-        fechar_revisao(digitos)
+        if sub in ("k", "d", "j", "v", "r"):
+            if not indice.isdecimal() or not 0 <= (i := int(indice)) < len(rv["itens"]):
+                return
+            if sub == "k":
+                marcar_pendencia(digitos, i, "mantida", msg_id)
+            elif sub == "d":
+                marcar_pendencia(digitos, i, "descartada", msg_id)
+            elif sub == "v":
+                mostrar_pendencia(digitos, i, msg_id)
+            elif sub == "j":
+                N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": f"{digitos}:{chave}:{i}", "ate": time.time() + 1800}
+                N.enviar(f"💬 Escreva a <b>justificativa</b> da pendência {i + 1} (ex.: \"a LI só é emitida pela SEFIC depois "
+                       "do projeto aprovado, porque o impacto depende do projeto a executar\").", html=True,
+                       botoes=MN.teclado("Justificativa"))
+            elif sub == "r":                             # vale como regra: entra nos aprendizados
+                if rv["itens"][i].get("justificativa"):
+                    it = rv["itens"][i]
+                    linha = (f"- {datetime.now():%d/%m/%Y} · {rv.get('numero', '')} · REGRA DO SERVIDOR (pendência que não se "
+                             f"exige): {it['texto'][:250]} → {it['justificativa'][:400]}\n")
+                    antigas = AN.ARQ_APRENDIZADOS.read_text(encoding="utf-8").splitlines(keepends=True) if AN.ARQ_APRENDIZADOS.exists() \
+                        else ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
+                    AN._gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
+                    if msg_id:
+                        N.editar(msg_id, "⚖️ Guardado como regra: as próximas análises levam esta justificativa em conta.")
+        elif sub == "rs":                                # revisar de novo
+            for it in rv["itens"]:
+                it["status"] = "pendente"
+            rv.pop("concluida_em", None)
+            rv["cartao_id"] = uuid.uuid4().hex[:12]
+            gravar_revisao(digitos, rv)
+            _produzir_analise(digitos, rv.get("nid", ""))
+        elif sub == "ka":                                # manter as restantes
+            for it in rv["itens"]:
+                if it["status"] == "pendente":
+                    it["status"] = "mantida"
+            gravar_revisao(digitos, rv)
+            if msg_id:
+                N.editar(msg_id, "✅ As pendências restantes ficaram mantidas.")
+            fechar_revisao(digitos)
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

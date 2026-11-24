@@ -2023,6 +2023,17 @@ def melhoria_relogio(agora):
     N.em_thread(avaliar_agentes, False, semana_iso(inicio.date()), chave)
 
 
+_CONTATO_DOSSIE = re.compile(
+    r"[\w.+%-]+@[\w.-]+\.[A-Za-z]{2,}"
+    r"|(?<!\w)(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})(?!\w)"
+    r"|(?<![\w\d])(?:\+?55[ .-]?)?(?:\(\d{2}\)[ .-]?|\d{2}[ .-]?)?\d{4,5}[- ]?\d{4}(?!\w)"
+)
+
+
+def _sanear_texto_dossie(texto):
+    return _CONTATO_DOSSIE.sub("[dado pessoal omitido]", texto)
+
+
 def dossie_qualidade(desde):
     """O que os servidores corrigiram e como saíram as minutas e as análises na semana (para o 🧭)."""
     md = ["# Qualidade da semana", "", f"Desde {desde:%d/%m/%Y}.", "", "## Correções dos servidores (aprendizados.md)", ""]
@@ -2032,14 +2043,15 @@ def dossie_qualidade(desde):
                   if any(x in l for x in dias)]
     except Exception:
         linhas = []
-    md += linhas or ["- nenhuma"]
+    md += [_sanear_texto_dossie(linha) for linha in linhas] or ["- nenhuma"]
     md += ["", "## correcao.json alterados na semana", ""]
     vistos = set()
     for arq in sorted((sei_unidades.raiz() / "caixa").glob("*/*/correcao.json"), key=lambda p: -p.stat().st_mtime):
         if arq.stat().st_mtime < desde.timestamp() or arq.parent.name in vistos:
             continue
         vistos.add(arq.parent.name)
-        md.append(f"- {arq.parent.name} ({arq.relative_to(N.BASE)}): {arq.read_text(encoding='utf-8')[:600]}")
+        trecho = _sanear_texto_dossie(arq.read_text(encoding="utf-8"))[:600]
+        md.append(f"- {arq.parent.name} ({arq.relative_to(N.BASE)}): {trecho}")
     if not vistos:
         md.append("- nenhum")
     md += ["", "## Minutas da semana", "", "| minuta | tipo | modo | status | versões | ajuste pedido | alertas | justif. |",
@@ -2053,8 +2065,10 @@ def dossie_qualidade(desde):
         if (m.get("criado_em") or "") < desde.isoformat(timespec="minutes") and arq.stat().st_mtime < desde.timestamp():
             continue
         n += 1
-        md.append(f"| {m.get('id')} | {m.get('tipo', '')[:40]} | {m.get('modo')} | {m.get('status')} | "
-                  f"{len(m.get('versoes') or [])} | {str(m.get('ajuste') or '')[:120]} | {len(m.get('alertas') or [])} | "
+        tipo = _sanear_texto_dossie(str(m.get("tipo") or ""))[:40]
+        ajuste = _sanear_texto_dossie(str(m.get("ajuste") or ""))[:120]
+        md.append(f"| {m.get('id')} | {tipo} | {m.get('modo')} | {m.get('status')} | "
+                  f"{len(m.get('versoes') or [])} | {ajuste} | {len(m.get('alertas') or [])} | "
                   f"{len(m.get('justificativas') or [])} |")
     if not n:
         md.append("| — | | | | | | | |")
@@ -2146,14 +2160,17 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
                 motivo = Q.explicar_claude(codigo, saida) if codigo else "A avaliação terminou sem gravar sugestões válidas."
                 painel.concluir(motivo, "⚠️")
             return
+        if not enviar_melhorias(pasta, res):
+            N.evento("melhoria", ok=False, manual=manual)
+            painel.concluir("O PDF ficou pendente de envio. Peça de novo com /melhorias.", "⚠️")
+            return
         d = ler_melhoria()
         d["feitas"] = (d.get("feitas", []) + [semana] + ([chave] if chave and chave != semana else []))[-60:]
         gravar_melhoria(d)
         sug = [s for s in res.get("sugestoes") or [] if isinstance(s, dict)]
         N.evento("melhoria", ok=True, sugestoes=len(sug), manual=manual,
                altas=sum(1 for s in sug if s.get("prioridade") == "alta"))
-        painel.concluir(f"{N.plural(len(sug), 'sugestão', 'sugestões')}. Os detalhes estão no PDF abaixo.")
-        enviar_melhorias(pasta, res)
+        painel.concluir(f"{N.plural(len(sug), 'sugestão', 'sugestões')}. Os detalhes estão no PDF enviado.")
     except Exception as e:
         N.evento("melhoria", ok=False, erro=repr(e)[:200])
         painel.concluir(f"A avaliação não terminou. Peça de novo com /melhorias.\n<code>{N.h_(repr(e))[:200]}</code>", "⚠️")
@@ -2206,7 +2223,7 @@ dl {{ margin: 0; display: grid; grid-template-columns: 38mm 1fr; gap: 3px 10px; 
 {''.join(cartoes)}{ant_html}{sem_html}</body></html>"""
     arq = pasta / "sugestoes.html"
     arq.write_text(html, encoding="utf-8")
-    N.enviar_arquivo(RD.html_para_pdf(arq), "📊 Sugestões de melhoria da semana (só leitura: nada foi alterado)")
+    return N.enviar_arquivo(RD.html_para_pdf(arq), "📊 Sugestões de melhoria da semana (só leitura: nada foi alterado)")
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

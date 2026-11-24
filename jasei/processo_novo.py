@@ -802,7 +802,8 @@ def tratar_botao_novo(acao, resto, msg_id):
         return
     if acao == "pt":
         partes = resto.split(":")
-        RD.gerar_peca(partes[0], int(partes[1]), partes[2] if len(partes) > 2 else "")
+        digitos, indice, *contexto = partes
+        RD.gerar_peca(digitos, int(indice), *contexto)
         return
     sub, _, nid = resto.partition(":")
     if sub == "inicio":
@@ -970,13 +971,14 @@ def responder_novo(acao, nid, texto):
     elif acao == "novo_justif":
         digitos, _, dados = nid.partition(":")
         chave, _, i = dados.partition(":")
-        if not RD.conferir_cartao_pend(digitos, chave) or not i.isdecimal():
-            return
-        if len(texto.strip()) < 5:
-            N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": nid, "ate": time.time() + 1800}
-            N.enviar("Escreva a justificativa com um pouco mais de detalhe.")
-            return
-        RD.marcar_pendencia(digitos, int(i), "justificada", justificativa=texto)
+        with RD.trava_revisao(digitos):
+            if not RD.conferir_cartao_pend(digitos, chave) or not i.isdecimal():
+                return
+            if len(texto.strip()) < 5:
+                N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": nid, "ate": time.time() + 1800}
+                N.enviar("Escreva a justificativa com um pouco mais de detalhe.")
+                return
+            RD.marcar_pendencia(digitos, int(i), "justificada", justificativa=texto)
     elif acao == "novo_pecanum":
         mid, _, depois = nid.partition(":")
         RD.gravar_numero_peca(mid, texto, depois or "orientacao")

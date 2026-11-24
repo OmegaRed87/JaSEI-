@@ -387,7 +387,7 @@ def conferir_rede(conf, ent):
              "L": num(t.get("extensao")), "ct_m": num(t.get("cota_terreno_mont")), "ct_j": num(t.get("cota_terreno_jus")),
              "cf_m": num(t.get("cota_fundo_mont")), "cf_j": num(t.get("cota_fundo_jus")),
              "mat": str(t.get("material") or "CONCRETO").upper().strip(), "dn": None,
-             "linhas": int(num(t.get("linhas"), 1) or 1), "A": num(t.get("area_ha"), 0.0) or 0.0,
+             "linhas": int(num(t.get("linhas"), 1) or 1), "A": num(t.get("area_ha")),
              "c": num(t.get("c")), "n_proj": num(t.get("n")), "q_proj": vazao_ls(t.get("q_proj_ls")),
              "v_proj": num(t.get("v_proj")), "hd_proj": None, "i_proj": None,
              "tc_proj": num(t.get("tc_proj")), "A_acum": num(t.get("area_acum_ha")), "fonte": t.get("fonte", ""),
@@ -428,6 +428,9 @@ def conferir_rede(conf, ent):
         ref, fo = t["ref"], t["fonte"]
         afl = [trechos[a] for a in chegam.get(t["pv_mont"], [])]
         up = set().union(*(a["up"] for a in afl))   # trechos de montante, cada um uma vez (ramais que voltam a se unir)
+        sem_vazao = (t["A"] is None and t["A_acum"] is None and t["q_proj"] is None
+                     and (not afl or any(a["Q"] is None for a in afl)))
+        t["A"] = t["A"] or 0.0
         a_up = sum(trechos[j]["A"] for j in up)
         if not t["A"] and t["A_acum"]:              # o projeto só trouxe a área acumulada
             t["A"] = max(0.0, t["A_acum"] - a_up)
@@ -447,7 +450,7 @@ def conferir_rede(conf, ent):
         t["Q_p"] = i_p * t["sca_p"] / 0.36 / 1000            # m³/s com os parâmetros do próprio projeto
         t["qe"] = {j: q for a in afl for j, q in a["qe"].items()}   # vazão externa por origem, sem repetir
         t["q_ext"] = sum(t["qe"].values())          # vazão externa (reservatório) que chega de montante
-        if not t["sA"] and not t["qe"] and t["q_proj"]:  # 2026-11-22.4: só origina vazão sem afluência externa
+        if not t["sA"] and not t["qe"] and t["q_proj"] is not None:  # 2026-11-22.4: só origina vazão sem afluência externa
             t["Q"] = t["Q_p"] = t["q_ext"] = t["q_proj"] / 1000
             t["qe"] = {k: t["q_ext"]}
             t["sem_area"] = True
@@ -457,6 +460,9 @@ def conferir_rede(conf, ent):
         else:
             t["Q"] += t["q_ext"]
             t["Q_p"] += t["q_ext"]
+        if sem_vazao:
+            t["Q"] = t["Q_p"] = None
+            item(sec, ref, "ALERTA", "Falta base para calcular a vazão do trecho.", fonte=fo)
         passagem = not t["sA"] and bool(t["qe"]) and not t.get("sem_area")
         if passagem and t["q_proj"] is not None and diverge(t["q_proj"], t["Q_p"] * 1000):
             item(sec, ref, "VERIFICAR", f"Vazão declarada de {fmt(t['q_proj'], 1)} L/s não confere com a "
@@ -587,34 +593,37 @@ def conferir_rede(conf, ent):
                  fonte=fo)
         Qp = q_plena(dn, n, I, t["linhas"])
         t["Qp"] = Qp
-        qq = t["Q"] / Qp if Qp else 99
-        y = lamina_de(qq)
-        t["hd"] = y
-        conta = (f"conta feita com Q = {fmt(t['Q'] * 1000, 1)} L/s, tc = {fmt(t['tc'], 1)} min, n = {fmt(n, 4 if nr else 3)} "
-                 f"e declividade de {fmt(I * 100, 2)}% pelas cotas de fundo")
-        if y is None:
-            V = velocidade(dn, n, I, 1.0)
-            item(sec, ref, "VERIFICAR", f"Galeria em sobrecarga: a vazão de {fmt(t['Q'] * 1000, 0)} L/s passa da "
-                 f"capacidade máxima do tubo de {fmt(dn * 1000, 0)} mm ({fmt(Qp * QQ_MAX * 1000, 0)} L/s); {conta}.",
-                 f"{DIR}, item 4.9.5, incisos II e III", fonte=fo)
-        else:
-            V = velocidade(dn, n, I, y)
-            if y > CRIT["hd_max"] + 1e-6:
-                item(sec, ref, "VERIFICAR", f"Lâmina de água de {fmt(y * 100, 0)}% do diâmetro (h/D), acima do limite de "
-                     f"82%; {conta}. Valor maior só com justificativa aprovada.", f"{DIR}, item 4.9.5, inciso III",
-                     fonte=fo)
-        t["V"] = V
-        vmax = CRIT["v_max_pvc"] if t["mat"] in ("PVC", "PEAD") else CRIT["v_max_concreto"]
-        if V < CRIT["v_min"] and t["Q"] > 0:
-            item(sec, ref, "VERIFICAR", f"Velocidade de {fmt(V)} m/s, abaixo do mínimo de 0,75 m/s; {conta}. Valor fora "
-                 "da faixa só com estudo específico justificado.", f"{DIR}, item 4.9, inciso III", fonte=fo)
-        if V > vmax:
-            item(sec, ref, "VERIFICAR", f"Velocidade de {fmt(V)} m/s, acima do máximo de {fmt(vmax, 1)} m/s para "
-                 f"{t['mat'].lower()}; {conta}. Valor fora da faixa só com estudo específico justificado.",
-                 f"{DIR}, item 4.9, inciso III", fonte=fo)
-        t["tc_j"] = t["tc"] + (L / V / 60 if V > 0 else 0)
-        Vp_ = velocidade(dn, n, I, lamina_de(min(t["Q_p"] / Qp, QQ_MAX)) or Y_QMAX) if Qp else 0
-        t["tc_j_p"] = t["tc_p"] + (L / Vp_ / 60 if Vp_ > 0 else 0)
+        y = None
+        t["tc_j"], t["tc_j_p"] = t["tc"], t["tc_p"]
+        if t["Q"] is not None:
+            qq = t["Q"] / Qp if Qp else 99
+            y = lamina_de(qq)
+            t["hd"] = y
+            conta = (f"conta feita com Q = {fmt(t['Q'] * 1000, 1)} L/s, tc = {fmt(t['tc'], 1)} min, n = {fmt(n, 4 if nr else 3)} "
+                     f"e declividade de {fmt(I * 100, 2)}% pelas cotas de fundo")
+            if y is None:
+                V = velocidade(dn, n, I, 1.0)
+                item(sec, ref, "VERIFICAR", f"Galeria em sobrecarga: a vazão de {fmt(t['Q'] * 1000, 0)} L/s passa da "
+                     f"capacidade máxima do tubo de {fmt(dn * 1000, 0)} mm ({fmt(Qp * QQ_MAX * 1000, 0)} L/s); {conta}.",
+                     f"{DIR}, item 4.9.5, incisos II e III", fonte=fo)
+            else:
+                V = velocidade(dn, n, I, y)
+                if y > CRIT["hd_max"] + 1e-6:
+                    item(sec, ref, "VERIFICAR", f"Lâmina de água de {fmt(y * 100, 0)}% do diâmetro (h/D), acima do limite de "
+                         f"82%; {conta}. Valor maior só com justificativa aprovada.", f"{DIR}, item 4.9.5, inciso III",
+                         fonte=fo)
+            t["V"] = V
+            vmax = CRIT["v_max_pvc"] if t["mat"] in ("PVC", "PEAD") else CRIT["v_max_concreto"]
+            if V < CRIT["v_min"] and t["Q"] > 0:
+                item(sec, ref, "VERIFICAR", f"Velocidade de {fmt(V)} m/s, abaixo do mínimo de 0,75 m/s; {conta}. Valor fora "
+                     "da faixa só com estudo específico justificado.", f"{DIR}, item 4.9, inciso III", fonte=fo)
+            if V > vmax:
+                item(sec, ref, "VERIFICAR", f"Velocidade de {fmt(V)} m/s, acima do máximo de {fmt(vmax, 1)} m/s para "
+                     f"{t['mat'].lower()}; {conta}. Valor fora da faixa só com estudo específico justificado.",
+                     f"{DIR}, item 4.9, inciso III", fonte=fo)
+            t["tc_j"] = t["tc"] + (L / V / 60 if V > 0 else 0)
+            Vp_ = velocidade(dn, n, I, lamina_de(min(t["Q_p"] / Qp, QQ_MAX)) or Y_QMAX) if Qp else 0
+            t["tc_j_p"] = t["tc_p"] + (L / Vp_ / 60 if Vp_ > 0 else 0)
         if dn + 1e-9 < CRIT["dn_min"]:
             item(sec, ref, "VERIFICAR", f"Diâmetro de {fmt(dn * 1000, 0)} mm, menor que o mínimo de 400 mm dos ramais "
                  "(a rede não deve ser menor que eles).", f"{DIR}, item 4.4.2", fonte=fo)
@@ -717,10 +726,11 @@ def conferir_rede(conf, ent):
             "Trecho": t["ref"], "Extensão (m)": t["L"], "DN (mm)": t["dn"] and round(t["dn"] * 1000),
             "Material": t["mat"], "n": t.get("n") and round(t["n"], 4), "Declividade (%)": t.get("I") and round(t["I"] * 100, 3),
             "Área local (ha)": t["A"], "Σ Área (ha)": round(t["sA"], 4), "tc montante (min)": round(t["tc"], 2),
-            "i (mm/h)": round(t["i"], 2), "Q norma (L/s)": round(t["Q"] * 1000, 1),
-            "Q parâmetros do projeto (L/s)": round(t["Q_p"] * 1000, 1), "Q declarada (L/s)": t["q_proj"],
+            "i (mm/h)": round(t["i"], 2), "Q norma (L/s)": round(t["Q"] * 1000, 1) if t["Q"] is not None else None,
+            "Q parâmetros do projeto (L/s)": round(t["Q_p"] * 1000, 1) if t["Q_p"] is not None else None,
+            "Q declarada (L/s)": t["q_proj"],
             "Q plena (L/s)": t.get("Qp") and round(t["Qp"] * 1000, 1),
-            "h/D (%)": "SOBRECARGA" if t.get("Qp") and t.get("hd") is None else (t.get("hd") is not None and round(t["hd"] * 100, 1) or None),
+            "h/D (%)": "SOBRECARGA" if t.get("Qp") and t["Q"] is not None and t.get("hd") is None else (t.get("hd") is not None and round(t["hd"] * 100, 1) or None),
             "V (m/s)": t.get("V") and round(t["V"], 2), "V declarada (m/s)": t["v_proj"],
             "Recobrimento (m)": round(t["rec"], 2) if t.get("rec") is not None else None,
             "Recobrimento parcial (m)": round(t["rec_parcial"], 2) if t.get("rec_parcial") is not None else None,

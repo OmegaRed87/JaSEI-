@@ -584,12 +584,16 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
 def enviar_arquivo(caminho, legenda=""):
     try:
         tam = Path(caminho).stat().st_size
-        api("sendDocument", {"chat_id": chat_atual(), "caption": legenda[:1000]}, arquivo=caminho,
-            timeout=max(120, int(tam / 50_000)))      # arquivos grandes: até ~15 min de envio
+        resposta = api("sendDocument", {"chat_id": chat_atual(), "caption": legenda[:1000]}, arquivo=caminho,
+                       timeout=max(120, int(tam / 50_000)))  # arquivos grandes: até ~15 min de envio
+        if resposta.get("ok") is not True:
+            raise RuntimeError("Envio do documento sem confirmação")
+        return True
     except Exception as e:
         evento("erro", onde="enviar arquivo", erro=type(e).__name__)
         enviar("❌ Não consegui enviar o arquivo pelo Telegram. Peça de novo. "
                "Se o problema continuar, avise o administrador.")
+        return False
 
 
 INTERVALO_EDICAO_S = 8          # de quantos em quantos segundos a barra de progresso é atualizada
