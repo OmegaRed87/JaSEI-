@@ -69,7 +69,7 @@ Valem também as regras invioláveis, "Interessado × chefia", "Processo como um
 ## Conferências e roteiros
 
 
-**Roteiro do tipo:** classificado como orçamento (as três classes de "Orçamento") ou "TR / ETP / ECO / Projeto Básico / instrução de licitação", siga `.claude/roteiros/orcamento_gercon.md`. O primeiro passo dele vale em toda análise, inclusive na triagem: ler os documentos iniciais e finais do processo e dizer **o que está sendo pedido** (obra nova, remanescente, atualização, termo de referência, estudo técnico preliminar…) e **o que entra** (tudo, só o remanescente, uma parte), no campo `demanda`.
+**Roteiro do tipo:** classificado como orçamento (as três classes de "Orçamento") ou "TR / ETP / ECO / Projeto Básico / instrução de licitação", siga `.claude/roteiros/orcamento_gercon.md`. Na triagem e nas análises padrão e minuciosa, leia os documentos iniciais e finais do processo e diga **o que está sendo pedido** (obra nova, remanescente, atualização, termo de referência, estudo técnico preliminar…) e **o que entra** (tudo, só o remanescente, uma parte), no campo `demanda`. Na atualização rápida, reaproveite a demanda já conferida e só reabra a instrução original se o documento novo mudar o objeto ou o escopo.
 
 Processo de orçamento, termo de referência, estudo técnico preliminar ou projeto básico entra na fila automática da aprofundada (dentro dos limites de uso do plano): é dinheiro, e erro aqui vira valor errado em licitação.
 

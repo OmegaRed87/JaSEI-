@@ -653,6 +653,9 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
     instrucao = (texto.replace("$ARGUMENTS", argumento) + onde
                  + "\n\nVocê está rodando sem terminal, a pedido do robô do Telegram. Não rode comandos nem "
                    f"a planilha (o robô cuida disso); só leia os arquivos e grave {grava}. "
+                   "Quando o serviço segue `.claude/regras/pranchas.md`, `pranchas_conferidas.md` é sempre uma saída "
+                   "autorizada na pasta do processo. No orçamento sem pasta de processo, grave o registro na pasta "
+                   "do trabalho do orçamento (a mesma de `sugestoes.json`). "
                    "No fim, responda em no máximo 3 linhas.")
     if arquivo_comando == "analisar-minucioso.md":
         if len(MODELO_DA_INSTRUCAO) > 200:
@@ -1214,13 +1217,51 @@ def cobertura_integral_vigente(pasta):
         return False
 
 
+def conferencia_guardada_vigente(entrada, arq_json, arq_xlsx, versao):
+    """Confere a data e a versão dos dois arquivos da conferência guardada."""
+    try:
+        mtime = entrada.stat().st_mtime_ns
+        if min(arq_json.stat().st_mtime_ns, arq_xlsx.stat().st_mtime_ns) <= mtime:
+            return False
+        conf = json.loads(arq_json.read_text(encoding="utf-8"))
+        if not isinstance(conf, dict) or conf.get("versao") != versao:
+            return False
+        from openpyxl import load_workbook
+
+        with arq_xlsx.open("rb") as arquivo:
+            planilha = load_workbook(arquivo, read_only=True)
+            try:
+                return planilha["Resumo"]["B1"].value == f"versão {versao}"
+            finally:
+                planilha.close()
+    except Exception:  # saída ausente, ilegível ou incompleta: gerar o par
+        return False
+
+
 def conferir_calculos(digitos, refazer=False):
     """🧮 Conferir cálculos: o Claude Code tira os dados dos PDFs e o robô refaz as contas."""
     numero = N.modulo_resumo().formatar_numero(digitos)
     pasta = pasta_do_processo(numero)
     if pasta and not refazer:
         with RT.trava_processo(numero):
-            if (pasta / "conferencia_calculos.json").exists() and cobertura_integral_vigente(pasta):
+            if cobertura_integral_vigente(pasta):
+                entrada = pasta / "calculos_entrada.json"
+                arq_json = pasta / "conferencia_calculos.json"
+                arq_xlsx = pasta / "conferencia_calculos.xlsx"
+                calculos = modulo_calculos()
+                if not conferencia_guardada_vigente(entrada, arq_json, arq_xlsx, calculos.VERSAO):
+                    try:
+                        # O gerador grava o JSON antes da planilha. Instale o par após gerar os dois.
+                        with tempfile.TemporaryDirectory(dir=pasta) as tmp:
+                            temporaria = Path(tmp) / entrada.name
+                            temporaria.write_bytes(entrada.read_bytes())
+                            calculos.rodar(temporaria)
+                            (temporaria.parent / arq_xlsx.name).replace(arq_xlsx)
+                            (temporaria.parent / arq_json.name).replace(arq_json)
+                    except Exception as e:
+                        print(f"(regenerar a conferência dos cálculos de {numero}: {e})", flush=True)
+                        N.enviar(f"⚠️ Não foi possível atualizar a conferência dos cálculos de {numero}.")
+                        return
                 enviar_conferencia(numero, pasta)
                 return
     tarefa_claude(f"Conferência dos cálculos de {numero}", "🧮", numero, "conferir-calculos.md", "calculos_entrada.json",
