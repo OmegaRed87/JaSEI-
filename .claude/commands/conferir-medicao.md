@@ -18,7 +18,9 @@ Regra básica: leia o processo inteiro antes de qualquer conclusão (`.claude/re
   "resumo": "duas ou três frases: o que confere, o que diverge, o que falta",
   "itens": [{"item": "Item 3.1 escavação", "situacao": "confere | diverge | não verificável",
              "observacao": "acumulado 120 m³ > contratado 100 m³", "onde": "Boletim de medição (SEI 123), linha 3.1"}],
-  "pendencias": ["memorial fotográfico não consta no processo"]
+  "pendencias": ["memorial fotográfico não consta no processo"],
+  "alertas": []
 }
 ```
+Se houver alertas, registre-os como textos na lista `alertas` da raiz do JSON.
 5. Não mexa no `analise.json`. Não rode outros comandos. No fim, uma linha: quantos itens conferem, divergem e não puderam ser verificados.

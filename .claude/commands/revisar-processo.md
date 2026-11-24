@@ -23,7 +23,9 @@ Argumento: $ARGUMENTS  (número do processo e, opcionalmente, "saida" para verif
              "item": "texto do item", "status": "conforme | atencao | nao_conforme | nao_verificavel",
              "evidencia": "Memorial (11650000), p. 4", "norma": "Lei 9.511/2014, art. 15, II", "comentario": "C adotado 0,60; exigido 0,50"}],
   "conclusao": "3 a 5 frases: a resposta/projeto está tecnicamente sustentada? o que é crítico?",
-  "recomendacoes": ["ações objetivas antes de assinar/aprovar ou para corrigir a saída"]
+  "recomendacoes": ["ações objetivas antes de assinar/aprovar ou para corrigir a saída"],
+  "alertas": []
 }
 ```
+Se houver alertas, registre-os como textos na lista `alertas` da raiz do JSON.
 Em "processo" (não saída), omita "tramite". Não calcule notas: o robô calcula conformidade e cobertura a partir dos itens. Não rode outros comandos. No fim, uma linha de resumo.

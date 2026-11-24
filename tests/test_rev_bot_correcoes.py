@@ -192,12 +192,13 @@ class SaidaNaoRevisada(Base):
             self.assertNotIn("saida_revisada", json.loads(est.read_text(encoding="utf-8")))
             self.assertEqual(len(B.AN.fila_revisoes_saida()), 1)
 
-    def test_claude_rodou_sem_gravar_sai_da_fila(self):
+    def test_claude_rodou_sem_gravar_mantem_a_saida_na_fila(self):
         pasta, est = self._preparar()
         with patch.object(B.AN, "rodar_claude", return_value=(0, "ok")), \
                 patch.object(B.AN, "instrucao_de", return_value="x"), patch.object(B.AN, "pasta_do_processo", return_value=pasta):
             B.AN.revisar_saidas(0)
-            self.assertIn("saida_revisada", json.loads(est.read_text(encoding="utf-8")))
+            self.assertNotIn("saida_revisada", json.loads(est.read_text(encoding="utf-8")))
+            self.assertEqual(len(B.AN.fila_revisoes_saida()), 1)
 
 
 class ProcessoDoClaude(Base):

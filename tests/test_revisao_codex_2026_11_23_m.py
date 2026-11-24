@@ -18,17 +18,20 @@ class RevisaoCodexMTests(unittest.TestCase):
         numero = "26.18.000000001-1"
         inicio = 1_800_000_000
         anterior = '{"resumo":"Resultado anterior"}'
-        novo = '{"resumo":"Resultado novo"}'
-        casos = (
-            (1, False, anterior, None, False),
-            (1, False, anterior, novo, False),
-            (1, False, None, novo, False),
-            (0, True, anterior, novo, False),
-            (0, False, anterior, None, False),
-            (0, False, anterior, "rascunho", False),
-            (0, False, anterior, novo, True),
-        )
-        for comando, arquivo in (("conferir-medicao.md", "medicao.json"), ("revisar-processo.md", "revisao.json")):
+        medicoes = '{"resumo":"Resultado novo","itens":[],"pendencias":[]}'
+        revisao = ('{"contexto":"processo","revisado_em":"2026-11-23 12:00","checklist":"geral",'
+                   '"itens":[],"conclusao":"Resultado novo","recomendacoes":[]}')
+        for comando, arquivo, novo in (("conferir-medicao.md", "medicao.json", medicoes),
+                                       ("revisar-processo.md", "revisao.json", revisao)):
+            casos = (
+                (1, False, anterior, None, False),
+                (1, False, anterior, novo, False),
+                (1, False, None, novo, False),
+                (0, True, anterior, novo, False),
+                (0, False, anterior, None, False),
+                (0, False, anterior, "rascunho", False),
+                (0, False, anterior, novo, True),
+            )
             for codigo, parar, vigente, gravar, publica in casos:
                 with self.subTest(arquivo=arquivo, codigo=codigo, parar=parar, vigente=vigente, gravar=gravar):
                     with TemporaryDirectory() as tmp:

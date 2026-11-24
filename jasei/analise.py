@@ -1306,6 +1306,47 @@ def conferir_medicao(digitos, refazer=False):
                   lambda: mostrar_medicao(digitos), "lê boletim, contrato e medições anteriores; 5 a 15 min")
 
 
+def _saida_avulsa_valida(atual, arquivo, contexto):
+    if not isinstance(atual, dict) or not isinstance(atual.get("itens"), list):
+        return False
+    itens = atual["itens"]
+    if arquivo == "medicao.json":
+        return (isinstance(atual.get("resumo"), str) and isinstance(atual.get("pendencias"), list)
+                and all(isinstance(it, dict) and isinstance(it.get("situacao", ""), str) for it in itens))
+    return (atual.get("contexto") == (contexto or "processo")
+            and all(isinstance(atual.get(k), str) for k in ("revisado_em", "checklist", "conclusao"))
+            and isinstance(atual.get("recomendacoes"), list)
+            and isinstance(atual.get("tramite", {}), dict)        # 12 de 192 revisões reais de saída não trazem tramite
+            and all(isinstance(it, dict) and isinstance(it.get("eixo"), str) and isinstance(it.get("item"), str)
+                    and it.get("status") in ("conforme", "atencao", "nao_conforme", "nao_verificavel")
+                    for it in itens))
+
+
+def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=False):
+    """Executa e valida a saída com a trava do processo já adquirida pelo chamador."""
+    instrucao = instrucao_de(comando, f"{numero} {contexto}".strip(), arq.parent)
+    vigente = RT.SaidaVigente(arq)
+    try:
+        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
+        interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+        if codigo or interrompida:
+            vigente.restaurar()
+            return codigo or 1, Q.explicar_claude(codigo or 1, saida)
+        try:
+            atual = json.loads(arq.read_text(encoding="utf-8")) if vigente.mudou() else None
+        except (OSError, ValueError):
+            atual = None
+        if not _saida_avulsa_valida(atual, arq.name, contexto):
+            vigente.restaurar()
+            return 0, "A tarefa terminou sem gravar um novo resultado válido e completo."
+    except Exception:
+        vigente.restaurar()
+        raise
+    if arq.name == "revisao.json":
+        carimbar_revisao(arq)
+    return 0, ""
+
+
 def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min", manual=False, contexto=""):
     """Roda um comando do Claude Code sobre um processo, com barra, e chama depois() se gravou o arquivo."""
     if N.tarefa.ocupada():
@@ -1362,28 +1403,10 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                 with RT.trava_processo(numero):
                     pasta_atual = pasta_do_processo(numero) or pasta
                     arq = pasta_atual / arquivo_saida
-                    instrucao = instrucao_de(comando, f"{arg} {contexto}".strip(), pasta_atual)
-                    vigente = RT.SaidaVigente(arq)
-                    try:
-                        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
-                        interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
-                        if codigo or interrompida:
-                            vigente.restaurar()
-                            painel.concluir(Q.explicar_claude(codigo or 1, saida), "⚠️")
-                            return
-                        try:
-                            atual = json.loads(arq.read_text(encoding="utf-8")) if vigente.mudou() else None
-                        except (OSError, ValueError):
-                            atual = None
-                        if not isinstance(atual, dict) or not atual:
-                            vigente.restaurar()
-                            painel.concluir("A tarefa terminou sem gravar um novo resultado válido.", "⚠️")
-                            return
-                    except Exception:
-                        vigente.restaurar()
-                        raise
-                    if arquivo_saida == "revisao.json":
-                        carimbar_revisao(arq)
+                    _, erro = _executar_saida_avulsa(arg, comando, arq, painel, contexto=contexto, manual=manual)
+                    if erro:
+                        painel.concluir(erro, "⚠️")
+                        return
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
                     depois()
             if arquivo_saida == "analise.json":
@@ -1790,12 +1813,17 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
         if N.tarefa.parar:
             break
         painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"Saída {i} de {len(fila)}: {numero}", forcar=True)
-        inicio = time.time()
-        codigo, saida = rodar_claude(instrucao_de("revisar-processo.md", f"{numero} saida"), painel)
-        pasta = pasta_do_processo(numero)
-        arq_rev = pasta / "revisao.json" if pasta else None
-        revisada = bool(arq_rev and arq_rev.exists() and arq_rev.stat().st_mtime >= inicio - 5)
-        if revisada or codigo == 0:              # o Claude não rodou (limite, parada, rede): a saída continua na fila
+        with RT.trava_processo(numero):
+            pasta = pasta_do_processo(numero)
+            if not pasta:
+                continue
+            codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", pasta / "revisao.json", painel,
+                                                   contexto=ctx)
+            if codigo:
+                painel.concluir(erro, "⚠️")
+                return feitos, problemas
+            if erro:
+                continue
             try:
                 e = json.loads(arq_estado.read_text(encoding="utf-8"))
                 if chave:
@@ -1805,15 +1833,11 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
                 N._gravar_json_atomico(arq_estado, e)
             except Exception:
                 pass
-        if revisada:
             feitos += 1
-            carimbar_revisao(arq_rev)
             c = N.modulo_resumo().revisao_cartao(numero) or {}
-            if (c.get("conformidade") or 100) < 85 or (c.get("cobertura") or 100) < 60:
-                problemas.append((numero, c.get("conformidade"), c.get("cobertura")))
-        elif codigo:
-            painel.concluir(Q.explicar_claude(codigo, saida), "⚠️")
-            return feitos, problemas
+            conf, cob = c.get("conformidade"), c.get("cobertura")
+            if (conf is not None and conf < 85) or (cob is not None and cob < 60):
+                problemas.append((numero, conf, cob))
     painel.concluir(f"{N.plural(feitos, 'saída verificada', 'saídas verificadas')}" + (f"; {len(problemas)} com ponto de atenção." if problemas else "."))
     if problemas:
         N.enviar("📤 <b>Saídas com ponto de atenção</b>\n" + "\n".join(
