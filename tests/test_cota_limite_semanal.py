@@ -59,6 +59,16 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class LiberaTetoTests(unittest.TestCase):
+    def test_renova_quando_o_teto_passa_o_uso_nao_amanha_cedo(self):
+        """25/11/2026: 73 % usados, virada seg 04:00 — "renova amanhã 08:00" mentia (amanhã o teto seria 40 %)."""
+        Q, c, agora = sei_bot.Q, {"reset_semanal": "seg 04:00", "semanal": "ativo"}, datetime(2026, 11, 25, 17, 43)
+        with patch.object(Q, "fracao_semana", return_value=0.73), patch.object(Q, "piso_semana", return_value=None):
+            self.assertEqual(Q.libera_teto(agora, c), datetime(2026, 11, 29, 5))   # faixa de 80 % (menos de 24 h), passo de 1 h
+            self.assertIn("teto do dia", Q.cota_batida(agora, c)[0])
+            self.assertEqual(Q.cota_batida(agora, c)[1], datetime(2026, 11, 29, 5))
+
+
 class JanelasNoturnasTests(unittest.TestCase):
     """Quantos limites de 5 h ainda cabem nas noites até o reinício: é o que decide o piso contra perda."""
 

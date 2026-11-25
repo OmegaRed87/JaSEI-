@@ -689,8 +689,23 @@ def cota_batida(agora=None, c=None):
     if controle_semanal(c) and not na_reta_final(agora, c):
         ok, texto = abaixo_do_teto(agora, c)
         if ok is False:
-            return f"teto do dia ({texto})", proxima(N.COTA_LIVRE_AS, agora)
+            return f"teto do dia ({texto})", libera_teto(agora, c)
     return None
+
+
+def libera_teto(agora, c):
+    """Primeira hora em que o teto do dia passa o uso atual (ou a reta final começa), contando que o uso fique parado.
+    O teto sobe aos poucos até a virada: "amanhã às COTA_LIVRE_AS" errava quando o uso já estava acima do de amanhã."""
+    usado, r = fracao_semana(agora, c), proximo_reset_semanal(agora, c)
+    if usado is None or not r:
+        return None
+    fim, t = inicio_reta_final(r), agora.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    while t < fim:
+        teto = teto_efetivo(t, c)
+        if teto is not None and teto > usado:
+            return t
+        t += timedelta(hours=1)
+    return fim
 
 
 def fundo_permite(agora=None):
