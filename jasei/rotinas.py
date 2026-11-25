@@ -1800,7 +1800,12 @@ def gerar_log_estudo():
                     e = json.loads(l)
                     t = datetime.fromisoformat(e["t"])
                     if t.isoformat() >= limite:
-                        ev.append(_evento_para_dossie({**e, "t": t.isoformat(timespec="seconds")}))
+                        evento = _evento_para_dossie({**e, "t": t.isoformat(timespec="seconds")})
+                        if isinstance(evento.get("ultimas"), list):
+                            evento["ultimas"] = [_sanear_texto_dossie(l) if isinstance(l, str) else l
+                                                 for l in evento["ultimas"]]
+                        ev.append({k: _sanear_texto_dossie(v) if isinstance(v, str) else v
+                                   for k, v in evento.items()})
                 except Exception:
                     pass
     var = []
@@ -1812,7 +1817,7 @@ def gerar_log_estudo():
                                  capture_output=True, text=True, timeout=60).stdout
     except (OSError, subprocess.SubprocessError):
         journal = "não consegui ler o journalctl"
-    journal = _journal_para_dossie(journal)
+    journal = _sanear_texto_dossie(_journal_para_dossie(journal))
     md = ["# Log para estudo — Já SEI!", "", f"Gerado em {agora:%d/%m/%Y %H:%M}. Versão "
           f"{(N.BASE / 'VERSAO.txt').read_text().strip() if (N.BASE / 'VERSAO.txt').exists() else '?'}.", "",
           "## Configuração", ""]

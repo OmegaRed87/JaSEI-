@@ -405,6 +405,12 @@ def depois_de_criar(digitos, mid):
     finally:
         N.tarefa.liberar()
         N.tarefa.chrome = False
+    if codigo != 0:
+        N.enviar(f"A atualização do processo {numero} não pôde ser feita. Tente a coleta de novo; "
+                 "o documento criado pode ser baixado e assinado pelo SEI.",
+                 botoes=CM._filtrar([[N.b("🔄 Atualizar do SEI", f"var:{digitos}")],
+                                     [N.b("📄 Cartão do processo", f"pc:{digitos}")]]))
+        return
     numsei = m.get("numero_sei", "")
     x = None
     if numsei:

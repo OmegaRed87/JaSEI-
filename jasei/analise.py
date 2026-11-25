@@ -1634,11 +1634,16 @@ def cartoes_da_leve(novos, triados):
 
 def analisar_fila_da_noite():
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
-    antes = set(ler_fila_da_noite())
+    antes = ler_fila_da_noite()
     pendentes = pendentes_da_noite()
     fila = list(pendentes)
     if not fila:
-        arq_fila_noite().unlink(missing_ok=True)
+        with FILA_NOITE_TRAVA:
+            atual = {n: q for n, q in ler_fila_da_noite().items() if antes.get(n) != q}
+            if atual:
+                N._gravar_json_atomico(arq_fila_noite(), {"processos": atual})
+            else:
+                arq_fila_noite().unlink(missing_ok=True)
         return
     if not N.tarefa.ocupar("análise dos processos da verificação de movimentações"):
         return                                   # outro pedido pegou a vaga: a fila fica para a próxima noite

@@ -572,6 +572,12 @@ def conferir_rede(conf, ent):
                  f"de {t['mat'].lower()} ({faixa}); a conferência usa {fmt(nmin, 3)}.", f"{DIR}, item 4.9, inciso IV",
                  fonte=fo)
             n = nmin
+        if dn + 1e-9 < CRIT["dn_min"]:
+            item(sec, ref, "VERIFICAR", f"Diâmetro de {fmt(dn * 1000, 0)} mm, menor que o mínimo de 400 mm dos ramais "
+                 "(a rede não deve ser menor que eles).", f"{DIR}, item 4.4.2", fonte=fo)
+        if L > CRIT["dist_pv"]:
+            item(sec, ref, "VERIFICAR", f"Extensão de {fmt(L, 1)} m entre poços de visita, acima do máximo de 150 m.",
+                 f"{DIR}, item 4.5.4", fonte=fo)
         if I <= 0:
             t["n"] = n
             item(sec, ref, "VERIFICAR", f"Declividade nula ou negativa: cota de fundo {fmt(t['cf_m'], 3)} "
@@ -628,12 +634,6 @@ def conferir_rede(conf, ent):
             t["tc_j"] = t["tc"] + (L / V / 60 if V > 0 else 0)
             Vp_ = velocidade(dn, n, I, lamina_de(min(t["Q_p"] / Qp, QQ_MAX)) or Y_QMAX) if Qp else 0
             t["tc_j_p"] = t["tc_p"] + (L / Vp_ / 60 if Vp_ > 0 else 0)
-        if dn + 1e-9 < CRIT["dn_min"]:
-            item(sec, ref, "VERIFICAR", f"Diâmetro de {fmt(dn * 1000, 0)} mm, menor que o mínimo de 400 mm dos ramais "
-                 "(a rede não deve ser menor que eles).", f"{DIR}, item 4.4.2", fonte=fo)
-        if L > CRIT["dist_pv"]:
-            item(sec, ref, "VERIFICAR", f"Extensão de {fmt(L, 1)} m entre poços de visita, acima do máximo de 150 m.",
-                 f"{DIR}, item 4.5.4", fonte=fo)
         for a in afl:
             if a.get("cf_j") is None or t["cf_m"] is None:
                 continue
@@ -2007,11 +2007,17 @@ def conferir_terraplenagem(conf, ent):
         # curvas verticais
         for cv in v.get("curvas_verticais") or []:
             L, i1, i2 = num(cv.get("L_m")), num(cv.get("i1_pct")), num(cv.get("i2_pct"))
-            if L is None or i1 is None or i2 is None or i1 == i2:
-                continue
-            K = L / abs(i1 - i2)
+            declarado = num(cv.get("K_declarado"))
+            K = L / abs(i1 - i2) if None not in (L, i1, i2) and i1 != i2 else None
             ref = f"{nome}: item 2.4.3, inciso II ({cv.get('pi') or 'curva'})"
-            if K < 8:
+            if declarado is not None and (declarado < 8 or (K is not None and K < 8)):
+                txt = f"Curva vertical com K declarado = {fmt(declarado, 3)}"
+                if K is not None:
+                    txt += f" e K recalculado (L/A) = {fmt(K, 3)}"
+                item(sec, ref, "VERIFICAR", txt + "; o mínimo é 8.", f"{PAV}, item 2.4.3, inciso II", fonte=fo)
+            elif K is None:
+                continue
+            elif K < 8:
                 item(sec, ref, "VERIFICAR", f"Curva vertical com parâmetro K = L/A = {fmt(L, 1)}/{fmt(abs(i1 - i2), 2)} = "
                      f"{fmt(K, 1)}; o mínimo é 8.", f"{PAV}, item 2.4.3, inciso II", fonte=fo)
             else:

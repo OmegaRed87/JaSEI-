@@ -26,4 +26,4 @@ Argumento: $ARGUMENTS  (número do processo e o caminho do JSON a gravar; opcion
 ```
 "ok" só com a evidência lida; "conferir" quando não deu para verificar (documento ilegível, fora da coleta). Liste primeiro os "falta", depois os "conferir"; os "ok" no fim. Não rode outros comandos. No fim, uma linha de resumo.
 
-Pranchas: quando o pré-parecer avaliar o projeto básico ou os desenhos (e não só as peças de instrução), vale `.claude/regras/pranchas.md`: todas as pranchas abertas e conferidas, com o campo "pranchas" no JSON gravado.
+Pranchas: quando o pré-parecer avaliar o projeto básico ou os desenhos (e não só as peças de instrução), vale `.claude/regras/pranchas.md`: todas as pranchas abertas e conferidas, com o campo "pranchas" no JSON gravado. Para a folha disponível só em DWG, use as extrações locais já presentes na pasta (`NNN_dwg.txt` e `NNN_dwg_pN.png`) e, se não houver extração, registre a folha como "não verificada" com "indisponível: extração do DWG não disponível".

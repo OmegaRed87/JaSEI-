@@ -35,7 +35,7 @@ class TestRevisaoCodex20261123U(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             alvo = Path(pasta) / "sugestoes.json"
 
-            def responder(_):
+            def responder(_, *, vigente):
                 itens = [{"cod": cod, "tabela": tabela, "descricao": descricao}
                          for cod, tabela, descricao in (("42", "SINAPI", "Material único"),
                                                          ("43", "SINAPI", "Ambíguo"),

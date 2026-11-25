@@ -3626,8 +3626,8 @@ def novidades_da_analise(base, chaves, docs):
     try:
         prev = json.loads((base.parent / "dados.json").read_text(encoding="utf-8"))
         desde = prev.get("coletado_em", "")[:16]
-        # Uma coleta posterior pode ter sobrescrito os dados do dia sem publicar nova análise.
-        if desde and datetime.fromisoformat(desde).timestamp() > data_da_analise(base):
+        # Uma coleta posterior ou no mesmo minuto pode ter sobrescrito os dados sem publicar nova análise.
+        if desde and datetime.fromisoformat(desde).timestamp() // 60 >= data_da_analise(base) // 60:
             prev, desde = {}, ""
     except (OSError, ValueError):
         prev, desde = {}, ""

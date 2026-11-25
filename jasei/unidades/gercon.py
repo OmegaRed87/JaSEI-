@@ -443,6 +443,7 @@ def texto_pre_parecer(numero, r, limite=30):
     for marca, grupo in (("❌", falta), ("⚠️", conferir)):
         for i in grupo[:limite]:
             linhas.append(f"{marca} {N.esc(i.get('exigencia', ''))}"
+                          + (f" · {N.esc(i['onde'])}" if i.get("onde") else "")
                           + (f" — <i>{N.esc(i['quem_cobra'])}</i>" if i.get("quem_cobra") else "")
                           + (f"\n    ↳ {N.esc(i['providencia'])}" if i.get("providencia") else "")
                           + (f" ({N.esc(i['fundamento'])})" if i.get("fundamento") else ""))
@@ -636,14 +637,28 @@ def sugestoes_do_claude(dir_rev, data_base):
     alvo = M.pedir_sugestoes(dir_rev, data_base)
     if not AN.achar_claude():
         return {}
-    codigo, _ = AN.rodar_claude(AN.instrucao_de("orcar-projeto.md", f"{dir_rev / 'sugestoes_pedido.json'} {alvo}"))
+    vigente = RT.SaidaVigente(alvo)
+    publicado = False
     try:
-        sug = json.loads(alvo.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-    sug = _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
-    N._gravar_json_atomico(alvo, sug, indent=1)
-    return sug
+        instrucao = AN.instrucao_de("orcar-projeto.md", f"{dir_rev / 'sugestoes_pedido.json'} {alvo}")
+        codigo, saida = AN.rodar_claude(instrucao, vigente=vigente)
+        if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida) or not vigente.mudou():
+            return {}
+        try:
+            sug = json.loads(alvo.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        if (not isinstance(sug, dict) or not isinstance(sug.get("itens_sugeridos"), list)
+                or not all(isinstance(i, dict) and isinstance(i.get("descricao"), str) and i["descricao"].strip()
+                           for i in sug["itens_sugeridos"])):
+            return {}
+        sug = _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
+        N._gravar_json_atomico(alvo, sug, indent=1)
+        publicado = True
+        return sug
+    finally:
+        if not publicado:
+            vigente.restaurar()
 
 
 def _brl(v):
