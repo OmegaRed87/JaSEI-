@@ -83,17 +83,17 @@ def gravar_cota(d):
     return True
 
 
-def janela_atual(agora=None):
+def janela_atual(agora=None, c=None):
     """(início, fim, fonte) da janela de JANELA_CLAUDE_H do plano em curso, se o robô souber de uma."""
     agora = agora or datetime.now()
-    c = ler_cota()
+    c = c if c is not None else ler_cota()
     try:
         fim = datetime.fromisoformat(c["fim"])
+        if fim <= agora:
+            return None
+        inicio = datetime.fromisoformat(c["inicio"]) if c.get("inicio") else fim - timedelta(hours=N.JANELA_CLAUDE_H)
     except Exception:
         return None
-    if fim <= agora:
-        return None
-    inicio = datetime.fromisoformat(c["inicio"]) if c.get("inicio") else fim - timedelta(hours=N.JANELA_CLAUDE_H)
     return inicio, fim, c.get("fonte", "")
 
 
@@ -223,6 +223,25 @@ def na_reta_final(agora=None, c=None):
     return bool(r and agora >= inicio_reta_final(r))
 
 
+def _limite_lido(agora, c):
+    """(tipo, reinício) do limite real pela última leitura vigente de cada período."""
+    janela = janela_atual(agora, c)
+    if janela:
+        inicio, fim, _ = janela
+        ultima = _ultima_leitura_janela(inicio, fim, agora, c)
+        if ultima and ultima[1] == 1:
+            return "janela", fim
+    fim = proximo_reset_semanal(agora, c)
+    if fim:
+        inicio = _inicio_real(fim - timedelta(days=7), fim, c)
+        desde, ate = inicio.isoformat(), agora.isoformat()
+        ultima = next((l for l in reversed(c.get("leituras_semana") or [])
+                       if desde <= l.get("em", "") <= ate), None)
+        if ultima and ultima.get("pct") == 1:
+            return "semana", fim
+    return "", None
+
+
 def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=True):
     """(True, "") se o robô pode chamar o Claude agora.
     1) Limite esgotado com horário de reinício conhecido: não chama até lá.
@@ -231,22 +250,28 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
        Sem medida do tamanho ainda, não usa janela que passe de COTA_LIVRE_AS (regra antiga, segura).
     O robô conhece a janela pela primeira chamada que ele mesmo fez ou pelo horário de reinício que o
     Claude informa ao atingir o limite; uso pelo claude.ai ou pelo terminal ele não vê (use /cota HH:MM).
+    Com ignorar_janela=True, pula o teto da janela e ainda verifica leituras vigentes de 100% do plano.
     Antes de tudo: pausado pelo limite semanal que apareceu (pausa_semanal), não chama, nem com PROTEGER_COTA False."""
     c = ler_cota()
     pausa = pausa_semanal(c)
     if pausa:
         return False, pausa
     agora = agora or datetime.now()
-    if not N.PROTEGER_COTA:
-        return permite_janela(agora, c, previsto=previsto) if not ignorar_janela else (True, "")
+    if not N.PROTEGER_COTA and not ignorar_janela:
+        return permite_janela(agora, c, previsto=previsto)
+    tipo = c.get("bloqueio")
     try:
         bloq = datetime.fromisoformat(c["bloqueado_ate"]) if c.get("bloqueado_ate") else None
     except Exception:
         bloq = None
+    if ignorar_janela and (not bloq or bloq <= agora):
+        tipo, bloq = _limite_lido(agora, c)
     if bloq and bloq > agora:
         quando = f"{bloq:%d/%m %H:%M}" if bloq.date() != agora.date() else f"{bloq:%H:%M}"
-        qual = "semanal" if c.get("bloqueio") == "semana" else "de 5 h"
+        qual = "semanal" if tipo == "semana" else "de 5 h"
         return False, f"o limite {qual} do Claude acabou e volta às {quando}"
+    if not N.PROTEGER_COTA:
+        return True, ""
     if not ignorar_janela:
         pode, motivo = permite_janela(agora, c, previsto=previsto)
         if not pode:
