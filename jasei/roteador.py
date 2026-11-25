@@ -130,8 +130,8 @@ def tratar(msg):
         elif not nums:
             N.enviar("📐 Mande o número do processo junto: /conferencia 26.18.000002758-4. Mando o relatório técnico (PDF) da análise aprofundada do projeto.")
         else:
-            N.enviar("📐 Gerando o relatório técnico em PDF…")
-            N.em_thread(CM.enviar_relatorio_conferencia, nums[0])
+            aviso = N.enviar("📐 Gerando o relatório técnico em PDF…")
+            N.em_thread(CM.enviar_relatorio_conferencia, nums[0], True, aviso)
         return
     if comando in ("/minuciosa", "/profunda"):
         if "parar" in texto.lower():
@@ -434,8 +434,8 @@ def tratar_botao(cq):
     elif acao == "rq":                          # 🌙 noite perdida: rodar agora ou deixar para a noite
         N.em_thread(RT.escolher_recuperacao, resto)
     elif acao == "ctr":                         # 📐 relatório da conferência técnica (PDF)
-        N.enviar("📐 Gerando o relatório técnico em PDF…")
-        N.em_thread(CM.enviar_relatorio_conferencia, resto)
+        aviso = N.enviar("📐 Gerando o relatório técnico em PDF…")
+        N.em_thread(CM.enviar_relatorio_conferencia, resto, True, aviso)
     elif acao == "cc":                          # 🧮 conferência dos cálculos (drenagem, pavimentação, terraplenagem)
         digitos, _, modo = resto.partition(":")
         AN.conferir_calculos(digitos, refazer=modo == "novo")

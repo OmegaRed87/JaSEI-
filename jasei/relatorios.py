@@ -109,13 +109,15 @@ def acomp_adicionar(texto):
                 faltam.append(n)
             d["processos"][dig] = item
         gravar_acomp(d)
-    partes = [f"📌 Acompanhando {N.plural(len(nums), 'processo')}."]
-    if coletados:
-        partes.append(f"Já lidos no SEI: {', '.join(coletados)}. Aviso os andamentos que vierem depois do último que já tenho.")
-    if faltam:
-        partes.append(f"Ainda não lidos no SEI: {', '.join(faltam)}. A primeira verificação só registra o ponto de partida.")
-    N.enviar(" ".join(partes), botoes={"inline_keyboard": [[N.b("🔄 Verificar agora", "ac:verificar"),
-                                                          N.b("📌 Acompanhamento", "ac:painel")]]})
+    titulo = f"📌 <b>Acompanhamento atualizado ({len(d['processos'])})</b>"
+    partes = [titulo]
+    for rotulo, processos in (("Já lidos no SEI", coletados),
+                              ("Aguardando primeira leitura no SEI", faltam)):
+        if processos:
+            partes.append(N.modulo_resumo().limitar_itens(f"<b>{rotulo}</b>",
+                          [f"• {N.identificacao_processo(n)}" for n in processos], 1750))
+    N.enviar("\n\n".join(partes), html=True, botoes={"inline_keyboard": [[N.b("🔄 Verificar agora", "ac:verificar"),
+                                                                         N.b("📌 Acompanhamento", "ac:painel")]]})
 
 
 def _nota_do_texto(texto):
@@ -157,7 +159,9 @@ def acomp_remover(texto):
         d = ler_acomp()
         tirados = [d["processos"].pop(so_digitos(n))["numero"] for n in nums if so_digitos(n) in d["processos"]]
         gravar_acomp(d)
-    N.enviar(f"✖️ Deixei de acompanhar: {', '.join(tirados)}." if tirados else "ℹ️ Esse processo não estava em acompanhamento.",
+    N.enviar(N.modulo_resumo().limitar_itens("✖️ <b>Acompanhamento encerrado</b>",
+             [f"• {N.identificacao_processo(n)}" for n in tirados]) if tirados else
+             "ℹ️ Esse processo não estava em acompanhamento.", html=True,
            botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel")]]})
 
 
@@ -191,13 +195,13 @@ def acomp_painel(msg_id=None):
         chave = (it.get("nota") or "").casefold()
         if agrupar and chave != grupo:           # um título por marcador (🏷️), sem marcador por último
             grupo = chave
-            bloco.append(f"🏷️ <b>{N.sem_tags(it['nota'])}</b>" if chave else "🏷️ <i>Sem marcador</i>")
-        bloco.append(f"{'🆕 ' if it.get('novos') else '• '}/p_{dig} <b>{it['numero']}</b>"
-                     + (" · na caixa" if it.get("em_caixa") else ""))
+            bloco.append(f"🏷️ <b>{N.h_(it['nota'])}</b>" if chave else "🏷️ <i>Sem marcador</i>")
+        bloco.append(f"{'🆕 ' if it.get('novos') else '• '}{N.identificacao_processo(it['numero'])}\n"
+                     + ("   Na caixa · " if it.get("em_caixa") else "   ") + f"/p_{dig}")
         ult = it.get("ultimo") or {}
         if ult:
-            bloco.append(f"   📍 {N.sem_tags(it.get('unidade_atual', ''))} · {ult.get('data', '')[:16]} · "
-                         f"{N.sem_tags(ult.get('descricao', ''))[:90]}")
+            bloco.append(f"   📍 {N.h_(it.get('unidade_atual', ''))} · {ult.get('data', '')[:16]} · "
+                         f"{N.h_(ult.get('descricao', '')[:90])}")
         else:
             bloco.append("   ⏳ ainda não verificado")
         if it.get("novos"):
@@ -223,17 +227,19 @@ def acomp_painel(msg_id=None):
 
 
 def acomp_texto_novidades(itens, max_linhas=5):
-    linhas = []
+    blocos = []
     for dig, it, novos in itens:
-        linhas.append(f"🆕 /p_{dig} <b>{it['numero']}</b> · 📍 {N.sem_tags(it.get('unidade_atual', ''))}"
-                      + (f"\n   🏷️ <i>{N.sem_tags(it['nota'])}</i>" if it.get("nota") else ""))
+        linhas = [f"🆕 {N.identificacao_processo(it['numero'])}",
+                  f"   📍 {N.h_(it.get('unidade_atual', ''))} · /p_{dig}"]
+        if it.get("nota"):
+            linhas.append(f"   🏷️ <i>{N.h_(it['nota'])}</i>")
         for a in novos[:max_linhas]:
-            linhas.append(f"   • {a.get('data', '')[:16]} · {N.sem_tags(a.get('unidade', ''))} · "
-                          f"{N.sem_tags(a.get('descricao', ''))[:120]}")
+            linhas.append(f"   • {N.h_(a.get('data', '')[:16])} · {N.h_(a.get('unidade', ''))} · "
+                          f"{N.h_(a.get('descricao', '')[:120])}")
         if len(novos) > max_linhas:
             linhas.append(f"   … e mais {N.plural(len(novos) - max_linhas, 'andamento')}")
-        linhas.append("")
-    return linhas
+        blocos.append(N.com_assunto("\n".join(linhas)))
+    return blocos
 
 
 def acomp_ver_novidades():
@@ -242,9 +248,9 @@ def acomp_ver_novidades():
     if not itens:
         N.enviar("✅ Nenhuma novidade pendente no acompanhamento.", botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel")]]})
         return
-    texto = "\n".join(["📌 <b>Novidades do acompanhamento</b> (do mais recente para o mais antigo)", ""]
-                      + acomp_texto_novidades(itens, 8))
-    N.enviar(texto[:3990], html=True, botoes={"inline_keyboard": [[N.b("✅ Marcar como visto", "ac:visto"),
+    texto = N.modulo_resumo().limitar_itens("📌 <b>Novidades do acompanhamento</b>",
+                                            acomp_texto_novidades(itens, 8))
+    N.enviar(texto, html=True, botoes={"inline_keyboard": [[N.b("✅ Marcar como visto", "ac:visto"),
                                                                     N.b("📌 Acompanhamento", "ac:painel")]]})
 
 
@@ -274,14 +280,22 @@ def acomp_comparar(automatico, painel=None, problema=""):
         gravar_acomp(d)
     N.evento("acompanhamento", processos=len(d["processos"]), com_novidade=len(com_novos), sem_dados=len(sem_dados),
            automatico=automatico, problema=problema[:120])
-    extra = (f"\n⚠️ Sem histórico (número inexistente ou sem acesso): {', '.join(sem_dados)}" if sem_dados else "") + \
-            (f"\n⚠️ {problema}" if problema else "")
+    resumo = N.modulo_resumo()
+    extra = f"\n⚠️ {N.h_(problema)}" if problema else ""
+    if sem_dados:
+        aviso = resumo.limitar_itens(
+            "⚠️ <b>Histórico indisponível</b>\nConfira o número e se você consegue abrir o processo no SEI.",
+            [f"• {N.identificacao_processo(n)}" for n in sem_dados], 3200)
+        if painel:
+            extra += "\n" + aviso
+        else:
+            N.enviar(aviso, html=True, chat=N.CHAT_ID)
     if com_novos:
         if painel:
             painel.concluir(f"{N.plural(len(com_novos), 'processo')} com andamento novo." + extra)
-        texto = "\n".join([f"📌 <b>Acompanhamento: andamento novo em {N.plural(len(com_novos), 'processo')}</b>", ""]
-                          + acomp_texto_novidades(com_novos))
-        N.enviar(texto[:3990], html=True, chat=N.CHAT_ID,
+        texto = resumo.limitar_itens(f"📌 <b>Acompanhamento: andamento novo em {N.plural(len(com_novos), 'processo')}</b>",
+                                      acomp_texto_novidades(com_novos))
+        N.enviar(texto, html=True, chat=N.CHAT_ID,
                botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel"), N.b("✅ Marcar como visto", "ac:visto")]]})
     elif painel:
         painel.concluir(f"Nenhum andamento novo: {N.plural(len(d['processos']), 'processo acompanhado', 'processos acompanhados')}." + extra)
@@ -495,7 +509,7 @@ def tela_relatorio(msg_id=None):
     texto = (f"📊 <b>Relatório semanal da gestão</b> (PDF)\n"
              f"{'✅ Envio automático: toda ' + dia + ' às ' + N.RELATORIO_HORA if N.RELATORIO_ATIVO else '🛑 Envio automático desligado'}"
              f", com a semana anterior.\n👤 Recebem: <b>{N.h_(', '.join(nomes))}</b>\n\n"
-             f"📅 <b>Relatório diário</b> (mensagem; o PDF sai quando gerado aqui): chegadas, saídas (a resposta estava "
+             f"📅 <b>Relatório diário</b> (mensagem e PDF quando disponível): chegadas, saídas (a resposta estava "
              f"correta?) e o que a unidade fez no dia útil anterior.\n"
              f"{'✅ Envio automático: de segunda a sexta (dias úteis) às ' + N.RELATORIO_DIARIO_HORA if N.RELATORIO_DIARIO_ATIVO else '🛑 Envio automático desligado'}"
              f"{' · último até ' + corte[8:10] + '/' + corte[5:7] + ' ' + corte[11:16] if corte else ''}\n"
@@ -628,6 +642,13 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
     """Monta as mensagens e o PDF (sei_relatorio_diario.py) e manda. Automático: a janela começa no corte do último
     relatório enviado e o corte avança; sem varredura nova, avisa uma vez. Manual: a última janela (ou a do dia
     pedido), só para quem pediu ou para todos, sem mexer no corte."""
+    def alerta_prazos():
+        try:
+            return N.modulo_resumo().alerta_prazos()
+        except Exception as e:
+            N.evento("erro", onde="alerta_prazos", erro=repr(e)[:300])
+            return ""
+
     with RELATORIO_DIARIO_TRAVA:
         est = ler_relatorio_diario()
         desde = None
@@ -637,7 +658,7 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
             except ValueError:
                 desde = None
         try:
-            msgs, corte, pdf = modulo_relatorio_diario().gerar(desde=desde, dia=dia)
+            msgs, corte, pdf = modulo_relatorio_diario().gerar(desde=desde, dia=dia, alerta_prazos=alerta_prazos)
             erro = "" if msgs else str(corte)
         except Exception as e:
             msgs, corte, pdf, erro = None, None, None, repr(e)[:300]
@@ -661,18 +682,19 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
         if not msgs:
             N.enviar(f"⚠️ Não consegui montar o relatório diário. Peça de novo com /relatorio dia.\n<code>{N.h_(erro)[:800]}</code>", html=True, chat=N.CHAT_ID)
             return False
-        try:
-            alerta = N.modulo_resumo().alerta_prazos()
-        except Exception as e:
-            alerta = ""
-            N.evento("erro", onde="alerta_prazos", erro=repr(e)[:300])
-        if alerta:
-            msgs = list(msgs) + [alerta]
         enviados = 0
         for ch in chats:
             ok = all(N.enviar(m, html=True, chat=ch) for m in msgs)
-            if pdf and not automatico:            # 2026-10-23.2: o automático vai só em mensagem; o PDF fica
-                ok = enviar_pdf(ch, pdf, legenda_diario(pdf)) and ok   # em relatorios/diario/ e sai pelo /relatorio dia
+            pdf_ok = bool(pdf and enviar_pdf(ch, pdf, legenda_diario(pdf)))
+            if automatico and pdf_ok:
+                N.enviar("📎 O relatório completo em PDF segue anexo.", chat=ch)
+            elif automatico:
+                aviso = "O PDF do relatório diário não foi enviado." if pdf else "O PDF do relatório diário não ficou disponível."
+                if ch != N.CHAT_ID:
+                    aviso += " Para obter o relatório completo em PDF, peça ao administrador."
+                N.enviar(aviso, chat=ch)
+            elif pdf:
+                ok = pdf_ok and ok
             enviados += 1 if ok else 0
         if not pdf and not automatico:
             N.enviar("⚠️ As mensagens do relatório diário foram enviadas, mas o PDF não saiu (erro na montagem do PDF).", chat=N.CHAT_ID)
@@ -860,14 +882,14 @@ def avisar_relacionados_novos(recalcular=True):
             if not cands:
                 continue
             novos_avisados.append(num)
-            linhas = [f"🆕 <b>{N.h_(num)}</b> {r.atalho(num)} · {N.h_(r.curto(item.get('especificacao') or item.get('tipo', ''), 70))}"]
-            linhas += [f"   ↳ <b>{N.h_(c['processo'])}</b> {r.atalho(c['processo'])} ({N.h_(c['situacao'])})\n"
-                       f"      <i>{N.h_(r.curto(c['motivo'], 140))}</i>" for c in cands[:3]]
-            blocos.append("\n".join(linhas))
-        if blocos and N.enviar(f"🔎 <b>Chegou processo com provável relacionado</b> ({len(blocos)})\n"
-                             "<i>Confira se é pedido repetido, duplicidade ou dependência. Achado por regras (citação, contrato, "
-                             "endereço do objeto, palavras-chave), sem IA.</i>\n\n" + "\n\n".join(blocos[:10]),
-                             html=True, chat=N.CHAT_ID):
+            linhas = [f"🆕 {r.identificacao_processo(num, dados=item)}", f"   {r.atalho(num)}"]
+            for c in cands[:3]:
+                candidato = c["processo"]
+                linhas.extend((f"   ↳ Relacionado · {N.identificacao_processo(candidato)}",
+                               f"   Situação · {N.h_(c['situacao'])} · {N.h_(r.curto(c['motivo'], 100))} · {r.atalho(candidato)}"))
+            blocos.append(N.com_assunto("\n".join(linhas)))
+        titulo = "🔎 <b>Chegou processo com provável relacionado</b>\nConfira se é pedido repetido, duplicidade ou dependência."
+        if blocos and N.enviar(r.limitar_itens(titulo, blocos), html=True, chat=N.CHAT_ID):
             avisados += novos_avisados                       # marca só depois do envio
             N._gravar_json_atomico(arq_rel_avisados(), avisados[-500:])
     except Exception as e:
@@ -994,8 +1016,8 @@ def linhas_pessoal_inicio(chat, nivel, dias=30):
     except Exception as e:
         print(f"(pessoal no início: {e})", flush=True)
         return ""
-    linhas = [f"• {N.h_(x.get('tipo') or 'Pessoal')}: {N.h_(x.get('servidor') or '?')}"
-              + (f" — {N.h_(x['periodo'])}" if x.get("periodo") else "") + f" ({N.h_(x.get('numero', ''))})"
+    linhas = [f"• {N.h_(x.get('tipo') or 'Pessoal')}: <b>{N.h_(x.get('servidor') or '?')}</b>"
+              + (f" — {N.h_(x['periodo'])}" if x.get("periodo") else "") + (f"\n   Processo · {N.identificacao_processo(x['numero'])}" if x.get('numero') else "")
               for x in sorted(itens, key=lambda x: x.get("em", ""), reverse=True)[:8]]
     return ("\n\n👤 <b>Pessoal da unidade</b>\n" + "\n".join(linhas)) if linhas else ""
 

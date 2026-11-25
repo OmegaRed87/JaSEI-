@@ -28,6 +28,20 @@ class Pranchas(unittest.TestCase):
         for trecho in ("16/\\allowbreak{}25", "Seção-tipo", "Não verificada", "imagem ilegível", "G3: base com 12 cm", "1 prancha(s) não verificada(s)"):
             self.assertIn(trecho, tex)
 
+    def test_capa_com_assunto_e_dispositivo_sem_arquivo_interno(self):
+        d = dados([])
+        d["reg"] = {"tipo": "Obras", "especificacao": "Reparo & galeria"}
+        disp = {"norma": "Norma de teste", "referencia": "Art. 1", "arquivo": "nome-interno.txt", "texto": "Limite"}
+        d["itens"] = [{"id": "C1", "eixo": RC.EIXOS[0][1], "sit": RC.situacao({"situacao": "confere"}),
+                       "item": "Limite", "disp": [disp]}]
+        d["robo"] = [{"ref": "Limite", "texto": "Conferido", "disp": [disp]}]
+        tex = RC.gerar_tex(d)
+        self.assertIn(r"\textbf{26.18.000000001-0} - Obras - Reparo \& galeria", tex)
+        self.assertIn("Art. 1", tex)
+        self.assertIn("com os dados extraídos dos documentos do processo", tex)
+        self.assertNotIn("nome-interno.txt", tex)
+        self.assertNotIn(r"sei\_calculos", tex)
+
     def test_aspas_no_texto_nao_ficam_cruas(self):
         """Aspas retas antes de "}" abortavam o pdflatex (relatório do 26.18.000001902-6 em 13/11)."""
         tex = RC.gerar_tex(dados([{"documento": "P (1)", "folha": "12/25", "titulo": "Perfil", "resultado": "atenção",

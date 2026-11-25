@@ -668,28 +668,48 @@ def duracoes_por_etapa(historico, agora=None):
     return saida
 
 
+def identificacao_processo(numero, *, dados=None, analise=None, com_origem=False):
+    from sei_relatorio import assunto_para_identificacao, campos_assunto_processo
+
+    campos = campos_assunto_processo(numero, dados=dados, analise=analise)
+    assunto = assunto_para_identificacao(campos)
+    origem = campos[2] if campos else ""
+    linha = f"<b>{h(numero)}</b>" + (f" - {h(assunto)}" if assunto else "")
+    return linha + (f"\n<i>{h(origem)}</i>" if com_origem and origem else "")
+
+
+def limitar_itens(titulo, itens, limite=3800, maximo=None):
+    """Fecha a lista em um item inteiro e avisa quantos ficaram de fora."""
+    linhas = [titulo] if titulo else []
+    tamanho = len(titulo)
+    for i, item in enumerate(itens):
+        if (maximo is not None and i >= maximo) or tamanho + 1 + len(item) > limite - 45:
+            linhas.append(f"<i>… e mais {len(itens) - i}</i>")
+            break
+        linhas.append(item)
+        tamanho += 1 + len(item)
+    return "\n".join(linhas)
+
+
 def cartao_processo(numero):
     """Cartão curto. Devolve dict: texto (HTML), achou, digitos, tem_analise, passou."""
     pasta, reg, a, origem = carregar(numero)
     if not pasta:
         return {"achou": False, "digitos": so_digitos(numero), "tem_analise": False, "passou": None,
-                "texto": f"🔎 Ainda não li o processo <b>{h(formatar_numero(numero))}</b>.\n"
+                "texto": f"🔎 Ainda não li este processo no SEI.\n{identificacao_processo(formatar_numero(numero))}\n"
                          f"Ele não esteve na caixa da {un()} desde que comecei a ler a caixa. Toque em "
                          "<b>Procurar no SEI</b> para ver se ele passou pela unidade."}
     chaves = chaves_da_pasta(pasta, a)
     v = valores_das_colunas(reg, a, origem, chaves)
     passou = reg.get("passou_pela_unidade", True)
-    icone_c, classe = classificacao_curta(a.get("classificacao"))
     # cabeçalho: quem é, onde está, com quem
     fora_comp = fora_da_competencia(a) if passou is not False else None
-    linhas = [f"{icone_fora(fora_comp)}<b>{h(v['Processo'])}</b>"
-              + ("" if a or passou is False else "  ·  sem análise")]
-    descr = " · ".join(x for x in (f"{icone_c} {h(classe)}" if a.get("classificacao") else "",
-                                   f"<i>{h(curto(reg.get('especificacao'), 80))}</i>" if reg.get("especificacao") else "")
-                       if x)
-    if descr:
-        linhas.append(descr)
     saiu = not reg.get("em_caixa", True)
+    linhas = [identificacao_processo(v["Processo"], dados=reg, analise=a, com_origem=True)]
+    if saiu and passou is not False:
+        linhas.insert(0, "📤 <b>Saída da unidade</b>")
+    if not a and passou is not False and not saiu:
+        linhas.append("<i>Sem análise</i>")
     if fora_comp:
         linhas.append(f"📤 <b>Fora da competência da {un()}</b> · encaminhar a <b>{h(fora_comp)}</b>")
     if passou is False:
@@ -699,11 +719,28 @@ def cartao_processo(numero):
                           + (f" desde {h(reg.get('unidade_atual_desde', '')[:10])}" if reg.get("unidade_atual_desde") else ""))
         if reg.get("tipo"):
             linhas.append(f"📄 {h(reg['tipo'])}")
-    elif saiu:                                  # mesmo cabeçalho dos que estão na caixa, mais documento e motivo
-        s_ = reg.get("saida") or {}
-        linhas += linhas_do_tramite(tramite_do_processo(reg, a, ler_json(pasta / "revisao.json")))
-        linhas += [x for x in linhas_da_saida(s_) if x.startswith(("📄", "📝", "💬", "⚠️ <i>Saída", "📎"))] \
-            if s_ else ["📤 <b>Saiu da unidade</b>"]
+    elif saiu:
+        saida = saida_corrigida(reg.get("saida") or {})
+        tramite = tramite_do_processo(reg, a, ler_json(pasta / "revisao.json"))
+        detalhes = linhas_do_tramite(tramite) + linhas_da_saida(saida)
+        data = saida.get("data") or ""
+        try:
+            quando = datetime.fromisoformat(data)
+        except ValueError:
+            quando = data_flex(data)
+        data = (quando.strftime(" em %d/%m às %H:%M") if re.search(r"\d{2}:\d{2}", data)
+                else quando.strftime(" em %d/%m")) if quando else ""
+        if not saida.get("justificada", True):
+            linhas.append("⚠️ Confira a saída no SEI.")
+        elif "conclu" in (saida.get("como") or "").lower():
+            linhas.append(f"Concluído na {h(un())}{data}")
+        elif saida.get("destino"):
+            linhas.append(f"Enviado para <b>{h(saida['destino'])}</b>{data}")
+        if saida.get("motivo"):
+            linhas.append(f"Motivo registrado · {h(curto(saida['motivo'], 250))}")
+        if detalhes:
+            linhas.append(limitar_itens("<blockquote expandable><b>Tramitação e documentos</b>",
+                                        detalhes, 1300) + "</blockquote>")
     else:
         # 2026-11-12.7 (cartão mais leve): em grupos. Primeiro o que importa agora (próxima ação, há quanto tempo e
         # com quem, etapa, prazo); a tramitação, as palavras-chave e os avisos de documentos ficam recolhidos em
@@ -716,7 +753,7 @@ def cartao_processo(numero):
             linhas.append(f"▶️ <b>Próxima ação:</b> {h(prox)}")
         quem = atribuido(v)
         linhas.append(situacao_curta(v, reg) + " · "
-                      + (f"👤 {h(quem)}" + (f" há {v['Dias atribuído']} d" if v['Dias atribuído'] else "")
+                      + (f"👤 {h(quem)}" + (f" há {plural(int(v['Dias atribuído']), 'dia')}" if v['Dias atribuído'] else "")
                          if quem else "👤 sem atribuição"))
         linhas.append(linha_gestao(gestao_de(numero, reg, a)))
         if p:
@@ -729,7 +766,7 @@ def cartao_processo(numero):
                           + (f"\n📝 Refazer: {h(', '.join(map(str, fase['pecas_a_revisar'][:6])))}"
                              if isinstance(fase.get("pecas_a_revisar"), list) and fase["pecas_a_revisar"] else ""))
     if reg.get("houve_andamento") and passou is not False:
-        linhas.append("🆕 <b>Andamento novo</b> desde a coleta anterior")
+        linhas.append("🆕 <b>Andamento novo</b> desde a última leitura no SEI")
     docs_ = reg.get("documentos", [])
     dwg, pranchas = contar_desenhos(reg)
     sem_acesso = sum(1 for d in docs_ if d.get("tipo") in ("sem_acesso", "nao_abriu"))
@@ -827,11 +864,15 @@ def cartao_processo(numero):
         return re.sub(r"\n{3,}", "\n\n", "\n".join(ls))
 
     if len(texto_final) > LIMITE_TELEGRAM:      # acima disso o envio perde a formatação: recolhe o que é menos urgente,
+        anteriores = len(linhas)
         linhas = [x for x in linhas if not x.startswith(("<blockquote expandable>📋 <b>Pedidos anteriores",
                                                           "<blockquote expandable>📄 <b>Processos relacionados",
                                                           "<blockquote expandable>📄 <b>Possíveis relacionados",
                                                           "<blockquote expandable>ℹ️"))]   # na ordem: anteriores,
-        texto_final = montar(linhas)                                                       # relacionados, Apêndice 9,
+        if len(linhas) < anteriores:
+            linhas.append("<i>Parte dos detalhes (como pedidos anteriores) não coube nesta mensagem. "
+                          "Toque em 📋 Completo para ver tudo.</i>")
+        texto_final = montar(linhas)
     if len(texto_final) > LIMITE_TELEGRAM and a:                                           # pendências e, por último,
         pend = [str(x).strip().rstrip(";").strip() for x in (a.get("pendencias") or []) if str(x).strip()]   # a
         k = next((n for n, x in enumerate(linhas) if x.startswith("<blockquote expandable>⚠️ <b>Pendências")), None)
@@ -851,6 +892,11 @@ def cartao_processo(numero):
             fim += 1
         linhas = linhas[:i] + linhas_conferencia(a, maximo=maximo, tam_resumo=tam) + linhas[fim:]
         texto_final = montar(linhas)
+    if len(texto_final) > LIMITE_TELEGRAM:
+        aviso = ("<i>Parte dos detalhes não coube nesta mensagem. "
+                 "Toque em 📋 Completo para ver tudo.</i>")
+        linhas = [linha for linha in linhas if not linha.startswith("<i>Parte dos detalhes")]
+        texto_final = limitar_itens(linhas[0], linhas[1:], LIMITE_TELEGRAM - len(aviso) - 1) + "\n" + aviso
     return {"achou": True, "digitos": so_digitos(v["Processo"]), "tem_analise": bool(a), "passou": passou,
             "texto": texto_final, "desenhos": dwg + pranchas, "profundidade": profundidade_de(a),
             "anterior": bool(a and a.get("_anterior")),
@@ -1494,31 +1540,41 @@ def revisao_cartao(numero):
     conf, cob, itens = notas_revisao(rev)
     cor = lambda v: "🟢" if v is not None and v >= 85 else ("🟡" if v is not None and v >= 60 else "🔴")
     saida = rev.get("contexto") == "saida" or bool(rev.get("tramite"))
-    linhas = [f"{'📤' if saida else '🔎'} <b>{'Revisão da saída' if saida else 'Revisão processual'}</b> · {h(reg.get('numero', ''))}"]
+    linhas = ["📤 <b>Revisão da saída</b>" if saida else "🔎 <b>Revisão processual</b>",
+              identificacao_processo(reg.get("numero") or numero, dados=reg, analise=a, com_origem=True)]
     if saida:
-        linhas += linhas_do_tramite(tramite_da_saida(reg, a, rev))
-    linhas += [f"<i>{h(rev.get('checklist', ''))} · revisado em {h(rev.get('revisado_em', '')[:16])}</i>", "",
-              f"{cor(conf)} <b>Conformidade: {conf if conf is not None else '—'}%</b> (entre os itens verificáveis)",
-              f"{cor(cob)} <b>Cobertura: {cob if cob is not None else '—'}%</b> (o que deu para verificar)"]
+        tramite = tramite_da_saida(reg, a, rev)
+        destino = tramite.get("para") or (rev.get("tramite") or {}).get("para")
+        if destino and str(destino).lower().startswith("concluído"):
+            linhas.append(f"Concluído na {h(un())}")
+        elif destino:
+            linhas.append(f"Destino · {h(destino)}")
+    if rev.get("conclusao"):
+        linhas.append(f"📋 <b>Conclusão</b>\n{h(curto(rev['conclusao'], 390))}")
+    recs = [str(x) for x in rev.get("recomendacoes") or [] if str(x).strip()]
+    if recs:
+        linhas.append(f"<b>Recomendação</b>\n{h(curto(recs[0], 180))}")
+    detalhes = [f"Conformidade entre os itens verificáveis · {str(conf) + ' %' if conf is not None else 'Sem dados'}",
+                f"Itens que pude verificar · {str(cob) + ' %' if cob is not None else 'Sem dados'}"]
+    if saida:
+        detalhes.extend(linhas_do_tramite(tramite_da_saida(reg, a, rev)))
     if cob is not None and cob < 60:
-        linhas.append("⚠️ <i>Cobertura baixa: a conformidade vale para pouca coisa. Faltam documentos ou dados legíveis.</i>")
+        detalhes.append("⚠️ <i>Cobertura baixa: a conformidade vale para pouca coisa. Faltam documentos ou dados legíveis.</i>")
     por_eixo = {}
     for i in itens:
         por_eixo.setdefault(i.get("eixo", "Geral"), []).append(i)
     for eixo, lista in por_eixo.items():
         cont = {k: sum(1 for i in lista if i["status"] == k) for k in ICONE_STATUS}
-        linhas.append("")
-        linhas.append(f"<b>{h(eixo)}</b>  " + " ".join(f"{ICONE_STATUS[k]}{n}" for k, n in cont.items() if n))
+        detalhes.append("")
+        detalhes.append(f"<b>{h(eixo)}</b>  " + " ".join(f"{ICONE_STATUS[k]}{n}" for k, n in cont.items() if n))
         problemas = [i for i in lista if i["status"] in ("nao_conforme", "atencao")][:6]
         for i in problemas:
-            linhas.append(f"{ICONE_STATUS[i['status']]} {h(curto(i.get('item', ''), 110))}"
+            detalhes.append(f"{ICONE_STATUS[i['status']]} {h(curto(i.get('item', ''), 110))}"
                           + (f" — <i>{h(curto(i.get('comentario', ''), 140))}</i>" if i.get("comentario") else ""))
-    if rev.get("conclusao"):
-        linhas += ["", f"📋 <b>Conclusão</b>\n{h(curto(rev['conclusao'], 600))}"]
-    recs = [str(x) for x in rev.get("recomendacoes") or [] if str(x).strip()]
-    if recs:
-        linhas.append("<b>Recomendações</b>\n" + "\n".join(f"• {h(curto(x, 180))}" for x in recs[:6]))
-    linhas += ["", "<i>Apoio à supervisão: a responsabilidade técnica continua de quem assina. Relatório completo no arquivo.</i>"]
+    detalhes.extend(f"• {h(curto(x, 180))}" for x in recs[1:])
+    titulo = "<blockquote expandable><b>Detalhes da revisão</b>"
+    linhas.append(limitar_itens(titulo, detalhes, 3700 - len("\n".join(linhas))) + "</blockquote>")
+    linhas.append("<i>Relatório completo no arquivo. A responsabilidade técnica continua de quem assina.</i>")
     return {"texto": "\n".join(linhas), "conformidade": conf, "cobertura": cob, "pasta": str(pasta)}
 
 
@@ -1529,7 +1585,12 @@ def revisao_markdown(numero):
     if not rev:
         return ""
     conf, cob, itens = notas_revisao(rev)
-    md = [f"# Revisão processual — {reg.get('numero', '')}", "",
+    from sei_relatorio import campos_assunto_processo
+    numero = reg.get("numero") or numero
+    campos = campos_assunto_processo(numero, dados=reg, analise=a, completo=True)
+    ident = " - ".join(filter(None, (f"**{numero}**", *(campos or ())[:2])))
+    titulo = "Revisão da saída" if rev.get("contexto") == "saida" or rev.get("tramite") else "Revisão processual"
+    md = [f"# {titulo}", "", ident, "",
           f"- Contexto: {rev.get('contexto', 'processo')} · checklist: {rev.get('checklist', '')}",
           f"- Revisado em: {rev.get('revisado_em', '')}",
           f"- **Conformidade:** {conf if conf is not None else '—'}% · **Cobertura:** {cob if cob is not None else '—'}%", "",
@@ -1862,6 +1923,13 @@ PAINEL_GRUPOS = [  # (filtro, rótulo) na ordem de urgência
 ]
 
 
+def item_gerencial(v, detalhe):
+    numero = v["Processo"]
+    resp = f" · {h(curto(v['_resp'], 50))}" if v.get("_resp") else ""
+    dados = {"classe": v.get("Classificação"), "especificacao": v.get("_espec")}
+    return f"• {identificacao_processo(numero, dados=dados)}\n   {detalhe}{resp} · {atalho(numero)}"
+
+
 def painel(eu=None):
     """Pendências da caixa em grupos. Devolve (texto HTML, [(filtro, rótulo, quantidade)]) só dos grupos não vazios."""
     todas = processos_na_caixa()
@@ -1876,8 +1944,8 @@ def painel(eu=None):
         linhas.append(f"👤 Atribuídos a você: <b>{meus}</b>")
     urg = sorted((v for v in todas if prazo_urgente(v.get("_prazo"))), key=lambda v: v["_prazo"]["_data"])
     if urg:
-        linhas += ["", "<b>Prazos</b>"] + [f"{h(prazo_txt(v['_prazo']))} · <b>{h(v['Processo'])}</b> {atalho(v['Processo'])}"
-                                           for v in urg[:8]]
+        itens = [item_gerencial(v, h(prazo_txt(v["_prazo"]))) for v in urg]
+        linhas += ["", limitar_itens("<b>Prazos</b>", itens, 3000)]
     linhas += ["", "<i>Toque num grupo para ver a lista.</i>"]
     if meus:
         grupos.insert(0, ("@meus", "👤 Atribuídos a mim", meus))
@@ -1942,12 +2010,12 @@ def gargalos(agora=None):
     if sem_resp:
         linhas.append(f"👤 sem responsável interno: {sem_resp}")
     parados = sorted((v for v in ativos(todas) if v.get("_etapa_desde") and v["_etapa"] not in ETAPAS_TERCEIROS),
-                     key=lambda v: v["_etapa_desde"])[:5]
+                     key=lambda v: v["_etapa_desde"])
     if parados:
-        linhas += ["", "<b>Parados há mais tempo na unidade</b>"] + [
-            f"⏳ {dias_desde(v['_etapa_desde'], agora)} d · {ETAPAS[v['_etapa']]} · <b>{h(v['Processo'])}</b> "
-            f"{atalho(v['Processo'])}" for v in parados]
-    return "\n".join(linhas), por_etapa, carga
+        linhas += ["", limitar_itens("<b>Parados há mais tempo na unidade</b>", [
+            item_gerencial(v, f"⏳ {dias_desde(v['_etapa_desde'], agora)} d · {ETAPAS[v['_etapa']]}")
+            for v in parados], 1700, maximo=5)]
+    return limitar_itens(linhas[0], linhas[1:]), por_etapa, carga
 
 
 def reuniao(desde=None, agora=None):
@@ -1956,27 +2024,25 @@ def reuniao(desde=None, agora=None):
     todas = processos_na_caixa()
     linhas = [f"📅 <b>Pauta da reunião</b> · {agora:%d/%m/%Y}" + (f" · mudanças desde {desde:%d/%m %H:%M}" if desde else "")]
 
-    def bloco(titulo, itens, fmt, maximo=8):
+    def bloco(titulo, itens, fmt):
         if itens:
-            linhas.extend(["", f"<b>{titulo} ({len(itens)})</b>"] + [fmt(v) for v in itens[:maximo]]
-                          + ([f"<i>… e mais {len(itens) - maximo}</i>"] if len(itens) > maximo else []))
+            linhas.extend(("", limitar_itens(f"<b>{titulo} ({len(itens)})</b>",
+                          [item_gerencial(v, fmt(v)) for v in itens], 650, maximo=5)))
 
-    proc = lambda v: f"<b>{h(v['Processo'])}</b> {atalho(v['Processo'])}"
-    resp = lambda v: f" · responsável: {h(v['_resp'])}" if v.get("_resp") else ""
     bloco("📅 Prazos vencidos ou vencendo",
           sorted((v for v in todas if prazo_urgente(v.get("_prazo"))), key=lambda v: v["_prazo"]["_data"]),
-          lambda v: f"{h(prazo_txt(v['_prazo']))} · {proc(v)}{resp(v)}")
+          lambda v: h(prazo_txt(v["_prazo"])))
     bloco("✍️ Aguardando assinatura", [v for v in todas if v.get("_assinar")],
-          lambda v: f"{proc(v)} · {h(curto(v['_assinar'], 60))}{resp(v)}")
+          lambda v: h(curto(v["_assinar"], 60)))
     bloco("👤 Decisões da chefia", [v for v in todas if v.get("_etapa") == "chefia"],
-          lambda v: f"{proc(v)}" + (f" · há {dias_desde(v['_etapa_desde'], agora)} d" if v.get("_etapa_desde") else "") + resp(v))
+          lambda v: f"Há {dias_desde(v['_etapa_desde'], agora)} d" if v.get("_etapa_desde") else "Aguardando decisão")
     bloco("⏳ Parados há mais de 15 dias na unidade",
           sorted((v for v in ativos(todas) if v.get("_etapa_desde") and v["_etapa"] not in ETAPAS_TERCEIROS
                   and dias_desde(v["_etapa_desde"], agora) > 15), key=lambda v: v["_etapa_desde"]),
-          lambda v: f"{dias_desde(v['_etapa_desde'], agora)} d · {ETAPAS[v['_etapa']]} · {proc(v)}{resp(v)}")
+          lambda v: f"{dias_desde(v['_etapa_desde'], agora)} d · {ETAPAS[v['_etapa']]}")
     carga = carga_por_responsavel(todas)
     if carga:
-        linhas += ["", "<b>👤 Carga por responsável</b>", " · ".join(f"{h(n)}: {q}" for n, q in carga)]
+        linhas += ["", limitar_itens("<b>👤 Carga por responsável</b>", [f"{h(n)} · {q}" for n, q in carga], 450)]
     if desde:
         mud = []
         for v in todas:
@@ -1985,15 +2051,16 @@ def reuniao(desde=None, agora=None):
                     if datetime.fromisoformat(x["em"]) >= desde:
                         de = ETAPAS.get(x.get("de"), x.get("de") or "—")
                         para = ETAPAS.get(x.get("para"), x.get("para") or "—")
-                        mud.append((x["em"], f"{proc(v)}: {h(de)} → <b>{h(para)}</b> · {h(x.get('por', ''))}"
-                                              + (f" · <i>{h(curto(x['obs'], 80))}</i>" if x.get("obs") else "")))
+                        mud.append((x["em"], item_gerencial(v, f"{h(de)} → <b>{h(para)}</b> · {h(x.get('por', ''))}"
+                                              + (f" · <i>{h(curto(x['obs'], 80))}</i>" if x.get("obs") else ""))))
                 except (KeyError, ValueError):
                     pass
         mud.sort()
-        linhas += ["", f"<b>🔄 Mudanças registradas ({len(mud)})</b>"] + ([m for _, m in mud[-15:]] or ["nenhuma"])
+        linhas += ["", limitar_itens(f"<b>🔄 Mudanças registradas ({len(mud)})</b>",
+                                     [m for _, m in reversed(mud)] or ["Nenhuma"], 650)]
     if len(linhas) == 1:
         linhas.append("\n✅ Nada pendente para a pauta.")
-    return "\n".join(linhas)
+    return limitar_itens(linhas[0], linhas[1:])
 
 
 def alerta_prazos(hoje=None):
@@ -2002,8 +2069,8 @@ def alerta_prazos(hoje=None):
                  key=lambda v: v["_prazo"]["_data"])
     if not urg:
         return ""
-    return "📅 <b>Prazos vencidos ou vencendo</b>\n" + "\n".join(
-        f"{h(prazo_txt(v['_prazo'], hoje))} · <b>{h(v['Processo'])}</b> {atalho(v['Processo'])}" for v in urg[:15])
+    return limitar_itens("📅 <b>Prazos vencidos ou vencendo</b>",
+                         [item_gerencial(v, h(prazo_txt(v["_prazo"], hoje))) for v in urg], 3450)
 
 
 def meus_como(eu):
@@ -2048,11 +2115,10 @@ def novidades_mensagens(cabecalho=""):
     def linha(x, detalhe):
         v = info.get(so_digitos(x["numero"]), {})
         dias = x.get("dias", "")
-        tipo = curto(x.get("tipo", ""), 40)
         de = (x.get("remetente", "") or "").replace("SEINFRA/", "")
-        partes = [f"{dias} d" if str(dias) != "" else "", h(tipo), f"de {h(de)}" if de else "", detalhe]
-        return (f"{icone_fora(v.get('_fora_comp'))}<b>{h(x['numero'])}</b>  {atalho(x['numero'])}\n"
-                f"      " + " · ".join(p for p in partes if p))
+        partes = [f"{dias} d" if str(dias) != "" else "", f"de {h(de)}" if de else "", detalhe, atalho(x["numero"])]
+        return (f"• {icone_fora(v.get('_fora_comp'))}{identificacao_processo(x['numero'], dados=x)}\n"
+                "   " + " · ".join(p for p in partes if p))
 
     novos, mudou, sairam = n.get("novos", []), n.get("com_andamento", []), n.get("sairam", [])
     ordem = lambda x: (ORDEM_PRIORIDADE.get(info.get(so_digitos(x["numero"]), {}).get("_prio", ""), 3),
@@ -2065,34 +2131,27 @@ def novidades_mensagens(cabecalho=""):
              f"📥 <b>{n.get('na_caixa', 0)}</b> na caixa · <b>{len(novos)}</b> novos · "
              f"<b>{len(mudou)}</b> com andamento · <b>{len(sairam)}</b> saíram · {n.get('sem_mudanca', 0)} sem mudança"]
     if sem_analise:
-        topo.append(f"🧠 {sem_analise} sem análise → /analisar (analisa todos, em lotes)")
+        topo.append(f"🧠 {sem_analise} aguardando análise na rotina da noite. Para antecipar um processo, abra o cartão e toque em Analisar.")
     blocos = ["\n".join(topo)]
     for titulo, grupo, detalhe in (("🆕 Novos na caixa", novos, lambda x: ""),
                                    ("📋 Com andamento novo", mudou, lambda x: h(x.get("novidade", "")))):
         if not grupo or (primeira and titulo.startswith("🆕")):
             continue
-        linhas = [f"<b>{titulo} ({len(grupo)})</b>"] + [linha(x, detalhe(x)) for x in grupo[:MAX_NOVIDADES]]
-        if len(grupo) > MAX_NOVIDADES:
-            linhas.append(f"… e mais {len(grupo) - MAX_NOVIDADES}: veja em /caixa ou na planilha")
-        blocos.append("\n".join(linhas))
+        blocos.append(limitar_itens(f"<b>{titulo} ({len(grupo)})</b>", [linha(x, detalhe(x)) for x in grupo]))
     if sairam:
-        linhas = [f"<b>📤 Saíram da unidade ({len(sairam)})</b>"]
-        for x in sairam[:MAX_NOVIDADES]:
+        itens = []
+        for x in sairam:
             x = saida_corrigida(x)
-            como = x.get("como") or x.get("acao", "")
-            linhas.append(f"📤 <b>{h(x.get('numero', ''))}</b>  {atalho(x.get('numero', ''))}\n"
-                          f"      {h(como)}" + (f" para {h(x['destino'])}" if x.get("destino") else "")
-                          + f" · {h(nome_curto(x.get('usuario_nome') or x.get('usuario') or '?'))}"
-                          + (f" · {h(x.get('data', '')[:16])}" if x.get("data") else ""))
-            if x.get("documento"):
-                linhas.append(f"      📄 {h(x['documento'])}")
+            destino = f"Para {h(x['destino'])}" if x.get("destino") else h(x.get("como") or x.get("acao") or "Saiu da unidade")
+            detalhe = " · ".join(p for p in (destino, h(x.get("data", "")[:16]), atalho(x["numero"])) if p)
+            linhas = [f"• {identificacao_processo(x['numero'], dados=x, com_origem=True)}", f"   {detalhe}"]
             if x.get("sem_documento"):
-                linhas.append(f"      ⚠️ <i>sem documento oficial da {un()}</i>")
-            elif x.get("motivo"):
-                linhas.append(f"      💬 <i>{h(curto(x['motivo'], 160))}</i>")
-            for d in (x.get("depois_da_saida") or [])[:2]:
-                linhas.append(f"      📎 já na {h(sigla(x.get('destino', '')))}: {h(d)}")
-        blocos.append("\n".join(linhas))
+                linhas.append("   ⚠️ Saída sem documento oficial da unidade")
+            documento = " · ".join(h(curto(x[k], 160)) for k in ("documento", "motivo") if x.get(k))
+            if documento:
+                linhas.append(f"   <i>{documento}</i>")
+            itens.append("\n".join(linhas))
+        blocos.append(limitar_itens(f"📤 <b>Saídas da unidade ({len(sairam)})</b>", itens))
     if not novos and not mudou and not sairam:
         blocos.append("✅ Nada mudou desde a leitura anterior.")
     blocos.append("Toque no /p_… para abrir o processo · /caixa mostra a lista completa")
@@ -2273,12 +2332,10 @@ def busca_mensagens(consulta, pode_ver=None):
         a, origem = analise_de(pasta, reg)
         v = valores_das_colunas(reg, a, origem)
         dias = v["Dias na unidade"]
-        icone_c, classe = classificacao_curta(a.get("classificacao"))
-        linha = (f"{icone_fora(fora_da_competencia(a))}<b>{h(x['numero'])}</b>"
-                 + (f" · {dias} d" if dias else "") + f"  {atalho(x['numero'])}\n"
-                 f"      {icone_c} {h(classe) if a.get('classificacao') else 'sem análise'}"
-                 + (f" · <i>{h(curto(reg.get('especificacao'), 60))}</i>" if reg.get("especificacao") else ""))
-        linha += f"\n      📍 {h(', '.join(nomes_campo.get(c, c) for c in x['onde']))}"
+        linha = (f"• {icone_fora(fora_da_competencia(a))}{identificacao_processo(x['numero'], dados=reg, analise=a)}\n"
+                 + (f"   ⏳ {plural(int(dias), 'dia')} na unidade · " if str(dias).isdigit() else "   ")
+                 + atalho(x["numero"]))
+        linha += f"\n   📍 {h(', '.join(nomes_campo.get(c, c) for c in x['onde']))}"
         if x["trecho"]:
             linha += f"\n      <i>“{h(curto(x['trecho'], 160))}”</i>"
         blocos.append(linha)

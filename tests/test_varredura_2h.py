@@ -120,19 +120,18 @@ class TriagemInicialTests(unittest.TestCase):
             self.assertIn("rotina da noite", linhas[0])
 
     def test_cartao_de_quem_chegou(self):
-        with tempfile.TemporaryDirectory() as d:
-            pastas = self.pastas(d)                                   # 1 = sem análise; 2 = análise completa
-            (pastas["1"] / "analise.json").write_text('{"profundidade": "triagem"}', encoding="utf-8")
-            with patch.object(sei_bot.AN, "pasta_do_processo", side_effect=pastas.get), \
-                    patch.object(sei_bot.CM, "enviar_cartao") as cartao, patch.object(sei_bot.time, "sleep"):
-                sei_bot.AN.cartoes_da_leve(["2", "9"], ["1"])
-            avisos = {c.args[0]: c.kwargs["aviso"] for c in cartao.call_args_list}
-            self.assertEqual(["2", "9", "1"], list(avisos))
-            self.assertIn("Chegou na caixa", avisos["2"])
-            self.assertIn("análise anterior", avisos["2"])
-            self.assertIn("Ainda sem análise", avisos["9"])
-            self.assertIn("falta o estudo completo do processo", avisos["1"])
-            self.assertNotIn("Chegou", avisos["1"])
+        with (patch.object(sei_bot.CM, "enviar_cartao") as cartao,
+              patch.object(sei_bot.N, "enviar") as enviar,
+              patch.object(sei_bot.N, "campos_assunto_processo", return_value=("Obras", "Projeto", "")),
+              patch.object(sei_bot.CM, "_filtrar", side_effect=lambda b: {"inline_keyboard": b})):
+            sei_bot.AN.cartoes_da_leve(["2", "9"], ["1", "2"])
+            cartao.assert_not_called()
+            enviar.assert_called_once()
+            botoes = enviar.call_args.kwargs["botoes"]["inline_keyboard"]
+            self.assertEqual([b[0]["callback_data"] for b in botoes], ["pc:2", "pc:9", "pc:1"])
+            self.assertIn("1. <b>2</b> - Obras - Projeto", enviar.call_args.args[0])
+            sei_bot.AN.cartoes_da_leve(["2"], [])
+            cartao.assert_called_once_with("2", buscar_no_sei=False)
 
     def test_triagem_nao_tira_da_fila_da_noite(self):
         with tempfile.TemporaryDirectory() as d:

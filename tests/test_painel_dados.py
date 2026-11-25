@@ -201,8 +201,8 @@ class PainelDadosTests(unittest.TestCase):
         PD.unidade("GEREST", True, AGORA)
         self.assertEqual(foto(), antes)
 
-    def test_texto_do_gargalos_continua_identico(self):
-        """A conta do tempo por etapa foi separada em sei_resumo; o texto que o usuário vê não pode mudar."""
+    def test_texto_do_gargalos_identifica_os_processos(self):
+        """A apresentação identifica o assunto e preserva as informações de tempo por etapa."""
         with U.usar("GEREST"):
             texto, _, _ = sei_resumo.gargalos(AGORA)
         self.assertEqual(texto, ESPERADO_GARGALOS)
@@ -322,6 +322,8 @@ ESPERADO_GARGALOS = (
     '👤 sem responsável interno: 4\n'
     '\n'
     '<b>Parados há mais tempo na unidade</b>\n'
-    '⏳ 10 d · 🧠 Em análise técnica · <b>26.18.000000003-3</b> /p_26180000000033\n'
-    '⏳ 6 d · ✍️ Aguardando assinatura · <b>26.18.000000004-4</b> /p_26180000000044'
+    '• <b>26.18.000000003-3</b> - x - Assunto 2\n'
+    '   ⏳ 10 d · 🧠 Em análise técnica · Bruno Araújo · /p_26180000000033\n'
+    '• <b>26.18.000000004-4</b> - x - Assunto 3\n'
+    '   ⏳ 6 d · ✍️ Aguardando assinatura · Carla Dias · /p_26180000000044'
 )

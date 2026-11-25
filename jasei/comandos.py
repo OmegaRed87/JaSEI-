@@ -168,7 +168,8 @@ def cmd_buscar(texto):
         chat = N.chat_atual()
         msgs = N.modulo_resumo().busca_mensagens(consulta, pode_ver=lambda n: US.pode_ver_processo(chat, n))
     except Exception as e:
-        msgs = [f"❌ Não consegui fazer a busca. Tente de novo; se o erro continuar, avise o administrador. ({e})"]
+        msgs = ["⚠️ Não consegui fazer a busca. Tente de novo em alguns minutos. "
+                "Se o problema continuar, avise o administrador." + detalhe_erro(str(e)[:500])]
     for m in msgs:
         N.enviar(m, html=True)
         time.sleep(0.4)
@@ -297,28 +298,40 @@ def modulo_conferencia():
     return N._recarregar(sei_relatorio_conferencia)
 
 
-def enviar_relatorio_conferencia(numero, avisar_sem=True):
+def enviar_relatorio_conferencia(numero, avisar_sem=True, aviso=None):
     """📐 PDF da conferência técnica (sei_relatorio_conferencia.py): resumo primeiro, depois cada item cruzado com o
     dispositivo da norma (texto tirado de normas/). Vai para quem pediu. avisar_sem=False: calado se não houver
     conferência (análise profunda de processo que não é empreendimento)."""
     numero = N.modulo_resumo().formatar_numero(so_digitos(numero))
+    def informar(texto):
+        if aviso:
+            N.editar(aviso, texto)
+        else:
+            N.enviar(texto, html=True)
+
     if not tem_conferencia(numero):
         if avisar_sem:
-            N.enviar(f"📐 O processo {numero} ainda não tem conferência técnica (cálculo, geometria e parâmetros). Ela é feita "
-                   "na análise aprofundada de projetos de empreendimento: toque em 🔬 Análise aprofundada no cartão.")
+            informar(f"📐 {N.identificacao_processo(numero)}\n"
+                     "A conferência técnica é feita na análise aprofundada de projetos de empreendimento. "
+                     "Toque em 🔬 Análise aprofundada no cartão.")
         return False
     try:
         caminho, erro, r = modulo_conferencia().gerar(numero)
     except Exception as e:
         caminho, erro, r = None, repr(e)[:300], {}
     N.evento("relatorio_conferencia", processo=numero, ok=bool(caminho), erro=(erro or "")[:200])
-    if not caminho:
-        N.enviar(f"❌ Não consegui gerar o relatório técnico de {numero}. Peça de novo; se o erro continuar, avise o administrador.\n<i>{N.h_(erro or '')[:600]}</i>", html=True)
-        return False
-    legenda = (f"📐 <b>Conferência técnica</b> · {numero}\n✅ {r['ok']} conferem · ❌ {r['nc']} não conferem · "
-               f"⚠️ {r['at']} atenção · ❔ {r['nv']} não verificáveis" + (f" · {r['robo']} contas refeitas por mim" if r.get("robo") else "")
-               + "\n<i>Resumo primeiro; no detalhamento, cada item com a norma, o dispositivo e o texto dele.</i>")
-    return R.enviar_pdf(N.chat_atual(), caminho, legenda)
+    pronto = "✅ Conferência técnica pronta. O PDF está abaixo."
+    if caminho:
+        legenda = (f"📐 <b>Conferência técnica</b>\n{N.identificacao_processo(numero)}\n"
+                   f"{r['ok']} conferem · {r['nc']} não conferem · {r['at']} pedem atenção · "
+                   f"{r['nv']} sem dados para verificar")
+        if R.enviar_pdf(N.chat_atual(), caminho, legenda):
+            if aviso:
+                N.editar(aviso, pronto)
+            return True
+    informar(f"⚠️ <b>Relatório técnico indisponível</b>\n{N.identificacao_processo(numero)}\n"
+             "Tente gerar o PDF de novo pelo cartão do processo. Se o problema continuar, avise o administrador.")
+    return False
 
 
 def analise_nao_e_opus(digitos):
@@ -472,13 +485,18 @@ def gerar_planilha_silenciosa():
     subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True, timeout=600)
 
 
+def detalhe_erro(texto):
+    return f"\n<code>{N.h_(texto)}</code>" if texto and US.nivel_de(N.chat_atual()) == "admin" else ""
+
+
 def gerar_e_enviar_planilha(legenda_extra=""):
     r = subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True)
     saida = (r.stdout + r.stderr).strip()
     pasta = pasta_mais_recente()
     planilhas = sorted(pasta.glob("planilha_caixa_*.xlsx")) if pasta else []
     if r.returncode != 0 or not planilhas:
-        N.enviar(f"❌ Não consegui gerar a planilha. Peça de novo; se o erro continuar, avise o administrador.\n{saida[-1500:]}")
+        N.enviar("⚠️ Não consegui gerar a planilha. Tente de novo em alguns minutos. Se o problema continuar, avise o administrador."
+                 + detalhe_erro(saida[-500:]), html=True)
         return
     resumo = " ".join(l.strip() for l in saida.splitlines() if "processo" in l)
     m = re.search(r"(\d+) processo\(s\) na unidade, (\d+) sa\w+, (\d+) ainda sem an\w+(?:, (\d+) não vis)?", resumo)
@@ -622,9 +640,9 @@ def cmd_varrer(texto):
             fora = dados.get("passou_pela_unidade") is False
             if fora:
                 painel.atualizar(etapa=f"⚠️ Não passou pela {sei_unidades.ativa()}; analiso mesmo assim", forcar=True)
-            aviso = "" if codigo == 0 else (f"⚠️ A leitura no SEI terminou com problema (código {codigo}). "
-                                           "Abaixo, os dados da última leitura.\n"
-                                           + "\n".join(ultimas[-4:]))
+            aviso = "" if codigo == 0 else ("⚠️ A leitura no SEI terminou com problema. Abaixo, os dados da última leitura. "
+                                           "Para atualizar, tente de novo em alguns minutos."
+                                           + detalhe_erro(f"Código {codigo}\n" + "\n".join(ultimas[-4:])[-500:]))
             if codigo == 0 and N.ANALISE_ATIVA and N.ANALISAR_APOS_VARRER and AN.precisa_analisar(numeros[0]):
                 painel.atualizar(None, etapa="🧠 Processo lido · o Claude está analisando",
                                  detalhe="leva alguns minutos; não há como saber quanto falta", forcar=True)
@@ -663,8 +681,9 @@ def cmd_varrer(texto):
                 N.enviar("❌ Não consegui entrar de novo no SEI. Entre pelo navegador do SEI e peça a varredura de novo.")
                 seguir_com_a_analise()
         else:
-            painel.concluir(f"A varredura terminou com problema; o que foi lido até aqui ficou salvo. Últimas linhas (código {codigo}):\n"
-                            + "\n".join(N.sem_tags(x) for x in ultimas[-6:]), "⚠️")
+            painel.concluir("A leitura da caixa terminou com problema. Guardei o que consegui ler. "
+                            "Tente de novo em alguns minutos."
+                            + detalhe_erro(f"Código {codigo}\n" + "\n".join(ultimas[-6:])[-500:]), "⚠️")
             gerar_planilha_silenciosa()
             seguir_com_a_analise()   # antes disparava também o rotina_continuar, que a análise já chama ao terminar
 
@@ -725,7 +744,7 @@ def leve_outras_caixas(painel=None, texto="", icone="✅"):
     outras = [s for s in unidades_coletadas() if s != sei_unidades.PADRAO]
     if not outras or not N.tarefa.ocupar("verificação de movimentações das outras caixas", chrome=True):
         return
-    linhas = []
+    linhas, sem_mudancas = [], []
     try:
         for sigla in outras:
             if N.KILL["ativo"]:
@@ -739,17 +758,21 @@ def leve_outras_caixas(painel=None, texto="", icone="✅"):
                 continue
             d = d or {}
             n, s_, x = len(d.get("novos", [])), len(d.get("subiram", [])), len(d.get("sairam", []))
-            partes = ([f"{n} novo{'s' if n > 1 else ''}"] if n else []) + \
-                     ([f"{s_} {'subiram' if s_ > 1 else 'subiu'}"] if s_ else []) + \
-                     ([f"{x} {'saíram' if x > 1 else 'saiu'}"] if x else [])
+            partes = ([N.plural(n, "entrada")] if n else []) + (
+                [N.plural(s_, "processo mudou", "processos mudaram") + " de posição na caixa"] if s_ else []
+            ) + ([N.plural(x, "saída")] if x else [])
             N.evento("conferencia_leve", unidade=sigla, codigo=0, novos=n, subiram=s_, sairam=x)
-            if d:
-                linhas.append(f"📍 {sigla}: " + (", ".join(partes) if partes else "nada mudou"))
+            if d and partes:
+                linhas.append(f"{sigla} · " + " · ".join(partes))
+            elif d:
+                sem_mudancas.append(sigla)
     finally:
         N.tarefa.liberar()
         N.tarefa.chrome = False
-    if painel and linhas:
-        painel.concluir(texto + "\n" + "\n".join(linhas), icone)
+    if painel and (linhas or sem_mudancas):
+        if sem_mudancas:
+            linhas.append("Sem mudanças · " + ", ".join(sem_mudancas))
+        painel.concluir(texto + "\n\n" + "\n".join(linhas), icone)
 
 
 def analisar_novos_da_unidade(sigla):
@@ -845,9 +868,11 @@ def cmd_desempenho_mes(usuario, mes):
         import sei_relatorio_periodo as P
         corpo = P.servidor_mes(usuario, ano, m)
     except Exception as e:
-        N.enviar(f"❌ Não consegui montar o relatório do servidor. Tente de novo; se o erro continuar, avise o administrador. ({e})")
+        N.enviar("⚠️ Não consegui montar o relatório do servidor. Tente de novo em alguns minutos. "
+                 "Se o problema continuar, avise o administrador." + detalhe_erro(str(e)[:500]), html=True)
         return
-    pedacos = N.modulo_resumo().partir(corpo, 3800)
+    blocos = [N.com_assunto(bloco) for bloco in corpo.split("\n\n")]
+    pedacos = N.modulo_resumo().juntar(blocos, 3500)
     for i, t in enumerate(pedacos):
         N.enviar(t, html=True, botoes={"inline_keyboard": [[N.b("📎 Baixar em PDF", f"dq:{mes}:{usuario}")],
                                                          [N.b("◀️ Desempenho", f"dp:30:{usuario}"),
@@ -1345,7 +1370,8 @@ def cmd_arvore(texto):
     def fim(codigo, ultimas):
         arq = next((l.split("ARQUIVO:", 1)[1].strip() for l in ultimas if l.startswith("ARQUIVO:")), "")
         if codigo != 0 or not arq or not Path(arq).exists():
-            painel.concluir(f"Não consegui ler a árvore do processo. Tente de novo em alguns minutos.\n<code>código {codigo}</code>\n" + "\n".join(N.sem_tags(x) for x in ultimas[-4:]), "⚠️")
+            painel.concluir("Não consegui ler a árvore do processo. Tente de novo em alguns minutos."
+                            + detalhe_erro(f"Código {codigo}\n" + "\n".join(ultimas[-4:])[-500:]), "⚠️")
             return
         docs = json.loads(Path(arq).read_text(encoding="utf-8"))
         from collections import Counter

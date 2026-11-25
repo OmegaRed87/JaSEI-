@@ -370,14 +370,6 @@ def unidade_curta(u):
     return re.sub(r"^SEINFRA/", "", u or "")
 
 
-def assunto_de(x, n=70):
-    return h(R.curto(x.get("assunto") or x.get("tipo") or "processo sem especificação", n))
-
-
-def num(x):
-    return f"<code>{h(x['numero'])}</code>"
-
-
 def plural(n, um, varios):
     return f"{n} {um if n == 1 else varios}"
 
@@ -450,19 +442,35 @@ def frase_resumo(d):
     return " ".join(frases)
 
 
+def dados_assunto(x):
+    espec = x.get("especificacao") or x.get("objeto") or x.get("assunto")
+    return {**x, "especificacao": espec if espec != x.get("tipo") else ""}
+
+
+def identificacao(x):
+    return R.identificacao_processo(x["numero"], dados=dados_assunto(x))
+
+
+def identificacao_tex(x):
+    return S.num_tex(x["numero"], dados=dados_assunto(x))
+
+
 def pede_atencao(d):
     itens = []
     for x in d["saidas"]:
         if nivel_resposta(x) == "incorreta":
             quem = nome(x.get("usuario"), d["nomes"]) or R.nome_curto(x.get("usuario_nome", ""))
             ponto = (x.get("resposta") or {}).get("ponto")
-            itens.append(f"❌ <b>{assunto_de(x, 60)}</b> {num(x)} — {h(unidade_curta(acao_saida(x).replace('para SEINFRA/', 'para ')))}"
+            acao = unidade_curta(acao_saida(x).replace('para SEINFRA/', 'para ')).replace("na unidade", f"na {unidade_curta(_unidade())}")
+            itens.append(f"❌ {identificacao(x)}\n   {h(acao[:1].upper() + acao[1:])}"
                          + (f" por {h(quem)}" if quem else "") + ", com problema na resposta"
                          + (f": <i>{h(R.curto(ponto, 160))}</i>" if ponto else "."))
     sem_reg = [x for x in d["saidas"] if nivel_resposta(x) == "sem_registro"]
     if sem_reg:
-        itens.append(f"🔴 {plural(len(sem_reg), 'processo saiu', 'processos saíram')} da caixa sem registro de envio "
-                     "no histórico do SEI: " + ", ".join(num(x) for x in sem_reg[:4]) + (" …" if len(sem_reg) > 4 else ""))
+        titulo = ("⚠️ <b>Saídas a confirmar no SEI</b>\n"
+                  f"A lista da caixa indica {plural(len(sem_reg), 'saída', 'saídas')}. "
+                  "Não encontrei o registro de envio no histórico.")
+        itens.insert(0, R.limitar_itens(titulo, [f"• {identificacao(x)}" for x in sem_reg], 1550))
     altas = [x for x in d["chegadas"] if x.get("prioridade") == "alta" and not x.get("atribuido")
              and "Ciência" not in (x.get("classe") or "")]
     if altas:
@@ -480,11 +488,11 @@ def linha_chegada(x):
         origem = "reaberto na unidade" if x["entrada"] == "reabertura" else "criado na unidade"
     else:
         origem = "ainda não aberto na unidade"
-    extra = [origem]
+    extra = [origem[:1].upper() + origem[1:]]
     if x.get("prioridade") == "alta" and "Ciência" not in (x.get("classe") or ""):
         extra.append("prioridade alta")
     extra.append(f"com {h(x['atribuido'])}" if x.get("atribuido") else "sem responsável")
-    linha = f"• <b>{assunto_de(x)}</b> — {' · '.join(extra)} · {num(x)}"
+    linha = f"• {identificacao(x)}\n   {' · '.join(extra)}"
     if x.get("afastamento"):
         linha += f"\n   📅 {h(x['afastamento'])}"
     return linha
@@ -494,13 +502,13 @@ def linha_saida(x, nomes):
     quem = nome(x.get("usuario"), nomes) or R.nome_curto(x.get("usuario_nome", ""))
     ic, rot = ROTULO_RESPOSTA.get(nivel_resposta(x), ("❔", "resposta ainda não conferida"))
     destino = unidade_curta(x.get("destino", ""))
-    acao = ("concluído na unidade" if x.get("como") == "Concluído" else f"para {destino}" if destino
+    acao = (f"Concluído na {unidade_curta(_unidade())}" if x.get("como") == "Concluído" else f"Enviado para {destino}" if destino
             else (x.get("como") or "saiu").lower())
     nota = (x.get("registro") or {}).get("nota")
     if nota:
         acao += f" ({R.curto(nota, 90)})"
-    return (f"{ic} <b>{assunto_de(x)}</b> — {h(acao)}" + (f", por {h(quem)}" if quem else "")
-            + f" · <i>{rot}</i> · {num(x)}")
+    return (f"{ic} {identificacao(x)}\n   {h(acao)}" + (f" por {h(quem)}" if quem else "")
+            + f" · <i>{rot}</i>")
 
 
 def lista(titulo, itens, fazer):
@@ -526,29 +534,32 @@ def linha_servidor(u, s, nomes):
             f" <i>({plural(len(s['processos']), 'processo', 'processos')})</i>")
 
 
-def blocos(d):
+def blocos(d, alerta=""):
     """O relatório em pedaços de HTML; montar_mensagens junta os pedaços em mensagens do Telegram."""
     nomes = d["nomes"]
-    b = [f"📅 <b>Relatório diário · {h(unidade_curta(_unidade()))}</b>\n"
-         f"<b>{h(titulo_dos_dias(d['dias']) or 'Sem dia útil na janela')}</b>\n\n{frase_resumo(d)}"]
+    data = titulo_dos_dias(d["dias"]) or "Sem dia útil na janela"
+    b = [f"📊 <b>Relatório diário · {h(unidade_curta(_unidade()))} · {h(data)}</b>\n"
+         f"{plural(len(d['chegadas']), 'entrada', 'entradas')} · {plural(len(d['saidas']), 'saída', 'saídas')}"]
     atencao = pede_atencao(d)
-    if len(atencao) > MAX_LINHAS_MSG:
-        atencao = atencao[:MAX_LINHAS_MSG] + [f"<i>… e mais {len(atencao) - MAX_LINHAS_MSG} (lista completa no PDF do dia)</i>"]
-    b.append("\n🔎 <b>Pede atenção</b>\n" + "\n".join(atencao) if atencao else "\n✅ <b>Nada pede atenção hoje.</b>")
+    if alerta or atencao:
+        itens = ([alerta] if alerta else []) + atencao[:MAX_LINHAS_MSG]
+        b.append("\n🔎 <b>Atenção hoje</b>\n" + itens[0])
+        b.extend(itens[1:])
+        if len(atencao) > MAX_LINHAS_MSG:
+            b.append(f"<i>… e mais {len(atencao) - MAX_LINHAS_MSG} (lista completa no PDF do dia)</i>")
     b += lista(f"\n📥 <b>Chegaram ({len(d['chegadas'])})</b>", d["chegadas"], linha_chegada)
     b += lista(f"\n📤 <b>Saíram ({len(d['saidas'])})</b>", d["saidas"], lambda x: linha_saida(x, nomes))
     if d["termos"]:
         b.append(f"\n✅ <b>Aprovações de projeto concluídas ({len(d['termos'])})</b>")
         for x in d["termos"]:
-            b.append(f"• <b>{h(R.curto(x.get('objeto') or x.get('assunto') or x['nome'], 80))}</b> — "
-                     f"{h(x['nome'])} assinado em {x['data_final']:%d/%m} · {num(x)}")
+            b.append(f"• {identificacao(x)}\n   {h(x['nome'])} assinado em {x['data_final']:%d/%m}")
     if d["sobrestados"] or d["retomados"]:
         b.append("\n⏳ <b>Sobrestamentos</b> (processo parado à espera de outra providência)")
         for x in d["sobrestados"]:
-            b.append(f"• <b>{assunto_de(x)}</b> — sobrestado por {h(nome(x['usuario'], nomes))} · {num(x)}"
+            b.append(f"• {identificacao(x)}\n   Sobrestado por {h(nome(x['usuario'], nomes))}"
                      + (f"\n   <i>{h(R.curto(x['motivo'], 120))}</i>" if x.get("motivo") else ""))
         for x in d["retomados"]:
-            b.append(f"• <b>{assunto_de(x)}</b> — retomado por {h(nome(x['usuario'], nomes))} · {num(x)}")
+            b.append(f"• {identificacao(x)}\n   Retomado por {h(nome(x['usuario'], nomes))}")
     gente = gente_do_dia(d)
     if gente:
         b.append("\n👤 <b>Equipe</b>\n" + "\n".join(linha_servidor(u, s, nomes) for u, s in gente))
@@ -596,33 +607,33 @@ def gerar_tex(d):
 
     a(rf"\section{{Chegadas ({len(d['chegadas'])})}}")
     if d["chegadas"]:
-        a(r"{\small\begin{longtable}{@{}L{30mm}L{78mm}L{36mm}L{26mm}@{}}\toprule "
-          r"Processo & Assunto e classificação & Origem & Atribuído a \\ \midrule\endhead")
+        a(r"{\small\begin{longtable}{@{}L{108mm}L{36mm}L{26mm}@{}}\toprule "
+          r"Processo e assunto & Origem & Atribuído a \\ \midrule\endhead")
         for x in d["chegadas"]:
             origem = (f"de {x['de']}" if x.get("de") else "reaberto na unidade" if x.get("entrada") == "reabertura"
                       else "criado na unidade" if x.get("entrada") == "gerado" else "não aberto ainda (em vermelho)")
             quando = rf"\newline{{\scriptsize {x['quando']:%d/%m %H:%M}}}" if x.get("quando") else ""
-            det = " · ".join(v for v in (esc(x.get("classe"), 50), f"prioridade {esc(x['prioridade'])}" if x.get("prioridade") else "") if v)
-            assunto = S.celula(esc(x.get("assunto"), 150),      # assunto vazio: \newline no começo aborta o pdflatex
+            det = f"prioridade {esc(x['prioridade'])}" if x.get("prioridade") else ""
+            assunto = S.celula(identificacao_tex(x),
                                rf"\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else "",
                                rf"{{\scriptsize\itshape {det}}}" if det else "")
-            a(rf"{esc(x['numero'])} & {assunto} & {esc(origem, 40)}{quando} & {esc(x.get('atribuido') or '—', 30)} \\")
+            a(rf"{assunto} & {esc(origem, 40)}{quando} & {esc(x.get('atribuido') or '—', 30)} \\")
         a(r"\bottomrule\end{longtable}}")
     else:
         a("Nenhuma chegada.")
 
     a(rf"\section{{Saídas ({len(d['saidas'])})}}")
     if d["saidas"]:
-        a(r"{\small\begin{longtable}{@{}L{30mm}L{58mm}L{38mm}L{48mm}@{}}\toprule "
-          r"Processo & Assunto & Saída & A resposta estava correta? \\ \midrule\endhead")
+        a(r"{\small\begin{longtable}{@{}L{88mm}L{38mm}L{48mm}@{}}\toprule "
+          r"Processo e assunto & Saída & A resposta estava correta? \\ \midrule\endhead")
         for x in d["saidas"]:
             quem = nome(x.get("usuario"), nomes) or R.nome_curto(x.get("usuario_nome", ""))
             quando = f"{x['saida']:%d/%m %H:%M}" if x.get("saida") else "data incerta"
-            assunto = S.celula(esc(x.get("assunto"), 140),
+            assunto = S.celula(identificacao_tex(x),
                                rf"\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else "")
             acao = S.celula(esc(acao_saida(x), 50), rf"{{\scriptsize por {esc(quem)}}}" if quem else "",
                             rf"{{\scriptsize {quando}}}")
-            a(rf"{esc(x['numero'])} & {assunto} & {acao} & {tex_resposta(x)} \\")
+            a(rf"{assunto} & {acao} & {tex_resposta(x)} \\")
         a(r"\bottomrule\end{longtable}}")
     else:
         a("Nenhuma saída.")
@@ -631,11 +642,11 @@ def gerar_tex(d):
         a(r"\section{Sobrestamentos}")
         a(r"\begin{itemize}")
         for x in d["sobrestados"]:
-            a(rf"\item {esc(x['numero'])}{' - ' + esc(x.get('assunto'), 70) if x.get('assunto') else ''} — sobrestado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}"
+            a(rf"\item {identificacao_tex(x)} — sobrestado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}"
               + (rf": \textit{{{esc(x['motivo'], 160)}}}" if x.get("motivo") else "")
               + (rf"\newline\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else ""))
         for x in d["retomados"]:
-            a(rf"\item {esc(x['numero'])}{' - ' + esc(x.get('assunto'), 70) if x.get('assunto') else ''} — retomado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}")
+            a(rf"\item {identificacao_tex(x)} — retomado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}")
         a(r"\end{itemize}")
 
     a(r"\section{O que a unidade fez}")
@@ -662,8 +673,7 @@ def gerar_tex(d):
         a(rf"\section{{Aprovações de projeto concluídas ({len(d['termos'])})}}")
         a(r"\begin{itemize}")
         for x in d["termos"]:
-            a(rf"\item {esc(x['numero'])} — {esc(x['nome'])}, assinado em {x['data_final']:%d/%m}"
-              + (rf": \textit{{{esc(x.get('objeto') or x.get('assunto'), 160)}}}" if (x.get("objeto") or x.get("assunto")) else ""))
+            a(rf"\item {identificacao_tex(x)} — {esc(x['nome'])}, assinado em {x['data_final']:%d/%m}")
         a(r"\end{itemize}")
     if d["ausentes"]:
         a(r"\section{Férias, licenças e afastamentos}")
@@ -721,7 +731,7 @@ def montar_mensagens(pedacos, limite=LIMITE_MSG):
     return msgs
 
 
-def gerar(desde=None, dia=None, pdf=True):
+def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None):
     """(mensagens, corte final, caminho do PDF ou None) ou (None, motivo, None) quando não há varredura nova."""
     j = janela(desde=desde, dia=dia)
     if not j:
@@ -735,7 +745,8 @@ def gerar(desde=None, dia=None, pdf=True):
                 print(f"(PDF do relatório diário: {erro})", file=sys.stderr)
         except Exception as e:
             print(f"(PDF do relatório diário: {e!r})", file=sys.stderr)
-    return montar_mensagens(blocos(d)), j[1]["corte"], caminho
+    alerta = alerta_prazos() if alerta_prazos else ""
+    return montar_mensagens(blocos(d, alerta)), j[1]["corte"], caminho
 
 
 def main():

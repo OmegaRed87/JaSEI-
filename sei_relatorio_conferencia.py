@@ -498,7 +498,7 @@ def gerar_tex(d):
                     if not txt and x.get("trecho_norma"):
                         txt, fonte = x["trecho_norma"], r" \newline{\scriptsize\itshape (transcrição da análise; a norma não está na biblioteca do Já SEI! ou o dispositivo não foi achado no arquivo)}"
                     linhas.append(rf"Norma & \textbf{{{esc(disp['norma'], 200)}}}" + (rf", {esc(disp['referencia'])}" if disp.get("referencia") else "")
-                                  + (rf" \newline{{\scriptsize\color{{neutro}} {esc(disp['arquivo'])}}}" if disp.get("arquivo") else "") + r" \\")
+                                  + r" \\")
                     if txt:
                         linhas.append(rf"Texto & {{\footnotesize\itshape ``{esc(txt, MAX_TRECHO)}''}}{fonte} \\")
             else:
@@ -516,7 +516,7 @@ def gerar_tex(d):
     if d["robo"]:
         add(r"\section{Conferência automática das contas}")
         rc = d["robo_contagem"]
-        add(rf"O Já SEI! refaz as contas do projeto (drenagem, pavimentação e terraplenagem) com os dados que a análise extraiu do processo (sei\_calculos): "
+        add(rf"O Já SEI! refaz as contas do projeto (drenagem, pavimentação e terraplenagem) com os dados extraídos dos documentos do processo: "
             rf"{rc.get('OK', 0)} conferem, {rc.get('VERIFICAR', 0)} não conferem e {rc.get('ALERTA', 0)} avisos. Abaixo, o que não confere.")
         add(r"{\small\begin{longtable}{@{}L{30mm}L{82mm}L{58mm}@{}}\toprule Trecho/item & O que não confere & Norma ou bibliografia \\ \midrule\endhead")
         for it in d["robo"]:
@@ -528,14 +528,15 @@ def gerar_tex(d):
         add(r"\section{Pendências da análise}")
         add(r"{\small\begin{enumerate}" + "".join(rf"\item {esc(re.sub(r'^[^A-Za-zÀ-ú0-9]+', '', p), 600)}" for p in pend)
             + r"\end{enumerate}}")
-    add(r"\notarodape{Rascunho para conferência do servidor. Texto dos dispositivos copiado dos arquivos de normas/ do "
+    add(r"\notarodape{Rascunho para conferência do servidor. Texto dos dispositivos consultado na biblioteca de normas do "
         r"Já SEI!; valores do projeto lidos dos documentos do processo pela análise aprofundada.}")
 
     reg = d["reg"]
-    sub = " · ".join(x for x in (esc(R.curto(reg.get("especificacao") or reg.get("tipo", ""), 110)),
-                                 esc(f"análise aprofundada de {a.get('analisado_em', '')}") if a.get("analisado_em") else "",
+    sub = " · ".join(x for x in (esc(f"análise aprofundada de {a.get('analisado_em', '')}") if a.get("analisado_em") else "",
                                  esc(a.get("modelo", ""))) if x)
-    return S.documento_latex("Conferência técnica do projeto", esc(d["numero"]), sub, "\n".join(c), d["gerado"])
+    identificacao = S.num_tex(d["numero"], dados=reg, analise=a)
+    capa = identificacao + (r"\par " + sub if sub else "")
+    return S.documento_latex("Conferência técnica", "", capa, "\n".join(c), d["gerado"])
 
 
 def gerar(numero, so_tex=False):

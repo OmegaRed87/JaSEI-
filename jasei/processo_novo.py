@@ -275,7 +275,7 @@ def novo_pedir_arquivos(nid):
            "<b>arquivo</b> (📎 → Arquivo), não como foto, para não perder qualidade. A legenda de cada arquivo, se "
            "houver, ajuda a dar o nome na árvore.\n\n"
            f"<i>O Telegram não entrega arquivos acima de {LIMITE_TELEGRAM_MB} MB. Para esses, copie o arquivo no "
-           f"computador do Já SEI!, em <code>{N.esc(str(pasta).replace(str(Path.home()), '~'))}</code>, antes de tocar em "
+           "computador onde o Já SEI! funciona, na pasta deste processo. Peça apoio ao administrador antes de tocar em "
            "Terminei.</i>",
            html=True, botoes={"inline_keyboard": [[N.b("✅ Terminei", f"np:fim:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")]]})
     if n and n.get("arquivos"):

@@ -1302,7 +1302,8 @@ def conferencia_leve(hm="", tentativa=1):
             painel.concluir(texto_erro + " A varredura completa da noite confere tudo.", "⚠️")
             SC.avisar_erro_admin(codigo, ultimas)
             return
-        def fechar(texto, icone):                  # 2026-11-09.5: fecha o painel e segue para as outras caixas
+        def fechar(texto, icone):
+            painel.titulo = "Verificação de movimentações concluída"
             painel.concluir(texto, icone)
             N.em_thread(depois_da_tarefa, CM.leve_outras_caixas, painel, texto, icone)
         if codigo != 0:                            # Chrome ocupado ou erro: as outras caixas falhariam igual; ficam para a próxima
@@ -1330,17 +1331,18 @@ def conferencia_leve(hm="", tentativa=1):
                     triagem, triados = AN.triagem_inicial(analisar, painel)
                 except Exception as e:
                     N.evento("erro", onde="triagem_inicial", erro=repr(e)[:300])
-        corte = d.get("corte") or {}
-        lista = lambda xs: ", ".join(xs[:8]) + (f" e mais {len(xs) - 8}" if len(xs) > 8 else "")
-        linhas = ([f"🆕 Chegaram {len(novos)}: {lista(novos)}"] if novos else []) + \
-                 ([f"🔄 Subiram na lista (andamento na {sei_unidades.ativa()}) {len(subiram)}: {lista(subiram)}"] if subiram else []) + \
-                 ([f"📤 Saíram {len(sairam)}: {lista(sairam)}"] if sairam else []) + \
-                 ([f"🌙 {N.plural(len(analisar), 'vai', 'vão')} para a análise da rotina da noite: {lista(analisar)}"]
-                  if analisar else ["🧠 Nenhum processo entrou na fila de análise da noite nesta verificação."]) + triagem + \
-                 ([f"📋 Ordem da caixa: comparei só os {sum(v.get('olhados', 0) for v in corte.values())} do topo; "
-                   f"os {sum(v.get('iguais_ate_o_fim', 0) for v in corte.values())} de baixo estão na mesma ordem da "
-                   "última verificação (sem movimento)"] if corte else [])
-        fechar("\n".join(linhas), "✅")
+        resumo = N.modulo_resumo()
+        grupos = (("🆕 Entradas", novos), ("🔄 Mudaram de posição na caixa", subiram), ("📤 Saídas", sairam))
+        linhas = [resumo.limitar_itens(f"<b>{titulo} ({len(itens)})</b>",
+                                      [f"• {N.identificacao_processo(n)}" for n in itens], 1000)
+                  for titulo, itens in grupos if itens]
+        if triados:
+            linhas.append("<i>Triagem inicial pronta · estudo completo na rotina da noite.</i>")
+        elif triagem:
+            linhas.extend(triagem)
+        if analisar:
+            linhas.append(f"🌙 {N.plural(len(analisar), 'processo vai', 'processos vão')} para a análise da rotina da noite.")
+        fechar("\n\n".join(linhas), "✅")
         try:
             AN.cartoes_da_leve(novos, triados)        # 2026-11-12.5: o cartão de quem chegou, logo depois do resumo
         except Exception as e:

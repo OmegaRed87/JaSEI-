@@ -442,39 +442,83 @@ def sem_tags(t):
     return _html.unescape(re.sub(r"</?[a-z][^>]*>", "", t))
 
 
-RE_NUM_PROC = re.compile(r"(?<![\w./=-])(\d{2}\.\d{2}\.\d{9}-\d)(?![\w/])(</code>)?")
+RE_NUM_PROC = re.compile(r"(?<![\w./=-])(\d{2}\.\d{1,2}\.\d{9}-\d)(?![\w/])(?:</(?:code|b|i)\s*>)*", re.I)
 _ASSUNTO_CACHE = {}
 
 
-def assunto_do_processo(numero):
-    """'Análise/aprovação de projeto - Residencial Frei Galvão': classificação do Já SEI! (ou tipo do SEI) e
-    especificação, pela última coleta da unidade ativa (não olha outras unidades, para não vazar o assunto)."""
+def campos_assunto_processo(numero):
+    """Consulta e guarda os campos da última coleta da unidade ativa."""
     chave = (sei_unidades.ativa(), numero)
     if chave in _ASSUNTO_CACHE and time.time() - _ASSUNTO_CACHE[chave][0] < 3600:
         return _ASSUNTO_CACHE[chave][1]
     import sei_relatorio
-    desc = sei_relatorio.assunto_do_processo(numero)
-    _ASSUNTO_CACHE[chave] = (time.time(), desc)
-    return desc
+    campos = sei_relatorio.campos_assunto_processo(numero)
+    if campos is not None:
+        _ASSUNTO_CACHE[chave] = (time.time(), campos)
+    return campos
+
+
+def assunto_do_processo(numero):
+    campos = campos_assunto_processo(numero)
+    return " - ".join(filter(None, campos[:2])) if campos else ""
+
+
+def especificacao_processo(numero):
+    campos = campos_assunto_processo(numero)
+    return campos[1] if campos else ""
 
 
 def com_assunto(texto, html=True):
-    """Número de processo citado sozinho numa linha ganha ' - assunto' logo depois (só para o usuário se situar).
-    Não mexe se a especificação já está na linha, nem em número dentro de tag (link)."""
+    """Completa cada citação individual e mantém o destaque no número."""
     import html as _html
-    linhas = []
-    for linha in (texto or "").split("\n"):
+
+    texto = texto or ""
+    protegidos = []
+    if html:
+        for codigo in re.finditer(r"<code\b[^>]*>(.*?)</code\s*>", texto, re.I | re.S):
+            numero = RE_NUM_PROC.fullmatch(codigo[1])
+            if not numero or numero[0] != numero[1]:
+                protegidos.append(codigo.span())
+
+    def completar(trecho):
+        linha = trecho[0]
+
         def troca(m):
             antes = linha[:m.start()]
-            if antes.rfind("<") > antes.rfind(">"):          # dentro de uma tag: href, etc.
+            depois = linha[m.end():]
+            pos = trecho.start() + m.start()
+            if html and (antes.rfind("<") > antes.rfind(">")
+                         or any(inicio <= pos < fim for inicio, fim in protegidos)):
                 return m.group(0)
-            desc = assunto_do_processo(m.group(1))
-            espec = desc.split(" - ")[-1].lower()
-            if not desc or espec[:20] in sem_tags(linha).lower():
+            if depois.startswith(" - "):
+                proximo = RE_NUM_PROC.search(depois)
+                complemento = depois[:proximo.start()] if proximo else depois
+                if " - " in complemento[3:].split(" · ", 1)[0]:
+                    return m.group(0)
+            numero = m.group(1)
+            desc = assunto_do_processo(numero)
+            if not desc:
                 return m.group(0)
-            return m.group(0) + " - " + (_html.escape(desc, quote=False) if html else desc)
-        linhas.append(RE_NUM_PROC.sub(troca, linha))
-    return "\n".join(linhas)
+            desc = _html.escape(desc, quote=False) if html else desc
+            if depois.startswith(" - " + desc):
+                return m.group(0)
+            # Relatórios antigos colocam a especificação imediatamente antes do número.
+            espec = especificacao_processo(numero)
+            if espec and not RE_NUM_PROC.search(antes) and sem_tags(antes).rstrip(" ·—:").endswith(espec):
+                return m.group(0)
+            return m.group(0) + " - " + desc
+        return RE_NUM_PROC.sub(troca, linha)
+
+    return re.sub(r"[^\n]+", completar, texto)
+
+
+def identificacao_processo(numero, html=True):
+    import html as _html
+    from sei_relatorio import assunto_para_identificacao
+
+    desc = assunto_para_identificacao(campos_assunto_processo(numero))
+    prefixo = f"<b>{_html.escape(numero)}</b>" if html else numero
+    return prefixo + (" - " + (_html.escape(desc, quote=False) if html else desc) if desc else "")
 
 
 def partes_do_telegram(texto, limite=3900):

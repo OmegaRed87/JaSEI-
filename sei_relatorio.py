@@ -958,32 +958,82 @@ def esc(t, n=None):
     return "".join(MATEMATICA.get(ch) or SUBST.get(ch, ch) for ch in t)
 
 
-def assunto_do_processo(numero, raiz=None):
-    """'Análise/aprovação de projeto - Residencial Frei Galvão': classificação do Já SEI! (ou tipo do SEI) e
-    especificação, pela última coleta da unidade (só a unidade ativa, para não mostrar assunto de outra)."""
+def campos_assunto_processo(numero, raiz=None, *, dados=None, analise=None, completo=False):
+    """Classificação, especificação e origem na unidade ativa, ou None sem registro."""
     raiz = raiz or sei_unidades.raiz()
-    try:
-        est = json.loads((raiz / "estado" / f"{numero.replace('.', '_')}.json").read_text(encoding="utf-8"))
-        pasta = Path(est.get("pasta") or est.get("pasta_lista") or "/nao")
-        reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
-        classe = ""
-        for nome in ("analise.json", "analise_anterior.json"):
-            if (pasta / nome).exists():
-                classe = json.loads((pasta / nome).read_text(encoding="utf-8")).get("classificacao", "")
-                break
-    except Exception:
-        return ""
+    numero = R.formatar_numero(numero)
+    chave = numero.replace(".", "_")
+    estado = raiz / "estado" / f"{chave}.json"
+    est = R.ler_json(estado)
+    est = est if isinstance(est, dict) else {}
+    if not (est or estado.is_file() or dados or analise):
+        return None
+    caminho = est.get("pasta") or est.get("pasta_lista")
+    pasta = Path(caminho) if caminho else None
+
+    def ler_registro(arq):
+        registro = R.ler_json(arq)
+        return registro if isinstance(registro, dict) else {}
+
+    reg = ler_registro(pasta / "dados.json") if pasta else {}
+    atual = ler_registro(pasta / "analise.json") if pasta else {}
+    anterior = ler_registro(pasta / "analise_anterior.json") if pasta else {}
+    if pasta and est.get("pasta_lista"):
+        lista = Path(est["pasta_lista"])
+        if lista.parent.name > pasta.parent.name:
+            reg_lista = ler_registro(lista / "dados.json")
+            if reg_lista:
+                reg = reg_lista
+    reg = {**(dados or {}), **{k: v for k, v in reg.items() if v}}
+    classe = ((analise or {}).get("classificacao") or (atual or anterior).get("classificacao")
+              or reg.get("classe"))
+    origem = ""
     espec = (reg.get("especificacao") or "").strip()
+    tipo = reg.get("tipo", "")
+    if not espec:                 # preserva o objeto de uma leitura anterior, dentro da mesma unidade
+        caixa = raiz / "caixa"
+        leituras = sorted((*caixa.glob(f"*/{chave}/dados.json"), *caixa.glob(f"*/{numero}/dados.json")), reverse=True)
+        for leitura in leituras:
+            outro = ler_registro(leitura)
+            if (outro.get("especificacao") or "").strip():
+                origem = "Especificação da última leitura disponível."
+                espec, tipo = outro["especificacao"].strip(), tipo or outro.get("tipo", "")
+                break
+    if not espec:                  # nenhuma coleta trouxe a especificação: o pedido lido na análise diz do que se trata
+        pedido = (analise or {}).get("pedido") or atual.get("pedido") or anterior.get("pedido")
+        espec = re.split(r"(?<=[^\d])[.;](\s|$)", str(pedido or "").strip())[0].strip()
+        if espec:
+            origem = "Objeto identificado na análise."
     if espec.isupper():
         espec = espec.title()
-    desc = " - ".join(p for p in (classe or reg.get("tipo", ""), espec) if p)
-    return desc[:79].rstrip() + "…" if len(desc) > 80 else desc
+    classe = " ".join(str(classe or tipo or "").split())
+    if not espec and "histórico não carregou" in (reg.get("observacao") or "").lower():
+        origem = "Não consegui ler o histórico do SEI."
+    espec = " ".join(espec.split())
+    if not completo:
+        classe = R.curto(classe, 65)
+        espec = R.curto(espec, 110)
+    return classe, espec, origem
 
 
-def num_tex(numero):
-    r"""Número do processo no PDF com o assunto embaixo, em letra pequena (célula de tabela)."""
-    desc = assunto_do_processo(numero)
-    return esc(numero) + (rf"\newline{{\scriptsize {esc(desc, 80)}}}" if desc else "")
+def assunto_do_processo(numero, raiz=None, *, completo=False, com_origem=False):
+    """Classificação e especificação disponíveis na última coleta da unidade."""
+    classe, espec, origem = campos_assunto_processo(numero, raiz, completo=completo) or ("", "", "")
+    desc = " - ".join(filter(None, (classe, espec)))
+    return (desc, origem) if com_origem else desc
+
+
+def assunto_para_identificacao(campos):
+    if campos is None:
+        return ""
+    classe, espec, _ = campos
+    return f"{classe or 'Classificação indisponível'} - {espec or 'Especificação indisponível'}"
+
+
+def num_tex(numero, **dados):
+    """Identificação do processo em uma célula que permite quebra de linha."""
+    assunto = assunto_para_identificacao(campos_assunto_processo(numero, completo=True, **dados))
+    return rf"\textbf{{{esc(numero)}}}" + (f" - {esc(assunto)}" if assunto else "")
 
 
 def celula(*partes):
@@ -1328,7 +1378,7 @@ def gerar_tex(d):
                   rf"{A.dias_uteis(p['ini'], p['fim'])} & {esc(p['status'])} \\")
         a(r"\bottomrule\end{longtable}}")
         a(r"\marginnote{\footnotesize Achados nos processos de pessoal da caixa (tipo e especificação do SEI); o período "
-          r"vem do resumo da análise ou dos documentos. Corrija pelo Já SEI! com /afastamento <processo> dd/mm/aaaa a dd/mm/aaaa.}")
+          r"vem do resumo da análise ou dos documentos. Se alguma data ou nome estiver desatualizado, peça ao administrador do Já SEI! para ajustar.}")
     else:
         a("Nenhum servidor em férias ou licença na semana do relatório nem hoje.")
 
@@ -1344,8 +1394,8 @@ def gerar_tex(d):
               r"(números da tabela). Pontos cinza: aprovações anteriores já coletadas.}\end{figure}")
         elif pontos:
             a(r"\marginnote{\footnotesize O mapa não foi gerado (sem acesso aos tiles do OpenStreetMap nesta execução).}")
-        a(r"\begin{fullwidth}{\scriptsize\begin{longtable}{@{}rL{26mm}L{52mm}L{44mm}rL{30mm}@{}}\toprule "
-          r"\# & Processo / termo & Empreendimento e interessado & Assinaturas & Dias & Localização \\ \midrule\endhead")
+        a(r"\begin{fullwidth}{\scriptsize\begin{longtable}{@{}rL{60mm}L{18mm}L{44mm}rL{30mm}@{}}\toprule "
+          r"\# & Processo e assunto / termo & Interessado & Assinaturas & Dias & Localização \\ \midrule\endhead")
         for i, x in enumerate(ap):
             ass = "; ".join(f"{R.nome_curto(s['nome'])} ({s['data']:%d/%m})" if s.get("data") else R.nome_curto(s["nome"])
                             for s in x["assinaturas"])
@@ -1353,9 +1403,8 @@ def gerar_tex(d):
             onde = (esc(loc["fonte"], 90) + rf" \newline {loc['lat']:.5f}, {loc['lon']:.5f}") if loc else \
                 r"\textit{não identificada} (informe em estado/\_localizacoes.json)"
             prazo = "" if x["dias_assinatura"] is None else (r"$^{*}$" if x["dias_assinatura"] > PRAZO_ASSINATURA else "")
-            proc = celula(esc(x["numero"]), rf"{{\itshape {esc(x['nome'], 50)}}}" if x.get("nome") else "")
-            obj = celula(esc(x["objeto"] or x["assunto"], 160),
-                         rf"{{\itshape {esc(x['interessado'], 80)}}}" if x["interessado"] else "")
+            proc = celula(num_tex(x["numero"], dados={**x, "especificacao": x["objeto"] or x["assunto"]}), rf"{{\itshape {esc(x['nome'], 50)}}}" if x.get("nome") else "")
+            obj = esc(x["interessado"], 80)
             a(rf"{i + 1} & {proc or '—'} & {obj or '—'} & {esc(ass, 200)} & "
               rf"{num(x['dias_assinatura'])}{prazo} & {onde} \\")
         a(r"\bottomrule\end{longtable}}")
@@ -1379,28 +1428,31 @@ def gerar_tex(d):
         a(rf"\paragraph{{Diligências de órgão de controle ({len(d['controle'])}).}}")
         a(r"\begin{itemize}")
         for v in d["controle"][:8]:
-            a(rf"\item {esc(v['Processo'])} — {esc(v.get('Pedido', ''), 110)} ({esc(v['Dias na unidade'])} dias)")
+            a(rf"\item {num_tex(v['Processo'])} — {esc(v.get('Pedido', ''), 110)} ({esc(v['Dias na unidade'])} dias)")
         a(r"\end{itemize}")
     if d["prontos"]:
         a(rf"\paragraph{{Documento pronto na GEREST, aguardando assinatura ou envio ({len(d['prontos'])}).}}")
         a(r"\begin{itemize}")
         for v in d["prontos"][:10]:
-            a(rf"\item {esc(v['Processo'])} — {esc(v.get('Situação na GEREST', ''), 90)}"
+            a(rf"\item {num_tex(v['Processo'])} — {esc(v.get('Situação na GEREST', ''), 90)}"
               + (rf" · {esc(R.atribuido(v))}" if R.atribuido(v) else ""))
         a(r"\end{itemize}")
     if d["mais_antigos"]:
         a(r"\paragraph{Há mais tempo na unidade.}")
         a(r"\begin{itemize}")
         for v in d["mais_antigos"]:
-            a(rf"\item {esc(v['Processo'])} — {esc(v['Dias na unidade'])} dias · {esc(v.get('Classificação') or 'sem análise', 50)}"
+            a(rf"\item {num_tex(v['Processo'])} — {esc(v['Dias na unidade'])} dias"
               + (rf" · {esc(R.atribuido(v))}" if R.atribuido(v) else " · sem atribuição"))
         a(r"\end{itemize}")
     if d["rel_chegadas"]:
         a(rf"\paragraph{{Chegadas com possíveis processos relacionados ({len(d['rel_chegadas'])}).}}")
         a(r"\begin{itemize}")
         for x, rel in d["rel_chegadas"][:6]:
-            outros = "; ".join(f"{esc(r['processo'])} ({esc(r['situacao'])})" for r in rel[:3])
-            a(rf"\item {celula(esc(x['numero']) + ' — ' + esc(x['assunto'], 60), rf'{{\footnotesize {outros}}}')}")
+            a(rf"\item {num_tex(x['numero'], dados={**x, 'especificacao': x.get('assunto')})}")
+            a(r"\begin{itemize}")
+            for r in rel[:3]:
+                a(rf"\item {num_tex(r['processo'])}\newline Situação · {esc(r['situacao'])}")
+            a(r"\end{itemize}")
         a(r"\end{itemize}")
     rob = d["robo"]
     a(rf"\marginnote{{\footnotesize Apoio do Já SEI! na semana: {rob['varreduras']} varreduras, {rob['analises']} análises, "
@@ -1411,24 +1463,25 @@ def gerar_tex(d):
     ch, sa = at["lista_chegadas"], at["lista_saidas"]
     a(r"\paragraph{Chegadas.}")
     if ch:
-        a(r"{\scriptsize\begin{longtable}{@{}L{25mm}L{52mm}L{22mm}L{10mm}@{}}\toprule "
-          r"Processo & Assunto e classificação & De & Prior. \\ \midrule\endhead")
+        a(r"{\scriptsize\begin{longtable}{@{}L{77mm}L{22mm}L{10mm}@{}}\toprule "
+          r"Processo e assunto & De & Prior. \\ \midrule\endhead")
         for x in sorted(ch, key=lambda p: p["chegada"])[:MAX_LINHAS]:
-            assunto = celula(esc(x["assunto"], 80), rf"{{\itshape {esc(x['classe'], 60)}}}" if x.get("classe") else "")
-            a(rf"{esc(x['numero'])} {{\tiny {x['chegada']:%d/%m}}} & {assunto or '—'} & "
-              rf"{esc(x['de'], 22)} & {esc(x['prioridade'])} \\")
+            processo = num_tex(x["numero"], dados={**x, "especificacao": x.get("assunto")})
+            if "Especificação indisponível" in processo:
+                processo += " — conferir no SEI"
+            a(rf"{processo} {{\tiny {x['chegada']:%d/%m}}} & {esc(x['de'], 22)} & {esc(x['prioridade'])} \\")
         if len(ch) > MAX_LINHAS:
-            a(rf"\multicolumn{{4}}{{@{{}}l}}{{\itshape … e mais {len(ch) - MAX_LINHAS}}} \\")
+            a(rf"\multicolumn{{3}}{{@{{}}l}}{{\itshape … e mais {len(ch) - MAX_LINHAS}}} \\")
         a(r"\bottomrule\end{longtable}}")
     else:
         a("Nenhuma chegada.")
     a(r"\paragraph{Saídas.}")
     if sa:
-        a(r"{\scriptsize\begin{longtable}{@{}L{25mm}L{24mm}L{19mm}rrL{13mm}L{9mm}@{}}\toprule "
-          r"Processo & Destino & Servidor & Lead & Cycle & Revisão & Resp. \\ \midrule\endhead")
+        a(r"{\scriptsize\begin{longtable}{@{}L{36mm}L{18mm}L{14mm}rrL{13mm}L{9mm}@{}}\toprule "
+          r"Processo e assunto & Destino & Servidor & Lead & Cycle & Revisão & Resp. \\ \midrule\endhead")
         for x in sorted(sa, key=lambda p: p["saida"])[:MAX_LINHAS]:
             destino = "concluído" if x["como"] == "Concluído" else (x.get("destino") or "enviado")
-            a(rf"{num_tex(x['numero'])} {{\tiny {x['saida']:%d/%m}}} & {esc(destino, 40)} & "
+            a(rf"{num_tex(x['numero'], dados={**x, 'especificacao': x.get('assunto')})} {{\tiny {x['saida']:%d/%m}}} & {esc(destino, 40)} & "
               rf"{esc(nome_de(x['usuario'], d['nomes']), 30)} & {dias(x['lead'])} & {dias(x.get('cycle'))} & {esc(x['revisao'])} & "
               rf"{RESPOSTA[(x.get('resposta') or {}).get('nivel', 'nao_revisada')][2]} \\")
         if len(sa) > MAX_LINHAS:

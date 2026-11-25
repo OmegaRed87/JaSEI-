@@ -271,16 +271,46 @@ def _responder_ja_sei(pergunta):
         N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(Q.explicar_claude(codigo or 1, "\n".join(bruto))),
                html=False, botoes=botoes)
         return
-    pedacos = [resposta[i:i + 3800] for i in range(0, len(resposta), 3800)]
+    pedacos = formatar_resposta(resposta)
     rodape = f"\n\nTempo: {N.duracao(time.time() - inicio)} · resposta do Claude: confira as citações antes de usar."
     for i, pedaco in enumerate(pedacos):
         cab = "💬 Já SEI!" + (f" ({i + 1}/{len(pedacos)})" if len(pedacos) > 1 else "") + "\n\n"
         ultimo_pedaco = i == len(pedacos) - 1
         corpo = cab + pedaco + (rodape if ultimo_pedaco else "")
         if i == 0:
-            N.editar(msg, corpo, html=False, botoes=botoes if ultimo_pedaco else None)
+            N.editar(msg, corpo, html=True, botoes=botoes if ultimo_pedaco else None)
         else:
-            N.enviar(corpo, html=False, botoes=botoes if ultimo_pedaco else None)
+            N.enviar(corpo, html=True, botoes=botoes if ultimo_pedaco else None)
+
+
+def formatar_resposta(resposta, limite=3500):
+    from html import escape
+
+    def formatar(texto):
+        texto = re.sub(r"\*\*([^*\n]+)\*\*", r"<b>\1</b>", escape(texto, quote=False))
+        return N.com_assunto(texto)
+
+    resultado = []
+    for paragrafo in resposta.split("\n\n"):
+        pronto = formatar(paragrafo.strip())
+        if len(pronto) <= limite:
+            if pronto:
+                resultado.append(pronto)
+            continue
+        atual = ""
+        for palavra in re.findall(r"\*\*[^*\n]+\*\*|[^\s]+|\s+", paragrafo):
+            if len(formatar(atual + palavra)) > limite:
+                if atual.strip():
+                    resultado.append(formatar(atual.strip()))
+                atual = ""
+                if len(formatar(palavra)) > limite:
+                    for parte in N.partes_do_telegram(palavra.strip("*"), limite // 6):
+                        resultado.append(formatar(parte))
+                    continue
+            atual += palavra
+        if atual.strip():
+            resultado.append(formatar(atual.strip()))
+    return N.modulo_resumo().juntar(resultado, limite)
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

@@ -1706,16 +1706,19 @@ def explicar_claude(codigo, saida):
         return (f"🛑 <b>O {'limite semanal' if semanal else 'limite de 5 h'} de uso do Claude acabou</b>"
                 + (f": volta {quando}" if quando else "") + ". A leitura do SEI continua normal e fica salva; a análise "
                 "fica para depois (a rotina da noite retoma sozinha).")
+    admin = US.nivel_de(N.chat_atual()) == "admin"
     if "log in" in t or "login" in t or "authenticat" in t or "not logged" in t or "/login" in t:
-        return ("🔑 <b>O Claude Code está sem login</b> neste aparelho. O administrador precisa rodar <code>claude</code> "
-                "no terminal e entrar com a conta.")
+        return ("🔑 <b>O serviço de análise precisa entrar na conta.</b> Avise o administrador."
+                + ("\n<code>claude</code> no terminal" if admin else ""))
     if "not found" in t and "claude" in t or codigo == 127:
-        return "❌ <b>Não achei o Claude instalado neste aparelho.</b> Avise o administrador (ele confere CLAUDE_BIN no sei_bot.py)."
+        return ("⚠️ <b>O serviço de análise está indisponível.</b> Avise o administrador."
+                + ("\n<code>CLAUDE_BIN em sei_bot.py</code>" if admin else ""))
     if "overloaded" in t or "529" in t or "rate" in t:
         return "⏳ <b>Os servidores do Claude estão sobrecarregados</b>. Tente de novo em alguns minutos."
     ult = [l for l in (saida or "").strip().splitlines() if l.strip()][-2:]
-    return (f"⚠️ O Claude terminou com erro. Tente de novo em alguns minutos; se repetir, avise o administrador. "
-            f"<code>código {codigo}</code>" + (" " + N.h_(N.sem_tags(" ".join(ult))[:200]) if ult else ""))
+    return ("⚠️ <b>Não consegui concluir o pedido</b>\n"
+            "Tente de novo em alguns minutos. Se o problema continuar, avise o administrador."
+            + (f"\n<code>Código {codigo} {N.h_(' '.join(ult)[:200])}</code>" if admin else ""))
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

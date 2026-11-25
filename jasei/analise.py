@@ -1134,7 +1134,7 @@ def texto_conferencia(numero, conf):
     def h(x):
         return _html.escape(str(x), quote=False)
     c = conf.get("contagem", {})
-    linhas = [f"🧮 <b>Conferência dos cálculos</b> · {h(numero)}",
+    linhas = ["🧮 <b>Conferência dos cálculos</b>", N.identificacao_processo(numero),
               f"❌ {c.get('VERIFICAR', 0)} a verificar · ⚠️ {c.get('ALERTA', 0)} a confirmar · ✅ {c.get('OK', 0)} ok"
               + (f" · ℹ️ {N.plural(c['INTERNO'], 'aviso')} do Apêndice 9" if c.get("INTERNO") else "")]
     for s_ in conf.get("secoes", []):
@@ -1165,7 +1165,9 @@ def texto_conferencia(numero, conf):
         linhas.append("🔎 <i>Não achado no processo:</i> " + h("; ".join(conf["nao_encontrado"][:8])))
     linhas.append("<i>❌ entra nas pendências. ℹ️ Apêndice 9 é regra interna: só para a sua conferência; não vai para "
                   "documento nem justifica exigência.</i>")
-    return "\n".join(linhas)
+    topo = N.com_assunto("\n".join(linhas[:3]))
+    itens = [N.com_assunto(linha) for linha in linhas[3:]]
+    return N.modulo_resumo().limitar_itens(topo, itens)
 
 
 def enviar_conferencia(numero, pasta=None):
@@ -1181,10 +1183,10 @@ def enviar_conferencia(numero, pasta=None):
         return
     digitos = so_digitos(numero)
     N.enviar(texto_conferencia(numero, conf), html=True,
-           botoes=CM._filtrar([[N.b("🔄 Extrair de novo", f"cc:{digitos}:novo"), N.b("📄 Cartão", f"pv:{digitos}")]]))
+           botoes=CM._filtrar([[N.b("🔄 Extrair de novo", f"cc:{digitos}:novo"), N.b("📄 Cartão", f"pc:{digitos}")]]))
     xlsx = pasta / "conferencia_calculos.xlsx" if pasta else None
     if xlsx and xlsx.exists():
-        N.enviar_arquivo(xlsx, f"Conferência dos cálculos de {numero} (planilha)")
+        N.enviar_arquivo(xlsx, f"📊 Conferência dos cálculos · {N.identificacao_processo(numero, html=False)}")
 
 
 def cobertura_integral_vigente(pasta):
@@ -1283,16 +1285,18 @@ def mostrar_medicao(digitos):
     h = _html.escape
     marca = {"confere": "✅", "diverge": "❌"}
     itens = m.get("itens") or []
-    linhas = [f"📏 <b>Conferência da medição</b> · {h(numero)}", h(str(m.get("resumo", "")))]
-    for it in itens[:20]:
+    titulo = ("📏 <b>Conferência da medição</b>\n" + N.identificacao_processo(numero)
+              + "\n" + h(N.modulo_resumo().curto(m.get("resumo"), 300)))
+    linhas = []
+    if m.get("pendencias"):
+        pendencias = "; ".join(str(x) for x in m["pendencias"][:10])
+        linhas.append("📌 <i>Pendências</i> · " + h(N.modulo_resumo().curto(pendencias, 280)))
+    for it in itens:
         onde = f" <i>({h(str(it['onde']))})</i>" if it.get("onde") else ""
         linhas.append(f"{marca.get(it.get('situacao'), '❓')} {h(str(it.get('item', '')))}: {h(str(it.get('observacao', '')))}{onde}")
-    if len(itens) > 20:
-        linhas.append(f"… e mais {len(itens) - 20} itens")
-    if m.get("pendencias"):
-        linhas.append("📌 <i>Pendências:</i> " + h("; ".join(str(x) for x in m["pendencias"][:10])))
-    N.enviar("\n".join(linhas), html=True,
-           botoes={"inline_keyboard": [[N.b("🔄 Conferir de novo", f"mdc:{digitos}:novo"), N.b("📄 Cartão", f"pv:{digitos}")]]})
+    texto = N.modulo_resumo().limitar_itens(N.com_assunto(titulo), [N.com_assunto(linha) for linha in linhas])
+    N.enviar(texto, html=True,
+           botoes={"inline_keyboard": [[N.b("🔄 Conferir de novo", f"mdc:{digitos}:novo"), N.b("📄 Cartão", f"pc:{digitos}")]]})
 
 
 def conferir_medicao(digitos, refazer=False):
@@ -1480,7 +1484,7 @@ def mostrar_revisao(digitos, enviar_arquivo_md=True):
             arq = N.BASE / "envios" / f"revisao_{digitos}.md"
             arq.parent.mkdir(parents=True, exist_ok=True)
             arq.write_text(md, encoding="utf-8")
-            N.enviar_arquivo(arq, "🔎 Relatório completo da revisão processual")
+            N.enviar_arquivo(arq, f"🔎 Relatório completo da revisão · {N.identificacao_processo(N.modulo_resumo().formatar_numero(digitos), html=False)}")
 
 
 def revisao_processual(digitos, contexto=""):
@@ -1582,7 +1586,7 @@ def pendentes_da_noite():
             if pasta_do_processo(n) and (not analise_desde(n, q) or so_triagem(n))}
 
 
-CARTOES_DA_LEVE_MAX = 6         # cartões que a verificação de movimentações manda (os demais, só a contagem)
+CARTOES_DA_LEVE_MAX = 6         # cartões no índice da verificação de movimentações
 
 
 def triagem_inicial(numeros, painel=None):
@@ -1613,23 +1617,23 @@ def triagem_inicial(numeros, painel=None):
 
 
 def cartoes_da_leve(novos, triados):
-    """2026-11-12.5: depois da verificação de movimentações, o cartão de cada processo que chegou (e de quem ganhou a
-    triagem inicial sem ter chegado agora), com um aviso curto antes: chegou, e o que o cartão traz."""
+    """Abre um cartão individual ou oferece um índice dos cartões disponíveis."""
     alvos = list(dict.fromkeys(list(novos) + list(triados)))
-    for n in alvos[:CARTOES_DA_LEVE_MAX]:
-        pasta = pasta_do_processo(n)
-        if so_triagem(n):
-            traz = ("O cartão abaixo diz do que se trata. É a triagem inicial (primeira leitura, sem decidir): falta o "
-                    "estudo completo do processo, que a rotina da noite faz.")
-        elif pasta and (pasta / "analise.json").exists():
-            traz = "O cartão abaixo traz a análise anterior; a rotina da noite analisa o que mudou."
-        else:
-            traz = "Ainda sem análise; a rotina da noite analisa."
-        chegou = f"🆕 Chegou na caixa da {sei_unidades.ativa()}" if n in novos else "🔄 Teve andamento novo e estava sem análise"
-        CM.enviar_cartao(n, aviso=f"{chegou}: {n}. {traz}", buscar_no_sei=False)
-        time.sleep(0.4)
-    if len(alvos) > CARTOES_DA_LEVE_MAX:
-        N.enviar(f"… e mais {N.plural(len(alvos) - CARTOES_DA_LEVE_MAX, 'processo')}: veja em 📥 Caixa.")
+    if len(alvos) == 1:
+        CM.enviar_cartao(alvos[0], buscar_no_sei=False)
+    elif alvos:
+        linhas, botoes = [], []
+        for i, numero in enumerate(alvos[:CARTOES_DA_LEVE_MAX], 1):
+            linhas.append(f"{i}. {N.identificacao_processo(numero)}")
+            espec = N.especificacao_processo(numero)
+            rotulo = f"{i}. {espec}" if espec else str(i)
+            botoes.append([N.b(f"📄 {rotulo[:20]}", f"pc:{so_digitos(numero)}")])
+        texto = N.modulo_resumo().limitar_itens("📄 <b>Cartões dos processos</b>", linhas, 3650)
+        mostrados = sum(linha.partition(". ")[0].isdigit() for linha in texto.splitlines())
+        if len(alvos) > mostrados:
+            texto = "\n".join(texto.splitlines()[:mostrados + 1])
+            texto += f"\n<i>… e mais {len(alvos) - mostrados}. Veja em 📥 Caixa.</i>"
+        N.enviar(texto, html=True, botoes=CM._filtrar(botoes[:mostrados]))
 
 
 def analisar_fila_da_noite():
@@ -1860,10 +1864,22 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
                 problemas.append((numero, conf, cob))
     painel.concluir(f"{N.plural(feitos, 'saída verificada', 'saídas verificadas')}" + (f"; {len(problemas)} com ponto de atenção." if problemas else "."))
     if problemas:
-        N.enviar("📤 <b>Saídas com ponto de atenção</b>\n" + "\n".join(
-            f"• {n} · conformidade {c if c is not None else '—'}% · cobertura {v if v is not None else '—'}%" for n, c, v in problemas),
-            html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b(f"🔎 {n}", f"rr:{so_digitos(n)}")] for n, _, _ in problemas[:8]]})
+        avisar_revisoes_saida(problemas)
     return feitos, problemas
+
+
+def avisar_revisoes_saida(problemas):
+    def medida(valor):
+        return f"{valor} %" if valor is not None else "Sem dados"
+
+    # Cada aviso mantém o botão ao lado da revisão correspondente.
+    for numero, conf, cob in problemas:
+        N.enviar("📤 <b>Saídas com ponto de atenção</b>\n"
+                 f"{N.identificacao_processo(numero)}\n"
+                 f"Conformidade entre os itens verificáveis · {medida(conf)}\n"
+                 f"Itens que pude verificar · {medida(cob)}",
+                 html=True, chat=N.CHAT_ID,
+                 botoes={"inline_keyboard": [[N.b("🔎 Ver revisão", f"rr:{so_digitos(numero)}")]]})
 
 
 def qtd_saidas_noite():

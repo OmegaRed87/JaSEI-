@@ -956,14 +956,21 @@ def cmd_minutas():
     if not arqs:
         N.enviar("Nenhuma minuta ainda. No cartão de um processo, toque em 📝 Produzir documento.")
         return
-    linhas = []
+    botoes, itens = [], []
     for p in arqs:
         try:
             m = json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             continue
-        linhas.append([N.b(f"{STATUS_MINUTA.get(m['status'], '')[:2]} {m['tipo']} · {m['numero']}", f"mm:{m['id']}")])
-    N.enviar("📝 <b>Minutas recentes</b>", html=True, botoes={"inline_keyboard": linhas})
+        i = len(itens) + 1
+        situacao = STATUS_MINUTA.get(m["status"], m["status"])
+        icone = (situacao.split(maxsplit=1) or ["📝"])[0]
+        espec = N.especificacao_processo(m["numero"])
+        itens.append(f"{i}. {N.identificacao_processo(m['numero'])}\n   {N.h_(situacao)} · {N.h_(m['tipo'])}")
+        botoes.append([N.b(f"{icone} {i}. {m['tipo']}" + (f" · {espec[:20]}" if espec else ""), f"mm:{m['id']}")])
+    texto = N.modulo_resumo().limitar_itens("📝 <b>Minutas recentes</b>", itens)
+    mostrados = sum(linha.partition(". ")[0].isdigit() for linha in texto.splitlines())
+    N.enviar(texto, html=True, botoes={"inline_keyboard": botoes[:mostrados]})
 
 
 def oferecer_peca(digitos, nid="", recomendado=None, conclusao_id=""):
