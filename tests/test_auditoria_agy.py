@@ -266,5 +266,29 @@ class DomPararTests(_Base):
             self.assertEqual([(222, "b", "", False)], D.DOM["fila"])
 
 
+class SaidaDepoisDasAnotacoesTests(_Base):
+    def test_saida_ve_a_unidade_geradora(self):
+        """agy r5 A4: saida_pelos_textos rodava antes de anotar_motivos_documentos, que grava unidade_geradora;
+        "nossos" ficava vazio e toda saída virava "sem documento oficial"."""
+        import playwright.async_api  # noqa: F401  (sei_caixa importa; carregar antes evita o pacote vazio)
+        import sei_caixa as C
+        vistos = {}
+
+        def saida(reg, pasta, unidade):
+            vistos["geradora"] = [d.get("unidade_geradora") for d in reg["documentos"]]
+            return {}
+        reg = {"em_caixa": False, "andamentos": [{"unidade": "SEINFRA/GEREST", "descricao": "x", "data": "01/11/2026 10:00"}],
+               "documentos": [{"nome": "Despacho 123456"}]}
+        with patch.object(C, "saida_pelos_textos", side_effect=saida), \
+                patch.object(C, "anotar_motivos_documentos", side_effect=lambda r: r["documentos"][0].update(unidade_geradora="SEINFRA/GEREST")), \
+                patch.object(C, "anotar_datas_documentos"), patch.object(C, "anotar_origem"), \
+                patch.object(C, "gravar_processo", create=True):
+            try:
+                C.pos_coleta(reg, __import__("pathlib").Path("/nao"), "SEINFRA/GEREST")
+            except Exception:
+                pass
+        self.assertEqual(["SEINFRA/GEREST"], vistos.get("geradora"))
+
+
 if __name__ == "__main__":
     unittest.main()

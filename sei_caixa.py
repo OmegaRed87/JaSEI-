@@ -2828,12 +2828,12 @@ def pos_coleta(reg, pasta_proc, unidade):
                 x.get("unidade") == unidade or unidade in x.get("descricao", "") for x in reg["andamentos"])
             reg["unidade_atual"] = reg["andamentos"][0].get("unidade", "")
             reg["unidade_atual_desde"] = reg["andamentos"][0].get("data", "")
+        anotar_datas_documentos(reg)
+        anotar_motivos_documentos(reg)    # antes da saída: ela usa a unidade_geradora que isto anota (agy r5 A4)
         if not reg["em_caixa"] and reg.get("andamentos"):
             reg["saida"] = saida_pelos_textos(reg, pasta_proc, unidade)
         if reg["em_caixa"] and reg.get("andamentos"):
             reg["remessas_mantido_aberto"] = remessas_mantendo_aberto(reg, unidade)
-        anotar_datas_documentos(reg)
-        anotar_motivos_documentos(reg)
         anotar_origem(reg, pasta_proc)
         if reg.get("andamentos"):
             analisar_atribuicao(reg, unidade)
