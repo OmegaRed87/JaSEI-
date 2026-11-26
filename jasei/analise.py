@@ -1529,13 +1529,19 @@ def novidades_pendentes():
 def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False):
     if RT.ROTINA["em_curso"]:
         RT.gravar_rotina(etapa="analise")
+    ULTIMO_LOTE["parado"] = False
     try:
         _analisar_caixa_em_lotes(so_novidades, lotes_max, lote, pular_novidades, planilha)
+        if RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # 🛑 Parar no meio da rotina vale para a noite (agy A27)
+            RT.gravar_rotina(em_curso=False, etapa="interrompida", parou_em="analise")
         if RT.ROTINA["em_curso"]:
             analisar_fila_da_noite()
     finally:
         if RT.ROTINA["em_curso"]:
             N.em_thread(RT.rotina_continuar)
+
+
+ULTIMO_LOTE = {"parado": False}   # o finally do lote zera N.tarefa.parar; isto guarda se foi a pedido
 
 
 FILA_NOITE_TRAVA = threading.Lock()     # ler-alterar-gravar da fila: a leve acrescenta enquanto a rotina analisa
@@ -1737,6 +1743,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
     finally:
         carimbar_lote(inicio_lote)
         painel.concluir(resumo_final or "Concluído.", icone)
+        ULTIMO_LOTE["parado"] = bool(N.tarefa.parar)
         N.tarefa.proc, N.tarefa.nome, N.tarefa.progresso, N.tarefa.parar, N.tarefa.painel = None, "", "", False, None
         CM.gerar_e_enviar_planilha() if planilha else CM.gerar_planilha_silenciosa()
 

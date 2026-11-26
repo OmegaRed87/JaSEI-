@@ -152,5 +152,26 @@ class MinutaDescarteTests(unittest.TestCase):
         self.assertFalse(arq.exists())
 
 
+class PararNaRotinaTests(unittest.TestCase):
+    def test_parar_encerra_a_rotina(self):
+        """agy A27: o finally do lote zerava N.tarefa.parar e a rotina da noite seguia depois do 🛑 Parar."""
+        AN, RT = sei_bot.AN, sei_bot.RT
+
+        def lote(*a, **k):
+            N.tarefa.parar = True
+            AN.ULTIMO_LOTE["parado"] = bool(N.tarefa.parar)
+            N.tarefa.parar = False
+
+        rotina = {"em_curso": True}
+        gravar = lambda **k: rotina.update(k)
+        with patch.object(RT, "ROTINA", rotina), patch.object(RT, "gravar_rotina", side_effect=gravar), \
+                patch.object(AN, "_analisar_caixa_em_lotes", side_effect=lote), \
+                patch.object(AN, "analisar_fila_da_noite") as fila, patch.object(N, "em_thread") as thread:
+            AN.analisar_caixa_em_lotes()
+        self.assertFalse(rotina["em_curso"])
+        fila.assert_not_called()
+        thread.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
