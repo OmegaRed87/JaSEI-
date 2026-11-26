@@ -759,7 +759,7 @@ def texto_livre(texto, nome=""):
     N.em_thread(PG.responder_ja_sei, texto)             # qualquer outra mensagem é uma pergunta ao Já SEI!
 
 
-MENU = [("caixa", "Painel e lista da caixa"), ("painel", "Pendências: prazos, assinaturas e processos sem análise"),
+MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazos, assinaturas e processos sem análise"),
         ("gargalos", "Etapas, tempo parado e carga por responsável"), ("reuniao", "Pauta para a reunião da unidade"), ("buscar", "Buscar palavras nos processos: /buscar <palavras>"),
         ("processo", "Cartão de um processo: /processo <número>"),
         ("dom", "Diário Oficial: pesquisa e leitura completa da edição"),

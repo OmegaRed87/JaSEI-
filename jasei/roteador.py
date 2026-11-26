@@ -246,7 +246,7 @@ def tratar(msg):
         CM.cmd_processo(texto)
     elif comando == "/caixa":
         CM.cmd_caixa(texto)
-    elif comando == "/painel":
+    elif comando == "/pendencias":           # o /painel é o do gestor (acima); este era inalcançável (agy A12)
         CM.cmd_painel()
     elif comando == "/gargalos":
         GS.cmd_gargalos()
@@ -562,7 +562,7 @@ def tratar_botao(cq):
                     N.enviar("🔑 Entrando no SEI…")
                     N.em_thread(SC.entrar_no_sei)
                 return
-            comando = {"caixa": "/caixa", "painel": "/painel", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
+            comando = {"caixa": "/caixa", "painel": "/pendencias", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
                        "palavras": "/palavras", "parar": "/parar", "desempenho": "/desempenho",
                        "minutas": "/minutas"}.get(resto)
             if comando:

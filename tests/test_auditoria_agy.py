@@ -1,0 +1,41 @@
+"""Correções da auditoria do agy (Gemini) de 25/11/2026."""
+import unittest
+from unittest.mock import patch
+
+import sei_bot
+import sei_preparar
+
+US, N = sei_bot.US, sei_bot.N
+
+
+class DocDaArvoreTests(unittest.TestCase):
+    docs = [{"texto": "Despacho 1 (111)"}, {"texto": "Ofício 2 (222)"}, {"texto": "Termo 3 (333)"}]
+    num = staticmethod(lambda t: t.rsplit("(", 1)[1].rstrip(")"))
+
+    def test_zero_nao_pega_o_ultimo(self):
+        self.assertIsNone(sei_preparar.doc_da_arvore(self.docs, "0", self.num))
+
+    def test_posicao_e_numero_sei(self):
+        self.assertEqual("Despacho 1 (111)", sei_preparar.doc_da_arvore(self.docs, "1", self.num)["texto"])
+        self.assertEqual("Termo 3 (333)", sei_preparar.doc_da_arvore(self.docs, "333", self.num)["texto"])
+        self.assertIsNone(sei_preparar.doc_da_arvore(self.docs, "4", self.num))
+
+
+class PendenciasTests(unittest.TestCase):
+    def test_botao_pendencias_abre_pendencias_para_servidor(self):
+        """agy A12: 📋 Painel de pendências caía no /painel do gestor (só administrador)."""
+        self.addCleanup(setattr, N.ATUAL, "chat", getattr(N.ATUAL, "chat", None))
+        self.assertTrue(US.permitido("servidor", comando="/pendencias"))
+        with patch.object(US, "nivel_de", return_value="servidor"), patch.object(US, "permitido", return_value=True), \
+                patch.object(US, "precisa_aprovacao", return_value=False), patch.object(US, "sem_caixa", return_value=False), \
+                patch.object(sei_bot.RO, "CM") as cm, patch.object(US, "cmd_painel") as gestor, \
+                patch.object(N, "api"), patch.object(N, "registrar"), patch.object(sei_bot.RT, "avisar_rotina_em_curso"), \
+                patch.object(sei_bot.MN, "garantir_teclado"):
+            sei_bot.RO.tratar_botao({"id": "1", "data": "go:painel", "message": {"chat": {"id": 555}, "message_id": 5},
+                                     "from": {"first_name": "X"}})
+        cm.cmd_painel.assert_called_once()
+        gestor.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

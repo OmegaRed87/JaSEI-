@@ -279,6 +279,12 @@ async def conferir_assinante(campo_id, usuario):
         raise Parou(f"não consegui escolher o assinante {usuario} na janela de assinatura; a senha não foi digitada")
 
 
+def doc_da_arvore(docs, doc_ref, numero_sei):
+    """Documento pelo número SEI ou pela posição na árvore (1 = primeiro). "0" não vale: era docs[-1] (agy A3)."""
+    return next((d for d in docs if numero_sei(d["texto"]) == doc_ref), None) or (
+        docs[int(doc_ref) - 1] if doc_ref.isdigit() and len(doc_ref) <= 3 and 1 <= int(doc_ref) <= len(docs) else None)
+
+
 async def assinar_documento(page, estado, numero, doc_ref, quem):
     """Abre o documento na árvore, clica em Assinar Documento, preenche assinante, cargo e
     senha e assina. Confere se ficou assinado."""
@@ -287,8 +293,7 @@ async def assinar_documento(page, estado, numero, doc_ref, quem):
     arvore = await abrir_processo(page, numero, estado)
     from sei_caixa import listar_documentos, numero_sei, texto_do_frame
     _, docs = await listar_documentos(arvore, numero)
-    doc = next((d for d in docs if numero_sei(d["texto"]) == doc_ref), None) or (
-        docs[int(doc_ref) - 1] if doc_ref.isdigit() and len(doc_ref) <= 3 and int(doc_ref) <= len(docs) else None)
+    doc = doc_da_arvore(docs, doc_ref, numero_sei)
     if not doc:
         raise Parou(f"o documento {doc_ref} não está na árvore do processo")
     etapa(f"Abrindo o documento {doc['texto']}")
@@ -757,8 +762,7 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
     arvore = await abrir_processo(page, numero, estado)
     from sei_caixa import listar_documentos, numero_sei, texto_do_frame
     _, docs = await listar_documentos(arvore, numero)
-    doc = next((d for d in docs if numero_sei(d["texto"]) == doc_ref), None) or (
-        docs[int(doc_ref) - 1] if doc_ref.isdigit() and len(doc_ref) <= 3 and int(doc_ref) <= len(docs) else None)
+    doc = doc_da_arvore(docs, doc_ref, numero_sei)
     if not doc:
         raise Parou(f"o documento {doc_ref} não está na árvore do processo")
     etapa(f"Abrindo o documento {doc['texto']}")
@@ -900,8 +904,7 @@ async def alterar_nome(page, estado, numero, doc_ref, nome):
         tipo = _sem_acento(doc_ref[7:])
         doc = next((d for d in reversed(docs) if _sem_acento(d["texto"]).startswith(tipo)), None)
     else:
-        doc = next((d for d in docs if numero_sei(d["texto"]) == doc_ref), None) or (
-            docs[int(doc_ref) - 1] if doc_ref.isdigit() and len(doc_ref) <= 3 and int(doc_ref) <= len(docs) else None)
+        doc = doc_da_arvore(docs, doc_ref, numero_sei)
     if not doc:
         raise Parou(f"o documento {doc_ref} não está na árvore do processo")
     etapa(f"Abrindo o documento {doc['texto']}")
