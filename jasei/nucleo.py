@@ -562,6 +562,7 @@ def partes_do_telegram(texto, limite=3900):
     yield texto
 
 
+LINK_DO_ROBO = re.compile(r"\b(?:t|telegram)\.me/[^\s\"'<>]*\?start=", re.I)
 ENTRE_ITENS = "\n\n┈┈┈┈┈┈┈┈┈┈┈┈\n\n"           # o mesmo do sei_resumo: divisor entre blocos de processo
 
 
@@ -601,6 +602,8 @@ def enviar(texto, chat=None, html=False, botoes=None, previa=""):
                                 previa=previa if i == len(partes) else (False if previa else ""))
             return ultimo
     opcoes_previa = json.dumps({"url": previa} if previa else {"is_disabled": True}) if previa or previa is False else None
+    if opcoes_previa is None and LINK_DO_ROBO.search(texto):   # número clicável (t.me/<robô>?start=p_…): sem a prévia
+        opcoes_previa = json.dumps({"is_disabled": True})        # do robô embaixo de cada mensagem (2026-11-26.7)
     if html and len(texto) <= 4000:
         dados = {"chat_id": chat or chat_atual(), "text": texto, "parse_mode": "HTML"}
         if opcoes_previa:
@@ -651,6 +654,8 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
     dados = {"chat_id": chat, "message_id": msg_id, "text": primeira}
     if html:
         dados["parse_mode"] = "HTML"
+    if LINK_DO_ROBO.search(primeira):           # número clicável: sem a prévia do robô (2026-11-26.7)
+        dados["link_preview_options"] = json.dumps({"is_disabled": True})
     dados["reply_markup"] = json.dumps((botoes if not restante else None) or {"inline_keyboard": []},
                                        ensure_ascii=False)
     EDICAO.ok = False

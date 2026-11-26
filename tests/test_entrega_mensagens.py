@@ -68,7 +68,7 @@ class Mensagens(unittest.TestCase):
         self.gravar("dados", {"observacao": "Erro na coleta: histórico não carregou"})
         self.gravar("analise", {"classificacao": "Não é competência da unidade (encaminhar)"})
         ident = sei_resumo.identificacao_processo(NUM, com_origem=True)
-        self.assertIn("\n📤 Não é competência da unidade (encaminhar)", ident)   # sem especificação: linha omitida
+        self.assertIn("\n📤 Encaminhar", ident)   # classificação curta; sem especificação: linha omitida
         self.assertIn("Não consegui ler o histórico do SEI.", ident)
         self.gravar("analise", {"pedido": "Reparo de galeria. Anexos."})
         ident = sei_resumo.identificacao_processo(NUM, com_origem=True)
@@ -179,7 +179,7 @@ class Mensagens(unittest.TestCase):
             cartao = sei_resumo.cartao_processo(NUM)["texto"]
             revisao = sei_resumo.revisao_cartao(NUM)["texto"]
             arquivo = sei_resumo.revisao_markdown(NUM)
-        self.assertIn(f"Saída da unidade</b>\n{BLOCO}", cartao)
+        self.assertIn(f"Saída da unidade</b>\n{BLOCO.replace(chr(10), chr(10) * 2, 1)}", cartao)   # cartão: linha em branco após o número
         self.assertIn("Enviado para <b>DIRPPO</b> em 25/11 às 14:30", cartao)
         self.assertLess(cartao.index("Motivo registrado"), cartao.index("Tramitação e documentos"))
         self.assertLess(revisao.index("Resposta adequada"), revisao.index("Detalhes da revisão"))

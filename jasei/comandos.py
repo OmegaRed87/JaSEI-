@@ -408,6 +408,11 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True):
         N.enviar(aviso)
     try:
         c = N.modulo_resumo().cartao_processo(numero)
+        for _ in range(3):                  # o envio acrescenta o assunto aos números citados: se passar, o cartão
+            sobra = len(N.com_assunto(c["texto"], True)) - 3950          # é remontado menor (numa mensagem só)
+            if sobra <= 0:
+                break
+            c = N.modulo_resumo().cartao_processo(numero, limite=len(c["texto"]) - sobra - 100)
     except Exception as e:
         N.enviar(f"❌ Não consegui montar o cartão de {numero}. Tente de novo; se o erro continuar, avise o administrador. ({e})")
         return

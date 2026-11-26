@@ -41,7 +41,7 @@ class Solicitante(unittest.TestCase):
     def test_outro_pedido_mostra_quem_pediu(self):
         b = R.bloco_id("26.18.000003865-9", "Manifestação técnica / informação", "Ofício 3 - Rua X",
                        "Despacho 1: Interessado: a SME/GERAMR quer a conclusão")
-        self.assertIn("📄 Manifestação técnica / informação - Ofício 3 - Rua X", b.replace("💬", "📄"))
+        self.assertIn("💬 Manifestação técnica - Ofício 3 - Rua X", b)
         self.assertTrue(b.endswith("🙋 <b>SME/GERAMR</b>"))
 
 
@@ -54,3 +54,39 @@ class Paginas(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Abreviar(unittest.TestCase):
+    def test_so_abrevia_o_que_passa_da_linha(self):
+        self.assertEqual(R.abreviar("Sec. curta"), "Sec. curta")
+        self.assertEqual(R.abreviar("Gerência de Acompanhamento e Manutenção da Rede Física da SME"),
+                         "Ger. de Acomp. e Manut. da Rede Física da SME")
+        self.assertEqual(R.abreviar("Secretaria Extraordinária de Regularização Fundiária (SERFUN)"),
+                         "Sec. Extraord. de Regularização Fundiária (SERFUN)")
+        self.assertEqual(R.abreviar("Maria Aparecida Jardim de Oliveira - Consultoria"),
+                         "Maria Aparecida Jardim de Oliveira - Consultoria")      # nome próprio não se abrevia
+        self.assertEqual(R.abreviar("Construtora Horizonte Azul Empreendimentos e Participações (SPE)", sigla=True),
+                         "Construtora Horizonte Azul Empreend. e Participações (SPE)")   # SPE não é órgão
+        self.assertEqual(R.abreviar("SECRETARIA MUNICIPAL DE INFRAESTRUTURA E HABITAÇÃO DO MUNICÍPIO"),
+                         "SEC. MUN. DE INFRAESTR. E HABITAÇÃO DO MUNICÍPIO")
+
+    def test_especificacao_repetida(self):
+        self.assertTrue(R.repete_quem("Ester Mary", "ESTER MARY / (62) 98641-0858"))
+        self.assertFalse(R.repete_quem("SEINFRA", "Reforma da sede da SEINFRA"))
+
+    def test_andamento_curto(self):
+        self.assertEqual(R.andamento_breve({"descricao": "Processo recebido na unidade", "data": "26/11/2026 07:32",
+                                            "unidade": "SEINFRA/GEREST"}), "Recebido na unidade · 26/11 07:32 · GEREST")
+        self.assertEqual(R.andamento_breve({"descricao": "Processo atribuído para a servidora Ana"}),
+                         "Atribuído a servidora Ana")
+        self.assertEqual(R.andamento_breve({"descricao": "Processo nº 1 anexado"}), "Processo nº 1 anexado")
+
+
+class PreviaDoLink(unittest.TestCase):
+    def test_sem_previa_quando_ha_link_do_robo(self):
+        from unittest.mock import patch
+        import jasei.nucleo as N
+        with patch.object(N, "api", return_value={"result": {"message_id": 1}}) as api, \
+             patch.object(N, "com_assunto", side_effect=lambda t, *a, **k: t):
+            N.enviar('<a href="https://t.me/jasei_bot?start=p_1"><b>1</b></a>', chat=1, html=True)
+        self.assertIn("is_disabled", api.call_args.args[1]["link_preview_options"])

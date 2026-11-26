@@ -744,39 +744,84 @@ def pedido_do_processo(numero, analise=None):
         return ""
 
 
+LINHA_UNICA = 42                # caracteres que cabem numa linha do Telegram no celular (aprox.)
+# 2026-11-26.7 (dono): termo longo abreviado sem perder o sentido, para caber na linha. Só nomes de órgão e termos
+# administrativos de abreviação consagrada; nada que seja também nome próprio (Jardim, Quadra) ou ambíguo (Res., Dir.).
+ABREVIACOES = [
+    (r"\bCentro Municipal de Educa[çc][ãa]o Infantil\b", "CMEI"), (r"\bEscola Municipal\b", "E.M."),
+    (r"\bSecretaria Municipal\b", "Sec. Mun."), (r"\bSecretaria\b", "Sec."), (r"\bGer[êe]ncia\b", "Ger."),
+    (r"\bSuperintend[êe]ncia\b", "Superint."), (r"\bDepartamento\b", "Depto."), (r"\bPrefeitura\b", "Pref."),
+    (r"\bExtraordin[áa]ria\b", "Extraord."), (r"\bInfraestrutura\b", "Infraestr."),
+    (r"\bEmpreendimentos\b", "Empreend."), (r"\bImobili[áa]ri[oa]s?\b", "Imob."), (r"\bIncorporadora\b", "Incorp."),
+    (r"\bLicenciamento\b", "Licenc."), (r"\bLoteamento\b", "Lot."), (r"\bAvenida\b", "Av."),
+    (r"\bCondom[íi]nio\b", "Cond."), (r"\bMunicipal\b", "Mun."), (r"\bAdministra[çc][ãa]o\b", "Adm."),
+    (r"\bDesenvolvimento\b", "Desenv."), (r"\bManuten[çc][ãa]o\b", "Manut."), (r"\bAcompanhamento\b", "Acomp."),
+]
+ANDAMENTO_CURTO = [(r"^Processo recebido na unidade", "Recebido na unidade"),
+                   (r"^Processo remetido pela unidade", "Remetido por"),
+                   (r"^Processo atribu[íi]do para(?: [ao])?", "Atribuído a")]
+SIGLA_NAO_ORGAO = {"LTDA", "ME", "EPP", "SPE", "SA", "S/A", "EIRELI", "ART", "RRT", "TRT", "CREA", "CAU", "OAB", "CPF",
+                   "CNPJ", "GO", "DF", "SP", "MG", "BR"}
+
+
+def abreviar(t, limite=LINHA_UNICA, sigla=False):
+    """Abrevia termos longos só quando a linha passa do limite, termo a termo, até caber. Mantém a caixa do texto
+    (CAIXA ALTA continua alta). sigla=True (nome de órgão): se ainda ficar muito maior que a linha, só a sigla."""
+    t = re.sub(r"\s+", " ", str(t or "")).strip()
+    for padrao, troca in ABREVIACOES:
+        if len(t) <= limite:
+            break
+        t = re.sub(padrao, lambda m: troca.upper() if m.group(0).isupper() else troca, t, flags=re.I)
+    m = re.search(r"\(([A-Z][A-Z0-9/-]{2,14})\)\s*$", t)
+    if sigla and len(t) > limite + 12 and m and m.group(1).upper() not in SIGLA_NAO_ORGAO:
+        t = m.group(1)                        # "Sec. Extraord. de … (SERFUN)" → "SERFUN"
+    return t
+
+
+def repete_quem(quem, espec):
+    """A especificação é só o nome de quem pediu (às vezes com telefone)? Sobra nada além de números e sinais."""
+    q, e = sem_acento_txt(quem), sem_acento_txt(espec or "")
+    return bool(q) and q in e and len(re.sub(r"[\W\d_]+", "", e.replace(q, ""))) < 4
+
+
 def eh_projeto(classe):
     return (classe or "").strip().lower().startswith("análise/aprovação de projeto")
 
 
-def bloco_id(numero, classe="", espec="", pedido=""):
+def bloco_id(numero, classe="", espec="", pedido="", espacado=False):
     """As 3 linhas de identificação do processo (só as que existem). 3ª linha em negrito (2026-11-26.6, dono): na
     análise de projeto, o empreendimento (fim da especificação); nos outros pedidos, quem pediu (🙋 secretaria,
     órgão ou pessoa de fora), tirado do pedido da análise; sem isso, o fim da especificação."""
-    icone = classificacao_curta(classe)[0] if classe else "📄"
+    icone, classe_curta = classificacao_curta(classe) if classe else ("📄", "")
     quem = "" if eh_projeto(classe) else solicitante_do_pedido(pedido)
+    linhas = [numero_clicavel(numero)] + ([""] if espacado else [])
     if quem:
-        meio, nome = " - ".join(x.strip() for x in (classe, curto(espec, 90)) if x and x.strip()), ""
-    else:
-        prefixo, _, nome = (espec or "").partition(" - ")
-        if not nome:                               # especificação sem " - ": vira o nome em negrito
-            prefixo, nome = "", prefixo
-        meio = " - ".join(x.strip() for x in (classe, prefixo) if x and x.strip())
-    linhas = [numero_clicavel(numero)]
+        espec_txt = "" if repete_quem(quem, espec) else curto(abreviar(espec), 90)   # só o nome (+telefone): sai
+        if espacado:                               # cartão (modelo do dono): classificação e especificação separadas
+            linhas += [f"{icone} {h(classe_curta)}"] if classe_curta else []
+            linhas += [h(espec_txt)] if espec_txt else []
+        else:
+            meio = " - ".join(x for x in (classe_curta, espec_txt) if x)
+            linhas += [f"{icone} {h(meio)}"] if meio else []
+        linhas.append(f"🙋 <b>{h(curto(abreviar(quem, sigla=True), 110))}</b>")
+        return "\n".join(linhas)
+    prefixo, _, nome = (espec or "").partition(" - ")
+    if not nome:                                   # especificação sem " - ": vira o nome em negrito
+        prefixo, nome = "", prefixo
+    meio = abreviar(" - ".join(x.strip() for x in (classe_curta, prefixo) if x and x.strip()))
     if meio:
         linhas.append(f"{icone} {h(meio)}")
-    if quem:
-        linhas.append(f"🙋 <b>{h(curto(quem, 110))}</b>")
-    elif nome.strip():
-        linhas.append(f"<b>{h(curto(nome.strip(), 110))}</b>")
-    return "\n".join(linhas)
+    if nome.strip():
+        linhas.append(f"<b>{h(curto(nome.strip(), 110))}</b>")      # nome do empreendimento: sem abreviar
+    return "\n".join(linhas).rstrip("\n")
 
 
-def identificacao_processo(numero, *, dados=None, analise=None, com_origem=False):
+def identificacao_processo(numero, *, dados=None, analise=None, com_origem=False, espacado=False):
     from sei_relatorio import campos_assunto_processo
 
     campos = campos_assunto_processo(numero, dados=dados, analise=analise)
     classe, espec, origem = campos if campos else ("", "", "")
-    return (bloco_id(numero, classe, espec, pedido_do_processo(numero, analise))
+    return (bloco_id(numero, classe, espec, pedido_do_processo(numero, analise), espacado=espacado)
             + (f"\n<i>{h(origem)}</i>" if com_origem and origem else ""))
 
 
@@ -801,7 +846,7 @@ def limitar_itens(titulo, itens, limite=3800, maximo=None, separador="\n"):
     return (f"{titulo}\n\n" if titulo else "") + separador.join(corpo)
 
 
-def cartao_processo(numero):
+def cartao_processo(numero, limite=LIMITE_TELEGRAM):
     """Cartão curto. Devolve dict: texto (HTML), achou, digitos, tem_analise, passou."""
     pasta, reg, a, origem = carregar(numero)
     if not pasta:
@@ -815,7 +860,7 @@ def cartao_processo(numero):
     # cabeçalho: quem é, onde está, com quem
     fora_comp = fora_da_competencia(a) if passou is not False else None
     saiu = not reg.get("em_caixa", True)
-    linhas = [identificacao_processo(v["Processo"], dados=reg, analise=a, com_origem=True)]
+    linhas = [identificacao_processo(v["Processo"], dados=reg, analise=a, com_origem=True, espacado=True)]
     if saiu and passou is not False:
         linhas.insert(0, "📤 <b>Saída da unidade</b>")
     if not a and passou is not False and not saiu:
@@ -897,7 +942,7 @@ def cartao_processo(numero):
     if sem_acesso:
         secundarias.append(f"🔒 {plural(sem_acesso, 'documento')} sem acesso (de outra unidade, sem assinatura ou restritos)")
     if secundarias is not linhas and detalhes:
-        linhas += ["", "<blockquote expandable>🧭 <b>Tramitação e detalhes</b>\n" + "\n".join(detalhes) + "</blockquote>"]
+        linhas += ["", "<blockquote expandable>🧭 <b>Tramitação e detalhes</b>\n\n" + "\n".join(detalhes) + "</blockquote>"]
 
     if passou is False and not a:
         linhas += ["", "🧠 <i>Ainda sem análise. Toque em Analisar para um resumo do processo.</i>"]
@@ -906,23 +951,27 @@ def cartao_processo(numero):
                               "registra o recebimento no SEI. Toque em <b>👁️ Visualizar e analisar</b> para eu abrir, "
                               "ler e analisar agora."]
     else:
-        linhas += ["", LINHA]
+        linhas += ["", LINHA, ""]
         if a:
             prof = profundidade_de(a)
             selo = ROTULO_PROFUNDIDADE.get(prof, "")
             if a.get("_anterior"):
                 linhas.append(f"🔄 <b>Há novidades ainda não analisadas</b> · abaixo, a análise anterior ({selo})")
             elif selo:
-                linhas.append(f"<i>{selo}</i>" + (" · ⚠️ <i>confiança baixa: confira antes de usar</i>"
-                                                  if texto(a.get("confianca")).lower().startswith("baixa") else ""))
+                linhas.append("<b>" + h(re.sub(r"^(\W*)(\w)", lambda m: m.group(1) + m.group(2).upper(), selo)) + ":</b>")
+                if texto(a.get("confianca")).lower().startswith("baixa"):
+                    linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")
+            linhas.append("")
         if a:                                       # 📨 o que pediram (em citação, para diferenciar)
             ref = re.sub(r",\s*de\s+\d{2}/\d{2}/\d{4}$", "", texto(a.get("documento_pedido")))
             linhas.append("📄 <b>Pedido</b>" + (f" · <i>{h(ref)}</i>" if ref else ""))
             linhas.append(f"<blockquote>{h(curto(a.get('pedido'), TAM_PEDIDO))}</blockquote>")
+            linhas.append("")
         sit = situacao_gerest(reg, a) if passou is not False else None   # 🏛️ o que a GEREST já tem
         if sit:
             linhas.append("")
             linhas.append(f"📍 <b>Situação na {un()}</b>")
+            linhas.append("")
             linhas += sit["linhas"]
             linhas.append("")
         if a:                                       # 📐 empreendimentos: o que pesa na análise final
@@ -933,7 +982,9 @@ def cartao_processo(numero):
             sug = sugestao_de_resposta(a)
             if sug:
                 linhas.append("📝 <b>Sugestão de resposta</b>")
+                linhas.append("")
                 linhas.append(h(curto(sug, TAM_PEDIDO)))
+                linhas.append("")
             pend = [str(x).strip().rstrip(";").strip() for x in (a.get("pendencias") or []) if str(x).strip()]
             if pend:
                 itens = "\n".join(f"• {h(curto(x, TAM_PENDENCIA))}" for x in pend[:10])
@@ -970,13 +1021,13 @@ def cartao_processo(numero):
         except Exception:
             dia = ""
         linhas.append(f"📎 Partiu da análise da {h(o.get('unidade', ''))}" + (f" de {h(dia)}" if dia else ""))
-    linhas += [LINHA, f"📎 {plural(len(docs), 'documento')}" + (f" · {len(nao_lidos)} não lido{'s' if len(nao_lidos) > 1 else ''}"
+    linhas += ["", LINHA, f"📎 {plural(len(docs), 'documento')}" + (f" · {len(nao_lidos)} não lido{'s' if len(nao_lidos) > 1 else ''}"
                                                 if nao_lidos else "") + f" · lido no SEI em {h(coletado)}"]
     texto_final = re.sub(r"\n{3,}", "\n\n", "\n".join(linhas))
     def montar(ls):
         return re.sub(r"\n{3,}", "\n\n", "\n".join(ls))
 
-    if len(texto_final) > LIMITE_TELEGRAM:      # acima disso o envio perde a formatação: recolhe o que é menos urgente,
+    if len(texto_final) > limite:      # acima disso o envio perde a formatação: recolhe o que é menos urgente,
         anteriores = len(linhas)
         linhas = [x for x in linhas if not x.startswith(("<blockquote expandable>📋 <b>Pedidos anteriores",
                                                           "<blockquote expandable>📄 <b>Processos relacionados",
@@ -986,7 +1037,7 @@ def cartao_processo(numero):
             linhas.append("<i>Parte dos detalhes (como pedidos anteriores) não coube nesta mensagem. "
                           "Toque em 📋 Completo para ver tudo.</i>")
         texto_final = montar(linhas)
-    if len(texto_final) > LIMITE_TELEGRAM and a:                                           # pendências e, por último,
+    if len(texto_final) > limite and a:                                           # pendências e, por último,
         pend = [str(x).strip().rstrip(";").strip() for x in (a.get("pendencias") or []) if str(x).strip()]   # a
         k = next((n for n, x in enumerate(linhas) if x.startswith("<blockquote expandable>⚠️ <b>Pendências")), None)
         if k is not None:                                                                  # conferência técnica
@@ -995,7 +1046,7 @@ def cartao_processo(numero):
                          + (f"\n• … e mais {len(pend) - 5} (veja em Completo)" if len(pend) > 5 else "") + "</blockquote>")
             texto_final = montar(linhas)
     for maximo, tam in ((8, 300), (5, 200), (0, 200)):
-        if len(texto_final) <= LIMITE_TELEGRAM or not a:
+        if len(texto_final) <= limite or not a:
             break
         i = next((n for n, x in enumerate(linhas) if x.startswith("📐 <b>Conferência técnica")), None)
         if i is None:
@@ -1005,11 +1056,11 @@ def cartao_processo(numero):
             fim += 1
         linhas = linhas[:i] + linhas_conferencia(a, maximo=maximo, tam_resumo=tam) + linhas[fim:]
         texto_final = montar(linhas)
-    if len(texto_final) > LIMITE_TELEGRAM:
+    if len(texto_final) > limite:
         aviso = ("<i>Parte dos detalhes não coube nesta mensagem. "
                  "Toque em 📋 Completo para ver tudo.</i>")
         linhas = [linha for linha in linhas if not linha.startswith("<i>Parte dos detalhes")]
-        texto_final = limitar_itens(linhas[0], linhas[1:], LIMITE_TELEGRAM - len(aviso) - 1) + "\n" + aviso
+        texto_final = limitar_itens(linhas[0], linhas[1:], limite - len(aviso) - 1) + "\n" + aviso
     return {"achou": True, "digitos": so_digitos(v["Processo"]), "tem_analise": bool(a), "passou": passou,
             "nao_visualizado": bool(reg.get("nao_visualizado")) and not reg.get("andamentos"),
             "texto": texto_final, "desenhos": dwg + pranchas, "profundidade": profundidade_de(a),
@@ -1930,6 +1981,12 @@ def andamento_breve(a):
     if not a:
         return ""
     desc = re.sub(r"\s+", " ", str(a.get("descricao") or "")).strip()
+    for padrao, troca in ANDAMENTO_CURTO:
+        novo = re.sub(padrao, troca, desc, count=1, flags=re.I)
+        if novo != desc:
+            desc = novo
+            break
+    desc = desc[:1].upper() + desc[1:]
     data_ = str(a.get("data") or "")[:16]
     data_ = data_[:5] + data_[10:] if re.match(r"\d{2}/\d{2}/\d{4}", data_) else data_
     uni = str(a.get("unidade") or "").split("/")[-1]
