@@ -431,6 +431,7 @@ def dom_ler(pedido, dia_iso="", automatico=False, refazer=False):
                 chat, pedido, dia_iso, automatico = prox
                 refazer = False
                 DOM["parar"] = False
+                DOM["dono"] = None if automatico else chat   # o próximo da fila passa a ser o dono do 🛑 Parar
             N.ATUAL.chat = chat
     finally:
         if not saiu:

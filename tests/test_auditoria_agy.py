@@ -265,6 +265,18 @@ class DomPararTests(_Base):
             self.assertTrue(D.DOM["parar"])
             self.assertEqual([(222, "b", "", False)], D.DOM["fila"])
 
+    def test_pedido_da_fila_vira_o_dono(self):
+        """Revisão: ao passar para o próximo da fila, o dono continuava sendo quem pediu a primeira leitura."""
+        D = sei_bot.D
+        self.addCleanup(setattr, N.ATUAL, "chat", getattr(N.ATUAL, "chat", None))
+        donos = []
+        with patch.dict(D.DOM, {"ativo": False, "fila": [], "parar": False, "dono": None}), \
+                patch.object(D, "_dom_ler", side_effect=lambda *a: donos.append(D.DOM["dono"]) or (
+                    D.DOM["fila"].append((222, "b", "", False)) if len(donos) == 1 else None)):
+            N.ATUAL.chat = 111
+            D.dom_ler("a")
+        self.assertEqual([111, 222], donos)
+
 
 class SaidaDepoisDasAnotacoesTests(_Base):
     def test_saida_ve_a_unidade_geradora(self):
