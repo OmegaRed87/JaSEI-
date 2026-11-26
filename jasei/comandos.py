@@ -96,7 +96,7 @@ def cmd_caixa(texto, msg_id=None, pagina=1):
         return
     texto_msg = r["texto"]
     if US.multiunidade(N.chat_atual()):
-        texto_msg = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto_msg
+        texto_msg = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n\n" + texto_msg
     if N.tarefa.ocupada():
         texto_msg = f"⏳ <i>Estou fazendo outra tarefa: {N.tarefa.nome}. Os dados podem mudar quando ela terminar.</i>\n\n" + texto_msg
     pode_nv = US.permitido(US.nivel_de(N.chat_atual()), botao="nv:")
@@ -287,7 +287,7 @@ def avisar_pranchas(numero):
         return
     if avisos:
         import html as _html
-        N.enviar("⚠️ <b>Conferir nesta análise aprofundada</b>:\n"
+        N.enviar(f"⚠️ <b>Conferir nesta análise aprofundada</b>\n\n{N.identificacao_processo(numero)}\n\n"
                + "\n".join(f"• {_html.escape(x, quote=False)}." for x in avisos), html=True)
 
 
@@ -313,8 +313,8 @@ def enviar_relatorio_conferencia(numero, avisar_sem=True, aviso=None):
 
     if not tem_conferencia(numero):
         if avisar_sem:
-            informar(f"📐 {N.identificacao_processo(numero)}\n"
-                     "A conferência técnica é feita na análise aprofundada de projetos de empreendimento. "
+            informar(f"📐 <b>Conferência técnica</b>\n\n{N.identificacao_processo(numero)}\n\n"
+                     "A conferência técnica é feita na análise aprofundada de projetos de empreendimento.\n"
                      "Toque em 🔬 Análise aprofundada no cartão.")
         return False
     try:
@@ -324,15 +324,15 @@ def enviar_relatorio_conferencia(numero, avisar_sem=True, aviso=None):
     N.evento("relatorio_conferencia", processo=numero, ok=bool(caminho), erro=(erro or "")[:200])
     pronto = "✅ Conferência técnica pronta. O PDF está abaixo."
     if caminho:
-        legenda = (f"📐 <b>Conferência técnica</b>\n{N.identificacao_processo(numero)}\n"
-                   f"{r['ok']} conferem · {r['nc']} não conferem · {r['at']} pedem atenção · "
-                   f"{r['nv']} sem dados para verificar")
+        legenda = (f"📐 <b>Conferência técnica</b>\n\n{N.identificacao_processo(numero)}\n\n"
+                   f"✅ {r['ok']} conferem\n❌ {r['nc']} não conferem\n⚠️ {r['at']} pedem atenção\n"
+                   f"❔ {r['nv']} sem dados para verificar")
         if R.enviar_pdf(N.chat_atual(), caminho, legenda):
             if aviso:
                 N.editar(aviso, pronto)
             return True
-    informar(f"⚠️ <b>Relatório técnico indisponível</b>\n{N.identificacao_processo(numero)}\n"
-             "Tente gerar o PDF de novo pelo cartão do processo. Se o problema continuar, avise o administrador.")
+    informar(f"⚠️ <b>Relatório técnico indisponível</b>\n\n{N.identificacao_processo(numero)}\n\n"
+             "Tente gerar o PDF de novo pelo cartão do processo.\nSe o problema continuar, avise o administrador.")
     return False
 
 
@@ -422,7 +422,7 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True):
                 continue
             with sei_unidades.usar(s):
                 if N.modulo_resumo().achar_pasta(numero):
-                    N.enviar(f"{sei_unidades.rotulo(s)} · Este processo é da caixa <b>{s}</b>, não da caixa em que você está agora. "
+                    N.enviar(f"{sei_unidades.rotulo(s)}\n\nEste processo é da caixa <b>{s}</b>, não da caixa em que você está agora.\n"
                            "Toque abaixo para trabalhar nela.",
                            html=True, botoes={"inline_keyboard": [[N.b(f"Trabalhar como {s}", f"tc:{s}:{c['digitos']}"),
                                                                    N.b("🏠 Início", "aj:inicio")]]})
@@ -1043,16 +1043,19 @@ def linhas_atividades(agora):
     return linhas
 
 
+TIT_ATIVIDADES = "🔄 <b>Atividades agora</b>\n"
+
+
 def cmd_status(_="", msg_id=None):
     admin = US.nivel_de(N.chat_atual()) == "admin"
     completo = US.permitido(US.nivel_de(N.chat_atual()), comando="/varrer")
     agora = datetime.now()
-    linhas = ["⏳ <b>Situação do Já SEI!</b>" + (f" · versão {N.VERSAO}" if N.VERSAO else ""),
-              f"<i>Situação em {agora:%d/%m/%Y às %H:%M}</i>", "",
+    linhas = ["⏳ <b>Situação do Já SEI!</b>", "",
+              *([f"🏷️ Versão {N.VERSAO}"] if N.VERSAO else []), f"🕒 <i>Situação em {agora:%d/%m/%Y às %H:%M}</i>", "",
               *([f"🔒 <b>Tudo interrompido</b> desde {N.KILL['desde'][8:10]}/{N.KILL['desde'][5:7]} às "
                  f"{N.KILL['desde'][11:16]} (🛑 Finalizar tudo): não uso o Claude nem o SEI até o administrador liberar.", ""]
                 if N.KILL["ativo"] else []),
-              "🔄 <b>Atividades agora</b>", N.tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma"), ""]
+              TIT_ATIVIDADES, N.tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma"), ""]
     if RT.FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
         de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
             RT.FUNDO.get("origem"), "da rotina da noite" if Q.periodo_atual(agora) == "noturna" else "com limite disponível")
@@ -1072,7 +1075,7 @@ def cmd_status(_="", msg_id=None):
         extra = linhas_atividades(agora)
     except Exception as e:
         extra = [f"(não consegui listar as atividades de segundo plano: {e})"]
-    i = linhas.index("🔄 <b>Atividades agora</b>") + 1
+    i = linhas.index(TIT_ATIVIDADES) + 1
     if linhas[i] == "Nenhuma":
         linhas[i:i + 1] = extra or ["Nenhuma atividade agora"]
     else:
@@ -1084,7 +1087,7 @@ def cmd_status(_="", msg_id=None):
     except Exception:
         pass
     chrome_fechado = not SC.chrome_na_porta()
-    linhas.append("🔑 <b>SEI</b>")
+    linhas.append("🔑 <b>SEI</b>\n")
     linhas.append("• Navegador do SEI: " + ("fechado" if chrome_fechado else
                                             f"aberto ({'em segundo plano' if SC.modo_chrome() == 'oculto' else 'em janela'})"))
     if N.tarefa.ocupada():
@@ -1104,13 +1107,14 @@ def cmd_status(_="", msg_id=None):
         caixa = N.modulo_resumo().processos_na_caixa()
         sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
         nao_vis = sum(1 for v in caixa if v.get("_nao_vis"))
-        linhas += ["", "📥 <b>Caixa da unidade</b>", f"• {N.plural(len(caixa), 'processo')}"
-                   + (f" · {sem} aguardando análise" if sem else " · todos analisados")
-                   + (f" · {N.plural(nao_vis, 'não visualizado')}" if nao_vis else "")]
+        linhas += ["", "📥 <b>Caixa da unidade</b>\n", f"• {N.plural(len(caixa), 'processo')}",
+                   f"• {sem} aguardando análise" if sem else "• Todos analisados"]
+        if nao_vis:
+            linhas.append(f"• {N.plural(nao_vis, 'não visualizado')}")
     except Exception:
         pass
-    linhas += ["", "📰 <b>Diário Oficial</b>"] + D.linha_dom_status()
-    linhas += ["", "🧠 <b>Claude</b>"]
+    linhas += ["", "📰 <b>Diário Oficial</b>\n"] + D.linha_dom_status()
+    linhas += ["", "🧠 <b>Claude</b>\n"]
     if not N.ANALISE_ATIVA:
         linhas.append("• Análise pelo Claude: desligada")
     elif not AN.achar_claude():
@@ -1391,14 +1395,16 @@ def cmd_arvore(texto):
         docs = json.loads(Path(arq).read_text(encoding="utf-8"))
         from collections import Counter
         cont = Counter(d.get("situacao", "?") for d in docs)
-        linhas = [f"📋 <b>{nums[0]}</b> · {N.plural(len(docs), 'documento')} · "
-                  + " · ".join(f"{ROTULO_SIT.get(k, k)}: {v}" for k, v in cont.most_common())]
-        for d in docs:
-            if d.get("situacao") != "normal":
-                linhas.append(f"{ROTULO_SIT.get(d.get('situacao'), d.get('situacao'))} · {N.sem_tags_h(d.get('texto', ''))}"
-                              f"{' · ' + d['sigla'] if d.get('sigla') else ''}")
+        topo = (f"📋 <b>Árvore do processo</b>\n\n{N.identificacao_processo(nums[0])}\n\n"
+                f"📎 {N.plural(len(docs), 'documento')}\n"
+                + "\n".join(f"{ROTULO_SIT.get(k, k)}: <b>{v}</b>" for k, v in cont.most_common()))
+        itens = [f"{ROTULO_SIT.get(d.get('situacao'), d.get('situacao'))}\n{N.sem_tags_h(d.get('texto', ''))}"
+                 + (f"\n🏢 {N.h_(d['sigla'])}" if d.get("sigla") else "")
+                 for d in docs if d.get("situacao") != "normal"]
+        linhas = [N.modulo_resumo().limitar_itens(topo + "\n\n<b>Fora do normal</b>", itens, 3800, separador="\n\n")
+                  if itens else topo]
         painel.concluir(f"Árvore lida: {N.plural(len(docs), 'documento')}. O resumo está na mensagem abaixo.")
-        N.enviar("\n".join(linhas)[:3900], html=True)
+        N.enviar("\n".join(linhas), html=True)
         N.enviar_arquivo(arq, "📎 Detalhes de cada documento (ícones, caneta, cor). Se algo estiver errado, "
                             "mande este arquivo para o Claude ajustar a leitura.")
 

@@ -28,8 +28,8 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
             {"situacao": "falta", "exigencia": "Corrigir prazo", "onde": "<item 4>"},
             {"situacao": "conferir", "exigencia": "Corrigir prazo", "onde": "A & B"},
         ]})
-        self.assertRegex(texto, r"❌[^\n]*&lt;item 4&gt;")
-        self.assertRegex(texto, r"⚠️[^\n]*A &amp; B")
+        self.assertRegex(texto, r"❌ Corrigir prazo\n📍 &lt;item 4&gt;")
+        self.assertRegex(texto, r"⚠️ Corrigir prazo\n📍 A &amp; B")
 
     def test_c1_k_declarado_e_recalculado(self):
         for declarado, comprimento in ((7.795, 46.192), (9, 20), (7, 20), (5.878, None)):

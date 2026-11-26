@@ -283,6 +283,15 @@ def _linha_uso(l):
     return f"5 h: {_pct(l.get('sessao_pct'))} · semana: {_pct(l.get('semana_pct'))}" + (f" · lido às {quando}" if quando else "")
 
 
+def _linhas_uso(l):
+    quando = (l.get("lido_em") or "")[11:16]
+    out = [f"    ⏱️ Limite de 5 h: {_pct(l.get('sessao_pct'))}",
+           f"    📅 Semana: {_pct(l.get('semana_pct'))}"]
+    if quando:
+        out.append(f"    🕒 Lido às {quando}")
+    return out
+
+
 def _curto(email):
     ate, _, _ = email.partition("@")
     return ate[:3] + "…" if len(ate) > 3 else ate
@@ -291,18 +300,22 @@ def _curto(email):
 def tela(msg_id=None):
     d = ler(criar=True)
     at = ativo()
-    linhas = ["📊 <b>Contas do Claude</b>",
+    linhas = ["📊 <b>Contas do Claude</b>", "",
               "Uso a conta marcada com ✅ nas análises, no Pergunte e no Diário Oficial.", ""]
     usar_bts = []
-    for p in d["perfis"]:
+    for idx, p in enumerate(d["perfis"]):
+        if idx:
+            linhas.append("")
         i = identidade(p["id"])
-        quem = " · ".join(x for x in (_curto(i.get("email", "")), i.get("org", "")) if x) or "sem login"
-        linhas.append(f"{'✅' if p['id'] == at else '•'} <b>{nome(p['id'])}</b> · {N.esc(quem)}" + (" — em uso" if p["id"] == at else ""))
+        email_c, org = _curto(i.get("email", "")), i.get("org", "")
+        quem = f"{email_c} ({org})" if email_c and org else (email_c or org or "sem login")
+        linhas.append(f"{'✅' if p['id'] == at else '•'} <b>{nome(p['id'])}</b>" + (" — em uso" if p["id"] == at else ""))
+        linhas.append(f"    👤 {N.esc(quem)}")
         u = d.get("uso", {}).get(p["id"])
-        linhas.append("    " + (_linha_uso(u) if u else "uso ainda não lido"))
+        linhas += _linhas_uso(u) if u else ["    ⏳ Uso ainda não lido"]
         if p["id"] != at:
             usar_bts.append(N.b(f"▶️ Usar a {nome(p['id']).lower()}", f"ccl:usar:{p['id']}"))
-    linhas += ["", "Troca automática: " + ("ligada. Quando a conta em uso atingir o limite, passo para a próxima que tiver folga."
+    linhas += ["", "🔄 Troca automática: " + ("ligada. Quando a conta em uso atingir o limite, passo para a próxima que tiver folga."
                                            if d.get("auto") else "desligada. Só troco de conta quando você pedir.")]
     botoes = [usar_bts[i:i + 2] for i in range(0, len(usar_bts), 2)]
     botoes += [[N.b("🔄 Ler o uso", "ccl:ler"), N.b("Troca: " + ("desligar" if d.get("auto") else "ligar"), "ccl:auto")],

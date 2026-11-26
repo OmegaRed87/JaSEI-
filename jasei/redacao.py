@@ -524,9 +524,11 @@ def mostrar_minuta(mid, msg_id=None):
         return
     esc = lambda t: _html.escape(str(t or ""), quote=False)
     linhas = [f"📝 <b>{esc(m['tipo'])}</b>" + (f" nº {esc(m['numero_peca'])}" if m.get("numero_peca") else
-                                             " nº XX/202X" if m.get("numerada") else "") + f" · {esc(m['numero'])}",
-              f"{STATUS_MINUTA.get(m['status'], m['status'])}" + (f" · para <b>{esc(m['destinatario'])}</b>" if m.get("destinatario") else ""),
-              f"Assunto: <i>{esc(m['assunto'])}</i>" if m.get("assunto") else ""]
+                                             " nº XX/202X" if m.get("numerada") else "")
+              + f"\n\n{N.identificacao_processo(m['numero'])}\n",
+              f"{STATUS_MINUTA.get(m['status'], m['status'])}"
+              + (f"\n📨 Para <b>{esc(m['destinatario'])}</b>" if m.get("destinatario") else ""),
+              f"💬 Assunto: <i>{esc(m['assunto'])}</i>" if m.get("assunto") else ""]
     texto = m.get("texto") or ""
     limite = 2600                                   # o texto inteiro vai no ⬇️ Baixar .txt
     if m.get("pedido_usuario"):
@@ -761,7 +763,7 @@ def mostrar_conferencia(mid, msg_id=None):
     trecho = esc(par[:900]).replace(esc(marca), f"<b><u>{esc(marca)}</u></b>", 1)
     n = len(marcas)
     falta = "falta 1 item" if n == 1 else f"faltam {n} itens"
-    t = (f"🔎 <b>Conferir: {falta}</b> · {esc(m['tipo'])} · {esc(m['numero'])}\n\n"
+    t = (f"🔎 <b>Conferir: {falta}</b>\n📝 {esc(m['tipo'])}\n\n{N.identificacao_processo(m['numero'])}\n\n"
          f"<blockquote>{trecho}</blockquote>\n"
          "📝 <b>Escreva o texto que fica no lugar da marca</b> (ex.: o número da licença) "
          "ou escolha uma opção abaixo. O documento só vai ao SEI depois de conferidas todas as marcas.")
@@ -1067,8 +1069,8 @@ def pedir_orientacao(m, msg_id=None):
     processo). A resposta vai em "pedido_usuario" e o Claude a segue com prioridade."""
     N.ESPERAS[N.chat_atual()] = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800}
     texto = (f"📝 <b>{N.esc(m['tipo'])}</b>"
-             + (f" nº {N.esc(m['numero_peca'])}" if m.get("numero_peca") else "") + f" · {N.esc(m['numero'])}\n\n"
-             "<b>Alguma instrução para este documento?</b>\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
+             + (f" nº {N.esc(m['numero_peca'])}" if m.get("numero_peca") else "") + f"\n\n{N.identificacao_processo(m['numero'])}\n\n"
+             "<b>Alguma instrução para este documento?</b>\n\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
              "<b>informar</b> algo que não está no processo. Exemplos:\n"
              "• \"foque na falta da ART de pavimentação\"\n"
              "• \"o interessado informou por telefone que vai reapresentar o memorial\"\n"
@@ -1184,7 +1186,7 @@ def menu_produzir(digitos, msg_id=None):
     nivel = US.nivel_de(N.chat_atual())
     bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])] + [N.b("◀️ Voltar", f"pc:{digitos}")]
     linhas = [bt[i:i + 2] for i in range(0, len(bt), 2)]
-    texto = (f"📝 <b>Produzir documento</b> · {numero}\nQual documento?\n\n"
+    texto = (f"📝 <b>Produzir documento</b>\n\n{N.identificacao_processo(numero)}\n\n<b>Qual documento?</b>\n\n"
              "📐 <b>Análise técnica</b>: mostro as pendências da análise para você manter, justificar ou descartar; "
              "depois, você escolhe o modelo (correções ou aprovação).\n"
              "📝 <b>Outro documento</b> (Despacho, Ofício, Memorando, Nota Técnica, Informação, Parecer ou o tipo que "
@@ -1278,19 +1280,19 @@ def _produzir_analise(digitos, nid):
     tipo = " aprofundada" if r.get("profundidade") == "minuciosa" else ""
     n = len(r["itens"])
     if not n:
-        N.enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nA análise{tipo} não apontou pendências.", html=True)
+        N.enviar(f"📝 <b>Produzir análise técnica</b>\n\n{N.identificacao_processo(numero)}\n\nA análise{tipo} não apontou pendências.", html=True)
         fechar_revisao(digitos)
         return
     feitos = sum(1 for x in r["itens"] if x["status"] != "pendente")
     if feitos == n:                                  # revisão já feita: resumo e modelos (ou revisar de novo)
-        N.enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\n"
+        N.enviar(f"📝 <b>Produzir análise técnica</b>\n\n{N.identificacao_processo(numero)}\n\n"
                + ("A pendência" if n == 1 else f"As {n} pendências") + f" da análise{tipo} já "
                + ("foi revisada." if n == 1 else "foram revisadas."),
                html=True, botoes={"inline_keyboard": [[N.b("🔄 Revisar de novo", f"pa:rs:{digitos}:{chave_revisao(r)}")],
                                                       [N.b("🔬 Refazer aprofundada", f"am:{digitos}")]]})
         fechar_revisao(digitos)
         return
-    N.enviar(f"📝 <b>Produzir análise técnica</b> · {numero}\nA análise{tipo} de {analise_em[8:10]}/{analise_em[5:7]} "
+    N.enviar(f"📝 <b>Produzir análise técnica</b>\n\n{N.identificacao_processo(numero)}\n\nA análise{tipo} de {analise_em[8:10]}/{analise_em[5:7]} "
            f"apontou <b>{N.plural(n, 'pendência')}</b>"
            + (f" ({N.plural(feitos, 'já revisada', 'já revisadas')})" if feitos else "") + ". Mostro uma por vez:\n"
            "✅ <b>Mantém</b>: entra na análise técnica como adequação ou documento pendente.\n"

@@ -45,7 +45,7 @@ def pedir_prazo(digitos):
     atual = (f"Hoje: <b>{N.h_(N.modulo_resumo().prazo_txt(p))}</b>" + (f" (por {N.h_(p.get('por', ''))})" if p.get("por") else "")
              + "\n\n") if p else ""
     N.ESPERAS[N.chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600}
-    N.enviar(f"📅 <b>Prazo do processo {N.h_(N.modulo_resumo().formatar_numero(digitos))}</b>\n{atual}"
+    N.enviar(f"📅 <b>Prazo do processo</b>\n\n{N.identificacao_processo(N.modulo_resumo().formatar_numero(digitos))}\n\n{atual}"
            "Mande a data e, se quiser, o motivo (ex.: <code>10/11 resposta à PGM</code> ou <code>15 dias ofício do TCM</code>)."
            + ("\nPara tirar o prazo, mande <code>apagar</code>." if p else ""), html=True, botoes=MN.teclado("Ex.: 10/11 resposta à PGM"))
 
@@ -164,8 +164,8 @@ def menu_gestao(digitos, msg_id, topo=""):
         return
     gs = r.gestao_de(digitos, reg, a)
     texto_msg = ((topo + "\n\n") if topo else "") + (
-        f"📋 <b>Controle interno · {N.h_(r.formatar_numero(digitos))}</b>\n{r.linha_gestao(gs)}\n\n"
-        "Escolha a nova etapa ou o responsável. Não muda nada no SEI.")
+        f"📋 <b>Controle interno</b>\n\n{N.identificacao_processo(r.formatar_numero(digitos))}\n\n{r.linha_gestao(gs)}\n\n"
+        "<i>Escolha a nova etapa ou o responsável. Não muda nada no SEI.</i>")
     bts = [N.b(("✅ " if k == gs["etapa"] and not gs["auto"] else "") + rot, f"ge:{digitos}:{k}") for k, rot in r.ETAPAS.items()]
     teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
     teclado += [[N.b("👤 Responsável", f"gr:{digitos}"), N.b("📋 Histórico", f"gh:{digitos}")],
@@ -190,8 +190,9 @@ def tratar_botao_gestao(acao, resto, msg_id):
         bts = [N.b(n, f"gu:{digitos}:{i}") for i, n in enumerate(nomes)]
         tec = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("Outro nome", f"gu:{digitos}:x")],
                                                                [N.b("◀️ Voltar", f"gs:{digitos}")]]
-        N.editar(msg_id, f"👤 <b>Responsável por {N.h_(r.formatar_numero(digitos))}</b>\nQuem fica com o processo? "
-                       "A troca fica no histórico (não há opção de deixar sem responsável).", botoes={"inline_keyboard": tec})
+        N.editar(msg_id, f"👤 <b>Responsável</b>\n\n{N.identificacao_processo(r.formatar_numero(digitos))}\n\n"
+                       "Quem fica com o processo?\n<i>A troca fica no histórico (não há opção de deixar sem responsável).</i>",
+                 botoes={"inline_keyboard": tec})
     elif acao == "gu":
         if arg == "x":
             N.ESPERAS[N.chat_atual()] = {"acao": "resp_gestao", "extra": digitos, "ate": time.time() + 600}
@@ -203,14 +204,17 @@ def tratar_botao_gestao(acao, resto, msg_id):
             menu_gestao(digitos, msg_id, f"✅ Responsável: {nomes[int(arg)]}" if mudou else "Já era o responsável.")
     elif acao == "gh":
         hist = r.ler_gestao().get(digitos, {}).get("historico", [])
-        linhas = [f"📋 <b>Histórico interno · {N.h_(r.formatar_numero(digitos))}</b>"]
-        for x in reversed(hist[-20:]):
+        itens = []
+        for x in reversed(hist[-12:]):            # 12 mudanças cabem numa mensagem
             de, para = (r.ETAPAS.get(x["de"], x["de"] or "—"), r.ETAPAS.get(x["para"], x["para"])) if x["campo"] == "etapa" \
                 else (x["de"] or "—", x["para"])
-            linhas.append(f"• {x['em'][8:10]}/{x['em'][5:7]} {x['em'][11:16]} · {N.h_(x['por'])}: "
-                          f"{'etapa' if x['campo'] == 'etapa' else 'responsável'} {N.h_(de)} → <b>{N.h_(para)}</b>"
-                          + (f"\n   <i>{N.h_(x['obs'])}</i>" if x.get("obs") else ""))
-        N.enviar("\n".join(linhas) if hist else "Ainda não há mudança registrada neste processo.", html=True,
+            itens.append(f"📅 {x['em'][8:10]}/{x['em'][5:7]} {x['em'][11:16]}\n"
+                         f"{'🔄 Etapa' if x['campo'] == 'etapa' else '👤 Responsável'}: {N.h_(de)} → <b>{N.h_(para)}</b>\n"
+                         f"✍️ {N.h_(x['por'])}" + (f"\n💬 <i>{N.h_(x['obs'])}</i>" if x.get("obs") else ""))
+        texto = (f"📋 <b>Histórico interno</b>\n\n{N.identificacao_processo(r.formatar_numero(digitos))}\n\n"
+                 + r.limitar_itens("", itens, 3300, separador=r.ENTRE_ITENS)
+                 + (f"\n\n<i>… e mais {len(hist) - 12} mudanças mais antigas</i>" if len(hist) > 12 else ""))
+        N.enviar(texto if hist else "Ainda não há mudança registrada neste processo.", html=True,
                botoes={"inline_keyboard": [[N.b("◀️ Etapa e responsável", f"gs:{digitos}")]]})
     elif acao == "gob":
         N.ESPERAS[N.chat_atual()] = {"acao": "obs_gestao", "extra": digitos, "ate": time.time() + 600}

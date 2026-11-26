@@ -458,23 +458,36 @@ def texto(composicao):
         import sei_goinfra_comp
         return sei_goinfra_comp.texto(c)
     sicro = "custo_fic" in c                                   # só o SICRO devolve o FIC
-    linhas = [f"{c['codigo']} {c['descricao']} ({c['unidade']})"]
+    cabecalho = [f"🧩 {c['codigo']} {c['descricao']} ({c['unidade']})", ""]
     if c.get("producao"):
-        linhas.append(f"Produção da equipe: {_br(c['producao'], 4)} {c['unidade']}/h" +
-                      (f"; FIC (fator de influência de chuvas) {_br(c.get('fic'), 5)}" if sicro else ""))
-    sec = None
-    for i in c["itens"]:
-        if sicro and i["tipo"] != sec:
-            sec = i["tipo"]
-            linhas.append(f"{sec} - {SECOES.get(sec, sec)}")
-        linhas.append(f"  {' ' if sicro else i['tipo']} {i['codigo']} {str(i['descricao'])[:70]} {i['unidade']} "
-                      f"{_br(i['coeficiente'], 6)} × {_br(i['preco'], 4)} = {_br(i['parcial'], 4)}")
+        cabecalho.append(f"⚙️ Produção da equipe: {_br(c['producao'], 4)} {c['unidade']}/h")
+        if sicro:
+            cabecalho.append(f"🌧️ FIC (fator de influência de chuvas): {_br(c.get('fic'), 5)}")
+        cabecalho.append("")
+
+    def montar_itens(lista):
+        out, sec = [], None
+        for i in lista:
+            if sicro and i["tipo"] != sec:
+                sec = i["tipo"]
+                if out:
+                    out.append("")
+                out.append(f"📂 {sec} - {SECOES.get(sec, sec)}")
+                out.append("")
+            out.append(f"• {'' if sicro else i['tipo'] + ' '}{i['codigo']} {str(i['descricao'])[:70]} {i['unidade']} "
+                       f"{_br(i['coeficiente'], 6)} × {_br(i['preco'], 4)} = {_br(i['parcial'], 4)}")
+        return out
+
+    rodape = [""]
     if sicro:
-        linhas.append(f"Custo unitário de execução {_br(c.get('execucao_unitaria'), 4)}; custo do FIC "
-                      f"{_br(c['custo_fic'], 4)}")
-    linhas.append(f"Total: {_br(c['total'])}   Oficial: {_br(c['oficial'])}")
-    linhas += [f"Atenção: {a}" for a in c["alertas"]]
-    return "\n".join(linhas)
+        rodape.append(f"💵 Custo unitário de execução: {_br(c.get('execucao_unitaria'), 4)}")
+        rodape.append(f"🌧️ Custo do FIC: {_br(c['custo_fic'], 4)}")
+    rodape.append(f"💰 Total: {_br(c['total'])}")
+    rodape.append(f"🏛️ Oficial: {_br(c['oficial'])}")
+    if c["alertas"]:
+        rodape.append("")
+        rodape += [f"⚠️ Atenção: {a}" for a in c["alertas"]]
+    return "\n".join(cabecalho + montar_itens(c["itens"]) + rodape)   # completa: a composição não pode perder item
 
 
 if __name__ == "__main__":

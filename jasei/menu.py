@@ -201,7 +201,7 @@ MENUS = {
               "<b>Mais ações</b> · corrigir a análise, revisão processual, preparar envio, acompanhar\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
               "Se eu identificar uma mudança que exige análise, posso encaminhá-la para a rotina da noite.\n\n"
-              "Nas listas, toque em <b>/p_…</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
+              "Nas listas, toque no <b>número do processo</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
               [[N.b("▶️ Próximo", "aj:guia2")], [N.b("🏠 Início", "aj:inicio")]]),
     "guia2": ("ℹ️ <b>Como funciona</b> · 2 de 3 · <i>caixa, busca e etiquetas</i>\n\n"
               "📥 <b>Caixa</b> · uma mensagem só, com páginas e filtros: atribuídos a você (pela matrícula ou "
@@ -392,7 +392,7 @@ def mostrar_menu(nome="inicio", msg_id=None):
         nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
         linhas.insert(0, [N.b("📌 Processos acompanhados" + (f" ({nov})" if nov else ""), "ac:painel")])
     if US.multiunidade(chat):                       # quem tem várias caixas vê sempre em qual está
-        texto = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto
+        texto = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n\n" + texto
     if msg_id:
         N.editar(msg_id, texto, botoes={"inline_keyboard": linhas})
     else:                                        # Início novo leva o teclado fixo (quem ainda não o tem recebe)

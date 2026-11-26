@@ -359,21 +359,27 @@ def diagnosticar(sessao_codigo=None, sessao_texto="", desde=None, claude_ok=None
 def texto(itens, limpeza):
     """Bloco HTML para o resumo da rotina: só os ⚠️ por extenso quando há problema; tudo bem, uma linha a mais."""
     alertas = [t for ok, t in itens if not ok]
-    linhas = ["🔎 <b>Autodiagnóstico</b>"]
+    linhas = ["🔎 <b>Autodiagnóstico</b>", ""]
     if alertas:
         linhas += [f"⚠️ {t}" for t in alertas]
         linhas += [f"✅ {t}" for ok, t in itens if ok]
     else:
-        linhas.append("✅ Tudo em ordem")
+        linhas += ["✅ Tudo em ordem", ""]
         linhas += [f"• {t}" for _, t in itens]
     if limpeza is not None:
+        linhas += ["", "✖️ <b>Limpeza</b>", ""]
         if limpeza["bytes"] or limpeza["categorias"]:
-            cats = "; ".join(f"{c}: {n}" for c, (n, _) in limpeza["categorias"].items())
-            linhas.append(f"\n✖️ <b>Limpeza</b>: {tam(limpeza['bytes'])} liberados ({h(cats)})")
+            linhas.append(f"🧹 {tam(limpeza['bytes'])} liberados")
+            for c, (n, _) in limpeza["categorias"].items():
+                linhas.append(f"• {h(c)}: {n}")
         else:
-            linhas.append("\n✖️ <b>Limpeza</b>: nada a apagar hoje")
+            linhas.append("✅ Nada a apagar hoje")
         if limpeza["erros"]:
-            linhas.append(f"⚠️ {len(limpeza['erros'])} {'item não apagado' if len(limpeza['erros']) == 1 else 'itens não apagados'}: {h('; '.join(limpeza['erros'][:2]))}")
+            linhas.append(f"⚠️ {len(limpeza['erros'])} {'item não apagado' if len(limpeza['erros']) == 1 else 'itens não apagados'}:")
+            for err in limpeza["erros"][:2]:
+                linhas.append(f"• {h(err)}")
+            if len(limpeza["erros"]) > 2:
+                linhas.append(f"… e mais {len(limpeza['erros']) - 2}")
     return "\n".join(linhas)
 
 

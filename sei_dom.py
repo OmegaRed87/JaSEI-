@@ -705,12 +705,15 @@ def secao_palavras(eds, palavras, linhas, limite=10):
     itens = []
     for uid, a in list(achados.items())[:limite]:
         u = uni.get(uid, {})
-        onde = " · ".join(x for x in (u.get("secao", ""), u.get("titulo", "")) if x)
+        onde = " — ".join(x for x in (u.get("secao", ""), u.get("titulo", "")) if x)
         nota = (linhas.get(uid) or [None, ""])[1] or a["trecho"][:300]
         pal = ", ".join(f"“{p}”" for p in a["palavras"])
-        itens.append(f"• {pal}: {onde[:110] + ' · ' if onde else ''}{nota} (pág. {u.get('pag', '?')})")
-    mais = f"\n… e mais {len(achados) - limite} atos." if len(achados) > limite else ""
-    return "📌 Suas palavras monitoradas\n" + "\n".join(itens) + mais
+        bloco = [f"• {pal}",
+                 f"  📍 {onde[:110]} (pág. {u.get('pag', '?')})" if onde else f"  📍 pág. {u.get('pag', '?')}",
+                 f"  📝 {nota}"]
+        itens.append("\n".join(bloco))
+    mais = f"\n\n… e mais {len(achados) - limite} atos." if len(achados) > limite else ""
+    return "📌 Suas palavras monitoradas\n\n" + "\n\n".join(itens) + mais
 
 
 # ---------------------------------------------------------------- leitura completa pelo Claude

@@ -256,7 +256,7 @@ def dom_tela(msg_id=None, antes=""):
     e = dm.ler_estado()
     dia, eds = dom_foco(dm)
     admin = US.nivel_de(N.chat_atual()) == "admin"
-    linhas = ([antes, ""] if antes else []) + ["📰 <b>Diário Oficial do Município de Goiânia</b>",
+    linhas = ([antes, ""] if antes else []) + ["📰 <b>Diário Oficial do Município de Goiânia</b>", "",
                                                N.esc(dom_situacao_hoje(dm, e))]
     if eds:
         linhas.append(f"📅 <b>Edição em uso:</b> {dm.rotulo_dia(dia)} · {N.esc(dm.resumo_edicoes(eds))}")
@@ -268,11 +268,11 @@ def dom_tela(msg_id=None, antes=""):
     if admin or u is not None:
         pal = dom_palavras_de(N.chat_atual())
         linhas += ["", "📌 <b>Suas palavras monitoradas</b> <i>(" + ("padrão; " if dom_palavras_padrao(N.chat_atual()) else "")
-                   + "a leitura do dia traz à parte os atos que as citam)</i>",
+                   + "a leitura do dia traz à parte os atos que as citam)</i>", "",
                    N.esc(" · ".join(pal)) if pal else "<i>nenhuma</i>"]
     if admin:
         n = len(destinatarios_dom())
-        linhas.append("📰 A leitura do dia chega para você" + (f" e para {N.plural(n, 'usuário')}" if n else "") + ".")
+        linhas += ["", "📰 A leitura do dia chega para você" + (f" e para {N.plural(n, 'usuário')}" if n else "") + "."]
     elif u is not None:
         linhas += ["", "📰 <b>Leitura do dia</b>: " + ("chega aqui sozinha quando a edição sai." if u.get("dom_auto")
                    else "desligada. Toque em 📰 Receber a leitura para receber aqui o que importa de cada edição.")]
@@ -360,20 +360,28 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
         achados, total = dm.pesquisar(termo, edicoes=eds)
         onde = f"no Diário de {dm.rotulo_dia(dia)}"
     ref = dom_ref({"termo": termo})
-    linhas = [f"🔎 <b>“{N.esc(termo)}”</b> {onde}"]
+    cab = [f"🔎 <b>“{N.esc(termo)}”</b> {onde}", ""]
     if total:
-        linhas.append(f"<i>{N.plural(total, 'ocorrência')}" + (f", mostrando as {len(achados)} primeiras" if total > len(achados)
-                                                    else "") + "</i>\n")
+        itens_txt = []
         for a in achados:
             quando = f"{a['dia'][8:10]}/{a['dia'][5:7]} · " if todas else ""
             ato = " · ".join(x for x in (a["secao"], a["ato"]) if x)
-            linhas.append(f"• <b>{quando}pág. {a['pag']}</b>" + (f" · {N.esc(ato[:110])}" if ato else "")
-                          + f"\n<i>{N.esc(a['trecho'][:300])}</i>\n")
+            itens_txt.append(f"• <b>{quando}pág. {a['pag']}</b>" + (f" · {N.esc(ato[:110])}" if ato else "")
+                             + f"\n<i>{N.esc(a['trecho'][:300])}</i>")
+        k = len(itens_txt)
+        while True:
+            sub = (f"<i>{N.plural(total, 'ocorrência')}"
+                   + (f", mostrando as {k} primeiras" if total > k else "") + "</i>")
+            corpo = "\n\n".join(itens_txt[:k])
+            rod = f"\n\n<i>… e mais {total - k}</i>" if total > k else ""
+            texto = "\n".join(cab + [sub, "", corpo]) + rod
+            if len(texto) <= 3900 or k <= 1:
+                if len(texto) > 3900 and k == 1:
+                    texto = "\n".join(cab + [sub]) + f"\n\n<i>… e mais {total}</i>"
+                break
+            k -= 1
     else:
-        linhas.append("\n<i>Não aparece" + (" em nenhuma edição guardada." if todas else " nesta edição.") + "</i>")
-    texto = "\n".join(linhas)
-    if len(texto) > 3900:
-        texto = texto[:3900].rsplit("\n•", 1)[0] + "\n<i>(lista cortada)</i>"
+        texto = "\n".join(cab + ["<i>Não aparece" + (" em nenhuma edição guardada." if todas else " nesta edição.") + "</i>"])
     teclado = [[N.b("🔎 Outra busca", "dm:busca")] + ([] if todas else [N.b("🔎 Em todas as edições", f"dm:bt:{ref}")])]
     teclado.append([N.b("📌 Virar palavra monitorada", f"dmp:add:{ref}")])
     teclado.append([N.b("📰 Diário Oficial", "dm:tela"), N.b("🏠 Início", "aj:inicio")])
@@ -506,17 +514,20 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
     else:
         corpo = res["final"]
 
+    subtitulo = (f"🔎 Pedido: {nome}" if pedido != "padrao"
+                 else "📌 O que importa: SEINFRA, servidores e as suas palavras monitoradas")
+
     def texto_para(chat):
         """A parte comum (SEINFRA e servidores) + os atos das palavras monitoradas de quem recebe, das anotações já feitas."""
         sua = dm.secao_palavras(eds, dom_palavras_de(chat), res.get("linhas") or {}) if pedido == "padrao" else ""
-        return (f"{titulo}\n{'Pedido: ' + nome if pedido != 'padrao' else 'O que importa: SEINFRA, servidores e as suas palavras monitoradas'}"
-                f"\n\n{corpo}" + (f"\n\n{sua}" if sua else "") + f"\n\n{res['texto_cobertura']}{reap}\n{links}")
+        return (f"{titulo}\n\n{subtitulo}"
+                f"\n\n{corpo}" + (f"\n\n{sua}" if sua else "") + f"\n\n{res['texto_cobertura']}{reap}\n\n{links}")
 
     texto = texto_para(N.chat_atual())
     # Sem botões: a leitura já foi feita e o PDF da edição vai logo depois, como arquivo (dom_enviar_pdfs).
     # Só quando faltou ler algum ato aparece o botão para completar.
     botoes = {"inline_keyboard": [[N.b("🔄 Ler o que faltou", f"dmr:c:{ref}")]]} if res["cobertura"]["faltam"] else None
-    N.enviar(texto, botoes=botoes, previa=False)
+    N.enviar(_resumo_dom_telegram(texto), botoes=botoes, previa=False)
     dom_enviar_pdfs(eds, N.chat_atual())
     base_arq = dm.caminho_leitura(eds, res["chave"])
     arq = dom_arquivo_longo(texto, base_arq, N.chat_atual())
@@ -641,6 +652,21 @@ def dom_arquivo_longo(texto, base, chat):
         return None
 
 
+def _resumo_dom_telegram(texto, limite=3900):
+    """Leitura do Diário numa mensagem (<= limite), cortada em parágrafo inteiro (um ato ou um bloco), nunca no meio;
+    o arquivo .txt que vai junto (dom_arquivo_longo, acima de 3.800) leva o texto completo."""
+    if len(texto) <= limite:
+        return texto
+    i_rod = max(texto.rfind("\n\n✅ Leitura completa"), texto.rfind("\n\n⚠️ Leitura incompleta"))
+    corpo, rod = (texto[:i_rod], texto[i_rod:]) if i_rod > 0 else (texto, "")
+    partes = corpo.split("\n\n")
+    for k in range(len(partes) - 1, 0, -1):
+        cand = "\n\n".join(partes[:k]) + f"\n\n… e mais {len(partes) - k} trecho(s): o resumo completo está no arquivo abaixo." + rod
+        if len(cand) <= limite:
+            return cand
+    return texto[:limite - 60].rsplit("\n", 1)[0] + "\n\n… resumo completo no arquivo abaixo."
+
+
 def dom_repassar(texto_para, eds, base_arq, exceto=None, admin=False):
     """A leitura automática do dia para cada usuário marcado (sem botões): a mesma parte comum que o
     administrador recebe, com a parte das palavras monitoradas de cada um. admin=True inclui o administrador (quando
@@ -650,7 +676,7 @@ def dom_repassar(texto_para, eds, base_arq, exceto=None, admin=False):
             continue
         try:
             texto = texto_para(c)
-            N.enviar(texto, chat=c, previa=False)
+            N.enviar(_resumo_dom_telegram(texto), chat=c, previa=False)
             dom_enviar_pdfs(eds, c)
             arq = dom_arquivo_longo(texto, base_arq, c)
             if arq:

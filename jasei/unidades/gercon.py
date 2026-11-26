@@ -433,19 +433,22 @@ def _pre_parecer_valido(r):
             and all(isinstance(v, dict) and isinstance(v.get("valor", ""), str) for v in valores))
 
 
-def texto_pre_parecer(numero, r, limite=30):
+def texto_pre_parecer(numero, r, limite=12):   # 12 de cada grupo cabem numa mensagem (2026-11-26.8)
     itens = r.get("itens") or []
     falta = [i for i in itens if i.get("situacao") == "falta"]
     conferir = [i for i in itens if i.get("situacao") == "conferir"]
     ok = [i for i in itens if i.get("situacao") == "ok"]
-    linhas = [f"🔎 <b>Pré-parecer</b> · {N.esc(numero)}" + (f" · {N.esc(r['modalidade'])}" if r.get("modalidade") else ""),
-              f"Resultado: falta {len(falta)} · a conferir {len(conferir)} · ok {len(ok)}", ""]
+    linhas = ["🔎 <b>Pré-parecer</b>", "", str(N.identificacao_processo(numero))]
+    linhas += (["", f"⚖️ {N.esc(r['modalidade'])}"] if r.get("modalidade") else []) + [
+              "", f"❌ Falta: {len(falta)}", f"⚠️ A conferir: {len(conferir)}", f"✅ Ok: {len(ok)}", ""]
     for marca, grupo in (("❌", falta), ("⚠️", conferir)):
+        if len(grupo) > limite:
+            linhas.append(f"\n{marca} <i>… e mais {len(grupo) - limite} nesta situação</i>")
         for i in grupo[:limite]:
-            linhas.append(f"{marca} {N.esc(i.get('exigencia', ''))}"
-                          + (f" · {N.esc(i['onde'])}" if i.get("onde") else "")
-                          + (f" — <i>{N.esc(i['quem_cobra'])}</i>" if i.get("quem_cobra") else "")
-                          + (f"\n    ↳ {N.esc(i['providencia'])}" if i.get("providencia") else "")
+            linhas.append(f"\n{marca} {N.esc(i.get('exigencia', ''))}"
+                          + (f"\n📍 {N.esc(i['onde'])}" if i.get("onde") else "")
+                          + (f"\n🙋 <i>{N.esc(i['quem_cobra'])}</i>" if i.get("quem_cobra") else "")
+                          + (f"\n↳ {N.esc(i['providencia'])}" if i.get("providencia") else "")
                           + (f" ({N.esc(i['fundamento'])})" if i.get("fundamento") else ""))
     valores = {v.get("valor") for v in (r.get("valores") or []) if v.get("valor")}
     if len(valores) > 1:
@@ -554,10 +557,10 @@ def menu_orcar(digitos, msg_id=None):
     M = _montagem()
     arqs, mods = arquivos_do_projeto(digitos), modelos_para_orcar(digitos)
     est = M.estado_obra(digitos)
-    linhas = [f"📐 <b>Orçar projeto</b> · processo {N.esc(numero_do_processo(digitos))}",
-              ("Revisão nova sobre a versão " + ("aprovada pelo orçamentista" if est.get("aprovada") else
-                                                 f"R{est.get('rev')}, que preparei") + ".") if est.get("rev") else "",
-              f"\n📎 <b>Arquivos do projeto ({len(arqs)})</b>"]
+    linhas = ["📐 <b>Orçar projeto</b>\n", N.identificacao_processo(numero_do_processo(digitos)) + "\n",
+              *([("🔄 Revisão nova sobre a versão " + ("aprovada pelo orçamentista" if est.get("aprovada") else
+                                                      f"R{est.get('rev')}, que preparei") + ".")] if est.get("rev") else []),
+              f"\n📎 <b>Arquivos do projeto ({len(arqs)})</b>\n"]
     linhas += [f"• {N.esc(a.name)}" for a in arqs[:15]] + ([f"… e mais {len(arqs) - 15}"] if len(arqs) > 15 else [])
     if not arqs:
         linhas.append("Não encontrei DWG, planilha nem PDF de projeto no processo. Mande os arquivos aqui com a legenda "
@@ -566,7 +569,7 @@ def menu_orcar(digitos, msg_id=None):
     if prontos:
         linhas.append(f"ℹ️ Ficam fora da medição, por serem orçamento pronto ({len(prontos)}): "
                       + ", ".join(N.esc(a.name) for a in prontos[:6]) + (" …" if len(prontos) > 6 else ""))
-    linhas.append("\n📊 <b>Planilha-modelo</b>")
+    linhas.append("\n📊 <b>Planilha-modelo</b>\n")
     linhas += [f"• {p}: {N.esc(m.name)}" for p, m in mods.items()] or [
         "Nenhuma. Peça ao administrador para pôr as planilhas onerada, desonerada e a memória de um orçamento anterior "
         "em <code>modelos/gercon/orcamento</code>."]
@@ -782,10 +785,11 @@ def texto_alertas_completo(numero, r):
 
 def texto_orcamento(numero, r, sug=None):
     l = ([N.esc(r["escopo_texto"])] if r.get("escopo_texto") else []) + [
-         f"📐 <b>Orçamento R{r['rev']}</b> · {N.esc(numero)} · {N.esc(r.get('obra', ''))}",
-         f"💰 Onerado: <b>{_brl(r.get('total_onerado'))}</b> · Desonerado: <b>{_brl(r.get('total_desonerado'))}</b>",
-         f"🔎 {N.plural(r.get('divergencias', 0), 'divergência')} com o projetista (aba DIVERGÊNCIAS) · "
-         f"{N.plural(r.get('sem_medida', 0), 'parte')} sem medida própria"]
+         f"📐 <b>Orçamento R{r['rev']}</b>\n", N.identificacao_processo(numero)]
+    l += (["", f"🏗️ <b>{N.esc(r['obra'])}</b>"] if r.get("obra") else []) + [
+         "", f"💰 Onerado: <b>{_brl(r.get('total_onerado'))}</b>", f"💰 Desonerado: <b>{_brl(r.get('total_desonerado'))}</b>",
+         "", f"🔎 {N.plural(r.get('divergencias', 0), 'divergência')} com o projetista (aba DIVERGÊNCIAS)",
+         f"📏 {N.plural(r.get('sem_medida', 0), 'parte')} sem medida própria"]
     conf = r.get("conferencia") or {}
     erros = sum((conf.get(p) or {}).get("erros", 0) for p in conf)
     l.append(f"{'⚠️' if erros else '✅'} Conferência: {N.plural(erros, 'erro')}" +

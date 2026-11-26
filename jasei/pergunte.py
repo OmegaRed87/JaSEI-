@@ -272,7 +272,8 @@ def _responder_ja_sei(pergunta):
                html=False, botoes=botoes)
         return
     pedacos = formatar_resposta(resposta)
-    rodape = f"\n\nTempo: {N.duracao(time.time() - inicio)} · resposta do Claude: confira as citações antes de usar."
+    rodape = (f"\n\n🕒 Tempo: {N.duracao(time.time() - inicio)}"
+              "\n⚠️ <i>Resposta do Claude: confira as citações antes de usar.</i>")
     for i, pedaco in enumerate(pedacos):
         cab = "💬 Já SEI!" + (f" ({i + 1}/{len(pedacos)})" if len(pedacos) > 1 else "") + "\n\n"
         ultimo_pedaco = i == len(pedacos) - 1

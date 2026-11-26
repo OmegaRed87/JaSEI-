@@ -548,19 +548,20 @@ def mostrar_novo(nid, msg_id=None):
     faltam = [c for c in cl if c["arquivo"] not in feitos]
     anexar = n.get("origem") == "anexar"
     if anexar:
-        linhas = [f"📎 <b>Incluir no processo {N.esc(n.get('numero'))}</b>"]
-        if n.get("especificacao"):
-            linhas.append(f"Especificação: {N.esc(n['especificacao'])}")
+        linhas = ["📎 <b>Incluir no processo</b>\n"] + ([N.identificacao_processo(n["numero"])] if n.get("numero") else [])
+        if n.get("especificacao") and not (n.get("numero") and N.especificacao_processo(n["numero"])):
+            linhas.append(f"📝 Especificação: {N.esc(n['especificacao'])}")   # processo ainda não lido pelo robô
     else:
-        linhas = ["🆕 <b>Novo processo</b> · " + (f"<b>{N.esc(n['numero'])}</b>" if n.get("numero") else "conferência"),
-                  f"Tipo: {N.esc(n.get('tipo_processo'))}", f"Especificação: {N.esc(n.get('especificacao'))}",
-                  f"👤 {N.esc(n.get('interessado') or 'sem interessado')}"]
+        linhas = ["🆕 <b>Novo processo</b>\n",
+                  N.identificacao_processo(n["numero"]) + "\n" if n.get("numero") else "🔎 Em conferência\n",
+                  f"📄 Tipo: {N.esc(n.get('tipo_processo'))}", f"📝 Especificação: {N.esc(n.get('especificacao'))}",
+                  f"🙋 {N.esc(n.get('interessado') or 'sem interessado')}"]
     if n.get("resumo"):
-        linhas.append(f"<blockquote expandable>{N.esc(str(n['resumo'])[:600])}</blockquote>")
-    linhas.append(f"\n📎 <b>Documentos externos ({len(cl)})</b>")
+        linhas.append(f"\n<blockquote expandable>{N.esc(str(n['resumo'])[:600])}</blockquote>")
+    linhas.append(f"\n📎 <b>Documentos externos ({len(cl)})</b>\n")
     for i, c in enumerate(cl, 1):
         marca = "✅ " if c["arquivo"] in feitos else ""
-        partes = [f"{i}. {marca}<b>{N.esc(c.get('tipo_sei'))}</b> · {N.esc(c.get('nome_arvore'))}"]
+        partes = [f"{i}. {marca}<b>{N.esc(c.get('tipo_sei'))}</b>\n   {N.esc(c.get('nome_arvore'))}"]
         extra = " · ".join(x for x in (c.get("data"), "digitalizado" if c.get("formato") == "digitalizado" else "") if x)
         partes.append(f"   <i>{N.esc(c['arquivo'])}{' · ' + N.esc(extra) if extra else ''}</i>")
         if c.get("observacao"):

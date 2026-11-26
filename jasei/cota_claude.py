@@ -839,76 +839,96 @@ def linhas_cota(agora=None):
     r = proximo_reset_semanal(agora, c)
     fs, ft, teto = fracao_semana(agora, c), fracao_tempo_semana(agora, c), teto_semana(agora, c)
     piso, (ppj, ppj_fonte) = piso_semana(agora, c), pp_janela(c)
-    marca = lambda p: " · <b>em vigor</b>" if periodo == p else ""
     pc = lambda x: f"{x * 100:.0f} %"
-    linhas = ["📊 <b>Limite de uso do Claude</b>" + (f" · modelo padrão {N.CLAUDE_MODELO}" if N.CLAUDE_MODELO else ""),
-              ("✅ Uso liberado agora." if pode else f"⏳ Uso em espera: {motivo}."),
-              f"Agora: {NOME_PERIODO[periodo]}" + (" · reta final da semana" if reta else ""), "",
-              "⏳ <b>Situação</b>"]
+    linhas = ["📊 <b>Limite de uso do Claude</b>", ""]
+    if N.CLAUDE_MODELO:
+        linhas.append(f"🤖 Modelo padrão: {N.esc(N.CLAUDE_MODELO)}")
+    linhas.append("✅ Uso liberado agora." if pode else f"⏳ Uso em espera: {motivo}.")
+    linhas.append(f"🕒 Agora: {NOME_PERIODO[periodo]}")
+    if reta:
+        linhas.append("🏁 Reta final da semana")
+    linhas += ["", "⏳ <b>Situação</b>", ""]
     if j:
         fj = fracao_janela(j, c)
-        linhas.append(f"• Limite de {N.JANELA_CLAUDE_H} h: desde {j[0]:%H:%M}, reinicia às <b>{j[1]:%H:%M}</b>"
-                      + (f" · {pc(fj)} usado" if fj is not None else ""))
+        linhas.append(f"⏱️ Limite de {N.JANELA_CLAUDE_H} h: desde {j[0]:%H:%M}, reinicia às <b>{j[1]:%H:%M}</b>")
+        if fj is not None:
+            linhas.append(f"📊 Usado no limite de {N.JANELA_CLAUDE_H} h: <b>{pc(fj)}</b>")
     else:
-        linhas.append(f"• Limite de {N.JANELA_CLAUDE_H} h: nenhum em curso (o próximo começa no primeiro uso)")
+        linhas.append(f"⏱️ Limite de {N.JANELA_CLAUDE_H} h: nenhum em curso (o próximo começa no primeiro uso)")
     if cap and pm:
-        linhas.append(f"• Capacidade medida: cerca de {cap / pm:.0f} análises aprofundadas por limite de {N.JANELA_CLAUDE_H} h")
+        linhas.append(f"🔬 Capacidade medida: cerca de {cap / pm:.0f} análises aprofundadas por limite de {N.JANELA_CLAUDE_H} h")
     if r:
         fonte = c.get("reset_fonte") if c.get("reset_semanal") else "configurado no Já SEI!"
         tam, fonte_tam = tamanho_semana(c, agora)
-        linhas.append(f"• Semana: reinicia {NOMES_DIAS[r.weekday()]}, {r:%d/%m} às {r:%H:%M} ({fonte or 'informado por você'})")
-        linhas.append(f"• Usado na semana: <b>{pc(fs)}</b> · decorrido {pc(ft)} da semana"
-                      + (f" (valor {fonte_tam})" if tam else "") if fs is not None and ft is not None else
-                      "• Usado na semana: ainda não lido (toque em 📊 Limite do Claude)")
+        linhas.append(f"📅 Semana: reinicia {NOMES_DIAS[r.weekday()]}, {r:%d/%m} às {r:%H:%M} ({fonte or 'informado por você'})")
+        if fs is not None and ft is not None:
+            linhas.append(f"📊 Usado na semana: <b>{pc(fs)}</b>" + (f" (valor {fonte_tam})" if tam else ""))
+            linhas.append(f"⏳ Decorrido da semana: {pc(ft)}")
+        else:
+            linhas.append("📊 Usado na semana: ainda não lido (toque em 📊 Limite do Claude)")
     elif pausa_semanal(c):
-        linhas.append("• Semana: ⚠️ <b>o limite semanal apareceu na página de uso; as análises estão pausadas</b> "
+        linhas.append("⚠️ Semana: <b>o limite semanal apareceu na página de uso; as análises estão pausadas</b> "
                       "até você retomar (<code>/cota retomar</code>)")
     elif not controle_semanal(c):
-        linhas.append(f"• Semana: sem limite semanal (só o de {N.JANELA_CLAUDE_H} h). Se ele aparecer, pauso as análises e aviso.")
+        linhas.append(f"📅 Semana: sem limite semanal (só o de {N.JANELA_CLAUDE_H} h). Se ele aparecer, pauso as análises e aviso.")
     else:
-        linhas.append("• Semana: dia e hora do reinício ainda não conhecidos (<code>/cota semana sab 13:00</code>)")
-    linhas += ["", "<b>Regra geral</b> · vale sempre, em qualquer horário",
-               "• Limite esgotado: nenhuma chamada até ele reiniciar."]
+        linhas.append("📅 Semana: dia e hora do reinício ainda não conhecidos (<code>/cota semana sab 13:00</code>)")
+    linhas += ["", "📋 <b>Regra geral</b>", "",
+               "ℹ️ Vale sempre, em qualquer horário",
+               "🛑 Limite esgotado: nenhuma chamada até ele reiniciar."]
     if controle_semanal(c):
         # As faixas saem da mesma tabela que o teto aplica, para o texto não divergir do cálculo.
-        faixa = " · ".join(f"{pc(t)} a mais de {h} h" if h else f"{pc(t)} na última faixa"
-                           for h, t in faixas_do_teto())
-        linhas.append(f"• Teto semanal pelas horas até o reinício: {faixa}; vale para todo uso automático"
-                      + (f" · agora: <b>{pc(teto)}</b>" if teto is not None and not reta else "") + ".")
+        faixa = ", ".join(f"{pc(t)} a mais de {h} h" if h else f"{pc(t)} na última faixa"
+                          for h, t in faixas_do_teto())
+        linhas.append(f"📈 Teto semanal pelas horas até o reinício: {faixa}; vale para todo uso automático.")
+        if teto is not None and not reta:
+            linhas.append(f"📊 Teto agora: <b>{pc(teto)}</b>")
     else:
-        linhas.append("• Sem limite semanal: o teto do dia, a reta final e a estimativa da semana estão desligados.")
+        linhas.append("ℹ️ Sem limite semanal: o teto do dia, a reta final e a estimativa da semana estão desligados.")
     if r:
         ini_rf = inicio_reta_final(r)
-        linhas.append("• <b>Reta final em curso:</b> sem teto do dia nem reserva da manhã até o reinício." if reta
-                      else f"• Reta final: de {NOMES_DIAS[ini_rf.weekday()]} às {ini_rf:%H:%M} até o reinício, "
+        linhas.append("🏁 <b>Reta final em curso:</b> sem teto do dia nem reserva da manhã até o reinício." if reta
+                      else f"🏁 Reta final: de {NOMES_DIAS[ini_rf.weekday()]} às {ini_rf:%H:%M} até o reinício, "
                            "o que sobrou do limite é usado por completo.")
     if controle_semanal(c):
-        linhas.append(f"• Contra perda: um limite de {N.JANELA_CLAUDE_H} h inteiro gasta cerca de {pc(ppj)} da semana "
+        linhas.append(f"⚖️ Contra perda: um limite de {N.JANELA_CLAUDE_H} h inteiro gasta cerca de {pc(ppj)} da semana "
                       f"({ppj_fonte}). Se as noites que faltam não derem conta do que sobra, a rotina da noite usa mais "
-                      "(de dia, nada automático)"
-                      + (f" · precisa estar em <b>{pc(piso)}</b> agora" if piso else "") + ".")
-    linhas.append("• Pedidos feitos por pessoas (análises, perguntas) não seguem o teto do dia; de noite, "
+                      "(de dia, nada automático).")
+        if piso:
+            linhas.append(f"📊 Piso agora: precisa estar em <b>{pc(piso)}</b>")
+    linhas.append("🙋 Pedidos feitos por pessoas (análises, perguntas) não seguem o teto do dia; de noite, "
                   "respeitam a reserva da manhã.")
     pv, mv = virada_permite(agora)
-    linhas += ["", f"<b>Rotina do dia</b> · {N.ROTINA_DIURNA_INICIO}–{N.ROTINA_DIURNA_FIM}" + marca("diurna"),
-               (f"• Fim do limite de {N.JANELA_CLAUDE_H} h: nos últimos {N.VIRADA_MIN} min, até "
-                f"{N.plural(N.VIRADA_MAX, 'análise')} com o que sobrou" + (f" · agora: {mv}" if pv else "") + "."
-                if N.VIRADA_MAX > 0 else f"• Fim do limite de {N.JANELA_CLAUDE_H} h: desligado."),
-               "• Nenhuma análise automática de dia: só os pedidos feitos por pessoas (os de usuários, com a "
-               "aprovação do administrador).",
-               "", f"🌙 <b>Rotina da noite</b> · {N.ROTINA_HORA}–{N.ROTINA_FIM}" + marca("noturna"),
-               "• Varredura completa, análise das novidades, conferência das saídas e análises aprofundadas.",
-               f"• Reserva da manhã: às {N.COTA_LIVRE_AS}, pelo menos {pc(N.COTA_LIVRE_FRACAO)} do limite de "
+    linhas += ["", "☀️ <b>Rotina do dia</b>", "",
+               f"🕒 Horário: {N.ROTINA_DIURNA_INICIO}–{N.ROTINA_DIURNA_FIM}"]
+    if periodo == "diurna":
+        linhas.append("✅ Em vigor agora")
+    if N.VIRADA_MAX > 0:
+        linhas.append(f"⏱️ Fim do limite de {N.JANELA_CLAUDE_H} h: nos últimos {N.VIRADA_MIN} min, até "
+                      f"{N.plural(N.VIRADA_MAX, 'análise')} com o que sobrou.")
+        if pv:
+            linhas.append(f"▶️ Agora: {mv}")
+    else:
+        linhas.append(f"⏱️ Fim do limite de {N.JANELA_CLAUDE_H} h: desligado.")
+    linhas.append("ℹ️ Nenhuma análise automática de dia: só os pedidos feitos por pessoas (os de usuários, com a "
+                  "aprovação do administrador).")
+    linhas += ["", "🌙 <b>Rotina da noite</b>", "",
+               f"🕒 Horário: {N.ROTINA_HORA}–{N.ROTINA_FIM}"]
+    if periodo == "noturna":
+        linhas.append("✅ Em vigor agora")
+    linhas += ["📋 Varredura completa, análise das novidades, conferência das saídas e análises aprofundadas.",
+               f"🌅 Reserva da manhã: às {N.COTA_LIVRE_AS}, pelo menos {pc(N.COTA_LIVRE_FRACAO)} do limite de "
                f"{N.JANELA_CLAUDE_H} h fica livre para o expediente.",
-               "", "• Em todas: processos sem análise vêm antes das análises aprofundadas."]
+               "", "📌 Em todas: processos sem análise vêm antes das análises aprofundadas."]
     if periodo == "geral":
-        linhas.append(f"• Entre {N.ROTINA_FIM} e {N.ROTINA_DIURNA_INICIO} (e fora dos horários acima), nenhuma análise "
+        linhas.append(f"ℹ️ Entre {N.ROTINA_FIM} e {N.ROTINA_DIURNA_INICIO} (e fora dos horários acima), nenhuma análise "
                       "automática começa; só a regra geral vale.")
     fila = len(RT.candidatos_minuciosa())          # (a guarda "in globals()" deixou de valer com a divisão em módulos)
     pf, mf = fundo_permite(agora)
-    linhas += ["", "🔬 <b>Análises aprofundadas automáticas</b>",
-               f"• Hoje: {fundo_feitos_hoje(c, agora)} · na fila: {fila}",
-               f"• {'Podem rodar agora' if (pf or pv) else 'Em espera'}: {mf if pf or not pv else mv}"]
+    linhas += ["", "🔬 <b>Análises aprofundadas automáticas</b>", "",
+               f"✅ Hoje: {fundo_feitos_hoje(c, agora)}",
+               f"📋 Na fila: {fila}",
+               f"{'▶️ Podem rodar agora' if (pf or pv) else '⏳ Em espera'}: {mf if pf or not pv else mv}"]
     return linhas
 
 

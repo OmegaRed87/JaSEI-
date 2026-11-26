@@ -845,11 +845,11 @@ def texto_revisao(r, meses):
     pct = var / r["total_atual"] if r["total_atual"] else 0
     maiores = sorted(r["itens"], key=lambda l: -abs(l["variacao"]))[:8]
     h = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    linhas = [f"📊 <b>Simulação da revisão (data-base nova: {h(meses)})</b>",
-              f"Itens reprecificados: {r['atualizados']} · mantidos (composição própria, ANP, cotação ou sem tabela nova): "
-              f"{r['mantidos']}",
-              f"Abas de serviço: {brl(r['total_atual'])} → <b>{brl(r['total_novo'])}</b> ({'+' if var >= 0 else ''}"
-              f"{brl(var)}, {pct:+.2%})", "", "Maiores variações:"]
+    linhas = [f"📊 <b>Simulação da revisão (data-base nova: {h(meses)})</b>", "",
+              f"🔄 Itens reprecificados: {r['atualizados']}",
+              f"📌 Mantidos (composição própria, ANP, cotação ou sem tabela nova): {r['mantidos']}",
+              f"💰 Abas de serviço: {brl(r['total_atual'])} → <b>{brl(r['total_novo'])}</b> ({'+' if var >= 0 else ''}"
+              f"{brl(var)}, {pct:+.2%})", "", "📈 <b>Maiores variações:</b>", ""]
     linhas += [f"• {h(l['aba'])} {h(l['item'])} {h(l['codigo'])}: {brl(l['unit'])} → {brl(l['unit_novo'])} "
                f"({'+' if l['variacao'] >= 0 else ''}{brl(l['variacao'])})" for l in maiores if l["variacao"]]
     linhas.append("\n<i>Os itens mantidos precisam ser atualizados à mão (composições próprias seguem os insumos; "
@@ -923,34 +923,43 @@ def texto(res, limite=25):
     erros = [a for a in res["achados"] if a["nivel"] == "erro"]
     atenc = [a for a in res["achados"] if a["nivel"] == "atenção"]
     red = sum(1 for a in res["achados"] if a["nivel"] == "info" and "BDI reduzido" in a["texto"])
-    linhas = [f"💰 <b>Conferência da planilha</b> · {h(Path(res['arquivo']).name)}",
-              f"{res['itens']} itens em {len(res['abas'])} abas ({h(', '.join(res['abas']))})"]
+    linhas = ["💰 <b>Conferência da planilha</b>", "",
+              f"📄 {h(Path(res['arquivo']).name)}",
+              f"📋 {res['itens']} itens em {len(res['abas'])} abas ({h(', '.join(res['abas']))})"]
     if res["resumo"].get("total_geral"):
-        linhas.append(f"Total geral: <b>{brl(res['resumo']['total_geral'])}</b>")
+        linhas.append(f"💰 Total geral: <b>{brl(res['resumo']['total_geral'])}</b>")
     if res["data_base_texto"]:
-        linhas.append(f"Data-base declarada: <i>{h(res['data_base_texto'])}</i>")
+        linhas.append(f"📅 Data-base declarada: <i>{h(res['data_base_texto'])}</i>")
     if res["vinculados"]:
-        linhas.append("Tabelas vinculadas: " + "; ".join(f"{f} {', '.join(m)}" for f, m in res["vinculados"].items()))
+        linhas += ["", "🔗 <b>Tabelas vinculadas</b>", ""]
+        for f, m in res["vinculados"].items():
+            linhas.append(f"• {h(f)}: {h(', '.join(m))}")
     if res.get("comparados"):
-        linhas.append(f"Preços conferidos com a tabela oficial do mês declarado ({res.get('regime')}): {res['comparados']}")
+        linhas.append(f"🔎 Preços conferidos com a tabela oficial do mês declarado ({h(res.get('regime'))}): {res['comparados']}")
     cob = res.get("cobertura") or {}
     if cob.get("sem_referencia"):
-        linhas.append(f"Sem preço de referência para conferir: <b>{brl(cob['sem_referencia'])}</b> "
-                      f"({pct(cob['pct_sem_referencia'])} do valor dos itens): "
-                      + "; ".join(f"{h(k)} {brl(v)}" for k, v in cob["por_motivo"].items()))
-    linhas.append(f"\n{'❌' if erros else '✅'} <b>{len(erros)}</b> {'erro' if len(erros) == 1 else 'erros'} · "
-                  f"<b>{len(atenc)}</b> {'ponto' if len(atenc) == 1 else 'pontos'} de atenção"
-                  + (f" · {red} {'item' if red == 1 else 'itens'} com BDI reduzido" if red else ""))
+        linhas += ["", f"ℹ️ Sem preço de referência para conferir: <b>{brl(cob['sem_referencia'])}</b> "
+                       f"({pct(cob['pct_sem_referencia'])} do valor dos itens)"]
+        for k, v in cob["por_motivo"].items():
+            linhas.append(f"• {h(k)}: {brl(v)}")
+    linhas += ["",
+               f"{'❌' if erros else '✅'} <b>{len(erros)}</b> {'erro' if len(erros) == 1 else 'erros'}",
+               f"{'⚠️' if atenc else '✅'} <b>{len(atenc)}</b> {'ponto' if len(atenc) == 1 else 'pontos'} de atenção"]
+    if red:
+        linhas.append(f"ℹ️ {red} {'item' if red == 1 else 'itens'} com BDI reduzido")
+    if erros or atenc:
+        linhas.append("")
     for a in (erros + atenc)[:limite]:
         linhas.append(f"{'❌' if a['nivel'] == 'erro' else '⚠️'} {h(a['aba'])}"
-                      + (f" {a['celula']}" if a["celula"] else "") + f": {h(a['texto'])}")
+                      + (f" {h(a['celula'])}" if a["celula"] else "") + f": {h(a['texto'])}")
     if len(erros) + len(atenc) > limite:
         linhas.append(f"… e mais {len(erros) + len(atenc) - limite} (no relatório completo)")
     abc = res.get("abc") or []
     if abc:
         com_erro = sum(1 for x in abc if x["erro"])
-        linhas.append(f"\n📊 <b>Curva ABC, faixa A</b>: {plural_itens(len(abc))} somam {pct(abc[-1]['acumulado'])} do valor"
-                      + (f"; {com_erro} com erro (❌)" if com_erro else "; nenhum com erro"))
+        linhas += ["", "📊 <b>Curva ABC, faixa A</b>", "",
+                   f"📋 {plural_itens(len(abc))} somam {pct(abc[-1]['acumulado'])} do valor",
+                   (f"❌ {com_erro} com erro" if com_erro else "✅ Nenhum com erro"), ""]
         for x in abc[:max(limite // 2, 10)]:
             linhas.append(f"{'❌' if x['erro'] else '•'} {h(x['aba'].strip())} {h(x['item'])} {h(x['codigo'])} "
                           f"{h(x['descricao'][:50])}: {brl(x['parcial'])} ({pct(x['pct'])})")

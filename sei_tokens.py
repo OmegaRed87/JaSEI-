@@ -109,18 +109,24 @@ def mil(n):
 
 def linhas_periodo(titulo, tot):
     if not tot:
-        return [f"<b>{titulo}</b>", "• nenhum uso registrado neste Pi"]
+        return [f"<b>{titulo}</b>", "", "• nenhum uso registrado neste Pi"]
     pesos = {o: sum(peso(m, f) for f, m in v["modelos"].items()) for o, v in tot.items()}
     total = sum(pesos.values()) or 1.0
-    out = [f"<b>{titulo}</b>"]
-    for o in sorted(tot, key=lambda x: -pesos[x]):
+    out = [f"<b>{titulo}</b>", ""]
+    for idx, o in enumerate(sorted(tot, key=lambda x: -pesos[x])):
         v = tot[o]
-        mods = " · ".join(f"{f.capitalize()} {mil(m['in'] + m['cw'] + m['out'])}"
-                          for f, m in sorted(v["modelos"].items(), key=lambda x: -peso(x[1], x[0])))
+        mods = ", ".join(f"{f.capitalize()} {mil(m['in'] + m['cw'] + m['out'])}"
+                         for f, m in sorted(v["modelos"].items(), key=lambda x: -peso(x[1], x[0])))
         cache = sum(m["cr"] for m in v["modelos"].values())
         saida = sum(m["out"] for m in v["modelos"].values())
-        out.append(f"• {o}: <b>{pesos[o] / total:.0%}</b> do peso · {v['sessoes']} {'sessão' if v['sessoes'] == 1 else 'sessões'} · {mods}"
-                   f" · saída {mil(saida)} · cache lido {mil(cache)}")
+        if idx:
+            out.append("")
+        out.append(f"<b>{o}</b>")
+        out.append(f"⚖️ Peso: <b>{pesos[o] / total:.0%}</b>")
+        out.append(f"💬 {v['sessoes']} {'sessão' if v['sessoes'] == 1 else 'sessões'}")
+        out.append(f"🧠 Modelos: {mods}")
+        out.append(f"📤 Saída: {mil(saida)}")
+        out.append(f"📥 Cache lido: {mil(cache)}")
     return out
 
 
@@ -140,11 +146,11 @@ def relatorio(horas=24, reset="sab 13:00", plano_linhas=None):
     semana = inicio_semana(reset, agora)
     dia = somar(agora - timedelta(hours=horas))
     sem = somar(semana)
-    txt = ["📊 <b>Uso do Claude na conta</b> · " + agora.strftime("%d/%m %H:%M"), ""]
+    txt = ["📊 <b>Uso do Claude na conta</b>", "", f"🕒 {agora.strftime('%d/%m %H:%M')}", ""]
     txt += linhas_periodo(f"Últimas {horas} h", dia) + [""]
     txt += linhas_periodo(f"Limite semanal (desde {semana:%d/%m %H:%M})", sem)
     if plano_linhas:
-        txt += ["", "<b>Limite de uso (lido no claude.ai)</b>"] + list(plano_linhas)
+        txt += ["", "<b>Limite de uso (lido no claude.ai)</b>", ""] + list(plano_linhas)
     txt += ["", "<i>Peso: estimativa proporcional ao preço da API (Opus 5 · Sonnet 3 · Haiku 1; saída vale 5× a "
                 "entrada, cache lido 0,1×). O que foi usado no claude.ai, no celular ou em outro computador não "
                 "aparece aqui: é a diferença para o uso medido no limite.</i>"]

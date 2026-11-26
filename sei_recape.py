@@ -355,20 +355,33 @@ def planilha(resultado, destino):
 def texto(resultado):
     """Resumo em linguagem simples, com o custo por m²."""
     r = resultado
-    linhas = [f"Orçamento de {r['titulo']} para {fmt(r['area_m2'])} m², data-base "
-              f"{r['mes'][5:]}/{r['mes'][:4]}, {'sem' if r['regime'] == 'onerado' else 'com'} desoneração.",
-              f"Total com BDI: {brl(r['total'])}, ou {brl(r['por_m2'] or 0)} por m².", "", "Itens:"]
-    for it in r["itens"]:
-        linhas.append(f"• {it['descricao'][:70]}: {fmt(it['quantidade'])} {it['unidade']}"
-                      + (f" × {brl(it['preco'])} = {brl(it['total'])}" if it["total"] is not None
-                         else " — sem preço"))
-    linhas += ["", "Premissas (confirme antes de usar):"]
-    linhas += [f"• {q['rotulo']}: " + (pct(q["valor"]) if q["unidade"].startswith("fração") else
-                                        f"{fmt(q['valor'], 4) if isinstance(q['valor'], float) else q['valor']} "
-                                        f"{q['unidade']}".strip()) for q in r["premissas"] if q["valor"] is not None]
-    if r["alertas"]:
-        linhas += ["", "Atenção:"] + [f"• {a}" for a in r["alertas"]]
-    return "\n".join(linhas)
+    cab = [f"🛣️ Orçamento de {r['titulo']}", "",
+           f"📐 Área: {fmt(r['area_m2'])} m²",
+           f"📅 Data-base: {r['mes'][5:]}/{r['mes'][:4]}",
+           f"🏷️ Regime: {'sem' if r['regime'] == 'onerado' else 'com'} desoneração",
+           f"💰 Total com BDI: {brl(r['total'])}",
+           f"📏 Custo por m²: {brl(r['por_m2'] or 0)}"]
+    itens_txt = [f"• {it['descricao'][:70]}: {fmt(it['quantidade'])} {it['unidade']}"
+                 + (f" × {brl(it['preco'])} = {brl(it['total'])}" if it["total"] is not None else " — sem preço")
+                 for it in r["itens"]]
+    prem_txt = [f"• {q['rotulo']}: " + (pct(q["valor"]) if q["unidade"].startswith("fração") else
+                                         f"{fmt(q['valor'], 4) if isinstance(q['valor'], float) else q['valor']} "
+                                         f"{q['unidade']}".strip()) for q in r["premissas"] if q["valor"] is not None]
+    alert_txt = [f"• {a}" for a in r["alertas"]]
+
+    def montar(ni, na):
+        L = list(cab)
+        L += ["", "📋 Itens:", ""] + itens_txt[:ni]
+        if ni < len(itens_txt):
+            L.append(f"… e mais {len(itens_txt) - ni}")
+        L += ["", "📌 Premissas (confirme antes de usar):", ""] + prem_txt
+        if alert_txt:
+            L += ["", "⚠️ Atenção:", ""] + alert_txt[:na]
+            if na < len(alert_txt):
+                L.append(f"… e mais {len(alert_txt) - na}")
+        return "\n".join(L)
+
+    return montar(len(itens_txt), len(alert_txt))   # completo: itens e alertas não podem sumir (o envio parte se precisar)
 
 
 if __name__ == "__main__":

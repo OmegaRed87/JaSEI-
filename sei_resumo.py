@@ -650,8 +650,8 @@ def dias_desde(dt, agora=None):
 def linha_gestao(gs):
     dias = dias_desde(gs["desde"])
     return (f"📋 Etapa: {ETAPAS[gs['etapa']].split(' ', 1)[1]}" + (" <i>(automática)</i>" if gs["auto"] else "")
-            + (f" · há {dias} d" if dias is not None else "")
-            + (f" · responsável: <b>{h(gs['responsavel'])}</b>" if gs["responsavel"] else ""))
+            + (f"\n⏳ Nessa etapa há {plural(dias, 'dia')}" if dias is not None else "")
+            + (f"\n🧑‍💼 Responsável interno: <b>{h(gs['responsavel'])}</b>" if gs["responsavel"] else ""))
 
 
 def duracoes_por_etapa(historico, agora=None):
@@ -682,7 +682,7 @@ def numero_clicavel(numero):
     bot = getattr(nucleo, "BOT_NOME", "") if nucleo else ""
     if bot:
         return f'<a href="https://t.me/{bot}?start=p_{so_digitos(numero)}"><b>{h(numero)}</b></a>'
-    return f"<b>{h(numero)}</b> {atalho(numero)}"
+    return f"<b>{h(numero)}</b> {atalho(numero)}" if so_digitos(numero) else f"<b>{h(numero)}</b>"
 
 
 _VERBO_PEDIDO = (r"(?:quer|querem|pede|pedem|pediu|pediram|solicita|solicitam|solicitou|solicitaram|requer|requerem|"

@@ -539,8 +539,9 @@ def aviso_injecao(pasta, numero):
     if novos:
         vistos.setdefault(str(numero), []).extend(d for d, _ in novos)
         N._gravar_json_atomico(ARQ_INJECAO(), vistos)
-        N.enviar(f"⚠️ <b>Texto suspeito no processo {N.h_(numero)}</b>: parece uma ordem dirigida a uma IA. A análise "
-               "o trata como conteúdo do processo (não obedece) e registra o achado nos alertas.\n"
+        N.enviar(f"⚠️ <b>Texto suspeito no processo</b>\n\n{N.identificacao_processo(numero)}\n\n"
+               "Parece uma ordem dirigida a uma IA. A análise o trata como conteúdo do processo (não obedece) e "
+               "registra o achado nos alertas.\n\n"
                + "\n".join(f"• <b>{N.h_(d)}</b>: <i>“{N.h_(t[:300])}”</i>" for d, t in novos),
                html=True, chat=N.CHAT_ID)
         N.registrar("barreira", f"{numero}: {len(novos)} trecho(s) suspeito(s)")
@@ -1142,9 +1143,9 @@ def texto_conferencia(numero, conf):
     def h(x):
         return _html.escape(str(x), quote=False)
     c = conf.get("contagem", {})
-    linhas = ["🧮 <b>Conferência dos cálculos</b>", N.identificacao_processo(numero),
-              f"❌ {c.get('VERIFICAR', 0)} a verificar · ⚠️ {c.get('ALERTA', 0)} a confirmar · ✅ {c.get('OK', 0)} ok"
-              + (f" · ℹ️ {N.plural(c['INTERNO'], 'aviso')} do Apêndice 9" if c.get("INTERNO") else "")]
+    linhas = ["🧮 <b>Conferência dos cálculos</b>\n", N.identificacao_processo(numero) + "\n",
+              f"❌ {c.get('VERIFICAR', 0)} a verificar\n⚠️ {c.get('ALERTA', 0)} a confirmar\n✅ {c.get('OK', 0)} ok"
+              + (f"\nℹ️ {N.plural(c['INTERNO'], 'aviso')} do Apêndice 9" if c.get("INTERNO") else "")]
     for s_ in conf.get("secoes", []):
         itens = [it for it in s_.get("itens", []) if it.get("status") != "OK"]
         if not itens:
@@ -1293,8 +1294,8 @@ def mostrar_medicao(digitos):
     h = _html.escape
     marca = {"confere": "✅", "diverge": "❌"}
     itens = m.get("itens") or []
-    titulo = ("📏 <b>Conferência da medição</b>\n" + N.identificacao_processo(numero)
-              + "\n" + h(N.modulo_resumo().curto(m.get("resumo"), 300)))
+    titulo = ("📏 <b>Conferência da medição</b>\n\n" + N.identificacao_processo(numero)
+              + "\n\n" + h(N.modulo_resumo().curto(m.get("resumo"), 300)))
     linhas = []
     if m.get("pendencias"):
         pendencias = "; ".join(str(x) for x in m["pendencias"][:10])

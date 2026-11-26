@@ -57,7 +57,7 @@ class PacoteTests(unittest.TestCase):
             {"exigencia": "Licença ambiental vigente", "situacao": "ok"}],
              "valores": [{"peca": "DFD", "valor": "R$ 1,00"}, {"peca": "ETP", "valor": "R$ 2,00"}]}
         t = sei_bot.G.texto_pre_parecer("26.18.000001500-0", r)
-        self.assertIn("falta 1", t)
+        self.assertIn("Falta: 1", t)
         self.assertIn("Valores diferentes", t)
         self.assertIn("art. 69", t)
 

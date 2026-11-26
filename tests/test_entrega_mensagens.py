@@ -222,7 +222,7 @@ class Mensagens(unittest.TestCase):
               patch.object(comandos, "_filtrar", side_effect=lambda b: {"inline_keyboard": b}),
               patch.object(nucleo, "enviar_arquivo") as anexo):
             analise.enviar_conferencia(NUM, self.pasta)
-        self.assertIn(f"Conferência dos cálculos</b>\n{BLOCO}", enviar.call_args.args[0])
+        self.assertIn(f"Conferência dos cálculos</b>\n\n{BLOCO}\n\n❌", enviar.call_args.args[0])
         self.assertEqual(enviar.call_args.kwargs["botoes"]["inline_keyboard"][0][1]["callback_data"], "pc:2460000093157")
         self.assertIn(f"{NUM} - {ASSUNTO}", anexo.call_args.args[1])
 

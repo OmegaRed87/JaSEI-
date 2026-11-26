@@ -417,15 +417,22 @@ def planilha(resultado, destino):
 
 def texto(resultado):
     """A pesquisa em texto simples (uma linha por serviço, alertas no fim)."""
-    out = ["PESQUISA DE PREÇOS (custo sem BDI) - critério: IN 001/2022-SEMAD, art. 11"]
+    cab = ["📋 PESQUISA DE PREÇOS (custo sem BDI) - critério: IN 001/2022-SEMAD, art. 11", ""]
+    blocos = []
     for l in resultado["linhas"]:
         adot = ("sem preço" if l["adotado"] is None
-                else f"adotado R$ {_fmt(l['adotado'])} ({l['criterio']}, {l['n']} preço(s))")
-        out.append(f"- {l['servico']} [{l['unidade'] or '-'}]: {adot}; total R$ {_fmt(l['total'])}")
-        out += [f"    * {s}" for s in l["sinais"]]
-    out.append(f"TOTAL sem BDI: R$ {_fmt(resultado['total'])}")
-    out += ["ATENÇÃO: " + a for a in resultado["alertas"]]
-    return "\n".join(out)
+                else f"R$ {_fmt(l['adotado'])} ({l['criterio']}, {l['n']} preço(s))")
+        bloco = [f"• {l['servico']} [{l['unidade'] or '-'}]",
+                 f"  💵 Adotado: {adot}",
+                 f"  💰 Total: R$ {_fmt(l['total'])}"]
+        bloco += [f"  ℹ️ {s}" for s in l["sinais"]]
+        blocos.append("\n".join(bloco))
+    rodape = ["", f"💰 TOTAL sem BDI: R$ {_fmt(resultado['total'])}"]
+    if resultado["alertas"]:
+        rodape += [""] + [f"⚠️ ATENÇÃO: {a}" for a in resultado["alertas"]]
+    cab_txt, rod_txt = "\n".join(cab), "\n".join(rodape)
+    corpo = "\n\n".join(blocos)
+    return f"{cab_txt}\n{corpo}\n{rod_txt}" if corpo else f"{cab_txt}{rod_txt}"   # completa (o envio parte)
 
 
 def main(argv):

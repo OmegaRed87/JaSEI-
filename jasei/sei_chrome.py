@@ -423,8 +423,8 @@ def depois_de_criar(digitos, mid):
                       + ([N.b("✍️ Assinar", f"sg:{digitos}:{x['ordem']}")] if US.pode_assinar(N.chat_atual()) else []))
     linhas += [[N.b("🧠 Análise rápida", f"ar:{digitos}"), N.b("▶️ Sem análise", f"sa:{digitos}")],
                [N.b("📄 Cartão do processo", f"pc:{digitos}")]]
-    N.enviar(f"📄 <b>{N.esc(nome)}</b> no processo <b>{numero}</b>"
-           + ("" if x else "\n⚠️ <i>Não encontrei o documento na leitura do processo; baixe e assine pelo SEI.</i>")
+    N.enviar(f"📄 <b>{N.esc(nome)}</b>\n\n{N.identificacao_processo(numero)}\n"
+           + ("" if x else "\n⚠️ <i>Não encontrei o documento na leitura do processo; baixe e assine pelo SEI.</i>\n")
            + "\n🧠 <b>Análise rápida</b>: atualizo a análise só com o que mudou (o documento novo), sem reler "
              "o processo inteiro. Quer?", html=True, botoes=CM._filtrar(linhas))
 

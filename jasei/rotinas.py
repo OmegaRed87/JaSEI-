@@ -203,11 +203,11 @@ def _status_minuc():
 
 
 def _painel_minuc(final=False):
-    texto = ("🔬 <b>Análises aprofundadas em sequência</b>" + (" · terminou" if final else " · em andamento") + "\n"
-             f"✅ {N.plural(MINUC['feitos'], 'feita')} · {MINUC['falhas']} com erro · {MINUC['fila']} na fila\n"
-             + (f"Agora: {MINUC['atual']}\n" if MINUC["atual"] and not final else "")
-             + (f"{MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
-             + f"Tempo: {N.duracao(time.time() - MINUC['inicio'])}\n\n"
+    texto = ("🔬 <b>Análises aprofundadas em sequência</b>\n" + ("🏁 Terminou" if final else "▶️ Em andamento") + "\n\n"
+             f"✅ {N.plural(MINUC['feitos'], 'feita')}\n❌ {MINUC['falhas']} com erro\n⏳ {MINUC['fila']} na fila\n"
+             + (f"\n🔎 Agora: {MINUC['atual']}\n" if MINUC["atual"] and not final else "")
+             + (f"💬 {MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
+             + f"\n🕒 Tempo: {N.duracao(time.time() - MINUC['inicio'])}\n\n"
              "<i>Usam o limite do plano sem as pausas que poupam a semana e a janela de 5 h, junto com a rotina e as "
              f"outras tarefas. Só esperam quando o limite do Claude acaba de fato (tento de novo a cada "
              f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>")
@@ -1031,14 +1031,14 @@ def _rotina_noturna():
                     f"As análises aprofundadas param quando o uso semanal chegar a {teto_r * 100:.0f} %, o teto "
                     "previsto até hoje." if teto_r is not None else
                     "As análises aprofundadas seguem o teto semanal previsto para o dia.")
-    N.enviar(f"🌙 <b>Rotina da noite iniciada</b> · {agora_r:%d/%m} às {agora_r:%H:%M} (término previsto às {N.ROTINA_FIM})\n\n"
-           "<b>Etapas</b>\n"
+    N.enviar(f"🌙 <b>Rotina da noite iniciada</b>\n\n🕒 {agora_r:%d/%m} às {agora_r:%H:%M}\n🏁 Término previsto às {N.ROTINA_FIM}\n\n"
+           "<b>Etapas</b>\n\n"
            "1. Varredura completa da caixa à meia-noite (antes dela, análise do que a verificação de movimentações guardou)\n"
            "2. Análise dos processos novos, alterados ou ainda sem análise\n"
            "3. Conferência dos processos que saíram da caixa\n"
            "4. Análises aprofundadas\n"
            "5. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
-           "<b>Limite de uso do Claude</b>\n"
+           "<b>Limite de uso do Claude</b>\n\n"
            + ("" if Q.na_reta_final(agora_r, c_r) else
               f"• Às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite de 5 h fica disponível para o "
               "expediente.\n")
@@ -1245,13 +1245,13 @@ def rotina_continuar(pular_saidas=False):
         except Exception:
             pass
         try:
-            plano = "\n\n📊 <b>Limite de uso do Claude ao final</b>\n" + "\n".join(Q.linhas_plano_status())
+            plano = "\n\n📊 <b>Limite de uso do Claude ao final</b>\n\n" + "\n".join(Q.linhas_plano_status())
         except Exception:
             plano = ""
-        N.enviar(f"🌙 <b>Resumo da rotina da noite</b> · {datetime.now():%d/%m às %H:%M}\n\n"
+        N.enviar(f"🌙 <b>Resumo da rotina da noite</b>\n🕒 {datetime.now():%d/%m às %H:%M}\n\n"
                f"🔬 Análises aprofundadas concluídas: {minuc}"
-               + (f" · {max(total - minuc, 0)} aguardam as próximas noites" if total else "") + "\n"
-               f"📤 Saídas conferidas: {rev}" + (f" · {len(problemas)} com ponto de atenção" if problemas else "")
+               + (f"\n⏳ {max(total - minuc, 0)} aguardam as próximas noites" if total else "") + "\n"
+               f"📤 Saídas conferidas: {rev}" + (f"\n⚠️ {len(problemas)} com ponto de atenção" if problemas else "")
                + plano + calibrar + manutencao_da_rotina(),
                html=True, botoes={"inline_keyboard": [[N.b("📋 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes")],
                                                       [N.b("📋 Registro para estudo", "go:log")]]})
