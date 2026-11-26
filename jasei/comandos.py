@@ -80,7 +80,7 @@ def teclado_caixa(filtro, pagina, paginas):
     if filtro:
         ultima.insert(0, {"text": "✖️ Limpar filtro", "callback_data": "cx:1:"})
     linhas.append(ultima)
-    linhas.append([{"text": "🏠 Início", "callback_data": "aj:inicio"}])
+    linhas.append([{"text": "📂 Mais", "callback_data": "aj:caixa"}, {"text": "🏠 Início", "callback_data": "aj:inicio"}])   # novidades, novos, acompanhamento (o 📥 do Início abre a lista direto)
     return {"inline_keyboard": linhas}
 
 

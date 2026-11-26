@@ -39,7 +39,7 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-11-11.3x3"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+TECLADO_VERSAO = "2026-11-26.caixa-direto"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -112,8 +112,10 @@ MENUS = {
                "logo abaixo.\n\n"
                "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou qualquer "
                "pergunta.",
-               [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status")],
-                [N.b("📰 Diário", "dm:tela"), N.b("📊 Desempenho", "aj:desempenho")],
+               # 26/11 (decisão do dono, agy r2 U1): Caixa abre direto; Meus processos e Pendências na 1ª linha
+               [[N.b("📥 Caixa", "go:caixa"), N.b("👤 Meus", "go:meus"), N.b("📋 Pendências", "go:painel")],
+                [N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status"), N.b("📰 Diário", "dm:tela")],
+                [N.b("📊 Desempenho", "aj:desempenho")],
                 [N.b("ℹ️ Ajuda", "aj:ajuda")]]),
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
@@ -377,11 +379,11 @@ def mostrar_menu(nome="inicio", msg_id=None):
         if nov:                                  # novidade nos processos acompanhados aparece já no Início
             for linha in linhas:
                 for x in linha:
-                    if x["callback_data"] in ("aj:acompanhar", "aj:caixa"):
+                    if x["callback_data"] in ("aj:acompanhar", "aj:caixa", "go:caixa"):
                         x["text"] += f" ({nov})"
             if nome == "inicio":                 # sem botões no Início, o aviso vai no texto
-                texto += (f"\n\n📌 {N.plural(nov, 'processo acompanhado', 'processos acompanhados')} com novidade: toque em 📥 Caixa e depois "
-                          "em 📌 Acompanhamento.")
+                texto += (f"\n\n📌 {N.plural(nov, 'processo acompanhado', 'processos acompanhados')} com novidade: toque em 📥 Caixa, depois "
+                          "em 📂 Mais e em 📌 Acompanhamento.")
     if nivel == "admin" and nome == "inicio":
         texto += R.linhas_afastamentos_inicio()
     if nivel in ("admin", "gerente", "diretor") and nome == "inicio":
