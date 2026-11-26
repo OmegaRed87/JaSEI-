@@ -243,7 +243,7 @@ def dom_situacao_hoje(dm, e):
     if not N.DOM_ATIVO:
         return "🛑 A busca automática do Diário Oficial está desligada."
     if dom_dia_fixo(dm, hoje, e):
-        motivo = dm.sem_diario(hoje, e.get("extras", [])) or "sábado"
+        motivo = dm.sem_diario(hoje, e.get("extras", []), e.get("com_expediente", [])) or "sábado"
         quando = "domingo" if motivo == "domingo" else "sábado" if motivo == "sábado" else f"feriado ({motivo})"
         ultima = f" Última busca às {DOM['ultima_busca']}." if DOM["ultima_busca"] else ""
         return f"📅 Hoje é {quando}: procuro a edição só às {' e às '.join(N.DOM_HORARIOS_FIXOS)}.{ultima}"
@@ -978,9 +978,20 @@ def dom_retomar_automatica(dm, e, agora):
     return False
 
 
+def avisar_expediente(itens):
+    """Aviso ao administrador do que o Diário mudou no expediente (as rotinas já seguem a anotação)."""
+    from datetime import date as _d
+    linhas = [f"• {_d.fromisoformat(d):%d/%m/%Y}: " + ("<b>com expediente</b> (data original do feriado transferido)"
+                                                     if m == "com expediente" else f"<b>sem expediente</b> ({N.esc(m)})")
+              + f" · Diário de {_d.fromisoformat(ed):%d/%m}" for d, m, ed in itens]
+    N.enviar("📅 <b>Expediente anotado pelo Diário Oficial</b>\n" + "\n".join(linhas)
+             + "\n\n<i>A rotina da noite, a varredura completa e a conferência de 2 em 2 h seguem esta anotação.</i>",
+             html=True, chat=N.CHAT_ID)
+
+
 def dom_dia_fixo(dm, dia, e):
     """2026-10-31.1: sábado, domingo e feriado: a edição é procurada só em DOM_HORARIOS_FIXOS, não a cada DOM_MINUTOS."""
-    return dia.weekday() >= 5 or bool(dm.sem_diario(dia, e.get("extras", [])))
+    return dia.weekday() >= 5 or bool(dm.sem_diario(dia, e.get("extras", []), e.get("com_expediente", [])))
 
 
 def dom_dia_pendente(dm, e, agora):
@@ -1041,8 +1052,11 @@ def relogio_dom():
                 continue
             e = dm.ler_estado()
             e["dia_ok"] = dia.isoformat()
+            avisar = e.pop("expediente_avisar", None)
             dm.gravar_estado(e)
             N.ATUAL.chat = N.CHAT_ID
+            if avisar:
+                avisar_expediente(avisar)
             dom_avisar_nova(dm, dia, eds, e)
         except Exception as ex:
             N.evento("erro", onde="relogio_dom", erro=repr(ex)[:300])

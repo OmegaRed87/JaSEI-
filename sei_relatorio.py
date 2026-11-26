@@ -435,7 +435,8 @@ def feriados_do_ano(ano):
     """Feriados de sei_dom (nacionais, Goiânia, Carnaval…) mais os extras cadastrados no 📰 Diário."""
     try:
         import sei_dom
-        return sei_dom.feriados(ano, sei_dom.ler_estado().get("extras", []))
+        e = sei_dom.ler_estado()
+        return sei_dom.feriados(ano, e.get("extras", []), e.get("com_expediente", []))
     except Exception:
         return {}
 

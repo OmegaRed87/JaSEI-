@@ -67,8 +67,10 @@ def pascoa(ano):
     return date(ano, mes, (h + l_ - 7 * m + 114) % 31 + 1)
 
 
-def feriados(ano, extras=()):
-    """Feriados nacionais e de Goiânia (dia -> nome). extras: "dd/mm" ou "aaaa-mm-dd"."""
+def feriados(ano, extras=(), com_expediente=()):
+    """Feriados nacionais e de Goiânia (dia -> nome). extras: "dd/mm" ou "aaaa-mm-dd" sem expediente (ponto
+    facultativo, feriado transferido…); com_expediente: "aaaa-mm-dd" que voltou a ter expediente (data original
+    do feriado transferido)."""
     fixos = {(1, 1): "Confraternização Universal", (4, 21): "Tiradentes", (5, 1): "Dia do Trabalho",
              (5, 24): "Nossa Senhora Auxiliadora (Goiânia)", (9, 7): "Independência",
              (10, 12): "Nossa Senhora Aparecida", (10, 24): "Aniversário de Goiânia", (11, 2): "Finados",
@@ -84,14 +86,112 @@ def feriados(ano, extras=()):
                 dias[d] = "sem expediente"
         except ValueError:
             pass
+    for x in com_expediente:
+        try:
+            dias.pop(date.fromisoformat(x), None)
+        except ValueError:
+            pass
     return dias
 
 
-def sem_diario(dia, extras=()):
+def sem_diario(dia, extras=(), com_expediente=()):
     """Motivo para não procurar sozinho a edição do dia (domingo ou feriado), ou ''."""
     if dia.weekday() == 6:
         return "domingo"
-    return feriados(dia.year, extras).get(dia, "")
+    return feriados(dia.year, extras, com_expediente).get(dia, "")
+
+
+# ---------- expediente lido no Diário (decisão do dono 26/11/2026): ponto facultativo, feriado e transferência
+MESES = {m: i for i, m in enumerate(("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto",
+                                     "setembro", "outubro", "novembro", "dezembro"), 1)}
+_RE_DATAS = re.compile(r"((?:\d{1,2}o?(?:\s*\([a-z ]+\))?\s*(?:,|\be\b|\ba\b)\s*)*\d{1,2})o?(?:\s*\([a-z ]+\))?\s+de\s+("
+                       + "|".join(MESES)
+                       + r")(?:\s+de\s+(\d{4}))?|\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
+_RE_SEM = re.compile(r"ponto facultativo|nao havera expediente|sem expediente|suspens\w* (?:d?o )?expediente|"
+                     r"(?:declarad|considerad|instituid)\w* (?:como )?feriado|feriado municipal")
+_RE_TRANSFERE = re.compile(r"feriado|ponto facultativo|dia do servidor")
+_RE_OUTRO_PODER = re.compile(r"camara municipal|poder legislativo|tribunal de contas|ministerio publico")
+_RE_MUDA = re.compile(r"transferid|antecipad|adiad|remanejad|alterad|passa(?:ra)? a ser")
+
+
+def _datas(trecho, ano):
+    """[(posição, aaaa-mm-dd)] das datas do trecho já normalizado ("24 e 31 de dezembro", "22 a 24 de…", 02/01/2027)."""
+    saida = []
+    for m in _RE_DATAS.finditer(trecho):
+        try:
+            if m.group(4):
+                saida.append((m.start(), date(int(m.group(6)), int(m.group(5)), int(m.group(4))).isoformat()))
+                continue
+            mes, a = MESES[m.group(2)], int(m.group(3) or ano)
+            nums = [int(x) for x in re.findall(r"\d{1,2}", re.sub(r"\([a-z ]+\)", "", m.group(1)))]
+            if len(nums) == 2 and re.search(r"\ba\b", m.group(1)):
+                nums = list(range(nums[0], nums[1] + 1))
+            saida += [(m.start(), date(a, mes, d).isoformat()) for d in nums]
+        except ValueError:
+            pass
+    return saida
+
+
+def expediente_no_texto(texto, ano):
+    """Frases do Diário sobre expediente → ({aaaa-mm-dd: motivo} sem expediente, {aaaa-mm-dd} com expediente).
+    Transferência ("do dia X para o dia Y"): Y fica sem expediente e X volta a ter."""
+    sem, com = {}, set()
+    t = re.sub(r"\s+", " ", normalizar(texto)).replace("º", "o").replace("°", "o")
+    pos = 0
+    for frase in re.split(r"(?<=[.;])\s+(?=art\b|[a-z])", t):
+        inicio, pos = t.find(frase, pos), pos + len(frase)
+        datas = _datas(frase, ano)
+        if not datas or _RE_OUTRO_PODER.search(t[max(0, inicio - 1500):inicio + len(frase)]):
+            continue                             # ato da Câmara, TCM, MP…: não muda o expediente da Prefeitura
+        para = re.search(r"\bpara (?:o )?(?:dia )?(?=\d)", frase)
+        if _RE_TRANSFERE.search(frase) and _RE_MUDA.search(frase) and (len(datas) >= 2 or para):
+            novas = [d for p, d in datas if para and p >= para.end()] or [datas[-1][1]]
+            for _, d in datas:
+                if d in novas:
+                    sem[d] = "feriado transferido"
+                    com.discard(d)
+                elif d not in sem:
+                    com.add(d)
+        elif re.search(r"expediente normal|havera expediente", frase) and not re.search(r"nao havera", frase):
+            com.update(d for _, d in datas if d not in sem)
+        elif _RE_SEM.search(frase):
+            for _, d in datas:
+                sem.setdefault(d, "ponto facultativo" if "ponto facultativo" in frase else "sem expediente")
+                com.discard(d)
+    return sem, com
+
+
+def anotar_expediente(estado, sem, com):
+    """Guarda no estado do Diário o que foi lido (o mais recente vale). Devolve [(aaaa-mm-dd, motivo)] do que mudou."""
+    extras, voltou = estado.setdefault("extras", []), estado.setdefault("com_expediente", [])
+    motivos = estado.setdefault("extras_motivo", {})
+    novos = []
+    for d, motivo in sorted(sem.items()):
+        if d in voltou:
+            voltou.remove(d)
+        if d not in extras:
+            extras.append(d)
+            motivos[d] = motivo
+            novos.append((d, motivo))
+    for d in sorted(com):
+        if d in extras:
+            extras.remove(d)
+            motivos.pop(d, None)
+        if d not in voltou:
+            voltou.append(d)
+            novos.append((d, "com expediente"))
+    return novos
+
+
+def anotar_expediente_das_edicoes(eds, estado):
+    """Lê as edições baixadas e anota no estado o expediente. Devolve o que mudou (para avisar)."""
+    sem, com = {}, set()
+    for ed in eds:
+        dia = str(ed.get("dia") or "")[:4]
+        s, c = expediente_no_texto("\n".join(ed.get("paginas") or []), int(dia) if dia.isdigit() else date.today().year)
+        sem.update(s)
+        com |= c
+    return anotar_expediente(estado, sem, com)
 
 
 def data_do_texto(texto, hoje=None):
@@ -394,9 +494,16 @@ def baixar_dia(dia, estado=None, so_local=False):
     estado["num"] = max(estado.get("num") or 0, max(n for n, _, _ in achados))
     if not estado.get("ultimo") or dia.isoformat() >= estado["ultimo"]:
         estado["ultimo"] = dia.isoformat()
+    eds = edicoes_locais(dia)
+    try:                                         # ponto facultativo / feriado / transferência: o robô respeita (26/11)
+        mudou = anotar_expediente_das_edicoes(eds, estado)
+        if mudou:
+            estado["expediente_avisar"] = (estado.get("expediente_avisar") or []) + [[d, m, dia.isoformat()] for d, m in mudou]
+    except Exception as e:
+        print(f"(DOM {dia} expediente: {e!r})", file=sys.stderr)
     gravar_estado(estado)
     limpar_antigos()
-    return edicoes_locais(dia)
+    return eds
 
 
 def mais_recente(estado=None, dias=12):

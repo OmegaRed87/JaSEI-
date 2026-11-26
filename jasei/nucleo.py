@@ -345,6 +345,15 @@ TOKEN, CHAT_ID = carregar_config()          # CHAT_ID = administrador (você)
 ATUAL = threading.local()                     # chat da pessoa que está sendo atendida nesta thread
 
 
+def dia_com_expediente(d):
+    """Dia útil com expediente: sem feriado nem ponto facultativo (inclusive os lidos no Diário Oficial, 26/11)."""
+    try:
+        import sei_relatorio
+        return sei_relatorio.dia_util(d)
+    except Exception:
+        return d.weekday() < 5
+
+
 def chat_atual():
     return getattr(ATUAL, "chat", None) or CHAT_ID
 

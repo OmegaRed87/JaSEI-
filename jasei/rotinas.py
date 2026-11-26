@@ -1142,7 +1142,8 @@ def arq_completa():
 def completa_devida(agora=None):
     """Hora da varredura completa: COMPLETA_HORA de um dia de COMPLETA_DIAS, até o fim da rotina, uma vez por dia."""
     agora = agora or datetime.now()
-    if agora.weekday() not in N.COMPLETA_DIAS or not (N._hm(N.COMPLETA_HORA) <= agora.time() < N._hm(N.ROTINA_FIM)):
+    if agora.weekday() not in N.COMPLETA_DIAS or not N.dia_com_expediente(agora.date()) \
+            or not (N._hm(N.COMPLETA_HORA) <= agora.time() < N._hm(N.ROTINA_FIM)):
         return False
     try:
         return json.loads(arq_completa().read_text(encoding="utf-8")).get("dia") != agora.date().isoformat()
@@ -1161,7 +1162,7 @@ def completa_nesta_noite(agora=None):
     e depois a completa. Agora: tarde/noite → a madrugada de amanhã; madrugada/manhã → hoje."""
     agora = agora or datetime.now()
     dia = agora + timedelta(days=1) if agora.time() >= N._hm("12:00") else agora
-    return dia.weekday() in N.COMPLETA_DIAS
+    return dia.weekday() in N.COMPLETA_DIAS and N.dia_com_expediente(dia.date() if hasattr(dia, "date") else dia)
 
 
 def completa_relogio(agora):
@@ -1374,7 +1375,8 @@ def relogio_da_rotina():
     def noturna(agora):
         noite = AN.data_da_noite(agora)
         marca = f"noite {noite.isoformat()}"
-        if (not N.KILL["ativo"] and N.ROTINA_ATIVA and noite.weekday() in N.ROTINA_DIAS and AN.dentro_da_rotina(margem_min=30)
+        if (not N.KILL["ativo"] and N.ROTINA_ATIVA and noite.weekday() in N.ROTINA_DIAS and N.dia_com_expediente(noite)
+                and AN.dentro_da_rotina(margem_min=30)
                 and ROTINA["ultima"] != marca and not N.tarefa.ocupada()):
             gravar_rotina(ultima=marca)
             N.em_thread(rotina_noturna)
@@ -1421,7 +1423,7 @@ def noite_pendente(agora=None):
             or AN.rotina_estendida(agora):
         return None
     noite = agora.date() - timedelta(days=1) if N._hm(N.ROTINA_HORA) > N._hm(N.ROTINA_FIM) else agora.date()
-    if noite.weekday() not in N.ROTINA_DIAS:
+    if noite.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(noite):   # feriado / ponto facultativo
         return None
     arq = N.BASE / "estado" / "_rotina.json"
     if not arq.exists():

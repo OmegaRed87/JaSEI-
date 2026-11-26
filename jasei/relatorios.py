@@ -604,9 +604,9 @@ def proxima_varredura_txt(agora=None):
     """Quando a rotina noturna roda de novo (ROTINA_DIAS, ROTINA_HORA), em texto."""
     agora = agora or datetime.now()
     nomes = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
-    for k in range(0, 8):
+    for k in range(0, 15):                       # 15: feriado prolongado
         d = agora.date() + timedelta(days=k)
-        if d.weekday() in N.ROTINA_DIAS and (k or agora.time() < N._hm(N.ROTINA_HORA)):
+        if d.weekday() in N.ROTINA_DIAS and N.dia_com_expediente(d) and (k or agora.time() < N._hm(N.ROTINA_HORA)):
             return ("hoje" if not k else "amanhã" if k == 1 else nomes[d.weekday()]) + f" às {N.ROTINA_HORA}"
     return "na próxima rotina"
 

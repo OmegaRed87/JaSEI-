@@ -794,9 +794,9 @@ def abrir_janela_se_preciso(agora):
         return
     # O dia que importa é o da ROTINA, não o de agora: com a rotina à meia-noite, o disparo das
     # 23:55 cai na véspera, e conferir agora.weekday() barraria todas as noites em silêncio.
-    dia_da_rotina = (agora + timedelta(days=1)).weekday() \
-        if N._hm(N.COTA_ABRIR_JANELA_AS) > N._hm(N.ROTINA_HORA) else agora.weekday()
-    if dia_da_rotina not in N.ROTINA_DIAS or not N.no_intervalo(N.COTA_ABRIR_JANELA_AS, N.ROTINA_HORA, agora):
+    data_rotina = (agora + timedelta(days=1)).date() if N._hm(N.COTA_ABRIR_JANELA_AS) > N._hm(N.ROTINA_HORA) else agora.date()
+    dia_da_rotina = data_rotina.weekday()
+    if dia_da_rotina not in N.ROTINA_DIAS or not N.dia_com_expediente(data_rotina) or not N.no_intervalo(N.COTA_ABRIR_JANELA_AS, N.ROTINA_HORA, agora):
         return
     if ler_cota().get("aberta_em") == agora.date().isoformat() or janela_atual(agora) or not AN.achar_claude():
         return
