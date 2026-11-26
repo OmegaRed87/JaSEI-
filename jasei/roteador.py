@@ -81,6 +81,7 @@ def tratar(msg):
         return
     alvo = texto + " " + (msg.get("caption") or "")   # a legenda do arquivo também leva o número (m7)
     numeros = set(re.findall(r"(?<!\d)\d{13,17}(?!\d)", alvo)) | {so_digitos(x) for x in N.NUMERO.findall(alvo)}
+    numeros |= {so_digitos(x) for x in N.numeros_do_texto(alvo)}   # "2518 0000 0398 03" com espaços (agy A1)
     if any(not US.pode_ver_processo(chat, n) for n in numeros):   # portão único de processo restrito (texto digitado)
         N.enviar(US.NEGADO_RESTRITO)
         return
@@ -307,8 +308,8 @@ def tratar_botao(cq):
     if not US.permitido(nivel, botao=dado):
         US.avisar_bloqueio(dado)
         return
-    m = re.search(r"(?<!\d)\d{13,17}(?!\d)", dado)
-    if m and not US.pode_ver_processo(chat, m.group()):
+    nums = set(re.findall(r"(?<!\d)\d{13,17}(?!\d)", dado)) | {so_digitos(x) for x in N.NUMERO.findall(dado)}
+    if any(not US.pode_ver_processo(chat, n) for n in nums):   # também "ctr:25.18.000003980-3" (agy A1)
         N.enviar(US.NEGADO_RESTRITO)
         return
     if dado != "noop":

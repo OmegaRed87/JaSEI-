@@ -468,9 +468,12 @@ def especificacao_processo(numero):
     return campos[1] if campos else ""
 
 
-def com_assunto(texto, html=True):
-    """Completa cada citação individual e mantém o destaque no número."""
+def com_assunto(texto, html=True, chat=None):
+    """Completa cada citação individual e mantém o destaque no número. Processo restrito que a pessoa não pode ver
+    fica só com o número: o assunto também é conteúdo do processo (auditoria agy 2026-11-25, A2)."""
     import html as _html
+    import jasei.usuarios as US
+    chat = chat or chat_atual()
 
     texto = texto or ""
     protegidos = []
@@ -496,6 +499,8 @@ def com_assunto(texto, html=True):
                 if " - " in complemento[3:].split(" · ", 1)[0]:
                     return m.group(0)
             numero = m.group(1)
+            if not US.pode_ver_processo(chat, numero):
+                return m.group(0)
             desc = assunto_do_processo(numero)
             if not desc:
                 return m.group(0)
@@ -539,7 +544,7 @@ def enviar(texto, chat=None, html=False, botoes=None, previa=""):
     """html=True usa a formatação do Telegram (<b>, <i>, <blockquote>...). Se o Telegram
     recusar a formatação, a mensagem vai em texto simples. previa: endereço mostrado como prévia
     no fim da mensagem; previa=False tira a prévia automática do Telegram."""
-    texto = com_assunto(texto, html)
+    texto = com_assunto(texto, html, chat)
     opcoes_previa = json.dumps({"url": previa} if previa else {"is_disabled": True}) if previa or previa is False else None
     if html and len(texto) <= 4000:
         dados = {"chat_id": chat or chat_atual(), "text": texto, "parse_mode": "HTML"}
@@ -579,7 +584,7 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
     """Troca o texto de uma mensagem já enviada (barra de progresso, páginas, menus).
     Se não der para editar (mensagem antiga ou apagada), envia uma nova e devolve o id dela."""
     chat = chat or chat_atual()
-    texto = com_assunto(texto, html)
+    texto = com_assunto(texto, html, chat)
     if not msg_id:
         return enviar(texto, html=html, botoes=botoes, chat=chat)
     primeira, restante = texto, ""

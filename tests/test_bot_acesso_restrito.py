@@ -133,6 +133,30 @@ class AcessoRestritoTests(unittest.TestCase):
         h.assert_called()
         self.assertNotIn(call(US.NEGADO_RESTRITO), env.call_args_list)   # m9: compara a chamada inteira
 
+    def test_numero_com_espacos_passa_pelo_portao(self):
+        """agy A1 (25/11/2026): "/conferencia 2618 0000 0367 10" fugia do portão e chegava ao relatório."""
+        env, h = self.digitado(333, "/conferencia 2618 0000 0367 10", "CM", "enviar_relatorio_conferencia")
+        env.assert_called_once_with(US.NEGADO_RESTRITO)
+        h.assert_not_called()
+
+    def test_botao_com_numero_pontuado_negado(self):
+        """agy A1: callback_data com o número formatado (ctr:26.18.000003671-0) também passa pelo portão."""
+        cq = {"id": "1", "data": "ctr:26.18.000003671-0", "message": {"chat": {"id": 333}, "message_id": 5},
+              "from": {"first_name": "X"}}
+        with self.proc(True, ["SEINFRA/GAB"]), patch.object(N, "api"), patch.object(N, "enviar") as env, \
+                patch.object(sei_bot.RO, "CM") as cm:
+            sei_bot.RO.tratar_botao(cq)
+        env.assert_called_once_with(US.NEGADO_RESTRITO)
+        cm.assert_not_called()
+
+    def test_assunto_de_restrito_nao_vaza(self):
+        """agy A2: com_assunto completava o número de processo restrito com classificação e especificação."""
+        with self.proc(True, ["SEINFRA/GAB"]), patch.object(N, "assunto_do_processo", return_value="SEGREDO"):
+            self.assertNotIn("SEGREDO", N.com_assunto("veja 26.18.000003671-0", chat=333))
+            self.assertIn("SEGREDO", N.com_assunto("veja 26.18.000003671-0", chat=999))   # administrador
+        with self.proc(True, ["SEINFRA/GERCON"]), patch.object(N, "assunto_do_processo", return_value="SEGREDO"):
+            self.assertIn("SEGREDO", N.com_assunto("veja 26.18.000003671-0", chat=222))   # tramitou na caixa dela
+
     def test_legenda_de_arquivo_passa_pelo_portao(self):
         """m7: o número na legenda de um arquivo (orçar projeto) também é conferido."""
         self.addCleanup(setattr, sei_bot.N.ATUAL, "chat", getattr(sei_bot.N.ATUAL, "chat", None))   # o roteador grava o chat na thread
