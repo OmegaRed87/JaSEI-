@@ -1351,7 +1351,7 @@ def conferencia_leve(hm="", tentativa=1):
                para_a_noite=len(analisar), triagem=len(triados))
         CM.gerar_planilha_silenciosa()
 
-    N.rodar_em_segundo_plano("conferência leve da caixa", [N.PY, "sei_caixa.py", "--leve"], fim, ao_ler=ao_ler,
+    N.rodar_em_segundo_plano("verificação de movimentações na caixa", [N.PY, "sei_caixa.py", "--leve"], fim, ao_ler=ao_ler,
                            painel=painel)
 
 

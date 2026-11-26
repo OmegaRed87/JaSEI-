@@ -1433,7 +1433,7 @@ def login_claude_pelo_deck():
 def login_claude_pronto():
     ok = ler_plano_auto(forcar=True, depois="login")
     if not ok:
-        N.enviar(f"⚠️ Ainda não consegui ler o limite de uso: {N.sem_tags(PLANO['motivo'])}. Termine o login na tela do aparelho e toque de novo.",
+        N.enviar(f"⚠️ Ainda não consegui ler o limite de uso: {N.sem_tags(PLANO['motivo'])}. Termine o login na tela do computador do Já SEI! e toque em ✅ Já entrei.",
                chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("✅ Já entrei", "go:claude_pronto")]]})
         return
     N.enviar("✅ Login no claude.ai guardado.", chat=N.CHAT_ID)

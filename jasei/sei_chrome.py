@@ -123,7 +123,7 @@ def trocar_modo_chrome(modo, msg_id=None):
     N.evento("chrome", modo=modo, ok=ok)
     entrou = ok and tem_credencial() and entrar_no_sei(avisar=False)
     N.enviar(f"{'✅' if ok else '⚠️'} {saida}\n" + ("🔑 Entrei no SEI de novo com a senha guardada." if entrou else
-                              "🔑 Faça o login no SEI na tela do aparelho ou toque em 🔑 Entrar no SEI." if ok else ""),
+                              "🔑 Faça o login no SEI no computador do Já SEI! ou toque em 🔑 Entrar no SEI." if ok else ""),
            botoes={"inline_keyboard": [[N.b("🔒 Administração", "aj:admin"), N.b("⏳ Situação", "go:status")]]})
     return ok
 

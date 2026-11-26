@@ -97,7 +97,7 @@ def responder_ja_sei(pergunta):
     if _pergunta_bloqueada():
         return
     if not AN.achar_claude():
-        N.enviar("❌ Não achei o Claude instalado neste aparelho. Avise o administrador.")
+        N.enviar("❌ Não encontrei o Claude no computador do Já SEI! Avise o administrador.")
         return
     with PERGUNTA["trava"]:
         if PERGUNTA["ativa"]:

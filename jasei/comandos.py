@@ -1103,7 +1103,7 @@ def cmd_status(_="", msg_id=None):
     if not N.ANALISE_ATIVA:
         linhas.append("• Análise pelo Claude: desligada")
     elif not AN.achar_claude():
-        linhas.append("• Claude: não encontrado neste aparelho")
+        linhas.append("• Claude: não encontrado no computador do Já SEI!")
     else:
         try:
             linhas += Q.linhas_plano_status(agora, detalhado=admin)

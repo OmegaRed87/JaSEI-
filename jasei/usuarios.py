@@ -390,11 +390,11 @@ def descrever_acao(dado):
             "sg": lambda: f"abriu a assinatura do {_doc(d, o)} do processo {_proc(d)}",
             "sk": lambda: f"confirmou a assinatura do {_doc(d, o)} do processo {_proc(d)}",
             "anl": lambda: f"pediu a análise do processo {_proc(d)}",
-            "am": lambda: f"pediu a análise profunda do processo {_proc(d)}",
-            "ao": lambda: f"pediu a análise profunda com Opus do processo {_proc(d)}",
+            "am": lambda: f"pediu a análise aprofundada do processo {_proc(d)}",
+            "ao": lambda: f"pediu a análise aprofundada com Opus do processo {_proc(d)}",
             "rv": lambda: f"pediu a revisão processual do processo {_proc(d)}",
             "rr": lambda: f"viu a revisão processual do processo {_proc(d)}",
-            "var": lambda: f"pediu a varredura do processo {_proc(d)}",
+            "var": lambda: f"pediu a atualização do processo {_proc(d)}",
             "ca": lambda: f"abriu a correção da análise do processo {_proc(d)}",
             "rd": lambda: f"começou a redigir um documento no processo {_proc(d)}",
             "rs": lambda: f"pediu a resposta automática do processo {_proc(d)}",
@@ -1011,9 +1011,11 @@ def decidir_aprovacao(resto, msg_id):
     N.editar(msg_id, f"{'✅ Aprovado' if aprovado else '❌ Recusado'}: {N.h_(nome_de(p['chat']))} · {N.h_(p['o_que'])}",
            botoes=None)
     if not aprovado:
-        N.enviar(f"❌ O administrador não aprovou o pedido: {p['o_que']}.", chat=p["chat"])
+        N.enviar(f"❌ O administrador não aprovou o seu pedido ({re.sub(r'^pediu (?:a |o )?', '', p['o_que'])}).",
+                 chat=p["chat"])                 # era "não aprovou o pedido: pediu a…" (agy r2 T6)
         return
-    N.enviar(f"✅ O administrador aprovou: {p['o_que']}. Começando agora.", chat=p["chat"])
+    N.enviar(f"✅ O administrador aprovou o seu pedido ({re.sub(r'^pediu (?:a |o )?', '', p['o_que'])}). Começando agora.",
+             chat=p["chat"])
     N.ATUAL.aprovado = True                        # executa como a pessoa que pediu, sem pedir de novo
     try:
         with sei_unidades.usar(p.get("unidade") or sei_unidades.ativa()):   # …e na caixa dela, não na do administrador

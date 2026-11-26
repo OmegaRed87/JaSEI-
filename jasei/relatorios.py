@@ -607,7 +607,7 @@ def proxima_varredura_txt(agora=None):
     for k in range(0, 8):
         d = agora.date() + timedelta(days=k)
         if d.weekday() in N.ROTINA_DIAS and (k or agora.time() < N._hm(N.ROTINA_HORA)):
-            return ("hoje" if not k else "amanhã" if k == 1 else nomes[d.weekday()]) + f" às {N.ROTINA_HORA[:2]}h"
+            return ("hoje" if not k else "amanhã" if k == 1 else nomes[d.weekday()]) + f" às {N.ROTINA_HORA}"
     return "na próxima rotina"
 
 

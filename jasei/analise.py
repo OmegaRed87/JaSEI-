@@ -1365,7 +1365,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
         N.enviar(N.msg_ocupado())
         return
     if not achar_claude():
-        N.enviar("❌ O Claude não foi encontrado neste aparelho. Avise o administrador.")
+        N.enviar("❌ Não encontrei o Claude no computador do Já SEI! Avise o administrador.")
         return
     pasta = pasta_do_processo(numero)
     if not pasta:
