@@ -284,8 +284,8 @@ def conferir_codigo(pedido, codigo, agora=None):
     with _estado() as (ped, ses):
         _limpar(ped, ses, agora)
         p = ped["pedidos"].get(chave)
-        if not p or p["chat"] is None:
-            return None
+        if not p:                          # pedido de matrícula inexistente segue o mesmo caminho: errar 5 vezes o
+            return None                    # apaga igual, senão a diferença revela quem é cadastrado (agy r5 A3)
         if p["espera_ate"] and agora < datetime.fromisoformat(p["espera_ate"]):
             return None   # cedo demais: recusado sem contar como tentativa
         if not hmac.compare_digest(p["codigo"], _h(p["sal"] + str(codigo).strip())):
@@ -294,9 +294,12 @@ def conferir_codigo(pedido, codigo, agora=None):
                 del ped["pedidos"][chave]
             else:
                 p["espera_ate"] = (agora + timedelta(seconds=2 ** p["tentativas"])).isoformat()
-            registrar_acesso(_matricula_do_chat(p["chat"]) or "?", "codigo_errado", ip=p["ip"], tentativa=p["tentativas"])
+            registrar_acesso((_matricula_do_chat(p["chat"]) if p["chat"] is not None else None) or "?", "codigo_errado",
+                             ip=p["ip"], tentativa=p["tentativas"])
             return None
         del ped["pedidos"][chave]
+        if p["chat"] is None:              # matrícula desconhecida: nunca abre sessão
+            return None
         chat, ip = p["chat"], p["ip"]
     token = _abrir_sessao({"chat": chat}, agora)
     registrar_acesso(_matricula_do_chat(chat) or "?", "entrou_codigo", ip=ip)

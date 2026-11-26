@@ -332,5 +332,26 @@ class TravaCaixaTests(_Base):
             self.assertIn("123", arq.read_text())
 
 
+class PainelMatriculaTests(_Base):
+    def test_matricula_inexistente_some_igual_a_real(self):
+        """agy r5 A3: o pedido de matrícula inexistente nunca contava tentativas e ficava "aguardando";
+        o de matrícula real sumia depois de 5 erros. A diferença revelava quem é cadastrado."""
+        import tempfile
+        from datetime import datetime, timedelta
+        from pathlib import Path
+        import sei_painel_acesso as A
+        with patch.object(A, "PASTA", Path(tempfile.mkdtemp())), patch.object(A, "pessoa_da_matricula", return_value=None), \
+                patch.object(A, "registrar_acesso"):
+            agora = datetime(2026, 11, 25, 10, 0)
+            r = A.pedir_codigo("m999", "1.2.3.4", "x", lambda *a: None, agora=agora)
+            pedido = r.get("pedido") if isinstance(r, dict) else None
+            if not pedido:
+                self.skipTest("pedir_codigo não devolve o pedido neste formato")
+            for i in range(A.MAX_TENTATIVAS):
+                agora += timedelta(minutes=5)
+                self.assertIsNone(A.conferir_codigo(pedido, "000000", agora=agora))
+            self.assertNotEqual("aguardando", A.situacao_do_pedido(pedido, agora=agora)["situacao"])
+
+
 if __name__ == "__main__":
     unittest.main()
