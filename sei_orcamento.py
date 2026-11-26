@@ -784,9 +784,9 @@ def outra_referencia(tabela, cod, desc, un, unit, oficiais, regime, declarados, 
 
 
 def simular_revisao(res, novos, saida=None):
-    """📈 Revisão R+1 (atualização de data-base): reprecifica os itens SINAPI/SICRO pela tabela nova
-    (novos = {"SINAPI": índice com _mes, "SICRO": …}), mantendo quantidade, BDI e ICMS de cada item.
-    Composições próprias, GOINFRA, ANP e cotações ficam com o preço atual (marcadas "não atualizado").
+    """📈 Revisão R+1 (atualização de data-base): reprecifica os itens SINAPI/SICRO/GOINFRA pela tabela nova
+    (novos = {"SINAPI": índice com _mes, "SICRO": …, "GOINFRA": …}), mantendo quantidade, BDI e ICMS de cada item.
+    Composições próprias, ANP, cotações e o que não tem tabela nova ficam com o preço atual ("não atualizado").
     Devolve {"total_atual", "total_novo", "atualizados", "mantidos", "itens"}; com saida, grava o comparativo .xlsx."""
     linhas, tot_a, tot_n, atual, mantido = [], 0.0, 0.0, 0, 0
     for it in res.get("lista", []):
@@ -844,14 +844,14 @@ def texto_revisao(r, meses):
     maiores = sorted(r["itens"], key=lambda l: -abs(l["variacao"]))[:8]
     h = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     linhas = [f"📊 <b>Simulação da revisão (data-base nova: {h(meses)})</b>",
-              f"Itens reprecificados: {r['atualizados']} · mantidos (composição própria, GOINFRA, ANP, cotação): "
+              f"Itens reprecificados: {r['atualizados']} · mantidos (composição própria, ANP, cotação ou sem tabela nova): "
               f"{r['mantidos']}",
               f"Abas de serviço: {brl(r['total_atual'])} → <b>{brl(r['total_novo'])}</b> ({'+' if var >= 0 else ''}"
               f"{brl(var)}, {pct:+.2%})", "", "Maiores variações:"]
     linhas += [f"• {h(l['aba'])} {h(l['item'])} {h(l['codigo'])}: {brl(l['unit'])} → {brl(l['unit_novo'])} "
                f"({'+' if l['variacao'] >= 0 else ''}{brl(l['variacao'])})" for l in maiores if l["variacao"]]
     linhas.append("\n<i>Os itens mantidos precisam ser atualizados à mão (composições próprias seguem os insumos; "
-                  "GOINFRA e ANP pela biblioteca 40_Tabelas Atuais). É simulação: a revisão oficial é a planilha "
+                  "ANP e o que ficou sem tabela nova, pela biblioteca 40_Tabelas Atuais). É simulação: a revisão oficial é a planilha "
                   "da unidade com os vínculos apontados para a pasta do mês novo.</i>")
     return "\n".join(linhas)
 
