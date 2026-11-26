@@ -185,7 +185,7 @@ def ambiente_claude():
         if x and x not in vistos:
             vistos.add(x)
             final.append(x)
-    return {**os.environ, "PATH": ":".join(final)}
+    return CC.env_do_perfil(CC.ativo(), {**os.environ, "PATH": ":".join(final)})
 
 
 def argumentos_perfil_claude():
@@ -784,7 +784,11 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
         if N.KILL["ativo"]:
             N.evento("claude_reservado", comando=comando, motivo="kill switch", tarefa=N.tarefa.nome)
             return -3, CM.TRAVADO
-        pode, motivo = Q.cota_permite(previsto=Q.custo_previsto(tipo), regra_manha=not (manual and tipo == "minuciosa"))
+        regra = not (manual and tipo == "minuciosa")
+        perfil = CC.ativo()
+        pode, motivo = Q.cota_permite(previsto=Q.custo_previsto(tipo), regra_manha=regra)
+        if not pode and (CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra) or CC.ativo() != perfil):
+            continue                             # outra conta serve (trocada agora ou pelo relógio): reavalia nela
         if not pode:
             N.evento("claude_reservado", comando=comando, motivo=motivo, tarefa=N.tarefa.nome,
                    rotina=RT.ROTINA.get("em_curso", False))
@@ -822,6 +826,8 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
                 continue                          # o que já foi gravado (analise.json de cada processo) fica
             N.tarefa.parar = True                   # encerrar: as tarefas em lotes param aqui
             return codigo, saida
+        if lim and not N.tarefa.parar and CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra):
+            continue                             # bateu o limite desta conta: tenta de novo na próxima
         if not (lim and RT.ROTINA.get("em_curso") and not N.tarefa.parar and dentro_da_rotina(margem_min=N.ROTINA_ESPERA_LIMITE_MIN)):
             return codigo, saida
         volta = datetime.now() + timedelta(minutes=N.ROTINA_ESPERA_LIMITE_MIN)
@@ -1664,7 +1670,7 @@ def analisar_fila_da_noite():
     try:
         for i, n in enumerate(fila, 1):
             if (N.tarefa.parar or not dentro_da_rotina(margem_min=5)
-                    or not Q.cota_permite(previsto=Q.custo_previsto("analise"))[0]):
+                    or not CC.permite_com_troca(previsto=Q.custo_previsto("analise"))[0]):
                 break
             painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n, forcar=True)
             ok, _ = analisar_processo_agora(n, painel)
@@ -1928,3 +1934,4 @@ def cmd_revisoes(msg_id=None):
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
 import sei_bot as B  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
+import jasei.contas_claude as CC  # noqa: E402

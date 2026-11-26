@@ -90,6 +90,7 @@ class Revisao(unittest.TestCase):
                  patch.object(N, "tarefa", Mock(parar=False)), patch.object(N, "evento"), \
                  patch.object(Q, "plano_atualizado"), patch.object(Q, "fundo_permite", return_value=(False, "")), \
                  patch.object(Q, "virada_permite", wraps=lambda: virada_permite(agora)), \
+                 patch.object(R.CC, "trocar_se_esgotada", return_value=None), \
                  patch.object(Q, "cota_permite", return_value=(False, "")) as segunda_trava:
                 self.assertEqual(R.aprofundar_ate_o_fim(Mock()), (0, 1))
                 segunda_trava.assert_not_called()

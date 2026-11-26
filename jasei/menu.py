@@ -151,6 +151,7 @@ MENUS = {
               "🔑 <b>Entrar no SEI</b> · login com a senha guardada\n"
               "🔑 <b>Entrar no Claude</b> · login no claude.ai, necessário para ler o limite de uso\n"
               "📊 <b>Limite do Claude</b> · uso agora: limite de 5 h e limite semanal\n"
+              "📊 <b>Contas do Claude</b> · escolhe a conta do Claude que o Já SEI! usa e liga a troca automática\n"
               "📊 <b>Regras de uso</b> · o que vale de dia, à noite e em qualquer horário\n"
               "📊 <b>Relatórios</b> · semanal da gestão (PDF, às segundas), diário (mensagem, dias úteis às "
               f"{N.RELATORIO_DIARIO_HORA[:5]}), mensal e anual: gerar agora, reenviar e quem recebe\n"
@@ -162,6 +163,7 @@ MENUS = {
                [N.b("Navegador oculto", "go:chrome_oculto"), N.b("Navegador visível", "go:chrome_visivel")],
                [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
                [N.b("📊 Limite do Claude", "go:plano"), N.b("📊 Regras de uso", "go:cota")],
+               [N.b("📊 Contas do Claude", "go:contas_claude")],
                [N.b("📊 Relatórios", "rl:tela")],
                [N.b("🛑 Finalizar tudo", "ks:pedir")],
                [N.b("🏠 Início", "aj:inicio")]]),
@@ -775,7 +777,7 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("log", "Registro do funcionamento (administrador)"),
         ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Limite de uso do Claude à noite (administrador)"),
         ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
-        ("usuarios", "Usuários e convites (administrador)")]
+        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas do Claude (administrador)")]
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

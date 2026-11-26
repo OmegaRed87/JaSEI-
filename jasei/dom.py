@@ -75,7 +75,7 @@ def dom_claude(instrucao, texto, modelo=None, acum=None):
     if not claude:
         return False, "o Claude não está disponível neste computador"
     # regra do dono (24/11/2026): o Diário não entra no teto de 70 % da janela de 5 h; limite real e semanal valem
-    pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("dom"), ignorar_janela=True)
+    pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("dom"), ignorar_janela=True)
     if not pode:
         N.evento("claude_reservado", comando="dom", motivo=motivo)
         return False, f"COTA_RESERVADA: {motivo}"
@@ -1112,3 +1112,4 @@ import jasei.usuarios as US  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.menu as MN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
+import jasei.contas_claude as CC  # noqa: E402

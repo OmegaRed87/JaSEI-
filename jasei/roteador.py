@@ -214,6 +214,9 @@ def tratar(msg):
     if comando == "/usuarios":
         US.cmd_usuarios()
         return
+    if comando == "/contas":
+        CC.tela()
+        return
     if comando == "/painel":
         US.cmd_painel()
         return
@@ -350,6 +353,12 @@ def tratar_botao(cq):
         return
     if acao == "pg":                             # 🏛️ painel do gestor (administrador)
         US.tratar_botao_painel(resto, msg_id)
+        return
+    if dado == "go:contas_claude":
+        CC.tela(msg_id)
+        return
+    if acao == "ccl":
+        CC.tratar_botao(resto, msg_id)
         return
     if dado == "go:usuarios":
         US.cmd_usuarios(msg_id)
@@ -647,3 +656,4 @@ def _trabalhar_fila(f):
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
 import sei_bot as B  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
+import jasei.contas_claude as CC  # noqa: E402

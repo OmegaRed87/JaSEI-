@@ -409,6 +409,9 @@ def avisar_uso_claude(inicio_ts, tipo, custo, limite):
 def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="outro"):
     """Anota o consumo da chamada e a janela do plano: pela mensagem de limite (exata) ou pela 1ª chamada
     do robô (estimada). No limite: bloqueia novas chamadas até o reinício e mede o tamanho da janela/semana."""
+    if CC.trocou_em > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
+        N.evento("cota", etapa="uso_de_conta_anterior_descartado", tipo=tipo, consumo=custo, limite=limite)
+        return
     registrar_consumo(custo, tipo)
     try:
         avisar_uso_claude(inicio_ts, tipo, custo, limite)
@@ -1133,13 +1136,13 @@ def uso_do_evento(ev):
             "lido_em": datetime.now().isoformat(timespec="seconds")}
 
 
-def ler_uso_pelo_claude_code():
+def ler_uso_pelo_claude_code(env=None):
     """Uso do plano pela própria conta do Claude Code (20/11/2026): uma chamada mínima em haiku devolve no
     stream-json o rate_limit_event com a janela de 5 h e a semana. Não usa o Chrome nem o login do claude.ai."""
     cmd = [AN.achar_claude(), "-p", "ok", "--model", "haiku", "--output-format", "stream-json", "--verbose",
            "--tools", "", "--max-turns", "1"] + N.CLAUDE_ENXUTO
     r = subprocess.run(cmd, cwd=tempfile.gettempdir(), capture_output=True, text=True, timeout=90,
-                       env=AN.ambiente_claude())
+                       env=env or AN.ambiente_claude())
     for linha in r.stdout.splitlines():
         if '"rate_limit_event"' in linha:
             d = uso_do_evento(json.loads(linha))
@@ -1160,6 +1163,7 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
     if PLANO["rodando"]:
         return False
     PLANO["rodando"] = True
+    perfil = CC.ativo()                          # a conta pode trocar durante a leitura
     try:
         try:
             d = ler_uso_pelo_claude_code()
@@ -1167,6 +1171,9 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
             d = {"ok": False, "motivo": f"falha ao ler: {e}"[:160]}
     finally:
         PLANO["rodando"] = False
+    if CC.ativo() != perfil:
+        N.evento("cota", etapa="leitura_descartada_troca_de_conta")
+        return False
     if d.get("ocupado"):                         # Chrome com outra execução (código 6): tenta depois, sem alerta
         return False
     PLANO.update(ultima=datetime.now().strftime("%d/%m %H:%M"), ok=bool(d.get("ok")), motivo=d.get("motivo", ""), ts=time.time(),
@@ -1176,6 +1183,7 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
            consumo=consumo, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
            sessao_reinicia=d.get("sessao_reinicia"), semana_reinicia=d.get("semana_reinicia"))
     if d.get("ok"):
+        CC.guardar_uso(perfil, d)
         if registrar_leitura_plano(d, fonte="lida no Claude Code"):
             return True
         PLANO.update(ok=False, motivo=FALHA_GRAVACAO_COTA)
@@ -1222,7 +1230,6 @@ def claude_email():
 # robô) para a conta nova: sai da antiga e entra na nova, pedindo aqui o código do e-mail.
 ARQ_CONTA = N.BASE / "estado" / "_conta_claude.json"
 PASTA_COTAS = N.BASE / "estado" / "_cotas"
-ARQS_LOGIN = (Path.home() / ".claude.json", Path.home() / ".claude" / ".credentials.json")
 CONTA_CONFERIR_MIN = 30          # confere a conta de tempos em tempos, além de quando o login do Claude Code muda
 
 
@@ -1236,8 +1243,13 @@ def conta_logada():
         d = json.loads(r.stdout[r.stdout.find("{"):])
     except Exception:
         return None
-    if not d.get("loggedIn") or not d.get("email"):
+    if not d.get("loggedIn"):
         return None
+    if not d.get("email"):                       # login por token (conta 1): e-mail e organização ficam no .claude.json
+        i = CC.identidade(CC.ativo())
+        if not i.get("email"):
+            return None
+        d = {**d, "email": i["email"], "orgName": d.get("orgName") or i.get("org", "")}
     return {"email": d["email"].strip().lower(), "org": d.get("orgName") or "", "plano": d.get("subscriptionType") or ""}
 
 
@@ -1309,12 +1321,11 @@ def conferir_conta():
         N._gravar_json_atomico(ARQ_COTA, c)
     PLANO.update(ok=None, dados={}, motivo="", ultima="", ts=0.0, avisou="", login_em=0)
     N.evento("conta_claude", antes=antes.get("email", ""), agora=nova["email"], plano=nova["plano"], conhecida=conhecida)
-    N.enviar(f"🔄 <b>A conta do Claude mudou</b>: {N.esc(rotulo_conta(antes))} → <b>{N.esc(rotulo_conta(nova))}</b>.\n"
+    N.enviar(f"🔄 <b>A conta do Claude mudou</b> (perfil {N.esc(CC.nome(CC.ativo()))}): {N.esc(rotulo_conta(antes))} → <b>{N.esc(rotulo_conta(nova))}</b>.\n"
            f"• Guardei as medidas de uso da conta anterior; " + ("voltei ao que já sei desta conta." if conhecida else
                                                       "esta conta é nova para mim: aprendo o consumo dela a partir de agora.")
            + "\n• Limite semanal: " + ("controlado." if limite_semanal() else "não há nesta conta (só o limite de 5 h).")
-           + "\n• Agora passo o claude.ai do navegador do SEI para a conta nova; se o claude.ai pedir, "
-             "mando aqui o pedido do código que chegar no e-mail.", html=True, chat=N.CHAT_ID)
+           + "\n• O uso da conta nova é lido pelo próprio Claude Code.", html=True, chat=N.CHAT_ID)
     threading.Thread(target=ler_plano_auto, kwargs={"forcar": True}, daemon=True).start()
     return True
 
@@ -1333,7 +1344,7 @@ def assinatura_login():
     """O que muda num /login ou /logout: a data das credenciais e o e-mail da conta no .claude.json.
     2026-10-24.5: o .claude.json é regravado a cada execução do Claude Code (do robô, do Clotildo, do terminal);
     pela data dele, o `claude auth status` (~1 s de CPU) rodava a cada minuto de atividade."""
-    conta, cred = ARQS_LOGIN
+    conta, cred = CC.arquivos_login(CC.ativo())
     try:
         email = (json.loads(conta.read_text(encoding="utf-8")).get("oauthAccount") or {}).get("emailAddress", "")
     except Exception:
@@ -1351,6 +1362,7 @@ def relogio_conta():
             if agora != vistos or time.time() - ultima > CONTA_CONFERIR_MIN * 60:
                 vistos, ultima = agora, time.time()
                 conferir_conta()
+            CC.trocar_se_esgotada()
         except Exception as e:
             N.evento("erro", onde="relogio_conta", erro=repr(e)[:300])
         time.sleep(60)
@@ -1741,3 +1753,4 @@ import sei_bot as B  # noqa: E402
 import jasei.rotinas as RT  # noqa: E402
 import jasei.usuarios as US  # noqa: E402
 import jasei.analise as AN  # noqa: E402
+import jasei.contas_claude as CC  # noqa: E402

@@ -909,6 +909,8 @@ def aprofundar_ate_o_fim(painel):
             continue
         Q.plano_atualizado(15)
         pode_f, motivo = Q.fundo_permite()
+        if not pode_f and CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa")):
+            pode_f, motivo = Q.fundo_permite()   # outra conta do Claude com folga (troca automática)
         virada = False
         if not pode_f:
             virada, motivo_v = Q.virada_permite()   # janela de 5 h acabando com sobra: aproveita antes do reinício
@@ -916,7 +918,7 @@ def aprofundar_ate_o_fim(painel):
                 break
             motivo = motivo_v
         j = Q.janela_atual()
-        pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"))
+        pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("minuciosa"))
         if not pode:
             break
         fila = [n for n in candidatos_minuciosa() if n not in tentados]
@@ -2262,3 +2264,4 @@ dl {{ margin: 0; display: grid; grid-template-columns: 38mm 1fr; gap: 3px 10px; 
 import sei_bot as B  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
+import jasei.contas_claude as CC  # noqa: E402
