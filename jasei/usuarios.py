@@ -390,6 +390,7 @@ def descrever_acao(dado):
             "sg": lambda: f"abriu a assinatura do {_doc(d, o)} do processo {_proc(d)}",
             "sk": lambda: f"confirmou a assinatura do {_doc(d, o)} do processo {_proc(d)}",
             "anl": lambda: f"pediu a análise do processo {_proc(d)}",
+            "mdc": lambda: f"pediu a conferência da medição do processo {_proc(d)}",
             "am": lambda: f"pediu a análise aprofundada do processo {_proc(d)}",
             "ao": lambda: f"pediu a análise aprofundada com Opus do processo {_proc(d)}",
             "rv": lambda: f"pediu a revisão processual do processo {_proc(d)}",
@@ -967,7 +968,7 @@ def tratar_botao_admin(acao, resto, msg_id):
 
 
 # 2026-10-30.1: pedidos de análise de quem não é o administrador chegam a ele para aprovar ou recusar.
-PEDEM_APROVACAO = ("anl", "am", "ao", "da", "rv", "ar")
+PEDEM_APROVACAO = ("anl", "am", "ao", "da", "rv", "ar", "mdc")   # mdc: decisão do dono 26/11
 ARQ_APROVACOES = N.BASE / "estado" / "_aprovacoes.json"
 APROVACOES_TRAVA = threading.Lock()
 
