@@ -489,3 +489,16 @@ class MedicaoPedeAprovacaoTests(_Base):
         self.assertTrue(US.precisa_aprovacao("servidor", acao="mdc"))
         self.assertFalse(US.precisa_aprovacao("admin", acao="mdc"))
         self.assertIn("medição", US.descrever_acao("mdc:2518000003980"))
+
+
+class DiagnosticoNaoVisualizadoTests(_Base):
+    def test_acha_o_processo_em_vermelho(self):
+        """Decisão do dono (26/11, r5 A15): --diagnostico/--arvore não abrem processo não visualizado."""
+        import asyncio
+        import playwright.async_api  # noqa: F401
+        import sei_caixa as C
+        lista = [{"numero": "25.18.000003980-3", "nao_visualizado": True}, {"numero": "25.18.000000001-1"}]
+        with patch.object(C, "listar_com_nova_tentativa", unittest.mock.AsyncMock(return_value=lista)):
+            self.assertTrue(asyncio.run(C.nao_visualizado_na_caixa(None, {}, "25180000039803")))
+            self.assertFalse(asyncio.run(C.nao_visualizado_na_caixa(None, {}, "25.18.000000001-1")))
+            self.assertFalse(asyncio.run(C.nao_visualizado_na_caixa(None, {}, "25.18.000000002-2")))

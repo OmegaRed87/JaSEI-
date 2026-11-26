@@ -1369,6 +1369,10 @@ def cmd_arvore(texto):
 
     def fim(codigo, ultimas):
         arq = next((l.split("ARQUIVO:", 1)[1].strip() for l in ultimas if l.startswith("ARQUIVO:")), "")
+        if any(l.startswith("NAO_VISUALIZADO") for l in ultimas):
+            painel.concluir("Não abri: o processo ainda não foi visualizado na caixa (em vermelho), e abrir "
+                            "registraria o recebimento no SEI. Abra-o no SEI primeiro e peça de novo.", "🔴")
+            return
         if codigo != 0 or not arq or not Path(arq).exists():
             painel.concluir("Não consegui ler a árvore do processo. Tente de novo em alguns minutos."
                             + detalhe_erro(f"Código {codigo}\n" + "\n".join(ultimas[-4:])[-500:]), "⚠️")

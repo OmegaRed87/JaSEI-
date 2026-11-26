@@ -677,6 +677,13 @@ async def listar_com_nova_tentativa(page, estado, tabela):
         return await listar_caixa(page, estado, tabela)
 
 
+async def nao_visualizado_na_caixa(page, estado, numero):
+    """O processo está em vermelho (não visualizado) na lista de Recebidos? Abrir registraria o recebimento."""
+    alvo = so_digitos(numero)
+    return any(so_digitos(it["numero"]) == alvo and it.get("nao_visualizado")
+               for it in await listar_com_nova_tentativa(page, estado, "Recebidos"))
+
+
 async def listar_caixa(page, estado, tabela):
     """tabela = 'Recebidos' ou 'Gerados'. Lê todas as páginas usando o seletor de página
     que fica no fim da coluna (o mesmo que você usa à mão)."""
@@ -4331,6 +4338,11 @@ async def main():
                 print("Não consegui identificar a unidade. Preencha UNIDADE no topo do script.")
                 return 1
             print(f"Unidade: {unidade}")
+            if (diagnostico or diag_arvore) and not ABRIR_NAO_VISUALIZADOS and "--abrir-nao-visualizado" not in args \
+                    and await nao_visualizado_na_caixa(page, estado, so_estes[0]):   # abrir registra recebimento (agy r5 A15)
+                print("NAO_VISUALIZADO: o processo está em vermelho na caixa; abrir registraria o recebimento no SEI. "
+                      "Para abrir mesmo assim: --abrir-nao-visualizado")
+                return 0
             if diagnostico:
                 await diagnosticar(page, so_estes[0], estado)
                 return 0
