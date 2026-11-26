@@ -348,7 +348,7 @@ class PainelMatriculaTests(_Base):
             if not pedido:
                 self.skipTest("pedir_codigo não devolve o pedido neste formato")
             for i in range(A.MAX_TENTATIVAS):
-                agora += timedelta(minutes=5)
+                agora += timedelta(seconds=2 ** (i + 1) + 1)   # passa a espera entre tentativas, dentro da validade
                 self.assertIsNone(A.conferir_codigo(pedido, "000000", agora=agora))
             self.assertNotEqual("aguardando", A.situacao_do_pedido(pedido, agora=agora)["situacao"])
 
