@@ -62,6 +62,7 @@ class EnvEIdentidadeTests(_Base):
 class TrocaAutomaticaTests(_Base):
     """Cada conta tem uma "situação" simulada: o que a conta ativa vê em esgotada()."""
     def montar(self, estados, motivo="limite de 5 h do Claude"):
+        CC.ler(criar=True)                       # na produção nasce na partida do robô
         self.estados, self.motivo = estados, motivo
         self.usadas = []
 
@@ -252,3 +253,11 @@ class UsarConfereACotaTests(_Base):
     def test_erro_na_troca_nao_derruba_quem_chamou(self):
         with patch.object(CC, "_trocar_se_esgotada", side_effect=OSError("disco cheio")):
             self.assertIsNone(CC.trocar_se_esgotada())
+
+
+class SemRegistroNaoTrocaTests(_Base):
+    def test_sem_registro_a_troca_automatica_nao_roda(self):
+        """Teste ou instalação sem partida do robô: nunca troca a conta de verdade."""
+        with patch.object(CC, "_trocar_se_esgotada") as t:
+            self.assertIsNone(CC.trocar_se_esgotada())
+        t.assert_not_called()

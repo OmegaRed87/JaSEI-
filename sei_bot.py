@@ -106,6 +106,7 @@ from jasei import processo_novo as PN  # noqa: E402
 from jasei import redacao as RD  # noqa: E402
 from jasei import sei_chrome as SC  # noqa: E402
 from jasei import cota_claude as Q  # noqa: E402
+from jasei import contas_claude as CC  # noqa: E402
 from jasei import rotinas as RT  # noqa: E402
 from jasei import usuarios as US  # noqa: E402
 from jasei import analise as AN  # noqa: E402
@@ -291,6 +292,7 @@ def main():
     threading.Thread(target=RT.relogio_da_rotina, daemon=True).start()
     threading.Thread(target=RT.laco_fundo, daemon=True).start()
     threading.Thread(target=D.relogio_dom, daemon=True).start()
+    CC.ler(criar=True)                           # registro das contas do Claude (liga a troca automática)
     threading.Thread(target=Q.relogio_conta, daemon=True).start()
     try:                                         # nome oficial do robô no Telegram
         if N.api("getMyName", {}, timeout=15).get("result", {}).get("name") != RT.NOME_ROBO:

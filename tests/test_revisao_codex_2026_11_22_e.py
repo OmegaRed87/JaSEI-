@@ -45,6 +45,7 @@ class Revisao(unittest.TestCase):
                 patch.object(N, "cwd_claude", return_value=Path.cwd()), \
                 patch.object(AN, "pasta_do_processo", return_value=None), \
                 patch.object(Q, "registrar_uso_claude"), TemporaryDirectory() as pasta, \
+                patch.object(RT.CC, "trocar_se_esgotada", return_value=None), \
                 patch.object(RT.subprocess, "Popen") as iniciar:
             iniciar.return_value.communicate.return_value = ("", "")
             iniciar.return_value.returncode = 0

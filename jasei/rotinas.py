@@ -437,6 +437,8 @@ def _cota_minuciosa_de_fundo(origem):
             return True
         if volta <= datetime.now():
             return True
+        if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False):
+            return True                     # outra conta do Claude com folga: segue sem esperar
         MINUC["situacao"] = f"o limite do Claude acabou e volta às {volta:%H:%M}"
         return False
     pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False)

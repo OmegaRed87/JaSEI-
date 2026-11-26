@@ -186,6 +186,8 @@ def _bloqueada_salva(pid, agora):
 def trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True):
     """Conta em uso esgotada: passa para a primeira outra que sirva. Devolve o id da nova conta se a conta
     em uso mudou (por mim ou por outra thread) e serve; senão None. Erro aqui nunca derruba quem chamou."""
+    if not arq().exists():                       # o registro nasce na partida do robô (sei_bot): teste nunca troca de verdade
+        return None
     try:
         return _trocar_se_esgotada(agora, previsto, regra_manha)
     except Exception as e:
