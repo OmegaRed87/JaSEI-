@@ -216,7 +216,7 @@ def do_json(arq):
         try:
             # timeout: o leitor se limita sozinho mesmo se quem o chamou morrer (--foreground: fica no mesmo grupo)
             r = subprocess.run(["timeout", "--foreground", "-k", "10", str(TIMEOUT_DWGREAD), "nice", "-n", "15", exe, "-O", "JSON", "-o", str(saida), str(arq)],
-                               capture_output=True, text=True, timeout=TIMEOUT_DWGREAD)
+                               capture_output=True, text=True, timeout=TIMEOUT_DWGREAD + 20)   # folga: o "timeout -k 10" mata o dwgread antes (agy r7 A6)
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"leitura do DWG passou de {TIMEOUT_DWGREAD} s")
         if not saida.exists() or saida.stat().st_size < 1000:

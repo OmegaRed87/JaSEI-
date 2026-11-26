@@ -328,9 +328,10 @@ def avisos_pendentes(hoje=None, regs=None):
 
 
 def marcar_avisados(chaves):
-    d = ler_estado()
-    d["avisos"] = (d["avisos"] + [c for c in chaves if c not in d["avisos"]])[-1000:]
-    gravar_estado(d)
+    with _TRAVA:                                 # junto com atualizar()/definir_manual() (agy r7 A1)
+        d = ler_estado()
+        d["avisos"] = (d["avisos"] + [c for c in chaves if c not in d["avisos"]])[-1000:]
+        gravar_estado(d)
 
 
 def main():
