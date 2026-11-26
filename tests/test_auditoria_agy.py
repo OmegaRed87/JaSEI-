@@ -105,5 +105,15 @@ class RemoverAcessoTests(unittest.TestCase):
         adm.assert_called_once_with("uxs", "222", 5)
 
 
+class RegrasClaudeTests(unittest.TestCase):
+    def test_portal_e_diagnostico_negados(self):
+        """agy A21: o Claude das análises lia/gravava portal/ (dados de terceiros e a fila que abre processo)."""
+        import jasei.analise as AN
+        regras = AN._regras_bloqueio("/home/x", "/home/x/sei_coleta")
+        for pasta in ("portal", "diagnostico"):
+            self.assertIn(f"Read(//home/x/sei_coleta/{pasta}/**)", regras)
+            self.assertIn(f"Edit(//home/x/sei_coleta/{pasta}/**)", regras)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -44,6 +44,11 @@ def tratar(msg):
     chat = msg.get("chat", {}).get("id")
     texto = (msg.get("text") or "").strip()
     comando = texto.split()[0].split("@")[0].lower() if texto else ""
+    # Atalhos clicáveis (expandidos antes da permissão, do portão de restrito e da aprovação; agy A20): /caixa_tudo_alta = "/caixa tudo alta"; /analisar_pendentes_20 = "/analisar pendentes 20"
+    m = re.fullmatch(r"/(caixa|analisar|buscar|novidades)_([a-z0-9_]+)", comando)
+    if m:
+        texto = f"/{m.group(1)} " + m.group(2).replace("_", " ")
+        comando = f"/{m.group(1)}"
     if comando == "/id":
         N.enviar(f"Seu chat_id é {chat}", chat=chat)
         return
@@ -218,11 +223,6 @@ def tratar(msg):
     if texto and not texto.startswith("/"):
         MN.texto_livre(texto, (msg.get("from") or {}).get("first_name", ""))
         return
-    # Atalhos clicáveis: /caixa_tudo_alta = "/caixa tudo alta"; /analisar_pendentes_20 = "/analisar pendentes 20"
-    m = re.fullmatch(r"/(caixa|analisar|buscar|novidades)_([a-z0-9_]+)", comando)
-    if m:
-        texto = f"/{m.group(1)} " + m.group(2).replace("_", " ")
-        comando = f"/{m.group(1)}"
     m = re.fullmatch(r"/p_(\d{13,14})", comando)
     if m:
         CM.enviar_cartao(m.group(1))

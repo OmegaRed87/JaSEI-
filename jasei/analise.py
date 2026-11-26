@@ -59,7 +59,8 @@ def _regras_bloqueio(home, base, consulta=False):
                 f"//{base.lstrip('/')}/.telegram.json", f"//{base.lstrip('/')}/usuarios.json",
                 f"//{base.lstrip('/')}/pedidos.json", f"//{base.lstrip('/')}/atividade.jsonl",
                 f"//{base.lstrip('/')}/.path_terminal", f"//{base.lstrip('/')}/logs/**",
-                f"//{base.lstrip('/')}/backup/**"]
+                f"//{base.lstrip('/')}/backup/**", f"//{base.lstrip('/')}/portal/**",   # pedidos do portal: dados de terceiros
+                f"//{base.lstrip('/')}/diagnostico/**"]                               # e a fila que abre processo (agy A21)
     regras = [f"{t}({c})" for c in privados for t in ("Read", "Edit")]   # Edit vale para todas as gravações
     protegidos = [f"//{base.lstrip('/')}/{x}" for x in ("*.py", "*.sh", "VERSAO.txt", "CLAUDE.md", ".claude/**",
                                                         "jasei/**", "servico/**", "normas/**", "modelos/**", "consulta/**", "painel/**",

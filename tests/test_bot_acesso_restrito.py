@@ -157,6 +157,21 @@ class AcessoRestritoTests(unittest.TestCase):
         with self.proc(True, ["SEINFRA/GERCON"]), patch.object(N, "assunto_do_processo", return_value="SEGREDO"):
             self.assertIn("SEGREDO", N.com_assunto("veja 26.18.000003671-0", chat=222))   # tramitou na caixa dela
 
+    def test_atalho_com_sublinhado_passa_pelo_portao(self):
+        """agy A20: /analisar_26_18_000003671_0 era expandido só depois do portão e da aprovação."""
+        env, h = self.digitado(333, "/analisar_26_18_000003671_0", "AN", "cmd_analisar")
+        env.assert_called_once_with(US.NEGADO_RESTRITO)
+        h.assert_not_called()
+
+    def test_atalho_de_analise_respeita_o_nivel(self):
+        """agy A20: observador mandava /analisar_pendentes_20 e a análise rodava sem permissão."""
+        with patch.object(US, "nivel_de", return_value="observador"), patch.object(US, "avisar_bloqueio") as bloq, \
+                patch.object(sei_bot.RO, "AN") as an, patch.object(sei_bot.RT, "avisar_rotina_em_curso"), \
+                patch.object(sei_bot.MN, "garantir_teclado"), patch.object(N, "registrar"), patch.object(N, "enviar"):
+            sei_bot.RO.tratar(self.msg(111, "/analisar_pendentes_20"))
+        bloq.assert_called_once()
+        an.cmd_analisar.assert_not_called()
+
     def test_legenda_de_arquivo_passa_pelo_portao(self):
         """m7: o número na legenda de um arquivo (orçar projeto) também é conferido."""
         self.addCleanup(setattr, sei_bot.N.ATUAL, "chat", getattr(sei_bot.N.ATUAL, "chat", None))   # o roteador grava o chat na thread
