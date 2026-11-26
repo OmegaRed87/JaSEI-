@@ -173,5 +173,15 @@ class PararNaRotinaTests(unittest.TestCase):
         thread.assert_not_called()
 
 
+class RotuloFixoTests(unittest.TestCase):
+    def test_rotulo_ask_passa_pela_permissao(self):
+        """agy A22: "💬 Pergunte ao Já SEI!" digitado chamava perguntar() sem passar por US.permitido."""
+        MN = sei_bot.MN
+        with patch.object(MN, "perguntar") as perg, patch.object(sei_bot.RO, "tratar_botao") as tb:
+            MN.texto_livre("💬 Pergunte ao Já SEI!")
+        perg.assert_not_called()
+        self.assertEqual("ask:pergunta", tb.call_args.args[0]["data"])
+
+
 if __name__ == "__main__":
     unittest.main()

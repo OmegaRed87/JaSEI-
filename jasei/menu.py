@@ -732,11 +732,9 @@ def texto_livre(texto, nome=""):
         return
     rotulo = ROTULOS_FIXOS.get(texto.strip().lower())
     if rotulo:
-        if rotulo.startswith("ask:"):
-            perguntar(rotulo[4:])
-        elif rotulo.startswith("/"):
+        if rotulo.startswith("/"):
             RO.tratar({"chat": {"id": N.chat_atual()}, "text": rotulo})
-        else:                                          # callback_data de um botão do Início que mudou de rótulo
+        else:                                          # botão do Início que mudou de rótulo; ask: também passa pela permissão (agy A22)
             RO.tratar_botao({"id": "", "data": rotulo, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
         return
     if responder_pergunta(texto):
