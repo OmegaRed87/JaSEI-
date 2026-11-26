@@ -374,7 +374,9 @@ def tratar_botao(cq):
     elif acao == "cx":                           # caixa: página e filtro
         pag, _, filtro = resto.partition(":")
         filtro = CM.FILTROS_LONGOS.get(filtro, filtro)
-        CM.cmd_caixa(f"/caixa {filtro}", msg_id=msg_id, pagina=int(pag or 1))
+        menu = pag.startswith("f")                # 🎛️ Filtros: o submenu na mesma mensagem
+        pag = pag[1:] if menu else pag
+        CM.cmd_caixa(f"/caixa {filtro}", msg_id=msg_id, pagina=int(pag) if pag.isdigit() else 1, menu_filtros=menu)
     elif acao == "rl":                           # 📑 relatórios semanal e diário (administração)
         if resto == "tela":
             R.tela_relatorio(msg_id)

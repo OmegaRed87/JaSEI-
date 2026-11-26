@@ -2059,12 +2059,12 @@ FILTROS_RAPIDOS = {             # filtros dos botões (não dependem de palavras
     "@media": ("🟡 Média", lambda v: v["_prio"] in ("média", "media")),
     "@baixa": ("🟢 Baixa", lambda v: v["_prio"] == "baixa"),
     "@sem_analise": ("🧠 Sem análise", lambda v: not v["Classificação"] and not v.get("_nao_vis")),
-    "@nao_vis": ("🆕 Não visualizados", lambda v: v.get("_nao_vis")),
+    "@nao_vis": ("📩 Não visualizados", lambda v: v.get("_nao_vis")),
     "@fora": ("📤 Fora da competência", lambda v: bool(v.get("_fora_comp"))),
-    "@sem_atribuicao": ("👤 Sem atribuição", lambda v: not atribuido(v)),
-    "@novos": ("🆕 Novos e recém-chegados", lambda v: v["Situação"].startswith(("Novo", "Recém"))),
-    "@andamento": ("📋 Com andamento novo", lambda v: v["_andamento"]),
-    "@30dias": ("⏳ Há mais de 30 dias", lambda v: v["_dias"] > 30),
+    "@sem_atribuicao": ("⭕ Sem atribuição", lambda v: not atribuido(v)),
+    "@novos": ("✨ Novos e recém-chegados", lambda v: v["Situação"].startswith(("Novo", "Recém"))),
+    "@andamento": ("📝 Com andamento novo", lambda v: v["_andamento"]),
+    "@30dias": ("⏱️ Há mais de 30 dias", lambda v: v["_dias"] > 30),
     "@assinar": ("✍️ Aguardando assinatura", lambda v: bool(v.get("_assinar"))),
     "@prazo": ("📅 Prazo vencido ou vencendo", lambda v: prazo_urgente(v.get("_prazo"))),
     **{f"@et_{k}": (rot, (lambda k: lambda v: v.get("_etapa") == k)(k)) for k, rot in ETAPAS.items()},
@@ -2158,8 +2158,8 @@ def caixa_pagina(filtro="", pagina=1, eu=None):
 PAINEL_GRUPOS = [  # (filtro, rótulo) na ordem de urgência
     ("@prazo", "📅 Prazo vencido ou vencendo"), ("@alta", "🔴 Prioridade alta"),
     ("@assinar", "✍️ Aguardando assinatura"), ("@sem_analise", "🧠 Sem análise"),
-    ("@andamento", "📋 Andamento novo"), ("@nao_vis", "🆕 Não visualizados"),
-    ("@sem_atribuicao", "👤 Sem atribuição"), ("@30dias", "⏳ Há mais de 30 dias"),
+    ("@andamento", "📝 Andamento novo"), ("@nao_vis", "📩 Não visualizados"),
+    ("@sem_atribuicao", "⭕ Sem atribuição"), ("@30dias", "⏱️ Há mais de 30 dias"),
 ]
 
 

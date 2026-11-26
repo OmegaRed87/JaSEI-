@@ -90,3 +90,19 @@ class PreviaDoLink(unittest.TestCase):
              patch.object(N, "com_assunto", side_effect=lambda t, *a, **k: t):
             N.enviar('<a href="https://t.me/jasei_bot?start=p_1"><b>1</b></a>', chat=1, html=True)
         self.assertIn("is_disabled", api.call_args.args[1]["link_preview_options"])
+
+
+class TecladoCaixa(unittest.TestCase):
+    def test_principal_enxuto_e_submenu_de_filtros(self):
+        import jasei.comandos as CM
+        t = CM.teclado_caixa("@alta", 3, 52, ["26.18.000003866-7"])["inline_keyboard"]
+        textos = [b["text"] for linha in t for b in linha]
+        self.assertIn("👁️ Analisar 3866-7", textos)
+        self.assertIn("✖️ Limpar: Alta", textos)
+        self.assertIn("🎛️ Filtros", textos)
+        self.assertNotIn("🔴 Alta", textos)                     # filtros só no submenu
+        self.assertLessEqual(len(t), 5)
+        m = CM.teclado_caixa("@alta", 3, 52, menu_filtros=True)["inline_keyboard"]
+        dados = [b["callback_data"] for linha in m for b in linha]
+        self.assertEqual(len([d for d in dados if d.startswith("cx:1:@")]), 12)   # 13 filtros, o ativo desliga
+        self.assertIn("cx:3:@alta", dados)                     # voltar à mesma página

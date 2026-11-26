@@ -52,40 +52,57 @@ def codificar_filtro(filtro):
     return chave
 
 
-def teclado_caixa(filtro, pagina, paginas, nao_visualizados=()):
+# 2026-11-26.10 (dono: botões da caixa bagunçados; proposta revisada com o Neon): a tela principal fica enxuta
+# (páginas, filtro ativo, Filtros/Buscar/Atualizar, Painel/Mais/Início); os 13 filtros vão para um submenu na
+# mesma mensagem (🎛️ Filtros), agrupados por assunto, 2 ou 3 por fileira, com emojis que não se repetem.
+FILTROS_MENU = [   # (fileira de (filtro, rótulo do botão))
+    [("@meus", "👤 Meus"), ("@sem_atribuicao", "⭕ Sem atribuir")],
+    [("@alta", "🔴 Alta"), ("@media", "🟡 Média"), ("@prazo", "📅 Prazo")],
+    [("@externo", "⚖️ MP e Justiça"), ("@30dias", "⏱️ +30 dias")],
+    [("@novos", "✨ Novos"), ("@nao_vis", "📩 Não vistos")],
+    [("@assinar", "✍️ A assinar"), ("@andamento", "📝 Andamento")],
+    [("@sem_analise", "🧠 Sem análise"), ("@fora", "📤 Fora da área")],
+]
+ROTULO_FILTRO = {k: r for fileira in FILTROS_MENU for k, r in fileira}
+
+
+def teclado_caixa(filtro, pagina, paginas, nao_visualizados=(), menu_filtros=False):
     f = codificar_filtro(filtro)
     palavras = " ".join(t for t in filtro.split() if not t.startswith("@"))
     ativo = next((t for t in filtro.split() if t.startswith("@")), "")
 
-    def rapido(chave, rotulo):
-        novo = (f"{chave} {palavras}".strip() if chave != ativo else palavras)    # tocar de novo desliga
-        return {"text": ("✅ " if chave == ativo else "") + rotulo, "callback_data": f"cx:1:{codificar_filtro(novo)}"}
+    if menu_filtros:                             # submenu: escolher um filtro (tocar no ativo desliga)
+        def rapido(chave, rotulo):
+            novo = (f"{chave} {palavras}".strip() if chave != ativo else palavras)
+            return {"text": ("✅ " + rotulo.split(" ", 1)[1]) if chave == ativo else rotulo,
+                    "callback_data": f"cx:1:{codificar_filtro(novo)}"}
+        linhas = [[rapido(k, r) for k, r in fileira] for fileira in FILTROS_MENU]
+        fim = [{"text": "◀️ Voltar à lista", "callback_data": f"cx:{pagina}:{f}"}]
+        if filtro:
+            fim.insert(0, {"text": "✖️ Limpar filtro", "callback_data": "cx:1:"})
+        return {"inline_keyboard": linhas + [fim]}
 
-    linhas = [[{"text": f"👁️ Visualizar e analisar {n.split('.')[-1]}", "callback_data": f"nv:{so_digitos(n)}"}]
-              for n in nao_visualizados]           # abre o processo em vermelho (registra o recebimento) e analisa
+    linhas = []
+    vis = [{"text": f"👁️ Analisar {n.split('.')[-1].lstrip('0')}", "callback_data": f"nv:{so_digitos(n)}"} for n in nao_visualizados]
+    linhas += [vis[i:i + 2] for i in range(0, len(vis), 2)]   # abre o processo em vermelho (registra o recebimento)
     if paginas > 1:
-        linhas.append([{"text": "◀️ Primeira", "callback_data": f"cx:1:{f}"},
+        linhas.append([{"text": "⏮️", "callback_data": f"cx:1:{f}"},
                        {"text": "◀️", "callback_data": f"cx:{max(1, pagina - 1)}:{f}"},
                        {"text": f"{pagina}/{paginas}", "callback_data": "noop"},
                        {"text": "▶️", "callback_data": f"cx:{min(paginas, pagina + 1)}:{f}"},
-                       {"text": "▶️ Última", "callback_data": f"cx:{paginas}:{f}"}])
-    linhas.append([rapido("@meus", "👤 Atribuídos a mim"), rapido("@externo", "⚖️ MP, Justiça e controle")])
-    linhas.append([rapido("@alta", "🔴 Alta"), rapido("@media", "🟡 Média"), rapido("@sem_analise", "🧠 Sem análise")])
-    linhas.append([rapido("@sem_atribuicao", "👤 Sem atribuição"), rapido("@novos", "🆕 Novos"),
-                   rapido("@30dias", "⏳ +30 dias")])
-    linhas.append([rapido("@nao_vis", "🆕 Não visualizados"), rapido("@andamento", "📋 Com andamento"),
-                   rapido("@fora", "📤 Fora da competência")])
-    linhas.append([rapido("@prazo", "📅 Prazo"), rapido("@assinar", "✍️ A assinar"),
-                   {"text": "📋 Painel", "callback_data": "go:painel"}])
-    ultima = [{"text": "🔎 Buscar", "callback_data": "ask:buscar"}, {"text": "🔄 Atualizar", "callback_data": f"cx:{pagina}:{f}"}]
+                       {"text": "⏭️", "callback_data": f"cx:{paginas}:{f}"}])
     if filtro:
-        ultima.insert(0, {"text": "✖️ Limpar filtro", "callback_data": "cx:1:"})
-    linhas.append(ultima)
-    linhas.append([{"text": "📂 Mais", "callback_data": "aj:caixa"}, {"text": "🏠 Início", "callback_data": "aj:inicio"}])   # novidades, novos, acompanhamento (o 📥 do Início abre a lista direto)
+        nome = ROTULO_FILTRO.get(ativo, "").split(" ", 1)[-1] if ativo else ""
+        linhas.append([{"text": "✖️ Limpar: " + (nome or palavras or "filtro")[:22], "callback_data": "cx:1:"}])
+    linhas.append([{"text": "🎛️ Filtros", "callback_data": f"cx:f{pagina}:{f}"},
+                   {"text": "🔎 Buscar", "callback_data": "ask:buscar"},
+                   {"text": "🔄", "callback_data": f"cx:{pagina}:{f}"}])
+    linhas.append([{"text": "📌 Painel", "callback_data": "go:painel"}, {"text": "📂 Mais", "callback_data": "aj:caixa"},
+                   {"text": "🏠 Início", "callback_data": "aj:inicio"}])
     return {"inline_keyboard": linhas}
 
 
-def cmd_caixa(texto, msg_id=None, pagina=1):
+def cmd_caixa(texto, msg_id=None, pagina=1, menu_filtros=False):
     """Caixa numa mensagem só: ◀️ ▶️ trocam a página e os filtros editam a mesma mensagem."""
     filtro = texto.split(maxsplit=1)[1] if len(texto.split()) > 1 else ""
     filtro = " ".join(t for t in filtro.split() if t.lower() != "tudo")     # "tudo" = todas as páginas
@@ -100,7 +117,8 @@ def cmd_caixa(texto, msg_id=None, pagina=1):
     if N.tarefa.ocupada():
         texto_msg = f"⏳ <i>Estou fazendo outra tarefa: {N.tarefa.nome}. Os dados podem mudar quando ela terminar.</i>\n\n" + texto_msg
     pode_nv = US.permitido(US.nivel_de(N.chat_atual()), botao="nv:")
-    botoes = teclado_caixa(filtro, r["pagina"], r["paginas"], r.get("nao_visualizados", ()) if pode_nv else ())
+    botoes = teclado_caixa(filtro, r["pagina"], r["paginas"], r.get("nao_visualizados", ()) if pode_nv else (),
+                           menu_filtros=menu_filtros)
     if msg_id:
         N.editar(msg_id, texto_msg, botoes=botoes)
     else:
