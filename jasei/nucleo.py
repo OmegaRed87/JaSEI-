@@ -442,6 +442,11 @@ def sem_tags(t):
     return _html.unescape(re.sub(r"</?[a-z][^>]*>", "", t))
 
 
+def sem_tags_h(t):
+    """sem_tags para dentro de mensagem HTML: o unescape devolvia "&lt;a&gt;" como tag de verdade (agy A7)."""
+    return esc(sem_tags(t))
+
+
 RE_NUM_PROC = re.compile(r"(?<![\w./=-])(\d{2}\.\d{1,2}\.\d{9}-\d)(?![\w/])(?:</(?:code|b|i)\s*>)*", re.I)
 _ASSUNTO_CACHE = {}
 

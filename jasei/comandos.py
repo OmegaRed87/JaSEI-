@@ -1380,7 +1380,7 @@ def cmd_arvore(texto):
                   + " · ".join(f"{ROTULO_SIT.get(k, k)}: {v}" for k, v in cont.most_common())]
         for d in docs:
             if d.get("situacao") != "normal":
-                linhas.append(f"{ROTULO_SIT.get(d.get('situacao'), d.get('situacao'))} · {N.sem_tags(d.get('texto', ''))}"
+                linhas.append(f"{ROTULO_SIT.get(d.get('situacao'), d.get('situacao'))} · {N.sem_tags_h(d.get('texto', ''))}"
                               f"{' · ' + d['sigla'] if d.get('sigla') else ''}")
         painel.concluir(f"Árvore lida: {N.plural(len(docs), 'documento')}. O resumo está na mensagem abaixo.")
         N.enviar("\n".join(linhas)[:3900], html=True)

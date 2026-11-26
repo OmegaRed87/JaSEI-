@@ -341,7 +341,7 @@ def alertar_uso(chat, acao, detalhe):
     o_que = (str(detalhe)[:60] if acao == "botão" else acao if acao.startswith("/") else
              "mensagem de texto" if acao == "texto" else acao)
     try:
-        N.enviar(f"👤 <b>{N.sem_tags(nome_de(chat))}</b> está utilizando o Já SEI! ({N.sem_tags(o_que)}, às "
+        N.enviar(f"👤 <b>{N.sem_tags_h(nome_de(chat))}</b> está utilizando o Já SEI! ({N.sem_tags_h(o_que)}, às "
                f"{datetime.now():%H:%M}).", html=True, chat=N.CHAT_ID,
                botoes={"inline_keyboard": [[N.b("📋 Ver atividade", f"at:{chat}:1")]]})
     except Exception:
@@ -531,7 +531,7 @@ def tratar_desconhecido(msg, texto):
             gravar_usuarios(d)
             if conv and time.time() < conv["ate"]:
                 conceder(chat, conv["nivel"], nome, usuario, por="convite", lotacao=conv.get("lotacao", ""))
-                N.enviar(f"👤 <b>{N.sem_tags(nome)}</b> {usuario} entrou pelo convite ({NIVEIS[conv['nivel']]}).",
+                N.enviar(f"👤 <b>{N.sem_tags_h(nome)}</b> {usuario} entrou pelo convite ({NIVEIS[conv['nivel']]}).",
                        html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("👤 Usuários", "go:usuarios")]]})
                 return
             N.enviar("Esse convite expirou ou já foi usado. Vou fazer o pedido de acesso ao administrador por você.", chat=chat)
@@ -574,9 +574,9 @@ def tratar_desconhecido(msg, texto):
         nome_p = pedido.get("nome_completo") or nome
         N.enviar(f"✅ <b>Pedido enviado ao administrador</b>, {nome_p.split()[0]}.\n"
                "Você recebe uma mensagem aqui quando ele responder.\n\n" + contato_admin(), html=True, chat=chat)
-        N.enviar(f"👤 <b>Pedido de acesso ao Já SEI!</b>\n\n<b>{N.sem_tags(nome_p)}</b>"
-               + (f" ({N.sem_tags(nome)} no Telegram)" if nome and nome != nome_p else "") + (f" {usuario}" if usuario else "")
-               + f"\n📍 {N.sem_tags(pedido.get('gerencia', ''))}"
+        N.enviar(f"👤 <b>Pedido de acesso ao Já SEI!</b>\n\n<b>{N.sem_tags_h(nome_p)}</b>"
+               + (f" ({N.sem_tags_h(nome)} no Telegram)" if nome and nome != nome_p else "") + (f" {usuario}" if usuario else "")
+               + f"\n📍 {N.sem_tags_h(pedido.get('gerencia', ''))}"
                + (f" · órgão no SEI: <b>{pedido['orgao']}</b>" if pedido.get("orgao") else "")
                + (f"\n👤 Matrícula {pedido['matricula']} <i>(confira se é dela)</i>" if pedido.get("matricula") else "\n👤 Sem matrícula")
                + f"\n<i>chat {chat} · {datetime.now():%d/%m %H:%M}</i>\n\n"
@@ -617,13 +617,13 @@ def contato_admin():
     nome = cfg.get("admin_nome") or ADMIN_CONTATO["nome"]
     tg = cfg.get("admin_telegram") or ADMIN_CONTATO["telegram"]
     zap = cfg.get("admin_whatsapp") or ADMIN_CONTATO["whatsapp"]
-    linhas = [f"💬 Se preferir, fale direto com o administrador, <b>{N.sem_tags(nome)}</b>:"]
+    linhas = [f"💬 Se preferir, fale direto com o administrador, <b>{N.sem_tags_h(nome)}</b>:"]
     if tg:
         tg_link = tg if tg.startswith("http") else f"https://t.me/{tg.lstrip('@')}"
         linhas.append(f"• Telegram: {tg_link}")
     if zap:
         d = re.sub(r"\D", "", zap)
-        linhas.append(f"• WhatsApp: https://wa.me/{'55' + d if not d.startswith('55') else d} ({N.sem_tags(zap)})")
+        linhas.append(f"• WhatsApp: https://wa.me/{'55' + d if not d.startswith('55') else d} ({N.sem_tags_h(zap)})")
     return "\n".join(linhas)
 
 
@@ -712,14 +712,14 @@ def cmd_usuarios(msg_id=None, detalhe=None):
         if not u:
             return cmd_usuarios(msg_id)
         ult, n7 = ativ.get(str(detalhe), ("", 0))
-        texto = (f"👤 <b>{N.sem_tags(u['nome'])}</b> {u.get('usuario', '')}"
+        texto = (f"👤 <b>{N.sem_tags_h(u['nome'])}</b> {u.get('usuario', '')}"
                  + ("  🔒 <b>acesso suspenso</b>" if u.get("suspenso") else "") + "\n"
-                 f"📍 {N.sem_tags(u.get('gerencia') or 'local não informado')} · "
-                 f"matrícula {N.sem_tags(u.get('matricula') or 'não informada')} · "
-                 f"órgão {N.sem_tags(u.get('orgao') or 'não informado')}\n"
+                 f"📍 {N.sem_tags_h(u.get('gerencia') or 'local não informado')} · "
+                 f"matrícula {N.sem_tags_h(u.get('matricula') or 'não informada')} · "
+                 f"órgão {N.sem_tags_h(u.get('orgao') or 'não informado')}\n"
                  f"Nível: <b>{NIVEIS.get(u['nivel'], u['nivel'])}</b> — {DESCR_NIVEL.get(u['nivel'], '')}\n"
                  f"📍 Lotação: <b>{u.get('lotacao') or 'não confirmada'}</b>\n"
-                 + (f"👤 Chefia: <b>{N.sem_tags(', '.join(u.get('chefia') or []) or u.get('gerencia') or '—')}</b>\n"
+                 + (f"👤 Chefia: <b>{N.sem_tags_h(', '.join(u.get('chefia') or []) or u.get('gerencia') or '—')}</b>\n"
                     if u.get("nivel") == "diretor" else "")
                  + f"✍️ Assina pelo Já SEI!: <b>{'sim' if pode_assinar(int(detalhe)) else ('falta a matrícula' if u.get('nivel') in TRABALHAM else 'não (nível)')}</b>\n"
                  + (f"📊 Relatório semanal: <b>{'recebe' if u.get('relatorio') else 'não recebe'}</b>\n"
@@ -760,10 +760,10 @@ def cmd_usuarios(msg_id=None, detalhe=None):
         for c, u in sorted(d.items(), key=lambda x: x[1].get("nome", "")):
             ult, n7 = ativ.get(c, ("", 0))
             acoes7 = N.plural(n7, "ação", "ações")
-            linhas.append(f"{'🔒' if u.get('suspenso') else '👤'} <b>{N.sem_tags(u['nome'])}</b>"
+            linhas.append(f"{'🔒' if u.get('suspenso') else '👤'} <b>{N.sem_tags_h(u['nome'])}</b>"
                           + f" · {NIVEIS.get(u['nivel'], u['nivel'])}"
                           + (" ✍️" if u.get("pode_assinar") else "")
-                          + (f" · {N.sem_tags(u['gerencia'])}" if u.get("gerencia") else "")
+                          + (f" · {N.sem_tags_h(u['gerencia'])}" if u.get("gerencia") else "")
                           + f" · <i>{(ult[8:10] + '/' + ult[5:7]) if ult else 'sem uso'}{f', {acoes7} em 7 dias' if n7 else ''}</i>")
         if not d:
             linhas.append("<i>Ninguém mais tem acesso.</i>")
@@ -786,8 +786,8 @@ def cmd_pedidos_pendentes(msg_id=None):
     if not pend:
         return cmd_usuarios(msg_id)
     for c, p in pend.items():
-        N.enviar(f"⏳ <b>{N.sem_tags(p.get('nome_completo') or p.get('nome', ''))}</b> {p.get('usuario', '')}\n"
-               f"📍 {N.sem_tags(p.get('gerencia', ''))} · matrícula {p.get('matricula') or 'não informada'}",
+        N.enviar(f"⏳ <b>{N.sem_tags_h(p.get('nome_completo') or p.get('nome', ''))}</b> {p.get('usuario', '')}\n"
+               f"📍 {N.sem_tags_h(p.get('gerencia', ''))} · matrícula {p.get('matricula') or 'não informada'}",
                html=True, botoes={"inline_keyboard": [[N.b("Diretor", f"ua:{c}:diretor"), N.b("Gerente", f"ua:{c}:gerente")],
                                                       [N.b("Servidor", f"ua:{c}:servidor"),
                                                        N.b("Observador", f"ua:{c}:observador")],
@@ -826,7 +826,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         if nivel not in NIVEIS or not chat_s.lstrip("-").isdigit():   # callback malformado
             return
         pedido = PEDIDOS.get(int(chat_s)) or {"nome": chat_s}
-        N.editar(msg_id, f"👤 <b>{N.sem_tags(pedido['nome'])}</b> ({NIVEIS[nivel]}): em qual <b>caixa</b> ela vai trabalhar?",
+        N.editar(msg_id, f"👤 <b>{N.sem_tags_h(pedido['nome'])}</b> ({NIVEIS[nivel]}): em qual <b>caixa</b> ela vai trabalhar?",
                botoes={"inline_keyboard": _botoes_caixa(f"ul:{chat_s}:{nivel}")})
     elif acao == "ul":                           # caixa escolhida: agora sim libera
         chat_s, _, resto2 = resto.partition(":")
@@ -840,7 +840,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         conceder(chat, nivel, pedido.get("nome_completo") or pedido["nome"], pedido["usuario"], por="aprovado por você",
                  gerencia=pedido.get("gerencia", ""), matricula=pedido.get("matricula", ""),
                  orgao=pedido.get("orgao", ""), lotacao="" if sigla == "-" else sigla)
-        N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags(pedido['nome'])}</b> ({NIVEIS[nivel]}, "
+        N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags_h(pedido['nome'])}</b> ({NIVEIS[nivel]}, "
                f"{'sem caixa' if sigla == '-' else sigla}).",
                botoes={"inline_keyboard": [[N.b("👤 Usuários", "go:usuarios")]]})
     elif acao == "ur":                           # recusar pedido
@@ -851,7 +851,7 @@ def tratar_botao_admin(acao, resto, msg_id):
                 d["recusados"].append(chat)
             gravar_usuarios(d)
         pedido = PEDIDOS.pop(chat, {"nome": str(chat)})
-        N.editar(msg_id, f"🔒 Pedido de <b>{N.sem_tags(pedido['nome'])}</b> recusado. Novos pedidos dessa pessoa serão ignorados.")
+        N.editar(msg_id, f"🔒 Pedido de <b>{N.sem_tags_h(pedido['nome'])}</b> recusado. Novos pedidos dessa pessoa serão ignorados.")
         N.enviar("🔒 Seu pedido de acesso ao Já SEI! não foi aprovado.", chat=chat)
     elif acao == "um":
         cmd_usuarios(msg_id, detalhe=resto)

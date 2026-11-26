@@ -162,7 +162,7 @@ def assinar(digitos, ordem, senha=None):
                                        res.get("assinantes"))
             painel.concluir(res.get("mensagem", "Documento assinado.") + " O cartão já mostra a assinatura.")
             if chat != N.CHAT_ID:
-                N.enviar(f"✍️ <b>{N.sem_tags(US.nome_de(chat))}</b> assinou pelo Já SEI!: {N.sem_tags(d['nome'])} ({numero}).",
+                N.enviar(f"✍️ <b>{N.sem_tags_h(US.nome_de(chat))}</b> assinou pelo Já SEI!: {N.sem_tags_h(d['nome'])} ({numero}).",
                        html=True, chat=N.CHAT_ID)
         else:
             painel.concluir(res.get("mensagem", "Não consegui assinar. Abra o documento no SEI e confira."), "⚠️")

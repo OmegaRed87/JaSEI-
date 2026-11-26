@@ -1380,7 +1380,7 @@ def entrar_no_claude(automatico=False):
     elif d.get("codigo"):
         N.ESPERAS[N.CHAT_ID] = {"acao": "claude_codigo", "extra": "", "ate": time.time() + 900}
         N.enviar(("🔑 O claude.ai saiu da conta no navegador do SEI e pedi um login novo. " if automatico else "🔑 ")
-               + f"Mandei o pedido de login para <b>{N.sem_tags(email)}</b>: responda aqui com o <b>código</b> que chegou "
+               + f"Mandei o pedido de login para <b>{N.sem_tags_h(email)}</b>: responda aqui com o <b>código</b> que chegou "
                "no e-mail (vale por alguns minutos).", html=True, chat=N.CHAT_ID)
     else:
         falha_login_claude(d)
@@ -1388,7 +1388,7 @@ def entrar_no_claude(automatico=False):
 
 def falha_login_claude(d):
     """Explica a falha e manda o print da tela do claude.ai (o robô não enxerga o Chrome em segundo plano)."""
-    N.enviar(f"⚠️ Não consegui entrar no claude.ai: {N.sem_tags(d.get('motivo', '') or 'sem resposta')}.\n"
+    N.enviar(f"⚠️ Não consegui entrar no claude.ai: {N.sem_tags_h(d.get('motivo', '') or 'sem resposta')}.\n"
            "Se continuar, use 🔑 <b>Entrar pela tela</b>: o navegador do SEI abre em janela, você entra uma vez "
            "(prefira <b>Continuar com e-mail</b>; o Google costuma recusar login em navegador automatizado) e eu "
            "volto o navegador para segundo plano. O login fica guardado.", html=True, chat=N.CHAT_ID,
@@ -1706,7 +1706,7 @@ def explicar_claude(codigo, saida):
         return ("🛑 <b>Claude não chamado</b>: o administrador travou o Já SEI! (🛑 Finalizar tudo). "
                 "Peça de novo quando ele liberar.")
     if "COTA_RESERVADA" in (saida or ""):
-        return (f"⏳ <b>Claude não chamado</b>: {N.sem_tags(saida.split(':', 1)[1].strip())}. "
+        return (f"⏳ <b>Claude não chamado</b>: {N.sem_tags_h(saida.split(':', 1)[1].strip())}. "
                 "Fica para depois; peça de novo mais tarde.")
     t = (saida or "").lower()
     m = re.search(r"resets? (?:at )?([0-9:apm ]+)(?:\s*\(([^)]+)\))?", saida or "", re.I)

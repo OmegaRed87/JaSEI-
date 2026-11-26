@@ -268,7 +268,7 @@ def _responder_ja_sei(pergunta):
            limite=lim_p, consumo=custo)
     botoes = None                                 # sem botões: a próxima mensagem já é outra pergunta
     if not resposta:
-        N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(Q.explicar_claude(codigo or 1, "\n".join(bruto))),
+        N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags_h(Q.explicar_claude(codigo or 1, "\n".join(bruto))),
                html=False, botoes=botoes)
         return
     pedacos = formatar_resposta(resposta)

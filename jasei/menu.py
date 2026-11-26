@@ -359,7 +359,7 @@ def mostrar_menu(nome="inicio", msg_id=None):
     texto, linhas = MENUS.get(nome, MENUS["inicio"])
     primeiro = N.NOMES.get(N.chat_atual(), "")
     if nome == "inicio":                         # nome que a pessoa usa no Telegram
-        texto = texto.replace("{SAUDACAO}", f"Olá, <b>{N.sem_tags(primeiro)}</b>!" if primeiro else "Olá!")
+        texto = texto.replace("{SAUDACAO}", f"Olá, <b>{N.sem_tags_h(primeiro)}</b>!" if primeiro else "Olá!")
     nivel = US.nivel_de(N.chat_atual())
     # cópias: os selos (✔️, 🆕 n) não podem grudar nos botões guardados em MENUS
     linhas = [[dict(x) for x in linha if US.permitido(nivel, botao=x["callback_data"])] for linha in linhas]
@@ -540,7 +540,7 @@ def _responder_pergunta(texto):
             if u:
                 u["gerencia"] = texto.strip()[:60]
                 US.gravar_usuarios(d)
-                US.avisar_admin(f"👤 <b>{N.sem_tags(u['nome'])}</b> informou a gerência: <b>{N.sem_tags(u['gerencia'])}</b>")
+                US.avisar_admin(f"👤 <b>{N.sem_tags_h(u['nome'])}</b> informou a gerência: <b>{N.sem_tags_h(u['gerencia'])}</b>")
                 if not u.get("orgao"):
                     perguntar("orgao")
                 elif not u.get("matricula"):
@@ -578,7 +578,7 @@ def _responder_pergunta(texto):
                 if u:
                     u["matricula"] = mat
                     US.gravar_usuarios(d)
-                    US.avisar_admin(f"👤 <b>{N.sem_tags(u['nome'])}</b> informou a matrícula <b>{mat}</b> (confira se é dela).")
+                    US.avisar_admin(f"👤 <b>{N.sem_tags_h(u['nome'])}</b> informou a matrícula <b>{mat}</b> (confira se é dela).")
             if not continuar_cadastro(N.chat_atual()):
                 N.enviar(f"✅ Anotado: {mat}. Mande \"menu\" quando quiser começar.",
                        botoes={"inline_keyboard": [[N.b("👤 Meus processos", "go:meus"), N.b("🏠 Início", "aj:inicio")]]})
@@ -595,12 +595,12 @@ def _responder_pergunta(texto):
                 antes, u["nome"] = u["nome"], nome
                 u.pop("nome_pendente", None)
                 US.gravar_usuarios(d)
-                US.avisar_admin(f"👤 <b>{N.sem_tags(antes)}</b> informou o nome completo: <b>{N.sem_tags(nome)}</b>")
+                US.avisar_admin(f"👤 <b>{N.sem_tags_h(antes)}</b> informou o nome completo: <b>{N.sem_tags_h(nome)}</b>")
         if not continuar_cadastro(N.chat_atual()):
             N.enviar(f"✅ Anotado: {N.sem_tags(nome)}.")
     elif acao == "msg_usuario":
         try:
-            N.enviar(f"💬 <b>Mensagem do administrador</b>\n{N.sem_tags(texto)}", html=True, chat=int(extra))
+            N.enviar(f"💬 <b>Mensagem do administrador</b>\n{N.sem_tags_h(texto)}", html=True, chat=int(extra))
             N.enviar("✅ Mensagem enviada.")
         except Exception as e:
             N.enviar(f"⚠️ Não consegui enviar a mensagem: {e}")
@@ -609,7 +609,7 @@ def _responder_pergunta(texto):
         enviados = 0
         for c, u in d.items():
             if not u.get("suspenso"):
-                N.enviar(f"💬 <b>Aviso do administrador</b>\n{N.sem_tags(texto)}", html=True, chat=int(c))
+                N.enviar(f"💬 <b>Aviso do administrador</b>\n{N.sem_tags_h(texto)}", html=True, chat=int(c))
                 enviados += 1
                 time.sleep(0.3)
         N.enviar(f"✅ Aviso enviado a {N.plural(enviados, 'pessoa')}.")

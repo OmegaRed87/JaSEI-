@@ -205,7 +205,7 @@ def tratar(msg):
         R.acomp_remover(texto)
         return
     if comando in ("/varrer", "/analisar") and nivel != "admin" and not N.tarefa.ocupada():
-        US.avisar_admin(f"ℹ️ <b>{N.sem_tags(US.nome_de(chat))}</b> pediu: <code>{N.sem_tags(texto[:80])}</code>")
+        US.avisar_admin(f"ℹ️ <b>{N.sem_tags_h(US.nome_de(chat))}</b> pediu: <code>{N.sem_tags_h(texto[:80])}</code>")
     if comando == "/usuarios":
         US.cmd_usuarios()
         return

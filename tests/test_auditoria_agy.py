@@ -37,5 +37,12 @@ class PendenciasTests(unittest.TestCase):
         gestor.assert_not_called()
 
 
+class SemTagsHTests(unittest.TestCase):
+    def test_entidade_nao_vira_tag(self):
+        """agy A7: nome "&lt;a href=x&gt;" chegava como link de verdade na mensagem HTML ao administrador."""
+        self.assertEqual("&lt;a href=x&gt;oi&lt;/a&gt; P&amp;D", N.sem_tags_h("&lt;a href=x&gt;oi&lt;/a&gt; P&D"))
+        self.assertEqual("Ana", N.sem_tags_h("<b>Ana</b>"))
+
+
 if __name__ == "__main__":
     unittest.main()
