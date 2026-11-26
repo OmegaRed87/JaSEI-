@@ -87,7 +87,7 @@ ANALISAR_APOS_VARREDURA = True  # /varrer (caixa inteira): ao terminar, já anal
 CONFERENCIA_LEVE_HORARIOS = ["09:00", "11:00", "13:00", "15:00", "17:00", "19:00"]   # 2026-11-09.5: de 2 em 2 horas, dias úteis: lê só a
 
                                         # lista da caixa (GEREST e depois as outras unidades) e coleta o que mudou (conferencia_leve);
-                                        # é a única varredura rápida agendada (a completa da madrugada abre todos)
+                                        # é a única varredura rápida agendada (a completa da madrugada abre só quem se mexeu)
                                         # [] desliga. Ex.: ["10:00", "12:30", "16:00"]
 CONFERENCIA_LEVE_TOLERANCIA_MIN = 60    # robô ocupado no horário: tenta de novo até N min depois
 TRIAGEM_NA_LEVE = True          # 2026-11-12.4: a verificação de 2 em 2 h faz a triagem inicial dos processos que chegaram

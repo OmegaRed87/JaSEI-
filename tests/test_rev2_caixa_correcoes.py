@@ -44,7 +44,7 @@ def preparar_coleta(test, historico, com_estado=True):
         arq_est.write_text(json.dumps({"chaves": c.chaves_andamentos(ANDAM), "ids": ["11"], "pasta": str(ant),
                                        "coletado_em": "2026-11-13T10:00"}))
     for nome, valor in (("abrir_processo", AsyncMock()), ("listar_documentos", AsyncMock(return_value=("r", [dict(d) for d in DOCS]))),
-                        ("detectar_restricao", AsyncMock(return_value=None)), ("voltar_controle", AsyncMock()),
+                        ("detectar_restricao", AsyncMock(return_value=None)), ("voltar_controle", AsyncMock()), ("fechar_avisos", AsyncMock()),
                         ("ler_andamentos", AsyncMock(return_value=historico)),
                         ("obter_textos", AsyncMock(return_value=(None, {})))):
         p = patch.object(c, nome, valor)

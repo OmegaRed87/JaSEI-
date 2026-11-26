@@ -411,6 +411,17 @@ class ListaIncompleta(Base):
             B.CM.cmd_varrer("/varrer")
             self.assertIsNone(visto["env"])
 
+    def test_so_o_botao_da_completa_abre_todos(self):
+        """2026-11-26.13: a completa da madrugada abre só quem se mexeu; "todos" (botão) força abrir tudo."""
+        cmds = []
+        with patch.object(B.N, "rodar_em_segundo_plano", lambda nome, cmd, fim, **k: cmds.append(cmd)):
+            B.CM.cmd_varrer("/varrer completa sem limite")
+            B.CM.cmd_varrer("/varrer completa todos")
+        self.assertIn("--completa", cmds[0])
+        self.assertNotIn("--todos", cmds[0])
+        self.assertIn("--todos", cmds[1])
+        self.assertEqual("/varrer completa todos", B.MN.CONFIRMAR["varrer_completa"][1])
+
 
 class Diversos(Base):
     def test_modulo_so_recarrega_quando_o_arquivo_muda(self):

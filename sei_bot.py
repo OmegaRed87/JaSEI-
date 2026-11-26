@@ -11,7 +11,7 @@ sei_caixa.py, com as mesmas regras de sempre (somente leitura, só cliques).
 
 Comandos:
   /varrer                     atualiza a caixa (lê a lista e o que mudou), manda as novidades e analisa;
-                              /varrer completa abre todos os processos (a planilha só vai com /planilha)
+                              /varrer completa todos abre todos os processos (a planilha só vai com /planilha)
   /varrer 25.18.000003980-3   coleta só esse processo e responde aqui mesmo
                               (também aceita 25180000039803 e vários números de uma vez)
   /processo 25.18.000003980-3 mostra o resumo da última coleta, sem abrir o SEI

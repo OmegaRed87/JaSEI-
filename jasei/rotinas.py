@@ -1295,7 +1295,7 @@ def conferencia_leve(hm="", tentativa=1):
     processos. No SEI, o processo sobe na lista quando a unidade mexe nele (documento, assinatura, anexo, atribuição)
     ou quando chega. Coleta só os novos, os que subiram e os que saíram; os que precisam de análise vão para a rotina
     da noite (2026-10-30.1) e, se ainda não têm análise nenhuma, ganham na hora a triagem inicial (triagem_inicial,
-    2026-11-12.4). A completa da madrugada (seg–sex) abre todos de novo (2026-11-05.4)."""
+    2026-11-12.4). A completa da madrugada (seg–sex) também só abre quem se mexeu na ordem (2026-11-26.13, dono)."""
     if N.KILL["ativo"] or N.tarefa.ocupada():
         return
     painel = N.Painel("Verificação de movimentações" + (f" · {hm}" if hm else ""), "🔄")

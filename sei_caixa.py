@@ -50,7 +50,8 @@ Uso:
                                               abre o processo e baixa só esses documentos
                                               (usado pelo sei_bot.py; salva em envios/)
   python sei_caixa.py --guardar-desenhos NUMERO ID ...   (DWG/DXF para a análise profunda: cache_anexos/)
-  python sei_caixa.py --completa              abre todos os processos (sem o rodízio dos parados)
+  python sei_caixa.py --completa              confere a caixa toda: abre os que se mexeram na ordem (2026-11-26.13)
+  python sei_caixa.py --completa --todos      abre todos os processos, inclusive os que não se mexeram
   python sei_caixa.py --leve                  conferência leve: lê só a lista da caixa e coleta os processos
                                               novos, os que subiram na lista e os que saíram desde a última
                                               conferência (usado pelo sei_bot.py, de 2 em 2 horas nos dias úteis)
@@ -132,7 +133,7 @@ MAX_DOCS_PARA_ANALISE = 10      # limite de documentos no para_analise.txt
 MAX_CHARS_DOC_ANALISE = 20000   # corpo de cada documento no para_analise.txt (o resto fica em documentos/); o Read lê 2.000 linhas por vez
 DIAS_PARADO = 30                # processo sem andamento há mais que isto é "parado"
 VERIFICAR_PARADOS_A_CADA_DIAS = 3   # parados conferidos há menos que isto não são reabertos na varredura rápida
-COMPLETA_A_CADA_DIAS = 7        # a cada N dias a varredura confere todos, mesmo os parados
+COMPLETA_A_CADA_DIAS = 7        # a cada N dias a varredura vira completa (marca de completa; desde 2026-11-26.13 abre só quem se mexeu)
 RELER_PENDENTES_HORAS = 168     # processo SEM andamento: documentos que não abriram são tentados de novo 1x por semana
 # (com andamento, são tentados sempre; documento de outra unidade que é assinado gera o andamento "Assinado Documento")
 MAX_PAGINAS_HISTORICO = 40      # páginas do histórico completo (100 andamentos cada)
@@ -3432,7 +3433,7 @@ CORTE_ORDEM = {}                                  # coluna → quantos foram com
 
 def pular_pela_ordem(numero):
     """2026-10-30.1: na varredura rápida, processo que não se mexeu na ordem da caixa não teve andamento na unidade:
-    reaproveita a última coleta sem abrir (a completa de segunda, quarta e sexta confere todos). Devolve a tupla de
+    reaproveita a última coleta sem abrir (2026-11-26.13: vale também para a completa da noite). Devolve a tupla de
     pode_pular ou None (abre: sem coleta anterior, documentos apagados ou documento pendente para reler)."""
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     try:
@@ -3825,7 +3826,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
         anterior["chaves"] = chaves
         anterior["verificado_em"] = datetime.now().isoformat(timespec="minutes")
         gravar_json_atomico(arq_estado, anterior)
-        await voltar_controle(page, estado)
+        await fechar_avisos(page)   # 2026-11-26.13: o próximo abre pela Pesquisa Rápida daqui (voltar à caixa custava ~3 s)
         return
 
     if anterior and pasta_ant and reler and not [c for c in so_processuais if c not in set(anterior.get("chaves", []))]:
@@ -3841,7 +3842,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
         agora = datetime.now().isoformat(timespec="minutes")
         gravar_json_atomico(arq_estado, {**anterior, "chaves": chaves, "ids": ids, "pasta": str(pasta_proc),
                                          "coletado_em": agora, "verificado_em": agora, "releitura_em": agora})
-        await voltar_controle(page, estado)
+        await fechar_avisos(page)   # 2026-11-26.13: o próximo abre pela Pesquisa Rápida daqui (voltar à caixa custava ~3 s)
         return
     if anterior and pasta_ant:
         novas = [c for c in chaves if c not in set(anterior.get("chaves", []))]
@@ -3875,7 +3876,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     novo_estado = {**(anterior or {}), "chaves": chaves, "ids": ids, "pasta": str(pasta_proc),
                    "coletado_em": agora, "verificado_em": agora, "releitura_em": agora}
     gravar_json_atomico(arq_estado, novo_estado)
-    await voltar_controle(page, estado)
+    await fechar_avisos(page)   # 2026-11-26.13: o próximo abre pela Pesquisa Rápida daqui (voltar à caixa custava ~3 s)
 
 
 async def diagnosticar(page, numero, estado):
@@ -4256,6 +4257,7 @@ async def main():
     diag_arvore = "--arvore" in args
     completa = "--completa" in args or completa_vencida()
     leve = "--leve" in args
+    todos = "--todos" in args                    # 🗃️ Varredura completa (botão): abre todos, sem olhar a ordem
     (BASE / "logs").mkdir(parents=True, exist_ok=True)
     if "--sem-limite" in args:                   # rotina da madrugada: baixa anexos de qualquer tamanho
         global MAX_MB_ANEXO
@@ -4402,7 +4404,9 @@ async def main():
                 itens = [por_numero.get(so_digitos(n), {"numero": n, "coluna": "(informado)"}) for n in so_estes]
             print(f"{len(itens)} processo(s) para coletar.")
             if not so_estes:
-                print("Varredura completa: todos os processos serão abertos." if completa else
+                print("Varredura completa: abre os processos que se mexeram na ordem da caixa (o resto reaproveita a "
+                      "última coleta)." if completa and conferida and not todos else "Varredura completa: todos os processos serão abertos."
+                      if completa else
                       f"Varredura rápida: processos parados há mais de {DIAS_PARADO} dias e conferidos nos últimos "
                       f"{VERIFICAR_PARADOS_A_CADA_DIAS} dias não serão reabertos.")
             pulados = 0
@@ -4420,7 +4424,8 @@ async def main():
                 pasta_proc = pasta_dia / slug(it["numero"])
                 reg = registro_basico(it, unidade)
                 print(f"[{n}/{len(itens)}] {it['numero']}")
-                pulo = (None if (so_estes or completa or it.get("nao_visualizado") or so_digitos(it["numero"]) in mudaram)
+                # 2026-11-26.13 (dono): todo andamento muda a posição na caixa; a completa também só abre quem se mexeu
+                pulo = (None if (so_estes or todos or it.get("nao_visualizado") or so_digitos(it["numero"]) in mudaram)
                         else (pular_pela_ordem(it["numero"]) if conferida else None) or pode_pular(it["numero"]))
                 retomado = (completa_toda and it["numero"] in lidos_na_completa and so_digitos(it["numero"]) not in mudaram
                             and (pasta_proc / "dados.json").exists())

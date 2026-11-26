@@ -560,7 +560,7 @@ def lista_incompleta(ultimas, sigla=None):
 def cmd_varrer(texto):
     numeros = N.numeros_do_texto(texto)
     palavras_extra = [w for w in texto.split()[1:]
-                      if not re.fullmatch(r"complet[ao]|tud[oa]|r[aá]pid[ao]|sem|limite|aceitar|visualizar", w, re.I)]
+                      if not re.fullmatch(r"complet[ao]|tud[oa]|todos|r[aá]pid[ao]|sem|limite|aceitar|visualizar", w, re.I)]
     aceitar_menor = bool(re.search(r"\baceitar\b", texto, re.I))     # redistribuição real: aceita a lista menor
     sem_limite = bool(re.search(r"sem\s*limite", texto, re.I))
     visualizar = bool(re.search(r"\bvisualizar\b", texto, re.I))   # 👁️ da caixa: abre mesmo em vermelho
@@ -570,6 +570,7 @@ def cmd_varrer(texto):
         return
     unico = len(numeros) == 1
     completa = bool(re.search(r"\bcomplet", texto, re.I)) and not numeros
+    todos = completa and bool(re.search(r"\btodos\b", texto, re.I))   # 2026-11-26.13: só o botão abre todos
     alvo = f"do processo {numeros[0]}" if unico else (f"de {len(numeros)} processos" if numeros else
                                                       ("completa da caixa" if completa else "da caixa"))
     painel = N.Painel(f"Atualização do processo {numeros[0]}" if unico else f"Atualização de {len(numeros)} processos" if numeros
@@ -716,6 +717,7 @@ def cmd_varrer(texto):
             seguir_com_a_analise()   # antes disparava também o rotina_continuar, que a análise já chama ao terminar
 
     N.rodar_em_segundo_plano(f"varredura {alvo}", [N.PY, "sei_caixa.py", *numeros, *(["--completa"] if completa else []),
+                                                 *(["--todos"] if todos else []),
                                                  *(["--sem-limite"] if sem_limite else []),
                                                  *(["--abrir-nao-visualizado"] if visualizar and unico else [])],
                            fim, ao_ler=ao_ler, painel=painel,
