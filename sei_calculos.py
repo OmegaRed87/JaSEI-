@@ -632,7 +632,7 @@ def conferir_rede(conf, ent):
                      f"{t['mat'].lower()}; {conta}. Valor fora da faixa só com estudo específico justificado.",
                      f"{DIR}, item 4.9, inciso III", fonte=fo)
             t["tc_j"] = t["tc"] + (L / V / 60 if V > 0 else 0)
-            Vp_ = velocidade(dn, n, I, lamina_de(min(t["Q_p"] / Qp, QQ_MAX)) or Y_QMAX) if Qp else 0
+            Vp_ = velocidade(dn, n, I, lamina_de(min(t["Q_p"] / Qp, QQ_MAX))) if Qp else 0
             t["tc_j_p"] = t["tc_p"] + (L / Vp_ / 60 if Vp_ > 0 else 0)
         for a in afl:
             if a.get("cf_j") is None or t["cf_m"] is None:
@@ -681,9 +681,9 @@ def conferir_rede(conf, ent):
                      f"C = {fmt(c_norma)} e tc = {fmt(t['tc'], 1)} min).", f"{LEI}, art. 15; {DIR}, item 4.9.2",
                      fonte=fo)
         if t["v_proj"] is not None and t.get("V") and diverge(t["v_proj"], velocidade(dn, n, I, lamina_de(
-                min(t["Q_p"] / Qp, QQ_MAX)) or Y_QMAX)):
+                min(t["Q_p"] / Qp, QQ_MAX)))):
             item(sec, ref, "ALERTA", f"Velocidade declarada de {fmt(t['v_proj'])} m/s difere da calculada para a vazão "
-                 f"do projeto ({fmt(velocidade(dn, n, I, lamina_de(min(t['Q_p'] / Qp, QQ_MAX)) or Y_QMAX))} m/s, com "
+                 f"do projeto ({fmt(velocidade(dn, n, I, lamina_de(min(t['Q_p'] / Qp, QQ_MAX))))} m/s, com "
                  f"n = {fmt(n, 3)}); confira se o projeto informou a velocidade à seção plena.",
                  f"{DIR}, item 4.9.5, inciso V", fonte=fo)
         if t["hd_proj"] is not None and y is not None and Qp:

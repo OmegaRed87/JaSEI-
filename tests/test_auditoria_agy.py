@@ -420,5 +420,15 @@ class GoinfraRegimeTests(_Base):
         self.assertEqual({"1": 9.0}, gravado["desonerado"]["material"])
 
 
+class LaminaZeroTests(_Base):
+    def test_vazao_zero_da_velocidade_zero(self):
+        """agy C2 (Hydrogen): lamina_de(0) = 0.0 caía no "or Y_QMAX" e virava 93,8 % de lâmina."""
+        import inspect
+        import sei_calculos as C
+        self.assertEqual(0.0, C.velocidade(0.4, 0.013, 0.012, C.lamina_de(0.0)))
+        fonte = inspect.getsource(C)
+        self.assertNotIn("QQ_MAX)) or Y_QMAX", fonte)
+
+
 if __name__ == "__main__":
     unittest.main()
