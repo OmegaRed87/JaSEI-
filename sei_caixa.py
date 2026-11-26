@@ -1539,7 +1539,8 @@ def baixar_direto(url, cabecalhos, limite):
     import urllib.request
     abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open   # o Chrome do SEI não usa proxy
     with abrir(urllib.request.Request(url, headers=cabecalhos), timeout=120) as r:
-        if not sei_url(r.geturl()):              # redirecionado para fora do SEI
+        from urllib.parse import urlsplit
+        if urlsplit(r.geturl()).netloc != urlsplit(url).netloc:   # redirecionado para outro host (agy r5 A2)
             return "link fora do SEI: não baixado", None
         tipo = (r.headers.get("content-type") or "").lower()
         tam = int(r.headers.get("content-length") or 0)
