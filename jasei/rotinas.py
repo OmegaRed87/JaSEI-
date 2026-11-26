@@ -911,6 +911,7 @@ def aprofundar_ate_o_fim(painel):
                 N.ATUAL.chat = chat_anterior
                 N.tarefa.nome = tarefa_anterior
             continue
+        CC.rever_noite()                          # 2026-11-26.11: outra conta passou à frente no plano da noite?
         Q.plano_atualizado(15)
         pode_f, motivo = Q.fundo_permite()
         if not pode_f and CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa")):
@@ -1415,7 +1416,7 @@ def relogio_da_rotina():
         g.__name__ = f.__name__
         return g
 
-    relogios = (noturna, recuperacao, so_destravado(Q.abrir_janela_se_preciso), so_destravado(completa_relogio),
+    relogios = (noturna, recuperacao, so_destravado(CC.plano_noite_relogio), so_destravado(Q.abrir_janela_se_preciso), so_destravado(completa_relogio),
                 so_destravado(R.acomp_relogio), so_destravado(conferencia_leve_relogio),
                 so_destravado(melhoria_relogio), so_destravado(E.portal_relogio), R.relatorio_relogio, R.relatorio_diario_relogio,
                 sem_agora(R.relacionados_relogio), sem_agora(R.afastamentos_relogio))

@@ -790,16 +790,23 @@ def contar_virada(fim):
         gravar_cota(c)
 
 
+def noite_de_rotina(agora, hora):
+    """Data da rotina da noite se agora está entre hora e ROTINA_HORA de uma noite com rotina; senão None.
+    O dia que importa é o da ROTINA, não o de agora: com a rotina à meia-noite, o disparo das 23:55 cai na véspera,
+    e conferir agora.weekday() barraria todas as noites em silêncio."""
+    data_rotina = (agora + timedelta(days=1)).date() if N._hm(hora) > N._hm(N.ROTINA_HORA) else agora.date()
+    if data_rotina.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(data_rotina) \
+            or not N.no_intervalo(hora, N.ROTINA_HORA, agora):
+        return None
+    return data_rotina
+
+
 def abrir_janela_se_preciso(agora):
     """COTA_ABRIR_JANELA_AS (opcional): chamada mínima ao Claude antes da rotina, para a janela vencer
     cedo e caber uma segunda janela inteira antes de COTA_LIVRE_AS."""
     if not (N.COTA_ABRIR_JANELA_AS and N.ROTINA_ATIVA and N.ANALISE_ATIVA):
         return
-    # O dia que importa é o da ROTINA, não o de agora: com a rotina à meia-noite, o disparo das
-    # 23:55 cai na véspera, e conferir agora.weekday() barraria todas as noites em silêncio.
-    data_rotina = (agora + timedelta(days=1)).date() if N._hm(N.COTA_ABRIR_JANELA_AS) > N._hm(N.ROTINA_HORA) else agora.date()
-    dia_da_rotina = data_rotina.weekday()
-    if dia_da_rotina not in N.ROTINA_DIAS or not N.dia_com_expediente(data_rotina) or not N.no_intervalo(N.COTA_ABRIR_JANELA_AS, N.ROTINA_HORA, agora):
+    if not noite_de_rotina(agora, N.COTA_ABRIR_JANELA_AS):
         return
     if ler_cota().get("aberta_em") == agora.date().isoformat() or janela_atual(agora) or not AN.achar_claude():
         return

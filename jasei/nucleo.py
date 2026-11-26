@@ -188,6 +188,8 @@ FUNDO_DE_DIA = False            # False = fora da reta final e das viradas, as p
 # Como o fundo decide: compara quanto do limite semanal já foi usado com o teto do dia. O tamanho da semana é aprendido:
 # pelo limite semanal (quando bate), pelas leituras que você manda (/cota semana 35%) e, enquanto não há
 # nenhuma medida, por uma estimativa prudente a partir do tamanho da janela de 5 h.
+PLANO_NOITE_AS = "23:50"        # 2026-11-26.11: lê o uso das contas do Claude e escolhe a ordem da noite (contas_claude.plano_noite);
+                                # a leitura de cada conta já abre a janela de 5 h dela, que vira antes da manhã
 COTA_ABRIR_JANELA_AS = "23:55"  # chamada mínima ao Claude nesse horário (nas noites de rotina, antes de ROTINA_HORA): a janela
 
                                 # de 5 h começa junto com a rotina e reinicia ~1h, e cabe outra inteira (1h–6h) antes das 8h.

@@ -3,7 +3,7 @@ Cada perfil é uma pasta de configuração do Claude Code; a conta 1 é a padrã
 import json
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import jasei.nucleo as N  # noqa: E402,F401
@@ -104,8 +104,10 @@ def guardar_uso(pid, leitura):
     try:                                         # só informativo: não pode derrubar a leitura do plano
         with TRAVA:
             d = ler()
-            d.setdefault("uso", {})[pid] = {k: v for k, v in leitura.items() if k in
-                                            ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")}
+            i = identidade(pid)
+            d.setdefault("uso", {})[pid] = {**{k: v for k, v in leitura.items() if k in
+                                               ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")},
+                                            "email": i.get("email", ""), "org": i.get("org", "")}
             _gravar(d)
     except Exception as e:
         N.evento("erro", onde="contas_claude.guardar_uso", erro=repr(e)[:200])
@@ -248,7 +250,13 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
         original = ativo()
         ids = [p["id"] for p in d["perfis"]]
         k = ids.index(original)
-        for pid in ids[k + 1:] + ids[:k]:
+        candidatas = ids[k + 1:] + ids[:k]
+        if Q.periodo_atual(agora) == "noturna":   # noite: a ordem do plano (a que vira primeiro antes), não a dos números
+            PULAR[original] = time.time() + PULAR_S
+            atualizar_leituras(agora)
+            plano = [a["pid"] for a in ordem(agora) if a["pode"] and a["pid"] != original]
+            candidatas = plano + [p for p in candidatas if p not in plano]
+        for pid in candidatas:
             if _bloqueada_salva(pid, agora) or not usar(pid, por="troca automática")[0]:
                 continue
             if Q.ler_plano_auto(forcar=True) and not esgotada(previsto, regra_manha, agora, so_limite_real):
@@ -271,6 +279,220 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
             cedo = min(r.replace("T", " ")[:16] for r in reinicios) if reinicios else ""
             N.enviar("🛑 <b>Nenhuma conta do Claude pode ser usada agora.</b>\nEspero o limite voltar"
                      + (f" (o mais cedo volta em {N.esc(cedo)})." if cedo else "."), html=True, chat=N.CHAT_ID)
+        return None
+
+
+# ---------------------------------------------------------------- plano da noite (2026-11-26.11)
+# Pedido do dono: antes das profundas da madrugada, olhar as 3 contas e usar primeiro a que vira a semana mais cedo
+# (o que sobra nela se perde na virada), cada uma até o próprio teto: o degrau da semana pelas horas até a virada
+# DELA (TETO_SEMANA_HORAS; reta final = tudo) e TETO_JANELA_NOITE na janela de 5 h. Acabou a folga de uma, passa
+# para a próxima da ordem; se uma conta da frente volta a ter folga (a janela de 5 h dela virou), volta para ela.
+PULAR = {}                        # pid → time.time() até quando a noite não volta a ela (a troca a achou esgotada)
+PULAR_S = 30 * 60
+REVER_S = 10 * 60                 # durante a noite, reavalia a ordem no máximo a cada 10 min (entre uma análise e outra)
+MARGEM_FOLGA = 0.02               # menos que isso de folga na semana não compensa começar uma profunda
+LEITURA_VELHA_H = 6               # leitura mais antiga que isso é refeita antes de decidir (a conta pode ter sido usada à mão)
+_revisto = 0.0
+
+
+def _hora(txt):
+    try:
+        return datetime.fromisoformat(txt) if txt else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _cota_salva(pid):
+    """Cota guardada da conta (a da conta em uso é a ativa): dá a virada e as medidas dela."""
+    import jasei.cota_claude as Q
+    if pid == ativo():
+        return Q.ler_cota()
+    i = identidade(pid)
+    if not i.get("email"):
+        return {}
+    base = Q.arq_cota_de({"email": i["email"], "org": i.get("org", ""), "plano": ""})
+    arqs = sorted(Q.PASTA_COTAS.glob(base.stem + "*.json"), key=lambda f: f.stat().st_mtime)
+    try:
+        return json.loads(arqs[-1].read_text(encoding="utf-8")) if arqs else {}
+    except Exception:
+        return {}
+
+
+def leitura_vale(pid, agora=None):
+    """A leitura guardada ainda descreve esta conta? Não vale se o perfil passou a ter outro login, se a virada da
+    semana lida já passou (a nova data só a conta diz) ou se a leitura tem mais de LEITURA_VELHA_H horas."""
+    agora = agora or datetime.now()
+    u = (ler().get("uso") or {}).get(pid) or {}
+    i = identidade(pid)
+    if not u.get("lido_em") or (u.get("email") or "") != i.get("email", "") or (u.get("org") or "") != i.get("org", ""):
+        return False
+    virada, lido = _hora(u.get("semana_reinicia")), _hora(u.get("lido_em"))
+    if virada and virada <= agora:
+        return False
+    return bool(lido) and agora - lido <= timedelta(hours=LEITURA_VELHA_H)
+
+
+def atualizar_leituras(agora=None, todas=False):
+    """Lê de novo as contas cuja leitura não vale mais (ou todas): cada uma com o próprio login, sem trocar."""
+    for p in ler()["perfis"]:
+        if todas or not leitura_vale(p["id"], agora):
+            ler_uso(p["id"])
+
+
+def avaliar(pid, agora=None):
+    """Quanto a conta ainda pode ser usada nesta noite, pelo uso REAL lido nela (registro "uso").
+    {"pid", "pode", "folga" (fração da semana, None sem leitura), "limite", "usado", "virada", "reta", "motivo"}."""
+    import jasei.cota_claude as Q
+    agora = agora or datetime.now()
+    u = (ler().get("uso") or {}).get(pid) or {}
+    av = {"pid": pid, "pode": False, "folga": None, "limite": None, "usado": None, "virada": None, "reta": False,
+          "motivo": ""}
+    if not identidade(pid).get("email"):
+        av["motivo"] = "sem login"
+        return av
+    s, s_fim = u.get("sessao_pct"), _hora(u.get("sessao_reinicia"))
+    if s_fim and s_fim <= agora:
+        s = 0.0                                  # a janela de 5 h da leitura já virou
+    if not leitura_vale(pid, agora):             # sem leitura válida desta conta: não supõe nada
+        av["motivo"] = "uso desta conta ainda não lido (ou a leitura é de antes da virada ou de outro login)"
+        return av
+    w, virada = u.get("semana_pct"), _hora(u.get("semana_reinicia"))
+    c = _cota_salva(pid)
+    if not virada and c and w is not None:       # a conta não disse a virada nesta leitura: a última que ela disse
+        virada = Q.proximo_reset_semanal(agora, c)
+    av["virada"], av["usado"] = virada, w
+    if w is not None:
+        faltam = (virada - agora).total_seconds() / 3600 if virada else None
+        av["reta"] = faltam is not None and faltam <= N.RETA_FINAL_H
+        if av["reta"] or faltam is None:
+            limite = 1.0                         # reta final: usa tudo antes da virada (sem virada conhecida: só o 5 h conta)
+        else:
+            limite = next((t for h, t in N.TETO_SEMANA_HORAS if faltam >= h), 1.0)
+            try:
+                piso = Q.piso_semana(agora, c) if c.get("reset_semanal") else None
+                limite = max(limite, piso) if piso is not None else limite
+            except Exception:
+                pass
+        av["limite"], av["folga"] = limite, round(limite - w, 4)
+    if _bloqueada_salva(pid, agora):
+        av["motivo"] = "limite esgotado (bloqueio guardado)"
+    elif PULAR.get(pid, 0) > time.time():
+        av["motivo"] = "esgotada há pouco nesta noite"
+    elif s is not None and s >= N.TETO_JANELA_NOITE:
+        av["motivo"] = f"janela de 5 h em {_pct(s)} (teto da noite {_pct(N.TETO_JANELA_NOITE)})" + (
+            f", vira às {s_fim:%H:%M}" if s_fim else "")
+    elif av["folga"] is not None and av["folga"] <= MARGEM_FOLGA:
+        av["motivo"] = f"semana em {_pct(w)}, teto de agora {_pct(av['limite'])}"
+    else:
+        av["pode"] = True
+    return av
+
+
+def _chave(a):
+    """Ordem da noite: reta final antes; depois a que vira a semana mais cedo; empate, a de maior folga."""
+    return (not a["reta"], a["virada"] or datetime.max, -(a["folga"] if a["folga"] is not None else 0.0))
+
+
+def ordem(agora=None):
+    """Avaliação de todas as contas: as que podem, na ordem da noite, e depois as que não podem."""
+    agora = agora or datetime.now()
+    avs = [avaliar(p["id"], agora) for p in ler()["perfis"]]
+    return sorted([a for a in avs if a["pode"]], key=_chave) + [a for a in avs if not a["pode"]]
+
+
+def _linha_plano(a, i=None):
+    cab = f"{i}. " if i else "• "
+    partes = [f"{cab}<b>{nome(a['pid'])}</b>" + (" 🏁 reta final" if a["reta"] else "")]
+    if a["usado"] is not None:
+        partes.append(f"    📅 semana {_pct(a['usado'])} de {_pct(a['limite'])} permitidos agora")
+    if a["virada"]:
+        partes.append(f"    🔄 vira {N.esc(a['virada'].strftime('%d/%m %H:%M'))}")
+    if not a["pode"]:
+        partes.append(f"    ⛔ {N.esc(a['motivo'])}")
+    return "\n".join(partes)
+
+
+def plano_noite(agora=None, ler_agora=True):
+    """Antes da rotina da noite: lê o uso real das contas (cada leitura abre a janela de 5 h da conta), escolhe a primeira
+    da ordem e avisa o administrador. Devolve a ordem (ids das que podem)."""
+    agora = agora or datetime.now()
+    d = ler(criar=True)
+    if not d.get("auto") or len(d["perfis"]) < 2:
+        return []
+    if ler_agora:
+        atualizar_leituras(agora, todas=True)    # cada leitura também abre a janela de 5 h da conta
+    PULAR.clear()
+    avs = ordem(agora)
+    pode = [a for a in avs if a["pode"]]
+    antes = ativo()
+    if pode and pode[0]["pid"] != antes:
+        usar(pode[0]["pid"], por="plano da noite")
+    with TRAVA:
+        d = ler()
+        d["noite"] = {"data": agora.date().isoformat(), "ordem": [a["pid"] for a in pode]}
+        _gravar(d)
+    N.evento("conta_claude", etapa="plano_noite", ordem=[a["pid"] for a in pode], de=antes, para=ativo(),
+             folgas={a["pid"]: a["folga"] for a in avs})
+    linhas = ["🌙 <b>Plano das contas para a noite</b>", ""]
+    if pode:
+        linhas += ["Uso nesta ordem, cada uma até o teto dela; acabou uma, passo para a próxima:", ""]
+        linhas.append("\n\n".join(_linha_plano(a, i) for i, a in enumerate(pode, 1)))
+    else:
+        linhas.append("⛔ Nenhuma conta tem folga agora. Tento de novo quando um limite virar.")
+    fora = [a for a in avs if not a["pode"]]
+    if fora:
+        linhas += ["", "", "<b>Fora da noite por enquanto</b>", "", "\n\n".join(_linha_plano(a) for a in fora)]
+    linhas += ["", "", f"✅ Começo pela {nome(ativo())}."]
+    N.enviar("\n".join(linhas), html=True, chat=N.CHAT_ID)
+    return [a["pid"] for a in pode]
+
+
+def plano_noite_relogio(agora):
+    """Relógio: uma vez por noite de rotina, entre PLANO_NOITE_AS e ROTINA_HORA."""
+    import jasei.cota_claude as Q
+    if not (N.ROTINA_ATIVA and N.ANALISE_ATIVA) or not arq().exists():
+        return
+    data = Q.noite_de_rotina(agora, N.PLANO_NOITE_AS)
+    if not data or (ler().get("noite") or {}).get("data") == agora.date().isoformat():
+        return
+    plano_noite(agora)
+
+
+def rever_noite(agora=None):
+    """Durante a rotina da noite, entre uma análise e outra: se uma conta passou à frente da em uso (a janela de 5 h
+    dela virou, ou a em uso chegou ao teto), troca. Devolve o id da nova conta ou None."""
+    global _revisto
+    import jasei.cota_claude as Q
+    agora = agora or datetime.now()
+    if not arq().exists() or time.time() - _revisto < REVER_S or Q.periodo_atual(agora) != "noturna":
+        return None
+    _revisto = time.time()
+    try:
+        with TROCA:
+            d = ler()
+            if not d.get("auto") or len(d["perfis"]) < 2:
+                return None
+            atual = ativo()
+            atualizar_leituras(agora)            # a virada de cada conta vem da leitura dela, nunca de conta feita aqui
+            pode = [a for a in ordem(agora) if a["pode"]]
+            if not pode or pode[0]["pid"] == atual:
+                return None
+            mesma = next((a for a in pode if a["pid"] == atual), None)
+            if mesma and _chave(mesma) <= _chave(pode[0]):
+                return None
+            novo = pode[0]["pid"]
+            if not usar(novo, por="plano da noite")[0]:
+                PULAR[novo] = time.time() + PULAR_S
+                return None
+            if Q.ler_plano_auto(forcar=True) and esgotada(Q.custo_previsto("minuciosa"), True, agora):
+                PULAR[novo] = time.time() + PULAR_S    # a leitura nova discorda da guardada: volta e não insiste
+                usar(atual, por="plano da noite (volta)")
+                return None
+            N.enviar(f"🌙 <b>Troquei de conta do Claude</b>\n\nSaí da {nome(atual)} e passei para a {nome(novo)}, "
+                     "que está na frente no plano da noite.\n\n" + _linha_plano(pode[0]), html=True, chat=N.CHAT_ID)
+            return novo
+    except Exception as e:
+        N.evento("erro", onde="contas_claude.rever_noite", erro=repr(e)[:300])
         return None
 
 
