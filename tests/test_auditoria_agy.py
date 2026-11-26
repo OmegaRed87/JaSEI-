@@ -353,5 +353,18 @@ class PainelMatriculaTests(_Base):
             self.assertNotEqual("aguardando", A.situacao_do_pedido(pedido, agora=agora)["situacao"])
 
 
+class RotinaNoturnaErroTests(_Base):
+    def test_erro_encerra_a_rotina(self):
+        """agy r4 A5: exceção em rotina_noturna deixava ROTINA["em_curso"] = True até reiniciar."""
+        RT = sei_bot.RT
+        rotina = {"em_curso": True, "etapa": "varredura"}
+        with patch.object(RT, "ROTINA", rotina), patch.object(RT, "_rotina_noturna", side_effect=RuntimeError("x")), \
+                patch.object(RT, "gravar_rotina", side_effect=lambda **k: rotina.update(k)), patch.object(N, "enviar"), \
+                patch.object(N, "evento"):
+            RT.rotina_noturna()
+        self.assertFalse(rotina["em_curso"])
+        self.assertEqual("interrompida", rotina["etapa"])
+
+
 if __name__ == "__main__":
     unittest.main()

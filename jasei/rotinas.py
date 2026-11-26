@@ -983,6 +983,19 @@ def ocupar_na_rotina(nome):
 
 
 def rotina_noturna():
+    """Erro no meio deixava ROTINA["em_curso"] ligado até reiniciar: travava a conferência de 2 em 2 h, a
+    recuperação da manhã, as análises de fundo e o Pergunte de quem não é administrador (agy r4 A5)."""
+    try:
+        _rotina_noturna()
+    except Exception as e:
+        N.evento("erro", onde="rotina_noturna", erro=repr(e)[:300])
+        if ROTINA.get("em_curso"):
+            gravar_rotina(em_curso=False, etapa="interrompida", parou_em=ROTINA.get("etapa", "varredura"))
+        N.enviar("⚠️ A rotina desta noite parou por um erro e foi encerrada. A recuperação da manhã cuida do que "
+                 f"faltou.\n<code>{N.h_(repr(e))[:200]}</code>", html=True, chat=N.CHAT_ID)
+
+
+def _rotina_noturna():
     """Seg a sex, ROTINA_HORA: varredura completa → análise (novidades e pendentes) → aprofunda triagens →
     verifica as saídas. Mensagens silenciosas; o resumo fica para a manhã."""
     if N.KILL["ativo"]:
