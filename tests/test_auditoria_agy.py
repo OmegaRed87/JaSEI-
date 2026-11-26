@@ -115,5 +115,25 @@ class RegrasClaudeTests(unittest.TestCase):
             self.assertIn(f"Edit(//home/x/sei_coleta/{pasta}/**)", regras)
 
 
+class PermissoesTests(unittest.TestCase):
+    def setUp(self):
+        for p in (patch.object(US, "sem_caixa", return_value=False), patch.object(US, "tem_ferramenta", return_value=True)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_servidor_atualiza_um_processo(self):
+        """agy A26: o botão 🔄 Atualizar do SEI (var:) aparecia para o servidor e sempre dava 🔒."""
+        self.assertTrue(US.permitido("servidor", comando="/varrer", texto="/varrer 25180000039803"))
+        self.assertFalse(US.permitido("servidor", comando="/varrer", texto="/varrer"))
+        self.assertFalse(US.permitido("servidor", comando="/varrer", texto="/varrer completa"))
+        self.assertFalse(US.permitido("servidor", comando="/varrer", texto="/varrer 25180000039803 26180000036710"))
+        self.assertFalse(US.permitido("observador", comando="/varrer", texto="/varrer 25180000039803"))
+
+    def test_observador_nao_confere_medicao(self):
+        """agy A25: mdc: (roda o Claude) estava liberado para observador."""
+        self.assertFalse(US.permitido("observador", botao="mdc:25180000039803"))
+        self.assertTrue(US.permitido("servidor", botao="mdc:25180000039803"))
+
+
 if __name__ == "__main__":
     unittest.main()

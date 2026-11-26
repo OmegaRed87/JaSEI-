@@ -95,7 +95,7 @@ SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar
             "/acompanhar", "/desacompanhar", "/marcar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias"}
 BOTOES_COMPLETO = ("anl:", "var:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
-                   "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "dmr:",
+                   "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "mdc:", "dmr:",
                    "lp:", "lm:", "lq:", "lx:", "op:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
@@ -300,6 +300,9 @@ def permitido(nivel, comando="", texto="", botao=""):
         return pode_ver_desempenho(nivel)
     if botao == "pg:meu":                       # 📊 Painel: link direto para quem já tem acesso ao painel
         return nivel in NIVEIS_PAINEL
+    if (comando == "/varrer" and nivel in TRABALHAM and len(N.numeros_do_texto(texto)) == 1
+            and not re.search(r"complet|tud[oa]|sem\s*limite|aceitar", texto, re.I)):
+        return True                             # 🔄 Atualizar do SEI de UM processo (botão var: do cartão; agy A26)
     if comando in SO_ADMIN or botao.startswith(BOTOES_ADMIN):
         return False
     if comando == "/palavras" and re.search(r"^\S+\s+[+-]", texto):
