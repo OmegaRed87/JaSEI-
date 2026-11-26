@@ -1573,7 +1573,7 @@ def retomar_depois_de_reiniciar(ex, rot):
     if re.search(r"varredura", tarefa_antes, re.I):
         botoes.append([N.b("🔄 Varrer de novo", "rz:varrer")])
     elif re.search(r"análise da caixa|triagem", tarefa_antes, re.I):
-        botoes.append([N.b("🧠 Continuar a análise", "rz:analise")])
+        botoes.append([N.b("🧠 Continuar a análise", "rz:analise_avulsa")])   # "rz:analise" é o da rotina (agy r4 A1)
     botoes.append([N.b("✖️ Deixar como está", "rz:nada")])
     RETOMADA.update(id=RETOMADA["id"] + 1, escolhido=False)
     rid = RETOMADA["id"]
@@ -1629,7 +1629,7 @@ def escolher_retomada(opcao, automatico=False):
     if opcao == "varrer":
         CM.cmd_varrer("/varrer completa")
         return
-    if opcao == "analise":
+    if opcao == "analise_avulsa":
         if not N.tarefa.ocupar("análise da caixa"):
             N.enviar(N.msg_ocupado())
             return

@@ -366,5 +366,25 @@ class RotinaNoturnaErroTests(_Base):
         self.assertEqual("interrompida", rotina["etapa"])
 
 
+class RetomadaAnaliseTests(_Base):
+    def test_analise_da_rotina_respeita_o_horario(self):
+        """agy r4 A1: "rz:analise" caía no ramo avulso (return antes) e analisava de dia, sem conferir o horário."""
+        RT, AN = sei_bot.RT, sei_bot.AN
+        rotina = {"em_curso": True}
+        with patch.dict(RT.RETOMADA, {"escolhido": False, "msg": None}), patch.object(AN, "dentro_da_rotina", return_value=False), \
+                patch.object(RT, "gravar_rotina", side_effect=lambda **k: rotina.update(k)), patch.object(N, "enviar"), \
+                patch.object(N, "em_thread") as th, patch.object(N, "evento"), patch.object(N.tarefa, "ocupar", return_value=True):
+            RT.escolher_retomada("analise")
+        th.assert_not_called()
+        self.assertFalse(rotina["em_curso"])
+
+    def test_botao_avulso_continua_a_analise(self):
+        RT, AN = sei_bot.RT, sei_bot.AN
+        with patch.dict(RT.RETOMADA, {"escolhido": False, "msg": None}), patch.object(N, "enviar"), \
+                patch.object(N, "em_thread") as th, patch.object(N, "evento"), patch.object(N.tarefa, "ocupar", return_value=True):
+            RT.escolher_retomada("analise_avulsa")
+        th.assert_called_once_with(AN.analisar_caixa_em_lotes)
+
+
 if __name__ == "__main__":
     unittest.main()
