@@ -341,6 +341,7 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
             achar("atenção", ws.title, "", "BDI não lido (esperado 'BDI =' com o valor na célula ao lado)")
         abas.append(ws.title)
         soma_grupo, soma_totais, total_aba = 0.0, 0.0, 0.0
+        grupo_aberto = False                    # grupo com item somando 0,00 ainda é grupo (agy C5)
         for r in range(lin + 2, ws.max_row + 1):
             g = lambda campo: ws.cell(r, cols[campo]).value if campo in cols else None
             item, desc = g("item"), g("descricao")
@@ -367,12 +368,12 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                       f"item {item}: unitário gravado como texto ('{g('unit')}'); confira a fórmula (UPPER no PROCV?)")
             tot = num(g("total"))
             if not servico and tot is not None and unit is None and parc is None:
-                if soma_grupo:                                  # total do grupo = soma dos parciais acima
+                if grupo_aberto:                                # total do grupo = soma dos parciais acima
                     if abs(tot - soma_grupo) > 0.05:
                         achar("erro", ws.title, ws.cell(r, cols["total"]).coordinate,
                               f"total do grupo {brl(tot)} ≠ soma dos parciais {brl(soma_grupo)}")
                     soma_totais += tot
-                    soma_grupo = 0.0
+                    soma_grupo, grupo_aberto = 0.0, False
                 elif soma_totais:                               # total da aba = soma dos totais dos grupos
                     if abs(tot - soma_totais) > 0.05:
                         achar("erro", ws.title, ws.cell(r, cols["total"]).coordinate,
@@ -429,6 +430,7 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                     achar("erro", ws.title, ws.cell(r, cols["parcial"]).coordinate,
                           f"{ref}: parcial {brl(parc)} ≠ quantidade × unitário c/ BDI ({brl(esperado)})")
                 soma_grupo += parc
+                grupo_aberto = True
             if q is not None and q <= 0:
                 achar("atenção", ws.title, ws.cell(r, cols["quant"]).coordinate, f"{ref}: quantidade {q}")
             elif q is not None and abs(q * 100 - round(q * 100)) > 1e-6:
@@ -507,7 +509,7 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                     if oficial is not None and abs(oficial - unit) > TOL:
                         achar("erro", ws.title, ws.cell(r, cols["unit"]).coordinate,
                               f"{ref}: {chave[0]} {cod} {brl(unit)} na planilha, {brl(oficial)} na tabela oficial")
-        totais_abas[ws.title] = round(total_aba + soma_totais, 2)    # aba sem linha de total geral
+        totais_abas[ws.title] = round(total_aba + soma_totais + soma_grupo, 2)   # aba sem linha de total (agy C5)
 
     # vínculos: data-base das tabelas usadas × declarada
     usados = {}

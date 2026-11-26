@@ -443,5 +443,29 @@ class BdiCabecalhoTests(_Base):
         self.assertAlmostEqual(0.1402, reduzido)
 
 
+class TotaisDoOrcamentoTests(_Base):
+    def test_grupo_zerado_nao_vira_total_da_aba(self):
+        """agy C5 (Hydrogen): grupo cujos itens somam 0,00 caía no ramo "total da aba" (erro falso e soma perdida)."""
+        import tempfile
+        import openpyxl
+        import sei_orcamento as O
+        from tests.test_orcamento_confiabilidade import planilha
+        with tempfile.TemporaryDirectory() as tmp:
+            arq = planilha(tmp, "orc_Onerado.xlsx", [("1.1", "SINAPI REF.", "103689", "PLACA", 1, 409.84, False, "x")])
+            wb = openpyxl.load_workbook(arq)
+            ws = wb["PAV"]
+            p1 = ws["J9"].value
+            ws["K10"] = p1                                           # total do grupo 1
+            for c, v in zip("ABCDEGHIJ", ["2.1", "SINAPI REF.", "103689", "PLACA", "UN", 0, 409.84, ws["I9"].value, 0.0]):
+                ws[f"{c}11"] = v                                     # grupo 2 com quantidade 0
+            ws["K12"] = 0.0                                          # total do grupo 2
+            ws["K13"] = p1                                           # total da aba
+            wb.save(arq)
+            res = O.conferir(arq, referencias=lambda f, m: {"onerado": {"composicao": {"103689": [409.84, "", ""]}},
+                                                             "desonerado": {}, "_mes": m})
+        erros = [a["texto"] for a in res["achados"] if a["nivel"] == "erro" and "total" in a["texto"]]
+        self.assertEqual([], erros)
+
+
 if __name__ == "__main__":
     unittest.main()
