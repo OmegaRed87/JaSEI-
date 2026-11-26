@@ -170,9 +170,10 @@ def avisar_rotina_em_curso(chat):
 #  - fundo gradual (laco_fundo, automático): à noite, enquanto o uso da semana estiver abaixo do teto do dia; a
 #    qualquer hora, nos últimos VIRADA_MIN min de uma janela de 5 h com sobra (viradas); na reta final (rotina da
 #    véspera do reinício semanal), tudo o que sobrar. A rotina faz as suas pela mesma regra (aprofundar_ate_o_fim).
-#  - contínua (/minuciosa, administrador): sem travas (pedido do Gustavo, 20/10/2026): não segue o teto da semana,
-#    a regra da manhã, a pausa semanal nem espera a rotina ou outra tarefa. Só espera quando o Claude diz que o
-#    limite do plano acabou de fato.
+#  - contínua (🔬 Aprofundar todas, /minuciosa ou /profunda, administrador): sem as travas do plano (dono, 26/11/2026;
+#    a 2026-11-22.7 tinha posto de volta a pausa semanal e o teto da janela): não segue o teto da semana nem da
+#    janela de 5 h, a previsão de consumo, a regra da manhã, a pausa semanal, a rotina ou outra tarefa. Só espera
+#    quando o limite do plano acabou de fato. Cada processo segue com o teto de consumo (TETO_CONSUMO_PROFUNDA_AUTO).
 MINUC = {"ativa": False, "parar": False, "feitos": 0, "falhas": 0, "atual": "", "fila": 0, "inicio": 0.0,
          "proc": None, "msg": None, "situacao": ""}
 FUNDO = {"atual": "", "chave": None, "proc": None, "ultima": ""}
@@ -207,8 +208,8 @@ def _painel_minuc(final=False):
              + (f"Agora: {MINUC['atual']}\n" if MINUC["atual"] and not final else "")
              + (f"{MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
              + f"Tempo: {N.duracao(time.time() - MINUC['inicio'])}\n\n"
-             "<i>Respeitam a pausa semanal, rodam sem o teto da semana e sem a reserva da manhã, junto com a "
-             f"rotina e as outras tarefas. Também esperam quando o limite do Claude acaba de fato (tento de novo a cada "
+             "<i>Usam o limite do plano sem as pausas que poupam a semana e a janela de 5 h, junto com a rotina e as "
+             f"outras tarefas. Só esperam quando o limite do Claude acaba de fato (tento de novo a cada "
              f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>")
     botoes = None if final else {"inline_keyboard": [[N.b("🛑 Parar a sequência", "go:parar_minuc")]]}
     MINUC["msg"] = N.editar(MINUC["msg"], texto, botoes=botoes, chat=N.CHAT_ID, so_editar=bool(MINUC["msg"])) or MINUC["msg"]
@@ -429,6 +430,15 @@ def minuciosa_de_fundo(numero, origem="fundo"):
 
 
 def _cota_minuciosa_de_fundo(origem):
+    if origem == "continua":            # 🔬 Aprofundar todas (dono, 26/11/2026): sem as travas do plano; só o limite real
+        try:
+            volta = datetime.fromisoformat(Q.ler_cota().get("bloqueado_ate") or "")
+        except (TypeError, ValueError):
+            return True
+        if volta <= datetime.now():
+            return True
+        MINUC["situacao"] = f"o limite do Claude acabou e volta às {volta:%H:%M}"
+        return False
     pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False)
     if not pode and origem == "continua":
         MINUC["situacao"] = motivo
@@ -582,9 +592,9 @@ def laco_fundo():
 
 def minuciosa_continua():
     """Análise profunda dos processos da caixa, um a um, sem ocupar a vaga das tarefas.
-    2026-11-22.7: respeita a pausa semanal, o bloqueio até o reinício e o teto da janela.
-    Continua livre da reserva da manhã, da previsão de consumo e das travas de rotina e de outras tarefas.
-    Se o Claude responder que o limite acabou, espera ROTINA_ESPERA_LIMITE_MIN e tenta de novo.
+    Sem as travas do plano (dono, 26/11/2026): ignora pausa semanal, tetos da semana e da janela, previsão de consumo,
+    reserva da manhã, rotina e outras tarefas. Só espera o limite real: o reinício já informado pelo Claude
+    (bloqueado_ate) ou, se o Claude responder que o limite acabou, ROTINA_ESPERA_LIMITE_MIN antes de tentar de novo.
     A fila é recalculada a cada processo (nada é refeito). Para com ⏹️ ou quando não houver mais o que aprofundar."""
     if MINUC["ativa"]:
         N.enviar("🔬 As análises aprofundadas em sequência já estão rodando.", chat=N.CHAT_ID)

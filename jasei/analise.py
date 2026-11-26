@@ -254,7 +254,8 @@ def marcar_interrompida(numero, consumo=None):
 
 def interrompida_pelo_teto(texto, saida, custo):
     """A profunda automática parou no teto de consumo (e não gravou)?"""
-    t = f"{texto} {saida}".lower()
+    # o Claude Code 2.1.332 (25/11/2026) põe "budget":0 em toda saída JSON; só conta o estouro de fato
+    t = re.sub(r'"budget"\s*:', "", f"{texto} {saida}".lower())
     return bool(TETO_CONSUMO_PROFUNDA_AUTO) and ("budget" in t or (custo or 0) >= TETO_CONSUMO_PROFUNDA_AUTO * 0.95)
 
 

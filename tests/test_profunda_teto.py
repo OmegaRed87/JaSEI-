@@ -23,6 +23,9 @@ class TetoTests(unittest.TestCase):
         self.assertTrue(sei_bot.AN.interrompida_pelo_teto("Error: exceeded max budget", "", 1.0))
         self.assertTrue(sei_bot.AN.interrompida_pelo_teto("", "", sei_bot.AN.TETO_CONSUMO_PROFUNDA_AUTO))
         self.assertFalse(sei_bot.AN.interrompida_pelo_teto("erro de rede", "", 0.4))
+        # Claude Code 2.1.332: toda saída JSON traz "refused":{...,"budget":0}
+        saida = '{"type":"result","refused":{"depth_limit":0,"concurrency_limit":0,"budget":0},"total_cost_usd":4.9}'
+        self.assertFalse(sei_bot.AN.interrompida_pelo_teto("análise gravada", saida, None))
 
 
 if __name__ == "__main__":

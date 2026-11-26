@@ -66,9 +66,9 @@ class TestRevisaoCodex20261123H(unittest.TestCase):
               patch.object(RT.subprocess, "Popen", side_effect=OSError("simulado")) as abrir):
             relogio.now.return_value = agora
             self.assertEqual(Q.custo_previsto("minuciosa"), 4)
-            self.assertEqual(RT._minuciosa_de_fundo(None, NUMERO, "continua", Path(tmp)), "reservada")
+            self.assertEqual(RT._minuciosa_de_fundo(None, NUMERO, "fundo", Path(tmp)), "reservada")
             abrir.assert_not_called()
-            self.assertIn("ultrapassaria", RT.MINUC["situacao"])
+            self.assertTrue(RT._cota_minuciosa_de_fundo("continua"))   # Aprofundar todas: sem o teto da janela
             preparar.assert_not_called()
 
             leitura = cota["leituras_janela"][0]
@@ -79,7 +79,7 @@ class TestRevisaoCodex20261123H(unittest.TestCase):
                 return "simulada"
 
             preparar.side_effect = preparar_com_nova_leitura
-            self.assertEqual(RT._minuciosa_de_fundo(None, NUMERO, "continua", Path(tmp)), "reservada")
+            self.assertEqual(RT._minuciosa_de_fundo(None, NUMERO, "fundo", Path(tmp)), "reservada")
             preparar.assert_called_once()
             abrir.assert_not_called()
 

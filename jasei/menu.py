@@ -179,7 +179,7 @@ MENUS = {
               "🧠 <b>Só novidades</b> · processos novos ou com andamento novo\n"
               "🧠 <b>Analisar processo</b> · análise de um processo\n"
               "📝 <b>Minutas</b> · documentos redigidos pelo Claude\n"
-              "🔬 <b>Aprofundar todas</b> · análises aprofundadas em sequência, sem esperar a noite\n\n"
+              "🔬 <b>Aprofundar todas</b> · análises aprofundadas em sequência, agora e sem as travas do plano\n\n"
               "<i>As análises gastam o limite de uso do Claude.</i>",
               [[N.b("🔄 Atualizar a caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
                [N.b("🔄 Atualizar processo", "ask:varrer")],
@@ -252,10 +252,10 @@ CONFIRMAR = {
                "(sem andamento há mais de 30 dias) conferidos nos últimos 3 dias são reaproveitados. Uma vez por "
                "semana a atualização vira varredura completa sozinha.", "/varrer"),
     "minuciosa": ("🔬 <b>Fazer agora as análises aprofundadas?</b>\nElas já rodam sozinhas, aos poucos, à noite. "
-                  "Isto faz todas agora, uma atrás da outra e junto com as outras tarefas, sem as pausas que poupam "
-                  f"o limite semanal do Claude (inclusive a folga das {N.COTA_LIVRE_AS}). Pode gastar o limite antes do "
-                  "expediente. Só espero quando o limite acaba de fato. Paro quando você tocar em 🛑 Parar ou quando "
-                  "não houver mais o que aprofundar.", "/minuciosa"),
+                  "Isto faz todas agora, uma atrás da outra e junto com as outras tarefas, usando o limite do plano "
+                  "sem as travas que poupam a semana e a janela de 5 h (nem a pausa semanal nem a folga das "
+                  f"{N.COTA_LIVRE_AS}). Pode gastar o limite da semana inteiro. Só espero quando o limite acaba de fato. "
+                  "Paro quando você tocar em 🛑 Parar ou quando não houver mais o que aprofundar.", "/minuciosa"),
     "varrer_completa": ("🔄 <b>Varredura completa?</b>\nAbro no SEI <b>todos</b> os processos da caixa, inclusive os "
                         "parados. Leva cerca de 2 h para 390 processos.", "/varrer completa"),
     "analisar": ("🧠 <b>Analisar a caixa toda?</b>\nPrimeiro as novidades, depois todos os processos sem análise, em "

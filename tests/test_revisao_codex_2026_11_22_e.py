@@ -31,9 +31,12 @@ class Revisao(unittest.TestCase):
         self.assertIn('somente as folhas abertas no campo "pranchas"', extracao)
         self.assertIn("abra TODAS as pranchas", extracao)
 
-    def test_b1_minuciosa_respeita_pausa_e_reinicio(self):
-        bloqueios = ({"semanal": "pausa"},
-                     {"bloqueado_ate": (datetime.now() + timedelta(hours=1)).isoformat()})
+    def test_b1_minuciosa_respeita_so_o_limite_real(self):
+        # dono, 26/11/2026: 🔬 Aprofundar todas ignora a pausa semanal; só o reinício informado pelo Claude segura
+        with patch.object(Q, "ler_cota", return_value={"semanal": "pausa"}), patch.dict(RT.MINUC):
+            self.assertTrue(RT._cota_minuciosa_de_fundo("continua"))
+            self.assertFalse(RT._cota_minuciosa_de_fundo("fundo"))
+        bloqueios = ({"bloqueado_ate": (datetime.now() + timedelta(hours=1)).isoformat()},)
         with patch.dict(N.KILL, ativo=False), patch.object(N, "PROTEGER_COTA", True), patch.dict(RT.FUNDO), \
                 patch.object(N, "evento"), patch.dict(RT.MINUC), \
                 patch.object(AN, "instrucao_de", return_value="simulada"), \
