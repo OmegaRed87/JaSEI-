@@ -19,7 +19,11 @@ trocou_em = 0.0                   # time.time() da última troca efetiva; chamad
 
 
 def arq():
-    """Resolvido na hora (e sem criar a pasta), para os testes nunca gravarem o registro real."""
+    """Resolvido na hora (e sem criar a pasta). Na suíte de testes o registro real fica invisível: sem ele não há troca
+    nem gravação de uso (um teste antigo chegou a gravar uso falso no registro real em 26/11)."""
+    import sys
+    if "unittest" in sys.modules:                # o robô nunca importa unittest; os testes das contas trocam arq()
+        return N.PRIVADO / "contas_claude.teste-nao-existe.json"
     return N.PRIVADO / "contas_claude.json"
 
 
