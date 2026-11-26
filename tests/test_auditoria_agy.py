@@ -9,7 +9,13 @@ import sei_preparar
 US, N = sei_bot.US, sei_bot.N
 
 
-class DocDaArvoreTests(unittest.TestCase):
+class _Base(unittest.TestCase):
+    """O roteador grava o chat na thread (N.ATUAL.chat); sem restaurar, os testes seguintes viram outro usuário."""
+    def setUp(self):
+        self.addCleanup(setattr, N.ATUAL, "chat", getattr(N.ATUAL, "chat", None))
+
+
+class DocDaArvoreTests(_Base):
     docs = [{"texto": "Despacho 1 (111)"}, {"texto": "Ofício 2 (222)"}, {"texto": "Termo 3 (333)"}]
     num = staticmethod(lambda t: t.rsplit("(", 1)[1].rstrip(")"))
 
@@ -22,7 +28,7 @@ class DocDaArvoreTests(unittest.TestCase):
         self.assertIsNone(sei_preparar.doc_da_arvore(self.docs, "4", self.num))
 
 
-class PendenciasTests(unittest.TestCase):
+class PendenciasTests(_Base):
     def test_botao_pendencias_abre_pendencias_para_servidor(self):
         """agy A12: 📋 Painel de pendências caía no /painel do gestor (só administrador)."""
         self.addCleanup(setattr, N.ATUAL, "chat", getattr(N.ATUAL, "chat", None))
@@ -38,7 +44,7 @@ class PendenciasTests(unittest.TestCase):
         gestor.assert_not_called()
 
 
-class SemTagsHTests(unittest.TestCase):
+class SemTagsHTests(_Base):
     def test_entidade_nao_vira_tag(self):
         """agy A7: nome "&lt;a href=x&gt;" chegava como link de verdade na mensagem HTML ao administrador."""
         self.assertEqual("&lt;a href=x&gt;oi&lt;/a&gt; P&amp;D", N.sem_tags_h("&lt;a href=x&gt;oi&lt;/a&gt; P&D"))
@@ -55,7 +61,7 @@ def _planilha():
     return m
 
 
-class PlanilhaTests(unittest.TestCase):
+class PlanilhaTests(_Base):
     def test_texto_com_igual_fica_texto(self):
         """agy rodada 1, A5: texto do SEI começando com "=" virava fórmula no .xlsx."""
         from openpyxl import Workbook
@@ -80,7 +86,7 @@ class PlanilhaTests(unittest.TestCase):
                 self.assertNotIn(f"{u}, art.", linha, u)
 
 
-class RemoverAcessoTests(unittest.TestCase):
+class RemoverAcessoTests(_Base):
     def test_remover_pede_confirmacao(self):
         """agy U3: ✖️ Remover acesso apagava o usuário no primeiro toque."""
         import json, tempfile
@@ -106,7 +112,7 @@ class RemoverAcessoTests(unittest.TestCase):
         adm.assert_called_once_with("uxs", "222", 5)
 
 
-class RegrasClaudeTests(unittest.TestCase):
+class RegrasClaudeTests(_Base):
     def test_portal_e_diagnostico_negados(self):
         """agy A21: o Claude das análises lia/gravava portal/ (dados de terceiros e a fila que abre processo)."""
         import jasei.analise as AN
@@ -116,8 +122,9 @@ class RegrasClaudeTests(unittest.TestCase):
             self.assertIn(f"Edit(//home/x/sei_coleta/{pasta}/**)", regras)
 
 
-class PermissoesTests(unittest.TestCase):
+class PermissoesTests(_Base):
     def setUp(self):
+        super().setUp()
         for p in (patch.object(US, "sem_caixa", return_value=False), patch.object(US, "tem_ferramenta", return_value=True)):
             p.start()
             self.addCleanup(p.stop)
@@ -136,7 +143,7 @@ class PermissoesTests(unittest.TestCase):
         self.assertTrue(US.permitido("servidor", botao="mdc:25180000039803"))
 
 
-class MinutaDescarteTests(unittest.TestCase):
+class MinutaDescarteTests(_Base):
     def test_descartar_pede_confirmacao(self):
         """agy rodada 3, U1: ✖️ Descartar apagava a minuta no primeiro toque."""
         import json, tempfile
@@ -153,7 +160,7 @@ class MinutaDescarteTests(unittest.TestCase):
         self.assertFalse(arq.exists())
 
 
-class PararNaRotinaTests(unittest.TestCase):
+class PararNaRotinaTests(_Base):
     def test_parar_encerra_a_rotina(self):
         """agy A27: o finally do lote zerava N.tarefa.parar e a rotina da noite seguia depois do 🛑 Parar."""
         AN, RT = sei_bot.AN, sei_bot.RT
@@ -174,7 +181,7 @@ class PararNaRotinaTests(unittest.TestCase):
         thread.assert_not_called()
 
 
-class RotuloFixoTests(unittest.TestCase):
+class RotuloFixoTests(_Base):
     def test_rotulo_ask_passa_pela_permissao(self):
         """agy A22: "💬 Pergunte ao Já SEI!" digitado chamava perguntar() sem passar por US.permitido."""
         MN = sei_bot.MN
@@ -184,7 +191,7 @@ class RotuloFixoTests(unittest.TestCase):
         self.assertEqual("ask:pergunta", tb.call_args.args[0]["data"])
 
 
-class ProcessoNovoCancelarTests(unittest.TestCase):
+class ProcessoNovoCancelarTests(_Base):
     def test_cancelar_sem_id_nao_apaga_a_pasta_novos(self):
         """agy r3 A2: np:x: com id vazio fazia rmtree(PASTA_NOVOS)."""
         import tempfile
@@ -199,7 +206,7 @@ class ProcessoNovoCancelarTests(unittest.TestCase):
         self.assertTrue((pasta / "123_1").exists())
 
 
-class AssinaturaResultadoTests(unittest.TestCase):
+class AssinaturaResultadoTests(_Base):
     def test_ocupado_nao_vira_assinado(self):
         """agy r3 A1: com o navegador ocupado (6) a assinatura lia o _preparar.json de outra execução."""
         RD = sei_bot.RD
@@ -213,7 +220,7 @@ class AssinaturaResultadoTests(unittest.TestCase):
             self.assertFalse(RD.resultado_do_preparar(0, ["x"], "assinar")["ok"])
 
 
-class MinutaTxtTests(unittest.TestCase):
+class MinutaTxtTests(_Base):
     def test_baixar_txt_nao_sai_de_envios(self):
         """agy r3 A4: mt:/../../x gravava o .txt fora de envios/."""
         import tempfile
@@ -229,7 +236,7 @@ class MinutaTxtTests(unittest.TestCase):
         self.assertEqual((base / "envios").resolve(), destino.parent)
 
 
-class MinutaSumiuTests(unittest.TestCase):
+class MinutaSumiuTests(_Base):
     def test_criar_minuta_descartada_avisa(self):
         """agy r3 A14: "Sim, criar" de minuta já descartada quebrava com TypeError no preparar_no_sei."""
         RD = sei_bot.RD
@@ -240,7 +247,7 @@ class MinutaSumiuTests(unittest.TestCase):
         self.assertIn("descartada", ed.call_args.args[1])
 
 
-class DomPararTests(unittest.TestCase):
+class DomPararTests(_Base):
     def test_so_quem_pediu_ou_admin_para(self):
         """agy r3 A5: qualquer leitor parava a leitura do Diário de outra pessoa e limpava a fila de todos."""
         D = sei_bot.D
