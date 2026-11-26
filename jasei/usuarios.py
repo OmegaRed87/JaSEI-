@@ -95,7 +95,7 @@ SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar
             "/acompanhar", "/desacompanhar", "/marcar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias"}
 BOTOES_COMPLETO = ("anl:", "var:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
-                   "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "mdc:", "dmr:",
+                   "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mxs:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "mdc:", "dmr:",
                    "lp:", "lm:", "lq:", "lx:", "op:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
@@ -403,7 +403,7 @@ def descrever_acao(dado):
             "mk": lambda: f"confirmou criar no SEI a minuta {resto}",
             "mc": lambda: f"abriu a conferência da minuta {resto}", "mv": lambda: f"escolheu o nível de acesso {resto}",
 
-            "ma": lambda: f"aprovou a minuta {resto}", "mx": lambda: f"descartou a minuta {resto}",
+            "ma": lambda: f"aprovou a minuta {resto}", "mx": lambda: f"abriu o descarte da minuta {resto}", "mxs": lambda: f"descartou a minuta {resto}",
             "mj": lambda: f"pediu ajuste na minuta {resto}", "mt": lambda: f"baixou a minuta {resto}",
             "mf": lambda: f"baixou as justificativas da minuta {resto}",
             "cx": lambda: "navegou na caixa" + (f" (filtro {':'.join(partes[1:])})" if len(partes) > 1 and partes[1] else ""),

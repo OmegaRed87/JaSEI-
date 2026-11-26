@@ -387,7 +387,7 @@ def tratar_botao(cq):
         partes = resto.split(":")
         DC.cmd_docs(f"/docs {partes[0]}", msg_id=msg_id, pagina=int(partes[1] if len(partes) > 1 and partes[1] else 1),
                  filtro=partes[2] if len(partes) > 2 else "")
-    elif acao in ("rd", "rt", "ro", "mg", "mj", "ma", "mu", "mx", "mt", "mf", "ms", "mm", "mk", "pe", "pd", "pk", "rs"):
+    elif acao in ("rd", "rt", "ro", "mg", "mj", "ma", "mu", "mx", "mxs", "mt", "mf", "ms", "mm", "mk", "pe", "pd", "pk", "rs"):
         RD.tratar_botao_minuta(acao, resto, msg_id)
     elif acao in ("mc", "mcx", "mcf", "mv"):
         RD.tratar_botao_conferir(acao, resto, msg_id)

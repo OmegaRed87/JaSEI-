@@ -135,5 +135,22 @@ class PermissoesTests(unittest.TestCase):
         self.assertTrue(US.permitido("servidor", botao="mdc:25180000039803"))
 
 
+class MinutaDescarteTests(unittest.TestCase):
+    def test_descartar_pede_confirmacao(self):
+        """agy rodada 3, U1: ✖️ Descartar apagava a minuta no primeiro toque."""
+        import json, tempfile
+        from pathlib import Path
+        RD = sei_bot.RD
+        arq = Path(tempfile.mkdtemp()) / "m.json"
+        self.addCleanup(lambda: arq.unlink(missing_ok=True))
+        arq.write_text("{}")
+        with patch.object(RD, "caminho_minuta", return_value=arq), patch.object(N, "editar") as ed:
+            RD.tratar_botao_minuta("mx", "abc", 5)
+            self.assertTrue(arq.exists())
+            self.assertIn("mxs:abc", json.dumps(ed.call_args.kwargs["botoes"]))
+            RD.tratar_botao_minuta("mxs", "abc", 5)
+        self.assertFalse(arq.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

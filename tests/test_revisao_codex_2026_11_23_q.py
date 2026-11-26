@@ -80,7 +80,7 @@ class TestRevisaoCodex20261123Q(unittest.TestCase):
             entregar = Mock()
 
             def falhar(*args, vigente):
-                rd.tratar_botao_minuta("mx", "1_1", 42)
+                rd.tratar_botao_minuta("mxs", "1_1", 42)
                 rd.N.editar.assert_called_once_with(42, "✖️ Minuta descartada.")
                 self.assertFalse(arq.exists())
                 vigente.restaurar()      # restauração feita pelo executor antes de devolver a falha

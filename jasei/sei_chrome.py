@@ -231,7 +231,7 @@ def entrar_no_sei(avisar=True):
     return ok
 
 
-def coletar_processo(numero, painel, de=0.0, ate=1.0):
+def coletar_processo(numero, painel, de=0.0, ate=1.0, mostrar=True):
     """sei_caixa.py de um processo só, dentro da tarefa atual (bloqueia). Devolve o código de saída."""
     if N.KILL["ativo"]:                            # 🛑 Finalizar tudo: nada de SEI, nem pedido
         return -1
@@ -243,11 +243,12 @@ def coletar_processo(numero, painel, de=0.0, ate=1.0):
         print(f"(coleta de {numero}: {e})")
         return -1
     N.tarefa.proc = proc
-    painel.atualizar(de, etapa=f"Lendo o processo {numero} no SEI…", detalhe="andamentos e documentos", forcar=True)
+    painel.atualizar(de, etapa=f"Lendo o processo {numero} no SEI…" if mostrar else "Lendo o processo no SEI…",
+                     detalhe="andamentos e documentos", forcar=True)   # mostrar=False: acesso ainda não conferido (agy A23)
     for linha in proc.stdout:
         linha = linha.rstrip()
         print(linha)
-        if linha.strip() and not linha.startswith("["):
+        if mostrar and linha.strip() and not linha.startswith("["):
             painel.atualizar(detalhe=linha.strip()[:80])
     codigo = proc.wait()
     N.tarefa.proc = None
@@ -328,9 +329,8 @@ def procurar_no_sei(numero, documento=False):
                                    "também não aparece na Pesquisa Rápida."), "🔒" if restrito else "❔")
                 return
             processo, doc = r["processo"], r.get("documento") or {}
-            painel.atualizar(0.2, etapa=f"Encontrado: processo {processo}"
-                             + (f" · {doc.get('nome') or 'documento ' + numero}" if doc else ""), forcar=True)
-            codigo = coletar_processo(processo, painel, 0.2, 1.0)
+            painel.atualizar(0.2, etapa="Encontrado no SEI. Conferindo o acesso e lendo o processo…", forcar=True)
+            codigo = coletar_processo(processo, painel, 0.2, 1.0, mostrar=False)   # nome só depois do acesso (agy A23)
             achado.update(processo=processo, doc=doc, codigo=codigo)
             if not US.pode_ver_processo(N.chat_atual(), processo):   # restrito de outra unidade: nem o nome do documento
                 painel.concluir(N.esc(US.NEGADO_RESTRITO.removeprefix("🔒 ")), "🔒")

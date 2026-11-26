@@ -891,7 +891,11 @@ def tratar_botao_minuta(acao, resto, msg_id):
             m["texto"], m["status"] = m["texto_usuario"], "aprovada"
             gravar_minuta(m)
             mostrar_minuta(resto, msg_id)
-    elif acao == "mx":
+    elif acao == "mx":                               # confirma antes: o botão fica ao lado de 📎 Baixar (agy r3 U1)
+        N.editar(msg_id, "⚠️ <b>Descartar esta minuta?</b>\nO texto e as versões anteriores serão apagados. "
+                         "Nada foi criado no SEI.",
+                 botoes={"inline_keyboard": [[N.b("✖️ Sim, descartar", f"mxs:{resto}"), N.b("◀️ Voltar", f"mm:{resto}")]]})
+    elif acao == "mxs":
         arq = caminho_minuta(resto)
         vigente = _REDACOES_ATIVAS.get(arq)
         if vigente is not None:

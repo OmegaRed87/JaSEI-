@@ -70,7 +70,7 @@ class Revisao23(TestCase):
             antiga = rd.nova_minuta(PROCESSO, "Nota Técnica", "redigir")
 
             def terminar_antiga(*args, vigente):
-                rd.tratar_botao_minuta("mx", antiga["id"], 42)
+                rd.tratar_botao_minuta("mxs", antiga["id"], 42)
                 self.nova = rd.nova_minuta(PROCESSO, "Nota Técnica", "redigir")
                 vigente.arq.write_text(json.dumps(antiga))
                 return 1, "falha simulada"
