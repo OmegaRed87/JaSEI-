@@ -370,14 +370,12 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
                              + f"\n<i>{N.esc(a['trecho'][:300])}</i>")
         k = len(itens_txt)
         while True:
-            sub = (f"<i>{N.plural(total, 'ocorrência')}"
-                   + (f", mostrando as {k} primeiras" if total > k else "") + "</i>")
+            mostrando = "" if total <= k else (", mostrando a primeira" if k == 1 else f", mostrando as {k} primeiras")
+            sub = f"<i>{N.plural(total, 'ocorrência')}{mostrando}</i>"
             corpo = "\n\n".join(itens_txt[:k])
             rod = f"\n\n<i>… e mais {total - k}</i>" if total > k else ""
             texto = "\n".join(cab + [sub, "", corpo]) + rod
-            if len(texto) <= 3900 or k <= 1:
-                if len(texto) > 3900 and k == 1:
-                    texto = "\n".join(cab + [sub]) + f"\n\n<i>… e mais {total}</i>"
+            if len(texto) <= 3900 or k <= 1:      # um trecho só (até ~500 caracteres) sempre cabe
                 break
             k -= 1
     else:
