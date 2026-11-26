@@ -45,6 +45,9 @@ def tratar(msg):
     texto = (msg.get("text") or "").strip()
     comando = texto.split()[0].split("@")[0].lower() if texto else ""
     # Atalhos clicáveis (expandidos antes da permissão, do portão de restrito e da aprovação; agy A20): /caixa_tudo_alta = "/caixa tudo alta"; /analisar_pendentes_20 = "/analisar pendentes 20"
+    m = re.fullmatch(r"/start\s+p_(\d{13,14})", texto, re.I)   # número clicável (t.me/<robô>?start=p_…) abre o cartão
+    if m:
+        texto = comando = f"/p_{m.group(1)}"
     m = re.fullmatch(r"/(caixa|analisar|buscar|novidades)_([a-z0-9_]+)", comando)
     if m:
         texto = f"/{m.group(1)} " + m.group(2).replace("_", " ")
@@ -296,7 +299,7 @@ def tratar_botao(cq):
     dado = cq.get("data") or ""
     acao, _, resto = dado.partition(":")
     avisos = {"docs": "Listando os documentos…", "full": "Montando todas as colunas…", "anl": "Pedindo a análise…",
-              "var": "Pedindo a atualização…", "ok": "Começando…", "go": "", "cx": "", "dc": "", "aj": ""}
+              "var": "Pedindo a atualização…", "nv": "Abrindo no SEI…", "ok": "Começando…", "go": "", "cx": "", "dc": "", "aj": ""}
     try:
         N.api("answerCallbackQuery", {"callback_query_id": cq["id"], "text": avisos.get(acao, "")}, timeout=15)
     except Exception:
@@ -583,6 +586,8 @@ def tratar_botao(cq):
             CM.enviar_completo(resto)
         elif acao in ("anl", "var"):
             tratar({"chat": {"id": chat}, "text": f"/{'analisar' if acao == 'anl' else 'varrer'} {resto}"})
+        elif acao == "nv":                       # 👁️ Visualizar e analisar (caixa): lê no SEI mesmo em vermelho e analisa
+            tratar({"chat": {"id": chat}, "text": f"/varrer {resto} visualizar"})
 
 
 FILAS = {}                       # chat → fila de atualizações (cada pessoa na sua ordem, uma de cada vez)

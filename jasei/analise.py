@@ -1638,15 +1638,17 @@ def cartoes_da_leve(novos, triados):
     elif alvos:
         linhas, botoes = [], []
         for i, numero in enumerate(alvos[:CARTOES_DA_LEVE_MAX], 1):
-            linhas.append(f"{i}. {N.identificacao_processo(numero)}")
+            linhas.append(f"{i}. {N.identificacao_processo(numero)}")      # 2026-11-26.6: bloco + divisor
             espec = N.especificacao_processo(numero)
             rotulo = f"{i}. {espec}" if espec else str(i)
             botoes.append([N.b(f"📄 {rotulo[:20]}", f"pc:{so_digitos(numero)}")])
-        texto = N.modulo_resumo().limitar_itens("📄 <b>Cartões dos processos</b>", linhas, 3650)
-        mostrados = sum(linha.partition(". ")[0].isdigit() for linha in texto.splitlines())
+        R = N.modulo_resumo()
+        mostrados = len(linhas)
+        while mostrados > 1 and len(R.ENTRE_ITENS.join(linhas[:mostrados])) > 3500:   # corta em item inteiro
+            mostrados -= 1
+        texto = "📄 <b>Cartões dos processos</b>\n\n" + R.ENTRE_ITENS.join(linhas[:mostrados])
         if len(alvos) > mostrados:
-            texto = "\n".join(texto.splitlines()[:mostrados + 1])
-            texto += f"\n<i>… e mais {len(alvos) - mostrados}. Veja em 📥 Caixa.</i>"
+            texto += f"\n\n<i>… e mais {len(alvos) - mostrados}. Veja em 📥 Caixa.</i>"
         N.enviar(texto, html=True, botoes=CM._filtrar(botoes[:mostrados]))
 
 
@@ -1914,11 +1916,13 @@ def cmd_revisoes(msg_id=None):
               f"📤 Saídas aguardando verificação: <b>{len(fila)}</b>",
               f"Rotina da noite: {'ligada' if N.ROTINA_ATIVA else 'desligada'} · {N.ROTINA_HORA}–{N.ROTINA_FIM}, {Q.dias_da_rotina()} · {qtd_saidas_noite()} por noite", ""]
     botoes = []
-    for _, pasta, c in recentes[:10]:
+    for _, pasta, c in recentes[:8]:            # 8 blocos cabem numa mensagem (2026-11-26.6)
         reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
         conf, cob = c.get("conformidade"), c.get("cobertura")
         icone = "🟢" if (conf or 0) >= 85 and (cob or 0) >= 60 else ("🟡" if (conf or 0) >= 60 else "🔴")
-        linhas.append(f"{icone} {reg['numero']} · {conf if conf is not None else '—'}% · cobertura {cob if cob is not None else '—'}%")
+        linhas.append(("" if len(botoes) == 0 else f"\n{N.modulo_resumo().DIVISOR}\n\n") + N.identificacao_processo(reg["numero"])
+                      + f"\n{icone} Conformidade: {conf if conf is not None else '—'}%"
+                      + f"\n📊 Cobertura: {cob if cob is not None else '—'}%")
         botoes.append([N.b(f"{icone} {reg['numero']}", f"rr:{so_digitos(reg['numero'])}")])
     if not recentes:
         linhas.append("<i>Nenhuma revisão feita ainda. No cartão de um processo, toque em 🔎 Revisão processual.</i>")

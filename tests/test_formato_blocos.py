@@ -1,0 +1,56 @@
+"""2026-11-26.6: mensagens em blocos (modelo do dono) — solicitante, paginação e envio longo."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import sei_resumo as R  # noqa: E402
+
+CASOS = {
+    "Origem: SEDUC/GO. O ofício informa que a obra parou.": "SEDUC/GO",
+    "Interessado: Construtora Alfa Ltda. Em 10/11/2026, a GEREST encaminhou os autos.": "Construtora Alfa Ltda",
+    "Pedido original: A Prefeitura de Goiânia solicita reparo.": "Prefeitura de Goiânia",
+    "Pedido original: Em 10/11/2026, a SEDUC pede vistoria.": "SEDUC",
+    "Origem: Por meio do Ofício 12/2026, o Prefeito solicita análise.": "Prefeito",
+    "Situação: O contrato aguarda aditivo.": "",
+    "Objeto: A obra precisa de revisão estrutural.": "",
+    "Interessado: Câmara Municipal (que cobra ações) solicita parecer.": "Câmara Municipal",
+    "Despacho 1/2026: Processo criado pela própria GEREST em 13/08/2026": "Própria GEREST",
+    "Despacho 9: Interessado: a Secretaria Extraordinária de Regularização Fundiária (SERFUN) quer regularizar":
+        "Secretaria Extraordinária de Regularização Fundiária (SERFUN)",
+    "X: Interessado: Ester Mary Garcêz de Mendonça, por seus advogados, requereu em 15/08": "Ester Mary Garcêz de Mendonça",
+    "Memorando 13/2026 (11740396), de 08/10/2026: A GERSOE (fiscal do contrato 061/2026) pede apoio": "GERSOE",
+    "Despacho 120/2026: Pedido original: em 17/05/2023 o Secretário Executivo da SEINFRA (Despacho 3/2023, 1715396) "
+    "pediu que": "Secretário Executivo da SEINFRA",
+    "Reparo de galeria. Anexos.": "",
+}
+
+
+class Solicitante(unittest.TestCase):
+    def test_casos(self):
+        for texto, esperado in CASOS.items():
+            with self.subTest(texto=texto):
+                self.assertEqual(R.solicitante_do_pedido(texto), esperado)
+
+    def test_projeto_mostra_empreendimento(self):
+        b = R.bloco_id("26.18.000003865-9", "Análise/aprovação de projeto", "Protocolo de projetos - Fazenda Santa Rita",
+                       "Interessado: a Fulano Ltda quer aprovar")
+        self.assertIn("\n<b>Fazenda Santa Rita</b>", b)
+        self.assertNotIn("🙋", b)
+
+    def test_outro_pedido_mostra_quem_pediu(self):
+        b = R.bloco_id("26.18.000003865-9", "Manifestação técnica / informação", "Ofício 3 - Rua X",
+                       "Despacho 1: Interessado: a SME/GERAMR quer a conclusão")
+        self.assertIn("📄 Manifestação técnica / informação - Ofício 3 - Rua X", b.replace("💬", "📄"))
+        self.assertTrue(b.endswith("🙋 <b>SME/GERAMR</b>"))
+
+
+class Paginas(unittest.TestCase):
+    def test_paginar_por_tamanho(self):
+        self.assertEqual(R.paginar_por_tamanho(["x" * 100] * 20), [(0, 8), (8, 16), (16, 20)])
+        self.assertEqual(R.paginar_por_tamanho(["x" * 2000] * 3), [(0, 1), (1, 2), (2, 3)])
+        self.assertEqual(R.paginar_por_tamanho([]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

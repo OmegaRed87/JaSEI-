@@ -975,9 +975,9 @@ def cmd_minutas():
         situacao = STATUS_MINUTA.get(m["status"], m["status"])
         icone = (situacao.split(maxsplit=1) or ["📝"])[0]
         espec = N.especificacao_processo(m["numero"])
-        itens.append(f"{i}. {N.identificacao_processo(m['numero'])}\n   {N.h_(situacao)} · {N.h_(m['tipo'])}")
+        itens.append(f"{i}. {N.identificacao_processo(m['numero'])}\n{N.h_(situacao)}\n📝 {N.h_(m['tipo'])}")
         botoes.append([N.b(f"{icone} {i}. {m['tipo']}" + (f" · {espec[:20]}" if espec else ""), f"mm:{m['id']}")])
-    texto = N.modulo_resumo().limitar_itens("📝 <b>Minutas recentes</b>", itens)
+    texto = N.modulo_resumo().limitar_itens("📝 <b>Minutas recentes</b>", itens, separador=N.modulo_resumo().ENTRE_ITENS)
     mostrados = sum(linha.partition(". ")[0].isdigit() for linha in texto.splitlines())
     N.enviar(texto, html=True, botoes={"inline_keyboard": botoes[:mostrados]})
 

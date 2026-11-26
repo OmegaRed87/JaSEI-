@@ -1364,7 +1364,8 @@ def conferencia_leve(hm="", tentativa=1):
         resumo = N.modulo_resumo()
         grupos = (("🆕 Entradas", novos), ("🔄 Mudaram de posição na caixa", subiram), ("📤 Saídas", sairam))
         linhas = [resumo.limitar_itens(f"<b>{titulo} ({len(itens)})</b>",
-                                      [f"• {N.identificacao_processo(n)}" for n in itens], 1000)
+                                      [N.identificacao_processo(n) for n in itens], 1000,
+                                      separador=resumo.ENTRE_ITENS)
                   for titulo, itens in grupos if itens]
         if triados:
             linhas.append("<i>Triagem inicial pronta · estudo completo na rotina da noite.</i>")

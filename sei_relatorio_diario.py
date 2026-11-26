@@ -462,15 +462,15 @@ def pede_atencao(d):
             quem = nome(x.get("usuario"), d["nomes"]) or R.nome_curto(x.get("usuario_nome", ""))
             ponto = (x.get("resposta") or {}).get("ponto")
             acao = unidade_curta(acao_saida(x).replace('para SEINFRA/', 'para ')).replace("na unidade", f"na {unidade_curta(_unidade())}")
-            itens.append(f"❌ {identificacao(x)}\n   {h(acao[:1].upper() + acao[1:])}"
-                         + (f" por {h(quem)}" if quem else "") + ", com problema na resposta"
-                         + (f": <i>{h(R.curto(ponto, 160))}</i>" if ponto else "."))
+            itens.append(f"\n{identificacao(x)}\n📤 {h(acao[:1].upper() + acao[1:])}"
+                         + (f" por {h(quem)}" if quem else "") + "\n❌ Problema na resposta"
+                         + (f": <i>{h(R.curto(ponto, 160))}</i>" if ponto else ""))
     sem_reg = [x for x in d["saidas"] if nivel_resposta(x) == "sem_registro"]
     if sem_reg:
         titulo = ("⚠️ <b>Saídas a confirmar no SEI</b>\n"
                   f"A lista da caixa indica {plural(len(sem_reg), 'saída', 'saídas')}. "
                   "Não encontrei o registro de envio no histórico.")
-        itens.insert(0, R.limitar_itens(titulo, [f"• {identificacao(x)}" for x in sem_reg], 1550))
+        itens.insert(0, R.limitar_itens(titulo, [identificacao(x) for x in sem_reg], 1550, separador=R.ENTRE_ITENS))
     altas = [x for x in d["chegadas"] if x.get("prioridade") == "alta" and not x.get("atribuido")
              and "Ciência" not in (x.get("classe") or "")]
     if altas:
@@ -488,14 +488,14 @@ def linha_chegada(x):
         origem = "reaberto na unidade" if x["entrada"] == "reabertura" else "criado na unidade"
     else:
         origem = "ainda não aberto na unidade"
-    extra = [origem[:1].upper() + origem[1:]]
+    extra = ["📥 " + origem[:1].upper() + origem[1:]]      # 2026-11-26.6: uma informação por linha
     if x.get("prioridade") == "alta" and "Ciência" not in (x.get("classe") or ""):
-        extra.append("prioridade alta")
-    extra.append(f"com {h(x['atribuido'])}" if x.get("atribuido") else "sem responsável")
-    linha = f"• {identificacao(x)}\n   {' · '.join(extra)}"
+        extra.append("🔴 Prioridade alta")
+    if origem != "ainda não aberto na unidade":           # não visualizado: ainda não recebido, sem atribuição
+        extra.append(f"👤 Atribuído a {h(x['atribuido'])}" if x.get("atribuido") else "👤 Sem responsável")
     if x.get("afastamento"):
-        linha += f"\n   📅 {h(x['afastamento'])}"
-    return linha
+        extra.append(f"📅 {h(x['afastamento'])}")
+    return "\n".join([identificacao(x)] + extra)
 
 
 def linha_saida(x, nomes):
@@ -507,14 +507,15 @@ def linha_saida(x, nomes):
     nota = (x.get("registro") or {}).get("nota")
     if nota:
         acao += f" ({R.curto(nota, 90)})"
-    return (f"{ic} {identificacao(x)}\n   {h(acao)}" + (f" por {h(quem)}" if quem else "")
-            + f" · <i>{rot}</i>")
+    return (f"{identificacao(x)}\n📤 {h(acao)}" + (f" por {h(quem)}" if quem else "")
+            + f"\n{ic} <i>{rot}</i>")
 
 
 def lista(titulo, itens, fazer):
     if not itens:
         return []
-    b = [titulo] + [fazer(x) for x in itens[:MAX_LINHAS_MSG]]
+    b = [titulo] + [("\n" if i == 0 else f"\n{R.DIVISOR}\n\n") + fazer(x)     # um bloco por processo, com divisor
+                    for i, x in enumerate(itens[:MAX_LINHAS_MSG])]
     if len(itens) > MAX_LINHAS_MSG:
         b.append(f"<i>… e mais {len(itens) - MAX_LINHAS_MSG} (lista completa no PDF do dia)</i>")
     return b
@@ -552,14 +553,14 @@ def blocos(d, alerta=""):
     if d["termos"]:
         b.append(f"\n✅ <b>Aprovações de projeto concluídas ({len(d['termos'])})</b>")
         for x in d["termos"]:
-            b.append(f"• {identificacao(x)}\n   {h(x['nome'])} assinado em {x['data_final']:%d/%m}")
+            b.append(f"\n{identificacao(x)}\n✅ {h(x['nome'])} assinado em {x['data_final']:%d/%m}")
     if d["sobrestados"] or d["retomados"]:
         b.append("\n⏳ <b>Sobrestamentos</b> (processo parado à espera de outra providência)")
         for x in d["sobrestados"]:
-            b.append(f"• {identificacao(x)}\n   Sobrestado por {h(nome(x['usuario'], nomes))}"
-                     + (f"\n   <i>{h(R.curto(x['motivo'], 120))}</i>" if x.get("motivo") else ""))
+            b.append(f"\n{identificacao(x)}\n⏸️ Sobrestado por {h(nome(x['usuario'], nomes))}"
+                     + (f"\n<i>{h(R.curto(x['motivo'], 120))}</i>" if x.get("motivo") else ""))
         for x in d["retomados"]:
-            b.append(f"• {identificacao(x)}\n   Retomado por {h(nome(x['usuario'], nomes))}")
+            b.append(f"\n{identificacao(x)}\n▶️ Retomado por {h(nome(x['usuario'], nomes))}")
     gente = gente_do_dia(d)
     if gente:
         b.append("\n👤 <b>Equipe</b>\n" + "\n".join(linha_servidor(u, s, nomes) for u, s in gente))

@@ -105,7 +105,7 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
         linhas_txt.append(f"{mr.icone_documento(x)} <b>{x['ordem']}.</b> {_html.escape(x['nome'])}"
                           + (f" <i>({extra})</i>" if extra else "") + (" <i>(sem acesso)</i>" if x["via"] == "indisponivel" else ""))
     titulo = FILTROS_DOCS[filtro][1] if filtro else "📎 Documentos"
-    texto_msg = (f"{titulo} · <b>{_html.escape(r['numero'])}</b> · {len(docs)}\n"
+    texto_msg = (f"{titulo} ({len(docs)})\n\n{N.identificacao_processo(r['numero'])}\n\n"
                  "<i>Legenda: ⚖️ normativo · ✍️ assinado · 📝 sem assinatura · 📐 desenho · 📊 técnico · 👤 pessoal · 📄 anexo</i>\n"
                  "<i>(SEI) = documento nativo do SEI, baixado convertido em PDF · (PDF), (DWG)… = arquivo enviado ao SEI</i>\n\n"
                  + ("\n".join(linhas_txt) or "<i>Nenhum documento.</i>")

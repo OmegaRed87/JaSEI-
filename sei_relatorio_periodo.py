@@ -710,10 +710,10 @@ def servidor_mes(usuario, ano, mes, d=None):
                 continue
             icone = "❌" if r["nivel"] == "incorreta" else "⚠️"
             ident = R.identificacao_processo(p["numero"], dados={**p, "especificacao": p.get("assunto")})
-            ponto = f"<i>{h(R.curto(r['ponto'], 140))}</i> · " if r.get("ponto") else ""
-            problemas.append(f"{icone} {ident}\n   {ponto}{R.atalho(p['numero'])}")
+            ponto = f": <i>{h(R.curto(r['ponto'], 140))}</i>" if r.get("ponto") else ""
+            problemas.append(f"{ident}\n{icone} {'Problema' if icone == '❌' else 'Ressalva'} na resposta{ponto}")
         if problemas:
-            L.extend(("", R.limitar_itens("<b>Respostas que pedem atenção</b>", problemas, 2600)))
+            L.extend(("", R.limitar_itens("<b>Respostas que pedem atenção</b>", problemas, 2600, separador=R.ENTRE_ITENS)))
     L += ["", "<b>📌 Carga atual na caixa</b>",
           f"• Atribuídos agora: <b>{d['carga']}</b>" + (f" · {d['antigos']} há mais de 30 d" if d["antigos"] else "")
           + (f" · {d['vencidos']} com prazo vencido" if d["vencidos"] else "")]

@@ -507,6 +507,8 @@ def com_assunto(texto, html=True, chat=None):
             if html and (antes.rfind("<") > antes.rfind(">")
                          or any(inicio <= pos < fim for inicio, fim in protegidos)):
                 return m.group(0)
+            if html and (antes.rfind("<a ") > antes.rfind("</a>") or re.match(r"(?:</b>)? /p_\d", depois)):
+                return m.group(0)                # número do bloco (2026-11-26.6): o assunto já vem nas linhas de baixo
             if depois.startswith(" - "):
                 proximo = RE_NUM_PROC.search(depois)
                 complemento = depois[:proximo.start()] if proximo else depois
@@ -535,9 +537,15 @@ def identificacao_processo(numero, html=True):
     import html as _html
     from sei_relatorio import assunto_para_identificacao
 
-    desc = assunto_para_identificacao(campos_assunto_processo(numero))
-    prefixo = f"<b>{_html.escape(numero)}</b>" if html else numero
-    return prefixo + (" - " + (_html.escape(desc, quote=False) if html else desc) if desc else "")
+    campos = campos_assunto_processo(numero)
+    if html:                                     # 2026-11-26.6: bloco de 3 linhas, número clicável (modelo do dono)
+        R = modulo_resumo()
+        if hasattr(R, "bloco_id"):
+            return R.bloco_id(numero, *(campos[:2] if campos else ("", "")), R.pedido_do_processo(numero))
+    desc = assunto_para_identificacao(campos)
+    if html:                                     # módulo de resumo substituído (testes): uma linha
+        return f"<b>{_html.escape(numero)}</b>" + (" - " + _html.escape(desc, quote=False) if desc else "")
+    return numero + (" - " + desc if desc else "")
 
 
 def partes_do_telegram(texto, limite=3900):
@@ -554,11 +562,44 @@ def partes_do_telegram(texto, limite=3900):
     yield texto
 
 
+ENTRE_ITENS = "\n\n┈┈┈┈┈┈┈┈┈┈┈┈\n\n"           # o mesmo do sei_resumo: divisor entre blocos de processo
+
+
+def _tags_fechadas(texto):
+    return all(len(re.findall(rf"<{t}[\s>]", texto)) == len(re.findall(rf"</{t}>", texto))
+               for t in ("b", "i", "u", "s", "a", "code", "pre", "blockquote"))
+
+
+def partes_html(texto, limite=4000):
+    """Lista de blocos de processo grande demais: parte nos divisores, mantendo o HTML (2026-11-26.6). Cada parte
+    precisa caber e ter as tags fechadas; senão None (o enviar segue como antes, sem formatação)."""
+    if ENTRE_ITENS not in texto:
+        return None
+    partes, atual = [], ""
+    for pedaco in texto.split(ENTRE_ITENS):
+        junto = f"{atual}{ENTRE_ITENS}{pedaco}" if atual else pedaco
+        if atual and len(junto) > limite:
+            partes.append(atual)
+            atual = pedaco
+        else:
+            atual = junto
+    partes.append(atual)
+    return partes if all(len(x) <= limite and _tags_fechadas(x) for x in partes) else None
+
+
 def enviar(texto, chat=None, html=False, botoes=None, previa=""):
     """html=True usa a formatação do Telegram (<b>, <i>, <blockquote>...). Se o Telegram
     recusar a formatação, a mensagem vai em texto simples. previa: endereço mostrado como prévia
     no fim da mensagem; previa=False tira a prévia automática do Telegram."""
     texto = com_assunto(texto, html, chat)
+    if html and len(texto) > 4000:
+        partes = partes_html(texto)
+        if partes:                               # lista longa em blocos: várias mensagens, com a formatação
+            ultimo = None
+            for i, parte in enumerate(partes, 1):
+                ultimo = enviar(parte, chat=chat, html=True, botoes=botoes if i == len(partes) else None,
+                                previa=previa if i == len(partes) else (False if previa else ""))
+            return ultimo
     opcoes_previa = json.dumps({"url": previa} if previa else {"is_disabled": True}) if previa or previa is False else None
     if html and len(texto) <= 4000:
         dados = {"chat_id": chat or chat_atual(), "text": texto, "parse_mode": "HTML"}

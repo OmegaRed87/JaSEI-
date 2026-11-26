@@ -4262,6 +4262,9 @@ async def main():
         MAX_MB_ANEXO = 100_000
         print("Sem limite de tamanho de anexo nesta varredura.")
     so_estes = [] if baixar else [formatar_numero(a) for a in args if not a.startswith("--")]
+    if "--abrir-nao-visualizado" in args and len(so_estes) == 1:   # 👁️ Visualizar e analisar: pedido de UM processo
+        global ABRIR_NAO_VISUALIZADOS
+        ABRIR_NAO_VISUALIZADOS = True
     if (diagnostico or diag_arvore) and len(so_estes) != 1:
         print("Uso: python sei_caixa.py --diagnostico NUMERO_DO_PROCESSO  (ou --arvore NUMERO_DO_PROCESSO)")
         return 1

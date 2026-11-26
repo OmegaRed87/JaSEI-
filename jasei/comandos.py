@@ -52,7 +52,7 @@ def codificar_filtro(filtro):
     return chave
 
 
-def teclado_caixa(filtro, pagina, paginas):
+def teclado_caixa(filtro, pagina, paginas, nao_visualizados=()):
     f = codificar_filtro(filtro)
     palavras = " ".join(t for t in filtro.split() if not t.startswith("@"))
     ativo = next((t for t in filtro.split() if t.startswith("@")), "")
@@ -61,7 +61,8 @@ def teclado_caixa(filtro, pagina, paginas):
         novo = (f"{chave} {palavras}".strip() if chave != ativo else palavras)    # tocar de novo desliga
         return {"text": ("✅ " if chave == ativo else "") + rotulo, "callback_data": f"cx:1:{codificar_filtro(novo)}"}
 
-    linhas = []
+    linhas = [[{"text": f"👁️ Visualizar e analisar {n.split('.')[-1]}", "callback_data": f"nv:{so_digitos(n)}"}]
+              for n in nao_visualizados]           # abre o processo em vermelho (registra o recebimento) e analisa
     if paginas > 1:
         linhas.append([{"text": "◀️ Primeira", "callback_data": f"cx:1:{f}"},
                        {"text": "◀️", "callback_data": f"cx:{max(1, pagina - 1)}:{f}"},
@@ -98,7 +99,8 @@ def cmd_caixa(texto, msg_id=None, pagina=1):
         texto_msg = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n" + texto_msg
     if N.tarefa.ocupada():
         texto_msg = f"⏳ <i>Estou fazendo outra tarefa: {N.tarefa.nome}. Os dados podem mudar quando ela terminar.</i>\n\n" + texto_msg
-    botoes = teclado_caixa(filtro, r["pagina"], r["paginas"])
+    pode_nv = US.permitido(US.nivel_de(N.chat_atual()), botao="nv:")
+    botoes = teclado_caixa(filtro, r["pagina"], r["paginas"], r.get("nao_visualizados", ()) if pode_nv else ())
     if msg_id:
         N.editar(msg_id, texto_msg, botoes=botoes)
     else:
@@ -428,6 +430,8 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True):
     if c["achou"]:
         botoes = botoes_processo(c["digitos"], c["tem_analise"], c.get("desenhos", 0), c.get("profundidade", ""),
                                  c.get("tem_revisao", False))
+        if c.get("nao_visualizado") and US.permitido(US.nivel_de(N.chat_atual()), botao="nv:"):
+            botoes["inline_keyboard"].insert(0, [N.b("👁️ Visualizar e analisar", f"nv:{c['digitos']}")])
     else:                                     # não coletado ou não é da GEREST: oferecer procurar no SEI
         botoes = {"inline_keyboard": [[x for x in (N.b("🔎 Procurar no SEI", f"ps:{c['digitos']}"),
                                                    N.b("🏠 Início", "aj:inicio"))
@@ -533,9 +537,10 @@ def lista_incompleta(ultimas, sigla=None):
 def cmd_varrer(texto):
     numeros = N.numeros_do_texto(texto)
     palavras_extra = [w for w in texto.split()[1:]
-                      if not re.fullmatch(r"complet[ao]|tud[oa]|r[aá]pid[ao]|sem|limite|aceitar", w, re.I)]
+                      if not re.fullmatch(r"complet[ao]|tud[oa]|r[aá]pid[ao]|sem|limite|aceitar|visualizar", w, re.I)]
     aceitar_menor = bool(re.search(r"\baceitar\b", texto, re.I))     # redistribuição real: aceita a lista menor
     sem_limite = bool(re.search(r"sem\s*limite", texto, re.I))
+    visualizar = bool(re.search(r"\bvisualizar\b", texto, re.I))   # 👁️ da caixa: abre mesmo em vermelho
     if palavras_extra and not numeros:
         N.enviar("Não reconheci o número do processo. Use, por exemplo, /varrer 25.18.000003980-3 "
                "ou /varrer 25180000039803 (14 dígitos).")
@@ -688,7 +693,8 @@ def cmd_varrer(texto):
             seguir_com_a_analise()   # antes disparava também o rotina_continuar, que a análise já chama ao terminar
 
     N.rodar_em_segundo_plano(f"varredura {alvo}", [N.PY, "sei_caixa.py", *numeros, *(["--completa"] if completa else []),
-                                                 *(["--sem-limite"] if sem_limite else [])],
+                                                 *(["--sem-limite"] if sem_limite else []),
+                                                 *(["--abrir-nao-visualizado"] if visualizar and unico else [])],
                            fim, ao_ler=ao_ler, painel=painel,
                            env={**os.environ, "SEI_ACEITAR_LISTA_MENOR": "1"} if aceitar_menor else None)
 
