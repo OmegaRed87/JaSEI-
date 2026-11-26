@@ -432,7 +432,7 @@ def gerar_tex(d):
     a(r"{\footnotesize\noindent " + tabela_top(d["origens"], m["chegadas"], "Origem das chegadas") + r"\hfill "
       + tabela_top(d["classes"], m["chegadas"], "Classificação") + r"\hfill "
       + tabela_top(d["destinos"], m["saidas"], "Destino das saídas") + r"\par}")
-    a(r"\notarodape{Fonte: históricos do SEI coletados pelo Já SEI!. Chegada e saída contam pela data do andamento no SEI. "
+    a(r"\notarodape{Fonte: históricos do SEI coletados pelo Já SEI! Chegada e saída contam pela data do andamento no SEI. "
       r"A resposta é avaliada pela revisão processual que o Já SEI! faz de cada saída; sem revisão, vale a análise do processo.}")
     titulo = "Relatório anual" if tipo == "anual" else "Relatório mensal"
     sub = (f"{d['ini']:%d/%m/%Y} a {d['fim']:%d/%m/%Y} · {d['dias_uteis']} dias úteis · comparação com "

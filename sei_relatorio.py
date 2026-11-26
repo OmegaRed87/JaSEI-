@@ -1490,7 +1490,7 @@ def gerar_tex(d):
     else:
         a("Nenhuma saída.")
     rs = at["respostas"]
-    a(r"\marginnote{\footnotesize Fonte: históricos do SEI coletados pelo Já SEI!. Chegada e saída contam pela data do "
+    a(r"\marginnote{\footnotesize Fonte: históricos do SEI coletados pelo Já SEI! Chegada e saída contam pela data do "
       r"andamento no SEI; a saída registrada pelo Já SEI! completa o histórico dos processos que já não estão na caixa.\\[3pt]"
       rf"\textbf{{Resposta}} (a unidade respondeu de forma correta?, pela revisão da saída): \respostaok\ {rs['correta']} "
       rf"{'correta' if rs['correta'] == 1 else 'corretas'}, \respostaat\ {rs['ressalvas']} "

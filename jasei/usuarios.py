@@ -99,7 +99,7 @@ BOTOES_COMPLETO = ("anl:", "var:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "as
                    "lp:", "lm:", "lq:", "lx:", "op:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
-BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ul:", "cv:", "ut:", "ur:", "um:", "uy:", "un:", "ux:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
+BOTOES_ADMIN = ("go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ul:", "cv:", "ut:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
@@ -409,7 +409,7 @@ def descrever_acao(dado):
             "ask": lambda: f"abriu a pergunta {resto}",
             "ua": lambda: f"liberou o acesso de {nome_de(int(d)) if d.isdigit() else d} como {o}",
             "ur": lambda: f"recusou o pedido de {d}", "un": lambda: f"mudou o nível de {nome_de(int(d))} para {o}",
-            "ux": lambda: f"removeu o acesso de {nome_de(int(d))}", "uz": lambda: f"suspendeu/reativou {nome_de(int(d))}",
+            "ux": lambda: f"abriu a remoção do acesso de {nome_de(int(d))}", "uxs": lambda: f"removeu o acesso de {nome_de(int(d))}", "uz": lambda: f"suspendeu/reativou {nome_de(int(d))}",
             "us": lambda: f"mudou a permissão de assinar de {nome_de(int(d))}",
             "ue": lambda: f"editou {o} de {nome_de(int(d))}", "uw": lambda: f"mandou mensagem a {nome_de(int(d))}",
         }.get(acao)
@@ -897,13 +897,18 @@ def tratar_botao_admin(acao, resto, msg_id):
                 N.enviar(f"👤 Seu nível de acesso ao Já SEI! mudou para <b>{NIVEIS[nivel]}</b>: {DESCR_NIVEL[nivel]}.", html=True,
                        chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
-    elif acao == "ux":                           # remover
+    elif acao == "ux":                           # remover: confirma antes (botão fica ao lado de 📋 Atividade; agy U3)
+        u = ler_usuarios()["usuarios"].get(resto) or {}
+        N.editar(msg_id, f"⚠️ <b>Remover o acesso de {N.sem_tags_h(u.get('nome') or resto)}?</b>\n\n"
+                         "A pessoa deixa de usar o Já SEI! na hora. Para voltar, precisa de um novo convite.",
+                 botoes={"inline_keyboard": [[N.b("✖️ Sim, remover", f"uxs:{resto}"), N.b("◀️ Cancelar", f"um:{resto}")]]})
+    elif acao == "uxs":
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             u = d["usuarios"].pop(resto, None)
             gravar_usuarios(d)
         if u:
-            N.enviar("🔒 O administrador encerrou o seu acesso ao Já SEI!.", chat=int(resto),
+            N.enviar("🔒 O administrador encerrou o seu acesso ao Já SEI!", chat=int(resto),
                    botoes={"remove_keyboard": True})
         cmd_usuarios(msg_id)
     elif acao == "uc":
@@ -915,7 +920,7 @@ def tratar_botao_admin(acao, resto, msg_id):
             if u:
                 u["suspenso"] = not u.get("suspenso")
                 gravar_usuarios(d)
-                N.enviar("🔒 O administrador suspendeu o seu acesso ao Já SEI!." if u["suspenso"]
+                N.enviar("🔒 O administrador suspendeu o seu acesso ao Já SEI!" if u["suspenso"]
                        else "🔑 O seu acesso ao Já SEI! foi reativado. Mande \"menu\" para começar.", chat=int(resto))
         cmd_usuarios(msg_id, detalhe=resto)
     elif acao == "uw":                           # mensagem para uma pessoa
@@ -1116,13 +1121,14 @@ def enviar_link_painel():
         return
     r = PA.criar_link_direto(N.chat_atual())
     if r["situacao"] == "sem_cadastro":
-        N.enviar("Sua matrícula não está no cadastro do Já SEI!. Peça ao administrador para incluir.")
+        N.enviar("Sua matrícula não está no cadastro do Já SEI! Peça ao administrador para incluí-la.")
     elif r["situacao"] == "limite":
         N.enviar("Você pediu muitos links nesta hora. Tente de novo mais tarde.")
     else:
         link = PA.ENDERECO_PUBLICO.rstrip("/") + "/painel/entrar?t=" + r["token"]
-        N.enviar("📊 <b>Painel do Já SEI!</b>\n\nToque no link para entrar (vale 5 minutos e só uma vez): "
-                 f"{N.esc(link)}\n\nNão encaminhe: quem tiver o link entra como você.", html=True, previa=False)
+        N.enviar("📊 <b>Painel do Já SEI!</b>\n\nToque no botão abaixo para entrar (vale por 5 min e só uma vez).\n"
+                 "Não encaminhe esta mensagem: quem abrir o link entra como você.", html=True, previa=False,
+                 botoes={"inline_keyboard": [[{"text": "📊 Abrir o painel", "url": link}]]})   # sem token no texto (agy U9)
 
 
 def tratar_botao_painel(resto, msg_id):

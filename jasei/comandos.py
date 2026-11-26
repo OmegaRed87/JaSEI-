@@ -502,7 +502,7 @@ def gerar_e_enviar_planilha(legenda_extra=""):
     m = re.search(r"(\d+) processo\(s\) na unidade, (\d+) sa\w+, (\d+) ainda sem an\w+(?:, (\d+) não vis)?", resumo)
     if m:
         resumo = (f"📥 {m[1]} na unidade · {m[2]} saíram" + (f" · {m[3]} sem análise" if m[3] != "0" else "")
-                  + (f" · {m[4]} não visualizados" if m[4] else ""))
+                  + (f" · {N.plural(int(m[4]), 'não visualizado')}" if m[4] else ""))
     N.enviar_arquivo(planilhas[-1], f"📊 Planilha da caixa · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
 
 
@@ -554,7 +554,7 @@ def cmd_varrer(texto):
         if linha.startswith("Unidade:"):
             painel.atualizar(0.0, etapa="📋 Lendo a lista da caixa…")
         elif re.match(r"\d+ processo\(s\) para coletar", linha):
-            painel.atualizar(0.0, etapa=f"📥 {linha.split()[0]} processos para conferir", forcar=True)
+            painel.atualizar(0.0, etapa=f"📥 {N.plural(int(linha.split()[0]), 'processo')} para conferir", forcar=True)
         elif m:
             i, n = int(m.group(1)), int(m.group(2))
             peso = 0.95 if not unico else 1.0
@@ -1095,7 +1095,7 @@ def cmd_status(_="", msg_id=None):
         nao_vis = sum(1 for v in caixa if v.get("_nao_vis"))
         linhas += ["", "📥 <b>Caixa da unidade</b>", f"• {N.plural(len(caixa), 'processo')}"
                    + (f" · {sem} aguardando análise" if sem else " · todos analisados")
-                   + (f" · {nao_vis} não visualizados" if nao_vis else "")]
+                   + (f" · {N.plural(nao_vis, 'não visualizado')}" if nao_vis else "")]
     except Exception:
         pass
     linhas += ["", "📰 <b>Diário Oficial</b>"] + D.linha_dom_status()

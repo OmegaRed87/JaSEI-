@@ -132,15 +132,16 @@ class PainelBotTests(unittest.TestCase):
             sei_bot.RO.tratar_botao({"id": "1", "data": "pg:meu", "message": {"chat": {"id": 222}, "message_id": 5}})
         txt, k = self.env[-1]
         self.assertIn("📊 <b>Painel do Já SEI!</b>", txt)
-        self.assertIn("https://x.ts.net/painel/entrar?t=", txt)
-        self.assertIn("vale 5 minutos e só uma vez", txt)
+        self.assertNotIn("entrar?t=", txt)                        # o link vai no botão, não no texto (agy U9)
+        self.assertIn("https://x.ts.net/painel/entrar?t=", k["botoes"]["inline_keyboard"][0][0]["url"])
+        self.assertIn("vale por 5 min e só uma vez", txt)
         self.assertIn("Não encaminhe", txt)
         self.assertIs(k["previa"], False)
 
     def test_pg_meu_sem_matricula_limite_e_sem_endereco(self):
         with patch.object(A, "ENDERECO_PUBLICO", "https://x.ts.net"):
             sei_bot.US.tratar_botao_painel("meu", 5)   # chat 999 sem cadastro
-            self.assertIn("Sua matrícula não está no cadastro do Já SEI!. Peça ao administrador para incluir.", self.textos())
+            self.assertIn("Sua matrícula não está no cadastro do Já SEI! Peça ao administrador para incluí-la.", self.textos())
             with patch.object(A, "criar_link_direto", return_value={"situacao": "limite", "token": None}):
                 sei_bot.US.tratar_botao_painel("meu", 5)
             self.assertIn("Você pediu muitos links nesta hora. Tente de novo mais tarde.", self.textos())

@@ -1671,7 +1671,7 @@ def analisar_fila_da_noite():
         N._gravar_json_atomico(arq_fila_noite(), {"processos": atual})
     resto = [n for n in fila if n not in feitos]
     painel.concluir(f"Analisei {len(fila) - len(resto)} de {N.plural(len(fila), 'processo')}"
-                    + (f"; {len(resto)} ficam para a próxima noite." if resto else "."))
+                    + (f"; {N.plural(len(resto), 'fica', 'ficam')} para a próxima noite." if resto else "."))
 
 
 def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False):

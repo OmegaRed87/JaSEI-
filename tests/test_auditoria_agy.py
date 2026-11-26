@@ -44,18 +44,28 @@ class SemTagsHTests(unittest.TestCase):
         self.assertEqual("Ana", N.sem_tags_h("<b>Ana</b>"))
 
 
+def _planilha():
+    """sei_planilha desta cópia (outro teste pode ter posto a pasta da produção antes no sys.path)."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("sei_planilha_wt", Path(__file__).resolve().parents[1] / "sei_planilha.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 class PlanilhaTests(unittest.TestCase):
     def test_texto_com_igual_fica_texto(self):
         """agy rodada 1, A5: texto do SEI começando com "=" virava fórmula no .xlsx."""
         from openpyxl import Workbook
-        import sei_planilha as P
+        P = _planilha()
         ws = Workbook().active
         P.escrever(ws, 1, ["=HYPERLINK(\"http://x\")", "=1+1"], formulas={2})
         self.assertEqual("s", ws.cell(1, 1).data_type)
         self.assertEqual("f", ws.cell(1, 2).data_type)
 
     def test_colunas_de_formula(self):
-        import sei_planilha as P
+        P = _planilha()
         nomes = {P.COLUNAS[i - 1][0] for i in P.FORMULAS_DA_LINHA}
         self.assertEqual({"Situação", "Dias de tramitação", "Dias na unidade", "Tempo na unidade", "Dias atribuído"}, nomes)
 
@@ -67,6 +77,32 @@ class PlanilhaTests(unittest.TestCase):
             linha = next((l for l in arq.read_text(encoding="utf-8").splitlines() if l.startswith("Parte que é de outra gerência")), "")
             if linha:
                 self.assertNotIn(f"{u}, art.", linha, u)
+
+
+class RemoverAcessoTests(unittest.TestCase):
+    def test_remover_pede_confirmacao(self):
+        """agy U3: ✖️ Remover acesso apagava o usuário no primeiro toque."""
+        import json, tempfile
+        from pathlib import Path
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        arq = Path(tmp.name) / "usuarios.json"
+        arq.write_text(json.dumps({"usuarios": {"222": {"nome": "Bia", "nivel": "servidor"}}, "recusados": [], "convites": {}}))
+        with patch.object(US, "ARQ_USUARIOS", arq), patch.object(N, "editar") as ed, patch.object(N, "enviar") as env, \
+                patch.object(US, "cmd_usuarios"):
+            US.tratar_botao_admin("ux", "222", 5)
+            self.assertIn("222", US.ler_usuarios()["usuarios"])
+            self.assertIn("uxs:222", json.dumps(ed.call_args.kwargs["botoes"]))
+            US.tratar_botao_admin("uxs", "222", 5)
+        self.assertNotIn("222", US.ler_usuarios()["usuarios"])
+        env.assert_called_once()
+
+    def test_roteador_entrega_uxs(self):
+        with patch.object(US, "nivel_de", return_value="admin"), patch.object(US, "tratar_botao_admin") as adm, \
+                patch.object(N, "api"), patch.object(N, "registrar"), patch.object(sei_bot.RT, "avisar_rotina_em_curso"):
+            sei_bot.RO.tratar_botao({"id": "1", "data": "uxs:222", "message": {"chat": {"id": 999}, "message_id": 5},
+                                     "from": {"first_name": "X"}})
+        adm.assert_called_once_with("uxs", "222", 5)
 
 
 if __name__ == "__main__":

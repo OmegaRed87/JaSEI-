@@ -273,7 +273,7 @@ def restricoes_do_processo(numero):
     sem_assinatura = [x for x in docs if x.get("assinado") is False and x["via"] != "indisponivel"]
     linhas = []
     if docs and len(sem_acesso) == len(docs):
-        linhas.append(f"🔒 Nenhum dos {len(docs)} documentos está acessível para a unidade (sigiloso ou restrito)")
+        linhas.append(("🔒 O único documento do processo não está acessível para a unidade (sigiloso ou restrito)" if len(docs) == 1 else f"🔒 Nenhum dos {len(docs)} documentos está acessível para a unidade (sigiloso ou restrito)"))
     elif sem_acesso:
         linhas.append(f"🔒 {N.plural(len(sem_acesso), 'documento')} sem acesso: " + N.esc(", ".join(x["nome"] for x in sem_acesso[:3]))
                       + (" …" if len(sem_acesso) > 3 else ""))

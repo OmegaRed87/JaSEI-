@@ -79,7 +79,7 @@ ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 nov
 
 
 MSG_TECLADO = ("Os botões do Início ficam sempre no teclado, logo abaixo. Qualquer outra mensagem que você "
-               "escrever vai como pergunta ao Já SEI!.")
+               "escrever vai como pergunta ao Já SEI!")
 
 
 def teclado(dica=""):
@@ -678,7 +678,7 @@ def resumo_rapido():
         novos = sum(1 for v in caixa if v["Situação"].startswith(("Novo", "Recém")))
         sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
         alta = sum(1 for v in caixa if v["_prio"] == "alta")
-        txt = (f"📥 {N.plural(len(caixa), 'processo')} na caixa · {novos} novos · {alta} de prioridade alta"
+        txt = (f"📥 {N.plural(len(caixa), 'processo')} na caixa · {N.plural(novos, 'novo')} · {alta} de prioridade alta"
                + (f" · {sem} sem análise" if sem else ""))
     except Exception:
         txt = ""
@@ -725,7 +725,7 @@ def conversa(texto, nome=""):
 
 def texto_livre(texto, nome=""):
     """Mensagem sem comando: botão do teclado fixo, resposta a pergunta, conversa, número, Diário ou, no resto,
-    pergunta ao Já SEI!."""
+    pergunta ao Já SEI!"""
     dado = botao_do_rotulo(texto)
     if dado:                                           # botão do teclado fixo = o mesmo botão do Início
         RO.tratar_botao({"id": "", "data": dado, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
