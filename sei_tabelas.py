@@ -674,7 +674,8 @@ def indexar_goinfra(man, timeout=3600):
             continue
         mes = meta["mes"] or a.get("mes")
         d = por_indice.setdefault((grupos[a["grupo"]], mes), {})
-        for r in ([meta["regime"]] if meta["regime"] else ["onerado", "desonerado"]):
+        reg = meta["regime"] or {"ONERADA": "onerado", "DESONERADA": "desonerado"}.get(a.get("regime") or "")
+        for r in ([reg] if reg else ["onerado", "desonerado"]):   # regime da URL antes de gravar nos dois (agy C11)
             d.setdefault(r, {}).setdefault(tipo, {}).update(itens)
             if tipo == "servico" and meta["bdi"]:
                 d.setdefault("_bdi", {})[r] = meta["bdi"]

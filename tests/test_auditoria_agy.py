@@ -403,5 +403,22 @@ class PavimentoCamadaNaoEstruturalTests(_Base):
         self.assertTrue(any("H20" in x or "Hm" in x or "inequa" in x.lower() for x in com))
 
 
+class GoinfraRegimeTests(_Base):
+    def test_regime_da_url_quando_a_planilha_nao_diz(self):
+        """agy C11 (Hydrogen): relatório sem "COM/SEM DESONERA" era gravado nos dois regimes; o 2º apagava o 1º."""
+        import sei_tabelas as T
+        man = {"goinfra": {"arquivos": [
+            dict(arquivo="/x/MATERIAL_S.xls", grupo="infra", regime="ONERADA", mes="2026-08"),
+            dict(arquivo="/x/MATERIAL_C.xls", grupo="infra", regime="DESONERADA", mes="2026-08")]}}
+        lidos = iter([({"regime": None, "mes": "2026-08", "bdi": None}, {"1": 10.0}),
+                      ({"regime": None, "mes": "2026-08", "bdi": None}, {"1": 9.0})])
+        gravado = {}
+        with patch.object(T, "converter_xlsx", return_value="/x/a.xlsx"), patch.object(T, "ler_goinfra", side_effect=lambda x: next(lidos)), \
+                patch.object(T, "_gravar_indice", side_effect=lambda f, m, d: gravado.update(d) or f):
+            T.indexar_goinfra(man)
+        self.assertEqual({"1": 10.0}, gravado["onerado"]["material"])
+        self.assertEqual({"1": 9.0}, gravado["desonerado"]["material"])
+
+
 if __name__ == "__main__":
     unittest.main()
