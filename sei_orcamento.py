@@ -194,9 +194,13 @@ def bdis(ws):
         for cel in linha:
             v = norm(cel.value)
             if v.startswith("BDI"):
-                prox = num(ws.cell(cel.row, cel.column + 1).value)
+                bruto = ws.cell(cel.row, cel.column + 1).value
+                prox = num(bruto)
+                if prox is None and isinstance(bruto, str) and bruto.strip().endswith("%"):   # "22,12%" (agy C7)
+                    prox = num(bruto.strip()[:-1])
+                    prox = prox / 100 if prox is not None else None
                 if prox is not None:
-                    if "REDUZ" in v:
+                    if "REDUZ" in v or "DIFERENC" in v:   # BDI diferenciado = o reduzido (TCU 2.622/2013) (agy C7)
                         reduzido = prox
                     else:
                         cheio = prox

@@ -430,5 +430,18 @@ class LaminaZeroTests(_Base):
         self.assertNotIn("QQ_MAX)) or Y_QMAX", fonte)
 
 
+class BdiCabecalhoTests(_Base):
+    def test_diferenciado_e_percentual(self):
+        """agy C7 (Hydrogen): "BDI DIFERENCIADO" sobrescrevia o cheio; "22,12%" em texto não era lido."""
+        from openpyxl import Workbook
+        import sei_orcamento as O
+        ws = Workbook().active
+        ws["A1"], ws["B1"] = "BDI =", "22,12%"
+        ws["A2"], ws["B2"] = "BDI DIFERENCIADO =", 0.1402
+        cheio, reduzido = O.bdis(ws)
+        self.assertAlmostEqual(0.2212, cheio)
+        self.assertAlmostEqual(0.1402, reduzido)
+
+
 if __name__ == "__main__":
     unittest.main()
