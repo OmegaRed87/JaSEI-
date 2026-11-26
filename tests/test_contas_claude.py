@@ -75,7 +75,8 @@ class TrocaAutomaticaTests(_Base):
         return [patch.object(CC, "esgotada", side_effect=lambda *a, **k: self.motivo if self.estados[CC.ativo()] == "cheia" else ""),
                 patch.object(CC, "usar", side_effect=usar),
                 patch.object(Q, "ler_plano_auto", return_value=True),
-                patch.object(CC.N, "enviar"), patch.object(CC, "_bloqueada_salva", return_value=False)]
+                patch.object(CC.N, "enviar"), patch.object(CC, "_bloqueada_salva", return_value=False),
+                patch.object(CC, "ler_todas")]
 
     def rodar(self, estados):
         ps = self.montar(estados)
@@ -261,3 +262,44 @@ class SemRegistroNaoTrocaTests(_Base):
         with patch.object(CC, "_trocar_se_esgotada") as t:
             self.assertIsNone(CC.trocar_se_esgotada())
         t.assert_not_called()
+
+
+class PedidosDoDono26_11Tests(_Base):
+    """Dono, 26/11: ler o uso de todas as contas a cada troca; Aprofundar todas troca só pelo limite real."""
+    def test_troca_automatica_le_todas(self):
+        CC.ler(criar=True)
+        estados = {"conta1": "cheia", "conta2": "ok", "conta3": "ok"}
+
+        def usar(pid, por=""):
+            d = CC.ler(criar=True)
+            d["ativo"] = pid
+            CC._gravar(d)
+            return True, ""
+        with patch.object(CC, "esgotada", side_effect=lambda *a, **k: "cheia" if estados[CC.ativo()] == "cheia" else ""), \
+                patch.object(CC, "usar", side_effect=usar), patch.object(Q, "ler_plano_auto", return_value=True), \
+                patch.object(CC.N, "enviar"), patch.object(CC, "_bloqueada_salva", return_value=False), \
+                patch.object(CC, "ler_todas") as todas:
+            self.assertEqual("conta2", CC.trocar_se_esgotada())
+        todas.assert_called_once()
+
+    def test_troca_pelo_botao_le_todas(self):
+        with patch.object(CC, "usar", return_value=(True, "")), patch.object(CC, "tela"), \
+                patch.object(CC, "ler_todas") as todas:
+            CC.tratar_botao("usar:conta2", 7)
+        todas.assert_called_once_with(7)
+
+    def test_limite_real_ignora_teto_e_ve_o_bloqueio(self):
+        with patch.object(Q, "ler_cota", return_value={}), patch.dict(Q.PLANO, dados={"semana_pct": 0.97}), \
+                patch.object(Q, "cota_batida", return_value=("teto do dia", None)):
+            self.assertEqual("", CC.esgotada(so_limite_real=True))         # teto não conta no Aprofundar todas
+            self.assertTrue(CC.esgotada())                                   # para o resto, conta
+        with patch.object(Q, "ler_cota", return_value={"bloqueado_ate": "2999-01-01T10:00"}), patch.dict(Q.PLANO, dados={}):
+            self.assertIn("acabou", CC.esgotada(so_limite_real=True))
+
+    def test_ler_todas_uma_por_vez(self):
+        CC.LENDO.acquire()
+        try:
+            with patch.object(CC.N, "enviar"):
+                self.assertFalse(CC.ler_todas())
+        finally:
+            CC.LENDO.release()

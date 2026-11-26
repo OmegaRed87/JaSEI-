@@ -153,9 +153,33 @@ def ler_uso(pid):
     return leitura
 
 
-def esgotada(previsto=0.0, regra_manha=True, agora=None):
-    """Motivo (texto) se a conta em uso não pode chamar o Claude agora; "" se pode. Critério único da troca."""
+def limite_real(agora=None):
+    """Motivo se o limite do plano acabou de fato (reinício informado pelo Claude ou leitura em 100 %); senão ""."""
     import jasei.cota_claude as Q
+    agora = agora or datetime.now()
+    try:
+        ate = datetime.fromisoformat(Q.ler_cota().get("bloqueado_ate") or "")
+        if ate > agora:
+            return f"o limite do Claude acabou e volta às {ate:%H:%M}"
+    except (TypeError, ValueError):
+        pass
+    d = Q.PLANO.get("dados") or {}
+    for chave, nome_ in (("semana", "limite semanal do Claude"), ("sessao", "limite de 5 h do Claude")):
+        pct, quando = d.get(f"{chave}_pct"), d.get(f"{chave}_reinicia")
+        try:
+            if pct is not None and pct >= 0.99 and (not quando or datetime.fromisoformat(quando) > agora):
+                return nome_
+        except (TypeError, ValueError):
+            pass
+    return ""
+
+
+def esgotada(previsto=0.0, regra_manha=True, agora=None, so_limite_real=False):
+    """Motivo (texto) se a conta em uso não pode chamar o Claude agora; "" se pode. Critério único da troca.
+    so_limite_real: 🔬 Aprofundar todas (dono, 26/11) ignora as travas do plano; só o limite de fato conta."""
+    import jasei.cota_claude as Q
+    if so_limite_real:
+        return limite_real(agora)
     pausa = Q.pausa_semanal()
     if pausa:
         return "o limite semanal pausou as análises"
@@ -183,13 +207,13 @@ def _bloqueada_salva(pid, agora):
     return False
 
 
-def trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True):
+def trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_real=False):
     """Conta em uso esgotada: passa para a primeira outra que sirva. Devolve o id da nova conta se a conta
     em uso mudou (por mim ou por outra thread) e serve; senão None. Erro aqui nunca derruba quem chamou."""
     if not arq().exists():                       # o registro nasce na partida do robô (sei_bot): teste nunca troca de verdade
         return None
     try:
-        return _trocar_se_esgotada(agora, previsto, regra_manha)
+        return _trocar_se_esgotada(agora, previsto, regra_manha, so_limite_real)
     except Exception as e:
         N.evento("erro", onde="contas_claude.trocar", erro=repr(e)[:300])
         return None
@@ -205,13 +229,13 @@ def permite_com_troca(previsto=0.0, regra_manha=True, **kw):
     return pode, motivo
 
 
-def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True):
+def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_real=False):
     global _ultima_tentativa, _avisou_todas
     import jasei.cota_claude as Q
     agora = agora or datetime.now()
     entrada = ativo()
     with TROCA:
-        motivo = esgotada(previsto, regra_manha, agora)
+        motivo = esgotada(previsto, regra_manha, agora, so_limite_real)
         if not motivo:
             return ativo() if ativo() != entrada else None   # outra thread trocou enquanto eu esperava
         d = ler(criar=True)
@@ -223,11 +247,12 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True):
         for pid in ids[k + 1:] + ids[:k]:
             if _bloqueada_salva(pid, agora) or not usar(pid, por="troca automática")[0]:
                 continue
-            if Q.ler_plano_auto(forcar=True) and not esgotada(previsto, regra_manha, agora):
+            if Q.ler_plano_auto(forcar=True) and not esgotada(previsto, regra_manha, agora, so_limite_real):
                 uso = ler().get("uso", {}).get(pid)
                 N.enviar(f"🔄 <b>Troquei de conta do Claude</b>\nSaí da {nome(original)} e passei para a {nome(pid)}.\n"
-                         f"Motivo: {N.esc(motivo)}.\n" + (f"Uso lido: {_linha_uso(uso)}" if uso else ""),
-                         html=True, chat=N.CHAT_ID)
+                         f"Motivo: {N.esc(motivo)}.\n" + (f"Uso lido: {_linha_uso(uso)}" if uso else "")
+                         + "\nLeio agora o uso das outras contas e mando o quadro.", html=True, chat=N.CHAT_ID)
+                ler_todas()
                 return pid
         if ativo() != original and not usar(original, por="volta (nenhuma serviu)")[0]:
             N.enviar(f"⚠️ Nenhuma conta do Claude serviu e não consegui voltar para a {nome(original).lower()}. "
@@ -264,7 +289,7 @@ def tela(msg_id=None):
     at = ativo()
     linhas = ["📊 <b>Contas do Claude</b>",
               "Uso a conta marcada com ✅ nas análises, no Pergunte e no Diário Oficial.", ""]
-    botoes = []
+    usar_bts = []
     for p in d["perfis"]:
         i = identidade(p["id"])
         quem = " · ".join(x for x in (_curto(i.get("email", "")), i.get("org", "")) if x) or "sem login"
@@ -272,11 +297,11 @@ def tela(msg_id=None):
         u = d.get("uso", {}).get(p["id"])
         linhas.append("    " + (_linha_uso(u) if u else "uso ainda não lido"))
         if p["id"] != at:
-            botoes.append([N.b(f"▶️ Usar a {nome(p['id']).lower()}", f"ccl:usar:{p['id']}")])
+            usar_bts.append(N.b(f"▶️ Usar a {nome(p['id']).lower()}", f"ccl:usar:{p['id']}"))
     linhas += ["", "Troca automática: " + ("ligada. Quando a conta em uso atingir o limite, passo para a próxima que tiver folga."
                                            if d.get("auto") else "desligada. Só troco de conta quando você pedir.")]
-    botoes += [[N.b("Ler o uso de todas", "ccl:ler")],
-               [N.b("Troca: " + ("desligar" if d.get("auto") else "ligar"), "ccl:auto")],
+    botoes = [usar_bts[i:i + 2] for i in range(0, len(usar_bts), 2)]
+    botoes += [[N.b("🔄 Ler o uso", "ccl:ler"), N.b("Troca: " + ("desligar" if d.get("auto") else "ligar"), "ccl:auto")],
                [N.b("🔒 Administração", "aj:admin")]]
     markup = {"inline_keyboard": botoes}
     texto = "\n".join(linhas)
@@ -286,30 +311,44 @@ def tela(msg_id=None):
         N.enviar(texto, html=True, botoes=markup)
 
 
+def ler_todas(msg_id=None):
+    """Lê o uso de todas as contas numa thread (uma chamada mínima por conta) e mostra o quadro: edita msg_id ou
+    manda um novo ao administrador. False se já há uma leitura em curso."""
+    if not LENDO.acquire(blocking=False):        # dois pedidos seguidos: uma leitura só
+        return False
+
+    def _todas():
+        try:
+            for p in ler()["perfis"]:
+                ler_uso(p["id"])
+            N.ATUAL.chat = N.CHAT_ID
+            tela(msg_id)
+        except Exception as e:
+            N.evento("erro", onde="contas_claude.ler_todas", erro=repr(e)[:200])
+        finally:
+            LENDO.release()
+    N.enviar("⏳ Lendo o uso das contas. Leva alguns minutos.", chat=N.CHAT_ID)
+    threading.Thread(target=_todas, daemon=True).start()
+    return True
+
+
 def tratar_botao(resto, msg_id):
     acao, _, valor = resto.partition(":")
     if acao == "usar" and _perfil(valor):
         ok, motivo = usar(valor)
         if not ok:
             N.enviar("⚠️ " + motivo, html=True)
+        else:
+            tela(msg_id)
+            ler_todas(msg_id)                    # troca feita: o quadro volta com o uso de todas as contas
+            return
     elif acao == "auto":
         with TRAVA:
             d = ler(criar=True)
             d["auto"] = not d.get("auto", True)
             _gravar(d)
     elif acao == "ler":
-        if not LENDO.acquire(blocking=False):    # dois toques seguidos: uma leitura só
+        if not ler_todas(msg_id):
             N.enviar("⏳ Já estou lendo o uso das contas.")
-            return
-
-        def _todas():                            # uma chamada por conta: lenta, não segura o Já SEI!
-            try:
-                for p in ler()["perfis"]:
-                    ler_uso(p["id"])
-                tela(msg_id)
-            finally:
-                LENDO.release()
-        N.enviar("⏳ Lendo o uso das contas. Leva alguns minutos.")
-        threading.Thread(target=_todas, daemon=True).start()
         return
     tela(msg_id)

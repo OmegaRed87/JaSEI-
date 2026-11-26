@@ -437,8 +437,8 @@ def _cota_minuciosa_de_fundo(origem):
             return True
         if volta <= datetime.now():
             return True
-        if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False):
-            return True                     # outra conta do Claude com folga: segue sem esperar
+        if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
+            return True                     # outra conta do Claude sem o limite batido: segue sem esperar
         MINUC["situacao"] = f"o limite do Claude acabou e volta às {volta:%H:%M}"
         return False
     pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False)
@@ -633,6 +633,8 @@ def minuciosa_continua():
                 continue
             elif res == "limite" and not MINUC["parar"]:
                 MINUC["atual"] = ""
+                if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
+                    continue                    # outra conta do Claude: segue na hora, sem esperar
                 _esperar(N.ROTINA_ESPERA_LIMITE_MIN * 60, f"⏳ o limite do Claude acabou; tento de novo em "
                                                         f"{N.ROTINA_ESPERA_LIMITE_MIN} min")
                 continue
