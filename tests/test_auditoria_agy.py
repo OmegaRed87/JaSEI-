@@ -183,5 +183,34 @@ class RotuloFixoTests(unittest.TestCase):
         self.assertEqual("ask:pergunta", tb.call_args.args[0]["data"])
 
 
+class ProcessoNovoCancelarTests(unittest.TestCase):
+    def test_cancelar_sem_id_nao_apaga_a_pasta_novos(self):
+        """agy r3 A2: np:x: com id vazio fazia rmtree(PASTA_NOVOS)."""
+        import tempfile
+        from pathlib import Path
+        PN = sei_bot.PN
+        pasta = Path(tempfile.mkdtemp()) / "novos"
+        (pasta / "123_1").mkdir(parents=True)
+        self.addCleanup(lambda: __import__("shutil").rmtree(pasta.parent, ignore_errors=True))
+        with patch.object(PN, "PASTA_NOVOS", pasta), patch.object(N, "editar"), patch.object(N, "enviar"):
+            for nid in ("", "abc"):
+                PN.tratar_botao_novo("np", f"x:{nid}", 5)
+        self.assertTrue((pasta / "123_1").exists())
+
+
+class AssinaturaResultadoTests(unittest.TestCase):
+    def test_ocupado_nao_vira_assinado(self):
+        """agy r3 A1: com o navegador ocupado (6) a assinatura lia o _preparar.json de outra execução."""
+        RD = sei_bot.RD
+        self.assertFalse(RD.resultado_do_preparar(6, [], "assinar")["ok"])
+        import json, tempfile
+        from pathlib import Path
+        raiz = Path(tempfile.mkdtemp())
+        (raiz / "envios").mkdir()
+        (raiz / "envios" / "_preparar.json").write_text(json.dumps({"ok": True, "acao": "criar"}))
+        with patch.object(RD.sei_unidades, "raiz", return_value=raiz):
+            self.assertFalse(RD.resultado_do_preparar(0, ["x"], "assinar")["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

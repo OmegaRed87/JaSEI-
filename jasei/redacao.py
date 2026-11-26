@@ -150,10 +150,9 @@ def assinar(digitos, ordem, senha=None):
             painel.atualizar(min(feitos["n"] / 7, 0.95), etapa=linha[6:].strip())
 
     def fim(codigo, ultimas):
-        try:
-            res = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
-        except Exception:
-            res = {"ok": False, "mensagem": "Não consegui concluir a assinatura. Abra o documento no SEI e confira se ele foi assinado."}
+        res = resultado_do_preparar(codigo, ultimas, "assinar")   # ocupado (6) ou sobra de outra ação: não assinou (agy r3 A1)
+        if not res.get("ok") and not res.get("mensagem"):
+            res["mensagem"] = "Não consegui concluir a assinatura. Abra o documento no SEI e confira se ele foi assinado."
         N.registrar("assinatura", f"{numero} · {d['nome']} · {'ok' if res.get('ok') else 'falhou'}")
         if res.get("ok"):
             quem_assinou = res.get("novo_assinante") or (US.nome_de(chat) if chat != N.CHAT_ID else "") or US.matricula_de(chat)

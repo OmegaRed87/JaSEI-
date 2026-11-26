@@ -926,10 +926,12 @@ def tratar_botao_novo(acao, resto, msg_id):
         if n and n.get("numero") and (n.get("anexados") or n.get("origem") != "anexar"):
             alterar_novo(nid, etapa="encerrado")
             texto = f"Fechei a preparação. O processo {n['numero']} continua no SEI como está."
-        else:
+        elif re.sub(r"[^0-9_]", "", nid):        # vazio seria a pasta novos/ inteira (agy r3 A2)
             import shutil
             shutil.rmtree(PASTA_NOVOS / re.sub(r"[^0-9_]", "", nid), ignore_errors=True)
             texto = "✖️ Cancelado. Apaguei os arquivos recebidos, e nada foi para o SEI."
+        else:
+            texto = "✖️ Cancelado."
         N.editar(msg_id, texto) if msg_id else N.enviar(texto)
 
 
