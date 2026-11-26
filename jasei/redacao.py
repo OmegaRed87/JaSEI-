@@ -930,6 +930,9 @@ def tratar_botao_minuta(acao, resto, msg_id):
         mostrar_minuta(resto, msg_id)
     elif acao == "mk":
         m = ler_minuta(resto)
+        if not m:                                    # descartada antes do "Sim, criar" (agy r3 A14)
+            N.editar(msg_id, "✖️ Esta minuta foi descartada. Produza o documento de novo pelo cartão do processo.")
+            return
         if m and marcas_conferir(m.get("texto")):
             mostrar_conferencia(resto, msg_id)
             return

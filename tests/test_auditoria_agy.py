@@ -228,5 +228,16 @@ class MinutaTxtTests(unittest.TestCase):
         self.assertEqual((base / "envios").resolve(), destino.parent)
 
 
+class MinutaSumiuTests(unittest.TestCase):
+    def test_criar_minuta_descartada_avisa(self):
+        """agy r3 A14: "Sim, criar" de minuta já descartada quebrava com TypeError no preparar_no_sei."""
+        RD = sei_bot.RD
+        with patch.object(RD, "ler_minuta", return_value=None), patch.object(N, "editar") as ed, \
+                patch.object(RD, "preparar_no_sei") as prep:
+            RD.tratar_botao_minuta("mk", "abc", 5)
+        prep.assert_not_called()
+        self.assertIn("descartada", ed.call_args.args[1])
+
+
 if __name__ == "__main__":
     unittest.main()

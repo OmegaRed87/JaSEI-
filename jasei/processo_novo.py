@@ -305,7 +305,7 @@ def atualizar_lista_novo(nid):
                                           [N.b("✖️ Cancelar", f"np:x:{nid}")]]}
         else:
             botoes = {"inline_keyboard": [[N.b("✅ Terminei", f"np:fim:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")]]}
-        texto = "\n".join(linhas)[:3900]
+        texto = N.modulo_resumo().limitar_itens("", linhas, 3900)   # corta em linha inteira, não no meio da tag (agy r3 A11)
         msg = n.get("msg_lista")
         novo_msg = N.editar(msg, texto, botoes=botoes, so_editar=True) if msg else None
         if not novo_msg:
@@ -570,9 +570,7 @@ def mostrar_novo(nid, msg_id=None):
         linhas.append("⚠️ <b>Pode estar faltando</b>\n" + "\n".join(f"• {N.esc(str(x)[:120])}" for x in n["faltando"][:6]))
     if n.get("aviso_classificacao"):
         linhas.append(f"<i>Classificação {N.esc(n['aviso_classificacao'])}.</i>")
-    t = "\n".join(linhas)
-    if len(t) > 4000:
-        t = t[:3900] + "\n<i>(lista cortada)</i>"
+    t = N.modulo_resumo().limitar_itens("", linhas, 3900)   # corta em linha inteira (agy r3 A11)
     if anexar and not feitos and faltam:
         teclado = [[N.b(f"✅ Incluir {N.plural(len(faltam), 'arquivo')}", f"np:ia:{nid}")],
                    [N.b("📝 Corrigir", f"np:ed:{nid}"), N.b("📎 Mais arquivos", f"np:mais:{nid}")],
