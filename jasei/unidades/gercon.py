@@ -1693,7 +1693,10 @@ def tratar_botao_orcar(acao, resto, msg_id):
                        f"{N.esc(est.get('numero') or digitos)}?\nIncluo 3 PDFs como documento externo: Anexo V onerado, "
                        "Anexo V desonerado e Anexo VIII memória de cálculo. Antes, confiro a versão final; se houver "
                        "erro, não incluo nada. <b>Nada é assinado nem enviado.</b>", html=True,
-               botoes={"inline_keyboard": [[N.b("✅ Juntar", f"oj:ok:{digitos}"), N.b("✖️ Cancelar", f"op:x:{digitos}")]]})
+               botoes={"inline_keyboard": [[N.b("✅ Juntar", f"oj:ok:{digitos}"), N.b("✖️ Cancelar", f"oj:x:{digitos}")]]})
+    elif acao == "oj" and sub == "x":           # antes caía no op:x ("Orçamento cancelado"), que assustava (agy r4 U4)
+        N.editar(msg_id, "✖️ Não juntei nada ao SEI. As planilhas do orçamento continuam salvas.",
+                 botoes={"inline_keyboard": [[N.b("📐 Orçar projeto", f"op:ini:{digitos}")]]})
     elif acao == "oj" and sub == "ok":
         N.editar(msg_id, "📎 Conferindo a versão final e juntando ao SEI…")
         N.em_thread(juntar_ao_sei, digitos)

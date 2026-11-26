@@ -301,5 +301,18 @@ class AnexoForaDoSeiTests(_Base):
             self.assertFalse(C.sei_url(u), u)
 
 
+class JuntarCancelarTests(_Base):
+    def test_cancelar_juntada_nao_diz_orcamento_cancelado(self):
+        """agy r4 U4: o ✖️ Cancelar do "Juntar ao SEI" respondia "Orçamento cancelado"."""
+        import json
+        G = sei_bot.G
+        with patch.object(G, "_tem", return_value=True), patch.object(N, "editar") as ed, \
+                patch.object(G, "_versao_final", return_value=(None, {"rev": 1})):
+            G.tratar_botao_orcar("oj", "sei:25180000039803", 5)
+            self.assertIn("oj:x:25180000039803", json.dumps(ed.call_args.kwargs["botoes"]))
+            G.tratar_botao_orcar("oj", "x:25180000039803", 5)
+        self.assertIn("Não juntei nada", ed.call_args.args[1])
+
+
 if __name__ == "__main__":
     unittest.main()
