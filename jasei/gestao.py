@@ -141,7 +141,7 @@ def anotar_obs_gestao(digitos, texto):
             hist[-1]["obs"] = re.sub(r"\s+", " ", texto).strip()[:300]
             _gravar_gestao(r, dados)
     N.enviar("📝 Observação anotada na última mudança." if hist else "Não há mudança para anotar.",
-           botoes={"inline_keyboard": [[N.b("📄 Cartão", f"pc:{digitos}")]]})
+           botoes={"inline_keyboard": [[N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def responsaveis_possiveis():
@@ -168,10 +168,12 @@ def menu_gestao(digitos, msg_id, topo=""):
         "<i>Escolha a nova etapa ou o responsável. Não muda nada no SEI.</i>")
     bts = [N.b(("✅ " if k == gs["etapa"] and not gs["auto"] else "") + rot, f"ge:{digitos}:{k}") for k, rot in r.ETAPAS.items()]
     teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
-    teclado += [[N.b("👤 Responsável", f"gr:{digitos}"), N.b("📋 Histórico", f"gh:{digitos}")],
-                [N.b("📝 Anotar observação", f"gob:{digitos}")] if gs["historico"] else [],
-                [N.b("📄 Cartão", f"pc:{digitos}")]]
-    teclado = {"inline_keyboard": [l for l in teclado if l]}
+    if gs["historico"]:
+        teclado.append([N.b("👤 Resp.", f"gr:{digitos}"), N.b("📋 Hist.", f"gh:{digitos}"), N.b("✏️ Obs.", f"gob:{digitos}")])
+    else:
+        teclado.append([N.b("👤 Responsável", f"gr:{digitos}"), N.b("📋 Histórico", f"gh:{digitos}")])
+    teclado.append([N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
+    teclado = {"inline_keyboard": teclado}
     N.editar(msg_id, texto_msg, botoes=teclado) if msg_id else N.enviar(texto_msg, html=True, botoes=teclado)
 
 
@@ -187,9 +189,9 @@ def tratar_botao_gestao(acao, resto, msg_id):
         menu_gestao(digitos, msg_id, f"✅ Etapa: {r.ETAPAS[arg]}" if mudou else "Já estava nessa etapa.")
     elif acao == "gr":
         nomes = responsaveis_possiveis()
-        bts = [N.b(n, f"gu:{digitos}:{i}") for i, n in enumerate(nomes)]
-        tec = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("Outro nome", f"gu:{digitos}:x")],
-                                                               [N.b("◀️ Voltar", f"gs:{digitos}")]]
+        bts = [N.b(n[:16], f"gu:{digitos}:{i}") for i, n in enumerate(nomes)]
+        bts.append(N.b("✏️ Outro nome", f"gu:{digitos}:x"))
+        tec = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("◀️ Voltar", f"gs:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
         N.editar(msg_id, f"👤 <b>Responsável</b>\n\n{N.identificacao_processo(r.formatar_numero(digitos))}\n\n"
                        "Quem fica com o processo?\n<i>A troca fica no histórico (não há opção de deixar sem responsável).</i>",
                  botoes={"inline_keyboard": tec})
@@ -215,7 +217,7 @@ def tratar_botao_gestao(acao, resto, msg_id):
                  + r.limitar_itens("", itens, 3300, separador=r.ENTRE_ITENS)
                  + (f"\n\n<i>… e mais {len(hist) - 12} mudanças mais antigas</i>" if len(hist) > 12 else ""))
         N.enviar(texto if hist else "Ainda não há mudança registrada neste processo.", html=True,
-               botoes={"inline_keyboard": [[N.b("◀️ Etapa e responsável", f"gs:{digitos}")]]})
+               botoes={"inline_keyboard": [[N.b("◀️ Voltar", f"gs:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "gob":
         N.ESPERAS[N.chat_atual()] = {"acao": "obs_gestao", "extra": digitos, "ate": time.time() + 600}
         N.enviar("📝 Mande a observação. Ex.: \"minuta concluída\" ou \"aguardando retorno da GERAAM\".",
@@ -229,8 +231,9 @@ def cmd_gargalos():
         N.enviar(f"❌ Não consegui montar os gargalos. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return
     bts = [N.b(f"{rot} ({n})", f"cx:1:@et_{k}") for k, rot, n in etapas]
-    bts += [N.b(f"👤 {n} ({q})", "cx:1:" + CM.codificar_filtro(f"@resp={n.replace(' ', '_')}")) for n, q in carga]
-    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("📋 Painel", "go:painel"), N.b("📅 Reunião", "go:reuniao")]]
+    bts += [N.b(f"👤 {n[:10]} ({q})", "cx:1:" + CM.codificar_filtro(f"@resp={n.replace(' ', '_')}")) for n, q in carga]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("🗂️ Pendências", "go:painel"), N.b("🤝 Reunião", "go:reuniao")],
+                                                               [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]
     N.enviar(texto_msg, html=True, botoes=CM._filtrar(teclado))
 
 
@@ -255,7 +258,9 @@ def cmd_reuniao():
     for parte in N.modulo_resumo().partir(texto_msg, 3800):
         N.enviar(parte, html=True)
     N.enviar("Ao fim da reunião, toque em ✅ Encerrar reunião: a próxima pauta mostra só o que mudou depois dela.",
-           botoes=CM._filtrar([[N.b("✅ Encerrar reunião", "rn:fim")], [N.b("📋 Painel", "go:painel"), N.b("📊 Gargalos", "go:gargalos")]]))
+           botoes=CM._filtrar([[N.b("✅ Encerrar", "rn:fim")],
+                               [N.b("🗂️ Pendências", "go:painel"), N.b("📊 Gargalos", "go:gargalos")],
+                               [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]))
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

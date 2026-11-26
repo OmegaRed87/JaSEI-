@@ -346,7 +346,7 @@ def alertar_uso(chat, acao, detalhe):
     try:
         N.enviar(f"👤 <b>{N.sem_tags_h(nome_de(chat))}</b> está utilizando o Já SEI! ({N.sem_tags_h(o_que)}, às "
                f"{datetime.now():%H:%M}).", html=True, chat=N.CHAT_ID,
-               botoes={"inline_keyboard": [[N.b("📋 Ver atividade", f"at:{chat}:1")]]})
+               botoes={"inline_keyboard": [[N.b("📋 Atividade", f"at:{chat}:1")]]})
     except Exception:
         pass
 
@@ -476,9 +476,10 @@ def cmd_atividade(msg_id=None, chat_alvo=None, pagina=1):
     alvo = chat_alvo or "all"
     botoes = []
     if paginas > 1:
-        botoes.append([N.b("◀️", f"at:{alvo}:{max(1, pagina - 1)}"), N.b(f"{pagina}/{paginas}", "noop"),
-                       N.b("▶️", f"at:{alvo}:{min(paginas, pagina + 1)}")])
-    botoes.append([N.b("◀️ Usuários", "go:usuarios")])
+        botoes.append([N.b("⏮️", f"at:{alvo}:1"), N.b("◀️", f"at:{alvo}:{max(1, pagina - 1)}"),
+                       N.b(f"{pagina}/{paginas}", "noop"), N.b("▶️", f"at:{alvo}:{min(paginas, pagina + 1)}"),
+                       N.b("⏭️", f"at:{alvo}:{paginas}")])
+    botoes.append([N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")])
     if msg_id:
         N.editar(msg_id, "\n".join(texto), botoes={"inline_keyboard": botoes})
     else:
@@ -536,7 +537,8 @@ def tratar_desconhecido(msg, texto):
             if conv and time.time() < conv["ate"]:
                 conceder(chat, conv["nivel"], nome, usuario, por="convite", lotacao=conv.get("lotacao", ""))
                 N.enviar(f"👤 <b>{N.sem_tags_h(nome)}</b> {usuario} entrou pelo convite ({NIVEIS[conv['nivel']]}).",
-                       html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("👤 Usuários", "go:usuarios")]]})
+                       html=True, chat=N.CHAT_ID,
+                       botoes={"inline_keyboard": [[N.b("👥 Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
                 return
             N.enviar("Esse convite expirou ou já foi usado. Vou fazer o pedido de acesso ao administrador por você.", chat=chat)
     pedido = PEDIDOS.get(chat)
@@ -736,25 +738,28 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                  f" · {N.plural(n7, 'ação', 'ações')} em 7 dias\n\n<i>Toque num nível para trocar.</i>")
         niveis = [N.b(("✅ " if u["nivel"] == n else "") + r, f"un:{detalhe}:{n}") for n, r in NIVEIS.items()]
         botoes = [niveis[:2], niveis[2:]]
-        if u.get("nivel") == "diretor":
-            botoes.append([N.b("📝 Gerências que chefia", f"ue:{detalhe}:chefia")])
+        rel_bts = []
         if recebe_relatorios(u):
-            botoes += [[N.b(("📊 Parar o relatório semanal" if u.get("relatorio") else "📊 Receber o relatório semanal"),
-                          f"uq:{detalhe}")],
-                       [N.b(("📅 Parar o relatório diário" if u.get("relatorio_diario") else "📅 Receber o relatório diário"),
-                          f"ud:{detalhe}")]]
+            rel_bts += [N.b(("✅ " if u.get("relatorio") else "📑 ") + "Semanal", f"uq:{detalhe}"),
+                        N.b(("✅ " if u.get("relatorio_diario") else "📆 ") + "Diário", f"ud:{detalhe}")]
+        if u.get("nivel") == "diretor":
+            rel_bts.append(N.b("👔 Chefias", f"ue:{detalhe}:chefia"))
+        if rel_bts:
+            botoes.append(rel_bts)
+        lot_bts = [N.b(("✅ " if s == u.get("lotacao") else "") + sei_unidades.rotulo(s), f"ut:{detalhe}:{s}")
+                   for s in sei_unidades.perfis()]
+        ext_bts = [N.b(("📍 " if s in caixas_da_lotacao(u) else "✅ " if s in sei_unidades.unidades_de(u) else "➕ ")
+                       + sei_unidades.rotulo(s), f"uy:{detalhe}:{s}")    # m4: 📍 vem da lotação, não desmarca aqui
+                   for s in sei_unidades.perfis()]
         botoes += [
                   [N.b("🔑 Reativar" if u.get("suspenso") else "🔒 Suspender", f"uz:{detalhe}"),
-                   N.b("💬 Mandar mensagem", f"uw:{detalhe}")],
-                  [N.b(("✅ " if s == u.get("lotacao") else "") + sei_unidades.rotulo(s), f"ut:{detalhe}:{s}")
-                   for s in sei_unidades.perfis()],
-                  [N.b(("📍 " if s in caixas_da_lotacao(u) else "✅ " if s in sei_unidades.unidades_de(u) else "➕ ")
-                       + sei_unidades.rotulo(s), f"uy:{detalhe}:{s}")    # m4: 📍 vem da lotação, não desmarca aqui
-                   for s in sei_unidades.perfis()],
-                  [N.b("📝 Nome", f"ue:{detalhe}:nome"), N.b("📝 Local", f"ue:{detalhe}:gerencia")],
-                  [N.b("📝 Matrícula", f"ue:{detalhe}:matricula"), N.b("📝 Órgão", f"ue:{detalhe}:orgao")],
-                  [N.b("📋 Atividade", f"at:{detalhe}:1"), N.b("✖️ Remover acesso", f"ux:{detalhe}")],
-                  [N.b("◀️ Usuários", "go:usuarios")]]
+                   N.b("💬 Mensagem", f"uw:{detalhe}")],
+                  *[lot_bts[i:i + 2] for i in range(0, len(lot_bts), 2)],
+                  *[ext_bts[i:i + 2] for i in range(0, len(ext_bts), 2)],
+                  [N.b("✏️ Nome", f"ue:{detalhe}:nome"), N.b("🏢 Local", f"ue:{detalhe}:gerencia")],
+                  [N.b("🪪 Matrícula", f"ue:{detalhe}:matricula"), N.b("🏢 Órgão", f"ue:{detalhe}:orgao")],
+                  [N.b("📋 Atividade", f"at:{detalhe}:1"), N.b("✖️ Remover", f"ux:{detalhe}")],
+                  [N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]
     else:
         ativos = [u for u in d.values() if not u.get("suspenso")]
         pend = [p for p in PEDIDOS.values() if p.get("etapa") == "enviado"]
@@ -773,12 +778,14 @@ def cmd_usuarios(msg_id=None, detalhe=None):
             linhas.append("<i>Ninguém mais tem acesso.</i>")
         linhas += ["", "<i>Toque numa pessoa para trocar o nível, suspender, editar, mandar mensagem ou ver a atividade.</i>"]
         texto = "\n".join(linhas)
-        botoes = [[N.b(f"{'🔒' if u.get('suspenso') else '👤'} {u['nome'][:22]}", f"um:{c}")]
-                  for c, u in sorted(d.items(), key=lambda x: x[1].get("nome", ""))]
+        itens_u = [N.b(f"{'🔒' if u.get('suspenso') else '👤'} {u['nome'][:13]}", f"um:{c}")
+                   for c, u in sorted(d.items(), key=lambda x: x[1].get("nome", ""))]
+        botoes = [itens_u[i:i + 2] for i in range(0, len(itens_u), 2)]
         if pend:
-            botoes.insert(0, [N.b(f"👤 Pedidos de acesso ({len(pend)})", "up:0")])
-        botoes += [[N.b("👤 Convidar servidor", "uc:servidor"), N.b("👤 Convidar observador", "uc:observador")],
-                   [N.b("💬 Aviso a todos", "ub:0"), N.b("📋 Atividade de todos", "at:all:1")], [N.b("🏠 Início", "aj:inicio")]]
+            botoes.insert(0, [N.b(f"📩 Pedidos ({len(pend)})", "up:0")])
+        botoes += [[N.b("➕ Convidar servidor", "uc:servidor"), N.b("➕ Convidar observador", "uc:observador")],
+                   [N.b("💬 Aviso a todos", "ub:0"), N.b("📋 Atividade", "at:all:1")],
+                   [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     if msg_id:
         N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
     else:
@@ -799,9 +806,9 @@ def cmd_pedidos_pendentes(msg_id=None):
 
 
 def _botoes_caixa(prefixo):
-    """Uma linha com as caixas (lotações) possíveis + "Sem caixa" (sigla "-"); callback `<prefixo>:<sigla>`."""
-    return [[N.b(sei_unidades.rotulo(s), f"{prefixo}:{s}") for s in sei_unidades.perfis()],
-            [N.b("Sem caixa (confirmar depois)", f"{prefixo}:-")]]
+    """Pares com as caixas (lotações) possíveis + "Sem caixa" (sigla "-"); callback `<prefixo>:<sigla>`."""
+    bts = [N.b(sei_unidades.rotulo(s), f"{prefixo}:{s}") for s in sei_unidades.perfis()] + [N.b("⏳ Sem caixa", f"{prefixo}:-")]
+    return [bts[i:i + 2] for i in range(0, len(bts), 2)]
 
 
 def cmd_convidar(nivel="observador", lotacao=None):
@@ -821,7 +828,7 @@ def cmd_convidar(nivel="observador", lotacao=None):
     link = f"https://t.me/{N.BOT_NOME}?start={codigo}" if N.BOT_NOME else f"/start {codigo}"
     N.enviar(f"👤 <b>Convite</b> ({NIVEIS[nivel]}, {lotacao or 'sem caixa'}) · vale por 24 h e para <b>uma</b> pessoa:\n\n{link}\n\n"
            "Mande esse link para a pessoa. Ao abrir e tocar em <b>Começar</b>, o acesso é liberado e você recebe um aviso.",
-           html=True, botoes={"inline_keyboard": [[N.b("👤 Usuários", "go:usuarios")]]})
+           html=True, botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def tratar_botao_admin(acao, resto, msg_id):
@@ -846,7 +853,7 @@ def tratar_botao_admin(acao, resto, msg_id):
                  orgao=pedido.get("orgao", ""), lotacao="" if sigla == "-" else sigla)
         N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags_h(pedido['nome'])}</b> ({NIVEIS[nivel]}, "
                f"{'sem caixa' if sigla == '-' else sigla}).",
-               botoes={"inline_keyboard": [[N.b("👤 Usuários", "go:usuarios")]]})
+               botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "ur":                           # recusar pedido
         chat = int(resto)
         with USUARIOS_TRAVA:
@@ -905,7 +912,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         u = ler_usuarios()["usuarios"].get(resto) or {}
         N.editar(msg_id, f"⚠️ <b>Remover o acesso de {N.sem_tags_h(u.get('nome') or resto)}?</b>\n\n"
                          "A pessoa deixa de usar o Já SEI! na hora. Para voltar, precisa de um novo convite.",
-                 botoes={"inline_keyboard": [[N.b("✖️ Sim, remover", f"uxs:{resto}"), N.b("◀️ Cancelar", f"um:{resto}")]]})
+                 botoes={"inline_keyboard": [[N.b("✖️ Sim, remover", f"uxs:{resto}"), N.b("◀️ Voltar", f"um:{resto}")]]})
     elif acao == "uxs":
         with USUARIOS_TRAVA:
             d = ler_usuarios()
@@ -1086,17 +1093,19 @@ def cmd_painel(msg_id=None):
                   else "O painel ainda não foi publicado. Os convites já podem ser criados; o link funciona depois da publicação.")
     linhas.append("\n<b>Convites</b>" if ativos else "\nNenhum convite ativo.")
     botoes = []
+    revs = []
     for c in ativos[:8]:
         usado = "já usado" if c["usado_em"] else "ainda não usado"
         linhas.append(f"• {N.esc(c['nome'])} ({PAPEL_PAINEL.get(c['papel'], c['papel'])}) · vale até {str(c['vence'])[8:10]}/{str(c['vence'])[5:7]} · {usado}")
-        botoes.append([N.b(f"🚫 Cancelar: {c['nome'][:24]}", f"pg:rev:{c['id']}")])
+        revs.append(N.b(f"🚫 Revogar: {c['nome'][:20]}", f"pg:rev:{c['id']}"))
+    botoes += [[x] for x in revs]                       # revogação: um por fileira, com o verbo
     acessos = _ultimos_acessos()
     if acessos:
         linhas.append("\n<b>Últimos acessos</b>")
         linhas += [_linha_acesso(r) for r in reversed(acessos)]
-    botoes += [[N.b("➕ Convidar prefeito", "pg:novo:prefeito"), N.b("➕ Convidar secretário", "pg:novo:secretario")],
-               [N.b("📊 Painel", "pg:meu")],
-               [N.b("🔄 Atualizar", "pg:acessos"), N.b("🏠 Início", "aj:inicio")]]
+    botoes += [[N.b("➕ Prefeito", "pg:novo:prefeito"), N.b("➕ Secretário", "pg:novo:secretario")],
+               [N.b("🏛️ Painel web", "pg:meu"), N.b("🔄 Atualizar", "pg:acessos")],
+               [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     texto = "\n".join(linhas)
     if msg_id:
         N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
@@ -1116,7 +1125,7 @@ def criar_convite_painel(papel, nome):
     N.enviar(f"🏛️ <b>Convite para {N.esc(nome)}</b> ({PAPEL_PAINEL[papel]}) · vale por {DIAS_CONVITE} dias.\n\n"
              f"{N.esc(_link_convite(c['token']))}\n\nMande o link só para essa pessoa: ele fica preso ao primeiro "
              f"navegador que o abrir. Este é o único momento em que o link aparece." + aviso, html=True,
-             botoes={"inline_keyboard": [[N.b("🏛️ Painel", "pg:acessos")]]})
+             botoes={"inline_keyboard": [[N.b("◀️ Painel", "pg:acessos"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def enviar_link_painel():
@@ -1134,7 +1143,7 @@ def enviar_link_painel():
         link = PA.ENDERECO_PUBLICO.rstrip("/") + "/painel/entrar?t=" + r["token"]
         N.enviar("📊 <b>Painel do Já SEI!</b>\n\nToque no botão abaixo para entrar (vale por 5 min e só uma vez).\n"
                  "Não encaminhe esta mensagem: quem abrir o link entra como você.", html=True, previa=False,
-                 botoes={"inline_keyboard": [[{"text": "📊 Abrir o painel", "url": link}]]})   # sem token no texto (agy U9)
+                 botoes={"inline_keyboard": [[{"text": "🏛️ Abrir painel", "url": link}]]})   # sem token no texto (agy U9)
 
 
 def tratar_botao_painel(resto, msg_id):

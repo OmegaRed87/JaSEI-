@@ -433,7 +433,7 @@ def tratar_botao(cq):
         SC.analise_rapida(resto)
     elif acao == "sa":
         N.editar(msg_id, "✅ Sem análise por enquanto. O cartão do processo continua com os botões de análise.",
-               botoes={"inline_keyboard": [[N.b("📄 Cartão do processo", f"pc:{resto}")]]})
+               botoes={"inline_keyboard": [[N.b("📄 Cartão", f"pc:{resto}")]]})
     elif acao == "nc":                          # 📚 normas citadas (depois do Completo)
         CM.enviar_normas(resto)
     elif acao == "pq":                          # texto solto enviado como pergunta

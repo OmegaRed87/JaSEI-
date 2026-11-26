@@ -128,7 +128,7 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
         tipos.insert(0, N.b(f"📎 Todos ({len(todos)})", f"dc:{d}:1:"))
     for i in range(0, len(tipos), 3):
         linhas.append(tipos[i:i + 3])
-    linhas.append([N.b("🔎 Pedir por nome", f"ask:doc:{d}"), N.b("📄 Cartão do processo", f"pc:{d}")])
+    linhas.append([N.b("🔎 Pedir por nome", f"ask:doc:{d}"), N.b("◀️ Voltar ao cartão", f"pc:{d}")])
     botoes = {"inline_keyboard": linhas}
     if msg_id:
         N.editar(msg_id, texto_msg, botoes=botoes)
@@ -151,7 +151,7 @@ def cmd_documento(digitos, ordem, msg_id=None):
         return
     teclado = [[N.b("📎 Baixar", f"dl:{digitos}:{ordem}"),
                 N.b("🧠 Refazer a análise" if c["tem_analise"] else "🧠 Analisar documento", f"da:{digitos}:{ordem}")],
-               [N.b("◀️ Documentos", f"dc:{digitos}:1:"), N.b("📄 Cartão do processo", f"pc:{digitos}")]]
+               [N.b("◀️ Documentos", f"dc:{digitos}:1:"), N.b("◀️ Cartão", f"pc:{digitos}")]]
     if c.get("assinavel") and US.pode_assinar(N.chat_atual()):
         teclado.insert(0, [N.b("✍️ Coassinar" if c.get("coassinatura") else "✍️ Assinar",
                              f"sg:{digitos}:{ordem}")])

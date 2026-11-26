@@ -1288,7 +1288,8 @@ def mostrar_medicao(digitos):
         m = json.loads((pasta / "medicao.json").read_text(encoding="utf-8"))
     except Exception:
         N.enviar(f"Ainda não há conferência de medição do processo {numero}.",
-               botoes={"inline_keyboard": [[N.b("📏 Conferir medição", f"mdc:{digitos}")]]})
+               botoes={"inline_keyboard": [[N.b("📏 Conferir", f"mdc:{digitos}")],
+                                           [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
         return
     import html as _html
     h = _html.escape
@@ -1305,7 +1306,8 @@ def mostrar_medicao(digitos):
         linhas.append(f"{marca.get(it.get('situacao'), '❓')} {h(str(it.get('item', '')))}: {h(str(it.get('observacao', '')))}{onde}")
     texto = N.modulo_resumo().limitar_itens(N.com_assunto(titulo), [N.com_assunto(linha) for linha in linhas])
     N.enviar(texto, html=True,
-           botoes={"inline_keyboard": [[N.b("🔄 Conferir de novo", f"mdc:{digitos}:novo"), N.b("📄 Cartão", f"pc:{digitos}")]]})
+           botoes={"inline_keyboard": [[N.b("🔄 Reconferir", f"mdc:{digitos}:novo")],
+                                       [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def conferir_medicao(digitos, refazer=False):
@@ -1483,10 +1485,11 @@ def mostrar_revisao(digitos, enviar_arquivo_md=True):
     c = r.revisao_cartao(digitos)
     if not c:
         N.enviar("Ainda não há revisão processual deste processo.",
-               botoes={"inline_keyboard": [[N.b("🔎 Fazer a revisão", f"rv:{digitos}")]]})
+               botoes={"inline_keyboard": [[N.b("🔎 Revisar", f"rv:{digitos}")],
+                                           [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
         return
-    N.enviar(c["texto"], html=True, botoes={"inline_keyboard": [[N.b("🔄 Refazer a revisão", f"rv:{digitos}"),
-                                                                N.b("📄 Cartão", f"pc:{digitos}")]]})
+    N.enviar(c["texto"], html=True, botoes={"inline_keyboard": [[N.b("🔄 Refazer", f"rv:{digitos}")],
+                                                                [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
     if enviar_arquivo_md:
         md = r.revisao_markdown(digitos)
         if md:
@@ -1642,7 +1645,7 @@ def cartoes_da_leve(novos, triados):
             linhas.append(f"{i}. {N.identificacao_processo(numero)}")      # 2026-11-26.6: bloco + divisor
             espec = N.especificacao_processo(numero)
             rotulo = f"{i}. {espec}" if espec else str(i)
-            botoes.append([N.b(f"📄 {rotulo[:20]}", f"pc:{so_digitos(numero)}")])
+            botoes.append(N.b(f"📄 {rotulo[:20]}", f"pc:{so_digitos(numero)}"))
         R = N.modulo_resumo()
         mostrados = len(linhas)
         while mostrados > 1 and len(R.ENTRE_ITENS.join(linhas[:mostrados])) > 3500:   # corta em item inteiro
@@ -1650,7 +1653,9 @@ def cartoes_da_leve(novos, triados):
         texto = "📄 <b>Cartões dos processos</b>\n\n" + R.ENTRE_ITENS.join(linhas[:mostrados])
         if len(alvos) > mostrados:
             texto += f"\n\n<i>… e mais {len(alvos) - mostrados}. Veja em 📥 Caixa.</i>"
-        N.enviar(texto, html=True, botoes=CM._filtrar(botoes[:mostrados]))
+        vis = botoes[:mostrados]
+        teclado = [[x] for x in vis] + [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]   # 1 por fileira: nº + assunto
+        N.enviar(texto, html=True, botoes=CM._filtrar(teclado))
 
 
 def analisar_fila_da_noite():
@@ -1803,7 +1808,8 @@ def salvar_correcao(digitos, texto):
     N.registrar("correção", f"{numero}: {texto[:100]}")
     N.enviar("✅ Correção guardada. Ela vale para a próxima análise deste processo e entra na lista de aprendizados "
            "que o Claude consulta nos outros.",
-           botoes={"inline_keyboard": [[N.b("🧠 Reanalisar agora", f"anl:{digitos}"), N.b("📄 Cartão", f"pc:{digitos}")]]})
+           botoes={"inline_keyboard": [[N.b("🧠 Reanalisar", f"anl:{digitos}")],
+                                       [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def fila_revisoes_saida():
@@ -1924,12 +1930,13 @@ def cmd_revisoes(msg_id=None):
         linhas.append(("" if len(botoes) == 0 else f"\n{N.modulo_resumo().DIVISOR}\n\n") + N.identificacao_processo(reg["numero"])
                       + f"\n{icone} Conformidade: {conf if conf is not None else '—'}%"
                       + f"\n📊 Cobertura: {cob if cob is not None else '—'}%")
-        botoes.append([N.b(f"{icone} {reg['numero']}", f"rr:{so_digitos(reg['numero'])}")])
+        botoes.append(N.b(f"{icone} {reg['numero'][-12:]}", f"rr:{so_digitos(reg['numero'])}"))
     if not recentes:
         linhas.append("<i>Nenhuma revisão feita ainda. No cartão de um processo, toque em 🔎 Revisão processual.</i>")
+    botoes = [botoes[i:i + 2] for i in range(0, len(botoes), 2)]
     if fila:
-        botoes.insert(0, [N.b(f"📤 Verificar {N.plural(min(len(fila), N.ROTINA_REVISOES_SAIDA or len(fila)), 'saída')}", "go:revsaidas")])
-    botoes.append([N.b("🏠 Início", "aj:inicio")])
+        botoes.insert(0, [N.b(f"📤 Verificar ({min(len(fila), N.ROTINA_REVISOES_SAIDA or len(fila))})", "go:revsaidas")])
+    botoes.append([N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")])
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": botoes})
     else:

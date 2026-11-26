@@ -536,12 +536,12 @@ def tela(msg_id=None):
         u = d.get("uso", {}).get(p["id"])
         linhas += _linhas_uso(u) if u else ["    ⏳ Uso ainda não lido"]
         if p["id"] != at:
-            usar_bts.append(N.b(f"▶️ Usar a {nome(p['id']).lower()}", f"ccl:usar:{p['id']}"))
+            usar_bts.append(N.b(f"▶️ {nome(p['id'])}", f"ccl:usar:{p['id']}"))
     linhas += ["", "🔄 Troca automática: " + ("ligada. Quando a conta em uso atingir o limite, passo para a próxima que tiver folga."
                                            if d.get("auto") else "desligada. Só troco de conta quando você pedir.")]
     botoes = [usar_bts[i:i + 2] for i in range(0, len(usar_bts), 2)]
-    botoes += [[N.b("🔄 Ler o uso", "ccl:ler"), N.b("Troca: " + ("desligar" if d.get("auto") else "ligar"), "ccl:auto")],
-               [N.b("🔒 Administração", "aj:admin")]]
+    botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔁 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
+               [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     markup = {"inline_keyboard": botoes}
     texto = "\n".join(linhas)
     if msg_id:

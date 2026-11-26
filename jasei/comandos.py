@@ -97,7 +97,7 @@ def teclado_caixa(filtro, pagina, paginas, nao_visualizados=(), menu_filtros=Fal
     linhas.append([{"text": "🎛️ Filtros", "callback_data": f"cx:f{pagina}:{f}"},
                    {"text": "🔎 Buscar", "callback_data": "ask:buscar"},
                    {"text": "🔄", "callback_data": f"cx:{pagina}:{f}"}])
-    linhas.append([{"text": "📌 Painel", "callback_data": "go:painel"}, {"text": "📂 Mais", "callback_data": "aj:caixa"},
+    linhas.append([{"text": "🗂️ Pendências", "callback_data": "go:painel"}, {"text": "📂 Mais", "callback_data": "aj:caixa"},
                    {"text": "🏠 Início", "callback_data": "aj:inicio"}])
     return {"inline_keyboard": linhas}
 
@@ -370,19 +370,19 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
     if tem_analise and profundidade != "minuciosa":
         bt.append(N.b("🧠 Reanálise padrão", f"anl:{digitos}"))
     if tem_analise:
-        bt.append(N.b("📝 Corrigir a análise", f"ca:{digitos}"))
+        bt.append(N.b("✏️ Corrigir análise", f"ca:{digitos}"))
         bt.append(N.b("🧮 Conferir cálculos", f"cc:{digitos}"))
         if tem_conferencia(digitos):                   # 📐 empreendimento com conferência técnica (análise profunda)
             bt.append(N.b("📐 Relatório técnico", f"ctr:{digitos}"))
     bt.append(N.b("🔎 Ver a revisão" if tem_revisao else "🔎 Revisão processual",
                 f"rr:{digitos}" if tem_revisao else f"rv:{digitos}"))
-    bt += [N.b("📋 Etapa e responsável", f"gs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"),
-           N.b("📤 Preparar envio", f"pe:{digitos}"), N.b("📝 Só a peça técnica", f"pp:{digitos}")]
+    bt += [N.b("🧭 Etapa e responsável", f"gs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"),
+           N.b("📤 Preparar envio", f"pe:{digitos}"), N.b("📄 Só a peça técnica", f"pp:{digitos}")]
     if US.tem_ferramenta("licitacao"):              # fase 3: instrução de licitação
-        bt += [N.b("📝 Pacote de instrução", f"lp:{digitos}"), N.b("🔎 Pré-parecer", f"lq:{digitos}")]
+        bt += [N.b("📦 Pacote de instrução", f"lp:{digitos}"), N.b("⚖️ Pré-parecer", f"lq:{digitos}")]
     bt.append(N.b("📏 Conferir medição", f"mdc:{digitos}"))   # só aparece na caixa com a ferramenta "medicao"
     if US.tem_ferramenta("orcamento"):
-        bt += [N.b("📐 Orçar projeto", f"op:ini:{digitos}"), N.b("🛣️ Orçar recapeamento", "op:rec"),
+        bt += [N.b("🏗️ Orçar projeto", f"op:ini:{digitos}"), N.b("🛣️ Orçar recapeamento", "op:rec"),
                N.b("💲 Preços de projetos", "op:prc"), N.b("🧩 Abrir composição", "op:cmp")]
     if US.nivel_de(N.chat_atual()) == "admin":
         if R.acompanhado(digitos):
@@ -390,8 +390,8 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
         else:
             bt.append(N.b("📌 Acompanhar", f"ac:add:{digitos}"))
     nivel = US.nivel_de(N.chat_atual())
-    bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])] + [N.b("◀️ Voltar", f"pv:{digitos}")]
-    return {"inline_keyboard": [bt[i:i + 2] for i in range(0, len(bt), 2)]}
+    bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])]
+    return {"inline_keyboard": [bt[i:i + 2] for i in range(0, len(bt), 2)] + [[N.b("◀️ Voltar ao cartão", f"pv:{digitos}")]]}
 
 
 def trocar_botoes(msg_id, botoes):

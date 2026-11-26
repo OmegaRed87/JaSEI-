@@ -39,7 +39,7 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-11-26.caixa-direto"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+TECLADO_VERSAO = "2026-11-26.11-botoes"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -75,7 +75,7 @@ ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 nov
                  "📊 desempenho e planilha": "aj:desempenho", "⚙️ varrer e analisar": "aj:acoes",
                  "🛡️ administração": "aj:admin", "🔁 trocar caixa": "sx:?",
                  "🔄 atualizar e analisar": "aj:acoes", "🆕 novo processo": "np:inicio", "🔒 administração": "aj:admin",
-                 "📍 trocar caixa": "sx:?"}
+                 "📍 trocar caixa": "sx:?", "📋 pendências": "go:painel"}   # 2026-11-26.11: virou 🗂️ Pendências
 
 
 MSG_TECLADO = ("Os botões do Início ficam sempre no teclado, logo abaixo. Qualquer outra mensagem que você "
@@ -113,62 +113,62 @@ MENUS = {
                "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou qualquer "
                "pergunta.",
                # 26/11 (decisão do dono, agy r2 U1): Caixa abre direto; Meus processos e Pendências na 1ª linha
-               [[N.b("📥 Caixa", "go:caixa"), N.b("👤 Meus", "go:meus"), N.b("📋 Pendências", "go:painel")],
+               [[N.b("📥 Caixa", "go:caixa"), N.b("👤 Meus", "go:meus"), N.b("🗂️ Pendências", "go:painel")],
                 [N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status"), N.b("📰 Diário", "dm:tela")],
-                [N.b("📊 Desempenho", "aj:desempenho")],
-                [N.b("ℹ️ Ajuda", "aj:ajuda")]]),
+                [N.b("📊 Desempenho", "aj:desempenho")],      # fileiras assim de propósito: o teclado fixo 3×3
+                [N.b("ℹ️ Ajuda", "aj:ajuda")]]),                  # encaixa 📍 Caixas, 🆕 Novo e 🔒 Admin entre elas
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
-              "📋 <b>Novidades</b> · o que entrou, mudou ou saiu na última atualização\n"
-              "📋 <b>Painel de pendências</b> · prazos, assinaturas, processos sem análise e parados\n"
-              "🆕 <b>Processos novos</b> · só os que acabaram de chegar\n"
+              "🔔 <b>Novidades</b> · o que entrou, mudou ou saiu na última atualização\n"
+              "🗂️ <b>Pendências</b> · prazos, assinaturas, processos sem análise e parados\n"
+              "✨ <b>Novos</b> · só os que acabaram de chegar\n"
               "📌 <b>Acompanhamento</b> · os seus processos e as palavras monitoradas",
-              [[N.b("📥 Ver a caixa", "go:caixa"), N.b("📋 Novidades", "go:novidades")],
-               [N.b("📋 Painel de pendências", "go:painel")],
-               [N.b("🆕 Processos novos", "cx:1:@novos"), N.b("📌 Acompanhamento", "aj:acompanhar")],
+              [[N.b("📥 Ver a caixa", "go:caixa"), N.b("🔔 Novidades", "go:novidades")],
+               [N.b("🗂️ Pendências", "go:painel"), N.b("✨ Novos", "cx:1:@novos")],
+               [N.b("📌 Acompanhamento", "aj:acompanhar")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "acompanhar": ("📌 <b>Acompanhamento</b>\n\n"
                    "👤 <b>Meus processos</b> · os processos atribuídos a você no SEI (pela matrícula)\n"
-                   "📌 <b>Palavras monitoradas</b> · termos que viram etiquetas nos processos e sinônimos na busca",
-                   [[N.b("👤 Meus processos", "go:meus"), N.b("📌 Palavras monitoradas", "go:palavras")],
+                   "🏷️ <b>Palavras monitoradas</b> · termos que viram etiquetas nos processos e sinônimos na busca",
+                   [[N.b("👤 Meus processos", "go:meus"), N.b("🏷️ Palavras", "go:palavras")],
                     [N.b("◀️ Voltar", "aj:caixa"), N.b("🏠 Início", "aj:inicio")]]),
     "desempenho": ("📊 <b>Desempenho</b>\n\n"
                    "📊 <b>Meu desempenho</b> · a sua movimentação no SEI em 7, 30 ou 90 dias\n"
-                   "👤 <b>Desempenho da equipe</b> · movimentação dos servidores da unidade e, para cada pessoa, o "
+                   "👥 <b>Da equipe</b> · movimentação dos servidores da unidade e, para cada pessoa, o "
                    "relatório do mês (produção no SEI, respostas corretas, carga e afastamentos). Para gerente e "
                    "diretor da unidade\n"
-                   "📊 <b>Planilha da caixa</b> · arquivo Excel com todos os processos, análises e saídas",
-                   [[N.b("📊 Meu desempenho", "go:meudes"), N.b("👤 Desempenho da equipe", "go:desempenho")],
-                    [N.b("📊 Planilha da caixa", "go:planilha"), N.b("📊 Painel", "pg:meu")],
+                   "🧮 <b>Planilha</b> · arquivo Excel com todos os processos, análises e saídas",
+                   [[N.b("📊 Meu desempenho", "go:meudes"), N.b("👥 Da equipe", "go:desempenho")],
+                    [N.b("🧮 Planilha", "go:planilha"), N.b("🏛️ Painel web", "pg:meu")],
                     [N.b("🏠 Início", "aj:inicio")]]),
     "admin": ("🔒 <b>Administração</b> <i>(só o administrador)</i>\n\n"
-              "👤 <b>Usuários e convites</b> · níveis de acesso, suspensões, mensagens e atividade\n"
-              "🏛️ <b>Painel do gestor</b> · convites do prefeito e dos secretários e últimos acessos\n"
-              "🔎 <b>Revisões e saídas</b> · revisão processual e conferência dos processos que saíram\n"
+              "👥 <b>Usuários</b> · níveis de acesso, suspensões, mensagens e atividade\n"
+              "🏛️ <b>Painel web</b> · convites do prefeito e dos secretários e últimos acessos\n"
+              "🔎 <b>Revisões</b> · revisão processual e conferência dos processos que saíram\n"
               "🌙 <b>Rotina da noite</b> · situação e execução imediata\n"
-              "📋 <b>Registro (log)</b> · pacote com os registros de funcionamento, para estudo\n"
-              "🔑 <b>Navegador oculto</b> ou <b>visível</b> · reabre o navegador do SEI e entra de novo\n"
+              "🧾 <b>Registro</b> · pacote com os registros de funcionamento, para estudo\n"
+              "🕶️ <b>Chrome oculto</b> ou 🖥️ <b>visível</b> · reabre o navegador do SEI e entra de novo\n"
               "🔑 <b>Entrar no SEI</b> · login com a senha guardada\n"
               "🔑 <b>Entrar no Claude</b> · login no claude.ai, necessário para ler o limite de uso\n"
-              "📊 <b>Limite do Claude</b> · uso agora: limite de 5 h e limite semanal\n"
-              "📊 <b>Contas do Claude</b> · escolhe a conta do Claude que o Já SEI! usa e liga a troca automática\n"
-              "📊 <b>Regras de uso</b> · o que vale de dia, à noite e em qualquer horário\n"
-              "📊 <b>Relatórios</b> · semanal da gestão (PDF, às segundas), diário (mensagem, dias úteis às "
+              "📈 <b>Limite Claude</b> · uso agora: limite de 5 h e limite semanal\n"
+              "👥 <b>Contas Claude</b> · escolhe a conta do Claude que o Já SEI! usa e liga a troca automática\n"
+              "📏 <b>Regras de uso</b> · o que vale de dia, à noite e em qualquer horário\n"
+              "📑 <b>Relatórios</b> · semanal da gestão (PDF, às segundas), diário (mensagem, dias úteis às "
               f"{N.RELATORIO_DIARIO_HORA[:5]}), mensal e anual: gerar agora, reenviar e quem recebe\n"
               "🛑 <b>Finalizar tudo</b> · interrompe tarefas, rotina, análises, Diário e verificações e trava o "
               "Já SEI! até você liberar",
-              [[N.b("👤 Usuários e convites", "go:usuarios"), N.b("🏛️ Painel do gestor", "pg:acessos")],
-               [N.b("🔎 Revisões e saídas", "go:revisoes"), N.b("📋 Registro (log)", "go:log")],
-               [N.b("🌙 Rotina da noite", "go:rotina"), N.b("📊 Relatórios", "rl:tela")],
-               [N.b("Navegador oculto", "go:chrome_oculto"), N.b("Navegador visível", "go:chrome_visivel")],
+              [[N.b("👥 Usuários", "go:usuarios"), N.b("🏛️ Painel web", "pg:acessos")],
+               [N.b("🔎 Revisões", "go:revisoes"), N.b("📑 Relatórios", "rl:tela")],
+               [N.b("🌙 Rotina da noite", "go:rotina"), N.b("🧾 Registro", "go:log")],
                [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
-               [N.b("📊 Contas do Claude", "go:contas_claude"), N.b("📊 Limite do Claude", "go:plano")],
-               [N.b("📊 Regras de uso", "go:cota"), N.b("🏠 Início", "aj:inicio")],
-               [N.b("🛑 Finalizar tudo", "ks:pedir")]]),
+               [N.b("🕶️ Chrome oculto", "go:chrome_oculto"), N.b("🖥️ Chrome visível", "go:chrome_visivel")],
+               [N.b("🤖 Contas Claude", "go:contas_claude"), N.b("📈 Limite Claude", "go:plano")],
+               [N.b("📏 Regras de uso", "go:cota"), N.b("🏠 Início", "aj:inicio")],
+               [N.b("🛑 Finalizar tudo", "ks:pedir")]]),                 # sozinho na última fileira (perigoso)
     "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente da caixa do SEI da SEINFRA (Prefeitura de Goiânia).\n"
               "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
-              [[N.b("ℹ️ Como funciona", "aj:guia1"), N.b("📋 Todos os comandos", "aj:comandos")],
-               [N.b("📊 Painel", "pg:meu"), N.b("🏠 Início", "aj:inicio")]]),
+              [[N.b("📖 Como funciona", "aj:guia1"), N.b("⌨️ Comandos", "aj:comandos")],
+               [N.b("🏛️ Painel web", "pg:meu"), N.b("🏠 Início", "aj:inicio")]]),
     "acoes": ("🔄 <b>Atualizar e analisar</b>\n\n"
               "Estas tarefas usam o SEI ou o Claude (a inteligência artificial que lê e redige) e rodam uma de "
               "cada vez. O andamento aparece numa só mensagem, com barra de progresso.\n\n"
@@ -181,11 +181,10 @@ MENUS = {
               "📝 <b>Minutas</b> · documentos redigidos pelo Claude\n"
               "🔬 <b>Aprofundar todas</b> · análises aprofundadas em sequência, agora e sem as travas do plano\n\n"
               "<i>As análises gastam o limite de uso do Claude.</i>",
-              [[N.b("🔄 Atualizar a caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
-               [N.b("🔄 Atualizar processo", "ask:varrer")],
+              [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🗃️ Varredura completa", "cf:varrer_completa")],
+               [N.b("🔄 Um processo", "ask:varrer"), N.b("🧠 Analisar um", "ask:analisar")],
                [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
-               [N.b("🧠 Analisar processo", "ask:analisar"), N.b("📝 Minutas", "go:minutas")],
-               [N.b("🔬 Aprofundar todas", "cf:minuciosa")],
+               [N.b("🔬 Aprofundar todas", "cf:minuciosa"), N.b("📝 Minutas", "go:minutas")],
                [N.b("🛑 Parar tarefa", "go:parar"), N.b("🏠 Início", "aj:inicio")]]),
     "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
               "Cada processo tem um <b>cartão</b> curto: prioridade, situação, quem enviou, a quem está atribuído, "
@@ -202,7 +201,7 @@ MENUS = {
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
               "Se eu identificar uma mudança que exige análise, posso encaminhá-la para a rotina da noite.\n\n"
               "Nas listas, toque no <b>número do processo</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
-              [[N.b("▶️ Próximo", "aj:guia2")], [N.b("🏠 Início", "aj:inicio")]]),
+              [[N.b("▶️ Próximo", "aj:guia2"), N.b("🏠 Início", "aj:inicio")]]),
     "guia2": ("ℹ️ <b>Como funciona</b> · 2 de 3 · <i>caixa, busca e etiquetas</i>\n\n"
               "📥 <b>Caixa</b> · uma mensagem só, com páginas e filtros: atribuídos a você (pela matrícula ou "
               "nome), MP, Justiça e órgãos de controle, prioridade alta, sem análise, sem atribuição, novos e "
@@ -214,7 +213,7 @@ MENUS = {
               "Use \"aspas\" para expressão exata.\n\n"
               "📌 <b>Palavras monitoradas</b> · termos que você quer acompanhar (ex.: Corredor T-7). "
               "Viram etiquetas nos processos e sinônimos na busca.",
-              [[N.b("◀️ Anterior", "aj:guia1"), N.b("▶️ Próximo", "aj:guia3")], [N.b("🏠 Início", "aj:inicio")]]),
+              [[N.b("◀️ Anterior", "aj:guia1"), N.b("▶️ Próximo", "aj:guia3"), N.b("🏠 Início", "aj:inicio")]]),
     "guia3": ("ℹ️ <b>Como funciona</b> · 3 de 3 · <i>segurança</i>\n\n"
               "🔒 Crio minutas no SEI para você conferir. Para tramitar um processo, confira o destino "
               "e conclua o envio no SEI. A assinatura exige sua confirmação.\n"
@@ -225,7 +224,7 @@ MENUS = {
               "pode fazer.\n\n"
               "As conversas com robôs do Telegram não têm criptografia de ponta a ponta: documentos e "
               "planilhas enviados passam pelos servidores do Telegram.",
-              [[N.b("◀️ Anterior", "aj:guia2")], [N.b("🏠 Início", "aj:inicio")]]),
+              [[N.b("◀️ Anterior", "aj:guia2"), N.b("🏠 Início", "aj:inicio")]]),
     "comandos": ("📋 <b>Todos os comandos</b> (também podem ser digitados)\n\n"
                  "/caixa · caixa com páginas e filtros\n/novidades · o que mudou na última atualização\n"
                  "/buscar <i>palavras</i> · busca nos processos\n/palavras · palavras monitoradas (+ termo · - termo)\n"

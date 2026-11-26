@@ -124,10 +124,9 @@ def buscar_tipos(texto):
 def novo_menu(msg_id=None):
     """🆕 Novo processo: criar um processo no SEI, analisar um já montado ou continuar um em preparação."""
     abertos = novos_em_aberto()
-    linhas = [[N.b("🆕 Criar processo", "np:novo")],
-              [N.b("📝 Produzir documento", "np:ja")]]
+    linhas = [[N.b("🆕 Criar processo", "np:novo"), N.b("📝 Produzir documento", "np:ja")]]
     linhas += [[N.b(f"▶️ Continuar: {(n.get('especificacao') or n.get('tipo_processo') or 'sem dados')[:30]}",
-                  f"np:vw:{n['id']}")] for n in abertos]
+                    f"np:vw:{n['id']}")] for n in abertos]
     linhas.append([N.b("🏠 Início", "aj:inicio")])
     texto = ("🆕 <b>Novo processo</b>\n\n🆕 <b>Criar processo</b>: você manda os dados e os arquivos; eu inicio o "
              "processo no SEI, incluo os documentos, analiso e redijo a peça técnica.\n"
@@ -168,8 +167,8 @@ def processo_montado(numero):
                         "✅" if codigo == 0 else "⚠️")
         if (pasta / "analise.json").exists():         # já analisado: direto às pendências (refazer fica no botão)
             N.enviar("Este processo já tem análise. Quer refazer antes ou seguir com ela?",
-                   botoes={"inline_keyboard": [[N.b("▶️ Escolher documento", f"px:{so_digitos(numero)}")],
-                                               [N.b("🔬 Refazer aprofundada", f"np:ap:{nid}"), N.b("🧠 Refazer a análise", f"np:as:{nid}")]]})
+                   botoes={"inline_keyboard": [[N.b("▶️ Escolher doc", f"px:{so_digitos(numero)}")],
+                                               [N.b("🔬 Aprofundada", f"np:ap:{nid}"), N.b("🧠 Reanalisar", f"np:as:{nid}")]]})
         else:
             perguntar_analise_novo(nid)
 
@@ -206,13 +205,12 @@ def novo_perguntar(nid):
             texto = ("📋 <b>Tipo do processo</b>\nEscreva uma ou duas palavras (ex.: \"aprovação projeto\", \"drenagem\") "
                      f"e mostro os tipos do SEI que combinam ({len(tipos_processo_sei())} na lista)"
                      + (", ou toque em um dos já usados" if sug else "") + ".")
-            linhas.append([N.b("🔄 Reler a lista do SEI", f"np:lt:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")])
+            linhas.append([N.b("🔄 Reler lista", f"np:lt:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")])
         else:
             texto = ("📋 <b>Tipo do processo</b>\nAinda não tenho a lista de tipos do SEI. Toque em 📋 Ler os tipos do SEI "
                      "(só leio, não crio nada) ou escreva o tipo como aparece em Iniciar Processo "
                      "(ex.: \"Infraestrutura: Aprovação de Projeto\")" + (", ou toque em um dos já usados" if sug else "") + ".")
-            linhas.append([N.b("📋 Ler os tipos do SEI", f"np:lt:{nid}")])
-            linhas.append([N.b("✖️ Cancelar", f"np:x:{nid}")])
+            linhas.append([N.b("📋 Ler tipos SEI", f"np:lt:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")])
         N.enviar(texto, html=True, botoes={"inline_keyboard": linhas})
     elif not n.get("especificacao"):
         N.ESPERAS[chat] = {"acao": "novo_espec", "extra": nid, "ate": time.time() + 1800}
@@ -223,7 +221,7 @@ def novo_perguntar(nid):
         N.ESPERAS[chat] = {"acao": "novo_interessado", "extra": nid, "ate": time.time() + 1800}
         N.enviar("👤 <b>Interessado</b> (empresa ou pessoa, como está cadastrado no SEI). Se não estiver cadastrado, "
                "aviso e você inclui depois.", html=True,
-               botoes={"inline_keyboard": [[N.b("▶️ Sem interessado", f"np:si:{nid}")], [N.b("✖️ Cancelar", f"np:x:{nid}")]]})
+               botoes={"inline_keyboard": [[N.b("⏭️ Sem interessado", f"np:si:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")]]})
     else:
         novo_pedir_arquivos(nid)
 
@@ -237,7 +235,7 @@ def ler_tipos_no_sei(nid):
     if sessao != 0:
         N.enviar(f"⚠️ Não consegui ler a lista de tipos (SEI: {N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "ou escreva o tipo como aparece no SEI.",
-               botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar")]]})
+               botoes={"inline_keyboard": [[N.b("🔑 Entrar SEI", "go:entrar")]]})
         return
     painel = N.Painel("Lendo os tipos de processo do SEI", "📋")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="só leitura: nada é criado", forcar=True)
@@ -300,8 +298,7 @@ def atualizar_lista_novo(nid):
             linhas.append("\n❔ <b>Para onde vão?</b>\n📎 <b>Processo existente</b>: você informa o número e incluo os "
                           "arquivos como documentos externos.\n🆕 <b>Processo novo</b>: você escolhe o tipo e conduzo as "
                           "próximas etapas.\n<i>Pode mandar mais arquivos antes de escolher.</i>")
-            botoes = {"inline_keyboard": [[N.b("📎 Anexar a processo", f"np:dx:{nid}")],
-                                          [N.b("🆕 Abrir processo novo", f"np:dn:{nid}")],
+            botoes = {"inline_keyboard": [[N.b("📎 Já existente", f"np:dx:{nid}"), N.b("🆕 Novo processo", f"np:dn:{nid}")],
                                           [N.b("✖️ Cancelar", f"np:x:{nid}")]]}
         else:
             botoes = {"inline_keyboard": [[N.b("✅ Terminei", f"np:fim:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")]]}
@@ -467,7 +464,7 @@ def classificar_novo(nid):
     """Claude Code olha cada arquivo e propõe tipo, nome na árvore e data. Sem o Claude, pelo nome do arquivo."""
     n = ler_novo(nid)
     if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado(), botoes={"inline_keyboard": [[N.b("🔄 Classificar agora", f"np:cl:{nid}")]]})
+        N.enviar(N.msg_ocupado(), botoes={"inline_keyboard": [[N.b("🔄 Classificar", f"np:cl:{nid}")]]})
         return
     if not AN.achar_claude():
         if n.get("classificacao"):
@@ -573,16 +570,15 @@ def mostrar_novo(nid, msg_id=None):
         linhas.append(f"<i>Classificação {N.esc(n['aviso_classificacao'])}.</i>")
     t = N.modulo_resumo().limitar_itens("", linhas, 3900)   # corta em linha inteira (agy r3 A11)
     if anexar and not feitos and faltam:
-        teclado = [[N.b(f"✅ Incluir {N.plural(len(faltam), 'arquivo')}", f"np:ia:{nid}")],
-                   [N.b("📝 Corrigir", f"np:ed:{nid}"), N.b("📎 Mais arquivos", f"np:mais:{nid}")],
+        teclado = [[N.b(f"✅ Incluir ({len(faltam)})", f"np:ia:{nid}")],
+                   [N.b("✏️ Corrigir", f"np:ed:{nid}"), N.b("📎 Mais arquivos", f"np:mais:{nid}")],
                    [N.b("✖️ Cancelar", f"np:x:{nid}")]]
     elif n.get("numero"):
-        rotulo = "📎 Incluir o que falta" if len(faltam) == 1 else f"📎 Incluir os {len(faltam)} que faltam"
-        teclado = ([[N.b(rotulo, f"np:re:{nid}")]] if faltam else []) + \
-                  [[N.b("📄 Cartão do processo", f"pc:{so_digitos(n['numero'])}")]]
+        teclado = ([[N.b(f"📎 Incluir ({len(faltam)})", f"np:re:{nid}")]] if faltam else []) + \
+                  [[N.b("📄 Cartão", f"pc:{so_digitos(n['numero'])}"), N.b("🏠 Início", "aj:inicio")]]
     else:
-        teclado = [[N.b("✅ Criar o processo", f"np:ok:{nid}")],
-                   [N.b("📝 Corrigir", f"np:ed:{nid}"), N.b("📎 Mais arquivos", f"np:mais:{nid}")],
+        teclado = [[N.b("✅ Criar processo", f"np:ok:{nid}")],
+                   [N.b("✏️ Corrigir", f"np:ed:{nid}"), N.b("📎 Mais arquivos", f"np:mais:{nid}")],
                    [N.b("✖️ Cancelar", f"np:x:{nid}")]]
     botoes = {"inline_keyboard": teclado}
     if msg_id:
@@ -677,7 +673,7 @@ def criar_novo_no_sei(nid):
     if sessao != 0:
         N.enviar(f"⚠️ Não comecei: o SEI não está pronto ({N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "e depois em 🔄 Tentar de novo.",
-               botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
+               botoes={"inline_keyboard": [[N.b("🔑 Entrar SEI", "go:entrar"), N.b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
         return
     n = ler_novo(nid)
     painel = N.Painel("Novo processo no SEI", "📤")
@@ -703,7 +699,7 @@ def criar_novo_no_sei(nid):
                         painel.concluir(N.esc(r.get("mensagem") or "A criação não terminou.") + (
                             "\n📎 Salvei uma imagem da tela em <code>diagnostico/</code>." if r.get("diagnostico") else ""), "⚠️")
                         N.enviar("Não consegui confirmar a criação. Confira no SEI se o processo foi criado antes de tentar de novo.",
-                               botoes={"inline_keyboard": [[N.b("◀️ Voltar", f"np:vw:{nid}")]]})
+                               botoes={"inline_keyboard": [[N.b("◀️ Voltar", f"np:vw:{nid}"), N.b("🏠 Início", "aj:inicio")]]})
                     SC.avisar_erro_admin(1, [r.get("mensagem", "")])
                     return
                 numero, avisos = r["numero"], r.get("avisos") or []
@@ -748,7 +744,7 @@ def perguntar_analise_novo(nid):
            "completa, mais rápida (2 a 6 min).\nDepois, mostro as pendências para você manter, justificar ou descartar, "
            "e redijo a análise técnica.", html=True,
            botoes={"inline_keyboard": [[N.b("🔬 Aprofundada", f"np:ap:{nid}"), N.b("🧠 Análise", f"np:as:{nid}")],
-                                       [N.b("▶️ Agora não", f"np:an:{nid}")]]})
+                                       [N.b("⏭️ Agora não", f"np:an:{nid}")]]})
 
 
 def analisar_novo(nid, profunda):
@@ -758,7 +754,7 @@ def analisar_novo(nid, profunda):
         return
     if not AN.pasta_do_processo(numero):
         N.enviar(f"O processo {numero} ainda não foi lido no SEI. Toque em 🔄 Atualizar do SEI e peça de novo.",
-               botoes={"inline_keyboard": [[N.b("🔄 Atualizar do SEI", f"var:{so_digitos(numero)}")]]})
+               botoes={"inline_keyboard": [[N.b("🔄 Atualizar SEI", f"var:{so_digitos(numero)}")]]})
         return
 
     def depois():

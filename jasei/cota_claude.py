@@ -1127,11 +1127,11 @@ def avisar_limite_semanal(d, c):
            "Oficial usa o Claude até você mandar. A varredura do SEI e os acompanhamentos continuam.\n\n"
            "Confira em claude.ai → Configurações → Uso. Ao retomar, o controle da semana volta a valer (teto do dia, "
            "reta final e reserva da manhã).\n"
-           "Para retomar: toque em 🔑 Retomar abaixo ou mande <code>/cota retomar</code>."
+           "Para retomar: toque em ▶️ Retomar abaixo ou mande <code>/cota retomar</code>."
            + (f"\n\n<i>Lembro de novo a cada {N.SEMANAL_LEMBRAR_H} h enquanto estiver pausado.</i>" if N.SEMANAL_LEMBRAR_H else ""),
            html=True, chat=N.CHAT_ID,
-           botoes={"inline_keyboard": [[N.b("🔑 Retomar", "go:semanal_retomar")],
-                                       [N.b("📊 Regras de uso", "go:cota")]]})
+           botoes={"inline_keyboard": [[N.b("▶️ Retomar", "go:semanal_retomar"), N.b("📏 Regras", "go:cota")],
+                                       [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def retomar_semanal():
@@ -1428,10 +1428,10 @@ def entrar_no_claude(automatico=False):
 def falha_login_claude(d):
     """Explica a falha e manda o print da tela do claude.ai (o robô não enxerga o Chrome em segundo plano)."""
     N.enviar(f"⚠️ Não consegui entrar no claude.ai: {N.sem_tags_h(d.get('motivo', '') or 'sem resposta')}.\n"
-           "Se continuar, use 🔑 <b>Entrar pela tela</b>: o navegador do SEI abre em janela, você entra uma vez "
+           "Se continuar, use 🖥️ <b>Entrar pela tela</b>: o navegador do SEI abre em janela, você entra uma vez "
            "(prefira <b>Continuar com e-mail</b>; o Google costuma recusar login em navegador automatizado) e eu "
            "volto o navegador para segundo plano. O login fica guardado.", html=True, chat=N.CHAT_ID,
-           botoes={"inline_keyboard": [[N.b("🔄 Tentar de novo", "go:claude_login"), N.b("🔑 Entrar pela tela", "go:claude_deck")]]})
+           botoes={"inline_keyboard": [[N.b("🔄 Tentar de novo", "go:claude_login"), N.b("🖥️ Entrar pela tela", "go:claude_deck")]]})
     if d.get("print") and Path(d["print"]).exists():
         N.ATUAL.chat = N.CHAT_ID
         N.enviar_arquivo(d["print"], "📎 Tela do claude.ai no navegador do SEI")
@@ -1459,7 +1459,7 @@ def login_claude_pelo_deck():
                    "No computador do Já SEI!, a janela visível precisa de monitor ligado e da área de trabalho aberta: "
                    "confira e toque de novo. Já reabri o navegador "
                    + ("em segundo plano" if volta else "no modo de antes") + " para seguir trabalhando.",
-                   html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🔑 Entrar pela tela", "go:claude_deck")]]})
+                   html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🖥️ Entrar pela tela", "go:claude_deck")]]})
             return
         N.enviar(f"⚠️ Não consegui abrir o claude.ai no navegador do SEI: {N.sem_tags(d.get('motivo', ''))}. Tente de novo em alguns minutos.")
         return
@@ -1565,8 +1565,9 @@ def cmd_plano_agora(msg_id=None):
         N.ATUAL.chat = N.CHAT_ID
         N.enviar_arquivo(tela, "📎 Página de uso do claude.ai como eu a vi")
     N.enviar(texto_plano_agora(), html=True, chat=N.CHAT_ID,
-           botoes={"inline_keyboard": [[N.b("🔄 Ler de novo", "go:plano"), N.b("📊 Regras de uso", "go:cota")],
-                                       [N.b("🔑 Entrar no Claude", "go:claude_login"), N.b("🔑 Entrar pela tela", "go:claude_deck")]]})
+           botoes={"inline_keyboard": [[N.b("🔄 Atualizar", "go:plano"), N.b("📏 Regras", "go:cota")],
+                                       [N.b("🔑 Entrar no Claude", "go:claude_login"), N.b("🖥️ Entrar pela tela", "go:claude_deck")],
+                                       [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def plano_atualizado(max_min=10):

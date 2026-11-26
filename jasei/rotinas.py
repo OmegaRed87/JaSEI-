@@ -99,9 +99,8 @@ def _queda_perguntar(qid):
         "Continuo de onde parei?"
         + (f" Sem resposta em {CONEXAO_AUTO_MIN} min, continuo sozinho." if CONEXAO_AUTO_MIN else ""),
         html=True, chat=N.CHAT_ID,
-        botoes={"inline_keyboard": [[N.b("▶️ Continuar", "cx:continuar")],
-                                    [N.b("🛑 Não continuar", "cx:encerrar")],
-                                    [N.b("🛑 Finalizar tudo", "ks:pedir")]]})
+        botoes={"inline_keyboard": [[N.b("▶️ Continuar", "cx:continuar"), N.b("✖️ Não continuar", "cx:encerrar")],
+                                    [N.b("🛑 Parar tudo", "ks:pedir")]]})
     if CONEXAO_AUTO_MIN:
         time.sleep(CONEXAO_AUTO_MIN * 60)
         if QUEDA["id"] == qid:
@@ -211,7 +210,7 @@ def _painel_minuc(final=False):
              "<i>Usam o limite do plano sem as pausas que poupam a semana e a janela de 5 h, junto com a rotina e as "
              f"outras tarefas. Só esperam quando o limite do Claude acaba de fato (tento de novo a cada "
              f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>")
-    botoes = None if final else {"inline_keyboard": [[N.b("🛑 Parar a sequência", "go:parar_minuc")]]}
+    botoes = None if final else {"inline_keyboard": [[N.b("🛑 Parar", "go:parar_minuc")]]}
     MINUC["msg"] = N.editar(MINUC["msg"], texto, botoes=botoes, chat=N.CHAT_ID, so_editar=bool(MINUC["msg"])) or MINUC["msg"]
 
 
@@ -1061,7 +1060,7 @@ def _rotina_noturna():
     if codigo != 0:
         N.enviar("⚠️ Rotina da noite: o SEI não está acessível (navegador do SEI fechado ou login no SEI caído). Sigo com a "
                "análise do que já foi lido. Toque em 🔑 Entrar no SEI para a varredura da próxima noite.",
-               botoes={"inline_keyboard": [[N.b("🔑 Abrir o navegador", "go:chrome"), N.b("🔑 Entrar no SEI", "go:entrar")]]})
+               botoes={"inline_keyboard": [[N.b("🖥️ Abrir Chrome", "go:chrome"), N.b("🔑 Entrar SEI", "go:entrar")]]})
         if ocupar_na_rotina("análise da caixa"):
             AN.analisar_caixa_em_lotes()
         return
@@ -1254,8 +1253,9 @@ def rotina_continuar(pular_saidas=False):
                + (f"\n⏳ {max(total - minuc, 0)} aguardam as próximas noites" if total else "") + "\n"
                f"📤 Saídas conferidas: {rev}" + (f"\n⚠️ {len(problemas)} com ponto de atenção" if problemas else "")
                + plano + calibrar + manutencao_da_rotina(),
-               html=True, botoes={"inline_keyboard": [[N.b("📋 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes")],
-                                                      [N.b("📋 Registro para estudo", "go:log")]]})
+               html=True, botoes={"inline_keyboard": [[N.b("🔔 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes"),
+                                                       N.b("📋 Registro", "go:log")],
+                                                      [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
         gravar_rotina(em_curso=False, etapa="fim")
         N.tarefa.liberar()
 
@@ -1481,7 +1481,7 @@ def recuperar_noite(agora=None):
         f"🌙 A rotina da noite de {noite:%d/%m} {o_que}.\nDe dia não analiso sozinho: sem resposta em "
         f"{N.RETOMAR_AUTO_MIN} min, fica para a rotina desta noite. 🔄 Rodar agora faz a <b>varredura</b> e a "
         "<b>análise das novidades</b> já (usa o limite de uso do Claude).",
-        html=True, botoes={"inline_keyboard": [[N.b("🔄 Rodar agora", "rq:agora"), N.b("🌙 Deixar para a noite", "rq:noite")]]})
+        html=True, botoes={"inline_keyboard": [[N.b("🔄 Rodar agora", "rq:agora"), N.b("🌙 Só à noite", "rq:noite")]]})
     N.em_thread(_recuperar_automatico, rid)
 
 
@@ -1555,7 +1555,7 @@ def retomar_depois_de_reiniciar(ex, rot):
     if N.KILL["ativo"]:
         N.enviar(f"🔒 Continuo travado pelo 🛑 Finalizar tudo (desde {N.KILL['desde'][11:16]}), então não retomo nada. "
                "Toque em 🔑 Liberar o Já SEI! para voltar a trabalhar.",
-               botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")]]})
+               botoes={"inline_keyboard": [[N.b("🔓 Liberar", "ks:liberar")]]})
         return
     agora = datetime.now()
     marca = f"noite {AN.data_da_noite(agora).isoformat()}"
@@ -1587,14 +1587,15 @@ def retomar_depois_de_reiniciar(ex, rot):
                       + (f" (desde {ex['tarefa_desde'][11:16]})" if ex.get("tarefa_desde") else "") + ".")
     if not linhas:
         return
-    botoes = []
+    bts = []
     if ex.get("continua"):
-        botoes.append([N.b("🔬 Retomar a sequência", "rz:continua")])
+        bts.append(N.b("🔬 Retomar fila", "rz:continua"))
     if re.search(r"varredura", tarefa_antes, re.I):
-        botoes.append([N.b("🔄 Varrer de novo", "rz:varrer")])
+        bts.append(N.b("🔄 Revarrer", "rz:varrer"))
     elif re.search(r"análise da caixa|triagem", tarefa_antes, re.I):
-        botoes.append([N.b("🧠 Continuar a análise", "rz:analise_avulsa")])   # "rz:analise" é o da rotina (agy r4 A1)
-    botoes.append([N.b("✖️ Deixar como está", "rz:nada")])
+        bts.append(N.b("🧠 Continuar", "rz:analise_avulsa"))   # "rz:analise" é o da rotina (agy r4 A1)
+    bts.append(N.b("✖️ Deixar assim", "rz:nada"))
+    botoes = [bts[i:i + 2] for i in range(0, len(bts), 2)]
     RETOMADA.update(id=RETOMADA["id"] + 1, escolhido=False)
     rid = RETOMADA["id"]
     auto = ex.get("continua") and Q.periodo_atual(agora) == "diurna"
@@ -1609,13 +1610,12 @@ def retomar_depois_de_reiniciar(ex, rot):
 
 def botoes_retomada(etapa):
     ordem = list(ETAPAS_ROTINA)
-    curto = {"varredura": "a varredura", "analise": "a análise", "saidas": "as saídas", "profundas": "aprofundadas"}
-    linhas = [[N.b("▶️ Continuar daqui", f"rz:{etapa}")],
-              [N.b("🔄 Recomeçar a rotina", "rz:inicio")]]
+    curto = {"varredura": "varredura", "analise": "análise", "saidas": "saídas", "profundas": "aprofund."}
+    linhas = [[N.b("▶️ Continuar", f"rz:{etapa}"), N.b("🔄 Recomeçar", "rz:inicio")]]
     depois = [e for e in ordem[ordem.index(etapa) + 1:]]
     if depois:
-        linhas.append([N.b(f"▶️ Pular para {curto.get(e, e)}", f"rz:{e}") for e in depois[:2]])
-    linhas.append([N.b("🛑 Encerrar a rotina", "rz:encerrar")])
+        linhas.append([N.b(f"⏭️ Ir: {curto.get(e, e)}", f"rz:{e}") for e in depois[:2]])
+    linhas.append([N.b("🛑 Encerrar", "rz:encerrar")])
     return linhas
 
 

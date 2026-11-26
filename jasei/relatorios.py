@@ -116,7 +116,7 @@ def acomp_adicionar(texto):
         if processos:
             partes.append(N.modulo_resumo().limitar_itens(f"<b>{rotulo}</b>",
                           [N.identificacao_processo(n) for n in processos], 1750, separador=N.modulo_resumo().ENTRE_ITENS))
-    N.enviar("\n\n".join(partes), html=True, botoes={"inline_keyboard": [[N.b("🔄 Verificar agora", "ac:verificar"),
+    N.enviar("\n\n".join(partes), html=True, botoes={"inline_keyboard": [[N.b("🔄 Verificar", "ac:verificar"),
                                                                          N.b("📌 Acompanhamento", "ac:painel")]]})
 
 
@@ -148,7 +148,7 @@ def acomp_marcar(texto):
         gravar_acomp(d)
     if not feitos:
         N.enviar("ℹ️ Esse processo não está em acompanhamento. Toque em 📌 Acompanhar no cartão dele primeiro.",
-                 botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel")]]})
+                 botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel"), N.b("🏠 Início", "aj:inicio")]]})
         return
     acomp_painel()
 
@@ -162,7 +162,7 @@ def acomp_remover(texto):
     N.enviar(N.modulo_resumo().limitar_itens("✖️ <b>Acompanhamento encerrado</b>",
              [N.identificacao_processo(n) for n in tirados], separador=N.modulo_resumo().ENTRE_ITENS) if tirados else
              "ℹ️ Esse processo não estava em acompanhamento.", html=True,
-           botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel")]]})
+           botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def _data_and(txt):
@@ -215,14 +215,12 @@ def acomp_painel(msg_id=None):
             break
         linhas += bloco
         mostrados += 1
-    botoes = [[N.b("🔄 Verificar agora", "ac:verificar"), N.b("📌 Adicionar", "ask:acompanhar")]]
+    botoes = [[N.b("🔄 Verificar", "ac:verificar"), N.b("➕ Adicionar", "ask:acompanhar")]]
     if com_nov:
-        botoes.append([N.b(f"🆕 Ver novidades ({com_nov})", "ac:novidades"), N.b("✅ Marcar como visto", "ac:visto")])
+        botoes.append([N.b(f"🔔 Novidades ({com_nov})", "ac:novidades"), N.b("✅ Tudo visto", "ac:visto")])
     if procs:
         botoes.append([N.b("🏷️ Marcador", "ask:marcar"), N.b("✖️ Remover", "ask:desacompanhar")])
-        botoes.append([N.b("🏠 Início", "aj:inicio")])
-    else:
-        botoes.append([N.b("🏠 Início", "aj:inicio")])
+    botoes.append([N.b("◀️ Voltar", "aj:acompanhar"), N.b("🏠 Início", "aj:inicio")])
     texto = "\n".join(linhas)
     if msg_id:
         N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
@@ -257,12 +255,13 @@ def acomp_ver_novidades():
     d = ler_acomp()
     itens = [(dig, it, it["novos"]) for dig, it in d["processos"].items() if it.get("novos")]
     if not itens:
-        N.enviar("✅ Nenhuma novidade pendente no acompanhamento.", botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel")]]})
+        N.enviar("✅ Nenhuma novidade pendente no acompanhamento.",
+                 botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel"), N.b("🏠 Início", "aj:inicio")]]})
         return
     texto = N.modulo_resumo().limitar_itens("📌 <b>Novidades do acompanhamento</b>",
                                             acomp_texto_novidades(itens, 8), separador=N.modulo_resumo().ENTRE_ITENS)
-    N.enviar(texto, html=True, botoes={"inline_keyboard": [[N.b("✅ Marcar como visto", "ac:visto"),
-                                                                    N.b("📌 Acompanhamento", "ac:painel")]]})
+    N.enviar(texto, html=True, botoes={"inline_keyboard": [[N.b("✅ Tudo visto", "ac:visto")],
+                                                           [N.b("◀️ Voltar", "ac:painel"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def acomp_marcar_visto(msg_id=None):
@@ -307,7 +306,7 @@ def acomp_comparar(automatico, painel=None, problema=""):
         texto = resumo.limitar_itens(f"📌 <b>Acompanhamento: andamento novo em {N.plural(len(com_novos), 'processo')}</b>",
                                       acomp_texto_novidades(com_novos), separador=resumo.ENTRE_ITENS)
         N.enviar(texto, html=True, chat=N.CHAT_ID,
-               botoes={"inline_keyboard": [[N.b("📌 Acompanhamento", "ac:painel"), N.b("✅ Marcar como visto", "ac:visto")]]})
+               botoes={"inline_keyboard": [[N.b("✅ Tudo visto", "ac:visto"), N.b("📌 Acompanhamento", "ac:painel")]]})
     elif painel:
         painel.concluir(f"Nenhum andamento novo: {N.plural(len(d['processos']), 'processo acompanhado', 'processos acompanhados')}." + extra)
     elif problema:
@@ -532,10 +531,10 @@ def tela_relatorio(msg_id=None):
              "📄 <b>… para mim</b>: só neste chat · 📤 <b>… a todos</b>: para todos que recebem\n"
              "<i>Outra semana: /relatorio AAAA-MM-DD (a segunda-feira dela). Outro dia: /relatorio dia AAAA-MM-DD. "
              "Outro mês: /relatorio mes AAAA-MM. Outro ano: /relatorio ano AAAA.</i>")
-    botoes = {"inline_keyboard": [[N.b("📄 Semanal para mim", "rl:eu"), N.b("📤 Semanal a todos", "rl:todos")],
-                                  [N.b("📄 Diário para mim", "rl:dia"), N.b("📤 Diário a todos", "rl:dia_todos")],
-                                  [N.b("📅 Mensal para mim", "rl:mes"), N.b("📅 Anual para mim", "rl:ano")],
-                                  [N.b("🔒 Administração", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]}
+    botoes = {"inline_keyboard": [[N.b("📩 Semanal p/ mim", "rl:eu"), N.b("📣 Semanal p/ todos", "rl:todos")],
+                                  [N.b("📩 Diário p/ mim", "rl:dia"), N.b("📣 Diário p/ todos", "rl:dia_todos")],
+                                  [N.b("📅 Mensal", "rl:mes"), N.b("🗓️ Anual", "rl:ano")],
+                                  [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]}
     if msg_id:
         N.editar(msg_id, texto, botoes=botoes)
     else:

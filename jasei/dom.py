@@ -261,7 +261,7 @@ def dom_tela(msg_id=None, antes=""):
     if eds:
         linhas.append(f"📅 <b>Edição em uso:</b> {dm.rotulo_dia(dia)} · {N.esc(dm.resumo_edicoes(eds))}")
     else:
-        linhas.append("<i>Nenhuma edição baixada ainda. Toque em 📎 Edição mais recente.</i>")
+        linhas.append("<i>Nenhuma edição baixada ainda. Toque em 📰 Última edição.</i>")
     if DOM["ativo"]:
         linhas.append(f"⏳ <i>Lendo agora: {N.esc(DOM['atual'])}</i>")
     u = None if admin else US.ler_usuarios()["usuarios"].get(str(N.chat_atual()))
@@ -275,7 +275,7 @@ def dom_tela(msg_id=None, antes=""):
         linhas += ["", "📰 A leitura do dia chega para você" + (f" e para {N.plural(n, 'usuário')}" if n else "") + "."]
     elif u is not None:
         linhas += ["", "📰 <b>Leitura do dia</b>: " + ("chega aqui sozinha quando a edição sai." if u.get("dom_auto")
-                   else "desligada. Toque em 📰 Receber a leitura para receber aqui o que importa de cada edição.")]
+                   else "desligada. Toque em 📩 Receber leitura para receber aqui o que importa de cada edição.")]
     linhas += ["", "🔎 <b>Pesquisar</b> procura palavras, nomes ou números na edição (\"aspas\" = expressão exata).",
                "📰 <b>Ler a edição agora</b> faz na hora a leitura do dia (SEINFRA, servidores e as suas "
                "palavras monitoradas). Se a edição já foi lida, o resultado chega na hora, sem usar o limite do Claude.",
@@ -283,15 +283,15 @@ def dom_tela(msg_id=None, antes=""):
                "e atos foram lidos."]
     teclado = []
     if eds:
-        teclado.append([N.b("📰 Ler a edição agora", "dml:ler")])
-    teclado.append([N.b("📎 Edição mais recente", "dm:ult"), N.b("📅 Outra data", "dm:data")])
+        teclado.append([N.b("📰 Ler agora", "dml:ler"), N.b("📋 Resumo", "dmr:geral")])
+    teclado.append([N.b("📰 Última edição", "dm:ult"), N.b("📅 Outra data", "dm:data")])
     if eds:
-        teclado.append([N.b("🔎 Pesquisar", "dm:busca"), N.b("📎 PDF", "dm:pdf")])
-        teclado.append([N.b("📋 Resumo completo", "dmr:geral")])
-    if admin or u is not None:
-        teclado.append([N.b("📌 Palavras monitoradas", "dmp:lista")])
+        teclado.append([N.b("🔎 Pesquisar", "dm:busca"), N.b("⬇️ Baixar PDF", "dm:pdf")])
     if u is not None:
-        teclado.append([N.b("🛑 Parar a leitura" if u.get("dom_auto") else "📰 Receber a leitura", "dm:auto")])
+        teclado.append([N.b("🏷️ Palavras", "dmp:lista"),
+                        N.b("🛑 Parar envio" if u.get("dom_auto") else "📩 Receber leitura", "dm:auto")])
+    elif admin:
+        teclado.append([N.b("🏷️ Palavras", "dmp:lista")])
     teclado.append([N.b("🏠 Início", "aj:inicio")])
     teclado = CM._filtrar(teclado)
     if msg_id:
@@ -319,8 +319,8 @@ def dom_baixar(dia=None, msg_id=None):
                  "da Prefeitura não respondeu. Tente outra data ou peça de novo mais tarde."
                  if dia else "⚠️ Não encontrei nenhuma edição nos últimos 12 dias. O site da Prefeitura pode estar fora "
                  "do ar; peça de novo mais tarde.")
-        N.editar(aviso, texto, html=False, botoes={"inline_keyboard": [[N.b("📅 Outra data", "dm:data"),
-                                                                      N.b("📰 Diário Oficial", "dm:tela")]]})
+        N.editar(aviso, texto, html=False, botoes={"inline_keyboard": [[N.b("📅 Outra data", "dm:data")],
+                                                                      [N.b("◀️ Diário", "dm:tela"), N.b("🏠 Início", "aj:inicio")]]})
         return
     DOM_FOCO[N.chat_atual()] = dia.isoformat()
     dom_tela(aviso, antes=f"✅ Edição de {dm.rotulo_dia(dia)} pronta.")
@@ -330,7 +330,7 @@ def dom_pdf():
     dm = modulo_dom()
     dia, eds = dom_foco(dm)
     if not eds:
-        N.enviar("Baixe uma edição primeiro: toque em 📎 Edição mais recente.")
+        N.enviar("Baixe uma edição primeiro: toque em 📰 Última edição.")
         return
     for ed in eds:
         arq = dm.arquivo_pdf(ed)
@@ -355,7 +355,7 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
     else:
         dia, eds = dom_foco(dm)
         if not eds:
-            N.enviar("Baixe uma edição primeiro.", botoes={"inline_keyboard": [[N.b("📎 Edição mais recente", "dm:ult")]]})
+            N.enviar("Baixe uma edição primeiro.", botoes={"inline_keyboard": [[N.b("📰 Última edição", "dm:ult")]]})
             return
         achados, total = dm.pesquisar(termo, edicoes=eds)
         onde = f"no Diário de {dm.rotulo_dia(dia)}"
@@ -380,9 +380,9 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
             k -= 1
     else:
         texto = "\n".join(cab + ["<i>Não aparece" + (" em nenhuma edição guardada." if todas else " nesta edição.") + "</i>"])
-    teclado = [[N.b("🔎 Outra busca", "dm:busca")] + ([] if todas else [N.b("🔎 Em todas as edições", f"dm:bt:{ref}")])]
-    teclado.append([N.b("📌 Virar palavra monitorada", f"dmp:add:{ref}")])
-    teclado.append([N.b("📰 Diário Oficial", "dm:tela"), N.b("🏠 Início", "aj:inicio")])
+    teclado = [[N.b("🔎 Buscar", "dm:busca")] + ([] if todas else [N.b("📚 Todas edições", f"dm:bt:{ref}")])
+               + [N.b("🏷️ Monitorar", f"dmp:add:{ref}")]]
+    teclado.append([N.b("◀️ Diário", "dm:tela"), N.b("🏠 Início", "aj:inicio")])
     N.registrar("/dom", f"busca: {termo[:80]}")
     if msg_id:
         N.editar(msg_id, texto, botoes={"inline_keyboard": teclado})
@@ -453,8 +453,8 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         dia, eds = dom_foco(dm)
     if not eds:
         if not automatico:
-            N.enviar("Não há edição do Diário Oficial para ler. Toque em 📎 Edição mais recente.",
-                   botoes={"inline_keyboard": [[N.b("📎 Edição mais recente", "dm:ult")]]})
+            N.enviar("Não há edição do Diário Oficial para ler. Toque em 📰 Última edição.",
+                   botoes={"inline_keyboard": [[N.b("📰 Última edição", "dm:ult")]]})
         return
     if not N.ANALISE_ATIVA:
         N.enviar("🛑 O uso do Claude está desligado pelo administrador; a leitura do Diário Oficial não está disponível.")
@@ -489,7 +489,7 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
             return
         texto = (f"{cab}\n\n🛑 <b>A leitura parou</b>: {N.esc(dom_motivo(res['parou']))}.\n"
                  f"{N.esc(res['texto_cobertura'])}\n<i>O que já foi lido ficou guardado: ao continuar, não leio de novo.</i>")
-        botoes = {"inline_keyboard": [[N.b("▶️ Continuar a leitura", f"dmr:c:{ref}")]]}
+        botoes = {"inline_keyboard": [[N.b("▶️ Continuar", f"dmr:c:{ref}")]]}
         if painel["msg"]:
             N.editar(painel["msg"], texto, botoes=botoes)
         else:
@@ -524,7 +524,7 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
     texto = texto_para(N.chat_atual())
     # Sem botões: a leitura já foi feita e o PDF da edição vai logo depois, como arquivo (dom_enviar_pdfs).
     # Só quando faltou ler algum ato aparece o botão para completar.
-    botoes = {"inline_keyboard": [[N.b("🔄 Ler o que faltou", f"dmr:c:{ref}")]]} if res["cobertura"]["faltam"] else None
+    botoes = {"inline_keyboard": [[N.b("🔄 Ler faltantes", f"dmr:c:{ref}")]]} if res["cobertura"]["faltam"] else None
     N.enviar(_resumo_dom_telegram(texto), botoes=botoes, previa=False)
     dom_enviar_pdfs(eds, N.chat_atual())
     base_arq = dm.caminho_leitura(eds, res["chave"])
@@ -541,7 +541,7 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
 
 
 def destinatarios_dom():
-    """Usuários que pediram a leitura automática do Diário (📰 Diário › 📬 Receber a leitura do dia), além do
+    """Usuários que pediram a leitura automática do Diário (📰 Diário › 📩 Receber leitura), além do
     administrador, que sempre recebe (pedido do Gustavo, 20/10/2026)."""
     chats = []
     for c, u in US.ler_usuarios()["usuarios"].items():
@@ -721,7 +721,7 @@ def dom_pedido_livre(texto):
         N.enviar(f"⏳ Baixando a edição de {dia:%d/%m/%Y}…")
         if not dm.baixar_dia(dia):
             N.enviar(f"⚠️ Não encontrei edição de {dia:%d/%m/%Y}: nesse dia pode não ter saído o Diário Oficial. "
-                   "Tente outra data.", botoes={"inline_keyboard": [[N.b("📰 Diário Oficial", "dm:tela")]]})
+                   "Tente outra data.", botoes={"inline_keyboard": [[N.b("◀️ Diário", "dm:tela"), N.b("🏠 Início", "aj:inicio")]]})
             return
     if dia:
         DOM_FOCO[N.chat_atual()] = dia.isoformat()
@@ -773,12 +773,12 @@ def dom_palavras(acao="lista", valor="", msg_id=None, quieto=False):
         linhas.append("\n<i>Lista padrão (GEREST e DIRPPO), usada enquanto você não cadastra as suas. Ao incluir ou "
                       "retirar uma palavra, a lista passa a ser sua.</i>")
     if not admin and not (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("dom_auto"):
-        linhas.append("\n<i>Para receber a leitura do dia, toque em 📰 Receber a leitura na tela do Diário Oficial.</i>")
+        linhas.append("\n<i>Para receber a leitura do dia, toque em 📩 Receber leitura na tela do Diário Oficial.</i>")
     if admin and e.get("importado_de") and not e.get("importado_avisado"):
         linhas.append("\n<i>Lista trazida do robô antigo do Diário Oficial.</i>")
-    bts = [N.b(f"✖️ {i}. {p[:18]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)][:20]
-    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
-    teclado += [[N.b("📌 Nova palavra monitorada", "dmp:nova")], [N.b("📰 Diário Oficial", "dm:tela"), N.b("🏠 Início", "aj:inicio")]]
+    bts = [N.b(f"✖️ {i}. {p[:9]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)][:20]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("🏷️ Nova palavra", "dmp:nova")]]
+    teclado.append([N.b("◀️ Diário", "dm:tela"), N.b("🏠 Início", "aj:inicio")])
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": teclado})
     else:
@@ -877,7 +877,7 @@ def tratar_botao_dom(acao, resto, msg_id):
             if msg_id:
                 N.editar(msg_id, "📰 Leitura do Diário Oficial: " + ("✅ vai chegar aqui." if arg == "s" else "✖️ não."))
             if arg != "s":
-                N.enviar("✅ Cadastro pronto. Se mudar de ideia, toque em 📰 Receber a leitura na tela do Diário. "
+                N.enviar("✅ Cadastro pronto. Se mudar de ideia, toque em 📩 Receber leitura na tela do Diário. "
                          "Mande \"menu\" quando quiser começar.", botoes={"inline_keyboard": [[N.b("🏠 Início", "aj:inicio")]]})
                 return
             pal = dom_palavras_de(N.chat_atual())
@@ -920,7 +920,7 @@ def tratar_botao_dom(acao, resto, msg_id):
             r = DOM_REF.get(arg)
             if not r:
                 N.enviar("Este botão é de antes de eu reiniciar. Peça a leitura de novo pela tela do Diário Oficial.",
-                       botoes={"inline_keyboard": [[N.b("📰 Diário Oficial", "dm:tela")]]})
+                       botoes={"inline_keyboard": [[N.b("◀️ Diário", "dm:tela"), N.b("🏠 Início", "aj:inicio")]]})
             else:
                 N.em_thread(dom_ler, r["pedido"], r["dia"])
         elif sub == "t":
@@ -998,7 +998,7 @@ def dom_retomar_automatica(dm, e, agora):
         DOM_FOCO[N.CHAT_ID] = dia
         N.enviar(f"📰 Não consegui terminar hoje a leitura do Diário Oficial ({parou.get('motivo') or 'motivo não informado'}). "
                "O que já foi lido ficou guardado.", chat=N.CHAT_ID,
-               botoes={"inline_keyboard": [[N.b("▶️ Continuar a leitura", "dmr:padrao")]]})
+               botoes={"inline_keyboard": [[N.b("▶️ Continuar", "dmr:padrao")]]})
     return False
 
 

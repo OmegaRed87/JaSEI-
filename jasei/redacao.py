@@ -50,10 +50,10 @@ def confirmar_assinatura(digitos, ordem, msg_id):
                 "assinatura será <b>acrescentada</b> (coassinatura).\n" if c.get("coassinatura") else "") + "\n"
              + c["texto"].split("\n\n", 1)[-1][:2500]
              + "\n\n⚠️ <b>A assinatura no SEI tem validade jurídica em nome de quem assina.</b> Confira o texto "
-               "(o completo está em 📎 Baixar para ler) antes de confirmar.")
-    N.editar(msg_id, texto, botoes={"inline_keyboard": [[N.b("✅ Li e quero assinar", f"sk:{digitos}:{ordem}")],
-                                                     [N.b("📎 Baixar para ler", f"dl:{digitos}:{ordem}"),
-                                                      N.b("✖️ Cancelar", f"dk:{digitos}:{ordem}")]]})
+               "(o completo está em ⬇️ Baixar texto) antes de confirmar.")
+    N.editar(msg_id, texto, botoes={"inline_keyboard": [[N.b("⬇️ Baixar texto", f"dl:{digitos}:{ordem}")],
+                                                     [N.b("✍️ Sim, assinar", f"sk:{digitos}:{ordem}")],
+                                                     [N.b("✖️ Cancelar", f"dk:{digitos}:{ordem}")]]})   # assinar isolado
 
 
 def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assinantes=None):
@@ -556,25 +556,31 @@ def mostrar_minuta(mid, msg_id=None):
         t = "\n".join(x for x in linhas[:6] if x) + "\n<i>(as sugestões e os alertas completos estão no arquivo .txt)</i>"
     teclado = []
     if m["modo"] == "revisar" and m.get("texto_usuario") and m["status"] == "rascunho":
-        teclado.append([N.b("✅ Usar o revisado", f"ma:{mid}"), N.b("◀️ Manter o meu", f"mu:{mid}")])
+        teclado.append([N.b("✅ Usar revisado", f"ma:{mid}"), N.b("↩️ Manter o meu", f"mu:{mid}")])
     elif marcas and m["status"] != "no_sei":
-        teclado.append([N.b(f"🔎 Conferir {N.plural(len(marcas), 'item', 'itens')}", f"mc:{mid}"),
-                        N.b("📝 Revisar o texto", f"mj:{mid}")])
+        teclado.append([N.b(f"🔎 Conferir ({len(marcas)})", f"mc:{mid}"),
+                        N.b("✏️ Revisar", f"mj:{mid}")])
     elif m["status"] == "rascunho":
-        teclado.append([N.b("✅ Aprovar o texto", f"ma:{mid}"), N.b("📝 Revisar o texto", f"mj:{mid}")])
+        teclado.append([N.b("✅ Aprovar", f"ma:{mid}"), N.b("✏️ Revisar", f"mj:{mid}")])
     if m.get("numerada"):
-        linha_num = [N.b(f"📝 Nº {m['numero_peca']}" if m.get("numero_peca") else "📝 Informar o número", f"pnx:{mid}")]
+        linha_num = [N.b(f"🔢 Nº {m['numero_peca']}" if m.get("numero_peca") else "🔢 Informar nº", f"pnx:{mid}")]
         if m["status"] == "no_sei" and not m.get("nome_gravado"):
-            linha_num.append(N.b("📝 Nome na árvore", f"pnm:{mid}"))
+            linha_num.append(N.b("🏷️ Nome árvore", f"pnm:{mid}"))
         teclado.append(linha_num)
     if m["status"] in ("aprovada", "no_sei") and not marcas:
         if m["status"] == "aprovada":             # já criado: o botão criava um 2º rascunho no mesmo processo
-            teclado.append([N.b("📤 Criar no SEI", f"ms:{mid}")])
-        teclado.append([N.b("📝 Revisar o texto", f"mj:{mid}")])
-    teclado.append([N.b("📎 Baixar o texto", f"mt:{mid}"), N.b("✖️ Descartar", f"mx:{mid}")])
-    if m.get("justificativas"):
-        teclado.append([N.b("⚖️ Justificativas", f"mf:{mid}")])
-    teclado.append([N.b("📄 Cartão do processo", f"pc:{mid.split('_')[0]}")])
+            teclado.append([N.b("📤 Criar no SEI", f"ms:{mid}"), N.b("✏️ Revisar", f"mj:{mid}")])
+        elif m.get("justificativas"):
+            teclado.append([N.b("✏️ Revisar", f"mj:{mid}"), N.b("⚖️ Justificativas", f"mf:{mid}")])
+    if m["status"] == "no_sei" and not marcas and not m.get("justificativas"):
+        teclado.append([N.b("✏️ Revisar", f"mj:{mid}"), N.b("⬇️ Baixar", f"mt:{mid}")])
+    else:
+        linha_acoes = [N.b("⬇️ Baixar", f"mt:{mid}")]
+        if m.get("justificativas") and not (m["status"] == "no_sei" and not marcas):
+            linha_acoes.append(N.b("⚖️ Justificativas", f"mf:{mid}"))
+        teclado.append(linha_acoes)
+    teclado.append([N.b("✖️ Descartar", f"mx:{mid}")])     # destrutivo: sozinho na fileira
+    teclado.append([N.b("📄 Cartão", f"pc:{mid.split('_')[0]}"), N.b("🏠 Início", "aj:inicio")])
     nivel = US.nivel_de(N.chat_atual())
     teclado = [[x for x in l if US.permitido(nivel, botao=x["callback_data"])] for l in teclado]
     botoes = {"inline_keyboard": [l for l in teclado if l]}
@@ -767,8 +773,9 @@ def mostrar_conferencia(mid, msg_id=None):
          f"<blockquote>{trecho}</blockquote>\n"
          "📝 <b>Escreva o texto que fica no lugar da marca</b> (ex.: o número da licença) "
          "ou escolha uma opção abaixo. O documento só vai ao SEI depois de conferidas todas as marcas.")
-    botoes = {"inline_keyboard": [[N.b("✖️ Tirar só a marca", f"mcx:{mid}:{n}"), N.b("✖️ Tirar a frase", f"mcf:{mid}:{n}")],
-                                  [N.b("📝 Pedir ajuste", f"mj:{mid}"), N.b("◀️ Voltar", f"mm:{mid}")]]}
+    botoes = {"inline_keyboard": [[N.b("✂️ Tirar a marca", f"mcx:{mid}:{n}"), N.b("✏️ Pedir ajuste", f"mj:{mid}")],
+                                  [N.b("🗑️ Tirar a frase", f"mcf:{mid}:{n}")],
+                                  [N.b("◀️ Voltar", f"mm:{mid}"), N.b("🏠 Início", "aj:inicio")]]}
     N.ESPERAS[N.chat_atual()] = {"acao": "conf_minuta", "extra": f"{mid}:{n}", "ate": time.time() + 1800}
     if msg_id:
         N.editar(msg_id, t, botoes=botoes)
@@ -799,8 +806,8 @@ def perguntar_nivel_acesso(mid, msg_id):
     nome = nome_arvore_da_minuta(m)
     N.editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}</b>" + (f" (na árvore: {m.get('tipo_sei') or m['tipo']} {nome})" if nome else "")
            + "\n🔒 <b>Qual é o nível de acesso do documento?</b>",
-           botoes={"inline_keyboard": [[N.b("Público", f"mv:{mid}:P"), N.b("🔒 Restrito", f"mv:{mid}:R"),
-                                        N.b("🔒 Sigiloso", f"mv:{mid}:S")],
+           botoes={"inline_keyboard": [[N.b("🌐 Público", f"mv:{mid}:P"), N.b("🔒 Restrito", f"mv:{mid}:R"),
+                                        N.b("🛡️ Sigiloso", f"mv:{mid}:S")],
                                        [N.b("✖️ Cancelar", f"mm:{mid}")]]})
 
 
@@ -815,8 +822,8 @@ def confirmar_criar(mid, msg_id):
                    + (f"\n📝 Nome na árvore: <b>{m.get('tipo_sei') or m['tipo']} {nome}</b>" if nome else "")
                    + "\nAbro o processo no navegador do SEI, crio o documento, colo o texto conferido e salvo: ele fica "
                      "<b>pronto para assinar</b>. <b>Não assino e não envio.</b>",
-           botoes={"inline_keyboard": [[N.b("✅ Sim, criar", f"mk:{mid}"), N.b("🔒 Trocar o nível", f"ms:{mid}")],
-                                       [N.b("✖️ Cancelar", f"mm:{mid}")]]})
+           botoes={"inline_keyboard": [[N.b("🔒 Trocar nível", f"ms:{mid}")],
+                                       [N.b("✅ Sim, criar", f"mk:{mid}"), N.b("✖️ Cancelar", f"mm:{mid}")]]})
 
 
 def tratar_botao_conferir(acao, resto, msg_id):
@@ -841,13 +848,12 @@ def tratar_botao_minuta(acao, resto, msg_id):
         responder_automatico(resto, msg_id)
         return
     if acao == "rd":                                 # escolher o tipo (documentos sem modelo da GEREST)
-        linhas = [[N.b(t, f"rt:{resto}:{i}") for i, t in list(enumerate(TIPOS_DOC))[j:j + 2]]
-                  for j in range(0, len(TIPOS_DOC), 2)]
+        bts = [N.b(f"📄 {t}", f"rt:{resto}:{i}") for i, t in enumerate(TIPOS_DOC)] + [N.b("✏️ Outro tipo", f"rt:{resto}:x")]
+        linhas = [bts[j:j + 2] for j in range(0, len(bts), 2)]
         N.editar(msg_id, "📝 <b>Outro documento</b>\nQual é o tipo? Estes não têm modelo da unidade: o Claude redige a "
                        "partir da leitura do processo, com as mesmas regras dos modelos (conferência aqui no Telegram, "
                        "nível de acesso, formatação e links do SEI).",
-               botoes={"inline_keyboard": linhas + [[N.b("📝 Digitar outro tipo", f"rt:{resto}:x")],
-                                                    [N.b("◀️ Voltar", f"px:{resto}")]]})
+               botoes={"inline_keyboard": linhas + [[N.b("◀️ Voltar", f"px:{resto}"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "rt":                               # escolher quem escreve
         digitos, _, i = resto.partition(":")
         if i == "x":
@@ -857,8 +863,9 @@ def tratar_botao_minuta(acao, resto, msg_id):
         N.editar(msg_id, f"📝 <b>{tipo}</b>\nComo você quer fazer?\n\n🧠 <b>O Claude escreve</b> a partir da leitura do "
                        "processo e da análise; depois, você confere e pede ajustes.\n📝 <b>Eu escrevo</b>: você manda o "
                        "texto, e o Claude revisa e sugere melhorias.",
-               botoes={"inline_keyboard": [[N.b("🧠 O Claude escreve", f"ro:{digitos}:{i}:c")],
-                                           [N.b("📝 Eu escrevo", f"ro:{digitos}:{i}:u")], [N.b("◀️ Voltar", f"rd:{digitos}")]]})
+               botoes={"inline_keyboard": [[N.b("🧠 Claude escreve", f"ro:{digitos}:{i}:c"),
+                                            N.b("✏️ Eu escrevo", f"ro:{digitos}:{i}:u")],
+                                           [N.b("◀️ Voltar", f"rd:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "ro":
         digitos, i, quem = resto.split(":")
         tipo = TIPOS_DOC[int(i)]
@@ -946,7 +953,8 @@ def tratar_botao_minuta(acao, resto, msg_id):
     elif acao == "pe":                               # preparar envio: escolher destino
         sug = destinos_sugeridos(resto)
         linhas = [[N.b(f"📤 {u}", f"pd:{resto}:{u}") for u in sug[i:i + 3]] for i in range(0, len(sug), 3)]
-        linhas += [[N.b("📝 Digitar a unidade", f"ask:destino:{resto}")], [N.b("◀️ Voltar", f"pc:{resto}")]]
+        linhas += [[N.b("✏️ Outra unidade", f"ask:destino:{resto}")],
+                   [N.b("◀️ Voltar", f"pc:{resto}"), N.b("🏠 Início", "aj:inicio")]]
         N.editar(msg_id, "📤 <b>Preparar envio</b>\nPara qual unidade? As opções vêm da análise e das unidades por onde o "
                        "processo passou.",
                botoes={"inline_keyboard": linhas})
@@ -978,10 +986,12 @@ def cmd_minutas():
         icone = (situacao.split(maxsplit=1) or ["📝"])[0]
         espec = N.especificacao_processo(m["numero"])
         itens.append(f"{i}. {N.identificacao_processo(m['numero'])}\n{N.h_(situacao)}\n📝 {N.h_(m['tipo'])}")
-        botoes.append([N.b(f"{icone} {i}. {m['tipo']}" + (f" · {espec[:20]}" if espec else ""), f"mm:{m['id']}")])
+        botoes.append(N.b(f"{icone} {i}. {m['tipo']}" + (f" · {espec[:20]}" if espec else ""), f"mm:{m['id']}"))
     texto = N.modulo_resumo().limitar_itens("📝 <b>Minutas recentes</b>", itens, separador=N.modulo_resumo().ENTRE_ITENS)
     mostrados = sum(linha.partition(". ")[0].isdigit() for linha in texto.splitlines())
-    N.enviar(texto, html=True, botoes={"inline_keyboard": botoes[:mostrados]})
+    vis = botoes[:mostrados]
+    teclado = [[x] for x in vis] + [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]   # 1 por fileira: tipo + assunto
+    N.enviar(texto, html=True, botoes={"inline_keyboard": teclado})
 
 
 def oferecer_peca(digitos, nid="", recomendado=None, conclusao_id=""):
@@ -993,7 +1003,7 @@ def oferecer_peca(digitos, nid="", recomendado=None, conclusao_id=""):
     ordem = ([recomendado] if recomendado is not None else []) + [i for i in range(len(modelos)) if i != recomendado]
     linhas = [[N.b(("✅ " if i == recomendado else "") + (modelos[i].get("botao") or modelos[i]["nome"]),
                  f"pt:{digitos}:{i}{sufixo}")] for i in ordem]
-    linhas.append([N.b("▶️ Agora não", f"pc:{digitos}")])
+    linhas.append([N.b("⏭️ Agora não", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     N.enviar("📝 <b>Redigir a peça técnica?</b>\nEscolha o modelo" + (" (✅ = recomendado)" if recomendado is not None else "")
            + ". O Claude mantém os títulos e os textos fixos do modelo e preenche os dados do processo e da análise; o que "
            "não achar fica marcado [CONFERIR]. Você confere, pede ajustes e, se quiser, cria no SEI como rascunho.",
@@ -1061,7 +1071,7 @@ def pedir_numero_peca(m, depois="orientacao"):
     N.enviar(f"📝 <b>{N.esc(m['tipo'])}</b> · qual é o <b>número do documento na {sei_unidades.ativa()}</b>? (ex.: 87, que "
            f"vira 87/{datetime.now().year})\nEle vai no título da análise e no nome do documento na árvore do SEI. Se "
            "ainda não tiver, fica XX/202X e você informa depois.", html=True,
-           botoes={"inline_keyboard": [[N.b("▶️ Ainda não tenho", f"pn:{m['id']}:{depois}")]]})
+           botoes={"inline_keyboard": [[N.b("⏭️ Sem número", f"pn:{m['id']}:{depois}")]]})
 
 
 def pedir_orientacao(m, msg_id=None):
@@ -1076,8 +1086,8 @@ def pedir_orientacao(m, msg_id=None):
              "• \"o interessado informou por telefone que vai reapresentar o memorial\"\n"
              "• \"tom mais firme, é a terceira reapresentação\"\n"
              "• \"encaminhar à SEPLANH, e não à DIRPPO\"\n\n"
-             "Mande agora ou toque em <b>▶️ Sem instrução</b> para seguir só a análise do processo.")
-    botoes = {"inline_keyboard": [[N.b("▶️ Sem instrução", f"mg:{m['id']}")]]}
+             "Mande agora ou toque em <b>⏭️ Sem instrução</b> para seguir só a análise do processo.")
+    botoes = {"inline_keyboard": [[N.b("⏭️ Sem instrução", f"mg:{m['id']}")]]}
     N.editar(msg_id, texto, botoes=botoes) if msg_id else N.enviar(texto, html=True, botoes=botoes)
 
 
@@ -1144,7 +1154,8 @@ def gravar_numero_peca(mid, texto, depois):
         N.enviar(f"✅ Número anotado: <b>{numero}</b>. O documento já está no SEI. Gravo o nome na árvore "
                f"(<b>{N.esc(nome_arvore_da_minuta(m))}</b>)?\n<i>O título dentro do texto já criado precisa ser ajustado "
                "por você no editor do SEI.</i>", html=True,
-               botoes={"inline_keyboard": [[N.b("📝 Gravar no SEI", f"pnm:{mid}"), N.b("◀️ Voltar", f"mm:{mid}")]]})
+               botoes={"inline_keyboard": [[N.b("🏷️ Gravar no SEI", f"pnm:{mid}")],
+                                         [N.b("◀️ Voltar", f"mm:{mid}"), N.b("🏠 Início", "aj:inicio")]]})
     else:
         mostrar_minuta(mid)
 
@@ -1179,13 +1190,13 @@ def menu_produzir(digitos, msg_id=None):
     for i, mod in enumerate(PN.ler_modelos()):
         if not modelo_numerado(mod):                 # termo e despachos pelos modelos, direto
             bt.append(N.b(mod.get("botao") or mod["nome"], f"pt:{digitos}:{i}"))
-    bt.append(N.b("📝 Outro documento", f"rd:{digitos}"))
+    bt.append(N.b("📝 Outro doc", f"rd:{digitos}"))
     pasta = AN.pasta_do_processo(digitos)
     if pasta and (pasta / "analise.json").exists():  # 2026-11-14.3: veio do cartão; só o administrador vê (BOTOES_ADMIN)
-        bt.append(N.b("✍️ Resposta automática", f"rs:{digitos}"))
+        bt.append(N.b("🤖 Resposta automática", f"rs:{digitos}"))
     nivel = US.nivel_de(N.chat_atual())
-    bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])] + [N.b("◀️ Voltar", f"pc:{digitos}")]
-    linhas = [bt[i:i + 2] for i in range(0, len(bt), 2)]
+    bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])]
+    linhas = [bt[i:i + 2] for i in range(0, len(bt), 2)] + [[N.b("◀️ Voltar", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
     texto = (f"📝 <b>Produzir documento</b>\n\n{N.identificacao_processo(numero)}\n\n<b>Qual documento?</b>\n\n"
              "📐 <b>Análise técnica</b>: mostro as pendências da análise para você manter, justificar ou descartar; "
              "depois, você escolhe o modelo (correções ou aprovação).\n"
@@ -1288,8 +1299,8 @@ def _produzir_analise(digitos, nid):
         N.enviar(f"📝 <b>Produzir análise técnica</b>\n\n{N.identificacao_processo(numero)}\n\n"
                + ("A pendência" if n == 1 else f"As {n} pendências") + f" da análise{tipo} já "
                + ("foi revisada." if n == 1 else "foram revisadas."),
-               html=True, botoes={"inline_keyboard": [[N.b("🔄 Revisar de novo", f"pa:rs:{digitos}:{chave_revisao(r)}")],
-                                                      [N.b("🔬 Refazer aprofundada", f"am:{digitos}")]]})
+               html=True, botoes={"inline_keyboard": [[N.b("🔄 Rever itens", f"pa:rs:{digitos}:{chave_revisao(r)}"),
+                                                      N.b("🔬 Aprofundar", f"am:{digitos}")]]})
         fechar_revisao(digitos)
         return
     N.enviar(f"📝 <b>Produzir análise técnica</b>\n\n{N.identificacao_processo(numero)}\n\nA análise{tipo} de {analise_em[8:10]}/{analise_em[5:7]} "
@@ -1298,7 +1309,7 @@ def _produzir_analise(digitos, nid):
            "✅ <b>Mantém</b>: entra na análise técnica como adequação ou documento pendente.\n"
            "💬 <b>Justificar</b>: você explica por que não se exige; sai da lista, e a justificativa pode ir para o histórico.\n"
            "✖️ <b>Descartar</b>: não procede.\nNo fim, sugiro o modelo: com algo mantido, correções; sem nada mantido, aprovação.",
-           html=True, botoes={"inline_keyboard": [[N.b("🔬 Refazer aprofundada", f"am:{digitos}")]]})
+           html=True, botoes={"inline_keyboard": [[N.b("🔬 Aprofundar", f"am:{digitos}")]]})
     proxima = next((i for i, x in enumerate(r["itens"]) if x["status"] == "pendente"), None)
     if proxima is None:
         fechar_revisao(digitos)
@@ -1314,12 +1325,10 @@ def mostrar_pendencia(digitos, i, msg_id=None):
     chave = chave_revisao(r)
     t = (f"⚠️ <b>Pendência {i + 1} de {len(r['itens'])}</b> · {ROTULO_PEND[it['status']]}\n\n{N.esc(it['texto'][:3300])}"
          + (f"\n\n💬 <i>{N.esc(it.get('justificativa', ''))[:400]}</i>" if it.get("justificativa") else ""))
-    teclado = [[N.b("✅ Mantém", f"pa:k:{digitos}:{chave}:{i}"), N.b("💬 Justificar", f"pa:j:{digitos}:{chave}:{i}"),
-                N.b("✖️ Descartar", f"pa:d:{digitos}:{chave}:{i}")]]
-    nav = []
-    if i > 0:
-        nav.append(N.b("◀️ Anterior", f"pa:v:{digitos}:{chave}:{i - 1}"))
-    nav.append(N.b("✅ Manter as restantes", f"pa:ka:{digitos}:{chave}"))
+    teclado = [[N.b("✅ Manter", f"pa:k:{digitos}:{chave}:{i}"), N.b("💬 Motivo", f"pa:j:{digitos}:{chave}:{i}"),
+                N.b("✖️ Tirar", f"pa:d:{digitos}:{chave}:{i}")]]
+    nav = ([N.b("◀️ Anterior", f"pa:v:{digitos}:{chave}:{i - 1}")] if i > 0 else []) + [
+        N.b("⏭️ Manter resto", f"pa:ka:{digitos}:{chave}")]
     teclado.append(nav)
     if msg_id:
         N.editar(msg_id, t, botoes={"inline_keyboard": teclado})
@@ -1347,7 +1356,7 @@ def marcar_pendencia(digitos, i, status, msg_id=None, justificativa=""):
     if justificativa:                                  # resposta digitada: o cartão antigo fica, segue em mensagem nova
         chave = chave_revisao(r)
         N.enviar(f"💬 Justificativa anotada na pendência {i + 1}. Se ela vale também para outros processos, toque em "
-               "⚖️ Vale como regra.", botoes={"inline_keyboard": [[N.b("⚖️ Vale como regra", f"pa:r:{digitos}:{chave}:{i}")]]})
+               "⚖️ Salvar regra.", botoes={"inline_keyboard": [[N.b("⚖️ Salvar regra", f"pa:r:{digitos}:{chave}:{i}")]]})
         msg_id = None
     if proxima is None:
         if msg_id:

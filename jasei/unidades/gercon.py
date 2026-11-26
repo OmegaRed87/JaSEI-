@@ -251,11 +251,14 @@ def menu_pacote(digitos, msg_id=None):
     if pac and pac.get("fila") and not pac.get("cancelado_em"):
         linhas.append(f"\n⏳ Há um pacote em andamento ({len(pac.get('feitos', []))} de "
                       f"{len(pac.get('feitos', [])) + len(pac['fila'])} peças).")
-    teclado = [[N.b(nome, f"lm:{digitos}:{k}")] for k, (nome, _) in PACOTES.items()]
+    rot = {"obra": "Obra comum", "integrada": "Integrada/semi", "adesao": "Adesão a ata",
+           "remanescente": "Remanescente", "emergencial": "Emergencial"}
+    bts = [N.b(rot.get(k, nome[:14]), f"lm:{digitos}:{k}") for k, (nome, _) in PACOTES.items()]
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
     if pac and pac.get("fila") and not pac.get("cancelado_em"):
-        teclado.append([N.b("▶️ Continuar o pacote", f"lm:{digitos}:cont"),
+        teclado.append([N.b("▶️ Retomar", f"lm:{digitos}:cont"),
                         N.b("✖️ Cancelar", f"lx:{digitos}")])
-    teclado.append([N.b("◀️ Voltar", f"pv:{digitos}")])
+    teclado.append([N.b("◀️ Voltar", f"pv:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": teclado}) if msg_id else \
         N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": teclado})
 
@@ -266,8 +269,8 @@ def pedir_orientacao_pacote(digitos, modalidade, msg_id=None):
     lista = "\n".join(f"{i}. {N.esc(rotulo_peca(p))}" for i, p in enumerate(pecas, 1))
     texto = (f"📝 <b>{N.esc(nome)}</b> · {N.plural(len(pecas), 'peça')}\n{lista}\n\n<b>Dados comuns do pacote</b>\nMande o que "
              "vale para todas as peças e não está claro no processo: objeto, valor estimado, data-base, prazo de "
-             "execução, regime, critério de julgamento, fonte de recursos. Ou toque em <b>▶️ Seguir o processo</b>.")
-    botoes = {"inline_keyboard": [[N.b("▶️ Seguir o processo", f"lm:{digitos}:{modalidade}:ir")]]}
+             "execução, regime, critério de julgamento, fonte de recursos. Ou toque em <b>▶️ Seguir assim</b>.")
+    botoes = {"inline_keyboard": [[N.b("▶️ Seguir assim", f"lm:{digitos}:{modalidade}:ir")]]}
     N.editar(msg_id, texto, botoes=botoes) if msg_id else N.enviar(texto, html=True, botoes=botoes)
 
 
@@ -590,8 +593,9 @@ def menu_orcar(digitos, msg_id=None):
     linhas.append("\nMeço o projeto, confiro com as quantidades do projetista e preencho só as abas de levantamento. "
                   "Leva alguns minutos. <b>Nada vai ao SEI</b> sem a sua confirmação.")
     pode = bool(arqs and mods)
-    teclado = ([[N.b("▶️ Orçar", f"op:ok:{digitos}")]] if pode else []) + [
-        [N.b("📝 Dados da obra", f"op:inf:{digitos}")], [N.b("✖️ Cancelar", f"op:x:{digitos}")]]
+    teclado = ([[N.b("▶️ Orçar", f"op:ok:{digitos}"), N.b("✏️ Dados obra", f"op:inf:{digitos}")],
+                [N.b("✖️ Cancelar", f"op:x:{digitos}")]] if pode
+               else [[N.b("✏️ Dados obra", f"op:inf:{digitos}"), N.b("✖️ Cancelar", f"op:x:{digitos}")]])
     texto = "\n".join(x for x in linhas if x)
     if msg_id:
         N.editar(msg_id, texto, html=True, botoes={"inline_keyboard": teclado})
@@ -847,11 +851,12 @@ def _enviar_orcamento(numero, r, sug, digitos):
     """Cartão do orçamento montado + arquivo com todos os alertas quando passam do limite do cartão."""
     dec = r.get("decididos") or []
     # sem total em R$: itens que mexem nas mesmas linhas (área e espessura) contariam duas vezes
-    linha_dec = [[N.b(f"🧑‍💼 Decisões do orçamentista ({N.plural(len(dec), 'item', 'itens')} · "
-                    f"{sum(1 for d in dec if d.get('decisao') == 'a decidir')} a decidir)",
-                    f"od:lst:{digitos}:1")]] if dec else []
+    a_dec = sum(1 for d in dec if d.get("decisao") == "a decidir")
+    acoes = ([N.b(f"🧑‍💼 Decisões ({N.plural(len(dec), 'item', 'itens')} · {a_dec} a decidir)", f"od:lst:{digitos}:1")]
+             if dec else []) + [
+        N.b("📎 Juntar ao SEI", f"oj:sei:{digitos}")]
     N.enviar(texto_orcamento(numero, r, sug), html=True,
-           botoes=CM._filtrar(linha_dec + [[N.b("📎 Juntar ao SEI (PDFs)", f"oj:sei:{digitos}")]]))
+           botoes=CM._filtrar([[x] for x in acoes] + [[N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]))
     if len(_alertas_orcamento(r)) > LIMITE_ALERTAS:
         try:
             arq = Path(r["planilhas"]["onerado"]).parent / "alertas.txt"
@@ -1039,7 +1044,7 @@ def _juntar_ao_sei(M, digitos, plan, est, numero):
     if sessao != 0:
         N.enviar(f"⚠️ Não comecei: o SEI não está pronto ({N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "e peça de novo.",
-               botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar")]]})
+               botoes={"inline_keyboard": [[N.b("🔑 Entrar SEI", "go:entrar")]]})
         return
     rev = est.get("rev", 1)
     dir_rev = M.pasta_obra(digitos) / f"R{rev}"
@@ -1079,8 +1084,8 @@ def botoes_aprovacao(nome, legenda, pasta_id):
     papel = M.papel_do_nome(nome)
     papeis = [papel] if papel else list(M.PAPEIS)
     rot = {"onerado": "onerado", "desonerado": "desonerado", "memoria": "memória"}
-    return {"inline_keyboard": [[N.b(f"✅ Aprovar ({rot[p]})", f"op:apr:{dig}:{p}:{pasta_id}")]
-                                for p in papeis]}
+    bts = [N.b(f"✅ {rot[p].capitalize()}", f"op:apr:{dig}:{p}:{pasta_id}") for p in papeis]
+    return {"inline_keyboard": [bts[i:i + 2] for i in range(0, len(bts), 2)]}
 
 
 def projeto_para_orcar(msg):
@@ -1210,16 +1215,21 @@ def lista_decisoes(digitos, pagina=1, msg_id=None):
                  "Toque em 🔁 Refazer com as decisões.")
     l.append(f"Página {pagina} de {paginas}")
     ini = (pagina - 1) * POR_PAGINA_DECISOES
-    teclado = []
+    itens_b = []
     for i in range(ini, min(ini + POR_PAGINA_DECISOES, len(itens))):
         d, mudou = atuais[i]
         marca = "⚠️" if mudou else MARCA_DECISAO.get((d or {}).get("decisao"), "⏳")
-        teclado.append([N.b(f"{marca} {_brl(itens[i].get('rs'))} · {itens[i]['descricao'][:45]}",
-                          f"od:it:{digitos}:{rev}:{i}")])
-    nav = ([N.b("◀️ Anterior", f"od:lst:{digitos}:{pagina - 1}")] if pagina > 1 else []) + \
-          ([N.b("▶️ Próxima", f"od:lst:{digitos}:{pagina + 1}")] if pagina < paginas else [])
-    teclado += [nav] if nav else []
+        itens_b.append(N.b(f"{marca} {_brl(itens[i].get('rs'))} · {itens[i]['descricao'][:45]}",
+                           f"od:it:{digitos}:{rev}:{i}"))
+    teclado = [[x] for x in itens_b]                     # um por fileira: valor + descrição legíveis
+    if paginas > 1:
+        teclado.append([N.b("⏮️", f"od:lst:{digitos}:1"),
+                        N.b("◀️", f"od:lst:{digitos}:{max(1, pagina - 1)}"),
+                        N.b(f"{pagina}/{paginas}", "noop"),
+                        N.b("▶️", f"od:lst:{digitos}:{min(paginas, pagina + 1)}"),
+                        N.b("⏭️", f"od:lst:{digitos}:{paginas}")])
     teclado.append([N.b("🔁 Refazer com as decisões", f"od:gen:{digitos}")])
+    teclado.append([N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     botoes = CM._filtrar(teclado)
     if msg_id:
         N.editar(msg_id, "\n".join(l), html=True, botoes=botoes)
@@ -1254,10 +1264,10 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
     if aviso:
         l.append(aviso)
     a = f"{digitos}:{rev}:{i}"
-    teclado = [[N.b("✅ Manter", f"od:m:{a}"), N.b("✖️ Retirar", f"od:r:{a}"), N.b("✏️ Alterar valor", f"od:a:{a}")]]
+    teclado = [[N.b("✅ Manter", f"od:m:{a}"), N.b("✖️ Retirar", f"od:r:{a}"), N.b("✏️ Alterar", f"od:a:{a}")]]
     if d and d["decisao"] == "manter" and not d.get("justificativa"):
-        teclado.append([N.b("📝 Escrever o motivo (opcional)", f"od:j:{a}")])
-    teclado.append([N.b("⬅️ Voltar", f"od:lst:{digitos}:{i // POR_PAGINA_DECISOES + 1}")])
+        teclado.append([N.b("💬 Motivo", f"od:j:{a}")])
+    teclado.append([N.b("◀️ Voltar", f"od:lst:{digitos}:{i // POR_PAGINA_DECISOES + 1}"), N.b("🏠 Início", "aj:inicio")])
     botoes = CM._filtrar(teclado)
     if msg_id:
         N.editar(msg_id, "\n".join(l), html=True, botoes=botoes)
@@ -1550,7 +1560,7 @@ def _buscar_projetos(termo):
                           f"{_brl(i['preco'])} · {N.esc(str(i['data_base']))}{marca}")
         if len(itens) > 8:
             linhas.append(f"… e mais {len(itens) - 8} nesta fonte; use mais palavras para afinar.")
-    N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": [[N.b("📋 Montar a pesquisa", "op:prp")]]})
+    N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": [[N.b("📋 Montar pesq.", "op:prp")]]})
 
 
 def _montar_pesquisa(itens):
@@ -1700,7 +1710,8 @@ def tratar_botao_orcar(acao, resto, msg_id):
                botoes={"inline_keyboard": [[N.b("✅ Juntar", f"oj:ok:{digitos}"), N.b("✖️ Cancelar", f"oj:x:{digitos}")]]})
     elif acao == "oj" and sub == "x":           # antes caía no op:x ("Orçamento cancelado"), que assustava (agy r4 U4)
         N.editar(msg_id, "✖️ Não juntei nada ao SEI. As planilhas do orçamento continuam salvas.",
-                 botoes={"inline_keyboard": [[N.b("📐 Orçar projeto", f"op:ini:{digitos}")]]})
+                 botoes={"inline_keyboard": [[N.b("📐 Orçar projeto", f"op:ini:{digitos}"),
+                                              N.b("📄 Cartão", f"pc:{digitos}")]]})
     elif acao == "oj" and sub == "ok":
         N.editar(msg_id, "📎 Conferindo a versão final e juntando ao SEI…")
         N.em_thread(juntar_ao_sei, digitos)
