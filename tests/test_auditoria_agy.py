@@ -212,5 +212,21 @@ class AssinaturaResultadoTests(unittest.TestCase):
             self.assertFalse(RD.resultado_do_preparar(0, ["x"], "assinar")["ok"])
 
 
+class MinutaTxtTests(unittest.TestCase):
+    def test_baixar_txt_nao_sai_de_envios(self):
+        """agy r3 A4: mt:/../../x gravava o .txt fora de envios/."""
+        import tempfile
+        from pathlib import Path
+        RD = sei_bot.RD
+        base = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(base, ignore_errors=True))
+        m = {"id": "25180000039803_1_ab", "tipo": "Despacho", "numero": "x", "texto": "oi"}
+        with patch.object(N, "BASE", base), patch.object(RD, "ler_minuta", return_value=m), \
+                patch.object(N, "enviar_arquivo") as env:
+            RD.tratar_botao_minuta("mt", "/../../fora/25180000039803_1_ab", 5)
+        destino = Path(env.call_args.args[0]).resolve()
+        self.assertEqual((base / "envios").resolve(), destino.parent)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -380,6 +380,8 @@ def responder_depois_de_redigir(mid):
         falta.append(f"o número do documento na {sei_unidades.ativa()} (📝 Informar o número)")
     if m.get("tipo_ok") is False:
         falta.append(f"o tipo \"{m.get('tipo_sei')}\", que não está na lista do SEI (em 📝 Revisar o texto, peça outro tipo)")
+    if str((m.get("conformidade_seinfra") or {}).get("situacao", "")).lower() in ("não conforme", "nao conforme"):
+        falta.append("os pontos não conformes com a normativa da SEINFRA (📝 Revisar o texto)")   # agy r3 A15
     if falta:
         N.enviar("⚠️ Antes de criar no SEI, resolva " + " e ".join(falta) + ". Depois, toque em 📤 Criar no SEI.")
         return
@@ -595,7 +597,7 @@ def destinos_sugeridos(digitos):
     passou = [x.get("unidade", "").split("/")[-1] for x in reg.get("andamentos", [])]
     vistos, saida = set(), []
     for u in citadas + [reg.get("remetente_unidade", "").split("/")[-1]] + passou:
-        if u and u != "GEREST" and u not in vistos:
+        if u and u != sei_unidades.ativa() and u not in vistos:   # era "GEREST" fixo (agy r3 A15)
             vistos.add(u)
             saida.append(u)
     return saida[:6]
@@ -906,7 +908,7 @@ def tratar_botao_minuta(acao, resto, msg_id):
     elif acao == "mt":
         m = ler_minuta(resto)
         if m:
-            arq = N.BASE / "envios" / f"minuta_{resto}.txt"
+            arq = N.BASE / "envios" / f"minuta_{re.sub(r'[^0-9a-f_]', '', resto)}.txt"   # sem ../ do botão (agy r3 A4)
             arq.parent.mkdir(parents=True, exist_ok=True)
             extras = "".join(f"\n\n{rot}:\n" + "\n".join(f"- {x}" for x in m.get(k) or [])
                              for rot, k in (("Sugestões", "sugestoes"), ("Alertas", "alertas"), ("Conferir", "conferir"))
