@@ -267,9 +267,9 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     if ignorar_janela and (not bloq or bloq <= agora):
         tipo, bloq = _limite_lido(agora, c)
     if bloq and bloq > agora:
-        quando = f"{bloq:%d/%m %H:%M}" if bloq.date() != agora.date() else f"{bloq:%H:%M}"
+        quando = f"em {bloq:%d/%m} às {bloq:%H:%M}" if bloq.date() != agora.date() else f"às {bloq:%H:%M}"
         qual = "semanal" if tipo == "semana" else "de 5 h"
-        return False, f"o limite {qual} do Claude acabou e volta às {quando}"
+        return False, f"o limite {qual} do Claude acabou e volta {quando}"
     if not N.PROTEGER_COTA:
         return True, ""
     if not ignorar_janela:
@@ -658,8 +658,8 @@ def permite_janela(agora=None, c=None, previsto=0.0):
     limite = teto_janela_batido(agora, c if c is not None else ler_cota(), registrar=True, previsto=previsto)
     if limite:
         motivo, fim = limite
-        quando = f"{fim:%d/%m %H:%M}" if fim.date() != agora.date() else f"{fim:%H:%M}"
-        return False, f"{motivo}; a janela reinicia às {quando}"
+        quando = f"em {fim:%d/%m} às {fim:%H:%M}" if fim.date() != agora.date() else f"às {fim:%H:%M}"
+        return False, f"{motivo}; o limite de 5 h reinicia {quando}"
     return True, ""
 
 
@@ -773,7 +773,7 @@ def virada_permite(agora=None):
         quantas = int((1 - usado) * cap / pm) + feitos   # as que cabem na sobra, mais as já feitas nesta virada
     quantas = min(N.VIRADA_MAX, quantas)
     if feitos >= quantas:
-        return False, f"fim do limite de 5 h das {j[1]:%H:%M}: {N.plural(feitos, 'feita')}, sem sobra para mais"
+        return False, f"fim do limite de 5 h das {j[1]:%H:%M}: {N.plural(feitos, 'análise feita', 'análises feitas')}, sem sobra para mais"
     return True, f"fim do limite de 5 h das {j[1]:%H:%M}: sobra para {N.plural(quantas - feitos, 'análise')}"
 
 
@@ -1464,7 +1464,7 @@ def texto_plano_agora():
     def rein(k):
         try:
             t = datetime.fromisoformat(d[k])
-            return f"{NOMES_DIAS[t.weekday()]} {t:%d/%m %H:%M}" if t.date() != datetime.now().date() else f"{t:%H:%M}"
+            return f"{NOMES_DIAS[t.weekday()]}, {t:%d/%m}, às {t:%H:%M}" if t.date() != datetime.now().date() else f"às {t:%H:%M}"
         except Exception:
             return ""
     linhas = [f"📊 <b>Limite de uso do Claude agora</b> ({PLANO['ultima']})"]

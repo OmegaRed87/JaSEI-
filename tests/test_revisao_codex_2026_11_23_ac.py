@@ -58,7 +58,7 @@ class TestLimiteRealDiario(unittest.TestCase):
         self.abrir.assert_not_called()
         self.assertFalse(ok)
         self.assertIn("limite semanal do Claude", motivo)
-        self.assertIn("26/11 16:00", motivo)
+        self.assertIn("em 26/11 às 16:00", motivo)
 
     def test_b2_janela_80_libera(self):
         Q.cmd_cota("/cota 16:00 80%")

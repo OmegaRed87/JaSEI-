@@ -122,8 +122,8 @@ def assinar(digitos, ordem, senha=None):
         return
     c_doc = N.modulo_resumo().documento_cartao(digitos, ordem)
     if not c_doc or not c_doc.get("assinavel"):
-        N.enviar("❌ Não posso assinar esse documento: ele está cancelado, é de outra unidade e já foi assinado, não é "
-               "documento interno ou o processo não está na caixa.")
+        N.enviar("❌ Não posso assinar esse documento. Ele pode estar cancelado, ser documento externo, já ter "
+               "assinatura de outra unidade ou ser de um processo fora da caixa. Confira a situação no SEI.")
         return
     if N.tarefa.ocupada():
         N.enviar(N.msg_ocupado())
@@ -153,7 +153,7 @@ def assinar(digitos, ordem, senha=None):
         try:
             res = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
         except Exception:
-            res = {"ok": False, "mensagem": "não terminou"}
+            res = {"ok": False, "mensagem": "Não consegui concluir a assinatura. Abra o documento no SEI e confira se ele foi assinado."}
         N.registrar("assinatura", f"{numero} · {d['nome']} · {'ok' if res.get('ok') else 'falhou'}")
         if res.get("ok"):
             quem_assinou = res.get("novo_assinante") or (US.nome_de(chat) if chat != N.CHAT_ID else "") or US.matricula_de(chat)
@@ -880,8 +880,9 @@ def tratar_botao_minuta(acao, resto, msg_id):
             mostrar_minuta(resto, msg_id)
             sit = str((m.get("conformidade_seinfra") or {}).get("situacao", "")).lower()
             if sit in ("não conforme", "nao conforme", "com ressalvas") or not sit:
-                N.enviar("⚠️ O texto foi aprovado com a normativa da SEINFRA "
-                       + ("<b>" + sit + "</b>" if sit else "<b>não conferida</b>")
+                N.enviar("⚠️ O texto foi aprovado, mas "
+                       + (f"está <b>{N.esc(sit)}</b> em relação à normativa da SEINFRA" if sit
+                          else "<b>não foi conferido</b> com a normativa da SEINFRA")
                        + ". Veja os itens no cartão acima ou toque em 📝 Revisar o texto antes de criar no SEI.", html=True)
     elif acao == "mu":                               # manter o texto do servidor
         m = ler_minuta(resto)
@@ -1432,7 +1433,7 @@ def tratar_botao_pend(resto, msg_id):
                     rv.pop("conclusao_id", None)
             gravar_revisao(digitos, rv)
             if msg_id:
-                N.editar(msg_id, "✅ As pendências restantes ficaram mantidas.")
+                N.editar(msg_id, "✅ As pendências restantes foram mantidas.")
             fechar_revisao(digitos)
 
 
