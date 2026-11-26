@@ -1527,12 +1527,20 @@ def pdf_para_texto(dados):
         return f"[Erro ao ler PDF: {e}]"
 
 
+def sei_url(url):
+    from urllib.parse import urlsplit
+    u = urlsplit(url or "")
+    return u.scheme == "https" and u.hostname == SEI_HOST
+
+
 def baixar_direto(url, cabecalhos, limite):
     """Baixa em partes, no Python, com os cookies da sessão do Chrome; desiste ao passar de `limite` bytes.
     Devolve (tipo, bytes) ou (motivo, None)."""
     import urllib.request
     abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open   # o Chrome do SEI não usa proxy
     with abrir(urllib.request.Request(url, headers=cabecalhos), timeout=120) as r:
+        if not sei_url(r.geturl()):              # redirecionado para fora do SEI
+            return "link fora do SEI: não baixado", None
         tipo = (r.headers.get("content-type") or "").lower()
         tam = int(r.headers.get("content-length") or 0)
         if tam > limite:
@@ -1555,6 +1563,8 @@ async def buscar_arquivo(frame, url, limite_mb=MAX_MB_ANEXO):
     pelo Playwright: um PDF de 44 MB (23.24.000040466-4, doc 11211590) levou a aba a 4,2 GB e travou o Pi (14/11).
     Agora o Python baixa direto, em partes, com os cookies da sessão: a aba não toca nos bytes."""
     limite = min(limite_mb, MAX_MB_MEMORIA) * 1_000_000
+    if not sei_url(url):                         # link de documento apontando para fora: sem cookie nem Referer (agy r5 A2)
+        return "link fora do SEI: não baixado", None
     try:
         cookies = await frame.page.context.cookies(url)
         cabecalhos = {"Cookie": "; ".join(f"{c['name']}={c['value']}" for c in cookies),

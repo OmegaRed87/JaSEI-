@@ -290,5 +290,16 @@ class SaidaDepoisDasAnotacoesTests(_Base):
         self.assertEqual(["SEINFRA/GEREST"], vistos.get("geradora"))
 
 
+class AnexoForaDoSeiTests(_Base):
+    def test_so_baixa_do_sei(self):
+        """agy r5 A2: link de anexo para outro host recebia os cookies e o Referer da sessão do SEI."""
+        import playwright.async_api  # noqa: F401
+        import sei_caixa as C
+        self.assertTrue(C.sei_url("https://sei.goiania.go.gov.br/sei/controlador.php?acao=documento_download_anexo"))
+        for u in ("http://sei.goiania.go.gov.br/x", "https://externo.exemplo/download", "file:///etc/download",
+                  "http://127.0.0.1:8789/download", "https://sei.goiania.go.gov.br.mal.com/download"):
+            self.assertFalse(C.sei_url(u), u)
+
+
 if __name__ == "__main__":
     unittest.main()
