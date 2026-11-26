@@ -4141,13 +4141,16 @@ def travar():
     global TRAVA
     import fcntl
     BASE.mkdir(parents=True, exist_ok=True)
-    TRAVA = open(BASE / ".sei_caixa.lock", "w")
+    TRAVA = open(BASE / ".sei_caixa.lock", "a+")     # "w" zerava o PID de quem já está rodando (agy r5 A12)
     try:
         fcntl.flock(TRAVA, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        TRAVA.seek(0)
+        TRAVA.truncate()
         TRAVA.write(f"{os.getpid()} {datetime.now():%d/%m/%Y %H:%M}\n")
         TRAVA.flush()
         return True
     except OSError:
+        TRAVA.close()
         return False
 
 

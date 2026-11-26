@@ -314,5 +314,23 @@ class JuntarCancelarTests(_Base):
         self.assertIn("Não juntei nada", ed.call_args.args[1])
 
 
+class TravaCaixaTests(_Base):
+    def test_segunda_execucao_nao_apaga_o_pid(self):
+        """agy r5 A12: travar() abria com "w" e zerava o PID de quem segura a trava."""
+        import playwright.async_api  # noqa: F401
+        import fcntl, tempfile
+        from pathlib import Path
+        import sei_caixa as C
+        base = Path(tempfile.mkdtemp())
+        arq = base / ".sei_caixa.lock"
+        with open(arq, "a+") as dono:
+            fcntl.flock(dono, fcntl.LOCK_EX)
+            dono.write("123 01/01/2026 00:00\n")
+            dono.flush()
+            with patch.object(C, "BASE", base):
+                self.assertFalse(C.travar())
+            self.assertIn("123", arq.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
