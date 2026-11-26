@@ -10,7 +10,7 @@
 
 **Papel da unidade e dever de responder.** Siga `.claude/regras/papel_da_unidade.md`: tudo o que for atribuição da GERAAM (art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico, apoio à desapropriação) sai com resposta sugerida, fundamentada primeiro no contrato e nas regras de medição que a unidade aplica (as da seção "Conferências da unidade"), no ato que a unidade usa.
 
-Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação; DIRPPO, art. 21: decisão da diretoria).
+Parte que é de outra gerência: diga qual e por quê, com o artigo (GERCON, art. 22: orçamento, preços, TR/ETP/Projeto Básico, licitação, contratos e convênios; GEREST, art. 23: projeto, análise e aprovação de projeto; DIRPPO, art. 21: decisão da diretoria).
 
 ## Redação
 

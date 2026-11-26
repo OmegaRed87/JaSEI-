@@ -53,6 +53,8 @@ COLUNAS = [("Processo", 21), ("Situação", 18), ("Andamento", 30), ("Classifica
            ("Competência da GEREST", 22), ("Pendências", 38),
            ("Confiança", 16), ("Documentos", 42), ("Observações", 28), ("Palavras-chave", 34),
            ("Situação na GEREST", 40)]
+FORMULAS_DA_LINHA = {i for i, (nome, _) in enumerate(COLUNAS, 1)        # colunas com fórmula nossa em cada linha
+                     if nome in ("Situação", "Dias de tramitação", "Dias na unidade", "Tempo na unidade", "Dias atribuído")}
 
 FONTE = Font(name="Arial", size=10)
 NEGRITO = Font(name="Arial", size=10, bold=True)
@@ -122,9 +124,13 @@ def cabecalho(ws, colunas, linha=1):
     ws.row_dimensions[linha].height = 32
 
 
-def escrever(ws, linha, valores):
+def escrever(ws, linha, valores, formulas=()):
+    """formulas: colunas (1 = primeira) que levam fórmula nossa. Texto vindo do SEI que começa com "=" fica
+    texto: o openpyxl gravava como fórmula (auditoria agy rodada 1, A5)."""
     for i, v in enumerate(valores, 1):
         c = ws.cell(row=linha, column=i, value=v)
+        if isinstance(v, str) and v.startswith("=") and i not in formulas:
+            c.data_type = "s"
         c.font, c.border, c.alignment = FONTE, BORDA, TOPO
 
 
@@ -402,14 +408,15 @@ def main():
         l["Dias na unidade"] = f'=IF({L("Chegada na unidade")}{i}="","",INT(TODAY()-INT({L("Chegada na unidade")}{i})))'
         at = f"{L('Atribuído desde')}{i}"
         l["Dias atribuído"] = f'=IF({at}="","",INT(TODAY()-INT({at})))'
-        h = f"{L('Chegada na unidade')}{i}"
-        l["Tempo na unidade"] = (f'=IF({h}="","",TRIM(IF(DATEDIF({h},TODAY(),"y")>0,DATEDIF({h},TODAY(),"y")&" ano(s) ","")'
+        ch = f"{L('Chegada na unidade')}{i}"
+        h = f"INT({ch})"   # sem a hora: chegada de hoje dava #NUM! no DATEDIF (agy A1)
+        l["Tempo na unidade"] = (f'=IF({ch}="","",TRIM(IF(DATEDIF({h},TODAY(),"y")>0,DATEDIF({h},TODAY(),"y")&" ano(s) ","")'
                                  f'&IF(DATEDIF({h},TODAY(),"ym")>0,DATEDIF({h},TODAY(),"ym")&" mês(es) ","")'
                                  f'&DATEDIF({h},TODAY(),"md")&" dia(s)"))')
         l["Situação"] = (f'=IF(AND({g}<>"",{g}<={DIAS_NOVO}),"Novo (autuado há "&{g}&" dia(s))",'
                          f'IF({a_}="","Na unidade",IF({a_}<={DIAS_RECEM},"Recém-chegado (há "&{a_}&" dia(s))",'
                          f'"Há "&{a_}&" dias na unidade")))')
-        escrever(ws, i, [l.get(nome, "") for nome, _ in COLUNAS])
+        escrever(ws, i, [l.get(nome, "") for nome, _ in COLUNAS], FORMULAS_DA_LINHA)
         ws.cell(row=i, column=pos["Autuação"]).number_format = "DD/MM/YYYY"
         ws.cell(row=i, column=pos["Chegada na unidade"]).number_format = "DD/MM/YYYY HH:MM"
         ws.cell(row=i, column=pos["Atribuído desde"]).number_format = "DD/MM/YYYY HH:MM"

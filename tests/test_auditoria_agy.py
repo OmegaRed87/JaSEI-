@@ -44,5 +44,30 @@ class SemTagsHTests(unittest.TestCase):
         self.assertEqual("Ana", N.sem_tags_h("<b>Ana</b>"))
 
 
+class PlanilhaTests(unittest.TestCase):
+    def test_texto_com_igual_fica_texto(self):
+        """agy rodada 1, A5: texto do SEI começando com "=" virava fórmula no .xlsx."""
+        from openpyxl import Workbook
+        import sei_planilha as P
+        ws = Workbook().active
+        P.escrever(ws, 1, ["=HYPERLINK(\"http://x\")", "=1+1"], formulas={2})
+        self.assertEqual("s", ws.cell(1, 1).data_type)
+        self.assertEqual("f", ws.cell(1, 2).data_type)
+
+    def test_colunas_de_formula(self):
+        import sei_planilha as P
+        nomes = {P.COLUNAS[i - 1][0] for i in P.FORMULAS_DA_LINHA}
+        self.assertEqual({"Situação", "Dias de tramitação", "Dias na unidade", "Tempo na unidade", "Dias atribuído"}, nomes)
+
+    def test_perfis_sem_a_propria_unidade_como_outra(self):
+        """agy rodada 1, A14: GERAAM e DIRPPO listavam a si mesmas como "outra gerência" e omitiam a GERCON."""
+        from pathlib import Path
+        for u in ("GERAAM", "DIRPPO", "GERCON", "GEREST"):
+            arq = Path(__file__).resolve().parents[1] / "unidades" / u / "perfil.md"
+            linha = next((l for l in arq.read_text(encoding="utf-8").splitlines() if l.startswith("Parte que é de outra gerência")), "")
+            if linha:
+                self.assertNotIn(f"{u}, art.", linha, u)
+
+
 if __name__ == "__main__":
     unittest.main()

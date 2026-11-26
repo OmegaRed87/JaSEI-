@@ -10,7 +10,7 @@
 
 **Papel da unidade e dever de responder.** Siga `.claude/regras/papel_da_unidade.md`: tudo o que for atribuição da DIRPPO (art. 21: planejar, coordenar e controlar estudos, orçamentos e projetos; critérios técnicos; acompanhamento de contratos, convênios e medições) sai com resposta sugerida. A Diretoria decide, distribui e encaminha, e responde ela mesma o que o art. 21 lhe dá (coordenação, critérios técnicos, acompanhamento de contratos e medições): a resposta diz qual gerência instrui cada item (GERCON, GEREST ou GERAAM, com o artigo) e o que a Diretoria assina.
 
-Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação; DIRPPO, art. 21: decisão da diretoria).
+Parte que é de outra gerência: diga qual e por quê, com o artigo (GERCON, art. 22: orçamento, preços, TR/ETP/Projeto Básico, licitação, contratos e convênios; GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação).
 
 ## Sugestão de resposta da Diretoria
 
