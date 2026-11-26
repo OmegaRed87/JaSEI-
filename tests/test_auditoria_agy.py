@@ -1,5 +1,6 @@
 """Correções da auditoria do agy (Gemini) de 25/11/2026."""
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 import sei_bot
@@ -237,6 +238,25 @@ class MinutaSumiuTests(unittest.TestCase):
             RD.tratar_botao_minuta("mk", "abc", 5)
         prep.assert_not_called()
         self.assertIn("descartada", ed.call_args.args[1])
+
+
+class DomPararTests(unittest.TestCase):
+    def test_so_quem_pediu_ou_admin_para(self):
+        """agy r3 A5: qualquer leitor parava a leitura do Diário de outra pessoa e limpava a fila de todos."""
+        D = sei_bot.D
+        self.addCleanup(setattr, N.ATUAL, "chat", getattr(N.ATUAL, "chat", None))
+        proc = unittest.mock.MagicMock()
+        with patch.dict(D.DOM, {"dono": 111, "proc": proc, "fila": [(111, "a", "", False), (222, "b", "", False)],
+                                "parar": False}), patch.object(US, "nivel_de", return_value="servidor"), \
+                patch.object(N, "enviar"):
+            N.ATUAL.chat = 222
+            D.tratar_botao_dom("dmr", "parar", None)
+            self.assertFalse(D.DOM["parar"])
+            proc.terminate.assert_not_called()
+            N.ATUAL.chat = 111
+            D.tratar_botao_dom("dmr", "parar", None)
+            self.assertTrue(D.DOM["parar"])
+            self.assertEqual([(222, "b", "", False)], D.DOM["fila"])
 
 
 if __name__ == "__main__":

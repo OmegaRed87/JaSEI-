@@ -402,7 +402,7 @@ def dom_ler(pedido, dia_iso="", automatico=False, refazer=False):
                 N.enviar(f"⏳ Já estou lendo o Diário Oficial ({DOM['atual']}). O seu pedido é o {len(DOM['fila'])}º da fila e "
                        "começa assim que esta leitura terminar.")
             return
-        DOM.update(ativo=True, parar=False)
+        DOM.update(ativo=True, parar=False, dono=None if automatico else N.chat_atual())
     saiu = False                                  # saída normal já liberou DOM["ativo"] sob a trava
     try:
         while True:
@@ -872,13 +872,19 @@ def tratar_botao_dom(acao, resto, msg_id):
                                     else "✖️ Você não recebe mais a leitura do dia." if u else ""))
     elif acao == "dmr":
         if sub == "parar":
+            if US.nivel_de(N.chat_atual()) != "admin" and DOM.get("dono") != N.chat_atual():
+                N.enviar("🔒 Esta leitura do Diário Oficial não foi pedida por você. Só quem pediu ou o administrador "
+                         "pode parar.")                # parava a leitura e a fila de todos (agy r3 A5)
+                return
             DOM["parar"] = True
             if DOM.get("proc"):
                 try:
                     DOM["proc"].terminate()
                 except Exception:
                     pass
-            DOM["fila"].clear()
+            admin = US.nivel_de(N.chat_atual()) == "admin"
+            with DOM["trava"]:                       # admin limpa a fila; os outros, só os próprios pedidos
+                DOM["fila"][:] = [] if admin else [f for f in DOM["fila"] if f[0] != N.chat_atual()]
             N.enviar("🛑 Parando a leitura do Diário Oficial. O que já foi lido fica guardado.")
         elif sub in ("padrao", "geral"):
             N.em_thread(dom_ler, sub, DOM_FOCO.get(N.chat_atual(), ""))
