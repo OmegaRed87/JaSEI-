@@ -386,5 +386,22 @@ class RetomadaAnaliseTests(_Base):
         th.assert_called_once_with(AN.analisar_caixa_em_lotes)
 
 
+class PavimentoCamadaNaoEstruturalTests(_Base):
+    def test_imprimacao_sem_espessura_nao_desliga_as_inequacoes(self):
+        """agy C1 (Hydrogen): "Regularização do subleito" sem espessura punha None em esp_invalidas e pulava H20/Hn/Hm."""
+        import sei_calculos as C
+        base = [dict(camada="revestimento", material="CBUQ", espessura_cm=5),
+                dict(camada="base", material="brita graduada", espessura_cm=15)]
+        def textos(camadas):
+            conf = C.Conferencia()
+            C.conferir_pavimento(conf, {"pavimento": [dict(via="Rua Alfa", N=1e6, cbr_subleito=10, camadas=camadas)]})
+            return [i["texto"] for i in conf.secoes[0]["itens"]]
+        sem = textos(base)
+        com = textos(base + [dict(camada="Regularização do subleito", material="solo")])
+        self.assertEqual([x for x in sem if "inequa" in x.lower() or "H20" in x or "Hm" in x],
+                         [x for x in com if "inequa" in x.lower() or "H20" in x or "Hm" in x])
+        self.assertTrue(any("H20" in x or "Hm" in x or "inequa" in x.lower() for x in com))
+
+
 if __name__ == "__main__":
     unittest.main()

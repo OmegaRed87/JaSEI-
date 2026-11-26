@@ -1760,8 +1760,8 @@ def conferir_pavimento(conf, ent):
         revestimentos, esp_invalidas = [], set()
         for cam in v.get("camadas") or []:
             t, e = _tipo_camada(cam), espessura_cm(cam.get("espessura_cm"))
-            if e is None:
-                esp_invalidas.add(t)
+            if e is None and t:                      # camada não estrutural (imprimação, regularização) sem espessura
+                esp_invalidas.add(t)                 # não desliga mais as inequações do DNER 667 (agy C1)
                 rot = cam.get("camada") or "camada sem nome"
                 item(sec, f"{nome}: estrutura", "ALERTA", f"Espessura inválida ou ausente em {rot}: informe uma "
                      "medida positiva e finita em mm, cm ou m. Inequações de espessura não verificadas.", fonte=fo)
