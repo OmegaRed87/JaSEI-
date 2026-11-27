@@ -328,7 +328,7 @@ class Pedido4EstudoPorContaTests(_BasePlano):
         CC.ler(criar=True)
         eventos = []
         with patch.object(Q, "ler_uso_pelo_claude_code", return_value={"ok": True, "sessao_pct": 0.1, "semana_pct": 0.2}), \
-                patch.object(N, "evento", side_effect=lambda tipo_, **kw: eventos.append((tipo_, kw))):
+                patch.object(N, "evento", side_effect=lambda tipo, **kw: eventos.append((tipo, kw))):   # mesma assinatura do real
             Q.registrar_consumo(1.23, "minuciosa")
             Q.ler_plano_auto(forcar=True, depois="minuciosa", consumo=1.23)
         self.assertTrue(any(k.get("etapa") == "consumo" and k.get("conta") == "conta1" for _, k in eventos))

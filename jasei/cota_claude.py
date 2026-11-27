@@ -111,7 +111,7 @@ def registrar_consumo(custo, tipo):
         uso.append([agora.isoformat(timespec="seconds"), valor, tipo])
         c["uso"] = uso[-3000:]
         gravar_cota(c)
-    N.evento("cota", etapa="consumo", conta=CC.ativo(), tipo=tipo, consumo=valor)
+    N.evento("cota", etapa="consumo", conta=CC.ativo(), chamada=tipo, consumo=valor)   # 2026-11-27.8: "tipo" é o 1º parâmetro do evento (TypeError derrubava a chamada)
 
 
 def uso_desde(t0, c=None):
@@ -582,7 +582,7 @@ def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="ou
     """Anota o consumo da chamada e a janela do plano: pela mensagem de limite (exata) ou pela 1ª chamada
     do robô (estimada). No limite: bloqueia novas chamadas até o reinício e mede o tamanho da janela/semana."""
     if CC.trocou_em > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
-        N.evento("cota", etapa="uso_de_conta_anterior_descartado", conta=CC.ativo(), tipo=tipo, consumo=custo, limite=limite)
+        N.evento("cota", etapa="uso_de_conta_anterior_descartado", conta=CC.ativo(), chamada=tipo, consumo=custo, limite=limite)
         return
     registrar_consumo(custo, tipo)
     try:
