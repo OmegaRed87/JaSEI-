@@ -223,6 +223,7 @@ def _esperar(segundos, situacao):
         time.sleep(5)
 
 
+CONTINUACOES_MAX = 4           # 2026-11-27.1 (dono): profunda parcial continua sozinha até 4 vezes antes de desistir
 DISJUNTOR_FALHAS = 3            # M-20261107-4: falhas "vazias" seguidas (sem tokens) que param a fila de profundas
 
 
@@ -239,7 +240,7 @@ def estado_parcial(numero, ids):
         return ""
     if set(ids).difference(estado["ids"]):
         return "documento_novo"
-    return "esgotada" if estado.get("continuada") else "continuar"
+    return "esgotada" if int(estado.get("continuada") or 0) >= CONTINUACOES_MAX else "continuar"
 
 
 def cobertura_suficiente(a, pasta):
@@ -255,7 +256,9 @@ def cobertura_suficiente(a, pasta):
         return False
     faltam = c.get("nao_lidos")
     indisponiveis = set()
-    if not isinstance(faltam, list) or lidos > doc or conferidas > pran or len(faltam) != doc - lidos + pran - conferidas:
+    # 2026-11-27.1: uma entrada pode cobrir documento e prancha (PDF de desenho) e pode apontar lacuna indisponível
+    # dentro de documento lido; o que não pode é haver documento ou prancha em aberto sem entrada
+    if not isinstance(faltam, list) or lidos > doc or conferidas > pran or len(faltam) < max(doc - lidos, pran - conferidas):
         return False
     for item in faltam:
         if not isinstance(item, dict):
@@ -378,7 +381,11 @@ def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=Fa
     if not isinstance(pedido, str) or not pedido.strip():
         vigente.restaurar()
         return "erro"
-    continuada = estado == "continuar"
+    try:                                    # continuada: quantas continuações já rodaram (antes era True/False)
+        continuada = int(json.loads(arq_parcial(numero).read_text(encoding="utf-8")).get("continuada") or 0) + 1 \
+            if estado == "continuar" else 0
+    except (OSError, ValueError, AttributeError, TypeError):
+        continuada = 1 if estado == "continuar" else 0
     try:
         if cobertura_suficiente(atual, arq.parent):
             limpar_parcial(numero)
@@ -389,8 +396,9 @@ def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=Fa
     except Exception:
         vigente.restaurar()
         raise
-    if continuada:
-        N.enviar(f"⚠️ A análise aprofundada de {numero} ficou parcial após a continuação automática.", chat=N.CHAT_ID)
+    if continuada >= CONTINUACOES_MAX:
+        N.enviar(f"⚠️ A análise aprofundada de {numero} ficou parcial depois de {continuada} continuações automáticas.",
+                 chat=N.CHAT_ID)
     return "parcial"
 
 

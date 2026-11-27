@@ -93,6 +93,7 @@ class RevisaoCodex(unittest.TestCase):
                 pilha.enter_context(patch.dict(N.KILL, ativo=False))
                 pilha.enter_context(patch.dict(RT.FUNDO))
                 pilha.enter_context(patch.dict(RT.MINUC))
+                pilha.enter_context(patch.object(RT, "CONTINUACOES_MAX", 1))   # o mecanismo; o limite real tem teste próprio
                 if origem == "rotina":
                     executar = lambda: AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md")[1]
                 else:
@@ -256,8 +257,30 @@ class RevisaoCodex(unittest.TestCase):
                                      nao_lidos=[{"documento": "PDF 1", "motivo": motivo}])
                     analise = {"cobertura": cobertura}
                     self.assertTrue(RT.cobertura_suficiente(analise, Path(tmp)))
-                    cobertura["documentos_lidos"] = 1
+                    cobertura["nao_lidos"] = []        # documento em aberto sem entrada: parcial
                     self.assertFalse(RT.cobertura_suficiente(analise, Path(tmp)))
+
+    def test_2026_11_27_entrada_cobre_documento_e_prancha_e_lacuna_dentro_de_lido(self):
+        ind = lambda nome: {"documento": nome, "motivo": "indisponível: sem imagem na coleta"}
+        with TemporaryDirectory() as tmp, patch.object(RT.CM, "modulo_conferencia", return_value=Mock(
+                pranchas_a_reabrir=Mock(return_value=[]), pranchas_faltando=Mock(return_value=[]))):
+            c = dict(documentos_total=3, documentos_lidos=2, pranchas_total=2, pranchas_conferidas=1,
+                     nao_lidos=[ind("Desenho pdf (1), folha 1/1")])          # 26.18.000000091-0
+            self.assertTrue(RT.cobertura_suficiente({"cobertura": c, "pranchas": [{}, {}]}, Path(tmp)))
+            c.update(documentos_lidos=3, pranchas_conferidas=2)                # 26.18.000003866-7
+            self.assertTrue(RT.cobertura_suficiente({"cobertura": c, "pranchas": [{}, {}]}, Path(tmp)))
+            c.update(documentos_lidos=1)                                       # 2 documentos em aberto, 1 entrada
+            self.assertFalse(RT.cobertura_suficiente({"cobertura": c, "pranchas": [{}, {}]}, Path(tmp)))
+
+    def test_2026_11_27_parcial_continua_ate_o_limite(self):
+        with TemporaryDirectory() as tmp, patch.object(RT, "arq_parcial", lambda _: Path(tmp) / "p.json"):
+            for n in range(RT.CONTINUACOES_MAX):
+                (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "continuada": n}))
+                self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "continuar")
+            (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "continuada": RT.CONTINUACOES_MAX}))
+            self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "esgotada")
+            (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "continuada": True}))   # gravado antes da .1
+            self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "continuar")
 
     def test_c2_escape_com_quantidade_ou_capacidade_invalida(self):
         dados = dict(pv_mont="PV1", pv_jus="PV2", area_ha=8, declividade_pct=2,
