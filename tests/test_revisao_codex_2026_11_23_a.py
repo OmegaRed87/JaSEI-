@@ -272,6 +272,12 @@ class RevisaoCodex(unittest.TestCase):
             c.update(documentos_lidos=1)                                       # 2 documentos em aberto, 1 entrada
             self.assertFalse(RT.cobertura_suficiente({"cobertura": c, "pranchas": [{}, {}]}, Path(tmp)))
 
+    def test_2026_11_27_folha_a_reabrir_casa_pelo_numero_e_pagina(self):
+        ind = {"projeto (6930588), folha 1/4 (01/04, pág. 14)"}
+        self.assertTrue(RT._mesma_folha("Projeto (6930588), folha 01/04 (pág. 14)", ind))
+        self.assertFalse(RT._mesma_folha("Projeto (6930588), folha 02/04 (pág. 15)", ind))
+        self.assertFalse(RT._mesma_folha("Projeto (6930589), folha 01/04 (pág. 14)", ind))
+
     def test_2026_11_27_parcial_continua_ate_o_limite(self):
         with TemporaryDirectory() as tmp, patch.object(RT, "arq_parcial", lambda _: Path(tmp) / "p.json"):
             for n in range(RT.CONTINUACOES_MAX):

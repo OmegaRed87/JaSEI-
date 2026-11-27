@@ -243,6 +243,17 @@ def estado_parcial(numero, ids):
     return "esgotada" if int(estado.get("continuada") or 0) >= CONTINUACOES_MAX else "continuar"
 
 
+def _mesma_folha(nome, indisponiveis):
+    """2026-11-27.4: "X (6930588), folha 1/4 (01/04, pág. 14)" e "X (6930588), folha 01/04 (pág. 14)" são a mesma folha:
+    vale o nome igual ou o mesmo número SEI com a mesma página."""
+    if nome.casefold() in indisponiveis:
+        return True
+    sei, pag = re.search(r"\((\d{6,})\)", nome), re.search(r"p[áa]g\.?\s*(\d+)", nome, re.I)
+    return bool(sei and pag) and any(
+        f"({sei.group(1)})" in i and (m := re.search(r"p[áa]g\.?\s*(\d+)", i, re.I)) and m.group(1) == pag.group(1)
+        for i in indisponiveis)
+
+
 def cobertura_suficiente(a, pasta):
     c = a.get("cobertura")
     if not isinstance(c, dict):
@@ -276,7 +287,7 @@ def cobertura_suficiente(a, pasta):
     relatorio = CM.modulo_conferencia()
     reabrir = relatorio.pranchas_a_reabrir(pasta, a)
     return (len(reabrir) <= pran - conferidas
-            and all(nome.casefold() in indisponiveis for nome in reabrir)
+            and all(_mesma_folha(nome, indisponiveis) for nome in reabrir)
             and not relatorio.pranchas_faltando(pasta, a))
 
 
