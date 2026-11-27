@@ -269,3 +269,29 @@ class Cobertura(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FolhasDoVolumeMisto(unittest.TestCase):
+    """2026-11-27.5: volume com 252 págs. e 14 pranchas cobrava 252."""
+
+    def _png(self, arq, w, h):
+        arq.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + w.to_bytes(4, "big") + h.to_bytes(4, "big"))
+
+    def test_conta_so_prancha_maior_ou_pagina_sem_texto(self):
+        import tempfile
+        import sei_relatorio_conferencia as RC
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            (pasta / "documentos").mkdir()
+            imgs = []
+            for p in range(1, 7):
+                nome = f"001_img_p{p}.png"
+                self._png(pasta / "documentos" / nome, *((2000, 1413) if p in (3, 4) else (953, 1348)))
+                imgs.append(nome)
+            corpo = "[Desenho/prancha: 2 de 6 folha(s) maiores que A3]\n" + "".join(
+                f"--- página {p} ---\ntexto\n" for p in (1, 2, 3, 4, 6))       # pág. 5 só imagem
+            (pasta / "documentos" / "001.txt").write_text(corpo, encoding="utf-8")
+            d = {"imagens": imgs, "arquivo": "001.txt"}
+            self.assertEqual(RC._folhas_de_desenho_do_pdf(pasta, d), 3)
+            (pasta / "documentos" / "001.txt").write_text("sem aviso", encoding="utf-8")
+            self.assertEqual(RC._folhas_de_desenho_do_pdf(pasta, d), 6)

@@ -106,6 +106,35 @@ def rotulo_norma(d):
 
 
 # ------------------------------------------------------------ pranchas
+def _folhas_de_desenho_do_pdf(pasta, d):
+    """Páginas do PDF que são prancha. Sem o aviso "[Desenho/prancha: G de N" da coleta, toda página com imagem.
+    2026-11-27.5 (dono): volume de 252 págs. com 14 pranchas cobrava 252; com o aviso e G < N, conta só a página
+    maior que a folha de texto do volume (imagem com área > 1,5× a da menor página; A3 entra; nunca menos que G nem mais que as imagens) ou sem texto nenhum."""
+    imgs = {int(m[1]): x for x in d.get("imagens") or [] if (m := re.search(r"_img_p(\d+)\.png$", x))}
+    txt = pasta / "documentos" / str(d.get("arquivo") or "-")
+    try:
+        corpo = txt.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return len(imgs)
+    m = re.search(r"^\[Desenho/prancha: (\d+) de (\d+) folha", corpo[:600], re.M)
+    if not m or int(m[1]) >= int(m[2]) or not imgs:
+        return len(imgs)
+    com_texto = {int(n) for n in re.findall(r"^--- página (\d+)", corpo, re.M)}
+    areas = {}
+    for n, x in imgs.items():
+        try:
+            with open(pasta / "documentos" / x, "rb") as f:
+                cab = f.read(24)
+            areas[n] = int.from_bytes(cab[16:20], "big") * int.from_bytes(cab[20:24], "big")
+        except OSError:
+            areas[n] = 0
+    validas = sorted(v for v in areas.values() if v)
+    if not validas:
+        return len(imgs)
+    menor = validas[0]                    # G < N: há página de texto; a menor do PDF é a referência
+    return min(len(imgs), max(int(m[1]), sum(1 for n, v in areas.items() if n not in com_texto or v > 1.5 * menor)))
+
+
 def pranchas_faltando(pasta, a=None, *, conferir_fonte=False):
     """2026-11-13: confere se a análise registrou uma linha por prancha (.claude/regras/pranchas.md). Para cada desenho
     do processo, o esperado é o número de folhas (páginas com imagem do PDF; folhas com imagem do DWG) e o achado são
@@ -140,7 +169,7 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False):
                             if l.startswith("Imagens:")), "")
             folhas = len(re.findall(r"folha[^;]*? inteira", legenda)) or 1
         else:
-            folhas = sum(1 for x in d.get("imagens") or [] if re.search(r"_img_p\d+\.png$", x))
+            folhas = _folhas_de_desenho_do_pdf(pasta, d)
         total_fonte = 0
         if conferir_fonte and d.get("formato") not in ("dwg", "dxf"):
             txt = pasta / "documentos" / (d.get("arquivo") or "")
