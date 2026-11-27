@@ -556,19 +556,19 @@ async def trocar_unidade(page, sei_sigla):
             if not await contar_na_tela(link):
                 return False
             async with page.expect_navigation(timeout=30000):    # 2026-11-27.10: na janela do robô o link fica
-                await link.first.evaluate("a => a.click()")          # escondido (layout estreito); o clique normal falhava
+                await avaliar(link.first, "a => a.click()")          # escondido (layout estreito); o clique normal falhava
             await page.wait_for_load_state("load")
             alvo = page.locator(f"input.infraRadioInput[title='{sei_sigla}']")   # a lista é de botões de opção
             try:                                                               # (onclick selecionarUnidade); espera
                 await alvo.first.wait_for(state="attached", timeout=15000)    # a lista carregar (falhava às vezes)
             except Exception:
                 pass
-            if not await alvo.count():
+            if not await contar_na_tela(alvo):
                 alvo = page.locator("table a, table td").filter(has_text=sei_sigla)
-            if not await alvo.count():
+            if not await contar_na_tela(alvo):
                 return False
             async with page.expect_navigation(timeout=30000):
-                await alvo.first.evaluate("e => e.click()")
+                await avaliar(alvo.first, "e => e.click()")
     except Exception as e:
         print(f"Não consegui trocar para {sei_sigla}: {e}")
         return False

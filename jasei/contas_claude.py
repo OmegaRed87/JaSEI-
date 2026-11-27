@@ -156,6 +156,25 @@ def _registrar_troca(de, para, motivo="", por="troca automática", agora=None):
         N.evento("erro", onde="contas_claude.registrar_troca", erro=repr(e)[:200])
 
 
+def restricao(pid, agora=None):
+    """2026-11-27.12 (dono): regra temporária por conta em contas_claude.json["restricoes"][pid] =
+    {"ate": ISO, "so_noite": bool, "semana_max": fração}. Devolve o motivo do bloqueio ou "" (vencida = sem efeito)."""
+    import jasei.cota_claude as Q
+    agora = agora or datetime.now()
+    d = ler()
+    r = (d.get("restricoes") or {}).get(pid)
+    fim = _hora((r or {}).get("ate"))
+    if not r or not fim or agora >= fim:
+        return ""
+    if r.get("so_noite") and Q.periodo_atual(agora) != "noturna":
+        return f"regra temporária do dono: de dia a {nome(pid).lower()} não é usada (até {fim:%d/%m %H:%M})"
+    teto = r.get("semana_max")
+    w = ((d.get("uso") or {}).get(pid) or {}).get("semana_pct")
+    if teto is not None and w is not None and w >= teto:
+        return f"regra temporária do dono: a {nome(pid).lower()} vai até {teto * 100:.0f} % da semana (está em {w * 100:.0f} %)"
+    return ""
+
+
 def usar(pid, por="administrador"):
     """Passa a usar o perfil. Devolve (True, "") ou (False, motivo); sem login volta ao perfil anterior."""
     global trocou_em

@@ -648,5 +648,19 @@ class Agrupado2026112709(_BasePlano):
         self.assertEqual(2, N.editar.call_args.args[1].count("📰 <b>Diário Oficial</b>"))
 
 
+class RestricaoTemporaria2026112712(_BasePlano):
+    def test_conta3_so_de_noite_e_ate_60_pct_e_vence(self):
+        d = CC.ler(criar=True)
+        d["restricoes"] = {"conta3": {"ate": "2026-11-28T08:00", "so_noite": True, "semana_max": 0.60}}
+        d["uso"] = {"conta3": {"semana_pct": 0.40}}
+        CC._gravar(d)
+        self.assertIn("de dia", CC.restricao("conta3", datetime(2026, 11, 27, 20, 30)))
+        self.assertEqual("", CC.restricao("conta3", datetime(2026, 11, 27, 23, 0)))
+        d = CC.ler(); d["uso"]["conta3"]["semana_pct"] = 0.61; CC._gravar(d)
+        self.assertIn("60 %", CC.restricao("conta3", datetime(2026, 11, 27, 23, 0)))
+        self.assertEqual("", CC.restricao("conta3", datetime(2026, 11, 28, 9, 0)))      # venceu
+        self.assertEqual("", CC.restricao("conta1", datetime(2026, 11, 27, 20, 30)))
+
+
 if __name__ == "__main__":
     unittest.main()

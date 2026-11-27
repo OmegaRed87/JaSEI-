@@ -263,6 +263,9 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     Com so_limite_real=True (/profunda, decisão 2 de 27/11): ignora tetos de janela/semana e pausa semanal, mas
     verifica limite real e, quando regra_manha=True, respeita a reserva da manhã (COTA_LIVRE_FRACAO).
     Antes de tudo: pausado pelo limite semanal que apareceu (pausa_semanal), não chama, nem com PROTEGER_COTA False."""
+    motivo_r = CC.restricao(CC.ativo(), agora) if CC.arq().exists() else ""
+    if motivo_r:                                 # 2026-11-27.12: regra temporária da conta vale até para /profunda
+        return False, motivo_r
     c = ler_cota()
     if not so_limite_real:
         pausa = pausa_semanal(c)
