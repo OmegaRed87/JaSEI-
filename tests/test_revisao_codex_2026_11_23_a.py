@@ -282,6 +282,18 @@ class RevisaoCodex(unittest.TestCase):
             (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "continuada": True}))   # gravado antes da .1
             self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "continuar")
 
+    def test_2026_11_27_continuacao_que_mantem_rotulo_parcial_nao_perde_a_rodada(self):
+        with TemporaryDirectory() as tmp, patch.object(RT, "arq_parcial", lambda _: Path(tmp) / "p.json"), \
+                patch.object(N, "enviar", Mock()):
+            arq = Path(tmp) / "analise.json"
+            cob = {"documentos_total": 0, "documentos_lidos": 0, "nao_lidos": [], "pranchas_total": 0, "pranchas_conferidas": 0}
+            arq.write_text(json.dumps({"profundidade": "minuciosa parcial", "pedido": "P", "cobertura": cob}))
+            (Path(tmp) / "p.json").write_text(json.dumps({"ids": [], "continuada": 1}))
+            vigente = Mock(arq=arq, mudou=Mock(return_value=True))
+            self.assertEqual(RT.resultado_minuciosa(vigente, NUMERO, "continuar", [], 0), "ok")
+            self.assertEqual(json.loads(arq.read_text())["profundidade"], "minuciosa")
+            vigente.restaurar.assert_not_called()
+
     def test_c2_escape_com_quantidade_ou_capacidade_invalida(self):
         dados = dict(pv_mont="PV1", pv_jus="PV2", area_ha=8, declividade_pct=2,
                      tc=10, decl_transv_pct=3, n_bl=2, cap_bl_ls="0,06 m³/s")

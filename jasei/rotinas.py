@@ -374,6 +374,13 @@ def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=Fa
         atual = json.loads(arq.read_text(encoding="utf-8")) if codigo == 0 and not interrompida and vigente.mudou() else None
     except (OSError, ValueError):
         atual = None
+    if isinstance(atual, dict) and atual.get("profundidade") == "minuciosa parcial" and estado == "continuar":
+        atual["profundidade"] = "minuciosa"   # 2026-11-27.2: a continuação edita a parcial e esquecia o rótulo; antes perdia a rodada
+        try:
+            N._gravar_json_atomico(arq, atual, indent=2)
+        except Exception:
+            vigente.restaurar()
+            raise
     if not isinstance(atual, dict) or atual.get("profundidade") != "minuciosa":
         vigente.restaurar()
         return "erro"

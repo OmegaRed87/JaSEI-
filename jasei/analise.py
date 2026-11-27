@@ -646,7 +646,8 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
         if RT.estado_parcial(argumento, ids) in ("continuar", "esgotada"):
             onde += ("\nContinuação da minuciosa parcial: leia por inteiro o que faltou, incluindo as pranchas "
                      "pendentes, e confira a cobertura de todo o processo antes de gravar. Se faltar cobertura "
-                     "estruturada na anterior, verifique a leitura pelo inventário inteiro.")
+                     "estruturada na anterior, verifique a leitura pelo inventário inteiro. Não deixe nada por economia ou "
+                     "limite de uso: leia nesta rodada tudo o que falta. Ao gravar, \"profundidade\": \"minuciosa\".")
         novos = RT.projeto_novo(reg_p, RT.ler_profundas()) if reg_p else []
         if novos:
             onde += ("\nDesde a análise profunda anterior entraram estes documentos de projeto: "
