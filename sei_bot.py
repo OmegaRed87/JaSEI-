@@ -301,10 +301,15 @@ def main():
                                                                "normas e perguntas."}, timeout=15)
     except Exception as e:
         print(f"(não consegui trocar o nome do robô no Telegram: {e})")
-    try:
-        N.BOT_NOME = N.api("getMe", {}, timeout=15).get("result", {}).get("username", "")
-    except Exception:
-        pass
+    def buscar_nome_do_robo():           # 2026-11-27.6: depois da queda de energia a rede voltou tarde e o nome ficou vazio
+        while not N.BOT_NOME:             # até a reinicialização: número saía /p_… em vez do link (relatório diário, acompanhamento)
+            try:
+                N.BOT_NOME = N.api("getMe", {}, timeout=15).get("result", {}).get("username", "")
+            except Exception:
+                pass
+            if not N.BOT_NOME:
+                time.sleep(30)
+    threading.Thread(target=buscar_nome_do_robo, daemon=True).start()
     try:                                # menu "/" do Telegram com os comandos
         N.api("setMyCommands", {"commands": json.dumps([{"command": c, "description": d} for c, d in MN.MENU],
                                                      ensure_ascii=False)}, timeout=15)

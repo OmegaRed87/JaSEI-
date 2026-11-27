@@ -113,14 +113,14 @@ class PlanoNoiteTests(_Noite):
             ordem = CC.plano_noite(NOITE)
         return ordem, usadas, lu, env
 
-    def test_le_todas_escolhe_a_primeira_e_avisa(self):
+    def test_le_todas_escolhe_a_primeira_sem_mensagem(self):
         self.uso({"conta1": 0.07, "conta2": 0.55, "conta3": 0.50})
         ordem, usadas, lu, env = self.rodar()
         self.assertEqual(["conta3", "conta2", "conta1"], ordem)
         self.assertEqual(3, lu.call_count)                 # leu as três, mesmo válidas (e abriu a janela de 5 h de cada uma)
         self.assertEqual(["conta3"], usadas)
         self.assertEqual("conta3", CC.ativo())
-        self.assertIn("Plano das contas", env.call_args.args[0])
+        env.assert_not_called()                            # 2026-11-27.6 (dono): o plano vai para o relatório de uso
         self.assertEqual("2026-11-27", CC.ler()["noite"]["data"])
 
     def test_troca_automatica_desligada_nao_mexe(self):
@@ -177,7 +177,8 @@ class NoiteTrocaTests(_Noite):
         with patch.object(CC, "usar", side_effect=usar), patch.object(Q, "ler_plano_auto", return_value=True), \
                 patch.object(CC, "esgotada", return_value=""), patch.object(CC.N, "enviar") as env:
             self.assertEqual("conta3", CC.rever_noite(self.MADRUGADA))
-            env.assert_called_once()
+            env.assert_not_called()                        # 2026-11-27.6: troca registrada, sem mensagem
+            self.assertEqual("conta3", CC.ler()["trocas"][-1]["para"])
             d = CC.ler()
             d["ativo"] = "conta1"
             CC._gravar(d)

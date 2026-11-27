@@ -230,7 +230,7 @@ def comando_claude(instrucao):
             + (["--model", modelo] if modelo else []))
 
 
-TETO_CONSUMO_PROFUNDA_AUTO = 7.0   # consumo máximo de uma profunda automática; 2026-11-13: 3 → 7, a profunda que abre todas as pranchas mede 1,6 a 5,7 (o teto do dia segue valendo)
+TETO_CONSUMO_PROFUNDA_AUTO = 0    # 2026-11-27.6 (dono): sem teto por tamanho (era 7.0; 0 desliga o --max-budget-usd).   # consumo máximo de uma profunda automática; 2026-11-13: 3 → 7, a profunda que abre todas as pranchas mede 1,6 a 5,7 (o teto do dia segue valendo)
 PROFUNDA_AUTO = threading.local()  # .ativa = True enquanto a thread roda uma profunda automática
 
 

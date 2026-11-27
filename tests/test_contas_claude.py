@@ -86,13 +86,13 @@ class TrocaAutomaticaTests(_Base):
         r = CC.trocar_se_esgotada(AGORA)
         return r, mocks[1], mocks[3]
 
-    def test_troca_para_a_que_serve_e_avisa(self):
+    def test_troca_para_a_que_serve_sem_mensagem(self):
         r, usar, env = self.rodar({"conta1": "cheia", "conta2": "cheia", "conta3": "livre"})
         self.assertEqual("conta3", r)
         self.assertEqual(["conta2", "conta3"], self.usadas)
-        env.assert_called_once()
-        self.assertIn("Conta 1", env.call_args.args[0])
-        self.assertIn("Conta 3", env.call_args.args[0])
+        env.assert_not_called()                            # 2026-11-27.6 (dono): vai para o relatório de uso
+        t = CC.ler()["trocas"][-1]
+        self.assertEqual(("conta1", "conta3"), (t["de"], t["para"]))
 
     def test_conta_deslogada_e_pulada(self):
         r, *_ = self.rodar({"conta1": "cheia", "conta2": "deslogada", "conta3": "livre"})

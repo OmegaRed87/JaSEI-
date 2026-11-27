@@ -74,8 +74,17 @@ class JanelasNoturnasTests(unittest.TestCase):
 
     def contar(self, quando, reset, inicio, fim):
         cota = {"reset_semanal": reset, "semanal": "ativo"}
-        with patch.multiple(sei_bot.N, ROTINA_HORA=inicio, ROTINA_FIM=fim, RETA_FINAL_H=15, JANELA_CLAUDE_H=5):
+        with patch.multiple(sei_bot.N, ROTINA_HORA=inicio, ROTINA_FIM=fim, RETA_FINAL_H=15, JANELA_CLAUDE_H=5,
+                            ROTINA_DIAS=tuple(range(7)), dia_com_expediente=lambda d: True):   # aqui só as horas
             return sei_bot.Q.janelas_noturnas_ate_reset(quando, cota)
+
+    def test_2026_11_27_so_noites_com_rotina_e_a_reta_final(self):
+        """22:00–06:00 dom a qui; virada sábado 13:00. De quarta 12h: quarta e quinta (2+2) + sexta 22h, que é a reta
+        final e vai até a virada (15 h = 3); sábado fica fora (a noite de sexta já chega à virada)."""
+        cota = {"reset_semanal": "sab 13:00", "semanal": "ativo"}
+        with patch.multiple(sei_bot.N, ROTINA_HORA="22:00", ROTINA_FIM="06:00", RETA_FINAL_H=15, JANELA_CLAUDE_H=5,
+                            ROTINA_DIAS=(6, 0, 1, 2, 3), dia_com_expediente=lambda d: d.weekday() < 5):
+            self.assertEqual(7, sei_bot.Q.janelas_noturnas_ate_reset(datetime(2026, 11, 25, 12, 0), cota))
 
     def test_noite_que_comeca_a_meia_noite_tem_7_horas(self):
         """Com a rotina de 00:00 a 07:00, cada noite era contada até as 07:00 do dia seguinte (31 h): o robô achava

@@ -13,7 +13,9 @@ TROCA = threading.RLock()         # uma troca por vez (automática ou do adminis
 PADRAO = [("conta1", "~/.claude"), ("conta2", "~/.claude-conta2"), ("conta3", "~/.claude-conta3")]
 LENDO = threading.Lock()
 ESPERA_TROCA_S = 20 * 60          # só depois de uma tentativa sem sucesso
+COOLDOWN_VIRADA_S = 10 * 60       # 2026-11-27.6: evita repetir leitura de virada de 5 h em sequência
 _ultima_tentativa = 0.0
+_ultima_virada_lida = 0.0
 _avisou_todas = ""
 trocou_em = 0.0                   # time.time() da última troca efetiva; chamada que começou antes não grava na cota nova
 
@@ -113,10 +115,41 @@ def guardar_uso(pid, leitura):
         N.evento("erro", onde="contas_claude.guardar_uso", erro=repr(e)[:200])
 
 
+def _resumo_uso_troca(u):
+    if not isinstance(u, dict):
+        return {}
+    return {k: u.get(k) for k in ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")
+            if u.get(k) is not None}
+
+
+def _registrar_troca(de, para, motivo="", por="troca automática", agora=None):
+    """2026-11-27.6: guarda as últimas 30 trocas em contas_claude.json['trocas'] para os relatórios."""
+    if not arq().exists():
+        return
+    try:
+        with TRAVA:
+            d = ler()
+            uso = d.get("uso") or {}
+            reg = {
+                "em": (agora or datetime.now()).isoformat(timespec="seconds"),
+                "de": de,
+                "para": para,
+                "motivo": str(motivo or "")[:200],
+                "por": str(por or ""),
+                "uso_de": _resumo_uso_troca(uso.get(de)),
+                "uso_para": _resumo_uso_troca(uso.get(para)),
+            }
+            d["trocas"] = (d.get("trocas") or [])[-29:] + [reg]
+            _gravar(d)
+    except Exception as e:
+        N.evento("erro", onde="contas_claude.registrar_troca", erro=repr(e)[:200])
+
+
 def usar(pid, por="administrador"):
     """Passa a usar o perfil. Devolve (True, "") ou (False, motivo); sem login volta ao perfil anterior."""
     global trocou_em
     import jasei.cota_claude as Q
+    silencioso = por != "administrador"          # 2026-11-27.6: só troca manual do administrador manda aviso em tempo real
     with TROCA:                                  # o botão do administrador espera a troca automática em curso
         with TRAVA:
             d = ler(criar=True)
@@ -128,7 +161,7 @@ def usar(pid, por="administrador"):
             trocou_em = time.time()              # antes de gravar: chamada que pegar a conta nova não grava na antiga
             d["ativo"] = pid
             _gravar(d)
-        Q.conferir_conta()                       # passa a cota guardada para a conta nova (e lê o uso dela)
+        Q.conferir_conta(silencioso=silencioso)  # passa a cota guardada para a conta nova (e lê o uso dela)
         i, lc = identidade(pid), Q.ler_conta()
         if Q.conta_logada() is None or not i.get("email") or lc.get("email") != i["email"] \
                 or (lc.get("org") and i.get("org") and lc["org"] != i["org"]):
@@ -137,7 +170,7 @@ def usar(pid, por="administrador"):
                 trocou_em = time.time()
                 d["ativo"] = antes
                 _gravar(d)
-            Q.conferir_conta()
+            Q.conferir_conta(silencioso=True)
             N.evento("conta_claude", etapa="usar_falhou", de=antes, para=pid, por=por)
             return False, (f"Não consegui passar para a {nome(pid).lower()}: ela não está conectada. Entre nela no "
                            f"terminal com <code>claude{pid.removeprefix('conta')}</code> e use /login.")
@@ -156,6 +189,11 @@ def ler_uso(pid):
     if not leitura.get("ok"):
         return None
     guardar_uso(pid, leitura)
+    if arq().exists():                           # 2026-11-27.6: alimenta _cotas/ da conta para calibração por conta
+        Q.registrar_leitura_da_conta(pid, leitura, fonte="lida no Claude Code")
+        N.evento("cota", etapa="leitura_auto", conta=pid, ok=True, depois="ler_uso",
+                 sessao=leitura.get("sessao_pct"), semana=leitura.get("semana_pct"),
+                 sessao_reinicia=leitura.get("sessao_reinicia"), semana_reinicia=leitura.get("semana_reinicia"))
     return leitura
 
 
@@ -180,12 +218,17 @@ def limite_real(agora=None):
     return ""
 
 
-def esgotada(previsto=0.0, regra_manha=True, agora=None, so_limite_real=False):
+def esgotada(previsto=0.0, regra_manha=True, agora=None, so_limite_real=False, reserva_manha=False):
     """Motivo (texto) se a conta em uso não pode chamar o Claude agora; "" se pode. Critério único da troca.
-    so_limite_real: 🔬 Aprofundar todas (dono, 26/11) ignora as travas do plano; só o limite de fato conta."""
+    so_limite_real: 🔬 Aprofundar todas (dono, 26/11) ignora as travas do plano; só o limite de fato conta.
+    reserva_manha: com so_limite_real=True, também respeita COTA_LIVRE_FRACAO entre ROTINA_HORA e COTA_LIVRE_AS."""
     import jasei.cota_claude as Q
     if so_limite_real:
-        return limite_real(agora)
+        mot = limite_real(agora)
+        if mot or not reserva_manha:
+            return mot
+        pode, motivo = Q.cota_permite(agora, previsto=previsto, regra_manha=regra_manha, so_limite_real=True)
+        return "" if pode else motivo
     pausa = Q.pausa_semanal()
     if pausa:
         return "o limite semanal pausou as análises"
@@ -213,13 +256,13 @@ def _bloqueada_salva(pid, agora):
     return False
 
 
-def trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_real=False):
+def trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_real=False, reserva_manha=False):
     """Conta em uso esgotada: passa para a primeira outra que sirva. Devolve o id da nova conta se a conta
     em uso mudou (por mim ou por outra thread) e serve; senão None. Erro aqui nunca derruba quem chamou."""
     if not arq().exists():                       # o registro nasce na partida do robô (sei_bot): teste nunca troca de verdade
         return None
     try:
-        return _trocar_se_esgotada(agora, previsto, regra_manha, so_limite_real)
+        return _trocar_se_esgotada(agora, previsto, regra_manha, so_limite_real, reserva_manha)
     except Exception as e:
         N.evento("erro", onde="contas_claude.trocar", erro=repr(e)[:300])
         return None
@@ -230,18 +273,21 @@ def permite_com_troca(previsto=0.0, regra_manha=True, **kw):
     import jasei.cota_claude as Q
     pode, motivo = Q.cota_permite(previsto=previsto, regra_manha=regra_manha, **kw)
     antes = ativo()
-    if not pode and (trocar_se_esgotada(previsto=previsto, regra_manha=regra_manha) or ativo() != antes):
+    if not pode and (trocar_se_esgotada(previsto=previsto, regra_manha=regra_manha,
+                                        so_limite_real=kw.get("so_limite_real", False),
+                                        reserva_manha=kw.get("so_limite_real", False) and regra_manha)
+                     or ativo() != antes):
         pode, motivo = Q.cota_permite(previsto=previsto, regra_manha=regra_manha, **kw)
     return pode, motivo
 
 
-def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_real=False):
+def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_real=False, reserva_manha=False):
     global _ultima_tentativa, _avisou_todas
     import jasei.cota_claude as Q
     agora = agora or datetime.now()
     entrada = ativo()
     with TROCA:
-        motivo = esgotada(previsto, regra_manha, agora, so_limite_real)
+        motivo = esgotada(previsto, regra_manha, agora, so_limite_real, reserva_manha)
         if not motivo:
             return ativo() if ativo() != entrada else None   # outra thread trocou enquanto eu esperava
         d = ler(criar=True)
@@ -259,12 +305,10 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
         for pid in candidatas:
             if _bloqueada_salva(pid, agora) or not usar(pid, por="troca automática")[0]:
                 continue
-            if Q.ler_plano_auto(forcar=True) and not esgotada(previsto, regra_manha, agora, so_limite_real):
-                uso = ler().get("uso", {}).get(pid)
-                N.enviar(f"🔄 <b>Troquei de conta do Claude</b>\nSaí da {nome(original)} e passei para a {nome(pid)}.\n"
-                         f"Motivo: {N.esc(motivo)}.\n" + (f"Uso lido: {_linha_uso(uso)}" if uso else "")
-                         + "\nLeio agora o uso das outras contas e mando o quadro.", html=True, chat=N.CHAT_ID)
-                ler_todas()
+            if Q.ler_plano_auto(forcar=True) and not esgotada(previsto, regra_manha, agora, so_limite_real, reserva_manha):
+                _registrar_troca(original, pid, motivo=motivo, por="troca automática", agora=agora)
+                N.evento("conta_claude", etapa="troca_auto", de=original, para=pid, motivo=motivo[:200])
+                ler_todas(notificar=False)       # 2026-11-27.6: troca silenciosa; relato vai para o aviso de uso
                 return pid
         if ativo() != original and not usar(original, por="volta (nenhuma serviu)")[0]:
             N.enviar(f"⚠️ Nenhuma conta do Claude serviu e não consegui voltar para a {nome(original).lower()}. "
@@ -414,7 +458,7 @@ def _linha_plano(a, i=None):
 
 def plano_noite(agora=None, ler_agora=True):
     """Antes da rotina da noite: lê o uso real das contas (cada leitura abre a janela de 5 h da conta), escolhe a primeira
-    da ordem e avisa o administrador. Devolve a ordem (ids das que podem)."""
+    da ordem (silencioso; registra em trocas) e devolve a ordem (ids das que podem)."""
     agora = agora or datetime.now()
     d = ler(criar=True)
     if not d.get("auto") or len(d["perfis"]) < 2:
@@ -426,24 +470,15 @@ def plano_noite(agora=None, ler_agora=True):
     pode = [a for a in avs if a["pode"]]
     antes = ativo()
     if pode and pode[0]["pid"] != antes:
-        usar(pode[0]["pid"], por="plano da noite")
+        ok_u, _ = usar(pode[0]["pid"], por="plano da noite")
+        if ok_u and ativo() != antes:
+            _registrar_troca(antes, ativo(), motivo="plano da noite", por="plano da noite", agora=agora)
     with TRAVA:
         d = ler()
         d["noite"] = {"data": agora.date().isoformat(), "ordem": [a["pid"] for a in pode]}
         _gravar(d)
     N.evento("conta_claude", etapa="plano_noite", ordem=[a["pid"] for a in pode], de=antes, para=ativo(),
              folgas={a["pid"]: a["folga"] for a in avs})
-    linhas = ["🌙 <b>Plano das contas para a noite</b>", ""]
-    if pode:
-        linhas += ["Uso nesta ordem, cada uma até o teto dela; acabou uma, passo para a próxima:", ""]
-        linhas.append("\n\n".join(_linha_plano(a, i) for i, a in enumerate(pode, 1)))
-    else:
-        linhas.append("⛔ Nenhuma conta tem folga agora. Tento de novo quando um limite virar.")
-    fora = [a for a in avs if not a["pode"]]
-    if fora:
-        linhas += ["", "", "<b>Fora da noite por enquanto</b>", "", "\n\n".join(_linha_plano(a) for a in fora)]
-    linhas += ["", "", f"✅ Começo pela {nome(ativo())}."]
-    N.enviar("\n".join(linhas), html=True, chat=N.CHAT_ID)
     return [a["pid"] for a in pode]
 
 
@@ -458,9 +493,102 @@ def plano_noite_relogio(agora):
     plano_noite(agora)
 
 
+def plano_dia(agora=None, ler_agora=True):
+    """2026-11-27.6 (decisão 5): às PLANO_DIA_AS (07:55), escolhe para o dia a conta com mais folga na janela de 5 h."""
+    agora = agora or datetime.now()
+    d = ler(criar=True)
+    if not d.get("auto") or len(d["perfis"]) < 2:
+        return None
+    if ler_agora:
+        atualizar_leituras(agora, todas=True)
+    d = ler()
+    antes = ativo()
+    folgas = {}
+    candidatas = []
+    for p in d["perfis"]:
+        pid = p["id"]
+        if not identidade(pid).get("email") or _bloqueada_salva(pid, agora) or not leitura_vale(pid, agora):
+            continue
+        u = (d.get("uso") or {}).get(pid) or {}
+        w, w_fim = u.get("semana_pct"), _hora(u.get("semana_reinicia"))
+        if w is not None and w >= 0.99 and (not w_fim or w_fim > agora):
+            continue
+        s, s_fim = u.get("sessao_pct"), _hora(u.get("sessao_reinicia"))
+        if s_fim and s_fim <= agora:
+            s = 0.0
+        if s is None or s >= 0.99:
+            continue
+        folga = round(1.0 - s, 4)
+        folgas[pid] = folga
+        candidatas.append((-folga, pid != antes, w if w is not None else 1.0, pid))
+    if candidatas:
+        candidatas.sort()
+        escolhida = candidatas[0][-1]
+        if escolhida != antes:
+            ok_u, _ = usar(escolhida, por="plano do dia")
+            if ok_u and ativo() != antes:
+                _registrar_troca(antes, ativo(),
+                                 motivo=f"plano do dia (5 h {folgas[escolhida] * 100:.0f} % livre)",
+                                 por="plano do dia", agora=agora)
+    with TRAVA:
+        d = ler()
+        d["dia"] = {"data": agora.date().isoformat(), "escolhida": ativo()}
+        _gravar(d)
+    N.evento("conta_claude", etapa="plano_dia", de=antes, para=ativo(), folgas_5h=folgas)
+    return ativo()
+
+
+def plano_dia_relogio(agora=None):
+    """2026-11-27.6: uma vez por dia, a partir de PLANO_DIA_AS (07:55) até 08:30."""
+    agora = agora or datetime.now()
+    hora_dia = getattr(N, "PLANO_DIA_AS", "07:55")
+    if N.KILL["ativo"] or not hora_dia or not N.ANALISE_ATIVA or not arq().exists():
+        return
+    if not N.no_intervalo(hora_dia, "08:30", agora):
+        return
+    if (ler().get("dia") or {}).get("data") == agora.date().isoformat():
+        return
+    plano_dia(agora)
+
+
+def virada_5h_relogio(agora=None):
+    """2026-11-27.6 (Pedido 1): no minuto seguinte à virada de 5 h de qualquer conta, relê todas em silêncio."""
+    global _ultima_virada_lida
+    import jasei.cota_claude as Q
+    if N.KILL["ativo"] or not arq().exists():
+        return False
+    if time.time() - _ultima_virada_lida < COOLDOWN_VIRADA_S:
+        return False
+    agora = agora or datetime.now()
+    d = ler()
+    gatilho = None
+    for p in d.get("perfis") or []:
+        pid = p["id"]
+        u = (d.get("uso") or {}).get(pid) or {}
+        s_fim, lido = _hora(u.get("sessao_reinicia")), _hora(u.get("lido_em"))
+        if s_fim and agora >= s_fim + timedelta(minutes=1) and (not lido or lido < s_fim):
+            gatilho = (pid, u.get("sessao_reinicia"))
+            break
+    if not gatilho:
+        at = ativo()
+        u_at = (d.get("uso") or {}).get(at) or {}
+        if not u_at.get("sessao_reinicia"):
+            c = Q.ler_cota()
+            s_fim, lido = _hora(c.get("fim")), _hora(u_at.get("lido_em"))
+            if s_fim and agora >= s_fim + timedelta(minutes=1) and (not lido or lido < s_fim):
+                gatilho = (at, c.get("fim"))
+    if not gatilho:
+        return False
+    if not ler_todas(notificar=False):
+        return False
+    _ultima_virada_lida = time.time()
+    N.evento("conta_claude", etapa="virada_5h_todas", gatilho=gatilho[0], reiniciou_em=gatilho[1])
+    return True
+
+
 def rever_noite(agora=None):
     """Durante a rotina da noite, entre uma análise e outra: se uma conta passou à frente da em uso (a janela de 5 h
-    dela virou, ou a em uso chegou ao teto), troca. Devolve o id da nova conta ou None."""
+    dela virou, ou a em uso chegou ao teto), troca em silêncio. Devolve o id da nova conta ou None."""
     global _revisto
     import jasei.cota_claude as Q
     agora = agora or datetime.now()
@@ -488,8 +616,9 @@ def rever_noite(agora=None):
                 PULAR[novo] = time.time() + PULAR_S    # a leitura nova discorda da guardada: volta e não insiste
                 usar(atual, por="plano da noite (volta)")
                 return None
-            N.enviar(f"🌙 <b>Troquei de conta do Claude</b>\n\nSaí da {nome(atual)} e passei para a {nome(novo)}, "
-                     "que está na frente no plano da noite.\n\n" + _linha_plano(pode[0]), html=True, chat=N.CHAT_ID)
+            _registrar_troca(atual, novo, motivo="conta mais adiantada no plano da noite",
+                             por="plano da noite", agora=agora)
+            N.evento("conta_claude", etapa="rever_noite", de=atual, para=novo)
             return novo
     except Exception as e:
         N.evento("erro", onde="contas_claude.rever_noite", erro=repr(e)[:300])
@@ -550,9 +679,9 @@ def tela(msg_id=None):
         N.enviar(texto, html=True, botoes=markup)
 
 
-def ler_todas(msg_id=None):
-    """Lê o uso de todas as contas numa thread (uma chamada mínima por conta) e mostra o quadro: edita msg_id ou
-    manda um novo ao administrador. False se já há uma leitura em curso."""
+def ler_todas(msg_id=None, notificar=True):
+    """Lê o uso de todas as contas numa thread (uma chamada mínima por conta). Com notificar=True, avisa e mostra o
+    quadro ao administrador; False roda em silêncio. False se já há uma leitura em curso."""
     if not LENDO.acquire(blocking=False):        # dois pedidos seguidos: uma leitura só
         return False
 
@@ -560,13 +689,15 @@ def ler_todas(msg_id=None):
         try:
             for p in ler()["perfis"]:
                 ler_uso(p["id"])
-            N.ATUAL.chat = N.CHAT_ID
-            tela(msg_id)
+            if notificar:
+                N.ATUAL.chat = N.CHAT_ID
+                tela(msg_id)
         except Exception as e:
             N.evento("erro", onde="contas_claude.ler_todas", erro=repr(e)[:200])
         finally:
             LENDO.release()
-    N.enviar("⏳ Lendo o uso das contas. Leva alguns minutos.", chat=N.CHAT_ID)
+    if notificar:
+        N.enviar("⏳ Lendo o uso das contas. Leva alguns minutos.", chat=N.CHAT_ID)
     threading.Thread(target=_todas, daemon=True).start()
     return True
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Gestão dos tokens da conta do Claude neste Pi (2026-10-30.1, pedido do Gustavo).
+"""Gestão dos tokens das contas do Claude neste Pi (2026-10-30.1, atualizado em 2026-11-27.6).
 
-Lê as transcrições do Claude Code (~/.claude/projects e o perfil da Nady) e soma, por origem e por modelo, os tokens
-de cada resposta. Tudo o que usa a conta neste aparelho grava transcrição: o Já SEI! (análises, perguntas, Diário),
-o Clotildo dos dois perfis, o claude-mem e o terminal. O que é feito no claude.ai, no celular ou em outro computador
-não aparece aqui: é a diferença entre o uso medido no plano e o desta soma.
+Lê as transcrições do Claude Code (~/.claude/projects, ~/.claude-conta2/projects, ~/.claude-conta3/projects e o
+perfil da Nady) e soma, por origem, por conta e por modelo, os tokens de cada resposta. Tudo o que usa as contas
+neste aparelho grava transcrição: o Já SEI! (análises, perguntas, Diário), o Clotildo, o claude-mem e o terminal.
+O que é feito no claude.ai, no celular ou em outro computador não aparece aqui: é a diferença entre o uso medido
+no plano e o desta soma.
 
 O "peso" é uma estimativa do quanto cada chamada pesa no plano, nas proporções do preço da API: leitura de cache
 0,1, entrada 1, gravação de cache 1,25 e saída 5, vezes 5 (Opus), 3 (Sonnet) ou 1 (Haiku). Serve para comparar as
@@ -12,15 +13,35 @@ origens entre si, não para converter em dinheiro.
 
 Uso: python sei_tokens.py [horas]   (padrão: 24 h e a semana desde o último reinício)
 """
+import html as _html
 import json
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
 CASA = Path.home()
-PASTAS = [CASA / ".claude" / "projects", CASA / "perfis" / "nadyelle" / ".claude" / "projects"]
+PASTAS = [
+    CASA / ".claude" / "projects",
+    CASA / ".claude-conta2" / "projects",
+    CASA / ".claude-conta3" / "projects",
+    CASA / "perfis" / "nadyelle" / ".claude" / "projects",
+]
+DIVISOR = "┈┈┈┈┈┈┈┈┈┈┈┈"
+DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
 PESO_MODELO = {"opus": 5.0, "sonnet": 3.0, "haiku": 1.0}
 PESO_TIPO = {"in": 1.0, "cw": 1.25, "cr": 0.1, "out": 5.0}
+
+
+def conta_da_pasta(pasta):
+    """Identifica a conta pela raiz da transcrição."""
+    s = str(pasta)
+    if ".claude-conta2" in s:
+        return "Conta 2"
+    if ".claude-conta3" in s:
+        return "Conta 3"
+    if "perfis/nadyelle" in s:
+        return "Clotildo (Nady)"
+    return "Conta 1"
 
 
 def origem(pasta):
@@ -48,13 +69,16 @@ def familia(modelo):
     return next((f for f in PESO_MODELO if f in m), "")
 
 
-def somar(desde, ate=None):
-    """{origem: {"modelos": {familia: {in, cw, cr, out, msgs}}, "sessoes": n}} entre desde e ate."""
+def _coletar(desde, ate=None, pastas=None):
+    """Lê as transcrições uma única vez e devolve (por_origem, por_conta) entre desde e ate."""
     ate = ate or datetime.now().astimezone()
-    tot = {}
-    for raiz in PASTAS:
-        if not raiz.exists():
-            continue
+    tot, por_conta = {}, {}
+    lidas = set()
+    for raiz in (pastas if pastas is not None else PASTAS):
+        if not raiz.exists() or raiz.resolve() in lidas:
+            continue                     # 2026-11-27.6: projects das contas 2 e 3 é atalho para o da conta 1 (contaria 3×)
+        lidas.add(raiz.resolve())
+        conta = conta_da_pasta(raiz)
         for arq in raiz.glob("*/**/*.jsonl"):
             try:
                 if datetime.fromtimestamp(arq.stat().st_mtime).astimezone() < desde:
@@ -87,16 +111,28 @@ def somar(desde, ate=None):
                         continue                     # <synthetic>: aviso de limite, sem uso
                     vistos.add(msg.get("id"))
                     usou = True
-                    o = tot.setdefault(org, {"modelos": {}, "sessoes": 0})
-                    m = o["modelos"].setdefault(fam, {"in": 0, "cw": 0, "cr": 0, "out": 0, "msgs": 0})
-                    m["in"] += u.get("input_tokens") or 0
-                    m["cw"] += u.get("cache_creation_input_tokens") or 0
-                    m["cr"] += u.get("cache_read_input_tokens") or 0
-                    m["out"] += u.get("output_tokens") or 0
-                    m["msgs"] += 1
+                    for destino, chave in ((tot, org), (por_conta, conta)):
+                        o = destino.setdefault(chave, {"modelos": {}, "sessoes": 0})
+                        m = o["modelos"].setdefault(fam, {"in": 0, "cw": 0, "cr": 0, "out": 0, "msgs": 0})
+                        m["in"] += u.get("input_tokens") or 0
+                        m["cw"] += u.get("cache_creation_input_tokens") or 0
+                        m["cr"] += u.get("cache_read_input_tokens") or 0
+                        m["out"] += u.get("output_tokens") or 0
+                        m["msgs"] += 1
             if usou:
                 tot[org]["sessoes"] += 1
-    return tot
+                por_conta[conta]["sessoes"] += 1
+    return tot, por_conta
+
+
+def somar(desde, ate=None):
+    """{origem: {"modelos": {familia: {in, cw, cr, out, msgs}}, "sessoes": n}} entre desde e ate."""
+    return _coletar(desde, ate)[0]
+
+
+def somar_por_conta(desde, ate=None):
+    """{conta: {"modelos": {familia: {in, cw, cr, out, msgs}}, "sessoes": n}} entre desde e ate."""
+    return _coletar(desde, ate)[1]
 
 
 def peso(m, fam):
@@ -104,7 +140,7 @@ def peso(m, fam):
 
 
 def mil(n):
-    return (f"{n / 1e6:.1f} mi" if n >= 1e6 else f"{n / 1e3:.0f} mil").replace(".", ",")
+    return (f"{n / 1e6:.2f} mi" if n >= 1e6 else f"{n / 1e3:.0f} mil").replace(".", ",")
 
 
 def linhas_periodo(titulo, tot):
@@ -140,21 +176,113 @@ def inicio_semana(reset="sab 13:00", agora=None):
     return alvo if alvo <= agora else alvo - timedelta(days=7)
 
 
-def relatorio(horas=24, reset="sab 13:00", plano_linhas=None):
-    """Texto HTML (Telegram) da gestão de tokens: últimas `horas` e a semana do plano."""
+def _ler_contas_claude():
+    """Lê o estado das contas (sem vazar arquivo real quando rodando sob unittest sem mock)."""
+    try:
+        import jasei.contas_claude as CC
+        return CC.ler()
+    except Exception:
+        pass
+    if "unittest" in sys.modules:
+        return {}
+    try:
+        return json.loads((CASA / ".config" / "sei_coleta" / "contas_claude.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _nome_conta(pid):
+    return "Conta " + str(pid).removeprefix("conta")
+
+
+def _fmt_virada_semana(iso):
+    try:
+        t = datetime.fromisoformat(iso)
+        return f"{DIAS_CURTOS[t.weekday()]} {t:%H:%M}"
+    except Exception:
+        return ""
+
+
+def _quadro_contas(contas_dados, dia_por_conta, horas):
+    perfis = contas_dados.get("perfis") or []
+    uso = contas_dados.get("uso") or {}
+    ativo = contas_dados.get("ativo") or ""
+    if not perfis and not dia_por_conta:
+        return []
+    out = ["<b>Contas do Claude</b>"]
+    if perfis:
+        for p in perfis:
+            pid = p["id"]
+            nc = _nome_conta(pid)
+            marca = "✅ " if pid == ativo else ""
+            out.append("")
+            out.append(f"{marca}<b>{_html.escape(nc)}</b>")
+            u = uso.get(pid) or {}
+            s_pct, s_fim = u.get("sessao_pct"), u.get("sessao_reinicia")
+            w_pct, w_fim = u.get("semana_pct"), u.get("semana_reinicia")
+            if s_pct is not None:
+                vira_s = f" (vira {s_fim[11:16]})" if s_fim else ""
+                out.append(f"⏱️ 5 h: {s_pct * 100:.0f} %{vira_s}")
+            if w_pct is not None:
+                vira_w = _fmt_virada_semana(w_fim)
+                out.append(f"📅 Semana: {w_pct * 100:.0f} %" + (f" (vira {vira_w})" if vira_w else ""))
+            if s_pct is None and w_pct is None:
+                out.append("⏳ Uso ainda não lido")
+            # tokens por conta não: as transcrições das 3 contas ficam na mesma pasta (atalho); vale o % lido do plano
+    else:
+        for nc, tc in sorted(dia_por_conta.items()):
+            tot_tk = sum(m["in"] + m["cw"] + m["cr"] + m["out"] for m in tc["modelos"].values())
+            out.append("")
+            out.append(f"<b>{_html.escape(nc)}</b>")
+            out.append(f"🔢 Últimas {horas} h: {mil(tot_tk)} tokens")
+            out.append(f"💬 {tc['sessoes']} {'sessão' if tc['sessoes'] == 1 else 'sessões'}")
+    return out
+
+
+def _linhas_trocas_recentes(contas_dados, desde, horas):
+    trocas = contas_dados.get("trocas") or []
+    corte = desde.replace(tzinfo=None).isoformat(timespec="seconds")
+    recentes = [tr for tr in trocas if (tr.get("em") or "") >= corte]
+    out = [f"<b>Trocas recentes (últimas {horas} h)</b>", ""]
+    if not recentes:
+        out.append("• nenhuma troca registrada no período")
+        return out
+    for idx, tr in enumerate(recentes[-10:]):
+        if idx:
+            out.append("")
+        em = tr.get("em") or ""
+        quando = f"{em[8:10]}/{em[5:7]} {em[11:16]}" if len(em) >= 16 else em
+        out.append(f"🔄 {quando} · {_nome_conta(tr.get('de', '?'))} → {_nome_conta(tr.get('para', '?'))}")
+        if tr.get("motivo"):
+            out.append(f"📝 Motivo: {_html.escape(str(tr['motivo']))}")
+        if tr.get("por"):
+            out.append(f"👤 Por: {_html.escape(str(tr['por']))}")
+    return out
+
+
+def relatorio(horas=24, reset="sab 13:00", plano_linhas=None, contas_dados=None):
+    """Texto HTML (Telegram) da gestão de tokens: quadro das contas, trocas, últimas `horas` e a semana do plano."""
     agora = datetime.now().astimezone()
+    desde_dia = agora - timedelta(hours=horas)
     semana = inicio_semana(reset, agora)
-    dia = somar(agora - timedelta(hours=horas))
-    sem = somar(semana)
-    txt = ["📊 <b>Uso do Claude na conta</b>", "", f"🕒 {agora.strftime('%d/%m %H:%M')}", ""]
-    txt += linhas_periodo(f"Últimas {horas} h", dia) + [""]
-    txt += linhas_periodo(f"Limite semanal (desde {semana:%d/%m %H:%M})", sem)
+    dia, dia_por_conta = _coletar(desde_dia)
+    sem, _ = _coletar(semana)
+    contas_dados = contas_dados if contas_dados is not None else _ler_contas_claude()
+    secoes = [["📊 <b>USO DO CLAUDE NAS CONTAS</b>", "", f"🕒 {agora.strftime('%d/%m %H:%M')}"]]
+    quadro = _quadro_contas(contas_dados, dia_por_conta, horas)
+    if quadro:
+        secoes.append(quadro)
+    if contas_dados:
+        secoes.append(_linhas_trocas_recentes(contas_dados, desde_dia, horas))
+    secoes.append(linhas_periodo(f"Últimas {horas} h", dia))
+    secoes.append(linhas_periodo(f"Limite semanal (desde {semana:%d/%m %H:%M})", sem))
     if plano_linhas:
-        txt += ["", "<b>Limite de uso (lido no claude.ai)</b>", ""] + list(plano_linhas)
-    txt += ["", "<i>Peso: estimativa proporcional ao preço da API (Opus 5 · Sonnet 3 · Haiku 1; saída vale 5× a "
-                "entrada, cache lido 0,1×). O que foi usado no claude.ai, no celular ou em outro computador não "
-                "aparece aqui: é a diferença para o uso medido no limite.</i>"]
-    return "\n".join(txt)
+        secoes.append(["<b>Limite de uso (lido no claude.ai)</b>", ""] + list(plano_linhas))
+    secoes.append(["<i>Peso: estimativa proporcional ao preço da API (Opus 5 · Sonnet 3 · Haiku 1; saída vale 5× a "
+                   "entrada, cache lido 0,1×). O que foi usado no claude.ai, no celular ou em outro computador não "
+                   "aparece aqui: é a diferença para o uso medido no limite.</i>"])
+    sep = f"\n\n{DIVISOR}\n\n"
+    return sep.join("\n".join(s) for s in secoes)
 
 
 if __name__ == "__main__":

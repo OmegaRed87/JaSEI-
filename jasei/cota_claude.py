@@ -103,13 +103,15 @@ def registrar_consumo(custo, tipo):
     if custo is None:
         return
     agora = datetime.now()
+    valor = round(float(custo), 4)
     with COTA_TRAVA:
         c = ler_cota()
         corte = (agora - timedelta(days=8)).isoformat(timespec="seconds")
         uso = [u for u in c.get("uso", []) if u[0] >= corte]
-        uso.append([agora.isoformat(timespec="seconds"), round(float(custo), 4), tipo])
+        uso.append([agora.isoformat(timespec="seconds"), valor, tipo])
         c["uso"] = uso[-3000:]
         gravar_cota(c)
+    N.evento("cota", etapa="consumo", conta=CC.ativo(), tipo=tipo, consumo=valor)
 
 
 def uso_desde(t0, c=None):
@@ -128,7 +130,7 @@ def custo_previsto(tipo, c=None):
 def capacidade_janela(c=None):
     """Quanto cabe numa janela de 5 h: pelo que o robô tinha gastado quando o limite bateu e pelas suas leituras
     (/cota 18:50 70%: consumo do robô na janela ÷ % lido). Uso seu fora do robô faz a medida sair menor, nunca
-    maior, por isso vale a maior. None = ainda não medida."""
+    maior, por isso vale a maior (descartando outlier extremo > 1,5x mediana se houver >= 3 medidas)."""
     c = c if c is not None else ler_cota()
     obs = [x for x in c.get("obs_janela", []) if x > 0][-6:]
     for l in (c.get("leituras_janela") or [])[-6:]:
@@ -138,7 +140,14 @@ def capacidade_janela(c=None):
             continue
         if 0.15 <= pct <= 1 and math.isfinite(uso) and uso > 0:
             obs.append(uso / pct)
-    return max(obs) if obs else None
+    if not obs:
+        return None
+    if len(obs) >= 3:                             # 2026-11-27.6: evita que um valor espúrio fique preso como máximo
+        mediana = sorted(obs)[len(obs) // 2]
+        filtradas = [x for x in obs if x <= 1.5 * mediana]
+        if filtradas:
+            obs = filtradas
+    return max(obs)
 
 
 def _ultima_leitura_janela(inicio, fim, agora, c):
@@ -242,7 +251,7 @@ def _limite_lido(agora, c):
     return "", None
 
 
-def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=True):
+def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=True, so_limite_real=False):
     """(True, "") se o robô pode chamar o Claude agora.
     1) Limite esgotado com horário de reinício conhecido: não chama até lá.
     2) Entre ROTINA_HORA e COTA_LIVRE_AS (regra da manhã): janela que reinicia até COTA_LIVRE_AS pode ser
@@ -251,28 +260,42 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     O robô conhece a janela pela primeira chamada que ele mesmo fez ou pelo horário de reinício que o
     Claude informa ao atingir o limite; uso pelo claude.ai ou pelo terminal ele não vê (use /cota HH:MM).
     Com ignorar_janela=True, pula o teto da janela e ainda verifica leituras vigentes de 100% do plano.
+    Com so_limite_real=True (/profunda, decisão 2 de 27/11): ignora tetos de janela/semana e pausa semanal, mas
+    verifica limite real e, quando regra_manha=True, respeita a reserva da manhã (COTA_LIVRE_FRACAO).
     Antes de tudo: pausado pelo limite semanal que apareceu (pausa_semanal), não chama, nem com PROTEGER_COTA False."""
     c = ler_cota()
-    pausa = pausa_semanal(c)
-    if pausa:
-        return False, pausa
+    if not so_limite_real:
+        pausa = pausa_semanal(c)
+        if pausa:
+            return False, pausa
     agora = agora or datetime.now()
-    if not N.PROTEGER_COTA and not ignorar_janela:
+    if not N.PROTEGER_COTA and not ignorar_janela and not so_limite_real:
         return permite_janela(agora, c, previsto=previsto)
     tipo = c.get("bloqueio")
     try:
         bloq = datetime.fromisoformat(c["bloqueado_ate"]) if c.get("bloqueado_ate") else None
     except Exception:
         bloq = None
-    if ignorar_janela and (not bloq or bloq <= agora):
+    if (ignorar_janela or so_limite_real) and (not bloq or bloq <= agora):
         tipo, bloq = _limite_lido(agora, c)
+    if (not bloq or bloq <= agora) and so_limite_real:
+        d_pl = PLANO.get("dados") or {}
+        for chave_p in ("semana", "sessao"):
+            pct_p, quando_p = d_pl.get(f"{chave_p}_pct"), d_pl.get(f"{chave_p}_reinicia")
+            try:
+                ren_p = datetime.fromisoformat(quando_p) if quando_p else None
+            except Exception:
+                ren_p = None
+            if pct_p is not None and pct_p >= 0.99 and (not ren_p or ren_p > agora):
+                qual = "semanal" if chave_p == "semana" else "de 5 h"
+                return False, f"o limite {qual} do Claude acabou" + (f" e volta às {ren_p:%H:%M}" if ren_p else "")
     if bloq and bloq > agora:
         quando = f"em {bloq:%d/%m} às {bloq:%H:%M}" if bloq.date() != agora.date() else f"às {bloq:%H:%M}"
         qual = "semanal" if tipo == "semana" else "de 5 h"
         return False, f"o limite {qual} do Claude acabou e volta {quando}"
     if not N.PROTEGER_COTA:
         return True, ""
-    if not ignorar_janela:
+    if not ignorar_janela and not so_limite_real:
         pode, motivo = permite_janela(agora, c, previsto=previsto)
         if not pode:
             return pode, motivo
@@ -350,18 +373,40 @@ TIPOS_LER_DEPOIS = ("analise", "minuciosa", "caixa", "revisao")
 AVISAR_CLAUDE = True
 AVISO_CLAUDE_JUNTAR_MIN = 20
 AVISO_CLAUDE_MAX_LINHAS = 25
-AVISO_CLAUDE = {"msg": None, "linhas": [], "ts": 0.0, "custo": 0.0, "tk": 0}
+AVISO_CLAUDE_MAX_ITENS = 10       # 2026-11-27.6: quebra por itens, contexto, data ou tamanho HTML seguro
+AVISO_CLAUDE_MAX_CHARS = 3400
+AVISO_CLAUDE = {"msg": None, "contexto": "", "data": None, "inicio_iso": "", "itens": [], "ts": 0.0,
+                "custo_por_conta": {}, "tk": 0}
 AVISO_CLAUDE_TRAVA = threading.Lock()
 ROTULO_CHAMADA = {"minuciosa": "análise aprofundada", "analise": "análise", "caixa": "análise da caixa",
                   "revisao": "revisão", "redacao": "redação", "documento": "documento",
                   "melhoria": "avaliação dos agentes", "dom": "Diário Oficial", "pergunta": "pergunta",
                   "janela": "abertura do limite de 5 h", "outro": "outra chamada"}   # 1 emoji por linha: o do título
+_TITULO_SEM_PROCESSO = {
+    "dom": "📰 <b>Diário Oficial</b>",
+    "pergunta": "💬 <b>Pergunta ao Já SEI!</b>",
+    "melhoria": "🧭 <b>Avaliação dos agentes</b>",
+    "janela": "🔑 <b>Abertura do limite de 5 h</b>",
+    "caixa": "📥 <b>Análise da caixa</b>",
+    "analise": "🧠 <b>Análise em lote</b>",
+    "minuciosa": "🔬 <b>Análise aprofundada</b>",
+    "revisao": "🔎 <b>Revisão processual</b>",
+    "redacao": "✍️ <b>Redação</b>",
+    "documento": "📄 <b>Documento</b>",
+    "outro": "🤖 <b>Chamada ao Claude</b>",
+}
 
 
-def pct_semana(custo):
-    """Consumo do robô em % do limite semanal do plano (2026-11-05.11: é o número que o Gustavo entende)."""
+def _cota_da_conta(pid=None):
+    if not pid or pid == CC.ativo():
+        return ler_cota()
+    return CC._cota_salva(pid)
+
+
+def pct_semana_conta(custo, pid=None, agora=None):
+    """Consumo do robô em % do limite semanal da conta pid (2026-11-27.6)."""
     try:
-        tam = tamanho_semana()[0]
+        tam = tamanho_semana(_cota_da_conta(pid), agora)[0]
     except Exception:
         tam = None
     if not tam:
@@ -370,36 +415,163 @@ def pct_semana(custo):
     return (f"{p:.2f}" if p < 1 else f"{p:.1f}").replace(".", ",") + " % da semana"
 
 
+def pct_janela_conta(custo, pid=None):
+    """Consumo do robô em % da janela de 5 h da conta pid (2026-11-27.6)."""
+    try:
+        cap = capacidade_janela(_cota_da_conta(pid))
+    except Exception:
+        cap = None
+    if not cap:
+        return ""
+    p = custo / cap * 100
+    return (f"{p:.2f}" if p < 1 else f"{p:.1f}").replace(".", ",") + f" % do limite de {N.JANELA_CLAUDE_H} h"
+
+
+def pct_semana(custo):
+    """Consumo do robô em % do limite semanal do plano (2026-11-05.11: é o número que o Gustavo entende)."""
+    return pct_semana_conta(custo)
+
+
+def _fmt_tokens(n):
+    """2026-11-27.6 (decisão 4): 'X mil tokens' abaixo de 1 milhão; '10,98 mi tokens' a partir de 1 milhão."""
+    if n >= 1_000_000:
+        return f"{n / 1e6:.2f}".replace(".", ",") + " mi tokens"
+    return f"{n / 1000:.0f} mil tokens"
+
+
+def _pct_da_conta_txt(custo, conta):
+    txt = pct_semana_conta(custo, conta)
+    nome_c = CC.nome(conta)
+    return f"{txt} da {nome_c}" if "% da semana" in txt else f"{txt} ({nome_c})"
+
+
+def _contexto_chamada(tipo, quem):
+    if tipo == "dom":
+        return "DIÁRIO OFICIAL"
+    if tipo == "melhoria":
+        return "AVALIAÇÃO DOS AGENTES"
+    if (getattr(RT, "MINUC", None) or {}).get("ativa") and tipo == "minuciosa":
+        return "APROFUNDAR TODAS"
+    if (getattr(RT, "ROTINA", None) or {}).get("em_curso") and quem == N.CHAT_ID:
+        return "ROTINA NOTURNA"
+    fundo = getattr(RT, "FUNDO", None) or {}
+    tarefa_nome = (getattr(N.tarefa, "nome", "") or "").lower()
+    if quem == N.CHAT_ID and (tipo == "janela"
+                              or (fundo.get("atual") and fundo.get("origem") in ("fundo", "virada"))
+                              or "triagem" in tarefa_nome or "sem análise" in tarefa_nome):
+        return "AUTOMÁTICA"
+    return f"PEDIDO DE {(US.nome_de(quem) or 'USUÁRIO').upper()}"
+
+
+def _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta, agora):
+    m = re.search(r"Argumento:\s*(\S+(?: \S+)?)", instr) if tipo not in ("dom", "pergunta", "janela", "melhoria") else None
+    nums = N.numeros_do_texto(m[1]) if m else []
+    if nums:
+        numero = nums[0]
+        try:
+            cab_item = N.modulo_resumo().identificacao_processo(numero)
+        except Exception:
+            cab_item = f"<b>{N.h_(numero)}</b>"
+    else:
+        cab_item = _TITULO_SEM_PROCESSO.get(tipo, f"🤖 <b>{N.h_(ROTULO_CHAMADA.get(tipo, tipo).capitalize())}</b>")
+        if m and m[1]:
+            cab_item += f" · <i>{N.h_(m[1])}</i>"
+    linha_exec = (f"🕒 {agora:%H:%M} {ROTULO_CHAMADA.get(tipo, tipo)}"
+                  + (f" · {N.esc(modelo)}" if modelo else "")
+                  + f" · {N.duracao(max(0.0, time.time() - inicio_ts))}"
+                  + (f" · {_fmt_tokens(total)}" if total else "")
+                  + (f" · {_pct_da_conta_txt(custo, conta)}" if custo else "")
+                  + (" · 🛑 atingiu o limite" if limite else ""))
+    return f"{cab_item}\n{linha_exec}"
+
+
+def _rodape_contas(inicio_iso, agora):
+    d_cc = CC.ler()
+    perfis = d_cc.get("perfis") or []
+    if not perfis:
+        return ""
+    at = CC.ativo()
+    linhas = ["🔑 <b>CONTAS</b>"]
+    for p in perfis:
+        pid = p["id"]
+        marca = "✅ " if pid == at else ""
+        u = (d_cc.get("uso") or {}).get(pid) or {}
+        if not u or (u.get("sessao_pct") is None and u.get("semana_pct") is None):
+            linhas.append(f"{marca}{CC.nome(pid)} · uso ainda não lido")
+            continue
+        s_pct, s_fim = u.get("sessao_pct"), CC._hora(u.get("sessao_reinicia"))
+        if s_fim and s_fim <= agora:
+            s_pct = 0.0
+        s_txt = (f"5 h {s_pct * 100:.0f} %" + (f" (vira {s_fim:%H:%M})" if s_fim and s_fim > agora else "")
+                 if s_pct is not None else "5 h ?")
+        w_pct, w_fim = u.get("semana_pct"), CC._hora(u.get("semana_reinicia"))
+        w_txt = (f"semana {w_pct * 100:.0f} %"
+                 + (f" (vira {DIAS_CURTOS[w_fim.weekday()]} {w_fim:%H:%M})" if w_fim else "")
+                 if w_pct is not None else "semana ?")
+        linhas.append(f"{marca}{CC.nome(pid)} · {s_txt} · {w_txt}")
+    trocas = [tr for tr in (d_cc.get("trocas") or [])
+              if tr.get("em", "") >= inicio_iso and tr.get("por") != "administrador"]
+    for tr in trocas:
+        motivo = f" ({N.esc(tr['motivo'])})" if tr.get("motivo") else ""
+        linhas.append(f"🔄 {tr['em'][11:16]} {CC.nome(tr['de'])} → {CC.nome(tr['para'])}{motivo}")
+    return "\n".join(linhas)
+
+
+def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, agora):
+    n = len(itens)
+    titulo = f"📊 <b>USO DO CLAUDE · {N.esc(contexto)} · {dia:%d/%m/%Y}</b>"
+    contas_custo = [(pid, v) for pid, v in custo_por_conta.items() if v > 0]
+    resumo = f"🔢 {N.plural(n, 'chamada')}" + (f" · {_fmt_tokens(tk)}" if tk else "")
+    linhas_cab = [titulo]
+    if len(contas_custo) == 1:
+        pid_u, custo_u = contas_custo[0]
+        linhas_cab.append(f"{resumo} · {_pct_da_conta_txt(custo_u, pid_u)}")
+    else:
+        linhas_cab.append(resumo)
+        for pid_c, custo_c in contas_custo:
+            linhas_cab.append(f"📈 {_pct_da_conta_txt(custo_c, pid_c)}")
+    cabecalho = "\n".join(linhas_cab)
+    corpo = N.ENTRE_ITENS.join(itens)
+    rodape = _rodape_contas(inicio_iso, agora)
+    return f"{cabecalho}\n\n{corpo}" + (f"{N.ENTRE_ITENS}{rodape}" if rodape else "")
+
+
 def avisar_uso_claude(inicio_ts, tipo, custo, limite):
     if not AVISAR_CLAUDE:
         return
     instr = getattr(AN.USO_MODELO, "instrucao", "") or ""
     AN.USO_MODELO.instrucao = ""
-    m = re.search(r"Argumento:\s*(\S+(?: \S+)?)", instr) if tipo not in ("dom", "pergunta", "janela", "melhoria") else None
     tk = getattr(AN.TOKENS, "ultimo", None) or {}             # sem consumir: o evento da chamada ainda lê
     total = sum(int(tk.get(k) or 0) for k in ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida"))
     quem = N.chat_atual()
     modelo = getattr(AN.USO_MODELO, "nome", "") or ""
-    linha = (f"{datetime.now():%H:%M} {ROTULO_CHAMADA.get(tipo, tipo)}" + (f" {N.h_(m[1])}" if m else "")
-             + (f" · {modelo}" if modelo else "") + f" · {N.duracao(time.time() - inicio_ts)}"
-             + (f" · {total / 1000:.0f} mil tokens" if total else "")
-             + (f" · {pct_semana(custo)}" if custo else "")
-             + (" · atingiu o limite" if limite else "")
-             + ("" if quem == N.CHAT_ID else f" · pedido de {N.h_(US.nome_de(quem))}"))
+    agora = datetime.now()
+    conta = CC.ativo()
+    contexto = _contexto_chamada(tipo, quem)
+    item = _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta, agora)
+    hoje = agora.date()
+    inicio_iso = datetime.fromtimestamp(inicio_ts).isoformat(timespec="seconds")
     with AVISO_CLAUDE_TRAVA:
         a = AVISO_CLAUDE
         nova = (not a["msg"] or time.time() - a["ts"] > AVISO_CLAUDE_JUNTAR_MIN * 60
-                or len(a["linhas"]) >= AVISO_CLAUDE_MAX_LINHAS)
+                or a.get("contexto") != contexto or a.get("data") != hoje
+                or len(a.get("itens") or []) >= AVISO_CLAUDE_MAX_ITENS)
+        if not nova:
+            custos_cand = dict(a.get("custo_por_conta") or {})
+            custos_cand[conta] = custos_cand.get(conta, 0.0) + (custo or 0.0)
+            texto_cand = _montar_aviso_claude(contexto, hoje, a["inicio_iso"],
+                                              a["itens"] + [item], custos_cand, a["tk"] + total, agora)
+            if len(texto_cand) > AVISO_CLAUDE_MAX_CHARS:
+                nova = True
         if nova:
-            a.update(msg=None, linhas=[], custo=0.0, tk=0)
-        a["linhas"].append(linha)
-        a["custo"] += custo or 0.0
+            a.update(msg=None, contexto=contexto, data=hoje, inicio_iso=inicio_iso,
+                     itens=[], ts=0.0, custo_por_conta={}, tk=0)
+        a["itens"].append(item)
+        a["custo_por_conta"][conta] = a["custo_por_conta"].get(conta, 0.0) + (custo or 0.0)
         a["tk"] += total
         a["ts"] = time.time()
-        n = len(a["linhas"])
-        texto = (f"📊 <b>Uso do Claude</b>" + (f" · {n} chamadas · {a['tk'] / 1000:.0f} mil tokens · "
-                                               f"{pct_semana(a['custo'])}" if n > 1 else "")
-                 + "\n" + "\n".join(a["linhas"]))
+        texto = (texto_cand if not nova else
+                 _montar_aviso_claude(contexto, hoje, a["inicio_iso"], a["itens"], a["custo_por_conta"], a["tk"], agora))
         if nova:
             a["msg"] = N.enviar(texto, html=True, chat=N.CHAT_ID)
         else:
@@ -410,7 +582,7 @@ def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="ou
     """Anota o consumo da chamada e a janela do plano: pela mensagem de limite (exata) ou pela 1ª chamada
     do robô (estimada). No limite: bloqueia novas chamadas até o reinício e mede o tamanho da janela/semana."""
     if CC.trocou_em > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
-        N.evento("cota", etapa="uso_de_conta_anterior_descartado", tipo=tipo, consumo=custo, limite=limite)
+        N.evento("cota", etapa="uso_de_conta_anterior_descartado", conta=CC.ativo(), tipo=tipo, consumo=custo, limite=limite)
         return
     registrar_consumo(custo, tipo)
     try:
@@ -502,7 +674,7 @@ def _inicio_real(base, reinicio, c=None):
 QUEDA_SEMANA_PP = 0.20           # M-20261107-6: queda do % semanal que indica renovação fora do horário
 
 
-def detectar_renovacao_semanal(c, pct, em):
+def detectar_renovacao_semanal(c, pct, em, conta=None):
     """Duas leituras seguidas com o % semanal 20 pp abaixo da anterior (ou do pico) = o plano renovou antes do
     previsto: grava semana_inicio_real (uma leitura só pode ser falha da página: fica como candidata)."""
     ant = [l.get("pct", 0) for l in c.get("leituras_semana", [])[-6:]]
@@ -510,7 +682,7 @@ def detectar_renovacao_semanal(c, pct, em):
     if cand and pct <= cand["pct"] + 0.15:
         c["semana_inicio_real"] = cand["em"]
         c.pop("semana_renovou_candidata", None)
-        N.evento("cota", etapa="semana_renovou", inicio_real=cand["em"], pct=pct)
+        N.evento("cota", etapa="semana_renovou", conta=conta or CC.ativo(), inicio_real=cand["em"], pct=pct)
         return True
     c.pop("semana_renovou_candidata", None)
     if ant and max(ant) - pct >= QUEDA_SEMANA_PP:
@@ -520,14 +692,14 @@ def detectar_renovacao_semanal(c, pct, em):
 
 def tamanho_semana(c=None, agora=None):
     """(tamanho estimado da semana, fonte). Medidas: o limite semanal batendo e as suas leituras (/cota semana 35%),
-    que dão um piso (consumo do robô ÷ % lido). Sem medida: estimativa prudente pela janela de 5 h."""
+    que dão um piso (consumo do robô ÷ % lido). Sem medida: estimativa pela janela de 5 h (cap / PP_JANELA_PADRAO)."""
     c = c if c is not None else ler_cota()
     pisos = [x for x in c.get("obs_semana", []) if x > 0][-4:] + pisos_pela_subida(c, agora)
     if pisos:
         return max(pisos), "medido"
     cap = capacidade_janela(c)
-    if cap:
-        return cap * SEMANA_EM_JANELAS_PRUDENTE, "estimado pela janela"
+    if cap and N.PP_JANELA_PADRAO:               # 2026-11-27.6: antes multiplicava por 4, inflando o % em ~3x
+        return cap / N.PP_JANELA_PADRAO, "estimado pela janela"
     return None, ""
 
 
@@ -642,7 +814,7 @@ def teto_janela_batido(agora, c, registrar=False, previsto=0.0):
         with _aviso_janela_trava:
             if _janela_sem_leitura_avisada != fim:
                 _janela_sem_leitura_avisada = fim
-                N.evento("cota", etapa="teto_janela_sem_leitura_recente")
+                N.evento("cota", etapa="teto_janela_sem_leitura_recente", conta=CC.ativo())
     pct = fracao_janela((inicio, fim), c, agora=agora)
     if pct is None and ultima is not None:
         pct = ultima[1]
@@ -793,9 +965,10 @@ def contar_virada(fim):
 def noite_de_rotina(agora, hora):
     """Data da rotina da noite se agora está entre hora e ROTINA_HORA de uma noite com rotina; senão None.
     O dia que importa é o da ROTINA, não o de agora: com a rotina à meia-noite, o disparo das 23:55 cai na véspera,
-    e conferir agora.weekday() barraria todas as noites em silêncio."""
+    e conferir agora.weekday() barraria todas as noites em silêncio. Com rotina às 22:00 (dom–qui), confere
+    o expediente do dia útil seguinte via N.dia_util_da_noite."""
     data_rotina = (agora + timedelta(days=1)).date() if N._hm(hora) > N._hm(N.ROTINA_HORA) else agora.date()
-    if data_rotina.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(data_rotina) \
+    if data_rotina.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(N.dia_util_da_noite(data_rotina)) \
             or not N.no_intervalo(hora, N.ROTINA_HORA, agora):
         return None
     return data_rotina
@@ -827,7 +1000,7 @@ def abrir_janela_se_preciso(agora):
         texto, custo = AN.resultado_claude(r.stdout + r.stderr)
         lim = r.returncode != 0 and limite_do_plano(texto)
         registrar_uso_claude(inicio, texto, lim, custo, "janela")
-        N.evento("cota", etapa="janela_aberta", codigo=r.returncode, **AN.tokens_ultimos())
+        N.evento("cota", etapa="janela_aberta", conta=CC.ativo(), codigo=r.returncode, **AN.tokens_ultimos())
     except Exception as e:
         N.evento("erro", onde="abrir janela", erro=repr(e)[:200])
 
@@ -1020,7 +1193,7 @@ def pp_janela(c=None):
 
 
 def janelas_noturnas_ate_reset(agora, c=None):
-    """Quantas janelas de 5 h ainda cabem nas noites que começam depois de agora, até o reinício semanal
+    """Quantas janelas de 5 h ainda cabem nas noites com rotina que começam depois de agora, até o reinício semanal
     (a da reta final vai até o reinício). Uma janela que começa até 45 min antes do fim da noite ainda é usada."""
     r = proximo_reset_semanal(agora, c)
     if not r:
@@ -1035,7 +1208,8 @@ def janelas_noturnas_ate_reset(agora, c=None):
             fim += timedelta(days=1)             # (com a rotina às 00:00, cada noite era contada com 31 h)
         if ini <= inicio_reta_final(r) < fim or fim > r:
             fim = r
-        if ini > agora:
+        rotina = dia.weekday() in N.ROTINA_DIAS and N.dia_com_expediente(N.dia_util_da_noite(dia))
+        if ini > agora and (rotina or fim == r):      # 2026-11-27.6: só noite com rotina; a da reta final vale sempre
             h = (fim - ini).total_seconds() / 3600
             total += int(h // N.JANELA_CLAUDE_H) + (1 if h % N.JANELA_CLAUDE_H >= 0.75 else 0)
         dia += timedelta(days=1)
@@ -1061,53 +1235,94 @@ def teto_efetivo(agora=None, c=None):
     return max(t, p) if p is not None else t
 
 
+def _aplicar_leitura_no_dict(c, d, fonte, agora, conta=None, checar_pausa=True):
+    """Aplica uma leitura de uso no dicionário de cota c (da conta ativa ou secundária). Devolve avisar (bool)."""
+    em = agora.isoformat(timespec="seconds")
+    if d.get("semana_reinicia"):
+        r = datetime.fromisoformat(d["semana_reinicia"])
+        c.update(reset_semanal=f"{DIAS_CURTOS[r.weekday()]} {r:%H:%M}", reset_fonte=fonte)
+    if d.get("sessao_pct") is not None:
+        pct = d["sessao_pct"]
+        if d.get("sessao_reinicia"):
+            fim = datetime.fromisoformat(d["sessao_reinicia"])
+            ini = fim - timedelta(hours=N.JANELA_CLAUDE_H)
+            c.update(inicio=ini.isoformat(timespec="minutes"), fim=fim.isoformat(timespec="minutes"), fonte=fonte)
+            c["leituras_janela"] = (c.get("leituras_janela", []) + [
+                {"em": em, "pct": pct, "fim": c["fim"], "uso_robo": round(uso_desde(ini, c), 4)}])[-12:]
+            medir_pp_janela(c, fim.isoformat(timespec="minutes"), pct, d.get("semana_pct"))
+            if pct >= 0.99:
+                c.update(bloqueado_ate=fim.isoformat(timespec="minutes"), bloqueio="janela")
+        elif pct == 0:
+            for k in ("inicio", "fim", "fonte"):      # nenhuma sessão em curso
+                c.pop(k, None)
+        if c.get("bloqueio") == "janela" and pct < 0.95:
+            c.pop("bloqueado_ate", None)
+            c.pop("bloqueio", None)
+    if d.get("semana_pct") is not None:
+        pct = d["semana_pct"]
+        if detectar_renovacao_semanal(c, pct, em, conta=conta):  # leituras da semana anterior não servem de medida
+            c["leituras_semana"] = []
+        ini = inicio_da_semana(agora, c)
+        c["leituras_semana"] = (c.get("leituras_semana", []) + [
+            {"em": em, "pct": pct, "uso_robo": round(uso_desde(ini, c), 4) if ini else 0}])[-60:]   # a semana toda
+        if pct >= 0.99 and d.get("semana_reinicia"):
+            c.update(bloqueado_ate=d["semana_reinicia"], bloqueio="semana")
+        elif c.get("bloqueio") == "semana" and pct < 0.95:
+            c.pop("bloqueado_ate", None)
+            c.pop("bloqueio", None)
+    avisar = False
+    if checar_pausa and d.get("semana_pct") is not None and not controle_semanal(c):
+        if c.get("semanal") != "pausa":
+            c.update(semanal="pausa", semanal_desde=em)
+            N.evento("cota", etapa="semanal_apareceu", conta=conta or CC.ativo(),
+                     semana=d.get("semana_pct"), reinicia=d.get("semana_reinicia"))
+        avisar = time.time() - c.get("semanal_avisado", 0) >= N.SEMANAL_LEMBRAR_H * 3600
+        if avisar:
+            c["semanal_avisado"] = time.time()
+    return avisar
+
+
+def _arq_cota_da_conta(pid):
+    """Arquivo de cota de um perfil: ARQ_COTA para o ativo; PASTA_COTAS para os demais."""
+    if pid == CC.ativo():
+        return ARQ_COTA
+    i = CC.identidade(pid)
+    if not i.get("email"):
+        return None
+    base = arq_cota_de({"email": i["email"], "org": i.get("org", ""), "plano": ""})
+    arqs = sorted(PASTA_COTAS.glob(base.stem + "*.json"), key=lambda f: f.stat().st_mtime) if PASTA_COTAS.exists() else []
+    return arqs[-1] if arqs else base
+
+
+def registrar_leitura_da_conta(pid, d, fonte="lida no Claude Code"):
+    """2026-11-27.6 (Pedido 4): grava leitura no histórico da conta pid (ativa ou secundária em _cotas/)."""
+    if pid == CC.ativo():
+        return registrar_leitura_plano(d, fonte=fonte)
+    agora = datetime.now()
+    with COTA_TRAVA:
+        arq = _arq_cota_da_conta(pid)
+        if not arq:
+            return False
+        try:
+            c = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+        except Exception:
+            c = {}
+        _aplicar_leitura_no_dict(c, d, fonte, agora, conta=pid, checar_pausa=False)
+        try:
+            PASTA_COTAS.mkdir(parents=True, exist_ok=True)
+            N._gravar_json_atomico(arq, c)
+            return True
+        except OSError:
+            N.evento("erro", onde="registrar_leitura_da_conta", conta=pid, erro="falha_gravacao_cota")
+            return False
+
+
 def registrar_leitura_plano(d, fonte="lida no claude.ai"):
     """Grava uma leitura da página de uso: janela (fim e %), semana (% e reinício) e o bloqueio, se 100%."""
     agora = datetime.now()
-    em = agora.isoformat(timespec="seconds")
     with COTA_TRAVA:
         c = ler_cota()
-        if d.get("semana_reinicia"):
-            r = datetime.fromisoformat(d["semana_reinicia"])
-            c.update(reset_semanal=f"{DIAS_CURTOS[r.weekday()]} {r:%H:%M}", reset_fonte=fonte)
-        if d.get("sessao_pct") is not None:
-            pct = d["sessao_pct"]
-            if d.get("sessao_reinicia"):
-                fim = datetime.fromisoformat(d["sessao_reinicia"])
-                ini = fim - timedelta(hours=N.JANELA_CLAUDE_H)
-                c.update(inicio=ini.isoformat(timespec="minutes"), fim=fim.isoformat(timespec="minutes"), fonte=fonte)
-                c["leituras_janela"] = (c.get("leituras_janela", []) + [
-                    {"em": em, "pct": pct, "fim": c["fim"], "uso_robo": round(uso_desde(ini, c), 4)}])[-12:]
-                medir_pp_janela(c, fim.isoformat(timespec="minutes"), pct, d.get("semana_pct"))
-                if pct >= 0.99:
-                    c.update(bloqueado_ate=fim.isoformat(timespec="minutes"), bloqueio="janela")
-            elif pct == 0:
-                for k in ("inicio", "fim", "fonte"):      # nenhuma sessão em curso
-                    c.pop(k, None)
-            if c.get("bloqueio") == "janela" and pct < 0.95:
-                c.pop("bloqueado_ate", None)
-                c.pop("bloqueio", None)
-        if d.get("semana_pct") is not None:
-            pct = d["semana_pct"]
-            if detectar_renovacao_semanal(c, pct, em):     # leituras da semana anterior não servem de medida
-                c["leituras_semana"] = []
-            ini = inicio_da_semana(agora, c)
-            c["leituras_semana"] = (c.get("leituras_semana", []) + [
-                {"em": em, "pct": pct, "uso_robo": round(uso_desde(ini, c), 4) if ini else 0}])[-60:]   # a semana toda
-            if pct >= 0.99 and d.get("semana_reinicia"):
-                c.update(bloqueado_ate=d["semana_reinicia"], bloqueio="semana")
-            elif c.get("bloqueio") == "semana" and pct < 0.95:
-                c.pop("bloqueado_ate", None)
-                c.pop("bloqueio", None)
-        # Plano sem limite semanal e a página voltou a mostrar um: pausa tudo até o administrador retomar
-        avisar = False
-        if d.get("semana_pct") is not None and not controle_semanal(c):
-            if c.get("semanal") != "pausa":
-                c.update(semanal="pausa", semanal_desde=em)
-                N.evento("cota", etapa="semanal_apareceu", semana=d.get("semana_pct"), reinicia=d.get("semana_reinicia"))
-            avisar = time.time() - c.get("semanal_avisado", 0) >= N.SEMANAL_LEMBRAR_H * 3600
-            if avisar:
-                c["semanal_avisado"] = time.time()
+        avisar = _aplicar_leitura_no_dict(c, d, fonte, agora, conta=CC.ativo(), checar_pausa=True)
         gravou = gravar_cota(c)
     if avisar and gravou:
         avisar_limite_semanal(d, c)
@@ -1206,9 +1421,9 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
     PLANO.update(ultima=datetime.now().strftime("%d/%m %H:%M"), ok=bool(d.get("ok")), motivo=d.get("motivo", ""), ts=time.time(),
                  dados={k: v for k, v in d.items() if k not in ("ok", "motivo")})
     PLANO["dados"]["depois"] = depois
-    N.evento("cota", etapa="leitura_auto", ok=PLANO["ok"], motivo=PLANO["motivo"][:120], depois=depois,
-           consumo=consumo, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
-           sessao_reinicia=d.get("sessao_reinicia"), semana_reinicia=d.get("semana_reinicia"))
+    N.evento("cota", etapa="leitura_auto", conta=perfil, ok=PLANO["ok"], motivo=PLANO["motivo"][:120],
+             depois=depois, consumo=consumo, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
+             sessao_reinicia=d.get("sessao_reinicia"), semana_reinicia=d.get("semana_reinicia"))
     if d.get("ok"):
         CC.guardar_uso(perfil, d)
         if registrar_leitura_plano(d, fonte="lida no Claude Code"):
@@ -1303,9 +1518,9 @@ def arq_cota_de(conta):
     return PASTA_COTAS / (re.sub(r"[^\w@.+-]+", "_", "_".join(conta.get(k) or "" for k in ("email", "org", "plano"))) + ".json")
 
 
-def conferir_conta():
+def conferir_conta(silencioso=False):
     """Se a conta do Claude Code mudou (e-mail, organização ou plano), troca a cota e o leitor de uso para a nova.
-    Devolve True se trocou."""
+    Devolve True se trocou. silencioso=True suprime o aviso em tempo real no Telegram (trocas automáticas)."""
     logada = conta_logada()
     if not logada:
         return False
@@ -1326,8 +1541,14 @@ def conferir_conta():
                 PASTA_COTAS.mkdir(parents=True, exist_ok=True)
                 N._gravar_json_atomico(arq_cota_de(antes), c)
                 c, conhecida = {}, False
-                try:            # só a da mesma conta + organização + plano
-                    c, conhecida = json.loads(arq_cota_de(nova).read_text(encoding="utf-8")), True
+                alvo = arq_cota_de(nova)
+                if not alvo.exists():
+                    base_sem_plano = arq_cota_de({**nova, "plano": ""})
+                    arqs = sorted(PASTA_COTAS.glob(base_sem_plano.stem + "*.json"), key=lambda f: f.stat().st_mtime)
+                    if arqs:
+                        alvo = arqs[-1]
+                try:            # só a da mesma conta + organização + plano (ou histórico prévio da conta)
+                    c, conhecida = json.loads(alvo.read_text(encoding="utf-8")), True
                 except Exception:
                     pass
                 # A cota nova e o registro de retomada entram juntos. Uma falha posterior não rearquiva a cota.
@@ -1347,12 +1568,14 @@ def conferir_conta():
         del c[_TROCA_COTA]
         N._gravar_json_atomico(ARQ_COTA, c)
     PLANO.update(ok=None, dados={}, motivo="", ultima="", ts=0.0, avisou="", login_em=0)
-    N.evento("conta_claude", antes=antes.get("email", ""), agora=nova["email"], plano=nova["plano"], conhecida=conhecida)
-    N.enviar(f"🔄 <b>A conta do Claude mudou</b> (perfil {N.esc(CC.nome(CC.ativo()))}): {N.esc(rotulo_conta(antes))} → <b>{N.esc(rotulo_conta(nova))}</b>.\n"
-           f"• Guardei as medidas de uso da conta anterior; " + ("voltei ao que já sei desta conta." if conhecida else
-                                                      "esta conta é nova para mim: aprendo o consumo dela a partir de agora.")
-           + "\n• Limite semanal: " + ("controlado." if limite_semanal() else "não há nesta conta (só o limite de 5 h).")
-           + "\n• O uso da conta nova é lido pelo próprio Claude Code.", html=True, chat=N.CHAT_ID)
+    N.evento("conta_claude", antes=antes.get("email", ""), agora=nova["email"], plano=nova["plano"],
+             conhecida=conhecida, silencioso=silencioso)
+    if not silencioso:
+        N.enviar(f"🔄 <b>A conta do Claude mudou</b> (perfil {N.esc(CC.nome(CC.ativo()))}): {N.esc(rotulo_conta(antes))} → <b>{N.esc(rotulo_conta(nova))}</b>.\n"
+                 f"• Guardei as medidas de uso da conta anterior; " + ("voltei ao que já sei desta conta." if conhecida else
+                                                                     "esta conta é nova para mim: aprendo o consumo dela a partir de agora.")
+                 + "\n• Limite semanal: " + ("controlado." if limite_semanal() else "não há nesta conta (só o limite de 5 h).")
+                 + "\n• O uso da conta nova é lido pelo próprio Claude Code.", html=True, chat=N.CHAT_ID)
     threading.Thread(target=ler_plano_auto, kwargs={"forcar": True}, daemon=True).start()
     return True
 
@@ -1381,7 +1604,8 @@ def assinatura_login():
 
 def relogio_conta():
     """Confere a conta do Claude Code quando os arquivos de login mudam (/login, /logout) ou a cada
-    CONTA_CONFERIR_MIN; `claude auth status` leva uns segundos, por isso não roda a todo minuto."""
+    CONTA_CONFERIR_MIN; `claude auth status` leva uns segundos, por isso não roda a todo minuto.
+    Também aciona a releitura na virada de 5 h (Pedido 1), a escolha do dia (Pedido 7) e a troca automática."""
     vistos, ultima = None, 0.0
     while True:
         try:
@@ -1389,6 +1613,8 @@ def relogio_conta():
             if agora != vistos or time.time() - ultima > CONTA_CONFERIR_MIN * 60:
                 vistos, ultima = agora, time.time()
                 conferir_conta()
+            CC.virada_5h_relogio()
+            CC.plano_dia_relogio()
             CC.trocar_se_esgotada()
         except Exception as e:
             N.evento("erro", onde="relogio_conta", erro=repr(e)[:300])
@@ -1521,37 +1747,56 @@ def texto_plano_agora():
 
 
 def linhas_leituras_plano(ev):
-    """Tabela para estudo: cada leitura do claude.ai, depois do quê, e quanto o robô gastou desde a anterior
-    (consumo do Claude Code) contra quanto a semana e a sessão andaram."""
+    """Tabela para estudo: cada leitura do claude.ai/Claude Code separada por conta, sem misturar deltas entre
+    contas (2026-11-27.6, Pedido 4)."""
     le = [e for e in ev if e.get("tipo") == "cota" and e.get("etapa") == "leitura_auto"]
     if not le:
         return ["- nenhuma leitura (claude.ai logado no navegador do robô? PLANO_AUTO_MIN ligado?)"]
-    falhas = [e for e in le if not e.get("ok")]
-    ok = [e for e in le if e.get("ok")]
-    uso = ler_cota().get("uso", [])
-    linhas = [f"- {len(ok)} leituras ok · {len(falhas)} falharam"
-              + (f" (última falha: {falhas[-1].get('motivo', '')})" if falhas else ""), "",
-              "| quando | depois de | sessão | semana | Δ semana | consumo do robô desde a anterior |",
-              "|---|---|---|---|---|---|"]
-    ant = None
-    for e in ok[-80:]:
-        sem, ses = e.get("semana"), e.get("sessao")
-        d_sem, gasto = "", ""
-        if ant:
-            gasto_v = sum(u[1] for u in uso if ant["t"] <= u[0] < e["t"])
-            gasto = f"{gasto_v:.2f}" if gasto_v else "0"
-            if sem is not None and ant.get("semana") is not None:
-                d_sem = f"{(sem - ant['semana']) * 100:+.1f} pp"
-        linhas.append(f"| {e['t'][8:10]}/{e['t'][5:7]} {e['t'][11:16]} | {e.get('depois') or 'rotina'} | "
-                      f"{'' if ses is None else f'{ses:.0%}'} | {'' if sem is None else f'{sem:.0%}'} | {d_sem} | {gasto} |")
-        ant = e
-    pares = [(a_, b_) for a_, b_ in zip(ok, ok[1:]) if a_.get("semana") is not None and b_.get("semana") is not None
-             and b_["semana"] > a_["semana"]]
-    tot_pp = sum((b_["semana"] - a_["semana"]) * 100 for a_, b_ in pares)
-    tot_g = sum(sum(u[1] for u in uso if a_["t"] <= u[0] < b_["t"]) for a_, b_ in pares)
-    if tot_pp and tot_g:
-        linhas += ["", f"- Estimativa: 1% da semana ≈ {tot_g / tot_pp:.2f} de consumo do robô "
-                       f"(semana inteira ≈ {tot_g / tot_pp * 100:.0f}); o seu uso fora do robô entra no Δ, então é um piso."]
+    por_conta = {}
+    for e in le:
+        por_conta.setdefault(e.get("conta") or "", []).append(e)
+    chaves = sorted((k for k in por_conta if k), key=str) + ([""] if "" in por_conta else [])
+    linhas = []
+    for idx, conta in enumerate(chaves):
+        if idx:
+            linhas.append("")
+        grupo = por_conta[conta]
+        falhas = [e for e in grupo if not e.get("ok")]
+        ok = [e for e in grupo if e.get("ok")]
+        c = _cota_da_conta(conta) if conta else {}
+        uso = c.get("uso", [])
+        rotulo = CC.nome(conta) if conta else "Conta não identificada (eventos antigos)"
+        linhas.append(f"### {rotulo}")
+        linhas.append(f"- {len(ok)} leituras ok · {len(falhas)} falharam"
+                      + (f" (última falha: {falhas[-1].get('motivo', '')})" if falhas else ""))
+        if c:
+            cap = capacidade_janela(c)
+            tam, tam_fonte = tamanho_semana(c)
+            ppj, ppj_fonte = pp_janela(c)
+            cap_s = f"{cap:.2f} USD (1% ≈ {cap / 100:.3f} USD)" if cap else "?"
+            tam_s = f"{tam:.2f} USD ({tam_fonte}; 1% ≈ {tam / 100:.3f} USD)" if tam else "?"
+            linhas.append(f"- Calibração: janela 5 h = {cap_s} · semana = {tam_s} · 1 janela ≈ {ppj * 100:.1f} pp ({ppj_fonte})")
+        linhas += ["", "| quando | depois de | sessão | semana | Δ semana | consumo do robô desde a anterior |",
+                   "|---|---|---|---|---|---|"]
+        ant = None
+        for e in ok[-80:]:
+            sem, ses = e.get("semana"), e.get("sessao")
+            d_sem, gasto = "", ""
+            if ant:
+                gasto_v = sum(u[1] for u in uso if ant["t"] <= u[0] < e["t"])
+                gasto = f"{gasto_v:.2f}" if gasto_v else "0"
+                if sem is not None and ant.get("semana") is not None:
+                    d_sem = f"{(sem - ant['semana']) * 100:+.1f} pp"
+            linhas.append(f"| {e['t'][8:10]}/{e['t'][5:7]} {e['t'][11:16]} | {e.get('depois') or 'rotina'} | "
+                          f"{'' if ses is None else f'{ses:.0%}'} | {'' if sem is None else f'{sem:.0%}'} | {d_sem} | {gasto} |")
+            ant = e
+        pares = [(a_, b_) for a_, b_ in zip(ok, ok[1:]) if a_.get("semana") is not None and b_.get("semana") is not None
+                 and b_["semana"] > a_["semana"]]
+        tot_pp = sum((b_["semana"] - a_["semana"]) * 100 for a_, b_ in pares)
+        tot_g = sum(sum(u[1] for u in uso if a_["t"] <= u[0] < b_["t"]) for a_, b_ in pares)
+        if tot_pp and tot_g:
+            linhas += ["", f"- Estimativa ({rotulo}): 1% da semana ≈ {tot_g / tot_pp:.2f} de consumo do robô "
+                           f"(semana inteira ≈ {tot_g / tot_pp * 100:.0f}); o seu uso fora do robô entra no Δ, então é um piso."]
     return linhas
 
 

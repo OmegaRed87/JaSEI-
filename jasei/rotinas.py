@@ -223,7 +223,8 @@ def _esperar(segundos, situacao):
         time.sleep(5)
 
 
-CONTINUACOES_MAX = 4           # 2026-11-27.1 (dono): profunda parcial continua sozinha até 4 vezes antes de desistir
+CONTINUACOES_SEM_AVANCO = 2    # 2026-11-27.6 (dono): a parcial continua enquanto avançar (sem limite por tamanho); para depois
+                               # de N rodadas seguidas sem ler documento nem conferir prancha a mais (era 4 rodadas no total)
 DISJUNTOR_FALHAS = 3            # M-20261107-4: falhas "vazias" seguidas (sem tokens) que param a fila de profundas
 
 
@@ -240,7 +241,7 @@ def estado_parcial(numero, ids):
         return ""
     if set(ids).difference(estado["ids"]):
         return "documento_novo"
-    return "esgotada" if int(estado.get("continuada") or 0) >= CONTINUACOES_MAX else "continuar"
+    return "esgotada" if int(estado.get("sem_avanco") or 0) >= CONTINUACOES_SEM_AVANCO else "continuar"
 
 
 def _mesma_folha(nome, indisponiveis):
@@ -400,23 +401,31 @@ def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=Fa
         vigente.restaurar()
         return "erro"
     try:                                    # continuada: quantas continuações já rodaram (antes era True/False)
-        continuada = int(json.loads(arq_parcial(numero).read_text(encoding="utf-8")).get("continuada") or 0) + 1 \
-            if estado == "continuar" else 0
+        anterior = json.loads(arq_parcial(numero).read_text(encoding="utf-8")) if estado == "continuar" else {}
+        continuada = int(anterior.get("continuada") or 0) + 1 if estado == "continuar" else 0
     except (OSError, ValueError, AttributeError, TypeError):
-        continuada = 1 if estado == "continuar" else 0
+        anterior, continuada = {}, 1 if estado == "continuar" else 0
+    c = atual.get("cobertura") if isinstance(atual.get("cobertura"), dict) else {}
+    try:
+        progresso = int(c.get("documentos_lidos") or 0) + int(c.get("pranchas_conferidas") or 0)
+    except (TypeError, ValueError):
+        progresso = 0
+    sem_avanco = (int(anterior.get("sem_avanco") or 0) + 1
+                  if estado == "continuar" and progresso <= int(anterior.get("progresso") or 0) else 0)
     try:
         if cobertura_suficiente(atual, arq.parent):
             limpar_parcial(numero)
             return "ok"
         atual["profundidade"] = "minuciosa parcial"
         N._gravar_json_atomico(arq, atual, indent=2)
-        N._gravar_json_atomico(arq_parcial(numero), {"ids": ids, "continuada": continuada})
+        N._gravar_json_atomico(arq_parcial(numero), {"ids": ids, "continuada": continuada, "progresso": progresso,
+                                                     "sem_avanco": sem_avanco})
     except Exception:
         vigente.restaurar()
         raise
-    if continuada >= CONTINUACOES_MAX:
-        N.enviar(f"⚠️ A análise aprofundada de {numero} ficou parcial depois de {continuada} continuações automáticas.",
-                 chat=N.CHAT_ID)
+    if sem_avanco >= CONTINUACOES_SEM_AVANCO:
+        N.enviar(f"⚠️ A análise aprofundada de {numero} parou parcial: {sem_avanco} rodadas seguidas sem ler nada a mais "
+                 f"({continuada} continuações ao todo).", chat=N.CHAT_ID)
     return "parcial"
 
 
@@ -1419,7 +1428,7 @@ def relogio_da_rotina():
     def noturna(agora):
         noite = AN.data_da_noite(agora)
         marca = f"noite {noite.isoformat()}"
-        if (not N.KILL["ativo"] and N.ROTINA_ATIVA and noite.weekday() in N.ROTINA_DIAS and N.dia_com_expediente(noite)
+        if (not N.KILL["ativo"] and N.ROTINA_ATIVA and noite.weekday() in N.ROTINA_DIAS and N.dia_com_expediente(N.dia_util_da_noite(noite))
                 and AN.dentro_da_rotina(margem_min=30)
                 and ROTINA["ultima"] != marca and not N.tarefa.ocupada()):
             gravar_rotina(ultima=marca)
@@ -1467,7 +1476,7 @@ def noite_pendente(agora=None):
             or AN.rotina_estendida(agora):
         return None
     noite = agora.date() - timedelta(days=1) if N._hm(N.ROTINA_HORA) > N._hm(N.ROTINA_FIM) else agora.date()
-    if noite.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(noite):   # feriado / ponto facultativo
+    if noite.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(N.dia_util_da_noite(noite)):   # feriado / ponto facultativo
         return None
     arq = N.BASE / "estado" / "_rotina.json"
     if not arq.exists():

@@ -96,14 +96,14 @@ TRIAGEM_NA_LEVE = True          # 2026-11-12.4: a verificação de 2 em 2 h faz 
                                 # completa continua na rotina da noite. Só na caixa da GEREST. False = nada de Claude de dia
 # Rotina noturna: varredura completa + análise + revisão das saídas (só aparece para o administrador)
 ROTINA_ATIVA = True
-ROTINA_HORA = "00:00"           # começa à meia-noite (horário de Brasília)…
-ROTINA_FIM = "07:00"            # …e trabalha até as 7h (para de pegar processo novo depois disso)
+ROTINA_HORA = "22:00"           # 2026-11-27.6 (dono): começa às 22h (era 00:00; passa por mais de uma janela de 5 h)…
+ROTINA_FIM = "06:00"            # …e trabalha até as 6h (para de pegar processo novo depois disso)
 ROTINA_DIURNA_INICIO = "08:00"  # rotina diurna: fora da noturna, das 8h à meia-noite. Regras independentes:
-ROTINA_DIURNA_FIM = "23:59"     # 2026-10-30.1: de dia, nenhuma análise automática (só pedidos e a conferência leve).
+ROTINA_DIURNA_FIM = "21:59"     # 2026-10-30.1: de dia, nenhuma análise automática (só pedidos e a conferência leve).
 
 # Regra geral (sempre, em qualquer horário): limite esgotado bloqueia; limite semanal previsto para o dia vale para
 # todo uso automático; reta final libera tudo. Fora das duas rotinas (ex.: 7h–8h) só a regra geral vale.
-ROTINA_DIAS = (0, 1, 2, 3, 4)   # dia em que a rotina COMEÇA: 0 = segunda … 4 = sexta. Com a rotina à meia-noite,
+ROTINA_DIAS = (6, 0, 1, 2, 3)   # 2026-11-27.6: domingo a quinta às 22h (as noites antes dos dias úteis). Dia em que a rotina COMEÇA: 0 = segunda … 4 = sexta. Com a rotina à meia-noite,
 
                                 # são as mesmas noites que antecedem os dias úteis — às 20:00 elas começavam na
                                 # véspera (domingo a quinta). Mudar ROTINA_HORA de lado da meia-noite move isto junto.
@@ -115,7 +115,7 @@ ROTINA_DIAS = (0, 1, 2, 3, 4)   # dia em que a rotina COMEÇA: 0 = segunda … 4
 # Vale para todas as chamadas do robô nesse horário (rotina, análises e pedidos pelo Telegram).
 PROTEGER_COTA = True
 COTA_LIVRE_AS = "08:00"
-COTA_LIVRE_FRACAO = 0.5
+COTA_LIVRE_FRACAO = 0.6          # 2026-11-27.6 (dono): às 08:00, 60 % da janela de 5 h livre para o dia
 JANELA_CLAUDE_H = 5
 TETO_JANELA_DIA = 0.70      # 2026-11-22.4: uso observado antes de iniciar uma chamada
 TETO_JANELA_NOITE = 0.90
@@ -188,9 +188,9 @@ FUNDO_DE_DIA = False            # False = fora da reta final e das viradas, as p
 # Como o fundo decide: compara quanto do limite semanal já foi usado com o teto do dia. O tamanho da semana é aprendido:
 # pelo limite semanal (quando bate), pelas leituras que você manda (/cota semana 35%) e, enquanto não há
 # nenhuma medida, por uma estimativa prudente a partir do tamanho da janela de 5 h.
-PLANO_NOITE_AS = "23:50"        # 2026-11-26.11: lê o uso das contas do Claude e escolhe a ordem da noite (contas_claude.plano_noite);
+PLANO_NOITE_AS = "21:50"        # 2026-11-26.11: lê o uso das contas do Claude e escolhe a ordem da noite (contas_claude.plano_noite);
                                 # a leitura de cada conta já abre a janela de 5 h dela, que vira antes da manhã
-COTA_ABRIR_JANELA_AS = "23:55"  # chamada mínima ao Claude nesse horário (nas noites de rotina, antes de ROTINA_HORA): a janela
+COTA_ABRIR_JANELA_AS = ""      # 2026-11-27.6: desligado; a leitura na virada de 5 h (contas_claude) mantém as janelas abertas. Era "23:55"  # chamada mínima ao Claude nesse horário (nas noites de rotina, antes de ROTINA_HORA): a janela
 
                                 # de 5 h começa junto com a rotina e reinicia ~1h, e cabe outra inteira (1h–6h) antes das 8h.
                                 # Sem isso, a janela só abria depois da varredura (~22h) e a noite rendia uma janela só.
@@ -354,6 +354,15 @@ def dia_com_expediente(d):
         return sei_relatorio.dia_util(d)
     except Exception:
         return d.weekday() < 5
+
+
+def dia_util_da_noite(noite):
+    """2026-11-27.6: a rotina que começa antes da meia-noite (22h) trabalha para o dia seguinte: a de domingo serve a
+    segunda; a de véspera de feriado não roda. Com a rotina depois da meia-noite, é o próprio dia."""
+    return noite + timedelta(days=1) if _hm(ROTINA_HORA) > _hm(ROTINA_FIM) else noite
+
+
+PLANO_DIA_AS = "07:55"          # 2026-11-27.6: antes do expediente, passa para a conta do Claude com mais folga na janela de 5 h
 
 
 def chat_atual():

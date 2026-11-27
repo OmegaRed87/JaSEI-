@@ -66,7 +66,9 @@ class RevisaoCodex(unittest.TestCase):
                 dados = pasta / "dados.json"
                 dados.write_text(json.dumps({"numero": NUMERO, "documentos": [{"id": "1"}]}))
                 proc = Mock(returncode=0)
-                parcial = {"profundidade": "minuciosa", "pedido": "Pedido sintético"}
+                parcial = {"profundidade": "minuciosa", "pedido": "Pedido sintético",
+                           "cobertura": {"documentos_total": 1, "documentos_lidos": 1, "nao_lidos": [],
+                                         "pranchas_total": 1, "pranchas_conferidas": 0}}
                 proxima = dict(parcial, cobertura={"documentos_total": 1, "documentos_lidos": 1, "nao_lidos": [],
                                                   "pranchas_total": 1, "pranchas_conferidas": 0})
                 completa = dict(parcial, cobertura={"documentos_total": 2, "documentos_lidos": 2, "nao_lidos": [],
@@ -93,7 +95,7 @@ class RevisaoCodex(unittest.TestCase):
                 pilha.enter_context(patch.dict(N.KILL, ativo=False))
                 pilha.enter_context(patch.dict(RT.FUNDO))
                 pilha.enter_context(patch.dict(RT.MINUC))
-                pilha.enter_context(patch.object(RT, "CONTINUACOES_MAX", 1))   # o mecanismo; o limite real tem teste próprio
+                pilha.enter_context(patch.object(RT, "CONTINUACOES_SEM_AVANCO", 1))   # 2ª rodada sem avanço esgota
                 if origem == "rotina":
                     executar = lambda: AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md")[1]
                 else:
@@ -278,12 +280,12 @@ class RevisaoCodex(unittest.TestCase):
         self.assertFalse(RT._mesma_folha("Projeto (6930588), folha 02/04 (pág. 15)", ind))
         self.assertFalse(RT._mesma_folha("Projeto (6930589), folha 01/04 (pág. 14)", ind))
 
-    def test_2026_11_27_parcial_continua_ate_o_limite(self):
+    def test_2026_11_27_parcial_continua_enquanto_avancar(self):
         with TemporaryDirectory() as tmp, patch.object(RT, "arq_parcial", lambda _: Path(tmp) / "p.json"):
-            for n in range(RT.CONTINUACOES_MAX):
-                (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "continuada": n}))
-                self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "continuar")
-            (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "continuada": RT.CONTINUACOES_MAX}))
+            for n in range(RT.CONTINUACOES_SEM_AVANCO):
+                (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "continuada": 30, "sem_avanco": n}))
+                self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "continuar")   # 30 rodadas: tamanho não para
+            (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "sem_avanco": RT.CONTINUACOES_SEM_AVANCO}))
             self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "esgotada")
             (Path(tmp) / "p.json").write_text(json.dumps({"ids": ["1"], "continuada": True}))   # gravado antes da .1
             self.assertEqual(RT.estado_parcial(NUMERO, ["1"]), "continuar")

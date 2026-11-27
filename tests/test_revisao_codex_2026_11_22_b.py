@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 from zipfile import ZipFile
 
 import openpyxl
@@ -209,7 +209,7 @@ class Programacao(unittest.TestCase):
                     self.assertIn("17:00", motivo)
                     self.assertEqual(Q.cota_batida(agora, c)[1], fim)
                 if minutos > 30:
-                    evento.assert_called_once_with("cota", etapa="teto_janela_sem_leitura_recente")
+                    evento.assert_called_once_with("cota", etapa="teto_janela_sem_leitura_recente", conta=ANY)
 
     def test_teto_chega_as_entradas_diretas(self):
         motivo = "teto de 5 h; a janela reinicia às 17:00"
