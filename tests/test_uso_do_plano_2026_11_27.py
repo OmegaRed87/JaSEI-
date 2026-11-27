@@ -430,7 +430,7 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
         bloco_mock.identificacao_processo.return_value = "<b>26.18.000000001-0</b>\n📐 " + ("X" * 350) + "\n<b>Empreendimento</b>"
         with patch.object(N, "modulo_resumo", return_value=bloco_mock):
             for i in range(11):
-                AN.USO_MODELO.instrucao = "Argumento: 26.18.000000001-0"
+                AN.USO_MODELO.instrucao = f"Argumento: 26.18.0000000{i + 10:02d}-0"   # processos diferentes
                 AN.USO_MODELO.nome = "opus"
                 AN.TOKENS.ultimo = {"tk_entrada": 1000, "tk_gravado": 0, "tk_lido": 0, "tk_saida": 0}
                 Q.avisar_uso_claude(time.time() - 10, "minuciosa", 0.1, False)
@@ -446,8 +446,8 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
         bloco_mock = MagicMock()
         bloco_mock.identificacao_processo.return_value = "<b>26.18.000000001-0</b>\n📄 P\n<b>X</b>"
         with patch.object(N, "modulo_resumo", return_value=bloco_mock):
-            for _ in range(11):
-                AN.USO_MODELO.instrucao = "Argumento: 26.18.000000001-0"
+            for i in range(11):
+                AN.USO_MODELO.instrucao = f"Argumento: 26.18.0000000{i + 10:02d}-0"   # o mesmo processo somaria numa linha
                 AN.USO_MODELO.nome = "sonnet"
                 AN.TOKENS.ultimo = {"tk_entrada": 1000, "tk_gravado": 0, "tk_lido": 0, "tk_saida": 0}
                 Q.avisar_uso_claude(time.time() - 10, "analise", 0.05, False)
@@ -623,6 +623,29 @@ class Revisao2026112707Neon(_BasePlano):
 
     def test_tolerancia_das_8_na_regra_da_manha(self):
         self.assertEqual(15, N.COTA_LIVRE_TOLERANCIA_MIN)
+
+
+class Agrupado2026112709(_BasePlano):
+    def test_leitura_em_varias_chamadas_vira_uma_linha_por_conta(self):
+        d = CC.ler(criar=True)
+        d["ativo"] = "conta3"
+        CC._gravar(d)
+        self.arq_cota.write_text(json.dumps({"obs_semana": [100.0]}))
+        for custo, tk in ((0.42, 50_000), (0.20, 23_000), (0.11, 12_000)):
+            AN.USO_MODELO.instrucao, AN.USO_MODELO.nome = "", "opus"
+            AN.TOKENS.ultimo = {"tk_entrada": tk, "tk_gravado": 0, "tk_lido": 0, "tk_saida": 0}
+            Q.avisar_uso_claude(time.time() - 15, "dom", custo, False)
+        txt = N.editar.call_args.args[1]
+        self.assertEqual(1, N.enviar.call_count)
+        self.assertEqual(1, txt.count("📰 <b>Diário Oficial</b>"))
+        self.assertIn("3 chamadas", txt)
+        self.assertIn("85 mil tokens", txt)
+        self.assertNotIn(N.ENTRE_ITENS + "📰", txt)
+        d = CC.ler()
+        d["ativo"] = "conta1"                          # passou para outra conta no meio: linha separada
+        CC._gravar(d)
+        Q.avisar_uso_claude(time.time() - 15, "dom", 0.10, False)
+        self.assertEqual(2, N.editar.call_args.args[1].count("📰 <b>Diário Oficial</b>"))
 
 
 if __name__ == "__main__":

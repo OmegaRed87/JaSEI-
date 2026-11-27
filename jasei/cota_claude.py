@@ -464,6 +464,8 @@ def _contexto_chamada(tipo, quem):
 
 
 def _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta, agora):
+    """2026-11-27.9 (dono): um item por (tipo, processo, conta); chamadas seguidas do mesmo item somam numa linha só
+    (o Diário Oficial lê em várias chamadas e virava várias linhas)."""
     m = re.search(r"Argumento:\s*(\S+(?: \S+)?)", instr) if tipo not in ("dom", "pergunta", "janela", "melhoria") else None
     nums = N.numeros_do_texto(m[1]) if m else []
     if nums:
@@ -473,16 +475,32 @@ def _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta
         except Exception:
             cab_item = f"<b>{N.h_(numero)}</b>"
     else:
+        numero = (m[1] if m else "") or ""
         cab_item = _TITULO_SEM_PROCESSO.get(tipo, f"🤖 <b>{N.h_(ROTULO_CHAMADA.get(tipo, tipo).capitalize())}</b>")
         if m and m[1]:
             cab_item += f" · <i>{N.h_(m[1])}</i>"
-    linha_exec = (f"🕒 {agora:%H:%M} {ROTULO_CHAMADA.get(tipo, tipo)}"
-                  + (f" · {N.esc(modelo)}" if modelo else "")
-                  + f" · {N.duracao(max(0.0, time.time() - inicio_ts))}"
-                  + (f" · {_fmt_tokens(total)}" if total else "")
-                  + (f" · {_pct_da_conta_txt(custo, conta)}" if custo else "")
-                  + (" · 🛑 atingiu o limite" if limite else ""))
-    return f"{cab_item}\n{linha_exec}"
+    return {"chave": (tipo, numero, conta), "cab": cab_item, "tipo": tipo, "conta": conta, "n": 1,
+            "segundos": max(0.0, time.time() - inicio_ts), "tk": total, "custo": custo or 0.0,
+            "modelos": [modelo] if modelo else [], "limite": bool(limite), "ini": agora, "fim": agora}
+
+
+def _somar_item(a, b):
+    a.update(n=a["n"] + b["n"], segundos=a["segundos"] + b["segundos"], tk=a["tk"] + b["tk"],
+             custo=a["custo"] + b["custo"], limite=a["limite"] or b["limite"], fim=b["fim"],
+             modelos=a["modelos"] + [x for x in b["modelos"] if x not in a["modelos"]])
+    return a
+
+
+def _texto_item(it, varias_contas=False):
+    hora = f"{it['ini']:%H:%M}" + (f"–{it['fim']:%H:%M}" if f"{it['fim']:%H:%M}" != f"{it['ini']:%H:%M}" else "")
+    linha = (f"🕒 {hora} {ROTULO_CHAMADA.get(it['tipo'], it['tipo'])}"
+             + (f" · {N.esc(', '.join(it['modelos']))}" if it["modelos"] else "")
+             + (f" · {N.plural(it['n'], 'chamada')}" if it["n"] > 1 else "")
+             + f" · {N.duracao(it['segundos'])}"
+             + (f" · {_fmt_tokens(it['tk'])}" if it["tk"] else "")
+             + (f" · {_pct_da_conta_txt(it['custo'], it['conta'])}" if it["custo"] else "")
+             + (" · 🛑 atingiu o limite" if it["limite"] else ""))
+    return f"{it['cab']}\n{linha}"
 
 
 def _rodape_contas(inicio_iso, agora):
@@ -518,7 +536,7 @@ def _rodape_contas(inicio_iso, agora):
 
 
 def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, agora):
-    n = len(itens)
+    n = sum(it["n"] for it in itens)
     titulo = f"📊 <b>USO DO CLAUDE · {N.esc(contexto)} · {dia:%d/%m/%Y}</b>"
     contas_custo = [(pid, v) for pid, v in custo_por_conta.items() if v > 0]
     resumo = f"🔢 {N.plural(n, 'chamada')}" + (f" · {_fmt_tokens(tk)}" if tk else "")
@@ -531,7 +549,7 @@ def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, 
         for pid_c, custo_c in contas_custo:
             linhas_cab.append(f"📈 {_pct_da_conta_txt(custo_c, pid_c)}")
     cabecalho = "\n".join(linhas_cab)
-    corpo = N.ENTRE_ITENS.join(itens)
+    corpo = N.ENTRE_ITENS.join(_texto_item(it) for it in itens)
     rodape = _rodape_contas(inicio_iso, agora)
     return f"{cabecalho}\n\n{corpo}" + (f"{N.ENTRE_ITENS}{rodape}" if rodape else "")
 
@@ -556,17 +574,22 @@ def avisar_uso_claude(inicio_ts, tipo, custo, limite):
         nova = (not a["msg"] or time.time() - a["ts"] > AVISO_CLAUDE_JUNTAR_MIN * 60
                 or a.get("contexto") != contexto or a.get("data") != hoje
                 or len(a.get("itens") or []) >= AVISO_CLAUDE_MAX_ITENS)
+        igual = None if nova else next((x for x in a["itens"] if x["chave"] == item["chave"]), None)
         if not nova:
             custos_cand = dict(a.get("custo_por_conta") or {})
             custos_cand[conta] = custos_cand.get(conta, 0.0) + (custo or 0.0)
-            texto_cand = _montar_aviso_claude(contexto, hoje, a["inicio_iso"],
-                                              a["itens"] + [item], custos_cand, a["tk"] + total, agora)
+            itens_cand = [(_somar_item(dict(x), item) if x is igual else x) for x in a["itens"]] + ([] if igual else [item])
+            texto_cand = _montar_aviso_claude(contexto, hoje, a["inicio_iso"], itens_cand, custos_cand,
+                                              a["tk"] + total, agora)
             if len(texto_cand) > AVISO_CLAUDE_MAX_CHARS:
-                nova = True
+                nova, igual = True, None
         if nova:
             a.update(msg=None, contexto=contexto, data=hoje, inicio_iso=inicio_iso,
                      itens=[], ts=0.0, custo_por_conta={}, tk=0)
-        a["itens"].append(item)
+        if igual is not None:
+            _somar_item(igual, item)
+        else:
+            a["itens"].append(item)
         a["custo_por_conta"][conta] = a["custo_por_conta"].get(conta, 0.0) + (custo or 0.0)
         a["tk"] += total
         a["ts"] = time.time()
