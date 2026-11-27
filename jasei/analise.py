@@ -648,6 +648,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
                      "pendentes, e confira a cobertura de todo o processo antes de gravar. Se faltar cobertura "
                      "estruturada na anterior, verifique a leitura pelo inventário inteiro. Não deixe nada por economia ou "
                      "limite de uso: leia nesta rodada tudo o que falta. Ao gravar, \"profundidade\": \"minuciosa\".")
+            onde += o_que_falta_na_parcial(pasta)
         novos = RT.projeto_novo(reg_p, RT.ler_profundas()) if reg_p else []
         if novos:
             onde += ("\nDesde a análise profunda anterior entraram estes documentos de projeto: "
@@ -970,6 +971,24 @@ def reler_antes_de_analisar(numero, painel):
         de = f" de {datetime.fromtimestamp(coletado):%d/%m às %H:%M}" if coletado else ""
         N.enviar(f"⚠️ Não reli o processo {numero} no SEI antes da análise ({motivo}). A análise usa a última leitura{de}: "
                "documento que entrou depois disso não aparece nela.")
+
+
+def o_que_falta_na_parcial(pasta):
+    """2026-11-27.3: a continuação repetia a mesma falta sem saber qual era; aqui vai a lista do que o robô cobra."""
+    try:
+        a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
+        rel = CM.modulo_conferencia()
+        faltando, reabrir = rel.pranchas_faltando(pasta, a), rel.pranchas_a_reabrir(pasta, a)
+        abertos = [f"{x.get('documento')}: {x.get('motivo')}" for x in (a.get("cobertura") or {}).get("nao_lidos") or []
+                   if isinstance(x, dict) and not re.match(r"indispon[ií]vel:\s*\S", str(x.get("motivo") or ""), re.I)]
+    except Exception as e:
+        print(f"(o que falta na parcial: {e})")
+        return ""
+    linhas = ([f"- {f['desenho']}: {f['esperado']} folhas com desenho, {f['achado']} linhas em \"pranchas\" citando o "
+               "número SEI dele (uma linha por folha)" for f in faltando]
+              + [f"- reabrir e conferir: {r}" for r in reabrir] + [f"- ler por inteiro: {x}" for x in abertos])
+    return ("\nO robô ainda cobra (resolva cada item; só fica em aberto o que estiver de fato indisponível, com o motivo "
+            "começando por \"indisponível: \"):\n" + "\n".join(linhas[:40])) if linhas else ""
 
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
