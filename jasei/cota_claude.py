@@ -303,8 +303,8 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
         return True, ""                          # regra_manha=False: análise profunda pedida à mão
     if na_reta_final(agora, c):
         return True, ""                          # véspera do reinício semanal: usa tudo, sem reservar a manhã
-    alvo = proxima(N.COTA_LIVRE_AS, agora)
-    cap = capacidade_janela(c)
+    alvo = proxima(N.COTA_LIVRE_AS, agora) + timedelta(minutes=N.COTA_LIVRE_TOLERANCIA_MIN)   # 2026-11-27.7 (Neon):
+    cap = capacidade_janela(c)                   # a leitura na virada empurra a janela 1–2 min por ciclo; 08:01 não é "depois das 8"
     teto = (1 - N.COTA_LIVRE_FRACAO) * cap if cap else None
     livre = f"{N.COTA_LIVRE_FRACAO * 100:.0f} %"
     j = None if ignorar_janela else janela_atual(agora)

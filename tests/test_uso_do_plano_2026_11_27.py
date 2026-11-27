@@ -45,6 +45,7 @@ class _BasePlano(unittest.TestCase):
             patch.object(CC, "_avisou_todas", ""),
             patch.object(CC, "_revisto", 0.0),
             patch.object(CC, "PULAR", {}),
+            patch.object(CC, "_VIRADA_TENTADA", {}),
             patch.object(Q, "ARQ_COTA", self.arq_cota),
             patch.object(Q, "PASTA_COTAS", self.pasta_cotas),
             patch.object(Q, "ARQ_CONTA", self.arq_conta),
@@ -574,6 +575,54 @@ class Pedido7AgendaReservaEPlanoDiaTests(_BasePlano):
         self.assertEqual("2026-11-27", CC.ler()["dia"]["data"])
         self.assertEqual("plano do dia", CC.ler()["trocas"][-1]["por"])
         N.enviar.assert_not_called()
+
+
+class Revisao2026112707Neon(_BasePlano):
+    """2026-11-27.7: pontos do Neon (revisão do plano) aceitos pelo dono."""
+
+    def test_virada_que_falha_nao_rele_todas_a_cada_10_min(self):
+        d = CC.ler(criar=True)
+        d["uso"] = {"conta1": {"sessao_pct": 0.5, "sessao_reinicia": "2026-11-27T14:00", "lido_em": "2026-11-27T13:00:00"}}
+        CC._gravar(d)
+        with patch.object(CC, "ler_todas", return_value=True) as lt, patch.object(N, "evento"):
+            self.assertTrue(CC.virada_5h_relogio(datetime(2026, 11, 27, 14, 1, 10)))
+            CC._ultima_virada_lida = 0.0                 # passou o cooldown geral; a leitura não avançou
+            self.assertFalse(CC.virada_5h_relogio(datetime(2026, 11, 27, 14, 12, 0)))
+        self.assertEqual(1, lt.call_count)
+
+    def test_plano_dia_conta_que_vira_as_8_como_zerada(self):
+        d = CC.ler(criar=True)
+        d["uso"] = {
+            "conta1": {"sessao_pct": 0.35, "sessao_reinicia": "2026-11-27T11:00", "semana_pct": 0.2,
+                       "semana_reinicia": "2026-12-01T10:00", "lido_em": "2026-11-27T07:55:00",
+                       "email": "c1@x.com", "org": "Org1"},
+            "conta2": {"sessao_pct": 0.85, "sessao_reinicia": "2026-11-27T08:00", "semana_pct": 0.2,
+                       "semana_reinicia": "2026-12-01T10:00", "lido_em": "2026-11-27T07:55:00",
+                       "email": "c2@x.com", "org": "Org2"},
+        }
+        CC._gravar(d)
+
+        def usar(pid, por=""):
+            reg = CC.ler()
+            reg["ativo"] = pid
+            CC._gravar(reg)
+            return True, ""
+        with patch.object(CC, "usar", side_effect=usar), patch.object(CC, "atualizar_leituras"), \
+                patch.object(CC, "_bloqueada_salva", return_value=False), patch.object(N, "evento"):
+            CC.plano_dia(datetime(2026, 11, 27, 7, 55), ler_agora=False)
+        self.assertEqual("conta2", CC.ativo())
+
+    def test_vai_e_vem_avisa_uma_vez(self):
+        CC.ler(criar=True)
+        t0 = datetime(2026, 11, 27, 3, 0)
+        for i, (de, para) in enumerate((("conta1", "conta2"), ("conta2", "conta3"), ("conta3", "conta1"),
+                                        ("conta1", "conta2"))):
+            CC._registrar_troca(de, para, motivo="x", agora=t0 + timedelta(minutes=5 * i))
+        self.assertEqual(1, N.enviar.call_count)
+        self.assertIn("VAI-E-VEM", N.enviar.call_args.args[0])
+
+    def test_tolerancia_das_8_na_regra_da_manha(self):
+        self.assertEqual(15, N.COTA_LIVRE_TOLERANCIA_MIN)
 
 
 if __name__ == "__main__":

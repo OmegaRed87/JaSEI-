@@ -141,6 +141,17 @@ def _registrar_troca(de, para, motivo="", por="troca automática", agora=None):
             }
             d["trocas"] = (d.get("trocas") or [])[-29:] + [reg]
             _gravar(d)
+        n, minutos = N.TROCAS_ALERTA
+        limite = ((agora or datetime.now()) - timedelta(minutes=minutos)).isoformat(timespec="seconds")
+        recentes = [t for t in d["trocas"] if t.get("em", "") >= limite and t.get("por") != "administrador"]
+        if len(recentes) >= n and d.get("alerta_trocas", "") < limite:
+            with TRAVA:
+                d2 = ler()
+                d2["alerta_trocas"] = reg["em"]
+                _gravar(d2)
+            N.enviar(f"⚠️ <b>CONTAS DO CLAUDE EM VAI-E-VEM</b>\n\n🔄 {len(recentes)} trocas automáticas em {minutos} min\n"
+                     + "\n".join(f"• {t['em'][11:16]} {nome(t['de'])} → {nome(t['para'])}" for t in recentes[-6:])
+                     + "\n\nPode ser leitura de uso errada. Confira em /contas.", html=True, chat=N.CHAT_ID)
     except Exception as e:
         N.evento("erro", onde="contas_claude.registrar_troca", erro=repr(e)[:200])
 
@@ -514,8 +525,9 @@ def plano_dia(agora=None, ler_agora=True):
         if w is not None and w >= 0.99 and (not w_fim or w_fim > agora):
             continue
         s, s_fim = u.get("sessao_pct"), _hora(u.get("sessao_reinicia"))
-        if s_fim and s_fim <= agora:
-            s = 0.0
+        livre_as = datetime.combine(agora.date(), N._hm(N.COTA_LIVRE_AS)) + timedelta(minutes=N.COTA_LIVRE_TOLERANCIA_MIN)
+        if s_fim and s_fim <= max(agora, livre_as):
+            s = 0.0                               # 2026-11-27.7 (Neon): vira até o início do dia = conta como zerada
         if s is None or s >= 0.99:
             continue
         folga = round(1.0 - s, 4)
@@ -551,6 +563,10 @@ def plano_dia_relogio(agora=None):
     plano_dia(agora)
 
 
+_VIRADA_TENTADA = {}              # pid → (virada já tentada, quando): leitura que falha não relê todas a cada 10 min
+VIRADA_FALHA_S = 60 * 60
+
+
 def virada_5h_relogio(agora=None):
     """2026-11-27.6 (Pedido 1): no minuto seguinte à virada de 5 h de qualquer conta, relê todas em silêncio."""
     global _ultima_virada_lida
@@ -567,6 +583,10 @@ def virada_5h_relogio(agora=None):
         u = (d.get("uso") or {}).get(pid) or {}
         s_fim, lido = _hora(u.get("sessao_reinicia")), _hora(u.get("lido_em"))
         if s_fim and agora >= s_fim + timedelta(minutes=1) and (not lido or lido < s_fim):
+            tentou = _VIRADA_TENTADA.get(pid)
+            if tentou and tentou[0] == u.get("sessao_reinicia") and time.time() - tentou[1] < VIRADA_FALHA_S:
+                continue                          # 2026-11-27.7 (Neon): leitura desta virada falhou (semana esgotada?)
+            _VIRADA_TENTADA[pid] = (u.get("sessao_reinicia"), time.time())
             gatilho = (pid, u.get("sessao_reinicia"))
             break
     if not gatilho:

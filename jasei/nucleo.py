@@ -362,6 +362,8 @@ def dia_util_da_noite(noite):
     return noite + timedelta(days=1) if _hm(ROTINA_HORA) > _hm(ROTINA_FIM) else noite
 
 
+COTA_LIVRE_TOLERANCIA_MIN = 15  # 2026-11-27.7: janela que vira até 08:15 conta como livre às 08:00 (a virada anda 1–2 min por ciclo)
+TROCAS_ALERTA = (3, 30)         # 2026-11-27.7: 3 trocas automáticas em 30 min = vai-e-vem; aí avisa na hora (o resto vai no relatório)
 PLANO_DIA_AS = "07:55"          # 2026-11-27.6: antes do expediente, passa para a conta do Claude com mais folga na janela de 5 h
 
 
