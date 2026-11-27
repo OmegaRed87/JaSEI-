@@ -559,7 +559,11 @@ async def trocar_unidade(page, sei_sigla):
                 await link.first.evaluate("a => a.click()")          # escondido (layout estreito); o clique normal falhava
             await page.wait_for_load_state("load")
             alvo = page.locator(f"input.infraRadioInput[title='{sei_sigla}']")   # a lista é de botões de opção
-            if not await alvo.count():                                         # (onclick selecionarUnidade)
+            try:                                                               # (onclick selecionarUnidade); espera
+                await alvo.first.wait_for(state="attached", timeout=15000)    # a lista carregar (falhava às vezes)
+            except Exception:
+                pass
+            if not await alvo.count():
                 alvo = page.locator("table a, table td").filter(has_text=sei_sigla)
             if not await alvo.count():
                 return False
