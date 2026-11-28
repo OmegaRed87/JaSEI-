@@ -1776,6 +1776,11 @@ def docs_pendentes(docs):
     return [d for d in docs if not d["riscado"] and not d.get("pular") and not cache_valido(ler_cache(d["id"]))]
 
 
+def coletado_em_outra_caixa(docs):
+    """O cache_docs é comum às 4 caixas: algum documento já lido (em qualquer caixa) = processo já coletado."""
+    return any(cache_valido(ler_cache(d["id"])) for d in docs if not d["riscado"])
+
+
 def marcar_restrito_sem_leitura(reg, textos):
     """m10 (20/11/2026): nenhum documento abriu e algum deu "sem acesso" → trata como restrito (o portão do robô
     só mostra o processo a quem tem caixa por onde ele tramitou)."""
@@ -3925,7 +3930,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
         if (pasta_ant / "analises_docs").exists() and pasta_ant.resolve() != pasta_proc.resolve():
             shutil.copytree(pasta_ant / "analises_docs", pasta_proc / "analises_docs", dirs_exist_ok=True)
 
-    ja_coletado = bool(anterior and anterior.get("pasta"))
+    # 2026-11-28.4: lido em outra caixa (textos no cache comum) = incremental: só abre os documentos sem cache
+    ja_coletado = bool(anterior and anterior.get("pasta")) or coletado_em_outra_caixa(docs)
     rapido = reg.get("coluna") == "(informado)" or bool(reg.get("acesso_restrito"))
     arvore, textos = await obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado, rapido)
     if not (pasta_ant and (pasta_ant / "documentos").exists()):    # sem coleta aqui: aproveita a de outra unidade
