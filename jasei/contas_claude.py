@@ -181,6 +181,14 @@ def restricao(pid, agora=None):
     return ""
 
 
+def livre(pid, agora=None):
+    """2026-11-28.6 (dono): restricoes[pid]["livre"] = conta usada inteira até "ate": sem os tetos do robô
+    (janela de 5 h, teto do dia); só o limite real do Claude para."""
+    r = (ler().get("restricoes") or {}).get(pid) or {}
+    fim = _hora(r.get("ate"))
+    return bool(r.get("livre") and fim and (agora or datetime.now()) < fim)
+
+
 def usar(pid, por="administrador"):
     """Passa a usar o perfil. Devolve (True, "") ou (False, motivo); sem login volta ao perfil anterior."""
     global trocou_em

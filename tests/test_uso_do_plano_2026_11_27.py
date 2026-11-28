@@ -671,6 +671,14 @@ class RestricaoTemporaria2026112712(_BasePlano):
         d = CC.ler(); d["uso"]["conta3"]["sessao_pct"] = 0.5; CC._gravar(d)
         self.assertEqual("", CC.restricao("conta3", datetime(2026, 11, 28, 21, 0)))
 
+    def test_conta_livre_vence(self):
+        d = CC.ler(criar=True)
+        d["restricoes"] = {"conta1": {"ate": "2026-11-29T20:00", "livre": True}}
+        CC._gravar(d)
+        self.assertTrue(CC.livre("conta1", datetime(2026, 11, 28, 20, 0)))
+        self.assertFalse(CC.livre("conta1", datetime(2026, 11, 29, 20, 1)))
+        self.assertFalse(CC.livre("conta2", datetime(2026, 11, 28, 20, 0)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -266,6 +266,8 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     motivo_r = CC.restricao(CC.ativo(), agora) if CC.arq().exists() else ""
     if motivo_r:                                 # 2026-11-27.12: regra temporária da conta vale até para /profunda
         return False, motivo_r
+    if CC.arq().exists() and CC.livre(CC.ativo(), agora):   # 2026-11-28.6: conta liberada pelo dono = só o limite real
+        so_limite_real = True
     c = ler_cota()
     if not so_limite_real:
         pausa = pausa_semanal(c)
@@ -884,6 +886,8 @@ def cota_batida(agora=None, c=None):
             pct, renova = None, None
         if pct is not None and pct >= 0.99 and (renova is None or renova > agora):
             return nome, renova
+    if CC.arq().exists() and CC.livre(CC.ativo(), agora):   # 2026-11-28.6: sem os tetos do robô (janela e dia)
+        return None
     janela = teto_janela_batido(agora, c)
     if janela:
         return janela
