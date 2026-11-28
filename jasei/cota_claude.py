@@ -1011,18 +1011,21 @@ def abrir_janela_se_preciso(agora):
         return
     if not cota_permite(agora)[0]:
         return
-    with COTA_TRAVA:                             # ler+gravar juntos: registrar_consumo grava o mesmo arquivo em outra thread
-        c = ler_cota()
-        if c.get("aberta_em") == agora.date().isoformat():
-            return
-        c["aberta_em"] = agora.date().isoformat()
-        gravar_cota(c)
-    inicio = time.time()
     try:
-        D.PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)   # pasta sem CLAUDE.md: só abre a janela, nada a ler
-        r = subprocess.run([AN.achar_claude(), "-p", "Responda apenas: ok", "--output-format", "json", "--model", "haiku",
-                            "--tools", "", "--disallowedTools", ",".join(D.DOM_SEM_FERRAMENTAS)] + N.CLAUDE_ENXUTO,
-                           cwd=D.PASTA_DOM_CLAUDE, capture_output=True, text=True, timeout=180, env=AN.ambiente_claude())
+        with N.vez_do_claude(lambda: False, aguardar=False) as livre:
+            if not livre:
+                return
+            with COTA_TRAVA:                             # ler+gravar juntos: registrar_consumo grava o mesmo arquivo em outra thread
+                c = ler_cota()
+                if c.get("aberta_em") == agora.date().isoformat():
+                    return
+                c["aberta_em"] = agora.date().isoformat()
+                gravar_cota(c)
+            inicio = time.time()
+            D.PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)   # pasta sem CLAUDE.md: só abre a janela, nada a ler
+            r = subprocess.run([AN.achar_claude(), "-p", "Responda apenas: ok", "--output-format", "json", "--model", "haiku",
+                                "--tools", "", "--disallowedTools", ",".join(D.DOM_SEM_FERRAMENTAS)] + N.CLAUDE_ENXUTO,
+                               cwd=D.PASTA_DOM_CLAUDE, capture_output=True, text=True, timeout=180, env=AN.ambiente_claude())
         texto, custo = AN.resultado_claude(r.stdout + r.stderr)
         lim = r.returncode != 0 and limite_do_plano(texto)
         registrar_uso_claude(inicio, texto, lim, custo, "janela")
@@ -1404,13 +1407,20 @@ def uso_do_evento(ev):
             "lido_em": datetime.now().isoformat(timespec="seconds")}
 
 
+_SONDA_USO_TRAVA = threading.Lock()
+
+
 def ler_uso_pelo_claude_code(env=None):
     """Uso do plano pela própria conta do Claude Code (20/11/2026): uma chamada mínima em haiku devolve no
     stream-json o rate_limit_event com a janela de 5 h e a semana. Não usa o Chrome nem o login do claude.ai."""
     cmd = [AN.achar_claude(), "-p", "ok", "--model", "haiku", "--output-format", "stream-json", "--verbose",
            "--tools", "", "--max-turns", "1"] + N.CLAUDE_ENXUTO
-    r = subprocess.run(cmd, cwd=tempfile.gettempdir(), capture_output=True, text=True, timeout=90,
-                       env=env or AN.ambiente_claude())
+    with _SONDA_USO_TRAVA:
+        if N.KILL["ativo"]:
+            return {"ok": False, "motivo": "robô interrompido"}
+        # A sonda mínima precisa funcionar mesmo com um lote ativo para validar outra conta.
+        r = subprocess.run(cmd, cwd=tempfile.gettempdir(), capture_output=True, text=True, timeout=90,
+                           env=env or AN.ambiente_claude())
     for linha in r.stdout.splitlines():
         if '"rate_limit_event"' in linha:
             d = uso_do_evento(json.loads(linha))

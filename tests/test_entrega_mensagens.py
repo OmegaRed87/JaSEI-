@@ -340,15 +340,27 @@ class Mensagens(unittest.TestCase):
         for bloco in sei_resumo.juntar(texto.split("\n\n"), 3500):
             self.assert_html(nucleo.com_assunto(bloco))
 
-    def test_outras_unidades_reunem_as_que_nao_mudaram(self):
+    def test_leve_identifica_a_caixa_e_as_movimentacoes_no_painel(self):
+        from jasei import rotinas
         mov = {"novos": [NUM], "subiram": [NUM, OUTRO], "sairam": [OUTRO]}
-        com_sem_mov = (0, {"novos": []})
         painel = Mock()
-        with (patch.object(comandos, "unidades_coletadas", return_value=["GEREST", "DIRPPO", "GERAAM", "GERCON"]),
-              patch.object(comandos, "coletar_unidade", side_effect=[com_sem_mov, (0, mov), com_sem_mov]),
-              patch.object(nucleo, "tarefa"), patch.object(nucleo, "KILL", {"ativo": False}),
-              patch.object(nucleo, "evento")):
-            comandos.leve_outras_caixas(painel, "GEREST")
+
+        def rodar(nome, cmd, fim, *, ao_ler, **kwargs):
+            ao_ler("LEVE: " + json.dumps(mov))
+            fim(0, [])
+
+        with (patch.object(comandos, "unidades_coletadas", return_value=["GERAAM"]),
+              patch.object(nucleo, "rodar_em_segundo_plano", side_effect=rodar),
+              patch.object(nucleo, "Painel", return_value=painel),
+              patch.object(nucleo, "ANALISE_ATIVA", False),
+              patch.object(nucleo, "identificacao_processo", side_effect=str),
+              patch.object(nucleo, "tarefa", nucleo.Tarefa()),
+              patch.object(nucleo, "evento"),
+              patch.object(rotinas.AN, "cartoes_da_leve"),
+              patch.object(comandos, "gerar_planilha_silenciosa")):
+            rotinas.conferencia_leve()
+        self.assertIn("GERAAM", painel.titulo)
         texto = painel.concluir.call_args.args[0]
-        self.assertIn("GERAAM · 1 entrada · 2 processos mudaram de posição na caixa · 1 saída", texto)
-        self.assertTrue(texto.endswith("Sem mudanças · DIRPPO, GERCON"))
+        self.assertIn("Entradas (1)", texto)
+        self.assertIn("Mudaram de posição na caixa (2)", texto)
+        self.assertIn("Saídas (1)", texto)

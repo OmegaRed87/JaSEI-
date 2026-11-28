@@ -207,56 +207,68 @@ def _responder_ja_sei(pergunta):
     texto, status, final, bruto, ultimo = "", "🔎 consultando os arquivos…", None, [], 0.0
     codigo = None
     try:
-        AN.proteger_claude()
-        proc = subprocess.Popen(cmd, cwd=consulta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                env=AN.ambiente_claude(), start_new_session=True)
+        with N.vez_do_claude(lambda: False, aguardar=False) as livre:
+            if not livre:
+                if indices:
+                    shutil.rmtree(indices, ignore_errors=True)
+                N.editar(msg, "💬 O Claude está ocupado. Envie sua pergunta de novo em alguns minutos.", html=False)
+                return
+            inicio = time.time()
+            AN.proteger_claude()
+            proc = subprocess.Popen(cmd, cwd=consulta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                    env=AN.ambiente_claude(), start_new_session=True)
 
-        def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
-                pass
-        # claude mudo (rede, login) não escreve linha nenhuma: sem o relógio, o teto abaixo nunca era conferido
-        relogio = threading.Timer(PERGUNTA_TIMEOUT_MIN * 60, encerrar)
-        relogio.daemon = True
-        relogio.start()
-        for linha in proc.stdout:
-            if time.time() - inicio > PERGUNTA_TIMEOUT_MIN * 60:
-                proc.kill()
-                status = f"⏳ passou de {PERGUNTA_TIMEOUT_MIN} min; parei aqui"
-                break
-            try:
-                ev = json.loads(linha)
-            except Exception:
-                bruto.append(linha.strip())
-                continue
-            tipo = ev.get("type")
-            if tipo == "stream_event":
-                e = ev.get("event") or {}
-                if e.get("type") == "content_block_delta" and (e.get("delta") or {}).get("type") == "text_delta":
-                    texto += e["delta"].get("text", "")
-            elif tipo == "assistant":
-                for c in (ev.get("message") or {}).get("content", []):
-                    if c.get("type") == "tool_use":
-                        status = _ferramenta_em_uso(c)
-                    elif c.get("type") == "text" and not parciais:
-                        texto += c.get("text", "") + "\n"
-            elif tipo == "result":
-                final = ev.get("result")
-                AN.TOKENS.ultimo = AN.tokens_de(ev)
+            def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
                 try:
-                    custo = float(ev["total_cost_usd"]) if ev.get("total_cost_usd") is not None else None
-                except Exception:
-                    custo = None
-                if ev.get("is_error"):
-                    bruto.append(str(final))
-            if time.time() - ultimo > 2.5 and msg:
-                ultimo = time.time()
-                corpo = texto[-3300:] if texto else ""
-                N.editar(msg, f"💬 Já SEI!\n\n{corpo}\n\n{status} · {N.duracao(time.time() - inicio)}", html=False,
-                       so_editar=True)
-        relogio.cancel()
-        codigo = proc.wait(timeout=30)
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+            # claude mudo (rede, login) não escreve linha nenhuma: sem o relógio, o teto abaixo nunca era conferido
+            relogio = threading.Timer(PERGUNTA_TIMEOUT_MIN * 60, encerrar)
+            relogio.daemon = True
+            relogio.start()
+            try:
+                for linha in proc.stdout:
+                    if time.time() - inicio > PERGUNTA_TIMEOUT_MIN * 60:
+                        proc.kill()
+                        status = f"⏳ passou de {PERGUNTA_TIMEOUT_MIN} min; parei aqui"
+                        break
+                    try:
+                        ev = json.loads(linha)
+                    except Exception:
+                        bruto.append(linha.strip())
+                        continue
+                    tipo = ev.get("type")
+                    if tipo == "stream_event":
+                        e = ev.get("event") or {}
+                        if e.get("type") == "content_block_delta" and (e.get("delta") or {}).get("type") == "text_delta":
+                            texto += e["delta"].get("text", "")
+                    elif tipo == "assistant":
+                        for c in (ev.get("message") or {}).get("content", []):
+                            if c.get("type") == "tool_use":
+                                status = _ferramenta_em_uso(c)
+                            elif c.get("type") == "text" and not parciais:
+                                texto += c.get("text", "") + "\n"
+                    elif tipo == "result":
+                        final = ev.get("result")
+                        AN.TOKENS.ultimo = AN.tokens_de(ev)
+                        try:
+                            custo = float(ev["total_cost_usd"]) if ev.get("total_cost_usd") is not None else None
+                        except Exception:
+                            custo = None
+                        if ev.get("is_error"):
+                            bruto.append(str(final))
+                    if time.time() - ultimo > 2.5 and msg:
+                        ultimo = time.time()
+                        corpo = texto[-3300:] if texto else ""
+                        N.editar(msg, f"💬 Já SEI!\n\n{corpo}\n\n{status} · {N.duracao(time.time() - inicio)}", html=False,
+                               so_editar=True)
+                codigo = proc.wait(timeout=30)
+            finally:
+                relogio.cancel()
+                if codigo is None:
+                    encerrar()
+                    proc.wait()
     except Exception as e:
         bruto.append(repr(e))
     if indices:

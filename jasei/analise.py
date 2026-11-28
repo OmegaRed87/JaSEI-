@@ -752,27 +752,29 @@ def corte_de_memoria(desde):
     return None
 
 
-def aguardar_memoria(corte, painel=None, nome=""):
+def aguardar_memoria(corte, painel=None, nome="", *, parar=None):
     """Espera a pausa da caixa-preta e a memória voltar (até 15 min). False se a tarefa foi parada."""
     volta = datetime.fromtimestamp(corte.get("retomar_em", time.time()))
     aviso = (f"🧠 O Pi ficou sem memória e fechou {corte.get('mb', '?')} MB ({str(corte.get('cmd', ''))[:40]}); "
              f"retomo {('a ' + nome) if nome else 'a tarefa'} às {volta:%H:%M}")
-    N.evento("memoria", etapa="espera", tarefa=nome or N.tarefa.nome, corte=str(corte.get("cmd", ""))[:120])
+    N.evento("memoria", etapa="espera", tarefa=nome or N.tarefa_atual().nome, corte=str(corte.get("cmd", ""))[:120])
     if painel:
         painel.atualizar(detalhe=aviso, forcar=True)
+    deve_parar = parar or N.tarefa_interrompida
     limite = time.time() + 900
     while time.time() < limite:
-        if N.tarefa.parar:
+        if N.KILL["ativo"] or deve_parar():
             return False
         livre = 0
         try:
-            livre = int(next(l for l in open("/proc/meminfo") if l.startswith("MemAvailable")).split()[1]) // 1024
+            with open("/proc/meminfo") as meminfo:
+                livre = int(next(l for l in meminfo if l.startswith("MemAvailable")).split()[1]) // 1024
         except Exception:
             pass
         if datetime.now() >= volta and livre > 1500:
             break
-        time.sleep(10)
-    return True
+        time.sleep(1)
+    return not (N.KILL["ativo"] or deve_parar())
 
 
 def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
@@ -784,8 +786,12 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
     tipo = tipo or tipo_da_instrucao(instrucao)
     cortes = 0
     while True:
+        if time.time() >= _prazo_claude(N.tarefa_atual()):
+            return -3, "Fim do horário da rotina."
+        if N.tarefa_atual() is N.analise_da_fila and N.tarefa_atual().parar:
+            return -3, "Análise interrompida."
         if N.KILL["ativo"]:
-            N.evento("claude_reservado", comando=comando, motivo="kill switch", tarefa=N.tarefa.nome)
+            N.evento("claude_reservado", comando=comando, motivo="kill switch", tarefa=N.tarefa_atual().nome)
             return -3, CM.TRAVADO
         regra = not (manual and tipo == "minuciosa")
         perfil = CC.ativo()
@@ -793,7 +799,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
         if not pode and (CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra) or CC.ativo() != perfil):
             continue                             # outra conta serve (trocada agora ou pelo relógio): reavalia nela
         if not pode:
-            N.evento("claude_reservado", comando=comando, motivo=motivo, tarefa=N.tarefa.nome,
+            N.evento("claude_reservado", comando=comando, motivo=motivo, tarefa=N.tarefa_atual().nome,
                    rotina=RT.ROTINA.get("em_curso", False))
             return -3, f"COTA_RESERVADA: {motivo}"
         inicio = time.time()
@@ -801,7 +807,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
         lim = Q.limite_do_plano(saida) and (codigo != 0 or vigente is not None)
         teto = (vigente is not None and getattr(PROFUNDA_AUTO, "ativa", False)
                 and interrompida_pelo_teto(saida, "", custo if codigo else None))
-        if vigente is not None and (codigo != 0 or lim or teto or N.tarefa.parar or N.KILL["ativo"]):
+        if vigente is not None and (codigo != 0 or lim or teto or N.tarefa_atual().parar or N.KILL["ativo"]):
             vigente.restaurar()                # também antes das novas tentativas dentro deste laço
             if not codigo:
                 codigo = 1
@@ -810,28 +816,28 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
         if codigo != -1 or time.time() - inicio > 10:
             Q.registrar_uso_claude(inicio, saida, lim, custo, tipo)
         N.evento("claude", comando=comando, segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
-               tarefa=N.tarefa.nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
+               tarefa=N.tarefa_atual().nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
                modelo=getattr(USO_MODELO, "nome", ""), **tokens_ultimos())
         # 2026-11-22.4: o registro de corte explica a falha antes da sonda de internet.
-        corte = corte_de_memoria(inicio) if codigo != 0 and not lim and not N.tarefa.parar else None
+        corte = corte_de_memoria(inicio) if codigo != 0 and not lim and not N.tarefa_atual().parar else None
         if corte:
             if cortes < TENTATIVAS_MEMORIA:
                 cortes += 1
-                if aguardar_memoria(corte, painel, N.tarefa.nome or comando):
-                    if RT.tem_internet() or RT.aguardar_conexao(N.tarefa.nome or comando):
+                if aguardar_memoria(corte, painel, N.tarefa_atual().nome or comando):
+                    if RT.tem_internet() or RT.aguardar_conexao(N.tarefa_atual().nome or comando):
                         continue
-                    N.tarefa.parar = True
+                    N.tarefa_atual().parar = True
             return codigo, saida
-        if not lim and not N.tarefa.parar and RT.falha_de_conexao(codigo, saida):
+        if not lim and not N.tarefa_atual().parar and RT.falha_de_conexao(codigo, saida):
             if painel:
                 painel.atualizar(detalhe="⚠️ a internet caiu; espero voltar e pergunto se continuo", forcar=True)
-            if RT.aguardar_conexao(N.tarefa.nome or comando):
+            if RT.aguardar_conexao(N.tarefa_atual().nome or comando):
                 continue                          # o que já foi gravado (analise.json de cada processo) fica
-            N.tarefa.parar = True                   # encerrar: as tarefas em lotes param aqui
+            N.tarefa_atual().parar = True                   # encerrar: as tarefas em lotes param aqui
             return codigo, saida
-        if lim and not N.tarefa.parar and CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra):
+        if lim and not N.tarefa_atual().parar and CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra):
             continue                             # bateu o limite desta conta: tenta de novo na próxima
-        if not (lim and RT.ROTINA.get("em_curso") and not N.tarefa.parar and dentro_da_rotina(margem_min=N.ROTINA_ESPERA_LIMITE_MIN)):
+        if not (lim and RT.ROTINA.get("em_curso") and not N.tarefa_atual().parar and dentro_da_rotina(margem_min=N.ROTINA_ESPERA_LIMITE_MIN)):
             return codigo, saida
         volta = datetime.now() + timedelta(minutes=N.ROTINA_ESPERA_LIMITE_MIN)
         reinicio = Q.reset_da_mensagem(saida)
@@ -846,7 +852,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
             painel.atualizar(detalhe=f"⏳ limite de uso do Claude atingido; tento de novo às {volta:%H:%M}", forcar=True)
         N.evento("rotina", etapa="espera_limite", ate=volta.strftime("%H:%M"))
         while datetime.now() < volta:
-            if N.tarefa.parar:
+            if N.tarefa_atual().parar or N.KILL["ativo"] or time.time() >= _prazo_claude(N.tarefa_atual()):
                 return codigo, saida
             time.sleep(10)
 
@@ -900,33 +906,57 @@ def dentro_da_rotina(margem_min=0):
     return N.no_intervalo(N.ROTINA_HORA, N.ROTINA_FIM, agora) and agora + timedelta(minutes=margem_min) < fim_da_noite(agora)
 
 
+def _prazo_claude(tarefa):
+    prazo = getattr(tarefa, "prazo_claude", None)
+    return prazo if isinstance(prazo, (int, float)) else float("inf")
+
+
 def _rodar_claude(instrucao, painel=None):
     """Uma chamada ao Claude Code dentro da tarefa atual, mantendo a barra viva enquanto
     espera. Devolve (código, texto, consumo)."""
+    tarefa = N.tarefa_atual()
+    prazo = _prazo_claude(tarefa)
+    with N.vez_do_claude(lambda: (tarefa.parar and tarefa.ocupada()) or time.time() >= prazo) as livre:
+        if not livre:
+            return -3, "Análise interrompida.", None
+        return _executar_claude(instrucao, painel, tarefa)
+
+
+def _executar_claude(instrucao, painel, tarefa):
     try:
-        # processo local: outra tarefa pode trocar ou zerar tarefa.proc enquanto esta espera (erro de 11/11/2026)
         cwd = N.BASE if tipo_da_instrucao(instrucao) == "melhoria" else N.cwd_claude()
-        proc = subprocess.Popen(comando_claude(instrucao), cwd=cwd, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True, env=ambiente_claude())
+        cmd, env = comando_claude(instrucao), ambiente_claude()
+        with tarefa.trava:
+            if N.KILL["ativo"] or (tarefa.parar and tarefa.ocupada()) or time.time() >= _prazo_claude(tarefa):
+                return -3, "Análise interrompida.", None
+            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True, env=env)
+            if tarefa.proc is None or tarefa.proc.poll() is not None:
+                tarefa.proc = proc
     except Exception as e:
         return -1, str(e), None
-    if N.tarefa.proc is None or N.tarefa.proc.poll() is not None:   # o 🛑 Parar acha este processo; o de outra tarefa viva fica
-        N.tarefa.proc = proc
     # a minuciosa lê o processo inteiro e confere norma por norma: tem teto próprio (TIMEOUT_PROFUNDA_MIN)
     teto = {"minuciosa": N.TIMEOUT_PROFUNDA_MIN, "melhoria": N.TIMEOUT_MELHORIA_MIN}.get(tipo_da_instrucao(instrucao),
                                                                                     N.TIMEOUT_ANALISE_MIN)
-    limite = time.time() + teto * 60
+    prazo = _prazo_claude(tarefa)
+    limite = min(time.time() + teto * 60, prazo)
     while True:
         try:
-            saida, _ = proc.communicate(timeout=N.INTERVALO_EDICAO_S)
+            saida, _ = proc.communicate(timeout=max(0, min(N.INTERVALO_EDICAO_S, limite - time.time())))
             break
         except subprocess.TimeoutExpired:
-            if time.time() > limite:
+            if time.time() >= limite:
                 proc.kill()
                 saida, _ = proc.communicate()
+                if limite == prazo:
+                    return -3, "Fim do horário da rotina.", resultado_claude(saida)[1]
                 return -1, f"passou de {teto} min e foi interrompida", resultado_claude(saida)[1]
             if painel:
                 painel.atualizar()
+        except Exception:
+            proc.kill()
+            proc.communicate()
+            raise
     texto, custo = resultado_claude(saida)
     if tipo_da_instrucao(instrucao) != "minuciosa":
         print(texto)
@@ -954,7 +984,7 @@ def reler_antes_de_analisar(numero, painel):
     else:
         if painel:
             painel.atualizar(None, etapa="🔄 Conferindo no SEI se entrou documento ou andamento novo", forcar=True)
-        N.tarefa.chrome = True
+        N.tarefa_atual().chrome = True
         try:
             r = subprocess.run([N.PY, "sei_caixa.py", numero], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True,
                                timeout=900)
@@ -963,7 +993,7 @@ def reler_antes_de_analisar(numero, painel):
         except Exception as e:
             motivo = f"a leitura no SEI não terminou ({type(e).__name__})"
         finally:
-            N.tarefa.chrome = False
+            N.tarefa_atual().chrome = False
         if painel:
             painel.atualizar(None, etapa="🧠 O Claude está lendo os documentos e as normas", forcar=True)
     N.evento("reler", processo=numero, ok=not motivo, motivo=motivo)
@@ -1000,7 +1030,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     if not pasta:
         return False, "o processo ainda não foi coletado"
     inicio = time.time()
-    N.tarefa.nome = f"análise de {numero}"
+    N.tarefa_atual().nome = f"análise de {numero}"
     minuciosa = comando == "analisar-minucioso.md"
     estado, ids = "", []
     if minuciosa:
@@ -1017,7 +1047,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
         try:
             codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise",
                                          manual=manual, vigente=vigente)
-            interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+            interrompida = N.tarefa_atual().parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
             if minuciosa:
                 resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo, interrompida=interrompida)
                 if resultado == "parcial":
@@ -1060,7 +1090,7 @@ def cmd_analisar(texto):
     m_pend = re.search(r"pendentes?\s*(\d+)?", texto, re.I)
     if m_pend:
         qtd = int(m_pend.group(1) or 20)
-        if not N.tarefa.ocupar(f"triagem de {qtd} pendentes"):
+        if not N.tarefa_atual().ocupar(f"triagem de {qtd} pendentes"):
             N.enviar(N.msg_ocupado())
             return
         N.em_thread(analisar_caixa_em_lotes, lotes_max=1, lote=qtd, pular_novidades=True)
@@ -1085,15 +1115,15 @@ def cmd_analisar(texto):
                 else:
                     painel.concluir(f"A análise não terminou: {erro}", "⚠️")
             finally:
-                N.tarefa.liberar()
+                N.tarefa_atual().liberar()
 
-        if not N.tarefa.ocupar(f"análise de {numero}", painel, chave_analise=RT._chave_processo(numero)):
+        if not N.tarefa_atual().ocupar(f"análise de {numero}", painel, chave_analise=RT._chave_processo(numero)):
             painel.concluir(N.msg_ocupado(), "⏳")
             return
         N.em_thread(alvo)
         return
     so_novidades = bool(re.search(r"novidades", texto, re.I))
-    if not N.tarefa.ocupar("análise da caixa"):
+    if not N.tarefa_atual().ocupar("análise da caixa"):
         N.enviar(N.msg_ocupado())
         return
     N.em_thread(analisar_caixa_em_lotes, so_novidades)
@@ -1368,7 +1398,7 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
     vigente = RT.SaidaVigente(arq)
     try:
         codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
-        interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+        interrompida = N.tarefa_atual().parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
         if codigo or interrompida:
             vigente.restaurar()
             return codigo or 1, Q.explicar_claude(codigo or 1, saida)
@@ -1391,7 +1421,7 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
 
 def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min", manual=False, contexto=""):
     """Roda um comando do Claude Code sobre um processo, com barra, e chama depois() se gravou o arquivo."""
-    if N.tarefa.ocupada():
+    if N.tarefa_atual().ocupada():
         N.enviar(N.msg_ocupado())
         return
     if not achar_claude():
@@ -1425,7 +1455,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                     entrada = vigente.calculos[0]
                     try:
                         codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
-                        interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+                        interrompida = N.tarefa_atual().parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
                         if codigo or interrompida or not entrada.mudou() or not cobertura_integral_vigente(pasta_atual):
                             vigente.restaurar()
                             erro = (Q.explicar_claude(codigo or 1, saida) if codigo or interrompida else
@@ -1464,10 +1494,10 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                     N.enviar(Q.texto_plano_agora().replace("Plano do Claude agora", "Plano depois desta análise"),
                            html=True)
         finally:
-            N.tarefa.liberar()
+            N.tarefa_atual().liberar()
 
     chave_analise = RT._chave_processo(numero) if comando in ("analisar-processo.md", "analisar-minucioso.md") else None
-    if not N.tarefa.ocupar(titulo.lower(), painel, chave_analise=chave_analise):
+    if not N.tarefa_atual().ocupar(titulo.lower(), painel, chave_analise=chave_analise):
         painel.concluir(N.msg_ocupado(), "⏳")
         return
     N.em_thread(alvo)
@@ -1486,7 +1516,7 @@ def analise_minuciosa(digitos, opus=False):
         OPUS_PEDIDO.add(chave)
     else:
         OPUS_PEDIDO.discard(chave)
-    if RT.ROTINA.get("em_curso") and N.tarefa.ocupada():
+    if RT.ROTINA.get("em_curso") and N.tarefa_atual().ocupada():
         if all((n, u) != (numero, unidade) for n, u, _ in PROFUNDAS_PEDIDAS):
             PROFUNDAS_PEDIDAS.append((numero, unidade, N.chat_atual()))
         N.enviar(f"🔬 Pedido anotado. A análise aprofundada de <b>{numero}</b> é a {len(PROFUNDAS_PEDIDAS)}ª da fila da rotina da "
@@ -1536,14 +1566,16 @@ def contar_sem_analise():
     return sum(1 for l in arq.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#"))
 
 
-def novidades_pendentes():
+def novidades_pendentes(*, dia=None):
     """Processos novos ou com andamento novo na última varredura cuja análise ainda não incorporou a coleta
     (sem analise.json, ou analise.json mais antigo que o dados.json). Vazio = nada a analisar: não chama o Claude."""
     try:
-        dias = sorted((p_ for p_ in (sei_unidades.raiz() / "caixa").glob("????-??-??") if (p_ / "_novidades.json").exists()), reverse=True)
-        if not dias:
+        caixa = sei_unidades.raiz() / "caixa"
+        pastas = caixa.glob("????-??-??") if dia is None else [caixa / dia]
+        arq = max((p / "_novidades.json" for p in pastas if (p / "_novidades.json").exists()), default=None)
+        if arq is None:
             return None                           # sem informação: deixa o Claude conferir
-        n = json.loads((dias[0] / "_novidades.json").read_text(encoding="utf-8"))
+        n = json.loads(arq.read_text(encoding="utf-8"))
     except Exception:
         return None
     faltam = []
@@ -1558,21 +1590,22 @@ def novidades_pendentes():
 
 
 def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False):
-    if RT.ROTINA["em_curso"]:
+    acompanha_rotina = not RT.ROTINA.get("analisando_caixas")
+    if acompanha_rotina and RT.ROTINA["em_curso"]:
         RT.gravar_rotina(etapa="analise")
     ULTIMO_LOTE["parado"] = False
     try:
         _analisar_caixa_em_lotes(so_novidades, lotes_max, lote, pular_novidades, planilha)
-        if RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # 🛑 Parar no meio da rotina vale para a noite (agy A27)
+        if acompanha_rotina and RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # 🛑 Parar no meio da rotina vale para a noite (agy A27)
             RT.gravar_rotina(em_curso=False, etapa="interrompida", parou_em="analise")
-        if RT.ROTINA["em_curso"]:
+        if acompanha_rotina and RT.ROTINA["em_curso"]:
             analisar_fila_da_noite()
     finally:
-        if RT.ROTINA["em_curso"]:
+        if acompanha_rotina and RT.ROTINA["em_curso"]:
             N.em_thread(RT.rotina_continuar)
 
 
-ULTIMO_LOTE = {"parado": False}   # o finally do lote zera N.tarefa.parar; isto guarda se foi a pedido
+ULTIMO_LOTE = {"parado": False}   # o finally do lote zera N.tarefa_atual().parar; isto guarda se foi a pedido
 
 
 FILA_NOITE_TRAVA = threading.Lock()     # ler-alterar-gravar da fila: a leve acrescenta enquanto a rotina analisa
@@ -1656,9 +1689,11 @@ def triagem_inicial(numeros, painel=None):
 
 def cartoes_da_leve(novos, triados):
     """Abre um cartão individual ou oferece um índice dos cartões disponíveis."""
+    if N.tarefa_interrompida():
+        return
     alvos = list(dict.fromkeys(list(novos) + list(triados)))
     if len(alvos) == 1:
-        CM.enviar_cartao(alvos[0], buscar_no_sei=False)
+        CM.enviar_cartao(alvos[0], buscar_no_sei=False, cancelar=N.tarefa_interrompida)
     elif alvos:
         linhas, botoes = [], []
         for i, numero in enumerate(alvos[:CARTOES_DA_LEVE_MAX], 1):
@@ -1675,10 +1710,11 @@ def cartoes_da_leve(novos, triados):
             texto += f"\n\n<i>… e mais {len(alvos) - mostrados}. Veja em 📥 Caixa.</i>"
         vis = botoes[:mostrados]
         teclado = [[x] for x in vis] + [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]   # 1 por fileira: nº + assunto
-        N.enviar(texto, html=True, botoes=CM._filtrar(teclado))
+        if not N.tarefa_interrompida():
+            N.enviar(texto, html=True, botoes=CM._filtrar(teclado))
 
 
-def analisar_fila_da_noite():
+def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
     antes = ler_fila_da_noite()
     pendentes = pendentes_da_noite()
@@ -1691,13 +1727,20 @@ def analisar_fila_da_noite():
             else:
                 arq_fila_noite().unlink(missing_ok=True)
         return
-    if not N.tarefa.ocupar("análise dos processos da verificação de movimentações"):
+    if not tarefa_ocupada and not N.tarefa_atual().ocupar("análise dos processos da verificação de movimentações"):
         return                                   # outro pedido pegou a vaga: a fila fica para a próxima noite
-    painel = N.Painel(f"Rotina da noite · {N.plural(len(fila), 'processo')} da verificação de movimentações", "🌙")
+    painel = N.Painel(f"Rotina da noite · {sei_unidades.ativa()} · "
+                     f"{N.plural(len(fila), 'processo')} da verificação de movimentações", "🌙")
+    tarefa = N.tarefa_atual()
+    tarefa.painel = painel
+    prazo_anterior = tarefa.prazo_claude
     feitos = []
     try:
+        if not recuperacao_diurna:
+            tarefa.prazo_claude = fim_da_noite().timestamp()
         for i, n in enumerate(fila, 1):
-            if (N.tarefa.parar or not dentro_da_rotina(margem_min=5)
+            if (N.tarefa_atual().parar or N.KILL["ativo"]
+                    or (not recuperacao_diurna and not dentro_da_rotina(margem_min=5))
                     or not CC.permite_com_troca(previsto=Q.custo_previsto("analise"))[0]):
                 break
             painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n, forcar=True)
@@ -1705,7 +1748,9 @@ def analisar_fila_da_noite():
             if ok:
                 feitos.append(n)
     finally:
-        N.tarefa.liberar()                         # sem isto o nome ficava preso e a rotina esperava 10 min à toa
+        tarefa.prazo_claude = prazo_anterior
+        if not tarefa_ocupada:
+            N.tarefa_atual().liberar()
     with FILA_NOITE_TRAVA:                       # relê: tira só o que analisou, sem perder o que entrou no meio
         atual = ler_fila_da_noite()
         for n in feitos + [n for n in antes if n not in pendentes]:   # analisados agora e os que já não esperavam
@@ -1716,7 +1761,8 @@ def analisar_fila_da_noite():
                     + (f"; {N.plural(len(resto), 'fica', 'ficam')} para a próxima noite." if resto else "."))
 
 
-def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False):
+def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False,
+                             *, manter_tarefa=False, na_rotina=False, dia_novidades=None):
     """/analisar: 1) novidades da última varredura (novos e com andamento novo);
     2) todos os processos da caixa ainda sem análise, em lotes, até zerar.
     Uma mensagem só, editada com a barra. Para com /parar ou se um lote não avançar
@@ -1724,30 +1770,42 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
     lote = lote or N.LOTE_ANALISE
     titulo = ("Análise das novidades" if so_novidades else
               f"Triagem de {lote} pendentes" if lotes_max == 1 else "Análise da caixa")
+    if manter_tarefa:
+        titulo += f" · {sei_unidades.ativa()}"
     painel = N.Painel(titulo, "🧠")
-    N.tarefa.painel = painel
+    tarefa = N.tarefa_atual()
+    tarefa.painel = painel
+    prazo_anterior = tarefa.prazo_claude if na_rotina else None
+
+    def pode_continuar():
+        return not (N.KILL["ativo"] or tarefa.parar) and (not na_rotina or dentro_da_rotina(margem_min=5))
     resumo_final, icone = "", "✅"
     inicio_lote = time.time()
     try:
+        if na_rotina:
+            tarefa.prazo_claude = fim_da_noite().timestamp()
+        if not pode_continuar():
+            resumo_final = "Análise interrompida ou fora do horário da rotina."
+            return
         pendentes_no_inicio = contar_sem_analise()
-        if not pular_novidades:
+        if not pular_novidades and pode_continuar():
             painel.atualizar(None if so_novidades else 0.0, etapa="Etapa 1 de 2: novidades da última varredura",
                              detalhe="processos novos e com andamento novo · usa o limite de uso do Claude", forcar=True)
-            pend = novidades_pendentes()
+            pend = novidades_pendentes(dia=dia_novidades) if dia_novidades else novidades_pendentes()
             if pend == []:                         # nada novo sem análise: não gasta o plano
                 codigo, saida = 0, ""
                 resumo_final += "Nenhuma novidade a analisar. "
             else:
-                codigo, saida = rodar_claude(instrucao_de("analisar-caixa.md", ""), painel)
+                codigo, saida = rodar_claude(instrucao_de("analisar-caixa.md", dia_novidades or ""), painel)
             if codigo != 0:
                 icone = "⚠️"
                 resumo_final += Q.explicar_claude(codigo, saida) + " "
-            if so_novidades or N.tarefa.parar:
+            if so_novidades or N.tarefa_atual().parar:
                 resumo_final += ("Novidades analisadas." if pend != [] else "") if codigo == 0 else ""
                 return
         inicial = antes = contar_sem_analise()
         n_lote = 0
-        while antes and not N.tarefa.parar and (lotes_max is None or n_lote < lotes_max):
+        while antes and pode_continuar() and (lotes_max is None or n_lote < lotes_max):
             n_lote += 1
             feitos_ate_agora = inicial - antes
             painel.atualizar(feitos_ate_agora / inicial if inicial else 0.0,
@@ -1769,17 +1827,20 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
                 resumo_final = f"Analisei {N.plural(feitos_total, 'processo')} das novidades. Todos os processos da caixa têm análise agora."
             elif not antes:
                 resumo_final = f"Todos os processos da caixa têm análise (analisei {N.plural(feitos_total, 'processo')} agora)."
-            elif N.tarefa.parar:
+            elif N.tarefa_atual().parar:
                 icone, resumo_final = "🛑", f"Parei a pedido. Faltam {N.plural(antes, 'processo')} sem análise; /analisar continua de onde parei."
             else:
                 resumo_final = f"Analisei {N.plural(inicial - antes, 'processo')}. Faltam {N.plural(antes, 'processo')} sem análise."
     except Exception as e:
         icone, resumo_final = "⚠️", f"Erro interno: {e}. O que já foi analisado ficou salvo; se repetir, avise o administrador."
     finally:
+        if na_rotina:
+            tarefa.prazo_claude = prazo_anterior
         carimbar_lote(inicio_lote)
         painel.concluir(resumo_final or "Concluído.", icone)
-        ULTIMO_LOTE["parado"] = bool(N.tarefa.parar)
-        N.tarefa.proc, N.tarefa.nome, N.tarefa.progresso, N.tarefa.parar, N.tarefa.painel = None, "", "", False, None
+        ULTIMO_LOTE["parado"] = bool(N.tarefa_atual().parar)
+        if not manter_tarefa:
+            N.tarefa_atual().proc, N.tarefa_atual().nome, N.tarefa_atual().progresso, N.tarefa_atual().parar, N.tarefa_atual().painel = None, "", "", False, None
         CM.gerar_e_enviar_planilha() if planilha else CM.gerar_planilha_silenciosa()
 
 
@@ -1869,14 +1930,18 @@ def fila_revisoes_saida():
     return fila
 
 
-def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None):
+def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None, *, na_rotina=False):
     """Roda a revisão das saídas pendentes, uma a uma (dentro da tarefa atual)."""
     fila = fila_revisoes_saida()
     fila = fila[:limite] if limite else fila
+    if na_rotina and not fila:
+        return 0, [], False
     feitos, problemas = 0, []
     painel = painel or N.Painel("Verificação das saídas", "📤")
+    interrompida = False
     for i, (data, numero, ctx, chave, arq_estado) in enumerate(fila, 1):
-        if N.tarefa.parar:
+        if N.KILL["ativo"] or N.tarefa_atual().parar or (na_rotina and not dentro_da_rotina(margem_min=5)):
+            interrompida = True
             break
         painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"Saída {i} de {len(fila)}: {numero}", forcar=True)
         with RT.trava_processo(numero):
@@ -1885,12 +1950,23 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
                 continue
             # A coleta forma a chave da remessa como data|destino.
             remessa = {"chave": chave, "destino": chave.partition("|")[2], "data": data} if chave else None
-            codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", pasta / "revisao.json", painel,
-                                                   contexto=ctx, remessa=remessa)
+            tarefa = N.tarefa_atual()
+            prazo_anterior = getattr(tarefa, "prazo_claude", None)
+            if na_rotina:
+                tarefa.prazo_claude = fim_da_noite().timestamp()
+            try:
+                codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", pasta / "revisao.json", painel,
+                                                       contexto=ctx, remessa=remessa)
+            finally:
+                if na_rotina:
+                    tarefa.prazo_claude = prazo_anterior
             if codigo:
                 painel.concluir(erro, "⚠️")
-                return feitos, problemas
+                return (feitos, problemas, True) if na_rotina else (feitos, problemas)
             if erro:
+                if na_rotina:
+                    painel.concluir(erro, "⚠️")
+                    return feitos, problemas, True
                 continue
             try:
                 e = json.loads(arq_estado.read_text(encoding="utf-8"))
@@ -1909,7 +1985,7 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
     painel.concluir(f"{N.plural(feitos, 'saída verificada', 'saídas verificadas')}" + (f"; {len(problemas)} com ponto de atenção." if problemas else "."))
     if problemas:
         avisar_revisoes_saida(problemas)
-    return feitos, problemas
+    return (feitos, problemas, interrompida) if na_rotina else (feitos, problemas)
 
 
 def avisar_revisoes_saida(problemas):

@@ -88,16 +88,19 @@ def dom_claude(instrucao, texto, modelo=None, acum=None):
            + (["--model", modelo] if modelo else []))
     inicio = time.time()
     try:
-        DOM["proc"] = subprocess.Popen(cmd, cwd=PASTA_DOM_CLAUDE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
-        try:
-            saida, _ = DOM["proc"].communicate(texto, timeout=N.DOM_TIMEOUT_MIN * 60)
-            codigo = DOM["proc"].returncode
-        except subprocess.TimeoutExpired:
-            DOM["proc"].kill()
-            saida, _ = DOM["proc"].communicate()
-            codigo = -1
-            saida = (saida or "") + f"\npassou de {N.DOM_TIMEOUT_MIN} min e foi interrompido"
+        with N.vez_do_claude(lambda: DOM["parar"]) as livre:
+            if not livre:
+                return False, "Leitura interrompida."
+            DOM["proc"] = subprocess.Popen(cmd, cwd=PASTA_DOM_CLAUDE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                           stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
+            try:
+                saida, _ = DOM["proc"].communicate(texto, timeout=N.DOM_TIMEOUT_MIN * 60)
+                codigo = DOM["proc"].returncode
+            except subprocess.TimeoutExpired:
+                DOM["proc"].kill()
+                saida, _ = DOM["proc"].communicate()
+                codigo = -1
+                saida = (saida or "") + f"\npassou de {N.DOM_TIMEOUT_MIN} min e foi interrompido"
     except Exception as e:
         return False, str(e)[:200]
     finally:

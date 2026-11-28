@@ -121,6 +121,7 @@ class Revisao23(TestCase):
     def test_a1_avaliacao_usa_raiz_e_argumento_absoluto(self):
         with ExitStack() as pilha:
             pasta, _, _ = self.preparar_avaliacao(pilha)
+            pilha.enter_context(patch.object(an.N, "tarefa", an.N.Tarefa()))
             pilha.enter_context(patch.object(an, "achar_claude", return_value="simulado"))
             pilha.enter_context(patch.object(an, "ambiente_claude", return_value={}))
             popen = pilha.enter_context(patch.object(an.subprocess, "Popen", return_value=Mock(

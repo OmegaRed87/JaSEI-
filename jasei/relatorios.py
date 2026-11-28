@@ -869,14 +869,19 @@ def modulo_relacionados():
     return N._recarregar(sei_relacionados)
 
 
-def avisar_relacionados_novos(recalcular=True):
+def avisar_relacionados_novos(recalcular=True, *, dia=None):
     """🔗 Processo que chegou na última varredura e tem relacionado PROVÁVEL (citação, contrato, endereço do objeto…):
     avisa o administrador uma vez por processo, para conferir pedido repetido, duplicidade ou dependência."""
+    if N.tarefa_interrompida():
+        return False
     try:
         rel_mod = modulo_relacionados()
         rel_mod.atualizar(0 if recalcular else RELACIONADOS_MIN)
-        dias = sorted((p_ for p_ in (sei_unidades.raiz() / "caixa").glob("????-??-??") if (p_ / "_novidades.json").exists()),
-                      reverse=True)
+        if N.tarefa_interrompida():
+            return False
+        caixa = sei_unidades.raiz() / "caixa"
+        pastas = caixa.glob("????-??-??") if dia is None else [caixa / dia]
+        dias = sorted((p for p in pastas if (p / "_novidades.json").exists()), reverse=True)
         novos = json.loads((dias[0] / "_novidades.json").read_text(encoding="utf-8")).get("novos", []) if dias else []
         try:
             avisados = json.loads(arq_rel_avisados().read_text(encoding="utf-8"))
@@ -899,11 +904,17 @@ def avisar_relacionados_novos(recalcular=True):
                                f"📍 {N.h_(c['situacao'])}", f"💡 {N.h_(r.curto(c['motivo'], 160))}"))
             blocos.append(N.com_assunto("\n".join(linhas)))
         titulo = "🔎 <b>Chegou processo com provável relacionado</b>\nConfira se é pedido repetido, duplicidade ou dependência."
-        if blocos and N.enviar(r.limitar_itens(titulo, blocos, separador=r.ENTRE_ITENS), html=True, chat=N.CHAT_ID):
-            avisados += novos_avisados                       # marca só depois do envio
+        if blocos:
+            if N.tarefa_interrompida() or not N.enviar(r.limitar_itens(titulo, blocos, separador=r.ENTRE_ITENS),
+                                              html=True, chat=N.CHAT_ID):
+                return False
+            avisados += novos_avisados
             N._gravar_json_atomico(arq_rel_avisados(), avisados[-500:])
+        return True
     except Exception as e:
         print(f"(aviso de relacionados: {e})", flush=True)
+        return False
+
 
 
 AFASTAMENTOS = {"ultima": 0.0, "rodando": False}

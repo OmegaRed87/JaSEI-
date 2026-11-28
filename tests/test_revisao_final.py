@@ -63,22 +63,27 @@ class RevisaoFinalTests(Base):
             troca.assert_not_awaited()
 
     # I3
-    def test_primeira_coleta_da_unidade_e_completa(self):
-        chamadas = []
-        with patch.object(sei_bot.subprocess, "run",
-                          side_effect=lambda cmd, **k: chamadas.append(cmd) or SimpleNamespace(returncode=0)):
-            sei_bot.CM.coletar_unidade("GERCON")
-            (U.raiz("GERCON") / "estado" / "_varredura.json").write_text("{}", encoding="utf-8")
-            with patch.object(sei_bot.RT, "completa_nesta_noite", return_value=False):
-                sei_bot.CM.coletar_unidade("GERCON")
-        self.assertNotIn("--leve", chamadas[0])
-        self.assertIn("--leve", chamadas[1])
+    def test_coleta_recebe_o_modo_explicito(self):
+        with patch.object(sei_bot.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="")) as rodar, \
+                patch.object(sei_bot.N, "rodar_em_segundo_plano") as rodar_completa:
+            sei_bot.CM.coletar_unidade("GERCON", completa=True)
+            sei_bot.CM.coletar_unidade("GERCON", leve=True)
+        completa, leve = rodar_completa.call_args.args[1], rodar.call_args.args[0]
+        self.assertIn("--completa", completa)
+        self.assertNotIn("--leve", completa)
+        self.assertIn("--leve", leve)
 
-    def test_sem_novidades_nao_chama_o_claude(self):
+    def test_analise_pos_varredura_inclui_a_fila_do_dia(self):
         with patch.object(sei_bot.AN, "_analisar_caixa_em_lotes") as lote, \
-             patch.object(sei_bot.AN, "novidades_pendentes", return_value=None):
-            sei_bot.CM.analisar_novos_da_unidade("GERCON")
-        lote.assert_not_called()
+             patch.object(sei_bot.N, "ANALISE_ATIVA", True), \
+             patch.object(sei_bot.AN, "achar_claude", return_value=True), \
+             patch.object(sei_bot.N, "ANALISAR_APOS_VARREDURA", True), \
+             patch.object(sei_bot.CM, "enviar_novidades"), patch.object(sei_bot.R, "avisar_relacionados_novos"), \
+             patch.object(sei_bot.CM, "gerar_planilha_silenciosa"), \
+             patch.object(sei_bot.AN, "analisar_fila_da_noite") as fila:
+            sei_bot.CM.analisar_novos_da_unidade("GERCON", notificar=True)
+        lote.assert_called_once_with(manter_tarefa=True)
+        fila.assert_called_once_with(tarefa_ocupada=True, recuperacao_diurna=False)
 
     # I4
     def test_trabalhar_como_passa_a_caixa_para_a_unidade(self):
@@ -117,11 +122,11 @@ class RevisaoFinalTests(Base):
     def test_sem_acesso_vira_uma_mensagem_so(self):
         with patch.object(sei_bot.CM, "coletar_unidade", return_value=(7, None)), \
              patch.object(sei_bot.CM, "analisar_novos_da_unidade"):
-            sei_bot.CM.rotina_outras_unidades()
-            sei_bot.CM.rotina_outras_unidades()
+            sei_bot.CM.rotina_outras_unidades(completa=True)
+            sei_bot.CM.rotina_outras_unidades(completa=True)
         avisos = [t for c, t, k in self.enviados if "Sem acesso" in t]
         self.assertEqual(len(avisos), 1)
-        for s in ("DIRPPO", "GERCON", "GERAAM"):
+        for s in ("DIRPPO", "GEREST", "GERCON", "GERAAM"):
             self.assertIn(s, avisos[0])
 
 

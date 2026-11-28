@@ -3,7 +3,9 @@ import asyncio
 import json
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 import sei_caixa as C
 
@@ -16,10 +18,33 @@ class RetomadaTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_lidos_ida_e_volta(self):
+    def test_lidos_ida_e_volta_e_formato_anterior(self):
         self.assertEqual(C.ler_lidos_na_completa(self.dia), set())
-        C.gravar_lidos_na_completa(self.dia, {"26.18.000002046-6", "23.24.000029586-5"})
-        self.assertEqual(C.ler_lidos_na_completa(self.dia), {"26.18.000002046-6", "23.24.000029586-5"})
+        numero = "26.18.000002046-6"
+        C.gravar_lidos_na_completa(self.dia, {numero})
+        self.assertEqual(C.ler_lidos_na_completa(self.dia), {numero})
+        self.assertEqual(C.ler_lidos_na_completa(self.dia, com_ordem=True), ({numero}, None))
+        ordem = [{"numero": numero, "coluna": "Recebidos"}]
+        C.gravar_lidos_na_completa(self.dia, {numero}, ordem)
+        self.assertEqual(C.ler_lidos_na_completa(self.dia, com_ordem=True), ({numero}, ordem))
+
+    def test_retomada_reabre_apenas_quem_mudou_desde_a_tentativa_anterior(self):
+        a, b = "26.18.000002046-6", "23.24.000029586-5"
+        antes = [{"numero": n, "coluna": "Recebidos"} for n in (a, b)]
+        depois = [antes[0], {"numero": b, "coluna": "Gerados"}]
+        C.gravar_lidos_na_completa(self.dia, {a, b}, antes)
+        mudaram = {C.so_digitos(a)}  # mudou antes da primeira tentativa, quando já foi lido
+        self.assertEqual(C.retomar_lidos_na_completa(self.dia, depois, mudaram), {a})
+        self.assertIn(C.so_digitos(b), mudaram)
+        self.assertEqual(C.ler_lidos_na_completa(self.dia, com_ordem=True), ({a}, depois))
+
+    def test_pasta_da_noite_permanece_a_mesma_depois_da_meia_noite(self):
+        noite = date(2026, 11, 29)
+        with patch.object(C.sei_unidades, "raiz", return_value=self.dia), \
+                patch.object(C, "date", wraps=date) as relogio:
+            relogio.today.return_value = date(2026, 11, 30)
+            self.assertEqual(C.pasta_do_dia(noite), self.dia / "caixa" / "2026-11-29")
+            self.assertEqual(C.pasta_do_dia(), self.dia / "caixa" / "2026-11-30")
 
     def test_retomar_mantem_a_leitura_de_hoje(self):
         pasta = self.dia / "proc"

@@ -534,8 +534,15 @@ def opcoes_da_linha(args):
     return {"unidade": unidade, "args": args}
 
 
-def pasta_do_dia():
-    return sei_unidades.raiz() / "caixa" / date.today().isoformat()
+def pasta_do_dia(noite=None):
+    return sei_unidades.raiz() / "caixa" / (noite or date.today()).isoformat()
+
+
+def pastas_da_coleta(completa):
+    data_da_noite = os.environ.get("SEI_DATA_DA_NOITE") if completa else None
+    retomada = pasta_do_dia(date.fromisoformat(data_da_noite)) if data_da_noite else pasta_do_dia()
+    dados = pasta_do_dia() if completa and os.environ.get("SEI_RECUPERACAO_DIURNA") == "1" else retomada
+    return dados, retomada
 
 
 async def trocar_unidade(page, sei_sigla):
@@ -1184,20 +1191,39 @@ def limpar_pagina(texto, titulo):
     return corpo if len(corpo) >= 20 else SEM_TEXTO
 
 
+CONTEUDO_GIGANTE_BYTES = 2_000_000   # stream de conteúdo da página acima disso: desenho vetorial pesado
+
+
+def conteudo_gigante(pdf, n):
+    try:
+        return sum(len(pdf.xref_stream(x) or b"") for x in pdf[n].get_contents()) > CONTEUDO_GIGANTE_BYTES
+    except Exception:
+        return False
+
+
 def dividir_pdf(dados):
     """Divide o PDF do processo pelos marcadores (um por documento)."""
     if PdfReader is None:
         raise RuntimeError("pypdf não instalado")
     leitor = PdfReader(io.BytesIO(dados))
-    paginas = [corrigir_texto(p.extract_text() or "") for p in leitor.pages]
-    grandes = [n for n, p in enumerate(leitor.pages) if max(float(p.mediabox.width), float(p.mediabox.height)) > A3_PONTOS * 1.05]
-    if grandes and fitz is not None:             # prancha > A3 do processo: texto por linha (PyMuPDF) no lugar do pypdf
+    grandes = {n for n, p in enumerate(leitor.pages) if max(float(p.mediabox.width), float(p.mediabox.height)) > A3_PONTOS * 1.05}
+    pdf = None
+    if fitz is not None:
         try:
             pdf = fitz.open(stream=dados, filetype="pdf")
-            for n in grandes:
-                paginas[n] = corrigir_texto(texto_pagina(pdf[n]))
         except Exception:
-            pass                                 # fica o texto do pypdf
+            pdf = None
+    paginas = []
+    for n, p in enumerate(leitor.pages):
+        # 2026-11-28.2: prancha > A3 e página de conteúdo gigante (desenho vetorial) vão direto para a PyMuPDF: a pypdf
+        # ficava 30+ min e passava de 1,2 GB numa prancha da GERAAM (23.18.000001134-7) e a guarda de memória matava
+        if pdf is not None and (n in grandes or conteudo_gigante(pdf, n)):
+            try:
+                paginas.append(corrigir_texto(texto_pagina(pdf[n])))
+                continue
+            except Exception:
+                pass
+        paginas.append(corrigir_texto(p.extract_text() or ""))
     marcos = []
     for item in leitor.outline:
         if isinstance(item, list):
@@ -3671,26 +3697,56 @@ def novidades_da_analise(base, chaves, docs):
 ARQ_LIDOS_NA_COMPLETA = "_lidos_na_completa.json"
 
 
-def ler_lidos_na_completa(pasta_dia):
-    """Processos que a varredura completa de hoje já abriu e leu (ela caiu no meio e está sendo repetida)."""
+def ler_lidos_na_completa(pasta_dia, *, com_ordem=False):
+    """Processos já abertos e ordem da caixa na última tentativa, quando disponível."""
     try:
-        return set(json.loads((pasta_dia / ARQ_LIDOS_NA_COMPLETA).read_text(encoding="utf-8")))
-    except Exception:
-        return set()
+        dados = json.loads((pasta_dia / ARQ_LIDOS_NA_COMPLETA).read_text(encoding="utf-8"))
+        if isinstance(dados, list):       # registro de uma varredura iniciada pela versão anterior
+            lidos, ordem = set(dados), None
+        else:
+            lidos, ordem = set(dados["numeros"]), dados["ordem"]
+    except (OSError, ValueError, KeyError, TypeError):
+        lidos, ordem = set(), None
+    return (lidos, ordem) if com_ordem else lidos
 
 
-def gravar_lidos_na_completa(pasta_dia, numeros):
+def gravar_lidos_na_completa(pasta_dia, numeros, ordem=None):
     try:
-        gravar_atomico(pasta_dia / ARQ_LIDOS_NA_COMPLETA, json.dumps(sorted(numeros)))
+        lidos = sorted(numeros)
+        dados = lidos if ordem is None else {"numeros": lidos, "ordem": ordem}
+        gravar_atomico(pasta_dia / ARQ_LIDOS_NA_COMPLETA, json.dumps(dados))
     except Exception as e:
         print(f"      (não gravei a lista dos já lidos: {e})")
 
 
-def retomar_sem_abrir(reg, pasta_proc):
+def retomar_lidos_na_completa(pasta_dia, ordem, mudaram):
+    lidos, ordem_anterior = ler_lidos_na_completa(pasta_dia, com_ordem=True)
+    if not lidos:
+        return lidos
+    if ordem_anterior is None:
+        mudaram_desde = mudaram
+    else:
+        novos, subiram, sairam = mudancas_na_ordem(ordem, {"ordem": ordem_anterior})
+        mudaram_desde = {so_digitos(n) for n in novos + subiram + sairam}
+        mudaram.update(mudaram_desde)
+    lidos = {n for n in lidos if so_digitos(n) not in mudaram_desde}
+    gravar_lidos_na_completa(pasta_dia, lidos, ordem)
+    return lidos
+
+
+def retomar_sem_abrir(reg, pasta_proc, anterior=None):
     """2026-11-18.1: completa repetida no mesmo dia (caiu no meio): o processo lido antes da queda não é reaberto.
     Mantém tudo o que a leitura de hoje gravou (inclusive houve_andamento e o status do andamento, que alimentam as
     novidades da noite); da lista da caixa vêm só os dados que podem ter mudado."""
-    prev = json.loads((pasta_proc / "dados.json").read_text(encoding="utf-8"))
+    origem = anterior or pasta_proc
+    prev = json.loads((origem / "dados.json").read_text(encoding="utf-8"))
+    if origem != pasta_proc:
+        pasta_proc.mkdir(parents=True, exist_ok=True)
+        if (origem / "documentos").exists():
+            copiar_documentos(origem, pasta_proc)
+        copiar_extras(origem, pasta_proc)
+        if (origem / "analises_docs").exists():
+            shutil.copytree(origem / "analises_docs", pasta_proc / "analises_docs", dirs_exist_ok=True)
     da_lista = {k: reg[k] for k in ("numero", "coluna", "tipo", "especificacao", "unidade", "nao_visualizado")
                 if reg.get(k) not in (None, "")}
     da_lista.update({k: reg[k] for k in ("atribuido_a", "marcadores", "restrito") if k in reg})
@@ -4277,9 +4333,9 @@ async def main():
     if (diagnostico or diag_arvore) and len(so_estes) != 1:
         print("Uso: python sei_caixa.py --diagnostico NUMERO_DO_PROCESSO  (ou --arvore NUMERO_DO_PROCESSO)")
         return 1
-    pasta_dia = pasta_do_dia()
+    pasta_dia, pasta_retomada = pastas_da_coleta(completa="--completa" in args and not so_estes)
     for p in ((BASE / "envios", BASE / "cache_docs") if baixar else
-              (pasta_dia, BASE / "cache_docs", BASE / "cache_pdf", sei_unidades.raiz() / "estado")):
+              (pasta_dia, pasta_retomada, BASE / "cache_docs", BASE / "cache_pdf", sei_unidades.raiz() / "estado")):
         p.mkdir(parents=True, exist_ok=True)       # baixar documento não cria a pasta do dia
     estado = {"alerta": None, "alerta_doc": None, "pdfs": {}, "dl": {}, "cdp": None,
               "pdf_processo": None, "gerando_pdf": False}
@@ -4418,7 +4474,8 @@ async def main():
                       f"{VERIFICAR_PARADOS_A_CADA_DIAS} dias não serão reabertos.")
             pulados = 0
             completa_toda = completa and not so_estes
-            lidos_na_completa = ler_lidos_na_completa(pasta_dia) if completa_toda else set()
+            ordem_completa = [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in lista_caixa]
+            lidos_na_completa = retomar_lidos_na_completa(pasta_retomada, ordem_completa, mudaram) if completa_toda else set()
             if lidos_na_completa:
                 print(f"Retomando a varredura completa de hoje: {len(lidos_na_completa)} processo(s) já lido(s) "
                       "antes da interrupção não serão reabertos.")
@@ -4434,8 +4491,9 @@ async def main():
                 # 2026-11-26.13 (dono): todo andamento muda a posição na caixa; a completa também só abre quem se mexeu
                 pulo = (None if (so_estes or todos or it.get("nao_visualizado") or so_digitos(it["numero"]) in mudaram)
                         else (pular_pela_ordem(it["numero"]) if conferida else None) or pode_pular(it["numero"]))
-                retomado = (completa_toda and it["numero"] in lidos_na_completa and so_digitos(it["numero"]) not in mudaram
-                            and (pasta_proc / "dados.json").exists())
+                origem_retomada = pasta_proc if (pasta_proc / "dados.json").exists() else pasta_retomada / pasta_proc.name
+                retomado = (completa_toda and it["numero"] in lidos_na_completa
+                            and (origem_retomada / "dados.json").exists())
                 if not (pulo or retomado or it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS):
                     mb = mb_da_aba()
                     if mb > TETO_ABA_MB:
@@ -4452,7 +4510,7 @@ async def main():
                     reg["observacao"] = "Não visualizado: não foi aberto (ABRIR_NAO_VISUALIZADOS=False)."
                     print("      não visualizado: pulado")
                 elif retomado:
-                    retomar_sem_abrir(reg, pasta_proc)
+                    retomar_sem_abrir(reg, pasta_proc, origem_retomada)
                     pulados += 1
                 elif pulo:
                     reaproveitar_sem_abrir(reg, pasta_proc, pulo)
@@ -4490,7 +4548,7 @@ async def main():
                 if (completa_toda and not (pulo or retomado) and reg.get("andamentos")
                         and "Erro na coleta" not in (reg.get("observacao") or "")):
                     lidos_na_completa.add(it["numero"])
-                    gravar_lidos_na_completa(pasta_dia, lidos_na_completa)
+                    gravar_lidos_na_completa(pasta_retomada, lidos_na_completa, ordem_completa)
                 modo = ("reaproveitado" if pulo or retomado else "nao_visualizado" if it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS
                         else "aberto")
                 modos[modo] += 1
@@ -4580,7 +4638,7 @@ async def main():
             if not so_estes:
                 if completa:
                     gravar_atomico(arq_varredura(), json.dumps({"ultima_completa": datetime.now().isoformat(timespec="minutes")}))
-                    (pasta_dia / ARQ_LIDOS_NA_COMPLETA).unlink(missing_ok=True)   # a próxima completa abre todos
+                    (pasta_retomada / ARQ_LIDOS_NA_COMPLETA).unlink(missing_ok=True)   # a próxima completa abre todos
                 elif pulados:
                     print(f"\n{pulados} processo(s) parado(s) reaproveitado(s) sem abrir (varredura rápida).")
             if tempos:

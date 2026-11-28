@@ -142,14 +142,14 @@ class Programacao(unittest.TestCase):
                  patch.object(RT.N, "modulo_resumo", return_value=resumo), patch.object(RT.N, "tarefa", tarefa):
                 for unidade, esperado in (("GEREST", [NUMERO]), ("GERCON", [])):
                     with patch.dict(RT.FUNDO, atual=NUMERO, chave=(unidade, digitos)):
-                        self.assertEqual(RT.candidatos_minuciosa(), esperado)
+                        self.assertEqual(RT._candidatos_da_unidade(), esperado)
                     with sei_unidades.usar(unidade):
                         tarefa.nome = f"análise de {digitos}"
-                    self.assertEqual(RT.candidatos_minuciosa(), esperado)
+                    self.assertEqual(RT._candidatos_da_unidade(), esperado)
                     tarefa.liberar()
                 with patch.object(sei_unidades, "perfis", return_value={"GERCON": {}}):
                     tarefa.nome = f"análise de {digitos}"
-                    self.assertEqual(RT.candidatos_minuciosa(), [])
+                    self.assertEqual(RT._candidatos_da_unidade(), [])
 
 
 class Tecnica(unittest.TestCase):

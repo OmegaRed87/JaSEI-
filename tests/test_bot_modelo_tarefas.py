@@ -85,10 +85,10 @@ class ModeloTests(unittest.TestCase):
                 patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
                 patch.object(sei_bot.RT, "projeto_novo", return_value=[]), \
                 patch.object(sei_bot.RT, "dias_sem_andamento", return_value=1):
-            self.assertEqual(sorted(sei_bot.RT.candidatos_minuciosa()), ["2", "3", "4"])
+            self.assertEqual(sorted(sei_bot.RT._candidatos_da_unidade()), ["2", "3", "4"])
             # correção do servidor volta mesmo fora das classes
             with patch.object(sei_bot.RT, "correcoes_pendentes", return_value={"1"}):
-                self.assertIn("1", sei_bot.RT.candidatos_minuciosa())
+                self.assertIn("1", sei_bot.RT._candidatos_da_unidade())
 
     def test_fila_automatica_classes_da_gercon(self):
         casos = {"a": "Orçamento: elaboração a partir de projeto", "b": "Orçamento: análise/aprovação",
@@ -112,7 +112,7 @@ class ModeloTests(unittest.TestCase):
                 patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
                 patch.object(sei_bot.RT, "projeto_novo", return_value=[]), \
                 patch.object(sei_bot.RT, "dias_sem_andamento", return_value=1):
-            self.assertEqual(sorted(sei_bot.RT.candidatos_minuciosa()), ["1", "2", "3", "4", "6"])
+            self.assertEqual(sorted(sei_bot.RT._candidatos_da_unidade()), ["1", "2", "3", "4", "6"])
         for cls in list(casos.values())[:4]:
             self.assertIn(cls, sei_bot.N.CLASSES_OPUS)
 

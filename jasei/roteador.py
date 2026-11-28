@@ -176,9 +176,9 @@ def tratar(msg):
         else:
             N.enviar(f"🌙 <b>Rotina da noite</b>: {'ligada' if N.ROTINA_ATIVA else 'desligada'}, de {N.ROTINA_HORA} às {N.ROTINA_FIM} "
                    f"({Q.dias_da_rotina()}). Última: {RT.ROTINA['ultima'] or 'nunca'}.\n"
-                   f"Faz, nesta ordem: varredura completa à meia-noite (antes dela, a análise do que a verificação de "
-                   f"movimentações guardou) → análise das novidades e dos pendentes → "
-                   f"conferência de {AN.qtd_saidas_noite()} → análises aprofundadas "
+                   f"Começa com a varredura completa das caixas. Enquanto a caixa seguinte é lida, analisa as novidades, "
+                   f"os pendentes do dia e os processos sem análise da caixa anterior. Depois vêm a "
+                   f"conferência de {AN.qtd_saidas_noite()} e as análises aprofundadas "
                    f"(as mais urgentes primeiro).\n"
                    f"🧠 Limite de uso do Claude: às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite "
                    f"de 5 h livre; as análises aprofundadas seguem o ritmo do limite semanal. Detalhes: /cota\n"

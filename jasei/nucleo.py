@@ -1,5 +1,6 @@
 """jasei/nucleo.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+from contextlib import contextmanager
 import functools
 import hashlib
 import sei_unidades
@@ -215,7 +216,7 @@ MELHORIA_ATIVA = True
 MELHORIA_APOS_RESET_MIN = 5     # minutos depois do reinício semanal do plano (o robô lê o reinício e acompanha a mudança)
 MELHORIA_DIA = 5                # só para plano sem limite semanal (sem reinício conhecido): 5 = sábado
 MELHORIA_HORA = "13:15"
-MELHORIA_ATE = "23:30"          # não começa depois disso (a rotina noturna vem à meia-noite)
+MELHORIA_ATE = "23:30"          # horário limite para começar a avaliação
 MELHORIA_JANELA_NOVA_MIN = 15   # "início da nova janela": sem janela em curso, ou janela aberta há até N min
 MELHORIA_MODELO = "opus"        # vazio = diretrizes básicas do agente (CLAUDE_MODELO); preenchido, força o modelo
 MELHORIA_ESFORCO = "medium"     # era "max", que pesava demais: a avaliação roda logo após a virada da semana, com a cota cheia
@@ -228,8 +229,6 @@ ALERTA_USO_MIN = 30             # alerta ao administrador quando outro usuário 
 ACOMP_FRESCO_MIN = 120                      # processo conferido no SEI há menos que isto (ex.: pela varredura) não é reaberto
 ROTINA_REVISOES_SAIDA = 0       # por noite: saídas novas verificadas (cada uma usa o Claude, modelo padrão); 0 = todas
 ROTINA_SEI_TENTATIVAS = 6        # SEI fora do ar no início da rotina: tenta de novo a cada 10 min, até N vezes
-COMPLETA_DIAS = (0, 1, 2, 3, 4)  # 2026-11-05.1: varredura completa à 00:00 de segunda a sexta (0 = segunda; era seg/qua/sex)
-COMPLETA_HORA = "00:00"
 RECUPERAR_ATE = "18:00"          # noite perdida (robô fora do ar): de dia, roda a varredura e a análise até este horário
 RETOMAR_AUTO_MIN = 15           # reinício no meio da rotina: sem resposta ao menu do administrador, continua sozinho em N min
 ROTINA_ESPERA_LIMITE_MIN = 10   # limite do plano do Claude atingido: tenta de novo a cada N minutos, até ROTINA_FIM
@@ -310,22 +309,27 @@ def numeros_do_texto(texto):
 
 
 _MODULO_LIDO_EM = {}
+_MODULO_RELOAD_TRAVA = threading.RLock()
 
 
 def _recarregar(modulo):
-    """Recarrega o módulo só quando o arquivo mudou (versão nova sem reiniciar o robô) ou quando a unidade ativa é
-    outra: sei_relatorio e sei_relatorio_diario fixam UNIDADE ao carregar, e era o recarregamento a cada chamada que
-    fazia o valor seguir a caixa de quem pede. Antes recarregava sempre: 92 chamadas no arquivo, ~13 ms cada no
-    Raspberry, várias por toque de botão."""
+    """Adia atualizações em uso pela rotina e serializa recargas fora dela.
+    Módulos com unidade dinâmica só precisam ser recarregados quando o arquivo muda."""
     import importlib
-    try:
-        marca = (os.stat(modulo.__file__).st_mtime_ns, sei_unidades.ativa())
-    except (OSError, AttributeError, TypeError):
-        return importlib.reload(modulo)
-    if _MODULO_LIDO_EM.get(modulo.__name__) != marca:
-        modulo = importlib.reload(modulo)
-        _MODULO_LIDO_EM[modulo.__name__] = marca
-    return modulo
+    with _MODULO_RELOAD_TRAVA:
+        if RT.ROTINA.get("em_curso") or RT.ROTINA.get("analisando_caixas") or RT.ROTINA.get("recuperacao_em_curso"):
+            return modulo
+        dinamicos = {"sei_resumo", "sei_relacionados", "sei_relatorio", "sei_relatorio_diario", "sei_relatorio_periodo",
+                     "sei_relatorio_conferencia", "sei_calculos", "sei_dwg", "sei_normas", "sei_busca"}
+        unidade = None if modulo.__name__ in dinamicos else sei_unidades.ativa()
+        try:
+            marca = (os.stat(modulo.__file__).st_mtime_ns, unidade)
+        except (OSError, AttributeError, TypeError):
+            return importlib.reload(modulo)
+        if _MODULO_LIDO_EM.get(modulo.__name__) != marca:
+            modulo = importlib.reload(modulo)
+            _MODULO_LIDO_EM[modulo.__name__] = marca
+        return modulo
 
 
 def modulo_resumo():
@@ -810,6 +814,7 @@ class Tarefa:
         self.painel = None                      # barra de progresso da tarefa (mensagem editada)
         self.chrome = False                     # a tarefa atual usa o Chrome (coleta, preparar, assinar)?
         self.trava = threading.Lock()
+        self.prazo_claude = None
 
     @property
     def nome(self):
@@ -848,6 +853,18 @@ class Tarefa:
             self._chave_analise_explicita = None
             self.proc, self.nome, self.progresso, self.painel = None, "", "", None
 
+    def interromper(self, sinal=signal.SIGINT):
+        with self.trava:
+            if not self.ocupada():
+                return ""
+            self.parar = True
+            if self.proc is not None:
+                try:
+                    self.proc.send_signal(sinal)
+                except ProcessLookupError:
+                    pass
+            return self.nome
+
     def resumo(self):
         """Texto da tarefa para o /status (o mesmo da barra, sem o título repetido)."""
         if not self.ocupada():
@@ -858,6 +875,47 @@ class Tarefa:
 
 
 tarefa = Tarefa()
+analise_da_fila = Tarefa()
+_TAREFA_LOCAL = threading.local()
+TRAVA_CLAUDE = threading.Lock()
+
+
+def tarefa_interrompida():
+    atual = tarefa_atual()
+    return (KILL["ativo"] or (atual.ocupada() and atual.parar)
+            or (atual is not tarefa and tarefa.ocupada() and tarefa.parar))
+
+
+def tarefa_atual():
+    return getattr(_TAREFA_LOCAL, "tarefa", tarefa)
+
+
+@contextmanager
+def usar_tarefa(tarefa_local):
+    anterior = getattr(_TAREFA_LOCAL, "tarefa", None)
+    _TAREFA_LOCAL.tarefa = tarefa_local
+    try:
+        yield
+    finally:
+        if anterior is None:
+            del _TAREFA_LOCAL.tarefa
+        else:
+            _TAREFA_LOCAL.tarefa = anterior
+
+
+@contextmanager
+def vez_do_claude(parar, *, aguardar=True):
+    while not parar() and not KILL["ativo"]:
+        if TRAVA_CLAUDE.acquire(timeout=0.2 if aguardar else 0):
+            try:
+                yield not parar() and not KILL["ativo"]
+            finally:
+                TRAVA_CLAUDE.release()
+            return
+        if not aguardar:
+            break
+    yield False
+
 MSG_NAVEGADOR_OCUPADO = "O navegador do SEI está ocupado com outra tarefa."
 
 
@@ -866,14 +924,21 @@ def msg_ocupado():
     return f"⏳ Estou fazendo outra tarefa: {tarefa.nome}. Peça de novo quando ela terminar."
 
 
-def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=None, entrada=None):
+def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=None, entrada=None, *, sincrono=False, vaga_reservada=False):
     """Roda um comando como tarefa. ao_ler(linha) atualiza a barra de progresso (painel)."""
     if KILL["ativo"]:
         aviso = "🛑 Não comecei: o administrador interrompeu tudo (Finalizar tudo). Peça de novo quando ele liberar."
-        painel.concluir(aviso, "🛑") if painel else enviar(aviso)
-        return
+        if painel and (painel.msg or not vaga_reservada):
+            painel.concluir(aviso, "🛑")
+        elif not vaga_reservada:
+            enviar(aviso)
+        return False
 
     unidade = sei_unidades.ativa()
+
+    def fechar_painel_parado():
+        if painel and painel.msg:
+            painel.concluir("Leitura interrompida. O que já foi coletado ficou salvo.", "🛑")
 
     def alvo():
         ultimas = []
@@ -881,10 +946,17 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
             for tentativa in range(AN.TENTATIVAS_MEMORIA + 1):   # 2026-11-14.4: repete se a guarda de memória fechou algo
                 inicio_cmd = time.time()
                 # proc local: quem roda fora da vaga não troca o processo que esta tarefa lê e espera
-                proc = tarefa.proc = subprocess.Popen(
-                    cmd, cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL, text=True, bufsize=1,
-                    env={**(env or os.environ), "SEI_UNIDADE": unidade, "PYTHONUNBUFFERED": "1"})
+                with tarefa.trava:
+                    if tarefa.parar or KILL["ativo"]:
+                        proc = None
+                    else:
+                        proc = tarefa.proc = subprocess.Popen(
+                            cmd, cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL, text=True, bufsize=1,
+                            env={**(env or os.environ), "SEI_UNIDADE": unidade, "PYTHONUNBUFFERED": "1"})
+                if proc is None:
+                    fechar_painel_parado()
+                    return
                 if entrada is not None:                  # ex.: matrícula e senha da assinatura, só pela entrada padrão
                     proc.stdin.write(entrada)
                     proc.stdin.close()
@@ -895,40 +967,63 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
                     m = re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha)
                     if m:
                         tarefa.progresso = f"{m.group(1)} de {m.group(2)} ({m.group(3)})"
-                    if ao_ler:
+                    if ao_ler and not (tarefa.parar or KILL["ativo"]):
                         try:
                             ao_ler(linha)
                         except Exception as e:
                             print(f"(barra de progresso: {e})")
-                    if linha.startswith("PARADO:"):
+                    if linha.startswith("PARADO:") and not vaga_reservada and not (tarefa.parar or KILL["ativo"]):
                         enviar(f"⚠️ A leitura do SEI parou: {linha[7:].strip()}\nEntre no SEI pelo navegador do SEI e "
                                "mande /varrer de novo. O que já foi lido é aproveitado.")
                 codigo = proc.wait()
+                if tarefa.parar or KILL["ativo"]:
+                    fechar_painel_parado()
+                    return
                 corte = AN.corte_de_memoria(inicio_cmd) if codigo != 0 and not tarefa.parar else None
                 if corte and tentativa < AN.TENTATIVAS_MEMORIA and AN.aguardar_memoria(corte, painel, nome):
                     continue
                 break
             evento("tarefa", nome=nome, comando=" ".join(str(x) for x in cmd[1:3]), codigo=codigo,
                    minutos=round((time.time() - tarefa.inicio) / 60, 1), ultimas=[l[:160] for l in ultimas[-4:]])
-            ao_final(codigo, ultimas)
+            if tarefa.parar or KILL["ativo"]:
+                fechar_painel_parado()
+            else:
+                ao_final(codigo, ultimas)
         except Exception as e:
+            if tarefa.parar or KILL["ativo"]:
+                fechar_painel_parado()
+                return
             evento("erro", onde=f"tarefa {nome}", erro=repr(e)[:300])
             enviar(f"❌ <b>Erro interno do Já SEI!</b> em {__import__('html').escape(nome)}\n"
                    "Não é problema do SEI nem do limite do Claude. O que já foi lido e analisado ficou salvo: veja o "
                    "cartão do processo. Se o erro se repetir, avise o administrador.\n"
                    f"<code>{__import__('html').escape(str(e)[:200])}</code>", html=True)
         finally:
-            tarefa.liberar()
-            tarefa.chrome = False
+            if vaga_reservada:
+                with tarefa.trava:
+                    tarefa.proc, tarefa.progresso, tarefa.painel = None, "", None
+            else:
+                tarefa.chrome = False
+                tarefa.liberar()
 
-    with tarefa.trava:                          # "se livre, ocupa" atômico: dois toques simultâneos não passam juntos
-        if tarefa.ocupada():
-            aviso = msg_ocupado()
-            painel.concluir(aviso, "⏳") if painel else enviar(aviso)
-            return
-        tarefa.nome, tarefa.inicio, tarefa.painel = nome, time.time(), painel
-        tarefa.chrome = True                   # sei_caixa / sei_preparar usam o Chrome
-    em_thread(alvo)
+    if vaga_reservada:
+        with tarefa.trava:
+            cancelada = tarefa.parar or KILL["ativo"]
+            if not cancelada:
+                tarefa.nome, tarefa.inicio, tarefa.painel = nome, time.time(), painel
+                tarefa.chrome = True
+        if cancelada:
+            fechar_painel_parado()
+            return False
+    elif not tarefa.ocupar(nome, painel, chrome=True):
+        aviso = msg_ocupado()
+        painel.concluir(aviso, "⏳") if painel else enviar(aviso)
+        return False
+    if sincrono:
+        alvo()
+    else:
+        em_thread(alvo)
+    return True
 
 
 def verificar_sessao():

@@ -67,17 +67,19 @@ class RotinasRespeitamExpedienteTests(unittest.TestCase):
             self.assertTrue(N.dia_com_expediente(date(2026, 10, 23)))     # sexta comum
 
     def test_completa_nao_roda_sem_expediente(self):
-        from datetime import datetime
+        from datetime import datetime, timedelta
         from unittest.mock import patch
         import sei_bot
         RT = sei_bot.RT
-        quinta = datetime(2026, 12, 24, 0, 30)
-        with patch.object(RT.N, "dia_com_expediente", return_value=False), \
-                patch.object(RT, "arq_completa", return_value=__import__("pathlib").Path("/nao/existe")):
-            self.assertFalse(RT.completa_devida(quinta))
-        with patch.object(RT.N, "dia_com_expediente", return_value=True), \
-                patch.object(RT, "arq_completa", return_value=__import__("pathlib").Path("/nao/existe")):
-            self.assertEqual(quinta.weekday() in RT.N.COMPLETA_DIAS, RT.completa_devida(quinta))
+        vespera = datetime(2026, 12, 23, 22)
+        with patch.dict(RT.N.KILL, ativo=False), patch.object(RT.N, "ROTINA_ATIVA", True), \
+                patch.object(RT.N, "dia_com_expediente", return_value=False) as expediente, \
+                patch.object(RT.AN, "dentro_da_rotina", return_value=True), \
+                patch.object(RT.N, "em_thread") as dispara:
+            RT.noturna_relogio(vespera)
+        expediente.assert_called_once_with(vespera.date() + timedelta(days=1))
+        dispara.assert_not_called()
+
 
 
 class TextoRealDoDiarioTests(unittest.TestCase):

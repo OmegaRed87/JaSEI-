@@ -71,11 +71,11 @@ class Programacao(unittest.TestCase):
         durante = []
 
         def reler_simulado(numero, painel):
-            durante.append((tarefa.chave_analise, RT.candidatos_minuciosa()))
+            durante.append((tarefa.chave_analise, RT._candidatos_da_unidade()))
             tarefa.nome = "releitura"
-            durante.append((tarefa.chave_analise, RT.candidatos_minuciosa()))
+            durante.append((tarefa.chave_analise, RT._candidatos_da_unidade()))
             with sei_unidades.usar("GEREST"):
-                durante.append((tarefa.chave_analise, RT.candidatos_minuciosa()))
+                durante.append((tarefa.chave_analise, RT._candidatos_da_unidade()))
 
         with TemporaryDirectory() as tmp, sei_unidades.usar("GERCON"):
             pasta = Path(tmp)
@@ -98,10 +98,10 @@ class Programacao(unittest.TestCase):
                                                   concluir=lambda *a, **kw: None),
             ), patch.dict(RT.ROTINA, em_curso=False), patch.dict(RT.FUNDO, chave=None), \
                  patch.object(AN, "OPUS_PEDIDO", set()):
-                self.assertEqual(RT.candidatos_minuciosa(), [NUMERO])
+                self.assertEqual(RT._candidatos_da_unidade(), [NUMERO])
                 AN.analise_minuciosa(digitos)
                 self.assertIsNone(tarefa.chave_analise)
-                self.assertEqual(RT.candidatos_minuciosa(), [NUMERO])
+                self.assertEqual(RT._candidatos_da_unidade(), [NUMERO])
         chave = ("GERCON", digitos)
         self.assertEqual(durante, [(chave, []), (chave, []), (chave, [NUMERO])])
 

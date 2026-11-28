@@ -40,7 +40,7 @@ def chrome_na_porta():
         return False
 
 
-def reabrir_chrome_fechado(modo=""):
+def reabrir_chrome_fechado(modo="", *, vaga_reservada=False):
     """Chrome do SEI sumiu da porta 9222 (fechado, travou ou a janela não abriu): reabre no modo pedido
     (ou no guardado) e entra no SEI de novo. Devolve True se a porta voltou."""
     if chrome_na_porta() or not (N.BASE / "abrir_chrome_sei.sh").exists():
@@ -54,7 +54,7 @@ def reabrir_chrome_fechado(modo=""):
     ok = chrome_na_porta()
     N.evento("chrome", modo=modo or modo_chrome(), ok=ok, reaberto=True)
     if ok and tem_credencial():
-        entrar_no_sei(avisar=False)
+        entrar_no_sei(avisar=False, vaga_reservada=vaga_reservada)
     return ok
 
 
@@ -159,7 +159,7 @@ def explicar_coleta(codigo, ultimas):
     if codigo == 4 or "CHROME_FECHADO" in texto or "9222" in texto:
         return ("❌ <b>O navegador do SEI está fechado.</b> Toque em 🔑 Abrir o navegador para reabri-lo.",
                 [N.b("🖥️ Abrir Chrome", "go:chrome")])
-    if codigo == 3 or "SEM_SESSAO" in texto or "login" in texto.lower():
+    if codigo in (2, 3) or "SEM_SESSAO" in texto or "login" in texto.lower():
         return ("🔑 <b>O login no SEI caiu.</b> Toque em 🔑 Entrar no SEI para entrar de novo com a senha guardada.",
                 [N.b("🔑 Entrar SEI", "go:entrar")])
     if codigo == 6:
@@ -173,8 +173,8 @@ def explicar_coleta(codigo, ultimas):
 def avisar_erro_admin(codigo, ultimas):
     """Manda ao administrador a explicação com o botão que resolve (abrir Chrome, entrar no SEI)."""
     texto, botoes = explicar_coleta(codigo, ultimas)
-    if texto and botoes:
-        N.enviar(texto, html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [botoes]})
+    if texto and (botoes or codigo == 6) and not N.tarefa_interrompida():
+        N.enviar(texto, html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [botoes]} if botoes else None)
 
 
 def tem_credencial():
@@ -190,24 +190,54 @@ LOGIN = {"falhas": 0, "avisou": False, "recusada": False}   # M-20261107-2: logi
 LOGIN_AVISAR_APOS = 2
 
 
-def entrar_no_sei(avisar=True):
+def entrar_no_sei(avisar=True, *, vaga_reservada=False):
     """Login com a credencial guardada (sem tarefa em andamento). Devolve True se entrou.
     Cada tentativa vira evento("login", ok, motivo). Depois de LOGIN_AVISAR_APOS falhas seguidas o administrador é
     avisado (a qualquer hora); com a credencial recusada pelo SEI, o login automático para até alguém entrar."""
     if not tem_credencial() or N.KILL["ativo"]:    # 🛑 Finalizar tudo: nem login automático
         return False
-    if N.tarefa.ocupada():
+    if N.tarefa.ocupada() and not vaga_reservada:
         N.evento("login", ok=False, motivo=f"não tentou: tarefa em andamento ({N.tarefa.nome})"[:200])
         return False
     if LOGIN["recusada"] and not avisar:
         N.evento("login", ok=False, motivo="não tentou: o SEI recusou a credencial; aguardando login manual")
         return False
     try:
-        p_ = subprocess.run([N.PY, "sei_preparar.py", "entrar"], cwd=N.BASE, capture_output=True, text=True, timeout=120)
+        cmd = [N.PY, "sei_preparar.py", "entrar"]
+        if vaga_reservada:
+            with N.tarefa.trava:
+                if N.KILL["ativo"] or N.tarefa.parar or N.tarefa.proc is not None:
+                    return False
+                p_ = N.tarefa.proc = subprocess.Popen(cmd, cwd=N.BASE, stdout=subprocess.PIPE,
+                                                       stderr=subprocess.STDOUT, text=True)
+            try:
+                stdout, stderr = p_.communicate(timeout=120)
+            except subprocess.TimeoutExpired:
+                p_.kill()
+                p_.communicate()
+                raise
+            finally:
+                with N.tarefa.trava:
+                    N.tarefa.proc = None
+            if N.tarefa.parar or N.KILL["ativo"]:
+                return False
+        else:
+            p_ = subprocess.run(cmd, cwd=N.BASE, capture_output=True, text=True, timeout=120)
+            stdout, stderr = getattr(p_, "stdout", ""), getattr(p_, "stderr", "")
         if p_.returncode == 6:                   # Chrome ocupado: o _preparar.json que existe é de outra execução
             N.evento("login", ok=False, motivo="não tentou: Chrome ocupado por outra execução")
             return False
-        res = json.loads((sei_unidades.raiz(sei_unidades.PADRAO) / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+        try:
+            res = json.loads((sei_unidades.raiz(sei_unidades.PADRAO) / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            res = {}
+        linhas = ((stderr or "") + "\n" + (stdout or "")).strip().splitlines()
+        if p_.returncode != 0:
+            if res.get("ok") and linhas:
+                res["mensagem"] = linhas[-1]
+            res["ok"] = False
+        if not res.get("mensagem"):
+            res["mensagem"] = linhas[-1] if linhas else f"o login terminou com código {p_.returncode}"
     except Exception as e:
         res = {"ok": False, "mensagem": f"não consegui rodar o login ({e})"}
     ok, motivo = bool(res.get("ok")), str(res.get("mensagem", ""))[:200]

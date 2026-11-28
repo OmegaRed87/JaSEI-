@@ -59,19 +59,19 @@ class AvisosRotinaTests(unittest.TestCase):
     def test_rotina_coleta_cada_unidade_no_seu_contexto(self):
         vistos = []
 
-        def coleta(sigla):
+        def coleta(sigla, **kwargs):
             vistos.append((sigla, U.ativa()))
             return 0, None
         with patch.object(sei_bot.N, "CHAT_ID", 0), patch.object(sei_bot.CM, "coletar_unidade", side_effect=coleta), \
              patch.object(sei_bot.CM, "analisar_novos_da_unidade"):
-            sei_bot.CM.rotina_outras_unidades()
-        self.assertEqual(vistos, [("GERCON", "GERCON")])
+            sei_bot.CM.rotina_outras_unidades(completa=True)
+        self.assertEqual(vistos, [("GEREST", "GEREST"), ("GERCON", "GERCON")])
 
     def test_unidade_sem_acesso_avisa_uma_vez(self):
         with patch.object(sei_bot.N, "CHAT_ID", 0), patch.object(sei_bot.CM, "coletar_unidade", return_value=(7, None)), \
              patch.object(sei_bot.CM, "analisar_novos_da_unidade") as analisar:
-            sei_bot.CM.rotina_outras_unidades()
-            sei_bot.CM.rotina_outras_unidades()
+            sei_bot.CM.rotina_outras_unidades(completa=True)
+            sei_bot.CM.rotina_outras_unidades(completa=True)
         avisos = [t for c, t in self.enviados if "Sem acesso" in t and "GERCON" in t]
         self.assertEqual(len(avisos), 1)
         analisar.assert_not_called()

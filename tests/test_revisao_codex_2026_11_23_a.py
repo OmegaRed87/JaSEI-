@@ -85,7 +85,7 @@ class RevisaoCodex(unittest.TestCase):
                           "instrucao_de": lambda *_: "Faça a análise MINUCIOSA", "comando_claude": Mock(),
                           "ambiente_claude": Mock(), "carimbar_modelo": Mock(), "aplicar_calculos": Mock()}),
                     (N, {"modulo_resumo": lambda: sei_resumo, "cwd_claude": lambda: pasta, "evento": Mock(),
-                         "tarefa": Mock(proc=None, parar=False), "enviar": Mock()}),
+                         "tarefa": N.Tarefa(), "enviar": Mock()}),
                     (RT, {"arq_parcial": lambda _: pasta / "parcial.json"}),
                     (Q, {"cota_permite": Mock(return_value=(True, "")), "registrar_uso_claude": Mock()}),
                     (AN.subprocess, {"Popen": Mock(return_value=proc)}),
@@ -132,7 +132,7 @@ class RevisaoCodex(unittest.TestCase):
         proc.communicate.return_value = (json.dumps({"result": marca}), "")
         log = io.StringIO()
         with patch.object(AN, "comando_claude"), patch.object(AN, "ambiente_claude"), \
-                patch.object(N, "cwd_claude"), patch.object(N, "tarefa", Mock(proc=None)), \
+                patch.object(N, "cwd_claude"), patch.object(N, "tarefa", N.Tarefa()), \
                 patch.object(AN.subprocess, "Popen", return_value=proc), redirect_stdout(log):
             self.assertEqual(AN._rodar_claude("Faça a análise MINUCIOSA")[1], marca)
         self.assertNotIn(marca, log.getvalue())
@@ -170,8 +170,8 @@ class RevisaoCodex(unittest.TestCase):
             eventos.append("espera")
             return True
 
-        with patch.object(RT, "candidatos_minuciosa", return_value=[NUMERO]), \
-                patch.object(RT, "completa_devida", return_value=False), \
+        with patch.object(RT, "candidatos_minuciosa", return_value=[("GEREST", NUMERO)]), \
+                patch.object(RT, "_candidatos_da_unidade", return_value=[NUMERO]), \
                 patch.object(AN, "PROFUNDAS_PEDIDAS", []), patch.object(AN, "dentro_da_rotina", return_value=True), \
                 patch.object(AN, "analisar_processo_agora", side_effect=analisar), \
                 patch.object(AN, "corte_de_memoria", return_value=object()), \

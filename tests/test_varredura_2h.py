@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import sei_bot
 import sei_caixa
@@ -20,10 +20,10 @@ class RelogioTests(unittest.TestCase):
                 patch.object(sei_bot.N, "em_thread") as et:
             sei_bot.RT.ROTINA["em_curso"] = False
             sei_bot.RT.conferencia_leve_relogio(agora)
-            return [c.args for c in et.call_args_list]
+            return et.call_args_list
 
     def test_horarios(self):
-        self.assertEqual([(sei_bot.RT.conferencia_leve, "09:00")], self.disparou(datetime(2026, 11, 9, 9, 10)))
+        self.assertEqual([call(sei_bot.RT.conferencia_leve, "09:00", prazo=datetime(2026, 11, 9, 10))], self.disparou(datetime(2026, 11, 9, 9, 10)))
         self.assertEqual([], self.disparou(datetime(2026, 11, 9, 12, 10)))
 
 
@@ -131,7 +131,7 @@ class TriagemInicialTests(unittest.TestCase):
             self.assertEqual([b[0]["callback_data"] for b in botoes], ["pc:2", "pc:9", "pc:1", "go:caixa"])
             self.assertIn("1. <b>2</b> /p_2\n📄 Obras\n<b>Projeto</b>", enviar.call_args.args[0])
             sei_bot.AN.cartoes_da_leve(["2"], [])
-            cartao.assert_called_once_with("2", buscar_no_sei=False)
+            cartao.assert_called_once_with("2", buscar_no_sei=False, cancelar=sei_bot.N.tarefa_interrompida)
 
     def test_triagem_nao_tira_da_fila_da_noite(self):
         with tempfile.TemporaryDirectory() as d:

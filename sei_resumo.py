@@ -2335,9 +2335,9 @@ def ddmm(dia):
     return f"{dia[8:10]}/{dia[5:7]}" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia or "") else (dia or "")
 
 
-def novidades_mensagens(cabecalho=""):
+def novidades_mensagens(cabecalho="", *, dia=None):
     """Resumo visual da última coleta (a partir de _novidades.json)."""
-    dias = sorted(caixa_dir().glob("????-??-??"), reverse=True) if caixa_dir().exists() else []
+    dias = sorted(caixa_dir().glob("????-??-??"), reverse=True) if dia is None else [caixa_dir() / dia]
     pasta_dia = next((d for d in dias if (d / "_novidades.json").exists()), None)
     if not pasta_dia:
         antigo = next((d / "_novidades.txt" for d in dias if (d / "_novidades.txt").exists()), None)

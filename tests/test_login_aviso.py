@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from subprocess import CompletedProcess
 from unittest.mock import patch
 
 import sei_bot
@@ -24,7 +25,7 @@ class LoginTests(unittest.TestCase):
     def tentar(self, res):
         (self.base / "envios" / "_preparar.json").write_text(json.dumps(res), encoding="utf-8")
         with patch.object(sei_unidades, "BASE", self.base), patch.object(sei_bot.SC, "tem_credencial", return_value=True), \
-                patch.object(sei_bot.subprocess, "run"), \
+                patch.object(sei_bot.subprocess, "run", return_value=CompletedProcess([], 0 if res["ok"] else 1, "", "")), \
                 patch.object(sei_bot.N, "evento", side_effect=lambda t, **k: self.eventos.append((t, k))), \
                 patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: self.avisos.append(t)):
             return sei_bot.SC.entrar_no_sei(avisar=False)

@@ -53,7 +53,7 @@ class ProgramacaoTests(unittest.TestCase):
             for obj, valores in (
                 (AN, {"PROFUNDAS_PEDIDAS": [], "OPUS_PEDIDO": set(), "dentro_da_rotina": lambda **_: bool(AN.PROFUNDAS_PEDIDAS),
                       "analisar_processo_agora": analisar}),
-                (RT, {"ROTINA": {"em_curso": True}, "completa_devida": Mock(return_value=False),
+                (RT, {"ROTINA": {"em_curso": True},
                       "candidatos_minuciosa": Mock(return_value=[])}),
                 (N, {"tarefa": Mock(parar=False), "enviar": Mock(), "evento": registrar,
                      "ATUAL": Mock(chat=1)}),
