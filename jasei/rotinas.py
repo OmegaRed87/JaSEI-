@@ -1100,8 +1100,8 @@ def _rotina_noturna():
             AN.analisar_caixa_em_lotes()
         return
     try:                                      # 2026-11: as outras caixas (GERCON, GERAAM, DIRPPO) antes da GEREST
-        CM.rotina_outras_unidades()
-    except Exception as e:
+        CM.rotina_outras_unidades(com_padrao=not (completa_nesta_noite() and completa_devida()))
+    except Exception as e:                    # 2026-11-28.1: com_padrao = a análise da GEREST corre junto da leitura das outras
         N.evento("erro", onde="rotina outras unidades", erro=repr(e)[:300])
     if completa_nesta_noite() and completa_devida():   # M-20261107-3: já é hora da completa: vai direto a ela (uma
         marcar_completa()                                # varredura só); a análise das novidades vem depois dela

@@ -814,11 +814,53 @@ def analisar_novos_da_unidade(sigla):
         AN._analisar_caixa_em_lotes(True, None, None, False, False)
 
 
-def rotina_outras_unidades():
-    """Antes da rotina da GEREST: as outras caixas com gente ligada. Sem acesso no SEI, avisa uma vez por dia."""
+def rotina_outras_unidades(com_padrao=False):
+    """Antes da rotina da GEREST: as outras caixas com gente ligada. Sem acesso no SEI, avisa uma vez por dia.
+    2026-11-28.1 (dono): leitura e análise em paralelo — enquanto o Chrome lê a caixa seguinte, o Claude analisa a que
+    acabou de ser lida (uma análise por vez: o Pi tem pouca memória e o painel da tarefa é um só). Volta só quando a
+    última análise terminar."""
+    import queue
+    fila = queue.Queue()
+
+    def analisar_em_ordem():
+        while True:
+            sigla = fila.get()
+            if sigla is None:
+                return
+            if N.KILL["ativo"]:
+                continue
+            espera = time.time() + 30 * 60          # revisão Codex/agy: ocupa a vaga da tarefa (o /parar alcança a
+            while not N.tarefa.ocupar(f"análise da caixa {sigla}"):   # análise e um /analisar manual não roda junto)
+                if N.KILL["ativo"] or time.time() > espera:
+                    break
+                time.sleep(20)
+            else:
+                try:
+                    analisar_novos_da_unidade(sigla)
+                except Exception as e:
+                    N.evento("erro", onde="análise da unidade em paralelo", unidade=sigla, erro=repr(e)[:300])
+                finally:
+                    N.tarefa.liberar()
+                continue
+            N.evento("rotina", etapa="analise_unidade_pulada", unidade=sigla, tarefa=N.tarefa.nome)
+
+    if com_padrao:                                 # a GEREST já foi lida (verificação de 2 em 2 h): começa por ela
+        fila.put(sei_unidades.PADRAO)              # enquanto o Chrome lê as outras caixas
+    analista = threading.Thread(target=analisar_em_ordem, name="analise-outras-caixas", daemon=True)
+    analista.start()
+    try:
+        _ler_outras_unidades(fila)
+    finally:
+        fila.put(None)
+        analista.join()
+
+
+def _ler_outras_unidades(fila):
     hoje = date.today().isoformat()
     sem_acesso = []
     for sigla in unidades_coletadas():
+        if N.KILL["ativo"]:
+            break                                  # 🛑 Finalizar tudo: nenhuma caixa nova no SEI (revisão Codex/agy)
         if sigla == sei_unidades.PADRAO:
             continue
         with sei_unidades.usar(sigla):
@@ -835,7 +877,7 @@ def rotina_outras_unidades():
                     sem_acesso.append(sigla)
                 continue
             if codigo == 0:
-                analisar_novos_da_unidade(sigla)
+                fila.put(sigla)                    # analisa em paralelo com a leitura da próxima caixa
     if sem_acesso:                                 # um aviso só por noite, com todas as caixas sem acesso
         um = len(sem_acesso) == 1
         N.enviar(f"🔒 Sem acesso no SEI {'à caixa' if um else 'às caixas'} {', '.join(sem_acesso)}: o seu login ainda não "
