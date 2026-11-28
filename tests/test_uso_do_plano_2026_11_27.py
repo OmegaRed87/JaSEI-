@@ -661,6 +661,16 @@ class RestricaoTemporaria2026112712(_BasePlano):
         self.assertEqual("", CC.restricao("conta3", datetime(2026, 11, 28, 9, 0)))      # venceu
         self.assertEqual("", CC.restricao("conta1", datetime(2026, 11, 27, 20, 30)))
 
+    def test_teto_da_janela_de_5h_por_conta(self):
+        d = CC.ler(criar=True)
+        d["restricoes"] = {"conta3": {"ate": "2026-11-29T08:00", "sessao_max": 0.70, "semana_max": 0.60}}
+        d["uso"] = {"conta3": {"semana_pct": 0.40, "sessao_pct": 0.71, "sessao_reinicia": "2026-11-28T22:00"}}
+        CC._gravar(d)
+        self.assertIn("70 % do limite de 5 h", CC.restricao("conta3", datetime(2026, 11, 28, 21, 0)))
+        self.assertEqual("", CC.restricao("conta3", datetime(2026, 11, 28, 22, 5)))     # janela virou
+        d = CC.ler(); d["uso"]["conta3"]["sessao_pct"] = 0.5; CC._gravar(d)
+        self.assertEqual("", CC.restricao("conta3", datetime(2026, 11, 28, 21, 0)))
+
 
 if __name__ == "__main__":
     unittest.main()

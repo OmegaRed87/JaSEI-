@@ -158,7 +158,7 @@ def _registrar_troca(de, para, motivo="", por="troca automática", agora=None):
 
 def restricao(pid, agora=None):
     """2026-11-27.12 (dono): regra temporária por conta em contas_claude.json["restricoes"][pid] =
-    {"ate": ISO, "so_noite": bool, "semana_max": fração}. Devolve o motivo do bloqueio ou "" (vencida = sem efeito)."""
+    {"ate": ISO, "so_noite": bool, "semana_max": fração, "sessao_max": fração}. Devolve o motivo do bloqueio ou "" (vencida = sem efeito)."""
     import jasei.cota_claude as Q
     agora = agora or datetime.now()
     d = ler()
@@ -168,10 +168,16 @@ def restricao(pid, agora=None):
         return ""
     if r.get("so_noite") and Q.periodo_atual(agora) != "noturna":
         return f"regra temporária do dono: de dia a {nome(pid).lower()} não é usada (até {fim:%d/%m %H:%M})"
+    u = (d.get("uso") or {}).get(pid) or {}
     teto = r.get("semana_max")
-    w = ((d.get("uso") or {}).get(pid) or {}).get("semana_pct")
+    w = u.get("semana_pct")
     if teto is not None and w is not None and w >= teto:
         return f"regra temporária do dono: a {nome(pid).lower()} vai até {teto * 100:.0f} % da semana (está em {w * 100:.0f} %)"
+    teto_s, s = r.get("sessao_max"), u.get("sessao_pct")   # 2026-11-28.5: teto da janela de 5 h por conta
+    vira = _hora(u.get("sessao_reinicia"))
+    if teto_s is not None and s is not None and s >= teto_s and not (vira and agora >= vira):
+        return (f"regra temporária do dono: a {nome(pid).lower()} vai até {teto_s * 100:.0f} % do limite de 5 h "
+                f"(está em {s * 100:.0f} %)")
     return ""
 
 
