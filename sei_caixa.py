@@ -1184,20 +1184,39 @@ def limpar_pagina(texto, titulo):
     return corpo if len(corpo) >= 20 else SEM_TEXTO
 
 
+CONTEUDO_GIGANTE_BYTES = 2_000_000   # stream de conteúdo da página acima disso: desenho vetorial pesado
+
+
+def conteudo_gigante(pdf, n):
+    try:
+        return sum(len(pdf.xref_stream(x) or b"") for x in pdf[n].get_contents()) > CONTEUDO_GIGANTE_BYTES
+    except Exception:
+        return False
+
+
 def dividir_pdf(dados):
     """Divide o PDF do processo pelos marcadores (um por documento)."""
     if PdfReader is None:
         raise RuntimeError("pypdf não instalado")
     leitor = PdfReader(io.BytesIO(dados))
-    paginas = [corrigir_texto(p.extract_text() or "") for p in leitor.pages]
-    grandes = [n for n, p in enumerate(leitor.pages) if max(float(p.mediabox.width), float(p.mediabox.height)) > A3_PONTOS * 1.05]
-    if grandes and fitz is not None:             # prancha > A3 do processo: texto por linha (PyMuPDF) no lugar do pypdf
+    grandes = {n for n, p in enumerate(leitor.pages) if max(float(p.mediabox.width), float(p.mediabox.height)) > A3_PONTOS * 1.05}
+    pdf = None
+    if fitz is not None:
         try:
             pdf = fitz.open(stream=dados, filetype="pdf")
-            for n in grandes:
-                paginas[n] = corrigir_texto(texto_pagina(pdf[n]))
         except Exception:
-            pass                                 # fica o texto do pypdf
+            pdf = None
+    paginas = []
+    for n, p in enumerate(leitor.pages):
+        # 2026-11-28.2: prancha > A3 e página de conteúdo gigante (desenho vetorial) vão direto para a PyMuPDF: a pypdf
+        # ficava 30+ min e passava de 1,2 GB numa prancha da GERAAM (23.18.000001134-7) e a guarda de memória matava
+        if pdf is not None and (n in grandes or conteudo_gigante(pdf, n)):
+            try:
+                paginas.append(corrigir_texto(texto_pagina(pdf[n])))
+                continue
+            except Exception:
+                pass
+        paginas.append(corrigir_texto(p.extract_text() or ""))
     marcos = []
     for item in leitor.outline:
         if isinstance(item, list):
