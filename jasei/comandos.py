@@ -545,6 +545,8 @@ def gerar_e_enviar_planilha(legenda_extra=""):
                     and filtro.visiveis <= atual.visiveis):
                 planilha = next(diretorio.glob("planilha_caixa_*.xlsx"))
                 N.enviar_arquivo(planilha, f"📊 Planilha da caixa {sei_unidades.ativa()} · dados do seu acesso")
+            else:
+                N.enviar("🔒 Seu acesso aos dados da caixa mudou durante a geração. Solicite a planilha novamente.")
         return
     r = subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True)
     saida = (r.stdout + r.stderr).strip()

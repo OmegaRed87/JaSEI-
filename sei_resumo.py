@@ -2191,7 +2191,7 @@ def painel(eu=None, *, pode_ver=None):
         linhas.append(f"👤 Atribuídos a você: <b>{meus}</b>")
     urg = sorted((v for v in todas if prazo_urgente(v.get("_prazo"))), key=lambda v: v["_prazo"]["_data"])
     if urg:
-        itens = [item_gerencial(v, "📅 " + h(prazo_txt(v["_prazo"]))) for v in urg]
+        itens = [item_gerencial(v, "📅 " + h(prazo_txt(v["_prazo"])), pessoas=pode_ver is None) for v in urg]
         linhas += ["", limitar_itens("<b>Prazos</b>", itens, 3000, separador=ENTRE_ITENS)]
     linhas += ["", "<i>Toque num grupo para ver a lista.</i>"]
     if meus:

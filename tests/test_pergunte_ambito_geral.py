@@ -101,7 +101,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
 
     def test_historico_restrito_e_indices_reais_mesmo_com_varredura_parcial(self):
         self.processo("DIRPPO", FECHADO, "2026-11-22", restrito=True, em_caixa=False, assunto="SEGREDO")
-        self.processo("DIRPPO", FECHADO, "2026-11-24", assunto="COPIA-PUBLICA")
+        self.processo("DIRPPO", FECHADO, "2026-11-24", em_caixa=False, assunto="COPIA-PUBLICA")
         self.processo("GERCON", FECHADO, "2026-11-24", assunto="COPIA-EM-OUTRA-CAIXA")
         self.processo("DIRPPO", ABERTO, "2026-11-24", assunto="VISIVEL")
         self.processo("DIRPPO", MAIS_NOVO, "2026-11-26")
@@ -129,6 +129,41 @@ class PergunteAmbitoGeral(unittest.TestCase):
         (processo / "andamentos.txt").write_text("26/11 | SEINFRA/GERCON | servidor | Recebido\n", encoding="utf-8")
         self.comando()
         self.assertTrue((self.consulta / "DIRPPO" / processo.parent.name / processo.name / "dados.json").is_file())
+
+    def test_melhor_coleta_define_o_acesso_ao_restrito_historico_da_mesma_caixa(self):
+        casos = (
+            (ABERTO, True, False, ("antiga", "recente")),
+            (FECHADO, True, False, ("recente", "antiga")),
+            (OUTRA_CAIXA, False, False, ("antiga", "recente")),
+            (MAIS_NOVO, True, True, ("recente", "antiga")),
+        )
+        for numero, completa, restrita, ordem in casos:
+            with self.subTest(numero=numero, completa=completa, restrita=restrita, ordem=ordem):
+                for coleta in ordem:
+                    recente = coleta == "recente"
+                    pasta = self.processo("GERCON", numero, "2026-11-25" if recente else "2026-11-24",
+                                          restrito=restrita if recente else not restrita,
+                                          em_caixa=recente)
+                    if not completa:
+                        arquivo = pasta / "dados.json"
+                        reg = json.loads(arquivo.read_text())
+                        reg.pop("andamentos")
+                        arquivo.write_text(json.dumps(reg))
+                    if not recente:
+                        (pasta / "andamentos.txt").write_text("24/11 | SEINFRA/GEREST | u | Recebido\n")
+                self.processo("GEREST", numero, assunto="Cópia pública de outra caixa")
+                for chat, permitido in ((123, True), (125, False)):
+                    self.assertEqual(US.pode_ver_processo(chat, numero), permitido)
+                    self.assertEqual(US.filtro_exportacao(chat)(numero), permitido)
+
+    def test_coleta_publica_fora_da_caixa_autoriza_pelo_tramite_atual(self):
+        velha = self.processo("GERCON", FECHADO, "2026-11-24", restrito=True, em_caixa=False)
+        atual = self.processo("GERCON", FECHADO, em_caixa=False)
+        (velha / "andamentos.txt").write_text("24/11 | SEINFRA/GEREST | u | Recebido\n")
+        (atual / "andamentos.txt").write_text("25/11 | SEINFRA/GERAAM | u | Recebido\n")
+        self.assertFalse(US.pode_ver_processo(123, FECHADO))
+        self.assertTrue(US.pode_ver_processo(124, FECHADO))
+        self.assertFalse(US.pode_ver_processo(125, FECHADO))
 
     def test_processo_restrito_de_outra_caixa_nega_cartao_e_busca_no_sei(self):
         self.processo("GERAAM", FECHADO, restrito=True, assunto="SEGREDO")
@@ -331,7 +366,33 @@ class PergunteAmbitoGeral(unittest.TestCase):
         arquivo.assert_not_called()
         self.assertIn("Tente de novo em instantes", enviar.call_args.args[0])
 
-    def test_gargalos_e_reuniao_omitem_nomes_e_botoes_nominais(self):
+    def test_planilha_avisa_se_o_acesso_muda_durante_a_geracao(self):
+        import sei_planilha
+
+        self.processo("GERCON", ABERTO).parent.joinpath("_indice.tsv").touch()
+        self.processo("GERCON", FECHADO)
+        gerar = sei_planilha.main
+        for mudanca in ("visibilidade", "lotacao"):
+            with self.subTest(mudanca=mudanca):
+                def gerar_e_mudar_acesso(**kwargs):
+                    resultado = gerar(**kwargs)
+                    self.assertEqual(resultado, 0)
+                    self.assertEqual(len(list(kwargs["diretorio"].glob("planilha_caixa_*.xlsx"))), 1)
+                    if mudanca == "visibilidade":
+                        self.processo("GERAAM", FECHADO, restrito=True)
+                    else:
+                        self.usuarios["123"].update(lotacao="GEREST", extras=[])
+                        self.gravar_usuarios()
+                    return resultado
+
+                with (U.usar("GERCON"), patch.object(sei_planilha, "main", side_effect=gerar_e_mudar_acesso),
+                      patch.object(N, "enviar") as enviar, patch.object(N, "enviar_arquivo") as arquivo):
+                    sei_bot.CM.gerar_e_enviar_planilha()
+                arquivo.assert_not_called()
+                enviar.assert_called_once()
+                self.assertIn("mudou durante a geração", enviar.call_args.args[0])
+
+    def test_paineis_gerenciais_omitem_nomes_e_botoes_nominais(self):
         from datetime import datetime, timedelta
         from sei_texto import so_digitos
 
@@ -341,6 +402,8 @@ class PergunteAmbitoGeral(unittest.TestCase):
         with U.usar("GERCON"):
             estado = U.raiz() / "estado"
             (estado / f"{pasta.name}.json").write_text(json.dumps({"pasta": str(pasta), "em_caixa": True}))
+            (estado / "_prazos.json").write_text(json.dumps({
+                so_digitos(ABERTO): {"data": agora.date().isoformat(), "motivo": "Revisão urgente"}}))
             (estado / "_gestao.json").write_text(json.dumps({so_digitos(ABERTO): {
                 "etapa": "chefia", "etapa_desde": desde, "responsavel": "Alice Reservada",
                 "historico": [{"em": agora.isoformat(), "de": "triagem", "para": "chefia",
@@ -353,12 +416,50 @@ class PergunteAmbitoGeral(unittest.TestCase):
                     enviar.reset_mock()
                     sei_bot.GS.cmd_reuniao()
                     reuniao = str(enviar.call_args_list)
+                    enviar.reset_mock()
+                    sei_bot.RO.tratar({"chat": {"id": chat}, "text": "/pendencias"})
+                    pendencias = str(enviar.call_args_list)
                 self.assertIn("Estoque por etapa", gargalos)
                 self.assertIn("Mudança registrada", reuniao)
                 self.assertEqual("Alice Reservada" in gargalos, chat == 999)
                 self.assertEqual("Alice Rese (" in gargalos, chat == 999)
                 self.assertEqual("Alice Reservada" in reuniao, chat == 999)
                 self.assertEqual("Bruno Reservado" in reuniao, chat == 999)
+                self.assertIn("Revisão urgente", pendencias)
+                self.assertEqual("Alice Reservada" in pendencias, chat == 999)
+
+    def test_gravacoes_de_profundas_publicam_com_temporarios_distintos(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        rotinas = sei_bot.RT
+        destino = self.base / "_profundas.json"
+        anterior = {"anterior": {"ids": ["0"]}}
+        versoes = [{"um": {"ids": ["1"]}}, {"dois": {"ids": ["2"]}}]
+        destino.write_text(json.dumps(anterior))
+        barreira = Barrier(2, timeout=5)
+        substituir = N.os.replace
+
+        def publicar(tmp, alvo):
+            barreira.wait()
+            self.assertEqual(tmp.parent, destino.parent)
+            self.assertIn(json.loads(tmp.read_text()), versoes)
+            self.assertEqual(json.loads(destino.read_text()), anterior)
+            barreira.wait()
+            return substituir(tmp, alvo)
+
+        with patch.object(rotinas, "arq_profundas", return_value=destino):
+            with patch.object(N.os, "replace", publicar), ThreadPoolExecutor(max_workers=2) as executor:
+                trabalhos = [executor.submit(rotinas._gravar_profundas, versao) for versao in versoes]
+                for trabalho in trabalhos:
+                    trabalho.result()
+            self.assertIn(json.loads(destino.read_text()), versoes)
+            with patch.object(N.os, "replace", side_effect=OSError("falha na publicação")):
+                antes = destino.read_bytes()
+                with self.assertRaises(OSError):
+                    rotinas._gravar_profundas(anterior)
+                self.assertEqual(destino.read_bytes(), antes)
+        self.assertFalse(list(self.base.glob("*.tmp")))
 
     def test_sem_caixa_autorizada_nao_abre_a_caixa_selecionada(self):
         with patch.dict(vars(N.ATUAL), chat=127), U.usar("GEREST"):

@@ -11,7 +11,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import tempfile
 import threading
 import time
 import urllib.error
@@ -832,9 +831,7 @@ def pastas_recentes():
 
 
 def _gravar_profundas(dados):
-    tmp = arq_profundas().with_suffix(".tmp")
-    tmp.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(arq_profundas())
+    N._gravar_json_atomico(arq_profundas(), dados)
 
 
 def ler_profundas():
