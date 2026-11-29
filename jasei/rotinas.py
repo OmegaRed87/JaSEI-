@@ -1707,15 +1707,20 @@ def parar_recuperacao():
     return parada is not None
 
 
-ARQ_EXECUCAO = N.BASE / "estado" / "_execucao.json"
+ARQ_EXECUCAO = None                     # 2026-11-28.7: None = N.BASE/estado/_execucao.json lido na hora (teste que troca BASE não grava na produção)
+
+
+def arq_execucao():
+    return ARQ_EXECUCAO or N.BASE / "estado" / "_execucao.json"
 
 
 def gravar_execucao():
     """Retrato do que o robô está fazendo (tarefa, rotina, profunda contínua), regravado a cada 20 s. Se o robô
     cair ou for reinstalado, o retrato que sobra diz o que foi interrompido."""
     try:
-        ARQ_EXECUCAO.parent.mkdir(parents=True, exist_ok=True)
-        N._gravar_json_atomico(ARQ_EXECUCAO, {
+        arq = arq_execucao()
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(arq, {
             "em": datetime.now().isoformat(timespec="seconds"), "tarefa": N.tarefa.nome,
             "tarefa_desde": datetime.fromtimestamp(N.tarefa.inicio).isoformat(timespec="minutes")
             if N.tarefa.nome and N.tarefa.inicio else "",
@@ -1735,7 +1740,7 @@ def laco_execucao():
 def ler_interrupcao():
     """No início do main, antes de o laço regravar: o que estava em andamento quando o robô parou."""
     try:
-        ex = json.loads(ARQ_EXECUCAO.read_text(encoding="utf-8"))
+        ex = json.loads(arq_execucao().read_text(encoding="utf-8"))
     except Exception:
         ex = {}
     try:
