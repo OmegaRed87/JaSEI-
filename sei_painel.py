@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlsplit
 import sei_painel_acesso as A
 import sei_painel_dados as D
 import sei_unidades
+import sei_visibilidade
 
 PORTA = 8789
 PAGINA = Path(__file__).resolve().parent / "painel"
@@ -232,11 +233,16 @@ class Atendente(BaseHTTPRequestHandler):
     def _dados(self, s, camada, unidade, chave, funcao, siglas):
         A.registrar_acesso(s["quem"], "consulta", camada=camada, unidade=unidade, ip=self._ip())
         try:
-            dados = D.em_cache(chave, funcao, siglas=siglas)
+            dados = D.em_cache(chave, funcao, siglas=siglas) if s["permissoes"].get("admin") else funcao()
         except Exception as e:
             print(f"[painel] erro em {chave}: {type(e).__name__}: {e}", flush=True)
             return self._responder(500, {"erro": "Não consegui montar os números agora."})
         self._responder(200, dados)
+
+    @staticmethod
+    def _recorte(s):
+        perm = s["permissoes"]
+        return {} if perm.get("admin") else {"pode_ver": sei_visibilidade.filtro_caixas(perm.get("restritos", ()))}
 
     def do_GET(self):
         url = urlsplit(self.path)
@@ -285,7 +291,7 @@ class Atendente(BaseHTTPRequestHandler):
             return self._responder(200, eu)
         if nome == "api/geral":
             s = self._exigir(1)
-            return s and self._dados(s, 1, None, "geral", D.geral, list(sei_unidades.perfis()))
+            return s and self._dados(s, 1, None, "geral", lambda: D.geral(**self._recorte(s)), list(sei_unidades.perfis()))
         if nome == "api/apresentacao":
             s = self._exigir(1)
             if not s:
@@ -305,7 +311,7 @@ class Atendente(BaseHTTPRequestHandler):
             s = self._exigir(2)
             if s:
                 linhas = s["permissoes"]["linhas"]
-                self._dados(s, 2, None, "comparativo|" + ",".join(sorted(linhas)), lambda: D.comparativo(linhas), linhas)
+                self._dados(s, 2, None, "comparativo|" + ",".join(sorted(linhas)), lambda: D.comparativo(linhas, **self._recorte(s)), linhas)
             return
         if nome == "api/unidade":
             s = self._exigir()
@@ -316,8 +322,8 @@ class Atendente(BaseHTTPRequestHandler):
                 return self._responder(404, {"erro": "Unidade não encontrada."})
             if 3 not in perm["camadas"] or sigla not in perm["unidades"]:
                 return self._responder(403, {"erro": "Você não tem acesso a esta unidade."})
-            pessoas = sigla in perm["pessoas"]
-            return self._dados(s, 3, sigla, f"unidade|{sigla}|{pessoas}", lambda: D.unidade(sigla, pessoas), [sigla])
+            pessoas = bool(perm.get("admin"))
+            return self._dados(s, 3, sigla, f"unidade|{sigla}|{pessoas}", lambda: D.unidade(sigla, pessoas, **self._recorte(s)), [sigla])
         self._responder(404, {"erro": "Não encontrado."})
 
     def do_POST(self):

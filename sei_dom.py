@@ -797,7 +797,7 @@ def montar_partes(eds, limite=PARTE_CHARS):
 
 PEDIDOS = {
     "padrao": ("o que afeta a SEINFRA e os servidores",
-               "Quem lê é servidor da GEREST (Gerência de Estudos e Projetos) da SEINFRA (Secretaria Municipal de "
+               "Quem lê trabalha na SEINFRA (Secretaria Municipal de "
                "Infraestrutura Urbana) da Prefeitura de Goiânia. Marque com ★ os atos que: (1) citam as palavras monitoradas "
                "acompanhadas; (2) são da SEINFRA ou a afetam (nomeações, exonerações, chefias, portarias, estrutura, licitações e "
                "contratos de obras e infraestrutura); (3) afetam os servidores municipais em geral (salário, reajuste, "

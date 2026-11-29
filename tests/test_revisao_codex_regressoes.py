@@ -223,6 +223,9 @@ class RevisaoCodexTests(unittest.TestCase):
              patch.object(pergunte, "_pergunta_bloqueada", return_value=False), \
              patch.object(pergunte.AN, "achar_claude", return_value=True), \
              patch.object(pergunte.N, "ATUAL", SimpleNamespace(chat=98)), \
+             patch.object(pergunte.US, "nivel_de", return_value="servidor"), \
+             patch.object(pergunte.US, "unidades_do_chat", return_value=["GERCON", "GEREST"]), \
+             patch.object(pergunte.US, "unidade_ativa_de", return_value="GERCON"), \
              patch.object(pergunte.N, "enviar", side_effect=OSError("Telegram")), \
              patch.object(pergunte, "_responder_ja_sei", side_effect=[RuntimeError("Claude"), None]) as responder:
             pergunte.responder_ja_sei("primeira")
@@ -575,10 +578,18 @@ class RevisaoCodexTests(unittest.TestCase):
 
         unidades = []
         rel = Mock()
-        rel.gerar.side_effect = lambda _: unidades.append(sei_unidades.ativa()) or (None, "sem PDF")
+        rel.texto_semana.return_value = "Resumo"
+
+        def gerar(_):
+            unidades.append(sei_unidades.ativa())
+            if len(unidades) == 1:
+                raise OSError("sem PDF")
+            return None, "sem PDF"
+
+        rel.gerar.side_effect = gerar
         timer = Mock()
         with patch.object(relatorios, "modulo_relatorio", return_value=rel), \
-             patch.object(relatorios, "destinatarios_relatorio", return_value=[]), \
+             patch.object(relatorios, "destinatarios_relatorio", return_value=[relatorios.N.CHAT_ID]), \
              patch.object(relatorios.N, "enviar"), \
              patch.object(relatorios.threading, "Timer", return_value=timer) as agendar:
             with sei_unidades.usar("GERCON"):
@@ -586,6 +597,9 @@ class RevisaoCodexTests(unittest.TestCase):
             with sei_unidades.usar("GEREST"):
                 agendar.call_args.args[1]()
         self.assertEqual(["GERCON", "GERCON"], unidades)
+        self.assertEqual(2, rel.texto_semana.call_count)
+        self.assertEqual(3600, agendar.call_args.args[0])
+        agendar.assert_called_once()
         self.assertIs(timer.daemon, True)
 
     def test_varredura_mantem_vaga_e_consumo_da_fila_da_noite(self):

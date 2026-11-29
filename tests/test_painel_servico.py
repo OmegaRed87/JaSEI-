@@ -33,9 +33,9 @@ class Base(unittest.TestCase):
                  patch.object(A, "ARQ_TELEGRAM", self.tel), patch.object(A, "ARQ_ACESSOS", self.d / "acessos.jsonl"),
                  patch.object(P, "PAGINA", self.d / "pagina"), patch.object(P, "TEMPO_MINIMO_PEDIR", 0),
                  patch.object(A, "ENDERECO_PUBLICO", ""), patch.object(D, "_marca", return_value="-"),
-                 patch.object(D, "unidade", side_effect=lambda s, p: self.chamadas.append(("unidade", s, p)) or {"u": s, "p": p}),
-                 patch.object(D, "comparativo", side_effect=lambda s: self.chamadas.append(("comp", list(s))) or {"c": 1}),
-                 patch.object(D, "geral", side_effect=lambda: self.chamadas.append(("geral",)) or {"g": 1}),
+                 patch.object(D, "unidade", side_effect=lambda s, p, **_: self.chamadas.append(("unidade", s, p)) or {"u": s, "p": p}),
+                 patch.object(D, "comparativo", side_effect=lambda s, **_: self.chamadas.append(("comp", list(s))) or {"c": 1}),
+                 patch.object(D, "geral", side_effect=lambda **_: self.chamadas.append(("geral",)) or {"g": 1}),
                  patch.object(P, "enviar_telegram", side_effect=lambda c, t, l: self.enviados.append((c, t, l)) or True)]
         for p in fakes:
             p.start()
@@ -172,7 +172,7 @@ class TestPainelServico(Base):
         self.assertEqual(r.status, 403)
         self.assertEqual(self.chamadas, [])
         r, d = self.req("GET", f"/painel/api/unidade?sigla={PROPRIA}", cookie=t)
-        self.assertEqual((r.status, json.loads(d)["p"]), (200, True))
+        self.assertEqual((r.status, json.loads(d)["p"]), (200, False))
 
     def test_servidor_sem_pessoas(self):
         r, d = self.req("GET", f"/painel/api/unidade?sigla={PROPRIA}", cookie=self.sessao_de(12))
@@ -319,11 +319,12 @@ class TestPainelServico(Base):
         self.assertEqual([(x["quem"], x["camada"], x["unidade"], x["ip"]) for x in linhas],
                          [("d1", 3, PROPRIA, "127.0.0.1"), ("d1", 1, None, "127.0.0.1")])
 
-    def test_dados_usam_cache_com_siglas(self):
-        t = self.sessao_de(11)
+    def test_so_admin_usa_cache_com_siglas(self):
         with patch.object(D, "em_cache", side_effect=lambda c, f, **k: f()) as em:
-            self.req("GET", f"/painel/api/unidade?sigla={PROPRIA}", cookie=t)
-            self.req("GET", "/painel/api/geral", cookie=t)
+            for chat in (11, 13):
+                token = self.sessao_de(chat)
+                self.req("GET", f"/painel/api/unidade?sigla={PROPRIA}", cookie=token)
+                self.req("GET", "/painel/api/geral", cookie=token)
         self.assertEqual([c.kwargs["siglas"] for c in em.call_args_list], [[PROPRIA], SIGLAS])
 
     def test_sair_encerra_sessao(self):

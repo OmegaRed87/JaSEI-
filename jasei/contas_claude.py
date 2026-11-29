@@ -691,10 +691,21 @@ def _linha_uso(l):
     return f"5 h: {_pct(l.get('sessao_pct'))} · semana: {_pct(l.get('semana_pct'))}" + (f" · lido às {quando}" if quando else "")
 
 
+DIAS_CURTOS = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+
+
+def _vira(txt, dia=False):
+    """' · vira às 10:50' (5 h) ou ' · vira dom 29/11 às 20:00' (semana); '' sem horário lido."""
+    t = _hora(txt)
+    if not t:
+        return ""
+    return f" · vira {DIAS_CURTOS[t.weekday()]} {t:%d/%m} às {t:%H:%M}" if dia else f" · vira às {t:%H:%M}"
+
+
 def _linhas_uso(l):
     quando = (l.get("lido_em") or "")[11:16]
-    out = [f"    ⏱️ Limite de 5 h: {_pct(l.get('sessao_pct'))}",
-           f"    📅 Semana: {_pct(l.get('semana_pct'))}"]
+    out = [f"    ⏱️ Limite de 5 h: {_pct(l.get('sessao_pct'))}" + _vira(l.get("sessao_reinicia")),
+           f"    📅 Semana: {_pct(l.get('semana_pct'))}" + _vira(l.get("semana_reinicia"), dia=True)]
     if quando:
         out.append(f"    🕒 Lido às {quando}")
     return out

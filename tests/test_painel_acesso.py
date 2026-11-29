@@ -11,21 +11,21 @@ import sei_unidades
 TODAS = list(sei_unidades.perfis())
 CASOS = [
     ({"nivel": "admin", "unidades": TODAS},
-     {"camadas": [1, 2, 3], "unidades": TODAS, "pessoas": TODAS, "linhas": TODAS, "admin": True}),
-    ({"convidado": "prefeito"}, {"camadas": [1], "unidades": [], "pessoas": [], "linhas": [], "admin": False}),
-    ({"convidado": "secretario"}, {"camadas": [1, 2, 3], "unidades": TODAS, "pessoas": [], "linhas": TODAS, "admin": False}),
+     {"camadas": [1, 2, 3], "unidades": TODAS, "pessoas": TODAS, "restritos": TODAS, "linhas": TODAS, "admin": True}),
+    ({"convidado": "prefeito"}, {"camadas": [1], "unidades": [], "pessoas": [], "restritos": [], "linhas": [], "admin": False}),
+    ({"convidado": "secretario"}, {"camadas": [1, 2, 3], "unidades": TODAS, "pessoas": [], "restritos": [], "linhas": TODAS, "admin": False}),
     ({"nivel": "diretor", "unidades": ["DIRPPO"]},
-     {"camadas": [1, 2, 3], "unidades": ["DIRPPO"], "pessoas": ["DIRPPO"], "linhas": ["DIRPPO"], "admin": False}),
+     {"camadas": [1, 2, 3], "unidades": ["DIRPPO"], "pessoas": [], "restritos": ["DIRPPO"], "linhas": ["DIRPPO"], "admin": False}),
     ({"nivel": "gerente", "unidades": ["GEREST"]},
-     {"camadas": [1, 2, 3], "unidades": ["GEREST"], "pessoas": ["GEREST"], "linhas": ["GEREST"], "admin": False}),
+     {"camadas": [1, 2, 3], "unidades": ["GEREST"], "pessoas": [], "restritos": ["GEREST"], "linhas": ["GEREST"], "admin": False}),
     ({"nivel": "servidor", "unidades": ["GEREST"]},
-     {"camadas": [1, 3], "unidades": ["GEREST"], "pessoas": [], "linhas": [], "admin": False}),
+     {"camadas": [1, 3], "unidades": ["GEREST"], "pessoas": [], "restritos": ["GEREST"], "linhas": [], "admin": False}),
     ({"nivel": "observador", "unidades": ["GERCON"]},
-     {"camadas": [1, 3], "unidades": ["GERCON"], "pessoas": [], "linhas": [], "admin": False}),
+     {"camadas": [1, 3], "unidades": ["GERCON"], "pessoas": [], "restritos": ["GERCON"], "linhas": [], "admin": False}),
     ({"nivel": "completo", "unidades": ["GEREST"]},   # nível antigo vale como servidor
-     {"camadas": [1, 3], "unidades": ["GEREST"], "pessoas": [], "linhas": [], "admin": False}),
+     {"camadas": [1, 3], "unidades": ["GEREST"], "pessoas": [], "restritos": ["GEREST"], "linhas": [], "admin": False}),
 ]
-NADA = {"camadas": [], "unidades": [], "pessoas": [], "linhas": [], "admin": False}
+NADA = {"camadas": [], "unidades": [], "pessoas": [], "restritos": [], "linhas": [], "admin": False}
 
 
 class Permissoes(unittest.TestCase):

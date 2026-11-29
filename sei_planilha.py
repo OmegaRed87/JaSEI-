@@ -34,6 +34,7 @@ from openpyxl.formatting.rule import ColorScaleRule, FormulaRule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 import sei_unidades
+from sei_visibilidade import limpar_dados
 
 BASE = Path.home() / "sei_coleta"
 DIAS_NOVO = 7      # autuado há até N dias  -> "Novo"
@@ -289,12 +290,13 @@ def historico_de_saidas():
     return lista
 
 
-def main():
+def main(*, pode_ver=None, diretorio=None, argv=None):
     caixa = sei_unidades.raiz() / "caixa"
     dias = sorted(p.name for p in caixa.iterdir() if p.is_dir() and data(p.name, "%Y-%m-%d")
                   and len(p.name) == 10) if caixa.exists() else []
-    historico_dia = len(sys.argv) > 1
-    dia = sys.argv[1] if historico_dia else (dias[-1] if dias else "")
+    args = sys.argv[1:] if argv is None else argv
+    historico_dia = bool(args)
+    dia = args[0] if historico_dia else (dias[-1] if dias else "")
     pasta_dia = sei_unidades.raiz() / "caixa" / dia
     if not data(dia, "%Y-%m-%d") or len(dia) != 10 or not pasta_dia.is_dir():
         print("Nenhuma coleta encontrada. Rode primeiro o sei_caixa.py.")
@@ -323,7 +325,8 @@ def main():
 
     try:                                   # palavras-chave: Claude Code + lista monitorada + contratos
         import sei_busca
-        indice_busca = sei_busca.atualizar_indice().get("processos", {})
+        indice = sei_busca.atualizar_indice() if pode_ver is None else sei_busca.carregar_indice()
+        indice_busca = indice.get("processos", {})
     except Exception as e:
         print(f"Aviso: palavras-chave indisponíveis ({e}).")
         sei_busca, indice_busca = None, {}
@@ -334,6 +337,8 @@ def main():
             r = json.loads(arq.read_text(encoding="utf-8"))
         except Exception as e:
             print(f"Aviso: {arq} ilegível ({e}); pulado.")
+            continue
+        if pode_ver is not None and not pode_ver(r.get("numero")):
             continue
         unidade = unidade or r.get("unidade", "")
         if not r.get("em_caixa", True) or saiu_depois(r.get("numero", "")):
@@ -392,6 +397,20 @@ def main():
         print(f"Aviso: {arq_sairam} ilegível ({e}).")
         sairam = []
     historico = historico_de_saidas()      # acumulado, para a aba "Saíram da unidade"
+
+    if pode_ver is not None:
+        linhas = limpar_dados(linhas, pode_ver)
+        for l in linhas:
+            atribuido = l["Atribuído a"]
+            l["Atribuído a"] = ("Com atribuição" if atribuido and not atribuido.startswith("Sem atribuição")
+                               else "Sem atribuição")
+            for campo in ("Atribuído por", "Atribuído desde", "Histórico de atribuição", "Enviado por (usuário)"):
+                l[campo] = ""
+            l["Observações"] = "\n".join(t for t in l["Observações"].splitlines()
+                                          if not t.startswith("Atribuído a "))
+
+        sairam = limpar_dados([x for x in sairam if pode_ver(x.get("numero"))], pode_ver)
+        historico = limpar_dados([x for x in historico if pode_ver(x.get("numero"))], pode_ver)
 
     wb = Workbook()
     painel = wb.active
@@ -474,7 +493,7 @@ def main():
         doc = x.get("documento", "")
         if doc and x.get("documento_data"):
             doc += f", de {x['documento_data']}"
-        escrever(ws_s, i, [x["numero"], x.get("como") or x.get("acao", ""), x.get("destino", ""), quando, por, doc,
+        escrever(ws_s, i, [x["numero"], x.get("como") or x.get("acao", ""), x.get("destino", ""), quando, por if pode_ver is None else "", doc,
                            x.get("motivo", ""), chegou,
                            (quando.date() - chegou.date()).days if quando and chegou else "",
                            tempo_extenso(chegou, quando), x.get("remetente_unidade", ""), x.get("tipo", ""),
@@ -555,7 +574,7 @@ def main():
     indicador(linha, "Sem atribuição", f'=COUNTIF({rng("Atribuído a")},"Sem atribuição*")')
     servidores = sorted({l["Atribuído a"] for l in linhas if l["Atribuído a"] and
                          not l["Atribuído a"].startswith("Sem atribuição")})
-    for nome in servidores:
+    for nome in servidores if pode_ver is None else ():
         linha += 1
         indicador(linha, nome, f'=COUNTIF({rng("Atribuído a")},"{nome.replace(chr(34), "")}")')
 
@@ -620,7 +639,7 @@ def main():
     info.column_dimensions["A"].width = 34
     info.column_dimensions["B"].width = 100
 
-    destino = pasta_dia / f"planilha_caixa_{dia}.xlsx"
+    destino = (diretorio or pasta_dia) / f"planilha_caixa_{dia}.xlsx"
     with caminho_atomico(destino) as temporario:
         wb.save(temporario)
     sem = sum(1 for l in linhas if "sem análise" in l["Observações"] and not l.get("_sem_dados"))
@@ -628,9 +647,10 @@ def main():
     print(f"Planilha salva em: {destino}")
     pend = sorted((l for l in linhas if "sem análise" in l["Observações"] and not l.get("_sem_dados")),
                   key=lambda l: -l["_dias"])          # não visualizados não têm documentos para analisar
-    gravar_atomico(pasta_dia / "_sem_analise.txt",
-        "# Processos na caixa sem análise (do mais antigo na unidade para o mais novo)\n"
-        + "".join(f"{l['Processo']}\t{l['_pasta']}\n" for l in pend))
+    if diretorio is None and pode_ver is None:
+        gravar_atomico(pasta_dia / "_sem_analise.txt",
+            "# Processos na caixa sem análise (do mais antigo na unidade para o mais novo)\n"
+            + "".join(f"{l['Processo']}\t{l['_pasta']}\n" for l in pend))
     print(f"  {len(linhas)} processo(s) na unidade, {len(sairam)} saíram, {sem} ainda sem análise"
           + (f", {nao_vis} não visualizados ou sem coleta" if nao_vis else ""))
     return 0

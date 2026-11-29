@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Autoria: Gustavo de Lemos Nunes — SEINFRA/GEREST, Prefeitura de Goiânia.
 """
-sei_bot.py - Comandos pelo Telegram para a caixa do SEI.
+sei_bot.py - Comandos pelo Telegram para as caixas do SEI da SEINFRA.
 
 Roda no Raspberry Pi como serviço sei-bot e só obedece ao administrador e às pessoas que ele liberou
 (veja "Acesso", abaixo).
@@ -24,9 +24,9 @@ Comandos:
   /caixa                      caixa numa mensagem só, com páginas ◀️ ▶️ e filtros por botão
   /caixa aditivo              filtra por qualquer palavra das colunas (aditivo, Gabriel, T-7...)
   (texto sem comando)         "oi", "bom dia", "menu", "ajuda"… respondem com o menu; só o número
-                              abre o cartão; outro texto oferece buscar
-  /desempenho [7|30|90]       movimentação dos servidores da GEREST no SEI, com detalhe por pessoa e
-                              📅 relatório do mês (admin e gerente/diretor da unidade)
+                              abre o cartão; uma pergunta consulta as caixas autorizadas
+  /desempenho [7|30|90]       movimentação dos servidores da caixa selecionada no SEI, com detalhe por pessoa e
+                              📅 relatório do mês (administrador, no menu 🔒 Admin)
   /buscar corredor t-7        busca palavras em todos os processos (documentos, análise, nomes);
                               "entre aspas" = expressão exata
   /palavras                   lista de palavras monitoradas (viram etiquetas 🏷️ nos processos);

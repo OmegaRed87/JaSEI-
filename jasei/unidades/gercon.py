@@ -263,7 +263,8 @@ def menu_pacote(digitos, msg_id=None):
 
 def pedir_orientacao_pacote(digitos, modalidade, msg_id=None):
     nome, pecas = PACOTES[modalidade]
-    N.ESPERAS[N.chat_atual()] = {"acao": "pacote_orientacao", "extra": f"{digitos}:{modalidade}", "ate": time.time() + 1800}
+    N.ESPERAS[N.chat_atual()] = {"acao": "pacote_orientacao", "extra": f"{digitos}:{modalidade}", "ate": time.time() + 1800,
+                                 "unidade": sei_unidades.ativa()}
     lista = "\n".join(f"{i}. {N.esc(rotulo_peca(p))}" for i, p in enumerate(pecas, 1))
     texto = (f"📝 <b>{N.esc(nome)}</b> · {N.plural(len(pecas), 'peça')}\n{lista}\n\n<b>Dados comuns do pacote</b>\nMande o que "
              "vale para todas as peças e não está claro no processo: objeto, valor estimado, data-base, prazo de "
@@ -1723,7 +1724,8 @@ def tratar_botao_orcar(acao, resto, msg_id):
     elif acao == "op" and sub in ("rec", "prc", "prp", "cmp"):
         pedir_orcamento_novo(sub)
     elif acao == "op" and sub == "inf":
-        N.ESPERAS[N.chat_atual()] = {"acao": "orc_info", "extra": digitos, "ate": time.time() + 900}
+        N.ESPERAS[N.chat_atual()] = {"acao": "orc_info", "extra": digitos, "ate": time.time() + 900,
+                                     "unidade": sei_unidades.ativa()}
         N.enviar(FORM_INFO_OBRA, html=True, botoes=MN.teclado("prazo: 8"))
     elif acao == "op" and sub == "apr" and len(partes) >= 4:
         M = _montagem()

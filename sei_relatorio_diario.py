@@ -34,6 +34,7 @@ def pasta_pdf():
 import sei_resumo as R  # noqa: E402
 import sei_relatorio as S  # noqa: E402
 import sei_unidades
+from sei_visibilidade import limpar_dados, sem_referencias
 
 
 
@@ -185,8 +186,14 @@ def info_processo(numero, estado):
     return {"numero": numero}
 
 
-def dados(ini_v, fim_v):
+def dados(ini_v, fim_v, *, pode_ver=None):
     """Tudo o que o relatório mostra, da janela [ini_v["corte"], fim_v["corte"])."""
+    if pode_ver is not None:
+        def filtrar(v):
+            numeros = {n for n in v["processos"] if pode_ver(n)}
+            return {**v, "processos": numeros, "de": len(numeros), "erros": 0, "modos": {}}
+
+        ini_v, fim_v = filtrar(ini_v), filtrar(fim_v)
     ini, fim = ini_v["corte"], fim_v["corte"]
     dentro = lambda q: bool(q) and ini <= q < fim                                   # noqa: E731
     d = {"ini": ini, "fim": fim, "ini_v": ini_v, "fim_v": fim_v, "dias": dias_cobertos(ini, fim),
@@ -194,7 +201,7 @@ def dados(ini_v, fim_v):
          "por_servidor": {}, "totais": {}, "atribuicoes": {}, "gerado": datetime.now()}
     nomes, por_num = {}, {}
     tot = d["totais"]
-    for pasta, reg, estado, a, ands, ps in S.processos():
+    for pasta, reg, estado, a, ands, ps in S.processos(**({"pode_ver": pode_ver} if pode_ver is not None else {})):
         num = reg["numero"]
         por_num[R.so_digitos(num)] = (pasta, reg, estado, a)
         for x in ands:
@@ -297,7 +304,7 @@ def dados(ini_v, fim_v):
                             "resposta": S.resposta_da_saida(None, None, {})})
 
     # Atribuição atual de quem chegou (pela lista da caixa do fim da janela)
-    caixa = {R.so_digitos(v["Processo"]): v for v in R.processos_na_caixa()}
+    caixa = {R.so_digitos(v["Processo"]): v for v in R.linhas_visiveis(R.processos_na_caixa(), pode_ver)}
     for x in d["chegadas"]:
         v = caixa.get(R.so_digitos(x["numero"]))
         if v and x["fonte"] == "historico":
@@ -314,7 +321,7 @@ def dados(ini_v, fim_v):
     d["ausentes"], afast = [], {}
     try:
         import sei_afastamentos as A
-        regs = A.atualizar()
+        regs = A.atualizar() if pode_ver is None else [r for r in A.registros() if pode_ver(r.get("numero"))]
         hoje = date.today()
         d["ausentes"] = [(A.nome_de(p), p) for p in A.no_intervalo(hoje, hoje, regs)]
         afast = {R.so_digitos(r["numero"]): r for r in regs}
@@ -324,7 +331,14 @@ def dados(ini_v, fim_v):
         r = afast.get(R.so_digitos(x["numero"]))
         if r:
             x["afastamento"] = texto_afastamento(r)
-    return d
+    if pode_ver is not None:
+        d.update(geral=True, por_servidor={}, atribuicoes={}, ausentes=[], nomes={})
+        for x in d["chegadas"] + d["saidas"] + d["sobrestados"] + d["retomados"]:
+            for campo in ("usuario", "usuario_nome", "afastamento"):
+                x[campo] = ""
+            if "atribuido" in x:
+                x["atribuido"] = "Sim" if x["atribuido"] else ""
+    return limpar_dados(d, pode_ver)
 
 
 def texto_afastamento(r):
@@ -428,7 +442,7 @@ def frase_resumo(d):
     parcial = bool((d.get("aviso_coleta") or "").strip())
     sem_responsavel = sum(1 for x in d["chegadas"] if not x.get("atribuido"))
     situacao, alertas = S.situacao_gerencial(parcial=parcial, sem_responsavel=sem_responsavel)
-    frases.append(f"Situação da unidade: {situacao}." + (" " + "; ".join(alertas) + "." if alertas else ""))
+    frases.append(f"Situação na {unidade_curta(_unidade())}: {situacao}." + (" " + "; ".join(alertas) + "." if alertas else ""))
     t = d["totais"]
     gente = len(gente_do_dia(d))
     feito = [plural(t[k], um, varios) for k, um, varios in (("gerados", "documento produzido", "documentos produzidos"),
@@ -450,8 +464,8 @@ def identificacao(x):
     return R.identificacao_processo(x["numero"], dados=dados_assunto(x))
 
 
-def identificacao_tex(x):
-    return S.num_tex(x["numero"], dados=dados_assunto(x))
+def identificacao_tex(x, *, pode_ver=None):
+    return S.num_tex(x["numero"], pode_ver=pode_ver, dados=dados_assunto(x))
 
 
 def pede_atencao(d):
@@ -491,7 +505,8 @@ def linha_chegada(x):
     if x.get("prioridade") == "alta" and "Ciência" not in (x.get("classe") or ""):
         extra.append("🔴 Prioridade alta")
     if origem != "ainda não aberto na unidade":           # não visualizado: ainda não recebido, sem atribuição
-        extra.append(f"👤 Atribuído a {h(x['atribuido'])}" if x.get("atribuido") else "👤 Sem responsável")
+        extra.append(("👤 Com atribuição" if x["atribuido"] == "Sim" else f"👤 Atribuído a {h(x['atribuido'])}")
+                     if x.get("atribuido") else "👤 Sem responsável")
     if x.get("afastamento"):
         extra.append(f"📅 {h(x['afastamento'])}")
     return "\n".join([identificacao(x)] + extra)
@@ -556,14 +571,18 @@ def blocos(d, alerta=""):
     if d["sobrestados"] or d["retomados"]:
         b.append("\n⏳ <b>Sobrestamentos</b> (processo parado à espera de outra providência)")
         for x in d["sobrestados"]:
-            b.append(f"\n{identificacao(x)}\n⏸️ Sobrestado por {h(nome(x['usuario'], nomes))}"
+            b.append(f"\n{identificacao(x)}\n⏸️ Sobrestado"
+                     + (f" por {h(nome(x['usuario'], nomes))}" if not d.get("geral") else "")
                      + (f"\n<i>{h(R.curto(x['motivo'], 120))}</i>" if x.get("motivo") else ""))
         for x in d["retomados"]:
-            b.append(f"\n{identificacao(x)}\n▶️ Retomado por {h(nome(x['usuario'], nomes))}")
+            b.append(f"\n{identificacao(x)}\n▶️ Retomado"
+                     + (f" por {h(nome(x['usuario'], nomes))}" if not d.get("geral") else ""))
     gente = gente_do_dia(d)
     if gente:
         b.append("\n👤 <b>Equipe</b>\n" + "\n".join(linha_servidor(u, s, nomes) for u, s in gente))
-    if d["atribuicoes"]:
+    if d.get("geral") and d["totais"].get("atribuicoes"):
+        b.append(f"📋 Distribuídos: {d['totais']['atribuicoes']}")
+    elif d["atribuicoes"]:
         dist = ", ".join(f"{h(nome(u, nomes))} {n}" for u, n in sorted(d["atribuicoes"].items(), key=lambda kv: -kv[1]))
         b.append(f"📋 Distribuídos: {d['totais'].get('atribuicoes', 0)} ({dist})")
     if d["ausentes"]:
@@ -586,7 +605,7 @@ def tex_resposta(x):
     return txt
 
 
-def gerar_tex(d):
+def gerar_tex(d, *, pode_ver=None):
     esc = S.esc
     nomes = d["nomes"]
     est_ini, est_fim = d["ini_v"]["de"], d["fim_v"]["de"]
@@ -614,7 +633,7 @@ def gerar_tex(d):
                       else "criado na unidade" if x.get("entrada") == "gerado" else "não aberto ainda (em vermelho)")
             quando = rf"\newline{{\scriptsize {x['quando']:%d/%m %H:%M}}}" if x.get("quando") else ""
             det = f"prioridade {esc(x['prioridade'])}" if x.get("prioridade") else ""
-            assunto = S.celula(identificacao_tex(x),
+            assunto = S.celula(identificacao_tex(x, pode_ver=pode_ver),
                                rf"\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else "",
                                rf"{{\scriptsize\itshape {det}}}" if det else "")
             a(rf"{assunto} & {esc(origem, 40)}{quando} & {esc(x.get('atribuido') or '—', 30)} \\")
@@ -629,7 +648,7 @@ def gerar_tex(d):
         for x in d["saidas"]:
             quem = nome(x.get("usuario"), nomes) or R.nome_curto(x.get("usuario_nome", ""))
             quando = f"{x['saida']:%d/%m %H:%M}" if x.get("saida") else "data incerta"
-            assunto = S.celula(identificacao_tex(x),
+            assunto = S.celula(identificacao_tex(x, pode_ver=pode_ver),
                                rf"\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else "")
             acao = S.celula(esc(acao_saida(x), 50), rf"{{\scriptsize por {esc(quem)}}}" if quem else "",
                             rf"{{\scriptsize {quando}}}")
@@ -642,11 +661,11 @@ def gerar_tex(d):
         a(r"\section{Sobrestamentos}")
         a(r"\begin{itemize}")
         for x in d["sobrestados"]:
-            a(rf"\item {identificacao_tex(x)} — sobrestado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}"
+            a(rf"\item {identificacao_tex(x, pode_ver=pode_ver)} — sobrestado {('por ' + esc(nome(x['usuario'], nomes)) + ' ') if not d.get('geral') else ''}em {x['quando']:%d/%m}"
               + (rf": \textit{{{esc(x['motivo'], 160)}}}" if x.get("motivo") else "")
               + (rf"\newline\textbf{{{esc(x['afastamento'])}}}" if x.get("afastamento") else ""))
         for x in d["retomados"]:
-            a(rf"\item {identificacao_tex(x)} — retomado por {esc(nome(x['usuario'], nomes))} em {x['quando']:%d/%m}")
+            a(rf"\item {identificacao_tex(x, pode_ver=pode_ver)} — retomado {('por ' + esc(nome(x['usuario'], nomes)) + ' ') if not d.get('geral') else ''}em {x['quando']:%d/%m}")
         a(r"\end{itemize}")
 
     a(r"\section{O que a unidade fez}")
@@ -666,14 +685,14 @@ def gerar_tex(d):
             a(rf"{esc(nome(u, nomes) or 'sem usuário', 34)} & {s_['saidas']} & {len(s_['gerados'])} & {s_['assinados']} & "
               rf"{s_['externos']} & {len(s_['processos'])} & {{\scriptsize {esc(docs)}}} \\")
         a(r"\bottomrule\end{longtable}}")
-    else:
+    elif not d.get("geral"):
         a(r"\textit{Nenhuma ação da unidade registrada no histórico dos processos.}")
 
     if d["termos"]:
         a(rf"\section{{Aprovações de projeto concluídas ({len(d['termos'])})}}")
         a(r"\begin{itemize}")
         for x in d["termos"]:
-            a(rf"\item {identificacao_tex(x)} — {esc(x['nome'])}, assinado em {x['data_final']:%d/%m}")
+            a(rf"\item {identificacao_tex(x, pode_ver=pode_ver)} — {esc(x['nome'])}, assinado em {x['data_final']:%d/%m}")
         a(r"\end{itemize}")
     if d["ausentes"]:
         a(r"\section{Férias, licenças e afastamentos}")
@@ -686,13 +705,16 @@ def gerar_tex(d):
                              "\n".join(c), d["gerado"])
 
 
-def gerar_pdf(d):
+def gerar_pdf(d, *, diretorio=None, pode_ver=None):
     """Compila o PDF do relatório. Devolve (caminho, erro)."""
     dia = (d["dias"][-1] if d["dias"] else d["fim"].date()).isoformat()
-    destino = pasta_pdf() / f"relatorio_diario_{dia}.pdf"
-    tex = gerar_tex(d)
-    pasta_pdf().mkdir(parents=True, exist_ok=True)
-    gravar_atomico(pasta_pdf() / f"relatorio_diario_{dia}.tex", tex)
+    if pode_ver is not None and diretorio is None:
+        raise ValueError("Informe um diretório próprio para o PDF filtrado.")
+    pasta = diretorio or pasta_pdf()
+    destino = pasta / f"relatorio_diario_{dia}.pdf"
+    tex = sem_referencias(gerar_tex(d, **({"pode_ver": pode_ver} if pode_ver is not None else {})), pode_ver)
+    pasta.mkdir(parents=True, exist_ok=True)
+    gravar_atomico(pasta / f"relatorio_diario_{dia}.tex", tex)
     ok, erro = S.compilar(tex, destino)
     return (destino if ok else None), erro
 
@@ -731,22 +753,25 @@ def montar_mensagens(pedacos, limite=LIMITE_MSG):
     return msgs
 
 
-def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None):
+def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None, *, pode_ver=None, diretorio=None):
     """(mensagens, corte final, caminho do PDF ou None) ou (None, motivo, None) quando não há varredura nova."""
+    if pdf and pode_ver is not None and diretorio is None:
+        raise ValueError("Informe um diretório próprio para o PDF filtrado.")
     j = janela(desde=desde, dia=dia)
     if not j:
         return None, "sem varredura nova", None
-    d = dados(*j)
+    d = dados(*j, **({"pode_ver": pode_ver} if pode_ver is not None else {}))
     caminho = None
     if pdf:
         try:
-            caminho, erro = gerar_pdf(d)
+            caminho, erro = gerar_pdf(d, **({"diretorio": diretorio} if diretorio is not None else {}),
+                                      **({"pode_ver": pode_ver} if pode_ver is not None else {}))
             if not caminho:
                 print(f"(PDF do relatório diário: {erro})", file=sys.stderr)
         except Exception as e:
             print(f"(PDF do relatório diário: {e!r})", file=sys.stderr)
     alerta = alerta_prazos() if alerta_prazos else ""
-    return montar_mensagens(blocos(d, alerta)), j[1]["corte"], caminho
+    return montar_mensagens([sem_referencias(b, pode_ver) for b in blocos(d, alerta)]), j[1]["corte"], caminho
 
 
 def main():

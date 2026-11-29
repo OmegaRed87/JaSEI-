@@ -303,3 +303,13 @@ class PedidosDoDono26_11Tests(_Base):
                 self.assertFalse(CC.ler_todas())
         finally:
             CC.LENDO.release()
+
+
+class ViradaNaTelaTests(unittest.TestCase):
+    def test_linhas_mostram_quando_vira(self):
+        import jasei.contas_claude as CC2
+        out = CC2._linhas_uso({"sessao_pct": 0.4, "sessao_reinicia": "2026-11-29T10:50",
+                               "semana_pct": 0.8, "semana_reinicia": "2026-11-29T20:00", "lido_em": "2026-11-29T07:00:00"})
+        self.assertIn("vira às 10:50", out[0])
+        self.assertIn("vira dom 29/11 às 20:00", out[1])
+        self.assertNotIn("vira", CC2._linhas_uso({"sessao_pct": 0.1})[0])

@@ -213,7 +213,9 @@ class Programacao(unittest.TestCase):
 
     def test_teto_chega_as_entradas_diretas(self):
         motivo = "teto de 5 h; a janela reinicia às 17:00"
-        with patch.object(Q, "permite_janela", return_value=(False, motivo)), \
+        with TemporaryDirectory() as tmp, patch.object(Q.CC, "arq", return_value=Path(tmp) / "contas_claude.json"), \
+             patch.object(Q, "ler_cota", return_value={}), patch.dict(Q.PLANO, {"dados": {}, "ts": 0, "ok": None, "rodando": False}, clear=True), \
+             patch.object(Q, "permite_janela", return_value=(False, motivo)), \
              patch.object(R.subprocess, "Popen") as abrir, patch.object(Q.subprocess, "run") as rodar, \
              patch.object(R.N, "enviar") as enviar:
             self.assertEqual(R._minuciosa_de_fundo(None, "teste", "fundo", None), "reservada")

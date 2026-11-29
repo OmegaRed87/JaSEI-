@@ -16,7 +16,9 @@ Uso:  python sei_relatorio.py              → semana anterior; grava relatorios
       python sei_relatorio.py --tex        → só o .tex (sem compilar)
 """
 from sei_arquivo import caminho_atomico, gravar_atomico
+import csv
 import functools
+from sei_visibilidade import limpar_dados, sem_referencias
 import json
 import math
 import re
@@ -165,9 +167,16 @@ def situacao_gerencial(*, parcial=False, sem_responsavel=0, antigos=0, prazo_urg
 
 
 # ------------------------------------------------------------ leitura dos processos
-def serie_da_caixa():
+def serie_da_caixa(*, pode_ver=None):
     """Tamanho da caixa por dia de coleta (de cada _novidades.json)."""
     serie = []
+    if pode_ver is not None:
+        for arq in sorted(R.CAIXA.glob("????-??-??/_indice.tsv")):
+            with arq.open(encoding="utf-8", newline="") as entrada:
+                numeros = {R.so_digitos(l.get("Processo") or "") for l in csv.DictReader(entrada, delimiter="\t")
+                           if pode_ver(l.get("Processo"))}
+            serie.append((date.fromisoformat(arq.parent.name), len(numeros)))
+        return serie
     for arq in sorted(R.CAIXA.glob("????-??-??/_novidades.json")):
         n = R.ler_json(arq)
         if isinstance(n.get("na_caixa"), int):
@@ -625,14 +634,14 @@ def bairros_do_mapa():
     return saida
 
 
-def processos():
+def processos(*, pode_ver=None):
     """Uma passada por todos os processos (inclusive os que saíram): (pasta, reg, estado, analise, andamentos,
     passagens). Processo que só existe em estado/ (a pasta da coleta foi apagada) entra pelo registro da saída."""
     vistos = set()
     for pasta in R.pastas_da_caixa(incluir_saidos=True):
         reg = R.ler_json(pasta / "dados.json")
         num = reg.get("numero", "")
-        if not num or R.so_digitos(num) in vistos:
+        if not num or (pode_ver is not None and not pode_ver(num)) or R.so_digitos(num) in vistos:
             continue
         vistos.add(R.so_digitos(num))
         estado = R.ler_json(sei_unidades.raiz() / "estado" / f"{pasta.name}.json")
@@ -643,7 +652,7 @@ def processos():
             continue
         estado = R.ler_json(arq)
         num = estado.get("numero", "")
-        if not num or R.so_digitos(num) in vistos or not registros_de_saida(estado):
+        if not num or (pode_ver is not None and not pode_ver(num)) or R.so_digitos(num) in vistos or not registros_de_saida(estado):
             continue
         vistos.add(R.so_digitos(num))
         s = registros_de_saida(estado)[-1]
@@ -653,10 +662,10 @@ def processos():
         yield None, reg, estado, a, ands, passagens_de(reg, estado, ands)
 
 
-def ler_tudo():
+def ler_tudo(*, pode_ver=None):
     """Passagens, eventos de documento e termos de todos os processos."""
     passagens, eventos, termos, nomes, vistos = [], [], [], {}, set()
-    for pasta, reg, estado, a, ands, ps in processos():
+    for pasta, reg, estado, a, ands, ps in processos(**({"pode_ver": pode_ver} if pode_ver is not None else {})):
         num = reg["numero"]
         fechadas = [p for p in ps if p.get("saida")]
         rev = revisao_da_saida(pasta, fechadas[-1]["saida"] if fechadas else None)
@@ -730,13 +739,13 @@ def nome_de(usuario, nomes):
     return R.nome_curto(nomes.get(usuario) or usuario)
 
 
-def dados_da_semana(ini, fim):
+def dados_da_semana(ini, fim, *, pode_ver=None):
     d = {"ini": ini, "fim": fim, "gerado": datetime.now(), "cobertura": inicio_da_cobertura()}
-    serie = serie_da_caixa()
+    serie = serie_da_caixa(pode_ver=pode_ver)
     d["serie"] = [(dia, n) for dia, n in serie if ini - timedelta(days=35) <= dia <= fim]
     d["estoque_ini"] = estoque_em(serie, ini - timedelta(days=1))
     d["estoque_fim"] = estoque_em(serie, fim)
-    passagens, eventos, termos, nomes = ler_tudo()
+    passagens, eventos, termos, nomes = ler_tudo(pode_ver=pode_ver)
     d["nomes"] = nomes
 
     # Semanas: a do relatório e as anteriores (gráficos e comparativo)
@@ -769,7 +778,7 @@ def dados_da_semana(ini, fim):
     d["semanas_estoque"] = (d["estoque_fim"] / d["capacidade"]) if d["capacidade"] and d["estoque_fim"] else None
 
     # Caixa atual
-    caixa = R.processos_na_caixa()
+    caixa = R.linhas_visiveis(R.processos_na_caixa(), pode_ver)
     d["caixa_n"] = len(caixa)
     d["caixa_coleta"] = max((v["_coletado"] for v in caixa), default="")[:10]
     idades = [v["_dias"] for v in caixa if v["_dias"] >= 0]
@@ -796,7 +805,7 @@ def dados_da_semana(ini, fim):
     # Afastamentos (férias, licenças)
     try:
         import sei_afastamentos as A
-        regs = A.atualizar()
+        regs = A.atualizar() if pode_ver is None else [r for r in A.registros() if pode_ver(r.get("numero"))]
         d["afast_semana"] = A.no_intervalo(ini, fim, regs)
         hoje = date.today()                          # só quem está em gozo: futuros e sem período ficam de fora
         d["afast_hoje"] = [p for p in A.no_intervalo(hoje, hoje, regs) if p not in d["afast_semana"]]
@@ -845,7 +854,7 @@ def dados_da_semana(ini, fim):
         p_ini = fim + timedelta(days=8 - fim.isoweekday()) if fim.weekday() != 6 else fim + timedelta(days=1)
         p_fim = p_ini + timedelta(days=4)
         fora = 0
-        for p in A.no_intervalo(p_ini, p_fim):
+        for p in A.no_intervalo(p_ini, p_fim, regs):
             if any(mesma_pessoa(p.get("servidor", ""), x["nome"]) for x in ativos):
                 fora += A.dias_uteis(max(p["ini"], p_ini), min(p["fim"], p_fim))
         d["proxima_semana"] = (p_ini, p_fim)
@@ -885,10 +894,14 @@ def dados_da_semana(ini, fim):
     # Relacionados das chegadas (regras, sem Claude)
     try:
         import sei_relacionados
-        sei_relacionados.atualizar()
+        if pode_ver is None:
+            sei_relacionados.atualizar()
     except Exception as e:
         print(f"(relacionados: {e})", file=sys.stderr)
     d["rel_chegadas"] = [(x, R.relacionados_auto(x["numero"])) for x in d["atual"]["lista_chegadas"]]
+    if pode_ver is not None:
+        d["rel_chegadas"] = [(x, [r for r in rel if pode_ver(r.get("processo"))])
+                             for x, rel in d["rel_chegadas"]]
     d["rel_chegadas"] = [(x, r) for x, r in d["rel_chegadas"] if r]
 
     # Trabalho do robô (logs/eventos.jsonl)
@@ -903,9 +916,16 @@ def dados_da_semana(ini, fim):
             quando = datetime.fromisoformat(ev.get("t", ""))
         except Exception:
             continue
-        if not no_periodo(quando, ini, fim):
+        if not no_periodo(quando, ini, fim) or (ev.get("unidade") or sei_unidades.PADRAO) != sei_unidades.ativa():
             continue
         tipo, chamada = ev.get("tipo", ""), ev.get("chamada", "")
+        if pode_ver is not None:
+            processo = ev.get("processo")
+            if processo and not pode_ver(processo):
+                continue
+            if not processo and not (tipo == "claude" and chamada == "caixa"
+                                     or tipo == "tarefa" and "varredura" in ev.get("nome", "")):
+                continue
         if tipo == "claude" and ev.get("codigo") == 0 and chamada in ("analise", "caixa"):
             rob["analises"] += 1
         elif tipo == "claude" and ev.get("codigo") == 0 and chamada == "revisao":
@@ -915,7 +935,7 @@ def dados_da_semana(ini, fim):
         elif tipo == "tarefa" and "varredura" in ev.get("nome", ""):
             rob["varreduras"] += 1
     d["robo"] = rob
-    return d
+    return limpar_dados(d, pode_ver)
 
 
 def mesma_pessoa(a, b):
@@ -1030,9 +1050,11 @@ def assunto_para_identificacao(campos):
     return f"{classe or 'Classificação indisponível'} - {espec or 'Especificação indisponível'}"
 
 
-def num_tex(numero, **dados):
+def num_tex(numero, *, pode_ver=None, **dados):
     """Identificação do processo em uma célula que permite quebra de linha."""
     assunto = assunto_para_identificacao(campos_assunto_processo(numero, completo=True, **dados))
+    numero = sem_referencias(numero, pode_ver)
+    assunto = sem_referencias(assunto, pode_ver)
     return rf"\textbf{{{esc(numero)}}}" + (f" - {esc(assunto)}" if assunto else "")
 
 
@@ -1191,7 +1213,9 @@ def linha_kpi(rotulo, chave, d, fmt="n", menor_melhor=False, nota=""):
             rf"{delta(at, me, ref_fmt)} \\")
 
 
-def gerar_tex(d):
+def gerar_tex(d, *, pode_ver=None):
+    identificacao = num_tex if pode_ver is None else functools.partial(num_tex, pode_ver=pode_ver)
+    geral = pode_ver is not None
     ini, fim = d["ini"], d["fim"]
     per = f"{ini:%d/%m} a {fim:%d/%m/%Y}"
     at, an = d["atual"], d["anterior"]
@@ -1338,49 +1362,50 @@ def gerar_tex(d):
     a(r"\marginnote{\footnotesize Capacidade aqui é a vazão observada (saídas por semana), não a capacidade teórica: "
       r"inclui processos simples (ciência, encaminhamento) e complexos (análise de projeto) com o mesmo peso.}")
 
-    # ---------- Equipe
-    a(r"\section{Equipe}")
-    g = grafico_equipe(d["equipe"], d["n_janela"])
-    if g:
-        a(r"\begin{figure}" + g + rf"\caption{{Saídas por servidor na semana e média semanal desde "
-          rf"{d['janela_ini']:%d/%m} ({R.plural(d['n_janela'], 'semana completa', 'semanas completas')}).}}\end{{figure}}")
-    if d["equipe"]:
-        a(r"\begin{fullwidth}{\scriptsize\begin{longtable}{@{}L{30mm}rrrrrrrrrrL{24mm}@{}}\toprule "
-          r"Servidor & Saídas & Média/sem & Lead & Cycle & No prazo & Erro & Revisão & Docs & Carga & {>}30 d & Ausência \\ "
-          r"\midrule\endhead")
-        for x in d["equipe"]:
-            rc = f"{x['conformes']}/{x['revisadas']}" if x["revisadas"] else "—"
-            erro = f"{x['canc']}/{x['assinados']}" if x["assinados"] else "—"
-            aus = "; ".join(f"{p['tipo'].split('-')[0].split(' ')[0].lower()} {p['ini']:%d/%m}–{p['fim']:%d/%m}"
-                            for p in x["ausente"])
-            a(rf"{esc(x['nome'], 30)} & {x['saidas']} & {num(x['media'], 1)} & {dias(x['lead'])} & {dias(x['cycle'])} & "
-              rf"{pc(x['no_prazo'])} & {erro} & {rc} & {x['gerados_sem']} & {x['carga']} & {x['antigos'] or ''} & {esc(aus)} \\")
-        a(r"\bottomrule\end{longtable}}")
-        a(rf"{{\scriptsize\itshape \textbf{{Saídas}}: na semana. \textbf{{Média/sem}}, \textbf{{Lead}}, \textbf{{Cycle}}, "
-          rf"\textbf{{No prazo}}, \textbf{{Erro}} e \textbf{{Revisão}}: desde {d['janela_ini']:%d/%m}. \textbf{{Erro}}: "
-          r"assinaturas canceladas sobre assinaturas feitas. \textbf{Revisão}: saídas conformes sobre revisadas. "
-          r"\textbf{Docs}: documentos gerados na semana. \textbf{Carga}: processos atribuídos hoje; \textbf{>30 d}: "
-          r"atribuídos há mais de 30 dias. \textbf{Ausência}: férias e licenças em gozo na semana ou hoje. "
-          r"Conta o que aparece no histórico do SEI: mostra movimentação, não mede complexidade nem qualidade técnica.\par}"
-          r"\end{fullwidth}")
+    if not geral:
+        # ---------- Equipe
+        a(r"\section{Equipe}")
+        g = grafico_equipe(d["equipe"], d["n_janela"])
+        if g:
+            a(r"\begin{figure}" + g + rf"\caption{{Saídas por servidor na semana e média semanal desde "
+              rf"{d['janela_ini']:%d/%m} ({R.plural(d['n_janela'], 'semana completa', 'semanas completas')}).}}\end{{figure}}")
+        if d["equipe"]:
+            a(r"\begin{fullwidth}{\scriptsize\begin{longtable}{@{}L{30mm}rrrrrrrrrrL{24mm}@{}}\toprule "
+              r"Servidor & Saídas & Média/sem & Lead & Cycle & No prazo & Erro & Revisão & Docs & Carga & {>}30 d & Ausência \\ "
+              r"\midrule\endhead")
+            for x in d["equipe"]:
+                rc = f"{x['conformes']}/{x['revisadas']}" if x["revisadas"] else "—"
+                erro = f"{x['canc']}/{x['assinados']}" if x["assinados"] else "—"
+                aus = "; ".join(f"{p['tipo'].split('-')[0].split(' ')[0].lower()} {p['ini']:%d/%m}–{p['fim']:%d/%m}"
+                                for p in x["ausente"])
+                a(rf"{esc(x['nome'], 30)} & {x['saidas']} & {num(x['media'], 1)} & {dias(x['lead'])} & {dias(x['cycle'])} & "
+                  rf"{pc(x['no_prazo'])} & {erro} & {rc} & {x['gerados_sem']} & {x['carga']} & {x['antigos'] or ''} & {esc(aus)} \\")
+            a(r"\bottomrule\end{longtable}}")
+            a(rf"{{\scriptsize\itshape \textbf{{Saídas}}: na semana. \textbf{{Média/sem}}, \textbf{{Lead}}, \textbf{{Cycle}}, "
+              rf"\textbf{{No prazo}}, \textbf{{Erro}} e \textbf{{Revisão}}: desde {d['janela_ini']:%d/%m}. \textbf{{Erro}}: "
+              r"assinaturas canceladas sobre assinaturas feitas. \textbf{Revisão}: saídas conformes sobre revisadas. "
+              r"\textbf{Docs}: documentos gerados na semana. \textbf{Carga}: processos atribuídos hoje; \textbf{>30 d}: "
+              r"atribuídos há mais de 30 dias. \textbf{Ausência}: férias e licenças em gozo na semana ou hoje. "
+              r"Conta o que aparece no histórico do SEI: mostra movimentação, não mede complexidade nem qualidade técnica.\par}"
+              r"\end{fullwidth}")
 
-    # ---------- Afastamentos
-    a(r"\section{Férias, licenças e afastamentos}")
-    A = d["afast_mod"]
-    if d["afast_semana"] or d["afast_hoje"]:
-        a(r"{\footnotesize\begin{longtable}{@{}L{30mm}L{26mm}L{24mm}rL{22mm}@{}}\toprule "
-          r"Servidor & Tipo & Período & Dias úteis & Situação \\ \midrule\endhead")
-        for rotulo, lista in (("Na semana do relatório", d["afast_semana"]), ("Em gozo hoje", d["afast_hoje"])):
-            if lista:
-                a(rf"\multicolumn{{5}}{{@{{}}l}}{{\textit{{{rotulo}}}}} \\")
-            for p in lista:
-                a(rf"{esc(A.nome_de(p), 30)} & {esc(p['tipo'])} & {p['ini']:%d/%m}–{p['fim']:%d/%m/%Y} & "
-                  rf"{A.dias_uteis(p['ini'], p['fim'])} & {esc(p['status'])} \\")
-        a(r"\bottomrule\end{longtable}}")
-        a(r"\marginnote{\footnotesize Achados nos processos de pessoal da caixa (tipo e especificação do SEI); o período "
-          r"vem do resumo da análise ou dos documentos. Se alguma data ou nome estiver desatualizado, peça ao administrador do Já SEI! para ajustar.}")
-    else:
-        a("Nenhum servidor em férias ou licença na semana do relatório nem hoje.")
+        # ---------- Afastamentos
+        a(r"\section{Férias, licenças e afastamentos}")
+        A = d["afast_mod"]
+        if d["afast_semana"] or d["afast_hoje"]:
+            a(r"{\footnotesize\begin{longtable}{@{}L{30mm}L{26mm}L{24mm}rL{22mm}@{}}\toprule "
+              r"Servidor & Tipo & Período & Dias úteis & Situação \\ \midrule\endhead")
+            for rotulo, lista in (("Na semana do relatório", d["afast_semana"]), ("Em gozo hoje", d["afast_hoje"])):
+                if lista:
+                    a(rf"\multicolumn{{5}}{{@{{}}l}}{{\textit{{{rotulo}}}}} \\")
+                for p in lista:
+                    a(rf"{esc(A.nome_de(p), 30)} & {esc(p['tipo'])} & {p['ini']:%d/%m}–{p['fim']:%d/%m/%Y} & "
+                      rf"{A.dias_uteis(p['ini'], p['fim'])} & {esc(p['status'])} \\")
+            a(r"\bottomrule\end{longtable}}")
+            a(r"\marginnote{\footnotesize Achados nos processos de pessoal da caixa (tipo e especificação do SEI); o período "
+              r"vem do resumo da análise ou dos documentos. Se alguma data ou nome estiver desatualizado, peça ao administrador do Já SEI! para ajustar.}")
+        else:
+            a("Nenhum servidor em férias ou licença na semana do relatório nem hoje.")
 
     # ---------- Aprovações de projeto concluídas
     a(r"\section{Aprovações de projeto concluídas}")
@@ -1403,9 +1428,9 @@ def gerar_tex(d):
             onde = (esc(loc["fonte"], 90) + rf" \newline {loc['lat']:.5f}, {loc['lon']:.5f}") if loc else \
                 r"\textit{não identificada} (informe em estado/\_localizacoes.json)"
             prazo = "" if x["dias_assinatura"] is None else (r"$^{*}$" if x["dias_assinatura"] > PRAZO_ASSINATURA else "")
-            proc = celula(num_tex(x["numero"], dados={**x, "especificacao": x["objeto"] or x["assunto"]}), rf"{{\itshape {esc(x['nome'], 50)}}}" if x.get("nome") else "")
+            proc = celula(identificacao(x["numero"], dados={**x, "especificacao": x["objeto"] or x["assunto"]}), rf"{{\itshape {esc(x['nome'], 50)}}}" if x.get("nome") else "")
             obj = esc(x["interessado"], 80)
-            a(rf"{i + 1} & {proc or '—'} & {obj or '—'} & {esc(ass, 200)} & "
+            a(rf"{i + 1} & {proc or '—'} & {obj or '—'} & {esc(ass, 200) if not geral else '—'} & "
               rf"{num(x['dias_assinatura'])}{prazo} & {onde} \\")
         a(r"\bottomrule\end{longtable}}")
         a(rf"{{\scriptsize\itshape Termo finalizado: assinado pela Diretoria de Políticas e Programação de Obras, sem "
@@ -1416,8 +1441,10 @@ def gerar_tex(d):
 
     # ---------- Perfil da caixa
     a(r"\section{Perfil do estoque}")
-    a(r"\marginnote{\footnotesize Estoque (processos na caixa) nas últimas coletas:\\[2pt]"
-      + grafico_estoque(d["serie"]) + r"\\[6pt]Processos por tempo na unidade:\\[2pt]" + grafico_idade(d["faixas"]) + "}")
+    grafico = grafico_estoque(d["serie"])
+    estoque = r"Estoque (processos na caixa) nas últimas coletas:\\[2pt]" + grafico + r"\\[6pt]" if grafico else ""
+    a(r"\marginnote{\footnotesize " + estoque + r"Processos por tempo na unidade:\\[2pt]"
+      + grafico_idade(d["faixas"]) + "}")
     a(rf"Coleta de {esc(d['caixa_coleta'])}: \textbf{{{d['caixa_n']}}} processos, mediana de {num(d['idade_mediana'])} dias na "
       rf"unidade, {d['sem_atribuicao']} sem atribuição.")
     a(r"\par\medskip" + tabela_contagem(d["por_classe"][:9], d["caixa_n"], "Classificação"))
@@ -1428,30 +1455,30 @@ def gerar_tex(d):
         a(rf"\paragraph{{Diligências de órgão de controle ({len(d['controle'])}).}}")
         a(r"\begin{itemize}")
         for v in d["controle"][:8]:
-            a(rf"\item {num_tex(v['Processo'])} — {esc(v.get('Pedido', ''), 110)} ({esc(v['Dias na unidade'])} dias)")
+            a(rf"\item {identificacao(v['Processo'])} — {esc(v.get('Pedido', ''), 110)} ({esc(v['Dias na unidade'])} dias)")
         a(r"\end{itemize}")
     if d["prontos"]:
-        a(rf"\paragraph{{Documento pronto na GEREST, aguardando assinatura ou envio ({len(d['prontos'])}).}}")
+        a(rf"\paragraph{{Documento pronto na {sei_unidades.ativa()}, aguardando assinatura ou envio ({len(d['prontos'])}).}}")
         a(r"\begin{itemize}")
         for v in d["prontos"][:10]:
-            a(rf"\item {num_tex(v['Processo'])} — {esc(v.get('Situação na GEREST', ''), 90)}"
-              + (rf" · {esc(R.atribuido(v))}" if R.atribuido(v) else ""))
+            a(rf"\item {identificacao(v['Processo'])} — {esc(v.get('Situação na GEREST', ''), 90)}"
+              + (rf" · {esc(R.atribuido(v))}" if not geral and R.atribuido(v) else ""))
         a(r"\end{itemize}")
     if d["mais_antigos"]:
         a(r"\paragraph{Há mais tempo na unidade.}")
         a(r"\begin{itemize}")
         for v in d["mais_antigos"]:
-            a(rf"\item {num_tex(v['Processo'])} — {esc(v['Dias na unidade'])} dias"
-              + (rf" · {esc(R.atribuido(v))}" if R.atribuido(v) else " · sem atribuição"))
+            a(rf"\item {identificacao(v['Processo'])} — {esc(v['Dias na unidade'])} dias"
+              + (rf" · {esc(R.atribuido(v))}" if not geral and R.atribuido(v) else (" · sem atribuição" if not R.atribuido(v) else "")))
         a(r"\end{itemize}")
     if d["rel_chegadas"]:
         a(rf"\paragraph{{Chegadas com possíveis processos relacionados ({len(d['rel_chegadas'])}).}}")
         a(r"\begin{itemize}")
         for x, rel in d["rel_chegadas"][:6]:
-            a(rf"\item {num_tex(x['numero'], dados={**x, 'especificacao': x.get('assunto')})}")
+            a(rf"\item {identificacao(x['numero'], dados={**x, 'especificacao': x.get('assunto')})}")
             a(r"\begin{itemize}")
             for r in rel[:3]:
-                a(rf"\item {num_tex(r['processo'])}\newline Situação · {esc(r['situacao'])}")
+                a(rf"\item {identificacao(r['processo'])}\newline Situação · {esc(r['situacao'])}")
             a(r"\end{itemize}")
         a(r"\end{itemize}")
     rob = d["robo"]
@@ -1466,7 +1493,7 @@ def gerar_tex(d):
         a(r"{\scriptsize\begin{longtable}{@{}L{77mm}L{22mm}L{10mm}@{}}\toprule "
           r"Processo e assunto & De & Prior. \\ \midrule\endhead")
         for x in sorted(ch, key=lambda p: p["chegada"])[:MAX_LINHAS]:
-            processo = num_tex(x["numero"], dados={**x, "especificacao": x.get("assunto")})
+            processo = identificacao(x["numero"], dados={**x, "especificacao": x.get("assunto")})
             if "Especificação indisponível" in processo:
                 processo += " — conferir no SEI"
             a(rf"{processo} {{\tiny {x['chegada']:%d/%m}}} & {esc(x['de'], 22)} & {esc(x['prioridade'])} \\")
@@ -1477,15 +1504,18 @@ def gerar_tex(d):
         a("Nenhuma chegada.")
     a(r"\paragraph{Saídas.}")
     if sa:
-        a(r"{\scriptsize\begin{longtable}{@{}L{36mm}L{18mm}L{14mm}rrL{13mm}L{9mm}@{}}\toprule "
-          r"Processo e assunto & Destino & Servidor & Lead & Cycle & Revisão & Resp. \\ \midrule\endhead")
+        tabela = "L{50mm}L{18mm}" if geral else "L{36mm}L{18mm}L{14mm}"
+        servidor = "" if geral else "Servidor & "
+        a(rf"{{\scriptsize\begin{{longtable}}{{@{{}}{tabela}rrL{{13mm}}L{{9mm}}@{{}}}}\toprule "
+          rf"Processo e assunto & Destino & {servidor}Lead & Cycle & Revisão & Resp. \\ \midrule\endhead")
         for x in sorted(sa, key=lambda p: p["saida"])[:MAX_LINHAS]:
             destino = "concluído" if x["como"] == "Concluído" else (x.get("destino") or "enviado")
-            a(rf"{num_tex(x['numero'], dados={**x, 'especificacao': x.get('assunto')})} {{\tiny {x['saida']:%d/%m}}} & {esc(destino, 40)} & "
-              rf"{esc(nome_de(x['usuario'], d['nomes']), 30)} & {dias(x['lead'])} & {dias(x.get('cycle'))} & {esc(x['revisao'])} & "
+            quem = "" if geral else f"{esc(nome_de(x['usuario'], d['nomes']), 30)} & "
+            a(rf"{identificacao(x['numero'], dados={**x, 'especificacao': x.get('assunto')})} {{\tiny {x['saida']:%d/%m}}} & {esc(destino, 40)} & "
+              rf"{quem}{dias(x['lead'])} & {dias(x.get('cycle'))} & {esc(x['revisao'])} & "
               rf"{RESPOSTA[(x.get('resposta') or {}).get('nivel', 'nao_revisada')][2]} \\")
         if len(sa) > MAX_LINHAS:
-            a(rf"\multicolumn{{7}}{{@{{}}l}}{{\itshape … e mais {len(sa) - MAX_LINHAS}}} \\")
+            a(rf"\multicolumn{{{6 if geral else 7}}}{{@{{}}l}}{{\itshape … e mais {len(sa) - MAX_LINHAS}}} \\")
         a(r"\bottomrule\end{longtable}}")
     else:
         a("Nenhuma saída.")
@@ -1528,26 +1558,29 @@ def compilar(tex, destino):
         return True, ""
 
 
-def gerar(ini=None, so_tex=False):
+def gerar(ini=None, so_tex=False, *, pode_ver=None, diretorio=None):
     """Gera o relatório da semana que começa em ini (padrão: a semana anterior). Devolve (caminho, erro)."""
     ini = ini or semana_anterior()[0]
     fim = ini + timedelta(days=6)
-    tex = gerar_tex(dados_da_semana(ini, fim))
-    pasta_saida().mkdir(parents=True, exist_ok=True)
+    opcoes = {"pode_ver": pode_ver} if pode_ver is not None else {}
+    tex = gerar_tex(dados_da_semana(ini, fim, **opcoes), **opcoes)
+    tex = sem_referencias(tex, pode_ver)
+    pasta = diretorio or pasta_saida()
+    pasta.mkdir(parents=True, exist_ok=True)
     nome = f"relatorio_semanal_{ini.isoformat()}"
-    gravar_atomico(pasta_saida() / f"{nome}.tex", tex)
+    gravar_atomico(pasta / f"{nome}.tex", tex)
     if so_tex:
-        return pasta_saida() / f"{nome}.tex", ""
-    destino = pasta_saida() / f"{nome}.pdf"
+        return pasta / f"{nome}.tex", ""
+    destino = pasta / f"{nome}.pdf"
     ok, erro = compilar(tex, destino)
     return (destino if ok else None), erro
 
 
-def texto_semana(ini=None):
+def texto_semana(ini=None, *, pode_ver=None):
     """M-20261107-9: versão em texto do semanal, para quando o PDF falhar (os números principais da semana)."""
     ini = ini or semana_anterior()[0]
     fim = ini + timedelta(days=6)
-    d = dados_da_semana(ini, fim)
+    d = dados_da_semana(ini, fim, **({"pode_ver": pode_ver} if pode_ver is not None else {}))
     at, an = d["atual"], d["anterior"]
     pct = lambda x: "—" if x is None else f"{x:.0%}"
     dd = lambda x: "—" if x is None else f"{x:.1f}".replace(".", ",")

@@ -269,7 +269,9 @@ class RevisaoFinalLotacaoTests(unittest.TestCase):
 
     def test_relatorios_pela_caixa_e_nao_pelo_local(self):
         R = sei_bot.US.recebe_relatorios
-        self.assertFalse(R({"nivel": "gerente", "gerencia": "SEINFRA/GEREST", "lotacao": "GERCON"}))
+        u = {"nivel": "gerente", "gerencia": "SEINFRA/GEREST", "lotacao": "GERCON", "extras": ["GEREST"]}
+        self.assertFalse(R(u, caixa="GEREST"))
+        self.assertTrue(R(u, caixa="GERCON"))
         self.assertFalse(R({"nivel": "gerente", "gerencia": "SEINFRA/GEREST"}))          # sem caixa
         self.assertTrue(R({"nivel": "gerente", "gerencia": "outra", "lotacao": "GEREST"}))
         self.assertTrue(R({"nivel": "diretor", "lotacao": "DIRPPO"}))
@@ -282,7 +284,7 @@ class RevisaoFinalLotacaoTests(unittest.TestCase):
         self._botao("ut", "333:GEREST")
         self.assertTrue(self._usuario(333)["relatorio"])
         self._botao("ut", "333:GERAAM")
-        self.assertFalse(self._usuario(333)["relatorio_diario"])
+        self.assertTrue(self._usuario(333)["relatorio_diario"])
 
     def test_pessoal_pela_caixa(self):
         d = sei_bot.US.ler_usuarios()

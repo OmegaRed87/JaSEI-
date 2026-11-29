@@ -14,6 +14,7 @@ import sei_relatorio as S
 import sei_relatorio_periodo as P
 import sei_resumo as R
 import sei_unidades as U
+from sei_visibilidade import sem_referencias
 
 
 _CACHE = {}
@@ -39,8 +40,8 @@ def _hora_do_indice(pasta):
     return quando if quando.date().isoformat() == pasta.name else None
 
 
-def _serie():
-    return [[dia.isoformat(), n] for dia, n in S.serie_da_caixa()]
+def _serie(pode_ver=None):
+    return [[dia.isoformat(), n] for dia, n in S.serie_da_caixa(pode_ver=pode_ver)]
 
 
 def _afastamentos(hoje):
@@ -78,7 +79,7 @@ def _item(v, hoje, pessoas):
     return item
 
 
-def unidade(sigla, pessoas, agora=None):
+def unidade(sigla, pessoas, agora=None, *, pode_ver=None):
     """Números da unidade para o painel. pessoas=False tira todo dado de pessoa (chaves removidas, não zeradas).
     Sem coleta completa: {"sigla", "nome", "sem_leitura": True}. Bloco opcional que falhar sai do resultado e vira aviso."""
     if sigla not in U.perfis():
@@ -92,7 +93,7 @@ def unidade(sigla, pessoas, agora=None):
             return {"sigla": sigla, "nome": nome, "sem_leitura": True}
         dia = dias[-1]
         lido = _hora_do_indice(dia) or datetime.combine(date.fromisoformat(dia.name), datetime.min.time())
-        todas = R.processos_na_caixa()
+        todas = R.linhas_visiveis(R.processos_na_caixa(), pode_ver)
         r = {"sigla": sigla, "nome": nome, "lido_em": lido.isoformat(), "dias_de_dados": len(dias), "caixa": len(todas),
              "grupos": [{"rotulo": rot, "quantidade": n} for rot, n in
                         ((rot, len(R.filtrar_caixa(todas, f)[0])) for f, rot in R.PAINEL_GRUPOS) if n],
@@ -100,8 +101,11 @@ def unidade(sigla, pessoas, agora=None):
              "atrasados": [_item(v, hoje, pessoas) for v in todas if v.get("_prazo") and v["_prazo"]["_data"] < hoje],
              "gargalos": [{"etapa": k, "quantidade": len(grupo), "dias_medios": sum(dd) / len(dd) if dd else None}
                           for k, _, grupo, dd, _ in R.estoque_por_etapa(todas, agora)]}
+        if pode_ver is not None:
+            for item in r["prioritarios"] + r["atrasados"]:
+                item["especificacao"] = sem_referencias(item["especificacao"], pode_ver)
         avisos = []
-        blocos = [("serie", "série da caixa", _serie)]
+        blocos = [("serie", "série da caixa", lambda: _serie(pode_ver))]
         if pessoas:
             blocos += [("afastamentos", "afastamentos", lambda: _afastamentos(hoje)),
                        ("por_servidor", "números por servidor", lambda: _por_servidor(todas, agora))]
@@ -142,14 +146,14 @@ def em_cache(chave, funcao, validade=300, agora=None, siglas=()):
         return valor
 
 
-def _contas(sigla, agora):
+def _contas(sigla, agora, pode_ver=None):
     """Contas da unidade que a camada 3 não traz: faixas de parados, mediana, fluxo da semana e do mês, lidos,
     análises e minutas. Sem nenhuma pessoa nem número de processo."""
     hoje = agora.date()
     with U.usar(sigla):
         dias = _dias_completos()
-        todas = R.processos_na_caixa()
-        passagens, eventos, _, _ = S.ler_tudo()
+        todas = R.linhas_visiveis(R.processos_na_caixa(), pode_ver)
+        passagens, eventos, _, _ = S.ler_tudo(pode_ver=pode_ver)
         ini_mes = hoje.replace(day=1)
         sem = S.metricas(passagens, eventos, hoje - timedelta(days=6), hoje)
         mes = S.metricas(passagens, eventos, ini_mes, P.fim_do_mes(ini_mes.year, ini_mes.month))
@@ -157,27 +161,29 @@ def _contas(sigla, agora):
         lidos = 0
         with open(dias[-1] / "_indice.tsv", encoding="utf-8", newline="") as f:
             for linha in csv.DictReader(f, delimiter="\t"):
+                if pode_ver is not None and not pode_ver(linha.get("Processo")):
+                    continue
                 lidos += int(linha.get("Lidos") or 0) if str(linha.get("Lidos") or "0").isdigit() else 0
         return {"parados": {r: sum(1 for d in dd if a <= d <= b) for r, a, b in FAIXAS},
                 "dias_medianos_na_unidade": statistics.median(dd) if dd else None,
                 "entradas_semana": sem["chegadas"], "saidas_semana": sem["saidas"],
                 "entradas_mes": mes["chegadas"], "saidas_mes": mes["saidas"],
                 "documentos_lidos": lidos, "dias": dd,
-                "analises_feitas": sum(1 for _ in dias[-1].glob("*/analise.json")),
-                "minutas_preparadas": sum(1 for a in (U.raiz() / "minutas").rglob("*") if a.is_file())}
+                "analises_feitas": sum(1 for a in dias[-1].glob("*/analise.json") if pode_ver is None or pode_ver(a.parent.name)),
+                "minutas_preparadas": sum(1 for a in (U.raiz() / "minutas").rglob("*") if a.is_file() and (pode_ver is None or pode_ver(a.stem.split("_", 1)[0])))}
 
 
-def comparativo(siglas, agora=None):
+def comparativo(siglas, agora=None, *, pode_ver=None):
     """Camada 2: as unidades lado a lado, na ordem dos perfis, sem ordenar por resultado e sem nome de pessoa."""
     agora = agora or datetime.now()
     linhas = []
     for sigla in (s for s in U.perfis() if s in siglas):
         linha = {"sigla": sigla, "nome": U.perfis()[sigla].get("nome", sigla)}
-        u = unidade(sigla, False, agora)
+        u = unidade(sigla, False, agora, pode_ver=pode_ver)
         if u.get("sem_leitura"):
             linha["sem_leitura"] = True
         else:
-            c = _contas(sigla, agora)
+            c = _contas(sigla, agora, pode_ver)
             linha.update(lido_em=u["lido_em"], caixa=u["caixa"], prioridade_alta=len(u["prioritarios"]), prazo_vencido=len(u["atrasados"]),
                          dias_de_dados=u["dias_de_dados"], parados=c["parados"],
                          dias_medianos_na_unidade=c["dias_medianos_na_unidade"],
@@ -186,17 +192,17 @@ def comparativo(siglas, agora=None):
     return {"unidades": linhas, "aviso": AVISO}
 
 
-def geral(agora=None):
+def geral(agora=None, *, pode_ver=None):
     """Camada 1: números gerais somados nas unidades com leitura (as sem leitura ficam de fora, inclusive de `desde`)."""
     agora = agora or datetime.now()
     g = {"unidades": 0, "processos_acompanhados": 0, "prioridade_alta": 0, "documentos_lidos": 0, "analises_feitas": 0,
          "minutas_preparadas": 0, "entradas_mes": 0, "saidas_mes": 0, "dias_medianos_na_unidade": None, "desde": {}, "lido_em": None}
     todos = []
     for sigla in U.perfis():
-        u = unidade(sigla, False, agora)
+        u = unidade(sigla, False, agora, pode_ver=pode_ver)
         if u.get("sem_leitura"):
             continue
-        c = _contas(sigla, agora)
+        c = _contas(sigla, agora, pode_ver)
         g["unidades"] += 1
         g["lido_em"] = max(g["lido_em"] or "", u["lido_em"])   # a leitura mais recente entre as unidades com dados
         g["processos_acompanhados"] += u["caixa"]

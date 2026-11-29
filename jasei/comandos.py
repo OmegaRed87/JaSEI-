@@ -106,7 +106,8 @@ def cmd_caixa(texto, msg_id=None, pagina=1, menu_filtros=False):
     filtro = texto.split(maxsplit=1)[1] if len(texto.split()) > 1 else ""
     filtro = " ".join(t for t in filtro.split() if t.lower() != "tudo")     # "tudo" = todas as páginas
     try:
-        r = N.modulo_resumo().caixa_pagina(filtro, pagina, eu=US.quem_sou(N.chat_atual()))
+        r = N.modulo_resumo().caixa_pagina(filtro, pagina, eu=US.quem_sou(N.chat_atual()),
+                                               pode_ver=US.filtro_processos(N.chat_atual()))
     except Exception as e:
         N.enviar(f"❌ Não consegui montar a caixa. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return
@@ -114,7 +115,7 @@ def cmd_caixa(texto, msg_id=None, pagina=1, menu_filtros=False):
     if US.multiunidade(N.chat_atual()):
         texto_msg = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n\n" + texto_msg
     if N.tarefa.ocupada():
-        texto_msg = f"⏳ <i>Estou fazendo outra tarefa: {N.tarefa.nome}. Os dados podem mudar quando ela terminar.</i>\n\n" + texto_msg
+        texto_msg = f"<i>{N.h_(N.msg_ocupado())}</i>\n\n" + texto_msg
     pode_nv = US.permitido(US.nivel_de(N.chat_atual()), botao="nv:")
     botoes = teclado_caixa(filtro, r["pagina"], r["paginas"], r.get("nao_visualizados", ()) if pode_nv else (),
                            menu_filtros=menu_filtros)
@@ -127,7 +128,8 @@ def cmd_caixa(texto, msg_id=None, pagina=1, menu_filtros=False):
 def cmd_painel(msg_id=None):
     """🧭 Pendências da caixa em grupos; cada grupo abre a caixa já filtrada."""
     try:
-        texto_msg, grupos = N.modulo_resumo().painel(eu=US.quem_sou(N.chat_atual()))
+        texto_msg, grupos = N.modulo_resumo().painel(eu=US.quem_sou(N.chat_atual()),
+                                                          pode_ver=US.filtro_processos(N.chat_atual()))
     except Exception as e:
         N.enviar(f"❌ Não consegui montar o painel. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return
@@ -185,7 +187,7 @@ def cmd_buscar(texto):
         N.enviar("🔎 Buscando… A primeira busca depois de uma leitura grande do SEI pode levar alguns segundos.")
     try:
         chat = N.chat_atual()
-        msgs = N.modulo_resumo().busca_mensagens(consulta, pode_ver=lambda n: US.pode_ver_processo(chat, n))
+        msgs = N.modulo_resumo().busca_mensagens(consulta, pode_ver=US.filtro_processos(chat))
     except Exception as e:
         msgs = ["⚠️ Não consegui fazer a busca. Tente de novo em alguns minutos. "
                 "Se o problema continuar, avise o administrador." + detalhe_erro(str(e)[:500])]
@@ -400,6 +402,9 @@ def trocar_botoes(msg_id, botoes):
 
 
 def menu_do_cartao(digitos, msg_id, mais):
+    if not US.pode_ver_processo(N.chat_atual(), digitos):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     try:
         c = N.modulo_resumo().cartao_processo(digitos)
     except Exception:
@@ -425,12 +430,14 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
     if aviso:
         enviar(aviso)
     try:
-        c = N.modulo_resumo().cartao_processo(numero)
+        chat = N.chat_atual()
+        opcoes = {} if chat == N.CHAT_ID else {"pode_ver": lambda n: US.pode_ver_processo(chat, n)}
+        c = N.modulo_resumo().cartao_processo(numero, **opcoes)
         for _ in range(3):                  # o envio acrescenta o assunto aos números citados: se passar, o cartão
             sobra = len(N.com_assunto(c["texto"], True)) - 3950          # é remontado menor (numa mensagem só)
             if sobra <= 0:
                 break
-            c = N.modulo_resumo().cartao_processo(numero, limite=len(c["texto"]) - sobra - 100)
+            c = N.modulo_resumo().cartao_processo(numero, limite=len(c["texto"]) - sobra - 100, **opcoes)
     except Exception as e:
         enviar(f"❌ Não consegui montar o cartão de {numero}. Tente de novo; se o erro continuar, avise o administrador. ({e})")
         return
@@ -517,6 +524,24 @@ def detalhe_erro(texto):
 
 
 def gerar_e_enviar_planilha(legenda_extra=""):
+    chat = N.chat_atual()
+    if chat != N.CHAT_ID:
+        if sei_unidades.ativa() not in US.unidades_do_chat(chat):
+            US.avisar_bloqueio()
+            return
+        import sei_planilha
+        with tempfile.TemporaryDirectory(prefix="jasei-planilha-") as pasta:
+            diretorio = Path(pasta)
+            filtro = US.filtro_exportacao(chat)
+            if sei_planilha.main(pode_ver=filtro, diretorio=diretorio, argv=[]) != 0:
+                N.enviar("⚠️ Não consegui gerar a planilha da caixa.")
+                return
+            atual = US.filtro_exportacao(chat)
+            if (sei_unidades.ativa() in US.unidades_do_chat(chat)
+                    and filtro.visiveis <= atual.visiveis):
+                planilha = next(diretorio.glob("planilha_caixa_*.xlsx"))
+                N.enviar_arquivo(planilha, f"📊 Planilha da caixa {sei_unidades.ativa()} · dados do seu acesso")
+        return
     r = subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True)
     saida = (r.stdout + r.stderr).strip()
     pasta = pasta_mais_recente()
@@ -528,9 +553,9 @@ def gerar_e_enviar_planilha(legenda_extra=""):
     resumo = " ".join(l.strip() for l in saida.splitlines() if "processo" in l)
     m = re.search(r"(\d+) processo\(s\) na unidade, (\d+) sa\w+, (\d+) ainda sem an\w+(?:, (\d+) não vis)?", resumo)
     if m:
-        resumo = (f"📥 {m[1]} na unidade · {m[2]} saíram" + (f" · {m[3]} sem análise" if m[3] != "0" else "")
+        resumo = (f"📥 {m[1]} na {sei_unidades.ativa()} · {m[2]} saíram" + (f" · {m[3]} sem análise" if m[3] != "0" else "")
                   + (f" · {N.plural(int(m[4]), 'não visualizado')}" if m[4] else ""))
-    N.enviar_arquivo(planilhas[-1], f"📊 Planilha da caixa · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
+    N.enviar_arquivo(planilhas[-1], f"📊 Planilha da caixa {sei_unidades.ativa()} · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
 
 
 ENTRAR_E_REPETIR_MIN = 30          # entrar no SEI sozinho e repetir a varredura: no máximo uma vez nesse intervalo
@@ -579,6 +604,8 @@ def cmd_varrer(texto):
     estado_var = {"saidas": 0, "saidas_feitas": 0}
 
     def ao_ler(linha):
+        if unico and N.chat_atual() != N.CHAT_ID:
+            return  # detalhes da coleta só depois da checagem pós-leitura
         m = re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha)
         if linha.startswith("Unidade:"):
             painel.atualizar(0.0, etapa="📋 Lendo a lista da caixa…")
@@ -655,6 +682,9 @@ def cmd_varrer(texto):
             seguir_com_a_analise()
             return
         if unico:
+            if not US.pode_ver_processo(N.chat_atual(), numeros[0]):
+                painel.concluir(US.NEGADO_RESTRITO, "🔒")
+                return
             pasta = AN.pasta_do_processo(numeros[0])
             dados = {}
             try:
@@ -983,7 +1013,10 @@ def enviar_novidades(cabecalho="", *, dia=None):
         return False
     try:
         resumo = N.modulo_resumo()
-        msgs = resumo.novidades_mensagens(cabecalho) if dia is None else resumo.novidades_mensagens(cabecalho, dia=dia)
+        opcoes = {"dia": dia} if dia is not None else {}
+        if (pode_ver := US.filtro_processos(N.chat_atual())) is not None:
+            opcoes["pode_ver"] = pode_ver
+        msgs = resumo.novidades_mensagens(cabecalho, **opcoes)
     except Exception as e:
         if not N.tarefa_interrompida():
             N.enviar(f"❌ Não consegui montar as novidades. Tente de novo; se o erro continuar, avise o administrador. ({N.h_(e)})",
@@ -1010,6 +1043,9 @@ def cmd_processo(texto):
 
 
 def cmd_desempenho(texto, msg_id=None, usuario=None):
+    if N.chat_atual() != N.CHAT_ID:
+        US.avisar_bloqueio()
+        return
     m = re.search(r"\b(\d{1,3})\b", texto or "")
     dias = int(m.group(1)) if m else 30
     try:
@@ -1027,7 +1063,7 @@ def cmd_desempenho(texto, msg_id=None, usuario=None):
     else:
         for i in range(0, len(servidores), 2):
             linhas.append([N.b(f"👤 {nome}", f"dp:{dias}:{u}") for u, nome in servidores[i:i + 2]])
-    linhas.append([N.b("🏠 Início", "aj:inicio")])
+    linhas.append([N.b("◀️ Admin", "aj:admin")])
     if msg_id:
         N.editar(msg_id, corpo, botoes={"inline_keyboard": linhas})
     else:
@@ -1037,6 +1073,9 @@ def cmd_desempenho(texto, msg_id=None, usuario=None):
 def cmd_desempenho_mes(usuario, mes):
     """Relatório mensal de um servidor (sei_relatorio_periodo.servidor_mes): produção no SEI, saídas, correção das
     respostas, carga, afastamentos e a referência da equipe. Leva ~30 s no Pi: avisa antes."""
+    if N.chat_atual() != N.CHAT_ID:
+        US.avisar_bloqueio()
+        return
     ano, m = (int(x) for x in mes.split("-"))
     N.enviar(f"⏳ Montando o relatório de {m:02d}/{ano}…")
     try:
@@ -1057,6 +1096,9 @@ def cmd_desempenho_mes(usuario, mes):
 def cmd_desempenho_pdf(usuario, mes):
     """2026-11-05.7: PDF do servidor no mês (sei_relatorio_periodo.servidor_pdf): indicadores pela função (triagem ou
     processamento), produção por semana, comparação com a unidade, evolução de 6 meses e as listas completas."""
+    if N.chat_atual() != N.CHAT_ID:
+        US.avisar_bloqueio()
+        return
     ano, m = (int(x) for x in mes.split("-"))
     N.enviar(f"⏳ Montando o PDF de {m:02d}/{ano} (cerca de 1 min)…")
     try:
@@ -1219,39 +1261,41 @@ def cmd_status(_="", msg_id=None):
               *([f"🔒 <b>Tudo interrompido</b> desde {N.KILL['desde'][8:10]}/{N.KILL['desde'][5:7]} às "
                  f"{N.KILL['desde'][11:16]} (🛑 Finalizar tudo): não uso o Claude nem o SEI até o administrador liberar.", ""]
                 if N.KILL["ativo"] else []),
-              TIT_ATIVIDADES, N.tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma"), ""]
-    if N.analise_da_fila.ocupada():
-        linhas.insert(-1, N.analise_da_fila.resumo())
-    if RT.FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
-        de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
-            RT.FUNDO.get("origem"), "da rotina da noite" if Q.periodo_atual(agora) == "noturna" else "com limite disponível")
-        prof = (f"🔬 Análise aprofundada automática {de_onde}: <b>{RT.FUNDO['atual']}</b> · há "
-                f"{N.duracao(time.time() - RT.FUNDO.get('inicio', time.time()))}\n<i>roda em segundo plano; continuo "
-                "livre para os seus pedidos</i>")
-        if not N.tarefa.ocupada():
-            linhas[-2] = prof
+              TIT_ATIVIDADES, (N.tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma") if admin else
+                                "Há uma tarefa em andamento." if N.tarefa.ocupada() else "Nenhuma"), ""]
+    if admin:
+        if N.analise_da_fila.ocupada():
+            linhas.insert(-1, N.analise_da_fila.resumo())
+        if RT.FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
+            de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
+                RT.FUNDO.get("origem"), "da rotina da noite" if Q.periodo_atual(agora) == "noturna" else "com limite disponível")
+            prof = (f"🔬 Análise aprofundada automática {de_onde}: <b>{RT.FUNDO['atual']}</b> · há "
+                    f"{N.duracao(time.time() - RT.FUNDO.get('inicio', time.time()))}\n<i>roda em segundo plano; continuo "
+                    "livre para os seus pedidos</i>")
+            if not N.tarefa.ocupada():
+                linhas[-2] = prof
+            else:
+                linhas.insert(-1, prof)
+        if RT.MINUC["ativa"]:
+            linhas += [RT._status_minuc(), ""]
+        if fundo_pausado_ate() > time.time():
+            linhas += [f"⏳ Análises aprofundadas automáticas pausadas pelo 🛑 Parar até "
+                       f"{datetime.fromtimestamp(fundo_pausado_ate()):%d/%m %H:%M}", ""]
+        try:
+            extra = linhas_atividades(agora)
+        except Exception as e:
+            extra = [f"(não consegui listar as atividades de segundo plano: {e})"]
+        i = linhas.index(TIT_ATIVIDADES) + 1
+        if linhas[i] == "Nenhuma":
+            linhas[i:i + 1] = extra or ["Nenhuma atividade agora"]
         else:
-            linhas.insert(-1, prof)
-    if RT.MINUC["ativa"]:
-        linhas += [RT._status_minuc(), ""]
-    if fundo_pausado_ate() > time.time():
-        linhas += [f"⏳ Análises aprofundadas automáticas pausadas pelo 🛑 Parar até "
-                   f"{datetime.fromtimestamp(fundo_pausado_ate()):%d/%m %H:%M}", ""]
-    try:
-        extra = linhas_atividades(agora)
-    except Exception as e:
-        extra = [f"(não consegui listar as atividades de segundo plano: {e})"]
-    i = linhas.index(TIT_ATIVIDADES) + 1
-    if linhas[i] == "Nenhuma":
-        linhas[i:i + 1] = extra or ["Nenhuma atividade agora"]
-    else:
-        linhas[i + 1:i + 1] = extra
-    try:
-        hora, ultimo = atividade_recente(60)
-        linhas.insert(linhas.index("", i), "📋 Última hora: " + (", ".join(hora) if hora else "nada")
-                      + ("" if hora or not ultimo else f" · última atividade: {ultimo}"))
-    except Exception:
-        pass
+            linhas[i + 1:i + 1] = extra
+        try:
+            hora, ultimo = atividade_recente(60)
+            linhas.insert(linhas.index("", i), "📋 Última hora: " + (", ".join(hora) if hora else "nada")
+                          + ("" if hora or not ultimo else f" · última atividade: {ultimo}"))
+        except Exception:
+            pass
     chrome_fechado = not SC.chrome_na_porta()
     linhas.append("🔑 <b>SEI</b>\n")
     linhas.append("• Navegador do SEI: " + ("fechado" if chrome_fechado else
@@ -1270,10 +1314,11 @@ def cmd_status(_="", msg_id=None):
         quando = datetime.fromtimestamp((pasta / "_indice.tsv").stat().st_mtime)
         linhas.append(f"• Última varredura completa: {quando:%d/%m/%Y às %H:%M}")
     try:
-        caixa = N.modulo_resumo().processos_na_caixa()
+        resumo = N.modulo_resumo()
+        caixa = resumo.linhas_visiveis(resumo.processos_na_caixa(), US.filtro_processos(N.chat_atual()))
         sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
         nao_vis = sum(1 for v in caixa if v.get("_nao_vis"))
-        linhas += ["", "📥 <b>Caixa da unidade</b>\n", f"• {N.plural(len(caixa), 'processo')}",
+        linhas += ["", f"📥 <b>Caixa {sei_unidades.ativa()}</b>\n", f"• {N.plural(len(caixa), 'processo')}",
                    f"• {sem} aguardando análise" if sem else "• Todos analisados"]
         if nao_vis:
             linhas.append(f"• {N.plural(nao_vis, 'não visualizado')}")
@@ -1518,6 +1563,9 @@ def cmd_meus_processos(msg_id=None):
 
 
 def cmd_meu_desempenho(dias=30, msg_id=None):
+    if N.chat_atual() != N.CHAT_ID:
+        US.avisar_bloqueio()
+        return
     mat = US.matricula_de(N.chat_atual())
     if not mat:
         MN.perguntar("matricula")

@@ -39,7 +39,7 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-11-26.11-botoes"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+TECLADO_VERSAO = "2026-11-28-admin-desempenho"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -47,11 +47,12 @@ BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para q
 
 def botoes_inicio(nivel, caixas=False):
     """Botões do 🏠 Início que esse nível pode usar, na ordem do teclado fixo (📍 Caixas só se caixas=True)."""
-    linhas = [[x for x in l if US.permitido(nivel or "", botao=x["callback_data"])] for l in MENUS["inicio"][1]]
-    extra = ([BOTAO_CAIXAS] if caixas else []) + (LINHA_ADMIN_INICIO if nivel == "admin" else [])
-    if extra:
-        linhas.insert(-1, list(extra))
-    return [l for l in linhas if l]
+    linhas = MENUS["inicio"][1]
+    if nivel == "admin":
+        return [*linhas[:2], [BOTAO_CAIXAS if caixas else linhas[-1][0], *LINHA_ADMIN_INICIO]]
+    if caixas:
+        linhas = [[BOTAO_CAIXAS if x["callback_data"] == "go:novidades" else x for x in l] for l in linhas]
+    return [linha for l in linhas if (linha := [x for x in l if US.permitido(nivel or "", botao=x["callback_data"])])]
 
 
 def teclado_fixo(chat=None, dica=""):
@@ -67,12 +68,13 @@ def teclado_fixo(chat=None, dica=""):
 def botao_do_rotulo(texto):
     """callback_data do botão do Início com esse rótulo (teclado fixo), ou None."""
     t = texto.strip().lower()
-    return next((x["callback_data"] for l in botoes_inicio("admin", True) for x in l if x["text"].lower() == t), None)
+    botoes = [*(x for l in MENUS["inicio"][1] for x in l), BOTAO_CAIXAS, *LINHA_ADMIN_INICIO]
+    return next((x["callback_data"] for x in botoes if x["text"].lower() == t), None)
 ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 novidades": "/novidades", "🔎 buscar": "ask:buscar",
                  "🔎 buscar processo": "ask:buscar", "💬 pergunte ao já sei!": "ask:pergunta",
                  "📄 processo": "ask:processo", "📈 status": "/status", "🏠 início": "/ajuda", "📰 diário oficial": "/dom",
                  "❓ menu": "/ajuda", "📖 ajuda": "aj:ajuda", "📈 status": "/status",
-                 "📊 desempenho e planilha": "aj:desempenho", "⚙️ varrer e analisar": "aj:acoes",
+                 "📊 desempenho": "aj:desempenho", "📊 desempenho e planilha": "aj:desempenho", "⚙️ varrer e analisar": "aj:acoes",
                  "🛡️ administração": "aj:admin", "🔁 trocar caixa": "sx:?",
                  "🔄 atualizar e analisar": "aj:acoes", "🆕 novo processo": "np:inicio", "🔒 administração": "aj:admin",
                  "📍 trocar caixa": "sx:?", "📋 pendências": "go:painel"}   # 2026-11-26.11: virou 🗂️ Pendências
@@ -112,15 +114,16 @@ def garantir_teclado(chat, so_marcar=False):
 
 MENUS = {
     "inicio": ("{SAUDACAO}\n"
-               "Sou o <b>Já SEI!</b>, o assistente da caixa do SEI da sua unidade. Os botões ficam no teclado, "
+               "Sou o <b>Já SEI!</b>, o assistente das caixas do SEI da SEINFRA. Os botões ficam no teclado, "
                "logo abaixo.\n\n"
-               "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou qualquer "
-               "pergunta.",
+               "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou fazer uma "
+               "<b>pergunta sobre a SEINFRA</b>.",
                # 26/11 (decisão do dono, agy r2 U1): Caixa abre direto; Meus processos e Pendências na 1ª linha
                [[N.b("📥 Caixa", "go:caixa"), N.b("👤 Meus", "go:meus"), N.b("🗂️ Pendências", "go:painel")],
                 [N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status"), N.b("📰 Diário", "dm:tela")],
-                [N.b("📊 Desempenho", "aj:desempenho")],      # fileiras assim de propósito: o teclado fixo 3×3
-                [N.b("ℹ️ Ajuda", "aj:ajuda")]]),                  # encaixa 📍 Caixas, 🆕 Novo e 🔒 Admin entre elas
+                [N.b("🔎 Buscar", "ask:buscar"), N.b("💬 Pergunte ao Já SEI!", "ask:pergunta"),
+                 N.b("🔔 Novidades", "go:novidades")],
+                [N.b("ℹ️ Ajuda", "aj:ajuda")]]),
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
               "🔔 <b>Novidades</b> · o que entrou, mudou ou saiu na última atualização\n"
@@ -138,14 +141,14 @@ MENUS = {
                     [N.b("◀️ Voltar", "aj:caixa"), N.b("🏠 Início", "aj:inicio")]]),
     "desempenho": ("📊 <b>Desempenho</b>\n\n"
                    "📊 <b>Meu desempenho</b> · a sua movimentação no SEI em 7, 30 ou 90 dias\n"
-                   "👥 <b>Da equipe</b> · movimentação dos servidores da unidade e, para cada pessoa, o "
-                   "relatório do mês (produção no SEI, respostas corretas, carga e afastamentos). Para gerente e "
-                   "diretor da unidade\n"
+                   "👥 <b>Da equipe</b> · movimentação dos servidores da caixa {CAIXA} e, para cada pessoa, o "
+                   "relatório do mês (produção no SEI, respostas corretas, carga e afastamentos).\n"
                    "🧮 <b>Planilha</b> · arquivo Excel com todos os processos, análises e saídas",
                    [[N.b("📊 Meu desempenho", "go:meudes"), N.b("👥 Da equipe", "go:desempenho")],
                     [N.b("🧮 Planilha", "go:planilha"), N.b("🏛️ Painel web", "pg:meu")],
-                    [N.b("🏠 Início", "aj:inicio")]]),
+                    [N.b("🔒 Admin", "aj:admin")]]),
     "admin": ("🔒 <b>Administração</b> <i>(só o administrador)</i>\n\n"
+              "📊 <b>Desempenho</b> · movimentação no SEI e relatórios por servidor\n"
               "👥 <b>Usuários</b> · níveis de acesso, suspensões, mensagens e atividade\n"
               "🏛️ <b>Painel web</b> · convites do prefeito e dos secretários e últimos acessos\n"
               "🔎 <b>Revisões</b> · revisão processual e conferência dos processos que saíram\n"
@@ -154,8 +157,7 @@ MENUS = {
               "🕶️ <b>Chrome oculto</b> ou 🖥️ <b>visível</b> · reabre o navegador do SEI e entra de novo\n"
               "🔑 <b>Entrar no SEI</b> · login com a senha guardada\n"
               "🔑 <b>Entrar no Claude</b> · login no claude.ai, necessário para ler o limite de uso\n"
-              "📈 <b>Limite Claude</b> · uso agora: limite de 5 h e limite semanal\n"
-              "👥 <b>Contas Claude</b> · escolhe a conta do Claude que o Já SEI! usa e liga a troca automática\n"
+              "🤖 <b>Contas Claude</b> · uso de cada conta (limite de 5 h e semana) e quando cada um vira; escolhe a conta e liga a troca automática\n"
               "📏 <b>Regras de uso</b> · o que vale de dia, à noite e em qualquer horário\n"
               "📑 <b>Relatórios</b> · semanal da gestão (PDF, às segundas), diário (mensagem, dias úteis às "
               f"{N.RELATORIO_DIARIO_HORA[:5]}), mensal e anual: gerar agora, reenviar e quem recebe\n"
@@ -163,13 +165,16 @@ MENUS = {
               "Já SEI! até você liberar",
               [[N.b("👥 Usuários", "go:usuarios"), N.b("🏛️ Painel web", "pg:acessos")],
                [N.b("🔎 Revisões", "go:revisoes"), N.b("📑 Relatórios", "rl:tela")],
+               [N.b("📊 Desempenho", "aj:desempenho")],
+               [N.b("🔎 Buscar", "ask:buscar"), N.b("💬 Pergunte ao Já SEI!", "ask:pergunta"),
+                N.b("🔔 Novidades", "go:novidades")],
                [N.b("🌙 Rotina da noite", "go:rotina"), N.b("🧾 Registro", "go:log")],
                [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
                [N.b("🕶️ Chrome oculto", "go:chrome_oculto"), N.b("🖥️ Chrome visível", "go:chrome_visivel")],
-               [N.b("🤖 Contas Claude", "go:contas_claude"), N.b("📈 Limite Claude", "go:plano")],
-               [N.b("📏 Regras de uso", "go:cota"), N.b("🏠 Início", "aj:inicio")],
+               [N.b("🤖 Contas Claude", "go:contas_claude"), N.b("📏 Regras de uso", "go:cota")],
+               [N.b("ℹ️ Ajuda", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")],
                [N.b("🛑 Finalizar tudo", "ks:pedir")]]),                 # sozinho na última fileira (perigoso)
-    "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente da caixa do SEI da SEINFRA (Prefeitura de Goiânia).\n"
+    "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA (Prefeitura de Goiânia).\n"
               "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
               [[N.b("📖 Como funciona", "aj:guia1"), N.b("⌨️ Comandos", "aj:comandos")],
                [N.b("🏛️ Painel web", "pg:meu"), N.b("🏠 Início", "aj:inicio")]]),
@@ -192,7 +197,7 @@ MENUS = {
                [N.b("🛑 Parar tarefa", "go:parar"), N.b("🏠 Início", "aj:inicio")]]),
     "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
               "Cada processo tem um <b>cartão</b> curto: prioridade, situação, quem enviou, a quem está atribuído, "
-              "o que a unidade já produziu (minuta, documento assinado ou nada) e o pedido com a sugestão de "
+              "o que {ORIGEM_CARTAO} já produziu nesta passagem (minuta, documento assinado ou nada) e o pedido com a sugestão de "
               "resposta.\n\n"
               "Botões do cartão:\n"
               "📎 <b>Documentos</b> · cada documento, com análise e download\n"
@@ -213,6 +218,7 @@ MENUS = {
               "📍 <b>Várias caixas</b> · quem trabalha em mais de uma unidade escolhe a caixa ao abrir o Início. "
               "O 📍 no topo mostra em qual você está, e o botão 📍 Caixas, no teclado, muda. Os avisos chegam com o nome da "
               "unidade na frente.\n\n"
+              "💬 <b>Pergunte ao Já SEI!</b> · responde sobre a SEINFRA e consulta todas as caixas a que você tem acesso.\n\n"
               "🔎 <b>Buscar</b> · procura em todos os processos, inclusive no texto dos documentos. "
               "Use \"aspas\" para expressão exata.\n\n"
               "📌 <b>Palavras monitoradas</b> · termos que você quer acompanhar (ex.: Corredor T-7). "
@@ -237,7 +243,7 @@ MENUS = {
                  "/varrer · atualiza a caixa · /varrer completa todos · abre todos · /varrer <i>nº</i> · um processo\n"
                  "/analisar · tudo · /analisar novidades · /analisar <i>nº</i> · /analisar pendentes <i>N</i>\n"
                  "/planilha · planilha Excel · /status · situação · /parar · interrompe a tarefa\n"
-                 "/desempenho · movimentação dos servidores (7, 30 ou 90 dias)\n"
+
                  "/usuarios · quem tem acesso · /convidar · link de convite (administrador)\n"
                  "/acompanhar <i>nº</i> <i>marcador</i> · acompanhar andamentos · /marcar <i>nº</i> <i>marcador</i> · /desacompanhar <i>nº</i> (administrador)\n"
                  "/dom · Diário Oficial: pesquisa, PDF e leitura · /dom 14/10 · /dom resumo <i>pedido</i>\n"
@@ -280,15 +286,15 @@ PERGUNTAS = {
                      "pedir e confere de novo a normativa da SEINFRA. O que você quer ajustar? (ex.: \"cite o art. 23, "
                      "VIII\", \"mais curto\", \"tire o item 2.1.3\", \"acrescente que a vistoria foi em 28/10\")",
     "destino": "📤 Mande a <b>sigla da unidade</b> de destino (ex.: GERAAM ou SEINFRA/GERAAM).",
-    "pergunta": "💬 <b>Pergunte ao Já SEI!</b>\nEscreva a sua pergunta. Qualquer mensagem mandada aqui também vale "
-                "como pergunta (ex.: \"qual o coeficiente de escoamento para galerias em área adensada?\" ou "
-                "\"de quem é a competência para fiscalizar calçadas?\").",
+    "pergunta": "💬 <b>Pergunte ao Já SEI!</b>\nEscreva uma pergunta sobre a SEINFRA. Consulto as normas e as caixas a que você tem acesso. "
+                "Por exemplo, \"quais processos sobre o Corredor T-7 estão nas minhas caixas?\" ou "
+                "\"de quem é a competência para fiscalizar calçadas?\".",
     "matricula": "👤 Mande a sua <b>matrícula no SEI</b> (ex.: m1526723).",
     "orgao": "📍 Qual é o seu <b>órgão no SEI</b>, o mesmo da tela de login? (ex.: SEINFRA, SME, SMS)",
     "msg_usuario": "💬 Mande a mensagem para essa pessoa.",
     "aviso_todos": "💬 Mande o aviso para <b>todos</b> os usuários ativos.",
     "correcao": "📝 O que está errado na análise? Escreva a correção como explicaria a um colega "
-                "(ex.: \"não é da GEREST, é da GERSOV, art. 32\" ou \"o pedido é a revisão do quantitativo de BGS\").",
+                "(ex.: \"a competência é da GERSOV, art. 32\" ou \"o pedido é a revisão do quantitativo de BGS\").",
     "acompanhar": "📌 Mande o <b>número do processo</b> a acompanhar (pode ser mais de um e, depois, uma nota curta).",
     "marcar": ("🏷️ Mande o <b>marcador</b>: uma palavra ou frase curta que lembre do que se trata (ex.: Corredor T-7). "
                "Pelo painel, comece pelo número do processo. Para apagar, mande <code>-</code>."),
@@ -362,6 +368,11 @@ def mostrar_menu(nome="inicio", msg_id=None):
         mostrar_seletor(msg_id)
         return
     texto, linhas = MENUS.get(nome, MENUS["inicio"])
+    if "{CAIXA}" in texto or "{ORIGEM_CARTAO}" in texto:
+        sigla = sei_unidades.ativa()
+        tem_caixa = sigla in US.unidades_do_chat(chat)
+        texto = texto.replace("{CAIXA}", sigla if tem_caixa else "selecionada")
+        texto = texto.replace("{ORIGEM_CARTAO}", f"a {sigla}" if tem_caixa else "a unidade do processo")
     primeiro = N.NOMES.get(N.chat_atual(), "")
     if nome == "inicio":                         # nome que a pessoa usa no Telegram
         texto = texto.replace("{SAUDACAO}", f"Olá, <b>{N.sem_tags_h(primeiro)}</b>!" if primeiro else "Olá!")
@@ -408,7 +419,12 @@ def perguntar(acao, extra=""):
     if acao == "pergunta" and RT.pergunta_indisponivel(N.chat_atual()):
         N.enviar(PG.MSG_PERGUNTA_ROTINA, html=True)
         return
-    N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": extra, "ate": time.time() + 600}
+    chat = N.chat_atual()
+    espera = {"acao": acao, "extra": extra, "ate": time.time() + 600}
+    if acao in ("buscar", "varrer", "analisar", "doc", "acompanhar", "desacompanhar", "marcar",
+                "correcao", "ajuste_minuta", "tipo_minuta", "texto_minuta", "senha_assinatura", "destino"):
+        espera["unidade"] = sei_unidades.ativa()
+    N.ESPERAS[chat] = espera
     numero = acao in ("processo", "varrer", "analisar", "acompanhar", "desacompanhar")
     N.enviar(PERGUNTAS[acao], html=True, botoes=teclado("Ex.: 25180000039803" if numero else "Digite aqui"))
 
@@ -436,8 +452,21 @@ def continuar_cadastro(chat):
 def responder_pergunta(texto):
     """Resposta a um 'Mande o número…'. Devolve True se tratou. Roda na caixa em que a pergunta foi feita
     (quem troca de caixa no meio não grava o prazo na outra)."""
-    espera = N.ESPERAS.get(N.chat_atual()) or {}
-    with sei_unidades.usar(espera.get("unidade") or sei_unidades.ativa()):
+    chat = N.chat_atual()
+    espera = N.ESPERAS.get(chat) or {}
+    unidade = espera.get("unidade")
+    if espera and time.time() <= espera["ate"]:
+        if unidade and unidade not in US.unidades_do_chat(chat):
+            N.ESPERAS.pop(chat, None)
+            N.enviar("🔒 O acesso à caixa desta ação mudou. Abra a ação de novo com o acesso atual.")
+            return True
+        extra = str(espera["extra"])
+        numeros = N.numeros_do_texto(extra) + re.findall(r"(?<!\d)\d{13,17}(?!\d)", extra)
+        if any(not US.pode_ver_processo(chat, n) for n in set(numeros)):
+            N.ESPERAS.pop(chat, None)
+            N.enviar(US.NEGADO_RESTRITO)
+            return True
+    with sei_unidades.usar(unidade or sei_unidades.ativa()):
         return _responder_pergunta(texto)
 
 
@@ -679,7 +708,8 @@ def periodo_do_dia():
 def resumo_rapido():
     """Uma linha com a situação da caixa, para as saudações."""
     try:
-        caixa = N.modulo_resumo().processos_na_caixa()
+        resumo = N.modulo_resumo()
+        caixa = resumo.linhas_visiveis(resumo.processos_na_caixa(), US.filtro_processos(N.chat_atual()))
         novos = sum(1 for v in caixa if v["Situação"].startswith(("Novo", "Recém")))
         sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
         alta = sum(1 for v in caixa if v["_prio"] == "alta")
@@ -688,7 +718,7 @@ def resumo_rapido():
     except Exception:
         txt = ""
     if N.tarefa.ocupada():
-        txt += f"\n⏳ Fazendo agora: <b>{N.esc(N.tarefa.nome)}</b>"
+        txt += "\n" + N.h_(N.msg_ocupado())
     return txt
 
 
@@ -723,7 +753,7 @@ def conversa(texto, nome=""):
                botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
         return True
     if DESPEDIDA.match(frase):
-        N.enviar(f"Até mais{primeiro}. Continuo acompanhando a caixa e aviso o que mudar.")
+        N.enviar(f"Até mais{primeiro}. Continuo acompanhando as caixas e aviso o que mudar.")
         return True
     return False
 
@@ -777,7 +807,7 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("docs", "Documentos de um processo: /docs <número>"), ("doc", "Enviar um documento: /doc <número> <nome>"),
         ("varrer", "Atualizar a caixa no SEI (ou um processo)"), ("analisar", "Analisar um processo com o Claude"),
         ("planilha", "Planilha da caixa (Excel)"), ("novidades", "O que mudou na última atualização"),
-        ("palavras", "Palavras monitoradas (etiquetas)"), ("desempenho", "Movimentação dos servidores no SEI"),
+        ("palavras", "Palavras monitoradas (etiquetas)"),
         ("relatorio", "Relatórios da gestão: semanal, diário (dia), mensal (mes) e anual (ano)"),
         ("status", "Situação: navegador, login no SEI e tarefa em andamento"), ("parar", "Interromper a tarefa em andamento"),
         ("ajuda", "Menu com botões"), ("novo", "Criar processo no SEI com os seus arquivos (administrador)"), ("pergunta", "Pergunte ao Já SEI! (normas, competências, processos)"), ("minutas", "Minutas de documentos"), ("chrome", "Abrir o navegador do SEI"),

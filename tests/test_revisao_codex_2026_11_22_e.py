@@ -71,6 +71,7 @@ class Revisao(unittest.TestCase):
                 responder(pergunta)
 
         with patch.dict(vars(N.ATUAL), chat=101), patch.dict(N.KILL, ativo=False), \
+                patch.object(P.US, "nivel_de", return_value="servidor"), \
                 patch.dict(P.PERGUNTA, ativa=False, fila=[]), patch.object(Q, "ler_cota", return_value=cota), \
                 patch.object(RT, "pergunta_indisponivel", return_value=False), patch.object(N, "evento"), \
                 patch.object(N, "registrar"), patch.object(AN, "achar_claude", return_value="simulado"), \

@@ -434,10 +434,22 @@ def destinatarios_relatorio():
     """O administrador e quem estiver marcado (👥 Usuários › 📊 Receber o relatório semanal)."""
     chats = [N.CHAT_ID]
     for c, u in US.ler_usuarios()["usuarios"].items():
-        if u.get("relatorio") and US.recebe_relatorios(u) and not u.get("suspenso") and str(c).lstrip("-").isdigit() \
+        if u.get("relatorio") and US.recebe_relatorios(u, caixa=sei_unidades.ativa()) and not u.get("suspenso") and str(c).lstrip("-").isdigit() \
                 and int(c) != N.CHAT_ID:
             chats.append(int(c))
     return chats
+
+
+def pode_entregar_relatorio(chat, caixa):
+    if chat == N.CHAT_ID:
+        return True
+    u = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
+    return US.recebe_relatorios(u, caixa=caixa)
+
+
+def recorte_ainda_autorizado(chat, filtro):
+    return pode_entregar_relatorio(chat, sei_unidades.ativa()) and (
+        filtro is None or filtro.visiveis <= US.filtro_exportacao(chat).visiveis)
 
 
 def enviar_pdf(chat, caminho, legenda):
@@ -450,17 +462,30 @@ def enviar_pdf(chat, caminho, legenda):
         return False
 
 
-def legenda_relatorio(ini):
+def legenda_relatorio(ini, geral=False):
     fim = ini + timedelta(days=6)
     return (f"📊 <b>Relatório semanal da {N.modulo_resumo().UNIDADE}</b>\n{ini:%d/%m} a {fim:%d/%m/%Y}: painel da gestão "
-            "com comparativos, fluxo, lead e cycle time, capacidade, qualidade (erro, retorno, conformidade), a equipe "
-            "com férias e licenças, as aprovações de projeto concluídas (com mapa) e os pontos de atenção.")
+            "com comparativos, fluxo, lead e cycle time, capacidade e qualidade (erro, retorno, conformidade), "
+            + ("" if geral else "a equipe com férias e licenças, ")
+            + "as aprovações de projeto concluídas (com mapa) e os pontos de atenção.")
+
+
+def _estado_relatorio(arq):
+    return arq if sei_unidades.ativa() == sei_unidades.PADRAO else sei_unidades.raiz() / "estado" / arq.name
+
+
+def _caixas_de_envio(destinatarios):
+    for sigla in sei_unidades.perfis():
+        with sei_unidades.usar(sigla):
+            enviar = sigla == sei_unidades.PADRAO or any(c != N.CHAT_ID for c in destinatarios())
+        if enviar:
+            yield sigla
 
 
 def ler_relatorio_semanal():
     """Semanas já enviadas, ou None se o arquivo existe e não dá para ler (não reenvia às cegas)."""
     try:
-        return json.loads(ARQ_RELATORIO.read_text(encoding="utf-8")).get("enviados", [])
+        return json.loads(_estado_relatorio(ARQ_RELATORIO).read_text(encoding="utf-8")).get("enviados", [])
     except FileNotFoundError:
         return []
     except Exception:
@@ -469,49 +494,68 @@ def ler_relatorio_semanal():
 
 def marcar_relatorio_semanal(ini):
     feitos = ler_relatorio_semanal() or []
-    N._gravar_json_atomico(ARQ_RELATORIO, {"enviados": (feitos + [ini.isoformat()])[-60:]})
+    semana = ini.isoformat()
+    if semana not in feitos:
+        N._gravar_json_atomico(_estado_relatorio(ARQ_RELATORIO), {"enviados": (feitos + [semana])[-60:]})
 
 
 def gerar_e_enviar_relatorio(ini=None, chats=None, automatico=False):
-    """Gera o PDF (sei_relatorio.py) e manda para os chats (padrão: todos os destinatários)."""
+    """Gera e entrega o semanal com o recorte vigente de cada destinatário."""
     with RELATORIO_TRAVA:
         rel = modulo_relatorio()
         ini = ini or rel.semana_anterior()[0]
-        try:
-            caminho, erro = rel.gerar(ini)
-        except Exception as e:
-            caminho, erro = None, repr(e)[:300]
-        N.evento("relatorio", semana=ini.isoformat(), ok=bool(caminho), automatico=automatico, erro=(erro or "")[:300])
-        if not caminho:
-            N.enviar(f"⚠️ Não consegui gerar o relatório semanal ({ini:%d/%m}). Se foi automático, tento de novo em 1 h.\n"
-                   f"<code>{N.h_(erro)[:800]}</code>", html=True, chat=N.CHAT_ID)
-            if automatico:                       # M-20261107-9: texto agora e nova tentativa do PDF em 1 h
-                try:
-                    txt = rel.texto_semana(ini)
-                    for c in chats or destinatarios_relatorio():
-                        N.enviar(f"📊 <b>Relatório semanal da {N.modulo_resumo().UNIDADE}</b> (o PDF falhou; resumo em "
-                               f"texto)\n{N.h_(txt)}", chat=c, html=True)
-                except Exception as e2:
-                    N.evento("relatorio", semana=ini.isoformat(), ok=False, texto=False, erro=repr(e2)[:200])
-                if automatico != "repeticao":
-                    unidade = sei_unidades.ativa()
-
-                    def repetir():
-                        with sei_unidades.usar(unidade):
-                            gerar_e_enviar_relatorio(ini, chats, automatico="repeticao")
-
-                    timer = threading.Timer(3600, repetir)
-                    timer.daemon = True
-                    timer.start()
-            return False
         chats = chats or destinatarios_relatorio()
-        enviados = sum(enviar_pdf(c, caminho, legenda_relatorio(ini)) for c in chats)
-        if automatico and enviados:                 # marca só depois do envio (também na repetição de 1 h)
+        enviados, pendentes = 0, []
+        caixa = sei_unidades.ativa()
+        for chat in chats:
+            if not pode_entregar_relatorio(chat, caixa):
+                continue
+            opcoes = None
+            try:
+                filtro = US.filtro_exportacao(chat)
+                opcoes = {} if filtro is None else {"pode_ver": filtro}
+                with tempfile.TemporaryDirectory(prefix="jasei-semanal-") as pasta:
+                    destino = {} if filtro is None else {"diretorio": Path(pasta)}
+                    caminho, erro = rel.gerar(ini, **opcoes, **destino)
+                    if caminho and recorte_ainda_autorizado(chat, filtro):
+                        enviados += int(enviar_pdf(chat, caminho, legenda_relatorio(ini, geral=filtro is not None)))
+            except Exception as e:
+                caminho, erro = None, repr(e)[:300]
+            N.evento("relatorio", semana=ini.isoformat(), ok=bool(caminho), automatico=automatico, erro=(erro or "")[:300])
+            if caminho:
+                continue
+            if automatico and automatico != "repeticao":
+                pendentes.append(chat)
+            try:
+                aviso = " Tento de novo em 1 h." if chat in pendentes else ""
+                N.enviar(f"⚠️ Não consegui gerar o relatório semanal ({ini:%d/%m}).{aviso}\n"
+                         f"<code>{N.h_(erro or '')[:800]}</code>", html=True, chat=N.CHAT_ID)
+            except Exception as e:
+                N.evento("erro", onde="aviso de falha do relatório semanal", erro=repr(e)[:300])
+            if automatico and opcoes is not None:
+                try:
+                    if recorte_ainda_autorizado(chat, filtro):
+                        txt = rel.texto_semana(ini, **opcoes)
+                        if recorte_ainda_autorizado(chat, filtro):
+                            N.enviar(f"📊 <b>Relatório semanal da {caixa}</b> (o PDF falhou; resumo em texto)\n"
+                                     f"{N.h_(txt)}", chat=chat, html=True)
+                except Exception as e:
+                    N.evento("relatorio", semana=ini.isoformat(), ok=False, texto=False, erro=repr(e)[:200])
+        if pendentes:
+            def tentar_de_novo():
+                with sei_unidades.usar(caixa):
+                    gerar_e_enviar_relatorio(ini, pendentes, automatico="repeticao")
+
+            timer = threading.Timer(3600, tentar_de_novo)
+            timer.daemon = True
+            timer.start()
+        if automatico and enviados:
             marcar_relatorio_semanal(ini)
         if automatico or len(chats) > 1:
-            outros = len(chats) - 1
-            N.enviar(f"📊 Relatório semanal ({ini:%d/%m}) enviado para {enviados} de {N.plural(len(chats), 'destinatário')}"
-                   + ("" if outros else " (só você: marque o gestor em 👤 Usuários e convites › a pessoa › 📊)") + ".", chat=N.CHAT_ID)
+            N.enviar(f"📊 Relatório semanal ({ini:%d/%m}) enviado para {enviados} de {N.plural(len(chats), 'destinatário')}.",
+                     chat=N.CHAT_ID)
+        elif not enviados:
+            N.enviar(f"⚠️ Não consegui entregar o relatório semanal ({ini:%d/%m}).", chat=N.CHAT_ID)
         return enviados > 0
 
 
@@ -521,11 +565,12 @@ def tela_relatorio(msg_id=None):
     nomes_d = [US.nome_de(c) for c in destinatarios_relatorio_diario()]
     dia = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"][N.RELATORIO_DIA]
     corte = ler_relatorio_diario().get("corte", "")
-    texto = (f"📊 <b>Relatório semanal da gestão</b> (PDF)\n"
+    texto = (f"📑 <b>Relatórios da {sei_unidades.ativa()}</b>\n\n"
+             f"📊 <b>Relatório semanal da gestão</b> (PDF)\n"
              f"{'✅ Envio automático: toda ' + dia + ' às ' + N.RELATORIO_HORA if N.RELATORIO_ATIVO else '🛑 Envio automático desligado'}"
              f", com a semana anterior.\n👤 Recebem: <b>{N.h_(', '.join(nomes))}</b>\n\n"
              f"📅 <b>Relatório diário</b> (mensagem e PDF quando disponível): chegadas, saídas (a resposta estava "
-             f"correta?) e o que a unidade fez no dia útil anterior.\n"
+             f"correta?) e o que foi produzido na {sei_unidades.ativa()} no dia útil anterior.\n"
              f"{'✅ Envio automático: de segunda a sexta (dias úteis) às ' + N.RELATORIO_DIARIO_HORA if N.RELATORIO_DIARIO_ATIVO else '🛑 Envio automático desligado'}"
              f"{' · último até ' + corte[8:10] + '/' + corte[5:7] + ' ' + corte[11:16] if corte else ''}\n"
              f"👤 Recebem: <b>{N.h_(', '.join(nomes_d))}</b>\n"
@@ -592,7 +637,7 @@ def destinatarios_relatorio_diario():
     """O administrador e quem estiver marcado (👥 Usuários › 📅 Receber o relatório diário)."""
     chats = [N.CHAT_ID]
     for c, u in US.ler_usuarios()["usuarios"].items():
-        if u.get("relatorio_diario") and US.recebe_relatorios(u) and not u.get("suspenso") \
+        if u.get("relatorio_diario") and US.recebe_relatorios(u, caixa=sei_unidades.ativa()) and not u.get("suspenso") \
                 and str(c).lstrip("-").isdigit() and int(c) != N.CHAT_ID:
             chats.append(int(c))
     return chats
@@ -600,7 +645,7 @@ def destinatarios_relatorio_diario():
 
 def ler_relatorio_diario():
     try:
-        return json.loads(ARQ_RELATORIO_DIARIO.read_text(encoding="utf-8"))
+        return json.loads(_estado_relatorio(ARQ_RELATORIO_DIARIO).read_text(encoding="utf-8"))
     except Exception:
         return {}
 
@@ -608,7 +653,7 @@ def ler_relatorio_diario():
 def gravar_relatorio_diario(**campos):
     d = {**ler_relatorio_diario(), **campos}
     try:
-        N._gravar_json_atomico(ARQ_RELATORIO_DIARIO, d)
+        N._gravar_json_atomico(_estado_relatorio(ARQ_RELATORIO_DIARIO), d)
     except Exception as e:
         print(f"(não gravei o estado do relatório diário: {e})")
 
@@ -653,9 +698,10 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
     """Monta as mensagens e o PDF (sei_relatorio_diario.py) e manda. Automático: a janela começa no corte do último
     relatório enviado e o corte avança; sem varredura nova, avisa uma vez. Manual: a última janela (ou a do dia
     pedido), só para quem pediu ou para todos, sem mexer no corte."""
-    def alerta_prazos():
+    def alerta_prazos(filtro=None):
         try:
-            return N.modulo_resumo().alerta_prazos()
+            resumo = N.modulo_resumo()
+            return resumo.alerta_prazos(**({"pode_ver": filtro, "geral": True} if filtro is not None else {}))
         except Exception as e:
             N.evento("erro", onde="alerta_prazos", erro=repr(e)[:300])
             return ""
@@ -695,16 +741,31 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
             return False
         enviados = 0
         for ch in chats:
-            ok = all(N.enviar(m, html=True, chat=ch) for m in msgs)
-            pdf_ok = bool(pdf and enviar_pdf(ch, pdf, legenda_diario(pdf)))
+            if not pode_entregar_relatorio(ch, sei_unidades.ativa()):
+                continue
+            with tempfile.TemporaryDirectory(prefix="jasei-diario-") as pasta:
+                try:
+                    filtro = US.filtro_exportacao(ch)
+                    msgs_ch, pdf_ch = msgs, pdf
+                    if filtro is not None:
+                        msgs_ch, _, pdf_ch = modulo_relatorio_diario().gerar(
+                            desde=desde, dia=dia, alerta_prazos=lambda: alerta_prazos(filtro),
+                            pode_ver=filtro, diretorio=Path(pasta))
+                    if not msgs_ch or not recorte_ainda_autorizado(ch, filtro):
+                        continue
+                    ok = all(N.enviar(m, html=True, chat=ch, enriquecer=filtro is None) for m in msgs_ch)
+                    pdf_ok = bool(pdf_ch and enviar_pdf(ch, pdf_ch, legenda_diario(pdf_ch)))
+                except Exception as e:
+                    N.evento("erro", onde="entrega_relatorio_diario", erro=repr(e)[:300])
+                    continue
             if automatico and pdf_ok:
                 N.enviar("📎 O relatório completo em PDF segue anexo.", chat=ch)
             elif automatico:
-                aviso = "O PDF do relatório diário não foi enviado." if pdf else "O PDF do relatório diário não ficou disponível."
+                aviso = "O PDF do relatório diário não foi enviado." if pdf_ch else "O PDF do relatório diário não ficou disponível."
                 if ch != N.CHAT_ID:
                     aviso += " Para obter o relatório completo em PDF, peça ao administrador."
                 N.enviar(aviso, chat=ch)
-            elif pdf:
+            elif pdf_ch:
                 ok = pdf_ok and ok
             enviados += 1 if ok else 0
         if not pdf and not automatico:
@@ -738,20 +799,24 @@ def relatorio_diario_relogio(agora):
     mensal; a partir de 2 de janeiro, o anual."""
     if not N.RELATORIO_DIARIO_ATIVO or agora.time() < N._hm(N.RELATORIO_DIARIO_HORA):
         return
-    hoje = agora.date().isoformat()
-    if ler_relatorio_diario().get("dia") == hoje or RELATORIO_DIARIO_TRAVA.locked():
-        return
-    if not modulo_relatorio().dia_util(agora.date()):
+    if RELATORIO_DIARIO_TRAVA.locked() or not modulo_relatorio().dia_util(agora.date()):
         return
     limite = datetime.combine(agora.date(), N._hm(N.RELATORIO_DIARIO_HORA)) + timedelta(minutes=N.RELATORIO_DIARIO_ESPERA_MIN)
     if varredura_em_curso() and agora < limite:
         return
-    if _espera("diario"):
+    caixas = []
+    for sigla in list(_caixas_de_envio(destinatarios_relatorio_diario)):
+        with sei_unidades.usar(sigla):
+            if ler_relatorio_diario().get("dia") != agora.date().isoformat() and not _espera(f"diario:{sigla}"):
+                caixas.append(sigla)
+    if not caixas:
         return
 
     def diario_e_periodos():
-        gerar_e_enviar_relatorio_diario(None, True)
-        relatorios_de_periodo_devidos(agora.date())
+        for sigla in caixas:
+            with sei_unidades.usar(sigla):
+                gerar_e_enviar_relatorio_diario(None, True)
+                relatorios_de_periodo_devidos(agora.date())
     N.em_thread(diario_e_periodos)
 
 
@@ -767,7 +832,7 @@ def modulo_relatorio_periodo():
 
 def ler_relatorio_periodo():
     try:
-        d = json.loads(ARQ_RELATORIO_PERIODO.read_text(encoding="utf-8"))
+        d = json.loads(_estado_relatorio(ARQ_RELATORIO_PERIODO).read_text(encoding="utf-8"))
     except Exception:
         d = {}
     d.setdefault("mensal", [])
@@ -802,20 +867,33 @@ def legenda_periodo(tipo, r):
 def gerar_e_enviar_relatorio_periodo(tipo, ini=None, chats=None, automatico=False):
     """Gera o PDF mensal ou anual (sei_relatorio_periodo.py) e manda."""
     with RELATORIO_PERIODO_TRAVA:
-        try:
-            caminho, erro, resumo = modulo_relatorio_periodo().gerar(tipo, ini)
-        except Exception as e:
-            caminho, erro, resumo = None, repr(e)[:300], {}
-        N.evento("relatorio_" + tipo, ok=bool(caminho), automatico=automatico, periodo=resumo.get("nome", ""),
-               erro=(erro or "")[:300])
-        if not caminho:
-            N.enviar(f"⚠️ Não consegui gerar o relatório {tipo}. Peça de novo pela tela 📊 Relatórios.\n<code>{N.h_(erro)[:800]}</code>", html=True, chat=N.CHAT_ID)
-            return False
         chats = chats or destinatarios_relatorio_periodo(tipo)
-        enviados = sum(enviar_pdf(c, caminho, legenda_periodo(tipo, resumo)) for c in chats)
+        enviados = 0
+        falhas = []
+        for chat in chats:
+            if not pode_entregar_relatorio(chat, sei_unidades.ativa()):
+                continue
+            with tempfile.TemporaryDirectory(prefix="jasei-periodo-") as pasta:
+                try:
+                    filtro = US.filtro_exportacao(chat)
+                    opcoes = {} if filtro is None else {"pode_ver": filtro, "diretorio": Path(pasta)}
+                    caminho, erro, resumo = modulo_relatorio_periodo().gerar(tipo, ini, **opcoes)
+                    if caminho and recorte_ainda_autorizado(chat, filtro):
+                        enviados += int(enviar_pdf(chat, caminho, legenda_periodo(tipo, resumo)))
+                except Exception as e:
+                    caminho, erro, resumo = None, repr(e)[:300], {}
+                N.evento("relatorio_" + tipo, ok=bool(caminho), automatico=automatico, periodo=resumo.get("nome", ""),
+                         erro=(erro or "")[:300])
+                if not caminho:
+                    falhas.append(erro or "PDF indisponível")
+        if falhas:
+            detalhe = N.h_("\n".join(dict.fromkeys(falhas))[:800])
+            N.enviar(f"⚠️ Não consegui gerar o relatório {tipo} para {N.plural(len(falhas), 'destinatário')}. "
+                     f"Peça de novo pela tela 📊 Relatórios.\n<code>{detalhe}</code>", html=True, chat=N.CHAT_ID)
         if len(chats) > 1:
-            N.enviar(f"📅 Relatório {tipo} ({resumo.get('nome', '')}) enviado para "
-                   f"{enviados} de {N.plural(len(chats), 'destinatário')}.", chat=N.CHAT_ID)
+            N.enviar(f"📅 Relatório {tipo} enviado para {enviados} de {N.plural(len(chats), 'destinatário')}.", chat=N.CHAT_ID)
+        elif not enviados and not falhas:
+            N.enviar(f"⚠️ Não consegui entregar o relatório {tipo}.", chat=N.CHAT_ID)
         return enviados > 0
 
 
@@ -830,12 +908,12 @@ def relatorios_de_periodo_devidos(hoje):
         if N.RELATORIO_MENSAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, hoje.month) and chave_m not in est["mensal"]:
             if gerar_e_enviar_relatorio_periodo("mensal", fim_mes.replace(day=1), automatico=True):
                 est["mensal"] = (est["mensal"] + [chave_m])[-36:]
-                N._gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
+                N._gravar_json_atomico(_estado_relatorio(ARQ_RELATORIO_PERIODO), est)
         chave_a = str(hoje.year - 1)
         if N.RELATORIO_ANUAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, 1, 2) and chave_a not in est["anual"]:
             if gerar_e_enviar_relatorio_periodo("anual", date(hoje.year - 1, 1, 1), automatico=True):
                 est["anual"] = (est["anual"] + [chave_a])[-10:]
-                N._gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
+                N._gravar_json_atomico(_estado_relatorio(ARQ_RELATORIO_PERIODO), est)
 
 
 RELACIONADOS = {"ultima": 0.0, "rodando": False}
@@ -966,7 +1044,7 @@ def responsaveis_pessoal(gerencia, diretoria):
     for c, u in US.ler_usuarios()["usuarios"].items():
         if u.get("suspenso") or not str(c).lstrip("-").isdigit() or int(c) == N.CHAT_ID:
             continue
-        siglas = set(sei_unidades.unidades_de(u))       # o local digitado ("gerencia") não vale; sem caixa, nada
+        siglas = set(US.caixas_da_lotacao(u))
         # gerência sem perfil no robô não cabe em lotação: só para ela vale o local digitado (aviso de 20/11/2026)
         local = US.sigla_curta(u.get("gerencia")) if US.sigla_curta(gerencia) not in sei_unidades.perfis() else ""
         if (u.get("nivel") == "gerente" and US.sigla_curta(gerencia) in siglas | {local} - {""}) or \
@@ -977,7 +1055,8 @@ def responsaveis_pessoal(gerencia, diretoria):
 
 def ve_pessoal(chat, nivel, item):
     """O item de pessoal aparece no cartão de quem é responsável por ele (o administrador vê todos)."""
-    return nivel == "admin" or int(chat) in responsaveis_pessoal(item.get("gerencia", ""), item.get("diretoria", ""))
+    return nivel == "admin" or (int(chat) in responsaveis_pessoal(item.get("gerencia", ""), item.get("diretoria", ""))
+                                and US.pode_ver_processo(chat, item.get("numero", "")))
 
 
 def ler_pessoal_avisados():
@@ -1015,6 +1094,8 @@ def avisar_pessoal_da_analise(arq, a):
              + (f"\n📅 {N.h_(item['periodo'])}" if item["periodo"] else "")
              + (f"\n→ {N.h_(item['providencia'])}" if item["providencia"] else ""))
     for chat in responsaveis_pessoal(item["gerencia"], item["diretoria"]):
+        if not US.pode_ver_processo(chat, numero):
+            continue
         try:
             N.enviar(texto, html=True, chat=chat)
         except Exception as e:
@@ -1031,10 +1112,10 @@ def linhas_pessoal_inicio(chat, nivel, dias=30):
     except Exception as e:
         print(f"(pessoal no início: {e})", flush=True)
         return ""
-    linhas = [f"• {N.h_(x.get('tipo') or 'Pessoal')}: <b>{N.h_(x.get('servidor') or '?')}</b>"
+    linhas = [f"• {N.h_(x.get('gerencia') or x.get('diretoria') or 'SEINFRA')} · {N.h_(x.get('tipo') or 'Pessoal')}: <b>{N.h_(x.get('servidor') or '?')}</b>"
               + (f" — {N.h_(x['periodo'])}" if x.get("periodo") else "") + (f"\n{N.identificacao_processo(x['numero'])}" if x.get('numero') else "")
               for x in sorted(itens, key=lambda x: x.get("em", ""), reverse=True)[:5]]
-    return ("\n\n👤 <b>Pessoal da unidade</b>\n" + "\n\n".join(linhas)) if linhas else ""
+    return ("\n\n👤 <b>Processos de pessoal</b>\n" + "\n\n".join(linhas)) if linhas else ""
 
 
 def linhas_afastamentos_inicio():
@@ -1119,14 +1200,25 @@ def relatorio_relogio(agora):
         return
     ini = seg - timedelta(days=7)
     ini -= timedelta(days=ini.weekday())
-    feitos = ler_relatorio_semanal()
-    if feitos is None:                       # arquivo ilegível: avisa o administrador (1x/dia) e não reenvia
-        if not _espera("semanal_ilegivel", 24 * 60):
-            N.enviar(f"⚠️ Não reenviei o relatório semanal: o registro de envios está ilegível. Confira o arquivo.\n{ARQ_RELATORIO.name}", chat=N.CHAT_ID)
+    if RELATORIO_TRAVA.locked():
         return
-    if ini.isoformat() in feitos or RELATORIO_TRAVA.locked() or _espera("semanal", 90):
+    caixas = []
+    for sigla in list(_caixas_de_envio(destinatarios_relatorio)):
+        with sei_unidades.usar(sigla):
+            feitos = ler_relatorio_semanal()
+            if feitos is None:
+                if not _espera(f"semanal_ilegivel:{sigla}", 24 * 60):
+                    N.enviar(f"⚠️ Registro de envio semanal da {sigla} ilegível. Confira {ARQ_RELATORIO.name}.", chat=N.CHAT_ID)
+            elif ini.isoformat() not in feitos and not _espera(f"semanal:{sigla}", 90):
+                caixas.append(sigla)
+    if not caixas:
         return
-    N.em_thread(gerar_e_enviar_relatorio, ini, None, True)
+
+    def semanal_das_caixas():
+        for sigla in caixas:
+            with sei_unidades.usar(sigla):
+                gerar_e_enviar_relatorio(ini, None, True)
+    N.em_thread(semanal_das_caixas)
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

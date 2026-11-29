@@ -846,7 +846,7 @@ def limitar_itens(titulo, itens, limite=3800, maximo=None, separador="\n"):
     return (f"{titulo}\n\n" if titulo else "") + separador.join(corpo)
 
 
-def cartao_processo(numero, limite=LIMITE_TELEGRAM):
+def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
     """Cartão curto. Devolve dict: texto (HTML), achou, digitos, tem_analise, passou."""
     pasta, reg, a, origem = carregar(numero)
     if not pasta:
@@ -999,7 +999,8 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM):
             ant = linhas_atendimento(a)
             if ant:
                 linhas.append(ant)
-            rel = linhas_relacionados(a) or linhas_relacionados_auto(v["Processo"])
+            rel = (linhas_relacionados(a, pode_ver=pode_ver)
+                   or linhas_relacionados_auto(v["Processo"], pode_ver=pode_ver))
             if rel:
                 linhas.append(rel)
             if texto(a.get("confianca")).lower().startswith("baixa") and (a.get("_anterior") or not selo):
@@ -1181,9 +1182,10 @@ def linhas_conferencia(a, maximo=8, tam_resumo=380):
     return linhas
 
 
-def linhas_relacionados(a, maximo=6):
+def linhas_relacionados(a, maximo=6, *, pode_ver=None):
     """🔗 Processos relacionados que a análise profunda encontrou no mapa da caixa (caixa/_mapa.tsv)."""
-    rel = [r for r in (a.get("relacionados") or []) if isinstance(r, dict) and r.get("processo")]
+    rel = [r for r in (a.get("relacionados") or [])
+           if isinstance(r, dict) and r.get("processo") and (pode_ver is None or pode_ver(r["processo"]))]
     if not rel:
         return ""
     itens = []
@@ -1205,9 +1207,11 @@ def relacionados_auto(numero):
     return next((v for k, v in rel.items() if so_digitos(k) == alvo), [])
 
 
-def linhas_relacionados_auto(numero, maximo=5):
+def linhas_relacionados_auto(numero, maximo=5, *, pode_ver=None):
     """🔗 Possíveis relacionados achados pelas regras (citação, contrato, endereço do objeto, palavras-chave)."""
     rel = relacionados_auto(numero)
+    if pode_ver is not None:
+        rel = [r for r in rel if pode_ver(r["processo"])]
     if not rel:
         return ""
     itens = [identificacao_processo(r["processo"])
@@ -2109,10 +2113,14 @@ def filtrar_caixa(todas, filtro, eu=None):
     return lista, nome
 
 
-def caixa_pagina(filtro="", pagina=1, eu=None):
+def linhas_visiveis(linhas, pode_ver):
+    return [v for v in linhas if pode_ver(v["Processo"])] if pode_ver is not None else linhas
+
+
+def caixa_pagina(filtro="", pagina=1, eu=None, *, pode_ver=None):
     """Uma página da caixa (HTML) para editar a mesma mensagem com os botões ◀️ ▶️.
     eu = {"matricula", "nome"} de quem pergunta (filtro 🙋 @meus). Devolve dict: texto, pagina, paginas, total."""
-    todas = processos_na_caixa()
+    todas = linhas_visiveis(processos_na_caixa(), pode_ver)
     if not todas:
         return {"texto": "📥 Ainda não li a caixa. Toque em 🔄 Atualizar a caixa.", "pagina": 1, "paginas": 1, "total": 0}
     lista, nome = filtrar_caixa(todas, filtro, eu)
@@ -2169,9 +2177,9 @@ def item_gerencial(v, detalhe):
                                  f"👤 {h(v['_resp'])}" if v.get("_resp") else "") if x)
 
 
-def painel(eu=None):
+def painel(eu=None, *, pode_ver=None):
     """Pendências da caixa em grupos. Devolve (texto HTML, [(filtro, rótulo, quantidade)]) só dos grupos não vazios."""
-    todas = processos_na_caixa()
+    todas = linhas_visiveis(processos_na_caixa(), pode_ver)
     if not todas:
         return "📥 Ainda não li a caixa.", []
     grupos = [(f, rot, len(filtrar_caixa(todas, f, eu)[0])) for f, rot in PAINEL_GRUPOS]
@@ -2214,11 +2222,11 @@ def estoque_por_etapa(todas, agora):
     return saida
 
 
-def gargalos(agora=None):
+def gargalos(agora=None, *, pode_ver=None):
     """Visão gerencial: estoque e tempo por etapa (na unidade × aguardando terceiros), tempo médio das etapas já
     encerradas, carga por responsável e os parados há mais tempo. Devolve (texto HTML, etapas, responsáveis)."""
     agora = agora or datetime.now()
-    todas = processos_na_caixa()
+    todas = linhas_visiveis(processos_na_caixa(), pode_ver)
     if not todas:
         return "📥 Ainda não li a caixa.", [], []
     linhas = ["📊 <b>Gargalos da unidade</b> · controle interno (o SEI segue como fonte oficial)", "",
@@ -2257,10 +2265,10 @@ def gargalos(agora=None):
     return limitar_itens(linhas[0], linhas[1:]), por_etapa, carga
 
 
-def reuniao(desde=None, agora=None):
+def reuniao(desde=None, agora=None, *, pode_ver=None):
     """Pauta para reunião: prazos, assinaturas, decisões da chefia, parados, carga e o que mudou desde a anterior."""
     agora = agora or datetime.now()
-    todas = processos_na_caixa()
+    todas = linhas_visiveis(processos_na_caixa(), pode_ver)
     linhas = [f"📅 <b>Pauta da reunião</b> · {agora:%d/%m/%Y}" + (f" · mudanças desde {desde:%d/%m %H:%M}" if desde else "")]
 
     def bloco(titulo, itens, fmt):
@@ -2303,15 +2311,17 @@ def reuniao(desde=None, agora=None):
     return limitar_itens(linhas[0], linhas[1:])
 
 
-def alerta_prazos(hoje=None):
+def alerta_prazos(hoje=None, *, pode_ver=None, geral=False):
     """Mensagem do relatório diário com os prazos vencidos ou vencendo da caixa, ou ''."""
-    urg = sorted((v for v in processos_na_caixa() if prazo_urgente(v.get("_prazo"), hoje)),
+    urg = sorted((v for v in linhas_visiveis(processos_na_caixa(), pode_ver) if prazo_urgente(v.get("_prazo"), hoje)),
                  key=lambda v: v["_prazo"]["_data"])
     if not urg:
         return ""
-    return limitar_itens("📅 <b>Prazos vencidos ou vencendo</b>",
-                         [item_gerencial(v, "📅 " + h(prazo_txt(v["_prazo"], hoje))) for v in urg], 3450,
-                         separador=ENTRE_ITENS)
+    from sei_visibilidade import sem_referencias
+    return sem_referencias(limitar_itens("📅 <b>Prazos vencidos ou vencendo</b>",
+                         [item_gerencial({**v, "_resp": ""} if geral else v,
+                                          "📅 " + h(prazo_txt(v["_prazo"], hoje))) for v in urg], 3450,
+                         separador=ENTRE_ITENS), pode_ver)
 
 
 def meus_como(eu):
@@ -2334,20 +2344,20 @@ def ddmm(dia):
     return f"{dia[8:10]}/{dia[5:7]}" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia or "") else (dia or "")
 
 
-def novidades_mensagens(cabecalho="", *, dia=None):
+def novidades_mensagens(cabecalho="", *, dia=None, pode_ver=None):
     """Resumo visual da última coleta (a partir de _novidades.json)."""
     dias = sorted(caixa_dir().glob("????-??-??"), reverse=True) if dia is None else [caixa_dir() / dia]
     pasta_dia = next((d for d in dias if (d / "_novidades.json").exists()), None)
     if not pasta_dia:
         antigo = next((d / "_novidades.txt" for d in dias if (d / "_novidades.txt").exists()), None)
-        if not antigo:
+        if not antigo or pode_ver is not None:
             return [(cabecalho + "\n" if cabecalho else "") + "📋 Ainda não há novidades: a caixa não foi lida no SEI."]
         txt = antigo.read_text(encoding="utf-8")
         return [(cabecalho + "\n\n" if cabecalho else "") + h(curto(txt, 3000))
                 + "\n\n<i>(formato antigo: a próxima atualização da caixa já sai no resumo novo)</i>"]
     n = ler_json(pasta_dia / "_novidades.json")
     try:
-        caixa = processos_na_caixa()
+        caixa = linhas_visiveis(processos_na_caixa(), pode_ver)
     except Exception:
         caixa = []
     sem_analise = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
@@ -2365,15 +2375,20 @@ def novidades_mensagens(cabecalho="", *, dia=None):
             f"📋 Novo andamento: <i>{detalhe}</i>" if detalhe else "") if p)
 
     novos, mudou, sairam = n.get("novos", []), n.get("com_andamento", []), n.get("sairam", [])
+    if pode_ver is not None:
+        novos, mudou, sairam = ([x for x in grupo if isinstance(x, dict) and pode_ver(x["numero"])]
+                               for grupo in (novos, mudou, sairam))
     ordem = lambda x: (ORDEM_PRIORIDADE.get(info.get(so_digitos(x["numero"]), {}).get("_prio", ""), 3),
                        -int(x["dias"]) if str(x.get("dias", "")).isdigit() else 0)
     novos, mudou = sorted(novos, key=ordem), sorted(mudou, key=ordem)
     primeira = n.get("comparado_com") in ("", "nenhuma", None)
     topo = [cabecalho] if cabecalho else []
+    total = len(caixa) if pode_ver is not None else n.get("na_caixa", 0)
+    sem_mudanca = max(0, total - len(novos) - len(mudou)) if pode_ver is not None else n.get("sem_mudanca", 0)
     topo += [f"📊 <b>Novidades de {ddmm(n.get('dia'))}</b>"
              + (" · primeira leitura" if primeira else " · comparado com a leitura anterior de cada processo"),
-             f"📥 <b>{n.get('na_caixa', 0)}</b> na caixa · <b>{len(novos)}</b> novos · "
-             f"<b>{len(mudou)}</b> com andamento · <b>{len(sairam)}</b> saíram · {n.get('sem_mudanca', 0)} sem mudança"]
+             f"📥 <b>{total}</b> na caixa · <b>{len(novos)}</b> novos · "
+             f"<b>{len(mudou)}</b> com andamento · <b>{len(sairam)}</b> saíram · {sem_mudanca} sem mudança"]
     if sem_analise:
         topo.append(f"🧠 {sem_analise} aguardando análise na rotina da noite. Para antecipar um processo, abra o cartão e toque em Analisar.")
     blocos = ["\n".join(topo)]
@@ -2391,7 +2406,7 @@ def novidades_mensagens(cabecalho="", *, dia=None):
             detalhe = " · ".join(p for p in (destino, h(x.get("data", "")[:16])) if p)
             linhas = [identificacao_processo(x["numero"], dados=x, com_origem=True), f"📤 {detalhe}"]
             if x.get("sem_documento"):
-                linhas.append("⚠️ Saída sem documento oficial da unidade")
+                linhas.append(f"⚠️ Saída sem documento oficial da {un()}")
             documento = " · ".join(h(curto(x[k], 160)) for k in ("documento", "motivo") if x.get(k))
             if documento:
                 linhas.append(f"<i>{documento}</i>")

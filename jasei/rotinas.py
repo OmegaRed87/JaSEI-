@@ -1371,7 +1371,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
                               if l.get("em", "") >= (datetime.now() - timedelta(days=1)).isoformat())
             if "teto" in Q.fundo_permite()[1] and Q.tamanho_semana(c)[1] != "medido" and not leu:
                 calibrar = ("\n\n⚠️ As análises aprofundadas pararam no teto previsto para o dia, calculado com o uso "
-                            "semanal <b>estimado</b>. Para corrigir a conta, toque em 📊 Limite do Claude (Administração) "
+                            "semanal <b>estimado</b>. Para corrigir a conta, toque em 🤖 Contas Claude (Administração) "
                             "ou envie a leitura de claude.ai → Configurações → Uso, por exemplo "
                             "<code>/cota semana 40%</code>.")
         except Exception:

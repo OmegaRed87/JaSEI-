@@ -2503,6 +2503,27 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
             inicios[k], n = n, n + sec.count("\n") + 2
     gravar_atomico(pasta_proc / "para_analise.txt", "\n\n".join(analise + [cab] + [x[2] for x in secoes]) + "\n")
     gravar_json_atomico(pasta_proc / "dados.json", reg, indent=2)
+    registrar_visibilidade_coletada(reg)
+
+
+def registrar_visibilidade_coletada(reg):
+    """Conserva a prova de acesso quando a coleta sai da retenção."""
+    numero = reg.get("numero")
+    if not numero or not reg.get("unidade"):
+        return
+    if reg.get("acesso_restrito") or reg.get("restrito"):
+        marcar_estado(numero, acesso_coletado="restrito")
+    elif reg.get("acesso_restrito") == "" and reg.get("andamentos") and not reg.get("nao_visualizado"):
+        arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
+        anterior = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+        if anterior.get("acesso_coletado") in ("restrito", "publico"):
+            return
+        if anterior.get("pasta"):
+            from sei_visibilidade import inspecionar_coletas
+            ocultos, _ = inspecionar_coletas(set(), numero)
+            if so_digitos(numero) in ocultos:
+                return
+        marcar_estado(numero, acesso_coletado="publico")
 
 
 def registrar_movimentacao(pasta_dia, entrada):
@@ -2985,7 +3006,7 @@ def completar_saida(s, unidade, numsei="", doc_nome="", texto="", data_doc=""):
         s["arquivo_motivo"] = str(arq)
     elif "motivo" not in s:
         s["motivo"] = ("" if not (doc_nome or numsei) else
-                       "o documento da GEREST que acompanhou a saída não tem texto legível (abrir no SEI)")
+                       f"o documento da {unidade} que acompanhou a saída não tem texto legível (abrir no SEI)")
     s["consultado_em"] = datetime.now().isoformat(timespec="minutes")
     s["justificada"] = bool(s.get("data"))
     return s
@@ -3062,11 +3083,11 @@ async def consultar_saida(page, numero, unidade, estado):
         if docs is None:
             s["motivo"] = "não consegui ler a árvore do processo para achar o documento da saída"
         else:
-            s["motivo"], s["sem_documento"] = SEM_DOC_OFICIAL, True
+            s["motivo"], s["sem_documento"] = SEM_DOC_OFICIAL.format(unidade=unidade), True
     return s
 
 
-SEM_DOC_OFICIAL = "saída sem documento oficial da GEREST (tramitado sem despacho da unidade)"
+SEM_DOC_OFICIAL = "saída sem documento oficial da {unidade} (tramitado sem despacho da unidade)"
 
 
 def producao_do_destino(docs, unidade, saida):
@@ -3104,7 +3125,7 @@ def saida_pelos_textos(reg, pasta_proc, unidade):
                 texto = arq.read_text(encoding="utf-8", errors="ignore")
     s = completar_saida(s, unidade, numsei, nome, texto, data_doc)
     if not achado and s.get("justificada"):
-        s["motivo"], s["sem_documento"] = SEM_DOC_OFICIAL, True
+        s["motivo"], s["sem_documento"] = SEM_DOC_OFICIAL.format(unidade=unidade), True
     return s
 
 
@@ -3392,7 +3413,7 @@ async def detectar_restricao(arvore):
     try:
         return await avaliar(arvore, JS_RESTRICAO)
     except Exception:
-        return ""
+        return None
 
 
 def arq_varredura():

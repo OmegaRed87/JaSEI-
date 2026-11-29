@@ -309,8 +309,6 @@ class RevisaoIguais2(TestCase):
               patch.object(AN, "pasta_consulta", return_value=self.base),
               patch.object(AN, "achar_claude", return_value="claude"),
               patch.object(AN, "argumentos_perfil_claude", return_value=[]),
-              patch.object(PG, "restritos_ocultos", return_value=[]),
-              patch.object(PG, "restritos_negados", return_value=[]),
               patch.object(PG, "instrucao_pergunta", return_value="teste"),
               patch.object(PG, "_suporta_parciais", return_value=False),
               patch.object(N.subprocess, "Popen") as iniciar):

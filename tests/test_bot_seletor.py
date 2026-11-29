@@ -95,7 +95,7 @@ class SeletorTests(unittest.TestCase):
         self.assertNotIn("📍 Caixas", [x["text"] for l in sei_bot.MN.teclado_fixo(111)["keyboard"] for x in l])
 
     def test_cartao_de_outra_caixa_oferece_trabalhar_como(self):
-        def cartao(numero):
+        def cartao(numero, *, pode_ver=None):
             achou = U.ativa() == "GEREST"
             return {"achou": achou, "digitos": "26180000014008", "texto": "cartão", "tem_analise": False}
         resumo = type("R", (), {"cartao_processo": staticmethod(cartao),
@@ -118,7 +118,7 @@ class SeletorTests(unittest.TestCase):
         self.assertEqual(sei_bot.US.unidade_ativa_de(222), "GEREST")
 
     def test_caixa_mostra_marcador_para_multiunidade(self):
-        resumo = type("R", (), {"caixa_pagina": staticmethod(lambda f, pg, eu=None: {"texto": "CAIXA", "pagina": 1,
+        resumo = type("R", (), {"caixa_pagina": staticmethod(lambda f, pg, eu=None, pode_ver=None: {"texto": "CAIXA", "pagina": 1,
                                                                                       "paginas": 1, "total": 0})})
         with patch.object(sei_bot.N, "modulo_resumo", return_value=resumo), patch.object(sei_bot.US, "quem_sou", return_value={}):
             self.em(222, sei_bot.CM.cmd_caixa, "/caixa")

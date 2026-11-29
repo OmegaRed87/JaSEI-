@@ -1078,7 +1078,7 @@ def linhas_cota(agora=None):
             linhas.append(f"📊 Usado na semana: <b>{pc(fs)}</b>" + (f" (valor {fonte_tam})" if tam else ""))
             linhas.append(f"⏳ Decorrido da semana: {pc(ft)}")
         else:
-            linhas.append("📊 Usado na semana: ainda não lido (toque em 📊 Limite do Claude)")
+            linhas.append("📊 Usado na semana: ainda não lido (toque em 🤖 Contas Claude, na Administração)")
     elif pausa_semanal(c):
         linhas.append("⚠️ Semana: <b>o limite semanal apareceu na página de uso; as análises estão pausadas</b> "
                       "até você retomar (<code>/cota retomar</code>)")

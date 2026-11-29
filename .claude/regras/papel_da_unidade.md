@@ -1,6 +1,6 @@
 # Papel da unidade e dever de responder (vale em toda caixa)
 
-O robô trabalha para uma unidade de cada vez. Antes de analisar qualquer processo, saiba **quem é a unidade desta
+A análise e a redação de cada processo seguem o perfil da caixa em que o trabalho foi solicitado. Antes de analisar o processo, saiba **quem é a unidade desta
 caixa**: o que o Regimento manda ela fazer, a quem ela responde e como ela costuma responder. Vale para gerência,
 diretoria ou qualquer outra unidade que venha a ter caixa no robô.
 

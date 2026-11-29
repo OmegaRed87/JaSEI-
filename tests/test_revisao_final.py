@@ -108,7 +108,7 @@ class RevisaoFinalTests(Base):
         with U.usar("GERCON"):
             pasta = sei_bot.AN.pasta_consulta()
         self.assertEqual(pasta, U.raiz("GERCON") / "consulta")
-        self.assertEqual((pasta / "caixa").resolve(), (U.raiz("GERCON") / "caixa").resolve())
+        self.assertFalse((pasta / "caixa").exists())
         self.assertEqual(sei_bot.AN.pasta_consulta(), sei_bot.AN.PASTA_CONSULTA)
 
     # M3

@@ -361,15 +361,16 @@ def procurar_no_sei(numero, documento=False):
             processo, doc = r["processo"], r.get("documento") or {}
             painel.atualizar(0.2, etapa="Encontrado no SEI. Conferindo o acesso e lendo o processo…", forcar=True)
             codigo = coletar_processo(processo, painel, 0.2, 1.0, mostrar=False)   # nome só depois do acesso (agy A23)
-            achado.update(processo=processo, doc=doc, codigo=codigo)
+            if codigo != 0:
+                painel.concluir("A leitura do SEI terminou antes de confirmar o acesso. Tente de novo.", "⚠️")
+                return
             if not US.pode_ver_processo(N.chat_atual(), processo):   # restrito de outra unidade: nem o nome do documento
                 painel.concluir(N.esc(US.NEGADO_RESTRITO.removeprefix("🔒 ")), "🔒")
                 return
+            achado.update(processo=processo, doc=doc)
             painel.concluir(f"Encontrado no SEI: processo <b>{N.esc(processo)}</b>"
                             + (f", onde está o documento <b>{N.esc(doc.get('nome') or numero)}</b>" if doc else "")
-                            + (". Li o processo; o cartão e os documentos vêm a seguir." if codigo == 0 else
-                               ". A leitura do processo terminou com problema; o que foi lido vem a seguir."),
-                            "✅" if codigo == 0 else "⚠️")
+                            + ". Li o processo. O cartão e os documentos vêm a seguir.", "✅")
         finally:
             N.tarefa.liberar()
             N.tarefa.chrome = False

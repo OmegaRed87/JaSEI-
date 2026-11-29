@@ -129,7 +129,9 @@ class ProgramacaoTests(unittest.TestCase):
                     texto = {"limite": "usage limit reached", "teto": "budget exceeded"}.get(causa, "sintético")
                     return json.dumps({"result": texto, "total_cost_usd": 1}), ""
                 proc.communicate.side_effect = resposta
-                with patch.object(RT.subprocess, "Popen", return_value=proc), patch.object(AN, "marcar_interrompida"):
+                with (patch.object(RT.Q.CC, "arq", return_value=arq.parent / "contas_claude.json"),
+                      patch.object(RT.Q, "ler_cota", return_value={}), patch.dict(RT.Q.PLANO, {"dados": {}, "ts": 0, "ok": None, "rodando": False}, clear=True),
+                      patch.object(RT.subprocess, "Popen", return_value=proc), patch.object(AN, "marcar_interrompida")):
                     self.assertEqual(RT._minuciosa_de_fundo(None, NUMERO, "continua", arq.parent), esperado)
                 self.assertEqual(arq.read_bytes(), original)
                 self.assertEqual(estado.read_bytes(), continuacao)

@@ -7,8 +7,8 @@ from unittest.mock import patch
 import sei_bot
 import sei_unidades as U
 
-ADMIN_VARIAS = ["📥 Caixa", "👤 Meus", "🗂️ Pendências", "🔄 Atualizar", "⏳ Situação", "📰 Diário", "📊 Desempenho",
-                "📍 Caixas", "🆕 Novo", "🔒 Admin", "ℹ️ Ajuda"]
+ADMIN_VARIAS = ["📥 Caixa", "👤 Meus", "🗂️ Pendências", "🔄 Atualizar", "⏳ Situação", "📰 Diário",
+                "📍 Caixas", "🆕 Novo", "🔒 Admin"]
 ANTIGOS = {"📥 Caixa": "go:caixa", "🔄 Atualizar e analisar": "aj:acoes", "⏳ Situação": "go:status",
            "📰 Diário Oficial": "/dom", "📊 Desempenho": "aj:desempenho", "📍 Trocar caixa": "sx:?",
            "🆕 Novo processo": "np:inicio", "🔒 Administração": "aj:admin", "ℹ️ Ajuda": "aj:ajuda"}
@@ -48,7 +48,7 @@ class InicioTests(unittest.TestCase):
     def test_admin_com_varias_caixas_tem_linhas_de_3(self):
         t = self.teclado(333)
         self.assertEqual([[x["text"] for x in l] for l in t],
-                         [ADMIN_VARIAS[0:3], ADMIN_VARIAS[3:6], ADMIN_VARIAS[6:9], ADMIN_VARIAS[9:11]])
+                         [ADMIN_VARIAS[0:3], ADMIN_VARIAS[3:6], ADMIN_VARIAS[6:9]])
 
     def test_servidor_so_tem_os_botoes_dele_em_linhas_de_ate_3(self):
         t = self.teclado(111)

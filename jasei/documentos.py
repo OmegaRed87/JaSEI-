@@ -166,6 +166,9 @@ def cmd_documento(digitos, ordem, msg_id=None):
 
 def baixar_documento(digitos, ordem):
     """Botão ⬇️ Baixar: envia do que já foi coletado; se não houver, busca no SEI (tarefa)."""
+    if not US.pode_ver_processo(N.chat_atual(), digitos):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     r = sei_docs("listar", digitos)
     if "erro" in r:
         N.enviar(r["erro"])
@@ -178,6 +181,9 @@ def baixar_documento(digitos, ordem):
 
 def analisar_documento(digitos, ordem):
     """Análise de um documento pelo Claude Code (resumo, pontos, valores, prazos), com barra."""
+    if not US.pode_ver_processo(N.chat_atual(), digitos):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     if N.tarefa.ocupada():
         N.enviar(N.msg_ocupado())
         return
@@ -219,6 +225,9 @@ def enviar_preparado(r, legenda):
 
 def mandar_documentos(numero, achados):
     """Envia os que já estão no PDF baixado; os demais, abre no SEI numa tarefa só."""
+    if not US.pode_ver_processo(N.chat_atual(), numero):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     do_sei = []
     for d in achados:
         if d["via"] == "indisponivel":
@@ -301,6 +310,9 @@ def cmd_doc(texto):
         N.enviar("Mande o número do processo e o documento: /doc 25.18.000003980-3 despacho 466")
         return
     numero = numeros[0]
+    if not US.pode_ver_processo(N.chat_atual(), numero):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     termo = termo_do_texto(texto, numero)
     if not termo:
         cmd_docs(f"/docs {numero}")

@@ -64,6 +64,61 @@ class PainelDadosTests(unittest.TestCase):
                                 "historico": [{"campo": "etapa", "para": "triagem", "em": "2026-11-01T12:00:00"},
                                               {"campo": "etapa", "para": "analise", "em": "2026-11-03T12:00:00"}]}})
 
+    def test_api_com_restrito_atrasado_e_prioritario_por_sessao(self):
+        import sei_painel as web
+        import sei_painel_acesso as acesso
+
+        U.raiz("GERCON")
+        dia = self.base / "caixa" / "2026-11-14"
+        (dia / "_indice.tsv").write_text("Processo\tLidos\n" + "".join(f"{n}\t1\n" for n in PROCS), encoding="utf-8")
+        for numero, sigla in ((PROCS[0], "GERCON"), (PROCS[1], "GEREST")):
+            antigo = U.raiz(sigla) / "caixa" / "2026-11-13" / numero / "dados.json"
+            gravar(antigo, {"numero": numero, "unidade": f"SEINFRA/{sigla}",
+                           "em_caixa": True, "acesso_restrito": True, "andamentos": []})
+        h = web.Atendente.__new__(web.Atendente)
+        h.path = "/painel/api/unidade?sigla=GEREST"
+        h._ip = lambda: "127.0.0.1"
+        h._token = lambda: "teste"
+        casos = [
+            ({"nivel": "admin"}, [PROCS[0]], [PROCS[1]], 6, True),
+            ({"nivel": "gerente", "lotacao": "GEREST"}, [], [PROCS[1]], 5, False),
+            ({"nivel": "diretor", "lotacao": "DIRPPO"}, [PROCS[0]], [PROCS[1]], 6, False),
+            ({"convidado": "secretario"}, [], [], 4, False),
+        ]
+        with patch.object(web.A, "registrar_acesso"):
+            for pessoa, prioridades, atrasados, total, pessoas in casos:
+                perm = acesso.permissoes(pessoa)
+                with (self.subTest(pessoa=pessoa), patch.object(web.A, "sessao", return_value={"quem": "teste", "permissoes": perm}),
+                      patch.object(h, "_responder") as resposta,
+                      patch.object(PD, "datetime", wraps=datetime) as dt):
+                    dt.now.return_value = AGORA
+                    dt.combine.side_effect = datetime.combine
+                    h.do_GET()
+                    codigo, dados = resposta.call_args.args
+                    self.assertEqual(codigo, 200)
+                    self.assertEqual([x["processo"] for x in dados["prioritarios"]], prioridades)
+                    self.assertEqual([x["processo"] for x in dados["atrasados"]], atrasados)
+                    self.assertEqual(dados["caixa"], total)
+                    self.assertEqual("por_servidor" in dados, pessoas)
+                    if not prioridades:
+                        self.assertNotIn("Assunto 0", json.dumps(dados))
+
+    def test_agregados_e_serie_usam_so_o_recorte(self):
+        from sei_visibilidade import filtro_caixas
+
+        dia = self.base / "caixa" / "2026-11-14"
+        (dia / "_indice.tsv").write_text("Processo\tLidos\n" + "".join(f"{n}\t1\n" for n in PROCS), encoding="utf-8")
+        gravar(U.raiz("GERCON") / "caixa" / "2026-11-13" / PROCS[0] / "dados.json",
+               {"numero": PROCS[0], "acesso_restrito": True, "unidade": "SEINFRA/GERCON"})
+        filtro = filtro_caixas(["GEREST"])
+        unidade = PD.unidade("GEREST", False, AGORA, pode_ver=filtro)
+        comparativo = PD.comparativo(["GEREST"], AGORA, pode_ver=filtro)
+        geral = PD.geral(AGORA, pode_ver=filtro)
+        self.assertEqual(unidade["serie"][-1], ["2026-11-14", 5])
+        self.assertEqual(comparativo["unidades"][0]["caixa"], 5)
+        self.assertEqual(geral["documentos_lidos"], 5)
+        self.assertEqual(geral["prioridade_alta"], 0)
+
     def test_totais_e_grupos_iguais_ao_painel_do_robo(self):
         r = PD.unidade("GEREST", True, AGORA)
         with U.usar("GEREST"):

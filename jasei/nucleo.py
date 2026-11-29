@@ -524,7 +524,7 @@ def especificacao_processo(numero):
     return campos[1] if campos else ""
 
 
-def com_assunto(texto, html=True, chat=None):
+def com_assunto(texto, html=True, chat=None, *, caixas=None):
     """Completa cada citação individual e mantém o destaque no número. Processo restrito que a pessoa não pode ver
     fica só com o número: o assunto também é conteúdo do processo (auditoria agy 2026-11-25, A2)."""
     import html as _html
@@ -532,6 +532,11 @@ def com_assunto(texto, html=True, chat=None):
     chat = chat or chat_atual()
 
     texto = texto or ""
+    if caixas is not None:
+        autorizadas = set(US.unidades_do_chat(chat))
+        caixas = {s: numeros for s, numeros in caixas.items() if s in autorizadas}
+        if not caixas:
+            return texto
     protegidos = []
     if html:
         for codigo in re.finditer(r"<code\b[^>]*>(.*?)</code\s*>", texto, re.I | re.S):
@@ -559,14 +564,28 @@ def com_assunto(texto, html=True, chat=None):
             numero = m.group(1)
             if not US.pode_ver_processo(chat, numero):
                 return m.group(0)
-            desc = assunto_do_processo(numero)
+            espec = ""
+            if caixas is None:
+                desc = assunto_do_processo(numero)
+                if desc:
+                    espec = especificacao_processo(numero)
+            else:
+                desc = ""
+                for sigla, numeros in caixas.items():
+                    if so_digitos(numero) not in numeros:
+                        continue
+                    with sei_unidades.usar(sigla):
+                        campos = campos_assunto_processo(numero)
+                    if campos and any(campos[:2]):
+                        desc = " - ".join(filter(None, campos[:2]))
+                        espec = campos[1]
+                        break
             if not desc:
                 return m.group(0)
             desc = _html.escape(desc, quote=False) if html else desc
             if depois.startswith(" - " + desc):
                 return m.group(0)
             # Relatórios antigos colocam a especificação imediatamente antes do número.
-            espec = especificacao_processo(numero)
             if espec and not RE_NUM_PROC.search(antes) and sem_tags(antes).rstrip(" ·—:").endswith(espec):
                 return m.group(0)
             return m.group(0) + " - " + desc
@@ -630,18 +649,19 @@ def partes_html(texto, limite=4000):
     return partes if all(len(x) <= limite and _tags_fechadas(x) for x in partes) else None
 
 
-def enviar(texto, chat=None, html=False, botoes=None, previa=""):
+def enviar(texto, chat=None, html=False, botoes=None, previa="", *, enriquecer=True):
     """html=True usa a formatação do Telegram (<b>, <i>, <blockquote>...). Se o Telegram
     recusar a formatação, a mensagem vai em texto simples. previa: endereço mostrado como prévia
     no fim da mensagem; previa=False tira a prévia automática do Telegram."""
-    texto = com_assunto(texto, html, chat)
+    if enriquecer:
+        texto = com_assunto(texto, html, chat)
     if html and len(texto) > 4000:
         partes = partes_html(texto)
         if partes:                               # lista longa em blocos: várias mensagens, com a formatação
             ultimo = None
             for i, parte in enumerate(partes, 1):
                 ultimo = enviar(parte, chat=chat, html=True, botoes=botoes if i == len(partes) else None,
-                                previa=previa if i == len(partes) else (False if previa else ""))
+                                previa=previa if i == len(partes) else (False if previa else ""), enriquecer=enriquecer)
             return ultimo
     opcoes_previa = json.dumps({"url": previa} if previa else {"is_disabled": True}) if previa or previa is False else None
     if opcoes_previa is None and LINK_DO_ROBO.search(texto):   # número clicável (t.me/<robô>?start=p_…): sem a prévia
@@ -680,13 +700,14 @@ def enviar(texto, chat=None, html=False, botoes=None, previa=""):
 EDICAO = threading.local()                      # EDICAO.ok: a última edição desta thread chegou?
 
 
-def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
+def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False, *, enriquecer=True):
     """Troca o texto de uma mensagem já enviada (barra de progresso, páginas, menus).
     Se não der para editar (mensagem antiga ou apagada), envia uma nova e devolve o id dela."""
     chat = chat or chat_atual()
-    texto = com_assunto(texto, html, chat)
+    if enriquecer:
+        texto = com_assunto(texto, html, chat)
     if not msg_id:
-        return enviar(texto, html=html, botoes=botoes, chat=chat)
+        return enviar(texto, html=html, botoes=botoes, chat=chat, enriquecer=enriquecer)
     primeira, restante = texto, ""
     if len(texto) > 4000:
         texto = sem_tags(texto) if html else texto
@@ -705,7 +726,7 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
         api("editMessageText", dados, timeout=30)
         EDICAO.ok = True
         if restante:
-            return enviar(restante, botoes=botoes, chat=chat) or msg_id
+            return enviar(restante, botoes=botoes, chat=chat, enriquecer=enriquecer) or msg_id
         return msg_id
     except urllib.error.HTTPError as e:
         corpo = ""
@@ -717,7 +738,7 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
             EDICAO.ok = True
             return msg_id                          # mesmo texto: nada a fazer
         if "can't parse" in corpo.lower() and html:
-            return editar(msg_id, sem_tags(texto), html=False, botoes=botoes, chat=chat, so_editar=so_editar)
+            return editar(msg_id, sem_tags(texto), html=False, botoes=botoes, chat=chat, so_editar=so_editar, enriquecer=enriquecer)
         if e.code == 429 or so_editar and "not found" not in corpo:
             # Limite de edições do Telegram ou falha passageira: a barra pula esta atualização e
             # continua na MESMA mensagem na próxima (antes, isso criava uma segunda barra).
@@ -729,7 +750,7 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False):
             print(f"edição adiada ({e})")
             return msg_id
         print(f"não consegui editar a mensagem ({e}); enviando outra")
-    return enviar(texto, html=html, botoes=botoes, chat=chat)
+    return enviar(texto, html=html, botoes=botoes, chat=chat, enriquecer=enriquecer)
 
 
 def enviar_arquivo(caminho, legenda=""):
@@ -946,7 +967,8 @@ MSG_NAVEGADOR_OCUPADO = "O navegador do SEI está ocupado com outra tarefa."
 
 def msg_ocupado():
     """Aviso único de "tarefa em andamento" (docs/LINGUAGEM.md): não escreva variantes."""
-    return f"⏳ Estou fazendo outra tarefa: {tarefa.nome}. Peça de novo quando ela terminar."
+    detalhe = f": {tarefa.nome}" if chat_atual() == CHAT_ID else ""
+    return f"⏳ Estou fazendo outra tarefa{detalhe}. Peça de novo quando ela terminar."
 
 
 def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=None, entrada=None, *, sincrono=False, vaga_reservada=False):

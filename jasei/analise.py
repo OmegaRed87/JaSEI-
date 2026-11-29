@@ -49,7 +49,7 @@ def achar_claude():
     return ""
 
 
-PASTA_CONSULTA = N.BASE / "consulta"            # o Pergunte ao Já SEI! roda aqui: só normas/ e caixa/
+PASTA_CONSULTA = N.BASE / "consulta"            # pasta de execução quando a caixa selecionada usa a raiz do projeto
 
 
 def _regras_bloqueio(home, base, consulta=False):
@@ -93,17 +93,13 @@ def regras_da_pasta(sigla):
 
 
 def pasta_consulta():
-    """Pasta do Pergunte ao Já SEI!: a da GEREST (consulta/) ou a da unidade, com a caixa dela."""
+    """Pasta de execução da pergunta. As caixas autorizadas são definidas em pergunte.py."""
     import os
     sigla = sei_unidades.ativa()
     if sigla == sei_unidades.PADRAO:
         return PASTA_CONSULTA
     pasta = sei_unidades.raiz(sigla) / "consulta"
     (pasta / ".claude").mkdir(parents=True, exist_ok=True)
-    for nome, alvo in (("normas", N.BASE / "normas"), ("caixa", sei_unidades.raiz(sigla) / "caixa")):
-        link = pasta / nome
-        if not link.exists() and not link.is_symlink():
-            os.symlink(alvo, link)
     regras = _regras_bloqueio(str(Path.home()), str(N.BASE), consulta=True)
     N._gravar_json_atomico(pasta / ".claude" / "settings.json", {"permissions": {"deny": regras}}, indent=1)
     return pasta
@@ -132,8 +128,7 @@ def montar_unidade(sigla):
 
 
 def proteger_claude():
-    """Grava as regras de bloqueio em .claude/settings.json (projeto e pasta de consulta) e monta a
-    pasta de consulta com atalhos só para normas/ e caixa/. Mantém outras configurações que existirem."""
+    """Grava as regras de bloqueio do projeto e da consulta, preservando outras configurações."""
     import os
     home, base = str(Path.home()), str(N.BASE)
     for pasta, consulta in ((N.BASE, False), (PASTA_CONSULTA, True)):
@@ -154,13 +149,6 @@ def proteger_claude():
                 montar_unidade(sigla)
             except Exception as e:
                 print(f"(pasta da unidade {sigla}: {e})")
-    for nome in ("normas", "caixa"):
-        link = PASTA_CONSULTA / nome
-        try:
-            if not link.exists() and not link.is_symlink():
-                os.symlink(N.BASE / nome, link)
-        except Exception as e:
-            print(f"(pasta de consulta: {e})")
 
 
 def ambiente_claude():

@@ -44,7 +44,8 @@ def pedir_prazo(digitos):
     p = N.modulo_resumo().prazo_de(digitos)
     atual = (f"Hoje: <b>{N.h_(N.modulo_resumo().prazo_txt(p))}</b>" + (f" (por {N.h_(p.get('por', ''))})" if p.get("por") else "")
              + "\n\n") if p else ""
-    N.ESPERAS[N.chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600}
+    N.ESPERAS[N.chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600,
+                                     "unidade": sei_unidades.ativa()}
     N.enviar(f"📅 <b>Prazo do processo</b>\n\n{N.identificacao_processo(N.modulo_resumo().formatar_numero(digitos))}\n\n{atual}"
            "Mande a data e, se quiser, o motivo (ex.: <code>10/11 resposta à PGM</code> ou <code>15 dias ofício do TCM</code>)."
            + ("\nPara tirar o prazo, mande <code>apagar</code>." if p else ""), html=True, botoes=MN.teclado("Ex.: 10/11 resposta à PGM"))
@@ -75,7 +76,8 @@ def gravar_prazo(digitos, texto):
         dia, motivo = interpretar_prazo(texto)
     except ValueError:
         N.enviar("Não entendi a data. Mande como <code>10/11</code>, <code>10/11/2026</code> ou <code>15 dias</code>.", html=True)
-        N.ESPERAS[N.chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600}
+        N.ESPERAS[N.chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600,
+                                     "unidade": sei_unidades.ativa()}
         return
     r = N.modulo_resumo()
     with PRAZOS_TRAVA:
@@ -205,7 +207,8 @@ def tratar_botao_gestao(acao, resto, msg_id):
                  botoes={"inline_keyboard": tec})
     elif acao == "gu":
         if arg == "x":
-            N.ESPERAS[N.chat_atual()] = {"acao": "resp_gestao", "extra": digitos, "ate": time.time() + 600}
+            N.ESPERAS[N.chat_atual()] = {"acao": "resp_gestao", "extra": digitos, "ate": time.time() + 600,
+                                     "unidade": sei_unidades.ativa()}
             N.enviar("👤 Mande o <b>nome</b> do responsável.", html=True, botoes=MN.teclado("Ex.: Bruno Araújo"))
             return
         nomes = responsaveis_possiveis()
@@ -227,14 +230,15 @@ def tratar_botao_gestao(acao, resto, msg_id):
         N.enviar(texto if hist else "Ainda não há mudança registrada neste processo.", html=True,
                botoes={"inline_keyboard": [[N.b("◀️ Voltar", f"gs:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "gob":
-        N.ESPERAS[N.chat_atual()] = {"acao": "obs_gestao", "extra": digitos, "ate": time.time() + 600}
+        N.ESPERAS[N.chat_atual()] = {"acao": "obs_gestao", "extra": digitos, "ate": time.time() + 600,
+                                     "unidade": sei_unidades.ativa()}
         N.enviar("📝 Mande a observação. Ex.: \"minuta concluída\" ou \"aguardando retorno da GERAAM\".",
                botoes=MN.teclado("Digite aqui"))
 
 
 def cmd_gargalos():
     try:
-        texto_msg, etapas, carga = N.modulo_resumo().gargalos()
+        texto_msg, etapas, carga = N.modulo_resumo().gargalos(pode_ver=US.filtro_processos(N.chat_atual()))
     except Exception as e:
         N.enviar(f"❌ Não consegui montar os gargalos. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return
@@ -259,7 +263,7 @@ def gravar_reuniao(quando):
 def cmd_reuniao():
     desde = ler_reuniao() or datetime.now() - timedelta(days=7)
     try:
-        texto_msg = N.modulo_resumo().reuniao(desde=desde)
+        texto_msg = N.modulo_resumo().reuniao(desde=desde, pode_ver=US.filtro_processos(N.chat_atual()))
     except Exception as e:
         N.enviar(f"❌ Não consegui montar a pauta. Tente de novo em instantes; se o erro continuar, avise o administrador. ({e})")
         return

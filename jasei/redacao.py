@@ -59,7 +59,7 @@ def confirmar_assinatura(digitos, ordem, msg_id):
 def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assinantes=None):
     """Depois de uma assinatura feita pelo robô, atualiza o cartão sem nova análise: o documento em dados.json
     (assinado, por quem, quando), a produção da unidade e, se a análise apontava esse documento como
-    "em construção", a situação na GEREST. Anota o número no estado/ para a próxima varredura não tratar essa
+    "em construção", a situação na caixa ativa. Anota o número no estado/ para a próxima varredura não tratar essa
     assinatura como andamento novo (e não gastar o plano reanalisando)."""
     pasta = AN.pasta_do_processo(digitos)
     if not pasta:
@@ -116,6 +116,9 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
 def assinar(digitos, ordem, senha=None):
     """Roda a assinatura (tarefa com barra). Senha só pela entrada padrão; nunca registrada."""
     chat = N.chat_atual()
+    if not US.pode_ver_processo(chat, digitos):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
     if not US.pode_assinar(chat) or not US.matricula_de(chat):
         N.registrar("assinatura", f"bloqueada (sem permissão) {digitos}:{ordem}")
         N.enviar("🔒 Para assinar por aqui, é preciso ter a matrícula informada e a autorização do administrador. Peça ao administrador.")
@@ -186,8 +189,12 @@ def caminho_minuta(mid):
 
 
 def ler_minuta(mid):
+    chat = N.chat_atual()
+    if chat != N.CHAT_ID and sei_unidades.ativa() not in US.unidades_do_chat(chat):
+        return None
     try:
-        return json.loads(caminho_minuta(mid).read_text(encoding="utf-8"))
+        m = json.loads(caminho_minuta(mid).read_text(encoding="utf-8"))
+        return m if US.pode_ver_processo(chat, m.get("numero") or mid.split("_", 1)[0]) else None
     except Exception:
         return None
 
@@ -322,7 +329,7 @@ ARQ_TIPOS_DOCUMENTO = N.BASE / "estado" / "_tipos_documento.json"   # lista ofic
 
 
 def responder_automatico(digitos, msg_id=None):
-    """✍️ Responder (só o administrador): o Claude escolhe o documento que responde ao processo (um modelo da GEREST
+    """✍️ Responder (só o administrador): o Claude escolhe o documento que responde ao processo (um modelo da caixa ativa
     ou um tipo da lista oficial do SEI) e redige; sem nada a conferir, o robô já cria o rascunho no SEI e oferece
     assinar. Nada é assinado nem enviado sem você."""
     if N.tarefa.ocupada():
@@ -348,7 +355,7 @@ def responder_automatico(digitos, msg_id=None):
 
 
 def ajustar_minuta_automatica(m):
-    """Depois do ✍️ Responder: aplica o modelo da GEREST que o Claude escolheu (como gerar_peca) e confere se o tipo
+    """Depois do ✍️ Responder: aplica o modelo da caixa ativa que o Claude escolheu (como gerar_peca) e confere se o tipo
     existe na lista oficial do SEI (m["tipo_ok"])."""
     mod = next((x for x in PN.ler_modelos() if x.get("id") == m.get("modelo_id")), None) if m.get("modelo_id") else None
     if mod:
@@ -373,7 +380,7 @@ def ajustar_minuta_automatica(m):
 
 
 def responder_depois_de_redigir(mid):
-    """Texto pronto: mostra para você e, sem pendência (itens a conferir, nº da GEREST, tipo fora da lista do SEI),
+    """Texto pronto: mostra para você e, sem pendência (itens a conferir, numeração própria, tipo fora da lista do SEI),
     cria o rascunho no SEI. Depois de criado, o robô oferece assinar (depois_de_criar)."""
     m = ler_minuta(mid)
     if not m:
@@ -802,7 +809,7 @@ def mostrar_conferencia(mid, msg_id=None):
     botoes = {"inline_keyboard": [[N.b("✂️ Tirar a marca", f"mcx:{mid}:{n}"), N.b("✏️ Pedir ajuste", f"mj:{mid}")],
                                   [N.b("🗑️ Tirar a frase", f"mcf:{mid}:{n}")],
                                   [N.b("◀️ Voltar", f"mm:{mid}"), N.b("🏠 Início", "aj:inicio")]]}
-    N.ESPERAS[N.chat_atual()] = {"acao": "conf_minuta", "extra": f"{mid}:{n}", "ate": time.time() + 1800}
+    N.ESPERAS[N.chat_atual()] = {"acao": "conf_minuta", "extra": f"{mid}:{n}", "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
     if msg_id:
         N.editar(msg_id, t, botoes=botoes)
     else:
@@ -873,10 +880,10 @@ def tratar_botao_minuta(acao, resto, msg_id):
     if acao == "rs":                                 # ✍️ Responder automático (só o administrador)
         responder_automatico(resto, msg_id)
         return
-    if acao == "rd":                                 # escolher o tipo (documentos sem modelo da GEREST)
+    if acao == "rd":                                 # escolher o tipo (documentos sem modelo da caixa ativa)
         bts = [N.b(f"📄 {t}", f"rt:{resto}:{i}") for i, t in enumerate(TIPOS_DOC)] + [N.b("✏️ Outro tipo", f"rt:{resto}:x")]
         linhas = [bts[j:j + 2] for j in range(0, len(bts), 2)]
-        N.editar(msg_id, "📝 <b>Outro documento</b>\nQual é o tipo? Estes não têm modelo da unidade: o Claude redige a "
+        N.editar(msg_id, f"📝 <b>Outro documento</b>\nQual é o tipo? Estes não têm modelo da {sei_unidades.ativa()}: o Claude redige a "
                        "partir da leitura do processo, com as mesmas regras dos modelos (conferência aqui no Telegram, "
                        "nível de acesso, formatação e links do SEI).",
                botoes={"inline_keyboard": linhas + [[N.b("◀️ Voltar", f"px:{resto}"), N.b("🏠 Início", "aj:inicio")]]})
@@ -1002,15 +1009,18 @@ def tratar_botao_minuta(acao, resto, msg_id):
 
 def cmd_minutas():
     pasta_minutas().mkdir(parents=True, exist_ok=True)
-    arqs = sorted(pasta_minutas().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:10]
+    arqs = sorted(pasta_minutas().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
     if not arqs:
         N.enviar("Nenhuma minuta ainda. No cartão de um processo, toque em 📝 Produzir documento.")
         return
     botoes, itens = [], []
+    pode_ver = US.filtro_processos(N.chat_atual())
     for p in arqs:
         try:
             m = json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
+        except (OSError, ValueError):
+            continue
+        if not m.get("numero") or (pode_ver is not None and not pode_ver(m["numero"])):
             continue
         i = len(itens) + 1
         situacao = STATUS_MINUTA.get(m["status"], m["status"])
@@ -1018,6 +1028,8 @@ def cmd_minutas():
         espec = N.especificacao_processo(m["numero"])
         itens.append(f"{i}. {N.identificacao_processo(m['numero'])}\n{N.h_(situacao)}\n📝 {N.h_(m['tipo'])}")
         botoes.append(N.b(f"{icone} {i}. {m['tipo']}" + (f" · {espec[:20]}" if espec else ""), f"mm:{m['id']}"))
+        if len(itens) == 10:
+            break
     texto = N.modulo_resumo().limitar_itens("📝 <b>Minutas recentes</b>", itens, separador=N.modulo_resumo().ENTRE_ITENS)
     mostrados = sum(linha.partition(". ")[0].isdigit() for linha in texto.splitlines())
     vis = botoes[:mostrados]
@@ -1098,7 +1110,7 @@ def _gerar_peca(digitos, i, nid):
 
 
 def pedir_numero_peca(m, depois="orientacao"):
-    N.ESPERAS[N.chat_atual()] = {"acao": "novo_pecanum", "extra": f"{m['id']}:{depois}", "ate": time.time() + 1800}
+    N.ESPERAS[N.chat_atual()] = {"acao": "novo_pecanum", "extra": f"{m['id']}:{depois}", "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
     N.enviar(f"📝 <b>{N.esc(m['tipo'])}</b> · qual é o <b>número do documento na {sei_unidades.ativa()}</b>? (ex.: 87, que "
            f"vira 87/{datetime.now().year})\nEle vai no título da análise e no nome do documento na árvore do SEI. Se "
            "ainda não tiver, fica XX/202X e você informa depois.", html=True,
@@ -1108,7 +1120,7 @@ def pedir_numero_peca(m, depois="orientacao"):
 def pedir_orientacao(m, msg_id=None):
     """2026-11-01.1: antes de redigir QUALQUER documento, pergunta a instrução (foco, destaque ou informação que não está no
     processo). A resposta vai em "pedido_usuario" e o Claude a segue com prioridade."""
-    N.ESPERAS[N.chat_atual()] = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800}
+    N.ESPERAS[N.chat_atual()] = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
     texto = (f"📝 <b>{N.esc(m['tipo'])}</b>"
              + (f" nº {N.esc(m['numero_peca'])}" if m.get("numero_peca") else "") + f"\n\n{N.identificacao_processo(m['numero'])}\n\n"
              "<b>Alguma instrução para este documento?</b>\n\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
@@ -1215,7 +1227,7 @@ def gravar_revisao(digitos, r):
 
 def menu_produzir(digitos, msg_id=None):
     """📝 Produzir documento: análise técnica (com revisão das pendências), as outras peças pelos modelos
-    da GEREST, ou um documento livre (Despacho, Ofício, Memorando…)."""
+    da caixa ativa, ou um documento livre (Despacho, Ofício, Memorando…)."""
     numero = N.modulo_resumo().formatar_numero(digitos)
     bt = [N.b("📐 Análise técnica", f"pa:{digitos}")]
     for i, mod in enumerate(PN.ler_modelos()):
@@ -1234,7 +1246,7 @@ def menu_produzir(digitos, msg_id=None):
              "📝 <b>Outro documento</b> (Despacho, Ofício, Memorando, Nota Técnica, Informação, Parecer ou o tipo que "
              "você digitar): não tem modelo. O Claude redige a partir da leitura do processo ou revisa o seu texto.\n"
              "✍️ <b>Resposta automática</b>: o Claude escolhe e redige a resposta do processo sozinho.\n"
-             "Os demais botões são os modelos da unidade.\n"
+             f"Os demais botões são os modelos da {sei_unidades.ativa()}.\n"
              "<i>Em todos, você confere os trechos marcados [CONFERIR] e escolhe o nível de acesso antes de ir ao SEI.</i>")
     if msg_id:
         N.editar(msg_id, texto, botoes=CM._filtrar(linhas))
@@ -1456,7 +1468,7 @@ def tratar_botao_pend(resto, msg_id):
             elif sub == "v":
                 mostrar_pendencia(digitos, i, msg_id)
             elif sub == "j":
-                N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": f"{digitos}:{chave}:{i}", "ate": time.time() + 1800}
+                N.ESPERAS[N.chat_atual()] = {"acao": "novo_justif", "extra": f"{digitos}:{chave}:{i}", "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
                 N.enviar(f"💬 Escreva a <b>justificativa</b> da pendência {i + 1} (ex.: \"a LI só é emitida pela SEFIC depois "
                        "do projeto aprovado, porque o impacto depende do projeto a executar\").", html=True,
                        botoes=MN.teclado("Justificativa"))

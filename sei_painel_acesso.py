@@ -32,7 +32,7 @@ NIVEIS_ANTIGOS = {"consulta": "observador", "completo": "servidor", "colaborador
 def permissoes(pessoa):
     """Camadas (1 painel geral, 2 linhas/gerências, 3 unidades) e unidades que a pessoa vê."""
     todas = list(sei_unidades.perfis())
-    nenhuma = {"camadas": [], "unidades": [], "pessoas": [], "linhas": [], "admin": False}
+    nenhuma = {"camadas": [], "unidades": [], "pessoas": [], "restritos": [], "linhas": [], "admin": False}
     if not isinstance(pessoa, dict):
         return nenhuma
     convidado = pessoa.get("convidado")
@@ -48,11 +48,11 @@ def permissoes(pessoa):
     nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
     minhas = sei_unidades.unidades_de(pessoa)
     if nivel == "admin":
-        return {"camadas": [1, 2, 3], "unidades": todas, "pessoas": list(todas), "linhas": list(todas), "admin": True}
+        return {"camadas": [1, 2, 3], "unidades": todas, "pessoas": list(todas), "restritos": list(todas), "linhas": list(todas), "admin": True}
     if nivel in ("diretor", "gerente"):
-        return {**nenhuma, "camadas": [1, 2, 3], "unidades": minhas, "pessoas": list(minhas), "linhas": list(minhas)}
+        return {**nenhuma, "camadas": [1, 2, 3], "unidades": minhas, "restritos": list(minhas), "linhas": list(minhas)}
     if nivel in ("servidor", "observador"):
-        return {**nenhuma, "camadas": [1, 3], "unidades": minhas}
+        return {**nenhuma, "camadas": [1, 3], "unidades": minhas, "restritos": list(minhas)}
     return nenhuma
 
 

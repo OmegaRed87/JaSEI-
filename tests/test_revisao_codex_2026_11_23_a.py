@@ -92,6 +92,9 @@ class RevisaoCodex(unittest.TestCase):
                 ):
                     for chave, valor in valores.items():
                         pilha.enter_context(patch.object(obj, chave, valor, create=(chave == "arq_parcial")))
+                pilha.enter_context(patch.object(Q.CC, "arq", return_value=pasta / "contas_claude.json"))
+                pilha.enter_context(patch.object(Q, "ler_cota", return_value={}))
+                pilha.enter_context(patch.dict(Q.PLANO, {"dados": {}, "ts": 0, "ok": None, "rodando": False}, clear=True))
                 pilha.enter_context(patch.dict(N.KILL, ativo=False))
                 pilha.enter_context(patch.dict(RT.FUNDO))
                 pilha.enter_context(patch.dict(RT.MINUC))

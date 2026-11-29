@@ -77,6 +77,8 @@ class PrepararOcupado(Base):
         self.assertTrue(B.RD.resultado_do_preparar(0, [], "criar")["ok"])
 
     def test_minuta_nao_recebe_documento_de_outro_processo(self):
+        self.addCleanup(setattr, B.N.ATUAL, "chat", getattr(B.N.ATUAL, "chat", None))
+        B.N.ATUAL.chat = B.N.CHAT_ID
         self._sobra()
         m = {"id": "26180000011112_1", "numero": "26.18.000001111-2", "tipo": "Despacho", "tipo_sei": "Despacho",
              "modo": "redigir", "status": "aprovada", "texto": "texto A", "nivel_acesso": "Público", "versoes": []}
@@ -344,7 +346,7 @@ class PerguntaComClaudeMudo(Base):
         with patch.object(B.AN, "achar_claude", lambda: str(falso)), patch.object(B.PG, "_suporta_parciais", lambda: False), \
                 patch.object(B.AN, "proteger_claude", lambda: None), patch.object(B.AN, "pasta_consulta", lambda: str(self.tmp)), \
                 patch.object(B.AN, "ambiente_claude", lambda: None), patch.object(B.Q, "registrar_uso_claude", lambda *a, **k: None), \
-                patch.object(B.PG, "PERGUNTA_TIMEOUT_MIN", 0.01), patch.object(B.PG, "instrucao_pergunta", lambda p: p), \
+                patch.object(B.PG, "PERGUNTA_TIMEOUT_MIN", 0.01), patch.object(B.PG, "instrucao_pergunta", lambda p, caixas: p), \
                 patch.object(B.N, "chat_atual", return_value=1):
             inicio = time.time()
             B.PG._responder_ja_sei("qual o prazo?")

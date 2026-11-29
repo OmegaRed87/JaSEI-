@@ -150,9 +150,11 @@ class Mensagens(unittest.TestCase):
                 patch.object(diario, "dados", return_value=d),
                 patch.object(diario, "gerar_pdf", return_value=(arquivo, "")),
                 patch.object(nucleo, "modulo_resumo",
-                             return_value=SimpleNamespace(alerta_prazos=lambda: "Prazos vencidos", UNIDADE="GEREST")),
+                             return_value=SimpleNamespace(alerta_prazos=lambda **_: "Prazos vencidos", UNIDADE="GEREST")),
                 patch.object(nucleo, "CHAT_ID", 456),
                 patch.object(relatorios, "enviar_gestao_tokens"),
+                patch.object(relatorios, "pode_entregar_relatorio", return_value=True),
+                patch.object(relatorios.US, "filtro_exportacao", return_value=None),
                 patch.object(nucleo, "evento"),
                 patch.object(nucleo, "enviar", ordem.enviar),
                 patch.object(relatorios, "enviar_pdf", ordem.anexo),
@@ -312,7 +314,7 @@ class Mensagens(unittest.TestCase):
             textos = sei_resumo.novidades_mensagens()
         texto = "\n".join(textos)
         self.assertIn(f"{BLOCO}\n📥 Chegou há 3 dias\n↪️ Enviado por DIRPPO", texto)
-        self.assertIn("Saída sem documento oficial da unidade", texto)
+        self.assertIn(f"Saída sem documento oficial da {sei_resumo.un()}", texto)
         self.assertIn("aguardando análise na rotina da noite", texto)
         self.assertNotIn("/analisar", texto)
         for texto in textos:

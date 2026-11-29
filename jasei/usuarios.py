@@ -3,6 +3,7 @@ O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo
 import functools
 import hashlib
 import sei_unidades
+import sei_visibilidade
 from sei_texto import so_digitos  # noqa: E402
 import json
 import os
@@ -49,17 +50,16 @@ DESCR_NIVEL = {"diretor": "relatórios da unidade e das gerências que chefia; l
                            "a sua matrícula e senha",
                "observador": "só observa: consulta a caixa, os processos, a busca e as novidades"}
 TRABALHAM = ("diretor", "gerente", "servidor")   # pedem análise, criam e assinam documentos
-UNIDADE_SIGLA = "GEREST"                       # unidade do robô no SEI…
 
 
 def sigla_curta(texto):
     return (texto or "").strip().upper().rsplit("/", 1)[-1].strip()
 
 
-def recebe_relatorios(u):
-    """Diretor ou gerente com a caixa da unidade do robô (lotação, gerências da diretoria ou extras: unidades_de).
-    O local que a pessoa escreveu no pedido ("gerencia") não vale sozinho. Os demais não recebem."""
-    return u.get("nivel") in ("gerente", "diretor") and UNIDADE_SIGLA in sei_unidades.unidades_de(u)
+def recebe_relatorios(u, *, caixa=None):
+    """Relatório de gestão da caixa que a pessoa chefia."""
+    return (u.get("nivel") in ("gerente", "diretor") and not u.get("suspenso")
+            and (caixa or u.get("lotacao")) in caixas_da_lotacao(u))
 ARQ_PEDIDOS = N.arquivo_privado("pedidos.json")            # pedidos de acesso em aberto (sobrevivem a reinícios do robô)
 
 
@@ -118,6 +118,7 @@ BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao
                    "lp:", "lm:", "lq:", "lx:", "op:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
+BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "md:", "go:desempenho", "go:meudes", "aj:desempenho")
 BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ul:", "cv:", "ut:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
@@ -129,7 +130,7 @@ BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask
                 "rs:",                          # 2026-10-24.8: ✍️ Responder automático
                 "oj:",                          # 📎 juntar o orçamento ao SEI (navegador do robô)
                 "pg:",                          # painel do gestor: convites e acessos
-                "cx:continuar", "cx:encerrar")  # decisão depois da queda de conexão (a pergunta só vai ao admin)
+                "cx:continuar", "cx:encerrar") + BOTOES_DESEMPENHO  # decisão depois da queda de conexão (a pergunta só vai ao admin)
 # Perguntas que um botão (callback "ask:<tipo>") pode abrir. As outras (edit_usuario, correcao, texto_minuta,
 # claude_email...) só são abertas pelo código, depois do botão próprio, que já passou pela permissão.
 ASK_POR_BOTAO = frozenset({"processo", "buscar", "varrer", "analisar", "doc", "destino", "pergunta", "acompanhar",
@@ -195,31 +196,49 @@ def unidades_do_chat(chat):
     """Caixas que a pessoa vê (o administrador vê todas)."""
     if chat == N.CHAT_ID:
         return list(sei_unidades.perfis())
-    return sei_unidades.unidades_de(ler_usuarios()["usuarios"].get(str(chat)))
+    cadastro = ler_usuarios()
+    u = cadastro["usuarios"].get(str(chat)) or {}
+    return [] if cadastro.get("_ilegivel") or u.get("suspenso") else sei_unidades.unidades_de(u)
 
 
-NEGADO_RESTRITO = "🔒 Processo restrito, fora da sua unidade."
+NEGADO_RESTRITO = "🔒 Processo restrito às caixas com acesso a ele."
+
+
+def unidades_sei_do_chat(chat):
+    perfis = sei_unidades.perfis()
+    return {perfis[s]["sei"] for s in unidades_do_chat(chat)}
+
+
+def inspecionar_coletas(chat, numero=None, atuais=None, caixa_alvo=None):
+    admin = chat == N.CHAT_ID
+    return sei_visibilidade.inspecionar_coletas(
+        set() if admin else unidades_sei_do_chat(chat), numero, atuais, caixa_alvo, admin=admin)
+
+
+def filtro_exportacao(chat):
+    return None if chat == N.CHAT_ID else sei_visibilidade.filtro_caixas(unidades_do_chat(chat))
+
+
+def filtro_processos(chat):
+    """Carrega a inspeção uma vez para uma listagem, sem reler as análises de cada resultado."""
+    from sei_texto import so_digitos
+
+    if chat == N.CHAT_ID:
+        return None
+    ocultos, _ = inspecionar_coletas(chat)
+    return lambda numero: so_digitos(numero) not in ocultos
 
 
 def pode_ver_processo(chat, numero):
-    """Processo restrito só para quem tem caixa por onde ele tramitou (andamentos da última coleta).
-    Público ou nunca coletado: libera (a busca no SEI coleta e volta a passar aqui). Falha de leitura: nega."""
+    """Uma cópia pública, parcial ou ausente não apaga uma restrição histórica."""
+    from sei_texto import so_digitos
+
     if chat == N.CHAT_ID:
         return True
     try:
-        pasta, reg, _a, _o = N.modulo_resumo().carregar(numero)
-    except Exception:
-        return False
-    if not pasta or not (reg.get("acesso_restrito") or reg.get("restrito")):
-        return True
-    try:
-        minhas = {sei_unidades.perfis()[s]["sei"] for s in unidades_do_chat(chat)}
-        if reg.get("em_caixa") is not False and reg.get("unidade") in minhas:
-            return True                         # está na caixa dela agora (vale mesmo com "[Histórico não lido]")
-        linhas =(Path(pasta) / "andamentos.txt").read_text(encoding="utf-8").splitlines()
-        tramitou = {p[1].strip() for p in (l.split("|") for l in linhas) if len(p) > 1}
-        return bool(minhas & tramitou)
-    except Exception:
+        ocultos, _ = inspecionar_coletas(chat, numero)
+        return so_digitos(numero) not in ocultos
+    except (OSError, ValueError):
         return False
 
 
@@ -260,15 +279,10 @@ def nome_de(chat):
 
 
 NIVEIS_PAINEL = ("diretor", "gerente", "servidor", "observador", "completo", "consulta")   # com o admin: quem entra no painel
-BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho")
 
 
 def pode_ver_desempenho(nivel):
-    """2026-11-05.1: desempenho dos servidores = administrador, ou gerente/diretor que chefia a unidade do robô
-    (recebe_relatorios). Os de outras unidades não veem: o robô só coleta a caixa da GEREST."""
-    if nivel == "admin":
-        return True
-    return nivel in ("gerente", "diretor") and recebe_relatorios(ler_usuarios()["usuarios"].get(str(N.chat_atual())) or {})
+    return nivel == "admin"
 
 
 MSG_SEM_CAIXA = ("Sua lotação ainda não foi confirmada pelo administrador. "
@@ -315,8 +329,6 @@ def permitido(nivel, comando="", texto="", botao=""):
         return not botao.startswith(BOTOES_ADMIN) and (     # aj:admin/aj:acoes ficam com o admin
             comando in SEM_CAIXA_COMANDOS or botao.startswith(SEM_CAIXA_BOTOES) or so_numero or busca_numero
             or (livre and time.time() <= espera.get("ate", 0)))   # número puro ou resposta a pergunta do robô (no prazo)
-    if comando == "/desempenho" or botao.startswith(BOTOES_DESEMPENHO):
-        return pode_ver_desempenho(nivel)
     if botao == "pg:meu":                       # 📊 Painel: link direto para quem já tem acesso ao painel
         return nivel in NIVEIS_PAINEL
     if (comando == "/varrer" and nivel in TRABALHAM and len(N.numeros_do_texto(texto)) == 1
@@ -536,7 +548,7 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
     caixa = (f"Sua caixa é a <b>{sei_unidades.rotulo(lotacao)}</b>." if lotacao in sei_unidades.perfis()
              else "Sua lotação ainda não foi confirmada pelo administrador; até lá você só consulta processos públicos pelo número.")
     N.enviar(f"✅ <b>Acesso liberado{', ' + primeiro if primeiro else ''}</b> (nível {NIVEIS[nivel]})\n{caixa}\n"
-           f"O Já SEI! é o assistente da caixa do SEI da SEINFRA. Com este nível você: {DESCR_NIVEL[nivel]}.\n"
+           f"O Já SEI! é o assistente das caixas do SEI da SEINFRA. Com este nível você: {DESCR_NIVEL[nivel]}.\n"
            "Use os botões do teclado, logo abaixo, ou toque em 🏠 Início.", html=True, botoes=MN.teclado_fixo(chat), chat=chat)
     MN.continuar_cadastro(chat)
 
@@ -627,7 +639,7 @@ def tratar_desconhecido(msg, texto):
     if len([x for x in PEDIDOS.copia().values() if time.time() - x["quando"] < 3600]) >= 5:
         return                                   # proteção contra excesso de pedidos
     PEDIDOS[chat] = {"nome": nome, "usuario": usuario, "quando": time.time(), "etapa": "nome"}
-    N.enviar(f"Olá{', ' + primeiro if primeiro else ''}! O <b>Já SEI!</b> é o assistente da caixa do SEI da SEINFRA.\n\n"
+    N.enviar(f"Olá{', ' + primeiro if primeiro else ''}! O <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA.\n\n"
            "🔒 O acesso depende de autorização do administrador. Faço agora o pedido por você: são 4 perguntas.\n\n"
            + contato_admin() + "\n\n👤 Para começar: qual é o seu <b>nome completo</b>?",
            html=True, chat=chat)
@@ -745,10 +757,9 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                  + (f"👤 Chefia: <b>{N.sem_tags_h(', '.join(u.get('chefia') or []) or u.get('gerencia') or '—')}</b>\n"
                     if u.get("nivel") == "diretor" else "")
                  + f"✍️ Assina pelo Já SEI!: <b>{'sim' if pode_assinar(int(detalhe)) else ('falta a matrícula' if u.get('nivel') in TRABALHAM else 'não (nível)')}</b>\n"
-                 + (f"📊 Relatório semanal: <b>{'recebe' if u.get('relatorio') else 'não recebe'}</b>\n"
-                    f"📅 Relatório diário: <b>{'recebe' if u.get('relatorio_diario') else 'não recebe'}</b>\n"
-                    if recebe_relatorios(u) else "📊 Relatórios da unidade: <b>não</b> (só diretor ou gerente que chefia a "
-                    f"{UNIDADE_SIGLA})\n")
+                 + (f"📊 Relatório semanal das unidades que chefia: <b>{'recebe' if u.get('relatorio') else 'não recebe'}</b>\n"
+                    f"📅 Relatório diário das unidades que chefia: <b>{'recebe' if u.get('relatorio_diario') else 'não recebe'}</b>\n"
+                    if recebe_relatorios(u) else "📊 Relatórios: <b>não recebe</b> (gerentes e diretores recebem os relatórios das unidades que chefiam)\n")
                  + f"📰 Leitura do Diário: <b>{'recebe' if u.get('dom_auto') else 'não recebe'}</b>\n"
                  f"📅 Desde {u.get('desde', '')} · {u.get('por', '')}\n"
                  f"⏳ Última atividade: {ult[8:10] + '/' + ult[5:7] + ' ' + ult[11:16] if ult else 'nenhuma'}"
@@ -1043,11 +1054,15 @@ def decidir_aprovacao(resto, msg_id):
         N.enviar(f"❌ O administrador não aprovou o seu pedido ({re.sub(r'^pediu (?:a |o )?', '', p['o_que'])}).",
                  chat=p["chat"])                 # era "não aprovou o pedido: pediu a…" (agy r2 T6)
         return
+    unidade = p.get("unidade") or unidade_ativa_de(p["chat"])
+    if (nivel_de(p["chat"]) in (None, "suspenso") or unidade not in unidades_do_chat(p["chat"])):
+        N.enviar("🔒 O acesso à caixa deste pedido mudou. Faça um novo pedido com o acesso atual.", chat=p["chat"])
+        return
     N.enviar(f"✅ O administrador aprovou o seu pedido ({re.sub(r'^pediu (?:a |o )?', '', p['o_que'])}). Começando agora.",
              chat=p["chat"])
     N.ATUAL.aprovado = True                        # executa como a pessoa que pediu, sem pedir de novo
     try:
-        with sei_unidades.usar(p.get("unidade") or sei_unidades.ativa()):   # …e na caixa dela, não na do administrador
+        with sei_unidades.usar(unidade):   # …e na caixa dela, não na do administrador
             if p.get("botao"):
                 RO.tratar_botao({"id": "", "data": p["botao"], "from": {},
                               "message": {"chat": {"id": p["chat"]}, "message_id": None}})

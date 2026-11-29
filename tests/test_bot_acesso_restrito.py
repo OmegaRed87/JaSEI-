@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import json
 import tempfile
 import unittest
@@ -37,16 +38,20 @@ class AcessoRestritoTests(unittest.TestCase):
         N.NOMES.update(self.nomes_antes)
         self.tmp.cleanup()
 
-    def proc(self, restrito, unidades=None, sem_andamentos=False):
-        pasta = self.base / "proc"
-        pasta.mkdir(exist_ok=True)
+    def proc(self, restrito, unidades=None, sem_andamentos=False, *, numero="26180000036710",
+             unidade=None, em_caixa=None):
+        pasta = self.base / "caixa" / "2026-11-25" / numero
+        pasta.mkdir(parents=True, exist_ok=True)
+        andamentos = pasta / "andamentos.txt"
+        andamentos.unlink(missing_ok=True)
         if unidades and not sem_andamentos:
-            (pasta / "andamentos.txt").write_text("".join(
+            andamentos.write_text("".join(
                 f"14/09/2026 16:48 | {u} | m1 | texto\n" for u in unidades), encoding="utf-8")
-        reg = {"acesso_restrito": "Restrito"} if restrito else {}
-        mod = MagicMock()
-        mod.carregar.return_value = (pasta, reg, {}, "")
-        return patch.object(N, "modulo_resumo", return_value=mod)
+        reg = {"numero": numero, "acesso_restrito": "Restrito" if restrito else "", "andamentos": []}
+        if unidade:
+            reg.update(unidade=unidade, em_caixa=em_caixa)
+        (pasta / "dados.json").write_text(json.dumps(reg), encoding="utf-8")
+        return nullcontext()
 
     def test_publico_qualquer_chat(self):
         with self.proc(False):
@@ -63,14 +68,8 @@ class AcessoRestritoTests(unittest.TestCase):
     def test_restrito_na_propria_caixa_sem_historico(self):
         """Teste com os dados reais (20/11/2026): 2 restritos na caixa da GEREST com "[Histórico não lido]" sumiam
         para a própria GEREST. Quem tem a caixa onde o processo está agora vê; saído da caixa, volta a valer o trâmite."""
-        pasta = self.base / "proc"
-        pasta.mkdir(exist_ok=True)
-        (pasta / "andamentos.txt").write_text("[Histórico não lido]\n", encoding="utf-8")
         for em_caixa, chat, esperado in ((True, 222, True), (True, 333, False), (False, 222, False)):
-            mod = MagicMock()
-            mod.carregar.return_value = (pasta, {"acesso_restrito": "R", "unidade": "SEINFRA/GERCON",
-                                                 "em_caixa": em_caixa}, {}, "")
-            with patch.object(N, "modulo_resumo", return_value=mod):
+            with self.proc(True, unidade="SEINFRA/GERCON", em_caixa=em_caixa):
                 self.assertEqual(esperado, US.pode_ver_processo(chat, "26180000036710"), (em_caixa, chat))
 
     def test_restrito_sem_andamentos(self):
@@ -189,8 +188,8 @@ class AcessoRestritoTests(unittest.TestCase):
                    {"digitos": "26180000099990", "ordem": 2, "numero": "b", "nome": "n"}]
         mod = MagicMock()
         mod.achar_documento_sei.return_value = achados
-        mod.carregar.side_effect = lambda n: (self.base / "proc", {"acesso_restrito": "R"} if n.endswith("9990") else {}, {}, "")
-        (self.base / "proc").mkdir(exist_ok=True)
+        self.proc(False)
+        self.proc(True, numero="26180000099990")
         with patch.object(N, "modulo_resumo", return_value=mod), patch.object(N, "enviar") as env, \
                 patch.object(N, "chat_atual", return_value=333), patch.object(sei_bot.SC.DC, "cmd_documento") as cd:
             sei_bot.SC.abrir_documento_sei("11655647")
@@ -198,10 +197,9 @@ class AcessoRestritoTests(unittest.TestCase):
         env.assert_not_called()
 
     def test_carregar_com_erro_nega(self):
-        mod = MagicMock()
-        mod.carregar.side_effect = OSError
-        with patch.object(N, "modulo_resumo", return_value=mod):
-            self.assertFalse(US.pode_ver_processo(111, "26180000036710"))
+        self.proc(True)
+        (self.base / "caixa" / "2026-11-25" / "26180000036710" / "dados.json").write_text("{", encoding="utf-8")
+        self.assertFalse(US.pode_ver_processo(111, "26180000036710"))
 
 
 class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
@@ -239,6 +237,21 @@ class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
         self.assertIn("restrito", painel.concluir.call_args[0][0])
         self.assertNotIn("Despacho Secreto", painel.concluir.call_args[0][0])
 
+    def test_busca_no_sei_sem_coleta_nao_mostra_documento_nem_processo_descoberto(self):
+        SC = sei_bot.SC
+        painel = MagicMock()
+        achou = {"ok": True, "achou": True, "processo": "26.18.000003671-0",
+                 "documento": {"nome": "Documento sem acesso confirmado"}}
+        with (patch.object(N, "chat_atual", return_value=333), patch.object(N, "tarefa") as tarefa,
+              patch.object(N, "Painel", return_value=painel), patch.object(N, "em_thread", lambda f, *a: f(*a)),
+              patch.object(SC, "sessao_para_tarefa", return_value=0), patch.object(SC.PN, "rodar_preparar", return_value=achou),
+              patch.object(SC, "coletar_processo", return_value=1), patch.object(SC, "mostrar_achado") as mostrar):
+            tarefa.ocupada.return_value = False
+            SC.procurar_no_sei("11655647", documento=True)
+        self.assertNotIn(achou["processo"], str(painel.mock_calls))
+        self.assertNotIn(achou["documento"]["nome"], str(painel.mock_calls))
+        mostrar.assert_not_called()
+
     def test_cmd_docs_e_documento_negam_sozinhos(self):
         DC = sei_bot.DC
         with self.proc(True, ["SEINFRA/GAB"]), patch.object(N, "enviar") as env, \
@@ -247,26 +260,6 @@ class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
             DC.cmd_documento("26180000036710", 1)
         self.assertEqual(env.call_args_list, [((US.NEGADO_RESTRITO,),)] * 2)
         sd.assert_not_called()
-
-    def test_pergunta_nega_pastas_restritas_alheias(self):
-        PG = sei_bot.PG
-        livre, fechado, nosso = (self.base / n for n in ("26_18_000000001-0", "26_18_000000002-0", "26_18_000000003-0"))
-        for p, reg in ((livre, {}), (fechado, {"acesso_restrito": "R"}), (nosso, {"acesso_restrito": "R"})):
-            p.mkdir()
-            (p / "dados.json").write_text(json.dumps({**reg, "numero": p.name}), encoding="utf-8")
-        mod = MagicMock()
-        mod.pastas_da_caixa.return_value = [livre, fechado, nosso]
-        mod.ler_json.side_effect = lambda a: json.loads(Path(a).read_text(encoding="utf-8"))
-        pode = lambda chat, n: n != fechado.name
-        with patch.object(N, "modulo_resumo", return_value=mod), patch.object(US, "pode_ver_processo", side_effect=pode):
-            regras = PG.restritos_negados(333, self.base / "consulta")
-            self.assertEqual(PG.restritos_negados(999, self.base / "consulta"), [])
-        self.assertTrue(regras)
-        self.assertTrue(all(r.startswith("Read(//") for r in regras))
-        self.assertFalse(any(nosso.name in r or livre.name in r for r in regras))
-        self.assertTrue(any(fechado.name in r for r in regras))
-        self.assertTrue(any("/consulta/caixa/*/" in r for r in regras))
-        self.assertTrue(any(r.endswith("/*/_*)") for r in regras))         # índices da caixa real fechados
 
     def test_indices_filtrados_tiram_so_os_ocultos(self):
         """Opção A do dono (20/11/2026): quem tem restrito escondido lê índices sem as linhas dele."""
@@ -277,14 +270,11 @@ class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
                                          encoding="utf-8")
         (caixa / "2026-11-20" / "_novidades.txt").write_text("26_18_000000002-0 novo\n26_18_000000001-0 novo\n",
                                                             encoding="utf-8")
+        dest = self.base / "indices-filtrados"
         with patch.object(sei_bot.PG.sei_unidades, "raiz", return_value=self.base):
-            dest = PG.indices_filtrados({"26_18_000000002-0"})
-        try:
-            mapa = (dest / "_mapa.tsv").read_text(encoding="utf-8")
-            nov = (dest / "2026-11-20" / "_novidades.txt").read_text(encoding="utf-8")
-        finally:
-            import shutil
-            shutil.rmtree(dest)
+            PG.indices_filtrados({"26_18_000000002-0"}, dest)
+        mapa = (dest / "_mapa.tsv").read_text(encoding="utf-8")
+        nov = (dest / "2026-11-20" / "_novidades.txt").read_text(encoding="utf-8")
         self.assertIn("Processo", mapa)
         self.assertIn("000000001-0", mapa + nov)
         self.assertNotIn("000000002-0", mapa + nov)

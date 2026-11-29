@@ -30,6 +30,7 @@ import sei_resumo as R  # noqa: E402
 import sei_relatorio as S  # noqa: E402
 pasta_saida = S.pasta_saida
 import sei_unidades
+from sei_visibilidade import limpar_dados, sem_referencias
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro"]
@@ -91,14 +92,14 @@ def contagem(itens, chave, vazio="não informado"):
     return sorted(cont.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
-def dados(ini, fim, tipo):
+def dados(ini, fim, tipo, *, pode_ver=None):
     d = {"ini": ini, "fim": fim, "tipo": tipo, "gerado": datetime.now(), "cobertura": S.inicio_da_cobertura(),
          "nome": nome_do_periodo(ini, tipo)}
-    passagens, eventos, termos, nomes = S.ler_tudo()
+    passagens, eventos, termos, nomes = S.ler_tudo(pode_ver=pode_ver)
     d["nomes"] = nomes
-    serie = S.serie_da_caixa()
+    serie = S.serie_da_caixa(pode_ver=pode_ver)
     d["m"] = S.metricas(passagens, eventos, ini, fim)
-    caixa = R.processos_na_caixa()
+    caixa = R.linhas_visiveis(R.processos_na_caixa(), pode_ver)
     d["sem_responsavel"] = sum(1 for p in caixa if not R.atribuido(p))
     d["antigos"] = sum(1 for p in caixa if p.get("_dias", 0) > 30)
     d["situacao"], d["alertas_gerenciais"] = S.situacao_gerencial(
@@ -154,7 +155,7 @@ def dados(ini, fim, tipo):
     d["afastamentos"], d["afast_mod"] = [], None
     try:
         import sei_afastamentos as A
-        regs = A.atualizar()
+        regs = A.atualizar() if pode_ver is None else [r for r in A.registros() if pode_ver(r.get("numero"))]
         d["afastamentos"] = A.no_intervalo(ini, fim, regs)
         d["afast_mod"] = A
     except Exception as e:
@@ -171,7 +172,7 @@ def dados(ini, fim, tipo):
     d["classes"] = contagem(ch, "classe", "sem análise")
     d["destinos"] = contagem([{**p, "destino": "concluído na unidade" if p.get("como") == "Concluído" else p.get("destino")}
                               for p in sa], "destino")
-    return d
+    return limpar_dados(d, pode_ver)
 
 
 # ------------------------------------------------------------ gráficos
@@ -253,7 +254,8 @@ def _cor_respostas(rs):
     return "ok" if rs.get("correta") else "tinta"
 
 
-def gerar_tex(d):
+def gerar_tex(d, *, pode_ver=None):
+    geral = pode_ver is not None
     m, an, tipo = d["m"], d["ant"], d["tipo"]
     rs = m["respostas"]
     av = rs["correta"] + rs["ressalvas"] + rs["incorreta"]
@@ -355,7 +357,7 @@ def gerar_tex(d):
 
     # ---------- Respostas
     a(r"\section{A unidade respondeu de forma correta?}")
-    a(r"Cada saída passa pela revisão processual do Já SEI!, que confere se o documento da GEREST responde ao pedido, trata "
+    a(rf"Cada saída passa pela revisão processual do Já SEI!, que confere se o documento da {sei_unidades.ativa()} responde ao pedido, trata "
       r"de todos os pontos, tem fundamentação correta e foi assinado por quem tem atribuição. "
       rf"\respostaok\ {rs['correta']} corretas · \respostaat\ {rs['ressalvas']} corretas com ressalva · "
       rf"\respostanc\ {rs['incorreta']} com problema · \respostanr\ {rs['nao_revisada']} sem revisão.")
@@ -366,7 +368,7 @@ def gerar_tex(d):
         a(rf"\subsection{{Respostas com problema ({len(d['problemas'])})}}")
         a(r"{\small\begin{longtable}{@{}L{58mm}L{28mm}L{84mm}@{}}\toprule Processo e assunto & Servidor & O que a revisão apontou \\ \midrule\endhead")
         for p in sorted(d["problemas"], key=lambda p: p["saida"])[:MAX_PROBLEMAS]:
-            a(rf"{S.num_tex(p['numero'], dados={**p, 'especificacao': p.get('assunto')})}\newline{{\scriptsize {p['saida']:%d/%m}}} & {esc(S.nome_de(p['usuario'], d['nomes']), 30)} & "
+            a(rf"{S.num_tex(p['numero'], pode_ver=pode_ver, dados={**p, 'especificacao': p.get('assunto')})}\newline{{\scriptsize {p['saida']:%d/%m}}} & {esc(S.nome_de(p['usuario'], d['nomes']), 30) if not geral else '—'} & "
               rf"{{\scriptsize {esc((p.get('resposta') or {}).get('ponto') or '—', 300)}}} \\")
         if len(d["problemas"]) > MAX_PROBLEMAS:
             a(rf"\multicolumn{{3}}{{@{{}}l}}{{\itshape … e mais {len(d['problemas']) - MAX_PROBLEMAS}}} \\")
@@ -376,49 +378,50 @@ def gerar_tex(d):
         a(rf"\subsection{{Corretas com ressalva ({len(d['ressalvas'])})}}")
         a(r"{\small\begin{longtable}{@{}L{58mm}L{28mm}L{84mm}@{}}\toprule Processo e assunto & Servidor & Ressalva da revisão \\ \midrule\endhead")
         for p in sorted(d["ressalvas"], key=lambda p: p["saida"])[:MAX_PROBLEMAS]:
-            a(rf"{S.num_tex(p['numero'], dados={**p, 'especificacao': p.get('assunto')})}\newline{{\scriptsize {p['saida']:%d/%m}}} & {esc(S.nome_de(p['usuario'], d['nomes']), 30)} & "
+            a(rf"{S.num_tex(p['numero'], pode_ver=pode_ver, dados={**p, 'especificacao': p.get('assunto')})}\newline{{\scriptsize {p['saida']:%d/%m}}} & {esc(S.nome_de(p['usuario'], d['nomes']), 30) if not geral else '—'} & "
               rf"{{\scriptsize {esc((p.get('resposta') or {}).get('ponto') or '—', 300)}}} \\")
         if len(d["ressalvas"]) > MAX_PROBLEMAS:
             a(rf"\multicolumn{{3}}{{@{{}}l}}{{\itshape … e mais {len(d['ressalvas']) - MAX_PROBLEMAS}}} \\")
         a(r"\bottomrule\end{longtable}}")
 
-    # ---------- Equipe
-    a(r"\section{Equipe}")
-    if d["equipe"]:
-        a(r"{\small\begin{longtable}{@{}L{52mm}rrrrrrr@{}}\toprule "
-          r"Servidor & Saídas & Corretas & c/ ressalva & Problema & Docs & Assin. & Canc. \\ \midrule\endhead")
-        for x in d["equipe"]:
-            r_ = x["respostas"]
-            avx = r_["correta"] + r_["ressalvas"] + r_["incorreta"]
-            corretas = f"{S.corretas(r_)}/{avx}" if avx else "—"
-            a(rf"{esc(x['nome'], 40)} & {x['saidas']} & {corretas} & {r_['ressalvas'] or ''} & {r_['incorreta'] or ''} & "
-              rf"{x['gerados']} & {x['assinados']} & {x['canc'] or ''} \\")
-        a(r"\bottomrule\end{longtable}}")
-        a(r"\notarodape{Conta o que aparece no histórico do SEI: mostra movimentação, não mede complexidade. "
-          r"Corretas: respostas corretas (com ou sem ressalva) sobre as avaliadas. Canc.: assinaturas canceladas.}")
-    else:
-        a("Nenhuma movimentação registrada no período.")
+    if not geral:
+        # ---------- Equipe
+        a(r"\section{Equipe}")
+        if d["equipe"]:
+            a(r"{\small\begin{longtable}{@{}L{52mm}rrrrrrr@{}}\toprule "
+              r"Servidor & Saídas & Corretas & c/ ressalva & Problema & Docs & Assin. & Canc. \\ \midrule\endhead")
+            for x in d["equipe"]:
+                r_ = x["respostas"]
+                avx = r_["correta"] + r_["ressalvas"] + r_["incorreta"]
+                corretas = f"{S.corretas(r_)}/{avx}" if avx else "—"
+                a(rf"{esc(x['nome'], 40)} & {x['saidas']} & {corretas} & {r_['ressalvas'] or ''} & {r_['incorreta'] or ''} & "
+                  rf"{x['gerados']} & {x['assinados']} & {x['canc'] or ''} \\")
+            a(r"\bottomrule\end{longtable}}")
+            a(r"\notarodape{Conta o que aparece no histórico do SEI: mostra movimentação, não mede complexidade. "
+              r"Corretas: respostas corretas (com ou sem ressalva) sobre as avaliadas. Canc.: assinaturas canceladas.}")
+        else:
+            a("Nenhuma movimentação registrada no período.")
 
-    # ---------- Afastamentos
-    a(r"\section{Férias, licenças e afastamentos}")
-    A = d["afast_mod"]
-    if d["afastamentos"] and A:
-        a(r"{\small\begin{longtable}{@{}L{42mm}L{32mm}L{40mm}R{16mm}L{28mm}@{}}\toprule "
-          r"Servidor & Tipo & Período & Dias úteis & Situação \\ \midrule\endhead")
-        for p in d["afastamentos"]:
-            uteis = S.dias_uteis_no_periodo(max(p["ini"], d["ini"]), min(p["fim"], d["fim"]))
-            a(rf"{esc(A.nome_de(p), 40)} & {esc(p['tipo'])} & {p['ini']:%d/%m/%Y} a {p['fim']:%d/%m/%Y} & {uteis} & "
-              rf"{esc(p.get('status', ''))} \\")
-        a(r"\bottomrule\end{longtable}}")
-    else:
-        a("Nenhum período de férias ou licença de servidor encontrado nos processos de pessoal.")
+        # ---------- Afastamentos
+        a(r"\section{Férias, licenças e afastamentos}")
+        A = d["afast_mod"]
+        if d["afastamentos"] and A:
+            a(r"{\small\begin{longtable}{@{}L{42mm}L{32mm}L{40mm}R{16mm}L{28mm}@{}}\toprule "
+              r"Servidor & Tipo & Período & Dias úteis & Situação \\ \midrule\endhead")
+            for p in d["afastamentos"]:
+                uteis = S.dias_uteis_no_periodo(max(p["ini"], d["ini"]), min(p["fim"], d["fim"]))
+                a(rf"{esc(A.nome_de(p), 40)} & {esc(p['tipo'])} & {p['ini']:%d/%m/%Y} a {p['fim']:%d/%m/%Y} & {uteis} & "
+                  rf"{esc(p.get('status', ''))} \\")
+            a(r"\bottomrule\end{longtable}}")
+        else:
+            a("Nenhum período de férias ou licença de servidor encontrado nos processos de pessoal.")
 
     # ---------- Aprovações
     a(rf"\section{{Aprovações de projeto concluídas ({len(d['aprovacoes'])})}}")
     if d["aprovacoes"]:
         a(r"{\small\begin{longtable}{@{}L{128mm}L{18mm}r@{}}\toprule Processo e assunto & Assinado & Dias \\ \midrule\endhead")
         for t in d["aprovacoes"]:
-            a(rf"{S.num_tex(t['numero'], dados={**t, 'especificacao': t.get('objeto') or t.get('assunto')})} & {t['data_final']:%d/%m/%Y} & "
+            a(rf"{S.num_tex(t['numero'], pode_ver=pode_ver, dados={**t, 'especificacao': t.get('objeto') or t.get('assunto')})} & {t['data_final']:%d/%m/%Y} & "
               rf"{num(t.get('dias_assinatura'))} \\")
         a(r"\bottomrule\end{longtable}}")
         a(r"\notarodape{Termo de Aprovação de Projeto assinado pela DIRPPO, sem assinatura cancelada depois nem bloco em aberto. "
@@ -440,7 +443,7 @@ def gerar_tex(d):
     return S.documento_latex(titulo, per, esc(sub), "\n".join(c), d["gerado"])
 
 
-def gerar(tipo, ini=None, so_tex=False):
+def gerar(tipo, ini=None, so_tex=False, *, pode_ver=None, diretorio=None):
     """Gera o relatório mensal ('mensal', ini = 1º dia do mês) ou anual ('anual', ini = 1º de janeiro).
     Devolve (caminho, erro, resumo) — resumo é um dict para a legenda do Telegram."""
     if tipo == "anual":
@@ -451,18 +454,19 @@ def gerar(tipo, ini=None, so_tex=False):
         ini = ini.replace(day=1) if ini else mes_anterior()[0]
         fim = fim_do_mes(ini.year, ini.month)
         nome = f"relatorio_mensal_{ini:%Y-%m}"
-    d = dados(ini, fim, tipo)
-    tex = gerar_tex(d)
-    pasta_saida().mkdir(parents=True, exist_ok=True)
-    gravar_atomico(pasta_saida() / f"{nome}.tex", tex)
+    d = dados(ini, fim, tipo, **({"pode_ver": pode_ver} if pode_ver is not None else {}))
+    tex = sem_referencias(gerar_tex(d, **({"pode_ver": pode_ver} if pode_ver is not None else {})), pode_ver)
+    pasta = diretorio or pasta_saida()
+    pasta.mkdir(parents=True, exist_ok=True)
+    gravar_atomico(pasta / f"{nome}.tex", tex)
     rs = d["m"]["respostas"]
     resumo = {"nome": d["nome"], "chegadas": d["m"]["chegadas"], "saidas": d["m"]["saidas"],
               "estoque": d["estoque_fim"], "corretas": S.corretas(rs), "ressalvas": rs["ressalvas"],
               "avaliadas": rs["correta"] + rs["ressalvas"] + rs["incorreta"], "problemas": rs["incorreta"],
               "parcial": d["parcial"], "sem_dados": d["sem_dados"]}
     if so_tex:
-        return pasta_saida() / f"{nome}.tex", "", resumo
-    destino = pasta_saida() / f"{nome}.pdf"
+        return pasta / f"{nome}.tex", "", resumo
+    destino = pasta / f"{nome}.pdf"
     ok, erro = S.compilar(tex, destino)
     return (destino if ok else None), erro, resumo
 

@@ -23,7 +23,8 @@ class Revisao(unittest.TestCase):
     def test_a1_despacho(self):
         comando = self.ler(".claude/commands/redigir-documento.md")
         self.assertIn("o padrão do perfil para o ato prevalece", comando)
-        self.assertIn("a unidade ativa for a GEREST ou se o perfil não definir padrão de Despacho", comando)
+        self.assertIn("use a estrutura habitual de despacho da unidade ativa", comando)
+        self.assertIn("Na GEREST, o padrão segue os Despachos", comando)
         for exemplo in ("591", "593"):
             self.assertIn(f"despacho_{exemplo}-2026_revisado.txt", comando)
         for sigla in ("DIRPPO", "GERCON", "GERAAM"):
