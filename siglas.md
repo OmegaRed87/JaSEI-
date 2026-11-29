@@ -5,11 +5,13 @@ Mantida pelo Claude Code (o CLAUDE.md é protegido); você também pode editar. 
 | Sigla SEI | Unidade (Regimento) | Fonte |
 |---|---|---|
 | SEINFRA/GERSOV | Gerência de Supervisão de Obras Viárias — art. 32 | cabeçalho dos despachos |
+| CGM/GERAOP | Gerência de Análise de Obras Públicas (Controladoria Geral do Município) — fora do Regimento da SEINFRA | cabeçalho do Memorando GERAOP/CGM 36/2026 e do Relatório Preliminar 1/2026 (proc. 26.7.000002151-2) |
 | SEINFRA/SECGER | Secretaria-Geral — art. 11 | cabeçalho da Portaria 24/2026 (coleta 2026-10-03) |
 | SEINFRA/GERCON | Gerência de Contratos e Convênios — art. 22 | resumo do proc. 23.13.000000265-1 |
 | SEINFRA/DIREO | Diretoria de Execução de Obras de Infraestrutura Urbana — art. 25 | cabeçalho dos Despachos 437 e 1019/2025 |
 | SEINFRA/GERTOP | Gerência de Topografia — art. 26 | cabeçalho dos Despachos 99 e 101/2026 |
 | SEINFRA/DIROPE | Diretoria de Operações e Conservação — art. 38 | cabeçalho dos Memorandos 297/2026 e 468 |
+| SEINFRA/DIRSUPI | Diretoria de Supervisão Interna — artigo não encontrado no Regimento 2021 | cabeçalho do Despacho 8/2025 e andamentos (proc. 25.18.000002235-8) |
 | SEINFRA/GERCOA | Gerência de Conservação de Obras de Artes e Combate a Erosões — art. 41 | cabeçalho dos Memorandos 242/2026 e 379/2025 |
 | SEINFRA/DIREOI | Diretoria de Execução de Obras de Infraestrutura Urbana — art. 25 | cabeçalho e assinatura do Despacho 12/2022 (proc. 22.18.000000266-0) |
 | SEINFRA/CHEADV | Chefia da Advocacia Setorial — art. 12 | cabeçalho do Despacho 203/2022 (proc. 22.18.000001287-9) |
@@ -165,3 +167,8 @@ Mantida pelo Claude Code (o CLAUDE.md é protegido); você também pode editar. 
 | SEGENP/SGPM | Supervisão Geral do Parque Mutirama (SEGENP) — Decreto nº 2.844/2025, art. 43 | cabeçalho do Despacho 80/2026 (12021965), gerado na SEGENP/SGPM nos andamentos (proc. 26.25.000003616-2) |
 | SEGENP/DIRGEL | Diretoria de Gestão de Equipamentos de Lazer (SEGENP) — Decreto nº 2.844/2025, art. 36 | cabeçalho e assinatura do Despacho 561/2026 (12022469), gerado na SEGENP/DIRGEL nos andamentos (proc. 26.25.000003616-2) |
 | SEGENP/SECGER | Secretaria-Geral (SEGENP) — artigo não conferido | andamentos de 06/11/2026: remessa da SEGENP/SECGER à SEINFRA/SECGER (proc. 26.25.000003616-2) |
+| PGM/CHEGAB | Chefia de Gabinete (Procuradoria Geral do Município) — regimento não disponível | cabeçalho do Despacho 635/2026 (11121548), gerado na PGM/CHEGAB nos andamentos (proc. 25.6.000013424-0) |
+| PGM/SECGER | Secretaria Geral (Procuradoria Geral do Município) — regimento não disponível | cabeçalho dos Despachos 1657/2026 e 1748/2026, gerados na PGM/SECGER nos andamentos (proc. 25.6.000013424-0) |
+| COMURG/COORDADMEXTAJU | Coordenadoria Administrativa Externa (COMURG, Gerência Executiva de Serviços Jurídicos) — regimento não disponível | cabeçalho dos Despachos 340, 362 e 374/2026 e do Ofício 128/2026/COMURG/COORDADMEXTAJU (proc. 26.6.000017249-1) |
+| SEPLAN/GERCAN | Gerência de Atualização Cadastral e Áreas Públicas (Secretaria Municipal de Planejamento e Urbanismo Estratégico; Regimento da SEPLANH, art. 28, anterior à LC 382/2024) | Despacho 923/2026 da SEPLAN/CHEADV ("encaminhem-se os autos à Gerência de Atualização Cadastral e Áreas Públicas – GERCAN") e andamentos (proc. 26.6.000017249-1) |
+| SECAP/SECGER | Secretaria Geral (Secretaria Municipal de Articulação Institucional e Captação) — artigo não conferido | cabeçalho do Despacho 36/2026 (11072026), gerado na SECAP/SECGER nos andamentos (proc. 25.6.000019215-1) |
