@@ -225,7 +225,10 @@ def filtro_processos(chat):
 
     if chat == N.CHAT_ID:
         return None
-    ocultos, _ = inspecionar_coletas(chat)
+    try:
+        ocultos, _ = inspecionar_coletas(chat)
+    except (OSError, ValueError):
+        return lambda numero: False
     return lambda numero: so_digitos(numero) not in ocultos
 
 
@@ -236,7 +239,7 @@ def pode_ver_processo(chat, numero):
     if chat == N.CHAT_ID:
         return True
     try:
-        ocultos, _ = inspecionar_coletas(chat, numero)
+        ocultos, _ = inspecionar_coletas(chat)
         return so_digitos(numero) not in ocultos
     except (OSError, ValueError):
         return False

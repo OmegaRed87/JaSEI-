@@ -15,13 +15,29 @@ class BotTravasTests(unittest.TestCase):
         vistas = []
         with U.usar("GERCON"):
             sei_bot.N.ESPERAS[4242] = {"acao": "prazo", "extra": "1", "ate": time.time() + 60}
+        self.addCleanup(sei_bot.N.ESPERAS.pop, 4242, None)
         self.assertEqual(sei_bot.N.ESPERAS[4242]["unidade"], "GERCON")
         with patch.object(sei_bot.N, "chat_atual", return_value=4242), \
+                patch.object(sei_bot.US, "unidades_do_chat", return_value=["GERCON", "GEREST"]), \
+                patch.object(sei_bot.N, "enviar") as enviar, \
                 patch.object(sei_bot.MN, "_responder_pergunta", side_effect=lambda t: vistas.append(U.ativa()) or True):
             with U.usar("GEREST"):
                 self.assertTrue(sei_bot.MN.responder_pergunta("15 dias"))
         self.assertEqual(vistas, ["GERCON"])
-        sei_bot.N.ESPERAS.pop(4242, None)
+        enviar.assert_not_called()
+
+    def test_espera_recusa_unidade_revogada_sem_enviar_ao_telegram(self):
+        with U.usar("GERCON"):
+            sei_bot.N.ESPERAS[4242] = {"acao": "prazo", "extra": "1", "ate": time.time() + 60}
+        self.addCleanup(sei_bot.N.ESPERAS.pop, 4242, None)
+        with patch.object(sei_bot.N, "chat_atual", return_value=4242), \
+                patch.object(sei_bot.US, "unidades_do_chat", return_value=["GEREST"]), \
+                patch.object(sei_bot.N, "enviar") as enviar, \
+                patch.object(sei_bot.MN, "_responder_pergunta") as responder:
+            self.assertTrue(sei_bot.MN.responder_pergunta("15 dias"))
+        responder.assert_not_called()
+        self.assertNotIn(4242, sei_bot.N.ESPERAS)
+        self.assertIn("O acesso à caixa desta ação mudou", enviar.call_args.args[0])
 
     def test_usuarios_duas_threads_nao_perdem_atualizacao(self):
         with tempfile.TemporaryDirectory() as d:

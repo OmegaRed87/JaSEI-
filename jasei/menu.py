@@ -455,6 +455,12 @@ def responder_pergunta(texto):
     chat = N.chat_atual()
     espera = N.ESPERAS.get(chat) or {}
     unidade = espera.get("unidade")
+    # O cadastro e o Diário são acessíveis mesmo antes da atribuição de uma caixa.
+    acao = espera.get("acao", "")
+    if acao.startswith("dom_") or acao in {
+        "cad_nome", "gerencia", "orgao", "matricula", "pergunta", "processo",
+    }:
+        unidade = None
     if espera and time.time() <= espera["ate"]:
         if unidade and unidade not in US.unidades_do_chat(chat):
             N.ESPERAS.pop(chat, None)

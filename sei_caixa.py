@@ -3408,12 +3408,12 @@ JS_RESTRICAO = r"""() => {
 }"""
 
 
-async def detectar_restricao(arvore):
-    """Texto do ícone de 'Acesso Restrito' ou 'Sigiloso' na árvore do processo, se houver."""
+async def detectar_restricao(arvore, *, incerto=""):
+    """Lê a restrição da árvore. A coleta usa incerto=None para guardar uma verificação inconclusiva."""
     try:
         return await avaliar(arvore, JS_RESTRICAO)
     except Exception:
-        return None
+        return incerto
 
 
 def arq_varredura():
@@ -3875,7 +3875,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     if estado.get("pastas_fechadas"):      # documentos da pasta sumiriam e voltariam como novos: fica a coleta anterior
         raise RuntimeError("pasta da árvore não abriu")
     raiz_id, docs = await listar_documentos(arvore, numero)
-    reg["acesso_restrito"] = await detectar_restricao(arvore)
+    reg["acesso_restrito"] = await detectar_restricao(arvore, incerto=None)
     if reg["acesso_restrito"]:
         print(f"      processo com restrição de acesso ({reg['acesso_restrito']})")
     arq_estado = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"

@@ -29,7 +29,7 @@ class Base(unittest.TestCase):
             "13": {"nome": "Ada", "nivel": "admin", "matricula": "a1", "unidades": [PROPRIA]}}}))
         self.chamadas = []
         self.enviados = []
-        fakes = [patch.object(A, "PASTA", self.d / "painel"), patch.object(A, "ARQ_USUARIOS", self.usu),
+        fakes = [patch.object(sei_unidades, "BASE", self.d), patch.object(A, "PASTA", self.d / "painel"), patch.object(A, "ARQ_USUARIOS", self.usu),
                  patch.object(A, "ARQ_TELEGRAM", self.tel), patch.object(A, "ARQ_ACESSOS", self.d / "acessos.jsonl"),
                  patch.object(P, "PAGINA", self.d / "pagina"), patch.object(P, "TEMPO_MINIMO_PEDIR", 0),
                  patch.object(A, "ENDERECO_PUBLICO", ""), patch.object(D, "_marca", return_value="-"),

@@ -141,6 +141,67 @@ class PergunteAmbitoGeral(unittest.TestCase):
         enviar.assert_called_once_with(US.NEGADO_RESTRITO)
         procurar.assert_not_called()
 
+    def test_inspecao_reutiliza_leituras_e_invalida_coleta_e_estado(self):
+        pasta = self.processo("GERCON", FECHADO, em_caixa=False)
+        dados = pasta / "dados.json"
+        leituras = []
+        ler = Path.read_text
+
+        def contar(arq, *args, **kwargs):
+            if arq.name == "dados.json" or arq.parent.name == "estado":
+                leituras.append(arq)
+            return ler(arq, *args, **kwargs)
+
+        with patch.object(Path, "read_text", contar):
+            self.assertTrue(US.pode_ver_processo(125, FECHADO))
+            self.assertTrue(US.pode_ver_processo(123, FECHADO))
+            inicio = time.monotonic()
+            for _ in range(100):
+                self.assertTrue(US.pode_ver_processo(125, FECHADO))
+                self.assertTrue(US.filtro_processos(123)(FECHADO))
+            self.assertLess(time.monotonic() - inicio, 2)
+            self.assertEqual(leituras, [dados])
+
+            # A sobrescrita no mesmo inode não altera o mtime do diretório.
+            mtime = pasta.stat().st_mtime_ns
+            dados.write_text(json.dumps({"numero": FECHADO, "acesso_restrito": True, "em_caixa": False}))
+            self.assertEqual(pasta.stat().st_mtime_ns, mtime)
+            self.assertFalse(US.pode_ver_processo(125, FECHADO))
+            andamentos = pasta / "andamentos.txt"
+            andamentos.write_text("26/11 | SEINFRA/GERCON | servidor | Recebido\n")
+            self.assertTrue(US.pode_ver_processo(123, FECHADO))
+            andamentos.write_text("26/11 | SEINFRA/GERAAM | servidor | Recebido\n")
+            self.assertFalse(US.pode_ver_processo(123, FECHADO))
+            self.assertTrue(US.pode_ver_processo(124, FECHADO))
+
+            # Nova coleta e publicação atômica de prova no estado.
+            self.processo("GERCON", ABERTO, dia="2026-11-26")
+            estado = U.raiz("GERCON") / "estado" / (ABERTO.replace(".", "_") + ".json")
+            self.assertTrue(US.pode_ver_processo(125, ABERTO))
+            tmp = estado.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"numero": ABERTO, "acesso_coletado": "restrito"}))
+            tmp.replace(estado)
+            self.assertFalse(US.filtro_processos(125)(ABERTO))
+            self.assertIn(estado, leituras)
+            self.assertEqual(leituras.count(dados), 2)
+
+    def test_cache_descarta_inspecao_se_coleta_muda_durante_leitura(self):
+        pasta = self.processo("GERCON", FECHADO)
+        ler = Path.read_text
+
+        def restringir(arq, *args, **kwargs):
+            conteudo = ler(arq, *args, **kwargs)
+            if arq == pasta / "dados.json":
+                reg = json.loads(conteudo)
+                reg["acesso_restrito"] = True
+                arq.write_text(json.dumps(reg))
+            return conteudo
+
+        with patch.object(Path, "read_text", restringir):
+            self.assertFalse(US.pode_ver_processo(125, FECHADO))
+        self.assertFalse(US.pode_ver_processo(125, FECHADO))
+        self.assertTrue(US.pode_ver_processo(123, FECHADO))
+
     def test_sem_caixa_autorizada_nao_abre_a_caixa_selecionada(self):
         with patch.dict(vars(N.ATUAL), chat=127), U.usar("GEREST"):
             _, prompt, regras, visiveis = self.comando()

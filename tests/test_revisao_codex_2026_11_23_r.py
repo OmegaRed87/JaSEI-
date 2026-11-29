@@ -62,6 +62,7 @@ class Revisao23(TestCase):
 
     def test_b2_redacao_descartada_so_limpa_a_propria_minuta(self):
         with (
+            patch.object(an.N, "CHAT_ID", an.N.chat_atual()),
             patch.object(rd, "pasta_minutas", return_value=self.pasta),
             patch.object(an, "achar_claude", return_value="simulado"),
             patch.object(an, "instrucao_de", return_value="instrução fictícia"),

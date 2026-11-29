@@ -178,6 +178,7 @@ class AvaliarComPrazoTests(unittest.TestCase):
         # 17/11/2026: evaluate direto na árvore segurou a varredura 2 h 32 min no 23.18.000002462-7
         with patch.object(c, "PRAZO_NAVEGADOR", 0.1):
             self.assertEqual("", asyncio.run(asyncio.wait_for(c.detectar_restricao(self.Presa()), 5)))
+            self.assertIsNone(asyncio.run(asyncio.wait_for(c.detectar_restricao(self.Presa(), incerto=None), 5)))
         fonte = Path(c.__file__).read_text(encoding="utf-8")
         self.assertEqual([], [l for l in fonte.splitlines() if "await" in l and ".evaluate(" in l
                               and "asyncio.wait_for" not in l])
