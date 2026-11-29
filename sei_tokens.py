@@ -71,7 +71,8 @@ def familia(modelo):
 
 def _coletar(desde, ate=None, pastas=None):
     """Lê as transcrições uma única vez e devolve (por_origem, por_conta) entre desde e ate."""
-    ate = ate or datetime.now().astimezone()
+    desde = desde.astimezone()
+    ate = (ate or datetime.now()).astimezone()
     tot, por_conta = {}, {}
     lidas = set()
     for raiz in (pastas if pastas is not None else PASTAS):
@@ -241,7 +242,7 @@ def _quadro_contas(contas_dados, dia_por_conta, horas):
 
 def _linhas_trocas_recentes(contas_dados, desde, horas):
     trocas = contas_dados.get("trocas") or []
-    corte = desde.replace(tzinfo=None).isoformat(timespec="seconds")
+    corte = desde.astimezone().replace(tzinfo=None).isoformat(timespec="seconds")
     recentes = [tr for tr in trocas if (tr.get("em") or "") >= corte]
     out = [f"<b>Trocas recentes (últimas {horas} h)</b>", ""]
     if not recentes:

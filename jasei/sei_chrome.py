@@ -231,6 +231,8 @@ def entrar_no_sei(avisar=True, *, vaga_reservada=False):
             res = json.loads((sei_unidades.raiz(sei_unidades.PADRAO) / "envios" / "_preparar.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             res = {}
+        if not isinstance(res, dict) or res.get("acao") != "entrar":
+            res = {}
         linhas = ((stderr or "") + "\n" + (stdout or "")).strip().splitlines()
         if p_.returncode != 0:
             if res.get("ok") and linhas:
@@ -273,16 +275,15 @@ def coletar_processo(numero, painel, de=0.0, ate=1.0, mostrar=True):
     except Exception as e:
         print(f"(coleta de {numero}: {e})")
         return -1
-    N.tarefa.proc = proc
-    painel.atualizar(de, etapa=f"Lendo o processo {numero} no SEI…" if mostrar else "Lendo o processo no SEI…",
-                     detalhe="andamentos e documentos", forcar=True)   # mostrar=False: acesso ainda não conferido (agy A23)
-    for linha in proc.stdout:
-        linha = linha.rstrip()
-        print(linha)
-        if mostrar and linha.strip() and not linha.startswith("["):
-            painel.atualizar(detalhe=linha.strip()[:80])
-    codigo = proc.wait()
-    N.tarefa.proc = None
+    with N.acompanhar_subprocesso(proc):
+        painel.atualizar(de, etapa=f"Lendo o processo {numero} no SEI…" if mostrar else "Lendo o processo no SEI…",
+                         detalhe="andamentos e documentos", forcar=True)   # mostrar=False: acesso ainda não conferido (agy A23)
+        for linha in proc.stdout:
+            linha = linha.rstrip()
+            print(linha)
+            if mostrar and linha.strip() and not linha.startswith("["):
+                painel.atualizar(detalhe=linha.strip()[:80])
+        codigo = proc.wait()
     painel.atualizar(ate, forcar=True)
     return codigo
 

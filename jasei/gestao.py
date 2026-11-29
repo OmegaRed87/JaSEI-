@@ -111,7 +111,11 @@ def alterar_gestao(digitos, campo, valor):
     """Troca a etapa ou o responsável e registra a transição (de → para, quem, quando)."""
     r = N.modulo_resumo()
     with GESTAO_TRAVA:
-        dados = r.ler_json_estrito(r.ARQ_GESTAO)   # ilegível: levanta ValueError em vez de regravar vazio por cima
+        try:
+            dados = r.ler_json_estrito(r.ARQ_GESTAO)
+        except ValueError as e:
+            N.enviar(f"⚠️ Não alterei a gestão: {N.esc(str(e))}. Avise o administrador.", html=True)
+            return False
         g = dados.setdefault(digitos, {"historico": []})
         if campo == "etapa" and not g.get("etapa"):        # a 1ª troca parte da etapa automática
             pasta, reg, a, _ = r.carregar(digitos)
@@ -135,7 +139,11 @@ def alterar_gestao(digitos, campo, valor):
 def anotar_obs_gestao(digitos, texto):
     r = N.modulo_resumo()
     with GESTAO_TRAVA:
-        dados = r.ler_json_estrito(r.ARQ_GESTAO)   # ilegível: não regrava por cima
+        try:
+            dados = r.ler_json_estrito(r.ARQ_GESTAO)
+        except ValueError as e:
+            N.enviar(f"⚠️ Não gravei a observação: {N.esc(str(e))}. Avise o administrador.", html=True)
+            return
         hist = dados.get(digitos, {}).get("historico", [])
         if hist:
             hist[-1]["obs"] = re.sub(r"\s+", " ", texto).strip()[:300]

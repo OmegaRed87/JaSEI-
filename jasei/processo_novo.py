@@ -463,6 +463,8 @@ def novo_terminei(nid, msg_id=None):
 def classificar_novo(nid):
     """Claude Code olha cada arquivo e propõe tipo, nome na árvore e data. Sem o Claude, pelo nome do arquivo."""
     n = ler_novo(nid)
+    if not n:
+        return N.enviar("⚠️ Esse pedido não está mais disponível.")
     if N.tarefa.ocupada():
         N.enviar(N.msg_ocupado(), botoes={"inline_keyboard": [[N.b("🔄 Classificar", f"np:cl:{nid}")]]})
         return
@@ -640,24 +642,25 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
     proc = subprocess.Popen([N.PY, "sei_preparar.py", *args], cwd=N.BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             stdin=subprocess.DEVNULL, text=True, bufsize=1,
                             env={**N.env_unidade(), "PYTHONUNBUFFERED": "1"})
-    N.tarefa.proc = proc
-    ultimas = []
-    for linha in proc.stdout:
-        linha = linha.rstrip()
-        print(linha)
-        ultimas = (ultimas + [linha])[-10:]
-        m = re.match(r"\[(\d+)/(\d+)\]\s+(.+)", linha)
-        if m:
-            i, total = int(m.group(1)), int(m.group(2))
-            painel.atualizar(de + (ate - de) * (i - 1) / total, etapa=f"Documento {i} de {total}", detalhe=m.group(3)[:60])
-        elif linha.startswith("ETAPA:"):
-            painel.atualizar(etapa=linha[6:].strip()[:90])
-    codigo = proc.wait()
-    N.tarefa.proc = None
+    with N.acompanhar_subprocesso(proc):
+        ultimas = []
+        for linha in proc.stdout:
+            linha = linha.rstrip()
+            print(linha)
+            ultimas = (ultimas + [linha])[-10:]
+            m = re.match(r"\[(\d+)/(\d+)\]\s+(.+)", linha)
+            if m:
+                i, total = int(m.group(1)), int(m.group(2))
+                painel.atualizar(de + (ate - de) * (i - 1) / total, etapa=f"Documento {i} de {total}", detalhe=m.group(3)[:60])
+            elif linha.startswith("ETAPA:"):
+                painel.atualizar(etapa=linha[6:].strip()[:90])
+        codigo = proc.wait()
     try:
         if codigo == 6:                          # OCUPADO: o _preparar.json que existe é de outra execução, não deste pedido
             raise RuntimeError("ocupado")
         r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
+        if not isinstance(r, dict) or r.get("acao") != args[0] or (codigo != 0 and r.get("ok")):
+            raise ValueError("resultado inválido")
     except Exception:
         r = {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or f"A tarefa no SEI não terminou (código {codigo})."}
     N.evento("preparar", acao=args[0], ok=r.get("ok"), mensagem=str(r.get("mensagem", ""))[:200])
@@ -676,6 +679,8 @@ def criar_novo_no_sei(nid):
                botoes={"inline_keyboard": [[N.b("🔑 Entrar SEI", "go:entrar"), N.b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
         return
     n = ler_novo(nid)
+    if not n:
+        return N.enviar("⚠️ Esse pedido não está mais disponível.")
     painel = N.Painel("Novo processo no SEI", "📤")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)
     if not N.tarefa.ocupar("criação de processo", painel, True):
@@ -713,7 +718,7 @@ def criar_novo_no_sei(nid):
             alterar_novo(nid, etapa="falhou" if faltam else "concluido")
             painel.atualizar(0.9, etapa="Lendo o processo novo no SEI…", forcar=True)
             try:
-                subprocess.run([N.PY, "sei_caixa.py", numero], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True, timeout=900)
+                subprocess.run([N.PY, "sei_caixa.py", numero], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True, timeout=900, check=True)
             except Exception as e:
                 avisos.append(f"a leitura do processo não terminou ({e}); toque em 🔄 Atualizar do SEI no cartão")
             final = [(f"Processo <b>{numero}</b>: {N.plural(r.get('incluidos', 0), 'documento externo incluído', 'documentos externos incluídos')} agora"

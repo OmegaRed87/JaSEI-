@@ -3,6 +3,8 @@
 A planilha-modelo é uma "máquina": as abas de itens puxam a quantidade das abas de levantamento por fórmula.
 O robô só preenche as células de entrada (sem fórmula) da 'L. GAP ', insere/apaga linhas sem quebrar as
 fórmulas, e acrescenta as abas ORIGEM e DIVERGÊNCIAS. Onde há fórmula no modelo, não escreve."""
+import ast
+import operator
 import re
 from pathlib import Path
 
@@ -778,12 +780,29 @@ def _conta(v):
         return None
     if isinstance(v, (int, float)):
         return v
-    if formula(v) and _ARITMETICA.match(v) and "," not in v:
+    if formula(v) and _ARITMETICA.fullmatch(v) and "," not in v:
         try:
-            return eval(v[1:], {"__builtins__": {}})   # noqa: S307 — só dígitos e + - * / ( ) . (regex acima)
-        except (SyntaxError, ZeroDivisionError):
+            return _avaliar_conta(ast.parse(v[1:].strip(), mode="eval").body)
+        except (SyntaxError, ArithmeticError, ValueError, RecursionError):
             return None
     return None
+
+
+_OPERADORES_CONTA = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+                     ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv,
+                     ast.UAdd: operator.pos, ast.USub: operator.neg}
+
+
+def _avaliar_conta(no):
+    if isinstance(no, ast.Constant) and type(no.value) in (int, float):
+        return no.value
+    if isinstance(no, (ast.BinOp, ast.UnaryOp)):
+        op = _OPERADORES_CONTA.get(type(no.op))
+        if op and isinstance(no, ast.BinOp):
+            return op(_avaliar_conta(no.left), _avaliar_conta(no.right))
+        if op:
+            return op(_avaliar_conta(no.operand))
+    raise ValueError("expressão não aritmética")
 
 
 def _bocas_de_lobo(wb, lev, res):
@@ -1634,7 +1653,7 @@ def _aplicar_decisoes(wb, res, decisoes):
             elif m and k is not None:
                 a = float(m[1]) * k if re.fullmatch(r"[\d.]+", m[1]) else None
                 nv = f"=ROUND({a:.4g}*{m[2]},2)" if a is not None else f"=ROUND({k:.4g}*{m[1]}*{m[2]},2)"
-            elif it["igual"] or len(es) == 1:
+            elif len(es) == 1:
                 nv = novo
             elif k is not None:
                 nv = round((_conta(c.value) or 0) * k, 2)

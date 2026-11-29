@@ -3,6 +3,7 @@
 Índices em sei_tabelas.ANALITICO: SINAPI_<mes>.json e SICRO_<mes>.json. Os preços vêm do índice de preços do mesmo
 mês (sei_tabelas.indice). O DNIT não publica o custo desonerado das composições: aqui ele é recalculado com o
 método do próprio relatório analítico (equipamentos e mão de obra desonerados, materiais iguais)."""
+from contextlib import closing
 import fcntl
 import json
 import re
@@ -81,20 +82,19 @@ def indexar_sinapi(xlsx, mes):
     """Aba Analítico da SINAPI_Referência → ANALITICO/SINAPI_<mes>.json:
     {código: {"d", "u", "itens": [[C|I, código, coeficiente]]}, "_itens": {código: [descrição, unidade]}}."""
     import openpyxl
-    wb = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)
-    dados, nomes = {"_origem": str(xlsx)}, {}
-    for row in wb["Analítico"].iter_rows(min_row=11, values_only=True):
-        if len(row) < 7 or row[1] in (None, ""):
-            continue
-        comp = str(int(row[1])) if isinstance(row[1], (int, float)) else str(row[1]).strip()
-        if not row[2]:                                       # Tipo Item vazio: cabeçalho da composição
-            dados[comp] = {"d": str(row[4] or "")[:160], "u": str(row[5] or ""), "itens": []}
-            continue
-        item = str(int(row[3])) if isinstance(row[3], (int, float)) else str(row[3] or "").strip()
-        dados.setdefault(comp, {"d": "", "u": "", "itens": []})["itens"].append(
-            ["C" if str(row[2]).upper().startswith("COMP") else "I", item, _num(row[6])])
-        nomes[item] = [str(row[4] or "")[:160], str(row[5] or "")]
-    wb.close()
+    with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=True)) as wb:
+        dados, nomes = {"_origem": str(xlsx)}, {}
+        for row in wb["Analítico"].iter_rows(min_row=11, values_only=True):
+            if len(row) < 7 or row[1] in (None, ""):
+                continue
+            comp = str(int(row[1])) if isinstance(row[1], (int, float)) else str(row[1]).strip()
+            if not row[2]:                                       # Tipo Item vazio: cabeçalho da composição
+                dados[comp] = {"d": str(row[4] or "")[:160], "u": str(row[5] or ""), "itens": []}
+                continue
+            item = str(int(row[3])) if isinstance(row[3], (int, float)) else str(row[3] or "").strip()
+            dados.setdefault(comp, {"d": "", "u": "", "itens": []})["itens"].append(
+                ["C" if str(row[2]).upper().startswith("COMP") else "I", item, _num(row[6])])
+            nomes[item] = [str(row[4] or "")[:160], str(row[5] or "")]
     dados["_itens"] = nomes
     return _gravar("SINAPI", mes, dados)
 
@@ -110,16 +110,15 @@ def _equipamentos(pasta):
         if regime in eq:
             continue
         cp, ci, alvo = 9, 10, {}                             # J e K no leiaute atual; o cabeçalho manda
-        wb = openpyxl.load_workbook(arq, read_only=True, data_only=True)
-        for row in wb.worksheets[0].iter_rows(values_only=True):
-            txt = [T._sem_acento(str(v or "")) for v in row]
-            if any("custo improdutivo" in t for t in txt):
-                cp = next(j for j, t in enumerate(txt) if "custo produtivo" in t)
-                ci = next(j for j, t in enumerate(txt) if "custo improdutivo" in t)
-                continue
-            if len(row) > ci and row[0] and _num(row[cp]) is not None and _num(row[ci]) is not None:
-                alvo[str(row[0]).strip()] = [float(row[cp]), float(row[ci])]
-        wb.close()
+        with closing(openpyxl.load_workbook(arq, read_only=True, data_only=True)) as wb:
+            for row in wb.worksheets[0].iter_rows(values_only=True):
+                txt = [T._sem_acento(str(v or "")) for v in row]
+                if any("custo improdutivo" in t for t in txt):
+                    cp = next(j for j, t in enumerate(txt) if "custo produtivo" in t)
+                    ci = next(j for j, t in enumerate(txt) if "custo improdutivo" in t)
+                    continue
+                if len(row) > ci and row[0] and _num(row[cp]) is not None and _num(row[ci]) is not None:
+                    alvo[str(row[0]).strip()] = [float(row[cp]), float(row[ci])]
         eq[regime] = alvo
     return eq
 
@@ -131,49 +130,48 @@ def indexar_sicro(xlsx, mes):
     "F": [[item, qtd, LN, RP, P]], "pct": {seção: [descrição, %]}},
     "_equipamentos": {regime: {código: [produtivo, improdutivo]}}} (sintéticos da mesma pasta ou subpastas)."""
     import openpyxl
-    wb = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)
-    ws = wb.worksheets[0]
-    dados, nomes, cur, n, sec = {"_origem": str(xlsx)}, {}, None, 0, None
-    for row in ws.iter_rows(values_only=True):
-        row = tuple(row) + (None,) * (9 - len(row))
-        a = row[0]
-        if isinstance(a, str) and a.startswith("SISTEMA DE CUSTOS"):
-            cur, n, sec = {"fic": next((_num(row[j + 1]) for j, v in enumerate(row[:-1]) if v == "FIC"), None)}, 0, None
-        if cur is None:
-            continue
-        n += 1
-        if isinstance(a, str) and a.startswith("Custo Unitário de Referência"):
-            j = next((j for j, v in enumerate(row) if isinstance(v, str) and v.startswith("Produção da equipe")),
-                     None)
-            if j is not None:
-                cur["p"], cur["u"] = _num(row[j + 1]), str(row[j + 2] or "")
-        elif n == 3:
-            cur.update(d=str(row[1] or "")[:160], **{s: [] for s in "ABCDEF"})
-            dados[_cod(a)] = cur
-        elif isinstance(a, str) and re.match(r"[A-F] - ", a):
-            sec = a[0]
-        elif isinstance(a, str) and a.startswith("Obs"):
-            sec = None
-        elif a not in (None, "") and sec and n > 3:
-            c = _cod(a)
-            nomes.setdefault(c, str(row[1] or "")[:160])
-            if sec == "A":
-                cur["A"].append([c, _num(row[2]), _num(row[3]), _num(row[4])])
-            elif sec == "E":
-                cur["E"].append([c, _cod(row[2]), _num(row[3])])
-            elif sec == "F":
-                cur["F"].append([c, _num(row[2]), _cod(row[4]), _cod(row[5]), _cod(row[6])])
-            elif sec == "C":
-                cur["C"].append([c, _num(row[2]), _num(row[5])])   # preço do DNIT: "-" = sem preço (soma zero)
-            else:
-                cur[sec].append([c, _num(row[2])])
-        elif sec in ("A", "B", "C", "D") and isinstance(row[6], str) and re.search(r"\(([\d.,]+)\s*%\)", row[6]):
-            # adicional sobre a seção, ex.: "Instalações hidráulicas… (10.00%)" no posto de combustível
-            pct = float(re.search(r"\(([\d.,]+)\s*%\)", row[6])[1].replace(",", "."))
-            cur.setdefault("pct", {})[sec] = [row[6][:160], pct]
-        if "Custo unitário direto total" in row:
-            cur["total"] = next((x for x in reversed(row) if isinstance(x, (int, float))), None)
-    wb.close()
+    with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=True)) as wb:
+        ws = wb.worksheets[0]
+        dados, nomes, cur, n, sec = {"_origem": str(xlsx)}, {}, None, 0, None
+        for row in ws.iter_rows(values_only=True):
+            row = tuple(row) + (None,) * (9 - len(row))
+            a = row[0]
+            if isinstance(a, str) and a.startswith("SISTEMA DE CUSTOS"):
+                cur, n, sec = {"fic": next((_num(row[j + 1]) for j, v in enumerate(row[:-1]) if v == "FIC"), None)}, 0, None
+            if cur is None:
+                continue
+            n += 1
+            if isinstance(a, str) and a.startswith("Custo Unitário de Referência"):
+                j = next((j for j, v in enumerate(row) if isinstance(v, str) and v.startswith("Produção da equipe")),
+                         None)
+                if j is not None:
+                    cur["p"], cur["u"] = _num(row[j + 1]), str(row[j + 2] or "")
+            elif n == 3:
+                cur.update(d=str(row[1] or "")[:160], **{s: [] for s in "ABCDEF"})
+                dados[_cod(a)] = cur
+            elif isinstance(a, str) and re.match(r"[A-F] - ", a):
+                sec = a[0]
+            elif isinstance(a, str) and a.startswith("Obs"):
+                sec = None
+            elif a not in (None, "") and sec and n > 3:
+                c = _cod(a)
+                nomes.setdefault(c, str(row[1] or "")[:160])
+                if sec == "A":
+                    cur["A"].append([c, _num(row[2]), _num(row[3]), _num(row[4])])
+                elif sec == "E":
+                    cur["E"].append([c, _cod(row[2]), _num(row[3])])
+                elif sec == "F":
+                    cur["F"].append([c, _num(row[2]), _cod(row[4]), _cod(row[5]), _cod(row[6])])
+                elif sec == "C":
+                    cur["C"].append([c, _num(row[2]), _num(row[5])])   # preço do DNIT: "-" = sem preço (soma zero)
+                else:
+                    cur[sec].append([c, _num(row[2])])
+            elif sec in ("A", "B", "C", "D") and isinstance(row[6], str) and re.search(r"\(([\d.,]+)\s*%\)", row[6]):
+                # adicional sobre a seção, ex.: "Instalações hidráulicas… (10.00%)" no posto de combustível
+                pct = float(re.search(r"\(([\d.,]+)\s*%\)", row[6])[1].replace(",", "."))
+                cur.setdefault("pct", {})[sec] = [row[6][:160], pct]
+            if "Custo unitário direto total" in row:
+                cur["total"] = next((x for x in reversed(row) if isinstance(x, (int, float))), None)
     dados["_itens"] = nomes
     dados["_equipamentos"] = _equipamentos(Path(xlsx).parent)
     return _gravar("SICRO", mes, dados)
@@ -216,6 +214,9 @@ def garantir(fonte, mes):
     for arq in _origens(fonte, mes):
         try:
             with _trava():
+                pronto = _ler(fonte, mes)
+                if pronto:
+                    return pronto, alertas
                 (indexar_sinapi if fonte == "SINAPI" else indexar_sicro)(arq, mes)
             return _ler(fonte, mes), alertas
         except Exception as e:                              # arquivo corrompido ou leiaute estranho: tenta o próximo

@@ -15,6 +15,7 @@ Terminal (sem formatação):
   python sei_resumo.py --completo 25180000039803 todas as colunas
   python sei_resumo.py --caixa [filtro]          painel e lista
 """
+from sei_arquivo import gravar_atomico
 import calendar
 import copy
 import html
@@ -221,7 +222,8 @@ def descrever_documentos(docs):
 def chaves_da_pasta(pasta, a):
     """Palavras-chave (sei_busca.py); se der erro, só as do analise.json."""
     try:
-        sys.path.insert(0, str(BASE))
+        if str(BASE) not in sys.path:
+            sys.path.insert(0, str(BASE))
         import sei_busca
         return sei_busca.palavras_chave(pasta, a)
     except Exception:
@@ -1270,7 +1272,7 @@ def gerar_mapa(max_idade_min=10):
             "; ".join(str(x) for x in (a.get("palavras_chave") or [])[:6]),
             "; ".join(_uniq(ENDERECO.findall(base), 5)), "; ".join(_uniq(BAIRRO.findall(base), 4)),
             "; ".join(citados)]))
-    arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    gravar_atomico(arq, "\n".join(linhas) + "\n")
     return arq
 
 

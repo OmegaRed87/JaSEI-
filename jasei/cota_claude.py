@@ -1186,6 +1186,7 @@ def linhas_plano_status(agora=None, detalhado=True):
     return linhas
 
 
+PLANO_TRAVA = threading.Lock()
 PLANO = {"ultima": "", "ok": None, "motivo": "", "dados": {}, "rodando": False, "avisou": "", "ts": 0.0}
 USO_CLAUDE = {"ts": 0.0}         # última vez que o robô usou o Claude (para não reler o plano à toa)
 
@@ -1438,21 +1439,22 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
     depois: tipo da análise que acabou de terminar (vai para o log, para estudo do consumo)."""
     if not (N.PLANO_AUTO_MIN or forcar):
         return False
-    for _ in range(90):                          # uma leitura por vez: espera a que está em curso
-        if not PLANO["rodando"]:
-            break
-        time.sleep(1)
-    if PLANO["rodando"]:
+    if not PLANO_TRAVA.acquire(timeout=90):
         return False
     PLANO["rodando"] = True
-    perfil = CC.ativo()                          # a conta pode trocar durante a leitura
     try:
-        try:
-            d = ler_uso_pelo_claude_code()
-        except Exception as e:
-            d = {"ok": False, "motivo": f"falha ao ler: {e}"[:160]}
+        return _ler_plano_auto(depois, consumo)
     finally:
         PLANO["rodando"] = False
+        PLANO_TRAVA.release()
+
+
+def _ler_plano_auto(depois, consumo):
+    perfil = CC.ativo()                          # a conta pode trocar durante a leitura
+    try:
+        d = ler_uso_pelo_claude_code()
+    except Exception as e:
+        d = {"ok": False, "motivo": f"falha ao ler: {e}"[:160]}
     if CC.ativo() != perfil:
         N.evento("cota", etapa="leitura_descartada_troca_de_conta")
         return False
@@ -1648,6 +1650,9 @@ def relogio_conta():
     Também aciona a releitura na virada de 5 h (Pedido 1), a escolha do dia (Pedido 7) e a troca automática."""
     vistos, ultima = None, 0.0
     while True:
+        if N.KILL["ativo"]:
+            time.sleep(60)
+            continue
         try:
             agora = assinatura_login()
             if agora != vistos or time.time() - ultima > CONTA_CONFERIR_MIN * 60:

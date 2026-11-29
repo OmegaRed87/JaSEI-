@@ -16,6 +16,7 @@ Uso:  python sei_relatorio_periodo.py mes [AAAA-MM]     → mês indicado (padr�
       python sei_relatorio_periodo.py ano [AAAA]        → ano indicado (padrão: o anterior)
       … --tex                                          → só o .tex
 """
+from sei_arquivo import gravar_atomico
 import re
 import statistics
 import sys
@@ -455,7 +456,7 @@ def gerar(tipo, ini=None, so_tex=False):
     d = dados(ini, fim, tipo)
     tex = gerar_tex(d)
     pasta_saida().mkdir(parents=True, exist_ok=True)
-    (pasta_saida() / f"{nome}.tex").write_text(tex, encoding="utf-8")
+    gravar_atomico(pasta_saida() / f"{nome}.tex", tex)
     rs = d["m"]["respostas"]
     resumo = {"nome": d["nome"], "chegadas": d["m"]["chegadas"], "saidas": d["m"]["saidas"],
               "estoque": d["estoque_fim"], "corretas": S.corretas(rs), "ressalvas": rs["ressalvas"],
@@ -917,7 +918,7 @@ def servidor_pdf(usuario, ano, mes, so_tex=False):
     pasta = pasta_saida() / "servidores"
     pasta.mkdir(parents=True, exist_ok=True)
     nome = f"desempenho_{usuario}_{ano}-{mes:02d}"
-    (pasta / f"{nome}.tex").write_text(tex, encoding="utf-8")
+    gravar_atomico(pasta / f"{nome}.tex", tex)
     if so_tex:
         return pasta / f"{nome}.tex", ""
     ok, erro = S.compilar(tex, pasta / f"{nome}.pdf")
@@ -926,7 +927,10 @@ def servidor_pdf(usuario, ano, mes, so_tex=False):
 
 def main():
     args = sys.argv[1:]
-    if args and args[0] == "servidor":          # python sei_relatorio_periodo.py servidor m1526723 [AAAA-MM]
+    if args and args[0] == "servidor":
+        if len(args) < 2 or args[1].startswith("--"):
+            print("Uso: sei_relatorio_periodo.py servidor MATRÍCULA [AAAA-MM]")
+            return 1
         m = re.fullmatch(r"(\d{4})-(\d{2})", args[2]) if len(args) > 2 else None
         hoje = date.today()
         ano, mes = (int(m[1]), int(m[2])) if m else (hoje.year, hoje.month)

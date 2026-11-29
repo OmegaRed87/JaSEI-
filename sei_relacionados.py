@@ -16,6 +16,7 @@ frequência (IDF) e há um teto de frequência. ≥ LIMITE_PROVAVEL = provável;
 Uso:  python sei_relacionados.py               → grava caixa/_relacionados.json e mostra os pares mais fortes
       python sei_relacionados.py 26.18.000000988-8   → candidatos de um processo
 """
+from sei_arquivo import gravar_atomico
 import json
 import math
 import re
@@ -163,7 +164,7 @@ def atualizar(max_idade_min=30):
     except Exception:
         pass
     rel = calcular()
-    arq_relacionados().write_text(json.dumps(rel, ensure_ascii=False), encoding="utf-8")
+    gravar_atomico(arq_relacionados(), json.dumps(rel, ensure_ascii=False))
     return rel
 
 

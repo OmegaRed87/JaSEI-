@@ -15,6 +15,7 @@ Uso:  python sei_relatorio.py              → semana anterior; grava relatorios
       python sei_relatorio.py 2026-10-12   → semana que começa na segunda indicada
       python sei_relatorio.py --tex        → só o .tex (sem compilar)
 """
+from sei_arquivo import caminho_atomico, gravar_atomico
 import functools
 import json
 import math
@@ -1524,7 +1525,8 @@ def compilar(tex, destino):
         if not pdf.exists():
             return False, log[-800:]
         destino.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(pdf, destino)
+        with caminho_atomico(destino) as temporario:
+            shutil.copy2(pdf, temporario)
         return True, ""
 
 
@@ -1535,7 +1537,7 @@ def gerar(ini=None, so_tex=False):
     tex = gerar_tex(dados_da_semana(ini, fim))
     pasta_saida().mkdir(parents=True, exist_ok=True)
     nome = f"relatorio_semanal_{ini.isoformat()}"
-    (pasta_saida() / f"{nome}.tex").write_text(tex, encoding="utf-8")
+    gravar_atomico(pasta_saida() / f"{nome}.tex", tex)
     if so_tex:
         return pasta_saida() / f"{nome}.tex", ""
     destino = pasta_saida() / f"{nome}.pdf"

@@ -12,11 +12,13 @@ vale mais que a leitura automática.
 
 Uso:  python sei_afastamentos.py          → lista o que achou (em curso, próximos, sem data)
 """
+import fcntl
 import json
 import re
 import os
 import sys
 import threading
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -24,6 +26,7 @@ BASE = Path.home() / "sei_coleta"
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
+import sei_unidades  # noqa: E402
 
 ARQ = BASE / "estado" / "_afastamentos.json"
 PROXIMOS_DIAS = 30              # "próximos": começam em até N dias
@@ -178,7 +181,12 @@ def ler_processo(pasta):
 
 
 # ------------------------------------------------------------ estado
-_TRAVA = threading.Lock()        # ler→gravar de atualizar() e definir_manual() não se atropelam
+@contextmanager
+def _trava_estado():
+    ARQ.parent.mkdir(parents=True, exist_ok=True)
+    with ARQ.with_suffix(".lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        yield
 
 
 def ler_estado():
@@ -201,9 +209,10 @@ def gravar_estado(d):
 def atualizar():
     """Relê os processos de pessoal (inclusive os que já saíram da caixa) e grava o estado.
     Devolve a lista de registros, com a correção manual aplicada."""
-    with _TRAVA:
+    with _trava_estado():
         d = ler_estado()
-        antigos, d["processos"] = d["processos"], {}     # só fica o que ainda é processo de pessoal
+        unidade = sei_unidades.ativa()
+        antigos, d["processos"] = d["processos"], {}
         vistos = set()
         for pasta in R.pastas_da_caixa(incluir_saidos=True):
             try:
@@ -215,14 +224,27 @@ def atualizar():
                 continue
             vistos.add(r["numero"])
             antigo = antigos.get(r["numero"], {})
+            r["unidades"] = sorted(set(antigo.get("unidades", ())) | {unidade})
             r["manual"] = antigo.get("manual") or {}
             r["achado_em"] = antigo.get("achado_em") or date.today().isoformat()
             d["processos"][r["numero"]] = r
-        for n, a in antigos.items():                     # leitura falhou: não perde a correção manual
-            if n not in d["processos"] and a.get("manual"):
-                d["processos"][n] = a
+        for n, a in antigos.items():
+            if n in vistos:
+                continue
+            donas = a.get("unidades")
+            if donas is None:
+                # Registros antigos não traziam a unidade. Usa a presença do processo no estado de cada caixa.
+                digitos = R.so_digitos(n)
+                donas = [s for s in sei_unidades.perfis()
+                         if any(R.so_digitos(p.stem) == digitos
+                                for p in (sei_unidades.raiz(s) / "estado").glob("[0-9]*.json"))]
+                donas = donas or [sei_unidades.PADRAO]
+            outras = sorted(set(donas) - {unidade})
+            if outras or a.get("manual"):
+                d["processos"][n] = {**a, "unidades": outras}
         gravar_estado(d)
-        return registros(d)
+        return [efetivo(r) for n, r in d["processos"].items()
+                if n in vistos or (r.get("manual") and not r.get("unidades"))]
 
 
 def efetivo(r):
@@ -238,7 +260,7 @@ def registros(d=None):
 
 def definir_manual(numero, periodos=None, servidor="", tipo=""):
     """Correção do administrador. periodos: [(date, date)]; lista vazia apaga a correção dos períodos."""
-    with _TRAVA:
+    with _trava_estado():
         d = ler_estado()
         num = next((n for n in d["processos"] if R.so_digitos(n) == R.so_digitos(numero)), None)
         if not num:
@@ -328,7 +350,7 @@ def avisos_pendentes(hoje=None, regs=None):
 
 
 def marcar_avisados(chaves):
-    with _TRAVA:                                 # junto com atualizar()/definir_manual() (agy r7 A1)
+    with _trava_estado():
         d = ler_estado()
         d["avisos"] = (d["avisos"] + [c for c in chaves if c not in d["avisos"]])[-1000:]
         gravar_estado(d)

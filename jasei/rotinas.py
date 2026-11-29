@@ -77,7 +77,7 @@ def aguardar_conexao(o_que):
             QUEDA["o_que"].append(o_que)
         ev = QUEDA["evento"]
     ev.wait()
-    return QUEDA["decisao"] == "continuar" and not N.KILL["ativo"]
+    return ev.decisao == "continuar" and not N.KILL["ativo"]
 
 
 def _queda_perguntar(qid):
@@ -85,40 +85,50 @@ def _queda_perguntar(qid):
         if QUEDA["id"] != qid or QUEDA["evento"] is None:
             return                               # já decidido (⏹️ Parar, 🛑 Finalizar tudo)
         time.sleep(CONEXAO_TESTE_S)
-    if QUEDA["id"] != qid or QUEDA["evento"] is None:
-        return
-    QUEDA["voltou"] = datetime.now()
-    N.evento("conexao", etapa="voltou", fora_min=round((QUEDA["voltou"] - QUEDA["desde"]).total_seconds() / 60, 1))
+    with QUEDA_TRAVA:
+        if QUEDA["id"] != qid or QUEDA["evento"] is None:
+            return
+        desde, voltou = QUEDA["desde"], datetime.now()
+        QUEDA["voltou"] = voltou
+        lista = "\n".join(f"• {N.h_(x)}" for x in QUEDA["o_que"])
+    N.evento("conexao", etapa="voltou", fora_min=round((voltou - desde).total_seconds() / 60, 1))
     N.ATUAL.chat = N.CHAT_ID
-    lista = "\n".join(f"• {N.h_(x)}" for x in QUEDA["o_que"])
-    QUEDA["msg"] = N.enviar(
-        f"⚠️ <b>A internet caiu no meio das análises</b>\n\nCaiu às {QUEDA['desde']:%H:%M} e voltou às "
-        f"{QUEDA['voltou']:%H:%M}. Estas tarefas pararam e esperam a sua decisão:\n{lista}\n\n"
+    msg = N.enviar(
+        f"⚠️ <b>A internet caiu no meio das análises</b>\n\nCaiu às {desde:%H:%M} e voltou às "
+        f"{voltou:%H:%M}. Estas tarefas pararam e esperam a sua decisão:\n{lista}\n\n"
         "O que já foi gravado ficou salvo. A análise da caixa continua nos processos que faltam; uma análise "
         "aprofundada interrompida recomeça aquele processo.\n\n"
         "Continuo de onde parei?"
         + (f" Sem resposta em {CONEXAO_AUTO_MIN} min, continuo sozinho." if CONEXAO_AUTO_MIN else ""),
         html=True, chat=N.CHAT_ID,
-        botoes={"inline_keyboard": [[N.b("▶️ Continuar", "cx:continuar"), N.b("✖️ Não continuar", "cx:encerrar")],
+        botoes={"inline_keyboard": [[N.b("▶️ Continuar", f"cx:continuar:{qid}"), N.b("✖️ Não continuar", f"cx:encerrar:{qid}")],
                                     [N.b("🛑 Parar tudo", "ks:pedir")]]})
+    with QUEDA_TRAVA:
+        vigente = QUEDA["id"] == qid and QUEDA["evento"] is not None
+        if vigente:
+            QUEDA["msg"] = msg
+    if not vigente:
+        if msg:
+            CM.trocar_botoes(msg, {"inline_keyboard": []})
+        return
     if CONEXAO_AUTO_MIN:
         time.sleep(CONEXAO_AUTO_MIN * 60)
-        if QUEDA["id"] == qid:
-            resolver_queda("continuar", automatico=True)
+        resolver_queda("continuar", automatico=True, qid=qid)
 
 
-def resolver_queda(decisao, automatico=False):
+def resolver_queda(decisao, automatico=False, qid=None):
     """Botão cx: da pergunta (ou o tempo esgotado, ⏹️ Parar e 🛑 Finalizar tudo): libera quem está esperando."""
     with QUEDA_TRAVA:
         ev = QUEDA["evento"]
-        if ev is None:
+        if ev is None or (qid is not None and QUEDA["id"] != qid):
             return False
         QUEDA.update(decisao=decisao, evento=None)
         msg, o_que = QUEDA.get("msg"), list(QUEDA["o_que"])
+        ev.decisao = decisao
+        ev.set()
     N.evento("conexao", etapa="decisao", decisao=decisao, automatico=automatico, o_que=o_que)
     if msg:
         CM.trocar_botoes(msg, {"inline_keyboard": []})
-    ev.set()
     if decisao == "continuar":
         N.enviar(("Sem resposta em " + str(CONEXAO_AUTO_MIN) + " min: c" if automatico else "C")
                + "ontinuo de onde parei.", chat=N.CHAT_ID)
@@ -173,6 +183,7 @@ def avisar_rotina_em_curso(chat):
 #    a 2026-11-22.7 tinha posto de volta a pausa semanal e o teto da janela): não segue o teto da semana nem da
 #    janela de 5 h, a previsão de consumo, a regra da manhã, a pausa semanal, a rotina ou outra tarefa. Só espera
 #    quando o limite do plano acabou de fato. Cada processo segue com o teto de consumo (TETO_CONSUMO_PROFUNDA_AUTO).
+MINUC_TRAVA = threading.Lock()
 MINUC = {"ativa": False, "parar": False, "feitos": 0, "falhas": 0, "atual": "", "fila": 0, "inicio": 0.0,
          "proc": None, "msg": None, "situacao": ""}
 FUNDO = {"atual": "", "chave": None, "proc": None, "ultima": ""}
@@ -655,9 +666,16 @@ def minuciosa_continua():
     reserva da manhã, rotina e outras tarefas. Só espera o limite real: o reinício já informado pelo Claude
     (bloqueado_ate) ou, se o Claude responder que o limite acabou, ROTINA_ESPERA_LIMITE_MIN antes de tentar de novo.
     A fila é recalculada a cada processo (nada é refeito). Para com ⏹️ ou quando não houver mais o que aprofundar."""
-    if MINUC["ativa"]:
+    if not MINUC_TRAVA.acquire(blocking=False):
         N.enviar("🔬 As análises aprofundadas em sequência já estão rodando.", chat=N.CHAT_ID)
         return
+    try:
+        return _minuciosa_continua()
+    finally:
+        MINUC_TRAVA.release()
+
+
+def _minuciosa_continua():
     if N.KILL["ativo"]:
         N.enviar(Q.explicar_claude(-3, CM.TRAVADO), html=True, chat=N.CHAT_ID)
         return
@@ -686,6 +704,9 @@ def minuciosa_continua():
                                            parar=lambda: MINUC["parar"]):
                     break
                 continue
+            if res == "parado":
+                MINUC["parar"] = True
+                break
             if res == "ok":
                 MINUC["feitos"] += 1
             elif res == "reservada" and not MINUC["parar"]:

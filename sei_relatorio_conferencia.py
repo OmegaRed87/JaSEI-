@@ -16,12 +16,14 @@ biblioteca, vale a transcrição da análise, marcada como tal.
 
 Uso:  python sei_relatorio_conferencia.py 26.18.000002758-4 [--tex]
 """
+from sei_arquivo import gravar_atomico
 import json
 import os
 import re
 import sys
 from collections import Counter
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
@@ -54,15 +56,15 @@ def situacao(x):
 
 
 # ------------------------------------------------------------ normas
-_CACHE = {}
-
-
 def dispositivos(citacao):
     """'Diretrizes de Microdrenagem (2010), item 4.9, V ; Lei 9.511/2014, art. 15, II' →
     [{norma (nome completo), referencia, texto, arquivo, achado}] — texto tirado dos arquivos de normas/."""
     citacao = str(citacao or "").strip()
-    if citacao in _CACHE:
-        return _CACHE[citacao]
+    return _dispositivos(citacao)
+
+
+@lru_cache(maxsize=256)
+def _dispositivos(citacao):
     saida = []
     try:
         import sei_normas
@@ -78,7 +80,6 @@ def dispositivos(citacao):
                 saida.append({"norma": parte, "referencia": "", "texto": "", "arquivo": "", "achado": False})
     except Exception as e:
         print(f"(normas de '{citacao[:60]}': {e})", file=sys.stderr)
-    _CACHE[citacao] = saida
     return saida
 
 
@@ -574,7 +575,7 @@ def gerar(numero, so_tex=False):
     tex = gerar_tex(d)
     pasta_saida().mkdir(parents=True, exist_ok=True)
     nome = f"conferencia_{R.so_digitos(d['numero'])}"
-    (pasta_saida() / f"{nome}.tex").write_text(tex, encoding="utf-8")
+    gravar_atomico(pasta_saida() / f"{nome}.tex", tex)
     cont = {k: sum(1 for x in d["itens"] if x["sit"][0] == k) for k in ORDEM}
     resumo = {"numero": d["numero"], "itens": len(d["itens"]), **cont, "robo": len(d["robo"])}
     if so_tex:

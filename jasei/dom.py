@@ -173,8 +173,11 @@ def dom_teste_modelos(modelos=("haiku",)):
     N.enviar(f"📊 <b>Teste de modelos no Diário Oficial</b> · edição de {dia:%d/%m/%Y} ({N.esc(dm.resumo_edicoes(eds))})\n"
            f"Referência: a leitura em uso ({base_modelo.capitalize()}). Relendo com: "
            f"{', '.join(m.capitalize() for m in modelos)}…", html=True, chat=N.CHAT_ID)
-    original = dm.caminho_leitura
-    DOM.update(ativo=True, parar=False, atual=f"teste de modelos ({', '.join(modelos)})")
+    with DOM["trava"]:
+        if DOM["ativo"]:
+            N.enviar("⏳ Há uma leitura do Diário Oficial em andamento; o teste de modelos fica para depois.", chat=N.CHAT_ID)
+            return
+        DOM.update(ativo=True, parar=False, atual=f"teste de modelos ({', '.join(modelos)})", dono=None)
     linhas = [f"📊 <b>Diário Oficial · comparação de modelos</b> · {dia:%d/%m/%Y}", "",
               f"<b>{base_modelo.capitalize()}</b> (em uso): {len(ref_rel)} atos com ★ · {ev_ref['chamadas']} chamadas · "
               f"{ev_ref['tokens'] / 1000:.0f} mil tokens · saída {ev_ref['saida'] / 1000:.0f} mil · "
@@ -183,10 +186,10 @@ def dom_teste_modelos(modelos=("haiku",)):
     try:
         for modelo in modelos:
             acum = {}
-            dm.caminho_leitura = lambda e, c, m=modelo: pasta_t / f"{c}_{m}.json"
+            chave = dm.chave_leitura(eds, "padrao", dom_palavras_todas())
             res = dm.ler_completo(eds, "padrao", dom_palavras_todas(),
                                   lambda i, t, m=modelo, a=acum: dom_claude(i, t, modelo=m, acum=a),
-                                  parar=lambda: DOM["parar"], refazer=True)
+                                  parar=lambda: DOM["parar"], refazer=True, arq=pasta_t / f"{chave}_{modelo}.json")
             N.evento("dom", etapa="teste_modelo", modelo=modelo, dia=dia.isoformat(), ok=res["ok"], **acum)
             if not res["ok"]:
                 linhas.append(f"\n<b>{modelo.capitalize()}</b>: não terminou ({N.esc(res.get('parou', ''))[:200]})")
@@ -207,9 +210,8 @@ def dom_teste_modelos(modelos=("haiku",)):
             arq.write_text(res["final"], encoding="utf-8")
             arquivos.append(arq)
     finally:
-        dm.caminho_leitura = original
-        DOM.update(ativo=False, atual="")
         with DOM["trava"]:
+            DOM.update(ativo=False, atual="")
             seguinte = DOM["fila"].pop(0) if DOM["fila"] else None     # pedidos que chegaram durante o teste
     linhas += ["", "<i>Os resumos de cada modelo vêm a seguir em arquivo. Para trocar o modelo do Diário, mude "
                    "DOM_MODELO no topo do sei_bot.py (ou peça aqui).</i>"]
@@ -565,7 +567,7 @@ def dom_palavras_de(chat=None):
     if str(chat) == str(N.CHAT_ID):
         return list(modulo_dom().ler_estado().get("palavras") or [])
     u = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
-    return com_nome(u, u.get("dom_palavras") or palavras_padrao_de(u))
+    return com_nome(u, u["dom_palavras"] if u.get("dom_palavras") is not None else palavras_padrao_de(u))
 
 
 def com_nome(u, lista):
@@ -590,7 +592,7 @@ def palavras_padrao_de(u):
 
 
 def dom_palavras_padrao(chat):
-    return str(chat) != str(N.CHAT_ID) and not (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("dom_palavras")
+    return str(chat) != str(N.CHAT_ID) and (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("dom_palavras") is None
 
 
 def dom_palavras_gravar(chat, pal):
@@ -619,7 +621,7 @@ def dom_palavras_todas():
     todas = dom_palavras_de(N.CHAT_ID)
     for u in US.ler_usuarios()["usuarios"].values():
         if not u.get("suspenso"):
-            todas += com_nome(u, u.get("dom_palavras") or palavras_padrao_de(u))
+            todas += com_nome(u, u["dom_palavras"] if u.get("dom_palavras") is not None else palavras_padrao_de(u))
     vistas, saida = set(), []
     for p in todas:
         if dm.normalizar(p) not in vistas:
@@ -779,7 +781,7 @@ def dom_palavras(acao="lista", valor="", msg_id=None, quieto=False):
         linhas.append("\n<i>Para receber a leitura do dia, toque em 📩 Receber leitura na tela do Diário Oficial.</i>")
     if admin and e.get("importado_de") and not e.get("importado_avisado"):
         linhas.append("\n<i>Lista trazida do robô antigo do Diário Oficial.</i>")
-    bts = [N.b(f"✖️ {i}. {p[:9]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)][:20]
+    bts = [N.b(f"✖️ {i}. {p[:9]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)]
     teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("🏷️ Nova palavra", "dmp:nova")]]
     teclado.append([N.b("◀️ Diário", "dm:tela"), N.b("🏠 Início", "aj:inicio")])
     if msg_id:

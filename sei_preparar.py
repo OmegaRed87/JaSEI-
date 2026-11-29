@@ -51,6 +51,7 @@ Cada etapa é impressa como "ETAPA: ..." (o robô mostra na barra). Se algo não
 se espera, para, salva um print e o HTML em diagnostico/ e explica o que faltou.
 Resultado em envios/_preparar.json.
 """
+from sei_arquivo import gravar_atomico
 import asyncio
 import json
 import os
@@ -242,8 +243,8 @@ async def sugestao_do_assinante(page, usuario, timeout):
             try:
                 if not await f.locator("#txtUsuario, input[name='txtUsuario']").count():
                     continue
-                for sel in (f"li a:has-text('{usuario}')", f"li:has-text('{usuario}')",
-                            f"div[id*='Ajax'] :text('{usuario}')"):
+                for sel in (f"li a:has-text({json.dumps(usuario, ensure_ascii=False)})", f"li:has-text({json.dumps(usuario, ensure_ascii=False)})",
+                            f"div[id*='Ajax'] :text({json.dumps(usuario, ensure_ascii=False)})"):
                     loc = f.locator(sel).first
                     if await loc.count() and await loc.is_visible():
                         return loc
@@ -455,7 +456,7 @@ async def link_do_tipo(page, tipo, espera=ESPERA):
     while True:
         # a lista de tipos abre com "arvore=1" no endereço: separa a árvore só pelo nome do quadro e pela ação
         quadros = [f for f in page.frames if f.name != "ifrArvore" and not re.search(r"[?&]acao=arvore_visualizar", f.url)]
-        for sel in (f"a:text-is('{tipo}')", f"a:has-text('{tipo}')"):
+        for sel in (f"a:text-is({json.dumps(tipo, ensure_ascii=False)})", f"a:has-text({json.dumps(tipo, ensure_ascii=False)})"):
             for f in quadros:
                 try:
                     todos = f.locator(sel)
@@ -505,7 +506,7 @@ async def marcar_nivel(page, nivel_pedido):
         if not await loc.is_checked():
             raise Parou(f"não consegui marcar o nível de acesso {nivel} no cadastro")
         return
-    label = await procurar(page, [f"label:has-text('{nivel}')"], 5)
+    label = await procurar(page, [f"label:has-text({json.dumps(nivel, ensure_ascii=False)})"], 5)
     if not label:
         raise Parou("não achei o nível de acesso no cadastro do documento")
     await clicar(label)
@@ -944,8 +945,8 @@ async def preparar_envio(page, estado, numero, sigla):
     await campo.fill("")
     await campo.type(sigla, delay=80)
     await asyncio.sleep(2.5)
-    opcao = await procurar(page, [f"li:has-text('{sigla}')", f"a:has-text('{sigla}')",
-                                  f"div[id*='Ajax'] :text('{sigla}')"], 10)
+    opcao = await procurar(page, [f"li:has-text({json.dumps(sigla, ensure_ascii=False)})", f"a:has-text({json.dumps(sigla, ensure_ascii=False)})",
+                                  f"div[id*='Ajax'] :text({json.dumps(sigla, ensure_ascii=False)})"], 10)
     if not opcao:
         raise Parou(f"a unidade {sigla} não apareceu na lista do SEI; digite o destino na tela")
     await clicar(opcao)
@@ -1106,7 +1107,7 @@ async def iniciar_processo(page, estado, novo):
     if filtro:
         await filtro.fill(escolhido[:40])
         await asyncio.sleep(1.5)
-    link = await procurar(page, [f"a:text-is('{escolhido}')", f"a:has-text('{escolhido}')"], ESPERA)
+    link = await procurar(page, [f"a:text-is({json.dumps(escolhido, ensure_ascii=False)})", f"a:has-text({json.dumps(escolhido, ensure_ascii=False)})"], ESPERA)
     if not link:
         raise Parou(f"o tipo de processo \"{tipo}\" não aparece na lista do SEI")
     tipo_usado = (await link.inner_text()).strip()
@@ -1149,7 +1150,7 @@ async def iniciar_processo(page, estado, novo):
                 raise Parou(f"o assunto \"{novo['assunto']}\" não aparece na tabela de assuntos do SEI")
             await clicar(opcao)
             await asyncio.sleep(1)
-            if not lista or not await lista.evaluate("s => s.options.length"):
+            if not lista or not await lista.evaluate("(s, a) => [...s.options].some(o => o.text.includes(a))", novo["assunto"]):
                 raise Parou("escolhi o assunto, mas ele não entrou na lista do processo")
     radio = await procurar(page, ["#optPublico", "label:has-text('Público')"], 5)
     if radio:
@@ -1266,7 +1267,7 @@ async def incluir_externo(page, estado, numero, doc, tipos_vistos):
         if estado.get("alerta_doc"):
             raise Parou(f"o SEI recusou o arquivo {arq.name}: {estado['alerta_doc'][:150]}")
         try:
-            if await quadro.locator(f"#tblAnexos :text('{arq.name[:40]}'), table :text('{arq.name[:40]}')").count():
+            if await quadro.locator("table").get_by_text(arq.name[:40]).count():
                 subiu = True
                 break
         except Exception:
@@ -1404,13 +1405,16 @@ async def principal(args):
     if args[0] == "assinar":                     # quem assina: entrada padrão (JSON) ou credencial guardada
         bruto = "" if sys.stdin.isatty() else sys.stdin.read().strip()
         if bruto:
-            quem = json.loads(bruto)
+            try:
+                quem = json.loads(bruto)
+            except ValueError:
+                quem = None
         else:
             from sei_credencial import ler
             quem = ler()
-        if not quem or not quem.get("usuario") or not quem.get("senha"):
-            RESULTADO.write_text(json.dumps({"ok": False, "acao": "assinar", "mensagem": "Faltou matrícula ou senha."},
-                                            ensure_ascii=False), encoding="utf-8")
+        if not isinstance(quem, dict) or not quem.get("usuario") or not quem.get("senha"):
+            gravar_atomico(RESULTADO, json.dumps({"ok": False, "acao": "assinar", "mensagem": "Faltou matrícula ou senha."},
+                                            ensure_ascii=False))
             return 1
     if not travar():
         print("OCUPADO: outra execução está usando o Chrome agora.")
@@ -1427,21 +1431,21 @@ async def principal(args):
             browser = await pw.chromium.connect_over_cdp(CDP)
         except Exception:
             resultado["mensagem"] = "O navegador do SEI está fechado ou não responde (porta 9222)."
-            RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False), encoding="utf-8")
+            gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False))
             return 4
         page = None
         sigla = os.environ.get("SEI_UNIDADE") or sei_unidades.PADRAO
         try:
             if acao == "entrar":
                 resultado = await entrar(browser)
-                RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")
+                gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False, indent=1))
                 print(resultado.get("mensagem", ""))
                 return 0
             page = await pagina_sei(browser)
             if sigla != sei_unidades.PADRAO and await sei_caixa.entrar_na_unidade(page, sigla) == 7:
                 resultado = {"ok": False, "acao": acao, "codigo": 7,
                              "mensagem": f"O login do Já SEI! não tem acesso à unidade {sigla} no SEI. Nada foi feito."}
-                RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")
+                gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False, indent=1))
                 print(resultado["mensagem"])
                 return 7
 
@@ -1490,7 +1494,7 @@ async def principal(args):
                 await sei_caixa.voltar_para_padrao(page, sigla)     # a troca vale para a sessão inteira do Chrome
             if quem:
                 quem["senha"] = ""                  # não deixa a senha em memória além do necessário
-    RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")
+    gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False, indent=1))
     print(resultado.get("mensagem", ""))
     return 0 if resultado.get("ok") else 1
 

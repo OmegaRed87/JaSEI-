@@ -6,6 +6,7 @@ Tabela_Seinfra_CIVIL_AAAA_MM_<BASE>_<ONE|DES>.xlsx
 Índice por edição em sei_tabelas.ANALITICO/SEINFRA_<AAAA-MM>.json.
 Uso: python sei_seinfra.py 20-005 2025-12 onerado SINAPI
 """
+from sei_arquivo import gravar_atomico
 import datetime
 import fcntl
 import json
@@ -132,70 +133,70 @@ def _serial(v):
 
 def _ler(xlsx, variante, ano, mes):
     """Lê uma variante: (dados, alertas, database). dados = servico, insumo, composicao, cotacao."""
-    z = zipfile.ZipFile(xlsx)
-    ss, abas = _textos(z), _abas(z)
-    nome_arq = Path(xlsx).name
-    alertas = []
+    with zipfile.ZipFile(xlsx) as z:
+        ss, abas = _textos(z), _abas(z)
+        nome_arq = Path(xlsx).name
+        alertas = []
 
-    def alerta(cod, aba, lin, msg):
-        alertas.append(f"{variante} | {cod} | {aba}, linha {lin}: {msg} ({nome_arq})")
+        def alerta(cod, aba, lin, msg):
+            alertas.append(f"{variante} | {cod} | {aba}, linha {lin}: {msg} ({nome_arq})")
 
-    def tabela(prefixo, rx):
-        aba = _aba(abas, prefixo)
-        out = {}
-        for i, r in _linhas(z, abas[aba], ss):
-            cod = _cod(r.get("B"))
-            if i < 9 or not rx.match(cod) or cod.endswith("-000"):
-                continue
-            p = r.get("E")
-            if _num(p) and p > 0:
-                out[cod] = [round(p, 2), str(r.get("C", "")).strip()[:160], str(r.get("D", "")).strip()]
-            else:
-                alerta(cod, aba, i, f"preço inválido ({p}); item não entra no índice")
-        return out
-
-    dados = {"servico": tabela("Tabela de Custos", COD_SERVICO), "insumo": tabela("Tabela de Insumos", COD_INSUMO)}
-
-    comp = {}
-    for aba in (n for n in abas if n.startswith(("Composi", "Estrutura"))):
-        cur = cod_cur = None
-        for i, r in _linhas(z, abas[aba], ss):
-            a = str(r.get("A", "")).strip()
-            if r.get("E") == "CONS." and a:
-                tot = r.get("H")
-                if not (_num(tot) and tot > 0):
-                    alerta(a, aba, i, f"total da composição inválido ({tot})")
-                    tot = None
-                tot = tot and round(tot, 2)
-                mem = re.sub(r"\s+", " ", str(r.get("I", ""))).removeprefix("Memorial:").strip()
-                cod_cur = a
-                cur = comp[a] = {"descricao": str(r.get("C", "")).strip()[:160],
-                                 "unidade": str(r.get("D", "")).strip(), "itens": [], "total": tot,
-                                 "memorial": mem, "_lin": i, "_aba": aba}
-            elif cur and (a.startswith("CUSTO TOTAL") or str(r.get("C", "")).startswith("CUSTO TOTAL")):
-                cur = None
-            elif cur and a and len(a) <= 2 and "B" in r and "E" in r:   # linha de componente
-                if not _num(r["E"]):
-                    alerta(cod_cur, aba, i, f"item {_cod(r['B'])} com coeficiente inválido ({r['E']}); item descartado")
+        def tabela(prefixo, rx):
+            aba = _aba(abas, prefixo)
+            out = {}
+            for i, r in _linhas(z, abas[aba], ss):
+                cod = _cod(r.get("B"))
+                if i < 9 or not rx.match(cod) or cod.endswith("-000"):
                     continue
-                if a.upper() not in ("S", "G", "P", "C"):
-                    alerta(cod_cur, aba, i, f"item {_cod(r['B'])} com origem '{a}' não reconhecida (incluído)")
-                for col in "FG":
-                    if not _num(r.get(col)):
-                        alerta(cod_cur, aba, i, f"item {_cod(r['B'])} sem valor na coluna {col} ({r.get(col)})")
-                cur["itens"].append([
-                    a.upper(), _cod(r["B"]), r["E"], round(r["F"], 4) if _num(r.get("F")) else None,
-                    round(r["G"], 2) if _num(r.get("G")) else None,
-                    str(r.get("C", "")).strip()[:160], str(r.get("D", "")).strip()])
-    for cod, c in comp.items():
-        soma = round(sum(it[4] or 0 for it in c["itens"]), 2)
-        if c["total"] is not None and abs(soma - c["total"]) > 0.02:
-            alerta(cod, c["_aba"], c["_lin"], f"soma dos parciais ({soma}) difere do total ({c['total']}); "
-                   "composição calculada por módulo, conferir à mão")
-        del c["_lin"], c["_aba"]
-    dados["composicao"] = comp
-    dados["cotacao"] = _mapa(z, abas, ss, alerta, datetime.date(ano, mes, 1))
-    return dados, alertas, _database(z)
+                p = r.get("E")
+                if _num(p) and p > 0:
+                    out[cod] = [round(p, 2), str(r.get("C", "")).strip()[:160], str(r.get("D", "")).strip()]
+                else:
+                    alerta(cod, aba, i, f"preço inválido ({p}); item não entra no índice")
+            return out
+
+        dados = {"servico": tabela("Tabela de Custos", COD_SERVICO), "insumo": tabela("Tabela de Insumos", COD_INSUMO)}
+
+        comp = {}
+        for aba in (n for n in abas if n.startswith(("Composi", "Estrutura"))):
+            cur = cod_cur = None
+            for i, r in _linhas(z, abas[aba], ss):
+                a = str(r.get("A", "")).strip()
+                if r.get("E") == "CONS." and a:
+                    tot = r.get("H")
+                    if not (_num(tot) and tot > 0):
+                        alerta(a, aba, i, f"total da composição inválido ({tot})")
+                        tot = None
+                    tot = tot and round(tot, 2)
+                    mem = re.sub(r"\s+", " ", str(r.get("I", ""))).removeprefix("Memorial:").strip()
+                    cod_cur = a
+                    cur = comp[a] = {"descricao": str(r.get("C", "")).strip()[:160],
+                                     "unidade": str(r.get("D", "")).strip(), "itens": [], "total": tot,
+                                     "memorial": mem, "_lin": i, "_aba": aba}
+                elif cur and (a.startswith("CUSTO TOTAL") or str(r.get("C", "")).startswith("CUSTO TOTAL")):
+                    cur = None
+                elif cur and a and len(a) <= 2 and "B" in r and "E" in r:   # linha de componente
+                    if not _num(r["E"]):
+                        alerta(cod_cur, aba, i, f"item {_cod(r['B'])} com coeficiente inválido ({r['E']}); item descartado")
+                        continue
+                    if a.upper() not in ("S", "G", "P", "C"):
+                        alerta(cod_cur, aba, i, f"item {_cod(r['B'])} com origem '{a}' não reconhecida (incluído)")
+                    for col in "FG":
+                        if not _num(r.get(col)):
+                            alerta(cod_cur, aba, i, f"item {_cod(r['B'])} sem valor na coluna {col} ({r.get(col)})")
+                    cur["itens"].append([
+                        a.upper(), _cod(r["B"]), r["E"], round(r["F"], 4) if _num(r.get("F")) else None,
+                        round(r["G"], 2) if _num(r.get("G")) else None,
+                        str(r.get("C", "")).strip()[:160], str(r.get("D", "")).strip()])
+        for cod, c in comp.items():
+            soma = round(sum(it[4] or 0 for it in c["itens"]), 2)
+            if c["total"] is not None and abs(soma - c["total"]) > 0.02:
+                alerta(cod, c["_aba"], c["_lin"], f"soma dos parciais ({soma}) difere do total ({c['total']}); "
+                       "composição calculada por módulo, conferir à mão")
+            del c["_lin"], c["_aba"]
+        dados["composicao"] = comp
+        dados["cotacao"] = _mapa(z, abas, ss, alerta, datetime.date(ano, mes, 1))
+        return dados, alertas, _database(z)
 
 
 def _mapa(z, abas, ss, alerta, edicao):
@@ -287,9 +288,7 @@ def garantir(mes, hoje=None):
     ind = _indexar(ed, arquivos)
     if not ind.get("_incompleto"):
         sei_tabelas.ANALITICO.mkdir(parents=True, exist_ok=True)
-        tmp = arq.with_suffix(".tmp")
-        tmp.write_text(json.dumps(ind, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(arq)
+        gravar_atomico(arq, json.dumps(ind, ensure_ascii=False))
     return ind
 
 
@@ -369,7 +368,9 @@ def reprecificar(codigo, meses, regime, base, hoje=None, _pilha=()):
     jeito. Item sem preço → total None com alerta (nada inventado). None se a composição não existir ou se a
     edição ainda não foi indexada (só lê o índice: a conferência não abre as planilhas pesadas)."""
     from sei_orcamento import r2
-    mes = max(m for m in meses.values() if m)
+    mes = max((m for m in meses.values() if m), default=None)
+    if mes is None:
+        return None
     ind = indexado(mes)
     c = ind and abrir(codigo, mes, regime, base, hoje, ind)
     if not c:
@@ -404,6 +405,8 @@ def reprecificar(codigo, meses, regime, base, hoje=None, _pilha=()):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2 or (sys.argv[1] == "--ler" and len(sys.argv) != 7) or (sys.argv[1] != "--ler" and len(sys.argv) < 4):
+        sys.exit("Uso: sei_seinfra.py CÓDIGO AAAA-MM REGIME [BASE]")
     if sys.argv[1] == "--ler":
         _, _, x, var, a, m, saida = sys.argv
         Path(saida).write_text(json.dumps(_ler(x, var, int(a), int(m)), ensure_ascii=False), encoding="utf-8")

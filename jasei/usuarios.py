@@ -66,20 +66,40 @@ ARQ_PEDIDOS = N.arquivo_privado("pedidos.json")            # pedidos de acesso e
 
 class Pedidos(dict):
     """Dicionário de pedidos que se grava sozinho a cada mudança."""
+    trava = threading.RLock()
+
     def gravar(self):
+        with self.trava:
+            self._gravar()
+
+    def _gravar(self):
         try:
             N._gravar_json_atomico(ARQ_PEDIDOS, {str(k): v for k, v in self.items()}, modo=0o600)
         except Exception:
             pass
 
     def __setitem__(self, k, v):
-        super().__setitem__(k, v)
-        self.gravar()
+        with self.trava:
+            super().__setitem__(k, v)
+            self._gravar()
 
     def pop(self, k, *padrao):
-        r = super().pop(k, *padrao)
-        self.gravar()
-        return r
+        with self.trava:
+            r = super().pop(k, *padrao)
+            self._gravar()
+            return r
+
+    def atualizar(self, chat, anterior, **campos):
+        with self.trava:
+            if self.get(chat) is not anterior:
+                return False
+            anterior.update(campos)
+            self._gravar()
+            return True
+
+    def copia(self):
+        with self.trava:
+            return {k: v.copy() for k, v in self.items()}
 
 
 PEDIDOS = Pedidos()
@@ -547,14 +567,14 @@ def tratar_desconhecido(msg, texto):
     livre = resposta and not resposta.startswith("/")
     # Pedido em 3 passos: nome completo → local de trabalho → matrícula. Depois vai para o administrador.
     if pedido and pedido.get("etapa") == "nome" and livre:
-        pedido.update(nome_completo=resposta[:80], etapa="gerencia", quando=time.time())
-        PEDIDOS.gravar()
+        if not PEDIDOS.atualizar(chat, pedido, nome_completo=resposta[:80], etapa="gerencia", quando=time.time()):
+            return
         N.enviar(f"Obrigado, {resposta.split()[0]}.\n📍 Pergunta 2 de 4: qual é o seu <b>local de trabalho</b> "
                "(secretaria e gerência ou unidade)? (ex.: SEINFRA/GERSOV)", html=True, chat=chat)
         return
     if pedido and pedido.get("etapa") == "gerencia" and livre:
-        pedido.update(gerencia=resposta[:60], etapa="orgao", quando=time.time())
-        PEDIDOS.gravar()
+        if not PEDIDOS.atualizar(chat, pedido, gerencia=resposta[:60], etapa="orgao", quando=time.time()):
+            return
         N.enviar("📍 Pergunta 3 de 4: qual é o seu <b>órgão no SEI</b>, o mesmo que você escolhe na tela de login? "
                "(ex.: SEINFRA, SME, SMS)", html=True, chat=chat)
         return
@@ -564,8 +584,8 @@ def tratar_desconhecido(msg, texto):
             N.enviar(f"Não reconheci “{N.sem_tags(resposta[:20])}”. Mande a sigla como aparece no login do SEI:\n"
                    f"{lista_orgaos()}", chat=chat)
             return
-        pedido.update(orgao=org, etapa="matricula", quando=time.time())
-        PEDIDOS.gravar()
+        if not PEDIDOS.atualizar(chat, pedido, orgao=org, etapa="matricula", quando=time.time()):
+            return
         N.enviar("👤 Pergunta 4 de 4: qual é a sua <b>matrícula no SEI</b>? (ex.: m1526723; pode ter mais ou menos "
                "números) Com ela mostro os processos atribuídos a você. Se preferir, mande \"pular\".",
                html=True, chat=chat)
@@ -575,8 +595,8 @@ def tratar_desconhecido(msg, texto):
         if resposta.lower() != "pular" and not mat:
             N.enviar("Não reconheci a matrícula. Mande algo como m1526723 (ou \"pular\").", chat=chat)
             return
-        pedido.update(matricula=mat, etapa="enviado", quando=time.time())
-        PEDIDOS.gravar()
+        if not PEDIDOS.atualizar(chat, pedido, matricula=mat, etapa="enviado", quando=time.time()):
+            return
         nome_p = pedido.get("nome_completo") or nome
         N.enviar(f"✅ <b>Pedido enviado ao administrador</b>, {nome_p.split()[0]}.\n"
                "Você recebe uma mensagem aqui quando ele responder.\n\n" + contato_admin(), html=True, chat=chat)
@@ -605,7 +625,7 @@ def tratar_desconhecido(msg, texto):
                    "uma mensagem aqui quando ele responder.\n\n"
                    + contato_admin(), html=True, chat=chat)
         return
-    if len([x for x in PEDIDOS.values() if time.time() - x["quando"] < 3600]) >= 5:
+    if len([x for x in PEDIDOS.copia().values() if time.time() - x["quando"] < 3600]) >= 5:
         return                                   # proteção contra excesso de pedidos
     PEDIDOS[chat] = {"nome": nome, "usuario": usuario, "quando": time.time(), "etapa": "nome"}
     N.enviar(f"Olá{', ' + primeiro if primeiro else ''}! O <b>Já SEI!</b> é o assistente da caixa do SEI da SEINFRA.\n\n"
@@ -762,7 +782,7 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                   [N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]
     else:
         ativos = [u for u in d.values() if not u.get("suspenso")]
-        pend = [p for p in PEDIDOS.values() if p.get("etapa") == "enviado"]
+        pend = [p for p in PEDIDOS.copia().values() if p.get("etapa") == "enviado"]
         linhas = ["👤 <b>Usuários do Já SEI!</b>",
                   f"{N.plural(len(ativos), 'ativo')} · {N.plural(len(d) - len(ativos), 'suspenso')}"
                   + (f" · {N.plural(len(pend), 'pedido')} esperando você" if pend else ""), "", "Você (administrador)"]
@@ -793,7 +813,7 @@ def cmd_usuarios(msg_id=None, detalhe=None):
 
 
 def cmd_pedidos_pendentes(msg_id=None):
-    pend = {c: p for c, p in PEDIDOS.items() if p.get("etapa") == "enviado"}
+    pend = {c: p for c, p in PEDIDOS.copia().items() if p.get("etapa") == "enviado"}
     if not pend:
         return cmd_usuarios(msg_id)
     for c, p in pend.items():
@@ -832,6 +852,8 @@ def cmd_convidar(nivel="observador", lotacao=None):
 
 
 def tratar_botao_admin(acao, resto, msg_id):
+    if acao in ("ur", "uxs", "uz", "us") and not re.fullmatch(r"-?[0-9]{1,20}", resto):
+        return
     if acao == "ua":                             # liberar pedido
         chat_s, _, nivel = resto.partition(":")
         if nivel not in NIVEIS or not chat_s.lstrip("-").isdigit():   # callback malformado
@@ -962,6 +984,8 @@ def tratar_botao_admin(acao, resto, msg_id):
         cmd_usuarios(msg_id, detalhe=resto)
     elif acao == "at":
         alvo, _, pag = resto.partition(":")
+        if pag and not re.fullmatch(r"[0-9]{1,9}", pag):
+            return
         cmd_atividade(msg_id, None if alvo == "all" else alvo, int(pag or 1))
     elif acao in ("uq", "ud"):                   # 📊 / 📅 recebe (ou não) o relatório semanal / diário
         with USUARIOS_TRAVA:

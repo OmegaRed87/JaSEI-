@@ -497,7 +497,15 @@ def gerar_e_enviar_relatorio(ini=None, chats=None, automatico=False):
                 except Exception as e2:
                     N.evento("relatorio", semana=ini.isoformat(), ok=False, texto=False, erro=repr(e2)[:200])
                 if automatico != "repeticao":
-                    threading.Timer(3600, lambda: gerar_e_enviar_relatorio(ini, chats, automatico="repeticao")).start()
+                    unidade = sei_unidades.ativa()
+
+                    def repetir():
+                        with sei_unidades.usar(unidade):
+                            gerar_e_enviar_relatorio(ini, chats, automatico="repeticao")
+
+                    timer = threading.Timer(3600, repetir)
+                    timer.daemon = True
+                    timer.start()
             return False
         chats = chats or destinatarios_relatorio()
         enviados = sum(enviar_pdf(c, caminho, legenda_relatorio(ini)) for c in chats)
@@ -755,7 +763,7 @@ def relatorio_diario_relogio(agora):
 
 
 ARQ_RELATORIO_PERIODO = N.BASE / "estado" / "_relatorio_periodo.json"   # meses e anos já enviados
-RELATORIO_PERIODO_TRAVA = threading.Lock()
+RELATORIO_PERIODO_TRAVA = threading.RLock()
 
 
 def modulo_relatorio_periodo():
@@ -823,19 +831,20 @@ def gerar_e_enviar_relatorio_periodo(tipo, ini=None, chats=None, automatico=Fals
 def relatorios_de_periodo_devidos(hoje):
     """Depois do diário: o mensal do mês anterior a partir do 1º dia útil do mês e o anual do ano anterior a partir
     do 1º dia útil desde 2 de janeiro, uma vez cada (estado/_relatorio_periodo.json)."""
-    rel = modulo_relatorio()
-    est = ler_relatorio_periodo()
-    fim_mes = hoje.replace(day=1) - timedelta(days=1)
-    chave_m = f"{fim_mes:%Y-%m}"
-    if N.RELATORIO_MENSAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, hoje.month) and chave_m not in est["mensal"]:
-        if gerar_e_enviar_relatorio_periodo("mensal", fim_mes.replace(day=1), automatico=True):
-            est["mensal"] = (est["mensal"] + [chave_m])[-36:]
-            N._gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
-    chave_a = str(hoje.year - 1)
-    if N.RELATORIO_ANUAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, 1, 2) and chave_a not in est["anual"]:
-        if gerar_e_enviar_relatorio_periodo("anual", date(hoje.year - 1, 1, 1), automatico=True):
-            est["anual"] = (est["anual"] + [chave_a])[-10:]
-            N._gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
+    with RELATORIO_PERIODO_TRAVA:
+        rel = modulo_relatorio()
+        est = ler_relatorio_periodo()
+        fim_mes = hoje.replace(day=1) - timedelta(days=1)
+        chave_m = f"{fim_mes:%Y-%m}"
+        if N.RELATORIO_MENSAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, hoje.month) and chave_m not in est["mensal"]:
+            if gerar_e_enviar_relatorio_periodo("mensal", fim_mes.replace(day=1), automatico=True):
+                est["mensal"] = (est["mensal"] + [chave_m])[-36:]
+                N._gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
+        chave_a = str(hoje.year - 1)
+        if N.RELATORIO_ANUAL_ATIVO and hoje >= rel.primeiro_dia_util(hoje.year, 1, 2) and chave_a not in est["anual"]:
+            if gerar_e_enviar_relatorio_periodo("anual", date(hoje.year - 1, 1, 1), automatico=True):
+                est["anual"] = (est["anual"] + [chave_a])[-10:]
+                N._gravar_json_atomico(ARQ_RELATORIO_PERIODO, est)
 
 
 RELACIONADOS = {"ultima": 0.0, "rodando": False}

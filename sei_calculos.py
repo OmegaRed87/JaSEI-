@@ -29,6 +29,7 @@ Chaves aceitas além do formato de .claude/commands/conferir-calculos.md:
 Uso:  python sei_calculos.py <pasta do processo>      (ou o caminho do calculos_entrada.json)
       python sei_calculos.py --teste                   (confere as contas com valores conhecidos)
 """
+from sei_arquivo import gravar_atomico
 import json
 import math
 import re
@@ -1137,9 +1138,12 @@ def conferir_hut(conf, ent):
         item(sec, "dados", "ALERTA", "Área da bacia ou CN com valor inválido (zero ou negativo): vazão do hidrograma "
              "não verificada.", fonte=fo)
         return sec
-    tc_k = 0.0195 * (L * 1000) ** 0.77 * (dH / (L * 1000)) ** -0.385 if L and dH else None
+    tc_k = 0.0195 * (L * 1000) ** 0.77 * (dH / (L * 1000)) ** -0.385 if L is not None and dH is not None and L > 0 and dH > 0 else None
     tc_d = num(h.get("tc_min"))
-    tc = tc_d or tc_k
+    tc = tc_k if tc_d is None else tc_d
+    if tc is not None and (not math.isfinite(tc) or tc <= 0):
+        item(sec, "tc", "ALERTA", "Tempo de concentração inválido: vazão do hidrograma não verificada.", fonte=fo)
+        return sec
     if tc is None:
         item(sec, "tc", "ALERTA", "Tempo de concentração, ou o comprimento do talvegue e o desnível, não encontrados "
              "nos documentos analisados: vazão do hidrograma não verificada.", fonte=fo)
@@ -1681,6 +1685,9 @@ def conferir_pavimento(conf, ent):
         classe = _sem_acento(v.get("classe")).strip()
         N = num_n(v.get("N"))
         linha = {"Via": nome, "Classe": v.get("classe"), "N": N}
+        if N is not None and (not math.isfinite(N) or N <= 0):
+            item(sec, f"{nome}: tráfego", "ALERTA", "Tráfego de projeto (N) inválido.", fonte=fo)
+            N = None
         if not any(_tipo_camada(c) and espessura_cm(c.get("espessura_cm")) is not None for c in v.get("camadas") or []):
             item(sec, f"{nome}: estrutura", "ALERTA", "Camadas do pavimento (material e espessura) não encontradas nos "
                  "documentos analisados: estrutura não verificada.", f"{PAV}, item 2.4.4, inciso II, alíneas a a c",
@@ -2245,7 +2252,7 @@ def rodar(caminho):
     arq = p / "calculos_entrada.json" if p.is_dir() else p
     entrada = json.loads(arq.read_text(encoding="utf-8"))
     res, conf = conferir(entrada)
-    (arq.parent / "conferencia_calculos.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    gravar_atomico(arq.parent / "conferencia_calculos.json", json.dumps(res, ensure_ascii=False, indent=1))
     gravar_xlsx(conf, arq.parent / "conferencia_calculos.xlsx", entrada)
     return res
 

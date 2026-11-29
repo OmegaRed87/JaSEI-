@@ -9,6 +9,7 @@ Só age com o navegador livre: segura a trava .sei_caixa.lock durante a troca, e
 documento ou leitura do plano começa no meio. Encerrar a aba com uma coleta rodando estragou 8 processos em
 17/11/2026. Usa só a biblioteca padrão e o node (que tem WebSocket) para o Page.reload.
 """
+from sei_arquivo import gravar_atomico
 import fcntl
 import json
 import os
@@ -144,7 +145,7 @@ def main():
             seguidas = {}
         medidas = medir(pids)
         estourados = decidir(medidas, seguidas)
-        ARQ_ESTADO.write_text(json.dumps(seguidas), encoding="utf-8")
+        gravar_atomico(ARQ_ESTADO, json.dumps(seguidas))
         if not estourados:
             return 0
         for p in estourados:

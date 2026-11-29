@@ -15,6 +15,8 @@ Limpeza (só o que o robô recria ou não usa mais; nada da caixa, das análises
 Terminal: python sei_manutencao.py            (diagnóstico + o que a limpeza apagaria, sem apagar)
           python sei_manutencao.py --limpar   (apaga de verdade)
 """
+from sei_arquivo import gravar_atomico
+import fcntl
 import json
 import re
 import shutil
@@ -349,8 +351,7 @@ def diagnosticar(sessao_codigo=None, sessao_texto="", desde=None, claude_ok=None
         itens.append((False, "Última varredura: sem registro em logs/varreduras.jsonl"))
 
     try:
-        ARQ_ESTADO.write_text(json.dumps({**ant, "em": agora.isoformat(timespec="minutes"), "tamanho": pasta,
-                                          "livre": du.free}, ensure_ascii=False), encoding="utf-8")
+        _atualizar_estado(em=agora.isoformat(timespec="minutes"), tamanho=pasta, livre=du.free)
     except Exception:
         pass
     return itens
@@ -383,12 +384,18 @@ def texto(itens, limpeza):
     return "\n".join(linhas)
 
 
+def _atualizar_estado(**campos):
+    with ARQ_ESTADO.with_suffix(".lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        d = ler_json(ARQ_ESTADO, {}) or {}
+        d.update(campos)
+        gravar_atomico(ARQ_ESTADO, json.dumps(d, ensure_ascii=False))
+
+
 def registrar_limpeza(limpeza):
-    d = ler_json(ARQ_ESTADO, {}) or {}
-    d["limpeza"] = {"em": datetime.now().isoformat(timespec="minutes"), "bytes": limpeza["bytes"],
-                    "categorias": limpeza["categorias"], "erros": limpeza["erros"][:10]}
     try:
-        ARQ_ESTADO.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        _atualizar_estado(limpeza={"em": datetime.now().isoformat(timespec="minutes"), "bytes": limpeza["bytes"],
+                                   "categorias": limpeza["categorias"], "erros": limpeza["erros"][:10]})
     except Exception:
         pass
 

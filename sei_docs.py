@@ -13,6 +13,7 @@ para o robô do Telegram. Não abre o SEI.
 Sempre responde em JSON (saída padrão). Quando o documento não está no PDF já
 baixado, o robô pede ao sei_caixa.py --baixar-doc para abri-lo no SEI.
 """
+from sei_arquivo import caminho_atomico
 import json
 import re
 import shutil
@@ -135,7 +136,7 @@ def dividir_pdf(arq, limite=None):
         for i in range(ini, fim):
             w.add_page(leitor.pages[i])
         destino = arq.with_name(f"{arq.stem}_pag{ini + 1}-{fim}.pdf")
-        with open(destino, "wb") as f:
+        with caminho_atomico(destino) as temporario, temporario.open("wb") as f:
             w.write(f)
         if destino.stat().st_size <= limite:
             partes.append((ini, destino))
@@ -205,19 +206,23 @@ def html_para_pdf(caminho):
                "td,th{border:0.5pt solid #999;padding:2pt 4pt;vertical-align:top} p{margin:0 0 6pt 0}")
         story = fitz.Story(html=html, user_css=css)
         saida = arq.with_suffix(".pdf")
-        writer = fitz.DocumentWriter(str(saida))
-        pagina = fitz.paper_rect("a4")
-        area = pagina + (50, 50, -50, -50)
-        mais, n = 1, 0
-        while mais and n < 300:
-            dev = writer.begin_page(pagina)
-            mais, _ = story.place(area)
-            story.draw(dev)
-            writer.end_page()
-            n += 1
-        writer.close()
-        if saida.exists() and saida.stat().st_size > 800:
-            return str(saida)
+        with caminho_atomico(saida) as temporario:
+            writer = fitz.DocumentWriter(str(temporario))
+            try:
+                pagina = fitz.paper_rect("a4")
+                area = pagina + (50, 50, -50, -50)
+                mais, n = 1, 0
+                while mais and n < 300:
+                    dev = writer.begin_page(pagina)
+                    mais, _ = story.place(area)
+                    story.draw(dev)
+                    writer.end_page()
+                    n += 1
+            finally:
+                writer.close()
+            if temporario.stat().st_size <= 800:
+                raise ValueError("PDF incompleto")
+        return str(saida)
     except Exception:
         pass
     return None
@@ -259,7 +264,7 @@ def extrair(numero, ordem):
     destino = sei_unidades.raiz() / "envios" / slug(reg["numero"])
     destino.mkdir(parents=True, exist_ok=True)
     arq = destino / f"{d['ordem']:03d}_{slug(d['nome'])}.pdf"
-    with open(arq, "wb") as f:
+    with caminho_atomico(arq) as temporario, temporario.open("wb") as f:
         w.write(f)
     manifesto = ler_json(BASE / "cache_pdf" / f"{slug(reg['numero'])}.json")
     return {**preparar(arq), "nome": d["nome"], "paginas": f"{ini}-{fim}",

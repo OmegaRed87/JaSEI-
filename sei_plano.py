@@ -203,18 +203,19 @@ async def ler_pagina():
             except Exception:
                 pass
         page = await nova_aba(ctx)
-        preso, tela, conta, dados, demorou = False, "", "", None, False
+        preso, tela, conta, org, dados, demorou = False, "", "", "", None, False
         esperado = email_esperado()
 
         async def ler():
-            nonlocal preso, tela, conta, dados
+            nonlocal preso, tela, conta, org, dados
             d, preso = await dados_de(page, "/api/account")
             d = d if isinstance(d, dict) else {}
             conta = (d.get("email_address") or (d.get("account") or {}).get("email_address") or "").strip().lower()
             if conta and conta == (esperado or conta):
                 org = org_do_claude_code() or next((c["value"] for c in await ctx.cookies(URL)
                                                     if c["name"] == "lastActiveOrg"), "")
-                dados, preso = await dados_de(page, f"/api/organizations/{org}/usage")
+                if org:
+                    dados, preso = await dados_de(page, f"/api/organizations/{org}/usage")
             if preso:
                 tela = await guardar_tela(page, "plano_pagina")
 
@@ -243,6 +244,8 @@ async def ler_pagina():
     if conta != (esperado or conta):               # outra conta: os números seriam de outro plano
         return 6, {"ok": False, "outra_conta": conta,
                    "motivo": f"o claude.ai do navegador do SEI está na conta {conta}, não na do Claude Code ({esperado})"}
+    if not org:
+        return 1, {"ok": False, "motivo": "não achei a organização ativa do Claude"}
     r = ler_dados(dados)
     if not r:
         return 1, {"ok": False, "motivo": "não achei os percentuais nos dados de uso do claude.ai"}
@@ -496,6 +499,12 @@ async def abrir_login():
 
 def main():
     args = sys.argv[1:]
+    for flag in ("--login", "--codigo", "--texto"):
+        if flag in args:
+            i = args.index(flag) + 1
+            if i == len(args) or args[i].startswith("--"):
+                print(json.dumps({"ok": False, "motivo": f"{flag} precisa de um argumento"}, ensure_ascii=False))
+                return 1
     if "--texto" not in args:                   # offline; o resto usa o Chrome: mesma trava do sei_caixa.py
         import sei_caixa
         if not sei_caixa.travar():

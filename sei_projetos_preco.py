@@ -196,6 +196,7 @@ def _arq(chave):
 
 @contextmanager
 def _trava():
+    Path(TRAVA).parent.mkdir(parents=True, exist_ok=True)
     with open(TRAVA, "a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         try:
@@ -204,9 +205,8 @@ def _trava():
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def _xlsx_de(xls):
+def _xlsx_de(xls, pasta):
     """.xls → .xlsx numa pasta temporária (a pasta da unidade é só leitura), sob a trava comum."""
-    pasta = Path(tempfile.mkdtemp(prefix="projetos_preco_"))
     copia = pasta / Path(xls).name
     shutil.copy2(xls, copia)
     with _trava():
@@ -244,11 +244,14 @@ def indexar(mes_goinfra=None):
             continue
         try:
             if arq.suffix == ".xls":
-                arq = _xlsx_de(arq)
-                if not arq:
-                    avisos.append(f"{chave}: conversão do .xls falhou; fonte fora do índice")
-                    continue
-            somar(leitor(arq))
+                with tempfile.TemporaryDirectory(prefix="projetos_preco_") as tmp:
+                    xlsx = _xlsx_de(arq, Path(tmp))
+                    if xlsx:
+                        somar(leitor(xlsx))
+                    else:
+                        avisos.append(f"{chave}: conversão do .xls falhou; fonte fora do índice")
+            else:
+                somar(leitor(arq))
         except Exception as e:  # arquivo da unidade é dado de fora: erro de leitura não derruba as outras fontes
             avisos.append(f"{chave}: não consegui ler ({type(e).__name__}: {e}); fonte fora do índice")
     dados = {"gerado_em": datetime.now().isoformat(timespec="seconds"), "avisos": avisos, "itens": itens}

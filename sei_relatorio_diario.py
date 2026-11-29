@@ -18,6 +18,7 @@ Uso:  python sei_relatorio_diario.py                     → última janela (pen
       python sei_relatorio_diario.py 2026-10-20          → janela que termina na varredura daquela noite
       python sei_relatorio_diario.py --desde 2026-10-19T20:00
 """
+from sei_arquivo import gravar_atomico
 import html
 import json
 import re
@@ -693,7 +694,7 @@ def gerar_pdf(d):
     destino = pasta_pdf() / f"relatorio_diario_{dia}.pdf"
     tex = gerar_tex(d)
     pasta_pdf().mkdir(parents=True, exist_ok=True)
-    (pasta_pdf() / f"relatorio_diario_{dia}.tex").write_text(tex, encoding="utf-8")
+    gravar_atomico(pasta_pdf() / f"relatorio_diario_{dia}.tex", tex)
     ok, erro = S.compilar(tex, destino)
     return (destino if ok else None), erro
 

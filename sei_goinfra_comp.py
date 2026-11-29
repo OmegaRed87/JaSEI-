@@ -6,6 +6,7 @@ Bloco: d, u, bdi (fração), cd (custo direto), pr (preço unitário total), pro
 al (alertas), itens [{s seção, c código, d nome, u unidade, q consumo, p preço, v custo, a/e extras}].
 Uso: python sei_goinfra_comp.py civil 2026-04 020100 [onerado|desonerado]
 """
+from contextlib import closing
 import fcntl
 import json
 import re
@@ -94,53 +95,56 @@ def indexar(xlsx_convertido, ramo, mes, regime):
     regime. Devolve o caminho do índice. ramo: 'civil' | 'infra'; regime: 'onerado' | 'desonerado'.
     ValueError (nada é gravado) se nenhum serviço for lido ou se a data-base do relatório não for o mês pedido."""
     import openpyxl
-    wb = openpyxl.load_workbook(xlsx_convertido, read_only=True, data_only=True)
-    ws = wb["Relatório"] if "Relatório" in wb.sheetnames else wb.worksheets[0]
-    blocos, cur, sec, cab, base, meses = {}, None, None, None, "", set()
-    meta = {"origem": Path(xlsx_convertido).name, "duplicados": []}
+    with closing(openpyxl.load_workbook(xlsx_convertido, read_only=True, data_only=True)) as wb:
+        ws = wb["Relatório"] if "Relatório" in wb.sheetnames else wb.worksheets[0]
+        blocos, cur, sec, cab, base, meses = {}, None, None, None, "", set()
+        meta = {"origem": Path(xlsx_convertido).name, "duplicados": []}
 
-    def fechar():
-        if cur:
-            if cur["c"] in blocos:
-                meta["duplicados"].append(cur["c"])
-            blocos[cur.pop("c")] = cur
+        def fechar():
+            if cur:
+                if cur["c"] in blocos:
+                    meta["duplicados"].append(cur["c"])
+                blocos[cur.pop("c")] = cur
 
-    for i, row in enumerate(ws.iter_rows(values_only=True), 1):
-        cel = [(j, str(v).strip()) for j, v in enumerate(row) if v is not None and str(v).strip()]
-        if not cel:
-            continue
-        t0 = cel[0][1]
-        if t0.startswith("Tabela de preços"):
-            base = next((t for _, t in cel if t.startswith("Data base")), base)
-        elif t0.startswith("Serviço:"):
-            fechar()
-            m = re.match(r"Serviço:\s*(\S+)\s*-?\s*(.*)", t0)
-            cod = m.group(1).zfill(6) if ramo == "civil" else m.group(1)
-            un = next((t.split(":", 1)[1].strip() for _, t in cel if t.startswith("Unidade:")), "")
-            cur = {"c": cod, "d": m.group(2).strip(), "u": un, "l": i, "al": [], "itens": []}
-            sec = cab = None
-            dm = re.search(r"(\d\d)/(\d{4})\s*$", base)
-            meses.add(f"{dm.group(2)}-{dm.group(1)}" if dm else "?")
-        elif cur is None:
-            continue
-        elif any(SECAO.match(t) for _, t in cel):
-            sec, cab = next(SECAO.match(t).group(1).upper() for _, t in cel if SECAO.match(t)), cel
-        elif TOTAL.match(t0):
-            sec = None
-        elif t0.lower().startswith("custo direto total"):
-            cur["cd"] = _num(_ultimo_num(row), f"linha {i}", cur["al"])
-        elif t0.upper().startswith("BDI"):
-            m = re.search(r"([\d.,]+)\s*%", t0)
-            cur["bdi"] = float(m.group(1).replace(".", "").replace(",", ".")) / 100 if m else None
-        elif t0.lower().startswith("preço unitário total"):
-            cur["pr"] = _num(_ultimo_num(row), f"linha {i}", cur["al"])
-        elif t0.startswith("(D)"):
-            cur["prod"] = _ultimo_num(row)
-        elif sec and cab and not t0.lower().startswith("código") and not t0.startswith("("):
-            it = _item(sec, row, cab, ramo, f"linha {i}", meta, cur["al"])
-            if it:
-                cur["itens"].append(it)
-    fechar()
+        for i, row in enumerate(ws.iter_rows(values_only=True), 1):
+            cel = [(j, str(v).strip()) for j, v in enumerate(row) if v is not None and str(v).strip()]
+            if not cel:
+                continue
+            t0 = cel[0][1]
+            if t0.startswith("Tabela de preços"):
+                base = next((t for _, t in cel if t.startswith("Data base")), base)
+            elif t0.startswith("Serviço:"):
+                fechar()
+                m = re.match(r"Serviço:\s*(\S+)\s*-?\s*(.*)", t0)
+                cur = None
+                if not m:
+                    continue
+                cod = m.group(1).zfill(6) if ramo == "civil" else m.group(1)
+                un = next((t.split(":", 1)[1].strip() for _, t in cel if t.startswith("Unidade:")), "")
+                cur = {"c": cod, "d": m.group(2).strip(), "u": un, "l": i, "al": [], "itens": []}
+                sec = cab = None
+                dm = re.search(r"(\d\d)/(\d{4})\s*$", base)
+                meses.add(f"{dm.group(2)}-{dm.group(1)}" if dm else "?")
+            elif cur is None:
+                continue
+            elif any(SECAO.match(t) for _, t in cel):
+                sec, cab = next(SECAO.match(t).group(1).upper() for _, t in cel if SECAO.match(t)), cel
+            elif TOTAL.match(t0):
+                sec = None
+            elif t0.lower().startswith("custo direto total"):
+                cur["cd"] = _num(_ultimo_num(row), f"linha {i}", cur["al"])
+            elif t0.upper().startswith("BDI"):
+                m = re.search(r"([\d.,]+)\s*%", t0)
+                cur["bdi"] = float(m.group(1).replace(".", "").replace(",", ".")) / 100 if m else None
+            elif t0.lower().startswith("preço unitário total"):
+                cur["pr"] = _num(_ultimo_num(row), f"linha {i}", cur["al"])
+            elif t0.startswith("(D)"):
+                cur["prod"] = _ultimo_num(row)
+            elif sec and cab and not t0.lower().startswith("código") and not t0.startswith("("):
+                it = _item(sec, row, cab, ramo, f"linha {i}", meta, cur["al"])
+                if it:
+                    cur["itens"].append(it)
+        fechar()
     if not blocos:
         raise ValueError("o relatório não está no formato conhecido (nenhum serviço lido)")
     if meses != {mes}:
@@ -193,6 +197,9 @@ def garantir(ramo, mes, regime="onerado"):
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     with open(LOCK, "w") as trava, tempfile.TemporaryDirectory() as tmp:
         fcntl.flock(trava, fcntl.LOCK_EX)                # a pasta da unidade é só leitura: converte uma cópia
+        idx = _carregar(ramo, mes).get(regime)
+        if idx is not None:
+            return idx, ""
         cp = Path(tmp) / "composicoes.xls"
         shutil.copy2(xls, cp)
         xlsx = sei_tabelas.converter_xlsx(cp)
@@ -216,11 +223,14 @@ def abrir(ramo, mes, codigo, regime="onerado"):
     if not b:
         return None
     prod, soma, itens, alertas = b.get("prod"), 0.0, [], list(b.get("al", []))
-    if ramo == "infra" and not prod:
+    sem_producao = ramo == "infra" and (prod is None or prod <= 0) and any(it["s"] in "AB" for it in b["itens"])
+    if sem_producao:
         alertas.append("produção da equipe ausente: equipamento e mão de obra não puderam ser divididos")
     for it in b["itens"]:
         h = it["s"] in "AB"
-        div = (prod or None) if ramo == "infra" and h else 1
+        div = prod if ramo == "infra" and h else 1
+        if sem_producao and h:
+            div = None
         a = it.get("a")
         preco = it.get("p") if a is None else None if None in a[:4] else a[0] * a[2] + a[1] * a[3]
         parcial = None if it.get("v") is None or not div else it["v"] / div
@@ -229,13 +239,13 @@ def abrir(ramo, mes, codigo, regime="onerado"):
         itens.append({"tipo": "C" if it["s"] == "G" else "I", "secao": it["s"], "codigo": it["c"], "descricao": it["d"],
                       "unidade": it["u"], "coeficiente": it["q"] / div if it["q"] is not None and div else None,
                       "preco": preco, "parcial": None if parcial is None else r2(parcial)})
-    total, oficial = r2(soma), b.get("cd")
+    total, oficial = (None if sem_producao else r2(soma)), b.get("cd")
     if itens and (b.get("pr") is None or b.get("bdi") is None):
         alertas.append("o relatório não traz o BDI nem o preço total deste serviço")
     if oficial is None:
         alertas.append("a composição está vazia no relatório (como a administração local, em demonstrativo "
                        "à parte)" if not itens else "o relatório não traz o custo direto")
-    elif abs(total - oficial) > 0.02 + 0.005 * len(itens):
+    elif total is not None and abs(total - oficial) > 0.02 + 0.005 * len(itens):
         alertas.append(f"a soma dos itens ({total:.2f}) difere do custo direto do relatório ({oficial:.2f})")
     r = {"codigo": str(codigo).strip().zfill(6) if ramo == "civil" else str(codigo).strip(), "descricao": b["d"],
          "unidade": b["u"], "itens": itens, "total": total, "oficial": oficial, "alertas": alertas, "bdi": b.get("bdi"),
@@ -265,6 +275,9 @@ def texto(c):
 
 def main(args):
     """python sei_goinfra_comp.py <civil|infra> AAAA-MM código [regime]: imprime a composição."""
+    if len(args) < 3:
+        print(main.__doc__)
+        return 1
     ramo, mes, cod = args[:3]
     regime = args[3] if len(args) > 3 else "onerado"
     idx, motivo = garantir(ramo, mes, regime)
@@ -275,4 +288,4 @@ def main(args):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

@@ -12,12 +12,13 @@ Os tiles ficam em cache_mapa/ (política de uso do OSM: identificação no User-
 
 Uso:  python sei_mapa.py 26.24.000002569-4     → mostra a localização achada e a fonte
 """
+from sei_arquivo import gravar_atomico
 import json
 import math
 import os
 import re
 import sys
-import threading
+import fcntl
 import time
 import urllib.parse
 import urllib.request
@@ -128,6 +129,13 @@ def _ler(arq):
 
 def geocodificar(consulta):
     """(lat, lon) no Nominatim, só dentro de Goiânia; guarda o resultado (inclusive o "não achou")."""
+    ARQ_GEOCODE.parent.mkdir(parents=True, exist_ok=True)
+    with ARQ_GEOCODE.with_suffix(".lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        return _geocodificar(consulta)
+
+
+def _geocodificar(consulta):
     cache = _ler(ARQ_GEOCODE)
     chave = re.sub(r"\s+", " ", consulta.strip().lower())
     if chave in cache:
@@ -154,10 +162,7 @@ def geocodificar(consulta):
     if r and not dentro(*r):
         r = None
     cache[chave] = r
-    ARQ_GEOCODE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ARQ_GEOCODE.with_name(f"{ARQ_GEOCODE.name}.{os.getpid()}.{threading.get_ident()}.tmp")                # leitura concorrente de meio arquivo apagaria o cache inteiro
-    tmp.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
-    os.replace(tmp, ARQ_GEOCODE)
+    gravar_atomico(ARQ_GEOCODE, json.dumps(cache, ensure_ascii=False, indent=0))
     return tuple(r) if r else None
 
 
@@ -257,8 +262,7 @@ def baixar_tile(z, x, y):
             dados = resp.read()
         if not dados.startswith(b"\x89PNG"):
             return None
-        arq.with_suffix(".part").write_bytes(dados)   # PNG truncado por queda passava no "> 100 bytes" para sempre
-        os.replace(arq.with_suffix(".part"), arq)
+        gravar_atomico(arq, dados)
         return arq
     except Exception:
         return None

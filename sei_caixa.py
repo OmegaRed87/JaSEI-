@@ -68,6 +68,7 @@ histórico, e processos sem andamento desde a última coleta não baixam nada; a
 coluna "Andamento" do _indice.tsv informa isso. Se a sessão cair, faça login e
 rode de novo.
 """
+from sei_arquivo import gravar_atomico
 import asyncio
 import logging
 import os
@@ -82,6 +83,7 @@ import subprocess
 import sys
 import time
 import unicodedata
+from contextlib import closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -275,6 +277,16 @@ async def ao_rotear_anexo(estado, route):
         return
     leitura, gerando = estado.get("leitura", 0), estado["gerando_pdf"]
     try:
+        await _entregar_anexo(estado, route, leitura, gerando)
+    except Exception:
+        try:
+            await route.abort()
+        except Exception:
+            pass
+
+
+async def _entregar_anexo(estado, route, leitura, gerando):
+    try:
         resp = await route.fetch()
     except Exception:
         await route.continue_()
@@ -389,9 +401,9 @@ async def recuperar_conexao(page, estado):
     Controle de Processos. Levanta SemConexao se não voltar. Não monta URL: recarrega, volta e, por último, abre
     a página inicial (endereço fixo). Tela de login no caminho: SessaoPerdida, para o robô entrar de novo."""
     t0 = time.time()
-    if not rede_ok():
+    if not await asyncio.to_thread(rede_ok):
         print(f"      sem conexão com o SEI; esperando voltar (até {REDE_ESPERA_MAX_MIN} min)...", flush=True)
-        while not rede_ok():
+        while not await asyncio.to_thread(rede_ok):
             if time.time() - t0 > REDE_ESPERA_MAX_MIN * 60:
                 raise SemConexao(f"sem conexão com o SEI há {REDE_ESPERA_MAX_MIN} min")
             await asyncio.sleep(30)
@@ -685,7 +697,7 @@ async def listar_com_nova_tentativa(page, estado, tabela):
     except (SessaoPerdida, SemConexao, ListaIncompleta):
         raise
     except Exception as e:
-        if not erro_de_conexao(e):
+        if not await asyncio.to_thread(erro_de_conexao, e):
             raise
         print(f"      erro ao listar {tabela}: {e}"[:300], flush=True)
         await recuperar_conexao(page, estado)          # SemConexao: interrompe a varredura
@@ -1214,16 +1226,20 @@ def dividir_pdf(dados):
         except Exception:
             pdf = None
     paginas = []
-    for n, p in enumerate(leitor.pages):
-        # 2026-11-28.2: prancha > A3 e página de conteúdo gigante (desenho vetorial) vão direto para a PyMuPDF: a pypdf
-        # ficava 30+ min e passava de 1,2 GB numa prancha da GERAAM (23.18.000001134-7) e a guarda de memória matava
-        if pdf is not None and (n in grandes or conteudo_gigante(pdf, n)):
-            try:
-                paginas.append(corrigir_texto(texto_pagina(pdf[n])))
-                continue
-            except Exception:
-                pass
-        paginas.append(corrigir_texto(p.extract_text() or ""))
+    try:
+        for n, p in enumerate(leitor.pages):
+            # 2026-11-28.2: prancha > A3 e página de conteúdo gigante (desenho vetorial) vão direto para a PyMuPDF: a pypdf
+            # ficava 30+ min e passava de 1,2 GB numa prancha da GERAAM (23.18.000001134-7) e a guarda de memória matava
+            if pdf is not None and (n in grandes or conteudo_gigante(pdf, n)):
+                try:
+                    paginas.append(corrigir_texto(texto_pagina(pdf[n])))
+                    continue
+                except Exception:
+                    pass
+            paginas.append(corrigir_texto(p.extract_text() or ""))
+    finally:
+        if pdf is not None:
+            pdf.close()
     marcos = []
     for item in leitor.outline:
         if isinstance(item, list):
@@ -1386,20 +1402,20 @@ def texto_de_escritorio(dados, fmt):
                     if not arq.exists():
                         return ""
                 import openpyxl
-                wb = openpyxl.load_workbook(arq, read_only=True, data_only=True)
-                linhas, total = [], 0
-                for ws in wb.worksheets:
-                    linhas.append(f"=== Aba: {ws.title} ===")
-                    for row in ws.iter_rows(values_only=True):
-                        cel = [str(v).strip() for v in row if v not in (None, "")]
-                        if cel:
-                            l = " | ".join(cel)
-                            linhas.append(l)
-                            total += len(l)
-                            if total > MAX_CHARS_ESCRITORIO:
-                                linhas.append("[… planilha cortada: o resto está no arquivo original]")
-                                return "\n".join(linhas)
-                return "\n".join(linhas)
+                with closing(openpyxl.load_workbook(arq, read_only=True, data_only=True)) as wb:
+                    linhas, total = [], 0
+                    for ws in wb.worksheets:
+                        linhas.append(f"=== Aba: {ws.title} ===")
+                        for row in ws.iter_rows(values_only=True):
+                            cel = [str(v).strip() for v in row if v not in (None, "")]
+                            if cel:
+                                l = " | ".join(cel)
+                                linhas.append(l)
+                                total += len(l)
+                                if total > MAX_CHARS_ESCRITORIO:
+                                    linhas.append("[… planilha cortada: o resto está no arquivo original]")
+                                    return "\n".join(linhas)
+                    return "\n".join(linhas)
             if fmt in FORMATOS_IMAGEM and shutil.which("tesseract"):
                 t = ""
                 if OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0] <= 0:   # 2026-11-14 (revisão): fora do saldo de OCR da execução
@@ -1524,37 +1540,37 @@ def pdf_para_texto(dados):
     folhas; sem texto suficiente, indica digitalizado ou desenho (as imagens vêm depois)."""
     if fitz is not None:
         try:
-            pdf = fitz.open(stream=dados, filetype="pdf")
-            paginas, grandes, grande = [], 0, []
-            for pg in pdf:
-                paginas.append(corrigir_texto(texto_pagina(pg)).strip())
-                liberar_mupdf()
-                grande.append(max(pg.rect.width, pg.rect.height) > A3_PONTOS * 1.05)
-                grandes += grande[-1]
-            n = len(paginas)
-            total = sum(len(p) for p in paginas)
-            avisos, ocr, parou, tentou = [], {}, None, False
-            # 2026-11-09.5: OCR por página (página sem texto no meio de páginas com texto também); prancha > A3 vai como imagem
-            vazias = [i for i, t in enumerate(paginas) if len(t) < TEXTO_MINIMO_PAGINA and not grande[i]]
-            if vazias and ocr_disponivel():
-                r = _ocr_com_saldo(pdf, vazias)
-                if r is not None:
-                    (ocr, parou), tentou = r, True
-            texto = "\n\n".join(f"--- página {i}{' (OCR)' if i - 1 in ocr else ''} ---\n{ocr.get(i - 1) or t}"
-                                for i, t in enumerate(paginas, 1) if t or i - 1 in ocr)
-            if grandes:
-                avisos.append(f"[Desenho/prancha: {grandes} de {n} folha(s) maiores que A3; texto reagrupado por linha]")
-            if total < TEXTO_MINIMO_PAGINA * n:
-                avisos.append(f"[PDF de {n} página(s) com pouco ou nenhum texto: digitalizado ou desenho; "
-                              "veja as imagens das páginas, se houver]")
-            if tentou:                            # 2026-10-24.8: digitalizado datilografado sai bem no OCR
-                if ocr:
-                    avisos.append("[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]")
-                else:                             # a marca evita reler o documento (cache_valido) sem fim
-                    avisos.append("[OCR tentado: nenhum texto reconhecido]")
-                if parou is not None:
-                    avisos.append(f"[OCR parou na página {parou + 1} de {n}: limite de {OCR_PAGINAS} páginas ou {OCR_SEGUNDOS} s]")
-            return "\n".join(avisos + ([texto] if texto else []))
+            with closing(fitz.open(stream=dados, filetype="pdf")) as pdf:
+                paginas, grandes, grande = [], 0, []
+                for pg in pdf:
+                    paginas.append(corrigir_texto(texto_pagina(pg)).strip())
+                    liberar_mupdf()
+                    grande.append(max(pg.rect.width, pg.rect.height) > A3_PONTOS * 1.05)
+                    grandes += grande[-1]
+                n = len(paginas)
+                total = sum(len(p) for p in paginas)
+                avisos, ocr, parou, tentou = [], {}, None, False
+                # 2026-11-09.5: OCR por página (página sem texto no meio de páginas com texto também); prancha > A3 vai como imagem
+                vazias = [i for i, t in enumerate(paginas) if len(t) < TEXTO_MINIMO_PAGINA and not grande[i]]
+                if vazias and ocr_disponivel():
+                    r = _ocr_com_saldo(pdf, vazias)
+                    if r is not None:
+                        (ocr, parou), tentou = r, True
+                texto = "\n\n".join(f"--- página {i}{' (OCR)' if i - 1 in ocr else ''} ---\n{ocr.get(i - 1) or t}"
+                                    for i, t in enumerate(paginas, 1) if t or i - 1 in ocr)
+                if grandes:
+                    avisos.append(f"[Desenho/prancha: {grandes} de {n} folha(s) maiores que A3; texto reagrupado por linha]")
+                if total < TEXTO_MINIMO_PAGINA * n:
+                    avisos.append(f"[PDF de {n} página(s) com pouco ou nenhum texto: digitalizado ou desenho; "
+                                  "veja as imagens das páginas, se houver]")
+                if tentou:                            # 2026-10-24.8: digitalizado datilografado sai bem no OCR
+                    if ocr:
+                        avisos.append("[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]")
+                    else:                             # a marca evita reler o documento (cache_valido) sem fim
+                        avisos.append("[OCR tentado: nenhum texto reconhecido]")
+                    if parou is not None:
+                        avisos.append(f"[OCR parou na página {parou + 1} de {n}: limite de {OCR_PAGINAS} páginas ou {OCR_SEGUNDOS} s]")
+                return "\n".join(avisos + ([texto] if texto else []))
         except Exception:
             pass                                     # cai para o pypdf
     if PdfReader is None:
@@ -1924,11 +1940,12 @@ async def total_do_historico(page):
     return total
 
 
-async def ler_andamentos(page, arvore, estado, anteriores=None):
+async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=0):
     """Lê o histórico completo. Com 'anteriores' (andamentos da última coleta), para de paginar assim
     que encontra o último andamento já conhecido e completa com os anteriores. Confere com o total
     de registros do SEI, quando ele aparece; se não bater, lê tudo como antes."""
     estado["historico_parada"] = None
+    estado["historico_repetidas"] = 0
     link = arvore.locator("a:has-text('Consultar Andamento')").first
     if not await contar_na_tela(link):
         return []
@@ -1953,12 +1970,14 @@ async def ler_andamentos(page, arvore, estado, anteriores=None):
             return None
         emendado, novas = r
         total = await total_do_historico(page)
-        if total is not None and total != len(emendado):
+        esperado = len(emendado) + repetidas_antes
+        if total is not None and total != esperado:
             print(f"      histórico: ponto de parada achado, mas o SEI informa {total} registros e a soma deu "
-                  f"{len(emendado)}; lendo tudo")
+                  f"{esperado}; lendo tudo")
             tentar_parada = False
             return None
         estado["historico_parada"] = {"pagina": pagina, "novas": novas, "total_sei": total}
+        estado["historico_repetidas"] = repetidas_antes
         if pagina > 1 or len(emendado) > 100:
             print(f"      histórico: {novas} andamento(s) novo(s); parou na página {pagina} "
                   f"(o resto, {len(emendado) - novas}, veio da coleta anterior)")
@@ -2005,6 +2024,8 @@ async def ler_andamentos(page, arvore, estado, anteriores=None):
     total = await total_do_historico(page)
     if total and len(linhas) + repetidas < total:
         raise RuntimeError(f"histórico incompleto: {len(linhas)} de {total} andamentos lidos")
+    if total == len(linhas) + repetidas:
+        estado["historico_repetidas"] = repetidas
     return linhas
 
 
@@ -2578,7 +2599,7 @@ def comparar_com_anterior(pasta_dia, regs, sairam=(), total=None, mesclar=False)
                ["", f"COM ANDAMENTO NOVO ({len(grupos['mudou'])}):"] + [linha(r) for r in grupos["mudou"]] +
                ["", f"SAÍRAM DA UNIDADE ({len(saida_txt)}):"] + saida_txt +
                ["", f"SEM ANDAMENTO DESDE A ÚLTIMA COLETA: {len(grupos['igual'])} processo(s)"])
-    (pasta_dia / "_novidades.txt").write_text("\n".join(txt) + "\n", encoding="utf-8")
+    gravar_atomico(pasta_dia / "_novidades.txt", "\n".join(txt) + "\n")
     gravar_json_atomico(pasta_dia / "_novidades.json", dados, indent=1)
 
 
@@ -2618,7 +2639,7 @@ def gravar_indice(pasta_dia, regs):
             r.get("remetente_usuario", ""), f"{ult.get('data', '')} {ult.get('descricao', '')}", len(docs),
             len(contar(docs, *LIDOS)), len(contar(docs, "fora_do_pdf", "sem_acesso")),
             " ".join(x for x in (r.get("observacao", ""), r.get("obs_datas", "")) if x)]))
-    (pasta_dia / "_indice.tsv").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    gravar_atomico(pasta_dia / "_indice.tsv", "\n".join(linhas) + "\n")
 
 
 # ------------------------------------------------------------ COLETA
@@ -2843,24 +2864,6 @@ def analisar_atribuicao(reg, unidade):
     reg["atribuicao"] = r
 
 
-def gravar_atomico(arq, conteudo, modo=None):
-    """tmp + os.replace: leitores (claude -p, bot) nunca veem arquivo vazio ou pela metade, e um reinício no meio
-    deixa o arquivo antigo inteiro. conteudo: str (UTF-8) ou bytes. Como o replace troca o arquivo (inode novo),
-    nunca escreve por cima de um hardlink de outro dia ou de outra unidade."""
-    arq = Path(arq)
-    temporario = arq.with_name(f".{arq.name}-{os.getpid()}-{time.time_ns()}.tmp")
-    try:
-        if isinstance(conteudo, (bytes, bytearray)):
-            temporario.write_bytes(conteudo)
-        else:
-            temporario.write_text(conteudo, encoding="utf-8")
-        if modo is not None:
-            temporario.chmod(modo)
-        os.replace(temporario, arq)
-    finally:
-        temporario.unlink(missing_ok=True)
-
-
 def gravar_json_atomico(arq, dados, indent=None):
     gravar_atomico(arq, json.dumps(dados, ensure_ascii=False, indent=indent), modo=0o600)
 
@@ -2978,7 +2981,7 @@ def completar_saida(s, unidade, numsei="", doc_nome="", texto="", data_doc=""):
         pasta = sei_unidades.raiz() / "estado" / "saidas"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / f"{slug(s.get('numero', '') or 'processo')}_{numsei or 'doc'}.txt"
-        arq.write_text(texto, encoding="utf-8")
+        gravar_atomico(arq, texto)
         s["arquivo_motivo"] = str(arq)
     elif "motivo" not in s:
         s["motivo"] = ("" if not (doc_nome or numsei) else
@@ -3145,36 +3148,40 @@ def reler_pranchas(textos, docs, numero):
     if fitz is None:
         return
     pdf_proc, aberto = BASE / "cache_pdf" / f"{slug(numero)}.pdf", None
-    for d in docs:
-        t = textos.get(d["id"])
-        if not t or "reagrupado" in t["texto"][:400]:
-            continue
-        try:
-            if t.get("tipo") == "pdf" and "[desenho/prancha" in t["texto"][:400].lower():
-                orig = Path(t.get("original") or "x")
-                orig = orig if orig.is_file() else BASE / "cache_anexos" / orig.name    # o caminho gravado pode ser de outra máquina
-                if not orig.is_file():
-                    continue
-                novo = {**t, "texto": pdf_para_texto(orig.read_bytes())}
-            elif t.get("tipo") == "pdf_processo" and t.get("paginas") and pdf_proc.exists():
-                ini, fim = (int(x) for x in t["paginas"].split("-"))
-                aberto = aberto or fitz.open(str(pdf_proc))
-                grandes = [n for n in range(ini - 1, fim) if eh_prancha(aberto[n])]
-                if not grandes:                  # shortcut: sem marca, o PDF é aberto a cada coleta só para medir as páginas; subir se pesar
-                    continue
-                texto = t["texto"]
-                for n in grandes:
-                    corpo = limpar_pagina(corrigir_texto(texto_pagina(aberto[n])), d["texto"])
-                    texto = re.sub(rf"(--- página {n + 1} do PDF(?: \(OCR\))? ---\n).*?(?=\n\n--- página \d+ do PDF|\Z)",
-                                   lambda m: m.group(1) + corpo, texto, flags=re.S)
-                novo = {**t, "texto": "[Prancha: texto reagrupado por linha]\n" + texto}
-            else:
+    try:
+        for d in docs:
+            t = textos.get(d["id"])
+            if not t or "reagrupado" in t["texto"][:400]:
                 continue
-        except Exception as e:
-            print(f"      (releitura da prancha {d['texto']}: {e})")
-            continue
-        textos[d["id"]] = novo
-        gravar_json_atomico((BASE / "cache_docs" / f"{d['id']}.json"), novo)
+            try:
+                if t.get("tipo") == "pdf" and "[desenho/prancha" in t["texto"][:400].lower():
+                    orig = Path(t.get("original") or "x")
+                    orig = orig if orig.is_file() else BASE / "cache_anexos" / orig.name    # o caminho gravado pode ser de outra máquina
+                    if not orig.is_file():
+                        continue
+                    novo = {**t, "texto": pdf_para_texto(orig.read_bytes())}
+                elif t.get("tipo") == "pdf_processo" and t.get("paginas") and pdf_proc.exists():
+                    ini, fim = (int(x) for x in t["paginas"].split("-"))
+                    aberto = aberto or fitz.open(str(pdf_proc))
+                    grandes = [n for n in range(ini - 1, fim) if eh_prancha(aberto[n])]
+                    if not grandes:                  # shortcut: sem marca, o PDF é aberto a cada coleta só para medir as páginas; subir se pesar
+                        continue
+                    texto = t["texto"]
+                    for n in grandes:
+                        corpo = limpar_pagina(corrigir_texto(texto_pagina(aberto[n])), d["texto"])
+                        texto = re.sub(rf"(--- página {n + 1} do PDF(?: \(OCR\))? ---\n).*?(?=\n\n--- página \d+ do PDF|\Z)",
+                                       lambda m: m.group(1) + corpo, texto, flags=re.S)
+                    novo = {**t, "texto": "[Prancha: texto reagrupado por linha]\n" + texto}
+                else:
+                    continue
+            except Exception as e:
+                print(f"      (releitura da prancha {d['texto']}: {e})")
+                continue
+            textos[d["id"]] = novo
+            gravar_json_atomico((BASE / "cache_docs" / f"{d['id']}.json"), novo)
+    finally:
+        if aberto is not None:
+            aberto.close()
 
 
 def ler_digitalizados(textos, docs, numero):
@@ -3200,33 +3207,37 @@ def ler_digitalizados(textos, docs, numero):
             print(f"      OCR: limite de {OCR_SEGUNDOS_VARREDURA} s desta execução; fica para a próxima coleta")
         inicio = time.time()
         pdf, fim = None, inicio + min(OCR_SEGUNDOS_PROCESSO, OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0])
-        for d in ([] if sem_saldo else docs):
-            t = textos.get(d["id"])
-            if not t or t.get("tipo") not in ("pdf_processo", "digitalizado") or "OCR" in t["texto"][:400]:
-                continue
-            vazias = [int(n) - 1 for n in re.findall(r"^--- página (\d+) do PDF ---\n" + re.escape(SEM_TEXTO), t["texto"], re.M)]
-            if not vazias:
-                continue
-            if time.time() >= fim:      # sem marca de OCR: fica para a próxima coleta
-                print(f"      OCR: limite de {OCR_SEGUNDOS_PROCESSO} s do processo; o resto fica para a próxima coleta")
-                break
-            try:
-                pdf = pdf or fitz.open(str(arq))
-                ocr, parou = ocr_das_paginas(pdf, vazias, fim - time.time())
-            except Exception as e:
-                print(f"      (OCR de {d['texto']}: {e})")
-                continue
-            texto = t["texto"]
-            for i, lido in ocr.items():
-                texto = texto.replace(f"--- página {i + 1} do PDF ---\n{SEM_TEXTO}", f"--- página {i + 1} do PDF (OCR) ---\n{lido}")
-            avisos = ["[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]" if ocr
-                      else "[OCR tentado: nenhum texto reconhecido]"]
-            if parou is not None:
-                avisos.append(f"[OCR parou na página {parou + 1} do PDF: limite de {OCR_PAGINAS} páginas ou "
-                              f"{OCR_SEGUNDOS} s por documento ({OCR_SEGUNDOS_PROCESSO} s por processo)]")
-            textos[d["id"]] = {**t, "texto": "\n".join(avisos + [texto])}
-            mudou.add(d["id"])
-            print(f"      OCR de {d['texto']}: {len(ocr)} de {len(vazias)} página(s) sem texto lidas")
+        try:
+            for d in ([] if sem_saldo else docs):
+                t = textos.get(d["id"])
+                if not t or t.get("tipo") not in ("pdf_processo", "digitalizado") or "OCR" in t["texto"][:400]:
+                    continue
+                vazias = [int(n) - 1 for n in re.findall(r"^--- página (\d+) do PDF ---\n" + re.escape(SEM_TEXTO), t["texto"], re.M)]
+                if not vazias:
+                    continue
+                if time.time() >= fim:      # sem marca de OCR: fica para a próxima coleta
+                    print(f"      OCR: limite de {OCR_SEGUNDOS_PROCESSO} s do processo; o resto fica para a próxima coleta")
+                    break
+                try:
+                    pdf = pdf or fitz.open(str(arq))
+                    ocr, parou = ocr_das_paginas(pdf, vazias, fim - time.time())
+                except Exception as e:
+                    print(f"      (OCR de {d['texto']}: {e})")
+                    continue
+                texto = t["texto"]
+                for i, lido in ocr.items():
+                    texto = texto.replace(f"--- página {i + 1} do PDF ---\n{SEM_TEXTO}", f"--- página {i + 1} do PDF (OCR) ---\n{lido}")
+                avisos = ["[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]" if ocr
+                          else "[OCR tentado: nenhum texto reconhecido]"]
+                if parou is not None:
+                    avisos.append(f"[OCR parou na página {parou + 1} do PDF: limite de {OCR_PAGINAS} páginas ou "
+                                  f"{OCR_SEGUNDOS} s por documento ({OCR_SEGUNDOS_PROCESSO} s por processo)]")
+                textos[d["id"]] = {**t, "texto": "\n".join(avisos + [texto])}
+                mudou.add(d["id"])
+                print(f"      OCR de {d['texto']}: {len(ocr)} de {len(vazias)} página(s) sem texto lidas")
+        finally:
+            if pdf is not None:
+                pdf.close()
         _OCR_GASTO[0] += time.time() - inicio
     for i in mudou:
         gravar_json_atomico((BASE / "cache_docs" / f"{i}.json"), textos[i])
@@ -3288,9 +3299,6 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             for i, t in textos.items():
                 if t["tipo"] in ("pdf_processo", "digitalizado"):
                     gravar_json_atomico((BASE / "cache_docs" / f"{i}.json"), t)
-            gravar_json_atomico(manifesto, {
-                "ids": ids, "gerado_em": datetime.now().isoformat(timespec="minutes"),
-                "fora": {i: t for i, t in textos.items() if t["tipo"] not in ("pdf_processo", "digitalizado")}})
             reg["fonte_textos"] = "PDF do processo gerado pelo SEI"
             fora = [d for d in docs if textos.get(d["id"], {}).get("tipo") == "fora_do_pdf" and not d["riscado"]]
             print(f"      PDF dividido: {sum(1 for t in textos.values() if t['tipo'] == 'pdf_processo')} "
@@ -3301,10 +3309,13 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
                 extra = await ler_um_a_um(page, arvore, numero, fora, estado, rapido=bool(reg.get("acesso_restrito")),
                                           ja_falharam=falharam)
                 for i, t in extra.items():
-                    if t.get("tipo") in LIDOS or t.get("tipo") == "sem_acesso":
+                    if t.get("tipo") in LIDOS or t.get("tipo") == "sem_acesso" or t.get("desenho") or t.get("original"):
                         textos[i] = t
                 lidos_fora = sum(1 for i in extra if extra[i].get("tipo") in LIDOS)
                 reg["fonte_textos"] += f" + {lidos_fora} de {len(fora)} fora do PDF lidos no navegador"
+            gravar_json_atomico(manifesto, {
+                "ids": ids, "gerado_em": datetime.now().isoformat(timespec="minutes"),
+                "fora": {i: t for i, t in textos.items() if t["tipo"] not in ("pdf_processo", "digitalizado")}})
             return arvore, textos
         except SessaoPerdida:
             raise
@@ -3330,8 +3341,7 @@ def gravar_documentos(pasta_proc, docs, textos):
         except (OSError, UnicodeDecodeError):
             igual = False
         if not igual:                            # idêntico (ex.: hardlink de outra unidade/dia): não regrava
-            (pasta_docs / nome_arq).unlink(missing_ok=True)   # pode ser hardlink: grava num arquivo novo
-            (pasta_docs / nome_arq).write_text(conteudo, encoding="utf-8")
+            gravar_atomico(pasta_docs / nome_arq, conteudo)
         item = {"ordem": i, "id": doc["id"], "nome": doc["texto"], "tipo": t["tipo"],
                 "paginas_pdf": t.get("paginas", ""), "arquivo": nome_arq, "motivo_leitura": t.get("motivo", "")}
         if t["tipo"] in LIDOS and str(t.get("texto", "")).lstrip().startswith("[Erro ao ler PDF"):
@@ -3469,23 +3479,41 @@ def mudancas_na_ordem(itens, conferida):
 CORTE_ORDEM = {}                                  # coluna → quantos foram comparados e quantos ficaram iguais até o fim
 
 
+def _json_de_coleta(arq):
+    try:
+        dados = json.loads(arq.read_text(encoding="utf-8"))
+        return dados if isinstance(dados, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _data_de_coleta(valor):
+    try:
+        data = datetime.fromisoformat(valor)
+        return data if data.tzinfo is None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def pular_pela_ordem(numero):
     """2026-10-30.1: na varredura rápida, processo que não se mexeu na ordem da caixa não teve andamento na unidade:
     reaproveita a última coleta sem abrir (2026-11-26.13: vale também para a completa da noite). Devolve a tupla de
     pode_pular ou None (abre: sem coleta anterior, documentos apagados ou documento pendente para reler)."""
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
-    try:
-        e = json.loads(arq.read_text(encoding="utf-8"))
-    except Exception:
+    e = _json_de_coleta(arq)
+    if e is None:
         return None
     pasta = Path(e.get("pasta", "") or "/nao")
     conferido = e.get("verificado_em") or e.get("coletado_em", "")
     if not (pasta / "dados.json").exists() or not conferido or not (pasta / "documentos").exists():
         return None
-    prev = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    prev = _json_de_coleta(pasta / "dados.json")
+    if prev is None:
+        return None
+    releitura = _data_de_coleta(e.get("releitura_em"))
     if any(d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu") and not d.get("pulado")
            for d in prev.get("documentos", [])) \
-            and (not e.get("releitura_em") or datetime.now() - datetime.fromisoformat(e["releitura_em"])
+            and (not releitura or datetime.now() - releitura
                  > timedelta(hours=RELER_PENDENTES_HORAS)):
         return None
     ult = ultimo_andamento([a for a in prev.get("andamentos", []) if not IGNORAR_ANDAMENTO.search(a["descricao"])])
@@ -3505,9 +3533,8 @@ def pode_pular(numero):
     VERIFICAR_PARADOS_A_CADA_DIAS: a varredura rápida reaproveita a coleta sem abrir o SEI.
     Devolve (pasta_anterior, dados_anteriores, dias_parado, conferido_em) ou None."""
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
-    try:
-        e = json.loads(arq.read_text(encoding="utf-8"))
-    except Exception:
+    e = _json_de_coleta(arq)
+    if e is None:
         return None
     pasta = Path(e.get("pasta", "") or "/nao")
     conferido = e.get("verificado_em") or e.get("coletado_em", "")
@@ -3515,12 +3542,15 @@ def pode_pular(numero):
         return None
     if not (pasta / "documentos").exists():      # apagada pela limpeza (saiu da unidade): coleta de novo
         return None
-    if datetime.now() - datetime.fromisoformat(conferido) > timedelta(days=VERIFICAR_PARADOS_A_CADA_DIAS):
+    if not _data_de_coleta(conferido) or datetime.now() - _data_de_coleta(conferido) > timedelta(days=VERIFICAR_PARADOS_A_CADA_DIAS):
         return None
-    prev = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    prev = _json_de_coleta(pasta / "dados.json")
+    if prev is None:
+        return None
+    releitura = _data_de_coleta(e.get("releitura_em"))
     if any(d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu") and not d.get("pulado")
            for d in prev.get("documentos", [])) \
-            and (not e.get("releitura_em") or datetime.now() - datetime.fromisoformat(e["releitura_em"])
+            and (not releitura or datetime.now() - releitura
                  > timedelta(hours=RELER_PENDENTES_HORAS)):
         return None                              # tem documento para tentar de novo: abre
     ult = ultimo_andamento([a for a in prev.get("andamentos", []) if not IGNORAR_ANDAMENTO.search(a["descricao"])])
@@ -3739,12 +3769,13 @@ def retomar_lidos_na_completa(pasta_dia, ordem, mudaram):
     return lidos
 
 
-def retomar_sem_abrir(reg, pasta_proc, anterior=None):
+def retomar_sem_abrir(reg, pasta_proc, anterior=None, prev=None):
     """2026-11-18.1: completa repetida no mesmo dia (caiu no meio): o processo lido antes da queda não é reaberto.
     Mantém tudo o que a leitura de hoje gravou (inclusive houve_andamento e o status do andamento, que alimentam as
     novidades da noite); da lista da caixa vêm só os dados que podem ter mudado."""
     origem = anterior or pasta_proc
-    prev = json.loads((origem / "dados.json").read_text(encoding="utf-8"))
+    if prev is None:
+        prev = json.loads((origem / "dados.json").read_text(encoding="utf-8"))
     if origem != pasta_proc:
         pasta_proc.mkdir(parents=True, exist_ok=True)
         if (origem / "documentos").exists():
@@ -3835,7 +3866,11 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
             prev_dados = json.loads((pasta_ant0 / "dados.json").read_text(encoding="utf-8"))
         except Exception:
             prev_dados = {}
-    reg["andamentos"] = await ler_andamentos(page, arvore, estado, anteriores=prev_dados.get("andamentos") or None)
+    repetidas_antes = prev_dados.get("historico_repetidas")
+    reg["andamentos"] = await ler_andamentos(page, arvore, estado, anteriores=prev_dados.get("andamentos") or None,
+                                             repetidas_antes=max(0, repetidas_antes) if type(repetidas_antes) is int else 0)
+    if estado.get("historico_repetidas"):
+        reg["historico_repetidas"] = estado["historico_repetidas"]
     if not reg["andamentos"] and anterior and anterior.get("chaves"):
         # 2026-11-15 (revisão 2): todo processo tem andamento; vazio é falha ao abrir o histórico. Vira erro deste
         # processo (o laço mantém o estado e a coleta anterior) em vez de "sem andamento" com as chaves apagadas.
@@ -3907,6 +3942,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
         arvore, textos = await obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado, rapido)
         reg["documentos"] = gravar_documentos(pasta_proc, docs, textos)
         copiar_extras(pasta_ant, pasta_proc)
+        if (pasta_ant / "analises_docs").is_dir() and pasta_ant.resolve() != pasta_proc.resolve():
+            shutil.copytree(pasta_ant / "analises_docs", pasta_proc / "analises_docs", dirs_exist_ok=True)
         agora = datetime.now().isoformat(timespec="minutes")
         gravar_json_atomico(arq_estado, {**anterior, "chaves": chaves, "ids": ids, "pasta": str(pasta_proc),
                                          "coletado_em": agora, "verificado_em": agora, "releitura_em": agora})
@@ -4067,7 +4104,8 @@ async def baixar_um_documento(page, arvore, doc, destino, estado):
             if dados is None:
                 motivo = tipo
                 continue
-            if "html" in tipo and len(dados) < 20000:
+            if "html" in tipo and dados[:4] != b"%PDF" and (len(dados) < 20000 or b"infra_js" in dados[:8000]
+                                                             or b"<title>SEI" in dados[:8000]):
                 continue                       # página intermediária do SEI
             arq = destino / f"{nome}{extensao(tipo, dados)}"
             arq.write_bytes(dados)
@@ -4110,8 +4148,8 @@ async def baixar_documentos(page, numero, pedidos, estado):
             await asyncio.sleep(PAUSA)
         await voltar_controle(page, estado)
     finally:
-        (sei_unidades.raiz() / "envios" / "_resultado.json").write_text(
-            json.dumps({"numero": numero, "resultados": resultados}, ensure_ascii=False, indent=2), encoding="utf-8")
+        gravar_json_atomico(sei_unidades.raiz() / "envios" / "_resultado.json",
+                           {"numero": numero, "resultados": resultados}, indent=2)
     return 0 if any(r["ok"] for r in resultados) else 1
 
 
@@ -4377,15 +4415,23 @@ async def main():
         await preparar(page)
         await preparar_downloads(browser, estado)
 
+        global _UNIDADE_ATUAL
         if baixar:
             try:
                 await voltar_controle(page, estado)
+                codigo = await entrar_na_unidade(page, unidade_pedida)
+                if codigo:
+                    return codigo
+                _UNIDADE_ATUAL = (sei_unidades.perfis().get(unidade_pedida, {}).get("sei")
+                                  or UNIDADE or await detectar_unidade(page) or "")
                 if len(baixar) > 2:
                     return await guardar_desenhos(page, baixar[0], baixar[1], estado)
                 return await baixar_documentos(page, baixar[0], baixar[1], estado)
             except SessaoPerdida as e:
                 print(f"\nPARADO: {e}")
                 return 2
+            finally:
+                await voltar_para_padrao(page, unidade_pedida)
 
         regs, sairam, itens, lista_caixa, concluida = [], [], [], [], False
         try:
@@ -4406,7 +4452,6 @@ async def main():
                 return codigo
             unidade = (sei_unidades.perfis().get(unidade_pedida, {}).get("sei") if sem_trocar else None) \
                 or UNIDADE or await detectar_unidade(page)
-            global _UNIDADE_ATUAL
             _UNIDADE_ATUAL = unidade or ""
             if not unidade:
                 print("Não consegui identificar a unidade. Preencha UNIDADE no topo do script.")
@@ -4498,8 +4543,9 @@ async def main():
                 pulo = (None if (so_estes or todos or it.get("nao_visualizado") or so_digitos(it["numero"]) in mudaram)
                         else (pular_pela_ordem(it["numero"]) if conferida else None) or pode_pular(it["numero"]))
                 origem_retomada = pasta_proc if (pasta_proc / "dados.json").exists() else pasta_retomada / pasta_proc.name
-                retomado = (completa_toda and it["numero"] in lidos_na_completa
-                            and (origem_retomada / "dados.json").exists())
+                prev_retomada = (_json_de_coleta(origem_retomada / "dados.json")
+                                 if completa_toda and it["numero"] in lidos_na_completa else None)
+                retomado = bool(prev_retomada)
                 if not (pulo or retomado or it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS):
                     mb = mb_da_aba()
                     if mb > TETO_ABA_MB:
@@ -4516,7 +4562,7 @@ async def main():
                     reg["observacao"] = "Não visualizado: não foi aberto (ABRIR_NAO_VISUALIZADOS=False)."
                     print("      não visualizado: pulado")
                 elif retomado:
-                    retomar_sem_abrir(reg, pasta_proc, origem_retomada)
+                    retomar_sem_abrir(reg, pasta_proc, origem_retomada, prev_retomada)
                     pulados += 1
                 elif pulo:
                     reaproveitar_sem_abrir(reg, pasta_proc, pulo)
@@ -4529,7 +4575,7 @@ async def main():
                         except SessaoPerdida:
                             raise
                         except Exception as e:
-                            if tentativa == 1 and erro_de_conexao(e):
+                            if tentativa == 1 and await asyncio.to_thread(erro_de_conexao, e):
                                 print(f"      erro: {e}"[:300])
                                 if aba_presa(e):                    # recarregar mantém o processo travado
                                     print("      aba do SEI travada: abrindo aba nova", flush=True)
@@ -4625,12 +4671,9 @@ async def main():
                         await recuperar_conexao(page, estado)
                     s_ = await consultar_saida(page, e["numero"], unidade, estado)
                     s_["tentativas"] = 1
-                    prev, analise = {}, {}
-                    pasta_ant = Path(e.get("pasta", ""))
-                    if (pasta_ant / "dados.json").exists():
-                        prev = json.loads((pasta_ant / "dados.json").read_text(encoding="utf-8"))
-                    if (pasta_ant / "analise.json").exists():
-                        analise = json.loads((pasta_ant / "analise.json").read_text(encoding="utf-8"))
+                    pasta_ant = Path(e.get("pasta") or "/nao")
+                    prev = _json_de_coleta(pasta_ant / "dados.json") or {}
+                    analise = _json_de_coleta(pasta_ant / "analise.json") or {}
                     s_.update({"tipo": prev.get("tipo", ""), "especificacao": prev.get("especificacao", ""),
                                "data_chegada": prev.get("data_chegada", ""),
                                "remetente_unidade": prev.get("remetente_unidade", ""),

@@ -10,6 +10,7 @@ num processo à parte, com a trava comum dos serviços pesados e prioridade baix
 Conteúdo das planilhas é dado: preço com erro (#REF!, "a", texto, negativo) vira alerta com o local, nunca valor;
 R$ 0,00 publicado na tabela é dado e entra (o leitor do robô faz igual: o mesmo mês dá o mesmo índice).
 """
+from contextlib import closing
 import json
 import os
 import re
@@ -237,29 +238,30 @@ def _ler_tabela(xlsx, rel, rotulos):
     topo = texto das linhas acima do cabeçalho."""
     import openpyxl
     from openpyxl.utils import get_column_letter
-    ws = openpyxl.load_workbook(xlsx, read_only=True, data_only=True).worksheets[0]
-    cols, itens, ruins, topo = None, {}, [], []
-    for i, row in enumerate(ws.iter_rows(values_only=True), 1):
-        if cols is None:
-            txt = [_txt(v) for v in row]
-            achou = {c: next((j for k in ks for j, t in enumerate(txt) if t.startswith(k)), None)
-                     for c, ks in rotulos.items()}
-            if achou["codigo"] is not None and achou["preco"] is not None:
-                cols = achou
-            elif i > 30:
-                break
-            else:
-                topo.append(" ".join(t for t in txt if t))
-            continue
-        g = lambda c: row[cols[c]] if cols.get(c) is not None and len(row) > cols[c] else None
-        cod, bruto = _codigo(g("codigo")), g("preco")
-        if not cod or bruto in (None, "") or _txt(cod).startswith("CODIGO"):   # cabeçalho repetido no relatório
-            continue
-        preco = _preco(bruto)
-        if preco is None:
-            ruins.append(f"célula {get_column_letter(cols['preco'] + 1)}{i} = {str(bruto)[:15]!r}")
-            continue
-        itens[cod] = [preco, str(g("descricao") or "").strip()[:160], str(g("unidade") or "").strip()]
+    with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=True)) as wb:
+        ws = wb.worksheets[0]
+        cols, itens, ruins, topo = None, {}, [], []
+        for i, row in enumerate(ws.iter_rows(values_only=True), 1):
+            if cols is None:
+                txt = [_txt(v) for v in row]
+                achou = {c: next((j for k in ks for j, t in enumerate(txt) if t.startswith(k)), None)
+                         for c, ks in rotulos.items()}
+                if achou["codigo"] is not None and achou["preco"] is not None:
+                    cols = achou
+                elif i > 30:
+                    break
+                else:
+                    topo.append(" ".join(t for t in txt if t))
+                continue
+            g = lambda c: row[cols[c]] if cols.get(c) is not None and len(row) > cols[c] else None
+            cod, bruto = _codigo(g("codigo")), g("preco")
+            if not cod or bruto in (None, "") or _txt(cod).startswith("CODIGO"):   # cabeçalho repetido no relatório
+                continue
+            preco = _preco(bruto)
+            if preco is None:
+                ruins.append(f"célula {get_column_letter(cols['preco'] + 1)}{i} = {str(bruto)[:15]!r}")
+                continue
+            itens[cod] = [preco, str(g("descricao") or "").strip()[:160], str(g("unidade") or "").strip()]
     if cols is None:
         return {}, [f"{rel}: cabeçalho com código e preço não encontrado; arquivo ignorado"], topo
     return itens, _alerta_precos(rel, ruins), topo
@@ -447,4 +449,11 @@ def _ler_edicao(fonte, base, rel, mes):
 
 if __name__ == "__main__" and sys.argv[1:2] == ["--ler"]:
     _f, _base, _rel, _mes, _saida = sys.argv[2:7]
-    Path(_saida).write_text(json.dumps(_ler_edicao(_f, _base, _rel, _mes), ensure_ascii=False), encoding="utf-8")
+    _dados = T.indice(_f, _mes)
+    if not _dados:
+        _dados = _ler_edicao(_f, _base, _rel, _mes)
+        if not _dados.get("_falhas") and any(v for k, v in _dados.items() if not k.startswith("_")):
+            _dados["_origem"] = _rel
+            _dados.pop("_falhas", None)
+            T._gravar_indice(_f, _mes, _dados)
+    Path(_saida).write_text(json.dumps(_dados, ensure_ascii=False), encoding="utf-8")

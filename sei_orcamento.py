@@ -553,7 +553,7 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
         for coord, aba, v in linhas_ref:
             if v is None and ws[coord].value is None:
                 achar("atenção", "RESUMO", coord, f"fórmula sem resultado para o total da aba {aba}")
-            if aba in totais_abas and v is not None and totais_abas[aba] and abs(totais_abas[aba] - v) > 0.05:
+            if aba in totais_abas and v is not None and totais_abas[aba] is not None and abs(totais_abas[aba] - v) > 0.05:
                 achar("erro", "RESUMO", coord, f"puxa {brl(v)} da aba {aba}, mas o total lido nela é "
                                                f"{brl(totais_abas[aba])}")
         soma = round(sum(v for _, _, v in linhas_ref if v), 2)

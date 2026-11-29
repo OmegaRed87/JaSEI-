@@ -2,6 +2,7 @@
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
 from contextlib import contextmanager
 import functools
+import fcntl
 import hashlib
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
@@ -64,9 +65,35 @@ def arquivo_privado(nome, nome_antigo=None):
 def _gravar_json_atomico(caminho, dados, modo=0o600, indent=None):
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
+    _gravar_texto_atomico(caminho, json.dumps(dados, ensure_ascii=False, indent=indent), modo)
+
+
+@contextmanager
+def acompanhar_subprocesso(proc):
+    with tarefa.trava:
+        tarefa.proc = proc
+    try:
+        yield proc
+    finally:
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            proc.stdout.close()
+        finally:
+            with tarefa.trava:
+                if tarefa.proc is proc:
+                    tarefa.proc = None
+
+
+def _gravar_texto_atomico(caminho, texto, modo=0o600):
     temporario = caminho.with_name(f".{caminho.name}-{uuid.uuid4().hex}.tmp")
     try:
-        temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=indent), encoding="utf-8")
+        temporario.write_text(texto, encoding="utf-8")
         temporario.chmod(modo)
         os.replace(temporario, caminho)
     finally:
@@ -1069,6 +1096,18 @@ NOMES = {}                                     # primeiro nome de cada chat (do 
 ARQ_ATIVIDADE = arquivo_privado("atividade.jsonl")
 
 
+def _anexar_log(arq, linha, limite, conservar, modo):
+    with arq.with_suffix(".lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        if arq.exists() and arq.stat().st_size > limite:
+            linhas = arq.read_text(encoding="utf-8").splitlines()[-conservar:]
+            _gravar_texto_atomico(arq, "\n".join([*linhas, linha]) + "\n", modo)
+        else:
+            with arq.open("a", encoding="utf-8") as f:
+                f.write(linha + "\n")
+            arq.chmod(modo)
+
+
 def registrar(acao, detalhe=""):
     """Registro das atividades de todos (o administrador aparece como "Administrador"), para o 📜 Atividade
     e para o log do serviço (journalctl)."""
@@ -1080,14 +1119,9 @@ def registrar(acao, detalhe=""):
     print(f"AÇÃO {US.nome_de(chat)}: {acao} · {detalhe_journal}", flush=True)
     US.alertar_uso(chat, acao, detalhe)
     try:
-        if ARQ_ATIVIDADE.exists() and ARQ_ATIVIDADE.stat().st_size > 5_000_000:
-            linhas = ARQ_ATIVIDADE.read_text(encoding="utf-8").splitlines()[-20000:]
-            ARQ_ATIVIDADE.write_text("\n".join(linhas) + "\n", encoding="utf-8")
-        with open(ARQ_ATIVIDADE, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "chat": chat,
-                                "nome": US.nome_de(chat), "acao": acao, "detalhe": str(detalhe)[:200]},
-                               ensure_ascii=False) + "\n")
-        ARQ_ATIVIDADE.chmod(0o600)
+        linha = json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "chat": chat,
+                            "nome": US.nome_de(chat), "acao": acao, "detalhe": str(detalhe)[:200]}, ensure_ascii=False)
+        _anexar_log(ARQ_ATIVIDADE, linha, 5_000_000, 20000, 0o600)
     except Exception as e:
         print(f"(registro de atividade: {e})")
 
@@ -1105,13 +1139,9 @@ def evento(tipo, **campos):
             pasta = Path(tempfile.gettempdir()) / "sei_bot_testes_logs"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / "eventos.jsonl"
-        if arq.exists() and arq.stat().st_size > 8_000_000:
-            linhas = arq.read_text(encoding="utf-8").splitlines()[-30000:]
-            arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
-        with open(arq, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "tipo": tipo,
-                                "unidade": sei_unidades.ativa(), **campos},
-                               ensure_ascii=False, default=str) + "\n")
+        linha = json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "tipo": tipo,
+                            "unidade": sei_unidades.ativa(), **campos}, ensure_ascii=False, default=str)
+        _anexar_log(arq, linha, 8_000_000, 30000, 0o644)
     except Exception:
         pass
 

@@ -21,6 +21,7 @@ Uso:
 Só stdlib (openpyxl opcional, usado apenas para achar o mês do arquivo da ANP).
 Arquivos baixados são dados não confiáveis: nada aqui os executa.
 """
+import fcntl
 import http.cookiejar
 import html
 import json
@@ -33,6 +34,9 @@ import unicodedata
 import urllib.parse
 import urllib.request
 import zipfile
+from contextlib import closing
+from tempfile import TemporaryDirectory
+from datetime import date
 
 MAX_BYTES = 200 * 1024 * 1024
 MAX_DESCOMPACTADO = 2 * 1024 ** 3     # zip/7z que descompacta acima disto é recusado (bomba de descompressão)
@@ -350,14 +354,15 @@ def _mes_anp_asfalto(xlsx):
         import openpyxl
     except ImportError:
         return None
-    wb = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)
     ultimo = None
-    for ws in wb.worksheets:
-        for row in ws.iter_rows(values_only=True):
-            for v in row:
-                if hasattr(v, "year") and v.year > 2000:
-                    ultimo = max(ultimo or v, v)
-    return f"{ultimo.year}-{ultimo.month:02d}" if ultimo else None
+    with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=True)) as wb:
+        for ws in wb.worksheets:
+            for row in ws.iter_rows(values_only=True):
+                for v in row:
+                    if isinstance(v, date) and v.year > 2000:
+                        mes = (v.year, v.month)
+                        ultimo = max(ultimo or mes, mes)
+    return f"{ultimo[0]}-{ultimo[1]:02d}" if ultimo else None
 
 
 def baixar_anp(dest):
@@ -536,24 +541,24 @@ def indexar_sinapi(xlsx, mes):
     """SINAPI_Referência: ISD/ICD (insumos) e CSD/CCD (composições), preço de GO. Nas composições o código
     está só na fórmula HYPERLINK (o valor gravado é 0): lê-se com data_only=False e tira-se do MATCH(…)."""
     import openpyxl
-    wb = openpyxl.load_workbook(xlsx, read_only=True, data_only=False)
-    dados = {}
-    for aba, (regime, tipo) in ABAS_SINAPI.items():
-        if aba not in wb.sheetnames:
-            continue
-        alvo = dados.setdefault(regime, {}).setdefault(tipo, {})
-        col = UF_COL[tipo]
-        for i, row in enumerate(wb[aba].iter_rows(min_row=11, values_only=True)):
-            if len(row) <= col:
+    with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=False)) as wb:
+        dados = {}
+        for aba, (regime, tipo) in ABAS_SINAPI.items():
+            if aba not in wb.sheetnames:
                 continue
-            cod = row[1]
-            if isinstance(cod, str) and cod.startswith("="):
-                m = re.search(r"MATCH\((\d+),", cod)
-                cod = m[1] if m else None
-            preco = row[col]
-            if cod in (None, "", 0) or not isinstance(preco, (int, float)):
-                continue
-            alvo[str(cod).strip()] = [round(float(preco), 4), str(row[2] or "")[:160], str(row[3] or "")]
+            alvo = dados.setdefault(regime, {}).setdefault(tipo, {})
+            col = UF_COL[tipo]
+            for i, row in enumerate(wb[aba].iter_rows(min_row=11, values_only=True)):
+                if len(row) <= col:
+                    continue
+                cod = row[1]
+                if isinstance(cod, str) and cod.startswith("="):
+                    m = re.search(r"MATCH\((\d+),", cod)
+                    cod = m[1] if m else None
+                preco = row[col]
+                if cod in (None, "", 0) or not isinstance(preco, (int, float)):
+                    continue
+                alvo[str(cod).strip()] = [round(float(preco), 4), str(row[2] or "")[:160], str(row[3] or "")]
     return _gravar_indice("SINAPI", mes, dados)
 
 
@@ -576,12 +581,12 @@ def indexar_sicro(pasta, mes):
         if tipo == "composicao" and "com desoneração" in nome:
             dados["_composicao_desonerada"] = True
         col = 9 if tipo == "equipamento" else 3            # equipamento: custo produtivo (J)
-        wb = openpyxl.load_workbook(arq, read_only=True, data_only=True)
-        itens = {}
-        for row in wb.worksheets[0].iter_rows(min_row=2, values_only=True):
-            if len(row) > col and row[0] and isinstance(row[col], (int, float)):
-                un = "h" if tipo == "equipamento" else str(row[2] or "")    # equipamento: col. C é a aquisição
-                itens[str(row[0]).strip()] = [round(float(row[col]), 4), str(row[1] or "")[:160], un]
+        with closing(openpyxl.load_workbook(arq, read_only=True, data_only=True)) as wb:
+            itens = {}
+            for row in wb.worksheets[0].iter_rows(min_row=2, values_only=True):
+                if len(row) > col and row[0] and isinstance(row[col], (int, float)):
+                    un = "h" if tipo == "equipamento" else str(row[2] or "")    # equipamento: col. C é a aquisição
+                    itens[str(row[0]).strip()] = [round(float(row[col]), 4), str(row[1] or "")[:160], un]
         for r in regimes:
             dados[r].setdefault(tipo, {}).update(itens)
     return _gravar_indice("SICRO", mes, dados)
@@ -592,13 +597,21 @@ def converter_xlsx(xls, timeout=3600):
     Pula se o .xlsx já existe e é mais novo. Devolve o caminho do .xlsx ou None."""
     xls = Path(xls)
     alvo = xls.with_suffix(".xlsx")
-    if alvo.exists() and alvo.stat().st_mtime >= xls.stat().st_mtime:
-        return alvo
-    perfil = RAIZ / ".lo_perfil"
-    subprocess.run(["nice", "-n", "19", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
-                    "--convert-to", "xlsx", "--outdir", str(xls.parent), str(xls)],
-                   capture_output=True, timeout=timeout)
-    return alvo if alvo.exists() else None
+    with alvo.with_suffix(".xlsx.lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        if alvo.exists() and alvo.stat().st_mtime >= xls.stat().st_mtime:
+            return alvo
+        with TemporaryDirectory(prefix=".sei-lo-", dir=alvo.parent) as tmp:
+            pasta = Path(tmp).resolve()
+            perfil = (pasta / "perfil").as_uri()
+            subprocess.run(["nice", "-n", "19", "soffice", f"-env:UserInstallation={perfil}", "--headless",
+                            "--convert-to", "xlsx", "--outdir", str(pasta), str(xls)],
+                           capture_output=True, timeout=timeout)
+            convertido = pasta / alvo.name
+            if not convertido.is_file():
+                return None
+            convertido.replace(alvo)
+            return alvo
 
 
 ROTULOS_GOINFRA = {"preco": ("PREÇO UNIT", "CUSTO UNIT", "VALOR COM ENCARGOS", "VL.PROD", "VL. PROD", "PRODUT", "TOTAL"),
@@ -610,38 +623,39 @@ def ler_goinfra(xlsx):
     O cabeçalho ("Código Auxiliar") se repete no meio do relatório; linhas de grupo (sem preço) ficam de fora.
     meta: regime (onerado/desonerado/None), mes (AAAA-MM), bdi (fração, só nos SERVIÇOS)."""
     import openpyxl
-    ws = openpyxl.load_workbook(xlsx, read_only=True, data_only=True).worksheets[0]
-    meta, itens, cols = {"regime": None, "mes": None, "bdi": None}, {}, None
-    for i, row in enumerate(ws.iter_rows(values_only=True), 1):
-        txt = [str(v).upper() if v is not None else "" for v in row]
-        junto = " ".join(txt)
-        if i <= 7:
-            if "COM DESONERA" in junto:
-                meta["regime"] = "desonerado"
-            elif "SEM DESONERA" in junto:
-                meta["regime"] = "onerado"
-            m = re.search(r"DATA BASE:\s*\d\d/(\d\d)/(\d{4})", junto)
-            if m:
-                meta["mes"] = f"{m[2]}-{m[1]}"
-            m = re.search(r"BDI:\s*([\d,]+)%", junto)
-            if m:
-                meta["bdi"] = float(m[1].replace(",", ".")) / 100
-        if any(t.startswith("CÓDIGO") for t in txt):
-            cols = {"codigo": next(j for j, t in enumerate(txt) if t.startswith("CÓDIGO"))}
-            for campo, chaves in ROTULOS_GOINFRA.items():
-                for chave in chaves:                         # a ordem das chaves é a preferência
-                    j = next((j for j, t in enumerate(txt) if chave in t), None)
-                    if j is not None:
-                        cols[campo] = j
-                        break
-            continue
-        if not cols or "preco" not in cols or len(row) <= cols["preco"]:
-            continue
-        cod, preco = row[cols["codigo"]], row[cols["preco"]]
-        if cod in (None, "") or not isinstance(preco, (int, float)):
-            continue
-        g = lambda c: str(row[cols[c]] or "").strip() if c in cols and len(row) > cols[c] else ""
-        itens[str(cod).strip()] = [round(float(preco), 4), g("descricao")[:160], g("unidade")]
+    with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=True)) as wb:
+        ws = wb.worksheets[0]
+        meta, itens, cols = {"regime": None, "mes": None, "bdi": None}, {}, None
+        for i, row in enumerate(ws.iter_rows(values_only=True), 1):
+            txt = [str(v).upper() if v is not None else "" for v in row]
+            junto = " ".join(txt)
+            if i <= 7:
+                if "COM DESONERA" in junto:
+                    meta["regime"] = "desonerado"
+                elif "SEM DESONERA" in junto:
+                    meta["regime"] = "onerado"
+                m = re.search(r"DATA BASE:\s*\d\d/(\d\d)/(\d{4})", junto)
+                if m:
+                    meta["mes"] = f"{m[2]}-{m[1]}"
+                m = re.search(r"BDI:\s*([\d,]+)%", junto)
+                if m:
+                    meta["bdi"] = float(m[1].replace(",", ".")) / 100
+            if any(t.startswith("CÓDIGO") for t in txt):
+                cols = {"codigo": next(j for j, t in enumerate(txt) if t.startswith("CÓDIGO"))}
+                for campo, chaves in ROTULOS_GOINFRA.items():
+                    for chave in chaves:                         # a ordem das chaves é a preferência
+                        j = next((j for j, t in enumerate(txt) if chave in t), None)
+                        if j is not None:
+                            cols[campo] = j
+                            break
+                continue
+            if not cols or "preco" not in cols or len(row) <= cols["preco"]:
+                continue
+            cod, preco = row[cols["codigo"]], row[cols["preco"]]
+            if cod in (None, "") or not isinstance(preco, (int, float)):
+                continue
+            g = lambda c: str(row[cols[c]] or "").strip() if c in cols and len(row) > cols[c] else ""
+            itens[str(cod).strip()] = [round(float(preco), 4), g("descricao")[:160], g("unidade")]
     return meta, itens
 
 

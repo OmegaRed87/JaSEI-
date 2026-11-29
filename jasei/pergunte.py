@@ -110,20 +110,30 @@ def responder_ja_sei(pergunta):
             return
         PERGUNTA["ativa"] = True
     unidade = sei_unidades.ativa()
-    while True:
-        try:
-            with sei_unidades.usar(unidade):      # a fila é drenada nesta thread: cada resposta na caixa de quem perguntou
-                if not _pergunta_bloqueada():
-                    _responder_ja_sei(pergunta)
-        except Exception as e:
-            N.evento("erro", onde="pergunta", erro=repr(e)[:300])
-            N.enviar(f"⚠️ Não consegui responder. Mande a pergunta de novo em alguns minutos.\n{e}")
-        with PERGUNTA["trava"]:
-            if not PERGUNTA["fila"]:
+    liberou = False
+    try:
+        while True:
+            try:
+                with sei_unidades.usar(unidade):      # a fila é drenada nesta thread: cada resposta na caixa de quem perguntou
+                    if not _pergunta_bloqueada():
+                        _responder_ja_sei(pergunta)
+            except Exception as e:
+                N.evento("erro", onde="pergunta", erro=repr(e)[:300])
+                try:
+                    N.enviar(f"⚠️ Não consegui responder. Mande a pergunta de novo em alguns minutos.\n{e}")
+                except Exception as envio:
+                    N.evento("erro", onde="aviso de falha da pergunta", erro=repr(envio)[:300])
+            with PERGUNTA["trava"]:
+                if not PERGUNTA["fila"]:
+                    PERGUNTA["ativa"] = False
+                    liberou = True
+                    return
+                chat, pergunta, unidade = PERGUNTA["fila"].pop(0)
+            N.ATUAL.chat = chat                         # a próxima resposta vai para quem perguntou
+    finally:
+        if not liberou:
+            with PERGUNTA["trava"]:
                 PERGUNTA["ativa"] = False
-                return
-            chat, pergunta, unidade = PERGUNTA["fila"].pop(0)
-        N.ATUAL.chat = chat                         # a próxima resposta vai para quem perguntou
 
 
 def restritos_ocultos(chat):
@@ -280,7 +290,7 @@ def _responder_ja_sei(pergunta):
            limite=lim_p, consumo=custo)
     botoes = None                                 # sem botões: a próxima mensagem já é outra pergunta
     if not resposta:
-        N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags_h(Q.explicar_claude(codigo or 1, "\n".join(bruto))),
+        N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(Q.explicar_claude(codigo or 1, "\n".join(bruto))),
                html=False, botoes=botoes)
         return
     pedacos = formatar_resposta(resposta)

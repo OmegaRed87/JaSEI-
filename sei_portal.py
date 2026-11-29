@@ -17,6 +17,7 @@ Conversa com a página:
 Onde fica: ~/sei_coleta/portal/recebendo/ID (em andamento; some depois de 24 h) e portal/fila/ID (completo,
 esperando a abertura do processo), cada um com pedido.json e os arquivos; portal/abertos/ID depois de aberto.
 """
+from sei_arquivo import caminho_atomico
 import hmac
 import html
 import json
@@ -25,6 +26,7 @@ import re
 import secrets
 import shutil
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -188,13 +190,15 @@ def conferir_teto_do_dia():
 
 def criar_pedido(dados, ip):
     p = validar_pedido(dados)
-    conferir_teto_do_dia()
     agora = time.time()
     with _trava:
+        conferir_teto_do_dia()
         (PASTA / "recebendo").mkdir(parents=True, exist_ok=True)
         for velho in (PASTA / "recebendo").iterdir():          # envio abandonado não ocupa disco para sempre
             if agora - velho.stat().st_mtime > VALIDADE_ABERTO:
                 shutil.rmtree(velho, ignore_errors=True)
+        for chave in [origem for origem, datas in _novos.items() if not datas or agora - datas[-1] >= 3600]:
+            _novos.pop(chave)
         recentes = [t for t in _novos.get(ip, []) if agora - t < 3600]
         if len(recentes) >= MAX_POR_HORA or sum(1 for _ in (PASTA / "recebendo").iterdir()) >= MAX_ABERTOS:
             raise Recusa(429, "Há muitos envios em andamento. Tente de novo em alguns minutos.")
@@ -221,44 +225,43 @@ def abrir_pedido(ident, token):
 
 def receber_parte(ident, token, doc_id, n, pos, total, nome, entrada, tamanho):
     """Grava uma parte de um arquivo. Na última, confere e dá ao arquivo o nome padronizado."""
-    pasta, pedido = abrir_pedido(ident, token)
-    doc = next((d for d in documentos_esperados(pedido["requerimento"]) if d["id"] == doc_id), None)
-    if not doc:
-        raise Recusa(400, "Este documento não faz parte do pedido.")
-    if not 0 <= n < (MAX_POR_DOCUMENTO if doc["varios"] else 1):
-        raise Recusa(400, f"{doc['nome']}: quantidade de arquivos acima do permitido.")
-    ext = Path(nome).suffix.lower().lstrip(".")
-    if ext not in doc["ext"]:
-        raise Recusa(415, f"{doc['nome']}: o arquivo precisa ser {' ou '.join(e.upper() for e in doc['ext'])}.")
-    if not 0 < total <= MAX_ARQUIVO:
-        raise Recusa(413, f"{doc['nome']}: o arquivo passa de {MAX_ARQUIVO // 2**20} MB ou está vazio.")
-    chave = f"{doc_id}/{n}"
-    parte = pasta / f".{doc_id}.{n}.parte"
-    outros = sum(a["tamanho"] for c, a in pedido["arquivos"].items() if c != chave)
-    outros += sum(f.stat().st_size for f in pasta.glob(".*.parte") if f != parte)   # envios ainda pela metade
-    if outros + total > MAX_PEDIDO:
-        raise Recusa(413, f"O pedido passa de {MAX_PEDIDO // 2**30} GB no total.")
-    if pos == 0:
-        parte.unlink(missing_ok=True)
-    if pos != (parte.stat().st_size if parte.exists() else 0) or pos + tamanho > total:
-        raise Recusa(409, f"{doc['nome']}: o envio do arquivo saiu de ordem. Tente de novo.")
-    inicio = entrada.read(min(tamanho, 8)) if pos == 0 else b""
-    if pos == 0 and not any(inicio.startswith(a) for a in ASSINATURAS[ext]):
-        raise Recusa(415, f"{doc['nome']}: o conteúdo de {limpo(nome, 60)} não é um arquivo {ext.upper()} válido.")
-    with open(parte, "ab") as f:
-        f.write(inicio)
-        falta = tamanho - len(inicio)
-        while falta:
-            bloco = entrada.read(min(falta, 256 * 1024))
-            if not bloco:
-                raise Recusa(400, "A conexão caiu no meio do arquivo. Tente de novo.")
-            f.write(bloco)
-            falta -= len(bloco)
-    if pos + tamanho < total:
-        return {"recebido": pos + tamanho}
-    final = f"{doc['padrao']} - {nome_de_arquivo(pedido['requerimento']['empreendimento'])}{f' {n + 1}' if n else ''}.{ext}"
     with _trava:
-        pedido = _ler(pasta)                                   # outro arquivo pode ter terminado nesse meio-tempo
+        pasta, pedido = abrir_pedido(ident, token)
+        doc = next((d for d in documentos_esperados(pedido["requerimento"]) if d["id"] == doc_id), None)
+        if not doc:
+            raise Recusa(400, "Este documento não faz parte do pedido.")
+        if not 0 <= n < (MAX_POR_DOCUMENTO if doc["varios"] else 1):
+            raise Recusa(400, f"{doc['nome']}: quantidade de arquivos acima do permitido.")
+        ext = Path(nome).suffix.lower().lstrip(".")
+        if ext not in doc["ext"]:
+            raise Recusa(415, f"{doc['nome']}: o arquivo precisa ser {' ou '.join(e.upper() for e in doc['ext'])}.")
+        if not 0 < total <= MAX_ARQUIVO:
+            raise Recusa(413, f"{doc['nome']}: o arquivo passa de {MAX_ARQUIVO // 2**20} MB ou está vazio.")
+        chave = f"{doc_id}/{n}"
+        parte = pasta / f".{doc_id}.{n}.parte"
+        outros = sum(a["tamanho"] for c, a in pedido["arquivos"].items() if c != chave)
+        outros += sum(f.stat().st_size for f in pasta.glob(".*.parte") if f != parte)   # envios ainda pela metade
+        if outros + total > MAX_PEDIDO:
+            raise Recusa(413, f"O pedido passa de {MAX_PEDIDO // 2**30} GB no total.")
+        if pos == 0:
+            parte.unlink(missing_ok=True)
+        if pos != (parte.stat().st_size if parte.exists() else 0) or pos + tamanho > total:
+            raise Recusa(409, f"{doc['nome']}: o envio do arquivo saiu de ordem. Tente de novo.")
+        inicio = entrada.read(min(tamanho, 8)) if pos == 0 else b""
+        if pos == 0 and not any(inicio.startswith(a) for a in ASSINATURAS[ext]):
+            raise Recusa(415, f"{doc['nome']}: o conteúdo de {limpo(nome, 60)} não é um arquivo {ext.upper()} válido.")
+        with open(parte, "ab") as f:
+            f.write(inicio)
+            falta = tamanho - len(inicio)
+            while falta:
+                bloco = entrada.read(min(falta, 256 * 1024))
+                if not bloco:
+                    raise Recusa(400, "A conexão caiu no meio do arquivo. Tente de novo.")
+                f.write(bloco)
+                falta -= len(bloco)
+        if pos + tamanho < total:
+            return {"recebido": pos + tamanho}
+        final = f"{doc['padrao']} - {nome_de_arquivo(pedido['requerimento']['empreendimento'])}{f' {n + 1}' if n else ''}.{ext}"
         antigo = pedido["arquivos"].get(chave)
         if antigo:
             (pasta / antigo["arquivo"]).unlink(missing_ok=True)
@@ -270,20 +273,20 @@ def receber_parte(ident, token, doc_id, n, pos, total, nome, entrada, tamanho):
         pedido["arquivos"][chave] = {"documento": doc_id, "arquivo": final, "original": limpo(nome, 120),
                                      "tamanho": total, "restrito": doc["restrito"]}
         _gravar(pasta, pedido)
-    return {"recebido": total, "arquivo": final}
+        return {"recebido": total, "arquivo": final}
 
 
 def enviar_pedido(ident, token):
     """Fecha o pedido: só passa para a fila com todos os documentos obrigatórios."""
-    pasta, pedido = abrir_pedido(ident, token)
-    tem = {a["documento"] for a in pedido["arquivos"].values()}
-    faltam = [d["nome"] for d in documentos_esperados(pedido["requerimento"]) if d["obrigatorio"] and d["id"] not in tem]
-    if not any(campo.startswith("art-") for campo in tem):
-        faltam.append("ART ou RRT (ao menos uma)")
-    conferir_teto_do_dia()
-    if faltam:
-        raise Recusa(422, "Faltam documentos obrigatórios.", pendencias=faltam)
     with _trava:
+        pasta, pedido = abrir_pedido(ident, token)
+        tem = {a["documento"] for a in pedido["arquivos"].values()}
+        faltam = [d["nome"] for d in documentos_esperados(pedido["requerimento"]) if d["obrigatorio"] and d["id"] not in tem]
+        if not any(campo.startswith("art-") for campo in tem):
+            faltam.append("ART ou RRT (ao menos uma)")
+        conferir_teto_do_dia()
+        if faltam:
+            raise Recusa(422, "Faltam documentos obrigatórios.", pendencias=faltam)
         for sobra in pasta.glob(".*.parte"):
             sobra.unlink(missing_ok=True)
         # reaprovação não abre sozinha: um analista confere antes o processo original
@@ -408,14 +411,17 @@ def gerar_requerimento(pasta):
     historia = pymupdf.Story(html=texto_do_requerimento(pedido), user_css=estilo)
     folha = pymupdf.paper_rect("a4")
     area = folha + (60, 60, -60, -60)
-    saida = pymupdf.DocumentWriter(str(pasta / nome))
-    resta = True
-    while resta:
-        pagina = saida.begin_page(folha)
-        resta, _ = historia.place(area)
-        historia.draw(pagina)
-        saida.end_page()
-    saida.close()
+    with caminho_atomico(pasta / nome) as temporario:
+        saida = pymupdf.DocumentWriter(str(temporario))
+        try:
+            resta = True
+            while resta:
+                pagina = saida.begin_page(folha)
+                resta, _ = historia.place(area)
+                historia.draw(pagina)
+                saida.end_page()
+        finally:
+            saida.close()
     return nome
 
 
@@ -541,8 +547,11 @@ class Atendente(BaseHTTPRequestHandler):
         self.wfile.write(dados)
 
     def _atender(self, acao):
-        tamanho = int(self.headers.get("Content-Length") or 0)
         self._lido = 0
+        try:
+            tamanho = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._responder(400, {"erro": "Pedido mal formado."})
         if tamanho < 0:
             return self._responder(400, {"erro": "Pedido mal formado."})
         try:
@@ -609,13 +618,19 @@ class Atendente(BaseHTTPRequestHandler):
             if not 0 < tamanho <= MAX_PARTE:
                 raise Recusa(413, "Parte do arquivo grande demais.")
 
-            class Contada:                                     # para _atender saber quanto ainda falta ler
-                def read(_, k):
-                    bloco = self.rfile.read(k)
+            token = self.headers.get("X-Pedido-Token")
+            with _trava:
+                abrir_pedido(partes[1], token)
+            # Lê a rede antes de tomar a trava de disco, sem acumular o corpo em memória.
+            with tempfile.TemporaryFile() as entrada:
+                while self._lido < tamanho:
+                    bloco = self.rfile.read(min(tamanho - self._lido, 256 * 1024))
+                    if not bloco:
+                        raise Recusa(400, "A conexão caiu no meio do arquivo. Tente de novo.")
                     self._lido += len(bloco)
-                    return bloco
-            return receber_parte(partes[1], self.headers.get("X-Pedido-Token"), partes[3], n, pos, total, nome,
-                                 Contada(), tamanho)
+                    entrada.write(bloco)
+                entrada.seek(0)
+                return receber_parte(partes[1], token, partes[3], n, pos, total, nome, entrada, tamanho)
         self._atender(acao)
 
 

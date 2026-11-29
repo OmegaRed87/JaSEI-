@@ -19,6 +19,9 @@ Uso no terminal:
   python sei_dom.py --baixar [dd/mm]    baixa a edição mais recente (ou a do dia) e mostra o resumo do texto
   python sei_dom.py --buscar termo      pesquisa nas edições guardadas
 """
+from sei_arquivo import gravar_atomico
+from copy import deepcopy
+import fcntl
 import hashlib
 import json
 import re
@@ -26,7 +29,6 @@ import os
 import shutil
 import subprocess
 import sys
-import threading
 import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -139,7 +141,8 @@ def expediente_no_texto(texto, ano):
     t = re.sub(r"\s+", " ", normalizar(texto)).replace("º", "o").replace("°", "o")
     pos = 0
     for frase in re.split(r"(?<=[.;])\s+(?=art\b|[a-z])", t):
-        inicio, pos = t.find(frase, pos), pos + len(frase)
+        inicio = t.find(frase, pos)
+        pos = inicio + len(frase)
         datas = _datas(frase, ano)
         if not datas or _RE_OUTRO_PODER.search(t[max(0, inicio - 1500):inicio + len(frase)]):
             continue                             # ato da Câmara, TCM, MP…: não muda o expediente da Prefeitura
@@ -227,6 +230,12 @@ def rotulo_dia(d):
 
 
 # ---------------------------------------------------------------- estado
+class EstadoDOM(dict):
+    def __init__(self, dados):
+        super().__init__(dados)
+        self.original = deepcopy(dados)
+
+
 def ler_estado():
     try:
         e = json.loads(ARQ_ESTADO.read_text(encoding="utf-8"))
@@ -243,14 +252,24 @@ def ler_estado():
     e.setdefault("ultimo", "")                     # dia da edição mais recente baixada (aaaa-mm-dd)
     e.setdefault("dia_ok", "")                     # dia em que a edição de hoje já foi achada
     e.setdefault("extras", [])                     # feriados extras
-    return e
+    return EstadoDOM(e)
 
 
 def gravar_estado(e):
     ARQ_ESTADO.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ARQ_ESTADO.with_name(f"{ARQ_ESTADO.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    tmp.write_text(json.dumps(e, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(ARQ_ESTADO)
+    with ARQ_ESTADO.with_suffix(".lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        estado = e
+        if isinstance(e, EstadoDOM):
+            estado = ler_estado()
+            for k in e.original.keys() - e.keys():
+                estado.pop(k, None)
+            estado.update({k: v for k, v in e.items() if k not in e.original or e.original[k] != v})
+        gravar_atomico(ARQ_ESTADO, json.dumps(estado, ensure_ascii=False, indent=1))
+        if isinstance(e, EstadoDOM):
+            e.clear()
+            e.update(estado)
+            e.original = deepcopy(dict(estado))
 
 
 # ---------------------------------------------------------------- download e extração
@@ -371,7 +390,7 @@ def extrair(dados):
         try:
             import pymupdf as fitz
         except ImportError:
-            import pymupdf as fitz
+            import fitz
         pdf = fitz.open(stream=dados, filetype="pdf")
         paginas, sem_texto, ocr = [], [], _ocr_disponivel()
         for i, pg in enumerate(pdf, 1):
@@ -443,11 +462,11 @@ def guardar_edicao(dia, num, suf, dados):
     pasta = pasta_do_dia(dia)
     pasta.mkdir(parents=True, exist_ok=True)
     nome = nome_edicao(num, suf)
-    (pasta / f"edicao-{nome}.pdf").write_bytes(dados)
+    gravar_atomico(pasta / f"edicao-{nome}.pdf", dados)
     info = extrair(dados)
     ed = {"dia": dia.isoformat(), "num": num, "suf": suf, "url": url(dia, num, suf), "baixado": datetime.now().isoformat(timespec="minutes"),
           **info}
-    (pasta / f"edicao-{nome}.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
+    gravar_atomico(pasta / f"edicao-{nome}.json", json.dumps(ed, ensure_ascii=False))
     return ed
 
 
@@ -871,10 +890,10 @@ def ler_leitura(eds, chave):
         return None
 
 
-def gravar_leitura(eds, chave, d):
-    arq = caminho_leitura(eds, chave)
+def gravar_leitura(eds, chave, d, arq=None):
+    arq = arq or caminho_leitura(eds, chave)
     arq.parent.mkdir(parents=True, exist_ok=True)
-    arq.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    gravar_atomico(arq, json.dumps(d, ensure_ascii=False, indent=1))
 
 
 def cobertura(eds, uni, partes_lidas, linhas):
@@ -944,13 +963,19 @@ def instrucao_final(pedido, dia, eds, palavras):
         "pedido exigir mais.")
 
 
-def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=lambda: False, refazer=False):
+def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=lambda: False, refazer=False, arq=None):
     """Lê a edição inteira e devolve o resultado (dict). rodar(instrucao, texto) -> (ok, resposta) chama o Claude.
     O andamento fica salvo a cada parte: se parar (cota, erro ou ⏹️), a próxima chamada continua de onde parou.
     Resultado: {"ok", "final", "cobertura", "texto_cobertura", "chave", "parou", "reaproveitada", "nada"}."""
     dia = date.fromisoformat(eds[0]["dia"])
     chave = chave_leitura(eds, pedido, palavras)
-    salvo = None if refazer else ler_leitura(eds, chave)
+    salvo = None if refazer or arq else ler_leitura(eds, chave)
+
+    def gravar():
+        if arq:
+            gravar_leitura(eds, chave, d, arq=arq)
+        else:
+            gravar_leitura(eds, chave, d)
     partes, uni = montar_partes(eds)
     if salvo and salvo.get("final") and not salvo.get("cobertura", {}).get("faltam"):
         return {"ok": True, "final": salvo["final"], "cobertura": salvo["cobertura"], "chave": chave, "parou": "",
@@ -960,8 +985,9 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
     d = salvo or {"pedido": pedido, "dia": dia.isoformat(), "inicio": datetime.now().isoformat(timespec="minutes"),
                   "partes": {}, "linhas": {}}
     if len(d.get("partes", {})) and int(next(iter(d["partes"].values())).get("total", len(partes))) != len(partes):
-        d["partes"], d["linhas"] = {}, {}         # o fatiamento mudou (versão nova): começa de novo
+        d["partes"], d["linhas"], d["continuacoes"] = {}, {}, {}  # mudou o fatiamento: começa de novo
     linhas = {k: tuple(v) for k, v in d.get("linhas", {}).items()}
+    pendentes = d.setdefault("continuacoes", {})
     parou = ""
     for p in partes:
         reg = d["partes"].get(str(p["n"]), {})
@@ -981,15 +1007,20 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
                 break
             novas, faltam = ler_resposta_parte(resp, pedir)
             for uid, extra in novas.pop("_mais", {}).items():
-                if uid in linhas and extra not in linhas[uid][1]:
-                    rel, ant = linhas[uid]
-                    linhas[uid] = (rel or "★" in extra, f"{ant} (continua:) {extra}")
+                if uid in uni and extra not in pendentes.setdefault(uid, []):
+                    pendentes[uid].append(extra)
             linhas.update(novas)
+            for uid in pendentes.keys() & linhas.keys():
+                rel, ant = linhas[uid]
+                for extra in pendentes.pop(uid):
+                    if extra not in ant:
+                        rel, ant = rel or "★" in extra, f"{ant} (continua:) {extra}"
+                linhas[uid] = (rel, ant)
             reg = {"ok": not faltam, "fim": fim_conferido(resp, p), "total": p["total"],
                    "ids": p["ids"], "faltam": faltam, "quando": datetime.now().isoformat(timespec="minutes")}
             d["partes"][str(p["n"])] = reg
             d["linhas"] = {k: list(v) for k, v in linhas.items()}
-            gravar_leitura(eds, chave, d)
+            gravar()
             if not faltam:
                 break
             tentativas += 1
@@ -1002,7 +1033,7 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
     if parou:
         res["texto_cobertura"] = (f"⏳ Lidos até agora: {cob['lidos']} de {cob['atos']} itens "
                                   f"({sum(1 for p in d['partes'].values() if p.get('ok'))} de {len(partes)} partes).")
-        gravar_leitura(eds, chave, d)
+        gravar()
         return res
     if pedido == "padrao" and not any(rel for rel, _ in linhas.values()):
         final, nada = "NADA_RELEVANTE", True       # sem ★: não gasta a chamada final
@@ -1013,12 +1044,12 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
         if not ok:
             res["parou"] = final or "o Claude não respondeu"
             res["texto_cobertura"] = "⏳ Todas as partes foram lidas; faltou só escrever o resumo."
-            gravar_leitura(eds, chave, d)
+            gravar()
             return res
         final = final.strip()
         nada = final.upper().startswith("NADA_RELEVANTE")
     d.update(final=final, fim=datetime.now().isoformat(timespec="minutes"))
-    gravar_leitura(eds, chave, d)
+    gravar()
     res.update(ok=True, final=final, nada=nada, fim=d["fim"])
     return res
 

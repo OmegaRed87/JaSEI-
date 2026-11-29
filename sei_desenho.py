@@ -360,13 +360,13 @@ def camadas(d):
             nome = str(c.get("camada") or "").lower()
             p.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{larg * 0.38:.1f}" height="{max(e * esc, 3):.1f}" '
                      f'fill="{tons.get(nome, "#ddd")}" stroke="{COR["traco"]}"/>')
-            cbr = s.get("cbr", {}).get(nome)
+            cbr = (s.get("cbr") or {}).get(nome)
             p.append(_txt(x + larg * 0.41, y + max(e * esc, 3) / 2 + 4,
                           f"{c.get('camada')}: {num(e, 1)} cm" + (f" · CBR {num(cbr, 0)}%" if cbr is not None else ""),
                           "start", tam=10))
             y += max(e * esc, 3)
         p.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{larg * 0.38:.1f}" height="18" fill="{COR["solo"]}" stroke="{COR["suave"]}"/>')
-        sl = s.get("cbr", {}).get("subleito")
+        sl = (s.get("cbr") or {}).get("subleito")
         p.append(_txt(x + larg * 0.41, y + 13, "subleito" + (f" · CBR {num(sl, 0)}%" if sl is not None else ""), "start",
                       cor="suave", tam=10))
     return _svg(p, "Seção do pavimento")

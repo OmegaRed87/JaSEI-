@@ -80,7 +80,9 @@ def tratar(msg):
     RT.avisar_rotina_em_curso(chat)
     if not comando.startswith("/start"):
         MN.garantir_teclado(chat)
-    if (N.ESPERAS.get(chat) or {}).get("acao") == "senha_assinatura" and not texto.startswith("/"):
+    if texto.startswith("/"):
+        MN.cancelar_senha_assinatura(chat)
+    if (N.ESPERAS.get(chat) or {}).get("acao") == "senha_assinatura":
         N.registrar("assinatura", "senha informada (não registrada)")
     else:
         N.registrar(comando if comando.startswith("/") else "texto", texto[:150])
@@ -368,8 +370,10 @@ def tratar_botao(cq):
         return
     if acao == "aj":                             # menus da ajuda: edita a mesma mensagem
         MN.mostrar_menu(resto, msg_id)
-    elif acao == "cx" and resto in ("continuar", "encerrar"):   # 📡 queda de conexão: continuar ou encerrar
-        if not RT.resolver_queda(resto):                           # (antes deste ramo, o da caixa engolia o botão)
+    elif acao == "cx" and resto.partition(":")[0] in ("continuar", "encerrar"):
+        decisao, _, geracao = resto.partition(":")
+        vigente = not geracao or re.fullmatch(r"[0-9]{1,12}", geracao)
+        if not vigente or not RT.resolver_queda(decisao, qid=int(geracao) if geracao else None):
             CM.trocar_botoes(msg_id, {"inline_keyboard": []})
     elif acao == "cx":                           # caixa: página e filtro
         pag, _, filtro = resto.partition(":")

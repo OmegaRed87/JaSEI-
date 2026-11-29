@@ -156,7 +156,7 @@ class Indice(unittest.TestCase):
         self.patches = [mock.patch.object(T, "PASTA_UNIDADE", self.pasta),
                         mock.patch.object(T, "ANALITICO", Path(self.tmp) / "analitico"),
                         mock.patch.object(T, "INDICE", Path(self.tmp) / "indice"),
-                        mock.patch.object(P, "_xlsx_de", lambda caminho: self.sud),
+                        mock.patch.object(P, "_xlsx_de", lambda caminho, pasta: self.sud),
                         mock.patch.object(P, "_arq", lambda fonte: {"SUDECAP_CONSULTORIA": self.sud,
                                                                       "DERMG": self.der}.get(fonte))]
         for p in self.patches:

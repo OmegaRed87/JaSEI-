@@ -88,16 +88,20 @@ def teclado(dica=""):
     return teclado_fixo(dica=dica)
 
 
+TECLADO_TRAVA = threading.Lock()
+
+
 def garantir_teclado(chat, so_marcar=False):
     """Quem ainda não recebeu o teclado fixo desta versão recebe uma vez (sem precisar mandar /start)."""
     try:
-        arq = N.BASE / "estado" / "_teclado.json"
-        d = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
-        if d.get(str(chat)) == TECLADO_VERSAO:
-            return
-        d[str(chat)] = TECLADO_VERSAO
-        arq.parent.mkdir(parents=True, exist_ok=True)
-        N._gravar_json_atomico(arq, d)
+        with TECLADO_TRAVA:
+            arq = N.BASE / "estado" / "_teclado.json"
+            d = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+            if d.get(str(chat)) == TECLADO_VERSAO:
+                return
+            d[str(chat)] = TECLADO_VERSAO
+            arq.parent.mkdir(parents=True, exist_ok=True)
+            N._gravar_json_atomico(arq, d)
     except Exception as e:
         print(f"(teclado fixo: {e})")
         return
@@ -684,7 +688,7 @@ def resumo_rapido():
     except Exception:
         txt = ""
     if N.tarefa.ocupada():
-        txt += f"\n⏳ Fazendo agora: <b>{N.tarefa.nome}</b>"
+        txt += f"\n⏳ Fazendo agora: <b>{N.esc(N.tarefa.nome)}</b>"
     return txt
 
 
@@ -724,14 +728,21 @@ def conversa(texto, nome=""):
     return False
 
 
+def cancelar_senha_assinatura(chat):
+    if (N.ESPERAS.get(chat) or {}).get("acao") == "senha_assinatura":
+        N.ESPERAS.pop(chat, None)
+
+
 def texto_livre(texto, nome=""):
     """Mensagem sem comando: botão do teclado fixo, resposta a pergunta, conversa, número, Diário ou, no resto,
     pergunta ao Já SEI!"""
     dado = botao_do_rotulo(texto)
+    rotulo = ROTULOS_FIXOS.get(texto.strip().lower())
+    if dado or rotulo:
+        cancelar_senha_assinatura(N.chat_atual())
     if dado:                                           # botão do teclado fixo = o mesmo botão do Início
         RO.tratar_botao({"id": "", "data": dado, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
         return
-    rotulo = ROTULOS_FIXOS.get(texto.strip().lower())
     if rotulo:
         if rotulo.startswith("/"):
             RO.tratar({"chat": {"id": N.chat_atual()}, "text": rotulo})

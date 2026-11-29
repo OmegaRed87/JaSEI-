@@ -617,8 +617,7 @@ def cmd_varrer(texto):
     def pode_entrar_e_repetir():
         """Entrar no SEI e repetir a varredura: uma vez a cada ENTRAR_E_REPETIR_MIN. Cada repetição é um /varrer novo,
         então a marca fica fora dele; sem ela, um SEI que aceita o login e derruba a varredura repetiria sem fim."""
-        return (N.ENTRAR_SOZINHO and SC.tem_credencial() and not estado_var.get("tentou_login")
-                and time.time() - ENTROU_E_REPETIU["em"] > ENTRAR_E_REPETIR_MIN * 60)
+        return (N.ENTRAR_SOZINHO and SC.tem_credencial() and time.time() - ENTROU_E_REPETIU["em"] > ENTRAR_E_REPETIR_MIN * 60)
 
     def fim(codigo, ultimas):
         if codigo != 0 and lista_incompleta(ultimas):      # repetir daria no mesmo: avisa e segue com o que há
@@ -640,7 +639,7 @@ def cmd_varrer(texto):
             return
         if (RT.ROTINA["em_curso"] and not RT.ROTINA.get("analisando_caixas")) and codigo == 6 and not unico:
             painel.concluir(N.MSG_NAVEGADOR_OCUPADO + " A rotina da noite espera e continua depois.", "⏳")
-            N.em_thread(RT.varrer_na_rotina)
+            N.em_thread(RT.depois_da_tarefa, RT.varrer_na_rotina)
             return
         if codigo == 6:
             painel.concluir(N.MSG_NAVEGADOR_OCUPADO + " Peça de novo em alguns minutos.", "⏳")
@@ -649,9 +648,9 @@ def cmd_varrer(texto):
             texto_erro, _ = SC.explicar_coleta(codigo, ultimas)
             if codigo == 3 and pode_entrar_e_repetir():
                 painel.concluir(texto_erro + " Vou entrar no SEI e começar de novo.", "🔑")
-                N.tarefa.proc, N.tarefa.nome = None, ""
-                if SC.entrar_no_sei(avisar=False):
-                    estado_var["tentou_login"] = True
+                with N.tarefa.trava:
+                    N.tarefa.proc = None
+                if SC.entrar_no_sei(avisar=False, vaga_reservada=True):
                     ENTROU_E_REPETIU["em"] = time.time()
                     N.em_thread(RT.depois_da_tarefa, cmd_varrer, texto)
                     return
@@ -679,6 +678,7 @@ def cmd_varrer(texto):
             if codigo == 0 and N.ANALISE_ATIVA and N.ANALISAR_APOS_VARRER and AN.precisa_analisar(numeros[0]):
                 painel.atualizar(None, etapa="🧠 Processo lido · o Claude está analisando",
                                  detalhe="leva alguns minutos; não há como saber quanto falta", forcar=True)
+                N.tarefa.chrome = False
                 ok, erro = AN.analisar_processo_agora(numeros[0], painel)
                 aviso = "" if ok else f"⚠️ A análise não terminou: {erro}\nAbaixo, os dados lidos no SEI. Peça a análise de novo pelo cartão."
                 painel.concluir(("Processo lido no SEI e analisado." if ok else "Processo lido no SEI; a análise não terminou.")
@@ -698,16 +698,16 @@ def cmd_varrer(texto):
             if analisar:
                 N.tarefa.nome, N.tarefa.parar = "análise da caixa", False
                 N.tarefa.chrome = False              # a análise não usa o Chrome: a sessão pode ser conferida
-                AN.analisar_caixa_em_lotes()          # na mesma tarefa; uma barra nova só para a análise
+                AN.analisar_caixa_em_lotes(manter_tarefa=True)  # na mesma tarefa; uma barra nova só para a análise
             else:
                 gerar_planilha_silenciosa()        # 2026-10-23.2: a planilha só vai quando pedida (/planilha)
                 if (RT.ROTINA["em_curso"] and not RT.ROTINA.get("analisando_caixas")):
-                    N.em_thread(RT.rotina_continuar)
+                    N.em_thread(RT.depois_da_tarefa, RT.rotina_continuar)
         elif any(x.startswith("PARADO:") for x in ultimas) and pode_entrar_e_repetir():
             painel.concluir("O login no SEI caiu no meio. Vou entrar de novo e continuar de onde parei.", "🔑")
-            N.tarefa.proc, N.tarefa.nome = None, ""
-            if SC.entrar_no_sei(avisar=False):
-                estado_var["tentou_login"] = True
+            with N.tarefa.trava:
+                N.tarefa.proc = None
+            if SC.entrar_no_sei(avisar=False, vaga_reservada=True):
                 ENTROU_E_REPETIU["em"] = time.time()
                 N.em_thread(RT.depois_da_tarefa, cmd_varrer, texto)
             else:
@@ -990,7 +990,7 @@ def enviar_novidades(cabecalho="", *, dia=None):
         msgs = resumo.novidades_mensagens(cabecalho) if dia is None else resumo.novidades_mensagens(cabecalho, dia=dia)
     except Exception as e:
         if not N.tarefa_interrompida():
-            N.enviar(f"❌ Não consegui montar as novidades. Tente de novo; se o erro continuar, avise o administrador. ({e})",
+            N.enviar(f"❌ Não consegui montar as novidades. Tente de novo; se o erro continuar, avise o administrador. ({N.h_(e)})",
                      html=True)
         return False
     prefixo = prefixo_aviso(N.chat_atual())

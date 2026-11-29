@@ -210,6 +210,9 @@ def linhas_do_artigo(rel, numero, letra=""):
 
 def _expande(d):
     """"I a III" -> "I, II, III" (para o inciso do meio não se perder)."""
+    d = re.sub(r"\bal[íi]neas\s+([a-z]\b(?:(?:\s*,\s*|\s+e\s+)[a-z]\b)*)",
+               lambda m: " ".join("alínea " + letra for letra in re.split(r"\s*,\s*|\s+e\s+", m[1], flags=re.I)),
+               d or "", flags=re.I)
     return re.sub(r"\b([IVXLC]{1,6})\s+a\s+([IVXLC]{1,6})\b",
                   lambda m: ", ".join(_ROMANOS[k] for k in range(_romano(m.group(1)), _romano(m.group(2)) + 1))
                   if 0 < _romano(m.group(1)) < _romano(m.group(2)) < 40 else m.group(0), d or "")
@@ -227,7 +230,7 @@ def selecionar(linhas, detalhe=""):
         return []
     eh_inciso = lambda l: re.match(r"[IVXLC]{1,6}\s*[-–]", l)
     idx, inciso_atual = [0], None
-    for tok in re.finditer(r"§\s*(\d+)|par[áa]grafo\s+[úu]nico|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b([IVXLC]{1,6})\b",
+    for tok in re.finditer(r"§\s*(\d+)|par[áa]grafo\s+[úu]nico|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b((?-i:[IVXLC]{1,6}))\b",
                            _expande(detalhe), re.I):
         par, al1, al2, inc = tok.group(1), tok.group(2), tok.group(3), tok.group(4)
         if inc:
@@ -372,7 +375,7 @@ def _junta_detalhes(dets):
     incisos, outros = {}, []
     for d in dets:
         atual = None
-        for tok in re.finditer(r"§\s*(\d+)|(par[áa]grafo\s+[úu]nico)|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b([IVXLC]{1,6})\b",
+        for tok in re.finditer(r"§\s*(\d+)|(par[áa]grafo\s+[úu]nico)|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b((?-i:[IVXLC]{1,6}))\b",
                                _expande(d), re.I):
             par, pu, al1, al2, inc = tok.groups()
             if inc:

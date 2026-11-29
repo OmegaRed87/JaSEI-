@@ -256,12 +256,14 @@ def uma_instancia():
     """Dois robôs com o mesmo token disputam as mensagens e respondem coisas trocadas."""
     import fcntl
     global _TRAVA_BOT
-    _TRAVA_BOT = open(N.BASE / ".sei_bot.lock", "w")
+    _TRAVA_BOT = open(N.BASE / ".sei_bot.lock", "a")
     try:
         fcntl.flock(_TRAVA_BOT, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _TRAVA_BOT.truncate(0)
         _TRAVA_BOT.write(str(__import__("os").getpid()))
         _TRAVA_BOT.flush()
     except OSError:
+        _TRAVA_BOT.close()
         print("Outro sei_bot.py já está rodando (serviço sei-bot ou terminal). Saindo.")
         sys.exit(0)
 

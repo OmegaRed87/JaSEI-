@@ -5,6 +5,7 @@ import functools
 import hashlib
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
+import fcntl
 import json
 import os
 import re
@@ -356,22 +357,25 @@ def aprender_exigencias(arq, a):
     if not isinstance(novas, list) or not novas:
         return 0
     banco = sei_unidades.estado("banco_exigencias_aprendidas.md")
-    atual = banco.read_text(encoding="utf-8") if banco.exists() else (
-        "# Exigências aprendidas nas diligências (gravado pelo robô a partir das análises)\n\n"
-        "| Exigência | Quem cobrou | Processo / documento | Fundamento | Data |\n|---|---|---|---|---|\n")
-    cel = lambda v: re.sub(r"\s+", " ", str(v or "")).replace("|", "/").strip()[:400]
-    linhas = []
-    for e in novas:
-        if not isinstance(e, dict) or not cel(e.get("exigencia")):
-            continue
-        chave = f"| {cel(e.get('exigencia'))} | {cel(e.get('quem'))} | {arq.parent.name}"
-        if chave in atual or any(l.startswith(chave) for l in linhas):
-            continue
-        linhas.append(f"{chave} {cel(e.get('documento'))} | {cel(e.get('fundamento'))} | "
-                      f"{datetime.now():%d/%m/%Y} |")
-    if linhas:
-        banco.write_text(atual + "\n".join(linhas) + "\n", encoding="utf-8")
-    return len(linhas)
+    banco.parent.mkdir(parents=True, exist_ok=True)
+    with banco.with_suffix(".lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        atual = banco.read_text(encoding="utf-8") if banco.exists() else (
+            "# Exigências aprendidas nas diligências (gravado pelo robô a partir das análises)\n\n"
+            "| Exigência | Quem cobrou | Processo / documento | Fundamento | Data |\n|---|---|---|---|---|\n")
+        cel = lambda v: re.sub(r"\s+", " ", str(v or "")).replace("|", "/").strip()[:400]
+        linhas = []
+        for e in novas:
+            if not isinstance(e, dict) or not cel(e.get("exigencia")):
+                continue
+            chave = f"| {cel(e.get('exigencia'))} | {cel(e.get('quem'))} | {arq.parent.name}"
+            if chave in atual or any(l.startswith(chave) for l in linhas):
+                continue
+            linhas.append(f"{chave} {cel(e.get('documento'))} | {cel(e.get('fundamento'))} | "
+                          f"{datetime.now():%d/%m/%Y} |")
+        if linhas:
+            N._gravar_texto_atomico(banco, atual + "\n".join(linhas) + "\n")
+        return len(linhas)
 
 
 def carimbar_modelo(numero, inicio):
@@ -401,7 +405,9 @@ def carimbar_lote(inicio):
     for arq in (sei_unidades.raiz() / "caixa").glob("????-??-??/*/analise.json"):
         try:
             if arq.stat().st_mtime >= inicio - 5:
-                carimbar_arquivo(arq, modelo_se_faltar=True, profunda=False)   # o lote nunca é profunda
+                with RT.trava_processo(arq.parent.name):
+                    if arq.stat().st_mtime >= inicio - 5:
+                        carimbar_arquivo(arq, modelo_se_faltar=True, profunda=False)   # o lote nunca é profunda
         except Exception as e:
             print(f"(carimbo de {arq.parent.name}: {e})", flush=True)
 
@@ -788,7 +794,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
     while True:
         if time.time() >= _prazo_claude(N.tarefa_atual()):
             return -3, "Fim do horário da rotina."
-        if N.tarefa_atual() is N.analise_da_fila and N.tarefa_atual().parar:
+        if N.tarefa_atual().parar and (N.tarefa_atual() is N.analise_da_fila or N.tarefa_atual().ocupada()):
             return -3, "Análise interrompida."
         if N.KILL["ativo"]:
             N.evento("claude_reservado", comando=comando, motivo="kill switch", tarefa=N.tarefa_atual().nome)
@@ -813,7 +819,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
                 codigo = 1
                 if teto:
                     saida = "budget: " + saida
-        if codigo != -1 or time.time() - inicio > 10:
+        if codigo != -3 and (codigo != -1 or time.time() - inicio > 10):
             Q.registrar_uso_claude(inicio, saida, lim, custo, tipo)
         N.evento("claude", comando=comando, segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
                tarefa=N.tarefa_atual().nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
@@ -1491,7 +1497,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                         break
                     time.sleep(1)
                 if Q.PLANO["ok"] and Q.PLANO["dados"].get("lido_em", "") >= datetime.fromtimestamp(inicio).isoformat():
-                    N.enviar(Q.texto_plano_agora().replace("Plano do Claude agora", "Plano depois desta análise"),
+                    N.enviar(Q.texto_plano_agora().replace("Limite de uso do Claude agora", "Plano depois desta análise"),
                            html=True)
         finally:
             N.tarefa_atual().liberar()
@@ -1589,20 +1595,21 @@ def novidades_pendentes(*, dia=None):
     return faltam
 
 
-def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False):
+def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False,
+                            *, manter_tarefa=False):
     acompanha_rotina = not RT.ROTINA.get("analisando_caixas")
     if acompanha_rotina and RT.ROTINA["em_curso"]:
         RT.gravar_rotina(etapa="analise")
     ULTIMO_LOTE["parado"] = False
     try:
-        _analisar_caixa_em_lotes(so_novidades, lotes_max, lote, pular_novidades, planilha)
+        _analisar_caixa_em_lotes(so_novidades, lotes_max, lote, pular_novidades, planilha, manter_tarefa=manter_tarefa)
         if acompanha_rotina and RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # 🛑 Parar no meio da rotina vale para a noite (agy A27)
             RT.gravar_rotina(em_curso=False, etapa="interrompida", parou_em="analise")
         if acompanha_rotina and RT.ROTINA["em_curso"]:
-            analisar_fila_da_noite()
+            analisar_fila_da_noite(tarefa_ocupada=manter_tarefa)
     finally:
         if acompanha_rotina and RT.ROTINA["em_curso"]:
-            N.em_thread(RT.rotina_continuar)
+            N.em_thread(RT.depois_da_tarefa, RT.rotina_continuar)
 
 
 ULTIMO_LOTE = {"parado": False}   # o finally do lote zera N.tarefa_atual().parar; isto guarda se foi a pedido
@@ -1841,7 +1848,8 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
         ULTIMO_LOTE["parado"] = bool(N.tarefa_atual().parar)
         if not manter_tarefa:
             N.tarefa_atual().proc, N.tarefa_atual().nome, N.tarefa_atual().progresso, N.tarefa_atual().parar, N.tarefa_atual().painel = None, "", "", False, None
-        CM.gerar_e_enviar_planilha() if planilha else CM.gerar_planilha_silenciosa()
+        if not ULTIMO_LOTE["parado"] and not N.KILL["ativo"]:
+            CM.gerar_e_enviar_planilha() if planilha else CM.gerar_planilha_silenciosa()
 
 
 ARQ_APRENDIZADOS = N.BASE / "aprendizados.md"
@@ -2012,21 +2020,26 @@ def cmd_revisoes(msg_id=None):
     recentes = []
     for pasta in N.modulo_resumo().pastas_da_caixa(incluir_saidos=True):
         if (pasta / "revisao.json").exists():
-            c = N.modulo_resumo().revisao_cartao(json.loads((pasta / "dados.json").read_text(encoding="utf-8"))["numero"]) or {}
-            recentes.append(((pasta / "revisao.json").stat().st_mtime, pasta, c))
+            try:
+                numero = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))["numero"]
+                mtime = (pasta / "revisao.json").stat().st_mtime
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            if isinstance(numero, str):
+                c = N.modulo_resumo().revisao_cartao(numero) or {}
+                recentes.append((mtime, numero, c))
     recentes.sort(key=lambda x: x[0], reverse=True)
     linhas = ["🔎 <b>Revisão processual</b> <i>(só para você)</i>", "",
               f"📤 Saídas aguardando verificação: <b>{len(fila)}</b>",
               f"Rotina da noite: {'ligada' if N.ROTINA_ATIVA else 'desligada'} · {N.ROTINA_HORA}–{N.ROTINA_FIM}, {Q.dias_da_rotina()} · {qtd_saidas_noite()} por noite", ""]
     botoes = []
-    for _, pasta, c in recentes[:8]:            # 8 blocos cabem numa mensagem (2026-11-26.6)
-        reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    for _, numero, c in recentes[:8]:           # 8 blocos cabem numa mensagem (2026-11-26.6)
         conf, cob = c.get("conformidade"), c.get("cobertura")
         icone = "🟢" if (conf or 0) >= 85 and (cob or 0) >= 60 else ("🟡" if (conf or 0) >= 60 else "🔴")
-        linhas.append(("" if len(botoes) == 0 else f"\n{N.modulo_resumo().DIVISOR}\n\n") + N.identificacao_processo(reg["numero"])
+        linhas.append(("" if len(botoes) == 0 else f"\n{N.modulo_resumo().DIVISOR}\n\n") + N.identificacao_processo(numero)
                       + f"\n{icone} Conformidade: {conf if conf is not None else '—'}%"
                       + f"\n📊 Cobertura: {cob if cob is not None else '—'}%")
-        botoes.append(N.b(f"{icone} {reg['numero'][-12:]}", f"rr:{so_digitos(reg['numero'])}"))
+        botoes.append(N.b(f"{icone} {numero[-12:]}", f"rr:{so_digitos(numero)}"))
     if not recentes:
         linhas.append("<i>Nenhuma revisão feita ainda. No cartão de um processo, toque em 🔎 Revisão processual.</i>")
     botoes = [botoes[i:i + 2] for i in range(0, len(botoes), 2)]

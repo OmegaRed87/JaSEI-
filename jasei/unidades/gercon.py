@@ -293,14 +293,32 @@ def iniciar_pacote(digitos, modalidade, instrucao=""):
     proxima_peca_pacote(digitos)
 
 
+_PACOTE_TRAVA = threading.RLock()
+_PECAS_AGUARDANDO = set()
+
+
 def proxima_peca_pacote(digitos):
-    """Redige a próxima peça da fila. Espera a tarefa anterior liberar (a redação usa a barra única do robô)."""
-    pac = ler_pacote(digitos)
-    if not pac or pac.get("cancelado_em") or pac.get("concluido_em"):
+    """Redige a próxima peça da fila usando a vaga de redação do robô."""
+    with _PACOTE_TRAVA:
+        pac = ler_pacote(digitos)
+        if not pac or pac.get("cancelado_em") or pac.get("concluido_em"):
+            return
+        em_redacao = pac.get("em_redacao")
+        chave = (sei_unidades.ativa(), digitos, len(pac["feitos"]), len(pac["fila"]))
+        duplicada = chave in _PECAS_AGUARDANDO or (em_redacao and RD.redacao_em_andamento(em_redacao))
+        if not duplicada:
+            _PECAS_AGUARDANDO.add(chave)
+    if duplicada:
+        N.enviar("⏳ Já há um pedido para redigir esta peça do pacote.")
         return
-    if pac.get("em_redacao") and N.tarefa.ocupada():    # toque duplo em ▶️ Continuar: não redige a mesma peça 2×
-        N.enviar("⏳ Há uma peça deste pacote em redação; o pacote segue sozinho quando ela terminar.")
-        return
+    try:
+        _continuar_pacote(digitos, pac, em_redacao)
+    finally:
+        with _PACOTE_TRAVA:
+            _PECAS_AGUARDANDO.discard(chave)
+
+
+def _continuar_pacote(digitos, pac, em_redacao):
     if not pac.get("fila"):
         pac["concluido_em"] = datetime.now().isoformat(timespec="minutes")
         N._gravar_json_atomico(arq_pacote(digitos), pac)
@@ -309,43 +327,49 @@ def proxima_peca_pacote(digitos):
         pre_parecer(digitos, pac.get("modalidade", ""))
         return
     for _ in range(120):                              # até 10 min esperando outra tarefa terminar
-        if not N.tarefa.ocupada():
-            break
+        with _PACOTE_TRAVA:
+            if ler_pacote(digitos) != pac:
+                return
+            if not N.tarefa.ocupada():
+                _redigir_peca_pacote(digitos, pac, em_redacao)
+                return
         time.sleep(5)
-    else:
-        N.enviar("⏳ Fiquei ocupado com outra tarefa por mais de 10 min e o pacote parou. Para continuar, toque em "
-               "Pacote de instrução e depois em ▶️ Continuar o pacote.")
-        return
+    N.enviar("⏳ Fiquei ocupado com outra tarefa por mais de 10 min e o pacote parou. Para continuar, toque em "
+             "Pacote de instrução e depois em ▶️ Continuar o pacote.")
+
+def _redigir_peca_pacote(digitos, pac, em_redacao):
     peca, ordem = pac["fila"][0], len(pac["feitos"]) + 1
     total = ordem + len(pac["fila"]) - 1
-    if peca.get("modelo"):
-        mod = next((m for m in PN.ler_modelos() if m.get("id") == peca["modelo"]), None)
-        if not mod:
-            pac["fila"].pop(0)
-            N._gravar_json_atomico(arq_pacote(digitos), pac)
-            N.enviar(f"⚠️ Não encontrei o modelo {peca['modelo']}; pulei esta peça e sigo com a próxima.")
-            return proxima_peca_pacote(digitos)
-        m = RD.nova_minuta(digitos, mod["nome"], "redigir")
-        tipo_sei = mod.get("tipo_sei") or "Despacho"
-        m.update({"tipo_sei": RD.TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei), "modelo": str(PN.PASTA_MODELOS / mod["arquivo"]),
-                  "modelo_id": mod.get("id", ""), "numerada": False})
-    else:
-        m = RD.nova_minuta(digitos, peca["livre"], "redigir")
-        m["tipo_sei"] = RD.TIPO_SEI_CORRIGIDO.get(peca.get("tipo_sei", ""), peca.get("tipo_sei") or "Despacho")
-    anteriores = [str(RD.caminho_minuta(mid)) for mid in pac["feitos"]]
-    m["pacote"] = {"modalidade": pac["nome"], "ordem": ordem, "total": total,
-                   "pecas": [rotulo_peca(p) for p in (pac.get("fila_original") or [])] or None,
-                   "anteriores": anteriores}
-    m["pedido_usuario"] = (
-        f"Peça {ordem} de {total} do 📦 pacote de instrução ({pac['nome']}). "
-        + (f"Dados comuns informados pelo servidor: {pac['instrucao']}. " if pac.get("instrucao") else "")
-        + ("Leia antes as minutas já redigidas deste pacote e mantenha EXATAMENTE os mesmos objeto, número do processo, "
-           f"valor total, data-base, prazos, regime e critério de julgamento: {'; '.join(anteriores)}. "
-           if anteriores else "É a primeira peça: fixe objeto, valor, data-base e prazos pelos documentos do processo. ")
-        + "O modelo é de outro processo: troque tudo o que for daquele caso; o que não estiver no processo fica [CONFERIR: …].")
-    RD.gravar_minuta(m)
-    pac["em_redacao"] = m["id"]                       # sai da fila só quando o texto fica pronto (falha → ▶️ Continuar)
-    N._gravar_json_atomico(arq_pacote(digitos), pac)
+    m = RD.ler_minuta(em_redacao) if em_redacao else None
+    if not m:
+        if peca.get("modelo"):
+            mod = next((m for m in PN.ler_modelos() if m.get("id") == peca["modelo"]), None)
+            if not mod:
+                pac["fila"].pop(0)
+                N._gravar_json_atomico(arq_pacote(digitos), pac)
+                N.enviar(f"⚠️ Não encontrei o modelo {peca['modelo']}; pulei esta peça e sigo com a próxima.")
+                return proxima_peca_pacote(digitos)
+            m = RD.nova_minuta(digitos, mod["nome"], "redigir")
+            tipo_sei = mod.get("tipo_sei") or "Despacho"
+            m.update({"tipo_sei": RD.TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei), "modelo": str(PN.PASTA_MODELOS / mod["arquivo"]),
+                      "modelo_id": mod.get("id", ""), "numerada": False})
+        else:
+            m = RD.nova_minuta(digitos, peca["livre"], "redigir")
+            m["tipo_sei"] = RD.TIPO_SEI_CORRIGIDO.get(peca.get("tipo_sei", ""), peca.get("tipo_sei") or "Despacho")
+        anteriores = [str(RD.caminho_minuta(mid)) for mid in pac["feitos"]]
+        m["pacote"] = {"modalidade": pac["nome"], "ordem": ordem, "total": total,
+                       "pecas": [rotulo_peca(p) for p in (pac.get("fila_original") or [])] or None,
+                       "anteriores": anteriores}
+        m["pedido_usuario"] = (
+            f"Peça {ordem} de {total} do 📦 pacote de instrução ({pac['nome']}). "
+            + (f"Dados comuns informados pelo servidor: {pac['instrucao']}. " if pac.get("instrucao") else "")
+            + ("Leia antes as minutas já redigidas deste pacote e mantenha EXATAMENTE os mesmos objeto, número do processo, "
+               f"valor total, data-base, prazos, regime e critério de julgamento: {'; '.join(anteriores)}. "
+               if anteriores else "É a primeira peça: fixe objeto, valor, data-base e prazos pelos documentos do processo. ")
+            + "O modelo é de outro processo: troque tudo o que for daquele caso; o que não estiver no processo fica [CONFERIR: …].")
+        RD.gravar_minuta(m)
+        pac["em_redacao"] = m["id"]                       # sai da fila só quando o texto fica pronto (falha → ▶️ Continuar)
+        N._gravar_json_atomico(arq_pacote(digitos), pac)
 
     def depois(mid):
         p2 = ler_pacote(digitos) or {}
@@ -624,15 +648,15 @@ FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, pre
 
 def gravar_info_obra(digitos, texto):
     M = _montagem()
+    novo, erros = M.ler_info(texto)
     with _TRAVA_ORCANDO:                # o orçamento em andamento grava o estado no fim: o formulário se perderia
         if digitos in ORCANDO:
             N.enviar("⏳ Estou refazendo o orçamento deste processo. Mande as informações de novo quando a revisão chegar.")
             return
-    novo, erros = M.ler_info(texto)
-    est = M.estado_obra(digitos)
-    info = {**(est.get("info") or {}), **novo}
-    est["info"] = {k: v for k, v in info.items() if v is not None}
-    M.gravar_estado_obra(digitos, est)
+        est = M.estado_obra(digitos)
+        info = {**(est.get("info") or {}), **novo}
+        est["info"] = {k: v for k, v in info.items() if v is not None}
+        M.gravar_estado_obra(digitos, est)
     if erros:
         N.enviar("⚠️ Não entendi: " + N.esc("; ".join(erros)) + ". Corrija essas linhas e mande de novo.", html=True)
     menu_orcar(digitos)
@@ -1108,40 +1132,64 @@ def receber_projeto(msg, digitos):
         return
     pasta = M.pasta_obra(digitos) / "projeto"
     pasta.mkdir(parents=True, exist_ok=True)
-    arq = pasta / nome
-    arq.write_bytes(PN.baixar_do_telegram(d["file_id"]))
-    if arq.suffix.lower() == ".zip":
-        import shutil
+    try:
+        conteudo = PN.baixar_do_telegram(d["file_id"])
+    except Exception as e:
+        N.evento("erro", onde="baixar projeto", erro=repr(e)[:200])
+        N.enviar("⚠️ Não consegui baixar o arquivo do Telegram. Mande de novo.")
+        return
+    if Path(nome).suffix.lower() == ".zip":
+        import io
+        import tempfile
         import zipfile
-        total, recusados = 0, []
-        gravados, renomeados = set(), []
+        import zlib
+
+        total, recusados, renomeados = 0, [], []
         try:
-            with zipfile.ZipFile(arq) as z:
+            with tempfile.TemporaryDirectory(dir=pasta) as tmp, zipfile.ZipFile(io.BytesIO(conteudo)) as z:
+                temporaria = Path(tmp)
                 for i in z.infolist():
-                    alvo = pasta / Path(i.filename).name    # só o nome: nada sai da pasta do projeto
+                    alvo = temporaria / Path(i.filename).name
                     if i.is_dir() or alvo.suffix.lower() not in EXT_PROJETO:
                         continue
-                    if i.file_size > MAX_MEMBRO_ZIP or total + i.file_size > MAX_TOTAL_ZIP:
+                    limite = min(MAX_MEMBRO_ZIP, MAX_TOTAL_ZIP - total)
+                    if i.file_size > limite:
                         recusados.append(i.filename)
                         continue
-                    if alvo in gravados:                    # mesmo nome em subpastas: não sobrescreve o anterior
-                        alvo = pasta / (re.sub(r"[^\w.\- ]", "_", Path(i.filename).parent.name) + "_" + alvo.name)
+                    if alvo.exists():
+                        prefixo = re.sub(r"[^\w.\- ]", "_", Path(i.filename).parent.name)
+                        base = f"{prefixo}_{alvo.stem}"
+                        alvo = alvo.with_stem(base)
+                        k = 2
+                        while alvo.exists():
+                            alvo = alvo.with_stem(f"{base}_{k}")
+                            k += 1
                         renomeados.append(alvo.name)
-                    gravados.add(alvo)
-                    total += i.file_size
-                    with z.open(i) as origem, open(alvo, "wb") as destino:
-                        shutil.copyfileobj(origem, destino, 1024 * 1024)
-        except zipfile.BadZipFile:
-            arq.unlink()
-            N.enviar(f"⚠️ Não consegui abrir {N.esc(nome)}: o arquivo .zip parece corrompido. Mande de novo.", html=True)
+                    n = 0
+                    with z.open(i) as origem, alvo.open("wb") as destino:
+                        while bloco := origem.read(min(1024 * 1024, limite - n + 1)):
+                            n += len(bloco)
+                            if n > limite:
+                                break
+                            destino.write(bloco)
+                    if n > limite:
+                        alvo.unlink()
+                        recusados.append(i.filename)
+                    else:
+                        total += n
+                for salvo in temporaria.iterdir():
+                    salvo.replace(pasta / salvo.name)
+        except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, OSError):
+            N.enviar(f"⚠️ Não consegui extrair {N.esc(nome)}. Confira se o ZIP abre sem senha e mande de novo.", html=True)
             return
-        arq.unlink()
         if renomeados:
             N.enviar("ℹ️ Havia nomes repetidos em subpastas do zip; renomeei com o nome da pasta: "
                    + N.esc(", ".join(renomeados[:10])), html=True)
         if recusados:
             N.enviar("⚠️ Não extraí estes arquivos do zip, grandes demais para processar: " + N.esc(", ".join(recusados[:10])),
                    html=True)
+    else:
+        (pasta / nome).write_bytes(conteudo)
     N.registrar("projeto para orçar", f"{digitos}: {nome}")
     menu_orcar(digitos)
 
@@ -1697,7 +1745,7 @@ def tratar_botao_orcar(acao, resto, msg_id):
             if digitos in ORCANDO:
                 N.enviar("⏳ Estou refazendo o orçamento deste processo. Aprove de novo quando a revisão chegar.")
                 return
-        M.marcar_aprovada(digitos, arq, papel, "telegram")
+            M.marcar_aprovada(digitos, arq, papel, "telegram")
         N.registrar("orçamento aprovado", f"{digitos} {papel}: {arq.name}")
         N.editar(msg_id, f"✅ {N.esc(arq.name)} é agora a versão aprovada ({papel}). A próxima revisão parte dela.", html=True)
     elif acao == "oj" and sub == "sei":

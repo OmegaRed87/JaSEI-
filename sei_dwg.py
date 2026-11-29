@@ -15,6 +15,7 @@ Uso:
   python sei_dwg.py PASTA_DO_PROCESSO        prepara os DWG/DXF da pasta (o robô chama antes da profunda)
   python sei_dwg.py --arquivo ARQ.dwg SAIDA   lê um arquivo só (teste): SAIDA.txt e SAIDA_pN.png
 """
+import fcntl
 import json
 import math
 import os
@@ -998,6 +999,8 @@ def matriz_viewport(v):
 def inverter(m):
     a, b, c, d, e, f = m
     det = a * d - b * c
+    if not det:
+        return None
     return (d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det)
 
 
@@ -1079,66 +1082,67 @@ def desenhar_um(des, esp, janela, arq):
     larg, alt = max(x1 - x0, 1e-9), max(y1 - y0, 1e-9)
     esc = LADO_IMAGEM / max(larg, alt)
     W, H = max(200, larg * esc), max(200, alt * esc)
-    doc = pymupdf.open()
-    pg = doc.new_page(width=W, height=H)
-    base = (esc, 0, 0, -esc, -x0 * esc, y1 * esc)          # desenho → página (y para baixo)
-    textos, ops = [], []                                # ops: fluxo de desenho do PDF, montado de uma vez
-    camadas = [(esp, base, (0, 0, W, H))]
-    if esp.startswith("folha"):
-        for v in viewports(des, esp):
-            a = aplica(base, (v["c"][0] - v["w"] / 2, v["c"][1] - v["h"] / 2))
-            b = aplica(base, (v["c"][0] + v["w"] / 2, v["c"][1] + v["h"] / 2))
-            r = (max(0, min(a[0], b[0])), max(0, min(a[1], b[1])), min(W, max(a[0], b[0])), min(H, max(a[1], b[1])))
-            if r[0] < r[2] and r[1] < r[3]:
-                camadas.append(("modelo", compor(base, matriz_viewport(v)), r))
-    for esp_c, m, r in camadas:
-        inv = inverter(m)                                # retângulo da página → caixa no espaço de origem
-        cs = [aplica(inv, c) for c in ((r[0], r[1]), (r[2], r[1]), (r[0], r[3]), (r[2], r[3]))]
-        bx0, by0 = min(c[0] for c in cs), min(c[1] for c in cs)
-        bx1, by1 = max(c[0] for c in cs), max(c[1] for c in cs)
-
-        def dentro(p):
-            return r[0] <= p[0] <= r[2] and r[1] <= p[1] <= r[3]
-
-        for pr in achatar(des, esp_c):
-            cx = pr[-1]
-            if cx[2] < bx0 or cx[0] > bx1 or cx[3] < by0 or cx[1] > by1:
+    with pymupdf.open() as doc:
+        pg = doc.new_page(width=W, height=H)
+        base = (esc, 0, 0, -esc, -x0 * esc, y1 * esc)          # desenho → página (y para baixo)
+        textos, ops = [], []                                # ops: fluxo de desenho do PDF, montado de uma vez
+        camadas = [(esp, base, (0, 0, W, H))]
+        if esp.startswith("folha"):
+            for v in viewports(des, esp):
+                a = aplica(base, (v["c"][0] - v["w"] / 2, v["c"][1] - v["h"] / 2))
+                b = aplica(base, (v["c"][0] + v["w"] / 2, v["c"][1] + v["h"] / 2))
+                r = (max(0, min(a[0], b[0])), max(0, min(a[1], b[1])), min(W, max(a[0], b[0])), min(H, max(a[1], b[1])))
+                if r[0] < r[2] and r[1] < r[3]:
+                    camadas.append(("modelo", compor(base, matriz_viewport(v)), r))
+        for esp_c, m, r in camadas:
+            inv = inverter(m)                                # retângulo da página → caixa no espaço de origem
+            if inv is None:
                 continue
-            if pr[0] == "L":
-                qs = [aplica(m, q) for q in pr[1]]
-                trecho = []                            # 2026-11-15: cada segmento recortado na janela (antes sumia o que cruzava a borda)
-                for a, b in list(zip(qs, qs[1:])) + [(None, None)]:
-                    s = a and recortar(a, b, r)
-                    if s and trecho and s[0] == trecho[-1]:
-                        trecho.append(s[1])
-                        continue
-                    if len(trecho) >= 2:               # PDF tem y para cima
-                        ops.append(f"{trecho[0][0]:.1f} {H - trecho[0][1]:.1f} m "
-                                   + " ".join(f"{x:.1f} {H - y:.1f} l" for x, y in trecho[1:]) + " S")
-                    trecho = list(s) if s else []
-            else:
-                q = aplica(m, pr[1])
-                vx, vy = m[0] * pr[2][0] + m[2] * pr[2][1], m[1] * pr[2][0] + m[3] * pr[2][1]
-                if dentro(q):
-                    textos.append((q, math.hypot(vx, vy), math.degrees(math.atan2(vy, vx)), pr[3]))
-    sh = pg.new_shape()                                 # cria o fluxo de conteúdo da página
-    sh.draw_line((0, 0), (0, 0))
-    sh.finish(width=0)
-    sh.commit()
-    pg.insert_font(fontname="helv")                     # Helvetica (WinAnsi) nos recursos da página, como /helv
-    for q, h, ang, txt in textos:
-        if h < 3:
-            continue                                    # ilegível nesta escala
-        r = math.radians(-ang)                          # PDF tem y para cima
-        t = txt[:120].encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
-        ops.append(f"BT /helv {min(h, 60):.1f} Tf {math.cos(r):.4f} {math.sin(r):.4f} {-math.sin(r):.4f} "
-                   f"{math.cos(r):.4f} {q[0]:.1f} {H - q[1]:.1f} Tm (".encode() + t + b") Tj ET")
-    xref = pg.get_contents()[0]
-    corpo = [o if isinstance(o, bytes) else o.encode() for o in ops]
-    doc.update_stream(xref, compress=0, stream=b"q 0 0 0 RG 0.1 0.1 0.6 rg 0.5 w 1 J 1 j\n" + b"\n".join(corpo) + b"\nQ\n")
-    pg.get_pixmap(alpha=False).save(str(arq))
-    doc.close()
-    return sum(1 for _, h, _, _ in textos if h < TEXTO_MIUDO)     # textos que não se leem nesta imagem
+            cs = [aplica(inv, c) for c in ((r[0], r[1]), (r[2], r[1]), (r[0], r[3]), (r[2], r[3]))]
+            bx0, by0 = min(c[0] for c in cs), min(c[1] for c in cs)
+            bx1, by1 = max(c[0] for c in cs), max(c[1] for c in cs)
+
+            def dentro(p):
+                return r[0] <= p[0] <= r[2] and r[1] <= p[1] <= r[3]
+
+            for pr in achatar(des, esp_c):
+                cx = pr[-1]
+                if cx[2] < bx0 or cx[0] > bx1 or cx[3] < by0 or cx[1] > by1:
+                    continue
+                if pr[0] == "L":
+                    qs = [aplica(m, q) for q in pr[1]]
+                    trecho = []                            # 2026-11-15: cada segmento recortado na janela (antes sumia o que cruzava a borda)
+                    for a, b in list(zip(qs, qs[1:])) + [(None, None)]:
+                        s = a and recortar(a, b, r)
+                        if s and trecho and s[0] == trecho[-1]:
+                            trecho.append(s[1])
+                            continue
+                        if len(trecho) >= 2:               # PDF tem y para cima
+                            ops.append(f"{trecho[0][0]:.1f} {H - trecho[0][1]:.1f} m "
+                                       + " ".join(f"{x:.1f} {H - y:.1f} l" for x, y in trecho[1:]) + " S")
+                        trecho = list(s) if s else []
+                else:
+                    q = aplica(m, pr[1])
+                    vx, vy = m[0] * pr[2][0] + m[2] * pr[2][1], m[1] * pr[2][0] + m[3] * pr[2][1]
+                    if dentro(q):
+                        textos.append((q, math.hypot(vx, vy), math.degrees(math.atan2(vy, vx)), pr[3]))
+        sh = pg.new_shape()                                 # cria o fluxo de conteúdo da página
+        sh.draw_line((0, 0), (0, 0))
+        sh.finish(width=0)
+        sh.commit()
+        pg.insert_font(fontname="helv")                     # Helvetica (WinAnsi) nos recursos da página, como /helv
+        for q, h, ang, txt in textos:
+            if h < 3:
+                continue                                    # ilegível nesta escala
+            r = math.radians(-ang)                          # PDF tem y para cima
+            t = txt[:120].encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+            ops.append(f"BT /helv {min(h, 60):.1f} Tf {math.cos(r):.4f} {math.sin(r):.4f} {-math.sin(r):.4f} "
+                       f"{math.cos(r):.4f} {q[0]:.1f} {H - q[1]:.1f} Tm (".encode() + t + b") Tj ET")
+        xref = pg.get_contents()[0]
+        corpo = [o if isinstance(o, bytes) else o.encode() for o in ops]
+        doc.update_stream(xref, compress=0, stream=b"q 0 0 0 RG 0.1 0.1 0.6 rg 0.5 w 1 J 1 j\n" + b"\n".join(corpo) + b"\nQ\n")
+        pg.get_pixmap(alpha=False).save(str(arq))
+        return sum(1 for _, h, _, _ in textos if h < TEXTO_MIUDO)     # textos que não se leem nesta imagem
 
 
 def janela_de(pts, lo, hi, folga):
@@ -1310,10 +1314,22 @@ def chave_de(orig):
 
 def processar(d, orig, pasta_docs, limite_s):
     """Lê um DWG/DXF (cache_dwg/<id>/ ou subprocesso) e copia o resultado para documentos/."""
+    travas = CACHE / ".travas"
+    travas.mkdir(parents=True, exist_ok=True)
+    with (travas / d["id"]).open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        return _processar(d, orig, pasta_docs, limite_s)
+
+
+def _processar(d, orig, pasta_docs, limite_s):
     cache = CACHE / d["id"]
     chave = chave_de(orig)
     marca = cache / "chave.txt"
-    if not (marca.exists() and marca.read_text().strip() == chave):
+    erro_arq = cache / "erro.txt"
+    erro_definitivo = cache / "erro_definitivo"
+    if not (marca.exists() and marca.read_text().strip() == chave
+            and ((cache / "dwg.txt").exists() and not erro_arq.exists() or erro_definitivo.exists())):
+        definitivo = False
         try:                                     # 2026-11-15: mortes por sinal seguidas (falta de memória); sobrevive ao rmtree
             mortes = int((cache / "mortes.txt").read_text())
         except (OSError, ValueError):
@@ -1332,7 +1348,8 @@ def processar(d, orig, pasta_docs, limite_s):
                     p.communicate()
                     raise
             erro = "" if p.returncode == 0 else ((erros or saida).strip().splitlines() or ["?"])[-1][:200]
-            if p.returncode < 0 and mortes < MAX_MORTES:     # morto pelo sistema: sem marca, até 2 novas tentativas
+            definitivo = p.returncode < 0 and mortes >= MAX_MORTES
+            if p.returncode < 0 and not definitivo:     # morto pelo sistema: sem marca, até 2 novas tentativas
                 shutil.rmtree(cache, ignore_errors=True)
                 cache.mkdir(parents=True, exist_ok=True)
                 (cache / "mortes.txt").write_text(str(mortes + 1))
@@ -1347,8 +1364,11 @@ def processar(d, orig, pasta_docs, limite_s):
                 return {"erro": f"sem tempo nesta análise ({limite_s} s); será lido na próxima profunda"}
             erro = f"leitura passou de {TIMEOUT_LER} s"
         if erro or not (cache / "dwg.txt").exists():
-            (cache / "erro.txt").write_text(erro or "sem resumo", encoding="utf-8")
-        marca.write_text(chave)
+            erro_arq.write_text(erro or "sem resumo", encoding="utf-8")
+            if definitivo:
+                erro_definitivo.touch()
+        if not erro_arq.exists() or definitivo:
+            marca.write_text(chave)
     erro = (cache / "erro.txt").read_text(encoding="utf-8") if (cache / "erro.txt").exists() else ""
     base = f"{d['ordem']:03d}_dwg"
     for velho in pasta_docs.glob(f"{base}*"):

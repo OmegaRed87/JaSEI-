@@ -46,7 +46,7 @@ def ler(xlsx):
         wb.close()
     except Exception as e:                   # arquivo corrompido ou com senha
         return None, f"{rel}: não abriu ({e.__class__.__name__})"
-    cel = lambda i, j: linhas[i][j] if i < len(linhas) and j < len(linhas[i]) else None
+    cel = lambda i, j: linhas[i][j] if j is not None and i < len(linhas) and j < len(linhas[i]) else None
     col = lambda i, rot: next((j for j, v in enumerate(linhas[i]) if _txt(v).startswith(rot)), None)
     i_cab = next((i for i, r in enumerate(linhas) if any(_txt(v) == "CODIGO" for v in r)), None)
     i_ref = next((i for i, r in enumerate(linhas) if any(_txt(v) == "REFERENCIAL" for v in r)), None)
@@ -54,9 +54,11 @@ def ler(xlsx):
         return None, f"{rel}: leiaute desconhecido (sem os cabeçalhos CÓDIGO e Referencial)"
     j_cod, j_desc, j_custo = col(i_cab, "CODIGO"), col(i_cab, "DESCRI"), col(i_cab, "CUSTO")
     j_prod, j_ckg, j_ref = col(i_ref, "PRODUTO"), col(i_ref, "CUSTO"), col(i_ref, "REFERENCIAL")
+    if j_custo is None:
+        return None, f"{rel}: leiaute desconhecido (sem a coluna Custo)"
     tributos = {}
     for nome in ("ICMS", "PIS", "COFINS"):   # alíquota na linha do "Referencial", sob o rótulo da linha de cima
-        j = col(i_ref - 1, nome)
+        j = col(i_ref - 1, nome) if i_ref > 0 else None
         v = cel(i_ref, j) if j is not None else None
         tributos[nome.lower()] = float(v) if isinstance(v, (int, float)) else None
     memoria = []

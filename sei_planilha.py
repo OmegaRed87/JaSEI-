@@ -21,6 +21,7 @@ Saída: ~/sei_coleta/caixa/<dia mais recente>/planilha_caixa_<dia>.xlsx
 Grava também _sem_analise.txt (processos na caixa ainda sem análise, do mais antigo na
 unidade para o mais novo), usado por /analisar pendentes.
 """
+from sei_arquivo import caminho_atomico, gravar_atomico
 import json
 import re
 import sys
@@ -293,11 +294,13 @@ def historico_de_saidas():
 
 
 def main():
-    dias = sorted(p.name for p in (sei_unidades.raiz() / "caixa").iterdir() if p.is_dir()) if (sei_unidades.raiz() / "caixa").exists() else []
+    caixa = sei_unidades.raiz() / "caixa"
+    dias = sorted(p.name for p in caixa.iterdir() if p.is_dir() and data(p.name, "%Y-%m-%d")
+                  and len(p.name) == 10) if caixa.exists() else []
     historico_dia = len(sys.argv) > 1
     dia = sys.argv[1] if historico_dia else (dias[-1] if dias else "")
     pasta_dia = sei_unidades.raiz() / "caixa" / dia
-    if not dia or not pasta_dia.exists():
+    if not data(dia, "%Y-%m-%d") or len(dia) != 10 or not pasta_dia.is_dir():
         print("Nenhuma coleta encontrada. Rode primeiro o sei_caixa.py.")
         return 1
 
@@ -311,7 +314,7 @@ def main():
             arq_ind = d / "_indice.tsv"
             if arq_ind.exists():
                 linhas_tsv = arq_ind.read_text(encoding="utf-8").splitlines()
-                cab = linhas_tsv[0].split("\t")
+                cab = linhas_tsv[0].split("\t") if linhas_tsv else []
                 for l in linhas_tsv[1:]:
                     v = dict(zip(cab, l.split("\t")))
                     nov[v.get("Processo", "")] = v.get("Situação", "")
@@ -383,9 +386,16 @@ def main():
             "_pasta": str(arq.parent), "_sem_dados": not r.get("andamentos")})
     linhas.sort(key=lambda x: x["_dias"], reverse=True)
 
-    sairam = []                            # só as desta coleta (para o Painel)
-    if (pasta_dia / "_sairam.json").exists():
-        sairam = json.loads((pasta_dia / "_sairam.json").read_text(encoding="utf-8"))
+    arq_sairam = pasta_dia / "_sairam.json"
+    try:
+        sairam = json.loads(arq_sairam.read_text(encoding="utf-8"))
+        if not isinstance(sairam, list):
+            raise ValueError("esperava uma lista de saídas")
+    except FileNotFoundError:
+        sairam = []
+    except (OSError, ValueError) as e:
+        print(f"Aviso: {arq_sairam} ilegível ({e}).")
+        sairam = []
     historico = historico_de_saidas()      # acumulado, para a aba "Saíram da unidade"
 
     wb = Workbook()
@@ -616,15 +626,16 @@ def main():
     info.column_dimensions["B"].width = 100
 
     destino = pasta_dia / f"planilha_caixa_{dia}.xlsx"
-    wb.save(destino)
+    with caminho_atomico(destino) as temporario:
+        wb.save(temporario)
     sem = sum(1 for l in linhas if "sem análise" in l["Observações"] and not l.get("_sem_dados"))
     nao_vis = sum(1 for l in linhas if l.get("_sem_dados"))
     print(f"Planilha salva em: {destino}")
     pend = sorted((l for l in linhas if "sem análise" in l["Observações"] and not l.get("_sem_dados")),
                   key=lambda l: -l["_dias"])          # não visualizados não têm documentos para analisar
-    (pasta_dia / "_sem_analise.txt").write_text(
+    gravar_atomico(pasta_dia / "_sem_analise.txt",
         "# Processos na caixa sem análise (do mais antigo na unidade para o mais novo)\n"
-        + "".join(f"{l['Processo']}\t{l['_pasta']}\n" for l in pend), encoding="utf-8")
+        + "".join(f"{l['Processo']}\t{l['_pasta']}\n" for l in pend))
     print(f"  {len(linhas)} processo(s) na unidade, {len(sairam)} saíram, {sem} ainda sem análise"
           + (f", {nao_vis} não visualizados ou sem coleta" if nao_vis else ""))
     return 0

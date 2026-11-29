@@ -209,6 +209,11 @@ def nova_minuta(digitos, tipo, modo, texto_usuario=""):
 
 
 _REDACOES_ATIVAS = {}
+_REDACOES_AGENDADAS = set()
+
+
+def redacao_em_andamento(mid):
+    return caminho_minuta(mid) in _REDACOES_AGENDADAS
 
 
 def processar_minuta(mid, titulo, depois=None):
@@ -234,7 +239,7 @@ def processar_minuta(mid, titulo, depois=None):
             return self
 
         def __exit__(self, *_):
-            _REDACOES_ATIVAS.pop(self.arq)
+            _REDACOES_ATIVAS.pop(self.arq, None)
             if self.descartada:
                 # O executor ainda pode ter gravado depois do descarte.
                 self.arq.unlink(missing_ok=True)
@@ -243,9 +248,11 @@ def processar_minuta(mid, titulo, depois=None):
             if not self.descartada:
                 return super().restaurar()
 
+    arq_minuta = caminho_minuta(mid)
+
     def alvo():
         try:
-            with RT.trava_processo(m["numero"]), _SaidaMinuta(caminho_minuta(mid)) as vigente:
+            with RT.trava_processo(m["numero"]), _SaidaMinuta(arq_minuta) as vigente:
                 arq = vigente.arq
                 anterior = ler_minuta(mid)
                 if not anterior:
@@ -296,12 +303,19 @@ def processar_minuta(mid, titulo, depois=None):
             if novo.get("justificativas"):          # 2026-10-26.1: o material do analista já vai junto
                 enviar_justificativas(mid)
         finally:
+            _REDACOES_AGENDADAS.discard(arq_minuta)
             N.tarefa.liberar()
 
     if not N.tarefa.ocupar(titulo.lower(), painel):
         painel.concluir(N.msg_ocupado(), "⏳")
         return
-    N.em_thread(alvo)
+    _REDACOES_AGENDADAS.add(arq_minuta)
+    try:
+        N.em_thread(alvo)
+    except BaseException:
+        _REDACOES_AGENDADAS.discard(arq_minuta)
+        N.tarefa.liberar()
+        raise
 
 
 ARQ_TIPOS_DOCUMENTO = N.BASE / "estado" / "_tipos_documento.json"   # lista oficial do SEI (sei_preparar.py tipos-doc)
@@ -457,8 +471,10 @@ figure.desenho figcaption {{ font-size: 8.5pt; color: #555; margin-top: 2px; }}
 {''.join(cartoes)}{fora_html}</body></html>"""
     pasta = N.BASE / "envios"
     pasta.mkdir(parents=True, exist_ok=True)
-    arq_html = pasta / f"justificativas_{m['id']}.html"
-    arq_html.write_text(html, encoding="utf-8")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=pasta, prefix=f"justificativas_{m['id']}_",
+                                     suffix=".html", delete=False) as saida:
+        saida.write(html)
+        arq_html = Path(saida.name)
     return html_para_pdf(arq_html)
 
 
@@ -469,9 +485,10 @@ def html_para_pdf(arq_html):
     if navegador:
         try:
             arq_pdf.unlink(missing_ok=True)
-            subprocess.run([navegador, "--headless", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
-                            f"--user-data-dir={(N.BASE / 'envios' / '.chromium_pdf').resolve()}",
-                            f"--print-to-pdf={arq_pdf.resolve()}", arq_html.resolve().as_uri()], capture_output=True, timeout=120)
+            with tempfile.TemporaryDirectory(prefix="sei-chromium-pdf-") as perfil:
+                subprocess.run([navegador, "--headless", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
+                                f"--user-data-dir={perfil}", f"--print-to-pdf={arq_pdf.resolve()}",
+                                arq_html.resolve().as_uri()], capture_output=True, timeout=120)
             if arq_pdf.exists() and arq_pdf.stat().st_size > 0:
                 return arq_pdf
         except Exception as e:
@@ -483,7 +500,11 @@ def enviar_justificativas(mid):
     m = CM.justificativas_da_analise(mid[1:]) if re.fullmatch(r"a\d{10,}", mid) else ler_minuta(mid)
     arq = arquivo_justificativas(m) if m else None
     if arq:
-        N.enviar_arquivo(arq, f"⚖️ Justificativas · {m.get('tipo', '')} · {m['numero']} (só para o analista)")
+        try:
+            N.enviar_arquivo(arq, f"⚖️ Justificativas · {m.get('tipo', '')} · {m['numero']} (só para o analista)")
+        finally:
+            arq.with_suffix(".html").unlink(missing_ok=True)
+            arq.with_suffix(".pdf").unlink(missing_ok=True)
     else:
         N.enviar("ℹ️ Esta minuta não tem justificativas: elas acompanham só as análises técnicas mais recentes. "
                "Para tê-las nesta, toque em 📝 Revisar o texto e peça para refazer.")
@@ -630,7 +651,7 @@ def resultado_do_preparar(codigo, ultimas, acao):
         r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
     except Exception:
         return {"ok": False, "mensagem": "\n".join(ultimas[-4:])}
-    if r.get("acao") and r["acao"] != acao:      # sobra de outra ação
+    if not isinstance(r, dict) or r.get("acao") != acao or (codigo != 0 and r.get("ok")):
         return {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or "A tarefa no SEI não terminou."}
     return r
 
@@ -651,15 +672,17 @@ def preparar_no_sei(acao, digitos, alvo):
         N.em_thread(mostrar_e_preparar)
         return
     numero = N.modulo_resumo().formatar_numero(digitos)
-    if acao == "criar":
+    if acao in ("criar", "nome"):
         m = ler_minuta(alvo)
+        if not m:
+            return N.enviar("⚠️ Essa minuta não está mais disponível.")
+    if acao == "criar":
         if ja_criada_no_sei(m):                  # qualquer caminho (ms, mk, mv): um documento só por minuta
             return
         titulo, args, passos = f"Criando {m['tipo']} no SEI", ["criar", numero, str(caminho_minuta(alvo))], 8
         if nome_arvore_da_minuta(m):
             passos += 6
     elif acao == "nome":
-        m = ler_minuta(alvo)
         ref = m.get("numero_sei") or f"ultimo:{m.get('tipo_sei') or m['tipo']}"
         nome = nome_arvore_da_minuta(m)
         titulo, args, passos = f"Nome na árvore: {nome}", ["nome", numero, ref, nome], 6
@@ -678,14 +701,17 @@ def preparar_no_sei(acao, digitos, alvo):
     def fim(codigo, ultimas):
         r = resultado_do_preparar(codigo, ultimas, acao)
         if r.get("ok"):
-            if acao == "criar":
+            if acao in ("criar", "nome"):
                 m = ler_minuta(alvo)
+                if not m:
+                    painel.concluir("A operação no SEI terminou, mas a minuta foi descartada.", "⚠️")
+                    return
+            if acao == "criar":
                 m["status"], m["documento_sei"] = "no_sei", r.get("documento", "")
                 m["numero_sei"], m["nome_gravado"] = r.get("numero_sei", ""), bool(r.get("nome_gravado"))
                 gravar_minuta(m)
                 N.em_thread(RT.depois_da_tarefa, SC.depois_de_criar, digitos, alvo)
             elif acao == "nome":
-                m = ler_minuta(alvo)
                 m["nome_gravado"] = True
                 gravar_minuta(m)
             painel.concluir(r.get("mensagem", "Concluído.") + ("\n🔄 A seguir, atualizo o processo e ofereço baixar, assinar e "
@@ -859,6 +885,8 @@ def tratar_botao_minuta(acao, resto, msg_id):
         if i == "x":
             MN.perguntar("tipo_minuta", digitos)
             return
+        if not re.fullmatch(r"[0-9]{1,3}", i) or int(i) >= len(TIPOS_DOC):
+            return
         tipo = TIPOS_DOC[int(i)]
         N.editar(msg_id, f"📝 <b>{tipo}</b>\nComo você quer fazer?\n\n🧠 <b>O Claude escreve</b> a partir da leitura do "
                        "processo e da análise; depois, você confere e pede ajustes.\n📝 <b>Eu escrevo</b>: você manda o "
@@ -867,7 +895,10 @@ def tratar_botao_minuta(acao, resto, msg_id):
                                             N.b("✏️ Eu escrevo", f"ro:{digitos}:{i}:u")],
                                            [N.b("◀️ Voltar", f"rd:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "ro":
-        digitos, i, quem = resto.split(":")
+        m_ro = re.fullmatch(r"([0-9]{13,14}):([0-9]{1,3}):([cu])", resto)
+        if not m_ro or int(m_ro[2]) >= len(TIPOS_DOC):
+            return
+        digitos, i, quem = m_ro.groups()
         tipo = TIPOS_DOC[int(i)]
         if quem == "c":
             m = nova_minuta(digitos, tipo, "redigir")

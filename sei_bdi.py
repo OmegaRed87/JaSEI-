@@ -1,4 +1,5 @@
 """BDI adotado pela unidade (pasta 40_Tabelas Atuais) e conferência com o BDI de uma planilha orçamentária."""
+from contextlib import closing
 import re
 import unicodedata
 
@@ -40,33 +41,32 @@ def _ler(arq):
     nome = str(arq.relative_to(sei_tabelas.PASTA_UNIDADE))
     achados, alertas = [], []
     try:
-        wb = openpyxl.load_workbook(arq, read_only=True, data_only=True)
-        for ws in wb:
-            if re.search(r"(?<![A-Z])GAP(?![A-Z])", ws.title.upper()):     # a palavra GAP, não "MEGAPAV"
-                continue
-            for numero, linha in enumerate(ws.iter_rows(min_row=1, max_row=45), 1):
-                rotulos = [c for c in linha if isinstance(c.value, str) and c.value.strip().upper().startswith("BDI ")]
-                vals = [ws.cell(c.row, c.column + 2).value for c in rotulos]   # só .value: EmptyCell (read_only) quebra no ==
-                pos = lambda k: f"{get_column_letter(rotulos[k].column + 2)}{rotulos[k].row}"
-                erros = [k for k, v in enumerate(vals) if isinstance(v, str) and v.startswith("#")]
-                nums = [v for v in vals if type(v) in (int, float) and v >= 1]
-                for k in erros:
-                    alertas.append(f'{nome}, aba "{ws.title}", célula {pos(k)}: erro no arquivo da unidade '
-                                   f'({vals[k]}); esse BDI não foi lido')
-                if not nums:
-                    continue                             # título ou rótulo sem valores: não é quadro
-                # 2026-11-22.6: quadro com parte dos valores faltando não vale (antes, 4 rótulos com 2 valores
-                # viravam um quadro de 2 com os números errados)
-                if len(rotulos) not in (2, 4) or len(nums) != len(rotulos):
-                    if not erros:
-                        sem = [pos(k) for k, v in enumerate(vals) if not (type(v) in (int, float) and v >= 1)]
-                        alertas.append(f'{nome}, aba "{ws.title}", linha {numero}: quadro de BDI incompleto '
-                                       f'(sem valor em {", ".join(sem) or "?"}; {len(rotulos)} rótulos); '
-                                       'esse quadro não foi lido')
+        with closing(openpyxl.load_workbook(arq, read_only=True, data_only=True)) as wb:
+            for ws in wb:
+                if re.search(r"(?<![A-Z])GAP(?![A-Z])", ws.title.upper()):     # a palavra GAP, não "MEGAPAV"
                     continue
-                blocos = [round(v - 1, 4) for v in nums]
-                achados.append((ws.title, (blocos[1], blocos[3]) if len(blocos) == 4 else tuple(blocos)))
-        wb.close()
+                for numero, linha in enumerate(ws.iter_rows(min_row=1, max_row=45), 1):
+                    rotulos = [c for c in linha if isinstance(c.value, str) and c.value.strip().upper().startswith("BDI ")]
+                    vals = [ws.cell(c.row, c.column + 2).value for c in rotulos]   # só .value: EmptyCell (read_only) quebra no ==
+                    pos = lambda k: f"{get_column_letter(rotulos[k].column + 2)}{rotulos[k].row}"
+                    erros = [k for k, v in enumerate(vals) if isinstance(v, str) and v.startswith("#")]
+                    nums = [v for v in vals if type(v) in (int, float) and v >= 1]
+                    for k in erros:
+                        alertas.append(f'{nome}, aba "{ws.title}", célula {pos(k)}: erro no arquivo da unidade '
+                                       f'({vals[k]}); esse BDI não foi lido')
+                    if not nums:
+                        continue                             # título ou rótulo sem valores: não é quadro
+                    # 2026-11-22.6: quadro com parte dos valores faltando não vale (antes, 4 rótulos com 2 valores
+                    # viravam um quadro de 2 com os números errados)
+                    if len(rotulos) not in (2, 4) or len(nums) != len(rotulos):
+                        if not erros:
+                            sem = [pos(k) for k, v in enumerate(vals) if not (type(v) in (int, float) and v >= 1)]
+                            alertas.append(f'{nome}, aba "{ws.title}", linha {numero}: quadro de BDI incompleto '
+                                           f'(sem valor em {", ".join(sem) or "?"}; {len(rotulos)} rótulos); '
+                                           'esse quadro não foi lido')
+                        continue
+                    blocos = [round(v - 1, 4) for v in nums]
+                    achados.append((ws.title, (blocos[1], blocos[3]) if len(blocos) == 4 else tuple(blocos)))
     except Exception as e:   # arquivo corrompido ou travado não pode derrubar a conferência
         return [], [f"{nome}: não consegui abrir o arquivo da unidade ({type(e).__name__})"]
     if not achados and not alertas:

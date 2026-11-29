@@ -21,6 +21,7 @@ enviada pelo Telegram em nenhum momento; só o sei_preparar.py a lê, na hora de
 """
 import getpass
 import json
+from sei_arquivo import gravar_atomico
 import os
 import re
 import sys
@@ -57,14 +58,9 @@ def ler():
 
 
 def _gravar(arq, dados):
-    PASTA.mkdir(parents=True, exist_ok=True)
+    PASTA.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(PASTA, 0o700)
-    tmp = arq.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(dados, f)
-    os.replace(tmp, arq)
-    os.chmod(arq, 0o600)
+    gravar_atomico(arq, json.dumps(dados), modo=0o600)
 
 
 def salvar(usuario, senha, orgao="SEINFRA"):

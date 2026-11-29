@@ -22,6 +22,8 @@ Terminal:
 Lista de palavras monitoradas: ~/sei_coleta/palavras_monitoradas.txt, um termo por linha;
 sinônimos na mesma linha separados por "|" (ex.: "Corredor T-7 | T-7 | T7").
 """
+import fcntl
+from sei_arquivo import gravar_atomico
 import hashlib
 import json
 import os
@@ -100,7 +102,7 @@ def adicionar_termo(linha):
     atual = LISTA.read_text(encoding="utf-8")
     if normalizar(linha.split("|")[0].strip()) in [normalizar(t) for t, _ in ler_lista()]:
         return False
-    LISTA.write_text(atual.rstrip("\n") + "\n" + linha + "\n", encoding="utf-8")
+    gravar_atomico(LISTA, atual.rstrip("\n") + "\n" + linha + "\n")
     return True
 
 
@@ -111,7 +113,7 @@ def remover_termo(termo):
             or normalizar(l.split("|")[0].strip()) != alvo]
     if len(fica) == len(linhas):
         return False
-    LISTA.write_text("\n".join(fica) + "\n", encoding="utf-8")
+    gravar_atomico(LISTA, "\n".join(fica) + "\n")
     return True
 
 
@@ -169,6 +171,12 @@ def carregar_indice():
 def atualizar_indice(so_pastas=None):
     """Refaz só os processos que mudaram (ou todos, se a lista monitorada mudou)."""
     pasta_indice().mkdir(parents=True, exist_ok=True)
+    with (pasta_indice() / ".indice.lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        return _atualizar_indice(so_pastas)
+
+
+def _atualizar_indice(so_pastas):
     termos = ler_lista()
     ass_lista = assinatura_lista(termos)
     indice = carregar_indice()
@@ -195,7 +203,7 @@ def atualizar_indice(so_pastas=None):
         for chave in [k for k in procs if k not in vivos]:
             procs.pop(chave, None)
             (pasta_indice() / f"{chave}.json").unlink(missing_ok=True)
-    indice["_lista"] = ass_lista
+        indice["_lista"] = ass_lista
     novo = json.dumps(indice, ensure_ascii=False, indent=1)
     try:
         igual = arq_indice().read_text(encoding="utf-8") == novo
