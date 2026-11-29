@@ -234,6 +234,8 @@ class Atendente(BaseHTTPRequestHandler):
         A.registrar_acesso(s["quem"], "consulta", camada=camada, unidade=unidade, ip=self._ip())
         try:
             dados = D.em_cache(chave, funcao, siglas=siglas) if s["permissoes"].get("admin") else funcao()
+        except sei_visibilidade.InspecaoIndisponivel:
+            return self._responder(503, {"erro": "As coletas estão indisponíveis agora. Tente novamente em instantes."})
         except Exception as e:
             print(f"[painel] erro em {chave}: {type(e).__name__}: {e}", flush=True)
             return self._responder(500, {"erro": "Não consegui montar os números agora."})

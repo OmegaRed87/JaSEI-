@@ -66,6 +66,19 @@ class HistoricoVazioTests(Base):
         self.assertNotIn("data_chegada", reg)
         self.assertFalse((hoje / "dados.json").exists())
 
+    def test_coleta_recupera_estado_truncado_e_confirma_acesso_apos_gravar(self):
+        arq_est = preparar_coleta(self, ANDAM)
+        arq_est.write_text("{", encoding="utf-8")
+        reg = {"numero": "26.18.000000001-0", "unidade": "SEINFRA/GEREST", "coluna": "Recebidos"}
+        hoje = self.tmp / "caixa/2026-11-14/26_18_000000001-0"
+        with patch.object(c, "detectar_restricao", AsyncMock(return_value="")):
+            asyncio.run(c.coletar_processo(None, reg, {}, hoje, True))
+        self.assertIsNone(json.loads(arq_est.read_text())["acesso_coletado"])
+        self.assertFalse((hoje / "dados.json").exists())
+        c.gravar_processo(hoje, reg)
+        self.assertEqual(json.loads(arq_est.read_text())["acesso_coletado"], "publico")
+        self.assertTrue((hoje / "dados.json").is_file())
+
     def test_processo_novo_sem_historico_segue_como_antes(self):
         arq_est = preparar_coleta(self, [], com_estado=False)
         reg = {"numero": "26.18.000000001-0", "unidade": "SEINFRA/GEREST", "coluna": "Recebidos"}

@@ -275,8 +275,13 @@ def _comando_pergunta(pergunta, consulta):
     negadas.extend(f + regra[4:] for regra in protecoes if regra.startswith("Read(") for f in ("Grep", "Glob"))
     aprend = N.BASE / "aprendizados.md"
     bloqueados = (set(consulta.parent.glob("pergunta-*")) - {consulta}) | {
-        Path.home() / ".claude", aprend, aprend.resolve(),
+        aprend, aprend.resolve(),
     }
+    perfis_claude = [pasta for _, pasta in CC.PADRAO]
+    perfis_claude.extend(p["dir"] for p in CC.ler()["perfis"])
+    for pasta in perfis_claude + ["~/.claude.json"]:
+        caminho = Path(pasta).expanduser().absolute()
+        bloqueados.update((caminho, caminho.resolve()))
     for raiz in raizes.values():
         for sub in ("caixa", "consulta/caixa", "estado", "envios", "minutas", "relatorios",
                     "aprendizados.md", "indice_busca", "novos", "cache_docs", "cache_anexos", "cache_pdf"):
@@ -455,6 +460,7 @@ def formatar_resposta(resposta, limite=3500, *, caixas=None):
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
 import sei_bot as B  # noqa: E402
+import jasei.contas_claude as CC  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
 import jasei.rotinas as RT  # noqa: E402
 import jasei.analise as AN  # noqa: E402

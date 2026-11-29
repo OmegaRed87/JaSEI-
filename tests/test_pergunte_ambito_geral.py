@@ -202,6 +202,164 @@ class PergunteAmbitoGeral(unittest.TestCase):
         self.assertFalse(US.pode_ver_processo(125, FECHADO))
         self.assertTrue(US.pode_ver_processo(123, FECHADO))
 
+    def test_estado_corrompido_recupera_sem_publicar_ate_coleta_completa(self):
+        import sei_caixa
+
+        for numero, bruto in ((ABERTO, b"{"), (FECHADO, b"[]"), (OUTRA_CAIXA, b"\xff")):
+            with self.subTest(numero=numero), U.usar("GERCON"):
+                pasta = self.processo("GERCON", numero)
+                dados = pasta / "dados.json"
+                reg = json.loads(dados.read_text())
+                arq = U.raiz() / "estado" / f"{pasta.name}.json"
+                arq.write_bytes(bruto)
+                self.assertFalse(US.filtro_exportacao(123)(numero))
+                sei_caixa.marcar_estado(numero, em_caixa=False, pasta=str(pasta))
+                estado = json.loads(arq.read_text())
+                self.assertFalse(estado["em_caixa"])
+                self.assertIsNone(estado["acesso_coletado"])
+                self.assertFalse(US.filtro_exportacao(123)(numero))
+                reg.update(acesso_restrito="", andamentos=[{"unidade": reg["unidade"],
+                           "data": "25/11/2026 10:00", "usuario": "teste", "descricao": "Recebido"}])
+                sei_caixa.gravar_processo(pasta, reg)
+                self.assertEqual(json.loads(arq.read_text())["acesso_coletado"], "publico")
+                self.assertTrue(US.filtro_exportacao(123)(numero))
+
+        with U.usar("GERCON"):
+            arq.write_bytes(b"{")
+            sei_caixa.gravar_processo(pasta, reg)
+            self.assertEqual(json.loads(arq.read_text())["acesso_coletado"], "publico")
+
+    def test_recuperacao_de_estado_preserva_restricao_historica(self):
+        import sei_caixa
+
+        self.processo("GERCON", FECHADO, restrito=True, dia="2026-11-24")
+        pasta = self.processo("GERCON", FECHADO)
+        arq = U.raiz("GERCON") / "estado" / f"{pasta.name}.json"
+        arq.write_text("{", encoding="utf-8")
+        reg = json.loads((pasta / "dados.json").read_text())
+        reg.update(acesso_restrito="", andamentos=[{"data": "25/11/2026 10:00", "unidade": reg["unidade"],
+                                                   "usuario": "teste", "descricao": "Recebido"}])
+        with U.usar("GERCON"):
+            sei_caixa.marcar_estado(FECHADO, pasta=str(pasta))
+            sei_caixa.gravar_processo(pasta, reg)
+        self.assertIsNone(json.loads(arq.read_text())["acesso_coletado"])
+        self.assertFalse(US.filtro_exportacao(125)(FECHADO))
+
+    def test_planilha_preserva_observacoes_e_omite_atribuicao_para_nao_admin(self):
+        import openpyxl
+        import sei_planilha
+
+        for numero, coluna in ((ABERTO, "Gerados"), (OUTRA_CAIXA, "Recebidos")):
+            pasta = self.processo("GERCON", numero)
+            dados = pasta / "dados.json"
+            reg = json.loads(dados.read_text())
+            reg.update(coluna=coluna, atribuido_a="Alice Reservada (M12345)",
+                       observacao="Observação da coleta.", obs_datas="Data estimada.",
+                       andamentos=[{"unidade": reg["unidade"]}])
+            dados.write_text(json.dumps(reg))
+        (pasta.parent / "_indice.tsv").touch()
+
+        with U.usar("GERCON"):
+            for filtro in (US.filtro_exportacao(123), None):
+                with tempfile.TemporaryDirectory() as destino:
+                    destino = Path(destino)
+                    self.assertEqual(sei_planilha.main(pode_ver=filtro, diretorio=destino, argv=[]), 0)
+                    wb = openpyxl.load_workbook(next(destino.glob("*.xlsx")))
+                    try:
+                        cabecalho, *linhas = wb["Caixa"].values
+                        observacoes = {l[cabecalho.index("Processo")]: l[cabecalho.index("Observações")] for l in linhas}
+                        self.assertEqual(set(observacoes), {ABERTO, OUTRA_CAIXA})
+                        self.assertTrue(observacoes[ABERTO].startswith("Gerado na unidade."))
+                        for obs in observacoes.values():
+                            self.assertEqual("M12345" in obs, filtro is None)
+                            for texto in ("Observação da coleta.", "Data estimada.", "sem análise"):
+                                self.assertIn(texto, obs)
+                        painel = str(list(wb.worksheets[0].values))
+                        self.assertIn("Ainda sem análise", painel)
+                        self.assertEqual("Alice Reservada" in str(linhas), filtro is None)
+                    finally:
+                        wb.close()
+
+    def test_planilha_ocupada_so_revela_tarefa_ao_admin(self):
+        for chat in (123, 999):
+            with (self.subTest(chat=chat), patch.dict(vars(N.ATUAL)), U.usar("GERCON"),
+                  patch.object(N.tarefa, "_nome", f"[GEREST] análise de {FECHADO}"),
+                  patch.object(sei_bot.RT, "avisar_rotina_em_curso"),
+                  patch.object(N, "enviar") as enviar,
+                  patch.object(sei_bot.CM, "gerar_e_enviar_planilha") as gerar):
+                sei_bot.RO.tratar({"chat": {"id": chat}, "text": "/planilha"})
+                gerar.assert_called_once()
+                aviso = enviar.call_args.args[0]
+                self.assertIn("pode sair incompleta", aviso)
+                self.assertEqual(FECHADO in aviso, chat == 999)
+                self.assertEqual("GEREST" in aviso, chat == 999)
+
+    def test_exportacao_repete_inspecao_e_planilha_recusa_se_revalidacao_falha(self):
+        import sei_visibilidade as V
+
+        self.processo("GERCON", ABERTO).parent.joinpath("_indice.tsv").touch()
+        assinar = V._assinatura_coletas
+        chamadas = 0
+
+        def falhar_uma_vez(raizes):
+            nonlocal chamadas
+            chamadas += 1
+            if chamadas == 1:
+                raise OSError("mudança concorrente")
+            return assinar(raizes)
+
+        with patch.object(V, "_assinatura_coletas", side_effect=falhar_uma_vez):
+            filtro = US.filtro_exportacao(123)
+        self.assertTrue(filtro(ABERTO))
+        self.assertGreater(chamadas, 1)
+
+        exportar = US.filtro_exportacao
+
+        def falhar_na_revalidacao(chat):
+            if buscar.call_count == 1:
+                return exportar(chat)
+            with patch.object(V, "_assinatura_coletas", side_effect=OSError("mudança concorrente")) as falha:
+                try:
+                    return exportar(chat)
+                finally:
+                    self.assertEqual(falha.call_count, 2)
+
+        with (U.usar("GERCON"), patch.object(US, "filtro_exportacao", side_effect=falhar_na_revalidacao) as buscar,
+              patch.object(N, "enviar") as enviar, patch.object(N, "enviar_arquivo") as arquivo):
+            sei_bot.CM.gerar_e_enviar_planilha()
+        self.assertEqual(buscar.call_count, 2)
+        arquivo.assert_not_called()
+        self.assertIn("Tente de novo em instantes", enviar.call_args.args[0])
+
+    def test_gargalos_e_reuniao_omitem_nomes_e_botoes_nominais(self):
+        from datetime import datetime, timedelta
+        from sei_texto import so_digitos
+
+        pasta = self.processo("GERCON", ABERTO)
+        agora = datetime.now()
+        desde = (agora - timedelta(days=20)).isoformat()
+        with U.usar("GERCON"):
+            estado = U.raiz() / "estado"
+            (estado / f"{pasta.name}.json").write_text(json.dumps({"pasta": str(pasta), "em_caixa": True}))
+            (estado / "_gestao.json").write_text(json.dumps({so_digitos(ABERTO): {
+                "etapa": "chefia", "etapa_desde": desde, "responsavel": "Alice Reservada",
+                "historico": [{"em": agora.isoformat(), "de": "triagem", "para": "chefia",
+                               "por": "Bruno Reservado", "obs": "Mudança registrada"}]}}))
+            for chat in (123, 999):
+                with (self.subTest(chat=chat), patch.dict(vars(N.ATUAL), chat=chat),
+                      patch.object(N, "enviar") as enviar):
+                    sei_bot.GS.cmd_gargalos()
+                    gargalos = str(enviar.call_args_list)
+                    enviar.reset_mock()
+                    sei_bot.GS.cmd_reuniao()
+                    reuniao = str(enviar.call_args_list)
+                self.assertIn("Estoque por etapa", gargalos)
+                self.assertIn("Mudança registrada", reuniao)
+                self.assertEqual("Alice Reservada" in gargalos, chat == 999)
+                self.assertEqual("Alice Rese (" in gargalos, chat == 999)
+                self.assertEqual("Alice Reservada" in reuniao, chat == 999)
+                self.assertEqual("Bruno Reservado" in reuniao, chat == 999)
+
     def test_sem_caixa_autorizada_nao_abre_a_caixa_selecionada(self):
         with patch.dict(vars(N.ATUAL), chat=127), U.usar("GEREST"):
             _, prompt, regras, visiveis = self.comando()
@@ -475,6 +633,17 @@ class PergunteAmbitoGeral(unittest.TestCase):
         for caminho in [original, *apelidos]:
             self.assertBloqueado(regras, caminho)
         self.assertFalse(list(self.consulta.rglob(original.name)))
+
+    def test_perfis_claude_e_destinos_bloqueados_para_as_tres_ferramentas(self):
+        perfil = self.base / "perfil-externo"
+        alias = self.base / "conta-configurada"
+        perfil.mkdir()
+        alias.symlink_to(perfil, target_is_directory=True)
+        with patch.object(PG.CC, "ler", return_value={"perfis": [{"dir": str(alias)}]}):
+            _, _, regras, _ = self.comando()
+        for caminho in (perfil, alias, *(Path.home() / nome for nome in
+                                        (".claude", ".claude-conta2", ".claude-conta3", ".claude.json"))):
+            self.assertBloqueado(regras, caminho)
 
     def test_teclado_por_nivel_e_texto_legado_pelo_roteador(self):
         self.usuarios.update({

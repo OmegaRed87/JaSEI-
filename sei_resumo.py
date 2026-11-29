@@ -2170,11 +2170,11 @@ PAINEL_GRUPOS = [  # (filtro, rótulo) na ordem de urgência
 ]
 
 
-def item_gerencial(v, detalhe):
+def item_gerencial(v, detalhe, *, pessoas=True):
     numero = v["Processo"]
     dados = {"classe": v.get("Classificação"), "especificacao": v.get("_espec")}
     return "\n".join(x for x in (identificacao_processo(numero, dados=dados), detalhe,
-                                 f"👤 {h(v['_resp'])}" if v.get("_resp") else "") if x)
+                                 f"👤 {h(v['_resp'])}" if pessoas and v.get("_resp") else "") if x)
 
 
 def painel(eu=None, *, pode_ver=None):
@@ -2226,6 +2226,7 @@ def gargalos(agora=None, *, pode_ver=None):
     """Visão gerencial: estoque e tempo por etapa (na unidade × aguardando terceiros), tempo médio das etapas já
     encerradas, carga por responsável e os parados há mais tempo. Devolve (texto HTML, etapas, responsáveis)."""
     agora = agora or datetime.now()
+    pessoas = pode_ver is None
     todas = linhas_visiveis(processos_na_caixa(), pode_ver)
     if not todas:
         return "📥 Ainda não li a caixa.", [], []
@@ -2250,7 +2251,7 @@ def gargalos(agora=None, *, pode_ver=None):
             medias.setdefault(k, []).append(d)
         linhas += ["", "<b>Tempo médio das etapas já encerradas</b>"] + [
             f"{ETAPAS[k]}: {sum(ds) / len(ds):.1f} d ({plural(len(ds), 'passagem', 'passagens')})" for k, ds in medias.items()]
-    carga = carga_por_responsavel(todas)
+    carga = carga_por_responsavel(todas) if pessoas else []
     if carga:
         linhas += ["", "<b>Carga por responsável</b> (ativos)"] + [f"👤 {h(n)}: <b>{q}</b>" for n, q in carga]
     sem_resp = sum(1 for v in ativos(todas) if not v.get("_resp"))
@@ -2260,7 +2261,8 @@ def gargalos(agora=None, *, pode_ver=None):
                      key=lambda v: v["_etapa_desde"])
     if parados:
         linhas += ["", limitar_itens("<b>Parados há mais tempo na unidade</b>", [
-            item_gerencial(v, f"⏳ Parado há {plural(dias_desde(v['_etapa_desde'], agora), 'dia')}\n{ETAPAS[v['_etapa']]}")
+            item_gerencial(v, f"⏳ Parado há {plural(dias_desde(v['_etapa_desde'], agora), 'dia')}\n{ETAPAS[v['_etapa']]}",
+                           pessoas=pessoas)
             for v in parados], 1500, maximo=4, separador=ENTRE_ITENS)]
     return limitar_itens(linhas[0], linhas[1:]), por_etapa, carga
 
@@ -2268,13 +2270,14 @@ def gargalos(agora=None, *, pode_ver=None):
 def reuniao(desde=None, agora=None, *, pode_ver=None):
     """Pauta para reunião: prazos, assinaturas, decisões da chefia, parados, carga e o que mudou desde a anterior."""
     agora = agora or datetime.now()
+    pessoas = pode_ver is None
     todas = linhas_visiveis(processos_na_caixa(), pode_ver)
     linhas = [f"📅 <b>Pauta da reunião</b> · {agora:%d/%m/%Y}" + (f" · mudanças desde {desde:%d/%m %H:%M}" if desde else "")]
 
     def bloco(titulo, itens, fmt):
         if itens:
             linhas.extend(("", limitar_itens(f"<b>{titulo} ({len(itens)})</b>",
-                          [item_gerencial(v, fmt(v)) for v in itens], 1000, maximo=3, separador=ENTRE_ITENS)))
+                          [item_gerencial(v, fmt(v), pessoas=pessoas) for v in itens], 1000, maximo=3, separador=ENTRE_ITENS)))
 
     bloco("📅 Prazos vencidos ou vencendo",
           sorted((v for v in todas if prazo_urgente(v.get("_prazo"))), key=lambda v: v["_prazo"]["_data"]),
@@ -2287,7 +2290,7 @@ def reuniao(desde=None, agora=None, *, pode_ver=None):
           sorted((v for v in ativos(todas) if v.get("_etapa_desde") and v["_etapa"] not in ETAPAS_TERCEIROS
                   and dias_desde(v["_etapa_desde"], agora) > 15), key=lambda v: v["_etapa_desde"]),
           lambda v: f"⏳ Parado há {plural(dias_desde(v['_etapa_desde'], agora), 'dia')}\n{ETAPAS[v['_etapa']]}")
-    carga = carga_por_responsavel(todas)
+    carga = carga_por_responsavel(todas) if pessoas else []
     if carga:
         linhas += ["", limitar_itens("<b>👤 Carga por responsável</b>", [f"{h(n)} · {q}" for n, q in carga], 450)]
     if desde:
@@ -2299,8 +2302,9 @@ def reuniao(desde=None, agora=None, *, pode_ver=None):
                         de = ETAPAS.get(x.get("de"), x.get("de") or "—")
                         para = ETAPAS.get(x.get("para"), x.get("para") or "—")
                         mud.append((x["em"], item_gerencial(v, f"🔄 {h(de)} → <b>{h(para)}</b>"
-                                              + (f"\n✍️ {h(x['por'])}" if x.get("por") else "")
-                                              + (f"\n💬 <i>{h(curto(x['obs'], 80))}</i>" if x.get("obs") else ""))))
+                                              + (f"\n✍️ {h(x['por'])}" if pessoas and x.get("por") else "")
+                                              + (f"\n💬 <i>{h(curto(x['obs'], 80))}</i>" if x.get("obs") else ""),
+                                              pessoas=pessoas)))
                 except (KeyError, ValueError):
                     pass
         mud.sort()

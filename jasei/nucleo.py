@@ -537,6 +537,7 @@ def com_assunto(texto, html=True, chat=None, *, caixas=None):
         caixas = {s: numeros for s, numeros in caixas.items() if s in autorizadas}
         if not caixas:
             return texto
+    pode_ver = None
     protegidos = []
     if html:
         for codigo in re.finditer(r"<code\b[^>]*>(.*?)</code\s*>", texto, re.I | re.S):
@@ -548,6 +549,7 @@ def com_assunto(texto, html=True, chat=None, *, caixas=None):
         linha = trecho[0]
 
         def troca(m):
+            nonlocal pode_ver
             antes = linha[:m.start()]
             depois = linha[m.end():]
             pos = trecho.start() + m.start()
@@ -562,8 +564,11 @@ def com_assunto(texto, html=True, chat=None, *, caixas=None):
                 if " - " in complemento[3:].split(" · ", 1)[0]:
                     return m.group(0)
             numero = m.group(1)
-            if not US.pode_ver_processo(chat, numero):
-                return m.group(0)
+            if chat != CHAT_ID:
+                if pode_ver is None:
+                    pode_ver = US.filtro_processos(chat)
+                if not pode_ver(numero):
+                    return m.group(0)
             espec = ""
             if caixas is None:
                 desc = assunto_do_processo(numero)

@@ -94,7 +94,7 @@ async function api(caminho, opcoes) {
 function mensagemDeErro(r) {
   if (r.status === 403) return "Você não tem acesso a esta parte.";
   if (r.status === 500) return "Não consegui montar estes números agora. Tente de novo em alguns minutos; o resto da página continua valendo.";
-  if (r.status === 503) return "O painel está atendendo muitas pessoas agora. Tente de novo em alguns segundos.";
+  if (r.status === 503) return r.dados.erro || "O painel está atendendo muitas pessoas agora. Tente de novo em alguns segundos.";
   return (r.dados && r.dados.erro) || "Não consegui carregar esta parte. Tente de novo em alguns minutos.";
 }
 function falha(caixa, r) {

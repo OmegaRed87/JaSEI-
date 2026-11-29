@@ -2515,13 +2515,16 @@ def registrar_visibilidade_coletada(reg):
         marcar_estado(numero, acesso_coletado="restrito")
     elif reg.get("acesso_restrito") == "" and reg.get("andamentos") and not reg.get("nao_visualizado"):
         arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
-        anterior = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
-        if anterior.get("acesso_coletado") in ("restrito", "publico"):
+        anterior = _estado_para_atualizar(arq) or {}
+        prova = anterior.get("acesso_coletado", "")
+        if prova in ("restrito", "publico"):
             return
-        if anterior.get("pasta"):
-            from sei_visibilidade import inspecionar_coletas
-            ocultos, _ = inspecionar_coletas(set(), numero)
-            if so_digitos(numero) in ocultos:
+        if anterior.get("pasta") or prova is None:
+            from sei_visibilidade import historico_impede_prova_publica
+            try:
+                if historico_impede_prova_publica(numero, arq):
+                    return
+            except (OSError, ValueError):
                 return
         marcar_estado(numero, acesso_coletado="publico")
 
@@ -2926,9 +2929,19 @@ def pos_coleta(reg, pasta_proc, unidade):
         print(f"      erro depois da coleta: {e}")
 
 
+def _estado_para_atualizar(arq):
+    dados = _json_de_coleta(arq)
+    if dados is None and arq.exists():
+        # Atualizar metadados não comprova a visibilidade de um estado recuperado.
+        return {"chaves": [], "ids": [], "acesso_coletado": None}
+    return dados
+
+
 def marcar_estado(numero, **campos):
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
-    dados = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {"chaves": [], "ids": []}
+    dados = _estado_para_atualizar(arq)
+    if dados is None:
+        dados = {"chaves": [], "ids": []}
     dados.update(numero=numero, **campos)
     gravar_json_atomico(arq, dados)
 
@@ -3132,10 +3145,7 @@ def saida_pelos_textos(reg, pasta_proc, unidade):
 def voltou_campos(numero):
     """Processo que estava fora e voltou: guarda a saída antiga como 'ultima_saida'."""
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
-    try:
-        e = json.loads(arq.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
+    e = _json_de_coleta(arq) or {}
     if e.get("em_caixa") is False and e.get("saida"):
         return {"ultima_saida": e["saida"], "saida": None, "voltou_em": datetime.now().isoformat(timespec="minutes")}
     return {}
@@ -3879,7 +3889,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf):
     if reg["acesso_restrito"]:
         print(f"      processo com restrição de acesso ({reg['acesso_restrito']})")
     arq_estado = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
-    anterior = json.loads(arq_estado.read_text(encoding="utf-8")) if arq_estado.exists() else None
+    anterior = _estado_para_atualizar(arq_estado)
     pasta_ant0 = Path(anterior["pasta"]) if anterior and anterior.get("pasta") else None
     prev_dados = {}
     if pasta_ant0 and (pasta_ant0 / "dados.json").exists():
@@ -4665,11 +4675,8 @@ async def main():
                 for arq in (sei_unidades.raiz() / "estado").glob("*.json"):
                     if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
                         continue
-                    try:
-                        e = json.loads(arq.read_text(encoding="utf-8"))
-                    except Exception:
-                        continue
-                    if not e.get("numero") or e["numero"] in na_caixa:
+                    e = _json_de_coleta(arq)
+                    if not e or not e.get("numero") or e["numero"] in na_caixa:
                         continue
                     if e.get("em_caixa"):
                         antes.append(e)            # saiu desde a última coleta: pesquisar

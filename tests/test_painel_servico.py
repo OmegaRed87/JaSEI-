@@ -71,6 +71,13 @@ class Base(unittest.TestCase):
 
 
 class TestPainelServico(Base):
+    def test_acervo_indisponivel_retorna_503_sem_gerar_dados(self):
+        with patch.object(P.sei_visibilidade, "_assinatura_coletas", side_effect=OSError("coleta concorrente")):
+            r, dados = self.req("GET", "/painel/api/geral", cookie=self.sessao_de())
+        self.assertEqual(r.status, 503)
+        self.assertIn("Tente novamente", json.loads(dados)["erro"])
+        self.assertFalse(self.chamadas)
+
     def test_sessao_de_9_horas_atras_401_e_cookie_limpo(self):
         from datetime import datetime, timedelta
         t = A._abrir_sessao({"chat": 11}, datetime.now() - timedelta(hours=9))

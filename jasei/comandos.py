@@ -532,11 +532,15 @@ def gerar_e_enviar_planilha(legenda_extra=""):
         import sei_planilha
         with tempfile.TemporaryDirectory(prefix="jasei-planilha-") as pasta:
             diretorio = Path(pasta)
-            filtro = US.filtro_exportacao(chat)
-            if sei_planilha.main(pode_ver=filtro, diretorio=diretorio, argv=[]) != 0:
-                N.enviar("⚠️ Não consegui gerar a planilha da caixa.")
+            try:
+                filtro = US.filtro_exportacao(chat)
+                if sei_planilha.main(pode_ver=filtro, diretorio=diretorio, argv=[]) != 0:
+                    N.enviar("⚠️ Não consegui gerar a planilha da caixa.")
+                    return
+                atual = US.filtro_exportacao(chat)
+            except OSError:
+                N.enviar("⚠️ Não consegui preparar a planilha agora. Tente de novo em instantes.")
                 return
-            atual = US.filtro_exportacao(chat)
             if (sei_unidades.ativa() in US.unidades_do_chat(chat)
                     and filtro.visiveis <= atual.visiveis):
                 planilha = next(diretorio.glob("planilha_caixa_*.xlsx"))

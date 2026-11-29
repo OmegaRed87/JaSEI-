@@ -247,8 +247,9 @@ def tratar(msg):
         AN.cmd_analisar(texto)
     elif comando == "/planilha":
         if N.tarefa.ocupada():
-            N.enviar(f"⚠️ Estou fazendo outra tarefa: {N.tarefa.nome}. A planilha pode sair incompleta; se faltar algo, peça de "
-                   "novo quando ela terminar.")
+            detalhe = f": {N.tarefa.nome}" if chat == N.CHAT_ID else ""
+            N.enviar(f"⚠️ Estou fazendo outra tarefa{detalhe}. A planilha pode sair incompleta; "
+                     "se faltar algo, peça de novo quando ela terminar.")
         CM.gerar_e_enviar_planilha()
     elif comando == "/processo":
         CM.cmd_processo(texto)

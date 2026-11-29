@@ -1,10 +1,8 @@
 """Política histórica compartilhada pelos canais que entregam dados de processos."""
-import ctypes
 import json
 import os
 import re
 import stat
-import struct
 import threading
 from collections import defaultdict
 
@@ -47,118 +45,81 @@ def _pasta_local(pasta):
     return st
 
 
-class _MudancasColetas:
-    """Observa o acervo local do Linux, inclusive sobrescritas que não alteram o mtime das pastas."""
-
-    _evento = struct.Struct("iIII")
-    _libc = ctypes.CDLL(None, use_errno=True)
-    # MODIFY, ATTRIB, CLOSE_WRITE, MOVED_FROM/TO, CREATE, DELETE, DELETE_SELF, MOVE_SELF.
-    _alteracoes = 0xFCE
-    _somente_pasta_local = 0x03000000  # IN_ONLYDIR | IN_DONT_FOLLOW
-
-    def __init__(self, raizes):
-        self.fd = self._libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
-        self._verificar(self.fd)
-        self._pastas = {}
-        try:
-            for caixa, estado in raizes:
-                if _pasta_local(estado):
-                    self._vigiar(estado, "estado")
-                if _pasta_local(caixa):
-                    self._vigiar(caixa, "caixa")
-                    for dia in caixa.iterdir():
-                        if _DIA.fullmatch(dia.name) and _pasta_local(dia):
-                            self._vigiar(dia, "dia")
-                            for pasta in dia.iterdir():
-                                if _NOME_PROCESSO.fullmatch(pasta.name) and _pasta_local(pasta):
-                                    self._vigiar(pasta, "processo")
-        except BaseException:
-            self.fechar()
-            raise
-
-    @staticmethod
-    def _verificar(retorno):
-        if retorno < 0:
-            erro = ctypes.get_errno()
-            raise OSError(erro, os.strerror(erro))
-
-    def _vigiar(self, pasta, tipo):
-        descritor = self._libc.inotify_add_watch(
-            self.fd, os.fsencode(pasta), self._alteracoes | self._somente_pasta_local)
-        self._verificar(descritor)
-        self._pastas[descritor] = tipo
-
-    def fechar(self):
-        os.close(self.fd)
-
-    def mudou(self):
-        try:
-            while eventos := os.read(self.fd, 65536):
-                pos = 0
-                while pos < len(eventos):
-                    descritor, mascara, _, tamanho = self._evento.unpack_from(eventos, pos)
-                    pos += self._evento.size
-                    nome = os.fsdecode(eventos[pos:pos + tamanho].split(b"\0", 1)[0])
-                    pos += tamanho
-                    # Perda da pasta vigiada, desmontagem ou fila excedida.
-                    if not nome or mascara & 0xE000:
-                        return True
-                    tipo = self._pastas[descritor]
-                    if ((tipo == "processo" and nome in ("dados.json", "andamentos.txt"))
-                            or (tipo == "dia" and _NOME_PROCESSO.fullmatch(nome))
-                            or (tipo == "caixa" and _DIA.fullmatch(nome))
-                            or (tipo == "estado" and nome.endswith(".json")
-                                and _NOME_PROCESSO.fullmatch(nome[:-5]))):
-                        return True
-        except BlockingIOError:
-            return False
-        return True
-
-
 _TRAVA_INSPECAO = threading.Lock()
 _ASSINATURA = None
-_MUDANCAS = None
 _ACERVO = None
 _REGISTROS = {}
 _INSPECOES = {}
 
 
-def _assinatura_raizes(raizes):
-    assinatura = []
+def _marca(st):
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def _marca_arquivo(caminho):
+    try:
+        return _marca(os.lstat(caminho))
+    except FileNotFoundError:
+        return None
+
+
+def _slug_de_processo(nome):
+    return _NOME_PROCESSO.fullmatch(nome) and 13 <= len(so_digitos(nome)) <= 17
+
+
+def _assinatura_coletas(raizes):
+    """Consulta somente os metadados das fontes que determinam a visibilidade."""
+    assinatura = {}
     for caixa, estado in raizes:
-        for pasta in (caixa, estado):
-            st = _pasta_local(pasta)
-            assinatura.append((pasta, st.st_dev, st.st_ino) if st else (pasta, None, None))
-    return tuple(assinatura)
+        if _pasta_local(estado):
+            with os.scandir(estado) as entradas:
+                for arq in entradas:
+                    if arq.name.endswith(".json") and _slug_de_processo(arq.name[:-5]):
+                        assinatura[arq.path] = _marca_arquivo(arq.path)
+        if not _pasta_local(caixa):
+            continue
+        with os.scandir(caixa) as dias:
+            for dia in dias:
+                if not _DIA.fullmatch(dia.name) or not dia.is_dir(follow_symlinks=False):
+                    continue
+                with os.scandir(dia.path) as processos:
+                    for pasta in processos:
+                        if not _slug_de_processo(pasta.name):
+                            continue
+                        if pasta.is_symlink():
+                            assinatura[pasta.path] = _marca_arquivo(pasta.path)
+                        elif pasta.is_dir(follow_symlinks=False):
+                            for nome in ("dados.json", "andamentos.txt"):
+                                arq = os.path.join(pasta.path, nome)
+                                assinatura[arq] = _marca_arquivo(arq)
+    return assinatura
 
 
 def _descartar_inspecoes():
-    global _MUDANCAS, _ASSINATURA, _ACERVO
-    if _MUDANCAS is not None:
-        _MUDANCAS.fechar()
-    _MUDANCAS = _ASSINATURA = _ACERVO = None
+    global _ASSINATURA, _ACERVO
+    _ASSINATURA = _ACERVO = None
     _INSPECOES.clear()
 
 
 def _inspecao_completa(minhas, atuais, caixa_alvo):
-    global _MUDANCAS, _ASSINATURA, _ACERVO, _REGISTROS
+    global _ASSINATURA, _ACERVO, _REGISTROS
     # O perfil faz parte da chave: uma alteração de lotação vale mesmo sem mudanças nos arquivos.
     chave = frozenset(minhas), caixa_alvo
     with _TRAVA_INSPECAO:
         raizes_por_sigla = raizes_das_caixas()
         raizes = [(r / "caixa", r / "estado") for r in raizes_por_sigla.values()]
-        assinatura = _assinatura_raizes(raizes)
-        if assinatura != _ASSINATURA or _MUDANCAS.mudou():
+        try:
+            assinatura = _assinatura_coletas(raizes)
+            if assinatura != _ASSINATURA:
+                lidos = {}
+                acervo = _ler_coletas(raizes_por_sigla, None, admin=False, registros=(_REGISTROS, lidos))
+                if assinatura != _assinatura_coletas(raizes):
+                    raise OSError("Coletas mudaram durante a inspeção de visibilidade")
+                _INSPECOES.clear()
+                _ASSINATURA, _ACERVO, _REGISTROS = assinatura, acervo, lidos
+        except (OSError, ValueError):
             _descartar_inspecoes()
-            _MUDANCAS = _MudancasColetas(raizes)
-            _ASSINATURA = assinatura
-        if _ACERVO is None:
-            lidos = {}
-            acervo = _ler_coletas(raizes_por_sigla, None, admin=False, registros=(_REGISTROS, lidos))
-            if _MUDANCAS.mudou() or assinatura != _assinatura_raizes(raizes):
-                _descartar_inspecoes()
-                raise OSError("Coletas mudaram durante a inspeção de visibilidade")
-            _ACERVO, _REGISTROS = acervo, lidos
+            raise
         if chave not in _INSPECOES:
             if len(_INSPECOES) >= 32:
                 del _INSPECOES[next(iter(_INSPECOES))]
@@ -198,7 +159,7 @@ def _ler_registro(arq, registros):
         if registros is None:
             return json.loads(arq.read_text(encoding="utf-8"))
         anteriores, lidos = registros
-        marca = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        marca = _marca(st)
         anterior = anteriores.get(arq)
         if anterior is not None and anterior[0] == marca:
             lidos[arq] = anterior
@@ -221,8 +182,8 @@ def _ler_registro(arq, registros):
     return dados
 
 
-def _ler_coletas(raizes, numero, *, admin, registros=None):
-    restritos, ilegiveis = set(), set()
+def _ler_coletas(raizes, numero, *, admin, registros=None, estado_em_recuperacao=None):
+    restritos, ilegiveis, estados_ilegiveis = set(), set(), set()
     permitidos, conhecidos, pastas = defaultdict(set), defaultdict(set), defaultdict(dict)
     alvo = so_digitos(numero) if numero is not None else None
     for sigla, raiz in raizes.items():
@@ -236,8 +197,9 @@ def _ler_coletas(raizes, numero, *, admin, registros=None):
                         or (alvo is not None and chave != alvo)):
                     continue
                 dados = _ler_registro(arq, registros)
-                if not isinstance(dados, dict):
-                    ilegiveis.add(chave)
+                if not isinstance(dados, dict) or dados.get("acesso_coletado", "") is None:
+                    if arq != estado_em_recuperacao:
+                        estados_ilegiveis.add(chave)
                     continue
                 prova = dados.get("acesso_coletado")
                 if prova == "restrito":
@@ -256,7 +218,8 @@ def _ler_coletas(raizes, numero, *, admin, registros=None):
             for pasta in dia.iterdir():
                 chave = so_digitos(pasta.name)
                 if ((alvo is not None and chave != alvo) or not 13 <= len(chave) <= 17
-                        or not _NOME_PROCESSO.fullmatch(pasta.name) or not pasta.is_dir()):
+                        or not _NOME_PROCESSO.fullmatch(pasta.name)
+                        or not (pasta.is_symlink() or pasta.is_dir())):
                     continue
                 conhecidos[sigla].add(chave)
                 reg = None if pasta.is_symlink() else _ler_registro(pasta / "dados.json", registros)
@@ -281,14 +244,33 @@ def _ler_coletas(raizes, numero, *, admin, registros=None):
                     if melhor and (recente or chave not in posse_restrita):
                         for unidade in _unidades_do_tramite(pasta, reg):
                             permitidos[unidade].add(chave)
-    return set() if admin else restritos | ilegiveis, permitidos, conhecidos, pastas
+    for numeros in permitidos.values():
+        numeros.difference_update(estados_ilegiveis)
+    return set() if admin else restritos | ilegiveis | estados_ilegiveis, permitidos, conhecidos, pastas
+
+
+def historico_impede_prova_publica(numero, arq_estado):
+    """Na recoleta, desconsidera só o estado ilegível que será recuperado."""
+    ocultaveis, _, _, _ = _ler_coletas(
+        raizes_das_caixas(), numero, admin=False, estado_em_recuperacao=arq_estado)
+    return so_digitos(numero) in ocultaveis
+
+
+class InspecaoIndisponivel(OSError):
+    """Sem um recorte confirmado, a exportação deve aguardar."""
 
 
 def filtro_caixas(siglas):
     """Acervo exportável. Registros sem coleta que comprove a visibilidade ficam de fora."""
     perfis = sei_unidades.perfis()
     unidades = {perfis[s]["sei"] for s in siglas if s in perfis}
-    ocultos, conhecidos = inspecionar_coletas(unidades)
+    for tentativa in range(2):
+        try:
+            ocultos, conhecidos = inspecionar_coletas(unidades)
+            break
+        except (OSError, ValueError) as erro:
+            if tentativa or isinstance(erro, ValueError):
+                raise InspecaoIndisponivel("Não consegui confirmar a visibilidade das coletas") from erro
     visiveis = conhecidos - ocultos
 
     def pode_ver(numero):

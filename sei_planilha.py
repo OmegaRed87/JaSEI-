@@ -380,7 +380,7 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
             "Confiança": texto(a.get("confianca")), "Documentos": descrever_documentos(docs),
             "Observações": " ".join(x for x in (
                 "Gerado na unidade." if r.get("coluna") == "Gerados" else "",
-                f"Atribuído a {r['atribuido_a']}." if r.get("atribuido_a") else "",
+                f"Atribuído a {r['atribuido_a']}." if pode_ver is None and r.get("atribuido_a") else "",
                 r.get("observacao", ""), r.get("obs_datas", ""), origem) if x),
             "_dias": r["dias_na_unidade"] if isinstance(r.get("dias_na_unidade"), int) else -1, "_fora": fora,
             "_pasta": str(arq.parent), "_sem_dados": not r.get("andamentos")})
@@ -406,8 +406,6 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
                                else "Sem atribuição")
             for campo in ("Atribuído por", "Atribuído desde", "Histórico de atribuição", "Enviado por (usuário)"):
                 l[campo] = ""
-            l["Observações"] = "\n".join(t for t in l["Observações"].splitlines()
-                                          if not t.startswith("Atribuído a "))
 
         sairam = limpar_dados([x for x in sairam if pode_ver(x.get("numero"))], pode_ver)
         historico = limpar_dados([x for x in historico if pode_ver(x.get("numero"))], pode_ver)
