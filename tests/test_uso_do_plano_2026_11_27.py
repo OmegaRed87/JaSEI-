@@ -685,12 +685,33 @@ class RestricaoTemporaria2026112712(_BasePlano):
         d["uso"] = {CC.ativo(): {"sessao_pct": 0.61, "sessao_reinicia": "2099-01-01T00:00"}}
         CC._gravar(d)
         self.assertIn("40 %", CC.esgotada(so_limite_real=True))
-        with patch.object(CC, "trocar_se_esgotada", return_value=None) as trocar:
+        with patch.object(CC, "trocar_se_esgotada", return_value=None) as trocar, \
+                patch.object(CC, "ler_uso") as reler:
             self.assertFalse(RT._cota_minuciosa_de_fundo("continua"))
             trocar.assert_called_once()
+            reler.assert_called_once()           # sem lido_em: relê antes de conferir a regra
         self.assertIn("40 %", RT.MINUC["situacao"])
-        with patch.object(CC, "trocar_se_esgotada", return_value="conta2"):
+        with patch.object(CC, "trocar_se_esgotada", return_value="conta2"), patch.object(CC, "ler_uso"):
             self.assertTrue(RT._cota_minuciosa_de_fundo("continua"))
+
+    def test_aprofundar_todas_rele_uso_antigo(self):
+        # 29/11: a leitura de 13:31 (68 %) liberou a profunda de 13:38 com a conta já em 77 %
+        d = CC.ler(criar=True)
+        pid = CC.ativo()
+        d["restricoes"] = {pid: {"ate": "2099-01-01T00:00", "sessao_max": 0.70}}
+        d["uso"] = {pid: {"sessao_pct": 0.68, "sessao_reinicia": "2099-01-01T00:00", "lido_em": "2026-11-29T13:31:15"}}
+        CC._gravar(d)
+
+        def nova(p):
+            u = CC.ler()
+            u["uso"][p].update(sessao_pct=0.77, lido_em=datetime.now().isoformat(timespec="seconds"))
+            CC._gravar(u)
+        with patch.object(CC, "ler_uso", side_effect=nova) as reler, \
+                patch.object(CC, "trocar_se_esgotada", return_value=None):
+            self.assertFalse(RT._cota_minuciosa_de_fundo("continua"))
+            reler.assert_called_once_with(pid)
+        self.assertIn("70 %", RT.MINUC["situacao"])
+        self.assertFalse(RT._leitura_velha_com_teto(pid))   # leitura recente: não relê
 
 
 if __name__ == "__main__":

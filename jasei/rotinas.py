@@ -473,8 +473,23 @@ def minuciosa_de_fundo(numero, origem="fundo"):
             FUNDO["chave"] = None
 
 
+def _leitura_velha_com_teto(pid, agora=None, minutos=3):
+    """Há regra do dono com teto para a conta e o uso gravado tem mais de `minutos`."""
+    d = CC.ler()
+    r = (d.get("restricoes") or {}).get(pid) or {}
+    if r.get("sessao_max") is None and r.get("semana_max") is None:
+        return False
+    try:
+        lido = datetime.fromisoformat(((d.get("uso") or {}).get(pid) or {}).get("lido_em") or "")
+    except (TypeError, ValueError):
+        return True
+    return (agora or datetime.now()) - lido > timedelta(minutes=minutos)
+
+
 def _cota_minuciosa_de_fundo(origem):
     if origem == "continua":            # 🔬 Aprofundar todas (dono, 26/11/2026): sem as travas do plano; só o limite real
+        if CC.arq().exists() and _leitura_velha_com_teto(CC.ativo()):
+            CC.ler_uso(CC.ativo())      # 2026-11-29.2: a regra do dono conferida com a leitura antiga deixou passar de 70 %
         mot_r = CC.restricao(CC.ativo()) if CC.arq().exists() else ""
         if mot_r:                       # 2026-11-28.7: regra temporária da conta (teto por conta do dono): troca ou espera
             if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
