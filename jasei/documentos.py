@@ -22,6 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -179,13 +180,11 @@ def baixar_documento(digitos, ordem):
         N.em_thread(mandar_documentos, r["numero"], [d])
 
 
+@FP.pesado("análise de documento", processo=lambda digitos, ordem: digitos, botao="da:")
 def analisar_documento(digitos, ordem):
     """Análise de um documento pelo Claude Code (resumo, pontos, valores, prazos), com barra."""
     if not US.pode_ver_processo(N.chat_atual(), digitos):
         N.enviar(US.NEGADO_RESTRITO)
-        return
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
         return
     pasta = AN.pasta_do_processo(digitos)
     if not pasta or not AN.achar_claude():
@@ -211,9 +210,8 @@ def analisar_documento(digitos, ordem):
             N.tarefa.liberar()
 
     if not N.tarefa.ocupar(f"análise do documento {ordem}", painel):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
-    N.em_thread(alvo)
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 def enviar_preparado(r, legenda):
@@ -247,9 +245,11 @@ def mandar_documentos(numero, achados):
             do_sei.append(d)
     if not do_sei:
         return
-    if N.tarefa.ocupada():
-        N.enviar(f"Para enviar {', '.join(d['nome'] for d in do_sei)} preciso abrir o SEI.\n" + N.msg_ocupado())
-        return
+    _baixar_do_sei(numero, do_sei)
+
+
+@FP.pesado("download de documento", processo=lambda numero, do_sei: numero, botao="dl:")
+def _baixar_do_sei(numero, do_sei):
     pedidos = [f"{d['id']}:{d['numsei']}" if d["numsei"] else d["id"] for d in do_sei]
     painel = N.Painel(f"Busca de {N.plural(len(do_sei), 'documento')} no SEI", "📎")
     painel.atualizar(0.0, etapa="Abrindo o processo no SEI…", detalhe=", ".join(d["nome"] for d in do_sei)[:150],

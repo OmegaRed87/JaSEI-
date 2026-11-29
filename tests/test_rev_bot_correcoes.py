@@ -330,7 +330,7 @@ class ParadaTotal(Base):
             self.assertFalse(B.SC.entrar_no_sei(avisar=False))
 
     def test_pergunta_nao_chama_o_claude(self):
-        with patch.object(B.RT, "pergunta_indisponivel", return_value=False), patch.object(B.N, "chat_atual", return_value=1), \
+        with patch.object(B.N, "chat_atual", return_value=1), \
                 patch.object(B.PG, "_responder_ja_sei", side_effect=AssertionError("chamou o Claude")):
             B.PG.responder_ja_sei("qual o prazo?")
         self.assertEqual(self.enviadas, [B.N.MSG_TRAVADO])

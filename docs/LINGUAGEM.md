@@ -37,8 +37,9 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
   diga quem faz ou o que acontece sozinho.
   - antes (l. 9890): `⏳ Outra execução está usando o Chrome agora (terminal?).`
   - depois: `⏳ O navegador do SEI está ocupado com outra tarefa. Peça de novo em alguns minutos.`
-- **Ocupado:** sempre `msg_ocupado()` (jasei/nucleo.py): "⏳ Estou fazendo outra tarefa: <nome>. Peça de novo quando
-  ela terminar." Não escreva variantes. Navegador ocupado (código 6): `MSG_NAVEGADOR_OCUPADO` + o que fazer.
+- **Fila:** se um pedido pesado precisa esperar, use o aviso da fila com posição e o botão ✖️ Cancelar.
+  `msg_ocupado()` fica para avisos informativos de tarefa em andamento. Navegador ocupado (código 6):
+  use `MSG_NAVEGADOR_OCUPADO` e diga o que fazer.
 - **Progresso** (`Painel`): título fixo; linha de etapa no formato `Etapa X de Y: <o que faz>` quando houver
   contagem, senão só `<o que faz>…`; barra; `Tempo: 3 min · faltam cerca de 5 min`. Fim (`painel.concluir`):
   uma frase com o resultado ("12 processos analisados; 2 com erro."), nunca só "Pronto.".

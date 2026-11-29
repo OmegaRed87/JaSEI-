@@ -22,6 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 
@@ -385,16 +386,10 @@ def _redigir_peca_pacote(digitos, pac, em_redacao):
     RD.processar_minuta(m["id"], f"Peça {ordem} de {total}: {rotulo_peca(peca)[:40]}", depois=depois)
 
 
+@FP.pesado("pré-parecer", processo=lambda digitos, modalidade="": digitos, botao="lq:")
 def pre_parecer(digitos, modalidade=""):
     """🔎 Confere a instrução (e as minutas do pacote, se houver) contra o checklist da modalidade e o banco de
     exigências (.claude/commands/pre-parecer.md) e mostra o que falta."""
-    for _ in range(120):
-        if not N.tarefa.ocupada():
-            break
-        time.sleep(5)
-    else:
-        N.enviar(N.msg_ocupado())
-        return
     if not AN.achar_claude():
         N.enviar("❌ O Claude não está disponível agora, então não consigo fazer o pré-parecer. Avise o administrador.")
         return
@@ -442,9 +437,8 @@ def pre_parecer(digitos, modalidade=""):
             N.tarefa.liberar()
 
     if not N.tarefa.ocupar("pré-parecer", painel):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
-    N.em_thread(alvo)
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 def _pre_parecer_valido(r):
@@ -1034,6 +1028,7 @@ def _versao_final(digitos):
             for p in M.PAPEIS}, est
 
 
+@FP.pesado("juntada de orçamento", processo=lambda digitos: digitos, botao="oj:")
 def juntar_ao_sei(digitos):
     M = _montagem()
     plan, est = _versao_final(digitos)
@@ -1041,16 +1036,12 @@ def juntar_ao_sei(digitos):
     if not all(p.name and p.exists() for p in plan.values()):
         N.enviar("❌ Não encontrei as três planilhas da versão final. Toque em 📐 Orçar projeto antes.")
         return
-    with N.tarefa.trava:                              # trava antes da conferência (minutos de LibreOffice)
-        if N.tarefa.ocupada():
-            N.enviar(N.msg_ocupado())
-            return
-        N.tarefa.nome, N.tarefa.inicio, N.tarefa.parar = "juntar orçamento", time.time(), False
+    if not N.tarefa.ocupar("juntar orçamento"):
+        return
     try:
         _juntar_ao_sei(M, digitos, plan, est, numero)
     finally:
         N.tarefa.liberar()
-        N.tarefa.chrome = False
 
 
 def _juntar_ao_sei(M, digitos, plan, est, numero):

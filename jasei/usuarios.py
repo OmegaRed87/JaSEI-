@@ -1061,7 +1061,7 @@ def decidir_aprovacao(resto, msg_id):
     if (nivel_de(p["chat"]) in (None, "suspenso") or unidade not in unidades_do_chat(p["chat"])):
         N.enviar("🔒 O acesso à caixa deste pedido mudou. Faça um novo pedido com o acesso atual.", chat=p["chat"])
         return
-    N.enviar(f"✅ O administrador aprovou o seu pedido ({re.sub(r'^pediu (?:a |o )?', '', p['o_que'])}). Começando agora.",
+    N.enviar(f"✅ O administrador aprovou o seu pedido ({re.sub(r'^pediu (?:a |o )?', '', p['o_que'])}).",
              chat=p["chat"])
     N.ATUAL.aprovado = True                        # executa como a pessoa que pediu, sem pedir de novo
     try:

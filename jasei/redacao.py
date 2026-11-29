@@ -22,6 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -113,6 +114,7 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
         N.evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
 
 
+@FP.pesado("assinatura", processo=lambda digitos, ordem, senha=None: digitos)
 def assinar(digitos, ordem, senha=None):
     """Roda a assinatura (tarefa com barra). Senha só pela entrada padrão; nunca registrada."""
     chat = N.chat_atual()
@@ -127,9 +129,6 @@ def assinar(digitos, ordem, senha=None):
     if not c_doc or not c_doc.get("assinavel"):
         N.enviar("❌ Não posso assinar esse documento. Ele pode estar cancelado, ser documento externo, já ter "
                "assinatura de outra unidade ou ser de um processo fora da caixa. Confira a situação no SEI.")
-        return
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
         return
     r = DC.sei_docs("listar", digitos)
     d = next((x for x in r.get("documentos", []) if str(x["ordem"]) == str(ordem)), None)
@@ -223,12 +222,11 @@ def redacao_em_andamento(mid):
     return caminho_minuta(mid) in _REDACOES_AGENDADAS
 
 
+@FP.pesado("redação de minuta", identidade=lambda mid, *args, **kwargs: mid,
+           processo=lambda mid, *args, **kwargs: (ler_minuta(mid) or {}).get("numero", ""), botao="px:")
 def processar_minuta(mid, titulo, depois=None):
     """Chama o Claude Code para redigir, revisar ou ajustar a minuta (com barra). depois(mid): o que fazer com o texto
     pronto (padrão: mostrar a minuta)."""
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
-        return
     m = ler_minuta(mid)
     if not m or not AN.achar_claude():
         N.enviar("❌ Não consegui preparar a redação: a minuta não foi encontrada ou o Claude não está disponível. "
@@ -314,27 +312,23 @@ def processar_minuta(mid, titulo, depois=None):
             N.tarefa.liberar()
 
     if not N.tarefa.ocupar(titulo.lower(), painel):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
     _REDACOES_AGENDADAS.add(arq_minuta)
     try:
-        N.em_thread(alvo)
+        N.em_thread(alvo, _entregar_tarefa=True)
     except BaseException:
         _REDACOES_AGENDADAS.discard(arq_minuta)
-        N.tarefa.liberar()
         raise
 
 
 ARQ_TIPOS_DOCUMENTO = N.BASE / "estado" / "_tipos_documento.json"   # lista oficial do SEI (sei_preparar.py tipos-doc)
 
 
+@FP.pesado("redação de resposta", processo=lambda digitos, msg_id=None: digitos, admin=True)
 def responder_automatico(digitos, msg_id=None):
     """✍️ Responder (só o administrador): o Claude escolhe o documento que responde ao processo (um modelo da caixa ativa
     ou um tipo da lista oficial do SEI) e redige; sem nada a conferir, o robô já cria o rascunho no SEI e oferece
     assinar. Nada é assinado nem enviado sem você."""
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
-        return
     numero = N.modulo_resumo().formatar_numero(digitos)
     pasta = AN.pasta_do_processo(numero)
     if not pasta or not (pasta / "analise.json").exists():
@@ -663,11 +657,9 @@ def resultado_do_preparar(codigo, ultimas, acao):
     return r
 
 
+@FP.pesado("preparação no SEI", processo=lambda acao, digitos, alvo: digitos, admin=True)
 def preparar_no_sei(acao, digitos, alvo):
     """Roda o sei_preparar.py (cria rascunho ou prepara envio) com barra. Só o administrador."""
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
-        return
     if acao == "enviar" and SC.modo_chrome() == "oculto":
         # a tela de envio fica para você clicar em Enviar: o Chrome precisa estar visível
         N.enviar("ℹ️ Para você conferir e clicar em Enviar, vou deixar o navegador do SEI visível antes de preparar.")

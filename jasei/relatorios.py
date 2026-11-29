@@ -21,6 +21,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -316,16 +317,17 @@ def acomp_conferir(automatico=False):
     """Coleta no SEI os processos acompanhados (os conferidos há pouco pela varredura não são reabertos)
     e avisa os andamentos novos. Automático: só manda mensagem se houver novidade."""
     if not automatico:
-        N.ATUAL.chat = N.CHAT_ID
+        return FP.pedir("verificação do acompanhamento", _acomp_conferir, False,
+                        permissao=lambda nivel: nivel == "admin")
+    if not N.tarefa.ocupada():
+        return _acomp_conferir(True)
+
+
+def _acomp_conferir(automatico):
     d = ler_acomp()
     if not d["processos"]:
         if not automatico:
             acomp_painel()
-        return
-    if N.tarefa.ocupada():
-        if not automatico:
-            N.enviar(f"⏳ Estou fazendo outra tarefa: {N.tarefa.nome}. Verifico o acompanhamento quando ela terminar.")
-            N.em_thread(esperar_e_rodar, acomp_conferir, False)
         return
     agora, numeros = datetime.now(), []
     r = N.modulo_resumo()
@@ -366,15 +368,6 @@ def acomp_conferir(automatico=False):
 
     N.rodar_em_segundo_plano("acompanhamento processual", [N.PY, "sei_caixa.py", *numeros], fim, ao_ler=ao_ler,
                            painel=painel)
-
-
-def esperar_e_rodar(funcao, *args):
-    """Espera a tarefa atual terminar (até 4 h) e roda a função."""
-    fim = time.time() + 4 * 3600
-    while N.tarefa.ocupada() and time.time() < fim:
-        time.sleep(20)
-    if not N.tarefa.ocupada():
-        funcao(*args)
 
 
 def acomp_relogio(agora):

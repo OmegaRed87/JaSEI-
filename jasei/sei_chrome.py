@@ -21,6 +21,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -326,13 +327,11 @@ def perguntar_analise_achado(numero):
                                        [N.b("⏭️ Agora não", f"sa:{d}")]]))
 
 
+@FP.pesado("busca no SEI", processo=lambda numero, documento=False: numero, botao="ps:")
 def procurar_no_sei(numero, documento=False):
     """Número que não está na base local: Pesquisa Rápida no SEI (só leitura), varredura do processo achado,
     documentos com download e a pergunta da análise (padrão, profunda ou nenhuma)."""
     rotulo = f"documento SEI {numero}" if documento else f"processo {numero}"
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado(), botoes={"inline_keyboard": [[N.b("🔎 Buscar no SEI", f"ps:{so_digitos(numero)}")]]})
-        return
     sessao = sessao_para_tarefa()
     if sessao != 0:
         N.enviar(f"⚠️ Não procurei no SEI: o SEI não está pronto ({N.DESCR_SESSAO.get(sessao, sessao)}). Toque em "
@@ -342,7 +341,6 @@ def procurar_no_sei(numero, documento=False):
     painel = N.Painel(f"Procurando o {rotulo} no SEI", "🔎")
     painel.atualizar(0.0, etapa="Procurando na Pesquisa Rápida do SEI…", detalhe="só leitura: nada é criado nem enviado", forcar=True)
     if not N.tarefa.ocupar(f"busca do {rotulo} no SEI", painel, True):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
     achado = {}
 
@@ -377,7 +375,7 @@ def procurar_no_sei(numero, documento=False):
         if achado:
             mostrar_achado(achado["processo"], achado["doc"])
 
-    N.em_thread(alvo)
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 def mostrar_achado(processo, doc):
@@ -416,17 +414,14 @@ def mostrar_achado(processo, doc):
     perguntar_analise_achado(processo)
 
 
+@FP.pesado("atualização do processo", processo=lambda digitos, mid: digitos, admin=True)
 def depois_de_criar(digitos, mid):
     """Documento criado no SEI: varre o processo (o documento entra na base do robô) e oferece baixar
     para conferir, assinar e uma análise rápida."""
     m = RD.ler_minuta(mid) or {}
     numero = N.modulo_resumo().formatar_numero(digitos)
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado() + f"\nO processo {numero} não foi atualizado; depois, toque em 🔄 Atualizar do SEI no cartão.")
-        return
     painel = N.Painel(f"Atualizando o processo {numero}", "🔄")
     if not N.tarefa.ocupar(f"atualização de {numero}", painel, True):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
     try:
         codigo = coletar_processo(numero, painel)
@@ -435,7 +430,6 @@ def depois_de_criar(digitos, mid):
                         "✅" if codigo == 0 else "⚠️")
     finally:
         N.tarefa.liberar()
-        N.tarefa.chrome = False
     if codigo != 0:
         N.enviar(f"A atualização do processo {numero} não pôde ser feita. Tente a coleta de novo; "
                  "o documento criado pode ser baixado e assinado pelo SEI.",

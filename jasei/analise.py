@@ -22,6 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -1070,6 +1071,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     return False, Q.explicar_claude(codigo, saida) if codigo else f"o Claude terminou sem gravar a análise.\n{ultimas}"
 
 
+@FP.pesado("análise", processo=lambda texto: texto, comando="/analisar")
 def cmd_analisar(texto):
     if not N.ANALISE_ATIVA:
         N.enviar("🔒 A análise pelo Claude está desligada. Só o administrador pode ligá-la (ANALISE_ATIVA no sei_bot.py).")
@@ -1082,9 +1084,8 @@ def cmd_analisar(texto):
     if m_pend:
         qtd = int(m_pend.group(1) or 20)
         if not N.tarefa_atual().ocupar(f"triagem de {qtd} pendentes"):
-            N.enviar(N.msg_ocupado())
             return
-        N.em_thread(analisar_caixa_em_lotes, lotes_max=1, lote=qtd, pular_novidades=True)
+        N.em_thread(analisar_caixa_em_lotes, _entregar_tarefa=True, lotes_max=1, lote=qtd, pular_novidades=True)
         return
     numeros = N.numeros_do_texto(texto)
     if numeros:
@@ -1109,15 +1110,13 @@ def cmd_analisar(texto):
                 N.tarefa_atual().liberar()
 
         if not N.tarefa_atual().ocupar(f"análise de {numero}", painel, chave_analise=RT._chave_processo(numero)):
-            painel.concluir(N.msg_ocupado(), "⏳")
             return
-        N.em_thread(alvo)
+        N.em_thread(alvo, _entregar_tarefa=True)
         return
     so_novidades = bool(re.search(r"novidades", texto, re.I))
     if not N.tarefa_atual().ocupar("análise da caixa"):
-        N.enviar(N.msg_ocupado())
         return
-    N.em_thread(analisar_caixa_em_lotes, so_novidades)
+    N.em_thread(analisar_caixa_em_lotes, so_novidades, _entregar_tarefa=True)
 
 
 def modulo_calculos():
@@ -1408,11 +1407,9 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
     return 0, ""
 
 
+@FP.pesado(lambda titulo, *args, **kwargs: titulo, processo=lambda titulo, icone, numero, *args, **kwargs: numero)
 def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min", manual=False, contexto=""):
     """Roda um comando do Claude Code sobre um processo, com barra, e chama depois() se gravou o arquivo."""
-    if N.tarefa_atual().ocupada():
-        N.enviar(N.msg_ocupado())
-        return
     if not achar_claude():
         N.enviar("❌ Não encontrei o Claude no computador do Já SEI! Avise o administrador.")
         return
@@ -1487,17 +1484,14 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
 
     chave_analise = RT._chave_processo(numero) if comando in ("analisar-processo.md", "analisar-minucioso.md") else None
     if not N.tarefa_atual().ocupar(titulo.lower(), painel, chave_analise=chave_analise):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
-    N.em_thread(alvo)
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
-PROFUNDAS_PEDIDAS = []          # (número, unidade, chat) pedidos à mão durante a rotina: entram na frente da fila dela
-
-
+@FP.pesado("análise aprofundada", processo=lambda digitos, opus=False: digitos, botao="am:")
 def analise_minuciosa(digitos, opus=False):
     """🔬 pedida à mão: vale a qualquer hora, sem a reserva da manhã (só o limite real do plano segura).
-    Durante a rotina noturna, entra na frente da fila de profundas dela. opus=True: ✨ usa Opus no pedido."""
+    opus=True usa Opus no pedido."""
     numero = N.modulo_resumo().formatar_numero(digitos)
     unidade = sei_unidades.ativa()
     chave = (unidade, numero)
@@ -1505,13 +1499,6 @@ def analise_minuciosa(digitos, opus=False):
         OPUS_PEDIDO.add(chave)
     else:
         OPUS_PEDIDO.discard(chave)
-    if RT.ROTINA.get("em_curso") and N.tarefa_atual().ocupada():
-        if all((n, u) != (numero, unidade) for n, u, _ in PROFUNDAS_PEDIDAS):
-            PROFUNDAS_PEDIDAS.append((numero, unidade, N.chat_atual()))
-        N.enviar(f"🔬 Pedido anotado. A análise aprofundada de <b>{numero}</b> é a {len(PROFUNDAS_PEDIDAS)}ª da fila da rotina da "
-               "noite. Ela começa quando a rotina chegar às análises aprofundadas; o resultado chega aqui.",
-               html=True)
-        return
     tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus else ""), "🔬", numero,
                   "analisar-minucioso.md", "analise.json",
                   lambda: (CM.enviar_resumo(numero), CM.enviar_relatorio_conferencia(numero, avisar_sem=False),
@@ -1580,6 +1567,10 @@ def novidades_pendentes(*, dia=None):
 
 def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False,
                             *, manter_tarefa=False):
+    tarefa = N.tarefa_atual()
+    if not manter_tarefa and tarefa.dono is not threading.current_thread():
+        if not FP.aguardar_vaga(tarefa, "análise da caixa", lambda: N.KILL["ativo"]):
+            return
     acompanha_rotina = not RT.ROTINA.get("analisando_caixas")
     if acompanha_rotina and RT.ROTINA["em_curso"]:
         RT.gravar_rotina(etapa="analise")
@@ -1729,6 +1720,8 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
         if not recuperacao_diurna:
             tarefa.prazo_claude = fim_da_noite().timestamp()
         for i, n in enumerate(fila, 1):
+            if tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: N.KILL["ativo"]):
+                break
             if (N.tarefa_atual().parar or N.KILL["ativo"]
                     or (not recuperacao_diurna and not dentro_da_rotina(margem_min=5))
                     or not CC.permite_com_troca(previsto=Q.custo_previsto("analise"))[0]):
@@ -1796,6 +1789,9 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
         inicial = antes = contar_sem_analise()
         n_lote = 0
         while antes and pode_continuar() and (lotes_max is None or n_lote < lotes_max):
+            if tarefa is N.analise_da_fila and not FP.ceder(
+                    tarefa, lambda: N.KILL["ativo"] or (na_rotina and not dentro_da_rotina(margem_min=5))):
+                break
             n_lote += 1
             feitos_ate_agora = inicial - antes
             painel.atualizar(feitos_ate_agora / inicial if inicial else 0.0,
@@ -1830,7 +1826,8 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
         painel.concluir(resumo_final or "Concluído.", icone)
         ULTIMO_LOTE["parado"] = bool(N.tarefa_atual().parar)
         if not manter_tarefa:
-            N.tarefa_atual().proc, N.tarefa_atual().nome, N.tarefa_atual().progresso, N.tarefa_atual().parar, N.tarefa_atual().painel = None, "", "", False, None
+            tarefa.parar = False
+            tarefa.liberar()
         if not ULTIMO_LOTE["parado"] and not N.KILL["ativo"]:
             CM.gerar_e_enviar_planilha() if planilha else CM.gerar_planilha_silenciosa()
 
@@ -1931,6 +1928,9 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
     painel = painel or N.Painel("Verificação das saídas", "📤")
     interrompida = False
     for i, (data, numero, ctx, chave, arq_estado) in enumerate(fila, 1):
+        if na_rotina and not FP.ceder(N.tarefa_atual(), lambda: N.KILL["ativo"] or not dentro_da_rotina(margem_min=5)):
+            interrompida = True
+            break
         if N.KILL["ativo"] or N.tarefa_atual().parar or (na_rotina and not dentro_da_rotina(margem_min=5)):
             interrompida = True
             break

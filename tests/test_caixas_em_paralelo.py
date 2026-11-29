@@ -215,7 +215,6 @@ class CaixasIguaisTests(unittest.TestCase):
 
         esperado = [(s, NUMERO) for s in UNIDADES]
         with (patch.object(RT, "_candidatos_da_unidade", side_effect=listar),
-              patch.object(AN, "PROFUNDAS_PEDIDAS", []),
               patch.object(AN, "dentro_da_rotina", return_value=True),
               patch.object(AN, "analisar_processo_agora", side_effect=analisar),
               patch.object(RT.CC, "rever_noite"),

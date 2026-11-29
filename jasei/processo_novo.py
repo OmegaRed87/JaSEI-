@@ -23,6 +23,7 @@ from contextlib import nullcontext
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -140,11 +141,9 @@ def novo_menu(msg_id=None):
         N.enviar(texto, html=True, botoes={"inline_keyboard": linhas})
 
 
+@FP.pesado("leitura de processo", processo=lambda numero: numero, admin=True)
 def processo_montado(numero):
     """Processo que já existe no SEI: coleta agora (dados e documentos) e pergunta da análise e da peça."""
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
-        return
     nid = datetime.now().strftime("%Y%m%d_%H%M%S")
     gravar_novo({"id": nid, "numero": numero, "origem": "existente", "etapa": "montado", "arquivos": [], "anexados": [],
                  "criado_em": datetime.now().isoformat(timespec="minutes"), "por": US.nome_de(N.chat_atual())})
@@ -226,11 +225,9 @@ def novo_perguntar(nid):
         novo_pedir_arquivos(nid)
 
 
+@FP.pesado("leitura de tipos de processo", identidade=lambda nid: nid, admin=True)
 def ler_tipos_no_sei(nid):
     """Lê no SEI a lista de tipos de processo (Iniciar Processo, sem criar nada) e volta à pergunta do tipo."""
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
-        return
     sessao = SC.sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
     if sessao != 0:
         N.enviar(f"⚠️ Não consegui ler a lista de tipos (SEI: {N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
@@ -240,7 +237,6 @@ def ler_tipos_no_sei(nid):
     painel = N.Painel("Lendo os tipos de processo do SEI", "📋")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="só leitura: nada é criado", forcar=True)
     if not N.tarefa.ocupar("leitura dos tipos de processo", painel, True):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
 
     def alvo():
@@ -252,7 +248,7 @@ def ler_tipos_no_sei(nid):
             N.tarefa.chrome = False
         novo_perguntar(nid)
 
-    N.em_thread(alvo)
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 def novo_pedir_arquivos(nid):
@@ -460,14 +456,12 @@ def novo_terminei(nid, msg_id=None):
     classificar_novo(nid)
 
 
+@FP.pesado("classificação de documentos", identidade=lambda nid: nid, processo=lambda nid: (ler_novo(nid) or {}).get("numero", ""), admin=True)
 def classificar_novo(nid):
     """Claude Code olha cada arquivo e propõe tipo, nome na árvore e data. Sem o Claude, pelo nome do arquivo."""
     n = ler_novo(nid)
     if not n:
         return N.enviar("⚠️ Esse pedido não está mais disponível.")
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado(), botoes={"inline_keyboard": [[N.b("🔄 Classificar", f"np:cl:{nid}")]]})
-        return
     if not AN.achar_claude():
         if n.get("classificacao"):
             N.enviar("⚠️ O Claude não está disponível. A classificação anterior foi mantida.")
@@ -532,9 +526,8 @@ def classificar_novo(nid):
             N.tarefa.liberar()
 
     if not N.tarefa.ocupar("classificação dos documentos", painel):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
-    N.em_thread(alvo)
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 def mostrar_novo(nid, msg_id=None):
@@ -667,11 +660,9 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
     return r
 
 
+@FP.pesado("criação de processo", identidade=lambda nid: nid, processo=lambda nid: (ler_novo(nid) or {}).get("numero", ""), admin=True)
 def criar_novo_no_sei(nid):
     """Inicia o processo (se ainda não foi), inclui os externos que faltam, coleta e pergunta da análise."""
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado(), botoes={"inline_keyboard": [[N.b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
-        return
     sessao = SC.sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
     if sessao != 0:
         N.enviar(f"⚠️ Não comecei: o SEI não está pronto ({N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
@@ -684,7 +675,6 @@ def criar_novo_no_sei(nid):
     painel = N.Painel("Novo processo no SEI", "📤")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)
     if not N.tarefa.ocupar("criação de processo", painel, True):
-        painel.concluir(N.msg_ocupado(), "⏳")
         return
 
     def alvo():
@@ -737,7 +727,7 @@ def criar_novo_no_sei(nid):
             N.tarefa.liberar()
             N.tarefa.chrome = False
 
-    N.em_thread(alvo)
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 def perguntar_analise_novo(nid):

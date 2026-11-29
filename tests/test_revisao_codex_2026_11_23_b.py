@@ -41,41 +41,45 @@ class RegrasTests(unittest.TestCase):
 
 class ProgramacaoTests(unittest.TestCase):
     def test_b1_fila_preserva_unidade_e_chat(self):
+        from jasei import fila_pedidos as fila
+
         vistos = []
-        def registrar(tipo, *args, **kwargs):
-            vistos.append((tipo, sei_unidades.ativa(), N.chat_atual()))
+
         def analisar(*args, **kwargs):
-            registrar("analise")
-            N.tarefa.nome = f"[{sei_unidades.ativa()}] análise"
+            vistos.append((sei_unidades.ativa(), N.chat_atual()))
             return True, ""
 
-        with contextlib.ExitStack() as pilha:
-            for obj, valores in (
-                (AN, {"PROFUNDAS_PEDIDAS": [], "OPUS_PEDIDO": set(), "dentro_da_rotina": lambda **_: bool(AN.PROFUNDAS_PEDIDAS),
-                      "analisar_processo_agora": analisar}),
-                (RT, {"ROTINA": {"em_curso": True},
-                      "candidatos_minuciosa": Mock(return_value=[])}),
-                (N, {"tarefa": Mock(parar=False), "enviar": Mock(), "evento": registrar,
-                     "ATUAL": Mock(chat=1)}),
-                (RT.CM, {"enviar_resumo": lambda n: registrar("resumo"),
-                         "enviar_relatorio_conferencia": lambda *a, **k: registrar("relatorio"),
-                         "avisar_pranchas": lambda n: registrar("pranchas")}),
+        with TemporaryDirectory() as pasta, contextlib.ExitStack() as pilha:
+            for ajuste in (
+                patch.object(N, "BASE", Path(pasta)),
+                patch.object(N, "tarefa", N.Tarefa()), patch.dict(N.KILL, ativo=False),
+                patch.dict(vars(N.ATUAL)), patch.object(N, "enviar"), patch.object(N, "api"),
+                patch.object(N, "evento"), patch.object(N, "Painel"),
+                patch.object(AN.US, "nivel_de", return_value="admin"),
+                patch.object(AN.US, "unidades_do_chat", return_value=["GERCON", "GEREST"]),
+                patch.object(AN.US, "pode_ver_processo", return_value=True),
+                patch.object(AN, "achar_claude", return_value="claude"),
+                patch.object(AN, "pasta_do_processo", return_value=Path(pasta)),
+                patch.object(AN, "reler_antes_de_analisar"),
+                patch.object(AN, "analisar_processo_agora", side_effect=analisar),
+                patch.object(N, "PLANO_APOS_ANALISE", False),
+                patch.object(RT.CM, "enviar_resumo"),
+                patch.object(RT.CM, "enviar_relatorio_conferencia"),
+                patch.object(RT.CM, "avisar_pranchas"),
             ):
-                for nome, valor in valores.items():
-                    pilha.enter_context(patch.object(obj, nome, valor))
+                pilha.enter_context(ajuste)
+            N.tarefa.ocupar("rotina")
             for unidade, chat in (("GERCON", 2), ("GERCON", 3), ("GEREST", 4)):
                 with sei_unidades.usar(unidade):
                     N.ATUAL.chat = chat
                     AN.analise_minuciosa(NUMERO)
-            N.ATUAL.chat = 1
-            N.tarefa.nome = "[GEREST] rotina"
-            with sei_unidades.usar("GEREST"):
-                self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (2, 0))
-                self.assertEqual((sei_unidades.ativa(), N.chat_atual()), ("GEREST", 1))
-                self.assertEqual(N.tarefa.nome, "[GEREST] rotina")
-        esperado = [(etapa, u, c) for u, c in (("GERCON", 2), ("GEREST", 4))
-                    for etapa in ("analise", "rotina", "resumo", "relatorio", "pranchas")]
-        self.assertEqual(vistos, esperado + [("rotina", "GEREST", 1)])
+            worker = fila.worker
+            N.tarefa.liberar()
+            worker.join(timeout=3)
+            self.assertFalse(worker.is_alive())
+            with fila.trava:
+                self.assertTrue(fila.trava.wait_for(lambda: not N.tarefa.ocupada(), timeout=3))
+        self.assertEqual(vistos, [("GERCON", 2), ("GERCON", 3), ("GEREST", 4)])
 
     @contextlib.contextmanager
     def tentativa(self):

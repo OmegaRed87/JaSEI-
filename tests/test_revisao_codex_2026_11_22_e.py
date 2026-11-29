@@ -56,32 +56,23 @@ class Revisao(unittest.TestCase):
                     self.assertIn("limite", RT.MINUC["situacao"])
 
     def test_b2_fila_revalida_pausa_no_chat_do_remetente(self):
-        cota = {}
         mensagens = []
-        responder = P._responder_ja_sei
-
-        def despacho(pergunta):
-            if pergunta == "primeira":
-                N.ATUAL.chat = 202
-                P.responder_ja_sei("segunda")
-                N.ATUAL.chat = 101
-                self.assertEqual(len(P.PERGUNTA["fila"]), 1)
-                cota["semanal"] = "pausa"
-            else:
-                responder(pergunta)
-
-        with patch.dict(vars(N.ATUAL), chat=101), patch.dict(N.KILL, ativo=False), \
-                patch.object(P.US, "nivel_de", return_value="servidor"), \
-                patch.dict(P.PERGUNTA, ativa=False, fila=[]), patch.object(Q, "ler_cota", return_value=cota), \
-                patch.object(RT, "pergunta_indisponivel", return_value=False), patch.object(N, "evento"), \
-                patch.object(N, "registrar"), patch.object(AN, "achar_claude", return_value="simulado"), \
-                patch.object(N, "enviar", side_effect=lambda texto, **kw: mensagens.append((N.chat_atual(), texto))), \
-                patch.object(AN, "pasta_consulta", side_effect=RuntimeError("fim da sonda")) as preparar, \
-                patch.object(P, "_responder_ja_sei", side_effect=despacho):
-            P.responder_ja_sei("primeira")
-            self.assertFalse(P.PERGUNTA["ativa"])
-            self.assertFalse(P.PERGUNTA["fila"])
-            preparar.assert_not_called()
+        with (TemporaryDirectory() as pasta, patch.object(N, "BASE", Path(pasta)),
+              patch.object(N, "tarefa", N.Tarefa()), patch.dict(vars(N.ATUAL), chat=202),
+              patch.dict(N.KILL, ativo=False), patch.object(P.US, "nivel_de", return_value="servidor"),
+              patch.object(P.US, "unidades_do_chat", return_value=["GEREST"]),
+              patch.object(N, "evento"), patch.object(N, "api"),
+              patch.object(N, "enviar", side_effect=lambda texto, **kw: mensagens.append(
+                  (kw.get("chat", N.chat_atual()), texto))),
+              patch.object(P, "_responder_ja_sei") as responder):
+            N.tarefa.ocupar("rotina")
+            P.responder_ja_sei("segunda")
+            worker = P.FP.worker
+            with patch.object(Q, "pausa_semanal", return_value=True):
+                N.tarefa.liberar()
+                worker.join(timeout=3)
+            self.assertFalse(worker.is_alive())
+            responder.assert_not_called()
             self.assertTrue(any(chat == 202 and "pausado" in msg for chat, msg in mensagens))
 
     def test_b3_dossie_omite_saida_historica_em_todos_os_arquivos(self):

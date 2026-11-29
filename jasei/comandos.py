@@ -21,6 +21,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -588,6 +589,7 @@ def lista_incompleta(ultimas, sigla=None):
     return True
 
 
+@FP.pesado("atualização do SEI", processo=lambda texto: texto, comando="/varrer")
 def cmd_varrer(texto):
     numeros = N.numeros_do_texto(texto)
     palavras_extra = [w for w in texto.split()[1:]
@@ -889,16 +891,20 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
     noite = noite or AN.data_da_noite()
     sucesso = True
     analista = None
+    coleta_parada = threading.Event()
+    coletor = threading.current_thread()
+
+    def parar_analise():
+        return (N.KILL["ativo"] or analise.parar or coleta_parada.is_set()
+                or (N.tarefa.dono is coletor and N.tarefa.parar))
 
     def analisar_em_ordem():
         N.ATUAL.chat = chat
         with N.usar_tarefa(analise):
             for sigla, notificar, so_fila in iter(fila.get, None):
                 with sei_unidades.usar(sigla):
-                    with analise.trava:
-                        if N.KILL["ativo"] or N.tarefa.parar or analise.parar:
-                            return
-                        analise.nome, analise.inicio = f"análise da caixa {sigla}", time.time()
+                    if not FP.aguardar_vaga(analise, f"análise da caixa {sigla}", parar_analise):
+                        return
                     try:
                         dia_dados = RT.data_dados_da_completa(noite) if RT.completa_registrada(noite) == 0 else None
                         analisar_novos_da_unidade(sigla, notificar=notificar, recuperacao_diurna=recuperacao_diurna,
@@ -907,9 +913,11 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
                         N.evento("erro", onde="análise da unidade em paralelo", unidade=sigla, erro=repr(e)[:300])
                     finally:
                         if analise.parar:
-                            N.tarefa.interromper()
+                            coleta_parada.set()
+                            if N.tarefa.dono is coletor:
+                                N.tarefa.interromper()
                         analise.liberar()
-                    if N.tarefa.parar or N.KILL["ativo"]:
+                    if parar_analise():
                         return
 
     try:
@@ -931,13 +939,20 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
                     if registro != 7:
                         fila.put((sigla, registro == 0 and not RT.completa_notificada(noite), False))
     finally:
-        N.tarefa.chrome = False
-        if analista is not None:
-            fila.put(None)
-            analista.join()
-        parou = N.tarefa.parar or analise.parar
-        N.tarefa.liberar()
-    return (sucesso or seguir_sem_sei) and not parou and not N.KILL["ativo"]
+        try:
+            if analista is not None:
+                fila.put(None)
+                while analista.is_alive():
+                    if N.tarefa.parar or N.KILL["ativo"]:
+                        coleta_parada.set()
+                    if not coleta_parada.is_set():
+                        FP.ceder(N.tarefa, coleta_parada.is_set)
+                    analista.join(timeout=0.2)
+        finally:
+            if N.tarefa.parar:
+                coleta_parada.set()
+            N.tarefa.liberar()
+    return (sucesso or seguir_sem_sei) and not parar_analise()
 
 
 def esperar_chrome_disponivel(recuperacao_diurna):
@@ -956,7 +971,8 @@ def _ler_outras_unidades(fila, *, noite, recuperacao_diurna, seguir_sem_sei=Fals
     sem_acesso = []
     sucesso = True
     for sigla in unidades_coletadas():
-        if N.KILL["ativo"] or N.tarefa.parar:
+        if not FP.ceder(N.tarefa, lambda: N.KILL["ativo"] or (
+                seguir_sem_sei and not RT.ROTINA.get("em_curso"))):
             break
         with sei_unidades.usar(sigla):
             registro = RT.completa_registrada(noite)
@@ -1302,6 +1318,7 @@ def cmd_status(_="", msg_id=None):
                           + ("" if hora or not ultimo else f" · última atividade: {ultimo}"))
         except Exception:
             pass
+    linhas += FP.linhas(N.chat_atual(), admin) + [""]
     chrome_fechado = not SC.chrome_na_porta()
     linhas.append("🔑 <b>SEI</b>\n")
     linhas.append("• Navegador do SEI: " + ("fechado" if chrome_fechado else
@@ -1516,6 +1533,7 @@ def finalizar_tudo():
     nome = N.tarefa.nome
     RT.resolver_queda("parar")
     limpo = matar_filhos()
+    FP.esvaziar()
     N.evento("kill", etapa="finalizar", rotina=etapa, tarefa=nome, limpo=limpo)
     N.enviar("🛑 <b>Interrompi tudo</b>\n\n"
            + (f"• Tarefa: {N.h_(nome)}\n" if nome else "")
@@ -1592,14 +1610,12 @@ ROTULO_SIT = {"normal": "normal", "cancelado": "❌ cancelado", "sigiloso": "�
               "sem_assinatura": "✍️ sem assinatura", "sem_acesso_assinado": "🔒 assinado, sem acesso"}
 
 
+@FP.pesado("diagnóstico da árvore", processo=lambda texto: texto, comando="/arvore")
 def cmd_arvore(texto):
     nums = N.numeros_do_texto(texto)
     if not nums:
         N.enviar("ℹ️ Mande o número do processo: /arvore <número>. Mostro o que a árvore do SEI informa de cada documento "
                "(cancelado, sem assinatura, sem acesso), sem abrir nenhum.")
-        return
-    if N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
         return
     painel = N.Painel(f"Árvore de {nums[0]}", "📋")
     painel.atualizar(None, etapa="Abrindo o processo no SEI (sem abrir documentos)…", forcar=True)

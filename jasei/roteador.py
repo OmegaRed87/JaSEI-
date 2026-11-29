@@ -22,6 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -40,6 +41,7 @@ import jasei.documentos as DC  # noqa: E402,F401
 import jasei.menu as MN  # noqa: E402,F401
 
 
+@FP.atendimento
 def tratar(msg):
     chat = msg.get("chat", {}).get("id")
     texto = (msg.get("text") or "").strip()
@@ -98,6 +100,10 @@ def tratar(msg):
     if US.precisa_aprovacao(nivel, comando=comando):
         US.pedir_aprovacao(chat, texto=texto)
         return
+    if comando.startswith("/"):
+        texto_permissao = texto if comando == "/varrer" else ""
+        FP.entrada.set(lambda atual: (US.permitido(atual, comando, texto_permissao)
+                                      and not (nivel == "admin" and US.precisa_aprovacao(atual, comando=comando))))
     dig_projeto = G.projeto_para_orcar(msg) if US.tem_ferramenta("orcamento") and nivel != "observador" else None
     if dig_projeto and not G._montagem().papel_do_nome((msg.get("document") or {}).get("file_name", "")):
         N.em_thread(G.receber_projeto, msg, dig_projeto)  # 📐 arquivo de projeto para orçar (orçamento pronto: conferência)
@@ -148,12 +154,13 @@ def tratar(msg):
         if "parar" in texto.lower():
             RT.parar_minuciosa()
         else:
-            N.em_thread(RT.minuciosa_continua)
+            FP.pedir("análises aprofundadas em sequência", N.em_thread, RT.minuciosa_continua,
+                     chave=RT.minuciosa_continua, permissao=lambda atual: atual == "admin")
         return
     if comando == "/pergunta":
         resto_p = texto.split(maxsplit=1)[1].strip() if len(texto.split()) > 1 else ""
         if resto_p:
-            N.em_thread(PG.responder_ja_sei, resto_p)
+            PG.responder_ja_sei(resto_p)
         else:
             MN.perguntar("pergunta")
         return
@@ -164,17 +171,12 @@ def tratar(msg):
         N.em_thread(RT.cmd_log_estudo)
         return
     if comando == "/melhorias":
-        if N.tarefa.ocupada():
-            N.enviar(N.msg_ocupado())
-        else:
-            N.em_thread(RT.avaliar_agentes, True)
+        RT.avaliar_agentes_manual()
         return
     if comando == "/rotina":
         if "agora" in texto.lower():
-            if N.tarefa.ocupada():
-                N.enviar(N.msg_ocupado())
-            else:
-                N.em_thread(RT.rotina_noturna)
+            FP.pedir("rotina da noite", N.em_thread, RT.rotina_noturna, chave=RT.rotina_noturna,
+                     permissao=lambda nivel: nivel == "admin")
         else:
             N.enviar(f"🌙 <b>Rotina da noite</b>: {'ligada' if N.ROTINA_ATIVA else 'desligada'}, de {N.ROTINA_HORA} às {N.ROTINA_FIM} "
                    f"({Q.dias_da_rotina()}). Última: {RT.ROTINA['ultima'] or 'nunca'}.\n"
@@ -239,9 +241,7 @@ def tratar(msg):
     if m:
         DC.cmd_doc(f"/doc {m.group(1)} {m.group(2)}")
         return
-    if comando in ("/varrer", "/analisar") and N.tarefa.ocupada():
-        N.enviar(N.msg_ocupado())
-    elif comando == "/varrer":
+    if comando == "/varrer":
         CM.cmd_varrer(texto)
     elif comando == "/analisar":
         AN.cmd_analisar(texto)
@@ -295,6 +295,7 @@ def tratar(msg):
         MN.mostrar_menu("inicio")
 
 
+@FP.atendimento
 def tratar_botao(cq):
     """Toque num botão (menus, páginas, cartão do processo, confirmações)."""
     chat = cq.get("message", {}).get("chat", {}).get("id")
@@ -311,6 +312,9 @@ def tratar_botao(cq):
     if not nivel or nivel == "suspenso" or dado == "noop":
         return
     N.ATUAL.chat = chat
+    if acao == "fp":
+        FP.cancelar(resto, chat)
+        return
     RT.avisar_rotina_em_curso(chat)
     if (cq.get("from") or {}).get("first_name"):
         N.NOMES[chat] = cq["from"]["first_name"]
@@ -326,6 +330,8 @@ def tratar_botao(cq):
     if US.precisa_aprovacao(nivel, acao=acao):
         US.pedir_aprovacao(chat, botao=dado)
         return
+    FP.entrada.set(lambda atual: (US.permitido(atual, botao=dado)
+                                  and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao))))
     if acao == "apv":                            # ✅/❌ pedido de análise de um usuário (administrador)
         US.decidir_aprovacao(resto, msg_id)
         return
@@ -444,7 +450,7 @@ def tratar_botao(cq):
     elif acao == "pq":                          # texto solto enviado como pergunta
         pergunta = MN.SUGESTOES.get(resto, "")
         if pergunta:
-            N.em_thread(PG.responder_ja_sei, pergunta)
+            PG.responder_ja_sei(pergunta)
     elif acao in ("pm", "pv"):                  # 🛠️ Mais ações / ⬅️ Voltar no próprio cartão
         CM.menu_do_cartao(resto, msg_id, acao == "pm")
     elif acao == "rz":                          # 🔄 menu de retomada depois de reiniciar
@@ -491,16 +497,13 @@ def tratar_botao(cq):
         CM.cmd_buscar(f"/buscar {MN.SUGESTOES.get(resto, '')}")
     elif acao == "cf":                           # confirmação antes das tarefas longas
         texto, _ = MN.CONFIRMAR.get(resto, ("", ""))
-        if N.tarefa.ocupada():
-            N.editar(msg_id, N.msg_ocupado(),
-                   botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
-        elif texto:
+        if texto:
             N.editar(msg_id, texto, botoes={"inline_keyboard": [[N.b("✅ Sim, começar", f"ok:{resto}"),
                                                                 N.b("✖️ Cancelar", "aj:acoes")]]})
     elif acao == "ok":
         _, comando = MN.CONFIRMAR.get(resto, ("", ""))
         if comando:
-            N.editar(msg_id, "✅ Pedido recebido. Acompanhe o andamento na mensagem a seguir.", botoes=None)
+            CM.trocar_botoes(msg_id, {"inline_keyboard": []})
             tratar({"chat": {"id": chat}, "text": comando})
     elif acao == "go":
         if resto == "status_editar":
@@ -533,16 +536,7 @@ def tratar_botao(cq):
                 tratar({"chat": {"id": N.chat_atual()}, "text": "/rotina"})
                 return
             if resto == "revsaidas":
-                if not N.tarefa.ocupar("verificação das saídas"):
-                    N.enviar(N.msg_ocupado())
-                    return
-
-                def alvo_saidas():
-                    try:
-                        AN.revisar_saidas()
-                    finally:
-                        N.tarefa.liberar()
-                N.em_thread(alvo_saidas)
+                verificar_saidas_pedidas()
                 return
             if resto == "meudes":
                 CM.cmd_meu_desempenho(30)
@@ -575,11 +569,8 @@ def tratar_botao(cq):
                     N.enviar("🔑 Não há senha do SEI guardada, então não consigo entrar sozinho. O administrador guarda a senha no "
                            "terminal do aparelho com:\n<code>~/sei-venv/bin/python ~/sei_coleta/sei_credencial.py salvar</code>",
                            html=True)
-                elif N.tarefa.ocupada():
-                    N.enviar(N.msg_ocupado())
                 else:
-                    N.enviar("🔑 Entrando no SEI…")
-                    N.em_thread(SC.entrar_no_sei)
+                    entrar_no_sei_pedido()
                 return
             comando = {"caixa": "/caixa", "painel": "/pendencias", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
                        "palavras": "/palavras", "parar": "/parar", "desempenho": "/desempenho",
@@ -595,6 +586,36 @@ def tratar_botao(cq):
             tratar({"chat": {"id": chat}, "text": f"/{'analisar' if acao == 'anl' else 'varrer'} {resto}"})
         elif acao == "nv":                       # 👁️ Visualizar e analisar (caixa): lê no SEI mesmo em vermelho e analisa
             tratar({"chat": {"id": chat}, "text": f"/varrer {resto} visualizar"})
+
+
+
+@FP.pesado("verificação das saídas", botao="go:revsaidas")
+def verificar_saidas_pedidas():
+    if not N.tarefa.ocupar("verificação das saídas"):
+        return
+
+    def alvo():
+        try:
+            AN.revisar_saidas()
+        finally:
+            N.tarefa.liberar()
+
+    N.em_thread(alvo, _entregar_tarefa=True)
+
+
+@FP.pesado("login no SEI", botao="go:entrar")
+def entrar_no_sei_pedido():
+    if not N.tarefa.ocupar("login no SEI", chrome=True):
+        return
+    N.enviar("🔑 Entrando no SEI…")
+
+    def alvo():
+        try:
+            SC.entrar_no_sei(vaga_reservada=True)
+        finally:
+            N.tarefa.liberar()
+
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 FILAS = {}                       # chat → fila de atualizações (cada pessoa na sua ordem, uma de cada vez)

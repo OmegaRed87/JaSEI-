@@ -512,30 +512,32 @@ class PergunteAmbitoGeral(unittest.TestCase):
 
         def responder(pergunta):
             atendidos.append((N.chat_atual(), U.ativa(), pergunta))
-            if pergunta != "primeira":
-                return
-            for chat, texto in ((124, "suspensa"), (125, "mudou")):
-                with patch.dict(vars(N.ATUAL), chat=chat):
-                    PG.responder_ja_sei(texto)
-            self.assertEqual(PG.PERGUNTA["fila"], [(124, "suspensa", US.unidade_ativa_de(124)),
-                                                   (125, "mudou", US.unidade_ativa_de(125))])
-            self.usuarios["124"]["suspenso"] = True
-            self.usuarios["125"]["lotacao"] = "GERAAM"
-            self.gravar_usuarios()
-            raise ValueError("falha de resposta")
+            if pergunta == "primeira":
+                raise ValueError("falha de resposta")
 
         def enviar(texto, **_):
             if texto.startswith("⚠️"):
                 raise OSError("falha de envio")
 
-        with (patch.dict(PG.PERGUNTA, ativa=False, fila=[]), patch.object(PG, "_pergunta_bloqueada", return_value=False),
+        fila = sei_bot.FP
+        with (patch.object(N, "tarefa", N.Tarefa()), patch.dict(N.KILL, ativo=False),
+              patch.object(PG, "_pergunta_bloqueada", return_value=False),
               patch.object(PG.AN, "achar_claude", return_value="claude"),
               patch.object(PG, "_responder_ja_sei", side_effect=responder),
-              patch.object(N, "enviar", side_effect=enviar), patch.object(N, "evento")):
-            PG.responder_ja_sei("primeira")
-            self.assertFalse(PG.PERGUNTA["ativa"])
-            self.assertFalse(PG.PERGUNTA["fila"])
-        self.assertEqual(atendidos, [(123, "DIRPPO", "primeira"), (125, "GERAAM", "mudou")])
+              patch.object(N, "enviar", side_effect=enviar), patch.object(N, "api"), patch.object(N, "evento")):
+            N.tarefa.ocupar("rotina")
+            for chat, sigla, texto in ((123, "DIRPPO", "primeira"), (124, "GERAAM", "suspensa"),
+                                       (125, "GEREST", "mudou"), (126, "DIRPPO", "última")):
+                with patch.dict(vars(N.ATUAL), chat=chat), U.usar(sigla):
+                    PG.responder_ja_sei(texto)
+            self.usuarios["124"]["suspenso"] = True
+            self.usuarios["125"]["lotacao"] = "GERAAM"
+            self.gravar_usuarios()
+            worker = fila.worker
+            N.tarefa.liberar()
+            worker.join(timeout=3)
+            self.assertFalse(worker.is_alive())
+        self.assertEqual(atendidos, [(123, "DIRPPO", "primeira"), (126, "DIRPPO", "última")])
         self.assertEqual(N.chat_atual(), 123)
 
     def test_espera_de_acao_revogada_nao_abre_a_caixa_antiga(self):

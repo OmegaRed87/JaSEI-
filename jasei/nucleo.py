@@ -410,13 +410,18 @@ def cwd_claude(sigla=None):
     return sei_unidades.raiz(sigla) if (sigla or sei_unidades.ativa()) != sei_unidades.PADRAO else BASE
 
 
-def em_thread(funcao, *args, **kwargs):
+def em_thread(funcao, *args, _entregar_tarefa=False, **kwargs):
     """Thread que continua respondendo para a mesma pessoa que pediu, na mesma caixa (unidade)."""
     chat = chat_atual()
     unidade = sei_unidades.ativa()
 
+    atual = tarefa_atual()
+    dona = _entregar_tarefa and atual.dono is threading.current_thread()
+    permissao = FP.entrada.get()
+
     def alvo():
         ATUAL.chat = chat
+        FP.entrada.set(permissao)
         try:
             with sei_unidades.usar(unidade):
                 funcao(*args, **kwargs)
@@ -426,7 +431,20 @@ def em_thread(funcao, *args, **kwargs):
                 RT.gravar_rotina(em_curso=False, etapa="interrompida")
                 enviar(f"🌙 A rotina da noite parou com erro e ficou marcada como interrompida. Detalhe: {repr(e)[:160]}", chat=CHAT_ID)
 
-    threading.Thread(target=alvo, daemon=True).start()
+        finally:
+            if dona and atual.dono is threading.current_thread():
+                atual.liberar()
+
+    thread = threading.Thread(target=alvo, daemon=True)
+    if dona:
+        with atual.trava:
+            atual.dono = thread
+    try:
+        thread.start()
+    except Exception:
+        if dona:
+            atual.liberar()
+        raise
 
 
 CONEXAO_TG = threading.local()                 # uma conexão HTTPS aberta por thread (keep-alive)
@@ -866,6 +884,7 @@ class Tarefa:
         self.chrome = False                     # a tarefa atual usa o Chrome (coleta, preparar, assinar)?
         self.trava = threading.Lock()
         self.prazo_claude = None
+        self.dono = None
 
     @property
     def nome(self):
@@ -891,18 +910,22 @@ class Tarefa:
 
     def ocupar(self, nome, painel=None, chrome=False, *, chave_analise=None):
         """"Se livre, ocupa" atômico para quem roda inline ou em thread própria (sem rodar_em_segundo_plano)."""
-        with self.trava:
-            if self.ocupada():
+        with FP.trava, self.trava:
+            if self.ocupada() or FP.tem_preferencia():
                 return False
+            self.dono = threading.current_thread()
             self._chave_analise_explicita = chave_analise
             self.nome, self.inicio, self.painel, self.chrome, self.parar = nome, time.time(), painel, chrome, False
             return True
 
     def liberar(self):
         """Solta a vaga no fim da tarefa (um só ponto: eram 19 cópias da mesma linha)."""
-        with self.trava:
+        with FP.trava, self.trava:
+            self.dono = None
+            self.chrome = False
             self._chave_analise_explicita = None
             self.proc, self.nome, self.progresso, self.painel = None, "", "", None
+            FP.trava.notify_all()
 
     def interromper(self, sinal=signal.SIGINT):
         with self.trava:
@@ -927,6 +950,7 @@ class Tarefa:
 
 tarefa = Tarefa()
 analise_da_fila = Tarefa()
+analise_de_fundo = Tarefa()
 _TAREFA_LOCAL = threading.local()
 TRAVA_CLAUDE = threading.Lock()
 
@@ -957,11 +981,18 @@ def usar_tarefa(tarefa_local):
 @contextmanager
 def vez_do_claude(parar, *, aguardar=True):
     while not parar() and not KILL["ativo"]:
-        if TRAVA_CLAUDE.acquire(timeout=0.2 if aguardar else 0):
+        with FP.trava:
+            em_tarefa = tarefa_atual().dono is threading.current_thread()
+            livre = (em_tarefa or not FP.tem_preferencia()) and TRAVA_CLAUDE.acquire(blocking=False)
+            if not livre and aguardar:
+                FP.trava.wait(timeout=0.2)
+        if livre:
             try:
                 yield not parar() and not KILL["ativo"]
             finally:
-                TRAVA_CLAUDE.release()
+                with FP.trava:
+                    TRAVA_CLAUDE.release()
+                    FP.trava.notify_all()
             return
         if not aguardar:
             break
@@ -971,9 +1002,9 @@ MSG_NAVEGADOR_OCUPADO = "O navegador do SEI está ocupado com outra tarefa."
 
 
 def msg_ocupado():
-    """Aviso único de "tarefa em andamento" (docs/LINGUAGEM.md): não escreva variantes."""
+    """Aviso informativo para telas que continuam disponíveis durante uma tarefa."""
     detalhe = f": {tarefa.nome}" if chat_atual() == CHAT_ID else ""
-    return f"⏳ Estou fazendo outra tarefa{detalhe}. Peça de novo quando ela terminar."
+    return f"⏳ Estou fazendo outra tarefa{detalhe}."
 
 
 def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=None, entrada=None, *, sincrono=False, vaga_reservada=False):
@@ -1068,13 +1099,11 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
             fechar_painel_parado()
             return False
     elif not tarefa.ocupar(nome, painel, chrome=True):
-        aviso = msg_ocupado()
-        painel.concluir(aviso, "⏳") if painel else enviar(aviso)
         return False
     if sincrono:
         alvo()
     else:
-        em_thread(alvo)
+        em_thread(alvo, _entregar_tarefa=True)
     return True
 
 
@@ -1216,6 +1245,7 @@ def normalizar_txt(t):
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
+import jasei.fila_pedidos as FP  # noqa: E402
 import sei_bot as B  # noqa: E402
 import jasei.sei_chrome as SC  # noqa: E402
 import jasei.rotinas as RT  # noqa: E402

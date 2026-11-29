@@ -416,9 +416,6 @@ def mostrar_menu(nome="inicio", msg_id=None):
 def perguntar(acao, extra=""):
     if acao not in PERGUNTAS:                    # tipo desconhecido não deixa espera gravada
         return
-    if acao == "pergunta" and RT.pergunta_indisponivel(N.chat_atual()):
-        N.enviar(PG.MSG_PERGUNTA_ROTINA, html=True)
-        return
     chat = N.chat_atual()
     espera = {"acao": acao, "extra": extra, "ate": time.time() + 600}
     if acao in ("buscar", "varrer", "analisar", "doc", "acompanhar", "desacompanhar", "marcar",
@@ -491,7 +488,7 @@ def _responder_pergunta(texto):
         US.criar_convite_painel(extra, re.sub(r"\s+", " ", texto).strip()[:80])
         return True
     if acao == "pergunta":
-        N.em_thread(PG.responder_ja_sei, texto)
+        PG.responder_ja_sei(texto)
         return True
     if acao == "prazo":
         GS.gravar_prazo(extra, texto)
@@ -802,7 +799,7 @@ def texto_livre(texto, nome=""):
         return
     if conversa(texto, nome):
         return
-    N.em_thread(PG.responder_ja_sei, texto)             # qualquer outra mensagem é uma pergunta ao Já SEI!
+    PG.responder_ja_sei(texto)             # qualquer outra mensagem é uma pergunta ao Já SEI!
 
 
 MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazos, assinaturas e processos sem análise"),

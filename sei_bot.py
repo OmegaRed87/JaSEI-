@@ -97,6 +97,7 @@ if __name__ == "__main__":
 
 # --- módulos do robô (jasei/): importados aqui, depois das importações comuns ---
 from jasei import nucleo as N  # noqa: E402
+from jasei import fila_pedidos as FP  # noqa: E402
 from jasei import dom as D  # noqa: E402
 from jasei.unidades import gercon as G  # noqa: E402
 from jasei import relatorios as R  # noqa: E402
@@ -286,6 +287,7 @@ def main():
         print(f"Telegram indisponível no início: {e}")
     pass
     CM.carregar_kill()
+    FP.avisar_reinicio()
     interrompido, rotina_antes = RT.ler_interrupcao()      # antes de o laço de execução regravar o retrato
     RT.ROTINA["ultima"] = rotina_antes.get("ultima", "")
     RT.gravar_execucao()

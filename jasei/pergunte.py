@@ -24,13 +24,14 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
 import jasei.relatorios as R  # noqa: E402,F401
 
 
-PERGUNTA = {"ativa": False, "parciais": None, "fila": [], "trava": threading.Lock()}
+PERGUNTA = {"parciais": None}
 PERGUNTA_TIMEOUT_MIN = 10
 
 
@@ -84,15 +85,8 @@ def _ferramenta_em_uso(bloco):
     return {"Read": "📎 lendo", "Grep": "🔎 procurando", "Glob": "📋 listando"}.get(nome, "usando " + nome) + (f" {alvo}" if alvo else "")
 
 
-MSG_PERGUNTA_ROTINA = (f"🌙 O 💬 Pergunte ao Já SEI! fica indisponível durante a rotina da noite (até as {N.ROTINA_FIM}). "
-                       "Tente de novo depois desse horário.")
-
-
 def _pergunta_bloqueada():
     """Confere os bloqueios de atendimento no chat que enviou a pergunta."""
-    if RT.pergunta_indisponivel(N.chat_atual()):
-        N.enviar(MSG_PERGUNTA_ROTINA, html=True)
-        return True
     if N.KILL["ativo"]:                            # 🛑 Finalizar tudo: nada de Claude, nem pedido
         N.enviar(N.MSG_TRAVADO)
         return True
@@ -103,56 +97,27 @@ def _pergunta_bloqueada():
     return False
 
 
+@FP.pesado("pergunta ao Já SEI!", identidade=lambda pergunta: " ".join(pergunta.split()),
+           processo=lambda pergunta: pergunta, comando="/pergunta")
 def responder_ja_sei(pergunta):
-    """Aberto a todos os usuários (menos durante a rotina noturna). Uma pergunta por vez: as outras esperam
-    numa fila, na ordem."""
-    if _pergunta_bloqueada():
+    if _pergunta_bloqueada() or US.nivel_de(N.chat_atual()) in (None, "suspenso"):
         return
     if not AN.achar_claude():
         N.enviar("❌ Não encontrei o Claude no computador do Já SEI! Avise o administrador.")
         return
-    chat_original = chat = N.chat_atual()
-    if US.nivel_de(chat) in (None, "suspenso"):
+    if not N.tarefa.ocupar("pergunta ao Já SEI!"):
         return
-    unidade = US.unidade_ativa_de(chat)
-    with PERGUNTA["trava"]:
-        if PERGUNTA["ativa"]:
-            if sum(1 for f in PERGUNTA["fila"] if f[0] == chat) >= 2:   # limite por pessoa
-                N.enviar("⏳ Você já tem 2 perguntas na fila. Espere uma resposta chegar para mandar outra.")
-                return
-            PERGUNTA["fila"].append((chat, pergunta, unidade))
-            N.enviar(f"⏳ Estou respondendo outra pergunta. Você é o <b>{len(PERGUNTA['fila'])}º</b> da fila; "
-                   "a resposta chega aqui assim que chegar a sua vez.", html=True)
-            return
-        PERGUNTA["ativa"] = True
-    liberou = False
-    try:
-        while True:
-            try:
-                if US.nivel_de(chat) not in (None, "suspenso"):
-                    if unidade not in US.unidades_do_chat(chat):
-                        unidade = US.unidade_ativa_de(chat)
-                    with sei_unidades.usar(unidade):
-                        if not _pergunta_bloqueada():
-                            _responder_ja_sei(pergunta)
-            except Exception as e:
-                N.evento("erro", onde="pergunta", erro=repr(e)[:300])
-                try:
-                    N.enviar("⚠️ Não consegui responder. Mande a pergunta de novo em alguns minutos.")
-                except Exception as envio:
-                    N.evento("erro", onde="aviso de falha da pergunta", erro=repr(envio)[:300])
-            with PERGUNTA["trava"]:
-                if not PERGUNTA["fila"]:
-                    PERGUNTA["ativa"] = False
-                    liberou = True
-                    return
-                chat, pergunta, unidade = PERGUNTA["fila"].pop(0)
-            N.ATUAL.chat = chat                         # a próxima resposta vai para quem perguntou
-    finally:
-        N.ATUAL.chat = chat_original
-        if not liberou:
-            with PERGUNTA["trava"]:
-                PERGUNTA["ativa"] = False
+
+    def alvo():
+        try:
+            _responder_ja_sei(pergunta)
+        except Exception as erro:
+            N.evento("erro", onde="pergunta", erro=repr(erro)[:300])
+            N.enviar("⚠️ Não consegui responder. Faça a pergunta de novo.")
+        finally:
+            N.tarefa.liberar()
+
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 def restritos_ocultos(chat, atuais):
@@ -322,9 +287,9 @@ def _responder_ja_sei(pergunta):
         return US.nivel_de(chat) not in (None, "suspenso") and visiveis.keys() <= set(US.unidades_do_chat(chat))
 
     try:
-        with N.vez_do_claude(lambda: False, aguardar=False) as livre:
+        with N.vez_do_claude(N.tarefa_interrompida) as livre:
             if not livre:
-                N.editar(msg, "💬 O Claude está ocupado. Envie sua pergunta de novo em alguns minutos.", html=False)
+                N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
                 return
             inicio = time.time()
             AN.proteger_claude()
@@ -334,8 +299,12 @@ def _responder_ja_sei(pergunta):
             parciais = _suporta_parciais()
             if parciais:
                 cmd.append("--include-partial-messages")
-            proc = subprocess.Popen(cmd, cwd=pasta_pergunta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                    env=AN.ambiente_claude(), start_new_session=True)
+            with N.tarefa.trava:
+                if N.tarefa_interrompida():
+                    return
+                proc = N.tarefa.proc = subprocess.Popen(
+                    cmd, cwd=pasta_pergunta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                    env=AN.ambiente_claude(), start_new_session=True)
 
             def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
                 try:
@@ -462,6 +431,5 @@ def formatar_resposta(resposta, limite=3500, *, caixas=None):
 import sei_bot as B  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
-import jasei.rotinas as RT  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.usuarios as US  # noqa: E402

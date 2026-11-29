@@ -20,6 +20,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -154,22 +155,16 @@ def gravar_rotina(**campos):
 AVISO_ROTINA = {"noite": "", "chats": set()}      # quem já recebeu o aviso da rotina nesta noite
 
 
-def pergunta_indisponivel(chat):
-    """Durante a rotina noturna o 💬 Pergunte ao Já SEI! fica só com o administrador."""
-    return bool(ROTINA.get("em_curso")) and str(chat) != str(N.CHAT_ID)
-
-
 def avisar_rotina_em_curso(chat):
-    """Usuário (não o administrador) falou com o robô durante a rotina noturna: avisa uma vez por noite."""
-    if not pergunta_indisponivel(chat):
+    """Avisa uma vez por noite que as respostas podem demorar."""
+    if not ROTINA.get("em_curso") or str(chat) == str(N.CHAT_ID):
         return
     if AVISO_ROTINA["noite"] != ROTINA.get("ultima"):
         AVISO_ROTINA["noite"], AVISO_ROTINA["chats"] = ROTINA.get("ultima"), set()
     if chat in AVISO_ROTINA["chats"]:
         return
     AVISO_ROTINA["chats"].add(chat)
-    N.enviar(f"🌙 Estou na <b>rotina da noite</b> até as {N.ROTINA_FIM}.\nAs respostas podem demorar mais que o "
-           "normal, e o Pergunte ao Já SEI! fica fora do ar até o fim da rotina.",
+    N.enviar(f"🌙 Estou na <b>rotina da noite</b> até as {N.ROTINA_FIM}.\nOs pedidos têm prioridade entre as tarefas da rotina.",
            html=True, chat=chat)
 
 
@@ -445,6 +440,18 @@ def limpar_parcial(numero):
 def minuciosa_de_fundo(numero, origem="fundo"):
     """Uma análise profunda fora da fila de tarefas (não ocupa o robô). Confere antes se o processo ainda
     precisa dela. Devolve "ok", "limite", "pulado" ou "erro"."""
+    vaga = N.analise_de_fundo
+    if not FP.aguardar_vaga(vaga, "análise aprofundada automática",
+                            lambda: N.KILL["ativo"] or (origem == "continua" and MINUC["parar"])):
+        return "parado"
+    try:
+        with N.usar_tarefa(vaga):
+            return _minuciosa_de_fundo_com_vaga(numero, origem)
+    finally:
+        vaga.liberar()
+
+
+def _minuciosa_de_fundo_com_vaga(numero, origem):
     with FUNDO_TRAVA, trava_processo(numero):
         r = N.modulo_resumo()
         pasta = AN.pasta_do_processo(numero)
@@ -978,34 +985,8 @@ def aprofundar_ate_o_fim(painel):
         if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
             motivo = "fim do horário da rotina"
             break
-        if AN.PROFUNDAS_PEDIDAS:                     # pedidos à mão: na frente, sem o teto da semana e sem a reserva da manhã
-            numero, unidade, chat_p = AN.PROFUNDAS_PEDIDAS.pop(0)
-            tentados.add((unidade, numero))
-            chat_anterior = getattr(N.ATUAL, "chat", None)
-            tarefa_anterior = N.tarefa.nome
-            N.ATUAL.chat = chat_p
-            try:
-                with sei_unidades.usar(unidade):
-                    painel.atualizar(None, etapa=f"Análise aprofundada pedida: {numero}…", forcar=True)
-                    inicio = time.time()
-                    with trava_processo(numero):
-                        ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
-                                                              manual=True, processo_travado=True)
-                    N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, segundos=round(time.time() - inicio),
-                             resultado="ok" if ok else "parcial" if erro == "parcial" else "erro", pedida=True)
-                    if ok:
-                        feitos += 1
-                        CM.enviar_resumo(numero)
-                        CM.enviar_relatorio_conferencia(numero, avisar_sem=False)
-                        CM.avisar_pranchas(numero)
-                    elif erro == "parcial":
-                        CM.enviar_resumo(numero)
-                    else:
-                        N.enviar(f"⚠️ Não concluí a análise aprofundada pedida de {numero}. Peça de novo pelo cartão do processo.\n{N.sem_tags(erro or '')[:300]}")
-            finally:
-                N.ATUAL.chat = chat_anterior
-                N.tarefa.nome = tarefa_anterior
-            continue
+        if not FP.ceder(N.tarefa, lambda: N.KILL["ativo"] or not AN.dentro_da_rotina(margem_min=5)):
+            break
         CC.rever_noite()                          # 2026-11-26.11: outra conta passou à frente no plano da noite?
         Q.plano_atualizado(15)
         pode_f, motivo = Q.fundo_permite()
@@ -1457,7 +1438,7 @@ def conferencia_leve(hm="", tentativa=1, *, prazo=None):
         return
     try:
         for sigla in CM.unidades_coletadas():
-            if N.KILL["ativo"] or N.tarefa.parar:
+            if not FP.ceder(N.tarefa, lambda: N.KILL["ativo"]):
                 return
             with sei_unidades.usar(sigla):
                 codigo = _conferencia_leve_unidade(sigla, hm, tentativa)
@@ -1861,12 +1842,19 @@ def retomada_automatica(rid, etapa):
         escolher_retomada(etapa, automatico=True)
 
 
+@FP.pesado("análise da caixa", admin=True)
+def analisar_caixa_retomada():
+    if N.tarefa.ocupar("análise da caixa"):
+        N.em_thread(AN.analisar_caixa_em_lotes, _entregar_tarefa=True)
+
+
 def escolher_retomada(opcao, automatico=False):
     """Botão rz: do menu de retomada (ou o tempo esgotado)."""
     if RETOMADA["escolhido"] or N.KILL["ativo"]:
         return
     RETOMADA["escolhido"] = True
-    N.ATUAL.chat = N.CHAT_ID
+    if automatico:
+        N.ATUAL.chat = N.CHAT_ID
     if RETOMADA.get("msg"):
         CM.trocar_botoes(RETOMADA["msg"], {"inline_keyboard": []})
     quem = f"Sem resposta em {N.RETOMAR_AUTO_MIN} min: " if automatico else ""
@@ -1884,11 +1872,14 @@ def escolher_retomada(opcao, automatico=False):
     if opcao in ("varrer", "analise_avulsa"):
         with sei_unidades.usar(RETOMADA.get("unidade") or sei_unidades.ativa()):
             if opcao == "varrer":
-                CM.cmd_varrer("/varrer completa")
-            elif N.tarefa.ocupar("análise da caixa"):
-                N.em_thread(AN.analisar_caixa_em_lotes)
+                if automatico:
+                    FP.rodar_automatico(CM.cmd_varrer, "/varrer completa")
+                else:
+                    CM.cmd_varrer("/varrer completa")
+            elif automatico:
+                FP.rodar_automatico(analisar_caixa_retomada)
             else:
-                N.enviar(N.msg_ocupado())
+                analisar_caixa_retomada()
         return
     if opcao == "encerrar":
         gravar_rotina(em_curso=False, etapa="fim")
@@ -2371,20 +2362,23 @@ def dossie_qualidade(desde):
     return "\n".join(md)
 
 
+@FP.pesado("avaliação dos agentes", admin=True)
+def avaliar_agentes_manual():
+    if N.tarefa.ocupar("avaliação semanal dos agentes"):
+        N.em_thread(avaliar_agentes, True, _entregar_tarefa=True)
+
+
 def avaliar_agentes(manual=False, semana=None, chave=None):
     """🧭 Monta o dossiê da semana, chama o agente de planejamento (modelo e esforço das diretrizes do agente) e manda as sugestões ao
     administrador. Não muda nada no robô: quem aplica é o administrador."""
     import zipfile
-    if N.tarefa.ocupada():
-        if manual:
-            N.enviar(N.msg_ocupado())
-        return
-    N.ATUAL.chat = N.CHAT_ID
+    if not manual:
+        N.ATUAL.chat = N.CHAT_ID
     agora = datetime.now()
     semana = semana or semana_iso(agora.date())
     pasta = (PASTA_MELHORIAS / agora.strftime("%Y-%m-%d")).resolve()
     dossie = pasta / "dossie"
-    if not N.tarefa.ocupar("avaliação semanal dos agentes"):
+    if N.tarefa.dono is not threading.current_thread() and not N.tarefa.ocupar("avaliação semanal dos agentes"):
         return
     painel = N.Painel("Avaliação semanal dos agentes", "📊")
     try:

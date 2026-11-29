@@ -85,7 +85,6 @@ class Revisao(unittest.TestCase):
             virada_permite = Q.virada_permite
             pode, motivo = virada_permite(agora)
             with patch.object(R, "candidatos_minuciosa", return_value=["sintético"]), \
-                 patch.object(R.AN, "PROFUNDAS_PEDIDAS", []), \
                  patch.object(R.AN, "dentro_da_rotina", return_value=True), \
                  patch.object(N, "tarefa", Mock(parar=False)), patch.object(N, "evento"), \
                  patch.object(Q, "plano_atualizado"), patch.object(Q, "fundo_permite", return_value=(False, "")), \

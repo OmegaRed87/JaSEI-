@@ -219,17 +219,23 @@ class RevisaoCodexTests(unittest.TestCase):
     def test_pergunta_seguinte_roda_mesmo_se_aviso_anterior_falhar(self):
         from jasei import pergunte
 
-        with patch.dict(pergunte.PERGUNTA, ativa=False, fila=[(99, "segunda", "GEREST")]), \
-             patch.object(pergunte, "_pergunta_bloqueada", return_value=False), \
-             patch.object(pergunte.AN, "achar_claude", return_value=True), \
-             patch.object(pergunte.N, "ATUAL", SimpleNamespace(chat=98)), \
-             patch.object(pergunte.US, "nivel_de", return_value="servidor"), \
-             patch.object(pergunte.US, "unidades_do_chat", return_value=["GERCON", "GEREST"]), \
-             patch.object(pergunte.US, "unidade_ativa_de", return_value="GERCON"), \
-             patch.object(pergunte.N, "enviar", side_effect=OSError("Telegram")), \
-             patch.object(pergunte, "_responder_ja_sei", side_effect=[RuntimeError("Claude"), None]) as responder:
+        N, fila = pergunte.N, pergunte.FP
+        with (patch.object(N, "tarefa", N.Tarefa()), patch.dict(N.KILL, ativo=False),
+              patch.dict(vars(N.ATUAL), chat=98), patch.object(N, "api"),
+              patch.object(pergunte, "_pergunta_bloqueada", return_value=False),
+              patch.object(pergunte.AN, "achar_claude", return_value=True),
+              patch.object(pergunte.US, "nivel_de", return_value="servidor"),
+              patch.object(pergunte.US, "unidades_do_chat", return_value=["GEREST"]),
+              patch.object(N, "enviar", side_effect=OSError("Telegram")),
+              patch.object(pergunte, "_responder_ja_sei", side_effect=[RuntimeError("Claude"), None]) as responder):
+            N.tarefa.ocupar("rotina")
             pergunte.responder_ja_sei("primeira")
-            self.assertFalse(pergunte.PERGUNTA["ativa"])
+            N.ATUAL.chat = 99
+            pergunte.responder_ja_sei("segunda")
+            worker = fila.worker
+            N.tarefa.liberar()
+            worker.join(timeout=3)
+            self.assertFalse(worker.is_alive())
             self.assertEqual([("primeira",), ("segunda",)], [c.args for c in responder.call_args_list])
 
     def test_teclado_fixo_cancela_espera_da_senha(self):
@@ -656,7 +662,7 @@ class RevisaoCodexTests(unittest.TestCase):
         pac = {"nome": "obra", "fila": [{"livre": "Ofício"}], "feitos": [], "em_redacao": "pendente"}
         tarefa = analise.N.Tarefa()
 
-        def agendar(alvo):
+        def agendar(alvo, *, _entregar_tarefa=False):
             # A vaga está tomada, mas o trabalhador ainda não adquiriu a trava do processo.
             gercon.proxima_peca_pacote(numero)
 
