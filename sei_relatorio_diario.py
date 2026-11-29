@@ -186,7 +186,7 @@ def info_processo(numero, estado):
     return {"numero": numero}
 
 
-def dados(ini_v, fim_v, *, pode_ver=None):
+def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
     """Tudo o que o relatório mostra, da janela [ini_v["corte"], fim_v["corte"])."""
     if pode_ver is not None:
         def filtrar(v):
@@ -304,7 +304,8 @@ def dados(ini_v, fim_v, *, pode_ver=None):
                             "resposta": S.resposta_da_saida(None, None, {})})
 
     # Atribuição atual de quem chegou (pela lista da caixa do fim da janela)
-    caixa = {R.so_digitos(v["Processo"]): v for v in R.linhas_visiveis(R.processos_na_caixa(), pode_ver)}
+    linhas = R.processos_na_caixa() if caixa is None else caixa
+    caixa = {R.so_digitos(v["Processo"]): v for v in R.linhas_visiveis(linhas, pode_ver)}
     for x in d["chegadas"]:
         v = caixa.get(R.so_digitos(x["numero"]))
         if v and x["fonte"] == "historico":

@@ -25,6 +25,7 @@ import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
 import jasei.relatorios as R  # noqa: E402,F401
+import jasei.mensagem_do_dia as MD
 import jasei.pergunte as PG  # noqa: E402,F401
 import jasei.unidades.gerest as E  # noqa: E402,F401
 import jasei.processo_novo as PN  # noqa: E402,F401
@@ -1589,7 +1590,7 @@ def relogio_da_rotina():
     relogios = (noturna_relogio, recuperacao, so_destravado(CC.plano_noite_relogio), so_destravado(Q.abrir_janela_se_preciso),
                 so_destravado(R.acomp_relogio), so_destravado(conferencia_leve_relogio),
                 so_destravado(melhoria_relogio), so_destravado(E.portal_relogio), R.relatorio_relogio, R.relatorio_diario_relogio,
-                sem_agora(R.relacionados_relogio), sem_agora(R.afastamentos_relogio))
+                MD.mensagem_do_dia_relogio, sem_agora(R.relacionados_relogio), sem_agora(R.afastamentos_relogio))
     while True:
         agora = datetime.now()
         for f in relogios:                    # uma falha não pula os relógios seguintes

@@ -236,6 +236,8 @@ RELATORIO_DIARIO_HORA = "06:00" # que a unidade fez entre as duas últimas varre
 RELATORIO_MENSAL_ATIVO = True   # 🗓️ mensal (PDF): o mês anterior, no 1º dia útil do mês, junto com o diário
 RELATORIO_ANUAL_ATIVO = True    # 📆 anual (PDF): o ano anterior, no 1º dia útil a partir de 2 de janeiro
 RELATORIO_DIARIO_ESPERA_MIN = 90    # varredura ainda rodando no horário: espera até N min por ela antes de mandar
+MENSAGEM_DO_DIA_ATIVA = False       # ligar após aprovação do administrador
+MENSAGEM_DO_DIA_HORA = "07:00"
 
 # 🧭 Avaliação semanal dos agentes (2026-10-26.2): no dia do reinício do plano, no início de uma janela nova,
 # um agente de planejamento lê os logs da semana e sugere melhorias (só sugere; /melhorias roda na hora)

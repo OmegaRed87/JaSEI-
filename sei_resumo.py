@@ -2315,10 +2315,14 @@ def reuniao(desde=None, agora=None, *, pode_ver=None):
     return limitar_itens(linhas[0], linhas[1:])
 
 
+def prazos_urgentes(linhas, hoje=None):
+    return sorted((v for v in linhas if prazo_urgente(v.get("_prazo"), hoje)),
+                  key=lambda v: v["_prazo"]["_data"])
+
+
 def alerta_prazos(hoje=None, *, pode_ver=None, geral=False):
     """Mensagem do relatório diário com os prazos vencidos ou vencendo da caixa, ou ''."""
-    urg = sorted((v for v in linhas_visiveis(processos_na_caixa(), pode_ver) if prazo_urgente(v.get("_prazo"), hoje)),
-                 key=lambda v: v["_prazo"]["_data"])
+    urg = prazos_urgentes(linhas_visiveis(processos_na_caixa(), pode_ver), hoje)
     if not urg:
         return ""
     from sei_visibilidade import sem_referencias
