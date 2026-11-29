@@ -465,6 +465,12 @@ def minuciosa_de_fundo(numero, origem="fundo"):
 
 def _cota_minuciosa_de_fundo(origem):
     if origem == "continua":            # 🔬 Aprofundar todas (dono, 26/11/2026): sem as travas do plano; só o limite real
+        mot_r = CC.restricao(CC.ativo()) if CC.arq().exists() else ""
+        if mot_r:                       # 2026-11-28.7: regra temporária da conta (teto por conta do dono): troca ou espera
+            if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
+                return True
+            MINUC["situacao"] = mot_r
+            return False
         try:
             volta = datetime.fromisoformat(Q.ler_cota().get("bloqueado_ate") or "")
         except (TypeError, ValueError):
@@ -1792,7 +1798,7 @@ def retomar_depois_de_reiniciar(ex, rot):
     botoes = [bts[i:i + 2] for i in range(0, len(bts), 2)]
     RETOMADA.update(id=RETOMADA["id"] + 1, escolhido=False, unidade=unidade)
     rid = RETOMADA["id"]
-    auto = ex.get("continua") and Q.periodo_atual(agora) == "diurna"
+    auto = ex.get("continua")              # 2026-11-28.7: o dono ligou a fila; retoma sozinha em qualquer horário
     RETOMADA["msg"] = N.enviar(
         f"🔄 <b>O Já SEI! reiniciou</b>{parou}.\n" + "\n".join(linhas) + "\n\n"
         "De dia não há análise automática: só a rotina da noite e os pedidos."

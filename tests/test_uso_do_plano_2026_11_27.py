@@ -679,6 +679,19 @@ class RestricaoTemporaria2026112712(_BasePlano):
         self.assertFalse(CC.livre("conta1", datetime(2026, 11, 29, 20, 1)))
         self.assertFalse(CC.livre("conta2", datetime(2026, 11, 28, 20, 0)))
 
+    def test_aprofundar_todas_respeita_regra_da_conta(self):
+        d = CC.ler(criar=True)
+        d["restricoes"] = {CC.ativo(): {"ate": "2099-01-01T00:00", "sessao_max": 0.40}}
+        d["uso"] = {CC.ativo(): {"sessao_pct": 0.61, "sessao_reinicia": "2099-01-01T00:00"}}
+        CC._gravar(d)
+        self.assertIn("40 %", CC.esgotada(so_limite_real=True))
+        with patch.object(CC, "trocar_se_esgotada", return_value=None) as trocar:
+            self.assertFalse(RT._cota_minuciosa_de_fundo("continua"))
+            trocar.assert_called_once()
+        self.assertIn("40 %", RT.MINUC["situacao"])
+        with patch.object(CC, "trocar_se_esgotada", return_value="conta2"):
+            self.assertTrue(RT._cota_minuciosa_de_fundo("continua"))
+
 
 if __name__ == "__main__":
     unittest.main()

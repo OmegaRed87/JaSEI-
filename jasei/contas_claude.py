@@ -267,6 +267,10 @@ def esgotada(previsto=0.0, regra_manha=True, agora=None, so_limite_real=False, r
     so_limite_real: 🔬 Aprofundar todas (dono, 26/11) ignora as travas do plano; só o limite de fato conta.
     reserva_manha: com so_limite_real=True, também respeita COTA_LIVRE_FRACAO entre ROTINA_HORA e COTA_LIVRE_AS."""
     import jasei.cota_claude as Q
+    if arq().exists():                           # 2026-11-28.7: regra temporária do dono vale também no Aprofundar todas
+        mot_r = restricao(ativo(), agora)
+        if mot_r:
+            return mot_r
     if so_limite_real:
         mot = limite_real(agora)
         if mot or not reserva_manha:
