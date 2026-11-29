@@ -1572,11 +1572,16 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
         if not FP.aguardar_vaga(tarefa, "análise da caixa", lambda: N.KILL["ativo"]):
             return
     acompanha_rotina = not RT.ROTINA.get("analisando_caixas")
-    if acompanha_rotina and RT.ROTINA["em_curso"]:
-        RT.gravar_rotina(etapa="analise")
-    ULTIMO_LOTE["parado"] = False
     try:
-        _analisar_caixa_em_lotes(so_novidades, lotes_max, lote, pular_novidades, planilha, manter_tarefa=manter_tarefa)
+        try:
+            if acompanha_rotina and RT.ROTINA["em_curso"]:
+                RT.gravar_rotina(etapa="analise")
+            ULTIMO_LOTE["parado"] = False
+            _analisar_caixa_em_lotes(so_novidades, lotes_max, lote, pular_novidades, planilha, manter_tarefa=manter_tarefa)
+        finally:
+            if not manter_tarefa and tarefa.dono is threading.current_thread():
+                tarefa.parar = False
+                tarefa.liberar()
         if acompanha_rotina and RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # 🛑 Parar no meio da rotina vale para a noite (agy A27)
             RT.gravar_rotina(em_curso=False, etapa="interrompida", parou_em="analise")
         if acompanha_rotina and RT.ROTINA["em_curso"]:
@@ -1927,11 +1932,14 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
     feitos, problemas = 0, []
     painel = painel or N.Painel("Verificação das saídas", "📤")
     interrompida = False
+
+    def parar():
+        return N.KILL["ativo"] or (na_rotina and not dentro_da_rotina(margem_min=5))
+
     for i, (data, numero, ctx, chave, arq_estado) in enumerate(fila, 1):
-        if na_rotina and not FP.ceder(N.tarefa_atual(), lambda: N.KILL["ativo"] or not dentro_da_rotina(margem_min=5)):
-            interrompida = True
-            break
-        if N.KILL["ativo"] or N.tarefa_atual().parar or (na_rotina and not dentro_da_rotina(margem_min=5)):
+        tarefa = N.tarefa_atual()
+        pode_revisar = FP.ceder(tarefa, parar) if na_rotina else not (tarefa.parar or parar())
+        if not pode_revisar:
             interrompida = True
             break
         painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"Saída {i} de {len(fila)}: {numero}", forcar=True)
@@ -1941,7 +1949,6 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
                 continue
             # A coleta forma a chave da remessa como data|destino.
             remessa = {"chave": chave, "destino": chave.partition("|")[2], "data": data} if chave else None
-            tarefa = N.tarefa_atual()
             prazo_anterior = getattr(tarefa, "prazo_claude", None)
             if na_rotina:
                 tarefa.prazo_claude = fim_da_noite().timestamp()

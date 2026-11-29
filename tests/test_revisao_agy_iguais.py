@@ -23,7 +23,7 @@ class RevisaoAgyIguais(unittest.TestCase):
         (self.base / "estado").mkdir()
         for obj, nome, valor in (
             (N, "BASE", self.base), (U, "BASE", self.base),
-            (N, "tarefa", N.Tarefa()), (N, "analise_da_fila", N.Tarefa()),
+            (N, "tarefa", N.Tarefa()), (N, "analise_da_fila", N.Tarefa()), (N, "analise_de_fundo", N.Tarefa()),
             (N, "enviar", Mock()), (N, "evento", Mock()), (N, "Painel", Mock(side_effect=lambda *_: Mock())),
             (CM, "unidades_coletadas", lambda: ["DIRPPO", "GEREST", "GERCON"]),
             (AN, "dentro_da_rotina", Mock(return_value=True)),
@@ -114,7 +114,8 @@ class RevisaoAgyIguais(unittest.TestCase):
             self.assertFalse(entrou.wait(0.05))
         self.assertTrue(libera.wait(2))
         self.assertTrue(entrou.is_set())
-        thread.join()
+        thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
 
     def test_1_sonda_minima_da_cota_pode_rodar_em_paralelo(self):
         evento = json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": 0.15}}}})
@@ -290,7 +291,7 @@ class RevisaoAgyIguais(unittest.TestCase):
     def test_9_retomada_avulsa_restabelece_unidade_registrada(self):
         for tarefa, opcao in (("varredura da caixa", "varrer"), ("análise da caixa", "analise_avulsa")):
             with (U.usar("GEREST"), patch.dict(RT.RETOMADA, msg=None), patch.dict(RT.ROTINA),
-                  patch.object(N, "em_thread", side_effect=lambda *_: vistas.append(U.ativa())),
+                  patch.object(N, "em_thread", side_effect=lambda *_, _entregar_tarefa=False: vistas.append(U.ativa())),
                   patch.object(CM, "cmd_varrer", side_effect=lambda _: vistas.append(U.ativa())),
                   patch.object(CM, "trocar_botoes")):
                 vistas = []

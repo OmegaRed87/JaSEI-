@@ -24,7 +24,7 @@ class Base(unittest.TestCase):
                     patch.object(sei_bot.N, "editar", side_effect=lambda mid, t, **k: self.msgs.append((t, k))),
                     patch.object(sei_bot.N, "enviar_arquivo", side_effect=lambda c, legenda="": self.arquivos.append(Path(c))),
                     patch.object(sei_bot.N, "registrar"),
-                    patch.object(sei_bot.N, "em_thread", side_effect=lambda f, *a, **k: f(*a, **k)),
+                    patch.object(sei_bot.N, "em_thread", side_effect=lambda f, *a, _entregar_tarefa=False, **k: f(*a, **k)),
                     patch.object(sei_bot.PN, "rodar_preparar",
                                  side_effect=lambda a, p, de=0, ate=1: (self.preparar.append(a), {"ok": True, "incluidos": 3})[1])]
         for c in self.ctx:

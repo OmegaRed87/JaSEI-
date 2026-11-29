@@ -110,7 +110,7 @@ class Revisao16(unittest.TestCase):
                   patch.object(AN.N, "tarefa", tarefa),
                   patch.object(AN.N, "Painel"),
                   patch.object(AN.N, "PLANO_APOS_ANALISE", False),
-                  patch.object(AN.N, "em_thread", side_effect=lambda fn: fn()),
+                  patch.object(AN.N, "em_thread", side_effect=lambda fn, _entregar_tarefa=False: fn()),
                   patch.object(AN.CM, "_filtrar", return_value=[]),
                   patch.object(AN.N, "enviar") as enviar,
                   patch.object(AN.N, "enviar_arquivo")):

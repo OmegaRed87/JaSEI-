@@ -3,10 +3,7 @@ import json
 import os
 import tempfile
 import time
-import threading
 import unittest
-import urllib.error
-import urllib.request
 from pathlib import Path
 from unittest import mock
 from unittest.mock import patch
@@ -14,6 +11,8 @@ from urllib.parse import quote
 
 import asyncio
 from unittest.mock import AsyncMock
+
+from tests.http_em_memoria import requisitar
 
 import sei_bot
 import sei_portal
@@ -33,13 +32,8 @@ class PortalTests(unittest.TestCase):
         self.remendos = [patch.object(sei_portal, "PASTA", self.pasta), patch.dict(sei_portal._novos, clear=True)]
         for r in self.remendos:
             r.start()
-        self.servidor = sei_portal.servir(0)
-        threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.servidor.server_address[1]}"
 
     def tearDown(self):
-        self.servidor.shutdown()
-        self.servidor.server_close()
         for r in self.remendos:
             r.stop()
         self.tmp.cleanup()
@@ -51,11 +45,8 @@ class PortalTests(unittest.TestCase):
             cab["X-Forwarded-For"] = de
         if origem:
             cab["Origin"] = origem
-        try:
-            with urllib.request.urlopen(urllib.request.Request(self.url + caminho, data=dados, method=metodo, headers=cab)) as r:
-                return r.status, json.loads(r.read() or b"{}"), r.headers
-        except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read() or b"{}"), e.headers
+        with requisitar(sei_portal.Atendente, metodo, caminho, dados, cab) as resposta:
+            return resposta.status, json.loads(resposta.read() or b"{}"), resposta.headers
 
     def subir(self, p, doc, conteudo, nome, n=0, pos=0, total=None):
         return self.pedir("PUT", f"/pedidos/{p['id']}/arquivos/{doc}/{n}?pos={pos}&total={total or len(conteudo)}&nome={quote(nome)}",

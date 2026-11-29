@@ -1,8 +1,10 @@
 """Conferência de planilha orçamentária (sei_orcamento) numa planilha mínima no padrão GERCON."""
-import subprocess
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 import openpyxl
 
@@ -10,7 +12,7 @@ import sei_orcamento as O
 
 
 def planilha(pasta, total_resumo="=SUM(E10)"):
-    """Planilha mínima com fórmulas, recalculada pelo LibreOffice (como o Excel deixa o valor gravado)."""
+    """Planilha mínima com fórmulas e os respectivos resultados gravados no XLSX."""
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "PAV I"
@@ -35,12 +37,25 @@ def planilha(pasta, total_resumo="=SUM(E10)"):
     r = wb.create_sheet("RESUMO")
     r["B10"], r["E10"] = "TERRAPLANAGEM E PAVIMENTAÇÃO", "='PAV I'!K12"
     r["B20"], r["E20"] = "TOTAL GERAL COM BDI", total_resumo
-    fonte = Path(pasta) / "fonte"
-    fonte.mkdir()
-    wb.save(fonte / "orc.xlsx")
-    subprocess.run(["soffice", "--headless", "--convert-to", "xlsx", "--outdir", str(pasta), str(fonte / "orc.xlsx")],
-                   capture_output=True, timeout=300)
-    return Path(pasta) / "orc.xlsx"
+    valores = {
+        "xl/worksheets/sheet1.xml": {"I9": 3.31, "J9": 33.10, "J10": 45, "I11": 55.61, "J11": 111.22, "K12": 189.32},
+        "xl/worksheets/sheet2.xml": {"E10": 189.32, "E20": 189.32},
+    }
+    origem = BytesIO()
+    wb.save(origem)
+    destino = Path(pasta) / "orc.xlsx"
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with ZipFile(origem) as fonte, ZipFile(destino, "w") as saida:
+        for entrada in fonte.infolist():
+            dados = fonte.read(entrada)
+            if entrada.filename in valores:
+                xml = ET.fromstring(dados)
+                for celula in xml.iter(ns + "c"):
+                    if celula.find(ns + "f") is not None:
+                        celula.find(ns + "v").text = str(valores[entrada.filename][celula.attrib["r"]])
+                dados = ET.tostring(xml)
+            saida.writestr(entrada, dados)
+    return destino
 
 
 class ConferenciaTests(unittest.TestCase):

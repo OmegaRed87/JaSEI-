@@ -43,7 +43,7 @@ class RevisaoTests(unittest.TestCase):
                         self.assertEqual(arq.read_text(), publicado)
                         self.assertEqual(parcial.read_text(), '{"ids":["A"],"continuada":false}')
 
-    def test_b2_pedido_em_outro_processo_ou_unidade_avanca_durante_espera(self):
+    def test_b2_pedidos_em_outros_processos_entram_na_fila_durante_a_espera(self):
         entrou, liberar = threading.Event(), threading.Event()
 
         def aguardar(_):
@@ -65,10 +65,13 @@ class RevisaoTests(unittest.TestCase):
                     patch.object(RT, "aguardar_conexao", side_effect=aguardar), \
                     patch.object(AN, "achar_claude", return_value=True), \
                     patch.object(AN, "reler_antes_de_analisar"), \
-                    patch.object(AN.N, "Painel"), patch.object(AN.N, "em_thread", side_effect=lambda alvo: alvo()), patch.object(AN.N, "tarefa") as tarefa, \
+                    patch.object(AN.N, "Painel"), patch.object(AN.N, "tarefa", AN.N.Tarefa()), \
+                    patch.object(AN.N, "analise_de_fundo", AN.N.Tarefa()), patch.dict(AN.N.KILL, ativo=False), \
+                    patch.object(AN.N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()), \
+                    patch.object(AN.N, "BASE", pasta), patch.object(AN.N, "enviar"), \
+                    patch.object(AN.FP, "_autorizado", return_value=True), \
                     patch.object(AN, "analisar_processo_agora", return_value=(False, "teste")) as analisar:
-                tarefa.ocupada.return_value = False
-                thread = threading.Thread(target=fundo)
+                thread = threading.Thread(target=fundo, daemon=True)
                 thread.start()
                 pedidos = []
                 try:
@@ -79,20 +82,36 @@ class RevisaoTests(unittest.TestCase):
                             AN.tarefa_claude("Teste", "", numero, "analisar-minucioso.md", "analise.json", Mock())
 
                     for unidade, numero in (("GERCON", NUMERO), ("GEREST", "26.18.000000002-1")):
-                        pedido = threading.Thread(target=pedir, args=(unidade, numero))
+                        pedido = threading.Thread(target=pedir, args=(unidade, numero), daemon=True)
                         pedidos.append(pedido)
                         pedido.start()
                         pedido.join(1)
                         self.assertFalse(pedido.is_alive())
-                    self.assertEqual(analisar.call_count, 2)
+                    analisar.assert_not_called()
+                    with AN.FP.trava:
+                        self.assertEqual([p.unidade for p in AN.FP.pendentes], ["GERCON", "GEREST"])
+                        worker = AN.FP.worker
                     with sei_unidades.usar("GEREST"):
                         self.assertTrue(RT.trava_processo(NUMERO).locked())
                     self.assertTrue(RT.FUNDO_TRAVA.locked())
+                    liberar.set()
+                    worker.join(timeout=3)
+                    self.assertFalse(worker.is_alive())
+                    self.assertEqual([c.args[0] for c in analisar.call_args_list],
+                                     [NUMERO, "26.18.000000002-1"])
                 finally:
                     liberar.set()
-                    thread.join(5)
+                    thread.join(timeout=5)
                     for pedido in pedidos:
-                        pedido.join(5)
+                        pedido.join(timeout=5)
+                    AN.FP.esvaziar()
+                    with AN.FP.trava:
+                        worker = AN.FP.worker
+                    if worker:
+                        worker.join(timeout=3)
+                        self.assertFalse(worker.is_alive())
+                    self.assertFalse(thread.is_alive())
+                    self.assertFalse(any(pedido.is_alive() for pedido in pedidos))
 
     def test_b5_journal_omite_aviso_ate_evento_estruturado(self):
         prefixo = "nov 23 04:04:00 dispositivo python[42]: "

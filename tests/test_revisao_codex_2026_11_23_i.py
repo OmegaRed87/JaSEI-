@@ -111,7 +111,7 @@ class TestRevisao14(unittest.TestCase):
                   patch.object(AN.N, "tarefa", tarefa),
                   patch.object(AN.N, "Painel"),
                   patch.object(AN.N, "PLANO_APOS_ANALISE", False),
-                  patch.object(AN.N, "em_thread", side_effect=lambda alvo: alvo()),
+                  patch.object(AN.N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
                   patch.object(AN.N, "enviar") as enviar,
                   patch.object(AN.N, "enviar_arquivo") as planilha,
                   patch.object(AN.CM, "_filtrar", side_effect=lambda botoes: botoes)):

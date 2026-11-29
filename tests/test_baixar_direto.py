@@ -1,7 +1,11 @@
 """2026-11-14.5: anexos do SEI baixados direto pelo Python (fora do Chrome), em partes, com teto de tamanho."""
 import http.server
-import threading
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+from tests.http_em_memoria import requisitar
 
 import sei_caixa
 
@@ -24,12 +28,16 @@ class Servidor(http.server.BaseHTTPRequestHandler):
 
 class BaixarDiretoTests(unittest.TestCase):
     def setUp(self):
-        self.srv = http.server.HTTPServer(("127.0.0.1", 0), Servidor)
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.srv.server_port}"
+        self.srv = SimpleNamespace()
+        self.url = "http://sei.test"
+        self.enterContext(patch("urllib.request.HTTPHandler.http_open", side_effect=self._abrir))
 
-    def tearDown(self):
-        self.srv.shutdown()
+    def _abrir(self, pedido):
+        resposta = requisitar(Servidor, pedido.get_method(), urlsplit(pedido.full_url).path,
+                               cabecalhos=dict(pedido.header_items()), servidor=self.srv, host="sei.test")
+        resposta.url = pedido.full_url
+        resposta.msg = resposta.reason
+        return resposta
 
     def test_baixa_com_cookie(self):
         tipo, dados = sei_caixa.baixar_direto(self.url + "/a", {"Cookie": "PHPSESSID=x"}, 1_000_000)

@@ -177,6 +177,7 @@ class PararNaRotinaTests(_Base):
                 patch.object(AN, "analisar_fila_da_noite") as fila, patch.object(N, "em_thread") as thread:
             AN.analisar_caixa_em_lotes()
         self.assertFalse(rotina["em_curso"])
+        self.assertFalse(N.tarefa.ocupada())
         fila.assert_not_called()
         thread.assert_not_called()
 
@@ -392,10 +393,11 @@ class RetomadaAnaliseTests(_Base):
 
     def test_botao_avulso_continua_a_analise(self):
         RT, AN = sei_bot.RT, sei_bot.AN
-        with patch.dict(RT.RETOMADA, {"escolhido": False, "msg": None}), patch.object(N, "enviar"), \
+        with patch.object(N.ATUAL, "chat", N.CHAT_ID, create=True), patch.object(N, "tarefa", N.Tarefa()), \
+                patch.dict(RT.RETOMADA, {"escolhido": False, "msg": None}), patch.object(N, "enviar"), \
                 patch.object(N, "em_thread") as th, patch.object(N, "evento"), patch.object(N.tarefa, "ocupar", return_value=True):
             RT.escolher_retomada("analise_avulsa")
-        th.assert_called_once_with(AN.analisar_caixa_em_lotes)
+        th.assert_called_once_with(AN.analisar_caixa_em_lotes, _entregar_tarefa=True)
 
 
 class PavimentoCamadaNaoEstruturalTests(_Base):

@@ -302,19 +302,32 @@ class RevisaoIguais2(TestCase):
         continua.assert_called_once_with(da_fila=True)
         agenda.assert_not_called()
 
-    def test_pergunte_avisa_imediatamente_quando_o_claude_esta_ocupado(self):
+    def test_pergunte_enfileira_imediatamente_quando_o_claude_esta_ocupado(self):
         PG = CM.PG
-        with (N.vez_do_claude(lambda: False), patch.object(PG.Q, "cota_permite", return_value=(True, "")),
-              patch.object(N, "editar") as edita, patch.object(N, "registrar"),
-              patch.object(AN, "pasta_consulta", return_value=self.base),
-              patch.object(AN, "achar_claude", return_value="claude"),
-              patch.object(AN, "argumentos_perfil_claude", return_value=[]),
-              patch.object(PG, "instrucao_pergunta", return_value="teste"),
-              patch.object(PG, "_suporta_parciais", return_value=False),
-              patch.object(N.subprocess, "Popen") as iniciar):
-            PG._responder_ja_sei("teste")
-        self.assertIn("ocupado", edita.call_args.args[1])
-        iniciar.assert_not_called()
+        FP = PG.FP
+        with (patch.object(AN, "achar_claude", return_value="claude"),
+              patch.object(PG, "_responder_ja_sei") as responder,
+              patch.object(N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
+              patch.object(N.ATUAL, "chat", N.CHAT_ID, create=True)):
+            try:
+                with N.vez_do_claude(lambda: False, aguardar=False) as livre:
+                    self.assertTrue(livre)
+                    PG.responder_ja_sei("teste")
+                    self.assertIn("entrou na fila", N.enviar.call_args.args[0])
+                    responder.assert_not_called()
+                    with FP.trava:
+                        worker = FP.worker
+                self.assertIsNotNone(worker)
+                worker.join(timeout=3)
+                self.assertFalse(worker.is_alive())
+                responder.assert_called_once_with("teste")
+            finally:
+                FP.esvaziar()
+                with FP.trava:
+                    worker = FP.worker
+                if worker:
+                    worker.join(timeout=3)
+                    self.assertFalse(worker.is_alive())
 
     def test_fundo_revalida_rotina_e_cota_ao_receber_a_trava(self):
         for origem, ativa in (("fundo", True), ("continua", False)):

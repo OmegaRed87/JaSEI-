@@ -48,7 +48,7 @@ class TestRevisaoCodex20261123P(unittest.TestCase):
                 patch.object(rd.AN, "rodar_claude", side_effect=falhar),
                 patch.object(rd.N, "Painel", return_value=painel),
                 patch.object(rd.N, "tarefa", Mock(ocupada=Mock(return_value=False), parar=False)),
-                patch.object(rd.N, "em_thread", side_effect=lambda f: f()),
+                patch.object(rd.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
                 patch.object(rd.Q, "explicar_claude", return_value="Falha simulada"),
             ):
                 rd.processar_minuta("1_1", "Ajustar minuta", entregar)
@@ -76,7 +76,7 @@ class TestRevisaoCodex20261123P(unittest.TestCase):
                 patch.object(pn.N, "BASE", raiz),
                 patch.object(pn.N, "Painel", return_value=painel),
                 patch.object(pn.N, "tarefa", Mock(ocupada=Mock(return_value=False), parar=False)),
-                patch.object(pn.N, "em_thread", side_effect=lambda f: f()),
+                patch.object(pn.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
                 patch.object(pn, "mostrar_novo"),
                 patch.object(pn.AN, "instrucao_de", return_value="instrução simulada"),
                 patch.object(pn.AN, "achar_claude", return_value="simulado"),

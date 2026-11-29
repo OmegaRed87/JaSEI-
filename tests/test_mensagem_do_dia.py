@@ -37,7 +37,7 @@ class MensagemDoDiaTests(unittest.TestCase):
             "105": {"nivel": "servidor", "suspenso": True, "lotacao": "GEREST"},
         }}
         for objeto, nome, valor in ((U, "BASE", pasta), (N, "BASE", pasta), (N, "CHAT_ID", 999),
-                                    (N, "BOT_NOME", "TesteBot"), (US, "filtro_processos", lambda _: None),
+                                    (N, "BOT_NOME", "TesteBot"), (US, "filtro_processos", lambda _: lambda n: n != OUTRO),
                                     (US, "filtro_exportacao", lambda _: lambda n: n != OUTRO)):
             self.enterContext(patch.object(objeto, nome, valor))
         self.enterContext(patch.object(US, "ler_usuarios", return_value=self.cadastro))

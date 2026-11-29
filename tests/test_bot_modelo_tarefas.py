@@ -58,7 +58,7 @@ class ModeloTests(unittest.TestCase):
             return 0, ""
         with patch.object(sei_bot.AN, "achar_claude", return_value=True), \
                 patch.object(sei_bot.N, "Painel", MagicMock()), \
-                patch.object(sei_bot.N, "em_thread", side_effect=lambda f: f()), \
+                patch.object(sei_bot.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()), \
                 patch.object(sei_bot.RD, "caminho_minuta", return_value=arq), \
                 patch.object(sei_bot.RD, "gravar_minuta", side_effect=lambda x: guardada.update(m=x)), \
                 patch.object(sei_bot.AN, "rodar_claude", side_effect=claude):

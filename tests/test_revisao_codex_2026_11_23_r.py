@@ -66,7 +66,7 @@ class Revisao23(TestCase):
             patch.object(rd, "pasta_minutas", return_value=self.pasta),
             patch.object(an, "achar_claude", return_value="simulado"),
             patch.object(an, "instrucao_de", return_value="instrução fictícia"),
-            patch.object(an.N, "em_thread", side_effect=lambda f: f()),
+            patch.object(an.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
         ):
             antiga = rd.nova_minuta(PROCESSO, "Nota Técnica", "redigir")
 

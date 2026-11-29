@@ -24,7 +24,7 @@ class PacoteTests(unittest.TestCase):
                 patch.object(sei_bot.N, "enviar"), patch.object(sei_bot.RD, "mostrar_minuta"), \
                 patch.object(sei_bot.N, "registrar"), \
                 patch.object(sei_bot.PN, "PASTA_MODELOS", Path(__file__).resolve().parents[1] / "modelos"), \
-                patch.object(sei_bot.N, "em_thread", side_effect=lambda f, *a, **k: f(*a, **k)), \
+                patch.object(sei_bot.N, "em_thread", side_effect=lambda f, *a, _entregar_tarefa=False, **k: f(*a, **k)), \
                 patch.object(sei_bot.G, "pre_parecer", side_effect=lambda d, m="": preparecer.append((d, m))), \
                 patch.object(sei_bot.RD, "processar_minuta",
                              side_effect=lambda mid, t, depois=None: (redigidas.append(sei_bot.RD.ler_minuta(mid)),

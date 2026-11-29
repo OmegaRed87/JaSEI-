@@ -39,7 +39,7 @@ class SubprocessosTests(unittest.TestCase):
         feito = threading.Event()
         with patch.object(sei_bot.subprocess, "Popen", side_effect=popen), \
              patch.object(sei_bot.N, "KILL", {"ativo": False}), \
-             patch.object(sei_bot.N, "em_thread", side_effect=lambda f, *a, **k: f(*a, **k)), \
+             patch.object(sei_bot.N, "em_thread", side_effect=lambda f, *a, _entregar_tarefa=False, **k: f(*a, **k)), \
              patch.object(sei_bot.threading, "Thread",
                           side_effect=lambda target, **k: MagicMock(start=lambda: target())):
             with U.usar("GERCON"):

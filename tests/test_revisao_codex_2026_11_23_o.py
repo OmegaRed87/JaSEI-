@@ -107,7 +107,7 @@ class RevisaoCodexOTests(unittest.TestCase):
                     patch.object(AN.N, "KILL", {"ativo": False}),
                     patch.object(AN.N, "Painel", return_value=painel),
                     patch.object(AN.N, "modulo_resumo", return_value=Mock(formatar_numero=lambda _: NUMERO)),
-                    patch.object(AN.N, "em_thread", side_effect=lambda alvo: alvo()),
+                    patch.object(AN.N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
                     patch.object(AN.N, "enviar") as envio,
                 ):
                     gercon.pre_parecer(digitos)

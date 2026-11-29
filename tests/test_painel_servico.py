@@ -1,4 +1,3 @@
-import http.client
 import json
 import shutil
 import tempfile
@@ -6,6 +5,8 @@ import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from tests.http_em_memoria import requisitar
 
 import sei_painel as P
 import sei_painel_acesso as A
@@ -43,24 +44,16 @@ class Base(unittest.TestCase):
         D._CACHE.clear()
         (self.d / "pagina").mkdir()
         (self.d / "pagina" / "index.html").write_text("<html>oi</html>")
-        self.srv = P.servir(0)
-        self.porta = self.srv.server_address[1]
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
-        self.addCleanup(lambda: (self.srv.shutdown(), self.srv.server_close()))
 
     def req(self, metodo, caminho, corpo=None, cookie=None, cab=None, bruto=None):
-        c = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=10)
         h = dict(cab or {})
         if cookie:
             h["Cookie"] = f"{P.COOKIE}={cookie}"
         if corpo is not None:
             bruto = json.dumps(corpo).encode()
             h["Content-Type"] = "application/json"
-        c.request(metodo, caminho, body=bruto, headers=h)
-        r = c.getresponse()
-        dados = r.read()
-        c.close()
-        return r, dados
+        with requisitar(P.Atendente, metodo, caminho, bruto, h) as resposta:
+            return resposta, resposta.read()
 
     def sessao_de(self, chat=11):
         return A._abrir_sessao({"chat": chat})

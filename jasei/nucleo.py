@@ -1101,6 +1101,8 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
             fechar_painel_parado()
             return False
     elif not tarefa.ocupar(nome, painel, chrome=True):
+        aviso = msg_ocupado()
+        painel.concluir(aviso, "⏳") if painel else enviar(aviso)
         return False
     if sincrono:
         alvo()

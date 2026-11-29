@@ -224,7 +224,7 @@ class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
                  "documento": {"numero_sei": "11655647", "nome": "Despacho Secreto"}}
         with self.proc(True, ["SEINFRA/GAB"]), patch.object(N, "enviar") as env, \
                 patch.object(N, "chat_atual", return_value=333), patch.object(N, "tarefa") as t, \
-                patch.object(N, "Painel", return_value=painel), patch.object(N, "em_thread", lambda f, *a: f(*a)), \
+                patch.object(N, "Painel", return_value=painel), patch.object(N, "em_thread", lambda f, *a, _entregar_tarefa=False: f(*a)), \
                 patch.object(SC, "sessao_para_tarefa", return_value=0), \
                 patch.object(SC.PN, "rodar_preparar", return_value=achou), \
                 patch.object(SC, "coletar_processo", return_value=0), patch.object(SC.DC, "cmd_docs") as cds, \
@@ -243,7 +243,7 @@ class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
         achou = {"ok": True, "achou": True, "processo": "26.18.000003671-0",
                  "documento": {"nome": "Documento sem acesso confirmado"}}
         with (patch.object(N, "chat_atual", return_value=333), patch.object(N, "tarefa") as tarefa,
-              patch.object(N, "Painel", return_value=painel), patch.object(N, "em_thread", lambda f, *a: f(*a)),
+              patch.object(N, "Painel", return_value=painel), patch.object(N, "em_thread", lambda f, *a, _entregar_tarefa=False: f(*a)),
               patch.object(SC, "sessao_para_tarefa", return_value=0), patch.object(SC.PN, "rodar_preparar", return_value=achou),
               patch.object(SC, "coletar_processo", return_value=1), patch.object(SC, "mostrar_achado") as mostrar):
             tarefa.ocupada.return_value = False

@@ -91,8 +91,10 @@ import sei_unidades
 from sei_texto import slug  # noqa: E402
 from sei_texto import so_digitos  # noqa: E402
 
+from playwright import async_api
 from playwright.async_api import async_playwright
-from playwright.async_api import TimeoutError as TimeoutNavegador
+
+TimeoutNavegador = getattr(async_api, "TimeoutError", asyncio.TimeoutError)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sei_classes import categoria as categoria_documento  # noqa: E402

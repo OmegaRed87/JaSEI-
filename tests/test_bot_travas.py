@@ -51,10 +51,12 @@ class BotTravasTests(unittest.TestCase):
                 return r
             with patch.object(sei_bot.US, "ARQ_USUARIOS", arq), patch.object(sei_bot.US, "ler_usuarios", lento), \
                     patch.object(sei_bot.US, "cmd_usuarios"), patch.object(sei_bot.N, "enviar"):
-                ts = [threading.Thread(target=sei_bot.US.tratar_botao_admin, args=a)
+                ts = [threading.Thread(target=sei_bot.US.tratar_botao_admin, args=a, daemon=True)
                       for a in (("uy", "111:GERCON", 1), ("uz", "111", 1))]
                 [t.start() for t in ts]
-                [t.join() for t in ts]
+                for t in ts:
+                    t.join(timeout=3)
+                    self.assertFalse(t.is_alive())
                 u = ler()["usuarios"]["111"]
         self.assertTrue(u.get("suspenso"))
         self.assertIn("GERCON", u["unidades"])
@@ -70,8 +72,7 @@ class BotTravasTests(unittest.TestCase):
             self.assertEqual(sei_bot.N.tarefa.nome, nome)
             self.assertTrue(avisos and "Estou fazendo outra tarefa" in avisos[0])
         finally:
-            sei_bot.N.tarefa.nome = ""
-            sei_bot.N.tarefa.chrome = False
+            sei_bot.N.tarefa.liberar()
 
     def test_nome_da_tarefa_traz_a_caixa(self):
         try:
@@ -83,9 +84,11 @@ class BotTravasTests(unittest.TestCase):
 
     def test_ocupar_so_uma_thread_ganha(self):
         t, ganhos = sei_bot.N.Tarefa(), []
-        ts = [threading.Thread(target=lambda n=n: ganhos.append(t.ocupar(f"t{n}"))) for n in range(8)]
+        ts = [threading.Thread(target=lambda n=n: ganhos.append(t.ocupar(f"t{n}")), daemon=True) for n in range(8)]
         [x.start() for x in ts]
-        [x.join() for x in ts]
+        for x in ts:
+            x.join(timeout=3)
+            self.assertFalse(x.is_alive())
         self.assertEqual(sum(ganhos), 1)
         self.assertTrue(t.ocupada())
 

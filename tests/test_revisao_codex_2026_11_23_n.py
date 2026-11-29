@@ -133,7 +133,7 @@ class RevisaoCodexNTests(unittest.TestCase):
                         patch.object(AN.N, "Painel", return_value=painel),
                         patch.object(AN.N, "KILL", {"ativo": False}),
                         patch.object(AN.N, "tarefa", tarefa),
-                        patch.object(AN.N, "em_thread", side_effect=lambda alvo: alvo()),
+                        patch.object(AN.N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
                         patch.object(AN.N, "PLANO_APOS_ANALISE", False),
                     ):
                         AN.tarefa_claude("Teste", "", NUMERO, comando, arquivo, depois)
