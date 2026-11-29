@@ -70,7 +70,6 @@ def normalizar(t):
 
 
 def resumo_mod():
-    sys.path.insert(0, str(BASE))
     import sei_resumo
     return sei_resumo
 

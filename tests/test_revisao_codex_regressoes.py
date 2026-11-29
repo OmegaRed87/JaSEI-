@@ -29,6 +29,16 @@ class RevisaoCodexTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.pasta = Path(tmp.name)
 
+    def test_modulos_dos_regressivos_vem_da_worktree(self):
+        import sei_dom
+        import sei_normas
+        import sei_plano
+
+        raiz = Path(__file__).resolve().parents[1]
+        for modulo in (sei_afastamentos, sei_desenho, sei_dom, sei_ligante, sei_normas, sei_plano, sei_projetos_preco):
+            with self.subTest(modulo=modulo.__name__):
+                self.assertEqual(raiz / f"{modulo.__name__}.py", Path(modulo.__file__).resolve())
+
     def test_afastamentos_de_outra_caixa_permanecem(self):
         def ler(pasta):
             return {"numero": pasta.name}

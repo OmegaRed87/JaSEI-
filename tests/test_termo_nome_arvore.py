@@ -20,7 +20,16 @@ class TermoNomeArvoreTests(unittest.TestCase):
 
     def test_modelo_usa_o_tipo_termo(self):
         self.assertEqual("Termo", self.termo("")["tipo_sei"])
-        tipos = json.loads((BASE / "estado/_tipos_documento.json").read_text(encoding="utf-8"))["tipos"]
+
+    def test_catalogo_coletado_do_sei_inclui_termo(self):
+        from jasei.redacao import ARQ_TIPOS_DOCUMENTO
+
+        catalogo = BASE / "estado/_tipos_documento.json"
+        if not catalogo.is_file():
+            catalogo = ARQ_TIPOS_DOCUMENTO
+        if not catalogo.is_file():
+            self.skipTest("catálogo de tipos do SEI indisponível")
+        tipos = json.loads(catalogo.read_text(encoding="utf-8"))["tipos"]
         self.assertIn("Termo", tipos)
 
     def test_singular_e_plural(self):
@@ -66,10 +75,10 @@ class TipoExatoTests(unittest.TestCase):
             name, url = "ifrVisualizacao", "https://sei/controlador.php?acao=documento_escolher_tipo"
 
             def locator(self, sel):
+                _, _, texto = sel.partition("(")
+                alvo = json.loads(texto[:-1])
                 if "text-is" in sel:
-                    alvo = sel.split("'")[1]
                     return Loc(alvo if alvo in textos else None)
-                alvo = sel.split("'")[1]
                 return Loc(next((t for t in textos if alvo in t), None))
 
         return type("Pagina", (), {"frames": [Quadro()]})()
@@ -81,6 +90,11 @@ class TipoExatoTests(unittest.TestCase):
     def test_aceita_o_tipo_exato(self):
         import asyncio
         self.assertIsNotNone(asyncio.run(P.link_do_tipo(self.pagina(["Termo Aditivo", "Termo"]), "Termo", 0)))
+
+    def test_aceita_tipo_com_apostrofo(self):
+        import asyncio
+        tipo = "Declaração d'Obra"
+        self.assertIsNotNone(asyncio.run(P.link_do_tipo(self.pagina([tipo]), tipo, 0)))
 
     def test_plural_so_pelo_titulo(self):
         texto = ("TERMO DE APROVAÇÃO DE PROJETO de Drenagem Pluvial...\nA presente aprovação tem validade de 24 meses "

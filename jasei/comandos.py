@@ -11,7 +11,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -198,7 +197,6 @@ def cmd_buscar(texto):
 def cmd_palavras(texto):
     resto = texto.split(maxsplit=1)[1].strip() if len(texto.split()) > 1 else ""
     try:
-        sys.path.insert(0, str(N.BASE))
         import importlib, sei_busca
         N._recarregar(sei_busca)
         if resto.startswith("+"):
@@ -310,8 +308,6 @@ def avisar_pranchas(numero):
 
 
 def modulo_conferencia():
-    if str(N.BASE) not in sys.path:
-        sys.path.insert(0, str(N.BASE))
     import importlib, sei_normas, sei_relatorio, sei_relatorio_conferencia
     N._recarregar(sei_normas)
     N._recarregar(sei_relatorio)

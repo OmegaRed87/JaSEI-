@@ -11,7 +11,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -179,7 +178,6 @@ def avisar_erro_admin(codigo, ultimas):
 
 def tem_credencial():
     try:
-        sys.path.insert(0, str(N.BASE))
         from sei_credencial import ler
         return bool(ler())
     except Exception:

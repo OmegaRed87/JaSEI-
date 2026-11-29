@@ -11,7 +11,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -36,15 +35,12 @@ _DOM_MOD = {"mod": None, "mtime": 0.0}
 
 def modulo_dom():
     """sei_dom.py, recarregado só quando o arquivo muda (versão nova instalada sem reiniciar o robô)."""
-    if str(N.BASE) not in sys.path:
-        sys.path.insert(0, str(N.BASE))
-    import importlib
+    import sei_dom
     try:
-        mtime = (N.BASE / "sei_dom.py").stat().st_mtime
+        mtime = Path(sei_dom.__file__).stat().st_mtime
     except Exception:
         mtime = 0.0
     if _DOM_MOD["mod"] is None:
-        import sei_dom
         _DOM_MOD.update(mod=sei_dom, mtime=mtime)
     elif mtime and mtime != _DOM_MOD["mtime"]:
         _DOM_MOD.update(mod=N._recarregar(_DOM_MOD["mod"]), mtime=mtime)

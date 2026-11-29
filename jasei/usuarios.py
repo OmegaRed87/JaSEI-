@@ -11,7 +11,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -655,7 +654,6 @@ def contato_admin():
 
 def orgao_valido(texto):
     try:
-        sys.path.insert(0, str(N.BASE))
         from sei_credencial import orgao_valido as _ov
         return _ov(texto)
     except Exception:
@@ -682,7 +680,6 @@ def matricula_de(chat):
     """Matrícula no SEI de quem está falando: a da credencial (administrador) ou a informada."""
     if chat == N.CHAT_ID:
         try:
-            sys.path.insert(0, str(N.BASE))
             from sei_credencial import ler
             c = ler()
             if c and c.get("usuario"):

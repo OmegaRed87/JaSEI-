@@ -30,8 +30,6 @@ BASE = Path.home() / "sei_coleta"
 
 def arq_relacionados():
     return R.caixa_dir() / "_relacionados.json"
-if str(BASE) not in sys.path:
-    sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
 import sei_unidades
 

@@ -92,8 +92,6 @@ def conferir_planilha(msg):
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / re.sub(r"[^\w.\- ]", "_", nome)
         arq.write_bytes(dados)
-        if str(N.BASE) not in sys.path:
-            sys.path.insert(0, str(N.BASE))
         import importlib, sei_orcamento
         O = N._recarregar(sei_orcamento)
         ref, ult = O.referencias_padrao()

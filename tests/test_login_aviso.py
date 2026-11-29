@@ -23,7 +23,7 @@ class LoginTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def tentar(self, res):
-        (self.base / "envios" / "_preparar.json").write_text(json.dumps(res), encoding="utf-8")
+        (self.base / "envios" / "_preparar.json").write_text(json.dumps({"acao": "entrar", **res}), encoding="utf-8")
         with patch.object(sei_unidades, "BASE", self.base), patch.object(sei_bot.SC, "tem_credencial", return_value=True), \
                 patch.object(sei_bot.subprocess, "run", return_value=CompletedProcess([], 0 if res["ok"] else 1, "", "")), \
                 patch.object(sei_bot.N, "evento", side_effect=lambda t, **k: self.eventos.append((t, k))), \
@@ -47,6 +47,10 @@ class LoginTests(unittest.TestCase):
         n = len(self.eventos)
         self.assertFalse(self.tentar({"ok": True, "mensagem": "Entrei"}))     # nem chama o login
         self.assertIn("aguardando login manual", self.eventos[n][1]["motivo"])
+
+    def test_resultado_de_outra_acao_nao_confirma_login(self):
+        self.assertFalse(self.tentar({"acao": "iniciar", "ok": True, "mensagem": "Processo criado"}))
+        self.assertFalse(self.eventos[-1][1]["ok"])
 
 
 if __name__ == "__main__":

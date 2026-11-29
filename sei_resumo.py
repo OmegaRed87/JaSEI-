@@ -222,8 +222,6 @@ def descrever_documentos(docs):
 def chaves_da_pasta(pasta, a):
     """Palavras-chave (sei_busca.py); se der erro, só as do analise.json."""
     try:
-        if str(BASE) not in sys.path:
-            sys.path.insert(0, str(BASE))
         import sei_busca
         return sei_busca.palavras_chave(pasta, a)
     except Exception:
@@ -1911,7 +1909,6 @@ def processos_na_caixa():
 def _processos_na_caixa():
     linhas = []
     try:
-        sys.path.insert(0, str(BASE))
         import sei_busca
         indice = sei_busca.atualizar_indice().get("processos", {})
     except Exception:
@@ -2558,7 +2555,6 @@ def desempenho_mensagem(dias=30, usuario=None):
 def busca_mensagens(consulta, pode_ver=None):
     """Resultado de sei_busca.buscar em mensagens HTML, com atalhos /p_ clicáveis.
     pode_ver(numero) → False tira o processo do resultado (restrito de outra unidade)."""
-    sys.path.insert(0, str(BASE))
     import sei_busca
     if pode_ver:                                 # filtra tudo antes de cortar: o total não conta os ocultos
         r = sei_busca.buscar(consulta, limite=10 ** 6)
@@ -2595,7 +2591,6 @@ def busca_mensagens(consulta, pode_ver=None):
 
 
 def palavras_mensagem():
-    sys.path.insert(0, str(BASE))
     import sei_busca
     lista = sei_busca.ler_lista()
     linhas = ["📌 <b>Palavras monitoradas</b>",

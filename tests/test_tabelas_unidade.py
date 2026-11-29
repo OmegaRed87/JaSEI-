@@ -243,8 +243,16 @@ class TestGarantir(Base):
         so_mat = self.uni / "4-GOINFRA_INFRA" / "GO_INF_2026_06" / "DESONERADA" / "MATERIAL_T340.xlsx"
         self.goinfra(so_mat, "COM DESONERAÇÃO", ["Código", "Descrição", "Unidade", "Preço unitário"],
                      [[10069, "AÇO CA - 50", "Kg", 6.48]])
-        d = U.garantir("GOINFRA_INFRA", "2026-06")
+        casa = self.tmp / "casa_do_subprocesso"
+        outro_indice = casa / "sei_coleta" / "tabelas" / "indice" / "GOINFRA_INFRA_2026-06.json"
+        outro_indice.parent.mkdir(parents=True)
+        sentinela = {"desonerado": {"material": {"00000": [99, "Outra instalação", "Kg"]}}}
+        outro_indice.write_text(json.dumps(sentinela), encoding="utf-8")
+        with mock.patch.dict(os.environ, HOME=str(casa)):
+            d = U.garantir("GOINFRA_INFRA", "2026-06")
         self.assertEqual(d["desonerado"], {"material": {"10069": [6.48, "AÇO CA - 50", "Kg"]}})
+        self.assertEqual(d, T.indice("GOINFRA_INFRA", "2026-06"))
+        self.assertEqual(sentinela, json.loads(outro_indice.read_text(encoding="utf-8")))
 
     def test_goinfra_projetos_sem_regime_vale_para_os_dois(self):
         ed = self.uni / "5-GOINFRA_PROJETOS" / "GOINFRA_PRJ_2026_06"

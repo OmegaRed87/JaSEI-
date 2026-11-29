@@ -132,7 +132,7 @@ class RevisaoAgyIguais(unittest.TestCase):
         N.analise_da_fila.proc = claude
         envios = self.base / "envios"
         envios.mkdir()
-        (envios / "_preparar.json").write_text('{"ok": true}', encoding="utf-8")
+        (envios / "_preparar.json").write_text('{"acao": "entrar", "ok": true}', encoding="utf-8")
 
         def comunicar(**kwargs):
             self.assertIs(N.tarefa.proc, login)

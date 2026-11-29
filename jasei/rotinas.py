@@ -11,7 +11,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -1241,8 +1240,6 @@ def manutencao_da_rotina():
     if N.tarefa_interrompida():
         return ""
     try:
-        if str(N.BASE) not in sys.path:
-            sys.path.insert(0, str(N.BASE))
         import importlib, sei_manutencao
         M = N._recarregar(sei_manutencao)
         limpeza = M.limpar()

@@ -11,7 +11,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -427,8 +426,6 @@ RELATORIO_TRAVA = threading.Lock()
 
 
 def modulo_relatorio():
-    if str(N.BASE) not in sys.path:
-        sys.path.insert(0, str(N.BASE))
     import importlib, sei_relatorio
     return N._recarregar(sei_relatorio)
 
@@ -586,8 +583,6 @@ RELATORIO_DIARIO_TRAVA = threading.Lock()
 
 
 def modulo_relatorio_diario():
-    if str(N.BASE) not in sys.path:
-        sys.path.insert(0, str(N.BASE))
     import importlib, sei_relatorio, sei_relatorio_diario
     N._recarregar(sei_relatorio)
     return N._recarregar(sei_relatorio_diario)
@@ -642,8 +637,6 @@ def legenda_diario(pdf):
 def enviar_gestao_tokens(horas=24):
     """🧮 Gestão dos tokens da conta (sei_tokens.py), com a leitura do plano, para o administrador."""
     try:
-        if str(N.BASE) not in sys.path:
-            sys.path.insert(0, str(N.BASE))
         import importlib, sei_tokens
         T = N._recarregar(sei_tokens)
         try:
@@ -767,8 +760,6 @@ RELATORIO_PERIODO_TRAVA = threading.RLock()
 
 
 def modulo_relatorio_periodo():
-    if str(N.BASE) not in sys.path:
-        sys.path.insert(0, str(N.BASE))
     import importlib, sei_relatorio, sei_relatorio_periodo
     N._recarregar(sei_relatorio)
     return N._recarregar(sei_relatorio_periodo)
@@ -872,8 +863,6 @@ def relacionados_relogio():
 
 
 def modulo_relacionados():
-    if str(N.BASE) not in sys.path:
-        sys.path.insert(0, str(N.BASE))
     import importlib, sei_relacionados
     return N._recarregar(sei_relacionados)
 
@@ -932,8 +921,6 @@ AFASTAMENTOS_AVISO_DE, AFASTAMENTOS_AVISO_ATE = "07:00", "20:00"   # avisos fora
 
 
 def modulo_afastamentos():
-    if str(N.BASE) not in sys.path:
-        sys.path.insert(0, str(N.BASE))
     import importlib, sei_afastamentos
     return N._recarregar(sei_afastamentos)
 

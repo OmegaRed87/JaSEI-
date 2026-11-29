@@ -191,7 +191,6 @@ def gravidade(l):
 def producao_gerest_texto(r, a):
     """Mesmo texto do robô (Situação na GEREST), sem depender dele se faltar."""
     try:
-        sys.path.insert(0, str(BASE))
         import sei_resumo
         return (sei_resumo.situacao_gerest(r, a) or {}).get("resumo", "")
     except Exception:
@@ -200,7 +199,6 @@ def producao_gerest_texto(r, a):
 
 def competencia_texto(r, a):
     try:
-        sys.path.insert(0, str(BASE))
         import sei_resumo
         fora = sei_resumo.fora_da_competencia(a)
         if fora:
@@ -213,7 +211,6 @@ def competencia_texto(r, a):
 
 def sugestao_texto(a):
     try:
-        sys.path.insert(0, str(BASE))
         import sei_resumo
         return sei_resumo.sugestao_de_resposta(a)
     except Exception:
@@ -223,7 +220,6 @@ def sugestao_texto(a):
 def arquivos_pelo_estado():
     """dados.json da coleta mais recente de cada processo que está na caixa (mesma lista do robô)."""
     try:
-        sys.path.insert(0, str(BASE))
         import sei_resumo
         return [p / "dados.json" for p in sei_resumo.pastas_da_caixa()]
     except Exception as e:
@@ -326,7 +322,6 @@ def main():
         arquivos = sorted(pasta_dia.glob("*/dados.json"))
 
     try:                                   # palavras-chave: Claude Code + lista monitorada + contratos
-        sys.path.insert(0, str(BASE))
         import sei_busca
         indice_busca = sei_busca.atualizar_indice().get("processos", {})
     except Exception as e:

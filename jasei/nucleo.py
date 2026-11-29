@@ -360,8 +360,6 @@ def _recarregar(modulo):
 
 
 def modulo_resumo():
-    if str(BASE) not in sys.path:
-        sys.path.insert(0, str(BASE))
     import importlib, sei_resumo
     return _recarregar(sei_resumo)     # pega a versão mais nova sem reiniciar o robô
 

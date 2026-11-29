@@ -12,7 +12,6 @@ import re
 import signal
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -688,8 +687,6 @@ def preparar_cad(pasta, numero):
     (se o Chrome estiver ocupado, ele sai com OCUPADO e o DWG fica para a próxima profunda). Devolve a frase
     da instrução: quais leu ou que o processo não tem DWG (falta cobrável em projeto para aprovação)."""
     try:
-        if str(N.BASE) not in sys.path:
-            sys.path.insert(0, str(N.BASE))
         import importlib, sei_dwg
         sei_dwg = N._recarregar(sei_dwg)
 
@@ -1136,8 +1133,6 @@ def cmd_analisar(texto):
 
 
 def modulo_calculos():
-    if str(N.BASE) not in sys.path:
-        sys.path.insert(0, str(N.BASE))
     import importlib, sei_calculos
     return N._recarregar(sei_calculos)
 

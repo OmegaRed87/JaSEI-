@@ -108,8 +108,6 @@ def garantir(fonte, mes):
         if falhas:
             motivo = "; ".join(falhas)
         elif any(v for k, v in dados.items() if not k.startswith("_")):
-            dados["_origem"] = rel
-            T._gravar_indice(fonte, mes, dados)
             MOTIVO.pop((fonte, mes), None)
             return dados
         else:
@@ -125,7 +123,7 @@ def _ler_em_segundo_plano(fonte, base, rel, mes):
         saida = Path(tmp) / "saida.json"
         # sessão própria: no tempo esgotado mata flock, python e LibreOffice juntos; TMPDIR aqui: nada fica para trás
         p = subprocess.Popen(["flock", str(TRAVA), "nice", "-n", "15", sys.executable, str(Path(__file__).resolve()),
-                              "--ler", fonte, str(base), rel, mes, str(saida)], stdout=subprocess.DEVNULL,
+                              "--ler", fonte, str(base), rel, mes, str(saida), str(T.INDICE.resolve())], stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True, env={**os.environ, "TMPDIR": tmp})
         try:
             p.wait(timeout=LIMITE)
@@ -448,7 +446,8 @@ def _ler_edicao(fonte, base, rel, mes):
 
 
 if __name__ == "__main__" and sys.argv[1:2] == ["--ler"]:
-    _f, _base, _rel, _mes, _saida = sys.argv[2:7]
+    _f, _base, _rel, _mes, _saida, _indice = sys.argv[2:8]
+    T.INDICE = Path(_indice)
     _dados = T.indice(_f, _mes)
     if not _dados:
         _dados = _ler_edicao(_f, _base, _rel, _mes)

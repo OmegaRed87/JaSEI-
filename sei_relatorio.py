@@ -34,8 +34,6 @@ BASE = Path.home() / "sei_coleta"
 
 def pasta_saida():
     return sei_unidades.raiz() / "relatorios"
-if str(BASE) not in sys.path:
-    sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
 import sei_unidades
 

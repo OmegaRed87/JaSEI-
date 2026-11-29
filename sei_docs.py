@@ -22,7 +22,6 @@ import unicodedata
 from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
-sys.path.insert(0, str(BASE))
 from sei_resumo import achar_pasta, formatar_numero, ler_json  # noqa: E402
 import sei_unidades  # noqa: E402
 from sei_texto import slug  # noqa: E402

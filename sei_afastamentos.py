@@ -23,8 +23,6 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 BASE = Path.home() / "sei_coleta"
-if str(BASE) not in sys.path:
-    sys.path.insert(0, str(BASE))
 import sei_resumo as R  # noqa: E402
 import sei_unidades  # noqa: E402
 
