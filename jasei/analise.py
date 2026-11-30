@@ -966,16 +966,19 @@ RELER_SE_COLETA_MAIS_VELHA_MIN = 10
 
 def reler_antes_de_analisar(numero, painel):
     """Análise pedida por alguém: antes, lê o processo de novo no SEI, para ela enxergar documento ou andamento que
-    entrou depois da última coleta (coleta de menos de 10 min vale como está). Sem sessão ou com o navegador ocupado,
-    a análise segue com a última coleta, e quem pediu é avisado. Roda dentro da tarefa atual (bloqueia)."""
+    entrou depois da última coleta. A coleta de menos de 10 min vale se a leitura estiver em dia.
+    Sem sessão ou com o navegador ocupado, usa a última coleta e avisa quem pediu. Roda dentro da tarefa atual."""
     numero = (N.numeros_do_texto(str(numero)) or [N.modulo_resumo().formatar_numero(numero)])[0]
     pasta = pasta_do_processo(numero)
     try:
-        coletado = (pasta / "dados.json").stat().st_mtime
-    except Exception:
+        dados = pasta / "dados.json"
+        coletado = dados.stat().st_mtime
+        # 2026-11-30: uma coleta leve recente ainda pode ter leitura pendente.
+        if time.time() - coletado < RELER_SE_COLETA_MAIS_VELHA_MIN * 60:
+            if not json.loads(dados.read_text(encoding="utf-8")).get("leitura_pendente"):
+                return
+    except (OSError, ValueError, AttributeError, TypeError):
         coletado = 0
-    if time.time() - coletado < RELER_SE_COLETA_MAIS_VELHA_MIN * 60:
-        return
     motivo = ""
     if N.verificar_sessao() != 0:
         motivo = "o SEI não está com a sessão ativa"
