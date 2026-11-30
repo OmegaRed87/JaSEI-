@@ -73,7 +73,7 @@ def _regras_bloqueio(home, base, consulta=False):
         "caixa/**/documentos/**", "caixa/**/dados.json", "caixa/**/para_analise.txt", "caixa/**/processo_completo.txt",
         "caixa/**/andamentos.txt", "caixa/**/resumo.txt", "caixa/**/correcao.json", "caixa/**/analise_anterior.json",
         "caixa/*/_novidades.txt", "caixa/*/_indice.tsv", "caixa/*/_sem_analise.txt", "caixa/_mapa.tsv",
-        "aprendizados.md", "estado/**")]
+        "aprendizados.md", "estado/**", "medicoes/**")]          # medicoes/: o robô grava, o Claude só lê
     regras += [f"Edit({c})" for c in so_leitura]
     if consulta:                                     # a pergunta só lê: nada de gravar em lugar nenhum
         regras += ["Edit(**)", "Edit(//**)", "NotebookEdit(**)"]
@@ -1347,6 +1347,21 @@ def mostrar_medicao(digitos):
     titulo = ("📏 <b>Conferência da medição</b>\n\n" + N.identificacao_processo(numero)
               + "\n\n" + h(N.modulo_resumo().curto(m.get("resumo"), 300)))
     linhas = []
+    tot = m.get("totais") if isinstance(m.get("totais"), dict) else {}
+    cab = [f"📑 {h(str(m[k]))}" for k in ("contrato", "medicao") if m.get(k)]
+    if m.get("orgao") and "SEINFRA" not in str(m["orgao"]).upper():
+        cab.append(f"🏛️ Obra de {h(str(m['orgao']))}: conferida a parte técnica; a documental fica com o órgão de origem")
+    if tot.get("executado") or tot.get("a_executar"):
+        cab.append(f"📈 Executado {h(str(tot.get('executado', '?')))}"
+                   + (f" ({h(str(tot['executado_pct']))})" if tot.get("executado_pct") else "")
+                   + f" · falta {h(str(tot.get('a_executar', '?')))}")
+    ant = m.get("anteriores") if isinstance(m.get("anteriores"), list) else []
+    if ant:
+        nao_achadas = sum(1 for a in ant if isinstance(a, dict) and "não" in str(a.get("onde", "")))
+        cab.append(f"🗂️ {N.plural(len(ant), 'medição anterior', 'medições anteriores')} na conta"
+                   + (f", {N.plural(nao_achadas, 'não encontrada', 'não encontradas')}" if nao_achadas else ""))
+    if cab:
+        linhas.append("\n".join(cab))
     if m.get("pendencias"):
         pendencias = "; ".join(str(x) for x in m["pendencias"][:10])
         linhas.append("📌 <i>Pendências</i> · " + h(N.modulo_resumo().curto(pendencias, 280)))
@@ -1371,12 +1386,65 @@ def conferir_medicao(digitos, refazer=False):
                   lambda: mostrar_medicao(digitos), "lê boletim, contrato e medições anteriores; 5 a 15 min")
 
 
+MAX_MEDICOES_A_BUSCAR = 6
+
+
+def arquivo_medicoes():
+    """Arquivo permanente das medições conferidas (um JSON por processo); o Claude o lê em `medicoes/`."""
+    return sei_unidades.raiz() / "medicoes"
+
+
+def medicoes_anteriores(numero, arq, painel, manual=False):
+    """📏 Medição que não é a 1ª: o Claude pede em "buscar" os processos das medições anteriores que não estão
+    lidos (cada medição tem processo próprio). O robô os lê no SEI e confere de novo, uma vez. No fim, guarda a
+    conferência no arquivo medicoes/. Devolve o erro da 2ª passada ou ""."""
+    try:
+        pedidos = json.loads(arq.read_text(encoding="utf-8")).get("buscar") or []
+    except (OSError, ValueError, AttributeError):
+        pedidos = []
+    faltam = [n for n in N.numeros_do_texto(" ".join(map(str, pedidos)))
+              if not pasta_do_processo(n)][:MAX_MEDICOES_A_BUSCAR]
+    if faltam and N.verificar_sessao() == 0 and not N.KILL["ativo"]:
+        painel.atualizar(None, etapa=f"🔎 Lendo no SEI {N.plural(len(faltam), 'processo')} de medição anterior",
+                         detalhe=", ".join(faltam), forcar=True)
+        N.tarefa_atual().chrome = True
+        try:
+            subprocess.run([N.PY, "sei_caixa.py", *faltam], cwd=N.BASE, env=N.env_unidade(),
+                           capture_output=True, text=True, timeout=30 * 60)
+        except Exception as e:
+            print(f"(medições anteriores de {numero}: {e})", flush=True)
+        finally:
+            N.tarefa_atual().chrome = False
+        lidos = [n for n in faltam if pasta_do_processo(n)]
+        nao = [n for n in faltam if n not in lidos]
+        contexto = ("2ª passada (não use \"buscar\" de novo): o robô acabou de ler no SEI os processos "
+                    + (", ".join(lidos) or "nenhum")
+                    + (f"; não conseguiu ler {', '.join(nao)} (o que depender deles é não verificável)" if nao else "")
+                    + ". As pastas estão em caixa/.")
+        painel.atualizar(None, etapa="🧠 O Claude está conferindo de novo com as medições anteriores", forcar=True)
+        _, erro = _executar_saida_avulsa(numero, "conferir-medicao.md", arq, painel, contexto=contexto, manual=manual)
+        if erro:
+            return erro
+    try:                                          # guarda para as próximas medições do mesmo contrato
+        m = json.loads(arq.read_text(encoding="utf-8"))
+        m.pop("buscar", None)
+        m["processo"] = N.modulo_resumo().formatar_numero(numero)
+        m["conferido_em"] = datetime.now().isoformat(timespec="seconds")
+        destino = arquivo_medicoes()
+        destino.mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(destino / f"{so_digitos(numero)}.json", m, indent=1)
+    except Exception as e:
+        print(f"(arquivo de medições, {numero}: {e})", flush=True)
+    return ""
+
+
 def _saida_avulsa_valida(atual, arquivo, contexto):
     if not isinstance(atual, dict) or not isinstance(atual.get("itens"), list):
         return False
     itens = atual["itens"]
     if arquivo == "medicao.json":
         return (isinstance(atual.get("resumo"), str) and isinstance(atual.get("pendencias"), list)
+                and all(isinstance(atual.get(k, []), list) for k in ("buscar", "anteriores"))
                 and all(isinstance(it, dict) and isinstance(it.get("item"), str) and bool(it["item"].strip())
                         and it.get("situacao") in ("confere", "diverge", "não verificável") for it in itens))
     return (atual.get("contexto") == (contexto or "processo")
@@ -1473,6 +1541,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                     pasta_atual = pasta_do_processo(numero) or pasta
                     arq = pasta_atual / arquivo_saida
                     _, erro = _executar_saida_avulsa(arg, comando, arq, painel, contexto=contexto, manual=manual)
+                    if not erro and arquivo_saida == "medicao.json":
+                        erro = medicoes_anteriores(arg, arq, painel, manual)
                     if erro:
                         painel.concluir(erro, "⚠️")
                         return

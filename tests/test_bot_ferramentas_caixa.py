@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from unittest.mock import patch
 
@@ -157,3 +158,62 @@ class MedicaoGuardadaTests(unittest.TestCase):
     def test_medicao_vai_para_o_dia_seguinte(self):
         import sei_caixa
         self.assertIn(("medicao.json", "medicao.json"), sei_caixa.EXTRAS_DA_ANALISE)
+
+
+class MedicoesAnterioresTests(unittest.TestCase):
+    """2026-11-30.4: medição que não é a 1ª lê as anteriores (arquivo medicoes/ ou SEI) e fica guardada."""
+
+    def test_busca_anteriores_confere_de_novo_e_guarda(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "medicao.json"
+            arq.write_text(json.dumps({"resumo": "r", "itens": [], "pendencias": [], "contrato": "045/2025",
+                                       "buscar": ["26.18.000001234-5", "26.18.000001234-5"]}), encoding="utf-8")
+            painel, lidos = unittest.mock.MagicMock(), set()
+
+            def rodar(cmd, **kw):
+                lidos.update(cmd[2:])
+                return unittest.mock.MagicMock(returncode=0)
+
+            def segunda(numero, comando, arq_, painel_, *, contexto="", manual=False):
+                self.assertIn("26.18.000001234-5", contexto)
+                arq_.write_text(json.dumps({"resumo": "r2", "itens": [], "pendencias": [], "contrato": "045/2025",
+                                            "buscar": []}), encoding="utf-8")
+                return True, ""
+
+            with patch.object(sei_bot.AN, "pasta_do_processo", side_effect=lambda n: Path(d) if n in lidos else None), \
+                    patch.object(sei_bot.AN.subprocess, "run", side_effect=rodar) as run, \
+                    patch.object(sei_bot.AN, "_executar_saida_avulsa", side_effect=segunda) as ex, \
+                    patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
+                    patch.object(sei_bot.AN, "arquivo_medicoes", return_value=Path(d) / "medicoes"):
+                self.assertEqual(sei_bot.AN.medicoes_anteriores("26.18.000003671-0", arq, painel), "")
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args[0][0][2:], ["26.18.000001234-5"])
+            ex.assert_called_once()
+            guardada = json.loads((Path(d) / "medicoes" / "26180000036710.json").read_text(encoding="utf-8"))
+            self.assertEqual((guardada["resumo"], guardada["processo"]), ("r2", "26.18.000003671-0"))
+            self.assertNotIn("buscar", guardada)
+
+    def test_sem_buscar_so_guarda(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "medicao.json"
+            arq.write_text(json.dumps({"resumo": "r", "itens": [], "pendencias": []}), encoding="utf-8")
+            with patch.object(sei_bot.AN.subprocess, "run") as run, \
+                    patch.object(sei_bot.AN, "arquivo_medicoes", return_value=Path(d) / "m"):
+                sei_bot.AN.medicoes_anteriores("26.18.000003671-0", arq, unittest.mock.MagicMock())
+            run.assert_not_called()
+            self.assertTrue((Path(d) / "m" / "26180000036710.json").exists())
+
+    def test_cartao_mostra_total_e_orgao_de_origem(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "medicao.json").write_text(json.dumps({
+                "resumo": "ok", "itens": [], "pendencias": [], "contrato": "045/2025", "orgao": "SEMAD",
+                "totais": {"executado": "R$ 500,00", "a_executar": "R$ 300,00", "executado_pct": "62 %"},
+                "anteriores": [{"medicao": "1ª", "onde": "medicoes/"}, {"medicao": "2ª", "onde": "não encontrada"}]}),
+                encoding="utf-8")
+            with patch.object(sei_bot.AN, "pasta_do_processo", return_value=Path(d)), \
+                    patch.object(sei_bot.N, "enviar") as env:
+                sei_bot.AN.mostrar_medicao("26180000036710")
+        txt = env.call_args[0][0]
+        self.assertIn("Executado R$ 500,00 (62 %) · falta R$ 300,00", txt)
+        self.assertIn("Obra de SEMAD", txt)
+        self.assertIn("2 medições anteriores na conta, 1 não encontrada", txt)

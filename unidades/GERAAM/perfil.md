@@ -21,6 +21,8 @@ As regras estão em `.claude/commands/redigir-documento.md`, que o robô manda j
 ## Conferências da unidade
 
 **Medição:** conferir a planilha de medição com o contrato (preços unitários contratuais, quantidades acumuladas, saldo) e com a memória de cálculo da fiscalização; os quantitativos são de responsabilidade da fiscalização e da contratada (art. 24, § 1º, inciso VI). Documentos exigidos pelas instruções da CGM e dos Tribunais de Contas (memorial fotográfico, diário de obras, certidões).
+**Medições anteriores:** cada medição tem processo próprio no SEI. Se não é a 1ª, leia as anteriores para conferir o total executado e o que falta executar (arquivo `medicoes/`, mapa da caixa e processos relacionados; passo 1 de `.claude/commands/conferir-medicao.md`).
+**Obra de outra secretaria ou órgão:** a SEINFRA confere a parte técnica da medição; a parte documental (certidões, diário de obras, memorial fotográfico, regularidade, liquidação) fica com o órgão de origem — não a exija nem a aponte como pendência.
 **Desapropriação:** situação do processo expropriatório (decreto de utilidade pública, laudos, termos de acordo, imissão na posse) e o que falta para liberar a área.
 **Apostilamento / realinhamento:** índice, data-base e cálculo.
 
