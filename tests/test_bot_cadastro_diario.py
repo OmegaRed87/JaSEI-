@@ -23,7 +23,9 @@ class CadastroDiarioTests(unittest.TestCase):
                         patch.object(sei_bot.N, "chat_atual", return_value=555),
                         patch.object(sei_bot.N, "editar"), patch.object(sei_bot.MN, "teclado_fixo", return_value=None),
                         patch.object(sei_bot.N, "enviar",
-                                     side_effect=lambda t, chat=None, **k: self.enviados.append((chat, t, k)))]
+                                     side_effect=lambda t, chat=None, **k: self.enviados.append((chat, t, k))),
+                        patch.object(sei_bot.N, "em_thread", side_effect=lambda f, *a, **k: self.threads.append((f, a)))]
+        self.threads = []
         for p in self.patches:
             p.start()
         sei_bot.N.ESPERAS.pop(555, None)
@@ -53,6 +55,7 @@ class CadastroDiarioTests(unittest.TestCase):
         pal = sei_bot.D.dom_palavras_de(555)
         for p in ("José da Silva", "Corredor T-7", "Residencial Olivier"):
             self.assertIn(p, pal)
+        self.assertEqual([(f.__name__, a) for f, a in self.threads], [("boas_vindas", (555,))])   # vídeo + figurinha
 
     def test_pedido_aprovado_so_pergunta_o_diario_e_nao_quer(self):
         sei_bot.US.conceder(555, "servidor", "Ana Maria Souza", por="aprovado por você", gerencia="GEREST",
@@ -62,6 +65,14 @@ class CadastroDiarioTests(unittest.TestCase):
         sei_bot.D.tratar_botao_dom("dm", "cad:n", 1)
         self.assertFalse(self.u()["dom_auto"])
         self.assertNotIn(555, sei_bot.N.ESPERAS)
+        self.assertEqual([(f.__name__, a) for f, a in self.threads], [("boas_vindas", (555,))])
+
+    def test_boas_vindas_manda_video_e_figurinha(self):
+        import jasei.midia as MI
+        with patch.object(MI, "enviar_video") as v, patch.object(MI, "enviar_figurinha") as f:
+            MI.boas_vindas(555)
+        v.assert_called_once_with(555)
+        f.assert_called_once_with(555)
 
     def test_nome_retirado_nao_volta(self):
         sei_bot.US.conceder(555, "servidor", "Ana Maria Souza", por="aprovado por você", gerencia="GEREST",

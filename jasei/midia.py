@@ -55,6 +55,12 @@ def enviar_figurinha(chat):
         return False
 
 
+def boas_vindas(chat):
+    """Fim do cadastro de quem entrou: vídeo e figurinha depois das perguntas (pedido do dono, 30/11/2026)."""
+    enviar_video(chat)
+    enviar_figurinha(chat)
+
+
 def botao_video():
     """Botão 🎬 da Ajuda: manda o vídeo para quem pediu."""
     if not enviar_video(N.chat_atual()):

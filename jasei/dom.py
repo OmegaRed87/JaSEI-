@@ -843,6 +843,8 @@ def dom_responder(acao, extra, texto):
         dom_palavras()
         N.enviar("✅ Cadastro pronto. Mande \"menu\" quando quiser começar.",
                botoes={"inline_keyboard": [[N.b("🏠 Início", "aj:inicio")]]})
+        import jasei.midia as MI
+        N.em_thread(MI.boas_vindas, N.chat_atual())
 
 
 def tratar_botao_dom(acao, resto, msg_id):
@@ -880,6 +882,8 @@ def tratar_botao_dom(acao, resto, msg_id):
             if arg != "s":
                 N.enviar("✅ Cadastro pronto. Se mudar de ideia, toque em 📩 Receber leitura na tela do Diário. "
                          "Mande \"menu\" quando quiser começar.", botoes={"inline_keyboard": [[N.b("🏠 Início", "aj:inicio")]]})
+                import jasei.midia as MI
+                N.em_thread(MI.boas_vindas, N.chat_atual())
                 return
             pal = dom_palavras_de(N.chat_atual())
             N.ESPERAS[N.chat_atual()] = {"acao": "dom_cad_palavras", "extra": "", "ate": time.time() + 7 * 24 * 3600}
