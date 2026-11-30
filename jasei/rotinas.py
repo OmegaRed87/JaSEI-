@@ -228,8 +228,7 @@ def _esperar(segundos, situacao):
         time.sleep(5)
 
 
-CONTINUACOES_SEM_AVANCO = 2    # 2026-11-27.6 (dono): a parcial continua enquanto avançar (sem limite por tamanho); para depois
-                               # de N rodadas seguidas sem ler documento nem conferir prancha a mais (era 4 rodadas no total)
+CONTINUACOES_SEM_AVANCO = 2    # 2026-11-30: rodadas seguidas sem reduzir o conjunto de pendências
 DISJUNTOR_FALHAS = 3            # M-20261107-4: falhas "vazias" seguidas (sem tokens) que param a fila de profundas
 
 
@@ -258,6 +257,94 @@ def _mesma_folha(nome, indisponiveis):
     return bool(sei and pag) and any(
         f"({sei.group(1)})" in i and (m := re.search(r"p[áa]g\.?\s*(\d+)", i, re.I)) and m.group(1) == pag.group(1)
         for i in indisponiveis)
+
+
+def itens_da_parcial(pasta, analise):
+    """2026-11-30: inventário de retomada. Os motivos não identificam itens."""
+    cobertura = analise.get("cobertura")
+    cobertura = cobertura if isinstance(cobertura, dict) else {}
+    pendentes, conferidos = {}, {}
+    reg, _ = _documentos_da_pasta(pasta)
+
+    def chave(nome):
+        sei = re.search(r"\((?:SEI\s+)?(\d{6,})\)|\bSEI\s+(\d{6,})\b", nome, re.I)
+        folha = re.search(r",\s*folha\s+(.+)$", nome, re.I)
+        pag = re.search(r"p[áa]g\.?\s*(\d+)", folha[1], re.I) if folha else None
+        carimbo = re.match(r"0*(\d+)\s*(?:/|$)", folha[1]) if folha else None
+        doc = (sei[1] or sei[2]) if sei else " ".join((nome[:folha.start()] if folha else nome).casefold().split())
+        if pag:
+            return f"{doc}/pág. {int(pag[1])}"
+        if folha:
+            return f"{doc}/folha {int(carimbo[1]) if carimbo else ' '.join(folha[1].casefold().split())}"
+        return doc
+
+    lacunas = {}
+    nao_lidos = cobertura.get("nao_lidos")
+    for item in nao_lidos if isinstance(nao_lidos, list) else []:
+        if not isinstance(item, dict) or not item.get("documento"):
+            continue
+        nome, motivo = str(item["documento"]), str(item.get("motivo") or "motivo não registrado")
+        lacunas[chave(nome)] = (nome, motivo)
+        if not re.match(r"indispon[ií]vel:\s*\S", motivo, re.I):
+            pendentes[chave(nome)] = f"{nome}: {motivo}"
+
+    docs = {chave(nome): nome for d in (reg or {}).get("documentos", [])
+            if d.get("tipo") != "cancelado" and (nome := d.get("nome"))}
+    registro = cobertura.get("documentos_conferidos")
+    lidos = {chave(n) for n in registro if isinstance(n, str)} if isinstance(registro, list) else set()
+    # 2026-11-30: só deduz leituras antigas quando o inventário e as contagens fecham.
+    por_ler = {k.split("/", 1)[0] for k in lacunas}
+    if ("documentos_conferidos" not in cobertura and cobertura.get("documentos_total") == len(docs)
+            and cobertura.get("documentos_lidos") == len(docs.keys() - por_ler)):
+        lidos = docs.keys() - por_ler
+    for k, nome in docs.items():
+        if k in lidos and k not in lacunas:
+            conferidos[k] = nome
+        elif k not in por_ler:
+            pendentes[k] = f"{nome}: confirmar leitura integral"
+
+    tecnica = analise.get("conferencia_tecnica")
+    pranchas = analise.get("pranchas") or (tecnica.get("pranchas") if isinstance(tecnica, dict) else None)
+    pranchas = pranchas if isinstance(pranchas, list) else []
+    rel = CM.modulo_conferencia()
+    registro_pranchas = {"pranchas": pranchas}
+    reabrir = set(rel.pranchas_a_reabrir(pasta, registro_pranchas))
+    indisponiveis = {nome.casefold() for k, (nome, _) in lacunas.items() if k not in pendentes}
+    for nome in sorted(reabrir):
+        if not _mesma_folha(nome, indisponiveis):
+            pendentes.setdefault(chave(nome), f"{nome}: reabrir com os recortes e o texto do CAD")
+    for linha in pranchas:
+        if not isinstance(linha, dict) or not linha.get("documento") or not linha.get("folha"):
+            continue
+        nome = f"{linha['documento']}, folha {linha['folha']}"
+        k = chave(nome)
+        resultado = str(linha.get("resultado") or "").strip().casefold()
+        if nome not in reabrir and k not in lacunas and resultado in ("confere", "atenção", "não confere"):
+            conferidos[k] = f"{nome}: {linha.get('conferido') or resultado}"
+
+    for falta in rel.pranchas_faltando(pasta, registro_pranchas, detalhar=True):
+        desenho = falta["desenho"]
+        n = falta["esperado"] - falta["achado"]
+        if falta.get("carimbos"):
+            for folha in falta["carimbos"]:
+                nome = f"{desenho}, folha {folha}"
+                pendentes.setdefault(chave(nome), f"{nome}: falta a linha em pranchas")
+            continue
+        encontrados = set()
+        for doc, fontes in falta.get("fontes", []):
+            for folha, arquivo in fontes.items():
+                nome = f"{doc}, {folha}" if folha.startswith("folha ") else f"{doc}, folha {folha}"
+                k = chave(nome)
+                if k not in conferidos and k not in lacunas:
+                    encontrados.add(k)
+                    pendentes.setdefault(k, f"{nome} ({arquivo}): conciliar com o carimbo e registrar a prancha")
+        if len(encontrados) != n:
+            pendentes[f"inventário/{desenho.casefold()}"] = (
+                f"{desenho}: faltam {n} linhas em pranchas. Cruze as fontes com os carimbos já registrados.")
+    if not pendentes and not cobertura_suficiente(analise, pasta):
+        pendentes["cobertura"] = ("A cobertura não fecha. Concilie as contagens com o inventário e identifique "
+                                  "cada lacuna por documento SEI ou folha, preservando o que já foi conferido.")
+    return pendentes, conferidos
 
 
 def cobertura_suficiente(a, pasta):
@@ -410,26 +497,32 @@ def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=Fa
         continuada = int(anterior.get("continuada") or 0) + 1 if estado == "continuar" else 0
     except (OSError, ValueError, AttributeError, TypeError):
         anterior, continuada = {}, 1 if estado == "continuar" else 0
-    c = atual.get("cobertura") if isinstance(atual.get("cobertura"), dict) else {}
-    try:
-        progresso = int(c.get("documentos_lidos") or 0) + int(c.get("pranchas_conferidas") or 0)
-    except (TypeError, ValueError):
-        progresso = 0
-    sem_avanco = (int(anterior.get("sem_avanco") or 0) + 1
-                  if estado == "continuar" and progresso <= int(anterior.get("progresso") or 0) else 0)
     try:
         if cobertura_suficiente(atual, arq.parent):
             limpar_parcial(numero)
             return "ok"
+        pendentes, _ = itens_da_parcial(arq.parent, atual)
+        sem_avanco = 0
+        if estado == "continuar":
+            anteriores = anterior.get("pendentes")
+            if not isinstance(anteriores, list):
+                # 2026-11-30: recupera a referência da parcial gravada antes da migração.
+                try:
+                    antes = json.loads(vigente.conteudo or b"{}")
+                except ValueError:
+                    antes = {}
+                anteriores, _ = itens_da_parcial(arq.parent, antes if isinstance(antes, dict) else {})
+            if not set(pendentes) < set(anteriores):
+                sem_avanco = int(anterior.get("sem_avanco") or 0) + 1
         atual["profundidade"] = "minuciosa parcial"
         N._gravar_json_atomico(arq, atual, indent=2)
-        N._gravar_json_atomico(arq_parcial(numero), {"ids": ids, "continuada": continuada, "progresso": progresso,
-                                                     "sem_avanco": sem_avanco})
+        N._gravar_json_atomico(arq_parcial(numero), {"ids": ids, "continuada": continuada,
+                                                     "pendentes": sorted(pendentes), "sem_avanco": sem_avanco})
     except Exception:
         vigente.restaurar()
         raise
     if sem_avanco >= CONTINUACOES_SEM_AVANCO:
-        N.enviar(f"⚠️ A análise aprofundada de {numero} parou parcial: {sem_avanco} rodadas seguidas sem ler nada a mais "
+        N.enviar(f"⚠️ A análise aprofundada de {numero} parou parcial: {sem_avanco} rodadas seguidas sem reduzir as pendências "
                  f"({continuada} continuações ao todo).", chat=N.CHAT_ID)
     return "parcial"
 
@@ -502,6 +595,13 @@ def _cota_minuciosa_de_fundo(origem):
             if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
                 return True
             MINUC["situacao"] = mot_r
+            return False
+        # 2026-11-30: sem os tetos do plano, mas não começa a chamada que não cabe no limite real (pct + previsto)
+        pode, mot = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True)
+        if not pode:
+            if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
+                return True
+            MINUC["situacao"] = mot
             return False
         try:
             volta = datetime.fromisoformat(Q.ler_cota().get("bloqueado_ate") or "")

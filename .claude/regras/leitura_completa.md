@@ -50,7 +50,7 @@ fechou o que se pede, a resposta é a diligência que esclarece, dizendo a quem 
 - **Incremental e atualização rápida:** conforme `.claude/regras/incremental.md`, releia o `pedido` da análise
   rápida ou completa anterior e considere que o documento já registrado como lido por inteiro conta como lido e a
   conferência continua válida inclusive se o original faltar na coleta atual, e leia por inteiro os documentos novos,
-  reabertos ou que ela não leu (se a anterior foi triagem, faça a leitura integral agora). Na minuciosa, só reaproveite a leitura se a anterior for minuciosa com cobertura completa em `cobertura`, conforme a regra incremental.
+  reabertos ou que ela não leu (se a anterior foi triagem, faça a leitura integral agora). Na continuação de minuciosa sinalizada pelo robô, use os registros da mesma coleta para acumular a leitura por inteiro de cada documento e a conferência de cada prancha. Só releia item integralmente conferido para resolver contradição. Em análise minuciosa nova, só reaproveite a leitura se a anterior for minuciosa com cobertura completa em `cobertura`, conforme a regra incremental.
 
 ## 5. Página citada: a do documento, não a do processo
 Nos arquivos de `documentos/`, cada página começa com um marcador. Ao citar página (em `onde`, `pendencias`,

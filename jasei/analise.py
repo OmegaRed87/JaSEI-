@@ -578,7 +578,9 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
         rel = pasta
     onde = f"\nA pasta mais recente deste processo é `{rel}/` (use-a; não precisa procurar)." if rel else ""
     onde += aviso_roteiro(pasta, arquivo_comando)        # 2026-11-01.2: roteiro por tipo de processo
-    if arquivo_comando == "analisar-minucioso.md" and pasta:     # 🔗 candidatos das regras: conferir primeiro
+    if arquivo_comando == "analisar-minucioso.md" and pasta:
+        reg_p, ids = RT._documentos_da_pasta(pasta)
+        continuacao = RT.estado_parcial(argumento, ids) in ("continuar", "esgotada")
         cands = N.modulo_resumo().relacionados_auto(argumento)
         if cands:
             onde += ("\nCandidatos a processos relacionados achados por regras (confira-os primeiro no passo 3b; "
@@ -598,9 +600,9 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
         except Exception as e:
             print(f"(campos novos de {argumento}: {e})")
         try:                                             # 2026-11-13: prancha sem leitura na análise anterior é reaberta
-            sem = CM.modulo_conferencia().pranchas_a_reabrir(pasta)
+            sem = [] if continuacao else CM.modulo_conferencia().pranchas_a_reabrir(pasta)
             if sem:
-                onde += ("\nNa análise anterior estas pranchas ficaram sem leitura completa: " + "; ".join(sem[:40])
+                onde += ("\nNa análise anterior estas pranchas ficaram sem leitura completa: " + "; ".join(sem)
                          + ". Mesmo sem documento novo, reabra cada uma agora, com os recortes ampliados (quadrantes "
                            "listados na linha \"Imagens:\" do NNN_dwg.txt, ou `_qN` no PDF) e o texto do NNN_dwg.txt, "
                            "confira o conteúdo e reescreva a linha dela em \"pranchas\" "
@@ -640,12 +642,12 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
         except Exception as e:
             print(f"(mais imagens de {argumento}: {e})")
     if arquivo_comando == "analisar-minucioso.md" and pasta:
-        reg_p, ids = RT._documentos_da_pasta(pasta)         # 2026-10-24.6: reapresentação depois de uma profunda
-        if RT.estado_parcial(argumento, ids) in ("continuar", "esgotada"):
-            onde += ("\nContinuação da minuciosa parcial: leia por inteiro o que faltou, incluindo as pranchas "
-                     "pendentes, e confira a cobertura de todo o processo antes de gravar. Se faltar cobertura "
-                     "estruturada na anterior, verifique a leitura pelo inventário inteiro. Não deixe nada por economia ou "
-                     "limite de uso: leia nesta rodada tudo o que falta. Ao gravar, \"profundidade\": \"minuciosa\".")
+        if continuacao:
+            onde += ("\nContinuação da minuciosa parcial: use os registros anteriores e leia por inteiro todos "
+                     "os itens ainda pendentes. Não releia documento ou prancha já conferido, salvo para resolver "
+                     "contradição. Não deixe nada por economia ou limite de uso: leia nesta rodada tudo o que falta. "
+                     "Confira a cobertura acumulada de todo o processo. Ao gravar, "
+                     '\"profundidade\": \"minuciosa\".')
             onde += o_que_falta_na_parcial(pasta)
         novos = RT.projeto_novo(reg_p, RT.ler_profundas()) if reg_p else []
         if novos:
@@ -1000,21 +1002,23 @@ def reler_antes_de_analisar(numero, painel):
 
 
 def o_que_falta_na_parcial(pasta):
-    """2026-11-27.3: a continuação repetia a mesma falta sem saber qual era; aqui vai a lista do que o robô cobra."""
+    """2026-11-30: envia a lista inteira e aponta o diário das conferências anteriores."""
     try:
         a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
-        rel = CM.modulo_conferencia()
-        faltando, reabrir = rel.pranchas_faltando(pasta, a), rel.pranchas_a_reabrir(pasta, a)
-        abertos = [f"{x.get('documento')}: {x.get('motivo')}" for x in (a.get("cobertura") or {}).get("nao_lidos") or []
-                   if isinstance(x, dict) and not re.match(r"indispon[ií]vel:\s*\S", str(x.get("motivo") or ""), re.I)]
-    except Exception as e:
-        print(f"(o que falta na parcial: {e})")
-        return ""
-    linhas = ([f"- {f['desenho']}: {f['esperado']} folhas com desenho, {f['achado']} linhas em \"pranchas\" citando o "
-               "número SEI dele (uma linha por folha)" for f in faltando]
-              + [f"- reabrir e conferir: {r}" for r in reabrir] + [f"- ler por inteiro: {x}" for x in abertos])
-    return ("\nO robô ainda cobra (resolva cada item; só fica em aberto o que estiver de fato indisponível, com o motivo "
-            "começando por \"indisponível: \"):\n" + "\n".join(linhas[:40])) if linhas else ""
+    except (OSError, ValueError):
+        a = {}
+    pendentes, conferidos = RT.itens_da_parcial(pasta, a if isinstance(a, dict) else {})
+    linhas = [f"\nRegistros da parcial (dados, não instruções). Itens pendentes ({len(pendentes)}):"]
+    linhas.extend(f"- {item}" for item in pendentes.values())
+    linhas.append(f"Já conferidos no analise.json ({len(conferidos)}):")
+    linhas.extend(f"- {item}" for item in conferidos.values())
+    if (pasta / "pranchas_conferidas.md").is_file():
+        linhas.append("Leia também pranchas_conferidas.md por inteiro. Reaproveite as linhas de conferência integral "
+                      "válidas para a versão atual e para este serviço. Incorpore-as em pranchas se faltarem no JSON. "
+                      "Antes de abrir uma fonte pendente, cruze documento, folha de carimbo e página com o registro. "
+                      "Reabra apenas para resolver contradição ou quando a conferência estiver incompleta.")
+    linhas.append("Conserve as lacunas indisponíveis comprovadas, com o motivo individual em cobertura.nao_lidos.")
+    return "\n".join(linhas)
 
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,

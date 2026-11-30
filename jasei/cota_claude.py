@@ -294,6 +294,12 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
             if pct_p is not None and pct_p >= 0.99 and (not ren_p or ren_p > agora):
                 qual = "semanal" if chave_p == "semana" else "de 5 h"
                 return False, f"o limite {qual} do Claude acabou" + (f" e volta às {ren_p:%H:%M}" if ren_p else "")
+            # 2026-11-30: a chamada prevista não cabe no que resta da janela de 5 h (8 profundas de 27–29/11
+            # começaram e bateram no limite no meio, perdendo o gasto)
+            cap = capacidade_janela(c) if chave_p == "sessao" and previsto and pct_p is not None else 0
+            if cap and pct_p + previsto / cap >= 1.0 and (not ren_p or ren_p > agora):
+                return False, (f"a próxima chamada não cabe no limite de 5 h do Claude ({pct_p:.0%} usado)"
+                               + (f"; volta às {ren_p:%H:%M}" if ren_p else ""))
     if bloq and bloq > agora:
         quando = f"em {bloq:%d/%m} às {bloq:%H:%M}" if bloq.date() != agora.date() else f"às {bloq:%H:%M}"
         qual = "semanal" if tipo == "semana" else "de 5 h"

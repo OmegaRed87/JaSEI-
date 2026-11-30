@@ -73,6 +73,7 @@ import asyncio
 import logging
 import os
 import mimetypes
+import hashlib
 import io
 import json
 import re
@@ -1489,15 +1490,20 @@ def dpi_ocr(rect, maximo=200, megapixels=12):
     return max(1, min(maximo, int((megapixels * 1e6 / polegadas2) ** 0.5)))
 
 
-def _ocr_com_saldo(pdf, indices):
+def _ocr_com_saldo(pdf, indices, chave=None):
     """ocr_das_paginas dentro do saldo de OCR desta execução (OCR_SEGUNDOS_VARREDURA), somando o tempo gasto em
-    _OCR_GASTO como ler_digitalizados. None = sem saldo (nada lido; o documento fica sem marca de OCR)."""
+    _OCR_GASTO como ler_digitalizados. None = sem saldo (nada lido; o documento fica sem marca de OCR).
+    2026-11-30: com `chave`, sem saldo ainda devolve as páginas já guardadas no cache_ocr (não se perdem)."""
     saldo = OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0]
     if saldo <= 0:
-        return None
+        feitas = _ocr_feitas(chave)
+        if not feitas:
+            return None
+        pendentes = [i for i in indices if str(i) not in feitas]
+        return {i: feitas[str(i)] for i in indices if feitas.get(str(i))}, (pendentes[0] if pendentes else None)
     inicio = time.time()
     try:
-        return ocr_das_paginas(pdf, indices, saldo)
+        return ocr_das_paginas(pdf, indices, saldo, chave=chave)
     finally:
         _OCR_GASTO[0] += time.time() - inicio
 
@@ -1507,14 +1513,33 @@ def _ocr_pagina(pg):
     return corrigir_texto(pg.get_text("text", textpage=tp))
 
 
-def ocr_das_paginas(pdf, indices, segundos=OCR_SEGUNDOS):
+OCR_CACHE_VERSAO = 1             # 2026-11-30: muda quando o leitor muda (páginas guardadas deixam de valer)
+
+
+def _ocr_arquivo(chave):
+    return BASE / "cache_ocr" / f"{chave}_v{OCR_CACHE_VERSAO}.json" if chave else None
+
+
+def _ocr_feitas(chave):
+    """{índice (str): texto, "" = página tentada sem texto} já lidas por OCR deste PDF (cache_ocr/)."""
+    arq = _ocr_arquivo(chave)
+    try:
+        return json.loads(arq.read_text(encoding="utf-8")) if arq else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def ocr_das_paginas(pdf, indices, segundos=OCR_SEGUNDOS, chave=None):
     """OCR das páginas `indices` (0-based) de um PDF digitalizado (pode ter erros; manuscrito quase não sai).
     Devolve ({índice: texto}, índice da página onde parou ou None). Para ao passar de OCR_PAGINAS páginas ou
     OCR_SEGUNDOS (2026-11-09.5; antes eram só as 8 primeiras páginas).
     2026-11-07: página escaneada de lado ou de cabeça para baixo (poucas palavras do português na leitura normal)
-    é lida de novo girada 90°, 180° e 270°, e fica a leitura com mais palavras."""
-    saida, ini = {}, time.time()
-    for k, i in enumerate(indices):
+    é lida de novo girada 90°, 180° e 270°, e fica a leitura com mais palavras.
+    2026-11-30: com `chave` (sha1 do PDF), cada página lida fica em cache_ocr/ e a próxima leitura retoma das que faltam;
+    o arquivo some quando o documento termina."""
+    feitas, arq = _ocr_feitas(chave), _ocr_arquivo(chave)
+    saida, ini = {i: feitas[str(i)] for i in indices if feitas.get(str(i))}, time.time()
+    for k, i in enumerate([i for i in indices if str(i) not in feitas]):
         if k >= OCR_PAGINAS or time.time() - ini > min(segundos, OCR_SEGUNDOS):
             return saida, i
         pg = pdf[i]
@@ -1534,6 +1559,12 @@ def ocr_das_paginas(pdf, indices, segundos=OCR_SEGUNDOS):
             return saida, None
         if t.strip():
             saida[i] = f"{t.strip()}" if rot == 0 else f"[girada {rot}°]\n{t.strip()}"
+        if arq:
+            feitas[str(i)] = saida.get(i, "")
+            arq.parent.mkdir(parents=True, exist_ok=True)
+            gravar_atomico(arq, json.dumps(feitas, ensure_ascii=False))
+    if arq:
+        arq.unlink(missing_ok=True)
     return saida, None
 
 
@@ -1555,7 +1586,7 @@ def pdf_para_texto(dados):
                 # 2026-11-09.5: OCR por página (página sem texto no meio de páginas com texto também); prancha > A3 vai como imagem
                 vazias = [i for i, t in enumerate(paginas) if len(t) < TEXTO_MINIMO_PAGINA and not grande[i]]
                 if vazias and ocr_disponivel():
-                    r = _ocr_com_saldo(pdf, vazias)
+                    r = _ocr_com_saldo(pdf, vazias, chave=hashlib.sha1(dados).hexdigest())
                     if r is not None:
                         (ocr, parou), tentou = r, True
                 texto = "\n\n".join(f"--- página {i}{' (OCR)' if i - 1 in ocr else ''} ---\n{ocr.get(i - 1) or t}"
@@ -1749,6 +1780,8 @@ def cache_valido(t):
     if tipo == "pdf" and fitz is not None and "pouco ou nenhum texto" in texto[:400] and not (
             t.get("original") or t.get("previa") or t.get("previa_tentada")):
         return False                         # digitalizado grande de antes da prévia: relido uma vez para ter as imagens
+    if tipo == "pdf" and ocr_disponivel() and "[ocr parou" in texto[:600]:
+        return False                         # 2026-11-30: OCR interrompido: relê e retoma das páginas que faltam
     if tipo == "pdf" and ocr_disponivel() and "pouco ou nenhum texto" in texto[:400] and "[desenho/prancha" not in texto[:400] \
             and "ocr" not in texto[:600]:
         return False                         # 2026-11-09.5: lido antes do OCR (ou sem marca de OCR tentado): relê uma vez
@@ -3243,7 +3276,8 @@ def ler_digitalizados(textos, docs, numero):
         try:
             for d in ([] if sem_saldo else docs):
                 t = textos.get(d["id"])
-                if not t or t.get("tipo") not in ("pdf_processo", "digitalizado") or "OCR" in t["texto"][:400]:
+                if not t or t.get("tipo") not in ("pdf_processo", "digitalizado") or (
+                        "OCR" in t["texto"][:400] and "[OCR parou" not in t["texto"][:400]):   # 2026-11-30: parou → retoma
                     continue
                 vazias = [int(n) - 1 for n in re.findall(r"^--- página (\d+) do PDF ---\n" + re.escape(SEM_TEXTO), t["texto"], re.M)]
                 if not vazias:
@@ -3257,11 +3291,12 @@ def ler_digitalizados(textos, docs, numero):
                 except Exception as e:
                     print(f"      (OCR de {d['texto']}: {e})")
                     continue
-                texto = t["texto"]
+                texto = re.sub(r"\A(?:\[(?:Texto das páginas marcadas \(OCR\)|OCR tentado|OCR parou)[^\n]*\n)+", "", t["texto"])
+                ja_lidas = "(OCR) ---" in texto      # 2026-11-30: páginas lidas numa tentativa anterior
                 for i, lido in ocr.items():
                     texto = texto.replace(f"--- página {i + 1} do PDF ---\n{SEM_TEXTO}", f"--- página {i + 1} do PDF (OCR) ---\n{lido}")
-                avisos = ["[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]" if ocr
-                          else "[OCR tentado: nenhum texto reconhecido]"]
+                avisos = ["[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]"
+                          if ocr or ja_lidas else "[OCR tentado: nenhum texto reconhecido]"]
                 if parou is not None:
                     avisos.append(f"[OCR parou na página {parou + 1} do PDF: limite de {OCR_PAGINAS} páginas ou "
                                   f"{OCR_SEGUNDOS} s por documento ({OCR_SEGUNDOS_PROCESSO} s por processo)]")

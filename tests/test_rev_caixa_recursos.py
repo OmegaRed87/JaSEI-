@@ -124,7 +124,7 @@ class SaldoDoOcrTests(unittest.TestCase):
         self.assertNotIn("OCR tentado", txt)
 
     def test_pdf_soma_o_tempo_gasto(self):
-        def devagar(pdf, indices, segundos=None):
+        def devagar(pdf, indices, segundos=None, chave=None):
             time.sleep(0.2)
             return {}, None
         gasto = [0.0]

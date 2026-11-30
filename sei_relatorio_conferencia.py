@@ -105,11 +105,13 @@ def rotulo_norma(d):
 
 
 # ------------------------------------------------------------ pranchas
-def _folhas_de_desenho_do_pdf(pasta, d):
+def _folhas_de_desenho_do_pdf(pasta, d, *, paginas=None):
     """Páginas do PDF que são prancha. Sem o aviso "[Desenho/prancha: G de N" da coleta, toda página com imagem.
     2026-11-27.5 (dono): volume de 252 págs. com 14 pranchas cobrava 252; com o aviso e G < N, conta só a página
     maior que a folha de texto do volume (imagem com área > 1,5× a da menor página; A3 entra; nunca menos que G nem mais que as imagens) ou sem texto nenhum."""
     imgs = {int(m[1]): x for x in d.get("imagens") or [] if (m := re.search(r"_img_p(\d+)\.png$", x))}
+    if paginas is not None:
+        paginas.update(imgs)
     txt = pasta / "documentos" / str(d.get("arquivo") or "-")
     try:
         corpo = txt.read_text(encoding="utf-8", errors="ignore")
@@ -131,10 +133,13 @@ def _folhas_de_desenho_do_pdf(pasta, d):
     if not validas:
         return len(imgs)
     menor = validas[0]                    # G < N: há página de texto; a menor do PDF é a referência
-    return min(len(imgs), max(int(m[1]), sum(1 for n, v in areas.items() if n not in com_texto or v > 1.5 * menor)))
+    desenho = {n for n, v in areas.items() if n not in com_texto or v > 1.5 * menor}
+    if paginas is not None and len(desenho) >= int(m[1]):
+        paginas.intersection_update(desenho)
+    return min(len(imgs), max(int(m[1]), len(desenho)))
 
 
-def pranchas_faltando(pasta, a=None, *, conferir_fonte=False):
+def pranchas_faltando(pasta, a=None, *, conferir_fonte=False, detalhar=False):
     """2026-11-13: confere se a análise registrou uma linha por prancha (.claude/regras/pranchas.md). Para cada desenho
     do processo, o esperado é o número de folhas (páginas com imagem do PDF; folhas com imagem do DWG) e o achado são
     as linhas de "pranchas" que citam o número SEI dele. PDF e DWG de mesmo nome são o mesmo jogo de pranchas (vale o
@@ -160,6 +165,7 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False):
             continue
         nome = str(d.get("nome") or "")
         num = re.search(r"\((\d{6,})\)", nome)
+        fontes = {}
         if d.get("formato") in ("dwg", "dxf"):
             txt = pasta / "documentos" / f"{int(d.get('ordem') or 0):03d}_dwg.txt"
             if not txt.exists():
@@ -167,8 +173,15 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False):
             legenda = next((l for l in txt.read_text(encoding="utf-8", errors="ignore").splitlines()[:4]
                             if l.startswith("Imagens:")), "")
             folhas = len(re.findall(r"folha[^;]*? inteira", legenda)) or 1
+            if detalhar:
+                fontes = {f"folha {m[2].removesuffix(' (prancha ativa)').strip()}": f"{txt.stem}_{m[1]}.png"
+                          for m in re.finditer(r"\b(p\d+) (?:folha:?)?([^;,]*?) inteira", legenda)}
         else:
-            folhas = _folhas_de_desenho_do_pdf(pasta, d)
+            imagens = set() if detalhar else None
+            folhas = _folhas_de_desenho_do_pdf(pasta, d, paginas=imagens)
+            if imagens:
+                fontes = {f"pág. {n}": arquivo for arquivo in d.get("imagens") or []
+                          if (m := re.search(r"_img_p(\d+)\.png$", arquivo)) and (n := int(m[1])) in imagens}
         total_fonte = 0
         if conferir_fonte and d.get("formato") not in ("dwg", "dxf"):
             txt = pasta / "documentos" / (d.get("arquivo") or "")
@@ -186,6 +199,8 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False):
         g["total_fonte"] = max(g["total_fonte"], total_fonte)
         if num:
             g["nums"].append(num.group(1))
+        if detalhar and fontes:
+            g.setdefault("fontes", []).append((nome, fontes))
     falta = []
     for g in grupos.values():
         dele = [f for doc, f in linhas if any(n in doc for n in g["nums"])]
@@ -206,6 +221,16 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False):
         if achado < g["esperado"]:
             falta.append({"desenho": re.sub(r"\s*\(\d+\)\s*$", "", g["desenho"]) + " (" + ", ".join(g["nums"]) + ")",
                           "esperado": g["esperado"], "achado": achado})
+            if detalhar:
+                # 2026-11-30: páginas do PDF e nomes do CAD disponíveis para a retomada.
+                carimbos = [re.match(r"\s*(\d+)\s*/\s*(\d+)\b", folha) for folha in dele]
+                if (len(g["nums"]) == 1 and carimbos
+                        and all(m and 1 <= int(m[1]) <= int(m[2]) == g["esperado"] for m in carimbos)):
+                    vistos = {int(m[1]) for m in carimbos}
+                    if len(vistos) == achado:
+                        falta[-1]["carimbos"] = [f"{n}/{g['esperado']}" for n in range(1, g["esperado"] + 1)
+                                                if n not in vistos]
+                falta[-1]["fontes"] = g.get("fontes", [])
     return falta
 
 
