@@ -143,8 +143,7 @@ class MensagemDoDiaTests(unittest.TestCase):
         self.assertEqual([c.args[0] for c in self.enviar.call_args_list], ["Parte 1", "Parte 2", "Parte 2"])
 
     def test_desligada_nao_envia_nem_agenda(self):
-        self.assertFalse(N.MENSAGEM_DO_DIA_ATIVA)
-        with patch.object(N, "em_thread") as thread:
+        with patch.object(N, "MENSAGEM_DO_DIA_ATIVA", False), patch.object(N, "em_thread") as thread:
             MD.mensagem_do_dia_relogio(AGORA)
             MD.enviar_mensagens(AGORA)
         thread.assert_not_called()
