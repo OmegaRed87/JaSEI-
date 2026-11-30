@@ -489,7 +489,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
             self.assertFalse(US.permitido("gerente", "/desempenho"))
             self.assertTrue(US.permitido("gerente", botao="pg:meu"))
             teclado = sei_bot.MN.teclado_fixo(123)["keyboard"]
-        self.assertEqual([len(linha) for linha in teclado], [3, 3, 3])
+        self.assertTrue(teclado and all(len(linha) == 3 for linha in teclado))   # sem buraco
         self.assertNotIn("Desempenho", str(teclado))
         self.assertIn("aj:desempenho", str(sei_bot.MN.MENUS["admin"][1]))
         self.assertNotIn("desempenho", str(sei_bot.MN.MENUS["comandos"]).lower())
@@ -759,7 +759,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
             with self.subTest(chat=chat), patch.dict(vars(N.ATUAL), chat=chat):
                 teclado = sei_bot.MN.teclado_fixo(chat)["keyboard"]
                 if chat != 133:
-                    self.assertEqual([len(linha) for linha in teclado], [3, 3, 3])
+                    self.assertTrue(teclado and all(len(linha) == 3 for linha in teclado))   # sem buraco
                 else:
                     self.assertTrue(all(len(linha) <= 3 for linha in teclado))
                     self.assertNotIn("Pendências", str(teclado))

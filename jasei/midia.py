@@ -7,7 +7,7 @@ from jasei import nucleo as N
 
 PACOTE_MARCAS = "jasei_marcas_by_jasei_bot"
 FIGURINHA_INDICE = 2                       # bandeira de Goiânia → marca da Prefeitura → logo do Já SEI!
-LEGENDA = "🎬 <b>Já SEI!</b> · vídeo institucional · SEINFRA · Prefeitura de Goiânia"
+LEGENDA = "🎬 Vídeo Já SEI!"
 
 
 def arquivo_video():

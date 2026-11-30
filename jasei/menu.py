@@ -39,7 +39,7 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-11-28-admin-desempenho"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+TECLADO_VERSAO = "2026-11-29-caixa-agrupada"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -50,8 +50,6 @@ def botoes_inicio(nivel, caixas=False):
     linhas = MENUS["inicio"][1]
     if nivel == "admin":
         return [*linhas[:2], [BOTAO_CAIXAS if caixas else linhas[-1][0], *LINHA_ADMIN_INICIO]]
-    if caixas:
-        linhas = [[BOTAO_CAIXAS if x["callback_data"] == "go:novidades" else x for x in l] for l in linhas]
     return [linha for l in linhas if (linha := [x for x in l if US.permitido(nivel or "", botao=x["callback_data"])])]
 
 
@@ -77,7 +75,8 @@ ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 nov
                  "📊 desempenho": "aj:desempenho", "📊 desempenho e planilha": "aj:desempenho", "⚙️ varrer e analisar": "aj:acoes",
                  "🛡️ administração": "aj:admin", "🔁 trocar caixa": "sx:?",
                  "🔄 atualizar e analisar": "aj:acoes", "🆕 novo processo": "np:inicio", "🔒 administração": "aj:admin",
-                 "📍 trocar caixa": "sx:?", "📋 pendências": "go:painel"}   # 2026-11-26.11: virou 🗂️ Pendências
+                 "📍 trocar caixa": "sx:?", "📋 pendências": "go:painel",
+                 "👤 meus": "go:meus", "🗂️ pendências": "go:painel", "🔔 novidades": "/novidades"}   # teclados antigos (29/11)   # 2026-11-26.11: virou 🗂️ Pendências
 
 
 MSG_TECLADO = ("Os botões do Início ficam sempre no teclado, logo abaixo. Qualquer outra mensagem que você "
@@ -118,21 +117,20 @@ MENUS = {
                "logo abaixo.\n\n"
                "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou fazer uma "
                "<b>pergunta sobre a SEINFRA</b>.",
-               # 26/11 (decisão do dono, agy r2 U1): Caixa abre direto; Meus processos e Pendências na 1ª linha
-               [[N.b("📥 Caixa", "go:caixa"), N.b("👤 Meus", "go:meus"), N.b("🗂️ Pendências", "go:painel")],
-                [N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status"), N.b("📰 Diário", "dm:tela")],
-                [N.b("🔎 Buscar", "ask:buscar"), N.b("💬 Pergunte ao Já SEI!", "ask:pergunta"),
-                 N.b("🔔 Novidades", "go:novidades")],
+               # 29/11 (dono): Novidades, Meus processos e Pendências ficam juntos dentro da 📥 Caixa
+               [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status")],
+                [N.b("📰 Diário", "dm:tela"), N.b("🔎 Buscar", "ask:buscar"), N.b("💬 Pergunte ao Já SEI!", "ask:pergunta")],
                 [N.b("ℹ️ Ajuda", "aj:ajuda")]]),
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
+              "👤 <b>Meus processos</b> · os atribuídos a você\n"
               "🔔 <b>Novidades</b> · o que entrou, mudou ou saiu na última atualização\n"
               "🗂️ <b>Pendências</b> · prazos, assinaturas, processos sem análise e parados\n"
               "✨ <b>Novos</b> · só os que acabaram de chegar\n"
               "📌 <b>Acompanhamento</b> · os seus processos e as palavras monitoradas",
-              [[N.b("📥 Ver a caixa", "go:caixa"), N.b("🔔 Novidades", "go:novidades")],
-               [N.b("🗂️ Pendências", "go:painel"), N.b("✨ Novos", "cx:1:@novos")],
-               [N.b("📌 Acompanhamento", "aj:acompanhar")],
+              [[N.b("📥 Ver a caixa", "go:caixa"), N.b("👤 Meus processos", "go:meus")],
+               [N.b("🔔 Novidades", "go:novidades"), N.b("🗂️ Pendências", "go:painel")],
+               [N.b("✨ Novos", "cx:1:@novos"), N.b("📌 Acompanhamento", "aj:acompanhar")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "acompanhar": ("📌 <b>Acompanhamento</b>\n\n"
                    "👤 <b>Meus processos</b> · os processos atribuídos a você no SEI (pela matrícula)\n"
@@ -381,6 +379,8 @@ def mostrar_menu(nome="inicio", msg_id=None):
     # cópias: os selos (✔️, 🆕 n) não podem grudar nos botões guardados em MENUS
     linhas = [[dict(x) for x in linha if US.permitido(nivel, botao=x["callback_data"])] for linha in linhas]
     linhas = [linha for linha in linhas if linha]
+    if nome == "caixa" and US.multiunidade(chat):   # 29/11: trocar de caixa fica junto da caixa
+        linhas.insert(-1, [dict(BOTAO_CAIXAS)])
     if nome == "inicio":                         # os botões do Início ficam só no teclado fixo
         linhas = []
     if nivel == "admin" and nome == "admin":

@@ -7,9 +7,9 @@ from unittest.mock import patch
 import sei_bot
 import sei_unidades as U
 
-ADMIN_VARIAS = ["📥 Caixa", "👤 Meus", "🗂️ Pendências", "🔄 Atualizar", "⏳ Situação", "📰 Diário",
-                "📍 Caixas", "🆕 Novo", "🔒 Admin"]
-ANTIGOS = {"📥 Caixa": "go:caixa", "🔄 Atualizar e analisar": "aj:acoes", "⏳ Situação": "go:status",
+ADMIN_VARIAS = ["📥 Caixa", "🔄 Atualizar", "⏳ Situação", "📰 Diário", "🔎 Buscar", "💬 Pergunte ao Já SEI!",
+                "📍 Caixas", "🆕 Novo", "🔒 Admin"]   # 29/11: Meus/Pendências/Novidades dentro da 📥 Caixa
+ANTIGOS = {"📥 Caixa": "aj:caixa", "👤 Meus": "go:meus", "🗂️ Pendências": "go:painel", "🔄 Atualizar e analisar": "aj:acoes", "⏳ Situação": "go:status",
            "📰 Diário Oficial": "/dom", "📊 Desempenho": "aj:desempenho", "📍 Trocar caixa": "sx:?",
            "🆕 Novo processo": "np:inicio", "🔒 Administração": "aj:admin", "ℹ️ Ajuda": "aj:ajuda"}
 

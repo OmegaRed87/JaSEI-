@@ -70,13 +70,18 @@ class SeletorTests(unittest.TestCase):
         self.em(222, sei_bot.MN.escolher_caixa, "GERCON", None)
         texto, k = self.enviados[-1]
         self.assertTrue(texto.startswith("📍 <b>💰 GERCON</b>"), texto[:40])
-        self.assertIn("📍 Caixas", [x["text"] for l in k["botoes"]["keyboard"] for x in l])   # só no teclado fixo
+        self.assertNotIn("📍 Caixas", [x["text"] for l in k["botoes"]["keyboard"] for x in l])   # 29/11: mora no menu 📥 Caixa
         self.assertEqual(sei_bot.US.unidade_ativa_de(222), "GERCON")
 
     def test_teclado_fixo_tem_trocar_caixa_so_para_multiunidade(self):
+        # 29/11 (dono): o 📍 Caixas saiu do teclado e mora no menu 📥 Caixa, só para quem tem mais de uma caixa
         rotulos = lambda chat: [x["text"] for l in sei_bot.MN.teclado_fixo(chat)["keyboard"] for x in l]
-        self.assertIn("📍 Caixas", rotulos(222))
-        self.assertNotIn("📍 Caixas", rotulos(111))
+        self.assertNotIn("📍 Caixas", rotulos(222))
+        def menu_caixa(chat):
+            self.em(chat, sei_bot.MN.mostrar_menu, "caixa")
+            return callbacks(self.enviados[-1][1]["botoes"])
+        self.assertIn("sx:?", menu_caixa(222))
+        self.assertNotIn("sx:?", menu_caixa(111))
         self.assertEqual(sei_bot.MN.botao_do_rotulo("📍 Caixas"), "sx:?")
         self.assertEqual(sei_bot.MN.ROTULOS_FIXOS["📍 trocar caixa"], "sx:?")
         self.assertEqual(sei_bot.MN.ROTULOS_FIXOS["🔁 trocar caixa"], "sx:?")   # teclado antigo
