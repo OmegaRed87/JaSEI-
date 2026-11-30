@@ -1586,20 +1586,46 @@ def cmd_meus_processos(msg_id=None):
     cmd_caixa("/caixa @meus", msg_id=msg_id)
 
 
+def da_propria_caixa():
+    """📊 Estatísticas: quem não é o administrador só vê a caixa em que trabalha (a ativa precisa ser dela)."""
+    chat = N.chat_atual()
+    if chat == N.CHAT_ID or sei_unidades.ativa() in US.unidades_do_chat(chat):
+        return True
+    US.avisar_bloqueio()
+    return False
+
+
+def cmd_estatisticas_unidade(dias=30, msg_id=None):
+    """Números da caixa somados, sem comparar servidores (30/11, pedido do dono)."""
+    if not da_propria_caixa():
+        return
+    try:
+        corpo = N.modulo_resumo().desempenho_unidade(dias)
+    except Exception as e:
+        corpo = "❌ Não consegui montar as estatísticas da caixa. Tente de novo; se o erro continuar, avise o administrador." + detalhe_erro(str(e))
+    botoes = {"inline_keyboard": [[N.b(("✅ " if dias == d else "") + f"{d} dias", f"du:{d}") for d in (7, 30, 90)],
+                                  [N.b("◀️ Estatísticas", "aj:estatisticas"), N.b("🏠 Início", "aj:inicio")]]}
+    if msg_id:
+        N.editar(msg_id, corpo, botoes=botoes)
+    else:
+        N.enviar(corpo, html=True, botoes=botoes)
+
+
 def cmd_meu_desempenho(dias=30, msg_id=None):
-    if N.chat_atual() != N.CHAT_ID:
-        US.avisar_bloqueio()
+    if not da_propria_caixa():
         return
     mat = US.matricula_de(N.chat_atual())
-    if not mat:
-        MN.perguntar("matricula")
+    if not mat:                                  # não pergunta aqui: digitar a matrícula de um colega mostraria as ações dele
+        N.enviar("🪪 A sua matrícula do SEI ainda não está no cadastro. Peça ao administrador para incluí-la; "
+                 "depois as suas estatísticas aparecem aqui.", html=True,
+                 botoes={"inline_keyboard": [[N.b("🏠 Início", "aj:inicio")]]})
         return
     try:
         corpo, _ = N.modulo_resumo().desempenho_mensagem(dias, mat)
     except Exception as e:
-        corpo = f"❌ Não consegui montar o seu desempenho. Tente de novo; se o erro continuar, avise o administrador. ({e})"
+        corpo = "❌ Não consegui montar o seu desempenho. Tente de novo; se o erro continuar, avise o administrador." + detalhe_erro(str(e))
     botoes = {"inline_keyboard": [[N.b(("✅ " if dias == d else "") + f"{d} dias", f"md:{d}") for d in (7, 30, 90)],
-                                  [N.b("👤 Meus processos", "go:meus"), N.b("🏠 Início", "aj:inicio")]]}
+                                  [N.b("◀️ Estatísticas", "aj:estatisticas"), N.b("🏠 Início", "aj:inicio")]]}
     if msg_id:
         N.editar(msg_id, corpo, botoes=botoes)
     else:

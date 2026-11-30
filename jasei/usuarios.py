@@ -130,8 +130,9 @@ BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao
                    "lp:", "lm:", "lq:", "lx:", "op:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
-BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "md:", "go:desempenho", "go:meudes", "aj:desempenho")
-BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ul:", "cv:", "ut:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
+# comparação entre servidores: só o administrador. 📊 Estatísticas (aj:estatisticas, md:, du:, go:meudes) é de todos com caixa (30/11)
+BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho", "aj:desempenho")
+BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ut:", "uv:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
@@ -336,6 +337,8 @@ def permitido(nivel, comando="", texto="", botao=""):
     if nivel == "admin":
         return True
     if sem_caixa(N.chat_atual()):
+        if botao == "aj:estatisticas":           # as estatísticas são da caixa: sem caixa, não há o que mostrar
+            return False
         livre = not botao and not comando.startswith("/") and bool(texto or comando)
         e_numero = lambda t: bool(N.NUMERO.search(t)) and not N.NUMERO.sub("", t).strip()
         so_numero = livre and e_numero(texto)
@@ -565,29 +568,26 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
              else "Sua lotação ainda não foi confirmada pelo administrador; até lá você só consulta processos públicos pelo número.")
     N.enviar(f"✅ <b>Acesso liberado{', ' + primeiro if primeiro else ''}</b> (nível {rotulo_nivel(nivel, u)})\n{caixa}\n"
            f"O Já SEI! é o assistente das caixas do SEI da SEINFRA. Com este nível você: {DESCR_NIVEL[nivel]}.\n"
-           "Use os botões do teclado, logo abaixo, ou toque em 🏠 Início.", html=True, botoes=MN.teclado_fixo(chat), chat=chat)
+           "Use os botões do teclado, logo abaixo, ou toque em 🏠 Início.", html=True, botoes=teclado_de(chat), chat=chat)
     MN.continuar_cadastro(chat)
 
 
+def teclado_de(chat):
+    """Teclado fixo com as permissões da pessoa (quem aprova é o administrador: chat_atual é o dele)."""
+    anterior = getattr(N.ATUAL, "chat", None)
+    N.ATUAL.chat = chat
+    try:
+        return MN.teclado_fixo(chat)
+    finally:
+        N.ATUAL.chat = anterior
+
+
 def tratar_desconhecido(msg, texto):
-    """Pessoa ainda sem acesso: convite pelo link ou pedido ao administrador."""
+    """Pessoa ainda sem acesso: cadastro pelo /start (4 perguntas, a caixa escolhida pela pessoa) e o administrador aceita."""
     chat = msg["chat"]["id"]
     nome, usuario = descrever_pessoa(msg.get("from") or {})
-    with USUARIOS_TRAVA:
-        d = ler_usuarios()
-        if chat in d["recusados"]:
-            return
-        m = re.match(r"/start\s+(c[0-9a-f]{10})$", texto or "")
-        if m:
-            conv = d["convites"].pop(m.group(1), None)
-            gravar_usuarios(d)
-            if conv and time.time() < conv["ate"]:
-                conceder(chat, conv["nivel"], nome, usuario, por="convite", lotacao=conv.get("lotacao", ""))
-                N.enviar(f"👤 <b>{N.sem_tags_h(nome)}</b> {usuario} entrou pelo convite ({rotulo_nivel(conv['nivel'], {})}).",
-                       html=True, chat=N.CHAT_ID,
-                       botoes={"inline_keyboard": [[N.b("👥 Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
-                return
-            N.enviar("Esse convite expirou ou já foi usado. Vou fazer o pedido de acesso ao administrador por você.", chat=chat)
+    if chat in ler_usuarios()["recusados"]:
+        return
     pedido = PEDIDOS.get(chat)
     primeiro = nome.split()[0] if nome else ""
     resposta = (texto or "").strip()
@@ -596,14 +596,15 @@ def tratar_desconhecido(msg, texto):
     if pedido and pedido.get("etapa") == "nome" and livre:
         if not PEDIDOS.atualizar(chat, pedido, nome_completo=resposta[:80], etapa="gerencia", quando=time.time()):
             return
-        N.enviar(f"Obrigado, {resposta.split()[0]}.\n📍 Pergunta 2 de 4: qual é o seu <b>local de trabalho</b> "
-               "(secretaria e gerência ou unidade)? (ex.: SEINFRA/GERSOV)", html=True, chat=chat)
+        N.enviar(f"Obrigado, {resposta.split()[0]}.\n" + PERGUNTA_LOCAL, html=True, chat=chat, botoes=teclado_caixas())
         return
     if pedido and pedido.get("etapa") == "gerencia" and livre:
-        if not PEDIDOS.atualizar(chat, pedido, gerencia=resposta[:60], etapa="orgao", quando=time.time()):
+        lotacao = caixa_do_local(resposta)
+        gerencia = resposta[:60] if "/" in resposta or not lotacao else f"SEINFRA/{lotacao}"
+        if not PEDIDOS.atualizar(chat, pedido, gerencia=gerencia, lotacao=lotacao, etapa="orgao", quando=time.time()):
             return
         N.enviar("📍 Pergunta 3 de 4: qual é o seu <b>órgão no SEI</b>, o mesmo que você escolhe na tela de login? "
-               "(ex.: SEINFRA, SME, SMS)", html=True, chat=chat)
+               "(ex.: SEINFRA, SME, SMS)", html=True, chat=chat, botoes={"remove_keyboard": True})
         return
     if pedido and pedido.get("etapa") == "orgao" and livre:
         org = orgao_valido(resposta)
@@ -631,6 +632,7 @@ def tratar_desconhecido(msg, texto):
                + (f" ({N.sem_tags_h(nome)} no Telegram)" if nome and nome != nome_p else "") + (f" {usuario}" if usuario else "")
                + f"\n📍 {N.sem_tags_h(pedido.get('gerencia', ''))}"
                + (f" · órgão no SEI: <b>{pedido['orgao']}</b>" if pedido.get("orgao") else "")
+               + f"\n📥 {texto_caixa_pedido(pedido)}"
                + (f"\n👤 Matrícula {pedido['matricula']} <i>(confira se é dela)</i>" if pedido.get("matricula") else "\n👤 Sem matrícula")
                + f"\n<i>chat {chat} · {datetime.now():%d/%m %H:%M}</i>\n\n"
                + "\n".join(f"{NIVEIS[n]}: {DESCR_NIVEL[n]}." for n in NIVEIS)
@@ -643,10 +645,11 @@ def tratar_desconhecido(msg, texto):
     if pedido and time.time() - pedido["quando"] < 24 * 3600:
         perguntas = {"nome": "👤 Qual é o seu <b>nome completo</b>?",
                      "orgao": "📍 Qual é o seu <b>órgão no SEI</b>? (ex.: SEINFRA, SME, SMS)",
-                     "gerencia": "📍 Qual é o seu <b>local de trabalho</b>? (ex.: SEINFRA/GERSOV)",
+                     "gerencia": PERGUNTA_LOCAL,
                      "matricula": "👤 Qual é a sua <b>matrícula no SEI</b>? (ou \"pular\")"}
         if pedido.get("etapa") in perguntas:
-            N.enviar(perguntas[pedido["etapa"]], html=True, chat=chat)
+            N.enviar(perguntas[pedido["etapa"]], html=True, chat=chat,
+                     botoes=teclado_caixas() if pedido["etapa"] == "gerencia" else None)
         else:
             N.enviar(f"⏳ {primeiro + ', o' if primeiro else 'O'} seu pedido já está com o administrador. Você recebe "
                    "uma mensagem aqui quando ele responder.\n\n"
@@ -659,6 +662,39 @@ def tratar_desconhecido(msg, texto):
            "🔒 O acesso depende de autorização do administrador. Faço agora o pedido por você: são 4 perguntas.\n\n"
            + contato_admin() + "\n\n👤 Para começar: qual é o seu <b>nome completo</b>?",
            html=True, chat=chat)
+
+
+PERGUNTA_LOCAL = ("📍 Pergunta 2 de 4: em qual <b>caixa</b> você trabalha? Toque num dos botões abaixo. "
+                  "Se for outro lugar, escreva a secretaria e a gerência (ex.: SEINFRA/GERSOV).")
+
+
+def teclado_caixas():
+    """Teclado com as caixas do robô (a resposta chega como texto, igual a quem digita)."""
+    bts = [{"text": sei_unidades.rotulo(s)} for s in sei_unidades.perfis()]
+    return {"keyboard": [bts[i:i + 2] for i in range(0, len(bts), 2)], "resize_keyboard": True, "one_time_keyboard": True}
+
+
+def caixa_do_local(texto):
+    """Sigla da caixa na resposta (botão '📐 GEREST' ou 'SEINFRA/GEREST'), ou '' se não for uma das caixas.
+    Duas caixas citadas ("saí da GEREST, estou na GERSOV/GERCON") é ambíguo: fica sem caixa e o administrador ajusta."""
+    t = (texto or "").strip()
+    exata = next((s for s in sei_unidades.perfis() if t == sei_unidades.rotulo(s)), "")
+    if exata:
+        return exata
+    citadas = {s for s in sei_unidades.perfis() if s in re.findall(r"[A-Z0-9]+", t.upper())}
+    return citadas.pop() if len(citadas) == 1 else ""
+
+
+def caixa_do_pedido(pedido):
+    """Pedidos feitos antes de 30/11 não têm "lotacao": a caixa sai do local de trabalho informado."""
+    s = pedido["lotacao"] if "lotacao" in pedido else caixa_do_local(pedido.get("gerencia", ""))
+    return s if s in sei_unidades.perfis() else ""
+
+
+def texto_caixa_pedido(pedido):
+    s = caixa_do_pedido(pedido)
+    return (f"Caixa: <b>{sei_unidades.rotulo(s)}</b>" if s in sei_unidades.perfis()
+            else "Sem caixa no Já SEI! (o local não é uma das caixas): só consulta processos públicos pelo número")
 
 
 def contato_admin():
@@ -806,7 +842,8 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                   *[ext_bts[i:i + 2] for i in range(0, len(ext_bts), 2)],
                   [N.b("✏️ Nome", f"ue:{detalhe}:nome"), N.b("🏢 Local", f"ue:{detalhe}:gerencia")],
                   [N.b("🪪 Matrícula", f"ue:{detalhe}:matricula"), N.b("🏢 Órgão", f"ue:{detalhe}:orgao")],
-                  [N.b("📋 Atividade", f"at:{detalhe}:1"), N.b("✖️ Remover", f"ux:{detalhe}")],
+                  [N.b("📋 Atividade", f"at:{detalhe}:1"), N.b("💬 Conversa", f"uv:{detalhe}:1")],
+                  [N.b("✖️ Remover", f"ux:{detalhe}")],
                   [N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]
     else:
         ativos = [u for u in d.values() if not u.get("suspenso")]
@@ -831,8 +868,9 @@ def cmd_usuarios(msg_id=None, detalhe=None):
         botoes = [itens_u[i:i + 2] for i in range(0, len(itens_u), 2)]
         if pend:
             botoes.insert(0, [N.b(f"📩 Pedidos ({len(pend)})", "up:0")])
-        botoes += [[N.b("➕ Convidar servidor", "uc:servidor"), N.b("➕ Convidar observador", "uc:observador")],
+        botoes += [[N.b("🔗 Link de cadastro", "uc:")],
                    [N.b("💬 Aviso a todos", "ub:0"), N.b("📋 Atividade", "at:all:1")],
+                   [N.b("💬 Conversas", "uv:all:1")],
                    [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     if msg_id:
         N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
@@ -846,37 +884,77 @@ def cmd_pedidos_pendentes(msg_id=None):
         return cmd_usuarios(msg_id)
     for c, p in pend.items():
         N.enviar(f"⏳ <b>{N.sem_tags_h(p.get('nome_completo') or p.get('nome', ''))}</b> {p.get('usuario', '')}\n"
-               f"📍 {N.sem_tags_h(p.get('gerencia', ''))} · matrícula {p.get('matricula') or 'não informada'}",
+               f"📍 {N.sem_tags_h(p.get('gerencia', ''))} · matrícula {p.get('matricula') or 'não informada'}\n📥 {texto_caixa_pedido(p)}",
                html=True, botoes={"inline_keyboard": [[N.b("Diretor", f"ua:{c}:diretor"), N.b("Gerente", f"ua:{c}:gerente")],
                                                       [N.b("Servidor", f"ua:{c}:servidor"),
                                                        N.b("Observador", f"ua:{c}:observador")],
                                                       [N.b("✖️ Recusar", f"ur:{c}")]]})
 
 
-def _botoes_caixa(prefixo):
-    """Pares com as caixas (lotações) possíveis + "Sem caixa" (sigla "-"); callback `<prefixo>:<sigla>`."""
-    bts = [N.b(sei_unidades.rotulo(s), f"{prefixo}:{s}") for s in sei_unidades.perfis()] + [N.b("⏳ Sem caixa", f"{prefixo}:-")]
-    return [bts[i:i + 2] for i in range(0, len(bts), 2)]
+def cmd_convidar():
+    """Link do robô para mandar a quem vai usar: a pessoa toca em Começar, responde 4 perguntas e você aceita (30/11)."""
+    link = f"https://t.me/{N.BOT_NOME}" if N.BOT_NOME else "o @ do robô no Telegram"
+    N.enviar(f"🔗 <b>Link de cadastro</b>\n\n{link}\n\nMande esse link para a pessoa. Ao tocar em <b>Começar</b>, ela "
+             "responde 4 perguntas (nome, caixa, órgão e matrícula) e o pedido chega aqui para você aceitar e escolher o nível.",
+             html=True, botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
 
 
-def cmd_convidar(nivel="observador", lotacao=None):
-    nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
-    nivel = nivel if nivel in NIVEIS else "observador"
-    if lotacao is None:                          # antes do link: em que caixa a pessoa vai trabalhar?
-        N.enviar(f"👤 <b>Convite</b> ({NIVEIS[nivel]}): em qual <b>caixa</b> a pessoa vai trabalhar?", html=True,
-               botoes={"inline_keyboard": _botoes_caixa(f"cv:{nivel}")})
+def ler_conversas(alvo=None):
+    """Linhas de N.ARQ_CONVERSAS (da mais nova para a mais antiga); alvo = chat (texto) ou None para todos."""
+    try:
+        linhas = N.ARQ_CONVERSAS.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    saida, marca = [], f'"chat": {int(alvo)},' if alvo is not None else ""
+    for l in reversed(linhas):
+        if marca not in l:                       # filtra antes de decodificar (arquivo de vários MB no Pi)
+            continue
+        try:
+            r = json.loads(l)
+        except ValueError:
+            continue
+        if alvo is None or str(r.get("chat")) == str(alvo):
+            saida.append(r)
+    return saida
+
+
+def _linha_conversa(r, nomes=None):
+    """nomes: {chat: nome} quando a lista mistura pessoas (lido uma vez só: o arquivo completo tem milhares de linhas)."""
+    quando = r["t"][8:10] + "/" + r["t"][5:7] + " " + r["t"][11:16]
+    quem = "🙋" if r.get("quem") == "pessoa" else "🤖"
+    nome = f" {nomes.get(str(r['chat'])) or (PEDIDOS.get(r['chat']) or {}).get('nome') or r['chat']}" if nomes is not None else ""
+    return f"{quem}{nome} · {quando}\n{r.get('texto', '')}"
+
+
+def cmd_conversa(msg_id, alvo=None, pag="1"):
+    """30/11: consulta do administrador ao que as pessoas digitam e ao que o robô respondeu (N.conversa)."""
+    regs = ler_conversas(alvo)
+    nomes = None if alvo else {c: u.get("nome", "") for c, u in ler_usuarios()["usuarios"].items()}
+    titulo = f"💬 Conversa com {nome_de(int(alvo))}" if alvo else "💬 Conversas de todos"
+    voltar = [N.b("◀️ Usuário", f"um:{alvo}") if alvo else N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]
+    if pag == "txt":                             # arquivo completo, em ordem do mais antigo para o mais novo
+        with tempfile.TemporaryDirectory(prefix="jasei-conversa-") as pasta:
+            arq = Path(pasta) / f"conversa_{alvo or 'todos'}_{datetime.now():%Y%m%d_%H%M}.txt"
+            arq.write_text(titulo[2:] + "\n\n" + "\n\n".join(_linha_conversa(r, nomes) for r in reversed(regs)),
+                           encoding="utf-8")
+            N.enviar_arquivo(arq, titulo)
         return
-    lotacao = lotacao if lotacao in sei_unidades.perfis() else ""
-    with USUARIOS_TRAVA:
-        d = ler_usuarios()
-        codigo = "c" + uuid.uuid4().hex[:10]
-        d["convites"] = {k: v for k, v in d["convites"].items() if v["ate"] > time.time()}
-        d["convites"][codigo] = {"nivel": nivel, "lotacao": lotacao, "ate": time.time() + 24 * 3600}
-        gravar_usuarios(d)
-    link = f"https://t.me/{N.BOT_NOME}?start={codigo}" if N.BOT_NOME else f"/start {codigo}"
-    N.enviar(f"👤 <b>Convite</b> ({NIVEIS[nivel]}, {lotacao or 'sem caixa'}) · vale por 24 h e para <b>uma</b> pessoa:\n\n{link}\n\n"
-           "Mande esse link para a pessoa. Ao abrir e tocar em <b>Começar</b>, o acesso é liberado e você recebe um aviso.",
-           html=True, botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
+    pagina, por_pagina = max(1, int(pag)), 6     # 6 × 600 caracteres cabem na mensagem sem cortar nenhuma
+    trecho = regs[(pagina - 1) * por_pagina:pagina * por_pagina]
+    corpo = [f"<b>{N.h_(titulo)}</b> · {len(regs)} mensagens, da mais nova para a mais antiga"]
+    for r in trecho:                             # soma já escapado: nunca corta no meio de um &amp;
+        item = N.h_(_linha_conversa(r, nomes)[:550])
+        if len("\n\n".join(corpo)) + len(item) > 3800:
+            break
+        corpo.append(item)
+    if not trecho:
+        corpo.append("Nenhuma mensagem registrada.")
+    texto = "\n\n".join(corpo)
+    nav = ([N.b("◀️ Mais novas", f"uv:{alvo or 'all'}:{pagina - 1}")] if pagina > 1 else []) + \
+          ([N.b("Mais antigas ▶️", f"uv:{alvo or 'all'}:{pagina + 1}")] if len(regs) > pagina * por_pagina else [])
+    botoes = [nav] if nav else []
+    botoes += [[N.b("📎 Arquivo completo", f"uv:{alvo or 'all'}:txt")], voltar]
+    N.editar(msg_id, texto, botoes={"inline_keyboard": botoes}, enriquecer=False)
 
 
 def tratar_botao_admin(acao, resto, msg_id):
@@ -886,23 +964,18 @@ def tratar_botao_admin(acao, resto, msg_id):
         chat_s, _, nivel = resto.partition(":")
         if nivel not in NIVEIS or not chat_s.lstrip("-").isdigit():   # callback malformado
             return
-        pedido = PEDIDOS.get(int(chat_s)) or {"nome": chat_s}
-        N.editar(msg_id, f"👤 <b>{N.sem_tags_h(pedido['nome'])}</b> ({rotulo_nivel(nivel, {})}): em qual <b>caixa</b> ela vai trabalhar?",
-               botoes={"inline_keyboard": _botoes_caixa(f"ul:{chat_s}:{nivel}")})
-    elif acao == "ul":                           # caixa escolhida: agora sim libera
-        chat_s, _, resto2 = resto.partition(":")
-        nivel, _, sigla = resto2.partition(":")
-        if not chat_s.lstrip("-").isdigit():
-            return
         chat = int(chat_s)
-        if (sigla != "-" and sigla not in sei_unidades.perfis()) or nivel not in NIVEIS:
+        pedido = PEDIDOS.get(chat)               # a caixa vem do cadastro (a pessoa escolheu)
+        if not pedido or pedido.get("etapa") != "enviado":   # já respondido (outro cartão): não sobrescreve o cadastro
+            N.editar(msg_id, "ℹ️ Esse pedido já foi respondido. Veja a pessoa em 👥 Usuários.",
+                     botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios")]]})
             return
-        pedido = PEDIDOS.get(chat) or {"nome": str(chat), "usuario": ""}
-        conceder(chat, nivel, pedido.get("nome_completo") or pedido["nome"], pedido["usuario"], por="aprovado por você",
+        sigla = caixa_do_pedido(pedido)
+        conceder(chat, nivel, pedido.get("nome_completo") or pedido["nome"], pedido.get("usuario", ""), por="aprovado por você",
                  gerencia=pedido.get("gerencia", ""), matricula=pedido.get("matricula", ""),
-                 orgao=pedido.get("orgao", ""), lotacao="" if sigla == "-" else sigla)
+                 orgao=pedido.get("orgao", ""), lotacao=sigla)
         N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags_h(pedido['nome'])}</b> ({rotulo_nivel(nivel, {})}, "
-               f"{'sem caixa' if sigla == '-' else sigla}).",
+               f"{sigla if sigla in sei_unidades.perfis() else 'sem caixa: troque em Usuários se precisar'}).",
                botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "ur":                           # recusar pedido
         chat = int(resto)
@@ -943,9 +1016,6 @@ def tratar_botao_admin(acao, resto, msg_id):
                 gravar_usuarios(d)
                 N.enviar(f"📍 Sua caixa no Já SEI! mudou para <b>{sei_unidades.rotulo(sigla)}</b>.", html=True, chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
-    elif acao == "cv":                           # convite com a caixa escolhida
-        nivel, _, sigla = resto.partition(":")
-        cmd_convidar(nivel, "" if sigla == "-" else sigla)
     elif acao == "uy":                           # caixas extras: com lotação mexe nos extras (pode zerar); sem lotação (cadastro antigo) mexe nas `unidades` e nunca zera
         chat_s, _, sigla = resto.partition(":")
         with USUARIOS_TRAVA:
@@ -987,7 +1057,7 @@ def tratar_botao_admin(acao, resto, msg_id):
                    botoes={"remove_keyboard": True})
         cmd_usuarios(msg_id)
     elif acao == "uc":
-        cmd_convidar(resto)
+        cmd_convidar()
     elif acao == "uz":                           # suspender / reativar
         with USUARIOS_TRAVA:
             d = ler_usuarios()
@@ -1024,6 +1094,11 @@ def tratar_botao_admin(acao, resto, msg_id):
                     N.enviar("✍️ Agora você pode assinar documentos por aqui, com a sua senha a cada assinatura."
                            if u["pode_assinar"] else "🔒 A assinatura por aqui foi desativada para você.", chat=int(resto))
         cmd_usuarios(msg_id, detalhe=resto)
+    elif acao == "uv":                           # 💬 conversa: o que a pessoa digitou e o que o robô respondeu
+        alvo, _, pag = resto.partition(":")
+        if (alvo != "all" and not re.fullmatch(r"-?[0-9]{1,20}", alvo)) or not re.fullmatch(r"[0-9]{1,6}|txt", pag or "1"):
+            return
+        cmd_conversa(msg_id, None if alvo == "all" else alvo, pag or "1")
     elif acao == "at":
         alvo, _, pag = resto.partition(":")
         if pag and not re.fullmatch(r"[0-9]{1,9}", pag):

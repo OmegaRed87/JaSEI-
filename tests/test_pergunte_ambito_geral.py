@@ -489,8 +489,9 @@ class PergunteAmbitoGeral(unittest.TestCase):
             self.assertFalse(US.permitido("gerente", "/desempenho"))
             self.assertTrue(US.permitido("gerente", botao="pg:meu"))
             teclado = sei_bot.MN.teclado_fixo(123)["keyboard"]
-        self.assertTrue(teclado and all(len(linha) == 3 for linha in teclado))   # sem buraco
+        self.assertTrue(teclado and all(len(linha) == 3 for linha in teclado[:-1]))
         self.assertNotIn("Desempenho", str(teclado))
+        self.assertIn("📊 Estatísticas", str(teclado))      # 30/11: as próprias e as da caixa, sem comparar pessoas
         self.assertIn("aj:desempenho", str(sei_bot.MN.MENUS["admin"][1]))
         self.assertNotIn("desempenho", str(sei_bot.MN.MENUS["comandos"]).lower())
         with (U.usar("GERCON"), patch.object(N, "api"), patch.object(N, "enviar"),
@@ -500,11 +501,13 @@ class PergunteAmbitoGeral(unittest.TestCase):
               patch.object(N, "em_thread") as iniciar):
             msg = {"chat": {"id": 123}, "text": "/desempenho"}
             sei_bot.RO.tratar(msg)
-            for dado in ("ds:30", "dp:30:m123", "dr:2026-11:m123", "dq:2026-11:m123", "md:30", "go:meudes"):
+            for dado in ("ds:30", "dp:30:m123", "dr:2026-11:m123", "dq:2026-11:m123"):
                 sei_bot.RO.tratar_botao({"id": "1", "data": dado, "message": {"chat": {"id": 123}}})
             equipe.assert_not_called()
             proprio.assert_not_called()
             iniciar.assert_not_called()
+            sei_bot.RO.tratar_botao({"id": "1", "data": "md:30", "message": {"chat": {"id": 123}}})
+            proprio.assert_called_once()                    # 30/11: as próprias estatísticas são de todos com caixa
 
 
     def test_fila_revalida_suspensao_e_caixa_e_prossegue_se_o_aviso_falhar(self):
@@ -758,8 +761,11 @@ class PergunteAmbitoGeral(unittest.TestCase):
         for chat in (999, 123, 131, 132, 133):
             with self.subTest(chat=chat), patch.dict(vars(N.ATUAL), chat=chat):
                 teclado = sei_bot.MN.teclado_fixo(chat)["keyboard"]
-                if chat != 133:
+                if chat == 999:
                     self.assertTrue(teclado and all(len(linha) == 3 for linha in teclado))   # sem buraco
+                elif chat != 133:
+                    self.assertTrue(teclado and all(len(linha) == 3 for linha in teclado[:-1]))
+                    self.assertIn("Estatísticas", str(teclado))
                 else:
                     self.assertTrue(all(len(linha) <= 3 for linha in teclado))
                     self.assertNotIn("Pendências", str(teclado))
@@ -768,8 +774,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
               patch.object(sei_bot.MN, "garantir_teclado"), patch.object(N, "registrar"),
               patch.object(sei_bot.MN, "mostrar_menu") as menu):
             sei_bot.RO.tratar({"chat": {"id": 131}, "text": "📊 desempenho"})
-        menu.assert_not_called()
-        self.assertIn("administrador", enviar.call_args.args[0])
+        menu.assert_called_once_with("estatisticas", None)   # rótulo antigo leva às estatísticas dele
 
     def test_entrega_relatorios_filtrados_com_pdf_real(self):
         import shutil

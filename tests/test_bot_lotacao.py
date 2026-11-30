@@ -21,7 +21,8 @@ class LotacaoTests(unittest.TestCase):
         arq = self.base / "usuarios.json"
         arq.write_text(json.dumps(usuarios), encoding="utf-8")
         self.patches = [patch.object(U, "BASE", self.base), patch.object(sei_bot.US, "ARQ_USUARIOS", arq),
-                        patch.object(sei_bot.N, "CHAT_ID", 999)]
+                        patch.object(sei_bot.N, "CHAT_ID", 999),
+                        patch.object(sei_bot.US, "ARQ_PEDIDOS", self.base / "pedidos.json")]   # nunca o arquivo real
         for p in self.patches:
             p.start()
 
@@ -157,52 +158,98 @@ class LotacaoPorBotoesTests(unittest.TestCase):
     def _datas(chamada):
         return [b["callback_data"] for linha in chamada.kwargs["botoes"]["inline_keyboard"] for b in linha]
 
-    def test_ua_so_pergunta_a_caixa(self):
-        env, ed = self._botao("ua", "555:servidor")
-        self.assertIsNone(self._usuario(555))
-        datas = self._datas(ed.call_args)
-        for s in U.perfis():
-            self.assertIn(f"ul:555:servidor:{s}", datas)
-        self.assertIn("ul:555:servidor:-", datas)
+    def _pedido(self, chat, **campos):
+        self.addCleanup(dict.pop, sei_bot.US.PEDIDOS, chat, None)   # sem gravar: roda depois do tearDown
+        sei_bot.US.PEDIDOS[chat] = {"nome": "Caio", "usuario": "", "quando": time.time(), **campos}
 
-    def test_ul_grava_lotacao(self):
-        env, ed = self._botao("ul", "555:servidor:GERCON")
+    def test_ua_libera_com_a_caixa_do_cadastro(self):
+        """30/11: a pessoa escolhe a caixa no cadastro; o administrador só escolhe o nível."""
+        self._pedido(555, etapa="enviado", lotacao="GERCON")
+        env, ed = self._botao("ua", "555:servidor")
         u = self._usuario(555)
         self.assertEqual((u["nivel"], u["lotacao"]), ("servidor", "GERCON"))
-        self.assertNotIn("unidades", u)
         self.assertEqual(sei_bot.US.unidades_do_chat(555), ["GERCON"])
-        self.assertIn("GERCON", env.call_args_list[0][0][0])
+        self.assertIn("GERCON", ed.call_args[0][1])
 
-    def test_ul_sem_caixa(self):
-        env, ed = self._botao("ul", "555:servidor:-")
+    def test_pedido_antigo_sem_lotacao_usa_o_local(self):
+        self._pedido(555, etapa="enviado", gerencia="SEINFRA/GEREST")     # feito antes de 30/11
+        self._botao("ua", "555:servidor")
+        self.assertEqual(self._usuario(555)["lotacao"], "GEREST")
+
+    def test_ua_repetido_nao_sobrescreve(self):
+        self._pedido(555, etapa="enviado", lotacao="GERCON")
+        self._botao("ua", "555:servidor")
+        env, ed = self._botao("ua", "555:observador")       # segundo cartão do mesmo pedido
+        self.assertEqual((self._usuario(555)["nivel"], self._usuario(555)["lotacao"]), ("servidor", "GERCON"))
+        self.assertIn("já foi respondido", ed.call_args[0][1])
+
+    def test_ua_local_fora_das_caixas_fica_sem_caixa(self):
+        self._pedido(555, etapa="enviado", lotacao="")
+        env, ed = self._botao("ua", "555:servidor")
         self.assertNotIn("lotacao", self._usuario(555))
-        self.assertEqual(sei_bot.US.unidades_do_chat(555), [])
         self.assertIn("ainda não foi confirmada", env.call_args_list[0][0][0])
 
-    def test_ul_sigla_invalida_nao_grava(self):
-        self._botao("ul", "555:servidor:XXXX")
-        self.assertIsNone(self._usuario(555))
+    def test_cadastro_caixa_pelo_botao_ou_pelo_texto(self):
+        for resposta, sigla, gerencia in (("📐 GEREST", "GEREST", "SEINFRA/GEREST"), ("seinfra/gercon", "GERCON", "seinfra/gercon"),
+                                          ("SEINFRA/GERSOV", "", "SEINFRA/GERSOV"),
+                                          ("saí da GEREST, hoje estou na GERCON", "", "saí da GEREST, hoje estou na GERCON")):
+            self._pedido(777, etapa="gerencia")
+            with patch.object(sei_bot.N, "enviar") as env:
+                sei_bot.US.tratar_desconhecido({"chat": {"id": 777}, "from": {"first_name": "Caio"}}, resposta)
+            p = sei_bot.US.PEDIDOS[777]
+            self.assertEqual((p["lotacao"], p["gerencia"], p["etapa"]), (sigla, gerencia, "orgao"))
+            self.assertEqual(env.call_args.kwargs["botoes"], {"remove_keyboard": True})
 
-    def test_convidar_sem_lotacao_pergunta(self):
-        env, _ = self._botao("uc", "servidor")
+    def test_pergunta_da_caixa_traz_as_caixas(self):
+        self._pedido(777, etapa="nome")
+        with patch.object(sei_bot.N, "enviar") as env:
+            sei_bot.US.tratar_desconhecido({"chat": {"id": 777}, "from": {"first_name": "Caio"}}, "Caio Prado")
+        textos = [b["text"] for l in env.call_args.kwargs["botoes"]["keyboard"] for b in l]
+        self.assertEqual(textos, [U.rotulo(s) for s in U.perfis()])
+
+    def test_link_de_cadastro_sem_convite(self):
+        env, _ = self._botao("uc", "")
+        self.assertIn("https://t.me/bot", env.call_args[0][0])
         self.assertEqual(sei_bot.US.ler_usuarios()["convites"], {})
-        datas = self._datas(env.call_args)
-        self.assertIn("cv:servidor:GEREST", datas)
-        self.assertIn("cv:servidor:-", datas)
 
-    def test_convite_com_lotacao_e_start(self):
-        self._botao("cv", "servidor:GEREST")
-        conv = sei_bot.US.ler_usuarios()["convites"]
-        (codigo, c), = conv.items()
-        self.assertEqual((c["nivel"], c["lotacao"]), ("servidor", "GEREST"))
-        with patch.object(sei_bot.N, "enviar"), patch.object(sei_bot.MN, "continuar_cadastro"):
-            sei_bot.US.tratar_desconhecido({"chat": {"id": 777}, "from": {"first_name": "Caio"}}, f"/start {codigo}")
-        self.assertEqual(self._usuario(777)["lotacao"], "GEREST")
+    def test_estatisticas_de_todos_e_comparacao_so_do_admin(self):
+        """30/11: 📊 Estatísticas (as minhas, da caixa, planilha) para quem tem caixa; comparação só o administrador."""
+        with patch.object(sei_bot.N, "chat_atual", return_value=222):
+            for b in ("aj:estatisticas", "go:meudes", "md:7", "du:30", "go:planilha"):
+                self.assertTrue(sei_bot.US.permitido("servidor", botao=b), b)
+                self.assertTrue(sei_bot.US.permitido("observador", botao=b), b)
+            for b in ("ds:30", "dp:30:m1", "dr:2026-11:m1", "dq:2026-11:m1", "go:desempenho", "aj:desempenho"):
+                self.assertFalse(sei_bot.US.permitido("servidor", botao=b), b)
+        with patch.object(sei_bot.N, "chat_atual", return_value=111):     # sem caixa: nada de estatística
+            self.assertFalse(sei_bot.US.permitido("servidor", botao="du:30"))
+            self.assertFalse(sei_bot.US.permitido("servidor", botao="aj:estatisticas"))
 
-    def test_convite_sem_caixa(self):
-        self._botao("cv", "servidor:-")
-        (c,) = sei_bot.US.ler_usuarios()["convites"].values()
-        self.assertEqual(c["lotacao"], "")
+    def test_aprovado_sem_caixa_recebe_o_teclado_dele(self):
+        self._pedido(555, etapa="enviado", lotacao="")
+        env, _ = self._botao("ua", "555:servidor")        # quem aprova é o administrador (chat 999)
+        teclado = str(env.call_args_list[0].kwargs["botoes"])
+        self.assertNotIn("Estatísticas", teclado)
+        self.assertNotIn("Situação", teclado)              # antes vinha o teclado completo do administrador
+
+    def test_estatisticas_so_da_propria_caixa(self):
+        with patch.object(sei_bot.N, "chat_atual", return_value=222), patch.object(sei_bot.N, "enviar") as env, \
+                patch.object(sei_bot.N, "modulo_resumo") as res:
+            res.return_value.desempenho_unidade.return_value = "números"
+            with U.usar("GEREST"):
+                sei_bot.CM.cmd_estatisticas_unidade(30)
+            res.return_value.desempenho_unidade.assert_not_called()
+            with U.usar("GERCON"):
+                sei_bot.CM.cmd_estatisticas_unidade(30)
+            self.assertEqual(env.call_args[0][0], "números")
+
+    def test_inicio_tem_estatisticas(self):
+        with patch.object(sei_bot.N, "chat_atual", return_value=222):
+            datas = [b["callback_data"] for l in sei_bot.MN.botoes_inicio("servidor") for b in l]
+            admin = [b["callback_data"] for l in sei_bot.MN.botoes_inicio("admin") for b in l]
+        self.assertIn("aj:estatisticas", datas)
+        self.assertIn("aj:ajuda", datas)
+        self.assertNotIn("aj:estatisticas", admin)          # o administrador vê a comparação no 🔒 Admin
+        self.assertEqual(len(admin), 9)
 
     def test_ut_troca_lotacao_e_tira_dos_extras(self):
         env, _ = self._botao("ut", "222:GERAAM")
@@ -221,7 +268,7 @@ class LotacaoPorBotoesTests(unittest.TestCase):
         self.assertNotIn("unidades", u)
 
     def test_prefixos_so_admin(self):
-        for b in ("ul:1:servidor:GEREST", "cv:servidor:GEREST", "ut:1:GEREST"):
+        for b in ("ua:1:servidor", "uc:", "ut:1:GEREST"):
             self.assertFalse(sei_bot.US.permitido("gerente", botao=b))
 
     def test_uy_diretor_ignora_gerencias_da_diretoria(self):
@@ -307,8 +354,8 @@ class RevisaoFinalLotacaoTests(unittest.TestCase):
         self.assertEqual(sorted(sei_bot.R.responsaveis_pessoal("SEINFRA/GERSOV", "")), [401, 999])
         self.assertNotIn(403, sei_bot.R.responsaveis_pessoal("SEINFRA/GEREST", ""))   # com perfil, só a caixa vale
 
-    def test_ua_ul_malformado_nao_quebra(self):
-        for acao, resto in (("ua", "555:xx"), ("ua", "abc:servidor"), ("ul", "555:xx:GEREST"), ("ul", "abc:servidor:GEREST")):
+    def test_ua_malformado_nao_quebra(self):
+        for acao, resto in (("ua", "555:xx"), ("ua", "abc:servidor")):
             env, ed = self._botao(acao, resto)
             ed.assert_not_called()
         self.assertIsNone(self._usuario(555))

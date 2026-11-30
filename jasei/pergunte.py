@@ -406,6 +406,7 @@ def _responder_ja_sei(pergunta):
         corpo = cab + pedaco + (rodape if ultimo_pedaco else "")
         if i == 0:
             N.editar(msg, corpo, html=True, botoes=botoes if ultimo_pedaco else None, enriquecer=False)
+            N.conversa(N.chat_atual(), "robô", corpo)          # a resposta chega editando a mensagem: registra aqui
         else:
             N.enviar(corpo, html=True, botoes=botoes if ultimo_pedaco else None, enriquecer=False)
 

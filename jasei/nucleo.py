@@ -690,6 +690,7 @@ def enviar(texto, chat=None, html=False, botoes=None, previa="", *, enriquecer=T
                 ultimo = enviar(parte, chat=chat, html=True, botoes=botoes if i == len(partes) else None,
                                 previa=previa if i == len(partes) else (False if previa else ""), enriquecer=enriquecer)
             return ultimo
+    conversa(chat or chat_atual(), "robô", texto)
     opcoes_previa = json.dumps({"url": previa} if previa else {"is_disabled": True}) if previa or previa is False else None
     if opcoes_previa is None and LINK_DO_ROBO.search(texto):   # número clicável (t.me/<robô>?start=p_…): sem a prévia
         opcoes_previa = json.dumps({"is_disabled": True})        # do robô embaixo de cada mensagem (2026-11-26.7)
@@ -781,6 +782,7 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False, *,
 
 
 def enviar_arquivo(caminho, legenda=""):
+    conversa(chat_atual(), "robô", f"📎 {Path(caminho).name}" + (f" · {legenda}" if legenda else ""))
     try:
         tam = Path(caminho).stat().st_size
         resposta = api("sendDocument", {"chat_id": chat_atual(), "caption": legenda[:1000]}, arquivo=caminho,
@@ -1184,6 +1186,25 @@ def registrar(acao, detalhe=""):
         _anexar_log(ARQ_ATIVIDADE, linha, 5_000_000, 20000, 0o600)
     except Exception as e:
         print(f"(registro de atividade: {e})")
+
+
+ARQ_CONVERSAS = arquivo_privado("conversas.jsonl")
+
+
+def conversa(chat, quem, texto):
+    """30/11 (dono): o que as pessoas digitam e o que o robô responde, para o administrador consultar
+    (💬 Conversa no cartão do usuário). As conversas do próprio administrador ficam de fora."""
+    if not chat or not texto or str(chat) == str(CHAT_ID):
+        return
+    if "unittest" in sys.modules and not os.environ.get("SEI_EVENTOS_REAIS"):
+        return                                   # os testes não gravam no registro de produção
+    try:
+        linha = json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "chat": int(chat), "quem": quem,
+                            "texto": sem_tags(str(texto)).strip()[:1000]}, ensure_ascii=False)
+        # passou de 8 MB, fica com as 4.000 mais novas (~1–2 MB): o corte não se repete a cada mensagem
+        _anexar_log(ARQ_CONVERSAS, linha, 8_000_000, 4000, 0o600)
+    except Exception as e:
+        print(f"(registro de conversa: {e})")
 
 
 PASTA_LOGS = BASE / "logs"

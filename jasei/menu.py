@@ -39,7 +39,7 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-11-29-caixa-agrupada"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+TECLADO_VERSAO = "2026-11-30-estatisticas"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -49,7 +49,8 @@ def botoes_inicio(nivel, caixas=False):
     """Botões do 🏠 Início que esse nível pode usar, na ordem do teclado fixo (📍 Caixas só se caixas=True)."""
     linhas = MENUS["inicio"][1]
     if nivel == "admin":
-        return [*linhas[:2], [BOTAO_CAIXAS if caixas else linhas[-1][0], *LINHA_ADMIN_INICIO]]
+        # 📊 Estatísticas fica de fora: o administrador vê a comparação em 🔒 Admin → 📊 Desempenho (teclado 3×3)
+        return [*linhas[:2], [BOTAO_CAIXAS if caixas else linhas[-1][1], *LINHA_ADMIN_INICIO]]
     return [linha for l in linhas if (linha := [x for x in l if US.permitido(nivel or "", botao=x["callback_data"])])]
 
 
@@ -72,7 +73,7 @@ ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 nov
                  "🔎 buscar processo": "ask:buscar", "💬 pergunte ao já sei!": "ask:pergunta",
                  "📄 processo": "ask:processo", "📈 status": "/status", "🏠 início": "/ajuda", "📰 diário oficial": "/dom",
                  "❓ menu": "/ajuda", "📖 ajuda": "aj:ajuda", "📈 status": "/status",
-                 "📊 desempenho": "aj:desempenho", "📊 desempenho e planilha": "aj:desempenho", "⚙️ varrer e analisar": "aj:acoes",
+                 "📊 desempenho": "aj:estatisticas", "📊 desempenho e planilha": "aj:estatisticas", "⚙️ varrer e analisar": "aj:acoes",
                  "🛡️ administração": "aj:admin", "🔁 trocar caixa": "sx:?",
                  "🔄 atualizar e analisar": "aj:acoes", "🆕 novo processo": "np:inicio", "🔒 administração": "aj:admin",
                  "📍 trocar caixa": "sx:?", "📋 pendências": "go:painel",
@@ -120,7 +121,13 @@ MENUS = {
                # 29/11 (dono): Novidades, Meus processos e Pendências ficam juntos dentro da 📥 Caixa
                [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status")],
                 [N.b("📰 Diário", "dm:tela"), N.b("🔎 Buscar", "ask:buscar"), N.b("💬 Pergunte ao Já SEI!", "ask:pergunta")],
-                [N.b("ℹ️ Ajuda", "aj:ajuda")]]),
+                [N.b("📊 Estatísticas", "aj:estatisticas"), N.b("ℹ️ Ajuda", "aj:ajuda")]]),
+    "estatisticas": ("📊 <b>Estatísticas</b> · caixa {CAIXA}\n\n"
+                     "👤 <b>As minhas</b> · a sua movimentação no SEI em 7, 30 ou 90 dias\n"
+                     "🏢 <b>Da caixa</b> · os números da caixa somados (sem separar pessoas)\n"
+                     "🧮 <b>Planilha</b> · arquivo Excel com os processos da caixa, as análises e as saídas",
+                     [[N.b("👤 As minhas", "go:meudes"), N.b("🏢 Da caixa", "du:30")],
+                      [N.b("🧮 Planilha", "go:planilha"), N.b("🏠 Início", "aj:inicio")]]),
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
               "👤 <b>Meus processos</b> · os atribuídos a você\n"
@@ -243,7 +250,7 @@ MENUS = {
                  "/analisar · tudo · /analisar novidades · /analisar <i>nº</i> · /analisar pendentes <i>N</i>\n"
                  "/planilha · planilha Excel · /status · situação · /parar · interrompe a tarefa\n"
 
-                 "/usuarios · quem tem acesso · /convidar · link de convite (administrador)\n"
+                 "/usuarios · quem tem acesso · /convidar · link de cadastro (administrador)\n"
                  "/acompanhar <i>nº</i> <i>marcador</i> · acompanhar andamentos · /marcar <i>nº</i> <i>marcador</i> · /desacompanhar <i>nº</i> (administrador)\n"
                  "/dom · Diário Oficial: pesquisa, PDF e leitura · /dom 14/10 · /dom resumo <i>pedido</i>\n"
                  "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras monitoradas do Diário\n"

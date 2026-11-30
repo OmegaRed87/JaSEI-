@@ -41,6 +41,9 @@ import jasei.documentos as DC  # noqa: E402,F401
 import jasei.menu as MN  # noqa: E402,F401
 
 
+SENHA_PEDIDA = {}                              # chat → quando o robô esperava a senha de assinatura
+
+
 @FP.atendimento
 def tratar(msg):
     chat = msg.get("chat", {}).get("id")
@@ -59,6 +62,19 @@ def tratar(msg):
         return
     if msg.get("chat", {}).get("type", "private") != "private":
         return                                   # só conversas individuais (nada de grupos)
+    texto_digitado = msg.get("text") or ""
+    if (N.ESPERAS.get(chat) or {}).get("acao") == "senha_assinatura":
+        SENHA_PEDIDA[chat] = time.time()
+    if "message_id" not in msg:                  # botão que o roteador transforma em comando: não foi digitado
+        pass
+    elif chat in US.ler_usuarios()["recusados"]:     # recusado não enche o registro
+        pass
+    elif (time.time() - SENHA_PEDIDA.get(chat, 0) < 180 and texto_digitado and " " not in texto_digitado.strip()
+          and not texto_digitado.startswith("/")):  # a senha do SEI (ou a redigitada logo depois) nunca vai para o registro
+        N.conversa(chat, "pessoa", "[possível senha do SEI: não registrada]")
+    else:
+        N.conversa(chat, "pessoa", msg.get("text") or ("[arquivo] " + (msg.get("caption") or "")
+                                                       if msg.get("document") or msg.get("photo") else ""))
     nivel = US.nivel_de(chat)
     if not nivel:
         US.tratar_desconhecido(msg, texto)          # pede acesso ao administrador ou usa um convite
@@ -228,7 +244,7 @@ def tratar(msg):
         US.cmd_painel()
         return
     if comando == "/convidar":
-        US.cmd_convidar(texto.split()[1] if len(texto.split()) > 1 else "observador")
+        US.cmd_convidar()
         return
     if texto and not texto.startswith("/"):
         MN.texto_livre(texto, (msg.get("from") or {}).get("first_name", ""))
@@ -345,7 +361,7 @@ def tratar_botao(cq):
         GS.gravar_reuniao(datetime.now())
         N.editar(msg_id, "✅ Reunião encerrada. A próxima pauta mostra as mudanças a partir de agora.")
         return
-    if acao in ("ua", "ul", "ut", "cv", "ur", "um", "ug", "uy", "un", "ux", "uxs", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
+    if acao in ("ua", "ut", "uv", "ur", "um", "ug", "uy", "un", "ux", "uxs", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
         US.tratar_botao_admin(acao, resto, msg_id)
         return
     if acao in ("dm", "dmr", "dmp", "dml"):      # Diário Oficial do Município
@@ -379,7 +395,7 @@ def tratar_botao(cq):
         import jasei.midia as MI
         N.em_thread(MI.botao_video)
     elif acao == "aj":                           # menus da ajuda: edita a mesma mensagem
-        MN.mostrar_menu(resto, msg_id)
+        MN.mostrar_menu("desempenho" if resto == "estatisticas" and nivel == "admin" else resto, msg_id)
     elif acao == "cx" and resto.partition(":")[0] in ("continuar", "encerrar"):
         decisao, _, geracao = resto.partition(":")
         vigente = not geracao or re.fullmatch(r"[0-9]{1,12}", geracao)
@@ -431,7 +447,9 @@ def tratar_botao(cq):
             N.editar(msg_id, "✍️ Assinatura pedida. Acompanhe na mensagem a seguir.")
             RD.assinar(digitos, ordem)
     elif acao == "md":
-        CM.cmd_meu_desempenho(int(resto or 30), msg_id)
+        CM.cmd_meu_desempenho(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
+    elif acao == "du":                          # 🏢 estatísticas da caixa (somadas, sem comparar pessoas)
+        CM.cmd_estatisticas_unidade(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
     elif acao == "ca":
         MN.perguntar("correcao", resto)
     elif acao == "am":

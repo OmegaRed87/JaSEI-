@@ -2500,6 +2500,53 @@ def eventos_da_unidade(dias, unidade=None):
     return eventos, nomes
 
 
+def tempos_ate_enviar(dias):
+    """{servidor: [dias na unidade até enviar/concluir]} das saídas dos últimos N dias."""
+    tempos = {}
+    for arq in estado_dir().glob("*.json"):
+        if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
+            continue
+        e = ler_json(arq)
+        sd = e.get("saida") or {}
+        quando = data_flex(sd.get("data"))
+        if not sd.get("usuario") or not quando or (datetime.now() - quando).days > dias:
+            continue
+        reg_s = ler_json(Path(e.get("pasta", "") or "/nao") / "dados.json")
+        chegou = data_flex(reg_s.get("data_chegada"))
+        if chegou and quando >= chegou:
+            tempos.setdefault(sd["usuario"], []).append((quando - chegou).days)
+    return tempos
+
+
+def desempenho_unidade(dias=30):
+    """Números da unidade ativa somados, sem separar nem comparar servidores (📊 Estatísticas de quem não é o
+    administrador; a comparação entre pessoas fica em desempenho_mensagem, só do administrador)."""
+    todos, _ = eventos_da_unidade(dias)
+    desde = datetime.now() - __import__("datetime").timedelta(days=dias)
+    eventos = [e for e in todos if e["data"] >= desde and re.fullmatch(r"m\d+", e["usuario"] or "")]
+    cont = {}
+    for e in eventos:
+        cont[e["acao"]] = cont.get(e["acao"], 0) + 1
+    try:
+        caixa = processos_na_caixa()
+    except Exception:
+        caixa = []
+    atrib = [v for v in caixa if atribuido(v)]
+    antigos = sum(1 for v in atrib if v["Dias atribuído"].isdigit() and int(v["Dias atribuído"]) > 30)
+    tempos = [t for lista in tempos_ate_enviar(dias).values() for t in lista]
+    linhas = [f"🏢 <b>Estatísticas da {un()}</b> · últimos {dias} dias", "",
+              f"📥 {plural(len(caixa), 'processo')} na caixa agora",
+              f"📌 {len(atrib)} atribuídos" + (f" ({antigos} há mais de 30 dias)" if antigos else ""),
+              f"🧾 {len(eventos)} movimentações dos servidores no SEI",
+              "  ".join(f"{i} {cont[c]} {r}" for c, i, r, _ in ACOES if cont.get(c)) or "Nenhuma ação registrada no período."]
+    if tempos:
+        linhas.append(f"⏳ {round(sum(tempos) / len(tempos))} dias, em média, da chegada à unidade até o envio "
+                      f"({plural(len(tempos), 'saída')})")
+    linhas += ["", "<i>Conta o que aparece no histórico dos processos coletados: mostra movimentação, não mede a "
+                   "qualidade nem a complexidade do trabalho.</i>"]
+    return "\n".join(linhas)
+
+
 def desempenho_mensagem(dias=30, usuario=None):
     """Painel por servidor (ou detalhe de um servidor). Devolve (texto HTML, lista de servidores).
     2026-11-05.7: a lista traz todos os servidores da unidade (login m…) com movimentação nos últimos 180 dias, mesmo
@@ -2518,19 +2565,7 @@ def desempenho_mensagem(dias=30, usuario=None):
                     antigos[quem] = antigos.get(quem, 0) + 1
     except Exception:
         pass
-    tempos = {}                                  # dias na unidade até o servidor enviar/concluir
-    for arq in estado_dir().glob("*.json"):
-        if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
-            continue
-        e = ler_json(arq)
-        sd = e.get("saida") or {}
-        quando = data_flex(sd.get("data"))
-        if not sd.get("usuario") or not quando or (datetime.now() - quando).days > dias:
-            continue
-        reg_s = ler_json(Path(e.get("pasta", "") or "/nao") / "dados.json")
-        chegou = data_flex(reg_s.get("data_chegada"))
-        if chegou and quando >= chegou:
-            tempos.setdefault(sd["usuario"], []).append((quando - chegou).days)
+    tempos = tempos_ate_enviar(dias)
     rotulo = {c: (i, r) for c, i, r, _ in ACOES}
     if usuario:
         meus = sorted((e for e in eventos if e["usuario"] == usuario), key=lambda e: e["data"], reverse=True)
