@@ -2055,6 +2055,12 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
         await completo.click()
         await esperar_troca(page, antes, estado, timeout=20)
     linhas = await historico_nos_quadros(page)
+    if completo:          # 2026-11-30.5: histórico com 400+ andamentos demora a abrir; antes saíam só os 15 do resumo
+        fim = time.time() + 60
+        while len(linhas) < 50 and (await total_do_historico(page) or 0) > len(linhas) and time.time() < fim:
+            await asyncio.sleep(2)
+            checar_sessao(page, estado)
+            linhas = await historico_nos_quadros(page)
     tentar_parada = bool(PARAR_NO_CONHECIDO and anteriores)
 
     async def parar_aqui(pagina):

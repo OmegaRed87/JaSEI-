@@ -1409,8 +1409,9 @@ def medicoes_anteriores(numero, arq, painel, manual=False):
                          detalhe=", ".join(faltam), forcar=True)
         N.tarefa_atual().chrome = True
         try:
-            subprocess.run([N.PY, "sei_caixa.py", *faltam], cwd=N.BASE, env=N.env_unidade(),
-                           capture_output=True, text=True, timeout=30 * 60)
+            r = subprocess.run([N.PY, "sei_caixa.py", *faltam], cwd=N.BASE, env=N.env_unidade(),   # 2235-3: 15 min só ele
+                               capture_output=True, text=True, timeout=25 * 60 * len(faltam))
+            print(f"(medições anteriores de {numero}: leitura no SEI terminou com código {r.returncode})", flush=True)
         except Exception as e:
             print(f"(medições anteriores de {numero}: {e})", flush=True)
         finally:

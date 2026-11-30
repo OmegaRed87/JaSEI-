@@ -120,6 +120,18 @@ class HistoricoParcialTests(Base):
         self.assertEqual(30, len(self.ler(30, 30)))
         self.assertEqual(100, len(self.ler(100, None)))
 
+    def test_historico_completo_lento_espera_carregar(self):
+        # 2026-11-30.5: 26.18.000002235-3 (415 andamentos) saía com os 15 do resumo; espera a página completa
+        completo = AsyncMock()
+        leituras = AsyncMock(side_effect=[linhas(15), linhas(15), linhas(30)])
+        with patch.object(c, "clicar", AsyncMock()), patch.object(c, "urls_vis", lambda p: ()), \
+                patch.object(c, "esperar_troca", AsyncMock(return_value=True)), \
+                patch.object(c, "procurar", AsyncMock(return_value=completo)), \
+                patch.object(c, "historico_nos_quadros", leituras), patch.object(c, "checar_sessao", lambda *a: None), \
+                patch.object(c.asyncio, "sleep", AsyncMock()), \
+                patch.object(c, "total_do_historico", AsyncMock(return_value=30)):
+            self.assertEqual(30, len(asyncio.run(c.ler_andamentos(None, Arvore(), {}))))
+
 
 # 3 ------------------------------------------------------------------------------------------------
 class ArvorePastas:
