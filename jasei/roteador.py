@@ -375,7 +375,10 @@ def tratar_botao(cq):
     if dado == "go:usuarios":
         US.cmd_usuarios(msg_id)
         return
-    if acao == "aj":                             # menus da ajuda: edita a mesma mensagem
+    if dado == "aj:video":                       # 🎬 vídeo institucional (Ajuda)
+        import jasei.midia as MI
+        N.em_thread(MI.botao_video)
+    elif acao == "aj":                           # menus da ajuda: edita a mesma mensagem
         MN.mostrar_menu(resto, msg_id)
     elif acao == "cx" and resto.partition(":")[0] in ("continuar", "encerrar"):
         decisao, _, geracao = resto.partition(":")

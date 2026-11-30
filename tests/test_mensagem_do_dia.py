@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+import unittest.mock
 from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -65,6 +66,17 @@ class MensagemDoDiaTests(unittest.TestCase):
         for trecho in ("Atribuídos a você (3)", "?start=p_", "Estudo - Ponte", "┈", "Prazo hoje",
                        "Conferir &lt;projeto&gt;", "Em construção"):
             self.assertIn(trecho, msg)
+
+    def test_video_e_figurinha_so_no_dia_marcado_depois_da_mensagem(self):
+        import jasei.midia as MI
+        for quando, esperado in ((AGORA, 1), (AGORA.replace(day=1, month=12), 0)):
+            with patch.object(N, "MENSAGEM_DO_DIA_ATIVA", True), patch.object(N, "MIDIA_JUNTO_NO_DIA", "2026-11-30"), \
+                    patch.object(US, "ler_usuarios", return_value={"usuarios": {"101": self.cadastro["usuarios"]["101"]}}), \
+                    patch.object(MD, "montar", return_value=["oi"]), \
+                    patch.object(MI, "enviar_video") as video, patch.object(MI, "enviar_figurinha") as fig:
+                MD.enviar_mensagens(quando)
+            self.assertEqual(video.call_args_list, [unittest.mock.call(999), unittest.mock.call(101)] * esperado)   # dono + usuário
+            self.assertEqual(fig.call_count, 2 * esperado)
 
     def test_servidor_sem_atribuidos(self):
         msg, = MD.montar(101, AGORA)

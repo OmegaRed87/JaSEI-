@@ -197,6 +197,10 @@ def enviar_mensagens(agora):
                         break
                     progresso[chave] = "enviada" if indice == len(mensagens) else indice
                     gravar_atomico(arquivo, json.dumps({"dia": dia, "chats": progresso}), modo=0o600)
+                    if progresso[chave] == "enviada" and dia == N.MIDIA_JUNTO_NO_DIA:   # pedido do dono: 1 vez só
+                        import jasei.midia as MI
+                        MI.enviar_video(chat)
+                        MI.enviar_figurinha(chat)
             except Exception as e:
                 N.evento("erro", onde="mensagem_do_dia", erro=repr(e)[:300])
     finally:

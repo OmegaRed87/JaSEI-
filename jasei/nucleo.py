@@ -239,6 +239,7 @@ RELATORIO_ANUAL_ATIVO = True    # 📆 anual (PDF): o ano anterior, no 1º dia �
 RELATORIO_DIARIO_ESPERA_MIN = 90    # varredura ainda rodando no horário: espera até N min por ela antes de mandar
 MENSAGEM_DO_DIA_ATIVA = True        # aprovada pelo dono em 29/11 (com gênero do cadastro)
 MENSAGEM_DO_DIA_HORA = "07:00"
+MIDIA_JUNTO_NO_DIA = "2026-11-30"   # dono (29/11): só nesse dia, vídeo institucional + figurinha depois da mensagem
 
 # 🧭 Avaliação semanal dos agentes (2026-10-26.2): no dia do reinício do plano, no início de uma janela nova,
 # um agente de planejamento lê os logs da semana e sugere melhorias (só sugere; /melhorias roda na hora)
@@ -470,7 +471,7 @@ def _conexao_tg(timeout):
     return c
 
 
-def api(metodo, dados=None, arquivo=None, timeout=70):
+def api(metodo, dados=None, arquivo=None, timeout=70, campo="document"):
     """Chamada à API do Telegram reaproveitando a conexão (antes, cada chamada abria TCP+TLS do zero:
     ~0,6 s por chamada do Pi; reaproveitada, ~0,2 s). Erro HTTP sai como urllib.error.HTTPError, como antes."""
     import http.client, io
@@ -480,7 +481,7 @@ def api(metodo, dados=None, arquivo=None, timeout=70):
         corpo = b""
         for k, v in (dados or {}).items():
             corpo += f'--{limite}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
-        corpo += (f'--{limite}\r\nContent-Disposition: form-data; name="document"; '
+        corpo += (f'--{limite}\r\nContent-Disposition: form-data; name="{campo}"; '
                   f'filename="{Path(arquivo).name}"\r\nContent-Type: application/octet-stream\r\n\r\n').encode()
         corpo += Path(arquivo).read_bytes() + f"\r\n--{limite}--\r\n".encode()
         tipo = f"multipart/form-data; boundary={limite}"

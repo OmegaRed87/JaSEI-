@@ -177,6 +177,7 @@ MENUS = {
     "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA (Prefeitura de Goiânia).\n"
               "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
               [[N.b("📖 Como funciona", "aj:guia1"), N.b("⌨️ Comandos", "aj:comandos")],
+               [N.b("🎬 Vídeo institucional", "aj:video")],
                [N.b("🏛️ Painel web", "pg:meu"), N.b("🏠 Início", "aj:inicio")]]),
     "acoes": ("🔄 <b>Atualizar e analisar</b>\n\n"
               "Estas tarefas usam o SEI ou o Claude (a inteligência artificial que lê e redige) e rodam uma de "
