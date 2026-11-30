@@ -228,6 +228,7 @@ ACOMP_ATIVO = True
 RELATORIO_ATIVO = True          # 📊 relatório semanal em PDF (Tufte) para a gestão: semana anterior, de segunda a domingo
 RELATORIO_DIA = 0               # 0 = segunda-feira
 RELATORIO_HORA = "05:00"        # vai para o administrador e para quem estiver marcado em 👥 Usuários › 📊
+SERVIDORES_DONO_ATIVO = True
 RELATORIO_DIARIO_ATIVO = True   # 📅 relatório diário (mensagem; PDF só a pedido): chegadas, saídas (a resposta estava correta?) e o
 RELATORIO_DIARIO_HORA = "06:00" # que a unidade fez entre as duas últimas varreduras; vai para o administrador e para quem
 
@@ -236,7 +237,7 @@ RELATORIO_DIARIO_HORA = "06:00" # que a unidade fez entre as duas últimas varre
 RELATORIO_MENSAL_ATIVO = True   # 🗓️ mensal (PDF): o mês anterior, no 1º dia útil do mês, junto com o diário
 RELATORIO_ANUAL_ATIVO = True    # 📆 anual (PDF): o ano anterior, no 1º dia útil a partir de 2 de janeiro
 RELATORIO_DIARIO_ESPERA_MIN = 90    # varredura ainda rodando no horário: espera até N min por ela antes de mandar
-MENSAGEM_DO_DIA_ATIVA = False       # ligar após aprovação do administrador
+MENSAGEM_DO_DIA_ATIVA = True        # aprovada pelo dono em 29/11 (com gênero do cadastro)
 MENSAGEM_DO_DIA_HORA = "07:00"
 
 # 🧭 Avaliação semanal dos agentes (2026-10-26.2): no dia do reinício do plano, no início de uma janela nova,

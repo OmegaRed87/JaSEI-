@@ -12,6 +12,33 @@ from sei_texto import so_digitos
 _DIA = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _NOME_PROCESSO = re.compile(r"[0-9._-]+")
 
+CAMPO_SERVIDORES_DONO = "servidores_afetados"
+
+CAMPOS_SERVIDORES = ("servidor", "como", "documento")
+DADOS_PESSOAIS = re.compile(
+    r"\b(?:CPF|RG|matr[ií]cula|SIAPE|telefone|celular|e-?mail|endereço residencial|CID|laudo médico)\b"
+    r"|@|(?<!\d)(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11}|(?:\(\d{2}\)\s*)?\d{4,5}-\d{4})(?!\d)",
+    re.IGNORECASE,
+)
+
+
+def ocorrencias_servidores(itens):
+    """Aceita os três campos previstos e descarta ocorrências com identificadores pessoais reconhecíveis."""
+    if not isinstance(itens, list):
+        return []
+    ocorrencias = []
+    for item in itens:
+        if not isinstance(item, dict):
+            continue
+        campos = tuple(item.get(c) for c in CAMPOS_SERVIDORES)
+        if not all(isinstance(v, str) for v in campos):
+            continue
+        campos = tuple(" ".join(v.split()) for v in campos)
+        if all(v and not DADOS_PESSOAIS.search(v) for v in campos):
+            ocorrencias.append(campos)
+    return list(dict.fromkeys(ocorrencias))
+
+
 NUMERO_SEI = re.compile(r"(?<![0-9])(?:[0-9]{2}[._][0-9]{1,2}[._][0-9]{9}[-_][0-9]|[0-9]{13,17})(?![0-9])")
 
 

@@ -55,9 +55,9 @@ def cabecalho(chat, nivel, unidades):
     # nome_de usa o chat_id como fallback e um rótulo para o administrador.
     primeiro = nome.split()[:1] if chat != N.CHAT_ID and nome != str(chat) else []
     saudacao = f"Bom dia, {N.h_(primeiro[0])}!" if primeiro else "Bom dia!"
-    funcao = US.NIVEIS[nivel]
+    cadastro = US.ler_usuarios()["usuarios"].get(str(chat), {})
+    funcao = US.rotulo_nivel(nivel, cadastro)
     if nivel == "diretor":
-        cadastro = US.ler_usuarios()["usuarios"].get(str(chat), {})
         sede = sede_da_diretoria(cadastro)
         if sede:
             funcao += f" da {sede}"

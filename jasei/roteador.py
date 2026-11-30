@@ -345,7 +345,7 @@ def tratar_botao(cq):
         GS.gravar_reuniao(datetime.now())
         N.editar(msg_id, "✅ Reunião encerrada. A próxima pauta mostra as mudanças a partir de agora.")
         return
-    if acao in ("ua", "ur", "um", "uy", "un", "ux", "uxs", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
+    if acao in ("ua", "ur", "um", "ug", "uy", "un", "ux", "uxs", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
         US.tratar_botao_admin(acao, resto, msg_id)
         return
     if acao in ("dm", "dmr", "dmp", "dml"):      # Diário Oficial do Município

@@ -73,9 +73,9 @@ class MensagemDoDiaTests(unittest.TestCase):
     def test_cabecalho_com_primeiro_nome_e_funcao_por_nivel(self):
         self.cadastro["usuarios"]["101"]["nome"] = "  Carla & Silva  "
         for chat, nome, funcao in (
-            (101, "Carla", "Servidor da GEREST"),
+            (101, "Carla", "Servidor(a) da GEREST"),
             (102, "Gerente", "Gerente da GERCON"),
-            (103, "Diretor", "Diretor da DIRPPO · " + ", ".join(U.gerencias_da_diretoria("DIRPPO"))),
+            (103, "Diretor", "Diretor(a) da DIRPPO · " + ", ".join(U.gerencias_da_diretoria("DIRPPO"))),
         ):
             with self.subTest(chat=chat):
                 msg, = MD.montar(chat, AGORA)

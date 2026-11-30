@@ -407,7 +407,7 @@ def resposta_da_saida(pasta, saida=None, analise=None):
             return montar("incorreta", ponto(resto, "nao_conforme"))
         return montar("nao_revisada", "a revisão não conseguiu ler os documentos da resposta",
                       rotulo="resposta não verificável")
-    a = R.ler_json(mais_recente(pasta, "analise.json")) if pasta else {}
+    a = R.ler_analise_publica(mais_recente(pasta, "analise.json")) if pasta else {}
     a = a or analise or {}
     if saida and str(a.get("analisado_em") or "")[:10] > f"{saida:%Y-%m-%d}":
         a = {}                                    # análise feita depois da saída é de outra passagem: não julga esta
@@ -646,7 +646,7 @@ def processos(*, pode_ver=None):
         vistos.add(R.so_digitos(num))
         estado = R.ler_json(sei_unidades.raiz() / "estado" / f"{pasta.name}.json")
         ands = andamentos_de(reg, estado)
-        yield pasta, reg, estado, R.ler_json(pasta / "analise.json"), ands, passagens_de(reg, estado, ands)
+        yield pasta, reg, estado, R.ler_analise_publica(pasta / "analise.json"), ands, passagens_de(reg, estado, ands)
     for arq in sorted((sei_unidades.raiz() / "estado").glob("*.json")):
         if arq.name.startswith("_"):
             continue

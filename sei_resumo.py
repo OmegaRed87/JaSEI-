@@ -28,6 +28,7 @@ from datetime import date, datetime
 from pathlib import Path
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
+from sei_visibilidade import CAMPO_SERVIDORES_DONO
 
 
 def un():
@@ -140,12 +141,20 @@ def achar_pasta(numero):
     return None
 
 
+def ler_analise_publica(arq):
+    analise = ler_json(arq)
+    if not isinstance(analise, dict):
+        return {}
+    analise.pop(CAMPO_SERVIDORES_DONO, None)
+    return analise
+
+
 def analise_de(pasta, reg):
     """analise.json do dia; se o processo não teve andamento, a análise mais recente anterior."""
     if (pasta / "analise.json").exists():
-        return ler_json(pasta / "analise.json"), ""
+        return ler_analise_publica(pasta / "analise.json"), ""
     if (pasta / "analise_anterior.json").exists():          # há novidades ainda não incorporadas à análise
-        a = ler_json(pasta / "analise_anterior.json")
+        a = ler_analise_publica(pasta / "analise_anterior.json")
         if a:
             a["_anterior"] = True
             return a, "análise anterior (há novidades a analisar)"
@@ -154,7 +163,7 @@ def analise_de(pasta, reg):
                                reverse=True):
             arq = anterior / pasta.name / "analise.json"
             if arq.exists():
-                return ler_json(arq), f"análise de {anterior.name}"
+                return ler_analise_publica(arq), f"análise de {anterior.name}"
     return {}, "sem análise"
 
 

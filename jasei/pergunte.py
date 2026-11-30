@@ -4,7 +4,7 @@ import errno
 import functools
 import hashlib
 import sei_unidades
-from sei_visibilidade import NUMERO_SEI, raizes_das_caixas
+from sei_visibilidade import CAMPO_SERVIDORES_DONO, NUMERO_SEI, raizes_das_caixas
 from sei_texto import so_digitos  # noqa: E402
 import json
 import os
@@ -184,6 +184,19 @@ def _preparar_caixa(destino, atuais, ocultos):
 
     def vincular(origem, alvo):
         if origem.is_symlink() or not origem.is_file():
+            return
+        if origem.name in ("analise.json", "analise_anterior.json"):
+            try:
+                analise = json.loads(origem.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return
+            if not isinstance(analise, dict):
+                return
+            analise.pop(CAMPO_SERVIDORES_DONO, None)
+            conteudo = json.dumps(analise, ensure_ascii=False)
+            if not _cita_oculto(conteudo, ocultos):
+                alvo.parent.mkdir(parents=True, exist_ok=True)
+                alvo.write_text(conteudo, encoding="utf-8")
             return
         if ocultos:
             with origem.open(encoding="utf-8", errors="replace") as linhas:

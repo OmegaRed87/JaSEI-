@@ -5,6 +5,7 @@ import functools
 import hashlib
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
+from sei_visibilidade import CAMPO_SERVIDORES_DONO, CAMPOS_SERVIDORES, ocorrencias_servidores
 import fcntl
 import json
 import os
@@ -322,6 +323,9 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None):
         a["de_outra_unidade"] = ant["de_outra_unidade"]
         a["unidade"] = sei_unidades.ativa()
     a.setdefault("unidade", sei_unidades.ativa())
+    servidores = ocorrencias_servidores(a.pop(CAMPO_SERVIDORES_DONO, None))
+    if servidores:
+        a[CAMPO_SERVIDORES_DONO] = [dict(zip(CAMPOS_SERVIDORES, item)) for item in servidores]
     mover_leituras_para_confianca(a)                  # M-20261107-8
     N._gravar_json_atomico(arq, a, indent=2)
     try:

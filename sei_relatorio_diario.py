@@ -34,7 +34,7 @@ def pasta_pdf():
 import sei_resumo as R  # noqa: E402
 import sei_relatorio as S  # noqa: E402
 import sei_unidades
-from sei_visibilidade import limpar_dados, sem_referencias
+from sei_visibilidade import CAMPO_SERVIDORES_DONO, NUMERO_SEI, limpar_dados, ocorrencias_servidores, sem_referencias
 
 
 
@@ -550,12 +550,45 @@ def linha_servidor(u, s, nomes):
             f" <i>({plural(len(s['processos']), 'processo', 'processos')})</i>")
 
 
-def blocos(d, alerta=""):
+TITULO_SERVIDORES = "Servidores (só para você)"
+
+
+def servidores_na_janela(ini, fim):
+    """Busca também análises atualizadas na janela em pastas de coletas anteriores."""
+    encontrados = {}
+    for arq in (sei_unidades.raiz() / "caixa").glob("????-??-??/*/analise.json"):
+        if any(p.is_symlink() for p in (arq, arq.parent, arq.parent.parent)):
+            continue
+        if not NUMERO_SEI.fullmatch(arq.parent.name):
+            continue
+        analise = R.ler_json(arq)
+        if not isinstance(analise, dict) or CAMPO_SERVIDORES_DONO not in analise:
+            continue
+        try:
+            quando = datetime.fromisoformat(analise.get("analisado_em", ""))
+        except (TypeError, ValueError):
+            continue
+        if quando.tzinfo is not None or not ini <= quando < fim:
+            continue
+        numero = R.formatar_numero(arq.parent.name)
+        itens = ocorrencias_servidores(analise[CAMPO_SERVIDORES_DONO])
+        if itens and (numero not in encontrados or quando > encontrados[numero][0]):
+            encontrados[numero] = quando, _unidade(), itens
+    return [(numero, unidade, itens) for numero, (_, unidade, itens) in sorted(encontrados.items())]
+
+
+def blocos(d, alerta="", *, servidores=()):
     """O relatório em pedaços de HTML; montar_mensagens junta os pedaços em mensagens do Telegram."""
     nomes = d["nomes"]
     data = titulo_dos_dias(d["dias"]) or "Sem dia útil na janela"
     b = [f"📊 <b>Relatório diário · {h(unidade_curta(_unidade()))} · {h(data)}</b>\n"
          f"{plural(len(d['chegadas']), 'entrada', 'entradas')} · {plural(len(d['saidas']), 'saída', 'saídas')}"]
+    if servidores:
+        b.append(f"\n👤 <b>{TITULO_SERVIDORES}</b>")
+        for numero, unidade, itens in servidores:
+            b.append(f"{R.numero_clicavel(numero)} · {h(unidade)}")
+            b.extend(f"• <b>{h(servidor)}</b> — {h(como)}\n<i>{h(documento)}</i>"
+                     for servidor, como, documento in itens)
     atencao = pede_atencao(d)
     if alerta or atencao:
         itens = ([alerta] if alerta else []) + atencao[:MAX_LINHAS_MSG]
@@ -606,7 +639,7 @@ def tex_resposta(x):
     return txt
 
 
-def gerar_tex(d, *, pode_ver=None):
+def gerar_tex(d, *, pode_ver=None, servidores=(), bot_nome=""):
     esc = S.esc
     nomes = d["nomes"]
     est_ini, est_fim = d["ini_v"]["de"], d["fim_v"]["de"]
@@ -624,6 +657,16 @@ def gerar_tex(d, *, pode_ver=None):
     a(r"\end{kpis}")
     if d["aviso_coleta"]:
         a(rf"\aviso{{\textbf{{Coleta incompleta}}: {esc(d['aviso_coleta'])}.}}")
+
+    if servidores:
+        a(rf"\section{{{esc(TITULO_SERVIDORES)}}}")
+        for numero, unidade, itens in servidores:
+            rotulo = esc(numero)
+            if bot_nome:
+                rotulo = rf"\href{{https://t.me/{bot_nome}?start=p_{R.so_digitos(numero)}}}{{{rotulo}}}"
+            a(rf"\textbf{{{rotulo}}} · {esc(unidade)}\par")
+            for servidor, como, documento in itens:
+                a(rf"{esc(servidor)} — {esc(como)} ({esc(documento)})\par")
 
     a(rf"\section{{Chegadas ({len(d['chegadas'])})}}")
     if d["chegadas"]:
@@ -706,14 +749,17 @@ def gerar_tex(d, *, pode_ver=None):
                              "\n".join(c), d["gerado"])
 
 
-def gerar_pdf(d, *, diretorio=None, pode_ver=None):
+def gerar_pdf(d, *, diretorio=None, pode_ver=None, servidores=(), bot_nome=""):
     """Compila o PDF do relatório. Devolve (caminho, erro)."""
     dia = (d["dias"][-1] if d["dias"] else d["fim"].date()).isoformat()
-    if pode_ver is not None and diretorio is None:
-        raise ValueError("Informe um diretório próprio para o PDF filtrado.")
+    if (pode_ver is not None or servidores) and diretorio is None:
+        raise ValueError("Informe um diretório próprio para o PDF destinado a um chat específico.")
     pasta = diretorio or pasta_pdf()
     destino = pasta / f"relatorio_diario_{dia}.pdf"
-    tex = sem_referencias(gerar_tex(d, **({"pode_ver": pode_ver} if pode_ver is not None else {})), pode_ver)
+    opcoes = {"pode_ver": pode_ver} if pode_ver is not None else {}
+    if servidores:
+        opcoes.update(servidores=servidores, bot_nome=bot_nome)
+    tex = sem_referencias(gerar_tex(d, **opcoes), pode_ver)
     pasta.mkdir(parents=True, exist_ok=True)
     gravar_atomico(pasta / f"relatorio_diario_{dia}.tex", tex)
     ok, erro = S.compilar(tex, destino)
@@ -754,25 +800,37 @@ def montar_mensagens(pedacos, limite=LIMITE_MSG):
     return msgs
 
 
-def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None, *, pode_ver=None, diretorio=None):
+def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None, *, pode_ver=None, diretorio=None, destinatario=None):
     """(mensagens, corte final, caminho do PDF ou None) ou (None, motivo, None) quando não há varredura nova."""
-    if pdf and pode_ver is not None and diretorio is None:
-        raise ValueError("Informe um diretório próprio para o PDF filtrado.")
+    relatorio_dono, bot_nome = False, ""
+    if destinatario is not None:
+        from jasei import nucleo as N
+
+        if N.SERVIDORES_DONO_ATIVO and N.CHAT_ID and destinatario == N.CHAT_ID and pode_ver is None:
+            relatorio_dono = True
+            bot_nome = N.BOT_NOME
+    if pdf and (pode_ver is not None or relatorio_dono) and diretorio is None:
+        raise ValueError("Informe um diretório próprio para o PDF destinado a um chat específico.")
     j = janela(desde=desde, dia=dia)
     if not j:
         return None, "sem varredura nova", None
     d = dados(*j, **({"pode_ver": pode_ver} if pode_ver is not None else {}))
+    servidores = servidores_na_janela(d["ini"], d["fim"]) if relatorio_dono else []
+    privativo = {"servidores": servidores, "bot_nome": bot_nome} if servidores else {}
     caminho = None
     if pdf:
         try:
             caminho, erro = gerar_pdf(d, **({"diretorio": diretorio} if diretorio is not None else {}),
-                                      **({"pode_ver": pode_ver} if pode_ver is not None else {}))
+                                      **({"pode_ver": pode_ver} if pode_ver is not None else {}), **privativo)
             if not caminho:
-                print(f"(PDF do relatório diário: {erro})", file=sys.stderr)
+                detalhe = "falha ao compilar a versão do dono" if servidores else erro
+                print(f"(PDF do relatório diário: {detalhe})", file=sys.stderr)
         except Exception as e:
-            print(f"(PDF do relatório diário: {e!r})", file=sys.stderr)
+            detalhe = type(e).__name__ if servidores else repr(e)
+            print(f"(PDF do relatório diário: {detalhe})", file=sys.stderr)
     alerta = alerta_prazos() if alerta_prazos else ""
-    return montar_mensagens([sem_referencias(b, pode_ver) for b in blocos(d, alerta)]), j[1]["corte"], caminho
+    pedacos = blocos(d, alerta, servidores=servidores) if servidores else blocos(d, alerta)
+    return montar_mensagens([sem_referencias(b, pode_ver) for b in pedacos]), j[1]["corte"], caminho
 
 
 def main():

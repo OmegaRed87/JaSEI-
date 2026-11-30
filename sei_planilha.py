@@ -34,7 +34,7 @@ from openpyxl.formatting.rule import ColorScaleRule, FormulaRule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 import sei_unidades
-from sei_visibilidade import limpar_dados
+from sei_visibilidade import CAMPO_SERVIDORES_DONO, limpar_dados
 
 BASE = Path.home() / "sei_coleta"
 DIAS_NOVO = 7      # autuado há até N dias  -> "Novo"
@@ -85,11 +85,17 @@ def texto(v):
     return "" if v is None else str(v)
 
 
+def _ler_analise(arq):
+    analise = json.loads(arq.read_text(encoding="utf-8"))
+    analise.pop(CAMPO_SERVIDORES_DONO, None)
+    return analise
+
+
 def analise_de(pasta_proc, dia, novidade):
     arq = pasta_proc / "analise.json"
     if arq.exists():
         try:
-            return json.loads(arq.read_text(encoding="utf-8")), ""
+            return _ler_analise(arq), ""
         except Exception:                          # arquivo truncado/ilegível = sem análise (como sei_resumo.ler_json)
             return {}, "sem análise"
     if novidade in ("sem mudança", "sem andamento"):
@@ -97,7 +103,7 @@ def analise_de(pasta_proc, dia, novidade):
             arq = anterior / pasta_proc.name / "analise.json"
             if arq.exists():
                 try:
-                    return json.loads(arq.read_text(encoding="utf-8")), f"análise de {anterior.name}"
+                    return _ler_analise(arq), f"análise de {anterior.name}"
                 except Exception:
                     continue
     return {}, "sem análise"

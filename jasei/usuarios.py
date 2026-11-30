@@ -41,6 +41,18 @@ ARQ_USUARIOS = N.arquivo_privado("usuarios.json")
 # matrícula e senha. Gerente: o mesmo, com o relatório da sua gerência. Servidor: ler, pedir análises, criar e assinar.
 # Observador: só observa.
 NIVEIS = {"diretor": "Diretor", "gerente": "Gerente", "servidor": "Servidor", "observador": "Observador"}
+GENEROS = {"f": "Feminino", "m": "Masculino", "-": "Não informado"}
+
+
+def rotulo_nivel(nivel, cadastro):
+    if nivel in ("servidor", "diretor"):
+        base = NIVEIS[nivel]
+        genero = cadastro.get("genero")
+        sufixo = "a" if genero == "f" else "" if genero == "m" else "(a)"
+        return base + sufixo
+    return NIVEIS.get(nivel, nivel)
+
+
 NIVEIS_ANTIGOS = {"consulta": "observador", "completo": "servidor", "colaborador": "servidor"}
 DESCR_NIVEL = {"diretor": "relatórios da unidade e das gerências que chefia; lê processos, pede análises (com aprovação "
                           "do administrador), cria documentos e assina com a sua matrícula e senha",
@@ -119,7 +131,7 @@ BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
 BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "md:", "go:desempenho", "go:meudes", "aj:desempenho")
-BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ul:", "cv:", "ut:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
+BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "uh:", "ua:", "ul:", "cv:", "ut:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
@@ -355,7 +367,8 @@ def avisar_bloqueio(botao=""):
     elif sem_caixa(N.chat_atual()):
         texto = MSG_SEM_CAIXA
     else:
-        texto = (f"🔒 Esta função é do administrador.\nO seu nível de acesso é <b>{NIVEIS.get(nivel, nivel)}</b>: "
+        cadastro = ler_usuarios()["usuarios"].get(str(N.chat_atual()), {})
+        texto = (f"🔒 Esta função é do administrador.\nO seu nível de acesso é <b>{rotulo_nivel(nivel, cadastro)}</b>: "
                  f"{DESCR_NIVEL.get(nivel, '')}. Se precisar dela, peça ao administrador."
                  if nivel in NIVEIS else "🔒 Esta função é do administrador.")
     linha = [N.b("🏠 Início", "aj:inicio")] if sem_caixa(N.chat_atual()) else [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]
@@ -550,7 +563,7 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
     primeiro = nome.split()[0] if nome else ""
     caixa = (f"Sua caixa é a <b>{sei_unidades.rotulo(lotacao)}</b>." if lotacao in sei_unidades.perfis()
              else "Sua lotação ainda não foi confirmada pelo administrador; até lá você só consulta processos públicos pelo número.")
-    N.enviar(f"✅ <b>Acesso liberado{', ' + primeiro if primeiro else ''}</b> (nível {NIVEIS[nivel]})\n{caixa}\n"
+    N.enviar(f"✅ <b>Acesso liberado{', ' + primeiro if primeiro else ''}</b> (nível {rotulo_nivel(nivel, u)})\n{caixa}\n"
            f"O Já SEI! é o assistente das caixas do SEI da SEINFRA. Com este nível você: {DESCR_NIVEL[nivel]}.\n"
            "Use os botões do teclado, logo abaixo, ou toque em 🏠 Início.", html=True, botoes=MN.teclado_fixo(chat), chat=chat)
     MN.continuar_cadastro(chat)
@@ -570,7 +583,7 @@ def tratar_desconhecido(msg, texto):
             gravar_usuarios(d)
             if conv and time.time() < conv["ate"]:
                 conceder(chat, conv["nivel"], nome, usuario, por="convite", lotacao=conv.get("lotacao", ""))
-                N.enviar(f"👤 <b>{N.sem_tags_h(nome)}</b> {usuario} entrou pelo convite ({NIVEIS[conv['nivel']]}).",
+                N.enviar(f"👤 <b>{N.sem_tags_h(nome)}</b> {usuario} entrou pelo convite ({rotulo_nivel(conv['nivel'], {})}).",
                        html=True, chat=N.CHAT_ID,
                        botoes={"inline_keyboard": [[N.b("👥 Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
                 return
@@ -755,7 +768,7 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                  f"📍 {N.sem_tags_h(u.get('gerencia') or 'local não informado')} · "
                  f"matrícula {N.sem_tags_h(u.get('matricula') or 'não informada')} · "
                  f"órgão {N.sem_tags_h(u.get('orgao') or 'não informado')}\n"
-                 f"Nível: <b>{NIVEIS.get(u['nivel'], u['nivel'])}</b> — {DESCR_NIVEL.get(u['nivel'], '')}\n"
+                 f"Nível: <b>{rotulo_nivel(u['nivel'], u)}</b> — {DESCR_NIVEL.get(u['nivel'], '')}\n"
                  f"📍 Lotação: <b>{u.get('lotacao') or 'não confirmada'}</b>\n"
                  + (f"👤 Chefia: <b>{N.sem_tags_h(', '.join(u.get('chefia') or []) or u.get('gerencia') or '—')}</b>\n"
                     if u.get("nivel") == "diretor" else "")
@@ -768,7 +781,11 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                  f"⏳ Última atividade: {ult[8:10] + '/' + ult[5:7] + ' ' + ult[11:16] if ult else 'nenhuma'}"
                  f" · {N.plural(n7, 'ação', 'ações')} em 7 dias\n\n<i>Toque num nível para trocar.</i>")
         niveis = [N.b(("✅ " if u["nivel"] == n else "") + r, f"un:{detalhe}:{n}") for n, r in NIVEIS.items()]
-        botoes = [niveis[:2], niveis[2:]]
+        genero = u.get("genero")
+        genero = genero if genero in ("f", "m") else "-"
+        botoes = [niveis[:2], niveis[2:],
+                  [N.b(("✅ " if genero == g else "") + rotulo, f"ug:{detalhe}:{g}")
+                   for g, rotulo in GENEROS.items()]]
         rel_bts = []
         if recebe_relatorios(u):
             rel_bts += [N.b(("✅ " if u.get("relatorio") else "📑 ") + "Semanal", f"uq:{detalhe}"),
@@ -801,7 +818,7 @@ def cmd_usuarios(msg_id=None, detalhe=None):
             ult, n7 = ativ.get(c, ("", 0))
             acoes7 = N.plural(n7, "ação", "ações")
             linhas.append(f"{'🔒' if u.get('suspenso') else '👤'} <b>{N.sem_tags_h(u['nome'])}</b>"
-                          + f" · {NIVEIS.get(u['nivel'], u['nivel'])}"
+                          + f" · {rotulo_nivel(u['nivel'], u)}"
                           + (" ✍️" if u.get("pode_assinar") else "")
                           + (f" · {N.sem_tags_h(u['gerencia'])}" if u.get("gerencia") else "")
                           + f" · <i>{(ult[8:10] + '/' + ult[5:7]) if ult else 'sem uso'}{f', {acoes7} em 7 dias' if n7 else ''}</i>")
@@ -870,7 +887,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         if nivel not in NIVEIS or not chat_s.lstrip("-").isdigit():   # callback malformado
             return
         pedido = PEDIDOS.get(int(chat_s)) or {"nome": chat_s}
-        N.editar(msg_id, f"👤 <b>{N.sem_tags_h(pedido['nome'])}</b> ({NIVEIS[nivel]}): em qual <b>caixa</b> ela vai trabalhar?",
+        N.editar(msg_id, f"👤 <b>{N.sem_tags_h(pedido['nome'])}</b> ({rotulo_nivel(nivel, {})}): em qual <b>caixa</b> ela vai trabalhar?",
                botoes={"inline_keyboard": _botoes_caixa(f"ul:{chat_s}:{nivel}")})
     elif acao == "ul":                           # caixa escolhida: agora sim libera
         chat_s, _, resto2 = resto.partition(":")
@@ -884,7 +901,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         conceder(chat, nivel, pedido.get("nome_completo") or pedido["nome"], pedido["usuario"], por="aprovado por você",
                  gerencia=pedido.get("gerencia", ""), matricula=pedido.get("matricula", ""),
                  orgao=pedido.get("orgao", ""), lotacao="" if sigla == "-" else sigla)
-        N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags_h(pedido['nome'])}</b> ({NIVEIS[nivel]}, "
+        N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags_h(pedido['nome'])}</b> ({rotulo_nivel(nivel, {})}, "
                f"{'sem caixa' if sigla == '-' else sigla}).",
                botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "ur":                           # recusar pedido
@@ -899,6 +916,20 @@ def tratar_botao_admin(acao, resto, msg_id):
         N.enviar("🔒 Seu pedido de acesso ao Já SEI! não foi aprovado.", chat=chat)
     elif acao == "um":
         cmd_usuarios(msg_id, detalhe=resto)
+    elif acao == "ug":
+        chat_s, _, genero = resto.partition(":")
+        if genero not in GENEROS or not re.fullmatch(r"-?[0-9]{1,20}", chat_s):
+            return
+        with USUARIOS_TRAVA:
+            d = ler_usuarios()
+            u = d["usuarios"].get(chat_s)
+            if u is not None:
+                if genero == "-":
+                    u.pop("genero", None)
+                else:
+                    u["genero"] = genero
+                gravar_usuarios(d)
+        cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "ut":                           # trocar a lotação (caixa principal)
         chat_s, _, sigla = resto.partition(":")
         with USUARIOS_TRAVA:
@@ -938,7 +969,7 @@ def tratar_botao_admin(acao, resto, msg_id):
                 u["nivel"] = nivel
                 u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # só diretor/gerente da unidade
                 gravar_usuarios(d)
-                N.enviar(f"👤 Seu nível de acesso ao Já SEI! mudou para <b>{NIVEIS[nivel]}</b>: {DESCR_NIVEL[nivel]}.", html=True,
+                N.enviar(f"👤 Seu nível de acesso ao Já SEI! mudou para <b>{rotulo_nivel(nivel, u)}</b>: {DESCR_NIVEL[nivel]}.", html=True,
                        chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "ux":                           # remover: confirma antes (botão fica ao lado de 📋 Atividade; agy U3)
@@ -1032,7 +1063,7 @@ def pedir_aprovacao(chat, botao="", texto=""):
         N._gravar_json_atomico(ARQ_APROVACOES, pend)
     N.evento("aprovacao", etapa="pedido", id=pid, chat=chat, o_que=o_que[:150])
     u = ler_usuarios()["usuarios"].get(str(chat)) or {}
-    N.enviar(f"👤 <b>Pedido de análise</b>\n{N.h_(nome_de(chat))} · {NIVEIS.get(u.get('nivel'), '')}"
+    N.enviar(f"👤 <b>Pedido de análise</b>\n{N.h_(nome_de(chat))} · {rotulo_nivel(u.get('nivel', ''), u)}"
            + (f" · {N.h_(u.get('gerencia'))}" if u.get("gerencia") else "") + f"\nPedido: {N.h_(o_que)}\n\n"
            "<i>Usa o limite de uso do Claude.</i>", html=True, chat=N.CHAT_ID,
            botoes={"inline_keyboard": [[N.b("✅ Aprovar", f"apv:s:{pid}"), N.b("❌ Recusar", f"apv:n:{pid}")]]})
