@@ -1,6 +1,7 @@
 """Entrada e histórico do Pensar junto por pessoa, processo e unidade."""
 import json
 import os
+import re
 import threading
 import time
 from contextvars import ContextVar
@@ -25,6 +26,7 @@ ACESSO_CAIXA_MUDOU = "🔒 O acesso à caixa deste processo mudou. Abra o cartã
 
 BUFFER: dict[int, list[str]] = {}
 RODANDO: dict[int, bool] = {}
+PARA_DOCUMENTO: dict[tuple[int, str], tuple[str, str]] = {}
 _temporizadores: dict[int, threading.Timer] = {}
 _trava_buffer = threading.Lock()
 _fim_na_fila = ContextVar("fim_do_turno_na_fila", default=None)
@@ -50,6 +52,37 @@ def _carregar(caminho: Path) -> dict:
 
 def carregar(chat: int, digitos: str) -> dict:
     return _carregar(arquivo(chat, digitos))
+
+
+def resumo_para_documento(hist: dict, *, ocultos=frozenset()) -> str:
+    """Extrai os pontos contestados e o começo das respostas para orientar a minuta."""
+    pontos = [p["ponto"] for p in hist["pontos"] if not PG._cita_oculto(p["ponto"], ocultos)]
+    respostas = [re.split(r"(?<=[.!?])\s+|\n", t["texto"].strip(), maxsplit=1)[0]
+                 for t in hist["turnos"] if t["quem"] == "claude"
+                 and not PG._cita_oculto(t["texto"], ocultos)]
+    linhas = [shorten(texto, width=300, placeholder="…") for texto in pontos + respostas if texto.strip()]
+    resumo = "\n".join(linhas)
+    return resumo if len(resumo) <= 1500 else resumo[:1499].rstrip() + "…"
+
+
+def levar_para_documento(digitos: str, msg_id=None) -> None:
+    if not re.fullmatch(r"[0-9]{13,14}", digitos):
+        return
+    chat, unidade = N.chat_atual(), sei_unidades.ativa()
+    if not US.permitido(US.nivel_de(chat), botao=f"px:{digitos}"):
+        US.avisar_bloqueio(f"px:{digitos}")
+        return
+    aviso = _aviso_sem_acesso(chat, digitos, unidade)
+    if aviso:
+        N.enviar(aviso)
+        return
+    resumo = resumo_para_documento(carregar(chat, digitos), ocultos=PG.restritos_ocultos(chat, None))
+    chave = chat, unidade
+    if resumo:
+        PARA_DOCUMENTO[chave] = (digitos, resumo)
+    else:
+        PARA_DOCUMENTO.pop(chave, None)
+    RD.menu_produzir(digitos, None)       # revisor: em mensagem nova; msg_id é a resposta do Claude
 
 
 def acrescentar(chat: int, digitos: str, quem: str, texto: str, ocultos: set[str]) -> None:
@@ -662,6 +695,7 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
     if any(PG._cita_oculto(pedaco, ocultos) for pedaco in pedacos):
         pedacos = ["Os dados disponíveis são insuficientes para responder a esta pergunta."]
         resposta, ponto = pedacos[0], None
+    _gravar_turno(chat, digitos, mensagem, resposta, ponto, mtime, hist, ocultos)
     botoes = [N.b("🚪 Sair", f"pjs:{digitos}")]
     if ponto and not pessoal:
         botoes.append(N.b("🔎 Ouvir outros modelos", f"pjo:{digitos}"))
@@ -676,7 +710,6 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
         else:
             N.enviar(corpo, html=True, botoes=teclado, enriquecer=False)
         N.conversa(chat, "robô", corpo)
-    _gravar_turno(chat, digitos, mensagem, resposta, ponto, mtime, hist, ocultos)
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
@@ -687,6 +720,7 @@ import jasei.analise as AN  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.fila_pedidos as FP  # noqa: E402
+import jasei.redacao as RD  # noqa: E402
 
 # A fila dá precedência aos processos na deduplicação. O turno usa uma chave
 # própria e confere o acesso ao processo em _executar_turno.

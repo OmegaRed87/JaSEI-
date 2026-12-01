@@ -549,11 +549,7 @@ def _responder_pergunta(texto):
         G.iniciar_pacote(digitos, modalidade, texto)
         return True
     if acao == "orientacao_minuta":
-        m = RD.ler_minuta(extra)
-        if m:
-            m["pedido_usuario"] = texto
-            RD.gravar_minuta(m)
-            RD.iniciar_redacao(extra)
+        RD.orientar_minuta(extra, texto, resumo=espera.get("resumo_conversa", ""))
         return True
     if acao == "conf_minuta":
         mid, _, n = extra.rpartition(":")

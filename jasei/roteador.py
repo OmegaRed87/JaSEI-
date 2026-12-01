@@ -381,6 +381,9 @@ def tratar_botao(cq):
     if acao == "px":                             # 📝 produzir documento: escolher qual
         RD.menu_produzir(resto, msg_id)
         return
+    if acao == "pjd":
+        PJ.levar_para_documento(resto, msg_id)
+        return
     if acao in ("np", "pt", "pp", "pn", "pnx", "pnm"):               # processo novo e peça técnica pelos modelos
         PN.tratar_botao_novo(acao, resto, msg_id)
         return
