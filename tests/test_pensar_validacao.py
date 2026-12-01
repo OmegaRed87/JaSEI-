@@ -15,6 +15,10 @@ NUMERO = "25.18.000003075-0"
 
 
 class ValidacaoDoPonto(unittest.TestCase):
+    def _ao_servidor(self):
+        """Última mensagem ao servidor (depois dela vem a confirmação ao administrador, 2026-12-01.7)."""
+        return [c for c in self.enviar.call_args_list if c.kwargs.get("chat") == 125][-1]
+
     def setUp(self):
         temporaria = tempfile.TemporaryDirectory()
         self.addCleanup(temporaria.cleanup)
@@ -85,7 +89,7 @@ class ValidacaoDoPonto(unittest.TestCase):
         self.gravar()
         PZ.validar("s", D, None)
         self.assertFalse(self.correcao.exists())
-        self.assertIn("não procede", self.enviar.call_args.args[0])
+        self.assertIn("não procede", self._ao_servidor().args[0])
 
     def test_repetir_validacao_reenvia_so_resposta_que_falhou(self):
         self.registro["pontos"].append({**self.registro["pontos"][0], "chat": 126})
@@ -104,8 +108,8 @@ class ValidacaoDoPonto(unittest.TestCase):
         self.assertEqual(PZ.N.ESPERAS[999]["unidade"], "DIRPPO")
         self.assertTrue(M.responder_pergunta("O SCC é da GERPFC."))
         self.assertFalse(self.correcao.exists())
-        self.assertEqual(self.enviar.call_args.kwargs["chat"], 125)
-        self.assertIn("O SCC é da GERPFC.", self.enviar.call_args.args[0])
+        self.assertEqual(self._ao_servidor().kwargs["chat"], 125)
+        self.assertIn("O SCC é da GERPFC.", self._ao_servidor().args[0])
 
     def _testar_ajuste(self, muda):
         PZ.validar("a", D, None)
@@ -118,8 +122,8 @@ class ValidacaoDoPonto(unittest.TestCase):
         self.assertFalse(any(c.kwargs.get("chat") == 125 for c in self.enviar.call_args_list))
         PZ.tratar_botao(botoes[0 if muda else 1]["callback_data"][4:], 42)
         self.assertEqual(self.correcao.exists(), muda)
-        self.assertEqual(self.enviar.call_args.kwargs["chat"], 125)
-        self.assertIn("A unidade correta é a GERPFC.", self.enviar.call_args.args[0])
+        self.assertEqual(self._ao_servidor().kwargs["chat"], 125)
+        self.assertIn("A unidade correta é a GERPFC.", self._ao_servidor().args[0])
 
     def test_ajustar_e_mudar_analise(self):
         self._testar_ajuste(True)

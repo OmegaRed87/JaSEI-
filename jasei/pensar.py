@@ -663,7 +663,7 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
     except (OSError, ValueError):
         dados = {}
     classificacao = dados.get("classificacao", "") if isinstance(dados, dict) else ""
-    pessoal = ("pessoal" in analise
+    pessoal = (bool(analise.get("pessoal"))
                or any("pessoal" in str(campo).casefold()
                       for campo in (classificacao, analise.get("classificacao", ""))))
 

@@ -26,9 +26,12 @@ def _ler_conclusao(saida):
             resposta, _ = decodificador.raw_decode(saida, inicio.start())
         except ValueError:
             continue
-        procede = resposta.get("procede")
+        if not isinstance(resposta, dict):
+            continue
+        procede = {"sim": "sim", "não": "não", "nao": "não", "em parte": "em parte"}.get(
+            str(resposta.get("procede")).strip().casefold())          # revisão do Neon: "Não"/"nao" eram descartados
         motivo = resposta.get("motivo")
-        correcao = resposta.get("correcao_proposta")
+        correcao = resposta.get("correcao_proposta") or ""
         if (procede in ("sim", "não", "em parte") and isinstance(motivo, str) and motivo.strip()
                 and isinstance(correcao, str) and (procede == "não" or correcao.strip())):
             return {"procede": procede, "motivo": motivo.strip(),
@@ -314,12 +317,16 @@ def _concluir_validacao(caminho, registro, acao, digitos, texto):
     chats = list(dict.fromkeys(p["chat"] for p in registro["pontos"]))
     registro["resposta_pendente"] = {"inicio": inicio, "detalhe": detalhe, "chats": chats}
     N._gravar_json_atomico(caminho, registro)
+    total = len(chats)
     if acao in ("as", "an"):
         N.ESPERAS.pop(N.CHAT_ID, None)
     N.registrar("validação de ponto", f"{numero} · " +
                 {"s": "confirmado", "n": "rejeitado", "as": "ajustado com correção", "an": "ajustado"}[acao])
     if not _responder_servidores(caminho, registro, digitos):
         N.enviar("Algumas respostas ficaram pendentes. Toque em um botão do relatório para tentar enviá-las de novo.")
+    else:                                         # revisão do Neon: sem isso o clique parecia ter falhado
+        N.enviar(f"✅ Validação registrada ({ {'s': 'confirmado', 'n': 'rejeitado', 'as': 'ajustado, com correção', 'an': 'ajustado'}[acao] }). "
+                 f"Resposta enviada a {N.plural(total, 'servidor', 'servidores')}.")
 
 
 def _responder_servidores(caminho, registro, digitos):

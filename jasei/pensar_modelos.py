@@ -245,7 +245,7 @@ def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
     analise, _ = PJ._ler_analise(pasta)
     dados = _ler_json(pasta / "dados.json")
     classificacao = dados.get("classificacao", "") if isinstance(dados, dict) else ""
-    if ("pessoal" in analise or any("pessoal" in str(campo).casefold()
+    if (bool(analise.get("pessoal")) or any("pessoal" in str(campo).casefold()
                                     for campo in (classificacao, analise.get("classificacao", "")))):
         N.enviar("A consulta a outros modelos não está disponível para processos de pessoal.")
         return
@@ -259,8 +259,8 @@ def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
             return
         ocultos = _ocultos_no_envio(chat)
         pacote = montar_pacote(numero, ponto, analise, hist, ocultos=ocultos)
-        if pacote is None:
-            N.enviar("O ponto cita um processo sem acesso para esta consulta.")
+        if pacote is None:                         # revisão do Neon: troca o "Consultando…" em vez de deixá-lo preso
+            N.editar(msg_id, "O ponto cita um processo sem acesso para esta consulta.", html=False)
             return
         if not respostas:
             caminho, limite = _consultas_do_dia(agora)
