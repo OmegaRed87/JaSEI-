@@ -23,7 +23,8 @@ class PensarCota(unittest.TestCase):
         self.enterContext(PJ.sei_unidades.usar(UNIDADE))
         self.enterContext(patch.object(PJ.sei_unidades, "raiz", return_value=self.raiz))
         self.enterContext(patch.object(PJ.sei_unidades, "perfis", return_value={UNIDADE: {}}))
-        self.enterContext(patch.dict(PJ.N.ESPERAS, clear=True))
+        self.enterContext(patch.dict(PJ.N.ESPERAS, {CHAT: dict(
+            acao="pensar", extra=DIGITOS, unidade=UNIDADE, ate=PJ.time.time() + 60)}, clear=True))
         self.enterContext(patch.dict(PJ.RODANDO, clear=True))
         self.enterContext(patch.dict(PJ.BUFFER, clear=True))
         self.enterContext(patch.dict(PJ.N.KILL, ativo=False))

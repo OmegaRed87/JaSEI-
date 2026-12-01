@@ -24,7 +24,8 @@ class PensarTurno(unittest.TestCase):
         self.base = raiz / "consulta" / "pergunta-base-teste"
         self.enterContext(PJ.sei_unidades.usar(UNIDADE))
         self.enterContext(patch.dict(vars(N.ATUAL), chat=CHAT))
-        self.enterContext(patch.dict(N.ESPERAS, clear=True))
+        self.enterContext(patch.dict(N.ESPERAS, {CHAT: dict(
+            acao="pensar", extra=D, unidade=UNIDADE, ate=PJ.time.time() + 60)}, clear=True))
         self.enterContext(patch.dict(PJ.BUFFER, clear=True))
         self.enterContext(patch.dict(PJ.RODANDO, clear=True))
         self.enterContext(patch.dict(PJ._temporizadores, clear=True))
@@ -39,13 +40,13 @@ class PensarTurno(unittest.TestCase):
         self.enterContext(patch.object(US, "unidades_do_chat", return_value=[UNIDADE]))
         self.acesso = self.enterContext(patch.object(US, "pode_ver_processo", return_value=True))
         self.enterContext(patch.object(US, "permitido", return_value=True))
-        self.enterContext(patch.object(Q, "cota_permite", return_value=(True, "")))
+        self.cota = self.enterContext(patch.object(Q, "cota_permite", return_value=(True, "")))
         self.enterContext(patch.object(Q, "custo_previsto", return_value=1))
         self.uso = self.enterContext(patch.object(Q, "registrar_uso_claude"))
         self.enterContext(patch.object(PG, "_pergunta_bloqueada", return_value=False))
         self.enterContext(patch.object(PG, "_base_pronta", return_value=(
             self.base, {UNIDADE: self.base / UNIDADE}, {UNIDADE: {NUMERO: self.pasta}}, set())))
-        self.enterContext(patch.object(PG, "restritos_ocultos", return_value=set()))
+        self.ocultos = self.enterContext(patch.object(PG, "restritos_ocultos", return_value=set()))
         self.enterContext(patch.object(PG, "negacoes_leitura", return_value=["Write"]))
         self.rodar = self.enterContext(patch.object(PG, "rodar_leitura"))
         self.enviar = self.enterContext(patch.object(N, "enviar", return_value=123))
@@ -90,6 +91,73 @@ class PensarTurno(unittest.TestCase):
         PJ.turno(CHAT, D, "e agora?")
         self.assertFalse(PJ.arquivo(CHAT, D).exists())
         self.assertEqual(self.editar.call_args.args[1], US.NEGADO_RESTRITO)
+
+    def test_sair_com_turno_na_fila_descarta_sem_consultar_cota(self):
+        with patch.object(FP, "_livre", return_value=False), patch.object(FP.threading, "Thread"):
+            PJ.turno(CHAT, D, "primeira")
+            self.assertEqual(len(FP.pendentes), 1)
+            PJ.sair(CHAT)
+        self.enviar.reset_mock()
+        FP._trabalhar()
+        self.rodar.assert_not_called()
+        self.cota.assert_not_called()
+        self.uso.assert_not_called()
+        self.enviar.assert_not_called()
+
+    def test_relacionado_que_virou_oculto_nao_encerra_conversa(self):
+        relacionado = "26.18.000000002-8"
+        self.gravar_analise({"relacionado": relacionado})
+        PJ.acrescentar(CHAT, D, "pessoa", "antes", set())
+        self.resposta(f"Confira o processo {relacionado}.")
+        resultado = self.rodar.return_value
+
+        def responder(*args, **opcoes):
+            self.ocultos.return_value = {"26180000000028"}
+            self.assertTrue(args[5]())
+            self.assertNotIn(relacionado, opcoes["filtrar_parcial"](resultado["resposta"]))
+            return resultado
+
+        self.rodar.side_effect = responder
+        PJ.turno(CHAT, D, "e agora?")
+        texto = self.editar.call_args.args[1]
+        self.assertNotIn(relacionado, texto)
+        self.assertIn("dados disponíveis são insuficientes", texto)
+        self.assertIn(CHAT, N.ESPERAS)
+        self.assertEqual([t["texto"] for t in PJ.carregar(CHAT, D)["turnos"]][:2],
+                         ["antes", "e agora?"])
+
+    def test_apagar_durante_turno_impede_regravar_historico(self):
+        resultado = self.rodar.return_value
+
+        def responder(*args, **opcoes):
+            PJ.apagar(CHAT, D)
+            return resultado
+
+        self.rodar.side_effect = responder
+        for com_historico in (False, True):
+            with self.subTest(com_historico=com_historico):
+                if com_historico:
+                    PJ.acrescentar(CHAT, D, "pessoa", "antes", set())
+                PJ.turno(CHAT, D, "e agora?")
+                self.assertFalse(PJ.arquivo(CHAT, D).exists())
+
+    def test_turno_interrompido_guarda_pendente_sem_registrar_uso(self):
+        self.rodar.return_value = dict(interrupcao="na_fila", resposta="", codigo=None, bruto="", custo=None)
+        with patch.object(PJ, "guardar_pendente") as guardar:
+            PJ.turno(CHAT, D, "e agora?")
+        guardar.assert_called_once_with(CHAT, D, "e agora?", tarefa_ocupada=True)
+        self.uso.assert_not_called()
+        self.editar.assert_not_called()
+
+    def test_perda_de_nivel_ou_caixa_avisa_sobre_acesso_a_caixa(self):
+        aviso = "🔒 O acesso à caixa deste processo mudou. Abra o cartão com o acesso atual."
+        for atributo, valor in (("nivel_de", "observador"), ("unidades_do_chat", [])):
+            with self.subTest(atributo=atributo):
+                N.ESPERAS[CHAT] = dict(acao="pensar", extra=D, unidade=UNIDADE, ate=PJ.time.time() + 60)
+                with patch.object(US, atributo, return_value=valor):
+                    PJ.turno(CHAT, D, "e agora?")
+                self.assertEqual(self.enviar.call_args.args[0], aviso)
+        self.rodar.assert_not_called()
 
     def test_sem_marca_nao_ha_botao_ouvir(self):
         PJ.turno(CHAT, D, "qual é a regra?")

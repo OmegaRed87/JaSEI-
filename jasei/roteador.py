@@ -514,9 +514,18 @@ def tratar_botao(cq):
         else:
             DC.analisar_documento(digitos, ordem)
     elif acao == "pc":
+        conversa = PJ.em_conversa(chat)
+        if conversa is not None and conversa != so_digitos(resto):
+            PJ.sair(chat)
         CM.enviar_cartao(resto)
     elif acao == "sx":                           # 🔁 seletor de caixa (quem tem mais de uma lotação)
-        MN.mostrar_seletor(msg_id) if resto == "?" else MN.escolher_caixa(resto, msg_id)
+        if resto == "?":
+            MN.mostrar_seletor(msg_id)
+        else:
+            espera = N.ESPERAS.get(chat, {})
+            if espera.get("acao") == "pensar" and espera.get("unidade") != resto:
+                PJ.sair(chat)
+            MN.escolher_caixa(resto, msg_id)
     elif acao == "tc":                           # Trabalhar como <unidade>: cartão de outra caixa da pessoa
         sigla, _, digitos = resto.partition(":")
         MN.trabalhar_como(sigla, digitos)

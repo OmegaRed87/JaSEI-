@@ -26,6 +26,7 @@ class Pedido:
     id: str = field(default_factory=lambda: uuid4().hex)
     confirmado: bool = False
     ao_sair_da_fila: object = None
+    ainda_vale: object = None
 
 
 trava = threading.Condition(threading.RLock())
@@ -157,6 +158,8 @@ def _trabalhar():
         anterior = entrada.set(pedido.permissao)
         try:
             with sei_unidades.usar(pedido.unidade):
+                if pedido.ainda_vale is not None and not pedido.ainda_vale():
+                    continue
                 if not _autorizado(pedido):
                     _avisar(pedido.chat, "🔒 Seu acesso mudou. Fale com o administrador se precisar refazer o pedido.")
                 elif N.KILL["ativo"]:
@@ -176,7 +179,8 @@ def _trabalhar():
             _concluir_na_fila(pedido)
 
 
-def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sair_da_fila=None, **kwargs):
+def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sair_da_fila=None,
+          ainda_vale=None, **kwargs):
     """Executa na vaga livre ou registra a chamada em memória.
 
     Com ao_sair_da_fila, devolve ENFILEIRADO se aceito para depois. O callback
@@ -201,7 +205,7 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
             return origem(atual) and (propria is None or propria(atual))
     pedido = Pedido(chat, unidade, rotulo, functools.partial(funcao, *args, **kwargs),
                     (funcao, processos or chave), processos, permissao, nivel,
-                    ao_sair_da_fila=ao_sair_da_fila)
+                    ao_sair_da_fila=ao_sair_da_fila, ainda_vale=ainda_vale)
     novo = False
     botoes = None
     with trava:
@@ -295,7 +299,7 @@ def numeros(texto):
 
 
 def pesado(rotulo, *, processo=None, identidade=None, comando=None, botao=None, admin=False,
-           ao_sair_da_fila=None):
+           ao_sair_da_fila=None, ainda_vale=None):
     """Marca a entrada de um pedido e dá à chamada a vaga até ela assumir N.tarefa."""
     def decorar(funcao):
         @functools.wraps(funcao)
@@ -316,6 +320,8 @@ def pesado(rotulo, *, processo=None, identidade=None, comando=None, botao=None, 
             opcoes = {}
             if ao_sair_da_fila:
                 opcoes["ao_sair_da_fila"] = functools.partial(ao_sair_da_fila, *args, **kwargs)
+            if ainda_vale:
+                opcoes["ainda_vale"] = functools.partial(ainda_vale, *args, **kwargs)
             return pedir(nome, funcao, *args, processos=alvos,
                          chave=identidade(*args, **kwargs) if identidade else None, permissao=permissao,
                          **opcoes, **kwargs)

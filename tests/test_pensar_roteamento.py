@@ -122,6 +122,17 @@ class PensarRoteamento(unittest.TestCase):
                     self.assertNotIn(CHAT, N.ESPERAS)
                     self.enviar.assert_not_called()
 
+    def test_cartao_de_outro_processo_e_troca_de_caixa_encerram(self):
+        for dado in ("pc:26180000000090", "sx:GEREST"):
+            with self.subTest(dado=dado):
+                PJ.abrir(D)
+                with patch.object(N, "api"), patch.object(N, "registrar"), \
+                        patch.object(CM, "enviar_cartao"), patch.object(MN, "mostrar_menu"), \
+                        patch.object(US, "definir_unidade_ativa"), \
+                        patch.object(US, "unidades_do_chat", return_value=["GERCON", "GEREST"]):
+                    RO.tratar_botao({"id": "1", "data": dado, "message": {"chat": {"id": CHAT}}})
+                self.assertNotIn(CHAT, N.ESPERAS)
+
     def test_perda_de_acesso_antes_do_timer_barra_turno(self):
         with patch.object(PJ, "turno", create=True) as turno:
             PJ.receber("e o prazo?")

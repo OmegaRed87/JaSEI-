@@ -486,8 +486,11 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                         corpo = filtro.seguro()              # número de processo oculto nunca aparece, nem em pedaço
                         if filtrar_parcial is not None:
                             corpo = filtrar_parcial(corpo)
+                            status_atual = filtrar_parcial(status)
+                        else:
+                            status_atual = status
                         corpo = corpo[-3300:]
-                        N.editar(msg, f"{cabecalho}\n\n{corpo}\n\n{status} · {N.duracao(time.time() - inicio)}", html=False,
+                        N.editar(msg, f"{cabecalho}\n\n{corpo}\n\n{status_atual} · {N.duracao(time.time() - inicio)}", html=False,
                                so_editar=True, enriquecer=False)
                 codigo = proc.wait(timeout=30)
             finally:
