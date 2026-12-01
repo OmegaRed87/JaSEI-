@@ -25,6 +25,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import jasei.fila_pedidos as FP
+from jasei.pergunta_rapida import FiltroParcial
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -46,8 +47,25 @@ def _suporta_parciais():
     return PERGUNTA["parciais"]
 
 
-def instrucao_pergunta(pergunta, caixas):
+def instrucao_pergunta(pergunta, caixas, so_normas=False):
     escopo = "\n".join(f"  • {sigla}: {pasta}" for sigla, pasta in caixas.items())
+    if so_normas:                                # 30/11: pergunta só de normas, sem caixas (responde bem mais rápido)
+        return (
+            "Você é o Já SEI!, assistente da SEINFRA, Prefeitura de Goiânia. Um servidor fez esta pergunta pelo "
+            f"Telegram:\n\n«{pergunta}»\n\n"
+            f"Responda com as normas em {(N.BASE / 'normas').resolve()} (índices: _indice.txt, biblioteca/_indice.txt, "
+            "regimentos_prefeitura/_indice.txt; o Regimento da SEINFRA tem um arquivo por artigo em regimento/). "
+            "Vá direto ao índice e abra só os trechos necessários.\n"
+            "- Ao citar uma norma, escreva SEMPRE o nome completo (tipo, número, data e assunto) e o dispositivo "
+            "(artigo, inciso, parágrafo ou item), e transcreva o trecho essencial entre aspas. Nunca invente artigo.\n"
+            "- Esta consulta não inclui processos das caixas. Se a resposta depender de um processo, diga que a pessoa "
+            "pode perguntar de novo citando o número do processo ou a caixa.\n"
+            "- O que não estiver nos arquivos: responda com conhecimento geral e marque claramente "
+            "\"(conhecimento geral — conferir)\".\n"
+            "- A IN-01/2024 é procedimento interno da GEREST, aplicável à sua análise de projetos, sem força de norma oficial.\n"
+            f"- Não grave nem altere nenhum arquivo. Leia apenas {N.BASE / 'normas'}.\n"
+            "Formato: português, direto, para leitura no celular. Parágrafos curtos, listas com •, sem tabelas e sem "
+            "Markdown de títulos. Até uns 3.000 caracteres, salvo se a pergunta pedir mais.")
     return (
         "Você é o Já SEI!, assistente da SEINFRA, Prefeitura de Goiânia. "
         f"As caixas acompanhadas são {', '.join(sei_unidades.perfis())}. Responda no âmbito geral da SEINFRA, "
@@ -62,7 +80,8 @@ def instrucao_pergunta(pergunta, caixas):
         "- Ao citar uma norma, escreva SEMPRE o nome completo (tipo, número, data e assunto) e o dispositivo "
         "(artigo, inciso, parágrafo ou item), e transcreva o trecho essencial entre aspas. Nunca invente artigo.\n"
         "- Processos: consulte todas as caixas autorizadas abaixo que sejam pertinentes à pergunta, usando a coleta "
-        "mais recente (dados.json, analise.json, para_analise.txt). Use os índices disponíveis nestas pastas. "
+        "mais recente (dados.json, analise.json, para_analise.txt; o texto de todos os documentos está em "
+        "processo_completo.txt, use Grep nele). Use os índices disponíveis nestas pastas. "
         "Identifique a caixa de cada informação específica e conte processos pelo número SEI para evitar duplicidade "
         "em totais gerais. Diferencie os dados das caixas consultadas do que vale para toda a SEINFRA. "
         "Só cite processos comprovados nesse acervo. Se a consulta não trouxer dados sobre um processo, diga que "
@@ -227,24 +246,119 @@ def _preparar_caixa(destino, atuais, ocultos):
         alvo = destino / pasta.parent.name / pasta.name
         for nome in ARQUIVOS_DA_PERGUNTA:
             vincular(pasta / nome, alvo / nome)
-        docs = pasta / "documentos"
-        if not docs.is_symlink():
-            for arq in docs.glob("[0-9]*.txt"):
-                vincular(arq, alvo / "documentos" / arq.name)
+        # 30/11: documentos/*.txt fica de fora: o processo_completo.txt já traz o texto de todos (sei_caixa.py,
+        # salvar_textos) e eram 3/4 dos arquivos da pasta (~9 mil hardlinks a cada montagem no cartão SD)
     indices_filtrados(ocultos, destino, atuais.keys() - ocultos)
 
 
-def _comando_pergunta(pergunta, consulta):
-    """Entrega só caixas verificadas. Bloqueia também endereços absolutos e os atalhos antigos."""
-    chat = N.chat_atual()
+BASE_VALIDADE_S = 45 * 60     # pasta pré-montada: no máximo 45 min (análises novas entram na próxima; o aquecimento refaz)
+BASES = {"em_uso": set(), "perguntas": 0}      # perguntas em andamento: o aquecimento não monta nada no meio
+TRAVA_BASE = threading.Lock()
+
+
+def _base_pronta(chat, raiz_consulta, usar=True):
+    """Pasta com a cópia filtrada das caixas autorizadas desse chat, reaproveitada entre perguntas.
+    A chave junta a geração do acervo de visibilidade (muda a cada coleta), as caixas e os ocultos: qualquer
+    restrição nova muda a geração ou os ocultos e obriga outra pasta. Devolve (pasta, caixas, atuais, ocultos)."""
     autorizadas = set(US.unidades_do_chat(chat))
     raizes = raizes_das_caixas()
-    caixas = {sigla: consulta / sigla for sigla in raizes if sigla in autorizadas}
-    atuais = {sigla: {} for sigla in caixas}
-    ocultos = restritos_ocultos(chat, atuais) if caixas else set()
-    for sigla, pasta in caixas.items():
-        with sei_unidades.usar(sigla):
-            _preparar_caixa(pasta, atuais[sigla], ocultos)
+    siglas = [sigla for sigla in raizes if sigla in autorizadas]
+    atuais = {sigla: {} for sigla in siglas}
+    ocultos = restritos_ocultos(chat, atuais) if siglas else set()
+    import sei_visibilidade
+    chave = json.dumps([sei_visibilidade.geracao(), siglas, sorted(ocultos), str(raiz_consulta)])
+    nome = "pergunta-base-" + hashlib.sha1(chave.encode()).hexdigest()[:16]
+    with TRAVA_BASE:
+        base = raiz_consulta / nome
+        try:
+            velha = time.time() - base.stat().st_mtime > BASE_VALIDADE_S
+        except FileNotFoundError:
+            velha = None
+        if velha and base in BASES["em_uso"]:      # outra pergunta ainda lê essa pasta: serve como está
+            velha = False
+        if velha is not False and not usar and BASES["perguntas"]:
+            return None                          # aquecimento com pergunta em andamento: pasta nova ficaria fora do bloqueio dela
+        if velha is not False:
+            obra = Path(tempfile.mkdtemp(prefix="pergunta-obra-", dir=raiz_consulta))
+            try:
+                for sigla in siglas:
+                    with sei_unidades.usar(sigla):
+                        _preparar_caixa(obra / sigla, atuais[sigla], ocultos)
+                if velha:
+                    lixo = base.with_name(base.name.replace("pergunta-base-", "pergunta-obra-velha-"))
+                    os.rename(base, lixo)
+                    shutil.rmtree(lixo, ignore_errors=True)
+                os.rename(obra, base)
+            except BaseException:
+                shutil.rmtree(obra, ignore_errors=True)
+                raise
+        if usar:                                 # marcada sob a trava: a limpeza do aquecimento nunca a apaga
+            BASES["em_uso"].add(base)
+        _limpar_bases(raiz_consulta, manter=base)
+    return base, {sigla: base / sigla for sigla in siglas}, atuais, ocultos
+
+
+def _limpar_bases(raiz_consulta, manter):
+    """Fica com as 4 pastas mais novas (perfis diferentes) e apaga as obras abandonadas; nunca a que está em uso."""
+    def idade(p):
+        try:
+            return time.time() - p.stat().st_mtime
+        except FileNotFoundError:                # sumiu entre a listagem e o stat
+            return None
+    bases = sorted((p for p in raiz_consulta.glob("pergunta-base-*") if idade(p) is not None), key=idade)
+    for velha in [*bases[4:], *raiz_consulta.glob("pergunta-obra-*")]:
+        if velha != manter and velha not in BASES["em_uso"] and (
+                velha.name.startswith("pergunta-base-") or (idade(velha) or 0) > 3600):
+            shutil.rmtree(velha, ignore_errors=True)
+
+
+def aquecer(chats=()):
+    """Segundo plano: visibilidade pronta e as pastas dos últimos que perguntaram já montadas (o administrador
+    sempre), para a próxima pergunta não pagar a preparação. Só com o robô sem tarefa."""
+    import sei_visibilidade
+    if N.tarefa.ocupada() or BASES["perguntas"]:
+        return
+    sei_visibilidade.aquecer()
+    for chat in dict.fromkeys([N.CHAT_ID, *chats]):
+        if N.tarefa.ocupada() or N.KILL["ativo"]:
+            return
+        if US.nivel_de(chat) in (None, "suspenso"):
+            continue
+        anterior = getattr(N.ATUAL, "chat", None)
+        N.ATUAL.chat = chat
+        try:
+            with sei_unidades.usar(US.unidade_ativa_de(chat)):
+                _base_pronta(chat, AN.pasta_consulta(), usar=False)
+        finally:
+            N.ATUAL.chat = anterior
+
+
+PERGUNTARAM = {}                                 # chat → última pergunta (as pastas desses ficam prontas)
+
+
+def laco_aquecimento():
+    """Thread do robô: no início e a cada 10 min deixa a pergunta pronta para começar logo."""
+    time.sleep(60)
+    while True:
+        try:
+            recentes = [c for c, t in list(PERGUNTARAM.items()) if time.time() - t < 7 * 86400]
+            aquecer(recentes)
+        except Exception as e:
+            print(f"(aquecimento da pergunta: {e})")
+        time.sleep(600)
+
+
+def _comando_pergunta(pergunta, consulta):
+    """Entrega só caixas verificadas. Bloqueia também endereços absolutos e os atalhos antigos.
+    Devolve também a pasta onde o Claude roda: a pré-montada das caixas, ou `consulta` (vazia) só com normas."""
+    from jasei.pergunta_rapida import so_normas
+    chat = N.chat_atual()
+    raizes = raizes_das_caixas()
+    normas = so_normas(pergunta)
+    if normas:
+        cwd, caixas, atuais, ocultos = consulta, {}, {}, set()
+    else:
+        cwd, caixas, atuais, ocultos = _base_pronta(chat, consulta.parent)
 
     ferramentas = ("Read", "Grep", "Glob")
     negadas = N.FERRAMENTAS_BLOQUEADAS + ["Write", "Edit", "NotebookEdit"]
@@ -252,7 +366,7 @@ def _comando_pergunta(pergunta, consulta):
     negadas += protecoes
     negadas.extend(f + regra[4:] for regra in protecoes if regra.startswith("Read(") for f in ("Grep", "Glob"))
     aprend = N.BASE / "aprendizados.md"
-    bloqueados = (set(consulta.parent.glob("pergunta-*")) - {consulta}) | {
+    bloqueados = (set(consulta.parent.glob("pergunta-*")) - {cwd}) | {
         aprend, aprend.resolve(),
     }
     perfis_claude = [pasta for _, pasta in CC.PADRAO]
@@ -266,17 +380,17 @@ def _comando_pergunta(pergunta, consulta):
             caminho = raiz / sub
             bloqueados.update((caminho, caminho.resolve()))
         # Cada execução só pode consultar o seu próprio recorte temporário.
-        bloqueados.update(p for p in (raiz / "consulta").glob("pergunta-*") if p != consulta)
+        bloqueados.update(p for p in (raiz / "consulta").glob("pergunta-*") if p != cwd)
     negadas.extend(f"{f}(//{str(pasta).lstrip('/')}{sufixo})"
                    for pasta in sorted(bloqueados) for f in ferramentas for sufixo in ("", "/**"))
 
-    cmd = [AN.achar_claude(), "-p", instrucao_pergunta(pergunta, caixas),
+    cmd = [AN.achar_claude(), "-p", instrucao_pergunta(pergunta, caixas, so_normas=normas),
            "--output-format", "stream-json", "--verbose", "--tools", ",".join(ferramentas),
            "--permission-mode", "dontAsk", "--no-session-persistence", "--add-dir", str((N.BASE / "normas").resolve()),
            "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
     if N.CLAUDE_MODELO:
         cmd += ["--model", N.CLAUDE_MODELO]
-    return cmd, {sigla: processos.keys() - ocultos for sigla, processos in atuais.items()}, ocultos
+    return cmd, {sigla: processos.keys() - ocultos for sigla, processos in atuais.items()}, ocultos, cwd
 
 
 def _responder_ja_sei(pergunta):
@@ -286,29 +400,38 @@ def _responder_ja_sei(pergunta):
         N.enviar(Q.explicar_claude(-3, f"COTA_RESERVADA: {motivo}"), html=True)
         return
     N.registrar("pergunta", pergunta[:150])
+    PERGUNTARAM[N.chat_atual()] = time.time()
     inicio = time.time()
-    msg = N.enviar("💬 Consultando as caixas autorizadas…", html=False, enriquecer=False)
+    msg = N.enviar("💬 Preparando a consulta…", html=False, enriquecer=False)
     consulta = AN.pasta_consulta()
     custo = None
     texto, status, final, bruto, ultimo = "", "🔎 consultando os arquivos…", None, [], 0.0
     codigo = None
     temporaria = None
-    visiveis, ocultos = {}, set()
+    visiveis, ocultos, geracao_usada = {}, set(), None
 
     def acesso_atual():
         chat = N.chat_atual()
         return US.nivel_de(chat) not in (None, "suspenso") and visiveis.keys() <= set(US.unidades_do_chat(chat))
 
+    pasta_pergunta = None
+    with TRAVA_BASE:
+        BASES["perguntas"] += 1
     try:
+        consulta.mkdir(parents=True, exist_ok=True)
+        temporaria = tempfile.TemporaryDirectory(prefix="pergunta-", dir=consulta)
+        # preparo fora da trava do Claude: não segura as outras tarefas (e quase sempre a pasta já está pronta)
+        cmd, visiveis, ocultos, pasta_pergunta = _comando_pergunta(pergunta, Path(temporaria.name))
+        import sei_visibilidade
+        geracao_usada = sei_visibilidade.geracao()
+        filtro, alimentado = FiltroParcial(ocultos), 0
+        N.evento("pergunta_preparo", segundos=round(time.time() - inicio, 1), so_normas=not visiveis,
+                 ocultos=len(ocultos))
         with N.vez_do_claude(N.tarefa_interrompida) as livre:
             if not livre:
                 N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
                 return
-            inicio = time.time()
             AN.proteger_claude()
-            temporaria = tempfile.TemporaryDirectory(prefix="pergunta-", dir=consulta)
-            pasta_pergunta = Path(temporaria.name)
-            cmd, visiveis, ocultos = _comando_pergunta(pergunta, pasta_pergunta)
             parciais = _suporta_parciais()
             if parciais:
                 cmd.append("--include-partial-messages")
@@ -347,7 +470,7 @@ def _responder_ja_sei(pergunta):
                     elif tipo == "assistant":
                         for c in (ev.get("message") or {}).get("content", []):
                             if c.get("type") == "tool_use":
-                                status = _ferramenta_em_uso(c)
+                                status = FiltroParcial(ocultos).final_de(_ferramenta_em_uso(c))
                             elif c.get("type") == "text" and not parciais:
                                 texto += c.get("text", "") + "\n"
                     elif tipo == "result":
@@ -365,7 +488,9 @@ def _responder_ja_sei(pergunta):
                             encerrar()
                             break
                         ultimo = time.time()
-                        corpo = texto[-3300:] if texto and not ocultos else ""
+                        filtro.adicionar(texto[alimentado:])  # só o que chegou desde a última vez
+                        alimentado = len(texto)
+                        corpo = filtro.seguro()[-3300:]       # número de processo oculto nunca aparece, nem em pedaço
                         N.editar(msg, f"💬 Já SEI!\n\n{corpo}\n\n{status} · {N.duracao(time.time() - inicio)}", html=False,
                                so_editar=True, enriquecer=False)
                 codigo = proc.wait(timeout=30)
@@ -378,6 +503,9 @@ def _responder_ja_sei(pergunta):
     except Exception as e:
         bruto.append(repr(e))
     finally:
+        with TRAVA_BASE:
+            BASES["em_uso"].discard(pasta_pergunta)
+            BASES["perguntas"] -= 1
         if temporaria is not None:
             temporaria.cleanup()
     resposta = (final or texto or "").strip() if codigo == 0 else ""
@@ -392,6 +520,14 @@ def _responder_ja_sei(pergunta):
         return
     if not acesso_atual():
         N.editar(msg, "🔒 O acesso às caixas consultadas mudou. Faça a pergunta de novo.", html=False)
+        return
+    try:                                         # restrição nova durante a pergunta: confere com os ocultos de agora
+        import sei_visibilidade
+        if visiveis and sei_visibilidade.geracao() != geracao_usada:
+            ocultos = set(ocultos) | set(restritos_ocultos(N.chat_atual(), {s: {} for s in visiveis}))
+    except Exception:
+        resposta = ""                            # sem confirmar o recorte, não entrega
+        N.editar(msg, "⚠️ Não consegui confirmar o acesso aos processos agora. Faça a pergunta de novo.", html=False)
         return
     if _cita_oculto(resposta, ocultos):
         resposta = "Os dados disponíveis nas caixas consultadas não são suficientes para responder a esta pergunta."

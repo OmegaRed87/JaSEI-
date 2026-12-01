@@ -3,8 +3,13 @@ import json
 import os
 import re
 import stat
+import sys
+import tempfile
 import threading
+import time
 from collections import defaultdict
+
+from pathlib import Path
 
 import sei_unidades
 from sei_texto import so_digitos
@@ -80,7 +85,10 @@ _INSPECOES = {}
 
 
 def _marca(st):
-    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+    # Sem o ctime (30/11): o hardlink que a pergunta faz do dados.json muda o ctime do original, e cada pergunta
+    # invalidava o cache e obrigava a reler as 19 mil coletas na seguinte. O coletor grava de forma atômica
+    # (arquivo novo = inode novo), então inode + tamanho + mtime bastam para saber se o conteúdo mudou.
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns
 
 
 def _marca_arquivo(caminho):
@@ -122,31 +130,119 @@ def _assinatura_coletas(raizes):
     return assinatura
 
 
+_GERACAO = 0                    # sobe a cada acervo novo: a pasta pré-montada da pergunta vale para uma geração
+_INICIO = f"{os.getpid()}-{time.time_ns()}"   # o contador recomeça no reinício: a marca do início evita colisão
+_REGISTROS_CARREGADOS = False
+
+
+def geracao():
+    return f"{_INICIO}:{_GERACAO}"
+
+
+def _arq_registros():
+    """Leituras dos dados.json (só os campos de visibilidade), pela marca exata do arquivo: sobrevivem ao reinício
+    (30/11: sem isso a 1ª pergunta depois de reiniciar relia 19 mil arquivos, ~145 s no Pi)."""
+    return sei_unidades.BASE / "estado" / "_visibilidade_registros.json"
+
+
+def _persistir_ligado():
+    return "unittest" not in sys.modules or os.environ.get("SEI_VISIBILIDADE_PERSISTIR")
+
+
+def _carregar_registros():
+    if not _persistir_ligado():
+        return {}
+    try:
+        d = json.loads(_arq_registros().read_text(encoding="utf-8"))
+        if not isinstance(d, dict) or d.get("versao") != 2:
+            return {}
+        return {Path(c): (tuple(m), dados) for c, m, dados in d["registros"]
+                if isinstance(c, str) and isinstance(m, list) and len(m) == 4 and (dados is None or isinstance(dados, dict))}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return {}                               # sem cache: só fica mais lento, nunca menos seguro
+
+
+def _gravar_registros(registros):
+    if not _persistir_ligado():
+        return
+    arq = _arq_registros()
+    try:
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=arq.parent, prefix=".visib-", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"versao": 2, "registros": [[str(c), list(m), dados] for c, (m, dados) in registros.items()]},
+                      f, ensure_ascii=False, separators=(",", ":"))
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, arq)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except (OSError, UnboundLocalError):
+            pass
+
+
 def _descartar_inspecoes():
     global _ASSINATURA, _ACERVO
     _ASSINATURA = _ACERVO = None
     _INSPECOES.clear()
 
 
-def _inspecao_completa(minhas, atuais, caixa_alvo):
-    global _ASSINATURA, _ACERVO, _REGISTROS
+def _atualizar_acervo():
+    """Refaz o acervo se as fontes mudaram. Coleta mexendo nos arquivos no meio: tenta de novo (as leituras já
+    feitas ficam guardadas pela marca do arquivo, então a nova volta é rápida) antes de desistir."""
+    global _ASSINATURA, _ACERVO, _REGISTROS, _GERACAO, _REGISTROS_CARREGADOS
+    if not _REGISTROS_CARREGADOS:
+        _REGISTROS, _REGISTROS_CARREGADOS = {**_carregar_registros(), **_REGISTROS}, True
+    raizes_por_sigla = raizes_das_caixas()
+    raizes = [(r / "caixa", r / "estado") for r in raizes_por_sigla.values()]
+    try:
+        for tentativa in range(3):
+            assinatura = _assinatura_coletas(raizes)
+            if assinatura == _ASSINATURA:
+                return
+            lidos = {}
+            acervo = _ler_coletas(raizes_por_sigla, None, admin=False, registros=(_REGISTROS, lidos))
+            if assinatura != _assinatura_coletas(raizes):     # coleta mexeu no meio: guarda o lido e tenta de novo
+                _REGISTROS = {**_REGISTROS, **lidos}
+                if tentativa == 2:
+                    # Coleta longa em andamento (varredura): serve esta leitura (atrasada só em segundos, cada arquivo
+                    # lido inteiro) sem tomá-la como definitiva: _ASSINATURA fica vazia e a próxima consulta confere.
+                    _INSPECOES.clear()
+                    _ASSINATURA, _ACERVO = None, acervo
+                    _GERACAO += 1
+                    return
+                time.sleep(2)
+                continue
+            novos = any(_REGISTROS.get(c) is not v for c, v in lidos.items()) or len(lidos) != len(_REGISTROS)
+            _INSPECOES.clear()
+            _ASSINATURA, _ACERVO, _REGISTROS = assinatura, acervo, lidos
+            _GERACAO += 1
+            if novos:
+                _gravar_registros(lidos)
+            return
+    except (OSError, ValueError):
+        _descartar_inspecoes()
+        raise
+
+
+def aquecer():
+    """Deixa o acervo pronto (chamado em segundo plano pelo robô: no início e depois das coletas)."""
+    with _TRAVA_INSPECAO:
+        _atualizar_acervo()
+
+
+def _inspecao_completa(minhas, atuais, caixa_alvo, admin=False):
     # O perfil faz parte da chave: uma alteração de lotação vale mesmo sem mudanças nos arquivos.
     chave = frozenset(minhas), caixa_alvo
     with _TRAVA_INSPECAO:
-        raizes_por_sigla = raizes_das_caixas()
-        raizes = [(r / "caixa", r / "estado") for r in raizes_por_sigla.values()]
-        try:
-            assinatura = _assinatura_coletas(raizes)
-            if assinatura != _ASSINATURA:
-                lidos = {}
-                acervo = _ler_coletas(raizes_por_sigla, None, admin=False, registros=(_REGISTROS, lidos))
-                if assinatura != _assinatura_coletas(raizes):
-                    raise OSError("Coletas mudaram durante a inspeção de visibilidade")
-                _INSPECOES.clear()
-                _ASSINATURA, _ACERVO, _REGISTROS = assinatura, acervo, lidos
-        except (OSError, ValueError):
-            _descartar_inspecoes()
-            raise
+        _atualizar_acervo()
+        if admin:                               # o administrador vê tudo: mesmo acervo, nada oculto
+            _, _, conhecidos, pastas = _ACERVO
+            if atuais is not None:
+                for sigla, destino in atuais.items():
+                    destino.update(pastas.get(sigla, {}))
+            presentes = conhecidos.get(caixa_alvo, ()) if caixa_alvo is not None else set().union(*conhecidos.values())
+            return frozenset(), frozenset(presentes)
         if chave not in _INSPECOES:
             if len(_INSPECOES) >= 32:
                 del _INSPECOES[next(iter(_INSPECOES))]
@@ -161,8 +257,8 @@ def _inspecao_completa(minhas, atuais, caixa_alvo):
 
 def inspecionar_coletas(minhas, numero=None, atuais=None, caixa_alvo=None, *, admin=False):
     """Reaproveita a inspeção completa enquanto as fontes de visibilidade forem as mesmas."""
-    if numero is None and not admin:
-        return _inspecao_completa(minhas, atuais, caixa_alvo)
+    if numero is None:
+        return _inspecao_completa(minhas, atuais, caixa_alvo, admin=admin)
     acervo = _ler_coletas(raizes_das_caixas(), numero, admin=admin)
     if atuais is not None:
         for sigla, destino in atuais.items():

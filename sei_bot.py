@@ -296,6 +296,7 @@ def main():
     threading.Thread(target=RT.relogio_da_rotina, daemon=True).start()
     threading.Thread(target=RT.laco_fundo, daemon=True).start()
     threading.Thread(target=D.relogio_dom, daemon=True).start()
+    threading.Thread(target=PG.laco_aquecimento, daemon=True).start()   # 30/11: pergunta pronta para começar logo
     CC.ler(criar=True)                           # registro das contas do Claude (liga a troca automática)
     threading.Thread(target=Q.relogio_conta, daemon=True).start()
     try:                                         # nome oficial do robô no Telegram

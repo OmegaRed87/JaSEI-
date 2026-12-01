@@ -53,7 +53,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
         return pasta
 
     def comando(self, pergunta="Quais processos tratam do Corredor T-7?"):
-        cmd, visiveis, _ = PG._comando_pergunta(pergunta, self.consulta)
+        cmd, visiveis, _, self.consulta = PG._comando_pergunta(pergunta, self.consulta)   # 30/11: pasta pré-montada
         regras = cmd[cmd.index("--disallowedTools") + 1].split(",")
         return cmd, cmd[cmd.index("-p") + 1], regras, visiveis
 
@@ -90,7 +90,8 @@ class PergunteAmbitoGeral(unittest.TestCase):
         self.assertEqual(list(visiveis), ["DIRPPO", "GERCON"])
         self.assertNotIn("GERAAM:", prompt)
         self.assertEqual(cmd[cmd.index("--add-dir") + 1:cmd.index("--disallowedTools")], [str(self.base / "normas")])
-        self.assertTrue((self.consulta / "GERCON" / permitido.relative_to(caixa) / "documentos" / "001_documento.txt").is_file())
+        self.assertTrue((self.consulta / "GERCON" / permitido.relative_to(caixa) / "dados.json").is_file())
+        self.assertFalse((self.consulta / "GERCON" / permitido.relative_to(caixa) / "documentos").exists())   # 30/11: texto no processo_completo
         for padrao in ("*.xlsx", "_interno.txt", "002_outro.txt", "artefato.json"):
             self.assertEqual(list(self.consulta.rglob(padrao)), [])
         self.assertFalse((self.consulta / "GERAAM").exists())
@@ -570,6 +571,8 @@ class PergunteAmbitoGeral(unittest.TestCase):
         protegido = self.processo("GERCON", FECHADO, restrito=True, assunto="RELATO-GERCON")
         publico = self.processo("GEREST", ABERTO)
         (publico / "documentos" / "002_relacao.txt").write_text(f"Parte pública\n\nOutro assunto: SEI/{FECHADO}/2026 RELATO-GERCON", encoding="utf-8")
+        (publico / "processo_completo.txt").write_text(   # o coletor junta o texto dos documentos aqui
+            f"##### DOCUMENTO 002\nParte pública\n\nOutro assunto: SEI/{FECHADO}/2026 RELATO-GERCON", encoding="utf-8")
         indice = publico.parent / "_indice.tsv"
         indice.write_text(f"{ABERTO}\tVisível 12.345.678/0001-99 12345678000199\n{FECHADO}\tRELATO-GERCON\n", encoding="utf-8")
         with patch.dict(vars(N.ATUAL), chat=125), U.usar("GEREST"):
