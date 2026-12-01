@@ -137,7 +137,11 @@ def _conferir_fila():
                     N.enviar(mensagem, chat=chat)
             continue
         conclusao = _conferir(digitos, numero, pasta, pontos)
-        if conclusao is None:
+        if conclusao is None:                   # revisor (agy): não repete para sempre sem contar
+            noites = registro["noites_sem_rodar"] = registro.get("noites_sem_rodar", 0) + 1
+            N._gravar_json_atomico(caminho, fila)
+            if noites == 3:
+                N.enviar(f"A conferência do ponto sobre {numero} falhou 3 noites; segue na fila.", chat=N.CHAT_ID)
             continue
         with TRAVA_VALIDACAO:
             N._gravar_json_atomico(destino,
@@ -325,7 +329,7 @@ def _responder_servidores(caminho, registro, digitos):
     processos = {digitos, *N.numeros_do_texto(resposta["detalhe"])}
     for chat in list(resposta["chats"]):
         acesso = (US.nivel_de(chat) not in (None, "suspenso", "observador")
-                  and sei_unidades.ativa() in US.unidades_do_chat(chat)
+                  and (US.nivel_de(chat) == "admin" or sei_unidades.ativa() in US.unidades_do_chat(chat))
                   and all(US.pode_ver_processo(chat, n) for n in processos))
         if acesso and not N.enviar(f"{resposta['inicio']}\n{identificacao}\n┈\n"
                                    f"{escape(resposta['detalhe'], quote=False)}",

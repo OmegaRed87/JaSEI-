@@ -129,6 +129,17 @@ def para_prompt(hist: dict, *, ocultos: set[str] | frozenset[str] = frozenset())
     return "\n".join(([resumo] if resumo else []) + linhas)
 
 
+def marcar_ponto(chat: int, digitos: str, em: str, estado: str) -> None:
+    caminho = arquivo(chat, digitos)
+    with _trava_historico:
+        hist = _carregar(caminho)
+        for ponto in hist["pontos"]:
+            if ponto.get("em") == em:
+                ponto["estado"] = estado
+        if hist["turnos"] or hist["pontos"]:
+            N._gravar_json_atomico(caminho, hist)
+
+
 def apagar(chat: int, digitos: str) -> None:
     with _trava_historico:
         arquivo(chat, digitos).unlink(missing_ok=True)
@@ -448,6 +459,7 @@ def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=Fals
         pendente = _achar_pendente(pendentes, chat, digitos)
         if pendente:
             pendente["texto"] += "\n" + texto
+            pendente["em"] = agora.isoformat()           # revisor: a mensagem nova renova as 24 h
         else:
             pendentes.append({"chat": chat, "digitos": digitos, "unidade": sei_unidades.ativa(),
                               "texto": texto, "em": agora.isoformat()})
@@ -496,8 +508,7 @@ def _retomar_pendentes(agora: datetime) -> None:
     for em, caminho, pendente in sorted(pendentes, key=lambda item: item[0]):
         chat, digitos, unidade = pendente["chat"], pendente["digitos"], pendente["unidade"]
         with _trava_buffer:
-            if RODANDO.get(chat):
-                pode_retomar = False
+            if RODANDO.get(chat):              # revisor (agy): só pula esta pessoa, não trava os outros
                 continue
             RODANDO[chat] = True
         resultado = None
@@ -513,8 +524,16 @@ def _retomar_pendentes(agora: datetime) -> None:
                 elif agora.timestamp() - em > 86400:
                     _expirar_pendente(caminho, pendente)
                 elif pode_retomar:
-                    pode_retomar = (not N.KILL["ativo"] and not Q.pausa_semanal()
-                                    and not N.tarefa.ocupada() and _cota_para_turno())
+                    admin_anterior = N.pedido_do_admin()
+                    N.ATUAL.pedido_admin = chat == N.CHAT_ID     # revisor: pendente do admin sem as travas do plano
+                    try:
+                        cabe = (not N.KILL["ativo"] and (chat == N.CHAT_ID or not Q.pausa_semanal())
+                                and not N.tarefa.ocupada() and _cota_para_turno())
+                    finally:
+                        N.ATUAL.pedido_admin = admin_anterior
+                    if not cabe and chat == N.CHAT_ID:
+                        continue                                  # o admin sem vez não segura a fila dos outros
+                    pode_retomar = cabe
                     if pode_retomar:
                         resultado = _enviar_turno_pendente(pendente, espera)
                         if resultado is FP.ENFILEIRADO:

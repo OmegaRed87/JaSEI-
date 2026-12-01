@@ -290,6 +290,7 @@ def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
     if not PJ._tem_acesso(chat, digitos, unidade):
         N.enviar(US.NEGADO_RESTRITO)
         return
+    PJ.marcar_ponto(chat, digitos, registro["em"], "enviado")   # revisor (agy): 2º toque não gasta nem duplica
     _gravar_ponto(digitos, {"chat": chat, "nome": US.nome_de(chat), "ponto": ponto, "fala": fala, "resposta": resposta,
                            "pareceres": respostas, "placar": placar(respostas), "em": agora.isoformat()})
     _mostrar(msg_id, numero, ponto, respostas, final=True)
