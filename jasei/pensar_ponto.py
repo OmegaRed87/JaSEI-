@@ -207,7 +207,8 @@ def relatorio_da_manha() -> int:
                     if not registro.get("enviado_em"):
                         enviados += _enviar_relatorio(caminho, digitos, registro, unidade, agora)
                     if registro.get("enviado_em") and not registro.get("lembrado"):
-                        em = datetime.fromisoformat(registro["em"]).astimezone()
+                        # revisor (agy): conta os 3 dias a partir do envio ao administrador, não da conferência
+                        em = datetime.fromisoformat(registro["enviado_em"]).astimezone()
                         if agora - em >= timedelta(days=3):
                             numero = N.modulo_resumo().formatar_numero(digitos)
                             if N.enviar(f"⏳ O ponto sobre {numero} ({unidade}) ainda aguarda sua validação.",
@@ -266,6 +267,10 @@ def validar(acao: str, digitos: str, msg_id, texto_ajuste: str | None = None):
             N.ESPERAS[N.CHAT_ID]["mensagem_relatorio"] = msg_id
             return
         texto = (texto_ajuste or "").strip()
+        if acao in ("a", "n") and not texto:          # revisor (agy): decisão ou motivo em branco não vai ao servidor
+            M.perguntar("ajuste_ponto" if acao == "a" else "motivo_ponto", digitos)
+            N.ESPERAS[N.CHAT_ID]["mensagem_relatorio"] = msg_id
+            return
         if acao == "a":
             botoes = {"inline_keyboard": [[N.b("✅ Sim", f"pjv:as:{digitos}"),
                                            N.b("❌ Não", f"pjv:an:{digitos}")]]}
