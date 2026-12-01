@@ -268,6 +268,8 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
         return False, motivo_r
     if CC.arq().exists() and CC.livre(CC.ativo(), agora):   # 2026-11-28.6: conta liberada pelo dono = só o limite real
         so_limite_real = True
+    if N.pedido_do_admin():                      # 2026-12-01.5 (dono): pedido do administrador pelo Telegram ignora
+        so_limite_real, regra_manha = True, False  # teto, pausa semanal e manhã; limite real e regra da conta valem
     c = ler_cota()
     if not so_limite_real:
         pausa = pausa_semanal(c)
