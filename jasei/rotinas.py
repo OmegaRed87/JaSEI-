@@ -1339,6 +1339,7 @@ def manutencao_da_rotina():
         M = N._recarregar(sei_manutencao)
         limpeza = M.limpar()
         M.registrar_limpeza(limpeza)
+        PJ.limpar_antigos()
         if N.tarefa_interrompida():
             return ""
         codigo = N.verificar_sessao()
@@ -2603,3 +2604,4 @@ import jasei.analise as AN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.pensar_ponto as PZ  # noqa: E402
+import jasei.pensar as PJ  # noqa: E402

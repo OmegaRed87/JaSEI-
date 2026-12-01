@@ -212,6 +212,7 @@ MENUS = {
               "🔬 <b>Análise aprofundada</b> · confere também os pontos técnicos nas normas\n"
               "🔄 <b>Atualizar do SEI</b> · lê o processo de novo no SEI\n"
               "📝 <b>Produzir documento</b> · análise técnica, termo, despacho e outros\n"
+              "<b>🤔 Pensar junto</b> · conversar com o Claude sobre o processo (no cartão)\n"
               "<b>Mais ações</b> · corrigir a análise, revisão processual, preparar envio, acompanhar\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
               "Se eu identificar uma mudança que exige análise, posso encaminhá-la para a rotina da noite.\n\n"

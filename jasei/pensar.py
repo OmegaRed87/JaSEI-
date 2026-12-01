@@ -39,11 +39,15 @@ def arquivo(chat: int, digitos: str) -> Path:
     return sei_unidades.raiz() / PASTA / f"{chat}_{digitos}.json"
 
 
+def _ultima_atividade(hist: dict) -> float:
+    quando = hist["turnos"][-1]["em"] if hist["turnos"] else hist["criado_em"]
+    return datetime.fromisoformat(quando).timestamp()
+
+
 def _carregar(caminho: Path) -> dict:
     try:
         hist = json.loads(caminho.read_text(encoding="utf-8"))
-        ultimo = datetime.fromisoformat(hist["turnos"][-1]["em"] if hist["turnos"] else hist["criado_em"])
-        if time.time() - ultimo.timestamp() <= GUARDA_S:
+        if time.time() - _ultima_atividade(hist) <= GUARDA_S:
             return hist
     except (OSError, ValueError, TypeError, KeyError, IndexError):
         pass
@@ -138,6 +142,28 @@ def apagar_do_chat(chat: int) -> int:
             if caminho.stem.split("_", 1)[1].isdigit() and caminho.is_file():
                 caminho.unlink()
                 apagados += 1
+    return apagados
+
+
+def limpar_antigos() -> int:
+    """Apaga históricos expirados na caixa padrão e nas demais caixas."""
+    base = sei_unidades.raiz(sei_unidades.PADRAO)
+    limite = time.time() - GUARDA_S
+    apagados = 0
+    pastas = [base / PASTA, *(base / "unidades").glob(f"*/{PASTA}")]
+    with _trava_historico:
+        for pasta in pastas:
+            for caminho in pasta.glob("*.json"):
+                if not re.fullmatch(r"-?[0-9]+_[0-9]+", caminho.stem):
+                    continue
+                try:
+                    hist = json.loads(caminho.read_text(encoding="utf-8"))
+                    ultimo = _ultima_atividade(hist)
+                except (FileNotFoundError, ValueError, TypeError, KeyError, IndexError):
+                    continue
+                if ultimo < limite:
+                    caminho.unlink(missing_ok=True)
+                    apagados += 1
     return apagados
 
 

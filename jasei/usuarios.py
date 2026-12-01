@@ -549,9 +549,16 @@ def descrever_pessoa(de):
     return nome, (f"@{de['username']}" if de.get("username") else "")
 
 
+def _apagar_conversas(chat, unidades):
+    for unidade in unidades:
+        with sei_unidades.usar(unidade):
+            PJ.apagar_do_chat(chat)
+
+
 def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricula="", orgao="", lotacao=""):
     with USUARIOS_TRAVA:
         d = ler_usuarios()
+        caixas_antes = set(sei_unidades.unidades_de(d["usuarios"].get(str(chat))))
         nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
         d["usuarios"][str(chat)] = {"nome": nome, "usuario": usuario, "nivel": nivel, "gerencia": gerencia,
                                     "matricula": matricula, "orgao": orgao,
@@ -565,6 +572,7 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
         if chat in d["recusados"]:
             d["recusados"].remove(chat)
         gravar_usuarios(d)
+        _apagar_conversas(chat, caixas_antes.difference(sei_unidades.unidades_de(u)))
     PEDIDOS.pop(chat, None)
     primeiro = nome.split()[0] if nome else ""
     caixa = (f"Sua caixa é a <b>{sei_unidades.rotulo(lotacao)}</b>." if lotacao in sei_unidades.perfis()
@@ -1013,11 +1021,13 @@ def tratar_botao_admin(acao, resto, msg_id):
             d = ler_usuarios()
             u = d["usuarios"].get(chat_s)
             if u is not None and sigla in sei_unidades.perfis() and sigla != u.get("lotacao"):
+                caixas_antes = set(sei_unidades.unidades_de(u))
                 u["lotacao"] = sigla
                 u["extras"] = [x for x in u.get("extras") or [] if x != sigla]
                 u.pop("unidades", None)          # o campo antigo deixa de valer
                 u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # relatórios seguem a caixa
                 gravar_usuarios(d)
+                _apagar_conversas(int(chat_s), caixas_antes.difference(sei_unidades.unidades_de(u)))
                 N.enviar(f"📍 Sua caixa no Já SEI! mudou para <b>{sei_unidades.rotulo(sigla)}</b>.", html=True, chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "uy":                           # caixas extras: com lotação mexe nos extras (pode zerar); sem lotação (cadastro antigo) mexe nas `unidades` e nunca zera
@@ -1033,6 +1043,8 @@ def tratar_botao_admin(acao, resto, msg_id):
                 if novas or campo == "extras":
                     u[campo] = [x for x in sei_unidades.perfis() if x in novas]
                     gravar_usuarios(d)
+                    if sigla in atuais:
+                        _apagar_conversas(int(chat_s), [sigla])
         cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "un":                           # trocar nível
         chat_s, _, nivel = resto.partition(":")
@@ -1040,9 +1052,11 @@ def tratar_botao_admin(acao, resto, msg_id):
             d = ler_usuarios()
             if chat_s in d["usuarios"] and nivel in NIVEIS:
                 u = d["usuarios"][chat_s]
+                caixas_antes = set(sei_unidades.unidades_de(u))
                 u["nivel"] = nivel
                 u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # só diretor/gerente da unidade
                 gravar_usuarios(d)
+                _apagar_conversas(int(chat_s), caixas_antes.difference(sei_unidades.unidades_de(u)))
                 N.enviar(f"👤 Seu nível de acesso ao Já SEI! mudou para <b>{rotulo_nivel(nivel, u)}</b>: {DESCR_NIVEL[nivel]}.", html=True,
                        chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
@@ -1056,6 +1070,8 @@ def tratar_botao_admin(acao, resto, msg_id):
             d = ler_usuarios()
             u = d["usuarios"].pop(resto, None)
             gravar_usuarios(d)
+            if u:
+                _apagar_conversas(int(resto), sei_unidades.perfis())
         if u:
             N.enviar("🔒 O administrador encerrou o seu acesso ao Já SEI!", chat=int(resto),
                    botoes={"remove_keyboard": True})
@@ -1069,6 +1085,8 @@ def tratar_botao_admin(acao, resto, msg_id):
             if u:
                 u["suspenso"] = not u.get("suspenso")
                 gravar_usuarios(d)
+                if u["suspenso"]:
+                    _apagar_conversas(int(resto), sei_unidades.perfis())
                 N.enviar("🔒 O administrador suspendeu o seu acesso ao Já SEI!" if u["suspenso"]
                        else "🔑 O seu acesso ao Já SEI! foi reativado. Mande \"menu\" para começar.", chat=int(resto))
         cmd_usuarios(msg_id, detalhe=resto)
@@ -1196,6 +1214,7 @@ import sei_bot as B  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.menu as MN  # noqa: E402
 import jasei.roteador as RO  # noqa: E402
+import jasei.pensar as PJ  # noqa: E402
 
 
 # ---------- painel do gestor: convites e últimos acessos (administrador) ----------
