@@ -1,12 +1,22 @@
-"""Conferência noturna dos pontos contestados no Pensar junto."""
+"""Conferência dos pontos contestados e validação pelo administrador."""
 import json
 import re
+import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
+from html import escape
 from pathlib import Path
 
 import sei_unidades
 from sei_texto import so_digitos
+
+
+TRAVA_VALIDACAO = threading.Lock()
+SUFIXO_CONFERIDO = "_conferido.json"
+
+
+def _caminho_conferido(digitos):
+    return (sei_unidades.raiz() / PM.ARQ_A_CONFERIR).with_name(f"{digitos}{SUFIXO_CONFERIDO}")
 
 
 def _ler_conclusao(saida):
@@ -101,6 +111,10 @@ def _conferir_fila():
     for digitos, registro in list(fila.items()):
         if N.tarefa_interrompida():
             break
+        destino = _caminho_conferido(digitos)
+        anterior = PM._ler_json(destino)
+        if anterior and not anterior.get("validado_em"):
+            continue
         numero = N.modulo_resumo().formatar_numero(digitos)
         pasta = AN.pasta_do_processo(numero)
         pontos = registro["pontos"]
@@ -125,19 +139,207 @@ def _conferir_fila():
         conclusao = _conferir(digitos, numero, pasta, pontos)
         if conclusao is None:
             continue
-        N._gravar_json_atomico(caminho.with_name(f"{digitos}_conferido.json"),
-                              {**conclusao, "pontos": pontos, "em": datetime.now().astimezone().isoformat()})
+        with TRAVA_VALIDACAO:
+            N._gravar_json_atomico(destino,
+                                  {**conclusao, "pontos": pontos, "em": datetime.now().astimezone().isoformat()})
         del fila[digitos]
         N._gravar_json_atomico(caminho, fila)
         conferidos += 1
     return conferidos
 
 
+def _relatorio(digitos, registro, unidade):
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    secoes = [f"🔎 **Validação de ponto · {unidade}**\n{numero}"]
+    for ponto in registro["pontos"]:
+        pareceres = "\n".join(f"{p['nome']}: {PM.ROTULOS.get(p.get('procede'), 'incerto')} — {p.get('motivo', '')}"
+                              for p in ponto.get("pareceres", []))
+        resposta = ponto.get("resposta")
+        secoes.extend([
+            f"**Pergunta de {ponto.get('nome') or 'servidor'}**\n{ponto.get('fala', '')}",
+            (f"**O que o Claude disse**\n{resposta}" if resposta else
+             f"**Ponto contestado na conversa**\n{ponto.get('ponto', '')}"),
+            f"**Pareceres**\n{pareceres}\nPlacar: {ponto.get('placar', '')}",
+        ])
+    secoes.extend([
+        f"**Conclusão da conferência**\nProcede? {registro['procede']}. {registro['motivo']}",
+        f"**O que mudaria na análise**\n{registro['correcao_proposta'] or 'Nenhuma mudança proposta.'}",
+    ])
+    return PG.formatar_resposta("\n\n┈\n\n".join(secoes))
+
+
+def _enviar_relatorio(caminho, digitos, registro, unidade, agora):
+    paginas = _relatorio(digitos, registro, unidade)
+    botoes = {"inline_keyboard": [[N.b(rotulo, f"pjv:{acao}:{digitos}") for rotulo, acao in
+                                   (("✅ Confirmar", "s"), ("✏️ Ajustar", "a"), ("❌ Rejeitar", "n"))]]}
+    for indice in range(registro.get("paginas_enviadas", 0), len(paginas)):
+        ultima = indice == len(paginas) - 1
+        msg_id = N.enviar(paginas[indice], chat=N.CHAT_ID, html=True, previa=False, enriquecer=False,
+                          botoes=botoes if ultima else None)
+        if not msg_id:
+            return False
+        if ultima:
+            registro.update(enviado_em=agora.isoformat(), mensagem_relatorio=msg_id)
+            registro.pop("paginas_enviadas", None)
+        else:
+            registro["paginas_enviadas"] = indice + 1
+        N._gravar_json_atomico(caminho, registro)
+    return bool(registro.get("enviado_em"))
+
+
+def relatorio_da_manha() -> int:
+    """Envia ao administrador os pontos que aguardam sua decisão."""
+    if not N.CHAT_ID:
+        return 0
+    enviados = 0
+    agora = datetime.now().astimezone()
+    chat_anterior = N.chat_atual()
+    N.ATUAL.chat = N.CHAT_ID
+    try:
+        for unidade in CM.unidades_coletadas():
+            with sei_unidades.usar(unidade), TRAVA_VALIDACAO:
+                pasta = (sei_unidades.raiz() / PM.ARQ_A_CONFERIR).parent
+                for caminho in sorted(pasta.glob(f"*{SUFIXO_CONFERIDO}")):
+                    digitos = caminho.name.removesuffix(SUFIXO_CONFERIDO)
+                    registro = PM._ler_json(caminho)
+                    if not re.fullmatch(r"[0-9]+", digitos) or not registro or registro.get("validado_em"):
+                        continue
+                    if not registro.get("enviado_em"):
+                        enviados += _enviar_relatorio(caminho, digitos, registro, unidade, agora)
+                    if registro.get("enviado_em") and not registro.get("lembrado"):
+                        em = datetime.fromisoformat(registro["em"]).astimezone()
+                        if agora - em >= timedelta(days=3):
+                            numero = N.modulo_resumo().formatar_numero(digitos)
+                            if N.enviar(f"⏳ O ponto sobre {numero} ({unidade}) ainda aguarda sua validação.",
+                                        chat=N.CHAT_ID):
+                                registro["lembrado"] = True
+                                N._gravar_json_atomico(caminho, registro)
+    finally:
+        N.ATUAL.chat = chat_anterior
+    return enviados
+
+
+def tratar_botao(resto, msg_id):
+    acao, _, digitos = resto.partition(":")
+    if not N.CHAT_ID or N.chat_atual() != N.CHAT_ID or not re.fullmatch(r"[0-9]+", digitos):
+        return
+    if acao in ("as", "an"):
+        espera = N.ESPERAS.get(N.CHAT_ID) or {}
+        if (espera.get("acao") == "decisao_ponto" and espera["extra"] == digitos
+                and espera["mensagem_decisao"] == msg_id and time.time() <= espera["ate"]):
+            with sei_unidades.usar(espera["unidade"]):
+                validar(acao, digitos, espera["mensagem_relatorio"], espera["texto"])
+        else:
+            N.enviar("Essa decisão expirou. Toque em Ajustar no relatório para começar de novo.")
+        return
+    if acao in ("s", "a", "n") and msg_id is not None:
+        for unidade in CM.unidades_coletadas():
+            with sei_unidades.usar(unidade):
+                with TRAVA_VALIDACAO:
+                    mensagem_relatorio = PM._ler_json(_caminho_conferido(digitos)).get("mensagem_relatorio")
+                if mensagem_relatorio == msg_id:
+                    validar(acao, digitos, msg_id)
+                    return
+        N.enviar("Esse relatório não está mais disponível para validação.")
+
+
+def validar(acao: str, digitos: str, msg_id, texto_ajuste: str | None = None):
+    if (not N.CHAT_ID or N.chat_atual() != N.CHAT_ID or acao not in ("s", "a", "n", "as", "an")
+            or not re.fullmatch(r"[0-9]+", digitos)):
+        return
+    with TRAVA_VALIDACAO:
+        caminho = _caminho_conferido(digitos)
+        registro = PM._ler_json(caminho)
+        if not registro or (msg_id is not None and registro.get("mensagem_relatorio") != msg_id):
+            N.enviar("Esse relatório não está mais disponível para validação.")
+            return
+        if registro.get("validado_em"):
+            if not registro.get("resposta_pendente"):
+                N.enviar("Esse ponto já foi validado.")
+            elif _responder_servidores(caminho, registro, digitos):
+                N.enviar("As respostas pendentes foram tratadas.")
+            else:
+                N.enviar("Ainda há respostas pendentes. Você pode tentar de novo pelo relatório.")
+            return
+        if acao in ("a", "n") and texto_ajuste is None:
+            M.perguntar("ajuste_ponto" if acao == "a" else "motivo_ponto", digitos)
+            N.ESPERAS[N.CHAT_ID]["mensagem_relatorio"] = msg_id
+            return
+        texto = (texto_ajuste or "").strip()
+        if acao == "a":
+            botoes = {"inline_keyboard": [[N.b("✅ Sim", f"pjv:as:{digitos}"),
+                                           N.b("❌ Não", f"pjv:an:{digitos}")]]}
+            mensagem = N.enviar("Essa decisão muda a análise do processo?", botoes=botoes)
+            if mensagem:
+                N.ESPERAS[N.CHAT_ID] = {"acao": "decisao_ponto", "extra": digitos, "ate": time.time() + 600,
+                                        "unidade": sei_unidades.ativa(), "texto": texto,
+                                        "mensagem_relatorio": msg_id, "mensagem_decisao": mensagem}
+            return
+        _concluir_validacao(caminho, registro, acao, digitos, texto)
+
+
+def _concluir_validacao(caminho, registro, acao, digitos, texto):
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    corrige = acao == "as" or (acao == "s" and registro["procede"] != "não")
+    if corrige:
+        proposta = registro["correcao_proposta"] if acao == "s" else texto
+        nomes = dict.fromkeys(p.get("nome") or "servidor" for p in registro["pontos"])
+        if not AN.salvar_correcao_do_processo(digitos, proposta,
+                                              f"{', '.join(nomes)} + conferência + validado pelo administrador"):
+            N.enviar("Não consegui guardar a correção. Confira se o processo está disponível nesta caixa.")
+            return
+    if acao == "s":
+        inicio = "Sobre o ponto que você levantou em"
+        if corrige:
+            conclusao = "procede em parte" if registro["procede"] == "em parte" else "procede"
+            detalhe = f"{conclusao}. A análise será refeita com esta correção: {proposta}"
+        else:
+            detalhe = f"não procede porque {registro['motivo']}"
+    elif acao == "n":
+        inicio = "O administrador não confirmou o ponto que você levantou sobre"
+        detalhe = texto
+    else:
+        inicio = "O administrador ajustou a decisão sobre o ponto que você levantou em"
+        detalhe = f"{texto}\nA análise será refeita com essa correção." if corrige else texto
+    registro["validado_em"] = datetime.now().astimezone().isoformat()
+    chats = list(dict.fromkeys(p["chat"] for p in registro["pontos"]))
+    registro["resposta_pendente"] = {"inicio": inicio, "detalhe": detalhe, "chats": chats}
+    N._gravar_json_atomico(caminho, registro)
+    if acao in ("as", "an"):
+        N.ESPERAS.pop(N.CHAT_ID, None)
+    N.registrar("validação de ponto", f"{numero} · " +
+                {"s": "confirmado", "n": "rejeitado", "as": "ajustado com correção", "an": "ajustado"}[acao])
+    if not _responder_servidores(caminho, registro, digitos):
+        N.enviar("Algumas respostas ficaram pendentes. Toque em um botão do relatório para tentar enviá-las de novo.")
+
+
+def _responder_servidores(caminho, registro, digitos):
+    resposta = registro["resposta_pendente"]
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    identificacao = N.identificacao_processo(numero)
+    processos = {digitos, *N.numeros_do_texto(resposta["detalhe"])}
+    for chat in list(resposta["chats"]):
+        acesso = (US.nivel_de(chat) not in (None, "suspenso", "observador")
+                  and sei_unidades.ativa() in US.unidades_do_chat(chat)
+                  and all(US.pode_ver_processo(chat, n) for n in processos))
+        if acesso and not N.enviar(f"{resposta['inicio']}\n{identificacao}\n┈\n"
+                                   f"{escape(resposta['detalhe'], quote=False)}",
+                                   chat=chat, html=True, previa=False, enriquecer=False):
+            continue
+        resposta["chats"].remove(chat)
+        if not resposta["chats"]:
+            registro.pop("resposta_pendente")
+        N._gravar_json_atomico(caminho, registro)
+    return not resposta["chats"]
+
+
 # --- importações em ciclo, no fim de propósito ---
 import jasei.analise as AN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
+import jasei.menu as M  # noqa: E402
 import jasei.nucleo as N  # noqa: E402
 import jasei.pensar as PJ  # noqa: E402
 import jasei.pensar_modelos as PM  # noqa: E402
 import jasei.pergunte as PG  # noqa: E402
+import jasei.usuarios as US  # noqa: E402

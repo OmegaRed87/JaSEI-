@@ -280,6 +280,8 @@ CONFIRMAR = {
                      "atualização.", "/analisar novidades"),
 }
 PERGUNTAS = {
+    "ajuste_ponto": "✏️ Escreva a decisão ajustada para enviar a quem levantou o ponto.",
+    "motivo_ponto": "❌ Escreva o motivo da rejeição para enviar a quem levantou o ponto.",
     "processo": "📄 Mande o <b>número do processo</b> (com ou sem pontuação).",
     "buscar": "🔎 Mande as <b>palavras</b> que quer procurar (\"aspas\" para expressão exata).",
     "varrer": "🔄 Mande o <b>número do processo</b> que quer atualizar do SEI.",
@@ -427,7 +429,8 @@ def perguntar(acao, extra=""):
     chat = N.chat_atual()
     espera = {"acao": acao, "extra": extra, "ate": time.time() + 600}
     if acao in ("buscar", "varrer", "analisar", "doc", "acompanhar", "desacompanhar", "marcar",
-                "correcao", "ajuste_minuta", "tipo_minuta", "texto_minuta", "senha_assinatura", "destino"):
+                "correcao", "ajuste_minuta", "tipo_minuta", "texto_minuta", "senha_assinatura", "destino",
+                "ajuste_ponto", "motivo_ponto"):
         espera["unidade"] = sei_unidades.ativa()
     N.ESPERAS[chat] = espera
     numero = acao in ("processo", "varrer", "analisar", "acompanhar", "desacompanhar")
@@ -486,6 +489,13 @@ def _responder_pergunta(texto):
     if not espera or time.time() > espera["ate"]:
         return False
     acao, extra = espera["acao"], espera["extra"]
+    if acao in ("ajuste_ponto", "motivo_ponto"):
+        PZ.validar("a" if acao == "ajuste_ponto" else "n", extra, espera["mensagem_relatorio"], texto)
+        return True
+    if acao == "decisao_ponto":
+        N.ESPERAS[N.chat_atual()] = espera
+        N.enviar("Toque em Sim ou Não na pergunta sobre a mudança na análise.")
+        return True
     if acao.startswith("dom_"):
         D.dom_responder(acao, extra, texto)
         return True
@@ -857,3 +867,4 @@ import sei_bot as B  # noqa: E402
 import jasei.roteador as RO  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.pensar as PJ  # noqa: E402
+import jasei.pensar_ponto as PZ  # noqa: E402

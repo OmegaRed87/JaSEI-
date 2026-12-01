@@ -350,6 +350,9 @@ def tratar_botao(cq):
                                   and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao))))
     if dado == "aj:inicio" or acao == "go":
         PJ.sair(chat)
+    if acao == "pjv":
+        PZ.tratar_botao(resto, msg_id)
+        return
     if acao == "apv":                            # ✅/❌ pedido de análise de um usuário (administrador)
         US.decidir_aprovacao(resto, msg_id)
         return
@@ -734,3 +737,4 @@ import jasei.comandos as CM  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.pensar as PJ  # noqa: E402
 import jasei.pensar_modelos as PM  # noqa: E402
+import jasei.pensar_ponto as PZ  # noqa: E402
