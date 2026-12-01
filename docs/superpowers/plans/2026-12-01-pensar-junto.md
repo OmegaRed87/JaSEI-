@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Onde trabalhar:** worktree `~/sei_coleta-worktrees/pensar-junto` (branch `pensar-junto`), criada com o skill `superpowers:using-git-worktrees`. A suíte importa `sei_dom` da produção: teste isolado e de novo depois de instalar.
+- **Onde trabalhar:** worktree `~/sei_coleta_wt/pensar` (branch `pensar-junto`), criada com o skill `superpowers:using-git-worktrees`. A suíte importa `sei_dom` da produção: teste isolado e de novo depois de instalar.
 - **Testes:** `~/sei-venv/bin/python -m unittest discover -s tests -p "test_pensar*.py"` (rodar da raiz). A suíte inteira roda antes da instalação.
 - **Quem usa:** administrador, diretor, gerente e servidor. O observador **não** vê nenhum botão `pj*`.
 - **Prazos e limites:**
