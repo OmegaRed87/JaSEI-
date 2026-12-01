@@ -25,6 +25,8 @@ class Pedido:
     nivel: str
     id: str = field(default_factory=lambda: uuid4().hex)
     confirmado: bool = False
+    ao_sair_da_fila: object = None
+    ainda_vale: object = None
     admin: bool = False                       # 2026-12-01.5: pedido do administrador (sem as travas do plano)
 
 
@@ -34,6 +36,7 @@ avisos_reinicio = []
 local = threading.local()
 reserva = None
 worker = None
+ENFILEIRADO = object()
 entrada = ContextVar("permissao_do_pedido", default=None)
 
 
@@ -68,6 +71,15 @@ def _avisar(chat, texto, **opcoes):
         return N.enviar(texto, chat=chat, enriquecer=False, **opcoes)
     except Exception as erro:
         N.evento("erro", onde="aviso da fila de pedidos", erro=repr(erro)[:300])
+
+
+def _concluir_na_fila(pedido):
+    if pedido.ao_sair_da_fila is None:
+        return
+    try:
+        pedido.ao_sair_da_fila()
+    except Exception as erro:
+        N.evento("erro", onde="conclusão na fila de pedidos", pedido=pedido.rotulo, erro=repr(erro)[:300])
 
 
 def avisar_reinicio():
@@ -148,6 +160,8 @@ def _trabalhar():
         anterior = entrada.set(pedido.permissao)
         try:
             with sei_unidades.usar(pedido.unidade):
+                if pedido.ainda_vale is not None and not pedido.ainda_vale():
+                    continue
                 if not _autorizado(pedido):
                     _avisar(pedido.chat, "🔒 Seu acesso mudou. Fale com o administrador se precisar refazer o pedido.")
                 elif N.KILL["ativo"]:
@@ -165,10 +179,16 @@ def _trabalhar():
             N.ATUAL.pedido_admin = False
             entrada.reset(anterior)
             _soltar()
+            _concluir_na_fila(pedido)
 
 
-def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, **kwargs):
-    """Executa na vaga livre ou registra a chamada em memória."""
+def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sair_da_fila=None,
+          ainda_vale=None, **kwargs):
+    """Executa na vaga livre ou registra a chamada em memória.
+
+    Com ao_sair_da_fila, devolve ENFILEIRADO se aceito para depois. O callback
+    roda após liberar a vaga, inclusive se o pedido for cancelado ou barrado.
+    """
     from jasei import usuarios as US
 
     global reserva, worker
@@ -187,7 +207,8 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, **kwa
         def permissao(atual):
             return origem(atual) and (propria is None or propria(atual))
     pedido = Pedido(chat, unidade, rotulo, functools.partial(funcao, *args, **kwargs),
-                    (funcao, processos or chave), processos, permissao, nivel, admin=N.pedido_do_admin())
+                    (funcao, processos or chave), processos, permissao, nivel,
+                    ao_sair_da_fila=ao_sair_da_fila, ainda_vale=ainda_vale, admin=N.pedido_do_admin())
     novo = False
     botoes = None
     with trava:
@@ -229,6 +250,8 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, **kwa
                         worker = threading.Thread(target=_trabalhar, name="fila-pedidos", daemon=True)
                         worker.start()
                     trava.notify_all()
+        if novo and ao_sair_da_fila:
+            return ENFILEIRADO
 
 
 def cancelar(id_pedido, chat):
@@ -248,6 +271,7 @@ def cancelar(id_pedido, chat):
         _avisar(pedido.chat, f"✖️ Pedido cancelado ({pedido.rotulo}).")
         if pedido.chat != chat:
             _avisar(chat, f"✖️ Pedido cancelado ({pedido.rotulo}).")
+        _concluir_na_fila(pedido)
 
 
 def esvaziar():
@@ -258,6 +282,7 @@ def esvaziar():
         trava.notify_all()
     for pedido in removidos:
         _avisar(pedido.chat, f"🛑 Pedido cancelado ({pedido.rotulo}).")
+        _concluir_na_fila(pedido)
 
 
 def linhas(chat, admin):
@@ -276,7 +301,8 @@ def numeros(texto):
         *N.numeros_do_texto(texto), *re.findall(r"(?<!\d)\d{13,17}(?!\d)", texto))))
 
 
-def pesado(rotulo, *, processo=None, identidade=None, comando=None, botao=None, admin=False):
+def pesado(rotulo, *, processo=None, identidade=None, comando=None, botao=None, admin=False,
+           ao_sair_da_fila=None, ainda_vale=None):
     """Marca a entrada de um pedido e dá à chamada a vaga até ela assumir N.tarefa."""
     def decorar(funcao):
         @functools.wraps(funcao)
@@ -294,8 +320,14 @@ def pesado(rotulo, *, processo=None, identidade=None, comando=None, botao=None, 
             nome = rotulo(*args, **kwargs) if callable(rotulo) else rotulo
             if alvos and alvos[0] not in so_digitos(nome):
                 nome += " " + next(iter(N.numeros_do_texto(alvos[0])), alvos[0])
+            opcoes = {}
+            if ao_sair_da_fila:
+                opcoes["ao_sair_da_fila"] = functools.partial(ao_sair_da_fila, *args, **kwargs)
+            if ainda_vale:
+                opcoes["ainda_vale"] = functools.partial(ainda_vale, *args, **kwargs)
             return pedir(nome, funcao, *args, processos=alvos,
-                         chave=identidade(*args, **kwargs) if identidade else None, permissao=permissao, **kwargs)
+                         chave=identidade(*args, **kwargs) if identidade else None, permissao=permissao,
+                         **opcoes, **kwargs)
         return chamar
     return decorar
 

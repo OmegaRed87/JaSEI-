@@ -906,6 +906,17 @@ def tratar_botao_minuta(acao, resto, msg_id):
             m = nova_minuta(digitos, tipo, "revisar")
             MN.perguntar("texto_minuta", m["id"])
     elif acao == "mg":
+        if resto.startswith("pj:"):
+            chat, mid = N.chat_atual(), resto[3:]
+            espera = N.ESPERAS.get(chat) or {}
+            if (espera.get("acao") != "orientacao_minuta" or espera.get("extra") != mid
+                    or espera.get("unidade") != sei_unidades.ativa()
+                    or time.time() > espera["ate"] or not espera.get("resumo_conversa")):
+                N.enviar("⚠️ Esta orientação venceu. Abra a redação de novo para usar a conversa.")
+                return
+            N.ESPERAS.pop(chat)
+            orientar_minuta(mid, resumo=espera["resumo_conversa"])
+            return
         N.ESPERAS.pop(N.chat_atual(), None)
         iniciar_redacao(resto)
     elif acao == "mj":
@@ -1112,7 +1123,9 @@ def pedir_numero_peca(m, depois="orientacao"):
 def pedir_orientacao(m, msg_id=None):
     """2026-11-01.1: antes de redigir QUALQUER documento, pergunta a instrução (foco, destaque ou informação que não está no
     processo). A resposta vai em "pedido_usuario" e o Claude a segue com prioridade."""
-    N.ESPERAS[N.chat_atual()] = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
+    chat, unidade = N.chat_atual(), sei_unidades.ativa()
+    espera = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800, "unidade": unidade}
+    N.ESPERAS[chat] = espera
     texto = (f"📝 <b>{N.esc(m['tipo'])}</b>"
              + (f" nº {N.esc(m['numero_peca'])}" if m.get("numero_peca") else "") + f"\n\n{N.identificacao_processo(m['numero'])}\n\n"
              "<b>Alguma instrução para este documento?</b>\n\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
@@ -1122,8 +1135,38 @@ def pedir_orientacao(m, msg_id=None):
              "• \"tom mais firme, é a terceira reapresentação\"\n"
              "• \"encaminhar à SEPLANH, e não à DIRPPO\"\n\n"
              "Mande agora ou toque em <b>⏭️ Sem instrução</b> para seguir só a análise do processo.")
-    botoes = {"inline_keyboard": [[N.b("⏭️ Sem instrução", f"mg:{m['id']}")]]}
+    linhas = [[N.b("⏭️ Sem instrução", f"mg:{m['id']}")]]
+    digitos = so_digitos(m["numero"])
+    resumo = ""
+    chave = chat, unidade
+    pendente = PJ.PARA_DOCUMENTO.get(chave)
+    if pendente and pendente[0] == digitos:
+        _, resumo = PJ.PARA_DOCUMENTO.pop(chave)
+    if resumo and _pode_usar_conversa(chat, digitos, resumo):
+        espera["resumo_conversa"] = resumo
+        texto += (f"\n\nDa conversa 🤔: {N.esc(resumo)}"
+                  "\nToque em <b>✅ Usar a conversa</b> ou digite uma instrução para acrescentar ao resumo.")
+        linhas.insert(0, [N.b("✅ Usar a conversa", f"mg:pj:{m['id']}")])
+    botoes = {"inline_keyboard": linhas}
     N.editar(msg_id, texto, botoes=botoes) if msg_id else N.enviar(texto, html=True, botoes=botoes)
+
+
+def _pode_usar_conversa(chat, digitos, resumo):
+    return (US.permitido(US.nivel_de(chat), botao=f"px:{digitos}")
+            and PJ._tem_acesso(chat, digitos, sei_unidades.ativa())
+            and not PG._cita_oculto(resumo, PG.restritos_ocultos(chat, None)))
+
+
+def orientar_minuta(mid, texto="", *, resumo=""):
+    m = ler_minuta(mid)
+    if not m:
+        return
+    if resumo and not _pode_usar_conversa(N.chat_atual(), so_digitos(m["numero"]), resumo):
+        N.enviar("🔒 O resumo da conversa deixou de estar disponível. Abra a redação de novo.")
+        return
+    m["pedido_usuario"] = "\n\n".join(trecho for trecho in (resumo, texto) if trecho)
+    gravar_minuta(m)
+    iniciar_redacao(mid)
 
 
 def iniciar_redacao(mid):
@@ -1501,3 +1544,4 @@ import jasei.analise as AN  # noqa: E402
 import jasei.documentos as DC  # noqa: E402
 import jasei.menu as MN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
+import jasei.pensar as PJ  # noqa: E402

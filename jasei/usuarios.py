@@ -127,7 +127,7 @@ SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias", "/contas"}
 BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
                    "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mxs:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "mdc:", "dmr:",
-                   "lp:", "lm:", "lq:", "lx:", "op:",
+                   "lp:", "lm:", "lq:", "lx:", "op:", "pj:", "pjs:", "pjn:", "pjo:", "pjd:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
 # comparação entre servidores: só o administrador. 📊 Estatísticas (aj:estatisticas, md:, du:, go:meudes) é de todos com caixa (30/11)
@@ -136,7 +136,7 @@ BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
-                "cf:minuciosa", "go:parar_minuc",
+                "cf:minuciosa", "go:parar_minuc", "pjv:",
                 "ac:", "ask:acompanhar", "ask:desacompanhar", "ask:marcar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
                 # "dmp:" saiu daqui em 2026-11-11: as palavras-chave do Diário Oficial são de cada usuário
                 # (dom_palavras_gravar grava no cadastro de quem pede), não do administrador
@@ -447,6 +447,9 @@ def descrever_acao(dado):
             "rr": lambda: f"viu a revisão processual do processo {_proc(d)}",
             "var": lambda: f"pediu a atualização do processo {_proc(d)}",
             "ca": lambda: f"abriu a correção da análise do processo {_proc(d)}",
+            "pj": lambda: f"abriu o Pensar junto sobre o processo {_proc(d)}",
+            "pjs": lambda: f"saiu da conversa sobre o processo {_proc(d)}",
+            "pjn": lambda: f"recomeçou a conversa sobre o processo {_proc(d)}",
             "rd": lambda: f"começou a redigir um documento no processo {_proc(d)}",
             "rs": lambda: f"pediu a resposta automática do processo {_proc(d)}",
             "pe": lambda: f"abriu o preparo de envio do processo {_proc(d)}",
@@ -546,9 +549,16 @@ def descrever_pessoa(de):
     return nome, (f"@{de['username']}" if de.get("username") else "")
 
 
+def _apagar_conversas(chat, unidades):
+    for unidade in unidades:
+        with sei_unidades.usar(unidade):
+            PJ.apagar_do_chat(chat)
+
+
 def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricula="", orgao="", lotacao=""):
     with USUARIOS_TRAVA:
         d = ler_usuarios()
+        caixas_antes = set(sei_unidades.unidades_de(d["usuarios"].get(str(chat))))
         nivel = NIVEIS_ANTIGOS.get(nivel, nivel)
         d["usuarios"][str(chat)] = {"nome": nome, "usuario": usuario, "nivel": nivel, "gerencia": gerencia,
                                     "matricula": matricula, "orgao": orgao,
@@ -562,6 +572,7 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
         if chat in d["recusados"]:
             d["recusados"].remove(chat)
         gravar_usuarios(d)
+        _apagar_conversas(chat, caixas_antes.difference(sei_unidades.unidades_de(u)))
     PEDIDOS.pop(chat, None)
     primeiro = nome.split()[0] if nome else ""
     caixa = (f"Sua caixa é a <b>{sei_unidades.rotulo(lotacao)}</b>." if lotacao in sei_unidades.perfis()
@@ -1010,11 +1021,13 @@ def tratar_botao_admin(acao, resto, msg_id):
             d = ler_usuarios()
             u = d["usuarios"].get(chat_s)
             if u is not None and sigla in sei_unidades.perfis() and sigla != u.get("lotacao"):
+                caixas_antes = set(sei_unidades.unidades_de(u))
                 u["lotacao"] = sigla
                 u["extras"] = [x for x in u.get("extras") or [] if x != sigla]
                 u.pop("unidades", None)          # o campo antigo deixa de valer
                 u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # relatórios seguem a caixa
                 gravar_usuarios(d)
+                _apagar_conversas(int(chat_s), caixas_antes.difference(sei_unidades.unidades_de(u)))
                 N.enviar(f"📍 Sua caixa no Já SEI! mudou para <b>{sei_unidades.rotulo(sigla)}</b>.", html=True, chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "uy":                           # caixas extras: com lotação mexe nos extras (pode zerar); sem lotação (cadastro antigo) mexe nas `unidades` e nunca zera
@@ -1030,6 +1043,8 @@ def tratar_botao_admin(acao, resto, msg_id):
                 if novas or campo == "extras":
                     u[campo] = [x for x in sei_unidades.perfis() if x in novas]
                     gravar_usuarios(d)
+                    if sigla in atuais:
+                        _apagar_conversas(int(chat_s), [sigla])
         cmd_usuarios(msg_id, detalhe=chat_s)
     elif acao == "un":                           # trocar nível
         chat_s, _, nivel = resto.partition(":")
@@ -1037,9 +1052,11 @@ def tratar_botao_admin(acao, resto, msg_id):
             d = ler_usuarios()
             if chat_s in d["usuarios"] and nivel in NIVEIS:
                 u = d["usuarios"][chat_s]
+                caixas_antes = set(sei_unidades.unidades_de(u))
                 u["nivel"] = nivel
                 u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # só diretor/gerente da unidade
                 gravar_usuarios(d)
+                _apagar_conversas(int(chat_s), caixas_antes.difference(sei_unidades.unidades_de(u)))
                 N.enviar(f"👤 Seu nível de acesso ao Já SEI! mudou para <b>{rotulo_nivel(nivel, u)}</b>: {DESCR_NIVEL[nivel]}.", html=True,
                        chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s)
@@ -1053,6 +1070,8 @@ def tratar_botao_admin(acao, resto, msg_id):
             d = ler_usuarios()
             u = d["usuarios"].pop(resto, None)
             gravar_usuarios(d)
+            if u:
+                _apagar_conversas(int(resto), sei_unidades.perfis())
         if u:
             N.enviar("🔒 O administrador encerrou o seu acesso ao Já SEI!", chat=int(resto),
                    botoes={"remove_keyboard": True})
@@ -1066,6 +1085,8 @@ def tratar_botao_admin(acao, resto, msg_id):
             if u:
                 u["suspenso"] = not u.get("suspenso")
                 gravar_usuarios(d)
+                if u["suspenso"]:
+                    _apagar_conversas(int(resto), sei_unidades.perfis())
                 N.enviar("🔒 O administrador suspendeu o seu acesso ao Já SEI!" if u["suspenso"]
                        else "🔑 O seu acesso ao Já SEI! foi reativado. Mande \"menu\" para começar.", chat=int(resto))
         cmd_usuarios(msg_id, detalhe=resto)
@@ -1193,6 +1214,7 @@ import sei_bot as B  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.menu as MN  # noqa: E402
 import jasei.roteador as RO  # noqa: E402
+import jasei.pensar as PJ  # noqa: E402
 
 
 # ---------- painel do gestor: convites e últimos acessos (administrador) ----------

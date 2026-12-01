@@ -22,19 +22,19 @@ class CartaoJustificativasTests(unittest.TestCase):
                 linhas = sei_bot.CM.botoes_processo("111", True)["inline_keyboard"]
         return [[x["callback_data"] for x in l] for l in linhas]
 
-    def test_botao_ao_lado_de_produzir_documento(self):
+    def test_cartao_com_justificativas(self):
         linhas = self.botoes({"111_1": {"justificativas": [{"exigencia": "x"}]},     # a mais nova com justificativas
                               "111_2": {"justificativas": [{"exigencia": "y"}]},
                               "111_10": {"justificativas": []},
                               "222_1": {"justificativas": [{"exigencia": "outro processo"}]}})
-        self.assertEqual([["docs:111", "full:111"], ["am:111", "var:111"], ["px:111", "mf:111_2"], ["pm:111", "go:caixa"]],
-                         linhas)                                       # 2026-11-14.2: 2 colunas, Caixa completa a linha
+        self.assertEqual([["docs:111", "full:111"], ["am:111", "var:111"], ["px:111", "pj:111"],
+                          ["mf:111_2", "pm:111"], ["go:caixa", "aj:inicio"]], linhas)
 
-    def test_sem_justificativas_o_cartao_fica_como_era(self):
+    def test_cartao_sem_justificativas(self):
         linhas = self.botoes({"111_1": {"texto": "sem o campo"}, "222_1": {"justificativas": [{"exigencia": "x"}]}})
         self.assertFalse(any(c.startswith(("mf:", "rs:", "dc:")) for l in linhas for c in l))   # rs/desenhos saíram
         self.assertTrue(all(len(l) == 2 for l in linhas))              # 2026-11-14.2: colunas iguais
-        self.assertEqual(["go:caixa", "aj:inicio"], linhas[-1])        # 2026-11-14.3: Caixa sempre no cartão
+        self.assertEqual(["pm:111", "go:caixa"], linhas[-1])           # Caixa sempre no cartão
 
     def test_mais_acoes_em_duas_colunas_com_voltar(self):
         with patch.object(sei_bot.US, "nivel_de", return_value="admin"), \

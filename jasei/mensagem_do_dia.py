@@ -172,6 +172,10 @@ def enviar_mensagens(agora):
     if not N.MENSAGEM_DO_DIA_ATIVA or not TRAVA.acquire(blocking=False):
         return
     try:
+        try:
+            PZ.relatorio_da_manha()
+        except Exception as e:
+            N.evento("erro", onde="relatório de pontos do Pensar junto", erro=repr(e)[:300])
         arquivo = N.BASE / "estado" / "_mensagem_do_dia.json"
         dia = agora.date().isoformat()
         try:
@@ -216,3 +220,7 @@ def mensagem_do_dia_relogio(agora):
         return
     if not R._espera("mensagem_do_dia"):
         N.em_thread(enviar_mensagens, agora)
+
+
+# --- importações em ciclo, no fim de propósito ---
+import jasei.pensar_ponto as PZ  # noqa: E402

@@ -21,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -197,7 +198,7 @@ def indices_filtrados(nomes, destino, autorizados=None):
                 break
 
 
-def _preparar_caixa(destino, atuais, ocultos):
+def _preparar_caixa(destino, atuais, ocultos, *, incluir_analises=True):
     """Publica somente os arquivos textuais previstos, sem seguir atalhos de coleta."""
     destino.mkdir()
 
@@ -245,7 +246,8 @@ def _preparar_caixa(destino, atuais, ocultos):
             continue
         alvo = destino / pasta.parent.name / pasta.name
         for nome in ARQUIVOS_DA_PERGUNTA:
-            vincular(pasta / nome, alvo / nome)
+            if incluir_analises or nome not in ("analise.json", "analise_anterior.json"):
+                vincular(pasta / nome, alvo / nome)
         # 30/11: documentos/*.txt fica de fora: o processo_completo.txt já traz o texto de todos (sei_caixa.py,
         # salvar_textos) e eram 3/4 dos arquivos da pasta (~9 mil hardlinks a cada montagem no cartão SD)
     indices_filtrados(ocultos, destino, atuais.keys() - ocultos)
@@ -256,7 +258,7 @@ BASES = {"em_uso": set(), "perguntas": 0}      # perguntas em andamento: o aquec
 TRAVA_BASE = threading.Lock()
 
 
-def _base_pronta(chat, raiz_consulta, usar=True):
+def _base_pronta(chat, raiz_consulta, usar=True, *, selecionar=None, incluir_analises=True):
     """Pasta com a cópia filtrada das caixas autorizadas desse chat, reaproveitada entre perguntas.
     A chave junta a geração do acervo de visibilidade (muda a cada coleta), as caixas e os ocultos: qualquer
     restrição nova muda a geração ou os ocultos e obriga outra pasta. Devolve (pasta, caixas, atuais, ocultos)."""
@@ -267,6 +269,17 @@ def _base_pronta(chat, raiz_consulta, usar=True):
     ocultos = restritos_ocultos(chat, atuais) if siglas else set()
     import sei_visibilidade
     chave = json.dumps([sei_visibilidade.geracao(), siglas, sorted(ocultos), str(raiz_consulta)])
+    if selecionar is not None:
+        principal, unidade, relacionados = selecionar
+        atuais = {
+            sigla: {numero: pasta for numero, pasta in processos.items()
+                    if so_digitos(numero) in relacionados
+                    or (sigla == unidade and so_digitos(numero) == principal)}
+            for sigla, processos in atuais.items()
+        }
+        chave += json.dumps([principal, unidade, sorted(relacionados)])
+    if not incluir_analises:
+        chave += ":sem-analises"
     nome = "pergunta-base-" + hashlib.sha1(chave.encode()).hexdigest()[:16]
     with TRAVA_BASE:
         base = raiz_consulta / nome
@@ -283,7 +296,7 @@ def _base_pronta(chat, raiz_consulta, usar=True):
             try:
                 for sigla in siglas:
                     with sei_unidades.usar(sigla):
-                        _preparar_caixa(obra / sigla, atuais[sigla], ocultos)
+                        _preparar_caixa(obra / sigla, atuais[sigla], ocultos, incluir_analises=incluir_analises)
                 if velha:
                     lixo = base.with_name(base.name.replace("pergunta-base-", "pergunta-obra-velha-"))
                     os.rename(base, lixo)
@@ -348,18 +361,8 @@ def laco_aquecimento():
         time.sleep(600)
 
 
-def _comando_pergunta(pergunta, consulta):
-    """Entrega só caixas verificadas. Bloqueia também endereços absolutos e os atalhos antigos.
-    Devolve também a pasta onde o Claude roda: a pré-montada das caixas, ou `consulta` (vazia) só com normas."""
-    from jasei.pergunta_rapida import so_normas
-    chat = N.chat_atual()
-    raizes = raizes_das_caixas()
-    normas = so_normas(pergunta)
-    if normas:
-        cwd, caixas, atuais, ocultos = consulta, {}, {}, set()
-    else:
-        cwd, caixas, atuais, ocultos = _base_pronta(chat, consulta.parent)
-
+def negacoes_leitura(cwd: Path, consulta: Path) -> list[str]:
+    """Bloqueia escrita e leitura fora do recorte temporário da consulta."""
     ferramentas = ("Read", "Grep", "Glob")
     negadas = N.FERRAMENTAS_BLOQUEADAS + ["Write", "Edit", "NotebookEdit"]
     protecoes = AN._regras_bloqueio(str(Path.home()), str(N.BASE), consulta=True)
@@ -374,7 +377,7 @@ def _comando_pergunta(pergunta, consulta):
     for pasta in perfis_claude + ["~/.claude.json"]:
         caminho = Path(pasta).expanduser().absolute()
         bloqueados.update((caminho, caminho.resolve()))
-    for raiz in raizes.values():
+    for raiz in raizes_das_caixas().values():
         for sub in ("caixa", "consulta/caixa", "estado", "envios", "minutas", "relatorios",
                     "aprendizados.md", "indice_busca", "novos", "cache_docs", "cache_anexos", "cache_pdf"):
             caminho = raiz / sub
@@ -383,7 +386,22 @@ def _comando_pergunta(pergunta, consulta):
         bloqueados.update(p for p in (raiz / "consulta").glob("pergunta-*") if p != cwd)
     negadas.extend(f"{f}(//{str(pasta).lstrip('/')}{sufixo})"
                    for pasta in sorted(bloqueados) for f in ferramentas for sufixo in ("", "/**"))
+    return negadas
 
+
+def _comando_pergunta(pergunta, consulta):
+    """Entrega só caixas verificadas. Bloqueia também endereços absolutos e os atalhos antigos.
+    Devolve também a pasta onde o Claude roda: a pré-montada das caixas, ou `consulta` (vazia) só com normas."""
+    from jasei.pergunta_rapida import so_normas
+    chat = N.chat_atual()
+    normas = so_normas(pergunta)
+    if normas:
+        cwd, caixas, atuais, ocultos = consulta, {}, {}, set()
+    else:
+        cwd, caixas, atuais, ocultos = _base_pronta(chat, consulta.parent)
+
+    ferramentas = ("Read", "Grep", "Glob")
+    negadas = negacoes_leitura(cwd, consulta)
     cmd = [AN.achar_claude(), "-p", instrucao_pergunta(pergunta, caixas, so_normas=normas),
            "--output-format", "stream-json", "--verbose", "--tools", ",".join(ferramentas),
            "--permission-mode", "dontAsk", "--no-session-persistence", "--add-dir", str((N.BASE / "normas").resolve()),
@@ -391,6 +409,107 @@ def _comando_pergunta(pergunta, consulta):
     if N.CLAUDE_MODELO:
         cmd += ["--model", N.CLAUDE_MODELO]
     return cmd, {sigla: processos.keys() - ocultos for sigla, processos in atuais.items()}, ocultos, cwd
+
+
+def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[str],
+                  acesso_ok: Callable[[], bool], timeout_min: int = PERGUNTA_TIMEOUT_MIN,
+                  *, inicio: float | None = None, filtrar_parcial: Callable[[str], str] | None = None) -> dict:
+    """Executa a leitura com streaming e devolve a resposta filtrada e os dados da execução."""
+    if inicio is None:
+        inicio = time.time()
+    resultado = {"resposta": "", "codigo": None, "bruto": "", "custo": None}
+    custo = codigo = None
+    texto, status, final, bruto, ultimo = "", "🔎 consultando os arquivos…", None, [], 0.0
+    filtro, alimentado = FiltroParcial(ocultos), 0
+    try:
+        with N.vez_do_claude(N.tarefa_interrompida) as livre:
+            if not livre:
+                resultado["interrupcao"] = "na_fila"
+                return resultado
+            AN.proteger_claude()
+            parciais = _suporta_parciais()
+            if parciais:
+                cmd.append("--include-partial-messages")
+            with N.tarefa.trava:
+                if N.tarefa_interrompida():
+                    resultado["interrupcao"] = "antes_de_rodar"
+                    return resultado
+                proc = N.tarefa.proc = subprocess.Popen(
+                    cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                    env=AN.ambiente_claude(), start_new_session=True)
+
+            def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+            # claude mudo (rede, login) não escreve linha nenhuma: sem o relógio, o teto abaixo nunca era conferido
+            relogio = threading.Timer(timeout_min * 60, encerrar)
+            relogio.daemon = True
+            relogio.start()
+            try:
+                for linha in proc.stdout:
+                    if time.time() - inicio > timeout_min * 60:
+                        proc.kill()
+                        status = f"⏳ passou de {timeout_min} min; parei aqui"
+                        break
+                    try:
+                        ev = json.loads(linha)
+                    except Exception:
+                        bruto.append(linha.strip())
+                        continue
+                    tipo = ev.get("type")
+                    if tipo == "stream_event":
+                        e = ev.get("event") or {}
+                        if e.get("type") == "content_block_delta" and (e.get("delta") or {}).get("type") == "text_delta":
+                            texto += e["delta"].get("text", "")
+                    elif tipo == "assistant":
+                        for c in (ev.get("message") or {}).get("content", []):
+                            if c.get("type") == "tool_use":
+                                status = filtro.final_de(_ferramenta_em_uso(c))
+                            elif c.get("type") == "text" and not parciais:
+                                texto += c.get("text", "") + "\n"
+                    elif tipo == "result":
+                        final = ev.get("result")
+                        AN.TOKENS.ultimo = AN.tokens_de(ev)
+                        try:
+                            custo = float(ev["total_cost_usd"]) if ev.get("total_cost_usd") is not None else None
+                        except Exception:
+                            custo = None
+                        if ev.get("is_error"):
+                            bruto.append(str(final))
+                            final = texto = ""
+                    if time.time() - ultimo > 2.5 and msg:
+                        if not acesso_ok():
+                            encerrar()
+                            break
+                        ultimo = time.time()
+                        filtro.adicionar(texto[alimentado:])  # só o que chegou desde a última vez
+                        alimentado = len(texto)
+                        corpo = filtro.seguro()              # número de processo oculto nunca aparece, nem em pedaço
+                        if filtrar_parcial is not None:
+                            corpo = filtrar_parcial(corpo)
+                            status_atual = filtrar_parcial(status)
+                        else:
+                            status_atual = status
+                        corpo = corpo[-3300:]
+                        N.editar(msg, f"{cabecalho}\n\n{corpo}\n\n{status_atual} · {N.duracao(time.time() - inicio)}", html=False,
+                               so_editar=True, enriquecer=False)
+                codigo = proc.wait(timeout=30)
+            finally:
+                relogio.cancel()
+                if codigo is None:
+                    encerrar()
+                    proc.wait()
+                proc.stdout.close()
+    except Exception as e:
+        bruto.append(repr(e))
+    resposta = (final or texto or "").strip() if codigo == 0 else ""
+    resultado.update(resposta=filtro.final_de(resposta), codigo=codigo, bruto="\n".join(bruto), custo=custo)
+    # O Pergunte troca a resposta inteira se o texto original citou um processo oculto.
+    if _cita_oculto(resposta, ocultos):
+        resultado["citou_oculto"] = True
+    return resultado
 
 
 def _responder_ja_sei(pergunta):
@@ -404,9 +523,6 @@ def _responder_ja_sei(pergunta):
     inicio = time.time()
     msg = N.enviar("💬 Preparando a consulta…", html=False, enriquecer=False)
     consulta = AN.pasta_consulta()
-    custo = None
-    texto, status, final, bruto, ultimo = "", "🔎 consultando os arquivos…", None, [], 0.0
-    codigo = None
     temporaria = None
     visiveis, ocultos, geracao_usada = {}, set(), None
 
@@ -424,98 +540,31 @@ def _responder_ja_sei(pergunta):
         cmd, visiveis, ocultos, pasta_pergunta = _comando_pergunta(pergunta, Path(temporaria.name))
         import sei_visibilidade
         geracao_usada = sei_visibilidade.geracao()
-        filtro, alimentado = FiltroParcial(ocultos), 0
         N.evento("pergunta_preparo", segundos=round(time.time() - inicio, 1), so_normas=not visiveis,
                  ocultos=len(ocultos))
-        with N.vez_do_claude(N.tarefa_interrompida) as livre:
-            if not livre:
-                N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
-                return
-            AN.proteger_claude()
-            parciais = _suporta_parciais()
-            if parciais:
-                cmd.append("--include-partial-messages")
-            with N.tarefa.trava:
-                if N.tarefa_interrompida():
-                    return
-                proc = N.tarefa.proc = subprocess.Popen(
-                    cmd, cwd=pasta_pergunta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                    env=AN.ambiente_claude(), start_new_session=True)
-
-            def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except OSError:
-                    pass
-            # claude mudo (rede, login) não escreve linha nenhuma: sem o relógio, o teto abaixo nunca era conferido
-            relogio = threading.Timer(PERGUNTA_TIMEOUT_MIN * 60, encerrar)
-            relogio.daemon = True
-            relogio.start()
-            try:
-                for linha in proc.stdout:
-                    if time.time() - inicio > PERGUNTA_TIMEOUT_MIN * 60:
-                        proc.kill()
-                        status = f"⏳ passou de {PERGUNTA_TIMEOUT_MIN} min; parei aqui"
-                        break
-                    try:
-                        ev = json.loads(linha)
-                    except Exception:
-                        bruto.append(linha.strip())
-                        continue
-                    tipo = ev.get("type")
-                    if tipo == "stream_event":
-                        e = ev.get("event") or {}
-                        if e.get("type") == "content_block_delta" and (e.get("delta") or {}).get("type") == "text_delta":
-                            texto += e["delta"].get("text", "")
-                    elif tipo == "assistant":
-                        for c in (ev.get("message") or {}).get("content", []):
-                            if c.get("type") == "tool_use":
-                                status = FiltroParcial(ocultos).final_de(_ferramenta_em_uso(c))
-                            elif c.get("type") == "text" and not parciais:
-                                texto += c.get("text", "") + "\n"
-                    elif tipo == "result":
-                        final = ev.get("result")
-                        AN.TOKENS.ultimo = AN.tokens_de(ev)
-                        try:
-                            custo = float(ev["total_cost_usd"]) if ev.get("total_cost_usd") is not None else None
-                        except Exception:
-                            custo = None
-                        if ev.get("is_error"):
-                            bruto.append(str(final))
-                            final = texto = ""
-                    if time.time() - ultimo > 2.5 and msg:
-                        if not acesso_atual():
-                            encerrar()
-                            break
-                        ultimo = time.time()
-                        filtro.adicionar(texto[alimentado:])  # só o que chegou desde a última vez
-                        alimentado = len(texto)
-                        corpo = filtro.seguro()[-3300:]       # número de processo oculto nunca aparece, nem em pedaço
-                        N.editar(msg, f"💬 Já SEI!\n\n{corpo}\n\n{status} · {N.duracao(time.time() - inicio)}", html=False,
-                               so_editar=True, enriquecer=False)
-                codigo = proc.wait(timeout=30)
-            finally:
-                relogio.cancel()
-                if codigo is None:
-                    encerrar()
-                    proc.wait()
-                proc.stdout.close()
+        resultado = rodar_leitura(cmd, pasta_pergunta, msg, "💬 Já SEI!", ocultos, acesso_atual,
+                                  PERGUNTA_TIMEOUT_MIN, inicio=inicio)
+        interrupcao = resultado.get("interrupcao")
+        if interrupcao == "na_fila":
+            N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
+        if interrupcao:
+            return
     except Exception as e:
-        bruto.append(repr(e))
+        resultado = {"resposta": "", "codigo": None, "bruto": repr(e), "custo": None}
     finally:
         with TRAVA_BASE:
             BASES["em_uso"].discard(pasta_pergunta)
             BASES["perguntas"] -= 1
         if temporaria is not None:
             temporaria.cleanup()
-    resposta = (final or texto or "").strip() if codigo == 0 else ""
-    lim_p = bool(codigo) and Q.limite_do_plano("\n".join(bruto))
-    Q.registrar_uso_claude(inicio, "\n".join(bruto), lim_p, custo, "pergunta")
+    resposta, codigo, bruto, custo = (resultado[chave] for chave in ("resposta", "codigo", "bruto", "custo"))
+    lim_p = bool(codigo) and Q.limite_do_plano(bruto)
+    Q.registrar_uso_claude(inicio, bruto, lim_p, custo, "pergunta")
     N.evento("pergunta", **AN.tokens_ultimos(), segundos=round(time.time() - inicio), codigo=codigo, caracteres=len(resposta),
            limite=lim_p, consumo=custo)
     botoes = None                                 # sem botões: a próxima mensagem já é outra pergunta
     if not resposta:
-        N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(Q.explicar_claude(codigo or 1, "\n".join(bruto))),
+        N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(Q.explicar_claude(codigo or 1, bruto)),
                html=False, botoes=botoes)
         return
     if not acesso_atual():
@@ -529,7 +578,7 @@ def _responder_ja_sei(pergunta):
         resposta = ""                            # sem confirmar o recorte, não entrega
         N.editar(msg, "⚠️ Não consegui confirmar o acesso aos processos agora. Faça a pergunta de novo.", html=False)
         return
-    if _cita_oculto(resposta, ocultos):
+    if resultado.get("citou_oculto") or _cita_oculto(resposta, ocultos):
         resposta = "Os dados disponíveis nas caixas consultadas não são suficientes para responder a esta pergunta."
     pedacos = formatar_resposta(resposta, caixas=visiveis)
     if any(_cita_oculto(pedaco, ocultos) for pedaco in pedacos):

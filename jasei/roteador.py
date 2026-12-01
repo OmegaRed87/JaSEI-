@@ -348,6 +348,11 @@ def tratar_botao(cq):
         return
     FP.entrada.set(lambda atual: (US.permitido(atual, botao=dado)
                                   and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao))))
+    if dado == "aj:inicio" or acao == "go":
+        PJ.sair(chat)
+    if acao == "pjv":
+        PZ.tratar_botao(resto, msg_id)
+        return
     if acao == "apv":                            # ✅/❌ pedido de análise de um usuário (administrador)
         US.decidir_aprovacao(resto, msg_id)
         return
@@ -375,6 +380,9 @@ def tratar_botao(cq):
         return
     if acao == "px":                             # 📝 produzir documento: escolher qual
         RD.menu_produzir(resto, msg_id)
+        return
+    if acao == "pjd":
+        PJ.levar_para_documento(resto, msg_id)
         return
     if acao in ("np", "pt", "pp", "pn", "pnx", "pnm"):               # processo novo e peça técnica pelos modelos
         PN.tratar_botao_novo(acao, resto, msg_id)
@@ -452,6 +460,16 @@ def tratar_botao(cq):
         CM.cmd_estatisticas_unidade(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
     elif acao == "ca":
         MN.perguntar("correcao", resto)
+    elif acao == "pj":
+        PJ.abrir(resto, msg_id)
+    elif acao == "pjs":
+        espera = N.ESPERAS.get(chat) or {}
+        if espera.get("extra") == resto and espera.get("unidade") == sei_unidades.ativa():
+            PJ.sair(chat, "🚪 Conversa encerrada.")
+    elif acao == "pjn":
+        PJ.recomecar(resto)
+    elif acao == "pjo" and resto.isascii() and resto.isdigit():
+        N.em_thread(PM.ouvir, resto, msg_id)
     elif acao == "am":
         AN.analise_minuciosa(resto)
     elif acao == "ao":                          # ✨ profunda com Opus, mesmo fora das CLASSES_OPUS
@@ -502,9 +520,18 @@ def tratar_botao(cq):
         else:
             DC.analisar_documento(digitos, ordem)
     elif acao == "pc":
+        conversa = PJ.em_conversa(chat)
+        if conversa is not None and conversa != so_digitos(resto):
+            PJ.sair(chat)
         CM.enviar_cartao(resto)
     elif acao == "sx":                           # 🔁 seletor de caixa (quem tem mais de uma lotação)
-        MN.mostrar_seletor(msg_id) if resto == "?" else MN.escolher_caixa(resto, msg_id)
+        if resto == "?":
+            MN.mostrar_seletor(msg_id)
+        else:
+            espera = N.ESPERAS.get(chat, {})
+            if espera.get("acao") == "pensar" and espera.get("unidade") != resto:
+                PJ.sair(chat)
+            MN.escolher_caixa(resto, msg_id)
     elif acao == "tc":                           # Trabalhar como <unidade>: cartão de outra caixa da pessoa
         sigla, _, digitos = resto.partition(":")
         MN.trabalhar_como(sigla, digitos)
@@ -713,3 +740,6 @@ def _trabalhar_fila(f):
 import sei_bot as B  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
+import jasei.pensar as PJ  # noqa: E402
+import jasei.pensar_modelos as PM  # noqa: E402
+import jasei.pensar_ponto as PZ  # noqa: E402

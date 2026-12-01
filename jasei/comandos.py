@@ -237,7 +237,8 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📋 Completo", f"full:{digitos}"), analise]
     if tem_analise and analise_nao_e_opus(digitos):     # análise de Sonnet (padrão ou profunda híbrida)
         botoes.append(N.b("🔬 Aprofundar com Opus", f"ao:{digitos}"))
-    botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}")]
+    botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}"),
+               N.b("🤔 Pensar junto", f"pj:{digitos}")]
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
     if mid:
         botoes.append(N.b("⚖️ Justificativas", f"mf:{mid}"))

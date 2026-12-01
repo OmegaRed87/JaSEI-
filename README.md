@@ -15,6 +15,13 @@ Regras de segurança, que valem para todo o código:
 Textos para o usuário (mensagens, botões, PDFs e planilhas) seguem a convenção obrigatória de
 [`docs/LINGUAGEM.md`](docs/LINGUAGEM.md): voz, glossário, emojis, botões e compatibilidade do teclado fixo.
 
+## Pensar junto
+
+No cartão do processo, toque em **🤔 Pensar junto** e escreva sua dúvida. As próximas mensagens continuam
+a conversa sobre aquele processo. Toque em **🚪 Sair** para voltar ao fluxo normal. A conversa se encerra
+após 30 minutos sem mensagens, e o histórico fica guardado por até 7 dias. O botão está disponível para
+administradores, diretores, gerentes e servidores.
+
 ## Arquitetura
 
 O `sei_bot.py` é o processo do serviço: recebe comandos e botões do Telegram, agenda as rotinas e roda as

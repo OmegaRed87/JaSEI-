@@ -1921,6 +1921,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
 
 ARQ_APRENDIZADOS = N.BASE / "aprendizados.md"
 TRAVA_APRENDIZADOS = threading.Lock()
+TRAVA_CORRECOES = threading.Lock()
 
 
 def _gravar_aprendizados(texto):
@@ -1939,21 +1940,37 @@ def acrescentar_aprendizado(linha):
         _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
 
 
+def _gravar_correcao_do_processo(pasta, texto, por):
+    arq = pasta / "correcao.json"
+    with TRAVA_CORRECOES:
+        try:
+            lista = json.loads(arq.read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):
+            lista = []
+        if not isinstance(lista, list):
+            lista = []
+        lista.append({"texto": texto.strip()[:1500], "por": por,
+                      "em": datetime.now().isoformat(timespec="minutes")})
+        N._gravar_json_atomico(arq, lista, indent=1)
+
+
+def salvar_correcao_do_processo(digitos: str, texto: str, por: str) -> bool:
+    """Guarda a correção apenas no correcao.json do processo na caixa ativa."""
+    pasta = pasta_do_processo(digitos)
+    if not pasta or not texto.strip():
+        return False
+    _gravar_correcao_do_processo(pasta, texto, por)
+    return True
+
+
 def salvar_correcao(digitos, texto):
     """Guarda a correção no processo (correcao.json) e na lista de aprendizados que o Claude Code lê."""
     pasta = pasta_do_processo(digitos)
     if not pasta:
         N.enviar("Não achei esse processo nas leituras do SEI. Mande /varrer com o número e tente de novo.")
         return
-    arq = pasta / "correcao.json"
-    try:
-        lista = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
-    except Exception:
-        lista = []
     numero = N.modulo_resumo().formatar_numero(digitos)
-    lista.append({"texto": texto.strip()[:1500], "por": US.nome_de(N.chat_atual()),
-                  "em": datetime.now().isoformat(timespec="minutes")})
-    N._gravar_json_atomico(arq, lista, indent=1)
+    _gravar_correcao_do_processo(pasta, texto, US.nome_de(N.chat_atual()))
     try:
         a = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
     except Exception:

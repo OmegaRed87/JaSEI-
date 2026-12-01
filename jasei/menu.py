@@ -212,6 +212,7 @@ MENUS = {
               "🔬 <b>Análise aprofundada</b> · confere também os pontos técnicos nas normas\n"
               "🔄 <b>Atualizar do SEI</b> · lê o processo de novo no SEI\n"
               "📝 <b>Produzir documento</b> · análise técnica, termo, despacho e outros\n"
+              "<b>🤔 Pensar junto</b> · conversar com o Claude sobre o processo (no cartão)\n"
               "<b>Mais ações</b> · corrigir a análise, revisão processual, preparar envio, acompanhar\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
               "Se eu identificar uma mudança que exige análise, posso encaminhá-la para a rotina da noite.\n\n"
@@ -280,6 +281,8 @@ CONFIRMAR = {
                      "atualização.", "/analisar novidades"),
 }
 PERGUNTAS = {
+    "ajuste_ponto": "✏️ Escreva a decisão ajustada para enviar a quem levantou o ponto.",
+    "motivo_ponto": "❌ Escreva o motivo da rejeição para enviar a quem levantou o ponto.",
     "processo": "📄 Mande o <b>número do processo</b> (com ou sem pontuação).",
     "buscar": "🔎 Mande as <b>palavras</b> que quer procurar (\"aspas\" para expressão exata).",
     "varrer": "🔄 Mande o <b>número do processo</b> que quer atualizar do SEI.",
@@ -427,7 +430,8 @@ def perguntar(acao, extra=""):
     chat = N.chat_atual()
     espera = {"acao": acao, "extra": extra, "ate": time.time() + 600}
     if acao in ("buscar", "varrer", "analisar", "doc", "acompanhar", "desacompanhar", "marcar",
-                "correcao", "ajuste_minuta", "tipo_minuta", "texto_minuta", "senha_assinatura", "destino"):
+                "correcao", "ajuste_minuta", "tipo_minuta", "texto_minuta", "senha_assinatura", "destino",
+                "ajuste_ponto", "motivo_ponto"):
         espera["unidade"] = sei_unidades.ativa()
     N.ESPERAS[chat] = espera
     numero = acao in ("processo", "varrer", "analisar", "acompanhar", "desacompanhar")
@@ -486,6 +490,13 @@ def _responder_pergunta(texto):
     if not espera or time.time() > espera["ate"]:
         return False
     acao, extra = espera["acao"], espera["extra"]
+    if acao in ("ajuste_ponto", "motivo_ponto"):
+        PZ.validar("a" if acao == "ajuste_ponto" else "n", extra, espera["mensagem_relatorio"], texto)
+        return True
+    if acao == "decisao_ponto":
+        N.ESPERAS[N.chat_atual()] = espera
+        N.enviar("Toque em Sim ou Não na pergunta sobre a mudança na análise.")
+        return True
     if acao.startswith("dom_"):
         D.dom_responder(acao, extra, texto)
         return True
@@ -539,11 +550,7 @@ def _responder_pergunta(texto):
         G.iniciar_pacote(digitos, modalidade, texto)
         return True
     if acao == "orientacao_minuta":
-        m = RD.ler_minuta(extra)
-        if m:
-            m["pedido_usuario"] = texto
-            RD.gravar_minuta(m)
-            RD.iniciar_redacao(extra)
+        RD.orientar_minuta(extra, texto, resumo=espera.get("resumo_conversa", ""))
         return True
     if acao == "conf_minuta":
         mid, _, n = extra.rpartition(":")
@@ -783,6 +790,7 @@ def texto_livre(texto, nome=""):
     rotulo = ROTULOS_FIXOS.get(texto.strip().lower())
     if dado or rotulo:
         cancelar_senha_assinatura(N.chat_atual())
+        PJ.sair(N.chat_atual())
     if dado:                                           # botão do teclado fixo = o mesmo botão do Início
         RO.tratar_botao({"id": "", "data": dado, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
         return
@@ -792,9 +800,30 @@ def texto_livre(texto, nome=""):
         else:                                          # botão do Início que mudou de rótulo; ask: também passa pela permissão (agy A22)
             RO.tratar_botao({"id": "", "data": rotulo, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
         return
+    chat = N.chat_atual()
+    espera = N.ESPERAS.get(chat) or {}
+    digitos = PJ.em_conversa(chat)
+    if espera.get("acao") == "pensar" and digitos is None:
+        numero = N.modulo_resumo().formatar_numero(espera["extra"])
+        PJ.sair(chat, f"A conversa sobre {numero} tinha encerrado; isto foi para o Pergunte.")
+    m_doc = re.fullmatch(r"\s*(?:sei\s*(?:n[ºo°.]*)?\s*|doc(?:umento)?\s*)?(\d{6,9})\s*", texto, re.I)
+    m_busca = re.match(r"\s*(?:/?busca[r]?|procur[ae]r?|pesquis[ae]r?)\s+(.+)", texto, re.I | re.S)
+    if digitos:
+        if m_doc:
+            SC.abrir_documento_sei(m_doc.group(1))
+        elif m_busca and len(texto) < 200:
+            CM.cmd_buscar(f"/buscar {m_busca.group(1).strip()}")
+        else:
+            outro = next((n for n in N.numeros_do_texto(texto) if so_digitos(n) != digitos), None)
+            if outro and len(texto) < 80:
+                numero = N.modulo_resumo().formatar_numero(digitos)
+                PJ.sair(chat, f"🚪 Conversa sobre {numero} encerrada.")
+                CM.cmd_processo(f"/processo {outro}")
+            else:
+                PJ.receber(texto)
+        return
     if responder_pergunta(texto):
         return
-    m_doc = re.fullmatch(r"\s*(?:sei\s*(?:n[ºo°.]*)?\s*|doc(?:umento)?\s*)?(\d{6,9})\s*", texto, re.I)
     if m_doc:                                          # número SEI de documento: abre o documento
         SC.abrir_documento_sei(m_doc.group(1))
         return
@@ -803,7 +832,6 @@ def texto_livre(texto, nome=""):
         return
     if D.texto_do_diario(texto):
         return
-    m_busca = re.match(r"\s*(?:/?busca[r]?|procur[ae]r?|pesquis[ae]r?)\s+(.+)", texto, re.I | re.S)
     if m_busca and len(texto) < 200:                   # "buscar Corredor T-7": busca nos processos
         CM.cmd_buscar(f"/buscar {m_busca.group(1).strip()}")
         return
@@ -835,3 +863,5 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
 import sei_bot as B  # noqa: E402
 import jasei.roteador as RO  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
+import jasei.pensar as PJ  # noqa: E402
+import jasei.pensar_ponto as PZ  # noqa: E402
