@@ -1,12 +1,17 @@
 """Entrada e histórico do Pensar junto por pessoa, processo e unidade."""
 import json
+import os
 import threading
 import time
+from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 from textwrap import shorten
+from uuid import uuid4
 
 import sei_unidades
+from sei_texto import so_digitos
+from sei_visibilidade import CAMPO_SERVIDORES_DONO
 
 
 PASTA = "estado/pensar"
@@ -14,11 +19,13 @@ HIST_MAX = 12000
 GUARDA_S = 7 * 86400
 ESPERA_S = 1800
 JUNTAR_S = 20
+MARCA = "PONTO_CONTESTADO:"
 
 BUFFER: dict[int, list[str]] = {}
 RODANDO: dict[int, bool] = {}
 _temporizadores: dict[int, threading.Timer] = {}
 _trava_buffer = threading.Lock()
+_fim_na_fila = ContextVar("fim_do_turno_na_fila", default=None)
 
 _trava_historico = threading.Lock()
 
@@ -204,6 +211,8 @@ def _disparar(chat: int, temporizador=None) -> None:
 
     chat_anterior = getattr(N.ATUAL, "chat", None)
     N.ATUAL.chat = chat
+    contexto = _fim_na_fila.set(lambda: _fim_do_turno_na_fila(chat, digitos, espera))
+    enfileirado = False
     try:
         with sei_unidades.usar(espera["unidade"]):
             nivel = US.nivel_de(chat)
@@ -214,28 +223,278 @@ def _disparar(chat: int, temporizador=None) -> None:
             elif not US.pode_ver_processo(chat, digitos):
                 aviso = US.NEGADO_RESTRITO
             else:
-                turno(chat, digitos, texto)
+                enfileirado = turno(chat, digitos, texto) is FP.ENFILEIRADO
                 return
-            with _trava_buffer:
-                if N.ESPERAS.get(chat) is espera:
-                    N.ESPERAS.pop(chat)
-                    _limpar_buffer(chat)
+            _encerrar_sem_acesso(chat, digitos, espera)
             N.enviar(aviso, chat=chat)
     finally:
+        _fim_na_fila.reset(contexto)
         N.ATUAL.chat = chat_anterior
-        with _trava_buffer:
-            RODANDO.pop(chat, None)
-            pronto = chat in BUFFER and chat not in _temporizadores
-        if pronto:
-            _disparar(chat)
+        if not enfileirado:
+            _fim_do_turno(chat)
 
 
-def turno(chat: int, digitos: str, mensagem: str) -> None:
-    """Ponto de entrada para a execução do turno na Task 5."""
-    N.enviar("O Pensar junto ainda não pode responder. Tente novamente mais tarde.", chat=chat)
+def _fim_do_turno(chat: int) -> None:
+    with _trava_buffer:
+        RODANDO.pop(chat, None)
+    _disparar(chat)
+
+
+def _fim_do_turno_na_fila(chat: int, digitos: str, espera: dict) -> None:
+    try:
+        with sei_unidades.usar(espera["unidade"]):
+            if not _tem_acesso(chat, digitos, espera["unidade"]):
+                _encerrar_sem_acesso(chat, digitos, espera)
+    finally:
+        _fim_do_turno(chat)
+
+
+def _tem_acesso(chat: int, digitos: str, unidade: str) -> bool:
+    nivel = US.nivel_de(chat)
+    return (nivel in ("admin", *US.TRABALHAM)
+            and (nivel == "admin" or unidade in US.unidades_do_chat(chat))
+            and US.pode_ver_processo(chat, digitos))
+
+
+def _encerrar_sem_acesso(chat: int, digitos: str, espera: dict | None) -> None:
+    apagar(chat, digitos)
+    with _trava_buffer:
+        if espera is not None and N.ESPERAS.get(chat) is espera:
+            N.ESPERAS.pop(chat)
+            _limpar_buffer(chat)
+
+
+def montar_instrucao(numero: str, pasta_proc: Path, analise: dict, resumo: str,
+                     hist_txt: str, mensagem: str) -> str:
+    fixa = (Path(__file__).resolve().parents[1] / ".claude/commands/pensar-junto.md").read_text(encoding="utf-8")
+    return (
+        f"{fixa.rstrip()}\n\n"
+        f"Processo: {numero}\nPasta do processo: {pasta_proc}\n"
+        f"Normas: {(N.BASE / 'normas').resolve()}\n"
+        f"Regra de competências (o arquivo fica fora da sua pasta; o texto vai aqui):\n{_regra_competencias()}\n\n"
+        f"Resumo do processo:\n{resumo}\n\n"
+        f"Análise atual:\n{json.dumps(analise, ensure_ascii=False)}\n\n"
+        f"Histórico da conversa:\n{hist_txt}\n\n"
+        f"Última mensagem da pessoa:\n{mensagem}"
+    )
+
+
+def _regra_competencias() -> str:
+    """Revisor: no turno o Claude só lê a pasta da consulta e normas/, então a regra vai no texto."""
+    try:
+        return (Path(__file__).resolve().parents[1] / ".claude/regras/rede_competencias.md").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "Grep no Regimento completo (normas/regimento/regimento_completo.txt) pelas palavras do ato; nunca chute a unidade."
+
+
+def separar_ponto(resposta: str) -> tuple[str, str | None]:
+    linhas = resposta.strip().splitlines()
+    ponto = None
+    if linhas and linhas[-1].lstrip().startswith(MARCA):
+        ponto = linhas[-1].lstrip()[len(MARCA):].strip() or None
+    texto = "\n".join(linha for linha in linhas if not linha.lstrip().startswith(MARCA))
+    return texto.strip(), ponto
+
+
+def _filtrar_parcial(texto: str) -> str:
+    anterior, quebra, ultima = texto.rpartition("\n")
+    if MARCA.startswith(ultima.lstrip()):
+        texto = anterior if quebra else ""
+    return separar_ponto(texto)[0]
+
+
+def _ler_analise(pasta: Path) -> tuple[dict, float | None]:
+    try:
+        with (pasta / "analise.json").open(encoding="utf-8") as arq:
+            analise = json.load(arq)
+            mtime = os.fstat(arq.fileno()).st_mtime
+        if isinstance(analise, dict):
+            analise.pop(CAMPO_SERVIDORES_DONO, None)
+            return analise, mtime
+    except (OSError, ValueError):
+        pass
+    return {}, None
+
+
+def _gravar_turno(chat, digitos, mensagem, resposta, ponto, mtime, resumo_antigo, ocultos):
+    caminho = arquivo(chat, digitos)
+    agora = datetime.now().astimezone().isoformat()
+    with _trava_historico:
+        hist = _carregar(caminho)
+        for quem, texto in (("pessoa", mensagem), ("claude", resposta)):
+            if not PG._cita_oculto(texto, ocultos):
+                hist["turnos"].append({"quem": quem, "texto": texto, "em": agora})
+        if ponto:
+            hist["pontos"].append({"ponto": ponto, "em": agora, "estado": "aberto"})
+        hist["analise_mtime"] = mtime
+        hist["resumo_antigo"] = resumo_antigo
+        N._gravar_json_atomico(caminho, hist)
+
+
+def guardar_pendente(chat: int, digitos: str, texto: str) -> None:
+    """A persistência e a retomada dos pendentes entram na Task 6."""
+    N.enviar("⏳ O limite de uso do Claude chegou ao teto. Envie a pergunta de novo depois da virada.", chat=chat)
+
+
+def turno(chat: int, digitos: str, mensagem: str):
+    if PG._pergunta_bloqueada():
+        return
+    return _turno_na_fila(chat, digitos, mensagem, _fim_na_fila.get())
+
+
+def _executar_turno(chat: int, digitos: str, mensagem: str, concluir) -> None:
+    espera = N.ESPERAS.get(chat)
+    if espera is not None and (espera.get("acao"), espera.get("extra"), espera.get("unidade")) != (
+        "pensar", digitos, sei_unidades.ativa()
+    ):
+        espera = None
+    unidade = sei_unidades.ativa()
+    if not _tem_acesso(chat, digitos, unidade):
+        _encerrar_sem_acesso(chat, digitos, espera)
+        N.enviar(US.NEGADO_RESTRITO, chat=chat)
+        return
+    if PG._pergunta_bloqueada():
+        return
+    pode, _ = Q.cota_permite(regra_manha=False, previsto=Q.custo_previsto("pensar") or Q.custo_previsto("pergunta"))
+    if not pode:
+        guardar_pendente(chat, digitos, mensagem)
+        return
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    claude = AN.achar_claude()
+    pasta = AN.pasta_do_processo(numero)
+    if not pasta or not claude:
+        N.enviar("Não consegui preparar a conversa sobre este processo. Tente novamente mais tarde.", chat=chat)
+        return
+    if not N.tarefa.ocupar(f"Pensar junto {numero}"):
+        N.enviar("⏳ Há outra tarefa em andamento. Tente novamente em instantes.", chat=chat)
+        return
+    try:
+        _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, espera)
+    except Exception as erro:
+        N.evento("erro", onde="pensar junto", erro=repr(erro)[:300])
+        N.enviar("⚠️ Não consegui responder. Faça a pergunta de novo.", chat=chat)
+    finally:
+        N.tarefa.liberar()
+
+
+def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, espera):
+    analise, mtime = _ler_analise(pasta)
+    analise_txt = json.dumps(analise, ensure_ascii=False)
+    relacionados = {so_digitos(m[0]) for m in PG.NUMERO_INDICE.finditer(analise_txt)} - {digitos}
+    try:
+        resumo = (pasta / "resumo.txt").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        resumo = ""
+    try:
+        dados = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        dados = {}
+    classificacao = dados.get("classificacao", "") if isinstance(dados, dict) else ""
+    pessoal = ("pessoal" in analise
+               or any("pessoal" in str(campo).casefold()
+                      for campo in (classificacao, analise.get("classificacao", ""))))
+
+    hist = carregar(chat, digitos)
+    aviso = ""
+    if hist["turnos"] and mtime is not None and hist["analise_mtime"] != mtime:
+        horario = datetime.fromtimestamp(mtime).strftime("%H:%M")
+        aviso = f"ℹ️ A análise foi atualizada às {horario}; uso a nova daqui em diante.\n"
+    cabecalho = f"{aviso}🤔 Conversa sobre {numero}"
+    inicio = time.time()
+    consulta = AN.pasta_consulta()
+    consulta.mkdir(parents=True, exist_ok=True)
+    cwd = None
+    with PG.TRAVA_BASE:
+        PG.BASES["perguntas"] += 1
+    try:
+        cwd, _, atuais, ocultos = PG._base_pronta(chat, consulta, selecionar=(digitos, unidade, relacionados))
+        pasta_proc = cwd / unidade / pasta.parent.name / pasta.name
+        if PG._cita_oculto(analise_txt, ocultos):
+            analise = {}
+        if PG._cita_oculto(resumo, ocultos):
+            resumo = ""
+        if PG._cita_oculto(mensagem, ocultos):
+            N.enviar("Os dados disponíveis são insuficientes para responder a esta pergunta.", chat=chat)
+            return
+        instrucao = montar_instrucao(numero, pasta_proc, analise, resumo, para_prompt(hist, ocultos=ocultos), mensagem)
+        negadas = PG.negacoes_leitura(cwd, consulta / "pergunta-pensar")
+        cmd = [claude, "-p", instrucao, "--output-format", "stream-json", "--verbose",
+               "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence",
+               "--add-dir", str((N.BASE / "normas").resolve()),
+               "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
+        if N.CLAUDE_MODELO:
+            cmd += ["--model", N.CLAUDE_MODELO]
+
+        escopo = {digitos, *relacionados} - ocultos
+        caixas_consultadas = {sigla for sigla, processos in atuais.items() if processos} | {unidade}
+
+        def acesso_ok():
+            return (_tem_acesso(chat, digitos, unidade)
+                    and caixas_consultadas <= set(US.unidades_do_chat(chat))
+                    and not escopo.intersection(PG.restritos_ocultos(chat, None)))
+
+        if not acesso_ok():
+            _encerrar_sem_acesso(chat, digitos, espera)
+            N.enviar(US.NEGADO_RESTRITO, chat=chat)
+            return
+        msg = N.enviar(f"{cabecalho}\n\n🔎 Preparando a consulta…", html=False, enriquecer=False)
+        resultado = PG.rodar_leitura(cmd, cwd, msg, cabecalho, ocultos, acesso_ok,
+                                    inicio=inicio, filtrar_parcial=_filtrar_parcial)
+    finally:
+        with PG.TRAVA_BASE:
+            PG.BASES["em_uso"].discard(cwd)
+            PG.BASES["perguntas"] -= 1
+
+    codigo, bruto = resultado["codigo"], resultado["bruto"]
+    Q.registrar_uso_claude(inicio, bruto, bool(codigo) and Q.limite_do_plano(bruto), resultado["custo"], "pensar")
+    if not acesso_ok():
+        _encerrar_sem_acesso(chat, digitos, espera)
+        N.editar(msg, US.NEGADO_RESTRITO, html=False)
+        return
+    resposta, ponto = separar_ponto(resultado["resposta"])
+    if not resposta:
+        N.editar(msg, "🤔 Não consegui responder.\n" + N.sem_tags(Q.explicar_claude(codigo or 1, bruto)),
+                 html=False)
+        return
+    ocultos = set(ocultos) | set(PG.restritos_ocultos(chat, None))
+    if resultado.get("citou_oculto") or PG._cita_oculto(resposta, ocultos) or PG._cita_oculto(ponto or "", ocultos):
+        resposta = "Os dados disponíveis são insuficientes para responder a esta pergunta."
+        ponto = None
+    visiveis = {sigla: {n for n in processos if so_digitos(n) not in ocultos}
+                for sigla, processos in atuais.items()}
+    pedacos = PG.formatar_resposta(resposta, limite=3300, caixas=visiveis)
+    if any(PG._cita_oculto(pedaco, ocultos) for pedaco in pedacos):
+        pedacos = ["Os dados disponíveis são insuficientes para responder a esta pergunta."]
+        resposta, ponto = pedacos[0], None
+    botoes = [N.b("🚪 Sair", f"pjs:{digitos}")]
+    if ponto and not pessoal:
+        botoes.append(N.b("🔎 Ouvir outros modelos", f"pjo:{digitos}"))
+    if US.permitido(US.nivel_de(chat), botao="px:"):
+        botoes.append(N.b("📝 Levar para o documento", f"pjd:{digitos}"))
+    cab = N.com_assunto(cabecalho, caixas=visiveis)
+    for i, pedaco in enumerate(pedacos):
+        corpo = f"{cab}\n\n{pedaco}"
+        teclado = {"inline_keyboard": [botoes]} if i == len(pedacos) - 1 else None
+        if i == 0 and msg:
+            N.editar(msg, corpo, html=True, botoes=teclado, enriquecer=False)
+        else:
+            N.enviar(corpo, html=True, botoes=teclado, enriquecer=False)
+        N.conversa(chat, "robô", corpo)
+    _gravar_turno(chat, digitos, mensagem, resposta, ponto, mtime, hist["resumo_antigo"], ocultos)
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
 import jasei.nucleo as N  # noqa: E402
 import jasei.pergunte as PG  # noqa: E402
 import jasei.usuarios as US  # noqa: E402
+import jasei.analise as AN  # noqa: E402
+import jasei.cota_claude as Q  # noqa: E402
+import jasei.fila_pedidos as FP  # noqa: E402
+
+# A fila dá precedência aos processos na deduplicação. O turno usa uma chave
+# própria e confere o acesso ao processo em _executar_turno.
+_turno_na_fila = FP.pesado(
+    lambda chat, digitos, *_: f"Pensar junto {N.modulo_resumo().formatar_numero(digitos)}",
+    identidade=lambda *_: uuid4().hex,
+    ao_sair_da_fila=lambda chat, digitos, mensagem, concluir: concluir() if concluir else None,
+)(_executar_turno)

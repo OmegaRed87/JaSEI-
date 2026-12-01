@@ -257,7 +257,7 @@ BASES = {"em_uso": set(), "perguntas": 0}      # perguntas em andamento: o aquec
 TRAVA_BASE = threading.Lock()
 
 
-def _base_pronta(chat, raiz_consulta, usar=True):
+def _base_pronta(chat, raiz_consulta, usar=True, *, selecionar=None):
     """Pasta com a cópia filtrada das caixas autorizadas desse chat, reaproveitada entre perguntas.
     A chave junta a geração do acervo de visibilidade (muda a cada coleta), as caixas e os ocultos: qualquer
     restrição nova muda a geração ou os ocultos e obriga outra pasta. Devolve (pasta, caixas, atuais, ocultos)."""
@@ -268,6 +268,15 @@ def _base_pronta(chat, raiz_consulta, usar=True):
     ocultos = restritos_ocultos(chat, atuais) if siglas else set()
     import sei_visibilidade
     chave = json.dumps([sei_visibilidade.geracao(), siglas, sorted(ocultos), str(raiz_consulta)])
+    if selecionar is not None:
+        principal, unidade, relacionados = selecionar
+        atuais = {
+            sigla: {numero: pasta for numero, pasta in processos.items()
+                    if so_digitos(numero) in relacionados
+                    or (sigla == unidade and so_digitos(numero) == principal)}
+            for sigla, processos in atuais.items()
+        }
+        chave += json.dumps([principal, unidade, sorted(relacionados)])
     nome = "pergunta-base-" + hashlib.sha1(chave.encode()).hexdigest()[:16]
     with TRAVA_BASE:
         base = raiz_consulta / nome
@@ -401,7 +410,7 @@ def _comando_pergunta(pergunta, consulta):
 
 def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[str],
                   acesso_ok: Callable[[], bool], timeout_min: int = PERGUNTA_TIMEOUT_MIN,
-                  *, inicio: float | None = None) -> dict:
+                  *, inicio: float | None = None, filtrar_parcial: Callable[[str], str] | None = None) -> dict:
     """Executa a leitura com streaming e devolve a resposta filtrada e os dados da execução."""
     if inicio is None:
         inicio = time.time()
@@ -474,7 +483,10 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                         ultimo = time.time()
                         filtro.adicionar(texto[alimentado:])  # só o que chegou desde a última vez
                         alimentado = len(texto)
-                        corpo = filtro.seguro()[-3300:]       # número de processo oculto nunca aparece, nem em pedaço
+                        corpo = filtro.seguro()              # número de processo oculto nunca aparece, nem em pedaço
+                        if filtrar_parcial is not None:
+                            corpo = filtrar_parcial(corpo)
+                        corpo = corpo[-3300:]
                         N.editar(msg, f"{cabecalho}\n\n{corpo}\n\n{status} · {N.duracao(time.time() - inicio)}", html=False,
                                so_editar=True, enriquecer=False)
                 codigo = proc.wait(timeout=30)
