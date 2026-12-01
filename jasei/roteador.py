@@ -704,6 +704,7 @@ def atender_update(u):
         unidade = US.unidade_ativa_de(chat) if chat else sei_unidades.PADRAO
     except Exception:
         unidade = sei_unidades.PADRAO
+    N.ATUAL.pedido_admin = chat == N.CHAT_ID      # 2026-12-01.5: pedido do administrador ignora as travas do plano
     with sei_unidades.usar(unidade):
         if "callback_query" in u:
             try:
@@ -717,6 +718,7 @@ def atender_update(u):
             except Exception:
                 N.evento("erro", onde="tratar mensagem", erro="falha_atendimento")
                 N.enviar("⚠️ Não consegui concluir o pedido. Tente de novo. Se o problema continuar, avise o administrador.", chat=chat)
+    N.ATUAL.pedido_admin = False
 
 
 def _trabalhar_fila(f):

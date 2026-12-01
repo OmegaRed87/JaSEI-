@@ -27,6 +27,7 @@ class Pedido:
     confirmado: bool = False
     ao_sair_da_fila: object = None
     ainda_vale: object = None
+    admin: bool = False                       # 2026-12-01.5: pedido do administrador (sem as travas do plano)
 
 
 trava = threading.Condition(threading.RLock())
@@ -155,6 +156,7 @@ def _trabalhar():
             reserva = local.reserva = pedido
             _gravar()
         N.ATUAL.chat = pedido.chat
+        N.ATUAL.pedido_admin = pedido.admin
         anterior = entrada.set(pedido.permissao)
         try:
             with sei_unidades.usar(pedido.unidade):
@@ -174,6 +176,7 @@ def _trabalhar():
             N.evento("erro", onde="fila de pedidos", pedido=pedido.rotulo, erro=repr(erro)[:300])
             _avisar(pedido.chat, f"⚠️ Não consegui concluir seu pedido ({pedido.rotulo}). Faça o pedido de novo.")
         finally:
+            N.ATUAL.pedido_admin = False
             entrada.reset(anterior)
             _soltar()
             _concluir_na_fila(pedido)
@@ -205,7 +208,7 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
             return origem(atual) and (propria is None or propria(atual))
     pedido = Pedido(chat, unidade, rotulo, functools.partial(funcao, *args, **kwargs),
                     (funcao, processos or chave), processos, permissao, nivel,
-                    ao_sair_da_fila=ao_sair_da_fila, ainda_vale=ainda_vale)
+                    ao_sair_da_fila=ao_sair_da_fila, ainda_vale=ainda_vale, admin=N.pedido_do_admin())
     novo = False
     botoes = None
     with trava:

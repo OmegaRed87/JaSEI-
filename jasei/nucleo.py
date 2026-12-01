@@ -308,8 +308,12 @@ DOMINIOS_WEB = ["*.gov.br", "*.leg.br", "*.jus.br", "*.mp.br", "*.edu.br", "*.de
 # sessão deles injetariam instruções próprias em toda análise (estilo e cota); continuam ligados no terminal.
 PLUGINS_FORA_DO_ROBO = ["claude-mem@thedotmack", "superpowers@claude-plugins-official",
                         "ponytail@ponytail", "obsidian@obsidian-skills"]
+# 2026-12-01.3: sem o CLAUDE.md pessoal das contas (~/.claude*/CLAUDE.md, regra de "supervisor" das sessões do dono);
+# o CLAUDE.md do projeto continua. Testado com claude -p: excluído não entra no contexto, o do projeto entra.
+CLAUDE_MD_PESSOAIS = sorted(str(p) for p in Path.home().glob(".claude*/CLAUDE.md")) or [str(Path.home() / ".claude/CLAUDE.md")]
 CLAUDE_ENXUTO = ["--strict-mcp-config", "--disable-slash-commands",
-                 "--settings", json.dumps({"enabledPlugins": {p: False for p in PLUGINS_FORA_DO_ROBO}})]
+                 "--settings", json.dumps({"enabledPlugins": {p: False for p in PLUGINS_FORA_DO_ROBO},
+                                           "claudeMdExcludes": CLAUDE_MD_PESSOAIS})]
 NUMERO = re.compile(r"(?<!\d)\d[\d.\-/]{11,22}\d(?!\d)")   # com ou sem pontuação
 
 
@@ -404,6 +408,12 @@ def chat_atual():
     return getattr(ATUAL, "chat", None) or CHAT_ID
 
 
+def pedido_do_admin():
+    """2026-12-01.5 (dono): trabalho que nasceu de mensagem ou botão do administrador no Telegram (também na thread
+    e na fila de pedidos que ele abriu). Esse trabalho ignora as travas do plano em Q.cota_permite."""
+    return bool(getattr(ATUAL, "pedido_admin", False))
+
+
 def env_unidade(sigla=None):
     """Ambiente dos scripts (sei_caixa, sei_planilha, sei_docs…): a pasta da unidade vai em SEI_UNIDADE."""
     return {**os.environ, "SEI_UNIDADE": sigla or sei_unidades.ativa()}
@@ -422,9 +432,11 @@ def em_thread(funcao, *args, _entregar_tarefa=False, **kwargs):
     atual = tarefa_atual()
     dona = _entregar_tarefa and atual.dono is threading.current_thread()
     permissao = FP.entrada.get()
+    admin = pedido_do_admin()
 
     def alvo():
         ATUAL.chat = chat
+        ATUAL.pedido_admin = admin
         FP.entrada.set(permissao)
         try:
             with sei_unidades.usar(unidade):

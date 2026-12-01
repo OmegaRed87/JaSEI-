@@ -272,7 +272,9 @@ def _disparar(chat: int, temporizador=None) -> None:
         RODANDO[chat] = True
 
     chat_anterior = getattr(N.ATUAL, "chat", None)
+    admin_anterior = N.pedido_do_admin()
     N.ATUAL.chat = chat
+    N.ATUAL.pedido_admin = chat == N.CHAT_ID      # 2026-12-01.5: conversa do administrador ignora as travas do plano
     contexto = _fim_na_fila.set(lambda: _fim_do_turno_na_fila(chat, digitos, espera, unidade=espera["unidade"]))
     enfileirado = False
     try:
@@ -286,6 +288,7 @@ def _disparar(chat: int, temporizador=None) -> None:
     finally:
         _fim_na_fila.reset(contexto)
         N.ATUAL.chat = chat_anterior
+        N.ATUAL.pedido_admin = admin_anterior
         if not enfileirado:
             _fim_do_turno(chat)
 
@@ -525,13 +528,16 @@ def _retomar_pendentes(agora: datetime) -> None:
 def _enviar_turno_pendente(pendente: dict, espera: dict | None):
     chat, digitos, unidade = pendente["chat"], pendente["digitos"], pendente["unidade"]
     chat_anterior = getattr(N.ATUAL, "chat", None)
+    admin_anterior = N.pedido_do_admin()
     N.ATUAL.chat = chat
+    N.ATUAL.pedido_admin = chat == N.CHAT_ID      # 2026-12-01.5: pendente do administrador também sem as travas
     contexto = _fim_na_fila.set(lambda: _fim_do_turno_na_fila(chat, digitos, espera, unidade=unidade))
     try:
         return turno(chat, digitos, pendente["texto"], pendente=pendente)
     finally:
         _fim_na_fila.reset(contexto)
         N.ATUAL.chat = chat_anterior
+        N.ATUAL.pedido_admin = admin_anterior
 
 
 def laco_pendentes() -> None:

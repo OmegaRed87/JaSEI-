@@ -251,11 +251,17 @@ def estado_parcial(numero, ids):
 def _mesma_folha(nome, indisponiveis):
     """2026-11-27.4: "X (6930588), folha 1/4 (01/04, pág. 14)" e "X (6930588), folha 01/04 (pág. 14)" são a mesma folha:
     vale o nome igual ou o mesmo número SEI com a mesma página."""
-    if nome.casefold() in indisponiveis:
+    # 2026-12-01.4: o Claude às vezes escreve o número SEI sem parênteses ("X 9076350, folha ?/?"); folha sem número
+    # de página (arquivo inteiro ilegível) só casava pelo nome idêntico e a profunda ficava parcial à toa (196-8)
+    def sem_parenteses(texto):
+        return re.sub(r"\((\d{6,})\)", r"\1", texto).casefold().strip()
+
+    if nome.casefold() in indisponiveis or sem_parenteses(nome) in {sem_parenteses(i) for i in indisponiveis}:
         return True
-    sei, pag = re.search(r"\((\d{6,})\)", nome), re.search(r"p[áa]g\.?\s*(\d+)", nome, re.I)
+    sei, pag = re.search(r"\(?(\d{6,})\)?", nome), re.search(r"p[áa]g\.?\s*(\d+)", nome, re.I)
     return bool(sei and pag) and any(
-        f"({sei.group(1)})" in i and (m := re.search(r"p[áa]g\.?\s*(\d+)", i, re.I)) and m.group(1) == pag.group(1)
+        re.search(rf"(?<!\d){sei.group(1)}(?!\d)", i) and (m := re.search(r"p[áa]g\.?\s*(\d+)", i, re.I))
+        and m.group(1) == pag.group(1)
         for i in indisponiveis)
 
 

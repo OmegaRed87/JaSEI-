@@ -271,6 +271,7 @@ def esgotada(previsto=0.0, regra_manha=True, agora=None, so_limite_real=False, r
         mot_r = restricao(ativo(), agora)
         if mot_r:
             return mot_r
+    so_limite_real = so_limite_real or N.pedido_do_admin()   # 2026-12-01.5: troca de conta pelo limite real
     if so_limite_real:
         mot = limite_real(agora)
         if mot or not reserva_manha:
