@@ -1,0 +1,161 @@
+{
+ "resumo": "11ª medição consolidada (01 a 31/07/2026) do Contrato 015/2025, obra da SEINFRA. Os totais do boletim batem com o Demonstrativo das Medições: período R$ 1.118.586,75 a preços iniciais mais R$ 83.543,35 de reajuste (R$ 1.202.130,10), acumulado de serviços R$ 31.285.778,80, cerca de 66,96 % do contrato com o 1º termo aditivo. Divergem: o valor do contrato difere em R$ 0,04 entre os documentos, o saldo é calculado sobre bases diferentes e o valor medido corresponde só à 1ª quinzena de julho, embora o pedido e o relatório da fiscalização tratem de 16 a 31/07. Falta o memorial de cálculo da 2ª quinzena, o croqui, o demonstrativo das DTs e o controle tecnológico continuam sem assinatura da fiscalização e o 1º termo aditivo não está no processo. A conferência item a item contra a planilha contratual e a memória de cálculo não foi possível: boletim e memorial são digitalizados com resolução baixa. As medições 9ª e 10ª (processos 26.18.000001798-8 e 26.18.000001927-1) não puderam ser lidas, então o acumulado anterior foi conferido só pelo Demonstrativo de 21/07/2026.",
+ "contrato": "015/2025 - Consórcio CFJ (Construtora e Transportadora Carvalho Ltda, líder, Ferrari Engenharia Ltda e JM Terraplanagem e Construções Ltda) - Lote/Grupo 04, Região Sul",
+ "medicao": "11ª medição consolidada, 01/07 a 31/07/2026 (valor faturado: 01/07 a 15/07/2026)",
+ "orgao": "SEINFRA",
+ "anteriores": [
+  {
+   "medicao": "1ª",
+   "processo": "25.18.000004514-5",
+   "valor": "R$ 3.523.563,21",
+   "onde": "não encontrada (valor só no Demonstrativo das Medições, SEI 10885301)"
+  },
+  {
+   "medicao": "2ª",
+   "processo": "25.18.000004621-4",
+   "valor": "R$ 6.350.614,78 (serviço R$ 5.561.207,96 + reajuste R$ 789.406,82)",
+   "onde": "não encontrada (valor só no Demonstrativo, SEI 10885301)"
+  },
+  {
+   "medicao": "3ª",
+   "processo": "25.18.000005157-9",
+   "valor": "R$ 98.107,30",
+   "onde": "não encontrada (valor só no Demonstrativo, SEI 10885301)"
+  },
+  {
+   "medicao": "1ª medição de reajuste (set a nov/25)",
+   "processo": "25.18.000005261-3",
+   "valor": "R$ 791.494,77",
+   "onde": "não encontrada (valor só no Demonstrativo, SEI 10885301)"
+  },
+  {
+   "medicao": "4ª",
+   "processo": "25.18.000005240-0",
+   "valor": "R$ 1.887.150,93",
+   "onde": "não encontrada (valor só no Demonstrativo, SEI 10885301)"
+  },
+  {
+   "medicao": "5ª e 6ª (jan e fev/26)",
+   "processo": "26.18.000000280-8",
+   "valor": "5ª R$ 3.006.331,81 + R$ 2.353.575,91; 6ª R$ 3.242.078,62 + R$ 897.027,17",
+   "onde": "não encontrada (valores só no Demonstrativo, SEI 10885301)"
+  },
+  {
+   "medicao": "7ª e 8ª (mar e abr/26)",
+   "processo": "não informado",
+   "valor": "R$ 0,00",
+   "onde": "não encontrada (sem valor no Demonstrativo)"
+  },
+  {
+   "medicao": "9ª",
+   "processo": "26.18.000001798-8",
+   "valor": "R$ 5.123.489,86",
+   "onde": "não encontrada (o robô não conseguiu ler; valor só no Demonstrativo)"
+  },
+  {
+   "medicao": "10ª",
+   "processo": "26.18.000001927-1",
+   "valor": "R$ 4.319.454,94 + R$ 975.488,24",
+   "onde": "não encontrada (o robô não conseguiu ler; valor só no Demonstrativo)"
+  }
+ ],
+ "totais": {
+  "contratado": "R$ 46.724.357,63 no boletim e no cronograma; R$ 46.724.357,59 no Demonstrativo (R$ 37.417.172,99 do contrato + R$ 9.307.184,60 do 1º termo aditivo)",
+  "acumulado_anterior": "R$ 30.167.192,05 (serviços, a preços iniciais; confere com o Demonstrativo e com o cronograma)",
+  "periodo": "R$ 1.118.586,75 a preços iniciais + R$ 83.543,35 de reajuste = R$ 1.202.130,10",
+  "executado": "R$ 31.285.778,80 em serviços (sem reajuste)",
+  "a_executar": "R$ 15.438.578,79 (Demonstrativo) ou R$ 15.438.578,83 (sobre o valor do boletim); o Demonstrativo traz ainda 'saldo a pagar' de R$ 6.131.394,19, calculado sobre o contrato sem o aditivo",
+  "executado_pct": "66,96 % (calculado: 31.285.778,80 / 46.724.357,63); o cronograma mostra 66,95 %"
+ },
+ "itens": [
+  {
+   "item": "Soma: acumulado anterior + período = acumulado atual",
+   "situacao": "confere",
+   "observacao": "30.167.192,05 + 1.118.586,75 = 31.285.778,80, igual ao Demonstrativo e ao cronograma (mês 11 e acumulado)",
+   "onde": "Boletim de Medição 11095185 (SEI 11095185), Demonstrativo 10885301 e Cronograma 11095186"
+  },
+  {
+   "item": "Valor da medição × notas fiscais",
+   "situacao": "confere",
+   "observacao": "NF 123 R$ 1.118.586,75 + NF 124 (reajuste) R$ 83.543,35 = R$ 1.202.130,10, igual ao Demonstrativo (SEI 10885301) e ao Despacho 243 (SEI 11139618). Pagamento citado nos Termos de Liquidação 10918083, 10969492 e 10969527",
+   "onde": "Notas Fiscais 10885304 e 10885305; Demonstrativo 10885301"
+  },
+  {
+   "item": "Valor do contrato com o 1º termo aditivo",
+   "situacao": "diverge",
+   "observacao": "Demonstrativo: R$ 37.417.172,99 + R$ 9.307.184,60 = R$ 46.724.357,59; boletim e cronograma: R$ 46.724.357,63 (diferença de R$ 0,04). O Contrato 015/2025 (cláusula 3.2.1) traz R$ 37.417.172,99; o 1º termo aditivo não consta do processo",
+   "onde": "Contrato 10884557, cláusula 3.2.1; Demonstrativo 10885301; Boletim 11095185, p. 3"
+  },
+  {
+   "item": "Saldo do contrato",
+   "situacao": "diverge",
+   "observacao": "O Demonstrativo traz dois saldos: R$ 15.438.578,79 (sobre o valor com o aditivo) e 'saldo a pagar' de R$ 6.131.394,19 (sobre R$ 37.417.172,99, sem o aditivo). Convém padronizar a base",
+   "onde": "Demonstrativo 10885301, rodapé"
+  },
+  {
+   "item": "Período medido × período do pedido",
+   "situacao": "diverge",
+   "observacao": "O boletim, o Requerimento 11095175 e o Relatório Técnico 11095382 falam em 01 a 31/07 (ou 16 a 31/07), mas o valor lançado (R$ 1.118.586,75) é o da 1ª quinzena, igual ao Demonstrativo ('01/07 a 15/07/26') e à NF 123. O Despacho 243 chama a medição de 'saldo a pagar zerado'. Não há valor para 16 a 31/07: a fiscalização deve confirmar se não houve execução ou se falta lançar",
+   "onde": "Demonstrativo 10885301; Despacho 243 (11139618); Relatório Técnico de Obra 11095382"
+  },
+  {
+   "item": "Preços unitários do boletim × planilha contratual (item a item, com aditivo e apostilas)",
+   "situacao": "não verificável",
+   "observacao": "Boletim e planilha contratual são digitalizados, com resolução insuficiente para conferir cada preço. O 1º termo aditivo e os apostilamentos de reajuste não constam do processo. Preço novo e composição são da GERCON",
+   "onde": "Boletim 11095185; Planilha contratual 10884560"
+  },
+  {
+   "item": "Quantidades do período e acumuladas × contratadas (fresagem 5.1 e 5.2, CBUQ 9.1 e 9.2, serviços preliminares)",
+   "situacao": "não verificável",
+   "observacao": "Leitura parcial do boletim: fresagem 5.1 acumulado 489.550,87 + 20.014,04 = 509.564,91 m², cerca de 91,7 % do previsto, coerente; transporte de CBUQ (9.2) aparece com 100 % do previsto e sem lançamento no mês, enquanto o CBUQ (9.1) está em torno de 96 %: a fiscalização deve conferir. Os demais itens (remendo profundo, reciclagem de base, base estabilizada, geogrelha, whitetopping, microrrevestimento) estão em 0 % ou parcial, sem divergência aparente. Nenhum item deve ter acumulado maior que o contratado, mas o boletim está com resolução baixa e a leitura dos números é incerta",
+   "onde": "Boletim 11095185, p. 1 a 3"
+  },
+  {
+   "item": "Quantidades do boletim × memória de cálculo da fiscalização",
+   "situacao": "não verificável",
+   "observacao": "O único memorial vigente é o de 01 a 15/07 (SEI 10897643, digitalizado e com OCR ilegível). Os memoriais 10884565 e o cronograma 10884563 estão marcados como obsoletos. Não há memorial de cálculo do período 16 a 31/07 no processo",
+   "onde": "Memorial de cálculo 10897643"
+  },
+  {
+   "item": "Cronograma físico-financeiro × boletim",
+   "situacao": "diverge",
+   "observacao": "O cronograma (SEI 11095186) coincide com o boletim no mês 11 (R$ 1.118.586,75) e no acumulado, mas o total de alguns itens passa de 100 % (reciclagem de base 225,10 %; CBUQ 152,13 %; fresagem 100,52 %) e outros ficam abaixo (pintura de ligação 88,67 %; transporte de betuminosos 94,90 %), embora a linha de total feche em 100 %. Convém a fiscalização revisar o cronograma",
+   "onde": "Cronograma 11095186"
+  },
+  {
+   "item": "Despacho 243 (SEI 11139618): erros de referência",
+   "situacao": "diverge",
+   "observacao": "O cabeçalho do documento diz 'Despacho nº 207/2026' (o 207 é outro documento, SEI 10898417); a NF 124 aparece 'emitida em 22/06/2026', mas o Demonstrativo registra 20/07/2026; o item 6 diz que o BM identifica 01 a 15/07, enquanto o boletim indica 01 a 31/07. Registrar para correção pela unidade",
+   "onde": "Despacho 243 (SEI 11139618)"
+  },
+  {
+   "item": "Reajuste do período (R$ 83.543,35)",
+   "situacao": "não verificável",
+   "observacao": "Índice, data-base e cálculo do reajuste dependem do apostilamento, que não consta do processo; a conferência de reajuste é do apostilamento/realinhamento",
+   "onde": "NF 124 (SEI 10885305)"
+  },
+  {
+   "item": "Total executado e a executar",
+   "situacao": "confere",
+   "observacao": "Executado em serviços R$ 31.285.778,80 (66,96 %); a executar R$ 15.438.578,79 pelo valor do Demonstrativo. Acumulado anterior apoiado só no Demonstrativo, porque a 9ª e a 10ª medição não puderam ser lidas e as demais não estão em medicoes/ nem em caixa/",
+   "onde": "Demonstrativo 10885301; Boletim 11095185"
+  }
+ ],
+ "pendencias": [
+  "Memória de cálculo do período 16 a 31/07/2026 não consta do processo (só o memorial de 01 a 15/07, SEI 10897643)",
+  "Croqui dos serviços (SEI 10884567), demonstrativo das DTs (SEI 10884566) e controle tecnológico (SEI 10884570 e 10884571) seguem sem assinatura da fiscalização da SEINFRA; o Despacho 261 (SEI 11191535) afirma que a questão está justificada no Relatório Técnico de Obra (SEI 11095382), mas esse relatório não trata da falta de assinatura do croqui e das DTs",
+  "GFIP e GPS de julho/2026: foram juntadas guias de FGTS e de DARF/INSS com vencimento em 20/08/2026 (SEI 11186829); não há comprovante de pagamento nem da competência 06/2026 que o Despacho 243 apontou",
+  "1º termo aditivo (R$ 9.307.184,60) e apostilamentos de reajuste não constam do processo; necessários para conferir os preços e o valor contratual",
+  "Esclarecer o valor da 2ª quinzena de julho (16 a 31/07): o boletim é consolidado até 31/07, mas só há valor medido até 15/07",
+  "Padronizar o valor do contrato (R$ 46.724.357,59 × R$ 46.724.357,63) e a base do saldo no Demonstrativo",
+  "Corrigir no Despacho 243 o número (207) e a data de emissão da NF 124",
+  "Diligência 1130/2026 da CGM (SEI 11086008): anexar as Notas de Empenho 12 e 2 certificadas pela CGM, que serão efetuadas pelo processo 25.18.000003460-7; não consta atendimento",
+  "Comprovantes de impostos (SEI 10884581 e 11095287) e Apólice de Seguro (SEI 10884587) não puderam ser lidos pelo robô; conferir manualmente"
+ ],
+ "alertas": [
+  "Documento 064 (guias e folha de pagamento) contém dados pessoais de empregados (CPF); não reproduzidos nesta conferência",
+  "9ª e 10ª medições (processos 26.18.000001798-8 e 26.18.000001927-1) não puderam ser lidas: o acumulado anterior foi conferido só pelo Demonstrativo de 21/07/2026"
+ ],
+ "processo": "26.18.000002235-3",
+ "conferido_em": "2026-11-30T18:54:39"
+}
