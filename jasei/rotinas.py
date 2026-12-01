@@ -1218,7 +1218,8 @@ def _rotina_noturna():
            "2. Enquanto a próxima caixa é lida, análise da caixa já varrida, uma por vez. Inclui novidades, pendentes do dia e processos sem análise.\n"
            "3. Conferência dos processos que saíram da caixa\n"
            "4. Análises aprofundadas\n"
-           "5. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
+           "5. Conferência dos pontos levantados no Pensar junto\n"
+           "6. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
            "<b>Limite de uso do Claude</b>\n\n"
            + ("" if Q.na_reta_final(agora_r, c_r) else
               f"• Às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite de 5 h fica disponível para o "
@@ -1441,6 +1442,8 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
             return
         painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
                         f"{max(total - minuc, 0)} na fila para as próximas noites.")
+        if not N.tarefa_interrompida() and ROTINA.get("em_curso"):   # revisor: não pula o fim da rotina
+            PZ.conferir_pontos_da_noite()
         N.evento("rotina", etapa="fim", saidas=rev, profundas=minuc, fila=total)
         calibrar = ""
         try:
@@ -2599,3 +2602,4 @@ import sei_bot as B  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
+import jasei.pensar_ponto as PZ  # noqa: E402

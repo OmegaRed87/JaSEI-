@@ -187,3 +187,23 @@ class PensarModelos(unittest.TestCase):
             RO.tratar_botao({"id": "1", "data": f"pjo:{D}",
                             "message": {"chat": {"id": 125}, "message_id": 42}})
         despachar.assert_called_once_with(PM.ouvir, D, 42)
+
+
+class LimpezaRevisaoAgy(unittest.TestCase):
+    """Formatos apontados pelo agy em 01/12 que escapavam da limpeza."""
+
+    def test_formatos_que_escapavam(self):
+        for texto in ("CPF 123456789-00", "CPF XXX.456.789-00", "PIS 123.45678.90-1", "RG n.º 1234567-8/SSP",
+                      "RG: MG-12.345.678", "matrícula SIAPE 1234567", "cel (11) 9 9123-4567"):
+            limpo = PM.limpar_dados_pessoais(texto)
+            self.assertIn("[removido]", limpo, texto)
+            self.assertFalse(any(c.isdigit() for c in limpo.replace("11", "")), (texto, limpo))
+
+    def test_continua_mantendo_cnpj_processo_documento_data_valor_cep(self):
+        texto = ("CNPJ 63.777.307/0001-13 processo 25.18.000003075-0 doc 12268299 em 01/12/2026 "
+                 "R$ 1.234,56 CEP 74000-000")
+        self.assertEqual(PM.limpar_dados_pessoais(texto), texto)
+
+    def test_parecer_aceita_sim_maiusculo_e_nao_sem_acento(self):
+        self.assertEqual(PM._ler_parecer("Codex", '{"procede": "Sim", "motivo": "ok"}')["procede"], "sim")
+        self.assertEqual(PM._ler_parecer("agy", '```json\n{"procede": "nao", "motivo": "x"}\n```')["procede"], "não")

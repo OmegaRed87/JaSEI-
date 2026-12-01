@@ -198,7 +198,7 @@ def indices_filtrados(nomes, destino, autorizados=None):
                 break
 
 
-def _preparar_caixa(destino, atuais, ocultos):
+def _preparar_caixa(destino, atuais, ocultos, *, incluir_analises=True):
     """Publica somente os arquivos textuais previstos, sem seguir atalhos de coleta."""
     destino.mkdir()
 
@@ -246,7 +246,8 @@ def _preparar_caixa(destino, atuais, ocultos):
             continue
         alvo = destino / pasta.parent.name / pasta.name
         for nome in ARQUIVOS_DA_PERGUNTA:
-            vincular(pasta / nome, alvo / nome)
+            if incluir_analises or nome not in ("analise.json", "analise_anterior.json"):
+                vincular(pasta / nome, alvo / nome)
         # 30/11: documentos/*.txt fica de fora: o processo_completo.txt já traz o texto de todos (sei_caixa.py,
         # salvar_textos) e eram 3/4 dos arquivos da pasta (~9 mil hardlinks a cada montagem no cartão SD)
     indices_filtrados(ocultos, destino, atuais.keys() - ocultos)
@@ -257,7 +258,7 @@ BASES = {"em_uso": set(), "perguntas": 0}      # perguntas em andamento: o aquec
 TRAVA_BASE = threading.Lock()
 
 
-def _base_pronta(chat, raiz_consulta, usar=True, *, selecionar=None):
+def _base_pronta(chat, raiz_consulta, usar=True, *, selecionar=None, incluir_analises=True):
     """Pasta com a cópia filtrada das caixas autorizadas desse chat, reaproveitada entre perguntas.
     A chave junta a geração do acervo de visibilidade (muda a cada coleta), as caixas e os ocultos: qualquer
     restrição nova muda a geração ou os ocultos e obriga outra pasta. Devolve (pasta, caixas, atuais, ocultos)."""
@@ -277,6 +278,8 @@ def _base_pronta(chat, raiz_consulta, usar=True, *, selecionar=None):
             for sigla, processos in atuais.items()
         }
         chave += json.dumps([principal, unidade, sorted(relacionados)])
+    if not incluir_analises:
+        chave += ":sem-analises"
     nome = "pergunta-base-" + hashlib.sha1(chave.encode()).hexdigest()[:16]
     with TRAVA_BASE:
         base = raiz_consulta / nome
@@ -293,7 +296,7 @@ def _base_pronta(chat, raiz_consulta, usar=True, *, selecionar=None):
             try:
                 for sigla in siglas:
                     with sei_unidades.usar(sigla):
-                        _preparar_caixa(obra / sigla, atuais[sigla], ocultos)
+                        _preparar_caixa(obra / sigla, atuais[sigla], ocultos, incluir_analises=incluir_analises)
                 if velha:
                     lixo = base.with_name(base.name.replace("pergunta-base-", "pergunta-obra-velha-"))
                     os.rename(base, lixo)

@@ -38,6 +38,12 @@ _DADOS_PESSOAIS = (
     r"(?<![\d./])(?:\+?55[ .-]?)?(?:\(\d{2}\)[ .-]?|\d{2}[ .-]?)?"
     r"(?:9\d{4}[ .-]?\d{4}|[2-5]\d{3}[ .-]\d{4})(?![\d/-])",
     r"(?i)\b(?:tel\.?|telefone|celular|fixo|whatsapp)\s*[:=]?\s*[2-5]\d{7}(?!\d)",
+    # revisor (agy, 01/12): formatos que escapavam
+    r"(?i)(?<![\w.])[\dxX*]{3}\.?[\dxX*]{3}\.?[\dxX*]{3}[-/][\dxX*]{2}(?![\d*])",   # CPF 123456789-00, XXX.456.789-00
+    r"(?<!\d)\d{3}\.\d{5}\.\d{2}-\d(?!\d)",                                       # PIS/PASEP
+    r"(?i)\bRG\b[^\d\n]{0,15}\d[\d.\-/xX]{3,}(?:/[A-Z]{2,4})?",                     # RG n.º 1234567-8/SSP, RG: MG-12.345.678
+    r"(?i)\bmatr[ií]cula\b[^\d\n]{0,20}\d[\d.\-/]{3,}",                            # matrícula SIAPE 1234567
+    r"(?<![\d./])(?:\(\d{2,3}\)\s?)?9\s\d{4}[ .-]?\d{4}(?![\d/-])",                 # (11) 9 9123-4567
 )
 
 
@@ -104,7 +110,10 @@ def _ler_parecer(nome, saida):
             resposta, _ = decodificador.raw_decode(saida, inicio.start())
         except ValueError:
             continue
+        if not isinstance(resposta, dict):
+            continue
         procede, motivo = resposta.get("procede"), resposta.get("motivo")
+        procede = {"nao": "não", "não": "não", "sim": "sim", "incerto": "incerto"}.get(str(procede).strip().casefold())
         if procede in ("sim", "não", "incerto") and isinstance(motivo, str) and motivo.strip():
             return {"nome": nome, "procede": procede, "motivo": motivo.strip()}
     return _fora_do_ar(nome)
@@ -149,9 +158,10 @@ def placar(respostas: list[dict]) -> str:
 
 def _ler_json(caminho):
     try:
-        return json.loads(caminho.read_text(encoding="utf-8"))
-    except FileNotFoundError:
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+    except (OSError, ValueError):                 # revisor: arquivo corrompido não derruba a consulta
         return {}
+    return dados if isinstance(dados, dict) else {}
 
 
 def _consultas_do_dia(agora):
