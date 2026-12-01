@@ -15,6 +15,7 @@ from sei_visibilidade import CAMPO_SERVIDORES_DONO
 
 
 PASTA = "estado/pensar"
+ARQ_PENDENTES = f"{PASTA}/_pendentes.json"
 HIST_MAX = 12000
 GUARDA_S = 7 * 86400
 ESPERA_S = 1800
@@ -28,6 +29,7 @@ _trava_buffer = threading.Lock()
 _fim_na_fila = ContextVar("fim_do_turno_na_fila", default=None)
 
 _trava_historico = threading.Lock()
+_trava_pendentes = threading.Lock()
 
 
 def arquivo(chat: int, digitos: str) -> Path:
@@ -211,7 +213,7 @@ def _disparar(chat: int, temporizador=None) -> None:
 
     chat_anterior = getattr(N.ATUAL, "chat", None)
     N.ATUAL.chat = chat
-    contexto = _fim_na_fila.set(lambda: _fim_do_turno_na_fila(chat, digitos, espera))
+    contexto = _fim_na_fila.set(lambda: _fim_do_turno_na_fila(chat, digitos, espera, unidade=espera["unidade"]))
     enfileirado = False
     try:
         with sei_unidades.usar(espera["unidade"]):
@@ -240,11 +242,16 @@ def _fim_do_turno(chat: int) -> None:
     _disparar(chat)
 
 
-def _fim_do_turno_na_fila(chat: int, digitos: str, espera: dict) -> None:
+def _fim_do_turno_na_fila(chat: int, digitos: str, espera: dict | None, *, unidade: str) -> None:
     try:
-        with sei_unidades.usar(espera["unidade"]):
-            if not _tem_acesso(chat, digitos, espera["unidade"]):
+        with sei_unidades.usar(unidade):
+            if not _tem_acesso(chat, digitos, unidade):
                 _encerrar_sem_acesso(chat, digitos, espera)
+                caminho = sei_unidades.raiz() / ARQ_PENDENTES
+                with _trava_pendentes:
+                    pendente = _achar_pendente(_ler_pendentes(caminho), chat, digitos)
+                if pendente:
+                    _remover_pendente(caminho, pendente)
     finally:
         _fim_do_turno(chat)
 
@@ -331,33 +338,180 @@ def _gravar_turno(chat, digitos, mensagem, resposta, ponto, mtime, resumo_antigo
         N._gravar_json_atomico(caminho, hist)
 
 
-def guardar_pendente(chat: int, digitos: str, texto: str) -> None:
-    """A persistência e a retomada dos pendentes entram na Task 6."""
-    N.enviar("⏳ O limite de uso do Claude chegou ao teto. Envie a pergunta de novo depois da virada.", chat=chat)
+def horario_de_volta(agora: datetime) -> str:
+    if agora.hour >= 22:
+        return "amanhã às 7h"
+    if agora.hour < 7:
+        return "às 7h"
+    uso = CC.ler().get("uso") or {}
+    reinicios = [CC._hora((dados or {}).get("sessao_reinicia")) for dados in uso.values()]
+    futuros = [hora.timestamp() for hora in reinicios if hora and hora.timestamp() > agora.timestamp()]
+    if futuros:
+        return f"às {datetime.fromtimestamp(min(futuros), agora.tzinfo):%H:%M}"
+    return "depois da próxima virada"
 
 
-def turno(chat: int, digitos: str, mensagem: str):
+def _ler_pendentes(caminho: Path) -> list:
+    try:
+        return json.loads(caminho.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+
+
+def _achar_pendente(pendentes: list, chat: int, digitos: str) -> dict | None:
+    return next((p for p in pendentes if (p["chat"], p["digitos"]) == (chat, digitos)), None)
+
+
+def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=False, em_espera=False) -> None:
+    agora = datetime.now()
+    caminho = sei_unidades.raiz() / ARQ_PENDENTES
+    with _trava_pendentes:
+        pendentes = _ler_pendentes(caminho)
+        pendente = _achar_pendente(pendentes, chat, digitos)
+        if pendente:
+            pendente["texto"] += "\n" + texto
+        else:
+            pendentes.append({"chat": chat, "digitos": digitos, "unidade": sei_unidades.ativa(),
+                              "texto": texto, "em": agora.isoformat()})
+        N._gravar_json_atomico(caminho, pendentes)
+    if tarefa_ocupada:
+        aviso = ("⏳ O robô está terminando outra tarefa. Sua mensagem ficou guardada e eu "
+                 "respondo assim que ele terminar.")
+    elif em_espera:
+        aviso = "⏳ Sua mensagem ficou guardada junto com a anterior."
+    else:
+        aviso = ("⏳ O limite de uso do Claude chegou ao teto. Sua conversa está guardada e "
+                 f"volta {horario_de_volta(agora)}; aviso aqui quando voltar.")
+    N.enviar(aviso, chat=chat)
+
+
+def _remover_pendente(caminho: Path, pendente: dict) -> None:
+    with _trava_pendentes:
+        pendentes = _ler_pendentes(caminho)
+        if pendente in pendentes:
+            pendentes.remove(pendente)
+            N._gravar_json_atomico(caminho, pendentes)
+
+
+def _cota_para_turno() -> bool:
+    previsto = Q.custo_previsto("pensar") or Q.custo_previsto("pergunta")
+    return Q.cota_permite(regra_manha=False, previsto=previsto)[0]
+
+
+def _expirar_pendente(caminho: Path, pendente: dict) -> None:
+    _remover_pendente(caminho, pendente)
+    numero = N.modulo_resumo().formatar_numero(pendente["digitos"])
+    N.enviar(f"⏳ Sua pergunta de ontem sobre {numero} expirou. Mande de novo se ainda precisar.",
+             chat=pendente["chat"])
+
+
+def _retomar_pendentes(agora: datetime) -> None:
+    if not 7 <= agora.hour < 22:
+        return
+    pendentes = []
+    with _trava_pendentes:
+        for unidade in dict.fromkeys((sei_unidades.PADRAO, *sei_unidades.perfis())):
+            caminho = sei_unidades.raiz(unidade) / ARQ_PENDENTES
+            pendentes.extend((datetime.fromisoformat(p["em"]).timestamp(), caminho, p)
+                             for p in _ler_pendentes(caminho) if p["unidade"] == unidade)
+    pode_retomar = True
+    for em, caminho, pendente in sorted(pendentes, key=lambda item: item[0]):
+        chat, digitos, unidade = pendente["chat"], pendente["digitos"], pendente["unidade"]
+        with _trava_buffer:
+            if RODANDO.get(chat):
+                pode_retomar = False
+                continue
+            RODANDO[chat] = True
+        resultado = None
+        try:
+            with sei_unidades.usar(unidade):
+                with _trava_pendentes:
+                    if pendente not in _ler_pendentes(caminho):
+                        continue
+                espera = _espera_do_turno(chat, digitos, unidade)
+                if not _tem_acesso(chat, digitos, unidade):
+                    _encerrar_sem_acesso(chat, digitos, espera)
+                    _remover_pendente(caminho, pendente)
+                elif agora.timestamp() - em > 86400:
+                    _expirar_pendente(caminho, pendente)
+                elif pode_retomar:
+                    pode_retomar = (not N.KILL["ativo"] and not Q.pausa_semanal()
+                                    and not N.tarefa.ocupada() and _cota_para_turno())
+                    if pode_retomar:
+                        resultado = _enviar_turno_pendente(pendente, espera)
+                        if resultado is FP.ENFILEIRADO:
+                            return
+                        pode_retomar = resultado is True
+        finally:
+            if resultado is not FP.ENFILEIRADO:
+                _fim_do_turno(chat)
+
+
+def _enviar_turno_pendente(pendente: dict, espera: dict | None):
+    chat, digitos, unidade = pendente["chat"], pendente["digitos"], pendente["unidade"]
+    chat_anterior = getattr(N.ATUAL, "chat", None)
+    N.ATUAL.chat = chat
+    contexto = _fim_na_fila.set(lambda: _fim_do_turno_na_fila(chat, digitos, espera, unidade=unidade))
+    try:
+        return turno(chat, digitos, pendente["texto"], pendente=pendente)
+    finally:
+        _fim_na_fila.reset(contexto)
+        N.ATUAL.chat = chat_anterior
+
+
+def laco_pendentes() -> None:
+    while True:
+        try:
+            _retomar_pendentes(datetime.now())
+        except Exception as erro:
+            N.evento("erro", onde="pendentes do Pensar junto", erro=repr(erro)[:300])
+        time.sleep(300)
+
+
+def turno(chat: int, digitos: str, mensagem: str, *, pendente=None):
     if PG._pergunta_bloqueada():
         return
-    return _turno_na_fila(chat, digitos, mensagem, _fim_na_fila.get())
+    return _turno_na_fila(chat, digitos, mensagem, _fim_na_fila.get(), pendente)
 
 
-def _executar_turno(chat: int, digitos: str, mensagem: str, concluir) -> None:
+def _espera_do_turno(chat: int, digitos: str, unidade: str) -> dict | None:
     espera = N.ESPERAS.get(chat)
     if espera is not None and (espera.get("acao"), espera.get("extra"), espera.get("unidade")) != (
-        "pensar", digitos, sei_unidades.ativa()
+        "pensar", digitos, unidade
     ):
-        espera = None
+        return None
+    return espera
+
+
+def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente=None):
     unidade = sei_unidades.ativa()
+    espera = _espera_do_turno(chat, digitos, unidade)
+    caminho = sei_unidades.raiz() / ARQ_PENDENTES
+    with _trava_pendentes:
+        anterior = _achar_pendente(_ler_pendentes(caminho), chat, digitos)
     if not _tem_acesso(chat, digitos, unidade):
         _encerrar_sem_acesso(chat, digitos, espera)
-        N.enviar(US.NEGADO_RESTRITO, chat=chat)
+        if anterior:
+            _remover_pendente(caminho, anterior)
+        if not pendente:
+            N.enviar(US.NEGADO_RESTRITO, chat=chat)
         return
     if PG._pergunta_bloqueada():
         return
-    pode, _ = Q.cota_permite(regra_manha=False, previsto=Q.custo_previsto("pensar") or Q.custo_previsto("pergunta"))
-    if not pode:
-        guardar_pendente(chat, digitos, mensagem)
+    if pendente:
+        agora = datetime.now()
+        if anterior != pendente or not 7 <= agora.hour < 22:
+            return
+        em = datetime.fromisoformat(pendente["em"])
+        if agora.timestamp() - em.timestamp() > 86400:
+            _expirar_pendente(caminho, pendente)
+            return True
+    if not _cota_para_turno():
+        if not pendente:
+            guardar_pendente(chat, digitos, mensagem)
+        return
+    if anterior and not pendente:
+        guardar_pendente(chat, digitos, mensagem, em_espera=True)
         return
     numero = N.modulo_resumo().formatar_numero(digitos)
     claude = AN.achar_claude()
@@ -366,15 +520,21 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir) -> None:
         N.enviar("Não consegui preparar a conversa sobre este processo. Tente novamente mais tarde.", chat=chat)
         return
     if not N.tarefa.ocupar(f"Pensar junto {numero}"):
-        N.enviar("⏳ Há outra tarefa em andamento. Tente novamente em instantes.", chat=chat)
+        if not pendente:
+            guardar_pendente(chat, digitos, mensagem, tarefa_ocupada=True)
         return
     try:
+        if pendente:
+            # A fila pode esperar pela vaga. Até ocupar a tarefa, a mensagem fica no disco.
+            _remover_pendente(caminho, pendente)
+            N.enviar(f"▶️ Voltando à sua conversa sobre {numero}", chat=chat)
         _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, espera)
     except Exception as erro:
         N.evento("erro", onde="pensar junto", erro=repr(erro)[:300])
         N.enviar("⚠️ Não consegui responder. Faça a pergunta de novo.", chat=chat)
     finally:
         N.tarefa.liberar()
+    return True
 
 
 def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, espera):
@@ -489,6 +649,7 @@ import jasei.pergunte as PG  # noqa: E402
 import jasei.usuarios as US  # noqa: E402
 import jasei.analise as AN  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
+import jasei.contas_claude as CC  # noqa: E402
 import jasei.fila_pedidos as FP  # noqa: E402
 
 # A fila dá precedência aos processos na deduplicação. O turno usa uma chave
@@ -496,5 +657,5 @@ import jasei.fila_pedidos as FP  # noqa: E402
 _turno_na_fila = FP.pesado(
     lambda chat, digitos, *_: f"Pensar junto {N.modulo_resumo().formatar_numero(digitos)}",
     identidade=lambda *_: uuid4().hex,
-    ao_sair_da_fila=lambda chat, digitos, mensagem, concluir: concluir() if concluir else None,
+    ao_sair_da_fila=lambda chat, digitos, mensagem, concluir, pendente: concluir() if concluir else None,
 )(_executar_turno)

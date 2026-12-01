@@ -102,6 +102,7 @@ from jasei import dom as D  # noqa: E402
 from jasei.unidades import gercon as G  # noqa: E402
 from jasei import relatorios as R  # noqa: E402
 from jasei import pergunte as PG  # noqa: E402
+from jasei import pensar as PJ  # noqa: E402
 from jasei.unidades import gerest as E  # noqa: E402
 from jasei import processo_novo as PN  # noqa: E402
 from jasei import redacao as RD  # noqa: E402
@@ -297,6 +298,7 @@ def main():
     threading.Thread(target=RT.laco_fundo, daemon=True).start()
     threading.Thread(target=D.relogio_dom, daemon=True).start()
     threading.Thread(target=PG.laco_aquecimento, daemon=True).start()   # 30/11: pergunta pronta para começar logo
+    threading.Thread(target=PJ.laco_pendentes, daemon=True).start()
     CC.ler(criar=True)                           # registro das contas do Claude (liga a troca automática)
     threading.Thread(target=Q.relogio_conta, daemon=True).start()
     try:                                         # nome oficial do robô no Telegram
