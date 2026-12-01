@@ -308,8 +308,12 @@ DOMINIOS_WEB = ["*.gov.br", "*.leg.br", "*.jus.br", "*.mp.br", "*.edu.br", "*.de
 # sessão deles injetariam instruções próprias em toda análise (estilo e cota); continuam ligados no terminal.
 PLUGINS_FORA_DO_ROBO = ["claude-mem@thedotmack", "superpowers@claude-plugins-official",
                         "ponytail@ponytail", "obsidian@obsidian-skills"]
+# 2026-12-01.3: sem o CLAUDE.md pessoal das contas (~/.claude*/CLAUDE.md, regra de "supervisor" das sessões do dono);
+# o CLAUDE.md do projeto continua. Testado com claude -p: excluído não entra no contexto, o do projeto entra.
+CLAUDE_MD_PESSOAIS = sorted(str(p) for p in Path.home().glob(".claude*/CLAUDE.md")) or [str(Path.home() / ".claude/CLAUDE.md")]
 CLAUDE_ENXUTO = ["--strict-mcp-config", "--disable-slash-commands",
-                 "--settings", json.dumps({"enabledPlugins": {p: False for p in PLUGINS_FORA_DO_ROBO}})]
+                 "--settings", json.dumps({"enabledPlugins": {p: False for p in PLUGINS_FORA_DO_ROBO},
+                                           "claudeMdExcludes": CLAUDE_MD_PESSOAIS})]
 NUMERO = re.compile(r"(?<!\d)\d[\d.\-/]{11,22}\d(?!\d)")   # com ou sem pontuação
 
 
