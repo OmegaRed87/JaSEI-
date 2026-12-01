@@ -1,6 +1,6 @@
 # 🤔 Pensar junto: conversa com o Claude sobre um processo
 
-Data: 01/12/2026 · Desenho combinado com o dono na conversa de 01/12 · Situação: aguardando aprovação
+Data: 01/12/2026 · Desenho combinado com o dono na conversa de 01/12 · Situação: aguardando aprovação (revisado depois da leitura do construtor e das respostas do dono)
 
 ## Por que existe
 
@@ -15,8 +15,8 @@ Exemplo que motivou o desenho: no processo 25.18.000003075-0 o dono queria saber
 1. Botão **🤔 Pensar junto** no cartão de todo processo, com ou sem análise, para administrador, diretor, gerente e servidor.
 2. Conversa com memória sobre aquele processo, sem objetivo obrigatório.
 3. A resposta chega sendo escrita, como no Pergunte, com o mesmo isolamento: só processos visíveis, nada restrito, ferramentas apenas de leitura.
-4. Ponto contestado pelo servidor: **🔎 Ouvir outros modelos** (Codex, agy, Neon) durante a conversa, junto com o servidor. Com maioria, a correção entra sozinha, sem aprovação do dono.
-5. A cota respeita o teto do robô e a troca entre contas: a conversa pausa com aviso e retoma depois da virada.
+4. Ponto contestado pelo servidor: **🔎 Ouvir outros modelos** (Codex, agy, Neon) durante a conversa, junto com o servidor. O ponto vai para a profunda da noite, e o dono valida a decisão final antes de o servidor receber a resposta.
+5. A cota respeita o teto do robô e a troca entre contas: a conversa pausa com aviso e retoma depois da virada. À noite não retoma: volta às 7h do dia seguinte.
 
 ## Fora do escopo
 
@@ -30,13 +30,18 @@ Exemplo que motivou o desenho: no processo 25.18.000003075-0 o dono queria saber
 - Vazar processo restrito ou de caixa alheia, inclusive pelo histórico guardado ou pelo texto mandado aos outros modelos.
 - Prender o usuário no modo conversa, de modo que uma pergunta geral ou um número de processo deixe de funcionar como hoje.
 - Conversas tomarem a cota da noite e zerarem as profundas.
-- Uma correção errada entrar na análise (que é a mesma para todos) com base em um único modelo convencido.
+- Uma correção errada entrar na análise (que é a mesma para todos) ou se espalhar para outros processos pela lista de aprendizados.
+- Dados pessoais dos autos saírem para OpenAI ou Google.
 
 ## Decisões do dono (01/12/2026)
 
 - Botão para todos, menos o observador.
 - Cota: ao chegar ao teto, pausa, mostra mensagem sobre a cota e retoma depois da virada, levando em conta a troca entre as contas.
-- Ponto convencido: vira correção sem aprovação do dono ("não entro mais, entenda-se com o servidor"). Os outros modelos (Codex, agy, agentes web) são consultados durante a conversa, junto com o servidor. O ponto vai para a análise profunda da noite, e no dia seguinte o servidor recebe a resposta.
+- Ponto convencido: os outros modelos (Codex, agy, agentes web) são consultados durante a conversa, junto com o servidor. O ponto vai para a análise profunda da noite.
+- Depois da profunda, **o dono recebe um relatório explicando tudo o que aconteceu** (conversa, pareceres dos modelos, o que a profunda concluiu) **e valida a decisão final**. Só depois o servidor recebe a resposta.
+- Correção vale só para aquele processo: não entra em `aprendizados.md`. A profunda confere o ponto e pode rejeitá-lo.
+- Antes de mandar aos modelos de fora, o robô apaga CPF, RG, telefone e e-mail de pessoa física. Ficam nomes de empresa e números de documento.
+- Conversa pausada pela cota à noite (22h–6h) não disputa com as profundas: volta às 7h do dia seguinte.
 - Competência de outra unidade: ler o Regimento antes de nomear a unidade, nunca chutar (feito em 2026-12-01.2).
 
 ## Formas de construir consideradas
@@ -61,7 +66,7 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 
 ### Modo conversa e roteamento
 - O estado usa o mecanismo de esperas que já existe (`N.ESPERAS[chat]`, com `acao="pensar"`, `extra=<dígitos>`, `unidade`, `ate=agora+30 min`), renovado a cada mensagem. `menu.responder_pergunta` já confere a caixa e o acesso ao processo antes de tratar.
-- Em `menu.texto_livre`, a ordem atual se mantém para: teclado fixo, número de documento SEI e "buscar …". Um número de **outro** processo abre o cartão dele e encerra a conversa, com aviso de uma linha. Todo o resto vai para a conversa, inclusive o que hoje iria ao Diário, à conversa social ou ao Pergunte.
+- Em `menu.texto_livre`, `responder_pergunta` roda antes de número de documento e "buscar" (`jasei/menu.py:800` contra 802-813), e `_responder_pergunta` apaga a espera (`jasei/menu.py:485`). Então a espera "pensar" precisa de um ramo próprio, antes de `responder_pergunta`: teclado fixo segue primeiro; número de documento SEI e "buscar …" seguem como hoje e não encerram a conversa; número de **outro** processo abre o cartão dele e encerra a conversa, com aviso de uma linha; todo o resto vai para a conversa e regrava a espera com o prazo renovado.
 - A conversa termina em: 🚪 Sair, outro processo aberto, qualquer botão do Início, 30 min sem mensagem (aviso discreto na próxima mensagem: "A conversa sobre X tinha encerrado; isto foi para o Pergunte") ou perda de acesso.
 
 ### Cada mensagem (um turno)
@@ -78,7 +83,8 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 - **Análise que muda no meio:** guardar o mtime do `analise.json` usado em cada turno. Se mudou, a próxima resposta começa com "ℹ️ A análise foi atualizada às HH:MM; uso a nova daqui em diante."
 
 ### Histórico guardado
-- Arquivo `estado/pensar/<chat>_<dígitos>.json` na unidade do processo, com escrita atômica (`N._gravar_json_atomico`). Contém turnos (quem, texto, quando), mtime da análise e pontos contestados.
+- **Unidade:** vale a caixa em que o cartão foi aberto (a `unidade` da espera). Processo em duas caixas tem uma conversa por caixa; o prompt usa o `analise.json` dessa caixa.
+- Arquivo `estado/pensar/<chat>_<dígitos>.json` na unidade da conversa, com escrita atômica (`N._gravar_json_atomico`). Contém turnos (quem, texto, quando), mtime da análise e pontos contestados.
 - A limpeza da noite apaga os arquivos com mais de 7 dias, e também na hora quando a pessoa perde o acesso ao processo ou é suspensa.
 - Antes de gravar e antes de reenviar, passa por `_cita_oculto` com os ocultos atuais.
 
@@ -86,26 +92,31 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 - Sem cota, a mensagem não é perdida. Fica em `estado/pensar/_pendentes.json` e o usuário vê:
   > ⏳ O limite de uso do Claude chegou ao teto. Sua conversa está guardada e volta por volta das HH:MM; aviso aqui quando voltar.
 - HH:MM é o reinício mais próximo entre as contas cadastradas, lido de `contas_claude.ler()["uso"][*]["sessao_reinicia"]`, ou o horário em que a troca automática deixa outra conta usável, o que vier primeiro. Sem leitura, mostra "depois da próxima virada".
-- A retomada usa o gancho que já roda na virada (`CC.virada_5h_relogio` / `Q.virada_permite`): com cota de novo, a fila processa os pendentes em ordem e avisa cada pessoa ("▶️ Voltando à sua conversa sobre X") antes da resposta.
+- A retomada é peça nova: os ganchos de virada que existem (`CC.virada_5h_relogio`, `jasei/contas_claude.py:607`; `Q.virada_permite`, `jasei/cota_claude.py:960`) só releem contas ou liberam profundas. Um laço leve (a cada 5 min, como `laco_aquecimento`) confere `Q.cota_permite` e processa os pendentes em ordem, avisando cada pessoa ("▶️ Voltando à sua conversa sobre X") antes da resposta.
+- Entre 22h e 6h59 o laço não processa pendentes (não disputa com a rotina da noite). Mensagem pendente nesse período mostra "volta amanhã às 7h"; às 7h o laço processa, se houver cota; senão segue a regra do dia.
+- Enquanto não houver registros "pensar", `Q.custo_previsto("pensar")` devolve 0 (`jasei/cota_claude.py:123`): usar o valor de "pergunta" como reserva.
 - A pausa semanal (`Q.pausa_semanal`) e o 🛑 Finalizar tudo seguem a regra do Pergunte: mensagem e nada na fila.
 
 ### 🔎 Ouvir outros modelos (ponto contestado)
 - O botão aparece depois de uma resposta com `PONTO_CONTESTADO`. Ao tocar, o robô monta **um pacote de texto**: o ponto, a afirmação da análise, a fala do servidor e os trechos que o Claude usou (citações com número SEI). O pacote passa pelo filtro de ocultos.
+- **Dados pessoais:** antes de sair, o pacote passa por uma limpeza que troca CPF, RG, telefone e e-mail de pessoa física por "[removido]" (expressões regulares com teste). Nomes de empresa, CNPJ e números SEI ficam.
 - **Os outros modelos nunca leem o disco.** Recebem só o pacote:
   - Codex: `codex exec -s read-only --skip-git-repo-check -C <pasta vazia>`;
   - agy: `agy --mode plan -p=<pacote>`, sem ferramentas;
   - Neon: `neon -f <pacote>`.
   Cada um responde em JSON curto: `{"procede": "sim|não|incerto", "motivo": "..."}`.
 - Roda um de cada vez (memória do Pi), fora da trava do Claude mas dentro de `N.tarefa`, com limite de 3 min cada. Quem falhar ou estourar o tempo fica de fora. A mensagem é editada à medida que cada um responde: "Codex: procede — … · agy: … · Neon: fora do ar".
-- **Regra (proposta minha, aceita implicitamente pelo dono ao aprovar este desenho):**
-  - maioria dos que responderam diz "sim", e pelo menos dois responderam: a correção é gravada por `AN.salvar_correcao` com `por = "<servidor> + Codex/agy/Neon"`. Ela entra na fila da profunda da noite (`correcoes_pendentes` já fura a fila);
-  - maioria diz "não": "Não procede" com os motivos; nada é gravado, e o ponto fica no histórico;
-  - menos de dois responderam, ou empate: o ponto vai para a noite como "a conferir" (`estado/pensar/_a_conferir.json`), e a profunda da noite decide.
-- **Na manhã seguinte** (junto com a mensagem do dia), o servidor recebe: "Sobre o ponto que você levantou em X: a análise foi refeita e agora diz … / a análise foi mantida porque …".
-- O dono não aprova nada, mas cada correção automática aparece no registro de atividades (`N.registrar`).
+- **Na hora**, o servidor vê os pareceres e o placar. Em qualquer resultado, o ponto vai para a noite como **ponto a conferir**, com o placar junto. Nada é gravado em `correcao.json` nem em `aprendizados.md` nessa hora: `AN.salvar_correcao` (`jasei/analise.py:1942`) grava nos aprendizados e o CLAUDE.md obriga a profunda a aplicar a correção, o que impediria a profunda de rejeitar.
+- **Ponto a conferir:** `estado/pensar/_a_conferir.json` (na unidade do cartão) com processo, ponto, fala do servidor, pareceres, placar e data. A seleção da profunda da noite inclui esses processos com a mesma preferência de `correcoes_pendentes` (`jasei/rotinas.py:998`). O robô anexa o ponto ao pedido da profunda como "Ponto levantado por servidor: confira nos autos e nas normas e diga se procede, por quê, e o que muda". A regra fica num arquivo novo `.claude/regras/ponto_a_conferir.md`, citado pelo pedido; os pareceres dos modelos vão como opinião, não como fato. A profunda grava a conclusão no `analise.json` (campo novo opcional `ponto_conferido`: procede sim/não/em parte, motivo, o que mudou).
+- **Validação do dono:** de manhã, o administrador recebe, por ponto, um relatório em blocos: o que o servidor perguntou, o que o Claude disse, os pareceres e o placar, o que a profunda concluiu e o que mudou na análise. Botões: [✅ Confirmar] [✏️ Ajustar] [❌ Rejeitar].
+  - Confirmar: o servidor recebe a resposta ("Sobre o ponto que você levantou em X: procede, a análise agora diz … / não procede porque …").
+  - Ajustar: o dono escreve a decisão; vai para o servidor e, se mudar a análise, entra como correção do processo, só no `correcao.json` (com `aprendizados.md` fora).
+  - Rejeitar uma mudança da profunda: a análise volta a `analise_anterior.json` e o servidor recebe o motivo do dono.
+- **Sem profunda naquela noite** (cota, teto semanal): o ponto continua na fila nas noites seguintes. Depois de 3 noites sem rodar, servidor e dono são avisados de que a conferência atrasou.
+- Tudo aparece no registro de atividades (`N.registrar`).
 
 ### 📝 Levar para o documento
-- Só para quem já pode `px:`. Grava o resumo da conversa (pontos e conclusões, não a conversa inteira) em `estado/pensar/<chat>_<dígitos>_para_documento.txt` e abre o 📝 Produzir documento do processo. A redação (`jasei/redacao.py`) lê esse arquivo como "orientação do servidor", com o mesmo peso de um pedido digitado.
+- Só para quem já pode `px:`. Monta o resumo da conversa (pontos e conclusões, não a conversa inteira) e abre o 📝 Produzir documento do processo. A redação não lê arquivo: a orientação chega pela espera `orientacao_minuta` depois de "Alguma instrução?" e vai para `pedido_usuario` (`jasei/redacao.py:1112-1126`). O resumo entra ali, já preenchido, e a pessoa pode acrescentar.
 
 ## Restrições
 
@@ -128,5 +139,7 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 - Roteamento: no modo conversa, texto livre vai para a conversa; número de outro processo abre o cartão e encerra; número de documento e "buscar" seguem como hoje; 30 min parado volta ao Pergunte.
 - Histórico com processo que virou restrito: o trecho é removido antes de reenviar.
 - Cota esgotada: a mensagem fica pendente com o horário certo pela conta que vira primeiro e é respondida depois da virada.
-- Regra da maioria: 2 de 3 "sim" grava a correção; 1 "sim" com 2 fora do ar vai para "a conferir"; 2 "não" não grava nada.
+- Ponto contestado: qualquer placar vai para `_a_conferir.json` e nada é gravado em `correcao.json`/`aprendizados.md` antes da validação do dono; Confirmar/Ajustar/Rejeitar fazem o que está descrito; 3 noites sem profunda geram o aviso.
+- Limpeza de dados pessoais: CPF, RG, telefone e e-mail somem do pacote; CNPJ e número SEI ficam.
+- Pendente às 23h volta às 7h, não de madrugada.
 - O pacote mandado aos outros modelos não contém número de processo oculto.
