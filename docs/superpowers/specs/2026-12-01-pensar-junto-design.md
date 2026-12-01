@@ -41,7 +41,7 @@ Exemplo que motivou o desenho: no processo 25.18.000003075-0 o dono queria saber
 - Depois da profunda, **o dono recebe um relatório explicando tudo o que aconteceu** (conversa, pareceres dos modelos, o que a profunda concluiu) **e valida a decisão final**. Só depois o servidor recebe a resposta.
 - Correção vale só para aquele processo: não entra em `aprendizados.md`. A profunda confere o ponto e pode rejeitá-lo.
 - Antes de mandar aos modelos de fora, o robô apaga CPF, RG, telefone e e-mail de pessoa física. Ficam nomes de empresa e números de documento.
-- Conversa pausada pela cota à noite (22h–6h) não disputa com as profundas: volta às 7h do dia seguinte.
+- Conversa pausada pela cota à noite (22h–6h59) não disputa com as profundas: volta às 7h do dia seguinte.
 - Competência de outra unidade: ler o Regimento antes de nomear a unidade, nunca chutar (feito em 2026-12-01.2).
 
 ## Formas de construir consideradas
@@ -57,7 +57,7 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 ## Como funciona
 
 ### Entrada
-- O botão `pj:<dígitos>` fica em `botoes_processo` (`jasei/comandos.py`), na linha de análise. Os prefixos `pj:` e os internos (`pjs:` sair, `pjo:` ouvir modelos, `pjc:` sugerir correção, `pjd:` levar para o documento) entram em `BOTOES_COMPLETO` (`jasei/usuarios.py`), o que tira o observador.
+- O botão `pj:<dígitos>` fica em `botoes_processo` (`jasei/comandos.py`), na linha de análise. Os prefixos `pj:` e os internos (`pjs:` sair, `pjn:` começar de novo, `pjo:` ouvir modelos, `pjd:` levar para o documento; `pjv:` é a validação do dono e vai em `BOTOES_ADMIN`) entram em `BOTOES_COMPLETO` (`jasei/usuarios.py`), o que tira o observador.
 - Ao tocar no botão, o robô confere `US.pode_ver_processo` e responde **sem chamar o Claude**:
   > 🤔 **Pensar junto** · 25.18.000003075-0 - classificação - especificação
   > Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá.
@@ -70,6 +70,8 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 - A conversa termina em: 🚪 Sair, outro processo aberto, qualquer botão do Início, 30 min sem mensagem (aviso discreto na próxima mensagem: "A conversa sobre X tinha encerrado; isto foi para o Pergunte") ou perda de acesso.
 
 ### Cada mensagem (um turno)
+- **Mensagens picotadas:** depois de uma mensagem, o robô espera 20 s por outras antes de chamar o Claude e junta tudo num turno só. O que chegar durante a resposta também é juntado no turno seguinte; nada é descartado.
+- Cada resposta começa com uma linha curta "🤔 Conversa sobre <número>", para a pessoa saber onde está.
 - Passa por `FP.pesado` (fila), `Q.cota_permite(previsto=Q.custo_previsto("pensar"))`, `N.vez_do_claude` e `N.tarefa`. Um turno pendente por conversa; uma mensagem que chega durante a resposta fica para o turno seguinte.
 - **Pasta:** a do Pergunte (`_base_pronta`), mas o prompt aponta para a pasta do processo e para os relacionados visíveis. Ferramentas Read/Grep/Glob, com as mesmas negações de `_comando_pergunta` e `--add-dir normas`. Em vez de copiar a função, separar de `_comando_pergunta` a parte que monta as negações e usá-la nos dois.
 - **Prompt:** instrução fixa + resumo do processo (`resumo.txt`) + a análise atual (`analise.json` sem `CAMPO_SERVIDORES_DONO`) + o histórico (últimas trocas até ~12 mil caracteres; o mais antigo vira um resumo de uma linha) + a mensagem nova. A instrução manda:
@@ -89,6 +91,7 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 - Antes de gravar e antes de reenviar, passa por `_cita_oculto` com os ocultos atuais.
 
 ### Cota e troca de contas
+- Pendentes com mais de 24 h expiram com aviso à pessoa ("sua pergunta de ontem sobre X expirou; mande de novo se ainda precisar"). Às 7h a fila sai em ordem e cada turno passa por `Q.cota_permite`, então os pendentes não estouram o teto juntos.
 - Sem cota, a mensagem não é perdida. Fica em `estado/pensar/_pendentes.json` e o usuário vê:
   > ⏳ O limite de uso do Claude chegou ao teto. Sua conversa está guardada e volta por volta das HH:MM; aviso aqui quando voltar.
 - HH:MM é o reinício mais próximo entre as contas cadastradas, lido de `contas_claude.ler()["uso"][*]["sessao_reinicia"]`, ou o horário em que a troca automática deixa outra conta usável, o que vier primeiro. Sem leitura, mostra "depois da próxima virada".
@@ -99,19 +102,21 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 
 ### 🔎 Ouvir outros modelos (ponto contestado)
 - O botão aparece depois de uma resposta com `PONTO_CONTESTADO`. Ao tocar, o robô monta **um pacote de texto**: o ponto, a afirmação da análise, a fala do servidor e os trechos que o Claude usou (citações com número SEI). O pacote passa pelo filtro de ocultos.
-- **Dados pessoais:** antes de sair, o pacote passa por uma limpeza que troca CPF, RG, telefone e e-mail de pessoa física por "[removido]" (expressões regulares com teste). Nomes de empresa, CNPJ e números SEI ficam.
+- **Dados pessoais:** antes de sair, o pacote passa por uma limpeza que troca CPF, RG, telefone, e-mail e matrícula de pessoa física por "[removido]" (expressões regulares com teste). Nomes de empresa, CNPJ e números SEI ficam. Limite conhecido, aceito pelo dono na opção (a): nome de pessoa e endereço continuam no texto. Processo de pessoal (classificação ou campo `pessoal` na análise) não mostra o 🔎.
 - **Os outros modelos nunca leem o disco.** Recebem só o pacote:
   - Codex: `codex exec -s read-only --skip-git-repo-check -C <pasta vazia>`;
   - agy: `agy --mode plan -p=<pacote>`, sem ferramentas;
   - Neon: `neon -f <pacote>`.
   Cada um responde em JSON curto: `{"procede": "sim|não|incerto", "motivo": "..."}`.
-- Roda um de cada vez (memória do Pi), fora da trava do Claude mas dentro de `N.tarefa`, com limite de 3 min cada. Quem falhar ou estourar o tempo fica de fora. A mensagem é editada à medida que cada um responde: "Codex: procede — … · agy: … · Neon: fora do ar".
-- **Na hora**, o servidor vê os pareceres e o placar. Em qualquer resultado, o ponto vai para a noite como **ponto a conferir**, com o placar junto. Nada é gravado em `correcao.json` nem em `aprendizados.md` nessa hora: `AN.salvar_correcao` (`jasei/analise.py:1942`) grava nos aprendizados e o CLAUDE.md obriga a profunda a aplicar a correção, o que impediria a profunda de rejeitar.
-- **Ponto a conferir:** `estado/pensar/_a_conferir.json` (na unidade do cartão) com processo, ponto, fala do servidor, pareceres, placar e data. A seleção da profunda da noite inclui esses processos com a mesma preferência de `correcoes_pendentes` (`jasei/rotinas.py:998`). O robô anexa o ponto ao pedido da profunda como "Ponto levantado por servidor: confira nos autos e nas normas e diga se procede, por quê, e o que muda". A regra fica num arquivo novo `.claude/regras/ponto_a_conferir.md`, citado pelo pedido; os pareceres dos modelos vão como opinião, não como fato. A profunda grava a conclusão no `analise.json` (campo novo opcional `ponto_conferido`: procede sim/não/em parte, motivo, o que mudou).
+- Roda um de cada vez **dentro de `N.vez_do_claude`** (a mesma trava de um Claude por vez, para nunca coincidir com uma análise e derrubar o Pi), com limite de 3 min cada. Quem falhar ou estourar o tempo fica de fora. A mensagem é editada à medida que cada um responde: "Codex: procede — … · agy: … · Neon: fora do ar".
+- **Na hora**, o servidor vê os pareceres e o placar, sempre com o aviso "⚠️ Isto não é decisão: o ponto será conferido à noite e validado pelo administrador. Não use ainda no SEI."
+- **Limites contra fura-fila:** um ponto por processo por noite (pontos de pessoas diferentes sobre o mesmo processo são juntados numa conferência só) e até 3 pontos por pessoa por dia. Em qualquer resultado, o ponto vai para a noite como **ponto a conferir**, com o placar junto. Nada é gravado em `correcao.json` nem em `aprendizados.md` nessa hora: `AN.salvar_correcao` (`jasei/analise.py:1942`) grava nos aprendizados e o CLAUDE.md obriga a profunda a aplicar a correção, o que impediria a profunda de rejeitar.
+- **Ponto a conferir:** `estado/pensar/_a_conferir.json` (na unidade do cartão) com processo, ponto, fala do servidor, pareceres, placar e data. À noite, depois da fila de profundas (com a mesma preferência de `correcoes_pendentes`, `jasei/rotinas.py:998`), o robô roda uma **conferência do ponto**: chamada própria do Claude, só leitura, com a pasta do processo e as normas, que **não grava `analise.json`**. A regra fica num arquivo novo `.claude/regras/ponto_a_conferir.md`; os pareceres dos modelos vão como opinião, não como fato. A conclusão vai para `estado/pensar/<dígitos>_conferido.json`: procede sim/não/em parte, motivo com citações, e o texto da correção proposta. Assim a análise que todos veem não muda antes da validação.
 - **Validação do dono:** de manhã, o administrador recebe, por ponto, um relatório em blocos: o que o servidor perguntou, o que o Claude disse, os pareceres e o placar, o que a profunda concluiu e o que mudou na análise. Botões: [✅ Confirmar] [✏️ Ajustar] [❌ Rejeitar].
-  - Confirmar: o servidor recebe a resposta ("Sobre o ponto que você levantou em X: procede, a análise agora diz … / não procede porque …").
-  - Ajustar: o dono escreve a decisão; vai para o servidor e, se mudar a análise, entra como correção do processo, só no `correcao.json` (com `aprendizados.md` fora).
-  - Rejeitar uma mudança da profunda: a análise volta a `analise_anterior.json` e o servidor recebe o motivo do dono.
+  - Confirmar: se procede, a correção proposta entra no `correcao.json` do processo (função nova que grava só ali, sem `aprendizados.md`) e o processo vai para a reanálise; o servidor recebe a resposta ("Sobre o ponto que você levantou em X: procede, a análise será refeita com … / não procede porque …").
+  - Ajustar: o dono escreve a decisão; vai para o servidor e, se mudar a análise, entra no `correcao.json` do mesmo jeito.
+  - Rejeitar: nada é gravado na análise; o servidor recebe o motivo do dono.
+  - Relatório sem validação há 3 dias: lembrete único ao dono.
 - **Sem profunda naquela noite** (cota, teto semanal): o ponto continua na fila nas noites seguintes. Depois de 3 noites sem rodar, servidor e dono são avisados de que a conferência atrasou.
 - Tudo aparece no registro de atividades (`N.registrar`).
 
@@ -141,5 +146,8 @@ Codex e agy chegaram de forma independente à B (respostas em `/tmp/.../scratchp
 - Cota esgotada: a mensagem fica pendente com o horário certo pela conta que vira primeiro e é respondida depois da virada.
 - Ponto contestado: qualquer placar vai para `_a_conferir.json` e nada é gravado em `correcao.json`/`aprendizados.md` antes da validação do dono; Confirmar/Ajustar/Rejeitar fazem o que está descrito; 3 noites sem profunda geram o aviso.
 - Limpeza de dados pessoais: CPF, RG, telefone e e-mail somem do pacote; CNPJ e número SEI ficam.
-- Pendente às 23h volta às 7h, não de madrugada.
+- Pendente às 23h volta às 7h, não de madrugada; pendente de mais de 24 h expira com aviso.
+- Três mensagens em 20 s viram um turno; mensagem durante a resposta entra no turno seguinte.
+- A conferência do ponto não altera `analise.json`; só o Confirmar/Ajustar grava, e só no `correcao.json`.
+- O 🔎 roda dentro de `N.vez_do_claude`.
 - O pacote mandado aos outros modelos não contém número de processo oculto.
