@@ -43,7 +43,7 @@ Siga esta ordem.
 A qualidade vem primeiro, mas não gaste leitura à toa:
 1. Na seleção automática da caixa, analise só os processos **novos na caixa** ou **com andamento novo** em `_novidades.txt`. Para os processos "Sem andamento", reutilize a análise anterior. Quando houver pedido de análise completa de um processo (`/analisar <número>`), faça a análise mesmo sem andamento novo. Processos em "SAÍRAM DA UNIDADE" ou com `"em_caixa": false` no `dados.json` não se analisam.
 2. A economia não dispensa a leitura completa do processo (`.claude/regras/leitura_completa.md`): leia o `para_analise.txt` e os documentos de `documentos/` que ele não trouxe por inteiro. O `processo_completo.txt` serve para procurar (grep de pedidos anteriores, passo 5), não para ser lido de novo.
-3. Regimento: pelo `_indice.txt`, só os artigos necessários (em geral o da unidade ativa e o da unidade remetente); nunca `regimento_completo.txt` inteiro.
+3. Regimento: pelo `_indice.txt`, só os artigos necessários (em geral o da unidade ativa e o da unidade remetente); nunca `regimento_completo.txt` inteiro. Para achar o dono de uma providência de outra unidade, Grep nele pelas palavras do ato (`.claude/regras/rede_competencias.md`).
 4. Normas, regimentos da Prefeitura, `siglas.md` e `caixa/_mapa.tsv`: grep no trecho, nunca o arquivo todo.
 
 ## Estrutura da pasta
