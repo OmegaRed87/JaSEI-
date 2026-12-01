@@ -783,6 +783,7 @@ def texto_livre(texto, nome=""):
     rotulo = ROTULOS_FIXOS.get(texto.strip().lower())
     if dado or rotulo:
         cancelar_senha_assinatura(N.chat_atual())
+        PJ.sair(N.chat_atual())
     if dado:                                           # botão do teclado fixo = o mesmo botão do Início
         RO.tratar_botao({"id": "", "data": dado, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
         return
@@ -792,9 +793,30 @@ def texto_livre(texto, nome=""):
         else:                                          # botão do Início que mudou de rótulo; ask: também passa pela permissão (agy A22)
             RO.tratar_botao({"id": "", "data": rotulo, "message": {"chat": {"id": N.chat_atual()}}, "from": {}})
         return
+    chat = N.chat_atual()
+    espera = N.ESPERAS.get(chat) or {}
+    digitos = PJ.em_conversa(chat)
+    if espera.get("acao") == "pensar" and digitos is None:
+        numero = N.modulo_resumo().formatar_numero(espera["extra"])
+        PJ.sair(chat, f"A conversa sobre {numero} tinha encerrado; isto foi para o Pergunte.")
+    m_doc = re.fullmatch(r"\s*(?:sei\s*(?:n[ºo°.]*)?\s*|doc(?:umento)?\s*)?(\d{6,9})\s*", texto, re.I)
+    m_busca = re.match(r"\s*(?:/?busca[r]?|procur[ae]r?|pesquis[ae]r?)\s+(.+)", texto, re.I | re.S)
+    if digitos:
+        if m_doc:
+            SC.abrir_documento_sei(m_doc.group(1))
+        elif m_busca and len(texto) < 200:
+            CM.cmd_buscar(f"/buscar {m_busca.group(1).strip()}")
+        else:
+            outro = next((n for n in N.numeros_do_texto(texto) if so_digitos(n) != digitos), None)
+            if outro and len(texto) < 80:
+                numero = N.modulo_resumo().formatar_numero(digitos)
+                PJ.sair(chat, f"🚪 Conversa sobre {numero} encerrada.")
+                CM.cmd_processo(f"/processo {outro}")
+            else:
+                PJ.receber(texto)
+        return
     if responder_pergunta(texto):
         return
-    m_doc = re.fullmatch(r"\s*(?:sei\s*(?:n[ºo°.]*)?\s*|doc(?:umento)?\s*)?(\d{6,9})\s*", texto, re.I)
     if m_doc:                                          # número SEI de documento: abre o documento
         SC.abrir_documento_sei(m_doc.group(1))
         return
@@ -803,7 +825,6 @@ def texto_livre(texto, nome=""):
         return
     if D.texto_do_diario(texto):
         return
-    m_busca = re.match(r"\s*(?:/?busca[r]?|procur[ae]r?|pesquis[ae]r?)\s+(.+)", texto, re.I | re.S)
     if m_busca and len(texto) < 200:                   # "buscar Corredor T-7": busca nos processos
         CM.cmd_buscar(f"/buscar {m_busca.group(1).strip()}")
         return
@@ -835,3 +856,4 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
 import sei_bot as B  # noqa: E402
 import jasei.roteador as RO  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
+import jasei.pensar as PJ  # noqa: E402

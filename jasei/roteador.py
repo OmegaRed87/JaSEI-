@@ -348,6 +348,8 @@ def tratar_botao(cq):
         return
     FP.entrada.set(lambda atual: (US.permitido(atual, botao=dado)
                                   and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao))))
+    if dado == "aj:inicio" or acao == "go":
+        PJ.sair(chat)
     if acao == "apv":                            # ✅/❌ pedido de análise de um usuário (administrador)
         US.decidir_aprovacao(resto, msg_id)
         return

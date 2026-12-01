@@ -13,6 +13,12 @@ PASTA = "estado/pensar"
 HIST_MAX = 12000
 GUARDA_S = 7 * 86400
 ESPERA_S = 1800
+JUNTAR_S = 20
+
+BUFFER: dict[int, list[str]] = {}
+RODANDO: dict[int, bool] = {}
+_temporizadores: dict[int, threading.Timer] = {}
+_trava_buffer = threading.Lock()
 
 _trava_historico = threading.Lock()
 
@@ -127,7 +133,13 @@ def _abrir(digitos: str, msg_id=None, *, recomecar=False) -> None:
         mensagens = N.plural(len(turnos), "mensagem", "mensagens")
         texto += f"\nContinuando a conversa de {data} ({mensagens})"
         linhas.append([N.b("🧹 Começar de novo", f"pjn:{digitos}")])
-    N.ESPERAS[chat] = {"acao": "pensar", "extra": digitos, "unidade": unidade, "ate": time.time() + ESPERA_S}
+    with _trava_buffer:
+        espera = N.ESPERAS.get(chat) or {}
+        if recomecar or em_conversa(chat) != digitos or espera.get("unidade") != unidade:
+            _limpar_buffer(chat)
+            espera = {"acao": "pensar", "extra": digitos, "unidade": unidade}
+        espera["ate"] = time.time() + ESPERA_S
+        N.ESPERAS[chat] = espera
     botoes = {"inline_keyboard": linhas}
     if msg_id:
         N.editar(msg_id, texto, botoes=botoes)
@@ -136,10 +148,91 @@ def _abrir(digitos: str, msg_id=None, *, recomecar=False) -> None:
 
 
 def sair(chat: int, aviso: str | None = None) -> None:
-    if (N.ESPERAS.get(chat) or {}).get("acao") == "pensar":
+    with _trava_buffer:
+        if (N.ESPERAS.get(chat) or {}).get("acao") != "pensar":
+            return
         N.ESPERAS.pop(chat, None)
-        if aviso:
+        _limpar_buffer(chat)
+    if aviso:
+        N.enviar(aviso, chat=chat)
+
+
+def _limpar_buffer(chat: int) -> None:
+    BUFFER.pop(chat, None)
+    temporizador = _temporizadores.pop(chat, None)
+    if temporizador is not None:
+        temporizador.cancel()
+
+
+def em_conversa(chat: int) -> str | None:
+    espera = N.ESPERAS.get(chat) or {}
+    if espera.get("acao") == "pensar" and time.time() <= espera["ate"]:
+        return espera["extra"]
+    return None
+
+
+def receber(texto: str) -> None:
+    chat = N.chat_atual()
+    with _trava_buffer:
+        if em_conversa(chat) is None:
+            return
+        N.ESPERAS[chat]["ate"] = time.time() + ESPERA_S
+        if chat in BUFFER:
+            BUFFER[chat].append(texto)
+            return
+        BUFFER[chat] = [texto]
+        temporizador = threading.Timer(JUNTAR_S, lambda c: _disparar(c, temporizador), [chat])
+        temporizador.daemon = True
+        _temporizadores[chat] = temporizador
+        temporizador.start()
+
+
+def _disparar(chat: int, temporizador=None) -> None:
+    with _trava_buffer:
+        if temporizador is not None:
+            if _temporizadores.get(chat) is not temporizador:
+                return
+            _temporizadores.pop(chat)
+        if RODANDO.get(chat) or chat in _temporizadores or chat not in BUFFER:
+            return
+        digitos = em_conversa(chat)
+        texto = "\n".join(BUFFER.pop(chat))
+        if digitos is None:
+            return
+        espera = N.ESPERAS[chat]
+        RODANDO[chat] = True
+
+    chat_anterior = getattr(N.ATUAL, "chat", None)
+    N.ATUAL.chat = chat
+    try:
+        with sei_unidades.usar(espera["unidade"]):
+            nivel = US.nivel_de(chat)
+            if nivel not in ("admin", *US.TRABALHAM) or (
+                nivel != "admin" and espera["unidade"] not in US.unidades_do_chat(chat)
+            ):
+                aviso = "🔒 O acesso à caixa deste processo mudou. Abra o cartão com o acesso atual."
+            elif not US.pode_ver_processo(chat, digitos):
+                aviso = US.NEGADO_RESTRITO
+            else:
+                turno(chat, digitos, texto)
+                return
+            with _trava_buffer:
+                if N.ESPERAS.get(chat) is espera:
+                    N.ESPERAS.pop(chat)
+                    _limpar_buffer(chat)
             N.enviar(aviso, chat=chat)
+    finally:
+        N.ATUAL.chat = chat_anterior
+        with _trava_buffer:
+            RODANDO.pop(chat, None)
+            pronto = chat in BUFFER and chat not in _temporizadores
+        if pronto:
+            _disparar(chat)
+
+
+def turno(chat: int, digitos: str, mensagem: str) -> None:
+    """Ponto de entrada para a execução do turno na Task 5."""
+    N.enviar("O Pensar junto ainda não pode responder. Tente novamente mais tarde.", chat=chat)
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
