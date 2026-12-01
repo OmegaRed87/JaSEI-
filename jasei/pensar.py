@@ -1,4 +1,4 @@
-"""Histórico do Pensar junto por pessoa, processo e unidade."""
+"""Entrada e histórico do Pensar junto por pessoa, processo e unidade."""
 import json
 import threading
 import time
@@ -12,6 +12,7 @@ import sei_unidades
 PASTA = "estado/pensar"
 HIST_MAX = 12000
 GUARDA_S = 7 * 86400
+ESPERA_S = 1800
 
 _trava_historico = threading.Lock()
 
@@ -91,6 +92,57 @@ def apagar_do_chat(chat: int) -> int:
     return apagados
 
 
+def abrir(digitos: str, msg_id=None) -> None:
+    _abrir(digitos, msg_id)
+
+
+def recomecar(digitos: str) -> None:
+    _abrir(digitos, recomecar=True)
+
+
+def _abrir(digitos: str, msg_id=None, *, recomecar=False) -> None:
+    if not digitos.isascii() or not digitos.isdigit():
+        return
+    chat = N.chat_atual()
+    nivel = US.nivel_de(chat)
+    if nivel not in ("admin", *US.TRABALHAM):
+        US.avisar_bloqueio(f"pj:{digitos}")
+        return
+    unidade = sei_unidades.ativa()
+    if nivel != "admin" and unidade not in US.unidades_do_chat(chat):
+        N.enviar("🔒 O acesso à caixa deste processo mudou. Abra o cartão com o acesso atual.")
+        return
+    if not US.pode_ver_processo(chat, digitos):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
+    if recomecar:
+        apagar(chat, digitos)
+    turnos = carregar(chat, digitos)["turnos"]
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    texto = (f"🤔 <b>Pensar junto</b> · {N.identificacao_processo(numero)}\n"
+             "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá.")
+    linhas = [[N.b("🚪 Sair", f"pjs:{digitos}"), N.b("📄 Cartão", f"pc:{digitos}")]]
+    if turnos:
+        data = datetime.fromisoformat(turnos[0]["em"]).strftime("%d/%m")
+        mensagens = N.plural(len(turnos), "mensagem", "mensagens")
+        texto += f"\nContinuando a conversa de {data} ({mensagens})"
+        linhas.append([N.b("🧹 Começar de novo", f"pjn:{digitos}")])
+    N.ESPERAS[chat] = {"acao": "pensar", "extra": digitos, "unidade": unidade, "ate": time.time() + ESPERA_S}
+    botoes = {"inline_keyboard": linhas}
+    if msg_id:
+        N.editar(msg_id, texto, botoes=botoes)
+    else:
+        N.enviar(texto, html=True, botoes=botoes)
+
+
+def sair(chat: int, aviso: str | None = None) -> None:
+    if (N.ESPERAS.get(chat) or {}).get("acao") == "pensar":
+        N.ESPERAS.pop(chat, None)
+        if aviso:
+            N.enviar(aviso, chat=chat)
+
+
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
 import jasei.nucleo as N  # noqa: E402
 import jasei.pergunte as PG  # noqa: E402
+import jasei.usuarios as US  # noqa: E402

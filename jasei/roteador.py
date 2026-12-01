@@ -452,6 +452,14 @@ def tratar_botao(cq):
         CM.cmd_estatisticas_unidade(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
     elif acao == "ca":
         MN.perguntar("correcao", resto)
+    elif acao == "pj":
+        PJ.abrir(resto, msg_id)
+    elif acao == "pjs":
+        espera = N.ESPERAS.get(chat) or {}
+        if espera.get("extra") == resto and espera.get("unidade") == sei_unidades.ativa():
+            PJ.sair(chat, "🚪 Conversa encerrada.")
+    elif acao == "pjn":
+        PJ.recomecar(resto)
     elif acao == "am":
         AN.analise_minuciosa(resto)
     elif acao == "ao":                          # ✨ profunda com Opus, mesmo fora das CLASSES_OPUS
@@ -711,3 +719,4 @@ def _trabalhar_fila(f):
 import sei_bot as B  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
+import jasei.pensar as PJ  # noqa: E402

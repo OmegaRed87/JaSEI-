@@ -127,7 +127,7 @@ SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias", "/contas"}
 BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
                    "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mxs:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "mdc:", "dmr:",
-                   "lp:", "lm:", "lq:", "lx:", "op:",
+                   "lp:", "lm:", "lq:", "lx:", "op:", "pj:", "pjs:", "pjn:", "pjo:", "pjd:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
 # comparação entre servidores: só o administrador. 📊 Estatísticas (aj:estatisticas, md:, du:, go:meudes) é de todos com caixa (30/11)
@@ -136,7 +136,7 @@ BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
-                "cf:minuciosa", "go:parar_minuc",
+                "cf:minuciosa", "go:parar_minuc", "pjv:",
                 "ac:", "ask:acompanhar", "ask:desacompanhar", "ask:marcar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
                 # "dmp:" saiu daqui em 2026-11-11: as palavras-chave do Diário Oficial são de cada usuário
                 # (dom_palavras_gravar grava no cadastro de quem pede), não do administrador
@@ -447,6 +447,9 @@ def descrever_acao(dado):
             "rr": lambda: f"viu a revisão processual do processo {_proc(d)}",
             "var": lambda: f"pediu a atualização do processo {_proc(d)}",
             "ca": lambda: f"abriu a correção da análise do processo {_proc(d)}",
+            "pj": lambda: f"abriu o Pensar junto sobre o processo {_proc(d)}",
+            "pjs": lambda: f"saiu da conversa sobre o processo {_proc(d)}",
+            "pjn": lambda: f"recomeçou a conversa sobre o processo {_proc(d)}",
             "rd": lambda: f"começou a redigir um documento no processo {_proc(d)}",
             "rs": lambda: f"pediu a resposta automática do processo {_proc(d)}",
             "pe": lambda: f"abriu o preparo de envio do processo {_proc(d)}",
