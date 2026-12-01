@@ -368,3 +368,36 @@ class RevisaoFinalLotacaoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MatriculaCadastroTests(unittest.TestCase):
+    """1/12 (Paulo): '1042009-01' era recusada e a resposta seguinte, já certa, virava pergunta ao Claude."""
+    setUp = LotacaoTests.setUp
+    tearDown = LotacaoTests.tearDown
+
+    def test_formatos_da_matricula(self):
+        v = sei_bot.US.matricula_valida
+        for texto in ("m1042009", "M1042009", "1042009", "1042009-01", "m1042009/2", "1042009 - 01", "1042009.1"):
+            self.assertEqual(v(texto), "m1042009", texto)
+        for texto in ("abc", "1042009-0123", "12", "SEINFRA"):
+            self.assertEqual(v(texto), "", texto)
+
+    def test_matricula_invalida_continua_esperando(self):
+        with patch.object(sei_bot.N, "chat_atual", return_value=222), patch.object(sei_bot.N, "enviar"), \
+                patch.object(sei_bot.US, "avisar_admin"), patch.object(sei_bot.MN, "continuar_cadastro", return_value=True):
+            sei_bot.N.ESPERAS[222] = {"acao": "matricula", "extra": "", "ate": time.time() + 600}
+            self.addCleanup(sei_bot.N.ESPERAS.pop, 222, None)
+            self.assertTrue(sei_bot.MN.responder_pergunta("não sei"))
+            self.assertEqual(sei_bot.N.ESPERAS[222]["acao"], "matricula")
+            self.assertTrue(sei_bot.MN.responder_pergunta("m1042009"))
+        self.assertEqual(sei_bot.US.ler_usuarios()["usuarios"]["222"]["matricula"], "m1042009")
+
+    def test_cartao_um_dado_por_linha(self):
+        d = sei_bot.US.ler_usuarios()
+        d["usuarios"]["222"].update({"gerencia": "SEINFRA/GERCON", "orgao": "SEINFRA", "matricula": "m1042009"})
+        sei_bot.US.gravar_usuarios(d)
+        with patch.object(sei_bot.N, "editar") as ed:
+            sei_bot.US.cmd_usuarios(1, detalhe="222")
+        texto = ed.call_args[0][1]
+        for linha in ("🏢 Local: <b>SEINFRA/GERCON</b>", "🏛️ Órgão no SEI: <b>SEINFRA</b>", "🪪 Matrícula: <b>m1042009</b>"):
+            self.assertIn(linha, texto)

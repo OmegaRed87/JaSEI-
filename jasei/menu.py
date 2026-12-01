@@ -609,8 +609,10 @@ def _responder_pergunta(texto):
                     N.enviar(f"✅ Anotado: {org}.")
     elif acao == "matricula":
         mat = US.matricula_valida(texto)
-        if not mat:
-            N.enviar("❔ Não reconheci a matrícula. Toque no botão de novo e mande no formato m1526723.")
+        if not mat:                              # 1/12: continua esperando (antes a próxima mensagem virava pergunta ao Claude)
+            N.ESPERAS[N.chat_atual()] = espera
+            N.enviar("❔ Não reconheci a matrícula. Mande no formato m1526723 (ou só os números).")
+            return True
         elif N.chat_atual() == N.CHAT_ID:
             cfg = json.loads(N.CONFIG.read_text(encoding="utf-8"))
             cfg["matricula"] = mat

@@ -734,9 +734,10 @@ def lista_orgaos():
 
 
 def matricula_valida(texto):
-    """'m1526723', 'M1526723' ou '1526723' -> 'm1526723' (de 3 a 10 dígitos); senão ''."""
+    """'m1526723', 'M1526723' ou '1526723' -> 'm1526723' (de 3 a 10 dígitos); senão ''.
+    1/12: o servidor escreve também com o vínculo ('1042009-01', 'm1042009/2'): o login do SEI é só a parte antes."""
     t = (texto or "").strip().lower()
-    m = re.fullmatch(r"m?\s*(\d{3,10})", t)
+    m = re.fullmatch(r"m?\s*(\d{3,10})(?:\s*[-/.]\s*\d{1,2})?", t)
     return f"m{m.group(1)}" if m else ""
 
 
@@ -801,9 +802,9 @@ def cmd_usuarios(msg_id=None, detalhe=None):
         ult, n7 = ativ.get(str(detalhe), ("", 0))
         texto = (f"👤 <b>{N.sem_tags_h(u['nome'])}</b> {u.get('usuario', '')}"
                  + ("  🔒 <b>acesso suspenso</b>" if u.get("suspenso") else "") + "\n"
-                 f"📍 {N.sem_tags_h(u.get('gerencia') or 'local não informado')} · "
-                 f"matrícula {N.sem_tags_h(u.get('matricula') or 'não informada')} · "
-                 f"órgão {N.sem_tags_h(u.get('orgao') or 'não informado')}\n"
+                 f"🏢 Local: <b>{N.sem_tags_h(u.get('gerencia') or 'não informado')}</b>\n"
+                 f"🏛️ Órgão no SEI: <b>{N.sem_tags_h(u.get('orgao') or 'não informado')}</b>\n"
+                 f"🪪 Matrícula: <b>{N.sem_tags_h(u.get('matricula') or 'não informada')}</b>\n"
                  f"Nível: <b>{rotulo_nivel(u['nivel'], u)}</b> — {DESCR_NIVEL.get(u['nivel'], '')}\n"
                  f"📍 Lotação: <b>{u.get('lotacao') or 'não confirmada'}</b>\n"
                  + (f"👤 Chefia: <b>{N.sem_tags_h(', '.join(u.get('chefia') or []) or u.get('gerencia') or '—')}</b>\n"
