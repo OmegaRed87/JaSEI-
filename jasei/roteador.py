@@ -462,6 +462,8 @@ def tratar_botao(cq):
             PJ.sair(chat, "🚪 Conversa encerrada.")
     elif acao == "pjn":
         PJ.recomecar(resto)
+    elif acao == "pjo" and resto.isascii() and resto.isdigit():
+        N.em_thread(PM.ouvir, resto, msg_id)
     elif acao == "am":
         AN.analise_minuciosa(resto)
     elif acao == "ao":                          # ✨ profunda com Opus, mesmo fora das CLASSES_OPUS
@@ -722,3 +724,4 @@ import sei_bot as B  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.pensar as PJ  # noqa: E402
+import jasei.pensar_modelos as PM  # noqa: E402
