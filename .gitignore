@@ -38,3 +38,6 @@ __pycache__/
 /unidades/*/siglas.md
 /unidades/*/aprendizados.md
 /unidades/*/palavras_monitoradas.txt
+# 2026-12-02 (auditoria de segurança): cópias de processos e índices de busca nunca vão para o GitHub
+/unidades/*/consulta/
+/unidades/*/indice_busca/
