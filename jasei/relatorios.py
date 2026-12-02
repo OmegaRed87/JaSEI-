@@ -711,8 +711,8 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
             except ValueError:
                 desde = None
         try:
-            msgs, corte, pdf = modulo_relatorio_diario().gerar(
-                desde=desde, dia=dia, alerta_prazos=alerta_prazos, **opcoes)
+            msgs, corte, pdf = modulo_relatorio_diario().gerar(      # 02/12 (dono): o automático vai só em mensagens
+                desde=desde, dia=dia, pdf=not automatico, alerta_prazos=alerta_prazos, **opcoes)
             erro = "" if msgs else str(corte)
         except Exception as e:
             msgs, corte, pdf, erro = None, None, None, type(e).__name__ if so_dono else repr(e)[:300]
@@ -745,11 +745,11 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
                     msgs_ch, pdf_ch = msgs, pdf
                     if ch == N.CHAT_ID and N.SERVIDORES_DONO_ATIVO and not so_dono:
                         msgs_ch, _, pdf_ch = modulo_relatorio_diario().gerar(
-                            desde=desde, dia=dia, alerta_prazos=alerta_prazos,
+                            desde=desde, dia=dia, pdf=not automatico, alerta_prazos=alerta_prazos,
                             destinatario=ch, diretorio=Path(pasta))
                     elif filtro is not None:
                         msgs_ch, _, pdf_ch = modulo_relatorio_diario().gerar(
-                            desde=desde, dia=dia, alerta_prazos=lambda: alerta_prazos(filtro),
+                            desde=desde, dia=dia, pdf=not automatico, alerta_prazos=lambda: alerta_prazos(filtro),
                             pode_ver=filtro, diretorio=Path(pasta))
                     if not msgs_ch or not recorte_ainda_autorizado(ch, filtro):
                         continue
@@ -759,14 +759,7 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
                     N.evento("erro", onde="entrega_relatorio_diario",
                              erro=type(e).__name__ if ch == N.CHAT_ID else repr(e)[:300])
                     continue
-            if automatico and pdf_ok:
-                N.enviar("📎 O relatório completo em PDF segue anexo.", chat=ch)
-            elif automatico:
-                aviso = "O PDF do relatório diário não foi enviado." if pdf_ch else "O PDF do relatório diário não ficou disponível."
-                if ch != N.CHAT_ID:
-                    aviso += " Para obter o relatório completo em PDF, peça ao administrador."
-                N.enviar(aviso, chat=ch)
-            elif pdf_ch:
+            if not automatico and pdf_ch:
                 ok = pdf_ok and ok
             enviados += 1 if ok else 0
         if not pdf and not automatico:

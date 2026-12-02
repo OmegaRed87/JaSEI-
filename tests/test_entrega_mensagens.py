@@ -133,14 +133,14 @@ class Mensagens(unittest.TestCase):
         self.assertEqual(tex.count("Reparo de talude"), 1)
         self.assertIn(rf"\item \textbf{{{OUTRO}}} - Obras - Reparo de talude — Termo de aprovação, assinado em 25/11", tex)
 
-    def test_diario_automatico_prazos_antes_das_movimentacoes_e_pdf(self):
+    def test_diario_automatico_prazos_antes_das_movimentacoes_sem_pdf(self):
+        """02/12 (dono): o automático vai só em mensagens: sem PDF diário e sem aviso de PDF."""
         d = self.dados_diario()
         d["saidas"] = [{"numero": NUM, "fonte_saida": "lista", "destino": "DIRPPO",
                         "usuario_nome": "Ana"}]
         d["chegadas"] = [{"numero": OUTRO, "de": "GEREST"}]
         pdf = Path("diario.pdf")
-        for arquivo, pdf_ok, chat in ((pdf, True, 123), (pdf, False, 123), (None, False, 123),
-                                      (pdf, False, 456), (None, False, 456)):
+        for arquivo, pdf_ok, chat in ((pdf, True, 123), (pdf, True, 456)):
             ordem = Mock()
             with (self.subTest(arquivo=arquivo, pdf_ok=pdf_ok, chat=chat),
                 patch.object(relatorios, "ler_relatorio_diario", return_value={}),
@@ -162,15 +162,11 @@ class Mensagens(unittest.TestCase):
                 ordem.enviar.return_value = 1
                 ordem.anexo.return_value = pdf_ok
                 self.assertTrue(relatorios.gerar_e_enviar_relatorio_diario([chat], True))
-                relatorio, aviso = [c.args[0] for c in ordem.enviar.call_args_list]
+                (relatorio,) = [c.args[0] for c in ordem.enviar.call_args_list]
                 self.assertEqual(relatorio.count("Atenção hoje"), 1)
                 self.assertLess(relatorio.index("Prazos vencidos"), relatorio.index("Saídas a confirmar no SEI"))
                 self.assertLess(relatorio.index("Saídas a confirmar no SEI"), relatorio.index("Chegaram"))
-                self.assertEqual(ordem.anexo.call_count, int(bool(arquivo)))
-                self.assertEqual("segue anexo" in aviso, pdf_ok)
-                self.assertEqual("peça ao administrador" in aviso, not pdf_ok and chat != 456)
-                if arquivo:
-                    self.assertEqual(ordem.mock_calls[-2][0], "anexo")
+                self.assertEqual(ordem.anexo.call_count, 0)
 
     def test_cartao_saida_e_revisao(self):
         reg = {"numero": NUM, "em_caixa": False,

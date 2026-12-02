@@ -530,7 +530,7 @@ def lista(titulo, itens, fazer):
     b = [titulo] + [("\n" if i == 0 else f"\n{R.DIVISOR}\n\n") + texto + (f"\n🔁 {n} vezes na janela" if n > 1 else "")
                     for i, (texto, n) in enumerate(vezes.items())]
     if len(itens) > MAX_LINHAS_MSG:
-        b.append(f"<i>… e mais {len(itens) - MAX_LINHAS_MSG} (lista completa no PDF do dia)</i>")
+        b.append(f"<i>… e mais {len(itens) - MAX_LINHAS_MSG} (lista completa no PDF, a pedido)</i>")
     return b
 
 
@@ -593,7 +593,7 @@ def blocos(d, alerta="", *, servidores=()):
         b.append("\n\n🔎 <b>Atenção hoje</b>\n\n" + itens[0])
         b.extend(itens[1:])
         if len(atencao) > MAX_LINHAS_MSG:
-            b.append(f"<i>… e mais {len(atencao) - MAX_LINHAS_MSG} (lista completa no PDF do dia)</i>")
+            b.append(f"<i>… e mais {len(atencao) - MAX_LINHAS_MSG} (lista completa no PDF, a pedido)</i>")
     b += lista(f"\n\n📥 <b>Chegaram ({len(d['chegadas'])})</b>", d["chegadas"], linha_chegada)
     b += lista(f"\n\n📤 <b>Saíram ({len(d['saidas'])})</b>", d["saidas"], lambda x: linha_saida(x, nomes))
     if d["termos"]:
