@@ -16,14 +16,14 @@ TRAVA = threading.Lock()
 METRICAS = {
     "entradas": "📥 Entraram",
     "saidas": "📤 Saíram",
-    "altas": "🔴 Prioridade alta entre as entradas",
+    "documentos": "📝 Documentos produzidos",
     "prazos": "📅 Prazos vencidos ou vencendo",
     "pendencias": "⚠️ Processos com pendências",
     "assinatura": "✍️ Aguardando assinatura",
     "analise": "🧠 Sem análise",
     "atribuicao": "⭕ Sem atribuição",
-    "documentos": "📝 Documentos produzidos",
 }
+MOVIMENTO = ("entradas", "saidas", "documentos")   # 1º grupo; o estado da caixa vem depois de uma linha em branco
 
 
 def sede_da_diretoria(cadastro):
@@ -114,7 +114,6 @@ def secao_unidade(chat, unidade, resumo, filtro, agora):
         caixa = caixa_visivel(resumo, filtro)
         # O recorte geral do diário suprime a produção por pessoa e preserva os totais da unidade.
         dados = diario.dados(*janela, pode_ver=filtro or (lambda _: True), caixa=caixa) if janela else None
-        altas = [x for x in dados["chegadas"] if x.get("prioridade") == "alta"] if dados else []
         prazos = resumo.prazos_urgentes(caixa, agora.date())
         contagens = Counter(prazos=len(prazos), pendencias=sum(bool(v.get("Pendências")) for v in caixa))
         for chave, filtro_painel in (("assinatura", "@assinar"), ("analise", "@sem_analise"),
@@ -122,15 +121,15 @@ def secao_unidade(chat, unidade, resumo, filtro, agora):
             contagens[chave] = len(resumo.filtrar_caixa(caixa, filtro_painel)[0])
         if dados:
             contagens.update(entradas=len(dados["chegadas"]), saidas=len(dados["saidas"]),
-                             altas=len(altas), documentos=dados["totais"].get("gerados", 0))
+                             documentos=dados["totais"].get("gerados", 0))
             periodo = (diario.titulo_dos_dias(dados["dias"])
                        or f"{dados['ini']:%d/%m %H:%M} a {dados['fim']:%d/%m %H:%M}")
         else:
             periodo = "Ainda não há duas varreduras para comparar."
-        linhas = [f"<b>{N.h_(U.rotulo(unidade))}</b>", f"<i>{N.h_(periodo)}</i>", *linhas_metricas(contagens)]
-        for chave, itens, numero in (("altas", altas, "numero"), ("prazos", prazos, "Processo")):
+        linhas = [f"<b>{N.h_(U.rotulo(unidade))}</b>", f"<i>{N.h_(periodo)}</i>", "", *linhas_metricas(contagens)]
+        for chave, itens, numero in (("prazos", prazos, "Processo"),):
             if itens:
-                linhas.append(f"<b>{METRICAS[chave]}</b>")
+                linhas += ["", f"<b>{METRICAS[chave]}</b>"]
                 for item in itens[:2]:
                     linhas.append(identificacao(resumo, item[numero], chat, unidade, filtro))
                     if chave == "prazos":
@@ -141,7 +140,9 @@ def secao_unidade(chat, unidade, resumo, filtro, agora):
 
 
 def linhas_metricas(contagens):
-    return [f"{rotulo} · <b>{contagens[chave]}</b>" for chave, rotulo in METRICAS.items() if chave in contagens]
+    grupos = [[f"{rotulo} · <b>{contagens[chave]}</b>" for chave, rotulo in METRICAS.items()
+               if chave in contagens and (chave in MOVIMENTO) == mov] for mov in (True, False)]
+    return [*grupos[0], *([""] if all(grupos) else []), *grupos[1]]
 
 
 def montar(chat, agora=None):

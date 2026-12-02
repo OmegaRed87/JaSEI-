@@ -485,10 +485,6 @@ def pede_atencao(d):
                   f"A lista da caixa indica {plural(len(sem_reg), 'saída', 'saídas')}. "
                   "Não encontrei o registro de envio no histórico.")
         itens.insert(0, R.limitar_itens(titulo, [identificacao(x) for x in sem_reg], 1550, separador=R.ENTRE_ITENS))
-    altas = [x for x in d["chegadas"] if x.get("prioridade") == "alta" and not x.get("atribuido")
-             and "Ciência" not in (x.get("classe") or "")]
-    if altas:
-        itens.append(f"🔴 {plural(len(altas), 'chegada', 'chegadas')} de prioridade alta ainda sem responsável")
     falhas = [p for p in (d["aviso_coleta"] or "").split("; ") if p and not p.startswith("varredura rápida")]
     if falhas:                                    # a varredura rápida é o normal: não é falha para a chefia
         itens.append(f"⚠️ A leitura da caixa à noite ficou incompleta ({h('; '.join(falhas))}); os números podem mudar.")
@@ -503,8 +499,6 @@ def linha_chegada(x):
     else:
         origem = "ainda não aberto na unidade"
     extra = ["📥 " + origem[:1].upper() + origem[1:]]      # 2026-11-26.6: uma informação por linha
-    if x.get("prioridade") == "alta" and "Ciência" not in (x.get("classe") or ""):
-        extra.append("🔴 Prioridade alta")
     if origem != "ainda não aberto na unidade":           # não visualizado: ainda não recebido, sem atribuição
         extra.append(("👤 Com atribuição" if x["atribuido"] == "Sim" else f"👤 Atribuído a {h(x['atribuido'])}")
                      if x.get("atribuido") else "👤 Sem responsável")
@@ -529,8 +523,12 @@ def linha_saida(x, nomes):
 def lista(titulo, itens, fazer):
     if not itens:
         return []
-    b = [titulo] + [("\n" if i == 0 else f"\n{R.DIVISOR}\n\n") + fazer(x)     # um bloco por processo, com divisor
-                    for i, x in enumerate(itens[:MAX_LINHAS_MSG])]
+    vezes = {}                                   # 02/12: o mesmo processo duas vezes na janela (reaberto 2×) sai uma vez só
+    for x in itens[:MAX_LINHAS_MSG]:
+        texto = fazer(x)
+        vezes[texto] = vezes.get(texto, 0) + 1
+    b = [titulo] + [("\n" if i == 0 else f"\n{R.DIVISOR}\n\n") + texto + (f"\n🔁 {n} vezes na janela" if n > 1 else "")
+                    for i, (texto, n) in enumerate(vezes.items())]
     if len(itens) > MAX_LINHAS_MSG:
         b.append(f"<i>… e mais {len(itens) - MAX_LINHAS_MSG} (lista completa no PDF do dia)</i>")
     return b
@@ -581,8 +579,8 @@ def blocos(d, alerta="", *, servidores=()):
     """O relatório em pedaços de HTML; montar_mensagens junta os pedaços em mensagens do Telegram."""
     nomes = d["nomes"]
     data = titulo_dos_dias(d["dias"]) or "Sem dia útil na janela"
-    b = [f"📊 <b>Relatório diário · {h(unidade_curta(_unidade()))} · {h(data)}</b>\n"
-         f"{plural(len(d['chegadas']), 'entrada', 'entradas')} · {plural(len(d['saidas']), 'saída', 'saídas')}"]
+    b = [f"📊 <b>Relatório diário · {h(unidade_curta(_unidade()))}</b>\n<i>{h(data)}</i>\n\n"
+         f"📥 {plural(len(d['chegadas']), 'entrada', 'entradas')} · 📤 {plural(len(d['saidas']), 'saída', 'saídas')}"]
     if servidores:
         b.append(f"\n👤 <b>{TITULO_SERVIDORES}</b>")
         for numero, unidade, itens in servidores:
@@ -592,12 +590,12 @@ def blocos(d, alerta="", *, servidores=()):
     atencao = pede_atencao(d)
     if alerta or atencao:
         itens = ([alerta] if alerta else []) + atencao[:MAX_LINHAS_MSG]
-        b.append("\n🔎 <b>Atenção hoje</b>\n" + itens[0])
+        b.append("\n\n🔎 <b>Atenção hoje</b>\n\n" + itens[0])
         b.extend(itens[1:])
         if len(atencao) > MAX_LINHAS_MSG:
             b.append(f"<i>… e mais {len(atencao) - MAX_LINHAS_MSG} (lista completa no PDF do dia)</i>")
-    b += lista(f"\n📥 <b>Chegaram ({len(d['chegadas'])})</b>", d["chegadas"], linha_chegada)
-    b += lista(f"\n📤 <b>Saíram ({len(d['saidas'])})</b>", d["saidas"], lambda x: linha_saida(x, nomes))
+    b += lista(f"\n\n📥 <b>Chegaram ({len(d['chegadas'])})</b>", d["chegadas"], linha_chegada)
+    b += lista(f"\n\n📤 <b>Saíram ({len(d['saidas'])})</b>", d["saidas"], lambda x: linha_saida(x, nomes))
     if d["termos"]:
         b.append(f"\n✅ <b>Aprovações de projeto concluídas ({len(d['termos'])})</b>")
         for x in d["termos"]:
@@ -615,10 +613,10 @@ def blocos(d, alerta="", *, servidores=()):
     if gente:
         b.append("\n👤 <b>Equipe</b>\n" + "\n".join(linha_servidor(u, s, nomes) for u, s in gente))
     if d.get("geral") and d["totais"].get("atribuicoes"):
-        b.append(f"📋 Distribuídos: {d['totais']['atribuicoes']}")
+        b.append(f"\n📋 Distribuídos: {d['totais']['atribuicoes']}")
     elif d["atribuicoes"]:
         dist = ", ".join(f"{h(nome(u, nomes))} {n}" for u, n in sorted(d["atribuicoes"].items(), key=lambda kv: -kv[1]))
-        b.append(f"📋 Distribuídos: {d['totais'].get('atribuicoes', 0)} ({dist})")
+        b.append(f"\n📋 Distribuídos: {d['totais'].get('atribuicoes', 0)} ({dist})")
     if d["ausentes"]:
         b.append("\n📅 <b>Ausentes hoje</b>: " + "; ".join(h(texto_ausente(n, p)) for n, p in d["ausentes"]))
     b.append("\n<i>A planilha completa da caixa sai quando você pedir: /planilha</i>")
