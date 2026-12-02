@@ -988,7 +988,8 @@ def tratar_botao_admin(acao, resto, msg_id):
                  orgao=pedido.get("orgao", ""), lotacao=sigla)
         N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags_h(pedido['nome'])}</b> ({rotulo_nivel(nivel, {})}, "
                f"{sigla if sigla in sei_unidades.perfis() else 'sem caixa: troque em Usuários se precisar'}).",
-               botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
+               botoes={"inline_keyboard": [[N.b("👤 Ver cadastro", f"um:{chat}")],
+                                           [N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "ur":                           # recusar pedido
         chat = int(resto)
         with USUARIOS_TRAVA:

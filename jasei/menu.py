@@ -610,15 +610,19 @@ def _responder_pergunta(texto):
             elif u:
                 u["orgao"] = org
                 US.gravar_usuarios(d)
+                US.avisar_admin(f"👤 <b>{N.sem_tags_h(u['nome'])}</b> informou o órgão no SEI: <b>{org}</b>")
                 if not u.get("matricula"):
                     perguntar("matricula")
                 elif not continuar_cadastro(N.chat_atual()):
                     N.enviar(f"✅ Anotado: {org}.")
     elif acao == "matricula":
         mat = US.matricula_valida(texto)
+        if not mat and texto.strip().lower() in ("pular", "cancelar"):   # 2/12: saída da espera (o administrador preenche depois)
+            N.enviar("👍 Sem matrícula por enquanto; o administrador pode incluir depois.")
+            return True
         if not mat:                              # 1/12: continua esperando (antes a próxima mensagem virava pergunta ao Claude)
             N.ESPERAS[N.chat_atual()] = espera
-            N.enviar("❔ Não reconheci a matrícula. Mande no formato m1526723 (ou só os números).")
+            N.enviar("❔ Não reconheci a matrícula. Mande no formato m1526723 (ou só os números), ou \"pular\".")
             return True
         elif N.chat_atual() == N.CHAT_ID:
             cfg = json.loads(N.CONFIG.read_text(encoding="utf-8"))

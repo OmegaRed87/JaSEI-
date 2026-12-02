@@ -392,6 +392,13 @@ class MatriculaCadastroTests(unittest.TestCase):
             self.assertTrue(sei_bot.MN.responder_pergunta("m1042009"))
         self.assertEqual(sei_bot.US.ler_usuarios()["usuarios"]["222"]["matricula"], "m1042009")
 
+    def test_matricula_pular_sai_da_espera(self):
+        with patch.object(sei_bot.N, "chat_atual", return_value=222), patch.object(sei_bot.N, "enviar"):
+            sei_bot.N.ESPERAS[222] = {"acao": "matricula", "extra": "", "ate": time.time() + 600}
+            self.addCleanup(sei_bot.N.ESPERAS.pop, 222, None)
+            self.assertTrue(sei_bot.MN.responder_pergunta("pular"))
+        self.assertNotIn(222, sei_bot.N.ESPERAS)
+
     def test_cartao_um_dado_por_linha(self):
         d = sei_bot.US.ler_usuarios()
         d["usuarios"]["222"].update({"gerencia": "SEINFRA/GERCON", "orgao": "SEINFRA", "matricula": "m1042009"})

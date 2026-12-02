@@ -72,6 +72,11 @@ class Cadastro(unittest.TestCase):
         self.assertEqual(A.pessoa_da_matricula(" m 123 "), {"chat": 11, "nome": "Ana", "nivel": "gerente",
                                                             "matricula": "M123", "unidades": ["GERCON"]})
 
+    def test_matricula_com_vinculo_ou_so_numeros(self):
+        self._usuarios({"usuarios": {"11": {"nome": "Ana", "nivel": "gerente", "matricula": "m1042009", "unidades": ["GERCON"]}}})
+        for digitado in ("1042009-01", "1042009", "M1042009/2"):
+            self.assertEqual(A.pessoa_da_matricula(digitado)["chat"], 11, digitado)
+
     def test_arquivo_antigo_e_nivel_antigo(self):
         self._usuarios({"11": {"nome": "Ana", "nivel": "consulta", "matricula": "m1"}})
         p = A.pessoa_da_matricula("m1")

@@ -5,6 +5,7 @@ sei_painel_acesso.py - Painel do gestor: quem pode ver o quê. Regras puras de c
 busca de uma pessoa pela matrícula no cadastro do robô (pessoa_da_matricula) e o registro de acessos
 (registrar_acesso), mais a entrada por código/link de autorização e as sessões. Não importa jasei nem sei_bot.
 """
+import re
 import contextlib
 import fcntl
 import hashlib
@@ -57,7 +58,10 @@ def permissoes(pessoa):
 
 
 def _norm(m):
-    return "".join(str(m or "").split()).lower()
+    """Como jasei.usuarios.matricula_valida: '1042009-01', '1042009' e 'M1042009' viram 'm1042009' (o vínculo não entra no SEI)."""
+    t = "".join(str(m or "").split()).lower()
+    r = re.fullmatch(r"m?(\d{3,10})(?:[-/.]\d{1,2})?", t)
+    return f"m{r.group(1)}" if r else t
 
 
 def _ler_json(arq):
