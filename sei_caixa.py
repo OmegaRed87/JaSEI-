@@ -723,6 +723,9 @@ async def listar_caixa(page, estado, tabela):
     pag = await avaliar(page, JS_PAGINACAO, id_tabela)
     if pag and pag["total"] > 1:
         print(f"   {tabela}: {pag['total']} páginas")
+        # 2026-12-02.5: a aba recuperada pode estar em outra página (13:08 abriu na 3ª): junta na ordem das páginas,
+        # senão a página atual "sobe" inteira e a leve reabre 100 processos parados.
+        paginas = {pag["atual"]: itens}
         for k in range(pag["total"]):
             if k == pag["atual"]:
                 continue
@@ -734,7 +737,8 @@ async def listar_caixa(page, estado, tabela):
             agora = await avaliar(page, JS_PAGINACAO, id_tabela)
             if not agora or agora["atual"] != k:
                 raise ListaIncompleta(f"a lista de {tabela} não foi para a página {k + 1} de {pag['total']}")
-            itens += await avaliar(page, JS_LISTA, id_tabela)
+            paginas[k] = await avaliar(page, JS_LISTA, id_tabela)
+        itens = [it for k in sorted(paginas) for it in paginas[k]]
         info = await avaliar(page, JS_PAGINACAO, id_tabela)     # volta para a 1ª página
         if info and info["atual"] != 0:
             await trocar_pagina(page, info["seletor"], 0)
@@ -4045,6 +4049,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
                       and not ((m_ := ASSINADO_DOC.search(c)) and m_.group(1) in assinados_robo)]
     completar_leitura = bool(prev_dados.get("leitura_pendente")) and not leve
     reler = completar_leitura
+    pendentes_descartados = False
     if anterior and pasta_ant and (pasta_ant / "dados.json").exists():
         prev_docs = json.loads((pasta_ant / "dados.json").read_text(encoding="utf-8")).get("documentos", [])
         pendentes = [d for d in prev_docs if d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu")
@@ -4053,9 +4058,11 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         pulados = {d["id"] for d in docs if d.get("pular")}
         if pulados:
             print(f"      {len(pulados)} documento(s) sem acesso já conhecidos (árvore sem mudança): não serão reabertos")
+        pendentes_antes = bool(pendentes)
         pendentes = [d for d in pendentes if d.get("id") not in pulados]
         if reg.get("acesso_restrito"):
             pendentes = []                       # restrito: sem andamento, não adianta tentar de novo
+        pendentes_descartados = pendentes_antes and not pendentes
         ultima = anterior.get("releitura_em", "")
         if pendentes and (not ultima or datetime.now() - datetime.fromisoformat(ultima) > timedelta(hours=RELER_PENDENTES_HORAS)):
             reler = True
@@ -4080,6 +4087,10 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
               + (" (só a atribuição mudou)" if mud_atrib else ""))
         anterior["chaves"] = chaves
         anterior["verificado_em"] = datetime.now().isoformat(timespec="minutes")
+        if pendentes_descartados:
+            # 2026-12-02.5: pendente sem acesso/sem assinatura já conferido agora. Sem esta marca, pular_pela_ordem e
+            # pode_pular viam a releitura velha e reabriam o processo em TODA varredura (~20 na GEREST, ~25 min/noite).
+            anterior["releitura_em"] = anterior["verificado_em"]
         gravar_json_atomico(arq_estado, anterior)
         await fechar_avisos(page)   # 2026-11-26.13: o próximo abre pela Pesquisa Rápida daqui (voltar à caixa custava ~3 s)
         return

@@ -59,6 +59,14 @@ class ListarCaixaTests(unittest.TestCase):
         pg = PaginaFalsa([processos(100), processos(100, 100), processos(30, 200)])
         self.assertEqual(230, len(listar(pg)))
 
+    def test_aba_em_outra_pagina_mantem_a_ordem(self):
+        # 2026-12-02.5: a aba recuperada estava na 3ª página; a 1ª não pode ir para depois dela
+        pags = [processos(100), processos(100, 100), processos(100, 200), processos(5, 300)]
+        pg = PaginaFalsa(pags)
+        pg.atual = 2
+        esperado = [x["numero"] for p in pags for x in p]
+        self.assertEqual(esperado, [x["numero"] for x in listar(pg)])
+
     def test_paginador_some_no_meio_levanta_erro(self):
         pg = PaginaFalsa([processos(100), processos(100, 100), processos(30, 200)], some_na=3)
         with self.assertRaises(c.ListaIncompleta):
