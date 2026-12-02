@@ -30,8 +30,8 @@ import jasei.pergunte as PG  # noqa: E402,F401
 
 
 def portal_relogio(agora):
-    """Pedido completo na fila do portal do empreendedor: abre o processo assim que o robô estiver livre, um por
-    vez. Reaprovação não abre sozinha: avisa o administrador e espera a conferência do processo original."""
+    """Avisa o administrador sobre pedidos pendentes e abre os liberados, um por vez, quando o robô estiver livre.
+    Reaprovações esperam a conferência do processo original."""
     import sei_portal
     fila = sei_portal.PASTA / "fila"
     if not fila.exists():
@@ -41,6 +41,34 @@ def portal_relogio(agora):
             pedido = sei_portal.ler_pedido(pasta)
         except Exception:
             continue
+        if pedido.get("estado") == "aguardando_admin" and not pedido.get("avisado_admin"):
+            try:
+                sei_portal.anotar(pasta, avisado_admin=True)
+            except FileNotFoundError:  # o administrador pode ter recusado por um cartão anterior
+                continue
+            p = pedido["requerimento"]
+            projetos = p["projetos"] + ([p["outro_projeto"]] if p["outro_projeto"] else [])
+            arquivos = pedido["arquivos"]
+            total_mb = f"{sum(a['tamanho'] for a in arquivos.values()) / 2**20:.2f}".replace(".", ",")
+            doc = "CPF" if p["natureza"] == "fisica" else "CNPJ"
+            linhas = [
+                "🌐 <b>Pedido do portal aguardando sua aprovação</b>",
+                "",
+                f"<b>Empreendimento:</b> {N.esc(p['empreendimento'])}",
+                f"<b>Requerente:</b> {N.esc(p['nome'])} ({doc} {N.esc(p['doc'])}, pessoa {N.esc(p['natureza'])})",
+                f"<b>Representante:</b> {N.esc(p['representante'])} (CPF {N.esc(p['docRep'])})",
+                f"<b>E-mail:</b> {N.esc(p['email'])}",
+                f"<b>Telefone:</b> {N.esc(p['telefone'] or '—')}",
+                f"<b>Tipo / modalidade / licença:</b> {N.esc(p['tipo'])} / {N.esc(p['modalidade'] or '—')} / {N.esc(p['licenca'])}",
+                f"<b>Projetos:</b> {N.esc(', '.join(projetos))}",
+                f"<b>Arquivos:</b> {N.esc(len(arquivos))} ({N.esc(total_mb)} MB)",
+                f"<b>IP:</b> {N.esc(pedido.get('ip'))}",
+                f"<b>Protocolo:</b> {N.esc(pasta.name.upper())}",
+                "Nada foi aberto no SEI. ✅ abre o processo e manda o número por e-mail; ❌ recusa (os arquivos ficam em portal/recusados/).",
+            ]
+            botoes = {"inline_keyboard": [[N.b("✅ Abrir no SEI", f"ptl:ok:{pasta.name}"),
+                                           N.b("❌ Recusar", f"ptl:no:{pasta.name}")]]}
+            N.enviar("\n".join(linhas), html=True, chat=N.CHAT_ID, botoes=botoes, enriquecer=False)
         if pedido.get("estado") == "aguardando_analista" and not pedido.get("avisado"):
             sei_portal.anotar(pasta, avisado=True)
             r = pedido["requerimento"]
@@ -63,6 +91,18 @@ def portal_relogio(agora):
         N.em_thread(abrir_pedido_do_portal, pasta)
 
 
+def decidir_portal(resto, msg_id):
+    """Registra a decisão do administrador e retira os botões do cartão."""
+    import sei_portal
+    acao, _, ident = resto.partition(":")
+    texto = "Este pedido já foi decidido ou não existe mais."
+    if acao == "ok" and sei_portal.aprovar(ident, N.chat_atual()) is not None:
+        texto = "✅ Aprovado. Abro o processo no SEI assim que o robô estiver livre."
+    elif acao == "no" and sei_portal.recusar(ident, N.chat_atual()) is not None:
+        texto = f"❌ Recusado. Nada foi aberto; os arquivos estão em portal/recusados/{ident}."
+    N.editar(msg_id, N.esc(texto))
+
+
 def abrir_pedido_do_portal(pasta):
     """Abre no SEI o processo de um pedido completo do portal: o requerimento e os documentos (os de dados pessoais,
     restritos) e, no fim, o e-mail com o número ao requerente. Nada é assinado nem tramitado."""
@@ -78,7 +118,7 @@ def abrir_pedido_do_portal(pasta):
                        f"({N.DESCR_SESSAO.get(sessao, sessao)}). Abro o processo sozinho quando a sessão voltar.", html=True,
                        chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar")]]})
             return
-        painel = N.Painel(f"Pedido do portal: {nome[:40]}", "🌐")
+        painel = N.Painel(f"Pedido do portal: {N.esc(nome[:40])}", "🌐")
         painel.atualizar(0.0, etapa="Preparando o requerimento…", detalhe="nada é assinado nem enviado", forcar=True)
         if not N.tarefa.ocupar("abertura de processo do portal", painel, True):
             painel.concluir("O robô ficou ocupado; abro este pedido em seguida.", "⏳")

@@ -290,7 +290,7 @@ def enviar_pedido(ident, token):
         for sobra in pasta.glob(".*.parte"):
             sobra.unlink(missing_ok=True)
         # reaprovação não abre sozinha: um analista confere antes o processo original
-        pedido.update(estado="aguardando_analista" if pedido["requerimento"]["reaprovacao"] else "recebido",
+        pedido.update(estado="aguardando_analista" if pedido["requerimento"]["reaprovacao"] else "aguardando_admin",
                       recebido_em=datetime.now().isoformat(timespec="seconds"))
         _gravar(pasta, pedido)
         (PASTA / "fila").mkdir(parents=True, exist_ok=True)
@@ -299,6 +299,48 @@ def enviar_pedido(ident, token):
 
 
 # ------------------------------------------------------------ da fila ao processo no SEI (usado pelo robô)
+def aprovar(ident, quem):
+    """Libera para abertura um pedido que aguarda a decisão do administrador."""
+    if not isinstance(ident, str) or not RE_ID.fullmatch(ident):
+        return None
+    pasta = PASTA / "fila" / ident
+    with _trava:
+        try:
+            pedido = _ler(pasta)
+        except FileNotFoundError:
+            return None
+        if pedido.get("estado") != "aguardando_admin":
+            return None
+        pedido.update(estado="recebido", aprovado_por=quem, aprovado_em=datetime.now().isoformat(timespec="seconds"))
+        _gravar(pasta, pedido)
+        return pedido
+
+
+def recusar(ident, quem):
+    """Arquiva com os documentos um pedido que aguarda a decisão do administrador."""
+    if not isinstance(ident, str) or not RE_ID.fullmatch(ident):
+        return None
+    pasta = PASTA / "fila" / ident
+    with _trava:
+        try:
+            pedido = _ler(pasta)
+        except FileNotFoundError:
+            return None
+        if pedido.get("estado") != "aguardando_admin":
+            return None
+        destino = PASTA / "recusados"
+        destino.mkdir(parents=True, exist_ok=True)
+        recusado = dict(pedido, estado="recusado", recusado_por=quem,
+                        recusado_em=datetime.now().isoformat(timespec="seconds"))
+        _gravar(pasta, recusado)
+        try:
+            os.replace(pasta, destino / ident)
+        except OSError:
+            _gravar(pasta, pedido)
+            raise
+        return recusado
+
+
 TIPO_PROCESSO = "Estudos, Análise de Documentos"
 ASSUNTO = "02.07.03.01"
 MAX_TENTATIVAS = 3
@@ -466,8 +508,8 @@ def anotar(pasta, **campos):
 
 
 def proximo_da_fila():
-    """A pasta do pedido mais antigo que ainda pode ser aberto sozinho, ou None. Fica de fora o que espera gente:
-    reaprovação (um analista confere o processo original) e o que falhou MAX_TENTATIVAS vezes ou pode ter sido criado."""
+    """A pasta do pedido mais antigo em "recebido" com tentativas disponíveis, ou None.
+    Pedidos em "aguardando_admin" e reaprovações em "aguardando_analista" ficam de fora."""
     prontos = []
     for pasta in sorted((PASTA / "fila").glob("*")) if (PASTA / "fila").exists() else []:
         try:

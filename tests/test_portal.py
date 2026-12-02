@@ -103,7 +103,7 @@ class PortalTests(unittest.TestCase):
                          "Projeto de GAP - Novos Ares Luar.pdf", "ART de GAP - Novos Ares Luar.pdf", "Projeto de GAP - Novos Ares Luar 2.dwg"} <= nomes)
         self.assertEqual((fila / "ART de GAP - Novos Ares Luar.pdf").read_bytes(), PDF)
         pedido = json.loads((fila / "pedido.json").read_text(encoding="utf-8"))
-        self.assertEqual(pedido["estado"], "recebido")
+        self.assertEqual(pedido["estado"], "aguardando_admin")
         self.assertTrue(pedido["arquivos"]["identificacao/0"]["restrito"])
         self.assertFalse(pedido["arquivos"]["licenca/0"]["restrito"])
         self.assertEqual(self.pedir("POST", f"/pedidos/{p['id']}/enviar", token=p["token"])[0], 404)   # não envia duas vezes

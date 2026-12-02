@@ -356,6 +356,9 @@ def tratar_botao(cq):
     if acao == "apv":                            # ✅/❌ pedido de análise de um usuário (administrador)
         US.decidir_aprovacao(resto, msg_id)
         return
+    if acao == "ptl":
+        E.decidir_portal(resto, msg_id)
+        return
     if acao == "pz" and resto.isdigit():         # 📅 prazo do processo
         GS.pedir_prazo(resto)
         return
