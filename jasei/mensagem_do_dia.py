@@ -212,6 +212,19 @@ def enviar_mensagens(agora):
         TRAVA.release()
 
 
+def concluida_hoje(agora):
+    """02/12 (pedido do dono): o relatório diário vai depois do bom dia. True quando o bom dia de hoje já saiu ou não vai sair
+    (desligado, dia sem expediente, robô sem nome) ou a janela dele (até ROTINA_DIURNA_INICIO) passou."""
+    if (not N.MENSAGEM_DO_DIA_ATIVA or not N.BOT_NOME or not N.dia_com_expediente(agora.date())
+            or agora.time() >= N._hm(N.ROTINA_DIURNA_INICIO)):
+        return True
+    try:
+        estado = json.loads((N.BASE / "estado" / "_mensagem_do_dia.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        estado = {}
+    return estado.get("dia") == agora.date().isoformat() and not TRAVA.locked()
+
+
 def mensagem_do_dia_relogio(agora):
     if (not N.MENSAGEM_DO_DIA_ATIVA or not N.BOT_NOME or TRAVA.locked()
             or not N._hm(N.MENSAGEM_DO_DIA_HORA) <= agora.time() < N._hm(N.ROTINA_DIURNA_INICIO)

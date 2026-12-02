@@ -78,6 +78,15 @@ class MensagemDoDiaTests(unittest.TestCase):
             self.assertEqual(video.call_args_list, [unittest.mock.call(999), unittest.mock.call(101)] * esperado)   # dono + usuário
             self.assertEqual(fig.call_count, 2 * esperado)
 
+    def test_relatorio_diario_espera_o_bom_dia(self):
+        with patch.object(N, "dia_com_expediente", return_value=True):
+            self.assertFalse(MD.concluida_hoje(AGORA))                       # 07:00, bom dia ainda não saiu
+            (self.base / "estado").mkdir(exist_ok=True)
+            (self.base / "estado" / "_mensagem_do_dia.json").write_text(json.dumps({"dia": "2026-11-30", "chats": {}}))
+            self.assertTrue(MD.concluida_hoje(AGORA))
+            (self.base / "estado" / "_mensagem_do_dia.json").unlink()
+            self.assertTrue(MD.concluida_hoje(datetime(2026, 11, 30, 8, 1)))  # janela do bom dia passou: não segura
+
     def test_servidor_sem_atribuidos(self):
         msg, = MD.montar(101, AGORA)
         self.assertIn("Nenhum processo da caixa está atribuído a você.", msg)

@@ -802,6 +802,9 @@ def relatorio_diario_relogio(agora):
         return
     if RELATORIO_DIARIO_TRAVA.locked() or not modulo_relatorio().dia_util(agora.date()):
         return
+    import jasei.mensagem_do_dia as MD
+    if not MD.concluida_hoje(agora):             # primeiro o bom dia, depois as entradas e saídas
+        return
     limite = datetime.combine(agora.date(), N._hm(N.RELATORIO_DIARIO_HORA)) + timedelta(minutes=N.RELATORIO_DIARIO_ESPERA_MIN)
     if varredura_em_curso() and agora < limite:
         return
