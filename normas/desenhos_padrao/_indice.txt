@@ -18,6 +18,29 @@ lajes, altura máxima, armaduras). Divergência sem justificativa vira pendênci
 "Projeto Padrão dos Poços de Visita (SEI 10940430)", que o servidor encaminha ao interessado. Projeto que reproduz o
 Anexo de 2010 em lugar do vigente também é pendência de adequação.
 
+## MODELO DE BROCHURA DA SEINFRA (versão 11-24) — padrão das pranchas de projeto para aprovação
+Modelo de folha e carimbo da SEINFRA, entregue pelo dono em 03/12/2026 ("MODELO BROCHURA 11-24.dwg"). É o parâmetro
+para conferir as pranchas de todo projeto apresentado para aprovação (`.claude/regras/pranchas.md`, item 4). Arquivo
+lido do DWG: textos em `brochura/modelo_brochura_11-24.txt` (seção [folha:<nome>]); imagens: p2 A0 vertical,
+p3 A0 horizontal, p4 A1 vertical, p5 A1 horizontal, p6 A2, p7 A3, p8 capa do CD; p9 a p16 recortes do A0 (p12 e p16
+mostram o carimbo ampliado); p1 é a biblioteca de símbolos e escalas do modelo.
+O que o modelo exige em cada prancha:
+- formatos A0, A1 (vertical ou horizontal), A2 ou A3, com margem, moldura e malha de coordenadas (números e letras)
+  na borda; capa própria para a mídia digital (CAPA CD: nome do projeto, etapa, revisão e conteúdo);
+- carimbo com: cabeçalho PREFEITURA MUNICIPAL DE GOIÂNIA / SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA - SEINFRA
+  com o brasão; OBRA (nome e etapa do projeto); ENDEREÇO, com coordenadas geográficas; GESTOR(A) RESPONSÁVEL;
+  AUTOR(A) DO PROJETO, com nome, CREA/GO e número da ART; tema (ex.: INFRAESTRUTURA); CONTEÚDO da folha;
+  FOLHA (número da folha); DATA; QUADRO DE REVISÕES (revisão REV00, REV01…, descrição e data); ARQUIVO DIGITAL (nome
+  do arquivo com a revisão, ex.: "…-2025-INF-EX-REV00"); INFORMAÇÕES (uso principal, CNAE, convênio ou contrato);
+  ANOTAÇÕES GERAIS;
+- nos formatos A0 e A1, o quadro de CHANCELA DE APROVAÇÃO em branco, para a SEINFRA: PROCESSO Nº, assinatura do
+  Diretor de Políticas e Programação, assinatura do Gerente de Estudos e Projetos, "APROVADO NA DATA DE ASSINATURA",
+  ANALISTA e "PROCESSO ANALISADO E APROVADO DIGITALMENTE"; A2 e A3 trazem o carimbo reduzido, sem a chancela;
+- título de cada desenho com a escala (ex.: "PLANTA BAIXA ESCALA 1:1.000"), escala gráfica e indicação do Norte.
+Como usar: na conferência de cada prancha, compare formato e carimbo com a folha do mesmo formato. Prancha fora do
+modelo (carimbo próprio do projetista, campo faltando, sem quadro de revisões ou sem a chancela de aprovação no A0/A1)
+vira pendência pedindo a adequação ao "modelo de brochura da SEINFRA", dizendo o que falta e em quais pranchas.
+
 ## Anexos de 2010 (referência histórica)
 
 Imagens das pranchas-padrão (digitalizadas). Abra com a ferramenta de leitura quando o processo tratar do dispositivo

@@ -1,0 +1,238 @@
+ARQUIVO DE CAD: modelo_brochura_11-24.dwg
+Imagens: p1 modelo, visão geral da área principal; p2 folha:A0 VER inteira; p3 folha:A0 HOR inteira; p4 folha:A1 VER inteira; p5 folha:A1 HOR inteira; p6 folha:A2 inteira; p7 folha:A3 inteira; p8 folha:CAPA CD inteira; p9 a p12 folha:A0 VER, quadrantes NO, SO, NE, SE; p13 a p16 folha:A0 HOR, quadrantes NO, SO, NE, SE. Textos menores que ~3 px na escala da imagem não são desenhados; nos recortes (quadrantes) o texto sai com o dobro do tamanho.
+Formato: DWG (AutoCAD 2018) · 0.8 MB
+Unidade declarada no arquivo ($INSUNITS): mm
+Extensão do modelo (1% a 99% dos pontos): X 0,01 a 3.575,95; Y -0,00 a 1.128,84 (largura 3.575,94 × altura 1.128,84)
+Folhas (layouts): A4, A0 VER, A2, A3, A1 VER, CAPA CD, A1 HOR, A0 HOR (ativa: A4)
+Os textos de cada folha (carimbo, título, quadros, notas) estão em [folha:<nome>]; a folha ativa e todas as outras com desenho têm imagem (folha quase vazia fica só com o texto).
+Entidades: 1145 no modelo, 1079 nas folhas, 41 blocos definidos
+CAMADAS (layers) com entidades: 15 — nome: quantidade (tipos); comprimento total de linhas, polilinhas e arcos na unidade do desenho
+- INF_TXT_GER: 634 (TEXT 257, PLINE 218, HATCH 151, LINE 8); comprimento 5.125,48
+- INF_FLH_MARGEM2: 564 (LINE 434, PLINE 91, HATCH 24, CIRCLE 12); comprimento 41.512,01
+- INF_FLH_TXT: 451 (TEXT 395, INSERT 56)
+- INF_SMB_GER: 200 (INSERT 175, TEXT 25)
+- INF_TXT_ESP: 100 (TEXT 100)
+- INF_SMB_CTE: 50 (INSERT 25, PLINE 25); comprimento 17.365,44
+- INF_TXT_AREA: 50 (TEXT 50)
+- INF_SMB_NIV: 50 (INSERT 50)
+- INF_TXT_TÍT: 41 (TEXT 41)
+- INF_SIM_COTA: 25 (DIM 25)
+- DEFPOINTS: 16 (PLINE 9, TEXT 7); comprimento 18.648,50
+- INF_FLH_MARGEM: 14 (PLINE 14); comprimento 35.044,15
+- INF_FLH_LOGO: 8 (INSERT 8)
+- INF_FLH_GER: 8 (INSERT 4, LINE 3, PLINE 1); comprimento 1.644,00
+- 0: 4 (LINE 4); comprimento 720,73
+BLOCOS INSERIDOS (contagem — útil para PV, boca de lobo, poste, árvore, vaga…; atributos mais frequentes):
+- - ARQ Símbolo Inc. de Cobertura PADRÃO (camada INF_SMB_GER): 25
+- - ARQ Símbolo Inc. em Planta PADRÂO (camada INF_SMB_GER): 25
+- - ARQ Símbolo Seta de Inclinação PADRÃO (camada INF_SMB_GER): 25
+- - ARQ Símbolo Norte PADRÃO (camada INF_SMB_GER): 25
+- Brasão Prefeitura de Goiânia (camada INF_FLH_LOGO): 8
+- CARIMBO - Endereço (camada INF_FLH_TXT): 6
+- CARIMBO - Data (camada INF_FLH_TXT): 6
+- CARIMBO - Nome e Etapa do projeto (camada INF_FLH_TXT): 6
+- CARIMBO - nº de pranchas (camada INF_FLH_TXT): 6
+- CARIMBO - Tema do projeto (camada INF_FLH_TXT): 6
+- CARIMBO - Gestor Responsável (camada INF_FLH_TXT): 6
+- CARIMBO - Autor do Projeto (camada INF_FLH_TXT): 6
+- CARIMBO - Quadro de Áreas (camada INF_FLH_TXT): 5
+- CARIMBO - arquivo (camada INF_FLH_TXT): 4
+- CARIMBO - Informações Gerais (camada INF_FLH_TXT): 4
+- CARIMBO - CHANCELA APROVAÇÃO (camada INF_FLH_GER): 4
+- CARIMBO - Anotações Gerais (camada INF_FLH_MARGEM2): 2
+- CERTIFICADO DIGITAL (camada INF_FLH_MARGEM2): 1
+- CARIMBO - Quadro de revisões (camada INF_FLH_TXT): 1
+POLÍGONOS FECHADOS: 357, só do modelo (os das folhas, em papel, ficam de fora). Por camada: quantidade, soma das áreas e maiores áreas (unidade do desenho ao quadrado; em metro, m²); "(hachura PADRÃO)" = área pintada da hachura (ilha desconta, contorno de texto não; ex.: revestimento); área muito maior que as demais costuma ser fundo ou moldura, não quantidade
+- INF_SMB_CTE: 25 polígono(s), soma 2.712.097,66; maiores: 1.280.000,00, 720.000,00, 320.000,00, 204.800,00, 80.000,00, 51.200,00
+- INF_TXT_GER (hachura SOLID): 151 polígono(s), soma 21.623,04; maiores: 9.333,33, 5.600,00, 3.000,00, 2.000,00, 250,00, 125,00
+- INF_TXT_GER: 175 polígono(s), soma 21.623,04; maiores: 1.866,67, 1.866,67, 1.866,67, 1.866,67, 1.400,00, 1.400,00
+- INF_FLH_MARGEM2: 6 polígono(s), soma 11.342,75; maiores: 5.988,13, 1.635,00, 1.635,00, 1.062,75, 776,62, 245,25
+Maiores polígonos (camada: área / perímetro): INF_SMB_CTE: 1.280.000,00 / 4.800,00; INF_SMB_CTE: 720.000,00 / 3.600,00; INF_SMB_CTE: 320.000,00 / 2.400,00; INF_SMB_CTE: 204.800,00 / 1.920,00; INF_SMB_CTE: 80.000,00 / 1.200,00; INF_SMB_CTE: 51.200,00 / 960,00; INF_SMB_CTE: 28.800,00 / 720,00; INF_SMB_CTE: 12.800,00 / 480,00; INF_TXT_GER (hachura SOLID): 9.333,33 / 237,33; INF_SMB_CTE: 7.200,00 / 360,00; INF_FLH_MARGEM2: 5.988,13 / 310,50; INF_TXT_GER (hachura SOLID): 5.600,00 / 228,00; INF_SMB_CTE: 3.200,00 / 240,00; INF_TXT_GER (hachura SOLID): 3.000,00 / 220,00; INF_SMB_CTE: 2.048,00 / 192,00; INF_TXT_GER (hachura SOLID): 2.000,00 / 36,00; INF_TXT_GER: 1.866,67 / 237,33; INF_TXT_GER: 1.866,67 / 237,33; INF_TXT_GER: 1.866,67 / 237,33; INF_TXT_GER: 1.866,67 / 237,33
+COTAS (dimension): 25 — valor medido pela geometria e o texto escrito, quando diferente (escrito ≠ medido é indício de cota forçada)
+- [INF_SIM_COTA] medido 4,000 | escrito "<>"
+- [INF_SIM_COTA] medido 8,000 | escrito "<>"
+- [INF_SIM_COTA] medido 20,000 | escrito "<>"
+- [INF_SIM_COTA] medido 40,000 | escrito "<>"
+- [INF_SIM_COTA] medido 60,000 | escrito "<>"
+- [INF_SIM_COTA] medido 80,000 | escrito "<>"
+- [INF_SIM_COTA] medido 100,000 | escrito "<>"
+- [INF_SIM_COTA] medido 200,000 | escrito "<>"
+- [INF_SIM_COTA] medido 300,000 | escrito "<>"
+- [INF_SIM_COTA] medido 400,000 | escrito "<>"
+- [INF_SIM_COTA] medido 500,000 | escrito "<>"
+- [INF_SIM_COTA] medido 600,000 | escrito "<>"
+- [INF_SIM_COTA] medido 800,000 | escrito "<>"
+- [INF_SIM_COTA] medido 1.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 1.600,000 | escrito "<>"
+- [INF_SIM_COTA] medido 2.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 3.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 4.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 6.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 8.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 10.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 16.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 20.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 30.000,000 | escrito "<>"
+- [INF_SIM_COTA] medido 40.000,000 | escrito "<>"
+
+TEXTOS DO DESENHO: 925 por camada — camadas de projeto primeiro, base cadastral por último; [folha:<nome>] = textos da folha (prancha); em cada camada, de cima para baixo; "rótulo valor" = número juntado ao texto ao lado; números soltos resumidos por camada; repetidos (×n); [BLOCO.TAG] = atributo
+[folha:A0 VER] 31 linha(s)
+- 47 valores soltos, de 1 a 24
+- PRANCHA A0
+- A (×2)
+- B (×2)
+- C (×2)
+- D (×2)
+- E (×2)
+- F (×2)
+- G (×2)
+- H (×2)
+- I (×2)
+- J (×2)
+- K (×2)
+- PREFEITURA MUNICIPAL DE GOIÂNIA SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA - SEINFRA DIRETORIA DE POLÍTICAS E PROGRAMAÇÃO DE INFRAESTRUTURA URBANA - DIRPPI GERÊNCIA DE ESTUDOS E PROJETOS - GEREST
+- OBRA:
+- L (×2)
+- ENDEREÇO:
+- GESTOR (A) RESPONSÁVEL :
+- M (×2)
+- AUTOR(A) DO PROJETO:
+- FOLHA:
+- CONTEÚDO:
+- N (×2)
+- - XXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXX
+- - XXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXX 00
+- DATA:
+- O (×2)
+- ARQUIVO DIGITAL:
+- INFORMAÇÕES:
+- P (×2)
+- A0
+[folha:A0 HOR] 3 linha(s)
+- (28 textos iguais aos de folha anterior omitidos)
+- 48 valores soltos, de 00 a 24
+- - XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX - XXXXXXXXXXXXXXXXXX
+[folha:A1 VER] 4 linha(s)
+- (24 textos iguais aos de folha anterior omitidos)
+- 31 valores soltos, de 1 a 16
+- PRANCHA A1
+- A1
+[folha:A1 HOR] 2 linha(s)
+- (25 textos iguais aos de folha anterior omitidos)
+- 32 valores soltos, de 00 a 16
+[folha:A2] 6 linha(s)
+- (14 textos iguais aos de folha anterior omitidos)
+- 22 valores soltos, de 00 a 12
+- PRANCHA A2
+- PREFEITURA MUNICIPAL DE GOIÂNIA SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA - SEINFRA
+- XXXXXXXX, XXXXXXXX, XXXXXXXX, XXXXXXXX XXXXXXXX, XXXXXXXX, XXXXXXXX, XXXXXXXX 6 5
+- A2
+[folha:A3] 6 linha(s)
+- (12 textos iguais aos de folha anterior omitidos)
+- 14 valores soltos, de 00 a 8
+- PRANCHA A3
+- CONTEÚDO: F
+- XXXXXXXX, XXXXXXXX, XXXXXXXX, XXXXXXXX XXXXXXXX, XXXXXXXX, XXXXXXXX, XXXXXXXX 1 2
+- A3
+[folha:CAPA CD] 4 linha(s)
+- (1 textos iguais aos de folha anterior omitidos)
+- CAPA CD
+- NOME DO PROJETO ETAPA DO PROJETO - REV00
+- (CONTEÚDO)
+[modelo · INF_TXT_GER] 34 linha(s)
+- 46 valores soltos, de 0 a 150
+- 500m
+- 400m
+- SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA
+- DIRETORIA DE POLÍTICAS E PROGRAMAÇÃO DE INFRAESTRUTURA URBANA GERÊNCIA DE ESTUDOS E PROJETOS
+- ASSINATURA DO DIRETOR DE POLÍTICAS E PROGRAMAÇÃO: PROCESSO N.º
+- ASSINATURA DO GERENTE DE ESTUDOS E PROJETOS:
+- APROVADO NA DATA DE ASSINATURA
+- ANALISTA:
+- PROCESSO ANALISADO E APROVADO DIGITALMENTE
+- 300m (×2)
+- 200m (×2)
+- 250m
+- 150m (×2)
+- 10m 0
+- 75m
+- 100m (×6)
+- 50m (×6)
+- 30m
+- 20m
+- 15m
+- 2,5m
+- 7,5m
+- 10m (×7)
+- 8m
+- 5m (×8)
+- 1m (×5)
+- 3m
+- ACESSO VEÍCULOS (×25)
+- ELEVAÇÃO (×25)
+- SOBE i=8,33% (1:12) (×25)
+- CALÇADA (×25)
+- i=10% (×25)
+- i= 10% (×25)
+[modelo · INF_TXT_AREA] 26 linha(s)
+- 1:10.000
+- 1:7.500
+- 1:5.000
+- 1:4.000
+- 1:2.500
+- 1:2.000
+- 1:1.500
+- 1:1.000
+- 1:750
+- 1:500
+- 1:400
+- 1:250
+- 1:200
+- 1:150
+- 1:125
+- 1:100
+- 1:75
+- 1:50
+- 1:25
+- 1:20
+- 1:15
+- 1:10
+- 1:5
+- 1:2
+- 1:1
+- TEXTO AMBIENTE A=0,00m² (×25)
+[modelo · INF_TXT_TÍT] 25 linha(s)
+- PLANTA BAIXA ESCALA 1:10.000
+- PLANTA BAIXA ESCALA 1:7.500
+- PLANTA BAIXA ESCALA 1:5.000
+- PLANTA BAIXA ESCALA 1:4.000
+- PLANTA BAIXA ESCALA 1:2.500
+- PLANTA BAIXA ESCALA 1:2.000
+- PLANTA BAIXA ESCALA 1:1.500
+- PLANTA BAIXA ESCALA 1:1.000
+- PLANTA BAIXA ESCALA 1:750
+- PLANTA BAIXA ESCALA 1:500
+- PLANTA BAIXA ESCALA 1:400
+- PLANTA BAIXA ESCALA 1:250
+- PLANTA BAIXA ESCALA 1:200
+- PLANTA BAIXA ESCALA 1:150
+- PLANTA BAIXA ESCALA 1:125
+- PLANTA BAIXA ESCALA 1:100
+- PLANTA BAIXA ESCALA 1:75
+- PLANTA BAIXA ESCALA 1:50
+- PLANTA BAIXA ESCALA 1:25
+- PLANTA BAIXA ESCALA 1:20
+- PLANTA BAIXA ESCALA 1:15
+- PLANTA BAIXA ESCALA 1:10 0 10
+- PLANTA BAIXA ESCALA 1:5
+- PLANTA BAIXA ESCALA 1:2
+- PLANTA BAIXA ESCALA 1:1
+[modelo · INF_TXT_ESP] 3 linha(s)
+- TEXTO DE ESPECIFICAÇÃO (×25)
+- ±000,00m (×50)
+- SOBE i=3% (×25)
+[modelo · INF_SMB_GER] 1 linha(s)
+- MULTILEADER (×25)
+[modelo · INF_SMB_CTE] 2 linha(s)
+- [*U.201] 25 valores soltos, de 201 a 201
+- [*U.X] A (×25)
