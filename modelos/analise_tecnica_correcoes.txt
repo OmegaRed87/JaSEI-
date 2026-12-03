@@ -1,6 +1,6 @@
 ANÁLISE TÉCNICA nº XXX/202X
 
-Em atendimento à solicitação constante dos autos por NOME DO EMPREENDEDOR, CNPJ nº XX.XXX.XXX/0001-XX, bem como ao encaminhamento interno para análise e aprovação do Projeto de Galeria de Águas Pluviais, Projeto de Pavimentação e Projeto de Terraplenagem referente ao empreendimento NOME DO EMPREENDIMENTO, procedeu-se à análise técnica dos documentos apresentados.
+Em atendimento à solicitação constante dos autos por **NOME DO EMPREENDEDOR**, CNPJ nº XX.XXX.XXX/0001-XX, bem como ao encaminhamento interno para análise e aprovação do Projeto de Galeria de Águas Pluviais, Projeto de Pavimentação e Projeto de Terraplenagem referente ao empreendimento **NOME DO EMPREENDIMENTO**, procedeu-se à análise técnica dos documentos apresentados.
 
 HISTÓRICO DO EMPREENDIMENTO
 
@@ -36,7 +36,7 @@ A análise fundamenta-se nas Diretrizes Básicas de Elaboração de Projetos de 
 
 4. CONCLUSÃO
 
-Tendo em vista as análises realizadas, conclui-se que o projeto não está em condições de aprovação, sendo necessário o atendimento integral das adequações apontadas nos itens anteriores.
+Tendo em vista as análises realizadas, conclui-se que **o projeto não está em condições de aprovação**, sendo necessário o atendimento integral das adequações apontadas nos itens anteriores.
 
 O não cumprimento dos itens destacados resultará na não aprovação do projeto, cabendo ao empreendedor e aos responsáveis técnicos a adoção das medidas necessárias para regularização e adequação às exigências apresentadas.
 

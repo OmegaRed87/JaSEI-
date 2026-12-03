@@ -617,6 +617,55 @@ JS_COLOCAR_TEXTO = """([html, tipo]) => {
     }"""
 
 
+# 2026-12-03.7 (dono, AT 117/2026): a análise que pede adequação ao modelo de brochura ou ao projeto padrão dos PVs
+# junta o DWG ao processo (documento externo, tipo Projeto) e o cita pelo número SEI, com link. A minuta escreve a marca.
+PADROES_SEINFRA = {
+    "brochura": (BASE / "normas" / "desenhos_padrao" / "brochura" / "modelo_brochura_11-24.dwg",
+                 "Modelo de Brochura SEINFRA 11-24"),
+    "pv": (BASE / "normas" / "desenhos_padrao" / "pv_padrao_atual" / "pv_padrao_10940430.dwg",
+           "Padrão dos Poços de Visita"),
+}
+MARCA_PADRAO = re.compile(r"\{PADRAO:(\w+)\}")
+
+
+def numero_do_padrao_na_arvore(textos, nome):
+    """Número SEI do documento da árvore cujo nome traz o nome do padrão (ex.: "Projeto Padrão dos Poços de
+    Visita (12306910)"); "" se não houver."""
+    for t in textos:
+        achado = re.search(r"\((\d{7,9})\)\s*$", t.strip())
+        if achado and nome.casefold() in t.casefold():
+            return achado.group(1)
+    return ""
+
+
+async def textos_da_arvore(arvore):
+    try:
+        return await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
+            .filter(a => /^anchor\\d+$/.test(a.id)).map(a => (a.innerText || a.textContent || ''))""")
+    except Exception:
+        return []
+
+
+async def juntar_padroes(page, estado, numero, texto, arvore):
+    """Troca cada {PADRAO:x} pelo número SEI do DWG padrão no processo; inclui o DWG se ainda não estiver lá."""
+    for chave in dict.fromkeys(MARCA_PADRAO.findall(texto)):
+        if chave not in PADROES_SEINFRA:
+            raise Parou(f"o texto cita o padrão \"{chave}\", que não existe (há: {', '.join(PADROES_SEINFRA)})")
+        caminho, nome = PADROES_SEINFRA[chave]
+        num = numero_do_padrao_na_arvore(await textos_da_arvore(arvore), nome)
+        if not num:
+            etapa(f"Juntando ao processo o DWG: {nome}")
+            r = await incluir_externo(page, estado, numero, {"arquivo": caminho.name, "caminho": str(caminho),
+                                                             "tipo_sei": "Projeto", "nome_arvore": nome}, [])
+            await voltar_controle(page, estado)
+            arvore = await abrir_processo(page, numero, estado)
+            num = r.get("numero_sei") or numero_do_padrao_na_arvore(await textos_da_arvore(arvore), nome)
+            if not num:
+                raise Parou(f"juntei o DWG {nome}, mas não achei o número dele na árvore: confira no SEI")
+        texto = texto.replace(f"{{PADRAO:{chave}}}", num)
+    return texto, arvore
+
+
 async def criar_documento(page, estado, numero, minuta):
     tipo = minuta.get("tipo_sei") or minuta.get("tipo") or "Despacho"
     tipo = tipo_oficial(TIPO_SEI_CORRIGIDO.get(tipo, tipo))
@@ -630,6 +679,9 @@ async def criar_documento(page, estado, numero, minuta):
     await voltar_controle(page, estado)
     arvore = await abrir_processo(page, numero, estado)
     docs_arvore = await documentos_da_arvore(arvore) if arvore else {}
+    if MARCA_PADRAO.search(texto):           # 2026-12-03.7: DWG padrão da SEINFRA juntado e citado pelo número
+        texto, arvore = await juntar_padroes(page, estado, numero, texto, arvore)
+        docs_arvore = await documentos_da_arvore(arvore) if arvore else {}
     etapa("Clicando em Incluir Documento")
     await clicar(await achar_em_quadros(page, ['a:has(img[title*="Incluir Documento"])', 'a[title*="Incluir Documento"]',
                                                'img[title*="Incluir Documento"]']))
@@ -752,6 +804,20 @@ def aplicar_trocas(secoes, trocas):
     return novas
 
 
+MARCA_LINK = re.compile(r"\{SEI:(\d{7,9})\}")
+
+
+def links_nas_trocas(trocas, ids):
+    """2026-12-03.7: "{SEI:12306903}" no "para" vira o Link SEI do documento, na forma que o editor grava (span
+    não editável + ancora_sei), para a conferência pós-troca bater. Documento fora da árvore: Parou, nada muda."""
+    def link(m):
+        if m.group(1) not in ids:
+            raise Parou(f"o documento {m.group(1)} não está na árvore do processo: não dá para linká-lo")
+        return (f'<span contenteditable="false" style="text-indent:0;"><a class="ancora_sei" id="lnkSei{ids[m.group(1)]}" '
+                f'style="text-indent:0;">{m.group(1)}</a></span>')
+    return [{**t, "para": MARCA_LINK.sub(link, t.get("para", ""))} for t in trocas or []]
+
+
 JS_SECOES = "() => Object.values(CKEDITOR.instances).filter(i => !i.readOnly).map(i => ({nome: i.name, html: i.getData()}))"
 
 
@@ -824,6 +890,7 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         if trocas is None:
             return {"ok": True, "acao": "editar", "documento": doc["texto"], "arquivo": str(arq),
                     "mensagem": f"Li {doc['texto']} ({len(secoes)} seções editáveis) sem alterar nada. Conteúdo em {arq}."}
+        trocas = links_nas_trocas(trocas, {numero_sei(d["texto"]): d["id"] for d in docs if numero_sei(d["texto"])})
         novas = aplicar_trocas(secoes, trocas)
         etapa(f"Fazendo {sum(int(t.get('vezes', 1)) for t in trocas if t.get('de'))} trocas no texto")
         for nome, html in novas.items():
