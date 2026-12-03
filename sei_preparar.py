@@ -621,7 +621,7 @@ JS_COLOCAR_TEXTO = """([html, tipo]) => {
 # junta o DWG ao processo (documento externo, tipo Projeto) e o cita pelo número SEI, com link. A minuta escreve a marca.
 PADROES_SEINFRA = {
     "brochura": (BASE / "normas" / "desenhos_padrao" / "brochura" / "modelo_brochura_11-24.dwg",
-                 "Modelo de Brochura SEINFRA 11-24"),
+                 "Modelo de Brochura SEINFRA"),
     "pv": (BASE / "normas" / "desenhos_padrao" / "pv_padrao_atual" / "pv_padrao_10940430.dwg",
            "Padrão dos Poços de Visita"),
 }

@@ -33,8 +33,8 @@ class LinksNasTrocasTests(unittest.TestCase):
 
 class PadroesSeinfraTests(unittest.TestCase):
     def test_acha_padrao_pelo_nome_e_arquivos_existem(self):
-        textos = ["Despacho 7849 (12265695)", "Projeto Modelo de Brochura SEINFRA 11-24 (12306903)"]
-        self.assertEqual(P.numero_do_padrao_na_arvore(textos, "Modelo de Brochura SEINFRA 11-24"), "12306903")
+        textos = ["Despacho 7849 (12265695)", "Projeto Modelo de Brochura SEINFRA (12306903)"]
+        self.assertEqual(P.numero_do_padrao_na_arvore(textos, "Modelo de Brochura SEINFRA"), "12306903")
         self.assertEqual(P.numero_do_padrao_na_arvore(textos, "Padrão dos Poços de Visita"), "")
         self.assertEqual(P.MARCA_PADRAO.findall("ver ({PADRAO:brochura}) e ({PADRAO:pv})"), ["brochura", "pv"])
         for caminho, _ in P.PADROES_SEINFRA.values():
