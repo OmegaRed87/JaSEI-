@@ -5,21 +5,23 @@ import json
 import pathlib
 import tempfile
 import unittest
+from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
 import sei_portal
+from tests.test_portal import PDF, disco_com_espaco
 
 REQ = {"nome": "Empresa X", "doc": "12345678000199", "endereco": "Rua A", "representante": "Fulano",
        "docRep": "12345678901", "email": "a@b.com", "empreendimento": "Res. Teste", "natureza": "juridica",
        "tipo": "loteamento", "modalidade": "aberto", "projetos": ["terraplenagem"], "declarou": True}
-PDF = b"%PDF-1.4\n" + b"x" * 100
 
 
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.remendos = [patch.object(sei_portal, "PASTA", Path(self.tmp.name)), patch.dict(sei_portal._novos, clear=True)]
+        self.remendos = [patch.object(sei_portal, "PASTA", Path(self.tmp.name)), patch.dict(sei_portal._novos, clear=True),
+                         disco_com_espaco()]
         for r in self.remendos:
             r.start()
 
@@ -59,7 +61,7 @@ class AberturaTests(Base):
         original = pathlib.Path.write_text
 
         def cai_no_meio(self, dados, *a, **k):
-            if self.name == "novo.json":
+            if self.name.endswith(".tmp.json") and self.name.startswith(".novo-"):
                 original(self, dados[:20], *a, **k)
                 raise OSError("queda")
             return original(self, dados, *a, **k)
@@ -113,7 +115,8 @@ class RecebimentoTests(Base):
     def test_atender_com_tamanho_negativo_responde_400(self):
         class H(sei_portal.Atendente):
             def __init__(s):
-                s.headers = {"Content-Length": "-5"}
+                s.headers = Message()
+                s.headers["Content-Length"] = "-5"
                 s.respostas = []
 
             def _responder(s, codigo, corpo, tipo=None):

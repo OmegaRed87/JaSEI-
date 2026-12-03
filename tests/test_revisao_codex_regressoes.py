@@ -120,7 +120,10 @@ class RevisaoCodexTests(unittest.TestCase):
                             for a in res["achados"]))
 
     def test_portal_responde_400_com_comprimento_invalido(self):
-        handler = SimpleNamespace(headers={"Content-Length": "inválido"}, _responder=Mock())
+        from email.message import Message
+
+        handler = SimpleNamespace(headers=Message(), _responder=Mock())
+        handler.headers["Content-Length"] = "inválido"
         acao = Mock()
         sei_portal.Atendente._atender(handler, acao)
         self.assertEqual(400, handler._responder.call_args.args[0])
@@ -364,10 +367,18 @@ class RevisaoCodexTests(unittest.TestCase):
             self.assertTrue(sei_portal._trava.locked())
             return p, pedido
 
-        with patch.object(sei_portal, "abrir_pedido", side_effect=abrir), \
+        from tests.test_portal import PDF, disco_com_espaco
+
+        class Entrada(io.BytesIO):
+            def read(self, tamanho):
+                self_teste.assertFalse(sei_portal._trava.locked())
+                return super().read(tamanho)
+
+        self_teste = self
+        with disco_com_espaco(), patch.object(sei_portal, "abrir_pedido", side_effect=abrir), \
              patch.object(sei_portal, "documentos_esperados", return_value=[doc]):
-            r = sei_portal.receber_parte(p.name, "token", "proj", 0, 0, 8, "anexo.pdf", io.BytesIO(b"%PDF-abc"), 8)
-        self.assertEqual(8, r["recebido"])
+            r = sei_portal.receber_parte(p.name, "token", "proj", 0, 0, len(PDF), "anexo.pdf", Entrada(PDF), len(PDF))
+        self.assertEqual(len(PDF), r["recebido"])
 
     def test_alineas_no_plural_nao_viram_incisos(self):
         import sei_normas

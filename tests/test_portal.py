@@ -5,11 +5,13 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 from unittest.mock import patch
 from urllib.parse import quote
 
 import asyncio
+import fitz
 from unittest.mock import AsyncMock
 
 from tests.http_em_memoria import requisitar
@@ -22,14 +24,27 @@ REQ = {"natureza": "juridica", "nome": "Construtora Exemplo Ltda", "doc": "12.34
        "representante": "Fulano de Tal", "docRep": "123.456.789-09", "email": "fulano@exemplo.com",
        "empreendimento": "Novos Ares: Luar", "tipo": "loteamento", "modalidade": "aberto", "projetos": ["galeria"],
        "licenca": "instalacao", "declarou": True}
-PDF, DWG = b"%PDF-1.7 conteudo", b"AC1032 desenho"
+def gerar_pdf(acao=None):
+    with fitz.open() as doc:
+        doc.new_page()
+        if acao:
+            doc.xref_set_key(doc.pdf_catalog(), "OpenAction", acao)
+        return doc.tobytes()
+
+
+PDF, DWG = gerar_pdf(), b"AC1032 desenho"
+
+
+def disco_com_espaco():
+    return patch.object(sei_portal.shutil, "disk_usage", return_value=SimpleNamespace(free=40 * 2**30))
 
 
 class PortalTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.pasta = Path(self.tmp.name) / "portal"
-        self.remendos = [patch.object(sei_portal, "PASTA", self.pasta), patch.dict(sei_portal._novos, clear=True)]
+        self.remendos = [patch.object(sei_portal, "PASTA", self.pasta), patch.dict(sei_portal._novos, clear=True),
+                         patch.object(sei_portal, "BASE", self.pasta.parent), disco_com_espaco()]
         for r in self.remendos:
             r.start()
 
@@ -76,7 +91,7 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(self.subir(p, "licenca", PDF, "licenca.exe")[0], 415)                  # extensão fora da lista
         self.assertEqual(self.subir(p, "pdf-galeria", PDF, "a.pdf", n=1)[0], 400)               # campo de um arquivo só
         self.assertEqual(self.subir(p, "inventado", PDF, "a.pdf")[0], 400)
-        self.assertEqual(self.subir({**p, "token": "errado"}, "licenca", PDF, "a.pdf")[0], 403)
+        self.assertEqual(self.subir({**p, "token": "errado"}, "licenca", PDF, "a.pdf")[0], 404)
         self.assertEqual(self.subir({**p, "id": "../../etc"}, "licenca", PDF, "a.pdf")[0], 404)
         self.assertEqual(self.subir(p, "licenca", PDF[5:], "a.pdf", pos=5, total=len(PDF))[0], 409)   # começou pelo meio
         self.assertEqual([a.name for a in (self.pasta / "recebendo" / p["id"]).iterdir()], ["pedido.json"])
@@ -115,7 +130,9 @@ class PortalTests(unittest.TestCase):
             # o primeiro item é de quem pede: trocá-lo não dribla o limite do mesmo endereço real
             self.assertEqual(self.pedir("POST", "/pedidos", REQ, de="198.51.100.1, 10.0.0.1")[0], 200)
             self.assertEqual(self.pedir("POST", "/pedidos", REQ, de="198.51.100.2, 10.0.0.1")[0], 429)
-        (self.pasta / "fila" / f"{sei_portal.datetime.now():%Y%m%d}-aaaaaaaa").mkdir(parents=True)
+        anterior = self.pasta / "fila" / "20200101-aaaaaaaa"
+        anterior.mkdir(parents=True)
+        sei_portal._gravar(anterior, {"recebido_em": sei_portal.datetime.now().isoformat()})
         with patch.object(sei_portal, "MAX_POR_DIA", 1):
             self.assertEqual(self.pedir("POST", "/pedidos", REQ, de="203.0.113.8")[0], 429)                 # teto do dia
         _, _, cab = self.pedir("OPTIONS", "/pedidos", origem="https://omegared87.github.io")

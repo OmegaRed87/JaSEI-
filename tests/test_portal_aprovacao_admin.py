@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import sei_bot as B
 import sei_portal
-from tests.test_portal import DWG, PDF, REQ
+from tests.test_portal import DWG, PDF, REQ, disco_com_espaco
 
 
 class PortalAprovacaoAdminTests(unittest.TestCase):
@@ -15,6 +15,7 @@ class PortalAprovacaoAdminTests(unittest.TestCase):
         self.pasta = Path(self.enterContext(TemporaryDirectory())) / "portal"
         self.enterContext(patch.object(sei_portal, "PASTA", self.pasta))
         self.enterContext(patch.dict(sei_portal._novos, clear=True))
+        self.enterContext(disco_com_espaco())
 
     def enviar_pedido(self, **campos):
         criado = sei_portal.criar_pedido({**REQ, **campos}, "192.0.2.1")

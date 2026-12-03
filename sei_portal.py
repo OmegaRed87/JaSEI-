@@ -20,16 +20,18 @@ esperando a abertura do processo), cada um com pedido.json e os arquivos; portal
 from sei_arquivo import caminho_atomico
 import hmac
 import html
+import ipaddress
 import json
 import os
 import re
 import secrets
 import shutil
 import sys
-import tempfile
 import threading
 import time
 import unicodedata
+import zipfile
+import zlib
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -40,7 +42,8 @@ PASTA = BASE / "portal"
 PAGINA = Path.home() / "portal-gerest"            # a página, servida também daqui (teste no próprio Pi)
 ESTATICOS = {"/": ("index.html", "text/html; charset=utf-8"), "/motor.js": ("motor.js", "text/javascript; charset=utf-8"),
              "/marca_prefeitura.png": ("marca_prefeitura.png", "image/png")}
-ORIGENS = {"https://omegared87.github.io"} | set(filter(None, os.environ.get("PORTAL_ORIGENS", "").split(",")))
+ORIGEM_FUNNEL = "https://raspberrypi.tail15eb19.ts.net"
+ORIGENS = {"https://omegared87.github.io", ORIGEM_FUNNEL} | set(filter(None, os.environ.get("PORTAL_ORIGENS", "").split(",")))
 
 MAX_JSON = 64 * 1024
 MAX_PARTE = 32 * 1024 * 1024                      # por pedido HTTP (o túnel limita o tamanho de cada um)
@@ -50,6 +53,9 @@ MAX_POR_DOCUMENTO = 20                            # arquivos num mesmo campo
 MAX_ABERTOS = 40                                  # pedidos em andamento ao mesmo tempo
 MAX_POR_HORA = 10                                 # pedidos novos por endereço de rede
 MAX_POR_DIA = 20                                  # pedidos completos por dia, de todos os endereços (cada um vira processo no SEI)
+MAX_ENVIOS_POR_IP = 3
+MIN_DISCO_LIVRE = 20 * 2**30
+MAX_SIMULTANEAS = 16
 VALIDADE_ABERTO = 24 * 3600
 
 RE_ID = re.compile(r"^\d{8}-[0-9a-f]{8}$")
@@ -65,6 +71,7 @@ PROJETOS = {"terraplenagem": ("Terraplenagem", "Terraplenagem"), "pavimentacao":
             "oae": ("Obra de Arte Especial (OAE)", "OAE"), "oac": ("Obra de Arte Corrente (OAC)", "OAC")}
 
 _trava = threading.Lock()                         # pedido.json e contagens: um de cada vez
+_uploads = {}                                     # pedido -> bytes reservados para a parte em curso
 _novos = {}                                       # endereço de rede -> horários dos pedidos novos
 
 
@@ -176,57 +183,169 @@ def _ler(pasta):
 ler_pedido = _ler
 
 
+def _mkdir(pasta):
+    PASTA.mkdir(mode=0o700, exist_ok=True)
+    pasta.mkdir(mode=0o700, exist_ok=True)
+
+
 def _gravar(pasta, pedido, nome="pedido.json"):
-    tmp = pasta / f"{nome}.tmp"
-    tmp.write_text(json.dumps(pedido, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, pasta / nome)
+    with caminho_atomico(pasta / nome, modo=0o600) as tmp:
+        tmp.write_text(json.dumps(pedido, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def conferir_teto_do_dia():
-    hoje = f"{datetime.now():%Y%m%d}-"
-    if sum(1 for sub in ("fila", "abertos") for _ in (PASTA / sub).glob(hoje + "*")) >= MAX_POR_DIA:
+def conferir_teto_do_dia(ip=None, hoje=None):
+    hoje = hoje or datetime.now().date().isoformat()
+    enviados = {}
+    for sub in ("fila", "abertos", "recusados"):
+        for pasta in (PASTA / sub).iterdir() if (PASTA / sub).is_dir() else ():
+            try:
+                pedido = _ler(pasta)
+            except (FileNotFoundError, NotADirectoryError, ValueError):
+                continue
+            if pedido.get("recebido_em", "").startswith(hoje + "T"):
+                enviados[pasta.name] = pedido.get("ip_envio", pedido.get("ip"))
+    if len(enviados) >= MAX_POR_DIA:
         raise Recusa(429, "O limite diário de envios pelo portal foi atingido. Tente de novo amanhã.")
+    if ip is not None and sum(_ip_cota(origem) == ip for origem in enviados.values()) >= MAX_ENVIOS_POR_IP:
+        raise Recusa(429, "Este endereço atingiu o limite diário de envios. Tente de novo amanhã.")
+
+
+def _expirado(pedido, agora):
+    try:
+        return agora - datetime.fromisoformat(pedido["criado_em"]).timestamp() > VALIDADE_ABERTO
+    except (KeyError, ValueError, TypeError):
+        return True
 
 
 def criar_pedido(dados, ip):
     p = validar_pedido(dados)
     agora = time.time()
     with _trava:
+        _mkdir(PASTA / "recebendo")
+        for velho in (PASTA / "recebendo").iterdir():
+            if not RE_ID.fullmatch(velho.name) or velho.name in _uploads:
+                continue
+            try:
+                abandonado = _ler(velho)
+            except (FileNotFoundError, NotADirectoryError, ValueError):
+                continue
+            if _expirado(abandonado, agora):
+                shutil.rmtree(velho)
         conferir_teto_do_dia()
-        (PASTA / "recebendo").mkdir(parents=True, exist_ok=True)
-        for velho in (PASTA / "recebendo").iterdir():          # envio abandonado não ocupa disco para sempre
-            if agora - velho.stat().st_mtime > VALIDADE_ABERTO:
-                shutil.rmtree(velho, ignore_errors=True)
         for chave in [origem for origem, datas in _novos.items() if not datas or agora - datas[-1] >= 3600]:
             _novos.pop(chave)
         recentes = [t for t in _novos.get(ip, []) if agora - t < 3600]
         if len(recentes) >= MAX_POR_HORA or sum(1 for _ in (PASTA / "recebendo").iterdir()) >= MAX_ABERTOS:
             raise Recusa(429, "Há muitos envios em andamento. Tente de novo em alguns minutos.")
-        _novos[ip] = recentes + [agora]
         ident = f"{datetime.now():%Y%m%d}-{secrets.token_hex(4)}"
         pasta = PASTA / "recebendo" / ident
-        pasta.mkdir()
+        pasta.mkdir(mode=0o700)
         pedido = {"id": ident, "token": secrets.token_urlsafe(24), "estado": "recebendo", "ip": ip,
                   "criado_em": datetime.now().isoformat(timespec="seconds"), "requerimento": p, "arquivos": {}}
-        _gravar(pasta, pedido)
+        try:
+            _gravar(pasta, pedido)
+        except OSError:
+            pasta.rmdir()
+            raise
+        _novos[ip] = recentes + [agora]
     return {"id": ident, "token": pedido["token"], "documentos": documentos_esperados(p)}
 
 
 def abrir_pedido(ident, token):
     """Pasta e dados de um pedido em andamento, conferido o token."""
-    pasta = PASTA / "recebendo" / ident
-    if not RE_ID.match(ident) or not (pasta / "pedido.json").exists():
-        raise Recusa(404, "Envio não encontrado ou expirado. Recomece o envio.")
-    pedido = _ler(pasta)
-    if not hmac.compare_digest(pedido["token"], token or ""):
-        raise Recusa(403, "Envio não autorizado.")
-    return pasta, pedido
+    if RE_ID.fullmatch(ident):
+        pasta = PASTA / "recebendo" / ident
+        try:
+            pedido = _ler(pasta)
+        except FileNotFoundError:
+            pass
+        else:
+            if (hmac.compare_digest(pedido["token"].encode(), (token or "").encode())
+                    and not _expirado(pedido, time.time())):
+                return pasta, pedido
+    raise Recusa(404, "Pedido não encontrado.")
+
+
+RE_PDF_STRING = re.compile(r"\\[\s\S]|[()]")
+RE_PDF_OBJETO = re.compile(r"%[^\r\n]*|<<|<[\da-fA-F\s]*>|[(]|/[^\s()<>{}\[\]/%]+")
+
+
+def _acao_pdf(objeto):
+    # Dentro de uma string, apenas parênteses e escapes mudam a profundidade.
+    nivel = 0
+    pos = 0
+    while pos < len(objeto):
+        tokens = RE_PDF_STRING if nivel else RE_PDF_OBJETO
+        m = tokens.search(objeto, pos)
+        if m is None:
+            break
+        token = m[0]
+        pos = m.end()
+        if token == "(":
+            nivel += 1
+        elif token == ")":
+            nivel -= 1
+        elif not nivel and token.startswith("/"):
+            nome = re.sub(r"#([a-fA-F0-9]{2})", lambda m: chr(int(m[1], 16)), token)
+            if nome in ("/JavaScript", "/JS", "/Launch"):
+                return True
+    return False
+
+
+def _validar_arquivo(parte, ext):
+    if ext == "pdf":
+        import fitz
+        try:
+            with fitz.open(parte, filetype="pdf") as pdf:
+                if pdf.is_encrypted:
+                    raise Recusa(415, "Não foi possível abrir o PDF sem a senha.")
+                if not pdf.page_count:
+                    raise Recusa(415, "O PDF não tem páginas.")
+                for xref in range(1, pdf.xref_length()):
+                    if _acao_pdf(pdf.xref_object(xref)):
+                        raise Recusa(415, "O PDF contém JavaScript ou uma ação de executar programa. Gere o arquivo de "
+                                          "novo pela opção Imprimir > Salvar como PDF e envie a nova versão.")
+        except (RuntimeError, ValueError) as e:
+            raise Recusa(415, "Não foi possível abrir o PDF.") from e
+    elif ext in ("docx", "xlsx"):
+        principal = "word/document.xml" if ext == "docx" else "xl/workbook.xml"
+        try:
+            with zipfile.ZipFile(parte) as pacote:
+                itens = pacote.infolist()
+                if not {"[Content_Types].xml", principal}.issubset(pacote.namelist()):
+                    raise Recusa(415, f"O arquivo não tem a estrutura de um {ext.upper()}.")
+                nomes = (item.filename.lower().split("/") for item in itens)
+                if any("vbaproject.bin" in nome or "activex" in nome for nome in nomes):
+                    raise Recusa(415, "O arquivo contém macros VBA ou controles ActiveX.")
+                tamanho = sum(item.file_size for item in itens)
+                if tamanho > 2**30 or tamanho > 100 * sum(item.compress_size for item in itens):
+                    raise Recusa(415, "O arquivo compactado excede o limite de descompressão.")
+                # OOXML usa ZIP armazenado ou deflate. Verifica CRC em blocos após os limites.
+                if any(item.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) for item in itens):
+                    raise Recusa(415, "O arquivo Office usa uma compactação incompatível.")
+                for item in itens:
+                    with pacote.open(item) as entrada:
+                        while entrada.read(256 * 1024):
+                            pass
+        except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, ValueError, zlib.error) as e:
+            raise Recusa(415, "Não foi possível abrir o arquivo Office.") from e
+    elif ext == "xls":
+        marcas = [nome.encode("utf-16le") for nome in ("_VBA_PROJECT", "Macros")]
+        anterior = b""
+        with parte.open("rb") as f:
+            while bloco := f.read(256 * 1024):
+                dados = anterior + bloco
+                if any(marca in dados for marca in marcas):
+                    raise Recusa(415, "A planilha XLS contém macros.")
+                anterior = dados[-(max(map(len, marcas)) - 1):]
 
 
 def receber_parte(ident, token, doc_id, n, pos, total, nome, entrada, tamanho):
     """Grava uma parte de um arquivo. Na última, confere e dá ao arquivo o nome padronizado."""
     with _trava:
         pasta, pedido = abrir_pedido(ident, token)
+        if ident in _uploads:
+            raise Recusa(409, "Já há uma parte em envio neste pedido. Tente de novo.")
         doc = next((d for d in documentos_esperados(pedido["requerimento"]) if d["id"] == doc_id), None)
         if not doc:
             raise Recusa(400, "Este documento não faz parte do pedido.")
@@ -237,34 +356,60 @@ def receber_parte(ident, token, doc_id, n, pos, total, nome, entrada, tamanho):
             raise Recusa(415, f"{doc['nome']}: o arquivo precisa ser {' ou '.join(e.upper() for e in doc['ext'])}.")
         if not 0 < total <= MAX_ARQUIVO:
             raise Recusa(413, f"{doc['nome']}: o arquivo passa de {MAX_ARQUIVO // 2**20} MB ou está vazio.")
+        if not 0 < tamanho <= MAX_PARTE:
+            raise Recusa(413, "Tamanho da parte do arquivo inválido.")
         chave = f"{doc_id}/{n}"
-        parte = pasta / f".{doc_id}.{n}.parte"
+        parte = pasta / f".{doc_id}.{n}.{ext}.parte"
+        partes_deste = set(pasta.glob(f".{doc_id}.{n}.*.parte"))
+        legado = pasta / f".{doc_id}.{n}.parte"
+        if legado.exists():
+            partes_deste.add(legado)
         outros = sum(a["tamanho"] for c, a in pedido["arquivos"].items() if c != chave)
-        outros += sum(f.stat().st_size for f in pasta.glob(".*.parte") if f != parte)   # envios ainda pela metade
+        outros += sum(f.stat().st_size for f in pasta.glob(".*.parte") if f not in partes_deste)
         if outros + total > MAX_PEDIDO:
             raise Recusa(413, f"O pedido passa de {MAX_PEDIDO // 2**30} GB no total.")
-        if pos == 0:
-            parte.unlink(missing_ok=True)
-        if pos != (parte.stat().st_size if parte.exists() else 0) or pos + tamanho > total:
+        if pos > 0 and partes_deste and parte not in partes_deste:
+            raise Recusa(415, "A extensão do arquivo mudou ou o envio é antigo. Recomece o envio deste arquivo.")
+        if pos < 0 or (pos > 0 and (not parte.exists() or pos != parte.stat().st_size)) or pos + tamanho > total:
             raise Recusa(409, f"{doc['nome']}: o envio do arquivo saiu de ordem. Tente de novo.")
-        inicio = entrada.read(min(tamanho, 8)) if pos == 0 else b""
-        if pos == 0 and not any(inicio.startswith(a) for a in ASSINATURAS[ext]):
-            raise Recusa(415, f"{doc['nome']}: o conteúdo de {limpo(nome, 60)} não é um arquivo {ext.upper()} válido.")
-        with open(parte, "ab") as f:
-            f.write(inicio)
-            falta = tamanho - len(inicio)
-            while falta:
-                bloco = entrada.read(min(falta, 256 * 1024))
-                if not bloco:
-                    raise Recusa(400, "A conexão caiu no meio do arquivo. Tente de novo.")
-                f.write(bloco)
-                falta -= len(bloco)
-        if pos + tamanho < total:
-            return {"recebido": pos + tamanho}
+        if shutil.disk_usage(PASTA).free - sum(_uploads.values()) - tamanho < MIN_DISCO_LIVRE:
+            raise Recusa(507, "O portal está com pouco espaço livre. Tente de novo mais tarde.")
+        if pos == 0:
+            for anterior in partes_deste:
+                anterior.unlink()
+        _uploads[ident] = tamanho
+
+    try:
+        fd = os.open(parte, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
+        try:
+            with os.fdopen(fd, "ab") as f:
+                falta = tamanho
+                while falta:
+                    bloco = entrada.read(min(falta, 256 * 1024))
+                    if not bloco:
+                        raise Recusa(400, "A conexão caiu no meio do arquivo. Tente de novo.")
+                    f.write(bloco)
+                    falta -= len(bloco)
+        except (OSError, Recusa):
+            if pos == 0:
+                parte.unlink(missing_ok=True)
+            else:
+                os.truncate(parte, pos)
+            raise
+        try:
+            if pos == 0:
+                with parte.open("rb") as f:
+                    inicio = f.read(8)
+                if not any(inicio.startswith(a) for a in ASSINATURAS[ext]):
+                    raise Recusa(415, f"{doc['nome']}: o conteúdo não é um arquivo {ext.upper()} válido.")
+            if pos + tamanho < total:
+                return {"recebido": pos + tamanho}
+            _validar_arquivo(parte, ext)
+        except Recusa:
+            parte.unlink(missing_ok=True)
+            raise
         final = f"{doc['padrao']} - {nome_de_arquivo(pedido['requerimento']['empreendimento'])}{f' {n + 1}' if n else ''}.{ext}"
         antigo = pedido["arquivos"].get(chave)
-        if antigo:
-            (pasta / antigo["arquivo"]).unlink(missing_ok=True)
         usados = {a["arquivo"] for c, a in pedido["arquivos"].items() if c != chave}
         base, k = final[:-len(ext) - 1], 2
         while final in usados:                                 # outro campo com o mesmo nome padronizado
@@ -273,29 +418,42 @@ def receber_parte(ident, token, doc_id, n, pos, total, nome, entrada, tamanho):
         pedido["arquivos"][chave] = {"documento": doc_id, "arquivo": final, "original": limpo(nome, 120),
                                      "tamanho": total, "restrito": doc["restrito"]}
         _gravar(pasta, pedido)
+        if antigo and antigo["arquivo"] != final:
+            (pasta / antigo["arquivo"]).unlink(missing_ok=True)
         return {"recebido": total, "arquivo": final}
+    finally:
+        with _trava:
+            _uploads.pop(ident)
 
 
-def enviar_pedido(ident, token):
+def enviar_pedido(ident, token, ip=None):
     """Fecha o pedido: só passa para a fila com todos os documentos obrigatórios."""
     with _trava:
         pasta, pedido = abrir_pedido(ident, token)
+        if ident in _uploads:
+            raise Recusa(409, "Já há uma parte em envio neste pedido. Tente de novo.")
         tem = {a["documento"] for a in pedido["arquivos"].values()}
         faltam = [d["nome"] for d in documentos_esperados(pedido["requerimento"]) if d["obrigatorio"] and d["id"] not in tem]
         if not any(campo.startswith("art-") for campo in tem):
             faltam.append("ART ou RRT (ao menos uma)")
-        conferir_teto_do_dia()
+        agora = datetime.now()
+        ip = _ip_cota(ip or pedido.get("ip"))
+        conferir_teto_do_dia(ip, agora.date().isoformat())
         if faltam:
             raise Recusa(422, "Faltam documentos obrigatórios.", pendencias=faltam)
         for sobra in pasta.glob(".*.parte"):
             sobra.unlink(missing_ok=True)
         # reaprovação não abre sozinha: um analista confere antes o processo original
-        pedido.update(estado="aguardando_analista" if pedido["requerimento"]["reaprovacao"] else "aguardando_admin",
-                      recebido_em=datetime.now().isoformat(timespec="seconds"))
-        _gravar(pasta, pedido)
-        (PASTA / "fila").mkdir(parents=True, exist_ok=True)
-        os.replace(pasta, PASTA / "fila" / ident)
-    return {"protocolo": ident.upper(), "recebido_em": pedido["recebido_em"], "documentos": len(pedido["arquivos"])}
+        recebido = dict(pedido, estado="aguardando_analista" if pedido["requerimento"]["reaprovacao"] else "aguardando_admin",
+                        recebido_em=agora.isoformat(timespec="seconds"), ip_envio=ip)
+        _mkdir(PASTA / "fila")
+        _gravar(pasta, recebido)
+        try:
+            os.replace(pasta, PASTA / "fila" / ident)
+        except OSError:
+            _gravar(pasta, pedido)
+            raise
+    return {"protocolo": ident.upper(), "recebido_em": recebido["recebido_em"], "documentos": len(recebido["arquivos"])}
 
 
 # ------------------------------------------------------------ da fila ao processo no SEI (usado pelo robô)
@@ -329,7 +487,7 @@ def recusar(ident, quem):
         if pedido.get("estado") != "aguardando_admin":
             return None
         destino = PASTA / "recusados"
-        destino.mkdir(parents=True, exist_ok=True)
+        _mkdir(destino)
         recusado = dict(pedido, estado="recusado", recusado_por=quem,
                         recusado_em=datetime.now().isoformat(timespec="seconds"))
         _gravar(pasta, recusado)
@@ -524,7 +682,7 @@ def proximo_da_fila():
 def concluir(pasta, numero):
     """Processo aberto e documentos incluídos: o pedido sai da fila."""
     anotar(pasta, estado="aberto", processo_sei=numero, aberto_em=datetime.now().isoformat(timespec="seconds"))
-    (PASTA / "abertos").mkdir(parents=True, exist_ok=True)
+    _mkdir(PASTA / "abertos")
     destino = PASTA / "abertos" / pasta.name
     os.replace(pasta, destino)
     return destino
@@ -558,19 +716,64 @@ def mensagem_do_processo(pedido, numero):
             f"<html><body>{corpo}<p>{'<br>'.join(e(x) for x in assinatura)}</p></body></html>")
 
 
+CABECALHOS_SEGURANCA = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+}
+RECUSAS_REGISTRADAS = {403, 404, 413, 415, 429, 503, 507}
+
+
+def _normalizar_ip(valor):
+    try:
+        ip = ipaddress.ip_address(valor)
+    except ValueError:
+        return None
+    if ip.version == 6:
+        return str(ipaddress.IPv6Network((int(ip), 64), strict=False))
+    return str(ip)
+
+
+def _ip_cota(ip):
+    # Os registros atuais já guardam o prefixo IPv6 e os anteriores podem conter o IP inteiro.
+    return _normalizar_ip(ip.removesuffix("/64") if ip else None)
+
+
+def _registrar_recusa(ip, rota, codigo):
+    try:
+        pasta = BASE / "logs"
+        pasta.mkdir(mode=0o700, exist_ok=True)
+        linha = json.dumps({"hora": datetime.now().astimezone().isoformat(timespec="seconds"),
+                            "ip": ip, "rota": rota, "codigo": codigo})
+        fd = os.open(pasta / "portal_seguranca.jsonl",
+                     os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
+            os.fchmod(f.fileno(), 0o600)
+            f.write(linha + "\n")
+    except OSError as e:
+        print(f"[portal] falha no registro de segurança: {e.strerror}", flush=True)
+
+
 class Atendente(BaseHTTPRequestHandler):
-    timeout = 120                                              # conexão parada não segura uma linha para sempre
+    timeout = 120
 
     def log_message(self, *a):
         pass
 
     def _ip(self):
-        if self.client_address[0] in ("127.0.0.1", "::1"):      # atrás do túnel, o endereço real vem no cabeçalho
-            # só o último item do X-Forwarded-For é do túnel (Tailscale Funnel); o resto, e o CF-Connecting-IP, quem pede escolhe
-            real = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
-            if real:
-                return real[:64]
-        return self.client_address[0]
+        cliente = self.client_address[0]
+        if cliente in ("127.0.0.1", "::1"):
+            encaminhados = self.headers.get_all("X-Forwarded-For") or []
+            if encaminhados:
+                real = _normalizar_ip(encaminhados[-1].split(",")[-1].strip())
+                if real is not None:
+                    return real
+        return _normalizar_ip(cliente) or cliente
+
+    def end_headers(self):
+        for nome, valor in CABECALHOS_SEGURANCA.items():
+            self.send_header(nome, valor)
+        super().end_headers()
 
     def _responder(self, codigo, corpo=None, tipo="application/json; charset=utf-8"):
         dados = corpo if isinstance(corpo, bytes) else json.dumps(corpo or {}, ensure_ascii=False).encode("utf-8")
@@ -585,33 +788,33 @@ class Atendente(BaseHTTPRequestHandler):
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(dados)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        if tipo.startswith("application/json"):
+            self.send_header("Cache-Control", "no-store")
+        if codigo >= 400:
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(dados)
 
-    def _atender(self, acao):
-        self._lido = 0
+    def _atender(self, acao, rota="/pedidos"):
         try:
-            tamanho = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            return self._responder(400, {"erro": "Pedido mal formado."})
-        if tamanho < 0:
-            return self._responder(400, {"erro": "Pedido mal formado."})
-        try:
+            origens = self.headers.get_all("Origin") or []
+            if any(origem not in ORIGENS for origem in origens):
+                raise Recusa(403, "Origem não autorizada.")
+            comprimentos = self.headers.get_all("Content-Length") or ["0"]
+            if (len(comprimentos) != 1 or not re.fullmatch(r"[0-9]+", comprimentos[0])
+                    or self.headers.get("Transfer-Encoding") is not None):
+                raise Recusa(400, "Pedido mal formado.")
+            try:
+                tamanho = int(comprimentos[0])
+            except ValueError:
+                raise Recusa(400, "Pedido mal formado.") from None
             self._responder(200, acao(tamanho))
         except Recusa as e:
-            resto = tamanho - self._lido                       # lê o que sobrou para a página receber a resposta
-            if 0 < resto <= MAX_PARTE:
-                try:
-                    while resto:
-                        bloco = self.rfile.read(min(resto, 256 * 1024))
-                        if not bloco:
-                            break
-                        resto -= len(bloco)
-                except OSError:
-                    pass
+            if e.codigo in RECUSAS_REGISTRADAS and (e.codigo != 404 or rota != "/"):
+                _registrar_recusa(self._ip(), rota, e.codigo)
             self._responder(e.codigo, e.corpo)
-        except Exception as e:                                 # nada do erro interno vai para fora
-            print(f"[portal] erro em {self.command} {self.path.split('?')[0]}: {type(e).__name__}: {e}", flush=True)
+        except Exception as e:
+            print(f"[portal] erro em {self.command} {rota}: {type(e).__name__}", flush=True)
             self._responder(500, {"erro": "O serviço teve um problema. Tente de novo em alguns minutos."})
 
     def _json(self, tamanho):
@@ -619,7 +822,6 @@ class Atendente(BaseHTTPRequestHandler):
             raise Recusa(400, "O requerimento não veio no formato esperado.")
         if tamanho > MAX_JSON:
             raise Recusa(413, "Requerimento grande demais.")
-        self._lido = tamanho
         try:
             return json.loads(self.rfile.read(tamanho) or b"{}")
         except ValueError:
@@ -642,44 +844,83 @@ class Atendente(BaseHTTPRequestHandler):
         if partes == ["pedidos"]:
             return self._atender(lambda t: criar_pedido(self._json(t), self._ip()))
         if len(partes) == 3 and partes[0] == "pedidos" and partes[2] == "enviar":
-            return self._atender(lambda t: enviar_pedido(partes[1], self.headers.get("X-Pedido-Token")))
-        self._responder(404, {"erro": "Não encontrado."})
+            return self._atender(lambda t: enviar_pedido(partes[1], self.headers.get("X-Pedido-Token"), self._ip()),
+                                 "/pedidos/ID/enviar")
+        self._atender(self._rota_inexistente, "/")
+
+    @staticmethod
+    def _rota_inexistente(tamanho):
+        raise Recusa(404, "Não encontrado.")
 
     def do_PUT(self):
         url = urlsplit(self.path)
-        partes, q = url.path.strip("/").split("/"), parse_qs(url.query)
+        partes = url.path.strip("/").split("/")
         if len(partes) != 5 or partes[0] != "pedidos" or partes[2] != "arquivos":
-            return self._responder(404, {"erro": "Não encontrado."})
+            return self._atender(self._rota_inexistente, "/")
 
         def acao(tamanho):
             try:
+                q = parse_qs(url.query, max_num_fields=16)
                 n, pos, total = int(partes[4]), int(q["pos"][0]), int(q["total"][0])
                 nome = q["nome"][0]
             except (KeyError, ValueError):
                 raise Recusa(400, "Pedido de envio de arquivo incompleto.") from None
-            if not 0 < tamanho <= MAX_PARTE:
-                raise Recusa(413, "Parte do arquivo grande demais.")
+            return receber_parte(partes[1], self.headers.get("X-Pedido-Token"), partes[3], n, pos,
+                                 total, nome, self.rfile, tamanho)
+        self._atender(acao, "/pedidos/ID/arquivos/DOC/N")
 
-            token = self.headers.get("X-Pedido-Token")
-            with _trava:
-                abrir_pedido(partes[1], token)
-            # Lê a rede antes de tomar a trava de disco, sem acumular o corpo em memória.
-            with tempfile.TemporaryFile() as entrada:
-                while self._lido < tamanho:
-                    bloco = self.rfile.read(min(tamanho - self._lido, 256 * 1024))
-                    if not bloco:
-                        raise Recusa(400, "A conexão caiu no meio do arquivo. Tente de novo.")
-                    self._lido += len(bloco)
-                    entrada.write(bloco)
-                entrada.seek(0)
-                return receber_parte(partes[1], token, partes[3], n, pos, total, nome, entrada, tamanho)
-        self._atender(acao)
+
+class ServidorPortal(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, endereco, atendente):
+        self.vagas = threading.BoundedSemaphore(MAX_SIMULTANEAS)
+        super().__init__(endereco, atendente)
+
+    def process_request(self, request, client_address):
+        if self.vagas.acquire(blocking=False):
+            try:
+                return super().process_request(request, client_address)
+            except Exception:
+                self.vagas.release()
+                raise
+        # Rejeita antes de criar uma thread ou esperar pelos cabeçalhos do cliente.
+        dados = b'{"erro":"O portal esta ocupado. Tente de novo em instantes."}'
+        cabecalhos = {**CABECALHOS_SEGURANCA, "Cache-Control": "no-store", "Connection": "close",
+                      "Content-Type": "application/json; charset=utf-8", "Content-Length": str(len(dados))}
+        resposta = "HTTP/1.1 503 Service Unavailable\r\n" + "".join(f"{k}: {v}\r\n" for k, v in cabecalhos.items())
+        try:
+            request.settimeout(0.1)
+            request.sendall(resposta.encode("ascii") + b"\r\n" + dados)
+        except OSError:
+            pass
+        finally:
+            self.shutdown_request(request)
+            _registrar_recusa(_normalizar_ip(client_address[0]), "/", 503)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.vagas.release()
+
+
+def consertar_permissoes():
+    if PASTA.is_symlink() or not PASTA.exists():
+        return
+    for raiz, _, arquivos in os.walk(PASTA):
+        pasta = Path(raiz)
+        pasta.chmod(0o700)
+        for nome in arquivos:
+            arquivo = pasta / nome
+            if not arquivo.is_symlink() and arquivo.is_file():
+                arquivo.chmod(0o600)
 
 
 def servir(porta=8787, endereco="127.0.0.1"):
-    servidor = ThreadingHTTPServer((endereco, porta), Atendente)
-    servidor.daemon_threads = True
-    return servidor
+    os.umask(0o077)
+    consertar_permissoes()
+    return ServidorPortal((endereco, porta), Atendente)
 
 
 if __name__ == "__main__":

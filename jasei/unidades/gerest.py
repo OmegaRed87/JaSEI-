@@ -33,6 +33,7 @@ def portal_relogio(agora):
     """Avisa o administrador sobre pedidos pendentes e abre os liberados, um por vez, quando o robô estiver livre.
     Reaprovações esperam a conferência do processo original."""
     import sei_portal
+    agora = agora or datetime.now()
     fila = sei_portal.PASTA / "fila"
     if not fila.exists():
         return
@@ -41,18 +42,19 @@ def portal_relogio(agora):
             pedido = sei_portal.ler_pedido(pasta)
         except Exception:
             continue
-        if pedido.get("estado") == "aguardando_admin" and not pedido.get("avisado_admin"):
-            try:
-                sei_portal.anotar(pasta, avisado_admin=True)
-            except FileNotFoundError:  # o administrador pode ter recusado por um cartão anterior
-                continue
+        if pedido.get("estado") == "aguardando_admin":
+            lembrete = pedido.get("avisado_admin")
+            if lembrete:
+                ultimo_aviso = pedido.get("avisado_admin_em") or pedido["recebido_em"]
+                if agora - datetime.fromisoformat(ultimo_aviso) <= timedelta(hours=24):
+                    continue
             p = pedido["requerimento"]
             projetos = p["projetos"] + ([p["outro_projeto"]] if p["outro_projeto"] else [])
             arquivos = pedido["arquivos"]
             total_mb = f"{sum(a['tamanho'] for a in arquivos.values()) / 2**20:.2f}".replace(".", ",")
             doc = "CPF" if p["natureza"] == "fisica" else "CNPJ"
             linhas = [
-                "🌐 <b>Pedido do portal aguardando sua aprovação</b>",
+                f"🌐 <b>{'⏰ Lembrete — ' if lembrete else ''}Pedido do portal aguardando sua aprovação</b>",
                 "",
                 f"<b>Empreendimento:</b> {N.esc(p['empreendimento'])}",
                 f"<b>Requerente:</b> {N.esc(p['nome'])} ({doc} {N.esc(p['doc'])}, pessoa {N.esc(p['natureza'])})",
@@ -69,6 +71,10 @@ def portal_relogio(agora):
             botoes = {"inline_keyboard": [[N.b("✅ Abrir no SEI", f"ptl:ok:{pasta.name}"),
                                            N.b("❌ Recusar", f"ptl:no:{pasta.name}")]]}
             N.enviar("\n".join(linhas), html=True, chat=N.CHAT_ID, botoes=botoes, enriquecer=False)
+            try:
+                sei_portal.anotar(pasta, avisado_admin=True, avisado_admin_em=agora.isoformat(timespec="seconds"))
+            except FileNotFoundError:  # o administrador pode ter recusado por um cartão anterior
+                continue
         if pedido.get("estado") == "aguardando_analista" and not pedido.get("avisado"):
             sei_portal.anotar(pasta, avisado=True)
             r = pedido["requerimento"]
