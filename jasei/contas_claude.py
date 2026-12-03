@@ -359,7 +359,11 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
                 N.evento("conta_claude", etapa="troca_auto", de=original, para=pid, motivo=motivo[:200])
                 ler_todas(notificar=False)       # 2026-11-27.6: troca silenciosa; relato vai para o aviso de uso
                 return pid
-        if ativo() != original and not usar(original, por="volta (nenhuma serviu)")[0]:
+        melhor = menos_acima_do_teto(agora, original)
+        if melhor != original and usar(melhor, por="equilíbrio (nenhuma abaixo do teto)")[0]:
+            _registrar_troca(original, melhor, motivo=f"nenhuma conta abaixo do teto ({motivo}); "
+                             "passa para a de menor excesso na semana", por="troca automática", agora=agora)
+        elif ativo() != original and not usar(original, por="volta (nenhuma serviu)")[0]:
             N.enviar(f"⚠️ Nenhuma conta do Claude serviu e não consegui voltar para a {nome(original).lower()}. "
                      f"Fiquei na {nome(ativo()).lower()}.", chat=N.CHAT_ID)
         _ultima_tentativa = time.time()
@@ -479,6 +483,27 @@ def avaliar(pid, agora=None):
     else:
         av["pode"] = True
     return av
+
+
+def _janela_no_teto(pid, agora):
+    """A janela de 5 h lida da conta está no teto do dia (e ainda não virou)?"""
+    u = (ler().get("uso") or {}).get(pid) or {}
+    s, fim = u.get("sessao_pct"), _hora(u.get("sessao_reinicia"))
+    return s is not None and s >= N.TETO_JANELA_DIA and not (fim and fim <= agora)
+
+
+def menos_acima_do_teto(agora, original):
+    """2026-12-03.1 (dono): nenhuma conta serve, mas o trabalho do dia segue. Fica na de maior folga da semana sobre o
+    próprio teto (menor excesso), para não gastar só uma conta. Folga empatada (até MARGEM_FOLGA) fica na atual."""
+    atualizar_leituras(agora)
+    avs = [a for a in (avaliar(p["id"], agora) for p in ler()["perfis"])
+           if a["folga"] is not None and not _bloqueada_salva(a["pid"], agora) and not restricao(a["pid"], agora)
+           and not _janela_no_teto(a["pid"], agora)]
+    if not avs:
+        return original
+    melhor = max(avs, key=lambda a: a["folga"])
+    atual = next((a for a in avs if a["pid"] == original), None)
+    return original if atual and atual["folga"] >= melhor["folga"] - MARGEM_FOLGA else melhor["pid"]
 
 
 def _chave(a):

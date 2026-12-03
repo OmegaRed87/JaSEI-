@@ -814,6 +814,9 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
         regra = not (manual and tipo == "minuciosa")
         perfil = CC.ativo()
         pode, motivo = Q.cota_permite(previsto=Q.custo_previsto(tipo), regra_manha=regra)
+        if pode and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
+            motivo = CC.esgotada(Q.custo_previsto(tipo), regra)   # 2026-12-03.1: a rotina para no teto semanal da
+            pode = not motivo                                      # conta (cota_permite não olha a semana)
         if not pode and (CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra) or CC.ativo() != perfil):
             continue                             # outra conta serve (trocada agora ou pelo relógio): reavalia nela
         if not pode:
