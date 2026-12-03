@@ -303,7 +303,7 @@ def pode_ver_desempenho(nivel):
 
 MSG_SEM_CAIXA = ("Sua lotação ainda não foi confirmada pelo administrador. "
                  "Até lá, você só consulta processos públicos pelo número.")
-SEM_CAIXA_BOTOES = ("aj:", "go:caixa", "docs:", "full:", "pv:", "ask:processo", "dm:cad:", "dmp:")   # m13: Diário
+SEM_CAIXA_BOTOES = ("aj:", "docs:", "full:", "pv:", "ask:processo", "dm:cad:", "dmp:")   # m13: Diário
 SEM_CAIXA_COMANDOS = ("/start", "/ajuda", "/processo")   # /buscar: só com o número do processo (permitido)
 
 

@@ -84,15 +84,16 @@ class TestPainelServico(Base):
         ips = [json.loads(x)["ip"] for x in (self.d / "acessos.jsonl").read_text().splitlines() if '"acao": "pedido"' in x]
         self.assertEqual(ips, ["127.0.0.1", "5.6.7.8"])
 
-    def test_limite_do_pedir_nao_espera(self):
-        import time
+    def test_limite_do_pedir_usa_mesma_resposta_e_espera(self):
         for _ in range(3):
             self._pedido()
-        with patch.object(P, "TEMPO_MINIMO_PEDIR", 2):
-            t = time.monotonic()
+        with patch.object(P, "TEMPO_MINIMO_PEDIR", 2), \
+                patch.object(P.time, "monotonic", return_value=0), patch.object(P.time, "sleep") as espera:
             r, d = self.req("POST", "/painel/api/pedir", {"matricula": "d1"})
-            self.assertEqual(json.loads(d)["situacao"], "limite")
-            self.assertLess(time.monotonic() - t, 1.5)
+        self.assertEqual(r.status, 200)
+        self.assertEqual(json.loads(d)["situacao"], "enviado")
+        espera.assert_called_once_with(2)
+        self.assertEqual(len(self.enviados), 3)
 
     def test_link_direto_get_nao_consome_e_post_entra(self):
         t = A.criar_link_direto(12)["token"]

@@ -19,7 +19,7 @@ class SeletorTests(unittest.TestCase):
         (self.base / "estado").mkdir()
         arq = self.base / "usuarios.json"
         arq.write_text(json.dumps({"usuarios": {
-            "111": {"nome": "Ana", "nivel": "analista"},
+            "111": {"nome": "Ana", "nivel": "analista", "unidades": ["GEREST"]},
             "222": {"nome": "Chefe", "nivel": "gerente", "unidades": ["GERCON", "GEREST"]},
         }, "recusados": [], "convites": {}}), encoding="utf-8")
         self.enviados = []

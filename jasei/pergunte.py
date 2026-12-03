@@ -363,7 +363,6 @@ def laco_aquecimento():
 
 def negacoes_leitura(cwd: Path, consulta: Path) -> list[str]:
     """Bloqueia escrita e leitura fora do recorte temporário da consulta."""
-    ferramentas = ("Read", "Grep", "Glob")
     negadas = N.FERRAMENTAS_BLOQUEADAS + ["Write", "Edit", "NotebookEdit"]
     protecoes = AN._regras_bloqueio(str(Path.home()), str(N.BASE), consulta=True)
     negadas += protecoes
@@ -384,8 +383,7 @@ def negacoes_leitura(cwd: Path, consulta: Path) -> list[str]:
             bloqueados.update((caminho, caminho.resolve()))
         # Cada execução só pode consultar o seu próprio recorte temporário.
         bloqueados.update(p for p in (raiz / "consulta").glob("pergunta-*") if p != cwd)
-    negadas.extend(f"{f}(//{str(pasta).lstrip('/')}{sufixo})"
-                   for pasta in sorted(bloqueados) for f in ferramentas for sufixo in ("", "/**"))
+    negadas.extend(AN.negar_leitura(bloqueados))
     return negadas
 
 

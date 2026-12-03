@@ -104,6 +104,9 @@ def teclado_caixa(filtro, pagina, paginas, nao_visualizados=(), menu_filtros=Fal
 
 def cmd_caixa(texto, msg_id=None, pagina=1, menu_filtros=False):
     """Caixa numa mensagem só: ◀️ ▶️ trocam a página e os filtros editam a mesma mensagem."""
+    if US.sem_caixa(N.chat_atual()):
+        N.enviar(US.MSG_SEM_CAIXA)
+        return
     filtro = texto.split(maxsplit=1)[1] if len(texto.split()) > 1 else ""
     filtro = " ".join(t for t in filtro.split() if t.lower() != "tudo")     # "tudo" = todas as páginas
     try:

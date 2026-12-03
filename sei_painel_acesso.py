@@ -113,8 +113,10 @@ def registrar_acesso(quem, acao, **campos):
         linha = json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "quem": quem, "acao": acao,
                             **{k: v for k, v in campos.items() if k != "t"}},
                            ensure_ascii=False, default=str)
-        with open(ARQ_ACESSOS, "a", encoding="utf-8") as f:
+        with open(ARQ_ACESSOS, "a", encoding="utf-8",
+                  opener=lambda nome, flags: os.open(nome, flags, 0o600)) as f:
             fcntl.flock(f, fcntl.LOCK_EX)
+            os.fchmod(f.fileno(), 0o600)
             f.write(linha + "\n")
     except Exception:
         pass
@@ -252,33 +254,35 @@ def pedir_codigo(matricula, ip, navegador, enviar, agora=None):
     chave = _h(pedido)
     with _estado() as (ped, ses):
         _limpar(ped, ses, agora)
-        if (sum(1 for x in ped["hist"] if x["ip"] == ip) >= MAX_PEDIDOS_ENDERECO
-                or sum(1 for x in ped["hist"] if x["mat"] == mat) >= MAX_PEDIDOS_MATRICULA):
-            situacao = "limite"
-        else:
-            situacao = "enviado"
+        do_ip = [x for x in ped["hist"] if x["ip"] == ip]
+        limite = (len(do_ip) >= MAX_PEDIDOS_ENDERECO
+                  or sum(x["mat"] == mat for x in do_ip) >= MAX_PEDIDOS_MATRICULA)
+        if not limite:
             ped["pedidos"][chave] = {
                 "chat": pessoa["chat"] if pessoa else None, "sal": sal, "codigo": _h(sal + codigo), "link": _h(link),
                 "ip": ip, "navegador": navegador, "quando": agora.isoformat(), "tentativas": 0, "espera_ate": None,
                 "autorizado": False, "vence": (agora + VALIDADE_PEDIDO).isoformat()}
             ped["hist"].append({"mat": mat, "ip": ip, "pedido": chave, "vence": (agora + JANELA_LIMITE).isoformat()})
-    if situacao == "limite":
+    resposta = {"pedido": pedido, "situacao": "enviado"}
+    if limite:
         registrar_acesso(quem, "pedido_limite", ip=ip)
-        return {"pedido": pedido, "situacao": "limite"}
+        return resposta
     if pessoa:
         texto = TEXTO_PEDIDO.format(hora=agora.strftime("%H:%M"), codigo=codigo, link="{link}")
         try:
             ok = bool(enviar(pessoa["chat"], texto, link))
         except Exception:
             ok = False
-        if not ok:   # não conta no limite da hora
+        if not ok:
+            # Mantém a espera e a cota iguais às de uma matrícula desconhecida.
             with _estado() as (ped, ses):
-                ped["pedidos"].pop(chave, None)
-                ped["hist"] = [x for x in ped["hist"] if x["pedido"] != chave]
+                p = ped["pedidos"].get(chave)
+                if p:
+                    p.update(chat=None, autorizado=False)
             registrar_acesso(quem, "pedido_falha_envio", ip=ip)
-            return {"pedido": pedido, "situacao": "falha_envio"}
+            return resposta
     registrar_acesso(quem, "pedido", ip=ip, navegador=navegador)
-    return {"pedido": pedido, "situacao": "enviado"}
+    return resposta
 
 
 def conferir_codigo(pedido, codigo, agora=None):

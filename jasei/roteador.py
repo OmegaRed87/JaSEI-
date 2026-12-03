@@ -41,6 +41,7 @@ import jasei.documentos as DC  # noqa: E402,F401
 import jasei.menu as MN  # noqa: E402,F401
 
 
+ETAPAS_SECRETAS = {"claude_codigo", "senha_assinatura"}
 SENHA_PEDIDA = {}                              # chat → quando o robô esperava a senha de assinatura
 
 
@@ -63,9 +64,12 @@ def tratar(msg):
     if msg.get("chat", {}).get("type", "private") != "private":
         return                                   # só conversas individuais (nada de grupos)
     texto_digitado = msg.get("text") or ""
-    if (N.ESPERAS.get(chat) or {}).get("acao") == "senha_assinatura":
+    etapa = (N.ESPERAS.get(chat) or {}).get("acao")
+    secreta = etapa in ETAPAS_SECRETAS
+    if etapa == "senha_assinatura":
         SENHA_PEDIDA[chat] = time.time()
-    if "message_id" not in msg:                  # botão que o roteador transforma em comando: não foi digitado
+    # Botões transformados em comando também ficam fora do registro da conversa.
+    if secreta or "message_id" not in msg:
         pass
     elif chat in US.ler_usuarios()["recusados"]:     # recusado não enche o registro
         pass
@@ -100,12 +104,13 @@ def tratar(msg):
         MN.garantir_teclado(chat)
     if texto.startswith("/"):
         MN.cancelar_senha_assinatura(chat)
-    if (N.ESPERAS.get(chat) or {}).get("acao") == "senha_assinatura":
-        N.registrar("assinatura", "senha informada (não registrada)")
-    else:
+    if not secreta:
         N.registrar(comando if comando.startswith("/") else "texto", texto[:150])
     if not US.permitido(nivel, comando, texto):
         US.avisar_bloqueio()
+        return
+    if secreta and texto and not comando.startswith("/"):
+        MN.texto_livre(texto)
         return
     alvo = texto + " " + (msg.get("caption") or "")   # a legenda do arquivo também leva o número (m7)
     numeros = set(re.findall(r"(?<!\d)\d{13,17}(?!\d)", alvo)) | {so_digitos(x) for x in N.NUMERO.findall(alvo)}

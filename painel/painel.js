@@ -159,9 +159,7 @@ async function pedirCodigo(ev) {
     return;
   }
   msg.className = "mensagem ruim";
-  if (sit === "limite") msg.textContent = "⏳ Muitos pedidos de código na última hora. Espere um pouco e peça de novo.";
-  else if (sit === "falha_envio") msg.textContent = "❌ Não consegui mandar a mensagem no Telegram agora. Tente de novo em alguns minutos.";
-  else msg.textContent = "❌ " + mensagemDeErro(r);
+  msg.textContent = "❌ " + mensagemDeErro(r);
 }
 
 async function conferirEspera() {
