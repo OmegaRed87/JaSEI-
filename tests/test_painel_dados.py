@@ -285,9 +285,12 @@ class ComparativoGeralTests(PainelDadosTests):
         self.assertEqual((g["caixa"], g["prioridade_alta"], g["prazo_vencido"], g["dias_de_dados"]), (6, 1, 1, 2))
         self.assertEqual(g["nome"], U.perfis()["GEREST"]["nome"])
         self.assertEqual(g["lido_em"], PD.unidade("GEREST", False, AGORA)["lido_em"])
-        self.assertEqual(g["parados"], {"até 30": 6, "31 a 90": 0, "mais de 90": 0})
         with U.usar("GEREST"):                                   # _dias vem do relógio real: compara com a mesma fonte
-            esperado = {v["_dias"] for v in sei_resumo.processos_na_caixa()}
+            dias = [v["_dias"] for v in sei_resumo.processos_na_caixa()]
+        # 2026-12-03: as faixas também pelo relógio real (com 6 fixos em "até 30", o teste quebrou 30 dias depois)
+        self.assertEqual(g["parados"], {r: sum(1 for d in dias if a <= d <= b) for r, a, b in PD.FAIXAS})
+        self.assertEqual(sum(g["parados"].values()), 6)
+        esperado = set(dias)
         self.assertEqual(len(esperado), 1)
         self.assertEqual(g["dias_medianos_na_unidade"], esperado.pop())
         self.assertIn("entradas_semana", g)
