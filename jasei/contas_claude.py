@@ -181,6 +181,14 @@ def restricao(pid, agora=None):
     return ""
 
 
+def em_rodizio():
+    """Troca automática ligada com 2 ou mais contas conectadas: o teto da semana é só a tabela (sem o piso)."""
+    if not arq().exists():
+        return False
+    d = ler()
+    return bool(d.get("auto")) and sum(1 for p in d["perfis"] if identidade(p["id"]).get("email")) >= 2
+
+
 def livre(pid, agora=None):
     """2026-11-28.6 (dono): restricoes[pid]["livre"] = conta usada inteira até "ate": sem os tetos do robô
     (janela de 5 h, teto do dia); só o limite real do Claude para."""

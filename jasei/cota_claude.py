@@ -1263,7 +1263,9 @@ def piso_semana(agora=None, c=None):
     conta do resto. Abaixo dele o robô usa a cota em qualquer horário (recuperação). None sem dados."""
     agora = agora or datetime.now()
     c = c if c is not None else ler_cota()
-    n = janelas_noturnas_ate_reset(agora, c)
+    if CC.em_rodizio():                          # 2026-12-03.2 (dono): com várias contas as noites são divididas e
+        return None                              # vão primeiro para a que vira antes; o piso de cada uma supunha todas
+    n = janelas_noturnas_ate_reset(agora, c)     # as noites só para ela (conta3, a de virada mais longe, foi a 68 %)
     if n is None:
         return None
     return max(0.0, 1 - n * pp_janela(c)[0] * N.EFICIENCIA_NOITE)

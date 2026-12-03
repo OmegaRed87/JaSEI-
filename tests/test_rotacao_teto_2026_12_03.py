@@ -65,3 +65,24 @@ class JanelaNoTetoTests(_Noite):
         self.uso({"conta1": 0.435, "conta2": 0.83, "conta3": 0.30}, sessao={"conta3": 0.95},
                  sessao_fim="2026-11-27T16:00", lido="2026-11-27T13:50:00")
         self.assertEqual("conta1", CC.menos_acima_do_teto(DIA, "conta2"))
+
+
+class PisoNoRodizioTests(_Base):
+    """2026-12-03.2 (dono): com várias contas, o piso (noites que faltam só para a conta) não sobe o teto."""
+    C = {"reset_semanal": "seg 04:00", "pp_janela_obs": {"x": 0.089}}
+    QUINTA = datetime(2026, 12, 3, 4, 10)          # conta vira seg 04:00: só 4 janelas de noite até lá → piso 68 %
+
+    def test_conta_sozinha_tem_piso_e_em_rodizio_so_a_tabela(self):
+        with patch.object(CC, "em_rodizio", return_value=False):
+            self.assertAlmostEqual(0.68, Q.piso_semana(self.QUINTA, self.C), places=2)
+            self.assertAlmostEqual(0.68, Q.teto_efetivo(self.QUINTA, self.C), places=2)
+        with patch.object(CC, "em_rodizio", return_value=True):
+            self.assertIsNone(Q.piso_semana(self.QUINTA, self.C))
+            self.assertEqual(0.20, Q.teto_efetivo(self.QUINTA, self.C))
+
+    def test_rodizio_precisa_de_duas_contas_conectadas_e_troca_ligada(self):
+        CC.ler(criar=True)
+        with patch.object(CC, "identidade", side_effect=lambda pid: {"email": "a@b.c"} if pid != "conta3" else {}):
+            self.assertTrue(CC.em_rodizio())
+        with patch.object(CC, "identidade", side_effect=lambda pid: {"email": "a@b.c"} if pid == "conta1" else {}):
+            self.assertFalse(CC.em_rodizio())
