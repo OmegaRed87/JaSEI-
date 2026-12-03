@@ -35,6 +35,27 @@ class PrepararUnidadeTests(unittest.TestCase):
         criar.assert_not_called()
         voltar.assert_awaited()
 
+    def test_unidade_padrao_tambem_troca(self):
+        # 01/12/2026: o Chrome estava na DIRPPO e a AT 115/2026 da GEREST não achou "Incluir Documento"
+        with tempfile.TemporaryDirectory() as d:
+            pw = MagicMock()
+            pw.__aenter__ = AsyncMock(return_value=MagicMock(chromium=MagicMock(connect_over_cdp=AsyncMock())))
+            pw.__aexit__ = AsyncMock(return_value=False)
+            entrar = AsyncMock(return_value=7)
+            minuta = Path(d) / "m.json"
+            minuta.write_text("{}", encoding="utf-8")
+            with patch.object(sei_preparar, "RESULTADO", Path(d) / "_preparar.json"), \
+                    patch.object(sei_preparar, "travar", return_value=True), \
+                    patch.object(sei_preparar, "async_playwright", return_value=pw), \
+                    patch.object(sei_preparar, "pagina_sei", AsyncMock(return_value=MagicMock())), \
+                    patch.object(sei_preparar.sei_caixa, "entrar_na_unidade", entrar), \
+                    patch.object(sei_preparar.sei_caixa, "voltar_para_padrao", AsyncMock()), \
+                    patch.object(sei_preparar, "criar_documento", AsyncMock()), \
+                    patch.dict("os.environ", {"SEI_UNIDADE": sei_preparar.sei_unidades.PADRAO}):
+                asyncio.run(sei_preparar.principal(["criar", "26.18.000000196-8", str(minuta)]))
+        entrar.assert_awaited_once()
+        self.assertEqual(entrar.await_args.args[1], sei_preparar.sei_unidades.PADRAO)
+
 
 class EscritaAtomicaTests(unittest.TestCase):
     def test_atomico_nao_deixa_arquivo_parcial_nem_sobras(self):

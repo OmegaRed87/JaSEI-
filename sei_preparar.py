@@ -1442,7 +1442,9 @@ async def principal(args):
                 print(resultado.get("mensagem", ""))
                 return 0
             page = await pagina_sei(browser)
-            if sigla != sei_unidades.PADRAO and await sei_caixa.entrar_na_unidade(page, sigla) == 7:
+            # 2026-12-03.4: troca sempre, inclusive para a GEREST (padrão): a varredura deixa o Chrome na última caixa
+            # lida (em 01/12 ficou na DIRPPO e a AT 115/2026 parou sem o botão Incluir Documento)
+            if await sei_caixa.entrar_na_unidade(page, sigla) == 7:
                 resultado = {"ok": False, "acao": acao, "codigo": 7,
                              "mensagem": f"O login do Já SEI! não tem acesso à unidade {sigla} no SEI. Nada foi feito."}
                 gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False, indent=1))
