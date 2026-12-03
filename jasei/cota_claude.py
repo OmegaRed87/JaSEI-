@@ -1762,11 +1762,11 @@ def login_claude_pronto():
 
 def digitar_codigo_claude(codigo):
     try:
-        r = subprocess.run([N.PY, "sei_plano.py", "--codigo", codigo], cwd=N.BASE, capture_output=True, text=True,
-                           timeout=120)
+        r = subprocess.run([N.PY, "sei_plano.py", "--codigo"], cwd=N.BASE, capture_output=True, text=True,
+                           input=codigo + "\n", timeout=120)
         d = json.loads(next((l for l in reversed(r.stdout.splitlines()) if l.startswith("{")), "{}"))
-    except Exception as e:
-        d = {"ok": False, "motivo": f"não consegui rodar ({e})"[:160]}
+    except Exception:
+        d = {"ok": False, "motivo": "não consegui executar a confirmação do login"}
     N.evento("cota", etapa="login_claude_codigo", ok=bool(d.get("ok")), motivo=d.get("motivo", "")[:160])
     if d.get("ok"):
         N.enviar("🔑 Entrei no claude.ai. Lendo o limite de uso do Claude…", chat=N.CHAT_ID)

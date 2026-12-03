@@ -9,6 +9,7 @@ sessão pode ver. Não importa jasei nem sei_bot.
 """
 import base64
 import html
+import ipaddress
 import json
 import re
 import sys
@@ -32,7 +33,7 @@ COOKIE = "painel_sessao"
 MAX_CORPO = 4096
 MAX_CONEXOES = 8
 ESPERA_CONEXAO = 1.0                           # segundos esperando vaga antes de responder 503
-TEMPO_MINIMO_PEDIR = 2.5                       # a resposta de /api/pedir nunca vem antes: matrícula conhecida e desconhecida demoram igual
+TEMPO_MINIMO_PEDIR = 2.5                       # atraso mínimo comum às respostas de /api/pedir
 _CONEXOES = threading.BoundedSemaphore(MAX_CONEXOES)
 PAPEIS = {"prefeito": "Prefeito", "secretario": "Secretário"}   # papel do convidado como aparece na tela
 ESTATICOS = {"": "text/html; charset=utf-8", "index.html": "text/html; charset=utf-8",
@@ -45,7 +46,7 @@ CABECALHOS = {"X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "Cache-Contr
 
 def enviar_telegram(chat, texto, link):
     """Manda `texto` (com {link} trocado pelo link) ao chat; True se o Telegram aceitou. Nunca levanta erro.
-    Timeout abaixo de TEMPO_MINIMO_PEDIR; a falha de envio revela que a matrícula existe, de propósito (Review Focus 2)."""
+    O timeout de rede fica abaixo de TEMPO_MINIMO_PEDIR."""
     try:
         token = json.loads(A.ARQ_TELEGRAM.read_text(encoding="utf-8"))["token"]
         dados = json.dumps({"chat_id": chat, "text": texto.replace("{link}", link or ""),
@@ -161,10 +162,14 @@ class Atendente(BaseHTTPRequestHandler):
     def _ip(self):
         # Só o último item do X-Forwarded-For (o que o proxy local acrescenta) vale; CF-Connecting-IP é forjável.
         if self.client_address[0] in ("127.0.0.1", "::1"):
-            real = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
-            if real:
-                return real[:200]
-        return self.client_address[0][:200]
+            valores = self.headers.get_all("X-Forwarded-For", [])
+            if valores:
+                real = valores[-1].rsplit(",", 1)[-1].strip()
+                try:
+                    return str(ipaddress.ip_address(real))
+                except ValueError:
+                    pass
+        return self.client_address[0]
 
     def _navegador(self):
         return (self.headers.get("User-Agent") or "")[:200]
@@ -329,6 +334,8 @@ class Atendente(BaseHTTPRequestHandler):
         self._responder(404, {"erro": "Não encontrado."})
 
     def do_POST(self):
+        if any(origem != A.ENDERECO_PUBLICO for origem in self.headers.get_all("Origin", [])):
+            return self._responder(403, {"erro": "Origem não permitida."})
         nome = urlsplit(self.path).path
         if nome != "/painel" and not nome.startswith("/painel/"):                 # o Funnel pode tirar o prefixo
             nome = "/painel" + nome
@@ -371,8 +378,7 @@ class Atendente(BaseHTTPRequestHandler):
             base = (A.ENDERECO_PUBLICO or f"http://127.0.0.1:{PORTA}").rstrip("/")
             r = A.pedir_codigo(str(d.get("matricula", ""))[:64], self._ip(), self._navegador(),
                                lambda chat, texto, link: enviar_telegram(chat, texto, f"{base}/painel/autorizar?t={link}"))
-            if r["situacao"] != "limite":                       # o limite não revela se a matrícula existe: responde já
-                time.sleep(max(0.0, TEMPO_MINIMO_PEDIR - (time.monotonic() - inicio)))
+            time.sleep(max(0.0, TEMPO_MINIMO_PEDIR - (time.monotonic() - inicio)))
             return self._responder(200, r)
         if nome == "/painel/api/codigo":
             d = self._json()

@@ -806,6 +806,10 @@ def texto_livre(texto, nome=""):
         return
     chat = N.chat_atual()
     espera = N.ESPERAS.get(chat) or {}
+    if espera.get("acao") in RO.ETAPAS_SECRETAS:
+        if not responder_pergunta(texto):
+            N.enviar("O prazo para responder terminou. Abra a ação novamente.")
+        return
     digitos = PJ.em_conversa(chat)
     if espera.get("acao") == "pensar" and digitos is None:
         numero = N.modulo_resumo().formatar_numero(espera["extra"])

@@ -188,6 +188,25 @@ def argumentos_perfil_claude():
     return []
 
 
+def negar_leitura(caminhos):
+    """Regras absolutas do Claude para ler, buscar conteúdo e listar arquivos."""
+    return [f"{f}(//{str(pasta).lstrip('/')}{sufixo})"
+            for pasta in sorted(set(caminhos)) for f in ("Read", "Grep", "Glob") for sufixo in ("", "/**")]
+
+
+def _negacoes_analise(sigla):
+    home = Path.home()
+    bloqueados = {home / nome for nome in (".config", ".claude*", ".ssh")}
+    for base in {N.BASE, N.BASE.resolve()}:
+        # estado/ fica de fora: revisar-processo e pre-parecer leem estado/ (saída e banco de exigências)
+        bloqueados.update(base / nome for nome in ("unidades/*/consulta", "portal", "logs", "envios"))
+        if sigla != sei_unidades.PADRAO:
+            bloqueados.add(base / "caixa")
+        bloqueados.update(base / "unidades" / outra / "caixa"
+                          for outra in sei_unidades.perfis() if outra not in (sigla, sei_unidades.PADRAO))
+    return negar_leitura(bloqueados | {p.resolve() for p in bloqueados})
+
+
 def comando_claude(instrucao):
     """--output-format json: o texto vem em "result" e o consumo em "total_cost_usd" (veja resultado_claude)."""
     USO_MODELO.instrucao = instrucao              # para o aviso de uso ao administrador (avisar_uso_claude)
@@ -202,14 +221,15 @@ def comando_claude(instrucao):
     perfil = argumentos_perfil_claude()
     profunda = tipo_da_instrucao(instrucao) == "minuciosa"
     web = N.INTERNET_NA_PROFUNDA and profunda
-    permitidas = N.FERRAMENTAS_CLAUDE + (["WebSearch", "WebFetch"] if web else [])
-    bloqueadas = [f for f in N.FERRAMENTAS_BLOQUEADAS if not (web and f in ("WebSearch", "WebFetch"))]
+    permitidas = N.FERRAMENTAS_CLAUDE + (["WebFetch"] if web else [])
+    sigla = sei_unidades.ativa()
+    bloqueadas = [f for f in N.FERRAMENTAS_BLOQUEADAS if not (web and f == "WebFetch")] + _negacoes_analise(sigla)
     modelo = modelo_para(instrucao)
     USO_MODELO.nome = modelo or ""                 # para carimbar no analise.json quem fez a análise
     USO_MODELO.profunda = profunda                 # a profunda guarda os documentos que viu (registrar_profunda)
-    web_ok = (["WebSearch"] + [f"WebFetch(domain:{d})" for d in N.DOMINIOS_WEB]) if web else []
+    web_ok = [f"WebFetch(domain:{d})" for d in N.DOMINIOS_WEB] if web else []
     # outra unidade roda na pasta dela; normas/, modelos/, siglas.md e aprendizados.md são atalhos para a BASE
-    pastas = [] if sei_unidades.ativa() == sei_unidades.PADRAO else ["--add-dir", str(N.BASE)]
+    pastas = [] if sigla == sei_unidades.PADRAO else ["--add-dir", str(N.BASE)]
     # M-20261107-5: profunda automática com teto de consumo (a CLI não tem --max-turns; --max-budget-usd mede o
     # mesmo "consumo" que o robô registra). Pedida pelo servidor: sem teto.
     teto = (["--max-budget-usd", str(TETO_CONSUMO_PROFUNDA_AUTO)]

@@ -21,7 +21,7 @@ class InicioTests(unittest.TestCase):
         (base / "estado").mkdir()
         arq = base / "usuarios.json"
         arq.write_text(json.dumps({"usuarios": {
-            "111": {"nome": "Ana", "nivel": "analista"},
+            "111": {"nome": "Ana", "nivel": "analista", "lotacao": "GEREST"},
             "333": {"nome": "Adm", "nivel": "admin", "unidades": ["GERCON", "GEREST"]},
         }, "recusados": [], "convites": {}}), encoding="utf-8")
         self.env = []

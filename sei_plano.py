@@ -15,7 +15,7 @@ Grava os dados lidos em logs/plano_pagina.txt (para ajustar a leitura se o forma
 
 Uso: python sei_plano.py           ·   python sei_plano.py --texto arquivo.txt  (só testa a leitura)
      python sei_plano.py --login EMAIL [email|google]   entra no claude.ai (código por e-mail ou conta Google)
-     python sei_plano.py --codigo 123456                 digita o código que chegou por e-mail
+     python sei_plano.py --codigo                        lê do stdin o código que chegou por e-mail
      python sei_plano.py --sair                          sai da conta do claude.ai (troca de conta)
 Login: 0 = logado; 5 = esperando o código do e-mail (a aba fica aberta); 1 = não deu (motivo no JSON).
 Leitura: 6 = o claude.ai está em outra conta, não na do Claude Code (claude.json); "outra_conta" no JSON.
@@ -499,12 +499,19 @@ async def abrir_login():
 
 def main():
     args = sys.argv[1:]
-    for flag in ("--login", "--codigo", "--texto"):
+    for flag in ("--login", "--texto"):
         if flag in args:
             i = args.index(flag) + 1
             if i == len(args) or args[i].startswith("--"):
                 print(json.dumps({"ok": False, "motivo": f"{flag} precisa de um argumento"}, ensure_ascii=False))
                 return 1
+    if "--codigo" in args:
+        i = args.index("--codigo") + 1
+        entrada = args[i] if i < len(args) and not args[i].startswith("--") else sys.stdin.readline()
+        codigo_login = re.sub(r"\D", "", entrada)
+        if not codigo_login:
+            print(json.dumps({"ok": False, "motivo": "informe o código de login"}, ensure_ascii=False))
+            return 1
     if "--texto" not in args:                   # offline; o resto usa o Chrome: mesma trava do sei_caixa.py
         import sei_caixa
         if not sei_caixa.travar():
@@ -524,7 +531,7 @@ def main():
         print(json.dumps(r, ensure_ascii=False))
         return codigo
     if "--codigo" in args:
-        codigo, r = asyncio.run(digitar_codigo(re.sub(r"\D", "", args[args.index("--codigo") + 1])))
+        codigo, r = asyncio.run(digitar_codigo(codigo_login))
         print(json.dumps(r, ensure_ascii=False))
         return codigo
     if "--texto" in args:

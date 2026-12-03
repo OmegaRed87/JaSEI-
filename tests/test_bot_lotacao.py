@@ -85,7 +85,7 @@ class SemCaixaTests(unittest.TestCase):
         self.assertTrue(sei_bot.US.permitido("servidor", botao="dmp:add"))
 
     def test_sem_caixa_toca_caixa_de_ponta_a_ponta(self):
-        """m2: 📥 Caixa (go:caixa) → /caixa → aviso de lotação pendente, sem montar a caixa."""
+        """m2: 📥 Caixa (go:caixa) → aviso de lotação pendente, sem montar a caixa."""
         self.addCleanup(setattr, sei_bot.N.ATUAL, "chat", getattr(sei_bot.N.ATUAL, "chat", None))   # o roteador grava o chat na thread
         cq = {"id": "1", "data": "go:caixa", "message": {"chat": {"id": 111}, "message_id": 5},
               "from": {"first_name": "X"}}
@@ -104,7 +104,7 @@ class SemCaixaTests(unittest.TestCase):
         self.assertFalse(P("servidor", botao="anl:26180000036710"))
         self.assertFalse(P("servidor", comando="/caixa"))
         self.assertTrue(P("servidor", botao="aj:inicio"))
-        self.assertTrue(P("servidor", botao="go:caixa"))
+        self.assertFalse(P("servidor", botao="go:caixa"))
         self.assertTrue(P("servidor", comando="/processo"))
         self.assertFalse(P("servidor", comando="/buscar"))
         self.assertFalse(P("servidor", comando="/buscar", texto="/buscar pavimentação"))

@@ -164,9 +164,7 @@ CLASSES_PROFUNDA_AUTO = CLASSES_OPUS + ("Elaboração de estudo, projeto ou term
                                 # 2026-11-09: a fila AUTOMÁTICA de profundas (fundo, contínua, virada, rotina) só recebe estas
                                 # classes (nas 3 semanas até 09/11, profunda contínua em outras classes foi a maior linha de
                                 # consumo, ≈ Opus); sem classificação entra. Manual, correção e projeto novo não passam por isto.
-INTERNET_NA_PROFUNDA = True     # 🔬 análise profunda pode pesquisar na internet (normas técnicas, leis, manuais),
-
-                                # sem dados do processo nas buscas; as outras análises e as perguntas, não
+INTERNET_NA_PROFUNDA = True     # 🔬 WebFetch de domínios oficiais na análise profunda
 # Limite semanal e análises minuciosas graduais (de fundo, sem ninguém pedir):
 LIMITE_SEMANAL = None           # o plano tem limite semanal? None = pelo plano da conta logada no Claude Code (limite_semanal():
 
@@ -292,8 +290,7 @@ FERRAMENTAS_BLOQUEADAS = ["Bash", "WebFetch", "WebSearch"]
 # --allowedTools sem caminho. Assim o Claude só lê e grava dentro da pasta em que roda (BASE; a pergunta também lê
 # normas/ e caixa/ por --add-dir) e as regras deny do .claude/settings.json valem lá dentro. Fora dela (ex.:
 # ~/.claude, ~/.bashrc, os serviços do Pi, o Clotildo) tudo é negado: testado em 05/11/2026 com claude -p.
-# A internet da profunda: busca livre, mas o WebFetch só abre domínios oficiais (um texto do processo não consegue
-# mandar o conteúdo dele para um site qualquer).
+# A profunda só pode usar WebFetch nos domínios oficiais listados abaixo.
 DOMINIOS_WEB = ["*.gov.br", "*.leg.br", "*.jus.br", "*.mp.br", "*.edu.br", "*.def.br", "normas.com.br", "*.normas.com.br",
                 "abnt.org.br", "*.abnt.org.br", "confea.org.br", "*.confea.org.br", "crea-go.org.br", "*.crea-go.org.br",
                 "cbic.org.br", "*.cbic.org.br"]

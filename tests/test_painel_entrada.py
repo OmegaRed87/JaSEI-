@@ -87,25 +87,28 @@ class Entrada(unittest.TestCase):
         self.assertIsNone(A.conferir_codigo(r["pedido"], certo, agora=S(6)))   # cedo: recusado
         self.assertTrue(A.conferir_codigo(r["pedido"], certo, agora=S(8)))
 
-    def test_limites_por_matricula_e_endereco(self):
+    def test_limites_por_par_e_endereco(self):
         for i in range(3):
             self.assertEqual(self.pedir(agora=S(i))["situacao"], "enviado")
         n = len(self.msgs)
-        self.assertEqual(self.pedir(agora=S(5))["situacao"], "limite")
+        self.assertEqual(self.pedir(agora=S(5))["situacao"], "enviado")
         self.assertEqual(len(self.msgs), n)
         self.assertEqual(self.pedir(agora=S(3601 + 5))["situacao"], "enviado")   # passou 1 h
         self.msgs.clear()
         for i in range(10):
             self.assertEqual(self.pedir(mat="X%d" % i, agora=S(7000 + i), ip="2.2.2.2")["situacao"], "enviado")
-        self.assertEqual(self.pedir(mat="M123", agora=S(7100), ip="2.2.2.2")["situacao"], "limite")
+        self.assertEqual(self.pedir(mat="M123", agora=S(7100), ip="2.2.2.2")["situacao"], "enviado")
+        self.assertEqual(self.acoes()[-1], "pedido_limite")
         self.assertEqual(self.msgs, [])
 
-    def test_falha_de_envio_nao_conta(self):
+    def test_falha_de_envio_conta_e_mantem_espera(self):
         self.ok = False
         for i in range(5):
-            self.assertEqual(self.pedir(agora=S(i))["situacao"], "falha_envio")
-        self.ok = True
-        self.assertEqual(self.pedir(agora=S(10))["situacao"], "enviado")
+            r = self.pedir(agora=S(i))
+            self.assertEqual(r["situacao"], "enviado")
+            esperado = "aguardando" if i < A.MAX_PEDIDOS_MATRICULA else "vencido"
+            self.assertEqual(A.situacao_do_pedido(r["pedido"], agora=S(i))["situacao"], esperado)
+        self.assertEqual(len(self.msgs), A.MAX_PEDIDOS_MATRICULA)
         self.assertIn("pedido_falha_envio", self.acoes())
 
     def test_link_confirma_so_com_autorizar(self):
@@ -198,13 +201,15 @@ class Entrada(unittest.TestCase):
     def test_limite_por_matricula_vale_para_desconhecida(self):
         for i in range(3):
             self.assertEqual(self.pedir(mat="ZZZ", agora=S(i))["situacao"], "enviado")
-        self.assertEqual(self.pedir(mat="zzz", agora=S(5))["situacao"], "limite")
+        self.assertEqual(self.pedir(mat="zzz", agora=S(5))["situacao"], "enviado")
+        self.assertEqual(self.acoes()[-1], "pedido_limite")
         self.assertEqual(self.msgs, [])
 
     def test_isca_conta_no_limite_do_endereco(self):
         for i in range(10):
             self.assertEqual(self.pedir(mat="U%d" % i, agora=S(i), ip="3.3.3.3")["situacao"], "enviado")
-        self.assertEqual(self.pedir(mat="U99", agora=S(20), ip="3.3.3.3")["situacao"], "limite")
+        self.assertEqual(self.pedir(mat="U99", agora=S(20), ip="3.3.3.3")["situacao"], "enviado")
+        self.assertEqual(self.acoes()[-1], "pedido_limite")
 
     def test_estado_com_formato_errado_nao_levanta(self):
         r = self.pedir()

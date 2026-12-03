@@ -32,8 +32,7 @@ class Conversas(unittest.TestCase):
             sei_bot.RO.tratar({"message_id": 5, "chat": {"id": 222, "type": "private"}, "text": "MinhaSenha123"})
             sei_bot.RO.tratar({"chat": {"id": 222}, "text": "/planilha"})   # vindo de botão: não registra
         textos = [r["texto"] for r in sei_bot.US.ler_conversas("222")]
-        self.assertEqual(len(textos), 1)
-        self.assertNotIn("MinhaSenha123", str(textos))
+        self.assertEqual(textos, [])
 
     def test_senha_redigitada_e_recusado_nao_vao_para_o_registro(self):
         with patch.dict(sei_bot.N.ESPERAS, {222: {"acao": "senha_assinatura", "ate": 9e9}}), \
