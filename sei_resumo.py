@@ -966,8 +966,10 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
             selo = ROTULO_PROFUNDIDADE.get(prof, "")
             if a.get("_anterior"):
                 linhas.append(f"🔄 <b>Há novidades ainda não analisadas</b> · abaixo, a análise anterior ({selo})")
-            elif selo:
-                linhas.append("<b>" + h(re.sub(r"^(\W*)(\w)", lambda m: m.group(1) + m.group(2).upper(), selo)) + ":</b>")
+            elif selo:                            # o tipo de análise feita, com a data
+                icone, _, tipo = selo.replace("análise ", "").partition(" ")
+                quando = re.match(r"\d{4}-(\d{2})-(\d{2})", texto(a.get("analisado_em")))
+                linhas.append(f"{icone} <b>Tipo de análise:</b> {h(tipo)}" + (f" · {quando[2]}/{quando[1]}" if quando else ""))
                 if texto(a.get("confianca")).lower().startswith("baixa"):
                     linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")
             linhas.append("")
@@ -1552,7 +1554,7 @@ def profundidade_de(a):
     return "completa"
 
 
-ROTULO_PROFUNDIDADE = {"triagem": "🧠 triagem", "completa": "🧠 análise", "minuciosa": "🔬 análise aprofundada",
+ROTULO_PROFUNDIDADE = {"triagem": "🧠 triagem", "completa": "🧠 análise completa", "minuciosa": "🔬 análise aprofundada",
                        "minuciosa parcial": "⚠️ análise aprofundada parcial"}
 ICONE_STATUS = {"conforme": "✅", "atencao": "⚠️", "nao_conforme": "❌", "nao_verificavel": "❔"}
 
