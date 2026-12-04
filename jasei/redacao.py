@@ -1465,7 +1465,8 @@ def fechar_revisao(digitos):
             texto = cabecalho + "\n".join(
                 [f"- JUSTIFICADA: {x['texto'][:300]} → {x.get('justificativa', '')}" for x in grupos["justificada"]]
                 + [f"- NÃO PROCEDE: {x['texto'][:300]}" for x in grupos["descartada"]])
-            correcoes.append({"texto": texto[:6000], "por": US.nome_de(N.chat_atual()), "em": r["concluida_em"]})
+            correcoes.append({"texto": texto[:6000], "por": US.nome_de(N.chat_atual()), "em": r["concluida_em"],
+                              **AN.confianca_antes_da_correcao(pasta)})   # 04/12/2026
         if correcoes != lista:
             N._gravar_json_atomico(arq, correcoes, indent=1)
     linhas = [f"📝 <b>Revisão das pendências concluída</b> · {N.esc(r.get('numero', ''))}",

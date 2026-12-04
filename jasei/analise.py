@@ -5,6 +5,7 @@ import functools
 import hashlib
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
+from sei_resumo import RE_LEITURA_FALTOU, cobertura_com_lacunas, ler_json, sem_acento_txt
 from sei_visibilidade import CAMPO_SERVIDORES_DONO, CAMPOS_SERVIDORES, ocorrencias_servidores
 import fcntl
 import json
@@ -346,6 +347,29 @@ def mover_leituras_para_confianca(a):
     return len(leituras)
 
 
+# 04/12/2026: o nível vem antes do motivo, inclusive nos formatos antigos.
+def _partes_da_confianca(a):
+    nivel, *motivos = re.split(r" — | - |:|; ", str(a.get("confianca") or "").strip(), maxsplit=1)
+    nivel = nivel.strip().lower()
+    return ("média" if nivel == "media" else nivel), (motivos[0].strip() if motivos else "")
+
+
+def travar_confianca(a):
+    nivel, motivo = _partes_da_confianca(a)
+    if str(a.get("profundidade") or "").lower().startswith("triag") and nivel != "baixa":
+        motivo = re.sub(r"^triagem\W*", "", motivo, flags=re.I)
+        a["confianca"] = "baixa — triagem" + (f"; {motivo}" if motivo else "")
+        return "triagem"
+    if nivel == "alta" and (RE_LEITURA_FALTOU.search(sem_acento_txt(motivo)) or cobertura_com_lacunas(a)):
+        trava = "a própria análise cita leitura que faltou"
+        a["confianca"] = f"média — {motivo} (rebaixada: {trava})" if motivo else f"média — (rebaixada: {trava})"
+        return trava
+    return ""
+
+
+CONFIANCA_HISTORICO_TRAVA = threading.Lock()
+
+
 def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=None):
     """Grava no analise.json o modelo que o fez e a hora em que foi gravado. 2026-10-24.4: o modelo não tem
     relógio (166 de 200 análises tinham hora inventada, quase sempre "HH:00"); a hora vem do próprio arquivo.
@@ -378,7 +402,22 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
     if servidores:
         a[CAMPO_SERVIDORES_DONO] = [dict(zip(CAMPOS_SERVIDORES, item)) for item in servidores]
     mover_leituras_para_confianca(a)                  # M-20261107-8
+    travada = travar_confianca(a)
     N._gravar_json_atomico(arq, a, indent=2)
+    try:
+        # 04/12/2026: guarda o nível efetivamente gravado para calibração.
+        historico = sei_unidades.raiz() / "estado" / "_confianca_historico.jsonl"
+        nivel, _ = _partes_da_confianca(a)
+        registro = {"numero": so_digitos(str(a.get("numero") or "")) or so_digitos(arq.parent.name),
+                    "unidade": a["unidade"], "em": a["analisado_em"], "profundidade": a.get("profundidade", ""),
+                    "nivel": nivel if nivel in ("alta", "média", "baixa") else "",
+                    "modelo": a.get("modelo", ""), "travada": travada}
+        with CONFIANCA_HISTORICO_TRAVA:
+            historico.parent.mkdir(parents=True, exist_ok=True)
+            with historico.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+    except Exception as e:
+        print(f"(histórico da confiança {arq.parent.name}: {e})", flush=True)
     try:
         R.avisar_pessoal_da_analise(arq, a)            # 2026-11-01.5: 👤 aviso ao gerente/diretor responsável
     except Exception as e:
@@ -2067,6 +2106,29 @@ def so_triagem(numero):
     return N.modulo_resumo().profundidade_de(a) == "triagem"
 
 
+TRIAGENS_POR_NOITE = 20
+
+
+def inscrever_triagens_antigas(limite=TRIAGENS_POR_NOITE):
+    """04/12/2026: triagem antiga parada (sem movimento) nunca ganhava a leitura completa. Completa a fila da noite até
+    `limite` com as triagens da caixa, por prioridade, prazo e tempo na unidade; a cota e a janela da rotina
+    continuam valendo no laço. Não visualizado fica de fora (abrir registra o recebimento)."""
+    resumo = N.modulo_resumo()
+    na_fila = {so_digitos(n) for n in ler_fila_da_noite()}
+    vagas = limite - len(pendentes_da_noite())        # não acumula de uma noite para outra quando falta cota
+    if vagas <= 0:
+        return []
+    candidatas = [v for v in resumo.processos_na_caixa()
+                  if so_digitos(v["Processo"]) not in na_fila
+                  and not (v.get("_fora_comp") or v.get("_erro") or v.get("_nao_vis")) and so_triagem(v["Processo"])]
+    candidatas.sort(key=lambda v: (resumo.ORDEM_PRIORIDADE.get(v["_prio"], 3),
+                                   not resumo.prazo_urgente(v.get("_prazo")), -v["_dias"]))
+    inscritas = [v["Processo"] for v in candidatas[:vagas]]          # número formatado, como o resto da fila
+    if inscritas:
+        guardar_para_a_noite(inscritas)
+    return inscritas
+
+
 def pendentes_da_noite():
     """Da fila da noite, quem ainda espera a análise completa: sem análise desde que entrou na fila, ou só com a
     triagem inicial da verificação de movimentações (2026-11-12.4: ela não dispensa a leitura completa)."""
@@ -2133,6 +2195,11 @@ def cartoes_da_leve(novos, triados):
 
 def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
+    if not recuperacao_diurna:
+        try:
+            inscrever_triagens_antigas()
+        except Exception as e:
+            print(f"(inscrição de triagens antigas: {e})", flush=True)
     antes = ler_fila_da_noite()
     pendentes = pendentes_da_noite()
     fila = list(pendentes)
@@ -2295,6 +2362,12 @@ def acrescentar_aprendizado(linha):
         _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
 
 
+def confianca_antes_da_correcao(pasta):
+    # 04/12/2026: registra o que o servidor tinha em mãos ao corrigir.
+    a = ler_json(pasta / "analise.json")
+    return {f"{k}_antes": a[k] for k in ("confianca", "profundidade") if isinstance(a, dict) and k in a}
+
+
 def _gravar_correcao_do_processo(pasta, texto, por):
     arq = pasta / "correcao.json"
     with TRAVA_CORRECOES:
@@ -2305,7 +2378,7 @@ def _gravar_correcao_do_processo(pasta, texto, por):
         if not isinstance(lista, list):
             lista = []
         lista.append({"texto": texto.strip()[:1500], "por": por,
-                      "em": datetime.now().isoformat(timespec="minutes")})
+                      "em": datetime.now().isoformat(timespec="minutes"), **confianca_antes_da_correcao(pasta)})
         N._gravar_json_atomico(arq, lista, indent=1)
 
 

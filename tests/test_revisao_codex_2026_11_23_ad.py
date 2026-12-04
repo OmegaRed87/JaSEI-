@@ -145,6 +145,7 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
                 AN.guardar_para_a_noite(["novo"])
                 return {}
 
-            with patch.object(AN, "pendentes_da_noite", side_effect=consultar):
+            with (patch.object(AN, "pendentes_da_noite", side_effect=consultar),
+                  patch.object(AN, "inscrever_triagens_antigas", return_value=[])):   # 04/12/2026: só a concorrência
                 AN.analisar_fila_da_noite()
             self.assertEqual(set(AN.ler_fila_da_noite()), {"novo"})

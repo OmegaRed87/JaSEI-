@@ -1267,6 +1267,8 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
         if a:
             prof = profundidade_de(a)
             selo = ROTULO_PROFUNDIDADE.get(prof, "")
+            baixa = texto(a.get("confianca")).lower().startswith("baixa")
+            aviso_no_fim = baixa and (a.get("_anterior") or not selo)
             if a.get("_anterior"):
                 linhas.append(f"🔄 <b>Há novidades ainda não analisadas</b> · abaixo, a análise anterior ({selo})")
             elif selo:                            # o tipo de análise feita, com a data
@@ -1295,8 +1297,10 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                     modelo += f" · esforço {esforco}"
                 linhas.append(f"{icone} <b>Tipo de análise:</b> {h(tipo)}" + (f" ({h(modelo)})" if modelo else "")
                               + (f" · {quando[2]}/{quando[1]}" if quando else ""))
-                if texto(a.get("confianca")).lower().startswith("baixa"):
+                if baixa:
                     linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")
+            if not aviso_no_fim:
+                linhas.append(f"📖 Leitura: {leitura_de(a)}")   # 04/12/2026: junto do tipo e da confiança
             linhas.extend(linha_prioridade_cartao(a, reg))
             linhas.append("")
         if a:                                       # 📨 o que pediram (em citação, para diferenciar)
@@ -1340,8 +1344,9 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                    or linhas_relacionados_auto(v["Processo"], pode_ver=pode_ver))
             if rel:
                 linhas.append(rel)
-            if texto(a.get("confianca")).lower().startswith("baixa") and (a.get("_anterior") or not selo):
+            if aviso_no_fim:
                 linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")   # sem o selo, o aviso fica aqui
+                linhas.append(f"📖 Leitura: {leitura_de(a)}")
         else:
             linhas.append("🧠 <i>Ainda sem análise. Toque em Analisar.</i>")
 
@@ -1880,6 +1885,31 @@ def profundidade_de(a):
     return "completa"
 
 
+# 04/12/2026: leitura que a análise não fez (não "documento ausente", que é falta do interessado)
+RE_LEITURA_FALTOU = re.compile(r"\b(?:nao (?:foi |foram )?(?:lid|abert)|nao abr(?:iu|iram|e|em)\b|ilegiv|sem acesso|cortad)")
+
+
+def cobertura_com_lacunas(a):
+    c = a.get("cobertura")
+    if not isinstance(c, dict):
+        return False
+    return bool(c.get("nao_lidos")) or any(
+        type(c.get(total)) is int and type(c.get(lidos)) is int and c[lidos] < c[total]
+        for total, lidos in (("documentos_total", "documentos_lidos"), ("pranchas_total", "pranchas_conferidas")))
+
+
+def leitura_de(a):
+    if not a:
+        return ""
+    prof = texto(a.get("profundidade")).strip().lower() or profundidade_de(a)
+    if prof.startswith("triag"):
+        return "só a triagem"
+    if (prof == "minuciosa parcial" or cobertura_com_lacunas(a)
+            or RE_LEITURA_FALTOU.search(sem_acento_txt(texto(a.get("confianca"))))):
+        return "parcial"
+    return "completa"
+
+
 ROTULO_PROFUNDIDADE = {"triagem": "🧠 triagem", "completa": "🧠 análise completa", "minuciosa": "🔬 análise aprofundada",
                        "minuciosa parcial": "⚠️ análise aprofundada parcial"}
 ICONE_STATUS = {"conforme": "✅", "atencao": "⚠️", "nao_conforme": "❌", "nao_verificavel": "❔"}
@@ -2269,6 +2299,7 @@ def _processos_na_caixa():
         v["_pedido"] = str((a or {}).get("pedido") or "")
         v["_conf"] = next((n for n in ("alta", "média", "baixa")
                            if sem_acento_txt(str((a or {}).get("confianca", ""))).strip().startswith(sem_acento_txt(n))), "")
+        v["_leitura"] = leitura_de(a)
         v["_nao_vis"] = bool(reg.get("nao_visualizado")) and not reg.get("andamentos")
         v["_fora_comp"] = fora_da_competencia(a) or ""
         v["_erro"] = "Erro na coleta" in (reg.get("observacao") or "") and not reg.get("andamentos")
@@ -2377,8 +2408,11 @@ def linha_da_lista(v):
     pedido = v.get("_pedido") or v.get("Pedido")         # sem a referência do documento na frente (como no relatório)
     if pedido:
         blocos.append(f"📌 <b>Do que se trata</b>\n<i>{h(curto(pedido, 220))}</i>")
-    if CONFIANCA.get(v.get("_conf")):
-        blocos.append(f"🎯 Confiança da análise: {CONFIANCA[v['_conf']]}")
+    confianca = CONFIANCA.get(v.get("_conf"))
+    leitura = v.get("_leitura")
+    if confianca or leitura:
+        blocos.append("\n".join(x for x in (f"🎯 Confiança da análise: {confianca}" if confianca else "",
+                                            f"📖 Leitura: {leitura}" if leitura else "") if x))
     return "\n\n".join(blocos)
 
 
