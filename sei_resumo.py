@@ -420,7 +420,7 @@ CLASSIFICACAO = {   # nome curto e ícone de cada classificação do CLAUDE.md
     "manifestação técnica / informação": ("💬", "Manifestação técnica"),
     "não é competência da unidade (encaminhar)": ("📤", "Encaminhar"),
     "ciência / arquivamento": ("📋", "Ciência / arquivamento"),
-    "outros": ("📄", "Outros"),
+    "outros": ("🗂️", "Outros"),
 }
 
 
@@ -740,7 +740,7 @@ def linha_prioridade_cartao(a, reg, hoje=None):
 
 
 def classificacao_curta(c):
-    icone, curto = CLASSIFICACAO.get((c or "").strip().lower(), ("📄", (c or "").strip()))
+    icone, curto = CLASSIFICACAO.get((c or "").strip().lower(), ("🗂️", (c or "").strip()))
     return icone, curto
 
 
@@ -1104,7 +1104,7 @@ def bloco_id(numero, classe="", espec="", pedido="", espacado=False):
     """As 3 linhas de identificação do processo (só as que existem). 3ª linha em negrito (2026-11-26.6, dono): na
     análise de projeto, o empreendimento (fim da especificação); nos outros pedidos, quem pediu (🙋 secretaria,
     órgão ou pessoa de fora), tirado do pedido da análise; sem isso, o fim da especificação."""
-    icone, classe_curta = classificacao_curta(classe) if classe else ("📄", "")
+    icone, classe_curta = classificacao_curta(classe) if classe else ("🗂️", "")
     quem = "" if eh_projeto(classe) else solicitante_do_pedido(pedido)
     linhas = [numero_clicavel(numero)] + ([""] if espacado else [])
     if quem:
@@ -1185,7 +1185,7 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
             linhas.append(f"📍 Está em <b>{h(reg['unidade_atual'])}</b>"
                           + (f" desde {h(reg.get('unidade_atual_desde', '')[:10])}" if reg.get("unidade_atual_desde") else ""))
         if reg.get("tipo"):
-            linhas.append(f"📄 {h(reg['tipo'])}")
+            linhas.append(f"🗂️ {h(reg['tipo'])}")
     elif saiu:
         saida = saida_corrigida(reg.get("saida") or {})
         tramite = tramite_do_processo(reg, a, ler_json(pasta / "revisao.json"))
@@ -1368,8 +1368,8 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
     if len(texto_final) > limite:      # acima disso o envio perde a formatação: recolhe o que é menos urgente,
         anteriores = len(linhas)
         linhas = [x for x in linhas if not x.startswith(("<blockquote expandable>📋 <b>Pedidos anteriores",
-                                                          "<blockquote expandable>📄 <b>Processos relacionados",
-                                                          "<blockquote expandable>📄 <b>Possíveis relacionados",
+                                                          "<blockquote expandable>🗂️ <b>Processos relacionados",
+                                                          "<blockquote expandable>🗂️ <b>Possíveis relacionados",
                                                           "<blockquote expandable>ℹ️"))]   # na ordem: anteriores,
         if len(linhas) < anteriores:
             linhas.append("<i>Parte dos detalhes (como pedidos anteriores) não coube nesta mensagem. "
@@ -1530,7 +1530,7 @@ def linhas_relacionados(a, maximo=6, *, pode_ver=None):
         itens.append(identificacao_processo(r["processo"])
                      + (f"\n📍 {h(r['situacao'])}" if r.get("situacao") else "")
                      + (f"\n💡 <i>{h(curto(r.get('motivo', ''), 160))}</i>" if r.get("motivo") else ""))
-    return (f"<blockquote expandable>📄 <b>Processos relacionados ({len(rel)})</b>\n\n"
+    return (f"<blockquote expandable>🗂️ <b>Processos relacionados ({len(rel)})</b>\n\n"
             + f"\n{DIVISOR}\n".join(itens) + "</blockquote>")
 
 
@@ -1554,7 +1554,7 @@ def linhas_relacionados_auto(numero, maximo=5, *, pode_ver=None):
     itens = [identificacao_processo(r["processo"])
              + ("\n⭐ <b>Provável</b>" if r['nivel'] == 'provável' else "") + f"\n📍 {h(r['situacao'])}"
              + f"\n💡 <i>{h(curto(r['motivo'], 160))}</i>" for r in rel[:maximo]]
-    return (f"<blockquote expandable>📄 <b>Possíveis relacionados ({len(rel)}, achados automaticamente)</b>\n\n"
+    return (f"<blockquote expandable>🗂️ <b>Possíveis relacionados ({len(rel)}, achados automaticamente)</b>\n\n"
             + f"\n{DIVISOR}\n".join(itens)
             + "\n\n<i>Achados por regras (citação, contrato, endereço, palavras-chave): conferir.</i></blockquote>")
 

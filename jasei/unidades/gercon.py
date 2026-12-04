@@ -873,7 +873,7 @@ def _enviar_orcamento(numero, r, sug, digitos):
              if dec else []) + [
         N.b("📎 Juntar ao SEI", f"oj:sei:{digitos}")]
     N.enviar(texto_orcamento(numero, r, sug), html=True,
-           botoes=CM._filtrar([[x] for x in acoes] + [[N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]))
+           botoes=CM._filtrar([[x] for x in acoes] + [[N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]))
     if len(_alertas_orcamento(r)) > LIMITE_ALERTAS:
         try:
             arq = Path(r["planilhas"]["onerado"]).parent / "alertas.txt"
@@ -1267,7 +1267,7 @@ def lista_decisoes(digitos, pagina=1, msg_id=None):
                         N.b("▶️", f"od:lst:{digitos}:{min(paginas, pagina + 1)}"),
                         N.b("⏭️", f"od:lst:{digitos}:{paginas}")])
     teclado.append([N.b("🔁 Refazer com as decisões", f"od:gen:{digitos}")])
-    teclado.append([N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
+    teclado.append([N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     botoes = CM._filtrar(teclado)
     if msg_id:
         N.editar(msg_id, "\n".join(l), html=True, botoes=botoes)
@@ -1750,7 +1750,7 @@ def tratar_botao_orcar(acao, resto, msg_id):
     elif acao == "oj" and sub == "x":           # antes caía no op:x ("Orçamento cancelado"), que assustava (agy r4 U4)
         N.editar(msg_id, "✖️ Não juntei nada ao SEI. As planilhas do orçamento continuam salvas.",
                  botoes={"inline_keyboard": [[N.b("📐 Orçar projeto", f"op:ini:{digitos}"),
-                                              N.b("📄 Cartão", f"pc:{digitos}")]]})
+                                              N.b("🗂️ Cartão", f"pc:{digitos}")]]})
     elif acao == "oj" and sub == "ok":
         N.editar(msg_id, "📎 Conferindo a versão final e juntando ao SEI…")
         N.em_thread(juntar_ao_sei, digitos)

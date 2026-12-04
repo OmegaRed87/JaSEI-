@@ -753,7 +753,8 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
                             pode_ver=filtro, diretorio=Path(pasta))
                     if not msgs_ch or not recorte_ainda_autorizado(ch, filtro):
                         continue
-                    ok = all(N.enviar(m, html=True, chat=ch, enriquecer=filtro is None) for m in msgs_ch)
+                    ok = all(N.enviar(texto, html=True, chat=ch, enriquecer=filtro is None, botoes=botoes)
+                             for texto, botoes in msgs_ch)
                     pdf_ok = bool(pdf_ch and enviar_pdf(ch, pdf_ch, legenda_diario(pdf_ch)))
                 except Exception as e:
                     N.evento("erro", onde="entrega_relatorio_diario",

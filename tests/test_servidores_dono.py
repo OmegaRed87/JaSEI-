@@ -189,10 +189,10 @@ class ServidoresDonoTests(unittest.TestCase):
             with patch.object(nucleo, "SERVIDORES_DONO_ATIVO", False), patch.object(diario, "servidores_na_janela") as ler:
                 msgs, _, _ = diario.gerar(pdf=False, destinatario=DONO)
                 ler.assert_not_called()
-            self.assertNotIn(diario.TITULO_SERVIDORES, "\n".join(msgs))
+            self.assertNotIn(diario.TITULO_SERVIDORES, "\n".join(texto for texto, _ in msgs))
             (self.pasta / "analise.json").unlink()
             msgs, _, _ = diario.gerar(pdf=False, destinatario=DONO)
-            self.assertNotIn(diario.TITULO_SERVIDORES, "\n".join(msgs))
+            self.assertNotIn(diario.TITULO_SERVIDORES, "\n".join(texto for texto, _ in msgs))
 
     def test_campo_privado_fora_do_cartao_pergunte_planilha_e_painel(self):
         self.gravar(self.pasta / "analise_anterior.json", self.analise)

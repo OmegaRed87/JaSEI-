@@ -151,7 +151,7 @@ def anotar_obs_gestao(digitos, texto):
             hist[-1]["obs"] = re.sub(r"\s+", " ", texto).strip()[:300]
             _gravar_gestao(r, dados)
     N.enviar("📝 Observação anotada na última mudança." if hist else "Não há mudança para anotar.",
-           botoes={"inline_keyboard": [[N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
+           botoes={"inline_keyboard": [[N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def responsaveis_possiveis():
@@ -182,7 +182,7 @@ def menu_gestao(digitos, msg_id, topo=""):
         teclado.append([N.b("👤 Resp.", f"gr:{digitos}"), N.b("📋 Hist.", f"gh:{digitos}"), N.b("✏️ Obs.", f"gob:{digitos}")])
     else:
         teclado.append([N.b("👤 Responsável", f"gr:{digitos}"), N.b("📋 Histórico", f"gh:{digitos}")])
-    teclado.append([N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
+    teclado.append([N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     teclado = {"inline_keyboard": teclado}
     N.editar(msg_id, texto_msg, botoes=teclado) if msg_id else N.enviar(texto_msg, html=True, botoes=teclado)
 

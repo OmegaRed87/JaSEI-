@@ -546,7 +546,7 @@ def mostrar_novo(nid, msg_id=None):
     else:
         linhas = ["🆕 <b>Novo processo</b>\n",
                   N.identificacao_processo(n["numero"]) + "\n" if n.get("numero") else "🔎 Em conferência\n",
-                  f"📄 Tipo: {N.esc(n.get('tipo_processo'))}", f"📝 Especificação: {N.esc(n.get('especificacao'))}",
+                  f"🗂️ Tipo: {N.esc(n.get('tipo_processo'))}", f"📝 Especificação: {N.esc(n.get('especificacao'))}",
                   f"🙋 {N.esc(n.get('interessado') or 'sem interessado')}"]
     if n.get("resumo"):
         linhas.append(f"\n<blockquote expandable>{N.esc(str(n['resumo'])[:600])}</blockquote>")
@@ -570,7 +570,7 @@ def mostrar_novo(nid, msg_id=None):
                    [N.b("✖️ Cancelar", f"np:x:{nid}")]]
     elif n.get("numero"):
         teclado = ([[N.b(f"📎 Incluir ({len(faltam)})", f"np:re:{nid}")]] if faltam else []) + \
-                  [[N.b("📄 Cartão", f"pc:{so_digitos(n['numero'])}"), N.b("🏠 Início", "aj:inicio")]]
+                  [[N.b("🗂️ Cartão", f"pc:{so_digitos(n['numero'])}"), N.b("🏠 Início", "aj:inicio")]]
     else:
         teclado = [[N.b("✅ Criar processo", f"np:ok:{nid}")],
                    [N.b("✏️ Corrigir", f"np:ed:{nid}"), N.b("📎 Mais arquivos", f"np:mais:{nid}")],
@@ -802,7 +802,7 @@ def tratar_botao_novo(acao, resto, msg_id):
         novo_comecar(msg_id)
     elif sub == "ja":                                # processo já montado no SEI
         N.ESPERAS[N.chat_atual()] = {"acao": "novo_existente", "extra": "", "ate": time.time() + 1800}
-        N.enviar("📄 Mande o <b>número do processo</b> que já existe no SEI (com ou sem pontuação).", html=True,
+        N.enviar("🗂️ Mande o <b>número do processo</b> que já existe no SEI (com ou sem pontuação).", html=True,
                botoes=MN.teclado("Ex.: 26.18.000001234-5"))
     elif sub == "tp":                                # tipo já usado
         nid, _, i = nid.partition(":")

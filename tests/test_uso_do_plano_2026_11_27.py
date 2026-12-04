@@ -444,7 +444,7 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
     def test_avisar_uso_claude_quebra_em_10_itens_mesmo_curtos(self):
         CC.ler(criar=True)
         bloco_mock = MagicMock()
-        bloco_mock.identificacao_processo.return_value = "<b>26.18.000000001-0</b>\n📄 P\n<b>X</b>"
+        bloco_mock.identificacao_processo.return_value = "<b>26.18.000000001-0</b>\n🗂️ P\n<b>X</b>"
         with patch.object(N, "modulo_resumo", return_value=bloco_mock):
             for i in range(11):
                 AN.USO_MODELO.instrucao = f"Argumento: 26.18.0000000{i + 10:02d}-0"   # o mesmo processo somaria numa linha

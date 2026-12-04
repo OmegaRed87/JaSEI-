@@ -402,7 +402,7 @@ def alertar_uso(chat, acao, detalhe):
         pass
 
 
-ICONE_ATIVIDADE = {"/caixa": "📥", "/processo": "📄", "/buscar": "🔎", "/docs": "📎", "/doc": "📎", "/novidades": "📋",
+ICONE_ATIVIDADE = {"/caixa": "📥", "/processo": "🗂️", "/buscar": "🔎", "/docs": "📎", "/doc": "📎", "/novidades": "📋",
                    "/varrer": "🔄", "/analisar": "🧠", "/planilha": "📊", "/status": "⏳", "botão": "•", "texto": "💬",
                    "documento": "📎", "acesso": "🔑"}
 

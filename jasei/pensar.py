@@ -207,7 +207,7 @@ def _abrir(digitos: str, msg_id=None, *, recomecar=False) -> None:
     numero = N.modulo_resumo().formatar_numero(digitos)
     texto = (f"🤔 <b>Pensar junto</b> · {N.identificacao_processo(numero)}\n"
              "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá.")
-    linhas = [[N.b("🚪 Sair", f"pjs:{digitos}"), N.b("📄 Cartão", f"pc:{digitos}")]]
+    linhas = [[N.b("🚪 Sair", f"pjs:{digitos}"), N.b("🗂️ Cartão", f"pc:{digitos}")]]
     if turnos:
         data = datetime.fromisoformat(turnos[0]["em"]).strftime("%d/%m")
         mensagens = N.plural(len(turnos), "mensagem", "mensagens")

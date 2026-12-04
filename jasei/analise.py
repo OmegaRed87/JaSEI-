@@ -1494,7 +1494,7 @@ def enviar_conferencia(numero, pasta=None):
         return
     digitos = so_digitos(numero)
     N.enviar(texto_conferencia(numero, conf), html=True,
-           botoes=CM._filtrar([[N.b("🔄 Extrair de novo", f"cc:{digitos}:novo"), N.b("📄 Cartão", f"pc:{digitos}")]]))
+           botoes=CM._filtrar([[N.b("🔄 Extrair de novo", f"cc:{digitos}:novo"), N.b("🗂️ Cartão", f"pc:{digitos}")]]))
     xlsx = pasta / "conferencia_calculos.xlsx" if pasta else None
     if xlsx and xlsx.exists():
         N.enviar_arquivo(xlsx, f"📊 Conferência dos cálculos · {N.identificacao_processo(numero, html=False)}")
@@ -1591,7 +1591,7 @@ def mostrar_medicao(digitos):
     except Exception:
         N.enviar(f"Ainda não há conferência de medição do processo {numero}.",
                botoes={"inline_keyboard": [[N.b("📏 Conferir", f"mdc:{digitos}")],
-                                           [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
+                                           [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
         return
     import html as _html
     h = _html.escape
@@ -1624,7 +1624,7 @@ def mostrar_medicao(digitos):
     texto = N.modulo_resumo().limitar_itens(N.com_assunto(titulo), [N.com_assunto(linha) for linha in linhas])
     N.enviar(texto, html=True,
            botoes={"inline_keyboard": [[N.b("🔄 Reconferir", f"mdc:{digitos}:novo")],
-                                       [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
+                                       [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def conferir_medicao(digitos, refazer=False):
@@ -1941,10 +1941,10 @@ def mostrar_revisao(digitos, enviar_arquivo_md=True):
     if not c:
         N.enviar("Ainda não há revisão processual deste processo.",
                botoes={"inline_keyboard": [[N.b("🔎 Revisar", f"rv:{digitos}")],
-                                           [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
+                                           [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
         return
     N.enviar(c["texto"], html=True, botoes={"inline_keyboard": [[N.b("🔄 Refazer", f"rv:{digitos}")],
-                                                                [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
+                                                                [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
     if enviar_arquivo_md:
         md = r.revisao_markdown(digitos)
         if md:
@@ -2117,12 +2117,12 @@ def cartoes_da_leve(novos, triados):
             linhas.append(f"{i}. {N.identificacao_processo(numero)}")      # 2026-11-26.6: bloco + divisor
             espec = N.especificacao_processo(numero)
             rotulo = f"{i}. {espec}" if espec else str(i)
-            botoes.append(N.b(f"📄 {rotulo[:20]}", f"pc:{so_digitos(numero)}"))
+            botoes.append(N.b(f"🗂️ {rotulo[:20]}", f"pc:{so_digitos(numero)}"))
         R = N.modulo_resumo()
         mostrados = len(linhas)
         while mostrados > 1 and len(R.ENTRE_ITENS.join(linhas[:mostrados])) > 3500:   # corta em item inteiro
             mostrados -= 1
-        texto = "📄 <b>Cartões dos processos</b>\n\n" + R.ENTRE_ITENS.join(linhas[:mostrados])
+        texto = "🗂️ <b>Cartões dos processos</b>\n\n" + R.ENTRE_ITENS.join(linhas[:mostrados])
         if len(alvos) > mostrados:
             texto += f"\n\n<i>… e mais {len(alvos) - mostrados}. Veja em 📥 Caixa.</i>"
         vis = botoes[:mostrados]
@@ -2337,7 +2337,7 @@ def salvar_correcao(digitos, texto):
     N.enviar("✅ Correção guardada. Ela vale para a próxima análise deste processo e entra na lista de aprendizados "
            "que o Claude consulta nos outros.",
            botoes={"inline_keyboard": [[N.b("🧠 Reanalisar", f"anl:{digitos}")],
-                                       [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
+                                       [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 def fila_revisoes_saida():

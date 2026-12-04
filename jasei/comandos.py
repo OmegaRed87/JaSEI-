@@ -494,7 +494,7 @@ def enviar_completo(numero):
     for i, m in enumerate(msgs):
         fim = i == len(msgs) - 1
         teclado = ([[N.b(f"⚖️ Normas citadas ({n_normas})", f"nc:{d}")]] if n_normas else []) + \
-                  [[N.b("📎 Documentos", f"dc:{d}:1:"), N.b("📄 Cartão", f"pc:{d}")], [N.b("📥 Caixa", "go:caixa")]]
+                  [[N.b("📎 Documentos", f"dc:{d}:1:"), N.b("🗂️ Cartão", f"pc:{d}")], [N.b("📥 Caixa", "go:caixa")]]
         N.enviar(m, html=True, botoes={"inline_keyboard": teclado} if fim else None)
         time.sleep(0.4)
 
@@ -511,7 +511,7 @@ def enviar_normas(numero):
     d = so_digitos(numero)
     for i, m in enumerate(msgs):
         fim = i == len(msgs) - 1
-        N.enviar(m, html=True, botoes={"inline_keyboard": [[N.b("📄 Cartão", f"pc:{d}"), N.b("🏠 Início", "aj:inicio")]]}
+        N.enviar(m, html=True, botoes={"inline_keyboard": [[N.b("🗂️ Cartão", f"pc:{d}"), N.b("🏠 Início", "aj:inicio")]]}
                if fim else None)
         time.sleep(0.4)
 

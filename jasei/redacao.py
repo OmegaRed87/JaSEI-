@@ -602,7 +602,7 @@ def mostrar_minuta(mid, msg_id=None):
             linha_acoes.append(N.b("⚖️ Justificativas", f"mf:{mid}"))
         teclado.append(linha_acoes)
     teclado.append([N.b("✖️ Descartar", f"mx:{mid}")])     # destrutivo: sozinho na fileira
-    teclado.append([N.b("📄 Cartão", f"pc:{mid.split('_')[0]}"), N.b("🏠 Início", "aj:inicio")])
+    teclado.append([N.b("🗂️ Cartão", f"pc:{mid.split('_')[0]}"), N.b("🏠 Início", "aj:inicio")])
     nivel = US.nivel_de(N.chat_atual())
     teclado = [[x for x in l if US.permitido(nivel, botao=x["callback_data"])] for l in teclado]
     botoes = {"inline_keyboard": [l for l in teclado if l]}

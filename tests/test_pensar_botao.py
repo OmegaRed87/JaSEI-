@@ -54,7 +54,7 @@ class PensarBotao(unittest.TestCase):
         self.enviar.assert_called_once_with(
             f"🤔 <b>Pensar junto</b> · {NUMERO}\n"
             "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá.",
-            html=True, botoes={"inline_keyboard": [[N.b("🚪 Sair", f"pjs:{D}"), N.b("📄 Cartão", f"pc:{D}")]]},
+            html=True, botoes={"inline_keyboard": [[N.b("🚪 Sair", f"pjs:{D}"), N.b("🗂️ Cartão", f"pc:{D}")]]},
         )
 
     def test_abrir_processo_restrito_nega(self):

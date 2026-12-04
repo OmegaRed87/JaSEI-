@@ -210,7 +210,7 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
         base = {"numero": num, "assunto": reg.get("especificacao") or reg.get("tipo", ""), "tipo": reg.get("tipo", ""),
                 "classe": a.get("classificacao", ""), "prioridade": R.prioridade_de(a, reg),
                 "confianca": S.confianca_curta(a) if a else "", "profundidade": R.profundidade_de(a),
-                "atribuido": "", "pasta": pasta}
+                "pedido": a.get("pedido"), "atribuido": "", "pasta": pasta}
         ultima = next((q for q in reversed(ps) if q.get("saida")), None)   # a revisão processual é da última saída
         for p in ps:
             if dentro(p.get("chegada")):
@@ -220,6 +220,8 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
                 d["saidas"].append({**base, **{k: p.get(k) for k in ("saida", "usuario", "usuario_nome", "como",
                                                                      "destino", "nivel", "nivel_motivo", "lead",
                                                                      "fonte_saida", "registro")},
+                                    "documento_gerest": a.get("documento_gerest") if p is ultima else None,
+                                    "provavel_resposta": a.get("provavel_resposta") if p is ultima else None,
                                     "revisao": S.revisao_da_saida(pasta, p["saida"])[0] if pasta and p is ultima else "sem revisão",
                                     "resposta": S.resposta_da_saida(pasta if p is ultima else None, p["saida"],
                                                                     a if p is ultima else {})})
@@ -365,9 +367,6 @@ def aviso_coleta(d):
 
 
 # ------------------------------------------------------------ texto (Telegram)
-# 2026-10-23.2: mensagem enxuta, escrita para a chefia da unidade entender o dia sem conhecer o robô: resumo em
-# frases, o que pede atenção, chegadas e saídas numa linha cada, a equipe e os ausentes. O detalhe fica no PDF
-# (/relatorio dia) e na planilha (/planilha). O número do processo vai em <code>: um toque copia para o SEI.
 MAX_LINHAS_MSG = 10             # chegadas e saídas listadas na mensagem; o resto vira "e mais N"
 
 
@@ -404,9 +403,25 @@ def nivel_resposta(x):
     return (x.get("resposta") or {}).get("nivel", "nao_revisada")
 
 
-ROTULO_RESPOSTA = {"correta": ("✅", "resposta correta"), "ressalvas": ("✅", "resposta correta, com ressalva"),
+ROTULO_RESPOSTA = {"correta": ("✅", "resposta correta"), "ressalvas": ("⚠️", "resposta correta, com ressalva"),
                    "incorreta": ("❌", "resposta com problema"), "nao_revisada": ("❔", "resposta ainda não conferida"),
                    "sem_registro": ("🔴", "saída sem registro no SEI")}
+
+
+CONFIANCA = {"alta": "🟢🟢🟢 alta", "média": "🟡🟡⚪ média", "baixa": "🔴⚪⚪ baixa"}
+CONFIANCA_SAIDA = {"correta": "alta", "ressalvas": "média", "incorreta": "baixa"}
+RESUMO_SAIDAS = {"correta": ("correta", "corretas"), "ressalvas": ("com ressalva", "com ressalva"),
+                 "incorreta": ("com problema", "com problema"),
+                 "nao_revisada": ("a conferir", "a conferir"), "sem_registro": ("sem registro", "sem registro")}
+
+
+def resumo_saidas(saidas):
+    contagem = {}
+    for x in saidas:
+        nivel = nivel_resposta(x)
+        contagem[nivel] = contagem.get(nivel, 0) + 1
+    return " · ".join(f"{ROTULO_RESPOSTA[nivel][0]} {plural(contagem[nivel], *rotulos)}"
+                      for nivel, rotulos in RESUMO_SAIDAS.items() if contagem.get(nivel))
 
 
 def frase_resumo(d):
@@ -498,26 +513,48 @@ def linha_chegada(x):
         origem = "reaberto na unidade" if x["entrada"] == "reabertura" else "criado na unidade"
     else:
         origem = "ainda não aberto na unidade"
-    extra = ["📥 " + origem[:1].upper() + origem[1:]]      # 2026-11-26.6: uma informação por linha
+    extra = []
+    prioridade = x.get("prioridade")
+    if prioridade in R.ICONE_PRIORIDADE:
+        extra.append(f"{R.ICONE_PRIORIDADE[prioridade]} Prioridade {h(prioridade.replace('media', 'média'))}")
+    extra.append("📥 " + origem[:1].upper() + origem[1:])
     if origem != "ainda não aberto na unidade":           # não visualizado: ainda não recebido, sem atribuição
         extra.append(("👤 Com atribuição" if x["atribuido"] == "Sim" else f"👤 Atribuído a {h(x['atribuido'])}")
                      if x.get("atribuido") else "👤 Sem responsável")
     if x.get("afastamento"):
         extra.append(f"📅 {h(x['afastamento'])}")
+    if x.get("pedido"):
+        extra.append(f"📌 <i>{h(R.curto(x['pedido'], 220))}</i>")   # 💬 já é o ícone de "Manifestação técnica"
+    confianca = CONFIANCA.get(x.get("confianca"))
+    if confianca:
+        extra.append(f"🎯 Confiança da análise: {confianca}")
     return "\n".join([identificacao(x)] + extra)
 
 
 def linha_saida(x, nomes):
     quem = nome(x.get("usuario"), nomes) or R.nome_curto(x.get("usuario_nome", ""))
-    ic, rot = ROTULO_RESPOSTA.get(nivel_resposta(x), ("❔", "resposta ainda não conferida"))
+    nivel = nivel_resposta(x)
+    ic, rot = ROTULO_RESPOSTA.get(nivel, ROTULO_RESPOSTA["nao_revisada"])
     destino = unidade_curta(x.get("destino", ""))
     acao = (f"Concluído na {unidade_curta(_unidade())}" if x.get("como") == "Concluído" else f"Enviado para {destino}" if destino
             else (x.get("como") or "saiu").lower())
     nota = (x.get("registro") or {}).get("nota")
     if nota:
         acao += f" ({R.curto(nota, 90)})"
-    return (f"{identificacao(x)}\n📤 {h(acao)}" + (f" por {h(quem)}" if quem else "")
-            + f"\n{ic} <i>{rot}</i>")
+    linhas = [identificacao(x), f"📤 {h(acao)}" + (f" por {h(quem)}" if quem else "")]
+    doc = x.get("documento_gerest") or {}
+    documento = doc.get("documento") or doc.get("tipo")
+    if documento:
+        atende = R.atende_de(x)
+        linhas.append(f"📝 {h(documento)}" + (f" · atende: {h(atende)}" if atende else ""))
+    feito = doc.get("observacao") or x.get("provavel_resposta")
+    if feito:
+        linhas.append(f"🛠️ <i>O que foi feito: {h(R.curto(feito, 220))}</i>")
+    ponto = (x.get("resposta") or {}).get("ponto")
+    linhas.append(f"{ic} <i>{rot}</i>" + (f" · <i>{h(R.curto(ponto, 160))}</i>" if ponto else ""))
+    confianca = CONFIANCA.get(CONFIANCA_SAIDA.get(nivel), "⚪⚪⚪ ainda não avaliada")
+    linhas.append(f"🎯 Confiança na saída: {confianca}")
+    return "\n".join(linhas)
 
 
 def lista(titulo, itens, fazer):
@@ -534,18 +571,19 @@ def lista(titulo, itens, fazer):
     return b
 
 
-def linha_servidor(u, s, nomes):
-    partes = []
-    if s["saidas"]:
-        partes.append(plural(s["saidas"], "saída", "saídas"))
-    if s["gerados"]:
-        partes.append(plural(len(s["gerados"]), "documento", "documentos"))
-    if s["assinados"]:
-        partes.append(plural(s["assinados"], "assinatura", "assinaturas"))
-    if s["externos"]:
-        partes.append(plural(s["externos"], "anexo", "anexos"))
-    return (f"• {h(nome(u, nomes) or 'sem usuário')}: {', '.join(partes) or 'movimentou processos'}"
-            f" <i>({plural(len(s['processos']), 'processo', 'processos')})</i>")
+def linha_servidor(u, s, nomes, maior):
+    n = len(s["processos"])
+    azuis = max(1, round(5 * n / maior)) if n else 0
+    barra = "🟦" * azuis + "▫️" * (5 - azuis)
+    partes = [f"{icone} {plural(qtd, um, varios)}" for qtd, icone, um, varios in (
+        (s["saidas"], "📤", "saída", "saídas"), (len(s["gerados"]), "📝", "doc", "docs"),
+        (s["assinados"], "✍️", "assinatura", "assinaturas"), (s["externos"], "📎", "anexo", "anexos"),
+    ) if qtd]
+    linhas = [f"<b>{h(nome(u, nomes) or 'sem usuário')}</b>",
+              f"{barra} <b>{plural(n, 'processo', 'processos')}</b>"]
+    if partes:
+        linhas.append(" · ".join(partes))
+    return "\n".join(linhas)
 
 
 TITULO_SERVIDORES = "Servidores (só para você)"
@@ -576,51 +614,58 @@ def servidores_na_janela(ini, fim):
 
 
 def blocos(d, alerta="", *, servidores=()):
-    """O relatório em pedaços de HTML; montar_mensagens junta os pedaços em mensagens do Telegram."""
+    """Pedaços de HTML agrupados em chegadas, saídas e equipe."""
     nomes = d["nomes"]
     data = titulo_dos_dias(d["dias"]) or "Sem dia útil na janela"
-    b = [f"📊 <b>Relatório diário · {h(unidade_curta(_unidade()))}</b>\n<i>{h(data)}</i>\n\n"
-         f"📥 {plural(len(d['chegadas']), 'entrada', 'entradas')} · 📤 {plural(len(d['saidas']), 'saída', 'saídas')}"]
+    chegadas = [f"📊 <b>Relatório diário · {h(unidade_curta(_unidade()))}</b>\n📅 <i>{h(data)}</i>\n\n"
+                f"📥 {plural(len(d['chegadas']), 'entrada', 'entradas')} · 📤 {plural(len(d['saidas']), 'saída', 'saídas')}"]
     if servidores:
-        b.append(f"\n👤 <b>{TITULO_SERVIDORES}</b>")
+        chegadas.append(f"\n👤 <b>{TITULO_SERVIDORES}</b>")
         for numero, unidade, itens in servidores:
-            b.append(f"{R.numero_clicavel(numero)} · {h(unidade)}")
-            b.extend(f"• <b>{h(servidor)}</b> — {h(como)}\n<i>{h(documento)}</i>"
+            chegadas.append(f"{R.numero_clicavel(numero)} · {h(unidade)}")
+            chegadas.extend(f"• <b>{h(servidor)}</b> — {h(como)}\n<i>{h(documento)}</i>"
                      for servidor, como, documento in itens)
     atencao = pede_atencao(d)
     if alerta or atencao:
         itens = ([alerta] if alerta else []) + atencao[:MAX_LINHAS_MSG]
-        b.append("\n\n🔎 <b>Atenção hoje</b>\n\n" + itens[0])
-        b.extend(itens[1:])
+        chegadas.append("\n\n🔎 <b>Atenção hoje</b>\n\n" + itens[0])
+        chegadas.extend(itens[1:])
         if len(atencao) > MAX_LINHAS_MSG:
-            b.append(f"<i>… e mais {len(atencao) - MAX_LINHAS_MSG} (lista completa no PDF, a pedido)</i>")
-    b += lista(f"\n\n📥 <b>Chegaram ({len(d['chegadas'])})</b>", d["chegadas"], linha_chegada)
-    b += lista(f"\n\n📤 <b>Saíram ({len(d['saidas'])})</b>", d["saidas"], lambda x: linha_saida(x, nomes))
+            chegadas.append(f"<i>… e mais {len(atencao) - MAX_LINHAS_MSG} (lista completa no PDF, a pedido)</i>")
+    chegadas += lista(f"\n\n📥 <b>Chegaram ({len(d['chegadas'])})</b>", d["chegadas"], linha_chegada)
+    titulo = f"📤 <b>Saíram ({len(d['saidas'])})</b>\n{resumo_saidas(d['saidas'])}"
+    saidas = lista(titulo, d["saidas"], lambda x: linha_saida(x, nomes))
     if d["termos"]:
-        b.append(f"\n✅ <b>Aprovações de projeto concluídas ({len(d['termos'])})</b>")
-        for x in d["termos"]:
-            b.append(f"\n{identificacao(x)}\n✅ {h(x['nome'])} assinado em {x['data_final']:%d/%m}")
+        saidas.append(f"\n✅ <b>Aprovações de projeto concluídas ({len(d['termos'])})</b>")
+        for i, x in enumerate(d["termos"]):
+            separador = R.ENTRE_ITENS if i else "\n"
+            saidas.append(f"{separador}{identificacao(x)}\n✅ {h(x['nome'])} assinado em {x['data_final']:%d/%m}")
     if d["sobrestados"] or d["retomados"]:
-        b.append("\n⏳ <b>Sobrestamentos</b> (processo parado à espera de outra providência)")
-        for x in d["sobrestados"]:
-            b.append(f"\n{identificacao(x)}\n⏸️ Sobrestado"
+        saidas.append("\n⏳ <b>Sobrestamentos</b> (processo parado à espera de outra providência)")
+        for i, x in enumerate(d["sobrestados"]):
+            separador = R.ENTRE_ITENS if i else "\n"
+            saidas.append(f"{separador}{identificacao(x)}\n⏸️ Sobrestado"
                      + (f" por {h(nome(x['usuario'], nomes))}" if not d.get("geral") else "")
                      + (f"\n<i>{h(R.curto(x['motivo'], 120))}</i>" if x.get("motivo") else ""))
-        for x in d["retomados"]:
-            b.append(f"\n{identificacao(x)}\n▶️ Retomado"
+        for i, x in enumerate(d["retomados"]):
+            separador = R.ENTRE_ITENS if i or d["sobrestados"] else "\n"
+            saidas.append(f"{separador}{identificacao(x)}\n▶️ Retomado"
                      + (f" por {h(nome(x['usuario'], nomes))}" if not d.get("geral") else ""))
+    equipe = []
     gente = gente_do_dia(d)
     if gente:
-        b.append("\n👤 <b>Equipe</b>\n" + "\n".join(linha_servidor(u, s, nomes) for u, s in gente))
+        maior = max(len(s["processos"]) for _, s in gente)
+        equipe.append("👥 <b>Atuação da equipe</b>")
+        equipe.extend("\n" + linha_servidor(u, s, nomes, maior) for u, s in gente)
     if d.get("geral") and d["totais"].get("atribuicoes"):
-        b.append(f"\n📋 Distribuídos: {d['totais']['atribuicoes']}")
+        equipe.append(f"\n📋 Distribuídos: {d['totais']['atribuicoes']}")
     elif d["atribuicoes"]:
         dist = ", ".join(f"{h(nome(u, nomes))} {n}" for u, n in sorted(d["atribuicoes"].items(), key=lambda kv: -kv[1]))
-        b.append(f"\n📋 Distribuídos: {d['totais'].get('atribuicoes', 0)} ({dist})")
+        equipe.append(f"\n📋 Distribuídos: {d['totais'].get('atribuicoes', 0)} ({dist})")
     if d["ausentes"]:
-        b.append("\n📅 <b>Ausentes hoje</b>: " + "; ".join(h(texto_ausente(n, p)) for n, p in d["ausentes"]))
-    b.append("\n<i>A planilha completa da caixa sai quando você pedir: /planilha</i>")
-    return b
+        equipe.append("\n📅 <b>Ausentes hoje</b>: " + "; ".join(h(texto_ausente(n, p)) for n, p in d["ausentes"]))
+    equipe.append("\n<i>A planilha completa da caixa sai quando você pedir: /planilha</i>")
+    return chegadas, saidas, equipe
 
 
 # ------------------------------------------------------------ PDF (modelos/relatorio_gerest.tex)
@@ -798,8 +843,56 @@ def montar_mensagens(pedacos, limite=LIMITE_MSG):
     return msgs
 
 
+def botoes_processos(texto, candidatos, pode_ver):
+    botoes = []
+    vistos = set()
+    for numero, icone in candidatos:
+        if not NUMERO_SEI.fullmatch(numero):
+            continue
+        digitos = R.so_digitos(numero)
+        # Confira a identificação renderizada após o recorte e o corte por tamanho.
+        if (digitos in vistos or sem_referencias(numero, pode_ver) != numero
+                or R.numero_clicavel(numero) not in texto):
+            continue
+        vistos.add(digitos)
+        botoes.append({"text": f"{icone} {R.formatar_numero(numero)[-9:]}", "callback_data": f"pc:{digitos}"})
+        if len(botoes) == 12:
+            break
+    return {"inline_keyboard": [botoes[i:i + 3] for i in range(0, len(botoes), 3)]} if botoes else None
+
+
+def mensagens_telegram(d, alerta, servidores, pode_ver):
+    chegadas, saidas, equipe = blocos(d, alerta, servidores=servidores)
+    candidatos_chegadas = [(x["numero"], "🔴" if x.get("prioridade") == "alta"
+                            else "🗂️" if x.get("atribuido") else "👤") for x in d["chegadas"][:MAX_LINHAS_MSG]]
+    ordem = {"incorreta": 0, "sem_registro": 1, "ressalvas": 2, "nao_revisada": 3, "correta": 4}
+    niveis = {}
+    for x in d["saidas"][:MAX_LINHAS_MSG]:
+        numero, nivel = x["numero"], nivel_resposta(x)
+        if numero not in niveis or ordem.get(nivel, 3) < ordem.get(niveis[numero], 3):
+            niveis[numero] = nivel
+    for grupo in ("termos", "sobrestados", "retomados"):
+        for x in d[grupo]:
+            niveis.setdefault(x["numero"], "nao_revisada")
+    candidatos_saidas = sorted(niveis.items(), key=lambda x: ordem.get(x[1], 3))
+    candidatos_saidas = [(numero, ROTULO_RESPOSTA.get(nivel, ROTULO_RESPOSTA["nao_revisada"])[0])
+                         for numero, nivel in candidatos_saidas]
+    candidatos_chegadas += [(x["numero"], ROTULO_RESPOSTA[nivel_resposta(x)][0]) for x in d["saidas"]
+                            if nivel_resposta(x) in ("incorreta", "sem_registro")]
+    candidatos_chegadas += [(numero, "🗂️") for numero, _, _ in servidores]
+    mensagens = []
+    for pedacos, candidatos in ((chegadas, candidatos_chegadas), (saidas, candidatos_saidas)):
+        for texto in montar_mensagens([sem_referencias(b, pode_ver) for b in pedacos]):
+            mensagens.append((texto, botoes_processos(texto, candidatos, pode_ver)))
+    equipe = montar_mensagens([sem_referencias(b, pode_ver) for b in equipe])
+    mensagens.extend((texto, None) for texto in equipe[:-1])
+    if equipe:
+        mensagens.append((equipe[-1], {"inline_keyboard": [[{"text": "🧮 Planilha", "callback_data": "go:planilha"}]]}))
+    return mensagens
+
+
 def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None, *, pode_ver=None, diretorio=None, destinatario=None):
-    """(mensagens, corte final, caminho do PDF ou None) ou (None, motivo, None) quando não há varredura nova."""
+    """(lista de pares (texto, teclado), corte final, caminho do PDF ou None) ou (None, motivo, None) quando não há varredura nova."""
     relatorio_dono, bot_nome = False, ""
     if destinatario is not None:
         from jasei import nucleo as N
@@ -827,8 +920,7 @@ def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None, *, pode_ver=None, 
             detalhe = type(e).__name__ if servidores else repr(e)
             print(f"(PDF do relatório diário: {detalhe})", file=sys.stderr)
     alerta = alerta_prazos() if alerta_prazos else ""
-    pedacos = blocos(d, alerta, servidores=servidores) if servidores else blocos(d, alerta)
-    return montar_mensagens([sem_referencias(b, pode_ver) for b in pedacos]), j[1]["corte"], caminho
+    return mensagens_telegram(d, alerta, servidores, pode_ver), j[1]["corte"], caminho
 
 
 def main():
@@ -841,10 +933,10 @@ def main():
     if not msgs:
         print(f"Sem relatório: {corte}")
         return 1
-    for m in msgs:
+    for m, _ in msgs:
         print(re.sub(r"<[^>]+>", "", m))
         print("-" * 60)
-    print(f"(corte: {corte:%d/%m/%Y %H:%M}; {len(msgs)} mensagem(ns), {sum(len(m) for m in msgs)} caracteres; PDF: {pdf})")
+    print(f"(corte: {corte:%d/%m/%Y %H:%M}; {len(msgs)} mensagem(ns), {sum(len(m) for m, _ in msgs)} caracteres; PDF: {pdf})")
     return 0
 
 

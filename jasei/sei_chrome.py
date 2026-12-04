@@ -434,7 +434,7 @@ def depois_de_criar(digitos, mid):
         N.enviar(f"A atualização do processo {numero} não pôde ser feita. Tente a coleta de novo; "
                  "o documento criado pode ser baixado e assinado pelo SEI.",
                  botoes=CM._filtrar([[N.b("🔄 Atualizar SEI", f"var:{digitos}")],
-                                     [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]))
+                                     [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]))
         return
     numsei = m.get("numero_sei", "")
     x = None
@@ -447,7 +447,7 @@ def depois_de_criar(digitos, mid):
         linhas.append([N.b("⬇️ Baixar", f"dl:{digitos}:{x['ordem']}")]
                       + ([N.b("✍️ Assinar", f"sg:{digitos}:{x['ordem']}")] if US.pode_assinar(N.chat_atual()) else []))
     linhas += [[N.b("🧠 Análise rápida", f"ar:{digitos}"), N.b("⏭️ Sem análise", f"sa:{digitos}")],
-               [N.b("📄 Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
+               [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
     N.enviar(f"📄 <b>{N.esc(nome)}</b>\n\n{N.identificacao_processo(numero)}\n"
            + ("" if x else "\n⚠️ <i>Não encontrei o documento na leitura do processo; baixe e assine pelo SEI.</i>\n")
            + "\n🧠 <b>Análise rápida</b>: atualizo a análise só com o que mudou (o documento novo), sem reler "

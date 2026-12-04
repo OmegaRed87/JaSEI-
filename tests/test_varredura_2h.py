@@ -129,7 +129,7 @@ class TriagemInicialTests(unittest.TestCase):
             enviar.assert_called_once()
             botoes = enviar.call_args.kwargs["botoes"]["inline_keyboard"]
             self.assertEqual([b[0]["callback_data"] for b in botoes], ["pc:2", "pc:9", "pc:1", "go:caixa"])
-            self.assertIn("1. <b>2</b> /p_2\n📄 Obras\n<b>Projeto</b>", enviar.call_args.args[0])
+            self.assertIn("1. <b>2</b> /p_2\n🗂️ Obras\n<b>Projeto</b>", enviar.call_args.args[0])
             sei_bot.AN.cartoes_da_leve(["2"], [])
             cartao.assert_called_once_with("2", buscar_no_sei=False, cancelar=sei_bot.N.tarefa_interrompida)
 

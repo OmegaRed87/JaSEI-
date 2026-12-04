@@ -19,7 +19,7 @@ NUM = "24.6.000009315-7"
 OUTRO = "26.18.000000001-1"
 ASSUNTO = "Obras - Reparo de galeria"
 IDENT = f"<b>{NUM}</b> - {ASSUNTO}"
-BLOCO = f"<b>{NUM}</b> /p_2460000093157\n📄 Obras\n<b>Reparo de galeria</b>"   # 2026-11-26.6: bloco de 3 linhas
+BLOCO = f"<b>{NUM}</b> /p_2460000093157\n🗂️ Obras\n<b>Reparo de galeria</b>"   # 2026-11-26.6: bloco de 3 linhas
 
 
 class Tags(HTMLParser):
@@ -78,7 +78,7 @@ class Mensagens(unittest.TestCase):
         anterior.mkdir(parents=True)
         (anterior / "dados.json").write_text('{"tipo": "Obras", "especificacao": "Leitura antiga"}')
         ident = sei_resumo.identificacao_processo(NUM, com_origem=True)
-        self.assertIn("📄 Obras\n<b>Leitura antiga</b>", ident)
+        self.assertIn("🗂️ Obras\n<b>Leitura antiga</b>", ident)
         self.assertIn("Especificação da última leitura disponível.", ident)
 
     def test_assunto_sem_registro_e_campos_incompletos(self):
@@ -92,7 +92,7 @@ class Mensagens(unittest.TestCase):
         texto = nucleo.com_assunto(f"<b>{NUM}</b>")
         self.assertEqual(texto, f"<b>{NUM}</b> - Obras")
         self.assertEqual(nucleo.com_assunto(texto), texto)
-        self.assertEqual(nucleo.identificacao_processo(NUM), f"<b>{NUM}</b> /p_2460000093157\n📄 Obras")
+        self.assertEqual(nucleo.identificacao_processo(NUM), f"<b>{NUM}</b> /p_2460000093157\n🗂️ Obras")
         self.assertEqual(sei_relatorio.num_tex(NUM), rf"\textbf{{{NUM}}} - Obras - Especificação indisponível")
 
     def test_assunto_independente_de_outra_citacao_e_negrito(self):
@@ -162,7 +162,10 @@ class Mensagens(unittest.TestCase):
                 ordem.enviar.return_value = 1
                 ordem.anexo.return_value = pdf_ok
                 self.assertTrue(relatorios.gerar_e_enviar_relatorio_diario([chat], True))
-                (relatorio,) = [c.args[0] for c in ordem.enviar.call_args_list]
+                chegadas, saidas, equipe = ordem.enviar.call_args_list
+                relatorio = chegadas.args[0]
+                self.assertIn("Saíram", saidas.args[0])
+                self.assertEqual(equipe.kwargs["botoes"]["inline_keyboard"][0][0]["callback_data"], "go:planilha")
                 self.assertEqual(relatorio.count("Atenção hoje"), 1)
                 self.assertLess(relatorio.index("Prazos vencidos"), relatorio.index("Saídas a confirmar no SEI"))
                 self.assertLess(relatorio.index("Saídas a confirmar no SEI"), relatorio.index("Chegaram"))
@@ -266,7 +269,7 @@ class Mensagens(unittest.TestCase):
               patch.object(redacao, "STATUS_MINUTA", {"em_revisao": "✍️ Em revisão"}),
               patch.object(nucleo, "enviar") as enviar):
             redacao.cmd_minutas()
-        self.assertIn(f"1. <b>{NUM}</b> /p_2460000093157\n📄 Projeto - Obras\n<b>Reparo de galeria</b>", enviar.call_args.args[0])
+        self.assertIn(f"1. <b>{NUM}</b> /p_2460000093157\n🗂️ Projeto - Obras\n<b>Reparo de galeria</b>", enviar.call_args.args[0])
         botao = enviar.call_args.kwargs["botoes"]["inline_keyboard"][0][0]
         self.assertEqual(botao["text"], "✍️ 1. Despacho · Reparo de galeria")
         self.assertEqual(botao["callback_data"], "mm:m1")
@@ -286,8 +289,8 @@ class Mensagens(unittest.TestCase):
               patch.object(nucleo, "enviar") as enviar):
             analise.cartoes_da_leve([NUM, OUTRO], [])
         botoes = enviar.call_args.kwargs["botoes"]["inline_keyboard"]
-        self.assertEqual(botoes[0][0]["text"], "📄 1. Reparo de galeria")
-        self.assertEqual(botoes[1][0]["text"], "📄 2")
+        self.assertEqual(botoes[0][0]["text"], "🗂️ 1. Reparo de galeria")
+        self.assertEqual(botoes[1][0]["text"], "🗂️ 2")
 
     def test_pergunte_escapa_html_formata_e_preserva_numero(self):
         resposta = ("**Prazo** <valor> & dados. " * 120) + f"\n\n**{NUM}** chegou.\n\nOutro parágrafo."
@@ -333,7 +336,7 @@ class Mensagens(unittest.TestCase):
         with (patch.object(periodo, "_avaliacao", return_value=[]),
               patch.object(periodo, "_pares", return_value=[])):
             texto = periodo.servidor_mes("ana", 2026, 11, d)
-        self.assertIn(f"<b>{OUTRO}</b> /p_26180000000011\n📄 Obras\n<b>Projeto</b>\n❌ Problema na resposta: <i>&lt;ponto&gt;", texto)
+        self.assertIn(f"<b>{OUTRO}</b> /p_26180000000011\n🗂️ Obras\n<b>Projeto</b>\n❌ Problema na resposta: <i>&lt;ponto&gt;", texto)
         self.assertIn("… e mais ", texto)
         for bloco in sei_resumo.juntar(texto.split("\n\n"), 3500):
             self.assert_html(nucleo.com_assunto(bloco))

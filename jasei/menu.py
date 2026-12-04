@@ -73,7 +73,7 @@ def botao_do_rotulo(texto):
 ROTULOS_FIXOS = {"⏳ status": "go:status", "⏳ situação": "go:status",
                  "📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 novidades": "/novidades", "🔎 buscar": "ask:buscar",
                  "🔎 buscar processo": "ask:buscar", "💬 pergunte ao já sei!": "ask:pergunta",
-                 "📄 processo": "ask:processo", "📈 status": "/status", "🏠 início": "/ajuda", "📰 diário oficial": "/dom",
+                 "🗂️ processo": "ask:processo", "📄 processo": "ask:processo", "📈 status": "/status", "🏠 início": "/ajuda", "📰 diário oficial": "/dom",
                  "❓ menu": "/ajuda", "📖 ajuda": "aj:ajuda", "📈 status": "/status",
                  "📊 desempenho": "aj:estatisticas", "📊 desempenho e planilha": "aj:estatisticas", "⚙️ varrer e analisar": "aj:acoes",
                  "🛡️ administração": "aj:admin", "🔁 trocar caixa": "sx:?",
@@ -285,7 +285,7 @@ CONFIRMAR = {
 PERGUNTAS = {
     "ajuste_ponto": "✏️ Escreva a decisão ajustada para enviar a quem levantou o ponto.",
     "motivo_ponto": "❌ Escreva o motivo da rejeição para enviar a quem levantou o ponto.",
-    "processo": "📄 Mande o <b>número do processo</b> (com ou sem pontuação).",
+    "processo": "🗂️ Mande o <b>número do processo</b> (com ou sem pontuação).",
     "buscar": "🔎 Mande as <b>palavras</b> que quer procurar (\"aspas\" para expressão exata).",
     "varrer": "🔄 Mande o <b>número do processo</b> que quer atualizar do SEI.",
     "analisar": "🧠 Mande o <b>número do processo</b> que quer analisar.",
