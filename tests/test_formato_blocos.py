@@ -106,3 +106,21 @@ class TecladoCaixa(unittest.TestCase):
         dados = [b["callback_data"] for linha in m for b in linha]
         self.assertEqual(len([d for d in dados if d.startswith("cx:1:@")]), 12)   # 13 filtros, o ativo desliga
         self.assertIn("cx:3:@alta", dados)                     # voltar à mesma página
+
+
+class CaixaNoModeloDeEntrada(unittest.TestCase):
+    """04/12/2026 (dono): item da caixa como a entrada do relatório das chefias; botão com o nome."""
+
+    def test_blocos_e_nome(self):
+        v = {"Processo": "26.18.000003866-7", "Classificação": "Análise/aprovação de projeto",
+             "_espec": "Protocolo de projetos - Estrela D alva", "_prio": "baixa", "_conf": "média",
+             "_pedido": "Interessado: a SPE Estrela pede a aprovação do projeto.", "_dias": 9}
+        texto = R.linha_da_lista(v)
+        blocos = texto.split("\n\n")
+        self.assertIn("26.18.000003866-7", blocos[0])
+        self.assertIn("🟢 Prioridade baixa", blocos[2])
+        self.assertEqual(blocos[-2], "📌 <b>Do que se trata</b>\n<i>Interessado: a SPE Estrela pede a aprovação do projeto.</i>")
+        self.assertEqual(blocos[-1], "🎯 Confiança da análise: 🟡🟡⚪ média")
+        self.assertEqual(R.nome_botao(v["Processo"], v["Classificação"], v["_espec"], v["_pedido"]), "Estrela D alva")
+        self.assertEqual(R.nome_botao("26.18.000000001-1", "Outros", "", "Interessado: Servidora Ana Lima pede férias."),
+                         "Ana Lima")

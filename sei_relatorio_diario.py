@@ -408,7 +408,7 @@ ROTULO_RESPOSTA = {"correta": ("✅", "resposta correta"), "ressalvas": ("⚠️
                    "sem_registro": ("🔴", "saída sem registro no SEI")}
 
 
-CONFIANCA = {"alta": "🟢🟢🟢 alta", "média": "🟡🟡⚪ média", "baixa": "🔴⚪⚪ baixa"}
+CONFIANCA = R.CONFIANCA
 CONFIANCA_SAIDA = {"correta": "alta", "ressalvas": "média", "incorreta": "baixa"}
 RESUMO_SAIDAS = {"correta": ("correta", "corretas"), "ressalvas": ("com ressalva", "com ressalva"),
                  "incorreta": ("com problema", "com problema"),
@@ -489,10 +489,7 @@ def nome_do_processo(x, limite=24):
     """Rótulo do botão: o empreendimento (projeto) ou quem pediu; sem eles, o fim do número."""
     campos = S.campos_assunto_processo(x["numero"], dados=dados_assunto(x))      # a mesma fonte da identificação
     classe, espec = (campos[0], campos[1]) if campos else (x.get("classe", ""), "")
-    quem = "" if R.eh_projeto(classe) else R.solicitante_do_pedido(x.get("pedido") or "")
-    nome = re.sub(r"^Servidora?\s+", "", (quem or espec.partition(" - ")[2] or espec).strip())
-    nome = nome or R.formatar_numero(x["numero"])[-9:]
-    return nome if len(nome) <= limite else nome[:limite - 1].rstrip() + "…"
+    return R.nome_botao(x["numero"], classe, espec, x.get("pedido") or "", limite)
 
 
 def identificacao_tex(x, *, pode_ver=None):

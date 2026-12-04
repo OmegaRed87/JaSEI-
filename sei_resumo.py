@@ -2266,6 +2266,9 @@ def _processos_na_caixa():
         v["_dias"] = int(v["Dias na unidade"]) if v["Dias na unidade"].isdigit() else -1
         v["_andamento"] = bool(reg.get("houve_andamento"))
         v["_prio"] = prioridade_de(a, reg)
+        v["_pedido"] = str((a or {}).get("pedido") or "")
+        v["_conf"] = next((n for n in ("alta", "média", "baixa")
+                           if sem_acento_txt(str((a or {}).get("confianca", ""))).strip().startswith(sem_acento_txt(n))), "")
         v["_nao_vis"] = bool(reg.get("nao_visualizado")) and not reg.get("andamentos")
         v["_fora_comp"] = fora_da_competencia(a) or ""
         v["_erro"] = "Erro na coleta" in (reg.get("observacao") or "") and not reg.get("andamentos")
@@ -2333,28 +2336,50 @@ def andamento_breve(a):
     return " · ".join(x for x in (curto(desc, 140), data_, uni) if x)
 
 
+def nome_botao(numero, classe="", espec="", pedido="", limite=24):
+    """Rótulo do botão que abre o cartão (04/12/2026, dono): o empreendimento (projeto) ou quem pediu; sem eles,
+    o fim do número."""
+    quem = "" if eh_projeto(classe) else solicitante_do_pedido(pedido or "")
+    nome = re.sub(r"^Servidora?\s+", "", (quem or (espec or "").partition(" - ")[2] or espec or "").strip())
+    nome = nome or formatar_numero(numero)[-9:]
+    return nome if len(nome) <= limite else nome[:limite - 1].rstrip() + "…"
+
+
+CONFIANCA = {"alta": "🟢🟢🟢 alta", "média": "🟡🟡⚪ média", "baixa": "🔴⚪⚪ baixa"}
+
+
 def linha_da_lista(v):
-    """Um processo da caixa no modelo do dono (2026-11-26.6): uma informação por linha."""
-    linhas = [bloco_id(v["Processo"], v.get("Classificação", ""), v.get("_espec", ""), v.get("Pedido", ""))]
-    if v.get("_fora_comp"):
-        linhas.append(f"📤 Fora da competência → {h(v['_fora_comp'])}")
-    if v.get("_erro"):
-        linhas.append("⚠️ Erro na leitura do SEI")
+    """Um processo da caixa no modelo de entrada do relatório das chefias (04/12/2026, dono): blocos separados por
+    linha em branco: identificação, situação, do que se trata e confiança da análise."""
+    situacao = []
+    if v.get("_prio") in ICONE_PRIORIDADE:
+        situacao.append(f"{ICONE_PRIORIDADE[v['_prio']]} Prioridade {h(v['_prio'].replace('media', 'média'))}")
+    if prazo_urgente(v.get("_prazo")):
+        situacao.append(f"📅 {h(prazo_txt(v['_prazo']).split(' · ')[0])}")
     chegou = chegou_txt(v)
     if chegou:
-        linhas.append(chegou)
+        situacao.append(chegou)
     if v.get("_nao_vis"):                    # ainda não recebido na unidade: nada de atribuição
-        linhas.append("🆕 Não visualizado (ainda não recebido na unidade)")
+        situacao.append("🆕 Não visualizado (ainda não recebido na unidade)")
     else:
-        linhas.append(f"👤 Atribuído a {h(atribuido(v))}" if atribuido(v) else "👤 Sem atribuição")
-    if prazo_urgente(v.get("_prazo")):
-        linhas.append(f"📅 {h(prazo_txt(v['_prazo']).split(' · ')[0])}")
+        situacao.append(f"👤 Atribuído a {h(atribuido(v))}" if atribuido(v) else "👤 Sem atribuição")
     if v.get("_assinar"):
-        linhas.append("✍️ Aguardando assinatura")
+        situacao.append("✍️ Aguardando assinatura")
+    if v.get("_fora_comp"):
+        situacao.append(f"📤 Fora da competência → {h(v['_fora_comp'])}")
+    if v.get("_erro"):
+        situacao.append("⚠️ Erro na leitura do SEI")
     if v.get("_andamento"):
         breve = andamento_breve(v.get("_ult_and"))
-        linhas.append("📋 Novo andamento" + (f": <i>{h(breve)}</i>" if breve else ""))
-    return "\n".join(linhas)
+        situacao.append("📋 Novo andamento" + (f": <i>{h(breve)}</i>" if breve else ""))
+    blocos = [bloco_id(v["Processo"], v.get("Classificação", ""), v.get("_espec", ""), v.get("Pedido", ""),
+                       espacado=True), "\n".join(situacao)]
+    pedido = v.get("_pedido") or v.get("Pedido")         # sem a referência do documento na frente (como no relatório)
+    if pedido:
+        blocos.append(f"📌 <b>Do que se trata</b>\n<i>{h(curto(pedido, 220))}</i>")
+    if CONFIANCA.get(v.get("_conf")):
+        blocos.append(f"🎯 Confiança da análise: {CONFIANCA[v['_conf']]}")
+    return "\n\n".join(blocos)
 
 
 def sem_acento_txt(t):
@@ -2485,7 +2510,7 @@ def caixa_pagina(filtro="", pagina=1, eu=None, *, pode_ver=None):
             meus_como(eu) if "@meus" in filtro.split() else "",
             "  ".join(f"{ICONE_PRIORIDADE.get(k, '❔')} {n}" for k, n in
                       sorted(prios.items(), key=lambda x: ORDEM_PRIORIDADE.get(x[0], 3))) if lista else ""]
-    nao_vis_pag = []
+    nao_vis_pag, botoes_pag = [], []
     if not lista:
         corpo = ("🔎 Nenhum processo da caixa está atribuído a você agora." if "@meus" in filtro.split()
                  else "🔎 Nenhum processo com esse filtro.")
@@ -2493,10 +2518,13 @@ def caixa_pagina(filtro="", pagina=1, eu=None, *, pode_ver=None):
         ini, fim = grupos[pagina - 1]
         corpo = ENTRE_ITENS.join(blocos[ini:fim])
         nao_vis_pag = [v["Processo"] for v in lista[ini:fim] if v.get("_nao_vis")]
-    rodape = f"<i>Página {pagina} de {paginas} · toque no número para abrir</i>"
+        botoes_pag = [(v["Processo"], ICONE_PRIORIDADE.get(v["_prio"], "🗂️"),
+                       nome_botao(v["Processo"], v.get("Classificação", ""), v.get("_espec", ""), v.get("_pedido", "")))
+                      for v in lista[ini:fim]]
+    rodape = f"<i>Página {pagina} de {paginas} · toque no número ou no nome para abrir</i>"
     return {"texto": "\n".join(x for x in topo if x) + ENTRE_ITENS + corpo + ENTRE_ITENS + rodape,
             "pagina": pagina, "paginas": paginas, "total": len(lista),
-            "nao_visualizados": nao_vis_pag}
+            "nao_visualizados": nao_vis_pag, "processos": botoes_pag}
 
 
 PAINEL_GRUPOS = [  # (filtro, rótulo) na ordem de urgência

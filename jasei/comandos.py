@@ -67,7 +67,7 @@ FILTROS_MENU = [   # (fileira de (filtro, rótulo do botão))
 ROTULO_FILTRO = {k: r for fileira in FILTROS_MENU for k, r in fileira}
 
 
-def teclado_caixa(filtro, pagina, paginas, nao_visualizados=(), menu_filtros=False):
+def teclado_caixa(filtro, pagina, paginas, nao_visualizados=(), menu_filtros=False, processos=()):
     f = codificar_filtro(filtro)
     palavras = " ".join(t for t in filtro.split() if not t.startswith("@"))
     ativo = next((t for t in filtro.split() if t.startswith("@")), "")
@@ -84,6 +84,8 @@ def teclado_caixa(filtro, pagina, paginas, nao_visualizados=(), menu_filtros=Fal
         return {"inline_keyboard": linhas + [fim]}
 
     linhas = []
+    abrir = [{"text": f"{icone} {nome}", "callback_data": f"pc:{so_digitos(n)}"} for n, icone, nome in processos]
+    linhas += [abrir[i:i + 2] for i in range(0, len(abrir), 2)]   # 04/12/2026 (dono): botão com o nome abre o cartão
     vis = [{"text": f"👁️ Analisar {n.split('.')[-1].lstrip('0')}", "callback_data": f"nv:{so_digitos(n)}"} for n in nao_visualizados]
     linhas += [vis[i:i + 2] for i in range(0, len(vis), 2)]   # abre o processo em vermelho (registra o recebimento)
     if paginas > 1:
@@ -123,7 +125,7 @@ def cmd_caixa(texto, msg_id=None, pagina=1, menu_filtros=False):
         texto_msg = f"<i>{N.h_(N.msg_ocupado())}</i>\n\n" + texto_msg
     pode_nv = US.permitido(US.nivel_de(N.chat_atual()), botao="nv:")
     botoes = teclado_caixa(filtro, r["pagina"], r["paginas"], r.get("nao_visualizados", ()) if pode_nv else (),
-                           menu_filtros=menu_filtros)
+                           menu_filtros=menu_filtros, processos=r.get("processos", ()))
     if msg_id:
         N.editar(msg_id, texto_msg, botoes=botoes)
     else:
