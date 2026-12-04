@@ -504,6 +504,9 @@ def avaliar(pid, agora=None, *, noite=True):
         if volta:
             av["motivo"] = f"cota até {volta:%H:%M}"
             return av
+    elif not ligado(pid):
+        av["motivo"] = "desligada"
+        return av
     elif not identidade(pid).get("email"):
         av["motivo"] = "sem login"
         return av
@@ -824,6 +827,24 @@ def _curto(email):
     return ate[:3] + "…" if len(ate) > 3 else ate
 
 
+# 2026-12-04.6 (dono): todo slot liga/desliga e troca de IA. No Claude, "conforme a tarefa" é o padrão.
+MODELOS_CLAUDE = [("", "Claude conforme a tarefa"), ("opus", "Claude Opus"), ("sonnet", "Claude Sonnet"),
+                  ("haiku", "Claude Haiku")]
+
+
+def ligado(pid, d=None):
+    """Slot ligado? A chave histórica "gemini_desligadas" vale para todos os slots."""
+    d = ler() if d is None else d
+    if pid in AG.CONTAS:
+        return AG.ligada(pid, d)
+    return pid not in (d.get("gemini_desligadas") or [])
+
+
+def modelo_fixo(pid=None):
+    """Modelo escolhido para o slot do Claude ("opus"/"sonnet"/"haiku") ou None (conforme a tarefa)."""
+    return (ler().get("modelos") or {}).get(pid or ativo()) or None
+
+
 def _slots(d):
     """2026-12-04.3 (dono): todas as contas de IA em slots iguais, na ordem: as do Claude e depois as do agy."""
     return [p["id"] for p in d["perfis"]] + list(AG.CONTAS)
@@ -835,25 +856,25 @@ def tela(msg_id=None, escolher=None):
     d = ler(criar=True)
     at = ativo()
     linhas = ["📊 <b>Contas de IA</b>", "",
-              "Cada slot é uma conta com a IA que roda nela. Todos entram no rodízio das análises de processo; "
-              "o Pergunte e o Diário Oficial usam só os slots do Claude.", ""]
+              "Cada slot é uma conta com a IA que roda nela. Todos os slots ligados entram no rodízio das análises de "
+              "processo, pela folga de cada um. O Pergunte e o Diário Oficial usam o slot do Claude em uso agora.", ""]
     botoes = []
     for n, pid in enumerate(_slots(d), 1):
         gemini = pid in AG.CONTAS
+        liga = ligado(pid, d)
+        volta = AG.volta_cota(pid) if gemini else None
+        estado = ("ligado" if liga else "desligado") + (f" · cota até {volta:%H:%M}" if volta else "")
+        if pid == at:
+            estado += " · conta do Claude em uso agora"
+        linhas.append(f"{'✅' if liga else '⏸️'} <b>Slot {n}</b> · {estado}")
         if gemini:
-            ligada = AG.ligada(pid, d)
-            volta = AG.volta_cota(pid)
-            estado = ("ligado" if ligada else "desligado") + (f" · cota até {volta:%H:%M}" if volta else "")
-            linhas.append(f"{'✅' if ligada else '⏸️'} <b>Slot {n}</b> · {estado}")
-            escolhido = AG.modelo(pid, d)
-            linhas.append(f"    🤖 IA: {N.esc(AG.nome_modelo(pid, escolhido))}")
-            botoes.append([N.b(f"{'⏸️ Desligar' if ligada else '▶️ Ligar'} slot {n}", f"ccl:gem:{pid}"),
-                           N.b(f"🔁 IA do slot {n}", f"ccl:mods:{pid}")])
+            ia = AG.nome_modelo(pid, AG.modelo(pid, d))
         else:
-            linhas.append(f"{'✅' if pid == at else '•'} <b>Slot {n}</b> · " + ("em uso" if pid == at else "na fila"))
-            linhas.append("    🤖 IA: Claude (Opus, Sonnet ou Haiku, conforme a tarefa)")
-            if pid != at:
-                botoes.append([N.b(f"▶️ Usar slot {n}", f"ccl:usar:{pid}")])
+            fixo = (d.get("modelos") or {}).get(pid)
+            ia = dict(MODELOS_CLAUDE).get(fixo or "") if fixo else "Claude (Opus, Sonnet ou Haiku, conforme a tarefa)"
+        linhas.append(f"    🤖 IA: {N.esc(ia)}")
+        botoes.append([N.b(f"{'⏸️ Desligar' if liga else '▶️ Ligar'} slot {n}", f"ccl:gem:{pid}"),
+                       N.b(f"🔁 IA do slot {n}", f"ccl:mods:{pid}")])
         i = _identidade_slot(pid, d) if gemini else identidade(pid)
         email_c, org = _curto(i.get("email", "")), i.get("org", "")
         org = "pessoal" if org.endswith("'s Organization") else org   # o nome padrão traz o e-mail inteiro
@@ -881,14 +902,15 @@ def tela(msg_id=None, escolher=None):
             aptas = set(plano["ordem"])
             contas = (nome(pid) if pid in aptas else f"{nome(pid)} ⛔" for pid in plano["contas"])
             linhas.append(f"\nPlano ({periodo}): " + " → ".join(contas))
-    if escolher in AG.CONTAS:
+    if escolher in _slots(d):
         n = _slots(d).index(escolher) + 1
-        opcoes = (d.get("modelos_disp") or {}).get(escolher) or []
+        opcoes = ((d.get("modelos_disp") or {}).get(escolher) or []) if escolher in AG.CONTAS \
+            else [m for m, _ in MODELOS_CLAUDE]
         linhas.append(f"\n🔁 <b>Escolha a IA do slot {n}</b>" + ("" if opcoes else " (o CLI não listou modelos agora)"))
-        atual = AG.modelo(escolher, d)
+        atual = AG.modelo(escolher, d) if escolher in AG.CONTAS else (d.get("modelos") or {}).get(escolher, "")
         botoes = []
         for k, m in enumerate(opcoes):
-            exibicao = AG.nome_modelo(escolher, m)
+            exibicao = AG.nome_modelo(escolher, m) if escolher in AG.CONTAS else dict(MODELOS_CLAUDE)[m]
             marca = "✅ " if m == atual else ""
             rotulo = marca + exibicao
             if len(rotulo) > 20:
@@ -948,16 +970,30 @@ def tratar_botao(resto, msg_id):
             d = ler(criar=True)
             d["auto"] = not d.get("auto", True)
             _gravar(d)
-    elif acao == "gem" and valor in AG.CONTAS:
+    elif acao == "gem" and valor in _slots(ler()):
         with TRAVA:
             d = ler(criar=True)
-            desligadas = {pid for pid in AG.CONTAS if not AG.ligada(pid, d)}
+            claude = [p["id"] for p in d["perfis"]]
+            desligar = ligado(valor, d)
+            if desligar and valor in claude and sum(ligado(p, d) for p in claude) == 1:
+                N.enviar("⚠️ Pelo menos um slot do Claude fica ligado: o Pergunte e o Diário Oficial usam o Claude.")
+                return
+            desligadas = {pid for pid in _slots(d) if not ligado(pid, d)}
             desligadas.symmetric_difference_update({valor})
-            # 2026-12-04.5 (dono): a chave histórica também vale para o Codex.
+            # a chave histórica vale para todos os slots (Claude, Gemini e Codex)
             d["gemini_desligadas"] = sorted(desligadas)
             _gravar(d)
-    elif acao == "mods" and valor in AG.CONTAS:
-        opcoes = AG.modelos_disponiveis(valor)
+        if desligar and valor == ativo():           # o slot em uso desligado: passa ao Claude ligado com mais folga
+            agora = datetime.now()
+            aptos = [a["pid"] for a in sorted((avaliar(p, agora, noite=False) for p in claude),
+                                              key=lambda a: (not a["pode"], -(a["folga"] or 0)))
+                     if ligado(a["pid"])]
+            if aptos:
+                ok, motivo = usar(aptos[0], por="slot desligado")
+                if not ok:
+                    N.enviar("⚠️ " + motivo, html=True)
+    elif acao == "mods" and valor in _slots(ler()):
+        opcoes = AG.modelos_disponiveis(valor) if valor in AG.CONTAS else []
         if opcoes:                               # a lista muda com o plano da conta: lida na hora
             with TRAVA:
                 d = ler(criar=True)
@@ -969,9 +1005,15 @@ def tratar_botao(resto, msg_id):
         pid, _, k = valor.partition(":")
         with TRAVA:
             d = ler(criar=True)
-            opcoes = (d.get("modelos_disp") or {}).get(pid) or []
-            if pid in AG.CONTAS and k.isdigit() and int(k) < len(opcoes):
-                d.setdefault("modelos", {})[pid] = opcoes[int(k)]
+            if pid in AG.CONTAS:
+                opcoes = (d.get("modelos_disp") or {}).get(pid) or []
+            else:
+                opcoes = [m for m, _ in MODELOS_CLAUDE] if _perfil(pid, d) else []
+            if k.isdigit() and int(k) < len(opcoes):
+                if opcoes[int(k)]:
+                    d.setdefault("modelos", {})[pid] = opcoes[int(k)]
+                else:                            # Claude "conforme a tarefa": volta ao modelo de cada serviço
+                    (d.get("modelos") or {}).pop(pid, None)
                 _gravar(d)
     elif acao == "ler":
         if not ler_todas(msg_id):

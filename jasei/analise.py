@@ -280,6 +280,10 @@ def modelo_para(instrucao):
     CLASSES_OPUS, Sonnet nas outras); o resto, CLAUDE_MODELO."""
     if instrucao in MODELO_DA_INSTRUCAO:
         return MODELO_DA_INSTRUCAO[instrucao]
+    # 2026-12-04.6 (dono): o slot do Claude em uso pode ter a IA fixada na tela Contas IA
+    fixo = CC.modelo_fixo()
+    if fixo:
+        return fixo
     return (N.CLAUDE_MODELO_PROFUNDA or N.CLAUDE_MODELO) if tipo_da_instrucao(instrucao) == "minuciosa" else N.CLAUDE_MODELO
 
 
@@ -290,6 +294,9 @@ def modelo_da_minuciosa(numero):
     if chave in OPUS_PEDIDO:
         OPUS_PEDIDO.discard(chave)
         return opus
+    fixo = CC.modelo_fixo()                      # 2026-12-04.6: IA fixada no slot vale, salvo o Opus pedido
+    if fixo:
+        return fixo
     if not N.MODELO_HIBRIDO:
         return opus
     pasta = pasta_do_processo(num)

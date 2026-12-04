@@ -238,6 +238,28 @@ class RodizioTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("--model") + 1], "Gemini 4 Neon (High)")
         self.assertIn("IA: Gemini 4 Neon (High)", editar.call_args.args[1])
 
+    def test_slot_do_claude_liga_desliga_e_fixa_ia(self):
+        with patch.object(N, "editar"), patch.object(N, "enviar") as enviar, \
+                patch.object(CC, "usar", return_value=(True, "")) as usar:
+            CC.tratar_botao("gem:conta2", 42)
+            self.assertFalse(CC.ligado("conta2"))
+            self.assertEqual(CC.avaliar("conta2")["motivo"], "desligada")
+            CC.tratar_botao("gem:conta3", 42)
+            CC.tratar_botao("gem:conta1", 42)              # o último do Claude não desliga
+            self.assertTrue(CC.ligado("conta1"))
+            self.assertIn("Pelo menos um slot do Claude", enviar.call_args.args[0])
+            usar.assert_not_called()
+            CC.tratar_botao("gem:conta2", 42)              # religa o 2 e desliga o 1 (em uso): troca para o 2
+            CC.tratar_botao("gem:conta1", 42)
+            usar.assert_called_once_with("conta2", por="slot desligado")
+            CC.tratar_botao("mod:conta1:1", 42)            # Claude Opus fixado no slot 1
+        self.assertEqual(CC.modelo_fixo("conta1"), "opus")
+        with patch.object(CC, "ativo", return_value="conta1"):
+            self.assertEqual(AN.modelo_para("qualquer instrução"), "opus")
+        with patch.object(N, "editar"):
+            CC.tratar_botao("mod:conta1:0", 42)            # volta a "conforme a tarefa"
+        self.assertIsNone(CC.modelo_fixo("conta1"))
+
     def test_tela_e_botao_gemini(self):
         with patch.object(N, "editar") as editar:
             CC.tela(42)

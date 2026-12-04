@@ -226,10 +226,11 @@ class BotoesTests(_Base):
         with patch.object(CC.N, "enviar") as env, patch.object(CC.AG, "identidade", return_value={}):
             CC.tela()
         texto, botoes = env.call_args.args[0], env.call_args.kwargs["botoes"]
-        self.assertIn("✅ <b>Slot 1</b> · em uso", texto)
+        self.assertIn("✅ <b>Slot 1</b> · ligado · conta do Claude em uso agora", texto)
         cbs = [b["callback_data"] for l in botoes["inline_keyboard"] for b in l]
-        self.assertIn("ccl:usar:conta2", cbs)
-        self.assertNotIn("ccl:usar:conta1", cbs)
+        for pid in ("conta1", "conta2", "agy", "codex"):      # 2026-12-04.6: os mesmos botões em todo slot
+            self.assertIn(f"ccl:gem:{pid}", cbs)
+            self.assertIn(f"ccl:mods:{pid}", cbs)
         self.assertTrue(all(len(b["text"].lstrip("▶️🔒 ").strip()) <= 20 for l in botoes["inline_keyboard"] for b in l))
         with patch.object(CC.N, "editar"), patch.object(CC.AG, "identidade", return_value={}):
             CC.tratar_botao("auto", 5)
