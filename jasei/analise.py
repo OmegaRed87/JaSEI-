@@ -23,6 +23,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
@@ -284,12 +285,12 @@ def modelo_para(instrucao):
 
 def modelo_da_minuciosa(numero):
     opus = N.CLAUDE_MODELO_PROFUNDA or N.CLAUDE_MODELO
-    if not N.MODELO_HIBRIDO:
-        return opus
     num = N.modulo_resumo().formatar_numero(so_digitos(numero))
     chave = (sei_unidades.ativa(), num)
     if chave in OPUS_PEDIDO:
         OPUS_PEDIDO.discard(chave)
+        return opus
+    if not N.MODELO_HIBRIDO:
         return opus
     pasta = pasta_do_processo(num)
     try:
@@ -390,12 +391,12 @@ def aprender_exigencias(arq, a):
         return len(linhas)
 
 
-def carimbar_modelo(numero, inicio):
+def carimbar_modelo(numero, inicio, *, agy=False, minuciosa=None):
     """Carimba (carimbar_arquivo) o analise.json do processo, se a análise é desta chamada."""
     arq = (pasta_do_processo(numero) or Path("/nao")) / "analise.json"
     try:
         if arq.exists() and arq.stat().st_mtime >= inicio - 5:
-            carimbar_arquivo(arq)
+            carimbar_arquivo(arq, modelo_se_faltar=agy, profunda=minuciosa)
     except Exception as e:
         print(f"(carimbo do modelo em {numero}: {e})", flush=True)
 
@@ -1047,17 +1048,42 @@ def o_que_falta_na_parcial(pasta):
     return "\n".join(linhas)
 
 
+def escolher_motor(manual, minuciosa, modo, conta):
+    if not _admite_agy(modo, conta):
+        return "claude"
+    if modo == "sempre":
+        return "agy"
+    previsto = Q.custo_previsto("minuciosa" if minuciosa else "analise")
+    regra = not (manual and minuciosa)
+    if not CC.esgotada(previsto, regra) or CC.trocar_se_esgotada(previsto=previsto, regra_manha=regra):
+        return "claude"
+    return "agy" if CC.esgotada(previsto, regra) else "claude"
+
+
+def _admite_agy(modo, conta):
+    return modo in ("sempre", "reserva") and AG.disponivel(conta)
+
+
+def _agy_sem_analise(area):
+    return f"o Gemini terminou sem gravar analise.json; veja {area / 'agy.saida'}"
+
+
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
                             processo_travado=False):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
-    if not achar_claude():
+    modo, conta = N.AGY_MODO, N.AGY_CONTA
+    minuciosa = comando == "analisar-minucioso.md"
+    chave = (sei_unidades.ativa(), N.modulo_resumo().formatar_numero(so_digitos(numero))) if minuciosa else None
+    motor = ("claude" if (chave in OPUS_PEDIDO or getattr(PROFUNDA_AUTO, "ativa", False)
+                          or getattr(N.ATUAL, "rotina", False) or getattr(N.ATUAL, "fila_da_noite", False))
+             else escolher_motor(manual, minuciosa, modo, conta))
+    if motor == "claude" and not achar_claude():
         return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
     pasta = pasta_do_processo(numero)
     if not pasta:
         return False, "o processo ainda não foi coletado"
     inicio = time.time()
     N.tarefa_atual().nome = f"análise de {numero}"
-    minuciosa = comando == "analisar-minucioso.md"
     estado, ids = "", []
     if minuciosa:
         _, ids = RT._documentos_da_pasta(pasta)
@@ -1069,11 +1095,43 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     except Exception as e:
         return False, type(e).__name__ if minuciosa else str(e)
     with nullcontext() if processo_travado else RT.trava_processo(numero):
-        vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa)
+        vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude")
         try:
-            codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise",
-                                         manual=manual, vigente=vigente)
-            interrompida = N.tarefa_atual().parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
+            if motor == "agy":
+                if painel:
+                    painel.atualizar(etapa="🔷 O Gemini está lendo os documentos e as normas", forcar=True)
+                codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel)
+                if codigo == -3 or N.tarefa_atual().parar or N.KILL["ativo"]:
+                    return False, "Análise interrompida."
+                if codigo == 0:
+                    try:
+                        candidata = AG.ler_analise(area, numero, minuciosa=minuciosa)
+                    except FileNotFoundError:
+                        codigo, saida = 1, _agy_sem_analise(area)
+                    except (OSError, ValueError):
+                        codigo, saida = 1, "O Gemini terminou sem gravar uma análise válida."
+                    else:
+                        if minuciosa:
+                            try:
+                                completa = RT.cobertura_suficiente(candidata, pasta)
+                            except (OSError, ValueError, TypeError, AttributeError):
+                                completa = False
+                            if not completa:
+                                codigo, saida = 1, "O Gemini terminou sem cobertura suficiente para uma minuciosa."
+                    if codigo == 0 and not AG.importar(area, numero, pasta, conta=conta, minuciosa=minuciosa):
+                        codigo, saida = 1, "O Gemini terminou sem gravar uma análise válida."
+                if codigo:
+                    if modo != "sempre" or not achar_claude():
+                        return False, saida
+                    motor = "claude"
+                    vigente.preservar_analise_simples = minuciosa
+                    if painel:
+                        painel.atualizar(etapa="🧠 O Claude vai tentar concluir a análise", detalhe=saida, forcar=True)
+            if motor == "claude":
+                codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise",
+                                             manual=manual, vigente=vigente)
+            interrompida = (N.tarefa_atual().parar or N.KILL["ativo"]
+                            or (motor == "claude" and Q.limite_do_plano(saida)))
             if minuciosa:
                 resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo, interrompida=interrompida)
                 if resultado == "parcial":
@@ -1094,23 +1152,116 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
             vigente.restaurar()
             raise
         if gravada:
-            carimbar_modelo(numero, inicio)
+            if motor == "agy":
+                carimbar_modelo(numero, inicio, agy=True, minuciosa=minuciosa)
+            else:
+                carimbar_modelo(numero, inicio)
             entrada = vigente.calculos[0]
             if comando != "atualizar-analise.md" or (entrada.arq.is_file() and entrada.mudou()):
                 aplicar_calculos(numero, processo_travado=True)
             return True, ""
     if interrompida and not codigo:
         codigo = 1
+    if motor == "agy":
+        return False, "O Gemini terminou sem publicar a análise."
     ultimas = "\n".join(saida.splitlines()[-4:])
     return False, Q.explicar_claude(codigo, saida) if codigo else f"o Claude terminou sem gravar a análise.\n{ultimas}"
+
+
+def _comparar_espelho(numero, atual, candidata, segundos):
+    def campos(a):
+        c = a.get("cobertura")
+        cobertura = "sem registro"
+        if isinstance(c, dict):
+            cobertura = (f"{c.get('documentos_lidos', '?')}/{c.get('documentos_total', '?')} documentos, "
+                         f"{c.get('pranchas_conferidas', '?')}/{c.get('pranchas_total', '?')} pranchas")
+        pendencias = a.get("pendencias")
+        qtd = len(pendencias) if isinstance(pendencias, list) else 0
+        relacionados = a.get("relacionados")
+        numeros = set()
+        if isinstance(relacionados, list):
+            numeros = {so_digitos(r["processo"]) for r in relacionados
+                       if isinstance(r, dict) and isinstance(r.get("processo"), str) and so_digitos(r["processo"])}
+        return (a.get("classificacao") or "—", a.get("prioridade") or "—", qtd, cobertura), numeros
+
+    antes, rel_antes = campos(atual)
+    depois, rel_depois = campos(candidata)
+    comuns = sorted(rel_antes & rel_depois)
+    formatar = N.modulo_resumo().formatar_numero
+    linhas = [f"🔷 Espelho Gemini Hydrogen · {numero}",
+              "Vigente → Gemini",
+              *(f"{campo}: {str(a)[:200]} → {str(b)[:200]}" for campo, a, b in
+                zip(("Classificação", "Prioridade", "Pendências", "Cobertura"), antes, depois)),
+              "Relacionados em comum: " + (", ".join(map(formatar, comuns[:10])) or "nenhum")
+              + (f" (+{len(comuns) - 10})" if len(comuns) > 10 else ""),
+              f"Tempo do espelho: {segundos // 60} min {segundos % 60} s."]
+    return "\n".join(linhas)
+
+
+@FP.pesado("espelho Antigravity", processo=lambda texto: texto, comando="/agy", admin=True)
+def cmd_agy(texto):
+    numeros = N.numeros_do_texto(texto)
+    if len(numeros) != 1:
+        N.enviar("Use /agy <número do processo>.")
+        return
+    numero = numeros[0]
+    if not pasta_do_processo(numero):
+        N.enviar(f"O processo {numero} ainda não foi coletado.")
+        return
+    conta = N.AGY_CONTA
+    if not AG.disponivel(conta):
+        volta = AG.volta_cota(conta) if AG.CONTAS.get(conta, {}).get("ligada") else None
+        N.enviar(f"Cota do Antigravity esgotada. Tente após {volta:%H:%M}." if volta else
+                 "Conta do Antigravity desligada ou sem cota.")
+        return
+    painel = N.Painel(f"Espelho Gemini Hydrogen · {numero}", "🔷")
+    if not N.tarefa_atual().ocupar(f"espelho de {numero}", painel, chave_analise=RT._chave_processo(numero)):
+        return
+
+    def alvo():
+        try:
+            inicio = time.monotonic()
+            with RT.trava_processo(numero):
+                pasta = pasta_do_processo(numero)
+                if not pasta:
+                    painel.concluir("O processo ainda não foi coletado.", "⚠️")
+                    return
+                resumo = N.modulo_resumo()
+                atual, _ = resumo.analise_de(pasta, resumo.ler_json(pasta / "dados.json"))
+                painel.atualizar(etapa="🔷 Gemini Hydrogen está rodando o espelho", forcar=True)
+                codigo, saida, area = AG.rodar(numero, pasta, "analisar-minucioso.md", conta=conta, painel=painel)
+            if codigo == -3:
+                painel.concluir("Análise interrompida.", "⚠️")
+                return
+            if codigo:
+                painel.concluir(saida, "⚠️")
+                return
+            try:
+                candidata = AG.ler_analise(area, numero, minuciosa=True)
+                if not isinstance(candidata, dict):
+                    raise ValueError("Análise inválida.")
+            except FileNotFoundError:
+                painel.concluir(_agy_sem_analise(area), "⚠️")
+                return
+            except (OSError, ValueError):
+                painel.concluir("O Gemini terminou sem gravar uma análise válida.", "⚠️")
+                return
+            comparacao = _comparar_espelho(numero, atual if isinstance(atual, dict) else {},
+                                            candidata, round(time.monotonic() - inicio))
+            painel.concluir("Espelho concluído.")
+            N.enviar(comparacao)
+        except Exception as e:
+            painel.concluir(f"Falha no espelho do Antigravity ({type(e).__name__}).", "⚠️")
+
+    N.em_thread(alvo, _entregar_tarefa=True)
 
 
 @FP.pesado("análise", processo=lambda texto: texto, comando="/analisar")
 def cmd_analisar(texto):
     if not N.ANALISE_ATIVA:
-        N.enviar("🔒 A análise pelo Claude está desligada. Só o administrador pode ligá-la (ANALISE_ATIVA no sei_bot.py).")
+        N.enviar("🔒 A análise de processos está desligada. Só o administrador pode ligá-la (ANALISE_ATIVA no sei_bot.py).")
         return
-    if not achar_claude():
+    if not achar_claude() and not (N.numeros_do_texto(texto) and _admite_agy(N.AGY_MODO, N.AGY_CONTA)):
         N.enviar("❌ O Claude não foi encontrado neste aparelho. Avise o administrador: ele deve rodar which claude "
                "no terminal e pôr o caminho em CLAUDE_BIN, no sei_bot.py.")
         return
@@ -1128,8 +1279,8 @@ def cmd_analisar(texto):
             N.enviar(f"O processo {numero} ainda não foi lido no SEI. Mande /varrer {numero} e peça de novo.")
             return
         painel = N.Painel(f"Análise de {numero}", "🧠")
-        painel.atualizar(None, etapa="🧠 O Claude está lendo os documentos e as normas",
-                         detalhe="costuma levar de 2 a 6 min; não há como saber quanto falta", forcar=True)
+        painel.atualizar(None, etapa="🧠 Preparando a análise dos documentos e das normas",
+                         detalhe="o tempo depende do motor e do conteúdo do processo", forcar=True)
 
         def alvo():
             try:
@@ -1513,7 +1664,8 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
 @FP.pesado(lambda titulo, *args, **kwargs: titulo, processo=lambda titulo, icone, numero, *args, **kwargs: numero)
 def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min", manual=False, contexto=""):
     """Roda um comando do Claude Code sobre um processo, com barra, e chama depois() se gravou o arquivo."""
-    if not achar_claude():
+    pode_agy = arquivo_saida == "analise.json" and _admite_agy(N.AGY_MODO, N.AGY_CONTA)
+    if not achar_claude() and not pode_agy:
         N.enviar("❌ Não encontrei o Claude no computador do Já SEI! Avise o administrador.")
         return
     pasta = pasta_do_processo(numero)
@@ -1521,7 +1673,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
         N.enviar(f"O processo {numero} ainda não foi lido no SEI. Mande /varrer {numero} e peça de novo.")
         return
     painel = N.Painel(titulo, icone)
-    painel.atualizar(None, etapa="🧠 O Claude está lendo os documentos e as normas", detalhe=detalhe, forcar=True)
+    etapa = "🧠 Preparando a análise" if pode_agy else "🧠 O Claude está lendo os documentos e as normas"
+    painel.atualizar(None, etapa=etapa, detalhe=detalhe, forcar=True)
 
     def alvo():
         try:
@@ -1826,6 +1979,8 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
     tarefa.painel = painel
     prazo_anterior = tarefa.prazo_claude
     feitos = []
+    fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
+    N.ATUAL.fila_da_noite = True
     try:
         if not recuperacao_diurna:
             tarefa.prazo_claude = fim_da_noite().timestamp()
@@ -1841,6 +1996,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
             if ok:
                 feitos.append(n)
     finally:
+        N.ATUAL.fila_da_noite = fila_anterior
         tarefa.prazo_claude = prazo_anterior
         if not tarefa_ocupada:
             N.tarefa_atual().liberar()

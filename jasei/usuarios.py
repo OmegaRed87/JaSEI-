@@ -122,7 +122,7 @@ except Exception:
 # Observador: só observa. Diretor, gerente e servidor: pedem análise (com aprovação), criam e assinam documentos.
 # Administrador (você): tudo, inclusive desempenho, usuários e o registro de atividades.
 SO_COMPLETO = {"/analisar", "/minutas"}         # nome antigo: o que o observador não faz
-SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/usuarios", "/convidar", "/painel", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
+SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/agy", "/usuarios", "/convidar", "/painel", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
             "/acompanhar", "/desacompanhar", "/marcar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias", "/contas"}
 BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",

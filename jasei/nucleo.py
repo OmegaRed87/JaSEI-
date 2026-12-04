@@ -110,6 +110,14 @@ ENTRAR_SOZINHO = True           # sessão caiu e há credencial guardada (sei_cr
 
 # Análise pelo Claude Code (usa o limite do seu plano; não usa a API da Anthropic).
 ANALISE_ATIVA = True            # False = desliga /analisar e a análise automática
+AGY_MODO = "desligado"   # desligado, reserva (Claude sem conta livre) ou sempre (ensaio); o robô liga no main()
+AGY_CONTA = "agy"
+AGY_MEMORIA = "2G"
+AGY_PRAZO_S = 2700
+# Terminal só para ler (o Hydrogen aborta sem grep; comando fora da lista derruba a análise). Fora de propósito:
+# sed, awk, find, xargs, python, bash/sh, env, curl, wget, nc — executam outros programas ou abrem rede.
+AGY_COMANDOS = ("grep", "rg", "ls", "head", "tail", "wc", "cat", "echo", "printf", "sort", "uniq", "cut", "tr",
+                "pwd", "stat", "file", "du", "test", "true")
 ANALISAR_APOS_VARRER = True     # /varrer <um processo> sem análise (ou com andamento novo) já analisa
 ANALISAR_APOS_VARREDURA = True  # /varrer (caixa inteira): ao terminar, já analisa novidades e pendentes
 CONFERENCIA_LEVE_HORARIOS = ["09:00", "11:00", "13:00", "15:00", "17:00", "19:00"]   # 2026-11-09.5: de 2 em 2 horas, dias úteis: lê só a

@@ -144,6 +144,9 @@ def tratar(msg):
     if comando == "/novo":
         PN.novo_menu()
         return
+    if comando == "/agy":
+        AN.cmd_agy(texto)
+        return
     if comando == "/domteste":                   # 🧪 Diário Oficial com outros modelos (administrador)
         modelos = tuple(m for m in texto.lower().split()[1:] if m in ("haiku", "sonnet", "opus")) or ("haiku",)
         N.em_thread(D.dom_teste_modelos, modelos)
