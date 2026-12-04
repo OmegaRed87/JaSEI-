@@ -8,13 +8,13 @@ from tests.test_plano_noite import _Noite
 import jasei.contas_claude as CC
 import jasei.cota_claude as Q
 
-DIA = datetime(2026, 11, 27, 14, 0)   # conta1 vira seg 04:00 (62 h → 40 %), conta2 dom 20:00 (54 h → 40 %), conta3 sáb 17:00 (27 h → 60 %)
+DIA = datetime(2026, 11, 27, 14, 0)   # sexta: as três já passaram da última noite de rotina (qui) → teto 80 % (2026-12-04.10)
 
 
 class MenosAcimaTests(_Noite):
     def test_escolhe_a_de_maior_folga_e_empate_fica(self):
-        self.uso({"conta1": 0.435, "conta2": 0.83, "conta3": 0.62}, lido="2026-11-27T13:50:00")
-        self.assertEqual("conta3", CC.menos_acima_do_teto(DIA, "conta2"))   # folgas -0,035 / -0,43 / -0,02
+        self.uso({"conta1": 0.835, "conta2": 0.95, "conta3": 0.82}, lido="2026-11-27T13:50:00")
+        self.assertEqual("conta3", CC.menos_acima_do_teto(DIA, "conta2"))   # folgas -0,035 / -0,15 / -0,02
         self.assertEqual("conta1", CC.menos_acima_do_teto(DIA, "conta1"))   # diferença ≤ MARGEM_FOLGA: fica
 
     def test_troca_sem_conta_que_sirva_vai_para_a_de_menor_excesso(self):
@@ -78,7 +78,7 @@ class PisoNoRodizioTests(_Base):
             self.assertAlmostEqual(0.68, Q.teto_efetivo(self.QUINTA, self.C), places=2)
         with patch.object(CC, "em_rodizio", return_value=True):
             self.assertIsNone(Q.piso_semana(self.QUINTA, self.C))
-            self.assertEqual(0.20, Q.teto_efetivo(self.QUINTA, self.C))
+            self.assertEqual(0.64, Q.teto_efetivo(self.QUINTA, self.C))   # 2026-12-04.10: falta só a noite de quinta
 
     def test_rodizio_precisa_de_duas_contas_conectadas_e_troca_ligada(self):
         CC.ler(criar=True)

@@ -186,14 +186,14 @@ RESET_SEMANAL = "sab 13:00"     # reinício do limite semanal (claude.ai → Con
 
                                 # /cota semana sab 13:00; vazio = o robô aprende quando o limite semanal bater.
                                 # Só vale de reserva: o valor lido no claude.ai (estado/_cota_claude.json) tem preferência.
-# Teto do uso semanal por HORAS que faltam para a virada (da mais distante para a mais próxima).
-# Medido assim, acompanha o reinício se o plano mudar de dia — em dias da semana, cada mudança
-# exigia reajuste. Com a virada no sábado 13:00: 20% até terça, 40% quarta, 60% quinta, 80% sexta.
-# Abaixo do teto as profundas de fundo rodam; no teto, esperam a faixa seguinte.
-TETO_SEMANA_HORAS = ((72, 0.20), (48, 0.40), (24, 0.60), (0, 0.80))
-
-# Reta final: sem teto e sem a regra da manhã, o fundo usa tudo o que sobrou da semana para zerar até a virada.
-RETA_FINAL_H = 15               # quantas horas antes da virada ela começa. Medida da virada para trás, acompanha
+# 2026-12-04.10 (dono): teto do uso semanal de cada conta pela virada DELA, contado em noites (é à noite que mais se gasta).
+# Última noite de rotina antes da reta final: até TETO_ULTIMA_NOITE. Cada noite antes dela: um degrau a menos
+# (TETO_ULTIMA_NOITE / noites de rotina na semana = 16 %); de dia vale o degrau da noite que passou.
+TETO_ULTIMA_NOITE = 0.80
+# Reta final: as RETA_FINAL_H horas antes da virada, a qualquer hora, sem a regra da manhã, adiantando a fila de
+# profundas. A primeira metade (uma janela de 5 h) vai até TETO_RETA; a última, até 100 %.
+TETO_RETA = 0.90
+RETA_FINAL_H = 10               # quantas horas antes da virada ela começa. Medida da virada para trás, acompanha
 
                                 # o reinício se o plano mudar de dia (com sab 13:00: começa sexta às 22:00).
 PLANO_AUTO_MIN = 20             # lê o uso do plano sozinho em claude.ai → Configurações → Uso (pelo Chrome do SEI, aba

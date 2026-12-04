@@ -423,7 +423,7 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
 # ---------------------------------------------------------------- plano da noite (2026-11-26.11)
 # Pedido do dono: antes das profundas da madrugada, olhar as 3 contas e usar primeiro a que vira a semana mais cedo
 # (o que sobra nela se perde na virada), cada uma até o próprio teto: o degrau da semana pelas horas até a virada
-# DELA (TETO_SEMANA_HORAS; reta final = tudo) e TETO_JANELA_NOITE na janela de 5 h. Acabou a folga de uma, passa
+# DELA (Q.teto_ate_virada: degraus por noite, reta final 90 % → 100 %) e TETO_JANELA_NOITE na janela de 5 h. Acabou a folga de uma, passa
 # para a próxima da ordem; se uma conta da frente volta a ter folga (a janela de 5 h dela virou), volta para ela.
 PULAR = {}                        # pid → time.time() até quando a noite não volta a ela (a troca a achou esgotada)
 PULAR_S = 30 * 60
@@ -540,10 +540,11 @@ def avaliar(pid, agora=None, *, noite=True):
     if w is not None:
         faltam = (virada - agora).total_seconds() / 3600 if virada else None
         av["reta"] = faltam is not None and faltam <= N.RETA_FINAL_H
-        if av["reta"] or faltam is None:
-            limite = 1.0                         # reta final: usa tudo antes da virada (sem virada conhecida: só o 5 h conta)
+        if faltam is None:
+            limite = 1.0                         # sem virada conhecida: só o 5 h conta
         else:
-            limite = next((t for h, t in N.TETO_SEMANA_HORAS if faltam >= h), 1.0)
+            limite = Q.teto_ate_virada(agora, virada)   # 2026-12-04.10 (dono): degraus por noite, reta 90 % → 100 %
+        if not av["reta"] and faltam is not None:
             try:
                 piso = Q.piso_semana(agora, c) if c.get("reset_semanal") else None
                 limite = max(limite, piso) if piso is not None else limite

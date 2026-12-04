@@ -492,6 +492,7 @@ class Pedido7AgendaReservaEPlanoDiaTests(_BasePlano):
     def test_noite_de_rotina_e_janelas_usam_dia_util_da_noite(self):
         # Simula ROTINA_HORA="22:00", ROTINA_FIM="06:00", ROTINA_DIAS=(6, 0, 1, 2, 3), PLANO_NOITE_AS="21:50"
         with patch.object(N, "ROTINA_HORA", "22:00"), patch.object(N, "ROTINA_FIM", "06:00"), \
+                patch.object(N, "RETA_FINAL_H", 15), \
                 patch.object(N, "ROTINA_DIAS", (6, 0, 1, 2, 3)), \
                 patch.object(N, "dia_util_da_noite", create=True, side_effect=lambda d: d + timedelta(days=1)), \
                 patch.object(N, "dia_com_expediente", side_effect=lambda d: d.weekday() < 5):

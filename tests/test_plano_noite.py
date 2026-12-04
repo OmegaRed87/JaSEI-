@@ -8,8 +8,8 @@ from tests.test_contas_claude import _Base
 import jasei.contas_claude as CC
 import jasei.cota_claude as Q
 
-NOITE = datetime(2026, 11, 27, 23, 50)        # sexta: conta3 vira sáb 17:00 (17 h → teto 80 %),
-VIRADAS = {"conta1": "2026-11-30T04:00",      # conta2 vira dom 20:00 (44 h → 60 %), conta1 seg 04:00 (52 h → 40 %)
+NOITE = datetime(2026, 11, 27, 23, 50)        # sexta: conta3 vira sáb 17:00, conta2 dom 20:00, conta1 seg 04:00;
+VIRADAS = {"conta1": "2026-11-30T04:00",      # 2026-12-04.10: as três já passaram da última noite de rotina (qui) → 80 %
            "conta2": "2026-11-29T20:00", "conta3": "2026-11-28T17:00"}
 
 
@@ -40,19 +40,25 @@ class OrdemTests(_Noite):
         avs = CC.ordem(NOITE)
         self.assertEqual(["conta3", "conta2", "conta1"], [a["pid"] for a in avs if a["pode"]])
         teto = {a["pid"]: a["limite"] for a in avs}
-        self.assertEqual({"conta1": 0.40, "conta2": 0.60, "conta3": 0.80}, teto)
+        self.assertEqual({"conta1": 0.80, "conta2": 0.80, "conta3": 0.80}, teto)
 
     def test_conta_no_teto_da_semana_fica_de_fora(self):
-        self.uso({"conta1": 0.07, "conta2": 0.60, "conta3": 0.50})
+        self.uso({"conta1": 0.07, "conta2": 0.80, "conta3": 0.50})
         avs = {a["pid"]: a for a in CC.ordem(NOITE)}
         self.assertFalse(avs["conta2"]["pode"])
         self.assertIn("teto", avs["conta2"]["motivo"])
 
-    def test_reta_final_usa_tudo_e_vai_na_frente(self):
-        self.uso({"conta1": 0.07, "conta2": 0.55, "conta3": 0.95})
-        mais_tarde = datetime(2026, 11, 28, 3, 0)     # 14 h antes da virada da conta3
-        a = CC.ordem(mais_tarde)[0]
-        self.assertEqual(("conta3", True, 1.0), (a["pid"], a["reta"], a["limite"]))
+    def test_reta_final_vai_na_frente_90_e_depois_100(self):
+        for hora, reta, limite, pode in ((6, False, 0.8, False),   # 11 h antes da virada da conta3: 80 %
+                                         (9, True, 0.9, True),      # 8 h antes: 1ª janela da reta final
+                                         (13, True, 1.0, True)):    # últimas 5 h
+            agora = datetime(2026, 11, 28, hora, 0)
+            self.uso({"conta1": 0.07, "conta2": 0.55, "conta3": 0.85}, lido=f"{agora:%Y-%m-%dT%H:%M}:00")
+            avs = CC.ordem(agora)
+            a = next(a for a in avs if a["pid"] == "conta3")
+            self.assertEqual((reta, limite, pode), (a["reta"], a["limite"], a["pode"]), hora)
+            if pode:
+                self.assertEqual("conta3", avs[0]["pid"])
 
     def test_janela_de_5h_no_teto_da_noite_fica_de_fora_ate_virar(self):
         self.uso({"conta1": 0.07, "conta2": 0.55, "conta3": 0.50}, sessao={"conta3": 0.95})

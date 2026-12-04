@@ -783,27 +783,40 @@ def fracao_tempo_semana(agora=None, c=None):
     return None if not ini else max(0.0, min(1.0, (agora - ini) / timedelta(days=7)))
 
 
-def faixas_do_teto():
-    """A tabela do teto, da faixa mais distante da virada para a mais próxima."""
-    return tuple(N.TETO_SEMANA_HORAS)
+def noite_com_rotina(dia):
+    return dia.weekday() in N.ROTINA_DIAS and N.dia_com_expediente(N.dia_util_da_noite(dia))
+
+
+def passo_noite():
+    """Quanto o teto sobe a cada noite de rotina: TETO_ULTIMA_NOITE dividido pelas noites de rotina da semana."""
+    return N.TETO_ULTIMA_NOITE / max(1, len(N.ROTINA_DIAS))
+
+
+def teto_ate_virada(agora, r):
+    """2026-12-04.10 (dono): teto da semana (0 a 1) de uma conta que vira em r. Reta final (RETA_FINAL_H antes da
+    virada): TETO_RETA na primeira metade, 100 % na última. Antes dela: TETO_ULTIMA_NOITE na última noite de rotina,
+    um passo_noite a menos para cada noite de rotina que ainda vai começar antes da reta (de dia, o degrau da noite
+    que passou). Nunca abaixo de um passo, para o dia do início da semana não ficar sem nada."""
+    reta = inicio_reta_final(r)
+    if agora >= reta + (r - reta) / 2:
+        return 1.0
+    if agora >= reta:
+        return N.TETO_RETA
+    faltam, dia = 0, agora.date()
+    while (ini := datetime.combine(dia, N._hm(N.ROTINA_HORA))) < reta:
+        faltam += ini > agora and noite_com_rotina(dia)
+        dia += timedelta(days=1)
+    return round(max(passo_noite(), N.TETO_ULTIMA_NOITE - faltam * passo_noite()), 4)
 
 
 def teto_semana(agora=None, c=None):
     """Quanto do limite semanal pode estar usado agora (0 a 1), ou None sem reinício conhecido.
 
-    Medido pelas horas que faltam para a virada (TETO_SEMANA_HORAS), não por dia da semana:
-    assim a tabela acompanha o reinício quando o plano muda de dia, como mudou de sexta para
-    sábado. Antes, cada mudança da virada exigia reajuste e o texto do /cota ficou para trás.
+    Medido a partir da virada (teto_ate_virada), acompanha o reinício quando o plano muda de dia.
     """
     agora = agora or datetime.now()
     r = proximo_reset_semanal(agora, c)
-    if not r:
-        return None
-    faltam = (r - agora).total_seconds() / 3600
-    for horas, teto in N.TETO_SEMANA_HORAS:
-        if faltam >= horas:
-            return round(min(1.0, teto), 4)
-    return 1.0
+    return teto_ate_virada(agora, r) if r else None
 
 
 def abaixo_do_teto(agora, c):
@@ -899,7 +912,7 @@ def cota_batida(agora=None, c=None):
     janela = teto_janela_batido(agora, c)
     if janela:
         return janela
-    if controle_semanal(c) and not na_reta_final(agora, c):
+    if controle_semanal(c):
         ok, texto = abaixo_do_teto(agora, c)
         if ok is False:
             return f"teto do dia ({texto})", libera_teto(agora, c)
@@ -912,7 +925,7 @@ def libera_teto(agora, c):
     usado, r = fracao_semana(agora, c), proximo_reset_semanal(agora, c)
     if usado is None or not r:
         return None
-    fim, t = inicio_reta_final(r), agora.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    fim, t = r, agora.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     while t < fim:
         teto = teto_efetivo(t, c)
         if teto is not None and teto > usado:
@@ -927,11 +940,16 @@ def fundo_permite(agora=None):
     if not N.ANALISE_ATIVA:
         return False, "a análise está desligada"
     agora = agora or datetime.now()
+    c = ler_cota()
+    reta = reta_de_alguma_conta(agora)
+    if reta:                                      # 2026-12-04.10 (dono): a reta final adianta a fila a qualquer hora
+        return True, f"reta final da semana ({reta}): adiantando as análises aprofundadas até o teto dela"
     if periodo_atual(agora) != "noturna":         # 2026-10-30.1: de dia, nenhuma análise automática
         return False, f"análises automáticas só na rotina da noite ({N.ROTINA_HORA}–{N.ROTINA_FIM})"
-    c = ler_cota()
     if na_reta_final(agora, c):
-        return True, "reta final da semana: usando tudo o que sobrou até o reinício"
+        ok, texto = abaixo_do_teto(agora, c)
+        return (True, "reta final da semana: usando o que sobrou até o reinício") if ok is not False else (
+            False, texto + ": a última janela antes da virada libera o resto")
     periodo = periodo_atual(agora)
     usado, piso = fracao_semana(agora, c), piso_semana(agora, c)
     if usado is not None and piso is not None and usado < piso and periodo != "noturna":
@@ -954,6 +972,19 @@ def fundo_permite(agora=None):
     return ok, texto + ("" if ok else ": o resto fica para amanhã ou para a reta final")
 
 
+def reta_de_alguma_conta(agora):
+    """Nome da conta (Claude, Gemini ou Codex) em reta final que ainda pode trabalhar agora, ou "". Uma conta do
+    Claude nessa situação passa a ser a ativa, para o trabalho ir para ela."""
+    if not CC.arq().exists():
+        return ""
+    a = next((a for a in CC.ordem(agora, incluir_gemini=AN.gemini_no_rodizio(), noite=False) if a["pode"] and a["reta"]), None)
+    if not a:
+        return ""
+    if a["pid"] not in CC.AG.CONTAS and a["pid"] != CC.ativo():
+        CC.usar(a["pid"], por="reta final")
+    return CC.nome(a["pid"])
+
+
 def virada_feitos(c, j):
     v = c.get("virada") or {}
     return int(v.get("feitos", 0)) if j and v.get("janela_fim") == j[1].isoformat(timespec="minutes") else 0
@@ -974,7 +1005,7 @@ def virada_permite(agora=None):
     janela = teto_janela_batido(agora, c)
     if janela:
         return False, janela[0]
-    if controle_semanal(c) and not na_reta_final(agora, c):
+    if controle_semanal(c):
         ok, texto = abaixo_do_teto(agora, c)
         if not ok:
             return False, texto if ok is False else "fim do limite de 5 h: uso da semana ainda não conhecido"
@@ -1098,10 +1129,10 @@ def linhas_cota(agora=None):
                "ℹ️ Vale sempre, em qualquer horário",
                "🛑 Limite esgotado: nenhuma chamada até ele reiniciar."]
     if controle_semanal(c):
-        # As faixas saem da mesma tabela que o teto aplica, para o texto não divergir do cálculo.
-        faixa = ", ".join(f"{pc(t)} a mais de {h} h" if h else f"{pc(t)} na última faixa"
-                          for h, t in faixas_do_teto())
-        linhas.append(f"📈 Teto semanal pelas horas até o reinício: {faixa}; vale para todo uso automático.")
+        # Os números saem das mesmas constantes que o teto aplica, para o texto não divergir do cálculo.
+        linhas.append(f"📈 Teto semanal: {pc(N.TETO_ULTIMA_NOITE)} na última noite antes da reta final, "
+                      f"{pc(passo_noite())} a menos a cada noite antes dela; reta final de {N.RETA_FINAL_H} h: "
+                      f"{pc(N.TETO_RETA)} na primeira metade e 100 % na última. Vale para todo uso automático.")
         if teto is not None and not reta:
             linhas.append(f"📊 Teto agora: <b>{pc(teto)}</b>")
     else:
@@ -1181,7 +1212,7 @@ def linhas_plano_status(agora=None, detalhado=True):
     elif fs is None:
         linhas.append("• Limite semanal: uso ainda não lido" + renova)
     elif na_reta_final(agora, c):
-        linhas.append(f"• Limite semanal: {pc(fs)} usado · reta final, sem teto do dia" + renova)
+        linhas.append(f"• Limite semanal: {pc(fs)} usado · reta final, teto {pc(teto)}" + renova)
     else:
         linhas.append(f"• Limite semanal: {pc(fs)} usado · teto previsto até hoje: {pc(teto)}" + renova
                       if teto is not None else f"• Limite semanal: {pc(fs)} usado" + renova)
@@ -1797,7 +1828,7 @@ def texto_plano_agora():
                       + (f" (teto de hoje {teto * 100:.0f} %)" if teto is not None else "")
                       + (f" · reinicia {rein('semana_reinicia')}" if d.get("semana_reinicia") else ""))
     if na_reta_final():
-        linhas.append("✅ Reta final da semana: as análises automáticas usam tudo o que sobrou.")
+        linhas.append("✅ Reta final da semana: as análises aprofundadas adiantam a fila a qualquer hora, até o teto dela.")
     return "\n".join(linhas)
 
 

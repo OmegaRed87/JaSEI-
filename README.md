@@ -203,7 +203,7 @@ Os horários estão em `jasei/nucleo.py` (constantes no começo do arquivo; hor�
 
 Regras gerais, valem em qualquer horário: limite de uso do plano esgotado bloqueia tudo; o limite semanal
 previsto para o dia vale para todo uso automático; a rotina de recuperação de noite perdida roda até
-`RECUPERAR_ATE` (18:00). A cota do plano Claude tem janelas de 5 h e um limite semanal (`TETO_SEMANA_HORAS`).
+`RECUPERAR_ATE` (18:00). A cota do plano Claude tem janelas de 5 h e um limite semanal (`TETO_ULTIMA_NOITE`, `TETO_RETA`, `RETA_FINAL_H`: degraus por noite até 80 % na última noite, reta final de 10 h com 90 % e depois 100 %).
 
 Lista da caixa incompleta: quando a lista lida no SEI vem com menos de 90 % dos processos da última conferência
 (`LISTA_MINIMA`, `LISTA_PISO` em `sei_caixa.py`), a varredura para sem marcar saídas e o administrador é avisado. Se a

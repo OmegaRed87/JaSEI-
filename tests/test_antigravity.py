@@ -202,7 +202,7 @@ class RodizioTests(unittest.TestCase):
         self.registro["uso"]["agy2"].update(semana_pct=0.59,
             semana_reinicia=(self.agora + timedelta(hours=48)).isoformat())
         self.salvar()
-        with patch.multiple(N, RETA_FINAL_H=6, TETO_SEMANA_HORAS=[(24, 0.6)]):
+        with patch("jasei.cota_claude.teto_ate_virada", return_value=0.6):
             a = CC.avaliar("agy2", self.agora)
         self.assertEqual(a["folga"], 0.01)
         self.assertFalse(a["pode"])
