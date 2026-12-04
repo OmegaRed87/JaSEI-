@@ -1048,7 +1048,30 @@ def o_que_falta_na_parcial(pasta):
     return "\n".join(linhas)
 
 
+def _avaliar_gemini_rodizio():
+    CC.atualizar_gemini()
+    agora = datetime.now()
+    noite = Q.periodo_atual(agora) == "noturna" or getattr(N.ATUAL, "rotina", False)
+    return agora, noite, [CC.avaliar(pid, agora, noite=noite) for pid in AG.CONTAS]
+
+
+def gemini_no_rodizio():
+    """Permite que uma fila de análises individuais siga mesmo sem cota no Claude."""
+    return N.AGY_MODO == "rodizio" and any(a["pode"] for a in _avaliar_gemini_rodizio()[2])
+
+
 def escolher_motor(manual, minuciosa, modo, conta):
+    # 2026-12-04.2 (dono): o retorno no rodízio identifica a própria conta Gemini.
+    if modo == "rodizio":
+        agora, noite, gemini = _avaliar_gemini_rodizio()
+        if not any(a["pode"] for a in gemini):
+            return "claude"
+        d = CC.ler()
+        ids = [p["id"] for p in d["perfis"]] if d.get("auto") else [CC.ativo()]
+        claude = [CC.avaliar(pid, agora, noite=noite) for pid in ids if not CC.restricao(pid, agora)]
+        candidatas = [a for a in claude + gemini if a["pode"]]
+        pid = min(candidatas, key=CC._chave)["pid"]
+        return pid if pid in AG.CONTAS else "claude"
     if not _admite_agy(modo, conta):
         return "claude"
     if modo == "sempre":
@@ -1061,6 +1084,8 @@ def escolher_motor(manual, minuciosa, modo, conta):
 
 
 def _admite_agy(modo, conta):
+    if modo == "rodizio":
+        return any(AG.disponivel(pid) for pid in AG.CONTAS)
     return modo in ("sempre", "reserva") and AG.disponivel(conta)
 
 
@@ -1074,9 +1099,12 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     modo, conta = N.AGY_MODO, N.AGY_CONTA
     minuciosa = comando == "analisar-minucioso.md"
     chave = (sei_unidades.ativa(), N.modulo_resumo().formatar_numero(so_digitos(numero))) if minuciosa else None
-    motor = ("claude" if (chave in OPUS_PEDIDO or getattr(PROFUNDA_AUTO, "ativa", False)
-                          or getattr(N.ATUAL, "rotina", False) or getattr(N.ATUAL, "fila_da_noite", False))
+    automatica = (getattr(PROFUNDA_AUTO, "ativa", False) or getattr(N.ATUAL, "rotina", False)
+                  or getattr(N.ATUAL, "fila_da_noite", False))
+    motor = ("claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
              else escolher_motor(manual, minuciosa, modo, conta))
+    if modo == "rodizio" and motor in AG.CONTAS:
+        conta, motor = motor, "agy"
     if motor == "claude" and not achar_claude():
         return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
     pasta = pasta_do_processo(numero)
@@ -1121,7 +1149,11 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                     if codigo == 0 and not AG.importar(area, numero, pasta, conta=conta, minuciosa=minuciosa):
                         codigo, saida = 1, "O Gemini terminou sem gravar uma análise válida."
                 if codigo:
-                    if modo != "sempre" or not achar_claude():
+                    if modo == "desligado" or not achar_claude():
+                        return False, saida
+                    # 2026-12-04.2: a volta ao Claude respeita os limites dele (à noite o Gemini segue sozinho)
+                    if modo == "rodizio" and not CC.permite_com_troca(
+                            previsto=Q.custo_previsto("minuciosa" if minuciosa else "analise"))[0]:
                         return False, saida
                     motor = "claude"
                     vigente.preservar_analise_simples = minuciosa
@@ -1210,7 +1242,7 @@ def cmd_agy(texto):
         return
     conta = N.AGY_CONTA
     if not AG.disponivel(conta):
-        volta = AG.volta_cota(conta) if AG.CONTAS.get(conta, {}).get("ligada") else None
+        volta = AG.volta_cota(conta) if AG.ligada(conta) else None
         N.enviar(f"Cota do Antigravity esgotada. Tente após {volta:%H:%M}." if volta else
                  "Conta do Antigravity desligada ou sem cota.")
         return
@@ -1989,7 +2021,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
                 break
             if (N.tarefa_atual().parar or N.KILL["ativo"]
                     or (not recuperacao_diurna and not dentro_da_rotina(margem_min=5))
-                    or not CC.permite_com_troca(previsto=Q.custo_previsto("analise"))[0]):
+                    or not (CC.permite_com_troca(previsto=Q.custo_previsto("analise"))[0] or gemini_no_rodizio())):
                 break
             painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n, forcar=True)
             ok, _ = analisar_processo_agora(n, painel)

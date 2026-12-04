@@ -61,7 +61,8 @@ class PensarCota(unittest.TestCase):
     def test_horario_de_dia_e_a_virada_mais_proxima_entre_contas(self):
         uso = {str(i): {"sessao_reinicia": f"2026-12-01T{hora}:00"}
                for i, hora in enumerate(("15:40", "14:10", "13:50"))}
-        with patch.object(CC, "ler", return_value={"uso": uso}):
+        with patch.object(CC, "ler", return_value={"uso": {**uso, "agy": {"sessao_reinicia": "2026-12-01T14:01:00"}},
+                                                       "perfis": [{"id": pid} for pid in uso]}):
             self.assertEqual(PJ.horario_de_volta(AGORA), "às 14:10")
 
     def test_pendente_nao_roda_de_madrugada(self):

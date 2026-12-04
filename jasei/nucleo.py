@@ -110,7 +110,7 @@ ENTRAR_SOZINHO = True           # sessão caiu e há credencial guardada (sei_cr
 
 # Análise pelo Claude Code (usa o limite do seu plano; não usa a API da Anthropic).
 ANALISE_ATIVA = True            # False = desliga /analisar e a análise automática
-AGY_MODO = "desligado"   # desligado, reserva (Claude sem conta livre) ou sempre (ensaio); o robô liga no main()
+AGY_MODO = "desligado"   # desligado, rodizio, reserva (Claude sem conta livre) ou sempre (ensaio)
 AGY_CONTA = "agy"
 AGY_MEMORIA = "2G"
 AGY_PRAZO_S = 2700

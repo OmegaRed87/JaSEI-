@@ -432,8 +432,9 @@ def horario_de_volta(agora: datetime) -> str:
         return "amanhã às 7h"
     if agora.hour < 7:
         return "às 7h"
-    uso = CC.ler().get("uso") or {}
-    reinicios = [CC._hora((dados or {}).get("sessao_reinicia")) for dados in uso.values()]
+    registro = CC.ler()
+    uso = registro.get("uso") or {}
+    reinicios = [CC._hora((uso.get(p["id"]) or {}).get("sessao_reinicia")) for p in registro["perfis"]]
     futuros = [hora.timestamp() for hora in reinicios if hora and hora.timestamp() > agora.timestamp()]
     if futuros:
         return f"às {datetime.fromtimestamp(min(futuros), agora.tzinfo):%H:%M}"

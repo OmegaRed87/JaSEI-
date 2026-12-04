@@ -162,7 +162,7 @@ MENUS = {
               "🕶️ <b>Chrome oculto</b> ou 🖥️ <b>visível</b> · reabre o navegador do SEI e entra de novo\n"
               "🔑 <b>Entrar no SEI</b> · login com a senha guardada\n"
               "🔑 <b>Entrar no Claude</b> · login no claude.ai, necessário para ler o limite de uso\n"
-              "🤖 <b>Contas Claude</b> · uso de cada conta (limite de 5 h e semana) e quando cada um vira; escolhe a conta e liga a troca automática\n"
+              "🤖 <b>Contas IA</b> · uso e viradas de Claude e Gemini; troca automática do Claude e controle das contas Gemini\n"
               "📏 <b>Regras de uso</b> · o que vale de dia, à noite e em qualquer horário\n"
               "📑 <b>Relatórios</b> · semanal da gestão (PDF, às segundas), diário (mensagem, dias úteis às "
               f"{N.RELATORIO_DIARIO_HORA[:5]}), mensal e anual: gerar agora, reenviar e quem recebe\n"
@@ -176,7 +176,7 @@ MENUS = {
                [N.b("🌙 Rotina da noite", "go:rotina"), N.b("🧾 Registro", "go:log")],
                [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
                [N.b("🕶️ Chrome oculto", "go:chrome_oculto"), N.b("🖥️ Chrome visível", "go:chrome_visivel")],
-               [N.b("🤖 Contas Claude", "go:contas_claude"), N.b("📏 Regras de uso", "go:cota")],
+               [N.b("🤖 Contas IA", "go:contas_claude"), N.b("📏 Regras de uso", "go:cota")],
                [N.b("ℹ️ Ajuda", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")],
                [N.b("🛑 Finalizar tudo", "ks:pedir")]]),                 # sozinho na última fileira (perigoso)
     "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA (Prefeitura de Goiânia).\n"
@@ -864,7 +864,7 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("log", "Registro do funcionamento (administrador)"),
         ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Limite de uso do Claude à noite (administrador)"),
         ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
-        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas do Claude (administrador)")]
+        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas IA (administrador)")]
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

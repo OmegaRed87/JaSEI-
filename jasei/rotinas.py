@@ -1100,14 +1100,14 @@ def aprofundar_ate_o_fim(painel):
         if not pode_f and CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa")):
             pode_f, motivo = Q.fundo_permite()   # outra conta do Claude com folga (troca automática)
         virada = False
-        if not pode_f:
+        if not pode_f and not AN.gemini_no_rodizio():
             virada, motivo_v = Q.virada_permite()   # janela de 5 h acabando com sobra: aproveita antes do reinício
             if not virada:
                 break
             motivo = motivo_v
         j = Q.janela_atual()
         pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("minuciosa"))
-        if not pode:
+        if not pode and not AN.gemini_no_rodizio():
             break
         fila = [n for n in candidatos_minuciosa() if n not in tentados]
         if not fila:
@@ -1463,7 +1463,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
                               if l.get("em", "") >= (datetime.now() - timedelta(days=1)).isoformat())
             if "teto" in Q.fundo_permite()[1] and Q.tamanho_semana(c)[1] != "medido" and not leu:
                 calibrar = ("\n\n⚠️ As análises aprofundadas pararam no teto previsto para o dia, calculado com o uso "
-                            "semanal <b>estimado</b>. Para corrigir a conta, toque em 🤖 Contas Claude (Administração) "
+                            "semanal <b>estimado</b>. Para corrigir a conta, toque em 🤖 Contas IA (Administração) "
                             "ou envie a leitura de claude.ai → Configurações → Uso, por exemplo "
                             "<code>/cota semana 40%</code>.")
         except Exception:

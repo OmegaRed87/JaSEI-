@@ -210,7 +210,7 @@ def _quadro_contas(contas_dados, dia_por_conta, horas):
     ativo = contas_dados.get("ativo") or ""
     if not perfis and not dia_por_conta:
         return []
-    out = ["<b>Contas do Claude</b>"]
+    out = ["<b>Contas IA · Claude</b>"]
     if perfis:
         for p in perfis:
             pid = p["id"]

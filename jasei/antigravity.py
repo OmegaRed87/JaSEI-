@@ -13,24 +13,70 @@ import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import sei_unidades
 from sei_texto import so_digitos
 from jasei import nucleo as N
 
+FUSO = ZoneInfo("America/Sao_Paulo")
 HOME = Path.home()
 AREAS = HOME / "sei_coleta_arquivo" / "agy_areas"
 CONTAS = {
     "agy": dict(bin=HOME / ".local/bin/agy", home=HOME, estado_cli=HOME / ".gemini",
                 modelo="Gemini 4 Hydrogen (XHigh)", ligada=True),
     "agy2": dict(bin=HOME / ".local/bin/agy", home=HOME / ".agy-conta2",
-                 estado_cli=HOME / ".agy-conta2/.gemini", modelo="Orchestrator (Neon)", ligada=False),
+                 estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini 4 Hydrogen (XHigh)", ligada=True),
 }
 ARQ_COTA = "agy_cota.json"
 TRAVA_COTA = threading.Lock()
 SAIDAS = {"analise.json", "analise_anterior.json", "calculos_entrada.json", "calculos_entrada.anterior.json",
           "conferencia_calculos.json", "conferencia_calculos.xlsx", "pranchas_conferidas.md"}
 LEVE = ("resumo.txt", "analise.json", "para_analise.txt", "andamentos.txt")
+
+
+def interpretar_uso(saida, agora):
+    """2026-12-04.2 (dono): converte o restante do Gemini em uso e traz as viradas para a hora local."""
+    campos = {"Weekly Limit Remaining": "semana", "Five Hour Limit Remaining": "sessao"}
+    uso = {}
+    for linha in saida.splitlines():
+        partes = linha.split("\t")
+        if len(partes) != 4 or partes[0] != "Gemini Models" or partes[1] not in campos:
+            continue
+        _, janela, restante, virada = partes
+        try:
+            if not restante.endswith("%"):
+                return None
+            pct = float(restante[:-1])
+            fim = datetime.fromisoformat(virada.replace("Z", "+00:00"))
+            if not 0 <= pct <= 100 or fim.tzinfo is None:
+                return None
+        except ValueError:
+            return None
+        campo = campos[janela]
+        uso[f"{campo}_pct"] = round((100 - pct) / 100, 4)
+        uso[f"{campo}_reinicia"] = fim.astimezone(FUSO).replace(tzinfo=None).isoformat(timespec="seconds")
+    if len(uso) != 4:
+        return None
+    return {**uso, "lido_em": agora.isoformat(timespec="seconds")}
+
+
+def ler_uso(conta):
+    from jasei import contas_claude as CC
+
+    perfil = CONTAS[conta]
+    env = {**os.environ, "HOME": str(perfil["home"])}
+    if conta == "agy2":
+        env["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
+    try:
+        proc = subprocess.run([str(perfil["bin"]), "usage"], env=env,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    uso = interpretar_uso(proc.stdout, datetime.now()) if proc.returncode == 0 else None
+    if uso:
+        CC.guardar_uso(conta, uso)
+    return uso
 
 
 def _nome(numero):
@@ -166,7 +212,7 @@ def comando(conta, area, pedido, prazo_s):
                   "--ro-bind", str(N.BASE / "normas"), normas, "--chdir", str(area),
                   "--setenv", "HOME", str(perfil["home"]), "--",
                   str(perfil["bin"]), "--mode", "accept-edits", "--settings",
-                  json.dumps(ajustes), "--print-timeout", f"{prazo_s}s", f"-p={pedido}"]
+                  json.dumps(ajustes), "--model", perfil["modelo"], "--print-timeout", f"{prazo_s}s", f"-p={pedido}"]
 
 
 def classificar(rc, saida):
@@ -202,16 +248,27 @@ def _cotas():
         return {}
 
 
-def volta_cota(conta):
+def volta_cota(conta, agora=None):
     try:
         volta = datetime.fromisoformat(_cotas()[conta])
-        return volta if volta > datetime.now() else None
+        return volta if volta > (agora or datetime.now()) else None
     except (KeyError, TypeError, ValueError):
         return None
 
 
+def ligada(conta, registro=None):
+    from jasei import contas_claude as CC
+
+    if conta not in CONTAS:
+        return False
+    registro = CC.ler() if registro is None else registro
+    if "gemini_desligadas" in registro:
+        return conta not in registro["gemini_desligadas"]
+    return CONTAS[conta]["ligada"]
+
+
 def disponivel(conta):
-    return bool(CONTAS.get(conta, {}).get("ligada")) and volta_cota(conta) is None
+    return ligada(conta) and volta_cota(conta) is None
 
 
 def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
@@ -223,6 +280,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
 
     area = None
     try:
+        # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
         with N.vez_do_claude(parar) as livre:
             if not livre or parar():
                 return -3, "Análise interrompida.", area
@@ -309,12 +367,19 @@ def ler_analise(area, numero, *, minuciosa=False):
 
 
 def pranchas_sem_imagem(a, area, numero):
-    """Prancha só conta como conferida se a imagem dela estava na área; ler o texto do PDF não basta."""
+    """Com imagens na área, prancha só conta como conferida até o número de imagens; sem imagem, vale o texto (marcado)."""
     pranchas, cob = a.get("pranchas"), a.get("cobertura")
     docs = area / _nome(numero) / "documentos"
     imagens = {p.name for p in docs.glob("*_p*.png") if re.fullmatch(r"\d+_(img|dwg)_p\d+\.png", p.name)}
     # shortcut: conta as imagens disponíveis, não as que o agy abriu de fato; ler o db da conversa se ele começar a pular folhas
     limite = len(imagens)
+    if not limite:
+        # 2026-12-04.2: sem imagem na coleta o Claude também confere pelo texto do PDF (26.18.000003865-9); vale igual,
+        # mas fica escrito na linha da prancha
+        for p in pranchas if isinstance(pranchas, list) else []:
+            if isinstance(p, dict) and "texto" not in str(p.get("conferido", "")).lower():
+                p["conferido"] = "pelo texto do PDF (a coleta não gerou imagem): " + str(p.get("conferido", ""))
+        return a
     if isinstance(pranchas, list):
         for p in pranchas[limite:]:
             if isinstance(p, dict):

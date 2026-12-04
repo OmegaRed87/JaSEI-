@@ -969,9 +969,13 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
             elif selo:                            # o tipo de análise feita, com a data
                 icone, _, tipo = selo.replace("análise ", "").partition(" ")
                 quando = re.match(r"\d{4}-(\d{2})-(\d{2})", texto(a.get("analisado_em")))
-                modelo = ({"agy": "Gemini Hydrogen", "agy2": "Gemini Orchestrator"}.get(texto(a.get("motor")))
-                          or {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(
-                              texto(a.get("modelo")).lower(), texto(a.get("modelo"))))
+                motor, modelo = texto(a.get("motor")), texto(a.get("modelo"))
+                if motor in ("agy", "agy2"):
+                    modelo = ("Gemini Hydrogen" if motor == "agy" or modelo == "Gemini 4 Hydrogen (XHigh)"
+                              else "Gemini Orchestrator")
+                else:
+                    modelo = {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(
+                        modelo.lower(), modelo)
                 linhas.append(f"{icone} <b>Tipo de análise:</b> {h(tipo)}" + (f" ({h(modelo)})" if modelo else "")
                               + (f" · {quando[2]}/{quando[1]}" if quando else ""))
                 if texto(a.get("confianca")).lower().startswith("baixa"):

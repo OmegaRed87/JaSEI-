@@ -6,6 +6,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import jasei.antigravity as AG
 import jasei.nucleo as N  # noqa: E402,F401
 
 TRAVA = threading.RLock()          # ler-alterar-gravar do registro inteiro sob ela (guardar_uso × usar)
@@ -69,6 +70,8 @@ def ativo():
 
 
 def nome(pid):
+    if pid in AG.CONTAS:
+        return "Gemini 2" if pid == "agy2" else "Gemini 1"
     return "Conta " + pid.removeprefix("conta")
 
 
@@ -101,12 +104,12 @@ def identidade(pid):
 
 
 def guardar_uso(pid, leitura):
-    if not arq().exists():                       # o registro só nasce em tela/usar/troca
+    if pid not in AG.CONTAS and not arq().exists():
         return
     try:                                         # só informativo: não pode derrubar a leitura do plano
         with TRAVA:
             d = ler()
-            i = identidade(pid)
+            i = identidade(pid) if pid not in AG.CONTAS else {}
             d.setdefault("uso", {})[pid] = {**{k: v for k, v in leitura.items() if k in
                                                ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")},
                                             "email": i.get("email", ""), "org": i.get("org", "")}
@@ -149,7 +152,7 @@ def _registrar_troca(de, para, motivo="", por="troca automática", agora=None):
                 d2 = ler()
                 d2["alerta_trocas"] = reg["em"]
                 _gravar(d2)
-            N.enviar(f"⚠️ <b>CONTAS DO CLAUDE EM VAI-E-VEM</b>\n\n🔄 {len(recentes)} trocas automáticas em {minutos} min\n"
+            N.enviar(f"⚠️ <b>CONTAS IA · CLAUDE EM VAI-E-VEM</b>\n\n🔄 {len(recentes)} trocas automáticas em {minutos} min\n"
                      + "\n".join(f"• {t['em'][11:16]} {nome(t['de'])} → {nome(t['para'])}" for t in recentes[-6:])
                      + "\n\nPode ser leitura de uso errada. Confira em /contas.", html=True, chat=N.CHAT_ID)
     except Exception as e:
@@ -379,7 +382,7 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
         if _avisou_todas != hoje:
             _avisou_todas = hoje
             reinicios = [str(r) for r in [(Q.cota_batida(agora) or (0, None))[1]] +
-                         [(u or {}).get("sessao_reinicia") for u in (ler().get("uso") or {}).values()] if r]
+                         [(u or {}).get("sessao_reinicia") for pid, u in (ler().get("uso") or {}).items() if pid in ids] if r]
             reinicios = [r for r in reinicios if r.replace(" ", "T")[:16] > agora.isoformat()[:16]]   # só os futuros
             cedo = min(r.replace("T", " ")[:16] for r in reinicios) if reinicios else ""
             N.enviar("🛑 <b>Nenhuma conta do Claude pode ser usada agora.</b>\nEspero o limite voltar"
@@ -428,13 +431,22 @@ def leitura_vale(pid, agora=None):
     semana lida já passou (a nova data só a conta diz) ou se a leitura tem mais de LEITURA_VELHA_H horas."""
     agora = agora or datetime.now()
     u = (ler().get("uso") or {}).get(pid) or {}
-    i = identidade(pid)
-    if not u.get("lido_em") or (u.get("email") or "") != i.get("email", "") or (u.get("org") or "") != i.get("org", ""):
-        return False
+    gemini = pid in AG.CONTAS
+    if gemini:
+        for campo in ("sessao", "semana"):
+            pct = u.get(f"{campo}_pct")
+            fim = _hora(u.get(f"{campo}_reinicia"))
+            if not isinstance(pct, (int, float)) or not 0 <= pct <= 1 or not fim or fim.tzinfo:
+                return False
+    else:
+        i = identidade(pid)
+        if (u.get("email") or "") != i.get("email", "") or (u.get("org") or "") != i.get("org", ""):
+            return False
     virada, lido = _hora(u.get("semana_reinicia")), _hora(u.get("lido_em"))
     if virada and virada <= agora:
         return False
-    return bool(lido) and agora - lido <= timedelta(hours=LEITURA_VELHA_H)
+    validade = timedelta(minutes=15) if gemini else timedelta(hours=LEITURA_VELHA_H)
+    return bool(lido) and not lido.tzinfo and agora - lido <= validade
 
 
 def atualizar_leituras(agora=None, todas=False):
@@ -444,7 +456,13 @@ def atualizar_leituras(agora=None, todas=False):
             ler_uso(p["id"])
 
 
-def avaliar(pid, agora=None):
+def atualizar_gemini(agora=None, *, todas=False):
+    for pid in AG.CONTAS:
+        if todas or (AG.disponivel(pid) and not leitura_vale(pid, agora)):
+            AG.ler_uso(pid)
+
+
+def avaliar(pid, agora=None, *, noite=True):
     """Quanto a conta ainda pode ser usada nesta noite, pelo uso REAL lido nela (registro "uso").
     {"pid", "pode", "folga" (fração da semana, None sem leitura), "limite", "usado", "virada", "reta", "motivo"}."""
     import jasei.cota_claude as Q
@@ -452,7 +470,17 @@ def avaliar(pid, agora=None):
     u = (ler().get("uso") or {}).get(pid) or {}
     av = {"pid": pid, "pode": False, "folga": None, "limite": None, "usado": None, "virada": None, "reta": False,
           "motivo": ""}
-    if not identidade(pid).get("email"):
+    # 2026-12-04.2 (dono): Gemini usa os mesmos tetos, com cota e estado próprios.
+    gemini = pid in AG.CONTAS
+    if gemini:
+        volta = AG.volta_cota(pid, agora)
+        if not AG.ligada(pid):
+            av["motivo"] = "desligada"
+            return av
+        if volta:
+            av["motivo"] = f"cota até {volta:%H:%M}"
+            return av
+    elif not identidade(pid).get("email"):
         av["motivo"] = "sem login"
         return av
     s, s_fim = u.get("sessao_pct"), _hora(u.get("sessao_reinicia"))
@@ -462,7 +490,7 @@ def avaliar(pid, agora=None):
         av["motivo"] = "uso desta conta ainda não lido (ou a leitura é de antes da virada ou de outro login)"
         return av
     w, virada = u.get("semana_pct"), _hora(u.get("semana_reinicia"))
-    c = _cota_salva(pid)
+    c = {} if gemini else _cota_salva(pid)
     if not virada and c and w is not None:       # a conta não disse a virada nesta leitura: a última que ela disse
         virada = Q.proximo_reset_semanal(agora, c)
     av["virada"], av["usado"] = virada, w
@@ -479,12 +507,14 @@ def avaliar(pid, agora=None):
             except Exception:
                 pass
         av["limite"], av["folga"] = limite, round(limite - w, 4)
-    if _bloqueada_salva(pid, agora):
+    teto = N.TETO_JANELA_NOITE if noite else N.TETO_JANELA_DIA
+    if not gemini and _bloqueada_salva(pid, agora):
         av["motivo"] = "limite esgotado (bloqueio guardado)"
-    elif PULAR.get(pid, 0) > time.time():
+    elif noite and PULAR.get(pid, 0) > time.time():
         av["motivo"] = "esgotada há pouco nesta noite"
-    elif s is not None and s >= N.TETO_JANELA_NOITE:
-        av["motivo"] = f"janela de 5 h em {_pct(s)} (teto da noite {_pct(N.TETO_JANELA_NOITE)})" + (
+    elif s is not None and s >= teto:
+        periodo = "da noite" if noite else "do dia"
+        av["motivo"] = f"janela de 5 h em {_pct(s)} (teto {periodo} {_pct(teto)})" + (
             f", vira às {s_fim:%H:%M}" if s_fim else "")
     elif av["folga"] is not None and av["folga"] <= MARGEM_FOLGA:
         av["motivo"] = f"semana em {_pct(w)}, teto de agora {_pct(av['limite'])}"
@@ -519,10 +549,13 @@ def _chave(a):
     return (not a["reta"], a["virada"] or datetime.max, -(a["folga"] if a["folga"] is not None else 0.0))
 
 
-def ordem(agora=None):
+def ordem(agora=None, *, incluir_gemini=False, noite=True):
     """Avaliação de todas as contas: as que podem, na ordem da noite, e depois as que não podem."""
     agora = agora or datetime.now()
-    avs = [avaliar(p["id"], agora) for p in ler()["perfis"]]
+    ids = [p["id"] for p in ler()["perfis"]]
+    if incluir_gemini:
+        ids.extend(AG.CONTAS)
+    avs = [avaliar(pid, agora, noite=noite) for pid in ids]
     return sorted([a for a in avs if a["pode"]], key=_chave) + [a for a in avs if not a["pode"]]
 
 
@@ -543,21 +576,28 @@ def plano_noite(agora=None, ler_agora=True):
     da ordem (silencioso; registra em trocas) e devolve a ordem (ids das que podem)."""
     agora = agora or datetime.now()
     d = ler(criar=True)
-    if not d.get("auto") or len(d["perfis"]) < 2:
+    trocar = d.get("auto") and len(d["perfis"]) >= 2
+    rodizio = N.AGY_MODO == "rodizio"
+    if not trocar and not rodizio:
         return []
     if ler_agora:
         atualizar_leituras(agora, todas=True)    # cada leitura também abre a janela de 5 h da conta
+        if rodizio:
+            atualizar_gemini(agora)
     PULAR.clear()
-    avs = ordem(agora)
+    avs = ordem(agora, incluir_gemini=True) if rodizio else ordem(agora)
     pode = [a for a in avs if a["pode"]]
+    claude = next((a["pid"] for a in pode if a["pid"] not in AG.CONTAS), None)
     antes = ativo()
-    if pode and pode[0]["pid"] != antes:
-        ok_u, _ = usar(pode[0]["pid"], por="plano da noite")
+    if trocar and claude and claude != antes:
+        ok_u, _ = usar(claude, por="plano da noite")
         if ok_u and ativo() != antes:
             _registrar_troca(antes, ativo(), motivo="plano da noite", por="plano da noite", agora=agora)
     with TRAVA:
         d = ler()
         d["noite"] = {"data": agora.date().isoformat(), "ordem": [a["pid"] for a in pode]}
+        if rodizio:
+            d["noite"]["contas"] = [a["pid"] for a in avs]
         _gravar(d)
     N.evento("conta_claude", etapa="plano_noite", ordem=[a["pid"] for a in pode], de=antes, para=ativo(),
              folgas={a["pid"]: a["folga"] for a in avs})
@@ -579,10 +619,14 @@ def plano_dia(agora=None, ler_agora=True):
     """2026-11-27.6 (decisão 5): às PLANO_DIA_AS (07:55), escolhe para o dia a conta com mais folga na janela de 5 h."""
     agora = agora or datetime.now()
     d = ler(criar=True)
-    if not d.get("auto") or len(d["perfis"]) < 2:
+    trocar = d.get("auto") and len(d["perfis"]) >= 2
+    rodizio = N.AGY_MODO == "rodizio"
+    if not trocar and not rodizio:
         return None
     if ler_agora:
         atualizar_leituras(agora, todas=True)
+    if ler_agora and rodizio:
+        atualizar_gemini(agora)
     d = ler()
     antes = ativo()
     folgas = {}
@@ -604,7 +648,7 @@ def plano_dia(agora=None, ler_agora=True):
         folga = round(1.0 - s, 4)
         folgas[pid] = folga
         candidatas.append((-folga, pid != antes, w if w is not None else 1.0, pid))
-    if candidatas:
+    if trocar and candidatas:
         candidatas.sort()
         escolhida = candidatas[0][-1]
         if escolhida != antes:
@@ -613,9 +657,13 @@ def plano_dia(agora=None, ler_agora=True):
                 _registrar_troca(antes, ativo(),
                                  motivo=f"plano do dia (5 h {folgas[escolhida] * 100:.0f} % livre)",
                                  por="plano do dia", agora=agora)
+    avs = ordem(agora, incluir_gemini=True, noite=False) if rodizio else []
     with TRAVA:
         d = ler()
         d["dia"] = {"data": agora.date().isoformat(), "escolhida": ativo()}
+        if rodizio:
+            d["dia"]["ordem"] = [a["pid"] for a in avs if a["pode"]]
+            d["dia"]["contas"] = [a["pid"] for a in avs]
         _gravar(d)
     N.evento("conta_claude", etapa="plano_dia", de=antes, para=ativo(), folgas_5h=folgas)
     return ativo()
@@ -753,8 +801,9 @@ def _curto(email):
 def tela(msg_id=None):
     d = ler(criar=True)
     at = ativo()
-    linhas = ["📊 <b>Contas do Claude</b>", "",
-              "Uso a conta marcada com ✅ nas análises, no Pergunte e no Diário Oficial.", ""]
+    linhas = ["📊 <b>Contas de IA</b>", "",
+              "Claude nas análises, no Pergunte e no Diário Oficial. Gemini só nas análises de processo, no rodízio.",
+              "", "<b>Claude</b>"]
     usar_bts = []
     for idx, p in enumerate(d["perfis"]):
         if idx:
@@ -771,6 +820,25 @@ def tela(msg_id=None):
     linhas += ["", "🔄 Troca automática: " + ("ligada. Quando a conta em uso atingir o limite, passo para a próxima que tiver folga."
                                            if d.get("auto") else "desligada. Só troco de conta quando você pedir.")]
     botoes = [usar_bts[i:i + 2] for i in range(0, len(usar_bts), 2)]
+    linhas += ["", "<b>Gemini (Hydrogen)</b>"]
+    gem_bts = []
+    for pid in AG.CONTAS:
+        ligada = AG.ligada(pid, d)
+        volta = AG.volta_cota(pid)
+        estado = "ligada" if ligada else "desligada"
+        if volta:
+            estado += f" · cota até {volta:%H:%M}"
+        linhas.append(f"• <b>Conta {nome(pid)}</b> · {estado}")
+        u = d.get("uso", {}).get(pid)
+        linhas += _linhas_uso(u) if u else ["    ⏳ Uso ainda não lido"]
+        gem_bts.append(N.b(f"{'Desligar' if ligada else 'Ligar'} {nome(pid)}", f"ccl:gem:{pid}"))
+    for periodo in ("dia", "noite"):
+        plano = d.get(periodo) or {}
+        if plano.get("contas"):
+            aptas = set(plano["ordem"])
+            contas = (nome(pid) if pid in aptas else f"{nome(pid)} ⛔" for pid in plano["contas"])
+            linhas.append(f"\nPlano ({periodo}): " + " → ".join(contas))
+    botoes.append(gem_bts)
     botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔁 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
                [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     markup = {"inline_keyboard": botoes}
@@ -791,6 +859,8 @@ def ler_todas(msg_id=None, notificar=True):
         try:
             for p in ler()["perfis"]:
                 ler_uso(p["id"])
+            if notificar or N.AGY_MODO == "rodizio":
+                atualizar_gemini(todas=notificar)
             if notificar:
                 N.ATUAL.chat = N.CHAT_ID
                 tela(msg_id)
@@ -818,6 +888,13 @@ def tratar_botao(resto, msg_id):
         with TRAVA:
             d = ler(criar=True)
             d["auto"] = not d.get("auto", True)
+            _gravar(d)
+    elif acao == "gem" and valor in AG.CONTAS:
+        with TRAVA:
+            d = ler(criar=True)
+            desligadas = {pid for pid in AG.CONTAS if not AG.ligada(pid, d)}
+            desligadas.symmetric_difference_update({valor})
+            d["gemini_desligadas"] = sorted(desligadas)
             _gravar(d)
     elif acao == "ler":
         if not ler_todas(msg_id):

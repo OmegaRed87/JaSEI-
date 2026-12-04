@@ -361,5 +361,5 @@ for _nome, _rotulo in (("ler_plano_auto", "🧠 leitura do limite de uso do Clau
             setattr(_mod, _nome, N.com_atividade(_rotulo, vars(_mod)[_nome]))
 
 if __name__ == "__main__":
-    N.AGY_MODO = "reserva"   # 2026-12-04.1 (dono): Hydrogen quando o Claude está sem conta livre; só o robô, não os testes
+    N.AGY_MODO = "rodizio"   # 2026-12-04.2 (dono): Claude e Gemini nas análises individuais
     main()
