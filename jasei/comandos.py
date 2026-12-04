@@ -21,6 +21,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
@@ -892,6 +893,8 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
     fila = queue.Queue()
     chat = N.chat_atual()
     analise = N.analise_da_fila
+    grupo = "recuperacao" if recuperacao_diurna else "rotina" if seguir_sem_sei else None
+    N.tarefa.grupo = grupo
     noite = noite or AN.data_da_noite()
     sucesso = True
     analista = None
@@ -900,7 +903,9 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
 
     def parar_analise():
         return (N.KILL["ativo"] or analise.parar or coleta_parada.is_set()
-                or (N.tarefa.dono is coletor and N.tarefa.parar))
+                or (cancelada is not None and cancelada.is_set())
+                or (seguir_sem_sei and not RT.ROTINA.get("em_curso"))
+                or (N.tarefa.dono is coletor and N.tarefa.parar and not N.tarefa.parada_local))
 
     def analisar_em_ordem():
         N.ATUAL.chat = chat
@@ -909,6 +914,7 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
                 with sei_unidades.usar(sigla):
                     if not FP.aguardar_vaga(analise, f"análise da caixa {sigla}", parar_analise):
                         return
+                    analise.grupo = grupo
                     try:
                         dia_dados = RT.data_dados_da_completa(noite) if RT.completa_registrada(noite) == 0 else None
                         analisar_novos_da_unidade(sigla, notificar=notificar, recuperacao_diurna=recuperacao_diurna,
@@ -916,6 +922,7 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
                     except Exception as e:
                         N.evento("erro", onde="análise da unidade em paralelo", unidade=sigla, erro=repr(e)[:300])
                     finally:
+                        analise.consumir_parada_local()
                         if analise.parar:
                             coleta_parada.set()
                             if N.tarefa.dono is coletor:
@@ -947,13 +954,13 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
             if analista is not None:
                 fila.put(None)
                 while analista.is_alive():
-                    if N.tarefa.parar or N.KILL["ativo"]:
+                    if (N.tarefa.parar and not N.tarefa.parada_local) or N.KILL["ativo"]:
                         coleta_parada.set()
                     if not coleta_parada.is_set():
                         FP.ceder(N.tarefa, coleta_parada.is_set)
                     analista.join(timeout=0.2)
         finally:
-            if N.tarefa.parar:
+            if N.tarefa.parar and not N.tarefa.parada_local:
                 coleta_parada.set()
             N.tarefa.liberar()
     return (sucesso or seguir_sem_sei) and not parar_analise()
@@ -989,6 +996,8 @@ def _ler_outras_unidades(fila, *, noite, recuperacao_diurna, seguir_sem_sei=Fals
                 continue
             opcoes = dict(completa=True, noite=noite, vaga_reservada=True, recuperacao_diurna=recuperacao_diurna)
             codigo, info = coletar_unidade(sigla, **opcoes)
+            if N.tarefa.consumir_parada_local():
+                continue
             N.evento("rotina", etapa="unidade", unidade=sigla, codigo=codigo)
             if N.KILL["ativo"] or N.tarefa.parar:
                 break
@@ -1278,14 +1287,87 @@ def linhas_atividades(agora):
 TIT_ATIVIDADES = "🔄 <b>Atividades agora</b>\n"
 
 
+# 2026-12-04.11 (dono): o Status e os painéis usam o mesmo pedido de parada local.
+def trabalhos_ativos():
+    trabalhos = {}
+    for chave, rotulo, tarefa in (("t", "Tarefa", N.tarefa), ("f", "Anál. fila", N.analise_da_fila),
+                                  ("a", "Anál. fundo", N.analise_de_fundo)):
+        with tarefa.trava:
+            if not tarefa.ocupada() or tarefa.parar:
+                continue
+            if tarefa is N.analise_de_fundo and not tarefa.painel and RT.FUNDO.get("atual"):
+                continue  # a vaga pertence à profunda listada abaixo
+            painel, inicio = tarefa.painel, tarefa.inicio
+            if painel and N.PAINEIS.get(painel.id) is not painel:
+                painel = None
+            identificador = painel.id if painel else f"{chave}{inicio!r}"
+            trabalhos[identificador] = (rotulo, tarefa.nome,
+                                        functools.partial(tarefa.interromper, local=True, painel=painel, inicio=inicio))
+    with RT.FUNDO_ESTADO:
+        if (numero := RT.FUNDO.get("atual")) and not RT.FUNDO.get("parado"):
+            inicio = RT.FUNDO.get("inicio")
+            trabalhos[f"fundo{inicio!r}"] = ("Prof. fundo", f"a análise aprofundada de fundo de {numero}",
+                                             functools.partial(RT.interromper_fundo, inicio, local=True))
+        if RT.MINUC["ativa"] and not RT.MINUC["parar"]:
+            painel = RT.MINUC.get("painel")
+            detalhe = "as análises aprofundadas em sequência"
+            if numero := RT.MINUC["atual"]:
+                detalhe += f" · {numero}"
+            trabalhos[painel.id if painel else "minuc"] = (
+                "Sequência", detalhe, functools.partial(RT.interromper_minuciosa, painel))
+    if RT.ROTINA.get("em_curso"):
+        etapa = RT.ETAPAS_ROTINA.get(RT.ROTINA.get("etapa"))
+        inicio = RT.ROTINA.get("inicio", "")
+        trabalhos[f"rotina:{inicio}"] = ("Rotina", "rotina da noite" + (f" · {etapa}" if etapa else ""),
+                                          functools.partial(RT.parar_rotina, inicio=inicio))
+    if (parada := RT.RECUPERACAO.get("parada")) is not None and not parada.is_set():
+        trabalhos[f"rec:{id(parada):x}"] = ("Recuperação", "a recuperação da noite",
+                                             functools.partial(RT.parar_recuperacao, esperada=parada))
+    return trabalhos
+
+
+def parar_trabalho(identificador=""):
+    trabalhos = trabalhos_ativos()
+    if not identificador:
+        if len(trabalhos) != 1:
+            return cmd_status()
+        identificador = next(iter(trabalhos))
+    elif identificador == "minuc":  # botão da sequência em mensagens de versões anteriores
+        identificador = next((chave for chave, (rotulo, _, _) in trabalhos.items() if rotulo == "Sequência"), "")
+    trabalho = trabalhos.get(identificador)
+    if identificador.startswith("ia:"):
+        _, _, alvo = identificador.partition(":")
+        conta, _, token = alvo.partition(":")
+        if conta in AG.EM_USO and (vinculo := AG.TRABALHOS_EM_USO.get(conta)):
+            tarefa, inicio, execucao = vinculo
+            if token == execucao:
+                trabalho = ("IA", f"a análise com {AG.CONTAS[conta]['nome']}",
+                            functools.partial(tarefa.interromper, local=True, inicio=inicio))
+    if trabalho and trabalho[2]():
+        texto = f"🛑 Parei {trabalho[1].split(' · ', 1)[0] or trabalho[0]}. O resto continua."
+    else:
+        texto = "Esse trabalho já terminou."
+    N.enviar(texto, botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status")]]})
+
+
 def cmd_status(_="", msg_id=None):
-    admin = US.nivel_de(N.chat_atual()) == "admin"
-    completo = US.permitido(US.nivel_de(N.chat_atual()), comando="/varrer")
+    nivel = US.nivel_de(N.chat_atual())
+    admin = nivel == "admin"
+    completo = US.permitido(nivel, comando="/varrer")
     agora = datetime.now()
-    linhas = ["⏳ <b>Situação do Já SEI!</b>", "",
-              *([f"🏷️ Versão {N.VERSAO}"] if N.VERSAO else []), f"🕒 <i>Situação em {agora:%d/%m/%Y às %H:%M}</i>", "",
+    trabalhos = trabalhos_ativos()
+    nomes = {"Tarefa": "Tarefa da fila", "Anál. fila": "Análise da fila", "Anál. fundo": "Análise de fundo",
+             "Prof. fundo": "Análise aprofundada de fundo", "Sequência": "Aprofundadas em sequência",
+             "Rotina": "Rotina da noite"}
+    em_andamento = [f"• {nomes.get(rotulo, rotulo)}" + (f" · {N.h_(detalhe)}" if admin and detalhe else "")
+                    for rotulo, detalhe, _ in trabalhos.values()]
+    contas = sorted(AG.EM_USO.copy())
+    em_andamento += [f"• {N.h_(AG.CONTAS.get(conta, {}).get('nome', conta))} em uso" for conta in contas]
+    linhas = ["⏳ <b>Status do Já SEI!</b>", "", "⚙️ <b>O que estou fazendo agora</b>",
+              *(em_andamento or ["Nada rodando agora."]), "",
+              *([f"🏷️ Versão {N.VERSAO}"] if N.VERSAO else []), f"🕒 <i>Status em {agora:%d/%m/%Y às %H:%M}</i>", "",
               *([f"🔒 <b>Tudo interrompido</b> desde {N.KILL['desde'][8:10]}/{N.KILL['desde'][5:7]} às "
-                 f"{N.KILL['desde'][11:16]} (🛑 Finalizar tudo): não uso o Claude nem o SEI até o administrador liberar.", ""]
+                 f"{N.KILL['desde'][11:16]} (🛑 Parar TUDO): não uso o Claude nem o SEI até o administrador liberar.", ""]
                 if N.KILL["ativo"] else []),
               TIT_ATIVIDADES, (N.tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma") if admin else
                                 "Há uma tarefa em andamento." if N.tarefa.ocupada() else "Nenhuma"), ""]
@@ -1305,7 +1387,7 @@ def cmd_status(_="", msg_id=None):
         if RT.MINUC["ativa"]:
             linhas += [RT._status_minuc(), ""]
         if fundo_pausado_ate() > time.time():
-            linhas += [f"⏳ Análises aprofundadas automáticas pausadas pelo 🛑 Parar até "
+            linhas += [f"⏳ Análises aprofundadas automáticas pausadas pelo 🛑 Parar TUDO até "
                        f"{datetime.fromtimestamp(fundo_pausado_ate()):%d/%m %H:%M}", ""]
         try:
             extra = linhas_atividades(agora)
@@ -1364,8 +1446,6 @@ def cmd_status(_="", msg_id=None):
             linhas.append("• Claude: instalado")
     linhas.append(f"\n<i>Atualizado às {datetime.now():%H:%M:%S}</i>")
     botoes = [[{"text": "🔄 Atualizar", "callback_data": "go:status_editar"}]]
-    if (N.tarefa.ocupada() or RT.FUNDO.get("atual") or RT.MINUC["ativa"]) and completo:
-        botoes[0].insert(0, {"text": "🛑 Parar", "callback_data": "go:parar"})
     if fundo_pausado_ate() > time.time() and completo:
         botoes.insert(0, [{"text": "▶️ Retomar aprofundadas", "callback_data": "go:fundo_retomar"}])
     if admin:
@@ -1374,6 +1454,17 @@ def cmd_status(_="", msg_id=None):
         botoes.insert(0, [{"text": "🔑 Abrir o navegador", "callback_data": "go:chrome"}])
     elif admin and any(DESCR_SESSAO_STATUS[2] in l or DESCR_SESSAO_STATUS[3] in l for l in linhas):
         botoes.insert(0, [{"text": "🔑 Entrar no SEI", "callback_data": "go:entrar"}])
+    if completo:
+        botoes.extend([N.b(f"⏹️ Parar {rotulo}", f"go:parar:{chave}")]
+                      for chave, (rotulo, _, _) in trabalhos.items()
+                      if US.permitido(nivel, botao=f"go:parar:{chave}"))
+        for conta in contas:
+            if alvo := AG.TRABALHOS_EM_USO.get(conta):
+                tarefa, inicio, execucao = alvo
+                if tarefa.ocupada() and tarefa.inicio == inicio and not tarefa.parar:
+                    botoes.append([N.b(f"⏹️ Parar {AG.CONTAS[conta]['nome']}", f"go:parar:ia:{conta}:{execucao}")])
+    if admin:
+        botoes.append([N.b("🛑 Parar TUDO", "ks:pedir")])
     botoes.append([{"text": "📥 Caixa", "callback_data": "go:caixa"}, {"text": "🏠 Início", "callback_data": "aj:inicio"}])
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": botoes})
@@ -1409,7 +1500,7 @@ def cmd_parar(_):
     parados = ["a recuperação da noite"] if RT.parar_recuperacao() else []
     if RT.parar_rotina():
         parados.append("a rotina da noite")
-    for tarefa in (N.tarefa, N.analise_da_fila):
+    for tarefa in (N.tarefa, N.analise_da_fila, N.analise_de_fundo):
         if nome := tarefa.interromper():
             parados.append(f"a tarefa “{nome}”")
     if RT.MINUC["ativa"]:
@@ -1419,20 +1510,14 @@ def cmd_parar(_):
         parados.append(f"a análise aprofundada de {RT.FUNDO['atual']}")
     ate = proxima_rotina()
     pausar_fundo(ate.timestamp())
-    proc = RT.FUNDO.get("proc")
-    if proc:
-        RT.FUNDO["parado"] = True                # minuciosa_de_fundo não conta como falha
-        try:
-            proc.kill()
-        except Exception:
-            pass
+    RT.interromper_fundo()
     N.evento("parar", parados=parados, fundo_ate=ate.isoformat(timespec="minutes"))
     texto = (("🛑 Parei " + " e ".join(parados) + ". O que já foi lido ou analisado ficou salvo.\n")
              if parados else "Não havia nada rodando agora.\n")
     texto += (f"🔬 As análises aprofundadas automáticas ficam pausadas até as {ate:%H:%M}"
               + (" de amanhã" if ate.date() > datetime.now().date() else "") + ", quando começa a rotina da noite.")
     N.enviar(texto, botoes={"inline_keyboard": [[N.b("▶️ Retomar aprofundadas", "go:fundo_retomar")],
-                                              [N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
+                                              [N.b("⏳ Status", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
     RT.resolver_queda("parar")                   # análise esperando a conexão voltar: não continua
 
 
@@ -1531,6 +1616,7 @@ def finalizar_tudo():
             trocar_botoes(menu["msg"], {"inline_keyboard": []})
     N.tarefa.interromper(signal.SIGKILL)
     N.analise_da_fila.interromper(signal.SIGKILL)
+    N.analise_de_fundo.interromper(signal.SIGKILL)
     RT.MINUC["parar"] = True
     D.DOM["parar"] = True
     RT.FUNDO["parado"] = True
@@ -1546,7 +1632,7 @@ def finalizar_tudo():
            + ("" if limpo else " (algum processo não respondeu; confira no /status)") + "\n\n"
            "🔒 Fico <b>travado</b>: não uso o Claude nem o SEI, nem sozinho nem a pedido, até você liberar. "
            "A consulta da caixa e dos cartões continua.", html=True, chat=N.CHAT_ID,
-           botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")], [N.b("⏳ Situação", "go:status")]]})
+           botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")], [N.b("⏳ Status", "go:status")]]})
 
 
 def liberar_kill():
@@ -1563,20 +1649,50 @@ def liberar_kill():
            botoes={"inline_keyboard": [[N.b("🌙 Rotina da noite", "go:rotina"), N.b("🏠 Início", "aj:inicio")]]})
 
 
-def botao_kill(resto, msg_id):
-    if resto == "pedir":
+# 2026-12-04.11 (dono): cada confirmação só vale uma vez e só para o chat que a abriu.
+CONFIRMACOES_PARAR = {}
+CONFIRMACOES_PARAR_TRAVA = threading.Lock()
+
+
+def botao_kill(resto, msg_id=None):
+    chat = N.chat_atual()
+    if US.nivel_de(chat) != "admin":
+        return
+    acao, _, token = resto.partition(":")
+    if acao in ("pedir", "sim"):  # confirmações antigas ganham as duas opções atuais
         if N.KILL["ativo"]:
-            N.editar(msg_id, f"🔒 Já estou travado desde as {N.KILL['desde'][11:16]} (🛑 Finalizar tudo).",
-                   botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")]]})
+            N.enviar(f"🔒 Já estou travado desde as {N.KILL['desde'][11:16]}.",
+                     botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")]]})
             return
-        N.editar(msg_id, "🛑 <b>Finalizar tudo?</b>\n\nInterrompe na hora a tarefa em andamento, a rotina desta noite, "
-                       "as análises aprofundadas, a leitura do Diário Oficial e qualquer varredura, e me trava até você "
-                       "liberar. O que já foi lido e analisado fica salvo.",
-               botoes={"inline_keyboard": [[N.b("🛑 Sim, finalizar tudo", "ks:sim")], [N.b("✖️ Cancelar", "aj:admin")]]})
-    elif resto == "sim":
-        N.editar(msg_id, "🛑 Interrompendo tudo…", botoes=None)
-        N.em_thread(finalizar_tudo)
-    elif resto == "liberar":
+        token = uuid.uuid4().hex[:16]
+        with CONFIRMACOES_PARAR_TRAVA:
+            CONFIRMACOES_PARAR[chat] = token
+        N.enviar("🛑 <b>Parar TUDO?</b>\n\n"
+                 "🛑 <b>Sim, parar tudo</b> interrompe as tarefas, a rotina da noite, a recuperação e as análises. "
+                 "As aprofundadas automáticas ficam pausadas até a rotina da noite.\n\n"
+                 "🔒 <b>Parar e travar</b> também encerra a leitura do Diário Oficial e impede o uso do SEI "
+                 "e das IAs até você liberar. O que já foi gravado fica salvo.",
+                 html=True, botoes={"inline_keyboard": [[N.b("🛑 Sim, parar tudo", f"ks:parar:{token}")],
+                                                        [N.b("🔒 Parar e travar", f"ks:travar:{token}")],
+                                                        [N.b("✖️ Cancelar", f"ks:cancelar:{token}")]]})
+    elif acao in ("parar", "travar", "cancelar"):
+        with CONFIRMACOES_PARAR_TRAVA:
+            vigente = bool(token) and CONFIRMACOES_PARAR.get(chat) == token
+            if vigente:
+                CONFIRMACOES_PARAR.pop(chat, None)
+        if not vigente:
+            N.enviar("Essa confirmação já terminou.", botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status")]]})
+            return
+        if acao == "cancelar":
+            cmd_status(msg_id=msg_id)
+            return
+        if msg_id:
+            N.editar(msg_id, "🛑 Interrompendo tudo…", botoes=None)
+        if acao == "parar":
+            cmd_parar("")
+        else:
+            N.em_thread(finalizar_tudo)
+    elif acao == "liberar":
         liberar_kill()
 
 

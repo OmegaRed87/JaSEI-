@@ -2011,8 +2011,10 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
             if not manter_tarefa and tarefa.dono is threading.current_thread():
                 tarefa.parar = False
                 tarefa.liberar()
-        if acompanha_rotina and RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # 🛑 Parar no meio da rotina vale para a noite (agy A27)
+        if acompanha_rotina and RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # parada da rodada vale para a noite
             RT.gravar_rotina(em_curso=False, etapa="interrompida", parou_em="analise")
+        if manter_tarefa:
+            tarefa.consumir_parada_local()
         if acompanha_rotina and RT.ROTINA["em_curso"]:
             analisar_fila_da_noite(tarefa_ocupada=manter_tarefa)
     finally:
@@ -2020,7 +2022,7 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
             N.em_thread(RT.depois_da_tarefa, RT.rotina_continuar)
 
 
-ULTIMO_LOTE = {"parado": False}   # o finally do lote zera N.tarefa_atual().parar; isto guarda se foi a pedido
+ULTIMO_LOTE = {"parado": False}   # guarda a parada da rodada ao liberar a vaga do lote
 
 
 FILA_NOITE_TRAVA = threading.Lock()     # ler-alterar-gravar da fila: a leve acrescenta enquanto a rotina analisa
@@ -2166,6 +2168,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
             ok, _ = analisar_processo_agora(n, painel)
             if ok:
                 feitos.append(n)
+            tarefa.consumir_parada_local()
     finally:
         N.ATUAL.fila_da_noite = fila_anterior
         tarefa.prazo_claude = prazo_anterior
@@ -2185,7 +2188,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
                              *, manter_tarefa=False, na_rotina=False, dia_novidades=None):
     """/analisar: 1) novidades da última varredura (novos e com andamento novo);
     2) todos os processos da caixa ainda sem análise, em lotes, até zerar.
-    Uma mensagem só, editada com a barra. Para com /parar ou se um lote não avançar
+    Uma mensagem só, editada com a barra. Para pelo botão do painel ou se um lote não avançar
     (ex.: limite do plano esgotado)."""
     lote = lote or N.LOTE_ANALISE
     titulo = ("Análise das novidades" if so_novidades else
@@ -2233,7 +2236,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             feitos_ate_agora = inicial - antes
             painel.atualizar(feitos_ate_agora / inicial if inicial else 0.0,
                              etapa=f"Etapa 2 de 2: processos sem análise · lote {n_lote} · {feitos_ate_agora} de {inicial}",
-                             detalhe=f"faltam {antes} · 🛑 Parar interrompe depois deste lote", forcar=True)
+                             detalhe=f"faltam {antes} · 🛑 Parar encerra esta análise", forcar=True)
             codigo, saida = rodar_claude(instrucao_de("analisar-caixa.md", f"pendentes {lote}"), painel)
             depois = contar_sem_analise()
             if antes - depois <= 0:
@@ -2261,11 +2264,13 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             tarefa.prazo_claude = prazo_anterior
         carimbar_lote(inicio_lote)
         painel.concluir(resumo_final or "Concluído.", icone)
-        ULTIMO_LOTE["parado"] = bool(N.tarefa_atual().parar)
+        parou = tarefa.parar
+        # 2026-12-04.11 (dono): terminar este lote a pedido não encerra a rodada da noite.
+        ULTIMO_LOTE["parado"] = parou and not tarefa.parada_local
         if not manter_tarefa:
             tarefa.parar = False
             tarefa.liberar()
-        if not ULTIMO_LOTE["parado"] and not N.KILL["ativo"]:
+        if not parou and not N.KILL["ativo"]:
             CM.gerar_e_enviar_planilha() if planilha else CM.gerar_planilha_silenciosa()
 
 

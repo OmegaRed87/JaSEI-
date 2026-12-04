@@ -229,7 +229,7 @@ class LotacaoPorBotoesTests(unittest.TestCase):
         env, _ = self._botao("ua", "555:servidor")        # quem aprova é o administrador (chat 999)
         teclado = str(env.call_args_list[0].kwargs["botoes"])
         self.assertNotIn("Estatísticas", teclado)
-        self.assertNotIn("Situação", teclado)              # antes vinha o teclado completo do administrador
+        self.assertNotIn("Status", teclado)              # antes vinha o teclado completo do administrador
 
     def test_estatisticas_so_da_propria_caixa(self):
         with patch.object(sei_bot.N, "chat_atual", return_value=222), patch.object(sei_bot.N, "enviar") as env, \

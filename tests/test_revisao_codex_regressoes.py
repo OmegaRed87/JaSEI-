@@ -322,9 +322,10 @@ class RevisaoCodexTests(unittest.TestCase):
     def test_decisao_de_rede_pertence_a_queda_que_acordou(self):
         evento = Mock()
 
-        def esperar():
+        def esperar(timeout=None):
             rotinas.resolver_queda("continuar")
             rotinas.QUEDA.update(id=2, decisao="")
+            return True
 
         evento.wait.side_effect = esperar
         with patch.dict(rotinas.QUEDA, id=1, evento=evento, decisao="", o_que=[], msg=None), \

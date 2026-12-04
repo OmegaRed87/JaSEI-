@@ -364,11 +364,12 @@ def ceder(tarefa, parar):
         if not pendentes:
             return True
         nome, inicio, painel, chrome, prazo = tarefa.nome, tarefa.inicio, tarefa.painel, tarefa.chrome, tarefa.prazo_claude
+        grupo = tarefa.grupo
         tarefa.liberar()
         # O chamador ainda fará a limpeza da sua vaga, inclusive após uma parada.
         aguardar_vaga(tarefa, nome, lambda: False, painel, chrome)
-        tarefa.inicio, tarefa.prazo_claude = inicio, prazo
-        tarefa.parar = parar()
+        tarefa.inicio, tarefa.prazo_claude, tarefa.grupo = inicio, prazo, grupo
+        tarefa.parar = tarefa.parar or parar()
         return not tarefa.parar
 
 

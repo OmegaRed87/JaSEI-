@@ -124,7 +124,7 @@ def trocar_modo_chrome(modo, msg_id=None):
     entrou = ok and tem_credencial() and entrar_no_sei(avisar=False)
     N.enviar(f"{'✅' if ok else '⚠️'} {saida}\n" + ("🔑 Entrei no SEI de novo com a senha guardada." if entrou else
                               "🔑 Faça o login no SEI no computador do Já SEI! ou toque em 🔑 Entrar no SEI." if ok else ""),
-           botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status")],
+           botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status")],
                                        [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]})
     return ok
 
@@ -147,7 +147,7 @@ def abrir_chrome():
     except Exception as e:
         saida = f"não consegui abrir: {e}"
     N.enviar(f"{saida}\n🔑 Se a senha estiver guardada, toque em 🔑 Entrar no SEI; senão, faça o login na tela do aparelho.",
-           botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
+           botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 SESSAO = {"ultima": "", "codigo": None, "ts": 0.0, "motivo": ""}       # última conferência automática da sessão do SEI
@@ -256,10 +256,10 @@ def entrar_no_sei(avisar=True, *, vaga_reservada=False):
                    + ("\nO SEI recusou a senha guardada. Parei de tentar para não bloquear a conta: entre pelo "
                       "navegador do SEI ou atualize a senha guardada." if LOGIN["recusada"] else
                       "\nContinuo tentando, porque a rotina da noite precisa do login."),
-                   chat=N.CHAT_ID, html=True, botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status")]]})
+                   chat=N.CHAT_ID, html=True, botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status")]]})
     if avisar:
         N.enviar(("🔑 " if ok else "⚠️ ") + motivo, chat=N.CHAT_ID,
-               botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
+               botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
     return ok
 
 

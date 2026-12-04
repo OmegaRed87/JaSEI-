@@ -11,6 +11,8 @@ import stat
 import subprocess
 import threading
 import time
+import uuid
+from contextlib import ExitStack
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -36,6 +38,7 @@ CODEX_SANDBOX = ("-s", "workspace-write")
 CODEX_SESSOES = AREAS.parent / "codex_sessoes"
 ARQ_COTA = "agy_cota.json"
 TRAVA_COTA = threading.Lock()
+TRABALHOS_EM_USO = {}   # 2026-12-04.11 (dono): tarefa e execução da conta em uso no Status.
 EM_USO = set()          # 2026-12-04.8 (dono): slots com análise rodando agora (o ✅ da tela Contas IA)
 SAIDAS = {"analise.json", "analise_anterior.json", "calculos_entrada.json", "calculos_entrada.anterior.json",
           "conferencia_calculos.json", "conferencia_calculos.xlsx", "pranchas_conferidas.md"}
@@ -474,12 +477,15 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
     area = None
     try:
         # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
-        with N.vez_do_claude(parar) as livre:
+        with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:
             if not livre or parar():
                 return -3, "Análise interrompida.", area
             if not disponivel(conta):
                 return 1, f"Conta do {cli} desligada ou sem cota.", area
+            TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
             EM_USO.add(conta)
+            conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
+            conta_em_uso.callback(EM_USO.discard, conta)
             area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
             limite = min(time.time() + N.AGY_PRAZO_S, prazo)
             prazo_s = max(1, int(limite - time.time()))
@@ -540,8 +546,6 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
-    finally:
-        EM_USO.discard(conta)
 
 
 def _ler_saida(area, numero, arquivo):

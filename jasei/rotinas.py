@@ -64,7 +64,7 @@ def falha_de_conexao(codigo, saida):
     return bool(RE_FALHA_CONEXAO.search(saida or "")) or not tem_internet()
 
 
-def aguardar_conexao(o_que):
+def aguardar_conexao(o_que, parar=None):
     """Quem teve a análise interrompida pela queda chama aqui e fica parado até a decisão: espera a rede voltar,
     pergunta ao administrador e devolve True para continuar de onde parou (False: encerrar o que parou)."""
     with QUEDA_TRAVA:
@@ -76,14 +76,17 @@ def aguardar_conexao(o_que):
         if o_que not in QUEDA["o_que"]:
             QUEDA["o_que"].append(o_que)
         ev = QUEDA["evento"]
-    ev.wait()
-    return ev.decisao == "continuar" and not N.KILL["ativo"]
+    # 2026-12-04.11 (dono): uma parada local libera apenas quem recebeu o pedido.
+    while not ev.wait(timeout=0.2):
+        if (parar and parar()) or N.tarefa_interrompida():
+            return False
+    return ev.decisao == "continuar" and not (parar and parar()) and not N.tarefa_interrompida()
 
 
 def _queda_perguntar(qid):
     while not tem_internet():
         if QUEDA["id"] != qid or QUEDA["evento"] is None:
-            return                               # já decidido (⏹️ Parar, 🛑 Finalizar tudo)
+            return                               # já decidido (🛑 Parar TUDO)
         time.sleep(CONEXAO_TESTE_S)
     with QUEDA_TRAVA:
         if QUEDA["id"] != qid or QUEDA["evento"] is None:
@@ -102,7 +105,7 @@ def _queda_perguntar(qid):
         + (f" Sem resposta em {CONEXAO_AUTO_MIN} min, continuo sozinho." if CONEXAO_AUTO_MIN else ""),
         html=True, chat=N.CHAT_ID,
         botoes={"inline_keyboard": [[N.b("▶️ Continuar", f"cx:continuar:{qid}"), N.b("✖️ Não continuar", f"cx:encerrar:{qid}")],
-                                    [N.b("🛑 Parar tudo", "ks:pedir")]]})
+                                    [N.b("🛑 Parar TUDO", "ks:pedir")]]})
     with QUEDA_TRAVA:
         vigente = QUEDA["id"] == qid and QUEDA["evento"] is not None
         if vigente:
@@ -117,7 +120,7 @@ def _queda_perguntar(qid):
 
 
 def resolver_queda(decisao, automatico=False, qid=None):
-    """Botão cx: da pergunta (ou o tempo esgotado, ⏹️ Parar e 🛑 Finalizar tudo): libera quem está esperando."""
+    """Botão cx: da pergunta (ou o tempo esgotado, 🛑 Parar TUDO): libera quem está esperando."""
     with QUEDA_TRAVA:
         ev = QUEDA["evento"]
         if ev is None or (qid is not None and QUEDA["id"] != qid):
@@ -181,6 +184,7 @@ MINUC_TRAVA = threading.Lock()
 MINUC = {"ativa": False, "parar": False, "feitos": 0, "falhas": 0, "atual": "", "fila": 0, "inicio": 0.0,
          "proc": None, "msg": None, "situacao": ""}
 FUNDO = {"atual": "", "chave": None, "proc": None, "ultima": ""}
+FUNDO_ESTADO = threading.Lock()
 FUNDO_TRAVA = threading.Lock()                  # uma minuciosa de fundo por vez
 _TRAVAS_PROCESSO = {}
 _TRAVAS_PROCESSO_LOCK = threading.Lock()
@@ -215,8 +219,13 @@ def _painel_minuc(final=False):
              "<i>Usam o limite do plano sem as pausas que poupam a semana e a janela de 5 h, junto com a rotina e as "
              f"outras tarefas. Só esperam quando nenhuma conta de IA tem limite (tento de novo a cada "
              f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>")
-    botoes = None if final else {"inline_keyboard": [[N.b("🛑 Parar", "go:parar_minuc")]]}
-    MINUC["msg"] = N.editar(MINUC["msg"], texto, botoes=botoes, chat=N.CHAT_ID, so_editar=bool(MINUC["msg"])) or MINUC["msg"]
+    painel = MINUC["painel"]
+    if final:
+        painel.concluir(texto.split("\n", 1)[1], "🔬")
+    else:
+        painel.msg = N.editar(painel.msg, texto, botoes=N.botoes_painel(painel.id),
+                              chat=painel.chat, so_editar=bool(painel.msg)) or painel.msg
+        MINUC["msg"] = painel.msg
 
 
 def _esperar(segundos, situacao):
@@ -573,7 +582,10 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
                 res = _minuciosa_de_fundo(r, numero, origem, pasta)
                 if res != "conexao":
                     return res
-                if not aguardar_conexao(f"análise profunda de {numero}"):
+                opcoes = {"parar": lambda: MINUC["parar"]} if origem == "continua" else {}
+                if not aguardar_conexao(f"análise profunda de {numero}", **opcoes):
+                    if origem == "continua" and N.tarefa_atual().parada_local and not MINUC["parar"]:
+                        return "pulado"
                     return "parado"               # a queda conta como parada, não como falha
         finally:
             FUNDO["chave"] = None
@@ -631,12 +643,23 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
     if not _cota_minuciosa_de_fundo(origem):
         return "reservada"
     if True:
-        FUNDO["atual"], FUNDO["origem"], FUNDO["inicio"] = numero, origem, time.time()
+        with FUNDO_ESTADO:
+            FUNDO.update(atual=numero, origem=origem, inicio=time.time())
         inicio, saida, codigo = time.time(), "", None
         _, ids = _documentos_da_pasta(pasta)
         estado = estado_parcial(numero, ids)
         vigente = None
-        proc = None
+
+        def parar():
+            return N.tarefa_interrompida() or FUNDO.get("parado") or (origem == "continua" and MINUC["parar"])
+
+        def resultado_parada():
+            vaga = N.tarefa_atual()
+            local = FUNDO.get("parada_local") or (vaga is N.analise_de_fundo and vaga.parada_local)
+            if local and origem == "continua" and not (MINUC["parar"] or N.KILL["ativo"]):
+                return "pulado"
+            return "parado"
+
         try:
             AN.PROFUNDA_AUTO.ativa = True
             try:
@@ -646,16 +669,21 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
             vigente = AnaliseVigente(pasta / "analise.json")
             if not _cota_minuciosa_de_fundo(origem):   # o preparo de pranchas e CAD pode demorar
                 return "reservada"
-            with N.vez_do_claude(lambda: FUNDO.get("parado") or (origem == "continua" and MINUC["parar"])) as livre:
-                if not livre or (origem != "continua" and ROTINA.get("em_curso")):
+            with N.vez_do_claude(parar) as livre:
+                if not livre or parar():
+                    return resultado_parada()
+                if origem != "continua" and ROTINA.get("em_curso"):
                     return "parado"
                 if not _cota_minuciosa_de_fundo(origem):
                     return "reservada"
-                proc = subprocess.Popen(cmd, cwd=N.cwd_claude(),
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
-                FUNDO["proc"] = proc
-                if origem == "continua":
-                    MINUC["proc"] = proc
+                with FUNDO_ESTADO:
+                    if parar():
+                        return resultado_parada()
+                    proc = subprocess.Popen(cmd, cwd=N.cwd_claude(),
+                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
+                    FUNDO["proc"] = proc
+                    if origem == "continua":
+                        MINUC["proc"] = proc
                 try:
                     saida, _ = proc.communicate(timeout=N.TIMEOUT_PROFUNDA_MIN * 60)
                     codigo = proc.returncode
@@ -666,9 +694,12 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
         except Exception as e:
             saida, codigo = repr(e), -1
         finally:
-            parado = FUNDO.pop("parado", False)
-            FUNDO.update(proc=None, atual="")
-            MINUC["proc"] = None
+            with FUNDO_ESTADO:
+                estado_parada = resultado_parada()
+                parado = FUNDO.pop("parado", False)
+                FUNDO.pop("parada_local", None)
+                FUNDO.update(proc=None, atual="")
+                MINUC["proc"] = None
         texto, custo = AN.resultado_claude(saida)
         lim = Q.limite_do_plano(texto)
         teto = AN.interrompida_pelo_teto(texto, saida, custo if codigo else None)
@@ -678,7 +709,7 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta):
         if parado:
             Q.registrar_uso_claude(inicio, texto, False, custo, "minuciosa")
             N.evento("minuciosa_" + origem, processo=numero, ok=False, parado=True, segundos=round(time.time() - inicio))
-            return "parado"
+            return estado_parada
         Q.registrar_uso_claude(inicio, texto, lim, custo, "minuciosa")
         ok = resultado == "ok"
         tk = AN.tokens_ultimos()
@@ -806,9 +837,12 @@ def _minuciosa_continua():
     if N.KILL["ativo"]:
         N.enviar(Q.explicar_claude(-3, CM.TRAVADO), html=True, chat=N.CHAT_ID)
         return
-    MINUC.update(ativa=True, parar=False, feitos=0, falhas=0, atual="", situacao="", inicio=time.time(), msg=None)
-    gravar_execucao()
     N.ATUAL.chat = N.CHAT_ID
+    painel = N.Painel("Análises aprofundadas em sequência", "🔬")
+    with FUNDO_ESTADO:
+        MINUC.update(ativa=True, parar=False, feitos=0, falhas=0, atual="", situacao="", inicio=time.time(),
+                     msg=None, painel=painel)
+    gravar_execucao()
     N.evento("minuciosa_continua", etapa="inicio")
     falhas, vazias = {}, 0
     try:
@@ -867,9 +901,14 @@ def _minuciosa_continua():
         N.evento("erro", onde="minuciosa_continua", erro="falha_minuciosa")
         N.enviar(f"⚠️ As análises aprofundadas em sequência pararam por erro. Peça de novo com /profunda.\n{e}", chat=N.CHAT_ID)
     finally:
-        MINUC.update(ativa=False, atual="", situacao="")
+        with FUNDO_ESTADO:
+            MINUC.update(ativa=False, atual="", situacao="")
         gravar_execucao()
-        _painel_minuc(final=True)
+        try:
+            _painel_minuc(final=True)
+        finally:
+            MINUC.pop("painel", None)
+            N.PAINEIS.pop(painel.id, None)
         N.evento("minuciosa_continua", etapa="fim", feitos=MINUC["feitos"], falhas=MINUC["falhas"])
         N.enviar(f"🔬 Análises aprofundadas em sequência {'paradas' if MINUC['parar'] else 'concluídas'}: "
                f"{N.plural(MINUC['feitos'], 'processo analisado', 'processos analisados')}"
@@ -877,18 +916,39 @@ def _minuciosa_continua():
                chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
 
 
+def interromper_minuciosa(painel=None):
+    with FUNDO_ESTADO:
+        if not MINUC["ativa"] or (painel is not None and MINUC.get("painel") is not painel):
+            return False
+        MINUC["parar"] = True
+        if proc := MINUC.get("proc"):
+            FUNDO["parado"] = True
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        return True
+
+
 def parar_minuciosa():
-    if not MINUC["ativa"]:
+    if interromper_minuciosa():
+        N.enviar("🛑 Parando as análises aprofundadas em sequência. O que já foi feito fica salvo.")
+    else:
         N.enviar("ℹ️ As análises aprofundadas em sequência não estão rodando; nada a parar.")
-        return
-    MINUC["parar"] = True
-    if MINUC.get("proc"):
-        FUNDO["parado"] = True
-        try:
-            MINUC["proc"].kill()
-        except Exception:
-            pass
-    N.enviar("🛑 Parando as análises aprofundadas em sequência. O que já foi feito fica salvo.")
+
+
+# 2026-12-04.11 (dono): a profunda avulsa tem seu próprio processo e o pedido vale só para ele.
+def interromper_fundo(inicio=None, *, local=False):
+    with FUNDO_ESTADO:
+        if not FUNDO["atual"] or (inicio is not None and FUNDO.get("inicio") != inicio):
+            return False
+        FUNDO["parado"], FUNDO["parada_local"] = True, local
+        if proc := FUNDO.get("proc"):
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        return True
 
 
 def dias_sem_andamento(reg):
@@ -1120,6 +1180,8 @@ def aprofundar_ate_o_fim(painel):
                              detalhe=f"até as {N.ROTINA_FIM} · {len(fila)} na fila", forcar=True)
             inicio = time.time()
             with trava_processo(numero):
+                if N.tarefa.consumir_parada_local():
+                    continue
                 if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
                     motivo = "fim do horário da rotina"
                     break
@@ -1137,6 +1199,8 @@ def aprofundar_ate_o_fim(painel):
                 finally:
                     AN.PROFUNDA_AUTO.ativa = False
                     N.tarefa.nome = tarefa
+            if N.tarefa.consumir_parada_local():
+                continue
             resultado = "ok" if ok else "parcial" if erro == "parcial" else "erro"
             N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, resultado=resultado,
                      segundos=round(time.time() - inicio))
@@ -1416,6 +1480,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
     N.ATUAL.chat = N.CHAT_ID
     if not ocupar_na_rotina("rotina da noite"):   # antes: esperava 10 min e tomava a vaga mesmo ocupada
         return
+    N.tarefa.grupo = "rotina"
     if not ROTINA.get("em_curso") or N.KILL["ativo"]:
         N.tarefa.liberar()
         return
@@ -1437,6 +1502,8 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
                         N.ROTINA_REVISOES_SAIDA, painel=painel, na_rotina=True)
                 rev += feitas
                 problemas.extend(alertas)
+                if N.tarefa.consumir_parada_local():
+                    continue
                 if interrompida:
                     break
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
@@ -1446,12 +1513,15 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
         gravar_rotina(etapa="profundas")
         N.evento("rotina", etapa="minuciosas")
         minuc, total = aprofundar_ate_o_fim(painel)
-        if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
-            if painel.msg:
+        parada_local = N.tarefa.consumir_parada_local()
+        if parada_local or N.tarefa_interrompida() or not ROTINA.get("em_curso"):
+            if painel.msg or parada_local:
                 painel.concluir("Análises aprofundadas interrompidas.", "🛑")
-            return
-        painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
-                        f"{max(total - minuc, 0)} na fila para as próximas noites.")
+            if not parada_local:
+                return
+        else:
+            painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
+                            f"{max(total - minuc, 0)} na fila para as próximas noites.")
         if not N.tarefa_interrompida() and ROTINA.get("em_curso"):   # revisor: não pula o fim da rotina
             PZ.conferir_pontos_da_noite()
         N.evento("rotina", etapa="fim", saidas=rev, profundas=minuc, fila=total)
@@ -1496,9 +1566,12 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
         N.tarefa.liberar()
 
 
-def parar_rotina():
-    if ROTINA.get("em_curso"):
+def parar_rotina(*, inicio=None):
+    if ROTINA.get("em_curso") and (inicio is None or ROTINA.get("inicio", "") == inicio):
         gravar_rotina(em_curso=False, etapa="interrompida", parou_em=ROTINA.get("etapa", ""))
+        if inicio is not None:
+            for tarefa in (N.tarefa, N.analise_da_fila):
+                tarefa.interromper(grupo="rotina")
         return True
     return False
 
@@ -1823,10 +1896,15 @@ def escolher_recuperacao(opcao, automatico=False):
         gravar_rotina(recuperacao_em_curso="")
 
 
-def parar_recuperacao():
+def parar_recuperacao(*, esperada=None):
     parada = RECUPERACAO.get("parada")
+    if esperada is not None and parada is not esperada:
+        return False
     if parada is not None:
         parada.set()
+        if esperada is not None:
+            for tarefa in (N.tarefa, N.analise_da_fila):
+                tarefa.interromper(grupo="recuperacao")
     if ROTINA.get("recuperacao_em_curso"):
         gravar_rotina(recuperacao_em_curso="")
     return parada is not None
@@ -1880,7 +1958,7 @@ def retomar_depois_de_reiniciar(ex, rot):
     um menu (continuar, recomeçar, pular etapa, encerrar). Sem resposta em RETOMAR_AUTO_MIN, continua sozinho."""
     N.ATUAL.chat = N.CHAT_ID
     if N.KILL["ativo"]:
-        N.enviar(f"🔒 Continuo travado pelo 🛑 Finalizar tudo (desde {N.KILL['desde'][11:16]}), então não retomo nada. "
+        N.enviar(f"🔒 Continuo travado pelo 🛑 Parar TUDO (desde {N.KILL['desde'][11:16]}), então não retomo nada. "
                "Toque em 🔑 Liberar o Já SEI! para voltar a trabalhar.",
                botoes={"inline_keyboard": [[N.b("🔓 Liberar", "ks:liberar")]]})
         return

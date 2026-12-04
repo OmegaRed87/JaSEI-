@@ -106,6 +106,10 @@ def tratar(msg):
         MN.cancelar_senha_assinatura(chat)
     if not secreta:
         N.registrar(comando if comando.startswith("/") else "texto", texto[:150])
+    # 2026-12-04.11 (dono): /parar só abre a confirmação ou o Status.
+    if comando == "/parar" or (not secreta and texto.casefold() == "parar"):
+        CM.botao_kill("pedir") if nivel == "admin" else CM.cmd_status()
+        return
     if not US.permitido(nivel, comando, texto):
         US.avisar_bloqueio()
         return
@@ -305,11 +309,8 @@ def tratar(msg):
         R.cmd_relatorio(texto)
     elif comando == "/afastamento":
         R.cmd_afastamento(texto)
-    elif comando == "/parar":
-        CM.cmd_parar(texto)
     elif comando == "/finalizar":
-        N.enviar("🛑 Interromper tudo? Paro todas as tarefas e travo o Já SEI! até você liberar.", botoes={"inline_keyboard": [[N.b("🛑 Sim, finalizar tudo", "ks:sim")],
-                                                                  [N.b("✖️ Cancelar", "aj:admin")]]})
+        CM.botao_kill("pedir")
     elif comando == "/liberar":
         CM.liberar_kill()
     else:                                        # /ajuda, /start, /menu ou comando desconhecido
@@ -345,7 +346,10 @@ def tratar_botao(cq):
     if not US.permitido(nivel, botao=dado):
         US.avisar_bloqueio(dado)
         return
-    nums = set(re.findall(r"(?<!\d)\d{13,17}(?!\d)", dado)) | {so_digitos(x) for x in N.NUMERO.findall(dado)}
+    # 2026-12-04.11 (dono): o identificador da execução não é um número de processo.
+    nums = set()
+    if acao != "ks" and not dado.startswith("go:parar:"):
+        nums = set(re.findall(r"(?<!\d)\d{13,17}(?!\d)", dado)) | {so_digitos(x) for x in N.NUMERO.findall(dado)}
     if any(not US.pode_ver_processo(chat, n) for n in nums):   # também "ctr:25.18.000003980-3" (agy A1)
         N.enviar(US.NEGADO_RESTRITO)
         return
@@ -520,7 +524,7 @@ def tratar_botao(cq):
         CM.menu_do_cartao(resto, msg_id, acao == "pm")
     elif acao == "rz":                          # 🔄 menu de retomada depois de reiniciar
         RT.escolher_retomada(resto)
-    elif acao == "ks":                          # 🛑 finalizar tudo (kill switch) e 🔓 liberar
+    elif acao == "ks":                          # 🛑 Parar TUDO e 🔓 Liberar
         CM.botao_kill(resto, msg_id)
     elif acao == "rq":                          # 🌙 noite perdida: rodar agora ou deixar para a noite
         N.em_thread(RT.escolher_recuperacao, resto)
@@ -582,12 +586,14 @@ def tratar_botao(cq):
     elif acao == "go":
         if resto == "status_editar":
             CM.cmd_status(msg_id=msg_id)
+        elif resto == "parar" or resto.startswith("parar:"):
+            CM.parar_trabalho(resto.partition(":")[2])
         else:
             if resto == "chrome":
                 SC.abrir_chrome()
                 return
             if resto == "parar_minuc":
-                RT.parar_minuciosa()
+                CM.parar_trabalho("minuc")
                 return
             if resto == "fundo_retomar":
                 CM.pausar_fundo(0)
@@ -647,7 +653,7 @@ def tratar_botao(cq):
                     entrar_no_sei_pedido()
                 return
             comando = {"caixa": "/caixa", "painel": "/pendencias", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
-                       "palavras": "/palavras", "parar": "/parar", "desempenho": "/desempenho",
+                       "palavras": "/palavras", "desempenho": "/desempenho",
                        "minutas": "/minutas"}.get(resto)
             if comando:
                 tratar({"chat": {"id": chat}, "text": comando})

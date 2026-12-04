@@ -159,6 +159,8 @@ class RevisaoCodex(unittest.TestCase):
 
     def test_revisao_rotina_repete_apos_corte_dentro_da_trava(self):
         eventos = []
+        tarefa = N.Tarefa()
+        tarefa.nome = "[GEREST] rotina"
 
         def analisar(*args, **kwargs):
             self.assertTrue(RT.trava_processo(NUMERO).locked())
@@ -179,12 +181,12 @@ class RevisaoCodex(unittest.TestCase):
                 patch.object(AN, "analisar_processo_agora", side_effect=analisar), \
                 patch.object(AN, "corte_de_memoria", return_value=object()), \
                 patch.object(AN, "aguardar_memoria", side_effect=aguardar), \
-                patch.object(N, "tarefa", Mock(parar=False, nome="rotina")), patch.object(N, "evento"), \
+                patch.object(N, "tarefa", tarefa), patch.object(N, "evento"), \
                 patch.object(Q, "plano_atualizado"), patch.object(Q, "janela_atual"), \
                 patch.object(Q, "fundo_permite", return_value=(True, "")), \
                 patch.object(Q, "cota_permite", return_value=(True, "")), patch.object(Q, "contar_fundo"):
             self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (1, 1))
-            self.assertEqual(N.tarefa.nome, "rotina")
+            self.assertEqual(N.tarefa.nome, "[GEREST] rotina")
         self.assertEqual(eventos, ["análise", "espera", "análise"])
 
     def test_revisao_journal_preserva_linhas_operacionais(self):

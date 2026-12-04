@@ -21,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import weakref
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -816,8 +817,12 @@ def enviar_arquivo(caminho, legenda=""):
 
 
 INTERVALO_EDICAO_S = 8          # de quantos em quantos segundos a barra de progresso é atualizada
-BOTAO_PARAR = {"inline_keyboard": [[{"text": "🛑 Parar", "callback_data": "go:parar"},
-                                    {"text": "⏳ Situação", "callback_data": "go:status"}]]}
+# 2026-12-04.11 (dono): cada barra aponta para a execução que a criou.
+PAINEIS = weakref.WeakValueDictionary()
+
+
+def botoes_painel(identificador):
+    return {"inline_keyboard": [[b("🛑 Parar", f"go:parar:{identificador}"), b("⏳ Status", "go:status")]]}
 
 
 def barra(frac, largura=12):
@@ -843,6 +848,8 @@ class Painel:
 
     def __init__(self, titulo, icone="⏳"):
         self.titulo, self.icone, self.msg, self.chat = titulo, icone, None, chat_atual()
+        self.id = uuid.uuid4().hex[:16]
+        PAINEIS[self.id] = self
         self.trava = threading.Lock()
         self.inicio, self.ultima_edicao = time.time(), 0.0
         self.frac, self.etapa, self.detalhe, self.texto = 0.0, "", "", ""
@@ -879,15 +886,18 @@ class Painel:
             return
         self.ultima_edicao = agora
         with self.trava:                        # duas threads atualizando ao mesmo tempo não criam 2 barras
+            if PAINEIS.get(self.id) is not self:
+                return
             if not self.msg:
-                self.msg = enviar(self.montar(), html=True, botoes=BOTAO_PARAR, chat=self.chat)
+                self.msg = enviar(self.montar(), html=True, botoes=botoes_painel(self.id), chat=self.chat)
             else:                                # se a mensagem foi apagada, segue na nova
-                self.msg = editar(self.msg, self.montar(), botoes=BOTAO_PARAR, chat=self.chat, so_editar=True) or self.msg
+                self.msg = editar(self.msg, self.montar(), botoes=botoes_painel(self.id), chat=self.chat, so_editar=True) or self.msg
 
     def concluir(self, texto, icone="✅"):
         """Troca a barra pela mensagem final (sem botões)."""
         final = f"{icone} <b>{self.titulo}</b> · {duracao(time.time() - self.inicio)}\n{texto}"
         with self.trava:
+            PAINEIS.pop(self.id, None)
             if not self.msg:
                 self.msg = enviar(final, html=True, chat=self.chat)
                 return
@@ -903,12 +913,12 @@ class Tarefa:
         self.proc, self.inicio, self.progresso = None, None, ""
         self._nome = ""
         self.chave_analise = self._chave_analise_explicita = None
-        self.parar = False                      # /parar durante uma tarefa feita em etapas (lotes)
+        self.parar = self.parada_local = False   # interrupção durante um trabalho feito em etapas
         self.painel = None                      # barra de progresso da tarefa (mensagem editada)
         self.chrome = False                     # a tarefa atual usa o Chrome (coleta, preparar, assinar)?
         self.trava = threading.Lock()
         self.prazo_claude = None
-        self.dono = None
+        self.dono = self.grupo = None
 
     @property
     def nome(self):
@@ -938,6 +948,7 @@ class Tarefa:
             if self.ocupada() or FP.tem_preferencia():
                 return False
             self.dono = threading.current_thread()
+            self.parada_local = False
             self._chave_analise_explicita = chave_analise
             self.nome, self.inicio, self.painel, self.chrome, self.parar = nome, time.time(), painel, chrome, False
             return True
@@ -945,16 +956,21 @@ class Tarefa:
     def liberar(self):
         """Solta a vaga no fim da tarefa (um só ponto: eram 19 cópias da mesma linha)."""
         with FP.trava, self.trava:
-            self.dono = None
+            self.dono = self.grupo = None
             self.chrome = False
             self._chave_analise_explicita = None
             self.proc, self.nome, self.progresso, self.painel = None, "", "", None
             FP.trava.notify_all()
 
-    def interromper(self, sinal=signal.SIGINT):
+    def interromper(self, sinal=signal.SIGINT, *, local=False, painel=None, inicio=None, grupo=None):
         with self.trava:
-            if not self.ocupada():
+            if (not self.ocupada() or (inicio is not None and self.inicio != inicio)
+                    or (grupo is not None and self.grupo != grupo)
+                    or (painel is not None and (self.painel is not painel or PAINEIS.get(painel.id) is not painel))):
                 return ""
+            if local and self.parar:
+                return ""
+            self.parada_local = local
             self.parar = True
             if self.proc is not None:
                 try:
@@ -962,6 +978,14 @@ class Tarefa:
                 except ProcessLookupError:
                     pass
             return self.nome
+
+    def consumir_parada_local(self):
+        """Encerra a parada no limite entre dois trabalhos da mesma rodada."""
+        with self.trava:
+            if not self.parada_local:
+                return False
+            self.parar = self.parada_local = False
+            return True
 
     def resumo(self):
         """Texto da tarefa para o /status (o mesmo da barra, sem o título repetido)."""
@@ -982,7 +1006,8 @@ TRAVA_CLAUDE = threading.Lock()
 def tarefa_interrompida():
     atual = tarefa_atual()
     return (KILL["ativo"] or (atual.ocupada() and atual.parar)
-            or (atual is not tarefa and tarefa.ocupada() and tarefa.parar))
+            or (atual is not tarefa and tarefa.ocupada() and tarefa.parar and not tarefa.parada_local
+                and (tarefa.grupo is None or tarefa.grupo == atual.grupo)))
 
 
 def tarefa_atual():
@@ -1034,7 +1059,7 @@ def msg_ocupado():
 def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=None, entrada=None, *, sincrono=False, vaga_reservada=False):
     """Roda um comando como tarefa. ao_ler(linha) atualiza a barra de progresso (painel)."""
     if KILL["ativo"]:
-        aviso = "🛑 Não comecei: o administrador interrompeu tudo (Finalizar tudo). Peça de novo quando ele liberar."
+        aviso = "🛑 Não comecei: o administrador interrompeu tudo (Parar TUDO). Peça de novo quando ele liberar."
         if painel and (painel.msg or not vaga_reservada):
             painel.concluir(aviso, "🛑")
         elif not vaga_reservada:

@@ -39,7 +39,7 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-11-30-estatisticas"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+TECLADO_VERSAO = "2026-12-04-status"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -69,7 +69,9 @@ def botao_do_rotulo(texto):
     t = texto.strip().lower()
     botoes = [*(x for l in MENUS["inicio"][1] for x in l), BOTAO_CAIXAS, *LINHA_ADMIN_INICIO]
     return next((x["callback_data"] for x in botoes if x["text"].lower() == t), None)
-ROTULOS_FIXOS = {"📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 novidades": "/novidades", "🔎 buscar": "ask:buscar",
+# 2026-12-04.11 (dono): aceita também o texto dos teclados já entregues.
+ROTULOS_FIXOS = {"⏳ status": "go:status", "⏳ situação": "go:status",
+                 "📥 caixa": "/caixa", "📥 ver a caixa": "/caixa", "📋 novidades": "/novidades", "🔎 buscar": "ask:buscar",
                  "🔎 buscar processo": "ask:buscar", "💬 pergunte ao já sei!": "ask:pergunta",
                  "📄 processo": "ask:processo", "📈 status": "/status", "🏠 início": "/ajuda", "📰 diário oficial": "/dom",
                  "❓ menu": "/ajuda", "📖 ajuda": "aj:ajuda", "📈 status": "/status",
@@ -119,7 +121,7 @@ MENUS = {
                "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou fazer uma "
                "<b>pergunta sobre a SEINFRA</b>.",
                # 29/11 (dono): Novidades, Meus processos e Pendências ficam juntos dentro da 📥 Caixa
-               [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status")],
+               [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Status", "go:status")],
                 [N.b("📰 Diário", "dm:tela"), N.b("🔎 Buscar", "ask:buscar"), N.b("💬 Pergunte ao Já SEI!", "ask:pergunta")],
                 [N.b("📊 Estatísticas", "aj:estatisticas"), N.b("ℹ️ Ajuda", "aj:ajuda")]]),
     "estatisticas": ("📊 <b>Estatísticas</b> · caixa {CAIXA}\n\n"
@@ -166,8 +168,8 @@ MENUS = {
               "📏 <b>Regras de uso</b> · o que vale de dia, à noite e em qualquer horário\n"
               "📑 <b>Relatórios</b> · semanal da gestão (PDF, às segundas), diário (mensagem, dias úteis às "
               f"{N.RELATORIO_DIARIO_HORA[:5]}), mensal e anual: gerar agora, reenviar e quem recebe\n"
-              "🛑 <b>Finalizar tudo</b> · interrompe tarefas, rotina, análises, Diário e verificações e trava o "
-              "Já SEI! até você liberar",
+              "🛑 <b>Parar TUDO</b> · pede confirmação para interromper os trabalhos. Você também pode travar o "
+              "Já SEI! até liberar",
               [[N.b("👥 Usuários", "go:usuarios"), N.b("🏛️ Painel web", "pg:acessos")],
                [N.b("🔎 Revisões", "go:revisoes"), N.b("📑 Relatórios", "rl:tela")],
                [N.b("📊 Desempenho", "aj:desempenho")],
@@ -178,7 +180,7 @@ MENUS = {
                [N.b("🕶️ Chrome oculto", "go:chrome_oculto"), N.b("🖥️ Chrome visível", "go:chrome_visivel")],
                [N.b("🤖 Contas IA", "go:contas_claude"), N.b("📏 Regras de uso", "go:cota")],
                [N.b("ℹ️ Ajuda", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")],
-               [N.b("🛑 Finalizar tudo", "ks:pedir")]]),                 # sozinho na última fileira (perigoso)
+               [N.b("🛑 Parar TUDO", "ks:pedir")]]),                 # sozinho na última fileira (perigoso)
     "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA (Prefeitura de Goiânia).\n"
               "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
               [[N.b("📖 Como funciona", "aj:guia1"), N.b("⌨️ Comandos", "aj:comandos")],
@@ -200,7 +202,7 @@ MENUS = {
                [N.b("🔄 Um processo", "ask:varrer"), N.b("🧠 Analisar um", "ask:analisar")],
                [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
                [N.b("🔬 Aprofundar todas", "cf:minuciosa"), N.b("📝 Minutas", "go:minutas")],
-               [N.b("🛑 Parar tarefa", "go:parar"), N.b("🏠 Início", "aj:inicio")]]),
+               [N.b("⏳ Status", "go:status"), N.b("🏠 Início", "aj:inicio")]]),
     "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
               "Cada processo tem um <b>cartão</b> curto: prioridade, situação, quem enviou, a quem está atribuído, "
               "o que {ORIGEM_CARTAO} já produziu nesta passagem (minuta, documento assinado ou nada) e o pedido com a sugestão de "
@@ -249,7 +251,7 @@ MENUS = {
                  "/doc <i>nº</i> <i>nome</i> · um documento\n"
                  "/varrer · atualiza a caixa · /varrer completa todos · abre todos · /varrer <i>nº</i> · um processo\n"
                  "/analisar · tudo · /analisar novidades · /analisar <i>nº</i> · /analisar pendentes <i>N</i>\n"
-                 "/planilha · planilha Excel · /status · situação · /parar · interrompe a tarefa\n"
+                 "/planilha · planilha Excel · /status · trabalhos em andamento · /parar · confirmação para o administrador\n"
 
                  "/usuarios · quem tem acesso · /convidar · link de cadastro (administrador)\n"
                  "/acompanhar <i>nº</i> <i>marcador</i> · acompanhar andamentos · /marcar <i>nº</i> <i>marcador</i> · /desacompanhar <i>nº</i> (administrador)\n"
@@ -271,7 +273,7 @@ CONFIRMAR = {
                   "Isto faz todas agora, uma atrás da outra e junto com as outras tarefas, usando o limite do plano "
                   "sem as travas que poupam a semana e a janela de 5 h (nem a pausa semanal nem a folga das "
                   f"{N.COTA_LIVRE_AS}). Pode gastar o limite da semana inteiro. Só espero quando o limite acaba de fato. "
-                  "Paro quando você tocar em 🛑 Parar ou quando não houver mais o que aprofundar.", "/minuciosa"),
+                  "A sequência termina quando você tocar em 🛑 Parar no painel dela ou quando não houver mais o que aprofundar.", "/minuciosa"),
     "varrer_completa": ("🔄 <b>Varredura completa?</b>\nAbro no SEI <b>todos</b> os processos da caixa, inclusive os "
                         "parados. Leva cerca de 4 h para 410 processos. A da madrugada abre só os que se mexeram.", "/varrer completa todos"),
     "analisar": ("🧠 <b>Analisar a caixa toda?</b>\nPrimeiro as novidades, depois todos os processos sem análise, em "
@@ -858,7 +860,7 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("planilha", "Planilha da caixa (Excel)"), ("novidades", "O que mudou na última atualização"),
         ("palavras", "Palavras monitoradas (etiquetas)"),
         ("relatorio", "Relatórios da gestão: semanal, diário (dia), mensal (mes) e anual (ano)"),
-        ("status", "Situação: navegador, login no SEI e tarefa em andamento"), ("parar", "Interromper a tarefa em andamento"),
+        ("status", "Trabalhos em andamento, navegador e login no SEI"), ("parar", "Abrir a confirmação de Parar TUDO (administrador)"),
         ("ajuda", "Menu com botões"), ("novo", "Criar processo no SEI com os seus arquivos (administrador)"), ("pergunta", "Pergunte ao Já SEI! (normas, competências, processos)"), ("minutas", "Minutas de documentos"), ("chrome", "Abrir o navegador do SEI"),
         ("revisoes", "Revisão processual e saídas (administrador)"), ("rotina", "Rotina da noite (administrador)"),
         ("log", "Registro do funcionamento (administrador)"),
