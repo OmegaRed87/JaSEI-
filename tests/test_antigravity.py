@@ -1,10 +1,11 @@
+import base64
 import json
 import os
 import subprocess
 import tempfile
 import unittest
 from contextlib import nullcontext
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -34,6 +35,49 @@ class DiagnosticoTests(unittest.TestCase):
         self.assertEqual(AG.classificar(3, COTA), ("cota", 8909))
 
 
+class CodexTests(unittest.TestCase):
+    def test_rate_limits_e_virada_passada(self):
+        agora = datetime(2026, 12, 4, 12)
+        limites = dict(primary=dict(used_percent=29, window_minutes=300, resets_at=1796400000),
+                       secondary=dict(used_percent=8, window_minutes=10080, resets_at=1796500000))
+        leitura = AG.interpretar_uso_codex(limites, "2026-12-04T14:00:00Z", agora)
+        self.assertEqual(leitura, dict(lido_em="2026-12-04T11:00:00", sessao_pct=0.29, semana_pct=0.08,
+                                      sessao_reinicia="2026-12-04T13:00:00", semana_reinicia="2026-12-05T16:46:40"))
+        depois = AG.interpretar_uso_codex(limites, "2026-12-04T14:00:00Z", agora + timedelta(days=2))
+        self.assertEqual((depois["sessao_pct"], depois["semana_pct"]), (0.0, 0.0))
+
+    def test_cota_codex_na_saida(self):
+        agora = datetime(2026, 12, 4, 22)
+        self.assertEqual(AG.classificar(1, "You've hit your usage limit. Try again at 1:30 AM.", "codex", agora),
+                         ("cota", 12600))
+        self.assertEqual(AG.classificar(1, "Usage limit. Try again at Dec 6th, 2026 1:30 AM.", "codex", agora),
+                         ("cota", 99000))
+        self.assertEqual(AG.classificar(1, "Rate limit reached", "codex", agora), ("cota", 0))
+        self.assertEqual(AG.classificar(0, "Read about usage limit", "codex", agora), ("ok", ""))
+
+    def test_cache_e_identidades(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d)
+            codex = dict(AG.CONTAS["codex"], estado_cli=raiz)
+            agy = dict(AG.CONTAS["agy"], estado_cli=raiz)
+            (raiz / "models_cache.json").write_text(json.dumps({"models": [
+                {"slug": "gpt-6.2-sol", "display_name": "GPT-6.2-Sol", "visibility": "list"},
+                {"slug": "oculto", "display_name": "Oculto", "visibility": "hide"}]}))
+            dados = {"email": "GUSTAVO@example.test",
+                     "https://api.openai.com/auth": {"chatgpt_plan_type": "plus"}}
+            payload = base64.urlsafe_b64encode(json.dumps(dados).encode()).decode().rstrip("=")
+            (raiz / "auth.json").write_text(json.dumps({"tokens": {"id_token": f"x.{payload}.x"}}))
+            logs = raiz / "antigravity-cli/log"
+            logs.mkdir(parents=True)
+            (logs / "novo.log").write_text("notice authenticated successfully as gug@example.test\n")
+            with patch.dict(AG.CONTAS, codex=codex, agy=agy), patch.object(AG.subprocess, "run") as run:
+                self.assertEqual(AG.modelos_disponiveis("codex"), ["gpt-6.2-sol"])
+                self.assertEqual(AG.nome_modelo("codex", "gpt-6.2-sol"), "GPT-6.2-Sol")
+                self.assertEqual(AG.identidade("codex"), dict(email="gustavo@example.test", org="ChatGPT plus"))
+                self.assertEqual(AG.identidade("agy"), dict(email="gug@example.test", org="Google"))
+            run.assert_not_called()
+
+
 class RodizioTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -54,7 +98,9 @@ class RodizioTests(unittest.TestCase):
                                       {"email": "teste@claude"} if pid == "conta1" else {}),
                          patch.object(CC, "_cota_salva", return_value={}),
                          patch.object(CC, "_bloqueada_salva", return_value=False),
-                         patch.object(AG, "_cotas", return_value={})):
+                         patch.object(AG, "identidade", return_value={}),
+                         patch.object(AG, "_cotas", return_value={}),
+                         patch.object(AG, "CODEX_SESSOES", Path(temp.name) / "codex_sessoes")):
             contexto.start()
             self.addCleanup(contexto.stop)
 
@@ -77,6 +123,75 @@ class RodizioTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["timeout"], 60)
         self.assertEqual(CC.ler()["uso"]["agy2"]["sessao_pct"], 0.08)
         self.assertEqual(CC.ler()["uso"]["conta1"]["email"], "teste@claude")
+
+    def test_leitura_codex_local_entra_no_rodizio(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d)
+            sessoes = raiz / "sessions/2026/12/04"
+            sessoes.mkdir(parents=True)
+            agora = datetime.now(timezone.utc)
+            limites = {chave: dict(used_percent=8, window_minutes=minutos,
+                                   resets_at=(agora + timedelta(hours=horas)).timestamp())
+                       for chave, minutos, horas in (("primary", 300, 2), ("secondary", 10080, 1))}
+            evento = dict(type="event_msg", timestamp=agora.isoformat(),
+                          payload=dict(type="token_count", rate_limits=limites))
+            antigo = sessoes / "antiga.jsonl"
+            antigo.write_text(json.dumps(dict(evento, timestamp="2020-01-01T00:00:00Z")))
+            os.utime(antigo, (1, 1))
+            atual = sessoes / "atual.jsonl"
+            atual.write_text(json.dumps(evento) + '\n{"type":')
+            with patch.dict(AG.CONTAS, codex=dict(AG.CONTAS["codex"], estado_cli=raiz)), \
+                    patch.object(AG.subprocess, "run") as run:
+                self.assertEqual(AG.ler_uso("codex")["semana_pct"], 0.08)
+                self.assertEqual(AN.escolher_motor(False, False, "rodizio", "agy"), "codex")
+                self.registro = CC.ler()
+                self.registro["gemini_desligadas"] = ["codex"]
+                self.salvar()
+                self.assertEqual(AN.escolher_motor(False, False, "rodizio", "agy"), "agy")
+            run.assert_not_called()
+
+    def test_leitura_codex_velha_faz_chamada_minima(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d)
+            with patch.dict(AG.CONTAS, codex=dict(AG.CONTAS["codex"], estado_cli=raiz)), \
+                    patch.object(AG, "_chamada_minima_codex") as minima:
+                self.assertIsNone(AG.ler_uso("codex"))       # sem sessão nenhuma: tenta uma chamada e segue sem uso
+            minima.assert_called_once_with("codex")
+
+    def test_uso_usa_grupo_do_modelo_agy(self):
+        self.registro["modelos"] = {"agy2": "Claude Opus 5.5"}
+        self.salvar()
+        saida = ("Gemini Models\tWeekly Limit Remaining\t42%\t2099-12-08T16:55:02Z\n"
+                 "Claude and GPT models\tWeekly Limit Remaining\t75%\t2099-12-08T16:55:02Z\n"
+                 "Claude and GPT models\tFive Hour Limit Remaining\t96%\t2099-12-04T14:12:06Z")
+        with patch.object(AG.subprocess, "run", return_value=Mock(returncode=0, stdout=saida)):
+            self.assertEqual(AG.ler_uso("agy2")["semana_pct"], 0.25)
+        self.assertTrue(CC.leitura_vale("agy2"))
+        self.registro = CC.ler()
+        self.registro["modelos"]["agy2"] = "Gemini 4 Hydrogen (XHigh)"
+        self.salvar()
+        self.assertFalse(CC.leitura_vale("agy2"))
+
+    def test_tela_exibe_identidades_e_lista_inteira(self):
+        opcoes = [f"Gemini modelo longo número {k}" for k in range(25)]
+        with patch.object(N, "editar") as editar, \
+                patch.object(AG, "modelos_disponiveis", return_value=opcoes), \
+                patch.object(AG, "identidade", side_effect=lambda pid: {
+                    "agy": dict(email="gug123@example.test", org="Google"),
+                    "codex": dict(email="gus123@example.test", org="ChatGPT plus")}.get(pid, {})):
+            CC.tratar_botao("mods:agy2", 42)
+            texto = editar.call_args.args[1]
+            self.assertIn("Gemini 1 · gug… (Google)", texto)
+            self.assertIn("Codex · gus… (ChatGPT plus)", texto)
+            self.assertIn("IA: GPT-6.2-Sol", texto)
+            teclado = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+            self.assertEqual(len(teclado), 26)
+            self.assertTrue(all(len(linha) == 1 and len(linha[0]["text"]) <= 20 for linha in teclado))
+            CC.tratar_botao("mod:agy2:24", 42)
+            self.assertEqual(AG.modelo("agy2"), opcoes[-1])
+        with patch.object(N, "editar") as editar:
+            CC.tela(42)
+            self.assertIn("Gemini 1 · gug… (Google)", editar.call_args.args[1])
 
     def test_avaliacao_respeita_teto_do_periodo_e_da_semana(self):
         with patch.multiple(N, TETO_JANELA_DIA=0.5, TETO_JANELA_NOITE=0.9):
@@ -108,7 +223,7 @@ class RodizioTests(unittest.TestCase):
             self.registro["uso"]["agy2"]["lido_em"] = (self.agora - timedelta(minutes=16)).isoformat()
             self.salvar()
             self.assertEqual(escolher(), "claude")
-            ler.assert_called_once_with("agy2")
+            self.assertEqual([c.args[0] for c in ler.call_args_list if c.args[0] != "codex"], ["agy2"])
 
     def test_trocar_ia_do_slot(self):
         with patch.object(N, "editar") as editar, \
@@ -127,8 +242,8 @@ class RodizioTests(unittest.TestCase):
         with patch.object(N, "editar") as editar:
             CC.tela(42)
             texto = editar.call_args.args[1]
-            for nome in ("Contas de IA", "Slot 1", "Slot 5", "Conta 1", "Conta 3", "Conta: Gemini 1", "Conta: Gemini 2",
-                         "IA: Gemini 4 Hydrogen (XHigh)", "IA: Claude"):
+            for nome in ("Contas de IA", "Slot 1", "Slot 5", "Slot 6", "Conta 1", "Conta 3", "Conta: Gemini 1", "Conta: Gemini 2",
+                         "IA: Gemini 4 Hydrogen (XHigh)", "IA: Claude", "Conta: Codex"):
                 self.assertIn(nome, texto)
             teclado = editar.call_args.kwargs["botoes"]["inline_keyboard"]
             self.assertIn([N.b("⏸️ Desligar slot 5", "ccl:gem:agy2"), N.b("🔁 IA do slot 5", "ccl:mods:agy2")],
@@ -149,15 +264,15 @@ class RodizioTests(unittest.TestCase):
         for nome in ("noite", "dia"):
             plano = CC.ler()[nome]
             self.assertEqual(plano["ordem"][:2], ["agy", "agy2"])
-            self.assertCountEqual(plano["contas"], ["conta1", "conta2", "conta3", "agy", "agy2"])
+            self.assertCountEqual(plano["contas"], ["conta1", "conta2", "conta3", "agy", "agy2", "codex"])
 
-    def test_ler_todas_consulta_cinco_contas(self):
+    def test_ler_todas_consulta_seis_contas(self):
         with patch.object(CC.threading, "Thread", side_effect=lambda target, **_kw: Mock(start=target)), \
                 patch.object(N, "ATUAL"), patch.object(N, "enviar"), patch.object(CC, "tela"), \
                 patch.object(CC, "ler_uso") as claude, patch.object(AG, "ler_uso") as gemini:
             self.assertTrue(CC.ler_todas())
         self.assertEqual([c.args[0] for c in claude.call_args_list], ["conta1", "conta2", "conta3"])
-        self.assertEqual([c.args[0] for c in gemini.call_args_list], ["agy", "agy2"])
+        self.assertEqual([c.args[0] for c in gemini.call_args_list], ["agy", "agy2", "codex"])
 
 
 class AreaTests(unittest.TestCase):
@@ -223,6 +338,34 @@ class AreaTests(unittest.TestCase):
                           "--ro-bind", str(self.raiz / "sei_coleta/normas"), str(area / "normas")])
         self.assertLess(cmd.index(str(self.areas.parent)), cmd.index(str(area)))
         self.assertEqual(cmd.count(str(self.raiz / ".config/sei_coleta")), 1)
+
+    def test_comando_codex_preserva_auth_e_isola_conversas(self):
+        estado = self.raiz / ".codex"
+        (estado / "sessions").mkdir(parents=True)
+        for nome in ("history.jsonl", "auth.json", "state_5.sqlite-wal", "memories_1.sqlite"):
+            self.gravar(estado / nome)
+        area = self.areas / NOME
+        perfil = dict(AG.CONTAS["codex"], home=self.raiz, estado_cli=estado, bin=self.raiz / "codex")
+        robo = self.raiz / "codex_sessoes"
+        with patch.dict(AG.CONTAS, codex=perfil), patch.object(AG, "HOME", self.raiz), \
+                patch.object(AG, "CODEX_SESSOES", robo), patch.object(AG, "modelo", return_value="slug-teste"):
+            cmd = AG.comando("codex", area, "pedido", 123)
+        self.assertEqual(cmd[cmd.index(str(estado)) - 1:cmd.index(str(estado)) + 2],
+                         ["--bind", str(estado), str(estado)])
+        self.assertNotIn(str(estado / "auth.json"), cmd)
+        # as sessões do robô (com a cota) ficam em pasta própria; as minhas não entram
+        self.assertEqual(cmd[cmd.index(str(estado / "sessions")) - 2:cmd.index(str(estado / "sessions"))],
+                         ["--bind", str(robo)])
+        self.assertNotIn("--ephemeral", cmd)
+        for nome in ("history.jsonl", "state_5.sqlite-wal", "memories_1.sqlite"):
+            pos = cmd.index(str(estado / nome))
+            self.assertEqual(cmd[pos - 2:pos], ["--ro-bind", "/dev/null"])
+        self.assertEqual(cmd[cmd.index("DBUS_SESSION_BUS_ADDRESS") + 1], "disabled:")
+        self.assertFalse(any(arg.endswith("/bus") for arg in cmd))
+        self.assertEqual(cmd[cmd.index("-m") + 1], "slug-teste")
+        self.assertEqual(cmd[cmd.index("-s") + 1], "workspace-write")
+        self.assertEqual(cmd[cmd.index("-C") + 1], str(area))
+        self.assertEqual(cmd[-2:], ["--", "pedido"])
 
     def test_preparar_snapshot_e_limpar_areas_antigas(self):
         self.gravar(self.pasta / "analise.json", '{"pedido":"vigente"}')
@@ -584,6 +727,7 @@ class IntegracaoTests(unittest.TestCase):
         for motor, modelo, rotulo in (("agy", None, "Gemini Hydrogen"), ("agy2", None, "Gemini Orchestrator"),
                                       ("agy2", "Gemini 4 Hydrogen (XHigh)", "Gemini Hydrogen"),
                                       ("agy2", "Gemini 4 Neon (High)", "Gemini Neon"),
+                                      ("codex", "gpt-6.2-sol", "Codex GPT-6.2-Sol"),
                                       (None, "opus", "Claude Opus"), (None, "sonnet", "Claude Sonnet")):
             a = {"pedido": "x", "profundidade": "minuciosa", "motor": motor, "modelo": modelo,
                  "analisado_em": "2026-12-03 14:00"}

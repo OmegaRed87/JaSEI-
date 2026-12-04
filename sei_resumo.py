@@ -974,6 +974,11 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                     # 2026-12-04.3: o slot escolhe o modelo; "Gemini 4 Neon (High)" → "Gemini Neon"
                     modelo = ("Gemini " + re.sub(r"^Gemini \d+ | \(.*\)$", "", modelo) if modelo
                               else "Gemini Hydrogen" if motor == "agy" else "Gemini Orchestrator")
+                elif motor == "codex":
+                    from jasei import antigravity as AG
+                    exibicao = texto(a.get("modelo_exibicao")) or AG.nome_modelo(
+                        motor, modelo or AG.CONTAS[motor]["modelo"])
+                    modelo = f"Codex {exibicao}"
                 else:
                     modelo = {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(
                         modelo.lower(), modelo)

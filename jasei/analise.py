@@ -1061,7 +1061,7 @@ def gemini_no_rodizio():
 
 
 def escolher_motor(manual, minuciosa, modo, conta):
-    # 2026-12-04.2 (dono): o retorno no rodízio identifica a própria conta Gemini.
+    # 2026-12-04.2 (dono): o retorno no rodízio identifica a própria conta fora do Claude.
     if modo == "rodizio":
         agora, noite, gemini = _avaliar_gemini_rodizio()
         if not any(a["pode"] for a in gemini):
@@ -1089,8 +1089,8 @@ def _admite_agy(modo, conta):
     return modo in ("sempre", "reserva") and AG.disponivel(conta)
 
 
-def _agy_sem_analise(area):
-    return f"o Gemini terminou sem gravar analise.json; veja {area / 'agy.saida'}"
+def _agy_sem_analise(area, ia="Gemini"):
+    return f"o {ia} terminou sem gravar analise.json; veja {area / 'agy.saida'}"
 
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
@@ -1104,7 +1104,8 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     motor = ("claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
              else escolher_motor(manual, minuciosa, modo, conta))
     if modo == "rodizio" and motor in AG.CONTAS:
-        conta, motor = motor, "agy"
+        conta = motor
+    ia = "Codex" if conta == "codex" else "Gemini"
     if motor == "claude" and not achar_claude():
         return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
     pasta = pasta_do_processo(numero)
@@ -1125,9 +1126,9 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     with nullcontext() if processo_travado else RT.trava_processo(numero):
         vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude")
         try:
-            if motor == "agy":
+            if motor in AG.CONTAS:
                 if painel:
-                    painel.atualizar(etapa="🔷 O Gemini está lendo os documentos e as normas", forcar=True)
+                    painel.atualizar(etapa=f"🔷 O {ia} está lendo os documentos e as normas", forcar=True)
                 codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel)
                 if codigo == -3 or N.tarefa_atual().parar or N.KILL["ativo"]:
                     return False, "Análise interrompida."
@@ -1135,9 +1136,9 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                     try:
                         candidata = AG.ler_analise(area, numero, minuciosa=minuciosa)
                     except FileNotFoundError:
-                        codigo, saida = 1, _agy_sem_analise(area)
+                        codigo, saida = 1, _agy_sem_analise(area, ia)
                     except (OSError, ValueError):
-                        codigo, saida = 1, "O Gemini terminou sem gravar uma análise válida."
+                        codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                     else:
                         if minuciosa:
                             try:
@@ -1145,9 +1146,9 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                             except (OSError, ValueError, TypeError, AttributeError):
                                 completa = False
                             if not completa:
-                                codigo, saida = 1, "O Gemini terminou sem cobertura suficiente para uma minuciosa."
+                                codigo, saida = 1, f"O {ia} terminou sem cobertura suficiente para uma minuciosa."
                     if codigo == 0 and not AG.importar(area, numero, pasta, conta=conta, minuciosa=minuciosa):
-                        codigo, saida = 1, "O Gemini terminou sem gravar uma análise válida."
+                        codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                 if codigo:
                     if modo == "desligado" or not achar_claude():
                         return False, saida
@@ -1184,7 +1185,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
             vigente.restaurar()
             raise
         if gravada:
-            if motor == "agy":
+            if motor in AG.CONTAS:
                 carimbar_modelo(numero, inicio, agy=True, minuciosa=minuciosa)
             else:
                 carimbar_modelo(numero, inicio)
@@ -1194,8 +1195,8 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
             return True, ""
     if interrompida and not codigo:
         codigo = 1
-    if motor == "agy":
-        return False, "O Gemini terminou sem publicar a análise."
+    if motor in AG.CONTAS:
+        return False, f"O {ia} terminou sem publicar a análise."
     ultimas = "\n".join(saida.splitlines()[-4:])
     return False, Q.explicar_claude(codigo, saida) if codigo else f"o Claude terminou sem gravar a análise.\n{ultimas}"
 

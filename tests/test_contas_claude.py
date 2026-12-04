@@ -76,7 +76,7 @@ class TrocaAutomaticaTests(_Base):
                 patch.object(CC, "usar", side_effect=usar),
                 patch.object(Q, "ler_plano_auto", return_value=True),
                 patch.object(CC.N, "enviar"), patch.object(CC, "_bloqueada_salva", return_value=False),
-                patch.object(CC, "ler_todas")]
+                patch.object(CC, "ler_todas"), patch.object(CC, "ler_uso", return_value=None)]
 
     def rodar(self, estados):
         ps = self.montar(estados)
@@ -223,7 +223,7 @@ class BotoesTests(_Base):
         self.assertTrue(US.permitido("admin", botao="ccl:ler"))
 
     def test_tela_marca_a_conta_em_uso_e_alterna_auto(self):
-        with patch.object(CC.N, "enviar") as env:
+        with patch.object(CC.N, "enviar") as env, patch.object(CC.AG, "identidade", return_value={}):
             CC.tela()
         texto, botoes = env.call_args.args[0], env.call_args.kwargs["botoes"]
         self.assertIn("✅ <b>Slot 1</b> · em uso", texto)
@@ -231,7 +231,7 @@ class BotoesTests(_Base):
         self.assertIn("ccl:usar:conta2", cbs)
         self.assertNotIn("ccl:usar:conta1", cbs)
         self.assertTrue(all(len(b["text"].lstrip("▶️🔒 ").strip()) <= 20 for l in botoes["inline_keyboard"] for b in l))
-        with patch.object(CC.N, "editar"):
+        with patch.object(CC.N, "editar"), patch.object(CC.AG, "identidade", return_value={}):
             CC.tratar_botao("auto", 5)
         self.assertFalse(CC.ler()["auto"])
 

@@ -1,7 +1,7 @@
-"""Análise individual pelo Antigravity CLI em uma cópia descartável da coleta."""
-# Rede e D-Bus continuam acessíveis dentro do bwrap.
-# A contenção vem da lista curta N.AGY_COMANDOS, sem programas de rede.
-# O isolamento de rede completo depende de slirp4netns/pasta, ausentes neste ambiente.
+"""Análise individual em uma cópia descartável da coleta, pelo Antigravity ou pelo Codex."""
+# 2026-12-04.5 (dono): o CLI acessa o provedor. O agy limita comandos por N.AGY_COMANDOS
+# e o Codex usa o próprio sandbox para os comandos. O bwrap externo oculta o D-Bus.
+import base64
 import json
 import os
 import re
@@ -23,11 +23,17 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 HOME = Path.home()
 AREAS = HOME / "sei_coleta_arquivo" / "agy_areas"
 CONTAS = {
-    "agy": dict(bin=HOME / ".local/bin/agy", home=HOME, estado_cli=HOME / ".gemini",
+    "agy": dict(tipo="agy", nome="Gemini 1", bin=HOME / ".local/bin/agy", home=HOME, estado_cli=HOME / ".gemini",
                 modelo="Gemini 4 Hydrogen (XHigh)", ligada=True),
-    "agy2": dict(bin=HOME / ".local/bin/agy", home=HOME / ".agy-conta2",
+    "agy2": dict(tipo="agy", nome="Gemini 2", bin=HOME / ".local/bin/agy", home=HOME / ".agy-conta2",
                  estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini 4 Hydrogen (XHigh)", ligada=True),
+    "codex": dict(tipo="codex", nome="Codex", bin=HOME / ".local/bin/codex", home=HOME,
+                  estado_cli=HOME / ".codex", modelo="gpt-6.2-sol", ligada=True),
 }
+# 2026-12-04.5 (dono): opção para testar o sandbox interno do Codex dentro do bwrap.
+CODEX_SANDBOX = ("-s", "workspace-write")
+# Sessões das análises do Codex no robô: fora das minhas (~/.codex/sessions), mas com o rate_limits que ler_uso lê.
+CODEX_SESSOES = AREAS.parent / "codex_sessoes"
 ARQ_COTA = "agy_cota.json"
 TRAVA_COTA = threading.Lock()
 SAIDAS = {"analise.json", "analise_anterior.json", "calculos_entrada.json", "calculos_entrada.anterior.json",
@@ -35,13 +41,13 @@ SAIDAS = {"analise.json", "analise_anterior.json", "calculos_entrada.json", "cal
 LEVE = ("resumo.txt", "analise.json", "para_analise.txt", "andamentos.txt")
 
 
-def interpretar_uso(saida, agora):
+def interpretar_uso(saida, agora, grupo="Gemini Models"):
     """2026-12-04.2 (dono): converte o restante do Gemini em uso e traz as viradas para a hora local."""
     campos = {"Weekly Limit Remaining": "semana", "Five Hour Limit Remaining": "sessao"}
     uso = {}
     for linha in saida.splitlines():
         partes = linha.split("\t")
-        if len(partes) != 4 or partes[0] != "Gemini Models" or partes[1] not in campos:
+        if len(partes) != 4 or partes[0] != grupo or partes[1] not in campos:
             continue
         _, janela, restante, virada = partes
         try:
@@ -61,21 +67,117 @@ def interpretar_uso(saida, agora):
     return {**uso, "lido_em": agora.isoformat(timespec="seconds")}
 
 
+def _hora_local(hora):
+    return hora.astimezone(FUSO).replace(tzinfo=None)
+
+
+def interpretar_uso_codex(rate_limits, timestamp, agora):
+    """2026-12-04.5 (dono): converte as duas janelas do evento local do Codex."""
+    try:
+        lido = datetime.fromisoformat(timestamp)
+        if lido.tzinfo is None:
+            return None
+        uso = {"lido_em": _hora_local(lido).isoformat(timespec="seconds")}
+        for janela, campo, minutos in (("primary", "sessao", 300), ("secondary", "semana", 10080)):
+            dados = rate_limits[janela]
+            pct = dados["used_percent"]
+            if dados["window_minutes"] != minutos or not 0 <= pct <= 100:
+                return None
+            fim = _hora_local(datetime.fromtimestamp(dados["resets_at"], FUSO))
+            uso[f"{campo}_pct"] = 0.0 if fim <= agora else round(pct / 100, 4)
+            uso[f"{campo}_reinicia"] = fim.isoformat(timespec="seconds")
+        return uso
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _uso_codex(estado, agora):
+    ultimo = None
+    try:
+        arquivos = [*(estado / "sessions").glob("*/*/*/*.jsonl"), *CODEX_SESSOES.glob("*/*/*/*.jsonl")]
+        arq = max(arquivos, key=lambda p: p.stat().st_mtime, default=None)
+        if arq is None:
+            return None
+        with arq.open(encoding="utf-8", errors="replace") as linhas:
+            for linha in linhas:
+                if '"rate_limits"' not in linha:
+                    continue
+                try:
+                    evento = json.loads(linha)
+                except ValueError:
+                    continue
+                dados = evento.get("payload") or {}
+                if evento.get("type") != "event_msg" or dados.get("type") != "token_count":
+                    continue
+                leitura = interpretar_uso_codex(dados.get("rate_limits"), evento.get("timestamp"), agora)
+                if leitura:
+                    ultimo = leitura
+    except OSError:
+        return None
+    return ultimo
+
+
 def ler_uso(conta):
     from jasei import contas_claude as CC
 
     perfil = CONTAS[conta]
-    env = {**os.environ, "HOME": str(perfil["home"])}
-    env["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"   # login das duas contas em arquivo, fora do chaveiro
-    try:
-        proc = subprocess.run([str(perfil["bin"]), "usage"], env=env,
-                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    uso = interpretar_uso(proc.stdout, datetime.now()) if proc.returncode == 0 else None
+    if perfil["tipo"] == "codex":
+        agora = _hora_local(datetime.now(FUSO))
+        uso = _uso_codex(perfil["estado_cli"], agora)
+        if not uso or datetime.fromisoformat(uso["lido_em"]) < agora - timedelta(minutes=15):
+            _chamada_minima_codex(conta)            # como no Claude: uma chamada curta grava a cota atual
+            uso = _uso_codex(perfil["estado_cli"], _hora_local(datetime.now(FUSO))) or uso
+    else:
+        env = {**os.environ, "HOME": str(perfil["home"]), "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
+        try:
+            proc = subprocess.run([str(perfil["bin"]), "usage"], env=env, capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace", timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        grupo = grupo_uso(conta)
+        uso = interpretar_uso(proc.stdout, datetime.now(), grupo) if proc.returncode == 0 else None
     if uso:
-        CC.guardar_uso(conta, uso)
+        CC.guardar_uso(conta, uso if perfil["tipo"] == "codex" else {**uso, "grupo": grupo})
     return uso
+
+
+def _chamada_minima_codex(conta):
+    """Pergunta "OK" ao Codex no mesmo isolamento das análises; a sessão (com o rate_limits) fica em CODEX_SESSOES."""
+    import tempfile
+
+    try:
+        AREAS.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="uso-codex-", dir=AREAS) as tmp:
+            (Path(tmp) / "normas").mkdir()
+            env = {k: os.environ[k] for k in ("PATH", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
+                   if k in os.environ}
+            subprocess.run(comando(conta, Path(tmp), "Responda apenas OK.", 90), env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=150)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def identidade(conta):
+    perfil = CONTAS[conta]
+    estado = perfil["estado_cli"]
+    try:
+        if perfil["tipo"] == "codex":
+            token = json.loads((estado / "auth.json").read_text(encoding="utf-8"))["tokens"]["id_token"]
+            payload = token.split(".")[1]
+            dados = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+            plano = (dados.get("https://api.openai.com/auth") or {}).get("chatgpt_plan_type")
+            email = dados.get("email") or (dados.get("https://api.openai.com/profile") or {}).get("email")
+            return {"email": email.strip().lower(), "org": "ChatGPT" + (f" {plano}" if plano else "")} if email else {}
+        arq = max((p for p in (estado / "antigravity-cli/log").iterdir() if p.is_file()),
+                  key=lambda p: p.stat().st_mtime, default=None)
+        if arq:
+            emails = re.findall(r"authenticated successfully as[ \t]+<?([^\s<>]+@[^\s<>]+)",
+                                arq.read_text(encoding="utf-8", errors="replace"), re.I)
+            if emails:
+                return {"email": emails[-1].lower(), "org": "Google"}
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+        pass
+    return {}
 
 
 def _nome(numero):
@@ -192,6 +294,19 @@ def comando(conta, area, pedido, prazo_s):
     # ao systemd para rodar fora do isolamento. O login da conta 1 foi refeito em arquivo, como o da conta 2.
     sessao = Path(f"/run/user/{os.getuid()}")
     ocultos += [sessao, Path("/run/dbus"), Path("/run/systemd")]
+    estado_cli = perfil["estado_cli"]
+    codex = perfil.get("tipo") == "codex"
+    if codex:
+        # 2026-12-04.5 (dono): monta o estado antes das máscaras e mantém a renovação do login.
+        cmd += ["--bind", str(estado_cli), str(estado_cli)]
+        CODEX_SESSOES.mkdir(parents=True, exist_ok=True)
+        sessoes = estado_cli / "sessions"
+        if sessoes.is_dir():                        # as minhas sessões somem; as do robô entram no lugar
+            cmd += ["--bind", str(CODEX_SESSOES), str(sessoes)]
+        for padrao in ("history.jsonl", "memories_1.sqlite*", "thread_history_*",
+                       "goals_*", "queue_*", "logs_*", "state_*", "session_index.jsonl",
+                       "shell_snapshots", "archived_sessions", "memories", "log", "sqlite"):
+            ocultos.extend(sorted(estado_cli.glob(padrao)))
     for caminho in dict.fromkeys(ocultos):
         if caminho.is_dir():
             cmd += ["--tmpfs", str(caminho)]
@@ -200,6 +315,14 @@ def comando(conta, area, pedido, prazo_s):
     cmd += ["--setenv", "DBUS_SESSION_BUS_ADDRESS", "disabled:"]
     estado = str(perfil["estado_cli"])
     normas = str(area / "normas")
+    if codex:
+        return cmd + ["--bind", str(area), str(area), "--ro-bind", str(N.BASE / "normas"), normas,
+                      "--chdir", str(area), "--setenv", "HOME", str(perfil["home"]),
+                      "--setenv", "CODEX_HOME", estado, "--setenv", "CODEX_SQLITE_HOME", "/tmp", "--",
+                      str(perfil["bin"]), "exec", "--skip-git-repo-check",
+                      "-C", str(area), "-m", modelo(conta), *CODEX_SANDBOX,
+                      "-c", 'history.persistence="none"', "-c", 'sqlite_home="/tmp"',
+                      "-c", "sandbox_workspace_write.network_access=false", "--", pedido]
     # Comando liberado por nome: o CLI recusa encadear outro (ex.: "grep …; curl"). Sem sed/awk/find, que executam programas.
     allow = ["read_file(*)"] + [f"command({c})" for c in N.AGY_COMANDOS]
     escolhido = modelo(conta)
@@ -211,7 +334,34 @@ def comando(conta, area, pedido, prazo_s):
                   json.dumps(ajustes), "--model", escolhido, "--print-timeout", f"{prazo_s}s", f"-p={pedido}"]
 
 
-def classificar(rc, saida):
+def _prazo_cota_codex(saida, agora):
+    hora = re.search(r"try again at\s+(?:([A-Za-z]{3}) (\d{1,2})(?:st|nd|rd|th)?, (\d{4}),? )?"
+                     r"(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap]m))?", saida, re.I)
+    if not hora:
+        return 0
+    mes, dia, ano, h, minuto, segundo, periodo = hora.groups()
+    h = int(h)
+    if periodo:
+        h = h % 12 + (12 if periodo.lower() == "pm" else 0)
+    try:
+        volta = agora.replace(hour=h, minute=int(minuto), second=int(segundo or 0), microsecond=0)
+        if mes:
+            meses = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+            volta = volta.replace(year=int(ano), month=meses.index(mes.lower()) + 1, day=int(dia))
+        elif volta <= agora:
+            volta += timedelta(days=1)
+    except ValueError:
+        return 0
+    return max(0, int((volta - agora).total_seconds()))
+
+
+def classificar(rc, saida, conta="agy", agora=None):
+    if CONTAS[conta]["tipo"] == "codex":
+        if rc and re.search(r"\b(?:usage|rate)[ -]limit\b|try again at\b", saida, re.I):
+            return "cota", _prazo_cota_codex(saida, agora or datetime.now())
+        if rc and re.search(r"unauthenticated|authentication|not logged in|please (?:log|sign) in", saida, re.I):
+            return "auth", "O Codex não conseguiu autenticar a conta."
+        return ("erro", f"O Codex terminou com código {rc}.") if rc else ("ok", "")
     for linha in saida.splitlines():
         if linha.startswith("AGY_ERROR:"):
             try:
@@ -260,13 +410,37 @@ def modelo(conta, registro=None):
     return (registro.get("modelos") or {}).get(conta) or CONTAS[conta]["modelo"]
 
 
+def grupo_uso(conta, registro=None):
+    escolhido = modelo(conta, registro).lower()
+    return "Claude and GPT models" if escolhido.startswith(("claude ", "gpt ", "gpt-")) else "Gemini Models"
+
+
+def nome_modelo(conta, escolhido):
+    if CONTAS[conta]["tipo"] == "codex":
+        return dict(_modelos_codex(conta)).get(escolhido, "GPT-6.2-Sol" if escolhido == "gpt-6.2-sol" else escolhido)
+    return escolhido
+
+
+def _modelos_codex(conta):
+    try:
+        dados = json.loads((CONTAS[conta]["estado_cli"] / "models_cache.json").read_text(encoding="utf-8"))
+        return [(m["slug"], m.get("display_name") or m["slug"]) for m in dados["models"]
+                if m.get("visibility") == "list" and m.get("slug")]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return []
+
+
 def modelos_disponiveis(conta):
     """Nomes que `<bin> models` lista para a conta (cada conta tem os seus); [] se o CLI não responder."""
     perfil = CONTAS[conta]
+    if perfil["tipo"] == "codex":
+        return [slug for slug, _ in _modelos_codex(conta)]
     env = {**os.environ, "HOME": str(perfil["home"]), "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
     try:
         r = subprocess.run([str(perfil["bin"]), "models"], capture_output=True, text=True, timeout=60, env=env)
     except Exception:
+        return []
+    if r.returncode != 0:
         return []
     return [c[1].strip() for c in (l.split("\t") for l in r.stdout.splitlines()) if len(c) == 2 and c[1].strip()]
 
@@ -287,6 +461,7 @@ def disponivel(conta):
 
 
 def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
+    cli = "Codex" if CONTAS[conta]["tipo"] == "codex" else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
 
@@ -300,7 +475,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
             if not livre or parar():
                 return -3, "Análise interrompida.", area
             if not disponivel(conta):
-                return 1, "Conta do Antigravity desligada ou sem cota.", area
+                return 1, f"Conta do {cli} desligada ou sem cota.", area
             area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
             limite = min(time.time() + N.AGY_PRAZO_S, prazo)
             prazo_s = max(1, int(limite - time.time()))
@@ -319,7 +494,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
             try:
                 while True:
                     if parar() or time.time() >= limite:
-                        mensagem = "Análise interrompida." if parar() else "O Antigravity excedeu o prazo."
+                        mensagem = "Análise interrompida." if parar() else f"O {cli} excedeu o prazo."
                         break
                     try:
                         saida, _ = proc.communicate(timeout=min(2, max(0, limite - time.time())))
@@ -342,17 +517,24 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
             N._gravar_texto_atomico(area / "agy.saida", saida)
             if mensagem or parar():
                 return (-3 if parar() else 1), mensagem or "Análise interrompida.", area
-            classe, detalhe = classificar(proc.returncode, saida)
+            agora = datetime.now()
+            classe, detalhe = classificar(proc.returncode, saida, conta, agora)
             if classe == "cota":
-                volta = datetime.now() + timedelta(seconds=detalhe or 300)
+                volta = agora + timedelta(seconds=detalhe or 300)
+                if not detalhe and cli == "Codex":
+                    from jasei import contas_claude as CC
+                    uso = (CC.ler().get("uso") or {}).get(conta) or {}
+                    virada = CC._hora(uso.get("sessao_reinicia"))
+                    if virada and not virada.tzinfo and virada > agora:
+                        volta = virada
                 with TRAVA_COTA:
                     cotas = _cotas()
                     cotas[conta] = volta.isoformat()
                     N._gravar_json_atomico(N.BASE / "estado" / ARQ_COTA, cotas)
-                detalhe = f"Cota do Antigravity esgotada. Tente após {volta:%H:%M}."
+                detalhe = f"Cota do {cli} esgotada. Tente após {volta:%H:%M}."
             return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-        return 1, f"Falha na execução do Antigravity ({type(e).__name__}).", area
+        return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
 
 
 def _ler_saida(area, numero, arquivo):
@@ -411,7 +593,10 @@ def importar(area, numero, pasta, *, conta=None, minuciosa=False):
         conta = N.AGY_CONTA
     try:
         a = ler_analise(area, numero, minuciosa=minuciosa)
-        a.update(motor=conta, modelo=modelo(conta))
+        escolhido = modelo(conta)
+        a.update(motor=conta, modelo=escolhido)
+        if conta == "codex":
+            a["modelo_exibicao"] = nome_modelo(conta, escolhido)
         try:
             calculos = _ler_saida(area, numero, "calculos_entrada.json")
         except FileNotFoundError:

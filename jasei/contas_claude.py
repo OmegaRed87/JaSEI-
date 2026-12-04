@@ -71,7 +71,7 @@ def ativo():
 
 def nome(pid):
     if pid in AG.CONTAS:
-        return "Gemini 2" if pid == "agy2" else "Gemini 1"
+        return AG.CONTAS[pid]["nome"]
     return "Conta " + pid.removeprefix("conta")
 
 
@@ -103,16 +103,32 @@ def identidade(pid):
     return {"email": (c.get("emailAddress") or "").strip().lower(), "org": c.get("organizationName") or ""}
 
 
+def _identidade_slot(pid, registro):
+    # 2026-12-04.5 (dono): preserva a identificação do Google após a rotação dos logs.
+    atual = AG.identidade(pid)
+    if AG.CONTAS[pid]["tipo"] == "codex":
+        return atual
+    anterior = (registro.get("identidades") or {}).get(pid, {})
+    if atual and atual != anterior:
+        with TRAVA:
+            d = ler()
+            d.setdefault("identidades", {})[pid] = atual
+            _gravar(d)
+    return atual or anterior
+
+
 def guardar_uso(pid, leitura):
     if pid not in AG.CONTAS and not arq().exists():
         return
     try:                                         # só informativo: não pode derrubar a leitura do plano
+        i = _identidade_slot(pid, ler()) if pid in AG.CONTAS else identidade(pid)
         with TRAVA:
             d = ler()
-            i = identidade(pid) if pid not in AG.CONTAS else {}
             d.setdefault("uso", {})[pid] = {**{k: v for k, v in leitura.items() if k in
                                                ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")},
                                             "email": i.get("email", ""), "org": i.get("org", "")}
+            if pid in AG.CONTAS and AG.CONTAS[pid]["tipo"] == "agy":
+                d["uso"][pid]["grupo"] = leitura.get("grupo", AG.grupo_uso(pid, d))
             _gravar(d)
     except Exception as e:
         N.evento("erro", onde="contas_claude.guardar_uso", erro=repr(e)[:200])
@@ -430,9 +446,17 @@ def leitura_vale(pid, agora=None):
     """A leitura guardada ainda descreve esta conta? Não vale se o perfil passou a ter outro login, se a virada da
     semana lida já passou (a nova data só a conta diz) ou se a leitura tem mais de LEITURA_VELHA_H horas."""
     agora = agora or datetime.now()
-    u = (ler().get("uso") or {}).get(pid) or {}
+    d = ler()
+    u = (d.get("uso") or {}).get(pid) or {}
     gemini = pid in AG.CONTAS
+    codex = gemini and AG.CONTAS[pid]["tipo"] == "codex"
     if gemini:
+        if codex:
+            email = AG.identidade(pid).get("email", "")
+            if (u.get("email") or "") != email:
+                return False
+        elif (u.get("grupo") or "Gemini Models") != AG.grupo_uso(pid, d):
+            return False
         for campo in ("sessao", "semana"):
             pct = u.get(f"{campo}_pct")
             fim = _hora(u.get(f"{campo}_reinicia"))
@@ -443,9 +467,9 @@ def leitura_vale(pid, agora=None):
         if (u.get("email") or "") != i.get("email", "") or (u.get("org") or "") != i.get("org", ""):
             return False
     virada, lido = _hora(u.get("semana_reinicia")), _hora(u.get("lido_em"))
-    if virada and virada <= agora:
+    if virada and virada <= agora and not codex:
         return False
-    validade = timedelta(minutes=15) if gemini else timedelta(hours=LEITURA_VELHA_H)
+    validade = timedelta(minutes=15) if gemini and not codex else timedelta(hours=LEITURA_VELHA_H)
     return bool(lido) and not lido.tzinfo and agora - lido <= validade
 
 
@@ -490,6 +514,8 @@ def avaliar(pid, agora=None, *, noite=True):
         av["motivo"] = "uso desta conta ainda não lido (ou a leitura é de antes da virada ou de outro login)"
         return av
     w, virada = u.get("semana_pct"), _hora(u.get("semana_reinicia"))
+    if pid == "codex" and virada and virada <= agora:
+        w, virada = 0.0, None
     c = {} if gemini else _cota_salva(pid)
     if not virada and c and w is not None:       # a conta não disse a virada nesta leitura: a última que ela disse
         virada = Q.proximo_reset_semanal(agora, c)
@@ -819,20 +845,31 @@ def tela(msg_id=None, escolher=None):
             volta = AG.volta_cota(pid)
             estado = ("ligado" if ligada else "desligado") + (f" · cota até {volta:%H:%M}" if volta else "")
             linhas.append(f"{'✅' if ligada else '⏸️'} <b>Slot {n}</b> · {estado}")
-            linhas.append(f"    🤖 IA: {N.esc(AG.modelo(pid, d))}")
-            linhas.append(f"    👤 Conta: {nome(pid)} (agy{'' if pid == 'agy' else ' conta 2'})")
+            escolhido = AG.modelo(pid, d)
+            linhas.append(f"    🤖 IA: {N.esc(AG.nome_modelo(pid, escolhido))}")
             botoes.append([N.b(f"{'⏸️ Desligar' if ligada else '▶️ Ligar'} slot {n}", f"ccl:gem:{pid}"),
                            N.b(f"🔁 IA do slot {n}", f"ccl:mods:{pid}")])
         else:
-            i = identidade(pid)
-            email_c, org = _curto(i.get("email", "")), i.get("org", "")
-            quem = f"{email_c} ({org})" if email_c and org else (email_c or org or "sem login")
             linhas.append(f"{'✅' if pid == at else '•'} <b>Slot {n}</b> · " + ("em uso" if pid == at else "na fila"))
             linhas.append("    🤖 IA: Claude (Opus, Sonnet ou Haiku, conforme a tarefa)")
-            linhas.append(f"    👤 Conta: {nome(pid)} · {N.esc(quem)}")
             if pid != at:
                 botoes.append([N.b(f"▶️ Usar slot {n}", f"ccl:usar:{pid}")])
+        i = _identidade_slot(pid, d) if gemini else identidade(pid)
+        email_c, org = _curto(i.get("email", "")), i.get("org", "")
+        org = "pessoal" if org.endswith("'s Organization") else org   # o nome padrão traz o e-mail inteiro
+        quem = f"{email_c} ({org})" if email_c and org else (email_c or org or "sem login")
+        linhas.append(f"    👤 Conta: {nome(pid)} · {N.esc(quem)}")
         u = d.get("uso", {}).get(pid)
+        if gemini and AG.CONTAS[pid]["tipo"] == "agy" and u:
+            if (u.get("grupo") or "Gemini Models") != AG.grupo_uso(pid, d):
+                u = None
+        if pid == "codex" and u:
+            u = dict(u)
+            agora = datetime.now()
+            for campo in ("sessao", "semana"):
+                fim = _hora(u.get(f"{campo}_reinicia"))
+                if fim and not fim.tzinfo and fim <= agora:
+                    u.update({f"{campo}_pct": 0.0, f"{campo}_reinicia": None})
         linhas += _linhas_uso(u) if u else ["    ⏳ Uso ainda não lido"]
         linhas.append("")
     linhas.append("🔄 Troca automática do Claude: " + ("ligada. Quando o slot em uso atingir o limite, passo para o "
@@ -849,7 +886,16 @@ def tela(msg_id=None, escolher=None):
         opcoes = (d.get("modelos_disp") or {}).get(escolher) or []
         linhas.append(f"\n🔁 <b>Escolha a IA do slot {n}</b>" + ("" if opcoes else " (o CLI não listou modelos agora)"))
         atual = AG.modelo(escolher, d)
-        botoes = [[N.b(("✅ " if m == atual else "") + m, f"ccl:mod:{escolher}:{k}")] for k, m in enumerate(opcoes)]
+        botoes = []
+        for k, m in enumerate(opcoes):
+            exibicao = AG.nome_modelo(escolher, m)
+            marca = "✅ " if m == atual else ""
+            rotulo = marca + exibicao
+            if len(rotulo) > 20:
+                prefixo = f"{marca}{k + 1}. "
+                rotulo = prefixo + exibicao[:19 - len(prefixo)] + "…"
+                linhas.append(f"{k + 1}. {N.esc(exibicao)}")
+            botoes.append([N.b(rotulo, f"ccl:mod:{escolher}:{k}")])
         botoes.append([N.b("◀️ Voltar", "ccl:ver")])
     else:
         botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔁 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
@@ -907,6 +953,7 @@ def tratar_botao(resto, msg_id):
             d = ler(criar=True)
             desligadas = {pid for pid in AG.CONTAS if not AG.ligada(pid, d)}
             desligadas.symmetric_difference_update({valor})
+            # 2026-12-04.5 (dono): a chave histórica também vale para o Codex.
             d["gemini_desligadas"] = sorted(desligadas)
             _gravar(d)
     elif acao == "mods" and valor in AG.CONTAS:
