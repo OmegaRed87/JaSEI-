@@ -66,8 +66,7 @@ def ler_uso(conta):
 
     perfil = CONTAS[conta]
     env = {**os.environ, "HOME": str(perfil["home"])}
-    if conta == "agy2":
-        env["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
+    env["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"   # login das duas contas em arquivo, fora do chaveiro
     try:
         proc = subprocess.run([str(perfil["bin"]), "usage"], env=env,
                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
@@ -189,20 +188,16 @@ def comando(conta, area, pedido, prazo_s):
         ocultos.extend(sorted((HOME / ".config").glob(padrao)))
     ocultos += [p["estado_cli"] if p["home"] == HOME else p["home"]
                 for chave, p in CONTAS.items() if chave != conta]
-    # O barramento é necessário para o chaveiro. Os demais sockets da sessão ficam ocultos.
+    # 2026-12-04.4 (dono): sem o barramento da sessão (D-Bus) em nenhuma conta; por ele o processo de dentro pediria
+    # ao systemd para rodar fora do isolamento. O login da conta 1 foi refeito em arquivo, como o da conta 2.
     sessao = Path(f"/run/user/{os.getuid()}")
-    barramento = sessao / "bus"
     ocultos += [sessao, Path("/run/dbus"), Path("/run/systemd")]
     for caminho in dict.fromkeys(ocultos):
         if caminho.is_dir():
             cmd += ["--tmpfs", str(caminho)]
         elif caminho.is_file():
             cmd += ["--ro-bind", "/dev/null", str(caminho)]
-    if conta == "agy":
-        cmd += ["--ro-bind", str(barramento), str(barramento),
-                "--setenv", "DBUS_SESSION_BUS_ADDRESS", f"unix:path={barramento}"]
-    else:
-        cmd += ["--setenv", "DBUS_SESSION_BUS_ADDRESS", "disabled:"]
+    cmd += ["--setenv", "DBUS_SESSION_BUS_ADDRESS", "disabled:"]
     estado = str(perfil["estado_cli"])
     normas = str(area / "normas")
     # Comando liberado por nome: o CLI recusa encadear outro (ex.: "grep …; curl"). Sem sed/awk/find, que executam programas.
@@ -268,9 +263,7 @@ def modelo(conta, registro=None):
 def modelos_disponiveis(conta):
     """Nomes que `<bin> models` lista para a conta (cada conta tem os seus); [] se o CLI não responder."""
     perfil = CONTAS[conta]
-    env = {**os.environ, "HOME": str(perfil["home"])}
-    if conta != "agy":
-        env["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
+    env = {**os.environ, "HOME": str(perfil["home"]), "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
     try:
         r = subprocess.run([str(perfil["bin"]), "models"], capture_output=True, text=True, timeout=60, env=env)
     except Exception:

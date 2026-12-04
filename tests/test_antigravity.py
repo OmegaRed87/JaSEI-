@@ -205,6 +205,9 @@ class AreaTests(unittest.TestCase):
         self.assertIn("-p=pedido", cmd)
         for argv in (cmd, cmd2):
             self.assertEqual(argv[argv.index("--model") + 1], "Gemini 4 Hydrogen (XHigh)")
+            # 2026-12-04.4: nenhuma conta alcança o D-Bus da sessão (por ele se chega ao systemd, fora do isolamento)
+            self.assertFalse(any(x.endswith("/bus") for x in argv))
+            self.assertEqual(argv[argv.index("DBUS_SESSION_BUS_ADDRESS") + 1], "disabled:")
         allow = json.loads(cmd[cmd.index("--settings") + 1])["permissions"]["allow"]
         self.assertEqual(allow, ["read_file(*)", "command(grep)", "command(cat)"])
         self.assertNotIn("command(*)", allow)
