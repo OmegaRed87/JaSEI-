@@ -63,10 +63,11 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
         self.assertEqual(re.findall(r"^- (.+)$", classes, re.M), CLASSES_COMUNS)
         modelo = json.loads(texto.split("```json\n", 1)[1].split("```", 1)[0])
         self.assertEqual(set(modelo), {
-            "documento_pedido", "classificacao", "prioridade", "pedido", "provavel_resposta",
-            "fundamentacao", "competencia", "pendencias", "alertas", "confianca", "atendimento_anteriores",
-            "competencia_gerest", "destino_sugerido", "documento_gerest", "palavras_chave",
-            "relacionados", "historico", "profundidade", "cobertura", "analisado_em", "arquivos_lidos",
+            "documento_pedido", "classificacao", "prioridade", "prioridade_motivo", "prazo_externo",
+            "pedido", "provavel_resposta", "fundamentacao", "competencia", "pendencias", "alertas",
+            "confianca", "atendimento_anteriores", "competencia_gerest", "destino_sugerido",
+            "documento_gerest", "palavras_chave", "relacionados", "historico", "profundidade",
+            "cobertura", "analisado_em", "arquivos_lidos",
         })
         for campo in ("pessoal", "verificacoes", "conferencia_tecnica"):
             self.assertIn(f"`{campo}`", texto)

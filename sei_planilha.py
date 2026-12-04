@@ -216,6 +216,14 @@ def competencia_texto(r, a):
         return ""
 
 
+def prioridade_texto(r, a):
+    try:
+        import sei_resumo
+        return sei_resumo.prioridade_de(a, r)
+    except Exception:
+        return texto((a or {}).get("prioridade")).split(" ")[0].lower()
+
+
 def sugestao_texto(a):
     try:
         import sei_resumo
@@ -364,7 +372,7 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
             "Situação na GEREST": producao_gerest_texto(r, a),
             "Palavras-chave": ", ".join(chaves),
             "Processo": r["numero"], "Andamento": r.get("andamento_status", ""),
-            "Classificação": texto(a.get("classificacao")), "Prioridade": texto(a.get("prioridade")),
+            "Classificação": texto(a.get("classificacao")), "Prioridade": prioridade_texto(r, a),
             "Autuação": data(r.get("data_autuacao", ""), "%d/%m/%Y"),
             "Chegada na unidade": data(r.get("data_chegada", ""), "%d/%m/%Y %H:%M"),
             "Origem": "\n".join(x for x in (r.get("origem_orgao", ""), com_nome(r.get("origem_unidade", ""),

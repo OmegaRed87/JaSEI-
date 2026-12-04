@@ -208,7 +208,7 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
             if x.get("usuario_nome"):
                 nomes[x.get("usuario", "")] = x["usuario_nome"]
         base = {"numero": num, "assunto": reg.get("especificacao") or reg.get("tipo", ""), "tipo": reg.get("tipo", ""),
-                "classe": a.get("classificacao", ""), "prioridade": str(a.get("prioridade", "")).split(" ")[0],
+                "classe": a.get("classificacao", ""), "prioridade": R.prioridade_de(a, reg),
                 "confianca": S.confianca_curta(a) if a else "", "profundidade": R.profundidade_de(a),
                 "atribuido": "", "pasta": pasta}
         ultima = next((q for q in reversed(ps) if q.get("saida")), None)   # a revisão processual é da última saída
@@ -295,7 +295,7 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
         if re.match(r"sobrest", sd.get("como") or sd.get("acao", ""), re.I):
             continue
         d["saidas"].append({"numero": n, "assunto": reg.get("especificacao") or reg.get("tipo", "") or sd.get("especificacao", ""),
-                            "tipo": reg.get("tipo", ""), "classe": (a or {}).get("classificacao", ""), "prioridade": "",
+                            "tipo": reg.get("tipo", ""), "classe": (a or {}).get("classificacao", ""), "prioridade": R.prioridade_de(a, reg),
                             "confianca": "", "profundidade": "", "pasta": pasta, "saida": R.data_flex(sd.get("data")),
                             "usuario": sd.get("usuario", ""), "usuario_nome": sd.get("usuario_nome", ""),
                             "como": sd.get("como", "Saiu"), "destino": sd.get("destino", ""), "nivel": "baixa",

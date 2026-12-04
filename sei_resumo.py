@@ -24,7 +24,7 @@ import os
 import re
 import sys
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
@@ -68,6 +68,8 @@ def __getattr__(nome):          # constantes antigas: agora seguem a unidade ati
 
 LIMITE_TELEGRAM = 3800          # por mensagem (o Telegram aceita até 4096; o robô corta em 3900)
 DIAS_NOVO, DIAS_RECEM = 7, 3    # os mesmos critérios da planilha
+_DIAS_PRIORIDADE_MEDIA_PADRAO = 500
+DIAS_PRIORIDADE_MEDIA = _DIAS_PRIORIDADE_MEDIA_PADRAO
 LIDOS = ("pdf_processo", "html", "pdf", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "imagem_ocr")
 TAM_PEDIDO = 280                # caracteres do pedido e da provável resposta no cartão
 TAM_PENDENCIA = 150             # caracteres de cada pendência no cartão
@@ -363,7 +365,7 @@ def valores_das_colunas(reg, a, origem_analise, chaves=None):
         "Situação": situacao,
         "Andamento": reg.get("andamento_status", ""),
         "Classificação": texto(a.get("classificacao")),
-        "Prioridade": texto(a.get("prioridade")),
+        "Prioridade": prioridade_de(a, reg),
         "Origem": "\n".join(x for x in (reg.get("origem_orgao", ""),
                                         com_nome(reg.get("origem_unidade", ""), reg.get("origem_unidade_nome", "")))
                             if x),
@@ -432,8 +434,309 @@ def plural(n, um, varios=None):
     return f"{n} {um if n == 1 else (varios or um + 's')}"
 
 
-def prioridade_de(a):
-    return (texto(a.get("prioridade")).split(" ")[0].lower()) if a else ""
+MOTIVOS_ALTA = {
+    "mp_prazo", "multa_diaria", "decisao_prazo", "controle_prazo",
+    "cobranca", "licitacao_prazo", "prazo_proximo",
+}
+PRAZO_DIAS_UTEIS = 5
+DIAS_SEMANA_CURTOS = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+
+
+def _hoje_date(hoje=None):
+    if hoje is None:
+        return date.today()
+    if isinstance(hoje, datetime):
+        return hoje.date()
+    if isinstance(hoje, str):
+        return _parse_data_ext(hoje) or date.today()
+    return hoje
+
+
+def _dias_uteis_entre(hoje, prazo):
+    """Dias úteis após hoje até prazo, usando sei_relatorio/sei_dom sem importar jasei."""
+    import sei_relatorio
+    return sei_relatorio.dias_uteis_entre(hoje, prazo)
+
+
+def _prazo_eh_urgente(prazo, hoje):
+    return prazo is not None and (prazo <= hoje or _dias_uteis_entre(hoje, prazo) <= PRAZO_DIAS_UTEIS)
+
+
+def _motivo_prazo_urgente(prazo, hoje):
+    if prazo < hoje:
+        return f"prazo vencido há {plural((hoje - prazo).days, 'dia')}"
+    if prazo == hoje:
+        return "prazo vence hoje"
+    du = _dias_uteis_entre(hoje, prazo)
+    if du == 0:
+        return f"prazo vence em {plural((prazo - hoje).days, 'dia')}"
+    return f"prazo vence em {plural(du, 'dia útil', 'dias úteis')}"
+
+
+def _dias_prioridade_media():
+    if DIAS_PRIORIDADE_MEDIA != _DIAS_PRIORIDADE_MEDIA_PADRAO:
+        return DIAS_PRIORIDADE_MEDIA
+    nucleo = sys.modules.get("jasei.nucleo")
+    return getattr(nucleo, "DIAS_PRIORIDADE_MEDIA", DIAS_PRIORIDADE_MEDIA) if nucleo else DIAS_PRIORIDADE_MEDIA
+
+
+def _normalizar_prio(valor):
+    p = texto(valor).split(" ")[0].lower()
+    return "média" if p == "media" else p
+
+
+def _extrair_dias(reg):
+    if not isinstance(reg, dict):
+        return None
+    for chave in ("dias_na_unidade", "dias", "Dias na unidade", "_dias"):
+        val = reg.get(chave)
+        if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+            return val
+        if isinstance(val, str) and val.strip().isdigit():
+            return int(val.strip())
+    chegada = data_flex(reg.get("data_chegada"))
+    if chegada:
+        d = dias_ate_hoje(chegada)
+        if d is not None and d >= 0:
+            return d
+    return None
+
+
+def _parse_data_ext(valor):
+    s = str(valor or "").strip()
+    if not s or s.lower() == "null":
+        return None
+    m = re.match(r"(\d{4}-\d{2}-\d{2})", s)
+    if m:
+        try:
+            return date.fromisoformat(m.group(1))
+        except ValueError:
+            return None
+    m = re.match(r"(\d{2}/\d{2}/\d{4})", s)
+    if m:
+        try:
+            return datetime.strptime(m.group(1), "%d/%m/%Y").date()
+        except ValueError:
+            return None
+    return None
+
+
+def _parse_float_positivo(valor):
+    if isinstance(valor, bool) or valor is None:
+        return None
+    try:
+        v = float(valor)
+    except (TypeError, ValueError):
+        return None
+    return v if v > 0 and v != float("inf") else None
+
+
+def fmt_reais(valor):
+    """Formata número em reais no padrão brasileiro (R$ 1.000,00)."""
+    txt = f"{float(valor):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"R$ {txt}"
+
+
+def multa_acumulada(prazo_externo, hoje=None):
+    """Calcula multa diária acumulada a partir de prazo_externo, sem IO."""
+    if not isinstance(prazo_externo, dict):
+        return None
+    valor_dia = _parse_float_positivo(prazo_externo.get("multa_diaria"))
+    if valor_dia is None:
+        return None
+    desde = _parse_data_ext(prazo_externo.get("multa_desde"))
+    if desde is None:
+        prazo = _parse_data_ext(prazo_externo.get("prazo"))
+        if prazo is not None:
+            desde = prazo + timedelta(days=1)
+    if desde is None:
+        return None
+    hoje = _hoje_date(hoje)
+    dias = max(0, (hoje - desde).days)
+    teto = _parse_float_positivo(prazo_externo.get("multa_teto"))
+    bruto = dias * valor_dia
+    if teto is not None:
+        atingiu_teto = bruto >= teto
+        total = min(bruto, teto)
+    else:
+        atingiu_teto = False
+        total = bruto
+    return {
+        "valor_dia": round(valor_dia, 2),
+        "desde": desde,
+        "dias": dias,
+        "total": round(total, 2),
+        "teto": round(teto, 2) if teto is not None else None,
+        "atingiu_teto": atingiu_teto,
+    }
+
+
+def _sujeito_externo(pe, padrao):
+    orgao = texto((pe or {}).get("orgao"))
+    if not orgao:
+        return padrao
+    low = orgao.lower()
+    if "ministério público" in low or "ministerio publico" in low:
+        if "federal" in low:
+            return "MPF"
+        if "trabalho" in low:
+            return "MPT"
+        return "MP"
+    return curto(orgao, 55)
+
+
+def _doc_externo(pe):
+    doc = re.sub(r"\s*\((?:SEI\s*)?\d{5,12}\)", "", texto((pe or {}).get("documento"))).strip()
+    return curto(doc, 50) if doc else ""
+
+
+def _origem_prazo(pe):
+    doc = _doc_externo(pe)
+    sujeito = _sujeito_externo(pe, "") if texto((pe or {}).get("orgao")) else ""
+    if doc and sujeito:
+        low_doc = doc.lower()
+        ja_no_doc = sujeito.lower() in low_doc or (
+            sujeito == "MP" and ("ministério público" in low_doc or "ministerio publico" in low_doc)
+        )
+        if ja_no_doc:
+            return doc
+        if sujeito in ("MP", "MPF", "MPT", "Judiciário") or re.match(r"^(?:TC[A-Z]|MP)", sujeito):
+            return f"{doc} do {sujeito}"
+        return f"{doc} · {sujeito}"
+    return doc or sujeito
+
+
+def _motivo_externo(motivo, pe, hoje=None):
+    pe = pe if isinstance(pe, dict) else {}
+    doc = _doc_externo(pe)
+    prazo = _parse_data_ext(pe.get("prazo"))
+    doc_suf = f" ({doc})" if doc and not prazo else ""
+    if motivo == "mp_prazo":
+        sujeito = _sujeito_externo(pe, "MP")
+        return f"{sujeito} pede resposta" + doc_suf
+    if motivo == "controle_prazo":
+        sujeito = _sujeito_externo(pe, "órgão de controle")
+        return f"{sujeito} pede resposta" + doc_suf
+    if motivo == "decisao_prazo":
+        extra = "" if prazo else (doc or (_sujeito_externo(pe, "") if texto(pe.get("orgao")) else ""))
+        return "decisão judicial com prazo" + (f" ({extra})" if extra else "")
+    if motivo == "multa_diaria":
+        orgao = _sujeito_externo(pe, "") if texto(pe.get("orgao")) else ""
+        det = ", ".join(x for x in (orgao, doc if not prazo else "") if x)
+        return f"multa diária ({det})" if det else "multa diária fixada"
+    if motivo == "cobranca":
+        sujeito = _sujeito_externo(pe, "") if texto(pe.get("orgao")) else ""
+        if sujeito in ("MP", "MPF", "MPT"):
+            return f"cobrança do {sujeito}" + doc_suf
+        if sujeito:
+            return f"cobrança ({sujeito})" + (f" · {doc}" if doc and not prazo else "")
+        return f"cobrança ({doc})" if doc and not prazo else "cobrança / reiteração"
+    if motivo == "licitacao_prazo":
+        return "licitação com prazo" + doc_suf
+    if motivo == "prazo_proximo":
+        if prazo is not None:
+            return _motivo_prazo_urgente(prazo, _hoje_date(hoje))
+        return f"prazo próximo ({doc})" if doc else "prazo próximo"
+    if motivo == "externo_sem_prazo":
+        sujeito = _sujeito_externo(pe, "órgão externo")
+        return f"{sujeito} sem prazo definido" + (f" ({doc})" if doc else "")
+    return ""
+
+
+def prioridade_efetiva(a, reg=None, hoje=None):
+    """Devolve (nivel, motivo_texto) conforme prioridade_motivo, prazo_externo e dias na unidade."""
+    if not isinstance(a, dict) or not a:
+        return "", ""
+    motivo = texto(a.get("prioridade_motivo")).lower()
+    pe = a.get("prazo_externo") if isinstance(a.get("prazo_externo"), dict) else {}
+    ref_hoje = _hoje_date(hoje)
+    if motivo in MOTIVOS_ALTA:
+        return "alta", _motivo_externo(motivo, pe, hoje=ref_hoje)
+    prazo = _parse_data_ext(pe.get("prazo"))
+    if prazo is not None and _prazo_eh_urgente(prazo, ref_hoje):
+        return "alta", _motivo_prazo_urgente(prazo, ref_hoje)
+    if motivo == "externo_sem_prazo":
+        return "média", _motivo_externo(motivo, pe, hoje=ref_hoje)
+    dias = _extrair_dias(reg)
+    gravada = _normalizar_prio(a.get("prioridade"))
+    if motivo == "normal":
+        if dias is not None:
+            nivel = "média" if dias >= _dias_prioridade_media() else "baixa"
+            return nivel, f"{plural(dias, 'dia')} na unidade"
+        return gravada, ""
+    if gravada == "alta":
+        return "alta", "pela análise anterior"
+    if dias is not None:
+        nivel = "média" if dias >= _dias_prioridade_media() else "baixa"
+        return nivel, f"{plural(dias, 'dia')} na unidade"
+    return gravada, ("pela análise anterior" if gravada else "")
+
+
+def prioridade_de(a, reg=None, hoje=None):
+    return prioridade_efetiva(a, reg, hoje=hoje)[0]
+
+
+def linha_prazo_cartao(a, hoje=None):
+    """Linha HTML '📅 Prazo:' quando analise.json registra prazo_externo.prazo."""
+    if not isinstance(a, dict):
+        return ""
+    pe = a.get("prazo_externo") if isinstance(a.get("prazo_externo"), dict) else None
+    if not pe:
+        return ""
+    prazo = _parse_data_ext(pe.get("prazo"))
+    if prazo is None:
+        return ""
+    ref_hoje = _hoje_date(hoje)
+    sem = DIAS_SEMANA_CURTOS[prazo.weekday()]
+    dm = prazo.strftime("%d/%m/%Y")
+    origem = _origem_prazo(pe)
+    origem_h = f" ({h(origem)})" if origem else ""
+    if prazo < ref_hoje:
+        atraso = (ref_hoje - prazo).days
+        return f"📅 <b>Prazo:</b> {sem} {dm} · <b>venceu há {plural(atraso, 'dia')}</b>{origem_h}"
+    if prazo == ref_hoje:
+        return f"📅 <b>Prazo:</b> hoje, {sem} {dm}{origem_h}"
+    du = _dias_uteis_entre(ref_hoje, prazo)
+    if du > 0:
+        return f"📅 <b>Prazo:</b> {sem} {dm} · vence em {plural(du, 'dia útil', 'dias úteis')}{origem_h}"
+    corr = (prazo - ref_hoje).days
+    return f"📅 <b>Prazo:</b> {sem} {dm} · vence em {plural(corr, 'dia')} (sem dia útil){origem_h}"
+
+
+def linha_prioridade_cartao(a, reg, hoje=None):
+    """Linhas HTML de prioridade, prazo e multa diária para o cartão do processo."""
+    if not a:
+        return []
+    ref_hoje = _hoje_date(hoje)
+    nivel, motivo = prioridade_efetiva(a, reg, hoje=ref_hoje)
+    if not nivel:
+        return []
+    icone = ICONE_PRIORIDADE.get(nivel, "❔")
+    linhas = [f"{icone} <b>Prioridade {h(nivel)}" + (f":</b> {h(motivo)}" if motivo else "</b>")]
+    lp = linha_prazo_cartao(a, hoje=ref_hoje)
+    if lp:
+        linhas.append(lp)
+    pe = a.get("prazo_externo") if isinstance(a.get("prazo_externo"), dict) else None
+    multa = multa_acumulada(pe, hoje=ref_hoje)
+    if multa:
+        vd = fmt_reais(multa["valor_dia"])
+        desde = multa["desde"].strftime("%d/%m/%Y")
+        if multa["dias"] > 0:
+            tot = fmt_reais(multa["total"])
+            if multa["teto"] is not None:
+                teto_txt = fmt_reais(multa["teto"]) + (" atingido" if multa["atingiu_teto"] else "")
+                teto_str = f" (teto {h(teto_txt)})"
+            else:
+                teto_str = ""
+            linhas.append(f"💸 <b>Multa diária:</b> {h(vd)} desde {desde} · <b>{h(tot)} até hoje</b>{teto_str}")
+        else:
+            teto_str = f" (teto {h(fmt_reais(multa['teto']))})" if multa["teto"] is not None else ""
+            linhas.append(f"💸 Multa diária de {h(vd)} se não cumprir; corre a partir de {desde}{teto_str}")
+    elif pe:
+        vd_raw = _parse_float_positivo(pe.get("multa_diaria"))
+        if vd_raw is not None:
+            linhas.append(f"💸 Multa diária de {h(fmt_reais(vd_raw))}")
+    return linhas
 
 
 def classificacao_curta(c):
@@ -986,6 +1289,7 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                               + (f" · {quando[2]}/{quando[1]}" if quando else ""))
                 if texto(a.get("confianca")).lower().startswith("baixa"):
                     linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")
+            linhas.extend(linha_prioridade_cartao(a, reg))
             linhas.append("")
         if a:                                       # 📨 o que pediram (em citação, para diferenciar)
             ref = re.sub(r",\s*de\s+\d{2}/\d{2}/\d{4}$", "", texto(a.get("documento_pedido")))
@@ -1953,7 +2257,7 @@ def _processos_na_caixa():
         v["_espec"] = reg.get("especificacao", "")
         v["_dias"] = int(v["Dias na unidade"]) if v["Dias na unidade"].isdigit() else -1
         v["_andamento"] = bool(reg.get("houve_andamento"))
-        v["_prio"] = prioridade_de(a)
+        v["_prio"] = prioridade_de(a, reg)
         v["_nao_vis"] = bool(reg.get("nao_visualizado")) and not reg.get("andamentos")
         v["_fora_comp"] = fora_da_competencia(a) or ""
         v["_erro"] = "Erro na coleta" in (reg.get("observacao") or "") and not reg.get("andamentos")

@@ -341,7 +341,7 @@ async function camada1(g) {
     [num(d.documentos_lidos), "documentos lidos", "Documentos lidos na última varredura completa de cada unidade."],
     [num(d.analises_feitas), "análises feitas", "Processos com análise pronta na última varredura completa de cada unidade."],
     [num(d.minutas_preparadas), "minutas preparadas", "Minutas de documento preparadas pelo Já SEI! para revisão do servidor."],
-    [num(d.prioridade_alta), "processos de prioridade alta", "Processos com prioridade alta (judicial e controle, cobrança, prazo) na caixa de cada unidade."],
+    [num(d.prioridade_alta), "processos de prioridade alta", "Processos com prioridade alta (MP, controle ou decisão com prazo, multa diária, cobrança, licitação com prazo ou prazo em até 5 dias úteis) na caixa de cada unidade."],
     [num(d.entradas_mes), "entradas no mês", "Chegadas às unidades registradas nos andamentos do SEI desde o dia 1º deste mês."],
     [num(d.saidas_mes), "saídas no mês", "Saídas das unidades registradas nos andamentos do SEI desde o dia 1º deste mês."],
     [dias(d.dias_medianos_na_unidade), "tempo mediano na unidade",
@@ -553,7 +553,7 @@ async function camada3(g, sigla) {
   pend.append(el("h3", "", "Painel de pendências"));
   const grade = el("div", "numeros");
   grade.append(numero(num(u.caixa), "processos na caixa", "Processos na caixa na última varredura completa.", quando),
-    numero(num(u.prioritarios.length), "prioridade alta", "Processos com prioridade alta (judicial e controle, cobrança, prazo).", quando),
+    numero(num(u.prioritarios.length), "prioridade alta", "Processos com prioridade alta (MP, controle ou decisão com prazo, multa diária, cobrança, licitação com prazo ou prazo em até 5 dias úteis).", quando),
     numero(num(u.atrasados.length), "prazo vencido", "Processos com prazo já vencido.", quando));
   pend.append(grade);
   if (u.grupos && u.grupos.length) {

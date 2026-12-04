@@ -132,7 +132,8 @@ class Programacao(unittest.TestCase):
             (pasta / "analise.json").write_text('{"profundidade":"triagem"}')
             (pasta / "dados.json").write_text(json.dumps({"numero": NUMERO, "em_caixa": True}))
             resumo = SimpleNamespace(pastas_da_caixa=lambda: [pasta],
-                                     profundidade_de=lambda a: a.get("profundidade"))
+                                     profundidade_de=lambda a: a.get("profundidade"),
+                                     prioridade_de=lambda a, reg=None: "", ORDEM_PRIORIDADE={})
             tarefa = RT.N.Tarefa()
             digitos = RT.so_digitos(NUMERO)
             with patch.multiple(RT, correcoes_pendentes=lambda: set(), ler_profundas=lambda: {},

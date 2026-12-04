@@ -24,7 +24,7 @@ Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art
 
 ## Prioridade
 
-Nos processos de licitação da GERCON, identifique o prazo da fase do certame e seu documento de origem. Siga a ordem de prioridade do manual comum.
+Siga a regra de prioridade do `CLAUDE.md`: além de MP, órgão de controle ou decisão judicial com prazo e multa diária, também têm prioridade **alta** cobrança/reiteração, licitação com sessão marcada, esclarecimento/impugnação ou proposta em julgamento (`licitacao_prazo`), e prazo vencido ou vencendo em até 5 dias úteis (órgão externo sem prazo ou 500+ dias na unidade ficam em **média**; demais, **baixa**). Nos processos de licitação da GERCON, preencha `prazo_externo` com a data e o documento do prazo e continue registrando a fase do certame em `fase_licitacao`.
 
 ## Citação
 

@@ -136,6 +136,7 @@ ROTINA_HORA = "22:00"           # 2026-11-27.6 (dono): começa às 22h (era 00:0
 ROTINA_FIM = "06:00"            # …e trabalha até as 6h (para de pegar processo novo depois disso)
 ROTINA_DIURNA_INICIO = "08:00"  # rotina diurna: fora da noturna, das 8h à meia-noite. Regras independentes:
 ROTINA_DIURNA_FIM = "21:59"     # 2026-10-30.1: de dia, nenhuma análise automática (só pedidos e a conferência leve).
+DIAS_PRIORIDADE_MEDIA = 500     # 2026-12-04 (dono): processos normais com >= 500 dias na unidade passam a prioridade média
 
 # Regra geral (sempre, em qualquer horário): limite esgotado bloqueia; limite semanal previsto para o dia vale para
 # todo uso automático; reta final libera tudo. Fora das duas rotinas (ex.: 7h–8h) só a regra geral vale.

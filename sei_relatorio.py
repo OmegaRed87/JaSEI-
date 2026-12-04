@@ -283,7 +283,8 @@ JANELA_DOC_SAIDA = 3            # documento da unidade "que acompanhou a saída"
 
 def dias_uteis_entre(a, b):
     """Dias úteis (segunda a sexta) depois de a até b, inclusive; 0 no mesmo dia."""
-    a, b = a.date(), b.date()
+    a = a.date() if isinstance(a, datetime) else a
+    b = b.date() if isinstance(b, datetime) else b
     fer = {ano: feriados_do_ano(ano) for ano in range(a.year, b.year + 1)}      # feriados: mesma regra de dia_util
     return sum(1 for k in range(1, (b - a).days + 1)
                if (d := a + timedelta(days=k)).weekday() < 5 and d not in fer[d.year])
@@ -672,7 +673,7 @@ def ler_tudo(*, pode_ver=None):
         for p in ps:
             p.update(numero=num, classe=a.get("classificacao", "") or "sem análise",
                      assunto=reg.get("especificacao") or reg.get("tipo", ""), confianca=confianca_curta(a),
-                     prioridade=str(a.get("prioridade", "")).split(" ")[0], revisao="sem revisão", itens_rev={})
+                     prioridade=R.prioridade_de(a, reg), revisao="sem revisão", itens_rev={})
             p["prazo"] = prazo_de(p["classe"])
         if fechadas:                                    # a revisão processual é da última saída
             fechadas[-1]["revisao"], fechadas[-1]["itens_rev"] = rev

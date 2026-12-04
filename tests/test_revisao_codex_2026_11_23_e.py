@@ -83,7 +83,8 @@ class Programacao(unittest.TestCase):
             (pasta / "dados.json").write_text(json.dumps({"numero": NUMERO, "em_caixa": True}))
             resumo = SimpleNamespace(pastas_da_caixa=lambda: [pasta],
                                      profundidade_de=lambda a: a.get("profundidade"),
-                                     formatar_numero=lambda _: NUMERO)
+                                     formatar_numero=lambda _: NUMERO,
+                                     prioridade_de=lambda a, reg=None: "", ORDEM_PRIORIDADE={})
             with patch.multiple(
                 RT, correcoes_pendentes=lambda: set(), ler_profundas=lambda: {},
                 pastas_recentes=lambda: {}, estado_parcial=lambda *a: "",

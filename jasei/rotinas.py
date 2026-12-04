@@ -1065,7 +1065,7 @@ def _candidatos_da_unidade():
             a2 = r.ler_json(recente / "analise.json") if (recente / "analise.json").exists() else {}
             if r.profundidade_de(a2) == "minuciosa" and not volta:
                 continue
-        prio = {"alta": 0, "média": 1, "media": 1, "baixa": 2}.get(str(a.get("prioridade", "")).split(" ")[0].lower(), 3)
+        prio = r.ORDEM_PRIORIDADE.get(r.prioridade_de(a, reg), 3)
         conf = str(a.get("confianca", "")).lower()
         conf_n = 0 if conf.startswith("baixa") else (1 if conf.startswith("m") else 2)
         prof = 0 if r.profundidade_de(a) == "triagem" else 1

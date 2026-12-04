@@ -1208,7 +1208,9 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     return False, Q.explicar_claude(codigo, saida) if codigo else f"o Claude terminou sem gravar a análise.\n{ultimas}"
 
 
-def _comparar_espelho(numero, atual, candidata, segundos):
+def _comparar_espelho(numero, atual, candidata, segundos, reg=None):
+    resumo = N.modulo_resumo()
+
     def campos(a):
         c = a.get("cobertura")
         cobertura = "sem registro"
@@ -1222,12 +1224,12 @@ def _comparar_espelho(numero, atual, candidata, segundos):
         if isinstance(relacionados, list):
             numeros = {so_digitos(r["processo"]) for r in relacionados
                        if isinstance(r, dict) and isinstance(r.get("processo"), str) and so_digitos(r["processo"])}
-        return (a.get("classificacao") or "—", a.get("prioridade") or "—", qtd, cobertura), numeros
+        return (a.get("classificacao") or "—", resumo.prioridade_de(a, reg) or "—", qtd, cobertura), numeros
 
     antes, rel_antes = campos(atual)
     depois, rel_depois = campos(candidata)
     comuns = sorted(rel_antes & rel_depois)
-    formatar = N.modulo_resumo().formatar_numero
+    formatar = resumo.formatar_numero
     linhas = [f"🔷 Espelho Gemini Hydrogen · {numero}",
               "Vigente → Gemini",
               *(f"{campo}: {str(a)[:200]} → {str(b)[:200]}" for campo, a, b in
@@ -1267,7 +1269,8 @@ def cmd_agy(texto):
                     painel.concluir("O processo ainda não foi coletado.", "⚠️")
                     return
                 resumo = N.modulo_resumo()
-                atual, _ = resumo.analise_de(pasta, resumo.ler_json(pasta / "dados.json"))
+                reg = resumo.ler_json(pasta / "dados.json")
+                atual, _ = resumo.analise_de(pasta, reg)
                 painel.atualizar(etapa="🔷 Gemini Hydrogen está rodando o espelho", forcar=True)
                 codigo, saida, area = AG.rodar(numero, pasta, "analisar-minucioso.md", conta=conta, painel=painel)
             if codigo == -3:
@@ -1287,7 +1290,7 @@ def cmd_agy(texto):
                 painel.concluir("O Gemini terminou sem gravar uma análise válida.", "⚠️")
                 return
             comparacao = _comparar_espelho(numero, atual if isinstance(atual, dict) else {},
-                                            candidata, round(time.monotonic() - inicio))
+                                            candidata, round(time.monotonic() - inicio), reg=reg)
             painel.concluir("Espelho concluído.")
             N.enviar(comparacao)
         except Exception as e:
