@@ -195,7 +195,7 @@ MENUS = {
               "🧠 <b>Analisar processo</b> · análise de um processo\n"
               "📝 <b>Minutas</b> · documentos redigidos pelo Claude\n"
               "🔬 <b>Aprofundar todas</b> · análises aprofundadas em sequência, agora e sem as travas do plano\n\n"
-              "<i>As análises gastam o limite de uso do Claude.</i>",
+              "<i>As análises gastam o limite das contas de IA.</i>",
               [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🗃️ Varredura completa", "cf:varrer_completa")],
                [N.b("🔄 Um processo", "ask:varrer"), N.b("🧠 Analisar um", "ask:analisar")],
                [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
@@ -275,7 +275,7 @@ CONFIRMAR = {
     "varrer_completa": ("🔄 <b>Varredura completa?</b>\nAbro no SEI <b>todos</b> os processos da caixa, inclusive os "
                         "parados. Leva cerca de 4 h para 410 processos. A da madrugada abre só os que se mexeram.", "/varrer completa todos"),
     "analisar": ("🧠 <b>Analisar a caixa toda?</b>\nPrimeiro as novidades, depois todos os processos sem análise, em "
-                 f"lotes de {N.LOTE_ANALISE}. Gasta o limite de uso do Claude; paro sozinho se o limite acabar.",
+                 f"lotes de {N.LOTE_ANALISE}. Gasta o limite das contas de IA; paro sozinho se o limite acabar.",
                  "/analisar"),
     "analisar_nov": ("🧠 <b>Analisar só as novidades?</b>\nProcessos novos e com andamento novo desde a última "
                      "atualização.", "/analisar novidades"),

@@ -268,6 +268,20 @@ def ler_uso(pid):
     return leitura
 
 
+def aviso_sem_conta():
+    """2026-12-04.8 (dono): o aviso fala das contas de IA; se ainda há slot de outra IA com folga, diz que as análises
+    seguem nele (Pergunte e Diário Oficial usam só o Claude)."""
+    import jasei.analise as AN
+    try:
+        outras = AN.gemini_no_rodizio()
+    except Exception:
+        outras = False
+    if outras:
+        return ("🛑 <b>Nenhuma conta do Claude disponível agora.</b> As análises de processo seguem nos outros slots de IA; "
+                "o Pergunte e o Diário Oficial esperam o Claude.")
+    return "🛑 <b>Nenhuma conta de IA disponível agora.</b>"
+
+
 def limite_real(agora=None):
     """Motivo se o limite do plano acabou de fato (reinício informado pelo Claude ou leitura em 100 %); senão ""."""
     import jasei.cota_claude as Q
@@ -401,7 +415,7 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
                          [(u or {}).get("sessao_reinicia") for pid, u in (ler().get("uso") or {}).items() if pid in ids] if r]
             reinicios = [r for r in reinicios if r.replace(" ", "T")[:16] > agora.isoformat()[:16]]   # só os futuros
             cedo = min(r.replace("T", " ")[:16] for r in reinicios) if reinicios else ""
-            N.enviar("🛑 <b>Nenhuma conta do Claude pode ser usada agora.</b>\nEspero o limite voltar"
+            N.enviar(aviso_sem_conta() + "\nEspero o limite voltar"
                      + (f" (o mais cedo volta em {N.esc(cedo)})." if cedo else "."), html=True, chat=N.CHAT_ID)
         return None
 
@@ -864,9 +878,10 @@ def tela(msg_id=None, escolher=None):
         liga = ligado(pid, d)
         volta = AG.volta_cota(pid) if gemini else None
         estado = ("ligado" if liga else "desligado") + (f" · cota até {volta:%H:%M}" if volta else "")
-        if pid == at:
-            estado += " · conta do Claude em uso agora"
-        linhas.append(f"{'✅' if liga else '⏸️'} <b>Slot {n}</b> · {estado}")
+        em_uso = pid == at or pid in AG.EM_USO      # 2026-12-04.8 (dono): o ✅ só em quem está em uso agora
+        if em_uso:
+            estado += " · em uso agora"
+        linhas.append(f"{'✅' if em_uso else ('⚪' if liga else '⏸️')} <b>Slot {n}</b> · {estado}")
         if gemini:
             ia = AG.nome_modelo(pid, AG.modelo(pid, d))
         else:

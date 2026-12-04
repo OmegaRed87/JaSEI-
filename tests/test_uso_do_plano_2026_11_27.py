@@ -246,7 +246,7 @@ class Pedido3TrocasSilenciosasTests(_BasePlano):
             res = CC.trocar_se_esgotada(datetime(2026, 11, 27, 10, 0))
         self.assertIsNone(res)
         N.enviar.assert_called_once()
-        self.assertIn("Nenhuma conta do Claude pode ser usada", N.enviar.call_args.args[0])
+        self.assertIn("Nenhuma conta de IA disponível agora", N.enviar.call_args.args[0])
 
 
 class Pedido4EstudoPorContaTests(_BasePlano):

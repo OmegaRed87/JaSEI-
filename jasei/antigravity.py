@@ -36,6 +36,7 @@ CODEX_SANDBOX = ("-s", "workspace-write")
 CODEX_SESSOES = AREAS.parent / "codex_sessoes"
 ARQ_COTA = "agy_cota.json"
 TRAVA_COTA = threading.Lock()
+EM_USO = set()          # 2026-12-04.8 (dono): slots com análise rodando agora (o ✅ da tela Contas IA)
 SAIDAS = {"analise.json", "analise_anterior.json", "calculos_entrada.json", "calculos_entrada.anterior.json",
           "conferencia_calculos.json", "conferencia_calculos.xlsx", "pranchas_conferidas.md"}
 LEVE = ("resumo.txt", "analise.json", "para_analise.txt", "andamentos.txt")
@@ -476,6 +477,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
                 return -3, "Análise interrompida.", area
             if not disponivel(conta):
                 return 1, f"Conta do {cli} desligada ou sem cota.", area
+            EM_USO.add(conta)
             area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
             limite = min(time.time() + N.AGY_PRAZO_S, prazo)
             prazo_s = max(1, int(limite - time.time()))
@@ -535,6 +537,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
             return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
+    finally:
+        EM_USO.discard(conta)
 
 
 def _ler_saida(area, numero, arquivo):

@@ -213,7 +213,7 @@ def _painel_minuc(final=False):
              + (f"💬 {MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
              + f"\n🕒 Tempo: {N.duracao(time.time() - MINUC['inicio'])}\n\n"
              "<i>Usam o limite do plano sem as pausas que poupam a semana e a janela de 5 h, junto com a rotina e as "
-             f"outras tarefas. Só esperam quando o limite do Claude acaba de fato (tento de novo a cada "
+             f"outras tarefas. Só esperam quando nenhuma conta de IA tem limite (tento de novo a cada "
              f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>")
     botoes = None if final else {"inline_keyboard": [[N.b("🛑 Parar", "go:parar_minuc")]]}
     MINUC["msg"] = N.editar(MINUC["msg"], texto, botoes=botoes, chat=N.CHAT_ID, so_editar=bool(MINUC["msg"])) or MINUC["msg"]
@@ -617,7 +617,7 @@ def _cota_minuciosa_de_fundo(origem):
             return True
         if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
             return True                     # outra conta do Claude sem o limite batido: segue sem esperar
-        MINUC["situacao"] = f"o limite do Claude acabou e volta às {volta:%H:%M}"
+        MINUC["situacao"] = f"nenhuma conta de IA disponível; o Claude volta às {volta:%H:%M}"
         return False
     pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False)
     if not pode and origem == "continua":
@@ -843,7 +843,7 @@ def _minuciosa_continua():
                 MINUC["atual"] = ""
                 if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
                     continue                    # outra conta do Claude: segue na hora, sem esperar
-                _esperar(N.ROTINA_ESPERA_LIMITE_MIN * 60, f"⏳ o limite do Claude acabou; tento de novo em "
+                _esperar(N.ROTINA_ESPERA_LIMITE_MIN * 60, f"⏳ nenhuma conta de IA disponível; tento de novo em "
                                                         f"{N.ROTINA_ESPERA_LIMITE_MIN} min")
                 continue
             elif res == "erro" and not MINUC["parar"]:
@@ -1630,7 +1630,7 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
             AN.guardar_para_a_noite(analisar)
             if N.TRIAGEM_NA_LEVE and not N.tarefa.parar:                    # 2026-11-12.4: quem chegou sem análise ganha a triagem inicial já
                 painel.atualizar(0.7, etapa="🧠 Triagem inicial do que chegou", forcar=True,
-                                 detalhe="primeira leitura, sem decidir · usa o limite de uso do Claude")
+                                 detalhe="primeira leitura, sem decidir · usa o limite das contas de IA")
                 N.tarefa.nome = "triagem inicial"   # o Chrome fica reservado para a próxima caixa
                 try:
                     triagem, triados = AN.triagem_inicial(analisar, painel)
@@ -1767,7 +1767,7 @@ def recuperar_noite(agora=None):
     RECUPERACAO["msg"] = N.enviar(
         f"🌙 A rotina da noite de {noite:%d/%m} {o_que}.\nDe dia não analiso sozinho: sem resposta em "
         f"{N.RETOMAR_AUTO_MIN} min, fica para a rotina desta noite. 🔄 Rodar agora faz a <b>varredura</b> e a "
-        "<b>análise das novidades</b> já (usa o limite de uso do Claude).",
+        "<b>análise das novidades</b> já (usa o limite das contas de IA).",
         html=True, botoes={"inline_keyboard": [[N.b("🔄 Rodar agora", "rq:agora"), N.b("🌙 Só à noite", "rq:noite")]]})
     N.em_thread(_recuperar_automatico, rid)
 

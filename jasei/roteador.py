@@ -577,7 +577,7 @@ def tratar_botao(cq):
             if resto == "fundo_retomar":
                 CM.pausar_fundo(0)
                 N.registrar("/parar", "profundas de fundo retomadas")
-                N.enviar("🔬 As análises aprofundadas automáticas voltam a rodar quando o limite de uso do Claude permitir.")
+                N.enviar("🔬 As análises aprofundadas automáticas voltam a rodar quando o limite das contas de IA permitir.")
                 return
             if resto in ("chrome_oculto", "chrome_visivel"):
                 N.em_thread(SC.trocar_modo_chrome, resto.split("_")[1])
@@ -605,7 +605,7 @@ def tratar_botao(cq):
                 return
             if resto.startswith("fundo_dia"):      # 2026-10-30.1: o botão 🔬 saiu (de dia, nada automático)
                 N.enviar("ℹ️ Este botão saiu: de dia não faço análise automática. As análises aprofundadas rodam só na "
-                       "rotina da noite, dentro do limite de uso do Claude.")
+                       "rotina da noite, dentro do limite das contas de IA.")
                 return
             if resto == "cota":
                 Q.cmd_cota("/cota")

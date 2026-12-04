@@ -1163,7 +1163,7 @@ def pedir_aprovacao(chat, botao="", texto=""):
     u = ler_usuarios()["usuarios"].get(str(chat)) or {}
     N.enviar(f"👤 <b>Pedido de análise</b>\n{N.h_(nome_de(chat))} · {rotulo_nivel(u.get('nivel', ''), u)}"
            + (f" · {N.h_(u.get('gerencia'))}" if u.get("gerencia") else "") + f"\nPedido: {N.h_(o_que)}\n\n"
-           "<i>Usa o limite de uso do Claude.</i>", html=True, chat=N.CHAT_ID,
+           "<i>Usa o limite das contas de IA.</i>", html=True, chat=N.CHAT_ID,
            botoes={"inline_keyboard": [[N.b("✅ Aprovar", f"apv:s:{pid}"), N.b("❌ Recusar", f"apv:n:{pid}")]]})
     N.enviar("📤 Pedido de análise enviado ao administrador. Mando o resultado aqui quando ele aprovar.",
            chat=chat)

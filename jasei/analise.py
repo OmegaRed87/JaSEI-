@@ -878,7 +878,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
             if not dentro_da_rotina() or volta >= fim_da_noite():
                 return codigo, saida
         if painel:
-            painel.atualizar(detalhe=f"⏳ limite de uso do Claude atingido; tento de novo às {volta:%H:%M}", forcar=True)
+            painel.atualizar(detalhe=f"⏳ nenhuma conta de IA disponível; tento de novo às {volta:%H:%M}", forcar=True)
         N.evento("rotina", etapa="espera_limite", ate=volta.strftime("%H:%M"))
         while datetime.now() < volta:
             if N.tarefa_atual().parar or N.KILL["ativo"] or time.time() >= _prazo_claude(N.tarefa_atual()):
@@ -2082,7 +2082,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
         pendentes_no_inicio = contar_sem_analise()
         if not pular_novidades and pode_continuar():
             painel.atualizar(None if so_novidades else 0.0, etapa="Etapa 1 de 2: novidades da última varredura",
-                             detalhe="processos novos e com andamento novo · usa o limite de uso do Claude", forcar=True)
+                             detalhe="processos novos e com andamento novo · usa o limite das contas de IA", forcar=True)
             pend = novidades_pendentes(dia=dia_novidades) if dia_novidades else novidades_pendentes()
             if pend == []:                         # nada novo sem análise: não gasta o plano
                 codigo, saida = 0, ""

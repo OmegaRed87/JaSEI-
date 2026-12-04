@@ -322,7 +322,7 @@ def perguntar_analise_achado(numero):
     N.enviar(f"🧠 <b>Analisar o processo {numero}?</b>" + (" <i>(já há uma análise anterior)</i>" if ja else "")
            + "\n🧠 <b>Análise</b>: leitura completa, mais rápida (2 a 6 min)."
            "\n🔬 <b>Análise aprofundada</b>: lê todos os documentos e confere cada ponto nas normas (5 a 15 min; usa "
-           "mais do limite do Claude).",
+           "mais do limite das contas de IA).",
            html=True, botoes=CM._filtrar([[N.b("🧠 Análise", f"anl:{d}"), N.b("🔬 Aprofundada", f"am:{d}")],
                                        [N.b("⏭️ Agora não", f"sa:{d}")]]))
 

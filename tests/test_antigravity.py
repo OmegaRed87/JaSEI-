@@ -260,6 +260,23 @@ class RodizioTests(unittest.TestCase):
             CC.tratar_botao("mod:conta1:0", 42)            # volta a "conforme a tarefa"
         self.assertIsNone(CC.modelo_fixo("conta1"))
 
+    def test_check_so_em_quem_esta_em_uso(self):
+        with patch.object(N, "editar") as editar:
+            CC.tela(42)
+            texto = editar.call_args.args[1]
+            self.assertIn("✅ <b>Slot 1</b> · ligado · em uso agora", texto)     # conta do Claude em uso
+            self.assertIn("⚪ <b>Slot 2</b> · ligado\n", texto)
+            self.assertIn("⚪ <b>Slot 5</b> · ligado\n", texto)
+            with patch.object(AG, "EM_USO", {"agy2"}):                        # análise rodando no Gemini 2
+                CC.tela(42)
+            self.assertIn("✅ <b>Slot 5</b> · ligado · em uso agora", editar.call_args.args[1])
+
+    def test_aviso_sem_conta_fala_de_ia(self):
+        with patch.object(AN, "gemini_no_rodizio", return_value=False):
+            self.assertIn("Nenhuma conta de IA disponível agora", CC.aviso_sem_conta())
+        with patch.object(AN, "gemini_no_rodizio", return_value=True):
+            self.assertIn("seguem nos outros slots de IA", CC.aviso_sem_conta())
+
     def test_tela_e_botao_gemini(self):
         with patch.object(N, "editar") as editar:
             CC.tela(42)
