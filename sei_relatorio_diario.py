@@ -513,22 +513,23 @@ def linha_chegada(x):
         origem = "reaberto na unidade" if x["entrada"] == "reabertura" else "criado na unidade"
     else:
         origem = "ainda não aberto na unidade"
-    extra = []
+    situacao = []                                         # 04/12 (dono): cartão em blocos separados por linha em branco
     prioridade = x.get("prioridade")
     if prioridade in R.ICONE_PRIORIDADE:
-        extra.append(f"{R.ICONE_PRIORIDADE[prioridade]} Prioridade {h(prioridade.replace('media', 'média'))}")
-    extra.append("📥 " + origem[:1].upper() + origem[1:])
+        situacao.append(f"{R.ICONE_PRIORIDADE[prioridade]} Prioridade {h(prioridade.replace('media', 'média'))}")
+    situacao.append("📥 " + origem[:1].upper() + origem[1:])
     if origem != "ainda não aberto na unidade":           # não visualizado: ainda não recebido, sem atribuição
-        extra.append(("👤 Com atribuição" if x["atribuido"] == "Sim" else f"👤 Atribuído a {h(x['atribuido'])}")
-                     if x.get("atribuido") else "👤 Sem responsável")
+        situacao.append(("👤 Com atribuição" if x["atribuido"] == "Sim" else f"👤 Atribuído a {h(x['atribuido'])}")
+                        if x.get("atribuido") else "👤 Sem responsável")
     if x.get("afastamento"):
-        extra.append(f"📅 {h(x['afastamento'])}")
-    if x.get("pedido"):
-        extra.append(f"📌 <i>{h(R.curto(x['pedido'], 220))}</i>")   # 💬 já é o ícone de "Manifestação técnica"
+        situacao.append(f"📅 {h(x['afastamento'])}")
+    blocos_ = [identificacao(x), "\n".join(situacao)]
+    if x.get("pedido"):                                   # 📌: 💬 já é o ícone de "Manifestação técnica"
+        blocos_.append(f"📌 <b>Do que se trata</b>\n<i>{h(R.curto(x['pedido'], 220))}</i>")
     confianca = CONFIANCA.get(x.get("confianca"))
     if confianca:
-        extra.append(f"🎯 Confiança da análise: {confianca}")
-    return "\n".join([identificacao(x)] + extra)
+        blocos_.append(f"🎯 Confiança da análise: {confianca}")
+    return "\n\n".join(blocos_)
 
 
 def linha_saida(x, nomes):
@@ -541,20 +542,21 @@ def linha_saida(x, nomes):
     nota = (x.get("registro") or {}).get("nota")
     if nota:
         acao += f" ({R.curto(nota, 90)})"
-    linhas = [identificacao(x), f"📤 {h(acao)}" + (f" por {h(quem)}" if quem else "")]
+    saida = [f"📤 {h(acao)}" + (f" por {h(quem)}" if quem else "")]
     doc = x.get("documento_gerest") or {}
     documento = doc.get("documento") or doc.get("tipo")
     if documento:
         atende = R.atende_de(x)
-        linhas.append(f"📝 {h(documento)}" + (f" · atende: {h(atende)}" if atende else ""))
+        saida.append(f"📝 {h(documento)}" + (f" · atende: {h(atende)}" if atende else ""))
+    blocos_ = [identificacao(x), "\n".join(saida)]
     feito = doc.get("observacao") or x.get("provavel_resposta")
     if feito:
-        linhas.append(f"🛠️ <i>O que foi feito: {h(R.curto(feito, 220))}</i>")
+        blocos_.append(f"🛠️ <b>O que foi feito</b>\n<i>{h(R.curto(feito, 220))}</i>")
     ponto = (x.get("resposta") or {}).get("ponto")
-    linhas.append(f"{ic} <i>{rot}</i>" + (f" · <i>{h(R.curto(ponto, 160))}</i>" if ponto else ""))
     confianca = CONFIANCA.get(CONFIANCA_SAIDA.get(nivel), "⚪⚪⚪ ainda não avaliada")
-    linhas.append(f"🎯 Confiança na saída: {confianca}")
-    return "\n".join(linhas)
+    blocos_.append(f"{ic} <i>{rot}</i>" + (f"\n<i>{h(R.curto(ponto, 160))}</i>" if ponto else "")
+                   + f"\n🎯 Confiança na saída: {confianca}")
+    return "\n\n".join(blocos_)
 
 
 def lista(titulo, itens, fazer):

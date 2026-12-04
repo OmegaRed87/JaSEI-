@@ -39,7 +39,7 @@ class ListaTests(unittest.TestCase):
              "pedido": "Analisar <projeto>", "confianca": "média"}
         texto = D.linha_chegada(x)
         self.assertIn("\n🔴 Prioridade alta\n📥 Reaberto", texto)
-        self.assertIn("📌 <i>Analisar &lt;projeto&gt;</i>", texto)
+        self.assertIn("📌 <b>Do que se trata</b>\n<i>Analisar &lt;projeto&gt;</i>", texto)
         self.assertIn("🎯 Confiança da análise: 🟡🟡⚪ média", texto)
         self.assertNotIn("Prioridade", D.linha_chegada({"numero": numero(1)}))
 
@@ -54,7 +54,7 @@ class ListaTests(unittest.TestCase):
         self.assertIn("Chegaram (2)", entrada)
         self.assertTrue(saida.startswith("📤 <b>Saíram (2)</b>\n✅ 1 correta · ⚠️ 1 com ressalva"))
         self.assertIn("📝 Despacho &lt;1&gt; · atende: em parte", saida)
-        self.assertIn("🛠️ <i>O que foi feito: Revisão</i>", saida)
+        self.assertIn("🛠️ <b>O que foi feito</b>\n<i>Revisão</i>", saida)
         self.assertIn("<i>&lt;ponto&gt;</i>", saida)
         self.assertTrue(equipe.startswith("👥 <b>Atuação da equipe</b>"))
         self.assertEqual(botoes_e["inline_keyboard"][0][0]["text"], "🔴 0003669-3")
