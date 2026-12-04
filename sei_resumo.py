@@ -988,8 +988,12 @@ ENTRE_ITENS = f"\n\n{DIVISOR}\n\n"
 
 
 def numero_clicavel(numero):
-    """04/12/2026 (dono): só o número; um toque copia (sem /p_ e sem /start). O cartão abre pelos botões; o /p_… e o
-    /start p_… continuam aceitos para mensagens antigas."""
+    """04/12/2026 (dono): só o número, que abre o cartão: link t.me/<robô>?start=p_… (o robô apaga o "/start p_…" que
+    o toque deixa no chat). Sem o nome do robô (testes, scripts), o número só copia ao tocar."""
+    nucleo = sys.modules.get("jasei.nucleo")
+    bot = getattr(nucleo, "BOT_NOME", "") if nucleo else ""
+    if bot and so_digitos(numero):
+        return f'<a href="https://t.me/{bot}?start=p_{so_digitos(numero)}"><b>{h(numero)}</b></a>'
     return f"<code>{h(numero)}</code>"
 
 

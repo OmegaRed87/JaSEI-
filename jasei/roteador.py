@@ -54,6 +54,11 @@ def tratar(msg):
     m = re.fullmatch(r"/start\s+p_(\d{13,14})", texto, re.I)   # número clicável (t.me/<robô>?start=p_…) abre o cartão
     if m:
         texto = comando = f"/p_{m.group(1)}"
+        if msg.get("message_id"):                # 04/12/2026 (dono): o toque no número não deixa "/start" no chat
+            try:
+                N.api("deleteMessage", {"chat_id": chat, "message_id": msg["message_id"]}, timeout=15)
+            except Exception:
+                pass
     m = re.fullmatch(r"/(caixa|analisar|buscar|novidades)_([a-z0-9_]+)", comando)
     if m:
         texto = f"/{m.group(1)} " + m.group(2).replace("_", " ")
