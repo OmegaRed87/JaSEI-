@@ -105,8 +105,8 @@ class Mensagens(unittest.TestCase):
     def test_saida_telegram_pdf_e_alerta_diario(self):
         che = {"numero": NUM, "de": "SEINFRA/GEREST", "atribuido": "Ana"}
         sai = {"numero": NUM, "destino": "SEINFRA/DIRPPO", "usuario_nome": "Ana"}
-        self.assertIn(f"{BLOCO}\n\n📥 De GEREST\n👤 Atribuído a Ana", diario.linha_chegada(che))
-        self.assertIn(f"{BLOCO}\n\n📤 Enviado para DIRPPO por Ana", diario.linha_saida(sai, {}))
+        self.assertIn(f"<code>{NUM}</code>\n\n🗂️ Obras\n<b>Reparo de galeria</b>\n\n📥 De GEREST\n👤 Atribuído a Ana", diario.linha_chegada(che))
+        self.assertIn(f"<code>{NUM}</code>\n\n🗂️ Obras\n<b>Reparo de galeria</b>\n\n📤 Enviado para DIRPPO por Ana", diario.linha_saida(sai, {}))
         self.assertEqual(diario.identificacao_tex(che), rf"\textbf{{{NUM}}} - {ASSUNTO}")
         saidas = [{**sai, "fonte_saida": "lista"} for _ in range(60)]
         aviso, = diario.pede_atencao({"saidas": saidas, "chegadas": [], "aviso_coleta": ""})

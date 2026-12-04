@@ -165,7 +165,7 @@ class ServidoresDonoTests(unittest.TestCase):
                 self.assertNotIn("9988776", saida)
             if chat == DONO:
                 self.assertIn("👤 <b>Servidores (só para você)</b>", html)
-                self.assertIn("?start=p_26180000000011", html)
+                self.assertIn("<code>26.18.000000001-1</code>", html)
                 self.assertIn(r"\href{https://t.me/bot_teste?start=p_26180000000011}", pdfs[chat])
         self.assertNotIn(PRIVADO, next((self.base / "relatorios").rglob("*.tex")).read_text())
 

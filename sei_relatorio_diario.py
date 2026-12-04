@@ -476,8 +476,24 @@ def dados_assunto(x):
     return {**x, "especificacao": espec if espec != x.get("tipo") else ""}
 
 
+def numero_relatorio(numero):
+    """04/12 (dono): só o número; um toque copia (sem /p_ e sem abrir o robô). O cartão abre pelo botão."""
+    return f"<code>{h(numero)}</code>"
+
+
 def identificacao(x):
-    return R.identificacao_processo(x["numero"], dados=dados_assunto(x))
+    t = R.identificacao_processo(x["numero"], dados=dados_assunto(x), espacado=True)   # linha em branco após o número
+    return t.replace(R.numero_clicavel(x["numero"]), numero_relatorio(x["numero"]), 1)
+
+
+def nome_do_processo(x, limite=24):
+    """Rótulo do botão: o empreendimento (projeto) ou quem pediu; sem eles, o fim do número."""
+    campos = S.campos_assunto_processo(x["numero"], dados=dados_assunto(x))      # a mesma fonte da identificação
+    classe, espec = (campos[0], campos[1]) if campos else (x.get("classe", ""), "")
+    quem = "" if R.eh_projeto(classe) else R.solicitante_do_pedido(x.get("pedido") or "")
+    nome = re.sub(r"^Servidora?\s+", "", (quem or espec.partition(" - ")[2] or espec).strip())
+    nome = nome or R.formatar_numero(x["numero"])[-9:]
+    return nome if len(nome) <= limite else nome[:limite - 1].rstrip() + "…"
 
 
 def identificacao_tex(x, *, pode_ver=None):
@@ -624,7 +640,7 @@ def blocos(d, alerta="", *, servidores=()):
     if servidores:
         chegadas.append(f"\n👤 <b>{TITULO_SERVIDORES}</b>")
         for numero, unidade, itens in servidores:
-            chegadas.append(f"{R.numero_clicavel(numero)} · {h(unidade)}")
+            chegadas.append(f"{numero_relatorio(numero)} · {h(unidade)}")
             chegadas.extend(f"• <b>{h(servidor)}</b> — {h(como)}\n<i>{h(documento)}</i>"
                      for servidor, como, documento in itens)
     atencao = pede_atencao(d)
@@ -848,23 +864,25 @@ def montar_mensagens(pedacos, limite=LIMITE_MSG):
 def botoes_processos(texto, candidatos, pode_ver):
     botoes = []
     vistos = set()
-    for numero, icone in candidatos:
+    for numero, icone, nome in candidatos:
         if not NUMERO_SEI.fullmatch(numero):
             continue
         digitos = R.so_digitos(numero)
         # Confira a identificação renderizada após o recorte e o corte por tamanho.
         if (digitos in vistos or sem_referencias(numero, pode_ver) != numero
-                or R.numero_clicavel(numero) not in texto):
+                or numero_relatorio(numero) not in texto):
             continue
         vistos.add(digitos)
-        botoes.append({"text": f"{icone} {R.formatar_numero(numero)[-9:]}", "callback_data": f"pc:{digitos}"})
-        if len(botoes) == 12:
+        botoes.append({"text": f"{icone} {nome}", "callback_data": f"pc:{digitos}"})
+        if len(botoes) == 10:
             break
-    return {"inline_keyboard": [botoes[i:i + 3] for i in range(0, len(botoes), 3)]} if botoes else None
+    return {"inline_keyboard": [botoes[i:i + 2] for i in range(0, len(botoes), 2)]} if botoes else None   # nomes: 2 por linha
 
 
 def mensagens_telegram(d, alerta, servidores, pode_ver):
     chegadas, saidas, equipe = blocos(d, alerta, servidores=servidores)
+    nomes_proc = {x["numero"]: nome_do_processo(x) for g in ("chegadas", "saidas", "termos", "sobrestados", "retomados")
+                  for x in d[g]}
     candidatos_chegadas = [(x["numero"], "🔴" if x.get("prioridade") == "alta"
                             else "🗂️" if x.get("atribuido") else "👤") for x in d["chegadas"][:MAX_LINHAS_MSG]]
     ordem = {"incorreta": 0, "sem_registro": 1, "ressalvas": 2, "nao_revisada": 3, "correta": 4}
@@ -882,6 +900,8 @@ def mensagens_telegram(d, alerta, servidores, pode_ver):
     candidatos_chegadas += [(x["numero"], ROTULO_RESPOSTA[nivel_resposta(x)][0]) for x in d["saidas"]
                             if nivel_resposta(x) in ("incorreta", "sem_registro")]
     candidatos_chegadas += [(numero, "🗂️") for numero, _, _ in servidores]
+    com_nome = lambda cs: [(n, ic, nomes_proc.get(n) or R.formatar_numero(n)[-9:]) for n, ic in cs]  # noqa: E731
+    candidatos_chegadas, candidatos_saidas = com_nome(candidatos_chegadas), com_nome(candidatos_saidas)
     mensagens = []
     for pedacos, candidatos in ((chegadas, candidatos_chegadas), (saidas, candidatos_saidas)):
         for texto in montar_mensagens([sem_referencias(b, pode_ver) for b in pedacos]):

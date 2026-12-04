@@ -72,16 +72,16 @@ class ListaTests(unittest.TestCase):
         tamanhos = []
         for texto, teclado in msgs[:-1]:
             linhas = teclado["inline_keyboard"]
-            self.assertTrue(all(len(linha) <= 3 for linha in linhas))
+            self.assertTrue(all(len(linha) <= 2 for linha in linhas))
             botoes = [botao for linha in linhas for botao in linha]
             tamanhos.append(len(botoes))
-            self.assertLessEqual(len(botoes), 12)
+            self.assertLessEqual(len(botoes), 10)
             for botao in botoes:
                 self.assertRegex(botao["callback_data"], r"^pc:[0-9]+$")
                 self.assertIn(D.R.formatar_numero(botao["callback_data"][3:]), texto)
             self.assertNotIn(oculto, texto)
             self.assertFalse("Chegaram" in texto and "Aprovações" in texto)
-        self.assertIn(12, tamanhos)
+        self.assertIn(10, tamanhos)
 
     def test_sem_saidas_pula_a_secao(self):
         msgs = gerar([{"numero": numero(1)}], [])
