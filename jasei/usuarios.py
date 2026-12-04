@@ -125,7 +125,7 @@ SO_COMPLETO = {"/analisar", "/minutas"}         # nome antigo: o que o observado
 SO_ADMIN = {"/varrer", "/parar", "/tokens", "/domteste", "/agy", "/usuarios", "/convidar", "/painel", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
             "/acompanhar", "/desacompanhar", "/marcar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias", "/contas"}
-BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
+BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "aq:", "aqm:", "aqe:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
                    "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mxs:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "mdc:", "dmr:",
                    "lp:", "lm:", "lq:", "lx:", "op:", "pj:", "pjs:", "pjn:", "pjo:", "pjd:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
@@ -422,6 +422,20 @@ def _doc(d, ordem):
         return f"documento {ordem}"
 
 
+def _descrever_ia_aprofundar(acao, resto, digitos):
+    pedido = AN.pedido_aprofundar(acao, resto)
+    processo = _proc(digitos)
+    if pedido is None:
+        return f"selecionou IA para a análise aprofundada do processo {processo}"
+    slot = pedido["slot"]
+    modelo = AN.nome_ia_aprofundar(slot, pedido["modelo"])
+    if acao == "aqm" and pedido["conta"] in ("claude", "codex"):
+        return f"selecionou {modelo} para a análise aprofundada do processo {processo}"
+    esforco = dict(AN.ESFORCOS_APROFUNDAR)[pedido["esforco"]]
+    detalhe = f" · esforço {esforco.lower()}" if pedido["conta"] in ("claude", "codex") else ""
+    return f"pediu a análise aprofundada do processo {processo} com {modelo} ({AN.CC.nome(slot)}{detalhe})"
+
+
 def descrever_acao(dado):
     """Toque num botão, em português: o que foi feito, em qual processo e documento."""
     acao, _, resto = dado.partition(":")
@@ -443,6 +457,9 @@ def descrever_acao(dado):
             "mdc": lambda: f"pediu a conferência da medição do processo {_proc(d)}",
             "am": lambda: f"pediu a análise aprofundada do processo {_proc(d)}",
             "ao": lambda: f"pediu a análise aprofundada com Opus do processo {_proc(d)}",
+            "aq": lambda: f"abriu a escolha de IA para a análise aprofundada do processo {_proc(d)}",
+            "aqm": lambda: _descrever_ia_aprofundar(acao, resto, d),
+            "aqe": lambda: _descrever_ia_aprofundar(acao, resto, d),
             "rv": lambda: f"pediu a revisão processual do processo {_proc(d)}",
             "rr": lambda: f"viu a revisão processual do processo {_proc(d)}",
             "var": lambda: f"pediu a atualização do processo {_proc(d)}",
@@ -1139,7 +1156,7 @@ def tratar_botao_admin(acao, resto, msg_id):
 
 
 # 2026-10-30.1: pedidos de análise de quem não é o administrador chegam a ele para aprovar ou recusar.
-PEDEM_APROVACAO = ("anl", "am", "ao", "da", "rv", "ar", "mdc")   # mdc: decisão do dono 26/11
+PEDEM_APROVACAO = ("anl", "am", "ao", "aq", "aqm", "aqe", "da", "rv", "ar", "mdc")   # mdc: decisão do dono 26/11
 ARQ_APROVACOES = N.BASE / "estado" / "_aprovacoes.json"
 APROVACOES_TRAVA = threading.Lock()
 

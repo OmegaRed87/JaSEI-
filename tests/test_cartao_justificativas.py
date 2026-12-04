@@ -15,7 +15,6 @@ class CartaoJustificativasTests(unittest.TestCase):
                 (Path(d) / f"{nome}.json").write_text(json.dumps(m), encoding="utf-8")
             with patch.object(sei_bot.RD, "pasta_minutas", return_value=Path(d)), \
                     patch.object(sei_bot.US, "nivel_de", return_value="admin"), \
-                    patch.object(sei_bot.CM, "analise_nao_e_opus", return_value=False), \
                     patch.object(sei_bot.CM, "tem_conferencia", return_value=False), \
                     patch.object(sei_bot.R, "acompanhado", return_value=False), \
                     patch.object(sei_bot.CM, "botoes_mais_acoes", return_value={"inline_keyboard": [[{}, {}]]}):
@@ -27,14 +26,15 @@ class CartaoJustificativasTests(unittest.TestCase):
                               "111_2": {"justificativas": [{"exigencia": "y"}]},
                               "111_10": {"justificativas": []},
                               "222_1": {"justificativas": [{"exigencia": "outro processo"}]}})
-        self.assertEqual([["docs:111", "full:111"], ["am:111", "var:111"], ["px:111", "pj:111"],
-                          ["mf:111_2", "pm:111"], ["go:caixa", "aj:inicio"]], linhas)
+        self.assertEqual([["docs:111", "full:111"], ["am:111", "aq:111"], ["var:111", "px:111"],
+                          ["pj:111", "mf:111_2"], ["pm:111", "go:caixa"]], linhas)
 
     def test_cartao_sem_justificativas(self):
         linhas = self.botoes({"111_1": {"texto": "sem o campo"}, "222_1": {"justificativas": [{"exigencia": "x"}]}})
         self.assertFalse(any(c.startswith(("mf:", "rs:", "dc:")) for l in linhas for c in l))   # rs/desenhos saíram
         self.assertTrue(all(len(l) == 2 for l in linhas))              # 2026-11-14.2: colunas iguais
-        self.assertEqual(["pm:111", "go:caixa"], linhas[-1])           # Caixa sempre no cartão
+        self.assertEqual(["am:111", "aq:111"], linhas[1])
+        self.assertEqual(["go:caixa", "aj:inicio"], linhas[-1])        # Caixa sempre no cartão
 
     def test_mais_acoes_em_duas_colunas_com_voltar(self):
         with patch.object(sei_bot.US, "nivel_de", return_value="admin"), \

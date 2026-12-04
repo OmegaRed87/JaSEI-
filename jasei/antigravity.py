@@ -278,7 +278,7 @@ def pedido(numero, comando, area):
     )
 
 
-def comando(conta, area, pedido, prazo_s):
+def comando(conta, area, pedido, prazo_s, *, modelo_pedido=None, esforco=None):
     perfil = CONTAS[conta]
     cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"MemoryMax={N.AGY_MEMORIA}",
            "-p", "TasksMax=256", "--", "bwrap", "--die-with-parent", "--unshare-pid",
@@ -316,17 +316,19 @@ def comando(conta, area, pedido, prazo_s):
     cmd += ["--setenv", "DBUS_SESSION_BUS_ADDRESS", "disabled:"]
     estado = str(perfil["estado_cli"])
     normas = str(area / "normas")
+    # 2026-12-04.7 (dono): a escolha do cartão vale só para esta chamada.
+    escolhido = modelo_pedido or modelo(conta)
     if codex:
+        ajuste_esforco = ["-c", f'model_reasoning_effort="{esforco}"'] if esforco else []
         return cmd + ["--bind", str(area), str(area), "--ro-bind", str(N.BASE / "normas"), normas,
                       "--chdir", str(area), "--setenv", "HOME", str(perfil["home"]),
                       "--setenv", "CODEX_HOME", estado, "--setenv", "CODEX_SQLITE_HOME", "/tmp", "--",
                       str(perfil["bin"]), "exec", "--skip-git-repo-check",
-                      "-C", str(area), "-m", modelo(conta), *CODEX_SANDBOX,
+                      "-C", str(area), "-m", escolhido, *CODEX_SANDBOX, *ajuste_esforco,
                       "-c", 'history.persistence="none"', "-c", 'sqlite_home="/tmp"',
                       "-c", "sandbox_workspace_write.network_access=false", "--", pedido]
     # Comando liberado por nome: o CLI recusa encadear outro (ex.: "grep …; curl"). Sem sed/awk/find, que executam programas.
     allow = ["read_file(*)"] + [f"command({c})" for c in N.AGY_COMANDOS]
-    escolhido = modelo(conta)
     ajustes = {"model": escolhido, "permissions": {"allow": allow}}
     return cmd + ["--bind", str(area), str(area), "--bind", estado, estado,
                   "--ro-bind", str(N.BASE / "normas"), normas, "--chdir", str(area),
@@ -461,7 +463,7 @@ def disponivel(conta):
     return ligada(conta) and volta_cota(conta) is None
 
 
-def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
+def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None):
     cli = "Codex" if CONTAS[conta]["tipo"] == "codex" else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
@@ -484,7 +486,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None):
             env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
                                                "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
             env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-            argv = comando(conta, area, pedido(numero, roteiro, area), prazo_s)
+            argv = comando(conta, area, pedido(numero, roteiro, area), prazo_s,
+                           modelo_pedido=modelo_pedido, esforco=esforco)
             with tarefa.trava:
                 if parar():
                     return -3, "Análise interrompida.", area
@@ -590,15 +593,18 @@ def pranchas_sem_imagem(a, area, numero):
     return a
 
 
-def importar(area, numero, pasta, *, conta=None, minuciosa=False):
+def importar(area, numero, pasta, *, conta=None, minuciosa=False, modelo_pedido=None, esforco=None):
     from jasei.rotinas import AnaliseVigente, SaidaVigente
 
     if conta is None:
         conta = N.AGY_CONTA
     try:
         a = ler_analise(area, numero, minuciosa=minuciosa)
-        escolhido = modelo(conta)
+        escolhido = modelo_pedido or modelo(conta)
         a.update(motor=conta, modelo=escolhido)
+        a.pop("esforco", None)
+        if esforco:
+            a["esforco"] = esforco
         if conta == "codex":
             a["modelo_exibicao"] = nome_modelo(conta, escolhido)
         try:

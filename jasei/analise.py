@@ -1,6 +1,6 @@
 """jasei/analise.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import functools
 import hashlib
 import sei_unidades
@@ -176,7 +176,8 @@ def ambiente_claude():
         if x and x not in vistos:
             vistos.add(x)
             final.append(x)
-    return CC.env_do_perfil(CC.ativo(), {**os.environ, "PATH": ":".join(final)})
+    pedido = getattr(CLAUDE_PEDIDO, "valor", None)
+    return CC.env_do_perfil(pedido["slot"] if pedido else CC.ativo(), {**os.environ, "PATH": ":".join(final)})
 
 
 def argumentos_perfil_claude():
@@ -225,7 +226,9 @@ def comando_claude(instrucao):
     permitidas = N.FERRAMENTAS_CLAUDE + (["WebFetch"] if web else [])
     sigla = sei_unidades.ativa()
     bloqueadas = [f for f in N.FERRAMENTAS_BLOQUEADAS if not (web and f == "WebFetch")] + _negacoes_analise(sigla)
-    modelo = modelo_para(instrucao)
+    pedido = getattr(CLAUDE_PEDIDO, "valor", None) if profunda else None
+    modelo = pedido["modelo"] if pedido else modelo_para(instrucao)
+    esforco = pedido["esforco"] if pedido else None
     USO_MODELO.nome = modelo or ""                 # para carimbar no analise.json quem fez a análise
     USO_MODELO.profunda = profunda                 # a profunda guarda os documentos que viu (registrar_profunda)
     web_ok = [f"WebFetch(domain:{d})" for d in N.DOMINIOS_WEB] if web else []
@@ -238,7 +241,7 @@ def comando_claude(instrucao):
     return ([achar_claude(), "-p", instrucao, "--permission-mode", "acceptEdits", "--output-format", "json",
              "--tools", ",".join(permitidas)] + pastas + (["--allowedTools", ",".join(web_ok)] if web_ok else [])
             + ["--disallowedTools", ",".join(bloqueadas)] + N.CLAUDE_ENXUTO + perfil + teto
-            + (["--model", modelo] if modelo else []))
+            + (["--model", modelo] if modelo else []) + (["--effort", esforco] if esforco else []))
 
 
 TETO_CONSUMO_PROFUNDA_AUTO = 0    # 2026-11-27.6 (dono): sem teto por tamanho (era 7.0; 0 desliga o --max-budget-usd).   # consumo máximo de uma profunda automática; 2026-11-13: 3 → 7, a profunda que abre todas as pranchas mede 1,6 a 5,7 (o teto do dia segue valendo)
@@ -273,6 +276,17 @@ def interrompida_pelo_teto(texto, saida, custo):
 MODELO_DA_INSTRUCAO = {}        # instrução montada por instrucao_de → modelo escolhido para ela (híbrido ou ✨ Opus)
 OPUS_PEDIDO = set()             # processos com "✨ Profunda com Opus" pedido: a próxima profunda deles vai com Opus
 USO_MODELO = threading.local()  # modelo da última chamada ao Claude nesta thread
+CLAUDE_PEDIDO = threading.local()  # 2026-12-04.7 (dono): modelo, esforço e slot da chamada explícita
+
+
+@contextmanager
+def usar_claude_pedido(pedido):
+    anterior = getattr(CLAUDE_PEDIDO, "valor", None)
+    CLAUDE_PEDIDO.valor = pedido
+    try:
+        yield
+    finally:
+        CLAUDE_PEDIDO.valor = anterior
 
 
 def modelo_para(instrucao):
@@ -332,7 +346,7 @@ def mover_leituras_para_confianca(a):
     return len(leituras)
 
 
-def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None):
+def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=None):
     """Grava no analise.json o modelo que o fez e a hora em que foi gravado. 2026-10-24.4: o modelo não tem
     relógio (166 de 200 análises tinham hora inventada, quase sempre "HH:00"); a hora vem do próprio arquivo.
     modelo_se_faltar: não troca um modelo já carimbado (ex.: profunda de fundo que terminou durante o lote).
@@ -342,6 +356,15 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None):
     a = json.loads(arq.read_text(encoding="utf-8"))
     if modelo and not (modelo_se_faltar and a.get("modelo")):
         a["modelo"] = modelo
+    if pedido_ia:
+        a["modelo"] = pedido_ia["modelo"]
+        a.pop("motor", None)
+        a.pop("modelo_exibicao", None)
+        a.pop("esforco", None)
+        if pedido_ia["esforco"]:
+            a["esforco"] = pedido_ia["esforco"]
+    elif not modelo_se_faltar:
+        a.pop("esforco", None)
     a["analisado_em"] = gravado
     try:
         ant = json.loads((arq.parent / "analise_anterior.json").read_text(encoding="utf-8"))
@@ -398,12 +421,12 @@ def aprender_exigencias(arq, a):
         return len(linhas)
 
 
-def carimbar_modelo(numero, inicio, *, agy=False, minuciosa=None):
+def carimbar_modelo(numero, inicio, *, agy=False, minuciosa=None, pedido_ia=None):
     """Carimba (carimbar_arquivo) o analise.json do processo, se a análise é desta chamada."""
     arq = (pasta_do_processo(numero) or Path("/nao")) / "analise.json"
     try:
         if arq.exists() and arq.stat().st_mtime >= inicio - 5:
-            carimbar_arquivo(arq, modelo_se_faltar=agy, profunda=minuciosa)
+            carimbar_arquivo(arq, modelo_se_faltar=agy, profunda=minuciosa, pedido_ia=pedido_ia)
     except Exception as e:
         print(f"(carimbo do modelo em {numero}: {e})", flush=True)
 
@@ -811,6 +834,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
     comando = instrucao.split("\n", 1)[0][:80]
     tipo = tipo or tipo_da_instrucao(instrucao)
     cortes = 0
+    pedido_ia = getattr(CLAUDE_PEDIDO, "valor", None)
     while True:
         if time.time() >= _prazo_claude(N.tarefa_atual()):
             return -3, "Fim do horário da rotina."
@@ -821,11 +845,14 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
             return -3, CM.TRAVADO
         regra = not (manual and tipo == "minuciosa")
         perfil = CC.ativo()
+        if pedido_ia and (pedido_ia["slot"] != perfil or not CC.ligado(perfil)):
+            return -3, "COTA_RESERVADA: o slot do Claude escolhido foi desligado ou deixou de estar em uso"
         pode, motivo = Q.cota_permite(previsto=Q.custo_previsto(tipo), regra_manha=regra)
         if pode and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
             motivo = CC.esgotada(Q.custo_previsto(tipo), regra)   # 2026-12-03.1: a rotina para no teto semanal da
             pode = not motivo                                      # conta (cota_permite não olha a semana)
-        if not pode and (CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra) or CC.ativo() != perfil):
+        if not pode and not pedido_ia and (CC.trocar_se_esgotada(
+                previsto=Q.custo_previsto(tipo), regra_manha=regra) or CC.ativo() != perfil):
             continue                             # outra conta serve (trocada agora ou pelo relógio): reavalia nela
         if not pode:
             N.evento("claude_reservado", comando=comando, motivo=motivo, tarefa=N.tarefa_atual().nome,
@@ -863,6 +890,8 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None):
             if RT.aguardar_conexao(N.tarefa_atual().nome or comando):
                 continue                          # o que já foi gravado (analise.json de cada processo) fica
             N.tarefa_atual().parar = True                   # encerrar: as tarefas em lotes param aqui
+            return codigo, saida
+        if lim and pedido_ia:
             return codigo, saida
         if lim and not N.tarefa_atual().parar and CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra):
             continue                             # bateu o limite desta conta: tenta de novo na próxima
@@ -1101,17 +1130,20 @@ def _agy_sem_analise(area, ia="Gemini"):
 
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
-                            processo_travado=False):
+                            processo_travado=False, pedido_ia=None):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     modo, conta = N.AGY_MODO, N.AGY_CONTA
     minuciosa = comando == "analisar-minucioso.md"
     chave = (sei_unidades.ativa(), N.modulo_resumo().formatar_numero(so_digitos(numero))) if minuciosa else None
     automatica = (getattr(PROFUNDA_AUTO, "ativa", False) or getattr(N.ATUAL, "rotina", False)
                   or getattr(N.ATUAL, "fila_da_noite", False))
-    motor = ("claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
+    # 2026-12-04.7 (dono): o pedido explícito chega com a tarefa do processo, fora do rodízio.
+    motor = (pedido_ia["conta"] if pedido_ia else
+             "claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
              else escolher_motor(manual, minuciosa, modo, conta))
-    if modo == "rodizio" and motor in AG.CONTAS:
+    if (pedido_ia or modo == "rodizio") and motor in AG.CONTAS:
         conta = motor
+    escolha = (dict(modelo_pedido=pedido_ia["modelo"], esforco=pedido_ia["esforco"]) if pedido_ia else {})
     ia = "Codex" if conta == "codex" else "Gemini"
     if motor == "claude" and not achar_claude():
         return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
@@ -1136,7 +1168,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
             if motor in AG.CONTAS:
                 if painel:
                     painel.atualizar(etapa=f"🔷 O {ia} está lendo os documentos e as normas", forcar=True)
-                codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel)
+                codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel, **escolha)
                 if codigo == -3 or N.tarefa_atual().parar or N.KILL["ativo"]:
                     return False, "Análise interrompida."
                 if codigo == 0:
@@ -1154,10 +1186,11 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                                 completa = False
                             if not completa:
                                 codigo, saida = 1, f"O {ia} terminou sem cobertura suficiente para uma minuciosa."
-                    if codigo == 0 and not AG.importar(area, numero, pasta, conta=conta, minuciosa=minuciosa):
+                    if codigo == 0 and not AG.importar(
+                            area, numero, pasta, conta=conta, minuciosa=minuciosa, **escolha):
                         codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                 if codigo:
-                    if modo == "desligado" or not achar_claude():
+                    if pedido_ia or modo == "desligado" or not achar_claude():
                         return False, saida
                     # 2026-12-04.2: a volta ao Claude respeita os limites dele (à noite o Gemini segue sozinho)
                     if modo == "rodizio" and not CC.permite_com_troca(
@@ -1168,13 +1201,16 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                     if painel:
                         painel.atualizar(etapa="🧠 O Claude vai tentar concluir a análise", detalhe=saida, forcar=True)
             if motor == "claude":
-                codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise",
-                                             manual=manual, vigente=vigente)
+                with usar_claude_pedido(pedido_ia):
+                    codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise",
+                                                manual=manual, vigente=vigente)
             interrompida = (N.tarefa_atual().parar or N.KILL["ativo"]
                             or (motor == "claude" and Q.limite_do_plano(saida)))
             if minuciosa:
                 resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo, interrompida=interrompida)
                 if resultado == "parcial":
+                    if pedido_ia and motor == "claude":
+                        carimbar_modelo(numero, inicio, minuciosa=True, pedido_ia=pedido_ia)
                     return False, resultado
                 gravada = resultado == "ok"
             else:
@@ -1195,7 +1231,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
             if motor in AG.CONTAS:
                 carimbar_modelo(numero, inicio, agy=True, minuciosa=minuciosa)
             else:
-                carimbar_modelo(numero, inicio)
+                carimbar_modelo(numero, inicio, **({"pedido_ia": pedido_ia} if pedido_ia else {}))
             entrada = vigente.calculos[0]
             if comando != "atualizar-analise.md" or (entrada.arq.is_file() and entrada.mudou()):
                 aplicar_calculos(numero, processo_travado=True)
@@ -1705,9 +1741,11 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
 
 
 @FP.pesado(lambda titulo, *args, **kwargs: titulo, processo=lambda titulo, icone, numero, *args, **kwargs: numero)
-def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min", manual=False, contexto=""):
+def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min",
+                  manual=False, contexto="", pedido_ia=None):
     """Roda um comando do Claude Code sobre um processo, com barra, e chama depois() se gravou o arquivo."""
-    pode_agy = arquivo_saida == "analise.json" and _admite_agy(N.AGY_MODO, N.AGY_CONTA)
+    pode_agy = (pedido_ia["conta"] in AG.CONTAS if pedido_ia else
+                arquivo_saida == "analise.json" and _admite_agy(N.AGY_MODO, N.AGY_CONTA))
     if not achar_claude() and not pode_agy:
         N.enviar("❌ Não encontrei o Claude no computador do Já SEI! Avise o administrador.")
         return
@@ -1726,7 +1764,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
             if comando in ("analisar-processo.md", "analisar-minucioso.md"):
                 reler_antes_de_analisar(arg, painel)
             if arquivo_saida == "analise.json":
-                ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual)
+                escolha = {"pedido_ia": pedido_ia} if pedido_ia else {}
+                ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual, **escolha)
                 if not ok:
                     painel.concluir("Análise aprofundada parcial." if erro == "parcial" else erro, "⚠️")
                     if erro == "parcial":
@@ -1789,22 +1828,111 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
     N.em_thread(alvo, _entregar_tarefa=True)
 
 
-@FP.pesado("análise aprofundada", processo=lambda digitos, opus=False: digitos, botao="am:")
-def analise_minuciosa(digitos, opus=False):
+# 2026-12-04.7 (dono): índices estáveis durante a execução do robô, inclusive entre duas telas e durante
+# uma aprovação. O início varia a cada execução para um botão antigo nunca apontar para outra IA.
+ESFORCOS_APROFUNDAR = ((None, "Padrão"), ("low", "Baixo"), ("medium", "Médio"), ("high", "Alto"),
+                       ("xhigh", "Muito alto"), ("max", "Máximo"))
+INDICE_MODELOS = int(uuid.uuid4().hex[:12], 16)
+MODELOS_APROFUNDAR = []
+TRAVA_MODELOS_APROFUNDAR = threading.Lock()
+
+
+def nome_ia_aprofundar(slot, modelo):
+    return AG.nome_modelo(slot, modelo) if slot in AG.CONTAS else dict(CC.MODELOS_CLAUDE)[modelo]
+
+
+def escolher_ia_aprofundar(digitos):
+    registro, ativo = CC.ler(), CC.ativo()
+    linhas, botoes = ["🎛️ <b>Escolha a IA da análise aprofundada</b>"], []
+    for i, slot in enumerate(CC._slots(registro)):
+        titulo = f"Slot {i + 1} · {CC.nome(slot)}"
+        externa = slot in AG.CONTAS
+        motivo = ""
+        if not CC.ligado(slot, registro):
+            motivo = "desligado"
+        elif externa:
+            volta = AG.volta_cota(slot)
+            if volta:
+                motivo = f"cota até {volta:%d/%m às %H:%M}"
+        elif slot != ativo:
+            motivo = "fora de uso no Claude"
+        else:
+            motivo = CC.limite_real()
+        linhas.append(f"\n<b>{N.esc(titulo)}</b>" + (f" · {N.esc(motivo)}" if motivo else ""))
+        if motivo:
+            continue
+        if externa:
+            modelos = AG.modelos_disponiveis(slot)
+            if not modelos and AG.CONTAS[slot]["tipo"] == "agy":
+                modelos = (registro.get("modelos_disp") or {}).get(slot) or []
+        else:
+            # Fable 5.2 exige créditos avulsos.
+            modelos = [modelo for modelo, _ in CC.MODELOS_CLAUDE if modelo]
+        if not modelos:
+            linhas.append("Nenhum modelo disponível.")
+        for k, modelo in enumerate(dict.fromkeys(modelos), 1):
+            opcao = (i, slot, modelo)
+            with TRAVA_MODELOS_APROFUNDAR:
+                if opcao not in MODELOS_APROFUNDAR:
+                    MODELOS_APROFUNDAR.append(opcao)
+                indice = INDICE_MODELOS + MODELOS_APROFUNDAR.index(opcao)
+            nome = nome_ia_aprofundar(slot, modelo)
+            prefixo = f"{i + 1}.{k} "
+            rotulo = prefixo + nome
+            if len(rotulo) > 20:
+                rotulo = rotulo[:19] + "…"
+            linhas.append(f"{prefixo}{N.esc(nome)}")
+            botoes.append([N.b(rotulo, f"aqm:{digitos}:{i}:{indice}")])
+    N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": botoes} if botoes else None)
+
+
+def pedido_aprofundar(acao, resto):
+    partes = resto.split(":")
+    if len(partes) != (4 if acao == "aqe" else 3) or not all(
+            p.isascii() and p.isdigit() for p in partes):
+        return None
+    i, indice = map(int, partes[1:3])
+    indice -= INDICE_MODELOS
+    with TRAVA_MODELOS_APROFUNDAR:
+        if not 0 <= indice < len(MODELOS_APROFUNDAR):
+            return None
+        i_guardado, slot, modelo = MODELOS_APROFUNDAR[indice]
+    if i != i_guardado:
+        return None
+    conta = slot if slot in AG.CONTAS else "claude"
+    esforco = None
+    if acao == "aqe":
+        indice_esforco = int(partes[3])
+        if conta not in ("claude", "codex") or indice_esforco >= len(ESFORCOS_APROFUNDAR):
+            return None
+        esforco = ESFORCOS_APROFUNDAR[indice_esforco][0]
+    return dict(conta=conta, slot=slot, modelo=modelo, esforco=esforco)
+
+
+def escolher_esforco_aprofundar(resto, pedido):
+    nome = nome_ia_aprofundar(pedido["slot"], pedido["modelo"])
+    botoes = [N.b(rotulo, f"aqe:{resto}:{i}") for i, (_, rotulo) in enumerate(ESFORCOS_APROFUNDAR)]
+    N.enviar(f"🎛️ <b>Escolha o esforço</b> · {N.esc(nome)}", html=True,
+             botoes={"inline_keyboard": [botoes[i:i + 2] for i in range(0, len(botoes), 2)]})
+
+
+@FP.pesado("análise aprofundada", processo=lambda digitos, *args, **kwargs: digitos, botao="am:")
+def analise_minuciosa(digitos, opus=False, *, pedido_ia=None):
     """🔬 pedida à mão: vale a qualquer hora, sem a reserva da manhã (só o limite real do plano segura).
     opus=True usa Opus no pedido."""
     numero = N.modulo_resumo().formatar_numero(digitos)
     unidade = sei_unidades.ativa()
     chave = (unidade, numero)
+    OPUS_PEDIDO.discard(chave)
     if opus:
-        OPUS_PEDIDO.add(chave)
-    else:
-        OPUS_PEDIDO.discard(chave)
+        pedido_ia = dict(conta="claude", slot=CC.ativo(), modelo="opus", esforco=None)
+    # O pedido acompanha esta chamada da fila até o início da análise, sem sobrar para a próxima.
+    escolha = {"pedido_ia": pedido_ia} if pedido_ia else {}
     tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus else ""), "🔬", numero,
                   "analisar-minucioso.md", "analise.json",
                   lambda: (CM.enviar_resumo(numero), CM.enviar_relatorio_conferencia(numero, avisar_sem=False),
                            CM.avisar_pranchas(numero)),
-                  "lê todos os documentos e confere cada ponto nas normas; 5 a 15 min", manual=True)
+                  "lê todos os documentos e confere cada ponto nas normas; 5 a 15 min", manual=True, **escolha)
 
 
 def mostrar_revisao(digitos, enviar_arquivo_md=True):

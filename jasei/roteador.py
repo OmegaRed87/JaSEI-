@@ -351,11 +351,19 @@ def tratar_botao(cq):
         return
     if dado != "noop":
         N.registrar("botão", dado)
-    if US.precisa_aprovacao(nivel, acao=acao):
+    # 2026-12-04.7 (dono): a aprovação é do pedido com a IA definida, depois dos passos do seletor.
+    pedido_ia = AN.pedido_aprofundar(acao, resto) if acao in ("aqm", "aqe") else None
+    if acao in ("aqm", "aqe") and pedido_ia is None:
+        N.enviar("Abra o cartão e escolha a IA de novo. Esse botão expirou.")
+        return
+    acao_aprovacao = acao
+    if acao == "aq" or (acao == "aqm" and pedido_ia["conta"] in ("claude", "codex")):
+        acao_aprovacao = ""
+    if US.precisa_aprovacao(nivel, acao=acao_aprovacao):
         US.pedir_aprovacao(chat, botao=dado)
         return
     FP.entrada.set(lambda atual: (US.permitido(atual, botao=dado)
-                                  and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao))))
+                                  and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao_aprovacao))))
     if dado == "aj:inicio" or acao == "go":
         PJ.sair(chat)
     if acao == "pjv":
@@ -485,6 +493,13 @@ def tratar_botao(cq):
         AN.analise_minuciosa(resto)
     elif acao == "ao":                          # ✨ profunda com Opus, mesmo fora das CLASSES_OPUS
         AN.analise_minuciosa(resto, opus=True)
+    elif acao == "aq":
+        if resto.isascii() and resto.isdigit():
+            N.em_thread(AN.escolher_ia_aprofundar, resto)
+    elif acao == "aqm" and pedido_ia["conta"] in ("claude", "codex"):
+        AN.escolher_esforco_aprofundar(resto, pedido_ia)
+    elif acao in ("aqm", "aqe"):
+        AN.analise_minuciosa(resto.split(":", 1)[0], pedido_ia=pedido_ia)
     elif acao == "ps":                          # procurar no SEI (processo de 13/14 dígitos ou documento)
         if len(resto) in (13, 14):
             SC.procurar_no_sei(N.modulo_resumo().formatar_numero(resto))

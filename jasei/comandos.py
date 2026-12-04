@@ -238,8 +238,8 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     # 📥 Caixa sempre no fim (🏠 Início completa a linha quando sobra um botão).
     nivel = US.nivel_de(N.chat_atual())
     botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📋 Completo", f"full:{digitos}"), analise]
-    if tem_analise and analise_nao_e_opus(digitos):     # análise de Sonnet (padrão ou profunda híbrida)
-        botoes.append(N.b("🔬 Aprofundar com Opus", f"ao:{digitos}"))
+    # 2026-12-04.7 (dono): a escolha de IA também vale para a primeira análise ou para refazer uma minuciosa.
+    botoes.append(N.b("🎛️ Aprofundar com…", f"aq:{digitos}"))
     botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}"),
                N.b("🤔 Pensar junto", f"pj:{digitos}")]
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão

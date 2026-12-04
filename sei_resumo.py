@@ -1275,8 +1275,11 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                 motor, modelo = texto(a.get("motor")), texto(a.get("modelo"))
                 if motor in ("agy", "agy2"):
                     # 2026-12-04.3: o slot escolhe o modelo; "Gemini 4 Neon (High)" → "Gemini Neon"
-                    modelo = ("Gemini " + re.sub(r"^Gemini \d+ | \(.*\)$", "", modelo) if modelo
-                              else "Gemini Hydrogen" if motor == "agy" else "Gemini Orchestrator")
+                    if modelo.startswith("Gemini "):
+                        modelo = re.sub(r"^Gemini \d+ ", "Gemini ", modelo)
+                        modelo = re.sub(r" \(.*\)$", "", modelo)
+                    elif not modelo:
+                        modelo = "Gemini Hydrogen" if motor == "agy" else "Gemini Orchestrator"
                 elif motor == "codex":
                     from jasei import antigravity as AG
                     exibicao = texto(a.get("modelo_exibicao")) or AG.nome_modelo(
@@ -1285,6 +1288,11 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                 else:
                     modelo = {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(
                         modelo.lower(), modelo)
+                # 2026-12-04.7 (dono): exibe o esforço escolhido junto ao modelo que fez a análise.
+                esforco = {"low": "baixo", "medium": "médio", "high": "alto", "xhigh": "muito alto",
+                           "max": "máximo"}.get(texto(a.get("esforco")))
+                if modelo and esforco:
+                    modelo += f" · esforço {esforco}"
                 linhas.append(f"{icone} <b>Tipo de análise:</b> {h(tipo)}" + (f" ({h(modelo)})" if modelo else "")
                               + (f" · {quando[2]}/{quando[1]}" if quando else ""))
                 if texto(a.get("confianca")).lower().startswith("baixa"):
