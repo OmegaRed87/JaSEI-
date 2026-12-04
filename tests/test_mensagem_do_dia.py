@@ -63,7 +63,7 @@ class MensagemDoDiaTests(unittest.TestCase):
         self.assertLess(msg.index(ALTA), msg.index(CEDO))
         self.assertLess(msg.index(CEDO), msg.index(SEM_PRAZO))
         self.assertNotIn(OUTRO, msg)
-        for trecho in ("Atribuídos a você (3)", "?start=p_", "Estudo - Ponte", "┈", "Prazo hoje",
+        for trecho in ("Atribuídos a você (3)", "<code>26.18.000000001-1</code>\n\nEstudo - Ponte", "Estudo - Ponte", "┈", "Prazo hoje",
                        "Conferir &lt;projeto&gt;", "Em construção"):
             self.assertIn(trecho, msg)
 

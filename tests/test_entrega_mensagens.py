@@ -19,7 +19,7 @@ NUM = "24.6.000009315-7"
 OUTRO = "26.18.000000001-1"
 ASSUNTO = "Obras - Reparo de galeria"
 IDENT = f"<b>{NUM}</b> - {ASSUNTO}"
-BLOCO = f"<b>{NUM}</b> /p_2460000093157\n🗂️ Obras\n<b>Reparo de galeria</b>"   # 2026-11-26.6: bloco de 3 linhas
+BLOCO = f"<code>{NUM}</code>\n\n🗂️ Obras\n<b>Reparo de galeria</b>"   # 2026-11-26.6: bloco de 3 linhas
 
 
 class Tags(HTMLParser):
@@ -72,7 +72,7 @@ class Mensagens(unittest.TestCase):
         self.assertIn("Não consegui ler o histórico do SEI.", ident)
         self.gravar("analise", {"pedido": "Reparo de galeria. Anexos."})
         ident = sei_resumo.identificacao_processo(NUM, com_origem=True)
-        self.assertIn(f"/p_2460000093157\n<b>Reparo de galeria</b>", ident)   # sem classificação: linha omitida
+        self.assertIn(f"<code>{NUM}</code>\n\n<b>Reparo de galeria</b>", ident)   # sem classificação: linha omitida
         self.assertIn("Objeto identificado na análise.", ident)
         anterior = self.raiz / "caixa" / "2026-11-22" / self.pasta.name
         anterior.mkdir(parents=True)
@@ -84,15 +84,15 @@ class Mensagens(unittest.TestCase):
     def test_assunto_sem_registro_e_campos_incompletos(self):
         self.assertEqual(sei_relatorio.assunto_do_processo(OUTRO), "")
         self.assertEqual(nucleo.com_assunto(f"<b>{OUTRO}</b>"), f"<b>{OUTRO}</b>")
-        self.assertEqual(nucleo.identificacao_processo(OUTRO), f"<b>{OUTRO}</b> /p_26180000000011")
-        self.assertEqual(sei_resumo.identificacao_processo(OUTRO), f"<b>{OUTRO}</b> /p_26180000000011")
+        self.assertEqual(nucleo.identificacao_processo(OUTRO), f"<code>{OUTRO}</code>")
+        self.assertEqual(sei_resumo.identificacao_processo(OUTRO), f"<code>{OUTRO}</code>")
         self.assertEqual(sei_relatorio.num_tex(OUTRO), rf"\textbf{{{OUTRO}}}")
         self.gravar("dados", {"tipo": "Obras"})
         self.assertEqual(sei_relatorio.assunto_do_processo(NUM), "Obras")
         texto = nucleo.com_assunto(f"<b>{NUM}</b>")
         self.assertEqual(texto, f"<b>{NUM}</b> - Obras")
         self.assertEqual(nucleo.com_assunto(texto), texto)
-        self.assertEqual(nucleo.identificacao_processo(NUM), f"<b>{NUM}</b> /p_2460000093157\n🗂️ Obras")
+        self.assertEqual(nucleo.identificacao_processo(NUM), f"<code>{NUM}</code>\n\n🗂️ Obras")
         self.assertEqual(sei_relatorio.num_tex(NUM), rf"\textbf{{{NUM}}} - Obras - Especificação indisponível")
 
     def test_assunto_independente_de_outra_citacao_e_negrito(self):
@@ -180,7 +180,7 @@ class Mensagens(unittest.TestCase):
             cartao = sei_resumo.cartao_processo(NUM)["texto"]
             revisao = sei_resumo.revisao_cartao(NUM)["texto"]
             arquivo = sei_resumo.revisao_markdown(NUM)
-        self.assertIn(f"Saída da unidade</b>\n{BLOCO.replace(chr(10), chr(10) * 2, 1)}", cartao)   # cartão: linha em branco após o número
+        self.assertIn(f"Saída da unidade</b>\n{BLOCO}", cartao)   # cartão: linha em branco após o número
         self.assertIn("Enviado para <b>DIRPPO</b> em 25/11 às 14:30", cartao)
         self.assertLess(cartao.index("Motivo registrado"), cartao.index("Tramitação e documentos"))
         self.assertLess(revisao.index("Resposta adequada"), revisao.index("Detalhes da revisão"))
@@ -238,7 +238,6 @@ class Mensagens(unittest.TestCase):
                           sei_resumo.reuniao(), sei_resumo.alerta_prazos()):
                 self.assert_html(texto)
                 self.assertIn(BLOCO, texto)
-                self.assertIn(f"/p_{2460000093157}", texto)
         aviso = sei_resumo.limitar_itens("Título", [IDENT] * 100)
         self.assertIn("e mais ", aviso)
         self.assert_html(aviso)
@@ -269,7 +268,7 @@ class Mensagens(unittest.TestCase):
               patch.object(redacao, "STATUS_MINUTA", {"em_revisao": "✍️ Em revisão"}),
               patch.object(nucleo, "enviar") as enviar):
             redacao.cmd_minutas()
-        self.assertIn(f"1. <b>{NUM}</b> /p_2460000093157\n🗂️ Projeto - Obras\n<b>Reparo de galeria</b>", enviar.call_args.args[0])
+        self.assertIn(f"1. <code>{NUM}</code>\n\n🗂️ Projeto - Obras\n<b>Reparo de galeria</b>", enviar.call_args.args[0])
         botao = enviar.call_args.kwargs["botoes"]["inline_keyboard"][0][0]
         self.assertEqual(botao["text"], "✍️ 1. Despacho · Reparo de galeria")
         self.assertEqual(botao["callback_data"], "mm:m1")
@@ -336,7 +335,7 @@ class Mensagens(unittest.TestCase):
         with (patch.object(periodo, "_avaliacao", return_value=[]),
               patch.object(periodo, "_pares", return_value=[])):
             texto = periodo.servidor_mes("ana", 2026, 11, d)
-        self.assertIn(f"<b>{OUTRO}</b> /p_26180000000011\n🗂️ Obras\n<b>Projeto</b>\n❌ Problema na resposta: <i>&lt;ponto&gt;", texto)
+        self.assertIn(f"<code>{OUTRO}</code>\n\n🗂️ Obras\n<b>Projeto</b>\n❌ Problema na resposta: <i>&lt;ponto&gt;", texto)
         self.assertIn("… e mais ", texto)
         for bloco in sei_resumo.juntar(texto.split("\n\n"), 3500):
             self.assert_html(nucleo.com_assunto(bloco))

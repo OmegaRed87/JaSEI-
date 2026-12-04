@@ -78,8 +78,8 @@ def atribuidos(chat, resumo, filtro):
 def identificacao(resumo, numero, chat, unidade, filtro):
     assunto = N.com_assunto(numero, html=False, chat=chat, caixas={unidade: {so_digitos(numero)}})
     assunto = sem_referencias(assunto.removeprefix(numero + " - "), filtro) if assunto != numero else ""
-    return "\n".join(filter(None, (resumo.numero_clicavel(numero),
-                                  N.h_(resumo.curto(resumo.abreviar(assunto), 90)))))
+    resto = N.h_(resumo.curto(resumo.abreviar(assunto), 90))
+    return resumo.numero_clicavel(numero) + (f"\n\n{resto}" if resto else "")      # 04/12/2026: número, linha em branco, resto
 
 
 def mensagem_servidor(chat, unidade, resumo, filtro, hoje, titulo):

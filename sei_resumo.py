@@ -988,13 +988,9 @@ ENTRE_ITENS = f"\n\n{DIVISOR}\n\n"
 
 
 def numero_clicavel(numero):
-    """Número em negrito que abre o cartão: link t.me/<robô>?start=p_… (chega como /start p_…). Sem o nome do robô
-    (testes, scripts), o número fica em negrito com o /p_… ao lado."""
-    nucleo = sys.modules.get("jasei.nucleo")
-    bot = getattr(nucleo, "BOT_NOME", "") if nucleo else ""
-    if bot:
-        return f'<a href="https://t.me/{bot}?start=p_{so_digitos(numero)}"><b>{h(numero)}</b></a>'
-    return f"<b>{h(numero)}</b> {atalho(numero)}" if so_digitos(numero) else f"<b>{h(numero)}</b>"
+    """04/12/2026 (dono): só o número; um toque copia (sem /p_ e sem /start). O cartão abre pelos botões; o /p_… e o
+    /start p_… continuam aceitos para mensagens antigas."""
+    return f"<code>{h(numero)}</code>"
 
 
 _VERBO_PEDIDO = (r"(?:quer|querem|pede|pedem|pediu|pediram|solicita|solicitam|solicitou|solicitaram|requer|requerem|"
@@ -1106,7 +1102,7 @@ def bloco_id(numero, classe="", espec="", pedido="", espacado=False):
     órgão ou pessoa de fora), tirado do pedido da análise; sem isso, o fim da especificação."""
     icone, classe_curta = classificacao_curta(classe) if classe else ("🗂️", "")
     quem = "" if eh_projeto(classe) else solicitante_do_pedido(pedido)
-    linhas = [numero_clicavel(numero)] + ([""] if espacado else [])
+    linhas = [numero_clicavel(numero), ""]          # 04/12/2026 (dono): número, linha em branco, o resto
     if quem:
         espec_txt = "" if repete_quem(quem, espec) else curto(abreviar(espec), 90)   # só o nome (+telefone): sai
         if espacado:                               # cartão (modelo do dono): classificação e especificação separadas
@@ -2908,7 +2904,7 @@ def desempenho_mensagem(dias=30, usuario=None):
             linhas.append(f"📌 {carga[nome_curto(nome)]} processos atribuídos agora")
         if meus:
             linhas += ["", "<b>Últimas ações</b>"]
-            linhas += [f"\n{numero_clicavel(e['numero'])}\n{rotulo[e['acao']][0]} {ACAO_SINGULAR.get(e['acao'], rotulo[e['acao']][1])} em {e['data']:%d/%m %H:%M}"
+            linhas += [f"\n{numero_clicavel(e['numero'])}\n\n{rotulo[e['acao']][0]} {ACAO_SINGULAR.get(e['acao'], rotulo[e['acao']][1])} em {e['data']:%d/%m %H:%M}"
                        for e in meus[:15]]                     # 2026-11-26.6: número e ação em linhas próprias
             if len(meus) > 15:
                 linhas.append(f"<i>… e mais {len(meus) - 15}</i>")

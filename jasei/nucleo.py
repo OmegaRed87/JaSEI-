@@ -583,7 +583,8 @@ def com_assunto(texto, html=True, chat=None, *, caixas=None):
     if html:
         for codigo in re.finditer(r"<code\b[^>]*>(.*?)</code\s*>", texto, re.I | re.S):
             numero = RE_NUM_PROC.fullmatch(codigo[1])
-            if not numero or numero[0] != numero[1]:
+            # 04/12/2026: <code>número</code> + linha em branco é o bloco do modelo do dono; o assunto vem logo abaixo
+            if not numero or numero[0] != numero[1] or texto.startswith("\n\n", codigo.end()):
                 protegidos.append(codigo.span())
 
     def completar(trecho):

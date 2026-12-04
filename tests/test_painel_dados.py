@@ -380,9 +380,9 @@ ESPERADO_GARGALOS = (
     '👤 sem responsável interno: 4\n'
     '\n'
     '<b>Parados há mais tempo na unidade</b>\n\n'   # 2026-11-26.6: um bloco por processo, com divisor
-    '<b>26.18.000000003-3</b> /p_26180000000033\n🗂️ x\n<b>Assunto 2</b>\n'
+    '<code>26.18.000000003-3</code>\n\n🗂️ x\n<b>Assunto 2</b>\n'
     '⏳ Parado há 10 dias\n🧠 Em análise técnica\n👤 Bruno Araújo\n'
     '\n┈┈┈┈┈┈┈┈┈┈┈┈\n\n'
-    '<b>26.18.000000004-4</b> /p_26180000000044\n🗂️ x\n<b>Assunto 3</b>\n'
+    '<code>26.18.000000004-4</code>\n\n🗂️ x\n<b>Assunto 3</b>\n'
     '⏳ Parado há 6 dias\n✍️ Aguardando assinatura\n👤 Carla Dias'
 )

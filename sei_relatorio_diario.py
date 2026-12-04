@@ -478,12 +478,11 @@ def dados_assunto(x):
 
 def numero_relatorio(numero):
     """04/12 (dono): só o número; um toque copia (sem /p_ e sem abrir o robô). O cartão abre pelo botão."""
-    return f"<code>{h(numero)}</code>"
+    return R.numero_clicavel(numero)
 
 
 def identificacao(x):
-    t = R.identificacao_processo(x["numero"], dados=dados_assunto(x), espacado=True)   # linha em branco após o número
-    return t.replace(R.numero_clicavel(x["numero"]), numero_relatorio(x["numero"]), 1)
+    return R.identificacao_processo(x["numero"], dados=dados_assunto(x), espacado=True)
 
 
 def nome_do_processo(x, limite=24):
