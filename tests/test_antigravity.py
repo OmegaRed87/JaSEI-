@@ -110,17 +110,32 @@ class RodizioTests(unittest.TestCase):
             self.assertEqual(escolher(), "claude")
             ler.assert_called_once_with("agy2")
 
+    def test_trocar_ia_do_slot(self):
+        with patch.object(N, "editar") as editar, \
+                patch.object(AG, "modelos_disponiveis", return_value=["Gemini 4 Hydrogen (XHigh)", "Gemini 4 Neon (High)"]):
+            CC.tratar_botao("mods:agy2", 42)
+            self.assertIn([N.b("Gemini 4 Neon (High)", "ccl:mod:agy2:1")], editar.call_args.kwargs["botoes"]["inline_keyboard"])
+            CC.tratar_botao("mod:agy2:1", 42)
+            CC.tratar_botao("mod:agy2:9", 42)            # índice fora da lista: nada muda
+        self.assertEqual(AG.modelo("agy2"), "Gemini 4 Neon (High)")
+        self.assertEqual(AG.modelo("agy"), "Gemini 4 Hydrogen (XHigh)")
+        argv = AG.comando("agy2", Path("/tmp/area"), "p", 60)
+        self.assertEqual(argv[argv.index("--model") + 1], "Gemini 4 Neon (High)")
+        self.assertIn("IA: Gemini 4 Neon (High)", editar.call_args.args[1])
+
     def test_tela_e_botao_gemini(self):
         with patch.object(N, "editar") as editar:
             CC.tela(42)
             texto = editar.call_args.args[1]
-            for nome in ("Contas de IA", "Conta 1", "Conta 2", "Conta 3", "Conta Gemini 1", "Conta Gemini 2"):
+            for nome in ("Contas de IA", "Slot 1", "Slot 5", "Conta 1", "Conta 3", "Conta: Gemini 1", "Conta: Gemini 2",
+                         "IA: Gemini 4 Hydrogen (XHigh)", "IA: Claude"):
                 self.assertIn(nome, texto)
-            self.assertIn(N.b("Desligar Gemini 2", "ccl:gem:agy2"),
-                          editar.call_args.kwargs["botoes"]["inline_keyboard"][-3])
+            teclado = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+            self.assertIn([N.b("⏸️ Desligar slot 5", "ccl:gem:agy2"), N.b("🔁 IA do slot 5", "ccl:mods:agy2")],
+                          teclado)
             CC.tratar_botao("gem:agy2", 42)
             self.assertEqual(CC.ler()["gemini_desligadas"], ["agy2"])
-            self.assertIn("Conta Gemini 2</b> · desligada", editar.call_args.args[1])
+            self.assertIn("<b>Slot 5</b> · desligado", editar.call_args.args[1])
             CC.tratar_botao("gem:agy2", 42)
             self.assertTrue(AG.ligada("agy2"))
 
@@ -565,6 +580,7 @@ class IntegracaoTests(unittest.TestCase):
         reg = {"numero": NUMERO, "em_caixa": True, "documentos": []}
         for motor, modelo, rotulo in (("agy", None, "Gemini Hydrogen"), ("agy2", None, "Gemini Orchestrator"),
                                       ("agy2", "Gemini 4 Hydrogen (XHigh)", "Gemini Hydrogen"),
+                                      ("agy2", "Gemini 4 Neon (High)", "Gemini Neon"),
                                       (None, "opus", "Claude Opus"), (None, "sonnet", "Claude Sonnet")):
             a = {"pedido": "x", "profundidade": "minuciosa", "motor": motor, "modelo": modelo,
                  "analisado_em": "2026-12-03 14:00"}

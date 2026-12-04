@@ -971,8 +971,9 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                 quando = re.match(r"\d{4}-(\d{2})-(\d{2})", texto(a.get("analisado_em")))
                 motor, modelo = texto(a.get("motor")), texto(a.get("modelo"))
                 if motor in ("agy", "agy2"):
-                    modelo = ("Gemini Hydrogen" if motor == "agy" or modelo == "Gemini 4 Hydrogen (XHigh)"
-                              else "Gemini Orchestrator")
+                    # 2026-12-04.3: o slot escolhe o modelo; "Gemini 4 Neon (High)" → "Gemini Neon"
+                    modelo = ("Gemini " + re.sub(r"^Gemini \d+ | \(.*\)$", "", modelo) if modelo
+                              else "Gemini Hydrogen" if motor == "agy" else "Gemini Orchestrator")
                 else:
                     modelo = {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(
                         modelo.lower(), modelo)

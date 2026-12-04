@@ -226,7 +226,7 @@ class BotoesTests(_Base):
         with patch.object(CC.N, "enviar") as env:
             CC.tela()
         texto, botoes = env.call_args.args[0], env.call_args.kwargs["botoes"]
-        self.assertIn("✅ <b>Conta 1</b>", texto)
+        self.assertIn("✅ <b>Slot 1</b> · em uso", texto)
         cbs = [b["callback_data"] for l in botoes["inline_keyboard"] for b in l]
         self.assertIn("ccl:usar:conta2", cbs)
         self.assertNotIn("ccl:usar:conta1", cbs)

@@ -207,12 +207,13 @@ def comando(conta, area, pedido, prazo_s):
     normas = str(area / "normas")
     # Comando liberado por nome: o CLI recusa encadear outro (ex.: "grep …; curl"). Sem sed/awk/find, que executam programas.
     allow = ["read_file(*)"] + [f"command({c})" for c in N.AGY_COMANDOS]
-    ajustes = {"model": perfil["modelo"], "permissions": {"allow": allow}}
+    escolhido = modelo(conta)
+    ajustes = {"model": escolhido, "permissions": {"allow": allow}}
     return cmd + ["--bind", str(area), str(area), "--bind", estado, estado,
                   "--ro-bind", str(N.BASE / "normas"), normas, "--chdir", str(area),
                   "--setenv", "HOME", str(perfil["home"]), "--",
                   str(perfil["bin"]), "--mode", "accept-edits", "--settings",
-                  json.dumps(ajustes), "--model", perfil["modelo"], "--print-timeout", f"{prazo_s}s", f"-p={pedido}"]
+                  json.dumps(ajustes), "--model", escolhido, "--print-timeout", f"{prazo_s}s", f"-p={pedido}"]
 
 
 def classificar(rc, saida):
@@ -254,6 +255,27 @@ def volta_cota(conta, agora=None):
         return volta if volta > (agora or datetime.now()) else None
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def modelo(conta, registro=None):
+    """2026-12-04.3 (dono): o slot não fica preso a um modelo; vale o escolhido na tela Contas IA."""
+    from jasei import contas_claude as CC
+
+    registro = CC.ler() if registro is None else registro
+    return (registro.get("modelos") or {}).get(conta) or CONTAS[conta]["modelo"]
+
+
+def modelos_disponiveis(conta):
+    """Nomes que `<bin> models` lista para a conta (cada conta tem os seus); [] se o CLI não responder."""
+    perfil = CONTAS[conta]
+    env = {**os.environ, "HOME": str(perfil["home"])}
+    if conta != "agy":
+        env["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
+    try:
+        r = subprocess.run([str(perfil["bin"]), "models"], capture_output=True, text=True, timeout=60, env=env)
+    except Exception:
+        return []
+    return [c[1].strip() for c in (l.split("\t") for l in r.stdout.splitlines()) if len(c) == 2 and c[1].strip()]
 
 
 def ligada(conta, registro=None):
@@ -396,7 +418,7 @@ def importar(area, numero, pasta, *, conta=None, minuciosa=False):
         conta = N.AGY_CONTA
     try:
         a = ler_analise(area, numero, minuciosa=minuciosa)
-        a.update(motor=conta, modelo=CONTAS[conta]["modelo"])
+        a.update(motor=conta, modelo=modelo(conta))
         try:
             calculos = _ler_saida(area, numero, "calculos_entrada.json")
         except FileNotFoundError:

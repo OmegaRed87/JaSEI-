@@ -798,49 +798,62 @@ def _curto(email):
     return ate[:3] + "…" if len(ate) > 3 else ate
 
 
-def tela(msg_id=None):
+def _slots(d):
+    """2026-12-04.3 (dono): todas as contas de IA em slots iguais, na ordem: as do Claude e depois as do agy."""
+    return [p["id"] for p in d["perfis"]] + list(AG.CONTAS)
+
+
+def tela(msg_id=None, escolher=None):
+    """Quadro das contas de IA em slots iguais (IA, conta, cota). Com escolher=<pid>, os botões são os modelos daquela
+    conta (os que o CLI dela lista no Pi)."""
     d = ler(criar=True)
     at = ativo()
     linhas = ["📊 <b>Contas de IA</b>", "",
-              "Claude nas análises, no Pergunte e no Diário Oficial. Gemini só nas análises de processo, no rodízio.",
-              "", "<b>Claude</b>"]
-    usar_bts = []
-    for idx, p in enumerate(d["perfis"]):
-        if idx:
-            linhas.append("")
-        i = identidade(p["id"])
-        email_c, org = _curto(i.get("email", "")), i.get("org", "")
-        quem = f"{email_c} ({org})" if email_c and org else (email_c or org or "sem login")
-        linhas.append(f"{'✅' if p['id'] == at else '•'} <b>{nome(p['id'])}</b>" + (" — em uso" if p["id"] == at else ""))
-        linhas.append(f"    👤 {N.esc(quem)}")
-        u = d.get("uso", {}).get(p["id"])
-        linhas += _linhas_uso(u) if u else ["    ⏳ Uso ainda não lido"]
-        if p["id"] != at:
-            usar_bts.append(N.b(f"▶️ {nome(p['id'])}", f"ccl:usar:{p['id']}"))
-    linhas += ["", "🔄 Troca automática: " + ("ligada. Quando a conta em uso atingir o limite, passo para a próxima que tiver folga."
-                                           if d.get("auto") else "desligada. Só troco de conta quando você pedir.")]
-    botoes = [usar_bts[i:i + 2] for i in range(0, len(usar_bts), 2)]
-    linhas += ["", "<b>Gemini (Hydrogen)</b>"]
-    gem_bts = []
-    for pid in AG.CONTAS:
-        ligada = AG.ligada(pid, d)
-        volta = AG.volta_cota(pid)
-        estado = "ligada" if ligada else "desligada"
-        if volta:
-            estado += f" · cota até {volta:%H:%M}"
-        linhas.append(f"• <b>Conta {nome(pid)}</b> · {estado}")
+              "Cada slot é uma conta com a IA que roda nela. Todos entram no rodízio das análises de processo; "
+              "o Pergunte e o Diário Oficial usam só os slots do Claude.", ""]
+    botoes = []
+    for n, pid in enumerate(_slots(d), 1):
+        gemini = pid in AG.CONTAS
+        if gemini:
+            ligada = AG.ligada(pid, d)
+            volta = AG.volta_cota(pid)
+            estado = ("ligado" if ligada else "desligado") + (f" · cota até {volta:%H:%M}" if volta else "")
+            linhas.append(f"{'✅' if ligada else '⏸️'} <b>Slot {n}</b> · {estado}")
+            linhas.append(f"    🤖 IA: {N.esc(AG.modelo(pid, d))}")
+            linhas.append(f"    👤 Conta: {nome(pid)} (agy{'' if pid == 'agy' else ' conta 2'})")
+            botoes.append([N.b(f"{'⏸️ Desligar' if ligada else '▶️ Ligar'} slot {n}", f"ccl:gem:{pid}"),
+                           N.b(f"🔁 IA do slot {n}", f"ccl:mods:{pid}")])
+        else:
+            i = identidade(pid)
+            email_c, org = _curto(i.get("email", "")), i.get("org", "")
+            quem = f"{email_c} ({org})" if email_c and org else (email_c or org or "sem login")
+            linhas.append(f"{'✅' if pid == at else '•'} <b>Slot {n}</b> · " + ("em uso" if pid == at else "na fila"))
+            linhas.append("    🤖 IA: Claude (Opus, Sonnet ou Haiku, conforme a tarefa)")
+            linhas.append(f"    👤 Conta: {nome(pid)} · {N.esc(quem)}")
+            if pid != at:
+                botoes.append([N.b(f"▶️ Usar slot {n}", f"ccl:usar:{pid}")])
         u = d.get("uso", {}).get(pid)
         linhas += _linhas_uso(u) if u else ["    ⏳ Uso ainda não lido"]
-        gem_bts.append(N.b(f"{'Desligar' if ligada else 'Ligar'} {nome(pid)}", f"ccl:gem:{pid}"))
+        linhas.append("")
+    linhas.append("🔄 Troca automática do Claude: " + ("ligada. Quando o slot em uso atingir o limite, passo para o "
+                                                     "próximo que tiver folga." if d.get("auto")
+                                                     else "desligada. Só troco quando você pedir."))
     for periodo in ("dia", "noite"):
         plano = d.get(periodo) or {}
         if plano.get("contas"):
             aptas = set(plano["ordem"])
             contas = (nome(pid) if pid in aptas else f"{nome(pid)} ⛔" for pid in plano["contas"])
             linhas.append(f"\nPlano ({periodo}): " + " → ".join(contas))
-    botoes.append(gem_bts)
-    botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔁 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
-               [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
+    if escolher in AG.CONTAS:
+        n = _slots(d).index(escolher) + 1
+        opcoes = (d.get("modelos_disp") or {}).get(escolher) or []
+        linhas.append(f"\n🔁 <b>Escolha a IA do slot {n}</b>" + ("" if opcoes else " (o CLI não listou modelos agora)"))
+        atual = AG.modelo(escolher, d)
+        botoes = [[N.b(("✅ " if m == atual else "") + m, f"ccl:mod:{escolher}:{k}")] for k, m in enumerate(opcoes)]
+        botoes.append([N.b("◀️ Voltar", "ccl:ver")])
+    else:
+        botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔁 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
+                   [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     markup = {"inline_keyboard": botoes}
     texto = "\n".join(linhas)
     if msg_id:
@@ -896,6 +909,23 @@ def tratar_botao(resto, msg_id):
             desligadas.symmetric_difference_update({valor})
             d["gemini_desligadas"] = sorted(desligadas)
             _gravar(d)
+    elif acao == "mods" and valor in AG.CONTAS:
+        opcoes = AG.modelos_disponiveis(valor)
+        if opcoes:                               # a lista muda com o plano da conta: lida na hora
+            with TRAVA:
+                d = ler(criar=True)
+                d.setdefault("modelos_disp", {})[valor] = opcoes
+                _gravar(d)
+        tela(msg_id, escolher=valor)
+        return
+    elif acao == "mod":
+        pid, _, k = valor.partition(":")
+        with TRAVA:
+            d = ler(criar=True)
+            opcoes = (d.get("modelos_disp") or {}).get(pid) or []
+            if pid in AG.CONTAS and k.isdigit() and int(k) < len(opcoes):
+                d.setdefault("modelos", {})[pid] = opcoes[int(k)]
+                _gravar(d)
     elif acao == "ler":
         if not ler_todas(msg_id):
             N.enviar("⏳ Já estou lendo o uso das contas.")
