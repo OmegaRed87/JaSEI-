@@ -23,6 +23,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.admissao as ADM
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -1582,6 +1583,7 @@ def _ler_plano_auto(depois, consumo):
             return True
         PLANO.update(ok=False, motivo=FALHA_GRAVACAO_COTA)
         return False
+    ADM.marcar_leitura(perfil, falhou=True)
     if d.get("desativada"):
         if PLANO["avisou"] != datetime.now().date().isoformat():
             PLANO["avisou"] = datetime.now().date().isoformat()

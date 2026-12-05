@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 
 import sei_unidades
 from sei_texto import so_digitos
+from jasei import admissao as ADM
 from jasei import nucleo as N
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -137,9 +138,12 @@ def ler_uso(conta):
             proc = subprocess.run([str(perfil["bin"]), "usage"], env=env, capture_output=True,
                                   text=True, encoding="utf-8", errors="replace", timeout=60)
         except (OSError, subprocess.TimeoutExpired):
+            ADM.marcar_leitura(conta, falhou=True)
             return None
         grupo = grupo_uso(conta)
         uso = interpretar_uso(proc.stdout, datetime.now(), grupo) if proc.returncode == 0 else None
+    if not uso:
+        ADM.marcar_leitura(conta, falhou=True)
     if uso:
         CC.guardar_uso(conta, uso if perfil["tipo"] == "codex" else {**uso, "grupo": grupo})
     return uso
@@ -466,7 +470,7 @@ def disponivel(conta):
     return ligada(conta) and volta_cota(conta) is None
 
 
-def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None, continuacao=""):
+def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None, continuacao="", fundo=False):
     cli = "Codex" if CONTAS[conta]["tipo"] == "codex" else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
@@ -481,11 +485,18 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
         with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:
             if not livre or parar():
                 return -3, "Análise interrompida.", area
+            tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else "analise"
+            processo = f"{sei_unidades.ativa()}:{numero}"
+            escopo = "fixa" if modelo_pedido and not fundo else "todas" if N.AGY_MODO == "rodizio" else conta
             if not disponivel(conta):
+                ADM.observar("chamada_agy", tipo_sombra, False, conta, "desligada_ou_sem_cota",
+                             processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None)
                 from jasei import cota_claude as Q, usuarios as US
                 aviso = (f"Conta do {cli} desligada ou sem cota." if US.nivel_de(N.chat_atual()) == "admin"
                          else Q.aviso_limite_usuario() if volta_cota(conta) else "Serviço de análise indisponível.")
                 return 1, aviso, area
+            conta_em_uso.enter_context(ADM.chamada("chamada_agy", tipo_sombra, conta,
+                                                   processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None))
             TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
             EM_USO.add(conta)
             conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)

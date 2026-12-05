@@ -6,6 +6,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import jasei.admissao as ADM
 import jasei.antigravity as AG
 import jasei.nucleo as N  # noqa: E402,F401
 
@@ -130,7 +131,10 @@ def guardar_uso(pid, leitura):
             if pid in AG.CONTAS and AG.CONTAS[pid]["tipo"] == "agy":
                 d["uso"][pid]["grupo"] = leitura.get("grupo", AG.grupo_uso(pid, d))
             _gravar(d)
+        if leitura.get("lido_em"):
+            ADM.marcar_leitura(pid, falhou=False)
     except Exception as e:
+        ADM.marcar_leitura(pid, falhou=True)
         N.evento("erro", onde="contas_claude.guardar_uso", erro=repr(e)[:200])
 
 
@@ -258,6 +262,7 @@ def ler_uso(pid):
     except Exception as e:
         leitura = {"ok": False, "motivo": repr(e)[:120]}
     if not leitura.get("ok"):
+        ADM.marcar_leitura(pid, falhou=True)
         return None
     guardar_uso(pid, leitura)
     if arq().exists():                           # 2026-11-27.6: alimenta _cotas/ da conta para calibração por conta

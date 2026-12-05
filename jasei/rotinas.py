@@ -22,6 +22,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.admissao as ADM
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
@@ -1158,6 +1159,7 @@ def aprofundar_ate_o_fim(painel):
             # 2026-12-04.21 (dono): registra por que a etapa parou antes de retomar a fila.
             motivo = "rotina interrompida" if N.tarefa.parar or N.KILL["ativo"] else "fim do horário da rotina"
             break
+        fundo_ativo = ADM.conta_ativa()
         CC.rever_noite()                          # 2026-11-26.11: outra conta passou à frente no plano da noite?
         Q.plano_atualizado(15)
         pode_f, motivo = Q.fundo_permite()
@@ -1167,17 +1169,23 @@ def aprofundar_ate_o_fim(painel):
         if not pode_f and not AN.gemini_no_rodizio():
             virada, motivo_v = Q.virada_permite()   # janela de 5 h acabando com sobra: aproveita antes do reinício
             if not virada:
+                ADM.observar("fundo_permite", "fundo", False, "claude", motivo,
+                             escopo="claude", fundo_ativo=fundo_ativo)
                 break
             motivo = motivo_v
         j = Q.janela_atual()
         pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("minuciosa"))
         if not pode and not AN.gemini_no_rodizio():
+            ADM.observar("fundo_permite", "fundo", False, "claude", motivo,
+                         escopo="claude", fundo_ativo=fundo_ativo)
             break
         fila = [n for n in candidatos_minuciosa() if n not in tentados]
         if not fila:
             motivo = "não há mais processos para a análise aprofundada"
             break
         unidade, numero = candidato = fila[0]
+        ADM.observar("fundo_permite", "fundo", True, "claude" if pode else None, motivo,
+                     escopo="claude", fundo_ativo=fundo_ativo)
         tentados.add(candidato)
         with sei_unidades.usar(unidade):
             painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",

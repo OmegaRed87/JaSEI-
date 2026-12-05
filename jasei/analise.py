@@ -24,6 +24,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.admissao as ADM
 import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
@@ -861,7 +862,8 @@ def aguardar_memoria(corte, painel=None, nome="", *, parar=None):
     return not (N.KILL["ativo"] or deve_parar())
 
 
-def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, *, lote_noite=None):
+def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, *,
+                 lote_noite=None, processo=None, alternativas=None):
     """Chamada ao Claude Code. Na rotina da noite, se o limite do plano acabar, espera o reinício
     (ou ROTINA_ESPERA_LIMITE_MIN) e tenta de novo, continuando de onde parou. Entre ROTINA_HORA e
     COTA_LIVRE_AS, não chama o Claude se isso deixar a janela das COTA_LIVRE_AS sem a folga combinada.
@@ -882,14 +884,19 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
         perfil = CC.ativo()
         if pedido_ia and (pedido_ia["slot"] != perfil or not CC.ligado(perfil)):
             return -3, "COTA_RESERVADA: o slot do Claude escolhido foi desligado ou deixou de estar em uso"
-        pode, motivo = Q.cota_permite(previsto=Q.custo_previsto(tipo), regra_manha=regra)
+        previsto = Q.custo_previsto(tipo)
+        pode, motivo = Q.cota_permite(previsto=previsto, regra_manha=regra)
         if pode and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
             motivo = CC.esgotada(Q.custo_previsto(tipo), regra)   # 2026-12-03.1: a rotina para no teto semanal da
             pode = not motivo                                      # conta (cota_permite não olha a semana)
         if not pode and not pedido_ia and (CC.trocar_se_esgotada(
                 previsto=Q.custo_previsto(tipo), regra_manha=regra) or CC.ativo() != perfil):
             continue                             # outra conta serve (trocada agora ou pelo relógio): reavalia nela
+        tipo_sombra = "fundo" if getattr(PROFUNDA_AUTO, "ativa", False) else tipo
+        escopo = "fixa" if pedido_ia else alternativas or "claude"
         if not pode:
+            ADM.observar("chamada_claude", tipo_sombra, False, perfil, motivo,
+                         previsto=previsto, processo=processo, escopo=escopo)
             if lote_noite:
                 registrar_lote_da_noite(lote_noite, "", None)
             N.evento("claude_reservado", comando=comando, motivo=motivo, tarefa=N.tarefa_atual().nome,
@@ -897,7 +904,9 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
             return -3, f"COTA_RESERVADA: {motivo}"
         inicio = time.time()
         USO_MODELO.conta = perfil
-        codigo, saida, custo = _rodar_claude(instrucao, painel)
+        with ADM.chamada("chamada_claude", tipo_sombra, perfil,
+                         previsto=previsto, processo=processo, escopo=escopo):
+            codigo, saida, custo = _rodar_claude(instrucao, painel)
         conta_chamada = USO_MODELO.conta
         if lote_noite:
             registrar_lote_da_noite(lote_noite, conta_chamada, inicio)
@@ -1249,6 +1258,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                 if painel:
                     painel.atualizar(etapa=f"🔷 O {ia} está lendo os documentos e as normas", forcar=True)
                 dados["conta"] = conta
+                if getattr(PROFUNDA_AUTO, "ativa", False):
+                    retomada["fundo"] = True
                 codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel, **escolha, **retomada)
                 if codigo == -3 or N.tarefa_atual().parar or N.KILL["ativo"]:
                     return False, "Análise interrompida."
@@ -1283,10 +1294,18 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                         painel.atualizar(etapa="🧠 O Claude vai tentar concluir a análise",
                                          detalhe=saida if US.nivel_de(N.chat_atual()) == "admin" else "", forcar=True)
             if motor == "claude":
+                alternativas = None
+                if not pedido_ia and chave not in OPUS_PEDIDO and (not automatica or modo == "rodizio"):
+                    if modo == "rodizio":
+                        alternativas = "todas"
+                    elif modo in ("sempre", "reserva"):
+                        alternativas = conta
                 USO_MODELO.conta = ""
                 with usar_claude_pedido(pedido_ia):
                     codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise",
-                                                manual=manual, vigente=vigente)
+                                                manual=manual, vigente=vigente,
+                                                processo=f"{sei_unidades.ativa()}:{numero}",
+                                                alternativas=alternativas)
                 dados["conta"] = USO_MODELO.conta
             interrompida = (N.tarefa_atual().parar or N.KILL["ativo"]
                             or (motor == "claude" and Q.limite_do_plano(saida)))
