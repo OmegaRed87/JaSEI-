@@ -68,12 +68,13 @@ class Revisao(unittest.TestCase):
             N.tarefa.ocupar("rotina")
             P.responder_ja_sei("segunda")
             worker = P.FP.worker
-            with patch.object(Q, "pausa_semanal", return_value=True):
+            with (patch.object(Q, "pausa_semanal", return_value=True),
+                  patch.object(Q, "horario_para_tentar", return_value=None)):
                 N.tarefa.liberar()
                 worker.join(timeout=3)
             self.assertFalse(worker.is_alive())
             responder.assert_not_called()
-            self.assertTrue(any(chat == 202 and "pausado" in msg for chat, msg in mensagens))
+            self.assertIn((202, "⏳ Atingimos o limite de uso das IAs. Tente novamente mais tarde."), mensagens)
 
     def test_b3_dossie_omite_saida_historica_em_todos_os_arquivos(self):
         marca = "DADO_DOCUMENTAL_SINTETICO"

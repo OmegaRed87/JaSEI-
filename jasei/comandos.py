@@ -1364,7 +1364,10 @@ def cmd_status(_="", msg_id=None):
     em_andamento = [f"• {nomes.get(rotulo, rotulo)}" + (f" · {N.h_(detalhe)}" if admin and detalhe else "")
                     for rotulo, detalhe, _ in trabalhos.values()]
     contas = sorted(AG.EM_USO.copy())
-    em_andamento += [f"• {N.h_(AG.CONTAS.get(conta, {}).get('nome', conta))} em uso" for conta in contas]
+    if admin:
+        em_andamento += [f"• {N.h_(AG.CONTAS.get(conta, {}).get('nome', conta))} em uso" for conta in contas]
+    elif contas:
+        em_andamento.append("• Uma análise de IA em andamento")
     linhas = ["⏳ <b>Status do Já SEI!</b>", "", "⚙️ <b>O que estou fazendo agora</b>",
               *(em_andamento or ["Nada rodando agora."]), "",
               *([f"🏷️ Versão {N.VERSAO}"] if N.VERSAO else []), f"🕒 <i>Status em {agora:%d/%m/%Y às %H:%M}</i>", "",
@@ -1436,8 +1439,10 @@ def cmd_status(_="", msg_id=None):
     except Exception:
         pass
     linhas += ["", "📰 <b>Diário Oficial</b>\n"] + D.linha_dom_status()
-    linhas += ["", "🧠 <b>Claude</b>\n"]
-    if not N.ANALISE_ATIVA:
+    linhas += ["", "🧠 <b>Claude</b>\n" if admin else "🧠 <b>Análises</b>\n"]
+    if not admin:
+        linhas += Q.linhas_plano_status(agora, detalhado=False)
+    elif not N.ANALISE_ATIVA:
         linhas.append("• Análise pelo Claude: desligada")
     elif not AN.achar_claude():
         linhas.append("• Claude: não encontrado no computador do Já SEI!")
@@ -1460,7 +1465,7 @@ def cmd_status(_="", msg_id=None):
         botoes.extend([N.b(f"⏹️ Parar {rotulo}", f"go:parar:{chave}")]
                       for chave, (rotulo, _, _) in trabalhos.items()
                       if US.permitido(nivel, botao=f"go:parar:{chave}"))
-        for conta in contas:
+        for conta in contas if admin else ():
             if alvo := AG.TRABALHOS_EM_USO.get(conta):
                 tarefa, inicio, execucao = alvo
                 if tarefa.ocupada() and tarefa.inicio == inicio and not tarefa.parar:

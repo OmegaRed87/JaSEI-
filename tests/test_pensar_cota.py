@@ -94,11 +94,12 @@ class PensarCota(unittest.TestCase):
 
     def test_sem_cota_junta_mensagens_e_retoma_quando_liberar(self):
         self.cota.return_value = False, "teto"
-        with patch.object(PJ, "horario_de_volta", return_value="às 15:40"):
+        with patch.object(PJ.Q, "horario_para_tentar", return_value=AGORA.replace(hour=15, minute=45)):
             PJ.turno(CHAT, DIGITOS, "primeira")
             PJ.turno(CHAT, DIGITOS, "segunda")
         self.assertEqual([p["texto"] for p in self.ler()], ["primeira\nsegunda"])
-        self.assertTrue(any("às 15:40" in chamada.args[0] for chamada in self.enviar.call_args_list))
+        self.assertEqual(self.enviar.call_args_list[0].args[0],
+                         "⏳ Atingimos o limite de uso das IAs. Tente novamente às <b>15:45</b>.")
         agora = datetime.fromisoformat(self.ler()[0]["em"]).replace(hour=14)
         PJ._retomar_pendentes(agora)
         self.responder.assert_not_called()

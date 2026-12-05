@@ -17,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -1277,9 +1278,10 @@ def _rotina_noturna():
     agora_r = datetime.now()
     gravar_rotina(em_curso=True, etapa="varredura", recuperacao_em_curso="",
                   ultima=f"noite {AN.data_da_noite(agora_r).isoformat()}",
-                  inicio=agora_r.isoformat(timespec="minutes"))
+                  inicio=agora_r.isoformat(timespec="seconds"))
+    guardar_uso_inicio_noite(ROTINA["inicio"])
     N.ATUAL.chat = N.CHAT_ID
-    N.evento("rotina", etapa="inicio")
+    N.evento("rotina", etapa="inicio", resumo_por_conta=True)
     c_r = Q.ler_cota()
     teto_r = Q.teto_semana(agora_r, c_r)
     regra_semana = ("<b>Reta final da semana:</b> o limite semanal restante pode ser usado por completo até o "
@@ -1473,6 +1475,158 @@ def marcar_completa(dia, *, codigo=0, notificada=False, novidades_enviadas=False
                                           "em": datetime.now().isoformat(timespec="minutes")})
 
 
+def guardar_uso_inicio_noite(inicio):
+    try:
+        uso = CC.ler().get("uso") or {}
+        N._gravar_json_atomico(N.BASE / "estado" / "_uso_inicio_noite.json",
+                              {"inicio": inicio, "uso": {pid: CC._resumo_uso_troca(u) for pid, u in uso.items()}})
+    except (OSError, ValueError) as e:
+        N.evento("erro", onde="guardar_uso_inicio_noite", erro=repr(e)[:200])
+
+
+def ler_uso_inicio_noite(inicio):
+    try:
+        registro = json.loads((N.BASE / "estado" / "_uso_inicio_noite.json").read_text(encoding="utf-8"))
+        return registro.get("uso", {}) if registro.get("inicio") == inicio else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def eventos_da_noite(inicio, fim, arq=None):
+    if not inicio:
+        return []
+    eventos = []
+    try:
+        with (arq or (N.PASTA_LOGS / "eventos.jsonl")).open(encoding="utf-8") as arquivo:
+            for linha in arquivo:
+                try:
+                    evento = json.loads(linha)
+                    if inicio <= evento["t"] <= fim:
+                        eventos.append(evento)
+                except (ValueError, KeyError, TypeError):
+                    continue
+    except OSError:
+        pass
+    return eventos
+
+
+TIPOS_RESUMO_NOITE = {"triagem": "Triagem", "completa": "Análise completa",
+                      "aprofundada": "Análise aprofundada", "continuação": "Continuação"}
+RESULTADOS_NOITE = {"ok": "Concluída", "parcial": "Parcial", "erro": "Erro"}
+TROCAS_RESUMO_MAX = 6            # trocas listadas por horário; as demais entram só na contagem por motivo
+
+
+def _partes_resumo_noite(blocos):
+    texto = N.ENTRE_ITENS.join(blocos)
+    if len(texto) <= 4000:
+        return [texto]
+    partes = N.partes_html(texto)
+    if partes:
+        return partes
+    # Blocos de manutenção podem ter texto externo maior do que uma mensagem.
+    return [parte for bloco in blocos for parte in (
+        [bloco] if len(bloco) <= 4000 else
+        [N.esc(t) for t in N.partes_do_telegram(N.sem_tags(bloco), 780)])]
+
+
+def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, problemas, fila,
+                        calibrar="", manutencao=""):
+    analises = [e for e in eventos if e.get("tipo") == "analise_noite" and e.get("processo")]
+    if not analises:  # rotina iniciada antes da atualização
+        analises = [{**e, "analise": "aprofundada"} for e in eventos
+                    if e.get("tipo") == "rotina" and e.get("etapa") == "minuciosa" and e.get("processo")]
+    totais = Counter(e.get("analise") for e in analises)
+    resultados = Counter(e.get("resultado") for e in analises)
+    instrumentada = any(e.get("tipo") == "rotina" and e.get("etapa") == "inicio" and e.get("resumo_por_conta")
+                        for e in eventos)
+    cab = [f"🌙 <b>Resumo da rotina da noite</b>\n🕒 {fim:%d/%m às %H:%M}", "",
+           f"🧠 Análises registradas: {len(analises)}" if analises or instrumentada else "🧠 Análises registradas: não lido"]
+    cab.extend(f"• {rotulo}: {totais[tipo]}" for tipo, rotulo in TIPOS_RESUMO_NOITE.items() if totais[tipo])
+    if analises:
+        cab += [f"• Concluídas: {resultados['ok']}", f"• Parciais: {resultados['parcial']}",
+                f"• Com erro: {resultados['erro']}"]
+    cab += ["", f"📤 Saídas conferidas: {saidas}", f"⚠️ Com ponto de atenção: {problemas}",
+            f"⏳ Na fila para as próximas noites: {fila}"]
+    chamadas = Counter(e["conta"] for e in eventos
+                       if e.get("conta") and e.get("tipo") in ("claude", "chamada_ia", "pergunta"))
+    consumo = Counter()
+    for e in eventos:
+        if (e.get("tipo") == "cota" and e.get("etapa") == "consumo" and e.get("conta")
+                and isinstance(e.get("consumo"), (int, float))):
+            consumo[e["conta"]] += e["consumo"]
+    uso_fim = registro.get("uso") or {}
+
+    def pct(uso, chave):
+        valor = uso.get(chave)
+        return f"{valor:.0%}" if isinstance(valor, (int, float)) else "não lido"
+
+    def n_chamadas(pid):
+        return N.plural(chamadas[pid], "chamada") if chamadas[pid] or instrumentada else "chamadas não lidas"
+
+    uso = ["📊 <b>Uso das contas na noite</b>"]
+    for p in registro.get("perfis", []):
+        pid = p["id"]
+        antes, depois = uso_inicio.get(pid, {}), uso_fim.get(pid, {})
+        linha = [f"🧠 <b>Claude · {N.esc(CC.nome(pid))}</b>",
+                 f"5 h: {pct(antes, 'sessao_pct')} → {pct(depois, 'sessao_pct')}",
+                 f"Semana: {pct(antes, 'semana_pct')} → {pct(depois, 'semana_pct')}",
+                 n_chamadas(pid).capitalize()]
+        if pid in consumo:
+            linha.append(f"Consumo estimado: US$ {consumo[pid]:.2f}".replace(".", ","))
+        uso.append("\n".join(linha))
+    uso.append("\n".join(f"🔷 <b>{N.esc(c['nome'])}</b> · {n_chamadas(pid)}" for pid, c in CC.AG.CONTAS.items()))
+    fim_iso = fim.isoformat(timespec="seconds")
+    trocas_salvas = [t for t in registro.get("trocas") or [] if inicio and inicio <= t.get("em", "") <= fim_iso]
+    trocas_log = [e for e in eventos if e.get("tipo") == "conta_claude" and e.get("etapa") in ("usar", "troca_auto")
+                  and e.get("de") and e.get("para") and e["de"] != e["para"]]
+    # As trocas gravadas no estado em geral também têm um evento, sem o motivo completo.
+    trocas = {(t["em"][:16], t["de"], t["para"]): t for t in trocas_salvas}
+    for e in reversed(trocas_log):
+        trocas.setdefault((e["t"][:16], e["de"], e["para"]), {**e, "em": e["t"]})
+    trocas = sorted(trocas.values(), key=lambda t: t["em"])
+    motivos = Counter((t.get("motivo") or t.get("por") or "não lido")[:60] for t in trocas)
+    bloco_trocas = [f"🔄 <b>Trocas de conta · {len(trocas)}</b>"]
+    if not trocas:
+        bloco_trocas.append("Nenhuma troca registrada.")
+    else:
+        bloco_trocas += [f"• {N.esc(m)}: {n}" for m, n in motivos.most_common()]
+        if len(trocas) > TROCAS_RESUMO_MAX:
+            bloco_trocas.append(f"\nÚltimas {TROCAS_RESUMO_MAX}:")
+        bloco_trocas += [f"{t['em'][11:16]} · {N.esc(CC.nome(t['de']))} → {N.esc(CC.nome(t['para']))}"
+                         for t in trocas[-TROCAS_RESUMO_MAX:]]
+    uso.append("\n".join(bloco_trocas))
+    contas = ["\n".join(cab), "\n\n".join(uso)]
+
+    detalhes = []
+    for tipo, rotulo in TIPOS_RESUMO_NOITE.items():
+        grupo = [e for e in analises if e.get("analise") == tipo]
+        if not grupo:
+            continue
+        detalhes.append(f"🧠 <b>{rotulo} · {len(grupo)}</b>")
+        for e in grupo:
+            unidade = e.get("unidade") or "não lido"
+            numero = N.modulo_resumo().formatar_numero(e["processo"])
+            try:
+                with sei_unidades.usar(e.get("unidade") or sei_unidades.ativa()):
+                    citacao = N.com_assunto(numero, html=False, chat=N.CHAT_ID)
+            except (OSError, ValueError):
+                citacao = numero
+            assunto = citacao.removeprefix(numero + " - ")[:300] if citacao != numero else "não lido"
+            pid = e.get("conta")
+            conta = CC.nome(pid) if pid else "não lido"
+            if pid and pid not in CC.AG.CONTAS:
+                conta = f"Claude · {conta}"
+            detalhes.append(f"🗂️ <code>{N.esc(numero)}</code>\n\n{N.esc(assunto)}\n"
+                            f"Unidade: {N.esc(unidade)}\n"
+                            f"Motor e conta: {N.esc(conta)}\n"
+                            f"Resultado: {RESULTADOS_NOITE.get(e.get('resultado'), 'não lido')}")
+    rodape = [bloco.strip() for bloco in (calibrar, manutencao) if bloco.strip()]
+    tudo = N.ENTRE_ITENS.join(contas + detalhes + rodape)
+    if len(tudo) <= 4000:
+        return [tudo]
+    return [parte for secao in (contas, detalhes, rodape) if secao for parte in _partes_resumo_noite(secao)]
+
+
 def rotina_continuar(pular_saidas=False, *, da_fila=False):
     """Depois da varredura e da análise da caixa: verifica as saídas e faz análises profundas até ROTINA_FIM.
     Se o limite do plano do Claude acabar, rodar_claude espera e tenta de novo de 10 em 10 minutos.
@@ -1540,23 +1694,24 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
                             "<code>/cota semana 40%</code>.")
         except Exception:
             pass
-        try:
-            plano = "\n\n📊 <b>Limite de uso do Claude ao final</b>\n\n" + "\n".join(Q.linhas_plano_status())
-        except Exception:
-            plano = ""
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
+        fim = datetime.now()
+        inicio = ROTINA.get("inicio", "")
+        eventos = eventos_da_noite(inicio, fim.isoformat(timespec="seconds"))
+        registro = CC.ler()
         manutencao = manutencao_da_rotina()
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
-        N.enviar(f"🌙 <b>Resumo da rotina da noite</b>\n🕒 {datetime.now():%d/%m às %H:%M}\n\n"
-               f"🔬 Análises aprofundadas concluídas: {minuc}"
-               + (f"\n⏳ {max(total - minuc, 0)} aguardam as próximas noites" if total else "") + "\n"
-               f"📤 Saídas conferidas: {rev}" + (f"\n⚠️ {len(problemas)} com ponto de atenção" if problemas else "")
-               + plano + calibrar + manutencao,
-               html=True, botoes={"inline_keyboard": [[N.b("🔔 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes"),
-                                                       N.b("📋 Registro", "go:log")],
-                                                      [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
+        mensagens = montar_resumo_noite(inicio, fim, eventos, registro, ler_uso_inicio_noite(inicio),
+                                       saidas=rev, problemas=len(problemas), fila=max(total - minuc, 0),
+                                       calibrar=calibrar, manutencao=manutencao)
+        botoes = {"inline_keyboard": [[N.b("🔔 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes")],
+                                      [N.b("📋 Registro", "go:log"), N.b("📥 Caixa", "go:caixa")],
+                                      [N.b("🏠 Início", "aj:inicio")]]}
+        for i, mensagem in enumerate(mensagens, 1):
+            N.enviar(mensagem, chat=N.CHAT_ID, html=True, enriquecer=False,
+                     botoes=botoes if i == len(mensagens) else None)
         if ROTINA.get("em_curso"):
             gravar_rotina(em_curso=False, etapa="fim")
     except Exception as e:

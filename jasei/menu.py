@@ -265,6 +265,8 @@ MENUS = {
                  "<i>Números de processo com ou sem pontuação.</i>",
                  [[N.b("🏠 Início", "aj:inicio")]]),
 }
+AVISO_COTA_ANALISE = " Gasta o limite das contas de IA; paro sozinho se o limite acabar."
+
 CONFIRMAR = {
     "varrer": ("🔄 <b>Atualizar a caixa?</b>\nAbro no SEI os processos novos e os que tiveram andamento. Os parados "
                "(sem andamento há mais de 30 dias) conferidos nos últimos 3 dias são reaproveitados. Uma vez por "
@@ -277,7 +279,7 @@ CONFIRMAR = {
     "varrer_completa": ("🔄 <b>Varredura completa?</b>\nAbro no SEI <b>todos</b> os processos da caixa, inclusive os "
                         "parados. Leva cerca de 4 h para 410 processos. A da madrugada abre só os que se mexeram.", "/varrer completa todos"),
     "analisar": ("🧠 <b>Analisar a caixa toda?</b>\nPrimeiro as novidades, depois todos os processos sem análise, em "
-                 f"lotes de {N.LOTE_ANALISE}. Gasta o limite das contas de IA; paro sozinho se o limite acabar.",
+                 f"lotes de {N.LOTE_ANALISE}.",
                  "/analisar"),
     "analisar_nov": ("🧠 <b>Analisar só as novidades?</b>\nProcessos novos e com andamento novo desde a última "
                      "atualização.", "/analisar novidades"),

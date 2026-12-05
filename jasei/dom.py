@@ -112,7 +112,7 @@ def dom_claude(instrucao, texto, modelo=None, acum=None):
         acum["chamadas"] = acum.get("chamadas", 0) + 1
     Q.registrar_uso_claude(inicio, resposta, lim, custo, "dom")
     N.evento("claude", comando="dom", segundos=round(time.time() - inicio), codigo=codigo, limite=lim, chamada="dom",
-           consumo=custo, modelo=modelo or "", **AN.tokens_ultimos())
+           consumo=custo, modelo=modelo or "", conta=getattr(AN.USO_MODELO, "conta", ""), **AN.tokens_ultimos())
     if DOM["parar"]:
         return False, "parado a pedido"
     if codigo != 0:
@@ -234,11 +234,15 @@ def dom_situacao_hoje(dm, e):
     hoje = datetime.now().date()
     if e.get("dia_ok") == hoje.isoformat():
         eds = dm.edicoes_locais(hoje)
-        t = f"✅ Edição de hoje baixada ({dm.resumo_edicoes(eds)})." if eds else "✅ Edição de hoje baixada."
+        t = f"✅ Edição de hoje baixada ({N.esc(dm.resumo_edicoes(eds))})." if eds else "✅ Edição de hoje baixada."
         if e.get("lido_ok") == hoje.isoformat():
             t += " Lida inteira pelo Claude."
         elif (e.get("auto_parou") or {}).get("dia") == hoje.isoformat():
-            t = "⚠️" + t[1:] + (f" A leitura automática parou ({e['auto_parou'].get('motivo', '')[:80]}). Tento de novo "
+            if US.nivel_de(N.chat_atual()) != "admin":
+                motivo = e["auto_parou"].get("motivo", "")
+                return t + ("\n" + Q.aviso_limite_usuario() if dom_limite(motivo)
+                            else " A leitura automática parou. Tento de novo mais tarde.")
+            t = "⚠️" + t[1:] + (f" A leitura automática parou ({N.esc(dom_motivo(e['auto_parou'].get('motivo', ''))[:80])}). Tento de novo "
                                 f"a cada {N.DOM_RETOMAR_MINUTOS} min; para ler já, toque em 📰 Ler a edição agora.")
         return t
     if not N.DOM_ATIVO:
@@ -247,7 +251,7 @@ def dom_situacao_hoje(dm, e):
         motivo = dm.sem_diario(hoje, e.get("extras", []), e.get("com_expediente", [])) or "sábado"
         quando = "domingo" if motivo == "domingo" else "sábado" if motivo == "sábado" else f"feriado ({motivo})"
         ultima = f" Última busca às {DOM['ultima_busca']}." if DOM["ultima_busca"] else ""
-        return f"📅 Hoje é {quando}: procuro a edição só às {' e às '.join(N.DOM_HORARIOS_FIXOS)}.{ultima}"
+        return f"📅 Hoje é {N.esc(quando)}: procuro a edição só às {' e às '.join(N.DOM_HORARIOS_FIXOS)}.{ultima}"
     ultima = f" Última busca às {DOM['ultima_busca']}." if DOM["ultima_busca"] else ""
     return f"⏳ A edição de hoje ainda não saiu. Procuro a cada {N.DOM_MINUTOS} min, até encontrar.{ultima}"
 
@@ -258,7 +262,7 @@ def dom_tela(msg_id=None, antes=""):
     dia, eds = dom_foco(dm)
     admin = US.nivel_de(N.chat_atual()) == "admin"
     linhas = ([antes, ""] if antes else []) + ["📰 <b>Diário Oficial do Município de Goiânia</b>", "",
-                                               N.esc(dom_situacao_hoje(dm, e))]
+                                               dom_situacao_hoje(dm, e)]
     if eds:
         linhas.append(f"📅 <b>Edição em uso:</b> {dm.rotulo_dia(dia)} · {N.esc(dm.resumo_edicoes(eds))}")
     else:
@@ -279,7 +283,8 @@ def dom_tela(msg_id=None, antes=""):
                    else "desligada. Toque em 📩 Receber leitura para receber aqui o que importa de cada edição.")]
     linhas += ["", "🔎 <b>Pesquisar</b> procura palavras, nomes ou números na edição (\"aspas\" = expressão exata).",
                "📰 <b>Ler a edição agora</b> faz na hora a leitura do dia (SEINFRA, servidores e as suas "
-               "palavras monitoradas). Se a edição já foi lida, o resultado chega na hora, sem usar o limite do Claude.",
+               "palavras monitoradas). Se a edição já foi lida, o resultado chega na hora"
+               + (", sem usar o limite do Claude." if admin else "."),
                "ℹ️ As leituras pelo Claude leem a edição <b>inteira</b>, ato por ato, e dizem no fim quantas páginas "
                "e atos foram lidos."]
     teclado = []
@@ -394,6 +399,10 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
 NOME_PEDIDO = {"padrao": "o que afeta a SEINFRA e os servidores", "geral": "resumo completo da edição"}
 
 
+def dom_limite(motivo):
+    return motivo.startswith(("COTA_RESERVADA:", "o limite de uso do Claude"))
+
+
 def dom_motivo(motivo):
     if motivo.startswith("COTA_RESERVADA:"):
         return "o limite de uso do Claude está reservado agora (" + motivo.split(":", 1)[1].strip() + ")"
@@ -486,9 +495,14 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
            lidos=res["cobertura"]["lidos"], atos=res["cobertura"]["atos"], reaproveitada=res.get("reaproveitada"))
     if not res["ok"]:
         if automatico:                           # sem aviso: o relógio tenta de novo e só avisa no fim do dia
-            dom_auto_marcar(dia, parou=dom_motivo(res["parou"]))
+            dom_auto_marcar(dia, parou=res["parou"])
             return
-        texto = (f"{cab}\n\n🛑 <b>A leitura parou</b>: {N.esc(dom_motivo(res['parou']))}.\n"
+        motivo = res["parou"]
+        if US.nivel_de(N.chat_atual()) == "admin":
+            aviso = f"🛑 <b>A leitura parou</b>: {N.esc(dom_motivo(motivo))}."
+        else:
+            aviso = Q.aviso_limite_usuario() if dom_limite(motivo) else "🛑 <b>A leitura parou</b>."
+        texto = (f"{cab}\n\n{aviso}\n"
                  f"{N.esc(res['texto_cobertura'])}\n<i>O que já foi lido ficou guardado: ao continuar, não leio de novo.</i>")
         botoes = {"inline_keyboard": [[N.b("▶️ Continuar", f"dmr:c:{ref}")]]}
         if painel["msg"]:
@@ -504,8 +518,7 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
     if automatico:
         dom_auto_marcar(dia, ok=True)
     links = "\n".join(f"📎 {dm.rotulo_edicao(e)}: {e['url']}" for e in eds)
-    reap = f"\n🔄 Leitura de {res.get('fim', '')[11:16] or 'antes'} reaproveitada (não usou o limite do Claude)." \
-        if res.get("reaproveitada") else ""
+    reaproveitada = res.get("reaproveitada")
     titulo = f"📰 Diário Oficial de Goiânia – {dia:%d/%m/%Y} ({', '.join(dm.rotulo_edicao(e) for e in eds)})"
     if res["nada"]:
         corpo = ("Li a edição inteira e não há nada que afete a SEINFRA ou os servidores."
@@ -519,6 +532,10 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
     def texto_para(chat):
         """A parte comum (SEINFRA e servidores) + os atos das palavras monitoradas de quem recebe, das anotações já feitas."""
         sua = dm.secao_palavras(eds, dom_palavras_de(chat), res.get("linhas") or {}) if pedido == "padrao" else ""
+        reap = ""
+        if reaproveitada:
+            reap = f"\n🔄 Leitura de {res.get('fim', '')[11:16] or 'antes'} reaproveitada"
+            reap += " (não usou o limite do Claude)." if US.nivel_de(chat) == "admin" else "."
         return (f"{titulo}\n\n{subtitulo}"
                 f"\n\n{corpo}" + (f"\n\n{sua}" if sua else "") + f"\n\n{res['texto_cobertura']}{reap}\n\n{links}")
 
@@ -1001,7 +1018,7 @@ def dom_retomar_automatica(dm, e, agora):
         dm.gravar_estado(e)
         N.ATUAL.chat = N.CHAT_ID
         DOM_FOCO[N.CHAT_ID] = dia
-        N.enviar(f"📰 Não consegui terminar hoje a leitura do Diário Oficial ({parou.get('motivo') or 'motivo não informado'}). "
+        N.enviar(f"📰 Não consegui terminar hoje a leitura do Diário Oficial ({dom_motivo(parou.get('motivo') or 'motivo não informado')}). "
                "O que já foi lido ficou guardado.", chat=N.CHAT_ID,
                botoes={"inline_keyboard": [[N.b("▶️ Continuar", "dmr:padrao")]]})
     return False
@@ -1097,8 +1114,8 @@ def linha_dom_status():
         dm = modulo_dom()
         t = dom_situacao_hoje(dm, dm.ler_estado())
         if DOM["ativo"]:
-            t += f" Lendo agora: {DOM['atual']}."
-        return [f"• {N.esc(t)}"]
+            t += f" Lendo agora: {N.esc(DOM['atual'])}."
+        return [f"• {t}"]
     except Exception as e:
         return [f"• indisponível ({N.esc(str(e)[:80])})"]
 

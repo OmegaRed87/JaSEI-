@@ -112,7 +112,8 @@ def _pergunta_bloqueada():
         return True
     if Q.pausa_semanal():
         N.enviar("⏳ O uso do Claude está pausado porque ele voltou a ter limite semanal. "
-               "Assim que o administrador retomar, as perguntas voltam a funcionar.")
+               "Assim que o administrador retomar, as perguntas voltam a funcionar."
+               if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(), html=True)
         return True
     return False
 
@@ -435,6 +436,8 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                 proc = N.tarefa.proc = subprocess.Popen(
                     cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                     env=AN.ambiente_claude(), start_new_session=True)
+            if RT.ROTINA.get("em_curso"):
+                N.evento("chamada_ia", conta=getattr(AN.USO_MODELO, "conta", ""), comando="consulta")
 
             def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
                 try:
@@ -562,8 +565,11 @@ def _responder_ja_sei(pergunta):
            limite=lim_p, consumo=custo)
     botoes = None                                 # sem botões: a próxima mensagem já é outra pergunta
     if not resposta:
-        N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(Q.explicar_claude(codigo or 1, bruto)),
-               html=False, botoes=botoes)
+        aviso = Q.explicar_claude(codigo or 1, bruto)
+        if US.nivel_de(N.chat_atual()) != "admin" and Q.erro_de_cota(bruto):
+            N.editar(msg, aviso, html=True)
+        else:
+            N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(aviso), html=False, botoes=botoes)
         return
     if not acesso_atual():
         N.editar(msg, "🔒 O acesso às caixas consultadas mudou. Faça a pergunta de novo.", html=False)
@@ -629,4 +635,5 @@ import sei_bot as B  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
 import jasei.analise as AN  # noqa: E402
+import jasei.rotinas as RT  # noqa: E402
 import jasei.usuarios as US  # noqa: E402

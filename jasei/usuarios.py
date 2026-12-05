@@ -1200,15 +1200,21 @@ def decidir_aprovacao(resto, msg_id):
     N.evento("aprovacao", etapa="aprovado" if aprovado else "recusado", id=pid, chat=p["chat"])
     N.editar(msg_id, f"{'✅ Aprovado' if aprovado else '❌ Recusado'}: {N.h_(nome_de(p['chat']))} · {N.h_(p['o_que'])}",
            botoes=None)
+    descricao = p["o_que"]
+    acao, _, resto_botao = p.get("botao", "").partition(":")
+    nivel = nivel_de(p["chat"])
+    if nivel != "admin" and acao in ("aqm", "aqe"):
+        descricao = f"análise aprofundada do processo {_proc(resto_botao.split(':', 1)[0])}"
+    pedido = re.sub(r"^pediu (?:a |o )?", "", descricao)
     if not aprovado:
-        N.enviar(f"❌ O administrador não aprovou o seu pedido ({re.sub(r'^pediu (?:a |o )?', '', p['o_que'])}).",
+        N.enviar(f"❌ O administrador não aprovou o seu pedido ({pedido}).",
                  chat=p["chat"])                 # era "não aprovou o pedido: pediu a…" (agy r2 T6)
         return
     unidade = p.get("unidade") or unidade_ativa_de(p["chat"])
-    if (nivel_de(p["chat"]) in (None, "suspenso") or unidade not in unidades_do_chat(p["chat"])):
+    if nivel in (None, "suspenso") or unidade not in unidades_do_chat(p["chat"]):
         N.enviar("🔒 O acesso à caixa deste pedido mudou. Faça um novo pedido com o acesso atual.", chat=p["chat"])
         return
-    N.enviar(f"✅ O administrador aprovou o seu pedido ({re.sub(r'^pediu (?:a |o )?', '', p['o_que'])}).",
+    N.enviar(f"✅ O administrador aprovou o seu pedido ({pedido}).",
              chat=p["chat"])
     N.ATUAL.aprovado = True                        # executa como a pessoa que pediu, sem pedir de novo
     try:

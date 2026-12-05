@@ -636,7 +636,8 @@ def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="ou
             reinicio = reset_da_mensagem(saida)
             semanal = bool(re.search(r"week", saida or "", re.I))
             if reinicio and (semanal or reinicio - agora > timedelta(hours=N.JANELA_CLAUDE_H, minutes=5)):
-                c.update(bloqueado_ate=reinicio.isoformat(timespec="minutes"), bloqueio="semana", semanal_bateu=True)
+                c.update(bloqueado_ate=reinicio.isoformat(timespec="minutes"), bloqueio="semana", semanal_bateu=True,
+                         bloqueio_sem_horario=False)
                 c["obs_semana"] = (c.get("obs_semana", []) + [
                     round(uso_desde(_inicio_real(reinicio - timedelta(days=7), reinicio, c), c), 4)])[-6:]
                 if not (c.get("reset_semanal") or N.RESET_SEMANAL):
@@ -646,6 +647,7 @@ def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="ou
                     c["semanal_cedo"] = True
             else:
                 fonte = "horário informado pelo Claude"
+                c["bloqueio_sem_horario"] = not reinicio
                 if not reinicio:
                     reinicio, fonte = agora + timedelta(minutes=N.ROTINA_ESPERA_LIMITE_MIN), "limite sem horário (espera curta)"
                 else:
@@ -1184,15 +1186,82 @@ def linhas_cota(agora=None):
     return linhas
 
 
+def horario_para_tentar(agora=None):
+    """Primeira virada conhecida de uma conta elegível, com margem de cinco minutos."""
+    agora = agora or datetime.now()
+    registro = CC.ler()
+    ativo = registro.get("ativo")
+    viradas = []
+    noite = periodo_atual(agora) == "noturna"
+    teto_sessao = N.TETO_JANELA_NOITE if noite else N.TETO_JANELA_DIA
+    for perfil in registro.get("perfis", []):
+        pid = perfil["id"]
+        if ((pid != ativo and not registro.get("auto", True)) or not CC.ligado(pid, registro)
+                or CC.restricao(pid, agora)):
+            continue
+        login = CC.identidade(pid)
+        if not login.get("email"):
+            continue
+        uso = (registro.get("uso") or {}).get(pid) or {}
+        if any(uso.get(k) and uso[k] != login.get(k) for k in ("email", "org")):
+            uso = {}
+        cota = CC._cota_salva(pid)
+        bloqueio = CC._hora(cota.get("bloqueado_ate"))
+        vigente = bool(bloqueio and bloqueio > agora)
+        bloqueios = [bloqueio] if vigente and not cota.get("bloqueio_sem_horario") else []
+        janela = janela_atual(agora, cota)
+        futuro = []
+        sem_horario = False
+        for chave in ("sessao", "semana"):
+            reinicia = CC._hora(uso.get(f"{chave}_reinicia"))
+            if chave == "sessao" and not reinicia and janela:
+                reinicia = janela[1]
+            if chave == "semana" and not reinicia and cota.get("reset_semanal"):
+                reinicia = proximo_reset_semanal(agora, cota)
+            pct = uso.get(f"{chave}_pct")
+            teto = min(teto_sessao, 0.99) if chave == "sessao" else 0.99
+            if chave == "semana" and noite and reinicia and reinicia > agora:
+                teto = min(teto, teto_ate_virada(agora, reinicia))
+            mesma_cota = cota.get("bloqueio") == ("janela" if chave == "sessao" else "semana")
+            bloqueada = ((pct is not None and pct >= teto and (not reinicia or reinicia > agora))
+                         or (chave == "semana" and pausa_semanal(cota))
+                         or (vigente and mesma_cota and cota.get("bloqueio_sem_horario")))
+            if reinicia and reinicia > agora:
+                futuro.append(reinicia)
+                if bloqueada:
+                    bloqueios.append(reinicia)
+            elif bloqueada and not (vigente and mesma_cota and not cota.get("bloqueio_sem_horario")):
+                sem_horario = True
+        if not sem_horario:
+            if bloqueios:
+                viradas.append(max(bloqueios))
+            elif futuro:
+                viradas.append(min(futuro))
+    return min(viradas) + timedelta(minutes=5) if viradas else None
+
+
+def aviso_limite_usuario(agora=None):
+    agora = agora or datetime.now()
+    volta = horario_para_tentar(agora)
+    if not volta:
+        quando = "mais tarde"
+    elif volta.date() == agora.date():
+        quando = f"às <b>{volta:%H:%M}</b>"
+    else:
+        dia = "sáb" if volta.weekday() == 5 else DIAS_CURTOS[volta.weekday()]
+        quando = f"{dia} {volta:%d/%m} às <b>{volta:%H:%M}</b>"
+    return f"⏳ Atingimos o limite de uso das IAs. Tente novamente {quando}."
+
+
 def linhas_plano_status(agora=None, detalhado=True):
     """Bloco do plano do Claude no /status, em linguagem direta. Sem detalhado (usuários): só a disponibilidade."""
     agora = agora or datetime.now()
     c = ler_cota()
     pode, motivo = cota_permite(agora)
     pc = lambda x: f"{x * 100:.0f} %"
-    linhas = ["• Uso do Claude agora: " + ("disponível" if pode else f"em espera ({motivo})")]
     if not detalhado:
-        return linhas
+        return ["• Análises: disponíveis" if pode and not CC.limite_real(agora) else aviso_limite_usuario(agora)]
+    linhas = ["• Uso do Claude agora: " + ("disponível" if pode else f"em espera ({motivo})")]
     if ler_conta().get("email"):
         linhas.append(f"• Conta: {N.esc(rotulo_conta(ler_conta()))}")
     linhas.append(f"• Período: {NOME_PERIODO[periodo_atual(agora)]}" + (" · reta final" if na_reta_final(agora, c) else ""))
@@ -2071,11 +2140,18 @@ def limite_do_plano(saida):
     return "limit" in t and ("session" in t or "usage" in t or "hit your" in t or "reset" in t)
 
 
+def erro_de_cota(saida):
+    return "COTA_RESERVADA" in (saida or "") or limite_do_plano(saida)
+
+
 def explicar_claude(codigo, saida):
     """Traduz a saída do Claude Code (o 'código 1' é só 'terminou com erro')."""
     if "TRAVADO:" in (saida or ""):
         return ("🛑 <b>Claude não chamado</b>: o administrador travou o Já SEI! (🛑 Finalizar tudo). "
                 "Peça de novo quando ele liberar.")
+    admin = US.nivel_de(N.chat_atual()) == "admin"
+    if not admin and erro_de_cota(saida):
+        return aviso_limite_usuario()
     if "COTA_RESERVADA" in (saida or ""):
         return (f"⏳ <b>Claude não chamado</b>: {N.sem_tags_h(saida.split(':', 1)[1].strip())}. "
                 "Fica para depois; peça de novo mais tarde.")
@@ -2092,7 +2168,6 @@ def explicar_claude(codigo, saida):
         return (f"🛑 <b>O {'limite semanal' if semanal else 'limite de 5 h'} de uso do Claude acabou</b>"
                 + (f": volta {quando}" if quando else "") + ". A leitura do SEI continua normal e fica salva; a análise "
                 "fica para depois (a rotina da noite retoma sozinha).")
-    admin = US.nivel_de(N.chat_atual()) == "admin"
     if "log in" in t or "login" in t or "authenticat" in t or "not logged" in t or "/login" in t:
         return ("🔑 <b>O serviço de análise precisa entrar na conta.</b> Avise o administrador."
                 + ("\n<code>claude</code> no terminal" if admin else ""))

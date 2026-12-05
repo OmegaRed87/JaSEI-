@@ -470,6 +470,9 @@ def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=Fals
                  "respondo assim que ele terminar.")
     elif em_espera:
         aviso = "⏳ Sua mensagem ficou guardada junto com a anterior."
+    elif US.nivel_de(chat) != "admin":
+        N.enviar(Q.aviso_limite_usuario(agora), chat=chat, html=True)
+        return
     else:
         aviso = ("⏳ O limite de uso do Claude chegou ao teto. Sua conversa está guardada e "
                  f"volta {horario_de_volta(agora)}; aviso aqui quando voltar.")
@@ -734,8 +737,11 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
         return
     resposta, ponto = separar_ponto(resultado["resposta"])
     if not resposta:
-        N.editar(msg, "🤔 Não consegui responder.\n" + N.sem_tags(Q.explicar_claude(codigo or 1, bruto)),
-                 html=False)
+        aviso = Q.explicar_claude(codigo or 1, bruto)
+        if US.nivel_de(N.chat_atual()) != "admin" and Q.erro_de_cota(bruto):
+            N.editar(msg, aviso, html=True)
+        else:
+            N.editar(msg, "🤔 Não consegui responder.\n" + N.sem_tags(aviso), html=False)
         return
     ocultos = set(ocultos) | set(PG.restritos_ocultos(chat, None))
     if resultado.get("citou_oculto") or PG._cita_oculto(resposta, ocultos) or PG._cita_oculto(ponto or "", ocultos):

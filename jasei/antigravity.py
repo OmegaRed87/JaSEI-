@@ -475,13 +475,17 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
         return tarefa.parar or N.KILL["ativo"] or time.time() >= prazo
 
     area = None
+    chamada = False
     try:
         # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
         with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:
             if not livre or parar():
                 return -3, "Análise interrompida.", area
             if not disponivel(conta):
-                return 1, f"Conta do {cli} desligada ou sem cota.", area
+                from jasei import cota_claude as Q, usuarios as US
+                aviso = (f"Conta do {cli} desligada ou sem cota." if US.nivel_de(N.chat_atual()) == "admin"
+                         else Q.aviso_limite_usuario() if volta_cota(conta) else "Serviço de análise indisponível.")
+                return 1, aviso, area
             TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
             EM_USO.add(conta)
             conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
@@ -505,6 +509,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                         encoding="utf-8", errors="replace", start_new_session=True)
                 tarefa.proc = proc
+                chamada = True
             mensagem, saida = "", ""
             try:
                 while True:
@@ -546,10 +551,15 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     cotas = _cotas()
                     cotas[conta] = volta.isoformat()
                     N._gravar_json_atomico(N.BASE / "estado" / ARQ_COTA, cotas)
-                detalhe = f"Cota do {cli} esgotada. Tente após {volta:%H:%M}."
+                from jasei import cota_claude as Q, usuarios as US
+                detalhe = (f"Cota do {cli} esgotada. Tente após {volta:%H:%M}."
+                           if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(agora))
             return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
+    finally:
+        if chamada:
+            N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro)
 
 
 def _ler_saida(area, numero, arquivo):
