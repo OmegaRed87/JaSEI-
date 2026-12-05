@@ -149,8 +149,9 @@ class PensarModelos(unittest.TestCase):
             if cmd[0] == "codex":
                 self.assertEqual(cmd[1:7], ["exec", "-s", "read-only", "--skip-git-repo-check", "-C", str(kwargs["cwd"])])
                 self.assertEqual(cmd[7], pacote)
-            elif cmd[0] == "agy":
-                self.assertEqual(cmd[1:], ["--mode", "plan", "--print-timeout", "170s", f"-p={pacote}"])
+            elif cmd[0] == "env":
+                self.assertEqual(cmd[1:], ["DBUS_SESSION_BUS_ADDRESS=disabled:", "agy", "--mode", "plan",
+                                           "--print-timeout", "170s", f"-p={pacote}"])
             else:
                 self.assertEqual(cmd, ["agy2", "--model", "Gemini 4 Neon (High)", "--mode", "plan",
                                        "--print-timeout", "540s", f"-p={pacote}"])

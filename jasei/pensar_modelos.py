@@ -85,7 +85,9 @@ def cmd_codex(pacote, pasta):
 
 
 def cmd_agy(pacote, _pasta):
-    return ["agy", "--mode", "plan", "--print-timeout", "170s", f"-p={pacote}"]
+    # 05/12: sem o D-Bus, como no antigravity.py: o login da conta 1 fica em arquivo e o chaveiro pode apagá-lo
+    return ["env", "DBUS_SESSION_BUS_ADDRESS=disabled:", "agy", "--mode", "plan", "--print-timeout", "170s",
+            f"-p={pacote}"]
 
 
 def cmd_neon(pacote, _pasta):
