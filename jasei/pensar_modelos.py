@@ -91,7 +91,8 @@ def cmd_agy(pacote, _pasta):
 def cmd_neon(pacote, pasta):
     entrada = pasta.parent / "pacote.txt"
     entrada.write_text(pacote, encoding="utf-8")
-    return ["neon", "-o", str(pasta.parent / "parecer.txt"), "-f", str(entrada)]
+    # 05/12: o neon usa por padrão a fila do Drive (resposta em até ~20 min); aqui o prazo é 600 s, então vai ao CLI
+    return ["neon", "-o", str(pasta.parent / "parecer.txt"), "-f", str(entrada), "--prazo", "540"]
 
 
 MODELOS = [("Codex", cmd_codex), ("agy", cmd_agy), ("Neon", cmd_neon)]
