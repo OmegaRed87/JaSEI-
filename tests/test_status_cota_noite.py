@@ -93,7 +93,7 @@ class ResumoDaNoite(TestCase):
         self.assertTrue(all(len(parte) <= 4000 and N._tags_fechadas(parte) for parte in partes))
         texto = "\n".join(partes)
         for trecho in ("Análises registradas: 60", "Concluídas: 20", "10% → 40%", "não lido → 50%",
-                       "Gemini 2</b> · 1 chamada", "Codex</b> · 1 chamada", "Gemini 1</b> · 0 chamadas", "ordem da noite: 1",
+                       "Gemini 2</b>\n5 h: não lido → não lido", "1 chamada", "0 chamadas", "ordem da noite: 1",
                        "Conta 1 → Conta 2", "<code>26.18.000000000-0</code>\n\nProjeto &amp; drenagem",
                        "Unidade: GERCON", "Resultado: Parcial"):
             self.assertIn(trecho, texto)
@@ -107,6 +107,7 @@ class ResumoDaNoite(TestCase):
               patch.object(RT, "gravar_rotina"),
               patch.object(RT, "eventos_da_noite", return_value=[]),
               patch.object(RT, "ler_uso_inicio_noite", return_value={}),
+              patch.object(RT, "ler_uso_de_todas") as ler_todas,
               patch.object(RT.CC, "ler", return_value={}),
               patch.object(RT, "manutencao_da_rotina", return_value="Manutenção"),
               patch.object(RT, "montar_resumo_noite", return_value=["Contas", "Análises", "Manutenção"]) as montar,
@@ -121,6 +122,7 @@ class ResumoDaNoite(TestCase):
               patch.object(N, "enviar") as enviar):
             RT.rotina_continuar(pular_saidas=True)
         self.assertEqual(montar.call_args.kwargs["fila"], 1)
+        ler_todas.assert_called_once()         # todas as contas lidas no fim da noite
         chamadas = enviar.call_args_list
         self.assertEqual([c.args[0] for c in chamadas], ["Contas", "Análises", "Manutenção"])
         self.assertTrue(all(c.kwargs["chat"] == N.CHAT_ID for c in chamadas))

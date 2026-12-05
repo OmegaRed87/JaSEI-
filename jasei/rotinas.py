@@ -11,6 +11,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -1475,7 +1476,19 @@ def marcar_completa(dia, *, codigo=0, notificada=False, novidades_enviadas=False
                                           "em": datetime.now().isoformat(timespec="minutes")})
 
 
+def ler_uso_de_todas():
+    """05/12 (dono): todas as contas lidas como as do Claude: Gemini e Codex na hora; Claude se a leitura envelheceu."""
+    if "unittest" in sys.modules:                # os testes nunca chamam as contas de verdade (como N.evento)
+        return
+    for ler in (lambda: CC.atualizar_gemini(todas=True), CC.atualizar_leituras):
+        try:
+            ler()
+        except Exception as e:
+            N.evento("erro", onde="ler_uso_de_todas", erro=repr(e)[:200])
+
+
 def guardar_uso_inicio_noite(inicio):
+    ler_uso_de_todas()
     try:
         uso = CC.ler().get("uso") or {}
         N._gravar_json_atomico(N.BASE / "estado" / "_uso_inicio_noite.json",
@@ -1564,17 +1577,17 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
         return N.plural(chamadas[pid], "chamada") if chamadas[pid] or instrumentada else "chamadas não lidas"
 
     uso = ["📊 <b>Uso das contas na noite</b>"]
-    for p in registro.get("perfis", []):
-        pid = p["id"]
+    todas = [(p["id"], f"🧠 <b>Claude · {N.esc(CC.nome(p['id']))}</b>") for p in registro.get("perfis", [])]
+    todas += [(pid, f"🔷 <b>{N.esc(c['nome'])}</b>") for pid, c in CC.AG.CONTAS.items()]
+    for pid, titulo in todas:
         antes, depois = uso_inicio.get(pid, {}), uso_fim.get(pid, {})
-        linha = [f"🧠 <b>Claude · {N.esc(CC.nome(pid))}</b>",
+        linha = [titulo,
                  f"5 h: {pct(antes, 'sessao_pct')} → {pct(depois, 'sessao_pct')}",
                  f"Semana: {pct(antes, 'semana_pct')} → {pct(depois, 'semana_pct')}",
                  n_chamadas(pid).capitalize()]
         if pid in consumo:
             linha.append(f"Consumo estimado: US$ {consumo[pid]:.2f}".replace(".", ","))
         uso.append("\n".join(linha))
-    uso.append("\n".join(f"🔷 <b>{N.esc(c['nome'])}</b> · {n_chamadas(pid)}" for pid, c in CC.AG.CONTAS.items()))
     fim_iso = fim.isoformat(timespec="seconds")
     trocas_salvas = [t for t in registro.get("trocas") or [] if inicio and inicio <= t.get("em", "") <= fim_iso]
     trocas_log = [e for e in eventos if e.get("tipo") == "conta_claude" and e.get("etapa") in ("usar", "troca_auto")
@@ -1699,6 +1712,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
         fim = datetime.now()
         inicio = ROTINA.get("inicio", "")
         eventos = eventos_da_noite(inicio, fim.isoformat(timespec="seconds"))
+        ler_uso_de_todas()
         registro = CC.ler()
         manutencao = manutencao_da_rotina()
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
