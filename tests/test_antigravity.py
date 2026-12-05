@@ -225,6 +225,36 @@ class RodizioTests(unittest.TestCase):
             self.assertEqual(escolher(), "claude")
             self.assertEqual([c.args[0] for c in ler.call_args_list if c.args[0] != "codex"], ["agy2"])
 
+    def test_rodizio_aciona_o_perfil_claude_escolhido(self):
+        uso = self.registro["uso"]
+        uso["conta2"] = dict(uso["conta1"], email="outra@claude",
+                           semana_reinicia=(self.agora + timedelta(hours=2)).isoformat())
+        uso["conta1"]["sessao_pct"] = 1.0
+        self.salvar()
+
+        def rodar(*args, **kwargs):
+            self.assertEqual(CC.ativo(), "conta2")
+            return 1, "fim do teste"
+
+        with (N.usar_tarefa(N.Tarefa()), patch.object(N, "AGY_MODO", "rodizio"),
+              patch.object(CC, "atualizar_gemini"), patch.object(CC, "trocou_em", 0),
+              patch.object(CC, "identidade", side_effect=lambda pid: {"email": uso.get(pid, {}).get("email")}),
+              patch.object(AN.Q, "conferir_conta"), patch.object(AN.Q, "conta_logada", return_value="outra@claude"),
+              patch.object(AN.Q, "ler_conta", return_value={"email": "outra@claude"}),
+              patch.object(AN, "achar_claude", return_value="claude"),
+              patch.object(AN, "pasta_do_processo", return_value=self.arq.parent),
+              patch.object(AN.RT, "trava_processo", return_value=nullcontext()),
+              patch.object(AN, "instrucao_de", return_value="instrução"),
+              patch.object(AG, "rodar") as externo, patch.object(AN, "rodar_claude", side_effect=rodar) as claude,
+              patch.object(N, "evento") as evento):
+            AN.analisar_processo_agora(NUMERO)
+        externo.assert_not_called()
+        claude.assert_called_once()
+        troca, = CC.ler()["trocas"]
+        self.assertEqual((troca["de"], troca["para"], troca["motivo"], troca["por"]),
+                         ("conta1", "conta2", "rodízio", "troca automática"))
+        evento.assert_any_call("conta_claude", etapa="troca_auto", de="conta1", para="conta2", motivo="rodízio")
+
     def test_trocar_ia_do_slot(self):
         with patch.object(N, "editar") as editar, \
                 patch.object(AG, "modelos_disponiveis", return_value=["Gemini 4 Hydrogen (XHigh)", "Gemini 4 Neon (High)"]):
@@ -553,6 +583,40 @@ class AreaTests(unittest.TestCase):
         self.assertEqual((area / "agy.saida").read_text(), COTA)
         self.assertEqual(popen.call_args.kwargs["stdin"], subprocess.DEVNULL)
         self.assertEqual(popen.call_args.kwargs["cwd"], area)
+
+    def test_gemini_e_codex_recebem_a_continuacao_da_minuciosa(self):
+        roteiro = "analisar-minucioso.md"
+        documento = "Memorial (1234567)"
+        parcial = {"cobertura": {"nao_lidos": [{"documento": documento, "motivo": "falta leitura"}]}}
+        self.gravar(self.pasta / "analise.json", json.dumps(parcial))
+        self.gravar(self.pasta / "pranchas_conferidas.md", "Registro das folhas já conferidas")
+        arquivo_estado = self.raiz / "parcial.json"
+        self.gravar(arquivo_estado, '{"ids": []}')
+        proc = Mock(returncode=1)
+        proc.communicate.return_value = ("fim do teste", None)
+        proc.poll.return_value = 1
+
+        for conta in ("agy", "codex"):
+            area = self.areas / conta
+            self.gravar(area / ".claude/commands" / roteiro, "Analise $ARGUMENTS")
+            pedido_ia = dict(conta=conta, modelo="modelo-teste", esforco=None)
+            with (self.subTest(conta=conta), N.usar_tarefa(N.Tarefa()), patch.dict(N.KILL, ativo=False),
+                  patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
+                  patch.object(AN, "pasta_do_processo", return_value=self.pasta),
+                  patch.object(AN.RT, "arq_parcial", return_value=arquivo_estado),
+                  patch.object(AN.RT, "trava_processo", return_value=nullcontext()),
+                  patch.object(AN, "instrucao_de", return_value="instrução do Claude"),
+                  patch.object(AG, "preparar_area", return_value=area),
+                  patch.object(AG, "disponivel", return_value=True),
+                  patch.object(AG, "CODEX_SESSOES", self.raiz / "sessoes"),
+                  patch.object(AG.subprocess, "Popen", return_value=proc) as popen):
+                AN.analisar_processo_agora(NUMERO, comando=roteiro, pedido_ia=pedido_ia)
+                prompt = popen.call_args.args[0][-1]
+                self.assertIn("Continuação da minuciosa parcial", prompt)
+                self.assertIn(AN.o_que_falta_na_parcial(self.pasta), prompt)
+                self.assertIn(f"{documento}: falta leitura", prompt)
+                self.assertEqual((area / NOME / "pranchas_conferidas.md").read_text(encoding="utf-8"),
+                                 "Registro das folhas já conferidas")
 
     def test_rodar_encerra_grupo_quando_tarefa_para(self):
         area = self.areas / NOME

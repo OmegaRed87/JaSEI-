@@ -2,12 +2,25 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from jasei import analise as AN, rotinas as RT
 
 
 class Minuciosas(unittest.TestCase):
+    def test_rotina_registra_motivo_se_interrompida_ao_ceder_a_vaga(self):
+        tarefa = RT.N.Tarefa()
+
+        def ceder(tarefa, parar):
+            tarefa.parar = True
+            return False
+
+        with (patch.object(RT.N, "tarefa", tarefa), patch.object(RT.N, "evento") as evento,
+              patch.object(RT, "candidatos_minuciosa", return_value=[("GEREST", "sintético")]),
+              patch.object(AN, "dentro_da_rotina", return_value=True), patch.object(RT.FP, "ceder", side_effect=ceder)):
+            self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (0, 1))
+        evento.assert_called_once_with("rotina", etapa="minuciosas_fim", feitos=0, motivo="rotina interrompida")
+
     def test_pedido_completo_identifica_documentos_e_paginas(self):
         with TemporaryDirectory() as tmp:
             pasta = Path(tmp)

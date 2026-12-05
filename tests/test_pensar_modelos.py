@@ -76,6 +76,16 @@ class PensarModelos(unittest.TestCase):
         self.assertIsNone(PM.montar_pacote(NUMERO, "ponto", {"competencia": "ver 26.18.000000002-0"},
                                          self.hist, ocultos={"26180000000020"}))
 
+    def test_pacote_preserva_contexto_sem_a_resposta_do_claude(self):
+        self.hist["turnos"][0]["texto"] = "Fala da pessoa com teste@example.test"
+        self.hist["turnos"][1]["texto"] = "Conclusão exclusiva do Claude."
+        pacote = PM.montar_pacote(NUMERO, "Ponto em disputa", {"competencia": "Cabe à unidade"}, self.hist,
+                                 ocultos=set())
+        for trecho in (NUMERO, "Ponto em disputa", "Cabe à unidade", "Fala da pessoa com [removido]"):
+            self.assertIn(trecho, pacote)
+        for trecho in ("Resposta do Claude", "Conclusão exclusiva do Claude", "teste@example.test"):
+            self.assertNotIn(trecho, pacote)
+
     def test_restrito_visivel_para_o_chat_nao_sai_para_modelos(self):
         self.restritos.return_value = ({D}, {D})
         with patch.object(PM, "perguntar_modelo") as perguntar:

@@ -733,12 +733,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
             print(f"(mais imagens de {argumento}: {e})")
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         if continuacao:
-            onde += ("\nContinuação da minuciosa parcial: use os registros anteriores e leia por inteiro todos "
-                     "os itens ainda pendentes. Não releia documento ou prancha já conferido, salvo para resolver "
-                     "contradição. Não deixe nada por economia ou limite de uso: leia nesta rodada tudo o que falta. "
-                     "Confira a cobertura acumulada de todo o processo. Ao gravar, "
-                     '\"profundidade\": \"minuciosa\".')
-            onde += o_que_falta_na_parcial(pasta)
+            onde += instrucao_continuacao_minuciosa(pasta)
         novos = RT.projeto_novo(reg_p, RT.ler_profundas()) if reg_p else []
         if novos:
             onde += ("\nDesde a análise profunda anterior entraram estes documentos de projeto: "
@@ -1123,6 +1118,15 @@ def o_que_falta_na_parcial(pasta):
     return "\n".join(linhas)
 
 
+def instrucao_continuacao_minuciosa(pasta):
+    # 2026-12-04.21 (dono): os três motores recebem a mesma instrução e a lista da parcial.
+    return ("\nContinuação da minuciosa parcial: use os registros anteriores e leia por inteiro todos "
+            "os itens ainda pendentes. Não releia documento ou prancha já conferido, salvo para resolver "
+            "contradição. Não deixe nada por economia ou limite de uso: leia nesta rodada tudo o que falta. "
+            "Confira a cobertura acumulada de todo o processo. Ao gravar, "
+            '\"profundidade\": \"minuciosa\".' + o_que_falta_na_parcial(pasta))
+
+
 def _avaliar_gemini_rodizio():
     CC.atualizar_gemini()
     agora = datetime.now()
@@ -1145,8 +1149,19 @@ def escolher_motor(manual, minuciosa, modo, conta):
         ids = [p["id"] for p in d["perfis"]] if d.get("auto") else [CC.ativo()]
         claude = [CC.avaliar(pid, agora, noite=noite) for pid in ids if not CC.restricao(pid, agora)]
         candidatas = [a for a in claude + gemini if a["pode"]]
-        pid = min(candidatas, key=CC._chave)["pid"]
-        return pid if pid in AG.CONTAS else "claude"
+        # 2026-12-04.21 (dono): ativa o perfil Claude escolhido antes de chamar a análise.
+        for candidata in sorted(candidatas, key=CC._chave):
+            pid = candidata["pid"]
+            if pid in AG.CONTAS:
+                return pid
+            with CC.TROCA:
+                anterior = CC.ativo()
+                if pid == anterior:
+                    return "claude"
+                if CC.usar(pid, por="troca automática")[0]:
+                    CC._registrar_troca(anterior, pid, motivo="rodízio")
+                    N.evento("conta_claude", etapa="troca_auto", de=anterior, para=pid, motivo="rodízio")
+                    return "claude"
     if not _admite_agy(modo, conta):
         return "claude"
     if modo == "sempre":
@@ -1173,6 +1188,15 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     modo, conta = N.AGY_MODO, N.AGY_CONTA
     minuciosa = comando == "analisar-minucioso.md"
+    pasta = pasta_do_processo(numero)
+    if not pasta:
+        return False, "o processo ainda não foi coletado"
+    estado, ids = "", []
+    if minuciosa:
+        _, ids = RT._documentos_da_pasta(pasta)
+        estado = RT.estado_parcial(numero, ids)
+        if estado == "esgotada" and not manual:
+            return False, "parcial"
     chave = (sei_unidades.ativa(), N.modulo_resumo().formatar_numero(so_digitos(numero))) if minuciosa else None
     automatica = (getattr(PROFUNDA_AUTO, "ativa", False) or getattr(N.ATUAL, "rotina", False)
                   or getattr(N.ATUAL, "fila_da_noite", False))
@@ -1186,19 +1210,13 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     ia = "Codex" if conta == "codex" else "Gemini"
     if motor == "claude" and not achar_claude():
         return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
-    pasta = pasta_do_processo(numero)
-    if not pasta:
-        return False, "o processo ainda não foi coletado"
     inicio = time.time()
     N.tarefa_atual().nome = f"análise de {numero}"
-    estado, ids = "", []
-    if minuciosa:
-        _, ids = RT._documentos_da_pasta(pasta)
-        estado = "" if manual else RT.estado_parcial(numero, ids)
-        if estado == "esgotada":
-            return False, "parcial"
     try:
         instrucao = instrucao_de(comando, numero, pasta)
+        retomada = {}
+        if motor in AG.CONTAS and estado in ("continuar", "esgotada"):
+            retomada["continuacao"] = instrucao_continuacao_minuciosa(pasta)
     except Exception as e:
         return False, type(e).__name__ if minuciosa else str(e)
     with nullcontext() if processo_travado else RT.trava_processo(numero):
@@ -1207,7 +1225,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
             if motor in AG.CONTAS:
                 if painel:
                     painel.atualizar(etapa=f"🔷 O {ia} está lendo os documentos e as normas", forcar=True)
-                codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel, **escolha)
+                codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel, **escolha, **retomada)
                 if codigo == -3 or N.tarefa_atual().parar or N.KILL["ativo"]:
                     return False, "Análise interrompida."
                 if codigo == 0:
@@ -1246,7 +1264,8 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
             interrompida = (N.tarefa_atual().parar or N.KILL["ativo"]
                             or (motor == "claude" and Q.limite_do_plano(saida)))
             if minuciosa:
-                resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo, interrompida=interrompida)
+                resultado = RT.resultado_minuciosa(vigente, numero, "" if manual else estado, ids, codigo,
+                                                   interrompida=interrompida)
                 if resultado == "parcial":
                     if pedido_ia and motor == "claude":
                         carimbar_modelo(numero, inicio, minuciosa=True, pedido_ia=pedido_ia)

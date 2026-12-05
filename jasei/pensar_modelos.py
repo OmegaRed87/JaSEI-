@@ -66,11 +66,11 @@ def _ocultos_no_envio(chat):
 def montar_pacote(numero, ponto, analise: dict, hist: dict, *, ocultos=None) -> str | None:
     afirmacoes = {campo: analise[campo] for campo in ("competencia", "provavel_resposta", "pendencias")
                   if campo in analise}
+    # 2026-12-04.21 (dono): cada modelo confere o ponto sem ler a resposta do Claude.
     pacote = (
         f"{PEDIDO}\n\nProcesso: {numero}\nPonto contestado: {ponto}\n"
         f"Afirmações da análise: {json.dumps(afirmacoes, ensure_ascii=False)}\n"
-        f"Fala da pessoa: {_ultima_fala(hist, 'pessoa')}\n"
-        f"Resposta do Claude: {_ultima_fala(hist, 'claude')}"
+        f"Fala da pessoa: {_ultima_fala(hist, 'pessoa')}"
     )
     if ocultos is None:
         ocultos = _ocultos_no_envio(N.chat_atual())

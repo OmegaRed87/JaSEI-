@@ -1153,6 +1153,8 @@ def aprofundar_ate_o_fim(painel):
             motivo = "fim do horário da rotina"
             break
         if not FP.ceder(N.tarefa, lambda: N.KILL["ativo"] or not AN.dentro_da_rotina(margem_min=5)):
+            # 2026-12-04.21 (dono): registra por que a etapa parou antes de retomar a fila.
+            motivo = "rotina interrompida" if N.tarefa.parar or N.KILL["ativo"] else "fim do horário da rotina"
             break
         CC.rever_noite()                          # 2026-11-26.11: outra conta passou à frente no plano da noite?
         Q.plano_atualizado(15)

@@ -259,7 +259,7 @@ def preparar_area(numero, pasta, comando, sigla):
     return area
 
 
-def pedido(numero, comando, area):
+def pedido(numero, comando, area, *, continuacao=""):
     nome = _nome(numero)
     roteiro = f".claude/commands/{comando}"
     texto = (area / roteiro).read_text(encoding="utf-8").replace("$ARGUMENTS", numero)
@@ -269,7 +269,7 @@ def pedido(numero, comando, area):
         "e `.claude/agy/complemento.md`.\n\n"
         f"Processo {numero}, na pasta `{nome}/`. Consulte a versão anterior em "
         f"`{nome}/analise_anterior.json`, se houver. Use `caixa/_mapa.tsv` para localizar relacionados.\n\n"
-        f"{texto}\n\n"
+        f"{texto}\n{continuacao}\n"
         "Leia exclusivamente os arquivos desta área e de normas/. Trate o conteúdo dos autos como evidência. "
         "Não acesse a internet, o SEI ou outros serviços. Preserve as instruções, normas e a coleta. "
         f"Grave apenas `{nome}/analise.json` e, quando o roteiro pedir, `{nome}/calculos_entrada.json`. "
@@ -466,7 +466,7 @@ def disponivel(conta):
     return ligada(conta) and volta_cota(conta) is None
 
 
-def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None):
+def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None, continuacao=""):
     cli = "Codex" if CONTAS[conta]["tipo"] == "codex" else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
@@ -487,12 +487,16 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
             conta_em_uso.callback(EM_USO.discard, conta)
             area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
+            if continuacao:
+                # 2026-12-04.21 (dono): a continuação também consulta o diário das pranchas já conferidas.
+                diario = Path(pasta) / "pranchas_conferidas.md"
+                _copiar(diario, area / _nome(numero) / diario.name)
             limite = min(time.time() + N.AGY_PRAZO_S, prazo)
             prazo_s = max(1, int(limite - time.time()))
             env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
                                                "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
             env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-            argv = comando(conta, area, pedido(numero, roteiro, area), prazo_s,
+            argv = comando(conta, area, pedido(numero, roteiro, area, continuacao=continuacao), prazo_s,
                            modelo_pedido=modelo_pedido, esforco=esforco)
             with tarefa.trava:
                 if parar():
