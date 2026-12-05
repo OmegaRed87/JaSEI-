@@ -238,7 +238,40 @@ class Pesquisa(unittest.TestCase):
         self.assertEqual((l["media"], l["mediana"], l["menor"], l["adotado"], l["criterio"]),
                          (12.0, 11.0, 10.0, 12.0, "média"))
         self.assertEqual(r["total"], 120.0)
-        self.assertEqual(r["alertas"], [])
+        self.assertTrue(any("excessivamente elevado" in a for a in r["alertas"]))
+
+    def test_cv_de_25_usa_media(self):
+        l = self.linha({"A": ("1", 75, 75), "B": ("2", 100, 100), "C": ("3", 125, 125)})["linhas"][0]
+        self.assertEqual((l["desvio_padrao"], l["cv"], l["criterio"]), (25, 25, "média"))
+
+    def test_indicios_sem_exclusao_e_limites_estritos(self):
+        for valor, esperado in ((130, None), (130.01, "excessivamente elevado"),
+                                (75, None), (74.99, "inexequível")):
+            with self.subTest(valor=valor):
+                r = self.linha({"A": ("1", valor, valor), "B": ("2", 100, 100), "C": ("3", 100, 100)})
+                l = r["linhas"][0]
+                p = l["precos"][0]
+                self.assertEqual(l["n"], 3)
+                self.assertTrue(p["na_media"])
+                self.assertEqual(p["media_demais"], 100)
+                self.assertAlmostEqual(p["afastamento"], valor - 100)
+                if esperado:
+                    self.assertIn(esperado, p["indicio"])
+                    self.assertIn(p["indicio"], " ".join(l["sinais"]))
+                    self.assertTrue(any(esperado in a and "vedada a exclusão só pelo percentual" in a
+                                        for a in r["alertas"]))
+                else:
+                    self.assertIsNone(p["indicio"])
+                    self.assertFalse(any("art. 21, II" in a for a in r["alertas"]))
+
+    def test_preco_unico_sem_cv(self):
+        r = self.linha({"A": ("1", 10, 10)})
+        l = r["linhas"][0]
+        self.assertEqual(l["adotado"], 10)
+        self.assertIsNone(l["cv"])
+        self.assertIsNone(l["desvio_padrao"])
+        self.assertIsNone(l["precos"][0]["afastamento"])
+        self.assertIn("art. 22, § 2º", " ".join(r["alertas"]))
 
     def test_menos_de_tres_alerta(self):
         r = self.linha({"A": ("1", 2.0, 2.0), "B": ("2", 4.0, 4.0)})
@@ -273,11 +306,11 @@ class Pesquisa(unittest.TestCase):
             self.assertTrue(any("inválido" in a for a in r["alertas"]), ruim)
 
     def test_dispersao_heterogenea_usa_mediana(self):
-        # 2, 2, 20: coeficiente de variação bem acima de 25 % -> mediana (IN 001/2022-SEMAD, art. 11, § 2º)
+        # 2, 2, 20: coeficiente de variação bem acima de 25 % -> mediana (IN 004/2026-SEMAD, art. 22, II)
         r = self.linha({"A": ("1", 2.0, 2.0), "B": ("2", 2.0, 2.0), "C": ("3", 20.0, 20.0)})
         l = r["linhas"][0]
         self.assertEqual((l["adotado"], l["criterio"]), (2.0, "mediana"))
-        self.assertTrue(any("heterogêneos" in a and "art. 11" in a for a in r["alertas"]))
+        self.assertTrue(any("heterogêneos" in a and "art. 22" in a for a in r["alertas"]))
 
     def test_dispersao_homogenea_usa_media(self):
         r = self.linha({"A": ("1", 10.0, 10.0), "B": ("2", 11.0, 11.0), "C": ("3", 12.0, 12.0)})
@@ -286,17 +319,25 @@ class Pesquisa(unittest.TestCase):
     def test_planilha_e_texto(self):
         r = self.linha({"A": ("1", 2.0, 2.0), "SUDECAP_CONSULTORIA": ("2", 4.0, 4.0), "C": ("3", 6.0, 6.0)})
         arq = P.planilha(r, Path(self.tmp) / "p.xlsx")
-        ws = openpyxl.load_workbook(arq, data_only=True).worksheets[0]
+        wb = openpyxl.load_workbook(arq, data_only=True)
+        self.addCleanup(wb.close)
+        self.assertEqual(wb.sheetnames, ["FORMACAO", "EXCLUSAO", "ALERTAS"])
+        ws = wb["FORMACAO"]
+        self.assertEqual(ws["A1"].value, "PLANILHA DE FORMAÇÃO DE PREÇO REFERENCIAL")
+        ex = list(wb["EXCLUSAO"].values)
+        self.assertAlmostEqual(ex[3][8], -60)
+        self.assertIn("inexequível", ex[3][9])
+        self.assertEqual(ex[4][9], "sem indício")
         valores = [[c.value for c in row] for row in ws.iter_rows()]
         achatado = " ".join(str(v) for row in valores for v in row if v is not None)
-        for esperado in ("SUDECAP Consultoria", "ADOTADO", "média", "Belo Horizonte", "IN 001/2022-SEMAD"):
+        for esperado in ("SUDECAP Consultoria", "ADOTADO", "mediana", "Belo Horizonte", "IN 004/2026-SEMAD"):
             self.assertIn(esperado, achatado)
         self.assertNotIn("CGM 01/2018", achatado)
         cab = next(row for row in valores if row and row[0] == "ITEM")
         total = next(row for row in valores if row[1] == "TOTAL (sem BDI)")
         self.assertEqual(total[cab.index("TOTAL R$")], 40.0)  # 4,00 (média... adotado) x 10
         self.assertEqual(valores[4][cab.index("TOTAL R$")], 40.0)
-        self.assertIn("IN 001/2022-SEMAD", P.texto(r))
+        self.assertIn("IN 004/2026-SEMAD", P.texto(r))
         self.assertIn("4,00", P.texto(r))
 
 

@@ -1,41 +1,86 @@
-
-
 JUSTIFICATIVA DO PREÇO REFERENCIAL
-(Instrução Normativa nº 001/2022 da Secretaria Municipal de Administração)
 
-I – Da descrição sintética do objeto da licitação e do orçamento disponível por item, por bloco ou conjunto de itens e do total.
-Contratação de Empresa para Execução de Terraplenagem, Pavimentação Asfáltica, Recuperação, Galerias de Águas Pluviais e Estrutura de Lançamento na Avenida João Leite no setor Santa Genoveva, em Goiânia/GO, conforme processo SEI nº 23.18.000001744-2.   
-II – Os parâmetros de pesquisa utilizados.
-As informações para elaboração/atualização da planilha orçamentária foram retiradas do Projeto de Execução.
-O valor previamente estimado pela Planilha Orçamentária é compatível com os valores praticados pelo mercado, tendo sido obedecidas o contido na Instrução Normativa nº 09/2023 do Tribunal de Contas dos Municípios, considerados os preços constantes das tabelas de referência DNIT/ SINAPI/GOINFRA, e cotações de mercado local para os insumos não constantes destas tabelas de referência citadas. 
-Para as cotações de mercado dos insumos não constantes de tais tabelas referenciais foram consideradas empresas do ramo, conforme pode ser constatado nos documentos comprobatórios apresentados. 
-Quanto aos preços dos materiais betuminosos, informamos que estes foram retirados da tabela da Agência Nacional de Produtos Asfálticos – ANP, obedecendo a seguinte ordem de proximidade: 1º estado, 2º região. Os preços foram acrescidos de ICMS 17%, PIS 0,65% e COFINS 3,00%, conforme Portaria DNIT nº 1977/2017. Quanto as alíquotas utilizadas informamos que: ICMS referem-se a alíquota de Goiás, PIS e COFINS referem-se a alíquotas retiradas da composição de BDI da GOINFRA. A memória de cálculo dos preços dos materiais betuminosos foi disponibilizada nos autos. 
-A composição de BDI utilizada pela SEINFRA obedece a Instrução Normativa nº 09/2023 do TCM-GO e Acórdão nº 2622/2013 TCU, com o ISS corrigido com alíquota compatível com o município, conforme § 3 do Art. 9º da Instrução Normativa nº 01/2022 da Secretaria Municipal de Administração.  
-III – O critério de julgamento utilizado.
-Admite-se na modalidade de licitação concorrência para contratação de obras e serviços de engenharia o critério de julgamento maior desconto.
-IV – O método estatístico aplicado para a definição do valor referencial (média, mediana ou menor preço)
-A planilha orçamentária não foi elaborada por método estatístico, sendo esta realizada conforme Projeto Executivo. 
-V – Motivação da metodologia utilizada, especialmente para a desconsideração de valores inconsistentes, inexequíveis ou excessivamente elevados, se aplicável, podendo ser complementada mediante remissão aos dados da Planilha de Exclusão de Preços.
-Pelo fato de se haver o projeto executivo, as informações foram retiradas do projeto executivo através do levantamento de quantitativos.
-VI – Motivação da escolha dos fornecedores, no caso da pesquisa direta de que trata o inciso IV do § 1º do art. 23 da Lei n. 14.133, de 2021.
-Não se aplica ao caso pois o § 1º do art. 23 da Lei n. 14.133 se refere a processo licitatório para aquisição de bens e contratação de serviços em geral.
+Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], art. 6º, incisos I a IX e §§ 1º e 2º.
 
+Processo SEI [CONFERIR]
 
+I – a descrição resumida do objeto e o valor estimado por item, por bloco de itens e o total, admitida remissão à Planilha de Formação de Preço Referencial (art. 7º, § 2º)
 
+[CONFERIR objeto, itens, blocos, valores e total. Indicar a planilha, se houver remissão.]
 
-VII – Conclusão apontando o preço referencial.
-Diante de todo o exposto e da metodologia adotada com base nos normativos pertinentes chegou-se ao preço referencial de R$ 13.124.519,22 — (treze milhões, cento e vinte e quatro mil, quinhentos e dezenove reais e vinte e dois centavos) para a presente contratação. 
-Goiânia aos 07 dias do mês de outubro do ano de 2026.
+II – a identificação do agente ou da equipe responsável pela pesquisa
 
+[NOME DO AGENTE OU DA EQUIPE] — [CONFERIR ato de designação, art. 5º].
 
+III – os parâmetros e as fontes utilizados, a justificativa de sua escolha e de seu uso combinado ou isolado, as datas de referência, de coleta e de acesso e a demonstração do cumprimento dos prazos aplicáveis, com justificativa específica:
+a) quando a pesquisa direta com fornecedores for utilizada como único parâmetro;
+b) quando forem utilizados menos de 3 (três) preços; e
+c) quando houver variações ou discrepâncias entre os preços coletados, após a exclusão dos inexequíveis e dos excessivamente elevados, para que o valor estimado da contratação reflita, tanto quanto possível, os preços praticados no mercado
 
+[CONFERIR parâmetros, fontes, combinações, datas e prazos. Motivar cada escolha e as hipóteses das alíneas a a c acima.]
 
+[ORIENTAÇÃO — não copiar para o documento: Para bens e serviços em geral, priorizar painéis e bancos oficiais (preferencialmente até 1 ano antes do edital) e contratações similares (até 1 ano antes da pesquisa). Justificar nos autos o afastamento dos parâmetros prioritários (art. 9º, §§ 4º e 5º). Registrar data e hora de acesso a mídia especializada, tabelas e sítios (art. 9º, § 1º, III). Na pesquisa direta, solicitar formalmente a no mínimo 3 fornecedores, com orçamentos dos 6 meses anteriores ao edital e justificativa de escolha (arts. 9º, § 1º, IV, e 11). Notas da base nacional: até 1 ano antes do edital (art. 9º, § 1º, V). Na contratação direta, usar o marco da autorização nos casos do art. 26, § 6º.]
 
+[ORIENTAÇÃO — não copiar para o documento: Para obras e serviços de engenharia, seguir a ordem dos arts. 15 e 16.
+1. SICRO para infraestrutura de transportes ou SINAPI para as demais obras e serviços de engenharia, com custo unitário até a mediana. Sem recursos da União, a GOINFRA ou outro sistema admitido pelo art. 16 pode ser usado no próprio inciso I. Com recursos da União, observar o art. 23, § 2º, da Lei nº 14.133/2021 e o instrumento de transferência (art. 16, § 2º).
+2. Mídia especializada, tabela aprovada pelo Executivo federal ou sítios admitidos, com dados atualizados e preferencialmente de até 1 ano antes do edital, registrando data e hora de acesso.
+3. Contratações públicas similares em execução ou concluídas até 1 ano antes da pesquisa.
+4. Base nacional de notas fiscais eletrônicas, com emissão até 1 ano antes do edital (art. 15, IV e § 6º).]
 
+[CONFERIR edição mais recente disponível e tecnicamente aplicável, competência, data-base, data de acesso e ajustes. Justificar edição anterior nos autos (art. 18, §§ 2º e 3º).]
 
+[ORIENTAÇÃO — não copiar para o documento: A atualização por índice exige fonte comprovada, observância da ordem e dos prazos, registro do período, índice e memória de cálculo. Preferir índices do DNIT para infraestrutura de transportes e INCC para edificações (arts. 15, § 2º, e 18, caput e § 1º).]
 
+[CONFERIR itens sem referência adequada.]
 
+[ORIENTAÇÃO — não copiar para o documento: Para esses itens, justificar cotações subsidiárias, solicitar a pelo menos 3 fornecedores na forma do art. 11 e obter cotações de até 6 meses antes do edital ou da autorização da contratação direta. Juntar documentos de origem, identificação, composição analítica de custos e justificativa técnica e do critério dos preços unitários (art. 17).]
+
+IV – quando houver licitação, o critério de julgamento, como menor preço ou maior desconto, e a forma de julgamento, por item, por grupo de itens ou pelo valor global
+
+[CONFERIR critério e forma de julgamento previstos para a licitação.]
+
+V – o método estatístico utilizado para definir o preço referencial (média, mediana ou menor preço)
+
+[CONFERIR método e memória por item.]
+
+[ORIENTAÇÃO — não copiar para o documento: Para bens e serviços em geral, conferir comparabilidade e contar uma única vez cada contratação. Comparar cada preço com a média dos demais. Acima de 130% ou abaixo de 75% dessa média há indício, a ser analisado com justificativa de exclusão ou manutenção nos autos. A exclusão só pelo percentual é vedada (arts. 20 e 21). Com menos de 3 preços, ampliar a pesquisa. Se impossível, justificar tentativas e dificuldades, preferir o menor preço válido e obter aprovação do agente do art. 6º, § 2º. Se escolhido outro valor, apresentar justificativa técnica específica. Para preço único, demonstrar compatibilidade com o mercado e deixar sem cálculo a média dos demais, o desvio padrão e o CV (art. 22, §§ 2º a 4º).]
+
+[ORIENTAÇÃO — não copiar para o documento: Calcular o CV com desvio padrão amostral (art. 3º, III e V). Usar média se CV ≤ 25% ou mediana se CV > 25%. O menor preço, independentemente do CV, exige baixa competição comprovada, exequibilidade e comparabilidade (art. 22, I a III). Se usados exclusivamente painéis ou bancos oficiais, respeitar a mediana do item nos sistemas consultados (art. 22, §§ 5º e 6º). É vedado adotar o maior preço ou somar o desvio padrão à média (art. 28, § 3º).]
+
+[ORIENTAÇÃO — não copiar para o documento: Em obras, indicar a composição do orçamento pelos arts. 15 e 16. A formação por esses parâmetros dispensa 3 cotações e o unitário fica limitado à mediana quando a fonte é SINAPI ou SICRO. Às cotações subsidiárias aplicam-se os métodos de cálculo no que couber (art. 23, caput e §§ 1º e 2º).]
+
+VI – a justificativa para adotar método de cálculo diferente dos previstos no art. 22, conforme seu § 1º
+
+[CONFERIR se foi usado método diverso. Se aplicável, motivar nos autos e registrar a aprovação prevista no art. 22, § 1º.]
+
+VII – a justificativa da escolha dos fornecedores, na pesquisa direta prevista no art. 23, § 1º, inciso IV, da Lei Federal nº 14.133, de 2021
+
+[CONFERIR fornecedores consultados, razões da escolha e registros da solicitação e das respostas (art. 11, § 2º, IV, e art. 17, II, se aplicável).]
+
+VIII – o preço referencial obtido
+
+R$ [CONFERIR valor] ([CONFERIR valor por extenso]).
+
+[ORIENTAÇÃO — não copiar para o documento: Para obras, anexar planilha com código, quando houver, descrição, unidade, quantidade, preço unitário, valores totais e fonte. Evitar unidade “verba”. Seu uso excepcional exige composição dos custos ou orçamento estimado. Demonstrar BDI e encargos sociais compatíveis, com percentuais e composições ou sistemas de origem. O art. 19, § 4º, veda reduzir o BDI à variação exclusiva do ISS. Manter a planilha em arquivo editável e juntar ART ou RRT assinada quando exigível (art. 19, I a III e §§ 1º a 6º).]
+
+[ORIENTAÇÃO — não copiar para o documento: Em aditivo sem preço unitário no contrato, aplicar a relação geral proposta/orçamento-base ao preço referencial ou de mercado vigente no aditamento. Demonstrar nos autos a manutenção da diferença percentual entre o valor global do contrato e o preço global de referência, sem redução em favor do contratado (art. 23, §§ 3º e 4º).]
+
+IX – a declaração de que o preço referencial é compatível com os valores praticados pelo mercado.
+
+Declaro que o preço referencial é compatível com os valores praticados pelo mercado. [CONFERIR evidências de compatibilidade.]
+
+Documentos e memória de cálculo (art. 6º, § 1º)
+
+[CONFERIR comprovantes de cada preço e memória de cálculo.]
+
+[ORIENTAÇÃO — não copiar para o documento: Anexar a Planilha de Formação de Preço Referencial quando o preço resultar de série de preços e a Planilha de Exclusão de Preços quando houver descarte. Identificar fonte, documento de origem, data-base e ajustes. Manter os arquivos editáveis e juntar as peças assinadas (art. 7º, caput e §§ 1º a 5º).]
+
+Goiânia, [CONFERIR data].
 
 [NOME DO RESPONSÁVEL TÉCNICO]
-Engenheiro(a) Civil — CREA [CONFERIR]
-Matrícula [CONFERIR]
+[CONFERIR cargo, matrícula, conselho e registro profissional, quando cabível]
+Assinatura de quem elaborou a JPR. Para obras, profissional legalmente habilitado e registrado no conselho competente (art. 19, caput).
+
+[NOME DA CHEFIA IMEDIATA OU DA AUTORIDADE QUE AUTORIZA A CONTRATAÇÃO]
+[CONFERIR cargo e matrícula]
+Aprovação por agente público distinto de quem elaborou a JPR (art. 6º, § 2º).

@@ -63,7 +63,7 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 | `sei_seinfra.py` | Tabela própria da SEINFRA para obras civis (preços e composições com coeficientes). |
 | `sei_ligante.py` | Preço dos ligantes asfálticos (ANP) e frete (Portaria DNIT 1.977/2017). |
 | `sei_recape.py` | Orçamento de recapeamento por m² (reconstrução, fresagem e recape, micro, lama), em Python. |
-| `sei_projetos_preco.py` | Preços de projetos (GOINFRA, SUDECAP, DER-MG, tabelas da unidade) e pesquisa pela IN 001/2022-SEMAD. |
+| `sei_projetos_preco.py` | Preços de projetos (GOINFRA, SUDECAP, DER-MG, tabelas da unidade) e pesquisa conforme a Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], arts. 20 a 22. |
 | `sei_plano.py` | Lê o uso do plano do Claude na página de uso, pelo Chrome do robô (aba própria, fechada no fim). |
 | `sei_tokens.py` | Soma os tokens das transcrições do Claude Code neste aparelho, por origem e modelo. |
 | `sei_preparar.py` | "Preparar no SEI": cria rascunho, edita por trocas exatas o conteúdo de documento ainda sem assinatura, escolhe a unidade de destino e para antes de enviar. |

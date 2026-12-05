@@ -1,5 +1,7 @@
 # Banco de exigências — semente (processos GERCON novos)
 
+As referências à IN 001/2022, revogada, reproduzem o fundamento histórico das exigências. As correspondências atuais seguem a Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], aplicável às pesquisas após a publicação, inclusive em processos em curso (arts. 33 a 35).
+
 Uma linha por exigência. "Fundamento" = o que o revisor citou (artigo da Lei 14.133 conferido no arquivo local quando marcado ✔). "Como foi atendida" = o que a GERCON fez (ou "pendente"/"não localizado").
 Siglas de origem: PGM (Procuradoria-Geral, PEAA), GERELA (SEMAD/Gerência de Elaboração de Projetos, TR e Editais), CCG (Comitê de Controle de Gastos), TCM-GO, GEREST/GERCON (revisão interna de orçamento de projetista).
 Processos: 05B = 23.18.000000119-8; PEC = 23.18.000001318-8; CIM = 25.18.000004802-0; BOT = Botafogo; JL = 23.18.000001744-2; PET = 26.18.000002529-8.
@@ -18,8 +20,8 @@ Processos: 05B = 23.18.000000119-8; PEC = 23.18.000001318-8; CIM = 25.18.0000048
 | 8 | Declaração de desnecessidade de desapropriação por profissional habilitado | PGM | PEC — Dilig. 451/2024, VII | IN TCM 9/2023 art. 7º VI | Despacho 379/2024 (áreas públicas APM 05 e APM 27) |
 | 9 | Orçamento detalhado, BDI e Encargos Sociais explícitos com composição; premissas do Anexo 1 da IN TCM | PGM | PEC — Dilig. 451/2024, X | art. 6º XXV "f" ✔; IN TCM 9/2023 art. 7º IX | Planilhas com abas BDI e Encargos |
 | 10 | Memórias de cálculo de quantitativos com equações, referências a pranchas e ilustrações | PGM | PEC — Dilig. 451/2024, XI | IN TCM 9/2023 | Memorial + relatório fotográfico (Anexo XVI) |
-| 11 | Certificar a ordem de parâmetros de preço (SINAPI/SICRO → GOINFRA ≤1 ano → mídia ≤6 meses → similares → NF → cotação ≥3) | PGM | PEC — Dilig. 451/2024, XII | IN SEMAD 001/2022 art. 8º; art. 23 § 2º ✔ | Justificativa do Preço (SEI 4622293) |
-| 12 | Justificativa do Preço com conteúdo mínimo (I–VII), assinada por CREA, colunas código/descrição/fonte, sem "verba" | PGM | PEC — Dilig. 451/2024, XIII–XIV | IN SEMAD 001/2022 art. 5º | Modelo "JUSTIFICATIVA DO PREÇO REFERENCIAL (IN 001/2022)" em todos os processos |
+| 11 | Certificar a ordem de parâmetros de preço (SINAPI/SICRO → GOINFRA ≤1 ano → mídia ≤6 meses → similares → NF → cotação ≥3) | PGM | PEC — Dilig. 451/2024, XII | IN SEMAD 001/2022 art. 8º; art. 23 § 2º ✔ (hoje IN 004/2026-SEMAD, art. 15, I a IV e § 1º, e arts. 16 e 17) | Justificativa do Preço (SEI 4622293) |
+| 12 | Justificativa do Preço com conteúdo mínimo (I–VII), assinada por CREA, colunas código/descrição/fonte, sem "verba" | PGM | PEC — Dilig. 451/2024, XIII–XIV | IN SEMAD 001/2022 art. 5º (hoje IN 004/2026-SEMAD, arts. 6º e 19, caput e §§ 1º e 2º) | Modelo "JUSTIFICATIVA DO PREÇO REFERENCIAL (IN 001/2022)" em todos os processos |
 | 13 | Certificar cronograma físico-financeiro adequado | PGM | PEC — Dilig. 451/2024, XV | IN TCM 9/2023 | Cronograma por lote |
 | 14 | Matriz de risco ou justificar a ausência | PGM | PEC — Dilig. 451/2024, XVI; Parecer 3776/2026 "i" | art. 18 X ✔; art. 22 ✔; IN SEMAD 005/2022; IN TCM 9/2023 art. 7º XV | Item 4.12 "Da análise de riscos" no ECO set/2026 |
 | 15 | ART/RRT de cada peça (arquitetura, hidrossanitário, elétrico, orçamento, sondagem) | PGM | PEC — Dilig. 451/2024, XVII | Lei 6.496/1977 (citada) | Pastas I e II |
@@ -63,16 +65,16 @@ Processos: 05B = 23.18.000000119-8; PEC = 23.18.000001318-8; CIM = 25.18.0000048
 
 | # | Exigência | Quem cobrou | Processo/doc | Fundamento | Como foi atendida |
 |---|---|---|---|---|---|
-| 36 | **Atualizar cotações com mais de 6 meses** da divulgação do edital | PGM | PEC — Parecer 3776/2026 "f" | IN SEMAD 001/2022 art. 8º "f" | R05 (set/2026) com cotações de jul–ago/2026. ⚠️ PET R12 com contatos de 2023/2024 |
+| 36 | **Atualizar cotações com mais de 6 meses** da divulgação do edital | PGM | PEC — Parecer 3776/2026 "f" | IN SEMAD 001/2022 art. 8º "f" (hoje IN 004/2026-SEMAD, art. 17, § 1º) | R05 (set/2026) com cotações de jul–ago/2026. ⚠️ PET R12 com contatos de 2023/2024 |
 | 37 | Prioridade SINAPI/SICRO (mediana); GOINFRA complementar; cotação só para o que não há em tabela | PGM (confirma) | PEC — Parecer 3776/2026 | art. 23 § 2º I e II ✔ | Já atendido |
-| 38 | Justificativa do preço referencial + **ART paga do orçamento** | PGM | CIM — Parecer 2442/2026 "f" | art. 86 § 2º II ✔; IN SEMAD 001/2022 | Justificativa juntada (CIM LAGO assinada) |
+| 38 | Justificativa do preço referencial + **ART paga do orçamento** | PGM | CIM — Parecer 2442/2026 "f" | art. 86 § 2º II ✔; IN SEMAD 001/2022 (hoje IN 004/2026-SEMAD, arts. 6º, 19, § 6º, e 27) | Justificativa juntada (CIM LAGO assinada) |
 | 39 | Trocar composições GOINFRA por SICRO/SINAPI equivalentes (classe A da ABC) | GERCON/GEREST | BOT — Manif. Técnica 004/2026 | art. 23 § 2º I ✔ | Projetista manteve GOINFRA para transporte urbano, com comparação SANEAGO/SP (velocidade 10–20 km/h) |
 | 40 | Preços divergentes da tabela SICRO/SINAPI do mês declarado | GERCON/GEREST | BOT — Manif. 004/2026 | art. 23 § 2º I ✔ | Corrigidos; itens sem SINAPI trocados por SUDECAP |
 | 41 | Empolamento 1,30 sem justificativa / inconsistente entre itens; usar t×km com peso específico DNIT/TCM | GERCON/GEREST | BOT — Manif. 004 e 011/2026 | referências DNIT/TCM | Corrigido |
 | 42 | Quantitativo da planilha ≠ memória de cálculo ≠ projeto (áreas, alturas, comprimentos, espessuras) | GERCON/GEREST | BOT — Manif. 011/2026 e análises "0XX/2026" | art. 18 § 1º IV ✔ | Respostas "R:" item a item, revisões R0x |
 | 43 | DT (distância de transporte) conforme mapa de deslocamentos; jazidas comprovadas | GERCON | BOT (Respostas Estrutura 2); PET (DT.pdf, sigmine) | memória de cálculo | Aba ANEXO/DT com prints de rota |
 | 44 | Reaproveitar material escavado/pedra de gabião antes de orçar jazida e bota-fora | GERCON | BOT — análises Leste-Oeste e Estrutura 2 | economicidade | Projetista: reaterro exige material de jazida (qualidade) |
-| 45 | Bases de preço com mais de 1 ano (SABESP set/2024, SANEAGO dez/2024) | achado interno | BOT — ORC geral R04 | IN SEMAD 001/2022 art. 8º "b" (≤ 1 ano) | pendente |
+| 45 | Bases de preço com mais de 1 ano (SABESP set/2024, SANEAGO dez/2024) | achado interno | BOT — ORC geral R04 | IN SEMAD 001/2022 art. 8º "b" (≤ 1 ano) (hoje IN 004/2026-SEMAD, art. 15, II, e art. 18, §§ 2º e 3º) | pendente |
 | 46 | Parcela de risco no valor estimado (integrada) com metodologia | prática GERCON | 05B (5,15% média de aditivos) | art. 22 caput ✔; art. 23 § 5º ✔ | Aba RISCOS |
 
 ## 6. Adesão a ata (CIM)

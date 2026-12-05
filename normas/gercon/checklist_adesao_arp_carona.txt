@@ -20,18 +20,17 @@ Documentos de Regularidade Fiscal e Jurídica da empresa beneficiária da ARP:
 (    ) Certidão Negativa de Débitos Federal.
 Justificativa: Demonstrando a necessidade efetiva do objeto pretendido, incluindo informações que fundamentem, por parâmetros sólidos, a quantidade e a destinação dos produtos ou serviços.
 Termo de Referência: contendo a especificação do objeto, incluindo a definição fundamentada das quantidades que se pretende aderir.
-Pesquisa de Preços de Mercado / Orçamentos: Demonstrando que os valores registrados estão em conformidade com os praticados pelo mercado, conforme dispõe a IN semad nº 001/2022, art. 7º, evidenciando a existência de vantagem econômica na adesão pretendida, de acordo com o estabelecido no Decreto 967/2022.
+Pesquisa de Preços de Mercado / Orçamentos. Demonstrar a compatibilidade dos valores da ata com o mercado e a vantagem econômica da adesão (Decreto 967/2022 e Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], art. 27). Indicar o desconto originalmente obtido e seu efeito na comparação, sem reaplicação automática. Usar os parâmetros do art. 9º ou do art. 15, conforme o objeto, e verificar a atualidade na data da decisão, que substitui o edital como marco temporal (art. 27, §§ 1º a 4º).
 Observar se os orçamentos apresentam a mesma descrição/ marca/ modelo dos itens constantes na ata.
-Observar a inclusão de, no mínimo, 3 (três) cotações, ou, justificativa assinada pelo gestor responsável e aprovada pela autoridade competente para a hipótese excepcional em que não for respeitada referido número mínimo (conforme IN semad nº 001/2022, art. 11, § 7º).
-Em caso, pesquisa direta com no mínimo 3 (três) fornecedores, materializada pela solicitação formal de cotação, preferencialmente por meio eletrônico, desde que seja apresentada justificativa da escolha desses fornecedores (IN n°001/2022, art.7°, Inciso IV, § 4°, incisos I, II, III e IV).
+Para bens e serviços em geral, ampliar se houver menos de 3 preços válidos. Se inviável, preferir o menor, justificar as tentativas e dificuldades, obter aprovação de agente distinto e apresentar justificativa técnica se o valor adotado diferir do menor (IN 004/2026-SEMAD, arts. 21, §§ 1º e 2º, e 22, § 2º). Em obras, observar os arts. 15 a 17 e 23, inclusive a dispensa de 3 cotações quando usados os parâmetros dos arts. 15 e 16.
+Quando houver pesquisa direta de bens e serviços, solicitar formalmente a pelo menos 3 fornecedores, justificar a escolha e conferir o prazo de 6 meses antes da decisão de adesão (arts. 9º, § 1º, IV, 11 e 27, §§ 3º e 4º).
 Certificar que, nas cotações apresentadas, os produtos e serviços cotados condizem com o que foi exigido pela Administração, evitando-se eventuais distorções de preço e contendo, no mínimo:
  descrição do objeto, valor unitário e total;
 número do Cadastro de Pessoa Física - CPF ou do Cadastro Nacional de Pessoa Jurídica - CNPJ do proponente;
 endereços físico e eletrônico e telefone de contato;
-data de emissão; e
-nome completo e identificação do responsável.
-É dispensável a realização prévia de pesquisa de mercado para adesão a atas de registro de preços do Município de Goiânia.
-Declaração de Compatibilidade de Preços: Declarar que os preços levantados durante a Pesquisa de Preços de Mercado garantem a melhor oferta e a contratação mais vantajosa para a Administração Pública, conforme IN semad Nº 001/2022 e Decreto 967/2022.
+data de emissão e validade mínima de 30 dias, salvo prazo diverso na solicitação; e
+identificação e assinatura do responsável pela proposta (art. 11, § 2º, II e III).
+Declaração de Compatibilidade de Preços. Integrar à JPR a declaração de compatibilidade dos preços com o mercado (art. 6º, IX, e art. 27). Juntar JPR com o conteúdo do art. 6º, I a IX, comprovantes e memória de cálculo, assinada por quem elaborou e aprovada pela chefia imediata ou autoridade que autoriza a contratação, em qualquer caso agente distinto (art. 6º, §§ 1º e 2º). Juntar as planilhas aplicáveis em arquivo editável e as versões formalizadas e assinadas (art. 7º).
 Pedido de Compra, Estimativa de Preço, Mapa de Preços (constando o nome das empresas nos orçamentos) e Nota de Pré-Empenho devidamente assinados. Atentar para que a nota de Pré-Empenho apresente valor compatível ao da Solicitação Financeira.
 Solicitação Financeira autorizada pelo titular da Secretaria Municipal de Finanças, constando Declaração do Ordenador de Despesas devidamente assinado pelo titular da Pasta, conforme estabelecido no art. 29 do Decreto Municipal nº 173/2024 e de acordo com a Lei Complementar nº 101/2000.
 Parecer Jurídico manifestando sobre a viabilidade da adesão ao objeto.

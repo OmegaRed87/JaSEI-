@@ -350,6 +350,16 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                 (valor := wsf.cell(r, cols[campo]).value) is not None and str(valor).strip() not in ("", "-", "–", "—")
                 for campo in (*obrigatorios, "codigo", "un") if campo in cols   # título de grupo traz "-" em código/un
             )
+            # 04/12/2026: unidade escrita na coluna própria ou indicada na descrição.
+            verba_un = re.fullmatch(r"(?:VB|VERBA)\s*\.?", norm(g("un")))
+            verba_desc = re.search(r"(?:\b(?:UN(?:ID(?:ADE)?)?\.?|EM)(?:\s*[:=]\s*|\s+)(?:VB|VERBA)\b"
+                                   r"|\(\s*(?:VB|VERBA)\s*\.?\s*\)|\[\s*(?:VB|VERBA)\s*\.?\s*\]"
+                                   r"|(?:^|[\s:–—-])(?:VB|VERBA)\s*\.?$)", norm(desc))
+            if servico and (verba_un or verba_desc):
+                coluna = "un" if verba_un else "descricao"
+                achar("atenção", ws.title, ws.cell(r, cols[coluna]).coordinate,
+                      f"item {item or '?'}: unidade verba: vedada em regra; uso excepcional só com a composição "
+                      "dos custos ou o orçamento estimado (IN 004/2026-SEMAD, art. 19, §§ 1º e 2º)")
             for campo in (*obrigatorios, "total"):
                 v = g(campo)
                 if campo in cols and v is None and wsf.cell(r, cols[campo]).data_type == "f":
@@ -498,7 +508,10 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                         achar("erro", ws.title, ws.cell(r, cols["unit"]).coordinate,
                               f"{ref}: {ofic[1]} {cod} {brl(unit)} na planilha, {brl(ref_of)} na tabela "
                               f"oficial ({ofic[2]}, {regime}, GO): {pct(abs(dif))} {'acima' if dif > 0 else 'abaixo'} "
-                              "da referência" + ("; confira se a cópia da tabela na biblioteca da unidade é de GO "
+                              "da referência" + (" (IN 004/2026-SEMAD, art. 23, § 1º: preço unitário limitado "
+                                                 "à mediana do item no SINAPI ou SICRO)"
+                                                 if dif > 0 and ofic[1] in ("SINAPI", "SICRO") else "")
+                              + ("; confira se a cópia da tabela na biblioteca da unidade é de GO "
                                                  "e do mês declarado" if "INS" in tabela else ""))
                         if ref_of and unit < 0.7 * ref_of:
                             achar("atenção", ws.title, ws.cell(r, cols["unit"]).coordinate,

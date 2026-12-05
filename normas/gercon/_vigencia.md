@@ -2,7 +2,7 @@
 
 **A Lei Federal nº 14.133/2021 é a lei principal da GERCON.** Licitação, contratação direta, contrato, aditivo,
 reajuste, reequilíbrio, matriz de riscos e instrução do processo se fundamentam nela e nas normas que a
-regulamentam (municipais: Decretos 963 a 967/2022 e 5.014/2023, IN 001/2022, 002/2022, 004/2022 e 005/2022-SEMAD,
+regulamentam (municipais: Decretos 963 a 967/2022 e 5.014/2023, IN 004/2026 (pesquisa de preços), 002/2022, 004/2022 e 005/2022-SEMAD,
 Portaria SEMAD 1284/2023; controle: IN TCM-GO 9/2023 e 15/2023, RA TCM-GO 32/2023, IN CGM 2/2022, OT CGM 001/2023;
 orçamento: Decreto 7.983/2013 e Acórdão TCU 2.622/2013).
 
@@ -16,11 +16,13 @@ orçamento: Decreto 7.983/2013 e Acórdão TCU 2.622/2013).
 | Lei 12.462/2011, arts. 1º a 47-A (RDC) | lei_12462_2011_rdc_revogada.txt | idem | idem |
 | Decreto federal 7.892/2013 (SRP) | — | Decreto 11.462/2023, art. 40, I | — |
 | IN TCM-GO 10/2015, Cap. II | in_tcmgo_10_2015.txt | IN TCM-GO 9/2023, art. 32 | o resto da IN 10/2015 segue |
+| IN 001/2022-SEMAD (pesquisa de preços) | in_001_2022_semad.txt | IN 004/2026-SEMAD, art. 34 (DOM 8917, 04/12/2026) | só pesquisa de preços feita antes de 04/12/2026 (atos preservados, IN 004/2026, art. 33, parágrafo único); pesquisa feita a partir de 04/12/2026, mesmo em processo em curso, segue a IN 004/2026 (art. 33): diga isso no texto |
 
 ## Alteradas ou superadas
 - Decreto 967/2022 (SRP Goiânia): alterado pelo Decreto 5.014/2023 (adesão, art. 10, art. 26) — cite os dois.
 - IN CGM 002/2016 (obras): feita para a Lei 8.666; para a 14.133 valem a IN CGM 2/2022, a OT CGM 001/2023 e a IN 004/2022-SEMAD.
-- IN CGM 01/2018 (pesquisa de preços): superada, no que se sobrepõe, pela IN 001/2022-SEMAD (mais nova e específica), com a RA TCM-GO 32/2023 e a IN TCM-GO 9/2023.
+- IN CGM 01/2018 (pesquisa de preços): superada, no que se sobrepõe, pela IN 004/2026-SEMAD (mais nova e específica), com a RA TCM-GO 32/2023 e a IN TCM-GO 9/2023.
+- O que mudou da IN 001/2022 para a IN 004/2026-SEMAD (04/12/2026): JPR com 9 incisos (art. 6º) e aprovação por agente distinto de quem elaborou (§ 2º); Planilha de Formação e Planilha de Exclusão de Preços em arquivo editável (art. 7º); exclusão por afastamento da média dos demais (> 130 % ou < 75 % é indício; decidir com justificativa, vedado excluir só pelo percentual — art. 21), e não mais média ± desvio padrão; média se CV ≤ 25 %, mediana se > 25 % (art. 22); obras: GOINFRA entra no inciso I com SINAPI/SICRO quando não há recurso da União (art. 15, § 1º), atualização por DNIT/INCC (art. 15, § 2º, e art. 18), "verba" vedada em regra (art. 19, §§ 1º e 2º), BDI não reduzido só ao ISS (art. 19, § 4º), preço ≤ mediana SINAPI/SICRO (art. 23, § 1º) e preço novo de aditivo pela relação geral proposta/orçamento-base (art. 23, §§ 3º e 4º); vedado adotar o maior preço ou média + desvio padrão (art. 28, § 3º).
 - Guia de riscos do DNIT de 2013: substituído pelo de 2024 (dnit_guia_riscos_empreendimentos_2024.txt).
 
 ## Erros que já apareceram em documentos da unidade (não repita)

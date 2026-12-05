@@ -24,19 +24,19 @@ ITEM
  | O TR, PB ou PE deve estar assinado pela autoridade competente. No mínimo, deve existir o Termo de Referência, contendo: a) Definição do objeto, quantitativos e prazo. b) Fundamentação da contratação (referência ao ETP ou extrato de partes não sigilosas). c) Descrição da solução (ciclo de vida). d) Requisitos da contratação. e) Modelo de execução e Modelo de gestão do contrato. f) Critérios de medição e pagamento. g) Estimativas de valor (preços unitários referenciais, memórias de cálculo, documentos suporte) em documento separado e classificado. h) Adequação orçamentária. i) Para compras: Especificação do produto (requisitos de qualidade, rendimento, segurança), locais e regras de recebimento, e garantia exigida.
  | 04
  | Pesquisa de Preços (Estimativa de Despesa e Preço Referencial)
- | Art. 72, II, Art. 23 da Lei nº 14.133/21; IN nº 001/2022 - SEMAD
+ | Art. 72, II, Art. 23 da Lei nº 14.133/21; Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], art. 26
  |
- | Estimativa de despesa calculada por pesquisa de preços compatível com valores de mercado. Deve ser utilizada a maior quantidade possível de parâmetros, combinando-os:  Mediana de custos no PNCP (painel de preços ou banco de preços em saúde). • Contratações similares (1 ano anterior).• Dados de pesquisa em mídia especializada, tabelas oficiais ou sítios eletrônicos (com data/hora de acesso). • Pesquisa direta com no mínimo 3 fornecedores (justificativa de escolha obrigatória). • Pesquisa na base nacional de notas fiscais eletrônicas (1 ano anterior). Atenção (prazo dos preços): Para fontes I, III e IV (da IN 001/2022), os preços não podem ultrapassar 6 meses da data da autorização da contratação direta.
+ | Para bens e serviços em geral, priorizar painéis e bancos oficiais (dados preferencialmente de até 1 ano antes da autorização) e contratações similares (1 ano anterior à pesquisa). Justificar a falta de fonte prioritária. Mídia, tabelas e sítios com dados atualizados, preferencialmente de até 1 ano antes da autorização, e registro de data e hora de acesso. Solicitar formalmente a pelo menos 3 fornecedores na pesquisa direta, com justificativa de escolha e cotações de até 6 meses antes da autorização. Notas da base nacional de até 1 ano antes da autorização (arts. 9º a 12 e 26, § 6º). Aplicar as fontes do Capítulo III e, se insuficientes, justificar a impossibilidade e comprovar os preços do proponente conforme art. 26, §§ 1º a 4º. Nas dispensas em razão do valor, a formação do preço pode coincidir com a seleção mediante solicitação formal de cotações, exceto na dispensa eletrônica (art. 26, § 5º). A atualização por índice não restabelece a validade de cotação vencida (art. 26, § 7º).
  | 05
  | Justificativa do Preço Referencial (JPR)
- | Art. 72, VII, Lei 14.133/21; Art. 5º da IN nº 001/2022 - SEMAD
+ | Art. 72, VII, Lei 14.133/21; IN 004/2026-SEMAD, arts. 6º, 7º e 20 a 22
  |
- | O processo de pesquisa de preços será finalizado com a Justificativa do Preço Referencial, que deve conter: • Descrição sintética do objeto e orçamento disponível. • Parâmetros de pesquisa utilizados. • Critério de julgamento (média, mediana ou menor preço) e motivação do método estatístico. • Motivação para exclusão de valores inconsistentes, inexequíveis (inferior a 75% da média) ou excessivamente elevados (superior a 130% da média). • Conclusão apontando o preço referencial obtido e declaração de compatibilidade com o mercado. (Para obras/serviços de engenharia, a JPR deve ser elaborada e assinada por profissional registrado no CREA).
+ | Juntar JPR com o conteúdo do art. 6º, I a IX, comprovantes e memória de cálculo, assinada por quem elaborou e aprovada pela chefia imediata ou autoridade que autoriza a contratação, em qualquer caso agente distinto (art. 6º, §§ 1º e 2º). Juntar as planilhas aplicáveis em arquivo editável e as versões formalizadas e assinadas (art. 7º). Para bens e serviços, comparar cada preço com a média dos demais (indícios acima de 130% ou abaixo de 75%). Justificar exclusões e manutenções, vedada a exclusão só pelo percentual. Ampliar se restarem menos de 3 preços, ou justificar a exceção e obter aprovação. Usar média com CV até 25% e mediana acima desse valor, observadas as hipóteses de menor preço, o teto da mediana quando se usam apenas painéis e as demais disposições dos arts. 20 a 22.
  | 06
  | Documentação Específica para Obras e Serviços de Engenharia
- | IN nº 001/2022 - SEMAD e Legislação de Engenharia
+ | IN 004/2026-SEMAD, arts. 15 a 19, 23 e 26, § 6º
  |
- | Se for o caso: Projeto Básico/Termo Referencial e Orçamento Básico devem ser acompanhados de RRT e/ou ART devidamente assinadas pelos profissionais responsáveis. Na pesquisa de preços, deve-se seguir a ordem prioritária de sistemas referenciais de custos (SINAPI/SICRO, GOINFRA/Tabelas Oficiais).
+ | Para obras e serviços de engenharia, seguir a ordem do art. 15: SICRO para infraestrutura de transportes ou SINAPI para as demais obras, com custo unitário até a mediana. Sem recursos da União, GOINFRA ou outro sistema do art. 16 no próprio inciso I. Em seguida, mídia especializada, tabela federal ou sítios com dados atualizados e preferencialmente de até 1 ano antes da autorização, contratações similares de até 1 ano antes da pesquisa e notas da base nacional de até 1 ano antes da autorização (art. 26, § 6º). Usar edição mais recente disponível e aplicável ou justificar edição anterior (art. 18, §§ 2º e 3º). Cotações subsidiárias só para itens sem referência adequada, solicitadas a pelo menos 3 fornecedores, com até 6 meses antes da autorização, composição, justificativa e comprovantes (art. 17). JPR assinada por profissional habilitado. Juntar ART/RRT assinada quando exigível (art. 19, caput e § 6º). Aplicar o teto da mediana para o unitário SINAPI/SICRO (art. 23, § 1º).
  | 07
  | Parecer Jurídico e Pareceres Técnicos
  | Art. 72, III, da Lei n. 14.133/21
@@ -51,7 +51,7 @@ ITEM
  | Peças de Organização Orçamentária
  | Normativas Internas (SEMAD)
  |
- | Juntar Pedido de Compra, Estimativa de Preço, Mapa de Preços, Nota de Pré-empenho e Planilha de Formação de Preços (assinados pela autoridade competente).
+ | Juntar Pedido de Compra, Estimativa de Preço, Mapa de Preços e Nota de Pré-empenho. Observar as assinaturas e os arquivos editáveis das planilhas de pesquisa (art. 7º).
  | 10
  | Divulgação do Aviso de Contratação Direta (Eletrônica)
  | Art. 75, §3º, da Lei n. 14.133/21; IN nº 002/2022 - SEMAD

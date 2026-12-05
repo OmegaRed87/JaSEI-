@@ -1,7 +1,7 @@
 """Preços de referência para contratar projetos e consultoria (topografia, sondagem, projeto por m² ou por km).
 
 Junta as fontes num índice (tabelas/analitico/PROJETOS.json), busca por palavras e monta a pesquisa de preços
-(critério da Instrução Normativa SEMAD nº 001, de 29 de janeiro de 2022 [IN 001/2022-SEMAD], art. 11).
+(critério da Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], arts. 20 a 22).
 Compara sempre CUSTO SEM BDI: quem informa o fator tem o preço convertido; quem não informa fica fora da média
 e é avisado.
 Uso: python sei_projetos_preco.py buscar "projeto geométrico" [unidade]"""
@@ -16,12 +16,13 @@ import sys
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime
+from fractions import Fraction
 from pathlib import Path
 
 import sei_tabelas as T
 from sei_orcamento import r2
 
-NORMA = "Instrução Normativa SEMAD nº 001, de 29 de janeiro de 2022 [IN 001/2022-SEMAD]"
+NORMA = "Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD]"
 TRAVA = "/tmp/claude-1000/sei-pesado.lock"          # LibreOffice e planilhas grandes: um arquivo pesado por vez
 ARQ = {"SUDECAP_CONSULTORIA": "7-DIVERSAS/SUDECAP/2026-07/2026.07_tabela_consultoria_onerada.xls",
        "DERMG": "7-DIVERSAS/DERMG/202607_CENTRAL_SEM_DESONERACAO_XLS_SERVICOS.xlsx",
@@ -318,10 +319,7 @@ def _sem_bdi(fonte, p, unidade, indexados):
 
 def pesquisa(itens):
     """Monta a pesquisa. itens = [{servico, unidade, quantidade, precos: {fonte: (código, valor[, sem_bdi])}}].
-    Tudo é comparado SEM BDI. Critério (IN 001/2022-SEMAD, art. 11): com 3 ou mais preços, média se os preços são
-    homogêneos (coeficiente de variação abaixo de 25 %, §1º e art. 2º, VI) e mediana se heterogêneos (§2º e art. 2º,
-    VII); com menos de 3, só excepcionalmente e com justificativa nos autos, o menor preço (§7º). Não descarta preço
-    inexequível ou excessivamente elevado (art. 11, §§ 5º e 6º): isso fica para o servidor, com justificativa.
+    Compara custos sem BDI e sinaliza indícios para análise nos autos (IN 004/2026-SEMAD, arts. 20 a 22).
     Devolve {linhas, total, alertas, base}; o total é sem BDI (somar o BDI do orçamento)."""
     d = carregar() or {}
     indexados = {(i["fonte"], i["codigo"]): i for i in d.get("itens", [])}
@@ -339,29 +337,56 @@ def pesquisa(itens):
                 alertas.append(f"{nome}: {aviso}")
                 sinais.append(f"{rot} {cod}: fora da média")
             ps.append({"fonte": fonte, "codigo": cod, "valor": float(valor),
-                       "sem_bdi": None if sem is None else r2(sem), "na_media": sem is not None})
+                       "sem_bdi": None if sem is None else (r2(sem) or sem), "na_media": sem is not None,
+                       "media_demais": None, "afastamento": None, "indicio": None})
             if f.get("regional"):
                 sinais.append(f"preço regional: {f['regional']} ({rot})")
             if f.get("rascunho"):
                 sinais.append(f"rascunho da unidade ({rot})")
-        v = [p["sem_bdi"] for p in ps if p["na_media"]]
+        validos = [p for p in ps if p["na_media"]]
+        v = [Fraction(str(p["sem_bdi"])) for p in validos]
+        soma = sum(v)
+        media = soma / len(v) if v else None
+        # 04/12/2026: o afastamento é a diferença percentual em relação à média dos demais.
+        if len(v) >= 2:
+            for i, p in enumerate(validos):
+                media_demais = (soma - v[i]) / (len(v) - 1)
+                afastamento = (v[i] / media_demais - 1) * 100
+                p["media_demais"], p["afastamento"] = float(media_demais), float(afastamento)
+                if afastamento > 30:
+                    p["indicio"] = "indício de preço excessivamente elevado"
+                elif afastamento < -25:
+                    p["indicio"] = "indício de preço inexequível"
+                if p["indicio"]:
+                    rot = FONTES.get(p["fonte"], {}).get("rotulo", p["fonte"])
+                    sinal = f"{rot} {p['codigo']}: {p['indicio']} (art. 21, II)"
+                    sinais.append(sinal)
+                    alertas.append(f"{nome}: {sinal}: decidir a exclusão com justificativa nos autos "
+                                   "(art. 21, III; vedada a exclusão só pelo percentual)")
+        variancia = statistics.variance(v, media) if len(v) >= 2 else None
+        desvio = math.sqrt(variancia) if variancia is not None else None
+        cv = desvio / float(media) * 100 if desvio is not None else None
         linha = {"servico": nome, "unidade": it.get("unidade"), "quantidade": it.get("quantidade"), "precos": ps,
-                 "n": len(v), "sinais": sinais, "media": r2(sum(v) / len(v)) if v else None,
-                 "mediana": r2(statistics.median(v)) if v else None, "menor": min(v) if v else None}
+                 "n": len(v), "sinais": sinais, "media": r2(float(media)) if v else None,
+                 "mediana": r2(float(statistics.median(v))) if v else None, "menor": float(min(v)) if v else None}
+        linha.update(desvio_padrao=desvio, cv=cv)
         if len(v) >= 3:
-            # shortcut: desvio padrão amostral (a norma não diz qual) e CV exatamente 25 % tratado como heterogêneo
-            cv = statistics.stdev(v) / statistics.mean(v) * 100
-            if cv < 25:
+            # CV <= 25% equivale a variância <= (média / 4)², sem arredondar o limite.
+            if variancia <= (media / 4) ** 2:
                 linha["adotado"], linha["criterio"] = linha["media"], "média"
             else:
                 linha["adotado"], linha["criterio"] = linha["mediana"], "mediana"
-                alertas.append(f"{nome}: preços heterogêneos (coeficiente de variação {cv:.0f} %, acima de 25 %); "
-                               f"adotada a mediana, {NORMA}, art. 11, § 2º. Preços fora de média ± desvio padrão "
-                               "podem ser desconsiderados com justificativa nos autos (art. 11, §§ 5º e 6º)")
+                alertas.append(f"{nome}: preços heterogêneos (coeficiente de variação {_fmt(cv)} %); "
+                               f"adotada a mediana ({NORMA}, art. 22, II)")
         elif v:
             linha["adotado"], linha["criterio"] = linha["menor"], "menor preço"
-            alertas.append(f"{nome}: menos de três referências ({len(v)}); adotado o menor preço, só admitido com "
-                           f"justificativa nos autos ({NORMA}, art. 11, § 7º)")
+            alertas.append(f"{nome}: menos de três referências ({len(v)}). Ampliar a pesquisa (art. 21, § 1º). "
+                           f"Se impossível, menor preço excepcionalmente ({NORMA}, art. 22, § 2º): justificar as "
+                           "tentativas e dificuldades nos autos, obter aprovação da autoridade do art. 6º, § 2º "
+                           "e apresentar justificativa técnica específica se o valor adotado diferir do menor.")
+            if len(v) == 1:
+                alertas.append(f"{nome}: demonstrar nos autos a compatibilidade do preço único com o mercado "
+                               "(art. 22, § 4º)")
         else:
             linha["adotado"], linha["criterio"] = None, None
             alertas.append(f"{nome}: sem preço de referência")
@@ -373,7 +398,7 @@ def pesquisa(itens):
 
 
 def planilha(resultado, destino):
-    """Grava a pesquisa em .xlsx no molde da unidade: um serviço por linha, uma coluna por fonte (preço sem BDI),
+    """Grava as planilhas editáveis (IN 004/2026-SEMAD, arts. 7º e 20 a 22): um serviço por linha, uma coluna por fonte (preço sem BDI),
     média, mediana, menor, adotado, critério, total e observações; alertas na aba ALERTAS. Devolve o caminho."""
     import openpyxl
     from openpyxl.styles import Alignment, Font
@@ -381,13 +406,13 @@ def planilha(resultado, destino):
     fontes += sorted({p["fonte"] for l in resultado["linhas"] for p in l["precos"]} - set(FONTES))
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "PESQUISA"
-    ws["A1"] = "PESQUISA DE PREÇOS DE REFERÊNCIA"
+    ws.title = "FORMACAO"
+    ws["A1"] = "PLANILHA DE FORMAÇÃO DE PREÇO REFERENCIAL"
     ws["A1"].font = Font(bold=True, size=13)
-    ws["A2"] = ("Valores em R$, custo sem BDI (somar o BDI do orçamento). Critério: IN 001/2022-SEMAD, art. 11 "
-                "(média se homogêneos, mediana se heterogêneos, 3 ou mais preços).")
-    cab = ["ITEM", "SERVIÇO", "UNID", "QUANT."] + [FONTES.get(f, {}).get("rotulo", f) for f in fontes] + \
-          ["MÉDIA", "MEDIANA", "MENOR", "ADOTADO", "CRITÉRIO", "TOTAL R$", "OBSERVAÇÕES"]
+    ws["A2"] = f"Valores em R$, custo sem BDI. {NORMA}, art. 7º, § 2º, e arts. 20 a 22."
+    cab = (["ITEM", "SERVIÇO", "UNID", "QUANT."] + [FONTES.get(f, {}).get("rotulo", f) for f in fontes]
+           + ["MÉDIA", "MEDIANA", "MENOR", "DESVIO PADRÃO", "CV (%)", "ADOTADO", "CRITÉRIO",
+              "TOTAL R$", "OBSERVAÇÕES"])
     ws.append([])
     ws.append(cab)
     for c in ws[4]:
@@ -396,18 +421,38 @@ def planilha(resultado, destino):
         por = {p["fonte"]: p for p in l["precos"]}
         ws.append([n, l["servico"], l["unidade"], l["quantidade"]]
                   + [por[f]["sem_bdi"] if f in por and por[f]["na_media"] else None for f in fontes]
-                  + [l["media"], l["mediana"], l["menor"], l["adotado"], l["criterio"], l["total"],
+                  + [l["media"], l["mediana"], l["menor"], l.get("desvio_padrao"), l.get("cv"), l["adotado"], l["criterio"], l["total"],
                      "; ".join(l["sinais"])])
-    ws.append([None, "TOTAL (sem BDI)"] + [None] * (len(fontes) + 7) + [resultado["total"]])
+    ws.append([None, "TOTAL (sem BDI)"] + [None] * (len(cab) - 4) + [resultado["total"]])
     ws.cell(ws.max_row, 2).font = Font(bold=True)
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
-    for linha in ws.iter_rows(min_row=5, min_col=5, max_col=4 + len(fontes) + 6):
+    for linha in ws.iter_rows(min_row=5, min_col=5, max_col=len(cab) - 1):
         for c in linha:
             if isinstance(c.value, (int, float)):
                 c.number_format = "#,##0.00"
     ws.column_dimensions["B"].width = 60
     ws.column_dimensions[openpyxl.utils.get_column_letter(len(cab))].width = 60
+    if any(p.get("indicio") for l in resultado["linhas"] for p in l["precos"]):
+        ex = wb.create_sheet("EXCLUSAO")
+        ex.append(["PLANILHA DE EXCLUSÃO DE PREÇOS"])
+        ex["A1"].font = Font(bold=True, size=13)
+        ex.append(["IN 004/2026-SEMAD, art. 7º, § 3º, e art. 21, II e III. "
+                   "Limites de afastamento: abaixo de -25% e acima de +30%. Decisão a registrar nos autos."])
+        ex.append(["ITEM", "SERVIÇO", "UNID", "QUANT.", "FONTE", "CÓDIGO", "PREÇO SEM BDI",
+                   "MÉDIA DOS DEMAIS", "AFASTAMENTO (%)", "OBSERVAÇÃO"])
+        for c in ex[3]:
+            c.font = Font(bold=True)
+        for n, l in enumerate(resultado["linhas"], 1):
+            for p in l["precos"]:
+                fonte = FONTES.get(p["fonte"], {}).get("rotulo", p["fonte"])
+                obs = p.get("indicio") or ("sem indício" if p["na_media"] else "fora do cálculo (sem custo comparável)")
+                ex.append([n, l["servico"], l["unidade"], l["quantidade"], fonte, p["codigo"],
+                           p["sem_bdi"], p.get("media_demais"), p.get("afastamento"), obs])
+                for c in ex[ex.max_row][6:9]:
+                    c.number_format = "#,##0.00"
+        for col, largura in zip("ABCDEFGHIJ", (8, 45, 12, 12, 26, 18, 18, 22, 22, 48)):
+            ex.column_dimensions[col].width = largura
     al = wb.create_sheet("ALERTAS")
     al.column_dimensions["A"].width = 120
     for a in resultado["alertas"] or ["Sem alertas."]:
@@ -420,7 +465,7 @@ def planilha(resultado, destino):
 
 def texto(resultado):
     """A pesquisa em texto simples (uma linha por serviço, alertas no fim)."""
-    cab = ["📋 PESQUISA DE PREÇOS (custo sem BDI) - critério: IN 001/2022-SEMAD, art. 11", ""]
+    cab = [f"📋 PESQUISA DE PREÇOS (custo sem BDI) - {NORMA}, arts. 20 a 22", ""]
     blocos = []
     for l in resultado["linhas"]:
         adot = ("sem preço" if l["adotado"] is None

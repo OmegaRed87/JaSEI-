@@ -1,12 +1,22 @@
 # Conferências de orçamento e licitação da GERCON
 
+Na pesquisa de preços, aplique a Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD]. A norma se aplica às pesquisas realizadas após a entrada em vigor em 04/12/2026, inclusive em processos em curso. Atos regularmente praticados sob a IN 001/2022, revogada, ficam preservados (arts. 33 a 35).
+
 ## Conferências da GERCON
 
 **Orçamento** (elaboração, análise ou revisão; Decreto 7.983/2013 e Lei 14.133/2021, art. 23):
 - tabelas de referência e datas-base declaradas (SICRO, SINAPI, GOINFRA, ANP para betuminosos) e se os preços batem com a tabela e o mês declarados; códigos inexistentes ou de outra tabela;
 - BDI pela fórmula e pelos parâmetros do Acórdão TCU 2.622/2013; BDI reduzido para fornecimento de materiais e equipamentos (Súmula TCU 253);
 - encargos sociais coerentes com a desoneração adotada; orçamento onerado × desonerado e a declaração de vantajosidade;
-- composições próprias: insumos, coeficientes e soma; cotações (mínimo de três, mapa de cotação, data da cotação até 6 meses antes da divulgação do edital — IN 001/2022-SEMAD e Lei 14.133/2021, art. 23);
+- Composições próprias com insumos, coeficientes e soma.
+- Cotações subsidiárias apenas para itens sem referência adequada, com composição e justificativa técnica, documentos de origem e solicitação a pelo menos 3 fornecedores. Conferir o prazo de até 6 meses antes do edital ou da autorização da contratação direta (IN 004/2026-SEMAD, art. 17, I a III e §§ 1º a 3º).
+- JPR com os incisos I a IX, os comprovantes e a memória de cálculo. Conferir assinatura de quem elaborou e aprovação por agente distinto, chefia imediata ou autoridade que autoriza a contratação (art. 6º, §§ 1º e 2º).
+- Planilha de Formação de Preço Referencial para série de preços e Planilha de Exclusão de Preços quando houver descarte, com fontes, datas-base, ajustes e arquivos editáveis, além das peças formalizadas e assinadas (art. 7º, caput e §§ 1º a 5º).
+- Ordem dos parâmetros em obras (art. 15, I a IV e § 1º): SICRO ou SINAPI até a mediana, com GOINFRA ou outro sistema do art. 16 no inciso I se não houver recursos da União → mídia especializada, tabela federal ou sítios admitidos → contratações similares → base nacional de notas fiscais.
+- Edição mais recente disponível e tecnicamente aplicável, com competência, data-base, acesso e ajustes, ou justificativa técnica para edição anterior (art. 18, §§ 2º e 3º).
+- Unidade “verba” vedada em regra. Conferir composição dos custos ou orçamento estimado na hipótese excepcional (art. 19, §§ 1º e 2º).
+- BDI e encargos compatíveis e detalhados. Conferir se o BDI não foi reduzido apenas pela variação do ISS (art. 19, §§ 3º a 5º).
+- Aditivo sem preço unitário no contrato: aplicar a relação geral proposta/orçamento-base ao preço referencial ou de mercado vigente no aditamento e demonstrar que o desconto global não foi reduzido em favor do contratado (art. 23, §§ 3º e 4º).
 - quantitativos com memória de cálculo rastreável ao projeto; custo do projeto executivo quando a contratada o elaborar;
 - **valor total igual em todas as peças** (orçamento, resumo, Projeto Básico, minuta do edital e do contrato, deliberação do Comitê de Gastos) e data do orçamento estimado na minuta do contrato.
 **TR / ETP / Projeto Básico** (Lei 14.133/2021, art. 6º, XXIII e XXV, art. 18, § 1º): siga a estrutura do Projeto Básico padrão (`modelos/gercon/LEIA-ME.md`); confira objeto, justificativa, parcelamento (Súmula TCU 247), regime de execução (Acórdão 1.977/2013), qualificação técnica e parcelas de maior relevância (Súmula TCU 263), qualificação econômico-financeira com índices definidos e justificados (art. 69; Súmula TCU 289, no manual do TCU), garantias, prazos, matriz de riscos coerente com o texto (desapropriações e frentes liberadas), reajuste, critérios de medição e pagamento e licença ambiental vigente.

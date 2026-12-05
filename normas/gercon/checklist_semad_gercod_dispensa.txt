@@ -91,28 +91,15 @@ Fone: (62) 3524-4048                                                            
                    de Responsabilidade Técnica - ART devidamente assinadas pelos profissionais
                    responsáveis.
 
-                   Estimativa de despesa, que deverá ser calculada estabelecida a partir do procedimento de
-                   pesquisa de preços, conforme art. 23 da Lei nº 14.133, de 01 de abril de 2021 e Instrução
-                   Normativa nº 01, de 29 de janeiro de 2022, editada pela Secretaria Municipal de
-                   Administração.
+      07           Estimativa de despesa e justificativa de preço (art. 23 e art. 72, II e VII, da Lei nº
+                   14.133/2021 e Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], art. 26).
 
-                   O processo administrativo de pesquisa de preços será finalizado com o documento
-                   denominado Justificativa do Preço Referencial, consubstanciado em sucinto relatório
-                   descritivo da via percorrida na busca por uma cesta de preços aceitável até a definição do
-                   preço referencial.
+                   Para bens e serviços em geral, priorizar painéis e bancos oficiais (dados preferencialmente de até 1 ano antes da autorização) e contratações similares (1 ano anterior à pesquisa). Justificar a falta de fonte prioritária. Mídia, tabelas e sítios com dados atualizados, preferencialmente de até 1 ano antes da autorização, e registro de data e hora de acesso. Solicitar formalmente a pelo menos 3 fornecedores na pesquisa direta, com justificativa de escolha e cotações de até 6 meses antes da autorização. Notas da base nacional de até 1 ano antes da autorização (arts. 9º a 12 e 26, § 6º).
 
-      07           Pesquisa de preços mediante utilização das seguintes fontes:
+                   Aplicar as fontes do Capítulo III e, se insuficientes, justificar a impossibilidade e comprovar os preços do proponente conforme art. 26, §§ 1º a 4º. Nas dispensas em razão do valor, a formação do preço pode coincidir com a seleção mediante solicitação formal de cotações, exceto na dispensa eletrônica (art. 26, § 5º). A atualização por índice não restabelece a validade de cotação vencida (art. 26, § 7º).
 
-                       •    Composição de custos unitários menores ou iguais à mediana do item
-                            correspondente no painel para consulta de preços ou no banco de preços em
-                            saúde disponíveis no Portal Nacional de Contratações Públicas (PNCP), observado
-                            o índice de atualização de preços correspondente;
-                       •    Contratações similares realizadas pela Administração Pública, em execução ou
-                            concluídas no período de 1 (um) ano anterior à data da pesquisa de preços,
-                            inclusive mediante sistema de registro de preços, observado o índice de
-                            atualização de preços correspondente;
-                       •    Dados de pesquisa publicada em mídia especializada, de tabela de referência
-                            formalmente aprovada pelo Poder Executivo federal, estadual ou municipal, e de
+                   Para bens e serviços, comparar cada preço com a média dos demais (indícios acima de 130% ou abaixo de 75%). Justificar exclusões e manutenções, vedada a exclusão só pelo percentual. Ampliar se restarem menos de 3 preços, ou justificar a exceção e obter aprovação. Usar média com CV até 25% e mediana acima desse valor, observadas as hipóteses de menor preço, o teto da mediana quando se usam apenas painéis e as demais disposições dos arts. 20 a 22.
+
 Palácio das Campinas - Venerando de Freitas Borges (Paço Municipal)
 Avenida do Cerrado nº 999, Bloco C, Térreo. Park Lozandes – Goiânia – GO - CEP: 74884-900
 Fone: (62) 3524-4048                                                                                    21
@@ -123,53 +110,11 @@ Fone: (62) 3524-4048                                                            
                                                                                Secretaria Municipal de Administração
                                                                                           Gerência de Compras Diretas
 
-                           sítios eletrônicos especializados ou de domínio amplo, desde que contenham a
-                           data e a hora de acesso;
-                       • Pesquisa direta com no mínimo 3 (três) fornecedores, materializada pela
-                           solicitação formal de cotação, preferencialmente por meio eletrônico, desde que
-                           seja apresentada justificativa da escolha desses fornecedores;
-                       • Pesquisa na base nacional de notas ficais eletrônicas, desde que a data das notas
-                           ficais esteja compreendida no período de até 1 (um) ano anterior à data de
-                           divulgação do edital, observado o índice de atualização de preços correspondente.
-                   Obs. 1: Deverá ser utilizada a maior quantidade possível de parâmetros de pesquisa
-                   previstos neste dispositivo, compondo uma cesta de preços, sendo demonstrado na
-                   Planilha de Formação de Preços.
+      08           Pesquisa de preços para obras e serviços de engenharia
+                   Para obras e serviços de engenharia, seguir a ordem do art. 15: SICRO para infraestrutura de transportes ou SINAPI para as demais obras, com custo unitário até a mediana. Sem recursos da União, GOINFRA ou outro sistema do art. 16 no próprio inciso I. Em seguida, mídia especializada, tabela federal ou sítios com dados atualizados e preferencialmente de até 1 ano antes da autorização, contratações similares de até 1 ano antes da pesquisa e notas da base nacional de até 1 ano antes da autorização (art. 26, § 6º). Usar edição mais recente disponível e aplicável ou justificar edição anterior (art. 18, §§ 2º e 3º). Cotações subsidiárias só para itens sem referência adequada, solicitadas a pelo menos 3 fornecedores, com até 6 meses antes da autorização, composição, justificativa e comprovantes (art. 17).
 
-                   Obs. 2: O processo administrativo de pesquisa de preços será finalizado com o documento
-                   denominado Justificativa do Preço Referencial, consubstanciado em sucinto relatório
-                   descritivo da via percorrida na busca por uma cesta de preços aceitável até a definição do
-                   preço referencial, conforme art. 5º, da IN nº 001/2022 - SEMAD.
-
-                   Na Pesquisa de Preços para seleção de preços referenciais para contratação de obras,
-                   serviços de engenharia ou aquisição de materiais, deverão ser utilizados os sistemas
-                   referenciais de custos de acordo com a utilização dos seguintes parâmetros, nesta ordem:
-
-                       •     Composição de custos unitários menores ou iguais à mediana do item
-                            correspondente do Sistema Nacional de Pesquisa de Custos e Índices da
-                            Construção Civil – SINAPI, ou do Sistema de Custos Referenciais de Obras – SICRO,
-                            para serviços e obras de infraestrutura de transportes;
-                       •    Composição de custos do item correspondente da Tabela de Preços da GOINFRA e
-                            demais tabelas publicadas por órgãos oficiais, desde que atualizados no momento
-                            da pesquisa e compreendidos no intervalo de até 1 (um) ano de antecedência da
-                            data de divulgação do edital ou da autorização da contratação direta pelo servidor
-                            responsável, contendo a data e a hora de acesso;
-                       •    Dados de pesquisa publicada em mídia especializada, de tabela de referência
-                            formalmente aprovada pelo Poder Executivo federal, estadual ou municipal, e de
-      08
-                            sítios eletrônicos especializados ou de domínio amplo, desde que atualizados no
-                            momento da pesquisa e compreendidos no intervalo de até 6 (seis) meses de
-                            antecedência da data de divulgação do edital ou da autorização da contratação
-                            direta pelo servidor responsável, contendo a data e a hora de acesso;
-                       •    Contratações similares realizadas pela Administração Pública, em execução ou
-                            concluídas no período de 1 (um) ano anterior à data da pesquisa de preços,
-                            inclusive mediante sistema de registro de preços, observado o índice de
-                            atualização de preços correspondente;
-                       •    Pesquisa de notas fiscais eletrônicas, observado o índice de atualização de preços
-                            correspondente;
-                       •    Pesquisa direta com no mínimo 3 (três) fornecedores, materializada pela
-                            solicitação formal de cotação, preferencialmente por meio eletrônico, desde que
-                            seja apresentada justificativa da escolha desses fornecedores e que não tenham
-                            sido obtidos orçamentos com mais de 6 (seis) meses de antecedência.
+                   Identificar a fonte de cada preço e manter o orçamento em arquivo editável (art. 19,
+                   III e § 5º). O preço unitário com SINAPI ou SICRO fica limitado à mediana (art. 23, § 1º).
 
 Palácio das Campinas - Venerando de Freitas Borges (Paço Municipal)
 Avenida do Cerrado nº 999, Bloco C, Térreo. Park Lozandes – Goiânia – GO - CEP: 74884-900
@@ -203,11 +148,10 @@ Fone: (62) 3524-4048                                                            
       11
                    (Obras e serviços de engenharia)
 
-                   Apresentação da Justificativa de preço referencial, mediante pesquisa de preços realizada
-      12           de acordo com o art. 23 da Lei n. 14.133/21 e, no que couber, a Instrução Normativa n.
-                   001/2022 – SEMAD
+      12           Juntar JPR com o conteúdo do art. 6º, I a IX, comprovantes e memória de cálculo, assinada por quem elaborou e aprovada pela chefia imediata ou autoridade que autoriza a contratação, em qualquer caso agente distinto (art. 6º, §§ 1º e 2º). Juntar as planilhas aplicáveis em arquivo editável e as versões formalizadas e assinadas (art. 7º). Em obras, a JPR deve ser elaborada e assinada por profissional habilitado (art. 19).
 
-      13           Apresentação da Planilha de Formação de Preços.
+      13           Apresentação da Planilha de Formação de Preço Referencial para série de preços e da
+                   Planilha de Exclusão de Preços quando houver descarte (art. 7º, caput e §§ 1º a 5º).
 
                    Documento assinado pela autoridade competente informando que foram observados o
                    somatório do dispêndio no exercício financeiro pela respectiva unidade gestora e o

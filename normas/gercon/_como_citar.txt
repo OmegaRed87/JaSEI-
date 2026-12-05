@@ -14,7 +14,8 @@ documento; sem nenhum, [CONFERIR: nome oficial]. Fonte de cada linha: o cabeçal
 - Decreto Municipal nº 967, de 14 de março de 2022 (regulamenta o Sistema de Registro de Preços — Lei 14.133/2021) [Decreto 967/2022] — decreto_967_2022_srp_goiania.txt
 
 ## Instruções normativas e orientações
-- Instrução Normativa SEMAD nº 001, de 29 de janeiro de 2022 [IN 001/2022-SEMAD] — in_001_2022_semad.txt
+- Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 (pesquisa de preços para bens, serviços, obras e serviços de engenharia) [IN 004/2026-SEMAD] — in_004_2026_semad.txt
+- Instrução Normativa SEMAD nº 001, de 29 de janeiro de 2022 [IN 001/2022-SEMAD] — REVOGADA pela IN 004/2026-SEMAD (art. 34), em 04/12/2026; só para atos praticados sob ela — in_001_2022_semad.txt
 - Instrução Normativa CGM nº 02/2018 (Gestor Administrativo de Contrato e Fiscal de Contratos) [IN CGM 02/2018] — in_cgm_02_2018.txt
 - Instrução Normativa CGM nº 2, de 27 de maio de 2022 [IN CGM 2/2022] — in_cgm_002_2022.txt
 - Orientação Técnica CGM nº 001/2023 (obras públicas e serviços de engenharia) [OT CGM 001/2023] — ot_cgm_001_2023.txt

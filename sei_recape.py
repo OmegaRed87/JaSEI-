@@ -2,7 +2,8 @@
 """Orçamento de recapeamento por área (custo por m²), no esqueleto dos modelos da unidade na raiz da pasta
 `40_Tabelas Atuais`: "Orçamento Recapeamento 2025 - GOINFRA.xlsx" (reconstrução, fresagem + recape, lama) e
 "Orçamento Micro + Fresa DNIT.xlsx" (microrrevestimento SICRO 1,5 cm; GOINFRA 44211 de 1,0 cm como alternativa e
-queda, pela ordem da IN 001/2022-SEMAD, art. 8º).
+queda, quando não há recursos da União, conforme a Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026
+[IN 004/2026-SEMAD], art. 15, I e § 1º).
 
 Preços: índices do robô (GOINFRA infra sem o BDI do cabeçalho; SICRO), ligantes pela planilha da ANP da unidade
 (`sei_ligante`) com BDI reduzido, BDI da unidade por `sei_bdi.bdi_da_unidade("infra", mes)`.
@@ -40,8 +41,9 @@ PREMISSAS = {
     "densidade_cbuq_t_m3": (2.4, "t/m³", "Densidade do CBUQ",
                             f"{MOD_GO}, quantitativos pavimentação!V12 e PAVIMENTAÇÃO!G22"),
     "tabela_micro": ("SICRO", "", "Tabela do microrrevestimento",
-                     "Instrução Normativa nº 001/2022-SEMAD, art. 8º, inciso I (SINAPI ou SICRO antes da tabela "
-                     "GOINFRA, inciso II); a GOINFRA 44211 é a alternativa e a queda quando a SICRO não tem preço"),
+                     "Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], "
+                     "art. 15, inciso I e § 1º (SICRO para infraestrutura de transportes e SINAPI para as demais obras; "
+                     "GOINFRA também no inciso I quando não há recursos da União)"),
     "taxa_rc1ce_micro_kg_m2": (2.36, "kg/m²", "Taxa de RC1C-E no microrrevestimento SICRO de 1,5 cm",
                                f"{MOD_MICRO}, quantitativos pavimentação!G22"),
     "taxa_rc1ce_micro_goinfra_kg_m2": (1.4, "kg/m²", "Taxa de RC1C-E no microrrevestimento GOINFRA de 1,0 cm",

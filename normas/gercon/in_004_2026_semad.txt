@@ -1,0 +1,779 @@
+Instrução Normativa SEMAD nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD] — pesquisa de preços (revoga a IN 001/2022-SEMAD)
+Fonte: Diário Oficial do Município de Goiânia, Edição nº 8917, de 04/12/2026, págs. 103–120 (SEI 12307017; Processo 26.5.000087902-4). Em vigor desde 04/12/2026 (art. 35).
+
+INSTRUÇÃO NORMATIVA Nº 4, 03 DE DEZEMBRO DE 2026
+
+Dispõe sobre a pesquisa de preços para aquisição de
+bens, contratação de serviços em geral e de obras e
+serviços de engenharia e revoga a Instrução Normativa
+nº 001, de 29 de janeiro de 2022.
+
+O SECRETÁRIO MUNICIPAL DE ADMINISTRAÇÃO, no uso das atribuições legais que
+lhe conferem os incisos IV e V do art. 40 e o inciso III do art. 64 da Lei Complementar nº 335, de
+1º de janeiro de 2021, nos termos do inciso VIII do art. 6º do Regimento Interno da Secretaria
+Municipal de Administração, aprovado pelo Decreto nº 131, de 12 de janeiro de 2021, tendo em
+vista o disposto nos arts. 22, 23, 24, 72, 82 e 86 da Lei Federal nº 14.133, de 1º de abril de 2021,
+no art. 7º, incisos I, II e IX, da Instrução Normativa TCM-GO nº 009, de 1º de junho de 2023, e
+no art. 30 do Decreto nº 967, de 14 de março de 2022, e consoante os termos do Processo
+Administrativo nº 26.5.000087902-4,
+RESOLVE:
+
+CAPÍTULO I
+DISPOSIÇÕES PRELIMINARES
+
+Seção I
+Do Objeto e do Âmbito de Aplicação
+
+Art. 1º Esta Instrução Normativa estabelece os procedimentos e as diretrizes para
+a pesquisa de preços na Administração Pública Municipal direta, autárquica e fundacional.
+Aplica-se à aquisição de bens, à contratação de serviços em geral e de obras e serviços de
+engenharia, à análise da vantajosidade na prorrogação de contratos de serviços e fornecimentos
+contínuos e de atas de registro de preços, à demonstração da compatibilidade dos preços na
+adesão a ata de registro de preços e à decisão sobre pedidos de revisão de preços.
+
+Seção II
+Das Finalidades da Pesquisa de Preços
+
+Art. 2º A pesquisa de preços tem, entre outras, as seguintes finalidades:
+I – subsidiar a definição do preço referencial da contratação;
+II – verificar se há recursos suficientes para cobrir as despesas da contratação;
+III – subsidiar o enquadramento da contratação, inclusive nas hipóteses de
+dispensa de licitação em razão do valor;
+IV – auxiliar a justificativa de preços na contratação direta;
+
+V – identificar sobrepreço em itens de planilhas de custos;
+VI – identificar jogo de planilha;
+VII – identificar proposta inexequível ou acima do preço de mercado;
+VIII – garantir a seleção do melhor preço e da proposta mais vantajosa para a
+Administração Pública;
+IX – subsidiar a atualização periódica dos preços registrados em ata, a análise da
+vantajosidade em sua prorrogação e a eventual negociação com os fornecedores;
+X – servir de parâmetro para eventuais alterações contratuais; e
+XI – subsidiar a decisão do agente de contratação, do pregoeiro ou da comissão
+de contratação quanto à aceitabilidade dos preços e à desclassificação de propostas.
+
+Seção III
+Das Definições
+
+Art. 3º Para os fins desta Instrução Normativa, considera-se:
+I – afastamento percentual: diferença entre o preço analisado e a média dos
+demais, expressa em percentual dessa média, para mais ou para menos;
+II – análise conforme o princípio de Pareto: método que concentra a análise nos
+itens de maior relevância econômica que, somados, representem ao menos 80% (oitenta por
+cento) do valor estimado da contratação (curva ABC);
+III – coeficiente de variação: medida de dispersão relativa dos preços, calculada
+pela divisão do desvio padrão pela média dos preços válidos remanescentes e pela
+multiplicação do resultado por cem, sendo os preços mais parecidos quanto menor for o
+percentual;
+IV – desconto mínimo: valor ou percentual mínimo de desconto exigido pela
+Administração nas contratações;
+V – desvio padrão: medida de quanto os preços se espalham em torno da média,
+calculada na forma amostral, com divisor igual à quantidade de preços menos um, sendo os
+preços mais parecidos quanto mais próximo de zero for o resultado;
+VI – jogo de planilha: alteração de quantitativos que aumenta a quantidade dos
+itens cotados acima do preço de mercado ou reduz a dos cotados abaixo, em benefício do
+contratado, e pode gerar sobrepreço ou superfaturamento;
+VII – Justificativa do Preço Referencial: documento que consolida a pesquisa de
+preços;
+VIII – média: soma dos preços dividida pela quantidade de preços;
+IX – média dos demais: média dos outros preços da série, sem incluir o preço
+analisado;
+X – mediana: valor que fica no centro da série de preços em ordem crescente ou,
+quando a quantidade de preços for par, média dos dois valores centrais;
+XI – pesquisa de preços: procedimento administrativo de coleta de preços
+destinado a subsidiar a formação do preço referencial, as prorrogações, as adesões a atas e as
+revisões de preços;
+XII – preço máximo: limite que a Administração se dispõe a pagar pelo objeto,
+considerando o preço referencial, as condições de mercado e a disponibilidade orçamentária;
+XIII – preço referencial: valor estimado da contratação, nos termos do art. 23 da
+Lei Federal nº 14.133, de 2021, obtido por método estatístico ou pelos sistemas de custos de
+
+engenharia, excluídos os valores inconsistentes, inexequíveis e excessivamente elevados,
+admitido, excepcionalmente, o ajuste previsto no art. 28, § 1º, observada a compatibilidade do
+valor final com os preços praticados pelo mercado;
+XIV – retorno econômico referencial: economia mínima estimada com a execução
+da proposta de trabalho, deduzido o valor da proposta de preço, nas licitações cujo critério de
+julgamento é o maior retorno econômico;
+XV – sobrepreço: preço orçado para licitação ou contratado em valor
+expressivamente superior aos preços referenciais de mercado, conforme o art. 6º, inciso LVI, da
+Lei Federal nº 14.133, de 2021, apurado, item a item, nas aquisições de bens e nas contratações
+por preços unitários, ou pelo valor global do objeto, nas contratações por tarefa, empreitada
+por preço global ou integral, semi-integrada ou integrada;
+XVI – superfaturamento: dano provocado ao patrimônio da Administração,
+caracterizado na forma do art. 6º, inciso LVII, da Lei Federal nº 14.133, de 2021;
+XVII – valor excessivamente elevado: preço coletado expressivamente superior
+aos praticados pelo mercado, apurado na forma do art. 21;
+XVIII – valor inconsistente: preço incoerente com a prática do mercado ou
+incompatível com as especificações e condições da contratação; e
+XIX – valor inexequível: preço coletado que não pode ser cumprido, por ser
+expressivamente inferior aos praticados pelo mercado, apurado na forma do art. 21.
+
+CAPÍTULO II
+DA INSTRUÇÃO E DA FORMALIZAÇÃO DA PESQUISA DE PREÇOS
+
+Seção I
+Da Pesquisa na Fase Preparatória
+
+Art. 4º A pesquisa de preços integra a fase preparatória e será realizada no
+próprio processo da contratação, com base nos seguintes documentos, no que couber:
+I – o Documento de Formalização de Demanda, elaborado pelo chefe do órgão
+interessado, observado o art. 7º, inciso I, da Instrução Normativa TCM-GO nº 009, de 2023;
+II – o Estudo Técnico Preliminar, quando exigível, observado o art. 7º, inciso II, da
+Instrução Normativa TCM-GO nº 009, de 2023; e
+III – o Termo de Referência, o Projeto Básico ou documento equivalente, ou suas
+minutas, com a descrição do objeto, as especificações e as quantidades.
+Parágrafo único. O preço referencial obtido subsidiará a documentação
+orçamentária e financeira exigida para a contratação, nos termos da Lei Complementar nº 101,
+de 4 de maio de 2000, e da Instrução Normativa TCM-GO nº 009, de 2023.
+
+Seção II
+Dos Responsáveis pela Pesquisa
+
+Art. 5º O órgão ou entidade solicitante realizará a pesquisa de preços por meio
+de agente ou equipe formalmente designados, preferencialmente entre servidores efetivos ou
+empregados públicos permanentes, observados os requisitos do art. 7º da Lei Federal nº
+14.133, de 2021.
+Parágrafo único. O agente ou a equipe responderão pela fidedignidade das
+fontes, dos dados e dos cálculos apresentados.
+
+Seção III
+Da Justificativa do Preço Referencial
+
+Art. 6º A pesquisa de preços será concluída com a Justificativa do Preço
+Referencial, relatório sucinto que descreve as etapas da pesquisa, desde a coleta de preços
+aceitáveis até a definição do preço referencial, contendo, no mínimo:
+I – a descrição resumida do objeto e o valor estimado por item, por bloco de
+itens e o total, admitida remissão à Planilha de Formação de Preço Referencial (art. 7º, § 2º);
+II – a identificação do agente ou da equipe responsável pela pesquisa;
+III – os parâmetros e as fontes utilizados, a justificativa de sua escolha e de seu
+uso combinado ou isolado, as datas de referência, de coleta e de acesso e a demonstração do
+cumprimento dos prazos aplicáveis, com justificativa específica:
+a) quando a pesquisa direta com fornecedores for utilizada como único
+parâmetro;
+b) quando forem utilizados menos de 3 (três) preços; e
+c) quando houver variações ou discrepâncias entre os preços coletados, após a
+exclusão dos inexequíveis e dos excessivamente elevados, para que o valor estimado da
+contratação reflita, tanto quanto possível, os preços praticados no mercado;
+IV – quando houver licitação, o critério de julgamento, como menor preço ou
+maior desconto, e a forma de julgamento, por item, por grupo de itens ou pelo valor global;
+V – o método estatístico utilizado para definir o preço referencial (média,
+mediana ou menor preço);
+VI – a justificativa para adotar método de cálculo diferente dos previstos no art.
+22, conforme seu § 1º;
+VII – a justificativa da escolha dos fornecedores, na pesquisa direta prevista no
+art. 23, § 1º, inciso IV, da Lei Federal nº 14.133, de 2021;
+VIII – o preço referencial obtido; e
+IX – a declaração de que o preço referencial é compatível com os valores
+praticados pelo mercado.
+§ 1º A Justificativa do Preço Referencial será acompanhada dos documentos que
+comprovam cada preço, como cotações, consultas a painéis e a sítios eletrônicos, contratos,
+atas e notas fiscais, e da memória de cálculo, que poderá constar das planilhas do art. 7º.
+§ 2º A Justificativa do Preço Referencial será assinada por quem a elaborou e
+aprovada por sua chefia imediata ou pela autoridade que autorizar a contratação, cabendo a
+sua aprovação a agente público distinto de quem elaborou o documento.
+
+Seção IV
+Das Planilhas
+
+Art. 7º A Justificativa do Preço Referencial será acompanhada da Planilha de
+Formação de Preço Referencial sempre que o preço referencial resultar de uma série de preços
+coletados.
+§ 1º A Planilha de Exclusão de Preços também acompanhará a Justificativa do
+Preço Referencial sempre que houver descarte de preços coletados.
+§ 2º A Planilha de Formação de Preço Referencial conterá, no mínimo:
+
+I – os insumos ou serviços numerados, as unidades, as quantidades e a
+especificação resumida dos itens;
+II – o preço do item, do bloco de itens e o valor total obtido em cada fonte;
+III – o valor da média, da mediana ou do menor preço utilizado e, quando
+aplicáveis, o desvio padrão e o coeficiente de variação;
+IV – o preço referencial obtido; e
+V – a assinatura do responsável.
+§ 3º A Planilha de Exclusão de Preços conterá, no mínimo:
+I – os insumos ou serviços numerados, as unidades, as quantidades e a
+especificação resumida dos itens;
+II – o preço do item, do bloco de itens e o valor total obtido em cada fonte;
+III – a média dos demais preços, os limites e o afastamento percentual de cada
+preço (art. 21, inciso II) e, ao final, a média dos preços que restarem e, quando aplicáveis, o
+desvio padrão e o coeficiente de variação;
+IV – os preços excluídos e o critério aplicado a cada um; e
+V – a assinatura do responsável.
+§ 4º A Planilha de Formação de Preço Referencial e a Planilha de Exclusão de
+Preços indicarão a fonte pública ou privada, o documento de origem, a data-base e os ajustes
+realizados para cada preço.
+§ 5º A Planilha de Formação de Preço Referencial e a Planilha de Exclusão de
+Preços, quando esta última for aplicável, serão mantidas em arquivo editável, sem prejuízo da
+juntada dos respectivos documentos formalizados e assinados pelos agentes responsáveis.
+
+Seção V
+Das Condições Comerciais
+
+Art. 8º A pesquisa de preços observará, sempre que possível, as condições
+comerciais praticadas, tais como prazos e locais de entrega, instalação e montagem do bem ou
+execução do serviço, quantidade contratada, formas e prazos de pagamento, fretes, garantias
+exigidas e, quando cabíveis, marcas e modelos.
+
+CAPÍTULO III
+DAS FONTES DE PESQUISA
+
+Seção I
+Dos Bens e Serviços em Geral
+Subseção I
+Dos Parâmetros de Pesquisa
+
+Art. 9º Na pesquisa de preços de bens e serviços em geral, o valor estimado será
+compatível com o mercado, considerando as quantidades, a potencial economia de escala e as
+peculiaridades do local de execução do objeto.
+§ 1º O valor estimado será definido com base no melhor preço obtido pelos
+seguintes parâmetros, utilizados de forma combinada ou isolada:
+
+I – composição de custos unitários menores ou iguais à mediana do item
+correspondente em painel ou banco de preços oficial do governo, como o Painel de Preços do
+Compras.gov.br, o Banco de Preços em Saúde – BPS e os disponíveis no Portal Nacional de
+Contratações Públicas – PNCP, com dados referentes, preferencialmente, ao período de até 1
+(um) ano anterior à divulgação do edital;
+II – contratações similares da Administração Pública, em execução ou concluídas
+no período de 1 (um) ano anterior à data da pesquisa de preços, inclusive por sistema de
+registro de preços;
+III – dados de pesquisa publicada em mídia especializada, de tabela de referência
+formalmente aprovada pelo Poder Executivo competente e de sítios eletrônicos especializados
+ou de domínio amplo, atualizados no momento da pesquisa e compreendidos,
+preferencialmente, no período de até 1 (um) ano anterior à divulgação do edital, com registro
+da data e da hora de acesso;
+IV – pesquisa direta com, no mínimo, 3 (três) fornecedores, mediante solicitação
+formal de cotação enviada preferencialmente por e-mail institucional, com justificativa da
+escolha e orçamentos obtidos nos 6 (seis) meses anteriores à divulgação do edital; e
+V – pesquisa na base nacional de notas fiscais eletrônicas, com notas emitidas no
+período de até 1 (um) ano anterior à divulgação do edital.
+§ 2º Os valores obtidos nos parâmetros dos incisos I, II e V do § 1º observarão o
+índice de atualização de preços específico do objeto ou, na sua falta, o Índice Nacional de
+Preços ao Consumidor Amplo – IPCA.
+§ 3º A tabela de referência mencionada no inciso III do § 1º será a aprovada pelo
+Poder Executivo federal ou, nas contratações sem recursos da União, pelo Poder Executivo do
+Estado de Goiás ou do Município de Goiânia (art. 13, § 3º).
+§ 4º A escolha dos parâmetros será motivada na Justificativa do Preço
+Referencial, priorizando-se os painéis e bancos de preços e as contratações similares (incisos I e
+II do § 1º).
+§ 5º A não utilização dos parâmetros prioritários previstos no § 4º será
+expressamente justificada nos autos.
+§ 6º A utilização de referências anteriores ao período preferencial estabelecido
+nos incisos I e III do § 1º deste artigo dependerá de justificativa técnica específica que
+demonstre sua atualidade, representatividade e compatibilidade com os valores praticados pelo
+mercado, observados os limites temporais expressamente estabelecidos na legislação aplicável.
+
+Subseção II
+Dos Prazos e da Atualização dos Preços
+
+Art. 10. As consultas a painéis, bancos de preços, mídia especializada, tabelas de
+referência e sítios eletrônicos (art. 9º, § 1º, incisos I e III) demonstrarão a atualidade, a
+pertinência e a compatibilidade dos dados com o mercado.
+§ 1º Os autos registrarão as datas de referência, de coleta e de acesso, bem como
+a justificativa técnica da atualização monetária, quando houver.
+§ 2º A atualização por índice não substitui a identificação e a comprovação de
+fonte admitida nesta Seção, nem afasta os prazos previstos para contratações similares,
+pesquisa direta com fornecedores e notas fiscais eletrônicas (art. 9º, § 1º, incisos II, IV e V).
+§ 3º A atualização por índice registrará o índice utilizado, o período transcorrido
+entre a data do preço e a data da pesquisa e a memória de cálculo.
+§ 4º O IPCA será utilizado na atualização sempre que não houver índice específico
+para o objeto.
+
+Subseção III
+Da Pesquisa Direta com Fornecedores
+
+Art. 11. As solicitações formais de cotação conterão a descrição completa do
+objeto, suas especificações e as condições comerciais do art. 8º.
+§ 1º O agente responsável conferirá se as respostas recebidas correspondem às
+condições da futura contratação.
+§ 2º A pesquisa direta com fornecedores observará:
+I – prazo de resposta compatível com a complexidade do objeto;
+II – propostas contendo descrição do objeto, valores unitário e total, Cadastro de
+Pessoas Físicas – CPF ou Cadastro Nacional da Pessoa Jurídica – CNPJ, endereço, e-mail,
+telefone, data de emissão e prazo de validade mínimo de 30 (trinta) dias, salvo prazo diverso
+indicado na solicitação;
+III – identificação e assinatura dos responsáveis pelas propostas, admitidos meios
+eletrônicos que garantam autoria e integridade; e
+IV – registro das solicitações, das respostas e dos fornecedores que não
+responderam.
+
+Subseção IV
+Dos Sítios Eletrônicos e das Notas Fiscais
+
+Art. 12. A pesquisa em sítios eletrônicos observará as seguintes regras:
+I – admissão exclusiva de preços de itens disponíveis para compra, com a mesma
+especificação do objeto e ofertados por fornecedores identificados pelo nome empresarial e
+pelo CNPJ;
+II – vedação de preços de ofertas promocionais, descontos eventuais e cotações
+de sítios de leilão ou de intermediação de vendas; e
+III – registro nos autos do fornecedor, do CNPJ, do endereço eletrônico, da data e
+hora de acesso, da especificação, do preço e da quantidade.
+§ 1º A consulta à base nacional de notas fiscais eletrônicas (art. 9º, § 1º, inciso V)
+dependerá de sua disponibilidade operacional e observará a regulamentação aplicável, com
+registro da origem e dos critérios utilizados.
+§ 2º As notas fiscais avulsas não serão equiparadas automaticamente à consulta à
+base nacional de notas fiscais eletrônicas.
+
+Subseção V
+Das Contratações Anteriores, dos Sistemas de Custos Locais e dos Recursos da União
+
+Art. 13. Os preços de contratações anteriores do mesmo objeto, inclusive do
+próprio Município, poderão integrar a cesta de preços se atenderem aos requisitos das
+contratações similares (art. 9º, § 1º, inciso II) e às condições de comparabilidade.
+§ 1º Os preços que não atenderem aos requisitos do caput servirão apenas para
+comparação, sem integrar o cálculo do preço referencial.
+§ 2º Outros sistemas de custos adotados pelo Município poderão ser utilizados
+nas contratações que não envolvam recursos da União, conforme o art. 23, § 3º, da Lei Federal
+nº 14.133, de 2021.
+
+§ 3º Consideram-se adotadas para o fim do § 2º as tabelas de referência
+formalmente aprovadas pelo Poder Executivo do Estado de Goiás ou do Município de Goiânia,
+mediante justificativa de sua adequação ao objeto.
+§ 4º Os prazos, os procedimentos da norma federal e as regras do respectivo
+instrumento prevalecerão nas contratações custeadas com recursos de transferências
+voluntárias da União.
+
+Subseção VI
+Dos Serviços com Dedicação Exclusiva de Mão de Obra e da Locação de Máquinas, Equipamentos e
+Veículos
+
+Art. 14. Na contratação de serviços com dedicação exclusiva de mão de obra e na
+locação de máquinas, equipamentos e veículos, a pesquisa de preços demonstrará a
+composição dos custos, na forma deste artigo.
+§ 1º Nos serviços com dedicação exclusiva de mão de obra, o preço referencial
+será obtido por planilha de custos e formação de preços, elaborada com base no instrumento
+coletivo da categoria e nos demais custos aplicáveis, com indicação das fontes.
+§ 2º A planilha prevista no § 1º observará, no que couber, o modelo da Instrução
+Normativa SEGES/MPDG nº 5, de 26 de maio de 2017, ou da norma que a substituir.
+§ 3º Na locação de máquinas, equipamentos e veículos, quando aplicável, a
+documentação da pesquisa de preços contemplará o detalhamento da composição dos custos
+unitários, das unidades e dos critérios de medição, observadas as exigências do art. 7º, inciso IX,
+alínea "d", da Instrução Normativa TCM-GO nº 009, de 2023.
+
+Seção II
+Das Obras e Serviços de Engenharia
+Subseção I
+Dos Parâmetros e da Ordem de Utilização
+
+Art. 15. O valor estimado na contratação de obras e serviços de engenharia será
+definido pelos seguintes parâmetros, nesta ordem, acrescidos dos benefícios e despesas
+indiretas – BDI de referência e dos encargos sociais cabíveis:
+I – composição de custos unitários menores ou iguais à mediana do item
+correspondente do Sistema de Custos Referenciais de Obras – SICRO, para infraestrutura de
+transportes, ou do Sistema Nacional de Pesquisa de Custos e Índices da Construção Civil –
+SINAPI, para as demais obras e serviços de engenharia;
+II – dados de pesquisa publicada em mídia especializada, de tabela de referência
+formalmente aprovada pelo Poder Executivo federal e de sítios eletrônicos especializados ou de
+domínio amplo, atualizados no momento da pesquisa e compreendidos, preferencialmente, no
+período de até 1 (um) ano anterior à divulgação do edital, com registro da data e da hora de
+acesso;
+III – contratações similares da Administração Pública, em execução ou concluídas
+no período de 1 (um) ano anterior à data da pesquisa de preços; e
+IV – pesquisa na base nacional de notas fiscais eletrônicas, com notas emitidas no
+período de até 1 (um) ano anterior à divulgação do edital.
+§ 1º Os custos unitários da Tabela de Preços da Agência Goiana de Infraestrutura
+e Transportes – GOINFRA ou de outro sistema adotado na forma do art. 16 poderão ser
+utilizados no parâmetro do inciso I do caput, nas contratações que não envolvam recursos da
+União.
+
+§ 2º Os valores obtidos nos incisos III e IV do caput serão atualizados
+preferencialmente pelos índices do Departamento Nacional de Infraestrutura de Transportes –
+DNIT, para infraestrutura de transportes, e pelo Índice Nacional de Custo da Construção – INCC,
+para edificações.
+§ 3º O valor estimado nas contratações integradas ou semi-integradas será
+calculado conforme o caput, acrescido ou não de parcela referente à remuneração do risco, e
+será baseado em orçamento sintético referenciado no sistema de custos do inciso I sempre que
+necessário e permitido pelo anteprojeto.
+§ 4º O uso de metodologias expeditas ou paramétricas e de avaliações
+aproximadas baseadas em contratações similares ficará reservado apenas às frações não
+suficientemente detalhadas no anteprojeto, na hipótese do § 3º.
+§ 5º O orçamento das propostas dos licitantes ou contratados terá, no mínimo, o
+mesmo nível de detalhamento do orçamento sintético da Administração, na hipótese do § 3º.
+§ 6º A consulta à base nacional de notas fiscais eletrônicas (inciso IV do caput)
+seguirá as regras de disponibilidade, registro e vedação de notas avulsas previstas no art. 12, §§
+1º e 2º.
+
+Subseção II
+Dos Sistemas de Custos Locais e dos Recursos da União
+Art. 16. Nas contratações que não envolvam recursos da União, poderão ser
+utilizados outros sistemas de custos adotados pelo Município, em substituição ou
+complementação ao SICRO e ao SINAPI, conforme o art. 23, § 3º, da Lei Federal nº 14.133, de
+2021.
+§ 1º Consideram-se adotados para o fim do caput a Tabela de Preços da GOINFRA
+e os sistemas de custos formalmente aprovados por outros órgãos oficiais, com justificativa de
+sua adequação ao objeto.
+§ 2º As contratações que envolvam recursos da União observarão o art. 23, § 2º,
+da Lei Federal nº 14.133, de 2021, e as regras do instrumento de transferência.
+
+Subseção III
+Das Cotações Subsidiárias
+Art. 17. As cotações subsidiárias, obtidas por pesquisa direta com fornecedores,
+serão admitidas apenas para insumos ou serviços sem referência adequada nos parâmetros e
+sistemas de custos dos arts. 15 e 16, observados:
+I – composição analítica e justificativa técnica;
+II – solicitação a, no mínimo, 3 (três) fornecedores, com as formalidades do art.
+11; e
+III – a regra excepcional para menos de 3 (três) preços válidos (art. 22, § 2º),
+quando cabível.
+§ 1º As cotações subsidiárias serão obtidas no período de até 6 (seis) meses antes
+da divulgação do edital ou da autorização da contratação direta.
+§ 2º As cotações subsidiárias serão acompanhadas dos documentos de origem,
+da identificação dos fornecedores, da composição de custos e da justificativa do critério
+utilizado para definir os preços unitários.
+§ 3º A utilização de cotações subsidiárias não afasta a observância da ordem dos
+parâmetros estabelecidos no art. 23, § 2º, da Lei Federal nº 14.133, de 2021, e ficará
+
+condicionada à demonstração da inexistência ou inadequação de referência para o item
+pesquisado, observadas as disposições específicas aplicáveis à origem dos recursos empregados
+na contratação.
+
+Subseção IV
+Da Atualização do Orçamento
+
+Art. 18. A atualização por índice no orçamento de obras e serviços de engenharia
+não substitui a comprovação da fonte e a observância da ordem dos parâmetros, nem afasta os
+prazos do art. 15, incisos III e IV.
+§ 1º A atualização por índice registrará o índice utilizado, o período entre a data
+do preço e a data da pesquisa e a memória de cálculo, com preferência pelos índices do DNIT,
+para infraestrutura de transportes, e pelo INCC, para edificações.
+§ 2º Os sistemas de custos, as tabelas e as fontes dos arts. 15, incisos I e II, e 16
+serão utilizados em sua edição mais recente disponível e tecnicamente aplicável, com indicação
+da competência, da data-base, da data de acesso e dos ajustes necessários.
+§ 3º O uso de edição anterior à prevista no § 2º exigirá justificativa técnica nos
+autos.
+
+Subseção V
+Da Elaboração do Orçamento e da Responsabilidade Técnica
+Art. 19. Profissional legalmente habilitado e registrado no conselho competente
+elaborará e assinará a Justificativa do Preço Referencial nas obras e serviços de engenharia,
+dentro de suas atribuições, acompanhada de planilha orçamentária que contenha:
+I – o código do serviço, quando houver;
+II – a descrição do bem ou serviço a ser orçado, as unidades, a quantidade, o
+preço unitário e os valores totais; e
+III – a fonte de referência dos preços unitários.
+§ 1º A unidade “verba” não será utilizada em regra, mesmo para serviço que não
+conste da tabela oficial de referência.
+§ 2º O uso excepcional da unidade “verba” exigirá a apresentação da composição
+dos custos ou do orçamento estimado.
+§ 3º O orçamento de obras observará o sistema de custos aplicável conforme os
+arts. 15 e 16, com composição de BDI e encargos sociais compatível com o objeto, o regime
+tributário e as condições de execução.
+§ 4º O BDI não poderá ser reduzido à variação exclusiva do Imposto Sobre
+Serviços de Qualquer Natureza – ISS.
+§ 5º O orçamento identificará as fontes de cada composição e os percentuais de
+BDI e encargos sociais, com suas composições detalhadas ou indicação dos sistemas de origem,
+devendo ser mantido também em arquivo editável.
+§ 6º A Anotação de Responsabilidade Técnica – ART ou o Registro de
+Responsabilidade Técnica – RRT, devidamente assinados pelos profissionais responsáveis,
+acompanharão os projetos, estudos, orçamentos e demais peças técnicas para os quais sejam
+legalmente exigíveis, observadas a legislação profissional específica e as disposições da
+Instrução Normativa TCM-GO nº 009, de 2023.
+
+CAPÍTULO IV
+DO CÁLCULO DO PREÇO REFERENCIAL
+
+Seção I
+Do Passo a Passo do Cálculo
+
+Art. 20. O preço referencial de bens e serviços em geral será calculado item a
+item, nesta sequência:
+I – conferir os preços, retirar os que não servem para comparação e contar uma
+única vez os preços da mesma contratação (art. 21, inciso I);
+II – contar os preços restantes e, se forem menos de 3 (três), ampliar a pesquisa
+ou observar a exceção do art. 22, § 2º, quando a ampliação for impossível;
+III – comparar cada preço com a média dos demais e analisar os que estiverem
+fora dos limites, decidindo sobre sua exclusão ou manutenção conforme o art. 21;
+IV – medir a variação dos preços restantes pelo coeficiente de variação;
+V – escolher o preço referencial pela média, se o coeficiente de variação for de
+até 25% (vinte e cinco por cento), pela mediana, se for superior, ou pelo menor preço, em
+mercado de baixa competição (art. 22); e
+VI – registrar o resultado nas planilhas e na Justificativa do Preço Referencial
+(arts. 6º e 7º).
+
+Seção II
+Da Exclusão de Preços
+
+Art. 21. Os preços coletados serão analisados de forma crítica, na seguinte
+ordem:
+I – excluir os preços inconsistentes, que correspondam a produtos ou serviços
+diferentes dos especificados ou sejam incompatíveis com as condições da contratação ou com a
+prática do mercado, contando uma única vez os preços da mesma contratação, mesmo que
+constem de documentos diferentes, como edital, ata ou contrato;
+II – comparar cada preço com a média dos demais, considerando como indício
+de:
+a) preço excessivamente elevado, o valor superior a 130% (cento e trinta por
+cento) dessa média; e
+b) preço inexequível, o valor inferior a 75% (setenta e cinco por cento) dessa
+média; e
+III – analisar os preços fora dos limites do inciso II e decidir pela sua exclusão ou
+manutenção, com justificativa nos autos baseada nas condições da contratação e nas
+informações das fontes pesquisadas, vedada a exclusão fundamentada apenas nos limites
+percentuais.
+§ 1º A pesquisa será ampliada se restarem menos de 3 (três) preços após as
+exclusões.
+§ 2º O preço referencial será definido conforme o art. 22, § 2º, caso seja
+impossível ampliar a pesquisa na hipótese do § 1º.
+§ 3º A Planilha de Exclusão de Preços registrará cada preço excluído e o motivo
+do descarte.
+
+§ 4º A manutenção de preço fora dos limites do inciso II do caput será motivada
+na Justificativa do Preço Referencial, admitida remissão à Planilha de Exclusão de Preços,
+quando elaborada.
+§ 5º A exclusão de preços na pesquisa não se confunde com o julgamento da
+exequibilidade das propostas, que observará o art. 59 da Lei Federal nº 14.133, de 2021.
+
+Seção III
+Da Escolha do Preço Referencial
+
+Art. 22. Concluída a análise dos preços conforme o art. 21, o preço referencial
+será:
+I – a média, se o coeficiente de variação dos preços remanescentes for igual ou
+inferior a 25% (vinte e cinco por cento);
+II – a mediana, se o coeficiente de variação for superior a 25% (vinte e cinco por
+cento); ou
+III – o menor preço, independentemente do coeficiente de variação, se o objeto
+for comercializado em mercado com baixa competição comprovada nos autos, desde que o
+valor seja exequível e obtido em condições comparáveis às da contratação.
+§ 1º Outro método poderá ser adotado, desde que justificado nos autos e
+aprovado pela autoridade competente prevista no art. 6º, § 2º.
+§ 2º O preço referencial poderá ser definido excepcionalmente com base em um
+ou dois preços válidos, de preferência pelo menor preço, desde que:
+I – sejam justificadas nos autos as tentativas de ampliar a pesquisa e as
+dificuldades encontradas;
+II – o valor adotado seja aprovado pela autoridade competente prevista no art.
+6º, § 2º; e
+III – seja apresentada justificativa técnica específica quanto à representatividade
+e à compatibilidade do valor adotado com os preços praticados pelo mercado, quando este não
+corresponder ao menor preço válido identificado.
+§ 3º A média dos demais, o desvio padrão e o coeficiente de variação não serão
+calculados quando houver apenas um preço válido.
+§ 4º A compatibilidade do preço único com o mercado será demonstrada nos
+autos na hipótese do § 3º, observadas a justificativa e a aprovação previstas no § 2º.
+§ 5º Cada registro válido de preço do item em painel ou banco de preços oficial
+do governo (art. 9º, § 1º, inciso I) contará como uma referência, vedada a duplicação de preços
+da mesma contratação (art. 21, inciso I).
+§ 6º Os registros utilizados na forma do § 5º serão identificados nos autos, e o
+preço referencial obtido exclusivamente nessas fontes não poderá superar a mediana do item
+nos sistemas consultados.
+§ 7º Este Capítulo aplica-se aos preços e custos que compõem a estimativa da
+economia nas licitações julgadas pelo maior retorno econômico, tais como as despesas atuais
+de referência e o custo dos bens e serviços envolvidos.
+§ 8º O retorno econômico referencial será estimado por metodologia própria,
+descrita na Justificativa do Preço Referencial, conforme o art. 39 da Lei Federal nº 14.133, de
+2021.
+
+Seção IV
+Das Obras e Serviços de Engenharia
+
+Art. 23. O preço de cada item em obras e serviços de engenharia será obtido
+pelos parâmetros dos arts. 15 e 16, na ordem prevista, sem necessidade de 3 (três) cotações.
+§ 1º O preço unitário não poderá superar a mediana do item quando a fonte
+utilizada for o SICRO ou o SINAPI.
+§ 2º As etapas e os métodos deste Capítulo aplicam-se, no que couber, às
+cotações subsidiárias.
+§ 3º Quando o contrato não contemplar preços unitários para obras ou serviços
+cujo aditamento se fizer necessário, os respectivos valores serão fixados mediante aplicação da
+relação geral entre os valores da proposta e o do orçamento-base da Administração sobre os
+preços referenciais ou de mercado vigentes na data do aditamento, observados, no que couber,
+os parâmetros dos arts. 15 e 16 desta Instrução Normativa e os limites estabelecidos no art. 125
+da Lei Federal nº 14.133, de 2021.
+§ 4º Os autos demonstrarão nos aditamentos referidos no § 3º que a diferença
+percentual entre o valor global do contrato e o preço global de referência não foi reduzida em
+favor do contratado, a fim de evitar jogo de planilha (art. 128 da Lei Federal nº 14.133, de
+2021).
+
+Seção V
+Da Análise Conforme o Princípio de Pareto
+
+Art. 24. A análise conforme o princípio de Pareto poderá ser utilizada, mediante
+justificativa, na pesquisa de preços para avaliar a vantajosidade na prorrogação de contratos de
+serviços contínuos sem dedicação exclusiva de mão de obra, abrangendo apenas os itens mais
+representativos.
+§ 1º A análise seguirá estes passos, registrados nos autos:
+I – calcular o valor total de cada item, multiplicando a quantidade pelo preço
+unitário do contrato vigente;
+II – ordenar os itens do maior para o menor valor total;
+III – calcular o percentual que o valor total de cada item representa sobre o valor
+global de todos os itens;
+IV – somar os percentuais nessa ordem, a partir do primeiro item, até atingir pelo
+menos 80% (oitenta por cento) do valor total; e
+V – pesquisar os preços dos itens selecionados, incluído o que completar ou
+ultrapassar os 80% (oitenta por cento).
+§ 2º Os preços dos itens não selecionados serão mantidos ou atualizados pelo
+índice contratual, com justificativa nos autos.
+§ 3º A utilização da metodologia prevista neste artigo não dispensa a
+demonstração da vantajosidade global da contratação, devendo a pesquisa de preços ser
+ampliada quando identificados indícios de sobrepreço, alterações relevantes nas condições de
+mercado ou outras circunstâncias capazes de comprometer a confiabilidade da avaliação.
+
+Seção VI
+Do Desconto Mínimo
+
+Art. 25. O desconto mínimo definido no art. 3º, inciso IV, poderá ser aplicado nas
+contratações quando:
+
+I – a licitação adotar o maior desconto sobre o preço máximo referencial como
+critério de julgamento;
+II – a licitação na modalidade pregão selecionar leiloeiro oficial, com desconto
+sobre os percentuais de comissão definidos em lei específica;
+III – for utilizado o procedimento de registro de preços, com desconto sobre os
+preços de bens ou serviços praticados pelo mercado; ou
+IV – for utilizado o credenciamento, com desconto sobre os preços de bens ou
+serviços praticados pelo mercado.
+§ 1º O desconto mínimo corresponderá à média ou à mediana de, no mínimo, 3
+(três) descontos coletados sobre a mesma tabela de referência.
+§ 2º Os descontos inconsistentes, os inexequíveis e os irrisórios, assim
+entendidos os muito inferiores aos demais, serão excluídos do cálculo previsto no § 1º.
+
+CAPÍTULO V
+DAS REGRAS ESPECÍFICAS
+
+Seção I
+Da Contratação Direta
+
+Art. 26. As fontes de pesquisa do Capítulo III e a justificativa de preço serão
+utilizadas nas contratações diretas por inexigibilidade ou dispensa de licitação, conforme o art.
+72, incisos II e VII, da Lei Federal nº 14.133, de 2021.
+§ 1º Se o agente responsável não conseguir verificar a adequação do valor da
+proposta pelas fontes do Capítulo III, essa impossibilidade será justificada nos autos e o
+proponente comprovará que seus preços correspondem aos praticados em contratações de
+objetos idênticos.
+§ 2º A comprovação exigida no § 1º será feita por notas fiscais ou contratos
+firmados com outros contratantes, públicos ou privados, no período de até 1 (um) ano anterior
+à contratação pela Administração, ou por outro meio idôneo.
+§ 3º A tabela de preços publicada pelo proponente somente será aceita se
+acompanhada de nota fiscal, contrato ou outro meio idôneo que comprove sua efetiva
+aplicação a outros contratantes ou a compatibilidade dos valores com os preços praticados pelo
+mercado, nos termos do art. 23, § 4º, da Lei Federal nº 14.133, de 2021.
+§ 4º Se o proponente não tiver comercializado o objeto anteriormente, a
+justificativa de preço do § 1º poderá basear-se excepcionalmente em contratações de objetos
+da mesma natureza, com especificações técnicas que demonstrem a similaridade.
+§ 5º O preço referencial nas dispensas de licitação do art. 75, incisos I e II, da Lei
+Federal nº 14.133, de 2021, poderá ser definido concomitantemente à seleção da proposta mais
+vantajosa por solicitação formal de cotações, exceto na dispensa eletrônica regida pelo art. 75,
+§ 3º, da mesma Lei e pela Instrução Normativa nº 002, de 1º de fevereiro de 2022.
+§ 6º Os prazos e o intervalo preferencial contados da divulgação do edital nas
+licitações (art. 9º, § 1º, incisos I, III, IV e V, e art. 15, incisos II e IV) terão como marco nas
+contratações diretas a autorização da contratação, respeitados o prazo específico do § 2º e as
+demais normas aplicáveis.
+§ 7º A atualização por índice não restabelece o prazo de cotação vencida.
+§ 8º Não será admitida contratação direta por inexigibilidade quando a
+justificativa de preço demonstrar a possibilidade de competição.
+
+Seção II
+Da Prorrogação, da Revisão e da Adesão
+
+Art. 27. Os procedimentos desta Instrução Normativa serão adotados, no que
+couber, para analisar a vantajosidade na prorrogação de contratos de serviços e fornecimentos
+contínuos e de atas de registro de preços, decidir sobre revisão de preços e demonstrar a
+compatibilidade dos valores registrados com os praticados pelo mercado na adesão a ata de
+registro de preços, conforme o art. 86, § 2º, inciso II, da Lei Federal nº 14.133, de 2021.
+§ 1º A análise indicará o desconto originalmente obtido e seu efeito na
+comparação dos valores, sem exigir sua reaplicação automática ao novo preço de mercado e
+sem dispensar a demonstração da vantajosidade atual.
+§ 2º Serão utilizados os parâmetros de pesquisa de bens e serviços (art. 9º) ou de
+obras e serviços de engenharia (art. 15), conforme a natureza do objeto, mantidos os requisitos
+próprios do reajuste, da repactuação ou do equilíbrio econômico-financeiro.
+§ 3º A atualidade da pesquisa será verificada na data da decisão sobre a
+prorrogação, a revisão ou a adesão.
+§ 4º A data prevista no § 3º servirá de marco temporal em substituição à data de
+divulgação do edital.
+§ 5º A vantajosidade na prorrogação de contratos de serviços contínuos com
+dedicação exclusiva de mão de obra poderá ser demonstrada sem nova pesquisa de preços,
+mediante manifestação fundamentada do gestor do contrato, quando a mão de obra for
+repactuada por instrumento coletivo e os demais insumos forem reajustados pelo índice
+contratual.
+§ 6º A pesquisa de preços para prorrogação nos serviços contínuos sem
+dedicação exclusiva de mão de obra poderá ser substituída por manifestação fundamentada do
+gestor do contrato que demonstre a compatibilidade da variação dos preços com o índice
+contratual, mantida a possibilidade de análise pelo princípio de Pareto (art. 24).
+§ 7º A dispensa de realização de nova pesquisa de preços nas hipóteses previstas
+nos §§ 5º e 6º deste artigo não afasta a necessidade de demonstração motivada da manutenção
+da vantajosidade econômica da contratação, mediante elementos técnicos idôneos constantes
+dos autos, nem o atesto da autoridade competente previsto no art. 107 da Lei Federal nº
+14.133, de 2021.
+§ 8º Nas hipóteses dos §§ 5º e 6º, identificados indícios de incompatibilidade dos
+preços contratuais com os valores praticados pelo mercado ou alterações relevantes nas
+condições econômicas da contratação, será realizada pesquisa de preços complementar.
+
+Seção III
+Do Preço Máximo e da Taxa de Risco
+
+Art. 28. O preço máximo da contratação será o próprio preço referencial.
+§ 1º O preço referencial poderá ser fixado, excepcionalmente, acima ou abaixo do
+resultado do cálculo previsto nos arts. 20 a 22, mediante percentual de ajuste fundamentado
+em elementos técnicos objetivos que demonstrem a necessidade de sua adequação às
+circunstâncias específicas da contratação, acompanhado de justificativa e memória de cálculo
+constantes dos autos e aprovado pela autoridade competente para autorizar a contratação,
+assegurada a compatibilidade do valor final com os preços praticados pelo mercado e vedada a
+configuração de sobrepreço.
+§ 2º O valor ajustado na forma do § 1º constará de todos os documentos da
+contratação.
+
+§ 3º Não será permitido elevar o preço referencial por cálculo sobre os preços
+coletados fora da hipótese do § 1º, vedando-se a adoção do maior preço da série ou a soma do
+desvio padrão à média.
+Art. 29. O valor estimado da contratação poderá incluir taxa de risco compatível
+com o objeto e com os riscos atribuídos ao contratado quando o edital previr matriz de
+alocação de riscos (art. 22 da Lei Federal nº 14.133, de 2021).
+§ 1º A taxa de risco será calculada nesta sequência:
+I – listar os riscos atribuídos ao contratado pela matriz;
+II – estimar a probabilidade de ocorrência e o impacto financeiro de cada risco,
+indicando as fontes ou premissas utilizadas;
+III – multiplicar a probabilidade pelo impacto de cada risco para obter seu valor
+esperado; e
+IV – somar os valores esperados e dividir o total pelo valor estimado da
+contratação sem a taxa, expressando o resultado em percentual.
+§ 2º A taxa não incluirá os riscos atribuídos à Administração nem a parcela já
+coberta por seguro exigido no edital, pelo BDI ou por outros componentes do preço.
+§ 3º A memória de cálculo da taxa de risco integrará a Justificativa do Preço
+Referencial.
+§ 4º A remuneração do risco nas contratações integradas e semi-integradas
+seguirá o disposto no art. 15, § 3º.
+
+Seção IV
+Do Orçamento Sigiloso
+
+Art. 30. O preço referencial poderá ser mantido em sigilo, desde que a decisão
+seja justificada no Estudo Técnico Preliminar ou, se este for dispensado, nos autos da fase
+preparatória.
+§ 1º Os quantitativos e as demais informações necessárias à elaboração das
+propostas serão divulgados normalmente.
+§ 2º O sigilo não se aplica aos órgãos de controle interno e externo.
+§ 3º O preço referencial sigiloso será divulgado logo após a conclusão da
+negociação prevista no art. 61 da Lei Federal nº 14.133, de 2021, salvo se outro momento for
+justificado na fase preparatória, conforme o art. 18, inciso XI, da mesma Lei.
+§ 4º O preço estimado ou o máximo aceitável constará do edital na licitação
+julgada por maior desconto.
+
+CAPÍTULO VI
+DISPOSIÇÕES FINAIS E TRANSITÓRIAS
+
+Art. 31. A realização da pesquisa de preços pelo órgão solicitante não afasta a
+responsabilidade dos demais órgãos municipais, dentro de suas competências, de fiscalizar e
+avaliar os preços de mercado, compará-los com as propostas e verificar o cumprimento da
+legislação.
+Art. 32. A Secretaria Municipal de Administração disponibilizará modelos da
+Justificativa do Preço Referencial (art. 6º), da Planilha de Formação de Preço Referencial e da
+Planilha de Exclusão de Preços (art. 7º) e da planilha da curva ABC (art. 24).
+
+Parágrafo único. A Secretaria Municipal de Administração oferecerá orientações e
+capacitação para o uso dos modelos previstos no caput.
+Art. 33. Esta Instrução Normativa aplica-se às pesquisas de preços realizadas
+após sua entrada em vigor, inclusive em processos em curso.
+Parágrafo único. Ficam preservados os atos regularmente praticados sob a
+vigência da Instrução Normativa nº 001, de 29 de janeiro de 2022.
+Art. 34. Fica revogada a Instrução Normativa nº 001, de 29 de janeiro de 2022,
+publicada no Diário Oficial do Município nº 7.734, de 4 de fevereiro de 2022.
+Art. 35. Esta Instrução Normativa entra em vigor na data de sua publicação.
+
+Goiânia, data da assinatura eletrônica.
+
+ADONÍDIO NETO VIEIRA JÚNIOR
+Secretário Municipal de Administração
+Decreto de Pessoal
+
+Documento assinado eletronicamente por Adonídio Neto Vieira Junior,
+Secretário Municipal de Administração, em 03/12/2026, às 17:31,
+conforme art. 1º, III, "b", da Lei 11.419/2006.
+
+A autenticidade do documento pode ser conferida no site
+https://www.goiania.go.gov.br/sei informando o código verificador

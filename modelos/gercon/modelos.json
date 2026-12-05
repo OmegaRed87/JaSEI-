@@ -57,7 +57,7 @@
   },
   {
    "id": "justificativa_preco",
-   "nome": "Justificativa do Preço Referencial (IN 001/2022-SEMAD)",
+   "nome": "Justificativa do Preço Referencial (IN 004/2026-SEMAD)",
    "botao": "💲 Justif. preço",
    "tipo_sei": "Justificativa",
    "arquivo": "gercon/pecas/justificativa_preco_referencial.txt",

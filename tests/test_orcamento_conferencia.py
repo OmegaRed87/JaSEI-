@@ -11,7 +11,7 @@ import openpyxl
 import sei_orcamento as O
 
 
-def planilha(pasta, total_resumo="=SUM(E10)"):
+def planilha(pasta, total_resumo="=SUM(E10)", alteracoes=None):
     """Planilha mínima com fórmulas e os respectivos resultados gravados no XLSX."""
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -41,6 +41,8 @@ def planilha(pasta, total_resumo="=SUM(E10)"):
         "xl/worksheets/sheet1.xml": {"I9": 3.31, "J9": 33.10, "J10": 45, "I11": 55.61, "J11": 111.22, "K12": 189.32},
         "xl/worksheets/sheet2.xml": {"E10": 189.32, "E20": 189.32},
     }
+    for celula, valor in (alteracoes or {}).items():
+        ws[celula] = valor
     origem = BytesIO()
     wb.save(origem)
     destino = Path(pasta) / "orc.xlsx"
@@ -69,6 +71,27 @@ class ConferenciaTests(unittest.TestCase):
             self.assertTrue(any("2.1.3" in t and "memória" in t for t in textos), textos)
             self.assertFalse(any("2.1.1" in t for t in textos), textos)
             self.assertFalse(any("total" in t for t in textos), textos)
+
+    def test_unidade_verba_e_indicacao_na_descricao(self):
+        for unidade, descricao in (("VB", "Escavação (verba)"), ("VERBA", "Escavação — verba"),
+                                   ("Vb", "Escavação unidade:verba"), ("vb.", "Escavação VB.")):
+            with self.subTest(unidade=unidade), tempfile.TemporaryDirectory() as tmp:
+                arq = planilha(tmp, alteracoes={"E9": unidade, "D10": descricao,
+                                               "D11": "Demolição com verba municipal"})
+                res = O.conferir(arq)
+                achados = [a for a in res["achados"] if "unidade verba" in a["texto"]]
+                self.assertEqual([a["celula"] for a in achados], ["E9", "D10"])
+                self.assertTrue(all(a["nivel"] == "atenção" and "art. 19, §§ 1º e 2º" in a["texto"]
+                                    for a in achados))
+
+    def test_sinapi_acima_da_referencia_cita_mediana(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            arq = planilha(tmp, alteracoes={"B9": "SINAPI", "B10": "SINAPI"})
+            indice = {"onerado": {"composicao": {"CP 01": [2, "", ""], "CP 02": [9, "", ""]}}}
+            res = O.conferir(arq, referencias=lambda fonte, mes: {**indice, "_mes": mes})
+            textos = [a["texto"] for a in res["achados"]]
+            self.assertTrue(any("acima da referência" in t and "art. 23, § 1º" in t for t in textos))
+            self.assertTrue(any("abaixo da referência" in t and "art. 23" not in t for t in textos))
 
     def test_resumo_diferente_da_soma_vira_erro(self):
         with tempfile.TemporaryDirectory() as tmp:

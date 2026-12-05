@@ -275,7 +275,8 @@ class TestRodada1(Base):
     def test_micro_fonte_sicro_por_padrao_e_goinfra_por_premissa(self):
         r = sei_recape.orcar(1000, "micro", "2026-08", "onerado")
         self.assertEqual(r["itens"][0]["codigo"], "4011410")
-        self.assertTrue(any("art. 8" in p["origem"] for p in r["premissas"]))
+        self.assertTrue(any("art. 15, inciso I e § 1º" in p["origem"]
+                            and "quando não há recursos da União" in p["origem"] for p in r["premissas"]))
         r = sei_recape.orcar(1000, "micro", "2026-08", "onerado", tabela_micro="GOINFRA")
         go = self.item(r, "44211")
         self.assertEqual(go["custo"], 6.0)

@@ -1683,7 +1683,8 @@ def pedir_orcamento_novo(sub):
         "prp": ("orc_preco_pesq", "📋 <b>Pesquisa de preços</b>\nUma linha por serviço, no formato\n"
                                   "<code>serviço | unidade | quantidade | FONTE código | FONTE código</code>\n"
                                   "Ex.: <code>Projeto geométrico | km | 3 | SUDECAP_CONSULTORIA 62.03.01 | "
-                                  "GOINFRA_PROJETOS 45831</code>\nÉ o preço sem BDI que entra; o critério segue a IN 001/2022-SEMAD."),
+                                  "GOINFRA_PROJETOS 45831</code>\nA pesquisa compara o custo sem BDI (Instrução Normativa SEMAD "
+                                  "nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], arts. 20 a 22)."),
         "cmp": ("orc_comp", "🧩 <b>Abrir composição</b>\nDigite <code>FONTE código [regime] [MM/AAAA]</code>, ex.: "
                             "<code>SINAPI 92824 desonerado</code>, <code>SICRO 4011463</code>, "
                             "<code>GOINFRA 41811</code>, <code>SEINFRA 20-005 onerado GOINFRA</code> (a base da "
