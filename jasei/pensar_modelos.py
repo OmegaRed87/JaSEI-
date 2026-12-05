@@ -6,6 +6,7 @@ import re
 import signal
 import subprocess
 import tempfile
+import threading
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +18,7 @@ import sei_visibilidade
 
 ARQ_A_CONFERIR = "estado/pensar/_a_conferir.json"
 ARQ_LIMITE = "estado/pensar/_consultas_do_dia.json"
+TRAVA_FILA = threading.Lock()  # 2026-12-05.7 (dono): protege fila e contadores de consultas
 AVISO = ("⚠️ Isto não é decisão: o ponto será conferido à noite e validado pelo "
          "administrador. Não use ainda no SEI.")
 PEDIDO = ('Avalie se o ponto contestado procede com base apenas no texto abaixo. '
@@ -182,10 +184,11 @@ def pode_levantar(chat, digitos, agora) -> tuple[bool, str]:
 
 def _gravar_ponto(digitos, ponto):
     caminho = sei_unidades.raiz() / ARQ_A_CONFERIR
-    fila = _ler_json(caminho)
-    processo = fila.setdefault(digitos, {"pontos": [], "noites_sem_rodar": 0})
-    processo["pontos"].append(ponto)
-    N._gravar_json_atomico(caminho, fila)
+    with TRAVA_FILA:
+        fila = _ler_json(caminho)
+        processo = fila.setdefault(digitos, {"pontos": [], "noites_sem_rodar": 0})
+        processo["pontos"].append(ponto)
+        N._gravar_json_atomico(caminho, fila)
 
 
 def _mostrar(msg_id, numero, ponto, respostas, *, final=False):
@@ -262,10 +265,11 @@ def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
             N.editar(msg_id, "O ponto cita um processo sem acesso para esta consulta.", html=False)
             return
         if not respostas:
-            caminho, limite = _consultas_do_dia(agora)
-            chave = str(chat)
-            limite["consultas"][chave] = limite["consultas"].get(chave, 0) + 1
-            N._gravar_json_atomico(caminho, limite)
+            with TRAVA_FILA:
+                caminho, limite = _consultas_do_dia(agora)
+                chave = str(chat)
+                limite["consultas"][chave] = limite["consultas"].get(chave, 0) + 1
+                N._gravar_json_atomico(caminho, limite)
             N.registrar("ouvir outros modelos", numero)
         if N.tarefa_interrompida():
             respostas.append(_fora_do_ar(nome))

@@ -363,11 +363,13 @@ class AreaTests(unittest.TestCase):
         privados = (".config/sei_coleta", ".ssh", ".claude", ".claude-conta2", ".claude-conta3",
                     "perfis", ".config/gmail-conta", "sei_coleta", "sei_coleta_arquivo", ".agy-conta2",
                     ".config/sei_chrome_agente", ".var", ".config/google-chrome", ".config/chromium",
-                    ".config/perfil-chromium-beta", ".config/google-chrome-dev")
+                    ".config/perfil-chromium-beta", ".config/google-chrome-dev", ".google_workspace_mcp",
+                    "gmail", ".gnupg", ".config/gh", ".local/share/keyrings")
         for rel in privados:
             (self.raiz / rel).mkdir(parents=True, exist_ok=True)
-        arquivo_chrome = self.raiz / ".config/chrome.conf"
-        self.gravar(arquivo_chrome)
+        arquivos_privados = (".config/chrome.conf", ".bash_history", ".python_history", ".netrc", ".git-credentials")
+        for rel in arquivos_privados:
+            self.gravar(self.raiz / rel)
         area = self.areas / NOME
         estado = self.raiz / ".gemini"
         with patch.multiple(AG, HOME=self.raiz, AREAS=self.areas,
@@ -400,8 +402,9 @@ class AreaTests(unittest.TestCase):
         for rel in privados:
             pos = cmd.index(str(self.raiz / rel))
             self.assertEqual(cmd[pos - 1], "--tmpfs")
-        pos = cmd.index(str(arquivo_chrome))
-        self.assertEqual(cmd[pos - 2:pos], ["--ro-bind", "/dev/null"])
+        for rel in arquivos_privados:
+            pos = cmd.index(str(self.raiz / rel))
+            self.assertEqual(cmd[pos - 2:pos], ["--ro-bind", "/dev/null"])
         self.assertEqual(cmd[cmd.index("--bind"):cmd.index("--bind") + 9],
                          ["--bind", str(area), str(area), "--bind", str(estado), str(estado),
                           "--ro-bind", str(self.raiz / "sei_coleta/normas"), str(area / "normas")])

@@ -107,6 +107,25 @@ def conferir_pontos_da_noite() -> int:
     return conferidos
 
 
+def _atualizar_fila(caminho, digitos, remover=None):
+    # 2026-12-05.7 (dono): releia a fila e preserve os pontos que chegaram durante a conferência.
+    with PM.TRAVA_FILA:
+        fila = PM._ler_json(caminho)
+        registro = fila.get(digitos)
+        if registro is None:
+            return 0
+        if remover is not None:
+            del registro["pontos"][:remover]
+            if registro["pontos"]:
+                registro["noites_sem_rodar"] = 0
+            else:
+                del fila[digitos]
+        else:
+            registro["noites_sem_rodar"] = registro.get("noites_sem_rodar", 0) + 1
+        N._gravar_json_atomico(caminho, fila)
+        return registro.get("noites_sem_rodar", 0)
+
+
 def _conferir_fila():
     caminho = sei_unidades.raiz() / PM.ARQ_A_CONFERIR
     fila = PM._ler_json(caminho)
@@ -123,15 +142,13 @@ def _conferir_fila():
         pontos = registro["pontos"]
         servidores = {ponto["chat"] for ponto in pontos}
         if not pasta:
-            del fila[digitos]
-            N._gravar_json_atomico(caminho, fila)
+            _atualizar_fila(caminho, digitos, remover=len(pontos))
             for chat in servidores:
                 N.enviar(f"Não encontrei mais o processo {numero}. O ponto que você levantou saiu da fila.", chat=chat)
             continue
         pode, _ = Q.cota_permite(previsto=Q.custo_previsto("ponto") or Q.custo_previsto("minuciosa"))
         if not pode:
-            noites = registro["noites_sem_rodar"] = registro.get("noites_sem_rodar", 0) + 1
-            N._gravar_json_atomico(caminho, fila)
+            noites = _atualizar_fila(caminho, digitos)
             if noites == 3:
                 for chat in servidores | {N.CHAT_ID}:
                     mensagem = (f"A conferência do ponto sobre {numero} atrasou e segue na fila."
@@ -141,16 +158,14 @@ def _conferir_fila():
             continue
         conclusao = _conferir(digitos, numero, pasta, pontos)
         if conclusao is None:                   # revisor (agy): não repete para sempre sem contar
-            noites = registro["noites_sem_rodar"] = registro.get("noites_sem_rodar", 0) + 1
-            N._gravar_json_atomico(caminho, fila)
+            noites = _atualizar_fila(caminho, digitos)
             if noites == 3:
                 N.enviar(f"A conferência do ponto sobre {numero} falhou 3 noites; segue na fila.", chat=N.CHAT_ID)
             continue
         with TRAVA_VALIDACAO:
             N._gravar_json_atomico(destino,
                                   {**conclusao, "pontos": pontos, "em": datetime.now().astimezone().isoformat()})
-        del fila[digitos]
-        N._gravar_json_atomico(caminho, fila)
+        _atualizar_fila(caminho, digitos, remover=len(pontos))
         conferidos += 1
     return conferidos
 

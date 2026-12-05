@@ -74,6 +74,23 @@ class ConferenciaNoturna(unittest.TestCase):
                                          selecionar=(D, "DIRPPO", set()), incluir_analises=False)
         self.enviar.assert_not_called()
 
+    def test_conferencia_preserva_pontos_que_chegam_durante_a_execucao(self):
+        outro = "25180000030831"
+        novo = {"chat": 126, "ponto": "Outro ponto"}
+        conclusao = {"procede": "sim", "motivo": "motivo", "correcao_proposta": ""}
+
+        def conferir(*args):
+            PZ.PM._gravar_ponto(D, novo)
+            PZ.PM._gravar_ponto(outro, novo)
+            return conclusao
+
+        with patch.object(PZ, "_conferir", side_effect=conferir):
+            self.assertEqual(PZ.conferir_pontos_da_noite(), 1)
+        self.assertEqual(self.ler_fila(), {
+            numero: {"pontos": [novo], "noites_sem_rodar": 0} for numero in (D, outro)
+        })
+        self.assertEqual(json.loads(self.conferido.read_text())["pontos"], self.pontos)
+
     def test_sem_cota_conta_noite_e_avisa_na_terceira(self):
         self.cota.return_value = False, "teto"
         for noite in range(1, 5):

@@ -134,7 +134,7 @@ BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao
 BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho", "aj:desempenho")
 # 2026-12-04.11 (dono): go:parar cobre os painéis com id e ks: cobre a confirmação global.
 BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "ptl:", "uh:", "ua:", "ut:", "uv:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
-                "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "us:", "uz:", "uw:", "ue:",
+                "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc", "pjv:",
@@ -485,7 +485,6 @@ def descrever_acao(dado):
             "ua": lambda: f"liberou o acesso de {nome_de(int(d)) if d.isdigit() else d} como {o}",
             "ur": lambda: f"recusou o pedido de {d}", "un": lambda: f"mudou o nível de {nome_de(int(d))} para {o}",
             "ux": lambda: f"abriu a remoção do acesso de {nome_de(int(d))}", "uxs": lambda: f"removeu o acesso de {nome_de(int(d))}", "uz": lambda: f"suspendeu/reativou {nome_de(int(d))}",
-            "us": lambda: f"mudou a permissão de assinar de {nome_de(int(d))}",
             "ue": lambda: f"editou {o} de {nome_de(int(d))}", "uw": lambda: f"mandou mensagem a {nome_de(int(d))}",
         }.get(acao)
         if f:
@@ -829,6 +828,14 @@ def cmd_usuarios(msg_id=None, detalhe=None):
         if not u:
             return cmd_usuarios(msg_id)
         ult, n7 = ativ.get(str(detalhe), ("", 0))
+        if pode_assinar(int(detalhe)):
+            assinatura = "sim"
+        elif u.get("suspenso"):
+            assinatura = "não (suspenso)"
+        elif u.get("nivel") not in TRABALHAM:
+            assinatura = "não (nível)"
+        else:
+            assinatura = "falta a matrícula"
         texto = (f"👤 <b>{N.sem_tags_h(u['nome'])}</b> {u.get('usuario', '')}"
                  + ("  🔒 <b>acesso suspenso</b>" if u.get("suspenso") else "") + "\n"
                  f"🏢 Local: <b>{N.sem_tags_h(u.get('gerencia') or 'não informado')}</b>\n"
@@ -838,7 +845,7 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                  f"📍 Lotação: <b>{u.get('lotacao') or 'não confirmada'}</b>\n"
                  + (f"👤 Chefia: <b>{N.sem_tags_h(', '.join(u.get('chefia') or []) or u.get('gerencia') or '—')}</b>\n"
                     if u.get("nivel") == "diretor" else "")
-                 + f"✍️ Assina pelo Já SEI!: <b>{'sim' if pode_assinar(int(detalhe)) else ('falta a matrícula' if u.get('nivel') in TRABALHAM else 'não (nível)')}</b>\n"
+                 + f"✍️ Assina pelo Já SEI!: <b>{assinatura}</b>\n"
                  + (f"📊 Relatório semanal das unidades que chefia: <b>{'recebe' if u.get('relatorio') else 'não recebe'}</b>\n"
                     f"📅 Relatório diário das unidades que chefia: <b>{'recebe' if u.get('relatorio_diario') else 'não recebe'}</b>\n"
                     if recebe_relatorios(u) else "📊 Relatórios: <b>não recebe</b> (gerentes e diretores recebem os relatórios das unidades que chefiam)\n")
@@ -886,7 +893,7 @@ def cmd_usuarios(msg_id=None, detalhe=None):
             acoes7 = N.plural(n7, "ação", "ações")
             linhas.append(f"{'🔒' if u.get('suspenso') else '👤'} <b>{N.sem_tags_h(u['nome'])}</b>"
                           + f" · {rotulo_nivel(u['nivel'], u)}"
-                          + (" ✍️" if u.get("pode_assinar") else "")
+                          + (" ✍️" if pode_assinar(int(c)) else "")
                           + (f" · {N.sem_tags_h(u['gerencia'])}" if u.get("gerencia") else "")
                           + f" · <i>{(ult[8:10] + '/' + ult[5:7]) if ult else 'sem uso'}{f', {acoes7} em 7 dias' if n7 else ''}</i>")
         if not d:
@@ -1122,19 +1129,6 @@ def tratar_botao_admin(acao, resto, msg_id):
         MN.perguntar("aviso_todos")
     elif acao == "up":
         cmd_pedidos_pendentes(msg_id)
-    elif acao == "us":                           # permitir / tirar a assinatura pelo robô
-        with USUARIOS_TRAVA:
-            d = ler_usuarios()
-            u = d["usuarios"].get(resto)
-            if u:
-                if not u.get("matricula") and not u.get("pode_assinar"):
-                    N.enviar("❌ Essa pessoa ainda não informou a matrícula. Preencha em 📝 Matrícula, no cadastro dela.")
-                else:
-                    u["pode_assinar"] = not u.get("pode_assinar")
-                    gravar_usuarios(d)
-                    N.enviar("✍️ Agora você pode assinar documentos por aqui, com a sua senha a cada assinatura."
-                           if u["pode_assinar"] else "🔒 A assinatura por aqui foi desativada para você.", chat=int(resto))
-        cmd_usuarios(msg_id, detalhe=resto)
     elif acao == "uv":                           # 💬 conversa: o que a pessoa digitou e o que o robô respondeu
         alvo, _, pag = resto.partition(":")
         if (alvo != "all" and not re.fullmatch(r"-?[0-9]{1,20}", alvo)) or not re.fullmatch(r"[0-9]{1,6}|txt", pag or "1"):
@@ -1217,6 +1211,9 @@ def decidir_aprovacao(resto, msg_id):
     N.enviar(f"✅ O administrador aprovou o seu pedido ({pedido}).",
              chat=p["chat"])
     N.ATUAL.aprovado = True                        # executa como a pessoa que pediu, sem pedir de novo
+    # 2026-12-05.7 (dono): a aprovação não dá ao pedido os poderes do administrador.
+    pedido_admin = getattr(N.ATUAL, "pedido_admin", False)
+    N.ATUAL.pedido_admin = False
     try:
         with sei_unidades.usar(unidade):   # …e na caixa dela, não na do administrador
             if p.get("botao"):
@@ -1225,6 +1222,7 @@ def decidir_aprovacao(resto, msg_id):
             else:
                 RO.tratar({"chat": {"id": p["chat"], "type": "private"}, "text": p["texto"]})
     finally:
+        N.ATUAL.pedido_admin = pedido_admin
         N.ATUAL.aprovado = False
         N.ATUAL.chat = N.CHAT_ID
 

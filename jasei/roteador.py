@@ -325,6 +325,18 @@ def tratar(msg):
         MN.mostrar_menu("inicio")
 
 
+def responder_revisao(resto, msg_id, texto):
+    """Grava a resposta em estado/_neon_respostas.jsonl (o Claude da sessão lê e corrige) e marca a mensagem."""
+    ident, _, r = resto.rpartition(":")
+    pasta = N.BASE / "estado"
+    pasta.mkdir(parents=True, exist_ok=True)
+    linha = json.dumps({"id": ident, "resposta": "sim" if r == "s" else "nao",
+                        "em": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False) + "\n"
+    with open(pasta / "_neon_respostas.jsonl", "a", encoding="utf-8") as f:
+        f.write(linha)
+    N.editar(msg_id, f"{texto}\n\n{'✅ Sim' if r == 's' else '❌ Não'}", html=False, botoes=None)
+
+
 @FP.atendimento
 def tratar_botao(cq):
     """Toque num botão (menus, páginas, cartão do processo, confirmações)."""
@@ -344,6 +356,9 @@ def tratar_botao(cq):
     N.ATUAL.chat = chat
     if acao == "fp":
         FP.cancelar(resto, chat)
+        return
+    if acao == "nrv" and chat == N.CHAT_ID:     # 2026-12-05.7 (dono): Sim/Não às correções da revisão do Neon
+        responder_revisao(resto, msg_id, (cq.get("message") or {}).get("text") or "")
         return
     RT.avisar_rotina_em_curso(chat)
     if (cq.get("from") or {}).get("first_name"):

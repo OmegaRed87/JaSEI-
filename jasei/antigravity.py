@@ -290,9 +290,13 @@ def comando(conta, area, pedido, prazo_s, *, modelo_pedido=None, esforco=None):
     cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"MemoryMax={N.AGY_MEMORIA}",
            "-p", "TasksMax=256", "--", "bwrap", "--die-with-parent", "--unshare-pid",
            "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
+    # 2026-12-05.7 (dono): oculta credenciais, históricos e dados pessoais do HOME.
     ocultos = [HOME / p for p in (".config/sei_coleta", ".ssh", ".claude", ".claude-conta2",
                                   ".claude-conta3", ".claude.json", "perfis", "sei_coleta", "sei_coleta_wt",
-                                  "sei_coleta_arquivo", ".aws", ".config/sei_chrome_agente", ".var")]
+                                  "sei_coleta_arquivo", ".aws", ".config/sei_chrome_agente", ".var",
+                                  ".google_workspace_mcp", "gmail", ".gnupg", ".bash_history",
+                                  ".python_history", ".netrc", ".git-credentials", ".config/gh",
+                                  ".local/share/keyrings")]
     ocultos += [N.BASE, N.PRIVADO, AREAS.parent]
     for padrao in ("gmail*", "*chrom*", "*google-chrome*"):
         ocultos.extend(sorted((HOME / ".config").glob(padrao)))

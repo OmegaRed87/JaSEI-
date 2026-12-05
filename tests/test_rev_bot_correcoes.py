@@ -508,5 +508,57 @@ class Diversos(Base):
         self.assertEqual(fonte.count("sessao = verificar_sessao()"), 1)      # só dentro de sessao_para_tarefa
 
 
+class PermissoesDeUsuario(Base):
+    def test_todo_servidor_com_matricula_assina(self):
+        # 2026-12-05.7 (dono): todos os servidores assinam com a própria matrícula e senha; não há botão para tirar.
+        chat = 125
+        arq = self.tmp / "usuarios.json"
+        arq.write_text(json.dumps({"usuarios": {str(chat): {"nivel": "servidor", "matricula": "123", "pode_assinar": False}}}))
+        with patch.object(B.US, "ARQ_USUARIOS", arq):
+            self.assertTrue(B.US.pode_assinar(chat))
+
+    def test_aprovacao_executa_sem_privilegio_admin_inclusive_na_thread(self):
+        chat = 125
+        observado = []
+        executou = threading.Event()
+
+        def na_thread():
+            observado.append(B.N.pedido_do_admin())
+            executou.set()
+
+        def tratar(_):
+            observado.append(B.N.pedido_do_admin())
+            B.N.em_thread(na_thread)
+
+        with patch.multiple(B.N.ATUAL, pedido_admin=True, chat=B.N.CHAT_ID, aprovado=False, create=True), \
+                patch.object(B.N, "evento"), patch.object(B.US, "ARQ_APROVACOES", self.tmp / "aprovacoes.json"), \
+                patch.object(B.US, "nome_de", return_value="Servidor"), \
+                patch.object(B.US, "nivel_de", return_value="servidor"), \
+                patch.object(B.US, "unidades_do_chat", return_value=[U.PADRAO]):
+            for rota, entrada in (("tratar", {"texto": "/analisar"}), ("tratar_botao", {"botao": "aqm:123"})):
+                with self.subTest(rota=rota):
+                    observado.clear()
+                    executou.clear()
+                    pedido = {"chat": chat, "o_que": "pediu uma análise", "unidade": U.PADRAO, **entrada}
+                    with patch.object(B.US, "ler_aprovacoes", return_value={"p": pedido}), \
+                            patch.object(B.US.RO, rota, side_effect=tratar) as executar:
+                        B.US.decidir_aprovacao("s:p", None)
+                    executar.assert_called_once()
+                    self.assertTrue(B.N.pedido_do_admin())
+                    self.assertTrue(executou.wait(2))
+                    self.assertEqual(observado, [False, False])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class RespostaDaRevisao(Base):
+    def test_sim_e_nao_gravados_e_mensagem_marcada(self):
+        with patch.object(B.RO.N, "BASE", self.tmp), patch.object(B.RO.N, "editar") as editar:
+            B.RO.responder_revisao("c7:s", 10, "Corrigir X?")
+            B.RO.responder_revisao("c8:n", 11, "Corrigir Y?")
+        linhas = [json.loads(x) for x in (self.tmp / "estado" / "_neon_respostas.jsonl").read_text().splitlines()]
+        self.assertEqual([(x["id"], x["resposta"]) for x in linhas], [("c7", "sim"), ("c8", "nao")])
+        self.assertIn("✅ Sim", editar.call_args_list[0].args[1])
+        self.assertIn("❌ Não", editar.call_args_list[1].args[1])

@@ -58,6 +58,25 @@ class EnvEIdentidadeTests(_Base):
         self.assertEqual(["conta1", "conta2", "conta3"], [p["id"] for p in d["perfis"]])
         self.assertTrue(d["auto"] and d["ativo"] == "conta1")
 
+    def test_registro_ilegivel_e_preservado_com_uma_copia(self):
+        caminho = CC.arq()
+        caminho.write_bytes(b'{"incompleto":')
+        with patch.object(CC.N, "evento") as evento:
+            d = CC.ler(criar=True)
+            self.assertEqual(d["ativo"], "conta1")
+            CC._gravar(d)
+            CC.ler()
+        self.assertTrue(all(c.kwargs["onde"] == "contas_claude.ler" for c in evento.call_args_list))
+        evento.assert_called()
+        self.assertEqual(caminho.read_bytes(), b'{"incompleto":')
+        copias = list(self.casa.glob("contas_claude.json.ilegivel-*"))
+        self.assertEqual(len(copias), 1)
+        self.assertEqual(copias[0].read_bytes(), caminho.read_bytes())
+        caminho.write_text(json.dumps(d))
+        d["auto"] = False
+        CC._gravar(d)
+        self.assertFalse(CC.ler()["auto"])
+
 
 class TrocaAutomaticaTests(_Base):
     """Cada conta tem uma "situação" simulada: o que a conta ativa vê em esgotada()."""
@@ -127,6 +146,30 @@ class TrocaAutomaticaTests(_Base):
         r, usar, _ = self.rodar({"conta1": "livre", "conta2": "livre", "conta3": "livre"})
         self.assertIsNone(r)
         usar.assert_not_called()
+
+    def test_troca_ignora_contas_desligadas_e_restritas(self):
+        d = CC.ler(criar=True)
+        d["gemini_desligadas"] = ["conta2"]
+        d["restricoes"] = {"conta3": {"ate": "2026-11-27T10:00:00", "so_noite": True}}
+        CC._gravar(d)
+        r, usar, _ = self.rodar({"conta1": "cheia", "conta2": "livre", "conta3": "livre"})
+        self.assertIsNone(r)
+        usar.assert_not_called()
+
+    def test_plano_do_dia_exclui_contas_desligadas_e_restritas(self):
+        d = CC.ler(criar=True)
+        d["gemini_desligadas"] = ["conta2"]
+        d["restricoes"] = {"conta3": {"ate": "2026-11-27T10:00:00", "so_noite": True}}
+        d["uso"] = {"conta1": {"sessao_pct": 0.5}, "conta2": {"sessao_pct": 0.0}, "conta3": {"sessao_pct": 0.0}}
+        CC._gravar(d)
+        with patch.object(CC, "identidade", return_value={"email": "a@x.com"}), \
+                patch.object(CC, "_bloqueada_salva", return_value=False), \
+                patch.object(CC, "leitura_vale", return_value=True), \
+                patch.object(CC, "usar") as usar, patch.object(CC.N, "evento") as evento, \
+                patch.object(CC.N, "AGY_MODO", "desligado"):
+            self.assertEqual(CC.plano_dia(AGORA, ler_agora=False), "conta1")
+        usar.assert_not_called()
+        self.assertEqual(evento.call_args.kwargs["folgas_5h"], {"conta1": 0.5})
 
     def test_candidata_com_bloqueio_salvo_nem_e_sondada(self):
         ps = self.montar({"conta1": "cheia", "conta2": "livre", "conta3": "livre"})

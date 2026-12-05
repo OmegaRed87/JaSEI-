@@ -1,6 +1,7 @@
 """jasei/contas_claude.py - qual conta (perfil) do Claude Code o Já SEI! usa nas análises, no Pergunte e no Diário.
 Cada perfil é uma pasta de configuração do Claude Code; a conta 1 é a padrão (~/.claude, sem CLAUDE_CONFIG_DIR)."""
 import json
+import os
 import threading
 import time
 from datetime import datetime, timedelta
@@ -35,25 +36,60 @@ def _pasta(dir_):
     return Path(str(dir_).replace("~", str(Path.home()), 1))
 
 
+def _ler_registro(caminho):
+    try:
+        bruto = caminho.read_bytes()
+    except FileNotFoundError:
+        return None
+    dados = json.loads(bruto.decode("utf-8"))
+    if not isinstance(dados, dict) or not dados.get("perfis"):
+        raise ValueError("registro sem perfis")
+    return dados
+
+
+def _registrar_ilegivel(caminho, erro):
+    N.evento("erro", onde="contas_claude.ler", arquivo=str(caminho), erro=repr(erro)[:300])
+    try:
+        if any(caminho.parent.glob(f"{caminho.name}.ilegivel-*")):
+            return
+        bruto = caminho.read_bytes()
+        copia = caminho.with_name(f"{caminho.name}.ilegivel-{datetime.now():%Y%m%d-%H%M%S}")
+        with open(copia, "xb", opener=lambda nome, flags: os.open(nome, flags, 0o600)) as destino:
+            destino.write(bruto)
+    except FileExistsError:
+        pass
+    except OSError as e:
+        N.evento("erro", onde="contas_claude.ler", arquivo=str(caminho), erro_copia=repr(e)[:300])
+
+
 def ler(criar=False):
-    """Registro. Sem arquivo devolve o padrão (perfis cujas pastas existem) em memória; só grava com criar=True."""
+    """Sem registro, devolve o padrão em memória e só cria o arquivo com criar=True."""
     with TRAVA:
+        caminho = arq()
         try:
-            d = json.loads(arq().read_text(encoding="utf-8"))
-            if d.get("perfis"):
+            d = _ler_registro(caminho)
+            if d is not None:
                 return d
-        except Exception:
-            pass
+        except (OSError, ValueError) as e:
+            _registrar_ilegivel(caminho, e)
+            criar = False
         perfis = [{"id": i, "dir": p} for i, p in PADRAO if _pasta(p).is_dir()] or [{"id": "conta1", "dir": "~/.claude"}]
         d = {"perfis": perfis, "ativo": perfis[0]["id"], "auto": True, "uso": {}}
         if criar:
-            N._gravar_json_atomico(arq(), d)
+            _gravar(d)
         return d
 
 
 def _gravar(d):
     with TRAVA:
-        N._gravar_json_atomico(arq(), d)
+        caminho = arq()
+        # 2026-12-05.7 (dono): o padrão em memória não pode sobrescrever um registro ilegível.
+        try:
+            _ler_registro(caminho)
+        except (OSError, ValueError) as e:
+            _registrar_ilegivel(caminho, e)
+            return
+        N._gravar_json_atomico(caminho, d)
 
 
 def _perfil(pid, d=None):
@@ -398,7 +434,10 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
             plano = [a["pid"] for a in ordem(agora) if a["pode"] and a["pid"] != original]
             candidatas = plano + [p for p in candidatas if p not in plano]
         for pid in candidatas:
-            if _bloqueada_salva(pid, agora) or not usar(pid, por="troca automática")[0]:
+            # 2026-12-05.7 (dono): a troca automática respeita slots desligados e restrições.
+            if not ligado(pid, d) or restricao(pid, agora) or _bloqueada_salva(pid, agora):
+                continue
+            if not usar(pid, por="troca automática")[0]:
                 continue
             if Q.ler_plano_auto(forcar=True) and not esgotada(previsto, regra_manha, agora, so_limite_real, reserva_manha):
                 _registrar_troca(original, pid, motivo=motivo, por="troca automática", agora=agora)
@@ -682,6 +721,9 @@ def plano_dia(agora=None, ler_agora=True):
     candidatas = []
     for p in d["perfis"]:
         pid = p["id"]
+        # 2026-12-05.7 (dono): só calcula folga para slots ligados e sem restrição.
+        if not ligado(pid, d) or restricao(pid, agora):
+            continue
         if not identidade(pid).get("email") or _bloqueada_salva(pid, agora) or not leitura_vale(pid, agora):
             continue
         u = (d.get("uso") or {}).get(pid) or {}
