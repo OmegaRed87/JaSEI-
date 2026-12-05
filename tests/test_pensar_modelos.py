@@ -152,11 +152,10 @@ class PensarModelos(unittest.TestCase):
             elif cmd[0] == "agy":
                 self.assertEqual(cmd[1:], ["--mode", "plan", "--print-timeout", "170s", f"-p={pacote}"])
             else:
-                self.assertEqual((cmd[1], cmd[3]), ("-o", "-f"))
-                self.assertEqual(Path(cmd[4]).read_text(), pacote)
-                Path(cmd[2]).write_text(saida)
+                self.assertEqual(cmd, ["agy2", "--model", "Gemini 4 Neon (High)", "--mode", "plan",
+                                       "--print-timeout", "540s", f"-p={pacote}"])
             proc = Mock(returncode=0)
-            proc.communicate.return_value = (saida if cmd[0] != "neon" else "", None)
+            proc.communicate.return_value = (saida, None)
             return proc
 
         self.subprocesso.side_effect = abrir
@@ -174,9 +173,9 @@ class PensarModelos(unittest.TestCase):
                     pasta = Path(tmp) / "execucao"
                     pasta.mkdir()
                     cmd = dict(PM.MODELOS)["Neon"]("pacote", pasta)
-                    Path(cmd[2]).write_text(texto)
+                    self.assertNotIn("neon", cmd)      # o robô não chama o neon web
                     self.subprocesso.return_value.returncode = 0
-                    self.subprocesso.return_value.communicate.return_value = ('{"procede":"sim","motivo":"x"}', None)
+                    self.subprocesso.return_value.communicate.return_value = (texto, None)
                     self.assertIsNone(PM.perguntar_modelo("Neon", cmd)["procede"])
 
     def test_timeout_mata_o_grupo(self):

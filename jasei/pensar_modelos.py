@@ -88,11 +88,9 @@ def cmd_agy(pacote, _pasta):
     return ["agy", "--mode", "plan", "--print-timeout", "170s", f"-p={pacote}"]
 
 
-def cmd_neon(pacote, pasta):
-    entrada = pasta.parent / "pacote.txt"
-    entrada.write_text(pacote, encoding="utf-8")
-    # 05/12: o neon usa por padrão a fila do Drive (resposta em até ~20 min); aqui o prazo é 600 s, então vai ao CLI
-    return ["neon", "-o", str(pasta.parent / "parecer.txt"), "-f", str(entrada), "--prazo", "540"]
+def cmd_neon(pacote, _pasta):
+    # 05/12 (dono): o robô não chama o neon web (fila do Drive, ~20 min); o mesmo Neon High vem pelo CLI do agy2
+    return ["agy2", "--model", "Gemini 4 Neon (High)", "--mode", "plan", "--print-timeout", "540s", f"-p={pacote}"]
 
 
 MODELOS = [("Codex", cmd_codex), ("agy", cmd_agy), ("Neon", cmd_neon)]
@@ -144,8 +142,6 @@ def perguntar_modelo(nome, cmd, timeout=180, *, pasta=None) -> dict:
                 N.tarefa.proc = None
         if proc.returncode:
             return _fora_do_ar(nome)
-        if nome == "Neon":
-            saida = Path(cmd[2]).read_text(encoding="utf-8")
         return _ler_parecer(nome, saida)
     except (OSError, ValueError):
         return _fora_do_ar(nome)
