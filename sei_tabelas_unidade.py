@@ -23,6 +23,7 @@ import unicodedata
 from pathlib import Path
 
 import sei_tabelas as T
+from sei_arquivo import rodar_em_grupo
 
 TRAVA = Path("/tmp/claude-1000/sei-pesado.lock")
 # fonte: (pasta dentro de "40_Tabelas Atuais", prefixo da pasta da edição AAAA_MM)
@@ -194,7 +195,7 @@ def _converter(arqs, tmp):
         shutil.copyfile(a, copias[a])
     if copias:
         try:
-            subprocess.run(["soffice", f"-env:UserInstallation=file://{tmp}/perfil", "--headless", "--convert-to",
+            rodar_em_grupo(["soffice", f"-env:UserInstallation=file://{tmp}/perfil", "--headless", "--convert-to",
                             "xlsx", "--outdir", str(tmp), *map(str, copias.values())], capture_output=True,
                            timeout=3600)
         except (OSError, subprocess.TimeoutExpired):

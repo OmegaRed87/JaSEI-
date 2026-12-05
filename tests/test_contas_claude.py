@@ -61,7 +61,8 @@ class EnvEIdentidadeTests(_Base):
     def test_registro_ilegivel_e_preservado_com_uma_copia(self):
         caminho = CC.arq()
         caminho.write_bytes(b'{"incompleto":')
-        with patch.object(CC.N, "evento") as evento:
+        with (patch.object(CC.N, "evento") as evento,
+              patch.object(CC.N, "enviar", side_effect=OSError) as enviar):
             d = CC.ler(criar=True)
             self.assertEqual(d["ativo"], "conta1")
             CC._gravar(d)
@@ -72,6 +73,9 @@ class EnvEIdentidadeTests(_Base):
         copias = list(self.casa.glob("contas_claude.json.ilegivel-*"))
         self.assertEqual(len(copias), 1)
         self.assertEqual(copias[0].read_bytes(), caminho.read_bytes())
+        enviar.assert_called_once()
+        self.assertEqual(enviar.call_args.kwargs["chat"], CC.N.CHAT_ID)
+        self.assertIn(copias[0].name, enviar.call_args.args[0])
         caminho.write_text(json.dumps(d))
         d["auto"] = False
         CC._gravar(d)

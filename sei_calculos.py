@@ -796,6 +796,11 @@ def conferir_sarjetas(conf, ent):
             item(sec, ref, "VERIFICAR", f"Declividade longitudinal da sarjeta de {fmt(decl)}%, abaixo do mínimo de 0,5%.",
                  f"{DIR}, item 4.2.3", fonte=fo)
         tc = num(s.get("tc"), 10.0)
+        # 2026-12-05.8 (dono): recusa tc inválido antes de calcular a intensidade.
+        if tc <= 0:
+            item(sec, ref, "ALERTA", "Tempo de concentração da sarjeta inválido (zero ou negativo): trecho não "
+                 "verificado.", fonte=fo)
+            continue
         Q = C * intensidade(T, tc) * A / 0.36 / 1000
         conta = f"vazão de {fmt(Q * 1000, 1)} L/s com C = {fmt(C)}, T = {fmt(T, 0)} anos e tc = {fmt(tc, 1)} min"
         # a lâmina declarada só serve para o limite de 15 cm; a capacidade admissível é sempre com 15 cm (4.9.3 III)
@@ -897,6 +902,12 @@ def conferir_reservatorio(conf, ent):
         return sec
     if A <= 0:
         item(sec, "dados", "ALERTA", "Área da bacia do reservatório com valor inválido (zero ou negativo): "
+             "reservatório não verificado.", fonte=fo)
+        return sec
+    z = num(r.get("talude_z"), 0) or 0
+    # 2026-12-05.8 (dono): talude negativo invalida a conferência do reservatório.
+    if z < 0:
+        item(sec, "dados", "ALERTA", "Talude do reservatório com valor inválido (negativo): "
              "reservatório não verificado.", fonte=fo)
         return sec
     kc = num(r.get("kc"))
@@ -1031,7 +1042,6 @@ def conferir_reservatorio(conf, ent):
     elif vd is not None:
         item(sec, "Volume", "OK", f"Volume do reservatório de {fmt(vd, 1)} m³ atende ao necessário ({fmt(v_lei, 1)} m³).",
              "Aron e Kibler (1990)", "bibliografia")
-    z = num(r.get("talude_z"), 0) or 0
     b0, L_proj = num(r.get("largura_fundo")), num(r.get("comprimento_proj"))
     if hu and b0:
         c_nec = (v_lei - z * hu * hu * b0 - 4 / 3 * z * z * hu ** 3) / (hu * b0 + z * hu * hu)
@@ -1134,8 +1144,10 @@ def conferir_hut(conf, ent):
         item(sec, "dados", "ALERTA", "Área da bacia não encontrada nos documentos analisados: vazão do hidrograma "
              "não verificada.", fonte=fo)
         return sec
-    if A <= 0 or (CN is not None and CN <= 0):
-        item(sec, "dados", "ALERTA", "Área da bacia ou CN com valor inválido (zero ou negativo): vazão do hidrograma "
+    # 2026-12-05.8 (dono): CN acima de 100 também invalida o cálculo.
+    if A <= 0 or (CN is not None and not 0 < CN <= 100):
+        item(sec, "dados", "ALERTA", "Área da bacia ou CN com valor inválido (área não positiva ou CN fora de "
+             "0 < CN ≤ 100): vazão do hidrograma "
              "não verificada.", fonte=fo)
         return sec
     tc_k = 0.0195 * (L * 1000) ** 0.77 * (dH / (L * 1000)) ** -0.385 if L is not None and dH is not None and L > 0 and dH > 0 else None

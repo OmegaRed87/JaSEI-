@@ -189,6 +189,13 @@ def sarjeta(**kw):
 
 
 class TestSarjetas(unittest.TestCase):
+    def test_tempo_de_concentracao_nao_positivo(self):
+        for tc in (0, -9.79):
+            with self.subTest(tc=tc):
+                sec = secao({"sarjetas": [sarjeta(tc=tc)]}, "sarjetas")
+                self.assertTrue(com(sec, "ALERTA", "Tempo de concentração", "não verificado"))
+                self.assertFalse(sec["tabela"])
+
     def test_06_sarjeta(self):
         cap15 = secao({"sarjetas": [sarjeta()]}, "sarjetas")["tabela"][0]["Capac. admissível (L/s)"]
         sec = secao({"sarjetas": [sarjeta(lamina=0.10)]}, "sarjetas")       # a lâmina declarada não reduz a capacidade
@@ -203,6 +210,19 @@ class TestSarjetas(unittest.TestCase):
         sec = secao({"sarjetas": [dict(grande, n_bl=1, cap_bl_ls=50)]}, "sarjetas")
         self.assertFalse(com(sec, "VERIFICAR", "boca de lobo"))
         self.assertTrue(com(sec, "ALERTA", "50%", "Recomenda-se"))
+
+
+class TestFaixasHidrologicas(unittest.TestCase):
+    def test_hut_recusa_cn_acima_de_100(self):
+        sec = secao({"hut": {"area_km2": 1, "tc_min": 20, "CN": 101}}, "hut")
+        self.assertTrue(com(sec, "ALERTA", "CN", "não verificada"))
+        self.assertFalse(sec["tabela"])
+
+    def test_reservatorio_recusa_talude_negativo(self):
+        sec = secao({"reservatorio": {"area_ha": 20, "c_pos": 0.6, "tc_min": 15,
+                                     "talude_z": -1}}, "reservatorio")
+        self.assertTrue(com(sec, "ALERTA", "Talude", "não verificado"))
+        self.assertFalse(sec["tabela"])
 
 
 class TestNotaIDF(unittest.TestCase):

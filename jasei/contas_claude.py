@@ -60,6 +60,14 @@ def _registrar_ilegivel(caminho, erro):
         pass
     except OSError as e:
         N.evento("erro", onde="contas_claude.ler", arquivo=str(caminho), erro_copia=repr(e)[:300])
+    else:
+        # 2026-12-05.8 (dono): avisa o admin só ao criar a cópia.
+        try:
+            N.enviar("⚠️ O registro das contas do Claude (contas_claude.json) não pôde ser lido. "
+                     f"Guardei uma cópia ({copia.name}) e não vou gravar por cima até ele ser corrigido.",
+                     chat=N.CHAT_ID)
+        except Exception:
+            pass
 
 
 def ler(criar=False):

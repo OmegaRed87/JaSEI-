@@ -328,6 +328,8 @@ def tratar(msg):
 def responder_revisao(resto, msg_id, texto):
     """Grava a resposta em estado/_neon_respostas.jsonl (o Claude da sessão lê e corrige) e marca a mensagem."""
     ident, _, r = resto.rpartition(":")
+    if r not in ("s", "n"):  # 2026-12-05.8 (dono): só aceita Sim ou Não.
+        return
     pasta = N.BASE / "estado"
     pasta.mkdir(parents=True, exist_ok=True)
     linha = json.dumps({"id": ident, "resposta": "sim" if r == "s" else "nao",

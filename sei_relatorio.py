@@ -1543,6 +1543,9 @@ def compilar(tex, destino):
         for c in cmds:
             try:
                 r = subprocess.run(c, cwd=tmp, capture_output=True, text=True, errors="replace", timeout=300)
+            except subprocess.TimeoutExpired:
+                # 2026-12-05.8 (dono): retorna o erro ao chamador do relatório.
+                return False, "pdflatex: tempo esgotado"
             except FileNotFoundError:
                 return False, "LaTeX não instalado (sudo apt-get install texlive-latex-extra texlive-fonts-recommended " \
                               "texlive-lang-portuguese texlive-pictures latexmk)"

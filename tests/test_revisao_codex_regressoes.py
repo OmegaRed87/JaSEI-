@@ -586,7 +586,7 @@ class RevisaoCodexTests(unittest.TestCase):
         os.utime(antigo, (1, 1))
         fonte = self.pasta / "fonte.xls"
         fonte.write_bytes(b"atual")
-        with patch.object(sei_tabelas.subprocess, "run"):
+        with patch.object(sei_tabelas, "rodar_em_grupo"):
             self.assertIsNone(sei_tabelas.converter_xlsx(fonte))
         self.assertEqual(b"antigo", antigo.read_bytes())
 

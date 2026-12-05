@@ -153,7 +153,7 @@ class Tecnica(unittest.TestCase):
                             conteudo = conteudo.replace(b"<f>I9*G9</f>" + vazio, b"<f>I9*G9</f><v>240</v>")
                     alvo.writestr(nome, conteudo)
             self.assertEqual(openpyxl.load_workbook(misto, data_only=True).active["J9"].value, 240)
-            with patch.object(O.subprocess, "run", side_effect=FileNotFoundError) as recalc:
+            with patch.object(O, "rodar_em_grupo", side_effect=FileNotFoundError) as recalc:
                 s = O.conferir(misto)
             recalc.assert_called_once()
             self.assertTrue(any(a["celula"] == "I9" and "fórmula sem resultado" in a["texto"] for a in s["achados"]))
@@ -278,7 +278,7 @@ class TestRecalculoSoNasPendentes(unittest.TestCase):
             lo = openpyxl.Workbook(); lo.active.title = "ORC"
             lo["ORC"]["A3"], lo["ORC"]["A4"] = "#REF!", 6                  # o LibreOffice não acha o vínculo
             lo.save(Path(tmp) / "recalculada" / "p.xlsx")
-            with _patch.object(O.subprocess, "run"):
+            with _patch.object(O, "rodar_em_grupo"):
                 v, aviso = O.recalcular_se_preciso(Path(tmp) / "p.xlsx", wf, wv, tmp)
             self.assertEqual((v["ORC"]["A3"].value, v["ORC"]["A4"].value), (240, 6))
             self.assertIn("1 fórmula", aviso)

@@ -25,6 +25,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from urllib.parse import unquote
 
+from sei_arquivo import rodar_em_grupo
+
 TOL = 0.011                       # R$: diferença aceita em comparações de preço entre fontes
 TOL_UNIT = 0.005                  # unitário c/ BDI: as planilhas usam ROUND(…, 2), então só meio centavo de folga
 TOL_PARC = 0.01                   # parcial: 1 centavo fixo (não escala com a quantidade)
@@ -61,7 +63,7 @@ def para_xlsx(arq, pasta):
     if arq.suffix.lower() == ".xlsx":
         return arq
     perfil = Path(pasta) / ".lo_perfil"              # perfil próprio: outro soffice (rotina) não trava este
-    subprocess.run(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
+    rodar_em_grupo(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
                     "--outdir", str(pasta), str(arq)], capture_output=True, timeout=600)
     novo = Path(pasta) / (arq.stem + ".xlsx")
     if not novo.exists():
@@ -86,7 +88,7 @@ def recalcular_se_preciso(xlsx, wf, wv, pasta):
     saida.mkdir(exist_ok=True)
     perfil = Path(pasta) / ".lo_perfil"
     try:
-        subprocess.run(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
+        rodar_em_grupo(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
                         "--outdir", str(saida), str(xlsx)], capture_output=True, timeout=600)
     except (OSError, subprocess.TimeoutExpired):
         pass
@@ -326,8 +328,9 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
     meses_db = {f: next(iter(ms)) for f, ms in declarados.items() if len(ms) == 1}         # data-base de cada fonte (AAAA-MM)
     cache = {}                                                            # ANP lida uma vez por conferência
     sem_ref = {}                                          # motivo → valor (R$) dos itens sem preço de referência
-    bdis_lidos, tipo_obra_txt, grupo, adm_local = set(), "", "", 0.0
+    bdis_lidos, tipo_obra_txt, adm_local = set(), "", 0.0
     for ws in wv.worksheets:
+        grupo = ""  # 2026-12-05.8 (dono): o grupo pertence à aba.
         if ws.title.strip().upper() == "RESUMO":
             tipo_obra_txt = " ".join(norm(c.value) for row in ws.iter_rows(min_row=1, max_row=6) for c in row
                                      if isinstance(c.value, str))
@@ -999,7 +1002,7 @@ def exportar_pdf(xlsx, saida):
     xlsx, saida = Path(xlsx), Path(saida)
     with tempfile.TemporaryDirectory() as tmp:
         perfil = Path(tmp) / ".lo_perfil"
-        subprocess.run(["nice", "-n", "19", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
+        rodar_em_grupo(["nice", "-n", "19", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
                         "--convert-to", "pdf", "--outdir", tmp, str(xlsx)], capture_output=True, timeout=1800)
         gerado = Path(tmp) / (xlsx.stem + ".pdf")
         if not gerado.exists():

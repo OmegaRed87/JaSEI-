@@ -554,6 +554,12 @@ if __name__ == "__main__":
 
 
 class RespostaDaRevisao(Base):
+    def test_resposta_invalida_nao_grava_nem_edita(self):
+        with patch.object(B.RO.N, "BASE", self.tmp), patch.object(B.RO.N, "editar") as editar:
+            B.RO.responder_revisao("c7:talvez", 10, "Corrigir X?")
+        self.assertFalse((self.tmp / "estado" / "_neon_respostas.jsonl").exists())
+        editar.assert_not_called()
+
     def test_sim_e_nao_gravados_e_mensagem_marcada(self):
         with patch.object(B.RO.N, "BASE", self.tmp), patch.object(B.RO.N, "editar") as editar:
             B.RO.responder_revisao("c7:s", 10, "Corrigir X?")

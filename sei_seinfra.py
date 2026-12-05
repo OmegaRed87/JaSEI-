@@ -6,7 +6,7 @@ Tabela_Seinfra_CIVIL_AAAA_MM_<BASE>_<ONE|DES>.xlsx
 Índice por edição em sei_tabelas.ANALITICO/SEINFRA_<AAAA-MM>.json.
 Uso: python sei_seinfra.py 20-005 2025-12 onerado SINAPI
 """
-from sei_arquivo import gravar_atomico
+from sei_arquivo import gravar_atomico, rodar_em_grupo
 import datetime
 import fcntl
 import json
@@ -244,16 +244,17 @@ def _ler_pesado(xlsx, variante, ano, mes):
     with open(TRAVA, "w") as trava:
         fcntl.flock(trava, fcntl.LOCK_EX)
         try:
-            r = subprocess.run(["nice", "-n", "15", sys.executable, str(Path(__file__).resolve()), "--ler",
-                                str(xlsx), variante, str(ano), str(mes), str(saida)], capture_output=True, text=True)
+            r = rodar_em_grupo(["nice", "-n", "15", sys.executable, str(Path(__file__).resolve()), "--ler",
+                                str(xlsx), variante, str(ano), str(mes), str(saida)],
+                               capture_output=True, text=True, timeout=1800)
+            if r.returncode:
+                raise RuntimeError((r.stderr.strip().splitlines() or ["erro desconhecido"])[-1])
+            return json.loads(saida.read_text(encoding="utf-8"))
+        except subprocess.TimeoutExpired as e:
+            # 2026-12-05.8 (dono): converte o tempo esgotado em falha de leitura.
+            raise RuntimeError("tempo esgotado na leitura") from e
         finally:
-            fcntl.flock(trava, fcntl.LOCK_UN)
-    try:
-        if r.returncode:
-            raise RuntimeError((r.stderr.strip().splitlines() or ["erro desconhecido"])[-1])
-        return json.loads(saida.read_text(encoding="utf-8"))
-    finally:
-        saida.unlink(missing_ok=True)
+            saida.unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------- índice por edição

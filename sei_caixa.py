@@ -68,7 +68,7 @@ histórico, e processos sem andamento desde a última coleta não baixam nada; a
 coluna "Andamento" do _indice.tsv informa isso. Se a sessão cair, faça login e
 rode de novo.
 """
-from sei_arquivo import gravar_atomico
+from sei_arquivo import gravar_atomico, rodar_em_grupo
 import asyncio
 import logging
 import os
@@ -79,7 +79,6 @@ import io
 import json
 import re
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -1412,19 +1411,9 @@ MAX_CHARS_ESCRITORIO = 200_000                  # texto de um anexo Word/Excel (
 
 def _soffice(entrada, formato, pasta, timeout=300):
     perfil = Path(pasta) / ".lo_perfil"           # perfil próprio: não briga com outro LibreOffice aberto
-    # 2026-11-14 (revisão): grupo próprio; no tempo esgotado mata o grupo inteiro (oosplash/soffice.bin ficavam órfãos)
-    p = subprocess.Popen(["nice", "-n", "10", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
-                          "--convert-to", formato, "--outdir", str(pasta), str(entrada)],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    try:
-        p.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        p.wait()
-        raise
+    rodar_em_grupo(["nice", "-n", "10", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
+                    "--convert-to", formato, "--outdir", str(pasta), str(entrada)],
+                   timeout=timeout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 @medir_etapa("libreoffice")

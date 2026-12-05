@@ -146,6 +146,24 @@ class ItensTests(unittest.TestCase):
                             for a in res["achados"]), res["achados"])
         del wb_itens
 
+    def test_administracao_local_nao_passa_para_a_aba_seguinte(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            arq = planilha(tmp, "orc_Onerado.xlsx", [
+                ("2.1", "SINAPI REF.", "95875", "TRANSPORTE", 100, 10.0, False, "x")], aba_bdi=False)
+            with arq.open("rb") as f:
+                wb = openpyxl.load_workbook(f)
+            wb.remove(wb["RESUMO"])
+            segunda = wb.copy_worksheet(wb["PAV"])
+            segunda.title = "SEGUNDA"
+            ws = wb["PAV"]
+            ws.insert_rows(9)
+            ws["A9"], ws["D9"] = "1.3", "ADMINISTRAÇÃO LOCAL"
+            wb.save(arq)
+            wb.close()
+            res = O.conferir(arq)
+        self.assertEqual(res["itens"], 2)
+        self.assertEqual(res["tcu"]["adm_local"], 1220.0)
+
     def test_sentido_inexequibilidade_abc_e_quantidade(self):
         idx = indice({"insumo": {"10775": [1300.0, "", ""]}, "composicao": {"95875": [2.71, "", ""]}}, {})
         res = self.conferir([("1.2.1", "SINAPI INS.", "10775", "CONTAINER", 6, 872.50, True, "6 meses"),

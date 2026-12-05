@@ -1771,13 +1771,13 @@ def _memoria_incoerente(wb, serv, cache, res):
 # ---------------------------------------------------------------- os três arquivos, recálculo, conferência e PDF
 import json  # noqa: E402
 import shutil  # noqa: E402
-import subprocess  # noqa: E402
 import tempfile  # noqa: E402
 import zipfile  # noqa: E402
 from datetime import date  # noqa: E402
 from urllib.parse import quote, unquote  # noqa: E402
 
 import sei_tabelas_unidade  # noqa: E402
+from sei_arquivo import rodar_em_grupo  # noqa: E402
 
 
 PAPEIS = ("onerado", "desonerado", "memoria")
@@ -1848,7 +1848,7 @@ def recalcular(xlsx):
     xlsx = Path(xlsx)
     saida = Path(tempfile.mkdtemp(prefix="recalc_", dir=xlsx.parent))
     perfil = saida / ".lo_perfil"
-    subprocess.run(["nice", "-n", "19", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
+    rodar_em_grupo(["nice", "-n", "19", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
                     "--convert-to", "xlsx", "--outdir", str(saida), str(xlsx)], capture_output=True, timeout=1800)
     novo = saida / xlsx.name
     if not novo.exists():

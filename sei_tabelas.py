@@ -38,6 +38,8 @@ from contextlib import closing
 from tempfile import TemporaryDirectory
 from datetime import date
 
+from sei_arquivo import rodar_em_grupo
+
 MAX_BYTES = 200 * 1024 * 1024
 MAX_DESCOMPACTADO = 2 * 1024 ** 3     # zip/7z que descompacta acima disto é recusado (bomba de descompressão)
 TIMEOUT = 90
@@ -108,6 +110,14 @@ def baixar(url, destino):
     return {"arquivo": destino, "url": url, "bytes": n}
 
 
+def _rodar_7z(args, arquivo, timeout):
+    # 2026-12-05.8 (dono): tempo esgotado vira falha de teste ou extração.
+    try:
+        return subprocess.run(["7z", *args, arquivo], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise IOError(f"{arquivo}: 7z {args[0]} falhou: tempo esgotado") from e
+
+
 def verificar(caminho):
     with open(caminho, "rb") as f:
         cab = f.read(8)
@@ -123,7 +133,7 @@ def verificar(caminho):
     elif ext == "7z":
         if cab[:6] != b"7z\xbc\xaf\x27\x1c":
             raise IOError(f"{caminho}: não é 7z")
-        r = subprocess.run(["7z", "t", caminho], capture_output=True, text=True)
+        r = _rodar_7z(["t"], caminho, 120)
         if r.returncode != 0:
             raise IOError(f"{caminho}: 7z t falhou: {r.stdout[-300:]}")
     elif ext == "pdf" and cab[:4] != b"%PDF":
@@ -147,12 +157,12 @@ def extrair(arquivo, pasta):
                     raise IOError(f"{arquivo}: caminho suspeito {m}")
             z.extractall(raiz)
     else:
-        lst = subprocess.run(["7z", "l", "-slt", "-ba", arquivo], capture_output=True, text=True).stdout
+        lst = _rodar_7z(["l", "-slt", "-ba"], arquivo, 120).stdout
         _checar_descompactado(arquivo, sum(int(t) for t in re.findall(r"^Size = (\d+)$", lst, re.M)))
         for m in re.findall(r"^Path = (.+)$", lst, re.M):
             if not os.path.realpath(os.path.join(raiz, m)).startswith(raiz + os.sep):
                 raise IOError(f"{arquivo}: caminho suspeito {m}")
-        r = subprocess.run(["7z", "x", "-y", "-snl-", f"-o{raiz}", arquivo], capture_output=True, text=True)
+        r = _rodar_7z(["x", "-y", "-snl-", f"-o{raiz}"], arquivo, 1800)
         if r.returncode != 0:
             raise IOError(f"7z x falhou: {r.stdout[-300:]}")
     return sorted(os.path.join(d, f) for d, _, fs in os.walk(raiz) for f in fs)
@@ -604,7 +614,7 @@ def converter_xlsx(xls, timeout=3600):
         with TemporaryDirectory(prefix=".sei-lo-", dir=alvo.parent) as tmp:
             pasta = Path(tmp).resolve()
             perfil = (pasta / "perfil").as_uri()
-            subprocess.run(["nice", "-n", "19", "soffice", f"-env:UserInstallation={perfil}", "--headless",
+            rodar_em_grupo(["nice", "-n", "19", "soffice", f"-env:UserInstallation={perfil}", "--headless",
                             "--convert-to", "xlsx", "--outdir", str(pasta), str(xls)],
                            capture_output=True, timeout=timeout)
             convertido = pasta / alvo.name

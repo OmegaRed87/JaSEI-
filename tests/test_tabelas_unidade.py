@@ -316,7 +316,7 @@ class TestRodada1(Base):
         arq.parent.mkdir(parents=True, exist_ok=True)
         arq.write_bytes(b"xls")
         for erro in (FileNotFoundError("soffice"), U.subprocess.TimeoutExpired("soffice", 1)):
-            with mock.patch.object(U.subprocess, "run", side_effect=erro):
+            with mock.patch.object(U, "rodar_em_grupo", side_effect=erro):
                 self.assertEqual(U._converter([arq], self.tmp), {arq: None})
 
     def test_i4_falha_de_arquivo_nao_grava_indice(self):
@@ -333,7 +333,7 @@ class TestRodada1(Base):
         ed = self.uni / "4-GOINFRA_INFRA" / "GO_INF_2026_04" / "ONERADA"
         ed.mkdir(parents=True)
         (ed / "SERVIÇOS_T331.xls").write_bytes(b"xls")
-        with mock.patch.object(U.subprocess, "run"):                  # o LibreOffice "roda" e não gera nada
+        with mock.patch.object(U, "rodar_em_grupo"):                  # o LibreOffice "roda" e não gera nada
             d = U._ler_edicao("GOINFRA_INFRA", str(self.uni), "4-GOINFRA_INFRA/GO_INF_2026_04", "2026-04")
         self.assertTrue(any("SERVIÇOS_T331" in f for f in d["_falhas"]), d)
 
@@ -359,7 +359,7 @@ class TestRodada1(Base):
         def soffice(args, **kw):                                      # converte o .xls numa planilha válida
             for c in args[7:]:
                 self.goinfra(Path(c).with_suffix(".xlsx"), "T", cab, [[40001, "XLS", "m2", 2.0]])
-        with mock.patch.object(U.subprocess, "run", side_effect=soffice):
+        with mock.patch.object(U, "rodar_em_grupo", side_effect=soffice):
             d = U._ler_edicao("GOINFRA_INFRA", str(self.uni), "4-GOINFRA_INFRA/GO_INF_2026_04", "2026-04")
         self.assertEqual(d["onerado"]["servico"]["40001"], [2.0, "XLS", "m2"])
 

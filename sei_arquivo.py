@@ -1,7 +1,9 @@
 """Publicação atômica de arquivos no mesmo sistema de arquivos do destino."""
 from contextlib import contextmanager
 import os
+import signal
 import stat
+import subprocess
 from pathlib import Path
 from threading import get_ident
 from uuid import uuid4
@@ -33,3 +35,30 @@ def gravar_atomico(destino, conteudo, modo=None):
             temporario.write_bytes(conteudo)
         else:
             temporario.write_text(conteudo, encoding="utf-8")
+
+
+def rodar_em_grupo(cmd, timeout, *, capture_output=False, check=False, input=None, **kw):
+    """Executa como subprocess.run, em uma sessão própria."""
+    if input is not None:
+        if kw.get("stdin") is not None:
+            raise ValueError("stdin e input são mutuamente exclusivos")
+        kw["stdin"] = subprocess.PIPE
+    if capture_output:
+        if kw.get("stdout") is not None or kw.get("stderr") is not None:
+            raise ValueError("capture_output não pode ser usado com stdout ou stderr")
+        kw["stdout"] = kw["stderr"] = subprocess.PIPE
+    with subprocess.Popen(cmd, start_new_session=True, **kw) as p:
+        try:
+            stdout, stderr = p.communicate(input, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            # 2026-12-05.8 (dono): mata também os descendentes no tempo esgotado.
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            p.wait()
+            raise
+        resultado = subprocess.CompletedProcess(p.args, p.returncode, stdout, stderr)
+        if check:
+            resultado.check_returncode()
+        return resultado
