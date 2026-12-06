@@ -143,3 +143,22 @@ class TempoPorUnidade(TestCase):
         linhas = "\n".join(RS._linhas_coleta(cont["DIRPPO"]))
         self.assertIn("🧠 Tempo das análises de IA · 15 min 00 s em 2 análises", linhas)
         self.assertIn("⏱️ Tempo de varredura · sem registro", linhas)
+
+
+class AnalisesDiaENoite(TestCase):
+    def test_dia_e_noite_com_tempo_de_cada_e_media(self):
+        eventos = [
+            {"tipo": "claude", "t": "2026-12-04T10:00:00", "unidade": "GEREST", "segundos": 60, "chamada": "analise",
+             "processo": "GEREST:26.18.000000001-1"},
+            {"tipo": "claude", "t": "2026-12-04T15:30:00", "unidade": "GEREST", "segundos": 120, "chamada": "triagem",
+             "tarefa": "Analisando 26.18.000000002-2"},
+            {"tipo": "minuciosa_fundo", "t": "2026-12-04T23:10:00", "unidade": "GEREST", "segundos": 600,
+             "processo": "26.18.000000003-3"},
+        ]
+        texto = "\n".join(RS._linhas_analises(eventos, "GEREST"))
+        self.assertIn("☀️ Análises rápidas do dia · 2 · média 1 min 30 s · total 3 min 00 s", texto)
+        self.assertIn("10:00 · <code>26.18.000000001-1</code> · 1 min 00 s", texto)
+        self.assertIn("15:30 · <code>26.18.000000002-2</code> · 2 min 00 s", texto)
+        self.assertIn("🌙 Análises completas da noite · 1 · média 10 min 00 s", texto)
+        self.assertEqual(RS._linhas_analises(eventos, "DIRPPO"),
+                         ["☀️ Análises rápidas do dia · nenhuma", "🌙 Análises completas da noite · nenhuma"])

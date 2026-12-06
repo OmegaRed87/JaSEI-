@@ -6,6 +6,7 @@ from html import escape
 from math import ceil
 from pathlib import Path
 import json
+import re
 import shutil
 import subprocess
 
@@ -28,11 +29,11 @@ CAMPOS_EVENTOS = {
     "manutencao": ("liberados", "apagados", "limpeza_detalhada"),
     "memoria": ("disponivel_min",),
     # 2026-12-06.8 (dono): tempo das análises de IA por unidade
-    "claude": ("unidade", "segundos", "chamada", "finalidade"),
-    "chamada_ia": ("unidade", "segundos", "comando", "finalidade"),
-    "minuciosa_fundo": ("unidade", "segundos", "motor"),
-    "minuciosa_continua": ("unidade", "segundos", "motor"),
-    "minuciosa_virada": ("unidade", "segundos", "motor"),
+    "claude": ("unidade", "segundos", "chamada", "finalidade", "processo", "tarefa"),
+    "chamada_ia": ("unidade", "segundos", "comando", "finalidade", "processo"),
+    "minuciosa_fundo": ("unidade", "segundos", "motor", "processo"),
+    "minuciosa_continua": ("unidade", "segundos", "motor", "processo"),
+    "minuciosa_virada": ("unidade", "segundos", "motor", "processo"),
 }
 CHAMADAS_ANALISE = {"analise", "minuciosa", "caixa", "triagem"}
 
@@ -257,6 +258,39 @@ def _e_analise_ia(e):
     return tipo.startswith("minuciosa_") and e.get("motor") != "gemini"
 
 
+NOITE_INICIO, NOITE_FIM = "22:00", "06:00"     # = N.ROTINA_HORA / N.ROTINA_FIM (sem importar o núcleo aqui)
+ANALISES_LISTADAS = 12
+NUMERO_PROC = re.compile(r"\d{2}\.\d{1,2}\.\d{9}-\d")
+
+
+def _de_noite(t):
+    hm = t[11:16]
+    return hm >= NOITE_INICIO or hm < NOITE_FIM
+
+
+def _linhas_analises(eventos, unidade):
+    """2026-12-06.8 (dono): análises rápidas do dia e completas da noite, com o tempo de cada e a média."""
+    grupos = {"dia": [], "noite": []}
+    for e in eventos:
+        if _unidade(e) == unidade and _e_analise_ia(e) and isinstance(e.get("segundos"), (int, float)):
+            numero = e.get("processo") or next(iter(NUMERO_PROC.findall(e.get("tarefa") or "")), "")
+            grupos["noite" if _de_noite(e["t"]) else "dia"].append((e["t"][11:16], str(numero).split(":")[-1], e["segundos"]))
+    linhas = []
+    for chave, titulo in (("dia", "☀️ Análises rápidas do dia"), ("noite", "🌙 Análises completas da noite")):
+        itens = grupos[chave]
+        if not itens:
+            linhas.append(f"{titulo} · nenhuma")
+            continue
+        media = sum(s for *_, s in itens) / len(itens)
+        linhas.append(f"{titulo} · {_num(len(itens))} · média {_tempo(media)} · total {_tempo(sum(s for *_, s in itens))}")
+        for hora, numero, seg in itens[:ANALISES_LISTADAS]:
+            proc = f"<code>{escape(numero)}</code>" if numero else "processo não registrado"
+            linhas.append(f"   {hora} · {proc} · {_tempo(seg)}")
+        if len(itens) > ANALISES_LISTADAS:
+            linhas.append(f"   … e mais {_num(len(itens) - ANALISES_LISTADAS)}")
+    return linhas
+
+
 def _linhas_coleta(cont):
     linhas = [
         f"Varreduras · total {_num(cont['varreduras'])} · leves {_num(cont['leves'])} · "
@@ -399,7 +433,7 @@ def blocos(inicio, fim, logs, fotos=None):
     if not varreduras:
         titulo.append("❔ sem varredura no período")
     blocos = ["\n".join(titulo + _linhas_coleta(total))]
-    blocos.extend("\n".join([f"<b>{escape(unidade)}</b>", *_linhas_coleta(cont)])
+    blocos.extend("\n".join([f"<b>{escape(unidade)}</b>", *_linhas_coleta(cont), *_linhas_analises(eventos, unidade)])
                   for unidade, cont in sorted(unidades.items()) if any(cont.values()))   # sem atividade: some
     blocos.append("\n".join(["<b>Disco e limpeza</b>", *_linhas_disco(inicio, fim, fotos),
                             *_linhas_limpeza(eventos)]))
