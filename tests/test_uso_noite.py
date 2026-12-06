@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -25,6 +26,8 @@ class UsoNoiteTests(TestCase):
         self.enterContext(patch.object(AG, "identidade", return_value={"email": "<login>"}))
         self.enterContext(patch.object(US, "ler_usuarios", return_value={"usuarios": {
             "10": {"nome": "Ana"}, "20": {"nome": "Bruno"}}}))
+        # 2026-12-06.8 (dono): o fechamento nunca mede o arquivo real nos testes.
+        self.enterContext(patch.object(AG, "AREAS", self.base / "arquivo" / "agy_areas"))
         self.enviar = self.enterContext(patch.object(N, "enviar", return_value=1))
         self.agora = datetime(2026, 12, 6, 8, 5)
 
@@ -46,6 +49,7 @@ class UsoNoiteTests(TestCase):
                  sessao_reinicia="2026-12-06T03:00:00"),
             dict(t="2026-12-05T23:45:00", tipo="conta_claude", etapa="troca_auto", de="conta1", para="conta2",
                  motivo="teto da janela"),
+            dict(t="2026-12-05T23:46:00", tipo="claude_reservado", conta="conta1", motivo="teto da janela"),
             dict(t="2026-12-06T04:30:00", tipo="cota", conta="conta1", sessao=0.12,
                  sessao_reinicia="2026-12-06T08:00:00"),
             dict(t="2026-12-06T05:00:00", tipo="claude", conta="conta2", comando="Analise", chamada="analise",
@@ -68,14 +72,32 @@ class UsoNoiteTests(TestCase):
                        "Gemini 2", "❌ Erro · <code>26.18.000000004-4</code>",
                        "1 min 16 s · comando negado", "2 concluídas · 1 parciais · 1 com erro"):
             self.assertIn(trecho, texto)
+        self.assertNotIn("parou no teto às 23:46", texto)
+        self.assertIn("Já SEI! · coleta e máquina", texto)
         self.assertLess(texto.index("26.18.000000001-1"), texto.index("Claude · Conta 2"))
         self.assertEqual(self.enviar.call_args.kwargs["chat"], N.CHAT_ID)
         self.assertEqual(RT._ler_estado_uso_noite("envio")["noite"], "2026-12-05")
 
-    def test_sem_uso_medicao_nao_dispara(self):
+    def test_rotacao_do_proprio_registro_mede_descarte(self):
+        antiga = '{"tipo": "teste", "texto": "ação"}'
+        mantida = '{"tipo": "teste", "texto": "mantida"}'
+        self.log.write_text(f"{antiga}\n{mantida}\n", encoding="utf-8")
+        with patch.dict(os.environ, SEI_EVENTOS_REAIS="1"):
+            N._anexar_log(self.log, '{"tipo": "nova"}', 1, 1, 0o644)
+        eventos = [json.loads(linha) for linha in self.log.read_text().splitlines()]
+        self.assertEqual(eventos[0], json.loads(mantida))
+        self.assertEqual(eventos[1]["tipo"], "nova")
+        limpeza = eventos[2]
+        self.assertEqual((limpeza["tipo"], limpeza["motivo"], limpeza["itens"]),
+                         ("limpeza", "Rotação de eventos", 1))
+        self.assertEqual(limpeza["bytes"], len((antiga + "\n").encode("utf-8")))
+
+    def test_sem_uso_entrega_so_sistema(self):
         self.gravar(dict(t="2026-12-06T05:30:00", tipo="cota", conta="conta2", sessao=0.03))
         RT.uso_noite_relogio(self.agora)
-        self.enviar.assert_not_called()
+        self.enviar.assert_called_once()
+        self.assertIn("sem varredura no período", self.enviar.call_args.args[0])
+        self.assertNotIn("Uso de IA", self.enviar.call_args.args[0])
 
     def test_rotina_e_analise_de_fundo_resultam_em_um_resumo(self):
         RT._arq_uso_noite("resumo").parent.mkdir()
@@ -142,14 +164,18 @@ class UsoNoiteTests(TestCase):
             self.enviar.assert_called_once()
             self.assertNotIn("semana 30/11", self.enviar.call_args.args[0])
             RT.uso_noite_relogio(segunda.replace(hour=8))
+            chamadas = self.enviar.call_count
+            self.assertGreater(chamadas, 1)
             RT.uso_noite_relogio(segunda.replace(hour=9))
-            self.assertEqual(self.enviar.call_count, 2)
-            semanal = self.enviar.call_args.args[0]
+            self.assertEqual(self.enviar.call_count, chamadas)
+            semanal = "\n".join(c.args[0] for c in self.enviar.call_args_list[1:])
+            self.assertIn("Já SEI! · coleta e máquina", semanal)
             for trecho in ("semana 30/11 → 07/12", "7 · 5,0 mil tokens · US$ 100,55",
                            "Por modelo", "Por dia", "05/12 · 5 chamadas · US$ 1,50 · 1 análise concluída",
                            "Processos com maior custo registrado", "26.18.000000001-1"):
                 self.assertIn(trecho, semanal)
 
-    def test_semana_sem_uso_nao_envia(self):
+    def test_semana_sem_uso_entrega_os_dois_periodos_do_sistema(self):
         RT.uso_noite_relogio(datetime(2026, 12, 7, 8))
-        self.enviar.assert_not_called()
+        self.assertEqual(self.enviar.call_count, 2)
+        self.assertIn("30/11 08:00 → 07/12 08:00", self.enviar.call_args.args[0])

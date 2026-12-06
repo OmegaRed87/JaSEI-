@@ -945,8 +945,9 @@ def tratar_botao_novo(acao, resto, msg_id):
             alterar_novo(nid, etapa="encerrado")
             texto = f"Fechei a preparação. O processo {n['numero']} continua no SEI como está."
         elif re.sub(r"[^0-9_]", "", nid):        # vazio seria a pasta novos/ inteira (agy r3 A2)
-            import shutil
-            shutil.rmtree(PASTA_NOVOS / re.sub(r"[^0-9_]", "", nid), ignore_errors=True)
+            # 2026-12-06.8 (dono): mede arquivos de preparações canceladas.
+            N.apagar(PASTA_NOVOS / re.sub(r"[^0-9_]", "", nid), "Preparações canceladas",
+                     diretorio=True, ignore_errors=True)
             texto = "✖️ Cancelado. Apaguei os arquivos recebidos, e nada foi para o SEI."
         else:
             texto = "✖️ Cancelado."

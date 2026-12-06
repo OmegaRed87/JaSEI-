@@ -173,7 +173,8 @@ def limpar_antigos() -> int:
                 except (FileNotFoundError, ValueError, TypeError, KeyError, IndexError):
                     continue
                 if ultimo < limite:
-                    caminho.unlink(missing_ok=True)
+                    # 2026-12-06.8 (dono): mede históricos expirados.
+                    N.apagar(caminho, "Históricos de Pensar junto expirados", missing_ok=True)
                     apagados += 1
     return apagados
 

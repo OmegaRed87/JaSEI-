@@ -786,7 +786,10 @@ def preparar_cad(pasta, numero):
                 print("(DWG: download passou de 20 min)", flush=True)
 
         r = sei_dwg.preparar(pasta, baixar=baixar)
+        # 2026-12-06.8 (dono): guarda a separação por formato para o relatório do sistema.
+        formatos = {campo: r[campo] for campo in ("dwg_lidos", "dxf_lidos") if campo in r}
         N.evento("cad", processo=numero, total=r["total"], lidos=len(r["lidos"]), sem_arquivo=len(r["sem_arquivo"]),
+               **formatos,
                falhas=len(r["falhas"]), tempo=len(r["pendentes_tempo"]))
     except Exception as e:
         print(f"(DWG de {numero}: {e})", flush=True)
@@ -848,19 +851,27 @@ def aguardar_memoria(corte, painel=None, nome="", *, parar=None):
         painel.atualizar(detalhe=aviso, forcar=True)
     deve_parar = parar or N.tarefa_interrompida
     limite = time.time() + 900
+    # 2026-12-06.8 (dono): reaproveita as leituras da espera que já existe.
+    minimo = None
+    interrompida = False
     while time.time() < limite:
         if N.KILL["ativo"] or deve_parar():
-            return False
+            interrompida = True
+            break
         livre = 0
         try:
             with open("/proc/meminfo") as meminfo:
-                livre = int(next(l for l in meminfo if l.startswith("MemAvailable")).split()[1]) // 1024
+                memoria = int(next(l for l in meminfo if l.startswith("MemAvailable")).split()[1]) * 1024
+                minimo = memoria if minimo is None else min(minimo, memoria)
+                livre = memoria // 2**20
         except Exception:
             pass
         if datetime.now() >= volta and livre > 1500:
             break
         time.sleep(1)
-    return not (N.KILL["ativo"] or deve_parar())
+    if minimo is not None:
+        N.evento("memoria", etapa="minimo_espera", disponivel_min=minimo)
+    return not (interrompida or N.KILL["ativo"] or deve_parar())
 
 
 def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, *,

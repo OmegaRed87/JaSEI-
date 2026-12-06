@@ -301,7 +301,8 @@ def _base_pronta(chat, raiz_consulta, usar=True, *, selecionar=None, incluir_ana
                 if velha:
                     lixo = base.with_name(base.name.replace("pergunta-base-", "pergunta-obra-velha-"))
                     os.rename(base, lixo)
-                    shutil.rmtree(lixo, ignore_errors=True)
+                    # 2026-12-06.8 (dono): mede a base substituída.
+                    N.apagar(lixo, "Bases de consulta substituídas", diretorio=True, ignore_errors=True)
                 os.rename(obra, base)
             except BaseException:
                 shutil.rmtree(obra, ignore_errors=True)
@@ -323,7 +324,8 @@ def _limpar_bases(raiz_consulta, manter):
     for velha in [*bases[4:], *raiz_consulta.glob("pergunta-obra-*")]:
         if velha != manter and velha not in BASES["em_uso"] and (
                 velha.name.startswith("pergunta-base-") or (idade(velha) or 0) > 3600):
-            shutil.rmtree(velha, ignore_errors=True)
+            # 2026-12-06.8 (dono): mede bases antigas e obras abandonadas.
+            N.apagar(velha, "Bases de consulta antigas", diretorio=True, ignore_errors=True)
 
 
 def aquecer(chats=()):

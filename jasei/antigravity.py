@@ -256,7 +256,8 @@ def preparar_area(numero, pasta, comando, sigla):
     for antiga in AREAS.iterdir():
         if (re.fullmatch(r"\d{8}-\d{6}_[\d_-]+", antiga.name)
                 and not antiga.is_symlink() and antiga.is_dir() and antiga.stat().st_mtime < corte):
-            shutil.rmtree(antiga)
+            # 2026-12-06.8 (dono): mede áreas antigas removidas.
+            N.apagar(antiga, "Áreas antigas do agy", diretorio=True)
     agora = datetime.now()
     while True:
         area = AREAS / f"{agora:%Y%m%d-%H%M%S}_{nome}"

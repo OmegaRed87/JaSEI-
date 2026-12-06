@@ -15,7 +15,7 @@ Limpeza (só o que o robô recria ou não usa mais; nada da caixa, das análises
 Terminal: python sei_manutencao.py            (diagnóstico + o que a limpeza apagaria, sem apagar)
           python sei_manutencao.py --limpar   (apaga de verdade)
 """
-from sei_arquivo import gravar_atomico
+from sei_arquivo import gravar_atomico, registrar_limpeza as registrar_evento_limpeza
 import fcntl
 import json
 import re
@@ -212,6 +212,9 @@ def limpar(simular=False):
             res["bytes"] += n
         except Exception as e:
             res["erros"].append(f"{p.name}: {e}")
+    if not simular:      # 2026-12-06.8 (dono): um evento por categoria, com a medição que esta manutenção já faz
+        for cat, (qtd, n) in res["categorias"].items():
+            registrar_evento_limpeza(cat.capitalize(), n, qtd, logs=BASE / "logs")
     return res
 
 

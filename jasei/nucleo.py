@@ -1245,16 +1245,32 @@ NOMES = {}                                     # primeiro nome de cada chat (do 
 ARQ_ATIVIDADE = arquivo_privado("atividade.jsonl")
 
 
+# 2026-12-06.8 (dono): registra também o que a rotação descarta.
 def _anexar_log(arq, linha, limite, conservar, modo):
+    descarte = None
     with arq.with_suffix(".lock").open("a") as trava:
         fcntl.flock(trava, fcntl.LOCK_EX)
         if arq.exists() and arq.stat().st_size > limite:
-            linhas = arq.read_text(encoding="utf-8").splitlines()[-conservar:]
-            _gravar_texto_atomico(arq, "\n".join([*linhas, linha]) + "\n", modo)
+            linhas = arq.read_text(encoding="utf-8").splitlines(keepends=True)
+            antigas, linhas = linhas[:-conservar], linhas[-conservar:]
+            if antigas:
+                descarte = dict(motivo=f"Rotação de {arq.stem}", itens=len(antigas),
+                                bytes=sum(len(texto.encode("utf-8")) for texto in antigas))
+            _gravar_texto_atomico(arq, "".join(linhas) + linha + "\n", modo)
         else:
             with arq.open("a", encoding="utf-8") as f:
                 f.write(linha + "\n")
             arq.chmod(modo)
+    if descarte:
+        # Anexa após soltar a trava. A mesma rotação pode ser do próprio registro de eventos.
+        from sei_arquivo import registrar_limpeza
+        registrar_limpeza(descarte["motivo"], descarte["bytes"], descarte["itens"], logs=PASTA_LOGS)
+
+
+def apagar(caminho, motivo, **opcoes):
+    # 2026-12-06.8 (dono): concentra a medição de exclusões do serviço.
+    from sei_arquivo import apagar as apagar_medido
+    apagar_medido(caminho, motivo, logs=PASTA_LOGS, **opcoes)
 
 
 def registrar(acao, detalhe=""):

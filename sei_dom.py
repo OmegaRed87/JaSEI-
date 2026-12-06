@@ -19,7 +19,7 @@ Uso no terminal:
   python sei_dom.py --baixar [dd/mm]    baixa a edição mais recente (ou a do dia) e mostra o resumo do texto
   python sei_dom.py --buscar termo      pesquisa nas edições guardadas
 """
-from sei_arquivo import gravar_atomico
+from sei_arquivo import apagar, gravar_atomico
 from copy import deepcopy
 import fcntl
 import hashlib
@@ -564,10 +564,11 @@ def limpar_antigos():
         except ValueError:
             continue
         if idade > TEXTO_DIAS:
-            shutil.rmtree(p, ignore_errors=True)
+            # 2026-12-06.8 (dono): mede o descarte de edições e PDFs antigos.
+            apagar(p, "Edições antigas do Diário Oficial", logs=BASE / "logs", diretorio=True, ignore_errors=True)
         elif idade > PDF_DIAS:
             for pdf in p.glob("*.pdf"):
-                pdf.unlink(missing_ok=True)
+                apagar(pdf, "PDFs antigos do Diário Oficial", logs=BASE / "logs", missing_ok=True)
 
 
 def arquivo_pdf(ed):

@@ -4774,6 +4774,12 @@ async def main():
                     "n": n, "de": len(itens), "processo": it["numero"], "segundos": round(dur, 1),
                     "modo": modo, "andamentos": len(reg.get("andamentos", [])), "etapas": etapas_proc,
                     "docs": tempos[-1][3], "lidos": tempos[-1][4],
+                    # 2026-12-06.8 (dono): falhas do leitor, sem misturar bloqueios e conversões adiadas.
+                    "falhas_leitura": sum(
+                        d.get("tipo") == "nao_abriu" or
+                        (d.get("tipo") == "nao_lido" and not d.get("pulado")
+                         and not d.get("conversao_pendente") and not eh_cad(d))
+                        for d in reg.get("documentos", [])),
                     "status": (reg.get("andamento_status") or "")[:80],
                     "erro": "Erro na coleta" in (reg.get("observacao") or ""),
                     "hist_parada": estado.get("historico_parada"),

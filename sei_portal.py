@@ -17,7 +17,7 @@ Conversa com a página:
 Onde fica: ~/sei_coleta/portal/recebendo/ID (em andamento; some depois de 24 h) e portal/fila/ID (completo,
 esperando a abertura do processo), cada um com pedido.json e os arquivos; portal/abertos/ID depois de aberto.
 """
-from sei_arquivo import caminho_atomico
+from sei_arquivo import apagar, caminho_atomico
 import fcntl
 import hmac
 import html
@@ -262,7 +262,8 @@ def criar_pedido(dados, ip):
             except (FileNotFoundError, NotADirectoryError, ValueError):
                 continue
             if _expirado(abandonado, agora):
-                shutil.rmtree(velho)
+                # 2026-12-06.8 (dono): mede pedidos expirados.
+                apagar(velho, "Envios expirados do portal", logs=BASE / "logs", diretorio=True)
         conferir_teto_do_dia()
         for chave in [origem for origem, datas in _novos.items() if not datas or agora - datas[-1] >= 3600]:
             _novos.pop(chave)

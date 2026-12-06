@@ -23,6 +23,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import jasei.admissao as ADM
+import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
@@ -35,6 +36,7 @@ import jasei.processo_novo as PN  # noqa: E402,F401
 import jasei.redacao as RD  # noqa: E402,F401
 import jasei.sei_chrome as SC  # noqa: E402,F401
 import jasei.uso_noite as UN
+from jasei import relatorio_sistema as RS
 import jasei.cota_claude as Q  # noqa: E402,F401
 
 
@@ -1510,7 +1512,7 @@ def manutencao_da_rotina():
             pass
         itens = M.diagnosticar(sessao_codigo=codigo, sessao_texto=re.sub(r"\s*[✅❌⚠️⏳]+", "", N.DESCR_SESSAO.get(codigo, str(codigo))),
                                desde=desde, claude_ok=bool(AN.achar_claude()))
-        N.evento("manutencao", alertas=sum(1 for ok, _ in itens if not ok), liberados=limpeza["bytes"],
+        N.evento("manutencao", alertas=sum(1 for ok, _ in itens if not ok), liberados=limpeza["bytes"], limpeza_detalhada=True,
                apagados=sum(n for n, _ in limpeza["categorias"].values()), erros=len(limpeza["erros"]))
         tabelas = "" if N.tarefa_interrompida() else G.atualizar_tabelas_precos()
         return "\n\n" + M.texto(itens, limpeza) + tabelas
@@ -1615,7 +1617,7 @@ def _partes_resumo_noite(blocos):
 
 
 def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, problemas, fila,
-                        calibrar="", manutencao="", janela=None, anteriores=()):
+                        calibrar="", manutencao="", janela=None, anteriores=(), sistema=()):
     eventos_rotina = [e for e in eventos if e["t"] >= inicio]
     analises = [e for e in eventos_rotina if e.get("tipo") == "analise_noite" and e.get("processo")]
     if not analises:  # rotina iniciada antes da atualização
@@ -1637,7 +1639,7 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
     comeco = janela or CC._hora(inicio) or fim
     contas = UN.blocos(comeco, fim, eventos, registro, uso_inicio, anteriores=anteriores)
     rodape = [bloco.strip() for bloco in (calibrar, manutencao) if bloco.strip()]
-    return _partes_resumo_noite(["\n".join(cab), *contas, *rodape])
+    return _partes_resumo_noite(["\n".join(cab), *contas, *rodape, *sistema])
 
 
 def rotina_continuar(pular_saidas=False, *, da_fila=False):
@@ -1962,22 +1964,21 @@ def _fechar_uso(fim, *, semanal=False, noite_rotina=None):
     if envio.get("periodo") == periodo:
         return True
     inicio = fim - timedelta(days=7 if semanal else 1)
-    if not semanal and envio.get("noite") == inicio.date().isoformat() and not envio.get("periodo"):
-        # Aproveita a marca .7 quando a noite já foi entregue neste mesmo corte.
-        envio.update(periodo=periodo)
-        N._gravar_json_atomico(arquivo, envio)
-        return True
+    # 2026-12-06.8 (dono): inclui o sistema no mesmo envio e reutiliza a foto no semanal.
+    fotos = RS.fotos_do_disco(N.BASE, AG.AREAS.parent, fim, semanal=semanal, logs=N.PASTA_LOGS)
+    sistema = RS.blocos(inicio, fim, N.PASTA_LOGS, fotos)
+    ja_entregue = not semanal and envio.get("noite") == inicio.date().isoformat() and not envio.get("periodo")
     anteriores = []
-    eventos = eventos_da_noite(inicio.isoformat(), fim.isoformat(), anteriores=anteriores)
+    eventos = [] if ja_entregue else eventos_da_noite(inicio.isoformat(), fim.isoformat(), anteriores=anteriores)
     pendente = _ler_estado_uso_noite("resumo") if not semanal else {}
-    resumo = pendente.get("resumo") if pendente.get("noite") == noite_rotina else None
+    resumo = pendente.get("resumo") if not ja_entregue and pendente.get("noite") == noite_rotina else None
     registro = CC.ler() if eventos else {}
     if resumo is not None:
         mensagens = montar_resumo_noite(pendente["inicio"], fim, eventos, registro, {},
-                                       janela=inicio, anteriores=anteriores, **resumo)
+                                       janela=inicio, anteriores=anteriores, sistema=sistema, **resumo)
     else:
         blocos = UN.blocos(inicio, fim, eventos, registro, {}, anteriores=anteriores, semanal=semanal)
-        mensagens = _partes_resumo_noite(blocos) if blocos else []
+        mensagens = _partes_resumo_noite([*blocos, *sistema])
     envio = dict(periodo=periodo, noite=inicio.date().isoformat(), mensagens=mensagens,
                  proxima=0, rotina=resumo is not None)
     N._gravar_json_atomico(arquivo, envio)

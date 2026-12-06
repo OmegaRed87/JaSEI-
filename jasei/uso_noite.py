@@ -324,7 +324,14 @@ def _paradas(pid, trocas, chamadas, eventos):
                      "limite" if "limite" in motivo or e.get("limite") else "")
             if causa:
                 paradas[e["t"][:16], causa] = CC._hora(e["t"])
-    return paradas
+    # 2026-12-06.8 (dono): minutos consecutivos da mesma causa são uma parada.
+    grupos, ultimo = {}, {}
+    for (minuto, causa), em in sorted(paradas.items()):
+        em_minuto = em.replace(second=0, microsecond=0)
+        if causa not in ultimo or em_minuto - ultimo[causa] > timedelta(minutes=1):
+            grupos[minuto, causa] = em
+        ultimo[causa] = em_minuto
+    return grupos
 
 
 def _janelas(pid, leituras, eventos, trocas, inicio, fim, chamadas):

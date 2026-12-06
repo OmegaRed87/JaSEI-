@@ -1,0 +1,126 @@
+"""2026-12-06.8 (dono): fechamento do sistema em diretórios descartáveis."""
+from datetime import datetime, timedelta
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from jasei import relatorio_sistema as RS
+from sei_arquivo import apagar
+
+
+class RelatorioSistemaTests(TestCase):
+    def setUp(self):
+        self.raiz = Path(self.enterContext(TemporaryDirectory()))
+        self.base = self.raiz / "instalacao"
+        self.logs = self.base / "logs"
+        self.logs.mkdir(parents=True)
+        self.arquivo = self.raiz / "arquivo"
+        self.fim = datetime(2026, 12, 6, 6)
+        self.inicio = self.fim - timedelta(days=1)
+
+    def gravar(self, nome, *linhas):
+        (self.logs / nome).write_text("\n".join(json.dumps(linha) for linha in linhas), encoding="utf-8")
+
+    def test_soma_por_unidade_e_corte_exclusivo(self):
+        em = self.inicio.isoformat()
+        self.gravar("varreduras.jsonl", dict(fim=em, unidade="GEREST", completa=True, aberto=1, total_min=2),
+                    dict(fim=em, unidade="DIRPPO", leve=True, reaproveitado=1))
+        self.gravar("processos.jsonl", dict(t=em, unidade="GEREST", modo="aberto", lidos=7, segundos=12),
+                    dict(t=em, unidade="DIRPPO", modo="reaproveitado", lidos=99, segundos=1),
+                    dict(t=self.fim.isoformat(), unidade="GEREST", modo="aberto", lidos=99))
+        self.gravar("eventos.jsonl", dict(t=em, tipo="cad", unidade="DIRPPO", lidos=2, falhas=1),
+                    dict(t=em, tipo="conferencia_leve", unidade="GEREST", novos=3))
+        total, dirppo, gerest, _, mecanica = RS.blocos(self.inicio, self.fim, self.logs)
+        self.assertIn("total 2 · leves 1 · completas 1", total)
+        self.assertIn("abertos 1 · reaproveitados 1", total)
+        self.assertIn("Documentos lidos · 7", gerest)
+        self.assertIn("Entradas na caixa registradas · 3", gerest)
+        self.assertIn("Desenhos DWG/DXF lidos · 2", dirppo)
+        self.assertIn("Documentos lidos · 0", dirppo)
+        self.assertIn("média 12 s · 95 % em até 12 s", mecanica)
+
+    def test_fotos_atomicas_diferenca_e_reuso(self):
+        estado = self.base / "estado"
+        nos = self.base / "unidades"
+        agy = self.arquivo / "agy_areas"
+        nos.mkdir()
+        agy.mkdir(parents=True)
+        a = nos / "dado"
+        a.write_bytes(b"a")
+        c = agy / "copia"
+        c.write_bytes(b"c" * 10)
+        ontem = self.inicio.timestamp() - 90
+        os.utime(c, (ontem, ontem))
+        primeira = RS.fotos_do_disco(self.base, self.arquivo, self.inicio)
+        a.write_bytes(b"x" * (2**20 + 1))
+        os.utime(a, (self.inicio.timestamp(), self.inicio.timestamp()))
+        segunda = RS.fotos_do_disco(self.base, self.arquivo, self.fim)
+        antes, agora = primeira[self.inicio.isoformat()], segunda[self.fim.isoformat()]
+        self.assertEqual(agora["pastas"]["Unidades"] - antes["pastas"]["Unidades"], 2**20)
+        self.assertEqual(agora["gravados"]["Unidades"], 2**20 + 1)
+        self.assertEqual(agora["gravados"]["Áreas do agy"], 0)
+        self.assertEqual(antes["gravados"]["Áreas do agy"], 10)
+        linhas = RS._linhas_disco(self.inicio, self.fim, segunda)
+        self.assertTrue(any("gravado 1,0 MB · crescimento +1,0 MB" in linha for linha in linhas))
+        self.assertEqual(json.loads((estado / "_relatorio_sistema_disco.json").read_text()), segunda)
+        with patch.object(RS, "medir_pastas", side_effect=AssertionError("foto repetida")):
+            self.assertEqual(RS.fotos_do_disco(self.base, self.arquivo, self.fim), segunda)
+            self.assertEqual(RS.fotos_do_disco(self.base, self.arquivo, self.fim, semanal=True), segunda)
+        linhas = RS._linhas_disco(self.fim - timedelta(days=7), self.fim, segunda)
+        self.assertTrue(any("em 2 de 7 dias" in linha for linha in linhas))
+
+    def test_limpeza_mede_antes_de_apagar_e_ignora_hardlink_externo(self):
+        velha = self.base / "velha"
+        velha.mkdir()
+        (velha / "dados").write_bytes(b"a" * 2048)
+        externo = self.base / "externo"
+        externo.write_bytes(b"b" * 100)
+        (velha / "link").hardlink_to(externo)
+        with patch.dict(os.environ, SEI_EVENTOS_REAIS="1"):
+            apagar(velha, "Área antiga", logs=self.logs, diretorio=True)
+        self.assertFalse(velha.exists())
+        self.assertEqual(externo.stat().st_size, 100)
+        evento = json.loads((self.logs / "eventos.jsonl").read_text())
+        self.assertEqual((evento["tipo"], evento["motivo"], evento["bytes"], evento["itens"]),
+                         ("limpeza", "Área antiga", 2048, 3))
+        self.assertIn("Área antiga · 0,002 MB · 3 itens", "\n".join(RS._linhas_limpeza([evento])))
+
+    def test_semanal_preserva_eventos_dos_dias_fechados_apos_rotacao(self):
+        self.gravar("eventos.jsonl", dict(t=self.inicio.isoformat(), tipo="erro", onde="leitura"))
+        anterior = RS.fotos_do_disco(self.base, self.arquivo, self.fim)
+        self.gravar("eventos.jsonl", dict(t=self.fim.isoformat(), tipo="erro", onde="outra leitura"))
+        seguinte = self.fim + timedelta(days=1)
+        texto = "\n".join(RS.blocos(seguinte - timedelta(days=7), seguinte, self.logs, anterior))
+        self.assertIn("Erros registrados · 2", texto)
+        self.assertIn("• leitura · 1", texto)
+        self.assertIn("• outra leitura · 1", texto)
+
+    def test_bloco_sem_dados(self):
+        texto = "\n".join(RS.blocos(self.inicio, self.fim, self.logs))
+        self.assertIn("sem varredura no período", texto)
+        self.assertIn("sem medição para o período", texto)
+
+
+class LimpezaDaManutencao(TestCase):
+    def test_um_evento_por_categoria_sem_colidir_com_o_registro_local(self):
+        # 2026-12-06.8: sei_manutencao tem um registrar_limpeza próprio (estado); o evento usa o de sei_arquivo
+        import os, tempfile
+        from pathlib import Path
+        from unittest import mock
+        import sei_manutencao as M
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for nome in ("a", "b"):
+                (d / nome).mkdir()
+                (d / nome / "x").write_text("y" * 1000)
+            with (mock.patch.object(M, "candidatos_limpeza", return_value=[("caches", d / "a"), ("caches", d / "b")]),
+                  mock.patch.object(M, "BASE", d), mock.patch.dict(os.environ, SEI_EVENTOS_REAIS="1")):
+                res = M.limpar()
+            linhas = (d / "logs" / "eventos.jsonl").read_text().splitlines()
+        self.assertEqual(res["erros"], [])
+        self.assertEqual(len(linhas), 1)
+        self.assertIn('"itens": 2', linhas[0])
+        self.assertIn('"bytes": 2000', linhas[0])

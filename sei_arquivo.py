@@ -62,3 +62,68 @@ def rodar_em_grupo(cmd, timeout, *, capture_output=False, check=False, input=Non
         if check:
             resultado.check_returncode()
         return resultado
+
+
+# 2026-12-06.8 (dono): mede limpezas também nos scripts que não carregam o Telegram.
+def registrar_limpeza(motivo, bytes_apagados, itens, *, logs):
+    import fcntl
+    import json
+    import sys
+    from datetime import datetime
+
+    import sei_unidades
+
+    if "unittest" in sys.modules and not os.environ.get("SEI_EVENTOS_REAIS"):
+        import tempfile
+        logs = Path(tempfile.gettempdir()) / "sei_bot_testes_logs"
+    try:
+        logs.mkdir(parents=True, exist_ok=True)
+        linha = json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "tipo": "limpeza",
+                            "unidade": sei_unidades.ativa(), "motivo": motivo,
+                            "bytes": bytes_apagados, "itens": itens}, ensure_ascii=False)
+        with (logs / "eventos.lock").open("a") as trava:
+            fcntl.flock(trava, fcntl.LOCK_EX)
+            with (logs / "eventos.jsonl").open("a", encoding="utf-8") as f:
+                f.write(linha + "\n")
+    except OSError:
+        pass
+
+
+def apagar(caminho, motivo, *, logs, diretorio=False, ignore_errors=False, missing_ok=False):
+    import shutil
+    from collections import Counter
+
+    caminho = Path(caminho)
+    blocos, links = {}, Counter()
+    itens = 0
+    medicao_ok = True
+
+    def medir(p):
+        nonlocal itens, medicao_ok
+        try:
+            info = p.lstat()
+        except OSError:
+            medicao_ok = False
+            return
+        itens += 1
+        if stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+            chave = info.st_dev, info.st_ino
+            links[chave] += 1
+            blocos[chave] = info.st_size, info.st_nlink
+
+    medir(caminho)
+    if diretorio and caminho.is_dir() and not caminho.is_symlink():
+        def erro_medicao(_):
+            nonlocal medicao_ok
+            medicao_ok = False
+
+        for pasta, subpastas, arquivos in os.walk(caminho, onerror=erro_medicao):
+            for nome in (*subpastas, *arquivos):
+                medir(Path(pasta) / nome)
+    if diretorio:
+        shutil.rmtree(caminho, ignore_errors=ignore_errors)
+    else:
+        caminho.unlink(missing_ok=missing_ok)
+    if itens and medicao_ok and not os.path.lexists(caminho):
+        tamanho = sum(n for chave, (n, total) in blocos.items() if links[chave] == total)
+        registrar_limpeza(motivo, tamanho, itens, logs=logs)

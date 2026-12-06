@@ -1334,7 +1334,10 @@ def _processar(d, orig, pasta_docs, limite_s):
             mortes = int((cache / "mortes.txt").read_text())
         except (OSError, ValueError):
             mortes = 0
-        shutil.rmtree(cache, ignore_errors=True)
+        # 2026-12-06.8 (dono): mede a limpeza do cache de desenho.
+        from sei_arquivo import apagar
+
+        apagar(cache, "Cache de desenhos substituído", logs=BASE / "logs", diretorio=True, ignore_errors=True)
         cache.mkdir(parents=True, exist_ok=True)
         try:
             # grupo próprio: no tempo estourado, morre junto o dwgread (senão fica órfão, sem limite)
@@ -1350,14 +1353,14 @@ def _processar(d, orig, pasta_docs, limite_s):
             erro = "" if p.returncode == 0 else ((erros or saida).strip().splitlines() or ["?"])[-1][:200]
             definitivo = p.returncode < 0 and mortes >= MAX_MORTES
             if p.returncode < 0 and not definitivo:     # morto pelo sistema: sem marca, até 2 novas tentativas
-                shutil.rmtree(cache, ignore_errors=True)
+                apagar(cache, "Cache de desenhos com falha", logs=BASE / "logs", diretorio=True, ignore_errors=True)
                 cache.mkdir(parents=True, exist_ok=True)
                 (cache / "mortes.txt").write_text(str(mortes + 1))
                 return {"erro": "a leitura foi interrompida pelo sistema (provável falta de memória); será tentada de "
                                 "novo na próxima análise aprofundada"}
         except subprocess.TimeoutExpired:
             if limite_s < TIMEOUT_LER:               # faltou tempo da análise, não do DWG: sem marca, tenta na próxima profunda
-                shutil.rmtree(cache, ignore_errors=True)
+                apagar(cache, "Cache de desenhos com falha", logs=BASE / "logs", diretorio=True, ignore_errors=True)
                 if mortes:
                     cache.mkdir(parents=True, exist_ok=True)
                     (cache / "mortes.txt").write_text(str(mortes))
@@ -1406,7 +1409,9 @@ def preparar(pasta, baixar=None, limite_total=TEMPO_TOTAL):
     incertos = [d for d in todos if duvidoso(d)]
     pasta_docs = pasta / "documentos"
     pasta_docs.mkdir(exist_ok=True)
-    res = {"total": len(docs), "lidos": [], "sem_arquivo": [], "falhas": [], "pendentes_tempo": [],
+    # 2026-12-06.8 (dono): discrimina DWG e DXF sem mudar a lista usada nas análises.
+    res = {"total": len(docs), "lidos": [], "dwg_lidos": 0, "dxf_lidos": 0,
+           "sem_arquivo": [], "falhas": [], "pendentes_tempo": [],
            "incertos": [f"{d['ordem']:03d} {d.get('nome', '')}" for d in incertos], "indice": "documentos/_cad.txt"}
     inicio = time.time()
     linhas = []
@@ -1435,6 +1440,9 @@ def preparar(pasta, baixar=None, limite_total=TEMPO_TOTAL):
             linhas.append(f"- {rotulo}: não consegui ler ({r['erro']}); abrir num programa de CAD")
         else:
             res["lidos"].append(rotulo)
+            formato = formato_de(orig)
+            if formato:
+                res[f"{formato}_lidos"] += 1
             txt = next((a for a in r["arquivos"] if a.endswith(".txt")), "")
             imgs = sorted(a for a in r["arquivos"] if a.endswith(".png"))
             folhas = ""

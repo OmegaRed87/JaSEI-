@@ -1,0 +1,381 @@
+"""2026-12-06.8 (dono): prestação de contas da coleta e do computador."""
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta
+from html import escape
+from math import ceil
+from pathlib import Path
+import json
+import shutil
+import subprocess
+
+from sei_arquivo import gravar_atomico, rodar_em_grupo
+
+PRIORIDADE = ("nice", "-n", "19", "ionice", "-c3")
+MODOS = ("aberto", "reaproveitado", "nao_visualizado")
+CAMPOS_EVENTOS = {
+    "cad": ("unidade", "lidos", "dwg_lidos", "dxf_lidos", "falhas", "sem_arquivo", "tempo"),
+    "conferencia_leve": ("unidade", "novos"),
+    "sessao": (),
+    "inicio_servico": ("reinicio", "interrompidas"),
+    "chrome": ("reaberto", "ok"),
+    "login": ("ok",),
+    "lento": (),
+    "erro": ("onde",),
+    "parar": (),
+    "profunda_interrompida": (),
+    "limpeza": ("motivo", "bytes", "itens"),
+    "manutencao": ("liberados", "apagados", "limpeza_detalhada"),
+    "memoria": ("disponivel_min",),
+}
+
+
+def ler_registros(arquivo, campo, inicio, fim):
+    """Lê JSONL aos poucos. O início entra no período e o fim pertence ao próximo."""
+    inicio, fim = inicio.isoformat(), fim.isoformat()
+    try:
+        with arquivo.open(encoding="utf-8", errors="replace") as linhas:
+            for linha in linhas:
+                try:
+                    dado = json.loads(linha)
+                    if isinstance(dado, dict) and inicio <= dado.get(campo, "") < fim:
+                        yield dado
+                except (ValueError, TypeError):
+                    continue
+    except FileNotFoundError:
+        pass
+
+
+def _medir(*args):
+    resultado = rodar_em_grupo([*PRIORIDADE, *args], timeout=300, capture_output=True,
+                              check=True, text=True)
+    return resultado.stdout
+
+
+def medir_pastas(base, arquivo, inicio, fim):
+    # GEREST usa a raiz da instalação. Sua caixa e seus caches entram em «Instalação (resto)».
+    unidades, estado, logs = (base / nome for nome in ("unidades", "estado", "logs"))
+    agy = arquivo / "agy_areas"
+    grupos = {"Unidades": (unidades, ()), "Estado": (estado, ()), "Registros": (logs, ()),
+              "Instalação (resto)": (base, (unidades, estado, logs)),
+              "Áreas do agy": (agy, ()), "Arquivo (resto)": (arquivo, (agy,))}
+    totais, gravados = {}, {}
+    # O find usa >. Deslocar cada limite em 1 ns dá o mesmo intervalo dos registros.
+    desde, ate = ((dt - timedelta(seconds=1)).isoformat(timespec="seconds") + ".999999999"
+                  for dt in (inicio, fim))
+    for nome, (pasta, excluir) in grupos.items():
+        try:
+            pasta.stat()
+        except FileNotFoundError:
+            totais[nome] = gravados[nome] = 0
+            continue
+        except OSError:
+            continue
+        try:
+            totais[nome] = int(_medir("du", "-sb", *(f"--exclude={p}" for p in excluir),
+                                     "--", str(pasta)).split()[0])
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+            pass
+        poda = [parte for p in excluir for parte in ("-path", str(p), "-prune", "-o")]
+        try:
+            gravados[nome] = sum(int(n) for n in _medir(
+                "find", str(pasta), *poda, "-type", "f", "-newermt", desde,
+                "!", "-newermt", ate, "-printf", "%s\n").splitlines())
+        except (OSError, subprocess.SubprocessError, ValueError):
+            pass
+    return totais, gravados
+
+
+def _ler_json(caminho):
+    try:
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+        return dados if isinstance(dados, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _maquina(base):
+    amostra = {}
+    try:
+        amostra["ligado"] = float(Path("/proc/uptime").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        for linha in Path("/proc/meminfo").read_text().splitlines():
+            if linha.startswith("MemAvailable:"):
+                amostra["memoria"] = int(linha.split()[1]) * 1024
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    temperaturas = []
+    for sensor in sorted(Path("/sys/class/thermal").glob("thermal_zone*/temp")):
+        try:
+            temperaturas.append(int(sensor.read_text()) / 1000)
+        except (OSError, ValueError):
+            continue
+    if temperaturas:
+        amostra["temperatura"] = max(temperaturas)
+    filas = [base / "estado", *(p / "estado" for p in (base / "unidades").glob("*") if p.is_dir())]
+    amostra["fila"] = sum(len(_ler_json(p / "_analisar_a_noite.json").get("processos") or {}) for p in filas)
+    return amostra
+
+
+def _eventos_mecanicos(logs, inicio, fim):
+    for evento in ler_registros(logs / "eventos.jsonl", "t", inicio, fim):
+        tipo = evento.get("tipo")
+        if tipo not in CAMPOS_EVENTOS:
+            continue
+        if tipo == "login" and str(evento.get("motivo")).startswith("não tentou:"):
+            continue
+        campos = CAMPOS_EVENTOS[tipo]
+        dados = {"tipo": tipo, "t": evento["t"], **{campo: evento[campo] for campo in campos if campo in evento}}
+        if tipo == "parar":
+            dados["quantidade"] = len(evento.get("parados") or [])
+        yield dados
+
+
+def _eventos_periodo(logs, inicio, fim, fotos):
+    # Os dias já fechados sobrevivem à rotação do registro entre o diário e o semanal.
+    cortes = [(inicio + timedelta(days=i)).isoformat() for i in range((fim - inicio).days + 1)]
+    guardados = {corte: fotos[seguinte]["eventos"]
+                 for corte, seguinte in zip(cortes, cortes[1:]) if "eventos" in fotos.get(seguinte, {})}
+    eventos = [evento for grupo in guardados.values() for evento in grupo]
+    if len(guardados) < len(cortes) - 1:
+        for evento in _eventos_mecanicos(logs, inicio, fim):
+            corte = cortes[bisect_right(cortes, evento["t"]) - 1]
+            if corte not in guardados:
+                eventos.append(evento)
+    return sorted(eventos, key=lambda e: e["t"])
+
+
+def fotos_do_disco(base, arquivo, fim, *, semanal=False, logs=None):
+    """Guarda uma foto por corte e reutiliza a foto no reenvio e no semanal."""
+    caminho = base / "estado" / "_relatorio_sistema_disco.json"
+    fotos = _ler_json(caminho)
+    chave = fim.isoformat()
+    if not semanal and chave not in fotos:
+        inicio = fim - timedelta(days=1)
+        medido_em = datetime.now().isoformat(timespec="seconds")
+        disco = shutil.disk_usage("/")
+        maquina = _maquina(base)
+        eventos = list(_eventos_mecanicos(logs if logs is not None else base / "logs", inicio, fim))
+        totais, gravados = medir_pastas(base, arquivo, inicio, fim)
+        fotos[chave] = dict(pastas=totais, gravados=gravados, livre=disco.free, usado=disco.used,
+                            medido_em=medido_em, eventos=eventos, **maquina)
+        fotos = dict(sorted(fotos.items())[-15:])
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        gravar_atomico(caminho, json.dumps(fotos, ensure_ascii=False), modo=0o600)
+    return fotos
+
+
+def _num(n, casas=0):
+    return f"{n:,.{casas}f}".translate(str.maketrans(",.", ".,"))
+
+
+def _tam(n):
+    divisor, unidade = (2**30, "GB") if abs(n) >= 2**30 else (2**20, "MB")
+    casas = 6 if 0 < abs(n) < 1024 else 3 if 0 < abs(n) < 2**20 else 1
+    return f"{_num(n / divisor, casas)} {unidade}"
+
+
+def _variacao(n):
+    return ("+" if n > 0 else "") + _tam(n)
+
+
+def _tempo(segundos):
+    minutos, s = divmod(round(segundos), 60)
+    horas, m = divmod(minutos, 60)
+    if horas:
+        return f"{_num(horas)} h {m:02d} min"
+    if minutos:
+        return f"{m} min {s:02d} s"
+    return f"{_num(s)} s"
+
+
+def _unidade(dado):
+    return dado.get("unidade") or "Unidade não registrada"
+
+
+def _contagens(varreduras, processos, eventos):
+    unidades = defaultdict(Counter)
+    unidades_processos = {_unidade(p) for p in processos if p.get("modo") in MODOS}
+    for v in varreduras:
+        unidade = _unidade(v)
+        cont = unidades[unidade]
+        cont["varreduras"] += 1
+        modo = "completas" if v.get("completa") else "leves" if v.get("leve") else "outras"
+        cont[modo] += 1
+        if unidade not in unidades_processos:
+            for modo in MODOS:
+                cont[modo] += v.get(modo, 0)
+    for p in processos:
+        cont = unidades[_unidade(p)]
+        if p.get("modo") in MODOS:
+            cont[p["modo"]] += 1
+        if p.get("modo") == "aberto":
+            cont["documentos"] += p.get("lidos", 0)
+            cont["falhas_coleta"] += bool(p.get("erro"))
+            if "falhas_leitura" in p:
+                cont["falhas_documentos"] += p["falhas_leitura"]
+    for e in eventos:
+        tipo = e["tipo"]
+        if tipo == "cad":
+            cont = unidades[_unidade(e)]
+            if "dwg_lidos" in e:
+                cont["dwg"] += e["dwg_lidos"]
+                cont["dxf"] += e.get("dxf_lidos", 0)
+            cont["cad_sem_formato"] += e.get("lidos", 0) - e.get("dwg_lidos", 0) - e.get("dxf_lidos", 0)
+            cont["falhas_cad"] += e.get("falhas", 0)
+            cont["cad_sem_arquivo"] += e.get("sem_arquivo", 0)
+            cont["cad_pendentes"] += e.get("tempo", 0)
+        elif tipo == "conferencia_leve" and "novos" in e:
+            unidades[_unidade(e)]["novos"] += e["novos"]
+    return unidades
+
+
+def _linhas_coleta(cont):
+    linhas = [
+        f"Varreduras · total {_num(cont['varreduras'])} · leves {_num(cont['leves'])} · "
+        f"completas {_num(cont['completas'])} · outras {_num(cont['outras'])}",
+        f"Processos · abertos {_num(cont['aberto'])} · reaproveitados {_num(cont['reaproveitado'])} · "
+        f"não visualizados {_num(cont['nao_visualizado'])}",
+        f"Documentos lidos · {_num(cont['documentos'])}",
+        f"Desenhos DWG/DXF lidos · {_num(cont['dwg'] + cont['dxf'] + cont['cad_sem_formato'])}",
+        f"Falhas de leitura registradas · {_num(cont['falhas_coleta'])} processos · {_num(cont['falhas_cad'])} desenhos",
+    ]
+    if "dwg" in cont:
+        linha = f"Desenhos por formato · {_num(cont['dwg'])} DWG · {_num(cont['dxf'])} DXF"
+        if cont["cad_sem_formato"]:
+            linha += f" · {_num(cont['cad_sem_formato'])} sem formato discriminado"
+        linhas.append(linha)
+    if "falhas_documentos" in cont:
+        linhas.append(f"Documentos com falha de leitura registrada · {_num(cont['falhas_documentos'])}")
+    if cont["cad_sem_arquivo"] or cont["cad_pendentes"]:
+        linhas.append(f"Desenhos sem leitura · {_num(cont['cad_sem_arquivo'])} sem arquivo · "
+                      f"{_num(cont['cad_pendentes'])} sem tempo")
+    if "novos" in cont:
+        linhas.append(f"Entradas na caixa registradas · {_num(cont['novos'])}")
+    return linhas
+
+
+def _linhas_disco(inicio, fim, fotos):
+    atual = fotos.get(fim.isoformat())
+    if atual is None:
+        return ["Disco no fechamento · sem medição para o período"]
+    anterior = fotos.get(inicio.isoformat(), {})
+    linhas = [f"Disco / no fechamento · {_tam(atual['livre'])} livres · {_tam(atual['usado'])} usados"]
+    em = atual.get("medido_em")
+    if em and em[:16] != fim.isoformat()[:16]:
+        linhas.append(f"Foto do disco tirada em {datetime.fromisoformat(em):%d/%m às %H:%M}")
+    if "usado" in anterior:
+        linhas.append(f"Variação do espaço usado em / · {_variacao(atual['usado'] - anterior['usado'])}")
+    else:
+        linhas.append("Variação do espaço usado em / · sem foto inicial")
+    dias = (fim - inicio).days
+    amostras = [fotos.get((inicio + timedelta(days=i)).isoformat(), {}) for i in range(1, dias + 1)]
+    pastas = atual["pastas"]
+    for nome in dict.fromkeys([*pastas, *atual["gravados"]]):
+        medidas = [foto["gravados"][nome] for foto in amostras if nome in foto.get("gravados", {})]
+        gravado = _tam(sum(medidas)) if medidas else "sem medição"
+        if 0 < len(medidas) < dias:
+            gravado += f" em {_num(len(medidas))} de {_num(dias)} dias"
+        total = _tam(pastas[nome]) if nome in pastas else "sem medição"
+        antes = anterior.get("pastas", {}).get(nome)
+        delta = _variacao(pastas[nome] - antes) if antes is not None and nome in pastas else "sem comparação"
+        linhas.append(f"{nome} · {total} no fim · gravado {gravado} · crescimento {delta}")
+    return linhas
+
+
+def _linhas_mecanicas(varreduras, processos, eventos, inicio, fim, fotos):
+    duracoes = [p for p in processos if isinstance(p.get("segundos"), (int, float))]
+    duracoes.sort(key=lambda p: p["segundos"], reverse=True)
+    abertos = sorted(p["segundos"] for p in duracoes if p.get("modo") == "aberto")
+    linhas = []
+    if varreduras:
+        linhas.append(f"Duração total das varreduras · {_tempo(sum(v.get('total_min', 0) for v in varreduras) * 60)}")
+    if abertos:
+        p95 = abertos[ceil(len(abertos) * .95) - 1]
+        linhas.append(f"Tempo por processo aberto · média {_tempo(sum(abertos) / len(abertos))} · "
+                      f"95 % em até {_tempo(p95)}")
+    lentos = {}
+    for p in duracoes:
+        if p.get("processo"):
+            lentos.setdefault((_unidade(p), p["processo"]), p["segundos"])
+    for (unidade, numero), segundos in list(lentos.items())[:3]:
+        linhas.append(f"Processo lento · {escape(unidade)} · <code>{escape(str(numero))}</code> · {_tempo(segundos)}")
+    tipos = Counter(e["tipo"] for e in eventos)
+    erros = Counter(e.get("onde") or "local não registrado" for e in eventos if e["tipo"] == "erro")
+    linhas.extend([f"Ocorrências de lentidão · {_num(tipos['lento'])}", f"Erros registrados · {_num(tipos['erro'])}"])
+    for onde, cont in erros.most_common(5):
+        linhas.append(f"• {escape(str(onde))} · {_num(cont)}")
+    inicios = [e for e in eventos if e["tipo"] == "inicio_servico"]
+    reabertos = sum(e.get("reaberto") is True and e.get("ok") is True for e in eventos if e["tipo"] == "chrome")
+    logins = [e for e in eventos if e["tipo"] == "login"]
+    paradas = sum(e["quantidade"] for e in eventos if e["tipo"] == "parar")
+    reinicios = _num(sum(e.get("reinicio") is True for e in inicios)) if inicios else "sem registro de início"
+    linhas.extend([f"Reinícios do serviço · {reinicios}",
+                   f"Ocorrências de sessão do SEI · {_num(tipos['sessao'])}",
+                   f"Navegador reaberto · {_num(reabertos)}",
+                   f"Logins no SEI · {_num(sum(e.get('ok') is True for e in logins))} com sucesso · "
+                   f"{_num(sum(e.get('ok') is False for e in logins))} com falha",
+                   f"Tarefas interrompidas · {_num(paradas)} por comando · "
+                   f"{_num(sum(e.get('interrompidas', 0) for e in inicios))} no início do serviço · "
+                   f"{_num(tipos['profunda_interrompida'])} análises pelo teto"])
+    atual = fotos.get(fim.isoformat(), {})
+    for chave, titulo, fmt in (("fila", "Fila da noite no fechamento", _num),
+                               ("ligado", "Tempo ligado", _tempo),
+                               ("temperatura", "Temperatura no fechamento", lambda n: f"{_num(n, 1)} °C")):
+        if chave in atual:
+            linhas.append(f"{titulo} · {fmt(atual[chave])}")
+    if "fila" not in atual:
+        linhas.append("Fila da noite no fechamento · sem registro")
+    if "memoria" in atual:
+        linhas.append(f"Memória disponível no fechamento · {_tam(atual['memoria'])}")
+    memoria = [foto["memoria"] for em, foto in fotos.items()
+               if inicio.isoformat() < em <= fim.isoformat() and "memoria" in foto]
+    memoria.extend(e["disponivel_min"] for e in eventos
+                   if e["tipo"] == "memoria" and isinstance(e.get("disponivel_min"), int))
+    linhas.append(f"Menor memória disponível medida · {_tam(min(memoria))}" if memoria
+                  else "Menor memória disponível medida · sem registro")
+    return linhas
+
+
+def _linhas_limpeza(eventos):
+    motivos = defaultdict(Counter)
+    for e in eventos:
+        if e["tipo"] == "limpeza":
+            motivo = motivos[e["motivo"]]
+            motivo["bytes"] += e["bytes"]
+            motivo["itens"] += e["itens"]
+    # A manutenção antiga já informava totais. Conta-os apenas no formato anterior à instrumentação.
+    for e in eventos:
+        if e["tipo"] == "manutencao" and "liberados" in e and not e.get("limpeza_detalhada"):
+            motivos["Manutenção (registro antigo)"]["bytes"] += e["liberados"]
+            motivos["Manutenção (registro antigo)"]["itens"] += e["apagados"]
+    if not motivos:
+        return ["Excluído · sem limpeza registrada"]
+    total = sum(m["bytes"] for m in motivos.values())
+    return [f"Excluído registrado · {_tam(total)}", *(f"• {escape(motivo)} · {_tam(m['bytes'])} · "
+            f"{_num(m['itens'])} itens" for motivo, m in sorted(motivos.items()))]
+
+
+def blocos(inicio, fim, logs, fotos=None):
+    fotos = fotos or {}
+    eventos = _eventos_periodo(logs, inicio, fim, fotos)
+    varreduras = list(ler_registros(logs / "varreduras.jsonl", "fim", inicio, fim))
+    processos = list(ler_registros(logs / "processos.jsonl", "t", inicio, fim))
+    unidades = _contagens(varreduras, processos, eventos)
+    total = Counter()
+    for cont in unidades.values():
+        total.update(cont)
+    titulo = ["🤖 <b>Já SEI! · coleta e máquina</b>", f"{inicio:%d/%m %H:%M} → {fim:%d/%m %H:%M}", ""]
+    if not varreduras:
+        titulo.append("❔ sem varredura no período")
+    blocos = ["\n".join(titulo + _linhas_coleta(total))]
+    blocos.extend("\n".join([f"<b>{escape(unidade)}</b>", *_linhas_coleta(cont)])
+                  for unidade, cont in sorted(unidades.items()))
+    blocos.append("\n".join(["<b>Disco e limpeza</b>", *_linhas_disco(inicio, fim, fotos),
+                            *_linhas_limpeza(eventos)]))
+    blocos.append("\n".join(["<b>Funcionamento</b>", *_linhas_mecanicas(varreduras, processos, eventos,
+                                                                        inicio, fim, fotos)]))
+    return blocos

@@ -290,6 +290,11 @@ def main():
     CM.carregar_kill()
     FP.avisar_reinicio()
     interrompido, rotina_antes = RT.ler_interrupcao()      # antes de o laço de execução regravar o retrato
+    # 2026-12-06.8 (dono): distingue a primeira partida da retomada do serviço.
+    interrompidas = sum(bool(interrompido.get(chave)) for chave in ("tarefa", "rotina", "recuperacao", "continua"))
+    if interrompido.get("tarefa") and interrompido.get("rotina"):
+        interrompidas -= 1  # a rotina também ocupa a tarefa principal
+    N.evento("inicio_servico", reinicio=bool(interrompido.get("em")), interrompidas=interrompidas)
     RT.ROTINA["ultima"] = rotina_antes.get("ultima", "")
     RT.gravar_execucao()
     threading.Thread(target=RT.laco_execucao, daemon=True).start()
