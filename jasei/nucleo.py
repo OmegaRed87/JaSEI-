@@ -490,6 +490,19 @@ def _conexao_tg(timeout):
     return c
 
 
+ULTIMA_MSG = {}                                 # chat (str) → message_id da última mensagem vista (enviada ou recebida)
+
+
+def marcar_ultima_msg(chat, msg_id):
+    """2026-12-06.4 (dono): o aviso de IA só é editado se ainda for a última mensagem da conversa."""
+    if chat is not None and isinstance(msg_id, int):
+        ULTIMA_MSG[str(chat)] = max(msg_id, ULTIMA_MSG.get(str(chat), 0))
+
+
+def ultima_msg(chat):
+    return ULTIMA_MSG.get(str(chat))
+
+
 def api(metodo, dados=None, arquivo=None, timeout=70, campo="document"):
     """Chamada à API do Telegram reaproveitando a conexão (antes, cada chamada abria TCP+TLS do zero:
     ~0,6 s por chamada do Pi; reaproveitada, ~0,2 s). Erro HTTP sai como urllib.error.HTTPError, como antes."""
@@ -532,7 +545,13 @@ def api(metodo, dados=None, arquivo=None, timeout=70, campo="document"):
         if r.status >= 400:
             raise urllib.error.HTTPError(f"https://api.telegram.org/bot…/{metodo}", r.status, r.reason,
                                          r.headers, io.BytesIO(bruto))
-        return json.loads(bruto)
+        resposta = json.loads(bruto)
+        if metodo.startswith("send"):                # 2026-12-06.4 (dono): última mensagem de cada conversa
+            r = resposta.get("result")
+            for m in (r if isinstance(r, list) else [r]):   # sendMediaGroup devolve uma lista
+                if isinstance(m, dict) and m.get("message_id"):
+                    marcar_ultima_msg((m.get("chat") or {}).get("id") or (dados or {}).get("chat_id"), m["message_id"])
+        return resposta
 
 
 def sem_tags(t):
@@ -754,7 +773,8 @@ def enviar(texto, chat=None, html=False, botoes=None, previa="", *, enriquecer=T
 EDICAO = threading.local()                      # EDICAO.ok: a última edição desta thread chegou?
 
 
-def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False, *, enriquecer=True):
+def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False, *,
+           enriquecer=True, reenviar_se_apagada=True):
     """Troca o texto de uma mensagem já enviada (barra de progresso, páginas, menus).
     Se não der para editar (mensagem antiga ou apagada), envia uma nova e devolve o id dela."""
     chat = chat or chat_atual()
@@ -792,8 +812,10 @@ def editar(msg_id, texto, html=True, botoes=None, chat=None, so_editar=False, *,
             EDICAO.ok = True
             return msg_id                          # mesmo texto: nada a fazer
         if "can't parse" in corpo.lower() and html:
-            return editar(msg_id, sem_tags(texto), html=False, botoes=botoes, chat=chat, so_editar=so_editar, enriquecer=enriquecer)
-        if e.code == 429 or so_editar and "not found" not in corpo:
+            return editar(msg_id, sem_tags(texto), html=False, botoes=botoes, chat=chat, so_editar=so_editar,
+                          enriquecer=enriquecer, reenviar_se_apagada=reenviar_se_apagada)
+        # 2026-12-06.4 (dono): a volta do Claude nunca cria mensagem, mesmo se o aviso foi apagado.
+        if e.code == 429 or so_editar and (not reenviar_se_apagada or "not found" not in corpo):
             # Limite de edições do Telegram ou falha passageira: a barra pula esta atualização e
             # continua na MESMA mensagem na próxima (antes, isso criava uma segunda barra).
             print(f"edição adiada ({e.code}: {corpo[:80]})")

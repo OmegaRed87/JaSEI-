@@ -1,10 +1,12 @@
 """2026-11-26: contas (perfis) do Claude Code escolhidas pelo administrador e troca automática."""
+import io
 import json
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 import sei_bot  # noqa: F401  (carrega os módulos do robô)
 import jasei.analise as AN
@@ -26,7 +28,7 @@ class _Base(unittest.TestCase):
                               (CC, patch.object(CC, "arq", lambda: self.casa / "contas_claude.json")),
                               (CC, patch.object(CC, "trocou_em", 0.0)),
                               (CC, patch.object(CC, "_ultima_tentativa", 0.0)),
-                              (CC, patch.object(CC, "_avisou_todas", ""))):
+                              (CC, patch.object(CC, "arq_aviso_ia", lambda: self.casa / "_aviso_ia.json"))):
             patcher.start()
             self.addCleanup(patcher.stop)
 
@@ -99,7 +101,7 @@ class TrocaAutomaticaTests(_Base):
         return [patch.object(CC, "esgotada", side_effect=lambda *a, **k: self.motivo if self.estados[CC.ativo()] == "cheia" else ""),
                 patch.object(CC, "usar", side_effect=usar),
                 patch.object(Q, "ler_plano_auto", return_value=True),
-                patch.object(CC.N, "enviar"), patch.object(CC, "_bloqueada_salva", return_value=False),
+                patch.object(CC.N, "enviar", return_value=101), patch.object(CC, "_bloqueada_salva", return_value=False),
                 patch.object(CC, "ler_todas"), patch.object(CC, "ler_uso", return_value=None)]
 
     def rodar(self, estados):
@@ -141,23 +143,24 @@ class TrocaAutomaticaTests(_Base):
         self.assertEqual(n, len(self.usadas))
         CC._ultima_tentativa = 0.0
         CC.trocar_se_esgotada(AGORA)
-        env.assert_called_once()                                # aviso só uma vez por dia
+        env.assert_called_once()                                # mesmo estado e previsão
 
     def test_aviso_de_espera_formata_reinicio_e_informa_folga_do_gemini(self):
-        casos = [("2026-11-26T12:50", "hoje às 12:50", False),
+        casos = [("2026-11-26T12:50", "12:50", False),
                  ("2026-11-27 02:50", "amanhã às 02:50", True),
                  ("2026-12-06T02:50", "06/12 às 02:50", False)]
         estados = dict.fromkeys(("conta1", "conta2", "conta3"), "cheia")
         for reinicio, esperado, gemini in casos:
             with (self.subTest(reinicio=reinicio), patch.object(CC, "_ultima_tentativa", 0),
-                  patch.object(CC, "_avisou_todas", ""), patch.object(Q, "cota_batida", return_value=(0, reinicio)),
+                  patch.object(CC, "arq_aviso_ia", lambda: self.casa / f"{gemini}-{reinicio[:10]}.json"),
+                  patch.object(Q, "cota_batida", return_value=(0, reinicio)),
                   patch.object(AN, "gemini_no_rodizio", return_value=gemini)):
                 _, _, enviar = self.rodar(estados)
                 enviar.assert_called_once()
                 aviso = enviar.call_args.args[0]
-                self.assertIn(f"(o mais cedo volta {esperado}).", aviso)
+                self.assertIn(f"em pausa até {esperado}</b>", aviso)
                 self.assertNotIn(reinicio, aviso)
-                self.assertEqual(aviso.endswith(" As análises seguem no Gemini."), gemini)
+                self.assertEqual("🧠 Análises seguem no Gemini" in aviso, gemini)
 
     def test_troca_com_sucesso_nao_aciona_a_espera(self):
         self.rodar({"conta1": "cheia", "conta2": "livre", "conta3": "livre"})
@@ -252,6 +255,109 @@ class UsarETemposTests(_Base):
         reg.assert_not_called()
 
 
+class AvisoIATests(_Base):
+    def editar(self, msg_id, texto, **kwargs):
+        CC.N.EDICAO.ok = True
+        return msg_id
+
+    def setUp(self):
+        super().setUp()
+        p = patch.dict(CC.N.ULTIMA_MSG, clear=True)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def enviar(self, *a, **k):
+        self.proximo += 1
+        CC.N.marcar_ultima_msg(CC.N.CHAT_ID, self.proximo)   # como o api() real faz
+        return self.proximo
+
+    def test_aviso_persistente_edita_so_se_for_a_ultima(self):
+        cedo = AGORA + timedelta(hours=1)
+        self.proximo = 100
+        with (patch.object(CC.N, "enviar", side_effect=self.enviar) as enviar,
+              patch.object(CC.N, "editar", side_effect=self.editar) as editar):
+            CC.avisar_pausa_ia(AGORA, cedo, True)
+            self.assertEqual(
+                "⏳ <b>Claude em pausa até 11:00</b> (limite do plano)\n"
+                "🧠 Análises seguem no Gemini\n"
+                "💬 Pergunte e Diário esperam a volta", enviar.call_args.args[0])
+            CC._ultima_tentativa = 0.0
+            CC.avisar_pausa_ia(AGORA, cedo, True)                 # igual: nada
+            editar.assert_not_called()
+            CC.avisar_pausa_ia(AGORA, cedo + timedelta(minutes=15), True)   # ainda é a última: edita
+            self.assertEqual(101, editar.call_args.args[0])
+            self.assertIn("até 11:15", editar.call_args.args[1])
+            self.proximo = 105                                    # chegou mensagem depois do aviso
+            CC.N.marcar_ultima_msg(CC.N.CHAT_ID, 105)
+            CC.avisar_pausa_ia(AGORA, cedo + timedelta(minutes=15), False)
+            self.assertEqual("⏳ <b>IAs em pausa até 11:15</b> · a fila retoma sozinha", enviar.call_args.args[0])
+            self.assertEqual(2, enviar.call_count)
+            self.assertEqual(106, json.loads(CC.arq_aviso_ia().read_text())["msg_id"])
+            CC.avisar_volta_claude(cedo)                          # o novo aviso é o último: edita
+            self.assertEqual((106, "✅ Claude de volta (11:00)"), editar.call_args.args)
+            self.assertEqual("encerrado", json.loads(CC.arq_aviso_ia().read_text())["estado"])
+            CC.avisar_volta_claude(cedo)
+            self.assertEqual(2, editar.call_count)
+            self.assertEqual(2, enviar.call_count)
+
+    def test_volta_com_mensagem_depois_manda_embaixo(self):
+        self.proximo = 100
+        with (patch.object(CC.N, "enviar", side_effect=self.enviar) as enviar,
+              patch.object(CC.N, "editar", side_effect=self.editar) as editar):
+            CC.avisar_pausa_ia(AGORA, None, False)
+            CC.N.marcar_ultima_msg(CC.N.CHAT_ID, 120)
+            CC.avisar_volta_claude(AGORA)
+            editar.assert_not_called()
+            self.assertEqual("✅ Claude de volta (10:00)", enviar.call_args.args[0])
+            self.assertEqual("encerrado", json.loads(CC.arq_aviso_ia().read_text())["estado"])
+
+    def test_reinicio_sem_registro_manda_de_novo_quando_muda(self):
+        self.proximo = 100
+        with (patch.object(CC.N, "enviar", side_effect=self.enviar) as enviar,
+              patch.object(CC.N, "editar", side_effect=self.editar) as editar):
+            CC.avisar_pausa_ia(AGORA, None, False)
+            CC.N.ULTIMA_MSG.clear()                               # robô reiniciado
+            CC.avisar_pausa_ia(AGORA, None, False)                # igual: nada, nem depois de reiniciar
+            self.assertEqual(1, enviar.call_count)
+            CC.avisar_pausa_ia(AGORA, None, True)                 # mudou, sem saber se é a última: embaixo
+            editar.assert_not_called()
+            self.assertEqual(2, enviar.call_count)
+
+    def test_volta_com_aviso_apagado_manda_embaixo(self):
+        erro = HTTPError("https://example.invalid", 400, "Bad Request", {},
+                         io.BytesIO(b"message to edit not found"))
+        self.proximo = 100
+        with (patch.object(CC.N, "enviar", side_effect=self.enviar) as enviar,
+              patch.object(CC.N, "api", side_effect=erro) as api):
+            CC.avisar_pausa_ia(AGORA, None, False)
+            CC.avisar_volta_claude(AGORA)
+            self.assertEqual("editMessageText", api.call_args.args[0])
+            self.assertEqual(2, enviar.call_count)
+
+    def test_erro_127_com_programa_presente_nao_dispara_aviso(self):
+        with (patch.object(CC.N, "enviar") as enviar,
+              patch.object(AN, "achar_claude", return_value="/bin/claude")):
+            Q.explicar_claude(127, "claude not found")
+            enviar.assert_not_called()
+            self.assertFalse(CC.arq_aviso_ia().exists())
+
+    def test_programa_ausente_avisa_dono_uma_vez_e_preserva_pausa(self):
+        with (patch.object(CC.N, "enviar", return_value=101) as enviar,
+              patch.object(AN, "achar_claude", return_value=""),
+              patch.object(AN, "gemini_no_rodizio", return_value=True) as gemini):
+            CC.avisar_pausa_ia(AGORA, None, True)
+            retorno = Q.explicar_claude(127, "claude not found")
+            self.assertNotIn("CLAUDE_BIN", retorno)
+            dono = enviar.call_args.args[0]
+            self.assertIn("⚠️ O programa do Claude não abriu no computador do Já SEI!. "
+                          "As análises seguem no Gemini.", dono)
+            self.assertIn("\n<code>Claude não encontrado.", dono)
+            gemini.assert_called_once_with(so_gemini=True)
+            AN.aviso_claude_indisponivel()
+            self.assertEqual(2, enviar.call_count)
+            self.assertEqual("claude", json.loads(CC.arq_aviso_ia().read_text())["estado"])
+
+
 class RodarClaudeTrocaTests(_Base):
     def test_cota_negada_troca_e_reavalia(self):
         import jasei.analise as AN
@@ -260,11 +366,13 @@ class RodarClaudeTrocaTests(_Base):
                 patch.object(AN.Q, "custo_previsto", return_value=0), \
                 patch.object(CC, "trocar_se_esgotada", return_value="conta2") as tr, \
                 patch.object(AN, "_rodar_claude", return_value=(0, "ok", None)) as rc, \
-                patch.object(AN.Q, "registrar_uso_claude"), patch.object(AN.N, "evento"):
+                patch.object(AN.Q, "registrar_uso_claude"), patch.object(AN.N, "evento"), \
+                patch.object(CC, "avisar_volta_claude") as volta:
             codigo, saida = AN.rodar_claude("instrucao teste", tipo="analise")
         self.assertEqual(0, codigo)
         tr.assert_called_once()
         rc.assert_called_once()
+        volta.assert_called_once()
 
     def test_limite_na_chamada_troca_e_tenta_de_novo(self):
         import jasei.analise as AN
@@ -342,7 +450,7 @@ class PedidosDoDono26_11Tests(_Base):
             return True, ""
         with patch.object(CC, "esgotada", side_effect=lambda *a, **k: "cheia" if estados[CC.ativo()] == "cheia" else ""), \
                 patch.object(CC, "usar", side_effect=usar), patch.object(Q, "ler_plano_auto", return_value=True), \
-                patch.object(CC.N, "enviar"), patch.object(CC, "_bloqueada_salva", return_value=False), \
+                patch.object(CC.N, "enviar", return_value=101), patch.object(CC, "_bloqueada_salva", return_value=False), \
                 patch.object(CC, "ler_todas") as todas:
             self.assertEqual("conta2", CC.trocar_se_esgotada())
         todas.assert_called_once()

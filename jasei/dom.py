@@ -119,6 +119,9 @@ def dom_claude(instrucao, texto, modelo=None, acum=None):
         if lim:
             return False, "o limite de uso do Claude acabou"
         return False, (resposta or "o Claude não respondeu").strip()[:300]
+    # 2026-12-06.4 (dono): uma leitura bem-sucedida do Diário também confirma a volta.
+    if resposta and not Q.limite_do_plano(resposta):
+        CC.avisar_volta_claude()
     return True, resposta
 
 

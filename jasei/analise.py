@@ -45,7 +45,8 @@ def achar_claude():
     """O serviço do robô não carrega o PATH do terminal; procura o claude nos lugares comuns."""
     import shutil
     if N.CLAUDE_BIN:
-        return N.CLAUDE_BIN
+        # 2026-12-06.4 (dono): uma configuração apontando para um executável ausente também precisa de aviso.
+        return shutil.which(N.CLAUDE_BIN) or ""
     candidatos = [shutil.which("claude"), Path.home() / ".local/bin/claude", Path.home() / ".claude/local/claude",
                   Path.home() / ".npm-global/bin/claude", Path("/usr/local/bin/claude")]
     for c in candidatos:
@@ -924,6 +925,9 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
         N.evento("claude", comando=comando, segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
                tarefa=N.tarefa_atual().nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
                conta=conta_chamada, modelo=getattr(USO_MODELO, "nome", ""), **tokens_ultimos())
+        # 2026-12-06.4 (dono): uma chamada aceita pelo Claude confirma a volta, mesmo sem troca.
+        if codigo == 0 and not Q.limite_do_plano(saida):
+            CC.avisar_volta_claude()
         # 2026-11-22.4: o registro de corte explica a falha antes da sonda de internet.
         corte = corte_de_memoria(inicio) if codigo != 0 and not lim and not N.tarefa_atual().parar else None
         if corte:
@@ -1232,18 +1236,14 @@ PROCESSO_NAO_LIDO = "Este processo ainda não foi lido no SEI. Mande o número d
 FALHA_LEITURA_SEI = "Não consegui ler o processo no SEI agora. Tente de novo em alguns minutos."
 
 
-_AVISOU_SEM_CLAUDE = ""
-
-
 def aviso_claude_indisponivel():
-    global _AVISOU_SEM_CLAUDE
+    # 2026-12-06.4 (dono): o dono recebe um aviso por dia, com o diagnóstico reservado ao administrador.
+    texto = "⚠️ O programa do Claude não abriu no computador do Já SEI!."
+    if gemini_no_rodizio(so_gemini=True):
+        texto += " As análises seguem no Gemini."
     detalhe = "Claude não encontrado. Confira o executável com which claude e configure CLAUDE_BIN em sei_bot.py."
-    if US.nivel_de(N.chat_atual()) == "admin":
-        return f"❌ Não encontrei o Claude.\n<code>{N.h_(detalhe)}</code>"
-    if _AVISOU_SEM_CLAUDE != date.today().isoformat():      # um aviso por dia, não um por processo
-        _AVISOU_SEM_CLAUDE = date.today().isoformat()
-        N.enviar(f"⚠️ Análise indisponível.\n<code>{N.h_(detalhe)}</code>", html=True, chat=N.CHAT_ID)
-    return "Não consigo analisar agora; já avisei o administrador."
+    CC.avisar_programa_claude_ausente(texto + CM.detalhe_erro(detalhe, chat=N.CHAT_ID))
+    return "Não consegui usar o Claude agora. Avisei o administrador."
 
 
 def aviso_processo_nao_lido(numero):

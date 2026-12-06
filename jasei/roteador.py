@@ -104,6 +104,7 @@ def tratar(msg):
         except Exception:
             pass
     N.ATUAL.msg_id = msg.get("message_id")
+    N.marcar_ultima_msg(chat, msg.get("message_id"))     # 2026-12-06.4 (dono): mensagem do usuário também conta
     RT.avisar_rotina_em_curso(chat)
     if not comando.startswith("/start"):
         MN.garantir_teclado(chat)

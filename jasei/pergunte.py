@@ -506,6 +506,9 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
     except Exception as e:
         bruto.append(repr(e))
     resposta = (final or texto or "").strip() if codigo == 0 else ""
+    # 2026-12-06.4 (dono): o Pergunte também pode confirmar a volta do Claude.
+    if resposta and not Q.limite_do_plano(resposta):
+        CC.avisar_volta_claude()
     resultado.update(resposta=filtro.final_de(resposta), codigo=codigo, bruto="\n".join(bruto), custo=custo)
     # O Pergunte troca a resposta inteira se o texto original citou um processo oculto.
     if _cita_oculto(resposta, ocultos):

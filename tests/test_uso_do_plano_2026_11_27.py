@@ -42,7 +42,7 @@ class _BasePlano(unittest.TestCase):
             patch.object(CC, "trocou_em", 0.0),
             patch.object(CC, "_ultima_tentativa", 0.0),
             patch.object(CC, "_ultima_virada_lida", 0.0),
-            patch.object(CC, "_avisou_todas", ""),
+            patch.object(CC, "arq_aviso_ia", lambda: self.casa / "_aviso_ia.json"),
             patch.object(CC, "_revisto", 0.0),
             patch.object(CC, "PULAR", {}),
             patch.object(CC, "_VIRADA_TENTADA", {}),
@@ -246,7 +246,7 @@ class Pedido3TrocasSilenciosasTests(_BasePlano):
             res = CC.trocar_se_esgotada(datetime(2026, 11, 27, 10, 0))
         self.assertIsNone(res)
         N.enviar.assert_called_once()
-        self.assertIn("Nenhuma conta de IA disponível agora", N.enviar.call_args.args[0])
+        self.assertIn("IAs em pausa", N.enviar.call_args.args[0])
 
 
 class Pedido4EstudoPorContaTests(_BasePlano):

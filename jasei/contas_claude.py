@@ -19,7 +19,7 @@ ESPERA_TROCA_S = 20 * 60          # só depois de uma tentativa sem sucesso
 COOLDOWN_VIRADA_S = 10 * 60       # 2026-11-27.6: evita repetir leitura de virada de 5 h em sequência
 _ultima_tentativa = 0.0
 _ultima_virada_lida = 0.0
-_avisou_todas = ""
+TRAVA_AVISO_IA = threading.Lock()
 trocou_em = 0.0                   # time.time() da última troca efetiva; chamada que começou antes não grava na cota nova
 
 
@@ -317,18 +317,94 @@ def ler_uso(pid):
     return leitura
 
 
-def aviso_sem_conta():
-    """2026-12-04.8 (dono): o aviso fala das contas de IA; se ainda há slot de outra IA com folga, diz que as análises
-    seguem nele (Pergunte e Diário Oficial usam só o Claude)."""
-    import jasei.analise as AN
+# 2026-12-06.4 (dono): o aviso de pausa tem uma mensagem por dia e sobrevive ao reinício.
+def arq_aviso_ia():
+    return N.BASE / "estado" / "_aviso_ia.json"
+
+
+def _ler_aviso_ia():
     try:
-        outras = AN.gemini_no_rodizio()
-    except Exception:
-        outras = False
-    if outras:
-        return ("🛑 <b>Nenhuma conta do Claude disponível agora.</b> As análises de processo seguem nos outros slots de IA; "
-                "o Pergunte e o Diário Oficial esperam o Claude.")
-    return "🛑 <b>Nenhuma conta de IA disponível agora.</b>"
+        dados = json.loads(arq_aviso_ia().read_text(encoding="utf-8"))
+        return dados if isinstance(dados, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        N.evento("erro", onde="ler_aviso_ia", erro=repr(e)[:300])
+        return {}
+
+
+def _gravar_aviso_ia(dados):
+    try:
+        N._gravar_json_atomico(arq_aviso_ia(), dados)
+    except OSError as e:
+        N.evento("erro", onde="gravar_aviso_ia", erro=repr(e)[:300])
+
+
+def _aviso_e_o_ultimo(msg_id):
+    """2026-12-06.4 (dono): editar só se nada veio depois do aviso; senão a edição some no meio da conversa.
+    Sem registro (robô reiniciado), não dá para saber: manda de novo, embaixo."""
+    return N.ultima_msg(N.CHAT_ID) == msg_id
+
+
+def avisar_pausa_ia(agora, cedo, gemini):
+    estado = "claude" if gemini else "todas"
+    dia = agora.date().isoformat()
+    volta = ""
+    if cedo:
+        if cedo.date() == agora.date():
+            volta = f"{cedo:%H:%M}"
+        elif cedo.date() == agora.date() + timedelta(days=1):
+            volta = f"amanhã às {cedo:%H:%M}"
+        else:
+            volta = f"{cedo:%d/%m} às {cedo:%H:%M}"
+    ate = f" até {volta}" if volta else ""
+    texto = (f"⏳ <b>Claude em pausa{ate}</b> (limite do plano)\n"
+             "🧠 Análises seguem no Gemini\n"
+             "💬 Pergunte e Diário esperam a volta" if gemini else
+             f"⏳ <b>IAs em pausa{ate}</b> · a fila retoma sozinha")
+    with TRAVA_AVISO_IA:
+        dados = _ler_aviso_ia()
+        anterior = dados.get("msg_id") if dados.get("dia") == dia else None
+        if anterior and dados.get("estado") == estado and dados.get("volta") == volta:
+            return
+        msg_id = None
+        if anterior and _aviso_e_o_ultimo(anterior):
+            N.EDICAO.ok = False
+            msg_id = N.editar(anterior, texto, chat=N.CHAT_ID, so_editar=True, enriquecer=False,
+                              reenviar_se_apagada=False)
+            if not N.EDICAO.ok:
+                msg_id = None
+        if not msg_id:                       # sem aviso hoje, ou já há mensagens depois dele: manda embaixo
+            msg_id = N.enviar(texto, html=True, chat=N.CHAT_ID, enriquecer=False)
+        if msg_id:
+            dados.update(msg_id=msg_id, estado=estado, volta=volta, dia=dia)
+            _gravar_aviso_ia(dados)
+
+
+def avisar_volta_claude(agora=None):
+    agora = agora or datetime.now()
+    with TRAVA_AVISO_IA:
+        dados = _ler_aviso_ia()
+        msg_id = dados.get("msg_id")
+        if not msg_id or dados.get("estado") not in ("claude", "todas"):
+            return
+        texto = f"✅ Claude de volta ({agora:%H:%M})"
+        N.EDICAO.ok = False
+        if _aviso_e_o_ultimo(msg_id):
+            N.editar(msg_id, texto, chat=N.CHAT_ID, so_editar=True, reenviar_se_apagada=False, enriquecer=False)
+        if N.EDICAO.ok or N.enviar(texto, chat=N.CHAT_ID, enriquecer=False):
+            dados.update(estado="encerrado", volta="")
+            _gravar_aviso_ia(dados)
+
+
+def avisar_programa_claude_ausente(texto):
+    with TRAVA_AVISO_IA:
+        dados = _ler_aviso_ia()
+        dia = datetime.now().date().isoformat()
+        if dados.get("dia_programa_ausente") != dia:
+            if N.enviar(texto, html=True, chat=N.CHAT_ID, enriquecer=False):
+                dados["dia_programa_ausente"] = dia
+                _gravar_aviso_ia(dados)
 
 
 def limite_real(agora=None):
@@ -421,7 +497,7 @@ def permite_com_troca(previsto=0.0, regra_manha=True, **kw):
 
 
 def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_real=False, reserva_manha=False):
-    global _ultima_tentativa, _avisou_todas
+    global _ultima_tentativa
     import jasei.cota_claude as Q
     agora = agora or datetime.now()
     entrada = ativo()
@@ -451,6 +527,8 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
                 _registrar_troca(original, pid, motivo=motivo, por="troca automática", agora=agora)
                 N.evento("conta_claude", etapa="troca_auto", de=original, para=pid, motivo=motivo[:200])
                 ler_todas(notificar=False)       # 2026-11-27.6: troca silenciosa; relato vai para o aviso de uso
+                # 2026-12-06.4 (dono): a leitura confirmou que a conta da troca serve.
+                avisar_volta_claude(agora)
                 return pid
         melhor = menos_acima_do_teto(agora, original)
         if melhor != original and usar(melhor, por="equilíbrio (nenhuma abaixo do teto)")[0]:
@@ -460,26 +538,13 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
             N.enviar(f"⚠️ Nenhuma conta do Claude serviu e não consegui voltar para a {nome(original).lower()}. "
                      f"Fiquei na {nome(ativo()).lower()}.", chat=N.CHAT_ID)
         _ultima_tentativa = time.time()
-        hoje = agora.date().isoformat()
-        if _avisou_todas != hoje:
-            _avisou_todas = hoje
-            reinicios = [str(r) for r in [(Q.cota_batida(agora) or (0, None))[1]] +
-                         [(u or {}).get("sessao_reinicia") for pid, u in (ler().get("uso") or {}).items() if pid in ids] if r]
-            reinicios = [r for r in reinicios if r.replace(" ", "T")[:16] > agora.isoformat()[:16]]   # só os futuros
-            cedo = min((volta for r in reinicios if (volta := _hora(r[:16]))), default=None)
-            aviso = aviso_sem_conta() + "\nEspero o limite voltar"
-            if cedo:
-                dia = cedo.strftime("%d/%m")
-                if cedo.date() == agora.date():
-                    dia = "hoje"
-                elif cedo.date() == agora.date() + timedelta(days=1):
-                    dia = "amanhã"
-                aviso += f" (o mais cedo volta {dia} às {cedo:%H:%M})"
-            from jasei import analise as AN
-            aviso += "."
-            if AN.gemini_no_rodizio(so_gemini=True):
-                aviso += " As análises seguem no Gemini."
-            N.enviar(aviso, html=True, chat=N.CHAT_ID)
+        # 2026-12-06.4 (dono): atualiza o aviso quando muda a previsão ou a disponibilidade do Gemini.
+        reinicios = [str(r) for r in [(Q.cota_batida(agora) or (0, None))[1]] +
+                     [(u or {}).get("sessao_reinicia") for pid, u in (ler().get("uso") or {}).items() if pid in ids] if r]
+        reinicios = [r for r in reinicios if r.replace(" ", "T")[:16] > agora.isoformat()[:16]]
+        cedo = min((volta for r in reinicios if (volta := _hora(r[:16]))), default=None)
+        from jasei import analise as AN
+        avisar_pausa_ia(agora, cedo, AN.gemini_no_rodizio(so_gemini=True))
         return None
 
 

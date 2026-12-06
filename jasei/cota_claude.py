@@ -2173,7 +2173,8 @@ def explicar_claude(codigo, saida):
     if "log in" in t or "login" in t or "authenticat" in t or "not logged" in t or "/login" in t:
         return ("🔑 <b>O serviço de análise precisa entrar na conta.</b> Avise o administrador."
                 + ("\n<code>claude</code> no terminal" if admin else ""))
-    if "not found" in t and "claude" in t or codigo == 127:
+    # 2026-12-06.4 (dono): um erro de comando ou recurso ausente não basta para avisar sobre o programa.
+    if (("not found" in t and "claude" in t) or codigo == 127) and not AN.achar_claude():
         return AN.aviso_claude_indisponivel()
     if "overloaded" in t or "529" in t or "rate" in t:
         return "⏳ <b>Os servidores do Claude estão sobrecarregados</b>. Tente de novo em alguns minutos."

@@ -544,8 +544,10 @@ def gerar_planilha_silenciosa():
     subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True, timeout=600)
 
 
-def detalhe_erro(texto):
-    return f"\n<code>{N.h_(texto)}</code>" if texto and US.nivel_de(N.chat_atual()) == "admin" else ""
+def detalhe_erro(texto, *, chat=None):
+    # 2026-12-06.4 (dono): verifica o destinatário quando o diagnóstico vai direto ao administrador.
+    destino = N.chat_atual() if chat is None else chat
+    return f"\n<code>{N.h_(texto)}</code>" if texto and US.nivel_de(destino) == "admin" else ""
 
 
 def gerar_e_enviar_planilha(legenda_extra=""):

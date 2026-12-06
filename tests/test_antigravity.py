@@ -304,12 +304,6 @@ class RodizioTests(unittest.TestCase):
                 CC.tela(42)
             self.assertIn("✅ <b>Slot 5</b> · ligado · em uso agora", editar.call_args.args[1])
 
-    def test_aviso_sem_conta_fala_de_ia(self):
-        with patch.object(AN, "gemini_no_rodizio", return_value=False):
-            self.assertIn("Nenhuma conta de IA disponível agora", CC.aviso_sem_conta())
-        with patch.object(AN, "gemini_no_rodizio", return_value=True):
-            self.assertIn("seguem nos outros slots de IA", CC.aviso_sem_conta())
-
     def test_tela_e_botao_gemini(self):
         with patch.object(N, "editar") as editar:
             CC.tela(42)
