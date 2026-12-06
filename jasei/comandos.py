@@ -551,12 +551,22 @@ def gerar_e_enviar_planilha(legenda_extra=""):
                 return
             if (sei_unidades.ativa() in US.unidades_do_chat(chat)
                     and filtro.visiveis <= atual.visiveis):
-                planilha = next(diretorio.glob("planilha_caixa_*.xlsx"))
+                # 2026-12-05.11 (dono): trata a geração sem arquivo de saída.
+                planilha = next(diretorio.glob("planilha_caixa_*.xlsx"), None)
+                if planilha is None:
+                    N.enviar("⚠️ Não consegui gerar a planilha da caixa. Tente de novo em alguns minutos.")
+                    return
                 N.enviar_arquivo(planilha, f"📊 Planilha da caixa {sei_unidades.ativa()} · dados do seu acesso")
             else:
                 N.enviar("🔒 Seu acesso aos dados da caixa mudou durante a geração. Solicite a planilha novamente.")
         return
-    r = subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True)
+    # 2026-12-05.11 (dono): interrompe a geração depois de 10 minutos.
+    try:
+        r = subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(),
+                           capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        N.enviar("⚠️ A planilha demorou demais e foi interrompida. Tente de novo mais tarde.")
+        return
     saida = (r.stdout + r.stderr).strip()
     pasta = pasta_mais_recente()
     planilhas = sorted(pasta.glob("planilha_caixa_*.xlsx")) if pasta else []

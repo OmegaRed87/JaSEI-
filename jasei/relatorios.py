@@ -174,7 +174,7 @@ def _data_and(txt):
     return datetime.min
 
 
-def acomp_painel(msg_id=None):
+def acomp_painel(msg_id=None, pagina=1):
     d = ler_acomp()
     procs = list(d["processos"].items())
     procs.sort(key=lambda x: ((x[1].get("nota") or "").casefold() or "\uffff", not x[1].get("novos"), -_data_and((x[1].get("ultimo") or {}).get("data")).timestamp()
@@ -188,16 +188,14 @@ def acomp_painel(msg_id=None):
     if not procs:
         linhas.append("Nenhum processo em acompanhamento. Toque em 📌 Adicionar ou mande "
                       "<code>/acompanhar 25.18.000003980-3 marcador opcional</code>. No cartão do processo também há o botão 📌.")
-    mostrados, grupo = 0, None
+    # 2026-12-05.11 (dono): mantém os blocos inteiros e repete o marcador na página seguinte.
+    cabecalho = linhas.copy()
+    paginas, grupo = [], None
     agrupar = any(it.get("nota") for _, it in procs)
-    for dig, it in procs:
+    for _, it in procs:
         bloco = []
         chave = (it.get("nota") or "").casefold()
-        if agrupar and chave != grupo:           # um título por marcador (🏷️), sem marcador por último
-            grupo = chave
-            bloco.append((f"🏷️ <b>{N.h_(it['nota'])}</b>" if chave else "🏷️ <i>Sem marcador</i>") + "\n")
-        if mostrados:                            # divisor entre processos (2026-11-26.6), antes do marcador
-            bloco.insert(0, f"\n{N.modulo_resumo().DIVISOR}\n")
+        marcador = [(f"🏷️ <b>{N.h_(it['nota'])}</b>" if chave else "🏷️ <i>Sem marcador</i>") + "\n"] if agrupar else []
         bloco.append(N.identificacao_processo(it["numero"]))
         if it.get("em_caixa"):
             bloco.append("📥 Na caixa")
@@ -210,18 +208,31 @@ def acomp_painel(msg_id=None):
             bloco.append("⏳ Ainda não verificado")
         if it.get("novos"):
             bloco.append(f"🆕 {N.plural(len(it['novos']), 'andamento novo', 'andamentos novos')}")
-        if len("\n".join(linhas + bloco)) > 3700:
-            linhas.append(f"… e mais {N.plural(len(procs) - mostrados, 'processo')}.")
-            break
-        linhas += bloco
-        mostrados += 1
+        divisor = [f"\n{N.modulo_resumo().DIVISOR}\n"] if grupo is not None else []
+        trecho = divisor + (marcador if chave != grupo else []) + bloco
+        if grupo is not None and len("\n".join(linhas + trecho)) > 3700:
+            paginas.append("\n".join(linhas))
+            linhas = cabecalho + marcador + bloco
+        else:
+            linhas += trecho
+        grupo = chave
+    paginas.append("\n".join(linhas))
+    pagina = min(max(1, pagina), len(paginas))
+    texto = paginas[pagina - 1]
     botoes = [[N.b("🔄 Verificar", "ac:verificar"), N.b("➕ Adicionar", "ask:acompanhar")]]
     if com_nov:
         botoes.append([N.b(f"🔔 Novidades ({com_nov})", "ac:novidades"), N.b("✅ Tudo visto", "ac:visto")])
     if procs:
         botoes.append([N.b("🏷️ Marcador", "ask:marcar"), N.b("✖️ Remover", "ask:desacompanhar")])
     botoes.append([N.b("◀️ Voltar", "aj:acompanhar"), N.b("🏠 Início", "aj:inicio")])
-    texto = "\n".join(linhas)
+    if len(paginas) > 1:
+        texto += f"\n\nPágina {pagina} de {len(paginas)}"
+        navegacao = []
+        if pagina > 1:
+            navegacao.append(N.b("◀️ Anterior", f"ac:pagina:{pagina - 1}"))
+        if pagina < len(paginas):
+            navegacao.append(N.b("▶️ Próximo", f"ac:pagina:{pagina + 1}"))
+        botoes.insert(0, navegacao)
     if msg_id:
         N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
     else:
@@ -402,6 +413,8 @@ def tratar_acomp(resto, msg_id):
     acao, _, arg = resto.partition(":")
     if acao == "painel":
         acomp_painel(msg_id)
+    elif acao == "pagina" and re.fullmatch(r"[0-9]{1,9}", arg):
+        acomp_painel(msg_id, int(arg))
     elif acao == "verificar":
         acomp_conferir(False)
     elif acao == "novidades":

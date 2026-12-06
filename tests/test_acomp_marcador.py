@@ -49,6 +49,36 @@ class MarcadorTests(unittest.TestCase):
         self.assertLess(t.index("000003980-3"), t.index("Sem marcador"))
         self.assertLess(t.index("Sem marcador"), t.index("000002222-4"))
 
+    def test_paginas_preservam_todos_os_processos_e_editam_a_mesma_mensagem(self):
+        numeros = [f"25.18.{i:09d}-{i % 10}" for i in range(50)]
+        dados = {"processos": {
+            n: {"numero": n, "nota": "Corredor T-7", "ultimo": {"descricao": "Andamento " * 16}}
+            for n in numeros
+        }}
+        with patch.object(R, "ler_acomp", return_value=dados), \
+                patch.object(sei_bot.N, "identificacao_processo", side_effect=lambda n: f"<code>{n}</code>"), \
+                patch.object(sei_bot.N, "editar") as editar:
+            pagina, dado = 1, "painel"
+            textos = []
+            while dado:
+                self.assertLessEqual(pagina, len(numeros))
+                R.tratar_acomp(dado, 123)
+                args, kwargs = editar.call_args
+                self.assertEqual(args[0], 123)
+                texto = args[1]
+                self.assertIn(f"Página {pagina} de ", texto)
+                self.assertIn("Corredor T-7", texto)
+                self.assertLessEqual(len(texto), 4096)
+                textos.append(texto)
+                teclado = kwargs["botoes"]["inline_keyboard"]
+                self.assertEqual(teclado[-1][-1]["callback_data"], "aj:inicio")
+                dado = next((b["callback_data"].removeprefix("ac:") for b in teclado[0]
+                             if b["text"] == "▶️ Próximo"), None)
+                pagina += 1
+        self.assertGreater(len(textos), 1)
+        for numero in numeros:
+            self.assertEqual(sum(texto.count(numero) for texto in textos), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

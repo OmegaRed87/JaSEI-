@@ -115,6 +115,15 @@ def tratar(msg):
     if comando == "/parar" or (not secreta and texto.casefold() == "parar"):
         CM.botao_kill("pedir") if nivel == "admin" else CM.cmd_status()
         return
+    # 2026-12-05.11 (dono): orienta a enviar texto em vez de áudio.
+    if not texto and (msg.get("voice") or msg.get("audio") or msg.get("video_note")):
+        N.enviar("🎙️ Por enquanto só leio texto. Escreva a sua pergunta ou o número do processo.")
+        return
+    # 2026-12-05.11 (dono): trata a resposta tardia antes das rotas de texto livre.
+    espera = N.ESPERAS.get(chat)
+    if texto and not comando.startswith("/") and espera and 0 < time.time() - espera["ate"] <= MN.ESPERA_VENCIDA_AVISO_S:
+        MN.responder_pergunta(texto)
+        return
     if not US.permitido(nivel, comando, texto):
         US.avisar_bloqueio()
         return

@@ -489,10 +489,19 @@ def responder_pergunta(texto):
         return _responder_pergunta(texto)
 
 
+ESPERA_VENCIDA_AVISO_S = 1800
+
+
 def _responder_pergunta(texto):
     espera = N.ESPERAS.pop(N.chat_atual(), None)
-    if not espera or time.time() > espera["ate"]:
+    if not espera:
         return False
+    # 2026-12-05.11 (dono): consome a resposta tardia sem encaminhar o texto.
+    if time.time() > espera["ate"]:
+        if time.time() - espera["ate"] > ESPERA_VENCIDA_AVISO_S:   # vencida há muito: a mensagem é outra conversa
+            return False
+        N.enviar("⏳ O tempo para responder expirou. Toque de novo no botão para recomeçar.")
+        return True
     acao, extra = espera["acao"], espera["extra"]
     if acao in ("ajuste_ponto", "motivo_ponto"):
         PZ.validar("a" if acao == "ajuste_ponto" else "n", extra, espera["mensagem_relatorio"], texto)

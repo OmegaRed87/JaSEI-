@@ -1404,6 +1404,7 @@ def cmd_agy(texto):
         return
     painel = N.Painel(f"Espelho Gemini Hydrogen · {numero}", "🔷")
     if not N.tarefa_atual().ocupar(f"espelho de {numero}", painel, chave_analise=RT._chave_processo(numero)):
+        painel.concluir(N.msg_ocupado(), "⏳")   # 2026-12-05.11 (dono): responde em vez de sair calado
         return
 
     def alvo():

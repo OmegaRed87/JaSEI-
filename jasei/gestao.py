@@ -46,9 +46,11 @@ def pedir_prazo(digitos):
              + "\n\n") if p else ""
     N.ESPERAS[N.chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600,
                                      "unidade": sei_unidades.ativa()}
+    # 2026-12-05.11 (dono): permite cancelar já na primeira mensagem.
     N.enviar(f"📅 <b>Prazo do processo</b>\n\n{N.identificacao_processo(N.modulo_resumo().formatar_numero(digitos))}\n\n{atual}"
            "Mande a data e, se quiser, o motivo (ex.: <code>10/11 resposta à PGM</code> ou <code>15 dias ofício do TCM</code>)."
-           + ("\nPara tirar o prazo, mande <code>apagar</code>." if p else ""), html=True, botoes=MN.teclado("Ex.: 10/11 resposta à PGM"))
+           + ("\nPara tirar o prazo, mande <code>apagar</code>." if p else ""), html=True,
+             botoes={"inline_keyboard": [[N.b("✖️ Cancelar", f"pzc:{digitos}")]]})
 
 
 def interpretar_prazo(texto, hoje=None):

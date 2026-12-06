@@ -34,7 +34,11 @@ import jasei.processo_novo as PN  # noqa: E402,F401
 
 def _avisar_impedimento_assinatura(chat):
     # 2026-12-05.10 (dono): informa qual requisito da assinatura falta.
-    if US.nivel_de(chat) in (*US.TRABALHAM, "admin"):
+    # 2026-12-05.11 (dono): indica o cadastro próprio do administrador.
+    if chat == N.CHAT_ID:
+        N.enviar("🔒 Sua matrícula não está cadastrada. Preencha o campo <code>matricula</code> em <code>telegram.json</code>.",
+                 html=True)
+    elif US.nivel_de(chat) in (*US.TRABALHAM, "admin"):
         N.enviar("🔒 Informe a matrícula no cadastro. Peça ao administrador.")
     else:
         N.enviar("🔒 Seu nível de acesso não assina documentos.")
@@ -337,6 +341,9 @@ def processar_minuta(mid, titulo, depois=None):
             N.tarefa.liberar()
 
     if not N.tarefa.ocupar(titulo.lower(), painel):
+        # 2026-12-05.11 (dono): fecha a barra que já foi enviada.
+        if painel.msg:
+            painel.concluir(N.msg_ocupado(), "⏳")
         return
     _REDACOES_AGENDADAS.add(arq_minuta)
     try:
@@ -972,12 +979,22 @@ def tratar_botao_minuta(acao, resto, msg_id):
                          "Nada foi criado no SEI.",
                  botoes={"inline_keyboard": [[N.b("✖️ Sim, descartar", f"mxs:{resto}"), N.b("◀️ Voltar", f"mm:{resto}")]]})
     elif acao == "mxs":
+        # 2026-12-05.11 (dono): o cancelamento só descarta a minuta da orientação em espera.
+        cancelar = resto.startswith("ori:")
+        if cancelar:
+            chat, resto = N.chat_atual(), resto[4:]
+            espera = N.ESPERAS.get(chat) or {}
+            if (espera.get("acao") != "orientacao_minuta" or espera.get("extra") != resto
+                    or espera.get("unidade") != sei_unidades.ativa()):
+                return
         arq = caminho_minuta(resto)
         vigente = _REDACOES_ATIVAS.get(arq)
         if vigente is not None:
             vigente.descartada = True
         arq.unlink(missing_ok=True)
-        N.editar(msg_id, "✖️ Minuta descartada.")
+        if cancelar:
+            N.ESPERAS.pop(chat, None)
+        N.editar(msg_id, "✖️ Minuta cancelada." if cancelar else "✖️ Minuta descartada.")
     elif acao == "mf":
         enviar_justificativas(resto)
     elif acao == "mt":
@@ -1038,9 +1055,6 @@ def tratar_botao_minuta(acao, resto, msg_id):
 def cmd_minutas():
     pasta_minutas().mkdir(parents=True, exist_ok=True)
     arqs = sorted(pasta_minutas().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
-    if not arqs:
-        N.enviar("Nenhuma minuta ainda. No cartão de um processo, toque em 📝 Produzir documento.")
-        return
     botoes, itens = [], []
     pode_ver = US.filtro_processos(N.chat_atual())
     for p in arqs:
@@ -1058,7 +1072,9 @@ def cmd_minutas():
         botoes.append(N.b(f"{icone} {i}. {m['tipo']}" + (f" · {espec[:20]}" if espec else ""), f"mm:{m['id']}"))
         if len(itens) == 10:
             break
-    texto = N.modulo_resumo().limitar_itens("📝 <b>Minutas recentes</b>", itens, separador=N.modulo_resumo().ENTRE_ITENS)
+    # 2026-12-05.11 (dono): trata a lista vazia depois do filtro de acesso.
+    texto = (N.modulo_resumo().limitar_itens("📝 <b>Minutas recentes</b>", itens, separador=N.modulo_resumo().ENTRE_ITENS)
+             if itens else "📝 Nenhuma minuta recente sua ou da sua caixa.")
     mostrados = sum(linha.partition(". ")[0].isdigit() for linha in texto.splitlines())
     vis = botoes[:mostrados]
     teclado = [[x] for x in vis] + [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]   # 1 por fileira: tipo + assunto
@@ -1160,7 +1176,8 @@ def pedir_orientacao(m, msg_id=None):
              "• \"tom mais firme, é a terceira reapresentação\"\n"
              "• \"encaminhar à SEPLANH, e não à DIRPPO\"\n\n"
              "Mande agora ou toque em <b>⏭️ Sem instrução</b> para seguir só a análise do processo.")
-    linhas = [[N.b("⏭️ Sem instrução", f"mg:{m['id']}")]]
+    # 2026-12-05.11 (dono): permite desistir antes de iniciar a redação.
+    linhas = [[N.b("⏭️ Sem instrução", f"mg:{m['id']}"), N.b("✖️ Cancelar", f"mxs:ori:{m['id']}")]]
     digitos = so_digitos(m["numero"])
     resumo = ""
     chave = chat, unidade

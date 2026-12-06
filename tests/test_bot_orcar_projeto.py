@@ -1,5 +1,6 @@
 """📐 Orçar projeto (GERCON) no robô: cartão de início, entrega das três planilhas, aprovação da planilha recebida,
 projeto mandado ao robô e 📎 Juntar ao SEI (só PDFs, com confirmação e bloqueado com erro de conferência)."""
+import time
 import json
 import tempfile
 import unittest
@@ -327,8 +328,10 @@ class TestDecisoesOrcamentista(Base):
 
     def test_espera_vencida_nao_grava(self):
         sei_bot.G.tratar_botao_orcar("od", f"r:{DIG}:1:0", 1)
-        sei_bot.N.ESPERAS[self.chat]["ate"] = 0
-        self.assertFalse(sei_bot.MN.responder_pergunta("motivo"))
+        sei_bot.N.ESPERAS[self.chat]["ate"] = time.time() - 60
+        self.assertTrue(sei_bot.MN.responder_pergunta("motivo"))
+        self.assertNotIn(self.chat, sei_bot.N.ESPERAS)
+        self.assertEqual(self.msgs[-1][0], "⏳ O tempo para responder expirou. Toque de novo no botão para recomeçar.")
         self.assertEqual(self.decisoes(), [])
 
     def test_lista_de_revisao_anterior_nao_grava(self):

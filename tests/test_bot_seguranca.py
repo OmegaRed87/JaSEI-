@@ -20,6 +20,47 @@ from tests.http_em_memoria import Conexao, requisitar
 
 
 class BotSeguranca(unittest.TestCase):
+    def test_texto_depois_do_prazo_nao_chega_ao_texto_livre(self):
+        n, ro = sei_bot.N, sei_bot.RO
+        chat = 987
+        espera = {"acao": "prazo", "extra": "25180000039803", "ate": time.time() - 60}
+        with patch.dict(vars(n.ATUAL)), patch.dict(n.ESPERAS, {chat: espera}), patch.object(n, "registrar"), \
+                patch.object(ro.US, "nivel_de", return_value="servidor"), \
+                patch.object(ro.RT, "avisar_rotina_em_curso"), patch.object(ro.MN, "garantir_teclado"), \
+                patch.object(n, "enviar") as enviar, patch.object(ro.MN, "texto_livre") as livre:
+            ro.tratar({"chat": {"id": chat}, "text": "15 dias"})
+            enviar.assert_called_once_with("⏳ O tempo para responder expirou. Toque de novo no botão para recomeçar.")
+            self.assertNotIn(chat, n.ESPERAS)
+            livre.assert_not_called()
+
+    def test_espera_vencida_ha_muito_nao_avisa(self):
+        # 2026-12-05.11: vencida há mais de 30 min, o texto é conversa nova
+        n, mn = sei_bot.N, sei_bot.MN
+        chat = 988
+        espera = {"acao": "prazo", "extra": "25180000039803", "ate": time.time() - 2 * mn.ESPERA_VENCIDA_AVISO_S}
+        with patch.dict(vars(n.ATUAL), {"chat": chat}), patch.dict(n.ESPERAS, {chat: espera}), \
+                patch.object(n, "enviar") as enviar:
+            self.assertFalse(mn._responder_pergunta("15 dias"))
+            enviar.assert_not_called()
+            self.assertNotIn(chat, n.ESPERAS)
+
+    def test_audio_voz_e_video_redondo_pedem_texto(self):
+        n, ro = sei_bot.N, sei_bot.RO
+        chat = n.CHAT_ID
+        with patch.dict(vars(n.ATUAL)), patch.dict(n.ESPERAS, clear=True), patch.object(n, "registrar"), \
+                patch.object(ro.RT, "avisar_rotina_em_curso"), patch.object(ro.MN, "garantir_teclado"), \
+                patch.object(n, "enviar") as enviar, patch.object(ro.MN, "texto_livre") as livre:
+            for campo in ("voice", "audio", "video_note"):
+                with self.subTest(campo=campo):
+                    ro.tratar({"chat": {"id": chat}, campo: {"file_id": "arquivo"}})
+                    enviar.assert_called_once_with(
+                        "🎙️ Por enquanto só leio texto. Escreva a sua pergunta ou o número do processo.")
+                    livre.assert_not_called()
+                    enviar.reset_mock()
+            ro.tratar({"chat": {"id": chat}, "text": "Qual é o prazo?"})
+            self.assertEqual(livre.call_args.args[0], "Qual é o prazo?")
+            enviar.assert_not_called()
+
     def test_negacoes_da_analise_por_unidade(self):
         n, a = sei_bot.N, sei_bot.AN
         home = Path.home()

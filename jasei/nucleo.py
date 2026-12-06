@@ -1053,7 +1053,12 @@ MSG_NAVEGADOR_OCUPADO = "O navegador do SEI está ocupado com outra tarefa."
 
 def msg_ocupado():
     """Aviso informativo para telas que continuam disponíveis durante uma tarefa."""
-    detalhe = f": {tarefa.nome}" if chat_atual() == CHAT_ID else ""
+    # 2026-12-05.11 (dono): informa a duração sem expor o nome da tarefa.
+    inicio = tarefa.inicio
+    if chat_atual() == CHAT_ID:
+        detalhe = f": {tarefa.nome}"
+    else:
+        detalhe = f" há {duracao(time.time() - inicio)}" if inicio is not None and tarefa.ocupada() else ""
     return f"⏳ Estou fazendo outra tarefa{detalhe}."
 
 
