@@ -1156,9 +1156,16 @@ def _avaliar_gemini_rodizio():
     return agora, noite, [CC.avaliar(pid, agora, noite=noite) for pid in AG.CONTAS]
 
 
-def gemini_no_rodizio():
+def _candidatas_gemini_rodizio(so_gemini):
+    if N.AGY_MODO != "rodizio":
+        return []
+    return [a for a in _avaliar_gemini_rodizio()[2]
+            if a["pode"] and (not so_gemini or AG.CONTAS[a["pid"]]["tipo"] == "agy")]
+
+
+def gemini_no_rodizio(*, so_gemini=False):
     """Permite que uma fila de análises individuais siga mesmo sem cota no Claude."""
-    return N.AGY_MODO == "rodizio" and any(a["pode"] for a in _avaliar_gemini_rodizio()[2])
+    return bool(_candidatas_gemini_rodizio(so_gemini))
 
 
 def escolher_motor(manual, minuciosa, modo, conta):
@@ -1206,13 +1213,14 @@ def _agy_sem_analise(area, ia="Gemini"):
 
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
-                            processo_travado=False, pedido_ia=None):
+                            processo_travado=False, pedido_ia=None, so_gemini=False):
     if not RT.ROTINA.get("em_curso"):
-        return _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, {})
+        return _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, {}, so_gemini=so_gemini)
     dados = {"analise": "aprofundada" if comando == "analisar-minucioso.md" else "completa", "conta": ""}
     ok, erro = False, ""
     try:
-        ok, erro = _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados)
+        ok, erro = _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados,
+                                           so_gemini=so_gemini)
         return ok, erro
     finally:
         N.evento("analise_noite", processo=numero, resultado="ok" if ok else "parcial" if erro == "parcial" else "erro",
@@ -1242,7 +1250,7 @@ def aviso_processo_nao_lido(numero):
     return PROCESSO_NAO_LIDO + CM.detalhe_erro(f"Processo {numero} ainda não foi coletado (sem dados locais).")
 
 
-def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados):
+def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados, *, so_gemini=False):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     modo, conta = N.AGY_MODO, N.AGY_CONTA
     minuciosa = comando == "analisar-minucioso.md"
@@ -1261,9 +1269,15 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     automatica = (getattr(PROFUNDA_AUTO, "ativa", False) or getattr(N.ATUAL, "rotina", False)
                   or getattr(N.ATUAL, "fila_da_noite", False))
     # 2026-12-04.7 (dono): o pedido explícito chega com a tarefa do processo, fora do rodízio.
-    motor = (pedido_ia["conta"] if pedido_ia else
-             "claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
-             else escolher_motor(manual, minuciosa, modo, conta))
+    if so_gemini:
+        candidatas = _candidatas_gemini_rodizio(so_gemini=True)
+        if not candidatas:
+            return False, "reservada"
+        motor = min(candidatas, key=CC._chave)["pid"]
+    else:
+        motor = (pedido_ia["conta"] if pedido_ia else
+                 "claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
+                 else escolher_motor(manual, minuciosa, modo, conta))
     if (pedido_ia or modo == "rodizio") and motor in AG.CONTAS:
         conta = motor
     escolha = (dict(modelo_pedido=pedido_ia["modelo"], esforco=pedido_ia["esforco"]) if pedido_ia else {})
@@ -1311,6 +1325,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                             area, numero, pasta, conta=conta, minuciosa=minuciosa, **escolha):
                         codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                 if codigo:
+                    if so_gemini:
+                        return False, "limite" if AG.volta_cota(conta) else Q.explicar_claude(codigo, saida)
                     if pedido_ia or modo == "desligado" or not achar_claude():
                         return False, Q.explicar_claude(codigo, saida)
                     # 2026-12-04.2: a volta ao Claude respeita os limites dele (à noite o Gemini segue sozinho)

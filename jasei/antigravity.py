@@ -29,7 +29,7 @@ CONTAS = {
     "agy": dict(tipo="agy", nome="Gemini 1", bin=HOME / ".local/bin/agy", home=HOME, estado_cli=HOME / ".gemini",
                 modelo="Gemini 4 Hydrogen (XHigh)", ligada=True),
     "agy2": dict(tipo="agy", nome="Gemini 2", bin=HOME / ".local/bin/agy", home=HOME / ".agy-conta2",
-                 estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini 4 Hydrogen (XHigh)", ligada=True),
+                 estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini 4 Neon (High)", ligada=True),   # 2026-12-06.2 (dono): padrão do Gemini 2
     "codex": dict(tipo="codex", nome="Codex", bin=HOME / ".local/bin/codex", home=HOME,
                   estado_cli=HOME / ".codex", modelo="gpt-6.2-sol", ligada=True),
 }
@@ -486,7 +486,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
     chamada = False
     try:
         # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
-        with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:
+        with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
             if not livre or parar():
                 return -3, "Análise interrompida.", area
             tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else "analise"

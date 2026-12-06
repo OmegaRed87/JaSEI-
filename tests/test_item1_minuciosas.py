@@ -8,6 +8,78 @@ from jasei import analise as AN, rotinas as RT
 
 
 class Minuciosas(unittest.TestCase):
+    def setUp(self):
+        enviar = patch.object(RT.N, "enviar")
+        enviar.start()
+        self.addCleanup(enviar.stop)
+
+    def test_fundo_sem_cota_no_claude_usa_gemini(self):
+        casos = [((True, ""), "ok"), ((False, "parcial"), "parcial"),
+                 ((False, "limite"), "limite"), ((False, "falhou"), "erro")]
+        for retorno, esperado in casos:
+            with (self.subTest(esperado=esperado),
+                  patch.dict(RT.FUNDO, ultima=""), patch.dict(RT.N.KILL, ativo=False),
+                  patch.dict(RT.ROTINA, em_curso=False), RT.N.usar_tarefa(RT.N.Tarefa()),
+                  patch.object(RT, "_cota_minuciosa_de_fundo", return_value=False),
+                  patch.object(AN, "gemini_no_rodizio", return_value=True),
+                  patch.object(AN, "analisar_processo_agora", return_value=retorno) as analisar,
+                  patch.object(AN, "aplicar_calculos") as calcular,
+                  patch.object(RT.N, "vez_do_claude") as vaga,
+                  patch.object(RT.N, "evento") as evento, patch.object(RT.subprocess, "Popen") as abrir):
+                self.assertEqual(RT._minuciosa_de_fundo(None, "sintético", "fundo", None), esperado)
+                analisar.assert_called_once_with("sintético", None, comando="analisar-minucioso.md",
+                                                 processo_travado=True, so_gemini=True)
+                abrir.assert_not_called()
+                vaga.assert_not_called()
+                calcular.assert_not_called()
+                self.assertEqual(RT.FUNDO["atual"], "")
+                self.assertEqual(bool(RT.FUNDO["ultima"]), esperado == "ok")
+                self.assertEqual(evento.call_args.args, ("minuciosa_fundo",))
+                self.assertEqual(evento.call_args.kwargs["motor"], "gemini")
+                self.assertEqual(evento.call_args.kwargs["resultado"], esperado)
+
+    def test_laco_fundo_noturno_aceita_gemini_com_claude_acima_do_teto(self):
+        with (patch.object(RT.time, "sleep", side_effect=[None, StopIteration]),
+              patch.dict(RT.ROTINA, em_curso=False), patch.dict(RT.MINUC, ativa=False),
+              patch.dict(RT.FUNDO, atual=""), patch.dict(RT.N.KILL, ativo=False),
+              patch.object(RT.N, "ANALISE_ATIVA", True), patch.object(RT.N, "tarefa", RT.N.Tarefa()),
+              patch.object(AN, "achar_claude", return_value="claude"),
+              patch.object(AN, "gemini_no_rodizio", return_value=True),
+              patch.object(RT.CM, "fundo_pausado_ate", return_value=0), patch.object(RT.Q, "plano_atualizado"),
+              patch.object(RT.Q, "fundo_permite", return_value=(False, "teto")),
+              patch.object(RT.Q, "virada_permite", return_value=(False, "")),
+              patch.object(RT.Q, "periodo_atual", return_value="noturna"),
+              patch.object(RT.Q, "janela_atual", return_value=None),
+              patch.object(RT, "candidatos_minuciosa", return_value=[("GEREST", "sintético")]),
+              patch.object(RT, "minuciosa_de_fundo", return_value="reservada") as profunda):
+            with self.assertRaises(StopIteration):
+                RT.laco_fundo()
+        profunda.assert_called_once_with("sintético", "fundo", so_gemini=True)
+
+    def test_fundo_gemini_respeita_parada_local_e_kill(self):
+        for local, esperado in [(True, "pulado"), (False, "parado")]:
+            tarefa = RT.N.Tarefa()
+            tarefa.nome = "teste"
+            tarefa.proc = Mock()
+
+            def analisar(*args, **kwargs):
+                if local:
+                    self.assertTrue(RT.interromper_fundo(local=True))
+                    tarefa.proc.send_signal.assert_called_once_with(RT.signal.SIGKILL)
+                else:
+                    RT.N.KILL["ativo"] = True
+                return False, "Análise interrompida."
+
+            with (self.subTest(local=local), patch.dict(RT.FUNDO), patch.dict(RT.MINUC, parar=False),
+                  patch.dict(RT.N.KILL, ativo=False), RT.N.usar_tarefa(tarefa),
+                  patch.object(RT, "_cota_minuciosa_de_fundo", return_value=False),
+                  patch.object(AN, "gemini_no_rodizio", return_value=True),
+                  patch.object(AN, "analisar_processo_agora", side_effect=analisar),
+                  patch.object(RT.N, "evento"), patch.object(RT.subprocess, "Popen") as abrir):
+                self.assertEqual(RT._minuciosa_de_fundo(None, "sintético", "continua", None), esperado)
+                abrir.assert_not_called()
+                self.assertNotIn("tarefa_gemini", RT.FUNDO)
+
     def test_rotina_registra_motivo_se_interrompida_ao_ceder_a_vaga(self):
         tarefa = RT.N.Tarefa()
 
@@ -95,10 +167,13 @@ class Minuciosas(unittest.TestCase):
               patch.object(RT.Q, "custo_previsto", return_value=4),
               patch.object(RT.Q, "cota_permite", return_value=(False, "não cabe")) as cota,
               patch.object(RT.CC, "trocar_se_esgotada", return_value=None),
+              patch.object(AN, "gemini_no_rodizio", return_value=False),
+              patch.object(AN, "analisar_processo_agora") as analisar,
               patch.object(AN, "instrucao_de") as preparar, patch.object(RT.subprocess, "Popen") as abrir):
             self.assertEqual(RT._minuciosa_de_fundo(None, "sintético", "continua", Path(tmp)), "reservada")
             cota.assert_called_with(previsto=4, regra_manha=False, so_limite_real=True)
             self.assertEqual(RT.MINUC["situacao"], "não cabe")
+            analisar.assert_not_called()
             preparar.assert_not_called()
             abrir.assert_not_called()
 

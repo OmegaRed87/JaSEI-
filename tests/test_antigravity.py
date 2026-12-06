@@ -256,17 +256,20 @@ class RodizioTests(unittest.TestCase):
         evento.assert_any_call("conta_claude", etapa="troca_auto", de="conta1", para="conta2", motivo="rodízio")
 
     def test_trocar_ia_do_slot(self):
-        with patch.object(N, "editar") as editar, \
+        self.assertEqual(AG.modelo("agy2"), "Gemini 4 Neon (High)")
+        with patch.object(N, "editar") as editar, patch.object(N, "enviar"), \
                 patch.object(AG, "modelos_disponiveis", return_value=["Gemini 4 Hydrogen (XHigh)", "Gemini 4 Neon (High)"]):
             CC.tratar_botao("mods:agy2", 42)
-            self.assertIn([N.b("Gemini 4 Neon (High)", "ccl:mod:agy2:1")], editar.call_args.kwargs["botoes"]["inline_keyboard"])
-            CC.tratar_botao("mod:agy2:1", 42)
+            botoes = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+            atual = next(linha[0] for linha in botoes if linha[0]["callback_data"] == "ccl:mod:agy2:1")
+            self.assertTrue(atual["text"].startswith("✅"))
+            CC.tratar_botao("mod:agy2:0", 42)
             CC.tratar_botao("mod:agy2:9", 42)            # índice fora da lista: nada muda
-        self.assertEqual(AG.modelo("agy2"), "Gemini 4 Neon (High)")
+        self.assertEqual(AG.modelo("agy2"), "Gemini 4 Hydrogen (XHigh)")
         self.assertEqual(AG.modelo("agy"), "Gemini 4 Hydrogen (XHigh)")
         argv = AG.comando("agy2", Path("/tmp/area"), "p", 60)
-        self.assertEqual(argv[argv.index("--model") + 1], "Gemini 4 Neon (High)")
-        self.assertIn("IA: Gemini 4 Neon (High)", editar.call_args.args[1])
+        self.assertEqual(argv[argv.index("--model") + 1], "Gemini 4 Hydrogen (XHigh)")
+        self.assertIn("IA: Gemini 4 Hydrogen (XHigh)", editar.call_args.args[1])
 
     def test_slot_do_claude_liga_desliga_e_fixa_ia(self):
         with patch.object(N, "editar"), patch.object(N, "enviar") as enviar, \
@@ -575,7 +578,7 @@ class AreaTests(unittest.TestCase):
         proc.poll.return_value = 3
         with patch.object(N, "BASE", self.base), N.usar_tarefa(N.Tarefa()), \
                 patch.object(AG, "preparar_area", return_value=area), patch.object(AG, "pedido", return_value="pedido"), \
-                patch.object(N, "vez_do_claude", return_value=nullcontext(True)), \
+                patch.object(N, "enviar"), patch.object(N, "vez_do_claude", return_value=nullcontext(True)), \
                 patch.object(AG.subprocess, "Popen", return_value=proc) as popen:
             codigo, mensagem, destino = AG.rodar(NUMERO, self.pasta, ROTEIRO)
             self.assertEqual(codigo, 3)
@@ -673,6 +676,8 @@ class IntegracaoTests(unittest.TestCase):
                     patch.object(AN, "pasta_do_processo", return_value=Path(d)), \
                     patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
                     patch.object(AN, "instrucao_de", return_value="instrução"), \
+                    patch.object(N, "enviar"), \
+                    patch.object(AN.CC, "permite_com_troca", return_value=(True, "")), \
                     patch.object(AG, "rodar", side_effect=rodar) as agy, \
                     patch.object(AN, "rodar_claude", return_value=(1, "erro de execução")) as claude:
                 self.assertFalse(AN.analisar_processo_agora(NUMERO)[0])
@@ -688,6 +693,8 @@ class IntegracaoTests(unittest.TestCase):
                 patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
                 patch.object(AN.RT, "estado_parcial", return_value=""), \
                 patch.object(AN, "instrucao_de", return_value="instrução"), \
+                patch.object(N, "enviar"), \
+                patch.object(AN.CC, "permite_com_troca", return_value=(True, "")), \
                 patch.object(AG, "rodar", return_value=(0, "", Path(d))) as agy, \
                 patch.object(AG, "ler_analise", return_value={}), \
                 patch.object(AG, "importar") as importar, \
@@ -696,6 +703,27 @@ class IntegracaoTests(unittest.TestCase):
         self.assertEqual(agy.call_args.kwargs["conta"], "agy2")
         importar.assert_not_called()
         claude.assert_called_once()
+
+    def test_fundo_sem_cota_restringe_rodizio_a_contas_gemini(self):
+        avaliacoes = [dict(pid="codex", pode=True, reta=True, virada=None, folga=1),
+                      dict(pid="agy", pode=False, reta=True, virada=None, folga=1),
+                      dict(pid="agy2", pode=True, reta=False, virada=None, folga=0.5)]
+        with (tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()),
+              patch.dict(N.KILL, ativo=False), patch.object(N, "AGY_MODO", "rodizio"),
+              patch.object(N, "enviar"), patch.object(AN, "pasta_do_processo", return_value=Path(d)),
+              patch.object(AN.RT, "estado_parcial", return_value=""),
+              patch.object(AN, "_avaliar_gemini_rodizio", return_value=(None, True, avaliacoes)),
+              patch.object(AN, "instrucao_de", return_value="instrução"),
+              patch.object(AG, "volta_cota", return_value=None),
+              patch.object(AG, "rodar", return_value=(1, "falha", None)) as agy,
+              patch.object(AN, "rodar_claude") as claude):
+            ok, erro = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md",
+                                                   processo_travado=True, so_gemini=True)
+            self.assertFalse(ok)
+            self.assertNotEqual(erro, "reservada")
+            agy.assert_called_once_with(NUMERO, Path(d), "analisar-minucioso.md", conta="agy2",
+                                        painel=None)
+            claude.assert_not_called()
 
     def test_rodizio_nao_volta_ao_claude_sem_limite(self):
         for permite, chamadas in ((False, 0), (True, 1)):

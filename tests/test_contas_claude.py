@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import sei_bot  # noqa: F401  (carrega os módulos do robô)
+import jasei.analise as AN
 import jasei.contas_claude as CC
 import jasei.cota_claude as Q
 import jasei.usuarios as US
@@ -141,6 +142,22 @@ class TrocaAutomaticaTests(_Base):
         CC._ultima_tentativa = 0.0
         CC.trocar_se_esgotada(AGORA)
         env.assert_called_once()                                # aviso só uma vez por dia
+
+    def test_aviso_de_espera_formata_reinicio_e_informa_folga_do_gemini(self):
+        casos = [("2026-11-26T12:50", "hoje às 12:50", False),
+                 ("2026-11-27 02:50", "amanhã às 02:50", True),
+                 ("2026-12-06T02:50", "06/12 às 02:50", False)]
+        estados = dict.fromkeys(("conta1", "conta2", "conta3"), "cheia")
+        for reinicio, esperado, gemini in casos:
+            with (self.subTest(reinicio=reinicio), patch.object(CC, "_ultima_tentativa", 0),
+                  patch.object(CC, "_avisou_todas", ""), patch.object(Q, "cota_batida", return_value=(0, reinicio)),
+                  patch.object(AN, "gemini_no_rodizio", return_value=gemini)):
+                _, _, enviar = self.rodar(estados)
+                enviar.assert_called_once()
+                aviso = enviar.call_args.args[0]
+                self.assertIn(f"(o mais cedo volta {esperado}).", aviso)
+                self.assertNotIn(reinicio, aviso)
+                self.assertEqual(aviso.endswith(" As análises seguem no Gemini."), gemini)
 
     def test_troca_com_sucesso_nao_aciona_a_espera(self):
         self.rodar({"conta1": "cheia", "conta2": "livre", "conta3": "livre"})

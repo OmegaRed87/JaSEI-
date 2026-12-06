@@ -549,7 +549,7 @@ def limpar_parcial(numero):
     arq_parcial(numero).unlink(missing_ok=True)
 
 
-def minuciosa_de_fundo(numero, origem="fundo"):
+def minuciosa_de_fundo(numero, origem="fundo", *, so_gemini=False):
     """Uma análise profunda fora da fila de tarefas (não ocupa o robô). Confere antes se o processo ainda
     precisa dela. Devolve "ok", "limite", "pulado" ou "erro"."""
     vaga = N.analise_de_fundo
@@ -558,12 +558,12 @@ def minuciosa_de_fundo(numero, origem="fundo"):
         return "parado"
     try:
         with N.usar_tarefa(vaga):
-            return _minuciosa_de_fundo_com_vaga(numero, origem)
+            return _minuciosa_de_fundo_com_vaga(numero, origem, so_gemini=so_gemini)
     finally:
         vaga.liberar()
 
 
-def _minuciosa_de_fundo_com_vaga(numero, origem):
+def _minuciosa_de_fundo_com_vaga(numero, origem, *, so_gemini=False):
     with FUNDO_TRAVA, trava_processo(numero):
         r = N.modulo_resumo()
         pasta = AN.pasta_do_processo(numero)
@@ -582,7 +582,7 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
         FUNDO["chave"] = _chave_processo(numero)
         try:
             while True:
-                res = _minuciosa_de_fundo(r, numero, origem, pasta)
+                res = _minuciosa_de_fundo(r, numero, origem, pasta, so_gemini=so_gemini)
                 if res != "conexao":
                     return res
                 opcoes = {"parar": lambda: MINUC["parar"]} if origem == "continua" else {}
@@ -640,11 +640,59 @@ def _cota_minuciosa_de_fundo(origem):
     return pode
 
 
-def _minuciosa_de_fundo(_r, numero, origem, pasta):
+def _minuciosa_de_fundo(_r, numero, origem, pasta, *, so_gemini=False):
     if N.KILL["ativo"]:
         return "parado"
-    if not _cota_minuciosa_de_fundo(origem):
+    if not so_gemini and _cota_minuciosa_de_fundo(origem):
+        resultado = _minuciosa_de_fundo_claude(numero, origem, pasta)
+        if resultado != "reservada":
+            return resultado
+    if not AN.gemini_no_rodizio(so_gemini=True):
         return "reservada"
+    return _minuciosa_de_fundo_gemini(numero, origem)
+
+
+def _minuciosa_de_fundo_gemini(numero, origem):
+    tarefa = N.tarefa_atual()
+    inicio, nome = time.time(), tarefa.nome
+    with FUNDO_ESTADO:
+        if N.tarefa_interrompida() or (origem == "continua" and MINUC["parar"]):
+            return "parado"
+        if origem != "continua" and ROTINA.get("em_curso"):
+            return "parado"
+        FUNDO.update(atual=numero, origem=origem, inicio=inicio, tarefa_gemini=tarefa)
+    try:
+        AN.PROFUNDA_AUTO.ativa = True
+        ok, erro = AN.analisar_processo_agora(numero, None, comando="analisar-minucioso.md",
+                                              processo_travado=True, so_gemini=True)
+    except Exception as e:
+        ok, erro = False, repr(e)
+    finally:
+        AN.PROFUNDA_AUTO.ativa = False
+        with FUNDO_ESTADO:
+            parado = FUNDO.pop("parado", False) or N.tarefa_interrompida()
+            local = FUNDO.pop("parada_local", False) or tarefa.parada_local
+            FUNDO.pop("tarefa_gemini")
+            FUNDO["atual"] = ""
+        tarefa.nome = nome
+    if parado:
+        resultado = "pulado" if local and origem == "continua" and not (MINUC["parar"] or N.KILL["ativo"]) else "parado"
+    elif ok:
+        FUNDO["ultima"] = f"{numero} às {datetime.now():%H:%M}"
+        resultado = "ok"
+    elif erro in ("parcial", "reservada", "limite"):
+        resultado = erro
+    elif Q.limite_do_plano(erro):
+        resultado = "limite"
+    else:
+        FUNDO["ultimo_erro"] = erro
+        resultado = "erro"
+    N.evento("minuciosa_" + origem, processo=numero, motor="gemini", ok=resultado == "ok",
+             resultado=resultado, parado=parado, limite=resultado == "limite", segundos=round(time.time() - inicio))
+    return resultado
+
+
+def _minuciosa_de_fundo_claude(numero, origem, pasta):
     if True:
         with FUNDO_ESTADO:
             FUNDO.update(atual=numero, origem=origem, inicio=time.time())
@@ -785,7 +833,9 @@ def laco_fundo():
                 if priorizou_triagem:
                     time.sleep(20)
                     continue
-                if (pode_f or pode_v) and Q.cota_permite(previsto=Q.custo_previsto("minuciosa"))[0]:
+                pode_claude = (pode_f or pode_v) and Q.cota_permite(previsto=Q.custo_previsto("minuciosa"))[0]
+                if pode_claude or ((pode_f or pode_v or Q.periodo_atual() == "noturna")
+                                   and AN.gemini_no_rodizio(so_gemini=True)):
                     fila = [n for n in candidatos_minuciosa() if falhas.get(n, 0) < 2]
                     j = Q.janela_atual()
                     if fila:
@@ -793,7 +843,8 @@ def laco_fundo():
                         if pode_v:
                             N.evento("cota", etapa="virada", processo=numero, unidade=unidade, motivo=motivo_v[:160])
                         with sei_unidades.usar(unidade):
-                            res = minuciosa_de_fundo(numero, "virada" if pode_v else "fundo")
+                            res = minuciosa_de_fundo(numero, "virada" if pode_v else "fundo",
+                                                     **({"so_gemini": True} if not pode_claude else {}))
                         if res == "ok":
                             Q.contar_fundo()
                             if pode_v and j:
@@ -924,6 +975,9 @@ def interromper_minuciosa(painel=None):
         if not MINUC["ativa"] or (painel is not None and MINUC.get("painel") is not painel):
             return False
         MINUC["parar"] = True
+        if FUNDO.get("origem") == "continua" and (tarefa := FUNDO.get("tarefa_gemini")):
+            FUNDO["parado"] = True
+            tarefa.interromper(signal.SIGKILL)
         if proc := MINUC.get("proc"):
             FUNDO["parado"] = True
             try:
@@ -946,6 +1000,8 @@ def interromper_fundo(inicio=None, *, local=False):
         if not FUNDO["atual"] or (inicio is not None and FUNDO.get("inicio") != inicio):
             return False
         FUNDO["parado"], FUNDO["parada_local"] = True, local
+        if tarefa := FUNDO.get("tarefa_gemini"):
+            tarefa.interromper(signal.SIGKILL, local=local)
         if proc := FUNDO.get("proc"):
             try:
                 proc.kill()

@@ -466,9 +466,20 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
             reinicios = [str(r) for r in [(Q.cota_batida(agora) or (0, None))[1]] +
                          [(u or {}).get("sessao_reinicia") for pid, u in (ler().get("uso") or {}).items() if pid in ids] if r]
             reinicios = [r for r in reinicios if r.replace(" ", "T")[:16] > agora.isoformat()[:16]]   # só os futuros
-            cedo = min(r.replace("T", " ")[:16] for r in reinicios) if reinicios else ""
-            N.enviar(aviso_sem_conta() + "\nEspero o limite voltar"
-                     + (f" (o mais cedo volta em {N.esc(cedo)})." if cedo else "."), html=True, chat=N.CHAT_ID)
+            cedo = min((volta for r in reinicios if (volta := _hora(r[:16]))), default=None)
+            aviso = aviso_sem_conta() + "\nEspero o limite voltar"
+            if cedo:
+                dia = cedo.strftime("%d/%m")
+                if cedo.date() == agora.date():
+                    dia = "hoje"
+                elif cedo.date() == agora.date() + timedelta(days=1):
+                    dia = "amanhã"
+                aviso += f" (o mais cedo volta {dia} às {cedo:%H:%M})"
+            from jasei import analise as AN
+            aviso += "."
+            if AN.gemini_no_rodizio(so_gemini=True):
+                aviso += " As análises seguem no Gemini."
+            N.enviar(aviso, html=True, chat=N.CHAT_ID)
         return None
 
 
