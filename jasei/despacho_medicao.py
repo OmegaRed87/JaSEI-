@@ -25,10 +25,9 @@ def _titulo(texto, complemento=""):
             + f"<b>{texto}</b>{complemento}</p>" + _VAZIO)
 
 
-def _tabela(linhas, *, titulos=(), centro=(), identificacao=False):
-    borda, espaco, margem = (0, 2, 6) if identificacao else (1, 3, 10)
-    abertura = (f'<table border="{borda}" cellpadding="{espaco}" cellspacing="0" '
-                f'style="width:100%; border-collapse:collapse; margin-bottom:{margem}pt;">')
+def _tabela(linhas, *, titulos=(), centro=()):
+    abertura = ('<table border="1" cellpadding="3" cellspacing="0" '
+                'style="width:100%; border-collapse:collapse; margin-bottom:10pt;">')
 
     def linha(celulas, tag):
         partes = []
@@ -72,20 +71,25 @@ def corpo_html(numero, m):
     contrato = c("numero_contrato", c("contrato"))
     interessado = c("contratada")
     if m.get("cnpj"):
-        interessado += f" (CNPJ {c('cnpj')})"
-    contrato = " – ".join(x for x in (
-        f"nº {contrato}{_referencia(m.get('sei_contrato'))}",
-        c("modalidade_licitacao", ""),
-        f"processo-base {c('processo_base')}" if m.get("processo_base") else "") if x)
-    identificacao = _tabela([
-        ("Processo:", _campo(numero)),
-        ("Interessado:", interessado),
-        ("Contrato:", contrato),
-        ("Objeto:", c("objeto")),
-        ("Referência:", c("medicao")),
-        ("Da:", "Gerência de Aprovação, Avaliação e Monitoramento de Obras – GERAAM"),
-        ("Para:", c("unidade_destino")),
-    ], identificacao=True)
+        interessado += f" – CNPJ {c('cnpj')}"
+    contrato = f"nº {contrato}{_referencia(m.get('sei_contrato'))}"
+    if m.get("modalidade_licitacao"):
+        palavra = c("modalidade_licitacao").split()[0].lower()
+        artigo = "da" if palavra.endswith(("a", "dade")) else "do"   # Concorrência, Dispensa × Pregão
+        contrato += f", decorrente {artigo} {c('modalidade_licitacao')}"
+    # 2026-12-06.10 (dono): rótulo em negrito, uma informação por linha, no lugar da tabela de 2 colunas
+    identificacao = "".join(
+        f'<p class="Texto_Justificado" style="margin:0 0 3pt 0; text-indent:0"><b>{rotulo}</b> {valor}</p>'
+        for rotulo, valor in (
+            ("Processo nº:", _campo(numero)),
+            ("Interessado:", interessado),
+            ("Contrato:", contrato),
+            ("Processo-base:", c("processo_base", "")),
+            ("Objeto:", c("objeto")),
+            ("Referência:", c("medicao")),
+            ("Da:", "Gerência de Aprovação, Avaliação e Monitoramento de Obras – GERAAM"),
+            ("Para:", c("unidade_destino")),
+        ) if valor)
     achados = m["achados"]
     pendencias = sum(a.get("tipo") == "Pendência" for a in achados)
     ressalvas = sum(a.get("tipo") == "Ressalva" for a in achados)

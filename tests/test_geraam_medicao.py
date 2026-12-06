@@ -86,7 +86,10 @@ class RelacionadosTests(unittest.IsolatedAsyncioTestCase):
 class DespachoTests(unittest.TestCase):
     def test_modelo_3136(self):
         corpo = D.corpo_html(NUMERO, medicao())
-        self.assertEqual(corpo.count("<table "), 9)
+        self.assertEqual(corpo.count("<table "), 8)
+        self.assertIn(f"<b>Processo-base:</b> {BASE}</p>", corpo)
+        self.assertIn("<b>Contrato:</b> nº 070/2026, decorrente da Concorrência nº 1/2026</p>", D.corpo_html(
+            NUMERO, {**medicao(), "modalidade_licitacao": "Concorrência nº 1/2026"}))
         self.assertIn('style="text-align:center; margin:0; text-indent:0"><b>2. Conferência dos valores</b>', corpo)
         self.assertIn('style="text-align:center">11705982', corpo)
         self.assertIn("<b>5.1. [Pendência] Declaração vencida</b> (11634397).", corpo)
