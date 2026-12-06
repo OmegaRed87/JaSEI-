@@ -27,7 +27,14 @@ CAMPOS_EVENTOS = {
     "limpeza": ("motivo", "bytes", "itens"),
     "manutencao": ("liberados", "apagados", "limpeza_detalhada"),
     "memoria": ("disponivel_min",),
+    # 2026-12-06.8 (dono): tempo das análises de IA por unidade
+    "claude": ("unidade", "segundos", "chamada", "finalidade"),
+    "chamada_ia": ("unidade", "segundos", "comando", "finalidade"),
+    "minuciosa_fundo": ("unidade", "segundos", "motor"),
+    "minuciosa_continua": ("unidade", "segundos", "motor"),
+    "minuciosa_virada": ("unidade", "segundos", "motor"),
 }
+CHAMADAS_ANALISE = {"analise", "minuciosa", "caixa", "triagem"}
 
 
 def ler_registros(arquivo, campo, inicio, fim):
@@ -204,6 +211,7 @@ def _contagens(varreduras, processos, eventos):
         unidade = _unidade(v)
         cont = unidades[unidade]
         cont["varreduras"] += 1
+        cont["varredura_s"] += round((v.get("total_min") or 0) * 60)   # 2026-12-06.8 (dono)
         modo = "completas" if v.get("completa") else "leves" if v.get("leve") else "outras"
         cont[modo] += 1
         if unidade not in unidades_processos:
@@ -231,13 +239,31 @@ def _contagens(varreduras, processos, eventos):
             cont["cad_pendentes"] += e.get("tempo", 0)
         elif tipo == "conferencia_leve" and "novos" in e:
             unidades[_unidade(e)]["novos"] += e["novos"]
+        elif _e_analise_ia(e) and isinstance(e.get("segundos"), (int, float)):
+            cont = unidades[_unidade(e)]
+            cont["analises_ia"] += 1
+            cont["analise_s"] += e["segundos"]
     return unidades
+
+
+def _e_analise_ia(e):
+    """Uma chamada de IA de análise, contada uma vez: o Claude de fundo só tem o evento minuciosa_*;
+    o Gemini de fundo tem chamada_ia (contada) e minuciosa_* com motor gemini (ignorado)."""
+    tipo = e["tipo"]
+    if tipo == "claude":
+        return e.get("chamada") in CHAMADAS_ANALISE or e.get("finalidade") == "analise"
+    if tipo == "chamada_ia":
+        return str(e.get("comando") or "").startswith(("analisar", "atualizar-analise")) or e.get("finalidade") == "analise"
+    return tipo.startswith("minuciosa_") and e.get("motor") != "gemini"
 
 
 def _linhas_coleta(cont):
     linhas = [
         f"Varreduras · total {_num(cont['varreduras'])} · leves {_num(cont['leves'])} · "
         f"completas {_num(cont['completas'])} · outras {_num(cont['outras'])}",
+        f"⏱️ Tempo de varredura · {_tempo(cont['varredura_s']) if cont['varredura_s'] else 'sem registro'}",
+        "🧠 Tempo das análises de IA · " + (f"{_tempo(cont['analise_s'])} em {_num(cont['analises_ia'])} análises"
+                                           if cont["analises_ia"] else "nenhuma análise"),
         f"Processos · abertos {_num(cont['aberto'])} · reaproveitados {_num(cont['reaproveitado'])} · "
         f"não visualizados {_num(cont['nao_visualizado'])}",
         f"Documentos lidos · {_num(cont['documentos'])}",

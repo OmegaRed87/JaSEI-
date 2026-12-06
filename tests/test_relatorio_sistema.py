@@ -124,3 +124,22 @@ class LimpezaDaManutencao(TestCase):
         self.assertEqual(len(linhas), 1)
         self.assertIn('"itens": 2', linhas[0])
         self.assertIn('"bytes": 2000', linhas[0])
+
+
+class TempoPorUnidade(TestCase):
+    def test_varredura_e_analises_de_ia_por_unidade_sem_contar_duas_vezes(self):
+        # 2026-12-06.8 (dono): tempo de varredura e das análises de IA na aba de cada unidade
+        varreduras = [{"unidade": "GEREST", "total_min": 2.5, "leve": True}]
+        eventos = [
+            {"tipo": "claude", "unidade": "GEREST", "segundos": 60, "chamada": "analise"},
+            {"tipo": "claude", "unidade": "GEREST", "segundos": 999, "chamada": "dom"},          # não é análise
+            {"tipo": "minuciosa_fundo", "unidade": "DIRPPO", "segundos": 300},                  # Claude de fundo
+            {"tipo": "chamada_ia", "unidade": "DIRPPO", "segundos": 600, "comando": "analisar-minucioso.md"},
+            {"tipo": "minuciosa_fundo", "unidade": "DIRPPO", "segundos": 610, "motor": "gemini"},  # mesma do Gemini
+        ]
+        cont = RS._contagens(varreduras, [], eventos)
+        self.assertEqual((cont["GEREST"]["varredura_s"], cont["GEREST"]["analise_s"]), (150, 60))
+        self.assertEqual((cont["DIRPPO"]["analises_ia"], cont["DIRPPO"]["analise_s"]), (2, 900))
+        linhas = "\n".join(RS._linhas_coleta(cont["DIRPPO"]))
+        self.assertIn("🧠 Tempo das análises de IA · 15 min 00 s em 2 análises", linhas)
+        self.assertIn("⏱️ Tempo de varredura · sem registro", linhas)
