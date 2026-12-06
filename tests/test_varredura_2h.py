@@ -90,7 +90,7 @@ class TriagemInicialTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             pastas = self.pastas(d)
 
-            def claude(instrucao, painel=None):
+            def claude(instrucao, painel=None, **_):
                 (pastas["1"] / "analise.json").write_text(json.dumps(
                     {"profundidade": "triagem", "classificacao": "Vistoria / laudo técnico", "prioridade": "média",
                      "pedido": "Interessado: <Fulano> quer vistoria."}), encoding="utf-8")

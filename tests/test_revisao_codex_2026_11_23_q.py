@@ -79,7 +79,7 @@ class TestRevisaoCodex20261123Q(unittest.TestCase):
             arq.write_text(json.dumps(anterior))
             entregar = Mock()
 
-            def falhar(*args, vigente):
+            def falhar(*args, vigente, **_):
                 rd.tratar_botao_minuta("mxs", "1_1", 42)
                 rd.N.editar.assert_called_once_with(42, "✖️ Minuta descartada.")
                 self.assertFalse(arq.exists())

@@ -53,7 +53,7 @@ class ModeloTests(unittest.TestCase):
         arq = self.p / "m.json"
         arq.write_text(json.dumps({**m, "texto": ""}), encoding="utf-8")
 
-        def claude(instr, painel, *, vigente):
+        def claude(instr, painel, *, vigente, **_):
             arq.write_text(json.dumps({**m, "texto": "novo"}), encoding="utf-8")
             return 0, ""
         with patch.object(sei_bot.AN, "achar_claude", return_value=True), \
