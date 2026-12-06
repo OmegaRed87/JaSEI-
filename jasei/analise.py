@@ -1111,8 +1111,11 @@ def reler_antes_de_analisar(numero, painel):
     N.evento("reler", processo=numero, ok=not motivo, motivo=motivo)
     if motivo:
         de = f" de {datetime.fromtimestamp(coletado):%d/%m às %H:%M}" if coletado else ""
-        N.enviar(f"⚠️ Não reli o processo {numero} no SEI antes da análise ({motivo}). A análise usa a última leitura{de}: "
-               "documento que entrou depois disso não aparece nela.")
+        # 2026-12-05.10 (dono): oferece atualizar o processo após a falha na leitura.
+        N.enviar(f"⚠️ Não reli o processo {numero} no SEI antes da análise ({motivo}).\n"
+                 f"A análise usa a última leitura{de}.\n"
+                 "Documentos que entraram depois dessa leitura ficam fora da análise.",
+                 botoes={"inline_keyboard": [[N.b("🔄 Atualizar no SEI", f"var:{so_digitos(numero)}")]]})
 
 
 def o_que_falta_na_parcial(pasta):
@@ -1481,6 +1484,8 @@ def cmd_analisar(texto):
                 N.tarefa_atual().liberar()
 
         if not N.tarefa_atual().ocupar(f"análise de {numero}", painel, chave_analise=RT._chave_processo(numero)):
+            # 2026-12-05.10 (dono): encerra o painel sem vaga.
+            painel.concluir(N.msg_ocupado(), "⏳")
             return
         N.em_thread(alvo, _entregar_tarefa=True)
         return
@@ -1931,6 +1936,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
 
     chave_analise = RT._chave_processo(numero) if comando in ("analisar-processo.md", "analisar-minucioso.md") else None
     if not N.tarefa_atual().ocupar(titulo.lower(), painel, chave_analise=chave_analise):
+        # 2026-12-05.10 (dono): encerra o painel sem vaga.
+        painel.concluir(N.msg_ocupado(), "⏳")
         return
     N.em_thread(alvo, _entregar_tarefa=True)
 

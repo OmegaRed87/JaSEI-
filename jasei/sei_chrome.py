@@ -341,6 +341,8 @@ def procurar_no_sei(numero, documento=False):
     painel = N.Painel(f"Procurando o {rotulo} no SEI", "🔎")
     painel.atualizar(0.0, etapa="Procurando na Pesquisa Rápida do SEI…", detalhe="só leitura: nada é criado nem enviado", forcar=True)
     if not N.tarefa.ocupar(f"busca do {rotulo} no SEI", painel, True):
+        # 2026-12-05.10 (dono): encerra o painel sem vaga.
+        painel.concluir(N.msg_ocupado(), "⏳")
         return
     achado = {}
 
@@ -422,6 +424,8 @@ def depois_de_criar(digitos, mid):
     numero = N.modulo_resumo().formatar_numero(digitos)
     painel = N.Painel(f"Atualizando o processo {numero}", "🔄")
     if not N.tarefa.ocupar(f"atualização de {numero}", painel, True):
+        # 2026-12-05.10 (dono): encerra o painel sem vaga.
+        painel.concluir(N.msg_ocupado(), "⏳")
         return
     try:
         codigo = coletar_processo(numero, painel)

@@ -210,6 +210,8 @@ def analisar_documento(digitos, ordem):
             N.tarefa.liberar()
 
     if not N.tarefa.ocupar(f"análise do documento {ordem}", painel):
+        # 2026-12-05.10 (dono): encerra o painel sem vaga.
+        painel.concluir(N.msg_ocupado(), "⏳")
         return
     N.em_thread(alvo, _entregar_tarefa=True)
 

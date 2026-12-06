@@ -656,7 +656,9 @@ def tratar_desconhecido(msg, texto):
         if not PEDIDOS.atualizar(chat, pedido, matricula=mat, etapa="enviado", quando=time.time()):
             return
         nome_p = pedido.get("nome_completo") or nome
-        N.enviar(f"✅ <b>Pedido enviado ao administrador</b>, {N.h_(nome_p.split()[0]) if nome_p else ''}.\n"
+        # 2026-12-05.10 (dono): só acrescenta a vírgula se houver nome.
+        saudacao = f", {N.h_(nome_p.split()[0])}" if nome_p else ""
+        N.enviar(f"✅ <b>Pedido enviado ao administrador</b>{saudacao}.\n"
                "Você recebe uma mensagem aqui quando ele responder.\n\n" + contato_admin(), html=True, chat=chat)
         N.enviar(f"👤 <b>Pedido de acesso ao Já SEI!</b>\n\n<b>{N.sem_tags_h(nome_p)}</b>"
                + (f" ({N.sem_tags_h(nome)} no Telegram)" if nome and nome != nome_p else "") + (f" {usuario}" if usuario else "")

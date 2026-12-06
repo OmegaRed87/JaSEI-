@@ -75,9 +75,11 @@ def gravar_prazo(digitos, texto):
     try:
         dia, motivo = interpretar_prazo(texto)
     except ValueError:
-        N.enviar("Não entendi a data. Mande como <code>10/11</code>, <code>10/11/2026</code> ou <code>15 dias</code>.", html=True)
+        # 2026-12-05.10 (dono): permite cancelar a espera reaberta pela data inválida.
         N.ESPERAS[N.chat_atual()] = {"acao": "prazo", "extra": digitos, "ate": time.time() + 600,
                                      "unidade": sei_unidades.ativa()}
+        N.enviar("Não entendi a data.\nMande como <code>10/11</code>, <code>10/11/2026</code> ou <code>15 dias</code>.",
+                 html=True, botoes={"inline_keyboard": [[N.b("✖️ Cancelar", f"pzc:{digitos}")]]})
         return
     r = N.modulo_resumo()
     with PRAZOS_TRAVA:

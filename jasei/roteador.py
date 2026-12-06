@@ -380,7 +380,13 @@ def tratar_botao(cq):
     # 2026-12-04.7 (dono): a aprovação é do pedido com a IA definida, depois dos passos do seletor.
     pedido_ia = AN.pedido_aprofundar(acao, resto) if acao in ("aqm", "aqe") else None
     if acao in ("aqm", "aqe") and pedido_ia is None:
-        N.enviar("Abra o cartão e escolha a IA de novo. Esse botão expirou.")
+        # 2026-12-05.10 (dono): permite voltar ao cartão pelo botão expirado.
+        digitos = resto.partition(":")[0]
+        aviso = "Abra o cartão e escolha a IA de novo. Esse botão expirou."
+        if re.fullmatch(r"[0-9]{13,14}", digitos):
+            N.enviar(aviso, botoes={"inline_keyboard": [[N.b("🗂️ Cartão do processo", f"pc:{digitos}")]]})
+        else:
+            N.enviar(aviso)
         return
     acao_aprovacao = acao
     if acao == "aq" or (acao == "aqm" and pedido_ia["conta"] in ("claude", "codex")):
@@ -401,6 +407,13 @@ def tratar_botao(cq):
     if acao == "ptl":
         E.decidir_portal(resto, msg_id)
         return
+    # 2026-12-05.10 (dono): cancela só a espera de prazo desse processo.
+    if acao == "pzc":
+        espera = N.ESPERAS.get(chat) or {}
+        if espera.get("acao") == "prazo" and espera.get("extra") == resto:
+            N.ESPERAS.pop(chat, None)
+            N.editar(msg_id, "✖️ Registro de prazo cancelado.")
+        return
     if acao == "pz" and resto.isdigit():         # 📅 prazo do processo
         GS.pedir_prazo(resto)
         return
@@ -411,7 +424,8 @@ def tratar_botao(cq):
         GS.gravar_reuniao(datetime.now())
         N.editar(msg_id, "✅ Reunião encerrada. A próxima pauta mostra as mudanças a partir de agora.")
         return
-    if acao in ("ua", "ut", "uv", "ur", "um", "ug", "uy", "un", "ux", "uxs", "uc", "at", "us", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
+    # 2026-12-05.10 (dono): retira a ação do botão de assinatura removido.
+    if acao in ("ua", "ut", "uv", "ur", "um", "ug", "uy", "un", "ux", "uxs", "uc", "at", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
         US.tratar_botao_admin(acao, resto, msg_id)
         return
     if acao in ("dm", "dmr", "dmp", "dml"):      # Diário Oficial do Município
@@ -497,6 +511,9 @@ def tratar_botao(cq):
         if acao == "sg":
             RD.confirmar_assinatura(digitos, ordem, msg_id)
         else:
+            # 2026-12-05.10 (dono): avisa antes de enfileirar a confirmação.
+            if not RD.usa_credencial_guardada(chat) and RD.avisar_navegador_ocupado_para_assinar():
+                return
             N.editar(msg_id, "✍️ Assinatura pedida. Acompanhe na mensagem a seguir.")
             RD.assinar(digitos, ordem)
     elif acao == "md":

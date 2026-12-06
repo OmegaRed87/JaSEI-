@@ -237,6 +237,8 @@ def ler_tipos_no_sei(nid):
     painel = N.Painel("Lendo os tipos de processo do SEI", "📋")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="só leitura: nada é criado", forcar=True)
     if not N.tarefa.ocupar("leitura dos tipos de processo", painel, True):
+        # 2026-12-05.10 (dono): encerra o painel sem vaga.
+        painel.concluir(N.msg_ocupado(), "⏳")
         return
 
     def alvo():
@@ -526,6 +528,8 @@ def classificar_novo(nid):
             N.tarefa.liberar()
 
     if not N.tarefa.ocupar("classificação dos documentos", painel):
+        # 2026-12-05.10 (dono): encerra o painel sem vaga.
+        painel.concluir(N.msg_ocupado(), "⏳")
         return
     N.em_thread(alvo, _entregar_tarefa=True)
 
@@ -675,6 +679,8 @@ def criar_novo_no_sei(nid):
     painel = N.Painel("Novo processo no SEI", "📤")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)
     if not N.tarefa.ocupar("criação de processo", painel, True):
+        # 2026-12-05.10 (dono): encerra o painel sem vaga.
+        painel.concluir(N.msg_ocupado(), "⏳")
         return
 
     def alvo():

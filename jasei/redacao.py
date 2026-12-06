@@ -32,19 +32,39 @@ import jasei.unidades.gerest as E  # noqa: E402,F401
 import jasei.processo_novo as PN  # noqa: E402,F401
 
 
+def _avisar_impedimento_assinatura(chat):
+    # 2026-12-05.10 (dono): informa qual requisito da assinatura falta.
+    if US.nivel_de(chat) in (*US.TRABALHAM, "admin"):
+        N.enviar("🔒 Informe a matrícula no cadastro. Peça ao administrador.")
+    else:
+        N.enviar("🔒 Seu nível de acesso não assina documentos.")
+
+
+def usa_credencial_guardada(chat):
+    return chat == N.CHAT_ID and SC.tem_credencial()
+
+
+def avisar_navegador_ocupado_para_assinar():
+    # 2026-12-05.10 (dono): evita pedir a senha com o navegador em uso.
+    if (N.tarefa.ocupada() and N.tarefa.chrome) or SC.chrome_em_uso():
+        N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO}\nTente assinar em alguns minutos.")
+        return True
+    return False
+
+
 def confirmar_assinatura(digitos, ordem, msg_id):
     import html as _html
     chat = N.chat_atual()
     mat = US.matricula_de(chat)
     if not US.pode_assinar(chat) or not mat:
-        N.enviar("🔒 Para assinar por aqui, é preciso ter a matrícula informada e a autorização do administrador. Peça ao administrador.")
+        _avisar_impedimento_assinatura(chat)
         return
     c = N.modulo_resumo().documento_cartao(digitos, ordem)
     if not c:
         N.enviar("❌ Não encontrei esse documento na coleta. Abra o processo de novo e escolha o documento.")
         return
     orgao_ass = (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("orgao") or "SEINFRA"
-    quem = ("você (credencial guardada)" if chat == N.CHAT_ID and SC.tem_credencial()
+    quem = ("você (credencial guardada)" if usa_credencial_guardada(chat)
             else f"{US.nome_de(chat)} ({mat} · órgão {orgao_ass})")
     texto = (f"✍️ <b>Assinar {_html.escape(c['nome'])}?</b>\nComo: <b>{_html.escape(quem)}</b>\n"
              + (f"Já assinado{' por ' + _html.escape(c['assinado_por']) if c.get('assinado_por') else ''}: a sua "
@@ -123,7 +143,7 @@ def assinar(digitos, ordem, senha=None):
         return
     if not US.pode_assinar(chat) or not US.matricula_de(chat):
         N.registrar("assinatura", f"bloqueada (sem permissão) {digitos}:{ordem}")
-        N.enviar("🔒 Para assinar por aqui, é preciso ter a matrícula informada e a autorização do administrador. Peça ao administrador.")
+        _avisar_impedimento_assinatura(chat)
         return
     c_doc = N.modulo_resumo().documento_cartao(digitos, ordem)
     if not c_doc or not c_doc.get("assinavel"):
@@ -136,7 +156,9 @@ def assinar(digitos, ordem, senha=None):
         N.enviar("❌ Não encontrei esse documento na coleta. Abra o processo de novo e escolha o documento.")
         return
     numero = r["numero"]
-    if senha is None and not (chat == N.CHAT_ID and SC.tem_credencial()):
+    if senha is None and not usa_credencial_guardada(chat):
+        if avisar_navegador_ocupado_para_assinar():
+            return
         MN.perguntar("senha_assinatura", f"{digitos}:{ordem}")
         return
     u_ass = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
@@ -167,6 +189,9 @@ def assinar(digitos, ordem, senha=None):
                        html=True, chat=N.CHAT_ID)
         else:
             painel.concluir(res.get("mensagem", "Não consegui assinar. Abra o documento no SEI e confira."), "⚠️")
+            # 2026-12-05.10 (dono): reabre a confirmação do mesmo documento.
+            N.enviar("Para tentar assinar novamente, toque no botão.",
+                     botoes={"inline_keyboard": [[N.b("🔄 Tentar de novo", f"sg:{digitos}:{ordem}")]]})
         try:                                     # volta ao cartão do documento (já com a assinatura nova)
             DC.cmd_documento(digitos, ordem)
         except Exception as e:

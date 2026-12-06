@@ -223,6 +223,25 @@ class DaFilaAoProcessoTests(unittest.TestCase):
         bom = self.pedido("20261110-dddddddd")
         self.assertEqual(sei_portal.proximo_da_fila(), bom)
 
+    def test_concluir_anota_e_move_com_a_mesma_trava(self):
+        pasta = self.pedido("20261110-dddddddd")
+        numero = "26.18.000009999-9"
+        destino = self.pasta / "abertos" / pasta.name
+        replace = os.replace
+
+        def substituir(origem, alvo):
+            if alvo == destino:
+                self.assertTrue(sei_portal._trava.locked())
+                pedido = sei_portal.ler_pedido(pasta)
+                self.assertEqual((pedido["estado"], pedido["processo_sei"]), ("aberto", numero))
+            return replace(origem, alvo)
+
+        with patch.object(sei_portal.os, "replace", side_effect=substituir) as mover:
+            self.assertEqual(sei_portal.concluir(pasta, numero), destino)
+        mover.assert_any_call(pasta, destino)
+        self.assertFalse(pasta.exists())
+        self.assertEqual(sei_portal.ler_pedido(destino)["processo_sei"], numero)
+
     def abrir(self, d, respostas):
         """Roda abrir_pedido_do_portal com o sei_preparar simulado: respostas = {"iniciar": {...}, "externo": {...}}."""
         chamadas = []

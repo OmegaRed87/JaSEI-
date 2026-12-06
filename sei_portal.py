@@ -694,13 +694,17 @@ def preparar_abertura(pasta):
     return arq
 
 
+def _anotar_sem_trava(pasta, **campos):
+    pedido = _ler(pasta)
+    pedido.update(campos)
+    _gravar(pasta, pedido)
+    return pedido
+
+
 def anotar(pasta, **campos):
     """Atualiza pedido.json (estado, tentativas, número do processo…)."""
     with _trava:
-        pedido = _ler(pasta)
-        pedido.update(campos)
-        _gravar(pasta, pedido)
-    return pedido
+        return _anotar_sem_trava(pasta, **campos)
 
 
 def proximo_da_fila():
@@ -719,10 +723,13 @@ def proximo_da_fila():
 
 def concluir(pasta, numero):
     """Processo aberto e documentos incluídos: o pedido sai da fila."""
-    anotar(pasta, estado="aberto", processo_sei=numero, aberto_em=datetime.now().isoformat(timespec="seconds"))
-    _mkdir(PASTA / "abertos")
-    destino = PASTA / "abertos" / pasta.name
-    os.replace(pasta, destino)
+    # 2026-12-05.10 (dono): anota e move o pedido com a mesma trava.
+    with _trava:
+        _mkdir(PASTA / "abertos")
+        destino = PASTA / "abertos" / pasta.name
+        _anotar_sem_trava(pasta, estado="aberto", processo_sei=numero,
+                          aberto_em=datetime.now().isoformat(timespec="seconds"))
+        os.replace(pasta, destino)
     return destino
 
 

@@ -217,6 +217,19 @@ class AcessoRestritoBuscaPerguntaTests(unittest.TestCase):
         for m in (cd, cds, ec, pa):
             m.assert_not_called()
 
+    def test_busca_no_sei_encerra_barra_se_nao_conseguir_vaga(self):
+        SC = sei_bot.SC
+        painel = MagicMock()
+        with (patch.object(N, "tarefa") as tarefa, patch.object(N, "Painel", return_value=painel),
+              patch.object(SC, "sessao_para_tarefa", return_value=0), patch.object(N, "em_thread") as iniciar,
+              patch.object(N, "msg_ocupado", return_value="⏳ Estou fazendo outra tarefa.")):
+            tarefa.ocupada.return_value = False
+            tarefa.ocupar.return_value = False
+            SC.procurar_no_sei("11655647", documento=True)
+        self.assertTrue(painel.atualizar.call_args.kwargs["forcar"])
+        painel.concluir.assert_called_once_with("⏳ Estou fazendo outra tarefa.", "⏳")
+        iniciar.assert_not_called()
+
     def test_busca_no_sei_restrito_nao_diz_o_documento(self):
         SC = sei_bot.SC
         painel = MagicMock()
