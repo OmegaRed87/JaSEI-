@@ -922,7 +922,11 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
                     saida = "budget: " + saida
         if codigo != -3 and (codigo != -1 or time.time() - inicio > 10):
             Q.registrar_uso_claude(inicio, saida, lim, custo, tipo)
-        N.evento("claude", comando=comando, segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
+        # 2026-12-06.7 (dono): liga a chamada e seu consumo ao resultado do processo.
+        motivo = ("teto da análise" if teto else "passou do prazo" if saida.startswith("passou de ")
+                  else "fim da janela da noite" if saida == "Fim do horário da rotina." else "")
+        N.evento("claude", comando=comando, processo=processo, motivo=motivo,
+                 segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
                tarefa=N.tarefa_atual().nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
                conta=conta_chamada, modelo=getattr(USO_MODELO, "nome", ""), **tokens_ultimos())
         # 2026-12-06.4 (dono): uma chamada aceita pelo Claude confirma a volta, mesmo sem troca.
@@ -1218,9 +1222,11 @@ def _agy_sem_analise(area, ia="Gemini"):
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
                             processo_travado=False, pedido_ia=None, so_gemini=False):
-    if not RT.ROTINA.get("em_curso"):
+    # 2026-12-06.7 (dono): distingue saída gravada de uma chamada que apenas terminou com código zero.
+    if not RT.ROTINA.get("em_curso") and not dentro_da_rotina():
         return _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, {}, so_gemini=so_gemini)
     dados = {"analise": "aprofundada" if comando == "analisar-minucioso.md" else "completa", "conta": ""}
+    inicio = time.monotonic()
     ok, erro = False, ""
     try:
         ok, erro = _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados,
@@ -1228,7 +1234,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
         return ok, erro
     finally:
         N.evento("analise_noite", processo=numero, resultado="ok" if ok else "parcial" if erro == "parcial" else "erro",
-                 **dados)
+                 segundos=round(time.monotonic() - inicio), **dados)
 
 
 # 2026-12-06.1 (dono): linguagem comum e detalhes técnicos reservados ao administrador.
@@ -1252,6 +1258,7 @@ def aviso_processo_nao_lido(numero):
 
 def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados, *, so_gemini=False):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
+    registrar_noite = bool(dados)
     modo, conta = N.AGY_MODO, N.AGY_CONTA
     minuciosa = comando == "analisar-minucioso.md"
     pasta = pasta_do_processo(numero)
@@ -1310,8 +1317,10 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                     try:
                         candidata = AG.ler_analise(area, numero, minuciosa=minuciosa)
                     except FileNotFoundError:
+                        dados["motivo"] = "análise não gravada"
                         codigo, saida = 1, _agy_sem_analise(area, ia)
                     except (OSError, ValueError):
+                        dados["motivo"] = "análise inválida"
                         codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                     else:
                         if minuciosa:
@@ -1320,9 +1329,11 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                             except (OSError, ValueError, TypeError, AttributeError):
                                 completa = False
                             if not completa:
+                                dados["motivo"] = "cobertura insuficiente"
                                 codigo, saida = 1, f"O {ia} terminou sem cobertura suficiente para uma minuciosa."
                     if codigo == 0 and not AG.importar(
                             area, numero, pasta, conta=conta, minuciosa=minuciosa, **escolha):
+                        dados["motivo"] = "análise inválida"
                         codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                 if codigo:
                     if so_gemini:
@@ -1333,6 +1344,10 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                     if modo == "rodizio" and not CC.permite_com_troca(
                             previsto=Q.custo_previsto("minuciosa" if minuciosa else "analise"))[0]:
                         return False, Q.explicar_claude(codigo, saida)
+                    # 2026-12-06.7 (dono): a troca de motor não apaga a falha da primeira conta.
+                    if registrar_noite:
+                        N.evento("analise_noite", processo=numero, resultado="erro", **dados)
+                    dados.pop("motivo", None)
                     motor = "claude"
                     vigente.preservar_analise_simples = minuciosa
                     if painel:

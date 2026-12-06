@@ -176,6 +176,11 @@ def guardar_uso(pid, leitura):
             if pid in AG.CONTAS and AG.CONTAS[pid]["tipo"] == "agy":
                 d["uso"][pid]["grupo"] = leitura.get("grupo", AG.grupo_uso(pid, d))
             _gravar(d)
+        # 2026-12-06.7 (dono): mantém o histórico de uso do Gemini e do Codex, sem dados de login.
+        if pid in AG.CONTAS:
+            N.evento("cota", etapa="leitura_auto", conta=pid, sessao=leitura.get("sessao_pct"),
+                     semana=leitura.get("semana_pct"), sessao_reinicia=leitura.get("sessao_reinicia"),
+                     semana_reinicia=leitura.get("semana_reinicia"))
         if leitura.get("lido_em"):
             ADM.marcar_leitura(pid, falhou=False)
     except Exception as e:

@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
+from jasei import antigravity as AG, contas_claude as CC
 from unittest.mock import patch
 
 import sei_bot
@@ -86,21 +87,26 @@ class ResumoDaNoite(TestCase):
             log.write_text("linha incompleta\n" + "\n".join(map(json.dumps, eventos)), encoding="utf-8")
             lidos = RT.eventos_da_noite(inicio, fim.isoformat(), log)
         registro = {"perfis": [{"id": "conta1"}], "uso": {"conta1": {"sessao_pct": 0.4, "semana_pct": 0.5}}}
-        with patch.object(N, "com_assunto", side_effect=lambda numero, **_: numero + " - Projeto & drenagem"):
+        with (patch.object(N, "com_assunto", side_effect=lambda numero, **_: numero + " - Projeto & drenagem"),
+              patch.object(CC, "identidade", return_value={"email": "<login>"}),
+              patch.object(AG, "identidade", return_value={"email": "<login>"})):
             partes = RT.montar_resumo_noite(inicio, fim, lidos, registro, {"conta1": {"sessao_pct": 0.1}},
                                            saidas=8, problemas=2, fila=3, manutencao="<b>Autodiagnóstico</b>")
         self.assertGreater(len(partes), 3)
         self.assertTrue(all(len(parte) <= 4000 and N._tags_fechadas(parte) for parte in partes))
         texto = "\n".join(partes)
-        for trecho in ("Análises registradas: 60", "Concluídas: 20", "10% → 40%", "não lido → 50%",
-                       "Gemini 2</b>\n5 h: não lido → não lido", "1 chamada", "0 chamadas", "ordem da noite: 1",
-                       "Conta 1 → Conta 2", "<code>26.18.000000000-0</code>\n\nProjeto &amp; drenagem",
+        for trecho in ("Análises registradas: 60", "Concluídas: 20", "10 % → 40 %", "não lido → 50 %",
+                       "Gemini 2</b>\nLogin: &lt;login&gt;", "<code>26.18.000000000-0</code>\n\nProjeto &amp; drenagem",
                        "Unidade: GERCON", "Resultado: Parcial"):
             self.assertIn(trecho, texto)
         self.assertIn("Autodiagnóstico", partes[-1])
 
     def test_rotina_entrega_botoes_so_na_ultima_mensagem_ao_admin(self):
-        with (patch.dict(RT.ROTINA, em_curso=True, ultima="noite teste"),
+        pasta = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(N, "BASE", pasta))
+        self.enterContext(patch.object(N, "PASTA_LOGS", pasta))
+        self.enterContext(patch.object(N, "api", side_effect=AssertionError("Telegram")))
+        with (patch.dict(RT.ROTINA, em_curso=True, ultima="noite 2026-12-05", inicio="2026-12-05T22:00:00"),
               patch.object(RT, "ocupar_na_rotina", return_value=True),
               patch.object(RT, "aprofundar_ate_o_fim", return_value=(1, 2)),
               patch.object(RT.PZ, "conferir_pontos_da_noite"),
@@ -119,8 +125,11 @@ class ResumoDaNoite(TestCase):
               patch.object(N, "Painel"),
               patch.object(N, "evento"),
               patch.dict(N.KILL, ativo=False),
-              patch.object(N, "enviar") as enviar):
+              patch.object(N, "enviar", return_value=1) as enviar):
             RT.rotina_continuar(pular_saidas=True)
+            enviar.assert_not_called()
+            RT.ROTINA["em_curso"] = False
+            RT.uso_noite_relogio(datetime(2026, 12, 6, 8))
         self.assertEqual(montar.call_args.kwargs["fila"], 1)
         ler_todas.assert_called_once()         # todas as contas lidas no fim da noite
         chamadas = enviar.call_args_list

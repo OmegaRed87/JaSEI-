@@ -642,6 +642,83 @@ class AreaTests(unittest.TestCase):
         self.assertEqual((area / "agy.saida").read_text(), "saída parcial")
 
 
+    def test_repete_comando_negado_uma_vez_na_mesma_conta(self):
+        negado = ('jetski: no output produced — a tool required the "command" permission '
+                  'that headless mode cannot prompt for, so it was auto-denied.')
+        for segunda_saida, esperado in ((negado, "comando negado"), ("análise gravada", "")):
+            with self.subTest(motivo=esperado):
+                areas = [self.areas / nome for nome in ("primeira", "segunda")]
+                for area in areas:
+                    area.mkdir(parents=True, exist_ok=True)
+                procs = [Mock(returncode=1), Mock(returncode=int(bool(esperado)))]
+                for proc, saida in zip(procs, (negado, segunda_saida)):
+                    proc.communicate.return_value = (saida, None)
+                    proc.poll.return_value = proc.returncode
+                with (N.usar_tarefa(N.Tarefa()), patch.object(N, "BASE", self.base),
+                      patch.object(N, "api", side_effect=AssertionError("Telegram")),
+                      patch.object(N, "evento") as evento,
+                      patch.object(AG, "disponivel", return_value=True),
+                      patch.object(AG, "preparar_area", side_effect=areas),
+                      patch.object(AG, "pedido", return_value="pedido inicial"),
+                      patch.object(AG, "comando", return_value=["agy"]) as comando,
+                      patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
+                      patch.object(AG.subprocess, "Popen", side_effect=procs) as popen):
+                    codigo, _, destino = AG.rodar(NUMERO, self.pasta, ROTEIRO, conta="agy2")
+                self.assertEqual(codigo, int(bool(esperado)))
+                self.assertEqual(destino, areas[1])
+                self.assertEqual(popen.call_count, 2)
+                primeira, segunda = [c.args for c in comando.call_args_list]
+                self.assertEqual(primeira[0], segunda[0])
+                self.assertEqual(primeira[2], "pedido inicial")
+                self.assertIn("pedido inicial\nO comando anterior foi negado", segunda[2])
+                self.assertIn(", ".join(N.AGY_COMANDOS), segunda[2])
+                self.assertIn("grep -n, head ou tail", segunda[2])
+                self.assertEqual(evento.call_args.kwargs["motivo"], esperado)
+                self.assertEqual((areas[0] / "agy.saida").read_text(), negado)
+
+    def test_prazo_maior_so_para_gemini_grande_de_fundo_fora_da_rotina_principal(self):
+        area = self.areas / NOME
+        area.mkdir(parents=True)
+        self.gravar(self.pasta / "para_analise.txt", "x" * 300_001)
+        proc = Mock(returncode=0)
+        proc.communicate.return_value = ("ok", None)
+        with (patch.object(N, "BASE", self.base),
+              patch.object(N, "api", side_effect=AssertionError("Telegram")),
+              patch.object(AG, "preparar_area", return_value=area),
+              patch.object(AG, "pedido", return_value="pedido"),
+              patch.object(AG, "disponivel", return_value=True),
+              patch.object(AG, "comando", return_value=["agy"]) as comando,
+              patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
+              patch.object(AG.subprocess, "Popen", return_value=proc)):
+            for conta, fundo, noite, rotina, prazo in (
+                ("agy", True, True, False, 4500), ("agy", True, False, False, 2700),
+                ("agy", True, True, True, 2700), ("agy", False, True, False, 2700),
+                ("codex", True, True, False, 2700),
+            ):
+                with (self.subTest(conta=conta, fundo=fundo, noite=noite, rotina=rotina),
+                      N.usar_tarefa(N.Tarefa()), patch.dict(AN.RT.ROTINA, em_curso=rotina),
+                      patch.object(AN, "dentro_da_rotina", return_value=noite)):
+                    AG.rodar(NUMERO, self.pasta, ROTEIRO, conta=conta, fundo=fundo)
+                    self.assertIn(comando.call_args.args[3], (prazo - 1, prazo))
+
+    def test_prazo_esgotado_aparece_no_evento(self):
+        area = self.areas / NOME
+        area.mkdir(parents=True)
+        proc = Mock(returncode=124)
+        proc.communicate.return_value = ("", None)
+        with (N.usar_tarefa(N.Tarefa()), patch.object(N, "BASE", self.base),
+              patch.object(N, "api", side_effect=AssertionError("Telegram")),
+              patch.object(N, "evento") as evento, patch.object(AG, "disponivel", return_value=True),
+              patch.object(AG, "preparar_area", return_value=area),
+              patch.object(AG, "pedido", return_value="pedido"),
+              patch.object(AG, "comando", return_value=["agy"]),
+              patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
+              patch.object(AG.subprocess, "Popen", return_value=proc)):
+            codigo, _, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO)
+        self.assertEqual(codigo, 124)
+        self.assertEqual(evento.call_args.kwargs["motivo"], "passou do prazo")
+
+
 class IntegracaoTests(unittest.TestCase):
     def test_escolher_motor(self):
         for modo, disponivel, esgotada, troca, esperado in (

@@ -483,7 +483,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
         return tarefa.parar or N.KILL["ativo"] or time.time() >= prazo
 
     area = None
-    chamada = False
+    inicio, motivo, resultado = None, "", "erro"
     try:
         # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
         with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
@@ -510,51 +510,91 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 # 2026-12-04.21 (dono): a continuação também consulta o diário das pranchas já conferidas.
                 diario = Path(pasta) / "pranchas_conferidas.md"
                 _copiar(diario, area / _nome(numero) / diario.name)
-            limite = min(time.time() + N.AGY_PRAZO_S, prazo)
-            prazo_s = max(1, int(limite - time.time()))
+            # 2026-12-06.7 (dono): prazo maior apenas para Gemini grande de fundo, à noite.
+            prazo_local = N.AGY_PRAZO_S
+            if cli == "Antigravity" and fundo:
+                from jasei import analise as AN, rotinas as RT
+                texto = Path(pasta) / "para_analise.txt"
+                if not RT.ROTINA.get("em_curso") and AN.dentro_da_rotina():
+                    try:
+                        if texto.stat().st_size > 300_000:
+                            prazo_local = 4500
+                    except OSError:
+                        pass
             env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
                                                "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
             env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-            argv = comando(conta, area, pedido(numero, roteiro, area, continuacao=continuacao), prazo_s,
-                           modelo_pedido=modelo_pedido, esforco=esforco)
-            with tarefa.trava:
-                if parar():
-                    return -3, "Análise interrompida.", area
-                proc = subprocess.Popen(argv, cwd=area, env=env, stdin=subprocess.DEVNULL,
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                        encoding="utf-8", errors="replace", start_new_session=True)
-                tarefa.proc = proc
-                chamada = True
-            mensagem, saida = "", ""
-            try:
-                while True:
-                    if parar() or time.time() >= limite:
-                        mensagem = "Análise interrompida." if parar() else f"O {cli} excedeu o prazo."
-                        break
-                    try:
-                        saida, _ = proc.communicate(timeout=min(2, max(0, limite - time.time())))
-                        break
-                    except subprocess.TimeoutExpired:
-                        if painel:
-                            painel.atualizar()
-            finally:
+            # 2026-12-06.7 (dono): repete uma vez, com a mesma conta e a mesma lista de permissões.
+            aviso = ("\nO comando anterior foi negado. Use só: " + ", ".join(N.AGY_COMANDOS)
+                     + ". Não use xargs, sed, awk, find nem python. Para ler um trecho, use grep -n, head ou tail.")
+            prompt = pedido(numero, roteiro, area, continuacao=continuacao)
+            for tentativa in range(2):
+                limite = min(time.time() + prazo_local, prazo)
+                prazo_s = max(1, int(limite - time.time()))
+                argv = comando(conta, area, prompt + (aviso if tentativa else ""), prazo_s,
+                               modelo_pedido=modelo_pedido, esforco=esforco)
+                with tarefa.trava:
+                    if parar():
+                        return -3, "Análise interrompida.", area
+                    proc = subprocess.Popen(argv, cwd=area, env=env, stdin=subprocess.DEVNULL,
+                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                            encoding="utf-8", errors="replace", start_new_session=True)
+                    tarefa.proc = proc
+                    if inicio is None:
+                        inicio = time.monotonic()
+                mensagem, saida = "", ""
                 try:
-                    if mensagem or proc.poll() is None:
+                    while True:
+                        if parar() or time.time() >= limite:
+                            if time.time() >= limite and not (tarefa.parar or N.KILL["ativo"]):
+                                motivo = "passou do prazo"
+                                mensagem = f"O {cli} excedeu o prazo."
+                            else:
+                                mensagem = "Análise interrompida."
+                            break
                         try:
-                            os.killpg(proc.pid, signal.SIGKILL)
-                        except ProcessLookupError:
-                            pass
-                        saida, _ = proc.communicate(timeout=5)
+                            saida, _ = proc.communicate(timeout=min(2, max(0, limite - time.time())))
+                            break
+                        except subprocess.TimeoutExpired:
+                            if painel:
+                                painel.atualizar()
                 finally:
-                    with tarefa.trava:
-                        if tarefa.proc is proc:
-                            tarefa.proc = None
-            N._gravar_texto_atomico(area / "agy.saida", saida)
-            if mensagem or parar():
-                return (-3 if parar() else 1), mensagem or "Análise interrompida.", area
-            agora = datetime.now()
-            classe, detalhe = classificar(proc.returncode, saida, conta, agora)
+                    try:
+                        if mensagem or proc.poll() is None:
+                            try:
+                                os.killpg(proc.pid, signal.SIGKILL)
+                            except ProcessLookupError:
+                                pass
+                            saida, _ = proc.communicate(timeout=5)
+                    finally:
+                        with tarefa.trava:
+                            if tarefa.proc is proc:
+                                tarefa.proc = None
+                N._gravar_texto_atomico(area / "agy.saida", saida)
+                if mensagem or parar():
+                    motivo = motivo or "interrompida"
+                    return (-3 if parar() else 1), mensagem or "Análise interrompida.", area
+                agora = datetime.now()
+                classe, detalhe = classificar(proc.returncode, saida, conta, agora)
+                comando_negado = cli == "Antigravity" and re.search(
+                    r'no output produced[^\n]*required the "command" permission[^\n]*auto-denied', saida, re.I)
+                if not comando_negado:
+                    break
+                if tentativa:
+                    motivo = "comando negado"
+                    return proc.returncode or 1, "O Antigravity terminou com comando negado.", area
+                # A próxima tentativa parte dos mesmos arquivos de entrada, sem aproveitar saídas incompletas.
+                area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
+                if continuacao:
+                    _copiar(diario, area / _nome(numero) / diario.name)
+                prompt = pedido(numero, roteiro, area, continuacao=continuacao)
+            if proc.returncode == 124 or (classe == "erro" and
+                                         (time.time() >= limite - 1 or re.search(
+                                             r"^jetski:.*(?:timed out|timeout|deadline exceeded)", saida, re.I | re.M))):
+                motivo = "passou do prazo"
+                return proc.returncode or 1, f"O {cli} excedeu o prazo.", area
             if classe == "cota":
+                motivo = "limite do plano"
                 volta = agora + timedelta(seconds=detalhe or 300)
                 if not detalhe and cli == "Codex":
                     from jasei import contas_claude as CC
@@ -569,12 +609,16 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 from jasei import cota_claude as Q, usuarios as US
                 detalhe = (f"Cota do {cli} esgotada. Tente após {volta:%H:%M}."
                            if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(agora))
+            resultado = classe
             return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
     finally:
-        if chamada:
-            N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro)
+        if inicio is not None:
+            N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro,
+                     analise="continuação" if continuacao else "",
+                     resultado="ok" if resultado == "ok" else "erro", motivo=motivo,
+                     segundos=round(time.monotonic() - inicio))
 
 
 def _ler_saida(area, numero, arquivo):

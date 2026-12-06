@@ -1,0 +1,106 @@
+import json
+from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from jasei import antigravity as AG, contas_claude as CC, nucleo as N, rotinas as RT
+
+
+class UsoNoiteTests(TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(TemporaryDirectory()))
+        self.log = self.base / "eventos.jsonl"
+        self.registro = {"perfis": [{"id": "conta1"}, {"id": "conta2"}], "uso": {}}
+        self.enterContext(patch.object(N, "BASE", self.base))
+        self.enterContext(patch.object(N, "PASTA_LOGS", self.base))
+        self.enterContext(patch.object(N, "ROTINA_HORA", "20:00"))
+        self.enterContext(patch.object(N, "ROTINA_FIM", "08:00"))
+        self.enterContext(patch.dict(RT.ROTINA, em_curso=False, ultima=""))
+        self.enterContext(patch.dict(RT.FUNDO, atual=""))
+        self.enterContext(patch.object(N, "api", side_effect=AssertionError("Telegram")))
+        self.enterContext(patch.object(CC, "ler", return_value=self.registro))
+        self.enterContext(patch.object(CC, "identidade", return_value={"email": "<login>"}))
+        self.enterContext(patch.object(AG, "identidade", return_value={"email": "<login>"}))
+        self.enviar = self.enterContext(patch.object(N, "enviar", return_value=1))
+        self.agora = datetime(2026, 12, 6, 8, 5)
+
+    def gravar(self, *eventos):
+        self.log.write_text("\n".join(json.dumps(e) for e in eventos), encoding="utf-8")
+
+    def test_sabado_sem_rotina_contas_e_uma_entrega_apos_reinicio(self):
+        self.gravar(
+            dict(t="2026-12-05T19:30:00", tipo="conta_claude", etapa="usar", para="conta1"),
+            dict(t="2026-12-05T19:59:00", tipo="cota", conta="conta1", sessao=0.10, semana=0.12,
+                 sessao_reinicia="2026-12-06T03:00:00", semana_reinicia="2026-12-12T17:00:00"),
+            dict(t="2026-12-05T23:39:59", tipo="cota", etapa="consumo", conta="conta1",
+                 chamada="minuciosa", consumo=0.5),
+            dict(t="2026-12-05T23:40:00", tipo="minuciosa_fundo", processo="26.18.000000001-1",
+                 resultado="ok", tk_lido=3_500_000, tk_entrada=200, consumo=0.5, segundos=180),
+            dict(t="2026-12-05T23:44:00", tipo="minuciosa_continua", processo="26.18.000000002-2",
+                 resultado="parcial", tk_lido=400_000, consumo=0.1, segundos=80),
+            dict(t="2026-12-05T23:45:00", tipo="cota", conta="conta1", sessao=0.68, semana=0.19,
+                 sessao_reinicia="2026-12-06T03:00:00"),
+            dict(t="2026-12-05T23:45:00", tipo="conta_claude", etapa="troca_auto", de="conta1", para="conta2",
+                 motivo="teto da janela"),
+            dict(t="2026-12-06T04:30:00", tipo="cota", conta="conta1", sessao=0.12,
+                 sessao_reinicia="2026-12-06T08:00:00"),
+            dict(t="2026-12-06T05:00:00", tipo="claude", conta="conta2", comando="Analise", chamada="analise",
+                 processo="GERCON:26.18.000000003-3", unidade="GERCON", codigo=0, consumo=0.4, segundos=32),
+            dict(t="2026-12-06T05:00:00", tipo="analise_noite", conta="conta2", unidade="GERCON",
+                 processo="26.18.000000003-3", resultado="ok", analise="completa"),
+            dict(t="2026-12-06T05:10:00", tipo="chamada_ia", conta="agy2", unidade="GERCON",
+                 processo="26.18.000000004-4", comando="analisar-minucioso.md", resultado="erro",
+                 motivo="comando negado", segundos=75),
+            dict(t="2026-12-06T05:10:01", tipo="minuciosa_fundo", motor="gemini", unidade="GERCON",
+                 processo="26.18.000000004-4", resultado="erro", segundos=76),
+        )
+        RT.uso_noite_relogio(self.agora)
+        RT.uso_noite_relogio(self.agora)
+        self.enviar.assert_called_once()
+        texto = self.enviar.call_args.args[0]
+        for trecho in ("Uso das contas · noite de 05/12", "Login: &lt;login&gt;", "3,9 mi lidos do cache",
+                       "US$ 0,60", "Semana: 12 % → 19 % · restam 81 % até 12/12 17:00",
+                       "22:00–03:00 · pico 68 % · parou no teto às 23:45", "03:00–08:00 · pico 12 %",
+                       "Gemini 2", "❌ Erro · <code>26.18.000000004-4</code>",
+                       "1 min 16 s · comando negado", "4 análises · 2 concluídas"):
+            self.assertIn(trecho, texto)
+        self.assertLess(texto.index("26.18.000000001-1"), texto.index("Claude · Conta 2"))
+        self.assertEqual(self.enviar.call_args.kwargs["chat"], N.CHAT_ID)
+        self.assertEqual(RT._ler_estado_uso_noite("envio")["noite"], "2026-12-05")
+
+    def test_sem_analise_consulta_e_medicao_nao_disparam(self):
+        self.gravar(dict(t="2026-12-06T05:00:00", tipo="chamada_ia", conta="agy", comando="consulta"),
+                    dict(t="2026-12-06T05:30:00", tipo="cota", conta="conta2", sessao=0.03))
+        RT.uso_noite_relogio(self.agora)
+        self.enviar.assert_not_called()
+
+    def test_rotina_e_analise_de_fundo_resultam_em_um_resumo(self):
+        RT._arq_uso_noite("resumo").parent.mkdir()
+        N._gravar_json_atomico(RT._arq_uso_noite("resumo"),
+                              {"noite": "2026-12-05", "inicio": "2026-12-05T22:00:00",
+                               "fim": "2026-12-06T04:00:00", "resumo": dict(saidas=2, problemas=0, fila=5)})
+        self.gravar(dict(t="2026-12-06T07:00:00", tipo="minuciosa_fundo", processo="26.18.000000001-1",
+                         resultado="ok", conta="conta1"))
+        RT.uso_noite_relogio(self.agora)
+        RT.uso_noite_relogio(self.agora)
+        self.enviar.assert_called_once()
+        mensagem = self.enviar.call_args.args[0]
+        self.assertIn("Resumo da rotina da noite", mensagem)
+        self.assertIn("Uso das contas · noite de 05/12", mensagem)
+        self.assertIn("<code>26.18.000000001-1</code>", mensagem)
+        self.assertIsNotNone(self.enviar.call_args.kwargs["botoes"])
+
+    def test_reenvia_apenas_partes_pendentes(self):
+        self.gravar(*(dict(t="2026-12-06T05:00:00", tipo="minuciosa_fundo",
+                           processo=f"26.18.{i:09d}-1", resultado="ok", conta="conta1")
+                      for i in range(75)))
+        self.enviar.side_effect = [1, None]
+        RT.uso_noite_relogio(self.agora)
+        primeira, pendente = [c.args[0] for c in self.enviar.call_args_list]
+        self.assertNotEqual(primeira, pendente)
+        self.enviar.reset_mock(side_effect=True)
+        RT.uso_noite_relogio(self.agora)
+        self.assertEqual(self.enviar.call_args_list[0].args[0], pendente)
+        self.assertNotIn(primeira, [c.args[0] for c in self.enviar.call_args_list])
