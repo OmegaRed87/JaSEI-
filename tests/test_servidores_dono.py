@@ -92,7 +92,7 @@ class ServidoresDonoTests(unittest.TestCase):
                 self.assertEqual(registro.get("genero"), esperado)
                 self.assertEqual(registro["lotacao"], "GEREST")
             self.assertNotIn("genero", registro)
-            tela.assert_called_with(1, detalhe=str(GERENTE))
+            tela.assert_called_with(1, detalhe=str(GERENTE), grupo="dados", aviso="✅ Gênero: não informado")
         self.assertIn("ug:", usuarios.BOTOES_ADMIN)
 
     def test_leitura_da_janela_e_dados_pessoais(self):

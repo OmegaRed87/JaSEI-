@@ -484,7 +484,9 @@ def descrever_acao(dado):
             "ask": lambda: f"abriu a pergunta {resto}",
             "ua": lambda: f"liberou o acesso de {nome_de(int(d)) if d.isdigit() else d} como {o}",
             "ur": lambda: f"recusou o pedido de {d}", "un": lambda: f"mudou o nível de {nome_de(int(d))} para {o}",
-            "ux": lambda: f"abriu a remoção do acesso de {nome_de(int(d))}", "uxs": lambda: f"removeu o acesso de {nome_de(int(d))}", "uz": lambda: f"suspendeu/reativou {nome_de(int(d))}",
+            "ux": lambda: f"abriu a remoção do acesso de {nome_de(int(d))}", "uxs": lambda: f"removeu o acesso de {nome_de(int(d))}",
+            "uz": lambda: (f"confirmou a suspensão de {nome_de(int(d))}" if resto.endswith(":ok")
+                           else f"abriu a suspensão ou pediu a reativação de {nome_de(int(d))}"),
             "ue": lambda: f"editou {o} de {nome_de(int(d))}", "uw": lambda: f"mandou mensagem a {nome_de(int(d))}",
         }.get(acao)
         if f:
@@ -824,7 +826,7 @@ def ultima_atividade():
     return res
 
 
-def cmd_usuarios(msg_id=None, detalhe=None, grupo=""):
+def cmd_usuarios(msg_id=None, detalhe=None, grupo="", aviso=""):
     d = ler_usuarios()["usuarios"]
     ativ = ultima_atividade()
     if detalhe:
@@ -893,6 +895,9 @@ def cmd_usuarios(msg_id=None, detalhe=None, grupo=""):
                       [N.b("✖️ Remover", f"ux:{detalhe}")]]
         voltar = N.b("◀️ Voltar à ficha", f"um:{detalhe}") if grupo else N.b("◀️ Usuários", "go:usuarios")
         botoes.append([voltar, N.b("🏠 Início", "aj:inicio")])
+        # 2026-12-06.3 (dono): mostra o resultado acima da ficha ou do submenu.
+        if aviso:
+            texto = f"{N.esc(aviso)}\n\n{texto}"
     else:
         ativos = [u for u in d.values() if not u.get("suspenso")]
         pend = [p for p in PEDIDOS.copia().values() if p.get("etapa") == "enviado"]
@@ -1011,7 +1016,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         if re.fullmatch(r"-?[0-9]{1,20}", detalhe) and grupo in ("acesso", "dados"):
             cmd_usuarios(msg_id, detalhe, grupo)
         return
-    if acao in ("ur", "uxs", "uz", "us") and not re.fullmatch(r"-?[0-9]{1,20}", resto):
+    if acao in ("ur", "uxs", "us") and not re.fullmatch(r"-?[0-9]{1,20}", resto):
         return
     if acao == "ua":                             # liberar pedido
         chat_s, _, nivel = resto.partition(":")
@@ -1043,10 +1048,12 @@ def tratar_botao_admin(acao, resto, msg_id):
         N.enviar("🔒 Seu pedido de acesso ao Já SEI! não foi aprovado.", chat=chat)
     elif acao == "um":
         cmd_usuarios(msg_id, detalhe=resto)
+    # 2026-12-06.3 (dono): mantém o submenu de cada edição e informa o resultado.
     elif acao == "ug":
         chat_s, _, genero = resto.partition(":")
         if genero not in GENEROS or not re.fullmatch(r"-?[0-9]{1,20}", chat_s):
             return
+        aviso = ""
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             u = d["usuarios"].get(chat_s)
@@ -1056,9 +1063,11 @@ def tratar_botao_admin(acao, resto, msg_id):
                 else:
                     u["genero"] = genero
                 gravar_usuarios(d)
-        cmd_usuarios(msg_id, detalhe=chat_s)
+                aviso = f"✅ Gênero: {GENEROS[genero].lower()}"
+        cmd_usuarios(msg_id, detalhe=chat_s, grupo="dados", aviso=aviso)
     elif acao == "ut":                           # trocar a lotação (caixa principal)
         chat_s, _, sigla = resto.partition(":")
+        aviso = ""
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             u = d["usuarios"].get(chat_s)
@@ -1069,11 +1078,13 @@ def tratar_botao_admin(acao, resto, msg_id):
                 u.pop("unidades", None)          # o campo antigo deixa de valer
                 u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # relatórios seguem a caixa
                 gravar_usuarios(d)
+                aviso = f"✅ Lotação: {sigla}"
                 _apagar_conversas(int(chat_s), caixas_antes.difference(sei_unidades.unidades_de(u)))
                 N.enviar(f"📍 Sua caixa no Já SEI! mudou para <b>{sei_unidades.rotulo(sigla)}</b>.", html=True, chat=int(chat_s))
-        cmd_usuarios(msg_id, detalhe=chat_s)
+        cmd_usuarios(msg_id, detalhe=chat_s, grupo="acesso", aviso=aviso)
     elif acao == "uy":                           # caixas extras: com lotação mexe nos extras (pode zerar); sem lotação (cadastro antigo) mexe nas `unidades` e nunca zera
         chat_s, _, sigla = resto.partition(":")
+        aviso = ""
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             u = d["usuarios"].get(chat_s)
@@ -1085,11 +1096,13 @@ def tratar_botao_admin(acao, resto, msg_id):
                 if novas or campo == "extras":
                     u[campo] = [x for x in sei_unidades.perfis() if x in novas]
                     gravar_usuarios(d)
+                    aviso = f"✅ Caixa {sigla} " + ("retirada" if sigla in atuais else "adicionada")
                     if sigla in atuais:
                         _apagar_conversas(int(chat_s), [sigla])
-        cmd_usuarios(msg_id, detalhe=chat_s)
+        cmd_usuarios(msg_id, detalhe=chat_s, grupo="acesso", aviso=aviso)
     elif acao == "un":                           # trocar nível
         chat_s, _, nivel = resto.partition(":")
+        aviso = ""
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             if chat_s in d["usuarios"] and nivel in NIVEIS:
@@ -1098,10 +1111,11 @@ def tratar_botao_admin(acao, resto, msg_id):
                 u["nivel"] = nivel
                 u["relatorio"] = u["relatorio_diario"] = recebe_relatorios(u)   # só diretor/gerente da unidade
                 gravar_usuarios(d)
+                aviso = f"✅ Nível: {rotulo_nivel(nivel, u)}"
                 _apagar_conversas(int(chat_s), caixas_antes.difference(sei_unidades.unidades_de(u)))
                 N.enviar(f"👤 Seu nível de acesso ao Já SEI! mudou para <b>{rotulo_nivel(nivel, u)}</b>: {DESCR_NIVEL[nivel]}.", html=True,
                        chat=int(chat_s))
-        cmd_usuarios(msg_id, detalhe=chat_s)
+        cmd_usuarios(msg_id, detalhe=chat_s, grupo="acesso", aviso=aviso)
     elif acao == "ux":                           # remover: confirma antes (botão fica ao lado de 📋 Atividade; agy U3)
         u = ler_usuarios()["usuarios"].get(resto) or {}
         N.editar(msg_id, f"⚠️ <b>Remover o acesso de {N.sem_tags_h(u.get('nome') or resto)}?</b>\n\n"
@@ -1120,27 +1134,53 @@ def tratar_botao_admin(acao, resto, msg_id):
         cmd_usuarios(msg_id)
     elif acao == "uc":
         cmd_convidar()
-    elif acao == "uz":                           # suspender / reativar
+    elif acao == "uz":
+        # 2026-12-06.3 (dono): só o segundo toque suspende e apaga as conversas.
+        alvo, _, passo = resto.partition(":")
+        if not re.fullmatch(r"-?[0-9]{1,20}(?::ok)?", resto):
+            return
+        aviso = ""
         with USUARIOS_TRAVA:
             d = ler_usuarios()
-            u = d["usuarios"].get(resto)
+            u = d["usuarios"].get(alvo)
             if u:
-                u["suspenso"] = not u.get("suspenso")
+                nome = u.get("nome") or alvo
+                if not passo and not u.get("suspenso"):
+                    N.editar(msg_id, f"⚠️ <b>Suspender o acesso de {N.esc(nome)}?</b>\n\n"
+                             "A pessoa perde o acesso e as conversas do Pensar junto são apagadas.",
+                             botoes={"inline_keyboard": [[N.b("✅ Sim, suspender", f"uz:{alvo}:ok"),
+                                                          N.b("◀️ Voltar", f"um:{alvo}")]]})
+                    return
+                if passo and u.get("suspenso"):
+                    return
+                u["suspenso"] = bool(passo)
                 gravar_usuarios(d)
-                if u["suspenso"]:
-                    _apagar_conversas(int(resto), sei_unidades.perfis())
-                N.enviar("🔒 O administrador suspendeu o seu acesso ao Já SEI!" if u["suspenso"]
-                       else "🔑 O seu acesso ao Já SEI! foi reativado. Mande \"menu\" para começar.", chat=int(resto))
-        cmd_usuarios(msg_id, detalhe=resto)
+                if passo:
+                    _apagar_conversas(int(alvo), sei_unidades.perfis())
+                    aviso = f"🔒 Acesso de {nome} suspenso."
+                N.enviar("🔒 O administrador suspendeu o seu acesso ao Já SEI!" if passo
+                         else "🔑 O seu acesso ao Já SEI! foi reativado. Mande \"menu\" para começar.", chat=int(alvo))
+        cmd_usuarios(msg_id, detalhe=alvo, aviso=aviso)
     elif acao == "uw":                           # mensagem para uma pessoa
         MN.perguntar("msg_usuario", resto)
     elif acao == "ue":                           # editar nome, local ou matrícula
         chat_u, _, campo = resto.partition(":")
-        N.ESPERAS[N.chat_atual()] = {"acao": "edit_usuario", "extra": f"{chat_u}:{campo}", "ate": time.time() + 600}
         rotulo = {"nome": "o nome completo", "gerencia": "o local de trabalho", "matricula": "a matrícula (ex.: m1526723)",
                   "chefia": "as siglas das unidades que a pessoa chefia, separadas por vírgula (ex.: DIRPPO, GEREST)",
                   "orgao": "o órgão no SEI (ex.: SEINFRA, SME, SMS)"}
-        N.enviar(f"📝 Mande {rotulo.get(campo, campo)}.", botoes=MN.teclado())
+        # 2026-12-06.3 (dono): cancela apenas a edição indicada e reabre a ficha.
+        cancelar = campo.endswith(":x")
+        campo = campo[:-2] if cancelar else campo
+        if campo not in rotulo or not re.fullmatch(r"-?[0-9]{1,20}", chat_u):
+            return
+        extra = f"{chat_u}:{campo}"
+        if cancelar:
+            if MN.cancelar_espera("edit_usuario", extra):
+                cmd_usuarios(msg_id, detalhe=chat_u, grupo="acesso" if campo == "chefia" else "dados")
+            return
+        N.ESPERAS[N.chat_atual()] = {"acao": "edit_usuario", "extra": extra, "ate": time.time() + 600}
+        N.enviar(f"📝 Mande {rotulo[campo]}.",
+                 botoes={"inline_keyboard": [[N.b("✖️ Cancelar", f"ue:{extra}:x")]]})
     elif acao == "ub":
         MN.perguntar("aviso_todos")
     elif acao == "up":
@@ -1291,11 +1331,12 @@ def _linha_acesso(r):
     return f"{hora} · {N.esc(r.get('quem', '—'))} · {N.esc(r.get('acao', '—'))}{unidade}"
 
 
-def cmd_painel(msg_id=None):
+def cmd_painel(msg_id=None, aviso=""):
     import sei_painel_acesso as PA
     agora = datetime.now().isoformat()
     ativos = [c for c in PA.convites() if not c["revogado"] and str(c["vence"]) > agora]
-    linhas = ["📊 <b>Painel do gestor</b>"]
+    linhas = [f"{N.esc(aviso)}\n"] if aviso else []
+    linhas.append("📊 <b>Painel do gestor</b>")
     linhas.append(f"Endereço: <code>{N.esc(PA.ENDERECO_PUBLICO + '/painel/')}</code>" if PA.ENDERECO_PUBLICO
                   else "O painel ainda não foi publicado. Os convites já podem ser criados; o link funciona depois da publicação.")
     linhas.append("\n<b>Convites</b>" if ativos else "\nNenhum convite ativo.")
@@ -1358,12 +1399,34 @@ def tratar_botao_painel(resto, msg_id):
     acao, _, valor = resto.partition(":")
     if acao == "meu":
         enviar_link_painel()
-    elif acao == "novo" and valor in PAPEL_PAINEL:
-        N.ESPERAS[N.chat_atual()] = {"acao": "painel_nome", "extra": valor, "ate": time.time() + 600}
-        N.enviar(f"🏛️ Mande o <b>nome</b> de quem vai receber o convite ({PAPEL_PAINEL[valor]}).", html=True)
+    elif acao == "novo":
+        # 2026-12-06.3 (dono): permite sair do convite sem cadastrar um nome.
+        papel, _, passo = valor.partition(":")
+        if papel not in PAPEL_PAINEL or passo not in ("", "x"):
+            return
+        if passo == "x":
+            if MN.cancelar_espera("painel_nome", papel):
+                cmd_painel(msg_id)
+            return
+        N.ESPERAS[N.chat_atual()] = {"acao": "painel_nome", "extra": papel, "ate": time.time() + 600}
+        N.enviar(f"🏛️ Mande o <b>nome</b> de quem vai receber o convite ({PAPEL_PAINEL[papel]}).", html=True,
+                 botoes={"inline_keyboard": [[N.b("✖️ Cancelar", f"pg:novo:{papel}:x")]]})
     elif acao == "rev":
-        PA.revogar_convite(valor)
-        cmd_painel(msg_id)
+        # 2026-12-06.3 (dono): botões antigos abrem a confirmação de revogação.
+        ident, _, passo = valor.partition(":")
+        if passo not in ("", "ok"):
+            return
+        convite = next((c for c in PA.convites() if c["id"] == ident and not c["revogado"]), None)
+        if not convite:
+            cmd_painel(msg_id)
+            return
+        nome = convite["nome"]
+        if not passo:
+            N.editar(msg_id, f"⚠️ <b>Revogar o convite de {N.esc(nome)}?</b>",
+                     botoes={"inline_keyboard": [[N.b("✅ Sim, revogar", f"pg:rev:{ident}:ok"),
+                                                  N.b("◀️ Voltar", "pg:acessos")]]})
+        elif PA.revogar_convite(ident):
+            cmd_painel(msg_id, aviso=f"✖️ Convite de {nome} revogado.")
     elif acao == "acessos":
         cmd_painel(msg_id)
     else:

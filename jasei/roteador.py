@@ -518,6 +518,12 @@ def tratar_botao(cq):
         digitos = resto[5:]
         if re.fullmatch(r"[0-9]{13,17}", digitos):
             CM.trocar_botoes(msg_id, CM.teclado_orcamento(digitos))
+    elif acao == "op" and resto in ("rec", "prc", "cmp"):
+        # 2026-12-06.3 (dono): recupera o cartão pelo retorno do submenu sem trocar os callbacks.
+        linhas = ((cq.get("message") or {}).get("reply_markup") or {}).get("inline_keyboard") or []
+        processo = next((b["callback_data"][3:] for linha in linhas for b in linha
+                         if re.fullmatch(r"pm:[0-9]{13,17}", b.get("callback_data", ""))), "")
+        G.tratar_botao_orcar(acao, resto, msg_id, processo=processo)
     elif acao in ("op", "oj", "od"):
         G.tratar_botao_orcar(acao, resto, msg_id)
     elif acao in ("sg", "sk"):

@@ -1157,10 +1157,12 @@ def _gerar_peca(digitos, i, nid):
 
 def pedir_numero_peca(m, depois="orientacao"):
     N.ESPERAS[N.chat_atual()] = {"acao": "novo_pecanum", "extra": f"{m['id']}:{depois}", "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
+    # 2026-12-06.3 (dono): pode sair da pergunta sem alterar o número.
     N.enviar(f"📝 <b>{N.esc(m['tipo'])}</b> · qual é o <b>número do documento na {sei_unidades.ativa()}</b>? (ex.: 87, que "
            f"vira 87/{datetime.now().year})\nEle vai no título da análise e no nome do documento na árvore do SEI. Se "
            "ainda não tiver, fica XX/202X e você informa depois.", html=True,
-           botoes={"inline_keyboard": [[N.b("▶️ Sem número", f"pn:{m['id']}:{depois}")]]})
+           botoes={"inline_keyboard": [[N.b("▶️ Sem número", f"pn:{m['id']}:{depois}"),
+                                        N.b("✖️ Cancelar", f"pnx:x:{m['id']}:{depois}")]]})
 
 
 def pedir_orientacao(m, msg_id=None):

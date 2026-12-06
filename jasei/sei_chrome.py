@@ -88,6 +88,8 @@ def chrome_em_uso():
 
 def trocar_modo_chrome(modo, msg_id=None):
     """Fecha o Chrome da automação e reabre no modo pedido; depois entra no SEI com a credencial."""
+    # 2026-12-06.3 (dono): o resultado da troca volta ao Sistema.
+    voltar = [N.b("◀️ Sistema", "aj:sistema"), N.b("🏠 Início", "aj:inicio")]
     if N.tarefa.ocupada() and N.tarefa.chrome:
         N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO} Troque o modo quando ela terminar ({N.tarefa.nome}).")
         return
@@ -118,14 +120,14 @@ def trocar_modo_chrome(modo, msg_id=None):
             reabrir_chrome_fechado("oculto")
             N.enviar("⚠️ A janela do navegador do SEI abriu e fechou sozinha. No computador do Já SEI!, a janela visível precisa de "
                    "monitor ligado e da área de trabalho aberta: confira e toque de novo. Reabri o navegador em segundo plano.", html=True,
-                   botoes={"inline_keyboard": [[N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]})
+                   botoes={"inline_keyboard": [voltar]})
             return False
     N.evento("chrome", modo=modo, ok=ok)
     entrou = ok and tem_credencial() and entrar_no_sei(avisar=False)
     N.enviar(f"{'✅' if ok else '⚠️'} {saida}\n" + ("🔑 Entrei no SEI de novo com a senha guardada." if entrou else
                               "🔑 Faça o login no SEI no computador do Já SEI! ou toque em 🔑 Entrar no SEI." if ok else ""),
            botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status")],
-                                       [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]})
+                                       voltar]})
     if ok and msg_id:
         # 2026-12-06.1 (dono): renderiza o botão a partir do modo salvo após a troca.
         B.MN.mostrar_menu("sistema", msg_id)

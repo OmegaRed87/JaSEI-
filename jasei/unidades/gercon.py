@@ -1627,7 +1627,7 @@ def _abrir_composicao(pedido):
     N.enviar(cabeca + C.texto(comp))
 
 
-def responder_orcamento_novo(acao, texto):
+def responder_orcamento_novo(acao, texto, digitos=""):
     """Resposta digitada às três entradas novas. Erro no que foi digitado: diz qual e espera de novo."""
     erros, tarefa = [], None
     if acao == "orc_recape":
@@ -1665,15 +1665,20 @@ def responder_orcamento_novo(acao, texto):
         erros = [erro] if erro else []
         tarefa = (_orc_seguro, "abertura de composição", _abrir_composicao, pedido)
     if erros:
-        N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": "", "ate": time.time() + 900, "unidade": sei_unidades.ativa()}
+        N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": digitos, "ate": time.time() + 900, "unidade": sei_unidades.ativa()}
         N.enviar("⚠️ Não entendi:\n" + "\n".join(f"• {N.esc(e)}" for e in erros) + "\nCorrija e mande de novo. O que você "
-               f"mandou, para copiar:\n<code>{N.esc(texto)}</code>", html=True)
+               f"mandou, para copiar:\n<code>{N.esc(texto)}</code>", html=True,
+                 botoes=_cancelar_espera_orcamento(acao, digitos))
     else:
         N.em_thread(*tarefa)
     return True
 
 
-def pedir_orcamento_novo(sub):
+def _cancelar_espera_orcamento(acao, digitos):
+    return {"inline_keyboard": [[N.b("✖️ Cancelar", f"op:cancelar:{digitos}:{acao}")]]}
+
+
+def pedir_orcamento_novo(sub, digitos=""):
     """Botões op:rec, op:prc, op:prp e op:cmp: guarda a espera e mostra o que mandar."""
     acao, aviso = {
         "rec": ("orc_recape", None),
@@ -1691,13 +1696,11 @@ def pedir_orcamento_novo(sub):
                             "SEINFRA é SINAPI ou "
                             "GOINFRA; sem base, SINAPI). Sem mês, uso o mais novo; sem regime, onerado."),
     }[sub]
-    N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": "", "ate": time.time() + 900, "unidade": sei_unidades.ativa()}
-    dica = {"rec": "área: 1500", "prc": "projeto geométrico", "prp": "serviço | unidade | quantidade | FONTE código",
-            "cmp": "SINAPI 92824 desonerado"}[sub]
-    N.enviar(aviso or form_recape(), html=True, botoes=MN.teclado(dica))
+    N.ESPERAS[N.chat_atual()] = {"acao": acao, "extra": digitos, "ate": time.time() + 900, "unidade": sei_unidades.ativa()}
+    N.enviar(aviso or form_recape(), html=True, botoes=_cancelar_espera_orcamento(acao, digitos))
 
 
-def tratar_botao_orcar(acao, resto, msg_id):
+def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
     if not _tem("orcamento"):
         N.enviar("🔒 O orçamento a partir de projeto só existe na caixa da GERCON. Para usá-lo, troque de caixa em "
                "📍 Caixas.")
@@ -1713,12 +1716,21 @@ def tratar_botao_orcar(acao, resto, msg_id):
         N.em_thread(orcar_projeto, digitos)
     elif acao == "op" and sub == "x":
         N.editar(msg_id, "✖️ Orçamento cancelado.")
+    elif acao == "op" and sub == "cancelar" and len(partes) == 3:
+        # 2026-12-06.3 (dono): sai da espera do orçamento e volta ao cartão quando há processo.
+        tipo = partes[2]
+        if tipo in (*ESPERAS_ORC_NOVO, "orc_info") and MN.cancelar_espera(tipo, digitos, sei_unidades.ativa()):
+            if digitos:
+                N.editar(msg_id, "✖️ Preenchimento cancelado.")
+                CM.enviar_cartao(digitos, buscar_no_sei=False)
+            else:
+                MN.mostrar_menu("caixa", msg_id)
     elif acao == "op" and sub in ("rec", "prc", "prp", "cmp"):
-        pedir_orcamento_novo(sub)
+        pedir_orcamento_novo(sub, processo)
     elif acao == "op" and sub == "inf":
         N.ESPERAS[N.chat_atual()] = {"acao": "orc_info", "extra": digitos, "ate": time.time() + 900,
                                      "unidade": sei_unidades.ativa()}
-        N.enviar(FORM_INFO_OBRA, html=True, botoes=MN.teclado("prazo: 8"))
+        N.enviar(FORM_INFO_OBRA, html=True, botoes=_cancelar_espera_orcamento("orc_info", digitos))
     elif acao == "op" and sub == "apr" and len(partes) >= 4:
         M = _montagem()
         papel, pasta_id = partes[2], partes[3]

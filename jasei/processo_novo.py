@@ -782,6 +782,17 @@ def tratar_botao_novo(acao, resto, msg_id):
             CM.trocar_botoes(msg_id, {"inline_keyboard": []})
         RD.gravar_numero_peca(mid, None, depois or "orientacao")
         return
+    if acao == "pnx" and resto.startswith("x:"):
+        # 2026-12-06.3 (dono): volta à minuta existente ou ao cartão do processo.
+        extra = resto[2:]
+        mid, _, depois = extra.partition(":")
+        if MN.cancelar_espera("novo_pecanum", extra, sei_unidades.ativa()):
+            if depois == "minuta":
+                RD.mostrar_minuta(mid, msg_id)
+            else:
+                N.editar(msg_id, "✖️ Numeração cancelada.")
+                CM.enviar_cartao(mid.partition("_")[0], buscar_no_sei=False)
+        return
     if acao == "pnx":                                # informar ou trocar o número depois
         m = RD.ler_minuta(resto)
         if m:
