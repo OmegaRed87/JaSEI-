@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 
+from jasei.formato_relatorios import indicador, secao
 from sei_arquivo import gravar_atomico, rodar_em_grupo
 
 PRIORIDADE = ("nice", "-n", "19", "ionice", "-c3")
@@ -17,7 +18,6 @@ MODOS = ("aberto", "reaproveitado", "nao_visualizado")
 CAMPOS_EVENTOS = {
     "cad": ("unidade", "lidos", "dwg_lidos", "dxf_lidos", "falhas", "sem_arquivo", "tempo"),
     "conferencia_leve": ("unidade", "novos"),
-    "sessao": (),
     "inicio_servico": ("reinicio", "interrompidas"),
     "chrome": ("reaberto", "ok"),
     "login": ("ok",),
@@ -259,7 +259,6 @@ def _e_analise_ia(e):
 
 
 NOITE_INICIO, NOITE_FIM = "22:00", "06:00"     # = N.ROTINA_HORA / N.ROTINA_FIM (sem importar o núcleo aqui)
-ANALISES_LISTADAS = 12
 NUMERO_PROC = re.compile(r"\d{2}\.\d{1,2}\.\d{9}-\d")
 
 
@@ -276,46 +275,58 @@ def _linhas_analises(eventos, unidade):
             numero = e.get("processo") or next(iter(NUMERO_PROC.findall(e.get("tarefa") or "")), "")
             grupos["noite" if _de_noite(e["t"]) else "dia"].append((e["t"][11:16], str(numero).split(":")[-1], e["segundos"]))
     linhas = []
-    for chave, titulo in (("dia", "☀️ Análises rápidas do dia"), ("noite", "🌙 Análises completas da noite")):
+    for chave, titulo in (("dia", "Dia"), ("noite", "🌙 Noite")):
         itens = grupos[chave]
         if not itens:
-            linhas.append(f"{titulo} · nenhuma")
             continue
-        media = sum(s for *_, s in itens) / len(itens)
-        linhas.append(f"{titulo} · {_num(len(itens))} · média {_tempo(media)} · total {_tempo(sum(s for *_, s in itens))}")
-        for hora, numero, seg in itens[:ANALISES_LISTADAS]:
-            proc = f"<code>{escape(numero)}</code>" if numero else "processo não registrado"
-            linhas.append(f"   {hora} · {proc} · {_tempo(seg)}")
-        if len(itens) > ANALISES_LISTADAS:
-            linhas.append(f"   … e mais {_num(len(itens) - ANALISES_LISTADAS)}")
+        total = sum(s for *_, s in itens)
+        singular, plural = ("rápida", "rápidas") if chave == "dia" else ("completa", "completas")
+        tipo = singular if len(itens) == 1 else plural
+        linhas.append(f"• {titulo} ({_num(len(itens))} {tipo}) · média {_tempo(total / len(itens))}"
+                      f" · total {_tempo(total)}")
+        if chave == "dia":
+            horarios = [hora if not numero else f"{hora} · <code>{escape(numero)}</code> · {_tempo(seg)}"
+                        for hora, numero, seg in itens]
+            for i in range(0, len(horarios), 12):
+                linhas.append("↳ " + " / ".join(horarios[i:i + 12]))
+        else:
+            for hora, numero, seg in itens:
+                proc = f" · <code>{escape(numero)}</code>" if numero else ""
+                linhas.append(f"↳ {hora}{proc} · {_tempo(seg)}")
     return linhas
 
 
-def _linhas_coleta(cont):
-    linhas = [
-        f"Varreduras · total {_num(cont['varreduras'])} · leves {_num(cont['leves'])} · "
-        f"completas {_num(cont['completas'])} · outras {_num(cont['outras'])}",
-        f"⏱️ Tempo de varredura · {_tempo(cont['varredura_s']) if cont['varredura_s'] else 'sem registro'}",
-        "🧠 Tempo das análises de IA · " + (f"{_tempo(cont['analise_s'])} em {_num(cont['analises_ia'])} análises"
-                                           if cont["analises_ia"] else "nenhuma análise"),
-        f"Processos · abertos {_num(cont['aberto'])} · reaproveitados {_num(cont['reaproveitado'])} · "
-        f"não visualizados {_num(cont['nao_visualizado'])}",
-        f"Documentos lidos · {_num(cont['documentos'])}",
-        f"Desenhos DWG/DXF lidos · {_num(cont['dwg'] + cont['dxf'] + cont['cad_sem_formato'])}",
-        f"Falhas de leitura registradas · {_num(cont['falhas_coleta'])} processos · {_num(cont['falhas_cad'])} desenhos",
-    ]
-    if "dwg" in cont:
-        linha = f"Desenhos por formato · {_num(cont['dwg'])} DWG · {_num(cont['dxf'])} DXF"
-        if cont["cad_sem_formato"]:
-            linha += f" · {_num(cont['cad_sem_formato'])} sem formato discriminado"
-        linhas.append(linha)
-    if "falhas_documentos" in cont:
-        linhas.append(f"Documentos com falha de leitura registrada · {_num(cont['falhas_documentos'])}")
-    if cont["cad_sem_arquivo"] or cont["cad_pendentes"]:
-        linhas.append(f"Desenhos sem leitura · {_num(cont['cad_sem_arquivo'])} sem arquivo · "
-                      f"{_num(cont['cad_pendentes'])} sem tempo")
-    if "novos" in cont:
-        linhas.append(f"Entradas na caixa registradas · {_num(cont['novos'])}")
+# 2026-12-06.8 (dono): métricas da coleta agrupadas por assunto e valores zerados omitidos.
+def _linhas_coleta(cont, *, resumo=False):
+    def numero(n):
+        return f"<b>{_num(n)}</b>" if resumo else _num(n)
+
+    linhas = []
+    if cont["varreduras"]:
+        modalidades = [f"{_num(cont[k])} {singular if cont[k] == 1 else plural}" for k, singular, plural in (
+            ("leves", "verificação", "verificações"), ("completas", "completa", "completas"),
+            ("outras", "outra", "outras")) if cont[k]]
+        rotulo = "varredura" if cont["varreduras"] == 1 else "varreduras"
+        linhas.append(f"🔄 {numero(cont['varreduras'])} {rotulo} ({' · '.join(modalidades)})"
+                      f" · ⏳ {_tempo(cont['varredura_s'])}")
+    coleta = [f"{numero(cont[k])} {singular if cont[k] == 1 else plural}" for k, singular, plural in (
+        ("aberto", "aberto", "abertos"), ("reaproveitado", "reaproveitado", "reaproveitados"),
+        ("documentos", "doc", "docs"), ("novos", "entrada", "entradas"),
+        ("nao_visualizado", "não visualizado", "não visualizados")) if cont[k]]
+    if coleta:
+        linhas.append("🗂️ " + " · ".join(coleta))
+    if cont["analises_ia"]:
+        rotulo = "análise" if cont["analises_ia"] == 1 else "análises"
+        linhas.append(f"🧠 {numero(cont['analises_ia'])} {rotulo} · ⏳ {_tempo(cont['analise_s'])}")
+    desenhos = [f"{_num(cont[k])} {rotulo}" for k, rotulo in (
+        ("dwg", "DWG"), ("dxf", "DXF"), ("cad_sem_formato", "sem formato discriminado"),
+        ("cad_sem_arquivo", "sem arquivo"), ("cad_pendentes", "sem tempo")) if cont[k]]
+    if desenhos:
+        linhas.append("📐 Desenhos · " + " · ".join(desenhos))
+    falhas = [f"{_num(cont[k])} {rotulo}" for k, rotulo in (
+        ("falhas_coleta", "processos"), ("falhas_cad", "desenhos"), ("falhas_documentos", "documentos")) if cont[k]]
+    if falhas and not resumo:
+        linhas.append("❌ Falhas de leitura · " + " · ".join(falhas))
     return linhas
 
 
@@ -324,36 +335,40 @@ def _linhas_disco(inicio, fim, fotos):
     if atual is None:
         return ["Disco no fechamento · sem medição para o período"]
     anterior = fotos.get(inicio.isoformat(), {})
-    linhas = [f"Disco / no fechamento · {_tam(atual['livre'])} livres · {_tam(atual['usado'])} usados"]
     em = atual.get("medido_em")
+    contexto = []
     if em and em[:16] != fim.isoformat()[:16]:
-        linhas.append(f"Foto do disco tirada em {datetime.fromisoformat(em):%d/%m às %H:%M}")
+        contexto.append(f"medido em {datetime.fromisoformat(em):%d/%m às %H:%M}")
+    if "usado" not in anterior:
+        contexto.append("sem foto inicial")
+    ocupado = atual["usado"] + atual["livre"]
+    pct = atual["usado"] / ocupado if ocupado else None
+    uso = f" {pct:.0%}".replace("%", " %") + " usado · " if pct is not None else " · "
+    linhas = [f"Disco / · {indicador(pct)}{uso}{_tam(atual['livre'])} livres ({_tam(atual['usado'])} usados)"]
+    if contexto:
+        linhas.insert(0, " · ".join(contexto))
     if "usado" in anterior:
         linhas.append(f"Variação do espaço usado em / · {_variacao(atual['usado'] - anterior['usado'])}")
-    else:
-        linhas.append("Variação do espaço usado em / · sem foto inicial")
     dias = (fim - inicio).days
     amostras = [fotos.get((inicio + timedelta(days=i)).isoformat(), {}) for i in range(1, dias + 1)]
     pastas = atual["pastas"]
     for nome in dict.fromkeys([*pastas, *atual["gravados"]]):
         medidas = [foto["gravados"][nome] for foto in amostras if nome in foto.get("gravados", {})]
-        gravado = _tam(sum(medidas)) if medidas else "sem medição"
+        gravado = f" · gravado {_tam(sum(medidas))}" if medidas else ""
         if 0 < len(medidas) < dias:
             gravado += f" em {_num(len(medidas))} de {_num(dias)} dias"
-        total = _tam(pastas[nome]) if nome in pastas else "sem medição"
+        total = f" · {_tam(pastas[nome])}" if nome in pastas else ""
         antes = anterior.get("pastas", {}).get(nome)
-        delta = _variacao(pastas[nome] - antes) if antes is not None and nome in pastas else "sem comparação"
-        linhas.append(f"{nome} · {total} no fim · gravado {gravado} · crescimento {delta}")
+        delta = f" · crescimento {_variacao(pastas[nome] - antes)}" if antes is not None and nome in pastas else ""
+        linhas.append(f"• {nome}{total}{gravado}{delta}")
     return linhas
 
 
-def _linhas_mecanicas(varreduras, processos, eventos, inicio, fim, fotos):
+def _linhas_mecanicas(processos, eventos, inicio, fim, fotos):
     duracoes = [p for p in processos if isinstance(p.get("segundos"), (int, float))]
     duracoes.sort(key=lambda p: p["segundos"], reverse=True)
     abertos = sorted(p["segundos"] for p in duracoes if p.get("modo") == "aberto")
     linhas = []
-    if varreduras:
-        linhas.append(f"Duração total das varreduras · {_tempo(sum(v.get('total_min', 0) for v in varreduras) * 60)}")
     if abertos:
         p95 = abertos[ceil(len(abertos) * .95) - 1]
         linhas.append(f"Tempo por processo aberto · média {_tempo(sum(abertos) / len(abertos))} · "
@@ -366,38 +381,33 @@ def _linhas_mecanicas(varreduras, processos, eventos, inicio, fim, fotos):
         linhas.append(f"Processo lento · {escape(unidade)} · <code>{escape(str(numero))}</code> · {_tempo(segundos)}")
     tipos = Counter(e["tipo"] for e in eventos)
     erros = Counter(e.get("onde") or "local não registrado" for e in eventos if e["tipo"] == "erro")
-    linhas.extend([f"Ocorrências de lentidão · {_num(tipos['lento'])}", f"Erros registrados · {_num(tipos['erro'])}"])
-    for onde, cont in erros.most_common(5):
-        linhas.append(f"• {escape(str(onde))} · {_num(cont)}")
+    if tipos["lento"]:
+        linhas.append(f"⏳ Lentidões · {_num(tipos['lento'])}")
+    if erros:
+        linhas.append(f"❌ Erros registrados · {_num(tipos['erro'])}")
+        linhas.extend(f"• {escape(str(onde))} · {_num(cont)}" for onde, cont in erros.most_common(5))
     inicios = [e for e in eventos if e["tipo"] == "inicio_servico"]
     reabertos = sum(e.get("reaberto") is True and e.get("ok") is True for e in eventos if e["tipo"] == "chrome")
-    logins = [e for e in eventos if e["tipo"] == "login"]
+    logins = Counter(e.get("ok") for e in eventos if e["tipo"] == "login")
+    sei = [f"{_num(n)} {singular if n == 1 else plural}" for n, singular, plural in (
+        (logins[True], "login ok", "logins ok"), (logins[False], "login com falha", "logins com falha"),
+        (reabertos, "reabertura do navegador", "reaberturas do navegador")) if n]
+    if sei:
+        linhas.append("🔑 SEI · " + " · ".join(sei))
+    if reinicios := sum(e.get("reinicio") is True for e in inicios):
+        linhas.append(f"Reinícios do serviço · {_num(reinicios)}")
     paradas = sum(e["quantidade"] for e in eventos if e["tipo"] == "parar")
-    reinicios = _num(sum(e.get("reinicio") is True for e in inicios)) if inicios else "sem registro de início"
-    linhas.extend([f"Reinícios do serviço · {reinicios}",
-                   f"Ocorrências de sessão do SEI · {_num(tipos['sessao'])}",
-                   f"Navegador reaberto · {_num(reabertos)}",
-                   f"Logins no SEI · {_num(sum(e.get('ok') is True for e in logins))} com sucesso · "
-                   f"{_num(sum(e.get('ok') is False for e in logins))} com falha",
-                   f"Tarefas interrompidas · {_num(paradas)} por comando · "
-                   f"{_num(sum(e.get('interrompidas', 0) for e in inicios))} no início do serviço · "
-                   f"{_num(tipos['profunda_interrompida'])} análises pelo teto"])
-    atual = fotos.get(fim.isoformat(), {})
-    for chave, titulo, fmt in (("fila", "Fila da noite no fechamento", _num),
-                               ("ligado", "Tempo ligado", _tempo),
-                               ("temperatura", "Temperatura no fechamento", lambda n: f"{_num(n, 1)} °C")):
-        if chave in atual:
-            linhas.append(f"{titulo} · {fmt(atual[chave])}")
-    if "fila" not in atual:
-        linhas.append("Fila da noite no fechamento · sem registro")
-    if "memoria" in atual:
-        linhas.append(f"Memória disponível no fechamento · {_tam(atual['memoria'])}")
+    interrupcoes = [f"{_num(n)} {rotulo}" for n, rotulo in (
+        (paradas, "por comando"), (sum(e.get("interrompidas", 0) for e in inicios), "no início do serviço"),
+        (tipos["profunda_interrompida"], "análises pelo teto")) if n]
+    if interrupcoes:
+        linhas.append("🛑 Interrupções · " + " · ".join(interrupcoes))
     memoria = [foto["memoria"] for em, foto in fotos.items()
                if inicio.isoformat() < em <= fim.isoformat() and "memoria" in foto]
     memoria.extend(e["disponivel_min"] for e in eventos
                    if e["tipo"] == "memoria" and isinstance(e.get("disponivel_min"), int))
-    linhas.append(f"Menor memória disponível medida · {_tam(min(memoria))}" if memoria
-                  else "Menor memória disponível medida · sem registro")
+    if memoria:
+        linhas.append(f"Menor RAM disponível · {_tam(min(memoria))}")
     return linhas
 
 
@@ -429,14 +439,40 @@ def blocos(inicio, fim, logs, fotos=None):
     total = Counter()
     for cont in unidades.values():
         total.update(cont)
-    titulo = ["🤖 <b>Já SEI! · coleta e máquina</b>", f"{inicio:%d/%m %H:%M} → {fim:%d/%m %H:%M}", ""]
+    # 2026-12-06.8 (dono): resumo visual antes do detalhamento por unidade.
+    atual = fotos.get(fim.isoformat(), {})
+    titulo = f"📊 <b>Já SEI! · coleta e máquina · {inicio:%d/%m %H:%M} → {fim:%d/%m %H:%M}</b>"
+    resumo = _linhas_coleta(total, resumo=True)
     if not varreduras:
-        titulo.append("❔ sem varredura no período")
-    blocos = ["\n".join(titulo + _linhas_coleta(total))]
-    blocos.extend("\n".join([f"<b>{escape(unidade)}</b>", *_linhas_coleta(cont), *_linhas_analises(eventos, unidade)])
-                  for unidade, cont in sorted(unidades.items()) if any(cont.values()))   # sem atividade: some
-    blocos.append("\n".join(["<b>Disco e limpeza</b>", *_linhas_disco(inicio, fim, fotos),
-                            *_linhas_limpeza(eventos)]))
-    blocos.append("\n".join(["<b>Funcionamento</b>", *_linhas_mecanicas(varreduras, processos, eventos,
-                                                                        inicio, fim, fotos)]))
+        resumo.insert(0, "❔ sem varredura no período")
+    if "fila" in atual:
+        fila = f"🌙 Fila da noite · <b>{_num(atual['fila'])}</b>"
+        if total["analises_ia"]:
+            i = next(i for i, linha in enumerate(resumo) if linha.startswith("🧠"))
+            resumo[i] += f" · {fila}"
+        else:
+            resumo.append(fila)
+    atencao = [f"{_num(n)} {singular if n == 1 else plural}" for n, singular, plural in (
+        (sum(e["tipo"] == "login" and e.get("ok") is False for e in eventos), "falha de login", "falhas de login"),
+        (sum(total[k] for k in ("falhas_coleta", "falhas_cad", "falhas_documentos")), "falha de leitura", "falhas de leitura"),
+        (sum(e["tipo"] == "lento" for e in eventos), "lentidão", "lentidões"),
+        (sum(e["tipo"] == "erro" for e in eventos), "erro", "erros")) if n]
+    if atencao:
+        resumo.append("⚠️ Atenção · " + " · ".join(atencao))
+    maquina = [fmt(atual[chave]) for chave, fmt in (
+        ("livre", lambda n: f"<b>{_tam(n)}</b> livres no disco"),
+        ("memoria", lambda n: f"{_tam(n)} de RAM livre"),
+        ("temperatura", lambda n: f"{_num(n, 1)} °C"),
+        ("ligado", lambda n: f"ligado há {_tempo(n)}")) if chave in atual]
+    if maquina:
+        resumo.append("Máquina · " + " · ".join(maquina))
+    blocos = list(secao(titulo, ["", *resumo]))
+    for unidade, cont in sorted(unidades.items()):
+        if any(cont.values()):
+            blocos.extend(secao(f"📍 <b>{escape(unidade)}</b>",
+                                [*_linhas_coleta(cont), *_linhas_analises(eventos, unidade)]))
+    blocos.extend(secao("📋 Disco e limpeza", [*_linhas_disco(inicio, fim, fotos), *_linhas_limpeza(eventos)]))
+    funcionamento = _linhas_mecanicas(processos, eventos, inicio, fim, fotos)
+    if funcionamento:
+        blocos.extend(secao("⏳ Funcionamento", funcionamento))
     return blocos

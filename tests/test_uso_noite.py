@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from jasei import antigravity as AG, contas_claude as CC, nucleo as N, rotinas as RT, usuarios as US
+from jasei import antigravity as AG, contas_claude as CC, nucleo as N, rotinas as RT, usuarios as US, uso_noite as UN
 
 
 class UsoNoiteTests(TestCase):
@@ -67,15 +67,15 @@ class UsoNoiteTests(TestCase):
         RT.uso_noite_relogio(self.agora)
         self.assertEqual(self.enviar.call_count, n)            # uma entrega só (pode vir em partes)
         texto = "\n".join(c.args[0] for c in self.enviar.call_args_list)
-        for trecho in ("Uso de IA · 05/12 08:00 → 06/12 08:00", "Login: &lt;login&gt;", "3,9 mi lidos do cache",
-                       "US$ 0,60", "Semana: 12 % → 19 % · restam 81 % · vira 12/12 17:00",
-                       "22:00–03:00 · pico 68 % · parou no teto às 23:45", "03:00–08:00 · pico 12 %",
-                       "Gemini 2", "❌ Erro · <code>26.18.000000004-4</code>",
-                       "1 min 16 s · comando negado", "2 concluídas · 1 parciais · 1 com erro"):
+        for trecho in ("Uso de IA · 05/12 08:00 → 06/12 08:00", "</b> · &lt;login&gt;", "3,9 mi lidos do cache",
+                       "US$ 0,60", "Semana · 🟢 ▰▱▱▱▱ 12 % → 19 % · restam 81 % · vira 12/12 17:00",
+                       "22:00–03:00 · pico 🟢 ▰▰▰▰▱ 68 % · parou no teto às 23:45", "03:00–08:00 · pico 🟢 ▰▱▱▱▱ 12 %",
+                       "Gemini 2", "❌ · <code>26.18.000000004-4</code>",
+                       "1 min 16 s · comando negado", "✅ 2 · 🟡 1 parcial · ❌ 1 erro"):
             self.assertIn(trecho, texto)
         self.assertNotIn("parou no teto às 23:46", texto)
         self.assertIn("Já SEI! · coleta e máquina", texto)
-        self.assertLess(texto.index("26.18.000000001-1"), texto.index("Claude · Conta 2"))
+        self.assertLess(texto.index("26.18.000000001-1"), texto.index("<b>Claude · Conta 2</b>"))
         self.assertEqual(self.enviar.call_args.kwargs["chat"], N.CHAT_ID)
         self.assertEqual(RT._ler_estado_uso_noite("envio")["noite"], "2026-12-05")
 
@@ -154,7 +154,7 @@ class UsoNoiteTests(TestCase):
             RT.uso_noite_relogio(domingo.replace(hour=8))
             self.enviar.assert_called_once()
             texto = self.enviar.call_args.args[0]
-            for trecho in ("05/12 06:00 → 06/12 06:00", "5 · 5,0 mil tokens · US$ 1,50",
+            for trecho in ("05/12 06:00 → 06/12 06:00", "<b>US$ 1,50</b> · <b>5,0 mil tokens</b> · <b>5</b> chamadas",
                            "Pergunte · 2", "Diário Oficial · 1", "Redação de documentos · 1",
                            "Ana · 2", "Bruno · 1", "automático · 2", "200 gravados no cache"):
                 self.assertIn(trecho, texto)
@@ -171,8 +171,8 @@ class UsoNoiteTests(TestCase):
             self.assertEqual(self.enviar.call_count, chamadas)
             semanal = "\n".join(c.args[0] for c in self.enviar.call_args_list[1:])
             self.assertIn("Já SEI! · coleta e máquina", semanal)
-            for trecho in ("semana 30/11 → 07/12", "7 · 5,0 mil tokens · US$ 100,55",
-                           "Por modelo", "Por dia", "05/12 · 5 chamadas · US$ 1,50 · 1 análise concluída",
+            for trecho in ("semana 30/11 → 07/12", "<b>US$ 100,55</b> · <b>5,0 mil tokens</b> · <b>7</b> chamadas",
+                           "Por modelo", "Por dia", "05/12 · 1 análise · 5 chamadas · US$ 1,50 · 1 análise concluída",
                            "Processos com maior custo registrado", "26.18.000000001-1"):
                 self.assertIn(trecho, semanal)
 
@@ -180,3 +180,22 @@ class UsoNoiteTests(TestCase):
         RT.uso_noite_relogio(datetime(2026, 12, 7, 8))
         self.assertEqual(self.enviar.call_count, 2)
         self.assertIn("30/11 08:00 → 07/12 08:00", self.enviar.call_args.args[0])
+
+
+    # 2026-12-06.8 (dono): limites sem leitura e prioridade visual das análises.
+    def test_indicadores_de_limite(self):
+        for pct, indicador in ((0, "🟢 ▱▱▱▱▱"), (1, "🟢 ▰▱▱▱▱"), (69, "🟢 ▰▰▰▰▱"),
+                               (70, "🟡 ▰▰▰▰▱"), (90, "🔴 ▰▰▰▰▰"), (100, "🔴 ▰▰▰▰▰")):
+            with self.subTest(pct=pct):
+                self.assertIn(f"{indicador} {pct} %", UN._medida("Semana", "semana", {}, {"semana_pct": pct / 100}))
+        self.assertEqual(UN._medida("Semana", "semana", {}, {}), "Semana · ❔ sem leitura de limite")
+
+    def test_analises_priorizam_erros_e_parciais_na_conta(self):
+        eventos = [dict(t=f"2026-12-06T0{i}:00:00", tipo="chamada_ia", conta="agy2", resultado=resultado,
+                        comando="analisar-minucioso.md", processo=f"26.18.00000000{i}-0")
+                   for i, resultado in enumerate(("ok", "parcial", "erro"))]
+        relatorio = "\n".join(UN.blocos(datetime(2026, 12, 5, 6), datetime(2026, 12, 6, 6),
+                                         eventos, self.registro, {}))
+        self.assertIn("Gemini 2 · ❔ sem leitura de limite", relatorio)
+        lista = relatorio.split("Análises da conta (3)\n")[1].splitlines()
+        self.assertEqual([linha.split(" · ")[0] for linha in lista], ["❌", "🟡", "✅"])

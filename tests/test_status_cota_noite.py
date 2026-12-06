@@ -93,10 +93,10 @@ class ResumoDaNoite(TestCase):
             partes = RT.montar_resumo_noite(inicio, fim, lidos, registro, {"conta1": {"sessao_pct": 0.1}},
                                            saidas=8, problemas=2, fila=3, manutencao="<b>Autodiagnóstico</b>")
         self.assertGreater(len(partes), 1)
-        self.assertTrue(all(len(parte) <= 4000 and N._tags_fechadas(parte) for parte in partes))
+        self.assertTrue(all(len(parte) <= 3500 and N._tags_fechadas(parte) for parte in partes))
         texto = "\n".join(partes)
-        for trecho in ("Análises registradas: 60", "Concluídas: 20", "10 % → 10 %", "Semana: não lido → não lido",
-                       "Gemini 2</b>\nLogin: &lt;login&gt;", "<code>26.18.000000000-0</code>", "🟡 Parcial"):
+        for trecho in ("Análises registradas: 60", "Concluídas: 20", "5 h · 🟢 ▰▱▱▱▱ 10 % · restam 90 %", "Semana · ❔ sem leitura de limite",
+                       "Gemini 2</b> · &lt;login&gt;", "<code>26.18.000000000-0</code>", "🟡 · <code>"):
             self.assertIn(trecho, texto)
         self.assertIn("Autodiagnóstico", partes[-1])
         self.assertNotIn("Motor e conta", texto)

@@ -34,13 +34,25 @@ class RelatorioSistemaTests(TestCase):
         self.gravar("eventos.jsonl", dict(t=em, tipo="cad", unidade="DIRPPO", lidos=2, falhas=1),
                     dict(t=em, tipo="conferencia_leve", unidade="GEREST", novos=3))
         total, dirppo, gerest, _, mecanica = RS.blocos(self.inicio, self.fim, self.logs)
-        self.assertIn("total 2 · leves 1 · completas 1", total)
-        self.assertIn("abertos 1 · reaproveitados 1", total)
-        self.assertIn("Documentos lidos · 7", gerest)
-        self.assertIn("Entradas na caixa registradas · 3", gerest)
-        self.assertIn("Desenhos DWG/DXF lidos · 2", dirppo)
-        self.assertIn("Documentos lidos · 0", dirppo)
+        self.assertIn("<b>2</b> varreduras (1 verificação · 1 completa)", total)
+        self.assertIn("<b>1</b> aberto · <b>1</b> reaproveitado", total)
+        self.assertIn("7 docs", gerest)
+        self.assertIn("3 entradas", gerest)
+        self.assertIn("Desenhos · 2 sem formato discriminado", dirppo)
+        self.assertNotIn("docs", dirppo)
         self.assertIn("média 12 s · 95 % em até 12 s", mecanica)
+
+    # 2026-12-06.8 (dono): apenas logins e reaberturas reais aparecem em Funcionamento.
+    def test_sei_ignora_conferencias_de_sessao(self):
+        em = self.inicio.isoformat()
+        self.gravar("eventos.jsonl", dict(t=em, tipo="sessao"),
+                    dict(t=em, tipo="login", ok=True), dict(t=em, tipo="login", ok=False),
+                    dict(t=em, tipo="login", ok=False, motivo="não tentou: navegador fechado"),
+                    dict(t=em, tipo="chrome", ok=True, reaberto=True))
+        resumo, _, funcionamento = RS.blocos(self.inicio, self.fim, self.logs)
+        self.assertIn("⚠️ Atenção · 1 falha de login", resumo)
+        self.assertIn("🔑 SEI · 1 login ok · 1 login com falha · 1 reabertura do navegador", funcionamento)
+        self.assertNotIn("sessão", funcionamento)
 
     def test_fotos_atomicas_diferenca_e_reuso(self):
         estado = self.base / "estado"
@@ -141,8 +153,8 @@ class TempoPorUnidade(TestCase):
         self.assertEqual((cont["GEREST"]["varredura_s"], cont["GEREST"]["analise_s"]), (150, 60))
         self.assertEqual((cont["DIRPPO"]["analises_ia"], cont["DIRPPO"]["analise_s"]), (2, 900))
         linhas = "\n".join(RS._linhas_coleta(cont["DIRPPO"]))
-        self.assertIn("🧠 Tempo das análises de IA · 15 min 00 s em 2 análises", linhas)
-        self.assertIn("⏱️ Tempo de varredura · sem registro", linhas)
+        self.assertIn("🧠 2 análises · ⏳ 15 min 00 s", linhas)
+        self.assertFalse(any("varreduras" in linha for linha in linhas))
 
 
 class AnalisesDiaENoite(TestCase):
@@ -156,9 +168,8 @@ class AnalisesDiaENoite(TestCase):
              "processo": "26.18.000000003-3"},
         ]
         texto = "\n".join(RS._linhas_analises(eventos, "GEREST"))
-        self.assertIn("☀️ Análises rápidas do dia · 2 · média 1 min 30 s · total 3 min 00 s", texto)
+        self.assertIn("Dia (2 rápidas) · média 1 min 30 s · total 3 min 00 s", texto)
         self.assertIn("10:00 · <code>26.18.000000001-1</code> · 1 min 00 s", texto)
         self.assertIn("15:30 · <code>26.18.000000002-2</code> · 2 min 00 s", texto)
-        self.assertIn("🌙 Análises completas da noite · 1 · média 10 min 00 s", texto)
-        self.assertEqual(RS._linhas_analises(eventos, "DIRPPO"),
-                         ["☀️ Análises rápidas do dia · nenhuma", "🌙 Análises completas da noite · nenhuma"])
+        self.assertIn("🌙 Noite (1 completa) · média 10 min 00 s", texto)
+        self.assertEqual(RS._linhas_analises(eventos, "DIRPPO"), [])

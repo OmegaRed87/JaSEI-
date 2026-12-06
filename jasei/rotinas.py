@@ -1604,16 +1604,19 @@ TIPOS_RESUMO_NOITE = {"triagem": "Triagem", "completa": "Análise completa",
 
 
 def _partes_resumo_noite(blocos):
+    # 2026-12-06.8 (dono): empacota seções inteiras até 3.500 caracteres.
+    from jasei.formato_relatorios import LIMITE
+
     texto = N.ENTRE_ITENS.join(blocos)
-    if len(texto) <= 4000:
+    if len(texto) <= LIMITE:
         return [texto]
-    partes = N.partes_html(texto)
+    partes = N.partes_html(texto, limite=LIMITE)
     if partes:
         return partes
     # Blocos de manutenção podem ter texto externo maior do que uma mensagem.
     return [parte for bloco in blocos for parte in (
-        [bloco] if len(bloco) <= 4000 else
-        [N.esc(t) for t in N.partes_do_telegram(N.sem_tags(bloco), 780)])]
+        [bloco] if len(bloco) <= LIMITE else
+        [N.esc(t) for t in N.partes_do_telegram(N.sem_tags(bloco), 680)])]
 
 
 def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, problemas, fila,
