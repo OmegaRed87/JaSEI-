@@ -889,6 +889,45 @@ async def reabrir(page, numero, estado):
     await voltar_controle(page, estado)
     return await abrir_processo(page, numero, estado)
 
+JS_RELACIONADOS = r"""() => Array.from(
+    document.querySelectorAll('#divRelacionadosParciais .cardRelacionado'), card => {
+        const grupo = card.closest('.divRelacionadosParcial');
+        let rotulo = grupo?.previousElementSibling;
+        while (rotulo && rotulo.tagName === 'BR') rotulo = rotulo.previousElementSibling;
+        return {
+            processo: card.querySelector('.cardTitleRelacionado a')?.textContent,
+            tipo: rotulo?.matches('.ancoraRelacionadosParcial') ? rotulo.textContent : '',
+            especificacao: card.querySelector('.card-text')?.textContent
+        };
+    })"""
+
+
+def parse_relacionados_sei(itens):
+    relacionados = []
+    vistos = set()
+    for item in itens if isinstance(itens, list) else []:
+        if not isinstance(item, dict):
+            continue
+        campos = {}
+        for chave in ("processo", "tipo", "especificacao"):
+            valor = item.get(chave)
+            campos[chave] = " ".join(valor.split()) if isinstance(valor, str) else ""
+        numero = campos["processo"]
+        if numero in vistos or not re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", numero):
+            continue
+        vistos.add(numero)
+        campos["tipo"] = re.sub(r"\s*\(\d+\)$", "", campos["tipo"])
+        relacionados.append(campos)
+    return relacionados
+
+
+async def ler_relacionados_sei(arvore):
+    try:
+        return parse_relacionados_sei(await avaliar(arvore, JS_RELACIONADOS))
+    except Exception:
+        return []
+
+
 JS_ARVORE = r"""() => {
     const info = el => {
         const out = [];
@@ -2492,10 +2531,41 @@ def atualizar_marcadores(pasta_proc, docs):
             pass
 
 
+def secao_relacionados_sei(reg, pasta_proc, *, achar=None):
+    from sei_resumo import REFERENCIA_CONTEXTO_RELACIONADOS, achar_pasta_relacionada, ler_json
+
+    achar = achar or achar_pasta_relacionada
+    linhas = []
+    for item in parse_relacionados_sei(reg.get("relacionados_sei")):
+        numero = item["processo"]
+        linhas.append(" · ".join(item[k] for k in ("processo", "tipo", "especificacao") if item[k]))
+        pasta = achar(numero)
+        if not pasta:
+            linhas.append("  não lido pelo robô")
+            continue
+        try:
+            a = ler_json(pasta / "analise.json")
+            if isinstance(a, dict) and (a.get("pedido") or a.get("provavel_resposta")):
+                for chave, rotulo in (("pedido", "Pedido"), ("provavel_resposta", "Provável resposta")):
+                    if a.get(chave):
+                        linhas.append(f"  {rotulo}: {' '.join(str(a[chave]).split())[:400]}")
+            else:
+                resumo = (pasta / "resumo.txt").read_text(encoding="utf-8")
+                linhas.extend(f"  {linha[:400]}" for linha in resumo.splitlines()[:5] if linha.strip())
+        except (OSError, ValueError):
+            linhas.append("  resumo local indisponível")
+    if not linhas:
+        return ""
+    if (pasta_proc / "relacionados_contexto.md").is_file():
+        linhas.append(REFERENCIA_CONTEXTO_RELACIONADOS)
+    return "##### PROCESSOS RELACIONADOS NO SEI\n" + "\n".join(linhas)
+
+
 @medir_etapa("gravar")
 def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=None, *, leve=False):
     pasta_proc.mkdir(parents=True, exist_ok=True)
     reg.pop("_ids_falharam", None)
+    reg.setdefault("relacionados_sei", [])
     atualizar_marcadores(pasta_proc, reg.get("documentos", []))   # antes de montar o para_analise e o processo_completo
     if not leve:
         gerar_imagens(reg, pasta_proc, maximo=maximo_imagens, integral=imagens_integrais)
@@ -2589,6 +2659,9 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
                f"##### ÚLTIMOS ANDAMENTOS (mais recente primeiro)\n{texto_andamentos(reg.get('andamentos', [])[:15])}",
                secao_prod,
                f"##### TODOS OS DOCUMENTOS DO PROCESSO (na minuciosa, abra todo documento que não estiver integralmente neste resumo)\n{lista}"]
+    relacionados = secao_relacionados_sei(reg, pasta_proc)
+    if relacionados:
+        analise.insert(2, relacionados)
     # Documentos curtos (despacho, ofício, memorando) primeiro, relatórios longos por último: o pedido aparece cedo
     # (nada no roteiro depende da ordem cronológica). Índice com a linha inicial de cada um; sort estável.
     secoes = []
@@ -3830,7 +3903,8 @@ def extra_mais_recente(pasta_ant, pasta_proc, nome, *, incluir_destino=False):
 EXTRAS_DA_ANALISE = (("analise.json", "analise.json"), ("minuta.md", "minuta.md"), ("correcao.json", "correcao.json"),
                      ("calculos_entrada.json", "calculos_entrada.json"),
                      ("conferencia_calculos.json", "conferencia_calculos.json"),
-                     ("conferencia_calculos.xlsx", "conferencia_calculos.xlsx"), ("medicao.json", "medicao.json"))
+                     ("conferencia_calculos.xlsx", "conferencia_calculos.xlsx"), ("medicao.json", "medicao.json"),
+                     ("relacionados_contexto.md", "relacionados_contexto.md"))
 
 
 def copiar_extras(pasta_ant, pasta_proc, nomes=EXTRAS_DA_ANALISE):
@@ -3998,6 +4072,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
     if estado.get("pastas_fechadas"):      # documentos da pasta sumiriam e voltariam como novos: fica a coleta anterior
         raise RuntimeError("pasta da árvore não abriu")
     raiz_id, docs = await listar_documentos(arvore, numero)
+    reg["relacionados_sei"] = await ler_relacionados_sei(arvore)
     reg["acesso_restrito"] = await detectar_restricao(arvore, incerto=None)
     if reg["acesso_restrito"]:
         print(f"      processo com restrição de acesso ({reg['acesso_restrito']})")

@@ -332,6 +332,8 @@ def processar_minuta(mid, titulo, depois=None):
                         vigente.restaurar()
                         painel.concluir("A tarefa terminou sem gravar um novo texto válido.", "⚠️")
                         return
+                    if novo.get("html") == anterior.get("html"):
+                        novo.pop("html", None)
                     novo["modelo"] = AN.modelo_para(instr)  # o 🧭 semanal compara por modelo
                     if antes:
                         novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
@@ -856,11 +858,21 @@ def aplicar_conferencia(mid, n, como, valor="", msg_id=None):
     if not m:
         N.enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
         return
-    if len(marcas_conferir(m.get("texto"))) != int(n or 0):   # botão antigo: mostra a marca atual
+    marcas = marcas_conferir(m.get("texto"))
+    if not marcas or len(marcas) != int(n or 0):   # botão antigo: mostra a marca atual
         mostrar_conferencia(mid, msg_id)
         return
     m.setdefault("versoes", []).append({"texto": m["texto"], "em": datetime.now().isoformat(timespec="minutes")})
     m["texto"] = resolver_marca(m["texto"], como, valor)
+    if m.get("html"):
+        # 2026-12-06.9 (dono): evita colar uma versão anterior à conferida.
+        from html import escape
+
+        original = escape(marcas[0])
+        if como == "frase" or original not in m["html"]:
+            m.pop("html")
+        else:
+            m["html"] = m["html"].replace(original, escape(valor.strip()) if como == "trocar" else "", 1)
     m["conferir"] = marcas_conferir(m["texto"])
     m["status"] = "rascunho" if m["status"] == "aprovada" else m["status"]
     gravar_minuta(m)

@@ -28,7 +28,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
-from sei_visibilidade import CAMPO_SERVIDORES_DONO
+from sei_visibilidade import CAMPO_SERVIDORES_DONO, inspecionar_coletas, raizes_das_caixas
 
 
 def un():
@@ -141,6 +141,31 @@ def achar_pasta(numero):
                         return completa
                 return pasta
     return None
+
+
+REFERENCIA_CONTEXTO_RELACIONADOS = "Consulte também relacionados_contexto.md, se disponível nesta pasta."
+
+
+def achar_pasta_relacionada(numero):
+    try:
+        # 2026-12-06.9 (dono): o resumo do destino pode circular fora da caixa do relacionado.
+        ocultos, _ = inspecionar_coletas(set(), numero)
+        if so_digitos(numero) in ocultos:
+            return None
+    except (OSError, ValueError):
+        return None
+    pastas = []
+    for sigla, raiz in raizes_das_caixas().items():
+        if not (raiz / "caixa").is_dir():
+            continue
+        with sei_unidades.usar(sigla):
+            try:
+                pasta = achar_pasta(numero)
+                if pasta and ((pasta / "resumo.txt").is_file() or (pasta / "para_analise.txt").is_file()):
+                    pastas.append(pasta)
+            except (OSError, ValueError):
+                continue
+    return max(pastas, key=lambda p: p.parent.name, default=None)
 
 
 def ler_analise_publica(arq):

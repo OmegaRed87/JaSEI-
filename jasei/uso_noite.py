@@ -85,6 +85,7 @@ FINALIDADES = {
     "redacao": "📝 Redação de documentos", "revisao": "🔎 Revisões",
     "conferencia": "📐 Conferências", "plano": "📋 Leitura do plano",
     "janela": "⏳ Abertura de janela", "melhoria": "🔎 Avaliação e melhorias",
+    "contexto": "🔗 Contexto de relacionados",
     "outros": "Outros",
 }
 CAMPOS_TOKENS = ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida")

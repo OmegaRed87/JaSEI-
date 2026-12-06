@@ -5,7 +5,9 @@ import functools
 import hashlib
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
-from sei_resumo import RE_LEITURA_FALTOU, cobertura_com_lacunas, ler_json, sem_acento_txt
+from sei_arquivo import gravar_atomico
+from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, achar_pasta_relacionada,
+                        cobertura_com_lacunas, ler_json, sem_acento_txt)
 from sei_visibilidade import CAMPO_SERVIDORES_DONO, CAMPOS_SERVIDORES, ocorrencias_servidores
 import fcntl
 import json
@@ -36,6 +38,7 @@ import jasei.unidades.gerest as E  # noqa: E402,F401
 import jasei.processo_novo as PN  # noqa: E402,F401
 import jasei.redacao as RD  # noqa: E402,F401
 import jasei.sei_chrome as SC  # noqa: E402,F401
+from jasei.despacho_medicao import apta_para_minuta, corpo_html, texto_do_corpo
 import jasei.cota_claude as Q  # noqa: E402,F401
 import jasei.rotinas as RT  # noqa: E402,F401
 import jasei.usuarios as US  # noqa: E402,F401
@@ -213,7 +216,7 @@ def _negacoes_analise(sigla):
     return negar_leitura(bloqueados | {p.resolve() for p in bloqueados})
 
 
-def comando_claude(instrucao):
+def comando_claude(instrucao, *, modelo=None):
     """--output-format json: o texto vem em "result" e o consumo em "total_cost_usd" (veja resultado_claude)."""
     USO_MODELO.instrucao = instrucao              # para o aviso de uso ao administrador (avisar_uso_claude)
     if tipo_da_instrucao(instrucao) == "melhoria":   # 🧭 só lê e grava na pasta da avaliação (dontAsk nega o resto)
@@ -231,7 +234,7 @@ def comando_claude(instrucao):
     sigla = sei_unidades.ativa()
     bloqueadas = [f for f in N.FERRAMENTAS_BLOQUEADAS if not (web and f == "WebFetch")] + _negacoes_analise(sigla)
     pedido = getattr(CLAUDE_PEDIDO, "valor", None) if profunda else None
-    modelo = pedido["modelo"] if pedido else modelo_para(instrucao)
+    modelo = modelo or (pedido["modelo"] if pedido else modelo_para(instrucao))
     esforco = pedido["esforco"] if pedido else None
     USO_MODELO.nome = modelo or ""                 # para carimbar no analise.json quem fez a análise
     USO_MODELO.profunda = profunda                 # a profunda guarda os documentos que viu (registrar_profunda)
@@ -813,6 +816,58 @@ def pasta_do_processo(numero):
         return None
 
 
+def preparar_contexto_relacionados(pasta, painel=None, *, manual=False):
+    dados = pasta / "dados.json"
+    reg = ler_json(dados)
+    relacionados = reg.get("relacionados_sei") if isinstance(reg, dict) else None
+    if not isinstance(relacionados, list) or not relacionados:
+        return
+    destino = pasta / "relacionados_contexto.md"
+    try:
+        fontes = []
+        for item in relacionados:
+            numero = item.get("processo", "") if isinstance(item, dict) else ""
+            if not isinstance(numero, str) or not re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", numero):
+                continue
+            local = achar_pasta_relacionada(numero)
+            if not local or (local / "analise.json").is_file():
+                continue
+            fonte = local / "para_analise.txt"
+            if not fonte.is_file() or not fonte.stat().st_size:
+                fonte = local / "resumo.txt"
+            if fonte.is_file():
+                fontes.append((numero, fonte))
+        if not fontes:
+            return
+        anterior = destino.stat().st_mtime_ns if destino.is_file() else 0
+        if not anterior or anterior < max(fonte.stat().st_mtime_ns for _, fonte in fontes):
+            roteiro = (N.BASE / ".claude/commands/contexto-relacionados.md").read_text(encoding="utf-8")
+            # 2026-12-06.9 (dono): mantém as permissões de leitura entre caixas do Claude.
+            blocos = []
+            for numero, fonte in fontes:
+                with fonte.open(encoding="utf-8", errors="replace") as arquivo:
+                    blocos.append({"processo": numero, "fonte": fonte.name, "trecho": arquivo.read(6000)})
+            instrucao = (f"{roteiro}\nArquivo de saída: `{destino.resolve()}`\n"
+                         f"Dados dos relacionados:\n{json.dumps(blocos, ensure_ascii=False)}")
+            vigente = RT.SaidaVigente(destino)
+            try:
+                codigo, _ = rodar_claude(instrucao, painel, manual=manual, modelo="sonnet",
+                                         finalidade="contexto", vigente=vigente)
+                novo = destino.read_text(encoding="utf-8") if destino.is_file() else ""
+                if codigo or not vigente.mudou() or any(numero not in novo for numero, _ in fontes):
+                    vigente.restaurar()
+                    return
+            except Exception:
+                vigente.restaurar()
+                raise
+        para_analise = pasta / "para_analise.txt"
+        texto = para_analise.read_text(encoding="utf-8")
+        if REFERENCIA_CONTEXTO_RELACIONADOS not in texto:
+            gravar_atomico(para_analise, texto.rstrip("\n") + f"\n\n{REFERENCIA_CONTEXTO_RELACIONADOS}\n")
+    except Exception as e:
+        print(f"(contexto de relacionados: {e})")
+
+
 def precisa_analisar(numero):
     pasta = pasta_do_processo(numero)
     if not pasta:
@@ -875,7 +930,7 @@ def aguardar_memoria(corte, painel=None, nome="", *, parar=None):
 
 
 def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, *,
-                 lote_noite=None, processo=None, alternativas=None, finalidade=None):
+                 lote_noite=None, processo=None, alternativas=None, finalidade=None, modelo=None):
     """Chamada ao Claude Code. Na rotina da noite, se o limite do plano acabar, espera o reinício
     (ou ROTINA_ESPERA_LIMITE_MIN) e tenta de novo, continuando de onde parou. Entre ROTINA_HORA e
     COTA_LIVRE_AS, não chama o Claude se isso deixar a janela das COTA_LIVRE_AS sem a folga combinada.
@@ -924,7 +979,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
         USO_MODELO.conta = perfil
         with ADM.chamada("chamada_claude", tipo_sombra, perfil,
                          previsto=previsto, processo=processo, escopo=escopo):
-            codigo, saida, custo = _rodar_claude(instrucao, painel)
+            codigo, saida, custo = _rodar_claude(instrucao, painel, **({"modelo": modelo} if modelo else {}))
         conta_chamada = USO_MODELO.conta
         if lote_noite:
             registrar_lote_da_noite(lote_noite, conta_chamada, inicio)
@@ -1046,7 +1101,7 @@ def _prazo_claude(tarefa):
     return prazo if isinstance(prazo, (int, float)) else float("inf")
 
 
-def _rodar_claude(instrucao, painel=None):
+def _rodar_claude(instrucao, painel=None, *, modelo=None):
     """Uma chamada ao Claude Code dentro da tarefa atual, mantendo a barra viva enquanto
     espera. Devolve (código, texto, consumo)."""
     tarefa = N.tarefa_atual()
@@ -1054,13 +1109,13 @@ def _rodar_claude(instrucao, painel=None):
     with N.vez_do_claude(lambda: (tarefa.parar and tarefa.ocupada()) or time.time() >= prazo) as livre:
         if not livre:
             return -3, "Análise interrompida.", None
-        return _executar_claude(instrucao, painel, tarefa)
+        return _executar_claude(instrucao, painel, tarefa, **({"modelo": modelo} if modelo else {}))
 
 
-def _executar_claude(instrucao, painel, tarefa):
+def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
     try:
         cwd = N.BASE if tipo_da_instrucao(instrucao) == "melhoria" else N.cwd_claude()
-        cmd, env = comando_claude(instrucao), ambiente_claude()
+        cmd, env = comando_claude(instrucao, **({"modelo": modelo} if modelo else {})), ambiente_claude()
         with tarefa.trava:
             if N.KILL["ativo"] or (tarefa.parar and tarefa.ocupada()) or time.time() >= _prazo_claude(tarefa):
                 return -3, "Análise interrompida.", None
@@ -1320,6 +1375,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         return False, ("Não consegui preparar a análise. Tente de novo em alguns minutos."
                        + CM.detalhe_erro(type(e).__name__ if minuciosa else str(e)))
     with nullcontext() if processo_travado else RT.trava_processo(numero):
+        if comando in ("analisar-processo.md", "analisar-minucioso.md"):
+            preparar_contexto_relacionados(pasta, painel, manual=manual)
         vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude")
         try:
             if motor in AG.CONTAS:
@@ -1772,6 +1829,42 @@ def conferir_calculos(digitos, refazer=False):
                   lambda pasta: enviar_conferencia(numero, pasta), "lê memorial, tabelas e pranchas; 3 a 10 min")
 
 
+def _id_minuta_medicao(digitos, medicao):
+    dados = json.dumps(medicao, sort_keys=True, ensure_ascii=False).encode()
+    return f"{digitos}_0_{hashlib.sha256(dados).hexdigest()[:16]}"
+
+
+def botao_minuta_medicao(digitos, medicao):
+    if sei_unidades.ativa() == "GERAAM" and apta_para_minuta(medicao):
+        mid = _id_minuta_medicao(digitos, medicao)
+        if US.permitido(US.nivel_de(N.chat_atual()), botao=f"mds:{mid}"):
+            return N.b("📤 Criar no SEI", f"mds:{mid}")
+    return None
+
+
+def minuta_da_medicao(mid, msg_id):
+    if sei_unidades.ativa() != "GERAAM":
+        return
+    digitos = mid.split("_", 1)[0]
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    with RT.trava_processo(numero):
+        pasta = pasta_do_processo(numero)
+        medicao = ler_json(pasta / "medicao.json") if pasta else {}
+        if (not isinstance(medicao, dict) or not apta_para_minuta(medicao)
+                or mid != _id_minuta_medicao(digitos, medicao)):
+            N.enviar("⚠️ Abra a conferência mais recente para criar a minuta.")
+            return
+        if not RD.ler_minuta(mid):
+            html = corpo_html(numero, medicao)
+            base = medicao.get("processo_base")
+            RD.gravar_minuta({"id": mid, "numero": numero, "tipo": "Minuta", "tipo_sei": "Minuta",
+                             "modo": "medicao", "status": "rascunho", "html": html,
+                             "texto": texto_do_corpo(html), "processos_link": [base] if base else [],
+                             "criado_em": datetime.now().isoformat(timespec="minutes"),
+                             "por": US.nome_de(N.chat_atual()), "versoes": []})
+    RD.tratar_botao_minuta("ms", mid, msg_id)
+
+
 def mostrar_medicao(digitos):
     """📏 Resultado da conferência da medição (medicao.json gravado pelo Claude)."""
     numero = N.modulo_resumo().formatar_numero(digitos)
@@ -1812,9 +1905,12 @@ def mostrar_medicao(digitos):
         onde = f" <i>({h(str(it['onde']))})</i>" if it.get("onde") else ""
         linhas.append(f"{marca.get(it.get('situacao'), '❔')} {h(str(it.get('item', '')))}: {h(str(it.get('observacao', '')))}{onde}")
     texto = N.modulo_resumo().limitar_itens(N.com_assunto(titulo), [N.com_assunto(linha) for linha in linhas])
-    N.enviar(texto, html=True,
-           botoes={"inline_keyboard": [[N.b("🔄 Reconferir", f"mdc:{digitos}:novo")],
-                                       [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
+    teclado = [[N.b("🔄 Reconferir", f"mdc:{digitos}:novo")],
+               [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
+    botao = botao_minuta_medicao(digitos, m)
+    if botao:
+        teclado.insert(0, [botao])
+    N.enviar(texto, html=True, botoes={"inline_keyboard": teclado})
 
 
 def conferir_medicao(digitos, refazer=False):

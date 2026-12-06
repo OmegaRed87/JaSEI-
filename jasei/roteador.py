@@ -597,6 +597,8 @@ def tratar_botao(cq):
     elif acao == "mdc":                         # 📏 conferência da medição (GERAAM)
         digitos, _, modo = resto.partition(":")
         AN.conferir_medicao(digitos, refazer=modo == "novo")
+    elif acao == "mds":
+        AN.minuta_da_medicao(resto, msg_id)
     elif acao == "rv":
         AN.revisao_processual(resto)
     elif acao == "rr":

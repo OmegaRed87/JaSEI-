@@ -18,6 +18,11 @@ Regra básica: leia o processo inteiro antes de qualquer conclusão (`.claude/re
    - a soma do período com as medições anteriores e a coerência dos totais;
    - o total executado (acumulado das anteriores + este período) e o que falta executar, por item e no valor do contrato (com aditivos);
    - se os documentos exigidos estão no processo (só em obra da SEINFRA; ver passo 0).
+   - Cruze o valor do contrato, proposta, boletim, demonstrativo, NF, empenho e liquidação, inclusive extenso × numeral, reajuste e glosa. Mostre os números de cada lado e o documento de origem.
+   - Cruze o número da NF em todos os lugares, inclusive nos títulos dos documentos. Compare números do contrato, portaria, pregão, empenho, CNPJ e dados bancários entre as peças correspondentes.
+   - Cruze as datas de assinatura do contrato, vigência, OS/OF, entrega, NF, atesto e recebimentos. Verifique cada certidão tanto na data da NF quanto na data da conferência. Distinga falta de cobertura de vencimento posterior.
+   - Compare a portaria de designação com os signatários de cada peça. Distinga nome escrito de assinatura de fato.
+   - Leia o art. 19 em `normas/gercon/in_cgm_002_2016_obras.txt` e confira as alíneas aplicáveis. Identifique o processo da contratação (por exemplo, “Processo-base:” nos documentos) e leia o contrato e o Termo de Referência na pasta local mais recente dele, se houver. Confira as exigências próprias e registre cláusula ou item. Se a pasta ou as peças faltarem, diga o que ficou sem verificação.
 4. Não avalie preço novo nem composição: isso é da GERCON. Se faltar documento ou dado, o item é "não verificável", com o que faltou.
 5. Grave `<processo>/medicao.json` na pasta da coleta, em linguagem simples:
 ```json
@@ -32,8 +37,44 @@ Regra básica: leia o processo inteiro antes de qualquer conclusão (`.claude/re
   "itens": [{"item": "Item 3.1 escavação", "situacao": "confere | diverge | não verificável",
              "observacao": "acumulado 120 m³ > contratado 100 m³", "onde": "Boletim de medição (SEI 123), linha 3.1"}],
   "pendencias": ["memorial fotográfico não consta no processo"],
-  "alertas": []
+  "alertas": [],
+  "processo_base": "25.18.000003075-0 ou null",
+  "numero_contrato": "número/ano",
+  "sei_contrato": "número do documento",
+  "contratada": "razão social",
+  "cnpj": "CNPJ da contratada",
+  "modalidade_licitacao": "modalidade e número",
+  "objeto": "objeto resumido",
+  "unidade_destino": "nome da unidade",
+  "situacao": "CONFORME | CONFORME COM RESSALVAS | PENDENTE DE SANEAMENTO | NÃO CONFORME",
+  "valor_pi": "R$ ...",
+  "reajuste": "R$ ...",
+  "glosa": "R$ ...",
+  "valor_bruto": "R$ ...",
+  "valor_por_extenso": "valor bruto por extenso",
+  "observacao_valor_bruto": "condições à liquidação ou retenções a conferir, com itens 5.x",
+  "calculo_medicao": "quantidade × preço unitário = valor, quando houver uma conta sintética",
+  "valores": [{"documento": "tipo e número", "sei": "número do documento", "valor": "valor", "conferencia": "resultado do cruzamento"}],
+  "vigencia": "início a fim, base da contagem e situação",
+  "cronologia": [{"etapa": "ato", "data": "data ou período", "sei": "número do documento", "verificacao": "resultado"}],
+  "ato_designacao": "portaria e número/ano",
+  "sei_designacao": "número do documento",
+  "signatarios": [{"funcao": "função", "responsavel": "nome e matrícula ou registro", "pecas": "peças assinadas", "situacao": "resultado"}],
+  "data_nf": "dd/mm/aaaa",
+  "data_conferencia": "dd/mm/aaaa",
+  "certidoes": [{"certidao": "tipo", "sei": "número do documento", "validade": "início a fim", "na_nf": "situação", "na_conferencia": "situação"}],
+  "art19": [{"alinea": "letra(s)", "documento": "peça exigida", "sei": "número do documento", "situacao": "resultado e item 5.x se houver"}],
+  "pecas_contrato": [{"documento": "peça e cláusula ou item do TR", "sei": "número do documento", "situacao": "resultado e item 5.x se houver"}],
+  "achados": [{"tipo": "Pendência | Ressalva", "titulo": "título curto", "sei": "número do documento",
+               "descricao": "divergência e evidências", "providencia": "o que fazer", "responsavel": "quem deve fazer"}],
+  "conclusao": "síntese do que confere e do que condiciona o prosseguimento, com valor e fundamento nos autos",
+  "encaminhamento_sintese": "uma frase para o quadro inicial",
+  "encaminhamento": "parágrafo final com unidade de destino, diligências e condições de prosseguimento"
 }
 ```
-Se houver alertas, registre-os como textos na lista `alertas` da raiz do JSON.
+Use texto simples nos campos do despacho e números SEI sem prefixo. Preencha com null o que não for conhecido
+e use listas vazias quando não houver itens. Ordene os achados com pendências primeiro e use a mesma
+numeração (5.1, 5.2...) em todas as referências. Para obra de outro órgão, mantenha o escopo do passo 0
+e identifique o que cabe ao órgão de origem. Use [CONFERIR] quando o servidor precisar completar informação
+essencial para a minuta. Se houver alertas, registre-os como textos na lista `alertas` da raiz do JSON.
 6. Não mexa no `analise.json`. Não rode outros comandos. No fim, uma linha: quantos itens conferem, divergem e não puderam ser verificados.

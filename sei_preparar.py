@@ -383,11 +383,34 @@ NUM_DOC_CITADO = re.compile(r"(?<![\d.\-/])(\d{7,9})(?![\d.\-/])")
 
 def link_sei(linha, docs):
     """Números SEI citados no texto viram o "Link para documento" do editor do SEI (classe ancoraSei).
-    Só os documentos que estão na árvore do processo: o id interno vem da árvore (anchor<id>)."""
+    Só documentos das árvores lidas, pelo id interno (anchor<id>)."""
     if not docs:
         return linha
-    return NUM_DOC_CITADO.sub(lambda m: (f"<a class=\"ancoraSei\" id=\"lnkSei{docs[m.group(1)]}\" style=\"text-indent:0px;\">"
-                                         f"{m.group(1)}</a>") if m.group(1) in docs else m.group(), linha)
+
+    def ligar(trecho):
+        return NUM_DOC_CITADO.sub(
+            lambda m: (f'<a class="ancoraSei" id="lnkSei{docs[m[0]]}" style="text-indent:0px;">{m[0]}</a>'
+                       if m[0] in docs else m[0]), trecho)
+
+    # 2026-12-06.9 (dono): preserva atributos e links existentes.
+    partes = re.split(r"""(<!--.*?-->|<(?:[^>"']|"[^"]*"|'[^']*')*>|&(?:#\d+|#x[\da-fA-F]+|[a-zA-Z][\w]*);)""",
+                      linha, flags=re.S)
+    dentro_link = False
+    for i in range(0, len(partes), 2):
+        if i:
+            tag = partes[i - 1]
+            if re.match(r"<a(?:\s|>)", tag, re.I):
+                dentro_link = True
+            elif re.match(r"</a\s*>", tag, re.I):
+                dentro_link = False
+        if not dentro_link:
+            partes[i] = ligar(partes[i])
+    return "".join(partes)
+
+
+def html_da_minuta(minuta, texto, docs):
+    html = minuta.get("html")
+    return link_sei(html, docs) if html else html_do_texto(texto, docs=docs)
 
 
 def html_do_texto(texto, com_titulos=True, docs=None):
@@ -408,12 +431,14 @@ def html_do_texto(texto, com_titulos=True, docs=None):
     return LINHAS_ANTES * ESPACO + ESPACO.join(partes)     # o texto não fica colado no cabeçalho do SEI
 
 
-async def documentos_da_arvore(arvore):
+async def documentos_da_arvore(arvore, numero=None):
     """{número SEI: id interno} dos documentos da árvore aberta (para o Link SEI). Vazio se não conseguir ler."""
     try:
         pares = await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
             .filter(a => /^anchor\\d+$/.test(a.id)).map(a => [a.id.slice(6), (a.innerText || a.textContent || '')])""")
     except Exception:
+        return {}
+    if numero and not any(texto.strip() == numero for _, texto in pares):
         return {}
     docs = {}
     for ident, texto in pares:
@@ -608,11 +633,17 @@ JS_COLOCAR_TEXTO = """([html, tipo]) => {
         if (!corpo.length) return 'sem seção editável para o texto';
         const tam = i => soTexto(i.getData()).length;
         const alvo = corpo[Math.min(1, corpo.length - 1)];
-        alvo.setData(html);
+        // 2026-12-06.9 (dono): a ementa de exemplo não faz parte do despacho.
+        const ementas = corpo.filter(i => soTexto(i.getData()).startsWith('Substitua este texto'));
+        const destino = ementas.includes(alvo) ? corpo.find(i => !ementas.includes(i) && pos(i) >= pos(alvo))
+                                               || corpo.find(i => !ementas.includes(i)) : alvo;
+        if (!destino) return 'sem seção editável para o texto';
+        destino.setData(html);
+        ementas.forEach(i => i.setData(''));
         datas.forEach(i => i.setData(''));
         const fixas = Object.values(CKEDITOR.instances).filter(i => i.readOnly
             && /Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}/i.test(soTexto(i.getData()))).length;
-        return 'ok:' + datas.length + ':' + fixas + ':' + (corpo.indexOf(alvo) + 1) + '/' + corpo.length
+        return 'ok:' + datas.length + ':' + fixas + ':' + (corpo.indexOf(destino) + 1) + '/' + corpo.length
                + ' (tamanhos ' + corpo.map(tam).join(',') + ')';
     }"""
 
@@ -672,7 +703,7 @@ async def criar_documento(page, estado, numero, minuta):
     texto = minuta.get("texto", "").strip()
     if not texto:
         raise Parou("a minuta está sem texto")
-    if re.search(r"\[CONFERIR", texto, re.I):
+    if re.search(r"\[\s*CONFERIR", texto, re.I):
         raise Parou("o texto ainda tem [CONFERIR]: confira os itens no Telegram antes de criar no SEI")
     nivel = minuta.get("nivel_acesso") or NIVEL_ACESSO_PADRAO
     etapa(f"Abrindo o processo {numero}")
@@ -682,6 +713,21 @@ async def criar_documento(page, estado, numero, minuta):
     if MARCA_PADRAO.search(texto):           # 2026-12-03.7: DWG padrão da SEINFRA juntado e citado pelo número
         texto, arvore = await juntar_padroes(page, estado, numero, texto, arvore)
         docs_arvore = await documentos_da_arvore(arvore) if arvore else {}
+    relacionados = list(dict.fromkeys(p for p in (minuta.get("processos_link") or [])
+                                       if isinstance(p, str) and re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", p)
+                                       and p != numero))
+    if relacionados:
+        externos = {}
+        for relacionado in relacionados:
+            try:
+                outra_arvore = await abrir_processo(page, relacionado, estado)
+                if outra_arvore:
+                    externos.update(await documentos_da_arvore(outra_arvore, relacionado))
+            except Exception:
+                print(f"      links indisponíveis no processo {relacionado}")
+        await voltar_controle(page, estado)
+        await abrir_processo(page, numero, estado)
+        docs_arvore = {**externos, **docs_arvore}
     etapa("Clicando em Incluir Documento")
     await clicar(await achar_em_quadros(page, ['a:has(img[title*="Incluir Documento"])', 'a[title*="Incluir Documento"]',
                                                'img[title*="Incluir Documento"]']))
@@ -736,7 +782,7 @@ async def criar_documento(page, estado, numero, minuta):
     await editor.bring_to_front()
     await asyncio.sleep(2)
     etapa("Colocando o texto no corpo do documento")
-    html = html_do_texto(texto, docs=docs_arvore)
+    html = html_da_minuta(minuta, texto, docs_arvore)
     ok = await editor.evaluate(JS_COLOCAR_TEXTO, [html, tipo])
     datas_removidas, data_fixa = (int(ok.split(":")[1]), int(ok.split(":")[2])) if ok.startswith("ok:") else (0, 0)
     if ok.startswith("ok:"):
