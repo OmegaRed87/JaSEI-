@@ -540,7 +540,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
             linhas.append(f"⏳ {N.duracao(sum(duracoes))}")
         placar = _placar(Counter(e.get("_processo_confirmado", e)["resultado"] for e in grupo))
         if placar:
-            linhas.append(" · ".join(placar))
+            linhas.append("Chamadas · " + " · ".join(placar))
         linhas += [_medida("5 h", "sessao", antes, depois), _medida("Semana", "semana", antes, depois)]
         if semanal and (paradas := _paradas(pid, trocas, grupo, ordem)):
             linhas.append(f"🛑 Tetos ou limites · {len(paradas)}")
