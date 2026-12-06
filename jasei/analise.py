@@ -1224,11 +1224,17 @@ PROCESSO_NAO_LIDO = "Este processo ainda não foi lido no SEI. Mande o número d
 FALHA_LEITURA_SEI = "Não consegui ler o processo no SEI agora. Tente de novo em alguns minutos."
 
 
+_AVISOU_SEM_CLAUDE = ""
+
+
 def aviso_claude_indisponivel():
+    global _AVISOU_SEM_CLAUDE
     detalhe = "Claude não encontrado. Confira o executável com which claude e configure CLAUDE_BIN em sei_bot.py."
     if US.nivel_de(N.chat_atual()) == "admin":
         return f"❌ Não encontrei o Claude.\n<code>{N.h_(detalhe)}</code>"
-    N.enviar(f"⚠️ Análise indisponível.\n<code>{N.h_(detalhe)}</code>", html=True, chat=N.CHAT_ID)
+    if _AVISOU_SEM_CLAUDE != date.today().isoformat():      # um aviso por dia, não um por processo
+        _AVISOU_SEM_CLAUDE = date.today().isoformat()
+        N.enviar(f"⚠️ Análise indisponível.\n<code>{N.h_(detalhe)}</code>", html=True, chat=N.CHAT_ID)
     return "Não consigo analisar agora; já avisei o administrador."
 
 

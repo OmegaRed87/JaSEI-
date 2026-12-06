@@ -716,7 +716,7 @@ class IntegracaoTests(unittest.TestCase):
         for roteiro in (ROTEIRO, "analisar-minucioso.md"):
             with self.subTest(roteiro=roteiro), tempfile.TemporaryDirectory() as d, \
                     N.usar_tarefa(N.Tarefa()), patch.object(N, "AGY_MODO", "reserva"), \
-                    patch.object(AN, "achar_claude", return_value=None), \
+                    patch.object(AN, "achar_claude", return_value=None), patch.object(N, "enviar"), \
                     patch.object(AN, "escolher_motor", return_value="agy"), \
                     patch.object(AN, "pasta_do_processo", return_value=Path(d)), \
                     patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \

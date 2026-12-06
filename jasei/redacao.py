@@ -1311,13 +1311,7 @@ def menu_produzir(digitos, msg_id=None):
     bt = [N.b("📐 Análise técnica", f"pa:{digitos}")]
     for i, mod in enumerate(PN.ler_modelos()):
         if not modelo_numerado(mod):                 # termo e despachos pelos modelos, direto
-            rotulo = mod.get("botao") or mod["nome"]
-            emoji, _, nome = rotulo.partition(" ")
-            if emoji in MN.EMOJIS_PERMITIDOS:
-                rotulo = f"{emoji} {nome[:20]}"
-            else:
-                rotulo = rotulo[:20]
-            bt.append(N.b(rotulo, f"pt:{digitos}:{i}"))
+            bt.append(N.b(mod.get("botao") or mod["nome"], f"pt:{digitos}:{i}"))   # rótulos curtos no modelos.json
     bt.append(N.b("📝 Outro doc", f"rd:{digitos}"))
     # 2026-12-06.1 (dono): peça técnica e pacote ficam junto da produção de documentos.
     bt.append(N.b("📝 Só a peça técnica", f"pp:{digitos}"))
