@@ -488,7 +488,7 @@ def classificar_novo(nid):
                                        f"`novo.json` em `{arq.resolve()}`; lista oficial em `{tipos}`")
                 vigente = RT.SaidaVigente(arq)
                 try:
-                    codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente)
+                    codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente, finalidade="triagem")  # 2026-12-06.8 (dono)
                     erro = ""
                     if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida):
                         erro = Q.explicar_claude(codigo or 1, saida)

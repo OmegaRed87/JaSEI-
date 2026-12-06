@@ -46,6 +46,24 @@ class CodexTests(unittest.TestCase):
         depois = AG.interpretar_uso_codex(limites, "2026-12-04T14:00:00Z", agora + timedelta(days=2))
         self.assertEqual((depois["sessao_pct"], depois["semana_pct"]), (0.0, 0.0))
 
+    def test_tokens_codex_usa_o_total_da_sessao_da_propria_area(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d)
+            dia = raiz / "2026" / "12" / "06"
+            dia.mkdir(parents=True)
+            area = raiz / "area"
+            for nome, cwd, entrada in (("propria", area, 1000), ("outra", raiz / "outra", 2000)):
+                eventos = [
+                    dict(type="session_meta", payload={"cwd": str(cwd)}),
+                    dict(type="event_msg", payload={"type": "token_count", "info": {
+                        "total_token_usage": {"input_tokens": 500, "cached_input_tokens": 400, "output_tokens": 10}}}),
+                    dict(type="event_msg", payload={"type": "token_count", "info": {
+                        "total_token_usage": {"input_tokens": entrada, "cached_input_tokens": 900, "output_tokens": 20}}}),
+                ]
+                (dia / f"{nome}.jsonl").write_text("\n".join(map(json.dumps, eventos)), encoding="utf-8")
+            with patch.object(AG, "CODEX_SESSOES", raiz):
+                self.assertEqual(AG._tokens_codex(area, 0), dict(tk_entrada=100, tk_lido=900, tk_saida=20))
+
     def test_cota_codex_na_saida(self):
         agora = datetime(2026, 12, 4, 22)
         self.assertEqual(AG.classificar(1, "You've hit your usage limit. Try again at 1:30 AM.", "codex", agora),

@@ -306,7 +306,7 @@ def processar_minuta(mid, titulo, depois=None):
                 antes = anterior.get("texto", "")
                 instr = AN.instrucao_de("redigir-documento.md", f"{m['numero']} {arq}")
                 try:
-                    codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente)
+                    codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente, finalidade="redacao")  # 2026-12-06.8 (dono)
                     if vigente.descartada:
                         painel.concluir("Minuta descartada.")
                         return

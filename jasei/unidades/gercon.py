@@ -412,7 +412,7 @@ def pre_parecer(digitos, modalidade=""):
                     N._gravar_json_atomico(arq, base)
                     insumos = RT.SaidaVigente(arq)   # repõe a base se rodar_claude repetir a tentativa
                     instrucao = AN.instrucao_de("pre-parecer.md", f"{numero} {arq}")
-                    codigo, saida = AN.rodar_claude(instrucao, painel, vigente=insumos)
+                    codigo, saida = AN.rodar_claude(instrucao, painel, vigente=insumos, finalidade="conferencia")  # 2026-12-06.8 (dono)
                     interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
                     if codigo or interrompida:
                         erro = Q.explicar_claude(codigo or 1, saida)
@@ -665,7 +665,7 @@ def sugestoes_do_claude(dir_rev, data_base):
     publicado = False
     try:
         instrucao = AN.instrucao_de("orcar-projeto.md", f"{dir_rev / 'sugestoes_pedido.json'} {alvo}")
-        codigo, saida = AN.rodar_claude(instrucao, vigente=vigente)
+        codigo, saida = AN.rodar_claude(instrucao, vigente=vigente, finalidade="conferencia")  # 2026-12-06.8 (dono)
         if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida) or not vigente.mudou():
             return {}
         try:

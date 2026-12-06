@@ -1,8 +1,8 @@
-"""2026-12-06.7 (dono): prestação de contas das análises feitas na janela da noite."""
-from collections import defaultdict
+"""2026-12-06.8 (dono): prestação de contas diária e semanal de IA."""
+from collections import Counter, defaultdict
 from datetime import timedelta
 
-from jasei import antigravity as AG, contas_claude as CC, nucleo as N
+from jasei import antigravity as AG, contas_claude as CC, nucleo as N, usuarios as US
 from sei_resumo import formatar_numero
 from sei_texto import so_digitos
 
@@ -10,6 +10,7 @@ TIPOS = {"triagem": "triagem", "completa": "completa", "minuciosa": "aprofundada
          "aprofundada": "aprofundada", "continuação": "continuação", "caixa": "análise da caixa"}
 RESULTADOS = {"ok": "✅ Concluída", "parcial": "🟡 Parcial", "erro": "❌ Erro",
               "indefinido": "❔ Resultado não registrado"}
+RESULTADOS_PROCESSO = {"analise_noite", "analise_processo"}
 FUNDOS = {"minuciosa_fundo", "minuciosa_continua", "minuciosa_virada"}
 CHAMADAS = {"claude", "chamada_ia"}
 TROCAS = {"usar", "troca_auto"}
@@ -23,6 +24,8 @@ def troca(e):
 def leitura(e):
     if e.get("tipo") != "cota" or e.get("ok") is False:
         return {}
+    if e.get("etapa") in ("consumo", "janela_aberta"):
+        return {}
     uso = CC._resumo_uso_troca(e)
     for campo in ("sessao", "semana"):
         if e.get(campo) is not None:
@@ -32,13 +35,13 @@ def leitura(e):
 
 def tipo_analise(e):
     tipo, comando = e.get("tipo"), (e.get("comando") or "").lower()
-    if tipo == "analise_noite" and e.get("processo"):
+    if tipo in RESULTADOS_PROCESSO and e.get("processo"):
         return e.get("analise") or "completa"
     if e.get("processo") and (tipo in FUNDOS or (tipo == "rotina" and e.get("etapa") == "minuciosa")):
         return e.get("analise") or "aprofundada"
     if tipo == "chamada_ia" and (e.get("analise") or comando.startswith("analisar") or comando == "atualizar-analise.md"):
         return e.get("analise") or ("aprofundada" if "minucios" in comando else "completa")
-    if tipo == "claude" and (e.get("analise") or e.get("chamada") in ("analise", "minuciosa", "caixa", "triagem")
+    if tipo == "claude" and (e.get("finalidade") in ("analise", "triagem") or e.get("analise") or e.get("chamada") in ("analise", "minuciosa", "caixa", "triagem")
                              or comando.startswith(("analis", "triag", "faça a análise"))):
         return e.get("analise") or {"minuciosa": "aprofundada", "caixa": "caixa",
                                    "triagem": "triagem"}.get(e.get("chamada"), "completa")
@@ -62,7 +65,10 @@ def _motivo(e):
         return "passou do prazo"
     if e.get("parado"):
         return "interrompida"
-    return str(e.get("motivo") or "")[:120]
+    # Mostra apenas motivos operacionais conhecidos. O histórico pode conter texto de saída da IA.
+    motivo = e.get("motivo")
+    return motivo if motivo in ("comando negado", "passou do prazo", "fim da janela da noite",
+                                "teto da análise", "interrompida", "limite do plano") else ""
 
 
 def _resultado(e):
@@ -73,20 +79,144 @@ def _resultado(e):
     return "indefinido"
 
 
+FINALIDADES = {
+    "analise": "🧠 Análises", "triagem": "📥 Triagens de entrada",
+    "pergunta": "💬 Pergunte", "pensar": "💬 Pensar junto", "dom": "📰 Diário Oficial",
+    "redacao": "📝 Redação de documentos", "revisao": "🔎 Revisões",
+    "conferencia": "📐 Conferências", "plano": "📋 Leitura do plano",
+    "janela": "⏳ Abertura de janela", "melhoria": "🔎 Avaliação e melhorias",
+    "outros": "Outros",
+}
+CAMPOS_TOKENS = ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida")
+
+
+def finalidade(e):
+    if e.get("finalidade"):
+        return e["finalidade"] if e["finalidade"] in FINALIDADES else "outros"
+    if e.get("chamada") in FINALIDADES:
+        return e["chamada"]
+    tipo = e.get("tipo")
+    comando = (e.get("comando") or "").lower()
+    tarefa = (e.get("tarefa") or "").lower()
+    if tipo == "pergunta" or comando == "consulta":
+        return "pergunta"
+    if e.get("chamada") == "ponto" or "confer" in comando or "confer" in tarefa:
+        return "conferencia"
+    if "triag" in comando or "processo novo" in tarefa:
+        return "triagem"
+    if comando.startswith(("redij", "redig")):
+        return "redacao"
+    if comando.startswith("revis"):
+        return "revisao"
+    if tipo_analise(e) or e.get("chamada") in ("caixa", "minuciosa", "documento"):
+        return "analise"
+    return "outros"
+
+
+def _chamada(e):
+    tipo = e.get("tipo")
+    if e.get("executada") is False:
+        return False
+    return (tipo in CHAMADAS or tipo == "pergunta"
+            or tipo in FUNDOS and e.get("motor") != "gemini" and e.get("processo")
+            and e.get("resultado") not in ("reservada", "pulado")
+            or tipo == "cota" and e.get("etapa") == "janela_aberta")
+
+
+def relevante(e):
+    return (e.get("tipo") in CHAMADAS | FUNDOS | RESULTADOS_PROCESSO | {"cota", "conta_claude", "pergunta", "claude_reservado", "dom"}
+            or e.get("tipo") == "rotina" and e.get("etapa") in ("inicio", "minuciosa"))
+
+
+def _tipo_consumo(e):
+    tipo = e.get("tipo")
+    if tipo == "cota" and e.get("etapa") == "janela_aberta":
+        return "janela"
+    if tipo in FUNDOS:
+        return "minuciosa"
+    return e.get("chamada") or e.get("finalidade") or tipo
+
+
+def _sonda_historica(e):
+    # As leituras antigas do Claude registravam a medição, mas o campo consumo era da tarefa anterior.
+    return (e.get("tipo") == "cota" and e.get("etapa") == "leitura_auto" and "depois" in e
+            and e.get("ok") is True and not e.get("detalhado"))
+
+
+def _preparar(eventos, ativo):
+    """Concilia o consumo auxiliar histórico com a chamada correspondente da mesma conta."""
+    dados, consumos, consultas = [], defaultdict(list), defaultdict(list)
+    for e in eventos:
+        if troca(e):
+            ativo = e["para"]
+        if e.get("tipo") == "cota" and e.get("etapa") == "consumo":
+            if e.get("detalhado"):
+                continue
+            item = dict(e)
+            consumos[_tipo_consumo(e)].append(item)
+            dados.append(item)
+        elif _sonda_historica(e):
+            dados.append(dict(t=e["t"], tipo="chamada_ia", finalidade="plano", chat=0,
+                              conta=e.get("conta") or ativo, modelo="haiku", resultado="ok"))
+        elif _chamada(e):
+            item = dict(e)
+            if e.get("tipo") != "chamada_ia" and not e.get("conta"):
+                item["conta"] = ativo
+            dados.append(item)
+            if e.get("comando") == "consulta" and not e.get("finalidade"):
+                consultas[e.get("conta")].append(item)
+        else:
+            dados.append(e)
+
+    for e in dados:
+        if not _chamada(e) or e.get("comando") == "consulta" and not e.get("finalidade"):
+            continue
+        custo = e.get("consumo")
+        em = CC._hora(e["t"])
+        candidatos = [(abs((em - CC._hora(c["t"])).total_seconds()), c)
+                      for c in consumos.get(_tipo_consumo(e), ())
+                      if not c.get("_conciliado") and isinstance(c.get("consumo"), (int, float))
+                      and (not e.get("conta") or e["conta"] == c.get("conta"))
+                      and (custo is None or abs(custo - c["consumo"]) < 0.0001)]
+        if candidatos:
+            intervalo, consumo = min(candidatos, key=lambda item: item[0])
+            if intervalo <= 5:
+                consumo["_conciliado"] = True
+                if custo is None:
+                    e["consumo"] = consumo["consumo"]
+                if not e.get("conta"):
+                    e["conta"] = consumo.get("conta")
+        if finalidade(e) in ("pergunta", "pensar") and isinstance(e.get("segundos"), (int, float)):
+            comeco = em - timedelta(seconds=e["segundos"])
+            marcadores = [c for conta in (e.get("conta"), None, "")
+                          for c in consultas.get(conta, ()) if not c.get("_conciliado")
+                          and comeco - timedelta(seconds=2) <= CC._hora(c["t"]) <= em]
+            if marcadores:
+                max(marcadores, key=lambda c: c["t"])["_conciliado"] = True
+    return [e for e in dados if not e.get("_conciliado")]
+
+
 def _agrupar(eventos, ativo):
     analises, gastos, pendentes, por_processo, lotes = [], defaultdict(list), defaultdict(list), {}, defaultdict(list)
     for e in eventos:
         if troca(e):
             ativo = e["para"]
-        rotulo = tipo_analise(e)
-        if not rotulo:
-            continue
         tipo = e["tipo"]
+        uso = _chamada(e) or tipo == "cota" and e.get("etapa") == "consumo"
+        fim_analise = tipo not in CHAMADAS and tipo_analise(e)
+        rotulo = tipo_analise(e) if fim_analise or finalidade(e) in ("analise", "triagem") else ""
+        if not uso and (not rotulo or tipo in CHAMADAS):
+            continue
         if e.get("resultado") in ("pulado", "reservada") and tipo in FUNDOS:
             continue
         chave = _processo(e)
         pid = e.get("conta")
         dados = {**e, "analise": rotulo, "resultado": _resultado(e), "motivo": _motivo(e)}
+        dados["finalidade"] = finalidade(e)
+        if uso and not rotulo:
+            dados["conta"] = pid or SEM_CONTA
+            gastos[dados["conta"]].append(dados)
+            continue
         if tipo in CHAMADAS:
             if not pid and tipo == "claude":
                 pid = ativo
@@ -124,18 +254,30 @@ def _agrupar(eventos, ativo):
                         and CC._hora(e["t"]) - CC._hora(c["t"]) <= tolerancia), None)
         if chamada:
             analises.remove(chamada)
+            chamada["_processo_confirmado"] = dados
+            if tipo in FUNDOS:
+                chamada["automatico"] = True
+            for campo in ("chat", "modelo", "consumo", *CAMPOS_TOKENS):
+                if dados.get(campo) is None:
+                    dados[campo] = chamada.get(campo)
+                elif chamada.get(campo) is None:
+                    chamada[campo] = dados[campo]
             dados["motivo"] = dados["motivo"] or chamada["motivo"]
             if chamada["analise"] == "continuação":
                 dados["analise"] = chamada["analise"]
             if dados.get("segundos") is None:
                 dados["segundos"] = chamada.get("segundos")
+            if chamada.get("segundos") is None:
+                chamada["segundos"] = dados.get("segundos")
         conta_claude = ativo if e.get("motor") != "gemini" else None
         dados["conta"] = pid or (chamada and chamada["conta"]) or conta_claude or SEM_CONTA
-        if tipo == "analise_noite" and not chamada:
-            lotes[chave[0], dados["conta"]].append(dados)
-        if tipo not in CHAMADAS and (not chamada or "tk_entrada" not in chamada):
-            if any(k.startswith("tk_") or k == "consumo" for k in dados):
-                gastos[dados["conta"]].append(dados)
+        if tipo in RESULTADOS_PROCESSO and not chamada:
+            if e.get("lote") or tipo == "analise_noite" and "finalidade" not in e:
+                lotes[chave[0], dados["conta"]].append(dados)
+            elif not uso:
+                continue
+        if not chamada and (uso or tipo in FUNDOS and e.get("motor") != "gemini"):
+            gastos[dados["conta"]].append(dados)
         por_processo[chave] = dados
         analises.append(dados)
     return analises, gastos
@@ -157,39 +299,35 @@ def _pct(valor):
     return f"{valor * 100:.0f} %" if isinstance(valor, (int, float)) else "não lido"
 
 
-def _gasto(eventos, consumos):
+def _gasto(eventos):
     campos = (("tk_entrada", "de entrada"), ("tk_gravado", "gravados no cache"),
               ("tk_lido", "lidos do cache"), ("tk_saida", "de saída"))
     tokens = [f"{_tokens(sum(numeros))} {rotulo}" for campo, rotulo in campos
               if (numeros := [e[campo] for e in eventos if isinstance(e.get(campo), (int, float))])]
-    custo = [e["consumo"] for e in eventos if isinstance(e.get("consumo"), (int, float))] + consumos
+    custo = [e["consumo"] for e in eventos if isinstance(e.get("consumo"), (int, float))]
     return ["Tokens: " + (" · ".join(tokens) if tokens else "não informado"),
             "Custo estimado: " + (f"US$ {_numero(sum(custo), 2)}" if custo else "não informado")]
-
-
-def _consumo_sem_chamada(eventos, gastos):
-    """O registro de cota pode repetir o custo informado pela chamada."""
-    por_conta = defaultdict(list)
-    valores = [e for grupo in gastos.values() for e in grupo if isinstance(e.get("consumo"), (int, float))]
-    for e in eventos:
-        custo = e.get("consumo")
-        if (e.get("tipo") != "cota" or e.get("etapa") != "consumo" or not isinstance(custo, (int, float))
-                or e.get("chamada") not in (None, "minuciosa", "analise", "caixa", "triagem")):
-            continue
-        duplicado = next((c for c in valores if abs(c["consumo"] - custo) < 0.0001
-                          and abs(CC._hora(c["t"]) - CC._hora(e["t"])) <= timedelta(seconds=5)), None)
-        if duplicado:
-            valores.remove(duplicado)
-        elif e.get("conta"):
-            por_conta[e["conta"]].append(custo)
-    return por_conta
 
 
 def _janela(virada, inicio, fim):
     return virada and virada > inicio and virada - timedelta(hours=5) < fim
 
 
-def _janelas(pid, leituras, eventos, trocas, inicio, fim):
+def _paradas(pid, trocas, chamadas, eventos):
+    paradas = {}
+    for e in (*chamadas, *eventos, *trocas):
+        if e.get("tipo") == "claude_reservado" or e.get("de") == pid or e.get("limite") is True:
+            if (e.get("de") or e.get("conta")) != pid:
+                continue
+            motivo = str(e.get("motivo") or e.get("por") or "").lower()
+            causa = ("teto do dia" if "teto do dia" in motivo else "teto" if "teto" in motivo else
+                     "limite" if "limite" in motivo or e.get("limite") else "")
+            if causa:
+                paradas[e["t"][:16], causa] = CC._hora(e["t"])
+    return paradas
+
+
+def _janelas(pid, leituras, eventos, trocas, inicio, fim, chamadas):
     pausas, janelas = defaultdict(list), defaultdict(list)
     for em, uso in leituras:
         virada = CC._hora(uso.get("sessao_reinicia"))
@@ -200,24 +338,22 @@ def _janelas(pid, leituras, eventos, trocas, inicio, fim):
             virada = CC._hora(e.get("reiniciou_em"))
             if _janela(virada, inicio, fim):
                 janelas.setdefault(virada, [])
-    for e in trocas:
-        motivo = e.get("motivo") or e.get("por") or ""
-        if e.get("de") != pid or ("teto" not in motivo.lower() and "limite" not in motivo.lower()):
-            continue
-        em = CC._hora(e["t"])
+    sem_janela = []
+    for (_, causa), em in sorted(_paradas(pid, trocas, chamadas, eventos).items()):
         for virada in sorted(janelas):
             if virada - timedelta(hours=5) <= em < virada:
-                causa = "teto" if "teto" in motivo.lower() else "limite"
-                if "teto do dia" in motivo.lower():
-                    causa = "teto do dia"
                 pausas[virada].append(f"parou no {causa} às {em:%H:%M}")
                 break
+        else:
+            sem_janela.append(f"Parou no {causa} às {em:%H:%M}")
     linhas = []
     for virada, medidas in sorted(janelas.items()):
         pico = max((pct for _, pct in medidas if isinstance(pct, (int, float))), default=None)
+        if not pico and not pausas[virada]:
+            continue                     # janela sem uso: só ruído (leituras de outras contas criavam janelas 0 %)
         linha = f"{virada - timedelta(hours=5):%H:%M}–{virada:%H:%M} · pico {_pct(pico)}"
         linhas.append(" · ".join([linha, *dict.fromkeys(pausas[virada])]))
-    return linhas
+    return linhas + sem_janela
 
 
 def _formatar_analise(e):
@@ -233,27 +369,78 @@ def _formatar_analise(e):
         linha += f" · {minutos} min {resto:02d} s" if minutos else f" · {resto} s"
     else:
         linha += " · duração não registrada"
+    if e.get("modelo"):
+        linha += f" · {N.esc(e['modelo'])}"
+    if isinstance(e.get("consumo"), (int, float)):
+        linha += f" · US$ {_numero(e['consumo'], 2)}"
     if e["motivo"]:
         linha += f" · {N.esc(e['motivo'])}"
     return linha
 
 
-def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), identidade_claude=None, identidade_outras=None):
-    """Monta blocos HTML que podem ser paginados nos divisores do Telegram."""
+def _pessoa(e, usuarios):
+    chat = e.get("chat")
+    if chat is not None:
+        if not chat:
+            return "🤖 automático"
+        nome = usuarios.get(str(chat), {}).get("nome")
+        return nome or ("Administrador" if str(chat) == str(N.CHAT_ID) else "Pessoa não cadastrada")
+    if e.get("rotina") or e.get("automatico") or e.get("tipo") in FUNDOS | {"analise_noite"}:
+        return "🤖 automático"
+    return "Pessoa não registrada"
+
+
+def _total(eventos):
+    tokens = [e[k] for e in eventos for k in CAMPOS_TOKENS if isinstance(e.get(k), (float, int))]
+    custos = [e["consumo"] for e in eventos if isinstance(e.get("consumo"), (float, int))]
+    tk = f"{_tokens(sum(tokens))} tokens" if tokens else "tokens não informados"
+    usd = f"US$ {_numero(sum(custos), 2)}" if custos else "custo não informado"
+    return f"{_numero(len(eventos), 0)} · {tk} · {usd}"
+
+
+def _grupos(eventos, chave):
+    grupos = defaultdict(list)
+    for e in eventos:
+        grupos[chave(e)].append(e)
+    return sorted(grupos.items(), key=lambda par: (-len(par[1]), par[0]))
+
+
+def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal=False,
+           identidade_claude=None, identidade_outras=None, usuarios=None):
+    """Monta blocos HTML pagináveis para o administrador."""
     identidade_claude = identidade_claude or CC.identidade
     identidade_outras = identidade_outras or AG.identidade
     ordem = sorted(eventos, key=lambda e: e["t"])
     ativo = next((e["para"] for e in reversed(anteriores) if troca(e)), None)
-    analises, gastos = _agrupar(ordem, ativo)
-    if not analises:
+    analises, gastos = _agrupar(_preparar(ordem, ativo), ativo)
+    chamadas = [e for grupo in gastos.values() for e in grupo]
+    if not chamadas:
         return []
-    custos = _consumo_sem_chamada(ordem, gastos)
+    if usuarios is None:
+        usuarios = US.ler_usuarios()["usuarios"]
+    nomes = {p["id"]: f"Claude · {p.get('nome') or CC.nome(p['id'])}" for p in registro.get("perfis", [])}
+    nomes.update({pid: c["nome"] for pid, c in AG.CONTAS.items()})
     por_conta = defaultdict(list)
     for e in analises:
         por_conta[e["conta"]].append(e)
 
-    nomes = {p["id"]: f"Claude · {p.get('nome') or CC.nome(p['id'])}" for p in registro.get("perfis", [])}
-    nomes.update({pid: c["nome"] for pid, c in AG.CONTAS.items()})
+    def por_modelo(e):
+        return e.get("modelo") or AG.CONTAS.get(e.get("conta"), {}).get("modelo") or "Modelo não registrado"
+
+    titulo = (f"📅 <b>Uso de IA · semana {inicio:%d/%m} → {fim:%d/%m}</b>" if semanal else
+              f"📊 <b>Uso de IA · {inicio:%d/%m %H:%M} → {fim:%d/%m %H:%M}</b>")
+    resumo = [titulo, "", f"<b>Total de chamadas</b> · {_total(chamadas)}"]
+    resumo.extend(f"{FINALIDADES[rotulo]} · {_total(grupo)}"
+                  for rotulo, grupo in _grupos(chamadas, lambda e: e["finalidade"]))
+    blocos = ["\n".join(resumo)]
+    pessoas = ["👤 <b>Por pessoa</b>"]
+    for pessoa, grupo in _grupos(chamadas, lambda e: _pessoa(e, usuarios)):
+        pessoas.append(f"{N.esc(pessoa)} · {_total(grupo)}")
+        for rotulo, itens in _grupos(grupo, lambda e: e["finalidade"]):
+            if rotulo in ("pergunta", "pensar"):
+                pessoas.append(f"   ↳ {FINALIDADES[rotulo]} · {_total(itens)}")   # sub-item da pessoa
+    blocos.append("\n".join(pessoas))
+
     leituras = defaultdict(list)
     for e in (*anteriores, *ordem):
         if e.get("conta") and (uso := leitura(e)):
@@ -267,60 +454,95 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), identid
                 trocas[chave] = e
     for t in registro.get("trocas") or []:
         em = CC._hora(t.get("em"))
-        if em and inicio <= em <= fim:
+        if em and inicio <= em < fim:
             trocas[t["em"][:16], t.get("de"), t["para"]] = {**t, "t": t["em"]}
     trocas = sorted(trocas.values(), key=lambda e: e["t"])
     uso_fim = registro.get("uso") or {}
-    blocos = [f"📊 <b>Uso das contas · noite de {inicio:%d/%m}</b>"]
-    for pid in dict.fromkeys([*nomes, *por_conta, *gastos, *custos, *leituras, *uso_inicio, *uso_fim]):
+    for pid in dict.fromkeys([*gastos, *por_conta]):
         medidas = leituras[pid].copy()
-        antes, depois = {}, {}
+        antes = {}
         for em, uso in medidas:
-            if em < inicio:
+            if em <= inicio:
                 antes.update(uso)
         antes.update(uso_inicio.get(pid, {}))
-        depois.update(antes)
+        depois = dict(antes)
         for em, uso in medidas:
-            if inicio <= em <= fim:
-                for chave, valor in uso.items():
-                    antes.setdefault(chave, valor)
+            if inicio < em <= fim:
                 depois.update(uso)
         final = uso_fim.get(pid, {})
         lido = CC._hora(final.get("lido_em"))
-        if (not lido or lido >= inicio) and final:
+        if lido and inicio <= lido <= fim and lido >= max((em for em, _ in medidas), default=inicio):
             depois.update(final)
-            if not lido or lido <= fim:
-                medidas.append((lido or fim, final))
-        if uso_inicio.get(pid):
-            medidas.append((inicio, uso_inicio[pid]))
-        mudou = any(antes.get(k) is not None and antes.get(k) != depois.get(k) for k in
-                    ("sessao_pct", "semana_pct", "sessao_reinicia", "semana_reinicia"))
-        if not (por_conta[pid] or gastos[pid] or custos[pid] or mudou):
-            continue
+            medidas.append((lido, final))
         nome = nomes.get(pid, pid)
         ident = identidade_outras if pid in AG.CONTAS else identidade_claude
         email = (ident(pid) or {}).get("email") if pid in nomes else ""
-        linhas = [f"<b>{N.esc(nome)}</b>", f"Login: {N.esc(email or 'não lido')}"]
-        linhas += _gasto(gastos[pid], custos[pid])
-        linhas.append(f"5 h: {_pct(antes.get('sessao_pct'))} → {_pct(depois.get('sessao_pct'))}")
-        semana = depois.get("semana_pct")
-        virada = CC._hora(depois.get("semana_reinicia"))
-        restante = f" · restam {_pct(max(0, 1 - semana))}" if isinstance(semana, (int, float)) else ""
-        if restante and virada:
-            restante += f" até {virada:%d/%m %H:%M}"
-        linhas.append(f"Semana: {_pct(antes.get('semana_pct'))} → {_pct(semana)}{restante}")
-        linhas += _janelas(pid, medidas, ordem, trocas, inicio, fim)
-        # as tentativas de troca de 20 em 20 min só poluíam; os processos ficam no bloco da própria conta
-        processos = [_formatar_analise(e) for e in por_conta[pid]]
-        blocos.append("\n".join(linhas + ([""] + processos[:15] if processos else [])))
-        for i in range(15, len(processos), 15):
-            blocos.append("\n".join(processos[i:i + 15]))
+        grupo = gastos[pid]
+        linhas = [f"<b>{N.esc(nome)}</b>", f"Login: {N.esc(email or 'não lido')}",
+                  f"Chamadas · {len(grupo)}"]
+        linhas.extend(f"{FINALIDADES[rotulo]} · {len(itens)}"
+                      for rotulo, itens in _grupos(grupo, lambda e: e["finalidade"]))
+        if grupo:
+            linhas.append("Pessoas · " + " · ".join(f"{N.esc(p)} ({len(itens)})"
+                                                   for p, itens in _grupos(grupo, lambda e: _pessoa(e, usuarios))))
+        linhas.append("Modelos · " + " · ".join(f"{N.esc(m)} ({len(itens)})"
+                                              for m, itens in _grupos(grupo, por_modelo)))
+        linhas += _gasto(grupo)
+        duracoes = [e["segundos"] for e in grupo if isinstance(e.get("segundos"), (int, float))]
+        if duracoes:
+            linhas.append(f"Duração registrada · {N.duracao(sum(duracoes))}")
+        resultados_conta = Counter(e.get("_processo_confirmado", e)["resultado"] for e in grupo)
+        linhas.append(f"Chamadas por resultado · {resultados_conta['ok']} concluídas"
+                      f" · {resultados_conta['parcial']} parciais · {resultados_conta['erro']} com erro"
+                      f" · {resultados_conta['indefinido']} sem registro")
+        if not semanal:
+            linhas.append(_medida("5 h", "sessao", antes, depois))
+        linhas.append(_medida("Semana", "semana", antes, depois))
+        if semanal:
+            paradas = _paradas(pid, trocas, grupo, ordem)
+            linhas.append(f"Teto ou limite · {len(paradas)}")
+        else:
+            linhas += _janelas(pid, medidas, ordem, trocas, inicio, fim, grupo)
+        blocos.append("\n".join(linhas))
+        if not semanal:
+            processos = [_formatar_analise(e) for e in por_conta[pid] if _processo(e)[1]]
+            blocos.extend("\n".join(processos[i:i + 15]) for i in range(0, len(processos), 15))
 
-    parada = "fim da janela da noite"
-    for e in ordem:
-        if e["tipo"] == "uso_noite_parada" or (e["tipo"] == "rotina" and e.get("etapa") == "minuciosas_fim"):
-            parada = e.get("motivo") or "fim da janela da noite"
-    concluidas = sum(e["resultado"] == "ok" for e in analises)
-    blocos.append(f"{N.plural(len(analises), 'análise', 'análises')} · {concluidas} concluídas\n"
-                  f"Encerramento: {N.esc(parada[:160])}")
+    resultados = Counter(e["resultado"] for e in analises)
+    if analises:
+        blocos.append(f"🧠 Análises · {resultados['ok']} concluídas · {resultados['parcial']} parciais"
+                      f" · {resultados['erro']} com erro · {resultados['indefinido']} sem resultado registrado")
+    if semanal:
+        blocos.append("\n".join(["<b>Por modelo</b>", *(f"{N.esc(m)} · {_total(g)}"
+                                                       for m, g in _grupos(chamadas, por_modelo))]))
+        dias = ["<b>Por dia</b>"]
+        for i in range(7):
+            dia = inicio + timedelta(days=i)
+            dia_fim = dia + timedelta(days=1)
+            grupo = [e for e in chamadas if dia <= CC._hora(e["t"]) < dia_fim]
+            concluidas = sum(e["resultado"] == "ok" and dia <= CC._hora(e["t"]) < dia_fim for e in analises)
+            custos = [e["consumo"] for e in grupo if isinstance(e.get("consumo"), (int, float))]
+            custo = f"US$ {_numero(sum(custos), 2)}" if custos or not grupo else "custo não informado"
+            dias.append(f"{dia:%d/%m} · {N.plural(len(grupo), 'chamada')} · {custo} · "
+                        f"{N.plural(concluidas, 'análise concluída', 'análises concluídas')}")
+        blocos.append("\n".join(dias))
+        custos_processos = defaultdict(float)
+        for e in chamadas:
+            processo = _processo(e.get("_processo_confirmado", e))
+            if e.get("analise") and processo[1] and isinstance(e.get("consumo"), (int, float)):
+                custos_processos[processo] += e["consumo"]
+        caros = sorted(custos_processos.items(), key=lambda item: item[1], reverse=True)[:5]
+        if caros:
+            blocos.append("\n".join(["<b>Processos com maior custo registrado</b>",
+                                      *(f"<code>{N.esc(formatar_numero(numero))}</code> · US$ {_numero(custo, 2)}"
+                                        for (_, numero), custo in caros)]))
     return blocos
+
+
+def _medida(rotulo, campo, antes, depois):
+    pct = depois.get(f"{campo}_pct")
+    virada = CC._hora(depois.get(f"{campo}_reinicia"))
+    restante = f" · restam {_pct(max(0, 1 - pct))}" if isinstance(pct, (int, float)) else ""
+    if virada:
+        restante += f" · vira {virada:%d/%m %H:%M}"
+    return f"{rotulo}: {_pct(antes.get(f'{campo}_pct'))} → {_pct(pct)}{restante}"

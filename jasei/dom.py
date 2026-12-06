@@ -62,7 +62,7 @@ def dom_pode_ler(chat=None):
     return US.permitido(US.nivel_de(chat or N.chat_atual()), comando="/varrer")
 
 
-def dom_claude(instrucao, texto, modelo=None, acum=None):
+def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None):
     """Uma parte da leitura do Diário: o texto vai pela entrada padrão e o Claude responde sem ferramentas.
     Respeita o limite do plano (cota_permite, sem o teto da janela de 5 h) e registra o consumo como "dom"."""
     if DOM["parar"] or N.KILL["ativo"]:
@@ -73,7 +73,8 @@ def dom_claude(instrucao, texto, modelo=None, acum=None):
     # regra do dono (24/11/2026): o Diário não entra no teto de 70 % da janela de 5 h; limite real e semanal valem
     pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("dom"), ignorar_janela=True)
     if not pode:
-        N.evento("claude_reservado", comando="dom", motivo=motivo)
+        N.evento("claude_reservado", motivo=motivo, finalidade="dom", conta=CC.ativo(),
+                 chat=N.chat_de_ia() if chat is None else chat)
         return False, f"COTA_RESERVADA: {motivo}"
     PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)
     modelo = modelo or N.DOM_MODELO or N.CLAUDE_MODELO
@@ -110,8 +111,9 @@ def dom_claude(instrucao, texto, modelo=None, acum=None):
         acum["saida"] = acum.get("saida", 0) + int(tk.get("tk_saida") or 0)
         acum["segundos"] = acum.get("segundos", 0.0) + (time.time() - inicio)
         acum["chamadas"] = acum.get("chamadas", 0) + 1
-    Q.registrar_uso_claude(inicio, resposta, lim, custo, "dom")
-    N.evento("claude", comando="dom", segundos=round(time.time() - inicio), codigo=codigo, limite=lim, chamada="dom",
+    Q.registrar_uso_claude(inicio, resposta, lim, custo, "dom", detalhado=True)
+    # 2026-12-06.8 (dono): cada parte do Diário recebe a autoria do pedido.
+    N.evento("claude", finalidade="dom", chat=N.chat_de_ia() if chat is None else chat, segundos=round(time.time() - inicio), codigo=codigo, limite=lim, chamada="dom",
            consumo=custo, modelo=modelo or "", conta=getattr(AN.USO_MODELO, "conta", ""), **AN.tokens_ultimos())
     if DOM["parar"]:
         return False, "parado a pedido"
@@ -493,8 +495,10 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
             N.editar(painel["msg"], texto, botoes=parar, so_editar=True)
         painel["ultima"] = time.time()
 
-    res = dm.ler_completo(eds, pedido, palavras, dom_claude, progresso, parar=lambda: DOM["parar"], refazer=refazer)
-    N.evento("dom", pedido=pedido[:60], dia=dia.isoformat(), ok=res["ok"], parou=res.get("parou", "")[:120],
+    chat = 0 if automatico else N.chat_de_ia()
+    res = dm.ler_completo(eds, pedido, palavras, lambda i, t: dom_claude(i, t, chat=chat),
+                          progresso, parar=lambda: DOM["parar"], refazer=refazer)
+    N.evento("dom", finalidade="dom", chat=chat, dia=dia.isoformat(), ok=res["ok"], parou=res.get("parou", "")[:120],
            lidos=res["cobertura"]["lidos"], atos=res["cobertura"]["atos"], reaproveitada=res.get("reaproveitada"))
     if not res["ok"]:
         if automatico:                           # sem aviso: o relógio tenta de novo e só avisa no fim do dia

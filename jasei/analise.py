@@ -864,13 +864,21 @@ def aguardar_memoria(corte, painel=None, nome="", *, parar=None):
 
 
 def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, *,
-                 lote_noite=None, processo=None, alternativas=None):
+                 lote_noite=None, processo=None, alternativas=None, finalidade=None):
     """Chamada ao Claude Code. Na rotina da noite, se o limite do plano acabar, espera o reinício
     (ou ROTINA_ESPERA_LIMITE_MIN) e tenta de novo, continuando de onde parou. Entre ROTINA_HORA e
     COTA_LIVRE_AS, não chama o Claude se isso deixar a janela das COTA_LIVRE_AS sem a folga combinada.
     Com o limite esgotado (horário de reinício conhecido), não chama: devolve COTA_RESERVADA na hora."""
     comando = instrucao.split("\n", 1)[0][:80]
     tipo = tipo or tipo_da_instrucao(instrucao)
+    # 2026-12-06.8 (dono): identifica o uso sem registrar texto do pedido no evento.
+    if finalidade is None and lote_noite:
+        finalidade = "triagem" if lote_noite[0] == "triagem" else "analise"
+    if finalidade is None:
+        finalidade = ("conferencia" if comando.lower().startswith(("confira", "confer")) else
+                      "triagem" if tipo == "triagem" else
+                      "analise" if tipo in ("analise", "minuciosa", "caixa", "documento") else tipo)
+    chat = N.chat_de_ia()
     cortes = 0
     pedido_ia = getattr(CLAUDE_PEDIDO, "valor", None)
     while True:
@@ -898,10 +906,8 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
         if not pode:
             ADM.observar("chamada_claude", tipo_sombra, False, perfil, motivo,
                          previsto=previsto, processo=processo, escopo=escopo)
-            if lote_noite:
-                registrar_lote_da_noite(lote_noite, "", None)
-            N.evento("claude_reservado", comando=comando, motivo=motivo, tarefa=N.tarefa_atual().nome,
-                   rotina=RT.ROTINA.get("em_curso", False))
+            N.evento("claude_reservado", motivo=motivo, tarefa=N.tarefa_atual().nome,
+                   rotina=RT.ROTINA.get("em_curso", False), conta=perfil, finalidade=finalidade, chat=chat)
             return -3, f"COTA_RESERVADA: {motivo}"
         inicio = time.time()
         USO_MODELO.conta = perfil
@@ -920,15 +926,16 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
                 codigo = 1
                 if teto:
                     saida = "budget: " + saida
+        executada = codigo != -3 or saida == "Fim do horário da rotina."
         if codigo != -3 and (codigo != -1 or time.time() - inicio > 10):
-            Q.registrar_uso_claude(inicio, saida, lim, custo, tipo)
+            Q.registrar_uso_claude(inicio, saida, lim, custo, tipo, detalhado=True)
         # 2026-12-06.7 (dono): liga a chamada e seu consumo ao resultado do processo.
         motivo = ("teto da análise" if teto else "passou do prazo" if saida.startswith("passou de ")
                   else "fim da janela da noite" if saida == "Fim do horário da rotina." else "")
-        N.evento("claude", comando=comando, processo=processo, motivo=motivo,
+        N.evento("claude", processo=processo, motivo=motivo, finalidade=finalidade, chat=chat,
                  segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
                tarefa=N.tarefa_atual().nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
-               conta=conta_chamada, modelo=getattr(USO_MODELO, "nome", ""), **tokens_ultimos())
+               conta=conta_chamada, modelo=getattr(USO_MODELO, "nome", ""), executada=executada, **tokens_ultimos())
         # 2026-12-06.4 (dono): uma chamada aceita pelo Claude confirma a volta, mesmo sem troca.
         if codigo == 0 and not Q.limite_do_plano(saida):
             CC.avisar_volta_claude()
@@ -1223,8 +1230,7 @@ def _agy_sem_analise(area, ia="Gemini"):
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
                             processo_travado=False, pedido_ia=None, so_gemini=False):
     # 2026-12-06.7 (dono): distingue saída gravada de uma chamada que apenas terminou com código zero.
-    if not RT.ROTINA.get("em_curso") and not dentro_da_rotina():
-        return _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, {}, so_gemini=so_gemini)
+    evento_resultado = "analise_noite" if RT.ROTINA.get("em_curso") else "analise_processo"
     dados = {"analise": "aprofundada" if comando == "analisar-minucioso.md" else "completa", "conta": ""}
     inicio = time.monotonic()
     ok, erro = False, ""
@@ -1233,7 +1239,8 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                                            so_gemini=so_gemini)
         return ok, erro
     finally:
-        N.evento("analise_noite", processo=numero, resultado="ok" if ok else "parcial" if erro == "parcial" else "erro",
+        N.evento(evento_resultado, processo=numero, finalidade="analise", chat=N.chat_de_ia(),
+                 resultado="ok" if ok else "parcial" if erro == "parcial" else "erro",
                  segundos=round(time.monotonic() - inicio), **dados)
 
 
@@ -1346,7 +1353,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                         return False, Q.explicar_claude(codigo, saida)
                     # 2026-12-06.7 (dono): a troca de motor não apaga a falha da primeira conta.
                     if registrar_noite:
-                        N.evento("analise_noite", processo=numero, resultado="erro", **dados)
+                        N.evento("analise_noite" if RT.ROTINA.get("em_curso") else "analise_processo",
+                                 processo=numero, resultado="erro", finalidade="analise", chat=N.chat_de_ia(), **dados)
                     dados.pop("motivo", None)
                     motor = "claude"
                     vigente.preservar_analise_simples = minuciosa
@@ -1364,7 +1372,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                 with usar_claude_pedido(pedido_ia):
                     codigo, saida = rodar_claude(instrucao, painel, "minuciosa" if minuciosa else "analise",
                                                 manual=manual, vigente=vigente,
-                                                processo=f"{sei_unidades.ativa()}:{numero}",
+                                                processo=f"{sei_unidades.ativa()}:{numero}", finalidade="analise",
                                                 alternativas=alternativas)
                 dados["conta"] = USO_MODELO.conta
             interrompida = (N.tarefa_atual().parar or N.KILL["ativo"]
@@ -1889,7 +1897,8 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
     instrucao = instrucao_de(comando, argumento, arq.parent)
     vigente = RT.SaidaVigente(arq)
     try:
-        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
+        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente,
+                                     finalidade="conferencia" if comando.startswith("conferir") else "revisao")
         interrompida = N.tarefa_atual().parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
         if codigo or interrompida:
             vigente.restaurar()
@@ -1949,7 +1958,8 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                     vigente = RT.AnaliseVigente(pasta_atual / "analise.json", preservar_analise_simples=False)
                     entrada = vigente.calculos[0]
                     try:
-                        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente)
+                        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente,
+                                                    finalidade="conferencia")
                         interrompida = N.tarefa_atual().parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
                         if codigo or interrompida or not entrada.mudou() or not cobertura_integral_vigente(pasta_atual):
                             vigente.restaurar()
@@ -2307,12 +2317,12 @@ def registrar_lote_da_noite(lote, conta, inicio):
         if resultado == "ok":
             alvos.remove((numero, pasta))  # numa nova tentativa, a análise já gravada fica com a conta que a fez
         if resultado == "ok" or not somente_gravadas:
-            N.evento("analise_noite", processo=numero, analise=profundidade, conta=conta, resultado=resultado)
+            evento = "analise_noite" if RT.ROTINA.get("em_curso") else "analise_processo"
+            N.evento(evento, processo=numero, analise=profundidade, conta=conta, resultado=resultado,
+                     finalidade="triagem" if tipo == "triagem" else "analise", chat=N.chat_de_ia(), lote=True)
 
 
 def _lote_da_noite(tipo, alvos, *, somente_gravadas=False):
-    if not RT.ROTINA.get("em_curso"):
-        return {}
     return {"lote_noite": (tipo, [(n, p) for n, p in alvos if p], somente_gravadas)}
 
 
@@ -2509,7 +2519,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             painel.atualizar(feitos_ate_agora / inicial if inicial else 0.0,
                              etapa=f"Etapa 2 de 2: processos sem análise · lote {n_lote} · {feitos_ate_agora} de {inicial}",
                              detalhe=f"faltam {antes} · 🛑 Parar encerra esta análise", forcar=True)
-            alvos = _alvos_pendentes(lote) if RT.ROTINA.get("em_curso") else []
+            alvos = _alvos_pendentes(lote)
             codigo, saida = rodar_claude(instrucao_de("analisar-caixa.md", f"pendentes {lote}"), painel,
                                          **_lote_da_noite("triagem", alvos))
             depois = contar_sem_analise()

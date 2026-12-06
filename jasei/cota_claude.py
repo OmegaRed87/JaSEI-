@@ -100,7 +100,7 @@ def janela_atual(agora=None, c=None):
 
 # --- consumo: cada chamada anota o que o Claude Code informou (total_cost_usd). O valor em si não importa
 # (o plano não cobra por chamada); serve para medir a proporção: quanto cabe numa janela e numa semana.
-def registrar_consumo(custo, tipo):
+def registrar_consumo(custo, tipo, *, detalhado=False):
     if custo is None:
         return
     agora = datetime.now()
@@ -112,7 +112,7 @@ def registrar_consumo(custo, tipo):
         uso.append([agora.isoformat(timespec="seconds"), valor, tipo])
         c["uso"] = uso[-3000:]
         gravar_cota(c)
-    N.evento("cota", etapa="consumo", conta=CC.ativo(), chamada=tipo, consumo=valor)   # 2026-11-27.8: "tipo" é o 1º parâmetro do evento (TypeError derrubava a chamada)
+    N.evento("cota", etapa="consumo", conta=CC.ativo(), chamada=tipo, consumo=valor, detalhado=detalhado)  # 2026-12-06.8 (dono)
 
 
 def uso_desde(t0, c=None):
@@ -615,13 +615,13 @@ def avisar_uso_claude(inicio_ts, tipo, custo, limite):
             a["msg"] = N.editar(a["msg"], texto, chat=N.CHAT_ID) or a["msg"]
 
 
-def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="outro"):
+def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="outro", *, detalhado=False):
     """Anota o consumo da chamada e a janela do plano: pela mensagem de limite (exata) ou pela 1ª chamada
     do robô (estimada). No limite: bloqueia novas chamadas até o reinício e mede o tamanho da janela/semana."""
     if CC.trocou_em > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
         N.evento("cota", etapa="uso_de_conta_anterior_descartado", conta=CC.ativo(), chamada=tipo, consumo=custo, limite=limite)
         return
-    registrar_consumo(custo, tipo)
+    registrar_consumo(custo, tipo, detalhado=detalhado)
     try:
         avisar_uso_claude(inicio_ts, tipo, custo, limite)
     except Exception as e:
@@ -1074,8 +1074,11 @@ def abrir_janela_se_preciso(agora):
                                cwd=D.PASTA_DOM_CLAUDE, capture_output=True, text=True, timeout=180, env=AN.ambiente_claude())
         texto, custo = AN.resultado_claude(r.stdout + r.stderr)
         lim = r.returncode != 0 and limite_do_plano(texto)
-        registrar_uso_claude(inicio, texto, lim, custo, "janela")
-        N.evento("cota", etapa="janela_aberta", conta=CC.ativo(), codigo=r.returncode, **AN.tokens_ultimos())
+        registrar_uso_claude(inicio, texto, lim, custo, "janela", detalhado=True)
+        # 2026-12-06.8 (dono): registra a chamada mínima junto das demais.
+        N.evento("cota", etapa="janela_aberta", finalidade="janela", chat=0,
+                 conta=getattr(AN.USO_MODELO, "conta", ""), modelo="haiku", codigo=r.returncode,
+                 consumo=custo, limite=lim, segundos=round(time.time() - inicio), **AN.tokens_ultimos())
     except Exception as e:
         N.evento("erro", onde="abrir janela", erro=repr(e)[:200])
 
@@ -1526,7 +1529,7 @@ def uso_do_evento(ev):
 _SONDA_USO_TRAVA = threading.Lock()
 
 
-def ler_uso_pelo_claude_code(env=None):
+def ler_uso_pelo_claude_code(env=None, *, conta=None):
     """Uso do plano pela própria conta do Claude Code (20/11/2026): uma chamada mínima em haiku devolve no
     stream-json o rate_limit_event com a janela de 5 h e a semana. Não usa o Chrome nem o login do claude.ai."""
     cmd = [AN.achar_claude(), "-p", "ok", "--model", "haiku", "--output-format", "stream-json", "--verbose",
@@ -1535,8 +1538,20 @@ def ler_uso_pelo_claude_code(env=None):
         if N.KILL["ativo"]:
             return {"ok": False, "motivo": "robô interrompido"}
         # A sonda mínima precisa funcionar mesmo com um lote ativo para validar outra conta.
-        r = subprocess.run(cmd, cwd=tempfile.gettempdir(), capture_output=True, text=True, timeout=90,
-                           env=env or AN.ambiente_claude())
+        inicio = time.monotonic()
+        ambiente = env if env is not None else AN.ambiente_claude()
+        pid = conta or getattr(AN.USO_MODELO, "conta", "")
+        try:
+            r = subprocess.run(cmd, cwd=tempfile.gettempdir(), capture_output=True, text=True, timeout=90,
+                               env=ambiente)
+        except subprocess.TimeoutExpired:
+            N.evento("chamada_ia", finalidade="plano", chat=N.chat_de_ia(), conta=pid, modelo="haiku",
+                     codigo=124, segundos=round(time.monotonic() - inicio))
+            raise
+        # 2026-12-06.8 (dono): conserva o custo e os tokens do resultado da sonda.
+        _, custo = AN.resultado_claude(r.stdout or "")
+        N.evento("chamada_ia", finalidade="plano", chat=N.chat_de_ia(), conta=pid, modelo="haiku",
+                 codigo=r.returncode, consumo=custo, segundos=round(time.monotonic() - inicio), **AN.tokens_ultimos())
     for linha in r.stdout.splitlines():
         if '"rate_limit_event"' in linha:
             d = uso_do_evento(json.loads(linha))
@@ -1575,7 +1590,7 @@ def _ler_plano_auto(depois, consumo):
                  dados={k: v for k, v in d.items() if k not in ("ok", "motivo")})
     PLANO["dados"]["depois"] = depois
     N.evento("cota", etapa="leitura_auto", conta=perfil, ok=PLANO["ok"], motivo=PLANO["motivo"][:120],
-             depois=depois, consumo=consumo, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
+             depois=depois, consumo=consumo, detalhado=True, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
              sessao_reinicia=d.get("sessao_reinicia"), semana_reinicia=d.get("semana_reinicia"))
     if d.get("ok"):
         CC.guardar_uso(perfil, d)

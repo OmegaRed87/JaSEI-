@@ -77,7 +77,8 @@ def _conferir(digitos, numero, pasta, pontos):
         N.registrar("conferência noturna do ponto", numero)
         inicio = time.time()
         resultado = PG.rodar_leitura(cmd, cwd, msg=None, cabecalho="", ocultos=ocultos,
-                                    acesso_ok=lambda: not N.tarefa_interrompida(), inicio=inicio)
+                                    acesso_ok=lambda: not N.tarefa_interrompida(), inicio=inicio,
+                                    finalidade="conferencia", chat=0)  # 2026-12-06.8 (dono)
     finally:
         with PG.TRAVA_BASE:
             PG.BASES["em_uso"].discard(cwd)
@@ -85,7 +86,7 @@ def _conferir(digitos, numero, pasta, pontos):
     if resultado.get("interrupcao"):
         return None
     codigo, bruto = resultado["codigo"], resultado["bruto"]
-    Q.registrar_uso_claude(inicio, bruto, bool(codigo) and Q.limite_do_plano(bruto), resultado["custo"], "ponto")
+    Q.registrar_uso_claude(inicio, bruto, bool(codigo) and Q.limite_do_plano(bruto), resultado["custo"], "ponto", detalhado=True)
     if codigo == 0 and not resultado.get("citou_oculto") and not N.tarefa_interrompida():
         return _ler_conclusao(resultado["resposta"])
     return None

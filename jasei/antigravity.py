@@ -122,6 +122,33 @@ def _uso_codex(estado, agora):
     return ultimo
 
 
+def _tokens_codex(area, iniciado):
+    """2026-12-06.8 (dono): lê só a sessão desta execução, na área descartável do robô."""
+    try:
+        arquivos = sorted((p for p in CODEX_SESSOES.glob("*/*/*/*.jsonl")
+                           if p.stat().st_mtime >= int(iniciado)), key=lambda p: p.stat().st_mtime, reverse=True)
+        for arq in arquivos:
+            with arq.open(encoding="utf-8", errors="replace") as linhas:
+                meta = json.loads(next(linhas, "{}"))
+                if meta.get("type") != "session_meta" or (meta.get("payload") or {}).get("cwd") != str(area):
+                    continue
+                uso = {}
+                for linha in linhas:
+                    if '"token_count"' not in linha or '"total_token_usage"' not in linha:
+                        continue
+                    evento = json.loads(linha)
+                    dados = evento.get("payload") or {}
+                    if evento.get("type") == "event_msg" and dados.get("type") == "token_count":
+                        uso = (dados.get("info") or {}).get("total_token_usage") or uso
+                entrada, cache = uso.get("input_tokens"), uso.get("cached_input_tokens")
+                saida = uso.get("output_tokens")
+                if all(type(valor) is int for valor in (entrada, cache, saida)) and 0 <= cache <= entrada and saida >= 0:
+                    return dict(tk_entrada=entrada - cache, tk_lido=cache, tk_saida=saida)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return {}
+
+
 def ler_uso(conta):
     from jasei import contas_claude as CC
 
@@ -153,16 +180,27 @@ def _chamada_minima_codex(conta):
     """Pergunta "OK" ao Codex no mesmo isolamento das análises; a sessão (com o rate_limits) fica em CODEX_SESSOES."""
     import tempfile
 
+    inicio, codigo = None, 124
     try:
         AREAS.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="uso-codex-", dir=AREAS) as tmp:
             (Path(tmp) / "normas").mkdir()
             env = {k: os.environ[k] for k in ("PATH", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
                    if k in os.environ}
-            subprocess.run(comando(conta, Path(tmp), "Responda apenas OK.", 90), env=env, stdin=subprocess.DEVNULL,
-                           capture_output=True, timeout=150)
-    except (OSError, subprocess.TimeoutExpired):
+            escolhido = modelo(conta)
+            argv = comando(conta, Path(tmp), "Responda apenas OK.", 90, modelo_pedido=escolhido)
+            inicio = time.time()
+            r = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=150)
+            codigo = r.returncode
+    except OSError:
+        inicio = None
+    except subprocess.TimeoutExpired:
         pass
+    finally:
+        if inicio is not None:
+            # 2026-12-06.8 (dono): a sonda do Codex também usa IA.
+            N.evento("chamada_ia", finalidade="plano", chat=N.chat_de_ia(), conta=conta, modelo=escolhido,
+                     codigo=codigo, segundos=round(time.time() - inicio), **_tokens_codex(Path(tmp), inicio))
 
 
 def identidade(conta):
@@ -483,7 +521,9 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
         return tarefa.parar or N.KILL["ativo"] or time.time() >= prazo
 
     area = None
-    inicio, motivo, resultado = None, "", "erro"
+    inicio, inicio_real, motivo, resultado = None, None, "", "erro"
+    escolhido = modelo_pedido or modelo(conta)
+    chat = 0 if fundo else N.chat_de_ia()
     try:
         # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
         with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
@@ -532,7 +572,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 limite = min(time.time() + prazo_local, prazo)
                 prazo_s = max(1, int(limite - time.time()))
                 argv = comando(conta, area, prompt + (aviso if tentativa else ""), prazo_s,
-                               modelo_pedido=modelo_pedido, esforco=esforco)
+                               modelo_pedido=escolhido, esforco=esforco)
                 with tarefa.trava:
                     if parar():
                         return -3, "Análise interrompida.", area
@@ -542,6 +582,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     tarefa.proc = proc
                     if inicio is None:
                         inicio = time.monotonic()
+                        inicio_real = time.time()
                 mensagem, saida = "", ""
                 try:
                     while True:
@@ -583,6 +624,11 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 if tentativa:
                     motivo = "comando negado"
                     return proc.returncode or 1, "O Antigravity terminou com comando negado.", area
+                # 2026-12-06.8 (dono): a tentativa negada também conta como chamada.
+                N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro, finalidade="analise",
+                         chat=chat, modelo=escolhido, resultado="erro", motivo="comando negado",
+                         segundos=round(time.monotonic() - inicio))
+                inicio = None
                 # A próxima tentativa parte dos mesmos arquivos de entrada, sem aproveitar saídas incompletas.
                 area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
                 if continuacao:
@@ -615,10 +661,12 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
     finally:
         if inicio is not None:
+            tokens = _tokens_codex(area, inicio_real) if cli == "Codex" else {}
             N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro,
+                     finalidade="analise", chat=chat, modelo=escolhido,
                      analise="continuação" if continuacao else "",
                      resultado="ok" if resultado == "ok" else "erro", motivo=motivo,
-                     segundos=round(time.monotonic() - inicio))
+                     limite=motivo == "limite do plano", segundos=round(time.monotonic() - inicio), **tokens)
 
 
 def _ler_saida(area, numero, arquivo):

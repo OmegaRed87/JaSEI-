@@ -415,6 +415,16 @@ def chat_atual():
     return getattr(ATUAL, "chat", None) or CHAT_ID
 
 
+def chat_de_ia():
+    # 2026-12-06.8 (dono): o destino dos avisos automáticos não é o autor do pedido.
+    chat = chat_atual()
+    if (getattr(ATUAL, "rotina", False) or
+            getattr(ATUAL, "fila_da_noite", False) and not pedido_do_admin() or
+            chat == CHAT_ID and not pedido_do_admin()):
+        return 0
+    return chat
+
+
 def pedido_do_admin():
     """2026-12-01.5 (dono): trabalho que nasceu de mensagem ou botão do administrador no Telegram (também na thread
     e na fila de pedidos que ele abriu). Esse trabalho ignora as travas do plano em Q.cota_permite."""

@@ -412,12 +412,15 @@ def _comando_pergunta(pergunta, consulta):
 
 def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[str],
                   acesso_ok: Callable[[], bool], timeout_min: int = PERGUNTA_TIMEOUT_MIN,
-                  *, inicio: float | None = None, filtrar_parcial: Callable[[str], str] | None = None) -> dict:
+                  *, inicio: float | None = None, filtrar_parcial: Callable[[str], str] | None = None,
+                  finalidade="pergunta", chat=None) -> dict:
     """Executa a leitura com streaming e devolve a resposta filtrada e os dados da execução."""
     if inicio is None:
         inicio = time.time()
     resultado = {"resposta": "", "codigo": None, "bruto": "", "custo": None}
-    custo = codigo = None
+    custo = codigo = inicio_ia = None
+    conta = modelo = ""
+    tokens = {}
     texto, status, final, bruto, ultimo = "", "🔎 consultando os arquivos…", None, [], 0.0
     filtro, alimentado = FiltroParcial(ocultos), 0
     try:
@@ -436,8 +439,10 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                 proc = N.tarefa.proc = subprocess.Popen(
                     cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                     env=AN.ambiente_claude(), start_new_session=True)
-            if RT.ROTINA.get("em_curso"):
-                N.evento("chamada_ia", conta=getattr(AN.USO_MODELO, "conta", ""), comando="consulta")
+            # 2026-12-06.8 (dono): mede cada leitura sem gravar o texto da pergunta.
+            inicio_ia = time.time()
+            conta = getattr(AN.USO_MODELO, "conta", "")
+            modelo = cmd[cmd.index("--model") + 1] if "--model" in cmd else ""
 
             def encerrar():                           # o grupo inteiro: um filho vivo segura a saída aberta
                 try:
@@ -472,7 +477,10 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                                 texto += c.get("text", "") + "\n"
                     elif tipo == "result":
                         final = ev.get("result")
-                        AN.TOKENS.ultimo = AN.tokens_de(ev)
+                        tokens = AN.tokens_de(ev)
+                        modelos = ev.get("modelUsage") or {}
+                        if modelos:
+                            modelo = ", ".join(modelos)
                         try:
                             custo = float(ev["total_cost_usd"]) if ev.get("total_cost_usd") is not None else None
                         except Exception:
@@ -505,6 +513,11 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                 proc.stdout.close()
     except Exception as e:
         bruto.append(repr(e))
+    if inicio_ia is not None:
+        N.evento("chamada_ia", finalidade=finalidade, chat=N.chat_de_ia() if chat is None else chat,
+                 conta=conta, modelo=modelo, consumo=custo, segundos=round(time.time() - inicio_ia),
+                 resultado="ok" if codigo == 0 else "erro", limite=bool(codigo) and Q.limite_do_plano("\n".join(bruto)),
+                 **tokens)
     resposta = (final or texto or "").strip() if codigo == 0 else ""
     # 2026-12-06.4 (dono): o Pergunte também pode confirmar a volta do Claude.
     if resposta and not Q.limite_do_plano(resposta):
@@ -563,9 +576,7 @@ def _responder_ja_sei(pergunta):
             temporaria.cleanup()
     resposta, codigo, bruto, custo = (resultado[chave] for chave in ("resposta", "codigo", "bruto", "custo"))
     lim_p = bool(codigo) and Q.limite_do_plano(bruto)
-    Q.registrar_uso_claude(inicio, bruto, lim_p, custo, "pergunta")
-    N.evento("pergunta", **AN.tokens_ultimos(), segundos=round(time.time() - inicio), codigo=codigo, caracteres=len(resposta),
-           limite=lim_p, consumo=custo)
+    Q.registrar_uso_claude(inicio, bruto, lim_p, custo, "pergunta", detalhado=True)
     botoes = None                                 # sem botões: a próxima mensagem já é outra pergunta
     if not resposta:
         aviso = Q.explicar_claude(codigo or 1, bruto)
@@ -638,5 +649,4 @@ import sei_bot as B  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
 import jasei.analise as AN  # noqa: E402
-import jasei.rotinas as RT  # noqa: E402
 import jasei.usuarios as US  # noqa: E402

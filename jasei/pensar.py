@@ -718,7 +718,8 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
             return
         msg = N.enviar(f"{cabecalho}\n\n🔎 Preparando a consulta…", html=False, enriquecer=False)
         resultado = PG.rodar_leitura(cmd, cwd, msg, cabecalho, ocultos, acesso_ok,
-                                    inicio=inicio, filtrar_parcial=filtrar_parcial)
+                                    inicio=inicio, filtrar_parcial=filtrar_parcial,
+                                    finalidade="pensar", chat=chat)  # 2026-12-06.8 (dono)
     finally:
         with PG.TRAVA_BASE:
             PG.BASES["em_uso"].discard(cwd)
@@ -727,7 +728,7 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
     interrupcao = resultado.get("interrupcao")
     if not interrupcao:
         codigo, bruto = resultado["codigo"], resultado["bruto"]
-        Q.registrar_uso_claude(inicio, bruto, bool(codigo) and Q.limite_do_plano(bruto), resultado["custo"], "pensar")
+        Q.registrar_uso_claude(inicio, bruto, bool(codigo) and Q.limite_do_plano(bruto), resultado["custo"], "pensar", detalhado=True)
     aviso = _aviso_sem_acesso(chat, digitos, unidade)
     if aviso:
         _encerrar_sem_acesso(chat, digitos, espera)

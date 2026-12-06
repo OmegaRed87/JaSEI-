@@ -92,14 +92,14 @@ class ResumoDaNoite(TestCase):
               patch.object(AG, "identidade", return_value={"email": "<login>"})):
             partes = RT.montar_resumo_noite(inicio, fim, lidos, registro, {"conta1": {"sessao_pct": 0.1}},
                                            saidas=8, problemas=2, fila=3, manutencao="<b>Autodiagnóstico</b>")
-        self.assertGreater(len(partes), 3)
+        self.assertGreater(len(partes), 1)
         self.assertTrue(all(len(parte) <= 4000 and N._tags_fechadas(parte) for parte in partes))
         texto = "\n".join(partes)
-        for trecho in ("Análises registradas: 60", "Concluídas: 20", "10 % → 40 %", "não lido → 50 %",
-                       "Gemini 2</b>\nLogin: &lt;login&gt;", "<code>26.18.000000000-0</code>\n\nProjeto &amp; drenagem",
-                       "Unidade: GERCON", "Resultado: Parcial"):
+        for trecho in ("Análises registradas: 60", "Concluídas: 20", "10 % → 10 %", "Semana: não lido → não lido",
+                       "Gemini 2</b>\nLogin: &lt;login&gt;", "<code>26.18.000000000-0</code>", "🟡 Parcial"):
             self.assertIn(trecho, texto)
         self.assertIn("Autodiagnóstico", partes[-1])
+        self.assertNotIn("Motor e conta", texto)
 
     def test_rotina_entrega_botoes_so_na_ultima_mensagem_ao_admin(self):
         pasta = Path(self.enterContext(TemporaryDirectory()))
@@ -112,7 +112,6 @@ class ResumoDaNoite(TestCase):
               patch.object(RT.PZ, "conferir_pontos_da_noite"),
               patch.object(RT, "gravar_rotina"),
               patch.object(RT, "eventos_da_noite", return_value=[]),
-              patch.object(RT, "ler_uso_inicio_noite", return_value={}),
               patch.object(RT, "ler_uso_de_todas") as ler_todas,
               patch.object(RT.CC, "ler", return_value={}),
               patch.object(RT, "manutencao_da_rotina", return_value="Manutenção"),
@@ -131,7 +130,7 @@ class ResumoDaNoite(TestCase):
             RT.ROTINA["em_curso"] = False
             RT.uso_noite_relogio(datetime(2026, 12, 6, 8))
         self.assertEqual(montar.call_args.kwargs["fila"], 1)
-        ler_todas.assert_called_once()         # todas as contas lidas no fim da noite
+        ler_todas.assert_not_called()  # o relatório usa medições registradas no período
         chamadas = enviar.call_args_list
         self.assertEqual([c.args[0] for c in chamadas], ["Contas", "Análises", "Manutenção"])
         self.assertTrue(all(c.kwargs["chat"] == N.CHAT_ID for c in chamadas))

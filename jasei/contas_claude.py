@@ -308,7 +308,7 @@ def ler_uso(pid):
     import jasei.analise as AN
     import jasei.cota_claude as Q
     try:
-        leitura = Q.ler_uso_pelo_claude_code(env=env_do_perfil(pid, AN.ambiente_claude()))
+        leitura = Q.ler_uso_pelo_claude_code(env=env_do_perfil(pid, AN.ambiente_claude()), conta=pid)  # 2026-12-06.8 (dono)
     except Exception as e:
         leitura = {"ok": False, "motivo": repr(e)[:120]}
     if not leitura.get("ok"):
@@ -317,7 +317,7 @@ def ler_uso(pid):
     guardar_uso(pid, leitura)
     if arq().exists():                           # 2026-11-27.6: alimenta _cotas/ da conta para calibração por conta
         Q.registrar_leitura_da_conta(pid, leitura, fonte="lida no Claude Code")
-        N.evento("cota", etapa="leitura_auto", conta=pid, ok=True, depois="ler_uso",
+        N.evento("cota", etapa="leitura_auto", conta=pid, ok=True, depois="ler_uso", detalhado=True,
                  sessao=leitura.get("sessao_pct"), semana=leitura.get("semana_pct"),
                  sessao_reinicia=leitura.get("sessao_reinicia"), semana_reinicia=leitura.get("semana_reinicia"))
     return leitura

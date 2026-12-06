@@ -688,7 +688,8 @@ def _minuciosa_de_fundo_gemini(numero, origem):
     else:
         FUNDO["ultimo_erro"] = erro
         resultado = "erro"
-    N.evento("minuciosa_" + origem, processo=numero, motor="gemini", ok=resultado == "ok",
+    # 2026-12-06.8 (dono): a análise de fundo tem autoria automática.
+    N.evento("minuciosa_" + origem, processo=numero, motor="gemini", finalidade="analise", chat=0, ok=resultado == "ok",
              resultado=resultado, parado=parado, limite=resultado == "limite", segundos=round(time.time() - inicio))
     return resultado
 
@@ -762,16 +763,17 @@ def _minuciosa_de_fundo_claude(numero, origem, pasta):
         resultado = resultado_minuciosa(vigente, numero, estado, ids, codigo,
                                          interrompida=parado or lim or teto) if vigente else "erro"
         if parado:
-            Q.registrar_uso_claude(inicio, texto, False, custo, "minuciosa")
-            N.evento("minuciosa_" + origem, processo=numero, conta=conta, ok=False, parado=True,
-                     segundos=round(time.time() - inicio), consumo=custo, **AN.tokens_ultimos())
+            Q.registrar_uso_claude(inicio, texto, False, custo, "minuciosa", detalhado=True)
+            N.evento("minuciosa_" + origem, processo=numero, conta=conta, finalidade="analise", chat=0, ok=False, parado=True,
+                     segundos=round(time.time() - inicio), consumo=custo,
+                     modelo=getattr(AN.USO_MODELO, "nome", ""), **AN.tokens_ultimos())
             return estado_parada
-        Q.registrar_uso_claude(inicio, texto, lim, custo, "minuciosa")
+        Q.registrar_uso_claude(inicio, texto, lim, custo, "minuciosa", detalhado=True)
         ok = resultado == "ok"
         tk = AN.tokens_ultimos()
         segundos = round(time.time() - inicio)
         print(f"[profunda {origem}] {numero} · código={codigo} · ok={ok} · limite={lim} · {segundos}s", flush=True)
-        N.evento("minuciosa_" + origem, processo=numero, conta=conta, ok=ok, resultado=resultado,
+        N.evento("minuciosa_" + origem, processo=numero, conta=conta, finalidade="analise", chat=0, ok=ok, resultado=resultado,
                  analise="continuação" if estado == "continuar" else "aprofundada",
                  codigo=codigo, segundos=segundos, motivo="teto da análise" if teto else "",
                  limite=lim, consumo=custo, modelo=getattr(AN.USO_MODELO, "nome", ""), **tk)
@@ -1360,7 +1362,7 @@ def _rotina_noturna():
     gravar_rotina(em_curso=True, etapa="varredura", recuperacao_em_curso="",
                   ultima=f"noite {AN.data_da_noite(agora_r).isoformat()}",
                   inicio=agora_r.isoformat(timespec="seconds"))
-    guardar_uso_inicio_noite(ROTINA["inicio"])
+    ler_uso_de_todas()  # 2026-12-06.8 (dono): as medições já ficam nos eventos.
     N.ATUAL.chat = N.CHAT_ID
     N.evento("rotina", etapa="inicio", resumo_por_conta=True)
     c_r = Q.ler_cota()
@@ -1567,25 +1569,7 @@ def ler_uso_de_todas():
             N.evento("erro", onde="ler_uso_de_todas", erro=repr(e)[:200])
 
 
-def guardar_uso_inicio_noite(inicio):
-    ler_uso_de_todas()
-    try:
-        uso = CC.ler().get("uso") or {}
-        N._gravar_json_atomico(N.BASE / "estado" / "_uso_inicio_noite.json",
-                              {"inicio": inicio, "uso": {pid: CC._resumo_uso_troca(u) for pid, u in uso.items()}})
-    except (OSError, ValueError) as e:
-        N.evento("erro", onde="guardar_uso_inicio_noite", erro=repr(e)[:200])
-
-
-def ler_uso_inicio_noite(inicio):
-    try:
-        registro = json.loads((N.BASE / "estado" / "_uso_inicio_noite.json").read_text(encoding="utf-8"))
-        return registro.get("uso", {}) if registro.get("inicio") == inicio else {}
-    except (OSError, ValueError, AttributeError):
-        return {}
-
-
-def eventos_da_noite(inicio, fim, arq=None, *, anteriores=None, ate=None):
+def eventos_da_noite(inicio, fim, arq=None, *, anteriores=None):
     if not inicio:
         return []
     eventos, ultimos = [], {}
@@ -1595,21 +1579,18 @@ def eventos_da_noite(inicio, fim, arq=None, *, anteriores=None, ate=None):
                 try:
                     evento = json.loads(linha)
                     em = evento["t"]
-                    if inicio <= em < fim:
+                    if CC._hora(em) is None:
+                        continue
+                    if inicio <= em < fim and UN.relevante(evento):
                         eventos.append(evento)
                     elif anteriores is not None and em < inicio:
                         if UN.troca(evento):
                             ultimos["troca", ""] = evento
                         elif UN.leitura(evento) and evento.get("conta"):
                             ultimos["uso", evento["conta"]] = evento
-                    elif ate and fim <= em <= ate and isinstance(evento.get("segundos"), (int, float)):
-                        # 2026-12-06.7 (dono): uma análise de fundo pode concluir depois do corte.
-                        comecou = CC._hora(em) - timedelta(seconds=evento["segundos"])
-                        if CC._hora(inicio) <= comecou < CC._hora(fim):
-                            eventos.append(evento)
                 except (ValueError, KeyError, TypeError, AttributeError):
                     continue
-    except OSError:
+    except FileNotFoundError:
         pass
     if anteriores is not None:
         anteriores.extend(sorted(ultimos.values(), key=lambda e: e["t"]))
@@ -1618,7 +1599,6 @@ def eventos_da_noite(inicio, fim, arq=None, *, anteriores=None, ate=None):
 
 TIPOS_RESUMO_NOITE = {"triagem": "Triagem", "completa": "Análise completa",
                       "aprofundada": "Análise aprofundada", "continuação": "Continuação"}
-RESULTADOS_NOITE = {"ok": "Concluída", "parcial": "Parcial", "erro": "Erro"}
 
 
 def _partes_resumo_noite(blocos):
@@ -1636,14 +1616,15 @@ def _partes_resumo_noite(blocos):
 
 def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, problemas, fila,
                         calibrar="", manutencao="", janela=None, anteriores=()):
-    analises = [e for e in eventos if e.get("tipo") == "analise_noite" and e.get("processo")]
+    eventos_rotina = [e for e in eventos if e["t"] >= inicio]
+    analises = [e for e in eventos_rotina if e.get("tipo") == "analise_noite" and e.get("processo")]
     if not analises:  # rotina iniciada antes da atualização
-        analises = [{**e, "analise": "aprofundada"} for e in eventos
+        analises = [{**e, "analise": "aprofundada"} for e in eventos_rotina
                     if e.get("tipo") == "rotina" and e.get("etapa") == "minuciosa" and e.get("processo")]
     totais = Counter(e.get("analise") for e in analises)
     resultados = Counter(e.get("resultado") for e in analises)
     instrumentada = any(e.get("tipo") == "rotina" and e.get("etapa") == "inicio" and e.get("resumo_por_conta")
-                        for e in eventos)
+                        for e in eventos_rotina)
     cab = [f"🌙 <b>Resumo da rotina da noite</b>\n🕒 {fim:%d/%m às %H:%M}", "",
            f"🧠 Análises registradas: {len(analises)}" if analises or instrumentada else "🧠 Análises registradas: não lido"]
     cab.extend(f"• {rotulo}: {totais[tipo]}" for tipo, rotulo in TIPOS_RESUMO_NOITE.items() if totais[tipo])
@@ -1652,38 +1633,11 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
                 f"• Com erro: {resultados['erro']}"]
     cab += ["", f"📤 Saídas conferidas: {saidas}", f"⚠️ Com ponto de atenção: {problemas}",
             f"⏳ Na fila para as próximas noites: {fila}"]
-    # 2026-12-06.7 (dono): o mesmo relatório de uso entra no resumo quando a rotina rodou.
+    # 2026-12-06.8 (dono): os processos já aparecem no relatório diário.
     comeco = janela or CC._hora(inicio) or fim
-    contas = ["\n".join(cab), *UN.blocos(comeco, fim, eventos, registro, uso_inicio, anteriores=anteriores)]
-
-    detalhes = []
-    for tipo, rotulo in TIPOS_RESUMO_NOITE.items():
-        grupo = [e for e in analises if e.get("analise") == tipo]
-        if not grupo:
-            continue
-        detalhes.append(f"🧠 <b>{rotulo} · {len(grupo)}</b>")
-        for e in grupo:
-            unidade = e.get("unidade") or "não lido"
-            numero = N.modulo_resumo().formatar_numero(e["processo"])
-            try:
-                with sei_unidades.usar(e.get("unidade") or sei_unidades.ativa()):
-                    citacao = N.com_assunto(numero, html=False, chat=N.CHAT_ID)
-            except (OSError, ValueError):
-                citacao = numero
-            assunto = citacao.removeprefix(numero + " - ")[:300] if citacao != numero else "não lido"
-            pid = e.get("conta")
-            conta = CC.nome(pid) if pid else "não lido"
-            if pid and pid not in CC.AG.CONTAS:
-                conta = f"Claude · {conta}"
-            detalhes.append(f"🗂️ <code>{N.esc(numero)}</code>\n\n{N.esc(assunto)}\n"
-                            f"Unidade: {N.esc(unidade)}\n"
-                            f"Motor e conta: {N.esc(conta)}\n"
-                            f"Resultado: {RESULTADOS_NOITE.get(e.get('resultado'), 'não lido')}")
+    contas = UN.blocos(comeco, fim, eventos, registro, uso_inicio, anteriores=anteriores)
     rodape = [bloco.strip() for bloco in (calibrar, manutencao) if bloco.strip()]
-    tudo = N.ENTRE_ITENS.join(contas + detalhes + rodape)
-    if len(tudo) <= 4000:
-        return [tudo]
-    return [parte for secao in (contas, detalhes, rodape) if secao for parte in _partes_resumo_noite(secao)]
+    return _partes_resumo_noite(["\n".join(cab), *contas, *rodape])
 
 
 def rotina_continuar(pular_saidas=False, *, da_fila=False):
@@ -1981,70 +1935,70 @@ def _ler_estado_uso_noite(sufixo):
         return {}
 
 
+def _entregar_uso(envio, arquivo):
+    mensagens = envio.get("mensagens", [])
+    for i in range(envio.get("proxima", 0), len(mensagens)):
+        botoes = None
+        if envio.get("rotina") and i == len(mensagens) - 1:
+            botoes = {"inline_keyboard": [[N.b("📋 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes")],
+                                          [N.b("📋 Registro", "go:log"), N.b("📥 Caixa", "go:caixa")],
+                                          [N.b("🏠 Início", "aj:inicio")]]}
+        if not N.enviar(mensagens[i], chat=N.CHAT_ID, html=True, enriquecer=False, botoes=botoes):
+            return False
+        envio["proxima"] = i + 1
+        if envio["proxima"] == len(mensagens):
+            envio.update(mensagens=[], proxima=0)
+        N._gravar_json_atomico(arquivo, envio)
+    return True
+
+
+def _fechar_uso(fim, *, semanal=False, noite_rotina=None):
+    sufixo = "envio_semanal" if semanal else "envio"
+    arquivo = _arq_uso_noite(sufixo)
+    envio = _ler_estado_uso_noite(sufixo)
+    if not _entregar_uso(envio, arquivo):
+        return False
+    periodo = fim.isoformat()
+    if envio.get("periodo") == periodo:
+        return True
+    inicio = fim - timedelta(days=7 if semanal else 1)
+    if not semanal and envio.get("noite") == inicio.date().isoformat() and not envio.get("periodo"):
+        # Aproveita a marca .7 quando a noite já foi entregue neste mesmo corte.
+        envio.update(periodo=periodo)
+        N._gravar_json_atomico(arquivo, envio)
+        return True
+    anteriores = []
+    eventos = eventos_da_noite(inicio.isoformat(), fim.isoformat(), anteriores=anteriores)
+    pendente = _ler_estado_uso_noite("resumo") if not semanal else {}
+    resumo = pendente.get("resumo") if pendente.get("noite") == noite_rotina else None
+    registro = CC.ler() if eventos else {}
+    if resumo is not None:
+        mensagens = montar_resumo_noite(pendente["inicio"], fim, eventos, registro, {},
+                                       janela=inicio, anteriores=anteriores, **resumo)
+    else:
+        blocos = UN.blocos(inicio, fim, eventos, registro, {}, anteriores=anteriores, semanal=semanal)
+        mensagens = _partes_resumo_noite(blocos) if blocos else []
+    envio = dict(periodo=periodo, noite=inicio.date().isoformat(), mensagens=mensagens,
+                 proxima=0, rotina=resumo is not None)
+    N._gravar_json_atomico(arquivo, envio)
+    return _entregar_uso(envio, arquivo)
+
+
 def uso_noite_relogio(agora):
-    hora, corte = N._hm(N.ROTINA_HORA), N._hm(N.ROTINA_FIM)
-    cruza_meia_noite = hora > corte
+    # 2026-12-06.8 (dono): corte de 24 h. O semanal usa o mesmo corte e sai na segunda às 08:00.
+    corte = N._hm(N.ROTINA_FIM)
     fim = datetime.combine(agora.date(), corte)
     if agora < fim:
         fim -= timedelta(days=1)
-    inicio = datetime.combine(fim.date() - timedelta(days=cruza_meia_noite), hora)
-    noite = inicio.date().isoformat()
+    hora = N._hm(N.ROTINA_HORA)
+    noite = (fim.date() - timedelta(days=hora > corte)).isoformat()
     with USO_NOITE_TRAVA:
-        envio = _ler_estado_uso_noite("envio")
-        if envio.get("noite") != noite or envio.get("mensagens"):
-            corte_ts = fim.timestamp()
-            analise_em_curso = any(t.chave_analise and t.inicio and t.inicio < corte_ts
-                                   for t in (N.tarefa, N.analise_da_fila, N.analise_de_fundo))
-            if ((ROTINA.get("em_curso") and ROTINA.get("ultima") == f"noite {noite}")
-                    or (N.analise_de_fundo.ocupada() and N.analise_de_fundo.inicio
-                        and N.analise_de_fundo.inicio < corte_ts)
-                    or analise_em_curso):
-                return
-            if envio.get("noite") != noite:
-                pendente = _ler_estado_uso_noite("resumo")
-                resumo = pendente.get("resumo") if pendente.get("noite") == noite else None
-                fim_real = CC._hora(pendente.get("fim")) if resumo is not None else None
-                fim = max(fim, fim_real) if fim_real else fim
-                anteriores = []
-                eventos = eventos_da_noite(inicio.isoformat(), fim.isoformat(), anteriores=anteriores,
-                                           ate=agora.isoformat())
-                mensagens = []
-                if resumo is not None or any(UN.tipo_analise(e) for e in eventos):
-                    ler_uso_de_todas()
-                    registro = CC.ler()
-                    amostras = _ler_estado_uso_noite("inicio")
-                    uso_inicio = amostras.get("uso", {}) if amostras.get("noite") == noite else {}
-                    if resumo is not None:
-                        if not uso_inicio:
-                            uso_inicio = ler_uso_inicio_noite(pendente["inicio"])
-                        mensagens = montar_resumo_noite(pendente["inicio"], fim, eventos, registro, uso_inicio,
-                                                       janela=inicio, anteriores=anteriores, **resumo)
-                    else:
-                        blocos = UN.blocos(inicio, fim, eventos, registro, uso_inicio, anteriores=anteriores)
-                        mensagens = _partes_resumo_noite(blocos) if blocos else []
-                envio = {"noite": noite, "mensagens": mensagens, "proxima": 0, "rotina": resumo is not None}
-                N._gravar_json_atomico(_arq_uso_noite("envio"), envio)
-
-            mensagens = envio["mensagens"]
-            for i in range(envio["proxima"], len(mensagens)):
-                botoes = None
-                if envio["rotina"] and i == len(mensagens) - 1:
-                    botoes = {"inline_keyboard": [[N.b("📋 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes")],
-                                                  [N.b("📋 Registro", "go:log"), N.b("📥 Caixa", "go:caixa")],
-                                                  [N.b("🏠 Início", "aj:inicio")]]}
-                if not N.enviar(mensagens[i], chat=N.CHAT_ID, html=True, enriquecer=False, botoes=botoes):
-                    return
-                envio["proxima"] = i + 1
-                if envio["proxima"] == len(mensagens):
-                    envio = {"noite": noite, "mensagens": [], "proxima": 0}
-                N._gravar_json_atomico(_arq_uso_noite("envio"), envio)
-
-        if N.no_intervalo(N.ROTINA_HORA, N.ROTINA_FIM, agora):
-            atual = AN.data_da_noite(agora).isoformat()
-            if _ler_estado_uso_noite("inicio").get("noite") != atual:
-                uso = CC.ler().get("uso") or {}
-                N._gravar_json_atomico(_arq_uso_noite("inicio"),
-                                      {"noite": atual, "uso": {pid: CC._resumo_uso_troca(u) for pid, u in uso.items()}})
+        if ROTINA.get("em_curso") and ROTINA.get("ultima") == f"noite {noite}":
+            return
+        if not _fechar_uso(fim, noite_rotina=noite):
+            return
+        if agora.weekday() == 0 and fim.date() == agora.date() and agora.time() >= N._hm("08:00"):
+            _fechar_uso(fim, semanal=True)
 
 
 def _disparar_uso_noite(agora):
