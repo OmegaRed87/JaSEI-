@@ -86,7 +86,7 @@ class RelatorioSistemaTests(TestCase):
         evento = json.loads((self.logs / "eventos.jsonl").read_text())
         self.assertEqual((evento["tipo"], evento["motivo"], evento["bytes"], evento["itens"]),
                          ("limpeza", "Área antiga", 2048, 3))
-        self.assertIn("Área antiga · 0,002 MB · 3 itens", "\n".join(RS._linhas_limpeza([evento])))
+        self.assertIn("Área antiga · 2,0 KB · 3 itens", "\n".join(RS._linhas_limpeza([evento])))
 
     def test_semanal_preserva_eventos_dos_dias_fechados_apos_rotacao(self):
         self.gravar("eventos.jsonl", dict(t=self.inicio.isoformat(), tipo="erro", onde="leitura"))

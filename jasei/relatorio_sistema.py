@@ -173,9 +173,10 @@ def _num(n, casas=0):
 
 
 def _tam(n):
+    if abs(n) < 2**20:                     # 2026-12-06.8: "428 KB" em vez de "0,428 MB"
+        return f"{_num(n / 1024, 0 if abs(n) >= 10 * 1024 else 1)} KB"
     divisor, unidade = (2**30, "GB") if abs(n) >= 2**30 else (2**20, "MB")
-    casas = 6 if 0 < abs(n) < 1024 else 3 if 0 < abs(n) < 2**20 else 1
-    return f"{_num(n / divisor, casas)} {unidade}"
+    return f"{_num(n / divisor, 1)} {unidade}"
 
 
 def _variacao(n):
@@ -373,7 +374,7 @@ def blocos(inicio, fim, logs, fotos=None):
         titulo.append("❔ sem varredura no período")
     blocos = ["\n".join(titulo + _linhas_coleta(total))]
     blocos.extend("\n".join([f"<b>{escape(unidade)}</b>", *_linhas_coleta(cont)])
-                  for unidade, cont in sorted(unidades.items()))
+                  for unidade, cont in sorted(unidades.items()) if any(cont.values()))   # sem atividade: some
     blocos.append("\n".join(["<b>Disco e limpeza</b>", *_linhas_disco(inicio, fim, fotos),
                             *_linhas_limpeza(eventos)]))
     blocos.append("\n".join(["<b>Funcionamento</b>", *_linhas_mecanicas(varreduras, processos, eventos,
