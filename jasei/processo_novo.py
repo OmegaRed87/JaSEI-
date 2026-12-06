@@ -777,7 +777,13 @@ def analisar_novo(nid, profunda):
 def tratar_botao_novo(acao, resto, msg_id):
     if acao == "pn":                                 # sem número ainda (XX/202X)
         mid, _, depois = resto.partition(":")
-        N.ESPERAS.pop(N.chat_atual(), None)
+        # 2026-12-06.6 (dono): o novo botão inicia a redação só na etapa correspondente.
+        if depois == "redigir":
+            if not MN.cancelar_espera("novo_pecanum", resto, sei_unidades.ativa()):
+                MN.etapa_encerrada(msg_id)
+                return
+        else:
+            N.ESPERAS.pop(N.chat_atual(), None)
         if msg_id:
             CM.trocar_botoes(msg_id, {"inline_keyboard": []})
         RD.gravar_numero_peca(mid, None, depois or "orientacao")
@@ -790,8 +796,12 @@ def tratar_botao_novo(acao, resto, msg_id):
             if depois == "minuta":
                 RD.mostrar_minuta(mid, msg_id)
             else:
+                # 2026-12-06.6 (dono): remove a minuta vazia da peça nova.
+                RD.descartar_minuta(mid)
                 N.editar(msg_id, "✖️ Numeração cancelada.")
                 CM.enviar_cartao(mid.partition("_")[0], buscar_no_sei=False)
+        else:
+            MN.etapa_encerrada(msg_id)
         return
     if acao == "pnx":                                # informar ou trocar o número depois
         m = RD.ler_minuta(resto)

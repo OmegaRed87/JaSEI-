@@ -158,22 +158,22 @@ MENUS = {
                      [[N.b("📊 Meu desempenho", "go:meudes"), N.b("📍 Da caixa (equipe)", "du:30")],
                       [N.b("📊 Planilha", "go:planilha")],
                       [N.b("🏠 Início", "aj:inicio")]]),
+    # 2026-12-06.6 (dono): distingue Recém-chegados de Novidades e reúne Meus processos na Caixa.
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
               "👤 <b>Meus processos</b> · os atribuídos a você\n"
               "📋 <b>Novidades</b> · o que entrou, mudou ou saiu na última atualização\n"
               "📋 <b>Pendências</b> · prazos, assinaturas, processos sem análise e parados\n"
-              "🆕 <b>Novos</b> · só os que acabaram de chegar\n"
-              "📌 <b>Acompanhamento</b> · os seus processos e as palavras monitoradas",
+              "🆕 <b>Recém-chegados</b> · só os que acabaram de chegar\n"
+              "📌 <b>Acompanhamento</b> · processos acompanhados e palavras monitoradas",
               [[N.b("📥 Ver a caixa", "go:caixa"), N.b("👤 Meus processos", "go:meus")],
                [N.b("📋 Novidades", "go:novidades"), N.b("📋 Pendências", "go:painel")],
-               [N.b("🆕 Novos", "cx:1:@novos"), N.b("📝 Minutas", "go:minutas")],
+               [N.b("🆕 Recém-chegados", "cx:1:@novos"), N.b("📝 Minutas", "go:minutas")],
                [N.b("📌 Acompanhamento", "aj:acompanhar")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "acompanhar": ("📌 <b>Acompanhamento</b>\n\n"
-                   "👤 <b>Meus processos</b> · os processos atribuídos a você no SEI (pela matrícula)\n"
                    "🏷️ <b>Palavras monitoradas</b> · termos que viram etiquetas nos processos e sinônimos na busca",
-                   [[N.b("👤 Meus processos", "go:meus"), N.b("🏷️ Palavras", "go:palavras")],
+                   [[N.b("🏷️ Palavras", "go:palavras")],
                     [N.b("◀️ Voltar", "aj:caixa"), N.b("🏠 Início", "aj:inicio")]]),
     "desempenho": ("📊 <b>Desempenho</b>\n\nConsulte a movimentação no SEI e os relatórios da caixa {CAIXA}.",
                    [[N.b("📊 Meu desempenho", "go:meudes"), N.b("📍 Da caixa (equipe)", "go:desempenho")],
@@ -200,25 +200,27 @@ MENUS = {
                [N.b("📊 Painel web", "pg:meu")],
                [N.b("🏠 Início", "aj:inicio")]]),
     # 2026-12-06.1 (dono): a tela Atualizar reúne somente operações.
+    # 2026-12-06.6 (dono): explicita quais ações pedem um único processo.
     "acoes": ("🔄 <b>Atualizar</b>\n\nEscolha uma tarefa para a caixa ou para um processo.",
               [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
                [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
-               [N.b("🔄 Um processo", "ask:varrer"), N.b("🔬 Aprofundar todas", "cf:minuciosa")],
-               [N.b("🧠 Analisar um", "ask:analisar")],
+               [N.b("🔄 Atualizar 1 proc.", "ask:varrer"), N.b("🔬 Aprofundar todas", "cf:minuciosa")],
+               [N.b("🧠 Analisar 1 proc.", "ask:analisar")],
                [N.b("🏠 Início", "aj:inicio")]]),
+    # 2026-12-06.6 (dono): Prazo no cartão e Completo em Mais ações.
     "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
               "Cada processo tem um <b>cartão</b> curto: prioridade, situação, quem enviou, a quem está atribuído, "
               "o que {ORIGEM_CARTAO} já produziu nesta passagem (minuta, documento assinado ou nada) e o pedido com a sugestão de "
               "resposta.\n\n"
               "Botões do cartão:\n"
               "📎 <b>Documentos</b> · cada documento, com análise e download\n"
-              "📋 <b>Completo</b> · todas as informações do processo\n"
+              "📅 <b>Prazo</b> · registrar o prazo do processo\n"
               "🧠 <b>Analisar o processo</b> · lê os documentos e sugere uma resposta\n"
               "🔬 <b>Análise aprofundada</b> · confere também os pontos técnicos nas normas\n"
               "🔄 <b>Atualizar do SEI</b> · lê o processo de novo no SEI\n"
               "📝 <b>Produzir documento</b> · análise técnica, termo, despacho e outros\n"
               "<b>💬 Pensar junto</b> · conversar com o Claude sobre o processo (no cartão)\n"
-              "<b>Mais ações</b> · corrigir a análise, revisão processual, preparar envio, acompanhar\n\n"
+              "<b>▶️ Mais ações</b> · acesso a 📋 Completo, correção da análise, revisão processual, envio e acompanhamento\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
               "Se eu identificar uma mudança que exige análise, posso encaminhá-la para a rotina da noite.\n\n"
               "Nas listas, toque no <b>número do processo</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
@@ -226,7 +228,7 @@ MENUS = {
                [N.b("◀️ Ajuda", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")]]),
     "guia2": ("ℹ️ <b>Como funciona</b> · 2 de 3 · <i>caixa, busca e etiquetas</i>\n\n"
               "📥 <b>Caixa</b> · uma mensagem só, com páginas e filtros: atribuídos a você (pela matrícula ou "
-              "nome), MP, Justiça e órgãos de controle, prioridade alta, sem análise, sem atribuição, novos e "
+              "nome), MP, Justiça e órgãos de controle, prioridade alta, sem análise, sem atribuição, recém-chegados e "
               "parados há mais de 30 dias. Toque de novo no filtro para desligar.\n\n"
               "📍 <b>Várias caixas</b> · quem trabalha em mais de uma unidade escolhe a caixa ao abrir o Início. "
               "O 📍 no topo mostra em qual você está, e o botão 📍 Caixas, no teclado, muda. Os avisos chegam com o nome da "
@@ -389,7 +391,18 @@ def mostrar_menu(nome="inicio", msg_id=None):
         if not US.permitido(US.nivel_de(chat), botao="aj:sistema:ajuda"):
             return
         texto, linhas = MENUS["ajuda"]
-        linhas = [*linhas[:-1], [N.b("◀️ Sistema", "aj:sistema"), *linhas[-1]]]
+        linhas = [[N.b(b["text"], b["callback_data"] + ":sistema") for b in linhas[0]],
+                  *linhas[1:-1], [N.b("◀️ Sistema", "aj:sistema"), *linhas[-1]]]
+    elif nome in ("guia1:sistema", "guia2:sistema", "guia3:sistema", "comandos:sistema"):
+        # 2026-12-06.6 (dono): mantém a origem ao folhear o guia ou voltar à Ajuda.
+        if not US.permitido(US.nivel_de(chat), botao="aj:sistema:ajuda"):
+            return
+        nome = nome.split(":")[0]
+        texto, linhas = MENUS[nome]
+        destinos = {f"aj:guia{i}": f"aj:guia{i}:sistema" for i in (1, 2, 3)}
+        destinos["aj:ajuda"] = "aj:sistema:ajuda"
+        linhas = [[N.b(b["text"], destinos.get(b["callback_data"], b["callback_data"]))
+                   for b in linha] for linha in linhas]
     else:
         texto, linhas = MENUS.get(nome, MENUS["inicio"])
     if "{CAIXA}" in texto or "{ORIGEM_CARTAO}" in texto:
@@ -509,11 +522,16 @@ def cancelar_espera(acao, extra, unidade=None):
     # 2026-12-06.3 (dono): o botão só limpa a espera correspondente no chat atual.
     chat = N.chat_atual()
     espera = N.ESPERAS.get(chat) or {}
-    if (espera.get("acao") != acao or espera.get("extra") != extra
+    # 2026-12-06.6 (dono): uma etapa vencida também já foi encerrada.
+    if (espera.get("acao") != acao or espera.get("extra") != extra or time.time() > espera["ate"]
             or (unidade is not None and espera.get("unidade") != unidade)):
         return False
     N.ESPERAS.pop(chat, None)
     return True
+
+
+def etapa_encerrada(msg_id):
+    N.editar(msg_id, "ℹ️ Essa etapa já foi encerrada.", botoes={"inline_keyboard": []})
 
 
 ESPERA_VENCIDA_AVISO_S = 1800

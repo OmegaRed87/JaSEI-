@@ -1,8 +1,12 @@
 import re
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
 import unittest
 from unittest.mock import DEFAULT, patch
 
-from jasei import redacao as RD
+from jasei import documentos as DC, redacao as RD
+from jasei.unidades import gercon
 from jasei import menu as MN, nucleo as N, roteador as RO, usuarios as US
 
 
@@ -20,11 +24,21 @@ class MenusVisuaisTests(unittest.TestCase):
                             rotulo = rotulo[emoji.end():].lstrip()
                         self.assertLessEqual(len(rotulo), 20)
 
+    def test_rotulos_da_caixa_e_das_acoes(self):
+        caixa = [b for linha in MN.MENUS["caixa"][1] for b in linha]
+        acompanhar = [b for linha in MN.MENUS["acompanhar"][1] for b in linha]
+        acoes = [b for linha in MN.MENUS["acoes"][1] for b in linha]
+        self.assertIn(N.b("🆕 Recém-chegados", "cx:1:@novos"), caixa)
+        self.assertIn(N.b("👤 Meus processos", "go:meus"), caixa)
+        self.assertFalse(any(b["callback_data"] == "go:meus" for b in acompanhar))
+        self.assertIn(N.b("🔄 Atualizar 1 proc.", "ask:varrer"), acoes)
+        self.assertIn(N.b("🧠 Analisar 1 proc.", "ask:analisar"), acoes)
+
     def test_montador_filtra_antes_de_parear_e_reserva_navegacao(self):
         primeira = N.b("Primeira", "go:caixa")
         segunda = N.b("Segunda", "go:meus")
         terceira = N.b("Terceira", "go:novidades")
-        restrito = N.b("Um processo", "ask:varrer")
+        restrito = N.b("Atualizar 1 proc.", "ask:varrer")
         parada = N.b("🛑 Parar TUDO", "ks:pedir")
         voltar = N.b("◀️ Admin", "aj:admin")
         inicio = N.b("🏠 Início", "aj:inicio")
@@ -42,7 +56,7 @@ class MenusVisuaisTests(unittest.TestCase):
             "inicio": ([], []),
             "estatisticas": ([2, 2], [2, 2]),
             "caixa": ([2, 2, 2, 2], [2, 2, 2, 2]),
-            "acompanhar": ([2, 1, 2], [2, 2]),
+            "acompanhar": ([2, 2], [1, 2]),
             "desempenho": ([2, 1, 2], [2, 1]),
             # Sete ações comuns antecedem a parada isolada e o rodapé.
             "admin": ([2, 2, 2, 1, 1, 1], [1]),
@@ -84,6 +98,25 @@ class MenusVisuaisTests(unittest.TestCase):
                 linhas = editar.call_args.kwargs["botoes"]["inline_keyboard"]
                 self.assertEqual([len(linha) for linha in linhas], [2, 2, 2, 2, 1])
                 self.assertEqual([b["callback_data"] for b in linhas[-2]], ["aj:acompanhar", "sx:?"])
+
+    def test_ajuda_do_sistema_preserva_a_origem(self):
+        with (patch.object(US, "nivel_de", return_value="admin"),
+              patch.object(US, "sem_caixa", return_value=False),
+              patch.object(US, "multiunidade", return_value=False),
+              patch.object(US, "unidades_do_chat", return_value=[]),
+              patch.object(N, "editar") as editar):
+            for nome, destinos in (
+                ("sistema:ajuda", {"aj:guia1:sistema", "aj:comandos:sistema", "aj:sistema"}),
+                ("guia1:sistema", {"aj:sistema:ajuda", "aj:guia2:sistema"}),
+                ("guia2:sistema", {"aj:guia1:sistema", "aj:guia3:sistema"}),
+                ("comandos:sistema", {"aj:sistema:ajuda"}),
+                ("guia1", {"aj:ajuda", "aj:guia2"}),
+                ("comandos", {"aj:ajuda"}),
+            ):
+                with self.subTest(menu=nome):
+                    MN.mostrar_menu(nome, 1)
+                    linhas = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+                    self.assertTrue(destinos <= {b["callback_data"] for linha in linhas for b in linha})
 
     def test_sistema_alterna_navegador_e_exige_admin(self):
         with patch.object(N, "chat_atual", return_value=42), patch.object(US, "multiunidade", return_value=False), \
@@ -244,14 +277,123 @@ class FluxosCadastroTests(unittest.TestCase):
         self.assertIn("<b>Editar dados</b>", N.editar.call_args.args[1])
         US.gravar_usuarios.assert_not_called()
 
-    def test_cancelar_numero_da_peca_volta_ao_cartao(self):
+    def test_reativar_mostra_aviso_no_topo_da_ficha(self):
+        self.usuario["suspenso"] = True
+        US.tratar_botao_admin("uz", "7", 1)
+        self.assertFalse(self.usuario["suspenso"])
+        self.assertTrue(N.editar.call_args.args[1].startswith("🔑 Acesso de Ana &amp; Bia reativado."))
+        US.gravar_usuarios.assert_called_once()
+        US._apagar_conversas.assert_not_called()
+
+    def test_cancelar_etapa_encerrada_limpa_botoes_e_preserva_espera(self):
+        casos = (
+            (US.tratar_botao_admin, ("ue", "7:nome:x")),
+            (US.tratar_botao_painel, (f"novo:{next(iter(US.PAPEL_PAINEL))}:x",)),
+            (gercon.tratar_botao_orcar, ("op", "cancelar::orc_info")),
+            (RO.PN.tratar_botao_novo, ("pnx", "x:26180000000011_1_abcd:orientacao")),
+            (RD.tratar_botao_minuta, ("mxs", "ori:26180000000011_1_abcd")),
+        )
+        outra_espera = {"acao": "pergunta"}
+        N.ESPERAS[42] = outra_espera
+        with patch.object(gercon, "_tem", return_value=True), patch.object(RD, "descartar_minuta") as descartar:
+            for tratar, args in casos:
+                with self.subTest(args=args):
+                    N.editar.reset_mock()
+                    tratar(*args, 1)
+                    N.editar.assert_called_once_with(1, "ℹ️ Essa etapa já foi encerrada.",
+                                                     botoes={"inline_keyboard": []})
+                    self.assertIs(N.ESPERAS[42], outra_espera)
+            N.ESPERAS[42] = {"acao": "orientacao_minuta", "extra": "26180000000011_1_abcd", "ate": 0}
+            N.editar.reset_mock()
+            RD.tratar_botao_minuta("mxs", "ori:26180000000011_1_abcd", 1)
+            N.editar.assert_called_once_with(1, "ℹ️ Essa etapa já foi encerrada.", botoes={"inline_keyboard": []})
+            descartar.assert_not_called()
+        N.enviar.assert_not_called()
+
+    def test_cancelar_numero_da_peca_descarta_so_minuta_nova(self):
         digitos = "26180000000011"
         m = {"id": f"{digitos}_1_abcd", "tipo": "Análise Técnica"}
-        RD.pedir_numero_peca(m)
-        sem_numero, cancelar = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"][0]
-        self.assertEqual(sem_numero["callback_data"], f"pn:{m['id']}:orientacao")
-        acao, resto = cancelar["callback_data"].split(":", 1)
-        with patch.object(RO.CM, "enviar_cartao") as cartao:
-            RO.PN.tratar_botao_novo(acao, resto, 1)
-        self.assertNotIn(42, N.ESPERAS)
-        cartao.assert_called_once_with(digitos, buscar_no_sei=False)
+        for etapa in ("orientacao", "minuta"):
+            with (self.subTest(etapa=etapa), tempfile.TemporaryDirectory() as pasta,
+                  patch.object(RD, "pasta_minutas", return_value=Path(pasta)),
+                  patch.object(RO.CM, "enviar_cartao") as cartao,
+                  patch.object(RD, "mostrar_minuta") as mostrar):
+                arq = RD.caminho_minuta(m["id"])
+                arq.write_text("{}", encoding="utf-8")
+                vigente = SimpleNamespace(descartada=False)
+                RD.pedir_numero_peca(m, etapa)
+                _, cancelar = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"][0]
+                acao, resto = cancelar["callback_data"].split(":", 1)
+                with patch.dict(RD._REDACOES_ATIVAS, {arq: vigente}):
+                    RO.PN.tratar_botao_novo(acao, resto, 1)
+                self.assertNotIn(42, N.ESPERAS)
+                self.assertEqual(arq.exists(), etapa == "minuta")
+                self.assertEqual(vigente.descartada, etapa != "minuta")
+                if etapa == "minuta":
+                    mostrar.assert_called_once_with(m["id"], 1)
+                    cartao.assert_not_called()
+                else:
+                    cartao.assert_called_once_with(digitos, buscar_no_sei=False)
+                    mostrar.assert_not_called()
+
+    def test_peca_nova_guarda_numero_e_instrucao_e_redige(self):
+        m = {"id": "26180000000011_1_abcd", "tipo": "Análise Técnica"}
+        for texto, numero, instrucao in (
+            ("123/2026\nConfira os anexos.\nFoque no prazo.", "123/2026", "Confira os anexos.\nFoque no prazo."),
+            ("nº 123/26 Confira os anexos.", "123/2026", "Confira os anexos."),
+            ("123/2026", "123/2026", ""),
+            (None, "", ""),
+        ):
+            with (self.subTest(texto=texto), patch.object(RD, "ler_minuta", return_value=m),
+                  patch.object(RD, "gravar_minuta") as gravar, patch.object(RD, "iniciar_redacao") as iniciar,
+                  patch.object(RD, "pedir_orientacao") as perguntar, patch.object(RO.CM, "trocar_botoes")):
+                RD.pedir_numero_peca(m)
+                redigir, _ = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"][0]
+                self.assertEqual(redigir["text"], "▶️ Redigir agora")
+                if texto is None:
+                    RO.PN.tratar_botao_novo(*redigir["callback_data"].split(":", 1), 1)
+                else:
+                    self.assertTrue(MN._responder_pergunta(texto))
+                gravar.assert_called_once_with(m)
+                self.assertEqual((m["numero_peca"], m["pedido_usuario"]), (numero, instrucao))
+                iniciar.assert_called_once_with(m["id"])
+                perguntar.assert_not_called()
+                self.assertNotIn(42, N.ESPERAS)
+
+    def test_sem_numero_antigo_ainda_abre_orientacao(self):
+        m = {"id": "26180000000011_1_abcd", "tipo": "Análise Técnica"}
+        with (patch.object(RD, "ler_minuta", return_value=m), patch.object(RD, "gravar_minuta") as gravar,
+              patch.object(RD, "pedir_orientacao") as orientar, patch.object(RO.CM, "trocar_botoes")):
+            RO.PN.tratar_botao_novo("pn", f"{m['id']}:orientacao", 1)
+            self.assertEqual(m["numero_peca"], "")
+            gravar.assert_called_once_with(m)
+            orientar.assert_called_once_with(m)
+
+
+class FichaDocumentoTests(unittest.TestCase):
+    def test_voltar_a_lista_com_pagina_e_filtro_e_aceitar_botao_antigo(self):
+        digitos = "26180000000011"
+        documentos = [{"ordem": i, "nome": "Desenho", "categoria": "desenho", "via": "pdf_baixado"}
+                      for i in range(1, 22)]
+        resumo = SimpleNamespace(eh_interno=lambda doc: False, tamanho_txt=lambda _: "",
+                                 icone_documento=lambda doc: "📐",
+                                 documento_cartao=lambda *_: {"tem_analise": False, "texto": "Ficha"})
+        with (patch.object(N, "ATUAL", type(N.ATUAL)()), patch.object(N, "api"), patch.object(N, "registrar"),
+              patch.object(RO.RT, "avisar_rotina_em_curso"), patch.object(US, "nivel_de", return_value="admin"),
+              patch.object(US, "pode_ver_processo", return_value=True), patch.object(US, "sem_caixa", return_value=False),
+              patch.object(N, "modulo_resumo", return_value=resumo), patch.object(N, "identificacao_processo"),
+              patch.object(DC, "sei_docs", return_value={"numero": digitos, "documentos": documentos}),
+              patch.object(N, "editar") as editar):
+            def tocar(dado):
+                RO.tratar_botao({"id": "1", "data": dado, "message": {"chat": {"id": 42}, "message_id": 1}})
+
+            tocar(f"dc:{digitos}:2:d")
+            item = editar.call_args.kwargs["botoes"]["inline_keyboard"][0][0]["callback_data"]
+            self.assertEqual(item, f"dk:{digitos}:11:2:d")
+            for dado, retorno in ((item, f"dc:{digitos}:2:d"), (f"dk:{digitos}:11", f"dc:{digitos}:1:")):
+                tocar(dado)
+                botoes = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+                self.assertIn(N.b("◀️ Documentos", retorno), botoes[-1])
+                tocar(botoes[-1][0]["callback_data"])
+                pagina = 2 if dado == item else 1
+                self.assertIn(f"Página {pagina} de 3", editar.call_args.args[1])

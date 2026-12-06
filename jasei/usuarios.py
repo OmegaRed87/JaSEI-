@@ -1159,6 +1159,9 @@ def tratar_botao_admin(acao, resto, msg_id):
                 if passo:
                     _apagar_conversas(int(alvo), sei_unidades.perfis())
                     aviso = f"🔒 Acesso de {nome} suspenso."
+                else:
+                    # 2026-12-06.6 (dono): confirma a reativação no topo da ficha.
+                    aviso = f"🔑 Acesso de {nome} reativado."
                 N.enviar("🔒 O administrador suspendeu o seu acesso ao Já SEI!" if passo
                          else "🔑 O seu acesso ao Já SEI! foi reativado. Mande \"menu\" para começar.", chat=int(alvo))
         cmd_usuarios(msg_id, detalhe=alvo, aviso=aviso)
@@ -1178,6 +1181,9 @@ def tratar_botao_admin(acao, resto, msg_id):
         if cancelar:
             if MN.cancelar_espera("edit_usuario", extra):
                 cmd_usuarios(msg_id, detalhe=chat_u, grupo="acesso" if campo == "chefia" else "dados")
+            else:
+                # 2026-12-06.6 (dono): avisa ao cancelar uma etapa encerrada.
+                MN.etapa_encerrada(msg_id)
             return
         N.ESPERAS[N.chat_atual()] = {"acao": "edit_usuario", "extra": extra, "ate": time.time() + 600}
         N.enviar(f"📝 Mande {rotulo[campo]}.",
@@ -1408,6 +1414,9 @@ def tratar_botao_painel(resto, msg_id):
         if passo == "x":
             if MN.cancelar_espera("painel_nome", papel):
                 cmd_painel(msg_id)
+            else:
+                # 2026-12-06.6 (dono): avisa ao cancelar uma etapa encerrada.
+                MN.etapa_encerrada(msg_id)
             return
         N.ESPERAS[N.chat_atual()] = {"acao": "painel_nome", "extra": papel, "ate": time.time() + 600}
         N.enviar(f"🏛️ Mande o <b>nome</b> de quem vai receber o convite ({PAPEL_PAINEL[papel]}).", html=True,

@@ -26,7 +26,7 @@ class CartaoJustificativasTests(unittest.TestCase):
                               "111_2": {"justificativas": [{"exigencia": "y"}]},
                               "111_10": {"justificativas": []},
                               "222_1": {"justificativas": [{"exigencia": "outro processo"}]}})
-        self.assertEqual([["docs:111", "full:111"], ["am:111", "var:111"], ["px:111", "pj:111"],
+        self.assertEqual([["docs:111", "pz:111"], ["am:111", "var:111"], ["px:111", "pj:111"],
                           ["mf:111_2", "pm:111"], ["go:caixa", "aj:inicio"]], linhas)
 
     def test_cartao_sem_justificativas(self):
@@ -44,6 +44,8 @@ class CartaoJustificativasTests(unittest.TestCase):
         cbs = [x["callback_data"] for l in linhas for x in l]
         self.assertTrue(all(len(l) == 2 for l in linhas[:-1]))
         self.assertEqual(["pv:111", "aj:inicio"], cbs[-2:])
+        self.assertIn("full:111", cbs)
+        self.assertNotIn("pz:111", cbs)
         self.assertIn("aq:111", cbs)
         self.assertNotIn("pp:111", cbs)
         self.assertIn("ctr:111", cbs)

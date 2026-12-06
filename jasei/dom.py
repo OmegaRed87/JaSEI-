@@ -269,7 +269,7 @@ def dom_tela(msg_id=None, antes=""):
     if eds:
         linhas.append(f"📅 <b>Edição em uso:</b> {dm.rotulo_dia(dia)} · {N.esc(dm.resumo_edicoes(eds))}")
     else:
-        linhas.append("<i>Nenhuma edição baixada ainda. Toque em 📰 Última edição.</i>")
+        linhas.append("<i>Nenhuma edição baixada ainda. Toque em 📰 Atos da edição.</i>")
     if DOM["ativo"]:
         linhas.append(f"⏳ <i>Lendo agora: {N.esc(DOM['atual'])}</i>")
     u = None if admin else US.ler_usuarios()["usuarios"].get(str(N.chat_atual()))
@@ -294,7 +294,8 @@ def dom_tela(msg_id=None, antes=""):
     acoes = []
     if eds:
         acoes += [N.b("🧠 Resumir edição", "dml:ler"), N.b("📋 Último resumo", "dmr:geral")]
-    acoes += [N.b("📰 Última edição", "dm:ult"), N.b("📅 Outra data", "dm:data")]
+    # 2026-12-06.6 (dono): distingue os atos do resumo da edição.
+    acoes += [N.b("📰 Atos da edição", "dm:ult"), N.b("📅 Outra data", "dm:data")]
     if eds:
         acoes += [N.b("🔎 Pesquisar", "dm:busca"), N.b("📎 Baixar PDF", "dm:pdf")]
     if admin or u is not None:
@@ -338,7 +339,7 @@ def dom_pdf():
     dm = modulo_dom()
     dia, eds = dom_foco(dm)
     if not eds:
-        N.enviar("Baixe uma edição primeiro: toque em 📰 Última edição.")
+        N.enviar("Baixe uma edição primeiro: toque em 📰 Atos da edição.")
         return
     for ed in eds:
         arq = dm.arquivo_pdf(ed)
@@ -363,7 +364,7 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
     else:
         dia, eds = dom_foco(dm)
         if not eds:
-            N.enviar("Baixe uma edição primeiro.", botoes={"inline_keyboard": [[N.b("📰 Última edição", "dm:ult")]]})
+            N.enviar("Baixe uma edição primeiro.", botoes={"inline_keyboard": [[N.b("📰 Atos da edição", "dm:ult")]]})
             return
         achados, total = dm.pesquisar(termo, edicoes=eds)
         onde = f"no Diário de {dm.rotulo_dia(dia)}"
@@ -465,8 +466,8 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         dia, eds = dom_foco(dm)
     if not eds:
         if not automatico:
-            N.enviar("Não há edição do Diário Oficial para ler. Toque em 📰 Última edição.",
-                   botoes={"inline_keyboard": [[N.b("📰 Última edição", "dm:ult")]]})
+            N.enviar("Não há edição do Diário Oficial para ler. Toque em 📰 Atos da edição.",
+                   botoes={"inline_keyboard": [[N.b("📰 Atos da edição", "dm:ult")]]})
         return
     if not N.ANALISE_ATIVA:
         N.enviar("🛑 O uso do Claude está desligado pelo administrador; a leitura do Diário Oficial não está disponível.")

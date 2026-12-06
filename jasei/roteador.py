@@ -604,7 +604,12 @@ def tratar_botao(cq):
     elif acao in ("dk", "dl", "da"):
         digitos, _, ordem = resto.partition(":")
         if acao == "dk":
-            DC.cmd_documento(digitos, ordem, msg_id)
+            # 2026-12-06.6 (dono): aceita o botão antigo e o botão com a origem da ficha.
+            ordem, _, origem = ordem.partition(":")
+            pagina, _, filtro = origem.partition(":")
+            pagina = int(pagina) if re.fullmatch(r"[0-9]{1,8}", pagina) else 1
+            DC.cmd_documento(digitos, ordem, msg_id, pagina=max(1, pagina),
+                             filtro=filtro if filtro in DC.FILTROS_DOCS else "")
         elif acao == "dl":
             DC.baixar_documento(digitos, ordem)
         else:

@@ -124,9 +124,10 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
                  "(SEI) documento nativo, baixa em PDF · (PDF), (DWG)… arquivo enviado ao SEI</i>")
     f = filtro
     linhas = []
+    # 2026-12-06.6 (dono): a ficha recebe a página e o filtro da lista.
     pagina_docs = docs[ini:ini + DOCS_POR_PAGINA]
     for i in range(0, len(pagina_docs), 2):
-        linhas.append([N.b(f"{mr.icone_documento(x)} {x['ordem']}. {x['nome'][:max(0, 18 - len(str(x['ordem'])))]}", f"dk:{d}:{x['ordem']}")
+        linhas.append([N.b(f"{mr.icone_documento(x)} {x['ordem']}. {x['nome'][:max(0, 18 - len(str(x['ordem'])))]}", f"dk:{d}:{x['ordem']}:{pagina}:{f}")
                        for x in pagina_docs[i:i + 2]])
     if paginas > 1:
         linhas.append([N.b("◀️", f"dc:{d}:{max(1, pagina - 1)}:{f}"), N.b(f"{pagina}/{paginas}", "noop"),
@@ -149,7 +150,7 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
         N.enviar(texto_msg, html=True, botoes=botoes)
 
 
-def cmd_documento(digitos, ordem, msg_id=None):
+def cmd_documento(digitos, ordem, msg_id=None, *, pagina=1, filtro=""):
     """Cartão de um documento: análise (ou trecho), dados e botões para baixar e analisar."""
     if not US.pode_ver_processo(N.chat_atual(), digitos):
         N.enviar(US.NEGADO_RESTRITO)
@@ -162,9 +163,10 @@ def cmd_documento(digitos, ordem, msg_id=None):
     if not c:
         N.enviar("Não achei esse documento na última leitura do processo. Abra a lista de novo em 📎 Documentos.")
         return
+    # 2026-12-06.6 (dono): devolve o usuário à lista de origem.
     teclado = [[N.b("📎 Baixar", f"dl:{digitos}:{ordem}"),
                 N.b("🧠 Refazer a análise" if c["tem_analise"] else "🧠 Analisar documento", f"da:{digitos}:{ordem}")],
-               [N.b("◀️ Documentos", f"dc:{digitos}:1:"), N.b("◀️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
+               [N.b("◀️ Documentos", f"dc:{digitos}:{pagina}:{filtro}"), N.b("◀️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
     if c.get("assinavel") and US.pode_assinar(N.chat_atual()):
         teclado.insert(0, [N.b("✍️ Coassinar" if c.get("coassinatura") else "✍️ Assinar",
                              f"sg:{digitos}:{ordem}")])

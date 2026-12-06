@@ -1719,7 +1719,11 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
     elif acao == "op" and sub == "cancelar" and len(partes) == 3:
         # 2026-12-06.3 (dono): sai da espera do orçamento e volta ao cartão quando há processo.
         tipo = partes[2]
-        if tipo in (*ESPERAS_ORC_NOVO, "orc_info") and MN.cancelar_espera(tipo, digitos, sei_unidades.ativa()):
+        if tipo in (*ESPERAS_ORC_NOVO, "orc_info"):
+            # 2026-12-06.6 (dono): avisa ao cancelar uma etapa encerrada.
+            if not MN.cancelar_espera(tipo, digitos, sei_unidades.ativa()):
+                MN.etapa_encerrada(msg_id)
+                return
             if digitos:
                 N.editar(msg_id, "✖️ Preenchimento cancelado.")
                 CM.enviar_cartao(digitos, buscar_no_sei=False)

@@ -247,6 +247,15 @@ _REDACOES_ATIVAS = {}
 _REDACOES_AGENDADAS = set()
 
 
+# 2026-12-06.6 (dono): mesmo descarte ao cancelar numeração, orientação ou confirmar o descarte.
+def descartar_minuta(mid):
+    arq = caminho_minuta(mid)
+    vigente = _REDACOES_ATIVAS.get(arq)
+    if vigente is not None:
+        vigente.descartada = True
+    arq.unlink(missing_ok=True)
+
+
 def redacao_em_andamento(mid):
     return caminho_minuta(mid) in _REDACOES_AGENDADAS
 
@@ -981,21 +990,14 @@ def tratar_botao_minuta(acao, resto, msg_id):
                          "Nada foi criado no SEI.",
                  botoes={"inline_keyboard": [[N.b("✖️ Sim, descartar", f"mxs:{resto}"), N.b("◀️ Voltar", f"mm:{resto}")]]})
     elif acao == "mxs":
-        # 2026-12-05.11 (dono): o cancelamento só descarta a minuta da orientação em espera.
+        # 2026-12-06.6 (dono): só descarta se a orientação ainda estiver em espera.
         cancelar = resto.startswith("ori:")
         if cancelar:
-            chat, resto = N.chat_atual(), resto[4:]
-            espera = N.ESPERAS.get(chat) or {}
-            if (espera.get("acao") != "orientacao_minuta" or espera.get("extra") != resto
-                    or espera.get("unidade") != sei_unidades.ativa()):
+            resto = resto[4:]
+            if not MN.cancelar_espera("orientacao_minuta", resto, sei_unidades.ativa()):
+                MN.etapa_encerrada(msg_id)
                 return
-        arq = caminho_minuta(resto)
-        vigente = _REDACOES_ATIVAS.get(arq)
-        if vigente is not None:
-            vigente.descartada = True
-        arq.unlink(missing_ok=True)
-        if cancelar:
-            N.ESPERAS.pop(chat, None)
+        descartar_minuta(resto)
         N.editar(msg_id, "✖️ Minuta cancelada." if cancelar else "✖️ Minuta descartada.")
     elif acao == "mf":
         enviar_justificativas(resto)
@@ -1156,13 +1158,25 @@ def _gerar_peca(digitos, i, nid):
 
 
 def pedir_numero_peca(m, depois="orientacao"):
-    N.ESPERAS[N.chat_atual()] = {"acao": "novo_pecanum", "extra": f"{m['id']}:{depois}", "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
-    # 2026-12-06.3 (dono): pode sair da pergunta sem alterar o número.
-    N.enviar(f"📝 <b>{N.esc(m['tipo'])}</b> · qual é o <b>número do documento na {sei_unidades.ativa()}</b>? (ex.: 87, que "
-           f"vira 87/{datetime.now().year})\nEle vai no título da análise e no nome do documento na árvore do SEI. Se "
-           "ainda não tiver, fica XX/202X e você informa depois.", html=True,
-           botoes={"inline_keyboard": [[N.b("▶️ Sem número", f"pn:{m['id']}:{depois}"),
-                                        N.b("✖️ Cancelar", f"pnx:x:{m['id']}:{depois}")]]})
+    # 2026-12-06.6 (dono): número e instrução são uma só etapa para a peça nova.
+    pendente = PJ.PARA_DOCUMENTO.get((N.chat_atual(), sei_unidades.ativa()))
+    if depois == "orientacao" and not (pendente and pendente[0] == so_digitos(m["numero"])):
+        depois = "redigir"           # com resumo do 💬 Pensar junto, segue a tela de orientação (✅ Usar a conversa)
+    if depois == "redigir":
+        texto = (f"📝 <b>{N.esc(m['tipo'])}</b>\n\n"
+                 "Mande o número da peça (ex.: 123/2026) e, se quiser, uma instrução na mesma mensagem.\n"
+                 "Para deixar o número como XX/202X, toque em ▶️ Redigir agora.")
+        rotulo = "▶️ Redigir agora"
+    else:
+        texto = (f"📝 <b>{N.esc(m['tipo'])}</b> · qual é o <b>número do documento na {sei_unidades.ativa()}</b>? (ex.: 87, que "
+                 f"vira 87/{datetime.now().year})\nEle vai no título da análise e no nome do documento na árvore do SEI. Se "
+                 "ainda não tiver, fica XX/202X e você informa depois.")
+        rotulo = "▶️ Sem número"
+    extra = f"{m['id']}:{depois}"
+    N.ESPERAS[N.chat_atual()] = {"acao": "novo_pecanum", "extra": extra, "ate": time.time() + 1800,
+                                 "unidade": sei_unidades.ativa()}
+    N.enviar(texto, html=True, botoes={"inline_keyboard": [[N.b(rotulo, f"pn:{extra}"),
+                                                           N.b("✖️ Cancelar", f"pnx:x:{extra}")]]})
 
 
 def pedir_orientacao(m, msg_id=None):
@@ -1171,15 +1185,14 @@ def pedir_orientacao(m, msg_id=None):
     chat, unidade = N.chat_atual(), sei_unidades.ativa()
     espera = {"acao": "orientacao_minuta", "extra": m["id"], "ate": time.time() + 1800, "unidade": unidade}
     N.ESPERAS[chat] = espera
+    # 2026-12-06.6 (dono): dois exemplos e o mesmo rótulo do botão.
     texto = (f"📝 <b>{N.esc(m['tipo'])}</b>"
              + (f" nº {N.esc(m['numero_peca'])}" if m.get("numero_peca") else "") + f"\n\n{N.identificacao_processo(m['numero'])}\n\n"
              "<b>Alguma instrução para este documento?</b>\n\nAntes de redigir, diga se quer <b>focar</b> em algum ponto ou "
              "<b>informar</b> algo que não está no processo. Exemplos:\n"
              "• \"foque na falta da ART de pavimentação\"\n"
-             "• \"o interessado informou por telefone que vai reapresentar o memorial\"\n"
-             "• \"tom mais firme, é a terceira reapresentação\"\n"
-             "• \"encaminhar à SEPLANH, e não à DIRPPO\"\n\n"
-             "Mande agora ou toque em <b>⏭️ Sem instrução</b> para seguir só a análise do processo.")
+             "• \"o interessado informou por telefone que vai reapresentar o memorial\"\n\n"
+             "Mande agora ou toque em <b>▶️ Sem instrução</b> para seguir só a análise do processo.")
     # 2026-12-05.11 (dono): permite desistir antes de iniciar a redação.
     linhas = [[N.b("▶️ Sem instrução", f"mg:{m['id']}"), N.b("✖️ Cancelar", f"mxs:ori:{m['id']}")]]
     digitos = so_digitos(m["numero"])
@@ -1228,7 +1241,9 @@ def iniciar_redacao(mid):
 
 
 NUM_PECA = re.compile(r"\b(\d{1,4})\s*/\s*(\d{4})\b")
+_PREFIXO_NUM_PECA = r"(?:n[º°o.]*[ \t]*)?(\d{1,4})(?:[ \t]*[/\-.][ \t]*(\d{4}|\d{2}))?"
 NUM_PECA_LIVRE = re.compile(r"^\s*(?:n[º°o.]*\s*)?(\d{1,4})(?:\s*[/\-.]\s*(\d{2}|\d{4}))?\s*$", re.I)
+NUM_PECA_COM_INSTRUCAO = re.compile(rf"^{_PREFIXO_NUM_PECA}(?=\s|$)", re.I)
 
 
 def interpretar_numero_peca(texto):
@@ -1248,19 +1263,34 @@ def interpretar_numero_peca(texto):
     return f"{int(achado.group(1))}/{ano}"
 
 
+def interpretar_peca_com_instrucao(texto):
+    # 2026-12-06.6 (dono): o número abre a mensagem e o restante é a instrução.
+    texto = (texto or "").strip()
+    achado = NUM_PECA_COM_INSTRUCAO.match(texto)
+    if not achado:
+        return "", ""
+    return interpretar_numero_peca(achado[0]), texto[achado.end():].strip()
+
+
 def gravar_numero_peca(mid, texto, depois):
     """Número informado (ou não) para a análise técnica: guarda, troca no título do texto e segue."""
     m = ler_minuta(mid)
     if not m:
         N.enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
         return
-    numero = ""
+    numero, instrucao = "", ""
     if texto is not None:
-        numero = interpretar_numero_peca(texto)
+        if depois == "redigir":
+            numero, instrucao = interpretar_peca_com_instrucao(texto)
+        else:
+            numero = interpretar_numero_peca(texto)
         if not numero:
             pedir_numero_peca(m, depois)
-            N.enviar("❔ Não reconheci o número. Mande só o número (ex.: 87, que vira 87/" + str(datetime.now().year)
-                   + ") ou no formato 87/2026.")
+            if depois == "redigir":
+                N.enviar("❔ Não reconheci o número. Comece a mensagem com o número da peça (ex.: 123/2026).")
+            else:
+                N.enviar("❔ Não reconheci o número. Mande só o número (ex.: 87, que vira 87/" + str(datetime.now().year)
+                         + ") ou no formato 87/2026.")
             return
     m["numero_peca"] = numero
     if numero and m.get("texto"):                    # texto já pronto: troca o número do título
@@ -1271,8 +1301,12 @@ def gravar_numero_peca(mid, texto, depois):
                     linhas[k] = re.sub(r"(n[º°o.]*\s*)(X+/20\d?X+|\d{1,4}/\d{4})", rf"\g<1>{numero}", linha, flags=re.I)
                 break
         m["texto"] = "\n".join(linhas)
+    if depois == "redigir":
+        m["pedido_usuario"] = instrucao
     gravar_minuta(m)
-    if depois == "orientacao":
+    if depois == "redigir":
+        iniciar_redacao(mid)
+    elif depois == "orientacao":
         pedir_orientacao(m)
     elif numero and m.get("status") == "no_sei" and US.nivel_de(N.chat_atual()) == "admin":
         N.enviar(f"✅ Número anotado: <b>{numero}</b>. O documento já está no SEI. Gravo o nome na árvore "

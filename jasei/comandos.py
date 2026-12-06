@@ -60,7 +60,7 @@ FILTROS_MENU = [   # (fileira de (filtro, rótulo do botão))
     [("@meus", "👤 Meus"), ("@sem_atribuicao", "❔ Sem atribuir")],
     [("@alta", "🔴 Alta"), ("@media", "🟡 Média"), ("@prazo", "📅 Prazo")],
     [("@externo", "⚖️ MP e Justiça"), ("@30dias", "⏳ +30 dias")],
-    [("@novos", "🆕 Novos"), ("@nao_vis", "🆕 Não vistos")],
+    [("@novos", "🆕 Recém-chegados"), ("@nao_vis", "🆕 Não vistos")],
     [("@assinar", "✍️ A assinar"), ("@andamento", "📝 Andamento")],
     [("@sem_analise", "🧠 Sem análise"), ("@fora", "📤 Fora da área")],
 ]
@@ -240,7 +240,8 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     # 2026-11-14.2 (cartão em 2 colunas, 3–4 linhas): ler · analisar · produzir · mais. 📐 Desenhos fica no filtro da aba
     # 📎 Documentos; 📐 Relatório técnico foi para Mais ações e ✍️ Resposta automática para 📝 Produzir documento;
     # 📥 Caixa sempre no fim (🏠 Início completa a linha quando sobra um botão).
-    botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📋 Completo", f"full:{digitos}"), analise]
+    # 2026-12-06.6 (dono): Prazo no cartão, Completo em Mais ações.
+    botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"), analise]
     botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}"),
                N.b("💬 Pensar junto", f"pj:{digitos}")]
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
@@ -379,7 +380,8 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
             bt.append(N.b("📐 Relatório técnico", f"ctr:{digitos}"))
     bt.append(N.b("🔎 Ver a revisão" if tem_revisao else "🔎 Revisão processual",
                 f"rr:{digitos}" if tem_revisao else f"rv:{digitos}"))
-    bt += [N.b("📋 Etapa e responsável", f"gs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"),
+    # 2026-12-06.6 (dono): Completo substitui Prazo neste menu.
+    bt += [N.b("📋 Etapa e responsável", f"gs:{digitos}"), N.b("📋 Completo", f"full:{digitos}"),
            N.b("📤 Preparar envio", f"pe:{digitos}")]
     if US.tem_ferramenta("licitacao"):              # fase 3: instrução de licitação
         bt.append(N.b("⚖️ Pré-parecer", f"lq:{digitos}"))
