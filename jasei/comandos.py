@@ -240,7 +240,6 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     # 2026-11-14.2 (cartão em 2 colunas, 3–4 linhas): ler · analisar · produzir · mais. 📐 Desenhos fica no filtro da aba
     # 📎 Documentos; 📐 Relatório técnico foi para Mais ações e ✍️ Resposta automática para 📝 Produzir documento;
     # 📥 Caixa sempre no fim (🏠 Início completa a linha quando sobra um botão).
-    nivel = US.nivel_de(N.chat_atual())
     botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📋 Completo", f"full:{digitos}"), analise]
     botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}"),
                N.b("💬 Pensar junto", f"pj:{digitos}")]
@@ -250,11 +249,9 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     # 2026-12-06.3 (dono): acompanhamento é indicado no texto do cartão.
     if len(botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"]) > 1:
         botoes.append(N.b("▶️ Mais ações", f"pm:{digitos}"))           # só aparece se houver ação permitida lá dentro
-    botoes = [x for x in botoes if US.permitido(nivel, botao=x["callback_data"])]
-    # 2026-12-06.1 (dono): navegação em linha própria no cartão.
-    teclado = [botoes[i:i + 2] for i in range(0, len(botoes), 2)]
-    teclado.append([N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")])
-    return _filtrar(teclado)
+    # 2026-12-06.5 (dono): usa o montador com a navegação em linha própria.
+    rodape = [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]
+    return {"inline_keyboard": MN.montar_teclado(botoes, rodape=rodape)}
 
 
 def minuta_com_justificativas(digitos):
@@ -394,9 +391,9 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
             bt += [N.b("🏷️ Marcador", f"ask:marcar:{digitos}"), N.b("📌 Parar de acompanhar", f"ac:rm:{digitos}")]
         else:
             bt.append(N.b("📌 Acompanhar", f"ac:add:{digitos}"))
-    nivel = US.nivel_de(N.chat_atual())
-    bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])]
-    return {"inline_keyboard": [bt[i:i + 2] for i in range(0, len(bt), 2)] + [[N.b("◀️ Voltar ao cartão", f"pv:{digitos}"), N.b("🏠 Início", "aj:inicio")]]}
+    # 2026-12-06.5 (dono): usa o mesmo filtro e arranjo do cartão.
+    rodape = [N.b("◀️ Voltar ao cartão", f"pv:{digitos}"), N.b("🏠 Início", "aj:inicio")]
+    return {"inline_keyboard": MN.montar_teclado(bt, rodape=rodape)}
 
 
 def botoes_orcamento(digitos):
@@ -1481,27 +1478,29 @@ def cmd_status(_="", msg_id=None):
     # 2026-12-06.1 (dono): versão e horário fecham a tela de situação.
     versao = f"Versão {N.h_(N.VERSAO)} · " if N.VERSAO else ""
     linhas.append(f"\n<i>{versao}Atualizado em {agora:%d/%m/%Y às %H:%M}</i>")
-    botoes = [[{"text": "🔄 Atualizar", "callback_data": "go:status_editar"}]]
+    # 2026-12-06.5 (dono): pareia ações comuns e deixa cada parada em linha própria.
+    acoes = [N.b("🔄 Atualizar", "go:status_editar")]
     if fundo_pausado_ate() > time.time() and completo:
-        botoes.insert(0, [{"text": "▶️ Retomar análises", "callback_data": "go:fundo_retomar"}])
+        acoes.insert(0, N.b("▶️ Retomar análises", "go:fundo_retomar"))
     if admin:
-        botoes[0].append({"text": "📊 Limite do Claude", "callback_data": "go:cota"})
+        acoes.insert(1, N.b("📊 Limite do Claude", "go:cota"))
     if chrome_fechado and admin:
-        botoes.insert(0, [{"text": "🔑 Abrir o navegador", "callback_data": "go:chrome"}])
+        acoes.insert(0, N.b("🔑 Abrir o navegador", "go:chrome"))
     elif admin and any(DESCR_SESSAO_STATUS[2] in l or DESCR_SESSAO_STATUS[3] in l for l in linhas):
-        botoes.insert(0, [{"text": "🔑 Entrar no SEI", "callback_data": "go:entrar"}])
+        acoes.insert(0, N.b("🔑 Entrar no SEI", "go:entrar"))
+    isolados = []
     if completo:
-        botoes.extend([N.b(f"🛑 Parar {rotulo}", f"go:parar:{chave}")]
-                      for chave, (rotulo, _, _) in trabalhos.items()
-                      if US.permitido(nivel, botao=f"go:parar:{chave}"))
+        isolados.extend(N.b(f"🛑 Parar {rotulo}", f"go:parar:{chave}")
+                        for chave, (rotulo, _, _) in trabalhos.items())
         for conta in contas if admin else ():
             if alvo := AG.TRABALHOS_EM_USO.get(conta):
                 tarefa, inicio, execucao = alvo
                 if tarefa.ocupada() and tarefa.inicio == inicio and not tarefa.parar:
-                    botoes.append([N.b(f"🛑 Parar {AG.CONTAS[conta]['nome'][:14]}", f"go:parar:ia:{conta}:{execucao}")])
+                    isolados.append(N.b(f"🛑 Parar {AG.CONTAS[conta]['nome'][:14]}", f"go:parar:ia:{conta}:{execucao}"))
     if admin:
-        botoes.append([N.b("🛑 Parar TUDO", "ks:pedir")])
-    botoes.append([{"text": "📥 Caixa", "callback_data": "go:caixa"}, {"text": "🏠 Início", "callback_data": "aj:inicio"}])
+        isolados.append(N.b("🛑 Parar TUDO", "ks:pedir"))
+    rodape = [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]
+    botoes = MN.montar_teclado(acoes, isolados=isolados, rodape=rodape)
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": botoes})
     else:

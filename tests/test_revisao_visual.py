@@ -20,6 +20,71 @@ class MenusVisuaisTests(unittest.TestCase):
                             rotulo = rotulo[emoji.end():].lstrip()
                         self.assertLessEqual(len(rotulo), 20)
 
+    def test_montador_filtra_antes_de_parear_e_reserva_navegacao(self):
+        primeira = N.b("Primeira", "go:caixa")
+        segunda = N.b("Segunda", "go:meus")
+        terceira = N.b("Terceira", "go:novidades")
+        restrito = N.b("Um processo", "ask:varrer")
+        parada = N.b("🛑 Parar TUDO", "ks:pedir")
+        voltar = N.b("◀️ Admin", "aj:admin")
+        inicio = N.b("🏠 Início", "aj:inicio")
+        acoes = [primeira, restrito, segunda, terceira]
+        with patch.object(US, "sem_caixa", return_value=False), patch.object(US, "nivel_de") as nivel:
+            nivel.return_value = "admin"
+            self.assertEqual(MN.montar_teclado(acoes, isolados=[parada], rodape=[voltar, inicio]),
+                             [[primeira, restrito], [segunda, terceira], [parada], [voltar, inicio]])
+            nivel.return_value = "servidor"
+            self.assertEqual(MN.montar_teclado(acoes, isolados=[parada], rodape=[voltar, inicio]),
+                             [[primeira, segunda], [terceira, inicio]])
+
+    def test_linhas_dos_menus_admin_e_servidor(self):
+        esperados = {
+            "inicio": ([], []),
+            "estatisticas": ([2, 2], [2, 2]),
+            "caixa": ([2, 2, 2, 2], [2, 2, 2, 2]),
+            "acompanhar": ([2, 1, 2], [2, 2]),
+            "desempenho": ([2, 1, 2], [2, 1]),
+            # Sete ações comuns antecedem a parada isolada e o rodapé.
+            "admin": ([2, 2, 2, 1, 1, 1], [1]),
+            "sistema": ([2, 2, 2, 1, 2], None),
+            "ajuda": ([2, 2, 1], [2, 2, 1]),
+            "acoes": ([2, 2, 2, 2], [2, 2, 2]),
+            "comandos": ([2], [2]),
+            "sistema:ajuda": ([2, 2, 2], None),
+        }
+        self.assertEqual(set(esperados), set(MN.MENUS) - {"guia1", "guia2", "guia3"} | {"sistema:ajuda"})
+        with (patch.object(US, "sem_caixa", return_value=False),
+              patch.object(US, "multiunidade", return_value=False) as multiunidade,
+              patch.object(US, "unidades_do_chat", return_value=[]),
+              patch.object(US, "nivel_de") as nivel,
+              patch.object(MN.R, "ler_acomp", return_value={"processos": {}}),
+              patch.object(MN.R, "linhas_afastamentos_inicio", return_value=""),
+              patch.object(MN.R, "linhas_pessoal_inicio", return_value=""),
+              patch.object(MN.SC, "modo_chrome", return_value="oculto"),
+              patch.object(N, "editar") as editar):
+            for nome, por_nivel in esperados.items():
+                for perfil, tamanhos in zip(("admin", "servidor"), por_nivel):
+                    with self.subTest(menu=nome, nivel=perfil):
+                        nivel.return_value = perfil
+                        editar.reset_mock()
+                        MN.mostrar_menu(nome, 1)
+                        if tamanhos is None:
+                            editar.assert_not_called()
+                            continue
+                        linhas = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+                        self.assertEqual([len(linha) for linha in linhas], tamanhos)
+                        if linhas:
+                            self.assertEqual(linhas[-1][-1]["callback_data"], "aj:inicio")
+                        if nome == "admin" and perfil == "admin":
+                            self.assertEqual(linhas[-2], [N.b("🛑 Parar TUDO", "ks:pedir")])
+            multiunidade.return_value = True
+            for perfil in ("admin", "servidor"):
+                nivel.return_value = perfil
+                MN.mostrar_menu("caixa", 1)
+                linhas = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+                self.assertEqual([len(linha) for linha in linhas], [2, 2, 2, 2, 1])
+                self.assertEqual([b["callback_data"] for b in linhas[-2]], ["aj:acompanhar", "sx:?"])
+
     def test_sistema_alterna_navegador_e_exige_admin(self):
         with patch.object(N, "chat_atual", return_value=42), patch.object(US, "multiunidade", return_value=False), \
                 patch.object(US, "sem_caixa", return_value=False), patch.object(N, "editar") as editar, \
@@ -37,7 +102,6 @@ class MenusVisuaisTests(unittest.TestCase):
                 alternador = [b for linha in linhas for b in linha if b["callback_data"].startswith("go:chrome_")]
                 self.assertEqual(alternador, [N.b(rotulo, destino)])
                 self.assertEqual(linhas[-1], [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")])
-        self.assertEqual(MN.MENUS["admin"][1][-2], [N.b("🛑 Parar TUDO", "ks:pedir")])
 
     def _abrir_ficha(self, grupo):
         with patch.object(N, "ATUAL", type(N.ATUAL)()), patch.object(N, "api"), patch.object(N, "registrar"), \
@@ -63,6 +127,42 @@ class MenusVisuaisTests(unittest.TestCase):
         self.assertTrue({"ue:7:nome", "ue:7:gerencia", "ue:7:matricula", "ue:7:orgao", "ug:7:f"} <= botoes)
         self.assertNotIn("ut:7:DIRPPO", botoes)
 
+    def test_lista_de_usuarios_pareia_atalhos_de_gestao(self):
+        with (patch.object(US, "ler_usuarios", return_value={"usuarios": {}}),
+              patch.object(US, "ultima_atividade", return_value={}),
+              patch.object(US.PEDIDOS, "copia", return_value={}),
+              patch.object(US, "nivel_de", return_value="admin"),
+              patch.object(N, "editar") as editar):
+            US.cmd_usuarios(1)
+        linhas = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+        self.assertEqual([[b["callback_data"] for b in linha] for linha in linhas],
+                         [["uc:", "ub:0"], ["at:all:1", "uv:all:1"], ["aj:admin", "aj:inicio"]])
+
+    def test_diario_junta_inicio_as_palavras_so_quando_sobram(self):
+        dom = MN.D
+        with (patch.object(dom, "modulo_dom") as modulo,
+              patch.object(dom, "dom_foco", return_value=(None, [1])),
+              patch.object(dom, "dom_situacao_hoje", return_value=""),
+              patch.object(dom, "dom_palavras_de", return_value=[]),
+              patch.object(dom, "dom_palavras_padrao", return_value=True),
+              patch.object(dom, "destinatarios_dom", return_value=[]),
+              patch.object(US, "ler_usuarios", return_value={"usuarios": {"42": {"dom_auto": True}}}),
+              patch.object(US, "sem_caixa", return_value=False),
+              patch.object(US, "nivel_de") as nivel,
+              patch.object(N, "chat_atual", return_value=42),
+              patch.object(N, "editar") as editar):
+            modulo.return_value.rotulo_dia.return_value = "hoje"
+            modulo.return_value.resumo_edicoes.return_value = "1 edição"
+            for perfil, ultima in (("admin", [["dmp:lista", "aj:inicio"]]),
+                                   ("servidor", [["dmp:lista", "dm:auto"], ["aj:inicio"]])):
+                with self.subTest(nivel=perfil):
+                    nivel.return_value = perfil
+                    dom.dom_tela(1)
+                    linhas = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+                    self.assertEqual([[b["callback_data"] for b in linha] for linha in linhas],
+                                     [["dml:ler", "dmr:geral"], ["dm:ult", "dm:data"],
+                                      ["dm:busca", "dm:pdf"], *ultima])
+
     def test_produzir_preserva_permissoes_da_peca_e_do_pacote(self):
         digitos = "26180000000011"
         with patch.object(N, "modulo_resumo"), patch.object(N, "identificacao_processo", return_value=digitos), \
@@ -77,6 +177,9 @@ class MenusVisuaisTests(unittest.TestCase):
                 callbacks = {x["callback_data"] for linha in botoes for x in linha}
                 self.assertIn(f"pp:{digitos}", callbacks)
                 self.assertEqual(f"lp:{digitos}" in callbacks, tem_licitacao)
+                self.assertEqual(botoes[-2][-1]["callback_data"], f"rd:{digitos}")
+                if tem_licitacao:
+                    self.assertEqual([b["callback_data"] for b in botoes[-3]], [f"pp:{digitos}", f"lp:{digitos}"])
 
 
 class FluxosCadastroTests(unittest.TestCase):

@@ -918,13 +918,14 @@ def cmd_usuarios(msg_id=None, detalhe=None, grupo="", aviso=""):
         texto = "\n".join(linhas)
         itens_u = [N.b(f"{'🔒' if u.get('suspenso') else '👤'} {u['nome'][:13]}", f"um:{c}")
                    for c, u in sorted(d.items(), key=lambda x: x[1].get("nome", ""))]
-        botoes = [itens_u[i:i + 2] for i in range(0, len(itens_u), 2)]
+        # 2026-12-06.5 (dono): conserva a lista e agrupa os quatro atalhos de gestão.
+        botoes = MN.montar_teclado(itens_u)
         if pend:
-            botoes.insert(0, [N.b(f"📋 Pedidos ({len(pend)})", "up:0")])
-        botoes += [[N.b("🔑 Link de cadastro", "uc:")],
-                   [N.b("💬 Aviso a todos", "ub:0"), N.b("📋 Atividade", "at:all:1")],
-                   [N.b("💬 Conversas", "uv:all:1")],
-                   [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
+            botoes[:0] = MN.montar_teclado([N.b(f"📋 Pedidos ({len(pend)})", "up:0")])
+        botoes += MN.montar_teclado(
+            [N.b("🔑 Link de cadastro", "uc:"), N.b("💬 Aviso a todos", "ub:0"),
+             N.b("📋 Atividade", "at:all:1"), N.b("💬 Conversas", "uv:all:1")],
+            rodape=[N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")])
     if msg_id:
         N.editar(msg_id, texto, botoes={"inline_keyboard": botoes})
     else:

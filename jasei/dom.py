@@ -290,21 +290,18 @@ def dom_tela(msg_id=None, antes=""):
                + (", sem usar o limite do Claude." if admin else "."),
                "ℹ️ As leituras pelo Claude leem a edição <b>inteira</b>, ato por ato, e dizem no fim quantas páginas "
                "e atos foram lidos."]
-    teclado = []
+    # 2026-12-06.5 (dono): agrupa as ações do Diário e põe Início junto da sobra.
+    acoes = []
     if eds:
-        # 2026-12-06.3 (dono): distingue o resumo salvo do pedido de um novo.
-        teclado.append([N.b("🧠 Resumir edição", "dml:ler"), N.b("📋 Último resumo", "dmr:geral")])
-    teclado.append([N.b("📰 Última edição", "dm:ult"), N.b("📅 Outra data", "dm:data")])
+        acoes += [N.b("🧠 Resumir edição", "dml:ler"), N.b("📋 Último resumo", "dmr:geral")]
+    acoes += [N.b("📰 Última edição", "dm:ult"), N.b("📅 Outra data", "dm:data")]
     if eds:
-        teclado.append([N.b("🔎 Pesquisar", "dm:busca"), N.b("📎 Baixar PDF", "dm:pdf")])
+        acoes += [N.b("🔎 Pesquisar", "dm:busca"), N.b("📎 Baixar PDF", "dm:pdf")]
+    if admin or u is not None:
+        acoes.append(N.b("🏷️ Palavras", "dmp:lista"))
     if u is not None:
-        teclado.append([N.b("🏷️ Palavras", "dmp:lista"),
-                        N.b("🛑 Parar envio" if u.get("dom_auto") else "📥 Receber leitura", "dm:auto")])
-    elif admin:
-        teclado.append([N.b("🏷️ Palavras", "dmp:lista")])
-    # 2026-12-06.3 (dono): um único botão para voltar ao Início.
-    teclado.append([N.b("🏠 Início", "aj:inicio")])
-    teclado = CM._filtrar(teclado)
+        acoes.append(N.b("🛑 Parar envio" if u.get("dom_auto") else "📥 Receber leitura", "dm:auto"))
+    teclado = {"inline_keyboard": MN.montar_teclado(acoes, rodape=[N.b("🏠 Início", "aj:inicio")])}
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), botoes=teclado)
     else:

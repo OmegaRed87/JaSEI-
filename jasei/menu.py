@@ -39,10 +39,28 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-12-06.3"
+TECLADO_VERSAO = "2026-12-06.5"
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
+
+
+# 2026-12-06.5 (dono): filtra antes de formar pares e reserva linhas para ações isoladas e navegação.
+def montar_teclado(acoes, *, isolados=(), rodape=()):
+    nivel = US.nivel_de(N.chat_atual())
+
+    def permitidos(botoes):
+        return [dict(botao) for botao in botoes if US.permitido(nivel, botao=botao["callback_data"])]
+
+    acoes, isolados, rodape = map(permitidos, (acoes, isolados, rodape))
+    linhas = [acoes[i:i + 2] for i in range(0, len(acoes), 2)]
+    if len(acoes) % 2 and not isolados and rodape == [N.b("🏠 Início", "aj:inicio")]:
+        linhas[-1].extend(rodape)
+        return linhas
+    linhas.extend([botao] for botao in isolados)
+    if rodape:
+        linhas.append(rodape)
+    return linhas
 
 
 def botoes_inicio(nivel, caixas=False):
@@ -124,7 +142,7 @@ EMOJIS_PERMITIDOS = frozenset({
 })
 
 
-# 2026-12-06.3 (dono): destinos iguais usam só Início; Minutas fica na Caixa.
+# 2026-12-06.5 (dono): a ordem dos botões define os pares depois do filtro.
 MENUS = {
     "inicio": ("{SAUDACAO}\n"
                "Sou o <b>Já SEI!</b>, o assistente das caixas do SEI da SEINFRA. Os botões ficam no teclado, "
@@ -149,8 +167,8 @@ MENUS = {
               "📌 <b>Acompanhamento</b> · os seus processos e as palavras monitoradas",
               [[N.b("📥 Ver a caixa", "go:caixa"), N.b("👤 Meus processos", "go:meus")],
                [N.b("📋 Novidades", "go:novidades"), N.b("📋 Pendências", "go:painel")],
-               [N.b("🆕 Novos", "cx:1:@novos"), N.b("📌 Acompanhamento", "aj:acompanhar")],
-               [N.b("📝 Minutas", "go:minutas")],
+               [N.b("🆕 Novos", "cx:1:@novos"), N.b("📝 Minutas", "go:minutas")],
+               [N.b("📌 Acompanhamento", "aj:acompanhar")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "acompanhar": ("📌 <b>Acompanhamento</b>\n\n"
                    "👤 <b>Meus processos</b> · os processos atribuídos a você no SEI (pela matrícula)\n"
@@ -170,9 +188,8 @@ MENUS = {
                [N.b("🛑 Parar TUDO", "ks:pedir")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "sistema": ("🔒 <b>Sistema</b>\n\nGerencie o navegador, os acessos e as regras de uso.",
-                [[N.b("📋 Registro", "go:log")],
-                 [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
-                 [N.b("🔑 Mostrar navegador", "go:chrome_visivel")],
+                [[N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
+                 [N.b("🔑 Mostrar navegador", "go:chrome_visivel"), N.b("📋 Registro", "go:log")],
                  [N.b("⚖️ Regras de uso", "go:cota"), N.b("📊 Painel web", "pg:acessos")],
                  [N.b("ℹ️ Ajuda", "aj:sistema:ajuda")],
                  [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]),
@@ -185,9 +202,9 @@ MENUS = {
     # 2026-12-06.1 (dono): a tela Atualizar reúne somente operações.
     "acoes": ("🔄 <b>Atualizar</b>\n\nEscolha uma tarefa para a caixa ou para um processo.",
               [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
-               [N.b("🔄 Um processo", "ask:varrer"), N.b("🧠 Analisar um", "ask:analisar")],
                [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
-               [N.b("🔬 Aprofundar todas", "cf:minuciosa")],
+               [N.b("🔄 Um processo", "ask:varrer"), N.b("🔬 Aprofundar todas", "cf:minuciosa")],
+               [N.b("🧠 Analisar um", "ask:analisar")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
               "Cada processo tem um <b>cartão</b> curto: prioridade, situação, quem enviou, a quem está atribuído, "
@@ -384,20 +401,27 @@ def mostrar_menu(nome="inicio", msg_id=None):
     if nome == "inicio":                         # nome que a pessoa usa no Telegram
         texto = texto.replace("{SAUDACAO}", f"Olá, <b>{N.sem_tags_h(primeiro)}</b>!" if primeiro else "Olá!")
     nivel = US.nivel_de(chat)
-    if nome == "sistema":
-        # 2026-12-06.1 (dono): oferece o modo oposto ao que está gravado.
-        if not US.permitido(nivel, botao="aj:sistema"):
-            return
-        if SC.modo_chrome() == "visivel":
-            linhas = [linha if linha[0]["callback_data"] != "go:chrome_visivel"
-                      else [N.b("🔑 Ocultar navegador", "go:chrome_oculto")] for linha in linhas]
-    # cópias: os selos (✔️, 🆕 n) não podem grudar nos botões guardados em MENUS
-    linhas = [[dict(x) for x in linha if US.permitido(nivel, botao=x["callback_data"])] for linha in linhas]
-    linhas = [linha for linha in linhas if linha]
-    if nome == "caixa" and US.multiunidade(chat):   # 29/11: trocar de caixa fica junto da caixa
-        linhas.insert(-1, [dict(BOTAO_CAIXAS)])
-    if nome == "inicio":                         # os botões do Início ficam só no teclado fixo
+    if nome == "sistema" and not US.permitido(nivel, botao="aj:sistema"):
+        return
+    if nome == "inicio":
         linhas = []
+    elif linhas is MENUS["inicio"][1] or nome in ("guia1", "guia2", "guia3"):
+        linhas = [[dict(x) for x in linha if US.permitido(nivel, botao=x["callback_data"])] for linha in linhas]
+        linhas = [linha for linha in linhas if linha]
+    else:
+        # 2026-12-06.5 (dono): inclui ações dinâmicas antes de filtrar e parear.
+        rodape = linhas[-1]
+        acoes = [botao for linha in linhas[:-1] for botao in linha if botao["callback_data"] != "ks:pedir"]
+        isolados = [botao for linha in linhas[:-1] for botao in linha if botao["callback_data"] == "ks:pedir"]
+        if nome == "sistema" and SC.modo_chrome() == "visivel":
+            acoes = [N.b("🔑 Ocultar navegador", "go:chrome_oculto") if botao["callback_data"] == "go:chrome_visivel"
+                     else botao for botao in acoes]
+        if nome == "caixa" and US.multiunidade(chat):
+            acoes.append(BOTAO_CAIXAS)
+        if nivel == "admin" and nome == "acompanhar":
+            nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
+            acoes.insert(0, N.b("📌 Acompanhados" + (f" ({nov})" if nov else ""), "ac:painel"))
+        linhas = montar_teclado(acoes, isolados=isolados, rodape=rodape)
     if nivel == "admin" and nome in ("inicio", "caixa"):
         nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
         if nov:                                  # novidade nos processos acompanhados aparece já no Início
@@ -412,9 +436,6 @@ def mostrar_menu(nome="inicio", msg_id=None):
         texto += R.linhas_afastamentos_inicio()
     if nivel in ("admin", "gerente", "diretor") and nome == "inicio":
         texto += R.linhas_pessoal_inicio(N.chat_atual(), nivel)
-    if nivel == "admin" and nome == "acompanhar":
-        nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
-        linhas.insert(0, [N.b("📌 Acompanhados" + (f" ({nov})" if nov else ""), "ac:painel")])
     if US.multiunidade(chat):                       # quem tem várias caixas vê sempre em qual está
         texto = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n\n" + texto
     if msg_id:

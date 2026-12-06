@@ -1314,17 +1314,19 @@ def menu_produzir(digitos, msg_id=None):
     for i, mod in enumerate(PN.ler_modelos()):
         if not modelo_numerado(mod):                 # termo e despachos pelos modelos, direto
             bt.append(N.b(mod.get("botao") or mod["nome"], f"pt:{digitos}:{i}"))   # rótulos curtos no modelos.json
-    bt.append(N.b("📝 Outro doc", f"rd:{digitos}"))
-    # 2026-12-06.1 (dono): peça técnica e pacote ficam junto da produção de documentos.
-    bt.append(N.b("📝 Só a peça técnica", f"pp:{digitos}"))
-    if US.tem_ferramenta("licitacao"):
-        bt.append(N.b("📝 Pacote de instrução", f"lp:{digitos}"))
     pasta = AN.pasta_do_processo(digitos)
     if pasta and (pasta / "analise.json").exists():  # 2026-11-14.3: veio do cartão; só o administrador vê (BOTOES_ADMIN)
         bt.append(N.b("🧠 Resposta automática", f"rs:{digitos}"))
-    nivel = US.nivel_de(N.chat_atual())
-    bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])]
-    linhas = [bt[i:i + 2] for i in range(0, len(bt), 2)] + [[N.b("◀️ Voltar", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
+    # 2026-12-06.5 (dono): mantém peça e pacote juntos mesmo quando a quantidade de modelos varia.
+    peca = [N.b("📝 Só a peça técnica", f"pp:{digitos}")]
+    outro = N.b("📝 Outro doc", f"rd:{digitos}")
+    rodape = [N.b("◀️ Voltar", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]
+    if US.tem_ferramenta("licitacao"):
+        linhas = MN.montar_teclado(bt)
+        linhas += MN.montar_teclado([*peca, N.b("📝 Pacote de instrução", f"lp:{digitos}"), outro], rodape=rodape)
+    else:
+        linhas = MN.montar_teclado([*bt, *peca, outro], rodape=rodape)
+    teclado = {"inline_keyboard": linhas}
     texto = (f"📝 <b>Produzir documento</b>\n\n{N.identificacao_processo(numero)}\n\n<b>Qual documento?</b>\n\n"
              "📐 <b>Análise técnica</b>: mostro as pendências da análise para você manter, justificar ou descartar; "
              "depois, você escolhe o modelo (correções ou aprovação).\n"
@@ -1334,9 +1336,9 @@ def menu_produzir(digitos, msg_id=None):
              f"Os demais botões são os modelos da {sei_unidades.ativa()}.\n"
              "<i>Em todos, você confere os trechos marcados [CONFERIR] e escolhe o nível de acesso antes de ir ao SEI.</i>")
     if msg_id:
-        N.editar(msg_id, texto, botoes=CM._filtrar(linhas))
+        N.editar(msg_id, texto, botoes=teclado)
     else:
-        N.enviar(texto, html=True, botoes=CM._filtrar(linhas))
+        N.enviar(texto, html=True, botoes=teclado)
 
 
 def pendencias_da_analise(pasta):

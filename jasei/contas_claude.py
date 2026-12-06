@@ -3,6 +3,7 @@ Cada perfil é uma pasta de configuração do Claude Code; a conta 1 é a padrã
 import json
 import os
 import threading
+import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -319,10 +320,14 @@ def ler_uso(pid):
 
 # 2026-12-06.4 (dono): o aviso de pausa tem uma mensagem por dia e sobrevive ao reinício.
 def arq_aviso_ia():
+    if "unittest" in sys.argv[0]:      # 2026-12-06.5: teste sem arquivo próprio não mexe no aviso real do robô
+        return None
     return N.BASE / "estado" / "_aviso_ia.json"
 
 
 def _ler_aviso_ia():
+    if arq_aviso_ia() is None:
+        return {}
     try:
         dados = json.loads(arq_aviso_ia().read_text(encoding="utf-8"))
         return dados if isinstance(dados, dict) else {}
@@ -334,6 +339,8 @@ def _ler_aviso_ia():
 
 
 def _gravar_aviso_ia(dados):
+    if arq_aviso_ia() is None:
+        return
     try:
         N._gravar_json_atomico(arq_aviso_ia(), dados)
     except OSError as e:
