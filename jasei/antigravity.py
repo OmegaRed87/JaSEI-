@@ -301,6 +301,11 @@ def preparar_area(numero, pasta, comando, sigla):
     return area
 
 
+# 2026-12-06.8: o agy separa o comando em cada | (mesmo dentro de aspas) e nega as "palavras" que sobram (04/12, 3616-2)
+DICA_TERMINAL = ("Para buscar várias palavras, repita -e (ex.: rg -i -e Mutirama -e Parque arquivo); nunca ponha | dentro "
+                 "de aspas. Não use xargs, sed, awk, find nem python; para ler um trecho, use grep -n, head ou tail. ")
+
+
 def pedido(numero, comando, area, *, continuacao=""):
     nome = _nome(numero)
     roteiro = f".claude/commands/{comando}"
@@ -318,7 +323,7 @@ def pedido(numero, comando, area, *, continuacao=""):
         "O robô confere os cálculos. "
         + (f"No terminal, use somente estes comandos (podem ser encadeados com |, && ou ;): {', '.join(N.AGY_COMANDOS)}. "
            "Qualquer outro comando é negado e encerra o trabalho sem resultado; para o resto, use as ferramentas de "
-           "ler e gravar arquivos. " if N.AGY_COMANDOS else "Não use o terminal. ")
+           "ler e gravar arquivos. " + DICA_TERMINAL if N.AGY_COMANDOS else "Não use o terminal. ")
         + "Ao terminar, responda em português em até cinco linhas."
     )
 
@@ -557,7 +562,9 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 texto = Path(pasta) / "para_analise.txt"
                 if not RT.ROTINA.get("em_curso") and AN.dentro_da_rotina():
                     try:
-                        if texto.stat().st_size > 300_000:
+                        # 2026-12-06.8: o texto fica pequeno quando os documentos são muitos (22.6.000000879-3: 23 KB, 202 docs)
+                        docs = sum(1 for _ in (Path(pasta) / "documentos").iterdir()) if (Path(pasta) / "documentos").is_dir() else 0
+                        if docs > 60 or texto.stat().st_size > 300_000:
                             prazo_local = 4500
                     except OSError:
                         pass
@@ -565,8 +572,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                                                "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
             env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
             # 2026-12-06.7 (dono): repete uma vez, com a mesma conta e a mesma lista de permissões.
-            aviso = ("\nO comando anterior foi negado. Use só: " + ", ".join(N.AGY_COMANDOS)
-                     + ". Não use xargs, sed, awk, find nem python. Para ler um trecho, use grep -n, head ou tail.")
+            aviso = "\nO comando anterior foi negado. Use só: " + ", ".join(N.AGY_COMANDOS) + ". " + DICA_TERMINAL
             prompt = pedido(numero, roteiro, area, continuacao=continuacao)
             for tentativa in range(2):
                 limite = min(time.time() + prazo_local, prazo)
