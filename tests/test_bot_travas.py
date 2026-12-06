@@ -50,9 +50,10 @@ class BotTravasTests(unittest.TestCase):
                 time.sleep(0.15)
                 return r
             with patch.object(sei_bot.US, "ARQ_USUARIOS", arq), patch.object(sei_bot.US, "ler_usuarios", lento), \
-                    patch.object(sei_bot.US, "cmd_usuarios"), patch.object(sei_bot.N, "enviar"):
+                    patch.object(sei_bot.US, "cmd_usuarios"), patch.object(sei_bot.N, "enviar"), \
+                    patch.object(sei_bot.N, "editar"):
                 ts = [threading.Thread(target=sei_bot.US.tratar_botao_admin, args=a, daemon=True)
-                      for a in (("uy", "111:GERCON", 1), ("uz", "111", 1))]
+                      for a in (("uy", "111:GERCON", 1), ("uz", "111:ok", 1))]
                 [t.start() for t in ts]
                 for t in ts:
                     t.join(timeout=3)

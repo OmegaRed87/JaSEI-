@@ -52,7 +52,7 @@ class PensarLimpeza(unittest.TestCase):
         conversas = [self.gravar(s) for s in ("GEREST", "GERAAM")]
         outro = self.gravar("GERAAM", chat=1234)
 
-        US.tratar_botao_admin("uz", str(CHAT), None)
+        US.tratar_botao_admin("uz", f"{CHAT}:ok", None)
 
         self.assertTrue(self.cadastro["usuarios"][str(CHAT)]["suspenso"])
         self.assertFalse(any(c.exists() for c in conversas))

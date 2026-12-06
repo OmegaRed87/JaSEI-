@@ -81,10 +81,24 @@ class PainelBotTests(unittest.TestCase):
         self.assertIn("/painel/convite?t=", self.textos())
         self.assertIn("depois da publicação", self.textos())
 
-    def test_revogar(self):
+    def test_revogar_so_depois_de_confirmar(self):
         ident = A.criar_convite("Zé", "prefeito")["id"]
         sei_bot.US.tratar_botao_painel(f"rev:{ident}", 5)
+        self.assertFalse(A.convites()[0]["revogado"])
+        confirmar, voltar = self.env[-1][1]["botoes"]["inline_keyboard"][0]
+        self.assertEqual(voltar["callback_data"], "pg:acessos")
+        self.assertLessEqual(len(confirmar["callback_data"].encode()), 64)
+        sei_bot.US.tratar_botao_painel(confirmar["callback_data"][3:], 5)
         self.assertTrue(A.convites()[0]["revogado"])
+        self.assertTrue(self.env[-1][0].startswith("✖️ Convite de Zé revogado."))
+
+    def test_cancelar_novo_convite_volta_ao_painel(self):
+        sei_bot.US.tratar_botao_painel("novo:prefeito", 5)
+        cancelar = self.env[-1][1]["botoes"]["inline_keyboard"][0][0]
+        sei_bot.US.tratar_botao_painel(cancelar["callback_data"][3:], 5)
+        self.assertNotIn(999, sei_bot.N.ESPERAS)
+        self.assertIn("Painel do gestor", self.env[-1][0])
+        self.assertEqual(A.convites(), [])
 
     def test_acessos_ultimos_10_defensivo(self):
         sei_bot.US.tratar_botao_painel("acessos", 5)   # arquivo ausente

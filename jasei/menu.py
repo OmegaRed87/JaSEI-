@@ -39,7 +39,7 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-12-06.1"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+TECLADO_VERSAO = "2026-12-06.3"
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -124,6 +124,7 @@ EMOJIS_PERMITIDOS = frozenset({
 })
 
 
+# 2026-12-06.3 (dono): destinos iguais usam só Início; Minutas fica na Caixa.
 MENUS = {
     "inicio": ("{SAUDACAO}\n"
                "Sou o <b>Já SEI!</b>, o assistente das caixas do SEI da SEINFRA. Os botões ficam no teclado, "
@@ -138,7 +139,7 @@ MENUS = {
     "estatisticas": ("📊 <b>Estatísticas</b> · caixa {CAIXA}\n\nConsulte a movimentação no SEI.",
                      [[N.b("📊 Meu desempenho", "go:meudes"), N.b("📍 Da caixa (equipe)", "du:30")],
                       [N.b("📊 Planilha", "go:planilha")],
-                      [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
+                      [N.b("🏠 Início", "aj:inicio")]]),
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
               "👤 <b>Meus processos</b> · os atribuídos a você\n"
@@ -149,7 +150,8 @@ MENUS = {
               [[N.b("📥 Ver a caixa", "go:caixa"), N.b("👤 Meus processos", "go:meus")],
                [N.b("📋 Novidades", "go:novidades"), N.b("📋 Pendências", "go:painel")],
                [N.b("🆕 Novos", "cx:1:@novos"), N.b("📌 Acompanhamento", "aj:acompanhar")],
-               [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
+               [N.b("📝 Minutas", "go:minutas")],
+               [N.b("🏠 Início", "aj:inicio")]]),
     "acompanhar": ("📌 <b>Acompanhamento</b>\n\n"
                    "👤 <b>Meus processos</b> · os processos atribuídos a você no SEI (pela matrícula)\n"
                    "🏷️ <b>Palavras monitoradas</b> · termos que viram etiquetas nos processos e sinônimos na busca",
@@ -166,27 +168,27 @@ MENUS = {
                [N.b("🧠 Contas IA", "go:contas_claude"), N.b("🌙 Rotina da noite", "go:rotina")],
                [N.b("🔒 Sistema", "aj:sistema")],
                [N.b("🛑 Parar TUDO", "ks:pedir")],
-               [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
+               [N.b("🏠 Início", "aj:inicio")]]),
     "sistema": ("🔒 <b>Sistema</b>\n\nGerencie o navegador, os acessos e as regras de uso.",
                 [[N.b("📋 Registro", "go:log")],
                  [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
                  [N.b("🔑 Mostrar navegador", "go:chrome_visivel")],
                  [N.b("⚖️ Regras de uso", "go:cota"), N.b("📊 Painel web", "pg:acessos")],
-                 [N.b("ℹ️ Ajuda", "aj:ajuda")],
+                 [N.b("ℹ️ Ajuda", "aj:sistema:ajuda")],
                  [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]),
     "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA (Prefeitura de Goiânia).\n"
               "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
               [[N.b("ℹ️ Como funciona", "aj:guia1"), N.b("📋 Comandos", "aj:comandos")],
                [N.b("ℹ️ Vídeo do Já SEI!", "aj:video")],
                [N.b("📊 Painel web", "pg:meu")],
-               [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
+               [N.b("🏠 Início", "aj:inicio")]]),
     # 2026-12-06.1 (dono): a tela Atualizar reúne somente operações.
     "acoes": ("🔄 <b>Atualizar</b>\n\nEscolha uma tarefa para a caixa ou para um processo.",
               [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
                [N.b("🔄 Um processo", "ask:varrer"), N.b("🧠 Analisar um", "ask:analisar")],
                [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
-               [N.b("🔬 Aprofundar todas", "cf:minuciosa"), N.b("📝 Minutas", "go:minutas")],
-               [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
+               [N.b("🔬 Aprofundar todas", "cf:minuciosa")],
+               [N.b("🏠 Início", "aj:inicio")]]),
     "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
               "Cada processo tem um <b>cartão</b> curto: prioridade, situação, quem enviou, a quem está atribuído, "
               "o que {ORIGEM_CARTAO} já produziu nesta passagem (minuta, documento assinado ou nada) e o pedido com a sugestão de "
@@ -365,7 +367,14 @@ def mostrar_menu(nome="inicio", msg_id=None):
     if nome == "inicio" and chat not in ESCOLHEU_CAIXA and US.multiunidade(chat):
         mostrar_seletor(msg_id)
         return
-    texto, linhas = MENUS.get(nome, MENUS["inicio"])
+    # 2026-12-06.3 (dono): a Ajuda do Sistema volta ao Sistema.
+    if nome == "sistema:ajuda":
+        if not US.permitido(US.nivel_de(chat), botao="aj:sistema:ajuda"):
+            return
+        texto, linhas = MENUS["ajuda"]
+        linhas = [*linhas[:-1], [N.b("◀️ Sistema", "aj:sistema"), *linhas[-1]]]
+    else:
+        texto, linhas = MENUS.get(nome, MENUS["inicio"])
     if "{CAIXA}" in texto or "{ORIGEM_CARTAO}" in texto:
         sigla = sei_unidades.ativa()
         tem_caixa = sigla in US.unidades_do_chat(chat)
@@ -475,6 +484,17 @@ def responder_pergunta(texto):
         return _responder_pergunta(texto)
 
 
+def cancelar_espera(acao, extra, unidade=None):
+    # 2026-12-06.3 (dono): o botão só limpa a espera correspondente no chat atual.
+    chat = N.chat_atual()
+    espera = N.ESPERAS.get(chat) or {}
+    if (espera.get("acao") != acao or espera.get("extra") != extra
+            or (unidade is not None and espera.get("unidade") != unidade)):
+        return False
+    N.ESPERAS.pop(chat, None)
+    return True
+
+
 ESPERA_VENCIDA_AVISO_S = 1800
 
 
@@ -512,7 +532,7 @@ def _responder_pergunta(texto):
         GS.gravar_prazo(extra, texto)
         return True
     if acao in G.ESPERAS_ORC_NOVO:
-        return G.responder_orcamento_novo(acao, texto)
+        return G.responder_orcamento_novo(acao, texto, extra)
     if acao == "orc_info":
         G.gravar_info_obra(extra, texto)
         return True

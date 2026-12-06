@@ -494,6 +494,12 @@ def api(metodo, dados=None, arquivo=None, timeout=70, campo="document"):
     """Chamada à API do Telegram reaproveitando a conexão (antes, cada chamada abria TCP+TLS do zero:
     ~0,6 s por chamada do Pi; reaproveitada, ~0,2 s). Erro HTTP sai como urllib.error.HTTPError, como antes."""
     import http.client, io
+    if "unittest" in sys.argv[0]:       # 2026-12-06.3: teste nunca fala com o Telegram de verdade (chegava ao dono)
+        import traceback
+        origem = next((f"{Path(q.filename).name}:{q.lineno}" for q in reversed(traceback.extract_stack())
+                       if Path(q.filename).name.startswith("test_")), "?")
+        print(f"TELEGRAM_BLOQUEADO_EM_TESTE {metodo} {origem}", file=sys.stderr)
+        raise OSError("Telegram bloqueado nos testes")
     caminho = f"/bot{TOKEN}/{metodo}"
     if arquivo:
         limite = uuid.uuid4().hex

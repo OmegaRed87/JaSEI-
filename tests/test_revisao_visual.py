@@ -1,6 +1,6 @@
 import re
 import unittest
-from unittest.mock import patch
+from unittest.mock import DEFAULT, patch
 
 from jasei import redacao as RD
 from jasei import menu as MN, nucleo as N, roteador as RO, usuarios as US
@@ -77,3 +77,78 @@ class MenusVisuaisTests(unittest.TestCase):
                 callbacks = {x["callback_data"] for linha in botoes for x in linha}
                 self.assertIn(f"pp:{digitos}", callbacks)
                 self.assertEqual(f"lp:{digitos}" in callbacks, tem_licitacao)
+
+
+class FluxosCadastroTests(unittest.TestCase):
+    def setUp(self):
+        self.usuario = {"nome": "Ana & Bia", "nivel": "servidor", "lotacao": "DIRPPO"}
+        d = {"usuarios": {"7": self.usuario}}
+        for objeto, metodos in (
+            (N, {"chat_atual": DEFAULT, "ESPERAS": type(N.ESPERAS)(), "editar": DEFAULT, "enviar": DEFAULT}),
+            (US, {"ler_usuarios": DEFAULT, "gravar_usuarios": DEFAULT, "_apagar_conversas": DEFAULT,
+                  "ultima_atividade": DEFAULT, "pode_assinar": DEFAULT}),
+        ):
+            contexto = patch.multiple(objeto, **metodos)
+            contexto.start()
+            self.addCleanup(contexto.stop)
+        N.chat_atual.return_value = 42
+        US.ler_usuarios.return_value = d
+        US.ultima_atividade.return_value = {}
+        US.pode_assinar.return_value = False
+
+    def test_edicoes_permanecem_no_submenu_com_aviso(self):
+        for acao, valor, titulo, aviso in (
+            ("un", "gerente", "Acesso e caixas", "Nível: Gerente"),
+            ("ut", "GEREST", "Acesso e caixas", "Lotação: GEREST"),
+            ("uy", "GERCON", "Acesso e caixas", "Caixa GERCON adicionada"),
+            ("uy", "GERCON", "Acesso e caixas", "Caixa GERCON retirada"),
+            ("ug", "f", "Editar dados", "Gênero: feminino"),
+        ):
+            with self.subTest(acao=acao, valor=valor, aviso=aviso):
+                US.tratar_botao_admin(acao, f"7:{valor}", 1)
+                texto = N.editar.call_args.args[1]
+                self.assertTrue(texto.startswith(f"✅ {aviso}\n"))
+                self.assertIn(f"<b>{titulo}</b>", texto)
+                linhas = N.editar.call_args.kwargs["botoes"]["inline_keyboard"]
+                self.assertEqual(linhas[-1][0]["callback_data"], "um:7")
+
+    def test_suspender_so_depois_de_confirmar(self):
+        US.tratar_botao_admin("uz", "7", 1)
+        US.gravar_usuarios.assert_not_called()
+        US._apagar_conversas.assert_not_called()
+        N.enviar.assert_not_called()
+        self.assertIn("Ana &amp; Bia", N.editar.call_args.args[1])
+        confirmar, voltar = N.editar.call_args.kwargs["botoes"]["inline_keyboard"][0]
+        self.assertEqual(voltar["callback_data"], "um:7")
+
+        acao, resto = confirmar["callback_data"].split(":", 1)
+        US.tratar_botao_admin(acao, resto, 1)
+        self.assertTrue(self.usuario["suspenso"])
+        US._apagar_conversas.assert_called_once()
+        self.assertTrue(N.editar.call_args.args[1].startswith("🔒 Acesso de Ana &amp; Bia suspenso."))
+        US.tratar_botao_admin(acao, resto, 1)
+        self.assertTrue(self.usuario["suspenso"])
+        US.gravar_usuarios.assert_called_once()
+
+    def test_cancelar_edicao_volta_a_ficha_e_preserva_outro_chat(self):
+        outra_espera = {"acao": "pergunta"}
+        N.ESPERAS[43] = outra_espera
+        US.tratar_botao_admin("ue", "7:nome", 1)
+        cancelar = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"][0][0]
+        acao, resto = cancelar["callback_data"].split(":", 1)
+        US.tratar_botao_admin(acao, resto, 2)
+        self.assertEqual(N.ESPERAS, {43: outra_espera})
+        self.assertIn("<b>Editar dados</b>", N.editar.call_args.args[1])
+        US.gravar_usuarios.assert_not_called()
+
+    def test_cancelar_numero_da_peca_volta_ao_cartao(self):
+        digitos = "26180000000011"
+        m = {"id": f"{digitos}_1_abcd", "tipo": "Análise Técnica"}
+        RD.pedir_numero_peca(m)
+        sem_numero, cancelar = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"][0]
+        self.assertEqual(sem_numero["callback_data"], f"pn:{m['id']}:orientacao")
+        acao, resto = cancelar["callback_data"].split(":", 1)
+        with patch.object(RO.CM, "enviar_cartao") as cartao:
+            RO.PN.tratar_botao_novo(acao, resto, 1)
+        self.assertNotIn(42, N.ESPERAS)
+        cartao.assert_called_once_with(digitos, buscar_no_sei=False)

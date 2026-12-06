@@ -1,4 +1,4 @@
-"""Entradas do robô para 🛣️ Orçar recapeamento, 💲 Preços de projetos e 🧩 Abrir composição (GERCON).
+"""Entradas do robô para Orçar recapeamento, Preços de projetos e Abrir composição (GERCON).
 Os módulos de conta são substituídos por dublês: aqui só se confere o formulário, as respostas e a permissão."""
 import tempfile
 import unittest
@@ -346,6 +346,25 @@ class TestMenuEPermissao(Base):
                 patch.object(sei_bot.CM, "trocar_botoes") as trocar:
             sei_bot.RO.tratar_botao({"id": "1", "data": f"op:menu:{digitos}", "message": mensagem})
         trocar.assert_called_once_with(8, sei_bot.CM.teclado_orcamento(digitos))
+
+    def test_cancelar_orcamento_volta_ao_cartao(self):
+        digitos = "26180000000011"
+        mensagem = {"chat": {"id": sei_bot.N.chat_atual()}, "message_id": 8,
+                    "reply_markup": sei_bot.CM.teclado_orcamento(digitos)}
+        with patch.object(sei_bot.N, "api"), patch.object(sei_bot.N, "ATUAL", type(sei_bot.N.ATUAL)()), \
+                patch.object(sei_bot.RT, "avisar_rotina_em_curso"), \
+                patch.object(sei_bot.US, "pode_ver_processo", return_value=True), \
+                patch.object(sei_bot.CM, "enviar_cartao") as cartao:
+            for dado in ("op:rec", "op:prc", "op:cmp", f"op:inf:{digitos}"):
+                with self.subTest(dado=dado):
+                    sei_bot.RO.tratar_botao({"id": "1", "data": dado, "message": mensagem})
+                    self.assertIsNotNone(self.espera())
+                    cancelar = self.msgs[-1][1]["botoes"]["inline_keyboard"][0][0]
+                    self.assertEqual(cancelar["text"], "✖️ Cancelar")
+                    sei_bot.RO.tratar_botao({"id": "2", "data": cancelar["callback_data"], "message": mensagem})
+                    self.assertIsNone(self.espera())
+                    cartao.assert_called_with(digitos, buscar_no_sei=False)
+                    cartao.reset_mock()
 
     def test_fora_da_gercon_nao_abre(self):
         with U.usar("GEREST"):

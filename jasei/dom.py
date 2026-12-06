@@ -289,7 +289,8 @@ def dom_tela(msg_id=None, antes=""):
                "e atos foram lidos."]
     teclado = []
     if eds:
-        teclado.append([N.b("🧠 Resumir edição", "dml:ler"), N.b("📋 Resumo", "dmr:geral")])
+        # 2026-12-06.3 (dono): distingue o resumo salvo do pedido de um novo.
+        teclado.append([N.b("🧠 Resumir edição", "dml:ler"), N.b("📋 Último resumo", "dmr:geral")])
     teclado.append([N.b("📰 Última edição", "dm:ult"), N.b("📅 Outra data", "dm:data")])
     if eds:
         teclado.append([N.b("🔎 Pesquisar", "dm:busca"), N.b("📎 Baixar PDF", "dm:pdf")])
@@ -298,7 +299,8 @@ def dom_tela(msg_id=None, antes=""):
                         N.b("🛑 Parar envio" if u.get("dom_auto") else "📥 Receber leitura", "dm:auto")])
     elif admin:
         teclado.append([N.b("🏷️ Palavras", "dmp:lista")])
-    teclado.append([N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")])
+    # 2026-12-06.3 (dono): um único botão para voltar ao Início.
+    teclado.append([N.b("🏠 Início", "aj:inicio")])
     teclado = CM._filtrar(teclado)
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), botoes=teclado)

@@ -230,7 +230,7 @@ def _filtrar(teclado):
 def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revisao=False):
     """Botões principais do cartão. A ação de análise depende do que já foi feito:
     sem análise → 🧠 Analisar · análise comum → 🔬 Análise profunda · profunda → 🔬 Refazer profunda.
-    (Com movimentação nova, a análise é atualizada sozinha.) O resto fica em 📋 Mais ações."""
+    (Com movimentação nova, a análise é atualizada sozinha.) O resto fica em ▶️ Mais ações."""
     if not tem_analise:
         analise = N.b("🧠 Analisar o processo", f"anl:{digitos}")
     elif profundidade == "minuciosa":
@@ -247,9 +247,9 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
     if mid:
         botoes.append(N.b("⚖️ Justificativas", f"mf:{mid}"))
-    mais = "📌 Mais ações" if nivel == "admin" and R.acompanhado(digitos) else "📋 Mais ações"
+    # 2026-12-06.3 (dono): acompanhamento é indicado no texto do cartão.
     if len(botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"]) > 1:
-        botoes.append(N.b(mais, f"pm:{digitos}"))           # só aparece se houver ação permitida lá dentro
+        botoes.append(N.b("▶️ Mais ações", f"pm:{digitos}"))           # só aparece se houver ação permitida lá dentro
     botoes = [x for x in botoes if US.permitido(nivel, botao=x["callback_data"])]
     # 2026-12-06.1 (dono): navegação em linha própria no cartão.
     teclado = [botoes[i:i + 2] for i in range(0, len(botoes), 2)]
@@ -371,7 +371,8 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
     """2026-11-14.2: em 2 colunas, agrupado por assunto (análise · prazos e envio · GERCON · acompanhar); ◀️ Voltar
     fecha a última linha."""
     # 2026-12-06.1 (dono): escolha de IA em Mais ações e orçamento agrupado.
-    bt = [N.b("🔬 Aprofundar com…", f"aq:{digitos}")]
+    # 2026-12-06.3 (dono): rótulos dos seletores sem reticências.
+    bt = [N.b("🔬 Escolher IA", f"aq:{digitos}")]
     if tem_analise and profundidade != "minuciosa":
         bt.append(N.b("🧠 Reanálise padrão", f"anl:{digitos}"))
     if tem_analise:
@@ -387,7 +388,7 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
         bt.append(N.b("⚖️ Pré-parecer", f"lq:{digitos}"))
     bt.append(N.b("📐 Conferir medição", f"mdc:{digitos}"))   # só aparece na caixa com a ferramenta "medicao"
     if botoes_orcamento(digitos):
-        bt.append(N.b("💰 Orçamento…", f"op:menu:{digitos}"))
+        bt.append(N.b("💰 Orçamento", f"op:menu:{digitos}"))
     if US.nivel_de(N.chat_atual()) == "admin":
         if R.acompanhado(digitos):
             bt += [N.b("🏷️ Marcador", f"ask:marcar:{digitos}"), N.b("📌 Parar de acompanhar", f"ac:rm:{digitos}")]
@@ -453,8 +454,11 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
         chat = N.chat_atual()
         opcoes = {} if chat == N.CHAT_ID else {"pode_ver": lambda n: US.pode_ver_processo(chat, n)}
         c = N.modulo_resumo().cartao_processo(numero, **opcoes)
+        # 2026-12-06.3 (dono): mantém a indicação de acompanhamento ao remontar o cartão.
+        acompanhado = c["achou"] and US.nivel_de(chat) == "admin" and R.acompanhado(c["digitos"])
+        selo = "\n📌 Acompanhado" if acompanhado else ""
         for _ in range(3):                  # o envio acrescenta o assunto aos números citados: se passar, o cartão
-            sobra = len(N.com_assunto(c["texto"], True)) - 3950          # é remontado menor (numa mensagem só)
+            sobra = len(N.com_assunto(c["texto"] + selo, True)) - 3950          # é remontado menor (numa mensagem só)
             if sobra <= 0:
                 break
             c = N.modulo_resumo().cartao_processo(numero, limite=len(c["texto"]) - sobra - 100, **opcoes)
@@ -486,7 +490,7 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
         botoes = {"inline_keyboard": [[x for x in (N.b("🔎 Procurar no SEI", f"ps:{c['digitos']}"),
                                                    N.b("🏠 Início", "aj:inicio"))
                                        if US.permitido(US.nivel_de(N.chat_atual()), botao=x["callback_data"])]]}
-    enviar(c["texto"], html=True, botoes=botoes)
+    enviar(c["texto"] + selo, html=True, botoes=botoes)
 
 
 enviar_resumo = enviar_cartao

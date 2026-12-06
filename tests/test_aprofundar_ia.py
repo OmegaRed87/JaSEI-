@@ -188,7 +188,7 @@ class AprofundarIATests(unittest.TestCase):
                 patch.object(CM.R, "acompanhado", return_value=False), patch.object(CM, "tem_conferencia", return_value=False):
             cartao = CM.botoes_processo(DIGITOS, True, profundidade="minuciosa")["inline_keyboard"]
             mais = CM.botoes_mais_acoes(DIGITOS, True, profundidade="minuciosa")["inline_keyboard"]
-        botao = N.b("🔬 Aprofundar com…", f"aq:{DIGITOS}")
+        botao = N.b("🔬 Escolher IA", f"aq:{DIGITOS}")
         self.assertNotIn(botao, [b for linha in cartao for b in linha])
         self.assertIn(botao, [b for linha in mais for b in linha])
 

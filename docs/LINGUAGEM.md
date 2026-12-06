@@ -137,7 +137,7 @@ exceção: é nome de botão); decorativos saem; o mesmo emoji sempre com o mesm
 | 🔴 🟡 🟢 | escala de prioridade | 📌 | acompanhar |
 | 🏷️ | marcador | | |
 
-Os ícones 🛣️, 🏗️, 💲 e 🧩 ficam nos botões do submenu **Orçamento…** (recapeamento, projeto, preços e composição).
+Os ícones 🛣️, 🏗️, 💲 e 🧩 ficam nos botões do submenu **Orçamento** (recapeamento, projeto, preços e composição).
 O código valida o conjunto em `jasei/menu.py`.
 
 **Marcadores funcionais (não trocar):** ícones das unidades em `unidades/*.json` (📐 GEREST, 💰 GERCON,

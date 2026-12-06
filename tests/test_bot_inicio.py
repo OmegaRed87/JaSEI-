@@ -50,7 +50,11 @@ class InicioTests(unittest.TestCase):
         self.assertEqual([[x["text"] for x in l] for l in t],
                          [ADMIN_VARIAS[0:3], ADMIN_VARIAS[3:6], ADMIN_VARIAS[6:9]])
         # 2026-12-06.1: sem lugar no teclado 3×3, a Ajuda do administrador fica em 🔒 Sistema
-        self.assertIn("aj:ajuda", str(sei_bot.MN.MENUS["sistema"][1]))
+        self.assertIn([sei_bot.N.b("ℹ️ Ajuda", "aj:sistema:ajuda")], sei_bot.MN.MENUS["sistema"][1])
+        self.em(333, sei_bot.MN.mostrar_menu, "sistema:ajuda", 55)
+        linhas = self.env[-1][1]["botoes"]["inline_keyboard"]
+        self.assertEqual(linhas[-1], [sei_bot.N.b("◀️ Sistema", "aj:sistema"), sei_bot.N.b("🏠 Início", "aj:inicio")])
+        self.assertFalse(self.em(111, sei_bot.US.permitido, "servidor", botao="aj:sistema:ajuda"))
 
     def test_servidor_so_tem_os_botoes_dele_em_linhas_de_ate_3(self):
         t = self.teclado(111)
