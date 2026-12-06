@@ -700,6 +700,14 @@ class AreaTests(unittest.TestCase):
                       patch.object(AN, "dentro_da_rotina", return_value=noite)):
                     AG.rodar(NUMERO, self.pasta, ROTEIRO, conta=conta, fundo=fundo)
                     self.assertIn(comando.call_args.args[3], (prazo - 1, prazo))
+            # 2026-12-06.8: texto pequeno, mas muitos documentos (22.6.000000879-3: 23 KB, 202 docs)
+            self.gravar(self.pasta / "para_analise.txt", "x" * 100)
+            for i in range(61):
+                self.gravar(self.pasta / "documentos" / f"{i:03d}.txt", "x")
+            with (N.usar_tarefa(N.Tarefa()), patch.dict(AN.RT.ROTINA, em_curso=False),
+                  patch.object(AN, "dentro_da_rotina", return_value=True)):
+                AG.rodar(NUMERO, self.pasta, ROTEIRO, conta="agy", fundo=True)
+                self.assertIn(comando.call_args.args[3], (4499, 4500))
 
     def test_prazo_esgotado_aparece_no_evento(self):
         area = self.areas / NOME
