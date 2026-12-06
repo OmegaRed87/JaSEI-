@@ -38,7 +38,7 @@ class ConferenciaNoturna(unittest.TestCase):
                         '"correcao_proposta":"Corrigir a unidade"}\n```', "codigo": 0,
             "bruto": "", "custo": None,
         })
-        self.cota = self.mock(PZ.Q, "cota_permite", return_value=(True, ""))
+        self.cota = self.mock(PZ.CC, "permite_com_troca", return_value=(True, ""))
         self.mock(PZ.Q, "custo_previsto", side_effect=lambda tipo: 1 if tipo == "minuciosa" else 0)
         self.mock(PZ.Q, "registrar_uso_claude")
         self.mock(PZ.N, "registrar")

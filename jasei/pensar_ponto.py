@@ -146,7 +146,8 @@ def _conferir_fila():
             for chat in servidores:
                 N.enviar(f"Não encontrei mais o processo {numero}. O ponto que você levantou saiu da fila.", chat=chat)
             continue
-        pode, _ = Q.cota_permite(previsto=Q.custo_previsto("ponto") or Q.custo_previsto("minuciosa"))
+        # 2026-12-05.9 (dono): tenta outra conta na conferência noturna.
+        pode, _ = CC.permite_com_troca(previsto=Q.custo_previsto("ponto") or Q.custo_previsto("minuciosa"))
         if not pode:
             noites = _atualizar_fila(caminho, digitos)
             if noites == 3:
@@ -368,6 +369,7 @@ def _responder_servidores(caminho, registro, digitos):
 import jasei.analise as AN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
+import jasei.contas_claude as CC  # noqa: E402
 import jasei.menu as M  # noqa: E402
 import jasei.nucleo as N  # noqa: E402
 import jasei.pensar as PJ  # noqa: E402

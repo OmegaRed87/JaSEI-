@@ -1,3 +1,4 @@
+import fcntl
 import io
 import json
 import os
@@ -35,6 +36,13 @@ class PortalSegurancaTests(unittest.TestCase):
         self.enterContext(patch.multiple(P, BASE=self.base, PASTA=self.pasta))
         self.enterContext(patch.dict(P._novos, clear=True))
         self.enterContext(disco_com_espaco())
+
+    def test_trava_exclusiva_em_outro_descritor(self):
+        with P._trava, (self.pasta / "fila" / ".trava").open("a") as outro:
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(outro, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with (self.pasta / "fila" / ".trava").open("a") as outro:
+            fcntl.flock(outro, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def requisitar(self, metodo, rota, corpo=b"", **cab):
         with requisitar(P.Atendente, metodo, rota, corpo, cab) as resposta:

@@ -885,8 +885,9 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
     try:
         arq = RESULTADO.parent / (f"editar_{so_digitos(numero)}_{numero_sei(doc['texto']) or doc['id']}_"
                                   f"{datetime.now():%Y%m%d-%H%M%S}.json")
-        arq.write_text(json.dumps({"processo": numero, "documento": doc["texto"], "secoes": secoes},
-                                  ensure_ascii=False, indent=1), encoding="utf-8")       # o conteúdo de antes
+        # 2026-12-05.9 (dono): publica de uma vez o conteúdo anterior à edição.
+        gravar_atomico(arq, json.dumps({"processo": numero, "documento": doc["texto"], "secoes": secoes},
+                                      ensure_ascii=False, indent=1))
         if trocas is None:
             return {"ok": True, "acao": "editar", "documento": doc["texto"], "arquivo": str(arq),
                     "mensagem": f"Li {doc['texto']} ({len(secoes)} seções editáveis) sem alterar nada. Conteúdo em {arq}."}
@@ -1035,8 +1036,9 @@ def gravar_lista(arq, itens):
         itens = sorted({re.sub(r"\s+", " ", x).strip() for x in itens if x and x.strip()})
         if itens:
             arq.parent.mkdir(parents=True, exist_ok=True)
-            arq.write_text(json.dumps({"lido_em": datetime.now().isoformat(timespec="minutes"), "tipos": itens},
-                                      ensure_ascii=False, indent=1), encoding="utf-8")
+            # 2026-12-05.9 (dono): publica a lista inteira de uma vez.
+            gravar_atomico(arq, json.dumps({"lido_em": datetime.now().isoformat(timespec="minutes"), "tipos": itens},
+                                          ensure_ascii=False, indent=1))
     except Exception:
         pass
 

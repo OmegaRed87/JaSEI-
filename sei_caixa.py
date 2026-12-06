@@ -4173,8 +4173,8 @@ async def diagnosticar_arvore(page, numero, estado):
     arq = pasta / f"arvore_{slug(numero)}.json"
     campos = ("id", "texto", "situacao", "sigla", "assinado_arvore", "cor", "cor_diferente", "classe", "riscado",
               "visitado", "icone", "depois", "textos", "proprio")
-    arq.write_text(json.dumps([{k: d.get(k) for k in campos} for d in docs], ensure_ascii=False, indent=1),
-                   encoding="utf-8")
+    # 2026-12-05.9 (dono): publica o diagnóstico inteiro de uma vez.
+    gravar_atomico(arq, json.dumps([{k: d.get(k) for k in campos} for d in docs], ensure_ascii=False, indent=1))
     print(f"ARQUIVO: {arq}")
     await voltar_controle(page, estado)
 

@@ -55,6 +55,12 @@ class TestPrecos(unittest.TestCase):
         sei_tabelas.PASTA_UNIDADE = self._pasta
         self.tmp.cleanup()
 
+    def test_nome_com_chave_vazia_nao_identifica_produto(self):
+        dados = {"MB 03": {"produto": "CAP 50/70", "descricao": "Cimento asfáltico"}}
+        for nome in ("", " - / "):
+            with self.subTest(nome=nome):
+                self.assertIsNone(sei_ligante.codigo_do_produto(dados, nome))
+
     def test_le_precos_referencial_e_tributos_da_planilha(self):
         _anp(self.raiz, "2026_08")
         p = sei_ligante.precos("2026-08")

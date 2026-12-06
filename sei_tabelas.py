@@ -157,7 +157,11 @@ def extrair(arquivo, pasta):
                     raise IOError(f"{arquivo}: caminho suspeito {m}")
             z.extractall(raiz)
     else:
-        lst = _rodar_7z(["l", "-slt", "-ba"], arquivo, 120).stdout
+        # 2026-12-05.9 (dono): só valida e extrai depois de listar com sucesso.
+        r = _rodar_7z(["l", "-slt", "-ba"], arquivo, 120)
+        if r.returncode != 0:
+            raise IOError(f"{arquivo}: 7z l falhou: {r.stdout[-300:]}")
+        lst = r.stdout
         _checar_descompactado(arquivo, sum(int(t) for t in re.findall(r"^Size = (\d+)$", lst, re.M)))
         for m in re.findall(r"^Path = (.+)$", lst, re.M):
             if not os.path.realpath(os.path.join(raiz, m)).startswith(raiz + os.sep):

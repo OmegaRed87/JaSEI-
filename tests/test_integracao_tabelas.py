@@ -19,6 +19,16 @@ RAIZ = Path(__file__).resolve().parent.parent
 class PastaTemp(unittest.TestCase):
     """INDICE e ANALITICO em pasta temporária; pasta da unidade inexistente."""
 
+    def test_extrair_interrompe_se_listagem_7z_falha(self):
+        arquivo = "tabela.7z"
+        falha = mock.Mock(returncode=2, stdout="arquivo corrompido")
+        with mock.patch.object(T, "_rodar_7z", return_value=falha) as rodar, \
+                mock.patch.object(T, "_checar_descompactado") as checar:
+            with self.assertRaisesRegex(IOError, r"tabela\.7z: 7z l falhou: arquivo corrompido"):
+                T.extrair(arquivo, self.tmp / "extraido")
+        rodar.assert_called_once_with(["l", "-slt", "-ba"], arquivo, 120)
+        checar.assert_not_called()
+
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp = Path(self._tmp.name)

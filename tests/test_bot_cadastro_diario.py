@@ -39,6 +39,13 @@ class CadastroDiarioTests(unittest.TestCase):
     def u(self):
         return sei_bot.US.ler_usuarios()["usuarios"]["555"]
 
+    def test_acesso_liberado_escapa_primeiro_nome(self):
+        sei_bot.US.conceder(555, "servidor", "<b>Zé")
+        _, texto, opcoes = self.enviados[0]
+        self.assertIn("Acesso liberado, &lt;b&gt;Zé</b>", texto)
+        self.assertTrue(opcoes["html"])
+        self.assertEqual(self.u()["nome"], "<b>Zé")
+
     def test_convite_ate_as_palavras_monitoradas(self):
         sei_bot.US.conceder(555, "servidor", "Zé", por="convite")
         self.assertEqual(sei_bot.N.ESPERAS[555]["acao"], "cad_nome")

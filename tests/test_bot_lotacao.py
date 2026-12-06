@@ -200,6 +200,14 @@ class LotacaoPorBotoesTests(unittest.TestCase):
             self.assertEqual((p["lotacao"], p["gerencia"], p["etapa"]), (sigla, gerencia, "orgao"))
             self.assertEqual(env.call_args.kwargs["botoes"], {"remove_keyboard": True})
 
+    def test_cadastro_escapa_nome_informado(self):
+        self._pedido(777, etapa="nome")
+        msg = {"chat": {"id": 777}, "from": {"first_name": "Caio"}}
+        with patch.object(sei_bot.N, "enviar") as env:
+            sei_bot.US.tratar_desconhecido(msg, "<b>Caio Prado")
+        self.assertIn("Obrigado, &lt;b&gt;Caio.", env.call_args.args[0])
+        self.assertTrue(env.call_args.kwargs["html"])
+
     def test_pergunta_da_caixa_traz_as_caixas(self):
         self._pedido(777, etapa="nome")
         with patch.object(sei_bot.N, "enviar") as env:

@@ -1777,7 +1777,7 @@ from datetime import date  # noqa: E402
 from urllib.parse import quote, unquote  # noqa: E402
 
 import sei_tabelas_unidade  # noqa: E402
-from sei_arquivo import rodar_em_grupo  # noqa: E402
+from sei_arquivo import gravar_atomico, rodar_em_grupo  # noqa: E402
 
 
 PAPEIS = ("onerado", "desonerado", "memoria")
@@ -1910,8 +1910,8 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
             out["conferencia"][papel] = {"erros": sum(1 for a in conf.get("achados", []) if a.get("nivel") == "erro"),
                                          "achados": conf.get("achados", [])[:40]}
     out.update(extra or {})
-    (base_dir / "resultado.json").write_text(json.dumps(out, ensure_ascii=False, indent=1, default=str),
-                                             encoding="utf-8")
+    # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
+    gravar_atomico(base_dir / "resultado.json", json.dumps(out, ensure_ascii=False, indent=1, default=str))
     return out
 
 
@@ -1980,8 +1980,8 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=No
     lev = lev or sei_levantamento.levantamento(arquivos, escopo=escopo, o_que_entra=o_que_entra)
     est0 = estado_obra(dig)
     info, aprovada0 = est0.get("info"), est0.get("aprovada")   # info: formulário "Informações da obra" do bot
-    (base_dir / "levantamento.json").write_text(json.dumps(lev, ensure_ascii=False, indent=1, default=str),
-                                                encoding="utf-8")
+    # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
+    gravar_atomico(base_dir / "levantamento.json", json.dumps(lev, ensure_ascii=False, indent=1, default=str))
     res, saidas = {}, {}
     with tempfile.TemporaryDirectory(dir=base_dir) as tmp:
         for papel in PAPEIS:
@@ -2151,8 +2151,8 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
     comp = comparar(lev_ant, lev)
     base_dir = pasta_obra(dig) / f"R{rev}"
     base_dir.mkdir(parents=True, exist_ok=True)
-    (base_dir / "levantamento.json").write_text(json.dumps(lev, ensure_ascii=False, indent=1, default=str),
-                                                encoding="utf-8")
+    # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
+    gravar_atomico(base_dir / "levantamento.json", json.dumps(lev, ensure_ascii=False, indent=1, default=str))
     res, saidas, pintadas = {}, {}, {}
     with tempfile.TemporaryDirectory(dir=base_dir) as tmp:
         for papel in PAPEIS:
@@ -2218,8 +2218,8 @@ def pedir_sugestoes(dir_rev, data_base):
               "itens_do_modelo": _itens_do_modelo(dir_rev / "onerado.xlsx"),
               "nao_coube": ler("resultado.json").get("nao_coube", []),
               "decididos_pelo_robo": ler("resultado.json").get("decididos", []), "data_base": data_base, "indices": indices}
-    (dir_rev / "sugestoes_pedido.json").write_text(json.dumps(pedido, ensure_ascii=False, indent=1, default=str),
-                                                   encoding="utf-8")
+    # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
+    gravar_atomico(dir_rev / "sugestoes_pedido.json", json.dumps(pedido, ensure_ascii=False, indent=1, default=str))
     return dir_rev / "sugestoes.json"
 
 

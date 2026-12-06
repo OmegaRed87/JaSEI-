@@ -591,7 +591,8 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
         gravar_usuarios(d)
         _apagar_conversas(chat, caixas_antes.difference(sei_unidades.unidades_de(u)))
     PEDIDOS.pop(chat, None)
-    primeiro = nome.split()[0] if nome else ""
+    # 2026-12-05.9 (dono): escapa o primeiro nome nas mensagens HTML.
+    primeiro = N.h_(nome.split()[0]) if nome else ""
     caixa = (f"Sua caixa é a <b>{sei_unidades.rotulo(lotacao)}</b>." if lotacao in sei_unidades.perfis()
              else "Sua lotação ainda não foi confirmada pelo administrador; até lá você só consulta processos públicos pelo número.")
     N.enviar(f"✅ <b>Acesso liberado{', ' + primeiro if primeiro else ''}</b> (nível {rotulo_nivel(nivel, u)})\n{caixa}\n"
@@ -617,14 +618,15 @@ def tratar_desconhecido(msg, texto):
     if chat in ler_usuarios()["recusados"]:
         return
     pedido = PEDIDOS.get(chat)
-    primeiro = nome.split()[0] if nome else ""
+    # 2026-12-05.9 (dono): escapa o primeiro nome nas mensagens HTML.
+    primeiro = N.h_(nome.split()[0]) if nome else ""
     resposta = (texto or "").strip()
     livre = resposta and not resposta.startswith("/")
     # Pedido em 3 passos: nome completo → local de trabalho → matrícula. Depois vai para o administrador.
     if pedido and pedido.get("etapa") == "nome" and livre:
         if not PEDIDOS.atualizar(chat, pedido, nome_completo=resposta[:80], etapa="gerencia", quando=time.time()):
             return
-        N.enviar(f"Obrigado, {resposta.split()[0]}.\n" + PERGUNTA_LOCAL, html=True, chat=chat, botoes=teclado_caixas())
+        N.enviar(f"Obrigado, {N.h_(resposta.split()[0])}.\n" + PERGUNTA_LOCAL, html=True, chat=chat, botoes=teclado_caixas())
         return
     if pedido and pedido.get("etapa") == "gerencia" and livre:
         lotacao = caixa_do_local(resposta)
@@ -654,7 +656,7 @@ def tratar_desconhecido(msg, texto):
         if not PEDIDOS.atualizar(chat, pedido, matricula=mat, etapa="enviado", quando=time.time()):
             return
         nome_p = pedido.get("nome_completo") or nome
-        N.enviar(f"✅ <b>Pedido enviado ao administrador</b>, {nome_p.split()[0]}.\n"
+        N.enviar(f"✅ <b>Pedido enviado ao administrador</b>, {N.h_(nome_p.split()[0]) if nome_p else ''}.\n"
                "Você recebe uma mensagem aqui quando ele responder.\n\n" + contato_admin(), html=True, chat=chat)
         N.enviar(f"👤 <b>Pedido de acesso ao Já SEI!</b>\n\n<b>{N.sem_tags_h(nome_p)}</b>"
                + (f" ({N.sem_tags_h(nome)} no Telegram)" if nome and nome != nome_p else "") + (f" {usuario}" if usuario else "")

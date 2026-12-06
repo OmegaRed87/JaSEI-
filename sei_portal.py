@@ -18,6 +18,7 @@ Onde fica: ~/sei_coleta/portal/recebendo/ID (em andamento; some depois de 24 h) 
 esperando a abertura do processo), cada um com pedido.json e os arquivos; portal/abertos/ID depois de aberto.
 """
 from sei_arquivo import caminho_atomico
+import fcntl
 import hmac
 import html
 import ipaddress
@@ -70,7 +71,38 @@ PROJETOS = {"terraplenagem": ("Terraplenagem", "Terraplenagem"), "pavimentacao":
             "contencao": ("Contenção", "Contenção"), "gabiao": ("Gabião", "Gabião"),
             "oae": ("Obra de Arte Especial (OAE)", "OAE"), "oac": ("Obra de Arte Corrente (OAC)", "OAC")}
 
-_trava = threading.Lock()                         # pedido.json e contagens: um de cada vez
+
+class _TravaPortal:
+    def __init__(self):
+        self._threads = threading.Lock()
+
+    def locked(self):
+        return self._threads.locked()
+
+    def __enter__(self):
+        # 2026-12-05.9 (dono): serializa pedido.json e contagens também entre portal e robô.
+        self._threads.acquire()
+        try:
+            fila = PASTA / "fila"
+            _mkdir(fila)
+            self._arquivo = (fila / ".trava").open("a")
+            try:
+                fcntl.flock(self._arquivo, fcntl.LOCK_EX)
+            except BaseException:
+                self._arquivo.close()
+                raise
+        except BaseException:
+            self._threads.release()
+            raise
+
+    def __exit__(self, *_):
+        try:
+            self._arquivo.close()
+        finally:
+            self._threads.release()
+
+
+_trava = _TravaPortal()
 _uploads = {}                                     # pedido -> bytes reservados para a parte em curso
 _novos = {}                                       # endereço de rede -> horários dos pedidos novos
 
@@ -462,6 +494,9 @@ def aprovar(ident, quem):
     if not isinstance(ident, str) or not RE_ID.fullmatch(ident):
         return None
     pasta = PASTA / "fila" / ident
+    # 2026-12-05.9 (dono): uma decisão sem fila não precisa criá-la.
+    if not pasta.parent.is_dir():
+        return None
     with _trava:
         try:
             pedido = _ler(pasta)
@@ -479,6 +514,9 @@ def recusar(ident, quem):
     if not isinstance(ident, str) or not RE_ID.fullmatch(ident):
         return None
     pasta = PASTA / "fila" / ident
+    # 2026-12-05.9 (dono): uma decisão sem fila não precisa criá-la.
+    if not pasta.parent.is_dir():
+        return None
     with _trava:
         try:
             pedido = _ler(pasta)

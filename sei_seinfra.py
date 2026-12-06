@@ -410,7 +410,8 @@ if __name__ == "__main__":
         sys.exit("Uso: sei_seinfra.py CÓDIGO AAAA-MM REGIME [BASE]")
     if sys.argv[1] == "--ler":
         _, _, x, var, a, m, saida = sys.argv
-        Path(saida).write_text(json.dumps(_ler(x, var, int(a), int(m)), ensure_ascii=False), encoding="utf-8")
+        # 2026-12-05.9 (dono): publica inteiro o resultado do subprocesso.
+        gravar_atomico(Path(saida), json.dumps(_ler(x, var, int(a), int(m)), ensure_ascii=False))
     else:
         cod, mes_, reg, bs = (sys.argv[1:5] + [None])[:4]
         r = abrir(cod, mes_, reg, bs) or preco(cod, mes_, reg, bs)

@@ -23,7 +23,7 @@ import unicodedata
 from pathlib import Path
 
 import sei_tabelas as T
-from sei_arquivo import rodar_em_grupo
+from sei_arquivo import gravar_atomico, rodar_em_grupo
 
 TRAVA = Path("/tmp/claude-1000/sei-pesado.lock")
 # fonte: (pasta dentro de "40_Tabelas Atuais", prefixo da pasta da edição AAAA_MM)
@@ -456,4 +456,5 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--ler"]:
             _dados["_origem"] = _rel
             _dados.pop("_falhas", None)
             T._gravar_indice(_f, _mes, _dados)
-    Path(_saida).write_text(json.dumps(_dados, ensure_ascii=False), encoding="utf-8")
+    # 2026-12-05.9 (dono): publica inteiro o resultado do subprocesso.
+    gravar_atomico(Path(_saida), json.dumps(_dados, ensure_ascii=False))

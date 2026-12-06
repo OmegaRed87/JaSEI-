@@ -141,6 +141,9 @@ def codigo_do_produto(dados, nome):
     """Código "MB xx" do produto (ex.: "CAP 50/70", "RR-1C", "CM-30") na edição lida, ou None.
     A numeração MB mudou entre edições (CAP era MB 05 em 2021): procura-se pelo nome, nunca pelo número."""
     k = _chave(nome)
+    # 2026-12-05.9 (dono): chave vazia não identifica produto.
+    if not k:
+        return None
     for cod, v in (dados or {}).items():
         if not cod.startswith("_") and (k in _chave(v["produto"]) or k in _chave(v["descricao"])):
             return cod
