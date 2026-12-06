@@ -4,7 +4,7 @@
   {
    "id": "projeto_basico_obra",
    "nome": "Projeto Básico de obra/serviço de engenharia (padrão GERCON)",
-   "botao": "📘 Projeto Básico",
+   "botao": "📐 Projeto Básico",
    "tipo_sei": "Projeto Básico",
    "arquivo": "gercon/projeto_basico_modelo.txt",
    "nome_arvore": "",
@@ -22,7 +22,7 @@
   {
    "id": "etp_obra",
    "nome": "Estudo Técnico Preliminar (ETP) de obra comum",
-   "botao": "🔍 ETP obra",
+   "botao": "🔎 ETP obra",
    "tipo_sei": "Estudo Técnico Preliminar - ETP",
    "arquivo": "gercon/pecas/etp_obra.txt",
    "nome_arvore": "",
@@ -31,7 +31,7 @@
   {
    "id": "etp_integrada",
    "nome": "Estudo Técnico Preliminar (ETP) de contratação integrada",
-   "botao": "🔍 ETP integrada",
+   "botao": "🔎 ETP integrada",
    "tipo_sei": "Estudo Técnico Preliminar - ETP",
    "arquivo": "gercon/pecas/etp_integrada.txt",
    "nome_arvore": "",
@@ -40,7 +40,7 @@
   {
    "id": "eco_tr_obra",
    "nome": "Especificações da Contratação e do Objeto (ECO/TR) de obra",
-   "botao": "📑 ECO/TR",
+   "botao": "📝 ECO/TR",
    "tipo_sei": "Especificações",
    "arquivo": "gercon/pecas/eco_tr_obra.txt",
    "nome_arvore": "",
@@ -58,7 +58,7 @@
   {
    "id": "justificativa_preco",
    "nome": "Justificativa do Preço Referencial (IN 004/2026-SEMAD)",
-   "botao": "💲 Justif. preço",
+   "botao": "💰 Justif. preço",
    "tipo_sei": "Justificativa",
    "arquivo": "gercon/pecas/justificativa_preco_referencial.txt",
    "nome_arvore": "",
@@ -76,7 +76,7 @@
   {
    "id": "memorando_autorizacao",
    "nome": "Memorando de autorização da licitação (DIRPPO)",
-   "botao": "📨 Memo autorização",
+   "botao": "📝 Memo autorização",
    "tipo_sei": "Memorando",
    "arquivo": "gercon/pecas/memorando_autorizacao.txt",
    "nome_arvore": "",
@@ -85,7 +85,7 @@
   {
    "id": "despacho_diligencia",
    "nome": "Despacho de resposta a diligência (item a item)",
-   "botao": "↩️ Resp. diligência",
+   "botao": "📤 Resp. diligência",
    "tipo_sei": "Despacho",
    "arquivo": "gercon/pecas/despacho_resposta_diligencia.txt",
    "nome_arvore": "",
@@ -103,7 +103,7 @@
   {
    "id": "despacho_bm_caixa",
    "nome": "Despacho de envio de Boletim de Medição à Caixa",
-   "botao": "🏦 Desp. BM Caixa",
+   "botao": "📝 Desp. BM Caixa",
    "tipo_sei": "Despacho",
    "arquivo": "gercon/pecas/despacho_boletim_medicao_caixa.txt",
    "nome_arvore": "",
@@ -112,7 +112,7 @@
   {
    "id": "despacho_desbloqueio",
    "nome": "Despacho de desbloqueio de medição (CE GIGOV)",
-   "botao": "🔓 Desp. desbloqueio",
+   "botao": "🔑 Desp. desbloqueio",
    "tipo_sei": "Despacho",
    "arquivo": "gercon/pecas/despacho_desbloqueio_medicao.txt",
    "nome_arvore": "",
@@ -121,7 +121,7 @@
   {
    "id": "despacho_tarifa",
    "nome": "Despacho de pagamento de tarifa da Caixa",
-   "botao": "💳 Desp. tarifa",
+   "botao": "📝 Desp. tarifa",
    "tipo_sei": "Despacho",
    "arquivo": "gercon/pecas/despacho_pagamento_tarifa.txt",
    "nome_arvore": "",

@@ -54,6 +54,16 @@ class PararStatusTests(unittest.TestCase):
         tarefa.proc = Mock()
         return painel
 
+    def test_situacao_termina_com_versao_e_horario(self):
+        with patch.object(N, "VERSAO", "2026-12-06.1"), \
+                patch.object(CM.FP, "linhas", return_value=["<b>Fila de pedidos</b>"]):
+            CM.cmd_status()
+        texto = self.enviar.call_args.args[0]
+        self.assertLess(texto.index("O que estou fazendo agora"), texto.index("Login no SEI"))
+        self.assertLess(texto.index("Login no SEI"), texto.index("Fila de pedidos"))
+        self.assertRegex(texto.splitlines()[-1],
+                         r"<i>Versão 2026-12-06\.1 · Atualizado em \d{2}/\d{2}/\d{4} às \d{2}:\d{2}</i>")
+
     def test_painel_para_so_a_propria_analise(self):
         painel = self.trabalho(N.tarefa, "Análise A")
         self.trabalho(N.analise_da_fila, "Análise B")
@@ -117,14 +127,14 @@ class PararStatusTests(unittest.TestCase):
         self.assertIn([N.b("🛑 Parar TUDO", "ks:pedir")], linhas)
         paradas = [b for linha in linhas for b in linha if b["callback_data"].startswith("go:parar:")]
         self.assertEqual(len(paradas), 9)
-        self.assertIn(N.b("⏹️ Parar Tarefa", f"go:parar:{painel.id}"), paradas)
+        self.assertIn(N.b("🛑 Parar Tarefa", f"go:parar:{painel.id}"), paradas)
         for botao in paradas:
             self.assertLessEqual(len(botao["text"]), 20)
             self.assertLessEqual(len(botao["callback_data"].encode()), 64)
-        self.toque(next(b["callback_data"] for b in paradas if b["text"] == "⏹️ Parar Prof. fundo"))
+        self.toque(next(b["callback_data"] for b in paradas if b["text"] == "🛑 Parar Prof. fundo"))
         profunda.kill.assert_called_once()
         self.assertFalse(RT.MINUC["parar"])
-        self.toque(next(b["callback_data"] for b in paradas if b["text"] == "⏹️ Parar Codex"))
+        self.toque(next(b["callback_data"] for b in paradas if b["text"] == "🛑 Parar Codex"))
         self.assertTrue(N.analise_da_fila.parar)
         self.assertFalse(N.tarefa.parar)
         self.nivel.return_value = "analista"

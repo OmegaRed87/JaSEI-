@@ -124,8 +124,11 @@ def trocar_modo_chrome(modo, msg_id=None):
     entrou = ok and tem_credencial() and entrar_no_sei(avisar=False)
     N.enviar(f"{'✅' if ok else '⚠️'} {saida}\n" + ("🔑 Entrei no SEI de novo com a senha guardada." if entrou else
                               "🔑 Faça o login no SEI no computador do Já SEI! ou toque em 🔑 Entrar no SEI." if ok else ""),
-           botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status")],
+           botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status")],
                                        [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]})
+    if ok and msg_id:
+        # 2026-12-06.1 (dono): renderiza o botão a partir do modo salvo após a troca.
+        B.MN.mostrar_menu("sistema", msg_id)
     return ok
 
 
@@ -147,7 +150,7 @@ def abrir_chrome():
     except Exception as e:
         saida = f"não consegui abrir: {e}"
     N.enviar(f"{saida}\n🔑 Se a senha estiver guardada, toque em 🔑 Entrar no SEI; senão, faça o login na tela do aparelho.",
-           botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
+           botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
 
 
 SESSAO = {"ultima": "", "codigo": None, "ts": 0.0, "motivo": ""}       # última conferência automática da sessão do SEI
@@ -158,7 +161,7 @@ def explicar_coleta(codigo, ultimas):
     texto = "\n".join(ultimas or [])
     if codigo == 4 or "CHROME_FECHADO" in texto or "9222" in texto:
         return ("❌ <b>O navegador do SEI está fechado.</b> Toque em 🔑 Abrir o navegador para reabri-lo.",
-                [N.b("🖥️ Abrir Chrome", "go:chrome")])
+                [N.b("🔑 Abrir o navegador", "go:chrome")])
     if codigo in (2, 3) or "SEM_SESSAO" in texto or "login" in texto.lower():
         return ("🔑 <b>O login no SEI caiu.</b> Toque em 🔑 Entrar no SEI para entrar de novo com a senha guardada.",
                 [N.b("🔑 Entrar SEI", "go:entrar")])
@@ -256,10 +259,10 @@ def entrar_no_sei(avisar=True, *, vaga_reservada=False):
                    + ("\nO SEI recusou a senha guardada. Parei de tentar para não bloquear a conta: entre pelo "
                       "navegador do SEI ou atualize a senha guardada." if LOGIN["recusada"] else
                       "\nContinuo tentando, porque a rotina da noite precisa do login."),
-                   chat=N.CHAT_ID, html=True, botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status")]]})
+                   chat=N.CHAT_ID, html=True, botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status")]]})
     if avisar:
         N.enviar(("🔑 " if ok else "⚠️ ") + motivo, chat=N.CHAT_ID,
-               botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
+               botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
     return ok
 
 
@@ -324,7 +327,7 @@ def perguntar_analise_achado(numero):
            "\n🔬 <b>Análise aprofundada</b>: lê todos os documentos e confere cada ponto nas normas (5 a 15 min"
            + ("; usa mais do limite das contas de IA" if US.nivel_de(N.chat_atual()) == "admin" else "") + ").",
            html=True, botoes=CM._filtrar([[N.b("🧠 Análise", f"anl:{d}"), N.b("🔬 Aprofundada", f"am:{d}")],
-                                       [N.b("⏭️ Agora não", f"sa:{d}")]]))
+                                       [N.b("▶️ Agora não", f"sa:{d}")]]))
 
 
 @FP.pesado("busca no SEI", processo=lambda numero, documento=False: numero, botao="ps:")
@@ -435,8 +438,8 @@ def depois_de_criar(digitos, mid):
     finally:
         N.tarefa.liberar()
     if codigo != 0:
-        N.enviar(f"A atualização do processo {numero} não pôde ser feita. Tente a coleta de novo; "
-                 "o documento criado pode ser baixado e assinado pelo SEI.",
+        N.enviar(f"{AN.FALHA_LEITURA_SEI} O documento criado pode ser baixado e assinado pelo SEI."
+                 + CM.detalhe_erro(f"Processo {numero}: código {codigo}"), html=True,
                  botoes=CM._filtrar([[N.b("🔄 Atualizar SEI", f"var:{digitos}")],
                                      [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]))
         return
@@ -448,9 +451,9 @@ def depois_de_criar(digitos, mid):
     nome = m.get("documento_sei") or m.get("tipo", "Documento")
     linhas = []
     if x:
-        linhas.append([N.b("⬇️ Baixar", f"dl:{digitos}:{x['ordem']}")]
+        linhas.append([N.b("📎 Baixar", f"dl:{digitos}:{x['ordem']}")]
                       + ([N.b("✍️ Assinar", f"sg:{digitos}:{x['ordem']}")] if US.pode_assinar(N.chat_atual()) else []))
-    linhas += [[N.b("🧠 Análise rápida", f"ar:{digitos}"), N.b("⏭️ Sem análise", f"sa:{digitos}")],
+    linhas += [[N.b("🧠 Análise rápida", f"ar:{digitos}"), N.b("▶️ Sem análise", f"sa:{digitos}")],
                [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
     N.enviar(f"📄 <b>{N.esc(nome)}</b>\n\n{N.identificacao_processo(numero)}\n"
            + ("" if x else "\n⚠️ <i>Não encontrei o documento na leitura do processo; baixe e assine pelo SEI.</i>\n")

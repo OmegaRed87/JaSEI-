@@ -39,7 +39,7 @@ import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 
 
-TECLADO_VERSAO = "2026-12-04-status"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
+TECLADO_VERSAO = "2026-12-06.1"  # mudou o teclado fixo: cada usuário recebe o novo uma vez (estado/_teclado.json)
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -49,7 +49,8 @@ def botoes_inicio(nivel, caixas=False):
     """Botões do 🏠 Início que esse nível pode usar, na ordem do teclado fixo (📍 Caixas só se caixas=True)."""
     linhas = MENUS["inicio"][1]
     if nivel == "admin":
-        # 📊 Estatísticas fica de fora: o administrador vê a comparação em 🔒 Admin → 📊 Desempenho (teclado 3×3)
+        # 📊 Estatísticas fica de fora: o administrador vê a comparação em 🔒 Admin → 📊 Desempenho (teclado 3×3);
+        # 2026-12-06.1: com 📍 Caixas no lugar, a ℹ️ Ajuda do administrador fica em 🔒 Admin → 🔒 Sistema
         return [*linhas[:2], [BOTAO_CAIXAS if caixas else linhas[-1][1], *LINHA_ADMIN_INICIO]]
     return [linha for l in linhas if (linha := [x for x in l if US.permitido(nivel or "", botao=x["callback_data"])])]
 
@@ -114,6 +115,15 @@ def garantir_teclado(chat, so_marcar=False):
     N.enviar(MSG_TECLADO, chat=chat, botoes=teclado_fixo(chat))
 
 
+# 2026-12-06.1 (dono): dicionário de botões estáticos. Ícones de orçamento ficam no submenu.
+EMOJIS_PERMITIDOS = frozenset({
+    "✅", "⚠️", "❌", "❔", "⏳", "🛑", "🔒", "🔑", "🏠", "◀️", "▶️", "✖️",
+    "📥", "🗂️", "📎", "📋", "🆕", "👤", "📍", "🔎", "🔄", "🧠", "🔬", "📝",
+    "✏️", "✍️", "📤", "💬", "📊", "📰", "📅", "🌙", "📐", "🧮", "💰", "⚖️",
+    "ℹ️", "🔴", "🟡", "🟢", "📌", "🏷️",
+})
+
+
 MENUS = {
     "inicio": ("{SAUDACAO}\n"
                "Sou o <b>Já SEI!</b>, o assistente das caixas do SEI da SEINFRA. Os botões ficam no teclado, "
@@ -121,88 +131,62 @@ MENUS = {
                "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou fazer uma "
                "<b>pergunta sobre a SEINFRA</b>.",
                # 29/11 (dono): Novidades, Meus processos e Pendências ficam juntos dentro da 📥 Caixa
-               [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Status", "go:status")],
+               [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status")],
                 [N.b("📰 Diário", "dm:tela"), N.b("🔎 Buscar", "ask:buscar"), N.b("💬 Pergunte ao Já SEI!", "ask:pergunta")],
                 [N.b("📊 Estatísticas", "aj:estatisticas"), N.b("ℹ️ Ajuda", "aj:ajuda")]]),
-    "estatisticas": ("📊 <b>Estatísticas</b> · caixa {CAIXA}\n\n"
-                     "👤 <b>As minhas</b> · a sua movimentação no SEI em 7, 30 ou 90 dias\n"
-                     "🏢 <b>Da caixa</b> · os números da caixa somados (sem separar pessoas)\n"
-                     "🧮 <b>Planilha</b> · arquivo Excel com os processos da caixa, as análises e as saídas",
-                     [[N.b("👤 As minhas", "go:meudes"), N.b("🏢 Da caixa", "du:30")],
-                      [N.b("🧮 Planilha", "go:planilha"), N.b("🏠 Início", "aj:inicio")]]),
+    # 2026-12-06.1 (dono): mesmos nomes nas duas telas de desempenho.
+    "estatisticas": ("📊 <b>Estatísticas</b> · caixa {CAIXA}\n\nConsulte a movimentação no SEI.",
+                     [[N.b("📊 Meu desempenho", "go:meudes"), N.b("📍 Da caixa (equipe)", "du:30")],
+                      [N.b("📊 Planilha", "go:planilha")],
+                      [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
     "caixa": ("📥 <b>Caixa</b>\n\n"
               "📥 <b>Ver a caixa</b> · todos os processos, com páginas e filtros\n"
               "👤 <b>Meus processos</b> · os atribuídos a você\n"
-              "🔔 <b>Novidades</b> · o que entrou, mudou ou saiu na última atualização\n"
-              "🗂️ <b>Pendências</b> · prazos, assinaturas, processos sem análise e parados\n"
-              "✨ <b>Novos</b> · só os que acabaram de chegar\n"
+              "📋 <b>Novidades</b> · o que entrou, mudou ou saiu na última atualização\n"
+              "📋 <b>Pendências</b> · prazos, assinaturas, processos sem análise e parados\n"
+              "🆕 <b>Novos</b> · só os que acabaram de chegar\n"
               "📌 <b>Acompanhamento</b> · os seus processos e as palavras monitoradas",
               [[N.b("📥 Ver a caixa", "go:caixa"), N.b("👤 Meus processos", "go:meus")],
-               [N.b("🔔 Novidades", "go:novidades"), N.b("🗂️ Pendências", "go:painel")],
-               [N.b("✨ Novos", "cx:1:@novos"), N.b("📌 Acompanhamento", "aj:acompanhar")],
-               [N.b("🏠 Início", "aj:inicio")]]),
+               [N.b("📋 Novidades", "go:novidades"), N.b("📋 Pendências", "go:painel")],
+               [N.b("🆕 Novos", "cx:1:@novos"), N.b("📌 Acompanhamento", "aj:acompanhar")],
+               [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
     "acompanhar": ("📌 <b>Acompanhamento</b>\n\n"
                    "👤 <b>Meus processos</b> · os processos atribuídos a você no SEI (pela matrícula)\n"
                    "🏷️ <b>Palavras monitoradas</b> · termos que viram etiquetas nos processos e sinônimos na busca",
                    [[N.b("👤 Meus processos", "go:meus"), N.b("🏷️ Palavras", "go:palavras")],
                     [N.b("◀️ Voltar", "aj:caixa"), N.b("🏠 Início", "aj:inicio")]]),
-    "desempenho": ("📊 <b>Desempenho</b>\n\n"
-                   "📊 <b>Meu desempenho</b> · a sua movimentação no SEI em 7, 30 ou 90 dias\n"
-                   "👥 <b>Da equipe</b> · movimentação dos servidores da caixa {CAIXA} e, para cada pessoa, o "
-                   "relatório do mês (produção no SEI, respostas corretas, carga e afastamentos).\n"
-                   "🧮 <b>Planilha</b> · arquivo Excel com todos os processos, análises e saídas",
-                   [[N.b("📊 Meu desempenho", "go:meudes"), N.b("👥 Da equipe", "go:desempenho")],
-                    [N.b("🧮 Planilha", "go:planilha"), N.b("🏛️ Painel web", "pg:meu")],
-                    [N.b("🔒 Admin", "aj:admin")]]),
-    "admin": ("🔒 <b>Administração</b> <i>(só o administrador)</i>\n\n"
-              "📊 <b>Desempenho</b> · movimentação no SEI e relatórios por servidor\n"
-              "👥 <b>Usuários</b> · níveis de acesso, suspensões, mensagens e atividade\n"
-              "🏛️ <b>Painel web</b> · convites do prefeito e dos secretários e últimos acessos\n"
-              "🔎 <b>Revisões</b> · revisão processual e conferência dos processos que saíram\n"
-              "🌙 <b>Rotina da noite</b> · situação e execução imediata\n"
-              "🧾 <b>Registro</b> · pacote com os registros de funcionamento, para estudo\n"
-              "🕶️ <b>Chrome oculto</b> ou 🖥️ <b>visível</b> · reabre o navegador do SEI e entra de novo\n"
-              "🔑 <b>Entrar no SEI</b> · login com a senha guardada\n"
-              "🔑 <b>Entrar no Claude</b> · login no claude.ai, necessário para ler o limite de uso\n"
-              "🤖 <b>Contas IA</b> · uso e viradas de Claude e Gemini; troca automática do Claude e controle das contas Gemini\n"
-              "📏 <b>Regras de uso</b> · o que vale de dia, à noite e em qualquer horário\n"
-              "📑 <b>Relatórios</b> · semanal da gestão (PDF, às segundas), diário (mensagem, dias úteis às "
-              f"{N.RELATORIO_DIARIO_HORA[:5]}), mensal e anual: gerar agora, reenviar e quem recebe\n"
-              "🛑 <b>Parar TUDO</b> · pede confirmação para interromper os trabalhos. Você também pode travar o "
-              "Já SEI! até liberar",
-              [[N.b("👥 Usuários", "go:usuarios"), N.b("🏛️ Painel web", "pg:acessos")],
-               [N.b("🔎 Revisões", "go:revisoes"), N.b("📑 Relatórios", "rl:tela")],
-               [N.b("📊 Desempenho", "aj:desempenho")],
-               [N.b("🔎 Buscar", "ask:buscar"), N.b("💬 Pergunte ao Já SEI!", "ask:pergunta"),
-                N.b("🔔 Novidades", "go:novidades")],
-               [N.b("🌙 Rotina da noite", "go:rotina"), N.b("🧾 Registro", "go:log")],
-               [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
-               [N.b("🕶️ Chrome oculto", "go:chrome_oculto"), N.b("🖥️ Chrome visível", "go:chrome_visivel")],
-               [N.b("🤖 Contas IA", "go:contas_claude"), N.b("📏 Regras de uso", "go:cota")],
-               [N.b("ℹ️ Ajuda", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")],
-               [N.b("🛑 Parar TUDO", "ks:pedir")]]),                 # sozinho na última fileira (perigoso)
+    "desempenho": ("📊 <b>Desempenho</b>\n\nConsulte a movimentação no SEI e os relatórios da caixa {CAIXA}.",
+                   [[N.b("📊 Meu desempenho", "go:meudes"), N.b("📍 Da caixa (equipe)", "go:desempenho")],
+                    [N.b("📊 Planilha", "go:planilha")],
+                    [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]),
+    # 2026-12-06.1 (dono): manutenção no Sistema e parada geral em linha isolada.
+    "admin": ("🔒 <b>Administração</b>\n\nGerencie o acesso e acompanhe o trabalho.",
+              [[N.b("👤 Usuários", "go:usuarios"), N.b("📊 Relatórios", "rl:tela")],
+               [N.b("📊 Desempenho", "aj:desempenho"), N.b("🔎 Revisões", "go:revisoes")],
+               [N.b("🧠 Contas IA", "go:contas_claude"), N.b("🌙 Rotina da noite", "go:rotina")],
+               [N.b("🔒 Sistema", "aj:sistema")],
+               [N.b("🛑 Parar TUDO", "ks:pedir")],
+               [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
+    "sistema": ("🔒 <b>Sistema</b>\n\nGerencie o navegador, os acessos e as regras de uso.",
+                [[N.b("📋 Registro", "go:log")],
+                 [N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
+                 [N.b("🔑 Mostrar navegador", "go:chrome_visivel")],
+                 [N.b("⚖️ Regras de uso", "go:cota"), N.b("📊 Painel web", "pg:acessos")],
+                 [N.b("ℹ️ Ajuda", "aj:ajuda")],
+                 [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]),
     "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA (Prefeitura de Goiânia).\n"
               "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
-              [[N.b("📖 Como funciona", "aj:guia1"), N.b("⌨️ Comandos", "aj:comandos")],
-               [N.b("🎬 Vídeo institucional", "aj:video")],
-               [N.b("🏛️ Painel web", "pg:meu"), N.b("🏠 Início", "aj:inicio")]]),
-    "acoes": ("🔄 <b>Atualizar e analisar</b>\n\n"
-              "Estas tarefas usam o SEI ou o Claude (a inteligência artificial que lê e redige) e rodam uma de "
-              "cada vez. O andamento aparece numa só mensagem, com barra de progresso.\n\n"
-              "🔄 <b>Atualizar a caixa</b> · abre no SEI os processos novos e os que tiveram andamento\n"
-              "🔄 <b>Varredura completa</b> · abre no SEI todos os processos da caixa, até os parados (cerca de 4 h)\n"
-              "🔄 <b>Atualizar processo</b> · só o processo informado; analisa de novo se ele mudou\n"
-              "🧠 <b>Analisar tudo</b> · novidades e todos os processos sem análise, em lotes\n"
-              "🧠 <b>Só novidades</b> · processos novos ou com andamento novo\n"
-              "🧠 <b>Analisar processo</b> · análise de um processo\n"
-              "📝 <b>Minutas</b> · documentos redigidos pelo Claude\n"
-              "🔬 <b>Aprofundar todas</b> · análises aprofundadas em sequência, agora e sem as travas do plano\n\n"
-              "<i>As análises gastam o limite das contas de IA.</i>",
-              [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🗃️ Varredura completa", "cf:varrer_completa")],
+              [[N.b("ℹ️ Como funciona", "aj:guia1"), N.b("📋 Comandos", "aj:comandos")],
+               [N.b("ℹ️ Vídeo do Já SEI!", "aj:video")],
+               [N.b("📊 Painel web", "pg:meu")],
+               [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
+    # 2026-12-06.1 (dono): a tela Atualizar reúne somente operações.
+    "acoes": ("🔄 <b>Atualizar</b>\n\nEscolha uma tarefa para a caixa ou para um processo.",
+              [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
                [N.b("🔄 Um processo", "ask:varrer"), N.b("🧠 Analisar um", "ask:analisar")],
                [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
                [N.b("🔬 Aprofundar todas", "cf:minuciosa"), N.b("📝 Minutas", "go:minutas")],
-               [N.b("⏳ Status", "go:status"), N.b("🏠 Início", "aj:inicio")]]),
+               [N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")]]),
     "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
               "Cada processo tem um <b>cartão</b> curto: prioridade, situação, quem enviou, a quem está atribuído, "
               "o que {ORIGEM_CARTAO} já produziu nesta passagem (minuta, documento assinado ou nada) e o pedido com a sugestão de "
@@ -214,12 +198,13 @@ MENUS = {
               "🔬 <b>Análise aprofundada</b> · confere também os pontos técnicos nas normas\n"
               "🔄 <b>Atualizar do SEI</b> · lê o processo de novo no SEI\n"
               "📝 <b>Produzir documento</b> · análise técnica, termo, despacho e outros\n"
-              "<b>🤔 Pensar junto</b> · conversar com o Claude sobre o processo (no cartão)\n"
+              "<b>💬 Pensar junto</b> · conversar com o Claude sobre o processo (no cartão)\n"
               "<b>Mais ações</b> · corrigir a análise, revisão processual, preparar envio, acompanhar\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
               "Se eu identificar uma mudança que exige análise, posso encaminhá-la para a rotina da noite.\n\n"
               "Nas listas, toque no <b>número do processo</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
-              [[N.b("▶️ Próximo", "aj:guia2"), N.b("🏠 Início", "aj:inicio")]]),
+              [[N.b("▶️ Próximo", "aj:guia2")],
+               [N.b("◀️ Ajuda", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")]]),
     "guia2": ("ℹ️ <b>Como funciona</b> · 2 de 3 · <i>caixa, busca e etiquetas</i>\n\n"
               "📥 <b>Caixa</b> · uma mensagem só, com páginas e filtros: atribuídos a você (pela matrícula ou "
               "nome), MP, Justiça e órgãos de controle, prioridade alta, sem análise, sem atribuição, novos e "
@@ -263,7 +248,7 @@ MENUS = {
                  "/relatorio dia · relatório diário (chegadas, saídas, o que foi feito) · /relatorio dia AAAA-MM-DD\n"
                  "/relatorio mes [AAAA-MM] · relatório mensal em PDF · /relatorio ano [AAAA] · anual\n\n"
                  "<i>Números de processo com ou sem pontuação.</i>",
-                 [[N.b("🏠 Início", "aj:inicio")]]),
+                 [[N.b("◀️ Voltar", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")]]),
 }
 AVISO_COTA_ANALISE = " Gasta o limite das contas de IA; paro sozinho se o limite acabar."
 
@@ -389,7 +374,14 @@ def mostrar_menu(nome="inicio", msg_id=None):
     primeiro = N.NOMES.get(N.chat_atual(), "")
     if nome == "inicio":                         # nome que a pessoa usa no Telegram
         texto = texto.replace("{SAUDACAO}", f"Olá, <b>{N.sem_tags_h(primeiro)}</b>!" if primeiro else "Olá!")
-    nivel = US.nivel_de(N.chat_atual())
+    nivel = US.nivel_de(chat)
+    if nome == "sistema":
+        # 2026-12-06.1 (dono): oferece o modo oposto ao que está gravado.
+        if not US.permitido(nivel, botao="aj:sistema"):
+            return
+        if SC.modo_chrome() == "visivel":
+            linhas = [linha if linha[0]["callback_data"] != "go:chrome_visivel"
+                      else [N.b("🔑 Ocultar navegador", "go:chrome_oculto")] for linha in linhas]
     # cópias: os selos (✔️, 🆕 n) não podem grudar nos botões guardados em MENUS
     linhas = [[dict(x) for x in linha if US.permitido(nivel, botao=x["callback_data"])] for linha in linhas]
     linhas = [linha for linha in linhas if linha]
@@ -397,12 +389,6 @@ def mostrar_menu(nome="inicio", msg_id=None):
         linhas.insert(-1, [dict(BOTAO_CAIXAS)])
     if nome == "inicio":                         # os botões do Início ficam só no teclado fixo
         linhas = []
-    if nivel == "admin" and nome == "admin":
-        atual = SC.modo_chrome()
-        for linha in linhas:
-            for x in linha:
-                if x["callback_data"] == f"go:chrome_{atual}":
-                    x["text"] = "✅ " + x["text"]
     if nivel == "admin" and nome in ("inicio", "caixa"):
         nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
         if nov:                                  # novidade nos processos acompanhados aparece já no Início
@@ -412,14 +398,14 @@ def mostrar_menu(nome="inicio", msg_id=None):
                         x["text"] += f" ({nov})"
             if nome == "inicio":                 # sem botões no Início, o aviso vai no texto
                 texto += (f"\n\n📌 {N.plural(nov, 'processo acompanhado', 'processos acompanhados')} com novidade: toque em 📥 Caixa, depois "
-                          "em 📂 Mais e em 📌 Acompanhamento.")
+                          "em 📋 Mais e em 📌 Acompanhamento.")
     if nivel == "admin" and nome == "inicio":
         texto += R.linhas_afastamentos_inicio()
     if nivel in ("admin", "gerente", "diretor") and nome == "inicio":
         texto += R.linhas_pessoal_inicio(N.chat_atual(), nivel)
     if nivel == "admin" and nome == "acompanhar":
         nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
-        linhas.insert(0, [N.b("📌 Processos acompanhados" + (f" ({nov})" if nov else ""), "ac:painel")])
+        linhas.insert(0, [N.b("📌 Acompanhados" + (f" ({nov})" if nov else ""), "ac:painel")])
     if US.multiunidade(chat):                       # quem tem várias caixas vê sempre em qual está
         texto = f"📍 <b>{sei_unidades.rotulo(sei_unidades.ativa())}</b>\n\n" + texto
     if msg_id:
@@ -838,7 +824,7 @@ def texto_livre(texto, nome=""):
             outro = next((n for n in N.numeros_do_texto(texto) if so_digitos(n) != digitos), None)
             if outro and len(texto) < 80:
                 numero = N.modulo_resumo().formatar_numero(digitos)
-                PJ.sair(chat, f"🚪 Conversa sobre {numero} encerrada.")
+                PJ.sair(chat, f"💬 Conversa sobre {numero} encerrada.")
                 CM.cmd_processo(f"/processo {outro}")
             else:
                 PJ.receber(texto)

@@ -4,7 +4,7 @@
   {
    "id": "at_correcoes",
    "nome": "Análise técnica · retorno para correções",
-   "botao": "🔁 Análise técnica (correções)",
+   "botao": "✏️ Análise: correções",
    "tipo_sei": "Análise",
    "arquivo": "analise_tecnica_correcoes.txt",
    "nome_arvore": "Técnica {numero}",
@@ -13,7 +13,7 @@
   {
    "id": "at_aprovacao",
    "nome": "Análise técnica · aprovação",
-   "botao": "✅ Análise técnica (aprovação)",
+   "botao": "✅ Análise: aprovação",
    "tipo_sei": "Análise",
    "arquivo": "analise_tecnica_aprovacao.txt",
    "nome_arvore": "Técnica {numero}",
@@ -22,7 +22,7 @@
   {
    "id": "termo",
    "nome": "Termo de aprovação de projeto",
-   "botao": "📜 Termo de aprovação",
+   "botao": "📝 Termo de aprovação",
    "tipo_sei": "Termo",
    "nome_arvore": "de Aprovação de {projetos}",
    "arquivo": "termo_de_aprovacao.txt"
@@ -30,14 +30,14 @@
   {
    "id": "desp_mov",
    "nome": "Despacho · movimentação",
-   "botao": "📤 Despacho de movimentação",
+   "botao": "📤 Desp. movimentação",
    "tipo_sei": "Despacho",
    "arquivo": "despacho_movimentacao.txt"
   },
   {
    "id": "desp_corr",
    "nome": "Despacho · encaminhamento de correções",
-   "botao": "📨 Despacho de correções",
+   "botao": "✏️ Desp. de correções",
    "tipo_sei": "Despacho",
    "arquivo": "despacho_correcoes.txt"
   }

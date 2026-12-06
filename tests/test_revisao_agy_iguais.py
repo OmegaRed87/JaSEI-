@@ -84,7 +84,7 @@ class RevisaoAgyIguais(unittest.TestCase):
         self.assertIn("análise GEREST", texto)
         botoes = [b for linha in N.enviar.call_args.kwargs["botoes"]["inline_keyboard"] for b in linha]
         self.assertEqual({b["text"] for b in botoes if b["callback_data"].startswith("go:parar:")},
-                         {"⏹️ Parar Tarefa", "⏹️ Parar Anál. fila"})
+                         {"🛑 Parar Tarefa", "🛑 Parar Anál. fila"})
 
     def test_1_kill_tem_o_mesmo_alcance_e_a_trava_impede_outro_claude(self):
         for tarefa in (N.tarefa, N.analise_da_fila):

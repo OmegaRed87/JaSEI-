@@ -97,9 +97,9 @@ class TecladoCaixa(unittest.TestCase):
         import jasei.comandos as CM
         t = CM.teclado_caixa("@alta", 3, 52, ["26.18.000003866-7"])["inline_keyboard"]
         textos = [b["text"] for linha in t for b in linha]
-        self.assertIn("👁️ Analisar 3866-7", textos)
+        self.assertIn("🆕 Analisar 3866-7", textos)
         self.assertIn("✖️ Limpar: Alta", textos)
-        self.assertIn("🎛️ Filtros", textos)
+        self.assertIn("📋 Filtros", textos)
         self.assertNotIn("🔴 Alta", textos)                     # filtros só no submenu
         self.assertLessEqual(len(t), 5)
         m = CM.teclado_caixa("@alta", 3, 52, menu_filtros=True)["inline_keyboard"]

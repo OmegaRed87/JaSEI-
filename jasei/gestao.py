@@ -248,7 +248,7 @@ def cmd_gargalos():
         return
     bts = [N.b(f"{rot} ({n})", f"cx:1:@et_{k}") for k, rot, n in etapas]
     bts += [N.b(f"👤 {n[:10]} ({q})", "cx:1:" + CM.codificar_filtro(f"@resp={n.replace(' ', '_')}")) for n, q in carga]
-    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("🗂️ Pendências", "go:painel"), N.b("🤝 Reunião", "go:reuniao")],
+    teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("📋 Pendências", "go:painel"), N.b("📅 Reunião", "go:reuniao")],
                                                                [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]
     N.enviar(texto_msg, html=True, botoes=CM._filtrar(teclado))
 
@@ -275,7 +275,7 @@ def cmd_reuniao():
         N.enviar(parte, html=True)
     N.enviar("Ao fim da reunião, toque em ✅ Encerrar reunião: a próxima pauta mostra só o que mudou depois dela.",
            botoes=CM._filtrar([[N.b("✅ Encerrar", "rn:fim")],
-                               [N.b("🗂️ Pendências", "go:painel"), N.b("📊 Gargalos", "go:gargalos")],
+                               [N.b("📋 Pendências", "go:painel"), N.b("📊 Gargalos", "go:gargalos")],
                                [N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]))
 
 

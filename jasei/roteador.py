@@ -379,7 +379,7 @@ def tratar_botao(cq):
         return
     # 2026-12-04.11 (dono): o identificador da execução não é um número de processo.
     nums = set()
-    if acao != "ks" and not dado.startswith("go:parar:"):
+    if acao not in ("ks", "ufi") and not dado.startswith("go:parar:"):
         nums = set(re.findall(r"(?<!\d)\d{13,17}(?!\d)", dado)) | {so_digitos(x) for x in N.NUMERO.findall(dado)}
     if any(not US.pode_ver_processo(chat, n) for n in nums):   # também "ctr:25.18.000003980-3" (agy A1)
         N.enviar(US.NEGADO_RESTRITO)
@@ -434,7 +434,7 @@ def tratar_botao(cq):
         N.editar(msg_id, "✅ Reunião encerrada. A próxima pauta mostra as mudanças a partir de agora.")
         return
     # 2026-12-05.10 (dono): retira a ação do botão de assinatura removido.
-    if acao in ("ua", "ut", "uv", "ur", "um", "ug", "uy", "un", "ux", "uxs", "uc", "at", "uz", "uw", "ue", "ub", "up", "uq", "ud"):
+    if acao in ("ua", "ut", "uv", "ur", "um", "ug", "uy", "un", "ux", "uxs", "uc", "at", "uz", "uw", "ue", "ub", "up", "uq", "ud", "ufi"):
         US.tratar_botao_admin(acao, resto, msg_id)
         return
     if acao in ("dm", "dmr", "dmp", "dml"):      # Diário Oficial do Município
@@ -513,6 +513,11 @@ def tratar_botao(cq):
         RD.tratar_botao_conferir(acao, resto, msg_id)
     elif acao in ("lp", "lm", "lq", "lx"):
         G.tratar_botao_licitacao(acao, resto, msg_id)
+    # 2026-12-06.1 (dono): submenu usa o mesmo prefixo e permissão do orçamento.
+    elif acao == "op" and resto.startswith("menu:"):
+        digitos = resto[5:]
+        if re.fullmatch(r"[0-9]{13,17}", digitos):
+            CM.trocar_botoes(msg_id, CM.teclado_orcamento(digitos))
     elif acao in ("op", "oj", "od"):
         G.tratar_botao_orcar(acao, resto, msg_id)
     elif acao in ("sg", "sk"):
@@ -536,7 +541,7 @@ def tratar_botao(cq):
     elif acao == "pjs":
         espera = N.ESPERAS.get(chat) or {}
         if espera.get("extra") == resto and espera.get("unidade") == sei_unidades.ativa():
-            PJ.sair(chat, "🚪 Conversa encerrada.")
+            PJ.sair(chat, "💬 Conversa encerrada.")
     elif acao == "pjn":
         PJ.recomecar(resto)
     elif acao == "pjo" and resto.isascii() and resto.isdigit():
@@ -651,7 +656,12 @@ def tratar_botao(cq):
                 N.enviar("🔬 As análises aprofundadas automáticas voltam a rodar quando o limite das contas de IA permitir.")
                 return
             if resto in ("chrome_oculto", "chrome_visivel"):
-                N.em_thread(SC.trocar_modo_chrome, resto.split("_")[1])
+                # 2026-12-06.1 (dono): atualiza o alternador quando o toque veio do Sistema.
+                texto_menu = (cq.get("message") or {}).get("text") or ""
+                args = (resto.split("_")[1],)
+                if "🔒 Sistema" in texto_menu.splitlines():
+                    args += (msg_id,)
+                N.em_thread(SC.trocar_modo_chrome, *args)
                 return
             if resto == "meus":
                 CM.cmd_meus_processos(msg_id)

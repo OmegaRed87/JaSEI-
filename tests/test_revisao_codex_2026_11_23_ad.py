@@ -112,7 +112,7 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
               patch.object(SC, "coletar_processo", return_value=1)):
             SC.depois_de_criar("123", "teste")
         msg = enviar.call_args
-        self.assertIn("não pôde ser", msg.args[0])
+        self.assertIn("Não consegui ler o processo no SEI", msg.args[0])
         acoes = [b["callback_data"] for linha in msg.kwargs["botoes"]["inline_keyboard"] for b in linha]
         self.assertIn("var:123", acoes)
         self.assertNotIn("ar:123", acoes)

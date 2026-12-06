@@ -30,12 +30,12 @@ class PensarBotao(unittest.TestCase):
     def test_observador_nao_ve_o_botao(self):
         with patch.dict(vars(N.ATUAL), chat=127):
             rotulos = [b["text"] for b in self.botoes_cartao(True)]
-        self.assertNotIn("🤔 Pensar junto", rotulos)
+        self.assertNotIn("💬 Pensar junto", rotulos)
 
     def test_servidor_ve_o_botao_mesmo_sem_analise(self):
         botoes = self.botoes_cartao(False)
         dados = [b["callback_data"] for b in botoes]
-        self.assertEqual(botoes[dados.index(f"px:{D}") + 1], N.b("🤔 Pensar junto", f"pj:{D}"))
+        self.assertEqual(botoes[dados.index(f"px:{D}") + 1], N.b("💬 Pensar junto", f"pj:{D}"))
 
     def test_permissoes_dos_botoes(self):
         for prefixo in ("pj", "pjs", "pjn", "pjo", "pjd", "pjv"):
@@ -52,9 +52,10 @@ class PensarBotao(unittest.TestCase):
         self.assertEqual(N.ESPERAS[125], {"acao": "pensar", "extra": D, "unidade": "GERCON", "ate": 1900})
         N.identificacao_processo.assert_called_once_with(NUMERO)
         self.enviar.assert_called_once_with(
-            f"🤔 <b>Pensar junto</b> · {NUMERO}\n"
+            f"💬 <b>Pensar junto</b> · {NUMERO}\n"
             "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá.",
-            html=True, botoes={"inline_keyboard": [[N.b("🚪 Sair", f"pjs:{D}"), N.b("🗂️ Cartão", f"pc:{D}")]]},
+            html=True, botoes={"inline_keyboard": [[N.b("✖️ Sair", f"pjs:{D}")],
+                                                    [N.b("◀️ Cartão", f"pc:{D}"), N.b("🏠 Início", "aj:inicio")]]},
         )
 
     def test_abrir_processo_restrito_nega(self):
@@ -79,7 +80,8 @@ class PensarBotao(unittest.TestCase):
         msg_id, texto = editar.call_args.args
         self.assertEqual(msg_id, 33)
         self.assertIn("Continuando a conversa de 30/11 (2 mensagens)", texto)
-        self.assertIn([N.b("🧹 Começar de novo", f"pjn:{D}")], editar.call_args.kwargs["botoes"]["inline_keyboard"])
+        linhas = editar.call_args.kwargs["botoes"]["inline_keyboard"]
+        self.assertIn(N.b("🔄 Começar de novo", f"pjn:{D}"), linhas[0])
 
     def test_recomecar_apaga_o_historico_antes_de_abrir(self):
         with patch.object(PJ, "apagar") as apagar:

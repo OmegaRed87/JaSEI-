@@ -69,10 +69,10 @@ class FerramentasCaixaTests(unittest.TestCase):
                 tec = C.botoes_mais_acoes("26180000036710", True, "", False)
             return [b["text"] for l in tec["inline_keyboard"] for b in l]
         self.assertNotIn("🧮 Conferir cálculos", rotulos("GERCON"))
-        self.assertIn("🏗️ Orçar projeto", rotulos("GERCON"))
-        self.assertNotIn("🏗️ Orçar projeto", rotulos("GEREST"))
-        self.assertIn("📏 Conferir medição", rotulos("GERAAM"))
-        self.assertNotIn("📏 Conferir medição", rotulos("GEREST"))
+        self.assertIn("💰 Orçamento…", rotulos("GERCON"))
+        self.assertNotIn("💰 Orçamento…", rotulos("GEREST"))
+        self.assertIn("📐 Conferir medição", rotulos("GERAAM"))
+        self.assertNotIn("📐 Conferir medição", rotulos("GEREST"))
 
     def test_aviso_outra_caixa(self):
         with U.usar("GEREST"), patch.object(sei_bot.N, "enviar") as env, \

@@ -219,9 +219,9 @@ def acomp_painel(msg_id=None, pagina=1):
     paginas.append("\n".join(linhas))
     pagina = min(max(1, pagina), len(paginas))
     texto = paginas[pagina - 1]
-    botoes = [[N.b("🔄 Verificar", "ac:verificar"), N.b("➕ Adicionar", "ask:acompanhar")]]
+    botoes = [[N.b("🔄 Verificar", "ac:verificar"), N.b("🆕 Adicionar", "ask:acompanhar")]]
     if com_nov:
-        botoes.append([N.b(f"🔔 Novidades ({com_nov})", "ac:novidades"), N.b("✅ Tudo visto", "ac:visto")])
+        botoes.append([N.b(f"📋 Novidades ({com_nov})", "ac:novidades"), N.b("✅ Tudo visto", "ac:visto")])
     if procs:
         botoes.append([N.b("🏷️ Marcador", "ask:marcar"), N.b("✖️ Remover", "ask:desacompanhar")])
     botoes.append([N.b("◀️ Voltar", "aj:acompanhar"), N.b("🏠 Início", "aj:inicio")])
@@ -571,7 +571,7 @@ def tela_relatorio(msg_id=None):
     nomes_d = [US.nome_de(c) for c in destinatarios_relatorio_diario()]
     dia = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"][N.RELATORIO_DIA]
     corte = ler_relatorio_diario().get("corte", "")
-    texto = (f"📑 <b>Relatórios da {sei_unidades.ativa()}</b>\n\n"
+    texto = (f"📊 <b>Relatórios da {sei_unidades.ativa()}</b>\n\n"
              f"📊 <b>Relatório semanal da gestão</b> (PDF)\n"
              f"{'✅ Envio automático: toda ' + dia + ' às ' + N.RELATORIO_HORA if N.RELATORIO_ATIVO else '🛑 Envio automático desligado'}"
              f", com a semana anterior.\n👤 Recebem: <b>{N.h_(', '.join(nomes))}</b>\n\n"
@@ -587,9 +587,9 @@ def tela_relatorio(msg_id=None):
              "📄 <b>… para mim</b>: só neste chat · 📤 <b>… a todos</b>: para todos que recebem\n"
              "<i>Outra semana: /relatorio AAAA-MM-DD (a segunda-feira dela). Outro dia: /relatorio dia AAAA-MM-DD. "
              "Outro mês: /relatorio mes AAAA-MM. Outro ano: /relatorio ano AAAA.</i>")
-    botoes = {"inline_keyboard": [[N.b("📩 Semanal p/ mim", "rl:eu"), N.b("📣 Semanal p/ todos", "rl:todos")],
-                                  [N.b("📩 Diário p/ mim", "rl:dia"), N.b("📣 Diário p/ todos", "rl:dia_todos")],
-                                  [N.b("📅 Mensal", "rl:mes"), N.b("🗓️ Anual", "rl:ano")],
+    botoes = {"inline_keyboard": [[N.b("📥 Semanal p/ mim", "rl:eu"), N.b("📤 Semanal p/ todos", "rl:todos")],
+                                  [N.b("📥 Diário p/ mim", "rl:dia"), N.b("📤 Diário p/ todos", "rl:dia_todos")],
+                                  [N.b("📅 Mensal", "rl:mes"), N.b("📅 Anual", "rl:ano")],
                                   [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]}
     if msg_id:
         N.editar(msg_id, texto, botoes=botoes)
@@ -988,7 +988,7 @@ def avisar_relacionados_novos(recalcular=True, *, dia=None):
             for c in cands[:3]:
                 candidato = c["processo"]
                 linhas.extend(("", f"↳ Provável relacionado:\n{N.identificacao_processo(candidato)}",
-                               f"📍 {N.h_(c['situacao'])}", f"💡 {N.h_(r.curto(c['motivo'], 160))}"))
+                               f"📍 {N.h_(c['situacao'])}", f"ℹ️ {N.h_(r.curto(c['motivo'], 160))}"))
             blocos.append(N.com_assunto("\n".join(linhas)))
         titulo = "🔎 <b>Chegou processo com provável relacionado</b>\nConfira se é pedido repetido, duplicidade ou dependência."
         if blocos:
@@ -1100,7 +1100,7 @@ def avisar_pessoal_da_analise(arq, a):
     d["itens"][numero] = item
     N._gravar_json_atomico(ARQ_PESSOAL_AVISADOS(), d)
     unidade = " / ".join(x for x in (item["gerencia"], item["diretoria"]) if x) or "unidade não identificada"
-    texto = (f"👤 <b>Processo de pessoal</b>\n🏢 {N.h_(unidade)}\n\n{N.identificacao_processo(numero)}\n"
+    texto = (f"👤 <b>Processo de pessoal</b>\n📍 {N.h_(unidade)}\n\n{N.identificacao_processo(numero)}\n"
              f"📋 {N.h_(item['tipo'] or 'Pessoal')}: <b>{N.h_(item['servidor'] or 'servidor não identificado')}</b>"
              + (f"\n📅 {N.h_(item['periodo'])}" if item["periodo"] else "")
              + (f"\n→ {N.h_(item['providencia'])}" if item["providencia"] else ""))

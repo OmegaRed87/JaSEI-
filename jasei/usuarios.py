@@ -135,7 +135,7 @@ BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho", "aj:desempenho
 # 2026-12-04.11 (dono): go:parar cobre os painéis com id e ks: cobre a confirmação global.
 BOTOES_ADMIN = ("ccl:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "ptl:", "uh:", "ua:", "ut:", "uv:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "uz:", "uw:", "ue:",
-                "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin",
+                "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin", "aj:sistema", "ufi:",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc", "pjv:",
                 "ac:", "ask:acompanhar", "ask:desacompanhar", "ask:marcar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
@@ -546,9 +546,9 @@ def cmd_atividade(msg_id=None, chat_alvo=None, pagina=1):
     alvo = chat_alvo or "all"
     botoes = []
     if paginas > 1:
-        botoes.append([N.b("⏮️", f"at:{alvo}:1"), N.b("◀️", f"at:{alvo}:{max(1, pagina - 1)}"),
+        botoes.append([N.b("◀️ Primeira", f"at:{alvo}:1"), N.b("◀️", f"at:{alvo}:{max(1, pagina - 1)}"),
                        N.b(f"{pagina}/{paginas}", "noop"), N.b("▶️", f"at:{alvo}:{min(paginas, pagina + 1)}"),
-                       N.b("⏭️", f"at:{alvo}:{paginas}")])
+                       N.b("▶️ Última", f"at:{alvo}:{paginas}")])
     botoes.append([N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")])
     if msg_id:
         N.editar(msg_id, "\n".join(texto), botoes={"inline_keyboard": botoes})
@@ -824,7 +824,7 @@ def ultima_atividade():
     return res
 
 
-def cmd_usuarios(msg_id=None, detalhe=None):
+def cmd_usuarios(msg_id=None, detalhe=None, grupo=""):
     d = ler_usuarios()["usuarios"]
     ativ = ultima_atividade()
     if detalhe:
@@ -840,13 +840,13 @@ def cmd_usuarios(msg_id=None, detalhe=None):
             assinatura = "não (nível)"
         else:
             assinatura = "falta a matrícula"
-        texto = (f"👤 <b>{N.sem_tags_h(u['nome'])}</b> {u.get('usuario', '')}"
+        texto = (f"👤 <b>{N.sem_tags_h(u['nome'])}</b> {N.sem_tags_h(u.get('usuario') or '')}"
                  + ("  🔒 <b>acesso suspenso</b>" if u.get("suspenso") else "") + "\n"
-                 f"🏢 Local: <b>{N.sem_tags_h(u.get('gerencia') or 'não informado')}</b>\n"
+                 f"📍 Local: <b>{N.sem_tags_h(u.get('gerencia') or 'não informado')}</b>\n"
                  f"🏛️ Órgão no SEI: <b>{N.sem_tags_h(u.get('orgao') or 'não informado')}</b>\n"
-                 f"🪪 Matrícula: <b>{N.sem_tags_h(u.get('matricula') or 'não informada')}</b>\n"
+                 f"👤 Matrícula: <b>{N.sem_tags_h(u.get('matricula') or 'não informada')}</b>\n"
                  f"Nível: <b>{rotulo_nivel(u['nivel'], u)}</b> — {DESCR_NIVEL.get(u['nivel'], '')}\n"
-                 f"📍 Lotação: <b>{u.get('lotacao') or 'não confirmada'}</b>\n"
+                 f"📍 Lotação: <b>{N.sem_tags_h(u.get('lotacao') or 'não confirmada')}</b>\n"
                  + (f"👤 Chefia: <b>{N.sem_tags_h(', '.join(u.get('chefia') or []) or u.get('gerencia') or '—')}</b>\n"
                     if u.get("nivel") == "diretor" else "")
                  + f"✍️ Assina pelo Já SEI!: <b>{assinatura}</b>\n"
@@ -854,38 +854,45 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                     f"📅 Relatório diário das unidades que chefia: <b>{'recebe' if u.get('relatorio_diario') else 'não recebe'}</b>\n"
                     if recebe_relatorios(u) else "📊 Relatórios: <b>não recebe</b> (gerentes e diretores recebem os relatórios das unidades que chefiam)\n")
                  + f"📰 Leitura do Diário: <b>{'recebe' if u.get('dom_auto') else 'não recebe'}</b>\n"
-                 f"📅 Desde {u.get('desde', '')} · {u.get('por', '')}\n"
+                 f"📅 Desde {N.sem_tags_h(u.get('desde') or '')} · {N.sem_tags_h(u.get('por') or '')}\n"
                  f"⏳ Última atividade: {ult[8:10] + '/' + ult[5:7] + ' ' + ult[11:16] if ult else 'nenhuma'}"
-                 f" · {N.plural(n7, 'ação', 'ações')} em 7 dias\n\n<i>Toque num nível para trocar.</i>")
-        niveis = [N.b(("✅ " if u["nivel"] == n else "") + r, f"un:{detalhe}:{n}") for n, r in NIVEIS.items()]
-        genero = u.get("genero")
-        genero = genero if genero in ("f", "m") else "-"
-        botoes = [niveis[:2], niveis[2:],
-                  [N.b(("✅ " if genero == g else "") + rotulo, f"ug:{detalhe}:{g}")
-                   for g, rotulo in GENEROS.items()]]
-        rel_bts = []
-        if recebe_relatorios(u):
-            rel_bts += [N.b(("✅ " if u.get("relatorio") else "📑 ") + "Semanal", f"uq:{detalhe}"),
-                        N.b(("✅ " if u.get("relatorio_diario") else "📆 ") + "Diário", f"ud:{detalhe}")]
-        if u.get("nivel") == "diretor":
-            rel_bts.append(N.b("👔 Chefias", f"ue:{detalhe}:chefia"))
-        if rel_bts:
-            botoes.append(rel_bts)
-        lot_bts = [N.b(("✅ " if s == u.get("lotacao") else "") + sei_unidades.rotulo(s), f"ut:{detalhe}:{s}")
-                   for s in sei_unidades.perfis()]
-        ext_bts = [N.b(("📍 " if s in caixas_da_lotacao(u) else "✅ " if s in sei_unidades.unidades_de(u) else "➕ ")
-                       + sei_unidades.rotulo(s), f"uy:{detalhe}:{s}")    # m4: 📍 vem da lotação, não desmarca aqui
-                   for s in sei_unidades.perfis()]
-        botoes += [
-                  [N.b("🔑 Reativar" if u.get("suspenso") else "🔒 Suspender", f"uz:{detalhe}"),
-                   N.b("💬 Mensagem", f"uw:{detalhe}")],
-                  *[lot_bts[i:i + 2] for i in range(0, len(lot_bts), 2)],
-                  *[ext_bts[i:i + 2] for i in range(0, len(ext_bts), 2)],
-                  [N.b("✏️ Nome", f"ue:{detalhe}:nome"), N.b("🏢 Local", f"ue:{detalhe}:gerencia")],
-                  [N.b("🪪 Matrícula", f"ue:{detalhe}:matricula"), N.b("🏢 Órgão", f"ue:{detalhe}:orgao")],
-                  [N.b("📋 Atividade", f"at:{detalhe}:1"), N.b("💬 Conversa", f"uv:{detalhe}:1")],
-                  [N.b("✖️ Remover", f"ux:{detalhe}")],
-                  [N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]
+                 f" · {N.plural(n7, 'ação', 'ações')} em 7 dias")
+        # 2026-12-06.1 (dono): a ficha reúne atalhos e cada grupo edita os mesmos dados de antes.
+        if grupo == "acesso":
+            texto = "👤 <b>Acesso e caixas</b>\n\n" + texto
+            niveis = [N.b(("✅ " if u["nivel"] == n else "") + r, f"un:{detalhe}:{n}") for n, r in NIVEIS.items()]
+            botoes = [niveis[:2], niveis[2:]]
+            rel_bts = []
+            if recebe_relatorios(u):
+                rel_bts += [N.b(("✅ " if u.get("relatorio") else "📊 ") + "Semanal", f"uq:{detalhe}"),
+                            N.b(("✅ " if u.get("relatorio_diario") else "📅 ") + "Diário", f"ud:{detalhe}")]
+            if u.get("nivel") == "diretor":
+                rel_bts.append(N.b("👤 Chefias", f"ue:{detalhe}:chefia"))
+            if rel_bts:
+                botoes.append(rel_bts)
+            lot_bts = [N.b(("✅ " if s == u.get("lotacao") else "📍 ") + f"Lotação: {s}", f"ut:{detalhe}:{s}")
+                       for s in sei_unidades.perfis()]
+            ext_bts = [N.b(("📍 " if s in caixas_da_lotacao(u) else "✅ " if s in sei_unidades.unidades_de(u) else "")
+                           + f"Extra: {s}", f"uy:{detalhe}:{s}") for s in sei_unidades.perfis()]
+            botoes += [*[lot_bts[i:i + 2] for i in range(0, len(lot_bts), 2)],
+                       *[ext_bts[i:i + 2] for i in range(0, len(ext_bts), 2)]]
+        elif grupo == "dados":
+            texto = "✏️ <b>Editar dados</b>\n\n" + texto
+            genero = u.get("genero")
+            genero = genero if genero in ("f", "m") else "-"
+            botoes = [[N.b(("✅ " if genero == g else "") + rotulo, f"ug:{detalhe}:{g}")
+                       for g, rotulo in GENEROS.items()],
+                      [N.b("✏️ Nome", f"ue:{detalhe}:nome"), N.b("📍 Local", f"ue:{detalhe}:gerencia")],
+                      [N.b("👤 Matrícula", f"ue:{detalhe}:matricula"), N.b("🏛️ Órgão", f"ue:{detalhe}:orgao")]]
+        else:
+            botoes = [[N.b("👤 Acesso e caixas", f"ufi:{detalhe}:acesso"),
+                       N.b("✏️ Editar dados", f"ufi:{detalhe}:dados")],
+                      [N.b("📋 Atividade", f"at:{detalhe}:1"), N.b("💬 Conversa", f"uv:{detalhe}:1")],
+                      [N.b("💬 Mensagem", f"uw:{detalhe}"),
+                       N.b("🔑 Reativar" if u.get("suspenso") else "🔒 Suspender", f"uz:{detalhe}")],
+                      [N.b("✖️ Remover", f"ux:{detalhe}")]]
+        voltar = N.b("◀️ Voltar à ficha", f"um:{detalhe}") if grupo else N.b("◀️ Usuários", "go:usuarios")
+        botoes.append([voltar, N.b("🏠 Início", "aj:inicio")])
     else:
         ativos = [u for u in d.values() if not u.get("suspenso")]
         pend = [p for p in PEDIDOS.copia().values() if p.get("etapa") == "enviado"]
@@ -908,8 +915,8 @@ def cmd_usuarios(msg_id=None, detalhe=None):
                    for c, u in sorted(d.items(), key=lambda x: x[1].get("nome", ""))]
         botoes = [itens_u[i:i + 2] for i in range(0, len(itens_u), 2)]
         if pend:
-            botoes.insert(0, [N.b(f"📩 Pedidos ({len(pend)})", "up:0")])
-        botoes += [[N.b("🔗 Link de cadastro", "uc:")],
+            botoes.insert(0, [N.b(f"📋 Pedidos ({len(pend)})", "up:0")])
+        botoes += [[N.b("🔑 Link de cadastro", "uc:")],
                    [N.b("💬 Aviso a todos", "ub:0"), N.b("📋 Atividade", "at:all:1")],
                    [N.b("💬 Conversas", "uv:all:1")],
                    [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
@@ -962,7 +969,7 @@ def ler_conversas(alvo=None):
 def _linha_conversa(r, nomes=None):
     """nomes: {chat: nome} quando a lista mistura pessoas (lido uma vez só: o arquivo completo tem milhares de linhas)."""
     quando = r["t"][8:10] + "/" + r["t"][5:7] + " " + r["t"][11:16]
-    quem = "🙋" if r.get("quem") == "pessoa" else "🤖"
+    quem = "👤" if r.get("quem") == "pessoa" else "🧠"
     nome = f" {nomes.get(str(r['chat'])) or (PEDIDOS.get(r['chat']) or {}).get('nome') or r['chat']}" if nomes is not None else ""
     return f"{quem}{nome} · {quando}\n{r.get('texto', '')}"
 
@@ -999,6 +1006,11 @@ def cmd_conversa(msg_id, alvo=None, pag="1"):
 
 
 def tratar_botao_admin(acao, resto, msg_id):
+    if acao == "ufi":
+        detalhe, _, grupo = resto.partition(":")
+        if re.fullmatch(r"-?[0-9]{1,20}", detalhe) and grupo in ("acesso", "dados"):
+            cmd_usuarios(msg_id, detalhe, grupo)
+        return
     if acao in ("ur", "uxs", "uz", "us") and not re.fullmatch(r"-?[0-9]{1,20}", resto):
         return
     if acao == "ua":                             # liberar pedido
@@ -1008,7 +1020,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         chat = int(chat_s)
         pedido = PEDIDOS.get(chat)               # a caixa vem do cadastro (a pessoa escolheu)
         if not pedido or pedido.get("etapa") != "enviado":   # já respondido (outro cartão): não sobrescreve o cadastro
-            N.editar(msg_id, "ℹ️ Esse pedido já foi respondido. Veja a pessoa em 👥 Usuários.",
+            N.editar(msg_id, "ℹ️ Esse pedido já foi respondido. Veja a pessoa em 👤 Usuários.",
                      botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios")]]})
             return
         sigla = caixa_do_pedido(pedido)
@@ -1283,7 +1295,7 @@ def cmd_painel(msg_id=None):
     import sei_painel_acesso as PA
     agora = datetime.now().isoformat()
     ativos = [c for c in PA.convites() if not c["revogado"] and str(c["vence"]) > agora]
-    linhas = ["🏛️ <b>Painel do gestor</b>"]
+    linhas = ["📊 <b>Painel do gestor</b>"]
     linhas.append(f"Endereço: <code>{N.esc(PA.ENDERECO_PUBLICO + '/painel/')}</code>" if PA.ENDERECO_PUBLICO
                   else "O painel ainda não foi publicado. Os convites já podem ser criados; o link funciona depois da publicação.")
     linhas.append("\n<b>Convites</b>" if ativos else "\nNenhum convite ativo.")
@@ -1292,14 +1304,14 @@ def cmd_painel(msg_id=None):
     for c in ativos[:8]:
         usado = "já usado" if c["usado_em"] else "ainda não usado"
         linhas.append(f"• {N.esc(c['nome'])} ({PAPEL_PAINEL.get(c['papel'], c['papel'])}) · vale até {str(c['vence'])[8:10]}/{str(c['vence'])[5:7]} · {usado}")
-        revs.append(N.b(f"🚫 Revogar: {c['nome'][:20]}", f"pg:rev:{c['id']}"))
+        revs.append(N.b(f"✖️ Revogar: {c['nome'][:20]}", f"pg:rev:{c['id']}"))
     botoes += [[x] for x in revs]                       # revogação: um por fileira, com o verbo
     acessos = _ultimos_acessos()
     if acessos:
         linhas.append("\n<b>Últimos acessos</b>")
         linhas += [_linha_acesso(r) for r in reversed(acessos)]
-    botoes += [[N.b("➕ Prefeito", "pg:novo:prefeito"), N.b("➕ Secretário", "pg:novo:secretario")],
-               [N.b("🏛️ Painel web", "pg:meu"), N.b("🔄 Atualizar", "pg:acessos")],
+    botoes += [[N.b("👤 Convidar prefeito", "pg:novo:prefeito"), N.b("👤 Convidar secretário", "pg:novo:secretario")],
+               [N.b("📊 Painel web", "pg:meu"), N.b("🔄 Atualizar", "pg:acessos")],
                [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     texto = "\n".join(linhas)
     if msg_id:

@@ -586,7 +586,7 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
                 if res != "conexao":
                     return res
                 opcoes = {"parar": lambda: MINUC["parar"]} if origem == "continua" else {}
-                if not aguardar_conexao(f"análise profunda de {numero}", **opcoes):
+                if not aguardar_conexao(f"análise aprofundada de {numero}", **opcoes):
                     if origem == "continua" and N.tarefa_atual().parada_local and not MINUC["parar"]:
                         return "pulado"
                     return "parado"               # a queda conta como parada, não como falha
@@ -1386,7 +1386,7 @@ def preparar_sei_da_noite():
                 return False
             time.sleep(1)
     N.enviar("⚠️ Rotina da noite: o SEI não está acessível. Sigo com a análise do que já foi lido.",
-             botoes={"inline_keyboard": [[N.b("🖥️ Abrir Chrome", "go:chrome"), N.b("🔑 Entrar SEI", "go:entrar")]]})
+             botoes={"inline_keyboard": [[N.b("🔑 Abrir o navegador", "go:chrome"), N.b("🔑 Entrar SEI", "go:entrar")]]})
     return False
 
 
@@ -1586,7 +1586,7 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
 
     uso = ["📊 <b>Uso das contas na noite</b>"]
     todas = [(p["id"], f"🧠 <b>Claude · {N.esc(CC.nome(p['id']))}</b>") for p in registro.get("perfis", [])]
-    todas += [(pid, f"🔷 <b>{N.esc(c['nome'])}</b>") for pid, c in CC.AG.CONTAS.items()]
+    todas += [(pid, f"🧠 <b>{N.esc(c['nome'])}</b>") for pid, c in CC.AG.CONTAS.items()]
     for pid, titulo in todas:
         antes, depois = uso_inicio.get(pid, {}), uso_fim.get(pid, {})
         linha = [titulo,
@@ -1710,7 +1710,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
                               if l.get("em", "") >= (datetime.now() - timedelta(days=1)).isoformat())
             if "teto" in Q.fundo_permite()[1] and Q.tamanho_semana(c)[1] != "medido" and not leu:
                 calibrar = ("\n\n⚠️ As análises aprofundadas pararam no teto previsto para o dia, calculado com o uso "
-                            "semanal <b>estimado</b>. Para corrigir a conta, toque em 🤖 Contas IA (Administração) "
+                            "semanal <b>estimado</b>. Para corrigir a conta, toque em 🧠 Contas IA (Administração) "
                             "ou envie a leitura de claude.ai → Configurações → Uso, por exemplo "
                             "<code>/cota semana 40%</code>.")
         except Exception:
@@ -1728,7 +1728,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False):
         mensagens = montar_resumo_noite(inicio, fim, eventos, registro, ler_uso_inicio_noite(inicio),
                                        saidas=rev, problemas=len(problemas), fila=max(total - minuc, 0),
                                        calibrar=calibrar, manutencao=manutencao)
-        botoes = {"inline_keyboard": [[N.b("🔔 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes")],
+        botoes = {"inline_keyboard": [[N.b("📋 Novidades", "go:novidades"), N.b("🔎 Revisões", "go:revisoes")],
                                       [N.b("📋 Registro", "go:log"), N.b("📥 Caixa", "go:caixa")],
                                       [N.b("🏠 Início", "aj:inicio")]]}
         for i, mensagem in enumerate(mensagens, 1):
@@ -2139,7 +2139,7 @@ def retomar_depois_de_reiniciar(ex, rot):
     if N.KILL["ativo"]:
         N.enviar(f"🔒 Continuo travado pelo 🛑 Parar TUDO (desde {N.KILL['desde'][11:16]}), então não retomo nada. "
                "Toque em 🔑 Liberar o Já SEI! para voltar a trabalhar.",
-               botoes={"inline_keyboard": [[N.b("🔓 Liberar", "ks:liberar")]]})
+               botoes={"inline_keyboard": [[N.b("🔑 Liberar", "ks:liberar")]]})
         return
     agora = datetime.now()
     marca = f"noite {AN.data_da_noite(agora).isoformat()}"
@@ -2201,7 +2201,7 @@ def botoes_retomada(etapa):
     linhas = [[N.b("▶️ Continuar", f"rz:{etapa}"), N.b("🔄 Recomeçar", "rz:inicio")]]
     depois = [e for e in ordem[ordem.index(etapa) + 1:]]
     if depois:
-        linhas.append([N.b(f"⏭️ Ir: {curto.get(e, e)}", f"rz:{e}") for e in depois[:2]])
+        linhas.append([N.b(f"▶️ Ir: {curto.get(e, e)}", f"rz:{e}") for e in depois[:2]])
     linhas.append([N.b("🛑 Encerrar", "rz:encerrar")])
     return linhas
 
@@ -2468,7 +2468,7 @@ def gerar_log_estudo():
                 por_tipo.setdefault(u[2], []).append(u[1])
         cap_ = Q.capacidade_janela(c_)
         for t_, v_ in sorted(por_tipo.items()):
-            md.append(f"- consumo {t_}: {len(v_)} chamada(s), média {sum(v_) / len(v_):.3f}"
+            md.append(f"- consumo {t_}: {N.plural(len(v_), 'chamada')}, média {sum(v_) / len(v_):.3f}"
                       + (f" ({sum(v_) / len(v_) / cap_:.0%} de uma janela)" if cap_ else ""))
         md.append(f"- medidas da janela: {c_.get('obs_janela', [])} · da semana: {c_.get('obs_semana', [])} · "
                   f"leituras: janela {c_.get('leituras_janela', [])[-3:]} · semana {c_.get('leituras_semana', [])[-3:]}")

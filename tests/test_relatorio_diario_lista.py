@@ -59,7 +59,7 @@ class ListaTests(unittest.TestCase):
         self.assertTrue(equipe.startswith("👥 <b>Atuação da equipe</b>"))
         self.assertEqual(botoes_e["inline_keyboard"][0][0]["text"], "🔴 0003669-3")
         self.assertEqual(botoes_s["inline_keyboard"][0][0]["callback_data"], f"pc:{D.R.so_digitos(numero(4))}")
-        self.assertEqual(botoes_p, {"inline_keyboard": [[{"text": "🧮 Planilha", "callback_data": "go:planilha"}]]})
+        self.assertEqual(botoes_p, {"inline_keyboard": [[{"text": "📊 Planilha", "callback_data": "go:planilha"}]]})
 
     def test_botoes_respeitam_recorte_divisao_e_limite(self):
         oculto = numero(2)

@@ -407,7 +407,7 @@ _TITULO_SEM_PROCESSO = {
     "revisao": "🔎 <b>Revisão processual</b>",
     "redacao": "✍️ <b>Redação</b>",
     "documento": "📄 <b>Documento</b>",
-    "outro": "🤖 <b>Chamada ao Claude</b>",
+    "outro": "🧠 <b>Chamada ao Claude</b>",
 }
 
 
@@ -490,7 +490,7 @@ def _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta
             cab_item = f"<b>{N.h_(numero)}</b>"
     else:
         numero = (m[1] if m else "") or ""
-        cab_item = _TITULO_SEM_PROCESSO.get(tipo, f"🤖 <b>{N.h_(ROTULO_CHAMADA.get(tipo, tipo).capitalize())}</b>")
+        cab_item = _TITULO_SEM_PROCESSO.get(tipo, f"🧠 <b>{N.h_(ROTULO_CHAMADA.get(tipo, tipo).capitalize())}</b>")
         if m and m[1]:
             cab_item += f" · <i>{N.h_(m[1])}</i>"
     return {"chave": (tipo, numero, conta), "cab": cab_item, "tipo": tipo, "conta": conta, "n": 1,
@@ -561,7 +561,7 @@ def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, 
     else:
         linhas_cab.append(resumo)
         for pid_c, custo_c in contas_custo:
-            linhas_cab.append(f"📈 {_pct_da_conta_txt(custo_c, pid_c)}")
+            linhas_cab.append(f"📊 {_pct_da_conta_txt(custo_c, pid_c)}")
     cabecalho = "\n".join(linhas_cab)
     corpo = N.ENTRE_ITENS.join(_texto_item(it) for it in itens)
     rodape = _rodape_contas(inicio_iso, agora)
@@ -1097,7 +1097,7 @@ def linhas_cota(agora=None):
     pc = lambda x: f"{x * 100:.0f} %"
     linhas = ["📊 <b>Limite de uso do Claude</b>", ""]
     if N.CLAUDE_MODELO:
-        linhas.append(f"🤖 Modelo padrão: {N.esc(N.CLAUDE_MODELO)}")
+        linhas.append(f"🧠 Modelo padrão: {N.esc(N.CLAUDE_MODELO)}")
     linhas.append("✅ Uso liberado agora." if pode else f"⏳ Uso em espera: {motivo}.")
     linhas.append(f"🕒 Agora: {NOME_PERIODO[periodo]}")
     if reta:
@@ -1120,7 +1120,7 @@ def linhas_cota(agora=None):
             linhas.append(f"📊 Usado na semana: <b>{pc(fs)}</b>" + (f" (valor {fonte_tam})" if tam else ""))
             linhas.append(f"⏳ Decorrido da semana: {pc(ft)}")
         else:
-            linhas.append("📊 Usado na semana: ainda não lido (toque em 🤖 Contas IA, na Administração)")
+            linhas.append("📊 Usado na semana: ainda não lido (toque em 🧠 Contas IA, na Administração)")
     elif pausa_semanal(c):
         linhas.append("⚠️ Semana: <b>o limite semanal apareceu na página de uso; as análises estão pausadas</b> "
                       "até você retomar (<code>/cota retomar</code>)")
@@ -1133,7 +1133,7 @@ def linhas_cota(agora=None):
                "🛑 Limite esgotado: nenhuma chamada até ele reiniciar."]
     if controle_semanal(c):
         # Os números saem das mesmas constantes que o teto aplica, para o texto não divergir do cálculo.
-        linhas.append(f"📈 Teto semanal: {pc(N.TETO_ULTIMA_NOITE)} na última noite antes da reta final, "
+        linhas.append(f"📊 Teto semanal: {pc(N.TETO_ULTIMA_NOITE)} na última noite antes da reta final, "
                       f"{pc(passo_noite())} a menos a cada noite antes dela; reta final de {N.RETA_FINAL_H} h: "
                       f"{pc(N.TETO_RETA)} na primeira metade e 100 % na última. Vale para todo uso automático.")
         if teto is not None and not reta:
@@ -1151,7 +1151,7 @@ def linhas_cota(agora=None):
                       "(de dia, nada automático).")
         if piso:
             linhas.append(f"📊 Piso agora: precisa estar em <b>{pc(piso)}</b>")
-    linhas.append("🙋 Pedidos feitos por pessoas (análises, perguntas) não seguem o teto do dia; de noite, "
+    linhas.append("👤 Pedidos feitos por pessoas (análises, perguntas) não seguem o teto do dia; de noite, "
                   "respeitam a reserva da manhã.")
     pv, mv = virada_permite(agora)
     linhas += ["", "☀️ <b>Rotina do dia</b>", "",
@@ -1490,7 +1490,7 @@ def avisar_limite_semanal(d, c):
            "Para retomar: toque em ▶️ Retomar abaixo ou mande <code>/cota retomar</code>."
            + (f"\n\n<i>Lembro de novo a cada {N.SEMANAL_LEMBRAR_H} h enquanto estiver pausado.</i>" if N.SEMANAL_LEMBRAR_H else ""),
            html=True, chat=N.CHAT_ID,
-           botoes={"inline_keyboard": [[N.b("▶️ Retomar", "go:semanal_retomar"), N.b("📏 Regras", "go:cota")],
+           botoes={"inline_keyboard": [[N.b("▶️ Retomar", "go:semanal_retomar"), N.b("⚖️ Regras de uso", "go:cota")],
                                        [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]})
 
 
@@ -1811,10 +1811,10 @@ def entrar_no_claude(automatico=False):
 def falha_login_claude(d):
     """Explica a falha e manda o print da tela do claude.ai (o robô não enxerga o Chrome em segundo plano)."""
     N.enviar(f"⚠️ Não consegui entrar no claude.ai: {N.sem_tags_h(d.get('motivo', '') or 'sem resposta')}.\n"
-           "Se continuar, use 🖥️ <b>Entrar pela tela</b>: o navegador do SEI abre em janela, você entra uma vez "
+           "Se continuar, use 🔑 <b>Entrar pela tela</b>: o navegador do SEI abre em janela, você entra uma vez "
            "(prefira <b>Continuar com e-mail</b>; o Google costuma recusar login em navegador automatizado) e eu "
            "volto o navegador para segundo plano. O login fica guardado.", html=True, chat=N.CHAT_ID,
-           botoes={"inline_keyboard": [[N.b("🔄 Tentar de novo", "go:claude_login"), N.b("🖥️ Entrar pela tela", "go:claude_deck")]]})
+           botoes={"inline_keyboard": [[N.b("🔄 Tentar de novo", "go:claude_login"), N.b("🔑 Entrar pela tela", "go:claude_deck")]]})
     if d.get("print") and Path(d["print"]).exists():
         N.ATUAL.chat = N.CHAT_ID
         N.enviar_arquivo(d["print"], "📎 Tela do claude.ai no navegador do SEI")
@@ -1842,7 +1842,7 @@ def login_claude_pelo_deck():
                    "No computador do Já SEI!, a janela visível precisa de monitor ligado e da área de trabalho aberta: "
                    "confira e toque de novo. Já reabri o navegador "
                    + ("em segundo plano" if volta else "no modo de antes") + " para seguir trabalhando.",
-                   html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🖥️ Entrar pela tela", "go:claude_deck")]]})
+                   html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🔑 Entrar pela tela", "go:claude_deck")]]})
             return
         N.enviar(f"⚠️ Não consegui abrir o claude.ai no navegador do SEI: {N.sem_tags(d.get('motivo', ''))}. Tente de novo em alguns minutos.")
         return
@@ -1967,8 +1967,8 @@ def cmd_plano_agora(msg_id=None):
         N.ATUAL.chat = N.CHAT_ID
         N.enviar_arquivo(tela, "📎 Página de uso do claude.ai como eu a vi")
     N.enviar(texto_plano_agora(), html=True, chat=N.CHAT_ID,
-           botoes={"inline_keyboard": [[N.b("🔄 Atualizar", "go:plano"), N.b("📏 Regras", "go:cota")],
-                                       [N.b("🔑 Entrar no Claude", "go:claude_login"), N.b("🖥️ Entrar pela tela", "go:claude_deck")],
+           botoes={"inline_keyboard": [[N.b("🔄 Atualizar", "go:plano"), N.b("⚖️ Regras de uso", "go:cota")],
+                                       [N.b("🔑 Entrar no Claude", "go:claude_login"), N.b("🔑 Entrar pela tela", "go:claude_deck")],
                                        [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]})
 
 
@@ -2149,7 +2149,7 @@ def erro_de_cota(saida):
 def explicar_claude(codigo, saida):
     """Traduz a saída do Claude Code (o 'código 1' é só 'terminou com erro')."""
     if "TRAVADO:" in (saida or ""):
-        return ("🛑 <b>Claude não chamado</b>: o administrador travou o Já SEI! (🛑 Finalizar tudo). "
+        return ("🛑 <b>Claude não chamado</b>: o administrador travou o Já SEI! (🛑 Parar TUDO). "
                 "Peça de novo quando ele liberar.")
     admin = US.nivel_de(N.chat_atual()) == "admin"
     if not admin and erro_de_cota(saida):
@@ -2174,8 +2174,7 @@ def explicar_claude(codigo, saida):
         return ("🔑 <b>O serviço de análise precisa entrar na conta.</b> Avise o administrador."
                 + ("\n<code>claude</code> no terminal" if admin else ""))
     if "not found" in t and "claude" in t or codigo == 127:
-        return ("⚠️ <b>O serviço de análise está indisponível.</b> Avise o administrador."
-                + ("\n<code>CLAUDE_BIN em sei_bot.py</code>" if admin else ""))
+        return AN.aviso_claude_indisponivel()
     if "overloaded" in t or "529" in t or "rate" in t:
         return "⏳ <b>Os servidores do Claude estão sobrecarregados</b>. Tente de novo em alguns minutos."
     ult = [l for l in (saida or "").strip().splitlines() if l.strip()][-2:]

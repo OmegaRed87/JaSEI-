@@ -791,14 +791,14 @@ def preparar_cad(pasta, numero):
         print(f"(DWG de {numero}: {e})", flush=True)
         return ""
     if not r["total"] and r["incertos"]:
-        return (f"\nArquivos de CAD: nenhum DWG/DXF identificado, mas {len(r['incertos'])} anexo(s) não abriram e "
+        return (f"\nArquivos de CAD: nenhum DWG/DXF identificado, mas {N.plural(len(r['incertos']), 'anexo')} sem leitura que "
                 "podem ser DWG (documentos/_cad.txt): não cobre DWG; peça a conferência desses anexos (passo 3f).")
     if not r["total"]:
         return ("\nArquivos de CAD: o processo NÃO tem nenhum DWG/DXF anexado (documentos/_cad.txt). Se for projeto "
                 "para análise/aprovação, isso é falta a cobrar (passo 3f).")
     nao = len(r["sem_arquivo"]) + len(r["falhas"]) + len(r["pendentes_tempo"])
-    return (f"\nArquivos de CAD: {r['total']} DWG/DXF no processo, {len(r['lidos'])} lido(s)"
-            + (f", {nao} não lido(s) agora" if nao else "")
+    return (f"\nArquivos de CAD: {r['total']} DWG/DXF no processo, {N.plural(len(r['lidos']), 'lido')}"
+            + (f", {N.plural(nao, 'não lido')} agora" if nao else "")
             + ". Índice em documentos/_cad.txt; use-os no passo 3f.")
 
 
@@ -1112,9 +1112,11 @@ def reler_antes_de_analisar(numero, painel):
     if motivo:
         de = f" de {datetime.fromtimestamp(coletado):%d/%m às %H:%M}" if coletado else ""
         # 2026-12-05.10 (dono): oferece atualizar o processo após a falha na leitura.
-        N.enviar(f"⚠️ Não reli o processo {numero} no SEI antes da análise ({motivo}).\n"
+        tecnico = "código" in motivo or "não terminou" in motivo   # sessão do SEI e navegador ocupado: todos veem
+        N.enviar(f"⚠️ {FALHA_LEITURA_SEI}" + ("" if tecnico else f" Motivo: {N.h_(motivo)}.") + "\n"
                  f"A análise usa a última leitura{de}.\n"
-                 "Documentos que entraram depois dessa leitura ficam fora da análise.",
+                 "Documentos que entraram depois dessa leitura ficam fora da análise."
+                 + (CM.detalhe_erro(motivo) if tecnico else ""), html=True,
                  botoes={"inline_keyboard": [[N.b("🔄 Atualizar no SEI", f"var:{so_digitos(numero)}")]]})
 
 
@@ -1217,13 +1219,30 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                  **dados)
 
 
+# 2026-12-06.1 (dono): linguagem comum e detalhes técnicos reservados ao administrador.
+PROCESSO_NAO_LIDO = "Este processo ainda não foi lido no SEI. Mande o número de novo daqui a pouco."
+FALHA_LEITURA_SEI = "Não consegui ler o processo no SEI agora. Tente de novo em alguns minutos."
+
+
+def aviso_claude_indisponivel():
+    detalhe = "Claude não encontrado. Confira o executável com which claude e configure CLAUDE_BIN em sei_bot.py."
+    if US.nivel_de(N.chat_atual()) == "admin":
+        return f"❌ Não encontrei o Claude.\n<code>{N.h_(detalhe)}</code>"
+    N.enviar(f"⚠️ Análise indisponível.\n<code>{N.h_(detalhe)}</code>", html=True, chat=N.CHAT_ID)
+    return "Não consigo analisar agora; já avisei o administrador."
+
+
+def aviso_processo_nao_lido(numero):
+    return PROCESSO_NAO_LIDO + CM.detalhe_erro(f"Processo {numero} ainda não foi coletado (sem dados locais).")
+
+
 def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     modo, conta = N.AGY_MODO, N.AGY_CONTA
     minuciosa = comando == "analisar-minucioso.md"
     pasta = pasta_do_processo(numero)
     if not pasta:
-        return False, "o processo ainda não foi coletado"
+        return False, aviso_processo_nao_lido(numero)
     estado, ids = "", []
     if minuciosa:
         _, ids = RT._documentos_da_pasta(pasta)
@@ -1244,7 +1263,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     escolha = (dict(modelo_pedido=pedido_ia["modelo"], esforco=pedido_ia["esforco"]) if pedido_ia else {})
     ia = "Codex" if conta == "codex" else "Gemini"
     if motor == "claude" and not achar_claude():
-        return False, "o Claude não foi encontrado neste aparelho; avise o administrador (CLAUDE_BIN no sei_bot.py)"
+        return False, aviso_claude_indisponivel()
     inicio = time.time()
     N.tarefa_atual().nome = f"análise de {numero}"
     try:
@@ -1253,13 +1272,14 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         if motor in AG.CONTAS and estado in ("continuar", "esgotada"):
             retomada["continuacao"] = instrucao_continuacao_minuciosa(pasta)
     except Exception as e:
-        return False, type(e).__name__ if minuciosa else str(e)
+        return False, ("Não consegui preparar a análise. Tente de novo em alguns minutos."
+                       + CM.detalhe_erro(type(e).__name__ if minuciosa else str(e)))
     with nullcontext() if processo_travado else RT.trava_processo(numero):
         vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude")
         try:
             if motor in AG.CONTAS:
                 if painel:
-                    painel.atualizar(etapa=f"🔷 O {ia} está lendo os documentos e as normas", forcar=True)
+                    painel.atualizar(etapa=f"🧠 O {ia} está lendo os documentos e as normas", forcar=True)
                 dados["conta"] = conta
                 if getattr(PROFUNDA_AUTO, "ativa", False):
                     retomada["fundo"] = True
@@ -1286,11 +1306,11 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                         codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                 if codigo:
                     if pedido_ia or modo == "desligado" or not achar_claude():
-                        return False, saida
+                        return False, Q.explicar_claude(codigo, saida)
                     # 2026-12-04.2: a volta ao Claude respeita os limites dele (à noite o Gemini segue sozinho)
                     if modo == "rodizio" and not CC.permite_com_troca(
                             previsto=Q.custo_previsto("minuciosa" if minuciosa else "analise"))[0]:
-                        return False, saida
+                        return False, Q.explicar_claude(codigo, saida)
                     motor = "claude"
                     vigente.preservar_analise_simples = minuciosa
                     if painel:
@@ -1347,8 +1367,9 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         codigo = 1
     if motor in AG.CONTAS:
         return False, f"O {ia} terminou sem publicar a análise."
-    ultimas = "\n".join(saida.splitlines()[-4:]) if US.nivel_de(N.chat_atual()) == "admin" else ""
-    return False, Q.explicar_claude(codigo, saida) if codigo else f"o Claude terminou sem gravar a análise.\n{ultimas}"
+    return False, (Q.explicar_claude(codigo, saida) if codigo else
+                   "A análise terminou sem resultado. Peça a análise de novo."
+                   + CM.detalhe_erro("\n".join(saida.splitlines()[-4:])))
 
 
 def _comparar_espelho(numero, atual, candidata, segundos, reg=None):
@@ -1373,7 +1394,7 @@ def _comparar_espelho(numero, atual, candidata, segundos, reg=None):
     depois, rel_depois = campos(candidata)
     comuns = sorted(rel_antes & rel_depois)
     formatar = resumo.formatar_numero
-    linhas = [f"🔷 Espelho Gemini Hydrogen · {numero}",
+    linhas = [f"🧠 Espelho Gemini Hydrogen · {numero}",
               "Vigente → Gemini",
               *(f"{campo}: {str(a)[:200]} → {str(b)[:200]}" for campo, a, b in
                 zip(("Classificação", "Prioridade", "Pendências", "Cobertura"), antes, depois)),
@@ -1391,7 +1412,7 @@ def cmd_agy(texto):
         return
     numero = numeros[0]
     if not pasta_do_processo(numero):
-        N.enviar(f"O processo {numero} ainda não foi coletado.")
+        N.enviar(aviso_processo_nao_lido(numero), html=True)
         return
     conta = N.AGY_CONTA
     if not AG.disponivel(conta):
@@ -1402,7 +1423,7 @@ def cmd_agy(texto):
         else:
             N.enviar(Q.aviso_limite_usuario() if volta else "Serviço de análise indisponível.", html=True)
         return
-    painel = N.Painel(f"Espelho Gemini Hydrogen · {numero}", "🔷")
+    painel = N.Painel(f"Espelho Gemini Hydrogen · {numero}", "🧠")
     if not N.tarefa_atual().ocupar(f"espelho de {numero}", painel, chave_analise=RT._chave_processo(numero)):
         painel.concluir(N.msg_ocupado(), "⏳")   # 2026-12-05.11 (dono): responde em vez de sair calado
         return
@@ -1413,12 +1434,12 @@ def cmd_agy(texto):
             with RT.trava_processo(numero):
                 pasta = pasta_do_processo(numero)
                 if not pasta:
-                    painel.concluir("O processo ainda não foi coletado.", "⚠️")
+                    painel.concluir(aviso_processo_nao_lido(numero), "⚠️")
                     return
                 resumo = N.modulo_resumo()
                 reg = resumo.ler_json(pasta / "dados.json")
                 atual, _ = resumo.analise_de(pasta, reg)
-                painel.atualizar(etapa="🔷 Gemini Hydrogen está rodando o espelho", forcar=True)
+                painel.atualizar(etapa="🧠 Gemini Hydrogen está rodando o espelho", forcar=True)
                 codigo, saida, area = AG.rodar(numero, pasta, "analisar-minucioso.md", conta=conta, painel=painel)
             if codigo == -3:
                 painel.concluir("Análise interrompida.", "⚠️")
@@ -1449,11 +1470,11 @@ def cmd_agy(texto):
 @FP.pesado("análise", processo=lambda texto: texto, comando="/analisar")
 def cmd_analisar(texto):
     if not N.ANALISE_ATIVA:
-        N.enviar("🔒 A análise de processos está desligada. Só o administrador pode ligá-la (ANALISE_ATIVA no sei_bot.py).")
+        N.enviar("🔒 A análise de processos está desligada. Só o administrador pode ligá-la."
+                 + CM.detalhe_erro("ANALISE_ATIVA em sei_bot.py"), html=True)
         return
     if not achar_claude() and not (N.numeros_do_texto(texto) and _admite_agy(N.AGY_MODO, N.AGY_CONTA)):
-        N.enviar("❌ O Claude não foi encontrado neste aparelho. Avise o administrador: ele deve rodar which claude "
-               "no terminal e pôr o caminho em CLAUDE_BIN, no sei_bot.py.")
+        N.enviar(aviso_claude_indisponivel(), html=True)
         return
     m_pend = re.search(r"pendentes?\s*(\d+)?", texto, re.I)
     if m_pend:
@@ -1466,11 +1487,11 @@ def cmd_analisar(texto):
     if numeros:
         numero = numeros[0]
         if not pasta_do_processo(numero):
-            N.enviar(f"O processo {numero} ainda não foi lido no SEI. Mande /varrer {numero} e peça de novo.")
+            N.enviar(aviso_processo_nao_lido(numero), html=True)
             return
         painel = N.Painel(f"Análise de {numero}", "🧠")
         painel.atualizar(None, etapa="🧠 Preparando a análise dos documentos e das normas",
-                         detalhe="o tempo depende do motor e do conteúdo do processo", forcar=True)
+                         detalhe="costuma levar de 2 a 10 min, conforme o tamanho do processo", forcar=True)
 
         def alvo():
             try:
@@ -1703,28 +1724,28 @@ def mostrar_medicao(digitos):
         m = json.loads((pasta / "medicao.json").read_text(encoding="utf-8"))
     except Exception:
         N.enviar(f"Ainda não há conferência de medição do processo {numero}.",
-               botoes={"inline_keyboard": [[N.b("📏 Conferir", f"mdc:{digitos}")],
+               botoes={"inline_keyboard": [[N.b("📐 Conferir", f"mdc:{digitos}")],
                                            [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
         return
     import html as _html
     h = _html.escape
     marca = {"confere": "✅", "diverge": "❌"}
     itens = m.get("itens") or []
-    titulo = ("📏 <b>Conferência da medição</b>\n\n" + N.identificacao_processo(numero)
+    titulo = ("📐 <b>Conferência da medição</b>\n\n" + N.identificacao_processo(numero)
               + "\n\n" + h(N.modulo_resumo().curto(m.get("resumo"), 300)))
     linhas = []
     tot = m.get("totais") if isinstance(m.get("totais"), dict) else {}
-    cab = [f"📑 {h(str(m[k]))}" for k in ("contrato", "medicao") if m.get(k)]
+    cab = [f"📊 {h(str(m[k]))}" for k in ("contrato", "medicao") if m.get(k)]
     if m.get("orgao") and "SEINFRA" not in str(m["orgao"]).upper():
         cab.append(f"🏛️ Obra de {h(str(m['orgao']))}: conferida a parte técnica; a documental fica com o órgão de origem")
     if tot.get("executado") or tot.get("a_executar"):
-        cab.append(f"📈 Executado {h(str(tot.get('executado', '?')))}"
+        cab.append(f"📊 Executado {h(str(tot.get('executado', '?')))}"
                    + (f" ({h(str(tot['executado_pct']))})" if tot.get("executado_pct") else "")
                    + f" · falta {h(str(tot.get('a_executar', '?')))}")
     ant = m.get("anteriores") if isinstance(m.get("anteriores"), list) else []
     if ant:
         nao_achadas = sum(1 for a in ant if isinstance(a, dict) and "não" in str(a.get("onde", "")))
-        cab.append(f"🗂️ {N.plural(len(ant), 'medição anterior', 'medições anteriores')} na conta"
+        cab.append(f"📋 {N.plural(len(ant), 'medição anterior', 'medições anteriores')} na conta"
                    + (f", {N.plural(nao_achadas, 'não encontrada', 'não encontradas')}" if nao_achadas else ""))
     if cab:
         linhas.append("\n".join(cab))
@@ -1733,7 +1754,7 @@ def mostrar_medicao(digitos):
         linhas.append("📌 <i>Pendências</i> · " + h(N.modulo_resumo().curto(pendencias, 280)))
     for it in itens:
         onde = f" <i>({h(str(it['onde']))})</i>" if it.get("onde") else ""
-        linhas.append(f"{marca.get(it.get('situacao'), '❓')} {h(str(it.get('item', '')))}: {h(str(it.get('observacao', '')))}{onde}")
+        linhas.append(f"{marca.get(it.get('situacao'), '❔')} {h(str(it.get('item', '')))}: {h(str(it.get('observacao', '')))}{onde}")
     texto = N.modulo_resumo().limitar_itens(N.com_assunto(titulo), [N.com_assunto(linha) for linha in linhas])
     N.enviar(texto, html=True,
            botoes={"inline_keyboard": [[N.b("🔄 Reconferir", f"mdc:{digitos}:novo")],
@@ -1748,7 +1769,7 @@ def conferir_medicao(digitos, refazer=False):
     if pasta and not refazer and (pasta / "medicao.json").exists():
         mostrar_medicao(digitos)
         return
-    tarefa_claude(f"Conferência da medição de {numero}", "📏", numero, "conferir-medicao.md", "medicao.json",
+    tarefa_claude(f"Conferência da medição de {numero}", "📐", numero, "conferir-medicao.md", "medicao.json",
                   lambda: mostrar_medicao(digitos), "lê boletim, contrato e medições anteriores; 5 a 15 min")
 
 
@@ -1860,11 +1881,11 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
     pode_agy = (pedido_ia["conta"] in AG.CONTAS if pedido_ia else
                 arquivo_saida == "analise.json" and _admite_agy(N.AGY_MODO, N.AGY_CONTA))
     if not achar_claude() and not pode_agy:
-        N.enviar("❌ Não encontrei o Claude no computador do Já SEI! Avise o administrador.")
+        N.enviar(aviso_claude_indisponivel(), html=True)
         return
     pasta = pasta_do_processo(numero)
     if not pasta:
-        N.enviar(f"O processo {numero} ainda não foi lido no SEI. Mande /varrer {numero} e peça de novo.")
+        N.enviar(aviso_processo_nao_lido(numero), html=True)
         return
     painel = N.Painel(titulo, icone)
     etapa = "🧠 Preparando a análise" if pode_agy else "🧠 O Claude está lendo os documentos e as normas"
@@ -1959,7 +1980,7 @@ def nome_ia_aprofundar(slot, modelo):
 def escolher_ia_aprofundar(digitos):
     registro, ativo = CC.ler(), CC.ativo()
     admin = US.nivel_de(N.chat_atual()) == "admin"
-    linhas, botoes = ["🎛️ <b>Escolha a IA da análise aprofundada</b>"], []
+    linhas, botoes = ["🧠 <b>Escolha a IA da análise aprofundada</b>"], []
     mostrados = set()
     cota_bloqueou = False
     for i, slot in enumerate(CC._slots(registro)):
@@ -2040,7 +2061,7 @@ def pedido_aprofundar(acao, resto):
 def escolher_esforco_aprofundar(resto, pedido):
     nome = nome_ia_aprofundar(pedido["slot"], pedido["modelo"])
     botoes = [N.b(rotulo, f"aqe:{resto}:{i}") for i, (_, rotulo) in enumerate(ESFORCOS_APROFUNDAR)]
-    N.enviar(f"🎛️ <b>Escolha o esforço</b> · {N.esc(nome)}", html=True,
+    N.enviar(f"🧠 <b>Escolha o esforço</b> · {N.esc(nome)}", html=True,
              botoes={"inline_keyboard": [botoes[i:i + 2] for i in range(0, len(botoes), 2)]})
 
 
@@ -2474,7 +2495,8 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             else:
                 resumo_final = f"Analisei {N.plural(inicial - antes, 'processo')}. Faltam {N.plural(antes, 'processo')} sem análise."
     except Exception as e:
-        icone, resumo_final = "⚠️", f"Erro interno: {e}. O que já foi analisado ficou salvo; se repetir, avise o administrador."
+        icone, resumo_final = "⚠️", ("A análise parou. Salvei os resultados já concluídos. Tente de novo."
+                                     + CM.detalhe_erro(str(e)))
     finally:
         if na_rotina:
             tarefa.prazo_claude = prazo_anterior
@@ -2662,16 +2684,18 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
     return (feitos, problemas, interrompida) if na_rotina else (feitos, problemas)
 
 
-def avisar_revisoes_saida(problemas):
-    def medida(valor):
-        return f"{valor} %" if valor is not None else "Sem dados"
+# 2026-12-06.1 (dono): a lista e os avisos formatam as porcentagens da mesma forma.
+def _medida_revisao(valor):
+    return f"{valor} %" if valor is not None else "Sem dados"
 
+
+def avisar_revisoes_saida(problemas):
     # Cada aviso mantém o botão ao lado da revisão correspondente.
     for numero, conf, cob in problemas:
         N.enviar("📤 <b>Saídas com ponto de atenção</b>\n"
                  f"{N.identificacao_processo(numero)}\n"
-                 f"Conformidade entre os itens verificáveis · {medida(conf)}\n"
-                 f"Itens que pude verificar · {medida(cob)}",
+                 f"Conformidade entre os itens verificáveis · {_medida_revisao(conf)}\n"
+                 f"Itens que pude verificar · {_medida_revisao(cob)}",
                  html=True, chat=N.CHAT_ID,
                  botoes={"inline_keyboard": [[N.b("🔎 Ver revisão", f"rr:{so_digitos(numero)}")]]})
 
@@ -2703,8 +2727,8 @@ def cmd_revisoes(msg_id=None):
         conf, cob = c.get("conformidade"), c.get("cobertura")
         icone = "🟢" if (conf or 0) >= 85 and (cob or 0) >= 60 else ("🟡" if (conf or 0) >= 60 else "🔴")
         linhas.append(("" if len(botoes) == 0 else f"\n{N.modulo_resumo().DIVISOR}\n\n") + N.identificacao_processo(numero)
-                      + f"\n{icone} Conformidade: {conf if conf is not None else '—'}%"
-                      + f"\n📊 Cobertura: {cob if cob is not None else '—'}%")
+                      + f"\n{icone} Conformidade: {_medida_revisao(conf)}"
+                      + f"\n📊 Cobertura: {_medida_revisao(cob)}")
         botoes.append(N.b(f"{icone} {numero[-12:]}", f"rr:{so_digitos(numero)}"))
     if not recentes:
         linhas.append("<i>Nenhuma revisão feita ainda. No cartão de um processo, toque em 🔎 Revisão processual.</i>")

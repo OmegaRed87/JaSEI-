@@ -905,7 +905,7 @@ def mensagens_telegram(d, alerta, servidores, pode_ver):
     equipe = montar_mensagens([sem_referencias(b, pode_ver) for b in equipe])
     mensagens.extend((texto, None) for texto in equipe[:-1])
     if equipe:
-        mensagens.append((equipe[-1], {"inline_keyboard": [[{"text": "🧮 Planilha", "callback_data": "go:planilha"}]]}))
+        mensagens.append((equipe[-1], {"inline_keyboard": [[{"text": "📊 Planilha", "callback_data": "go:planilha"}]]}))
     return mensagens
 
 

@@ -292,7 +292,7 @@ class LotacaoPorBotoesTests(unittest.TestCase):
         d["usuarios"]["333"] = {"nome": "Dir", "nivel": "diretor", "lotacao": "DIRPPO"}
         sei_bot.US.gravar_usuarios(d)
         with patch.object(sei_bot.N, "editar") as ed:
-            sei_bot.US.cmd_usuarios(1, detalhe="333")
+            sei_bot.US.cmd_usuarios(1, detalhe="333", grupo="acesso")
         self.assertIn("Lotação: <b>DIRPPO</b>", ed.call_args[0][1])
         rot = {b["callback_data"]: b["text"] for l in ed.call_args.kwargs["botoes"]["inline_keyboard"] for b in l}
         self.assertTrue(rot["uy:333:GEREST"].startswith("📍"))      # m4: vem da diretoria, não desmarca
@@ -414,5 +414,5 @@ class MatriculaCadastroTests(unittest.TestCase):
         with patch.object(sei_bot.N, "editar") as ed:
             sei_bot.US.cmd_usuarios(1, detalhe="222")
         texto = ed.call_args[0][1]
-        for linha in ("🏢 Local: <b>SEINFRA/GERCON</b>", "🏛️ Órgão no SEI: <b>SEINFRA</b>", "🪪 Matrícula: <b>m1042009</b>"):
+        for linha in ("📍 Local: <b>SEINFRA/GERCON</b>", "🏛️ Órgão no SEI: <b>SEINFRA</b>", "👤 Matrícula: <b>m1042009</b>"):
             self.assertIn(linha, texto)

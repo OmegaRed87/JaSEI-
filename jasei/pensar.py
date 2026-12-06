@@ -205,14 +205,15 @@ def _abrir(digitos: str, msg_id=None, *, recomecar=False) -> None:
         apagar(chat, digitos)
     turnos = carregar(chat, digitos)["turnos"]
     numero = N.modulo_resumo().formatar_numero(digitos)
-    texto = (f"🤔 <b>Pensar junto</b> · {N.identificacao_processo(numero)}\n"
+    texto = (f"💬 <b>Pensar junto</b> · {N.identificacao_processo(numero)}\n"
              "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá.")
-    linhas = [[N.b("🚪 Sair", f"pjs:{digitos}"), N.b("🗂️ Cartão", f"pc:{digitos}")]]
+    linhas = [[N.b("✖️ Sair", f"pjs:{digitos}")]]
     if turnos:
         data = datetime.fromisoformat(turnos[0]["em"]).strftime("%d/%m")
         mensagens = N.plural(len(turnos), "mensagem", "mensagens")
         texto += f"\nContinuando a conversa de {data} ({mensagens})"
-        linhas.append([N.b("🧹 Começar de novo", f"pjn:{digitos}")])
+        linhas[0].append(N.b("🔄 Começar de novo", f"pjn:{digitos}"))
+    linhas.append([N.b("◀️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     with _trava_buffer:
         espera = N.ESPERAS.get(chat) or {}
         if recomecar or em_conversa(chat) != digitos or espera.get("unidade") != unidade:
@@ -754,11 +755,11 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
         pedacos = ["Os dados disponíveis são insuficientes para responder a esta pergunta."]
         resposta, ponto = pedacos[0], None
     _gravar_turno(chat, digitos, mensagem, resposta, ponto, mtime, hist, ocultos)
-    botoes = [N.b("🚪 Sair", f"pjs:{digitos}")]
+    botoes = [N.b("✖️ Sair", f"pjs:{digitos}")]
     if ponto and not pessoal:
         botoes.append(N.b("🔎 Ouvir outros modelos", f"pjo:{digitos}"))
     if US.permitido(US.nivel_de(chat), botao="px:"):
-        botoes.append(N.b("📝 Levar para o documento", f"pjd:{digitos}"))
+        botoes.append(N.b("📝 Usar na minuta", f"pjd:{digitos}"))
     cab = N.com_assunto(cabecalho, caixas=visiveis)
     for i, pedaco in enumerate(pedacos):
         corpo = f"{cab}\n\n{pedaco}"

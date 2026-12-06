@@ -79,7 +79,7 @@ class ServidoresDonoTests(unittest.TestCase):
 
     def test_admin_altera_e_limpa_genero_no_cadastro(self):
         with patch.object(nucleo, "editar") as editar:
-            usuarios.cmd_usuarios(1, detalhe=str(GERENTE))
+            usuarios.cmd_usuarios(1, detalhe=str(GERENTE), grupo="dados")
             teclado = editar.call_args.kwargs["botoes"]["inline_keyboard"]
             botoes = {b["callback_data"]: b["text"] for linha in teclado for b in linha}
             self.assertEqual(botoes[f"ug:{GERENTE}:f"], "Feminino")

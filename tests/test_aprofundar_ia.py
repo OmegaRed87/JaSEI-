@@ -169,8 +169,9 @@ class AprofundarIATests(unittest.TestCase):
                 patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
                 patch.object(AG, "rodar", return_value=(1, "Cota esgotada.", None)), \
                 patch.object(AN, "rodar_claude") as claude:
-            self.assertEqual(AN.analisar_processo_agora(NUMERO, comando=ROTEIRO, manual=True, pedido_ia=pedido),
-                             (False, "Cota esgotada."))
+            ok, erro = AN.analisar_processo_agora(NUMERO, comando=ROTEIRO, manual=True, pedido_ia=pedido)
+            self.assertFalse(ok)
+            self.assertIn("<code>Código 1 Cota esgotada.</code>", erro)
         rodizio.assert_not_called()
         claude.assert_not_called()
 
@@ -185,8 +186,11 @@ class AprofundarIATests(unittest.TestCase):
                              dict(conta="claude", slot="conta1", modelo="opus", esforco=None))
         with patch.object(CM, "minuta_com_justificativas", return_value=None), \
                 patch.object(CM.R, "acompanhado", return_value=False), patch.object(CM, "tem_conferencia", return_value=False):
-            teclado = CM.botoes_processo(DIGITOS, True, profundidade="minuciosa")["inline_keyboard"]
-        self.assertIn(N.b("🎛️ Aprofundar com…", f"aq:{DIGITOS}"), [b for linha in teclado for b in linha])
+            cartao = CM.botoes_processo(DIGITOS, True, profundidade="minuciosa")["inline_keyboard"]
+            mais = CM.botoes_mais_acoes(DIGITOS, True, profundidade="minuciosa")["inline_keyboard"]
+        botao = N.b("🔬 Aprofundar com…", f"aq:{DIGITOS}")
+        self.assertNotIn(botao, [b for linha in cartao for b in linha])
+        self.assertIn(botao, [b for linha in mais for b in linha])
 
     def test_carimbo_claude_e_cartao(self):
         arq = self.raiz / "analise.json"

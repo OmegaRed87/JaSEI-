@@ -320,12 +320,32 @@ class TestMenuEPermissao(Base):
         for cb in ("op:rec", "op:prc", "op:cmp"):
             self.assertFalse(sei_bot.US.permitido("observador", botao=cb))
             self.assertTrue(sei_bot.US.permitido("servidor", botao=cb))
+        digitos = "26180000000011"
+        menu = f"op:menu:{digitos}"
+        acoes = {f"op:ini:{digitos}", "op:rec", "op:prc", "op:cmp"}
+
+        def callbacks(teclado):
+            return {x["callback_data"] for linha in teclado["inline_keyboard"] for x in linha}
+
         with patch.object(sei_bot.US, "nivel_de", return_value="servidor"):
-            cbs = [x["callback_data"] for l in sei_bot.CM.botoes_mais_acoes("1", False)["inline_keyboard"] for x in l]
-        self.assertTrue({"op:rec", "op:prc", "op:cmp"} <= set(cbs))
+            mais = callbacks(sei_bot.CM.botoes_mais_acoes(digitos, False))
+            self.assertIn(menu, mais)
+            self.assertFalse(acoes & mais)
+            submenu = callbacks(sei_bot.CM.teclado_orcamento(digitos))
+            self.assertEqual(submenu, acoes | {f"pm:{digitos}", "aj:inicio"})
         with U.usar("GEREST"), patch.object(sei_bot.US, "nivel_de", return_value="servidor"):
-            cbs = [x["callback_data"] for l in sei_bot.CM.botoes_mais_acoes("1", False)["inline_keyboard"] for x in l]
-        self.assertFalse({"op:rec", "op:prc", "op:cmp"} & set(cbs))
+            self.assertNotIn(menu, callbacks(sei_bot.CM.botoes_mais_acoes(digitos, False)))
+        self.assertFalse(sei_bot.US.permitido("observador", botao=menu))
+
+    def test_orcamento_abre_o_submenu_pelo_callback(self):
+        digitos = "26180000000011"
+        mensagem = {"chat": {"id": sei_bot.N.chat_atual()}, "message_id": 8}
+        with patch.object(sei_bot.N, "api"), patch.object(sei_bot.N, "ATUAL", type(sei_bot.N.ATUAL)()), \
+                patch.object(sei_bot.RT, "avisar_rotina_em_curso"), \
+                patch.object(sei_bot.US, "pode_ver_processo", return_value=True), \
+                patch.object(sei_bot.CM, "trocar_botoes") as trocar:
+            sei_bot.RO.tratar_botao({"id": "1", "data": f"op:menu:{digitos}", "message": mensagem})
+        trocar.assert_called_once_with(8, sei_bot.CM.teclado_orcamento(digitos))
 
     def test_fora_da_gercon_nao_abre(self):
         with U.usar("GEREST"):

@@ -57,10 +57,10 @@ def codificar_filtro(filtro):
 # (páginas, filtro ativo, Filtros/Buscar/Atualizar, Painel/Mais/Início); os 13 filtros vão para um submenu na
 # mesma mensagem (🎛️ Filtros), agrupados por assunto, 2 ou 3 por fileira, com emojis que não se repetem.
 FILTROS_MENU = [   # (fileira de (filtro, rótulo do botão))
-    [("@meus", "👤 Meus"), ("@sem_atribuicao", "⭕ Sem atribuir")],
+    [("@meus", "👤 Meus"), ("@sem_atribuicao", "❔ Sem atribuir")],
     [("@alta", "🔴 Alta"), ("@media", "🟡 Média"), ("@prazo", "📅 Prazo")],
-    [("@externo", "⚖️ MP e Justiça"), ("@30dias", "⏱️ +30 dias")],
-    [("@novos", "✨ Novos"), ("@nao_vis", "📩 Não vistos")],
+    [("@externo", "⚖️ MP e Justiça"), ("@30dias", "⏳ +30 dias")],
+    [("@novos", "🆕 Novos"), ("@nao_vis", "🆕 Não vistos")],
     [("@assinar", "✍️ A assinar"), ("@andamento", "📝 Andamento")],
     [("@sem_analise", "🧠 Sem análise"), ("@fora", "📤 Fora da área")],
 ]
@@ -78,29 +78,30 @@ def teclado_caixa(filtro, pagina, paginas, nao_visualizados=(), menu_filtros=Fal
             return {"text": ("✅ " + rotulo.split(" ", 1)[1]) if chave == ativo else rotulo,
                     "callback_data": f"cx:1:{codificar_filtro(novo)}"}
         linhas = [[rapido(k, r) for k, r in fileira] for fileira in FILTROS_MENU]
-        fim = [{"text": "◀️ Voltar à lista", "callback_data": f"cx:{pagina}:{f}"}]
+        # 2026-12-06.1 (dono): separa a ação de limpar da navegação.
         if filtro:
-            fim.insert(0, {"text": "✖️ Limpar filtro", "callback_data": "cx:1:"})
-        return {"inline_keyboard": linhas + [fim]}
+            linhas.append([N.b("✖️ Limpar filtro", "cx:1:")])
+        linhas.append([N.b("◀️ Voltar à lista", f"cx:{pagina}:{f}"), N.b("🏠 Início", "aj:inicio")])
+        return {"inline_keyboard": linhas}
 
     linhas = []
     abrir = [{"text": f"{icone} {nome}", "callback_data": f"pc:{so_digitos(n)}"} for n, icone, nome in processos]
     linhas += [abrir[i:i + 2] for i in range(0, len(abrir), 2)]   # 04/12/2026 (dono): botão com o nome abre o cartão
-    vis = [{"text": f"👁️ Analisar {n.split('.')[-1].lstrip('0')}", "callback_data": f"nv:{so_digitos(n)}"} for n in nao_visualizados]
+    vis = [{"text": f"🆕 Analisar {n.split('.')[-1].lstrip('0')}", "callback_data": f"nv:{so_digitos(n)}"} for n in nao_visualizados]
     linhas += [vis[i:i + 2] for i in range(0, len(vis), 2)]   # abre o processo em vermelho (registra o recebimento)
     if paginas > 1:
-        linhas.append([{"text": "⏮️", "callback_data": f"cx:1:{f}"},
+        linhas.append([{"text": "◀️ Primeira", "callback_data": f"cx:1:{f}"},
                        {"text": "◀️", "callback_data": f"cx:{max(1, pagina - 1)}:{f}"},
                        {"text": f"{pagina}/{paginas}", "callback_data": "noop"},
                        {"text": "▶️", "callback_data": f"cx:{min(paginas, pagina + 1)}:{f}"},
-                       {"text": "⏭️", "callback_data": f"cx:{paginas}:{f}"}])
+                       {"text": "▶️ Última", "callback_data": f"cx:{paginas}:{f}"}])
     if filtro:
         nome = ROTULO_FILTRO.get(ativo, "").split(" ", 1)[-1] if ativo else ""
-        linhas.append([{"text": "✖️ Limpar: " + (nome or palavras or "filtro")[:22], "callback_data": "cx:1:"}])
-    linhas.append([{"text": "🎛️ Filtros", "callback_data": f"cx:f{pagina}:{f}"},
+        linhas.append([{"text": "✖️ Limpar: " + (nome or palavras or "filtro")[:12], "callback_data": "cx:1:"}])
+    linhas.append([{"text": "📋 Filtros", "callback_data": f"cx:f{pagina}:{f}"},
                    {"text": "🔎 Buscar", "callback_data": "ask:buscar"},
                    {"text": "🔄", "callback_data": f"cx:{pagina}:{f}"}])
-    linhas.append([{"text": "🗂️ Pendências", "callback_data": "go:painel"}, {"text": "📂 Mais", "callback_data": "aj:caixa"},
+    linhas.append([{"text": "📋 Pendências", "callback_data": "go:painel"}, {"text": "📋 Mais", "callback_data": "aj:caixa"},
                    {"text": "🏠 Início", "callback_data": "aj:inicio"}])
     return {"inline_keyboard": linhas}
 
@@ -229,7 +230,7 @@ def _filtrar(teclado):
 def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revisao=False):
     """Botões principais do cartão. A ação de análise depende do que já foi feito:
     sem análise → 🧠 Analisar · análise comum → 🔬 Análise profunda · profunda → 🔬 Refazer profunda.
-    (Com movimentação nova, a análise é atualizada sozinha.) O resto fica em 🛠️ Mais ações."""
+    (Com movimentação nova, a análise é atualizada sozinha.) O resto fica em 📋 Mais ações."""
     if not tem_analise:
         analise = N.b("🧠 Analisar o processo", f"anl:{digitos}")
     elif profundidade == "minuciosa":
@@ -241,21 +242,18 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     # 📥 Caixa sempre no fim (🏠 Início completa a linha quando sobra um botão).
     nivel = US.nivel_de(N.chat_atual())
     botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📋 Completo", f"full:{digitos}"), analise]
-    # 2026-12-04.7 (dono): a escolha de IA também vale para a primeira análise ou para refazer uma minuciosa.
-    botoes.append(N.b("🎛️ Aprofundar com…", f"aq:{digitos}"))
     botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}"),
-               N.b("🤔 Pensar junto", f"pj:{digitos}")]
+               N.b("💬 Pensar junto", f"pj:{digitos}")]
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
     if mid:
         botoes.append(N.b("⚖️ Justificativas", f"mf:{mid}"))
-    mais = "🛠️ Mais ações" + (" (📌)" if nivel == "admin" and R.acompanhado(digitos) else "")
-    if sum(map(len, botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"])) > 1:
+    mais = "📌 Mais ações" if nivel == "admin" and R.acompanhado(digitos) else "📋 Mais ações"
+    if len(botoes_mais_acoes(digitos, tem_analise, profundidade, tem_revisao)["inline_keyboard"]) > 1:
         botoes.append(N.b(mais, f"pm:{digitos}"))           # só aparece se houver ação permitida lá dentro
     botoes = [x for x in botoes if US.permitido(nivel, botao=x["callback_data"])]
-    botoes.append(N.b("📥 Caixa", "go:caixa"))           # 2026-11-14.3: a Caixa sempre no cartão (pedido do dono)
-    if len(botoes) % 2:
-        botoes.append(N.b("🏠 Início", "aj:inicio"))
+    # 2026-12-06.1 (dono): navegação em linha própria no cartão.
     teclado = [botoes[i:i + 2] for i in range(0, len(botoes), 2)]
+    teclado.append([N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")])
     return _filtrar(teclado)
 
 
@@ -372,7 +370,8 @@ def analise_nao_e_opus(digitos):
 def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
     """2026-11-14.2: em 2 colunas, agrupado por assunto (análise · prazos e envio · GERCON · acompanhar); ◀️ Voltar
     fecha a última linha."""
-    bt = []
+    # 2026-12-06.1 (dono): escolha de IA em Mais ações e orçamento agrupado.
+    bt = [N.b("🔬 Aprofundar com…", f"aq:{digitos}")]
     if tem_analise and profundidade != "minuciosa":
         bt.append(N.b("🧠 Reanálise padrão", f"anl:{digitos}"))
     if tem_analise:
@@ -382,14 +381,13 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
             bt.append(N.b("📐 Relatório técnico", f"ctr:{digitos}"))
     bt.append(N.b("🔎 Ver a revisão" if tem_revisao else "🔎 Revisão processual",
                 f"rr:{digitos}" if tem_revisao else f"rv:{digitos}"))
-    bt += [N.b("🧭 Etapa e responsável", f"gs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"),
-           N.b("📤 Preparar envio", f"pe:{digitos}"), N.b("📄 Só a peça técnica", f"pp:{digitos}")]
+    bt += [N.b("📋 Etapa e responsável", f"gs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"),
+           N.b("📤 Preparar envio", f"pe:{digitos}")]
     if US.tem_ferramenta("licitacao"):              # fase 3: instrução de licitação
-        bt += [N.b("📦 Pacote de instrução", f"lp:{digitos}"), N.b("⚖️ Pré-parecer", f"lq:{digitos}")]
-    bt.append(N.b("📏 Conferir medição", f"mdc:{digitos}"))   # só aparece na caixa com a ferramenta "medicao"
-    if US.tem_ferramenta("orcamento"):
-        bt += [N.b("🏗️ Orçar projeto", f"op:ini:{digitos}"), N.b("🛣️ Orçar recapeamento", "op:rec"),
-               N.b("💲 Preços de projetos", "op:prc"), N.b("🧩 Abrir composição", "op:cmp")]
+        bt.append(N.b("⚖️ Pré-parecer", f"lq:{digitos}"))
+    bt.append(N.b("📐 Conferir medição", f"mdc:{digitos}"))   # só aparece na caixa com a ferramenta "medicao"
+    if botoes_orcamento(digitos):
+        bt.append(N.b("💰 Orçamento…", f"op:menu:{digitos}"))
     if US.nivel_de(N.chat_atual()) == "admin":
         if R.acompanhado(digitos):
             bt += [N.b("🏷️ Marcador", f"ask:marcar:{digitos}"), N.b("📌 Parar de acompanhar", f"ac:rm:{digitos}")]
@@ -397,7 +395,21 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
             bt.append(N.b("📌 Acompanhar", f"ac:add:{digitos}"))
     nivel = US.nivel_de(N.chat_atual())
     bt = [x for x in bt if US.permitido(nivel, botao=x["callback_data"])]
-    return {"inline_keyboard": [bt[i:i + 2] for i in range(0, len(bt), 2)] + [[N.b("◀️ Voltar ao cartão", f"pv:{digitos}")]]}
+    return {"inline_keyboard": [bt[i:i + 2] for i in range(0, len(bt), 2)] + [[N.b("◀️ Voltar ao cartão", f"pv:{digitos}"), N.b("🏠 Início", "aj:inicio")]]}
+
+
+def botoes_orcamento(digitos):
+    nivel = US.nivel_de(N.chat_atual())
+    botoes = [N.b("🏗️ Orçar projeto", f"op:ini:{digitos}"), N.b("🛣️ Orçar recapeamento", "op:rec"),
+              N.b("💲 Preços de projetos", "op:prc"), N.b("🧩 Abrir composição", "op:cmp")]
+    return [x for x in botoes if US.permitido(nivel, botao=x["callback_data"])]
+
+
+def teclado_orcamento(digitos):
+    botoes = botoes_orcamento(digitos)
+    linhas = [botoes[i:i + 2] for i in range(0, len(botoes), 2)]
+    linhas.append([N.b("◀️ Mais ações", f"pm:{digitos}"), N.b("🏠 Início", "aj:inicio")])
+    return {"inline_keyboard": linhas}
 
 
 def trocar_botoes(msg_id, botoes):
@@ -469,7 +481,7 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
         botoes = botoes_processo(c["digitos"], c["tem_analise"], c.get("desenhos", 0), c.get("profundidade", ""),
                                  c.get("tem_revisao", False))
         if c.get("nao_visualizado") and US.permitido(US.nivel_de(N.chat_atual()), botao="nv:"):
-            botoes["inline_keyboard"].insert(0, [N.b("👁️ Visualizar e analisar", f"nv:{c['digitos']}")])
+            botoes["inline_keyboard"].insert(0, [N.b("🆕 Abrir e analisar", f"nv:{c['digitos']}")])
     else:                                     # não coletado ou não é da GEREST: oferecer procurar no SEI
         botoes = {"inline_keyboard": [[x for x in (N.b("🔎 Procurar no SEI", f"ps:{c['digitos']}"),
                                                    N.b("🏠 Início", "aj:inicio"))
@@ -496,7 +508,8 @@ def enviar_completo(numero):
     for i, m in enumerate(msgs):
         fim = i == len(msgs) - 1
         teclado = ([[N.b(f"⚖️ Normas citadas ({n_normas})", f"nc:{d}")]] if n_normas else []) + \
-                  [[N.b("📎 Documentos", f"dc:{d}:1:"), N.b("🗂️ Cartão", f"pc:{d}")], [N.b("📥 Caixa", "go:caixa")]]
+                  [[N.b("📎 Documentos", f"dc:{d}:1:")],
+                   [N.b("◀️ Cartão", f"pc:{d}"), N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]
         N.enviar(m, html=True, botoes={"inline_keyboard": teclado} if fim else None)
         time.sleep(0.4)
 
@@ -723,8 +736,7 @@ def cmd_varrer(texto):
             fora = dados.get("passou_pela_unidade") is False
             if fora:
                 painel.atualizar(etapa=f"⚠️ Não passou pela {sei_unidades.ativa()}; analiso mesmo assim", forcar=True)
-            aviso = "" if codigo == 0 else ("⚠️ A leitura no SEI terminou com problema. Abaixo, os dados da última leitura. "
-                                           "Para atualizar, tente de novo em alguns minutos."
+            aviso = "" if codigo == 0 else (f"⚠️ {AN.FALHA_LEITURA_SEI} Abaixo, os dados da última leitura."
                                            + detalhe_erro(f"Código {codigo}\n" + "\n".join(ultimas[-4:])[-500:]))
             if codigo == 0 and N.ANALISE_ATIVA and N.ANALISAR_APOS_VARRER and AN.precisa_analisar(numeros[0]):
                 painel.atualizar(None, etapa="🧠 Processo lido · o Claude está analisando",
@@ -1359,7 +1371,7 @@ def parar_trabalho(identificador=""):
         texto = f"🛑 Parei {trabalho[1].split(' · ', 1)[0] or trabalho[0]}. O resto continua."
     else:
         texto = "Esse trabalho já terminou."
-    N.enviar(texto, botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status")]]})
+    N.enviar(texto, botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status")]]})
 
 
 def cmd_status(_="", msg_id=None):
@@ -1378,9 +1390,8 @@ def cmd_status(_="", msg_id=None):
         em_andamento += [f"• {N.h_(AG.CONTAS.get(conta, {}).get('nome', conta))} em uso" for conta in contas]
     elif contas:
         em_andamento.append("• Uma análise de IA em andamento")
-    linhas = ["⏳ <b>Status do Já SEI!</b>", "", "⚙️ <b>O que estou fazendo agora</b>",
+    linhas = ["⏳ <b>Situação do Já SEI!</b>", "", "📋 <b>O que estou fazendo agora</b>",
               *(em_andamento or ["Nada rodando agora."]), "",
-              *([f"🏷️ Versão {N.VERSAO}"] if N.VERSAO else []), f"🕒 <i>Status em {agora:%d/%m/%Y às %H:%M}</i>", "",
               *([f"🔒 <b>Tudo interrompido</b> desde {N.KILL['desde'][8:10]}/{N.KILL['desde'][5:7]} às "
                  f"{N.KILL['desde'][11:16]} (🛑 Parar TUDO): não uso o Claude nem o SEI até o administrador liberar.", ""]
                 if N.KILL["ativo"] else []),
@@ -1419,7 +1430,6 @@ def cmd_status(_="", msg_id=None):
                           + ("" if hora or not ultimo else f" · última atividade: {ultimo}"))
         except Exception:
             pass
-    linhas += FP.linhas(N.chat_atual(), admin) + [""]
     chrome_fechado = not SC.chrome_na_porta()
     linhas.append("🔑 <b>SEI</b>\n")
     linhas.append("• Navegador do SEI: " + ("fechado" if chrome_fechado else
@@ -1437,6 +1447,7 @@ def cmd_status(_="", msg_id=None):
     if pasta and (pasta / "_indice.tsv").exists():
         quando = datetime.fromtimestamp((pasta / "_indice.tsv").stat().st_mtime)
         linhas.append(f"• Última varredura completa: {quando:%d/%m/%Y às %H:%M}")
+    linhas += [""] + FP.linhas(N.chat_atual(), admin)
     try:
         resumo = N.modulo_resumo()
         caixa = resumo.linhas_visiveis(resumo.processos_na_caixa(), US.filtro_processos(N.chat_atual()))
@@ -1461,10 +1472,12 @@ def cmd_status(_="", msg_id=None):
             linhas += Q.linhas_plano_status(agora, detalhado=admin)
         except Exception:
             linhas.append("• Claude: instalado")
-    linhas.append(f"\n<i>Atualizado às {datetime.now():%H:%M:%S}</i>")
+    # 2026-12-06.1 (dono): versão e horário fecham a tela de situação.
+    versao = f"Versão {N.h_(N.VERSAO)} · " if N.VERSAO else ""
+    linhas.append(f"\n<i>{versao}Atualizado em {agora:%d/%m/%Y às %H:%M}</i>")
     botoes = [[{"text": "🔄 Atualizar", "callback_data": "go:status_editar"}]]
     if fundo_pausado_ate() > time.time() and completo:
-        botoes.insert(0, [{"text": "▶️ Retomar aprofundadas", "callback_data": "go:fundo_retomar"}])
+        botoes.insert(0, [{"text": "▶️ Retomar análises", "callback_data": "go:fundo_retomar"}])
     if admin:
         botoes[0].append({"text": "📊 Limite do Claude", "callback_data": "go:cota"})
     if chrome_fechado and admin:
@@ -1472,14 +1485,14 @@ def cmd_status(_="", msg_id=None):
     elif admin and any(DESCR_SESSAO_STATUS[2] in l or DESCR_SESSAO_STATUS[3] in l for l in linhas):
         botoes.insert(0, [{"text": "🔑 Entrar no SEI", "callback_data": "go:entrar"}])
     if completo:
-        botoes.extend([N.b(f"⏹️ Parar {rotulo}", f"go:parar:{chave}")]
+        botoes.extend([N.b(f"🛑 Parar {rotulo}", f"go:parar:{chave}")]
                       for chave, (rotulo, _, _) in trabalhos.items()
                       if US.permitido(nivel, botao=f"go:parar:{chave}"))
         for conta in contas if admin else ():
             if alvo := AG.TRABALHOS_EM_USO.get(conta):
                 tarefa, inicio, execucao = alvo
                 if tarefa.ocupada() and tarefa.inicio == inicio and not tarefa.parar:
-                    botoes.append([N.b(f"⏹️ Parar {AG.CONTAS[conta]['nome']}", f"go:parar:ia:{conta}:{execucao}")])
+                    botoes.append([N.b(f"🛑 Parar {AG.CONTAS[conta]['nome'][:14]}", f"go:parar:ia:{conta}:{execucao}")])
     if admin:
         botoes.append([N.b("🛑 Parar TUDO", "ks:pedir")])
     botoes.append([{"text": "📥 Caixa", "callback_data": "go:caixa"}, {"text": "🏠 Início", "callback_data": "aj:inicio"}])
@@ -1533,8 +1546,8 @@ def cmd_parar(_):
              if parados else "Não havia nada rodando agora.\n")
     texto += (f"🔬 As análises aprofundadas automáticas ficam pausadas até as {ate:%H:%M}"
               + (" de amanhã" if ate.date() > datetime.now().date() else "") + ", quando começa a rotina da noite.")
-    N.enviar(texto, botoes={"inline_keyboard": [[N.b("▶️ Retomar aprofundadas", "go:fundo_retomar")],
-                                              [N.b("⏳ Status", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
+    N.enviar(texto, botoes={"inline_keyboard": [[N.b("▶️ Retomar análises", "go:fundo_retomar")],
+                                              [N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
     RT.resolver_queda("parar")                   # análise esperando a conexão voltar: não continua
 
 
@@ -1649,7 +1662,7 @@ def finalizar_tudo():
            + ("" if limpo else " (algum processo não respondeu; confira no /status)") + "\n\n"
            "🔒 Fico <b>travado</b>: não uso o Claude nem o SEI, nem sozinho nem a pedido, até você liberar. "
            "A consulta da caixa e dos cartões continua.", html=True, chat=N.CHAT_ID,
-           botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")], [N.b("⏳ Status", "go:status")]]})
+           botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")], [N.b("⏳ Situação", "go:status")]]})
 
 
 def liberar_kill():
@@ -1698,7 +1711,7 @@ def botao_kill(resto, msg_id=None):
             if vigente:
                 CONFIRMACOES_PARAR.pop(chat, None)
         if not vigente:
-            N.enviar("Essa confirmação já terminou.", botoes={"inline_keyboard": [[N.b("⏳ Status", "go:status")]]})
+            N.enviar("Essa confirmação já terminou.", botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status")]]})
             return
         if acao == "cancelar":
             cmd_status(msg_id=msg_id)
@@ -1753,7 +1766,7 @@ def cmd_meu_desempenho(dias=30, msg_id=None):
         return
     mat = US.matricula_de(N.chat_atual())
     if not mat:                                  # não pergunta aqui: digitar a matrícula de um colega mostraria as ações dele
-        N.enviar("🪪 A sua matrícula do SEI ainda não está no cadastro. Peça ao administrador para incluí-la; "
+        N.enviar("👤 A sua matrícula do SEI ainda não está no cadastro. Peça ao administrador para incluí-la; "
                  "depois as suas estatísticas aparecem aqui.", html=True,
                  botoes={"inline_keyboard": [[N.b("🏠 Início", "aj:inicio")]]})
         return
@@ -1800,7 +1813,7 @@ def cmd_arvore(texto):
                 f"📎 {N.plural(len(docs), 'documento')}\n"
                 + "\n".join(f"{ROTULO_SIT.get(k, k)}: <b>{v}</b>" for k, v in cont.most_common()))
         itens = [f"{ROTULO_SIT.get(d.get('situacao'), d.get('situacao'))}\n{N.sem_tags_h(d.get('texto', ''))}"
-                 + (f"\n🏢 {N.h_(d['sigla'])}" if d.get("sigla") else "")
+                 + (f"\n📍 {N.h_(d['sigla'])}" if d.get("sigla") else "")
                  for d in docs if d.get("situacao") != "normal"]
         linhas = [N.modulo_resumo().limitar_itens(topo + "\n\n<b>Fora do normal</b>", itens, 3800, separador="\n\n")
                   if itens else topo]

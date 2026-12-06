@@ -823,7 +823,7 @@ PAINEIS = weakref.WeakValueDictionary()
 
 
 def botoes_painel(identificador):
-    return {"inline_keyboard": [[b("🛑 Parar", f"go:parar:{identificador}"), b("⏳ Status", "go:status")]]}
+    return {"inline_keyboard": [[b("🛑 Parar", f"go:parar:{identificador}"), b("⏳ Situação", "go:status")]]}
 
 
 def barra(frac, largura=12):

@@ -807,10 +807,10 @@ def texto_alertas_completo(numero, r):
 def texto_orcamento(numero, r, sug=None):
     l = ([N.esc(r["escopo_texto"])] if r.get("escopo_texto") else []) + [
          f"📐 <b>Orçamento R{r['rev']}</b>\n", N.identificacao_processo(numero)]
-    l += (["", f"🏗️ <b>{N.esc(r['obra'])}</b>"] if r.get("obra") else []) + [
+    l += (["", f"📐 <b>{N.esc(r['obra'])}</b>"] if r.get("obra") else []) + [
          "", f"💰 Onerado: <b>{_brl(r.get('total_onerado'))}</b>", f"💰 Desonerado: <b>{_brl(r.get('total_desonerado'))}</b>",
          "", f"🔎 {N.plural(r.get('divergencias', 0), 'divergência')} com o projetista (aba DIVERGÊNCIAS)",
-         f"📏 {N.plural(r.get('sem_medida', 0), 'parte')} sem medida própria"]
+         f"📐 {N.plural(r.get('sem_medida', 0), 'parte')} sem medida própria"]
     conf = r.get("conferencia") or {}
     erros = sum((conf.get(p) or {}).get("erros", 0) for p in conf)
     l.append(f"{'⚠️' if erros else '✅'} Conferência: {N.plural(erros, 'erro')}" +
@@ -827,7 +827,7 @@ def texto_orcamento(numero, r, sug=None):
     dec = r.get("decididos") or []
     if dec:
         a_decidir = sum(1 for d in dec if d.get("decisao") == "a decidir")
-        l.append(f"🧑‍💼 Decisões do orçamentista: {N.plural(len(dec), 'item calculado', 'itens calculados')} sem todos os "
+        l.append(f"👤 Decisões do orçamentista: {N.plural(len(dec), 'item calculado', 'itens calculados')} sem todos os "
                  f"dados no projeto, {a_decidir} a decidir. Toque no botão "
                  "abaixo para manter, retirar ou alterar cada um.")
         try:
@@ -869,7 +869,7 @@ def _enviar_orcamento(numero, r, sug, digitos):
     dec = r.get("decididos") or []
     # sem total em R$: itens que mexem nas mesmas linhas (área e espessura) contariam duas vezes
     a_dec = sum(1 for d in dec if d.get("decisao") == "a decidir")
-    acoes = ([N.b(f"🧑‍💼 Decisões ({N.plural(len(dec), 'item', 'itens')} · {a_dec} a decidir)", f"od:lst:{digitos}:1")]
+    acoes = ([N.b(f"👤 Decisões ({N.plural(len(dec), 'item', 'itens')} · {a_dec} a decidir)", f"od:lst:{digitos}:1")]
              if dec else []) + [
         N.b("📎 Juntar ao SEI", f"oj:sei:{digitos}")]
     N.enviar(texto_orcamento(numero, r, sug), html=True,
@@ -1219,7 +1219,7 @@ def _item_da_lista(digitos, rev, i):
     """Item na posição i da revisão rev, ou None se a revisão mudou (lista velha) ou a posição não existe."""
     atual, itens = _decididos(digitos)
     if str(atual) != str(rev) or not (0 <= i < len(itens)):
-        N.enviar("⚠️ Esta lista é de uma revisão anterior do orçamento. Abra 🧑‍💼 Decisões do orçamentista no cartão "
+        N.enviar("⚠️ Esta lista é de uma revisão anterior do orçamento. Abra 👤 Decisões do orçamentista no cartão "
                "mais recente.")
         return None
     return itens[i]
@@ -1250,7 +1250,7 @@ def lista_decisoes(digitos, pagina=1, msg_id=None):
                  "de 2 % desde a decisão.")
     if fora:
         l.append(f"ℹ️ {N.plural(fora, 'decisão ainda não entrou', 'decisões ainda não entraram')} na planilha. "
-                 "Toque em 🔁 Refazer com as decisões.")
+                 "Toque em 🔄 Refazer decisões.")
     l.append(f"Página {pagina} de {paginas}")
     ini = (pagina - 1) * POR_PAGINA_DECISOES
     itens_b = []
@@ -1261,12 +1261,12 @@ def lista_decisoes(digitos, pagina=1, msg_id=None):
                            f"od:it:{digitos}:{rev}:{i}"))
     teclado = [[x] for x in itens_b]                     # um por fileira: valor + descrição legíveis
     if paginas > 1:
-        teclado.append([N.b("⏮️", f"od:lst:{digitos}:1"),
+        teclado.append([N.b("◀️ Primeira", f"od:lst:{digitos}:1"),
                         N.b("◀️", f"od:lst:{digitos}:{max(1, pagina - 1)}"),
                         N.b(f"{pagina}/{paginas}", "noop"),
                         N.b("▶️", f"od:lst:{digitos}:{min(paginas, pagina + 1)}"),
-                        N.b("⏭️", f"od:lst:{digitos}:{paginas}")])
-    teclado.append([N.b("🔁 Refazer com as decisões", f"od:gen:{digitos}")])
+                        N.b("▶️ Última", f"od:lst:{digitos}:{paginas}")])
+    teclado.append([N.b("🔄 Refazer decisões", f"od:gen:{digitos}")])
     teclado.append([N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     botoes = CM._filtrar(teclado)
     if msg_id:
@@ -1283,7 +1283,7 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
     d, mudou = _decisao_atual(it, M.estado_obra(digitos).get("decisoes") or [])
     origem = it.get("origem") or ""
     for prefixo, rotulo in (("premissa declarada —", "📌 Premissa (adotei sem dado do projeto):"),
-                            ("sugestão do robô —", "💡 Sugestão minha:")):
+                            ("sugestão do robô —", "ℹ️ Sugestão minha:")):
         if origem.startswith(prefixo):
             origem = f"{rotulo} {origem[len(prefixo):].strip()}"
             break
@@ -1387,7 +1387,7 @@ def responder_decisao(extra, texto):
         N.enviar(f"⚠️ Não gravei: {problema}", html=True)
         return
     tela_item_decisao(digitos, rev, i, aviso="✔️ Decisão gravada. Ela entra na planilha quando você tocar em "
-                                             "🔁 Refazer com as decisões.")
+                                             "🔄 Refazer decisões.")
 
 
 # Contas em Python (sem Claude): respondem na hora e não gastam o plano. Botões op:rec, op:prc, op:prp, op:cmp.
@@ -1429,7 +1429,7 @@ def form_recape():
     linhas = ["área: ", "solução: ", "data-base: ", "regime: "] + [
         f"{sei_recape.PREMISSAS[k][2]} ({sei_recape.PREMISSAS[k][1]}): " if sei_recape.PREMISSAS[k][1] else
         f"{sei_recape.PREMISSAS[k][2]}: " for k in PREMISSAS_FORM]
-    return ("🛣️ <b>Orçar recapeamento</b>\nCopie o modelo, preencha e mande de volta (um campo por linha). "
+    return ("💰 <b>Orçar recapeamento</b>\nCopie o modelo, preencha e mande de volta (um campo por linha). "
             "Só <b>área</b> e <b>solução</b> são obrigatórias; o resto em branco usa o padrão.\n"
             "<code>" + "\n".join(linhas) + "</code>\n"
             "Área em m² (milhar com ponto, decimal com vírgula: 1.500 ou 1.500,5). Solução: reconstrução, "
@@ -1575,7 +1575,7 @@ def _recapear(d):
         return
     N.registrar("orçamento de recapeamento", f"{d['solucao']} {d['area_m2']} m²")
     N.enviar(sei_recape.texto(res))
-    _enviar_planilha(sei_recape.planilha, res, "orcamento_recapeamento.xlsx", "🛣️ Planilha do recapeamento")
+    _enviar_planilha(sei_recape.planilha, res, "orcamento_recapeamento.xlsx", "📊 Planilha do recapeamento")
 
 
 def _buscar_projetos(termo):
@@ -1585,7 +1585,7 @@ def _buscar_projetos(termo):
         N.enviar(f"Não achei preço de projeto com “{termo}”. Tente menos palavras ou outro termo "
                "(se o índice ainda não foi montado, ele é montado na atualização da noite).")
         return
-    linhas = [f"💲 <b>Preços de projetos</b> · “{N.esc(termo)}”"]
+    linhas = [f"💰 <b>Preços de projetos</b> · “{N.esc(termo)}”"]
     for fonte in P.FONTES:
         itens = [i for i in achados if i["fonte"] == fonte]
         if not itens:
@@ -1606,7 +1606,7 @@ def _montar_pesquisa(itens):
     res = P.pesquisa(itens)
     N.registrar("pesquisa de preços de projetos", f"{len(itens)} serviço(s)")
     N.enviar(P.texto(res))
-    _enviar_planilha(P.planilha, res, "pesquisa_precos_projetos.xlsx", "💲 Planilha da pesquisa de preços")
+    _enviar_planilha(P.planilha, res, "pesquisa_precos_projetos.xlsx", "📊 Planilha da pesquisa de preços")
 
 
 def _abrir_composicao(pedido):
@@ -1620,7 +1620,7 @@ def _abrir_composicao(pedido):
     if comp is None:
         N.enviar(f"Não achei a composição {codigo} do {fonte} em {_mes_txt(mes)}. Confira o código.")
         return
-    cabeca = f"🧩 {fonte} {codigo} · {_mes_txt(mes)} · {regime}" + (f" · base {base}" if base else "") + "\n"
+    cabeca = f"📋 {fonte} {codigo} · {_mes_txt(mes)} · {regime}" + (f" · base {base}" if base else "") + "\n"
     if comp.get("itens") == [] and "total" in comp and comp["total"] is None:   # sem índice ou fonte: só o aviso
         N.enviar(cabeca + "\n".join(f"⚠️ {a}" for a in comp.get("alertas") or ["composição sem itens"]))
         return
@@ -1677,7 +1677,7 @@ def pedir_orcamento_novo(sub):
     """Botões op:rec, op:prc, op:prp e op:cmp: guarda a espera e mostra o que mandar."""
     acao, aviso = {
         "rec": ("orc_recape", None),
-        "prc": ("orc_preco_busca", "💲 <b>Preços de projetos</b>\nDigite o que procura (ex.: "
+        "prc": ("orc_preco_busca", "💰 <b>Preços de projetos</b>\nDigite o que procura (ex.: "
                                    "<code>projeto geométrico</code> ou <code>sondagem</code>). Mostro o preço de cada "
                                    "fonte, com código, unidade e data-base."),
         "prp": ("orc_preco_pesq", "📋 <b>Pesquisa de preços</b>\nUma linha por serviço, no formato\n"
@@ -1685,7 +1685,7 @@ def pedir_orcamento_novo(sub):
                                   "Ex.: <code>Projeto geométrico | km | 3 | SUDECAP_CONSULTORIA 62.03.01 | "
                                   "GOINFRA_PROJETOS 45831</code>\nA pesquisa compara o custo sem BDI (Instrução Normativa SEMAD "
                                   "nº 4, de 3 de dezembro de 2026 [IN 004/2026-SEMAD], arts. 20 a 22)."),
-        "cmp": ("orc_comp", "🧩 <b>Abrir composição</b>\nDigite <code>FONTE código [regime] [MM/AAAA]</code>, ex.: "
+        "cmp": ("orc_comp", "💰 <b>Abrir composição</b>\nDigite <code>FONTE código [regime] [MM/AAAA]</code>, ex.: "
                             "<code>SINAPI 92824 desonerado</code>, <code>SICRO 4011463</code>, "
                             "<code>GOINFRA 41811</code>, <code>SEINFRA 20-005 onerado GOINFRA</code> (a base da "
                             "SEINFRA é SINAPI ou "
@@ -1768,7 +1768,7 @@ def tratar_botao_orcar(acao, resto, msg_id):
                 N.enviar(f"⚠️ Não gravei: {problema}")
             elif it:
                 tela_item_decisao(digitos, rev, i, msg_id, aviso="✔️ Decisão gravada. Ela entra na planilha quando "
-                                                                 "você tocar em 🔁 Refazer com as decisões.")
+                                                                 "você tocar em 🔄 Refazer decisões.")
         else:
             pedir_texto_decisao(digitos, rev, i, {"j": "m"}.get(sub, sub))
     elif acao == "od" and sub == "gen":

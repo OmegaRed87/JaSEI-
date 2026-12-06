@@ -2130,11 +2130,13 @@ def revisao_markdown(numero):
     campos = campos_assunto_processo(numero, dados=reg, analise=a, completo=True)
     ident = " - ".join(filter(None, (f"**{numero}**", *(campos or ())[:2])))
     titulo = "Revisão da saída" if rev.get("contexto") == "saida" or rev.get("tramite") else "Revisão processual"
+    conformidade = f"{conf} %" if conf is not None else "Sem dados"
+    cobertura = f"{cob} %" if cob is not None else "Sem dados"
     md = [f"# {titulo}", "", ident, "",
           f"- Contexto: {rev.get('contexto', 'processo')} · checklist: {rev.get('checklist', '')}",
           f"- Revisado em: {rev.get('revisado_em', '')}",
-          f"- **Conformidade:** {conf if conf is not None else '—'}% · **Cobertura:** {cob if cob is not None else '—'}%", "",
-          "| Status | Eixo | Item | Evidência | Norma | Comentário |", "|---|---|---|---|---|---|"]
+          f"- **Conformidade:** {conformidade} · **Cobertura:** {cobertura}", "",
+          "| Situação | Eixo | Item | Evidência | Norma | Comentário |", "|---|---|---|---|---|---|"]
     for i in itens:
         md.append("| " + " | ".join(str(x).replace("|", "/").replace("\n", " ") for x in (
             ICONE_STATUS[i["status"]], i.get("eixo", ""), i.get("item", ""), i.get("evidencia", ""),
@@ -2461,7 +2463,7 @@ FILTROS_RAPIDOS = {             # filtros dos botões (não dependem de palavras
     "@nao_vis": ("📩 Não visualizados", lambda v: v.get("_nao_vis")),
     "@fora": ("📤 Fora da competência", lambda v: bool(v.get("_fora_comp"))),
     "@sem_atribuicao": ("⭕ Sem atribuição", lambda v: not atribuido(v)),
-    "@novos": ("✨ Novos e recém-chegados", lambda v: v["Situação"].startswith(("Novo", "Recém"))),
+    "@novos": ("🆕 Novos e recém-chegados", lambda v: v["Situação"].startswith(("Novo", "Recém"))),
     "@andamento": ("📝 Com andamento novo", lambda v: v["_andamento"]),
     "@30dias": ("⏱️ Há mais de 30 dias", lambda v: v["_dias"] > 30),
     "@assinar": ("✍️ Aguardando assinatura", lambda v: bool(v.get("_assinar"))),
@@ -2924,10 +2926,10 @@ def desempenho_unidade(dias=30):
     atrib = [v for v in caixa if atribuido(v)]
     antigos = sum(1 for v in atrib if v["Dias atribuído"].isdigit() and int(v["Dias atribuído"]) > 30)
     tempos = [t for lista in tempos_ate_enviar(dias).values() for t in lista]
-    linhas = [f"🏢 <b>Estatísticas da {un()}</b> · últimos {dias} dias", "",
+    linhas = [f"📍 <b>Estatísticas da {un()}</b> · últimos {dias} dias", "",
               f"📥 {plural(len(caixa), 'processo')} na caixa agora",
               f"📌 {len(atrib)} atribuídos" + (f" ({antigos} há mais de 30 dias)" if antigos else ""),
-              f"🧾 {len(eventos)} movimentações dos servidores no SEI",
+              f"📋 {len(eventos)} movimentações dos servidores no SEI",
               "  ".join(f"{i} {cont[c]} {r}" for c, i, r, _ in ACOES if cont.get(c)) or "Nenhuma ação registrada no período."]
     if tempos:
         linhas.append(f"⏳ {round(sum(tempos) / len(tempos))} dias, em média, da chegada à unidade até o envio "

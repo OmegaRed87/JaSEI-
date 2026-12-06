@@ -45,7 +45,7 @@ class PensarRoteamento(unittest.TestCase):
         processo.assert_called_once_with(f"/processo {OUTRO}")
         turno.assert_not_called()
         self.assertIsNone(PJ.em_conversa(CHAT))
-        self.enviar.assert_called_once_with(f"🚪 Conversa sobre {NUMERO} encerrada.", chat=CHAT)
+        self.enviar.assert_called_once_with(f"💬 Conversa sobre {NUMERO} encerrada.", chat=CHAT)
 
     def test_mesmo_processo_vai_para_a_conversa(self):
         with patch.object(PJ, "receber", create=True) as receber:

@@ -105,7 +105,7 @@ class PainelBotTests(unittest.TestCase):
 
     def test_botao_painel_nas_telas(self):
         self.assertIn("pg:meu", self.botoes_de("ajuda"))
-        self.assertIn("pg:meu", self.botoes_de("desempenho"))
+        self.assertIn("pg:acessos", self.botoes_de("sistema"))
         with patch.object(A, "ENDERECO_PUBLICO", ""):
             sei_bot.US.cmd_painel()
         self.assertIn("pg:meu", json.dumps(self.env[-1][1]["botoes"]))

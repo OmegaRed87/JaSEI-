@@ -87,7 +87,7 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | pacote de instrução | **pacote de instrução** | Conjunto de minutas da fase interna da licitação, redigidas em sequência. |
 | nível (admin, diretor, gerente, servidor, observador) | **nível de acesso**: Administrador, Diretor, Gerente, Servidor, Observador | Sem emoji no nome do nível. |
 | plano, cota, janela, teto, semana | **limite de uso do Claude** (administrador: "limite de 5 h", "limite semanal") | Só o administrador vê números de consumo. |
-| kill switch, finalizar tudo | **interromper tudo** (botão `🛑 Finalizar tudo`) | Para todas as tarefas e trava o Já SEI! até liberar. |
+| kill switch, finalizar tudo | **interromper tudo** (botão `🛑 Parar TUDO`) | Para todas as tarefas e trava o Já SEI! até liberar. |
 | rotina noturna | **rotina da noite** | Varredura completa e análises de 00:00 às 07:00 (dias úteis). |
 | Chrome, navegador do robô | **navegador do SEI** | O Chrome que o Já SEI! usa para ler o SEI. |
 | sessão do SEI | **login no SEI** | "O login no SEI caiu", não "a sessão expirou". |
@@ -116,62 +116,37 @@ exceção: é nome de botão); decorativos saem; o mesmo emoji sempre com o mesm
 
 | Emoji | Significado | Emoji | Significado |
 |---|---|---|---|
-| ✅ | concluído, confere, escolhido | 📌 | acompanhar, palavras monitoradas |
-| ⚠️ | atenção, alerta, conferir | 👤 | pessoa, usuário, servidor, responsável, equipe |
-| ❌ | erro, não confere, falta | 📍 | caixa/unidade em que você está, trocar caixa |
-| ❔ | não verificável, sem dado | 🔎 | buscar, pesquisar, revisão processual |
-| ⏳ | em andamento, aguardando, situação | 🔄 | atualizar do SEI, varredura, verificação |
-| 🛑 | parar, interromper, limite esgotado | 🧠 | análise, triagem |
-| 🔒 | sem permissão, restrito, administração | 🔬 | análise aprofundada |
-| 🔑 | entrar (login), senha, liberar | 📝 | minuta, redigir, corrigir, observação |
-| 🏠 | início | ✍️ | assinatura (assinar, assinado) |
-| ◀️ ▶️ | anterior/voltar, próximo | 📤 | enviar, criar no SEI, saída da unidade |
-| ✖️ | cancelar, limpar, remover | 💬 | Pergunte ao Já SEI!, mensagem, aviso |
-| 📥 | caixa | 📊 | relatório, desempenho, planilha, consumo |
-| 📄 | processo, cartão | 📰 | Diário Oficial |
-| 📎 | documento, anexo, arquivo, baixar | 📅 | data, prazo, agenda, afastamento |
-| 📋 | novidades, lista, painel, histórico, registro | 🌙 | rotina da noite |
-| 🆕 | novo, não visualizado | 📐 | projeto, desenho, conferência técnica |
-| ⚖️ | norma, fundamentação, MP/Justiça/controle | 🧮 | cálculos |
-| ℹ️ | ajuda, explicação | 💰 | orçamento, preços |
-| 🔴 🟡 🟢 | escala de 3 níveis (alta/média/baixa; ruim/atenção/bom) | | |
+| ✅ | confirmação ou escolha | ⚠️ | alerta |
+| ❌ | erro ou falta | ❔ | sem dado |
+| ⏳ | andamento ou situação | 🛑 | parar |
+| 🔒 | acesso restrito ou administração | 🔑 | login ou senha |
+| 🏠 | início | ◀️ ▶️ | navegar |
+| ✖️ | cancelar ou remover | 📥 | caixa |
+| 🗂️ | processo ou cartão (decisão de 04/12) | 📎 | documento ou baixar |
+| 📋 | lista, pendências, novidades, histórico ou registro | 🆕 | novo ou não visualizado |
+| 👤 | pessoa ou equipe | 📍 | unidade ou caixa ativa |
+| 🔎 | buscar ou revisar | 🔄 | atualizar ou trocar |
+| 🧠 | análise ou IA | 🔬 | análise aprofundada |
+| 📝 | minuta ou redação | ✏️ | corrigir ou editar |
+| ✍️ | assinar | 📤 | enviar ou criar no SEI |
+| 💬 | perguntar ou enviar mensagem | 📊 | relatório, planilha ou painel |
+| 📰 | Diário Oficial | 📅 | data, prazo ou afastamento |
+| 🌙 | rotina da noite | 📐 | projeto ou conferência técnica |
+| 🧮 | cálculos | 💰 | orçamento |
+| ⚖️ | normas | ℹ️ | ajuda |
+| 🔴 🟡 🟢 | escala de prioridade | 📌 | acompanhar |
+| 🏷️ | marcador | | |
 
-São 40. **Marcadores funcionais (não trocar):** ícones das unidades em `unidades/*.json` (📐 GEREST, 💰 GERCON,
+Os ícones 🛣️, 🏗️, 💲 e 🧩 ficam nos botões do submenu **Orçamento…** (recapeamento, projeto, preços e composição).
+O código valida o conjunto em `jasei/menu.py`.
+
+**Marcadores funcionais (não trocar):** ícones das unidades em `unidades/*.json` (📐 GEREST, 💰 GERCON,
 🧭 DIRPPO…), usados por `sei_unidades.rotulo()` e `prefixo_aviso()`; `📐`/`🧮` no início de pendências (gravados
 pelo Claude em `analise.json`, ver CLAUDE.md); `✅ ❌ ⚠️ ❔` da conferência técnica (`sei_relatorio_conferencia`);
 `★` dos atos do Diário; `▰▱` da barra; `→ ↳ •` são tipografia, não emoji.
 
-**Troca dos atuais** (o que não está listado já é do conjunto). "ctx" = depende do sentido, leia a linha.
-
-| Vira | Antigos |
-|---|---|
-| ✅ | ✔️ 👍 🏁 |
-| ⚠️ | 🚨 📡 🛡️(detector de injeção) ❗(ctx: em `texto_conferencia` "❗ a confirmar" ≠ "⚠️ a verificar": usar ❌ para o que entra nas pendências) |
-| ❔ | ❓ ⚪ |
-| ⏳ | ⏱️ ⏸️(espera do limite) 🕐 🕑 🕘 🕛 🕧 ⏰(ctx: prazo → 📅) |
-| 🛑 | ⏹️ ⛔ ✋ |
-| 🔒 | 🚫 🛡️(Administração) ⏸️(acesso suspenso) |
-| 🔑 | 🔐 🔓 🌐(abrir o navegador do SEI) |
-| ◀️ / ▶️ | ⬅️ ↩️ ⏮️ / ➡️ ⏭️ (paginação: "◀️ 1ª", "Última ▶️" não; use "◀️ Primeira", "▶️ Última") |
-| ✖️ | 🗑️ |
-| 📎 | 📂 ⬇️ 📸 🌳 🔗 |
-| 📋 | 📜 🗂️ 🧾 🧭(painel de pendências) |
-| 🆕 | 👁️(não visualizados) |
-| 👤 | 👥 🙋 🪪 🧑‍💼 🏖️ 🔔(pedido de acesso) |
-| 📍 | 🏢 🔁(trocar caixa) 🏛️(órgão) |
-| 🔎 | 🔍 🎯 |
-| 🔄 | 🔁(fora "trocar caixa") ♻️ ⚙️(varrer e analisar) |
-| 🔬 | ✨ |
-| 📝 | ✏️ 📦 ✍️(ctx: só quando é redigir/minuta) |
-| 📤 | 🚪 📨 ↪️ 🏛️(criar no SEI) |
-| 💬 | 📣 |
-| 📊 | 📈 📑 📗 🧭(avaliação dos agentes) |
-| 📰 | 📬 📖(ctx: ler a edição) |
-| 📅 | 🗓️ 📆 🔜 🔚 |
-| ⚖️ | 📘 📚 🏛️(conformidade com a normativa da SEINFRA) |
-| 📐 | 📏 |
-| ℹ️ | 📖(Ajuda, Como funciona) 💡 |
-| remover | 🤖 👋 😊 🙌 👆 👉 👑 ✂️ ⚡ 💤 🙈 🖥️ 🧪 🧹 🩺 ☀️ 🔢 🔹 ⭐ ⬆️ 🔕 ➕ 🛠️ 💼 ⌨️ |
+Nas telas, use 🏛️ para identificar o órgão de origem. O cartão preserva 🙋 para o solicitante, e o alerta
+do detector de injeção conserva 🛡️. As figuras de Clotildo e de análises e relatórios em PDF seguem seus modelos.
 
 ## 7. Trocas globais
 
@@ -181,9 +156,8 @@ pelo Claude em `analise.json`, ver CLAUDE.md); `✅ ❌ ⚠️ ❔` da conferên
 |---|---|---|
 | `⏹️` | `🛑` | botão Parar incluído (o callback `go:parar` fica) |
 | `🔍` | `🔎` | |
-| `✏️` | `📝` | |
 | `📈` | `📊` | `📈 Status` → `⏳ Situação` (botão) |
-| `👥`, `🙋`, `🪪` | `👤` | |
+| `👥`, `🙋`, `🪪` | `👤` | Preserve 🙋 do solicitante no cartão. |
 | `🗓️`, `📆` | `📅` | |
 | `🚪` | `📤` | saída da unidade (sei_resumo.py) |
 | `🗑️ ` | `✖️ ` | |

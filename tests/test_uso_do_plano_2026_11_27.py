@@ -414,8 +414,8 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
             msg2 = N.editar.call_args.args[1]
             self.assertIn(N.ENTRE_ITENS, msg2)
             self.assertIn("🔢 2 chamadas · 2,78 mi tokens", msg2)
-            self.assertIn("📈 0,82 % da semana da Conta 2", msg2)
-            self.assertIn("📈 0,50 % da semana da Conta 1", msg2)
+            self.assertIn("📊 0,82 % da semana da Conta 2", msg2)
+            self.assertIn("📊 0,50 % da semana da Conta 1", msg2)
 
             # Mudança de contexto (dom) → abre nova mensagem
             AN.TOKENS.ultimo = {"tk_entrada": 1000, "tk_gravado": 0, "tk_lido": 0, "tk_saida": 0}

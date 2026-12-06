@@ -324,7 +324,7 @@ class RelerAntesDeAnalisarTests(unittest.TestCase):
     def test_sem_sessao_ou_com_falha_a_pessoa_e_avisada(self):
         rodou, enviar = self.rodar(idade_min=140, sessao=2)
         rodou.assert_not_called()
-        self.assertIn("Não reli o processo", enviar.call_args.args[0])
+        self.assertIn("Não consegui ler o processo no SEI", enviar.call_args.args[0])
         _, enviar = self.rodar(idade_min=140, codigo=6)
         self.assertIn("ocupado", enviar.call_args.args[0])
 

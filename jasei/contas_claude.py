@@ -943,9 +943,9 @@ def tela(msg_id=None, escolher=None):
         else:
             fixo = (d.get("modelos") or {}).get(pid)
             ia = dict(MODELOS_CLAUDE).get(fixo or "") if fixo else "Claude (Opus, Sonnet ou Haiku, conforme a tarefa)"
-        linhas.append(f"    🤖 IA: {N.esc(ia)}")
+        linhas.append(f"    🧠 IA: {N.esc(ia)}")
         botoes.append([N.b(f"{'⏸️ Desligar' if liga else '▶️ Ligar'} slot {n}", f"ccl:gem:{pid}"),
-                       N.b(f"🔁 IA do slot {n}", f"ccl:mods:{pid}")])
+                       N.b(f"🔄 IA do slot {n}", f"ccl:mods:{pid}")])
         i = _identidade_slot(pid, d) if gemini else identidade(pid)
         email_c, org = _curto(i.get("email", "")), i.get("org", "")
         org = "pessoal" if org.endswith("'s Organization") else org   # o nome padrão traz o e-mail inteiro
@@ -977,7 +977,7 @@ def tela(msg_id=None, escolher=None):
         n = _slots(d).index(escolher) + 1
         opcoes = ((d.get("modelos_disp") or {}).get(escolher) or []) if escolher in AG.CONTAS \
             else [m for m, _ in MODELOS_CLAUDE]
-        linhas.append(f"\n🔁 <b>Escolha a IA do slot {n}</b>" + ("" if opcoes else " (o CLI não listou modelos agora)"))
+        linhas.append(f"\n🔄 <b>Escolha a IA do slot {n}</b>" + ("" if opcoes else " (o CLI não listou modelos agora)"))
         atual = AG.modelo(escolher, d) if escolher in AG.CONTAS else (d.get("modelos") or {}).get(escolher, "")
         botoes = []
         for k, m in enumerate(opcoes):
@@ -991,7 +991,7 @@ def tela(msg_id=None, escolher=None):
             botoes.append([N.b(rotulo, f"ccl:mod:{escolher}:{k}")])
         botoes.append([N.b("◀️ Voltar", "ccl:ver")])
     else:
-        botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔁 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
+        botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔄 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
                    [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     markup = {"inline_keyboard": botoes}
     texto = "\n".join(linhas)

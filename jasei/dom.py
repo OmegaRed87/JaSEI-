@@ -243,7 +243,7 @@ def dom_situacao_hoje(dm, e):
                 return t + ("\n" + Q.aviso_limite_usuario() if dom_limite(motivo)
                             else " A leitura automática parou. Tento de novo mais tarde.")
             t = "⚠️" + t[1:] + (f" A leitura automática parou ({N.esc(dom_motivo(e['auto_parou'].get('motivo', ''))[:80])}). Tento de novo "
-                                f"a cada {N.DOM_RETOMAR_MINUTOS} min; para ler já, toque em 📰 Ler a edição agora.")
+                                f"a cada {N.DOM_RETOMAR_MINUTOS} min; para resumir agora, toque em 🧠 Resumir edição.")
         return t
     if not N.DOM_ATIVO:
         return "🛑 A busca automática do Diário Oficial está desligada."
@@ -280,25 +280,25 @@ def dom_tela(msg_id=None, antes=""):
         linhas += ["", "📰 A leitura do dia chega para você" + (f" e para {N.plural(n, 'usuário')}" if n else "") + "."]
     elif u is not None:
         linhas += ["", "📰 <b>Leitura do dia</b>: " + ("chega aqui sozinha quando a edição sai." if u.get("dom_auto")
-                   else "desligada. Toque em 📩 Receber leitura para receber aqui o que importa de cada edição.")]
+                   else "desligada. Toque em 📥 Receber leitura para receber aqui o que importa de cada edição.")]
     linhas += ["", "🔎 <b>Pesquisar</b> procura palavras, nomes ou números na edição (\"aspas\" = expressão exata).",
-               "📰 <b>Ler a edição agora</b> faz na hora a leitura do dia (SEINFRA, servidores e as suas "
+               "🧠 <b>Resumir edição</b> faz na hora a leitura do dia (SEINFRA, servidores e as suas "
                "palavras monitoradas). Se a edição já foi lida, o resultado chega na hora"
                + (", sem usar o limite do Claude." if admin else "."),
                "ℹ️ As leituras pelo Claude leem a edição <b>inteira</b>, ato por ato, e dizem no fim quantas páginas "
                "e atos foram lidos."]
     teclado = []
     if eds:
-        teclado.append([N.b("📰 Ler agora", "dml:ler"), N.b("📋 Resumo", "dmr:geral")])
+        teclado.append([N.b("🧠 Resumir edição", "dml:ler"), N.b("📋 Resumo", "dmr:geral")])
     teclado.append([N.b("📰 Última edição", "dm:ult"), N.b("📅 Outra data", "dm:data")])
     if eds:
-        teclado.append([N.b("🔎 Pesquisar", "dm:busca"), N.b("⬇️ Baixar PDF", "dm:pdf")])
+        teclado.append([N.b("🔎 Pesquisar", "dm:busca"), N.b("📎 Baixar PDF", "dm:pdf")])
     if u is not None:
         teclado.append([N.b("🏷️ Palavras", "dmp:lista"),
-                        N.b("🛑 Parar envio" if u.get("dom_auto") else "📩 Receber leitura", "dm:auto")])
+                        N.b("🛑 Parar envio" if u.get("dom_auto") else "📥 Receber leitura", "dm:auto")])
     elif admin:
         teclado.append([N.b("🏷️ Palavras", "dmp:lista")])
-    teclado.append([N.b("🏠 Início", "aj:inicio")])
+    teclado.append([N.b("◀️ Voltar", "aj:inicio"), N.b("🏠 Início", "aj:inicio")])
     teclado = CM._filtrar(teclado)
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), botoes=teclado)
@@ -386,7 +386,7 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
             k -= 1
     else:
         texto = "\n".join(cab + ["<i>Não aparece" + (" em nenhuma edição guardada." if todas else " nesta edição.") + "</i>"])
-    teclado = [[N.b("🔎 Buscar", "dm:busca")] + ([] if todas else [N.b("📚 Todas edições", f"dm:bt:{ref}")])
+    teclado = [[N.b("🔎 Buscar", "dm:busca")] + ([] if todas else [N.b("📰 Todas as edições", f"dm:bt:{ref}")])
                + [N.b("🏷️ Monitorar", f"dmp:add:{ref}")]]
     teclado.append([N.b("◀️ Diário", "dm:tela"), N.b("🏠 Início", "aj:inicio")])
     N.registrar("/dom", f"busca: {termo[:80]}")
@@ -559,7 +559,7 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
 
 
 def destinatarios_dom():
-    """Usuários que pediram a leitura automática do Diário (📰 Diário › 📩 Receber leitura), além do
+    """Usuários que pediram a leitura automática do Diário (📰 Diário › 📥 Receber leitura), além do
     administrador, que sempre recebe (pedido do Gustavo, 20/10/2026)."""
     chats = []
     for c, u in US.ler_usuarios()["usuarios"].items():
@@ -677,7 +677,7 @@ def _resumo_dom_telegram(texto, limite=3900):
     corpo, rod = (texto[:i_rod], texto[i_rod:]) if i_rod > 0 else (texto, "")
     partes = corpo.split("\n\n")
     for k in range(len(partes) - 1, 0, -1):
-        cand = "\n\n".join(partes[:k]) + f"\n\n… e mais {len(partes) - k} trecho(s): o resumo completo está no arquivo abaixo." + rod
+        cand = "\n\n".join(partes[:k]) + f"\n\n… e mais {N.plural(len(partes) - k, 'trecho')}: o resumo completo está no arquivo abaixo." + rod
         if len(cand) <= limite:
             return cand
     return texto[:limite - 60].rsplit("\n", 1)[0] + "\n\n… resumo completo no arquivo abaixo."
@@ -791,7 +791,7 @@ def dom_palavras(acao="lista", valor="", msg_id=None, quieto=False):
         linhas.append("\n<i>Lista padrão (GEREST e DIRPPO), usada enquanto você não cadastra as suas. Ao incluir ou "
                       "retirar uma palavra, a lista passa a ser sua.</i>")
     if not admin and not (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("dom_auto"):
-        linhas.append("\n<i>Para receber a leitura do dia, toque em 📩 Receber leitura na tela do Diário Oficial.</i>")
+        linhas.append("\n<i>Para receber a leitura do dia, toque em 📥 Receber leitura na tela do Diário Oficial.</i>")
     if admin and e.get("importado_de") and not e.get("importado_avisado"):
         linhas.append("\n<i>Lista trazida do robô antigo do Diário Oficial.</i>")
     bts = [N.b(f"✖️ {i}. {p[:9]}", f"dmp:rm:{i}") for i, p in enumerate(pal, 1)]
@@ -897,7 +897,7 @@ def tratar_botao_dom(acao, resto, msg_id):
             if msg_id:
                 N.editar(msg_id, "📰 Leitura do Diário Oficial: " + ("✅ vai chegar aqui." if arg == "s" else "✖️ não."))
             if arg != "s":
-                N.enviar("✅ Cadastro pronto. Se mudar de ideia, toque em 📩 Receber leitura na tela do Diário. "
+                N.enviar("✅ Cadastro pronto. Se mudar de ideia, toque em 📥 Receber leitura na tela do Diário. "
                          "Mande \"menu\" quando quiser começar.", botoes={"inline_keyboard": [[N.b("🏠 Início", "aj:inicio")]]})
                 import jasei.midia as MI
                 N.em_thread(MI.boas_vindas, N.chat_atual())

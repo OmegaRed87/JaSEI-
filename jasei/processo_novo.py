@@ -220,7 +220,7 @@ def novo_perguntar(nid):
         N.ESPERAS[chat] = {"acao": "novo_interessado", "extra": nid, "ate": time.time() + 1800}
         N.enviar("👤 <b>Interessado</b> (empresa ou pessoa, como está cadastrado no SEI). Se não estiver cadastrado, "
                "aviso e você inclui depois.", html=True,
-               botoes={"inline_keyboard": [[N.b("⏭️ Sem interessado", f"np:si:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")]]})
+               botoes={"inline_keyboard": [[N.b("▶️ Sem interessado", f"np:si:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")]]})
     else:
         novo_pedir_arquivos(nid)
 
@@ -746,7 +746,7 @@ def perguntar_analise_novo(nid):
            "completa, mais rápida (2 a 6 min).\nDepois, mostro as pendências para você manter, justificar ou descartar, "
            "e redijo a análise técnica.", html=True,
            botoes={"inline_keyboard": [[N.b("🔬 Aprofundada", f"np:ap:{nid}"), N.b("🧠 Análise", f"np:as:{nid}")],
-                                       [N.b("⏭️ Agora não", f"np:an:{nid}")]]})
+                                       [N.b("▶️ Agora não", f"np:an:{nid}")]]})
 
 
 def analisar_novo(nid, profunda):
@@ -755,7 +755,7 @@ def analisar_novo(nid, profunda):
     if not numero:
         return
     if not AN.pasta_do_processo(numero):
-        N.enviar(f"O processo {numero} ainda não foi lido no SEI. Toque em 🔄 Atualizar do SEI e peça de novo.",
+        N.enviar(AN.aviso_processo_nao_lido(numero), html=True,
                botoes={"inline_keyboard": [[N.b("🔄 Atualizar SEI", f"var:{so_digitos(numero)}")]]})
         return
 

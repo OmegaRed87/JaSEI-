@@ -129,7 +129,7 @@ class ResumoDaNoite(TestCase):
         self.assertTrue(all(c.kwargs["botoes"] is None for c in chamadas[:-1]))
         linhas = chamadas[-1].kwargs["botoes"]["inline_keyboard"]
         self.assertEqual([b["text"] for linha in linhas for b in linha],
-                         ["🔔 Novidades", "🔎 Revisões", "📋 Registro", "📥 Caixa", "🏠 Início"])
+                         ["📋 Novidades", "🔎 Revisões", "📋 Registro", "📥 Caixa", "🏠 Início"])
         self.assertTrue(all(len(linha) <= 2 for linha in linhas))
 
 

@@ -315,7 +315,7 @@ class RodizioTests(unittest.TestCase):
                          "IA: Gemini 4 Hydrogen (XHigh)", "IA: Claude", "Conta: Codex"):
                 self.assertIn(nome, texto)
             teclado = editar.call_args.kwargs["botoes"]["inline_keyboard"]
-            self.assertIn([N.b("⏸️ Desligar slot 5", "ccl:gem:agy2"), N.b("🔁 IA do slot 5", "ccl:mods:agy2")],
+            self.assertIn([N.b("⏸️ Desligar slot 5", "ccl:gem:agy2"), N.b("🔄 IA do slot 5", "ccl:mods:agy2")],
                           teclado)
             CC.tratar_botao("gem:agy2", 42)
             self.assertEqual(CC.ler()["gemini_desligadas"], ["agy2"])
@@ -723,8 +723,9 @@ class IntegracaoTests(unittest.TestCase):
                     patch.object(AN, "instrucao_de", return_value="instrução"), \
                     patch.object(AG, "rodar", return_value=(0, "", Path(d))), \
                     patch.object(AN.RT, "cobertura_suficiente") as cobertura:
-                self.assertEqual(AN.analisar_processo_agora(NUMERO, comando=roteiro, manual=True),
-                                 (False, f"o Gemini terminou sem gravar analise.json; veja {d}/agy.saida"))
+                ok, erro = AN.analisar_processo_agora(NUMERO, comando=roteiro, manual=True)
+                self.assertFalse(ok)   # 2026-12-06.1: texto comum + detalhe técnico do admin
+                self.assertIn(f"o Gemini terminou sem gravar analise.json; veja {d}/agy.saida", erro)
                 cobertura.assert_not_called()
 
     def test_analise_publicada_preserva_carimbo_e_aplica_calculos(self):

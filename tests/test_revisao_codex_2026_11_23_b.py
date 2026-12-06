@@ -112,7 +112,7 @@ class ProgramacaoTests(unittest.TestCase):
                     estado.write_bytes(continuacao)
                 ok, erro = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md")
                 self.assertFalse(ok)
-                self.assertIn("sem gravar", erro)
+                self.assertIn("terminou sem resultado", erro)
                 self.assertEqual(arq.read_bytes(), original)
                 self.assertEqual(estado.read_bytes() if estado.exists() else None, continuacao)
             N.enviar.assert_not_called()
