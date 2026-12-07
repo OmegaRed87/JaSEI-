@@ -125,6 +125,23 @@ class MensagemDoDiaTests(unittest.TestCase):
         self.assertFalse(N._arq_adiadas().exists())
         self.assertEqual(list((self.base / "estado" / "_adiadas_bom_dia").iterdir()), [])
 
+    def test_aviso_de_norma_vai_com_o_bom_dia_so_para_a_caixa_afetada(self):
+        import jasei.avisos_norma as AV
+        pdf = self.base / "in.pdf"
+        pdf.write_bytes(b"%PDF")
+        self.assertTrue(AV.adicionar("in4", ["GERCON"], "📢 IN 4", [pdf], "IN 4"))
+        self.assertFalse(AV.adicionar("in4", ["GERCON"], "de novo"))                      # uma vez só
+        textos, docs = [], []
+        caixas = {101: ["GEREST"], 102: ["GERCON"]}
+        with patch.object(US, "unidades_do_chat", side_effect=lambda c: caixas[c]), \
+                patch.object(N, "enviar", side_effect=lambda t, chat=None, **k: textos.append((chat, t)) or 1), \
+                patch.object(N, "api", side_effect=lambda m, d, **k: docs.append(d["chat_id"])):
+            self.assertEqual(AV.enviar_para(101, AGORA.date()), 0)
+            self.assertEqual(AV.enviar_para(102, AGORA.date()), 1)
+            self.assertEqual(AV.enviar_para(102, AGORA.date()), 0)                        # já entregue
+        self.assertEqual(textos, [(102, "📢 IN 4")])
+        self.assertEqual(docs, [102])
+
     def test_servidor_sem_atribuidos(self):
         msg, = MD.montar(101, AGORA)
         self.assertIn("Nenhum processo da caixa está atribuído a você.", msg)

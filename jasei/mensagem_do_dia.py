@@ -203,6 +203,11 @@ def enviar_mensagens(agora):
                         break
                     progresso[chave] = "enviada" if indice == len(mensagens) else indice
                     gravar_atomico(arquivo, json.dumps({"dia": dia, "chats": progresso}), modo=0o600)
+                    if progresso[chave] == "enviada":       # 2026-12-07.5 (dono): mudança normativa da caixa, junto
+                        try:
+                            AV.enviar_para(chat, agora.date())
+                        except Exception as e:
+                            N.evento("erro", onde="avisos de norma", erro=repr(e)[:300])
                     if progresso[chave] == "enviada" and dia == N.MIDIA_JUNTO_NO_DIA:   # pedido do dono: 1 vez só
                         import jasei.midia as MI
                         MI.enviar_video(chat)
@@ -244,3 +249,4 @@ def mensagem_do_dia_relogio(agora):
 
 # --- importações em ciclo, no fim de propósito ---
 import jasei.pensar_ponto as PZ  # noqa: E402
+import jasei.avisos_norma as AV  # noqa: E402
