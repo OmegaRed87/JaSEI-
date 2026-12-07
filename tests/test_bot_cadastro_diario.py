@@ -90,6 +90,17 @@ class CadastroDiarioTests(unittest.TestCase):
             self.assertTrue(MI.enviar_video(555))
         self.assertEqual([d["video"] for d in enviados], ["FID_FUNC", "FID_INST"])
         self.assertIn("funções", enviados[0]["caption"])
+        self.assertIn("Conheça o Já SEI!", enviados[1]["caption"])
+        self.assertTrue(all(len(d["caption"]) <= 1024 for d in enviados))   # limite de legenda do Telegram
+
+    def test_ajuda_tem_botao_do_video_das_funcoes(self):
+        import jasei.midia as MI
+        from jasei import menu as MN
+        dados = [b["callback_data"] for linha in MN.MENUS["ajuda"][1] for b in linha]
+        self.assertIn("aj:video_funcoes", dados)
+        with patch.object(MI, "enviar_video", return_value=True) as v, patch.object(MI.N, "chat_atual", return_value=555):
+            MI.botao_video("funcoes")
+        v.assert_called_once_with(555, "funcoes")
 
     def test_nome_retirado_nao_volta(self):
         sei_bot.US.conceder(555, "servidor", "Ana Maria Souza", por="aprovado por você", gerencia="GEREST",

@@ -61,10 +61,10 @@ class MenusVisuaisTests(unittest.TestCase):
             # Sete ações comuns antecedem a parada isolada e o rodapé.
             "admin": ([2, 2, 2, 1, 1, 1], [1]),
             "sistema": ([2, 2, 2, 1, 2], None),
-            "ajuda": ([2, 2, 1], [2, 2, 1]),
+            "ajuda": ([2, 2, 2], [2, 2, 2]),
             "acoes": ([2, 2, 2, 2], [2, 2, 2]),
             "comandos": ([2], [2]),
-            "sistema:ajuda": ([2, 2, 2], None),
+            "sistema:ajuda": ([2, 2, 1, 2], None),
         }
         self.assertEqual(set(esperados), set(MN.MENUS) - {"guia1", "guia2", "guia3"} | {"sistema:ajuda"})
         with (patch.object(US, "sem_caixa", return_value=False),

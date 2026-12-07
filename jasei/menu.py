@@ -196,7 +196,7 @@ MENUS = {
     "ajuda": ("ℹ️ <b>Ajuda</b>\n\nO <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA (Prefeitura de Goiânia).\n"
               "Autoria: <b>Gustavo de Lemos Nunes</b>, SEINFRA/GEREST.",
               [[N.b("ℹ️ Como funciona", "aj:guia1"), N.b("📋 Comandos", "aj:comandos")],
-               [N.b("ℹ️ Vídeo do Já SEI!", "aj:video")],
+               [N.b("ℹ️ Vídeo do Já SEI!", "aj:video"), N.b("ℹ️ Vídeo das funções", "aj:video_funcoes")],
                [N.b("📊 Painel web", "pg:meu")],
                [N.b("🏠 Início", "aj:inicio")]]),
     # 2026-12-06.1 (dono): a tela Atualizar reúne somente operações.

@@ -471,6 +471,9 @@ def tratar_botao(cq):
     if dado == "aj:video":                       # 🎬 vídeo institucional (Ajuda)
         import jasei.midia as MI
         N.em_thread(MI.botao_video)
+    elif dado == "aj:video_funcoes":             # 🎬 tutorial das funções (Ajuda)
+        import jasei.midia as MI
+        N.em_thread(MI.botao_video, "funcoes")
     elif acao == "aj":                           # menus da ajuda: edita a mesma mensagem
         MN.mostrar_menu("desempenho" if resto == "estatisticas" and nivel == "admin" else resto, msg_id)
     elif acao == "cx" and resto.partition(":")[0] in ("continuar", "encerrar"):

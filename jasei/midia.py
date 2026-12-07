@@ -8,8 +8,15 @@ from jasei import nucleo as N
 PACOTE_MARCAS = "jasei_marcas_by_jasei_bot"
 FIGURINHA_INDICE = 2                       # bandeira de Goiânia → marca da Prefeitura → logo do Já SEI!
 # qual: (arquivo em midia/, legenda, chave do file_id no cache)
-VIDEOS = {"institucional": ("video_institucional.mp4", "Vídeo Já SEI!", "video"),
-          "funcoes": ("video_funcoes.mp4", "🎬 As funções do Já SEI!: um tour pelos botões e por como ele trabalha", "video_funcoes")}
+# 2026-12-07.1 (dono): cada vídeo vai com um texto sobre ele
+VIDEOS = {"institucional": ("video_institucional.mp4",
+                            "🎬 <b>Conheça o Já SEI!</b>\n\nO assistente das caixas do SEI da SEINFRA: todos os dias ele lê "
+                            "os processos da sua unidade e organiza tudo em cartões aqui no Telegram, para você decidir "
+                            "com segurança.", "video"),
+          "funcoes": ("video_funcoes.mp4",
+                      "🎬 <b>As funções do Já SEI!</b>\n\nUm tour de 3 minutos pelos botões: Caixa, cartão do processo, "
+                      "Produzir documento, Novidades, Pendências, Situação, Diário, Buscar, Pergunte, Estatísticas e "
+                      "Ajuda. No fim, um desafio rápido.\n\nPara rever: ℹ️ Ajuda → ℹ️ Vídeo das funções", "video_funcoes")}
 
 
 def arquivo_video(qual="institucional"):
@@ -66,7 +73,7 @@ def boas_vindas(chat):
     enviar_figurinha(chat)
 
 
-def botao_video():
-    """Botão 🎬 da Ajuda: manda o vídeo para quem pediu."""
-    if not enviar_video(N.chat_atual()):
+def botao_video(qual="institucional"):
+    """Botões 🎬 da Ajuda: manda o vídeo para quem pediu."""
+    if not enviar_video(N.chat_atual(), qual):
         N.enviar("⚠️ Não consegui enviar o vídeo agora. Tente de novo em alguns minutos.")
