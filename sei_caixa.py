@@ -89,7 +89,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import sei_unidades
-from sei_texto import slug  # noqa: E402
+from sei_texto import documento_editavel, documento_interno, slug  # noqa: E402
 from sei_texto import so_digitos  # noqa: E402
 
 from playwright import async_api
@@ -1859,7 +1859,7 @@ def cache_valido(t, *, leve=False):
     """True se o texto em cache não precisa ser relido: documento interno assinado,
     anexo (PDF externo), digitalizado ou arquivo em formato não legível. Documento
     interno do SEI ainda sem assinatura pode ser editado, então é relido."""
-    if not t:
+    if not t or t.get("assinado") is False:
         return False
     tipo, texto = t.get("tipo"), t.get("texto", "").lower()
     if t.get("conversao_pendente") or (tipo == "pdf" and t.get("texto", "").startswith(OCR_ADIADO)):
@@ -1916,7 +1916,7 @@ def renovar_anexos(t):
 def docs_pendentes(docs, *, leve=False):
     """Documentos da árvore que precisam ser abertos no navegador."""
     return [d for d in docs if not d["riscado"] and not d.get("pular")
-            and not cache_valido(ler_cache(d["id"]), leve=leve)]
+            and (documento_editavel(d) or not cache_valido(ler_cache(d["id"]), leve=leve))]
 
 
 def coletado_em_outra_caixa(docs):
@@ -1943,7 +1943,7 @@ async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falha
             textos[doc["id"]] = {"tipo": "cancelado", "texto": "[Documento cancelado no SEI.]"}
             continue
         t = ler_cache(doc["id"])
-        if cache_valido(t, leve=leve):
+        if not documento_editavel(doc) and cache_valido(t, leve=leve):
             textos[doc["id"]] = t
             renovar_anexos(t)
         elif doc.get("pular"):               # sem acesso já conhecido e nada mudou na árvore: não abre
@@ -1981,7 +1981,10 @@ async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falha
             seguidos_sem += 1
         else:
             seguidos_sem, lidos = 0, lidos + 1
-        if r.get("tipo") == "nao_lido" and "text/html" in r.get("motivo", ""):
+        if documento_editavel(doc) and r["tipo"] in LIDOS:
+            r = {**r, "assinado": False}
+            gravar_json_atomico(arq_cache, r)
+        elif r.get("tipo") == "nao_lido" and "text/html" in r.get("motivo", ""):
             # 2026-11-09.5: o mesmo anexo vinha como tela do SEI a cada coleta; após 3 tentativas vale o registro
             r["tentativas"] = (ler_cache(doc["id"]) or {}).get("tentativas", 0) + 1
             gravar_json_atomico(arq_cache, r)
@@ -2744,6 +2747,10 @@ def comparar_com_anterior(pasta_dia, regs, sairam=(), total=None, mesclar=False)
             r["novidade"] = "novo na caixa"
             grupos["novo"].append(r)
             continue
+        if r.get("documentos_editados"):
+            r["novidade"] = f"{len(r['documentos_editados'])} documento(s) sem assinatura com texto alterado"
+            grupos["mudou"].append(r)
+            continue
         if r.get("houve_andamento") is False:
             r["novidade"] = "sem andamento"
             grupos["igual"].append(r)
@@ -2766,7 +2773,7 @@ def comparar_com_anterior(pasta_dia, regs, sairam=(), total=None, mesclar=False)
                        f" | de {r.get('remetente_unidade', '')} | {r['novidade']}")
     txt = ([f"Novidades de {pasta_dia.name} (comparado com a coleta de {ref})", "",
             f"NOVOS NA CAIXA ({len(grupos['novo'])}):"] + [linha(r) for r in grupos["novo"]] +
-           ["", f"COM ANDAMENTO NOVO ({len(grupos['mudou'])}):"] + [linha(r) for r in grupos["mudou"]] +
+           ["", f"COM MUDANÇAS ({len(grupos['mudou'])}):"] + [linha(r) for r in grupos["mudou"]] +
            ["", f"SAÍRAM DA UNIDADE ({len(saida_txt)}):"] + saida_txt +
            ["", f"SEM ANDAMENTO DESDE A ÚLTIMA COLETA: {len(grupos['igual'])} processo(s)"])
     item = lambda r: {"numero": r["numero"], "tipo": r.get("tipo", ""), "especificacao": r.get("especificacao", ""),
@@ -2796,7 +2803,7 @@ def comparar_com_anterior(pasta_dia, regs, sairam=(), total=None, mesclar=False)
                            f" | de {r.get('remetente', '')} | {r.get('novidade', '')}")
         txt = ([f"Novidades de {pasta_dia.name} (comparado com a coleta de {dados['comparado_com']})", "",
                 f"NOVOS NA CAIXA ({len(grupos['novo'])}):"] + [linha(r) for r in grupos["novo"]] +
-               ["", f"COM ANDAMENTO NOVO ({len(grupos['mudou'])}):"] + [linha(r) for r in grupos["mudou"]] +
+               ["", f"COM MUDANÇAS ({len(grupos['mudou'])}):"] + [linha(r) for r in grupos["mudou"]] +
                ["", f"SAÍRAM DA UNIDADE ({len(saida_txt)}):"] + saida_txt +
                ["", f"SEM ANDAMENTO DESDE A ÚLTIMA COLETA: {len(grupos['igual'])} processo(s)"])
     gravar_atomico(pasta_dia / "_novidades.txt", "\n".join(txt) + "\n")
@@ -3471,7 +3478,7 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
         return arvore, textos
     if ja_coletado:
         pend = docs_pendentes(docs, leve=leve)
-        if len(pend) <= MAX_DOCS_NAVEGADOR or not usar_pdf:
+        if len(pend) <= MAX_DOCS_NAVEGADOR or not usar_pdf or any(map(documento_editavel, pend)):
             reaproveitados = len([d for d in docs if not d["riscado"]]) - len(pend)
             print(f"      já coletado antes: {reaproveitados} documento(s) do cache, "
                   f"{len(pend)} para abrir no navegador")
@@ -3492,10 +3499,13 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
     if isinstance(m, dict) and m.get("gerado_em"):
         ult = ultimo_andamento(reg.get("andamentos", []))
         if m.get("ids") == ids and (not ult or ult <= datetime.fromisoformat(m["gerado_em"])):
+            if any(map(documento_editavel, docs)):
+                return await obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf,
+                                          ja_coletado=True, leve=leve)
             textos = {}
             for i in ids:
                 textos[i] = ler_cache(i) or m.get("fora", {}).get(i)   # cache truncado = sem cache (relê)
-            if all(t and (leve or not (t.get("conversao_pendente")
+            if all(t and t.get("assinado") is not False and (leve or not (t.get("conversao_pendente")
                                        or t.get("texto", "").startswith(OCR_ADIADO))) for t in textos.values()):
                 for t in textos.values():
                     renovar_anexos(t)
@@ -3511,8 +3521,12 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             gravar_atomico(BASE / "cache_pdf" / f"{slug(numero)}.pdf", dados)
             if not leve:
                 ler_digitalizados(textos, docs, numero)
-            for i, t in textos.items():
-                if t["tipo"] in ("pdf_processo", "digitalizado"):
+            for doc in docs:
+                i = doc["id"]
+                t = textos.get(i)
+                if t and t["tipo"] in ("pdf_processo", "digitalizado"):
+                    if documento_editavel(doc):
+                        t["assinado"] = False
                     gravar_json_atomico((BASE / "cache_docs" / f"{i}.json"), t)
             reg["fonte_textos"] = "PDF do processo gerado pelo SEI"
             fora = [d for d in docs if textos.get(d["id"], {}).get("tipo") == "fora_do_pdf" and not d["riscado"]]
@@ -3570,15 +3584,16 @@ def gravar_documentos(pasta_proc, docs, textos):
             item["situacao_arvore"] = doc["situacao"]
             if doc.get("sigla"):
                 item["sigla"] = doc["sigla"]
-            item["assinado_arvore"] = bool(doc.get("assinado_arvore"))
+        if "assinado_arvore" in doc:
+            item["assinado_arvore"] = doc["assinado_arvore"]
         if t.get("conversao_pendente"):
             item["conversao_pendente"] = True
         if t.get("pulado"):
             item["pulado"] = t["pulado"]
         folha_grande = "[Desenho/prancha" in t.get("texto", "")[:200]
-        icones = [x.get("src", "") for x in (doc.get("icone") or []) if not re.search(r"(join|line|plus|minus)\w*\.gif", x.get("src", ""))]
-        if icones:                               # o 1º ícone é o do próprio documento: interno (editor do SEI) ou externo
-            item["interno"] = "documento_interno" in icones[0] or "documento_cancelado" in icones[0]
+        interno = documento_interno(doc)
+        if interno is not None:
+            item["interno"] = interno
         item["categoria"] = categoria_documento(doc["texto"], t.get("formato", ""), folha_grande, item.get("interno"))
         if folha_grande:
             item["folha_grande"] = True
@@ -3725,7 +3740,7 @@ def pular_pela_ordem(numero):
     if not (pasta / "dados.json").exists() or not conferido or not (pasta / "documentos").exists():
         return None
     prev = _json_de_coleta(pasta / "dados.json")
-    if prev is None or prev.get("leitura_pendente"):
+    if prev is None or prev.get("leitura_pendente") or any(map(documento_editavel, prev.get("documentos", []))):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
     if any(d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu") and not d.get("pulado")
@@ -3762,7 +3777,7 @@ def pode_pular(numero):
     if not _data_de_coleta(conferido) or datetime.now() - _data_de_coleta(conferido) > timedelta(days=VERIFICAR_PARADOS_A_CADA_DIAS):
         return None
     prev = _json_de_coleta(pasta / "dados.json")
-    if prev is None or prev.get("leitura_pendente"):
+    if prev is None or prev.get("leitura_pendente") or any(map(documento_editavel, prev.get("documentos", []))):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
     if any(d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu") and not d.get("pulado")
@@ -4065,8 +4080,7 @@ def marcar_pulos(docs, prev_docs, andamentos, chaves_antes, unidade):
 
 
 async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=False):
-    """Lê o histórico; se não houve andamento desde a última coleta, não baixa nada e
-    reaproveita a coleta anterior. Se houve, atualiza os documentos (PDF do processo)."""
+    """Confere o histórico e relê documentos editáveis mesmo quando não há andamento novo."""
     numero = reg["numero"]
     arvore = await abrir_processo(page, numero, estado)
     if estado.get("pastas_fechadas"):      # documentos da pasta sumiriam e voltariam como novos: fica a coleta anterior
@@ -4112,7 +4126,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
     so_processuais = [c for c in chaves if "atribu" not in c.lower()
                       and not ((m_ := ASSINADO_DOC.search(c)) and m_.group(1) in assinados_robo)]
     completar_leitura = bool(prev_dados.get("leitura_pendente")) and not leve
-    reler = completar_leitura
+    editaveis = {d["id"] for d in docs if documento_editavel(d)}
+    reler = completar_leitura or bool(editaveis)
     pendentes_descartados = False
     if anterior and pasta_ant and (pasta_ant / "dados.json").exists():
         prev_docs = json.loads((pasta_ant / "dados.json").read_text(encoding="utf-8")).get("documentos", [])
@@ -4159,17 +4174,33 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         await fechar_avisos(page)   # 2026-11-26.13: o próximo abre pela Pesquisa Rápida daqui (voltar à caixa custava ~3 s)
         return
 
-    if (anterior and pasta_ant and reler and (not completar_leitura or anterior.get("ids") == ids)
+    if (anterior and pasta_ant and reler and (not (completar_leitura or editaveis) or anterior.get("ids") == ids)
             and not [c for c in so_processuais if c not in set(anterior.get("chaves", []))]):
         reg["andamento_status"] = (f"Sem andamento novo; documentos que não tinham aberto foram tentados de novo "
                                    f"(último andamento em {ult_txt})")
         reg["houve_andamento"] = False
         if completar_leitura:
             reg["andamento_status"] = "Completando a leitura que ficou pendente na coleta leve"
+        elif editaveis:
+            reg["andamento_status"] = "Sem andamento novo; conferindo documentos sem assinatura"
         print(f"      {reg['andamento_status']}")
         ja_coletado = True
         rapido = reg.get("coluna") == "(informado)" or bool(reg.get("acesso_restrito"))
         arvore, textos = await obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado, rapido, leve=leve)
+        for d in prev_dados.get("documentos", []):
+            doc_id = d["id"]
+            t = textos.get(doc_id, {})
+            if doc_id not in editaveis or t.get("tipo") not in LIDOS or not d.get("arquivo"):
+                continue
+            try:
+                antes = (pasta_ant / "documentos" / d["arquivo"]).read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            depois = paginas_do_documento(t["texto"], t.get("paginas"))
+            if antes.split("\n", 2)[-1] != depois + "\n":
+                reg.setdefault("documentos_editados", []).append(doc_id)
+        if reg.get("documentos_editados"):
+            reg["andamento_status"] = "Conteúdo de documento sem assinatura alterado"
         reg["documentos"] = gravar_documentos(pasta_proc, docs, textos)
         copiar_extras(pasta_ant, pasta_proc)
         if (pasta_ant / "analises_docs").is_dir() and pasta_ant.resolve() != pasta_proc.resolve():

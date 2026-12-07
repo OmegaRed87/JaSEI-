@@ -4,7 +4,7 @@ from contextlib import contextmanager, nullcontext
 import functools
 import hashlib
 import sei_unidades
-from sei_texto import so_digitos  # noqa: E402
+from sei_texto import documento_editavel, so_digitos  # noqa: E402
 from sei_arquivo import gravar_atomico
 from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, achar_pasta_relacionada,
                         cobertura_com_lacunas, ler_json, sem_acento_txt)
@@ -877,7 +877,7 @@ def precisa_analisar(numero):
         reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
     except Exception:
         return False
-    return not (pasta / "analise.json").exists() or bool(reg.get("houve_andamento"))
+    return not (pasta / "analise.json").exists() or bool(reg.get("houve_andamento") or reg.get("documentos_editados"))
 
 
 ARQ_CORTES = Path.home() / "diag" / "caixa_preta" / "cortes.jsonl"   # 2026-11-14.4: protocolo com a caixa-preta
@@ -1190,7 +1190,7 @@ RELER_SE_COLETA_MAIS_VELHA_MIN = 10
 
 def reler_antes_de_analisar(numero, painel):
     """Análise pedida por alguém: antes, lê o processo de novo no SEI, para ela enxergar documento ou andamento que
-    entrou depois da última coleta. A coleta de menos de 10 min vale se a leitura estiver em dia.
+    entrou depois da última coleta. A coleta de menos de 10 min vale se estiver completa e sem documentos editáveis.
     Sem sessão ou com o navegador ocupado, usa a última coleta e avisa quem pediu. Roda dentro da tarefa atual."""
     numero = (N.numeros_do_texto(str(numero)) or [N.modulo_resumo().formatar_numero(numero)])[0]
     pasta = pasta_do_processo(numero)
@@ -1199,7 +1199,8 @@ def reler_antes_de_analisar(numero, painel):
         coletado = dados.stat().st_mtime
         # 2026-11-30: uma coleta leve recente ainda pode ter leitura pendente.
         if time.time() - coletado < RELER_SE_COLETA_MAIS_VELHA_MIN * 60:
-            if not json.loads(dados.read_text(encoding="utf-8")).get("leitura_pendente"):
+            coleta = json.loads(dados.read_text(encoding="utf-8"))
+            if not coleta.get("leitura_pendente") and not any(map(documento_editavel, coleta.get("documentos", []))):
                 return
     except (OSError, ValueError, AttributeError, TypeError):
         coletado = 0

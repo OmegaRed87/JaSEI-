@@ -1703,7 +1703,7 @@ def preparar(pasta, baixar=None, limite_total=TEMPO_TOTAL):
             if r.get("parcial"):
                 linhas.append(f"- {rotulo}: {r['parcial']}. documentos/{txt}")
                 continue
-            imgs = sorted(a for a in r["arquivos"] if a.endswith(".png"))
+            imgs = sorted((a for a in r["arquivos"] if a.endswith(".png")), key=lambda a: int(re.search(r"_p(\d+)\.png$", a)[1]) if re.search(r"_p(\d+)\.png$", a) else 0)  # p2 antes de p10
             folhas = ""
             try:
                 m = re.search(r"^Folhas \(layouts\): (.+)$", (pasta_docs / txt).read_text(encoding="utf-8"), re.M)
