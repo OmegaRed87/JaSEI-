@@ -371,7 +371,7 @@ def avisar_pausa_ia(agora, cedo, gemini):
             volta = f"{cedo:%d/%m} às {cedo:%H:%M}"
     ate = f" até {volta}" if volta else ""
     texto = (f"⏳ <b>Claude em pausa{ate}</b> (limite do plano)\n"
-             "🧠 Análises seguem no Gemini\n"
+             "🧠 Análises seguem com outra IA\n"
              "💬 Pergunte e Diário esperam a volta" if gemini else
              f"⏳ <b>IAs em pausa{ate}</b> · a fila retoma sozinha")
     with TRAVA_AVISO_IA:

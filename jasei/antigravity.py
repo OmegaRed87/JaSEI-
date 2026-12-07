@@ -546,13 +546,15 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
     area = None
     inicio, inicio_real, motivo, resultado = None, None, "", "erro"
     escolhido = modelo_pedido or modelo(conta)
+    finalidade = "triagem" if roteiro == "triar-processo.md" else "analise"
+    profundidade = "continuação" if continuacao else "triagem" if finalidade == "triagem" else ""
     chat = 0 if fundo else N.chat_de_ia()
     try:
         # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
         with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
             if not livre or parar():
                 return -3, "Análise interrompida.", area
-            tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else "analise"
+            tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
             processo = f"{sei_unidades.ativa()}:{numero}"
             escopo = "fixa" if modelo_pedido and not fundo else "todas" if N.AGY_MODO == "rodizio" else conta
             if not disponivel(conta):
@@ -649,8 +651,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     motivo = "comando negado"
                     return proc.returncode or 1, "O Antigravity terminou com comando negado.", area
                 # 2026-12-06.8 (dono): a tentativa negada também conta como chamada.
-                N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro, finalidade="analise",
-                         chat=chat, modelo=escolhido, resultado="erro", motivo="comando negado",
+                N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro, finalidade=finalidade,
+                         analise=profundidade, chat=chat, modelo=escolhido, resultado="erro", motivo="comando negado",
                          segundos=round(time.monotonic() - inicio))
                 inicio = None
                 # A próxima tentativa parte dos mesmos arquivos de entrada, sem aproveitar saídas incompletas.
@@ -687,8 +689,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
         if inicio is not None:
             tokens = _tokens_codex(conta, area, inicio_real) if cli == "Codex" else {}
             N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro,
-                     finalidade="analise", chat=chat, modelo=escolhido,
-                     analise="continuação" if continuacao else "",
+                     finalidade=finalidade, chat=chat, modelo=escolhido,
+                     analise=profundidade,
                      resultado="ok" if resultado == "ok" else "erro", motivo=motivo,
                      limite=motivo == "limite do plano", segundos=round(time.monotonic() - inicio), **tokens)
 

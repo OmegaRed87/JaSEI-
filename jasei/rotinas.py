@@ -647,6 +647,10 @@ def _minuciosa_de_fundo(_r, numero, origem, pasta, *, so_gemini=False):
     if N.KILL["ativo"]:
         return "parado"
     if not so_gemini and _cota_minuciosa_de_fundo(origem):
+        if N.AGY_MODO == "rodizio" and (
+                AN.escolher_motor(False, True, N.AGY_MODO, N.AGY_CONTA) in AG.CONTAS
+                or (not AN.achar_claude() and AN.gemini_no_rodizio())):
+            return _minuciosa_de_fundo_gemini(numero, origem)
         resultado = _minuciosa_de_fundo_claude(numero, origem, pasta)
         if resultado != "reservada":
             return resultado
@@ -690,7 +694,8 @@ def _minuciosa_de_fundo_gemini(numero, origem):
     else:
         FUNDO["ultimo_erro"] = erro
         resultado = "erro"
-    # 2026-12-06.8 (dono): a análise de fundo tem autoria automática.
+    # 2026-12-07 (dono): inclui o Codex. O marcador histórico agrupa as chamadas externas
+    # nos relatórios; analisar_processo_agora registra a conta que executou a análise.
     N.evento("minuciosa_" + origem, processo=numero, motor="gemini", finalidade="analise", chat=0, ok=resultado == "ok",
              resultado=resultado, parado=parado, limite=resultado == "limite", segundos=round(time.time() - inicio))
     return resultado
@@ -822,12 +827,14 @@ def laco_fundo():
     while True:
         try:
             if (N.ANALISE_ATIVA and not N.KILL["ativo"] and not ROTINA.get("em_curso") and not MINUC["ativa"] and not FUNDO["atual"]
-                    and not N.tarefa.ocupada() and time.time() >= CM.fundo_pausado_ate() and AN.achar_claude()):
+                    and not N.tarefa.ocupada() and time.time() >= CM.fundo_pausado_ate()
+                    and (AN.achar_claude() or AN.gemini_no_rodizio())):
                 Q.plano_atualizado(N.PLANO_AUTO_MIN)
                 pode_f, motivo_f = Q.fundo_permite()
                 pode_v, motivo_v = (False, "") if pode_f else Q.virada_permite()
                 priorizou_triagem = False
-                if (pode_f or pode_v) and Q.cota_permite(previsto=Q.custo_previsto("analise"))[0]:
+                if (pode_f or pode_v) and (Q.cota_permite(previsto=Q.custo_previsto("analise"))[0]
+                                           or AN.gemini_no_rodizio()):
                     for sigla in CM.unidades_coletadas():
                         chave = ("_triagem_ate", sigla)
                         if time.time() <= falhas.get(chave, 0):

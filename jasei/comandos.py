@@ -758,7 +758,7 @@ def cmd_varrer(texto):
             enviar_resumo(numeros[0], aviso)
             return
         if codigo == 0:
-            analisar = N.ANALISE_ATIVA and N.ANALISAR_APOS_VARREDURA and AN.achar_claude()
+            analisar = N.ANALISE_ATIVA and N.ANALISAR_APOS_VARREDURA and (AN.achar_claude() or AN.gemini_no_rodizio())
             painel.concluir("Caixa lida no SEI. " + ("As novidades vêm a seguir; depois começo a análise." if analisar else
                                                     "As novidades vêm a seguir."))
             enviar_novidades()
@@ -882,7 +882,7 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
             if novas_enviadas and not N.tarefa_interrompida():
                 if R.avisar_relacionados_novos(dia=dia_notificacao) and noite is not None:
                     RT.marcar_completa(noite, notificada=True, dia_dados=dia_notificacao)
-        if not N.tarefa_interrompida() and N.ANALISE_ATIVA and AN.achar_claude():
+        if not N.tarefa_interrompida() and N.ANALISE_ATIVA and (AN.achar_claude() or AN.gemini_no_rodizio()):
             pendentes = None
             if not so_fila and N.ANALISAR_APOS_VARREDURA:
                 pendentes = AN.novidades_pendentes(dia=dia_notificacao) if dia_notificacao else AN.novidades_pendentes()

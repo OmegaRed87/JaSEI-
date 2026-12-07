@@ -160,7 +160,7 @@ class TrocaAutomaticaTests(_Base):
                 aviso = enviar.call_args.args[0]
                 self.assertIn(f"em pausa até {esperado}</b>", aviso)
                 self.assertNotIn(reinicio, aviso)
-                self.assertEqual("🧠 Análises seguem no Gemini" in aviso, gemini)
+                self.assertEqual("🧠 Análises seguem com outra IA" in aviso, gemini)
 
     def test_troca_com_sucesso_nao_aciona_a_espera(self):
         self.rodar({"conta1": "cheia", "conta2": "livre", "conta3": "livre"})
@@ -279,7 +279,7 @@ class AvisoIATests(_Base):
             CC.avisar_pausa_ia(AGORA, cedo, True)
             self.assertEqual(
                 "⏳ <b>Claude em pausa até 11:00</b> (limite do plano)\n"
-                "🧠 Análises seguem no Gemini\n"
+                "🧠 Análises seguem com outra IA\n"
                 "💬 Pergunte e Diário esperam a volta", enviar.call_args.args[0])
             CC._ultima_tentativa = 0.0
             CC.avisar_pausa_ia(AGORA, cedo, True)                 # igual: nada
@@ -350,7 +350,7 @@ class AvisoIATests(_Base):
             self.assertNotIn("CLAUDE_BIN", retorno)
             dono = enviar.call_args.args[0]
             self.assertIn("⚠️ O programa do Claude não abriu no computador do Já SEI!. "
-                          "As análises seguem no Gemini.", dono)
+                          "As análises seguem com outra IA.", dono)
             self.assertIn("\n<code>Claude não encontrado.", dono)
             gemini.assert_called_once_with(so_gemini=True)
             AN.aviso_claude_indisponivel()

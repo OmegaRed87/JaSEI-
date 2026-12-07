@@ -80,6 +80,55 @@ class Minuciosas(unittest.TestCase):
                 abrir.assert_not_called()
                 self.assertNotIn("tarefa_gemini", RT.FUNDO)
 
+    def test_lote_noturno_respeita_escolha_e_cota(self):
+        for motor, permite, individual in [("codex2", True, True), ("claude", False, True), ("claude", True, False)]:
+            with (self.subTest(motor=motor, permite=permite), TemporaryDirectory() as tmp,
+                  patch.object(AN.N, "AGY_MODO", "rodizio"), patch.object(AN, "escolher_motor", return_value=motor),
+                  patch.object(AN, "achar_claude", return_value="claude"),
+                  patch.object(AN.CC, "permite_com_troca", return_value=(permite, "")),
+                  AN.N.usar_tarefa(AN.N.Tarefa()), patch.dict(AN.N.KILL, ativo=False),
+                  patch.object(AN, "dentro_da_rotina", return_value=True), patch.object(AN, "fim_da_noite"),
+                  patch.object(AN, "contar_sem_analise", side_effect=[2, 2, 0]), patch.object(AN.N, "Painel") as painel,
+                  patch.object(AN, "_alvos_pendentes") as pendentes, patch.object(AN.CM, "gerar_planilha_silenciosa"),
+                  patch.object(AN, "gemini_no_rodizio", return_value=True), patch.object(AN, "carimbar_lote"),
+                  patch.object(AN, "instrucao_de", return_value="triagem"),
+                  patch.object(AN, "rodar_claude", return_value=(0, "")) as claude,
+                  patch.object(AN, "analisar_processo_agora", return_value=(True, "")) as analisar):
+                alvos = [(n, Path(tmp) / n) for n in ("1", "2")]
+                pendentes.return_value = alvos
+                AN._analisar_caixa_em_lotes(pular_novidades=True, lote=2, lotes_max=1, na_rotina=True)
+                if individual:
+                    self.assertEqual([c.args[0] for c in analisar.call_args_list], ["1", "2"])
+                    self.assertTrue(all(c.kwargs["comando"] == "triar-processo.md" for c in analisar.call_args_list))
+                    claude.assert_not_called()
+                else:
+                    claude.assert_called_once_with("triagem", painel.return_value, lote_noite=("triagem", alvos, False))
+                    analisar.assert_not_called()
+
+    def test_lote_com_cota_esgotada_retoma_so_pendentes_ate_a_parada(self):
+        with TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            alvos = [(numero, pasta / numero) for numero in ("1", "2", "3")]
+
+            def limite(instrucao, painel, *, lote_noite):
+                destino = alvos[0][1]
+                destino.mkdir()
+                (destino / "analise.json").write_text('{"pedido":"gravado"}')
+                AN.registrar_lote_da_noite(lote_noite, "conta1", 0)
+                return 1, "usage limit"
+
+            with (patch.object(AN, "_lote_individual", return_value=False), patch.object(AN, "instrucao_de"),
+                  patch.object(AN, "rodar_claude", side_effect=limite), patch.object(AN, "carimbar_lote"),
+                  patch.object(AN.N, "evento") as evento, patch.dict(RT.ROTINA, em_curso=True),
+                  patch.object(AN, "gemini_no_rodizio", return_value=True), patch.object(AN, "achar_claude", return_value=""),
+                  patch.object(AN, "analisar_processo_agora", return_value=(True, "")) as analisar):
+                codigo, _ = AN._executar_lote("completa", "", alvos, None, Mock(side_effect=[True, False]))
+                self.assertEqual(codigo, -3)
+                analisar.assert_called_once_with("2", None, comando="analisar-processo.md", so_gemini=True)
+                gravado = evento.call_args_list[0]
+                self.assertEqual((gravado.args[0], gravado.kwargs["conta"], gravado.kwargs["resultado"]),
+                                 ("analise_noite", "conta1", "ok"))
+
     def test_rotina_registra_motivo_se_interrompida_ao_ceder_a_vaga(self):
         tarefa = RT.N.Tarefa()
 

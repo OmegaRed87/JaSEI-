@@ -842,25 +842,30 @@ class IntegracaoTests(unittest.TestCase):
         importar.assert_not_called()
         claude.assert_called_once()
 
-    def test_fundo_sem_cota_restringe_rodizio_a_contas_gemini(self):
-        avaliacoes = [dict(pid="codex", pode=True, reta=True, virada=None, folga=1),
+    def test_aprofundada_de_fundo_usa_codex2_quando_claude_sem_cota(self):
+        avaliacoes = [dict(pid="codex2", pode=True, reta=True, virada=None, folga=1),
                       dict(pid="agy", pode=False, reta=True, virada=None, folga=1),
                       dict(pid="agy2", pode=True, reta=False, virada=None, folga=0.5)]
         with (tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()),
               patch.dict(N.KILL, ativo=False), patch.object(N, "AGY_MODO", "rodizio"),
+              patch.dict(AN.RT.ROTINA, em_curso=False), patch.dict(AN.RT.FUNDO), patch.object(N, "evento") as evento,
+              patch.object(AN.RT, "_cota_minuciosa_de_fundo", return_value=False),
               patch.object(N, "enviar"), patch.object(AN, "pasta_do_processo", return_value=Path(d)),
               patch.object(AN.RT, "estado_parcial", return_value=""),
               patch.object(AN, "_avaliar_gemini_rodizio", return_value=(None, True, avaliacoes)),
               patch.object(AN, "instrucao_de", return_value="instrução"),
-              patch.object(AG, "volta_cota", return_value=None),
-              patch.object(AG, "rodar", return_value=(1, "falha", None)) as agy,
+              patch.object(AN.RT, "cobertura_suficiente", return_value=True), patch.object(AN.RT, "limpar_parcial"),
+              patch.object(AN, "carimbar_modelo"), patch.object(AN, "aplicar_calculos"),
+              patch.object(AG, "rodar", return_value=(0, "", Path(d) / "area")) as agy,
               patch.object(AN, "rodar_claude") as claude):
-            ok, erro = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md",
-                                                   processo_travado=True, so_gemini=True)
-            self.assertFalse(ok)
-            self.assertNotEqual(erro, "reservada")
-            agy.assert_called_once_with(NUMERO, Path(d), "analisar-minucioso.md", conta="agy2",
-                                        painel=None)
+            copia = Path(d) / "area" / NOME
+            copia.mkdir(parents=True)
+            (copia / "analise.json").write_text(json.dumps(dict(ANALISE, profundidade="minuciosa", cobertura={})))
+            self.assertEqual(AN.RT._minuciosa_de_fundo(None, NUMERO, "fundo", Path(d)), "ok")
+            resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_processo",)]
+            self.assertEqual((resultado["conta"], resultado["resultado"]), ("codex2", "ok"))
+            agy.assert_called_once_with(NUMERO, Path(d), "analisar-minucioso.md", conta="codex2",
+                                        painel=None, fundo=True)
             claude.assert_not_called()
 
     def test_rodizio_nao_volta_ao_claude_sem_limite(self):
@@ -923,6 +928,25 @@ class IntegracaoTests(unittest.TestCase):
         self.assertEqual(resultado["modelo"], "Gemini 4 Hydrogen (XHigh)")
         self.assertEqual(resultado["motor"], "agy")
         self.assertIn("analisado_em", resultado)
+
+    def test_triagem_individual_da_noite_importa_e_registra_a_conta(self):
+        with (tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()),
+              patch.dict(N.KILL, ativo=False), patch.dict(AN.RT.ROTINA, em_curso=True),
+              patch.object(N, "AGY_MODO", "rodizio"), patch.object(AN, "escolher_motor", return_value="codex2"),
+              patch.object(AN, "pasta_do_processo", return_value=Path(d)), patch.object(AN, "instrucao_de"),
+              patch.object(AN, "carimbar_modelo"), patch.object(AN, "aplicar_calculos"),
+              patch.object(AG, "rodar", return_value=(0, "", Path(d) / "area")) as rodar,
+              patch.object(AN, "rodar_claude") as claude, patch.object(N, "evento") as evento):
+            copia = Path(d) / "area" / NOME
+            copia.mkdir(parents=True)
+            (copia / "analise.json").write_text(json.dumps(dict(ANALISE, profundidade="triagem")))
+            self.assertEqual(AN.analisar_processo_agora(NUMERO, comando="triar-processo.md"), (True, ""))
+            self.assertEqual(json.loads((Path(d) / "analise.json").read_text())["profundidade"], "triagem")
+            rodar.assert_called_once_with(NUMERO, Path(d), "triar-processo.md", conta="codex2", painel=None)
+            claude.assert_not_called()
+            resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_noite",)]
+            self.assertEqual((resultado["finalidade"], resultado["conta"], resultado["resultado"]),
+                             ("triagem", "codex2", "ok"))
 
     def test_opus_explicito_passa_direto_para_claude(self):
         with tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()), \
