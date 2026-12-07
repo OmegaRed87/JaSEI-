@@ -1259,12 +1259,13 @@ def slot_avulso_permitido(pid, previsto=None):
         return False
     if pid in AG.CONTAS:
         return True
-    return not CC.restricao(pid, agora) and (previsto is None or Q.cota_permite(previsto=previsto, perfil=pid)[0])
+    return not CC.restricao(pid, agora) and Q.cota_permite(previsto=previsto or 0.0, perfil=pid)[0]
 
 
 def preparar_claude_avulso(slot, previsto):
     """Executar dentro da vez do Claude. A cota medida pertence ao perfil ativo."""
-    if not slot_avulso_permitido(slot):
+    previsto = previsto or 0.0
+    if not slot_avulso_permitido(slot, previsto):   # antes de trocar o perfil de todo o robô
         return "Conta sem cota agora."
     if CC.ativo() != slot:
         ok, motivo = CC.usar(slot, por="troca automática")
@@ -1277,6 +1278,7 @@ def preparar_claude_avulso(slot, previsto):
 
 
 def escolher_slot_avulso(excluir=(), previsto=None):
+    CC.atualizar_gemini()   # uso do Gemini/Codex fresco antes de escolher, como no rodízio
     agora, noite = _periodo_avulsa()
     for avaliacao in CC.ordem(agora, incluir_gemini=True, noite=noite):
         pid = avaliacao["pid"]

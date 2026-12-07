@@ -513,8 +513,7 @@ def _classificar_com_slot(slot, nid, anterior, painel):
         classificacao.append({**{k: c.get(k, "") for k in campos}, "arquivo": a["arquivo"], "caminho": a["caminho"]})
     with NOVO_TRAVA:
         atual = ler_novo(nid)
-        if (not atual or (slot in AG.CONTAS and atual != anterior) or
-                any(atual.get(k) != anterior.get(k) for k in ("id", "numero", "arquivos", "classificacao"))):
+        if (not atual or any(atual.get(k) != anterior.get(k) for k in ("id", "numero", "arquivos", "classificacao"))):
             raise ValueError("O pedido mudou durante a classificação.")
         if N.tarefa_interrompida():
             raise ValueError("Tarefa interrompida.")
@@ -525,9 +524,11 @@ def _classificar_com_slot(slot, nid, anterior, painel):
 
 def _classificar_pelo_nome(nid, anterior, motivo):
     with NOVO_TRAVA:
-        if anterior.get("id") != nid or anterior.get("classificacao") or ler_novo(nid) != anterior:
+        atual = ler_novo(nid)
+        if (not atual or atual.get("classificacao")
+                or any(atual.get(k) != anterior.get(k) for k in ("id", "numero", "arquivos"))):
             return False
-        gravar_novo(dict(anterior, classificacao=classificacao_padrao(anterior),
+        gravar_novo(dict(atual, classificacao=classificacao_padrao(atual),
                          aviso_classificacao=f"pelo nome dos arquivos: {motivo}"))
         return True
 

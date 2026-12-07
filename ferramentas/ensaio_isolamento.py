@@ -94,7 +94,8 @@ def isolamento(conta, binario, perfil, area, saida, com_size):
     cmd += ["--bind", perfil, destino]
     if conta == "claude":
         # Conta 1 = pasta padrão, sem CLAUDE_CONFIG_DIR (como env_do_perfil); .claude.json vai como cópia descartável.
-        shutil.copy2(USUARIO / ".claude.json", area / "home/.claude.json")
+        if (USUARIO / ".claude.json").is_file():
+            shutil.copy2(USUARIO / ".claude.json", area / "home/.claude.json")
         for item in ("projects", "history.jsonl", "CLAUDE.md", "todos", "file-history", "shell-snapshots",
                      "session-env", "plugins", "agents", "commands", "skills"):
             if (perfil / item).exists():

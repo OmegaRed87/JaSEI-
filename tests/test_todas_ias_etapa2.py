@@ -33,6 +33,7 @@ class TarefasAvulsas(unittest.TestCase):
         self.addCleanup(remendo.stop)
         self.mock(AG, "HOME", self.raiz)
         self.mock(AN, "slot_avulso_permitido", return_value=True)
+        self.mock(AN.CC, "atualizar_gemini")
         self.mock(AG, "disponivel", return_value=True)
         self.mock(AG, "modelo", return_value="modelo-falso")
         self.mock(AG.N, "evento")
@@ -156,6 +157,27 @@ class TarefasAvulsas(unittest.TestCase):
         classificacao, = novo["classificacao"]
         self.assertNotIn("lixo", classificacao)
         self.assertEqual((classificacao["tipo_sei"], classificacao["caminho"]), ("Ofício", str(arquivo)))
+
+    def test_classificacao_externa_e_pelo_nome_preservam_edicao_concorrente(self):
+        self.imitar_montagens()
+        self.mock(PN, "PASTA_NOVOS", self.raiz)
+        arq = PN.caminho_novo("2")
+        pasta = arq.parent / "arquivos"
+        pasta.mkdir(parents=True)
+        arquivo = pasta / "b.txt"
+        arquivo.write_text("Memorial")
+        anterior = {"id": "2", "arquivos": [{"arquivo": arquivo.name, "caminho": str(arquivo)}]}
+        arq.write_text(json.dumps(dict(anterior, etapa="nova")))   # outra parte do robô mexeu durante a IA
+        self.falso("agy", 'p = Path("novo.json")\nn = json.loads(p.read_text())\n'
+                   'n["classificacao"] = [dict(tipo_sei="Memorial")]\np.write_text(json.dumps(n))')
+        PN._classificar_com_slot("agy", "2", anterior, None)
+        novo = json.loads(arq.read_text())
+        self.assertEqual((novo["etapa"], novo["classificacao"][0]["tipo_sei"]), ("nova", "Memorial"))
+        arq.write_text(json.dumps(dict(anterior, etapa="nova")))
+        self.assertTrue(PN._classificar_pelo_nome("2", anterior, "teste"))
+        novo = json.loads(arq.read_text())
+        self.assertEqual(novo["etapa"], "nova")
+        self.assertTrue(novo["classificacao"])
 
     def test_esgota_slots_e_cancelamento_encerra(self):
         self.cotas(agy=True, codex2=True, conta2=True)
