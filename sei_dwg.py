@@ -135,17 +135,25 @@ def xy(p):
     return (float(p[0]), float(p[1])) if p is not None and len(p) >= 2 else None
 
 
+_NAN = re.compile(r'(":\s*|[\[,]\s*)(-?)(nan|inf)\b')
+
+
+def _sem_nan(t):
+    """O dwgread grava "-nan"/"inf" (texto com altura indefinida), que não é JSON: vira NaN/Infinity, que o json lê."""
+    return _NAN.sub(lambda m: m[1] + ("NaN" if m[3] == "nan" else m[2] + "Infinity"), t)
+
+
 def ler_json_grande(caminho):
     """HEADER e objetos úteis do JSON do dwgread, lido aos poucos: desenho grande passa de 500 MB em JSON e não
     cabe inteiro na memória do Pi. Guarda só os tipos e os campos que o do_json usa."""
     dec = json.JSONDecoder()
     with open(caminho, encoding="latin-1") as f:
-        buf, pos = f.read(BLOCO_JSON), 0
+        buf, pos = _sem_nan(f.read(BLOCO_JSON)), 0
 
         def encher():
             nonlocal buf, pos
             novo = f.read(BLOCO_JSON)
-            buf, pos = buf[pos:] + novo, 0
+            buf, pos = _sem_nan(buf[pos:] + novo), 0   # de novo no buffer todo: um "-nan" cortado no bloco anterior
             if len(buf) > 30 * BLOCO_JSON:
                 raise RuntimeError("JSON do DWG com objeto grande demais ou malformado")
             return bool(novo)
