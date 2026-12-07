@@ -454,7 +454,7 @@ def _achar_pendente(pendentes: list, chat: int, digitos: str) -> dict | None:
     return next((p for p in pendentes if (p["chat"], p["digitos"]) == (chat, digitos)), None)
 
 
-def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=False, em_espera=False) -> None:
+def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=False, em_espera=False, avisar=True) -> None:
     agora = datetime.now()
     caminho = sei_unidades.raiz() / ARQ_PENDENTES
     with _trava_pendentes:
@@ -467,18 +467,25 @@ def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=Fals
             pendentes.append({"chat": chat, "digitos": digitos, "unidade": sei_unidades.ativa(),
                               "texto": texto, "em": agora.isoformat()})
         N._gravar_json_atomico(caminho, pendentes)
+    if not avisar:
+        return
     if tarefa_ocupada:
         aviso = ("⏳ O robô está terminando outra tarefa. Sua mensagem ficou guardada e eu "
                  "respondo assim que ele terminar.")
     elif em_espera:
         aviso = "⏳ Sua mensagem ficou guardada junto com a anterior."
-    elif US.nivel_de(chat) != "admin":
-        N.enviar(PG.aviso_sem_ia(agora), chat=chat, html=True)
-        return
     else:
-        aviso = ("⏳ Sem IA disponível agora. Sua conversa está guardada e "
-                 f"volta {horario_de_volta(agora)}; aviso aqui quando voltar.")
+        aviso, html = _aviso_pendente_sem_ia(chat, agora)
+        N.enviar(aviso, chat=chat, html=html)
+        return
     N.enviar(aviso, chat=chat)
+
+
+def _aviso_pendente_sem_ia(chat, agora):
+    if US.nivel_de(chat) != "admin":
+        return PG.aviso_sem_ia(agora), True
+    return ("⏳ Sem IA disponível agora. Sua conversa está guardada e "
+            f"volta {horario_de_volta(agora)}; aviso aqui quando voltar."), False
 
 
 def _remover_pendente(caminho: Path, pendente: dict) -> None:
@@ -538,16 +545,16 @@ def _retomar_pendentes(agora: datetime) -> None:
                     try:
                         cabe = (not N.KILL["ativo"]
                                 and not N.tarefa.ocupada() and _cota_para_turno())
+                        if not cabe and chat == N.CHAT_ID:
+                            continue                                  # o admin sem vez não segura a fila dos outros
+                        pode_retomar = cabe
+                        if pode_retomar:
+                            resultado = _enviar_turno_pendente(pendente, espera)
+                            if resultado is FP.ENFILEIRADO:
+                                return
+                            pode_retomar = resultado is True
                     finally:
                         N.ATUAL.pedido_admin = admin_anterior
-                    if not cabe and chat == N.CHAT_ID:
-                        continue                                  # o admin sem vez não segura a fila dos outros
-                    pode_retomar = cabe
-                    if pode_retomar:
-                        resultado = _enviar_turno_pendente(pendente, espera)
-                        if resultado is FP.ENFILEIRADO:
-                            return
-                        pode_retomar = resultado is True
         finally:
             if resultado is not FP.ENFILEIRADO:
                 _fim_do_turno(chat)
@@ -690,7 +697,11 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         PG.BASES["perguntas"] += 1
     try:
         cwd, _, atuais, ocultos = PG._base_pronta(chat, consulta, selecionar=(digitos, unidade, relacionados))
-        pasta_proc = cwd / unidade / pasta.parent.name / pasta.name
+        relativo = Path(unidade) / pasta.parent.name / pasta.name
+        pasta_proc = cwd / relativo
+        pasta_extra = ((relativo, pasta) if digitos not in ocultos and
+                       not any((origem.parent.name, origem.name) == (pasta.parent.name, pasta.name)
+                               for origem in atuais.get(unidade, {}).values()) else None)
         if PG._cita_oculto(analise_txt, ocultos):
             analise = {}
         if PG._cita_oculto(resumo, ocultos):
@@ -717,7 +728,8 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         msg = N.enviar(f"{cabecalho}\n\n🔎 Preparando a consulta…", html=False, enriquecer=False)
         resultado = PG.ler_avulsa(slot, previsto, instrucao, cwd, consulta / "pergunta-pensar",
                                    atuais, ocultos, msg, cabecalho, acesso_ok, inicio,
-                                   filtrar_parcial=filtrar_parcial, finalidade="pensar", numero=numero, chat=chat)
+                                   filtrar_parcial=filtrar_parcial, finalidade="pensar", numero=numero, chat=chat,
+                                   pasta_extra=pasta_extra)
     finally:
         with PG.TRAVA_BASE:
             PG.BASES["em_uso"].discard(cwd)
@@ -736,13 +748,19 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         N.editar(msg, US.NEGADO_RESTRITO, html=False)
         return
     if resultado.get("sem_ia"):
-        N.editar(msg, PG.aviso_sem_ia(), html=True)
-        return
-    if resultado.get("falha_avulsa"):
-        N.editar(msg, "🤔 Não consegui responder. Faça a pergunta de novo.", html=False)
+        guardar_pendente(chat, digitos, mensagem, tarefa_ocupada=True, avisar=False)
+        aviso, html = _aviso_pendente_sem_ia(chat, datetime.now())
+        N.editar(msg, aviso, html=html)
         return
     resposta, ponto = separar_ponto(resultado["resposta"])
+    ocultos = set(ocultos) | set(PG.restritos_ocultos(chat, None))
+    if resultado.get("citou_oculto") or PG._cita_oculto(resposta, ocultos) or PG._cita_oculto(ponto or "", ocultos):
+        resposta = "Os dados disponíveis são insuficientes para responder a esta pergunta."
+        ponto = None
     if not resposta:
+        if resultado.get("falha_avulsa") or "codigo" not in resultado:
+            N.editar(msg, "🤔 Não consegui responder. Faça a pergunta de novo.", html=False)
+            return
         codigo, bruto = resultado["codigo"], resultado["bruto"]
         aviso = Q.explicar_claude(codigo or 1, bruto)
         if US.nivel_de(N.chat_atual()) != "admin" and Q.erro_de_cota(bruto):
@@ -750,10 +768,6 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         else:
             N.editar(msg, "🤔 Não consegui responder.\n" + N.sem_tags(aviso), html=False)
         return
-    ocultos = set(ocultos) | set(PG.restritos_ocultos(chat, None))
-    if resultado.get("citou_oculto") or PG._cita_oculto(resposta, ocultos) or PG._cita_oculto(ponto or "", ocultos):
-        resposta = "Os dados disponíveis são insuficientes para responder a esta pergunta."
-        ponto = None
     visiveis = {sigla: {n for n in processos if so_digitos(n) not in ocultos}
                 for sigla, processos in atuais.items()}
     pedacos = PG.formatar_resposta(resposta, limite=3300, caixas=visiveis)

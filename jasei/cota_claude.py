@@ -107,12 +107,16 @@ def registrar_consumo(custo, tipo, *, detalhado=False):
     valor = round(float(custo), 4)
     with COTA_TRAVA:
         c = ler_cota()
-        corte = (agora - timedelta(days=8)).isoformat(timespec="seconds")
-        uso = [u for u in c.get("uso", []) if u[0] >= corte]
-        uso.append([agora.isoformat(timespec="seconds"), valor, tipo])
-        c["uso"] = uso[-3000:]
+        _acrescentar_consumo(c, agora, valor, tipo)
         gravar_cota(c)
     N.evento("cota", etapa="consumo", conta=CC.ativo(), chamada=tipo, consumo=valor, detalhado=detalhado)  # 2026-12-06.8 (dono)
+
+
+def _acrescentar_consumo(c, agora, valor, tipo):
+    corte = (agora - timedelta(days=8)).isoformat(timespec="seconds")
+    uso = [u for u in c.get("uso", []) if u[0] >= corte]
+    uso.append([agora.isoformat(timespec="seconds"), valor, tipo])
+    c["uso"] = uso[-3000:]
 
 
 def uso_desde(t0, c=None):
@@ -570,7 +574,7 @@ def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, 
     return f"{cabecalho}\n\n{corpo}" + (f"{N.ENTRE_ITENS}{rodape}" if rodape else "")
 
 
-def avisar_uso_claude(inicio_ts, tipo, custo, limite):
+def avisar_uso_claude(inicio_ts, tipo, custo, limite, *, perfil=None):
     if not AVISAR_CLAUDE:
         return
     instr = getattr(AN.USO_MODELO, "instrucao", "") or ""
@@ -580,7 +584,7 @@ def avisar_uso_claude(inicio_ts, tipo, custo, limite):
     quem = N.chat_atual()
     modelo = getattr(AN.USO_MODELO, "nome", "") or ""
     agora = datetime.now()
-    conta = CC.ativo()
+    conta = perfil or CC.ativo()
     contexto = _contexto_chamada(tipo, quem)
     item = _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta, agora)
     hoje = agora.date()
@@ -617,24 +621,47 @@ def avisar_uso_claude(inicio_ts, tipo, custo, limite):
             a["msg"] = N.editar(a["msg"], texto, chat=N.CHAT_ID) or a["msg"]
 
 
-def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="outro", *, detalhado=False):
+def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="outro", *, detalhado=False, perfil=None):
+    if perfil is None:
+        return _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado)
+    with CC.TROCA:
+        return _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perfil)
+
+
+def _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perfil=None):
     """Anota o consumo da chamada e a janela do plano: pela mensagem de limite (exata) ou pela 1ª chamada
     do robô (estimada). No limite: bloqueia novas chamadas até o reinício e mede o tamanho da janela/semana."""
-    if CC.trocou_em > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
+    if perfil is None and CC.trocou_em > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
         N.evento("cota", etapa="uso_de_conta_anterior_descartado", conta=CC.ativo(), chamada=tipo, consumo=custo, limite=limite)
         return
-    registrar_consumo(custo, tipo, detalhado=detalhado)
+    ativa = perfil is None or perfil == CC.ativo()
+    if ativa:
+        registrar_consumo(custo, tipo, detalhado=detalhado)
     try:
-        avisar_uso_claude(inicio_ts, tipo, custo, limite)
+        if perfil is None:
+            avisar_uso_claude(inicio_ts, tipo, custo, limite)
+        else:
+            avisar_uso_claude(inicio_ts, tipo, custo, limite, perfil=perfil)
     except Exception as e:
         print(f"(aviso de uso do Claude: {e})")
-    USO_CLAUDE["ts"] = time.time()
+    if ativa:
+        USO_CLAUDE["ts"] = time.time()
     perto = ((PLANO.get("dados") or {}).get("sessao_pct") or 0) >= 0.8
-    if N.PLANO_APOS_ANALISE and N.PLANO_AUTO_MIN and tipo in TIPOS_LER_DEPOIS and (perto or plano_idade_min() >= N.PLANO_DEPOIS_MIN):
+    if ativa and N.PLANO_APOS_ANALISE and N.PLANO_AUTO_MIN and tipo in TIPOS_LER_DEPOIS and (perto or plano_idade_min() >= N.PLANO_DEPOIS_MIN):
         threading.Thread(target=ler_plano_auto, kwargs={"depois": tipo, "consumo": custo}, daemon=True).start()
     agora = datetime.now()
     with COTA_TRAVA:
-        c = ler_cota()
+        if ativa:
+            c = ler_cota()
+        else:
+            arq = _arq_cota_da_conta(perfil)
+            if arq is None:
+                N.evento("erro", onde="registrar_uso_claude", conta=perfil, erro="conta_sem_cota")
+                return
+            c = CC._cota_salva(perfil)
+            if custo is not None:
+                valor = round(float(custo), 4)
+                _acrescentar_consumo(c, agora, valor, tipo)
         if limite:
             reinicio = reset_da_mensagem(saida)
             semanal = bool(re.search(r"week", saida or "", re.I))
@@ -660,12 +687,18 @@ def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="ou
                     c.update(inicio=(reinicio - timedelta(hours=N.JANELA_CLAUDE_H)).isoformat(timespec="minutes"),
                              fim=reinicio.isoformat(timespec="minutes"), fonte=fonte)
                 c.update(bloqueado_ate=reinicio.isoformat(timespec="minutes"), bloqueio="janela")
-        elif not janela_atual(datetime.fromtimestamp(inicio_ts)):
+        elif not janela_atual(datetime.fromtimestamp(inicio_ts), c):
             ini = datetime.fromtimestamp(inicio_ts)
             c.update(inicio=ini.isoformat(timespec="minutes"),
                      fim=(ini + timedelta(hours=N.JANELA_CLAUDE_H)).isoformat(timespec="minutes"),
                      fonte="estimada pela 1ª chamada do robô")
-        gravar_cota(c)
+        if ativa:
+            gravar_cota(c)
+        else:
+            arq.parent.mkdir(parents=True, exist_ok=True)
+            N._gravar_json_atomico(arq, c)
+            if custo is not None:
+                N.evento("cota", etapa="consumo", conta=perfil, chamada=tipo, consumo=valor, detalhado=detalhado)
 
 
 # --- minuciosas de fundo pelo teto diário da semana, nas viradas de janela e na reta final

@@ -2,6 +2,7 @@ import shutil
 import tempfile
 import unittest
 from contextlib import nullcontext
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -62,6 +63,7 @@ class ConversasAvulsas(unittest.TestCase):
         self.mock(PG.N, "com_assunto", side_effect=lambda texto, **kw: texto)
         self.mock(PG.Q, "custo_previsto", return_value=1)
         self.mock(PG.Q, "horario_para_tentar", return_value=None)
+        self.registrar_uso_claude = PG.Q.registrar_uso_claude
         self.uso_claude = self.mock(PG.Q, "registrar_uso_claude")
         ocultos = {OCULTO.replace(".", "").replace("-", "")}
         self.mock(PG, "restritos_ocultos", return_value=ocultos)
@@ -204,3 +206,165 @@ print("Consulte o Regimento.")
         self.assertIn("Codex", final)
         self.assertNotIn("PONTO_CONTESTADO", final)
         self.uso_claude.assert_not_called()
+
+    def pensar(self):
+        self.mock(PJ, "_tem_acesso", return_value=True)
+        self.mock(PJ.sei_unidades, "raiz", return_value=self.app)
+        self.mock(PJ, "_aviso_sem_acesso", return_value="")
+        self.mock(PJ, "_regra_competencias", return_value="Regra de teste")
+        PJ._responder_turno(CHAT, DIGITOS, "Qual é o ponto?", UNIDADE, VISIVEL,
+                           self.principal, self.ordem.return_value[0]["pid"], 1, None)
+
+    def executar_texto(self, texto):
+        return self.mock(AG, "executar_tarefa", return_value=(texto, None))
+
+    def test_recorte_filtra_mapa_e_indices(self):
+        ocultos = PG.restritos_ocultos(CHAT, None)
+        omitido = next(iter(ocultos))
+        caixa = self.base / UNIDADE
+        indices = [caixa / "_mapa.tsv", *(caixa / "dia" / n for n in PG.INDICES_DA_CAIXA)]
+        for indice in indices:
+            indice.write_text(f"Processo\tAssunto\n{VISIVEL}\tvisível\n{omitido}\tinteressado oculto\n")
+        destino = self.raiz / "recorte"
+        destino.mkdir()
+        PG._entradas_leitura(self.base, {UNIDADE: self.processos}, ocultos, destino)
+        for indice in indices:
+            with self.subTest(indice=indice.name):
+                self.assertEqual((destino / indice.relative_to(self.base)).read_text(),
+                                 f"Processo\tAssunto\n{VISIVEL}\tvisível\n")
+                self.assertIn("interessado oculto", indice.read_text())
+
+    def test_pensar_guarda_turno_quando_acabam_os_slots(self):
+        self.mock(PG.US, "nivel_de", return_value="admin")
+        self.mock(PJ, "horario_de_volta", return_value="às 15:45")
+        self.mock(PG, "ler_avulsa", return_value={"resposta": "", "sem_ia": True})
+        self.pensar()
+        pendentes = PJ._ler_pendentes(self.app / PJ.ARQ_PENDENTES)
+        self.assertEqual([p["texto"] for p in pendentes], ["Qual é o ponto?"])
+        self.assertIn("Sua conversa está guardada e volta às 15:45", self.editar.call_args.args[1])
+
+    def test_respostas_avulsas_vazias_recebem_aviso_amigavel(self):
+        explicar = self.mock(PG.Q, "explicar_claude")
+        execucao = self.executar_texto(" \n ")
+        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
+        self.assertIn("Faça a pergunta de novo", self.editar.call_args.args[1])
+        execucao.return_value = ("PONTO_CONTESTADO: competência", None)
+        self.pensar()
+        self.assertIn("Faça a pergunta de novo", self.editar.call_args.args[1])
+        explicar.assert_not_called()
+
+    def test_sucesso_do_claude_com_texto_de_limite_nao_esgota_cota(self):
+        AN.achar_claude.side_effect = None
+        AN.achar_claude.return_value = "claude-falso"
+        self.ordem.return_value = [dict(pid="conta1", pode=True)]
+        self.mock(AN.CC, "ativo", return_value="conta1")
+        self.mock(PG, "comando_leitura")
+        self.mock(PG.Q, "limite_do_plano", return_value=True)
+        self.mock(PG, "rodar_leitura", return_value={
+            "resposta": "Resposta válida", "codigo": 0, "bruto": "weekly limit", "custo": 0.5,
+        })
+        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
+        self.assertIs(self.uso_claude.call_args.args[2], False)
+        self.assertIn("Resposta válida", self.editar.call_args.args[1])
+
+    def test_claude_ausente_ao_montar_comando_tenta_proximo_slot(self):
+        self.mock(AN.CC, "ativo", return_value="conta1")
+        self.ordem.return_value = [dict(pid="conta1", pode=True), dict(pid="agy", pode=True)]
+        AN.achar_claude.side_effect = ["claude-falso", None, None]
+        self.executar_texto("Resposta do Gemini")
+        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
+        self.assertIn("Resposta do Gemini", self.editar.call_args.args[1])
+        self.editar.reset_mock()
+        self.ordem.return_value.pop()
+        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
+        self.assertIn("Sem IA disponível", self.editar.call_args.args[1])
+
+    def test_retomada_mantem_contexto_admin_durante_execucao(self):
+        agora = datetime(2026, 12, 7, 14)
+        relogio = self.mock(PJ, "datetime", wraps=datetime)
+        relogio.now.return_value = agora
+        self.mock(PJ.N, "CHAT_ID", CHAT)
+        self.mock(PJ.sei_unidades, "raiz", return_value=self.app)
+        self.mock(PJ.sei_unidades, "perfis", return_value={UNIDADE: {}})
+        self.enterContext(patch.dict(PJ.N.KILL, ativo=False))
+        self.enterContext(patch.dict(vars(PJ.N.ATUAL), pedido_admin=False))
+        self.enterContext(patch.dict(PJ.RODANDO, clear=True))
+        self.mock(PJ, "_tem_acesso", return_value=True)
+        self.mock(PJ.N.tarefa, "ocupada", return_value=False)
+        self.mock(PJ, "_cota_para_turno", side_effect=lambda *_: PJ.N.pedido_do_admin())
+        self.mock(PJ, "_enviar_turno_pendente",
+                  side_effect=lambda *_: self.assertTrue(PJ.N.pedido_do_admin()))
+        PJ.guardar_pendente(CHAT, DIGITOS, "pergunta", tarefa_ocupada=True)
+        PJ._retomar_pendentes(agora)
+        PJ._enviar_turno_pendente.assert_called_once()
+        self.assertFalse(PJ.N.pedido_do_admin())
+
+    def test_consumo_do_claude_vai_para_perfil_da_chamada_apos_troca(self):
+        q = PG.Q
+        self.uso_claude.side_effect = self.registrar_uso_claude
+        AN.achar_claude.side_effect = None
+        AN.achar_claude.return_value = "claude-falso"
+        self.ordem.return_value = [dict(pid="conta1", pode=True)]
+        ativo = self.mock(AN.CC, "ativo", return_value="conta1")
+        self.mock(PG, "comando_leitura")
+        self.mock(q, "avisar_uso_claude")
+        arq = self.raiz / "cota-conta1.json"
+        self.mock(q, "_arq_cota_da_conta", return_value=arq)
+        self.mock(AN.CC, "_cota_salva", return_value={})
+        consumo_ativo = self.mock(q, "registrar_consumo")
+        self.mock(q, "gravar_cota")
+
+        def ler(*a, **kw):
+            ativo.return_value = "conta2"
+            return {"resposta": "OK", "codigo": 0, "bruto": "", "custo": 0.25}
+
+        self.mock(PG, "rodar_leitura", side_effect=ler)
+        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
+        q._arq_cota_da_conta.assert_called_once_with("conta1")
+        self.assertIn('0.25', arq.read_text())
+        consumo_ativo.assert_not_called()
+
+    def test_recorte_reescreve_caminhos_inclui_processo_e_registra_falha(self):
+        alias = self.raiz / "alias"
+        alias.symlink_to(self.base, target_is_directory=True)
+        self.principal = self.raiz / "fora" / "dia" / VISIVEL
+        self.principal.mkdir(parents=True)
+        (self.principal / "resumo.txt").write_text("Principal")
+        (self.principal / "dados.json").symlink_to(self.principal / "resumo.txt")
+        PG._base_pronta.return_value = (alias, {}, {UNIDADE: {}}, set())
+        montar = PJ.montar_instrucao
+        self.mock(PJ, "montar_instrucao", side_effect=lambda *a: montar(*a) + f"\n{self.base.resolve()}")
+        execucao = self.executar_texto("Resposta")
+
+        def conferir(pid, numero, finalidade, prompt, entradas, **kwargs):
+            self.assertNotIn(str(alias), prompt)
+            self.assertNotIn(str(self.base), prompt)
+            self.assertIn(f"autos/{UNIDADE}/dia/{VISIVEL}", prompt)
+            recorte = entradas[0][0]
+            pasta = recorte / UNIDADE / "dia" / VISIVEL
+            self.assertEqual((pasta / "resumo.txt").read_text(), "Principal")
+            self.assertFalse((pasta / "dados.json").exists())
+            return "Resposta", None
+
+        execucao.side_effect = conferir
+        self.pensar()
+        execucao.assert_called_once()
+        self.mock(PG, "_entradas_leitura", side_effect=OSError("recorte falhou"))
+        self.pensar()
+        self.evento.assert_any_call("erro", onde="recorte_leitura", erro="OSError('recorte falhou')")
+        self.assertIn("Faça a pergunta de novo", self.editar.call_args.args[1])
+
+    def test_citacao_oculta_prevalece_e_interrupcao_guarda_turno(self):
+        self.mock(PG.FiltroParcial, "final_de", return_value=" ")
+        execucao = self.executar_texto(OCULTO)
+        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
+        self.assertIn("não são suficientes", self.editar.call_args.args[1])
+        explicar = self.mock(PG.Q, "explicar_claude")
+        execucao.return_value = ("Resposta filtrada", None)
+        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
+        self.assertIn("Faça a pergunta de novo", self.editar.call_args.args[1])
+        explicar.assert_not_called()
+        interrupcao = self.mock(PG.N, "tarefa_interrompida", side_effect=[False, True])
+        self.pensar()
+        self.assertEqual(interrupcao.call_count, 2)
+        self.assertEqual(PJ._ler_pendentes(self.app / PJ.ARQ_PENDENTES)[0]["texto"], "Qual é o ponto?")

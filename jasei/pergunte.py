@@ -191,48 +191,49 @@ def indices_filtrados(nomes, destino, autorizados=None):
                 break
 
 
+def _publicar_arquivo(origem, alvo, ocultos):
+    if origem.is_symlink() or not origem.is_file():
+        return
+    if origem.name in ("analise.json", "analise_anterior.json"):
+        try:
+            analise = json.loads(origem.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if not isinstance(analise, dict):
+            return
+        analise.pop(CAMPO_SERVIDORES_DONO, None)
+        conteudo = json.dumps(analise, ensure_ascii=False)
+        if not _cita_oculto(conteudo, ocultos):
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            alvo.write_text(conteudo, encoding="utf-8")
+        return
+    if ocultos:
+        with origem.open(encoding="utf-8", errors="replace") as linhas:
+            if any(_cita_oculto(linha, ocultos) for linha in linhas):
+                if origem.suffix != ".txt":
+                    return
+                # Conserva blocos independentes e omite toda a passagem que cita o processo.
+                import itertools
+                linhas.seek(0)
+                alvo.parent.mkdir(parents=True, exist_ok=True)
+                with alvo.open("w", encoding="utf-8") as saida:
+                    for vazio, grupo in itertools.groupby(linhas, key=lambda l: not l.strip()):
+                        bloco = "".join(grupo)
+                        if vazio or not _cita_oculto(bloco, ocultos):
+                            saida.write(bloco)
+                return
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(origem, alvo, follow_symlinks=False)
+    except OSError as erro:
+        if erro.errno != errno.EXDEV:
+            raise
+        shutil.copyfile(origem, alvo, follow_symlinks=False)
+
+
 def _preparar_caixa(destino, atuais, ocultos, *, incluir_analises=True):
     """Publica somente os arquivos textuais previstos, sem seguir atalhos de coleta."""
     destino.mkdir()
-
-    def vincular(origem, alvo):
-        if origem.is_symlink() or not origem.is_file():
-            return
-        if origem.name in ("analise.json", "analise_anterior.json"):
-            try:
-                analise = json.loads(origem.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                return
-            if not isinstance(analise, dict):
-                return
-            analise.pop(CAMPO_SERVIDORES_DONO, None)
-            conteudo = json.dumps(analise, ensure_ascii=False)
-            if not _cita_oculto(conteudo, ocultos):
-                alvo.parent.mkdir(parents=True, exist_ok=True)
-                alvo.write_text(conteudo, encoding="utf-8")
-            return
-        if ocultos:
-            with origem.open(encoding="utf-8", errors="replace") as linhas:
-                if any(_cita_oculto(linha, ocultos) for linha in linhas):
-                    if origem.suffix != ".txt":
-                        return
-                    # Conserva blocos independentes e omite toda a passagem que cita o processo.
-                    import itertools
-                    linhas.seek(0)
-                    alvo.parent.mkdir(parents=True, exist_ok=True)
-                    with alvo.open("w", encoding="utf-8") as saida:
-                        for vazio, grupo in itertools.groupby(linhas, key=lambda l: not l.strip()):
-                            bloco = "".join(grupo)
-                            if vazio or not _cita_oculto(bloco, ocultos):
-                                saida.write(bloco)
-                    return
-        alvo.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.link(origem, alvo, follow_symlinks=False)
-        except OSError as erro:
-            if erro.errno != errno.EXDEV:
-                raise
-            shutil.copyfile(origem, alvo, follow_symlinks=False)
 
     for numero, pasta in atuais.items():
         if numero in ocultos:
@@ -240,7 +241,7 @@ def _preparar_caixa(destino, atuais, ocultos, *, incluir_analises=True):
         alvo = destino / pasta.parent.name / pasta.name
         for nome in ARQUIVOS_DA_PERGUNTA:
             if incluir_analises or nome not in ("analise.json", "analise_anterior.json"):
-                vincular(pasta / nome, alvo / nome)
+                _publicar_arquivo(pasta / nome, alvo / nome, ocultos)
         # 30/11: documentos/*.txt fica de fora: o processo_completo.txt já traz o texto de todos (sei_caixa.py,
         # salvar_textos) e eram 3/4 dos arquivos da pasta (~9 mil hardlinks a cada montagem no cartão SD)
     indices_filtrados(ocultos, destino, atuais.keys() - ocultos)
@@ -392,9 +393,11 @@ def _preparar_pergunta(pergunta, consulta):
     return cwd, instrucao, atuais, ocultos
 
 
-def comando_leitura(instrucao, cwd, consulta):
+def comando_leitura(instrucao, cwd, consulta, *, claude=None):
+    if claude is None:
+        claude = AN.achar_claude()
     negadas = negacoes_leitura(cwd, consulta)
-    cmd = [AN.achar_claude(), "-p", instrucao, "--output-format", "stream-json", "--verbose",
+    cmd = [claude, "-p", instrucao, "--output-format", "stream-json", "--verbose",
            "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence",
            "--add-dir", str((N.BASE / "normas").resolve()),
            "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
@@ -409,25 +412,37 @@ def _comando_pergunta(pergunta, consulta):
     return cmd, {sigla: processos.keys() - ocultos for sigla, processos in atuais.items()}, ocultos, cwd
 
 
-def _entradas_leitura(cwd, atuais, ocultos, destino):
+def _entradas_leitura(cwd, atuais, ocultos, destino, pasta_extra=None):
     # Agrupa os arquivos permitidos em um só bind RO, mesmo com milhares de autos.
     cwd = cwd.resolve()
-    relativos = []
+    indices, autos = [], []
     for sigla, processos in atuais.items():
         caixa = Path(sigla)
-        relativos.append(caixa / "_mapa.tsv")
+        indices.append(caixa / "_mapa.tsv")
         for nome in INDICES_DA_CAIXA:
-            relativos.extend(p.relative_to(cwd) for p in (cwd / caixa).glob(f"*/{nome}"))
+            indices.extend(p.relative_to(cwd) for p in (cwd / caixa).glob(f"*/{nome}"))
         for chave, origem in processos.items():
             if so_digitos(chave) not in ocultos:
                 pasta = caixa / origem.parent.name / origem.name
-                relativos.extend(pasta / nome for nome in ARQUIVOS_DA_PERGUNTA)
+                autos.extend(pasta / nome for nome in ARQUIVOS_DA_PERGUNTA)
         (destino / caixa).mkdir()
-    for relativo in relativos:
+
+    indices = dict.fromkeys(indices)
+    if pasta_extra is not None:
+        relativo, origem = pasta_extra
+        if not origem.is_symlink() and not any(p.is_symlink() for p in origem.parents):
+            for nome in ARQUIVOS_DA_PERGUNTA:
+                _publicar_arquivo(origem / nome, destino / relativo / nome, ocultos)
+    for relativo in dict.fromkeys((*indices, *autos)):
         origem = cwd / relativo
-        if origem.is_file() and origem.resolve() == origem.absolute():
-            alvo = destino / relativo
-            alvo.parent.mkdir(parents=True, exist_ok=True)
+        if not origem.is_file() or origem.is_symlink() or any(p.is_symlink() for p in origem.parents):
+            continue
+        alvo = destino / relativo
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        if ocultos and relativo in indices:
+            with origem.open(encoding="utf-8") as entrada, alvo.open("w", encoding="utf-8") as saida:
+                saida.writelines(linha for linha in entrada if not _cita_oculto(linha, ocultos))
+        else:
             os.link(origem, alvo, follow_symlinks=False)
 
 
@@ -439,7 +454,7 @@ def aviso_sem_ia(agora=None):
 
 
 def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, cabecalho,
-               acesso_ok, inicio, *, finalidade, numero="", chat=None, filtrar_parcial=None):
+               acesso_ok, inicio, *, finalidade, numero="", chat=None, filtrar_parcial=None, pasta_extra=None):
     def tentativa(pid):
         if not acesso_ok():
             return {"resposta": "", "acesso_revogado": True}
@@ -447,31 +462,47 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
             N.editar(msg, f"{cabecalho}\n\n🔎 Consultando os arquivos…", html=False, so_editar=True, enriquecer=False)
             normas = (N.BASE / "normas").resolve()
             prompt = instrucao.replace(str(normas), "normas").replace(str(N.BASE / "normas"), "normas")
-            prompt = prompt.replace(str(cwd), "autos")
+            prompt = prompt.replace(str(cwd.resolve()), "autos").replace(str(cwd), "autos")
             modelo = AG.nome_modelo(pid, AG.modelo(pid))
             if AG.eh_codex(pid):
                 modelo = f"Codex {modelo}"
             else:
                 modelo = re.sub(r"^Gemini \d+ ", "Gemini ", modelo).split(" (", 1)[0]
-            with tempfile.TemporaryDirectory(prefix="pergunta-recorte-", dir=cwd.parent) as tmp:
+            try:
+                temporaria = tempfile.TemporaryDirectory(prefix="pergunta-recorte-", dir=cwd.parent)
+            except OSError as erro:
+                N.evento("erro", onde="recorte_leitura", erro=repr(erro))
+                raise
+            with temporaria as tmp:
                 recorte = Path(tmp)
-                _entradas_leitura(cwd, atuais, ocultos, recorte)
+                try:
+                    _entradas_leitura(cwd, atuais, ocultos, recorte, pasta_extra)
+                except (OSError, ValueError) as erro:
+                    N.evento("erro", onde="recorte_leitura", erro=repr(erro))
+                    raise
                 texto, _ = AG.executar_tarefa(pid, numero, finalidade, prompt,
                                               [(recorte, "autos"), (normas, "normas")], texto_final=True)
-            texto = texto.strip()
-            return {"resposta": FiltroParcial(ocultos).final_de(texto), "citou_oculto": _cita_oculto(texto, ocultos),
-                    "modelo": modelo, "falha_avulsa": not texto}
-        cmd = comando_leitura(instrucao, cwd, consulta)
+            if N.tarefa_interrompida():
+                return {"interrupcao": "durante"}
+            resposta = FiltroParcial(ocultos).final_de(texto).strip()
+            return {"resposta": resposta, "citou_oculto": _cita_oculto(texto, ocultos),
+                    "modelo": modelo, "falha_avulsa": not resposta}
+        claude = AN.achar_claude()
+        if not claude:
+            raise AG.SlotIndisponivel("Claude indisponível")
+        cmd = comando_leitura(instrucao, cwd, consulta, claude=claude)
         resultado = rodar_leitura(cmd, cwd, msg, cabecalho, ocultos, acesso_ok, inicio=inicio,
                                   finalidade=finalidade, chat=chat, filtrar_parcial=filtrar_parcial,
                                   slot_avulso=pid, previsto=previsto)
         if not resultado.get("interrupcao"):
             codigo, bruto = resultado["codigo"], resultado["bruto"]
             if codigo != -3:
-                Q.registrar_uso_claude(resultado.get("inicio_ia", inicio), bruto, Q.limite_do_plano(bruto),
-                                       resultado["custo"], finalidade, detalhado=True)
+                Q.registrar_uso_claude(resultado.get("inicio_ia", inicio), bruto,
+                                       bool(codigo) and Q.limite_do_plano(bruto),
+                                       resultado["custo"], finalidade, detalhado=True, perfil=pid)
             try:
-                AN.verificar_claude_avulso(codigo, bruto)
+                if codigo != 0:
+                    AN.verificar_claude_avulso(codigo, bruto)
             except AG.SlotIndisponivel:
                 N.editar(msg, f"{cabecalho}\n\n🔎 Preparando a consulta…", html=False, so_editar=True, enriquecer=False)
                 raise
@@ -600,7 +631,7 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
     if inicio_ia is not None:
         N.evento("chamada_ia", finalidade=finalidade, chat=N.chat_de_ia() if chat is None else chat,
                  conta=conta, modelo=modelo, consumo=custo, segundos=round(time.time() - inicio_ia),
-                 resultado="ok" if codigo == 0 else "erro", limite=(bool(codigo) or bool(slot_avulso)) and Q.limite_do_plano("\n".join(bruto)),
+                 resultado="ok" if codigo == 0 else "erro", limite=bool(codigo) and Q.limite_do_plano("\n".join(bruto)),
                  **tokens)
     resposta = (final or texto or "").strip() if codigo == 0 else ""
     # 2026-12-06.4 (dono): o Pergunte também pode confirmar a volta do Claude.
@@ -648,7 +679,7 @@ def _responder_ja_sei(pergunta):
         resultado = ler_avulsa(slot, previsto, instrucao, pasta_pergunta, pasta_temporaria, atuais,
                                ocultos, msg, "💬 Já SEI!", acesso_atual, inicio, finalidade="pergunta")
         interrupcao = resultado.get("interrupcao")
-        if interrupcao == "na_fila":
+        if interrupcao in ("na_fila", "durante"):
             N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
         if interrupcao:
             return
@@ -666,12 +697,13 @@ def _responder_ja_sei(pergunta):
     if resultado.get("sem_ia"):
         N.editar(msg, aviso_sem_ia(), html=True)
         return
-    if resultado.get("falha_avulsa"):
+    citou_oculto = resultado.get("citou_oculto")
+    if resultado.get("falha_avulsa") and not citou_oculto:
         N.editar(msg, "💬 Não consegui responder. Faça a pergunta de novo.", html=False)
         return
     resposta, codigo, bruto = (resultado.get(chave) for chave in ("resposta", "codigo", "bruto"))
     botoes = None                                 # sem botões: a próxima mensagem já é outra pergunta
-    if not resposta:
+    if not resposta and not citou_oculto:
         aviso = Q.explicar_claude(codigo or 1, bruto)
         if US.nivel_de(N.chat_atual()) != "admin" and Q.erro_de_cota(bruto):
             N.editar(msg, aviso, html=True)
@@ -686,7 +718,7 @@ def _responder_ja_sei(pergunta):
         resposta = ""                            # sem confirmar o recorte, não entrega
         N.editar(msg, "⚠️ Não consegui confirmar o acesso aos processos agora. Faça a pergunta de novo.", html=False)
         return
-    if resultado.get("citou_oculto") or _cita_oculto(resposta, ocultos):
+    if citou_oculto or _cita_oculto(resposta, ocultos):
         resposta = "Os dados disponíveis nas caixas consultadas não são suficientes para responder a esta pergunta."
     pedacos = formatar_resposta(resposta, caixas=visiveis)
     if any(_cita_oculto(pedaco, ocultos) for pedaco in pedacos):

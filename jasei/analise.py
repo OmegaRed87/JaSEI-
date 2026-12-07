@@ -1303,7 +1303,7 @@ def executar_avulsa(slot, tentativa, previsto=None):
             if slot in AG.CONTAS:
                 return tentativa(slot)
             if not achar_claude():
-                raise AG.SlotIndisponivel("Executável do Claude indisponível.")
+                raise AG.SlotIndisponivel("Claude indisponível")
             with usar_claude_pedido({"slot": slot, "avulsa": True}):
                 return tentativa(slot)
         except AG.SlotIndisponivel as erro:
