@@ -119,7 +119,8 @@ class PerguntaVeloz(unittest.TestCase):
               patch.object(PG.AN, "achar_claude", return_value=str(executavel)),
               patch.object(PG.AN, "pasta_consulta", return_value=self.consulta.parent),
               patch.object(PG.AN, "proteger_claude"), patch.object(PG.AN, "ambiente_claude", return_value=None),
-              patch.object(PG.Q, "cota_permite", return_value=(True, "")), patch.object(PG.Q, "registrar_uso_claude"),
+              patch.object(PG.AN, "escolher_slot_avulso", return_value="conta1"),
+              patch.object(PG.AN, "preparar_claude_avulso", return_value=""), patch.object(PG.Q, "registrar_uso_claude"),
               patch.object(N, "registrar"), patch.object(N, "evento"), patch.object(N, "enviar", return_value=1),
               patch.object(N, "editar") as editar, patch.object(PG, "_suporta_parciais", return_value=True),
               patch.object(PG.time, "time", side_effect=lambda: next(relogio))):

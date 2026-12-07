@@ -32,7 +32,7 @@ class PensarCota(unittest.TestCase):
         self.enterContext(patch.object(PJ.US, "nivel_de", return_value="servidor"))
         self.enterContext(patch.object(PJ.US, "unidades_do_chat", return_value=[UNIDADE]))
         self.acesso = self.enterContext(patch.object(PJ.US, "pode_ver_processo", return_value=True))
-        self.cota = self.enterContext(patch.object(PJ.Q, "cota_permite", return_value=(True, "")))
+        self.cota = self.enterContext(patch.object(PJ.AN, "escolher_slot_avulso", return_value="conta1"))
         self.enterContext(patch.object(PJ.Q, "custo_previsto", return_value=1))
         self.enterContext(patch.object(PJ.Q, "pausa_semanal", return_value=False))
         self.enviar = self.enterContext(patch.object(PJ.N, "enviar"))
@@ -93,17 +93,17 @@ class PensarCota(unittest.TestCase):
         self.assertEqual(self.ler(), [])
 
     def test_sem_cota_junta_mensagens_e_retoma_quando_liberar(self):
-        self.cota.return_value = False, "teto"
+        self.cota.return_value = None
         with patch.object(PJ.Q, "horario_para_tentar", return_value=AGORA.replace(hour=15, minute=45)):
             PJ.turno(CHAT, DIGITOS, "primeira")
             PJ.turno(CHAT, DIGITOS, "segunda")
         self.assertEqual([p["texto"] for p in self.ler()], ["primeira\nsegunda"])
         self.assertEqual(self.enviar.call_args_list[0].args[0],
-                         "⏳ Atingimos o limite de uso das IAs. Tente novamente às <b>15:45</b>.")
+                         "⏳ Sem IA disponível agora.\n⏳ Atingimos o limite de uso das IAs. Tente novamente às <b>15:45</b>.")
         agora = datetime.fromisoformat(self.ler()[0]["em"]).replace(hour=14)
         PJ._retomar_pendentes(agora)
         self.responder.assert_not_called()
-        self.cota.return_value = True, ""
+        self.cota.return_value = "conta1"
         PJ._retomar_pendentes(agora)
         self.assertEqual(self.responder.call_args.args[2], "primeira\nsegunda")
         self.assertEqual(self.ler(), [])
@@ -148,7 +148,7 @@ class PensarCota(unittest.TestCase):
         pendentes = self.ler()
         pendentes[1]["em"] = (AGORA - timedelta(minutes=1)).isoformat()
         PJ.N._gravar_json_atomico(self.caminho, pendentes)
-        self.responder.side_effect = lambda *args: setattr(self.cota, "return_value", (False, "teto"))
+        self.responder.side_effect = lambda *args: setattr(self.cota, "return_value", None)
         PJ._retomar_pendentes(AGORA)
         self.responder.assert_called_once()
         self.assertEqual(self.responder.call_args.args[:3], (CHAT, DIGITOS, "mais antiga"))

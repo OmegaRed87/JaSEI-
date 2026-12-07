@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-import test_pensar_turno as turno
+from tests import test_pensar_turno as turno
 from jasei import menu as MN, nucleo as N, pensar as PJ, redacao as RD
 
 

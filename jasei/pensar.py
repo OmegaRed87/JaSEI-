@@ -473,10 +473,10 @@ def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=Fals
     elif em_espera:
         aviso = "⏳ Sua mensagem ficou guardada junto com a anterior."
     elif US.nivel_de(chat) != "admin":
-        N.enviar(Q.aviso_limite_usuario(agora), chat=chat, html=True)
+        N.enviar(PG.aviso_sem_ia(agora), chat=chat, html=True)
         return
     else:
-        aviso = ("⏳ O limite de uso do Claude chegou ao teto. Sua conversa está guardada e "
+        aviso = ("⏳ Sem IA disponível agora. Sua conversa está guardada e "
                  f"volta {horario_de_volta(agora)}; aviso aqui quando voltar.")
     N.enviar(aviso, chat=chat)
 
@@ -489,9 +489,12 @@ def _remover_pendente(caminho: Path, pendente: dict) -> None:
             N._gravar_json_atomico(caminho, pendentes)
 
 
-def _cota_para_turno() -> bool:
-    previsto = Q.custo_previsto("pensar") or Q.custo_previsto("pergunta")
-    return Q.cota_permite(regra_manha=False, previsto=previsto)[0]
+def _custo_turno():
+    return Q.custo_previsto("pensar") or Q.custo_previsto("pergunta")
+
+
+def _cota_para_turno(previsto=None) -> str | None:
+    return AN.escolher_slot_avulso(previsto=_custo_turno() if previsto is None else previsto)
 
 
 def _expirar_pendente(caminho: Path, pendente: dict) -> None:
@@ -533,7 +536,7 @@ def _retomar_pendentes(agora: datetime) -> None:
                     admin_anterior = N.pedido_do_admin()
                     N.ATUAL.pedido_admin = chat == N.CHAT_ID     # revisor: pendente do admin sem as travas do plano
                     try:
-                        cabe = (not N.KILL["ativo"] and (chat == N.CHAT_ID or not Q.pausa_semanal())
+                        cabe = (not N.KILL["ativo"]
                                 and not N.tarefa.ocupada() and _cota_para_turno())
                     finally:
                         N.ATUAL.pedido_admin = admin_anterior
@@ -624,7 +627,9 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente, 
         if agora.timestamp() - em.timestamp() > 86400:
             _expirar_pendente(caminho, pendente)
             return True
-    if not _cota_para_turno():
+    previsto = _custo_turno()
+    slot = _cota_para_turno(previsto)
+    if not slot:
         if not pendente:
             guardar_pendente(chat, digitos, mensagem)
         return
@@ -632,9 +637,8 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente, 
         guardar_pendente(chat, digitos, mensagem, em_espera=True)
         return
     numero = N.modulo_resumo().formatar_numero(digitos)
-    claude = AN.achar_claude()
     pasta = AN.pasta_do_processo(numero)
-    if not pasta or not claude:
+    if not pasta:
         N.enviar("Não consegui preparar a conversa sobre este processo. Tente novamente mais tarde.", chat=chat)
         return
     if not N.tarefa.ocupar(f"Pensar junto {numero}"):
@@ -646,7 +650,7 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente, 
             # A fila pode esperar pela vaga. Até ocupar a tarefa, a mensagem fica no disco.
             _remover_pendente(caminho, pendente)
             N.enviar(f"▶️ Voltando à sua conversa sobre {numero}", chat=chat)
-        _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, espera)
+        _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, previsto, espera)
     except Exception as erro:
         N.evento("erro", onde="pensar junto", erro=repr(erro)[:300])
         N.enviar("⚠️ Não consegui responder. Faça a pergunta de novo.", chat=chat)
@@ -655,7 +659,7 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente, 
     return True
 
 
-def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, espera):
+def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, previsto, espera):
     hist = _carregar_para_turno(chat, digitos)
     analise, mtime = _ler_analise(pasta)
     analise_txt = json.dumps(analise, ensure_ascii=False)
@@ -695,13 +699,6 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
             N.enviar("Os dados disponíveis são insuficientes para responder a esta pergunta.", chat=chat)
             return
         instrucao = montar_instrucao(numero, pasta_proc, analise, resumo, para_prompt(hist, ocultos=ocultos), mensagem)
-        negadas = PG.negacoes_leitura(cwd, consulta / "pergunta-pensar")
-        cmd = [claude, "-p", instrucao, "--output-format", "stream-json", "--verbose",
-               "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence",
-               "--add-dir", str((N.BASE / "normas").resolve()),
-               "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
-        if N.CLAUDE_MODELO:
-            cmd += ["--model", N.CLAUDE_MODELO]
 
         def acesso_ok():
             return _tem_acesso(chat, digitos, unidade)
@@ -718,18 +715,15 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
             N.enviar(aviso, chat=chat)
             return
         msg = N.enviar(f"{cabecalho}\n\n🔎 Preparando a consulta…", html=False, enriquecer=False)
-        resultado = PG.rodar_leitura(cmd, cwd, msg, cabecalho, ocultos, acesso_ok,
-                                    inicio=inicio, filtrar_parcial=filtrar_parcial,
-                                    finalidade="pensar", chat=chat)  # 2026-12-06.8 (dono)
+        resultado = PG.ler_avulsa(slot, previsto, instrucao, cwd, consulta / "pergunta-pensar",
+                                   atuais, ocultos, msg, cabecalho, acesso_ok, inicio,
+                                   filtrar_parcial=filtrar_parcial, finalidade="pensar", numero=numero, chat=chat)
     finally:
         with PG.TRAVA_BASE:
             PG.BASES["em_uso"].discard(cwd)
             PG.BASES["perguntas"] -= 1
 
     interrupcao = resultado.get("interrupcao")
-    if not interrupcao:
-        codigo, bruto = resultado["codigo"], resultado["bruto"]
-        Q.registrar_uso_claude(inicio, bruto, bool(codigo) and Q.limite_do_plano(bruto), resultado["custo"], "pensar", detalhado=True)
     aviso = _aviso_sem_acesso(chat, digitos, unidade)
     if aviso:
         _encerrar_sem_acesso(chat, digitos, espera)
@@ -738,8 +732,18 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
     if interrupcao:
         guardar_pendente(chat, digitos, mensagem, tarefa_ocupada=True)
         return
+    if resultado.get("acesso_revogado"):
+        N.editar(msg, US.NEGADO_RESTRITO, html=False)
+        return
+    if resultado.get("sem_ia"):
+        N.editar(msg, PG.aviso_sem_ia(), html=True)
+        return
+    if resultado.get("falha_avulsa"):
+        N.editar(msg, "🤔 Não consegui responder. Faça a pergunta de novo.", html=False)
+        return
     resposta, ponto = separar_ponto(resultado["resposta"])
     if not resposta:
+        codigo, bruto = resultado["codigo"], resultado["bruto"]
         aviso = Q.explicar_claude(codigo or 1, bruto)
         if US.nivel_de(N.chat_atual()) != "admin" and Q.erro_de_cota(bruto):
             N.editar(msg, aviso, html=True)
@@ -763,6 +767,8 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, claude, es
     if US.permitido(US.nivel_de(chat), botao="px:"):
         botoes.append(N.b("📝 Usar na minuta", f"pjd:{digitos}"))
     cab = N.com_assunto(cabecalho, caixas=visiveis)
+    modelo = N.esc(resultado.get("modelo") or "Claude")
+    cab += f" ({modelo})"
     for i, pedaco in enumerate(pedacos):
         corpo = f"{cab}\n\n{pedaco}"
         teclado = {"inline_keyboard": [botoes]} if i == len(pedacos) - 1 else None

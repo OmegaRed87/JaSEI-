@@ -110,11 +110,6 @@ def _pergunta_bloqueada():
     if N.KILL["ativo"]:                            # 🛑 Finalizar tudo: nada de Claude, nem pedido
         N.enviar(N.MSG_TRAVADO)
         return True
-    if Q.pausa_semanal():
-        N.enviar("⏳ O uso do Claude está pausado porque ele voltou a ter limite semanal. "
-               "Assim que o administrador retomar, as perguntas voltam a funcionar."
-               if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(), html=True)
-        return True
     return False
 
 
@@ -122,9 +117,6 @@ def _pergunta_bloqueada():
            processo=lambda pergunta: pergunta, comando="/pergunta")
 def responder_ja_sei(pergunta):
     if _pergunta_bloqueada() or US.nivel_de(N.chat_atual()) in (None, "suspenso"):
-        return
-    if not AN.achar_claude():
-        N.enviar("❌ Não encontrei o Claude no computador do Já SEI! Avise o administrador.")
         return
     if not N.tarefa.ocupar("pergunta ao Já SEI!"):
         return
@@ -390,26 +382,106 @@ def negacoes_leitura(cwd: Path, consulta: Path) -> list[str]:
     return negadas
 
 
-def _comando_pergunta(pergunta, consulta):
-    """Entrega só caixas verificadas. Bloqueia também endereços absolutos e os atalhos antigos.
-    Devolve também a pasta onde o Claude roda: a pré-montada das caixas, ou `consulta` (vazia) só com normas."""
+def _preparar_pergunta(pergunta, consulta):
     from jasei.pergunta_rapida import so_normas
-    chat = N.chat_atual()
-    normas = so_normas(pergunta)
-    if normas:
-        cwd, caixas, atuais, ocultos = consulta, {}, {}, set()
-    else:
-        cwd, caixas, atuais, ocultos = _base_pronta(chat, consulta.parent)
 
-    ferramentas = ("Read", "Grep", "Glob")
+    apenas_normas = so_normas(pergunta)
+    cwd, caixas, atuais, ocultos = ((consulta, {}, {}, set()) if apenas_normas
+                                    else _base_pronta(N.chat_atual(), consulta.parent))
+    instrucao = instrucao_pergunta(pergunta, caixas, so_normas=apenas_normas)
+    return cwd, instrucao, atuais, ocultos
+
+
+def comando_leitura(instrucao, cwd, consulta):
     negadas = negacoes_leitura(cwd, consulta)
-    cmd = [AN.achar_claude(), "-p", instrucao_pergunta(pergunta, caixas, so_normas=normas),
-           "--output-format", "stream-json", "--verbose", "--tools", ",".join(ferramentas),
-           "--permission-mode", "dontAsk", "--no-session-persistence", "--add-dir", str((N.BASE / "normas").resolve()),
+    cmd = [AN.achar_claude(), "-p", instrucao, "--output-format", "stream-json", "--verbose",
+           "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence",
+           "--add-dir", str((N.BASE / "normas").resolve()),
            "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
     if N.CLAUDE_MODELO:
         cmd += ["--model", N.CLAUDE_MODELO]
+    return cmd
+
+
+def _comando_pergunta(pergunta, consulta):
+    cwd, instrucao, atuais, ocultos = _preparar_pergunta(pergunta, consulta)
+    cmd = comando_leitura(instrucao, cwd, consulta)
     return cmd, {sigla: processos.keys() - ocultos for sigla, processos in atuais.items()}, ocultos, cwd
+
+
+def _entradas_leitura(cwd, atuais, ocultos, destino):
+    # Agrupa os arquivos permitidos em um só bind RO, mesmo com milhares de autos.
+    cwd = cwd.resolve()
+    relativos = []
+    for sigla, processos in atuais.items():
+        caixa = Path(sigla)
+        relativos.append(caixa / "_mapa.tsv")
+        for nome in INDICES_DA_CAIXA:
+            relativos.extend(p.relative_to(cwd) for p in (cwd / caixa).glob(f"*/{nome}"))
+        for chave, origem in processos.items():
+            if so_digitos(chave) not in ocultos:
+                pasta = caixa / origem.parent.name / origem.name
+                relativos.extend(pasta / nome for nome in ARQUIVOS_DA_PERGUNTA)
+        (destino / caixa).mkdir()
+    for relativo in relativos:
+        origem = cwd / relativo
+        if origem.is_file() and origem.resolve() == origem.absolute():
+            alvo = destino / relativo
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            os.link(origem, alvo, follow_symlinks=False)
+
+
+def aviso_sem_ia(agora=None):
+    return "⏳ Sem IA disponível agora.\n" + Q.aviso_limite_usuario(agora)
+
+
+def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, cabecalho,
+               acesso_ok, inicio, *, finalidade, numero="", chat=None, filtrar_parcial=None):
+    def tentativa(pid):
+        if not acesso_ok():
+            return {"resposta": "", "acesso_revogado": True}
+        if pid in AG.CONTAS:
+            N.editar(msg, f"{cabecalho}\n\n🔎 Consultando os arquivos…", html=False, so_editar=True, enriquecer=False)
+            normas = (N.BASE / "normas").resolve()
+            prompt = instrucao.replace(str(normas), "normas").replace(str(N.BASE / "normas"), "normas")
+            prompt = prompt.replace(str(cwd), "autos")
+            modelo = AG.nome_modelo(pid, AG.modelo(pid))
+            if AG.eh_codex(pid):
+                modelo = f"Codex {modelo}"
+            else:
+                modelo = re.sub(r"^Gemini \d+ ", "Gemini ", modelo).split(" (", 1)[0]
+            with tempfile.TemporaryDirectory(prefix="pergunta-recorte-", dir=cwd.parent) as tmp:
+                recorte = Path(tmp)
+                _entradas_leitura(cwd, atuais, ocultos, recorte)
+                texto, _ = AG.executar_tarefa(pid, numero, finalidade, prompt,
+                                              [(recorte, "autos"), (normas, "normas")], texto_final=True)
+            texto = texto.strip()
+            return {"resposta": FiltroParcial(ocultos).final_de(texto), "citou_oculto": _cita_oculto(texto, ocultos),
+                    "modelo": modelo, "falha_avulsa": not texto}
+        cmd = comando_leitura(instrucao, cwd, consulta)
+        resultado = rodar_leitura(cmd, cwd, msg, cabecalho, ocultos, acesso_ok, inicio=inicio,
+                                  finalidade=finalidade, chat=chat, filtrar_parcial=filtrar_parcial,
+                                  slot_avulso=pid, previsto=previsto)
+        if not resultado.get("interrupcao"):
+            codigo, bruto = resultado["codigo"], resultado["bruto"]
+            if codigo != -3:
+                Q.registrar_uso_claude(resultado.get("inicio_ia", inicio), bruto, Q.limite_do_plano(bruto),
+                                       resultado["custo"], finalidade, detalhado=True)
+            try:
+                AN.verificar_claude_avulso(codigo, bruto)
+            except AG.SlotIndisponivel:
+                N.editar(msg, f"{cabecalho}\n\n🔎 Preparando a consulta…", html=False, so_editar=True, enriquecer=False)
+                raise
+            except ValueError:
+                pass  # A tradução do erro do Claude continua no chamador.
+        return resultado
+
+    try:
+        return AN.executar_avulsa(slot, tentativa, previsto=previsto)
+    except (OSError, ValueError) as erro:
+        if N.tarefa_interrompida():
+            return {"interrupcao": "antes_de_rodar"}
+        return {"resposta": "", "sem_ia": isinstance(erro.__cause__, AG.SlotIndisponivel), "falha_avulsa": True}
 
 
 def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[str],
@@ -539,10 +611,10 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
 
 
 def _responder_ja_sei(pergunta):
-    """Roda o Claude Code só com leitura e mostra a resposta na mesma mensagem, enquanto ela é escrita."""
-    pode, motivo = Q.cota_permite(regra_manha=False, previsto=Q.custo_previsto("pergunta"))
-    if not pode:
-        N.enviar(Q.explicar_claude(-3, f"COTA_RESERVADA: {motivo}"), html=True)
+    previsto = Q.custo_previsto("pergunta")
+    slot = AN.escolher_slot_avulso(previsto=previsto)
+    if not slot:
+        N.enviar(aviso_sem_ia(), html=True)
         return
     N.registrar("pergunta", pergunta[:150])
     PERGUNTARAM[N.chat_atual()] = time.time()
@@ -563,13 +635,15 @@ def _responder_ja_sei(pergunta):
         consulta.mkdir(parents=True, exist_ok=True)
         temporaria = tempfile.TemporaryDirectory(prefix="pergunta-", dir=consulta)
         # preparo fora da trava do Claude: não segura as outras tarefas (e quase sempre a pasta já está pronta)
-        cmd, visiveis, ocultos, pasta_pergunta = _comando_pergunta(pergunta, Path(temporaria.name))
         import sei_visibilidade
         geracao_usada = sei_visibilidade.geracao()
+        pasta_temporaria = Path(temporaria.name)
+        pasta_pergunta, instrucao, atuais, ocultos = _preparar_pergunta(pergunta, pasta_temporaria)
+        visiveis = {sigla: processos.keys() - ocultos for sigla, processos in atuais.items()}
         N.evento("pergunta_preparo", segundos=round(time.time() - inicio, 1), so_normas=not visiveis,
                  ocultos=len(ocultos))
-        resultado = rodar_leitura(cmd, pasta_pergunta, msg, "💬 Já SEI!", ocultos, acesso_atual,
-                                  PERGUNTA_TIMEOUT_MIN, inicio=inicio)
+        resultado = ler_avulsa(slot, previsto, instrucao, pasta_pergunta, pasta_temporaria, atuais,
+                               ocultos, msg, "💬 Já SEI!", acesso_atual, inicio, finalidade="pergunta")
         interrupcao = resultado.get("interrupcao")
         if interrupcao == "na_fila":
             N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
@@ -583,9 +657,16 @@ def _responder_ja_sei(pergunta):
             BASES["perguntas"] -= 1
         if temporaria is not None:
             temporaria.cleanup()
-    resposta, codigo, bruto, custo = (resultado[chave] for chave in ("resposta", "codigo", "bruto", "custo"))
-    lim_p = bool(codigo) and Q.limite_do_plano(bruto)
-    Q.registrar_uso_claude(inicio, bruto, lim_p, custo, "pergunta", detalhado=True)
+    if not acesso_atual() or resultado.get("acesso_revogado"):
+        N.editar(msg, "🔒 O acesso às caixas consultadas mudou. Faça a pergunta de novo.", html=False)
+        return
+    if resultado.get("sem_ia"):
+        N.editar(msg, aviso_sem_ia(), html=True)
+        return
+    if resultado.get("falha_avulsa"):
+        N.editar(msg, "💬 Não consegui responder. Faça a pergunta de novo.", html=False)
+        return
+    resposta, codigo, bruto = (resultado.get(chave) for chave in ("resposta", "codigo", "bruto"))
     botoes = None                                 # sem botões: a próxima mensagem já é outra pergunta
     if not resposta:
         aviso = Q.explicar_claude(codigo or 1, bruto)
@@ -593,9 +674,6 @@ def _responder_ja_sei(pergunta):
             N.editar(msg, aviso, html=True)
         else:
             N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(aviso), html=False, botoes=botoes)
-        return
-    if not acesso_atual():
-        N.editar(msg, "🔒 O acesso às caixas consultadas mudou. Faça a pergunta de novo.", html=False)
         return
     try:                                         # restrição nova durante a pergunta: confere com os ocultos de agora
         import sei_visibilidade
@@ -610,8 +688,10 @@ def _responder_ja_sei(pergunta):
     pedacos = formatar_resposta(resposta, caixas=visiveis)
     if any(_cita_oculto(pedaco, ocultos) for pedaco in pedacos):
         pedacos = ["Os dados disponíveis nas caixas consultadas não são suficientes para responder a esta pergunta."]
+    modelo = resultado.get("modelo")
+    autoria = f"de {N.esc(modelo)}" if modelo else "do Claude"
     rodape = (f"\n\n🕒 Tempo: {N.duracao(time.time() - inicio)}"
-              "\n⚠️ <i>Resposta do Claude: confira as citações antes de usar.</i>")
+              f"\n⚠️ <i>Resposta {autoria}: confira as citações antes de usar.</i>")
     for i, pedaco in enumerate(pedacos):
         cab = "💬 Já SEI!" + (f" ({i + 1}/{len(pedacos)})" if len(pedacos) > 1 else "") + "\n\n"
         ultimo_pedaco = i == len(pedacos) - 1
@@ -658,4 +738,5 @@ import sei_bot as B  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
 import jasei.analise as AN  # noqa: E402
+import jasei.antigravity as AG  # noqa: E402
 import jasei.usuarios as US  # noqa: E402

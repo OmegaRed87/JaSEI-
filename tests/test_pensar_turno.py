@@ -40,7 +40,7 @@ class PensarTurno(unittest.TestCase):
         self.enterContext(patch.object(US, "unidades_do_chat", return_value=[UNIDADE]))
         self.acesso = self.enterContext(patch.object(US, "pode_ver_processo", return_value=True))
         self.enterContext(patch.object(US, "permitido", return_value=True))
-        self.cota = self.enterContext(patch.object(Q, "cota_permite", return_value=(True, "")))
+        self.cota = self.enterContext(patch.object(AN, "escolher_slot_avulso", return_value="conta1"))
         self.enterContext(patch.object(Q, "custo_previsto", return_value=1))
         self.uso = self.enterContext(patch.object(Q, "registrar_uso_claude"))
         self.enterContext(patch.object(PG, "_pergunta_bloqueada", return_value=False))
