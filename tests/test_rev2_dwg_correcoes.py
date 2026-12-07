@@ -39,10 +39,6 @@ class LinhaNaBordaTests(unittest.TestCase):
         self.assertGreater(self.px(L((50, 50), (1e15, 50))), 1000)
         self.assertEqual(self.px(L((-100, 200), (200, 200))), 0)          # fora da janela: nada
 
-    def test_recortar(self):
-        self.assertEqual(sei_dwg.recortar((-10, 5), (20, 5), (0, 0, 10, 10)), ((0, 5), (10, 5)))
-        self.assertIsNone(sei_dwg.recortar((-10, 50), (20, 50), (0, 0, 10, 10)))
-
 
 class FolhaSemViewportTests(unittest.TestCase):
     def test_folha_desenhada_no_papel_ganha_imagem(self):

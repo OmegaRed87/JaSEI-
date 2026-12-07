@@ -17,6 +17,7 @@ Uso:
 """
 import fcntl
 import json
+import hashlib
 import math
 import os
 import re
@@ -27,11 +28,12 @@ import sys
 import tempfile
 import time
 from collections import Counter, defaultdict
+from contextlib import ExitStack
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 CACHE = BASE / "cache_dwg"
-VERSAO_LEITOR = 10                  # 2026-11-22.4: arcos em DXF e validação do fim do JSON do DWG
+VERSAO_LEITOR = 12                  # inventário de layouts e imagens com Form XObjects
 MAX_MORTES = 2                      # novas tentativas quando o leitor morre por sinal (falta de memória); na 3ª, erro definitivo
 TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
 TIMEOUT_LER = 600                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava); 2026-11-13: 420 → 600, imagem de todas as folhas (25 folhas = 210 s)
@@ -336,7 +338,7 @@ def do_json(arq):
                 # 2026-11-09.7: as outras folhas (*Paper_SpaceN, entmode 0) são lidas como "folha:<nome>"
                 lay = por_h.get(ref(o.get("layout"))) or {}
                 fl = conserta(lay.get("layout_name", "")) or nome
-                if any(f.get("entmode") == 1 for f in filhos[:5]):
+                if any(f.get("entmode") == 1 for f in filhos[:5]):  # só a folha ativa tem entmode 1 (todas podem se chamar *Paper_Space)
                     ativa = fl
                 else:
                     outras.append((lay.get("tab_order") or 0, fl, filhos))
@@ -347,7 +349,8 @@ def do_json(arq):
                             "ents": [f for f in (converte(x, "bloco") for x in filhos) if f]}
     for _, fl, filhos in sorted(outras, key=lambda x: x[0]):         # textos e imagem de todas
         ents += [e for e in (converte(x, f"folha:{fl}") for x in filhos) if e]
-    folhas = [conserta(o.get("layout_name", "")) for o in objs if o.get("object") == "LAYOUT"]
+    layouts = sorted((o for o in objs if o.get("object") == "LAYOUT"), key=lambda o: o.get("tab_order") or 0)
+    folhas = [conserta(o.get("layout_name", "")) for o in layouts]
     return {"ents": ents, "blocos": blocos, "unid": header.get("INSUNITS", 0),
             "folhas": [f for f in folhas if f and f.lower() != "model"], "folha_ativa": ativa, "aviso": ""}
 
@@ -462,7 +465,7 @@ def do_dxf(arq):
 
     cor_cam = {l.dxf.name: l.dxf.get("color", 7) for l in doc.layers}
     ents = [e for e in (converte(x, "modelo") for x in doc.modelspace()) if e]
-    folhas = [l for l in doc.layouts if l.name.lower() != "model"]
+    folhas = [doc.layouts.get(n) for n in doc.layouts.names_in_taborder() if n.lower() != "model"]
     ativa = doc.layouts.active_layout().name
     for l in folhas:
         ents += [e for e in (converte(x, "folha" if l.name == ativa else f"folha:{l.name}") for x in l) if e]
@@ -839,8 +842,7 @@ def resumir(des, nome, extra=""):
     ativa = des.get("folha_ativa") or ""
     linhas.append("Folhas (layouts): " + (", ".join(des["folhas"]) or "nenhuma") + (f" (ativa: {ativa})" if ativa else ""))
     if len(des["folhas"]) > 1:
-        linhas.append(f"Os textos de cada folha (carimbo, título, quadros, notas) estão em [folha:<nome>]; a folha ativa e "
-                      "todas as outras com desenho têm imagem (folha quase vazia fica só com o texto).")
+        linhas.append("Os textos de cada folha (carimbo, título, quadros, notas) estão em [folha:<nome>].")
     n_modelo = sum(1 for e in ents if e["esp"] == "modelo")
     linhas.append(f"Entidades: {n_modelo} no modelo, {len(ents) - n_modelo} nas folhas, {len(des['blocos'])} blocos definidos")
     linhas += linhas_perfis(des)
@@ -1012,145 +1014,318 @@ def inverter(m):
     return (d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det)
 
 
-def achatar(des, esp):
-    """Primitivas do espaço esp com os blocos já expandidos (calculado uma vez por desenho):
-    ("L", pontos, caixa) e ("T", ponto, vetor da altura do texto na direção dele, texto, caixa)."""
-    cache = des.setdefault("_plano", {})
-    if esp in cache:
-        return cache[esp]
-    prims = []
-
-    def caixa(pts):
-        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        return (min(xs), min(ys), max(xs), max(ys))
-
-    def linha(pts):
-        if len(pts) >= 2:
-            prims.append(("L", pts, caixa(pts)))
-
-    def texto(m, p, h, rot, txt):
-        q = aplica(m, p)
-        v = (m[0] * h * math.cos(rot) + m[2] * h * math.sin(rot), m[1] * h * math.cos(rot) + m[3] * h * math.sin(rot))
-        prims.append(("T", q, v, txt, (q[0], q[1], q[0], q[1])))
-
-    def traca(e, m, nivel):
-        t = e["t"]
-        if t == "LINE" and e["p1"] and e["p2"]:
-            linha([aplica(m, e["p1"]), aplica(m, e["p2"])])
-        elif t == "PLINE" and e["pts"]:
-            pts = [aplica(m, p) for p in e["pts"]]
-            linha(pts + (pts[:1] if e["fechada"] else []))
-        elif t in ("ARC", "CIRCLE") and e["c"] and e["r"] > 0:
-            a1, a2 = (e["a1"], e["a2"]) if t == "ARC" else (0.0, 2 * math.pi)
-            varre = (a2 - a1) % (2 * math.pi) or 2 * math.pi
-            n = max(8, min(48, int(varre * 8)))
-            linha([aplica(m, (e["c"][0] + e["r"] * math.cos(a1 + varre * i / n),
-                              e["c"][1] + e["r"] * math.sin(a1 + varre * i / n))) for i in range(n + 1)])
-        elif t == "TEXT" and e["p"]:
-            texto(m, e["p"], e["h"], e["rot"], e["txt"])
-        elif t == "INSERT" and e["p"] and nivel < PROFUNDIDADE_BLOCOS:
-            b = des["blocos"].get(e["bloco"])
-            if b:
-                mi = compor(m, matriz_insert(e, b["base"]))
-                for f in b["ents"]:
-                    traca(f, mi, nivel + 1)
-            for tag, val, p, h, rot in e["atr"]:
-                if p:
-                    texto(m, p, h, rot, val)
-
-    for e in des["ents"]:
-        if e["esp"] == esp:
-            traca(e, (1, 0, 0, 1, 0, 0), 0)
-    cache[esp] = prims
-    return prims
+LIMITE_BLOCO_PX = 40
+LIMITE_BLOCO_PRIMITIVAS = 20_000
 
 
-def recortar(p, q, r):
-    """Liang–Barsky: o trecho do segmento p–q dentro do retângulo r (x0, y0, x1, y1), ou None."""
-    dx, dy = q[0] - p[0], q[1] - p[1]
-    t0, t1 = 0.0, 1.0
-    for pk, qk in ((-dx, p[0] - r[0]), (dx, r[2] - p[0]), (-dy, p[1] - r[1]), (dy, r[3] - p[1])):
-        if pk == 0:
-            if qk < 0:
-                return None
-        elif pk < 0:
-            t0 = max(t0, qk / pk)
-        else:
-            t1 = min(t1, qk / pk)
-    if t0 > t1:
+def _caixa_transformada(m, caixa):
+    x0, y0, x1, y1 = caixa
+    return _caixa([aplica(m, (x, y)) for x in (x0, x1) for y in (y0, y1)])
+
+
+def _unir_caixas(a, b):
+    if a is None or b is None:
+        return a if b is None else b
+    return min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
+
+
+def _intersecao(a, b):
+    x0, y0, x1, y1 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    if x0 <= x1 and y0 <= y1:
+        return x0, y0, x1, y1
+    return None
+
+
+def _matriz_pdf(m):
+    return " ".join(f"{v:.12f}".rstrip("0").rstrip(".") for v in m)
+
+
+def _pontos_traco(e):
+    t = e["t"]
+    if t == "LINE":
+        pts = (e["p1"], e["p2"])
+    elif t == "PLINE":
+        pts = e["pts"]
+    elif t in ("ARC", "CIRCLE") and e["c"] and math.isfinite(e["r"]) and e["r"] > 0:
+        x, y = e["c"]
+        r = e["r"]
+        a1, a2 = (e["a1"], e["a2"]) if t == "ARC" else (0, 2 * math.pi)
+        if not all(map(math.isfinite, (x, y, a1, a2))):
+            return []
+        varre = (a2 - a1) % (2 * math.pi) or 2 * math.pi
+        n = max(8, min(48, int(varre * 8)))
+        pts = [(x + r * math.cos(a1 + varre * i / n), y + r * math.sin(a1 + varre * i / n))
+               for i in range(n + 1)]
+    else:
+        return []
+    return [p for p in pts if p and all(map(math.isfinite, p))]
+
+
+def _textos_entidade(e, nivel):
+    if e["t"] == "TEXT":
+        return [(e["txt"], e["p"], e["h"], e["rot"])]
+    if e["t"] == "INSERT" and e["p"] and nivel:
+        return [(val, p, h, rot) for _, val, p, h, rot in e["atr"]]
+    return ()
+
+
+class _Renderizador:
+    """Compila a geometria em Forms e mede os textos na escala de cada imagem."""
+
+    def __init__(self, des, doc):
+        self.des = des
+        self.doc = doc
+        self.medidas = {}
+        self.formas = {}
+        self.prims = {}
+        self.xrefs_temporarios = []
+        self.espacos = defaultdict(list)
+        for e in des["ents"]:
+            self.espacos[e["esp"]].append(e)
+        pts = [p for e in self.espacos["modelo"] for p in pontos_de(e) if p and all(map(math.isfinite, p))]
+        enquadramento = janela_de(pts, 0.05, 0.95, 0) if pts else (0, 0, 0, 0)
+        x0, y0, x1, y1 = enquadramento
+        self.origem_modelo = ((x0 + x1) / 2, (y0 + y1) / 2)
+
+    def _insert(self, e, nivel):
+        if e["t"] != "INSERT" or not e["p"] or not nivel:
+            return None
+        b = self.des["blocos"].get(e["bloco"])
+        if b and all(map(math.isfinite, (*e["p"], e["sx"], e["sy"], e["rot"]))):
+            m = matriz_insert(e, b["base"])
+            if all(map(math.isfinite, m)):
+                return (e["bloco"], nivel - 1), m
         return None
-    return (p[0] + t0 * dx, p[1] + t0 * dy), (p[0] + t1 * dx, p[1] + t1 * dy)
+
+    def _medir(self, chave):
+        if chave in self.medidas:
+            return self.medidas[chave]
+        nome, nivel = chave
+        caixa = textos = None
+        total = 0
+        filho_grande = False
+        for e in self.des["blocos"][nome]["ents"]:
+            pts = _pontos_traco(e)
+            if len(pts) >= 2:
+                caixa = _unir_caixas(caixa, _caixa(pts))
+                total += 1
+            for _, p, h, rot in _textos_entidade(e, nivel):
+                if p and all(map(math.isfinite, (*p, h, rot))):
+                    textos = _unir_caixas(textos, (*p, *p))
+                    total += 1
+            ins = self._insert(e, nivel)
+            if ins:
+                filho, m = ins
+                cb, tb, n, _ = self._medir(filho)
+                if cb is not None:
+                    caixa = _unir_caixas(caixa, _caixa_transformada(m, cb))
+                if tb is not None:
+                    textos = _unir_caixas(textos, _caixa_transformada(m, tb))
+                total += n
+                filho_grande |= n > LIMITE_BLOCO_PRIMITIVAS
+        medidas = caixa, textos, total, filho_grande
+        self.medidas[chave] = medidas
+        return medidas
+
+    def _textos(self, e, nivel, m, janela, ops):
+        for txt, p, h, rot in _textos_entidade(e, nivel):
+            if not p or not all(map(math.isfinite, (*p, h, rot))):
+                continue
+            x, y = aplica(m, p)
+            if not (janela[0] <= x <= janela[2] and janela[1] <= y <= janela[3]):
+                continue
+            vx, vy = aplica((*m[:4], 0, 0), (h * math.cos(rot), h * math.sin(rot)))
+            altura = math.hypot(vx, vy)
+            self.miudos += altura < TEXTO_MIUDO
+            if altura < 3 or ops is None:
+                continue
+            c, s = vx / altura, vy / altura
+            literal = txt[:120].encode("cp1252", "replace").hex()
+            ops.append(f"BT /helv {min(altura, 60):.1f} Tf {_matriz_pdf((c, s, -s, c, x, y))} Tm <{literal}> Tj ET")
+
+    def _textos_bloco(self, chave, m, janela, ops):
+        _, tb, _, _ = self._medir(chave)
+        if tb is None or _intersecao(_caixa_transformada(m, tb), janela) is None:
+            return
+        nome, nivel = chave
+        for e in self.des["blocos"][nome]["ents"]:
+            self._textos(e, nivel, m, janela, ops)
+            ins = self._insert(e, nivel)
+            if ins:
+                filho, mi = ins
+                self._textos_bloco(filho, compor(m, mi), janela, ops)
+
+    def _xref_temporario(self):
+        if self.usados == len(self.xrefs_temporarios):
+            self.xrefs_temporarios.append(self.doc.get_new_xref())
+        xref = self.xrefs_temporarios[self.usados]
+        self.usados += 1
+        return xref
+
+    def _forma(self, ops, recursos, caixa, origem, permanente=False):
+        stream = "\n".join(ops).encode()
+        if not permanente:
+            chave = origem, caixa, hashlib.sha256(stream).digest()
+            if chave in self.variantes:
+                return self.variantes[chave]
+        x, y = origem
+        x0, y0, x1, y1 = caixa
+        bbox = _matriz_pdf((x0 - x - 1, y0 - y - 1, x1 - x + 1, y1 - y + 1))
+        refs = " ".join(f"/{nome} {xref} 0 R" for nome, xref in recursos.items())
+        xref = self.doc.get_new_xref() if permanente else self._xref_temporario()
+        self.doc.update_object(xref, f"<</Type/XObject/Subtype/Form/BBox[{bbox}]/Resources<</XObject<<{refs}>>>>>>")
+        self.doc.update_stream(xref, stream, compress=0)  # só vira imagem: comprimir custava 2/3 do tempo
+        forma = xref, origem
+        if not permanente:
+            self.variantes[chave] = forma
+        return forma
+
+    def _tracos(self, ents, nivel, origem, m=None, janela=None, textos=None, contornos=None):
+        ops, recursos = [], {}
+        caixa = None
+        ox, oy = origem
+        for e in ents:
+            if m is not None:
+                self._textos(e, nivel, m, janela, textos)
+            ins = self._insert(e, nivel)
+            if ins:
+                chave, mi = ins
+                cb, tb, total, filho_grande = self._medir(chave)
+                mp = compor(m, mi) if m is not None else None
+                limites = _unir_caixas(cb, tb)
+                box = _caixa_transformada(mp, limites) if mp is not None and limites is not None else None
+                if box is not None and _intersecao(box, janela) is not None:
+                    x0, y0, x1, y1 = box
+                    if total > LIMITE_BLOCO_PRIMITIVAS and max(x1 - x0, y1 - y0) < LIMITE_BLOCO_PX:
+                        contornos.append(f"{_matriz_pdf((x0, y0, x1 - x0, y1 - y0))} re S")
+                        self.simplificados += 1
+                        self._textos_bloco(chave, mp, janela, None)
+                        continue
+                geometria_visivel = cb is not None and (
+                    mp is None or _intersecao(_caixa_transformada(mp, cb), janela) is not None
+                )
+                if mp is not None and filho_grande and box is not None and _intersecao(box, janela) is not None:
+                    forma = self._forma_bloco(chave, mp, janela, textos, contornos)
+                else:
+                    if mp is not None:
+                        self._textos_bloco(chave, mp, janela, textos)
+                    forma = self._forma_bloco(chave) if geometria_visivel else None
+                if forma:
+                    xref, (bx, by) = forma
+                    nome = f"B{xref}"
+                    recursos[nome] = xref
+                    a, b, c, d = mi[:4]
+                    tx, ty = aplica(mi, (bx, by))
+                    ops.append(f"q {_matriz_pdf((a, b, c, d, tx - ox, ty - oy))} cm /{nome} Do Q")
+                    caixa = _unir_caixas(caixa, _caixa_transformada(mi, cb))
+                continue
+        prims, cp = self._primitivas(ents, origem)
+        return ops + prims, recursos, _unir_caixas(caixa, cp)
+
+    def _primitivas(self, ents, origem):
+        """Traços simples (sem blocos) de uma lista de entidades: não dependem da escala, montados uma vez só."""
+        chave = id(ents), origem
+        if chave not in self.prims:
+            ox, oy = origem
+            ops, caixa = [], None
+            for e in ents:
+                pts = _pontos_traco(e)
+                if len(pts) >= 2:
+                    coords = [f"{x - ox:.8f} {y - oy:.8f}" for x, y in pts]
+                    fechar = e["t"] == "PLINE" and e["fechada"]
+                    ops.append(coords[0] + " m " + " ".join(p + " l" for p in coords[1:]) + (" h S" if fechar else " S"))
+                    caixa = _unir_caixas(caixa, _caixa(pts))
+            self.prims[chave] = ops, caixa
+        return self.prims[chave]
+
+    def _forma_bloco(self, chave, m=None, janela=None, textos=None, contornos=None):
+        if m is None and chave in self.formas:
+            return self.formas[chave]
+        nome, nivel = chave
+        cb, tb, _, _ = self._medir(chave)
+        x0, y0, x1, y1 = cb or tb
+        origem = ((x0 + x1) / 2, (y0 + y1) / 2)
+        ents = self.des["blocos"][nome]["ents"]
+        ops, refs, caixa = self._tracos(ents, nivel, origem, m, janela, textos, contornos)
+        forma = self._forma(ops, refs, caixa, origem, permanente=m is None) if caixa is not None else None
+        if m is None:
+            self.formas[chave] = forma
+        return forma
+
+    def desenhar(self, esp, janela, arq):
+        self.miudos = self.simplificados = self.usados = 0
+        self.variantes = {}
+        try:
+            self._desenhar_pagina(esp, janela, arq)
+        finally:
+            if len(self.doc):
+                self.doc.delete_page(0)
+            # Nenhuma forma permanente aponta para objetos temporários de uma imagem.
+            for xref in self.xrefs_temporarios[:self.usados]:
+                self.doc.update_object(xref, "<<>>")
+            self.variantes.clear()
+
+    def _desenhar_pagina(self, esp, janela, arq):
+        x0, y0, x1, y1 = janela
+        larg, alt = max(x1 - x0, 1e-9), max(y1 - y0, 1e-9)
+        esc = LADO_IMAGEM / max(larg, alt)
+        w, h = max(200, larg * esc), max(200, alt * esc)
+        base = (esc, 0, 0, esc, -x0 * esc, h - y1 * esc)
+        area = (0, h - alt * esc, larg * esc, h)
+        camadas = [(esp, base, area, self.origem_modelo if esp == "modelo" else (x0, y0))]
+        for v in (viewports(self.des, esp) if esp.startswith("folha") else ()):
+            x, y = v["c"]
+            dx, dy = v["w"] / 2, v["h"] / 2
+            clip = _intersecao(area, _caixa_transformada(base, (x - dx, y - dy, x + dx, y + dy)))
+            if dy > 0 and clip and clip[0] < clip[2] and clip[1] < clip[3]:
+                mv = matriz_viewport(v)
+                if inverter(mv):
+                    camadas.append(("modelo", compor(base, mv), clip, self.origem_modelo))
+
+        pg = self.doc.new_page(width=w, height=h)
+        pg.insert_font(fontname="helv")
+        res = int(self.doc.xref_get_key(pg.xref, "Resources")[1].split()[0])
+        partes = ["0 0 0 RG 0.1 0.1 0.6 rg 0 w 1 J 1 j"]
+        textos = []
+        for i, (espaco, m, clip, origem) in enumerate(camadas):
+            if not all(map(math.isfinite, (*m, *clip, *origem))):
+                continue
+            contornos = []
+            ops, refs, caixa = self._tracos(self.espacos[espaco], PROFUNDIDADE_BLOCOS, origem, m, clip,
+                                           textos, contornos)
+            a, b, c, d = clip
+            recorte = f"q {_matriz_pdf((a, b, c - a, d - b))} re W n"
+            if caixa is not None:
+                xref, _ = self._forma(ops, refs, caixa, origem)
+                nome = ("Modelo" if espaco == "modelo" else "Folha") + str(i)
+                self.doc.xref_set_key(res, f"XObject/{nome}", f"{xref} 0 R")
+                mp = (*m[:4], *aplica(m, origem))
+                partes.append(f"{recorte} {_matriz_pdf(mp)} cm /{nome} Do Q")
+            if contornos:
+                partes.extend([recorte, *contornos, "Q"])
+        conteudo = self._xref_temporario()
+        self.doc.update_object(conteudo, "<<>>")
+        self.doc.update_stream(conteudo, "\n".join(partes + textos).encode(), compress=0)
+        pg.set_contents(conteudo)
+        pg.get_pixmap(alpha=False).save(str(arq))
 
 
 def desenhar_um(des, esp, janela, arq):
-    """Desenha o espaço esp ("modelo"/"folha") dentro da janela (x0, y0, x1, y1) em arq.png; na folha, também
-    o modelo visto pelas viewports, como na prancha impressa. Devolve quantos textos ficaram ilegíveis."""
+    """Grava a imagem da janela e devolve o número de textos abaixo de TEXTO_MIUDO."""
     import pymupdf
-    x0, y0, x1, y1 = janela
-    larg, alt = max(x1 - x0, 1e-9), max(y1 - y0, 1e-9)
-    esc = LADO_IMAGEM / max(larg, alt)
-    W, H = max(200, larg * esc), max(200, alt * esc)
-    with pymupdf.open() as doc:
-        pg = doc.new_page(width=W, height=H)
-        base = (esc, 0, 0, -esc, -x0 * esc, y1 * esc)          # desenho → página (y para baixo)
-        textos, ops = [], []                                # ops: fluxo de desenho do PDF, montado de uma vez
-        camadas = [(esp, base, (0, 0, W, H))]
-        if esp.startswith("folha"):
-            for v in viewports(des, esp):
-                a = aplica(base, (v["c"][0] - v["w"] / 2, v["c"][1] - v["h"] / 2))
-                b = aplica(base, (v["c"][0] + v["w"] / 2, v["c"][1] + v["h"] / 2))
-                r = (max(0, min(a[0], b[0])), max(0, min(a[1], b[1])), min(W, max(a[0], b[0])), min(H, max(a[1], b[1])))
-                if r[0] < r[2] and r[1] < r[3]:
-                    camadas.append(("modelo", compor(base, matriz_viewport(v)), r))
-        for esp_c, m, r in camadas:
-            inv = inverter(m)                                # retângulo da página → caixa no espaço de origem
-            if inv is None:
-                continue
-            cs = [aplica(inv, c) for c in ((r[0], r[1]), (r[2], r[1]), (r[0], r[3]), (r[2], r[3]))]
-            bx0, by0 = min(c[0] for c in cs), min(c[1] for c in cs)
-            bx1, by1 = max(c[0] for c in cs), max(c[1] for c in cs)
 
-            def dentro(p):
-                return r[0] <= p[0] <= r[2] and r[1] <= p[1] <= r[3]
-
-            for pr in achatar(des, esp_c):
-                cx = pr[-1]
-                if cx[2] < bx0 or cx[0] > bx1 or cx[3] < by0 or cx[1] > by1:
-                    continue
-                if pr[0] == "L":
-                    qs = [aplica(m, q) for q in pr[1]]
-                    trecho = []                            # 2026-11-15: cada segmento recortado na janela (antes sumia o que cruzava a borda)
-                    for a, b in list(zip(qs, qs[1:])) + [(None, None)]:
-                        s = a and recortar(a, b, r)
-                        if s and trecho and s[0] == trecho[-1]:
-                            trecho.append(s[1])
-                            continue
-                        if len(trecho) >= 2:               # PDF tem y para cima
-                            ops.append(f"{trecho[0][0]:.1f} {H - trecho[0][1]:.1f} m "
-                                       + " ".join(f"{x:.1f} {H - y:.1f} l" for x, y in trecho[1:]) + " S")
-                        trecho = list(s) if s else []
-                else:
-                    q = aplica(m, pr[1])
-                    vx, vy = m[0] * pr[2][0] + m[2] * pr[2][1], m[1] * pr[2][0] + m[3] * pr[2][1]
-                    if dentro(q):
-                        textos.append((q, math.hypot(vx, vy), math.degrees(math.atan2(vy, vx)), pr[3]))
-        sh = pg.new_shape()                                 # cria o fluxo de conteúdo da página
-        sh.draw_line((0, 0), (0, 0))
-        sh.finish(width=0)
-        sh.commit()
-        pg.insert_font(fontname="helv")                     # Helvetica (WinAnsi) nos recursos da página, como /helv
-        for q, h, ang, txt in textos:
-            if h < 3:
-                continue                                    # ilegível nesta escala
-            r = math.radians(-ang)                          # PDF tem y para cima
-            t = txt[:120].encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
-            ops.append(f"BT /helv {min(h, 60):.1f} Tf {math.cos(r):.4f} {math.sin(r):.4f} {-math.sin(r):.4f} "
-                       f"{math.cos(r):.4f} {q[0]:.1f} {H - q[1]:.1f} Tm (".encode() + t + b") Tj ET")
-        xref = pg.get_contents()[0]
-        corpo = [o if isinstance(o, bytes) else o.encode() for o in ops]
-        doc.update_stream(xref, compress=0, stream=b"q 0 0 0 RG 0.1 0.1 0.6 rg 0.5 w 1 J 1 j\n" + b"\n".join(corpo) + b"\nQ\n")
-        pg.get_pixmap(alpha=False).save(str(arq))
-        return sum(1 for _, h, _, _ in textos if h < TEXTO_MIUDO)     # textos que não se leem nesta imagem
+    des.pop("_blocos_simplificados", None)
+    with ExitStack() as local:
+        sessao = des.get("_sessao_render", local)
+        renderer = des.get("_renderizador")
+        if renderer is None:
+            renderer = _Renderizador(des, sessao.enter_context(pymupdf.open()))
+            if sessao is not local:
+                des["_renderizador"] = renderer
+        renderer.desenhar(esp, janela, arq)
+        if renderer.simplificados:
+            des["_blocos_simplificados"] = renderer.simplificados
+        return renderer.miudos
 
 
 def janela_de(pts, lo, hi, folga):
@@ -1179,42 +1354,79 @@ TEXTO_MIUDO = 4.5                   # px na imagem da folha inteira: abaixo diss
 MIN_TEXTO_MIUDO = 30                # a partir de tantos textos miúdos, a folha ganha 4 recortes ampliados (2026-11-13)
 
 
-def desenhar(des, saida_base):
-    """Imagens: a folha ativa (prancha, com o modelo nas viewports) inteira; o modelo em visão geral; cada outra folha
-    com viewport inteira (todas: a análise confere todas as pranchas); os 4 quadrantes do modelo, se não houver folha
-    com viewport e o desenho for grande (até MAX_IMAGENS); e, por fim, 4 recortes de cada folha com texto miúdo.
-    Devolve [(arq, rótulo)]."""
-    alvos, quads = [], []
-    pf = pontos_da_folha(des, "folha")
+def desenhar(des, saida_base, atualizar=None):
+    """Desenha as folhas, seus recortes e por fim o modelo. Devolve [(arq, rótulo)]."""
+    with ExitStack() as sessao:
+        des = dict(des, _sessao_render=sessao)
+        try:
+            return _desenhar_imagens(des, saida_base, atualizar)
+        finally:
+            des.pop("_renderizador", None)
+
+
+def _desenhar_imagens(des, saida_base, atualizar):
+    feitos, recortes = [], []
+    k = 0
+
+    def renderizar(esp, jan, rotulo, folha=None):
+        nonlocal k
+        k += 1
+        arq = Path(f"{saida_base}_p{k}.png")
+        tmp = arq.with_name(f".{arq.name}")
+        try:
+            miudos = desenhar_um(des, esp, jan, tmp)
+            tmp.replace(arq)
+            feitos.append((arq, rotulo))
+            estado = f"imagem p{k}"
+            simplificados = des.pop("_blocos_simplificados", 0)
+            if simplificados:
+                detalhe = ("1 bloco minúsculo desenhado só como contorno" if simplificados == 1 else
+                           f"{simplificados} blocos minúsculos desenhados só como contorno")
+                estado += f" ({detalhe})"
+                if folha is None:
+                    feitos[-1] = (arq, f"{rotulo} ({detalhe})")
+            if folha is not None and miudos >= MIN_TEXTO_MIUDO:
+                nome = rotulo.split(" inteira")[0].split(" (prancha")[0]
+                recortes.extend((esp, q, f"{nome}, quadrante {n}")
+                                for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE")))
+        except Exception as e:
+            motivo = " ".join(str(e).split())[:200] or type(e).__name__
+            estado = f"falhou ({motivo})"
+            print(f"(imagem {k}: {motivo})", file=sys.stderr)
+        finally:
+            tmp.unlink(missing_ok=True)
+        if atualizar:
+            atualizar(feitos, folha, estado)
+
+    ativa = des.get("folha_ativa") or ""
+    folhas = {"folha": ativa}
+    folhas.update((f"folha:{nome}", nome) for nome in des["folhas"] if nome != ativa)
+    for e in des["ents"]:  # espaço de papel sem registro LAYOUT ainda pode ter desenho
+        if e["esp"].startswith("folha:"):
+            folhas.setdefault(e["esp"], e["esp"].split(":", 1)[1])
     com_vp = bool(viewports(des))
-    if len(pf) > 4:
-        jan = janela_de(pf, 0, 1, 0.01)
-        nome = f"folha {des.get('folha_ativa') or ''}".strip()
-        alvos.append(("folha", jan, f"{nome} (prancha ativa) inteira" + (", com o modelo nas viewports" if com_vp else "")))
+    for esp, folha in folhas.items():
+        pf = pontos_da_folha(des, esp)
+        if len(pf) <= 4:  # preserva o resumo de folhas vazias ou quase vazias
+            if atualizar:
+                atualizar(feitos, folha, "só texto (sem desenho para imagem; os textos estão em [folha:…])")
+            continue
+        rotulo = f"folha {ativa} (prancha ativa)" if esp == "folha" else esp
+        rotulo += " inteira" + (", com o modelo nas viewports" if viewports(des, esp) else "")
+        renderizar(esp, janela_de(pf, 0, 1, 0.01), rotulo, folha)
+
+    n_folhas = k
+    for esp, jan, rotulo in recortes:
+        renderizar(esp, jan, rotulo)
+
     pts = [p for e in des["ents"] if e["esp"] == "modelo" for p in pontos_de(e)]
     if pts:
-        jan = janela_de(pts, 0.05, 0.95, 0.15)          # sem as peças soltas e distantes da área do projeto
-        alvos.append(("modelo", jan, "modelo, visão geral da área principal"))
+        jan = janela_de(pts, 0.05, 0.95, 0.15)  # sem peças soltas e distantes da área do projeto
+        renderizar("modelo", jan, "modelo, visão geral da área principal")
         if not com_vp and sum(1 for e in des["ents"] if e["esp"] == "modelo") > ENTIDADES_QUADRANTES:
-            quads = [("modelo", q, f"modelo, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
-    outras = [esp for esp in dict.fromkeys(e["esp"] for e in des["ents"]) if esp.startswith("folha:")]
-    for esp in outras:          # 2026-11-09.7: uma imagem por folha; 2026-11-13: todas; 2026-11-15: também sem viewport
-        pf = pontos_da_folha(des, esp)
-        if len(pf) > 4:         # folha sem desenho (só um texto ou nada) fica só com o texto
-            jan = janela_de(pf, 0, 1, 0.01)
-            alvos.append((esp, jan, f"{esp} inteira" + (", com o modelo nas viewports" if viewports(des, esp) else "")))
-    alvos += quads[:max(0, MAX_IMAGENS - len(alvos))]   # quadrantes do modelo só se sobrar lugar; folha nenhuma fica de fora
-    feitos = []
-    for k, (esp, jan, rotulo) in enumerate(alvos, 1):   # a lista cresce: os recortes entram no fim, depois das folhas
-        arq = Path(f"{saida_base}_p{k}.png")
-        try:
-            miudos = desenhar_um(des, esp, jan, arq)
-            feitos.append((arq, rotulo))
-            if esp.startswith("folha") and " inteira" in rotulo and miudos >= MIN_TEXTO_MIUDO:
-                nome = rotulo.split(" inteira")[0].split(" (prancha")[0]
-                alvos += [(esp, q, f"{nome}, quadrante {n}") for q, n in zip(quadrantes(jan), ("NO", "SO", "NE", "SE"))]
-        except Exception as e:
-            print(f"(imagem {k}: {e})", file=sys.stderr)
+            quads = list(zip(quadrantes(jan), ("NO", "SO", "NE", "SE")))
+            for q, n in quads[:max(0, MAX_IMAGENS - n_folhas - 1)]:
+                renderizar("modelo", q, f"modelo, quadrante {n}")
     return feitos
 
 
@@ -1237,6 +1449,17 @@ def legenda_imagens(imgs):
     return saida
 
 
+INVENTARIO = "FOLHAS NO ARQUIVO (layouts): "
+AVISO_FOLHAS = "Todas existem no arquivo; folha sem imagem NÃO quer dizer folha ausente."
+
+
+def gravar_texto(arq, texto):
+    """Publica um resumo inteiro, mesmo quando o leitor pode morrer durante a escrita."""
+    tmp = arq.with_name(f".{arq.name}")
+    tmp.write_text(texto, encoding="utf-8")
+    tmp.replace(arq)
+
+
 def ler_um(orig, saida_base, nome):
     """Lê, resume e desenha um arquivo. Grava saida_base.txt e saida_base_pN.png."""
     orig, saida_base = Path(orig), Path(saida_base)
@@ -1250,14 +1473,24 @@ def ler_um(orig, saida_base, nome):
         des = do_dxf(orig)
     else:
         raise RuntimeError("não é DWG nem DXF")
-    imgs = desenhar(des, saida_base)
     texto = resumir(des, nome, extra)
-    if imgs:
-        legenda = "Imagens: " + "; ".join(legenda_imagens(imgs)) + \
-            ". Textos menores que ~3 px na escala da imagem não são desenhados; nos recortes (quadrantes) o texto sai " \
-            "com o dobro do tamanho."
-        texto = texto.replace("\n", "\n" + legenda + "\n", 1)
-    saida_base.with_suffix(".txt").write_text(texto + "\n", encoding="utf-8")
+    estados = dict.fromkeys(des["folhas"], "pendente")
+    lista = ", ".join(estados) or "nenhuma"
+    cab = f"{INVENTARIO}{len(estados)} — {lista}. {AVISO_FOLHAS}"
+    txt = saida_base.with_suffix(".txt")
+
+    def atualizar(imgs, folha=None, estado=""):
+        if folha in estados:
+            estados[folha] = estado
+        linhas = [cab] + [f"- {f}: {e}" for f, e in estados.items()]
+        if imgs:
+            linhas += ["Imagens: " + "; ".join(legenda_imagens(imgs)) +
+                       ". Textos menores que ~3 px na escala da imagem não são desenhados; nos recortes (quadrantes) "
+                       "o texto sai com o dobro do tamanho."]
+        gravar_texto(txt, "\n".join(linhas) + "\n\n" + texto + "\n")
+
+    atualizar([])
+    imgs = desenhar(des, saida_base, atualizar)
     print(f"ok {nome}: {len(texto)} caracteres, {len(imgs)} imagem(ns), {time.time() - t0:.0f} s")
     return 0
 
@@ -1335,8 +1568,10 @@ def _processar(d, orig, pasta_docs, limite_s):
     marca = cache / "chave.txt"
     erro_arq = cache / "erro.txt"
     erro_definitivo = cache / "erro_definitivo"
+    resumo = cache / "dwg.txt"
+    parcial = ""
     if not (marca.exists() and marca.read_text().strip() == chave
-            and ((cache / "dwg.txt").exists() and not erro_arq.exists() or erro_definitivo.exists())):
+            and (resumo.exists() and not erro_arq.exists() or erro_definitivo.exists())):
         definitivo = False
         try:                                     # 2026-11-15: mortes por sinal seguidas (falta de memória); sobrevive ao rmtree
             mortes = int((cache / "mortes.txt").read_text())
@@ -1346,7 +1581,9 @@ def _processar(d, orig, pasta_docs, limite_s):
         from sei_arquivo import apagar
 
         apagar(cache, "Cache de desenhos substituído", logs=BASE / "logs", diretorio=True, ignore_errors=True)
-        cache.mkdir(parents=True, exist_ok=True)
+        if cache.exists():
+            return {"erro": "não consegui limpar o cache da leitura anterior"}
+        cache.mkdir(parents=True)
         try:
             # grupo próprio: no tempo estourado, morre junto o dwgread (senão fica órfão, sem limite)
             with subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve()), "--arquivo", orig,
@@ -1367,18 +1604,29 @@ def _processar(d, orig, pasta_docs, limite_s):
                 return {"erro": "a leitura foi interrompida pelo sistema (provável falta de memória); será tentada de "
                                 "novo na próxima análise aprofundada"}
         except subprocess.TimeoutExpired:
-            if limite_s < TIMEOUT_LER:               # faltou tempo da análise, não do DWG: sem marca, tenta na próxima profunda
+            if resumo.exists():
+                inventario, separador, texto = resumo.read_text(encoding="utf-8").partition("\n\n")
+                linhas = inventario.splitlines()
+                total, _, folhas = linhas[0].removeprefix(INVENTARIO).partition(" — ")
+                folhas = folhas.split(f". {AVISO_FOLHAS}", 1)[0]
+                imagens = sum(bool(re.fullmatch(r"- .*: imagem p\d+", l)) for l in linhas[1:])
+                linhas = [l + " (tempo)" if l.startswith("- ") and l.endswith(": pendente") else l for l in linhas]
+                gravar_texto(resumo, "\n".join(linhas) + separador + texto)
+                parcial = f"lido em parte: {total} folhas no arquivo, imagens de {imagens} — {folhas}"
+                erro = ""
+            elif limite_s < TIMEOUT_LER:             # sem resumo e sem tempo da análise: tenta na próxima profunda
                 apagar(cache, "Cache de desenhos com falha", logs=BASE / "logs", diretorio=True, ignore_errors=True)
                 if mortes:
                     cache.mkdir(parents=True, exist_ok=True)
                     (cache / "mortes.txt").write_text(str(mortes))
                 return {"erro": f"sem tempo nesta análise ({limite_s} s); será lido na próxima profunda"}
-            erro = f"leitura passou de {TIMEOUT_LER} s"
-        if erro or not (cache / "dwg.txt").exists():
+            else:
+                erro = f"leitura passou de {TIMEOUT_LER} s"
+        if erro or not resumo.exists():
             erro_arq.write_text(erro or "sem resumo", encoding="utf-8")
             if definitivo:
                 erro_definitivo.touch()
-        if not erro_arq.exists() or definitivo:
+        if (not parcial and not erro_arq.exists()) or definitivo:
             marca.write_text(chave)
     erro = (cache / "erro.txt").read_text(encoding="utf-8") if (cache / "erro.txt").exists() else ""
     base = f"{d['ordem']:03d}_dwg"
@@ -1395,7 +1643,7 @@ def _processar(d, orig, pasta_docs, limite_s):
             except OSError:
                 shutil.copy2(src, dst)
             arqs.append(dst.name)
-    return {"arquivos": arqs}
+    return {"arquivos": arqs, "parcial": parcial} if parcial else {"arquivos": arqs}
 
 
 def preparar(pasta, baixar=None, limite_total=TEMPO_TOTAL):
@@ -1452,6 +1700,9 @@ def preparar(pasta, baixar=None, limite_total=TEMPO_TOTAL):
             if formato:
                 res[f"{formato}_lidos"] += 1
             txt = next((a for a in r["arquivos"] if a.endswith(".txt")), "")
+            if r.get("parcial"):
+                linhas.append(f"- {rotulo}: {r['parcial']}. documentos/{txt}")
+                continue
             imgs = sorted(a for a in r["arquivos"] if a.endswith(".png"))
             folhas = ""
             try:
