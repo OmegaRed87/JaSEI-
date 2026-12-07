@@ -628,7 +628,7 @@ def dom_avisos_de_impacto(dm, dia, eds, res):
         integral = dm.texto_do_ato(eds, uid)
         if not integral:
             continue
-        ok, aviso = dom_claude(dm.instrucao_aviso(dia, titulo, afetadas), integral, chat=0)
+        ok, aviso = dom_claude(dm.instrucao_aviso(dia, titulo, afetadas, ato.get("tipo", "norma")), integral, chat=0)
         if not ok or not aviso.strip():
             continue
         _, ini, fim = dm.paginas_do_ato(eds, uid)
@@ -636,7 +636,9 @@ def dom_avisos_de_impacto(dm, dia, eds, res):
         if pdf is None:
             continue
         siglas = " e ".join(afetadas)
-        texto = (f"📢 <b>Mudança normativa que afeta a {N.esc(siglas)}</b>\n"
+        cabeca = (f"👤 <b>Troca de chefia na {N.esc(siglas)}</b>" if ato.get("tipo") == "chefia"
+                  else f"📢 <b>Mudança normativa que afeta a {N.esc(siglas)}</b>")
+        texto = (f"{cabeca}\n"
                  f"📰 Diário Oficial nº {num}, de {dia:%d/%m/%Y} (págs. {ini} a {fim})\n"
                  f"📜 <b>{N.esc(titulo)}</b>\n┈\n{N.esc(aviso.strip())}\n┈\n"
                  "📎 O ato completo vai no PDF abaixo, para leitura e consulta.")
@@ -645,7 +647,7 @@ def dom_avisos_de_impacto(dm, dia, eds, res):
             por_edicao[letra] += 1
             enfileirados.append(f"• {titulo} — {siglas}")
     if enfileirados:
-        N.enviar("📢 Avisos de mudança normativa para o próximo bom dia:\n" + "\n".join(enfileirados), chat=N.CHAT_ID)
+        N.enviar("📢 Avisos para o próximo bom dia (mudança normativa ou troca de chefia):\n" + "\n".join(enfileirados), chat=N.CHAT_ID)
 
 
 def destinatarios_dom():

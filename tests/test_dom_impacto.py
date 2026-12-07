@@ -34,8 +34,11 @@ class ImpactoTests(unittest.TestCase):
         ]}
         resposta = "Segue o JSON\n```json\n" + json.dumps(dados) + "\n```\nFim."
         self.assertEqual(dm.ler_impacto(resposta, {"A57", "A58"}, {"GERCON"}), [
-            {"id": "A57", "caixas": ["GERCON"], "porque": "Muda a pesquisa de preços."},
+            {"id": "A57", "caixas": ["GERCON"], "porque": "Muda a pesquisa de preços.", "tipo": "norma"},
         ])
+        chefia = json.dumps({"atos": [{"id": "A57", "tipo": "chefia", "caixas": ["GERCON"], "porque": "Novo gerente."}]})
+        self.assertEqual(dm.ler_impacto(chefia, {"A57"}, {"GERCON"})[0]["tipo"], "chefia")
+        self.assertIn("quem assume", dm.instrucao_aviso(date(2026, 12, 4), "Decreto nº 1", ["GERCON"], "chefia"))
 
     def test_ler_impacto_vazio(self):
         for resposta in ('{"atos": []}', '{"atos": "erro"}', 'sem JSON'):
