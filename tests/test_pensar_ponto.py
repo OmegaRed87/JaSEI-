@@ -38,7 +38,9 @@ class ConferenciaNoturna(unittest.TestCase):
                         '"correcao_proposta":"Corrigir a unidade"}\n```', "codigo": 0,
             "bruto": "", "custo": None,
         })
-        self.cota = self.mock(PZ.CC, "permite_com_troca", return_value=(True, ""))
+        self.slot = self.mock(PZ.AN, "escolher_slot_avulso", return_value="conta1")
+        self.mock(PZ.CC, "ativo", return_value="conta1")
+        self.cota = self.mock(PZ.Q, "cota_permite", return_value=(True, ""))
         self.mock(PZ.Q, "custo_previsto", side_effect=lambda tipo: 1 if tipo == "minuciosa" else 0)
         self.mock(PZ.Q, "registrar_uso_claude")
         self.mock(PZ.N, "registrar")
@@ -61,7 +63,8 @@ class ConferenciaNoturna(unittest.TestCase):
         self.assertEqual(dados["pontos"], self.pontos)
         self.assertEqual(dados["procede"], "sim")
         self.assertEqual(self.ler_fila(), {})
-        self.cota.assert_called_once_with(previsto=1)
+        self.slot.assert_called_once_with(previsto=1)
+        self.assertEqual(self.rodar.call_args.kwargs["previsto"], 1)
         self.rodar.assert_called_once()
         cmd = self.rodar.call_args.args[0]
         self.assertIsNone(self.rodar.call_args.kwargs["msg"])
@@ -92,7 +95,7 @@ class ConferenciaNoturna(unittest.TestCase):
         self.assertEqual(json.loads(self.conferido.read_text())["pontos"], self.pontos)
 
     def test_sem_cota_conta_noite_e_avisa_na_terceira(self):
-        self.cota.return_value = False, "teto"
+        self.slot.return_value = None
         for noite in range(1, 5):
             self.assertEqual(PZ.conferir_pontos_da_noite(), 0)
             self.assertEqual(self.ler_fila()[D]["noites_sem_rodar"], noite)

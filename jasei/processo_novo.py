@@ -23,6 +23,7 @@ from contextlib import nullcontext
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
@@ -458,21 +459,93 @@ def novo_terminei(nid, msg_id=None):
     classificar_novo(nid)
 
 
+def _classificar_com_slot(slot, nid, anterior, painel):
+    if anterior.get("id") != nid:
+        raise ValueError("Identidade do pedido mudou.")
+    arq = caminho_novo(nid)
+    tipos = N.BASE / "estado" / "_tipos_externo.json"
+    arquivos = anterior["arquivos"]
+    oficiais = None
+    entradas = []
+    if tipos.exists():
+        tipos = AG.arquivo_da_pasta(tipos.parent, tipos.name)
+        oficiais = json.loads(tipos.read_text(encoding="utf-8"))["tipos"]
+        entradas.append((tipos, tipos.name))
+    copia = dict(anterior)
+    copia.pop("classificacao", None)
+    if slot in AG.CONTAS:
+        copia["arquivos"] = []
+        for a in arquivos:
+            origem = AG.arquivo_da_pasta(arq.parent / "arquivos", Path(a["caminho"]).name)
+            if origem != Path(a["caminho"]):
+                raise ValueError("Anexo fora da pasta do pedido.")
+            relativo = Path("arquivos") / origem.name
+            entradas.append((origem, relativo))
+            copia["arquivos"].append(dict(a, caminho=str(relativo)))
+        roteiro = (N.BASE / ".claude/commands/classificar-anexos.md").read_text(encoding="utf-8")
+        prompt = roteiro.replace("$ARGUMENTS", "novo.json e _tipos_externo.json no diretório atual")
+        _, candidatos = AG.executar_tarefa(slot, anterior.get("numero", ""), "triagem", prompt, entradas,
+                                           saidas=["novo.json"], iniciais={"novo.json": json.dumps(copia)}, painel=painel)
+        novo = json.loads(candidatos["novo.json"])
+    else:
+        with tempfile.TemporaryDirectory(dir=arq.parent) as tmp:
+            candidato = Path(tmp) / "novo.json"
+            N._gravar_json_atomico(candidato, copia)
+            instr = AN.instrucao_de("classificar-anexos.md",
+                                   f"`novo.json` em `{candidato.resolve()}`; lista oficial em `{tipos.resolve()}`")
+            codigo, saida = AN.rodar_claude(instr, painel, finalidade="triagem")
+            AN.verificar_claude_avulso(codigo, saida)
+            novo = json.loads(AG.ler_saida_tarefa(candidato.parent, candidato.name))
+    cl = novo.get("classificacao") if isinstance(novo, dict) else None
+    campos = ("tipo_sei", "nome_arvore", "data", "formato", "observacao")
+    if (not isinstance(cl, list) or novo.get("id") != nid or novo.get("numero") != anterior.get("numero")
+            or len(cl) != len(arquivos) or not all(isinstance(c, dict) and
+                all(isinstance(c.get(k, ""), str) for k in campos) and c.get("tipo_sei", "").strip()
+                for c in cl)):
+        raise ValueError("A tarefa terminou sem gravar uma classificação válida para todos os arquivos.")
+    if oficiais is not None and (not isinstance(oficiais, list) or any(c["tipo_sei"] not in oficiais for c in cl)):
+        raise ValueError("Tipo de documento ausente da lista oficial.")
+    classificacao = []
+    for c, a in zip(cl, arquivos):
+        nome = Path(a["caminho"]).name
+        if slot in AG.CONTAS and c.get("arquivo") not in (None, "", nome, f"arquivos/{nome}", a["arquivo"]):
+            raise ValueError("Classificação fora da ordem dos anexos.")
+        classificacao.append({**{k: c.get(k, "") for k in campos}, "arquivo": a["arquivo"], "caminho": a["caminho"]})
+    with NOVO_TRAVA:
+        atual = ler_novo(nid)
+        if (not atual or (slot in AG.CONTAS and atual != anterior) or
+                any(atual.get(k) != anterior.get(k) for k in ("id", "numero", "arquivos", "classificacao"))):
+            raise ValueError("O pedido mudou durante a classificação.")
+        if N.tarefa_interrompida():
+            raise ValueError("Tarefa interrompida.")
+        atual["classificacao"] = classificacao
+        atual.pop("aviso_classificacao", None)
+        gravar_novo(atual)
+
+
+def _classificar_pelo_nome(nid, anterior, motivo):
+    with NOVO_TRAVA:
+        if anterior.get("id") != nid or anterior.get("classificacao") or ler_novo(nid) != anterior:
+            return False
+        gravar_novo(dict(anterior, classificacao=classificacao_padrao(anterior),
+                         aviso_classificacao=f"pelo nome dos arquivos: {motivo}"))
+        return True
+
+
 @FP.pesado("classificação de documentos", identidade=lambda nid: nid, processo=lambda nid: (ler_novo(nid) or {}).get("numero", ""), admin=True)
 def classificar_novo(nid):
-    """Claude Code olha cada arquivo e propõe tipo, nome na árvore e data. Sem o Claude, pelo nome do arquivo."""
+    """Propõe tipo, nome na árvore e data. Sem IA, preserva a classificação ou usa os nomes."""
     n = ler_novo(nid)
-    if not n:
+    if not n or n.get("id") != nid:
         return N.enviar("⚠️ Esse pedido não está mais disponível.")
-    if not AN.achar_claude():
-        if n.get("classificacao"):
-            N.enviar("⚠️ O Claude não está disponível. A classificação anterior foi mantida.")
-        else:
-            alterar_novo(nid, classificacao=classificacao_padrao(n), aviso_classificacao="pelo nome dos arquivos (o Claude não estava disponível)")
+    slot = AN.escolher_slot_avulso()
+    if not slot:
+        if not _classificar_pelo_nome(nid, n, "sem IA disponível agora"):
+            N.enviar("⚠️ Sem IA disponível agora. O pedido foi mantido.")
         mostrar_novo(nid)
         return
     painel = N.Painel(f"Classificando {N.plural(len(n['arquivos']), 'documento')}", "📋")
-    painel.atualizar(None, etapa="O Claude está lendo cada arquivo para escolher o tipo no SEI…",
+    painel.atualizar(None, etapa="Lendo cada arquivo para escolher o tipo no SEI…",
                      detalhe="costuma levar de 1 a 4 min", forcar=True)
 
     def alvo():
@@ -482,47 +555,14 @@ def classificar_novo(nid):
                 if not anterior:
                     painel.concluir("O processo novo não foi encontrado.", "⚠️")
                     return
-                arq = caminho_novo(nid)
-                tipos = (N.BASE / "estado" / "_tipos_externo.json").resolve()
-                instr = AN.instrucao_de("classificar-anexos.md",
-                                       f"`novo.json` em `{arq.resolve()}`; lista oficial em `{tipos}`")
-                vigente = RT.SaidaVigente(arq)
                 try:
-                    codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente, finalidade="triagem")  # 2026-12-06.8 (dono)
-                    erro = ""
-                    if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida):
-                        erro = Q.explicar_claude(codigo or 1, saida)
+                    AN.executar_avulsa(slot, lambda pid: _classificar_com_slot(pid, nid, anterior, painel))
+                    painel.concluir("Concluído. Confira a classificação na mensagem abaixo.")
+                except (OSError, ValueError, KeyError, TypeError) as erro:
+                    if not N.tarefa_interrompida() and _classificar_pelo_nome(nid, anterior, N.sem_tags(str(erro))[:150]):
+                        painel.concluir("Usei o nome dos arquivos para classificar. Confira abaixo.", "⚠️")
                     else:
-                        novo = ler_novo(nid) if vigente.mudou() else None
-                        cl = novo.get("classificacao") if isinstance(novo, dict) else None
-                        arquivos = anterior["arquivos"]
-                        if (not isinstance(cl, list) or novo.get("id") != nid
-                                or novo.get("numero") != anterior.get("numero")
-                                or len(cl) != len(arquivos)
-                                # nome e caminho vêm do arquivo real (abaixo); o Claude pode escrevê-los diferente
-                                or not all(isinstance(c, dict)
-                                           and isinstance(c.get("tipo_sei"), str) and c["tipo_sei"].strip()
-                                           and all(isinstance(c.get(k, ""), str)
-                                                   for k in ("nome_arvore", "data", "formato", "observacao"))
-                                           for c, a in zip(cl, arquivos))):
-                            erro = "A tarefa terminou sem gravar uma classificação válida para todos os arquivos."
-                    if erro:
-                        vigente.restaurar()
-                        if anterior.get("classificacao"):
-                            painel.concluir(erro, "⚠️")
-                        else:
-                            alterar_novo(nid, classificacao=classificacao_padrao(anterior),
-                                         aviso_classificacao="pelo nome dos arquivos: " + N.sem_tags(erro)[:150])
-                            painel.concluir("O Claude não classificou; usei o nome dos arquivos. Confira abaixo.", "⚠️")
-                    else:
-                        novo.pop("aviso_classificacao", None)
-                        for c, a in zip(cl, arquivos):          # caminho sempre o real
-                            c["arquivo"], c["caminho"] = a["arquivo"], a["caminho"]
-                        gravar_novo(novo)
-                        painel.concluir("Concluído. Confira a classificação na mensagem abaixo.")
-                except BaseException:
-                    vigente.restaurar()
-                    raise
+                        painel.concluir(str(erro), "⚠️")
             mostrar_novo(nid)
         finally:
             N.tarefa.liberar()

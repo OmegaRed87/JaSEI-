@@ -9,6 +9,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import tempfile
 import threading
 import time
 import uuid
@@ -47,6 +48,15 @@ EM_USO = set()          # 2026-12-04.8 (dono): slots com análise rodando agora 
 SAIDAS = {"analise.json", "analise_anterior.json", "calculos_entrada.json", "calculos_entrada.anterior.json",
           "conferencia_calculos.json", "conferencia_calculos.xlsx", "pranchas_conferidas.md"}
 LEVE = ("resumo.txt", "analise.json", "para_analise.txt", "andamentos.txt")
+
+
+MASCARAS_CODEX = ("history.jsonl", "memories_1.sqlite*", "thread_history_*",
+                  "goals_*", "queue_*", "logs_*", "state_*", "session_index.jsonl",
+                  "shell_snapshots", "archived_sessions", "memories", "log", "sqlite")
+
+
+class SlotIndisponivel(Exception):
+    """A chamada pode passar para outro slot antes de publicar."""
 
 
 def eh_codex(conta):
@@ -134,24 +144,31 @@ def _uso_codex(conta, agora):
     return ultimo
 
 
-def _tokens_codex(conta, area, iniciado):
+def _tokens_codex(conta, area, iniciado, sessoes=None):
     """2026-12-06.8 (dono): lê só a sessão desta execução, na área descartável do robô."""
     try:
-        arquivos = sorted((p for p in sessoes_codex(conta).glob("*/*/*/*.jsonl")
-                           if p.stat().st_mtime >= int(iniciado)), key=lambda p: p.stat().st_mtime, reverse=True)
+        arquivos = sorted((p for p in (sessoes or sessoes_codex(conta)).glob("*/*/*/*.jsonl")
+                           if p.resolve() == p.absolute() and p.is_file() and p.stat().st_nlink == 1
+                           and p.stat().st_mtime >= int(iniciado)), key=lambda p: p.stat().st_mtime, reverse=True)
         for arq in arquivos:
             with arq.open(encoding="utf-8", errors="replace") as linhas:
                 meta = json.loads(next(linhas, "{}"))
                 if meta.get("type") != "session_meta" or (meta.get("payload") or {}).get("cwd") != str(area):
                     continue
-                uso = {}
+                uso, leitura = {}, None
                 for linha in linhas:
-                    if '"token_count"' not in linha or '"total_token_usage"' not in linha:
+                    if '"token_count"' not in linha or ('"total_token_usage"' not in linha and '"rate_limits"' not in linha):
                         continue
                     evento = json.loads(linha)
                     dados = evento.get("payload") or {}
                     if evento.get("type") == "event_msg" and dados.get("type") == "token_count":
                         uso = (dados.get("info") or {}).get("total_token_usage") or uso
+                        if sessoes and dados.get("rate_limits"):
+                            leitura = interpretar_uso_codex(dados["rate_limits"], evento.get("timestamp"),
+                                                           datetime.now()) or leitura
+                if leitura:
+                    from jasei import contas_claude as CC
+                    CC.guardar_uso(conta, leitura)
                 entrada, cache = uso.get("input_tokens"), uso.get("cached_input_tokens")
                 saida = uso.get("output_tokens")
                 if all(type(valor) is int for valor in (entrada, cache, saida)) and 0 <= cache <= entrada and saida >= 0:
@@ -372,9 +389,7 @@ def comando(conta, area, pedido, prazo_s, *, modelo_pedido=None, esforco=None):
         sessoes = estado_cli / "sessions"
         sessoes.mkdir(parents=True, exist_ok=True)   # conta nova ainda não tem: o bind precisa do ponto de montagem
         cmd += ["--bind", str(sessoes_robo), str(sessoes)]
-        for padrao in ("history.jsonl", "memories_1.sqlite*", "thread_history_*",
-                       "goals_*", "queue_*", "logs_*", "state_*", "session_index.jsonl",
-                       "shell_snapshots", "archived_sessions", "memories", "log", "sqlite"):
+        for padrao in MASCARAS_CODEX:
             ocultos.extend(sorted(estado_cli.glob(padrao)))
     for caminho in dict.fromkeys(ocultos):
         if caminho.is_dir():
@@ -384,29 +399,163 @@ def comando(conta, area, pedido, prazo_s, *, modelo_pedido=None, esforco=None):
     cmd += ["--setenv", "DBUS_SESSION_BUS_ADDRESS", "disabled:"]
     estado = str(perfil["estado_cli"])
     normas = str(area / "normas")
-    # 2026-12-04.7 (dono): a escolha do cartão vale só para esta chamada.
-    escolhido = modelo_pedido or modelo(conta)
+    binario = Path(perfil["bin"])
     if codex:
-        ajuste_esforco = ["-c", f'model_reasoning_effort="{esforco}"'] if esforco else []
-        # 2026-12-07 (dono): o binário do Codex mora em ~/.codex/packages, escondido das outras contas; só a pasta
-        # da versão volta, só leitura, e roda pelo caminho real (os links "current" ficam atrás da máscara).
-        binario = Path(perfil["bin"]).resolve()
-        return cmd + ["--ro-bind", str(binario.parent.parent), str(binario.parent.parent),
-                      "--bind", str(area), str(area), "--ro-bind", str(N.BASE / "normas"), normas,
-                      "--chdir", str(area), "--setenv", "HOME", str(perfil["home"]),
-                      "--setenv", "CODEX_HOME", estado, "--setenv", "CODEX_SQLITE_HOME", "/tmp", "--",
-                      str(binario), "exec", "--skip-git-repo-check",
-                      "-C", str(area), "-m", escolhido, *CODEX_SANDBOX, *ajuste_esforco,
-                      "-c", 'history.persistence="none"', "-c", 'sqlite_home="/tmp"',
-                      "-c", "sandbox_workspace_write.network_access=false", "--", pedido]
+        binario = binario.resolve()
+        cmd += ["--ro-bind", str(binario.parent.parent), str(binario.parent.parent),
+                "--setenv", "CODEX_HOME", estado, "--setenv", "CODEX_SQLITE_HOME", "/tmp"]
+    cmd += ["--bind", str(area), str(area)]
+    if not codex:
+        cmd += ["--bind", estado, estado]
+    return cmd + ["--ro-bind", str(N.BASE / "normas"), normas,
+                  "--chdir", str(area), "--setenv", "HOME", str(perfil["home"]), "--",
+                  *_argumentos(conta, binario, area, pedido, prazo_s, modelo_pedido, esforco)]
+
+
+def _argumentos(conta, binario, area, pedido, prazo_s, modelo_pedido, esforco=None, texto_final=False):
+    escolhido = modelo_pedido or modelo(conta)
+    if eh_codex(conta):
+        ajuste = ["-c", f'model_reasoning_effort="{esforco}"'] if esforco else []
+        ultima = ["--output-last-message", str(area / ".resposta")] if texto_final else []
+        return [str(binario), "exec", "--skip-git-repo-check", "-C", str(area), "-m", escolhido,
+                *CODEX_SANDBOX, *ajuste, *ultima, "-c", 'history.persistence="none"', "-c", 'sqlite_home="/tmp"',
+                "-c", "sandbox_workspace_write.network_access=false", "--", pedido]
     # Comando liberado por nome: o CLI recusa encadear outro (ex.: "grep …; curl"). Sem sed/awk/find, que executam programas.
     allow = ["read_file(*)"] + [f"command({c})" for c in N.AGY_COMANDOS]
     ajustes = {"model": escolhido, "permissions": {"allow": allow}}
-    return cmd + ["--bind", str(area), str(area), "--bind", estado, estado,
-                  "--ro-bind", str(N.BASE / "normas"), normas, "--chdir", str(area),
-                  "--setenv", "HOME", str(perfil["home"]), "--",
-                  str(perfil["bin"]), "--mode", "accept-edits", "--settings",
-                  json.dumps(ajustes), "--model", escolhido, "--print-timeout", f"{prazo_s}s", f"-p={pedido}"]
+    return [str(binario), "--mode", "accept-edits", "--settings",
+            json.dumps(ajustes), "--model", escolhido, "--print-timeout", f"{prazo_s}s", f"-p={pedido}"]
+
+
+def arquivo_da_pasta(pasta, nome):
+    if not isinstance(nome, str) or Path(nome).name != nome or nome in ("", ".", ".."):
+        raise ValueError("Nome de arquivo inválido.")
+    caminho = pasta / nome
+    if caminho.is_symlink() or caminho.resolve(strict=True) != caminho.absolute() or not caminho.is_file():
+        raise ValueError("Arquivo fora do recorte.")
+    return caminho
+
+
+def _preparar_estado_avulso(conta, home, pilha):
+    codex = eh_codex(conta)
+    estado = CONTAS[conta]["estado_cli"]
+    copia = home / (".codex" if codex else ".gemini")
+    if codex:
+        nomes = ("auth.json", "config.toml", "version.json", "models_cache.json")
+    else:
+        estado /= "antigravity-cli"
+        copia /= "antigravity-cli"
+        nomes = ("antigravity-oauth-token", "installation_id", "jetski_state.pbtxt", "settings.json")
+    copia.mkdir(parents=True)
+    for nome in nomes:
+        origem = estado / nome
+        if origem.exists() or origem.is_symlink():
+            shutil.copyfile(arquivo_da_pasta(estado, nome), copia / nome)
+    nome = nomes[0]
+    if (copia / nome).exists():
+        original = ler_saida_tarefa(copia, nome, limite=128 * 1024)
+        pilha.callback(_guardar_renovacao, estado, copia, nome, original, codex)
+
+
+def _guardar_renovacao(estado, copia, nome, original, codex):
+    renovado = ler_saida_tarefa(copia, nome, limite=128 * 1024)
+    if renovado == original:
+        return
+    if codex or renovado.lstrip().startswith(("{", "[")):
+        if not isinstance(json.loads(renovado), dict):
+            raise ValueError("Credencial renovada inválida.")
+    elif not renovado.strip() or not all(c.isprintable() or c in "\r\n\t" for c in renovado):
+        raise ValueError("Credencial renovada inválida.")
+    if ler_saida_tarefa(estado, nome, limite=128 * 1024) == original:
+        with tempfile.NamedTemporaryFile(dir=estado, delete=False) as tmp:
+            try:
+                tmp.write(renovado.encode("utf-8"))
+                tmp.flush()
+                os.replace(tmp.name, estado / nome)
+            finally:
+                Path(tmp.name).unlink(missing_ok=True)
+
+
+def _comando_avulso(conta, area, prompt, prazo_s, escolhido, entradas, texto_final):
+    perfil = CONTAS[conta]
+    if not os.access(perfil["bin"], os.X_OK):
+        raise SlotIndisponivel("Executável da conta indisponível.")
+    binario = Path(perfil["bin"]).resolve(strict=True)
+    home = HOME / "descartavel"
+    codex = eh_codex(conta)
+    pacote = binario.parent.parent if codex else binario
+    if codex and (pacote.parent != HOME / ".codex/packages/standalone/releases" or binario.parent.name != "bin"):
+        raise ValueError("Release do Codex inesperada.")
+    cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"MemoryMax={N.AGY_MEMORIA}",
+           "-p", "TasksMax=256", "--", "bwrap", "--die-with-parent", "--unshare-pid", "--unshare-ipc",
+           "--new-session", "--ro-bind", "/", "/", "--tmpfs", HOME, "--tmpfs", "/tmp", "--tmpfs", "/var/tmp",
+           "--tmpfs", f"/run/user/{os.getuid()}", "--proc", "/proc", "--dev", "/dev", "--clearenv"]
+    for pasta in ("/run/dbus", "/run/systemd"):
+        if Path(pasta).is_dir():
+            cmd += ["--tmpfs", pasta]
+    destino = home / (".codex" if codex else ".gemini")
+    cmd += ["--bind", area.parent / "home", home, "--bind", area, area,
+            "--ro-bind", pacote, pacote, "--setenv", "HOME", home, "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin",
+            "--setenv", "LANG", "C.UTF-8", "--setenv", "DBUS_SESSION_BUS_ADDRESS", "disabled:"]
+    if codex:
+        cmd += ["--bind", area.parent / "sessions", destino / "sessions", "--setenv", "CODEX_HOME", destino,
+                "--setenv", "CODEX_SQLITE_HOME", "/tmp"]
+    for origem, relativo in entradas:
+        relativo = Path(relativo)
+        if (origem.resolve(strict=True) != origem.absolute() or not (origem.is_file() or origem.is_dir())
+                or relativo.is_absolute() or ".." in relativo.parts or not relativo.parts):
+            raise ValueError("Entrada fora do recorte.")
+        cmd += ["--ro-bind", origem, area / relativo]
+    return list(map(str, [*cmd, "--chdir", area, "--",
+                          *_argumentos(conta, binario, area, prompt, prazo_s, escolhido, texto_final=texto_final)]))
+
+
+LIMITE_SAIDA = 2 * 1024 * 1024
+
+
+def ler_saida_tarefa(area, nome, *, limite=None):
+    if limite is None:
+        limite = LIMITE_SAIDA
+    caminho = arquivo_da_pasta(area, nome)
+    with os.fdopen(os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > limite:
+            raise ValueError("Saída inválida.")
+        dados = f.read(limite + 1)
+        if len(dados) > limite:
+            raise ValueError("Saída grande demais.")
+        return dados.decode("utf-8")
+
+
+def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), texto_final=False,
+                    iniciais=None, painel=None, fundo=False, subpasta_saida=None):
+    """Devolve texto e arquivos candidatos. O chamador valida antes da publicação."""
+    with tempfile.TemporaryDirectory(prefix="jasei-") as tmp:
+        raiz = Path(tmp)
+        area = raiz / "trabalho"
+        for pasta in (area, raiz / "home", raiz / "sessions"):
+            pasta.mkdir()
+        for nome, conteudo in (iniciais or {}).items():
+            if nome not in saidas or Path(nome).name != nome:
+                raise ValueError("Arquivo inicial inválido.")
+            (area / nome).write_text(conteudo, encoding="utf-8")
+        if subpasta_saida:
+            if Path(subpasta_saida).name != subpasta_saida or subpasta_saida in (".", ".."):
+                raise ValueError("Pasta de saída inválida.")
+            (area / subpasta_saida).mkdir()
+        codigo, texto, _ = rodar(numero, area, finalidade, conta=conta, painel=painel, fundo=fundo,
+                                 avulsa=(prompt, entradas, texto_final))
+        if codigo or N.tarefa_interrompida():
+            raise ValueError(texto if codigo else "Tarefa interrompida.")
+        if texto_final and eh_codex(conta):
+            texto = ler_saida_tarefa(area, ".resposta")
+        arquivos = {}
+        for nome in saidas:
+            pasta = area
+            if subpasta_saida and not (area / nome).exists() and not (area / nome).is_symlink():
+                pasta = area / subpasta_saida
+            arquivos[nome] = ler_saida_tarefa(pasta, nome)
+        return texto if texto_final else "", arquivos
 
 
 def _prazo_cota_codex(saida, agora):
@@ -430,10 +579,19 @@ def _prazo_cota_codex(saida, agora):
     return max(0, int((volta - agora).total_seconds()))
 
 
+def modelo_indisponivel(saida):
+    return re.search(r"unknown model|unsupported model|model_not_found|invalid model|"
+                     r"model[^\n]{0,120}(?:not found|not available|unavailable|not supported|does not exist)",
+                     saida, re.I)
+
+
 def classificar(rc, saida, conta="agy", agora=None):
     if CONTAS[conta]["tipo"] == "codex":
         if rc and re.search(r"\b(?:usage|rate)[ -]limit\b|try again at\b", saida, re.I):
             return "cota", _prazo_cota_codex(saida, agora or datetime.now())
+        # 2026-12-07 (dono): créditos do workspace acabaram; sem hora de volta, segura a conta por 12 h.
+        if rc and re.search(r"out of credits|insufficient[_ ]quota", saida, re.I):
+            return "cota", 12 * 3600
         if rc and re.search(r"unauthenticated|authentication|not logged in|please (?:log|sign) in", saida, re.I):
             return "auth", "O Codex não conseguiu autenticar a conta."
         return ("erro", f"O Codex terminou com código {rc}.") if rc else ("ok", "")
@@ -535,7 +693,7 @@ def disponivel(conta):
     return ligada(conta) and volta_cota(conta) is None
 
 
-def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None, continuacao="", fundo=False):
+def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None, continuacao="", fundo=False, avulsa=None):
     cli = "Codex" if CONTAS[conta]["tipo"] == "codex" else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
@@ -546,7 +704,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
     area = None
     inicio, inicio_real, motivo, resultado = None, None, "", "erro"
     escolhido = modelo_pedido or modelo(conta)
-    finalidade = "triagem" if roteiro == "triar-processo.md" else "analise"
+    finalidade = roteiro if avulsa else "triagem" if roteiro == "triar-processo.md" else "analise"
     profundidade = "continuação" if continuacao else "triagem" if finalidade == "triagem" else ""
     chat = 0 if fundo else N.chat_de_ia()
     try:
@@ -557,12 +715,18 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
             processo = f"{sei_unidades.ativa()}:{numero}"
             escopo = "fixa" if modelo_pedido and not fundo else "todas" if N.AGY_MODO == "rodizio" else conta
+            if avulsa:
+                from jasei import analise as AN
+                if not AN.slot_avulso_permitido(conta):
+                    raise SlotIndisponivel("Conta sem cota disponível agora.")
             if not disponivel(conta):
                 ADM.observar("chamada_agy", tipo_sombra, False, conta, "desligada_ou_sem_cota",
                              processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None)
                 from jasei import cota_claude as Q, usuarios as US
                 aviso = (f"Conta do {cli} desligada ou sem cota." if US.nivel_de(N.chat_atual()) == "admin"
                          else Q.aviso_limite_usuario() if volta_cota(conta) else "Serviço de análise indisponível.")
+                if avulsa:
+                    raise SlotIndisponivel(aviso)
                 return 1, aviso, area
             conta_em_uso.enter_context(ADM.chamada("chamada_agy", tipo_sombra, conta,
                                                    processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None))
@@ -570,14 +734,14 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             EM_USO.add(conta)
             conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
             conta_em_uso.callback(EM_USO.discard, conta)
-            area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
+            area = pasta if avulsa else preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
             if continuacao:
                 # 2026-12-04.21 (dono): a continuação também consulta o diário das pranchas já conferidas.
                 diario = Path(pasta) / "pranchas_conferidas.md"
                 _copiar(diario, area / _nome(numero) / diario.name)
             # 2026-12-06.7 (dono): prazo maior apenas para Gemini grande de fundo, à noite.
             prazo_local = N.AGY_PRAZO_S
-            if cli == "Antigravity" and fundo:
+            if cli == "Antigravity" and fundo and not avulsa:
                 from jasei import analise as AN, rotinas as RT
                 texto = Path(pasta) / "para_analise.txt"
                 if not RT.ROTINA.get("em_curso") and AN.dentro_da_rotina():
@@ -593,17 +757,23 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
             # 2026-12-06.7 (dono): repete uma vez, com a mesma conta e a mesma lista de permissões.
             aviso = "\nO comando anterior foi negado. Use só: " + ", ".join(N.AGY_COMANDOS) + ". " + DICA_TERMINAL
-            prompt = pedido(numero, roteiro, area, continuacao=continuacao)
+            prompt = avulsa[0] if avulsa else pedido(numero, roteiro, area, continuacao=continuacao)
             for tentativa in range(2):
                 limite = min(time.time() + prazo_local, prazo)
                 prazo_s = max(1, int(limite - time.time()))
-                argv = comando(conta, area, prompt + (aviso if tentativa else ""), prazo_s,
-                               modelo_pedido=escolhido, esforco=esforco)
+                if avulsa:
+                    _preparar_estado_avulso(conta, area.parent / "home", conta_em_uso)
+                    argv = _comando_avulso(conta, area, prompt, prazo_s, escolhido, *avulsa[1:])
+                else:
+                    argv = comando(conta, area, prompt + (aviso if tentativa else ""), prazo_s,
+                                   modelo_pedido=escolhido, esforco=esforco)
+                diagnostico = conta_em_uso.enter_context(tempfile.TemporaryFile()) if avulsa else None
+                captura = conta_em_uso.enter_context(tempfile.TemporaryFile()) if avulsa else None
                 with tarefa.trava:
                     if parar():
                         return -3, "Análise interrompida.", area
                     proc = subprocess.Popen(argv, cwd=area, env=env, stdin=subprocess.DEVNULL,
-                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                            stdout=captura or subprocess.PIPE, stderr=diagnostico or subprocess.STDOUT, text=True,
                                             encoding="utf-8", errors="replace", start_new_session=True)
                     tarefa.proc = proc
                     if inicio is None:
@@ -637,7 +807,16 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                         with tarefa.trava:
                             if tarefa.proc is proc:
                                 tarefa.proc = None
-                N._gravar_texto_atomico(area / "agy.saida", saida)
+                if avulsa:
+                    captura.seek(0)
+                    bruto = captura.read(LIMITE_SAIDA + 1)
+                    if len(bruto) > LIMITE_SAIDA and avulsa[2] and not eh_codex(conta):
+                        raise ValueError("Resposta grande demais.")
+                    resposta = saida = bruto.decode("utf-8", errors="replace")
+                    diagnostico.seek(0)
+                    saida += "\n" + diagnostico.read(LIMITE_SAIDA).decode("utf-8", errors="replace")
+                else:
+                    N._gravar_texto_atomico(area / "agy.saida", saida)
                 if mensagem or parar():
                     motivo = motivo or "interrompida"
                     return (-3 if parar() else 1), mensagem or "Análise interrompida.", area
@@ -645,7 +824,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 classe, detalhe = classificar(proc.returncode, saida, conta, agora)
                 comando_negado = cli == "Antigravity" and re.search(
                     r'no output produced[^\n]*required the "command" permission[^\n]*auto-denied', saida, re.I)
-                if not comando_negado:
+                if avulsa or not comando_negado:
                     break
                 if tentativa:
                     motivo = "comando negado"
@@ -682,12 +861,18 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 detalhe = (f"Cota do {cli} esgotada. Tente após {volta:%H:%M}."
                            if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(agora))
             resultado = classe
+            if avulsa:
+                if classe == "cota" or (classe == "erro" and modelo_indisponivel(saida)):
+                    raise SlotIndisponivel(detalhe)
+                if classe == "ok":
+                    saida = "\n".join(l for l in resposta.splitlines() if not l.startswith(("jetski:", "AGY_ERROR:")))
             return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
     finally:
         if inicio is not None:
-            tokens = _tokens_codex(conta, area, inicio_real) if cli == "Codex" else {}
+            tokens = (_tokens_codex(conta, area, inicio_real, area.parent / "sessions") if avulsa
+                      else _tokens_codex(conta, area, inicio_real)) if cli == "Codex" else {}
             N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro,
                      finalidade=finalidade, chat=chat, modelo=escolhido,
                      analise=profundidade,

@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
 
+from jasei import antigravity as AG
 import sei_unidades
 from sei_texto import so_digitos
 
@@ -39,10 +40,11 @@ def _ler_conclusao(saida):
     return None
 
 
-def _conferir(digitos, numero, pasta, pontos):
-    claude = AN.achar_claude()
-    if not claude:
-        return None
+def _custo_ponto():
+    return Q.custo_previsto("ponto") or Q.custo_previsto("minuciosa")
+
+
+def _conferir(digitos, numero, pasta, pontos, slot):
     regra = Path(__file__).resolve().parents[1] / ".claude/regras/ponto_a_conferir.md"
     normas = (N.BASE / "normas").resolve()
     dados = json.dumps([{campo: ponto[campo] for campo in ("ponto", "fala", "pareceres", "placar")
@@ -55,7 +57,7 @@ def _conferir(digitos, numero, pasta, pontos):
     with PG.TRAVA_BASE:
         PG.BASES["perguntas"] += 1
     try:
-        cwd, _, _, ocultos = PG._base_pronta(N.CHAT_ID, consulta, selecionar=(digitos, unidade, relacionados),
+        cwd, _, atuais, ocultos = PG._base_pronta(N.CHAT_ID, consulta, selecionar=(digitos, unidade, relacionados),
                                             incluir_analises=False)
         if digitos in ocultos or PG._cita_oculto(dados, ocultos):
             return None
@@ -68,28 +70,58 @@ def _conferir(digitos, numero, pasta, pontos):
             f"Processo: {numero}\nPasta do processo: {pasta_proc}\nNormas: {normas}\n\n"
             f"Pontos e pareceres:\n{dados}"
         )
-        negadas = PG.negacoes_leitura(cwd, consulta / "pergunta-pensar-ponto")
-        cmd = [claude, "-p", pedido, "--output-format", "stream-json", "--verbose",
-               "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence",
-               "--add-dir", str(normas), "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
-        if N.CLAUDE_MODELO:
-            cmd += ["--model", N.CLAUDE_MODELO]
-        N.registrar("conferência noturna do ponto", numero)
-        inicio = time.time()
-        resultado = PG.rodar_leitura(cmd, cwd, msg=None, cabecalho="", ocultos=ocultos,
-                                    acesso_ok=lambda: not N.tarefa_interrompida(), inicio=inicio,
-                                    finalidade="conferencia", chat=0)  # 2026-12-06.8 (dono)
+        previsto = _custo_ponto()
+
+        def tentativa(pid):
+            if pid in AG.CONTAS:
+                relativo = Path("autos") / pasta_proc.relative_to(cwd)
+                prompt = pedido.replace(str(pasta_proc), str(relativo)).replace(str(normas), "normas")
+                entradas = [(normas, "normas")]
+                for sigla, processos in atuais.items():
+                    for chave, origem in processos.items():
+                        n = so_digitos(chave)
+                        if n in ocultos or not (n in relacionados or (n == digitos and sigla == unidade)):
+                            continue
+                        recorte = Path(sigla) / origem.parent.name / origem.name
+                        for nome in PG.ARQUIVOS_DA_PERGUNTA:
+                            if nome not in ("analise.json", "analise_anterior.json") and (cwd / recorte / nome).is_file():
+                                entradas.append((cwd / recorte / nome, Path("autos") / recorte / nome))
+                if not any(origem.parent == pasta_proc for origem, _ in entradas):
+                    return None
+                texto, _ = AG.executar_tarefa(pid, numero, "conferencia", prompt, entradas,
+                                              texto_final=True, fundo=True)
+                if not N.tarefa_interrompida() and not PG._cita_oculto(texto, ocultos):
+                    return _ler_conclusao(texto)
+                return None
+            negadas = PG.negacoes_leitura(cwd, consulta / "pergunta-pensar-ponto")
+            cmd = [AN.achar_claude(), "-p", pedido, "--output-format", "stream-json", "--verbose",
+                   "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence",
+                   "--add-dir", str(normas), "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
+            if N.CLAUDE_MODELO:
+                cmd += ["--model", N.CLAUDE_MODELO]
+            N.registrar("conferência noturna do ponto", numero)
+            inicio = time.time()
+            resultado = PG.rodar_leitura(cmd, cwd, msg=None, cabecalho="", ocultos=ocultos,
+                                        acesso_ok=lambda: not N.tarefa_interrompida(), inicio=inicio,
+                                        finalidade="conferencia", chat=0, slot_avulso=pid, previsto=previsto)  # 2026-12-06.8 (dono)
+            if resultado.get("interrupcao"):
+                return None
+            codigo, bruto = resultado["codigo"], resultado["bruto"]
+            if codigo != -3:
+                Q.registrar_uso_claude(resultado.get("inicio_ia", inicio), bruto, Q.limite_do_plano(bruto),
+                                       resultado["custo"], "ponto", detalhado=True)
+            AN.verificar_claude_avulso(codigo, bruto)
+            if not resultado.get("citou_oculto"):
+                return _ler_conclusao(resultado["resposta"])
+
+        try:
+            return AN.executar_avulsa(slot, tentativa, previsto=previsto)
+        except (ValueError, OSError):
+            return None
     finally:
         with PG.TRAVA_BASE:
             PG.BASES["em_uso"].discard(cwd)
             PG.BASES["perguntas"] -= 1
-    if resultado.get("interrupcao"):
-        return None
-    codigo, bruto = resultado["codigo"], resultado["bruto"]
-    Q.registrar_uso_claude(inicio, bruto, bool(codigo) and Q.limite_do_plano(bruto), resultado["custo"], "ponto", detalhado=True)
-    if codigo == 0 and not resultado.get("citou_oculto") and not N.tarefa_interrompida():
-        return _ler_conclusao(resultado["resposta"])
-    return None
 
 
 def conferir_pontos_da_noite() -> int:
@@ -147,9 +179,8 @@ def _conferir_fila():
             for chat in servidores:
                 N.enviar(f"Não encontrei mais o processo {numero}. O ponto que você levantou saiu da fila.", chat=chat)
             continue
-        # 2026-12-05.9 (dono): tenta outra conta na conferência noturna.
-        pode, _ = CC.permite_com_troca(previsto=Q.custo_previsto("ponto") or Q.custo_previsto("minuciosa"))
-        if not pode:
+        slot = AN.escolher_slot_avulso(previsto=_custo_ponto())
+        if not slot:
             noites = _atualizar_fila(caminho, digitos)
             if noites == 3:
                 for chat in servidores | {N.CHAT_ID}:
@@ -158,7 +189,7 @@ def _conferir_fila():
                                 f"A conferência do ponto que você levantou sobre {numero} atrasou; segue na fila.")
                     N.enviar(mensagem, chat=chat)
             continue
-        conclusao = _conferir(digitos, numero, pasta, pontos)
+        conclusao = _conferir(digitos, numero, pasta, pontos, slot)
         if conclusao is None:                   # revisor (agy): não repete para sempre sem contar
             noites = _atualizar_fila(caminho, digitos)
             if noites == 3:

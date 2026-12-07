@@ -948,6 +948,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
     chat = N.chat_de_ia()
     cortes = 0
     pedido_ia = getattr(CLAUDE_PEDIDO, "valor", None)
+    avulsa = pedido_ia and pedido_ia.get("avulsa")
     while True:
         if time.time() >= _prazo_claude(N.tarefa_atual()):
             return -3, "Fim do horário da rotina."
@@ -957,12 +958,12 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
             N.evento("claude_reservado", comando=comando, motivo="kill switch", tarefa=N.tarefa_atual().nome)
             return -3, CM.TRAVADO
         regra = not (manual and tipo == "minuciosa")
-        perfil = CC.ativo()
-        if pedido_ia and (pedido_ia["slot"] != perfil or not CC.ligado(perfil)):
+        perfil = pedido_ia["slot"] if avulsa else CC.ativo()
+        if pedido_ia and not avulsa and (pedido_ia["slot"] != perfil or not CC.ligado(perfil)):
             return -3, "COTA_RESERVADA: o slot do Claude escolhido foi desligado ou deixou de estar em uso"
         previsto = Q.custo_previsto(tipo)
-        pode, motivo = Q.cota_permite(previsto=previsto, regra_manha=regra)
-        if pode and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
+        pode, motivo = (True, "") if avulsa else Q.cota_permite(previsto=previsto, regra_manha=regra)
+        if pode and not avulsa and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
             motivo = CC.esgotada(Q.custo_previsto(tipo), regra)   # 2026-12-03.1: a rotina para no teto semanal da
             pode = not motivo                                      # conta (cota_permite não olha a semana)
         if not pode and not pedido_ia and (CC.trocar_se_esgotada(
@@ -977,14 +978,18 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
                    rotina=RT.ROTINA.get("em_curso", False), conta=perfil, finalidade=finalidade, chat=chat)
             return -3, f"COTA_RESERVADA: {motivo}"
         inicio = time.time()
+        if avulsa:
+            pedido_ia["previsto"] = previsto
         USO_MODELO.conta = perfil
         with ADM.chamada("chamada_claude", tipo_sombra, perfil,
                          previsto=previsto, processo=processo, escopo=escopo):
             codigo, saida, custo = _rodar_claude(instrucao, painel, **({"modelo": modelo} if modelo else {}))
+        if avulsa:
+            inicio = pedido_ia.get("inicio_execucao", inicio)
         conta_chamada = USO_MODELO.conta
         if lote_noite:
             registrar_lote_da_noite(lote_noite, conta_chamada, inicio)
-        lim = Q.limite_do_plano(saida) and (codigo != 0 or vigente is not None)
+        lim = Q.limite_do_plano(saida) and (codigo != 0 or vigente is not None or bool(avulsa))
         teto = (vigente is not None and getattr(PROFUNDA_AUTO, "ativa", False)
                 and interrompida_pelo_teto(saida, "", custo if codigo else None))
         if vigente is not None and (codigo != 0 or lim or teto or N.tarefa_atual().parar or N.KILL["ativo"]):
@@ -1007,8 +1012,10 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
         if codigo == 0 and not Q.limite_do_plano(saida):
             CC.avisar_volta_claude()
         # 2026-11-22.4: o registro de corte explica a falha antes da sonda de internet.
-        corte = corte_de_memoria(inicio) if codigo != 0 and not lim and not N.tarefa_atual().parar else None
+        corte = corte_de_memoria(inicio) if codigo not in (0, -3) and not lim and not N.tarefa_atual().parar else None
         if corte:
+            if avulsa:
+                return codigo, "O Pi ficou sem memória durante a análise."
             if cortes < TENTATIVAS_MEMORIA:
                 cortes += 1
                 if aguardar_memoria(corte, painel, N.tarefa_atual().nome or comando):
@@ -1017,13 +1024,15 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
                     N.tarefa_atual().parar = True
             return codigo, saida
         if not lim and not N.tarefa_atual().parar and RT.falha_de_conexao(codigo, saida):
+            if avulsa:
+                return codigo, "A conexão caiu durante a análise."
             if painel:
                 painel.atualizar(detalhe="⚠️ a internet caiu; espero voltar e pergunto se continuo", forcar=True)
             if RT.aguardar_conexao(N.tarefa_atual().nome or comando):
                 continue                          # o que já foi gravado (analise.json de cada processo) fica
             N.tarefa_atual().parar = True                   # encerrar: as tarefas em lotes param aqui
             return codigo, saida
-        if lim and pedido_ia:
+        if avulsa or (lim and pedido_ia):
             return codigo, saida
         if lim and not N.tarefa_atual().parar and CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra):
             continue                             # bateu o limite desta conta: tenta de novo na próxima
@@ -1112,6 +1121,12 @@ def _rodar_claude(instrucao, painel=None, *, modelo=None):
     with N.vez_do_claude(lambda: (tarefa.parar and tarefa.ocupada()) or time.time() >= prazo) as livre:
         if not livre:
             return -3, "Análise interrompida.", None
+        pedido = getattr(CLAUDE_PEDIDO, "valor", None)
+        if pedido and pedido.get("avulsa"):
+            motivo = preparar_claude_avulso(pedido["slot"], pedido.get("previsto", 0))
+            if motivo:
+                return -3, f"COTA_RESERVADA: {motivo}", None
+            pedido["inicio_execucao"] = time.time()
         return _executar_claude(instrucao, painel, tarefa, **({"modelo": modelo} if modelo else {}))
 
 
@@ -1231,6 +1246,78 @@ def instrucao_continuacao_minuciosa(pasta):
             "contradição. Não deixe nada por economia ou limite de uso: leia nesta rodada tudo o que falta. "
             "Confira a cobertura acumulada de todo o processo. Ao gravar, "
             '\"profundidade\": \"minuciosa\".' + o_que_falta_na_parcial(pasta))
+
+
+def _periodo_avulsa():
+    agora = datetime.now()
+    return agora, Q.periodo_atual(agora) == "noturna" or getattr(N.ATUAL, "rotina", False)
+
+
+def slot_avulso_permitido(pid, previsto=None):
+    agora, noite = _periodo_avulsa()
+    if not CC.avaliar(pid, agora, noite=noite)["pode"]:
+        return False
+    if pid in AG.CONTAS:
+        return True
+    return not CC.restricao(pid, agora) and (previsto is None or Q.cota_permite(previsto=previsto, perfil=pid)[0])
+
+
+def preparar_claude_avulso(slot, previsto):
+    """Executar dentro da vez do Claude. A cota medida pertence ao perfil ativo."""
+    if not slot_avulso_permitido(slot):
+        return "Conta sem cota agora."
+    if CC.ativo() != slot:
+        ok, motivo = CC.usar(slot, por="troca automática")
+        if not ok:
+            return motivo or "Conta do Claude indisponível."
+    pode, motivo = Q.cota_permite(previsto=previsto)
+    if pode and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
+        return CC.esgotada(previsto)
+    return "" if pode else motivo or "Conta sem cota agora."
+
+
+def escolher_slot_avulso(excluir=(), previsto=None):
+    agora, noite = _periodo_avulsa()
+    for avaliacao in CC.ordem(agora, incluir_gemini=True, noite=noite):
+        pid = avaliacao["pid"]
+        if not avaliacao["pode"] or pid in excluir:
+            continue
+        if pid in AG.CONTAS:
+            return pid
+        ativo = CC.ativo()
+        if ativo != pid and ativo not in excluir and slot_avulso_permitido(ativo, previsto):
+            return ativo
+        if slot_avulso_permitido(pid, previsto):
+            return pid
+    return None
+
+
+def executar_avulsa(slot, tentativa, previsto=None):
+    excluidos = set()
+    while slot and slot not in excluidos:
+        if N.tarefa_interrompida():
+            raise ValueError("Tarefa interrompida.")
+        try:
+            if slot in AG.CONTAS:
+                return tentativa(slot)
+            if not achar_claude():
+                raise AG.SlotIndisponivel("Executável do Claude indisponível.")
+            with usar_claude_pedido({"slot": slot, "avulsa": True}):
+                return tentativa(slot)
+        except AG.SlotIndisponivel as erro:
+            excluidos.add(slot)
+            slot = escolher_slot_avulso(excluir=excluidos, previsto=previsto)
+            if not slot or slot in excluidos:
+                raise ValueError(str(erro)) from erro
+    raise ValueError("Sem IA disponível agora.")
+
+
+def verificar_claude_avulso(codigo, saida):
+    if (saida.startswith("COTA_RESERVADA") or Q.limite_do_plano(saida)
+            or (codigo and AG.modelo_indisponivel(saida))):
+        raise AG.SlotIndisponivel(Q.explicar_claude(codigo or 1, saida))
+    if codigo != 0 or N.tarefa_interrompida():
+        raise ValueError(Q.explicar_claude(codigo or 1, saida))
 
 
 def _avaliar_gemini_rodizio():

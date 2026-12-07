@@ -252,7 +252,7 @@ def _limite_lido(agora, c):
     return "", None
 
 
-def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=True, so_limite_real=False):
+def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=True, so_limite_real=False, *, perfil=None):
     """(True, "") se o robô pode chamar o Claude agora.
     1) Limite esgotado com horário de reinício conhecido: não chama até lá.
     2) Entre ROTINA_HORA e COTA_LIVRE_AS (regra da manhã): janela que reinicia até COTA_LIVRE_AS pode ser
@@ -264,14 +264,16 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     Com so_limite_real=True (/profunda, decisão 2 de 27/11): ignora tetos de janela/semana e pausa semanal, mas
     verifica limite real e, quando regra_manha=True, respeita a reserva da manhã (COTA_LIVRE_FRACAO).
     Antes de tudo: pausado pelo limite semanal que apareceu (pausa_semanal), não chama, nem com PROTEGER_COTA False."""
-    motivo_r = CC.restricao(CC.ativo(), agora) if CC.arq().exists() else ""
+    conta = perfil or CC.ativo()
+    outra = perfil is not None and perfil != CC.ativo()
+    motivo_r = CC.restricao(conta, agora) if CC.arq().exists() else ""
     if motivo_r:                                 # 2026-11-27.12: regra temporária da conta vale até para /profunda
         return False, motivo_r
-    if CC.arq().exists() and CC.livre(CC.ativo(), agora):   # 2026-11-28.6: conta liberada pelo dono = só o limite real
+    if CC.arq().exists() and CC.livre(conta, agora):   # 2026-11-28.6: conta liberada pelo dono = só o limite real
         so_limite_real = True
     if N.pedido_do_admin():                      # 2026-12-01.5 (dono): pedido do administrador pelo Telegram ignora
         so_limite_real, regra_manha = True, False  # teto, pausa semanal e manhã; limite real e regra da conta valem
-    c = ler_cota()
+    c = CC._cota_salva(conta) if outra else ler_cota()
     if not so_limite_real:
         pausa = pausa_semanal(c)
         if pausa:
@@ -287,7 +289,7 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     if (ignorar_janela or so_limite_real) and (not bloq or bloq <= agora):
         tipo, bloq = _limite_lido(agora, c)
     if (not bloq or bloq <= agora) and so_limite_real:
-        d_pl = PLANO.get("dados") or {}
+        d_pl = ((CC.ler().get("uso") or {}).get(conta) if outra else PLANO.get("dados")) or {}
         for chave_p in ("semana", "sessao"):
             pct_p, quando_p = d_pl.get(f"{chave_p}_pct"), d_pl.get(f"{chave_p}_reinicia")
             try:
@@ -321,7 +323,7 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     cap = capacidade_janela(c)                   # a leitura na virada empurra a janela 1–2 min por ciclo; 08:01 não é "depois das 8"
     teto = (1 - N.COTA_LIVRE_FRACAO) * cap if cap else None
     livre = f"{N.COTA_LIVRE_FRACAO * 100:.0f} %"
-    j = None if ignorar_janela else janela_atual(agora)
+    j = None if ignorar_janela else janela_atual(agora, c)
     if j:
         if j[1] <= alvo:
             return True, ""

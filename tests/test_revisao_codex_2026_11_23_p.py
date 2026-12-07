@@ -68,7 +68,8 @@ class TestRevisaoCodex20261123P(unittest.TestCase):
             painel = Mock()
 
             def falhar(*args, **kwargs):
-                arq.write_text(json.dumps({**anterior, "classificacao": [{**arquivo, "tipo_sei": "Ofício"}]}))
+                candidato, = arq.parent.glob("*/novo.json")
+                candidato.write_text(json.dumps({**anterior, "classificacao": [{**arquivo, "tipo_sei": "Ofício"}]}))
                 return 1, "falha simulada"
 
             with (
@@ -79,6 +80,8 @@ class TestRevisaoCodex20261123P(unittest.TestCase):
                 patch.object(pn.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
                 patch.object(pn, "mostrar_novo"),
                 patch.object(pn.AN, "instrucao_de", return_value="instrução simulada"),
+                patch.object(pn.AN, "escolher_slot_avulso", return_value="conta1"),
+                patch.object(pn.AN.CC, "ativo", return_value="conta1"),
                 patch.object(pn.AN, "achar_claude", return_value="simulado"),
                 patch.object(pn.AN, "rodar_claude", side_effect=falhar),
                 patch.object(pn.Q, "explicar_claude", return_value="Falha simulada"),

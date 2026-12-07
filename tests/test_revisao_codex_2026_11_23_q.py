@@ -30,6 +30,8 @@ class TestRevisaoCodex20261123Q(unittest.TestCase):
                 patch.object(pn.N, "tarefa", Mock(ocupada=Mock(return_value=False), parar=False)),
                 patch.object(pn.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
                 patch.object(pn, "mostrar_novo"),
+                patch.object(pn.AN, "escolher_slot_avulso", return_value="conta1"),
+                patch.object(pn.AN.CC, "ativo", return_value="conta1"),
                 patch.object(pn.AN, "achar_claude", return_value="simulado"),
                 patch.object(pn.AN, "rodar_claude", return_value=(1, "falha simulada")) as executor,
                 patch.object(pn.Q, "explicar_claude", return_value="Falha simulada"),
@@ -37,7 +39,8 @@ class TestRevisaoCodex20261123Q(unittest.TestCase):
                 with sei_unidades.usar("GERCON"):
                     pn.classificar_novo("1_1")
             instrucao = executor.call_args.args[0]
-            self.assertIn(str(arq), instrucao)
+            self.assertIn(str(arq.parent.resolve()) + "/", instrucao)
+            self.assertNotIn(str(arq), instrucao)
             self.assertIn(str(lista), instrucao)
 
     def test_b1_nova_pendencia_no_mesmo_minuto_abre_revisao(self):

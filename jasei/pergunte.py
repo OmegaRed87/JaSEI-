@@ -415,7 +415,7 @@ def _comando_pergunta(pergunta, consulta):
 def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[str],
                   acesso_ok: Callable[[], bool], timeout_min: int = PERGUNTA_TIMEOUT_MIN,
                   *, inicio: float | None = None, filtrar_parcial: Callable[[str], str] | None = None,
-                  finalidade="pergunta", chat=None) -> dict:
+                  finalidade="pergunta", chat=None, slot_avulso=None, previsto=None) -> dict:
     """Executa a leitura com streaming e devolve a resposta filtrada e os dados da execução."""
     if inicio is None:
         inicio = time.time()
@@ -430,6 +430,11 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
             if not livre:
                 resultado["interrupcao"] = "na_fila"
                 return resultado
+            if slot_avulso:
+                motivo = AN.preparar_claude_avulso(slot_avulso, previsto)
+                if motivo:
+                    resultado.update(codigo=-3, bruto=f"COTA_RESERVADA: {motivo}")
+                    return resultado
             AN.proteger_claude()
             parciais = _suporta_parciais()
             if parciais:
@@ -443,6 +448,8 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                     env=AN.ambiente_claude(), start_new_session=True)
             # 2026-12-06.8 (dono): mede cada leitura sem gravar o texto da pergunta.
             inicio_ia = time.time()
+            if slot_avulso:
+                resultado["inicio_ia"] = inicio_ia
             conta = getattr(AN.USO_MODELO, "conta", "")
             modelo = cmd[cmd.index("--model") + 1] if "--model" in cmd else ""
 
@@ -518,7 +525,7 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
     if inicio_ia is not None:
         N.evento("chamada_ia", finalidade=finalidade, chat=N.chat_de_ia() if chat is None else chat,
                  conta=conta, modelo=modelo, consumo=custo, segundos=round(time.time() - inicio_ia),
-                 resultado="ok" if codigo == 0 else "erro", limite=bool(codigo) and Q.limite_do_plano("\n".join(bruto)),
+                 resultado="ok" if codigo == 0 else "erro", limite=(bool(codigo) or bool(slot_avulso)) and Q.limite_do_plano("\n".join(bruto)),
                  **tokens)
     resposta = (final or texto or "").strip() if codigo == 0 else ""
     # 2026-12-06.4 (dono): o Pergunte também pode confirmar a volta do Claude.
