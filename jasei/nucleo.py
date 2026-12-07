@@ -243,6 +243,7 @@ RELATORIO_DIARIO_HORA = "06:00" # que a unidade fez entre as duas últimas varre
                                 # estiver marcado em 👥 Usuários › 📅. Só em dia útil (seg–sex, fora dos feriados): na
                                 # segunda vai a sexta. Sem varredura nova num dia útil, avisa uma vez só.
 RELATORIO_MENSAL_ATIVO = True   # 🗓️ mensal (PDF): o mês anterior, no 1º dia útil do mês, junto com o diário
+RELATORIO_CAIXAS_ADMIN = ("DIRPPO",)  # 2026-12-07.4 (dono): além da padrão, caixas com relatórios mesmo sem chefia cadastrada
 RELATORIO_ANUAL_ATIVO = True    # 📆 anual (PDF): o ano anterior, no 1º dia útil a partir de 2 de janeiro
 RELATORIO_DIARIO_ESPERA_MIN = 90    # varredura ainda rodando no horário: espera até N min por ela antes de mandar
 MENSAGEM_DO_DIA_ATIVA = True        # aprovada pelo dono em 29/11 (com gênero do cadastro)

@@ -1596,6 +1596,31 @@ def texto_semana(ini=None, *, pode_ver=None):
         f"conformidade {pct(at['conformidade'])} em {at['revisadas']} revisadas"])
 
 
+def resumo_semana(ini=None, *, pode_ver=None):
+    """2026-12-07.4 (dono): os pontos principais do semanal numa mensagem curta, para ler sem abrir o PDF.
+    Texto simples (quem manda escapa o HTML), uma informação por linha."""
+    ini = ini or semana_anterior()[0]
+    fim = ini + timedelta(days=6)
+    d = dados_da_semana(ini, fim, **({"pode_ver": pode_ver} if pode_ver is not None else {}))
+    at, an = d["atual"], d["anterior"]
+    linhas = [f"Semana de {ini:%d/%m} a {fim:%d/%m/%Y}",
+              f"📥 Chegaram: {at['chegadas']} (semana anterior: {an['chegadas']})",
+              f"📤 Saíram: {at['saidas']} (semana anterior: {an['saidas']})"]
+    caixa = f"📦 Na caixa: {d['caixa_n']}"
+    if d.get("acima_prazo"):
+        caixa += f" · {d['acima_prazo']} acima do prazo"
+    linhas.append(caixa)
+    if at.get("lead") is not None:
+        linhas.append(f"⏱️ Tempo mediano até sair: {at['lead']:.1f} dias".replace(".", ","))
+    if at.get("correta") is not None:
+        linhas.append(f"✅ Respostas corretas: {at['correta']:.0%}")
+    situacao = f"🚦 Situação: {d['situacao']}"
+    if d.get("alertas_gerenciais"):
+        situacao += " · " + " · ".join(d["alertas_gerenciais"][:3])
+    linhas.append(situacao)
+    return "\n".join(linhas)
+
+
 def main():
     args = sys.argv[1:]
     ini = next((date.fromisoformat(a) for a in args if re.fullmatch(r"\d{4}-\d{2}-\d{2}", a)), None)

@@ -476,6 +476,16 @@ def legenda_relatorio(ini, geral=False):
             + "as aprovações de projeto concluídas (com mapa) e os pontos de atenção.")
 
 
+def legenda_semanal(rel, ini, opcoes, geral=False):
+    """2026-12-07.4 (dono): a legenda do PDF é o resumo com os pontos principais (dá para ler sem abrir o PDF)."""
+    try:
+        return (f"📊 <b>Relatório semanal da {N.modulo_resumo().UNIDADE}</b>\n{N.h_(rel.resumo_semana(ini, **opcoes))}\n\n"
+                "📎 Gráficos, listas e comparativos no PDF.")
+    except Exception as e:
+        N.evento("erro", onde="resumo do semanal", erro=repr(e)[:200])
+        return legenda_relatorio(ini, geral)
+
+
 def _estado_relatorio(arq):
     return arq if sei_unidades.ativa() == sei_unidades.PADRAO else sei_unidades.raiz() / "estado" / arq.name
 
@@ -483,7 +493,7 @@ def _estado_relatorio(arq):
 def _caixas_de_envio(destinatarios):
     for sigla in sei_unidades.perfis():
         with sei_unidades.usar(sigla):
-            enviar = sigla == sei_unidades.PADRAO or any(c != N.CHAT_ID for c in destinatarios())
+            enviar = sigla in (sei_unidades.PADRAO, *N.RELATORIO_CAIXAS_ADMIN) or any(c != N.CHAT_ID for c in destinatarios())
         if enviar:
             yield sigla
 
@@ -524,7 +534,7 @@ def gerar_e_enviar_relatorio(ini=None, chats=None, automatico=False):
                     destino = {} if filtro is None else {"diretorio": Path(pasta)}
                     caminho, erro = rel.gerar(ini, **opcoes, **destino)
                     if caminho and recorte_ainda_autorizado(chat, filtro):
-                        enviados += int(enviar_pdf(chat, caminho, legenda_relatorio(ini, geral=filtro is not None)))
+                        enviados += int(enviar_pdf(chat, caminho, legenda_semanal(rel, ini, opcoes or {}, geral=filtro is not None)))
             except Exception as e:
                 caminho, erro = None, repr(e)[:300]
             N.evento("relatorio", semana=ini.isoformat(), ok=bool(caminho), automatico=automatico, erro=(erro or "")[:300])
@@ -860,19 +870,20 @@ def destinatarios_relatorio_periodo(tipo):
 
 
 def legenda_periodo(tipo, r):
+    # 2026-12-07.4 (dono): resumo com os pontos principais, uma informação por linha, para ler sem abrir o PDF
     nome = "anual" if tipo == "anual" else "mensal"
-    txt = (f"📅 <b>Relatório {nome} da {N.modulo_resumo().UNIDADE}</b> · {r['nome']}\n"
-           f"📥 {N.plural(r['chegadas'], 'chegada')} · {N.plural(r['saidas'], 'saída')} · "
-           f"{r['estoque'] if r['estoque'] is not None else '—'} na caixa")
+    txt = (f"📅 <b>Relatório {nome} da {N.modulo_resumo().UNIDADE}</b>\n{N.h_(r['nome'])}\n"
+           f"📥 Chegaram: {r['chegadas']}\n📤 Saíram: {r['saidas']}\n"
+           f"📦 Na caixa: {r['estoque'] if r['estoque'] is not None else '—'}")
     if r["avaliadas"]:
         txt += f"\n✅ Respostas corretas: {r['corretas']} de {r['avaliadas']} avaliadas" + (
             f" ({r['ressalvas']} com ressalva)" if r.get("ressalvas") else "") + (
-            f" · {r['problemas']} com problema" if r["problemas"] else "")
+            f"\n⚠️ Com problema: {r['problemas']}" if r["problemas"] else "")
     if r["sem_dados"]:
         txt += "\n<i>Sem coleta neste período.</i>"
     elif r["parcial"]:
         txt += "\n<i>Período parcial: a coleta completa da caixa começou depois do início.</i>"
-    return txt
+    return txt + "\n\n📎 Gráficos, listas e comparativos no PDF."
 
 
 def gerar_e_enviar_relatorio_periodo(tipo, ini=None, chats=None, automatico=False):
