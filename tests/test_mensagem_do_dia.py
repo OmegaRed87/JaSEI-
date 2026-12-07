@@ -87,6 +87,20 @@ class MensagemDoDiaTests(unittest.TestCase):
             (self.base / "estado" / "_mensagem_do_dia.json").unlink()
             self.assertTrue(MD.concluida_hoje(datetime(2026, 11, 30, 8, 1)))  # janela do bom dia passou: não segura
 
+    def test_relatorio_semanal_espera_o_bom_dia(self):
+        from types import SimpleNamespace
+        import jasei.relatorios as R
+        segunda = datetime(2026, 11, 30, 5, 30)
+        for pronto, esperado in ((False, 0), (True, 1)):
+            with patch.object(N, "RELATORIO_ATIVO", True), patch.object(N, "RELATORIO_DIA", 0), \
+                    patch.object(R, "modulo_relatorio", return_value=SimpleNamespace(proximo_dia_util=lambda d: d)), \
+                    patch.object(MD, "concluida_hoje", return_value=pronto), \
+                    patch.object(R, "_caixas_de_envio", return_value=["GEREST"]), \
+                    patch.object(R, "ler_relatorio_semanal", return_value=[]), patch.object(R, "_espera", return_value=False), \
+                    patch.object(N, "em_thread") as thread:
+                R.relatorio_relogio(segunda)
+            self.assertEqual(thread.call_count, esperado)
+
     def test_servidor_sem_atribuidos(self):
         msg, = MD.montar(101, AGORA)
         self.assertIn("Nenhum processo da caixa está atribuído a você.", msg)

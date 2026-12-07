@@ -1213,6 +1213,9 @@ def relatorio_relogio(agora):
     ini -= timedelta(days=ini.weekday())
     if RELATORIO_TRAVA.locked():
         return
+    import jasei.mensagem_do_dia as MD
+    if not MD.concluida_hoje(agora):             # 2026-12-07.2 (dono): material vai junto com o bom dia, nunca antes
+        return
     caixas = []
     for sigla in list(_caixas_de_envio(destinatarios_relatorio)):
         with sei_unidades.usar(sigla):
