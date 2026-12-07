@@ -217,7 +217,8 @@ class Programacao(unittest.TestCase):
              patch.object(Q, "ler_cota", return_value={}), patch.dict(Q.PLANO, {"dados": {}, "ts": 0, "ok": None, "rodando": False}, clear=True), \
              patch.object(Q, "permite_janela", return_value=(False, motivo)), \
              patch.object(R.subprocess, "Popen") as abrir, patch.object(Q.subprocess, "run") as rodar, \
-             patch.object(R.N, "enviar") as enviar:
+             patch.object(R.N, "enviar") as enviar, patch.object(Q.CC, "atualizar_gemini"), \
+             patch.object(Q.CC, "ordem", return_value=[]):
             self.assertEqual(R._minuciosa_de_fundo(None, "teste", "fundo", None), "reservada")
             P._responder_ja_sei("pergunta")
             self.assertIn("17:00", enviar.call_args.args[0])

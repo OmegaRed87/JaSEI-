@@ -432,7 +432,10 @@ def _entradas_leitura(cwd, atuais, ocultos, destino):
 
 
 def aviso_sem_ia(agora=None):
-    return "⏳ Sem IA disponível agora.\n" + Q.aviso_limite_usuario(agora)
+    # A explicação do Claude traz a hora de volta (janela de 5 h ou semana).
+    motivo = Q.cota_permite(regra_manha=False)[1]
+    return "⏳ Sem IA disponível agora.\n" + (Q.explicar_claude(-3, f"COTA_RESERVADA: {motivo}") if motivo
+                                              else Q.aviso_limite_usuario(agora))
 
 
 def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, cabecalho,

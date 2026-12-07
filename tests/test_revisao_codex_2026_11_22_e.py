@@ -73,8 +73,8 @@ class Revisao(unittest.TestCase):
                 N.tarefa.liberar()
                 worker.join(timeout=3)
             self.assertFalse(worker.is_alive())
-            responder.assert_not_called()
-            self.assertIn((202, "⏳ Atingimos o limite de uso das IAs. Tente novamente mais tarde."), mensagens)
+            # 2026-12-07 (dono): a pausa semanal é do Claude; a pergunta segue para a escolha de IA com cota.
+            responder.assert_called_once_with("segunda")
 
     def test_b3_dossie_omite_saida_historica_em_todos_os_arquivos(self):
         marca = "DADO_DOCUMENTAL_SINTETICO"
