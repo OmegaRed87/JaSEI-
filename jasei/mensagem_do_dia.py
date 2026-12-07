@@ -172,6 +172,7 @@ def montar(chat, agora=None):
 def enviar_mensagens(agora):
     if not N.MENSAGEM_DO_DIA_ATIVA or not TRAVA.acquire(blocking=False):
         return
+    N.ATUAL.sem_adiar = True                         # o próprio bom dia não espera por ele mesmo
     try:
         try:
             PZ.relatorio_da_manha()
@@ -209,7 +210,10 @@ def enviar_mensagens(agora):
             except Exception as e:
                 N.evento("erro", onde="mensagem_do_dia", erro=repr(e)[:300])
     finally:
+        N.ATUAL.sem_adiar = False
         TRAVA.release()
+    if concluida_hoje(agora):
+        N.enviar_adiadas()                           # o que ficou guardado esperando o bom dia
 
 
 def concluida_hoje(agora):
@@ -226,6 +230,8 @@ def concluida_hoje(agora):
 
 
 def mensagem_do_dia_relogio(agora):
+    if concluida_hoje(agora):                        # bom dia que não vai sair hoje, ou janela passou: libera a fila
+        N.enviar_adiadas()
     if (not N.MENSAGEM_DO_DIA_ATIVA or not N.BOT_NOME or TRAVA.locked()
             or not N._hm(N.MENSAGEM_DO_DIA_HORA) <= agora.time() < N._hm(N.ROTINA_DIURNA_INICIO)
             or not N.dia_com_expediente(agora.date())):

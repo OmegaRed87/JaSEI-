@@ -101,6 +101,30 @@ class MensagemDoDiaTests(unittest.TestCase):
                 R.relatorio_relogio(segunda)
             self.assertEqual(thread.call_count, esperado)
 
+    def test_comunicacao_com_nao_admin_espera_o_bom_dia(self):
+        pdf = self.base / "r.pdf"
+        pdf.write_bytes(b"%PDF")
+        with patch.object(MD, "concluida_hoje", return_value=False):
+            self.assertFalse(N._adiar_ate_o_bom_dia("sendMessage", {"chat_id": 999}))        # administrador: na hora
+            self.assertFalse(N._adiar_ate_o_bom_dia("sendChatAction", {"chat_id": 101}))
+            self.assertTrue(N._adiar_ate_o_bom_dia("sendMessage", {"chat_id": 101}))          # aviso automático: espera
+            N.ATUAL.chat = 101
+            try:
+                self.assertFalse(N._adiar_ate_o_bom_dia("sendMessage", {"chat_id": 101}))     # quem está usando agora
+            finally:
+                N.ATUAL.chat = None
+            N._guardar_adiada("sendMessage", {"chat_id": 101, "text": "um"}, None, 30, "document")
+            N._guardar_adiada("sendDocument", {"chat_id": 101}, pdf, 70, "document")
+        pdf.unlink()                                                                         # temporário apagado: a cópia fica
+        enviados = []
+        with patch.object(N, "api", side_effect=lambda m, d, **k: enviados.append((m, d, Path(k["arquivo"]).read_bytes()
+                                                                                       if k["arquivo"] else None))):
+            N.enviar_adiadas()
+        self.assertEqual(enviados, [("sendMessage", {"chat_id": 101, "text": "um"}, None),
+                                    ("sendDocument", {"chat_id": 101}, b"%PDF")])
+        self.assertFalse(N._arq_adiadas().exists())
+        self.assertEqual(list((self.base / "estado" / "_adiadas_bom_dia").iterdir()), [])
+
     def test_servidor_sem_atribuidos(self):
         msg, = MD.montar(101, AGORA)
         self.assertIn("Nenhum processo da caixa está atribuído a você.", msg)

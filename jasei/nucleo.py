@@ -513,6 +513,71 @@ def ultima_msg(chat):
     return ULTIMA_MSG.get(str(chat))
 
 
+# 2026-12-07.3 (dono): toda comunicação com quem não é admin vai depois do bom dia. O que o robô manda por conta
+# própria antes dele (avisos, Diário Oficial, Pensar junto, arquivos) fica guardado e sai logo depois, na ordem;
+# resposta a quem está usando o robô agora e tudo para o administrador seguem na hora.
+ADIADAS_TRAVA = threading.RLock()
+
+
+def _arq_adiadas():
+    return BASE / "estado" / "_adiadas_bom_dia.json"
+
+
+def _adiar_ate_o_bom_dia(metodo, dados):
+    if not metodo.startswith("send") or metodo == "sendChatAction" or getattr(ATUAL, "sem_adiar", False):
+        return False
+    try:
+        chat = int((dados or {}).get("chat_id"))
+    except (TypeError, ValueError):
+        return False
+    if chat in (CHAT_ID, chat_atual()):
+        return False
+    import jasei.mensagem_do_dia as MD
+    return not MD.concluida_hoje(datetime.now())
+
+
+def _guardar_adiada(metodo, dados, arquivo, timeout, campo):
+    with ADIADAS_TRAVA:
+        copia = None
+        if arquivo:                                  # o original pode ser temporário
+            pasta = BASE / "estado" / "_adiadas_bom_dia"
+            pasta.mkdir(parents=True, exist_ok=True)
+            copia = pasta / f"{uuid.uuid4().hex[:8]}_{Path(arquivo).name}"
+            shutil.copy2(arquivo, copia)
+        try:
+            fila = json.loads(_arq_adiadas().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            fila = []
+        fila.append({"metodo": metodo, "dados": dados or {}, "arquivo": str(copia) if copia else None,
+                     "timeout": timeout, "campo": campo})
+        _arq_adiadas().parent.mkdir(parents=True, exist_ok=True)
+        _gravar_json_atomico(_arq_adiadas(), fila)
+    return {"ok": True, "result": {"message_id": 0, "adiada": True}}
+
+
+def enviar_adiadas():
+    """Depois do bom dia: manda, na ordem, o que ficou guardado. Falha de envio não trava a fila (vai ao registro)."""
+    if not _arq_adiadas().exists():
+        return
+    with ADIADAS_TRAVA:
+        try:
+            fila = json.loads(_arq_adiadas().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            fila = []
+        ATUAL.sem_adiar = True
+        try:
+            for item in fila:
+                try:
+                    api(item["metodo"], item["dados"], arquivo=item["arquivo"], timeout=item["timeout"], campo=item["campo"])
+                except Exception as e:
+                    evento("erro", onde="enviar_adiadas", erro=repr(e)[:200])
+                if item["arquivo"]:
+                    Path(item["arquivo"]).unlink(missing_ok=True)
+        finally:
+            ATUAL.sem_adiar = False
+        _arq_adiadas().unlink(missing_ok=True)
+
+
 def api(metodo, dados=None, arquivo=None, timeout=70, campo="document"):
     """Chamada à API do Telegram reaproveitando a conexão (antes, cada chamada abria TCP+TLS do zero:
     ~0,6 s por chamada do Pi; reaproveitada, ~0,2 s). Erro HTTP sai como urllib.error.HTTPError, como antes."""
@@ -523,6 +588,8 @@ def api(metodo, dados=None, arquivo=None, timeout=70, campo="document"):
                        if Path(q.filename).name.startswith("test_")), "?")
         print(f"TELEGRAM_BLOQUEADO_EM_TESTE {metodo} {origem}", file=sys.stderr)
         raise OSError("Telegram bloqueado nos testes")
+    if _adiar_ate_o_bom_dia(metodo, dados):
+        return _guardar_adiada(metodo, dados, arquivo, timeout, campo)
     caminho = f"/bot{TOKEN}/{metodo}"
     if arquivo:
         limite = uuid.uuid4().hex
