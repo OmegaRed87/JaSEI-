@@ -19,8 +19,10 @@ MARCA = "PONTO_CONTESTADO: dono do SCC é a GERPFC"
 class PensarTurno(unittest.TestCase):
     def setUp(self):
         raiz = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.pasta = raiz / "coleta" / NUMERO
+        self.pasta = raiz / "caixa" / "dia" / NUMERO
         self.pasta.mkdir(parents=True)
+        (self.pasta / "dados.json").write_text(json.dumps({"numero": NUMERO}), encoding="utf-8")
+        self.enterContext(patch.object(PJ.sei_unidades, "raiz", return_value=raiz))
         self.base = raiz / "consulta" / "pergunta-base-teste"
         self.enterContext(PJ.sei_unidades.usar(UNIDADE))
         self.enterContext(patch.dict(vars(N.ATUAL), chat=CHAT))
@@ -107,6 +109,7 @@ class PensarTurno(unittest.TestCase):
     def test_relacionado_que_virou_oculto_nao_encerra_conversa(self):
         relacionado = "26.18.000000002-8"
         self.gravar_analise({"relacionado": relacionado})
+        PG._base_pronta.return_value[2][UNIDADE][relacionado] = self.pasta.with_name(relacionado)
         PJ.acrescentar(CHAT, D, "pessoa", "antes", set())
         self.resposta(f"Confira o processo {relacionado}.")
         resultado = self.rodar.return_value
@@ -114,17 +117,16 @@ class PensarTurno(unittest.TestCase):
         def responder(*args, **opcoes):
             self.ocultos.return_value = {"26180000000028"}
             self.assertTrue(args[5]())
-            self.assertNotIn(relacionado, opcoes["filtrar_parcial"](resultado["resposta"]))
+            self.assertIsNone(opcoes["conferir_visibilidade"]())
             return resultado
 
         self.rodar.side_effect = responder
         PJ.turno(CHAT, D, "e agora?")
         texto = self.editar.call_args.args[1]
         self.assertNotIn(relacionado, texto)
-        self.assertIn("dados disponíveis são insuficientes", texto)
+        self.assertEqual(texto, US.NEGADO_RESTRITO)
         self.assertIn(CHAT, N.ESPERAS)
-        self.assertEqual([t["texto"] for t in PJ.carregar(CHAT, D)["turnos"]][:2],
-                         ["antes", "e agora?"])
+        self.assertEqual([t["texto"] for t in PJ.carregar(CHAT, D)["turnos"]], ["antes"])
 
     def test_apagar_durante_turno_impede_regravar_historico(self):
         resultado = self.rodar.return_value
@@ -145,9 +147,9 @@ class PensarTurno(unittest.TestCase):
         self.rodar.return_value = dict(interrupcao="na_fila", resposta="", codigo=None, bruto="", custo=None)
         with patch.object(PJ, "guardar_pendente") as guardar:
             PJ.turno(CHAT, D, "e agora?")
-        guardar.assert_called_once_with(CHAT, D, "e agora?", tarefa_ocupada=True)
+        guardar.assert_called_once_with(CHAT, D, "e agora?", tarefa_ocupada=True, avisar=False)
         self.uso.assert_not_called()
-        self.editar.assert_not_called()
+        self.assertIn("Sua mensagem ficou guardada", self.editar.call_args.args[1])
 
     def test_perda_de_nivel_ou_caixa_avisa_sobre_acesso_a_caixa(self):
         aviso = "🔒 O acesso à caixa deste processo mudou. Abra o cartão com o acesso atual."

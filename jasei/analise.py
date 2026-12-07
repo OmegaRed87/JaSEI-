@@ -1253,31 +1253,31 @@ def _periodo_avulsa():
     return agora, Q.periodo_atual(agora) == "noturna" or getattr(N.ATUAL, "rotina", False)
 
 
-def slot_avulso_permitido(pid, previsto=None):
+def slot_avulso_permitido(pid, previsto=None, *, regra_manha=True):
     agora, noite = _periodo_avulsa()
     if not CC.avaliar(pid, agora, noite=noite)["pode"]:
         return False
     if pid in AG.CONTAS:
         return True
-    return not CC.restricao(pid, agora) and Q.cota_permite(previsto=previsto or 0.0, perfil=pid)[0]
+    return not CC.restricao(pid, agora) and Q.cota_permite(previsto=previsto or 0.0, perfil=pid, regra_manha=regra_manha)[0]
 
 
-def preparar_claude_avulso(slot, previsto):
+def preparar_claude_avulso(slot, previsto, *, regra_manha=True):
     """Executar dentro da vez do Claude. A cota medida pertence ao perfil ativo."""
     previsto = previsto or 0.0
-    if not slot_avulso_permitido(slot, previsto):   # antes de trocar o perfil de todo o robô
+    if not slot_avulso_permitido(slot, previsto, regra_manha=regra_manha):   # antes de trocar o perfil de todo o robô
         return "Conta sem cota agora."
     if CC.ativo() != slot:
         ok, motivo = CC.usar(slot, por="troca automática")
         if not ok:
             return motivo or "Conta do Claude indisponível."
-    pode, motivo = Q.cota_permite(previsto=previsto)
+    pode, motivo = Q.cota_permite(previsto=previsto, regra_manha=regra_manha)
     if pode and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
-        return CC.esgotada(previsto)
+        return CC.esgotada(previsto, regra_manha=regra_manha)
     return "" if pode else motivo or "Conta sem cota agora."
 
 
-def escolher_slot_avulso(excluir=(), previsto=None):
+def escolher_slot_avulso(excluir=(), previsto=None, *, regra_manha=True):
     CC.atualizar_gemini()   # uso do Gemini/Codex fresco antes de escolher, como no rodízio
     agora, noite = _periodo_avulsa()
     for avaliacao in CC.ordem(agora, incluir_gemini=True, noite=noite):
@@ -1287,14 +1287,14 @@ def escolher_slot_avulso(excluir=(), previsto=None):
         if pid in AG.CONTAS:
             return pid
         ativo = CC.ativo()
-        if ativo != pid and ativo not in excluir and slot_avulso_permitido(ativo, previsto):
+        if ativo != pid and ativo not in excluir and slot_avulso_permitido(ativo, previsto, regra_manha=regra_manha):
             return ativo
-        if slot_avulso_permitido(pid, previsto):
+        if slot_avulso_permitido(pid, previsto, regra_manha=regra_manha):
             return pid
     return None
 
 
-def executar_avulsa(slot, tentativa, previsto=None):
+def executar_avulsa(slot, tentativa, previsto=None, *, regra_manha=True):
     excluidos = set()
     while slot and slot not in excluidos:
         if N.tarefa_interrompida():
@@ -1308,7 +1308,7 @@ def executar_avulsa(slot, tentativa, previsto=None):
                 return tentativa(slot)
         except AG.SlotIndisponivel as erro:
             excluidos.add(slot)
-            slot = escolher_slot_avulso(excluir=excluidos, previsto=previsto)
+            slot = escolher_slot_avulso(excluir=excluidos, previsto=previsto, regra_manha=regra_manha)
             if not slot or slot in excluidos:
                 raise ValueError(str(erro)) from erro
     raise ValueError("Sem IA disponível agora.")

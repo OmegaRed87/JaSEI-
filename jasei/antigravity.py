@@ -55,6 +55,10 @@ MASCARAS_CODEX = ("history.jsonl", "memories_1.sqlite*", "thread_history_*",
                   "shell_snapshots", "archived_sessions", "memories", "log", "sqlite")
 
 
+class AcessoRevogado(Exception):
+    pass
+
+
 class SlotIndisponivel(Exception):
     """A chamada pode passar para outro slot antes de publicar."""
 
@@ -528,7 +532,7 @@ def ler_saida_tarefa(area, nome, *, limite=None):
 
 
 def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), texto_final=False,
-                    iniciais=None, painel=None, fundo=False, subpasta_saida=None):
+                    iniciais=None, painel=None, fundo=False, subpasta_saida=None, acesso_ok=None):
     """Devolve texto e arquivos candidatos. O chamador valida antes da publicação."""
     with tempfile.TemporaryDirectory(prefix="jasei-") as tmp:
         raiz = Path(tmp)
@@ -544,7 +548,7 @@ def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), t
                 raise ValueError("Pasta de saída inválida.")
             (area / subpasta_saida).mkdir()
         codigo, texto, _ = rodar(numero, area, finalidade, conta=conta, painel=painel, fundo=fundo,
-                                 avulsa=(prompt, entradas, texto_final))
+                                 avulsa=(prompt, entradas, texto_final), acesso_ok=acesso_ok)
         if codigo or N.tarefa_interrompida():
             raise ValueError(texto if codigo else "Tarefa interrompida.")
         if texto_final and eh_codex(conta):
@@ -693,7 +697,7 @@ def disponivel(conta):
     return ligada(conta) and volta_cota(conta) is None
 
 
-def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None, continuacao="", fundo=False, avulsa=None):
+def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None):
     cli = "Codex" if CONTAS[conta]["tipo"] == "codex" else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
@@ -772,6 +776,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 with tarefa.trava:
                     if parar():
                         return -3, "Análise interrompida.", area
+                    if acesso_ok is not None and not acesso_ok():
+                        raise AcessoRevogado()
                     proc = subprocess.Popen(argv, cwd=area, env=env, stdin=subprocess.DEVNULL,
                                             stdout=captura or subprocess.PIPE, stderr=diagnostico or subprocess.STDOUT, text=True,
                                             encoding="utf-8", errors="replace", start_new_session=True)
@@ -862,7 +868,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                            if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(agora))
             resultado = classe
             if avulsa:
-                if classe == "cota" or (classe == "erro" and modelo_indisponivel(saida)):
+                if classe in ("cota", "auth") or (classe == "erro" and modelo_indisponivel(saida)):
                     raise SlotIndisponivel(detalhe)
                 if classe == "ok":
                     saida = "\n".join(l for l in resposta.splitlines() if not l.startswith(("jetski:", "AGY_ERROR:")))

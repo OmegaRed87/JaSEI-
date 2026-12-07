@@ -21,11 +21,11 @@ class PerguntaVeloz(unittest.TestCase):
         with patch.dict(vars(N.ATUAL), chat=chat), U.usar("GEREST"):
             return PG._comando_pergunta(pergunta, self.consulta)
 
-    def test_so_normas_nao_monta_caixas_nem_inspeciona(self):
+    def test_so_normas_inspeciona_ocultos_sem_montar_caixas(self):
         self.processo("GEREST", ABERTO)
-        with patch.object(PG, "restritos_ocultos") as inspecao, patch.object(PG, "_preparar_caixa") as montar:
+        with patch.object(PG, "restritos_ocultos", return_value=set()) as inspecao, patch.object(PG, "_preparar_caixa") as montar:
             cmd, visiveis, ocultos, cwd = self.preparar("Faça um resumo do código de edificações de Goiânia")
-        inspecao.assert_not_called()
+        inspecao.assert_called_once_with(125, None)
         montar.assert_not_called()
         self.assertEqual((visiveis, ocultos, cwd), ({}, set(), self.consulta))
         self.assertIn("não inclui processos", cmd[cmd.index("-p") + 1])

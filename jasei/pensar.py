@@ -349,12 +349,12 @@ def _encerrar_sem_acesso(chat: int, digitos: str, espera: dict | None) -> None:
             _limpar_buffer(chat)
 
 
-def montar_instrucao(numero: str, pasta_proc: Path, analise: dict, resumo: str,
+def montar_instrucao(numero: str, pasta_proc: Path | None, analise: dict, resumo: str,
                      hist_txt: str, mensagem: str) -> str:
     fixa = (Path(__file__).resolve().parents[1] / ".claude/commands/pensar-junto.md").read_text(encoding="utf-8")
     return (
         f"{fixa.rstrip()}\n\n"
-        f"Processo: {numero}\nPasta do processo: {pasta_proc}\n"
+        f"Processo: {numero}\nPasta do processo: {pasta_proc or 'indisponível'}\n"
         f"Normas: {(N.BASE / 'normas').resolve()}\n"
         f"Regra de competências (o arquivo fica fora da sua pasta; o texto vai aqui):\n{_regra_competencias()}\n\n"
         f"Resumo do processo:\n{resumo}\n\n"
@@ -501,7 +501,7 @@ def _custo_turno():
 
 
 def _cota_para_turno(previsto=None) -> str | None:
-    return AN.escolher_slot_avulso(previsto=_custo_turno() if previsto is None else previsto)
+    return AN.escolher_slot_avulso(previsto=_custo_turno() if previsto is None else previsto, regra_manha=False)
 
 
 def _expirar_pendente(caminho: Path, pendente: dict) -> None:
@@ -654,31 +654,51 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente, 
         return
     try:
         if pendente:
-            # A fila pode esperar pela vaga. Até ocupar a tarefa, a mensagem fica no disco.
-            _remover_pendente(caminho, pendente)
             N.enviar(f"▶️ Voltando à sua conversa sobre {numero}", chat=chat)
-        _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, previsto, espera)
+        concluido = _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, previsto, espera,
+                                    pendente=pendente)
+        if concluido is False:
+            return
+        if pendente:
+            _remover_pendente(caminho, pendente)
     except Exception as erro:
         N.evento("erro", onde="pensar junto", erro=repr(erro)[:300])
+        if pendente:
+            N.enviar("⚠️ Não consegui retomar agora. Sua mensagem continua guardada.", chat=chat)
+            return
         N.enviar("⚠️ Não consegui responder. Faça a pergunta de novo.", chat=chat)
     finally:
         N.tarefa.liberar()
     return True
 
 
-def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, previsto, espera):
+def _dados_da_pasta(pasta, unidade, digitos):
+    try:
+        caixa = sei_unidades.raiz(unidade).resolve() / "caixa"
+        arquivo = pasta / "dados.json"
+        if caixa.is_symlink() or not pasta.resolve().is_relative_to(caixa) or arquivo.is_symlink():
+            return None
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+        if isinstance(dados, dict) and so_digitos(str(dados.get("numero", ""))) == digitos:
+            return dados
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
+
+
+def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, previsto, espera, *, pendente=None):
     hist = _carregar_para_turno(chat, digitos)
-    analise, mtime = _ler_analise(pasta)
+    dados = _dados_da_pasta(pasta, unidade, digitos)
+    analise, mtime = (_ler_analise(pasta)
+                      if dados is not None and not (pasta / "analise.json").is_symlink() else ({}, None))
     analise_txt = json.dumps(analise, ensure_ascii=False)
     relacionados = {so_digitos(m[0]) for m in PG.NUMERO_INDICE.finditer(analise_txt)} - {digitos}
-    try:
-        resumo = (pasta / "resumo.txt").read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        resumo = ""
-    try:
-        dados = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        dados = {}
+    resumo = ""
+    if dados is not None and not (pasta / "resumo.txt").is_symlink():
+        try:
+            resumo = (pasta / "resumo.txt").read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            pass
     classificacao = dados.get("classificacao", "") if isinstance(dados, dict) else ""
     pessoal = (bool(analise.get("pessoal"))
                or any("pessoal" in str(campo).casefold()
@@ -697,11 +717,15 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         PG.BASES["perguntas"] += 1
     try:
         cwd, _, atuais, ocultos = PG._base_pronta(chat, consulta, selecionar=(digitos, unidade, relacionados))
-        relativo = Path(unidade) / pasta.parent.name / pasta.name
-        pasta_proc = cwd / relativo
-        pasta_extra = ((relativo, pasta) if digitos not in ocultos and
-                       not any((origem.parent.name, origem.name) == (pasta.parent.name, pasta.name)
-                               for origem in atuais.get(unidade, {}).values()) else None)
+        visiveis = {sigla: {n for n in processos if so_digitos(n) not in ocultos}
+                    for sigla, processos in atuais.items()}
+        fornecidos = {so_digitos(n) for processos in visiveis.values() for n in processos} | {digitos}
+        pasta_proc = pasta_extra = None
+        if dados is not None and digitos not in ocultos:
+            relativo = Path(unidade) / pasta.parent.name / pasta.name
+            pasta_proc = cwd / relativo
+            if not any(origem.parts[-2:] == pasta.parts[-2:] for origem in atuais.get(unidade, {}).values()):
+                pasta_extra = (relativo, pasta)
         if PG._cita_oculto(analise_txt, ocultos):
             analise = {}
         if PG._cita_oculto(resumo, ocultos):
@@ -712,13 +736,8 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         instrucao = montar_instrucao(numero, pasta_proc, analise, resumo, para_prompt(hist, ocultos=ocultos), mensagem)
 
         def acesso_ok():
-            return _tem_acesso(chat, digitos, unidade)
-
-        def filtrar_parcial(texto):
-            novos_ocultos = set(PG.restritos_ocultos(chat, None)) - ocultos
-            if novos_ocultos:
-                texto = PG.FiltroParcial(novos_ocultos).final_de(texto)
-            return _filtrar_parcial(texto)
+            return (_tem_acesso(chat, digitos, unidade)
+                    and atuais.keys() <= set(US.unidades_do_chat(chat)))
 
         aviso = _aviso_sem_acesso(chat, digitos, unidade)
         if aviso:
@@ -728,7 +747,7 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         msg = N.enviar(f"{cabecalho}\n\n🔎 Preparando a consulta…", html=False, enriquecer=False)
         resultado = PG.ler_avulsa(slot, previsto, instrucao, cwd, consulta / "pergunta-pensar",
                                    atuais, ocultos, msg, cabecalho, acesso_ok, inicio,
-                                   filtrar_parcial=filtrar_parcial, finalidade="pensar", numero=numero, chat=chat,
+                                   filtrar_parcial=_filtrar_parcial, finalidade="pensar", numero=numero, chat=chat,
                                    pasta_extra=pasta_extra)
     finally:
         with PG.TRAVA_BASE:
@@ -741,19 +760,23 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         _encerrar_sem_acesso(chat, digitos, espera)
         N.editar(msg, aviso, html=False)
         return
-    if interrupcao:
-        guardar_pendente(chat, digitos, mensagem, tarefa_ocupada=True)
-        return
-    if resultado.get("acesso_revogado"):
+    if resultado.get("acesso_revogado") or not acesso_ok():
         N.editar(msg, US.NEGADO_RESTRITO, html=False)
         return
-    if resultado.get("sem_ia"):
-        guardar_pendente(chat, digitos, mensagem, tarefa_ocupada=True, avisar=False)
-        aviso, html = _aviso_pendente_sem_ia(chat, datetime.now())
-        N.editar(msg, aviso, html=html)
+    if interrupcao or resultado.get("sem_ia"):
+        if not pendente:
+            guardar_pendente(chat, digitos, mensagem, tarefa_ocupada=True, avisar=False)
+        if interrupcao:
+            N.editar(msg, "🛑 Consulta interrompida. Sua mensagem ficou guardada.", html=False)
+        else:
+            aviso, html = _aviso_pendente_sem_ia(chat, datetime.now())
+            N.editar(msg, aviso, html=html)
+        return False
+    ocultos = PG._ocultos_atualizados(chat, fornecidos, ocultos)
+    if ocultos is None or resultado.get("visibilidade_revogada"):
+        N.editar(msg, US.NEGADO_RESTRITO, html=False)
         return
     resposta, ponto = separar_ponto(resultado["resposta"])
-    ocultos = set(ocultos) | set(PG.restritos_ocultos(chat, None))
     if resultado.get("citou_oculto") or PG._cita_oculto(resposta, ocultos) or PG._cita_oculto(ponto or "", ocultos):
         resposta = "Os dados disponíveis são insuficientes para responder a esta pergunta."
         ponto = None
@@ -768,12 +791,13 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
         else:
             N.editar(msg, "🤔 Não consegui responder.\n" + N.sem_tags(aviso), html=False)
         return
-    visiveis = {sigla: {n for n in processos if so_digitos(n) not in ocultos}
-                for sigla, processos in atuais.items()}
     pedacos = PG.formatar_resposta(resposta, limite=3300, caixas=visiveis)
     if any(PG._cita_oculto(pedaco, ocultos) for pedaco in pedacos):
         pedacos = ["Os dados disponíveis são insuficientes para responder a esta pergunta."]
         resposta, ponto = pedacos[0], None
+    if not acesso_ok():
+        N.editar(msg, US.NEGADO_RESTRITO, html=False)
+        return
     _gravar_turno(chat, digitos, mensagem, resposta, ponto, mtime, hist, ocultos)
     botoes = [N.b("✖️ Sair", f"pjs:{digitos}")]
     if ponto and not pessoal:
@@ -784,6 +808,9 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
     modelo = N.esc(resultado.get("modelo") or "Claude")
     cab += f" ({modelo})"
     for i, pedaco in enumerate(pedacos):
+        if not acesso_ok():
+            N.editar(msg, US.NEGADO_RESTRITO, html=False)
+            return
         corpo = f"{cab}\n\n{pedaco}"
         teclado = {"inline_keyboard": [botoes]} if i == len(pedacos) - 1 else None
         if i == 0 and msg:

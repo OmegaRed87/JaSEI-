@@ -54,7 +54,7 @@ class TarefasAvulsas(unittest.TestCase):
     def cotas(self, ativo="conta1", **slots):
         self.ordem.return_value = [dict(pid=k, pode=v) for k, v in slots.items()]
         self.mock(AN.CC, "ativo", return_value=ativo)
-        AN.slot_avulso_permitido.side_effect = lambda pid, previsto=None: slots.get(pid, False)
+        AN.slot_avulso_permitido.side_effect = lambda pid, previsto=None, *, regra_manha=True: slots.get(pid, False)
 
     def test_escolha(self):
         self.cotas(conta1=False, codex2=False)
@@ -201,7 +201,7 @@ class TarefasAvulsas(unittest.TestCase):
         self.mock(AN.CC, "avaliar", return_value={"pode": True})
         cota = self.mock(AN.Q, "cota_permite", return_value=(False, "Sem margem."))
         self.assertEqual(AN.escolher_slot_avulso(previsto=3), "agy")
-        cota.assert_called_once_with(previsto=3, perfil="conta1")
+        cota.assert_called_once_with(previsto=3, perfil="conta1", regra_manha=True)
         self.mock(AN.Q, "explicar_claude", return_value="Cota esgotada.")
         with self.assertRaisesRegex(AG.SlotIndisponivel, "Cota esgotada"):
             AN.verificar_claude_avulso(0, "session limit")

@@ -387,7 +387,7 @@ def _preparar_pergunta(pergunta, consulta):
     from jasei.pergunta_rapida import so_normas
 
     apenas_normas = so_normas(pergunta)
-    cwd, caixas, atuais, ocultos = ((consulta, {}, {}, set()) if apenas_normas
+    cwd, caixas, atuais, ocultos = ((consulta, {}, {}, restritos_ocultos(N.chat_atual(), None)) if apenas_normas
                                     else _base_pronta(N.chat_atual(), consulta.parent))
     instrucao = instrucao_pergunta(pergunta, caixas, so_normas=apenas_normas)
     return cwd, instrucao, atuais, ocultos
@@ -409,7 +409,7 @@ def comando_leitura(instrucao, cwd, consulta, *, claude=None):
 def _comando_pergunta(pergunta, consulta):
     cwd, instrucao, atuais, ocultos = _preparar_pergunta(pergunta, consulta)
     cmd = comando_leitura(instrucao, cwd, consulta)
-    return cmd, {sigla: processos.keys() - ocultos for sigla, processos in atuais.items()}, ocultos, cwd
+    return cmd, {sigla: {n for n in processos if so_digitos(n) not in ocultos} for sigla, processos in atuais.items()}, ocultos, cwd
 
 
 def _entradas_leitura(cwd, atuais, ocultos, destino, pasta_extra=None):
@@ -453,8 +453,24 @@ def aviso_sem_ia(agora=None):
                                               else Q.aviso_limite_usuario(agora))
 
 
+def _ocultos_atualizados(chat, fornecidos, ocultos):
+    try:
+        atuais = ocultos | set(restritos_ocultos(chat, None))
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="visibilidade_consulta", erro=type(erro).__name__)
+        return None
+    return None if fornecidos & atuais else atuais
+
+
 def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, cabecalho,
                acesso_ok, inicio, *, finalidade, numero="", chat=None, filtrar_parcial=None, pasta_extra=None):
+    fornecidos = {so_digitos(n) for processos in atuais.values() for n in processos} - ocultos
+    if numero:
+        fornecidos.add(so_digitos(numero))
+
+    def conferir_visibilidade():
+        return _ocultos_atualizados(N.chat_atual() if chat is None else chat, fornecidos, ocultos)
+
     def tentativa(pid):
         if not acesso_ok():
             return {"resposta": "", "acesso_revogado": True}
@@ -481,7 +497,8 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
                     N.evento("erro", onde="recorte_leitura", erro=repr(erro))
                     raise
                 texto, _ = AG.executar_tarefa(pid, numero, finalidade, prompt,
-                                              [(recorte, "autos"), (normas, "normas")], texto_final=True)
+                                              [(recorte, "autos"), (normas, "normas")], texto_final=True,
+                                              acesso_ok=acesso_ok)
             if N.tarefa_interrompida():
                 return {"interrupcao": "durante"}
             resposta = FiltroParcial(ocultos).final_de(texto).strip()
@@ -493,13 +510,18 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
         cmd = comando_leitura(instrucao, cwd, consulta, claude=claude)
         resultado = rodar_leitura(cmd, cwd, msg, cabecalho, ocultos, acesso_ok, inicio=inicio,
                                   finalidade=finalidade, chat=chat, filtrar_parcial=filtrar_parcial,
-                                  slot_avulso=pid, previsto=previsto)
-        if not resultado.get("interrupcao"):
+                                  slot_avulso=pid, previsto=previsto, regra_manha=False,
+                                  conferir_visibilidade=conferir_visibilidade)
+        if resultado.get("interrupcao"):
+            return resultado
+        if resultado.get("codigo") is not None:
             codigo, bruto = resultado["codigo"], resultado["bruto"]
             if codigo != -3:
                 Q.registrar_uso_claude(resultado.get("inicio_ia", inicio), bruto,
                                        bool(codigo) and Q.limite_do_plano(bruto),
                                        resultado["custo"], finalidade, detalhado=True, perfil=pid)
+            if resultado.get("acesso_revogado") or resultado.get("visibilidade_revogada"):
+                return resultado
             try:
                 if codigo != 0:
                     AN.verificar_claude_avulso(codigo, bruto)
@@ -511,7 +533,9 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
         return resultado
 
     try:
-        return AN.executar_avulsa(slot, tentativa, previsto=previsto)
+        return AN.executar_avulsa(slot, tentativa, previsto=previsto, regra_manha=False)
+    except AG.AcessoRevogado:
+        return {"resposta": "", "acesso_revogado": True}
     except (OSError, ValueError) as erro:
         if N.tarefa_interrompida():
             return {"interrupcao": "antes_de_rodar"}
@@ -521,10 +545,12 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
 def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[str],
                   acesso_ok: Callable[[], bool], timeout_min: int = PERGUNTA_TIMEOUT_MIN,
                   *, inicio: float | None = None, filtrar_parcial: Callable[[str], str] | None = None,
-                  finalidade="pergunta", chat=None, slot_avulso=None, previsto=None) -> dict:
+                  finalidade="pergunta", chat=None, slot_avulso=None, previsto=None,
+                  regra_manha=True, conferir_visibilidade=None) -> dict:
     """Executa a leitura com streaming e devolve a resposta filtrada e os dados da execução."""
     if inicio is None:
         inicio = time.time()
+    novos_ocultos, visto_em = ocultos, 0.0          # confere na primeira parcial e depois a cada 30 s
     resultado = {"resposta": "", "codigo": None, "bruto": "", "custo": None}
     custo = codigo = inicio_ia = None
     conta = modelo = ""
@@ -537,7 +563,7 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                 resultado["interrupcao"] = "na_fila"
                 return resultado
             if slot_avulso:
-                motivo = AN.preparar_claude_avulso(slot_avulso, previsto)
+                motivo = AN.preparar_claude_avulso(slot_avulso, previsto, regra_manha=regra_manha)
                 if motivo:
                     resultado.update(codigo=-3, bruto=f"COTA_RESERVADA: {motivo}")
                     return resultado
@@ -548,6 +574,9 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
             with N.tarefa.trava:
                 if N.tarefa_interrompida():
                     resultado["interrupcao"] = "antes_de_rodar"
+                    return resultado
+                if not acesso_ok():
+                    resultado["acesso_revogado"] = True
                     return resultado
                 proc = N.tarefa.proc = subprocess.Popen(
                     cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -605,6 +634,13 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                             final = texto = ""
                     if time.time() - ultimo > 2.5 and msg:
                         if not acesso_ok():
+                            resultado["acesso_revogado"] = True
+                            encerrar()
+                            break
+                        if conferir_visibilidade and time.time() - visto_em > 30:   # a inspeção leva ~1 s (fria: ~10 s)
+                            novos_ocultos, visto_em = conferir_visibilidade(), time.time()
+                        if novos_ocultos is None:
+                            resultado["visibilidade_revogada"] = True
                             encerrar()
                             break
                         ultimo = time.time()
@@ -616,6 +652,9 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                             status_atual = filtrar_parcial(status)
                         else:
                             status_atual = status
+                        if novos_ocultos - ocultos:
+                            filtro_atual = FiltroParcial(novos_ocultos - ocultos)
+                            corpo, status_atual = filtro_atual.final_de(corpo), filtro_atual.final_de(status_atual)
                         corpo = corpo[-3300:]
                         N.editar(msg, f"{cabecalho}\n\n{corpo}\n\n{status_atual} · {N.duracao(time.time() - inicio)}", html=False,
                                so_editar=True, enriquecer=False)
@@ -633,6 +672,8 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                  conta=conta, modelo=modelo, consumo=custo, segundos=round(time.time() - inicio_ia),
                  resultado="ok" if codigo == 0 else "erro", limite=bool(codigo) and Q.limite_do_plano("\n".join(bruto)),
                  **tokens)
+    if N.tarefa_interrompida():
+        resultado["interrupcao"] = "durante"
     resposta = (final or texto or "").strip() if codigo == 0 else ""
     # 2026-12-06.4 (dono): o Pergunte também pode confirmar a volta do Claude.
     if resposta and not Q.limite_do_plano(resposta):
@@ -646,7 +687,7 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
 
 def _responder_ja_sei(pergunta):
     previsto = Q.custo_previsto("pergunta")
-    slot = AN.escolher_slot_avulso(previsto=previsto)
+    slot = AN.escolher_slot_avulso(previsto=previsto, regra_manha=False)
     if not slot:
         N.enviar(aviso_sem_ia(), html=True)
         return
@@ -656,7 +697,7 @@ def _responder_ja_sei(pergunta):
     msg = N.enviar("💬 Preparando a consulta…", html=False, enriquecer=False)
     consulta = AN.pasta_consulta()
     temporaria = None
-    visiveis, ocultos, geracao_usada = {}, set(), None
+    visiveis, ocultos = {}, set()
 
     def acesso_atual():
         chat = N.chat_atual()
@@ -669,19 +710,16 @@ def _responder_ja_sei(pergunta):
         consulta.mkdir(parents=True, exist_ok=True)
         temporaria = tempfile.TemporaryDirectory(prefix="pergunta-", dir=consulta)
         # preparo fora da trava do Claude: não segura as outras tarefas (e quase sempre a pasta já está pronta)
-        import sei_visibilidade
-        geracao_usada = sei_visibilidade.geracao()
         pasta_temporaria = Path(temporaria.name)
         pasta_pergunta, instrucao, atuais, ocultos = _preparar_pergunta(pergunta, pasta_temporaria)
-        visiveis = {sigla: processos.keys() - ocultos for sigla, processos in atuais.items()}
+        visiveis = {sigla: {n for n in processos if so_digitos(n) not in ocultos} for sigla, processos in atuais.items()}
         N.evento("pergunta_preparo", segundos=round(time.time() - inicio, 1), so_normas=not visiveis,
                  ocultos=len(ocultos))
         resultado = ler_avulsa(slot, previsto, instrucao, pasta_pergunta, pasta_temporaria, atuais,
                                ocultos, msg, "💬 Já SEI!", acesso_atual, inicio, finalidade="pergunta")
         interrupcao = resultado.get("interrupcao")
-        if interrupcao in ("na_fila", "durante"):
-            N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
         if interrupcao:
+            N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
             return
     except Exception as e:
         resultado = {"resposta": "", "codigo": None, "bruto": repr(e), "custo": None}
@@ -691,11 +729,16 @@ def _responder_ja_sei(pergunta):
             BASES["perguntas"] -= 1
         if temporaria is not None:
             temporaria.cleanup()
-    if not acesso_atual() or resultado.get("acesso_revogado"):
+    if resultado.get("acesso_revogado") or not acesso_atual():
         N.editar(msg, "🔒 O acesso às caixas consultadas mudou. Faça a pergunta de novo.", html=False)
         return
     if resultado.get("sem_ia"):
         N.editar(msg, aviso_sem_ia(), html=True)
+        return
+    fornecidos = {so_digitos(n) for processos in visiveis.values() for n in processos}
+    ocultos = _ocultos_atualizados(N.chat_atual(), fornecidos, ocultos)
+    if ocultos is None or resultado.get("visibilidade_revogada"):
+        N.editar(msg, "⚠️ Não consegui confirmar o acesso aos processos agora. Faça a pergunta de novo.", html=False)
         return
     citou_oculto = resultado.get("citou_oculto")
     if resultado.get("falha_avulsa") and not citou_oculto:
@@ -710,14 +753,6 @@ def _responder_ja_sei(pergunta):
         else:
             N.editar(msg, "💬 Não consegui responder.\n" + N.sem_tags(aviso), html=False, botoes=botoes)
         return
-    try:                                         # restrição nova durante a pergunta: confere com os ocultos de agora
-        import sei_visibilidade
-        if visiveis and sei_visibilidade.geracao() != geracao_usada:
-            ocultos = set(ocultos) | set(restritos_ocultos(N.chat_atual(), {s: {} for s in visiveis}))
-    except Exception:
-        resposta = ""                            # sem confirmar o recorte, não entrega
-        N.editar(msg, "⚠️ Não consegui confirmar o acesso aos processos agora. Faça a pergunta de novo.", html=False)
-        return
     if citou_oculto or _cita_oculto(resposta, ocultos):
         resposta = "Os dados disponíveis nas caixas consultadas não são suficientes para responder a esta pergunta."
     pedacos = formatar_resposta(resposta, caixas=visiveis)
@@ -728,6 +763,9 @@ def _responder_ja_sei(pergunta):
     rodape = (f"\n\n🕒 Tempo: {N.duracao(time.time() - inicio)}"
               f"\n⚠️ <i>Resposta {autoria}: confira as citações antes de usar.</i>")
     for i, pedaco in enumerate(pedacos):
+        if not acesso_atual():
+            N.editar(msg, "🔒 O acesso às caixas consultadas mudou. Faça a pergunta de novo.", html=False)
+            return
         cab = "💬 Já SEI!" + (f" ({i + 1}/{len(pedacos)})" if len(pedacos) > 1 else "") + "\n\n"
         ultimo_pedaco = i == len(pedacos) - 1
         corpo = cab + pedaco + (rodape if ultimo_pedaco else "")

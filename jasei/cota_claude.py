@@ -654,11 +654,27 @@ def _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perf
         if ativa:
             c = ler_cota()
         else:
-            arq = _arq_cota_da_conta(perfil)
+            try:
+                arq = _arq_cota_da_conta(perfil)
+            except OSError as erro:
+                N.evento("erro", onde="registrar_uso_claude", conta=perfil, etapa="ler_cota", erro=type(erro).__name__)
+                return
             if arq is None:
                 N.evento("erro", onde="registrar_uso_claude", conta=perfil, erro="conta_sem_cota")
                 return
-            c = CC._cota_salva(perfil)
+            try:
+                c = json.loads(arq.read_text(encoding="utf-8"))
+                if not isinstance(c, dict):
+                    raise ValueError("Cota inválida")
+                uso = c.get("uso", [])
+                if not isinstance(uso, list) or any(
+                        not isinstance(u, list) or len(u) != 3 or not isinstance(u[0], str) for u in uso):
+                    raise ValueError("Histórico de cota inválido")
+            except FileNotFoundError:
+                c = {}
+            except (OSError, ValueError) as erro:
+                N.evento("erro", onde="registrar_uso_claude", conta=perfil, etapa="ler_cota", erro=type(erro).__name__)
+                return
             if custo is not None:
                 valor = round(float(custo), 4)
                 _acrescentar_consumo(c, agora, valor, tipo)
@@ -695,8 +711,11 @@ def _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perf
         if ativa:
             gravar_cota(c)
         else:
-            arq.parent.mkdir(parents=True, exist_ok=True)
-            N._gravar_json_atomico(arq, c)
+            try:
+                N._gravar_json_atomico(arq, c)
+            except OSError as erro:
+                N.evento("erro", onde="registrar_uso_claude", conta=perfil, etapa="gravar_cota", erro=type(erro).__name__)
+                return
             if custo is not None:
                 N.evento("cota", etapa="consumo", conta=perfil, chamada=tipo, consumo=valor, detalhado=detalhado)
 
@@ -1725,6 +1744,11 @@ def arq_cota_de(conta):
 def conferir_conta(silencioso=False):
     """Se a conta do Claude Code mudou (e-mail, organização ou plano), troca a cota e o leitor de uso para a nova.
     Devolve True se trocou. silencioso=True suprime o aviso em tempo real no Telegram (trocas automáticas)."""
+    with CC.TROCA:
+        return _conferir_conta(silencioso)
+
+
+def _conferir_conta(silencioso):
     logada = conta_logada()
     if not logada:
         return False
