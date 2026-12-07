@@ -1,4 +1,4 @@
-"""🎬 Vídeo institucional e figurinha do Já SEI! (botão na Ajuda e envio único com a mensagem do dia)."""
+"""🎬 Vídeos (institucional e tutorial das funções) e figurinha do Já SEI! (botão na Ajuda e envio único com a mensagem do dia)."""
 import json
 
 from sei_arquivo import gravar_atomico
@@ -7,11 +7,13 @@ from jasei import nucleo as N
 
 PACOTE_MARCAS = "jasei_marcas_by_jasei_bot"
 FIGURINHA_INDICE = 2                       # bandeira de Goiânia → marca da Prefeitura → logo do Já SEI!
-LEGENDA = "Vídeo Já SEI!"
+# qual: (arquivo em midia/, legenda, chave do file_id no cache)
+VIDEOS = {"institucional": ("video_institucional.mp4", "Vídeo Já SEI!", "video"),
+          "funcoes": ("video_funcoes.mp4", "🎬 As funções do Já SEI!: um tour pelos botões e por como ele trabalha", "video_funcoes")}
 
 
-def arquivo_video():
-    return N.BASE / "midia" / "video_institucional.mp4"     # fora do git (lista branca)
+def arquivo_video(qual="institucional"):
+    return N.BASE / "midia" / VIDEOS[qual][0]     # fora do git (lista branca)
 
 
 def _cache():
@@ -25,20 +27,21 @@ def _ler_cache():
         return {}
 
 
-def enviar_video(chat):
+def enviar_video(chat, qual="institucional"):
     """Manda o vídeo; o 1º envio sobe o arquivo e guarda o file_id, os demais reaproveitam."""
+    _arq, legenda, chave = VIDEOS[qual]
     cache = _ler_cache()
-    dados = {"chat_id": chat, "caption": LEGENDA, "parse_mode": "HTML", "supports_streaming": "true"}
+    dados = {"chat_id": chat, "caption": legenda, "parse_mode": "HTML", "supports_streaming": "true"}
     try:
-        if cache.get("video"):
-            r = N.api("sendVideo", {**dados, "video": cache["video"]})
+        if cache.get(chave):
+            r = N.api("sendVideo", {**dados, "video": cache[chave]})
         else:
-            if not arquivo_video().exists():
+            if not arquivo_video(qual).exists():
                 return False
-            r = N.api("sendVideo", dados, arquivo=arquivo_video(), timeout=600, campo="video")
+            r = N.api("sendVideo", dados, arquivo=arquivo_video(qual), timeout=600, campo="video")
             fid = ((r.get("result") or {}).get("video") or {}).get("file_id")
             if fid:
-                gravar_atomico(_cache(), json.dumps({**cache, "video": fid}))
+                gravar_atomico(_cache(), json.dumps({**_ler_cache(), chave: fid}))
         return r.get("ok") is True
     except Exception as e:
         N.evento("erro", onde="enviar_video", erro=repr(e)[:200])
@@ -56,8 +59,10 @@ def enviar_figurinha(chat):
 
 
 def boas_vindas(chat):
-    """Fim do cadastro de quem entrou: vídeo e figurinha depois das perguntas (pedido do dono, 30/11/2026)."""
+    """Fim do cadastro de quem entrou: vídeo e figurinha depois das perguntas (pedido do dono, 30/11/2026).
+    2026-12-06.11 (dono): depois do institucional vai o tutorial 🎬 As funções do Já SEI!."""
     enviar_video(chat)
+    enviar_video(chat, "funcoes")
     enviar_figurinha(chat)
 
 

@@ -78,8 +78,18 @@ class CadastroDiarioTests(unittest.TestCase):
         import jasei.midia as MI
         with patch.object(MI, "enviar_video") as v, patch.object(MI, "enviar_figurinha") as f:
             MI.boas_vindas(555)
-        v.assert_called_once_with(555)
+        self.assertEqual([c.args for c in v.call_args_list], [(555,), (555, "funcoes")])   # institucional + tutorial
         f.assert_called_once_with(555)
+
+    def test_video_funcoes_tem_file_id_proprio(self):
+        import jasei.midia as MI
+        enviados = []
+        with patch.object(MI, "_ler_cache", return_value={"video": "FID_INST", "video_funcoes": "FID_FUNC"}), \
+                patch.object(MI.N, "api", side_effect=lambda m, d, **k: enviados.append(d) or {"ok": True}):
+            self.assertTrue(MI.enviar_video(555, "funcoes"))
+            self.assertTrue(MI.enviar_video(555))
+        self.assertEqual([d["video"] for d in enviados], ["FID_FUNC", "FID_INST"])
+        self.assertIn("funções", enviados[0]["caption"])
 
     def test_nome_retirado_nao_volta(self):
         sei_bot.US.conceder(555, "servidor", "Ana Maria Souza", por="aprovado por você", gerencia="GEREST",
