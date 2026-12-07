@@ -169,6 +169,17 @@ class NoiteTrocaTests(_Noite):
         self.assertEqual(["conta3"], usadas)               # pela ordem dos números seria a conta2
         self.assertGreater(CC.PULAR["conta1"], time.time())
 
+    def test_noite_nao_ativa_conta_reprovada_pelo_plano(self):
+        # 2026-12-07: antes ativava as reprovadas e voltava ("volta (nenhuma serviu)") a cada 20 min
+        self.uso({"conta1": 0.07, "conta2": 0.95, "conta3": 0.95})
+        usadas = []
+        with patch.object(CC, "esgotada", return_value="teto"), patch.object(CC, "usar", side_effect=lambda pid, por="": usadas.append(pid) or (True, "")), \
+                patch.object(CC, "menos_acima_do_teto", side_effect=lambda agora, original: original), \
+                patch.object(CC, "avisar_pausa_ia"), patch.object(Q, "ler_plano_auto", return_value=True), \
+                patch.object(CC.N, "enviar"), patch.object(CC, "_ultima_tentativa", 0.0):
+            self.assertIsNone(CC.trocar_se_esgotada(self.MADRUGADA))
+        self.assertEqual([], usadas)
+
     def test_rever_volta_para_a_da_frente_e_espera_10_min(self):
         self.uso({"conta1": 0.07, "conta2": 0.55, "conta3": 0.50})
         d = CC.ler()

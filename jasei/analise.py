@@ -668,11 +668,12 @@ def instrucao_de(arquivo_comando, argumento, pasta=None):
     # o Sonnet concluiu que o processo não existia e desistiu)
     if pasta is None and re.fullmatch(r"[\d.\-/]+", str(argumento).strip()):
         pasta = pasta_do_processo(argumento)
-    try:
-        rel = pasta.resolve().relative_to(N.cwd_claude().resolve()) if pasta else None
-    except ValueError:
-        rel = pasta
+    # 2026-12-07 (dono): caminho completo. Relativo, nas outras unidades o modelo o lia a partir de /home/…/sei_coleta
+    # (pasta adicional, com outra caixa/ bloqueada), levava "permissão negada" e desistia sem gravar (28 erros numa noite).
+    rel = pasta.resolve() if pasta else None
     onde = f"\nA pasta mais recente deste processo é `{rel}/` (use-a; não precisa procurar)." if rel else ""
+    if N.cwd_claude().resolve() != N.BASE.resolve():    # mesma causa: o lote e os comandos citam só "caixa/"
+        onde += f"\nToda menção a `caixa/` é `{(N.cwd_claude() / 'caixa').resolve()}/` (a caixa desta unidade)."
     onde += aviso_roteiro(pasta, arquivo_comando)        # 2026-11-01.2: roteiro por tipo de processo
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         reg_p, ids = RT._documentos_da_pasta(pasta)

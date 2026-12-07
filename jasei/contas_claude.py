@@ -528,7 +528,8 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
             PULAR[original] = time.time() + PULAR_S
             atualizar_leituras(agora)
             plano = [a["pid"] for a in ordem(agora) if a["pode"] and a["pid"] != original]
-            candidatas = plano + [p for p in candidatas if p not in plano]
+            # 2026-12-07 (dono): só as que o plano aprova; antes ativava as reprovadas e voltava (ida e volta a cada 20 min)
+            candidatas = plano
         for pid in candidatas:
             # 2026-12-05.7 (dono): a troca automática respeita slots desligados e restrições.
             if not ligado(pid, d) or restricao(pid, agora) or _bloqueada_salva(pid, agora):
@@ -555,6 +556,8 @@ def _trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_re
                      [(u or {}).get("sessao_reinicia") for pid, u in (ler().get("uso") or {}).items() if pid in ids] if r]
         reinicios = [r for r in reinicios if r.replace(" ", "T")[:16] > agora.isoformat()[:16]]
         cedo = min((volta for r in reinicios if (volta := _hora(r[:16]))), default=None)
+        if cedo and cedo > agora:   # 2026-12-07 (dono): a janela vira antes dos 20 min: tenta de novo logo depois
+            _ultima_tentativa = min(_ultima_tentativa, cedo.timestamp() + 60 - ESPERA_TROCA_S)
         from jasei import analise as AN
         avisar_pausa_ia(agora, cedo, AN.gemini_no_rodizio(so_gemini=True))
         return None
