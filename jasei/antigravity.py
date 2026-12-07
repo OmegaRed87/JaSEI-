@@ -32,6 +32,9 @@ CONTAS = {
                  estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini 4 Neon (High)", ligada=True),   # 2026-12-06.2 (dono): padrão do Gemini 2
     "codex": dict(tipo="codex", nome="Codex", bin=HOME / ".local/bin/codex", home=HOME,
                   estado_cli=HOME / ".codex", modelo="gpt-6.2-sol", ligada=True),
+    # 2026-12-07 (dono): segunda conta do Codex, modelo padrão GPT-6.2-Astra
+    "codex2": dict(tipo="codex", nome="Codex 2", bin=HOME / ".local/bin/codex", home=HOME,
+                   estado_cli=HOME / ".codex-conta2", modelo="gpt-6.2-astra", ligada=True),
 }
 # 2026-12-04.5 (dono): opção para testar o sandbox interno do Codex dentro do bwrap.
 CODEX_SANDBOX = ("-s", "workspace-write")
@@ -44,6 +47,14 @@ EM_USO = set()          # 2026-12-04.8 (dono): slots com análise rodando agora 
 SAIDAS = {"analise.json", "analise_anterior.json", "calculos_entrada.json", "calculos_entrada.anterior.json",
           "conferencia_calculos.json", "conferencia_calculos.xlsx", "pranchas_conferidas.md"}
 LEVE = ("resumo.txt", "analise.json", "para_analise.txt", "andamentos.txt")
+
+
+def eh_codex(conta):
+    return (CONTAS.get(conta) or {}).get("tipo") == "codex"
+
+
+def sessoes_codex(conta):
+    return CODEX_SESSOES if conta == "codex" else AREAS.parent / f"codex_sessoes_{conta}"
 
 
 def interpretar_uso(saida, agora, grupo="Gemini Models"):
@@ -96,10 +107,11 @@ def interpretar_uso_codex(rate_limits, timestamp, agora):
         return None
 
 
-def _uso_codex(estado, agora):
+def _uso_codex(conta, agora):
+    estado = CONTAS[conta]["estado_cli"]
     ultimo = None
     try:
-        arquivos = [*(estado / "sessions").glob("*/*/*/*.jsonl"), *CODEX_SESSOES.glob("*/*/*/*.jsonl")]
+        arquivos = [*(estado / "sessions").glob("*/*/*/*.jsonl"), *sessoes_codex(conta).glob("*/*/*/*.jsonl")]
         arq = max(arquivos, key=lambda p: p.stat().st_mtime, default=None)
         if arq is None:
             return None
@@ -122,10 +134,10 @@ def _uso_codex(estado, agora):
     return ultimo
 
 
-def _tokens_codex(area, iniciado):
+def _tokens_codex(conta, area, iniciado):
     """2026-12-06.8 (dono): lê só a sessão desta execução, na área descartável do robô."""
     try:
-        arquivos = sorted((p for p in CODEX_SESSOES.glob("*/*/*/*.jsonl")
+        arquivos = sorted((p for p in sessoes_codex(conta).glob("*/*/*/*.jsonl")
                            if p.stat().st_mtime >= int(iniciado)), key=lambda p: p.stat().st_mtime, reverse=True)
         for arq in arquivos:
             with arq.open(encoding="utf-8", errors="replace") as linhas:
@@ -155,10 +167,10 @@ def ler_uso(conta):
     perfil = CONTAS[conta]
     if perfil["tipo"] == "codex":
         agora = _hora_local(datetime.now(FUSO))
-        uso = _uso_codex(perfil["estado_cli"], agora)
+        uso = _uso_codex(conta, agora)
         if not uso or datetime.fromisoformat(uso["lido_em"]) < agora - timedelta(minutes=15):
             _chamada_minima_codex(conta)            # como no Claude: uma chamada curta grava a cota atual
-            uso = _uso_codex(perfil["estado_cli"], _hora_local(datetime.now(FUSO))) or uso
+            uso = _uso_codex(conta, _hora_local(datetime.now(FUSO))) or uso
     else:
         env = {**os.environ, "HOME": str(perfil["home"]), "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
         try:
@@ -177,7 +189,7 @@ def ler_uso(conta):
 
 
 def _chamada_minima_codex(conta):
-    """Pergunta "OK" ao Codex no mesmo isolamento das análises; a sessão (com o rate_limits) fica em CODEX_SESSOES."""
+    """Pergunta "OK" ao Codex no mesmo isolamento das análises; a sessão (com o rate_limits) fica na pasta do robô para a conta."""
     import tempfile
 
     inicio, codigo = None, 124
@@ -200,7 +212,7 @@ def _chamada_minima_codex(conta):
         if inicio is not None:
             # 2026-12-06.8 (dono): a sonda do Codex também usa IA.
             N.evento("chamada_ia", finalidade="plano", chat=N.chat_de_ia(), conta=conta, modelo=escolhido,
-                     codigo=codigo, segundos=round(time.time() - inicio), **_tokens_codex(Path(tmp), inicio))
+                     codigo=codigo, segundos=round(time.time() - inicio), **_tokens_codex(conta, Path(tmp), inicio))
 
 
 def identidade(conta):
@@ -355,10 +367,11 @@ def comando(conta, area, pedido, prazo_s, *, modelo_pedido=None, esforco=None):
     if codex:
         # 2026-12-04.5 (dono): monta o estado antes das máscaras e mantém a renovação do login.
         cmd += ["--bind", str(estado_cli), str(estado_cli)]
-        CODEX_SESSOES.mkdir(parents=True, exist_ok=True)
+        sessoes_robo = sessoes_codex(conta)
+        sessoes_robo.mkdir(parents=True, exist_ok=True)
         sessoes = estado_cli / "sessions"
-        if sessoes.is_dir():                        # as minhas sessões somem; as do robô entram no lugar
-            cmd += ["--bind", str(CODEX_SESSOES), str(sessoes)]
+        sessoes.mkdir(parents=True, exist_ok=True)   # conta nova ainda não tem: o bind precisa do ponto de montagem
+        cmd += ["--bind", str(sessoes_robo), str(sessoes)]
         for padrao in ("history.jsonl", "memories_1.sqlite*", "thread_history_*",
                        "goals_*", "queue_*", "logs_*", "state_*", "session_index.jsonl",
                        "shell_snapshots", "archived_sessions", "memories", "log", "sqlite"):
@@ -375,10 +388,14 @@ def comando(conta, area, pedido, prazo_s, *, modelo_pedido=None, esforco=None):
     escolhido = modelo_pedido or modelo(conta)
     if codex:
         ajuste_esforco = ["-c", f'model_reasoning_effort="{esforco}"'] if esforco else []
-        return cmd + ["--bind", str(area), str(area), "--ro-bind", str(N.BASE / "normas"), normas,
+        # 2026-12-07 (dono): o binário do Codex mora em ~/.codex/packages, escondido das outras contas; só a pasta
+        # da versão volta, só leitura, e roda pelo caminho real (os links "current" ficam atrás da máscara).
+        binario = Path(perfil["bin"]).resolve()
+        return cmd + ["--ro-bind", str(binario.parent.parent), str(binario.parent.parent),
+                      "--bind", str(area), str(area), "--ro-bind", str(N.BASE / "normas"), normas,
                       "--chdir", str(area), "--setenv", "HOME", str(perfil["home"]),
                       "--setenv", "CODEX_HOME", estado, "--setenv", "CODEX_SQLITE_HOME", "/tmp", "--",
-                      str(perfil["bin"]), "exec", "--skip-git-repo-check",
+                      str(binario), "exec", "--skip-git-repo-check",
                       "-C", str(area), "-m", escolhido, *CODEX_SANDBOX, *ajuste_esforco,
                       "-c", 'history.persistence="none"', "-c", 'sqlite_home="/tmp"',
                       "-c", "sandbox_workspace_write.network_access=false", "--", pedido]
@@ -668,7 +685,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
     finally:
         if inicio is not None:
-            tokens = _tokens_codex(area, inicio_real) if cli == "Codex" else {}
+            tokens = _tokens_codex(conta, area, inicio_real) if cli == "Codex" else {}
             N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro,
                      finalidade="analise", chat=chat, modelo=escolhido,
                      analise="continuação" if continuacao else "",
@@ -737,7 +754,7 @@ def importar(area, numero, pasta, *, conta=None, minuciosa=False, modelo_pedido=
         a.pop("esforco", None)
         if esforco:
             a["esforco"] = esforco
-        if conta == "codex":
+        if eh_codex(conta):
             a["modelo_exibicao"] = nome_modelo(conta, escolhido)
         try:
             calculos = _ler_saida(area, numero, "calculos_entrada.json")

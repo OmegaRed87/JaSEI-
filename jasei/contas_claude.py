@@ -671,7 +671,7 @@ def avaliar(pid, agora=None, *, noite=True):
         av["motivo"] = "uso desta conta ainda não lido (ou a leitura é de antes da virada ou de outro login)"
         return av
     w, virada = u.get("semana_pct"), _hora(u.get("semana_reinicia"))
-    if pid == "codex" and virada and virada <= agora:
+    if AG.eh_codex(pid) and virada and virada <= agora:
         w, virada = 0.0, None
     c = {} if gemini else _cota_salva(pid)
     if not virada and c and w is not None:       # a conta não disse a virada nesta leitura: a última que ela disse
@@ -1043,7 +1043,7 @@ def tela(msg_id=None, escolher=None):
         if gemini and AG.CONTAS[pid]["tipo"] == "agy" and u:
             if (u.get("grupo") or "Gemini Models") != AG.grupo_uso(pid, d):
                 u = None
-        if pid == "codex" and u:
+        if AG.eh_codex(pid) and u:
             u = dict(u)
             agora = datetime.now()
             for campo in ("sessao", "semana"):

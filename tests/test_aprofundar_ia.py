@@ -60,15 +60,15 @@ class AprofundarIATests(unittest.TestCase):
         with patch.object(AG, "volta_cota", side_effect=lambda slot: volta if slot == "agy2" else None), \
                 patch.object(AG, "modelos_disponiveis", side_effect=lambda slot: [] if slot == "agy" else ["gpt-6.2-sol"]) as modelos:
             AN.escolher_ia_aprofundar(DIGITOS)
-        self.assertEqual([c.args for c in modelos.call_args_list], [("agy",), ("codex",)])
+        self.assertEqual([c.args for c in modelos.call_args_list], [("agy",), ("codex",), ("codex2",)])
         texto = enviar.call_args.args[0]
         for linha in ("Slot 2 · Conta 2</b> · desligado", "Slot 3 · Conta 3</b> · fora de uso",
                       "Slot 5 · Gemini 2</b> · cota até", GEMINI, "GPT-6.2-Sol"):
             self.assertIn(linha, texto)
         botoes = self.botoes_enviados(enviar)
-        self.assertEqual(len(botoes), 5)
+        self.assertEqual(len(botoes), 6)
         pedidos = [AN.pedido_aprofundar("aqm", b["callback_data"].split(":", 1)[1]) for b in botoes]
-        self.assertEqual([p["modelo"] for p in pedidos], ["opus", "sonnet", "haiku", GEMINI, "gpt-6.2-sol"])
+        self.assertEqual([p["modelo"] for p in pedidos], ["opus", "sonnet", "haiku", GEMINI, "gpt-6.2-sol", "gpt-6.2-sol"])
         enviar.reset_mock()
         with patch.object(AN, "analise_minuciosa") as analisar:
             self.clicar(botoes[3]["callback_data"])
@@ -100,7 +100,7 @@ class AprofundarIATests(unittest.TestCase):
 
     def test_codex_passa_pelo_esforco_e_agy_prefere_lista_ao_vivo(self):
         enviar = self.preparar_roteador("admin")
-        modelos = {"agy": ["Claude Sonnet (Thinking)"], "agy2": [], "codex": ["gpt-6.2-sol"]}
+        modelos = {"agy": ["Claude Sonnet (Thinking)"], "agy2": [], "codex": ["gpt-6.2-sol"], "codex2": []}
         with patch.object(AG, "modelos_disponiveis", side_effect=modelos.__getitem__):
             AN.escolher_ia_aprofundar(DIGITOS)
         texto = enviar.call_args.args[0]

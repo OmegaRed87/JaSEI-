@@ -3,7 +3,7 @@
 
 Subcomandos:
   montar   --n 30
-  rodar    --motor {claude-opus,claude-sonnet,agy,agy2,codex} [--caso X] [--limite N]
+  rodar    --motor {claude-opus,claude-sonnet,agy,agy2,codex,codex2} [--caso X] [--limite N]
   avaliar  [--juiz]
 
 Tudo que o script grava vai por padrão em ~/sei_coleta_arquivo/gabarito/.
@@ -44,7 +44,7 @@ def _home_real():
 
 ORIGEM_PADRAO = _home_real() / "sei_coleta"
 SAIDA_PADRAO = _home_real() / "sei_coleta_arquivo" / "gabarito"
-MOTORES = ("claude-opus", "claude-sonnet", "agy", "agy2", "codex")
+MOTORES = ("claude-opus", "claude-sonnet", "agy", "agy2", "codex", "codex2")
 ROTEIRO_PADRAO = "analisar-processo.md"
 MEM_MIN_GB = 2.5
 N_PADRAO = 30

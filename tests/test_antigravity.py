@@ -36,6 +36,45 @@ class DiagnosticoTests(unittest.TestCase):
 
 
 class CodexTests(unittest.TestCase):
+    def test_codex2_no_rodizio_com_sessoes_proprias(self):
+        perfil = AG.CONTAS["codex2"]
+        self.assertTrue(AG.eh_codex("codex2"))
+        self.assertTrue(perfil["ligada"])
+        self.assertEqual(perfil["estado_cli"], Path.home() / ".codex-conta2")
+        self.assertEqual(perfil["modelo"], "gpt-6.2-astra")
+        self.assertEqual(AG.sessoes_codex("codex"), AG.CODEX_SESSOES)
+        self.assertEqual(AG.sessoes_codex("codex2"), AG.AREAS.parent / "codex_sessoes_codex2")
+        self.assertNotEqual(AG.sessoes_codex("codex"), AG.sessoes_codex("codex2"))
+
+    def test_sandbox_e_cota_isolados_por_conta(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d)
+            perfis = {pid: dict(AG.CONTAS[pid], home=raiz, estado_cli=raiz / AG.CONTAS[pid]["estado_cli"].name)
+                      for pid in ("codex", "codex2")}
+            with (patch.dict(AG.CONTAS, perfis, clear=True), patch.object(AG, "HOME", raiz),
+                  patch.object(AG, "AREAS", raiz / "areas"), patch.object(AG, "CODEX_SESSOES", raiz / "codex_sessoes")):
+                for perfil in perfis.values():
+                    perfil["estado_cli"].mkdir()
+                for pid, outra in (("codex2", "codex"), ("codex", "codex2")):
+                    with self.subTest(conta=pid):
+                        estado = perfis[pid]["estado_cli"]
+                        cmd = AG.comando(pid, AG.AREAS / "teste", "pedido", 60, modelo_pedido=perfis[pid]["modelo"])
+                        self.assertIn(("--setenv", "CODEX_HOME", str(estado)), zip(cmd, cmd[1:], cmd[2:]))
+                        self.assertTrue(AG.sessoes_codex(pid).is_dir())
+                        self.assertIn(("--bind", str(AG.sessoes_codex(pid)), str(estado / "sessions")),
+                                      zip(cmd, cmd[1:], cmd[2:]))
+                        self.assertIn(("--tmpfs", str(perfis[outra]["estado_cli"])), zip(cmd, cmd[1:]))
+                dia = AG.sessoes_codex("codex2") / "2026/12/04"
+                dia.mkdir(parents=True)
+                limites = dict(primary=dict(used_percent=29, window_minutes=300, resets_at=1796400000),
+                               secondary=dict(used_percent=8, window_minutes=10080, resets_at=1796500000))
+                evento = dict(type="event_msg", timestamp="2026-12-04T14:00:00Z",
+                              payload=dict(type="token_count", rate_limits=limites))
+                (dia / "sessao.jsonl").write_text(json.dumps(evento), encoding="utf-8")
+                agora = datetime(2026, 12, 4, 12)
+                self.assertEqual(AG._uso_codex("codex2", agora)["semana_pct"], 0.08)
+                self.assertIsNone(AG._uso_codex("codex", agora))
+
     def test_rate_limits_e_virada_passada(self):
         agora = datetime(2026, 12, 4, 12)
         limites = dict(primary=dict(used_percent=29, window_minutes=300, resets_at=1796400000),
@@ -62,7 +101,7 @@ class CodexTests(unittest.TestCase):
                 ]
                 (dia / f"{nome}.jsonl").write_text("\n".join(map(json.dumps, eventos)), encoding="utf-8")
             with patch.object(AG, "CODEX_SESSOES", raiz):
-                self.assertEqual(AG._tokens_codex(area, 0), dict(tk_entrada=100, tk_lido=900, tk_saida=20))
+                self.assertEqual(AG._tokens_codex("codex", area, 0), dict(tk_entrada=100, tk_lido=900, tk_saida=20))
 
     def test_cota_codex_na_saida(self):
         agora = datetime(2026, 12, 4, 22)
@@ -143,6 +182,8 @@ class RodizioTests(unittest.TestCase):
         self.assertEqual(CC.ler()["uso"]["conta1"]["email"], "teste@claude")
 
     def test_leitura_codex_local_entra_no_rodizio(self):
+        self.registro["gemini_desligadas"] = ["codex2"]
+        self.salvar()
         with tempfile.TemporaryDirectory() as d:
             raiz = Path(d)
             sessoes = raiz / "sessions/2026/12/04"
@@ -163,7 +204,7 @@ class RodizioTests(unittest.TestCase):
                 self.assertEqual(AG.ler_uso("codex")["semana_pct"], 0.08)
                 self.assertEqual(AN.escolher_motor(False, False, "rodizio", "agy"), "codex")
                 self.registro = CC.ler()
-                self.registro["gemini_desligadas"] = ["codex"]
+                self.registro["gemini_desligadas"].append("codex")
                 self.salvar()
                 self.assertEqual(AN.escolher_motor(False, False, "rodizio", "agy"), "agy")
             run.assert_not_called()
@@ -241,7 +282,7 @@ class RodizioTests(unittest.TestCase):
             self.registro["uso"]["agy2"]["lido_em"] = (self.agora - timedelta(minutes=16)).isoformat()
             self.salvar()
             self.assertEqual(escolher(), "claude")
-            self.assertEqual([c.args[0] for c in ler.call_args_list if c.args[0] != "codex"], ["agy2"])
+            self.assertEqual([c.args[0] for c in ler.call_args_list if not AG.eh_codex(c.args[0])], ["agy2"])
 
     def test_rodizio_aciona_o_perfil_claude_escolhido(self):
         uso = self.registro["uso"]
@@ -348,7 +389,7 @@ class RodizioTests(unittest.TestCase):
         for nome in ("noite", "dia"):
             plano = CC.ler()[nome]
             self.assertEqual(plano["ordem"][:2], ["agy", "agy2"])
-            self.assertCountEqual(plano["contas"], ["conta1", "conta2", "conta3", "agy", "agy2", "codex"])
+            self.assertCountEqual(plano["contas"], ["conta1", "conta2", "conta3", "agy", "agy2", "codex", "codex2"])
 
     def test_ler_todas_consulta_seis_contas(self):
         with patch.object(CC.threading, "Thread", side_effect=lambda target, **_kw: Mock(start=target)), \
@@ -356,7 +397,7 @@ class RodizioTests(unittest.TestCase):
                 patch.object(CC, "ler_uso") as claude, patch.object(AG, "ler_uso") as gemini:
             self.assertTrue(CC.ler_todas())
         self.assertEqual([c.args[0] for c in claude.call_args_list], ["conta1", "conta2", "conta3"])
-        self.assertEqual([c.args[0] for c in gemini.call_args_list], ["agy", "agy2", "codex"])
+        self.assertEqual([c.args[0] for c in gemini.call_args_list], ["agy", "agy2", "codex", "codex2"])
 
 
 class AreaTests(unittest.TestCase):

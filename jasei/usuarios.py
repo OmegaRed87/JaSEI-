@@ -430,10 +430,10 @@ def _descrever_ia_aprofundar(acao, resto, digitos):
         return f"selecionou IA para a análise aprofundada do processo {processo}"
     slot = pedido["slot"]
     modelo = AN.nome_ia_aprofundar(slot, pedido["modelo"])
-    if acao == "aqm" and pedido["conta"] in ("claude", "codex"):
+    if acao == "aqm" and AN.permite_esforco(pedido["conta"]):
         return f"selecionou {modelo} para a análise aprofundada do processo {processo}"
     esforco = dict(AN.ESFORCOS_APROFUNDAR)[pedido["esforco"]]
-    detalhe = f" · esforço {esforco.lower()}" if pedido["conta"] in ("claude", "codex") else ""
+    detalhe = f" · esforço {esforco.lower()}" if AN.permite_esforco(pedido["conta"]) else ""
     return f"pediu a análise aprofundada do processo {processo} com {modelo} ({AN.CC.nome(slot)}{detalhe})"
 
 

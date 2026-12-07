@@ -215,7 +215,7 @@ def _contas(tipo, previsto, agora, elegiveis=None, fundo_ativo=None):
             bloqueio = cota.get("bloqueado_ate")
             fonte = "historico_claude"
         else:
-            if pid == "codex":
+            if AG.eh_codex(pid):
                 if (uso.get("email") or "") != AG.identidade(pid).get("email", ""):
                     uso = {}
             elif (uso.get("grupo") or "Gemini Models") != AG.grupo_uso(pid, registro):

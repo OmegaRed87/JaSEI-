@@ -1361,7 +1361,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     if (pedido_ia or modo == "rodizio") and motor in AG.CONTAS:
         conta = motor
     escolha = (dict(modelo_pedido=pedido_ia["modelo"], esforco=pedido_ia["esforco"]) if pedido_ia else {})
-    ia = "Codex" if conta == "codex" else "Gemini"
+    ia = "Codex" if AG.eh_codex(conta) else "Gemini"
     if motor == "claude" and not achar_claude():
         return False, aviso_claude_indisponivel()
     inicio = time.time()
@@ -2131,6 +2131,10 @@ def nome_ia_aprofundar(slot, modelo):
     return AG.nome_modelo(slot, modelo) if slot in AG.CONTAS else dict(CC.MODELOS_CLAUDE)[modelo]
 
 
+def permite_esforco(conta):
+    return conta == "claude" or AG.eh_codex(conta)
+
+
 def escolher_ia_aprofundar(digitos):
     registro, ativo = CC.ler(), CC.ativo()
     admin = US.nivel_de(N.chat_atual()) == "admin"
@@ -2206,7 +2210,7 @@ def pedido_aprofundar(acao, resto):
     esforco = None
     if acao == "aqe":
         indice_esforco = int(partes[3])
-        if conta not in ("claude", "codex") or indice_esforco >= len(ESFORCOS_APROFUNDAR):
+        if not permite_esforco(conta) or indice_esforco >= len(ESFORCOS_APROFUNDAR):
             return None
         esforco = ESFORCOS_APROFUNDAR[indice_esforco][0]
     return dict(conta=conta, slot=slot, modelo=modelo, esforco=esforco)

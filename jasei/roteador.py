@@ -399,7 +399,7 @@ def tratar_botao(cq):
             N.enviar(aviso)
         return
     acao_aprovacao = acao
-    if acao == "aq" or (acao == "aqm" and pedido_ia["conta"] in ("claude", "codex")):
+    if acao == "aq" or (acao == "aqm" and AN.permite_esforco(pedido_ia["conta"])):
         acao_aprovacao = ""
     if US.precisa_aprovacao(nivel, acao=acao_aprovacao):
         US.pedir_aprovacao(chat, botao=dado)
@@ -563,7 +563,7 @@ def tratar_botao(cq):
     elif acao == "aq":
         if resto.isascii() and resto.isdigit():
             N.em_thread(AN.escolher_ia_aprofundar, resto)
-    elif acao == "aqm" and pedido_ia["conta"] in ("claude", "codex"):
+    elif acao == "aqm" and AN.permite_esforco(pedido_ia["conta"]):
         AN.escolher_esforco_aprofundar(resto, pedido_ia)
     elif acao in ("aqm", "aqe"):
         AN.analise_minuciosa(resto.split(":", 1)[0], pedido_ia=pedido_ia)
