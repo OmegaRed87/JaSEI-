@@ -22,6 +22,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import jasei.nucleo as N  # noqa: E402,F401
+import jasei.avisos_norma as AV
 
 
 PASTA_DOM_CLAUDE = Path.home() / ".cache" / "sei_dom_claude"   # fora de ~/sei_coleta: o CLAUDE.md do SEI não entra
@@ -558,11 +559,93 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         N.enviar_arquivo(str(arq), "📎 O mesmo resumo em arquivo")
     if automatico and pedido == "padrao":        # leitura da edição do dia: também a quem pediu para receber
         dom_repassar(texto_para, eds, base_arq)
+        try:
+            dom_avisos_de_impacto(dm, dia, eds, res)
+        except Exception as e:
+            N.evento("erro", onde="avisos de impacto", erro=repr(e)[:300])
     elif pedido == "padrao":                     # 📖 manual da edição do dia cuja leitura automática não saiu:
         e = dm.ler_estado()                      # vale como a automática (quem recebe a leitura do dia recebe)
         if e.get("dia_ok") == dia.isoformat() and e.get("lido_ok") != dia.isoformat():
             dom_auto_marcar(dia, ok=True)
             dom_repassar(texto_para, eds, base_arq, exceto=N.chat_atual(), admin=True)
+
+
+def dom_avisos_de_impacto(dm, dia, eds, res):
+    """2026-12-07.6 (dono): ato do Diário que muda regra, procedimento, competência ou estrutura de uma caixa em que o
+    Já SEI! está instalado vira aviso (com o PDF do ato) na fila do próximo bom dia de quem trabalha nela."""
+    caixas = {}
+    for sigla in sei_unidades.perfis():
+        perfil = next((a.read_text(encoding="utf-8") for a in (N.BASE / "unidades" / sigla / "perfil.md",
+                                                             sei_unidades.raiz(sigla) / "perfil.md") if a.exists()), "")
+        contexto = re.search(r"^## Contexto[ \t]*$\n(.*?)(?=^#{1,2} |\Z)", perfil, re.M | re.S)
+        materia = " ".join(contexto[1].split())[:600] if contexto else ""
+        caixas[sigla] = materia or f"SEINFRA/{sigla}"
+    if not caixas:
+        return
+
+    unidades = dm.unidades(eds)
+    linhas = res.get("linhas") or {}
+    candidatos = {}
+    for uid, ato in unidades.items():
+        if uid not in linhas:
+            continue
+        relevante, anotacao = linhas[uid]
+        titulo = ato["titulo"]
+        normativo = re.search(r"(?:^| · )(?:lei|decreto|instrucao normativa|portaria|resolucao)\b",
+                              dm.normalizar(titulo))
+        if anotacao.strip() and (normativo or relevante):
+            marca = "★" if relevante else "·"
+            candidatos[uid] = " ".join(f"{uid} | {marca} | {titulo} | {anotacao}".split())
+    if not candidatos:
+        return
+
+    ok, resposta = dom_claude(dm.instrucao_impacto(dia, caixas), "\n".join(candidatos.values()), chat=0)
+    if not ok:
+        return
+    atos = dm.ler_impacto(resposta, candidatos, caixas)
+    if not atos:
+        return
+
+    edicoes = {ed["letra"]: ed for ed in eds}
+    existentes = {aviso["id"] for aviso in AV.ler()["avisos"]}
+    por_edicao = dict.fromkeys(edicoes, 0)
+    for uid, ato in unidades.items():
+        letra = ato["letra"]
+        if f"dom{edicoes[letra]['num']}-{uid}" in existentes:
+            por_edicao[letra] += 1
+
+    enfileirados = []
+    for ato in atos:
+        uid, afetadas = ato["id"], ato["caixas"]
+        letra = unidades[uid]["letra"]
+        num = edicoes[letra]["num"]
+        ident = f"dom{num}-{uid}"
+        if ident in existentes or por_edicao[letra] >= 5:
+            continue
+        titulo = unidades[uid]["titulo"]
+        if unidades[uid].get("secao"):            # "Instrução Normativa nº 4/2026" sozinho não diz de quem é
+            titulo += f" ({unidades[uid]['secao'].title().replace(' De ', ' de ').replace(' Da ', ' da ').replace(' Do ', ' do ')})"
+        integral = dm.texto_do_ato(eds, uid)
+        if not integral:
+            continue
+        ok, aviso = dom_claude(dm.instrucao_aviso(dia, titulo, afetadas), integral, chat=0)
+        if not ok or not aviso.strip():
+            continue
+        _, ini, fim = dm.paginas_do_ato(eds, uid)
+        pdf = dm.pdf_do_ato(eds, uid, N.BASE / "estado" / "avisos_norma" / f"dom{num}_{uid}.pdf")
+        if pdf is None:
+            continue
+        siglas = " e ".join(afetadas)
+        texto = (f"📢 <b>Mudança normativa que afeta a {N.esc(siglas)}</b>\n"
+                 f"📰 Diário Oficial nº {num}, de {dia:%d/%m/%Y} (págs. {ini} a {fim})\n"
+                 f"📜 <b>{N.esc(titulo)}</b>\n┈\n{N.esc(aviso.strip())}\n┈\n"
+                 "📎 O ato completo vai no PDF abaixo, para leitura e consulta.")
+        legenda = f"📜 {N.esc(titulo)} · DOM nº {num}, {dia:%d/%m/%Y}"
+        if AV.adicionar(ident, afetadas, texto, [pdf], legenda=legenda):
+            por_edicao[letra] += 1
+            enfileirados.append(f"• {titulo} — {siglas}")
+    if enfileirados:
+        N.enviar("📢 Avisos de mudança normativa para o próximo bom dia:\n" + "\n".join(enfileirados), chat=N.CHAT_ID)
 
 
 def destinatarios_dom():
