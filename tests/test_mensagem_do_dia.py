@@ -81,6 +81,8 @@ class MensagemDoDiaTests(unittest.TestCase):
     def test_relatorio_diario_espera_o_bom_dia(self):
         with patch.object(N, "dia_com_expediente", return_value=True):
             self.assertFalse(MD.concluida_hoje(AGORA))                       # 07:00, bom dia ainda não saiu
+            with patch.object(N, "BOT_NOME", ""):
+                self.assertFalse(MD.concluida_hoje(AGORA))                   # robô recém-reiniciado, sem nome: segura
             (self.base / "estado").mkdir(exist_ok=True)
             (self.base / "estado" / "_mensagem_do_dia.json").write_text(json.dumps({"dia": "2026-11-30", "chats": {}}))
             self.assertTrue(MD.concluida_hoje(AGORA))

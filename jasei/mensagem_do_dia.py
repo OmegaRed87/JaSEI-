@@ -224,7 +224,9 @@ def enviar_mensagens(agora):
 def concluida_hoje(agora):
     """02/12 (pedido do dono): o relatório diário vai depois do bom dia. True quando o bom dia de hoje já saiu ou não vai sair
     (desligado, dia sem expediente, robô sem nome) ou a janela dele (até ROTINA_DIURNA_INICIO) passou."""
-    if (not N.MENSAGEM_DO_DIA_ATIVA or not N.BOT_NOME or not N.dia_com_expediente(agora.date())
+    # 2026-12-07.9: sem o nome do robô NÃO libera (fica vazio nos primeiros segundos de cada reinício e soltava os
+    # relatórios antes do bom dia); se o nome nunca chegar, a janela das 8h libera
+    if (not N.MENSAGEM_DO_DIA_ATIVA or not N.dia_com_expediente(agora.date())
             or agora.time() >= N._hm(N.ROTINA_DIURNA_INICIO)):
         return True
     try:
