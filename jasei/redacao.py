@@ -208,7 +208,7 @@ def assinar(digitos, ordem, senha=None):
 
 def pasta_minutas():
     return sei_unidades.raiz() / "minutas"
-TIPOS_DOC = ["Despacho", "Ofício", "Memorando", "Nota Técnica", "Informação", "Parecer"]   # sem modelo: o Claude redige
+TIPOS_DOC = ["Despacho", "Ofício", "Memorando", "Nota Técnica", "Informação", "Parecer"]   # sem modelo: a IA redige
 STATUS_MINUTA = {"rascunho": "📝 Rascunho", "aprovada": "✅ Aprovada", "no_sei": "📤 Criada no SEI (sem assinatura)"}
 
 
@@ -273,7 +273,7 @@ def processar_minuta(mid, titulo, depois=None):
         N.enviar(AN.aviso_claude_indisponivel(), html=True)
         return
     painel = N.Painel(titulo, "📝")
-    painel.atualizar(None, etapa="O Claude está redigindo o texto…",
+    painel.atualizar(None, etapa="🧠 A IA está redigindo o texto…",
                      detalhe="costuma levar de 1 a 4 min", forcar=True)
 
     class _SaidaMinuta(RT.SaidaVigente):
@@ -326,7 +326,7 @@ def processar_minuta(mid, titulo, depois=None):
                         if isinstance(alertas, list):
                             motivo = "; ".join(x.strip() for x in alertas[:2] if isinstance(x, str) and x.strip())
                             if motivo:
-                                painel.concluir(f"O Claude concluiu que não há resposta a redigir agora: {motivo}", "ℹ️")
+                                painel.concluir(f"A IA concluiu que não há resposta a redigir agora: {motivo}", "ℹ️")
                                 return
                     if not texto.strip() or texto == antes or not isinstance(novo.get("versoes", []), list):
                         vigente.restaurar()
@@ -371,7 +371,7 @@ ARQ_TIPOS_DOCUMENTO = N.BASE / "estado" / "_tipos_documento.json"   # lista ofic
 
 @FP.pesado("redação de resposta", processo=lambda digitos, msg_id=None: digitos, admin=True)
 def responder_automatico(digitos, msg_id=None):
-    """✍️ Responder (só o administrador): o Claude escolhe o documento que responde ao processo (um modelo da caixa ativa
+    """✍️ Responder (só o administrador): a IA escolhe o documento que responde ao processo (um modelo da caixa ativa
     ou um tipo da lista oficial do SEI) e redige; sem nada a conferir, o robô já cria o rascunho no SEI e oferece
     assinar. Nada é assinado nem enviado sem você."""
     numero = N.modulo_resumo().formatar_numero(digitos)
@@ -379,7 +379,7 @@ def responder_automatico(digitos, msg_id=None):
     if not pasta or not (pasta / "analise.json").exists():
         N.enviar("Este processo ainda não tem análise. Toque em 🧠 Analisar e, depois, em Responder.")
         return
-    m = nova_minuta(digitos, "Resposta (o Claude escolhe o tipo)", "redigir")
+    m = nova_minuta(digitos, "Resposta (a IA escolhe o tipo)", "redigir")
     m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.resolve()),
               "modelos": [{"id": x.get("id"), "nome": x.get("nome"), "tipo_sei": x.get("tipo_sei"),
                            "arquivo": f"modelos/{x.get('arquivo')}"} for x in PN.ler_modelos()]})
@@ -387,14 +387,14 @@ def responder_automatico(digitos, msg_id=None):
     if rv and rv.exists() and (ler_revisao(digitos) or {}).get("concluida_em"):
         m["revisao_pendencias"] = str(rv)
     gravar_minuta(m)
-    aviso = ("📝 <b>Responder</b>\nO Claude escolhe o tipo de documento e redige. Se não houver nada a conferir, crio o "
+    aviso = ("📝 <b>Responder</b>\nA IA escolhe o tipo de documento e redige. Se não houver nada a conferir, crio o "
              "rascunho no SEI e mostro para você revisar e assinar.")
     N.editar(msg_id, aviso) if msg_id else N.enviar(aviso, html=True)
     pedir_orientacao(m)                              # 2026-11-01.1: a instrução vem antes da redação
 
 
 def ajustar_minuta_automatica(m):
-    """Depois do ✍️ Responder: aplica o modelo da caixa ativa que o Claude escolheu (como gerar_peca) e confere se o tipo
+    """Depois do ✍️ Responder: aplica o modelo da caixa ativa que a IA escolheu (como gerar_peca) e confere se o tipo
     existe na lista oficial do SEI (m["tipo_ok"])."""
     mod = next((x for x in PN.ler_modelos() if x.get("id") == m.get("modelo_id")), None) if m.get("modelo_id") else None
     if mod:
@@ -930,7 +930,7 @@ def tratar_botao_minuta(acao, resto, msg_id):
     if acao == "rd":                                 # escolher o tipo (documentos sem modelo da caixa ativa)
         bts = [N.b(f"📎 {t}", f"rt:{resto}:{i}") for i, t in enumerate(TIPOS_DOC)] + [N.b("✏️ Outro tipo", f"rt:{resto}:x")]
         linhas = [bts[j:j + 2] for j in range(0, len(bts), 2)]
-        N.editar(msg_id, f"📝 <b>Outro documento</b>\nQual é o tipo? Estes não têm modelo da {sei_unidades.ativa()}: o Claude redige a "
+        N.editar(msg_id, f"📝 <b>Outro documento</b>\nQual é o tipo? Estes não têm modelo da {sei_unidades.ativa()}: a IA redige a "
                        "partir da leitura do processo, com as mesmas regras dos modelos (conferência aqui no Telegram, "
                        "nível de acesso, formatação e links do SEI).",
                botoes={"inline_keyboard": linhas + [[N.b("◀️ Voltar", f"px:{resto}"), N.b("🏠 Início", "aj:inicio")]]})
@@ -942,10 +942,10 @@ def tratar_botao_minuta(acao, resto, msg_id):
         if not re.fullmatch(r"[0-9]{1,3}", i) or int(i) >= len(TIPOS_DOC):
             return
         tipo = TIPOS_DOC[int(i)]
-        N.editar(msg_id, f"📝 <b>{tipo}</b>\nComo você quer fazer?\n\n🧠 <b>O Claude escreve</b> a partir da leitura do "
+        N.editar(msg_id, f"📝 <b>{tipo}</b>\nComo você quer fazer?\n\n🧠 <b>A IA escreve</b> a partir da leitura do "
                        "processo e da análise; depois, você confere e pede ajustes.\n📝 <b>Eu escrevo</b>: você manda o "
-                       "texto, e o Claude revisa e sugere melhorias.",
-               botoes={"inline_keyboard": [[N.b("🧠 Claude escreve", f"ro:{digitos}:{i}:c"),
+                       "texto, e a IA revisa e sugere melhorias.",
+               botoes={"inline_keyboard": [[N.b("🧠 A IA escreve", f"ro:{digitos}:{i}:c"),
                                             N.b("✏️ Eu escrevo", f"ro:{digitos}:{i}:u")],
                                            [N.b("◀️ Voltar", f"rd:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
     elif acao == "ro":
@@ -1377,8 +1377,8 @@ def menu_produzir(digitos, msg_id=None):
              "📐 <b>Análise técnica</b>: mostro as pendências da análise para você manter, justificar ou descartar; "
              "depois, você escolhe o modelo (correções ou aprovação).\n"
              "📝 <b>Outro documento</b> (Despacho, Ofício, Memorando, Nota Técnica, Informação, Parecer ou o tipo que "
-             "você digitar): não tem modelo. O Claude redige a partir da leitura do processo ou revisa o seu texto.\n"
-             "🧠 <b>Resposta automática</b>: o Claude escolhe e redige a resposta do processo sozinho.\n"
+             "você digitar): não tem modelo. A IA redige a partir da leitura do processo ou revisa o seu texto.\n"
+             "🧠 <b>Resposta automática</b>: a IA escolhe e redige a resposta do processo sozinho.\n"
              f"Os demais botões são os modelos da {sei_unidades.ativa()}.\n"
              "<i>Em todos, você confere os trechos marcados [CONFERIR] e escolhe o nível de acesso antes de ir ao SEI.</i>")
     if msg_id:

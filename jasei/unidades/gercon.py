@@ -243,7 +243,7 @@ def ler_pacote(digitos):
 def menu_pacote(digitos, msg_id=None):
     pac = ler_pacote(digitos)
     linhas = [f"📝 <b>Pacote de instrução</b> · {N.esc(N.modulo_resumo().formatar_numero(digitos))}",
-              "Escolha a modalidade. O Claude redige as peças em sequência, cada uma lendo as anteriores, para que "
+              "Escolha a modalidade. A IA redige as peças em sequência, cada uma lendo as anteriores, para que "
               "objeto, valor, prazos e data-base fiquem iguais em todas. No fim, faço o pré-parecer (conferência da "
               "instrução contra o banco de exigências).",
               "A planilha do orçamento não é redigida aqui: mande-a nesta conversa para eu conferir."]
@@ -400,7 +400,7 @@ def pre_parecer(digitos, modalidade=""):
             "minutas": [str(RD.caminho_minuta(mid)) for mid in pac.get("feitos", []) if RD.caminho_minuta(mid).exists()]}
     numero = N.modulo_resumo().formatar_numero(digitos)
     painel = N.Painel(f"Pré-parecer de {numero}", "🔎")
-    painel.atualizar(None, etapa="O Claude está conferindo a instrução contra o banco de exigências…",
+    painel.atualizar(None, etapa="🧠 A IA está conferindo a instrução contra o banco de exigências…",
                      detalhe="costuma levar de 2 a 6 min", forcar=True)
 
     def alvo():

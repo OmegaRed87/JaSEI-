@@ -108,7 +108,8 @@ print("jetski: diagnóstico do stdout")
 print("**Conclusão** <trecho>")
 """)
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-        progresso, final = [chamada.args[1] for chamada in self.editar.call_args_list]
+        progresso, final = [chamada.args[1] for chamada in self.editar.call_args_list
+                            if "USO DAS IAs" not in chamada.args[1]]
         self.assertIn("Consultando", progresso)
         self.assertNotIn("Conclusão", progresso)
         self.assertIn("<b>Conclusão</b> &lt;trecho&gt;", final)

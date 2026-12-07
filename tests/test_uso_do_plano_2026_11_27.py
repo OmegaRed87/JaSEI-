@@ -394,13 +394,13 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
             Q.avisar_uso_claude(time.time() - 120, "minuciosa", 0.82, False)
 
             msg1 = N.enviar.call_args.args[0]
-            self.assertIn("📊 <b>USO DO CLAUDE · ROTINA NOTURNA · ", msg1)
+            self.assertIn("📊 <b>USO DAS IAs · ROTINA NOTURNA · ", msg1)
             self.assertIn("🔢 1 chamada · 2,28 mi tokens · 0,82 % da semana da Conta 2", msg1)
             self.assertIn("<b>26.18.000000224-7</b>\n📐 Projeto\n<b>Residencial Teste</b>", msg1)
-            self.assertIn("análise aprofundada · opus · 2 min · 2,28 mi tokens · 0,82 % da semana da Conta 2", msg1)
+            self.assertIn("análise aprofundada · Claude 2 · Opus · 2 min · 2,28 mi tokens · 0,82 % da semana da Conta 2", msg1)
             self.assertIn("🔑 <b>CONTAS</b>", msg1)
-            self.assertIn("✅ Conta 2 · 5 h 12 % (vira 15:00) · semana 25 %", msg1)
-            self.assertIn("Conta 1 · 5 h 38 % (vira 13:50) · semana 54 %", msg1)
+            self.assertIn("✅ Claude 2 · 5 h 12 % (vira 15:00) · semana 25 %", msg1)
+            self.assertIn("Claude 1 · 5 h 38 % (vira 13:50) · semana 54 %", msg1)
             self.assertIn("🔄 ", msg1)
 
             # Segunda chamada no mesmo bloco, trocando para conta1 → edita com N.ENTRE_ITENS e 2 linhas de %

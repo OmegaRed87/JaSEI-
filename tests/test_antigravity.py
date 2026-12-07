@@ -668,6 +668,7 @@ class AreaTests(unittest.TestCase):
                   patch.object(AG, "preparar_area", return_value=area),
                   patch.object(AG, "disponivel", return_value=True),
                   patch.object(AG, "CODEX_SESSOES", self.raiz / "sessoes"),
+                  patch.dict(AG.CONTAS["codex"], estado_cli=self.raiz / "estado-codex"),
                   patch.object(AG.subprocess, "Popen", return_value=proc) as popen):
                 AN.analisar_processo_agora(NUMERO, comando=roteiro, pedido_ia=pedido_ia)
                 prompt = popen.call_args.args[0][-1]
@@ -865,7 +866,7 @@ class IntegracaoTests(unittest.TestCase):
             resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_processo",)]
             self.assertEqual((resultado["conta"], resultado["resultado"]), ("codex2", "ok"))
             agy.assert_called_once_with(NUMERO, Path(d), "analisar-minucioso.md", conta="codex2",
-                                        painel=None, fundo=True)
+                                        painel=None, modelo_configurado="gpt-6.2-astra", fundo=True)
             claude.assert_not_called()
 
     def test_rodizio_nao_volta_ao_claude_sem_limite(self):
@@ -942,7 +943,8 @@ class IntegracaoTests(unittest.TestCase):
             (copia / "analise.json").write_text(json.dumps(dict(ANALISE, profundidade="triagem")))
             self.assertEqual(AN.analisar_processo_agora(NUMERO, comando="triar-processo.md"), (True, ""))
             self.assertEqual(json.loads((Path(d) / "analise.json").read_text())["profundidade"], "triagem")
-            rodar.assert_called_once_with(NUMERO, Path(d), "triar-processo.md", conta="codex2", painel=None)
+            rodar.assert_called_once_with(NUMERO, Path(d), "triar-processo.md", conta="codex2",
+                                          painel=None, modelo_configurado="gpt-6.2-astra")
             claude.assert_not_called()
             resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_noite",)]
             self.assertEqual((resultado["finalidade"], resultado["conta"], resultado["resultado"]),
@@ -1001,7 +1003,7 @@ class IntegracaoTests(unittest.TestCase):
     def test_espelho_conclui_painel_em_caso_de_falha(self):
         for codigo, candidata, mensagem in (
             (-3, ANALISE, "Análise interrompida."),
-            (0, [], "O Gemini terminou sem gravar uma análise válida."),
+            (0, [], "A IA terminou sem gravar uma análise válida."),
             (0, ANALISE, "Falha no espelho do Antigravity (RuntimeError)."),
         ):
             with self.subTest(codigo=codigo, candidata=candidata), \
@@ -1021,11 +1023,11 @@ class IntegracaoTests(unittest.TestCase):
 
     def test_cartao_mostra_o_motor(self):
         reg = {"numero": NUMERO, "em_caixa": True, "documentos": []}
-        for motor, modelo, rotulo in (("agy", None, "Gemini Hydrogen"), ("agy2", None, "Gemini Orchestrator"),
-                                      ("agy2", "Gemini 4 Hydrogen (XHigh)", "Gemini Hydrogen"),
-                                      ("agy2", "Gemini 4 Neon (High)", "Gemini Neon"),
-                                      ("codex", "gpt-6.2-sol", "Codex GPT-6.2-Sol"),
-                                      (None, "opus", "Claude Opus"), (None, "sonnet", "Claude Sonnet")):
+        for motor, modelo, rotulo in (("agy", None, "Gemini 1 · Hydrogen"), ("agy2", None, "Gemini 2 · Orchestrator"),
+                                      ("agy2", "Gemini 4 Hydrogen (XHigh)", "Gemini 2 · Hydrogen"),
+                                      ("agy2", "Gemini 4 Neon (High)", "Gemini 2 · Neon"),
+                                      ("codex", "gpt-6.2-sol", "Codex 1 · GPT-6.2-Sol"),
+                                      (None, "opus", "Claude · Opus"), (None, "sonnet", "Claude · Sonnet")):
             a = {"pedido": "x", "profundidade": "minuciosa", "motor": motor, "modelo": modelo,
                  "analisado_em": "2026-12-03 14:00"}
             with patch.object(sei_resumo, "carregar", return_value=(Path("/tmp/x"), reg, a, "")):

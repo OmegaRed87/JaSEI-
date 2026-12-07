@@ -127,10 +127,12 @@ class AprofundarIATests(unittest.TestCase):
                         self.assertNotIn("--effort", cmd)
 
     def test_comando_codex(self):
-        cmd = AG.comando("codex", self.raiz, "pedido", 60, modelo_pedido="outro-modelo", esforco="high")
-        self.assertEqual(cmd[cmd.index("-m") + 1], "outro-modelo")
-        self.assertIn('model_reasoning_effort="high"', cmd)
-        self.assertNotIn('model_reasoning_effort="high"', AG.comando("codex", self.raiz, "pedido", 60))
+        with patch.dict(AG.CONTAS["codex"], estado_cli=self.raiz / "estado-codex"), \
+                patch.object(AG, "CODEX_SESSOES", self.raiz / "sessoes"):
+            cmd = AG.comando("codex", self.raiz, "pedido", 60, modelo_pedido="outro-modelo", esforco="high")
+            self.assertEqual(cmd[cmd.index("-m") + 1], "outro-modelo")
+            self.assertIn('model_reasoning_effort="high"', cmd)
+            self.assertNotIn('model_reasoning_effort="high"', AG.comando("codex", self.raiz, "pedido", 60))
 
     def test_execucao_usa_modelo_avulso_e_carimba_sem_alterar_slot(self):
         for conta, modelo, esforco in (("agy", GEMINI, None), ("codex", "gpt-6.2-sol", "high")):
@@ -196,17 +198,17 @@ class AprofundarIATests(unittest.TestCase):
         arq = self.raiz / "analise.json"
         arq.write_text('{"pedido":"x","profundidade":"minuciosa","motor":"agy","modelo":"antigo"}')
         pedido = dict(conta="claude", slot="conta1", modelo="opus", esforco="max")
-        with patch.object(AN.R, "avisar_pessoal_da_analise"):
+        with patch.object(AN.R, "avisar_pessoal_da_analise"), patch.object(AN.USO_MODELO, "nome", "", create=True):
             AN.carimbar_arquivo(arq, profunda=False, pedido_ia=pedido)
         gravada = json.loads(arq.read_text())
-        self.assertNotIn("motor", gravada)
+        self.assertEqual(gravada["motor"], "conta1")
         self.assertEqual((gravada["modelo"], gravada["esforco"]), ("opus", "max"))
         gravada["analisado_em"] = "2026-12-04 14:00"
         reg = {"numero": NUMERO, "em_caixa": True, "documentos": []}
-        for campos, rotulo in (({}, "Claude Opus · esforço máximo"),
-                               (dict(motor="codex", modelo="gpt-6.2-sol", esforco="high"), "Codex GPT-6.2-Sol · esforço alto"),
-                               (dict(motor="agy", modelo=GEMINI, esforco=None), "Gemini Neon"),
-                               (dict(motor="agy", modelo="Claude Sonnet (Thinking)", esforco=None), "Claude Sonnet (Thinking)")):
+        for campos, rotulo in (({}, "Claude 1 · Opus · esforço máximo"),
+                               (dict(motor="codex", modelo="gpt-6.2-sol", esforco="high"), "Codex 1 · GPT-6.2-Sol · esforço alto"),
+                               (dict(motor="agy", modelo=GEMINI, esforco=None), "Gemini 1 · Neon"),
+                               (dict(motor="agy", modelo="Claude Sonnet (Thinking)", esforco=None), "Gemini 1 · Claude Sonnet (Thinking)")):
             with patch.object(sei_resumo, "carregar", return_value=(self.raiz, reg, dict(gravada, **campos), "")):
                 texto = sei_resumo.cartao_processo(NUMERO)["texto"]
             tipo = "aprofundada"

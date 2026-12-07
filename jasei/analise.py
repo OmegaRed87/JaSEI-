@@ -386,15 +386,15 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
     a = json.loads(arq.read_text(encoding="utf-8"))
     if modelo and not (modelo_se_faltar and a.get("modelo")):
         a["modelo"] = modelo
-    if pedido_ia:
-        a["modelo"] = pedido_ia["modelo"]
-        a.pop("motor", None)
+    if not modelo_se_faltar:
+        conta = pedido_ia["slot"] if pedido_ia else getattr(USO_MODELO, "conta", "")
+        a["motor"] = conta or "claude"
         a.pop("modelo_exibicao", None)
         a.pop("esforco", None)
+    if pedido_ia:
+        a["modelo"] = modelo or pedido_ia["modelo"]
         if pedido_ia["esforco"]:
             a["esforco"] = pedido_ia["esforco"]
-    elif not modelo_se_faltar:
-        a.pop("esforco", None)
     a["analisado_em"] = gravado
     try:
         ant = json.loads((arq.parent / "analise_anterior.json").read_text(encoding="utf-8"))
@@ -981,6 +981,7 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
         if avulsa:
             pedido_ia["previsto"] = previsto
         USO_MODELO.conta = perfil
+        USO_MODELO.nome = ""
         with ADM.chamada("chamada_claude", tipo_sombra, perfil,
                          previsto=previsto, processo=processo, escopo=escopo):
             codigo, saida, custo = _rodar_claude(instrucao, painel, **({"modelo": modelo} if modelo else {}))
@@ -1143,6 +1144,19 @@ def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
                 tarefa.proc = proc
     except Exception as e:
         return -1, str(e), None
+    if painel:
+        tipo = tipo_da_instrucao(instrucao)
+        primeira_linha = instrucao.split("\n", 1)[0].lower()
+        acao = {"minuciosa": "está lendo os documentos e as normas", "redacao": "está redigindo o texto…",
+                "revisao": "está conferindo o processo"}.get(tipo, "está executando a tarefa")
+        if primeira_linha.startswith(("confer", "pré-parecer")):
+            acao = "está conferindo as informações"
+        elif tipo == "analise" and ("análise" in primeira_linha or primeira_linha.startswith(("analis", "tri"))):
+            acao = "está lendo os documentos e as normas"
+        etapa = getattr(painel, "etapa", "")
+        if isinstance(etapa, str) and etapa.startswith("🧠 A IA "):
+            acao = etapa.removeprefix("🧠 A IA ")
+        painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(USO_MODELO.conta, USO_MODELO.nome))} {acao}", forcar=True)
     # a minuciosa lê o processo inteiro e confere norma por norma: tem teto próprio (TIMEOUT_PROFUNDA_MIN)
     teto = {"minuciosa": N.TIMEOUT_PROFUNDA_MIN, "melhoria": N.TIMEOUT_MELHORIA_MIN}.get(tipo_da_instrucao(instrucao),
                                                                                     N.TIMEOUT_ANALISE_MIN)
@@ -1206,7 +1220,7 @@ def reler_antes_de_analisar(numero, painel):
         finally:
             N.tarefa_atual().chrome = False
         if painel:
-            painel.atualizar(None, etapa="🧠 O Claude está lendo os documentos e as normas", forcar=True)
+            painel.atualizar(None, etapa="🧠 A IA está lendo os documentos e as normas", forcar=True)
     N.evento("reler", processo=numero, ok=not motivo, motivo=motivo)
     if motivo:
         de = f" de {datetime.fromtimestamp(coletado):%d/%m às %H:%M}" if coletado else ""
@@ -1478,8 +1492,9 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude")
         try:
             if motor in AG.CONTAS:
-                if painel:
-                    painel.atualizar(etapa=f"🧠 O {ia} está lendo os documentos e as normas", forcar=True)
+                modelo_em_uso = escolha.get("modelo_pedido") or AG.modelo(conta)
+                if not pedido_ia:
+                    retomada["modelo_configurado"] = modelo_em_uso
                 dados["conta"] = conta
                 if getattr(PROFUNDA_AUTO, "ativa", False):
                     retomada["fundo"] = True
@@ -1507,7 +1522,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                                 dados["motivo"] = "cobertura insuficiente"
                                 codigo, saida = 1, f"O {ia} terminou sem cobertura suficiente para uma minuciosa."
                     if codigo == 0 and not AG.importar(
-                            area, numero, pasta, conta=conta, minuciosa=minuciosa, **escolha):
+                            area, numero, pasta, conta=conta, minuciosa=minuciosa,
+                            modelo_pedido=modelo_em_uso, esforco=escolha.get("esforco")):
                         dados["motivo"] = "análise inválida"
                         codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                 if codigo:
@@ -1527,7 +1543,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                     motor = "claude"
                     vigente.preservar_analise_simples = minuciosa
                     if painel:
-                        painel.atualizar(etapa="🧠 O Claude vai tentar concluir a análise",
+                        painel.atualizar(etapa="🧠 Preparando nova tentativa de análise",
                                          detalhe=saida if US.nivel_de(N.chat_atual()) == "admin" else "", forcar=True)
             if motor == "claude":
                 alternativas = None
@@ -1586,7 +1602,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                    + CM.detalhe_erro("\n".join(saida.splitlines()[-4:])))
 
 
-def _comparar_espelho(numero, atual, candidata, segundos, reg=None):
+def _comparar_espelho(numero, atual, candidata, segundos, reg=None, *, ia="IA do espelho"):
     resumo = N.modulo_resumo()
 
     def campos(a):
@@ -1608,8 +1624,8 @@ def _comparar_espelho(numero, atual, candidata, segundos, reg=None):
     depois, rel_depois = campos(candidata)
     comuns = sorted(rel_antes & rel_depois)
     formatar = resumo.formatar_numero
-    linhas = [f"🧠 Espelho Gemini Hydrogen · {numero}",
-              "Vigente → Gemini",
+    linhas = [f"🧠 Espelho · {numero}",
+              f"Vigente → {ia}",
               *(f"{campo}: {str(a)[:200]} → {str(b)[:200]}" for campo, a, b in
                 zip(("Classificação", "Prioridade", "Pendências", "Cobertura"), antes, depois)),
               "Relacionados em comum: " + (", ".join(map(formatar, comuns[:10])) or "nenhum")
@@ -1637,7 +1653,7 @@ def cmd_agy(texto):
         else:
             N.enviar(Q.aviso_limite_usuario() if volta else "Serviço de análise indisponível.", html=True)
         return
-    painel = N.Painel(f"Espelho Gemini Hydrogen · {numero}", "🧠")
+    painel = N.Painel(f"Espelho de {numero}", "🧠")
     if not N.tarefa_atual().ocupar(f"espelho de {numero}", painel, chave_analise=RT._chave_processo(numero)):
         painel.concluir(N.msg_ocupado(), "⏳")   # 2026-12-05.11 (dono): responde em vez de sair calado
         return
@@ -1653,8 +1669,9 @@ def cmd_agy(texto):
                 resumo = N.modulo_resumo()
                 reg = resumo.ler_json(pasta / "dados.json")
                 atual, _ = resumo.analise_de(pasta, reg)
-                painel.atualizar(etapa="🧠 Gemini Hydrogen está rodando o espelho", forcar=True)
-                codigo, saida, area = AG.rodar(numero, pasta, "analisar-minucioso.md", conta=conta, painel=painel)
+                modelo = AG.modelo(conta)
+                codigo, saida, area = AG.rodar(numero, pasta, "analisar-minucioso.md", conta=conta, painel=painel,
+                                               modelo_configurado=modelo)
             if codigo == -3:
                 painel.concluir("Análise interrompida.", "⚠️")
                 return
@@ -1666,13 +1683,14 @@ def cmd_agy(texto):
                 if not isinstance(candidata, dict):
                     raise ValueError("Análise inválida.")
             except FileNotFoundError:
-                painel.concluir(_agy_sem_analise(area), "⚠️")
+                painel.concluir(_agy_sem_analise(area, CC.nome_conta_ia(conta)), "⚠️")
                 return
             except (OSError, ValueError):
-                painel.concluir("O Gemini terminou sem gravar uma análise válida.", "⚠️")
+                painel.concluir("A IA terminou sem gravar uma análise válida.", "⚠️")
                 return
             comparacao = _comparar_espelho(numero, atual if isinstance(atual, dict) else {},
-                                            candidata, round(time.monotonic() - inicio), reg=reg)
+                                            candidata, round(time.monotonic() - inicio), reg=reg,
+                                            ia=CC.rotulo_ia(conta, modelo))
             painel.concluir("Espelho concluído.")
             N.enviar(comparacao)
         except Exception as e:
@@ -2063,7 +2081,7 @@ def medicoes_anteriores(numero, arq, painel, manual=False):
                     + (", ".join(lidos) or "nenhum")
                     + (f"; não conseguiu ler {', '.join(nao)} (o que depender deles é não verificável)" if nao else "")
                     + ". As pastas estão em caixa/.")
-        painel.atualizar(None, etapa="🧠 O Claude está conferindo de novo com as medições anteriores", forcar=True)
+        painel.atualizar(None, etapa="🧠 A IA está conferindo de novo com as medições anteriores", forcar=True)
         _, erro = _executar_saida_avulsa(numero, "conferir-medicao.md", arq, painel, contexto=contexto, manual=manual)
         if erro:
             return erro
@@ -2143,7 +2161,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
         N.enviar(aviso_processo_nao_lido(numero), html=True)
         return
     painel = N.Painel(titulo, icone)
-    etapa = "🧠 Preparando a análise" if pode_agy else "🧠 O Claude está lendo os documentos e as normas"
+    etapa = "🧠 Preparando a análise" if pode_agy else "🧠 A IA está lendo os documentos e as normas"
     painel.atualizar(None, etapa=etapa, detalhe=detalhe, forcar=True)
 
     def alvo():

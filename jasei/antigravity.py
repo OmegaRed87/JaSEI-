@@ -697,8 +697,37 @@ def disponivel(conta):
     return ligada(conta) and volta_cota(conta) is None
 
 
-def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None):
-    cli = "Codex" if CONTAS[conta]["tipo"] == "codex" else "Antigravity"
+def _avisar_chamada(inicio, tipo, conta, escolhido, numero, limite=False, tokens=None, custo=None):
+    from jasei import cota_claude as Q
+
+    try:
+        Q.avisar_uso_ia(inicio, tipo, conta, escolhido, tokens or {}, limite, numero=numero, custo=custo)
+    except Exception as e:
+        print(f"(aviso de uso das IAs: {e})")
+
+
+def _consumo_semanal(antes, depois, inicio=None):
+    """Variação da semana entre a leitura de antes e a de depois; só se a de antes for recente (senão mistura
+    o uso de outras sessões da conta)."""
+    try:
+        lido = datetime.fromisoformat(str(antes.get("lido_em")))
+    except ValueError:
+        return None
+    if inicio is not None and (lido.tzinfo or abs(datetime.fromtimestamp(inicio) - lido) > timedelta(minutes=15)):
+        return None
+    semana = antes.get("semana_reinicia")
+    if semana and semana == depois.get("semana_reinicia") and antes.get("lido_em") != depois.get("lido_em"):
+        anterior, atual = antes.get("semana_pct"), depois.get("semana_pct")
+        if isinstance(anterior, (int, float)) and isinstance(atual, (int, float)) and atual > anterior:
+            return atual - anterior
+    return None
+
+
+def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, modelo_configurado=None,
+          esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None):
+    from jasei import contas_claude as CC
+
+    cli = "Codex" if eh_codex(conta) else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
 
@@ -707,10 +736,30 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
 
     area = None
     inicio, inicio_real, motivo, resultado = None, None, "", "erro"
-    escolhido = modelo_pedido or modelo(conta)
+    escolhido = modelo_pedido or modelo_configurado or modelo(conta)
     finalidade = roteiro if avulsa else "triagem" if roteiro == "triar-processo.md" else "analise"
+    tipo_uso = "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
     profundidade = "continuação" if continuacao else "triagem" if finalidade == "triagem" else ""
     chat = 0 if fundo else N.chat_de_ia()
+
+    def registrar_chamada():
+        if inicio is not None:
+            tokens = (_tokens_codex(conta, area, inicio_real, area.parent / "sessions") if avulsa
+                      else _tokens_codex(conta, area, inicio_real)) if cli == "Codex" else {}
+            N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro,
+                     finalidade=finalidade, chat=chat, modelo=escolhido,
+                     analise=profundidade,
+                     resultado="ok" if resultado == "ok" else "erro", motivo=motivo,
+                     limite=motivo == "limite do plano", segundos=round(time.monotonic() - inicio), **tokens)
+            try:
+                uso_depois = (CC.ler().get("uso") or {}).get(conta) or {}
+                consumo = _consumo_semanal(uso_antes, uso_depois, inicio_real)
+            except Exception as e:                 # o aviso nunca derruba uma análise concluída
+                print(f"(consumo da chamada: {e})")
+                consumo = None
+            _avisar_chamada(inicio_real, tipo_uso, conta, escolhido, numero,
+                           motivo == "limite do plano", tokens, consumo)
+
     try:
         # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
         with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
@@ -738,6 +787,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             EM_USO.add(conta)
             conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
             conta_em_uso.callback(EM_USO.discard, conta)
+            uso_antes = (CC.ler().get("uso") or {}).get(conta) or {}
+            conta_em_uso.callback(registrar_chamada)
             area = pasta if avulsa else preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
             if continuacao:
                 # 2026-12-04.21 (dono): a continuação também consulta o diário das pranchas já conferidas.
@@ -787,6 +838,11 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                         inicio_real = time.time()
                 mensagem, saida = "", ""
                 try:
+                    if painel:
+                        acao = ({"redacao": "está redigindo o texto…", "conferencia": "está conferindo as informações",
+                                 "pergunta": "está preparando a resposta"}.get(finalidade, "está executando a tarefa")
+                                if avulsa else "está lendo os documentos e as normas")
+                        painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(conta, escolhido))} {acao}", forcar=True)
                     while True:
                         if parar() or time.time() >= limite:
                             if time.time() >= limite and not (tarefa.parar or N.KILL["ativo"]):
@@ -839,6 +895,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro, finalidade=finalidade,
                          analise=profundidade, chat=chat, modelo=escolhido, resultado="erro", motivo="comando negado",
                          segundos=round(time.monotonic() - inicio))
+                _avisar_chamada(inicio_real, tipo_uso, conta, escolhido, numero)
                 inicio = None
                 # A próxima tentativa parte dos mesmos arquivos de entrada, sem aproveitar saídas incompletas.
                 area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
@@ -854,7 +911,6 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 motivo = "limite do plano"
                 volta = agora + timedelta(seconds=detalhe or 300)
                 if not detalhe and cli == "Codex":
-                    from jasei import contas_claude as CC
                     uso = (CC.ler().get("uso") or {}).get(conta) or {}
                     virada = CC._hora(uso.get("sessao_reinicia"))
                     if virada and not virada.tzinfo and virada > agora:
@@ -875,15 +931,6 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
-    finally:
-        if inicio is not None:
-            tokens = (_tokens_codex(conta, area, inicio_real, area.parent / "sessions") if avulsa
-                      else _tokens_codex(conta, area, inicio_real)) if cli == "Codex" else {}
-            N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro,
-                     finalidade=finalidade, chat=chat, modelo=escolhido,
-                     analise=profundidade,
-                     resultado="ok" if resultado == "ok" else "erro", motivo=motivo,
-                     limite=motivo == "limite do plano", segundos=round(time.monotonic() - inicio), **tokens)
 
 
 def _ler_saida(area, numero, arquivo):

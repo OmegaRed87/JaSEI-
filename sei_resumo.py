@@ -1300,22 +1300,12 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                 icone, _, tipo = selo.replace("análise ", "").partition(" ")
                 quando = re.match(r"\d{4}-(\d{2})-(\d{2})", texto(a.get("analisado_em")))
                 motor, modelo = texto(a.get("motor")), texto(a.get("modelo"))
-                if motor in ("agy", "agy2"):
-                    # 2026-12-04.3: o slot escolhe o modelo; "Gemini 4 Neon (High)" → "Gemini Neon"
-                    if modelo.startswith("Gemini "):
-                        modelo = re.sub(r"^Gemini \d+ ", "Gemini ", modelo)
-                        modelo = re.sub(r" \(.*\)$", "", modelo)
-                    elif not modelo:
-                        modelo = "Gemini Hydrogen" if motor == "agy" else "Gemini Orchestrator"
-                else:
-                    if motor and motor != "claude":
-                        from jasei import antigravity as AG
-                        if AG.eh_codex(motor):
-                            exibicao = texto(a.get("modelo_exibicao")) or AG.nome_modelo(
-                                motor, modelo or AG.CONTAS[motor]["modelo"])
-                            modelo = f"Codex {exibicao}"
-                    modelo = {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(
-                        modelo.lower(), modelo)
+                if motor or modelo:
+                    try:                          # o rótulo carrega o robô (telegram.json); o CLI sem ele mostra o modelo cru
+                        from jasei import contas_claude as CC
+                        modelo = CC.rotulo_ia(motor, modelo, exibicao=texto(a.get("modelo_exibicao")))
+                    except (Exception, SystemExit):
+                        pass
                 # 2026-12-04.7 (dono): exibe o esforço escolhido junto ao modelo que fez a análise.
                 esforco = {"low": "baixo", "medium": "médio", "high": "alto", "xhigh": "muito alto",
                            "max": "máximo"}.get(texto(a.get("esforco")))

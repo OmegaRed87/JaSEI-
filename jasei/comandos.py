@@ -744,7 +744,7 @@ def cmd_varrer(texto):
             aviso = "" if codigo == 0 else (f"⚠️ {AN.FALHA_LEITURA_SEI} Abaixo, os dados da última leitura."
                                            + detalhe_erro(f"Código {codigo}\n" + "\n".join(ultimas[-4:])[-500:]))
             if codigo == 0 and N.ANALISE_ATIVA and N.ANALISAR_APOS_VARRER and AN.precisa_analisar(numeros[0]):
-                painel.atualizar(None, etapa="🧠 Processo lido · o Claude está analisando",
+                painel.atualizar(None, etapa="🧠 A IA está analisando o processo lido",
                                  detalhe="leva alguns minutos; não há como saber quanto falta", forcar=True)
                 N.tarefa.chrome = False
                 ok, erro = AN.analisar_processo_agora(numeros[0], painel)

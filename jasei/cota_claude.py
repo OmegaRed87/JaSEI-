@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import jasei.admissao as ADM
+import jasei.antigravity as AG
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -401,7 +402,8 @@ AVISO_CLAUDE_TRAVA = threading.Lock()
 ROTULO_CHAMADA = {"minuciosa": "análise aprofundada", "analise": "análise", "caixa": "análise da caixa",
                   "revisao": "revisão", "redacao": "redação", "documento": "documento",
                   "melhoria": "avaliação dos agentes", "dom": "Diário Oficial", "pergunta": "pergunta",
-                  "janela": "abertura do limite de 5 h", "outro": "outra chamada"}   # 1 emoji por linha: o do título
+                  "janela": "abertura do limite de 5 h", "triagem": "triagem", "conferencia": "conferência",
+                  "outro": "outra chamada"}   # 1 emoji por linha: o do título
 _TITULO_SEM_PROCESSO = {
     "dom": "📰 <b>Diário Oficial</b>",
     "pergunta": "💬 <b>Pergunta ao Já SEI!</b>",
@@ -413,7 +415,7 @@ _TITULO_SEM_PROCESSO = {
     "revisao": "🔎 <b>Revisão processual</b>",
     "redacao": "✍️ <b>Redação</b>",
     "documento": "📄 <b>Documento</b>",
-    "outro": "🧠 <b>Chamada ao Claude</b>",
+    "outro": "🧠 <b>Chamada à IA</b>",
 }
 
 
@@ -460,6 +462,9 @@ def _fmt_tokens(n):
 
 
 def _pct_da_conta_txt(custo, conta):
+    if conta in AG.CONTAS:
+        pct = f"{custo * 100:.1f}".replace(".", ",")
+        return f"{pct} % da semana do {CC.nome_conta_ia(conta)}"
     txt = pct_semana_conta(custo, conta)
     nome_c = CC.nome(conta)
     return f"{txt} da {nome_c}" if "% da semana" in txt else f"{txt} ({nome_c})"
@@ -483,11 +488,11 @@ def _contexto_chamada(tipo, quem):
     return f"PEDIDO DE {(US.nome_de(quem) or 'USUÁRIO').upper()}"
 
 
-def _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta, agora):
+def _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta, agora, *, numero=""):
     """2026-11-27.9 (dono): um item por (tipo, processo, conta); chamadas seguidas do mesmo item somam numa linha só
     (o Diário Oficial lê em várias chamadas e virava várias linhas)."""
     m = re.search(r"Argumento:\s*(\S+(?: \S+)?)", instr) if tipo not in ("dom", "pergunta", "janela", "melhoria") else None
-    nums = N.numeros_do_texto(m[1]) if m else []
+    nums = N.numeros_do_texto(numero or (m[1] if m else ""))
     if nums:
         numero = nums[0]
         try:
@@ -501,7 +506,7 @@ def _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta
             cab_item += f" · <i>{N.h_(m[1])}</i>"
     return {"chave": (tipo, numero, conta), "cab": cab_item, "tipo": tipo, "conta": conta, "n": 1,
             "segundos": max(0.0, time.time() - inicio_ts), "tk": total, "custo": custo or 0.0,
-            "modelos": [modelo] if modelo else [], "limite": bool(limite), "ini": agora, "fim": agora}
+            "modelos": [CC.rotulo_ia(conta, modelo)], "limite": bool(limite), "ini": agora, "fim": agora}
 
 
 def _somar_item(a, b):
@@ -511,7 +516,7 @@ def _somar_item(a, b):
     return a
 
 
-def _texto_item(it, varias_contas=False):
+def _texto_item(it):
     hora = f"{it['ini']:%H:%M}" + (f"–{it['fim']:%H:%M}" if f"{it['fim']:%H:%M}" != f"{it['ini']:%H:%M}" else "")
     linha = (f"🕒 {hora} {ROTULO_CHAMADA.get(it['tipo'], it['tipo'])}"
              + (f" · {N.esc(', '.join(it['modelos']))}" if it["modelos"] else "")
@@ -525,17 +530,14 @@ def _texto_item(it, varias_contas=False):
 
 def _rodape_contas(inicio_iso, agora):
     d_cc = CC.ler()
-    perfis = d_cc.get("perfis") or []
-    if not perfis:
-        return ""
     at = CC.ativo()
     linhas = ["🔑 <b>CONTAS</b>"]
-    for p in perfis:
-        pid = p["id"]
-        marca = "✅ " if pid == at else ""
+    for pid in CC._slots(d_cc):
+        marca = "✅ " if pid == at or pid in AG.EM_USO else ""
+        nome = marca + CC.nome_conta_ia(pid) + ("" if CC.ligado(pid, d_cc) else " · desligada")
         u = (d_cc.get("uso") or {}).get(pid) or {}
         if not u or (u.get("sessao_pct") is None and u.get("semana_pct") is None):
-            linhas.append(f"{marca}{CC.nome(pid)} · uso ainda não lido")
+            linhas.append(f"{nome} · uso ainda não lido")
             continue
         s_pct, s_fim = u.get("sessao_pct"), CC._hora(u.get("sessao_reinicia"))
         if s_fim and s_fim <= agora:
@@ -543,10 +545,12 @@ def _rodape_contas(inicio_iso, agora):
         s_txt = (f"5 h {s_pct * 100:.0f} %" + (f" (vira {s_fim:%H:%M})" if s_fim and s_fim > agora else "")
                  if s_pct is not None else "5 h ?")
         w_pct, w_fim = u.get("semana_pct"), CC._hora(u.get("semana_reinicia"))
+        if AG.eh_codex(pid) and w_fim and w_fim <= agora:
+            w_pct, w_fim = 0.0, None
         w_txt = (f"semana {w_pct * 100:.0f} %"
                  + (f" (vira {DIAS_CURTOS[w_fim.weekday()]} {w_fim:%H:%M})" if w_fim else "")
                  if w_pct is not None else "semana ?")
-        linhas.append(f"{marca}{CC.nome(pid)} · {s_txt} · {w_txt}")
+        linhas.append(f"{nome} · {s_txt} · {w_txt}")
     trocas = [tr for tr in (d_cc.get("trocas") or [])
               if tr.get("em", "") >= inicio_iso and tr.get("por") != "administrador"]
     for tr in trocas:
@@ -557,7 +561,7 @@ def _rodape_contas(inicio_iso, agora):
 
 def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, agora):
     n = sum(it["n"] for it in itens)
-    titulo = f"📊 <b>USO DO CLAUDE · {N.esc(contexto)} · {dia:%d/%m/%Y}</b>"
+    titulo = f"📊 <b>USO DAS IAs · {N.esc(contexto)} · {dia:%d/%m/%Y}</b>"
     contas_custo = [(pid, v) for pid, v in custo_por_conta.items() if v > 0]
     resumo = f"🔢 {N.plural(n, 'chamada')}" + (f" · {_fmt_tokens(tk)}" if tk else "")
     linhas_cab = [titulo]
@@ -580,13 +584,19 @@ def avisar_uso_claude(inicio_ts, tipo, custo, limite, *, perfil=None):
     instr = getattr(AN.USO_MODELO, "instrucao", "") or ""
     AN.USO_MODELO.instrucao = ""
     tk = getattr(AN.TOKENS, "ultimo", None) or {}             # sem consumir: o evento da chamada ainda lê
-    total = sum(int(tk.get(k) or 0) for k in ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida"))
-    quem = N.chat_atual()
     modelo = getattr(AN.USO_MODELO, "nome", "") or ""
-    agora = datetime.now()
     conta = perfil or CC.ativo()
-    contexto = _contexto_chamada(tipo, quem)
-    item = _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta, agora)
+    avisar_uso_ia(inicio_ts, tipo, conta, modelo, tk, limite, custo=custo, instr=instr)
+
+
+def avisar_uso_ia(inicio_ts, tipo, conta, modelo, tokens, limite, *, custo=None, instr="", numero=""):
+    """Inclui a chamada no mesmo cartão. Nas contas externas, custo é a fração semanal medida."""
+    if not AVISAR_CLAUDE:
+        return
+    total = sum(int(tokens.get(k) or 0) for k in ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida"))
+    agora = datetime.now()
+    contexto = _contexto_chamada(tipo, N.chat_atual())
+    item = _item_uso_claude(inicio_ts, tipo, custo, limite, instr, total, modelo, conta, agora, numero=numero)
     hoje = agora.date()
     inicio_iso = datetime.fromtimestamp(inicio_ts).isoformat(timespec="seconds")
     with AVISO_CLAUDE_TRAVA:

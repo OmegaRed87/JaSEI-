@@ -2,6 +2,7 @@
 Cada perfil é uma pasta de configuração do Claude Code; a conta 1 é a padrão (~/.claude, sem CLAUDE_CONFIG_DIR)."""
 import json
 import os
+import re
 import threading
 import sys
 import time
@@ -119,6 +120,27 @@ def nome(pid):
     if pid in AG.CONTAS:
         return AG.CONTAS[pid]["nome"]
     return "Conta " + pid.removeprefix("conta")
+
+
+def nome_conta_ia(pid):
+    if pid in AG.CONTAS:
+        return "Codex 1" if pid == "codex" else nome(pid)
+    return f"Claude {nome(pid).removeprefix('Conta ')}" if pid and pid.startswith("conta") else "Claude"
+
+
+def rotulo_ia(pid, modelo, *, exibicao=None):
+    """Identifica a conta e o modelo da chamada, inclusive nos registros sem slot."""
+    if pid in AG.CONTAS:
+        if not modelo:
+            modelo = {"agy": "Hydrogen", "agy2": "Orchestrator"}.get(pid) or AG.CONTAS[pid]["modelo"]
+        modelo = exibicao or AG.nome_modelo(pid, modelo)
+        if AG.CONTAS[pid]["tipo"] == "agy":
+            modelo = re.sub(r"^Gemini \d+ | \(.*\)$", "", modelo) if modelo.startswith("Gemini ") else modelo
+    else:
+        familia = re.search(r"opus|sonnet|haiku|fable", (modelo or "").lower())
+        modelo = familia[0].capitalize() if familia else modelo
+    ia = nome_conta_ia(pid)
+    return f"{ia} · {modelo}" if modelo else ia
 
 
 def _padrao(pid):

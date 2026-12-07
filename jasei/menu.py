@@ -298,10 +298,10 @@ PERGUNTAS = {
     "varrer": "🔄 Mande o <b>número do processo</b> que quer atualizar do SEI.",
     "analisar": "🧠 Mande o <b>número do processo</b> que quer analisar.",
     "doc": "📎 Mande o <b>nome ou número SEI</b> do documento (ex.: despacho 466).",
-    "texto_minuta": "📝 Mande o <b>seu texto</b> (pode colar inteiro). O Claude revisa e sugere melhorias.",
+    "texto_minuta": "📝 Mande o <b>seu texto</b> (pode colar inteiro). A IA revisa e sugere melhorias.",
     "tipo_minuta": "📝 Qual é o <b>tipo do documento</b>, como aparece na lista do SEI? (ex.: Relatório, Comunicação "
-                   "Interna, Notificação) Não há modelo: o Claude redige a partir da leitura do processo.",
-    "ajuste_minuta": "📝 <b>Revisar o documento</b>\nO texto atual fica como base: o Claude muda <b>só</b> o que você "
+                   "Interna, Notificação) Não há modelo: a IA redige a partir da leitura do processo.",
+    "ajuste_minuta": "📝 <b>Revisar o documento</b>\nO texto atual fica como base: a IA muda <b>só</b> o que você "
                      "pedir e confere de novo a normativa da SEINFRA. O que você quer ajustar? (ex.: \"cite o art. 23, "
                      "VIII\", \"mais curto\", \"tire o item 2.1.3\", \"acrescente que a vistoria foi em 28/10\")",
     "destino": "📤 Mande a <b>sigla da unidade</b> de destino (ex.: GERAAM ou SEINFRA/GERAAM).",
@@ -594,7 +594,7 @@ def _responder_pergunta(texto):
             RD.gravar_minuta(m)
             RD.processar_minuta(extra, "Revisando o seu texto")
         return True
-    if acao == "tipo_minuta":                       # tipo digitado: sem modelo, o Claude redige
+    if acao == "tipo_minuta":                       # tipo digitado: sem modelo, a IA redige
         tipo = re.sub(r"\s+", " ", texto).strip(" .:;\"'")[:60]
         if not tipo:
             perguntar("tipo_minuta", extra)
