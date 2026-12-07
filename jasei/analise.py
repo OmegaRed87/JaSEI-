@@ -1156,7 +1156,7 @@ def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
         etapa = getattr(painel, "etapa", "")
         if isinstance(etapa, str) and etapa.startswith("🧠 A IA "):
             acao = etapa.removeprefix("🧠 A IA ")
-        painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(USO_MODELO.conta, USO_MODELO.nome))} {acao}", forcar=True)
+        painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(getattr(USO_MODELO, "conta", "") or CC.ativo(), USO_MODELO.nome))} {acao}", forcar=True)
     # a minuciosa lê o processo inteiro e confere norma por norma: tem teto próprio (TIMEOUT_PROFUNDA_MIN)
     teto = {"minuciosa": N.TIMEOUT_PROFUNDA_MIN, "melhoria": N.TIMEOUT_MELHORIA_MIN}.get(tipo_da_instrucao(instrucao),
                                                                                     N.TIMEOUT_ANALISE_MIN)

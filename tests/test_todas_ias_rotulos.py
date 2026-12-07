@@ -89,6 +89,7 @@ class TodasIAsRotulos(unittest.TestCase):
         proc = Mock(returncode=0)
         proc.communicate.return_value = ('{"result":"ok"}', None)
         painel = Mock(etapa="🧠 A IA está redigindo o texto…")
+        AN.USO_MODELO.conta = ""   # ambiente_claude (simulado aqui) é quem grava a conta da chamada
         with (
             N.usar_tarefa(N.Tarefa()),
             patch.object(CC, "ativo", return_value="conta3"),
