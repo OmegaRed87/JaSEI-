@@ -1292,7 +1292,9 @@ def abrir_despacho_de_saida(digitos, mid_origem):
                    "Substitua XXXXXXXX pelo número SEI correspondente, entre os parênteses do modelo. "
                    "Se faltar algum desses dados, use [CONFERIR: dado faltante] indicando qual. "
                    "Troque INSERIR E-MAIL AQUI pelo e-mail do interessado ou empreendedor, buscado no requerimento, "
-                   "nos ofícios ou nos e-mails do processo. Se não o identificar com segurança, use "
+                   "nos ofícios ou nos e-mails do processo. Se o requerimento não trouxer e-mail, use os e-mails da "
+                   "empresa interessada achados no processo (procuração, plantas, ofícios), todos eles, separados por "
+                   "\"e\" (dono, 08/12/2026, AT 120/2026). Só sem nenhum e-mail da empresa use "
                    "[CONFERIR: e-mail do interessado]. Preserve o restante do texto e não acrescente parágrafos.")
 
         m = nova_minuta(digitos, mod["nome"], "redigir")
