@@ -748,7 +748,7 @@ def _minuciosa_de_fundo_claude(numero, origem, pasta):
                     if origem == "continua":
                         MINUC["proc"] = proc
                 try:
-                    saida, _ = proc.communicate(timeout=N.TIMEOUT_PROFUNDA_MIN * 60)
+                    saida, _ = proc.communicate(timeout=AN.teto_profunda_min(pasta) * 60)
                     codigo = proc.returncode
                 except subprocess.TimeoutExpired:
                     proc.kill()

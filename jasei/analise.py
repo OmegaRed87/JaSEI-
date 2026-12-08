@@ -298,6 +298,18 @@ def interrompida_pelo_teto(texto, saida, custo):
 
 
 MODELO_DA_INSTRUCAO = {}        # instrução montada por instrucao_de → modelo escolhido para ela (híbrido ou ✨ Opus)
+TETO_DA_INSTRUCAO = {}          # instrução da profunda → minutos de teto calculados pelo tamanho da pasta
+SEGUNDOS_POR_ARQUIVO_PROFUNDA = 10   # 2026-12-08.5 (dono): o teto da profunda cresce com os arquivos do processo
+TETO_PROFUNDA_MAX_MIN = 300
+
+
+def teto_profunda_min(pasta):
+    """Minutos de uma rodada da profunda: o mínimo fixo ou 10 s por arquivo da pasta documentos/, até 5 h."""
+    try:
+        arquivos = sum(1 for f in (Path(pasta) / "documentos").iterdir() if f.is_file())
+    except OSError:
+        arquivos = 0
+    return min(TETO_PROFUNDA_MAX_MIN, max(N.TIMEOUT_PROFUNDA_MIN, arquivos * SEGUNDOS_POR_ARQUIVO_PROFUNDA // 60))
 OPUS_PEDIDO = set()             # processos com "✨ Profunda com Opus" pedido: a próxima profunda deles vai com Opus
 USO_MODELO = threading.local()  # conta e modelo da última chamada nesta thread
 CLAUDE_PEDIDO = threading.local()  # 2026-12-04.7 (dono): modelo, esforço e slot da chamada explícita
@@ -760,6 +772,9 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         if continuacao:
             onde += instrucao_continuacao_minuciosa(pasta)
+        teto_min = teto_profunda_min(pasta)
+        onde += (f"\nTempo desta rodada: até {teto_min} min. Termine nesta rodada a leitura de tudo o que falta, "
+                 "documentos e pranchas; volume não é motivo para deixar item de fora.")
         novos = RT.projeto_novo(reg_p, RT.ler_profundas()) if reg_p else []
         if novos:
             onde += ("\nDesde a análise profunda anterior entraram estes documentos de projeto: "
@@ -777,6 +792,10 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
         if len(MODELO_DA_INSTRUCAO) > 200:
             MODELO_DA_INSTRUCAO.clear()
         MODELO_DA_INSTRUCAO[instrucao] = modelo_da_minuciosa(argumento)
+        if len(TETO_DA_INSTRUCAO) > 200:
+            TETO_DA_INSTRUCAO.clear()
+        if pasta:
+            TETO_DA_INSTRUCAO[instrucao] = teto_min
     elif arquivo_comando == "orcar-projeto.md" or (           # 2026-11-09: orçamento sempre com Opus; cálculos e
             arquivo_comando.startswith(("analisar", "atualizar", "revisar", "conferir-calculos", "redigir-documento"))
             and EMPREENDIMENTO_COM_OPUS                       # redação em empreendimento também (1º termo = nº do processo)
@@ -1182,8 +1201,8 @@ def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
             acao = etapa.removeprefix("🧠 A IA ")
         painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(getattr(USO_MODELO, "conta", "") or CC.ativo(), USO_MODELO.nome))} {acao}", forcar=True)
     # a minuciosa lê o processo inteiro e confere norma por norma: tem teto próprio (TIMEOUT_PROFUNDA_MIN)
-    teto = {"minuciosa": N.TIMEOUT_PROFUNDA_MIN, "melhoria": N.TIMEOUT_MELHORIA_MIN}.get(tipo_da_instrucao(instrucao),
-                                                                                    N.TIMEOUT_ANALISE_MIN)
+    teto = {"minuciosa": TETO_DA_INSTRUCAO.get(instrucao, N.TIMEOUT_PROFUNDA_MIN),
+            "melhoria": N.TIMEOUT_MELHORIA_MIN}.get(tipo_da_instrucao(instrucao), N.TIMEOUT_ANALISE_MIN)
     prazo = _prazo_claude(tarefa)
     limite = min(time.time() + teto * 60, prazo)
     while True:
@@ -1592,6 +1611,38 @@ def _agy_sem_analise(area, ia="Gemini"):
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
                             processo_travado=False, pedido_ia=None, so_gemini=False):
+    """2026-12-08.5 (dono): a profunda pedida à mão continua sozinha até cobrir o processo inteiro, sem novo clique.
+    Para quando cobre tudo, quando a tarefa é interrompida ou quando CONTINUACOES_SEM_AVANCO rodadas seguidas não
+    baixam o menor número de pendências já alcançado (pendências que vão e voltam não prendem a tarefa).
+    A rotina e o fundo não encadeiam aqui: retomam as parciais pela fila deles."""
+    rodada, menor, sem_melhora = 1, None, 0
+    while True:
+        ok, erro = _analisar_e_registrar(numero, painel, comando, manual, processo_travado=processo_travado,
+                                         pedido_ia=pedido_ia, so_gemini=so_gemini)
+        if (erro != "parcial" or not manual or comando != "analisar-minucioso.md"
+                or N.tarefa_atual().parar or N.KILL["ativo"]):
+            return ok, erro
+        pasta = pasta_do_processo(numero)
+        _, ids = RT._documentos_da_pasta(pasta) if pasta else (None, [])
+        if not pasta or RT.estado_parcial(numero, ids) != "continuar":
+            return ok, erro
+        try:
+            faltam = len(json.loads(RT.arq_parcial(numero).read_text(encoding="utf-8")).get("pendentes") or [])
+        except (OSError, ValueError, AttributeError):
+            return ok, erro
+        if menor is None or faltam < menor:
+            menor, sem_melhora = faltam, 0
+        else:
+            sem_melhora += 1
+            if sem_melhora >= RT.CONTINUACOES_SEM_AVANCO:
+                return ok, erro
+        rodada += 1
+        if painel:
+            painel.atualizar(etapa=f"🔬 Ainda falta parte do processo: continuando a leitura (rodada {rodada})",
+                             forcar=True)
+
+
+def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, pedido_ia, so_gemini):
     # 2026-12-06.7 (dono): distingue saída gravada de uma chamada que apenas terminou com código zero.
     evento_resultado = "analise_noite" if RT.ROTINA.get("em_curso") else "analise_processo"
     triagem = comando == "triar-processo.md"
@@ -1753,7 +1804,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
             interrompida = (N.tarefa_atual().parar or N.KILL["ativo"]
                             or (motor == "claude" and Q.limite_do_plano(saida)))
             if minuciosa:
-                resultado = RT.resultado_minuciosa(vigente, numero, "" if manual else estado, ids, codigo,
+                resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo,
                                                    interrompida=interrompida)
                 if resultado == "parcial":
                     if pedido_ia and motor == "claude":
