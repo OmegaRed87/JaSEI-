@@ -156,7 +156,7 @@ class AprofundarIATests(unittest.TestCase):
                     self.assertEqual(AN.analisar_processo_agora(NUMERO, comando=ROTEIRO, manual=True, pedido_ia=pedido),
                                      (True, ""))
                 rodar.assert_called_once_with(NUMERO, pasta, ROTEIRO, conta=conta, painel=None,
-                                             modelo_pedido=modelo, esforco=esforco)
+                                             modelo_pedido=modelo, esforco=esforco, instrucao="minuciosa")
                 gravada = json.loads((pasta / "analise.json").read_text())
                 self.assertEqual((gravada["motor"], gravada["modelo"], gravada.get("esforco")), (conta, modelo, esforco))
         cmd = AG.comando("agy", self.raiz, "pedido", 60, modelo_pedido=GEMINI)

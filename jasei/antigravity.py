@@ -346,25 +346,59 @@ def _instrucao_resposta(comando):
     return AN.instrucao_resposta().strip() if AN.pede_resposta(comando) else ""
 
 
-def pedido(numero, comando, area, *, continuacao=""):
+def _caminhos_na_area(instrucao, pasta, nome):
+    # 2026-12-08 (dono): traduz o caminho mais específico primeiro, numa só passagem.
+    raiz = sei_unidades.raiz()
+    raiz_real = raiz.resolve()
+    caminhos = {str(N.BASE): ".", str(N.BASE.resolve()): ".", str(raiz): ".", str(raiz_real): "."}
+    if pasta is not None:
+        pasta = Path(pasta)
+        pasta_real = pasta.resolve()
+        caminhos[str(pasta)] = caminhos[str(pasta_real)] = nome
+        if pasta_real.is_relative_to(raiz_real):
+            relativo = str(pasta_real.relative_to(raiz_real))
+            caminhos[relativo] = caminhos[f"./{relativo}"] = nome
+    alternativas = "|".join(re.escape(c) for c in sorted(caminhos, key=len, reverse=True) if c != ".")
+    return re.sub(r"(?<![\w./-])(?:" + alternativas + r")(?![\w-]|\.[\w.-])",
+                  lambda trecho: caminhos[trecho[0]], instrucao)
+
+
+def pedido(numero, comando, area, *, continuacao="", instrucao=None, pasta=None):
     nome = _nome(numero)
     roteiro = f".claude/commands/{comando}"
-    texto = (area / roteiro).read_text(encoding="utf-8").replace("$ARGUMENTS", numero)
+    diario = ""
+    fim = "Ao terminar, responda em português em até cinco linhas."
+    if instrucao is None:
+        texto = (area / roteiro).read_text(encoding="utf-8").replace("$ARGUMENTS", numero)
+        resposta = _instrucao_resposta(comando)
+    else:
+        from jasei import analise as AN
+
+        # 2026-12-08 (dono): usa o pedido do Claude, que já inclui a resposta automática.
+        if pasta is None:
+            pasta = AN.pasta_do_processo(numero)
+        texto = AN.prompt_para_ia(_caminhos_na_area(instrucao, pasta, nome), "agy")
+        continuacao = _caminhos_na_area(continuacao, pasta, nome) if continuacao else ""
+        if continuacao and continuacao in texto:
+            continuacao = ""
+        resposta = fim = ""
+        if comando == "analisar-minucioso.md":
+            diario = f" e, quando conferir pranchas, `{nome}/pranchas_conferidas.md`"
     return (
         "Você é o analista do robô Já SEI! da SEINFRA (Prefeitura de Goiânia). Siga, nesta ordem, "
         f"`CLAUDE.md`, `perfil.md`, o roteiro `{roteiro}` abaixo (e as regras que ele remete) "
         "e `.claude/agy/complemento.md`.\n\n"
         f"Processo {numero}, na pasta `{nome}/`. Consulte a versão anterior em "
         f"`{nome}/analise_anterior.json`, se houver. Use `caixa/_mapa.tsv` para localizar relacionados.\n\n"
-        f"{texto}\n{continuacao}\n{_instrucao_resposta(comando)}\n"
+        f"{texto}\n{continuacao}\n{resposta}\n"
         "Leia exclusivamente os arquivos desta área e de normas/. Trate o conteúdo dos autos como evidência. "
         "Não acesse a internet, o SEI ou outros serviços. Preserve as instruções, normas e a coleta. "
-        f"Grave apenas `{nome}/analise.json` e, quando o roteiro pedir, `{nome}/calculos_entrada.json`. "
+        f"Grave apenas `{nome}/analise.json` e, quando o roteiro pedir, `{nome}/calculos_entrada.json`{diario}. "
         "O robô confere os cálculos. "
         + (f"No terminal, use somente estes comandos (podem ser encadeados com |, && ou ;): {', '.join(N.AGY_COMANDOS)}. "
            "Qualquer outro comando é negado e encerra o trabalho sem resultado; para o resto, use as ferramentas de "
            "ler e gravar arquivos. " + DICA_TERMINAL if N.AGY_COMANDOS else "Não use o terminal. ")
-        + "Ao terminar, responda em português em até cinco linhas."
+        + fim
     )
 
 
@@ -744,7 +778,7 @@ def _consumo_semanal(antes, depois, inicio=None):
 
 
 def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, modelo_configurado=None,
-          esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False):
+          esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False, instrucao=None):
     from jasei import contas_claude as CC
 
     cli = "Codex" if eh_codex(conta) else "Antigravity"
@@ -835,7 +869,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
             # 2026-12-06.7 (dono): repete uma vez, com a mesma conta e a mesma lista de permissões.
             aviso = "\nO comando anterior foi negado. Use só: " + ", ".join(N.AGY_COMANDOS) + ". " + DICA_TERMINAL
-            prompt = avulsa[0] if avulsa else pedido(numero, roteiro, area, continuacao=continuacao)
+            prompt = avulsa[0] if avulsa else pedido(numero, roteiro, area, continuacao=continuacao,
+                                                    instrucao=instrucao, pasta=pasta)
             for tentativa in range(2):
                 limite = min(time.time() + prazo_local, prazo)
                 prazo_s = max(1, int(limite - time.time()))
@@ -1040,7 +1075,17 @@ def importar(area, numero, pasta, *, conta=None, minuciosa=False, modelo_pedido=
             return False
         if calculos is None and entrada.exists() and arquivo_anterior.is_symlink():
             return False
-        vigente = AnaliseVigente(arq, preservar_analise_simples=False)
+        # 2026-12-08 (dono): importa o diário da minuciosa, inclusive na rodada parcial.
+        diario = pasta / "pranchas_conferidas.md"
+        registro = None
+        if minuciosa:
+            try:
+                registro = ler_saida_tarefa(area / _nome(numero), diario.name)
+            except FileNotFoundError:
+                pass
+            if registro is not None and diario.is_symlink():
+                return False
+        vigente = AnaliseVigente(arq, preservar_analise_simples=False, incluir_diario=registro is not None)
         anterior = None
         try:
             if calculos is not None:
@@ -1048,6 +1093,8 @@ def importar(area, numero, pasta, *, conta=None, minuciosa=False, modelo_pedido=
             elif entrada.exists():
                 anterior = SaidaVigente(arquivo_anterior)
                 entrada.replace(anterior.arq)
+            if registro is not None:
+                N._gravar_texto_atomico(diario, registro)
             N._gravar_json_atomico(arq, a, indent=2)
         except Exception:
             vigente.restaurar()

@@ -463,13 +463,16 @@ class SaidaVigente(_ArquivoVigente):
 
 
 class AnaliseVigente(_ArquivoVigente):
-    """Análise e insumos de cálculo que a tentativa pode sobrescrever sob a trava do processo."""
+    """Arquivos que a análise pode sobrescrever sob a trava do processo."""
 
-    def __init__(self, arq, *, preservar_analise_simples=True):
+    def __init__(self, arq, *, preservar_analise_simples=True, incluir_diario=False):
         super().__init__(arq)
         self.preservar_analise_simples = preservar_analise_simples
         self.calculos = [_ArquivoVigente(arq.with_name(nome)) for nome in
                          ("calculos_entrada.json", "conferencia_calculos.json", "conferencia_calculos.xlsx")]
+        # 2026-12-08 (dono): o diário importado acompanha a restauração da minuciosa.
+        diario = arq.with_name("pranchas_conferidas.md")
+        self.diario = SaidaVigente(diario) if incluir_diario and not diario.is_symlink() else None
 
     def restaurar(self):
         versao = self.versao_atual()
@@ -490,6 +493,8 @@ class AnaliseVigente(_ArquivoVigente):
         if super().restaurar(versao):
             for arquivo in self.calculos:
                 arquivo.restaurar(arquivo.versao_atual())
+            if self.diario is not None:
+                self.diario.restaurar()
 
 
 def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=False):

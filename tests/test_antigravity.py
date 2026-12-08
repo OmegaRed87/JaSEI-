@@ -518,6 +518,7 @@ class AreaTests(unittest.TestCase):
         self.gravar(self.base / ".claude/settings.local.json")
         self.gravar(self.base / ".claude/worktrees/arquivo")
         self.gravar(self.base / ".claude/commands" / ROTEIRO, "Analise $ARGUMENTS")
+        self.gravar(self.base / ".claude/regras/analise_comum.md", "Regra comum")
         for arquivo in ("CLAUDE.md", "siglas.md", "aprendizados.md", "unidades/GEREST/perfil.md"):
             self.gravar(self.base / arquivo)
         antiga = self.areas / f"20000101-000000_{NOME}"
@@ -547,6 +548,7 @@ class AreaTests(unittest.TestCase):
         self.assertFalse(list((area / "normas").iterdir()))
         self.assertFalse((area / ".claude/settings.local.json").exists())
         self.assertFalse((area / ".claude/worktrees").exists())
+        self.assertEqual((area / ".claude/regras/analise_comum.md").read_text(), "Regra comum")
         self.assertIn(f"Analise {NUMERO}", AG.pedido(NUMERO, ROTEIRO, area))
 
     def test_importar_valida_e_carimba(self):
@@ -683,6 +685,7 @@ class AreaTests(unittest.TestCase):
                   patch.object(AG.subprocess, "Popen", return_value=proc) as popen):
                 AN.analisar_processo_agora(NUMERO, comando=roteiro, pedido_ia=pedido_ia)
                 prompt = popen.call_args.args[0][-1]
+                self.assertIn("instrução do Claude", prompt)
                 self.assertIn("Continuação da minuciosa parcial", prompt)
                 self.assertIn(AN.o_que_falta_na_parcial(self.pasta), prompt)
                 self.assertIn(f"{documento}: falta leitura", prompt)
@@ -834,7 +837,7 @@ class IntegracaoTests(unittest.TestCase):
                 agy.assert_called_once()
                 self.assertEqual(claude.call_count, chamadas)
 
-    def test_minuciosa_automatica_sem_cobertura_retorna_uma_vez_ao_claude(self):
+    def test_minuciosa_automatica_invalida_retorna_uma_vez_ao_claude(self):
         with tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()), \
                 patch.object(N, "AGY_MODO", "rodizio"), patch.object(AN.PROFUNDA_AUTO, "ativa", True, create=True), \
                 patch.object(AN, "escolher_motor", return_value="agy2"), \
@@ -846,7 +849,7 @@ class IntegracaoTests(unittest.TestCase):
                 patch.object(N, "enviar"), \
                 patch.object(AN.CC, "permite_com_troca", return_value=(True, "")), \
                 patch.object(AG, "rodar", return_value=(0, "", Path(d))) as agy, \
-                patch.object(AG, "ler_analise", return_value={}), \
+                patch.object(AG, "ler_analise", side_effect=ValueError), \
                 patch.object(AG, "importar") as importar, \
                 patch.object(AN, "rodar_claude", return_value=(1, "erro")) as claude:
             self.assertFalse(AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md")[0])
@@ -877,7 +880,7 @@ class IntegracaoTests(unittest.TestCase):
             resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_processo",)]
             self.assertEqual((resultado["conta"], resultado["resultado"]), ("codex2", "ok"))
             agy.assert_called_once_with(NUMERO, Path(d), "analisar-minucioso.md", conta="codex2",
-                                        painel=None, modelo_configurado="gpt-6.2-astra", fundo=True)
+                                        painel=None, modelo_configurado="gpt-6.2-astra", fundo=True, instrucao="instrução")
             claude.assert_not_called()
 
     def test_rodizio_nao_volta_ao_claude_sem_limite(self):
@@ -945,7 +948,8 @@ class IntegracaoTests(unittest.TestCase):
         with (tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()),
               patch.dict(N.KILL, ativo=False), patch.dict(AN.RT.ROTINA, em_curso=True),
               patch.object(N, "AGY_MODO", "rodizio"), patch.object(AN, "escolher_motor", return_value="codex2"),
-              patch.object(AN, "pasta_do_processo", return_value=Path(d)), patch.object(AN, "instrucao_de"),
+              patch.object(AN, "pasta_do_processo", return_value=Path(d)),
+              patch.object(AN, "instrucao_de", return_value="instrução"),
               patch.object(AN, "carimbar_modelo"), patch.object(AN, "aplicar_calculos"),
               patch.object(AG, "rodar", return_value=(0, "", Path(d) / "area")) as rodar,
               patch.object(AN, "rodar_claude") as claude, patch.object(N, "evento") as evento):
@@ -955,7 +959,7 @@ class IntegracaoTests(unittest.TestCase):
             self.assertEqual(AN.analisar_processo_agora(NUMERO, comando="triar-processo.md"), (True, ""))
             self.assertEqual(json.loads((Path(d) / "analise.json").read_text())["profundidade"], "triagem")
             rodar.assert_called_once_with(NUMERO, Path(d), "triar-processo.md", conta="codex2",
-                                          painel=None, modelo_configurado="gpt-6.2-astra")
+                                          painel=None, modelo_configurado="gpt-6.2-astra", instrucao="instrução")
             claude.assert_not_called()
             resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_noite",)]
             self.assertEqual((resultado["finalidade"], resultado["conta"], resultado["resultado"]),
@@ -990,12 +994,15 @@ class IntegracaoTests(unittest.TestCase):
                 patch.object(N, "Painel"), patch.object(N, "enviar") as enviar, \
                 patch.object(N, "modulo_resumo", return_value=sei_resumo), \
                 patch.object(sei_resumo, "analise_de", return_value=(atual, "")), \
+                patch.object(AN, "preparar_contexto_relacionados") as contexto, \
+                patch.object(AN, "instrucao_de", side_effect=lambda *args: contexto.call_count and "instrução"), \
                 patch.object(N, "AGY_CONTA", "agy2"), patch.object(AG, "disponivel", return_value=True), \
                 patch.object(AG, "rodar", return_value=(0, "", Path(d))) as rodar, \
                 patch.object(AG, "ler_analise", return_value=candidata), patch.object(AG, "importar") as importar:
             AN.cmd_agy.__wrapped__(f"/agy {NUMERO}")
         importar.assert_not_called()
         self.assertEqual(rodar.call_args.kwargs["conta"], "agy2")
+        self.assertEqual(rodar.call_args.kwargs["instrucao"], "instrução")
         texto = enviar.call_args.args[0]
         for trecho in ("A → B", "alta → normal", "1 → 0", "1/1 documentos", "26.18.000000002-2", "Tempo do espelho"):
             self.assertIn(trecho, texto)
@@ -1024,6 +1031,7 @@ class IntegracaoTests(unittest.TestCase):
                     patch.object(N, "em_thread", side_effect=lambda alvo, **kwargs: alvo()), \
                     patch.object(N, "Painel") as painel, patch.object(N, "enviar") as enviar, \
                     patch.object(N, "modulo_resumo", return_value=Mock(analise_de=Mock(return_value=({}, "")))), \
+                    patch.object(AN, "instrucao_de", return_value="instrução"), \
                     patch.object(AG, "disponivel", return_value=True), \
                     patch.object(AG, "rodar", return_value=(codigo, "", Path("/tmp"))), \
                     patch.object(AG, "ler_analise", return_value=candidata), \

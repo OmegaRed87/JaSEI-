@@ -25,6 +25,8 @@
 
 ## Roteiro de cada análise
 
+Leia `.claude/regras/analise_comum.md` e aplique suas orientações conforme a profundidade solicitada.
+
 Siga esta ordem.
 1. `_novidades.txt`: o que analisar.
 2. `correcao.json` e `aprendizados.md`; com `analise_anterior.json`, siga a regra de atualização aplicável à profundidade solicitada (`.claude/regras/incremental.md`).

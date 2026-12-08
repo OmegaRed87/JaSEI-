@@ -1845,20 +1845,21 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         return False, aviso_claude_indisponivel()
     inicio = time.time()
     N.tarefa_atual().nome = f"análise de {numero}"
-    try:
-        instrucao = instrucao_de(comando, numero, pasta)
-        retomada = {}
-        if motor in AG.CONTAS and estado in ("continuar", "esgotada"):
-            retomada["continuacao"] = instrucao_continuacao_minuciosa(pasta)
-    except Exception as e:
-        return False, ("Não consegui preparar a análise. Tente de novo em alguns minutos."
-                       + CM.detalhe_erro(type(e).__name__ if minuciosa else str(e)))
     with nullcontext() if processo_travado else RT.trava_processo(numero):
         if triagem and (pasta / "analise.json").exists():
             return False, "O processo já tem análise."
         if comando in ("analisar-processo.md", "analisar-minucioso.md"):
             preparar_contexto_relacionados(pasta, painel, manual=manual)
-        vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude")
+        try:
+            instrucao = instrucao_de(comando, numero, pasta)
+            retomada = {}
+            if motor in AG.CONTAS and estado in ("continuar", "esgotada"):
+                retomada["continuacao"] = instrucao_continuacao_minuciosa(pasta)
+        except Exception as e:
+            return False, ("Não consegui preparar a análise. Tente de novo em alguns minutos."
+                           + CM.detalhe_erro(type(e).__name__ if minuciosa else str(e)))
+        vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude",
+                                    incluir_diario=minuciosa and motor in AG.CONTAS)
         try:
             if motor in AG.CONTAS:
                 modelo_em_uso = escolha.get("modelo_pedido") or AG.modelo_de_ponta(conta, numero) or AG.modelo(conta)
@@ -1867,7 +1868,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                 dados["conta"] = conta
                 if getattr(PROFUNDA_AUTO, "ativa", False):
                     retomada["fundo"] = True
-                codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel, **escolha, **retomada)
+                codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel,
+                                               instrucao=instrucao, **escolha, **retomada)
                 if codigo == -3 or N.tarefa_atual().parar or N.KILL["ativo"]:
                     return False, "Análise interrompida."
                 if codigo == 0:
@@ -1882,14 +1884,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                     else:
                         if triagem and candidata.get("profundidade") != "triagem":
                             codigo, saida = 1, "A IA terminou sem gravar a triagem solicitada."
-                        if minuciosa:
-                            try:
-                                completa = RT.cobertura_suficiente(candidata, pasta)
-                            except (OSError, ValueError, TypeError, AttributeError):
-                                completa = False
-                            if not completa:
-                                dados["motivo"] = "cobertura insuficiente"
-                                codigo, saida = 1, f"O {ia} terminou sem cobertura suficiente para uma minuciosa."
+                    # 2026-12-08 (dono): resultado_minuciosa decide a cobertura depois de importar a candidata.
                     if codigo == 0 and not AG.importar(
                             area, numero, pasta, conta=conta, minuciosa=minuciosa,
                             modelo_pedido=modelo_em_uso, esforco=escolha.get("esforco")):
@@ -2039,8 +2034,15 @@ def cmd_agy(texto):
                 reg = resumo.ler_json(pasta / "dados.json")
                 atual, _ = resumo.analise_de(pasta, reg)
                 modelo = AG.modelo(conta)
-                codigo, saida, area = AG.rodar(numero, pasta, "analisar-minucioso.md", conta=conta, painel=painel,
-                                               modelo_configurado=modelo)
+                # 2026-12-08 (dono): o espelho prepara o mesmo pedido da análise individual.
+                roteiro = "analisar-minucioso.md"
+                preparar_contexto_relacionados(pasta, painel, manual=True)
+                instrucao = instrucao_de(roteiro, numero, pasta)
+                _, ids = RT._documentos_da_pasta(pasta)
+                continuacao = (instrucao_continuacao_minuciosa(pasta)
+                               if RT.estado_parcial(numero, ids) in ("continuar", "esgotada") else "")
+                codigo, saida, area = AG.rodar(numero, pasta, roteiro, conta=conta, painel=painel,
+                                               modelo_configurado=modelo, instrucao=instrucao, continuacao=continuacao)
             if codigo == -3:
                 painel.concluir("Análise interrompida.", "⚠️")
                 return
