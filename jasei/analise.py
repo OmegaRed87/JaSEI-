@@ -1250,6 +1250,13 @@ def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
 
 
 RELER_SE_COLETA_MAIS_VELHA_MIN = 10
+RELER_S_POR_DOCUMENTO = 45      # 2026-12-08.7 (dono): pior leitura medida, 36 s/doc (26.18.000003840-3, 61 docs em 35 min)
+RELER_MIN_S, RELER_MAX_S = 900, 90 * 60
+
+
+def prazo_releitura_s(n_documentos):
+    """Tempo da releitura no SEI antes da análise: 15 min fixos estouravam em processo grande."""
+    return min(RELER_MAX_S, max(RELER_MIN_S, n_documentos * RELER_S_POR_DOCUMENTO))
 
 
 def reler_antes_de_analisar(numero, painel):
@@ -1268,6 +1275,10 @@ def reler_antes_de_analisar(numero, painel):
                 return
     except (OSError, ValueError, AttributeError, TypeError):
         coletado = 0
+    try:
+        n_docs = len(json.loads((pasta / "dados.json").read_text(encoding="utf-8")).get("documentos") or [])
+    except (OSError, ValueError, AttributeError, TypeError):
+        n_docs = 0
     motivo = ""
     if N.verificar_sessao() != 0:
         motivo = "o SEI não está com a sessão ativa"
@@ -1277,7 +1288,7 @@ def reler_antes_de_analisar(numero, painel):
         N.tarefa_atual().chrome = True
         try:
             r = subprocess.run([N.PY, "sei_caixa.py", numero], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True,
-                               timeout=900)
+                               timeout=prazo_releitura_s(n_docs))
             if r.returncode != 0:
                 motivo = N.MSG_NAVEGADOR_OCUPADO.rstrip(".") if r.returncode == 6 else f"a leitura no SEI parou (código {r.returncode})"
         except Exception as e:
