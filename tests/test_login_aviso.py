@@ -52,6 +52,18 @@ class LoginTests(unittest.TestCase):
         self.assertFalse(self.tentar({"acao": "iniciar", "ok": True, "mensagem": "Processo criado"}))
         self.assertFalse(self.eventos[-1][1]["ok"])
 
+    def test_chrome_ocupado_tenta_de_novo(self):
+        (self.base / "envios" / "_preparar.json").write_text(json.dumps({"acao": "entrar", "ok": True, "mensagem": "Entrei"}),
+                                                            encoding="utf-8")
+        rodadas = [CompletedProcess([], 6, "", ""), CompletedProcess([], 0, "", "")]
+        with patch.object(sei_unidades, "BASE", self.base), patch.object(sei_bot.SC, "tem_credencial", return_value=True), \
+                patch.object(sei_bot.subprocess, "run", side_effect=rodadas) as run, \
+                patch.object(sei_bot.SC, "LOGIN_ESPERA_OCUPADO_S", 0), \
+                patch.object(sei_bot.N, "evento", side_effect=lambda t, **k: self.eventos.append((t, k))), \
+                patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: self.avisos.append(t)):
+            self.assertTrue(sei_bot.SC.entrar_no_sei(avisar=False))
+        self.assertEqual(run.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

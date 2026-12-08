@@ -192,9 +192,10 @@ def tem_credencial():
 
 LOGIN = {"falhas": 0, "avisou": False, "recusada": False}   # M-20261107-2: login automático com registro e aviso
 LOGIN_AVISAR_APOS = 2
+LOGIN_TENTATIVAS_OCUPADO, LOGIN_ESPERA_OCUPADO_S = 3, 20
 
 
-def entrar_no_sei(avisar=True, *, vaga_reservada=False):
+def entrar_no_sei(avisar=True, *, vaga_reservada=False, _tentativa=0):
     """Login com a credencial guardada (sem tarefa em andamento). Devolve True se entrou.
     Cada tentativa vira evento("login", ok, motivo). Depois de LOGIN_AVISAR_APOS falhas seguidas o administrador é
     avisado (a qualquer hora); com a credencial recusada pelo SEI, o login automático para até alguém entrar."""
@@ -230,6 +231,9 @@ def entrar_no_sei(avisar=True, *, vaga_reservada=False):
             stdout, stderr = getattr(p_, "stdout", ""), getattr(p_, "stderr", "")
         if p_.returncode == 6:                   # Chrome ocupado: o _preparar.json que existe é de outra execução
             N.evento("login", ok=False, motivo="não tentou: Chrome ocupado por outra execução")
+            if _tentativa < LOGIN_TENTATIVAS_OCUPADO - 1:   # 2026-12-08 (dono): depois do reinício o ping ocupava o Chrome
+                time.sleep(LOGIN_ESPERA_OCUPADO_S)
+                return entrar_no_sei(avisar, vaga_reservada=vaga_reservada, _tentativa=_tentativa + 1)
             return False
         try:
             res = json.loads((sei_unidades.raiz(sei_unidades.PADRAO) / "envios" / "_preparar.json").read_text(encoding="utf-8"))
