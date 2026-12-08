@@ -862,6 +862,17 @@ def aplicar_trocas(secoes, trocas):
 MARCA_LINK = re.compile(r"\{SEI:(\d{7,9})\}")
 
 
+def mesmo_conteudo(x, y):
+    """O editor regrava acentos como entidades e reescreve atributos e espaços das tabelas (2026-12-08.15, Despacho
+    350 do 3840-3): compara o texto visível e quantas tabelas, linhas e células há, não a marcação."""
+    import html as _html
+    def chave(h):
+        h = h or ""
+        texto = " ".join(_html.unescape(re.sub(r"<[^>]*>", " ", h)).replace("\xa0", " ").split())
+        return texto, [len(re.findall(rf"<(?:{t})[\s>]", h, re.I)) for t in ("table", "tr", "td|th", "a")]
+    return chave(x) == chave(y)
+
+
 def links_nas_trocas(trocas, ids):
     """2026-12-03.7: "{SEI:12306903}" no "para" vira o Link SEI do documento, na forma que o editor grava (span
     não editável + ancora_sei), para a conferência pós-troca bater. Documento fora da árvore: Parou, nada muda."""
@@ -954,9 +965,7 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
                                   [nome, html])
         await asyncio.sleep(2)
         depois = {s["nome"]: s["html"] for s in await editor.evaluate(JS_SECOES)}
-        import html as _html                         # o editor regrava acentos como entidades (&aacute;): compara o texto
-        igual = lambda x, y: " ".join(_html.unescape(x or "").split()) == " ".join(_html.unescape(y or "").split())
-        diferentes = [n for n, h in novas.items() if not igual(depois.get(n), h)]
+        diferentes = [n for n, h in novas.items() if not mesmo_conteudo(depois.get(n), h)]
         if diferentes:                               # o editor mudou o que recebeu: nada foi salvo; devolve o que estava
             for s in secoes:
                 if s["nome"] in novas:
