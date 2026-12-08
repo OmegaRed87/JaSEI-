@@ -1,0 +1,233 @@
+"""Relógio simulado para a configuração, as cotas e a escolha de ofertas."""
+import json
+import tempfile
+import unittest
+from copy import deepcopy
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+import sei_bot  # noqa: F401  (carrega os módulos do robô)
+from jasei.ia import catalogo, cotas, seletor
+
+
+AGORA = datetime(2026, 12, 7, 14)
+
+
+class SeletorTests(unittest.TestCase):
+    def setUp(self):
+        self.agora = AGORA
+        self.cfg = deepcopy(catalogo.PADRAO)
+        for conta, dados in self.cfg["contas"].items():
+            dados["ligada"] = conta in ("conta1", "conta3")
+        self.leituras = {}
+        self.custos = {}
+
+    def leitura(self, conta, janela, **campos):
+        self.leituras[conta] = {
+            "janela": janela, "janela_vira": self.agora + timedelta(hours=3),
+            "semana": 0.0, "semana_vira": self.agora + timedelta(days=5),
+            "lido_em": self.agora, "valida": True, "motivo": "", **campos,
+        }
+
+    def escolher(self, tarefa="minuciosa", *, interativo=True, **kwargs):
+        def custo(modelo, tarefa, conta):
+            janela, semana = self.custos.get((conta, modelo), (0.10, 0.02))
+            return {"janela": janela, "semana": semana}
+
+        inventario = kwargs.pop("inventario", {})
+        return seletor.escolher(tarefa, interativo=interativo, agora=self.agora, cfg=self.cfg,
+                                leituras=self.leituras, inventario=inventario, custo=custo, **kwargs)
+
+    def test_minuciosa_das_14h_cabe_na_team(self):
+        self.leitura("conta3", 0.54)
+        self.leitura("conta1", 0.48)
+        self.custos["conta3", "opus"] = (0.19, 0.04)
+        escolha = self.escolher()
+        self.assertEqual((True, "conta1", "opus", "opus", "complexa"),
+                         tuple(escolha[chave] for chave in ("ok", "conta", "modelo", "id_cli", "camada")))
+        self.assertIn("janela", escolha["descartes"]["conta3/opus"])
+
+    def test_janela_aberta_tem_prioridade_sobre_zerada(self):
+        self.leitura("conta1", 0)
+        self.leitura("conta3", 0.25)
+        self.assertEqual("conta3", self.escolher()["conta"])
+
+    def test_reta_final_tem_prioridade_sobre_janela_aberta(self):
+        self.leitura("conta1", 0.25)
+        self.leitura("conta3", 0, semana_vira=self.agora + timedelta(hours=8))
+        self.assertEqual("conta3", self.escolher()["conta"])
+
+    def test_tetos_do_lote_e_do_interativo_durante_o_dia(self):
+        self.leitura("conta1", 0.45)
+        self.assertTrue(self.escolher(interativo=False)["ok"])
+        self.leitura("conta1", 0.46)
+        self.assertFalse(self.escolher(interativo=False)["ok"])
+        self.cfg["tetos"]["lote_dia"] = 0.56
+        self.assertTrue(self.escolher(interativo=False)["ok"])
+        self.leitura("conta1", 0.60)
+        self.assertTrue(self.escolher()["ok"])
+        self.leitura("conta1", 0.61)
+        self.assertFalse(self.escolher()["ok"])
+
+    def test_interativo_de_dia_passa_do_degrau_ate_99_por_cento(self):
+        self.leitura("conta1", 0.1, semana=0.97)
+        self.assertFalse(self.escolher(interativo=False)["ok"])
+        self.assertTrue(self.escolher()["ok"])
+        self.leitura("conta1", 0.1, semana=0.98)
+        self.assertIn("semana", self.escolher()["descartes"]["conta1/opus"])
+
+    def test_leitura_velha_descarta_a_conta(self):
+        uso = {"conta1": {"sessao_pct": 0.10, "semana_pct": 0.20,
+                         "lido_em": (self.agora - timedelta(hours=6, seconds=1)).isoformat()}}
+        with patch.object(cotas.CC, "ler", return_value={"uso": uso}):
+            self.leituras = cotas.leituras(self.agora)
+        escolha = self.escolher()
+        self.assertFalse(escolha["ok"])
+        self.assertIn("velha", escolha["descartes"]["conta1/opus"])
+        self.assertIsNone(escolha["espera_ate"])
+
+    def test_teto_de_segunda_as_23h(self):
+        self.agora = self.agora.replace(hour=23)
+        self.leitura("conta1", 0.80)
+        self.assertTrue(self.escolher(interativo=False)["ok"])
+        self.leitura("conta1", 0.81)
+        self.assertFalse(self.escolher(interativo=False)["ok"])
+
+    def test_madrugada_pertence_a_noite_anterior_ate_as_6h(self):
+        sexta = datetime(2026, 12, 11, 5, 59)
+        self.agora = sexta
+        self.leitura("conta1", 0.79)
+        self.assertTrue(self.escolher()["ok"])
+        self.agora += timedelta(minutes=1)
+        self.assertFalse(self.escolher()["ok"])
+        self.assertFalse(cotas.noite(sexta.replace(hour=23)))
+        self.assertFalse(cotas.noite(datetime(2026, 12, 13, 21, 59)))
+        self.assertTrue(cotas.noite(datetime(2026, 12, 13, 22)))
+
+    def test_modelo_e_conta_desligados(self):
+        self.leitura("conta1", 0.40)
+        self.leitura("conta2", 0.10)
+        self.assertEqual([("conta1", "opus"), ("conta3", "opus")],
+                         catalogo.ofertas(self.cfg, "minuciosa", {}))
+        self.cfg["modelos"]["opus"]["ligado"] = False
+        self.assertFalse(self.escolher()["ok"])
+
+    def test_inventario_vazio_da_conta_impede_a_oferta(self):
+        self.leitura("conta1", 0.25)
+        self.leitura("conta3", 0)
+        inventario = {"contas": {"conta1": {"modelos": []}}}
+        self.assertEqual("conta3", self.escolher(inventario=inventario)["conta"])
+        inventario["contas"]["conta1"]["modelos"].append("opus")
+        self.assertEqual("conta1", self.escolher(inventario=inventario)["conta"])
+
+    def test_economica_so_quando_liberada_e_a_propria_nao_couber(self):
+        self.leitura("conta1", 0.65)
+        self.custos["conta1", "haiku"] = (0.01, 0.01)
+        self.assertFalse(self.escolher("triagem")["ok"])
+        self.cfg["economica_liberada"] = ["triagem"]
+        escolha = self.escolher("triagem")
+        self.assertEqual(("haiku", "economica"), (escolha["modelo"], escolha["camada"]))
+        self.leitura("conta1", 0.40)
+        self.assertEqual("sonnet", self.escolher("triagem")["modelo"])
+
+    def test_empate_considera_uso_proporcional_a_capacidade(self):
+        self.leitura("conta1", 0.30)
+        self.leitura("conta3", 0.30)
+        self.assertEqual("conta1", self.escolher(uso_recente={"conta1": 3, "conta3": 2})["conta"])
+        self.assertEqual("conta3", self.escolher(uso_recente={"conta1": 5, "conta3": 2})["conta"])
+
+    def test_espera_virada_que_libera_a_oferta_contando_reservas(self):
+        janela_vira = self.agora + timedelta(hours=1)
+        semana_vira = self.agora + timedelta(hours=2)
+        self.leitura("conta1", 0.55, janela_vira=janela_vira,
+                     semana=0.95, semana_vira=semana_vira)
+        reservas = {"conta1": {"janela": 0.06, "semana": 0.03}}
+        self.assertTrue(self.escolher()["ok"])
+        self.assertEqual(semana_vira, self.escolher(reservas=reservas)["espera_ate"])
+        reservas["conta1"]["semana"] = 0
+        self.assertEqual(janela_vira, self.escolher(reservas=reservas)["espera_ate"])
+        reservas["conta1"]["janela"] = 0.80
+        self.assertIsNone(self.escolher(reservas=reservas)["espera_ate"])
+
+    def test_janela_zera_na_virada_mesmo_com_a_leitura_anterior(self):
+        virada = self.agora + timedelta(minutes=15)
+        self.leitura("conta1", 0.70, janela_vira=virada)
+        self.assertEqual(virada, self.escolher()["espera_ate"])
+        self.agora = virada
+        self.assertTrue(self.escolher()["ok"])
+        self.assertEqual(0.70, self.leituras["conta1"]["janela"])
+
+    def test_teto_real_limita_o_lote_mesmo_com_teto_configurado_maior(self):
+        self.cfg["tetos"]["lote_dia"] = 1.0
+        self.leitura("conta1", 0.89)
+        self.assertTrue(self.escolher(interativo=False)["ok"])
+        self.leitura("conta1", 0.90)
+        self.assertFalse(self.escolher(interativo=False)["ok"])
+
+    def test_normaliza_viradas_e_exige_percentual_da_semana(self):
+        lido = (self.agora - timedelta(hours=6)).isoformat()
+        virada = self.agora.isoformat()
+        uso = {
+            "conta1": {"sessao_pct": 1.2, "sessao_reinicia": virada, "semana_pct": 0,
+                       "semana_reinicia": virada, "lido_em": lido},
+            "conta2": {"sessao_pct": 1.2, "semana_pct": 0.2, "semana_reinicia": virada, "lido_em": lido},
+            "conta3": {"sessao_pct": 0.1, "lido_em": lido},
+        }
+        with patch.object(cotas.CC, "ler", return_value={"uso": uso}):
+            leituras = cotas.leituras(self.agora)
+        self.assertTrue(leituras["conta1"]["valida"])
+        self.assertEqual(0, leituras["conta1"]["janela"])
+        self.assertEqual(self.agora, leituras["conta1"]["janela_vira"])
+        self.assertEqual(1.2, leituras["conta2"]["janela"])
+        self.assertIn("já virou", leituras["conta2"]["motivo"])
+        self.assertIn("sem percentual", leituras["conta3"]["motivo"])
+
+
+class CatalogoTests(unittest.TestCase):
+    def test_validar_modelo_inexistente(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        cfg["camadas"]["complexa"].append("inexistente")
+        self.assertTrue(any("complexa" in erro and "inexistente" in erro for erro in catalogo.validar(cfg)))
+
+    def test_gravacao_atomica_e_leitura_com_fallback(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        cfg["contas"]["conta3"]["ligada"] = False
+        with tempfile.TemporaryDirectory() as pasta, patch.object(catalogo.N, "BASE", Path(pasta)):
+            caminho = Path(pasta) / "estado" / "gestao_ia.json"
+            self.assertEqual(catalogo.PADRAO, catalogo.ler())
+            with patch.object(catalogo.N.os, "replace", wraps=catalogo.N.os.replace) as trocar:
+                catalogo.gravar(cfg)
+                trocar.assert_called_once()
+                temporario, destino = trocar.call_args.args
+                self.assertNotEqual(caminho, temporario)
+                self.assertEqual(caminho.parent, temporario.parent)
+                self.assertEqual(caminho, destino)
+                self.assertFalse(temporario.exists())
+            self.assertEqual(cfg, catalogo.ler())
+
+            invalido = deepcopy(cfg)
+            invalido["contas"]["conta3"]["capacidade"] = 0
+            with self.assertRaises(ValueError):
+                catalogo.gravar(invalido)
+            with patch.object(catalogo.N.os, "replace", side_effect=OSError("falha na troca")):
+                with self.assertRaises(OSError):
+                    catalogo.gravar(catalogo.PADRAO)
+            self.assertEqual(cfg, catalogo.ler())
+            self.assertEqual([caminho], list(caminho.parent.iterdir()))
+
+            caminho.write_text(json.dumps({"contas": {"conta3": {"ligada": False}}}), encoding="utf-8")
+            self.assertEqual(cfg, catalogo.ler())
+            caminho.write_text(json.dumps(invalido), encoding="utf-8")
+            self.assertEqual(catalogo.PADRAO, catalogo.ler())
+            self.assertIn("capacidade", catalogo.ultimo_erro)
+            caminho.write_text("{", encoding="utf-8")
+            self.assertEqual(catalogo.PADRAO, catalogo.ler())
+            self.assertTrue(catalogo.ultimo_erro)
+            catalogo.gravar(cfg)
+            self.assertEqual(cfg, catalogo.ler())
+            self.assertIsNone(catalogo.ultimo_erro)
+
+
+if __name__ == "__main__":
+    unittest.main()
