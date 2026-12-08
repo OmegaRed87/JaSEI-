@@ -344,12 +344,14 @@ def modelo_da_minuciosa(numero):
     if chave in OPUS_PEDIDO:
         OPUS_PEDIDO.discard(chave)
         return opus
+    pasta = pasta_do_processo(num)
+    if e_modelo_de_ponta(pasta):                 # 2026-12-08.6 (dono): medição sempre com Opus
+        return opus
     fixo = CC.modelo_fixo()                      # 2026-12-04.6: IA fixada no slot vale, salvo o Opus pedido
     if fixo:
         return fixo
     if not N.MODELO_HIBRIDO:
         return opus
-    pasta = pasta_do_processo(num)
     try:
         classe = json.loads((pasta / "analise.json").read_text(encoding="utf-8")).get("classificacao", "")
     except Exception:
@@ -609,6 +611,11 @@ def classe_da_pasta(pasta):
         return ""
 
 
+def e_modelo_de_ponta(pasta):
+    """2026-12-08.6 (dono): processo de medição vai para o modelo de ponta de cada fabricante."""
+    return bool(pasta) and classe_da_pasta(pasta) in N.CLASSES_MODELO_DE_PONTA
+
+
 def e_empreendimento(pasta):
     """Pela classificação da análise anterior; sem ela, pela especificação do processo no SEI."""
     if not pasta:
@@ -798,8 +805,9 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
             TETO_DA_INSTRUCAO[instrucao] = teto_min
     elif arquivo_comando == "orcar-projeto.md" or (           # 2026-11-09: orçamento sempre com Opus; cálculos e
             arquivo_comando.startswith(("analisar", "atualizar", "revisar", "conferir-calculos", "redigir-documento"))
-            and EMPREENDIMENTO_COM_OPUS                       # redação em empreendimento também (1º termo = nº do processo)
-            and e_empreendimento(pasta or pasta_do_processo((str(argumento).split() or [""])[0]))):
+            and ((EMPREENDIMENTO_COM_OPUS                     # redação em empreendimento também (1º termo = nº do processo)
+                  and e_empreendimento(pasta or pasta_do_processo((str(argumento).split() or [""])[0])))
+                 or e_modelo_de_ponta(pasta or pasta_do_processo((str(argumento).split() or [""])[0])))):   # 2026-12-08.6
         if len(MODELO_DA_INSTRUCAO) > 200:
             MODELO_DA_INSTRUCAO.clear()
         MODELO_DA_INSTRUCAO[instrucao] = N.CLAUDE_MODELO_PROFUNDA or N.CLAUDE_MODELO
@@ -1734,7 +1742,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude")
         try:
             if motor in AG.CONTAS:
-                modelo_em_uso = escolha.get("modelo_pedido") or AG.modelo(conta)
+                modelo_em_uso = escolha.get("modelo_pedido") or AG.modelo_de_ponta(conta, numero) or AG.modelo(conta)
                 if not pedido_ia:
                     retomada["modelo_configurado"] = modelo_em_uso
                 dados["conta"] = conta

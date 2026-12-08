@@ -651,6 +651,16 @@ def modelo(conta, registro=None):
     return (registro.get("modelos") or {}).get(conta) or CONTAS[conta]["modelo"]
 
 
+def modelo_de_ponta(conta, numero):
+    """2026-12-08.6 (dono): medição com o modelo de ponta do fabricante (Neon no Gemini, Sol no Codex); senão None."""
+    from jasei import analise as AN
+    try:
+        pasta = AN.pasta_do_processo(numero) if numero else None
+    except Exception:
+        return None
+    return N.MODELO_DE_PONTA.get(CONTAS[conta]["tipo"]) if AN.e_modelo_de_ponta(pasta) else None
+
+
 def grupo_uso(conta, registro=None):
     escolhido = modelo(conta, registro).lower()
     return "Claude and GPT models" if escolhido.startswith(("claude ", "gpt ", "gpt-")) else "Gemini Models"
@@ -740,7 +750,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
 
     area = None
     inicio, inicio_real, motivo, resultado = None, None, "", "erro"
-    escolhido = modelo_pedido or modelo_configurado or modelo(conta)
+    escolhido = modelo_pedido or modelo_de_ponta(conta, numero) or modelo_configurado or modelo(conta)
     finalidade = roteiro if avulsa else "triagem" if roteiro == "triar-processo.md" else "analise"
     tipo_uso = "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
     profundidade = "continuação" if continuacao else "triagem" if finalidade == "triagem" else ""
@@ -811,6 +821,9 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                             prazo_local = 4500
                     except OSError:
                         pass
+            if roteiro == "analisar-minucioso.md" and not avulsa:   # 2026-12-08.6: teto pelo tamanho, como no Claude
+                from jasei import analise as AN
+                prazo_local = max(prazo_local, AN.teto_profunda_min(pasta) * 60)
             env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
                                                "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
             env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
