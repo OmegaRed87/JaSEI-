@@ -1082,6 +1082,7 @@ SEM_TEXTO = "[página sem texto: imagem ou digitalização]"
 OCR_SEGUNDOS_PROCESSO = 300     # OCR por processo (somando os documentos): varredura de 400 processos não trava o Pi;
 OCR_SEGUNDOS_VARREDURA = 1800   # ...e por execução do sei_caixa (uma completa com 200 processos digitalizados espalha o OCR por noites)
 _OCR_GASTO = [0.0]
+_OCR_PROCESSO = [0.0]           # 2026-12-07.19: OCR gasto no processo atual (zerado em coletar_processo)
                                 # o que sobrar fica sem marca de OCR e é lido nas próximas coletas
 
 
@@ -1566,7 +1567,8 @@ def _ocr_com_saldo(pdf, indices, chave=None):
     """ocr_das_paginas dentro do saldo de OCR desta execução (OCR_SEGUNDOS_VARREDURA), somando o tempo gasto em
     _OCR_GASTO como ler_digitalizados. None = sem saldo (nada lido; o documento fica sem marca de OCR).
     2026-11-30: com `chave`, sem saldo ainda devolve as páginas já guardadas no cache_ocr (não se perdem)."""
-    saldo = OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0]
+    # 2026-12-07.19: também o teto por processo; sem ele, 25 PDFs digitalizados de um processo comiam os 30 min da noite
+    saldo = min(OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0], OCR_SEGUNDOS_PROCESSO - _OCR_PROCESSO[0])
     if saldo <= 0:
         feitas = _ocr_feitas(chave)
         if not feitas:
@@ -1578,6 +1580,7 @@ def _ocr_com_saldo(pdf, indices, chave=None):
         return ocr_das_paginas(pdf, indices, saldo, chave=chave)
     finally:
         _OCR_GASTO[0] += time.time() - inicio
+        _OCR_PROCESSO[0] += time.time() - inicio
 
 
 def _ocr_pagina(pg):
@@ -4082,6 +4085,7 @@ def marcar_pulos(docs, prev_docs, andamentos, chaves_antes, unidade):
 async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=False):
     """Confere o histórico e relê documentos editáveis mesmo quando não há andamento novo."""
     numero = reg["numero"]
+    _OCR_PROCESSO[0] = 0.0
     arvore = await abrir_processo(page, numero, estado)
     if estado.get("pastas_fechadas"):      # documentos da pasta sumiriam e voltariam como novos: fica a coleta anterior
         raise RuntimeError("pasta da árvore não abriu")
