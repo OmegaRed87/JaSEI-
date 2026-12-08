@@ -40,6 +40,7 @@ PADRAO = {
         "conferencia": "complexa", "medicao": "complexa", "revisao": "complexa", "dom": "complexa",
         "analise": "dia", "redacao": "dia", "pergunta": "dia", "pensar": "dia",
         "triagem": "dia", "contexto": "dia",
+        "analise_economica": "economica",  # 2026-12-08 (dono): análise de dia após a triagem
         "plano": "planejamento", "melhoria": "planejamento",
     },
     "economica_liberada": [],

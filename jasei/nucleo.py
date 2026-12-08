@@ -111,6 +111,8 @@ ENTRAR_SOZINHO = True           # sessão caiu e há credencial guardada (sei_cr
 
 # Análise pelo Claude Code (usa o limite do seu plano; não usa a API da Anthropic).
 ANALISE_ATIVA = True            # False = desliga /analisar e a análise automática
+ANALISE_ECONOMICA = True        # 2026-12-08 (dono): análise de dia depois da triagem
+LEITURA_USO_MIN = 30            # 2026-12-08 (dono): intervalo da leitura de uso das contas (0 desliga)
 AGY_MODO = "desligado"   # desligado, rodizio, reserva (Claude sem conta livre) ou sempre (ensaio)
 AGY_CONTA = "agy"
 AGY_MEMORIA = "2G"

@@ -3,6 +3,7 @@ O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo
 from contextlib import contextmanager, nullcontext
 import functools
 import hashlib
+from copy import deepcopy
 import sei_unidades
 from sei_texto import documento_editavel, so_digitos  # noqa: E402
 from sei_arquivo import gravar_atomico
@@ -407,14 +408,19 @@ def travar_confianca(a):
 CONFIANCA_HISTORICO_TRAVA = threading.Lock()
 
 
-def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=None):
+def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=None, inicio_lote=None):
     """Grava no analise.json o modelo que o fez e a hora em que foi gravado. 2026-10-24.4: o modelo não tem
     relógio (166 de 200 análises tinham hora inventada, quase sempre "HH:00"); a hora vem do próprio arquivo.
     modelo_se_faltar: não troca um modelo já carimbado (ex.: profunda de fundo que terminou durante o lote).
     profunda: a chamada foi uma profunda (padrão: a última chamada desta thread); se for, registrar_profunda."""
     modelo = getattr(USO_MODELO, "nome", "")
-    gravado = datetime.fromtimestamp(arq.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+    mtime = arq.stat().st_mtime
+    gravado = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M")
     a = json.loads(arq.read_text(encoding="utf-8"))
+    # 2026-12-08 (dono): a margem do carimbo em lote não apaga o selo de uma econômica recém-publicada.
+    if a.get("economica") and inicio_lote is not None and mtime < inicio_lote:
+        return
+    a.pop("economica", None)  # o relógio marca a econômica depois de publicar a análise nova
     if modelo and not (modelo_se_faltar and a.get("modelo")):
         a["modelo"] = modelo
     if not modelo_se_faltar:
@@ -526,7 +532,7 @@ def carimbar_lote(inicio):
             if arq.stat().st_mtime >= inicio - 5:
                 with RT.trava_processo(arq.parent.name):
                     if arq.stat().st_mtime >= inicio - 5:
-                        carimbar_arquivo(arq, modelo_se_faltar=True, profunda=False)   # o lote nunca é profunda
+                        carimbar_arquivo(arq, modelo_se_faltar=True, profunda=False, inicio_lote=inicio)
         except Exception as e:
             print(f"(carimbo de {arq.parent.name}: {e})", flush=True)
 
@@ -1186,9 +1192,9 @@ def data_da_noite(agora=None):
     return agora.date()
 
 
-def dentro_da_rotina(margem_min=0):
+def dentro_da_rotina(margem_min=0, *, agora=None):
     """Agora está no horário da rotina e antes de ROTINA_FIM (com margem)?"""
-    agora = datetime.now()
+    agora = agora or datetime.now()
     if rotina_estendida(agora):
         return agora + timedelta(minutes=margem_min) < fim_da_noite(agora)
     return N.no_intervalo(N.ROTINA_HORA, N.ROTINA_FIM, agora) and agora + timedelta(minutes=margem_min) < fim_da_noite(agora)
@@ -2905,6 +2911,125 @@ ULTIMO_LOTE = {"parado": False}   # guarda a parada da rodada ao liberar a vaga 
 
 
 FILA_NOITE_TRAVA = threading.Lock()     # ler-alterar-gravar da fila: a leve acrescenta enquanto a rotina analisa
+FILA_ECONOMICA_TRAVA = threading.Lock()
+
+
+def arq_fila_economica():
+    return sei_unidades.raiz() / "estado" / "fila_economica.json"
+
+
+def ler_fila_economica():
+    try:
+        return json.loads(arq_fila_economica().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+
+
+def agendar_economica(numeros):
+    """2026-12-08 (dono): enfileira as triagens da unidade na ordem em que chegaram."""
+    with FILA_ECONOMICA_TRAVA:
+        fila = ler_fila_economica()
+        na_fila = {so_digitos(item["numero"]) for item in fila}
+        unidade, em = sei_unidades.ativa(), datetime.now().isoformat(timespec="seconds")
+        novos = []
+        for numero in numeros:
+            digitos = so_digitos(numero)
+            if digitos and digitos not in na_fila:
+                novos.append({"numero": numero, "unidade": unidade, "em": em})
+                na_fila.add(digitos)
+        if novos:
+            N._gravar_json_atomico(arq_fila_economica(), fila + novos)
+
+
+def _escolher_economica():
+    from jasei.ia import catalogo, cotas, historico, seletor
+
+    cfg = catalogo.ler()
+    agora = datetime.now()
+    leituras = cotas.leituras(agora)
+    # 2026-12-08 (dono): a seleção respeita também os slots desligados no quadro Contas IA.
+    leituras = {pid: uso for pid, uso in leituras.items() if CC.ligado(pid)}
+
+    def escolher(config):
+        return seletor.escolher(
+            "analise_economica", interativo=False, agora=agora, cfg=config, leituras=leituras, inventario={},
+            custo=lambda m, t, c: historico.custo_previsto(m, t, c, config["contas"][c]["capacidade"]))
+
+    r = escolher(cfg)
+    claudes = ("conta1", "conta2", "conta3")
+    if not r["ok"] or r["conta"] not in claudes:
+        return r
+    ativa = CC.ativo()
+    if r["conta"] == ativa:
+        return r
+    # 2026-12-08 (dono): a análise de processo só chama o Claude do login ativo.
+    cfg = deepcopy(cfg)
+    for pid in claudes:
+        if pid != ativa and pid in cfg["contas"]:
+            cfg["contas"][pid]["ligada"] = False
+    return escolher(cfg)
+
+
+def analise_economica_proxima():
+    """2026-12-08 (dono): usa a vaga livre do robô para analisar um processo da fila diurna."""
+    from jasei.ia import historico
+
+    if N.KILL["ativo"] or not N.tarefa.ocupar("análise econômica"):
+        return
+    try:
+        fila = ler_fila_economica()
+        if not fila:
+            return
+        item = fila[0]
+        numero = item["numero"]
+        trava = RT.trava_processo(numero)
+        if not trava.acquire(blocking=False):
+            return
+        manter = False
+        try:
+            pasta = pasta_do_processo(numero)
+            if not pasta:
+                return
+            resumo = N.modulo_resumo()
+            if (resumo.estado_do_processo(numero).get("em_caixa") is False
+                    or resumo.ler_json(pasta / "dados.json").get("em_caixa") is False or not so_triagem(numero)):
+                return
+            r = _escolher_economica()
+            if not r["ok"]:
+                manter = True
+                return
+            pedido_ia = dict(conta="claude" if r["conta"] in ("conta1", "conta2", "conta3") else r["conta"],
+                             slot=r["conta"], modelo=r["id_cli"], esforco=None)
+            arq = pasta / "analise.json"
+            vigente = RT.AnaliseVigente(arq, preservar_analise_simples=False)
+            ok, erro = analisar_processo_agora(numero, None, comando="analisar-processo.md",
+                                               pedido_ia=pedido_ia, processo_travado=True)
+            if not ok or not vigente.mudou():
+                N.evento("analise_economica", processo=numero, erro=erro or "análise não gravada")
+                return
+            try:
+                a = json.loads(arq.read_text(encoding="utf-8"))
+                a["economica"] = {"modelo": r["modelo"], "conta": r["conta"],
+                                  "em": datetime.now().isoformat(timespec="seconds")}
+                N._gravar_json_atomico(arq, a, indent=2)
+            except Exception:
+                # 2026-12-08 (dono): sem o selo, a fila da noite confundiria a econômica com a conclusão.
+                vigente.restaurar()
+                raise
+            historico.registrar({"tarefa": "analise_economica", "conta": r["conta"], "modelo": r["modelo"],
+                                 "processo": numero, "resultado": "ok", "decisao": "nova"})
+        except Exception as e:
+            N.evento("analise_economica", processo=numero, erro=repr(e)[:300])
+        finally:
+            trava.release()
+            if not manter:
+                with FILA_ECONOMICA_TRAVA:
+                    atual = ler_fila_economica()
+                    if item in atual:
+                        atual.remove(item)
+                        N._gravar_json_atomico(arq_fila_economica(), atual)
+    finally:
+        N.tarefa.liberar()
 
 
 def arq_fila_noite():   # 2026-10-30.1: o que a conferência leve achou de dia
@@ -2937,13 +3062,18 @@ def analise_desde(numero, quando):
         return False
 
 
-def so_triagem(numero):
-    """A análise gravada do processo é só a triagem (a leitura completa ainda não foi feita)."""
+def _ler_analise_do_processo(numero):
     try:
         a = json.loads((pasta_do_processo(numero) / "analise.json").read_text(encoding="utf-8"))
     except Exception:
-        return False
-    return N.modulo_resumo().profundidade_de(a) == "triagem"
+        return {}
+    return a if isinstance(a, dict) else {}
+
+
+def so_triagem(numero):
+    """A análise gravada do processo é só a triagem (a leitura completa ainda não foi feita)."""
+    a = _ler_analise_do_processo(numero)
+    return bool(a) and N.modulo_resumo().profundidade_de(a) == "triagem"
 
 
 TRIAGENS_POR_NOITE = 20
@@ -2972,8 +3102,9 @@ def inscrever_triagens_antigas(limite=TRIAGENS_POR_NOITE):
 def pendentes_da_noite():
     """Da fila da noite, quem ainda espera a análise completa: sem análise desde que entrou na fila, ou só com a
     triagem inicial da verificação de movimentações (2026-11-12.4: ela não dispensa a leitura completa)."""
-    return {n: q for n, q in ler_fila_da_noite().items()
-            if pasta_do_processo(n) and (not analise_desde(n, q) or so_triagem(n))}
+    # 2026-12-08 (dono): a econômica continua pendente até a análise com o modelo da noite.
+    return {n: q for n, q in ler_fila_da_noite().items() if pasta_do_processo(n) and (
+            not analise_desde(n, q) or so_triagem(n) or _ler_analise_do_processo(n).get("economica"))}
 
 
 CARTOES_DA_LEVE_MAX = 6         # cartões no índice da verificação de movimentações

@@ -675,6 +675,52 @@ def atualizar_gemini(agora=None, *, todas=False):
             AG.ler_uso(pid)
 
 
+def atualizar_uso_periodico(agora=None, intervalo_min=None):
+    """2026-12-08 (dono): lê o uso das contas ligadas sem trocar o login ativo."""
+    intervalo_min = N.LEITURA_USO_MIN if intervalo_min is None else intervalo_min
+    if intervalo_min <= 0 or N.KILL["ativo"]:
+        return []
+    agora = agora or datetime.now()
+    intervalo = timedelta(minutes=intervalo_min)
+    d = ler()
+    lidas = []
+    for pid in _slots(d):
+        if N.KILL["ativo"]:
+            break
+        try:
+            externa = pid in AG.CONTAS
+            if not (AG.ligada(pid) if externa else ligado(pid)):
+                continue
+            uso = (d.get("uso") or {}).get(pid) or {}
+            codex = AG.eh_codex(pid)
+            if externa:
+                login = AG.identidade(pid)
+                if not codex:
+                    login = login or (d.get("identidades") or {}).get(pid, {})
+            else:
+                login = identidade(pid)
+            mesmo_login = (uso.get("email") or "") == login.get("email", "")
+            if not codex:
+                mesmo_login = mesmo_login and (uso.get("org") or "") == login.get("org", "")
+            if externa and not codex:
+                mesmo_login = mesmo_login and (uso.get("grupo") or "Gemini Models") == AG.grupo_uso(pid, d)
+            if mesmo_login:
+                virada = _hora(uso.get("semana_reinicia"))
+                if codex and (uso.get("semana_pct") or 0) >= 1 and virada and not virada.tzinfo and virada > agora:
+                    continue
+                lido = _hora(uso.get("lido_em"))
+                if lido and not lido.tzinfo and agora - lido < intervalo:
+                    continue
+            if (AG.ler_uso if externa else ler_uso)(pid):
+                lidas.append(pid)
+            else:
+                raise RuntimeError("não foi possível ler o uso")
+        except Exception as e:
+            print(f"(leitura de uso {pid}: {e})", flush=True)
+            N.evento("leitura_uso", conta=pid, erro=repr(e)[:300])
+    return lidas
+
+
 def avaliar(pid, agora=None, *, noite=True):
     """Quanto a conta ainda pode ser usada nesta noite, pelo uso REAL lido nela (registro "uso").
     {"pid", "pode", "folga" (fração da semana, None sem leitura), "limite", "usado", "virada", "reta", "motivo"}."""

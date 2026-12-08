@@ -1291,7 +1291,9 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
         linhas += ["", LINHA, ""]
         if a:
             prof = profundidade_de(a)
-            selo = ROTULO_PROFUNDIDADE.get(prof, "")
+            # 2026-12-08 (dono): distingue a econômica da análise completa da noite.
+            economica = a.get("economica") and prof == "completa"
+            selo = "🪙 análise econômica" if economica else ROTULO_PROFUNDIDADE.get(prof, "")
             baixa = texto(a.get("confianca")).lower().startswith("baixa")
             aviso_no_fim = baixa and (a.get("_anterior") or not selo)
             if a.get("_anterior"):
@@ -1315,6 +1317,9 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                               + (f" · {quando[2]}/{quando[1]}" if quando else ""))
                 if baixa:
                     linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")
+                if economica and not saiu and passou is not False:
+                    linhas.append("<i>Completa à noite com modelo robusto. Para completar agora, "
+                                  "toque em 🔬 Análise aprofundada.</i>")
             if not aviso_no_fim:
                 linhas.append(f"📖 Leitura: {leitura_de(a)}")   # 04/12/2026: junto do tipo e da confiança
             linhas.extend(linha_prioridade_cartao(a, reg))

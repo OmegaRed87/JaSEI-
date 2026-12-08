@@ -1874,7 +1874,7 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
                    if not d.get("referencia") else "Nada mudou na caixa desde a última verificação.", "✅")
             N.evento("conferencia_leve", unidade=sigla, codigo=0, novos=0, subiram=0, sairam=0)
             return
-        # 2026-10-30.1: de dia, nada de análise completa automática: o que precisa vai para a rotina da noite
+        # 2026-10-30.1: o que precisa de análise vai para a rotina da noite.
         analisar = [n for n in novos + subiram if AN.precisa_analisar(n)] if N.ANALISE_ATIVA else []
         triagem, triados = [], []
         if analisar:
@@ -1887,6 +1887,12 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
                     triagem, triados = AN.triagem_inicial(analisar, painel)
                 except Exception as e:
                     N.evento("erro", onde="triagem_inicial", erro=repr(e)[:300])
+                if N.ANALISE_ECONOMICA and triados:
+                    # 2026-12-08 (dono): a análise econômica roda assim que o robô ficar livre.
+                    try:
+                        AN.agendar_economica(triados)
+                    except Exception as e:
+                        N.evento("analise_economica", etapa="agendar", erro=repr(e)[:300])
         if N.tarefa_interrompida():
             painel.concluir("Verificação interrompida. A leitura já feita ficou salva.", "🛑")
             return
@@ -2029,6 +2035,47 @@ def _disparar_uso_noite(agora):
     except BaseException:
         USO_NOITE_RELOGIO_TRAVA.release()
         raise
+
+
+LEITURA_USO_TRAVA = threading.Lock()
+_ultima_leitura_uso = None
+
+
+def leitura_uso_relogio(agora):
+    """2026-12-08 (dono): lê o uso em intervalos fixos, com uma rodada por vez."""
+    global _ultima_leitura_uso
+    intervalo = N.LEITURA_USO_MIN
+    if intervalo <= 0 or N.KILL["ativo"] or not LEITURA_USO_TRAVA.acquire(blocking=False):
+        return
+    if _ultima_leitura_uso is not None and agora - _ultima_leitura_uso < timedelta(minutes=intervalo):
+        LEITURA_USO_TRAVA.release()
+        return
+
+    def rodar():
+        try:
+            CC.atualizar_uso_periodico()
+        finally:
+            LEITURA_USO_TRAVA.release()
+
+    anterior, _ultima_leitura_uso = _ultima_leitura_uso, agora
+    try:
+        N.em_thread(rodar)
+    except BaseException:
+        _ultima_leitura_uso = anterior
+        LEITURA_USO_TRAVA.release()
+        raise
+
+
+def economica_relogio(agora):
+    """2026-12-08 (dono): de dia, chama um processo da próxima unidade com fila."""
+    if (not N.ANALISE_ATIVA or not N.ANALISE_ECONOMICA or N.KILL["ativo"] or ROTINA.get("em_curso")
+            or AN.dentro_da_rotina(agora=agora) or N.tarefa.ocupada() or R.varredura_em_curso()):
+        return
+    for sigla in sei_unidades.perfis():
+        with sei_unidades.usar(sigla):
+            if AN.ler_fila_economica():
+                N.em_thread(AN.analise_economica_proxima)
+                return
 
 
 def relogio_da_rotina():

@@ -127,6 +127,7 @@ def _capacidades_contas() -> dict[str, float]:
 
 def _semente_base(modelo: str, tarefa: str) -> tuple[float, float]:
     """Retorna a semente (janela, semana) para capacidade 1.0."""
+    # 2026-12-08 (dono): analise_economica é média, com semente 0.03 nos modelos econômicos.
     if modelo in _ECONOMICOS:
         janela = 0.01 if tarefa in _TAREFAS_ECONOMICAS_MIN else 0.03
     elif modelo in _PONTA:
