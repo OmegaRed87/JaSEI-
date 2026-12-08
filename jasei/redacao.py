@@ -374,6 +374,9 @@ def responder_automatico(digitos, msg_id=None):
     if not pasta or not (pasta / "analise.json").exists():
         N.enviar("Este processo ainda não tem análise. Toque em 🧠 Analisar e, depois, em Responder.")
         return
+    if sei_unidades.ativa() == "GERAAM" and AN.e_modelo_de_ponta(pasta):   # 2026-12-08.16 (dono): modelo da medição
+        AN.responder_medicao(digitos, msg_id)
+        return
     m = nova_minuta(digitos, "Resposta (a IA escolhe o tipo)", "redigir")
     m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.resolve()),
               "modelos": [{"id": x.get("id"), "nome": x.get("nome"), "tipo_sei": x.get("tipo_sei"),

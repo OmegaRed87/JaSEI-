@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+import contextlib
+from _pool_medicao import medicao_no_pool
 import unittest
 from unittest.mock import Mock, patch
 
@@ -128,6 +130,7 @@ class RevisaoCodexNTests(unittest.TestCase):
                         patch.object(AN, "achar_claude", return_value="simulado"),
                         patch.object(AN, "instrucao_de", return_value="instrução sintética"),
                         patch.object(AN, "rodar_claude", side_effect=rodar),
+                        (medicao_no_pool(AN, rodar, arq) if arquivo == "medicao.json" else contextlib.nullcontext()),
                         patch.object(AN, "carimbar_revisao"),
                         patch.object(AN.N, "modulo_resumo", return_value=Mock(formatar_numero=lambda _: NUMERO)),
                         patch.object(AN.N, "Painel", return_value=painel),

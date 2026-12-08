@@ -2378,7 +2378,7 @@ def mostrar_medicao(digitos):
     N.enviar(texto, html=True, botoes={"inline_keyboard": teclado})
 
 
-def conferir_medicao(digitos, refazer=False):
+def conferir_medicao(digitos, refazer=False, depois=None):
     """📏 Conferir medição (GERAAM): planilha de medição × contrato, quantidades acumuladas e saldo. Já conferida:
     mostra o resultado guardado (5 a 15 min de Claude só com 🔄 Conferir de novo)."""
     numero = N.modulo_resumo().formatar_numero(digitos)
@@ -2387,7 +2387,29 @@ def conferir_medicao(digitos, refazer=False):
         mostrar_medicao(digitos)
         return
     tarefa_claude(f"Conferência da medição de {numero}", "📐", numero, "conferir-medicao.md", "medicao.json",
-                  lambda: mostrar_medicao(digitos), "lê boletim, contrato e medições anteriores; 5 a 15 min")
+                  depois or (lambda: mostrar_medicao(digitos)), "lê boletim, contrato e medições anteriores; 5 a 15 min")
+
+
+def responder_medicao(digitos, msg_id=None):
+    """2026-12-08.16 (dono): ✍️ Responder numa medição da GERAAM sai no modelo aprovado (conferencia_medicao.html),
+    a partir da conferência guardada; sem ela, confere antes (pool: Opus, Neon ou Astra) e segue sozinho."""
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    pasta = pasta_do_processo(numero)
+    medicao = ler_json(pasta / "medicao.json") if pasta and (pasta / "medicao.json").exists() else {}
+    if isinstance(medicao, dict) and apta_para_minuta(medicao):
+        minuta_da_medicao(_id_minuta_medicao(digitos, medicao), msg_id)
+        return
+    N.enviar("📏 <b>Responder</b>\nNas medições, o despacho sai no modelo aprovado da GERAAM. Primeiro confiro a "
+             "medição; ao terminar, mostro o despacho para você conferir e criar no SEI.", html=True)
+
+    def seguir():
+        atual = pasta_do_processo(numero)
+        m = ler_json(atual / "medicao.json") if atual and (atual / "medicao.json").exists() else {}
+        if isinstance(m, dict) and apta_para_minuta(m):
+            minuta_da_medicao(_id_minuta_medicao(digitos, m), None)
+        else:
+            mostrar_medicao(digitos)
+    conferir_medicao(digitos, refazer=True, depois=seguir)
 
 
 MAX_MEDICOES_A_BUSCAR = 6
@@ -2461,11 +2483,40 @@ def _saida_avulsa_valida(atual, arquivo, contexto):
                     for it in itens))
 
 
+def _conferir_medicao_no_pool(numero, comando, argumento, arq, painel, contexto, manual):
+    """2026-12-08.16 (dono): medição no pool (Opus, Neon ou Astra), com o arquivo das medições anteriores, o mapa da
+    caixa e as pastas dos processos de medição já lidos (2ª passada) no recorte."""
+    pasta = arq.parent
+    caixa = pasta.parent.parent                              # caixa/<data>/<processo>
+    try:
+        entradas = entradas_processo_avulso(numero, pasta)
+        if arquivo_medicoes().is_dir():
+            entradas.append((arquivo_medicoes(), Path("medicoes")))
+        if (caixa / "_mapa.tsv").is_file():
+            entradas.append((caixa / "_mapa.tsv", Path("caixa") / "_mapa.tsv"))
+        for n in N.numeros_do_texto(contexto or ""):
+            outra = pasta_do_processo(n)
+            if outra and outra != pasta:
+                entradas.append((outra, Path("caixa") / outra.name))
+        instrucao = instrucao_de(comando, argumento, pasta, recorte=True)
+        saidas = executar_arquivos_avulsos(numero, instrucao, "conferencia", entradas, (arq.name,),
+                                           painel=painel, manual=manual)
+        atual = json.loads(saidas[arq.name])
+    except (ValueError, KeyError, TypeError) as erro:
+        return 1, str(erro) or "A conferência da medição não terminou."
+    if not _saida_avulsa_valida(atual, arq.name, contexto):
+        return 0, "A tarefa terminou sem gravar um novo resultado válido e completo."
+    N._gravar_json_atomico(arq, {**atual, **metadados_ia_avulsa()}, indent=1)
+    return 0, ""
+
+
 def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=False, remessa=None):
     """Executa e valida a saída com a trava do processo já adquirida pelo chamador."""
     argumento = f"{numero} {contexto}".strip()
     if remessa:
         argumento += " " + json.dumps(remessa, ensure_ascii=False)
+    if arq.name == "medicao.json":
+        return _conferir_medicao_no_pool(numero, comando, argumento, arq, painel, contexto, manual)
     instrucao = instrucao_de(comando, argumento, arq.parent)
     vigente = RT.SaidaVigente(arq)
     try:

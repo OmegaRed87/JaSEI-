@@ -1,6 +1,9 @@
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import contextlib
+import json
+from _pool_medicao import medicao_no_pool
 import unittest
 from unittest.mock import Mock, patch
 
@@ -56,6 +59,8 @@ class RevisaoCodexMTests(unittest.TestCase):
                               patch.object(AN, "achar_claude", return_value="simulado"),
                               patch.object(AN, "instrucao_de", return_value="instrução sintética"),
                               patch.object(AN, "rodar_claude", side_effect=executar),
+                              (medicao_no_pool(AN, executar, saida) if arquivo == "medicao.json"
+                               else contextlib.nullcontext()),
                               patch.object(AN, "carimbar_revisao") as carimbar,
                               patch.object(AN.time, "time", return_value=inicio),
                               patch.object(AN.N, "modulo_resumo", return_value=Mock(formatar_numero=lambda _: numero)),
@@ -70,8 +75,11 @@ class RevisaoCodexMTests(unittest.TestCase):
                         self.assertEqual(painel.concluir.call_args.args[0].startswith("Concluído"), publica)
                         self.assertEqual(depois.call_count, int(publica))
                         self.assertEqual(carimbar.call_count, int(publica and arquivo == "revisao.json"))
-                        self.assertEqual(saida.read_text(encoding="utf-8") if saida.exists() else None,
-                                         gravar if publica else vigente)
+                        lido = saida.read_text(encoding="utf-8") if saida.exists() else None
+                        esperado = gravar if publica else vigente
+                        if arquivo == "medicao.json" and publica:   # o pool regrava o JSON publicado (indentado)
+                            lido, esperado = json.loads(lido), json.loads(esperado)
+                        self.assertEqual(lido, esperado)
 
     def test_c1_hm_usa_menor_cbr_salvo_troca_valida_ou_adocao_explicita(self):
         casos = (

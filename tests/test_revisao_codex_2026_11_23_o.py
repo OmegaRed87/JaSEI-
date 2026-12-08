@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+import contextlib
+from _pool_medicao import medicao_no_pool
 import unittest
 from unittest.mock import Mock, patch
 
@@ -144,6 +146,7 @@ class RevisaoCodexOTests(unittest.TestCase):
                 with (
                     patch.object(AN, "instrucao_de", return_value="instrução simulada"),
                     patch.object(AN, "rodar_claude", side_effect=rodar),
+                    medicao_no_pool(AN, rodar, arq),
                     patch.object(AN.N, "tarefa", SimpleNamespace(parar=False)),
                     patch.object(AN.N, "KILL", {"ativo": False}),
                     AN.RT.trava_processo(NUMERO),
