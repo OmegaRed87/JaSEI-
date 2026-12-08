@@ -801,7 +801,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
                      + ". Refaça a conferência técnica com eles e registre em \"historico\" o que mudou.")
     onde += aviso_injecao(pasta, argumento)              # 2026-11-05.8: texto do processo que parece ordem para IA
     instrucao = (texto.replace("$ARGUMENTS", argumento) + onde
-                 + "\n\nVocê está rodando sem terminal, a pedido do robô do Telegram. Não rode comandos nem "
+                 + "\n\n" + SEM_TERMINAL + " Não rode comandos nem "
                    f"a planilha (o robô cuida disso); só leia os arquivos e grave {grava}. "
                    "Quando o serviço segue `.claude/regras/pranchas.md`, `pranchas_conferidas.md` é sempre uma saída "
                    "autorizada na pasta do processo. No orçamento sem pasta de processo, grave o registro na pasta "
@@ -1486,6 +1486,20 @@ def _validar_origem_recorte(origem, raiz=None):
         raise ValueError("Entrada fora do recorte.")
 
 
+SEM_TERMINAL = "Você está rodando sem terminal, a pedido do robô do Telegram."
+# 2026-12-08.13: o Codex só lê arquivos pelo terminal; com "sem terminal / não rode comandos" ele desistia da minuta
+# (resposta automática do 3840-3: "o acesso aos arquivos locais exige terminal") e não gravava resultado.json.
+SO_LEITURA = ("Você está rodando a pedido do robô do Telegram. Para ler os arquivos, use só a sua ferramenta de "
+              "leitura ou comandos de leitura no terminal (cat, head, tail, grep -n, rg, ls); fora isso, não rode")
+
+
+def prompt_para_ia(prompt, pid):
+    """Gemini/Codex: troca a frase "sem terminal, não rode comandos" (escrita para o Claude) pela de só leitura."""
+    if pid not in AG.CONTAS:
+        return prompt
+    return prompt.replace(SEM_TERMINAL + " Não rode", SO_LEITURA)
+
+
 def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *,
                               painel=None, iniciais=None, insumos_json=None, orientacao_saida="", manual=False, slot=None):
     """Entrega candidatos para validação pelo chamador, com até uma troca antes do consumo."""
@@ -1532,7 +1546,7 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
             if pid in AG.CONTAS:
                 modelo = AG.modelo_de_ponta(pid, numero) or AG.modelo(pid)   # 2026-12-08.6: carimbo do modelo real
                 _, arquivos = AG.executar_tarefa(
-                    pid, numero, finalidade, prompt, [(p, p.name) for p in recorte.iterdir()],
+                    pid, numero, finalidade, prompt_para_ia(prompt, pid), [(p, p.name) for p in recorte.iterdir()],
                     saidas=saidas, iniciais=iniciais, painel=painel, modelo_configurado=modelo,
                     troca_so_antes=True, acesso_ok=acesso_ok)
                 USO_MODELO.conta, USO_MODELO.nome = pid, modelo
