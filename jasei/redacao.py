@@ -374,8 +374,17 @@ def responder_automatico(digitos, msg_id=None):
     if not pasta or not (pasta / "analise.json").exists():
         N.enviar("Este processo ainda não tem análise. Toque em 🧠 Analisar e, depois, em Responder.")
         return
-    if sei_unidades.ativa() == "GERAAM" and AN.e_modelo_de_ponta(pasta):   # 2026-12-08.16 (dono): modelo da medição
+    try:                                             # 2026-12-08.17 (dono): a triagem define o tipo de resposta
+        resposta = json.loads((pasta / "analise.json").read_text(encoding="utf-8")).get("resposta")
+    except (OSError, ValueError, AttributeError):
+        resposta = None
+    resposta = resposta if isinstance(resposta, dict) else {}
+    definida = any(resposta.get(k) for k in ("modelo_id", "tipo_sei", "motivo"))
+    if sei_unidades.ativa() == "GERAAM" and (resposta.get("modelo_id") == AN.MODELO_MEDICAO
+                                             or (not definida and AN.e_modelo_de_ponta(pasta))):   # .16: medição
         AN.responder_medicao(digitos, msg_id)
+        return
+    if resposta and responder_pela_analise(digitos, resposta, msg_id):
         return
     m = nova_minuta(digitos, "Resposta (a IA escolhe o tipo)", "redigir")
     m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.resolve()),
@@ -389,6 +398,53 @@ def responder_automatico(digitos, msg_id=None):
              "rascunho no SEI e mostro para você revisar e assinar.")
     N.editar(msg_id, aviso) if msg_id else N.enviar(aviso, html=True)
     pedir_orientacao(m)                              # 2026-11-01.1: a instrução vem antes da redação
+
+
+def responder_pela_analise(digitos, resposta, msg_id=None):
+    """2026-12-08.17 (dono): o documento vem do campo "resposta" da análise (modelo da unidade ou tipo do SEI); a IA
+    só redige. Devolve False quando a análise não define nada utilizável (aí a IA escolhe, como antes)."""
+    mod = next((x for x in PN.ler_modelos() if x.get("id") and x.get("id") == resposta.get("modelo_id")), None)
+    tipo_sei = str(resposta.get("tipo_sei") or "").strip()
+    if tipo_sei and not mod:                         # só tipo da lista oficial do SEI; fora dela, a IA escolhe
+        try:
+            lista = json.loads(ARQ_TIPOS_DOCUMENTO.read_text(encoding="utf-8")).get("tipos", [])
+        except Exception:
+            lista = []
+        tipo_sei = next((t for t in lista if t.lower() == TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei).lower()), "")
+        if not tipo_sei:
+            return False
+    motivo = str(resposta.get("motivo") or "").strip()
+    if not mod and not tipo_sei:
+        if resposta.get("modelo_id") or not motivo:
+            return False                             # modelo fora da lista: a IA escolhe
+        aviso = (f"📝 <b>Responder</b>\nA análise indica que a {sei_unidades.ativa()} não precisa produzir documento "
+                 f"agora: {N.esc(motivo)}\nSe quiser mesmo assim, use 📝 Produzir documento no cartão.")
+        N.editar(msg_id, aviso) if msg_id else N.enviar(aviso, html=True)
+        return True
+    m = nova_minuta(digitos, mod["nome"] if mod else tipo_sei, "redigir")
+    m.update({"automatica": True, "resposta_da_analise": {k: str(resposta.get(k) or "") for k in
+                                                          ("modelo_id", "tipo_sei", "destinatario", "motivo")}})
+    if resposta.get("destinatario"):
+        m["destinatario"] = str(resposta["destinatario"])
+    if mod:
+        tipo = mod.get("tipo_sei") or "Despacho"
+        m.update({"tipo_sei": TIPO_SEI_CORRIGIDO.get(tipo, tipo), "modelo": str(PN.PASTA_MODELOS / mod["arquivo"]),
+                  "modelo_id": mod["id"], "numerada": modelo_numerado(mod)})
+        if m["numerada"] or mod.get("nome_arvore"):
+            m["nome_arvore"] = mod.get("nome_arvore") or "Técnica {numero}"
+    else:
+        m["tipo_sei"] = tipo_sei
+    rv = arq_revisao(digitos)
+    if rv and rv.exists() and (ler_revisao(digitos) or {}).get("concluida_em"):
+        m["revisao_pendencias"] = str(rv)
+    gravar_minuta(m)
+    aviso = (f"📝 <b>Responder</b>\nA análise definiu: <b>{N.esc(m['tipo'])}</b>"
+             + (f" para {N.esc(resposta['destinatario'])}" if resposta.get("destinatario") else "")
+             + (f"\n{N.esc(motivo)}" if motivo else "")
+             + "\nA IA redige; se não houver nada a conferir, crio o rascunho no SEI para você revisar e assinar.")
+    N.editar(msg_id, aviso) if msg_id else N.enviar(aviso, html=True)
+    pedir_orientacao(m)
+    return True
 
 
 def ajustar_minuta_automatica(m):

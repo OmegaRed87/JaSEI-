@@ -148,6 +148,8 @@ A situação vai **só** em `documento_gerest` (o robô a mostra em "Situação 
 
 `provavel_resposta` (mostrado como **"Sugestão de resposta"**) traz só a resposta sugerida (tipo de ato, destino, conteúdo essencial), sem repetir a situação, e responde ao que a chefia mandou fazer à luz do que o interessado pediu. Se já há documento que atende, é o próximo passo (ex.: "Assinar o Despacho 564/2026 e remeter à GERAAM para liquidação"), e `pendencias` registra que falta encaminhar ou concluir; se atende em parte, o que acrescentar; se nada foi produzido, a resposta a elaborar.
 
+`resposta` (obrigatório em toda análise, inclusive na triagem) é o documento da resposta automática do robô, coerente com `provavel_resposta` (na triagem, pelo documento do pedido e pelo que a chefia mandou fazer; a análise completa confirma ou troca): o modelo da unidade que servir (a lista vem no pedido do robô) ou o tipo do SEI, o destinatário e o motivo; sem documento a produzir agora, `modelo_id` e `tipo_sei` vazios e o porquê em `motivo`.
+
 Processos com `"coluna": "Gerados"` foram criados na própria unidade: "pedido" é a demanda que originou o processo (ou a última solicitação registrada), e a sugestão de resposta é o próximo passo da unidade para dar andamento ou concluir.
 
 ## Pedidos de projeto, vistoria, órgãos judiciais ou de controle e pessoal
@@ -199,6 +201,7 @@ O robô preenche `unidade`. Campos opcionais: `prazo_externo` (quando houver qua
   "prazo_externo": {"orgao": "Ministério Público de Goiás", "documento": "Ofício 123/2026 (SEI 11700000)", "prazo": "AAAA-MM-DD ou null", "multa_diaria": 1000.0, "multa_desde": "AAAA-MM-DD ou null", "multa_teto": null, "trecho": "frase copiada do documento"},
   "pedido": "Interessado: quem pede, o quê e por quê. Chefia (Despacho N/AAAA): o que manda a unidade fazer. (2–4 frases)",
   "provavel_resposta": "tipo de ato (despacho, nota técnica, parecer, encaminhamento, diligência) e o conteúdo essencial",
+  "resposta": {"modelo_id": "id do modelo da unidade ou \"\"", "tipo_sei": "Despacho", "destinatario": "SEINFRA/SUPOSI", "motivo": "uma frase"},
   "fundamentacao": "dispositivos citados por extenso + trecho entre aspas + arquivo de origem",
   "competencia": "é da unidade? se não, para qual unidade e por quê (com artigo)",
   "pendencias": ["itens a conferir ou providenciar — só o que o servidor ou o interessado precisam fazer ou conferir; documento que você não leu (\"Ler o Despacho…\") NÃO é pendência: diga em \"confianca\" (🧮 e 📐 conforme as seções acima)"],

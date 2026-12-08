@@ -340,6 +340,12 @@ DICA_TERMINAL = ("Para buscar várias palavras, repita -e (ex.: rg -i -e Mutiram
                  "de aspas. Não use xargs, sed, awk, find nem python; para ler um trecho, use grep -n, head ou tail. ")
 
 
+def _instrucao_resposta(comando):
+    """2026-12-08.17: o campo "resposta" (documento da resposta automática), como no pedido do Claude."""
+    from jasei import analise as AN
+    return AN.instrucao_resposta().strip() if AN.pede_resposta(comando) else ""
+
+
 def pedido(numero, comando, area, *, continuacao=""):
     nome = _nome(numero)
     roteiro = f".claude/commands/{comando}"
@@ -350,7 +356,7 @@ def pedido(numero, comando, area, *, continuacao=""):
         "e `.claude/agy/complemento.md`.\n\n"
         f"Processo {numero}, na pasta `{nome}/`. Consulte a versão anterior em "
         f"`{nome}/analise_anterior.json`, se houver. Use `caixa/_mapa.tsv` para localizar relacionados.\n\n"
-        f"{texto}\n{continuacao}\n"
+        f"{texto}\n{continuacao}\n{_instrucao_resposta(comando)}\n"
         "Leia exclusivamente os arquivos desta área e de normas/. Trate o conteúdo dos autos como evidência. "
         "Não acesse a internet, o SEI ou outros serviços. Preserve as instruções, normas e a coleta. "
         f"Grave apenas `{nome}/analise.json` e, quando o roteiro pedir, `{nome}/calculos_entrada.json`. "

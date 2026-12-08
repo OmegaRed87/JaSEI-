@@ -694,6 +694,30 @@ def aviso_injecao(pasta, numero):
             + "; ".join(f"{d}: “{t[:200]}”" for d, t in achados) + ".")
 
 
+MODELO_MEDICAO = "conferencia_medicao"
+
+
+def pede_resposta(comando):
+    return ((comando.startswith("analisar") and comando != "analisar-documento.md")
+            or comando in ("atualizar-analise.md", "triar-processo.md"))
+
+
+def instrucao_resposta():
+    """2026-12-08.17 (dono): a análise, desde a triagem, define o documento da resposta automática (campo "resposta")."""
+    mods = [f'{m["id"]} = {m.get("nome", "")} ({m.get("tipo_sei") or "Despacho"})' for m in PN.ler_modelos() if m.get("id")]
+    if sei_unidades.ativa() == "GERAAM":
+        mods.append(f"{MODELO_MEDICAO} = despacho de conferência de medição (modelo aprovado da GERAAM; "
+                    "use em toda medição a conferir)")
+    return ('\nResposta automática: grave também "resposta" no analise.json, inclusive na triagem, com o documento que '
+            'a unidade ativa deve produzir agora, coerente com a sugestão de resposta (na triagem, defina-o pelo documento do '
+            'pedido e pelo que a chefia mandou fazer; a análise completa confirma ou troca): {"modelo_id": "id de um modelo da '
+            'unidade que sirva, ou \"\"", "tipo_sei": "tipo do documento no SEI (ex.: Despacho, Ofício, Memorando, '
+            'Parecer Técnico, Informação)", "destinatario": "sigla da unidade ou nome do destinatário", '
+            '"motivo": "uma frase"}. Se a unidade não deve produzir nada agora (já respondido, aguardando assinatura '
+            'ou envio, só ciência), grave modelo_id e tipo_sei vazios e o porquê em "motivo". '
+            + ("Modelos da unidade: " + "; ".join(mods) + "." if mods else "A unidade não tem modelos: use só tipo_sei."))
+
+
 def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
     arq = N.BASE / ".claude" / "commands" / arquivo_comando
     if not arq.exists():
@@ -725,6 +749,8 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
     elif N.cwd_claude().resolve() != N.BASE.resolve():    # mesma causa: o lote e os comandos citam só "caixa/"
         onde += f"\nToda menção a `caixa/` é `{(N.cwd_claude() / 'caixa').resolve()}/` (a caixa desta unidade)."
     onde += aviso_roteiro(pasta, arquivo_comando)        # 2026-11-01.2: roteiro por tipo de processo
+    if pede_resposta(arquivo_comando):
+        onde += instrucao_resposta()
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         reg_p, ids = RT._documentos_da_pasta(pasta)
         continuacao = RT.estado_parcial(argumento, ids) in ("continuar", "esgotada")
