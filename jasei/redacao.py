@@ -1257,6 +1257,57 @@ def _gerar_peca(digitos, i, nid):
         pedir_orientacao(m)
 
 
+MODELOS_DESPACHO_SAIDA = {"at_correcoes": "desp_corr", "termo": "desp_aprovacao"}
+
+
+def abrir_despacho_de_saida(digitos, mid_origem):
+    # 2026-12-08.6 (dono): relê sob a trava para criar um despacho por peça.
+    with RT.trava_processo(digitos):
+        origem = ler_minuta(mid_origem)
+        if not origem or origem.get("despacho_saida"):
+            return
+        modelo_id = MODELOS_DESPACHO_SAIDA.get(origem.get("modelo_id"))
+        mod = next((x for x in PN.ler_modelos() if x.get("id") == modelo_id), None) if modelo_id else None
+        if not mod:
+            return
+
+        numsei = origem.get("numero_sei")
+        numero_peca = origem.get("numero_peca")
+        documento = origem.get("documento_sei")
+        if modelo_id == "desp_corr":
+            peca = f"Análise Técnica {numero_peca or 'de correções'}"
+            pedido = "Use a Análise Técnica de correções recém-criada: "
+        else:
+            peca = "Termo" + (f" {numero_peca}" if numero_peca else "") + " de Aprovação de Projeto"
+            pedido = "Na lista de documentos do processo (processo/dados.json), localize o Termo recém-criado: "
+        pedido += peca + (f" (SEI {numsei})" if numsei else "")
+        if documento:
+            pedido += f", registrado como «{documento}»"
+        pedido += ". "
+        if modelo_id == "desp_aprovacao":
+            pedido += ("Localize também na lista o documento dos projetos assinados (nome como "
+                       "«Projeto ... - Assinado») e a Análise Técnica mais recente. ")
+        pedido += ("Preencha somente os campos variáveis do modelo. Substitua XX no Termo pelo seu número próprio, "
+                   "e todo o campo XX/202X ou XXX/202X na Análise Técnica pelo seu número com ano. "
+                   "Substitua XXXXXXXX pelo número SEI correspondente, entre os parênteses do modelo. "
+                   "Se faltar algum desses dados, use [CONFERIR: dado faltante] indicando qual. "
+                   "Troque INSERIR E-MAIL AQUI pelo e-mail do interessado ou empreendedor, buscado no requerimento, "
+                   "nos ofícios ou nos e-mails do processo. Se não o identificar com segurança, use "
+                   "[CONFERIR: e-mail do interessado]. Preserve o restante do texto e não acrescente parágrafos.")
+
+        m = nova_minuta(digitos, mod["nome"], "redigir")
+        m.update(tipo_sei=mod["tipo_sei"], modelo=str(PN.PASTA_MODELOS / mod["arquivo"]),
+                 modelo_id=modelo_id, pedido_usuario=pedido, automatica=True)
+        try:
+            gravar_minuta(m)
+            gravar_minuta({**origem, "despacho_saida": m["id"]})
+        except OSError:
+            descartar_minuta(m["id"])
+            raise
+    N.enviar("📤 Preparo agora o despacho de saída à SUPOSI.")
+    processar_minuta(m["id"], "Despacho de saída", depois=responder_depois_de_redigir)
+
+
 def pedir_numero_peca(m, depois="orientacao"):
     # 2026-12-06.6 (dono): número e instrução são uma só etapa para a peça nova.
     pendente = PJ.PARA_DOCUMENTO.get((N.chat_atual(), sei_unidades.ativa()))

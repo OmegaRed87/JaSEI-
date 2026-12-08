@@ -465,6 +465,9 @@ def depois_de_criar(digitos, mid):
            + ("" if x else "\n⚠️ <i>Não encontrei o documento na leitura do processo; baixe e assine pelo SEI.</i>\n")
            + "\n🧠 <b>Análise rápida</b>: atualizo a análise só com o que mudou (o documento novo), sem reler "
              "o processo inteiro. Quer?", html=True, botoes=CM._filtrar(linhas))
+    # 2026-12-08.6 (dono): prepara o despacho após oferecer baixar e assinar a peça.
+    if m.get("modelo_id") in RD.MODELOS_DESPACHO_SAIDA and not m.get("despacho_saida"):
+        N.em_thread(RT.depois_da_tarefa, RD.abrir_despacho_de_saida, digitos, mid)
 
 
 def analise_rapida(digitos):
