@@ -1056,7 +1056,7 @@ def _ler_outras_unidades(fila, *, noite, recuperacao_diurna, seguir_sem_sei=Fals
                 if avisado != hoje.isoformat():
                     N._gravar_json_atomico(arq, {"avisado": hoje.isoformat()})
                     sem_acesso.append(sigla)
-            elif codigo == 1:
+            elif codigo not in (2, 3, 4, 5, 6):         # 1, sinal (-15) ou outro: falhou só esta caixa
                 if not N.tarefa_interrompida():
                     N.enviar(f"⚠️ A leitura da caixa {sigla} falhou. Continuo com as próximas caixas.", chat=N.CHAT_ID)
                     fila.put((sigla, False, True))

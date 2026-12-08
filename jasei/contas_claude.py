@@ -648,6 +648,8 @@ def leitura_vale(pid, agora=None):
     virada, lido = _hora(u.get("semana_reinicia")), _hora(u.get("lido_em"))
     if virada and virada <= agora and not codex:
         return False
+    if codex and (u.get("semana_pct") or 0) >= 1 and virada and virada > agora:
+        return True                              # esgotada até a virada: reler só gastaria chamadas que falham
     validade = timedelta(minutes=15) if gemini and not codex else timedelta(hours=LEITURA_VELHA_H)
     return bool(lido) and not lido.tzinfo and agora - lido <= validade
 

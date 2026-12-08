@@ -217,6 +217,17 @@ class RodizioTests(unittest.TestCase):
                 self.assertIsNone(AG.ler_uso("codex"))       # sem sessão nenhuma: tenta uma chamada e segue sem uso
             minima.assert_called_once_with("codex")
 
+    def test_codex_esgotado_vale_ate_a_virada_sem_reler(self):
+        agora = datetime(2026, 12, 8, 5, 0)
+        uso = {"lido_em": "2026-12-07T20:56:39", "sessao_pct": 0.21, "sessao_reinicia": "2026-12-08T01:19:11",
+               "semana_pct": 1.0, "semana_reinicia": "2026-12-10T07:33:11", "email": "x@y", "org": "plus"}
+        with patch.object(CC, "ler", return_value={"uso": {"codex": uso}, "perfis": []}), \
+                patch.object(AG, "identidade", return_value={"email": "x@y"}):
+            self.assertTrue(CC.leitura_vale("codex", agora))
+            self.assertFalse(CC.leitura_vale("codex", datetime(2026, 12, 10, 8, 0)))   # virou: relê
+            uso["semana_pct"] = 0.5
+            self.assertFalse(CC.leitura_vale("codex", agora))                          # não esgotada: 6 h valem
+
     def test_uso_usa_grupo_do_modelo_agy(self):
         self.registro["modelos"] = {"agy2": "Claude Opus 5.5"}
         self.salvar()

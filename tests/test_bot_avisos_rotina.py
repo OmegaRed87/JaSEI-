@@ -67,6 +67,17 @@ class AvisosRotinaTests(unittest.TestCase):
             sei_bot.CM.rotina_outras_unidades(completa=True)
         self.assertEqual(vistos, [("GEREST", "GEREST"), ("GERCON", "GERCON")])
 
+    def test_leitura_morta_por_sinal_nao_pula_as_proximas(self):
+        vistos = []
+
+        def coleta(sigla, **kwargs):
+            vistos.append(sigla)
+            return (-15 if sigla == "GEREST" else 0), None
+        with patch.object(sei_bot.N, "CHAT_ID", 0), patch.object(sei_bot.CM, "coletar_unidade", side_effect=coleta), \
+             patch.object(sei_bot.CM, "analisar_novos_da_unidade"):
+            sei_bot.CM.rotina_outras_unidades(completa=True)
+        self.assertEqual(vistos, ["GEREST", "GERCON"])
+
     def test_unidade_sem_acesso_avisa_uma_vez(self):
         with patch.object(sei_bot.N, "CHAT_ID", 0), patch.object(sei_bot.CM, "coletar_unidade", return_value=(7, None)), \
              patch.object(sei_bot.CM, "analisar_novos_da_unidade") as analisar:
