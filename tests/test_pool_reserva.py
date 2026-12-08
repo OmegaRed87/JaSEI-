@@ -36,6 +36,17 @@ class ReservaDoPool(unittest.TestCase):
             self.assertEqual("claude", AN.escolher_motor(False, True, "rodizio", "agy"))   # Claude livre: fica nele
 
 
+class ProcessoQueEstourouClaude(unittest.TestCase):
+    def test_vai_para_gemini_mesmo_com_claude_livre(self):
+        gemini = [av("agy", pode=True, folga=0.1)]
+        with (patch.object(AN, "_avaliar_gemini_rodizio", return_value=(None, False, gemini)),
+              patch.object(CC, "ler", return_value={"perfis": [{"id": "conta3"}], "auto": True}),
+              patch.object(CC, "restricao", return_value=""),
+              patch.object(CC, "avaliar", return_value=av("conta3", pode=True, folga=0.5)),
+              patch.object(AN, "estourou_claude", return_value=True)):
+            self.assertEqual("agy", AN.escolher_motor(True, True, "rodizio", "agy", numero="26.18.000003840-3"))
+
+
 class TrocaDeOutroProcesso(unittest.TestCase):
     def test_ultima_troca_le_o_arquivo(self):
         with patch.object(CC, "trocou_em", 10.0), patch.object(CC, "ler", return_value={"trocou_em": 500.0}):

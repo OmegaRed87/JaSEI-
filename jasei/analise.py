@@ -1603,13 +1603,40 @@ def gemini_no_rodizio(*, so_gemini=False):
     return bool(_candidatas_gemini_rodizio())
 
 
-def escolher_motor(manual, minuciosa, modo, conta):
+def estourou_claude(numero, horas=12):
+    """2026-12-08.12 (dono): este processo esgotou a janela de uma conta do Claude nas últimas horas? (o 3840-3
+    esgotou a conta3 duas vezes no mesmo dia). Lê o fim do registro de eventos."""
+    if not numero:
+        return False
+    desde = (datetime.now() - timedelta(hours=horas)).isoformat(timespec="seconds")
+    alvo = f":{numero}\""
+    try:
+        with open(N.PASTA_LOGS / "eventos.jsonl", "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 3_000_000))
+            linhas = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return False
+    for linha in reversed(linhas):
+        if linha[7:26] < desde:
+            break
+        if '"tipo": "claude"' in linha and '"limite": true' in linha and alvo in linha:
+            return True
+    return False
+
+
+def escolher_motor(manual, minuciosa, modo, conta, numero=None):
     # 2026-12-04.2 (dono): o retorno no rodízio identifica a própria conta fora do Claude.
     if modo == "rodizio":
         agora, noite, gemini = _avaliar_gemini_rodizio()
         d = CC.ler()
         ids = [p["id"] for p in d["perfis"]] if d.get("auto") else [CC.ativo()]
         claude = [CC.avaliar(pid, agora, noite=noite) for pid in ids if not CC.restricao(pid, agora)]
+        if estourou_claude(numero):
+            # 2026-12-08.12 (dono): processo que esgotou uma conta do Claude vai para Gemini/Codex se houver
+            fora = [a for a in gemini if a["pode"]] or CC.reserva_do_pool(gemini, noite)
+            if fora:
+                return min(fora, key=CC._chave)["pid"]
         if not any(a["pode"] for a in gemini):
             # 2026-12-08.10 (dono): todo o pool no ritmo da semana e nenhum Claude livre → Gemini/Codex de maior folga
             reserva = [] if any(a["pode"] for a in claude) else CC.reserva_do_pool(gemini, noite)
@@ -1745,11 +1772,11 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         candidatas = _candidatas_gemini_rodizio()
         if not candidatas:
             return False, "reservada"
-        motor = (min(candidatas, key=CC._chave) if candidatas[0]["pode"] else candidatas[0])["pid"]   # reserva: maior folga
+        motor = min(candidatas, key=CC._chave)["pid"]
     else:
         motor = (pedido_ia["conta"] if pedido_ia else
                  "claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
-                 else escolher_motor(manual, minuciosa, modo, conta))
+                 else escolher_motor(manual, minuciosa, modo, conta, numero=numero))
     if (pedido_ia or modo == "rodizio") and motor in AG.CONTAS:
         conta = motor
     escolha = (dict(modelo_pedido=pedido_ia["modelo"], esforco=pedido_ia["esforco"]) if pedido_ia else {})

@@ -727,6 +727,7 @@ def avaliar(pid, agora=None, *, noite=True):
                 pass
         av["limite"], av["folga"] = limite, round(limite - w, 4)
     teto = N.TETO_JANELA_NOITE if noite else N.TETO_JANELA_DIA
+    av.update(janela=s, janela_fim=s_fim, teto_janela=teto, agora=agora)   # para a escolha (prazo_de_perda)
     if not gemini and _bloqueada_salva(pid, agora):
         av["motivo"] = "limite esgotado (bloqueio guardado)"
     elif noite and PULAR.get(pid, 0) > time.time():
@@ -770,12 +771,29 @@ def reserva_do_pool(avs, noite):
     primeiro. De noite vale o degrau (2026-12-04.10). O Claude segue a própria regra (menos_acima_do_teto)."""
     if noite:
         return []
-    return sorted((a for a in avs if a.get("ritmo") and a["pid"] in AG.CONTAS), key=lambda a: -a["folga"])
+    return sorted((a for a in avs if a.get("ritmo") and a["pid"] in AG.CONTAS), key=_chave)
+
+
+def prazo_de_perda(a, agora=None):
+    """2026-12-08.12 (dono): a escolha olha os 4 dados de cada conta (uso e virada da janela de 5 h e da semana).
+    Devolve quando a conta começa a perder cota se ficar parada: a virada da janela de 5 h já aberta e com sobra
+    até o teto, senão a virada da semana (se ainda sobra semana). Sem nada a perder: datetime.max."""
+    agora = agora or a.get("agora") or datetime.now()
+    prazos = []
+    s, fim = a.get("janela"), a.get("janela_fim")
+    if s and fim and fim > agora and s < (a.get("teto_janela") or 1.0) - MARGEM_FOLGA:
+        prazos.append(fim)                       # janela aberta com sobra: o que sobra nela some ao virar
+    w, virada = a.get("usado"), a.get("virada")
+    if virada and virada > agora and (w is None or w < 0.99):
+        prazos.append(virada)
+    return min(prazos, default=datetime.max)
 
 
 def _chave(a):
-    """Ordem da noite: reta final antes; depois a que vira a semana mais cedo; empate, a de maior folga."""
-    return (not a["reta"], a["virada"] or datetime.max, -(a["folga"] if a["folga"] is not None else 0.0))
+    """Ordem de uso (dia e noite): reta final antes; depois a que perde cota mais cedo (janela de 5 h aberta com
+    sobra antes de abrir janela nova; senão a que vira a semana primeiro); empate, a semana que vira antes e a de maior folga."""
+    return (not a.get("reta"), prazo_de_perda(a), a.get("virada") or datetime.max,
+            -(a["folga"] if a.get("folga") is not None else 0.0))
 
 
 def ordem(agora=None, *, incluir_gemini=False, noite=True):
