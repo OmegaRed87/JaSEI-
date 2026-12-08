@@ -30,6 +30,8 @@ class MensagemDoDiaTests(unittest.TestCase):
     def setUp(self):
         pasta = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.base = pasta
+        antes = dict(vars(N.ATUAL))          # o código grava ATUAL.chat = CHAT_ID (999 aqui) e vazava para outros testes
+        self.addCleanup(lambda: (vars(N.ATUAL).clear(), vars(N.ATUAL).update(antes)))
         self.cadastro = {"usuarios": {
             "101": {"nivel": "servidor", "nome": "Ana Silva", "matricula": "m123", "lotacao": "GEREST"},
             "102": {"nivel": "gerente", "nome": "Gerente Real", "lotacao": "GERCON", "extras": ["GEREST"]},

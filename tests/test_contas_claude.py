@@ -451,7 +451,8 @@ class PedidosDoDono26_11Tests(_Base):
         with patch.object(CC, "esgotada", side_effect=lambda *a, **k: "cheia" if estados[CC.ativo()] == "cheia" else ""), \
                 patch.object(CC, "usar", side_effect=usar), patch.object(Q, "ler_plano_auto", return_value=True), \
                 patch.object(CC.N, "enviar", return_value=101), patch.object(CC, "_bloqueada_salva", return_value=False), \
-                patch.object(CC, "ler_todas") as todas:
+                patch.object(CC, "ler_todas") as todas, \
+                patch.object(Q, "periodo_atual", return_value="geral"):   # de noite a troca segue o plano (outro teste)
             self.assertEqual("conta2", CC.trocar_se_esgotada())
         todas.assert_called_once()
 
