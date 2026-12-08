@@ -93,18 +93,19 @@ class TestRevisao14(unittest.TestCase):
             folha = {"documento": "Projeto (SEI 123456)", "folha": "1/2", "resultado": "confere"}
             entrada = gravar(pasta, "calculos_entrada.json", {"pranchas": [folha]})
             sei_calculos.rodar(entrada)
-            saida = {"abrangencia_pranchas": "integral", "pranchas": [folha]}
+            saida = {"processo": NUMERO, "abrangencia_pranchas": "integral", "pranchas": [folha]}
 
-            def extrair(*args, **kwargs):
-                gravar(pasta, entrada.name, saida)
-                return 0, ""
+            def extrair(*args, **kwargs):      # IA devolve o conteúdo; o robô valida e grava
+                return {entrada.name: json.dumps(saida), "pranchas_conferidas.md": "- folhas conferidas\n"}
 
             tarefa = MagicMock(parar=False)
             tarefa.ocupada.return_value = False
             with (patch.object(AN, "pasta_do_processo", return_value=pasta),
-                  patch.object(AN, "achar_claude", return_value="simulado"),
                   patch.object(AN, "instrucao_de", return_value="simulada"),
-                  patch.object(AN, "rodar_claude", side_effect=extrair) as rodar,
+                  patch.object(AN, "entradas_processo_avulso", return_value=[]),
+                  patch.object(AN, "escolher_slot_avulso", return_value="agy"),
+                  patch.object(AN, "metadados_ia_avulsa", return_value={}),
+                  patch.object(AN, "executar_arquivos_avulsos", side_effect=extrair) as rodar,
                   patch.object(AN.N, "modulo_resumo",
                                return_value=SimpleNamespace(formatar_numero=lambda _: NUMERO, ler_json=lambda _: {},
                                                                 limitar_itens=lambda t, i, *a, **k: "\n".join([t, *i]))),

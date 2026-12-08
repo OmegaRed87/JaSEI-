@@ -167,8 +167,10 @@ def candidatos_limpeza(agora=None):
     # (o processo parado não reabre o documento e a data não se renovava). Mesma regra do cache_pdf: só "em_caixa"
     # False libera; "ids" do estado são os documentos da árvore; o nome do anexo é o id (<id>.pdf, <id>_previa.pdf).
     na_caixa = set()
-    for a in (a for r in raizes for a in (r / "estado").glob("[0-9]*.json")):  # só estados de processo (agy_cota.json travava)
+    for a in (a for r in raizes for a in (r / "estado").glob("*.json") if not a.name.startswith("_")):
         e = ler_json(a, None)
+        if isinstance(e, dict) and not {"em_caixa", "ids", "numero"} & e.keys():
+            continue                     # não é estado de processo (ex.: agy_cota.json travava a limpeza toda noite)
         if not isinstance(e, dict) or (e.get("em_caixa") is not False and not isinstance(e.get("ids"), list)):
             # 2026-11-22.5: sem verificar o vínculo, conserva o cache compartilhado.
             print(f"Limpeza de anexos adiada: estado sem a lista de documentos em {a.parent.parent.name}/{a.name}.")
