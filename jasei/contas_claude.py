@@ -116,6 +116,14 @@ def ativo():
     return d["ativo"] if _perfil(d["ativo"], d) else d["perfis"][0]["id"]
 
 
+def ultima_troca():
+    """2026-12-08.10: hora da última troca, também a feita por outro processo (gravada no arquivo das contas)."""
+    try:
+        return max(trocou_em, float(ler().get("trocou_em") or 0))
+    except (TypeError, ValueError):
+        return trocou_em
+
+
 def nome(pid):
     if pid in AG.CONTAS:
         return AG.CONTAS[pid]["nome"]
@@ -306,7 +314,7 @@ def usar(pid, por="administrador"):
             if pid == antes:
                 return True, ""
             trocou_em = time.time()              # antes de gravar: chamada que pegar a conta nova não grava na antiga
-            d["ativo"] = pid
+            d["ativo"], d["trocou_em"] = pid, trocou_em
             _gravar(d)
         Q.conferir_conta(silencioso=silencioso)  # passa a cota guardada para a conta nova (e lê o uso dela)
         i, lc = identidade(pid), Q.ler_conta()
@@ -315,7 +323,7 @@ def usar(pid, por="administrador"):
             with TRAVA:                          # sem login, ou a cota não acompanhou a conta: volta à anterior
                 d = ler()
                 trocou_em = time.time()
-                d["ativo"] = antes
+                d["ativo"], d["trocou_em"] = antes, trocou_em
                 _gravar(d)
             Q.conferir_conta(silencioso=True)
             N.evento("conta_claude", etapa="usar_falhou", de=antes, para=pid, por=por)
@@ -729,6 +737,7 @@ def avaliar(pid, agora=None, *, noite=True):
             f", vira às {s_fim:%H:%M}" if s_fim else "")
     elif av["folga"] is not None and av["folga"] <= MARGEM_FOLGA:
         av["motivo"] = f"semana em {_pct(w)}, teto de agora {_pct(av['limite'])}"
+        av["ritmo"] = w < 0.99                   # só o ritmo da semana segura: serve de reserva do pool (reserva_do_pool)
     else:
         av["pode"] = True
     return av
@@ -753,6 +762,15 @@ def menos_acima_do_teto(agora, original):
     melhor = max(avs, key=lambda a: a["folga"])
     atual = next((a for a in avs if a["pid"] == original), None)
     return original if atual and atual["folga"] >= melhor["folga"] - MARGEM_FOLGA else melhor["pid"]
+
+
+def reserva_do_pool(avs, noite):
+    """2026-12-08.10 (dono): de dia, sem nenhuma conta abaixo do teto de ritmo da semana, o trabalho não para: segue
+    nas contas Gemini/Codex que só passaram do ritmo (janela de 5 h e cota de verdade ainda livres), a de maior folga
+    primeiro. De noite vale o degrau (2026-12-04.10). O Claude segue a própria regra (menos_acima_do_teto)."""
+    if noite:
+        return []
+    return sorted((a for a in avs if a.get("ritmo") and a["pid"] in AG.CONTAS), key=lambda a: -a["folga"])
 
 
 def _chave(a):

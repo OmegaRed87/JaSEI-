@@ -641,7 +641,7 @@ def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="ou
 def _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perfil=None):
     """Anota o consumo da chamada e a janela do plano: pela mensagem de limite (exata) ou pela 1ª chamada
     do robô (estimada). No limite: bloqueia novas chamadas até o reinício e mede o tamanho da janela/semana."""
-    if perfil is None and CC.trocou_em > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
+    if perfil is None and CC.ultima_troca() > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
         N.evento("cota", etapa="uso_de_conta_anterior_descartado", conta=CC.ativo(), chamada=tipo, consumo=custo, limite=limite)
         return
     ativa = perfil is None or perfil == CC.ativo()

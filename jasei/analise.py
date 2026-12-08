@@ -1345,7 +1345,9 @@ def _periodo_avulsa():
 
 def slot_avulso_permitido(pid, previsto=None, *, regra_manha=True):
     agora, noite = _periodo_avulsa()
-    if not CC.avaliar(pid, agora, noite=noite)["pode"]:
+    av = CC.avaliar(pid, agora, noite=noite)
+    if not av["pode"] and not (pid in AG.CONTAS and not noite      # 2026-12-08.10: reserva do pool (Gemini/Codex)
+                               and pid in [a["pid"] for a in _candidatas_gemini_rodizio() if not a["pode"]]):
         return False
     if pid in AG.CONTAS:
         return True
@@ -1381,7 +1383,10 @@ def escolher_slot_avulso(excluir=(), previsto=None, *, regra_manha=True):
             return ativo
         if slot_avulso_permitido(pid, previsto, regra_manha=regra_manha):
             return pid
-    return None
+    # 2026-12-08.10 (dono): ninguém abaixo do ritmo da semana → Gemini/Codex de maior folga, em vez de parar
+    reserva = [a for a in CC.reserva_do_pool(CC.ordem(agora, incluir_gemini=True, noite=noite), noite)
+               if a["pid"] not in excluir]
+    return reserva[0]["pid"] if reserva else None
 
 
 def executar_avulsa(slot, tentativa, previsto=None, *, regra_manha=True, max_tentativas=None):
@@ -1589,7 +1594,8 @@ def _avaliar_gemini_rodizio():
 def _candidatas_gemini_rodizio():
     if N.AGY_MODO != "rodizio":
         return []
-    return [a for a in _avaliar_gemini_rodizio()[2] if a["pode"]]
+    _agora, noite, avs = _avaliar_gemini_rodizio()
+    return [a for a in avs if a["pode"]] or CC.reserva_do_pool(avs, noite)
 
 
 def gemini_no_rodizio(*, so_gemini=False):
@@ -1601,11 +1607,13 @@ def escolher_motor(manual, minuciosa, modo, conta):
     # 2026-12-04.2 (dono): o retorno no rodízio identifica a própria conta fora do Claude.
     if modo == "rodizio":
         agora, noite, gemini = _avaliar_gemini_rodizio()
-        if not any(a["pode"] for a in gemini):
-            return "claude"
         d = CC.ler()
         ids = [p["id"] for p in d["perfis"]] if d.get("auto") else [CC.ativo()]
         claude = [CC.avaliar(pid, agora, noite=noite) for pid in ids if not CC.restricao(pid, agora)]
+        if not any(a["pode"] for a in gemini):
+            # 2026-12-08.10 (dono): todo o pool no ritmo da semana e nenhum Claude livre → Gemini/Codex de maior folga
+            reserva = [] if any(a["pode"] for a in claude) else CC.reserva_do_pool(gemini, noite)
+            return reserva[0]["pid"] if reserva else "claude"
         candidatas = [a for a in claude + gemini if a["pode"]]
         # 2026-12-04.21 (dono): ativa o perfil Claude escolhido antes de chamar a análise.
         for candidata in sorted(candidatas, key=CC._chave):
@@ -1737,7 +1745,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         candidatas = _candidatas_gemini_rodizio()
         if not candidatas:
             return False, "reservada"
-        motor = min(candidatas, key=CC._chave)["pid"]
+        motor = (min(candidatas, key=CC._chave) if candidatas[0]["pode"] else candidatas[0])["pid"]   # reserva: maior folga
     else:
         motor = (pedido_ia["conta"] if pedido_ia else
                  "claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
