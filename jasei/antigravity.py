@@ -209,6 +209,9 @@ def ler_uso(conta):
     return uso
 
 
+MODELO_SONDA_CODEX = "gpt-6-luna"
+
+
 def _chamada_minima_codex(conta):
     """Pergunta "OK" ao Codex no mesmo isolamento das análises; a sessão (com o rate_limits) fica na pasta do robô para a conta."""
     import tempfile
@@ -220,7 +223,7 @@ def _chamada_minima_codex(conta):
             (Path(tmp) / "normas").mkdir()
             env = {k: os.environ[k] for k in ("PATH", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
                    if k in os.environ}
-            escolhido = modelo(conta)
+            escolhido = MODELO_SONDA_CODEX     # 2026-12-08 (dono): o limite é da conta; a sonda não gasta o modelo de ponta
             argv = comando(conta, Path(tmp), "Responda apenas OK.", 90, modelo_pedido=escolhido)
             inicio = time.time()
             r = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=150)
