@@ -355,6 +355,20 @@ class AnexosNaCaixaTests(Base):
         apagar = sorted(p.name for cat, p in m.candidatos_limpeza() if cat == "anexos antigos guardados")
         self.assertEqual(["2.pdf", "4.pdf"], apagar)
 
+    def test_manutencao_apaga_so_copia_pesada_repetida_e_antiga(self):
+        from datetime import datetime
+        (self.tmp / "estado").mkdir()
+        for dia, procs in (("2026-10-01", ("P", "Q")), ("2026-10-02", ("P",)), ("2026-12-07", ("P",))):
+            for proc in procs:
+                pasta = self.tmp / "caixa" / dia / f"1_{proc}"
+                (pasta / "documentos").mkdir(parents=True)
+                for arq in ("processo_completo.txt", "dados.json", "analise.json"):
+                    (pasta / arq).write_text("x")
+        apagar = sorted(str(p.relative_to(self.tmp)) for cat, p in m.candidatos_limpeza(datetime(2026, 12, 8))
+                        if cat.startswith("cópias antigas"))
+        self.assertEqual(["caixa/2026-10-01/1_P/documentos", "caixa/2026-10-01/1_P/processo_completo.txt",
+                          "caixa/2026-10-02/1_P/documentos", "caixa/2026-10-02/1_P/processo_completo.txt"], apagar)
+
     def test_reaproveitar_do_cache_renova_a_data(self):
         arq = self.velho("7.pdf")
         (self.tmp / "cache_docs").mkdir()

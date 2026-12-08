@@ -7,6 +7,8 @@ Limpeza (só o que o robô recria ou não usa mais; nada da caixa, das análises
   • cache_pdf/   PDF do processo que saiu da unidade há mais de LIMPEZA_PDF_DIAS (se voltar, é baixado de novo);
   • caixa/*/<processo>/documentos/ do processo que saiu há mais de LIMPEZA_DOCUMENTOS_DIAS, em todos os dias
                 (análise, andamentos, dados.json, resumo e analises_docs ficam; se voltar, a coleta refaz a pasta);
+  • caixa/<dia>/<processo>/ com mais de LIMPEZA_COPIAS_DIAS: documentos/, processo_completo.txt e para_analise.txt
+                da cópia que um dia mais novo já tem (as cópias mais novas, os JSON, análises e correções ficam);
   • cache_anexos/ anexo guardado há mais de LIMPEZA_ANEXOS_DIAS sem ser renovado;
   • diagnostico/ arquivos de depuração com mais de LIMPEZA_DIAGNOSTICO_DIAS;
   • backup/      mantém os BACKUPS_MANTER mais novos e todos dos últimos BACKUPS_DIAS;
@@ -33,6 +35,8 @@ EVENTOS = BASE / "logs" / "eventos.jsonl"
 LIMPEZA_PDF_DIAS = 30
 LIMPEZA_DOCUMENTOS_DIAS = 30
 LIMPEZA_ANEXOS_DIAS = 60
+LIMPEZA_COPIAS_DIAS = 30      # 2026-12-08 (dono): prazo das cópias pesadas repetidas nas fotos diárias
+COPIAS_PESADAS = ("documentos", "processo_completo.txt", "para_analise.txt")
 LIMPEZA_DIAGNOSTICO_DIAS = 14
 LIMPEZA_SOBRAS_DIAS = 14
 BACKUPS_MANTER = 20
@@ -66,9 +70,9 @@ def tamanho(caminho, vistos=None):
     """Bytes de um arquivo ou pasta (hardlinks contados uma vez, como o du). Com vistos (dict inode->links vistos),
     o arquivo só conta quando o último link dele (entre dias e unidades) está sendo apagado."""
     p = Path(caminho)
-    if vistos is not None and p.is_dir():
+    if vistos is not None and (p.is_dir() or p.is_file()):
         total = 0
-        for arq in p.rglob("*"):
+        for arq in (p.rglob("*") if p.is_dir() else [p]):
             try:
                 st = arq.lstat()
             except OSError:
@@ -163,6 +167,25 @@ def candidatos_limpeza(agora=None):
             if docs.is_dir():
                 saida.append(("documentos de processos que saíram da unidade", docs))
 
+    # 2026-12-08 (dono): fotos diárias com mais de LIMPEZA_COPIAS_DIAS perdem só as cópias pesadas que um dia mais
+    # novo do mesmo processo também tem; a última cópia de cada processo (a do estado) fica inteira
+    corte = (agora - timedelta(days=LIMPEZA_COPIAS_DIAS)).strftime("%Y-%m-%d")
+    for r in raizes:
+        tem_mais_novo = set()                    # (processo, item) já visto num dia mais novo
+        for dia in sorted((r / "caixa").glob("????-??-??"), reverse=True):
+            if not dia.is_dir() or dia.is_symlink():
+                continue
+            for proc in dia.iterdir():
+                if not proc.is_dir() or proc.is_symlink() or not proc.name[:1].isdigit():
+                    continue
+                for item in COPIAS_PESADAS:
+                    alvo = proc / item
+                    if not alvo.exists() or alvo.is_symlink():
+                        continue
+                    if dia.name < corte and (proc.name, item) in tem_mais_novo:
+                        saida.append(("cópias antigas repetidas nas fotos diárias da caixa", alvo))
+                    tem_mais_novo.add((proc.name, item))
+
     # 2026-11-15 (revisão 2): anexo de documento de processo ainda na caixa de alguma unidade não sai pela idade
     # (o processo parado não reabre o documento e a data não se renovava). Mesma regra do cache_pdf: só "em_caixa"
     # False libera; "ids" do estado são os documentos da árvore; o nome do anexo é o id (<id>.pdf, <id>_previa.pdf).
@@ -205,7 +228,7 @@ def limpar(simular=False):
     vistos = {}
     for cat, p in candidatos_limpeza():
         try:
-            n = tamanho(p, vistos if p.name == "documentos" else None)
+            n = tamanho(p, vistos if p.name in COPIAS_PESADAS else None)
             if not simular:
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
             c = res["categorias"].setdefault(cat, [0, 0])
