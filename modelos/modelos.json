@@ -40,6 +40,13 @@
    "botao": "✏️ Desp. de correções",
    "tipo_sei": "Despacho",
    "arquivo": "despacho_correcoes.txt"
+  },
+  {
+   "id": "desp_aprovacao",
+   "nome": "Despacho · envio da aprovação",
+   "botao": "📤 Desp. de aprovação",
+   "tipo_sei": "Despacho",
+   "arquivo": "despacho_aprovacao.txt"
   }
  ]
 }
