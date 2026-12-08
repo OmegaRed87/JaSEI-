@@ -1858,6 +1858,20 @@ async def ler_documento(page, arvore, doc, estado, timeout=TIMEOUT_DOC, *, leve=
 INTERNO_SEI = re.compile(r"refer[êe]ncia:\s*processo", re.I)   # rodapé dos documentos internos
 
 
+def pdf_com_ocr_pendente(t):
+    if not t or t.get("tipo") != "pdf":
+        return False
+    texto = t.get("texto", "")
+    return texto.startswith(OCR_ADIADO) or ("[ocr parou" in texto[:600].lower() and ocr_disponivel())
+
+
+def pdf_local(t):
+    for campo in ("original", "previa"):
+        if t.get(campo) and (arq := Path(t[campo])).is_file():
+            return arq
+    return None
+
+
 def cache_valido(t, *, leve=False):
     """True se o texto em cache não precisa ser relido: documento interno assinado,
     anexo (PDF externo), digitalizado ou arquivo em formato não legível. Documento
@@ -1865,17 +1879,20 @@ def cache_valido(t, *, leve=False):
     if not t or t.get("assinado") is False:
         return False
     tipo, texto = t.get("tipo"), t.get("texto", "").lower()
-    if t.get("conversao_pendente") or (tipo == "pdf" and t.get("texto", "").startswith(OCR_ADIADO)):
+    if t.get("conversao_pendente"):
         return leve
-    if leve and tipo == "pdf" and "[ocr parou" in texto[:600]:
+    if leve and tipo == "pdf" and (t.get("texto", "").startswith(OCR_ADIADO) or "[ocr parou" in texto[:600]):
         return True                         # 2026-11-30: conserva o texto parcial do OCR já feito
+    if pdf_com_ocr_pendente(t):
+        try:
+            return pdf_local(t) is not None  # a coleta completa retoma o OCR no arquivo guardado
+        except OSError:
+            return False
     if tipo == "html" or (tipo == "pdf_processo" and INTERNO_SEI.search(texto)):
         return "assinado eletronicamente" in texto
     if tipo == "pdf" and fitz is not None and "pouco ou nenhum texto" in texto[:400] and not (
             t.get("original") or t.get("previa") or t.get("previa_tentada")):
         return False                         # digitalizado grande de antes da prévia: relido uma vez para ter as imagens
-    if tipo == "pdf" and ocr_disponivel() and "[ocr parou" in texto[:600]:
-        return False                         # 2026-11-30: OCR interrompido: relê e retoma das páginas que faltam
     if tipo == "pdf" and ocr_disponivel() and "pouco ou nenhum texto" in texto[:400] and "[desenho/prancha" not in texto[:400] \
             and "ocr" not in texto[:600]:
         return False                         # 2026-11-09.5: lido antes do OCR (ou sem marca de OCR tentado): relê uma vez
@@ -1906,6 +1923,44 @@ def ler_cache(doc_id):
         return None
 
 
+def completar_ocr_local(docs):
+    """Completa o OCR de anexos guardados e devolve os IDs que precisam ser baixados por erro de leitura local."""
+    falhas = set()
+    for doc in docs:
+        if doc["riscado"] or doc.get("pular") or documento_editavel(doc):
+            continue
+        i = doc["id"]
+        t = ler_cache(i)
+        if not pdf_com_ocr_pendente(t) or t.get("assinado") is False:
+            continue
+        try:
+            arq = pdf_local(t)
+            if arq is None:
+                continue
+            if _OCR_GASTO[0] >= OCR_SEGUNDOS_VARREDURA or _OCR_PROCESSO[0] >= OCR_SEGUNDOS_PROCESSO:
+                break                         # os registros pendentes ficam para a próxima coleta
+            print(f"      OCR local (sem baixar de novo): {doc['texto']}")
+            texto = pdf_para_texto(arq.read_bytes(), leve=False)
+            if texto.startswith(("[Erro ao ler PDF:", "[pypdf não instalado:")):
+                raise ValueError(texto)
+            gravar_json_atomico(BASE / "cache_docs" / f"{i}.json", {**t, "texto": texto})
+        except Exception as e:
+            falhas.add(i)
+            print(f"      (OCR local de {doc['texto']}: {e})")
+    return falhas
+
+
+def tem_ocr_local_pendente(docs):
+    """Verifica se algum PDF da última coleta ainda pode retomar o OCR pelo cache."""
+    for doc in docs:
+        if doc.get("tipo") != "pdf" or not (doc.get("original") or doc.get("previa")) or documento_editavel(doc):
+            continue
+        t = ler_cache(doc["id"])
+        if pdf_com_ocr_pendente(t) and cache_valido(t):
+            return True
+    return False
+
+
 def renovar_anexos(t):
     """2026-11-15 (revisão 2): anexo guardado reaproveitado ganha data nova (a limpeza apaga os parados há muito)."""
     for k in ("original", "previa"):
@@ -1916,10 +1971,10 @@ def renovar_anexos(t):
             pass
 
 
-def docs_pendentes(docs, *, leve=False):
+def docs_pendentes(docs, *, leve=False, falhas_ocr=()):
     """Documentos da árvore que precisam ser abertos no navegador."""
     return [d for d in docs if not d["riscado"] and not d.get("pular")
-            and (documento_editavel(d) or not cache_valido(ler_cache(d["id"]), leve=leve))]
+            and (documento_editavel(d) or d["id"] in falhas_ocr or not cache_valido(ler_cache(d["id"]), leve=leve))]
 
 
 def coletado_em_outra_caixa(docs):
@@ -1935,7 +1990,7 @@ def marcar_restrito_sem_leitura(reg, textos):
         reg["acesso_restrito"] = "sem acesso a nenhum documento"
 
 
-async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falharam=(), *, leve=False):
+async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falharam=(), *, leve=False, falhas_ocr=()):
     """Abre no navegador só os documentos sem cache válido; os demais vêm de cache_docs.
     rapido=True (processo fora da unidade ou restrito): espera menos e não repete.
     Em qualquer caso, se os primeiros documentos tentados não abrem e nenhum foi lido,
@@ -1946,7 +2001,7 @@ async def ler_um_a_um(page, arvore, numero, docs, estado, rapido=False, ja_falha
             textos[doc["id"]] = {"tipo": "cancelado", "texto": "[Documento cancelado no SEI.]"}
             continue
         t = ler_cache(doc["id"])
-        if not documento_editavel(doc) and cache_valido(t, leve=leve):
+        if doc["id"] not in falhas_ocr and not documento_editavel(doc) and cache_valido(t, leve=leve):
             textos[doc["id"]] = t
             renovar_anexos(t)
         elif doc.get("pular"):               # sem acesso já conhecido e nada mudou na árvore: não abre
@@ -2575,6 +2630,8 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
     atualizar_marcadores(pasta_proc, reg.get("documentos", []))   # antes de montar o para_analise e o processo_completo
     if not leve:
         gerar_imagens(reg, pasta_proc, maximo=maximo_imagens, integral=imagens_integrais)
+        if tem_ocr_local_pendente(reg.get("documentos", [])):
+            reg["leitura_pendente"] = True
     elif any(d.get("tipo") in ("pdf", "pdf_processo", "digitalizado", "imagem_ocr")
              or d.get("conversao_pendente") or d.get("formato") in FORMATOS_IMAGEM
              for d in reg.get("documentos", [])):
@@ -3469,10 +3526,12 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
     Na leve, guarda o PDF e os textos extraíveis, deixando o OCR e as conversões para outra coleta."""
     falharam = set(reg.get("_ids_falharam", []))
     numero = reg["numero"]
+    falhas_ocr = completar_ocr_local(docs) if ja_coletado and not leve else set()
     if rapido:
         motivo = "restrito/sigiloso" if reg.get("acesso_restrito") else "fora da caixa da unidade"
         print(f"      processo {motivo}: leitura rápida no navegador, sem gerar PDF")
-        textos = await ler_um_a_um(page, arvore, numero, docs, estado, rapido=True, ja_falharam=falharam, leve=leve)
+        textos = await ler_um_a_um(page, arvore, numero, docs, estado, rapido=True, ja_falharam=falharam,
+                                   leve=leve, falhas_ocr=falhas_ocr)
         sem = sum(1 for t in textos.values() if t.get("tipo") in ("sem_acesso", "nao_abriu"))
         reg["fonte_textos"] = f"navegador (leitura rápida, processo {motivo}): {sem} documento(s) sem acesso"
         marcar_restrito_sem_leitura(reg, textos)
@@ -3480,12 +3539,13 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             ler_digitalizados(textos, docs, numero)
         return arvore, textos
     if ja_coletado:
-        pend = docs_pendentes(docs, leve=leve)
+        pend = docs_pendentes(docs, leve=leve, falhas_ocr=falhas_ocr)
         if len(pend) <= MAX_DOCS_NAVEGADOR or not usar_pdf or any(map(documento_editavel, pend)):
             reaproveitados = len([d for d in docs if not d["riscado"]]) - len(pend)
             print(f"      já coletado antes: {reaproveitados} documento(s) do cache, "
                   f"{len(pend)} para abrir no navegador")
-            textos = await ler_um_a_um(page, arvore, numero, docs, estado, ja_falharam=falharam, leve=leve)
+            textos = await ler_um_a_um(page, arvore, numero, docs, estado, ja_falharam=falharam,
+                                       leve=leve, falhas_ocr=falhas_ocr)
             if not leve:
                 ler_digitalizados(textos, docs, numero)
             reg["fonte_textos"] = (f"navegador (incremental): {len(pend)} documento(s) aberto(s) agora, "
@@ -3505,11 +3565,17 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             if any(map(documento_editavel, docs)):
                 return await obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf,
                                           ja_coletado=True, leve=leve)
-            textos = {}
+            if not leve and not ja_coletado:
+                falhas_ocr = completar_ocr_local(docs)
+            textos, sem_cache = {}, set()
             for i in ids:
-                textos[i] = ler_cache(i) or m.get("fora", {}).get(i)   # cache truncado = sem cache (relê)
-            if all(t and t.get("assinado") is not False and (leve or not (t.get("conversao_pendente")
-                                       or t.get("texto", "").startswith(OCR_ADIADO))) for t in textos.values()):
+                t = ler_cache(i)
+                if not t:
+                    sem_cache.add(i)
+                textos[i] = t or m.get("fora", {}).get(i)   # cache truncado = sem cache (relê)
+            if not falhas_ocr and all(t and t.get("assinado") is not False and (leve or not (
+                    t.get("conversao_pendente") or (pdf_com_ocr_pendente(t) and (i in sem_cache or not cache_valido(t)))))
+                    for i, t in textos.items()):
                 for t in textos.values():
                     renovar_anexos(t)
                 reg["fonte_textos"] = f"PDF do processo de {m['gerado_em'][:10]} (sem mudanças desde então)"
@@ -3539,7 +3605,7 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
                 print(f"      tentando no navegador os {len(fora)} documento(s) fora do PDF")
                 arvore = await reabrir(page, numero, estado)
                 extra = await ler_um_a_um(page, arvore, numero, fora, estado, rapido=bool(reg.get("acesso_restrito")),
-                                          ja_falharam=falharam, leve=leve)
+                                          ja_falharam=falharam, leve=leve, falhas_ocr=falhas_ocr)
                 for i, t in extra.items():
                     if t.get("tipo") in LIDOS or t.get("tipo") == "sem_acesso" or t.get("desenho") or t.get("original") or t.get("conversao_pendente"):
                         textos[i] = t
@@ -3555,7 +3621,8 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
             print(f"      PDF do processo falhou ({e}); lendo documento por documento")
             reg["observacao"] = (reg.get("observacao", "") + f" PDF falhou: {e}.").strip()
             arvore = await reabrir(page, numero, estado)
-    textos = await ler_um_a_um(page, arvore, numero, docs, estado, ja_falharam=falharam, leve=leve)
+    textos = await ler_um_a_um(page, arvore, numero, docs, estado, ja_falharam=falharam,
+                               leve=leve, falhas_ocr=falhas_ocr)
     reg["fonte_textos"] = "documento por documento"
     return arvore, textos
 
@@ -4129,7 +4196,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
     # Assinatura feita pelo robô (já registrada no cartão) não é novidade: não dispara nova análise.
     so_processuais = [c for c in chaves if "atribu" not in c.lower()
                       and not ((m_ := ASSINADO_DOC.search(c)) and m_.group(1) in assinados_robo)]
-    completar_leitura = bool(prev_dados.get("leitura_pendente")) and not leve
+    completar_leitura = not leve and (prev_dados.get("leitura_pendente")
+                                      or tem_ocr_local_pendente(prev_dados.get("documentos", [])))
     editaveis = {d["id"] for d in docs if documento_editavel(d)}
     reler = completar_leitura or bool(editaveis)
     pendentes_descartados = False
