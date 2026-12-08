@@ -92,17 +92,21 @@ class RevisaoCodexOTests(unittest.TestCase):
 
                 def rodar(*args, **kwargs):
                     travada.append(AN.RT.trava_processo(NUMERO).locked())
-                    base = json.loads(arq.read_text())
-                    arq.write_text(json.dumps({**base, "itens": itens, "valores": valores, "alertas": []}))
+                    self.assertEqual(arq.read_bytes(), anterior)
                     tarefa.parar = parar
-                    return codigo, ""
+                    if codigo:
+                        raise ValueError("Falha simulada.")
+                    return {"resultado.json": json.dumps({"itens": itens, "valores": valores, "alertas": []})}
 
                 with (
                     patch.object(gercon.sei_unidades, "raiz", return_value=raiz),
                     patch.object(gercon, "ler_pacote", return_value=None),
-                    patch.object(AN, "achar_claude", return_value="simulado"),
+                    patch.object(AN, "pasta_do_processo", return_value=None),
+                    patch.object(AN, "acesso_processo_avulso", return_value=True),
                     patch.object(AN, "instrucao_de", return_value="instrução simulada"),
-                    patch.object(AN, "rodar_claude", side_effect=rodar),
+                    patch.object(AN, "executar_arquivos_avulsos", side_effect=rodar),
+                    patch.object(AN, "metadados_ia_avulsa", return_value={}),
+                    patch.object(AN.N, "tarefa_interrompida", side_effect=lambda: tarefa.parar),
                     patch.object(AN.N, "tarefa", tarefa),
                     patch.object(AN.N, "KILL", {"ativo": False}),
                     patch.object(AN.N, "Painel", return_value=painel),

@@ -58,19 +58,19 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
                 alvo.write_text(anterior, encoding="utf-8")
 
                 def responder(*args, **kwargs):
-                    if novo is not None:
-                        alvo.write_text(novo, encoding="utf-8")
-                    return codigo, ""
+                    if codigo or novo is None:
+                        raise ValueError("Falha simulada.")
+                    return json.loads(novo)
 
                 montagem = Mock()
                 montagem.pedir_sugestoes.return_value = alvo
                 montagem.validar_sugestoes.side_effect = lambda sug, _: sug
                 with (patch.object(G, "_montagem", return_value=montagem),
                       patch.object(G, "_precos_por_regime", side_effect=lambda sug, _: sug),
-                      patch.object(G.AN, "achar_claude", return_value="simulado"),
-                      patch.object(G.AN, "instrucao_de", return_value="pedido de teste"),
-                      patch.object(G.AN, "rodar_claude", side_effect=responder),
-                      patch.object(G.N.tarefa, "parar", parar),
+                      patch.object(G.N, "Painel"),
+                      patch.object(G.N, "tarefa_interrompida", return_value=parar),
+                      patch.object(G.AN, "metadados_ia_avulsa", return_value={}),
+                      patch.object(G, "_sugestoes_orcamento", side_effect=responder),
                       patch.dict(G.N.KILL, ativo=False)):
                     obtido = G.sugestoes_do_claude(Path(tmp), {})
                 if codigo == 0 and not parar and novo == valido:

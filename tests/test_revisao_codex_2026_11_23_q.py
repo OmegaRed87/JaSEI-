@@ -82,24 +82,19 @@ class TestRevisaoCodex20261123Q(unittest.TestCase):
             arq.write_text(json.dumps(anterior))
             entregar = Mock()
 
-            def falhar(*args, vigente, **_):
+            def falhar(*args, **_):
                 rd.tratar_botao_minuta("mxs", "1_1", 42)
                 rd.N.editar.assert_called_once_with(42, "✖️ Minuta descartada.")
                 self.assertFalse(arq.exists())
-                vigente.restaurar()      # restauração feita pelo executor antes de devolver a falha
-                self.assertFalse(arq.exists())
-                return 1, "falha simulada"
+                raise ValueError("Falha simulada")
 
             with (
                 patch.object(rd, "pasta_minutas", return_value=arq.parent),
-                patch.object(rd.AN, "achar_claude", return_value="simulado"),
-                patch.object(rd.AN, "instrucao_de", return_value="instrução simulada"),
-                patch.object(rd.AN, "rodar_claude", side_effect=falhar),
+                patch.object(rd, "_redigir_avulsa", side_effect=falhar),
                 patch.object(rd.N, "editar"),
                 patch.object(rd.N, "Painel"),
                 patch.object(rd.N, "tarefa", Mock(ocupada=Mock(return_value=False), parar=False)),
                 patch.object(rd.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
-                patch.object(rd.Q, "explicar_claude", return_value="Falha simulada"),
             ):
                 rd.processar_minuta("1_1", "Ajustar minuta", entregar)
             self.assertFalse(arq.exists())

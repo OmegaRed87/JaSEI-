@@ -390,9 +390,6 @@ def _redigir_peca_pacote(digitos, pac, em_redacao):
 def pre_parecer(digitos, modalidade=""):
     """🔎 Confere a instrução (e as minutas do pacote, se houver) contra o checklist da modalidade e o banco de
     exigências (.claude/commands/pre-parecer.md) e mostra o que falta."""
-    if not AN.achar_claude():
-        N.enviar("❌ O Claude não está disponível agora, então não consigo fazer o pré-parecer. Avise o administrador.")
-        return
     arq = sei_unidades.raiz() / "minutas" / "licitacao" / f"{digitos}_preparecer.json"
     arq.parent.mkdir(parents=True, exist_ok=True)
     pac = ler_pacote(digitos) or {}
@@ -407,30 +404,17 @@ def pre_parecer(digitos, modalidade=""):
         try:
             with RT.trava_processo(numero):
                 vigente = RT.SaidaVigente(arq)
-                mensagem = None
                 try:
-                    N._gravar_json_atomico(arq, base)
-                    insumos = RT.SaidaVigente(arq)   # repõe a base se rodar_claude repetir a tentativa
-                    instrucao = AN.instrucao_de("pre-parecer.md", f"{numero} {arq}")
-                    codigo, saida = AN.rodar_claude(instrucao, painel, vigente=insumos, finalidade="conferencia")  # 2026-12-06.8 (dono)
-                    interrompida = N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
-                    if codigo or interrompida:
-                        erro = Q.explicar_claude(codigo or 1, saida)
-                    else:
-                        try:
-                            r = json.loads(arq.read_text(encoding="utf-8")) if insumos.mudou() else None
-                        except (OSError, ValueError):
-                            r = None
-                        if _pre_parecer_valido(r):
-                            mensagem = texto_pre_parecer(numero, r)
-                        else:
-                            erro = "A tarefa terminou sem gravar um pré-parecer válido e completo."
-                finally:
-                    if mensagem is None:
-                        vigente.restaurar()
-            if mensagem is None:
-                painel.concluir(erro, "⚠️")
-                return
+                    r = _pre_parecer_avulso(numero, base, painel)
+                    mensagem = texto_pre_parecer(numero, r)
+                    N._gravar_json_atomico(arq, r)
+                except (OSError, ValueError) as erro:
+                    vigente.restaurar()
+                    painel.concluir(str(erro), "⚠️")
+                    return
+                except BaseException:
+                    vigente.restaurar()
+                    raise
             painel.concluir("Pré-parecer pronto: o resultado está na mensagem abaixo.")
             N.enviar(mensagem, html=True)
         finally:
@@ -441,16 +425,53 @@ def pre_parecer(digitos, modalidade=""):
     N.em_thread(alvo, _entregar_tarefa=True)
 
 
+def _pre_parecer_avulso(numero, base, painel):
+    pasta = AN.pasta_do_processo(numero)
+    entradas = AN.entradas_processo_avulso(numero, pasta)
+    entradas.append((N.BASE / "modelos/gercon/guias", "modelos/gercon/guias", N.BASE))
+    aprendidas = "estado/banco_exigencias_aprendidas.md"
+    entradas.append((sei_unidades.raiz() / aprendidas, aprendidas, sei_unidades.raiz()))
+    insumo = {**base, "minutas": []}
+    for nome in base["minutas"]:
+        arquivo = Path(nome)
+        if arquivo.parent != RD.pasta_minutas() or arquivo.name.split("_", 1)[0] != so_digitos(numero):
+            raise ValueError("Minuta fora do recorte do pré-parecer.")
+        relativo = f"minutas/{arquivo.name}"
+        entradas.append((arquivo, relativo, RD.pasta_minutas()))
+        insumo["minutas"].append(relativo)
+    instr = AN.instrucao_de("pre-parecer.md", f"{numero} insumos.json", pasta, recorte=True)
+    arquivos = AN.executar_arquivos_avulsos(numero, instr, "conferencia", entradas, ("resultado.json",),
+                                           painel=painel, insumos_json={"insumos.json": insumo},
+                                           orientacao_saida="Leia modalidade e minutas em insumos.json.")
+    r = json.loads(arquivos["resultado.json"])
+    if not _pre_parecer_valido(r) or N.tarefa_interrompida():
+        raise ValueError("A tarefa terminou sem gravar um pré-parecer válido e completo.")
+    r["minutas"] = base["minutas"]
+    if base["modalidade"]:
+        r["modalidade"] = base["modalidade"]
+    return {**r, **AN.metadados_ia_avulsa()}
+
+
+
 def _pre_parecer_valido(r):
     if not isinstance(r, dict):
         return False
+    for k in ("valores", "pranchas", "feito_em", "modalidade", "modalidade_motivo", "resumo"):
+        if r.get(k) is None:
+            r.pop(k, None)
     itens = r.get("itens")
     valores = r.get("valores", [])
+    if isinstance(valores, list):
+        for v in valores:
+            if isinstance(v, dict) and v.get("valor") is None:
+                v.pop("valor", None)
     return (isinstance(itens, list) and bool(itens)
             and all(isinstance(i, dict) and i.get("situacao") in ("ok", "falta", "conferir")
                     and isinstance(i.get("exigencia"), str) and bool(i["exigencia"].strip()) for i in itens)
             and isinstance(valores, list)
-            and all(isinstance(v, dict) and isinstance(v.get("valor", ""), str) for v in valores))
+            and all(isinstance(v, dict) and isinstance(v.get("valor", ""), str) for v in valores)
+            and all(isinstance(r.get(k, ""), str) for k in ("feito_em", "modalidade", "modalidade_motivo", "resumo"))
+            and isinstance(r.get("pranchas", []), list))
 
 
 def texto_pre_parecer(numero, r, limite=12):   # 12 de cada grupo cabem numa mensagem (2026-11-26.8)
@@ -459,6 +480,8 @@ def texto_pre_parecer(numero, r, limite=12):   # 12 de cada grupo cabem numa men
     conferir = [i for i in itens if i.get("situacao") == "conferir"]
     ok = [i for i in itens if i.get("situacao") == "ok"]
     linhas = ["🔎 <b>Pré-parecer</b>", "", str(N.identificacao_processo(numero))]
+    if rotulo := AN.rotulo_ia_avulsa(r):
+        linhas.append(f"🤖 {N.esc(rotulo)}")
     linhas += (["", f"⚖️ {N.esc(r['modalidade'])}"] if r.get("modalidade") else []) + [
               "", f"❌ Falta: {len(falta)}", f"⚠️ A conferir: {len(conferir)}", f"✅ Ok: {len(ok)}", ""]
     for marca, grupo in (("❌", falta), ("⚠️", conferir)):
@@ -659,30 +682,65 @@ def sugestoes_do_claude(dir_rev, data_base):
     """Itens e códigos que a planilha-modelo não cobre (.claude/commands/orcar-projeto.md), validados no índice."""
     M = _montagem()
     alvo = M.pedir_sugestoes(dir_rev, data_base)
-    if not AN.achar_claude():
-        return {}
     vigente = RT.SaidaVigente(alvo)
+    painel = N.Painel("Sugestões para o orçamento", "📐")
     publicado = False
     try:
-        instrucao = AN.instrucao_de("orcar-projeto.md", f"{dir_rev / 'sugestoes_pedido.json'} {alvo}")
-        codigo, saida = AN.rodar_claude(instrucao, vigente=vigente, finalidade="conferencia")  # 2026-12-06.8 (dono)
-        if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida) or not vigente.mudou():
-            return {}
-        try:
-            sug = json.loads(alvo.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
+        sug = _sugestoes_orcamento(dir_rev, painel)
+        if isinstance(sug, dict):
+            for k in ("premissas", "pranchas", "resumo"):
+                if sug.get(k) is None:
+                    sug.pop(k, None)
         if (not isinstance(sug, dict) or not isinstance(sug.get("itens_sugeridos"), list)
                 or not all(isinstance(i, dict) and isinstance(i.get("descricao"), str) and i["descricao"].strip()
-                           for i in sug["itens_sugeridos"])):
-            return {}
+                           for i in sug["itens_sugeridos"])
+                or not all(isinstance(sug.get(k, []), list) and all(isinstance(i, dict) for i in sug.get(k, []))
+                           for k in ("premissas", "pranchas"))
+                or not isinstance(sug.get("resumo", ""), str)
+                or N.tarefa_interrompida()):
+            raise ValueError("A tarefa terminou sem gravar sugestões válidas para o orçamento.")
         sug = _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
+        sug.update(AN.metadados_ia_avulsa())
         N._gravar_json_atomico(alvo, sug, indent=1)
         publicado = True
+        painel.concluir("Sugestões conferidas.")
         return sug
+    except (OSError, ValueError) as erro:
+        painel.concluir(str(erro), "⚠️")
+        return {}
     finally:
         if not publicado:
             vigente.restaurar()
+
+
+def _sugestoes_orcamento(dir_rev, painel):
+    import sei_tabelas
+
+    numero = dir_rev.parent.name
+    if not AN.acesso_processo_avulso(numero):
+        raise ValueError(AN.US.NEGADO_RESTRITO)
+    pasta = AN.pasta_do_processo(numero)
+    pedido = json.loads((dir_rev / "sugestoes_pedido.json").read_text(encoding="utf-8"))
+    indices = []
+    entradas = AN.entradas_processo_avulso(numero, pasta) + [
+        (dir_rev / nome, nome, dir_rev) for nome in ("levantamento.json", "resultado.json")
+    ]
+    for nome in pedido.get("indices", []):
+        arquivo = Path(nome)
+        if arquivo.parent != sei_tabelas.INDICE:
+            raise ValueError("Índice fora do recorte do orçamento.")
+        if arquivo.is_file():
+            relativo = f"tabelas/indice/{arquivo.name}"
+            indices.append(relativo)
+            entradas.append((arquivo, relativo, sei_tabelas.INDICE))
+    pedido.update(indices=indices, levantamento="levantamento.json")
+    if "resultado" in pedido:
+        pedido["resultado"] = "resultado.json"
+    instrucao = AN.instrucao_de("orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", pasta, recorte=True)
+    arquivos = AN.executar_arquivos_avulsos(
+        numero, instrucao, "conferencia", entradas, ("sugestoes.json",), painel=painel,
+        insumos_json={"sugestoes_pedido.json": pedido})
+    return json.loads(arquivos["sugestoes.json"])
 
 
 def _brl(v):
@@ -807,6 +865,8 @@ def texto_alertas_completo(numero, r):
 def texto_orcamento(numero, r, sug=None):
     l = ([N.esc(r["escopo_texto"])] if r.get("escopo_texto") else []) + [
          f"📐 <b>Orçamento R{r['rev']}</b>\n", N.identificacao_processo(numero)]
+    if rotulo := AN.rotulo_ia_avulsa(sug or {}):
+        l.append(f"🤖 Sugestões de {N.esc(rotulo)}")
     l += (["", f"📐 <b>{N.esc(r['obra'])}</b>"] if r.get("obra") else []) + [
          "", f"💰 Onerado: <b>{_brl(r.get('total_onerado'))}</b>", f"💰 Desonerado: <b>{_brl(r.get('total_desonerado'))}</b>",
          "", f"🔎 {N.plural(r.get('divergencias', 0), 'divergência')} com o projetista (aba DIVERGÊNCIAS)",

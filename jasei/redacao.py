@@ -263,14 +263,15 @@ def redacao_em_andamento(mid):
 @FP.pesado("redação de minuta", identidade=lambda mid, *args, **kwargs: mid,
            processo=lambda mid, *args, **kwargs: (ler_minuta(mid) or {}).get("numero", ""), botao="px:")
 def processar_minuta(mid, titulo, depois=None):
-    """Chama o Claude Code para redigir, revisar ou ajustar a minuta (com barra). depois(mid): o que fazer com o texto
+    """Usa a IA disponível para redigir, revisar ou ajustar a minuta. depois(mid): o que fazer com o texto
     pronto (padrão: mostrar a minuta)."""
+    arq_minuta = caminho_minuta(mid)
+    if arq_minuta.is_symlink():
+        N.enviar("⚠️ Minuta fora do recorte.")
+        return
     m = ler_minuta(mid)
     if not m:
         N.enviar("❌ Não encontrei a minuta. Veja as minutas recentes em /minutas.")
-        return
-    if not AN.achar_claude():
-        N.enviar(AN.aviso_claude_indisponivel(), html=True)
         return
     painel = N.Painel(titulo, "📝")
     painel.atualizar(None, etapa="🧠 A IA está redigindo o texto…",
@@ -286,46 +287,37 @@ def processar_minuta(mid, titulo, depois=None):
         def __exit__(self, *_):
             _REDACOES_ATIVAS.pop(self.arq, None)
             if self.descartada:
-                # O executor ainda pode ter gravado depois do descarte.
+                # Cobre o descarte que coincidir com a publicação pelo robô.
                 self.arq.unlink(missing_ok=True)
 
         def restaurar(self):
             if not self.descartada:
                 return super().restaurar()
 
-    arq_minuta = caminho_minuta(mid)
-
     def alvo():
         try:
             with RT.trava_processo(m["numero"]), _SaidaMinuta(arq_minuta) as vigente:
-                arq = vigente.arq
                 anterior = ler_minuta(mid)
                 if not anterior:
                     painel.concluir("A minuta não foi encontrada.", "⚠️")
                     return
                 antes = anterior.get("texto", "")
-                instr = AN.instrucao_de("redigir-documento.md", f"{m['numero']} {arq}")
                 try:
-                    codigo, saida = AN.rodar_claude(instr, painel, vigente=vigente, finalidade="redacao")  # 2026-12-06.8 (dono)
+                    novo = _redigir_avulsa(anterior, painel)
                     if vigente.descartada:
                         painel.concluir("Minuta descartada.")
                         return
-                    if codigo or N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida):
-                        vigente.restaurar()
-                        painel.concluir(Q.explicar_claude(codigo or 1, saida), "⚠️")
+                    if vigente.mudou():
+                        painel.concluir("A minuta mudou durante a redação. Abra a versão atual.", "⚠️")
                         return
-                    novo = ler_minuta(mid) if vigente.mudou() else None
-                    texto = novo.get("texto") if isinstance(novo, dict) else None
-                    if (not isinstance(texto, str) or novo.get("id") != mid
-                            or novo.get("numero") != anterior["numero"]):
-                        vigente.restaurar()
-                        painel.concluir("A tarefa terminou sem gravar uma minuta válida.", "⚠️")
-                        return
-                    if not texto.strip() and anterior.get("escolher_tipo"):
+                    texto = novo["texto"]
+                    if not texto.strip() and not antes and anterior.get("escolher_tipo"):
                         alertas = novo.get("alertas")
                         if isinstance(alertas, list):
                             motivo = "; ".join(x.strip() for x in alertas[:2] if isinstance(x, str) and x.strip())
                             if motivo:
+                                novo["status"] = "rascunho"
+                                gravar_minuta(novo)
                                 painel.concluir(f"A IA concluiu que não há resposta a redigir agora: {motivo}", "ℹ️")
                                 return
                     if not texto.strip() or texto == antes or not isinstance(novo.get("versoes", []), list):
@@ -334,11 +326,14 @@ def processar_minuta(mid, titulo, depois=None):
                         return
                     if novo.get("html") == anterior.get("html"):
                         novo.pop("html", None)
-                    novo["modelo"] = AN.modelo_para(instr)  # o 🧭 semanal compara por modelo
                     if antes:
                         novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
                     novo["status"] = "rascunho"
                     gravar_minuta(novo)
+                except (OSError, ValueError) as erro:
+                    vigente.restaurar()
+                    painel.concluir("Minuta descartada." if vigente.descartada else str(erro), "⚠️")
+                    return
                 except BaseException:
                     vigente.restaurar()
                     raise
@@ -583,6 +578,97 @@ def linhas_conformidade(m):
     return linhas
 
 
+def _redigir_avulsa(anterior, painel):
+    numero = anterior["numero"]
+    pasta = AN.pasta_do_processo(numero)
+    entradas = AN.entradas_processo_avulso(numero, pasta)
+    modelos = PN.PASTA_MODELOS
+    unidade = sei_unidades.ativa().lower()
+    entradas += [(p, Path("modelos") / p.name, modelos) for p in modelos.glob("*")
+                 if not p.is_symlink() and (p.is_file() or p.name in ("exemplos", unidade))]
+    insumo = dict(anterior)
+
+    def _modelo_relativo(valor):
+        caminho = Path(valor)
+        if caminho.is_absolute():
+            raiz_modelos = modelos if caminho.is_relative_to(modelos) else modelos.resolve()
+            caminho = caminho.relative_to(raiz_modelos)
+        elif caminho.parts and caminho.parts[0] == "modelos":
+            caminho = caminho.relative_to("modelos")
+        if ".." in caminho.parts or (len(caminho.parts) > 1 and caminho.parts[0] not in (unidade, "exemplos")):
+            raise ValueError("Modelo fora do recorte da unidade.")
+        return str(Path("modelos") / caminho)
+
+    modelo = anterior.get("modelo")
+    if modelo and re.fullmatch(r"(?:claude-)?(?:opus|sonnet|haiku|fable)[\w.-]*", modelo):
+        # Minutas antigas reutilizavam "modelo" para o nome da IA depois da primeira redação.
+        cadastro = next((m for m in PN.ler_modelos() if m["id"] == anterior.get("modelo_id")), None)
+        modelo = cadastro["arquivo"] if cadastro else None
+        insumo.pop("modelo", None)
+    if modelo:
+        insumo["modelo"] = _modelo_relativo(modelo)
+    if isinstance(insumo.get("modelos"), list):
+        insumo["modelos"] = [
+            ({**m, "arquivo": _modelo_relativo(m["arquivo"])} if isinstance(m, dict) and m.get("arquivo") else m)
+            for m in insumo["modelos"]
+        ]
+    if anterior.get("revisao_pendencias"):
+        insumo["revisao_pendencias"] = "processo/revisao_pendencias.json"
+    if anterior.get("tipos_sei"):
+        entradas.append((ARQ_TIPOS_DOCUMENTO, "tipos_sei.json"))
+        insumo["tipos_sei"] = "tipos_sei.json"
+    if anterior.get("novo"):
+        arq_novo = Path(anterior["novo"])
+        if arq_novo != PN.caminho_novo(arq_novo.parent.name):
+            raise ValueError("Pedido de inclusão fora do recorte.")
+        novo = PN.ler_novo(arq_novo.parent.name)
+        if (not novo or novo.get("unidade", sei_unidades.ativa()) != sei_unidades.ativa()
+                or so_digitos(novo.get("numero") or "") != so_digitos(numero)):
+            raise ValueError("Pedido de inclusão de outro processo ou unidade.")
+        insumo["novo"] = "novo.json"
+        insumo_novo = {k: novo[k] for k in ("resumo", "classificacao", "anexos_sei") if k in novo}
+    else:
+        insumo_novo = None
+    insumos = {"minuta.json": insumo}
+    if insumo_novo is not None:
+        insumos["novo.json"] = insumo_novo
+
+    instr = AN.instrucao_de("redigir-documento.md", f"{numero} minuta.json", pasta, recorte=True)
+    orientacao = "Em resultado.json devolva somente o texto e os campos de redação do item 4."
+    if anterior.get("escolher_tipo"):
+        orientacao += " Inclua também tipo, tipo_sei e modelo_id, conforme a escolha do item 1."
+    arquivos = AN.executar_arquivos_avulsos(numero, instr, "redacao", entradas, ("resultado.json",),
+                                           painel=painel, insumos_json=insumos, orientacao_saida=orientacao)
+    dados = json.loads(arquivos["resultado.json"])
+    campos = {"texto": str, "html": str, "assunto": str, "destinatario": str, "fundamentacao": (str, list),
+              "sugestoes": list, "alertas": list, "conferir": list, "atendimento_anteriores": list,
+              "conformidade_seinfra": dict, "justificativas": list}
+    if anterior.get("escolher_tipo"):
+        campos.update(tipo=str, tipo_sei=str, modelo_id=str)
+    if not isinstance(dados, dict) or not isinstance(dados.get("texto"), str):
+        raise ValueError("A tarefa terminou sem gravar uma minuta válida.")
+    dados = {k: v for k, v in dados.items() if k == "texto" or k not in campos or v is not None}
+    if (any(not isinstance(dados[k], tipo) for k, tipo in campos.items() if k in dados)
+            or any(not all(isinstance(i, str) for i in dados.get(k, []))
+                   for k in ("sugestoes", "alertas", "conferir"))
+            or any(not all(isinstance(i, dict) for i in dados.get(k, []))
+                   for k in ("atendimento_anteriores", "justificativas"))):
+        raise ValueError("A tarefa terminou sem gravar uma minuta válida.")
+    escolhido = None
+    if anterior.get("escolher_tipo") and dados.get("modelo_id"):
+        escolhido = next((m for m in insumo.get("modelos", []) if m.get("id") == dados["modelo_id"]), None)
+        if not escolhido:
+            raise ValueError("A tarefa escolheu um modelo fora da lista da unidade.")
+    meta = AN.metadados_ia_avulsa()
+    resultado = {**anterior, **{k: dados[k] for k in campos if k in dados}, **meta}
+    if anterior.get("escolher_tipo") and dados["texto"].strip():
+        resultado.pop("escolher_tipo", None)
+        if escolhido and escolhido.get("arquivo"):
+            resultado["modelo"] = escolhido["arquivo"]
+    return resultado
+
+
+
 def mostrar_minuta(mid, msg_id=None):
     import html as _html
     m = ler_minuta(mid)
@@ -596,6 +682,8 @@ def mostrar_minuta(mid, msg_id=None):
               f"{STATUS_MINUTA.get(m['status'], m['status'])}"
               + (f"\n📨 Para <b>{esc(m['destinatario'])}</b>" if m.get("destinatario") else ""),
               f"💬 Assunto: <i>{esc(m['assunto'])}</i>" if m.get("assunto") else ""]
+    if rotulo := AN.rotulo_ia_avulsa(m):
+        linhas.append(f"🤖 {esc(rotulo)}")
     texto = m.get("texto") or ""
     limite = 2600                                   # o texto inteiro vai no ⬇️ Baixar .txt
     if m.get("pedido_usuario"):
@@ -1108,7 +1196,7 @@ def oferecer_peca(digitos, nid="", recomendado=None, conclusao_id=""):
                  f"pt:{digitos}:{i}{sufixo}")] for i in ordem]
     linhas.append([N.b("▶️ Agora não", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     N.enviar("📝 <b>Redigir a peça técnica?</b>\nEscolha o modelo" + (" (✅ = recomendado)" if recomendado is not None else "")
-           + ". O Claude mantém os títulos e os textos fixos do modelo e preenche os dados do processo e da análise; o que "
+           + ". A IA mantém os títulos e os textos fixos do modelo e preenche os dados do processo e da análise; o que "
            "não achar fica marcado [CONFERIR]. Você confere, pede ajustes e, se quiser, cria no SEI como rascunho.",
            html=True, botoes=CM._filtrar(linhas))
 

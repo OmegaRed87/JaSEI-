@@ -64,19 +64,16 @@ class Revisao23(TestCase):
         with (
             patch.object(an.N, "CHAT_ID", an.N.chat_atual()),
             patch.object(rd, "pasta_minutas", return_value=self.pasta),
-            patch.object(an, "achar_claude", return_value="simulado"),
-            patch.object(an, "instrucao_de", return_value="instrução fictícia"),
             patch.object(an.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
         ):
             antiga = rd.nova_minuta(PROCESSO, "Nota Técnica", "redigir")
 
-            def terminar_antiga(*args, vigente, **_):
+            def terminar_antiga(*args, **_):
                 rd.tratar_botao_minuta("mxs", antiga["id"], 42)
                 self.nova = rd.nova_minuta(PROCESSO, "Nota Técnica", "redigir")
-                vigente.arq.write_text(json.dumps(antiga))
-                return 1, "falha simulada"
+                return {**antiga, "texto": "Texto que terminou depois do descarte"}
 
-            with patch.object(an, "rodar_claude", side_effect=terminar_antiga):
+            with patch.object(rd, "_redigir_avulsa", side_effect=terminar_antiga):
                 rd.processar_minuta(antiga["id"], "Redação")
             self.assertNotEqual(antiga["id"], self.nova["id"])
             self.assertIsNone(rd.ler_minuta(antiga["id"]))

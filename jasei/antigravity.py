@@ -434,8 +434,10 @@ def _argumentos(conta, binario, area, pedido, prazo_s, modelo_pedido, esforco=No
 def arquivo_da_pasta(pasta, nome):
     if not isinstance(nome, str) or Path(nome).name != nome or nome in ("", ".", ".."):
         raise ValueError("Nome de arquivo inválido.")
+    pasta = Path(pasta)
     caminho = pasta / nome
-    if caminho.is_symlink() or caminho.resolve(strict=True) != caminho.absolute() or not caminho.is_file():
+    if (pasta.is_symlink() or caminho.is_symlink()
+            or caminho.resolve(strict=True) != pasta.resolve(strict=True) / nome or not caminho.is_file()):
         raise ValueError("Arquivo fora do recorte.")
     return caminho
 
@@ -532,7 +534,8 @@ def ler_saida_tarefa(area, nome, *, limite=None):
 
 
 def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), texto_final=False,
-                    iniciais=None, painel=None, fundo=False, subpasta_saida=None, acesso_ok=None):
+                    iniciais=None, painel=None, fundo=False, subpasta_saida=None, acesso_ok=None,
+                    modelo_configurado=None, troca_so_antes=False):
     """Devolve texto e arquivos candidatos. O chamador valida antes da publicação."""
     with tempfile.TemporaryDirectory(prefix="jasei-") as tmp:
         raiz = Path(tmp)
@@ -548,7 +551,8 @@ def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), t
                 raise ValueError("Pasta de saída inválida.")
             (area / subpasta_saida).mkdir()
         codigo, texto, _ = rodar(numero, area, finalidade, conta=conta, painel=painel, fundo=fundo,
-                                 avulsa=(prompt, entradas, texto_final), acesso_ok=acesso_ok)
+                                 avulsa=(prompt, entradas, texto_final), acesso_ok=acesso_ok,
+                                 modelo_configurado=modelo_configurado, troca_so_antes=troca_so_antes)
         if codigo or N.tarefa_interrompida():
             raise ValueError(texto if codigo else "Tarefa interrompida.")
         if texto_final and eh_codex(conta):
@@ -724,7 +728,7 @@ def _consumo_semanal(antes, depois, inicio=None):
 
 
 def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, modelo_configurado=None,
-          esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None):
+          esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False):
     from jasei import contas_claude as CC
 
     cli = "Codex" if eh_codex(conta) else "Antigravity"
@@ -829,9 +833,15 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                         return -3, "Análise interrompida.", area
                     if acesso_ok is not None and not acesso_ok():
                         raise AcessoRevogado()
-                    proc = subprocess.Popen(argv, cwd=area, env=env, stdin=subprocess.DEVNULL,
-                                            stdout=captura or subprocess.PIPE, stderr=diagnostico or subprocess.STDOUT, text=True,
-                                            encoding="utf-8", errors="replace", start_new_session=True)
+                    try:
+                        proc = subprocess.Popen(argv, cwd=area, env=env, stdin=subprocess.DEVNULL,
+                                                stdout=captura or subprocess.PIPE,
+                                                stderr=diagnostico or subprocess.STDOUT, text=True,
+                                                encoding="utf-8", errors="replace", start_new_session=True)
+                    except OSError as erro:
+                        if avulsa and troca_so_antes:
+                            raise SlotIndisponivel(f"Não consegui iniciar o {cli}.") from erro
+                        raise
                     tarefa.proc = proc
                     if inicio is None:
                         inicio = time.monotonic()
@@ -924,7 +934,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                            if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(agora))
             resultado = classe
             if avulsa:
-                if classe in ("cota", "auth") or (classe == "erro" and modelo_indisponivel(saida)):
+                if not troca_so_antes and (classe in ("cota", "auth")
+                                            or (classe == "erro" and modelo_indisponivel(saida))):
                     raise SlotIndisponivel(detalhe)
                 if classe == "ok":
                     saida = "\n".join(l for l in resposta.splitlines() if not l.startswith(("jetski:", "AGY_ERROR:")))

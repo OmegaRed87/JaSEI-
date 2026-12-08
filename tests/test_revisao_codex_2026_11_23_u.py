@@ -35,20 +35,20 @@ class TestRevisaoCodex20261123U(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             alvo = Path(pasta) / "sugestoes.json"
 
-            def responder(_, *, vigente, **__):
+            def responder(*_):
                 itens = [{"cod": cod, "tabela": tabela, "descricao": descricao}
                          for cod, tabela, descricao in (("42", "SINAPI", "Material único"),
                                                          ("43", "SINAPI", "Ambíguo"),
                                                          ("43", "SINAPI INS.", "Insumo explícito"),
                                                          ("43", "SINAPI REF.", "Composição explícita"))]
-                alvo.write_text(json.dumps({"itens_sugeridos": itens}), encoding="utf-8")
-                return 0, ""
+                return {"itens_sugeridos": itens}
 
             with (patch.object(M, "pedir_sugestoes", return_value=alvo),
                   patch.object(T, "indice", return_value=indice),
                   patch.object(O, "referencias_padrao", return_value=(lambda *_: indice, None)),
-                  patch.object(G.AN, "achar_claude", return_value="simulado"),
-                  patch.object(G.AN, "rodar_claude", side_effect=responder)):
+                  patch.object(G.N, "Painel"),
+                  patch.object(G.AN, "metadados_ia_avulsa", return_value={}),
+                  patch.object(G, "_sugestoes_orcamento", side_effect=responder)):
                 sugestoes = G.sugestoes_do_claude(Path(pasta), {"SINAPI": "2026-09"})
                 cartao = G.texto_orcamento("Processo fictício", {"rev": 1}, sugestoes)
             self.assertEqual(json.loads(alvo.read_text(encoding="utf-8")), sugestoes)
