@@ -612,8 +612,20 @@ def classe_da_pasta(pasta):
 
 
 def e_modelo_de_ponta(pasta):
-    """2026-12-08.6 (dono): processo de medição vai para o modelo de ponta de cada fabricante."""
-    return bool(pasta) and classe_da_pasta(pasta) in N.CLASSES_MODELO_DE_PONTA
+    """2026-12-08.6 (dono): processo de medição vai para o modelo de ponta de cada fabricante. Sem classificação
+    (primeira análise), vale a especificação do processo na GERAAM, que é quem trata de medição."""
+    if not pasta:
+        return False
+    classe = classe_da_pasta(pasta)
+    if classe:
+        return classe in N.CLASSES_MODELO_DE_PONTA
+    if sei_unidades.ativa() != "GERAAM":
+        return False
+    try:
+        esp = json.loads((pasta / "dados.json").read_text(encoding="utf-8")).get("especificacao", "")
+    except Exception:
+        esp = ""
+    return bool(re.search(r"medi[çc][ãa]o", esp or "", re.I))
 
 
 def e_empreendimento(pasta):
@@ -804,7 +816,8 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
         if pasta:
             TETO_DA_INSTRUCAO[instrucao] = teto_min
     elif arquivo_comando == "orcar-projeto.md" or (           # 2026-11-09: orçamento sempre com Opus; cálculos e
-            arquivo_comando.startswith(("analisar", "atualizar", "revisar", "conferir-calculos", "redigir-documento"))
+            arquivo_comando.startswith(("analisar", "atualizar", "revisar", "conferir-calculos", "conferir-medicao",
+                                        "redigir-documento"))
             and ((EMPREENDIMENTO_COM_OPUS                     # redação em empreendimento também (1º termo = nº do processo)
                   and e_empreendimento(pasta or pasta_do_processo((str(argumento).split() or [""])[0])))
                  or e_modelo_de_ponta(pasta or pasta_do_processo((str(argumento).split() or [""])[0])))):   # 2026-12-08.6
@@ -1501,7 +1514,7 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
             if not acesso_ok():
                 raise ValueError(US.NEGADO_RESTRITO)
             if pid in AG.CONTAS:
-                modelo = AG.modelo(pid)
+                modelo = AG.modelo_de_ponta(pid, numero) or AG.modelo(pid)   # 2026-12-08.6: carimbo do modelo real
                 _, arquivos = AG.executar_tarefa(
                     pid, numero, finalidade, prompt, [(p, p.name) for p in recorte.iterdir()],
                     saidas=saidas, iniciais=iniciais, painel=painel, modelo_configurado=modelo,

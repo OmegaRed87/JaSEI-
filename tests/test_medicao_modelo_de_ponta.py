@@ -41,5 +41,14 @@ class ModeloDePontaTests(unittest.TestCase):
             self.assertEqual(AN.modelo_da_minuciosa("26.18.000003840-3"), N.CLAUDE_MODELO)
 
 
+    def test_primeira_analise_pela_especificacao_na_geraam(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "dados.json").write_text(json.dumps({"especificacao": "14ª Medição de Serviços - Contrato 014/2025"}))
+        with patch.object(AN.sei_unidades, "ativa", return_value="GERAAM"):
+            self.assertTrue(AN.e_modelo_de_ponta(d))
+        with patch.object(AN.sei_unidades, "ativa", return_value="GERCON"):   # boletim de convênio não é medição da GERAAM
+            self.assertFalse(AN.e_modelo_de_ponta(d))
+
+
 if __name__ == "__main__":
     unittest.main()
