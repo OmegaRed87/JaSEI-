@@ -21,8 +21,8 @@ class ModeloDePontaTests(unittest.TestCase):
         with patch.object(AN, "pasta_do_processo", return_value=pasta_com("Medição: análise e aferição")):
             self.assertEqual(AG.modelo_de_ponta("agy", "x"), "Gemini 4 Neon (High)")
             self.assertEqual(AG.modelo_de_ponta("agy2", "x"), "Gemini 4 Neon (High)")
-            self.assertEqual(AG.modelo_de_ponta("codex", "x"), "gpt-6.2-sol")
-            self.assertEqual(AG.modelo_de_ponta("codex2", "x"), "gpt-6.2-sol")
+            self.assertEqual(AG.modelo_de_ponta("codex", "x"), "gpt-6.2-astra")
+            self.assertEqual(AG.modelo_de_ponta("codex2", "x"), "gpt-6.2-astra")
 
     def test_outras_classes_seguem_o_slot(self):
         with patch.object(AN, "pasta_do_processo", return_value=pasta_com("Outros")):

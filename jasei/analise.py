@@ -1500,6 +1500,15 @@ def prompt_para_ia(prompt, pid):
     return prompt.replace(SEM_TERMINAL + " Não rode", SO_LEITURA)
 
 
+def _link_ou_copia(origem, destino):
+    """Link do arquivo (instantâneo, sem espaço; a IA só lê: o recorte entra no bwrap como somente leitura)."""
+    try:
+        os.link(origem, destino)
+    except OSError:
+        shutil.copyfile(origem, destino)
+    return destino
+
+
 def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *,
                               painel=None, iniciais=None, insumos_json=None, orientacao_saida="", manual=False, slot=None):
     """Entrega candidatos para validação pelo chamador, com até uma troca antes do consumo."""
@@ -1517,7 +1526,10 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
               "As instruções de gravação acima são substituídas por esta: grave somente "
               + ", ".join(saidas) + " no diretório de trabalho. Preserve os arquivos de entrada. " + orientacao_saida)
 
-    with tempfile.TemporaryDirectory(prefix="jasei-insumos-") as tmp:
+    # 2026-12-08.14: o recorte vai para o disco, com links: em /tmp (RAM do Pi) a cópia de um processo de 1,1 GB
+    # (3840-3) ocupava a memória inteira.
+    (N.BASE / "tmp").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="jasei-insumos-", dir=N.BASE / "tmp") as tmp:
         recorte = Path(tmp)
         for item in [*referencias, *entradas]:
             origem, relativo, raiz = item if len(item) == 3 else (*item, None)
@@ -1530,9 +1542,10 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
             destino = recorte / relativo
             destino.parent.mkdir(parents=True, exist_ok=True)
             if origem.is_dir():
-                shutil.copytree(origem, destino, ignore=lambda p, ns: AG._ignorar(p, ns, lambda n: n.startswith(".")))
+                shutil.copytree(origem, destino, ignore=lambda p, ns: AG._ignorar(p, ns, lambda n: n.startswith(".")),
+                                copy_function=_link_ou_copia)
             elif origem.is_file():
-                shutil.copyfile(origem, destino)
+                _link_ou_copia(origem, destino)
 
         for nome, dados in (insumos_json or {}).items():
             N._gravar_json_atomico(recorte / nome, dados)
@@ -1551,7 +1564,8 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
                     troca_so_antes=True, acesso_ok=acesso_ok)
                 USO_MODELO.conta, USO_MODELO.nome = pid, modelo
                 return arquivos
-            with tempfile.TemporaryDirectory(prefix="jasei-resultado-") as tmp_saida:
+            # cópia de verdade (o Claude grava na área: um link alteraria o original), no disco, não na RAM
+            with tempfile.TemporaryDirectory(prefix="jasei-resultado-", dir=N.BASE / "tmp") as tmp_saida:
                 area = Path(tmp_saida)
                 shutil.copytree(recorte, area, dirs_exist_ok=True)
                 for nome, conteudo in (iniciais or {}).items():

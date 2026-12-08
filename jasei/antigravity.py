@@ -652,7 +652,7 @@ def modelo(conta, registro=None):
 
 
 def modelo_de_ponta(conta, numero):
-    """2026-12-08.6 (dono): medição com o modelo de ponta do fabricante (Neon no Gemini, Sol no Codex); senão None."""
+    """2026-12-08.6 (dono): medição com o modelo de ponta do fabricante (Neon no Gemini, Astra no Codex); senão None."""
     from jasei import analise as AN
     try:
         pasta = AN.pasta_do_processo(numero) if numero else None
