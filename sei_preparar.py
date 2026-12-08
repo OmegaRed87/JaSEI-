@@ -379,6 +379,8 @@ ESPACO = "<p class=\"Texto_Justificado\">&nbsp;</p>"
 LINHAS_ANTES = 1                                  # linha em branco entre o cabeçalho do SEI e o início do texto
 NEGRITO = re.compile(r"\*\*(.+?)\*\*")
 NUM_DOC_CITADO = re.compile(r"(?<![\d.\-/])(\d{7,9})(?![\d.\-/])")
+# 2026-12-08 (dono): processo citado também vira link (id da raiz da árvore), como o servidor faz à mão
+NUM_CITADO = re.compile(r"\b\d{2}\.\d{1,2}\.\d{9}-\d\b|(?<![\d.\-/])\d{7,9}(?![\d.\-/])")
 
 
 def link_sei(linha, docs):
@@ -388,7 +390,7 @@ def link_sei(linha, docs):
         return linha
 
     def ligar(trecho):
-        return NUM_DOC_CITADO.sub(
+        return NUM_CITADO.sub(
             lambda m: (f'<a class="ancoraSei" id="lnkSei{docs[m[0]]}" style="text-indent:0px;">{m[0]}</a>'
                        if m[0] in docs else m[0]), trecho)
 
@@ -442,6 +444,9 @@ async def documentos_da_arvore(arvore, numero=None):
         return {}
     docs = {}
     for ident, texto in pares:
+        if re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", texto.strip()):
+            docs[texto.strip()] = ident             # raiz da árvore: o próprio processo
+            continue
         achado = re.search(r"(?<![\d.\-/])\(?(\d{7,9})\)?\s*$", texto.strip())
         if achado:
             docs[achado.group(1)] = ident
@@ -713,7 +718,8 @@ async def criar_documento(page, estado, numero, minuta):
     if MARCA_PADRAO.search(texto):           # 2026-12-03.7: DWG padrão da SEINFRA juntado e citado pelo número
         texto, arvore = await juntar_padroes(page, estado, numero, texto, arvore)
         docs_arvore = await documentos_da_arvore(arvore) if arvore else {}
-    relacionados = list(dict.fromkeys(p for p in (minuta.get("processos_link") or [])
+    citados = re.findall(r"\b\d{2}\.\d{1,2}\.\d{9}-\d\b", texto)
+    relacionados = list(dict.fromkeys(p for p in [*(minuta.get("processos_link") or []), *citados]
                                        if isinstance(p, str) and re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", p)
                                        and p != numero))
     if relacionados:
