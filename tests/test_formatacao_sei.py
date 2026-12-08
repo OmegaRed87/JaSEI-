@@ -72,3 +72,16 @@ console.log(JSON.stringify({r, caixas: Object.values(CKEDITOR.instances).map(i =
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EmailLinkTests(unittest.TestCase):
+    """2026-12-08.9 (dono): e-mail no texto do documento vira link mailto."""
+    def test_email_vira_mailto(self):
+        h = P.html_do_texto("ao interessado (marco@7lm.com.br e arquitetura@7lm.com.br), via SECGER")
+        self.assertIn('<a href="mailto:marco@7lm.com.br" target="_blank">marco@7lm.com.br</a>', h)
+        self.assertIn('<a href="mailto:arquitetura@7lm.com.br" target="_blank">arquitetura@7lm.com.br</a>', h)
+
+    def test_email_com_numero_nao_vira_link_sei(self):
+        h = P.html_do_texto("e-mail eng12345678@obra.com.br", docs={"12345678": "999"})
+        self.assertNotIn("lnkSei999", h)
+        self.assertIn('href="mailto:eng12345678@obra.com.br"', h)

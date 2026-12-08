@@ -378,6 +378,8 @@ def eh_titulo(linha):
 ESPACO = "<p class=\"Texto_Justificado\">&nbsp;</p>"
 LINHAS_ANTES = 1                                  # linha em branco entre o cabeçalho do SEI e o início do texto
 NEGRITO = re.compile(r"\*\*(.+?)\*\*")
+# 2026-12-08.9 (dono): e-mail citado no texto vira link clicável (mailto), como o servidor faz no SEI
+EMAIL = re.compile(r"(?<![\w.@/:+-])([\w.+-]+@[\w-]+(?:\.[\w-]+)+)")
 NUM_DOC_CITADO = re.compile(r"(?<![\d.\-/])(\d{7,9})(?![\d.\-/])")
 # 2026-12-08 (dono): processo citado também vira link (id da raiz da árvore), como o servidor faz à mão
 NUM_CITADO = re.compile(r"\b\d{2}\.\d{1,2}\.\d{9}-\d\b|(?<![\d.\-/])\d{7,9}(?![\d.\-/])")
@@ -424,6 +426,7 @@ def html_do_texto(texto, com_titulos=True, docs=None):
             continue
         linha = re.sub(r"[<>&]", lambda m: {"<": "&lt;", ">": "&gt;", "&": "&amp;"}[m.group()], x.strip())
         linha = NEGRITO.sub(r"<strong>\1</strong>", linha)   # **…** do modelo (padrão do servidor, Termo 127/2026)
+        linha = EMAIL.sub(r'<a href="mailto:\1" target="_blank">\1</a>', linha)
         if com_titulos and not partes and re.match(r"^AN[AÁ]LISE T[EÉ]CNICA\b", x.strip(), re.I):
             partes.append(f"<p class=\"Texto_Centralizado\"><b>{linha}</b></p>")
         elif com_titulos and eh_titulo(x):
