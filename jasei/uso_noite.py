@@ -85,7 +85,9 @@ FINALIDADES = {
     "redacao": "📝 Redação de documentos", "revisao": "🔎 Revisões",
     "conferencia": "📐 Conferências", "plano": "📋 Leitura do plano",
     "janela": "⏳ Abertura de janela", "melhoria": "🔎 Avaliação e melhorias",
-    "contexto": "🔗 Contexto de relacionados",
+    "contexto": "🔗 Contexto de relacionados", "medicao": "📏 Medições", "minuciosa": "🔬 Análises aprofundadas",
+    "orcamento": "📐 Sugestões de orçamento", "parecer_pensar": "💬 Pareceres do Pensar junto",
+    "analise_economica": "🧠 Análises econômicas", "analise_empreendimento": "🧠 Análises de empreendimento",
     "outros": "Outros",
 }
 CAMPOS_TOKENS = ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida")
@@ -119,13 +121,15 @@ def _chamada(e):
     if e.get("executada") is False:
         return False
     return (tipo in CHAMADAS or tipo == "pergunta"
-            or tipo in FUNDOS and e.get("motor") != "gemini" and e.get("processo")
+            or tipo in FUNDOS and e.get("motor") not in ("gemini", "carrossel") and e.get("processo")
             and e.get("resultado") not in ("reservada", "pulado")
             or tipo == "cota" and e.get("etapa") == "janela_aberta")
 
 
 def relevante(e):
-    return (e.get("tipo") in CHAMADAS | FUNDOS | RESULTADOS_PROCESSO | {"cota", "conta_claude", "pergunta", "claude_reservado", "dom"}
+    if e.get("resultado") == "espera":
+        return False
+    return (e.get("tipo") in CHAMADAS | FUNDOS | RESULTADOS_PROCESSO | {"cota", "conta_claude", "pergunta", "claude_reservado", "dom", "uso_noite_parada"}
             or e.get("tipo") == "rotina" and e.get("etapa") in ("inicio", "minuciosa"))
 
 
@@ -443,7 +447,9 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     ativo = next((e["para"] for e in reversed(anteriores) if troca(e)), None)
     analises, gastos = _agrupar(_preparar(ordem, ativo), ativo)
     chamadas = [e for grupo in gastos.values() for e in grupo]
-    if not chamadas:
+    pausas = [e for e in ordem if e.get("tipo") == "uso_noite_parada" and e.get("etapa") != "retomou"]
+    retomadas = sum(e.get("tipo") == "uso_noite_parada" and e.get("etapa") == "retomou" for e in ordem)
+    if not chamadas and not pausas:
         return []
     if usuarios is None:
         usuarios = US.ler_usuarios()["usuarios"]
@@ -465,6 +471,8 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     resumo = [titulo, "", " · ".join([f"🧠 <b>{_numero(len(analises), 0)}</b> " + ("análise" if len(analises) == 1 else "análises"),
                                       *_placar(Counter(e["resultado"] for e in analises))]),
               "📊 " + " · ".join([*(f"<b>{item}</b>" for item in _consumo(chamadas)), quantidade])]
+    if pausas:
+        resumo.append(f"⏳ Pausas por cota: {len(pausas)} · Retomadas: {retomadas}")
     funcoes = ["Por função", *(f"• {FINALIDADES[rotulo]} · {_total(grupo)}"
                                for rotulo, grupo in _grupos(chamadas, lambda e: e["finalidade"])
                                if rotulo != "plano")]

@@ -330,6 +330,9 @@ def processar_minuta(mid, titulo, depois=None):
                         novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
                     novo["status"] = "rascunho"
                     gravar_minuta(novo)
+                except AN.EsperaIA as espera:
+                    painel.concluir(str(espera), "⏳")
+                    return
                 except (OSError, ValueError) as erro:
                     vigente.restaurar()
                     painel.concluir("Minuta descartada." if vigente.descartada else str(erro), "⚠️")
@@ -696,34 +699,38 @@ def _redigir_avulsa(anterior, painel):
     orientacao = "Em resultado.json devolva somente o texto e os campos de redação do item 4."
     if anterior.get("escolher_tipo"):
         orientacao += " Inclua também tipo, tipo_sei e modelo_id, conforme a escolha do item 1."
-    arquivos = AN.executar_arquivos_avulsos(numero, instr, "redacao", entradas, ("resultado.json",),
-                                           painel=painel, insumos_json=insumos, orientacao_saida=orientacao)
-    dados = json.loads(arquivos["resultado.json"])
-    campos = {"texto": str, "html": str, "assunto": str, "destinatario": str, "fundamentacao": (str, list),
-              "sugestoes": list, "alertas": list, "conferir": list, "atendimento_anteriores": list,
-              "conformidade_seinfra": dict, "justificativas": list}
-    if anterior.get("escolher_tipo"):
-        campos.update(tipo=str, tipo_sei=str, modelo_id=str)
-    if not isinstance(dados, dict) or not isinstance(dados.get("texto"), str):
-        raise ValueError("A tarefa terminou sem gravar uma minuta válida.")
-    dados = {k: v for k, v in dados.items() if k == "texto" or k not in campos or v is not None}
-    if (any(not isinstance(dados[k], tipo) for k, tipo in campos.items() if k in dados)
-            or any(not all(isinstance(i, str) for i in dados.get(k, []))
-                   for k in ("sugestoes", "alertas", "conferir"))
-            or any(not all(isinstance(i, dict) for i in dados.get(k, []))
-                   for k in ("atendimento_anteriores", "justificativas"))):
-        raise ValueError("A tarefa terminou sem gravar uma minuta válida.")
-    escolhido = None
-    if anterior.get("escolher_tipo") and dados.get("modelo_id"):
-        escolhido = next((m for m in insumo.get("modelos", []) if m.get("id") == dados["modelo_id"]), None)
-        if not escolhido:
-            raise ValueError("A tarefa escolheu um modelo fora da lista da unidade.")
-    meta = AN.metadados_ia_avulsa()
-    resultado = {**anterior, **{k: dados[k] for k in campos if k in dados}, **meta}
-    if anterior.get("escolher_tipo") and dados["texto"].strip():
-        resultado.pop("escolher_tipo", None)
-        if escolhido and escolhido.get("arquivo"):
-            resultado["modelo"] = escolhido["arquivo"]
+    with AN.admitir_ia("redacao", interativo=True, pasta=pasta, item=numero) as d:
+        arquivos = AN.executar_arquivos_avulsos(numero, instr, "redacao", entradas, ("resultado.json",),
+                                               painel=painel, insumos_json=insumos, orientacao_saida=orientacao,
+                                               **AN.opcoes_ia_avulsa(d))
+        dados = json.loads(arquivos["resultado.json"])
+        campos = {"texto": str, "html": str, "assunto": str, "destinatario": str, "fundamentacao": (str, list),
+                  "sugestoes": list, "alertas": list, "conferir": list, "atendimento_anteriores": list,
+                  "conformidade_seinfra": dict, "justificativas": list}
+        if anterior.get("escolher_tipo"):
+            campos.update(tipo=str, tipo_sei=str, modelo_id=str)
+        if not isinstance(dados, dict) or not isinstance(dados.get("texto"), str):
+            raise ValueError("A tarefa terminou sem gravar uma minuta válida.")
+        dados = {k: v for k, v in dados.items() if k == "texto" or k not in campos or v is not None}
+        if (any(not isinstance(dados[k], tipo) for k, tipo in campos.items() if k in dados)
+                or any(not all(isinstance(i, str) for i in dados.get(k, []))
+                       for k in ("sugestoes", "alertas", "conferir"))
+                or any(not all(isinstance(i, dict) for i in dados.get(k, []))
+                       for k in ("atendimento_anteriores", "justificativas"))):
+            raise ValueError("A tarefa terminou sem gravar uma minuta válida.")
+        escolhido = None
+        if anterior.get("escolher_tipo") and dados.get("modelo_id"):
+            escolhido = next((m for m in insumo.get("modelos", []) if m.get("id") == dados["modelo_id"]), None)
+            if not escolhido:
+                raise ValueError("A tarefa escolheu um modelo fora da lista da unidade.")
+        meta = AN.metadados_ia_avulsa()
+        resultado = {**anterior, **{k: dados[k] for k in campos if k in dados}, **meta}
+        if anterior.get("escolher_tipo") and dados["texto"].strip():
+            resultado.pop("escolher_tipo", None)
+            if escolhido and escolhido.get("arquivo"):
+                resultado["modelo"] = escolhido["arquivo"]
+        if dados["texto"].strip():
+            AN.marcar_ia_ok(d)
     return resultado
 
 

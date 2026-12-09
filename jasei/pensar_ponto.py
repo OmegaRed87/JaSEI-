@@ -1,4 +1,5 @@
 """Conferência dos pontos contestados e validação pelo administrador."""
+from contextlib import nullcontext
 import json
 import re
 import threading
@@ -72,7 +73,7 @@ def _conferir(digitos, numero, pasta, pontos, slot):
         )
         previsto = _custo_ponto()
 
-        def tentativa(pid):
+        def tentativa(pid, d=None):
             if pid in AG.CONTAS:
                 relativo = Path("autos") / pasta_proc.relative_to(cwd)
                 prompt = pedido.replace(str(pasta_proc), str(relativo)).replace(str(normas), "normas")
@@ -88,8 +89,9 @@ def _conferir(digitos, numero, pasta, pontos, slot):
                                 entradas.append((cwd / recorte / nome, Path("autos") / recorte / nome))
                 if not any(origem.parent == pasta_proc for origem, _ in entradas):
                     return None
+                opcoes = AN.opcoes_ag_piloto(d) if d else {}
                 texto, _ = AG.executar_tarefa(pid, numero, "conferencia", prompt, entradas,
-                                              texto_final=True, fundo=True)
+                                              texto_final=True, fundo=True, **opcoes)
                 if not N.tarefa_interrompida() and not PG._cita_oculto(texto, ocultos):
                     return _ler_conclusao(texto)
                 return None
@@ -97,25 +99,46 @@ def _conferir(digitos, numero, pasta, pontos, slot):
             cmd = [AN.achar_claude(), "-p", pedido, "--output-format", "stream-json", "--verbose",
                    "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence",
                    "--add-dir", str(normas), "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
-            if N.CLAUDE_MODELO:
-                cmd += ["--model", N.CLAUDE_MODELO]
+            modelo = d["id_cli"] if d else N.CLAUDE_MODELO
+            if modelo:
+                cmd += ["--model", modelo]
+            if d and d.get("esforco"):
+                cmd += ["--effort", d["esforco"]]
             N.registrar("conferência noturna do ponto", numero)
             inicio = time.time()
-            resultado = PG.rodar_leitura(cmd, cwd, msg=None, cabecalho="", ocultos=ocultos,
-                                        acesso_ok=lambda: not N.tarefa_interrompida(), inicio=inicio,
-                                        finalidade="conferencia", chat=0, slot_avulso=pid, previsto=previsto)  # 2026-12-06.8 (dono)
+            perfil = AN.usar_claude_pedido({"slot": pid, "piloto": d}) if d else nullcontext()
+            opcoes = {}
+            if d:
+                prazo = AN._prazo_claude(N.tarefa_atual())
+                if inicio >= prazo:
+                    return None
+                opcoes = {"decisao_piloto": d, "timeout_min": min(PG.PERGUNTA_TIMEOUT_MIN, (prazo - inicio) / 60)}
+            with perfil:
+                resultado = PG.rodar_leitura(cmd, cwd, msg=None, cabecalho="", ocultos=ocultos,
+                                            acesso_ok=lambda: not N.tarefa_interrompida(), inicio=inicio,
+                                            finalidade="conferencia", chat=0, slot_avulso=pid, previsto=previsto,
+                                            **opcoes)  # 2026-12-06.8 (dono)
             if resultado.get("interrupcao"):
                 return None
             codigo, bruto = resultado["codigo"], resultado["bruto"]
             if codigo != -3:
                 Q.registrar_uso_claude(resultado.get("inicio_ia", inicio), bruto, Q.limite_do_plano(bruto),
-                                       resultado["custo"], "ponto", detalhado=True)
+                                       resultado["custo"], "ponto", detalhado=True,
+                                       **({"perfil": pid} if d else {}))
             AN.verificar_claude_avulso(codigo, bruto)
             if not resultado.get("citou_oculto"):
                 return _ler_conclusao(resultado["resposta"])
 
         try:
-            return AN.executar_avulsa(slot, tentativa, previsto=previsto)
+            with AN.admitir_ia("conferencia", interativo=False, pasta=pasta, item=numero, etapa="pontos") as d:
+                if not d:
+                    return AN.executar_avulsa(slot, tentativa, previsto=previsto)
+                conclusao = tentativa(d["conta"], d)
+                if conclusao:
+                    AN.marcar_ia_ok(d)
+                return conclusao
+        except AN.EsperaIA:
+            raise
         except (ValueError, OSError):
             return None
     finally:
@@ -163,8 +186,10 @@ def _conferir_fila():
     caminho = sei_unidades.raiz() / PM.ARQ_A_CONFERIR
     fila = PM._ler_json(caminho)
     conferidos = 0
-    for digitos, registro in list(fila.items()):
-        if N.tarefa_interrompida():
+    usar_piloto = AN.piloto.no_piloto("conferencia")
+    itens = RT.priorizar_item_ia(list(fila.items()), "pontos", lambda item: N.modulo_resumo().formatar_numero(item[0]))
+    for digitos, registro in itens:
+        if N.tarefa_interrompida() or (usar_piloto and not AN.dentro_da_rotina(margem_min=5)):
             break
         destino = _caminho_conferido(digitos)
         anterior = PM._ler_json(destino)
@@ -179,8 +204,8 @@ def _conferir_fila():
             for chat in servidores:
                 N.enviar(f"Não encontrei mais o processo {numero}. O ponto que você levantou saiu da fila.", chat=chat)
             continue
-        slot = AN.escolher_slot_avulso(previsto=_custo_ponto())
-        if not slot:
+        slot = None if usar_piloto else AN.escolher_slot_avulso(previsto=_custo_ponto())
+        if not usar_piloto and not slot:
             noites = _atualizar_fila(caminho, digitos)
             if noites == 3:
                 for chat in servidores | {N.CHAT_ID}:
@@ -189,7 +214,11 @@ def _conferir_fila():
                                 f"A conferência do ponto que você levantou sobre {numero} atrasou; segue na fila.")
                     N.enviar(mensagem, chat=chat)
             continue
-        conclusao = _conferir(digitos, numero, pasta, pontos, slot)
+        if usar_piloto:
+            with RT.trava_processo(numero):
+                conclusao = _conferir(digitos, numero, pasta, pontos, slot)
+        else:
+            conclusao = _conferir(digitos, numero, pasta, pontos, slot)
         if conclusao is None:                   # revisor (agy): não repete para sempre sem contar
             noites = _atualizar_fila(caminho, digitos)
             if noites == 3:
@@ -407,4 +436,5 @@ import jasei.nucleo as N  # noqa: E402
 import jasei.pensar as PJ  # noqa: E402
 import jasei.pensar_modelos as PM  # noqa: E402
 import jasei.pergunte as PG  # noqa: E402
+import jasei.rotinas as RT  # noqa: E402
 import jasei.usuarios as US  # noqa: E402

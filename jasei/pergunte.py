@@ -500,7 +500,10 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
                     raise
                 opcoes = {"modelo_pedido": modelo_pedido} if modelo_pedido else {}
                 if decisao_piloto:
+                    # 2026-12-09 (dono): a leitura avulsa conserva o esforço da decisão.
                     opcoes["decisao_piloto"] = decisao_piloto
+                    if decisao_piloto.get("esforco"):
+                        opcoes["esforco"] = decisao_piloto["esforco"]
                 texto, _ = AG.executar_tarefa(pid, numero, finalidade, prompt,
                                               [(recorte, "autos"), (normas, "normas")], texto_final=True,
                                               acesso_ok=acesso_ok, **opcoes)
@@ -514,6 +517,9 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
             raise AG.SlotIndisponivel("Claude indisponível")
         cmd = comando_leitura(instrucao, cwd, consulta, claude=claude,
                               **({"modelo": modelo_pedido} if modelo_pedido else {}))
+        if decisao_piloto and decisao_piloto.get("esforco"):
+            # 2026-12-09 (dono): conserva o esforço também quando a leitura usa Claude.
+            cmd += ["--effort", decisao_piloto["esforco"]]
         resultado = rodar_leitura(cmd, cwd, msg, cabecalho, ocultos, acesso_ok, inicio=inicio,
                                   finalidade=finalidade, chat=chat, filtrar_parcial=filtrar_parcial,
                                   slot_avulso=pid, previsto=previsto, regra_manha=False,

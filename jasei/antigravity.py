@@ -182,30 +182,45 @@ def _tokens_codex(conta, area, iniciado, sessoes=None):
     return {}
 
 
-def ler_uso(conta):
+def ler_uso(conta, grupo=None, *, forcar=False):
     from jasei import contas_claude as CC
 
     perfil = CONTAS[conta]
     if perfil["tipo"] == "codex":
         agora = _hora_local(datetime.now(FUSO))
         uso = _uso_codex(conta, agora)
-        if not uso or datetime.fromisoformat(uso["lido_em"]) < agora - timedelta(minutes=15):
+        # 2026-12-09 (dono): a admissão pode precisar sondar mesmo dentro do cache de 15 minutos.
+        if forcar or not uso or datetime.fromisoformat(uso["lido_em"]) < agora - timedelta(minutes=15):
             _chamada_minima_codex(conta)            # como no Claude: uma chamada curta grava a cota atual
             uso = _uso_codex(conta, _hora_local(datetime.now(FUSO))) or uso
-    else:
-        env = {**os.environ, "HOME": str(perfil["home"]), "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
-        try:
-            proc = subprocess.run([str(perfil["bin"]), "usage"], env=env, capture_output=True,
-                                  text=True, encoding="utf-8", errors="replace", timeout=60)
-        except (OSError, subprocess.TimeoutExpired):
+        if not uso:
             ADM.marcar_leitura(conta, falhou=True)
-            return None
-        grupo = grupo_uso(conta)
-        uso = interpretar_uso(proc.stdout, datetime.now(), grupo) if proc.returncode == 0 else None
+        else:
+            CC.guardar_uso(conta, uso)
+        return uso
+
+    env = {**os.environ, "HOME": str(perfil["home"]), "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
+    try:
+        proc = subprocess.run([str(perfil["bin"]), "usage"], env=env, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        ADM.marcar_leitura(conta, falhou=True)
+        return None
+    grupo_padrao = grupo_uso(conta)
+    grupo_alvo = grupo or grupo_padrao
+    agora_dt = datetime.now()
+    uso = interpretar_uso(proc.stdout, agora_dt, grupo_alvo) if proc.returncode == 0 else None
     if not uso:
         ADM.marcar_leitura(conta, falhou=True)
-    if uso:
-        CC.guardar_uso(conta, uso if perfil["tipo"] == "codex" else {**uso, "grupo": grupo})
+    else:
+        CC.guardar_uso(conta, {**uso, "grupo": grupo_alvo}, apenas_grupo=grupo_alvo != grupo_padrao)
+        # 2026-12-09 (dono): aproveita a mesma leitura do `agy usage` para atualizar outros grupos de uso.
+        for outro_grupo in ("Gemini Models", "Claude and GPT models"):
+            if outro_grupo != grupo_alvo and proc.returncode == 0:
+                uso_extra = interpretar_uso(proc.stdout, agora_dt, outro_grupo)
+                if uso_extra:
+                    CC.guardar_uso(conta, {**uso_extra, "grupo": outro_grupo},
+                                   apenas_grupo=outro_grupo != grupo_padrao)
     return uso
 
 
@@ -525,7 +540,7 @@ def _guardar_renovacao(estado, copia, nome, original, codex):
                 Path(tmp.name).unlink(missing_ok=True)
 
 
-def _comando_avulso(conta, area, prompt, prazo_s, escolhido, entradas, texto_final):
+def _comando_avulso(conta, area, prompt, prazo_s, escolhido, entradas, texto_final, *, esforco=None):
     perfil = CONTAS[conta]
     if not os.access(perfil["bin"], os.X_OK):
         raise SlotIndisponivel("Executável da conta indisponível.")
@@ -556,7 +571,8 @@ def _comando_avulso(conta, area, prompt, prazo_s, escolhido, entradas, texto_fin
             raise ValueError("Entrada fora do recorte.")
         cmd += ["--ro-bind", origem, area / relativo]
     return list(map(str, [*cmd, "--chdir", area, "--",
-                          *_argumentos(conta, binario, area, prompt, prazo_s, escolhido, texto_final=texto_final)]))
+                          *_argumentos(conta, binario, area, prompt, prazo_s, escolhido, esforco=esforco,
+                                       texto_final=texto_final)]))
 
 
 LIMITE_SAIDA = 2 * 1024 * 1024
@@ -579,7 +595,7 @@ def ler_saida_tarefa(area, nome, *, limite=None):
 def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), texto_final=False,
                     iniciais=None, painel=None, fundo=False, subpasta_saida=None, acesso_ok=None,
                     modelo_configurado=None, troca_so_antes=False, modelo_pedido=None,
-                    decisao_piloto=None, parar_extra=None, timeout_s=None):
+                    decisao_piloto=None, parar_extra=None, timeout_s=None, esforco=None):
     """Devolve texto e arquivos candidatos. O chamador valida antes da publicação."""
     with tempfile.TemporaryDirectory(prefix="jasei-") as tmp:
         raiz = Path(tmp)
@@ -596,7 +612,8 @@ def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), t
             (area / subpasta_saida).mkdir()
         # 2026-12-08 (dono): nos avulsos do piloto o modelo explícito tem prioridade.
         opcoes = {k: v for k, v in dict(modelo_pedido=modelo_pedido, decisao_piloto=decisao_piloto,
-                                        parar_extra=parar_extra, timeout_s=timeout_s).items() if v is not None}
+                                        parar_extra=parar_extra, timeout_s=timeout_s,
+                                        esforco=esforco).items() if v is not None}
         codigo, texto, _ = rodar(numero, area, finalidade, conta=conta, painel=painel, fundo=fundo,
                                  avulsa=(prompt, entradas, texto_final), acesso_ok=acesso_ok,
                                  modelo_configurado=modelo_configurado, troca_so_antes=troca_so_antes, **opcoes)
@@ -682,12 +699,38 @@ def _cotas():
         return {}
 
 
-def volta_cota(conta, agora=None):
-    try:
-        volta = datetime.fromisoformat(_cotas()[conta])
-        return volta if volta > (agora or datetime.now()) else None
-    except (KeyError, TypeError, ValueError):
+def _chave_cota(conta, grupo, cfg):
+    from jasei.ia import catalogo
+
+    fabricante = "codex" if eh_codex(conta) else "gemini"
+    return fabricante, catalogo.grupo_cota(cfg, conta), grupo
+
+
+def volta_cota(conta, agora=None, *, grupo=None, cfg=None):
+    from jasei.ia import catalogo, cotas
+
+    salvas = _cotas()
+    if conta not in CONTAS or not salvas:
         return None
+    agora = agora or datetime.now()
+    cfg = catalogo.ler() if cfg is None else cfg
+    if grupo is None:
+        grupo = "" if eh_codex(conta) else grupo_uso(conta)
+    # 2026-12-09 (dono): bloqueios novos são específicos do fabricante, cota e grupo de uso.
+    chaves = [json.dumps(_chave_cota(conta, grupo, cfg))]
+    # 2026-12-09 (dono): bloqueio legado do slot vale para o grupo de uso do seu modelo padrão.
+    chaves.extend(membro for membro in cotas.membros_grupo(cfg, conta)
+                  if membro in salvas and membro in CONTAS
+                  and grupo == ("" if eh_codex(membro) else grupo_uso(membro)))
+    voltas = []
+    for chave in chaves:
+        try:
+            volta = datetime.fromisoformat(salvas[chave])
+            if volta > agora:
+                voltas.append(volta)
+        except (KeyError, TypeError, ValueError):
+            pass
+    return max(voltas, default=None)
 
 
 def modelo(conta, registro=None):
@@ -730,9 +773,15 @@ def modelo_de_ponta(conta, numero):
     return None if ponta and disp and ponta not in disp else ponta   # 2026-12-08 (dono): só se a conta tiver
 
 
-def grupo_uso(conta, registro=None):
-    escolhido = modelo(conta, registro).lower()
+def grupo_uso_modelo(id_cli):
+    """2026-12-09 (dono): determina o grupo de uso pelo id_cli do modelo escolhido."""
+    escolhido = (id_cli or "").strip().lower()
     return "Claude and GPT models" if escolhido.startswith(("claude ", "gpt ", "gpt-")) else "Gemini Models"
+
+
+def grupo_uso(conta, registro=None, modelo_pedido=None):
+    escolhido = modelo_pedido or modelo(conta, registro)
+    return grupo_uso_modelo(escolhido)
 
 
 def nome_modelo(conta, escolhido):
@@ -776,8 +825,8 @@ def ligada(conta, registro=None):
     return CONTAS[conta]["ligada"]
 
 
-def disponivel(conta):
-    return ligada(conta) and volta_cota(conta) is None
+def disponivel(conta, *, grupo=None):
+    return ligada(conta) and volta_cota(conta, grupo=grupo) is None
 
 
 def _avisar_chamada(inicio, tipo, conta, escolhido, numero, limite=False, tokens=None, custo=None):
@@ -810,7 +859,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
           esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False, instrucao=None,
           decisao_piloto=None, parar_extra=None, timeout_s=None):
     from jasei import contas_claude as CC
-    from jasei.ia import piloto
+    from jasei.ia import catalogo, cotas, piloto
 
     cli = "Codex" if eh_codex(conta) else "Antigravity"
     tarefa = N.tarefa_atual()
@@ -846,82 +895,104 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                            motivo == "limite do plano", tokens, consumo)
 
     try:
-        # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
-        with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
-            if not livre or parar():
-                return -3, "Análise interrompida.", area
-            tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
-            processo = f"{sei_unidades.ativa()}:{numero}"
-            escopo = "fixa" if modelo_pedido and not fundo else "todas" if N.AGY_MODO == "rodizio" else conta
-            if avulsa and not decisao_piloto:
-                from jasei import analise as AN
-                if not AN.slot_avulso_permitido(conta):
-                    raise SlotIndisponivel("Conta sem cota disponível agora.")
-            if not disponivel(conta):
-                ADM.observar("chamada_agy", tipo_sombra, False, conta, "desligada_ou_sem_cota",
-                             processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None)
-                from jasei import cota_claude as Q, usuarios as US
-                aviso = (f"Conta do {cli} desligada ou sem cota." if US.nivel_de(N.chat_atual()) == "admin"
-                         else Q.aviso_limite_usuario() if volta_cota(conta) else "Serviço de análise indisponível.")
-                if avulsa:
-                    raise SlotIndisponivel(aviso)
-                return 1, aviso, area
-            conta_em_uso.enter_context(ADM.chamada("chamada_agy", tipo_sombra, conta,
-                                                   processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None))
-            TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
-            EM_USO.add(conta)
-            conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
-            conta_em_uso.callback(EM_USO.discard, conta)
-            uso_antes = (CC.ler().get("uso") or {}).get(conta) or {}
-            conta_em_uso.callback(registrar_chamada)
-            area = pasta if avulsa else preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
-            if continuacao:
-                # 2026-12-04.21 (dono): a continuação também consulta o diário das pranchas já conferidas.
-                diario = Path(pasta) / "pranchas_conferidas.md"
-                _copiar(diario, area / _nome(numero) / diario.name)
-            # 2026-12-06.7 (dono): prazo maior apenas para Gemini grande de fundo, à noite.
-            prazo_local = N.AGY_PRAZO_S
-            if cli == "Antigravity" and fundo and not avulsa:
-                from jasei import analise as AN, rotinas as RT
-                texto = Path(pasta) / "para_analise.txt"
-                if not RT.ROTINA.get("em_curso") and AN.dentro_da_rotina():
-                    try:
-                        # 2026-12-06.8: o texto fica pequeno quando os documentos são muitos (22.6.000000879-3: 23 KB, 202 docs)
-                        docs = sum(1 for _ in (Path(pasta) / "documentos").iterdir()) if (Path(pasta) / "documentos").is_dir() else 0
-                        if docs > 60 or texto.stat().st_size > 300_000:
-                            prazo_local = 4500
-                    except OSError:
-                        pass
-            if roteiro == "analisar-minucioso.md" and not avulsa:   # 2026-12-08.6: teto pelo tamanho, como no Claude
-                from jasei import analise as AN
-                prazo_local = max(prazo_local, AN.teto_profunda_min(pasta) * 60)
-            if timeout_s is not None:
-                prazo_local = timeout_s
-            env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
-                                               "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
-            env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-            # 2026-12-06.7 (dono): repete uma vez, com a mesma conta e a mesma lista de permissões.
-            aviso = "\nO comando anterior foi negado. Use só: " + ", ".join(N.AGY_COMANDOS) + ". " + DICA_TERMINAL
-            prompt = avulsa[0] if avulsa else pedido(numero, roteiro, area, continuacao=continuacao,
-                                                    instrucao=instrucao, pasta=pasta)
-            for tentativa in range(2):
-                limite = min(time.time() + prazo_local, prazo)
-                prazo_s = max(1, int(limite - time.time()))
+        # 2026-12-06.7 (dono): prazo maior apenas para Gemini grande de fundo, à noite.
+        prazo_local = N.AGY_PRAZO_S
+        if cli == "Antigravity" and fundo and not avulsa:
+            from jasei import analise as AN, rotinas as RT
+            texto = Path(pasta) / "para_analise.txt"
+            if not RT.ROTINA.get("em_curso") and AN.dentro_da_rotina():
+                try:
+                    # 2026-12-06.8: o texto fica pequeno quando os documentos são muitos (22.6.000000879-3: 23 KB, 202 docs)
+                    docs = sum(1 for _ in (Path(pasta) / "documentos").iterdir()) if (Path(pasta) / "documentos").is_dir() else 0
+                    if docs > 60 or texto.stat().st_size > 300_000:
+                        prazo_local = 4500
+                except OSError:
+                    pass
+        if roteiro == "analisar-minucioso.md" and not avulsa:   # 2026-12-08.6: teto pelo tamanho, como no Claude
+            from jasei import analise as AN
+            prazo_local = max(prazo_local, AN.teto_profunda_min(pasta) * 60)
+        if timeout_s is not None:
+            prazo_local = timeout_s
+        # 2026-12-09 (dono): prazo monotônico total fixado antes da 1ª tentativa, limitado pelo fim da rotina.
+        prazo_orcamento = float(prazo_local)
+        if prazo < float("inf"):
+            prazo_orcamento = max(0.0, min(prazo_orcamento, prazo - time.time()))
+        limite_total = time.monotonic() + prazo_orcamento
+        env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
+                                           "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
+        env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+        # 2026-12-06.7 (dono): repete uma vez, com a mesma lista de permissões.
+        aviso = "\nO comando anterior foi negado. Use só: " + ", ".join(N.AGY_COMANDOS) + ". " + DICA_TERMINAL
+
+        proc_rc = 1
+        erro_repeticao = "comando negado; sem tempo ou cota para repetir"
+        for tentativa in range(2):
+            repetir = False
+            grupo = "" if eh_codex(conta) else grupo_uso_modelo(escolhido)
+            # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
+            with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
+                if not livre or parar():
+                    if tentativa:
+                        return proc_rc, erro_repeticao, area
+                    return -3, "Análise interrompida.", area
+                tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
+                processo = f"{sei_unidades.ativa()}:{numero}"
+                escopo = "fixa" if modelo_pedido and not fundo else "todas" if N.AGY_MODO == "rodizio" else conta
+                if avulsa and not decisao_piloto:
+                    from jasei import analise as AN
+                    if not AN.slot_avulso_permitido(conta):
+                        raise SlotIndisponivel("Conta sem cota disponível agora.")
+                if not disponivel(conta, grupo=grupo):
+                    if tentativa:
+                        return proc_rc, erro_repeticao, area
+                    ADM.observar("chamada_agy", tipo_sombra, False, conta, "desligada_ou_sem_cota",
+                                 processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None)
+                    from jasei import cota_claude as Q, usuarios as US
+                    aviso_conta = (f"Conta do {cli} desligada ou sem cota." if US.nivel_de(N.chat_atual()) == "admin"
+                                   else Q.aviso_limite_usuario() if volta_cota(conta, grupo=grupo) else "Serviço de análise indisponível.")
+                    if avulsa:
+                        raise SlotIndisponivel(aviso_conta)
+                    return 1, aviso_conta, area
+                conta_em_uso.enter_context(ADM.chamada("chamada_agy", tipo_sombra, conta,
+                                                       processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None))
+                TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
+                EM_USO.add(conta)
+                conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
+                conta_em_uso.callback(EM_USO.discard, conta)
+                uso_antes = (CC.ler().get("uso") or {}).get(conta) or {}
+                conta_em_uso.callback(registrar_chamada)
+                area = pasta if avulsa else preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
+                if continuacao:
+                    # 2026-12-04.21 (dono): a continuação também consulta o diário das pranchas já conferidas.
+                    diario = Path(pasta) / "pranchas_conferidas.md"
+                    _copiar(diario, area / _nome(numero) / diario.name)
+                prompt = avulsa[0] if avulsa else pedido(numero, roteiro, area, continuacao=continuacao,
+                                                        instrucao=instrucao, pasta=pasta)
+                restante = limite_total - time.monotonic()
+                if prazo < float("inf"):
+                    restante = min(restante, prazo - time.time())
+                prazo_s = max(1, int(restante))
                 if avulsa:
                     _preparar_estado_avulso(conta, area.parent / "home", conta_em_uso)
-                    argv = _comando_avulso(conta, area, prompt, prazo_s, escolhido, *avulsa[1:])
+                    # 2026-12-09 (dono): o Codex avulso recebe o esforço escolhido pelo piloto.
+                    argv = _comando_avulso(conta, area, prompt, prazo_s, escolhido, *avulsa[1:],
+                                           **({"esforco": esforco} if esforco is not None else {}))
                 else:
-                    argv = comando(conta, area, prompt + (aviso if tentativa else ""), prazo_s,
+                    prompt_tentativa = prompt + (aviso if tentativa and cli == "Antigravity" else "")
+                    argv = comando(conta, area, prompt_tentativa, prazo_s,
                                    modelo_pedido=escolhido, esforco=esforco)
                 diagnostico = conta_em_uso.enter_context(tempfile.TemporaryFile()) if avulsa else None
                 captura = conta_em_uso.enter_context(tempfile.TemporaryFile()) if avulsa else None
                 with tarefa.trava:
-                    if parar():
-                        return -3, "Análise interrompida.", area
+                    if parar() or time.monotonic() >= limite_total:
+                        return (proc_rc, erro_repeticao, area) if tentativa else (-3, "Análise interrompida.", area)
                     if acesso_ok is not None and not acesso_ok():
                         raise AcessoRevogado()
                     try:
                         piloto.preparar_tentativa(decisao_piloto)
+                        # 2026-12-09 (dono): a espera pela vaga também gasta o terço reservado à repetição.
+                        if tentativa and (limite_total - time.monotonic() < prazo_orcamento / 3.0 or parar()):
+                            return proc_rc, erro_repeticao, area
                         proc = subprocess.Popen(argv, cwd=area, env=env, stdin=subprocess.DEVNULL,
                                                 stdout=captura or subprocess.PIPE,
                                                 stderr=diagnostico or subprocess.STDOUT, text=True,
@@ -943,8 +1014,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                                 if avulsa else "está lendo os documentos e as normas")
                         painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(conta, escolhido))} {acao}", forcar=True)
                     while True:
-                        if parar() or time.time() >= limite:
-                            if (time.time() >= limite and not (tarefa.parar or N.KILL["ativo"])
+                        if parar() or time.monotonic() >= limite_total:
+                            if (time.monotonic() >= limite_total and not (tarefa.parar or N.KILL["ativo"])
                                     and not (parar_extra and parar_extra())):
                                 motivo = "passou do prazo"
                                 mensagem = f"O {cli} excedeu o prazo."
@@ -952,7 +1023,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                                 mensagem = "Análise interrompida."
                             break
                         try:
-                            saida, _ = proc.communicate(timeout=min(2, max(0, limite - time.time())))
+                            saida, _ = proc.communicate(timeout=min(2, max(0, limite_total - time.monotonic())))
                             break
                         except subprocess.TimeoutExpired:
                             if painel:
@@ -987,53 +1058,78 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 comando_negado = cli == "Antigravity" and re.search(
                     r'no output produced[^\n]*required the "command" permission[^\n]*auto-denied', saida, re.I)
                 if avulsa or not comando_negado:
-                    break
+                    if proc.returncode == 124 or (classe == "erro" and
+                                                 (time.monotonic() >= limite_total - 1 or re.search(
+                                                     r"^jetski:.*(?:timed out|timeout|deadline exceeded)", saida, re.I | re.M))):
+                        motivo = "passou do prazo"
+                        return proc.returncode or 1, f"O {cli} excedeu o prazo.", area
+                    if classe == "cota":
+                        if decisao_piloto:
+                            decisao_piloto["resultado"] = "limite"
+                        motivo = "limite do plano"
+                        volta = agora + timedelta(seconds=detalhe or 300)
+                        if not detalhe and cli == "Codex":
+                            uso = (CC.ler().get("uso") or {}).get(conta) or {}
+                            virada = CC._hora(uso.get("sessao_reinicia"))
+                            if virada and not virada.tzinfo and virada > agora:
+                                volta = virada
+                        cfg = catalogo.ler()
+                        chave = json.dumps(_chave_cota(conta, grupo, cfg))
+                        with TRAVA_COTA:
+                            salvas = _cotas()
+                            salvas[chave] = volta.isoformat()
+                            N._gravar_json_atomico(N.BASE / "estado" / ARQ_COTA, salvas)
+                        if decisao_piloto:
+                            decisao_piloto["bloqueado_ate"] = volta
+                        from jasei import cota_claude as Q, usuarios as US
+                        detalhe = (f"Cota do {cli} esgotada. Tente após {volta:%H:%M}."
+                                   if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(agora))
+                    resultado = classe
+                    if avulsa:
+                        if not troca_so_antes and (classe in ("cota", "auth")
+                                                    or (classe == "erro" and modelo_indisponivel(saida))):
+                            raise SlotIndisponivel(detalhe)
+                        if classe == "ok":
+                            saida = "\n".join(l for l in resposta.splitlines() if not l.startswith(("jetski:", "AGY_ERROR:")))
+                    return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
                 if tentativa:
                     motivo = "comando negado"
                     return proc.returncode or 1, "O Antigravity terminou com comando negado.", area
-                # 2026-12-06.8 (dono): a tentativa negada também conta como chamada.
-                N.evento("chamada_ia", conta=conta, processo=numero, comando=roteiro, finalidade=finalidade,
-                         analise=profundidade, chat=chat, modelo=escolhido, resultado="erro", motivo="comando negado",
-                         segundos=round(time.monotonic() - inicio))
-                _avisar_chamada(inicio_real, tipo_uso, conta, escolhido, numero)
-                inicio = None
-                if decisao_piloto:
-                    piloto.concluir(decisao_piloto)
-                # A próxima tentativa parte dos mesmos arquivos de entrada, sem aproveitar saídas incompletas.
-                area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
-                if continuacao:
-                    _copiar(diario, area / _nome(numero) / diario.name)
-                prompt = pedido(numero, roteiro, area, continuacao=continuacao)
-            if proc.returncode == 124 or (classe == "erro" and
-                                         (time.time() >= limite - 1 or re.search(
-                                             r"^jetski:.*(?:timed out|timeout|deadline exceeded)", saida, re.I | re.M))):
-                motivo = "passou do prazo"
-                return proc.returncode or 1, f"O {cli} excedeu o prazo.", area
-            if classe == "cota":
-                if decisao_piloto:
-                    decisao_piloto["resultado"] = "limite"
-                motivo = "limite do plano"
-                volta = agora + timedelta(seconds=detalhe or 300)
-                if not detalhe and cli == "Codex":
-                    uso = (CC.ler().get("uso") or {}).get(conta) or {}
-                    virada = CC._hora(uso.get("sessao_reinicia"))
-                    if virada and not virada.tzinfo and virada > agora:
-                        volta = virada
-                with TRAVA_COTA:
-                    cotas = _cotas()
-                    cotas[conta] = volta.isoformat()
-                    N._gravar_json_atomico(N.BASE / "estado" / ARQ_COTA, cotas)
-                from jasei import cota_claude as Q, usuarios as US
-                detalhe = (f"Cota do {cli} esgotada. Tente após {volta:%H:%M}."
-                           if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(agora))
-            resultado = classe
-            if avulsa:
-                if not troca_so_antes and (classe in ("cota", "auth")
-                                            or (classe == "erro" and modelo_indisponivel(saida))):
-                    raise SlotIndisponivel(detalhe)
-                if classe == "ok":
-                    saida = "\n".join(l for l in resposta.splitlines() if not l.startswith(("jetski:", "AGY_ERROR:")))
-            return (0, saida, area) if classe == "ok" else (proc.returncode or 1, detalhe, area)
+                # 2026-12-09 (dono): na 1ª negação, fecha a tentativa e libera a vaga antes de sondar e readmitir.
+                motivo = "comando negado"
+                resultado = "erro"
+                proc_rc = proc.returncode or 1
+                repetir = True
+            if not repetir:
+                break
+            if decisao_piloto:
+                piloto.encerrar_tentativa(decisao_piloto)
+            restante = limite_total - time.monotonic()
+            if restante < prazo_orcamento / 3.0 or parar():
+                return proc_rc, erro_repeticao, area
+            # 2026-12-09 (dono): exige sonda nova e readmite só no Gemini da mesma cota e grupo de uso.
+            inicio_sonda = ((decisao_piloto or {}).get("_agora") or datetime.now()).replace(microsecond=0)
+            try:
+                uso = ler_uso(conta, grupo=grupo)
+            except Exception:
+                uso = None
+            leitura = cotas._normalizar_uso(uso, inicio_sonda) if isinstance(uso, dict) else {}
+            if (not leitura.get("valida") or leitura["lido_em"] < inicio_sonda
+                    or limite_total - time.monotonic() < prazo_orcamento / 3.0 or parar()):
+                return proc_rc, erro_repeticao, area
+            if decisao_piloto:
+                cfg = catalogo.ler()
+                nova = piloto.readmitir(decisao_piloto, contas=cotas.membros_grupo(cfg, conta),
+                                        grupo=_chave_cota(conta, grupo, cfg), leitura_minima=leitura["lido_em"])
+                if not nova.get("ok"):
+                    return proc_rc, erro_repeticao, area
+                conta = nova["conta"]
+                escolhido = nova["id_cli"]
+                esforco = nova.get("esforco")
+            inicio = None
+            inicio_real = None
+            motivo = ""
+            resultado = "erro"
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
 

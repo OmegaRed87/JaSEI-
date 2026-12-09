@@ -736,6 +736,9 @@ class AreaTests(unittest.TestCase):
                       patch.object(AG, "pedido", return_value="pedido inicial"),
                       patch.object(AG, "comando", return_value=["agy"]) as comando,
                       patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
+                      patch.object(AG, "ler_uso", side_effect=lambda *a, **kw: {
+                          "sessao_pct": 0.1, "semana_pct": 0.2, "lido_em": datetime.now().isoformat(),
+                      }),
                       patch.object(AG.subprocess, "Popen", side_effect=procs) as popen):
                     codigo, _, destino = AG.rodar(NUMERO, self.pasta, ROTEIRO, conta="agy2")
                 self.assertEqual(codigo, int(bool(esperado)))

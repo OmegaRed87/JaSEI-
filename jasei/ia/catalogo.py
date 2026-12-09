@@ -142,6 +142,10 @@ def validar(cfg):
         if "teste_ate" in dados and dados["teste_ate"] is not None:
             if _parse_iso(dados["teste_ate"]) is None:
                 erros.append(f"teste_ate inválido na conta {conta}")
+        # 2026-12-09 (dono): grupo de cota opcional por conta para contas que compartilham a mesma assinatura.
+        if "grupo_cota" in dados and dados["grupo_cota"] is not None:
+            if not isinstance(dados["grupo_cota"], str) or not dados["grupo_cota"].strip():
+                erros.append(f"grupo_cota inválido na conta {conta}")
         if "modelos" in dados and dados["modelos"] is not None:
             modelos_c = dados["modelos"]
             if not isinstance(modelos_c, list):
@@ -161,6 +165,10 @@ def validar(cfg):
             erros.append(f"id_cli ausente no modelo {modelo}")
         if not isinstance(dados.get("ligado"), bool):
             erros.append(f"ligado deve ser booleano no modelo {modelo}")
+        # 2026-12-09 (dono): esforço opcional (Claude e Codex).
+        if "esforco" in dados and dados["esforco"] is not None:
+            if not isinstance(dados["esforco"], str) or not dados["esforco"].strip():
+                erros.append(f"esforco inválido no modelo {modelo}")
 
     for camada, modelos in cfg["camadas"].items():
         if not isinstance(modelos, list):
@@ -184,6 +192,69 @@ def _validar_ou_falhar(cfg):
         raise ValueError("\n".join(erros))
 
 
+def grupo_cota(cfg, conta):
+    """2026-12-09 (dono): grupo de cota da conta (padrão: a própria conta)."""
+    cfg = cfg or {}
+    if "_grupos_cota" in cfg:
+        return cfg["_grupos_cota"].get(conta, conta)
+    dados = (cfg.get("contas") or {}).get(conta) or {}
+    grupo = dados.get("grupo_cota")
+    if isinstance(grupo, str) and grupo.strip():
+        return grupo.strip()
+    return conta
+
+
+def _identidade_conta(conta, fabricante):
+    try:
+        if fabricante == "claude":
+            from jasei import contas_claude as CC
+            return (CC.identidade(conta) or {}) if CC.pasta(conta) else {}
+        if fabricante in ("gemini", "codex"):
+            from jasei import antigravity as AG, contas_claude as CC
+            if conta in AG.CONTAS:
+                if fabricante == "gemini":
+                    # 2026-12-09 (dono): recupera a última identidade confirmada se o log rodou.
+                    return CC._identidade_slot(conta, CC.ler()) or {}
+                return AG.identidade(conta) or {}
+    except Exception:
+        pass
+    return {}
+
+
+def _aplicar_grupos_cota(cfg):
+    """2026-12-09 (dono): contas do mesmo fabricante com e-mail e organização iguais dividem o grupo_cota."""
+    por_identidade = {}
+    contas = cfg.get("contas") or {}
+    for conta, dados in contas.items():
+        if not isinstance(dados, dict):
+            continue
+        fab = dados.get("fabricante")
+        ident = _identidade_conta(conta, fab)
+        email = (ident.get("email") or "").strip().lower()
+        if not email:
+            continue
+        org = (ident.get("org") or "").strip().lower()
+        por_identidade.setdefault((fab, email, org), []).append(conta)
+
+    # 2026-12-09 (dono): resolve o grupo em memória e só vincula identidades confirmadas iguais.
+    grupos = {}
+    for (fab, _, _), membros in por_identidade.items():
+        if len(membros) < 2:
+            continue
+        nomes_ocupados = {nome for c, dados in contas.items() if c not in membros
+                          and isinstance(dados, dict) and dados.get("fabricante") == fab
+                          for nome in (c, (dados.get("grupo_cota") or "").strip())}
+        lider = next((nome.strip() for c in membros
+                      if isinstance(nome := contas[c].get("grupo_cota"), str)
+                      and nome.strip() and nome.strip() not in nomes_ocupados), membros[0])
+        grupos.update(dict.fromkeys(membros, lider))
+    if grupos or any(isinstance(d, dict) and d.get("grupo_cota") for d in contas.values()):
+        cfg["_grupos_cota"] = grupos
+    else:
+        cfg.pop("_grupos_cota", None)
+    return cfg
+
+
 def ler():
     global ultimo_erro
     ultimo_erro = None
@@ -191,17 +262,19 @@ def ler():
         caminho = N.BASE / "estado" / "gestao_ia.json"
         cfg = _mesclar(PADRAO, json.loads(caminho.read_text(encoding="utf-8")))
         _validar_ou_falhar(cfg)
-        return cfg
+        return _aplicar_grupos_cota(cfg)
     except FileNotFoundError:
-        return deepcopy(PADRAO)
+        return _aplicar_grupos_cota(deepcopy(PADRAO))
     except (OSError, ValueError) as erro:
         ultimo_erro = str(erro)
-        return deepcopy(PADRAO)
+        return _aplicar_grupos_cota(deepcopy(PADRAO))
 
 
 def gravar(cfg):
     _validar_ou_falhar(cfg)
-    N._gravar_json_atomico(N.BASE / "estado" / "gestao_ia.json", cfg, indent=2)
+    # 2026-12-09 (dono): a configuração guarda apenas o grupo declarado pelo admin.
+    persistente = {chave: valor for chave, valor in cfg.items() if chave != "_grupos_cota"}
+    N._gravar_json_atomico(N.BASE / "estado" / "gestao_ia.json", persistente, indent=2)
 
 
 def ler_inventario():

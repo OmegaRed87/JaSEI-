@@ -130,12 +130,16 @@ def para_prompt(hist: dict, *, ocultos: set[str] | frozenset[str] = frozenset())
 
 
 def marcar_ponto(chat: int, digitos: str, em: str, estado: str) -> None:
+    _atualizar_ponto(chat, digitos, em, estado=estado)
+
+
+def _atualizar_ponto(chat: int, digitos: str, em: str, **campos) -> None:
     caminho = arquivo(chat, digitos)
     with _trava_historico:
         hist = _carregar(caminho)
         for ponto in hist["pontos"]:
             if ponto.get("em") == em:
-                ponto["estado"] = estado
+                ponto.update(campos)
         if hist["turnos"] or hist["pontos"]:
             N._gravar_json_atomico(caminho, hist)
 
@@ -454,7 +458,7 @@ def _achar_pendente(pendentes: list, chat: int, digitos: str) -> dict | None:
     return next((p for p in pendentes if (p["chat"], p["digitos"]) == (chat, digitos)), None)
 
 
-def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=False, em_espera=False, avisar=True) -> None:
+def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=False, em_espera=False, avisar=True, espera_ate=None) -> None:
     agora = datetime.now()
     caminho = sei_unidades.raiz() / ARQ_PENDENTES
     with _trava_pendentes:
@@ -464,8 +468,11 @@ def guardar_pendente(chat: int, digitos: str, texto: str, *, tarefa_ocupada=Fals
             pendente["texto"] += "\n" + texto
             pendente["em"] = agora.isoformat()           # revisor: a mensagem nova renova as 24 h
         else:
-            pendentes.append({"chat": chat, "digitos": digitos, "unidade": sei_unidades.ativa(),
-                              "texto": texto, "em": agora.isoformat()})
+            pendente = {"chat": chat, "digitos": digitos, "unidade": sei_unidades.ativa(),
+                        "texto": texto, "em": agora.isoformat()}
+            pendentes.append(pendente)
+        if espera_ate:
+            pendente["espera_ate"] = str(espera_ate)
         N._gravar_json_atomico(caminho, pendentes)
     if not avisar:
         return
@@ -539,12 +546,16 @@ def _retomar_pendentes(agora: datetime) -> None:
                     _remover_pendente(caminho, pendente)
                 elif agora.timestamp() - em > 86400:
                     _expirar_pendente(caminho, pendente)
+                elif AN.piloto.no_piloto("pensar") and pendente.get("espera_ate") and (
+                        agora.timestamp() < datetime.fromisoformat(pendente["espera_ate"]).timestamp()):
+                    continue
                 elif pode_retomar:
                     admin_anterior = N.pedido_do_admin()
                     N.ATUAL.pedido_admin = chat == N.CHAT_ID     # revisor: pendente do admin sem as travas do plano
                     try:
                         cabe = (not N.KILL["ativo"]
-                                and not N.tarefa.ocupada() and _cota_para_turno())
+                                and not N.tarefa.ocupada()
+                                and (AN.piloto.no_piloto("pensar") or _cota_para_turno()))
                         if not cabe and chat == N.CHAT_ID:
                             continue                                  # o admin sem vez não segura a fila dos outros
                         pode_retomar = cabe
@@ -635,8 +646,9 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente, 
             _expirar_pendente(caminho, pendente)
             return True
     previsto = _custo_turno()
-    slot = _cota_para_turno(previsto)
-    if not slot:
+    usar_piloto = AN.piloto.no_piloto("pensar")
+    slot = None if usar_piloto else _cota_para_turno(previsto)
+    if not usar_piloto and not slot:
         if not pendente:
             guardar_pendente(chat, digitos, mensagem)
         return
@@ -745,10 +757,29 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
             N.enviar(aviso, chat=chat)
             return
         msg = N.enviar(f"{cabecalho}\n\n🔎 Preparando a consulta…", html=False, enriquecer=False)
-        resultado = PG.ler_avulsa(slot, previsto, instrucao, cwd, consulta / "pergunta-pensar",
-                                   atuais, ocultos, msg, cabecalho, acesso_ok, inicio,
-                                   filtrar_parcial=_filtrar_parcial, finalidade="pensar", numero=numero, chat=chat,
-                                   pasta_extra=pasta_extra)
+        try:
+            with AN.admitir_ia("pensar", interativo=True, pasta=pasta, item=numero) as d:
+                opcoes = {"modelo_pedido": d["id_cli"], "decisao_piloto": d} if d else {}
+                resultado = PG.ler_avulsa(d["conta"] if d else slot, previsto, instrucao, cwd,
+                                           consulta / "pergunta-pensar", atuais, ocultos, msg, cabecalho,
+                                           acesso_ok, inicio, filtrar_parcial=_filtrar_parcial, finalidade="pensar",
+                                           numero=numero, chat=chat, pasta_extra=pasta_extra, **opcoes)
+                if (d and resultado.get("resposta") and not resultado.get("citou_oculto") and acesso_ok()
+                        and PG._ocultos_atualizados(chat, fornecidos, ocultos) is not None):
+                    AN.marcar_ia_ok(d)
+        except AN.EsperaIA as recusa:
+            if not pendente:
+                guardar_pendente(chat, digitos, mensagem, tarefa_ocupada=True, avisar=False,
+                                 espera_ate=recusa.espera_ate)
+            elif recusa.espera_ate:
+                caminho = sei_unidades.raiz() / ARQ_PENDENTES
+                with _trava_pendentes:
+                    fila = _ler_pendentes(caminho)
+                    if pendente in fila:
+                        fila[fila.index(pendente)]["espera_ate"] = str(recusa.espera_ate)
+                        N._gravar_json_atomico(caminho, fila)
+            N.editar(msg, str(recusa) + "\nSua mensagem ficou guardada.", html=False)
+            return False
     finally:
         with PG.TRAVA_BASE:
             PG.BASES["em_uso"].discard(cwd)

@@ -197,18 +197,25 @@ def _identidade_slot(pid, registro):
     return atual or anterior
 
 
-def guardar_uso(pid, leitura):
+def guardar_uso(pid, leitura, *, apenas_grupo=False):
     if pid not in AG.CONTAS and not arq().exists():
         return
     try:                                         # só informativo: não pode derrubar a leitura do plano
         i = _identidade_slot(pid, ler()) if pid in AG.CONTAS else identidade(pid)
         with TRAVA:
             d = ler()
-            d.setdefault("uso", {})[pid] = {**{k: v for k, v in leitura.items() if k in
-                                               ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")},
-                                            "email": i.get("email", ""), "org": i.get("org", "")}
+            entrada = {**{k: v for k, v in leitura.items() if k in
+                          ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")},
+                       "email": i.get("email", ""), "org": i.get("org", "")}
             if pid in AG.CONTAS and AG.CONTAS[pid]["tipo"] == "agy":
-                d["uso"][pid]["grupo"] = leitura.get("grupo", AG.grupo_uso(pid, d))
+                # 2026-12-09 (dono): guarda leitura por grupo de uso sem sobrescrever o grupo principal.
+                grupo = leitura.get("grupo", AG.grupo_uso(pid, d))
+                entrada["grupo"] = grupo
+                d.setdefault("uso_grupos", {}).setdefault(pid, {})[grupo] = dict(entrada)
+                if not apenas_grupo or pid not in (d.get("uso") or {}):
+                    d.setdefault("uso", {})[pid] = dict(entrada)
+            else:
+                d.setdefault("uso", {})[pid] = entrada
             _gravar(d)
         # 2026-12-06.7 (dono): mantém o histórico de uso do Gemini e do Codex, sem dados de login.
         if pid in AG.CONTAS:
@@ -646,8 +653,13 @@ def leitura_vale(pid, agora=None):
             email = AG.identidade(pid).get("email", "")
             if (u.get("email") or "") != email:
                 return False
-        elif (u.get("grupo") or "Gemini Models") != AG.grupo_uso(pid, d):
-            return False
+        else:
+            # 2026-12-09 (dono): troca de identidade invalida a leitura salva também no Gemini.
+            email = _identidade_slot(pid, d).get("email", "")
+            if email and (u.get("email") or "") != email:
+                return False
+            if (u.get("grupo") or "Gemini Models") != AG.grupo_uso(pid, d):
+                return False
         for campo in ("sessao", "semana"):
             pct = u.get(f"{campo}_pct")
             fim = _hora(u.get(f"{campo}_reinicia"))

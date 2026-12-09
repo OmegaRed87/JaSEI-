@@ -46,6 +46,7 @@ class PilotoTests(unittest.TestCase):
         self.mock(historico, "custo_previsto", return_value={"janela": 0.04, "semana": 0.01})
         self.evento = self.mock(historico, "registrar")
         self.escolher = self.mock(seletor, "escolher")
+        self.sonda = self.mock(piloto, "_renovar_sonda")  # fase 4: a releitura de uso fica fora destes testes
         self.ofertar("conta2", "sonnet")
         self.pasta = self.base / "processo"
         self.pasta.mkdir()
@@ -77,7 +78,8 @@ class PilotoTests(unittest.TestCase):
 
     def test_chave_e_botao_admin(self):
         self.assertFalse(piloto.ligado())
-        self.assertEqual(piloto.tarefas(), ["triagem", "contexto", "dom", "pergunta"])
+        self.assertEqual(piloto.tarefas()[:4], ["triagem", "contexto", "dom", "pergunta"])
+        self.assertIn("minuciosa", piloto.tarefas())  # fase 4: todas as tarefas
         nivel = self.mock(PG.US, "nivel_de", return_value="servidor")
         tela = self.mock(CC, "tela")
         CC.tratar_botao("piloto", 7)
@@ -271,7 +273,8 @@ class PilotoTests(unittest.TestCase):
         antigo.assert_not_called()
 
     def test_pensar_usa_leitura_sem_decisao_do_piloto(self):
-        piloto.ligar(True)
+        # 2026-12-09 (dono): a leitura sem decisão é o contrato do Pensar Junto com a chave desligada.
+        piloto.ligar(False)
         self.mock(PJ, "_carregar_para_turno", return_value={"turnos": []})
         self.mock(PJ, "_dados_da_pasta", return_value=None)
         self.mock(PJ, "para_prompt", return_value="")
@@ -289,12 +292,15 @@ class PilotoTests(unittest.TestCase):
     def test_historico_medidas_erro_e_ausencia_de_tentativa(self):
         antes = {"janela": 0.10, "semana": 0.20}
         depois = {"janela": 0.12, "semana": 0.21}
-        self.leituras.side_effect = [{"conta2": m} for m in ({}, antes, depois, {}, antes, {}, {}, antes)]
-        with piloto.chamada("triagem", interativo=False) as d:
+        # fase 4: decidir lê duas vezes (antes e depois da sonda)
+        observado = {**depois, "lido_em": AGORA + timedelta(seconds=1)}
+        self.leituras.side_effect = [{"conta2": m} for m in ({}, {}, antes, observado, {}, {}, antes, {}, {}, {}, antes)]
+        with piloto.chamada("triagem", interativo=False, agora=AGORA) as d:
             d["resultado"] = "ok"
         evento = self.evento.call_args.args[0]
-        self.assertEqual(evento, dict(tarefa="triagem", conta="conta2", modelo="sonnet", id_cli="sonnet",
-                                      capacidade=1.0, resultado="ok", antes=antes, depois=depois, virada=False))
+        esperado = dict(tarefa="triagem", conta="conta2", modelo="sonnet", id_cli="sonnet",
+                        capacidade=1.0, resultado="ok", antes=antes, depois=depois, virada=False)
+        self.assertEqual({k: evento.get(k) for k in esperado}, esperado)
         with self.assertRaises(RuntimeError):
             with piloto.chamada("triagem", interativo=False) as d:
                 piloto.iniciar(d)
@@ -329,7 +335,7 @@ class PilotoTests(unittest.TestCase):
                 self.assertEqual(piloto._RESERVAS, {"conta2": {"janela": 0.08, "semana": 0.02}})
                 kwargs = self.escolher.call_args.kwargs
                 self.assertEqual(kwargs["reservas"], {"conta2": {"janela": 0.04, "semana": 0.01}})
-                self.assertEqual(set(kwargs["leituras"]), {"conta2"})
+                self.assertEqual(set(kwargs["leituras"]), {("claude", "conta2", "")})
                 self.assertIs(kwargs["inventario"], inventario)
             finally:
                 barreira.wait(timeout=5)
@@ -344,20 +350,21 @@ class PilotoTests(unittest.TestCase):
         self.assertEqual(previsto, {"janela": 0.02, "semana": 0.008})
 
     def test_debito_estima_ate_uma_leitura_nova(self):
-        leitura = {"janela": 0.1, "semana": 0.2, "lido_em": datetime.now() - timedelta(minutes=1)}
+        leitura = {"janela": 0.1, "semana": 0.2, "valida": True,
+                   "lido_em": datetime.now() - timedelta(minutes=1), "semana_vira": None, "janela_vira": None}
         self.leituras.return_value = {"conta2": leitura}
         with piloto.chamada("triagem", interativo=False) as d:
             d["resultado"] = "ok"
         self.assertEqual(self.evento.call_args.args[0]["depois"], {})
         d = piloto.decidir("triagem", interativo=False)
         piloto.liberar(d["ident"])
-        medido = self.escolher.call_args.kwargs["leituras"]["conta2"]
+        medido = self.escolher.call_args.kwargs["leituras"][("claude", "conta2", "")]
         self.assertAlmostEqual(medido["janela"], 0.14)
         self.assertAlmostEqual(medido["semana"], 0.21)
         leitura["lido_em"] = datetime.now() + timedelta(seconds=1)
         d = piloto.decidir("triagem", interativo=False)
         piloto.liberar(d["ident"])
-        self.assertEqual(self.escolher.call_args.kwargs["leituras"]["conta2"], leitura)
+        self.assertEqual(self.escolher.call_args.kwargs["leituras"][("claude", "conta2", "")], leitura)
 
     def test_virada_com_cache_repetido(self):
         leitura = dict(janela=0.3, semana=0.4, lido_em=AGORA, janela_vira=AGORA + timedelta(minutes=1))

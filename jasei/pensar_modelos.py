@@ -12,6 +12,8 @@ from datetime import datetime
 from pathlib import Path
 from textwrap import shorten
 
+from jasei.ia import catalogo
+
 import sei_unidades
 import sei_visibilidade
 
@@ -218,6 +220,9 @@ def ouvir(digitos: str, msg_id) -> None:
         N.enviar(N.msg_ocupado())
         return
     try:
+        if AN.piloto.no_piloto("conferencia"):
+            _ouvir_na_vez(chat, unidade, digitos, numero, msg_id)
+            return
         with N.vez_do_claude(N.tarefa_interrompida) as vez:
             if vez:
                 _ouvir_na_vez(chat, unidade, digitos, numero, msg_id)
@@ -225,14 +230,28 @@ def ouvir(digitos: str, msg_id) -> None:
         N.tarefa.liberar()
 
 
+def _contar_consulta(chat, numero, agora):
+    with TRAVA_FILA:
+        caminho, limite = _consultas_do_dia(agora)
+        chave = str(chat)
+        limite["consultas"][chave] = limite["consultas"].get(chave, 0) + 1
+        N._gravar_json_atomico(caminho, limite)
+    N.registrar("ouvir outros modelos", numero)
+
+
 def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
     agora = datetime.now().astimezone()
+    usar_piloto = AN.piloto.no_piloto("conferencia")
     pode, aviso = pode_levantar(chat, digitos, agora)
-    if not pode:
+    if not pode and not usar_piloto:
         N.enviar(aviso)
         return
     hist = PJ.carregar(chat, digitos)
     registro = next((p for p in reversed(hist["pontos"]) if p["estado"] == "aberto"), None)
+    parcial = (registro or {}).get("pareceres_parciais", {}) if usar_piloto else {}
+    if not pode and not parcial.get("respostas"):
+        N.enviar(aviso)
+        return
     pasta = AN.pasta_do_processo(numero)
     if not registro or not pasta:
         N.enviar("Não encontrei um ponto contestado nesta conversa.")
@@ -254,8 +273,10 @@ def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
 
     # revisor: o botão fica na resposta do Claude; editar aquela mensagem apagava a resposta
     msg_id = N.enviar(f"🔎 Consultando outros modelos sobre o ponto em {numero}…", html=False, enriquecer=False)
-    respostas = []
-    for nome, montar in MODELOS:
+    # 2026-12-09 (dono): retoma os pareceres do mesmo ponto sem cobrar nova consulta nem repetir modelos.
+    respostas, modelos = parcial.get("respostas", []), parcial.get("modelos", [])
+    disponiveis = sorted(catalogo.ler()["modelos"]) if usar_piloto else []
+    for nome, montar in MODELOS[len(respostas):]:
         if not PJ._tem_acesso(chat, digitos, unidade):
             N.enviar(US.NEGADO_RESTRITO)
             return
@@ -264,21 +285,44 @@ def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
         if pacote is None:                         # revisão do Neon: troca o "Consultando…" em vez de deixá-lo preso
             N.editar(msg_id, "O ponto cita um processo sem acesso para esta consulta.", html=False)
             return
-        if not respostas:
-            with TRAVA_FILA:
-                caminho, limite = _consultas_do_dia(agora)
-                chave = str(chat)
-                limite["consultas"][chave] = limite["consultas"].get(chave, 0) + 1
-                N._gravar_json_atomico(caminho, limite)
-            N.registrar("ouvir outros modelos", numero)
+        if usar_piloto:
+            respostas = [_fora_do_ar(r["nome"]) if PG._cita_oculto(r["motivo"], ocultos) else r for r in respostas]
+        if not respostas and not usar_piloto:
+            _contar_consulta(chat, numero, agora)
         if N.tarefa_interrompida():
+            if usar_piloto:
+                return
             respostas.append(_fora_do_ar(nome))
             continue
-        with tempfile.TemporaryDirectory(prefix="pensar-modelos-") as tmp:
-            execucao = Path(tmp) / "execucao"
-            execucao.mkdir()
-            cmd = montar(pacote, execucao)
-            respostas.append(perguntar_modelo(nome, cmd, timeout=PRAZO_S.get(nome, 180), pasta=execucao))
+        if usar_piloto:
+            try:
+                with AN.admitir_ia("conferencia", interativo=True, pasta=pasta, item=numero,
+                                    restricoes={"modelos": [m for m in disponiveis if m not in modelos]}) as d:
+                    if d["modelo"] in modelos:
+                        raise ValueError("A oferta repetiu um modelo já consultado.")
+                    if not respostas:
+                        _contar_consulta(chat, numero, agora)
+                    modelos.append(d["modelo"])
+                    # 2026-12-09 (dono): no placar aparece o modelo, sem o rótulo do perfil físico.
+                    nome = AN.nome_ia_aprofundar(d["conta"], d["id_cli"])
+                    candidato = AN.executar_arquivos_avulsos(numero, pacote, "parecer_pensar", [], ("parecer.json",),
+                                                             **AN.opcoes_ia_avulsa(d))
+                    parecer = _ler_parecer(nome, candidato["parecer.json"])
+                    if parecer["procede"] is not None:
+                        AN.marcar_ia_ok(d)
+                    respostas.append(parecer)
+            except AN.EsperaIA as espera:
+                msg_id = _mostrar(msg_id, numero, ponto, respostas, final=True)
+                N.enviar(str(espera))
+                return
+            except (OSError, ValueError):
+                respostas.append(_fora_do_ar(nome))
+        else:
+            with tempfile.TemporaryDirectory(prefix="pensar-modelos-") as tmp:
+                execucao = Path(tmp) / "execucao"
+                execucao.mkdir()
+                cmd = montar(pacote, execucao)
+                respostas.append(perguntar_modelo(nome, cmd, timeout=PRAZO_S.get(nome, 180), pasta=execucao))
         if not PJ._tem_acesso(chat, digitos, unidade):
             N.enviar(US.NEGADO_RESTRITO)
             return
@@ -288,11 +332,21 @@ def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
             return
         respostas = [_fora_do_ar(r["nome"]) if PG._cita_oculto(r["motivo"], ocultos) else r
                      for r in respostas]
+        if usar_piloto:
+            PJ._atualizar_ponto(chat, digitos, registro["em"],
+                                pareceres_parciais={"respostas": respostas, "modelos": modelos})
         msg_id = _mostrar(msg_id, numero, ponto, respostas)
 
     if not PJ._tem_acesso(chat, digitos, unidade):
         N.enviar(US.NEGADO_RESTRITO)
         return
+    if usar_piloto and len(parcial.get("respostas", [])) == len(MODELOS):
+        # 2026-12-09 (dono): após um reinício entre o último parecer e o envio, aplica a visibilidade atual.
+        ocultos = _ocultos_no_envio(chat)
+        if montar_pacote(numero, ponto, analise, hist, ocultos=ocultos) is None:
+            N.enviar("O ponto cita um processo sem acesso para esta consulta.")
+            return
+        respostas = [_fora_do_ar(r["nome"]) if PG._cita_oculto(r["motivo"], ocultos) else r for r in respostas]
     PJ.marcar_ponto(chat, digitos, registro["em"], "enviado")   # revisor (agy): 2º toque não gasta nem duplica
     _gravar_ponto(digitos, {"chat": chat, "nome": US.nome_de(chat), "ponto": ponto, "fala": fala, "resposta": resposta,
                            "pareceres": respostas, "placar": placar(respostas), "em": agora.isoformat()})

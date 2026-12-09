@@ -205,11 +205,11 @@ def _analise_do_documento(texto):
     return dados
 
 
-def _documento_avulso(slot, pasta, numero, ordem, painel):
+def _documento_avulso(slot, pasta, numero, ordem, painel, *, decisao=None):
     arq = pasta / "analises_docs" / f"{int(ordem):03d}.json"
     if arq.resolve() != arq.absolute():
         raise ValueError("Destino da análise inválido.")
-    if slot not in AG.CONTAS:
+    if not decisao and slot not in AG.CONTAS:
         vigente = RT.SaidaVigente(arq)
         try:
             codigo, saida = AN.rodar_claude(AN.instrucao_de("analisar-documento.md", f"{numero} {ordem}"),
@@ -264,8 +264,12 @@ def _documento_avulso(slot, pasta, numero, ordem, painel):
         dados = Path(tmp) / "dados.json"
         N._gravar_json_atomico(dados, dict(registro, documentos=[doc]))
         entradas.append((dados, dados.name))
-        _, arquivos = AG.executar_tarefa(slot, numero, "documento", prompt, entradas, saidas=[arq.name],
-                                         subpasta_saida="analises_docs", painel=painel)
+        if decisao:
+            arquivos = AN.executar_arquivos_avulsos(numero, prompt, "analise", entradas, (arq.name,),
+                                                   painel=painel, **AN.opcoes_ia_avulsa(decisao))
+        else:
+            _, arquivos = AG.executar_tarefa(slot, numero, "documento", prompt, entradas, saidas=[arq.name],
+                                             subpasta_saida="analises_docs", painel=painel)
     analise = _analise_do_documento(arquivos[arq.name])
     if N.tarefa_interrompida() or not US.pode_ver_processo(N.chat_atual(), so_digitos(numero)):
         raise ValueError("Tarefa interrompida.")
@@ -292,8 +296,13 @@ def analisar_documento(digitos, ordem):
             with RT.trava_processo(numero):
                 if not US.pode_ver_processo(N.chat_atual(), digitos):
                     raise ValueError(US.NEGADO_RESTRITO)
-                AN.executar_avulsa(AN.escolher_slot_avulso(),
-                                   lambda slot: _documento_avulso(slot, pasta, numero, ordem, painel))
+                with AN.admitir_ia("analise", interativo=True, pasta=pasta, item=numero) as d:
+                    if d:
+                        _documento_avulso(d["conta"], pasta, numero, ordem, painel, decisao=d)
+                        AN.marcar_ia_ok(d)
+                    else:
+                        AN.executar_avulsa(AN.escolher_slot_avulso(),
+                                           lambda slot: _documento_avulso(slot, pasta, numero, ordem, painel))
             painel.concluir("Análise do documento gravada.")
             cmd_documento(digitos, ordem)
         except (OSError, json.JSONDecodeError, KeyError, TypeError, UnicodeError):

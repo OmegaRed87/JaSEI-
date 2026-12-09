@@ -35,6 +35,12 @@ _MIN_AMOSTRAS_P80 = 5
 _AMOSTRAS_SEM_TRAVA = 20
 _MARGEM_TRAVA = 0.25
 JANELA_AMOSTRAS_DIAS = 30
+# 2026-12-09 (dono): multiplicadores de semente por porte (teto de 0,9 na janela) e faixas por arquivos/bytes.
+_MULT_FAIXA = {"P": 1, "M": 2, "G": 4, "GG": 6}
+_TETO_SEMENTE_JANELA = 0.9
+_BYTES_P = 5 * 1024 * 1024
+_BYTES_M = 25 * 1024 * 1024
+_BYTES_G = 100 * 1024 * 1024
 
 
 def _caminho_historico() -> Path:
@@ -56,12 +62,39 @@ def _eh_numero(valor) -> bool:
     return isinstance(valor, (int, float)) and not isinstance(valor, bool) and not math.isnan(valor)
 
 
+def faixa_de_tamanho(tamanho) -> str | None:
+    """2026-12-09 (dono): classifica o porte em P/M/G/GG por arquivos (ou bytes, se faltar); None sem porte."""
+    if not isinstance(tamanho, dict):
+        return None
+    arquivos = tamanho.get("arquivos")
+    total_bytes = tamanho.get("bytes")
+    if _eh_numero(arquivos) and arquivos >= 0 and (arquivos > 0 or not (_eh_numero(total_bytes) and total_bytes > 0)):
+        if arquivos <= 20:
+            return "P"
+        if arquivos <= 80:
+            return "M"
+        if arquivos <= 200:
+            return "G"
+        return "GG"
+    if _eh_numero(total_bytes) and total_bytes >= 0:
+        if total_bytes <= _BYTES_P:
+            return "P"
+        if total_bytes <= _BYTES_M:
+            return "M"
+        if total_bytes <= _BYTES_G:
+            return "G"
+        return "GG"
+    return None
+
+
 def registrar(evento: dict) -> None:
     """Anexa uma linha JSON ao histórico; falhas de disco viram apenas print."""
     try:
         registro = dict(evento)
         if not registro.get("t"):
             registro["t"] = datetime.now().replace(microsecond=0).isoformat()
+        if "tamanho" in registro and "faixa" not in registro:
+            registro["faixa"] = faixa_de_tamanho(registro.get("tamanho"))
         caminho = _caminho_historico()
         caminho.parent.mkdir(parents=True, exist_ok=True)
         linha = json.dumps(registro, ensure_ascii=False)
@@ -125,8 +158,8 @@ def _capacidades_contas() -> dict[str, float]:
     return caps
 
 
-def _semente_base(modelo: str, tarefa: str) -> tuple[float, float]:
-    """Retorna a semente (janela, semana) para capacidade 1.0."""
+def _semente_base(modelo: str, tarefa: str, faixa: str | None = None) -> tuple[float, float]:
+    """Retorna a semente (janela, semana) para capacidade 1.0, ajustada pelo porte."""
     # 2026-12-08 (dono): analise_economica é média, com semente 0.03 nos modelos econômicos.
     if modelo in _ECONOMICOS:
         janela = 0.01 if tarefa in _TAREFAS_ECONOMICAS_MIN else 0.03
@@ -134,14 +167,21 @@ def _semente_base(modelo: str, tarefa: str) -> tuple[float, float]:
         janela = 0.19 if tarefa in _TAREFAS_PESADAS else 0.08
     else:
         janela = 0.10 if tarefa in _TAREFAS_PESADAS else 0.04
-    return janela, janela / 5.0
+    semana = janela / 5.0
+    mult = _MULT_FAIXA.get(faixa, 1)
+    return min(_TETO_SEMENTE_JANELA, janela * mult), semana * mult
 
 
-def _amostra_valida(ev: dict, modelo: str, tarefa: str) -> bool:
+def _amostra_valida(ev: dict, modelo: str, tarefa: str, faixa: str | None = None) -> bool:
     if ev.get("modelo") != modelo or ev.get("tarefa") != tarefa:
         return False
-    if ev.get("resultado") != "ok" or ev.get("virada"):
+    # 2026-12-09 (dono): virada e execução concorrente no mesmo grupo ficam fora do P80 individual.
+    if ev.get("resultado") != "ok" or ev.get("virada") or ev.get("concorrente"):
         return False
+    if faixa is not None:
+        faixa_ev = ev.get("faixa") or faixa_de_tamanho(ev.get("tamanho"))
+        if faixa_ev != faixa:
+            return False
     antes = ev.get("antes")
     depois = ev.get("depois")
     if not isinstance(antes, dict) or not isinstance(depois, dict):
@@ -175,12 +215,13 @@ def _estimar(amostras, semente):
     return previsto
 
 
-def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, agora=None) -> dict[str, float]:
-    """Estima o custo em fração da janela e da semana para a conta e capacidade informadas."""
+def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, agora=None, tamanho=None) -> dict[str, float]:
+    """Estima o custo em fração da janela e da semana para a conta, capacidade e porte informados."""
     if not _eh_numero(capacidade) or capacidade <= 0:
         raise ValueError(f"capacidade inválida: {capacidade!r}")
 
-    semente_j, semente_s = _semente_base(modelo, tarefa)
+    faixa = faixa_de_tamanho(tamanho)
+    semente_j, semente_s = _semente_base(modelo, tarefa, faixa=faixa)
     caps = _capacidades_contas()
 
     deltas_j = []
@@ -188,7 +229,7 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
     # shortcut: relê o JSONL a cada previsão (só os últimos 30 dias); se pesar, guardar em memória por mtime.
     desde = (agora or datetime.now()) - timedelta(days=JANELA_AMOSTRAS_DIAS)
     for ev in ler(desde=desde):
-        if not _amostra_valida(ev, modelo, tarefa):
+        if not _amostra_valida(ev, modelo, tarefa, faixa=faixa):
             continue
         cap_ev = ev.get("capacidade")
         if not (_eh_numero(cap_ev) and cap_ev > 0):

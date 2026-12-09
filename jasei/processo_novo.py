@@ -459,7 +459,7 @@ def novo_terminei(nid, msg_id=None):
     classificar_novo(nid)
 
 
-def _classificar_com_slot(slot, nid, anterior, painel):
+def _classificar_com_slot(slot, nid, anterior, painel, *, decisao=None):
     if anterior.get("id") != nid:
         raise ValueError("Identidade do pedido mudou.")
     arq = caminho_novo(nid)
@@ -473,7 +473,7 @@ def _classificar_com_slot(slot, nid, anterior, painel):
         entradas.append((tipos, tipos.name))
     copia = dict(anterior)
     copia.pop("classificacao", None)
-    if slot in AG.CONTAS:
+    if decisao or slot in AG.CONTAS:
         copia["arquivos"] = []
         for a in arquivos:
             origem = AG.arquivo_da_pasta(arq.parent / "arquivos", Path(a["caminho"]).name)
@@ -484,8 +484,14 @@ def _classificar_com_slot(slot, nid, anterior, painel):
             copia["arquivos"].append(dict(a, caminho=str(relativo)))
         roteiro = (N.BASE / ".claude/commands/classificar-anexos.md").read_text(encoding="utf-8")
         prompt = roteiro.replace("$ARGUMENTS", "novo.json e _tipos_externo.json no diretório atual")
-        _, candidatos = AG.executar_tarefa(slot, anterior.get("numero", ""), "triagem", prompt, entradas,
-                                           saidas=["novo.json"], iniciais={"novo.json": json.dumps(copia)}, painel=painel)
+        iniciais = {"novo.json": json.dumps(copia)}
+        if decisao:
+            candidatos = AN.executar_arquivos_avulsos(anterior.get("numero") or "", prompt, "triagem",
+                                                     entradas, ("novo.json",), iniciais=iniciais, painel=painel,
+                                                     **AN.opcoes_ia_avulsa(decisao))
+        else:
+            _, candidatos = AG.executar_tarefa(slot, anterior.get("numero", ""), "triagem", prompt, entradas,
+                                               saidas=["novo.json"], iniciais=iniciais, painel=painel)
         novo = json.loads(candidatos["novo.json"])
     else:
         with tempfile.TemporaryDirectory(dir=arq.parent) as tmp:
@@ -508,7 +514,7 @@ def _classificar_com_slot(slot, nid, anterior, painel):
     classificacao = []
     for c, a in zip(cl, arquivos):
         nome = Path(a["caminho"]).name
-        if slot in AG.CONTAS and c.get("arquivo") not in (None, "", nome, f"arquivos/{nome}", a["arquivo"]):
+        if (decisao or slot in AG.CONTAS) and c.get("arquivo") not in (None, "", nome, f"arquivos/{nome}", a["arquivo"]):
             raise ValueError("Classificação fora da ordem dos anexos.")
         classificacao.append({**{k: c.get(k, "") for k in campos}, "arquivo": a["arquivo"], "caminho": a["caminho"]})
     with NOVO_TRAVA:
@@ -539,8 +545,9 @@ def classificar_novo(nid):
     n = ler_novo(nid)
     if not n or n.get("id") != nid:
         return N.enviar("⚠️ Esse pedido não está mais disponível.")
-    slot = AN.escolher_slot_avulso()
-    if not slot:
+    usar_piloto = AN.piloto.no_piloto("triagem")
+    slot = None if usar_piloto else AN.escolher_slot_avulso()
+    if not usar_piloto and not slot:
         if not _classificar_pelo_nome(nid, n, "sem IA disponível agora"):
             N.enviar("⚠️ Sem IA disponível agora. O pedido foi mantido.")
         mostrar_novo(nid)
@@ -557,8 +564,22 @@ def classificar_novo(nid):
                     painel.concluir("O processo novo não foi encontrado.", "⚠️")
                     return
                 try:
-                    AN.executar_avulsa(slot, lambda pid: _classificar_com_slot(pid, nid, anterior, painel))
+                    anexos = caminho_novo(nid).parent / "arquivos"
+                    tamanho = None
+                    if usar_piloto:
+                        entradas = [AG.arquivo_da_pasta(anexos, Path(a["caminho"]).name)
+                                    for a in anterior["arquivos"]]
+                        tamanho = {"arquivos": len(entradas), "bytes": sum(a.stat().st_size for a in entradas)}
+                    with AN.admitir_ia("triagem", interativo=True, tamanho=tamanho, item=nid) as d:
+                        if d:
+                            _classificar_com_slot(d["conta"], nid, anterior, painel, decisao=d)
+                            AN.marcar_ia_ok(d)
+                        else:
+                            AN.executar_avulsa(slot, lambda pid: _classificar_com_slot(pid, nid, anterior, painel))
                     painel.concluir("Concluído. Confira a classificação na mensagem abaixo.")
+                except AN.EsperaIA as espera:
+                    painel.concluir(str(espera), "⏳")
+                    return
                 except (OSError, ValueError, KeyError, TypeError) as erro:
                     if not N.tarefa_interrompida() and _classificar_pelo_nome(nid, anterior, N.sem_tags(str(erro))[:150]):
                         painel.concluir("Usei o nome dos arquivos para classificar. Confira abaixo.", "⚠️")

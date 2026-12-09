@@ -2,6 +2,7 @@
 from datetime import datetime
 
 from jasei import contas_claude as CC
+from jasei import nucleo as N
 from jasei.ia import catalogo, cotas
 
 
@@ -16,15 +17,22 @@ def _folgas(leitura, tetos, adicional):
     }
 
 
-def _proxima_virada(leitura, agora, adicional, interativo, lote_dia, *, dados_conta=None):
-    viradas = sorted({leitura[f"{periodo}_vira"] for periodo in _PERIODOS
-                      if leitura[f"{periodo}_vira"] is not None and leitura[f"{periodo}_vira"] > agora})
+def _proxima_virada(leitura, agora, adicional, interativo, lote_dia, *, dados_conta=None, bloqueado_ate=None):
+    # 2026-12-09 (dono): sem os dois percentuais, só sabemos quando termina o bloqueio.
+    if bloqueado_ate and any(leitura.get(periodo) is None for periodo in _PERIODOS):
+        return bloqueado_ate
+    viradas = {leitura[f"{periodo}_vira"] for periodo in _PERIODOS
+               if leitura.get(f"{periodo}_vira") is not None and leitura[f"{periodo}_vira"] > agora}
+    if bloqueado_ate is not None and bloqueado_ate > agora:
+        viradas.add(bloqueado_ate)
     futura = leitura.copy()
-    for virada in viradas:
+    for virada in sorted(viradas):
         for periodo in _PERIODOS:
-            if futura[f"{periodo}_vira"] == virada:
+            if futura.get(f"{periodo}_vira") == virada:
                 futura[periodo] = 0.0
                 futura[f"{periodo}_vira"] = None
+        if bloqueado_ate is not None and virada < bloqueado_ate:
+            continue
         limites = cotas.tetos(futura, virada, noite=cotas.noite(virada),
                              interativo=interativo, lote_dia=lote_dia)
         if catalogo.em_teste(dados_conta, virada):
@@ -46,54 +54,97 @@ def _chave(leitura, agora, tetos, folgas, uso_proporcional):
     return (not tetos["reta"], prazo, virada or datetime.max, -min(folgas.values()), uso_proporcional)
 
 
-def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo, reservas=None, uso_recente=None):
+def _esforco(dados_modelo, tarefa):
+    """2026-12-09 (dono): Gemini não usa esforço separado (vai no id_cli); Claude e Codex recebem quando houver."""
+    if dados_modelo.get("fabricante") == "gemini":
+        return None
+    if dados_modelo.get("esforco"):
+        return dados_modelo["esforco"]
+    if tarefa == "melhoria" and getattr(N, "MELHORIA_ESFORCO", None):
+        return N.MELHORIA_ESFORCO
+    return None
+
+
+def _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo):
+    if reservas_grupo is not None:
+        return reservas_grupo.get(chave_g, {})
+    total = dict.fromkeys(_PERIODOS, 0.0)
+    for membro in cotas.membros_grupo(cfg, conta):
+        res_m = reservas.get(membro, {})
+        for periodo in _PERIODOS:
+            total[periodo] += res_m.get(periodo, 0.0)
+    return total
+
+
+def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
+             reservas=None, uso_recente=None, restricoes=None, reservas_grupo=None, ofertas=None):
     """Avalia a camada própria antes de tentar a econômica, quando liberada."""
     reservas = reservas or {}
     uso_recente = uso_recente or {}
+    contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
+    modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
     lote_dia = cfg["tetos"]["lote_dia"]
     noite = cotas.noite(agora)
     descartes, bloqueadas = {}, []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         aprovadas = []
         for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
+            dados_modelo = cfg["modelos"][modelo]
+            if contas_ok is not None and conta not in contas_ok:
+                continue
+            if modelos_ok is not None and modelo not in modelos_ok and dados_modelo["id_cli"] not in modelos_ok:
+                continue
+            # 2026-12-09 (dono): a admissão fornece os slots físicos aptos e a leitura reconciliada do grupo.
+            if ofertas is not None and (conta, modelo) not in ofertas:
+                continue
             oferta = f"{conta}/{modelo}"
-            leitura = leituras.get(conta)
-            if not leitura or not leitura["valida"]:
+            chave_g = cotas.chave_grupo(cfg, conta, modelo)
+            # 2026-12-09 (dono): leitura, reserva e bloqueio valem no grupo de cota x grupo de uso.
+            leitura = (leituras.get(chave_g) if ofertas is not None
+                       else cotas.leitura_do_grupo(cfg, leituras, conta, modelo, agora=agora))
+            dados_conta = cfg["contas"][conta]
+            previsto = custo(modelo, tarefa, conta)
+            reserva = _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo)
+            adicional = {periodo: previsto[periodo] + reserva.get(periodo, 0.0) for periodo in _PERIODOS}
+            bloqueado_ate = leitura.get("bloqueado_ate") if leitura else None
+            if bloqueado_ate is not None and bloqueado_ate > agora:
+                descartes[oferta] = f"conta bloqueada até {bloqueado_ate:%H:%M}"
+                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate))
+                continue
+            if not leitura or not leitura.get("valida") or any(leitura.get(p) is None for p in _PERIODOS):
                 descartes[oferta] = (leitura or {}).get("motivo") or "sem leitura válida"
                 continue
-            if leitura["janela_vira"] is not None and leitura["janela_vira"] <= agora:
-                leitura = {**leitura, "janela": 0.0}
 
             limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia)
-            dados_conta = cfg["contas"][conta]
             # 2026-12-08 (dono): conta em período de teste limita a janela a 70 % em qualquer horário.
             if catalogo.em_teste(dados_conta, agora):
                 limite = {**limite, "janela": min(limite["janela"], 0.70)}
-            previsto = custo(modelo, tarefa, conta)
-            reserva = reservas.get(conta, {})
-            adicional = {periodo: previsto[periodo] + reserva.get(periodo, 0.0) for periodo in _PERIODOS}
             folgas = _folgas(leitura, limite, adicional)
             excedidos = [periodo for periodo in _PERIODOS if folgas[periodo] < 0]
             if excedidos:
                 descartes[oferta] = "uso projetado acima do teto: " + ", ".join(excedidos)
-                bloqueadas.append((leitura, adicional, dados_conta))
+                bloqueadas.append((leitura, adicional, dados_conta, None))
                 continue
 
             uso_proporcional = uso_recente.get(conta, 0) / dados_conta["capacidade"]
             chave = _chave(leitura, agora, limite, folgas, uso_proporcional)
-            aprovadas.append((chave, conta, modelo))
+            aprovadas.append((chave, conta, modelo, chave_g))
 
         if aprovadas:
-            _, conta, modelo = min(aprovadas, key=lambda oferta: oferta[0])
+            _, conta, modelo, chave_g = min(aprovadas, key=lambda oferta: oferta[0])
+            dados_modelo = cfg["modelos"][modelo]
             return {
-                "ok": True, "conta": conta, "modelo": modelo,
-                "id_cli": cfg["modelos"][modelo]["id_cli"], "camada": camada,
+                "ok": True, "conta": conta, "fabricante": cfg["contas"][conta]["fabricante"],
+                "modelo": modelo, "id_cli": dados_modelo["id_cli"],
+                "esforco": _esforco(dados_modelo, tarefa),
+                "camada": camada, "grupo_cota": chave_g[1],
                 "motivo": f"{modelo} na {conta} cabe nos tetos e tem prioridade na camada {camada}.",
                 "descartes": descartes,
             }
 
-    viradas = (_proxima_virada(leitura, agora, adicional, interativo, lote_dia, dados_conta=dados_conta)
-               for leitura, adicional, dados_conta in bloqueadas)
+    viradas = (_proxima_virada(leitura, agora, adicional, interativo, lote_dia,
+                               dados_conta=dados_conta, bloqueado_ate=bloqueado_ate)
+               for leitura, adicional, dados_conta, bloqueado_ate in bloqueadas)
     espera = min((virada for virada in viradas if virada is not None), default=None)
     return {
         "ok": False, "espera_ate": espera,

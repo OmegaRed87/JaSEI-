@@ -70,11 +70,10 @@ class SeletorTests(unittest.TestCase):
         self.leitura("conta1", 0.61)
         self.assertFalse(self.escolher()["ok"])
 
-    def test_interativo_de_dia_passa_do_degrau_ate_99_por_cento(self):
+    def test_interativo_de_dia_respeita_o_degrau_diario(self):
+        # 2026-12-09 (dono): pedido de dia não passa do teto diário da semana.
         self.leitura("conta1", 0.1, semana=0.97)
         self.assertFalse(self.escolher(interativo=False)["ok"])
-        self.assertTrue(self.escolher()["ok"])
-        self.leitura("conta1", 0.1, semana=0.98)
         self.assertIn("semana", self.escolher()["descartes"]["conta1/opus"])
 
     def test_leitura_velha_descarta_a_conta(self):

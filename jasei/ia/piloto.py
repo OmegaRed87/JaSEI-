@@ -1,8 +1,9 @@
 """Chave, admissão e histórico das chamadas do carrossel piloto."""
 import json
 import threading
+import time
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 from jasei import antigravity as AG
@@ -12,12 +13,36 @@ from jasei import nucleo as N
 from jasei.ia import catalogo, cotas, descoberta, historico, seletor
 
 
-_TAREFAS = ("triagem", "contexto", "dom", "pergunta")
+# 2026-12-09 (dono): versão 2 inclui todas as tarefas do robô, preservando "ligado" na migração.
+_VERSAO = 2
+_TAREFAS = (
+    "triagem", "contexto", "dom", "pergunta",
+    "analise", "analise_empreendimento", "minuciosa", "conferencia",
+    "medicao", "revisao", "orcamento", "redacao", "pensar",
+    "analise_economica", "melhoria",
+)
 _PERIODOS = ("janela", "semana")
+_FRESCO_REINICIO_MIN = 10
 _TRAVA = threading.RLock()
 _RESERVAS = {}
 _POR_IDENT = {}
 _DEBITOS = {}
+_DEBITOS_ID = id(_DEBITOS)
+_GRUPOS_VERIFICADOS = set()
+_BLOQUEIOS = {}
+_SONDAS_ATIVAS = set()
+_PROXIMA_SONDA = {}
+_INTERVALO_SONDA = timedelta(seconds=5)
+_DECIDIR = None
+
+
+def marcar_reinicio():
+    """2026-12-09 (dono): reinicia estado em memória (para testes de leitura fresca após reinício)."""
+    with _TRAVA:
+        _DEBITOS.clear()
+        _GRUPOS_VERIFICADOS.clear()
+        _BLOQUEIOS.clear()
+        _PROXIMA_SONDA.clear()
 
 
 def _caminho():
@@ -25,16 +50,33 @@ def _caminho():
 
 
 def _estado():
-    try:
-        dados = json.loads(_caminho().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        dados = {}
-    if not isinstance(dados, dict):
-        dados = {}
-    lista = dados.get("tarefas", _TAREFAS)
-    if not isinstance(lista, (list, tuple)):
-        lista = _TAREFAS
-    return {"ligado": dados.get("ligado") is True, "tarefas": [t for t in lista if t in _TAREFAS]}
+    # 2026-12-09 (dono): ler e migrar sob a mesma trava usada para alternar a chave.
+    with _TRAVA:
+        try:
+            dados = json.loads(_caminho().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"versao": _VERSAO, "ligado": False, "tarefas": list(_TAREFAS)}
+        if not isinstance(dados, dict):
+            return {"versao": _VERSAO, "ligado": False, "tarefas": list(_TAREFAS)}
+        if dados.get("versao") != _VERSAO:
+            migrado = {
+                "versao": _VERSAO,
+                "ligado": dados.get("ligado") is True,
+                "tarefas": list(_TAREFAS),
+            }
+            try:
+                N._gravar_json_atomico(_caminho(), migrado)
+            except OSError:
+                pass
+            return migrado
+        lista = dados.get("tarefas", _TAREFAS)
+        if not isinstance(lista, (list, tuple)):
+            lista = _TAREFAS
+        return {
+            "versao": _VERSAO,
+            "ligado": dados.get("ligado") is True,
+            "tarefas": [t for t in lista if t in _TAREFAS],
+        }
 
 
 def ligado():
@@ -48,7 +90,7 @@ def tarefas():
 def ligar(valor: bool):
     # 2026-12-08 (dono): começa desligado e conserva a lista de tarefas ao alternar.
     with _TRAVA:
-        N._gravar_json_atomico(_caminho(), {**_estado(), "ligado": bool(valor)})
+        N._gravar_json_atomico(_caminho(), {**_estado(), "versao": _VERSAO, "ligado": bool(valor)})
 
 
 def alternar():
@@ -61,60 +103,333 @@ def no_piloto(tarefa):
     return estado["ligado"] and tarefa in estado["tarefas"]
 
 
-def decidir(tarefa, *, interativo, agora=None):
-    """Escolhe e reserva na mesma seção crítica."""
-    agora = agora or datetime.now()
-    # 2026-12-08 (dono): o seletor vê as reservas em curso de todas as threads.
+@contextmanager
+def decisao_simulada(decisao=None, **campos):
+    """2026-12-09 (dono): injeta uma decisão simulada (callable, dict, sequência ou kwargs) em piloto.decidir."""
+    global _DECIDIR
+    anterior = _DECIDIR
+    if callable(decisao):
+        _DECIDIR = decisao
+    elif isinstance(decisao, (list, tuple)):
+        fila = list(decisao)
+
+        def _da_fila(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None):
+            if not fila:
+                return {"ok": False, "espera_ate": None, "motivo": "fila de decisões simuladas vazia"}
+            item = dict(fila.pop(0))
+            return {**item, **campos}
+
+        _DECIDIR = _da_fila
+    else:
+        base = dict(decisao) if isinstance(decisao, dict) else {"ok": True}
+        fixa = {**base, **campos}
+        _DECIDIR = lambda tarefa, *, interativo, agora=None, tamanho=None, restricoes=None: dict(fixa)
+    try:
+        yield
+    finally:
+        _DECIDIR = anterior
+
+
+def _normalizar_simulada(d, tarefa, *, interativo, tamanho, restricoes, agora):
+    saida = dict(d)
+    if "ok" not in saida:
+        saida["ok"] = True
+    if not saida["ok"]:
+        saida.setdefault("espera_ate", None)
+        saida.setdefault("motivo", "Decisão simulada recusou a chamada.")
+        return saida
+    conta = saida["conta"]
+    modelo = saida["modelo"]
+    cfg = catalogo.ler()
+    dados_conta = (cfg.get("contas") or {}).get(conta) or {}
+    dados_modelo = (cfg.get("modelos") or {}).get(modelo) or {}
+    fab = saida.get("fabricante") or dados_conta.get("fabricante") or (
+        "claude" if conta.startswith("conta") else "codex" if AG.eh_codex(conta) else "gemini"
+    )
+    saida.setdefault("fabricante", fab)
+    saida.setdefault("id_cli", dados_modelo.get("id_cli") or modelo)
+    saida.setdefault("esforco", None if fab == "gemini" else dados_modelo.get("esforco"))
+    saida.setdefault("capacidade", dados_conta.get("capacidade", 1.0))
+    saida.setdefault("grupo", dados_modelo.get("grupo"))
+    saida.setdefault("grupo_cota", catalogo.grupo_cota(cfg, conta))
+    saida.setdefault("ident", uuid4().hex)
+    saida["tarefa"] = tarefa
+    saida["tamanho"] = tamanho
+    saida["_interativo"] = interativo
+    saida["_restricoes"] = restricoes
+    if agora is not None:
+        saida["_agora"] = agora
+    saida.setdefault("_simulada", True)
+    return saida
+
+
+def _sincronizar_reinicio():
+    global _DEBITOS_ID
+    if id(_DEBITOS) != _DEBITOS_ID:
+        _DEBITOS_ID = id(_DEBITOS)
+        _GRUPOS_VERIFICADOS.clear()
+        _BLOQUEIOS.clear()
+        _PROXIMA_SONDA.clear()
+
+
+def _conta_ligada(conta, dados_conta):
+    return CC.ligado(conta) if dados_conta["fabricante"] == "claude" else AG.ligada(conta)
+
+
+def _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora):
+    leitura = cotas.leitura_do_grupo(cfg, leituras, conta, modelo, agora=agora)
+    fab, _, gu = chave_g
+    if fab == "claude":
+        voltas = []
+        if CC.arq().exists():
+            for membro in cotas.membros_grupo(cfg, conta):
+                try:
+                    salvas = CC._cota_salva(membro) or {}
+                    voltas.append(cotas._dt_valor(salvas.get("bloqueado_ate")))
+                except (OSError, AttributeError, TypeError, ValueError):
+                    continue
+    else:
+        # 2026-12-09 (dono): o limite gravado corresponde ao grupo de uso do modelo ofertado.
+        voltas = [AG.volta_cota(conta, agora, grupo=gu, cfg=cfg)] if conta in AG.CONTAS else []
+    voltas.extend((_BLOQUEIOS.get(chave_g), (leitura or {}).get("bloqueado_ate")))
+    volta = max((v for v in voltas if v is not None and v > agora), default=None)
+    if volta:
+        return {**(leitura or {}), "bloqueado_ate": volta}
+    _BLOQUEIOS.pop(chave_g, None)
+    return leitura
+
+
+def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigido):
+    contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
+    modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
+    contas = cfg["contas"]
+    candidatas = []
+    for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
+        for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
+            if conta not in contas or not _conta_ligada(conta, contas[conta]):
+                continue
+            if contas_ok is not None and conta not in contas_ok:
+                continue
+            id_cli = cfg["modelos"][modelo]["id_cli"]
+            if modelos_ok is not None and modelo not in modelos_ok and id_cli not in modelos_ok:
+                continue
+            chave_g = cotas.chave_grupo(cfg, conta, modelo)
+            if grupo_exigido is None or chave_g == grupo_exigido:
+                candidatas.append((conta, modelo, chave_g))
+    return candidatas
+
+
+def _reservas_por_grupo():
+    por_grupo = {}
+    for item in _POR_IDENT.values():
+        chave_g = item["chave_cota"]
+        tot = por_grupo.setdefault(chave_g, dict.fromkeys(_PERIODOS, 0.0))
+        for periodo in _PERIODOS:
+            tot[periodo] += item["previsto"][periodo]
+    return por_grupo
+
+
+def _debito_pendente(chave_g, leitura, agora):
+    total = dict.fromkeys(_PERIODOS, 0.0)
+    for periodo, fim, virada, custo in _DEBITOS.get(chave_g, ()):
+        if cotas.cobre_periodo(leitura or {}, periodo, fim) or (virada is not None and virada <= agora):
+            continue
+        total[periodo] += custo
+    return total
+
+
+def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, interativo):
+    bloqueado_ate = cotas._dt_valor((leitura or {}).get("bloqueado_ate"))
+    if bloqueado_ate is not None and bloqueado_ate > agora:
+        return False
+    if (not leitura or not leitura.get("valida") or leitura.get("janela") is None
+            or leitura.get("semana") is None or leitura.get("lido_em") is None):
+        return True
+    lido_em = cotas._dt_valor(leitura.get("lido_em"))
+    if not interativo and chave_g not in _GRUPOS_VERIFICADOS:
+        if lido_em is None or (agora - lido_em) >= timedelta(minutes=_FRESCO_REINICIO_MIN):
+            return True
+    limiar = getattr(N, "IA_RELER_DEBITO", 0.02)
+    if deb["janela"] >= limiar - 1e-12 or deb["semana"] >= limiar - 1e-12:
+        return True
+    tetos = cotas.tetos(leitura, agora, noite=cotas.noite(agora),
+                        interativo=interativo, lote_dia=cfg["tetos"]["lote_dia"])
+    if catalogo.em_teste(cfg["contas"][conta], agora):
+        tetos = {**tetos, "janela": min(tetos["janela"], 0.70)}
+    for periodo in _PERIODOS:
+        teto_p = min(tetos[periodo], cotas.LIMITE_REAL)
+        usado_p = (leitura.get(periodo) or 0.0) + deb[periodo] + res.get(periodo, 0.0)
+        folga_p = teto_p - usado_p
+        if folga_p < limiar + previsto[periodo] - 1e-12:
+            return True
+    return False
+
+
+def _renovar_sonda(fab, conta, gu):
+    try:
+        if fab == "claude":
+            CC.ler_uso(conta)
+        elif fab == "codex":
+            AG.ler_uso(conta, forcar=True)
+        else:
+            AG.ler_uso(conta, grupo=gu)
+    except Exception:
+        pass
+
+
+def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
+            _grupo_exigido=None, _leitura_minima=None):
+    """Escolhe e reserva na mesma seção crítica, com leitura sob demanda fora da trava."""
+    if callable(_DECIDIR):
+        d = _DECIDIR(tarefa, interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes)
+        return _normalizar_simulada(d, tarefa, interativo=interativo, tamanho=tamanho,
+                                    restricoes=restricoes, agora=agora)
+
+    # 2026-12-09 (dono): só congela o relógio quando o chamador injeta a hora.
+    agora_injetado = agora
+    agora = agora_injetado or datetime.now()
+    # 2026-12-09 (dono): identifica grupos que precisam de leitura nova antes de sair da trava.
     with _TRAVA:
+        _sincronizar_reinicio()
         cfg = catalogo.ler()
         contas = cfg["contas"]
-        leituras = {
-            conta: leitura for conta, leitura in cotas.leituras(agora).items()
-            if conta in contas and (CC.ligado(conta) if contas[conta]["fabricante"] == "claude"
-                                     else AG.ligada(conta))
-        }
-        for conta, leitura in leituras.items():
-            leituras[conta] = _com_debito(conta, leitura, agora)
         inventario = descoberta.ler_inventario()
+        inv_efetivo = inventario if inventario.get("contas") else {}
+        candidatas = _ofertas_candidatas(cfg, tarefa, inv_efetivo, restricoes, agora, _grupo_exigido)
+        leituras = cotas.leituras(agora)
+        reservas_g = _reservas_por_grupo()
         custos = {}
 
-        def custo(modelo, tarefa, conta):
-            chave = modelo, tarefa, conta
+        def custo(modelo, tarefa_c, conta_c):
+            chave = modelo, tarefa_c, conta_c
             if chave not in custos:
                 custos[chave] = historico.custo_previsto(
-                    modelo, tarefa, conta, contas[conta]["capacidade"], agora=agora)
+                    modelo, tarefa_c, conta_c, contas[conta_c]["capacidade"],
+                    agora=agora, tamanho=tamanho)
             return custos[chave]
 
-        d = seletor.escolher(tarefa, interativo=interativo, agora=agora, cfg=cfg, leituras=leituras,
-                            inventario=inventario if inventario.get("contas") else {},
-                            custo=custo, reservas={c: r.copy() for c, r in _RESERVAS.items()})
+        sondas = {}
+        for conta, modelo, chave_g in candidatas:
+            # 2026-12-09 (dono): decisões do mesmo grupo compartilham a sonda ativa e o intervalo curto.
+            if (_leitura_minima is not None or chave_g in sondas or chave_g in _SONDAS_ATIVAS
+                    or _PROXIMA_SONDA.get(chave_g, datetime.min) > agora):
+                continue
+            leitura_g = _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora)
+            deb = _debito_pendente(chave_g, leitura_g, agora)
+            previsto = custo(modelo, tarefa, conta)
+            if _precisa_renovar(chave_g, leitura_g, deb, reservas_g.get(chave_g, {}),
+                                previsto, cfg, conta, agora, interativo):
+                sondas[chave_g] = (chave_g[0], conta, chave_g[2])
+        _SONDAS_ATIVAS.update(sondas)
+
+    # Sonda fora da trava de admissão: uma sonda por grupo de cota.
+    try:
+        for fab, conta_sonda, gu in sondas.values():
+            _renovar_sonda(fab, conta_sonda, gu)
+    finally:
+        if sondas:
+            with _TRAVA:
+                proxima = (agora_injetado or datetime.now()) + _INTERVALO_SONDA
+                for chave_g in sondas:
+                    _SONDAS_ATIVAS.discard(chave_g)
+                    _PROXIMA_SONDA[chave_g] = proxima
+
+    agora = agora_injetado or datetime.now()
+
+    # 2026-12-08 (dono): o seletor vê as reservas em curso de todas as threads.
+    with _TRAVA:
+        _sincronizar_reinicio()
+        cfg = catalogo.ler()
+        contas = cfg["contas"]
+        inventario = descoberta.ler_inventario()
+        inv_efetivo = inventario if inventario.get("contas") else {}
+        candidatas = _ofertas_candidatas(cfg, tarefa, inv_efetivo, restricoes, agora, _grupo_exigido)
+        leituras_brutas = cotas.leituras(agora)
+        reconciliadas = {}
+        for conta, modelo, chave_g in candidatas:
+            if chave_g in reconciliadas:
+                continue
+            leitura_g = _leitura_grupo(cfg, leituras_brutas, conta, modelo, chave_g, agora)
+            if leitura_g is not None:
+                leitura_g = _com_debito(chave_g, leitura_g, agora)
+                lido_em = cotas._dt_valor(leitura_g.get("lido_em"))
+                if _leitura_minima is not None and (lido_em is None or lido_em < _leitura_minima):
+                    leitura_g = {**leitura_g, "valida": False, "motivo": "sem leitura nova para repetir"}
+                if (not interativo and chave_g not in _GRUPOS_VERIFICADOS
+                        and (lido_em is None or agora - lido_em >= timedelta(minutes=_FRESCO_REINICIO_MIN))):
+                    leitura_g = {**leitura_g, "valida": False,
+                                 "motivo": "sem leitura fresca após reinício"}
+            reconciliadas[chave_g] = leitura_g
+
+        custos = {}
+
+        def custo(modelo, tarefa_c, conta_c):
+            chave = modelo, tarefa_c, conta_c
+            if chave not in custos:
+                custos[chave] = historico.custo_previsto(
+                    modelo, tarefa_c, conta_c, contas[conta_c]["capacidade"],
+                    agora=agora, tamanho=tamanho)
+            return custos[chave]
+
+        reservas_g = _reservas_por_grupo()
+        d = seletor.escolher(tarefa, interativo=interativo, agora=agora, cfg=cfg, leituras=reconciliadas,
+                             inventario=inv_efetivo, custo=custo,
+                             reservas={c: r.copy() for c, r in _RESERVAS.items()}, reservas_grupo=reservas_g,
+                             ofertas={(conta, modelo) for conta, modelo, _ in candidatas})
         if not d["ok"]:
             return d
         conta, modelo = d["conta"], d["modelo"]
+        chave_cota = cotas.chave_grupo(cfg, conta, modelo)
+        # 2026-12-09 (dono): só a primeira admissão de lote encerra a exigência de frescor pós-reinício.
+        if not interativo:
+            _GRUPOS_VERIFICADOS.add(chave_cota)
         previsto = custo(modelo, tarefa, conta)
         ident = uuid4().hex
-        _POR_IDENT[ident] = conta, previsto
+        concorrente = False
+        for item in _POR_IDENT.values():
+            if item["chave_cota"] == chave_cota:
+                item["concorrente"] = True
+                concorrente = True
+        _POR_IDENT[ident] = {
+            "conta": conta, "previsto": previsto,
+            "chave_cota": chave_cota, "concorrente": concorrente,
+        }
         total = _RESERVAS.setdefault(conta, dict.fromkeys(_PERIODOS, 0.0))
         for periodo in _PERIODOS:
             total[periodo] += previsto[periodo]
-        return {**d, "ident": ident, "tarefa": tarefa, "fabricante": contas[conta]["fabricante"],
-                "capacidade": contas[conta]["capacidade"], "grupo": cfg["modelos"][modelo].get("grupo")}
+        return {
+            **d,
+            "ident": ident,
+            "tarefa": tarefa,
+            "fabricante": contas[conta]["fabricante"],
+            "capacidade": contas[conta]["capacidade"],
+            "grupo": cfg["modelos"][modelo].get("grupo"),
+            "grupo_cota": chave_cota[1],
+            "tamanho": tamanho,
+            "previsto": previsto,
+            "concorrente": concorrente,
+            "_chave_cota": chave_cota,
+            "_cfg": cfg,
+            "_interativo": interativo,
+            "_restricoes": restricoes,
+            **({"_agora": agora_injetado} if agora_injetado is not None else {}),
+        }
 
 
-def _com_debito(conta, leitura, agora):
+def _com_debito(chave_cota, leitura, agora):
     # 2026-12-08 (dono): até a próxima leitura, o custo estimado continua ocupando cota.
     atual = leitura.copy()
     pendentes = []
-    for periodo, fim, virada, custo in _DEBITOS.get(conta, ()):
-        lido = leitura.get("lido_em")
-        if (lido is not None and lido >= fim) or (virada is not None and virada <= agora):
+    for periodo, fim, virada, custo in _DEBITOS.get(chave_cota, ()):
+        if cotas.cobre_periodo(leitura or {}, periodo, fim) or (virada is not None and virada <= agora):
             continue
         pendentes.append((periodo, fim, virada, custo))
-        atual[periodo] = (atual.get(periodo) or 0.0) + custo
+        if atual.get(periodo) is not None:
+            atual[periodo] += custo
     if pendentes:
-        _DEBITOS[conta] = pendentes
+        _DEBITOS[chave_cota] = pendentes
     else:
-        _DEBITOS.pop(conta, None)
+        _DEBITOS.pop(chave_cota, None)
     return atual
 
 
@@ -123,12 +438,12 @@ def liberar(ident):
         reserva = _POR_IDENT.pop(ident, None)
         if reserva is None:
             return
-        conta, previsto = reserva
-        if any(c == conta for c, _ in _POR_IDENT.values()):
+        conta, previsto = reserva["conta"], reserva["previsto"]
+        if any(item["conta"] == conta for item in _POR_IDENT.values()):
             for periodo in _PERIODOS:
                 _RESERVAS[conta][periodo] -= previsto[periodo]
         else:
-            del _RESERVAS[conta]
+            _RESERVAS.pop(conta, None)
 
 
 def validar_claude(slot):
@@ -140,17 +455,28 @@ def validar_claude(slot):
     return "" if pode else motivo or "Conta sem cota agora."
 
 
-def _medir(d):
-    leitura = cotas.leituras().get(d["conta"], {})
-    if d.get("grupo") and leitura.get("grupo") not in (None, d["grupo"]):
+def _medir(d, agora=None):
+    agora_dt = agora if agora is not None else d.get("_agora")
+    leituras = cotas.leituras(agora_dt)
+    cfg = d.get("_cfg")
+    if cfg is not None:
+        return cotas.leitura_do_grupo(cfg, leituras, d["conta"], d["modelo"], agora=agora_dt) or {}
+    leitura = leituras.get(d["conta"], {})
+    grupo = d.get("grupo")
+    if grupo and isinstance(leitura.get("grupos"), dict) and grupo in leitura["grupos"]:
+        return leitura["grupos"][grupo]
+    if grupo and leitura.get("grupo") not in (None, grupo):
         return {}
     return leitura
 
 
-def preparar_tentativa(d):
+def preparar_tentativa(d, agora=None):
     """Atualiza a medida antes do CLI, depois da espera pela vaga."""
     if d is not None:
-        d["_inicio"], d["_antes"] = datetime.now(), _medir(d)
+        agora_dt = agora or d.get("_agora")
+        d["_inicio"] = agora_dt or datetime.now()
+        d["_inicio_mono"] = time.monotonic()
+        d["_antes"] = _medir(d, agora=agora_dt)
 
 
 def iniciar(d):
@@ -159,39 +485,122 @@ def iniciar(d):
         d["resultado"] = "erro"
 
 
-def concluir(d):
+def concluir(d, *, agora=None):
     """Registra uma tentativa iniciada, inclusive antes de uma repetição interna."""
     resultado = d.pop("resultado", None)
     if resultado is None:
         return
-    fim = datetime.now()
-    antes, depois = d["_antes"], _medir(d)
-    medidas = cotas.medidas_da_chamada(antes, depois, d["_inicio"], fim)
+    agora_dt = agora or d.get("_agora")
+    fim = agora_dt or datetime.now()
+    inicio = d.get("_inicio") or fim
+    antes = d.get("_antes") or {}
+    depois = _medir(d, agora=agora_dt)
+    medidas = cotas.medidas_da_chamada(antes, depois, inicio, fim)
+    dur_dt = max(0.0, (fim - inicio).total_seconds())
+    dur_mono = max(0.0, time.monotonic() - d["_inicio_mono"]) if "_inicio_mono" in d else 0.0
+    duracao_s = round(max(dur_dt, dur_mono), 3)
     with _TRAVA:
-        _, previsto = _POR_IDENT[d["ident"]]
-        for periodo in _PERIODOS:
-            if periodo in medidas["depois"]:
-                continue
-            virada = antes.get(f"{periodo}_vira")
-            if virada is not None and virada <= d["_inicio"]:
-                virada = None
-            _DEBITOS.setdefault(d["conta"], []).append((periodo, fim, virada, previsto[periodo]))
-        evento = {k: d[k] for k in ("tarefa", "conta", "modelo", "id_cli", "capacidade")}
-        historico.registrar({**evento, "resultado": resultado, **medidas})
+        info = _POR_IDENT.get(d.get("ident"))
+        if info is not None:
+            previsto = info["previsto"]
+            chave_cota = info["chave_cota"]
+            concorrente = bool(info["concorrente"] or d.get("concorrente"))
+        else:
+            previsto = d.get("previsto") or dict.fromkeys(_PERIODOS, 0.0)
+            chave_cota = d.get("_chave_cota") or (
+                d.get("fabricante", ""), d.get("grupo_cota") or d.get("conta", ""), d.get("grupo") or ""
+            )
+            concorrente = bool(d.get("concorrente"))
+        if not d.get("_simulada"):
+            for periodo in _PERIODOS:
+                if periodo in medidas["depois"]:
+                    continue
+                virada = antes.get(f"{periodo}_vira")
+                if virada is not None and virada <= fim:
+                    virada = None
+                _DEBITOS.setdefault(chave_cota, []).append((periodo, fim, virada, previsto[periodo]))
+        if resultado == "limite" and d.get("bloqueado_ate"):
+            _BLOQUEIOS[chave_cota] = max(_BLOQUEIOS.get(chave_cota, datetime.min), d["bloqueado_ate"])
+        tamanho = d.get("tamanho")
+        evento = {
+            "tarefa": d["tarefa"],
+            "conta": d["conta"],
+            "modelo": d["modelo"],
+            "id_cli": d["id_cli"],
+            "capacidade": d.get("capacidade"),
+            "esforco": d.get("esforco"),
+            "tamanho": tamanho,
+            "faixa": historico.faixa_de_tamanho(tamanho),
+            "custo_previsto": previsto,
+            "duracao_s": duracao_s,
+            "concorrente": concorrente,
+            "resultado": resultado,
+            **medidas,
+        }
+        historico.registrar(evento)
+
+
+def encerrar_tentativa(d, resultado="erro", *, agora=None):
+    """2026-12-09 (dono): fecha a tentativa no histórico/débito e libera a reserva (para repetição)."""
+    if d is None:
+        return
+    if "resultado" in d:
+        d["resultado"] = resultado
+    with _TRAVA:
+        try:
+            concluir(d, agora=agora)
+        finally:
+            if d.get("ident"):
+                liberar(d["ident"])
+
+
+def readmitir(d, *, contas, grupo, leitura_minima, agora=None):
+    """2026-12-09 (dono): solicita nova decisão do seletor para repetição e atualiza d in-place."""
+    if d is None:
+        return {"ok": False, "espera_ate": None, "motivo": "sem decisão anterior"}
+    restr = dict(d.get("_restricoes") or {})
+    permitidas = set(contas)
+    if restr.get("contas") is not None:
+        permitidas &= set(restr["contas"])
+    restr["contas"] = sorted(permitidas)
+    nova = decidir(
+        d["tarefa"],
+        interativo=bool(d.get("_interativo")),
+        agora=agora if agora is not None else d.get("_agora"),
+        tamanho=d.get("tamanho"),
+        restricoes=restr or None,
+        _grupo_exigido=grupo,
+        _leitura_minima=leitura_minima,
+    )
+    if not nova.get("ok"):
+        return nova
+    if nova["conta"] not in permitidas or nova.get("fabricante") != "gemini":
+        liberar(nova.get("ident"))
+        return {"ok": False, "espera_ate": None, "motivo": "executor indisponível para repetir"}
+    for chave in ("ident", "conta", "fabricante", "modelo", "id_cli", "esforco", "camada",
+                  "capacidade", "grupo", "grupo_cota", "previsto", "concorrente",
+                  "_chave_cota", "_cfg", "_simulada"):
+        if chave in nova:
+            d[chave] = nova[chave]
+    d.pop("resultado", None)
+    d.pop("_antes", None)
+    d.pop("_inicio", None)
+    d.pop("_inicio_mono", None)
+    return nova
 
 
 @contextmanager
-def chamada(tarefa, *, interativo, agora=None):
-    d = decidir(tarefa, interativo=interativo, agora=agora)
+def chamada(tarefa, *, interativo, tamanho=None, restricoes=None, agora=None):
+    d = decidir(tarefa, interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes)
     if not d["ok"]:
         yield d
         return
     try:
-        preparar_tentativa(d)
+        preparar_tentativa(d, agora=agora)
         yield d
     finally:
         with _TRAVA:
             try:
-                concluir(d)
+                concluir(d, agora=agora)
             finally:
-                liberar(d["ident"])
+                liberar(d.get("ident"))

@@ -440,15 +440,17 @@ def _pre_parecer_avulso(numero, base, painel):
         entradas.append((arquivo, relativo, RD.pasta_minutas()))
         insumo["minutas"].append(relativo)
     instr = AN.instrucao_de("pre-parecer.md", f"{numero} insumos.json", pasta, recorte=True)
-    arquivos = AN.executar_arquivos_avulsos(numero, instr, "conferencia", entradas, ("resultado.json",),
-                                           painel=painel, insumos_json={"insumos.json": insumo},
-                                           orientacao_saida="Leia modalidade e minutas em insumos.json.")
-    r = json.loads(arquivos["resultado.json"])
-    if not _pre_parecer_valido(r) or N.tarefa_interrompida():
-        raise ValueError("A tarefa terminou sem gravar um pré-parecer válido e completo.")
-    r["minutas"] = base["minutas"]
-    if base["modalidade"]:
-        r["modalidade"] = base["modalidade"]
+    with AN.admitir_ia("conferencia", interativo=True, pasta=pasta, item=numero) as d:
+        arquivos = AN.executar_arquivos_avulsos(numero, instr, "conferencia", entradas, ("resultado.json",),
+                                               painel=painel, insumos_json={"insumos.json": insumo},
+                                               orientacao_saida="Leia modalidade e minutas em insumos.json.", **AN.opcoes_ia_avulsa(d))
+        r = json.loads(arquivos["resultado.json"])
+        if not _pre_parecer_valido(r) or N.tarefa_interrompida():
+            raise ValueError("A tarefa terminou sem gravar um pré-parecer válido e completo.")
+        r["minutas"] = base["minutas"]
+        if base["modalidade"]:
+            r["modalidade"] = base["modalidade"]
+        AN.marcar_ia_ok(d)
     return {**r, **AN.metadados_ia_avulsa()}
 
 
@@ -686,25 +688,32 @@ def sugestoes_do_claude(dir_rev, data_base):
     painel = N.Painel("Sugestões para o orçamento", "📐")
     publicado = False
     try:
-        sug = _sugestoes_orcamento(dir_rev, painel)
-        if isinstance(sug, dict):
-            for k in ("premissas", "pranchas", "resumo"):
-                if sug.get(k) is None:
-                    sug.pop(k, None)
-        if (not isinstance(sug, dict) or not isinstance(sug.get("itens_sugeridos"), list)
-                or not all(isinstance(i, dict) and isinstance(i.get("descricao"), str) and i["descricao"].strip()
-                           for i in sug["itens_sugeridos"])
-                or not all(isinstance(sug.get(k, []), list) and all(isinstance(i, dict) for i in sug.get(k, []))
-                           for k in ("premissas", "pranchas"))
-                or not isinstance(sug.get("resumo", ""), str)
-                or N.tarefa_interrompida()):
-            raise ValueError("A tarefa terminou sem gravar sugestões válidas para o orçamento.")
-        sug = _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
-        sug.update(AN.metadados_ia_avulsa())
-        N._gravar_json_atomico(alvo, sug, indent=1)
-        publicado = True
-        painel.concluir("Sugestões conferidas.")
-        return sug
+        numero = dir_rev.parent.name
+        pasta = AN.pasta_do_processo(numero) if AN.piloto.no_piloto("orcamento") else None
+        with AN.admitir_ia("orcamento", interativo=True, pasta=pasta, item=numero) as d:
+            sug = _sugestoes_orcamento(dir_rev, painel, **({"decisao": d} if d else {}))
+            if isinstance(sug, dict):
+                for k in ("premissas", "pranchas", "resumo"):
+                    if sug.get(k) is None:
+                        sug.pop(k, None)
+            if (not isinstance(sug, dict) or not isinstance(sug.get("itens_sugeridos"), list)
+                    or not all(isinstance(i, dict) and isinstance(i.get("descricao"), str) and i["descricao"].strip()
+                               for i in sug["itens_sugeridos"])
+                    or not all(isinstance(sug.get(k, []), list) and all(isinstance(i, dict) for i in sug.get(k, []))
+                               for k in ("premissas", "pranchas"))
+                    or not isinstance(sug.get("resumo", ""), str)
+                    or N.tarefa_interrompida()):
+                raise ValueError("A tarefa terminou sem gravar sugestões válidas para o orçamento.")
+            sug = _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
+            sug.update(AN.metadados_ia_avulsa())
+            N._gravar_json_atomico(alvo, sug, indent=1)
+            publicado = True
+            AN.marcar_ia_ok(d)
+            painel.concluir("Sugestões conferidas.")
+            return sug
+    except AN.EsperaIA as espera:
+        painel.concluir(f"Planilha montada. Sugestões pendentes. {espera}", "⏳")
+        raise
     except (OSError, ValueError) as erro:
         painel.concluir(str(erro), "⚠️")
         return {}
@@ -713,7 +722,7 @@ def sugestoes_do_claude(dir_rev, data_base):
             vigente.restaurar()
 
 
-def _sugestoes_orcamento(dir_rev, painel):
+def _sugestoes_orcamento(dir_rev, painel, *, decisao=None):
     import sei_tabelas
 
     numero = dir_rev.parent.name
@@ -738,8 +747,8 @@ def _sugestoes_orcamento(dir_rev, painel):
         pedido["resultado"] = "resultado.json"
     instrucao = AN.instrucao_de("orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", pasta, recorte=True)
     arquivos = AN.executar_arquivos_avulsos(
-        numero, instrucao, "conferencia", entradas, ("sugestoes.json",), painel=painel,
-        insumos_json={"sugestoes_pedido.json": pedido})
+        numero, instrucao, "orcamento" if decisao else "conferencia", entradas, ("sugestoes.json",), painel=painel,
+        insumos_json={"sugestoes_pedido.json": pedido}, **AN.opcoes_ia_avulsa(decisao))
     return json.loads(arquivos["sugestoes.json"])
 
 
@@ -994,6 +1003,7 @@ def _orcar_projeto(digitos):
         N.enviar("📐 Faltam os arquivos do projeto ou a planilha-modelo. Toque em 📐 Orçar projeto de novo para ver o que falta.")
         return
     est = M.estado_obra(digitos)
+    usar_piloto = AN.piloto.no_piloto("orcamento")
     escopo, o_que_entra, frase_escopo = escopo_do_orcamento(digitos, est)
     ass = _assinatura_orcamento(arqs, est, escopo)
     ultima = M.pasta_obra(digitos) / f"R{est.get('rev')}" / "resultado.json"
@@ -1004,7 +1014,10 @@ def _orcar_projeto(digitos):
         for papel in M.PAPEIS:
             N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
         try:
-            sug = json.loads((ultima.parent / "sugestoes.json").read_text(encoding="utf-8"))
+            if usar_piloto and (ultima.parent / "_sugestoes_pendentes.json").exists():
+                sug = _sugestoes_pendentes(ultima.parent, r)
+            else:
+                sug = json.loads((ultima.parent / "sugestoes.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             sug = {}
         _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo), sug, digitos)
@@ -1018,8 +1031,13 @@ def _orcar_projeto(digitos):
         else:
             r = M.montar_orcamento(numero, arqs, mods, obra, 1, escopo=escopo, o_que_entra=o_que_entra)
         dir_rev = M.pasta_obra(digitos) / f"R{r['rev']}"
+        if usar_piloto:
+            N._gravar_json_atomico(dir_rev / "_sugestoes_pendentes.json", {})
+            est = M.estado_obra(digitos)
+            est["assinatura"] = _assinatura_orcamento(arqs, est, escopo)
+            M.gravar_estado_obra(digitos, est)
         try:
-            sug = sugestoes_do_claude(dir_rev, data_base_atual(r["planilhas"]["onerado"]))
+            sug = _sugestoes_pendentes(dir_rev, r)
         except Exception as e:
             sug = {}
             N.evento("erro", onde="sugestões do orçamento", erro=repr(e)[:200])
@@ -1029,12 +1047,26 @@ def _orcar_projeto(digitos):
                f"o administrador.\n<i>{N.esc(str(e)[:300])}</i>", html=True)
         return
     N.registrar("orçar projeto", f"{numero} R{r['rev']}")
-    est = M.estado_obra(digitos)
-    est["assinatura"] = _assinatura_orcamento(arqs, est, escopo)
-    M.gravar_estado_obra(digitos, est)
+    if not usar_piloto:
+        est = M.estado_obra(digitos)
+        est["assinatura"] = _assinatura_orcamento(arqs, est, escopo)
+        M.gravar_estado_obra(digitos, est)
     for papel in M.PAPEIS:
         N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
     _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo), sug, digitos)
+
+
+def _sugestoes_pendentes(dir_rev, r):
+    # 2026-12-09 (dono): a revisão já montada fica disponível enquanto as sugestões aguardam cota.
+    pendente = dir_rev / "_sugestoes_pendentes.json"
+    try:
+        sug = sugestoes_do_claude(dir_rev, data_base_atual(r["planilhas"]["onerado"]))
+    except AN.EsperaIA as espera:
+        N._gravar_json_atomico(pendente, {"motivo": espera.motivo, "espera_ate": str(espera.espera_ate or "")})
+        return {}
+    if sug:
+        pendente.unlink(missing_ok=True)
+    return sug
 
 
 def _hash_arquivo(a, n=12):

@@ -1,0 +1,306 @@
+"""Espera persistente, fronteiras entre etapas e publicação na rotina noturna."""
+import json
+from datetime import datetime, timedelta
+from unittest.mock import Mock
+
+import sei_unidades
+from jasei import analise as AN, comandos as CM, nucleo as N, rotinas as RT
+from test_ia_f4_fluxos import BaseF4, NUMERO, oferta
+
+
+PRIMEIRA = "26.18.000000002-1"
+TERCEIRA = "26.18.000000003-1"
+VIRADA = datetime(2026, 12, 10, 1)
+NOITE = "noite 2026-12-09"
+DENTRO_DA_ROTINA = AN.dentro_da_rotina
+PAUSA = dict(ok=False, motivo="Teto de cota", espera_ate=VIRADA)
+
+
+class NoiteF4(BaseF4):
+    def setUp(self):
+        super().setUp()
+        self.mock(N, "ROTINA_ATIVA", new=True)
+        self.mock(N, "ROTINA_HORA", new="22:00")
+        self.mock(N, "ROTINA_FIM", new="06:00")
+        self.mock(N, "Painel", return_value=Mock(chat=1))
+        self.mock(CM, "varredura_rodando", return_value=False)
+        self.mock(N, "em_thread", side_effect=lambda fn, *a, **kw: fn(*a, **kw))
+        self.mock(N.tarefa, "ocupada", return_value=False)
+        self.mock(N.tarefa, "dono", new=None)
+        self.mock(N.tarefa, "parar", new=False)
+        self.mock(N.tarefa, "consumir_parada_local", return_value=False)
+        self.mock(CM, "gerar_planilha_silenciosa")
+        self.mock(AN, "dentro_da_rotina", side_effect=lambda *a, agora=None, **kw: (
+            agora or VIRADA).hour < 6 or (agora or VIRADA).hour >= 22)
+        RT.ROTINA.update(em_curso=True, ultima=NOITE, etapa="analise", inicio="2026-12-09T22:00:00")
+
+    def pausas(self):
+        return [c.kwargs for c in N.evento.call_args_list if c.args[0] == "uso_noite_parada"]
+
+    def test_falha_em_novidades_de_uma_unidade_preserva_as_outras(self):
+        from contextlib import nullcontext
+
+        self.ativa.return_value = False
+        self.mock(sei_unidades, "usar", return_value=nullcontext())
+        self.mock(CM, "unidades_coletadas", return_value=["PRIMEIRA", "SEGUNDA"])
+        self.mock(RT, "completa_registrada", return_value=1)
+        self.mock(N.tarefa, "ocupar", return_value=True)
+        self.mock(N.tarefa, "liberar")
+        self.mock(N.analise_da_fila, "liberar")
+        self.mock(CM.FP, "aguardar_vaga", return_value=True)
+        self.mock(CM.FP, "ceder", return_value=True)
+        analisar = self.mock(CM, "analisar_novos_da_unidade", side_effect=[False, None])
+        self.assertTrue(CM.rotina_outras_unidades(seguir_sem_sei=True))
+        self.assertEqual([c.args[0] for c in analisar.call_args_list], ["PRIMEIRA", "SEGUNDA"])
+
+    def test_saida_invalida_no_legado_preserva_as_etapas_seguintes(self):
+        self.ativa.return_value = False
+        self.mock(CM, "unidades_coletadas", return_value=[sei_unidades.ativa()])
+        self.mock(RT, "ocupar_na_rotina", return_value=True)
+        self.mock(N.tarefa, "liberar")
+        self.mock(AN, "fila_revisoes_saida", return_value=[("hoje", NUMERO, "saida", "", self.base / "e.json")])
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.mock(AN.FP, "ceder", return_value=True)
+        self.mock(AN, "_executar_saida_avulsa", return_value=(0, "JSON inválido"))
+        aprofundar = self.mock(RT, "aprofundar_ate_o_fim", return_value=(0, 0))
+        pontos = self.mock(RT.PZ, "conferir_pontos_da_noite")
+        manutencao = self.mock(RT, "manutencao_da_rotina", return_value="")
+        self.mock(RT.Q, "ler_cota", return_value={})
+        RT.rotina_continuar()
+        aprofundar.assert_called_once()
+        pontos.assert_called_once()
+        manutencao.assert_called_once()
+
+    def test_espera_reinicia_e_retoma_na_extensao_depois_do_corte(self):
+        self.mock(AN, "dentro_da_rotina", new=DENTRO_DA_ROTINA)
+        extensao = self.gravar("extensao.json", {"noite": "2026-12-09", "ate": "2026-12-10T09:00"})
+        self.mock(AN, "ARQ_ROTINA_ESTENDIDA", new=extensao)
+        hora = VIRADA.replace(hour=7)
+        relogio = self.mock(AN, "datetime", wraps=datetime)
+        relogio.now.return_value = hora
+        RT.gravar_rotina(etapa="saidas")
+        RT.pausar_rotina_ia(AN.EsperaIA({**PAUSA, "espera_ate": hora}, item=NUMERO))
+        ex, rot = RT.ler_interrupcao()
+        RT.ROTINA.clear()
+        RT.retomar_depois_de_reiniciar(ex, rot)
+        renovar = self.mock(RT, "ler_uso_de_todas")
+        self.mock(N.tarefa, "ocupar", return_value=True)
+        continuar = self.mock(RT, "rotina_continuar", side_effect=lambda **_: RT.gravar_rotina(
+            em_curso=False, etapa="fim", espera_ia=None))
+        RT.retomar_espera_relogio(hora)
+        renovar.assert_called_once_with(frescas=True)
+        continuar.assert_called_once()
+
+    def test_contexto_recusado_para_o_lote_antes_da_analise_principal(self):
+        comandos = self.base / ".claude" / "commands"
+        comandos.mkdir(parents=True)
+        (comandos / "contexto-relacionados.md").write_text("Resuma os relacionados")
+        self.gravar("dados.json", {"relacionados_sei": [{"processo": PRIMEIRA}]})
+        relacionado = self.base / PRIMEIRA
+        relacionado.mkdir()
+        (relacionado / "resumo.txt").write_text("Resumo")
+        self.mock(AN, "achar_pasta_relacionada", return_value=relacionado)
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.decidir.side_effect = [PAUSA, oferta()]
+        self.mock(AN, "instrucao_de", return_value="Analise")
+        rodar = self.mock(AN.AG, "rodar", return_value=(1, "não devia rodar", self.pasta))
+        _, espera = AN._executar_lote("completa", "", [(NUMERO, self.pasta)], None, lambda: True)
+        self.assertIsInstance(espera, AN.EsperaIA)
+        self.assertEqual((espera.item, espera.etapa), (NUMERO, "novidades"))
+        self.assertEqual([c.args[0] for c in self.decidir.call_args_list], ["contexto"])
+        rodar.assert_not_called()
+
+    def test_lote_noturno_cede_vaga_entre_novidades(self):
+        ordem = []
+        analisar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, *_a, **_kw: (
+            ordem.append(n), (True, ""))[1])
+        self.mock(AN.FP, "ceder", side_effect=lambda *_a: ordem.append("cedeu") or True)
+        with N.usar_tarefa(N.analise_da_fila):
+            self.assertEqual(AN._executar_lote("completa", "", [(NUMERO, self.pasta), (PRIMEIRA, self.pasta)],
+                                              None, lambda: True), (0, ""))
+        self.assertEqual(analisar.call_count, 2)
+        self.assertEqual(ordem, [NUMERO, "cedeu", PRIMEIRA])
+
+    def test_comando_negado_na_rotina_espera_a_proxima_leitura(self):
+        mensagem = "comando negado; sem tempo ou cota para repetir"
+        self.mock(N.tarefa, "grupo", new="rotina")
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.mock(AN, "instrucao_de", return_value="Analise")
+        self.mock(AN.AG, "rodar", return_value=(1, mensagem, self.pasta))
+        self.mock(N, "LEITURA_USO_MIN", new=30)
+        self.mock(RT, "_ultima_leitura_uso", new=VIRADA - timedelta(minutes=10))
+        relogio = self.mock(AN, "datetime", wraps=datetime)
+        relogio.now.return_value = VIRADA
+        self.mock(AN, "contar_sem_analise", return_value=1)
+        self.mock(AN, "novidades_pendentes", return_value=[NUMERO])
+        self.mock(CM, "rotina_outras_unidades", side_effect=lambda **_: AN._analisar_caixa_em_lotes(
+            manter_tarefa=True, na_rotina=True))
+        RT.analisar_caixas_na_rotina()
+        espera = RT.ROTINA["espera_ia"]
+        self.assertIsInstance(espera, dict)
+        self.assertEqual(espera["espera_ate"], (VIRADA + timedelta(minutes=20)).isoformat())
+        self.assertEqual((espera["item"], espera["etapa"], espera["motivo"]), (NUMERO, "novidades", mensagem))
+
+    def test_comando_negado_na_triagem_para_antes_do_item_seguinte(self):
+        self.mock(N.tarefa, "grupo", new="rotina")
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.mock(AN, "instrucao_de", return_value="Triagem")
+        rodar = self.mock(AN.AG, "rodar", return_value=(
+            1, "comando negado; sem tempo ou cota para repetir", self.pasta))
+        _, espera = AN._executar_lote("triagem", "", [(NUMERO, self.pasta), (PRIMEIRA, self.pasta)],
+                                      None, lambda: True)
+        self.assertIsInstance(espera, AN.EsperaIA)
+        rodar.assert_called_once()
+        self.assertEqual((espera.item, espera.etapa), (NUMERO, "triagem"))
+
+    def test_chave_desligada_ignora_espera_salva_pelo_piloto(self):
+        RT.pausar_rotina_ia(AN.EsperaIA(PAUSA, item=NUMERO, etapa="novidades"))
+        self.ativa.return_value = False
+        renovar = self.mock(RT, "ler_uso_de_todas")
+        ocupar = self.mock(N.tarefa, "ocupar")
+        RT.retomar_espera_relogio(VIRADA)
+        renovar.assert_not_called()
+        ocupar.assert_not_called()
+
+    def test_recusa_no_meio_do_lote_para_e_persiste_depois_dos_itens_validos(self):
+        pastas = {n: self.base / n for n in (PRIMEIRA, NUMERO, TERCEIRA)}
+        for p in pastas.values():
+            p.mkdir(exist_ok=True)
+        self.mock(AN, "pasta_do_processo", side_effect=pastas.get)
+        self.mock(AN, "preparar_contexto_relacionados")
+        self.mock(AN, "instrucao_de", return_value="Analise")
+        self.mock(AN, "aplicar_calculos")
+        self.mock(AN, "carimbar_modelo")
+        self.mock(AN.AG, "rodar", return_value=(0, "", self.pasta))
+        self.mock(AN.AG, "ler_analise", return_value={"pedido": "Pedido"})
+
+        def publicar(area, numero, pasta, **_):
+            (pasta / "analise.json").write_text('{"pedido":"Pedido"}')
+            return True
+
+        self.mock(AN.AG, "importar", side_effect=publicar)
+        self.decidir.side_effect = [oferta(), PAUSA]
+        self.mock(AN, "contar_sem_analise", return_value=3)
+        self.mock(AN, "novidades_pendentes", return_value=list(pastas))
+        triagem = self.mock(AN, "_alvos_pendentes")
+        self.mock(CM, "rotina_outras_unidades", side_effect=lambda **_: AN._analisar_caixa_em_lotes(
+            manter_tarefa=True, na_rotina=True))
+        RT.analisar_caixas_na_rotina()
+        self.assertEqual(self.decidir.call_count, 2)
+        triagem.assert_not_called()
+        self.assertTrue((pastas[PRIMEIRA] / "analise.json").exists())
+        self.assertFalse((pastas[TERCEIRA] / "analise.json").exists())
+        _, rot = RT.ler_interrupcao()
+        espera = rot["espera_ia"]
+        self.assertFalse(rot["em_curso"])
+        self.assertEqual((espera["noite"], espera["etapa"], espera["item"], espera["espera_ate"]),
+                         (NOITE, "novidades", NUMERO, VIRADA.isoformat()))
+        self.assertEqual(espera["unidade"], sei_unidades.ativa())
+        self.assertEqual(len(self.pausas()), 1)
+
+    def test_fila_leve_remove_apenas_publicados_e_para_na_primeira_recusa(self):
+        fila = self.gravar("fila.json", {"processos": {PRIMEIRA: "1", NUMERO: "2", TERCEIRA: "3"}})
+        self.mock(AN, "arq_fila_noite", return_value=fila)
+        self.mock(AN, "pendentes_da_noite", return_value={PRIMEIRA: "1", NUMERO: "2"})
+        self.mock(AN, "_fila_noite_validada", return_value=False)
+        self.mock(AN, "inscrever_triagens_antigas")
+        executar = self.mock(AN, "analisar_processo_agora", side_effect=[
+            (True, ""), (False, AN.EsperaIA(PAUSA, item=NUMERO)),
+        ])
+        espera = AN.analisar_fila_da_noite(tarefa_ocupada=True)
+        self.assertEqual((espera.etapa, espera.item), ("fila", NUMERO))
+        self.assertEqual(executar.call_count, 2)
+        self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2", TERCEIRA: "3"})
+
+    def test_reinicio_rele_e_retoma_uma_vez_na_virada(self):
+        RT.gravar_rotina(etapa="saidas")
+        RT.pausar_rotina_ia(AN.EsperaIA(PAUSA, item=NUMERO, etapa="saidas"))
+        ex, rot = RT.ler_interrupcao()
+        RT.ROTINA.clear()
+        RT.retomar_depois_de_reiniciar(ex, rot)
+        renovar = self.mock(RT, "ler_uso_de_todas")
+        ocupar = self.mock(N.tarefa, "ocupar", return_value=True)
+
+        def continuar(**_):
+            RT.registrar_retomada_ia(NUMERO)
+            RT.registrar_retomada_ia(NUMERO)
+            RT.gravar_rotina(em_curso=False, espera_ia=None, etapa="fim")
+
+        continuar_mock = self.mock(RT, "rotina_continuar", side_effect=continuar)
+        RT.retomar_espera_relogio(VIRADA.replace(hour=0))
+        renovar.assert_not_called()
+        RT.retomar_espera_relogio(VIRADA)
+        RT.retomar_espera_relogio(VIRADA)
+        renovar.assert_called_once_with(frescas=True)
+        ocupar.assert_called_once()
+        continuar_mock.assert_called_once_with(pular_saidas=False, pular_profundas=False)
+        self.assertEqual([e["etapa"] for e in self.pausas()], ["saidas", "retomou"])
+
+    def test_erro_nas_novidades_nao_inicia_triagem(self):
+        self.mock(AN, "contar_sem_analise", return_value=1)
+        self.mock(AN, "novidades_pendentes", return_value=[NUMERO])
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        lote = self.mock(AN, "_executar_lote", return_value=(1, "novidade falhou"))
+        self.assertIs(AN._analisar_caixa_em_lotes(manter_tarefa=True, na_rotina=True), False)
+        self.assertEqual([c.args[0] for c in lote.call_args_list], ["completa"])
+
+    def test_saidas_so_terminam_depois_do_laco(self):
+        self.mock(CM, "unidades_coletadas", return_value=[sei_unidades.ativa()])
+        self.mock(RT, "ocupar_na_rotina", return_value=True)
+        self.mock(N.tarefa, "liberar")
+        self.mock(RT, "aprofundar_ate_o_fim", return_value=(0, 0))
+        self.mock(RT.PZ, "conferir_pontos_da_noite")
+        self.mock(RT, "manutencao_da_rotina", return_value="")
+        self.mock(RT.Q, "ler_cota", return_value={})
+        etapas = []
+
+        def revisar(*args, **kwargs):
+            etapas.append(RT.ROTINA.get("saidas_feitas"))
+            if len(etapas) == 1:
+                return 1, [], AN.EsperaIA(PAUSA, item=NUMERO, etapa="saidas")
+            return 1, [], False
+
+        revisar_mock = self.mock(AN, "revisar_saidas", side_effect=revisar)
+        RT.rotina_continuar()
+        self.assertFalse(RT.ROTINA.get("saidas_feitas"))
+        self.assertIn("espera_ia", RT.ROTINA)
+        RT.ROTINA["em_curso"] = True
+        RT.rotina_continuar()
+        self.assertEqual(etapas, [None, None])
+        self.assertEqual(RT.ROTINA["saidas_feitas"], NOITE)
+        self.assertEqual(revisar_mock.call_args_list[1].args[0], max(0, N.ROTINA_REVISOES_SAIDA - 1))
+
+    def test_remessa_publicada_antes_de_reiniciar_nao_roda_de_novo(self):
+        estado = self.gravar("estado.json", {})
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.mock(AN, "entradas_processo_avulso", return_value=[])
+        self.mock(AN, "instrucao_de", return_value="revise")
+        self.mock(AN.FP, "ceder", return_value=True)
+        self.mock(AN, "_saida_avulsa_valida", side_effect=lambda d, *_: isinstance(d, dict) and d.get("valida"))
+        self.mock(AN, "metadados_ia_avulsa", return_value={})
+        self.mock(N, "modulo_resumo", return_value=Mock(revisao_cartao=Mock(return_value={})))
+        self.mock(AN, "fila_revisoes_saida", return_value=[
+            ("2026-12-09", NUMERO, "saida", "2026-12-09|DESTINO", estado),
+        ])
+        executar = self.mock(AN, "executar_arquivos_avulsos", return_value={"revisao.json": '{"valida":true,"remessa_chave":"2026-12-09|DESTINO"}'})
+        self.assertEqual(AN.revisar_saidas(na_rotina=True), (1, [], False))
+        estado.write_text("{}")  # simula reinício entre publicar a revisão e marcar a fila
+        self.assertEqual(AN.revisar_saidas(na_rotina=True), (1, [], False))
+        executar.assert_called_once()
+        self.assertEqual(json.loads(estado.read_text())["remessas_revisadas"], ["2026-12-09|DESTINO"])
+
+    def test_corte_diurno_preserva_recuperacao_existente(self):
+        renovar = self.mock(RT, "ler_uso_de_todas")
+        ocupar = self.mock(N.tarefa, "ocupar")
+        self.mock(N, "dia_com_expediente", return_value=True)
+        self.mock(N, "ROTINA_DIAS", new=tuple(range(7)))
+        self.mock(N, "RECUPERAR_ATE", new="12:00")
+        self.mock(AN, "rotina_estendida", return_value=False)
+        manha = VIRADA.replace(hour=7)
+        RT.pausar_rotina_ia(AN.EsperaIA(PAUSA, item=NUMERO, etapa="novidades"))
+        RT.retomar_espera_relogio(manha)
+        renovar.assert_not_called()
+        ocupar.assert_not_called()
+        self.assertEqual(RT.noite_pendente(manha).isoformat(), "2026-12-09")
+        RT.gravar_rotina(etapa="profundas", parou_em="profundas")
+        self.assertIsNone(RT.noite_pendente(manha))

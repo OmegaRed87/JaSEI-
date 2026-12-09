@@ -1,0 +1,1000 @@
+"""Testes da Fase 4 Parte A: migração, grupo de cota, porte, leitura sob demanda, repetição e restrições."""
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from contextlib import contextmanager, nullcontext
+from copy import deepcopy
+from datetime import datetime, timedelta
+import json
+from pathlib import Path
+import tempfile
+from threading import Barrier, Event
+from types import SimpleNamespace
+import unittest
+from unittest.mock import MagicMock, patch
+
+import sei_bot  # noqa: F401
+from jasei import antigravity as AG, contas_claude as CC, nucleo as N
+from jasei.ia import admin, catalogo, cotas, descoberta, historico, piloto, seletor
+
+
+AGORA = datetime(2026, 12, 9, 14, 0)
+
+
+class BaseF4Tests(unittest.TestCase):
+    def mock(self, obj, nome, *args, **kwargs):
+        return self.enterContext(patch.object(obj, nome, *args, **kwargs))
+
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.base / "estado").mkdir(parents=True)
+        self.mock(N, "BASE", new=self.base)
+        self.mock(N, "PRIVADO", new=self.base / "privado")
+        self.mock(N, "evento")
+        self.mock(N, "registrar")
+        self.mock(N, "enviar", return_value=1)
+        self.mock(N, "editar", return_value=1)
+        self.mock(N, "tarefa_interrompida", return_value=False)
+        self.enterContext(patch.dict(N.KILL, ativo=False))
+        self.enterContext(patch.object(piloto, "_DEBITOS", {}))
+        self.enterContext(patch.object(piloto, "_RESERVAS", {}))
+        self.enterContext(patch.object(piloto, "_POR_IDENT", {}))
+        self.enterContext(patch.object(piloto, "_BLOQUEIOS", {}))
+        piloto.marcar_reinicio()
+        self.mock(CC, "arq", lambda: self.base / "privado" / "contas_claude.json")
+        self.mock(CC, "identidade", return_value={})
+        self.mock(AG, "identidade", return_value={})
+        self.mock(AG, "ligada", return_value=True)
+        self.mock(CC, "ligado", return_value=True)
+        self.mock(descoberta, "ler_inventario", return_value={"contas": {}})
+
+
+class MigracaoECatalogoTests(BaseF4Tests):
+    def test_migracao_estado_fase3_preserva_ligado(self):
+        arq = self.base / "estado" / "ia_piloto.json"
+        arq.write_text(json.dumps({
+            "ligado": True,
+            "tarefas": ["triagem", "contexto", "dom", "pergunta"],
+        }), encoding="utf-8")
+
+        self.assertTrue(piloto.ligado())
+        self.assertEqual(len(piloto.tarefas()), 15)
+        for t in ("minuciosa", "analise_empreendimento", "medicao", "revisao",
+                  "orcamento", "redacao", "pensar", "analise_economica", "melhoria"):
+            self.assertTrue(piloto.no_piloto(t))
+
+        salvo = json.loads(arq.read_text(encoding="utf-8"))
+        self.assertEqual(salvo["versao"], 2)
+        self.assertTrue(salvo["ligado"])
+        self.assertEqual(salvo["tarefas"], list(piloto._TAREFAS))
+
+    def test_chave_desligada_preserva_legado_apos_migracao(self):
+        arq = self.base / "estado" / "ia_piloto.json"
+        arq.write_text(json.dumps({
+            "ligado": False,
+            "tarefas": ["triagem", "contexto", "dom", "pergunta"],
+        }), encoding="utf-8")
+
+        self.assertFalse(piloto.ligado())
+        self.assertFalse(piloto.no_piloto("triagem"))
+        self.assertFalse(piloto.no_piloto("minuciosa"))
+        salvo = json.loads(arq.read_text(encoding="utf-8"))
+        self.assertEqual(salvo["versao"], 2)
+        self.assertFalse(salvo["ligado"])
+
+    def test_catalogo_antigo_completa_tarefas_preservando_escolhas_admin(self):
+        antigo = deepcopy(catalogo.PADRAO)
+        antigo["tarefas"] = {"dom": "dia", "triagem": "economica"}
+        (self.base / "estado" / "gestao_ia.json").write_text(json.dumps(antigo), encoding="utf-8")
+
+        lido = catalogo.ler()
+        self.assertEqual(lido["tarefas"]["dom"], "dia")
+        self.assertEqual(lido["tarefas"]["triagem"], "economica")
+        self.assertEqual(lido["tarefas"]["analise_empreendimento"], "complexa")
+        self.assertEqual(lido["tarefas"]["analise_economica"], "economica")
+        self.assertEqual(lido["tarefas"]["melhoria"], "planejamento")
+
+
+class GrupoCotaTests(BaseF4Tests):
+    def _cfg_so_agy(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        for c, d in cfg["contas"].items():
+            d["ligada"] = c in ("agy", "agy2")
+        return cfg
+
+    def test_mesmo_email_agrupa_agy_e_agy2_na_leitura_e_no_admin(self):
+        cfg = self._cfg_so_agy()
+        (self.base / "estado" / "gestao_ia.json").write_text(json.dumps(cfg), encoding="utf-8")
+        AG.identidade.side_effect = lambda c: (
+            {"email": "mesmo@gmail.com", "org": "Google"} if c in ("agy", "agy2") else {}
+        )
+
+        lido = catalogo.ler()
+        self.assertEqual(catalogo.grupo_cota(lido, "agy"), "agy")
+        self.assertEqual(catalogo.grupo_cota(lido, "agy2"), "agy")
+
+        self.mock(N, "ATUAL", new=SimpleNamespace(chat=1001, msg_id=None))
+        self.mock(admin.US, "nivel_de", return_value="admin")
+        self.mock(cotas, "leituras", return_value={})
+        admin.tela(agora=AGORA)
+        texto = N.enviar.call_args.args[0]
+        self.assertIn("mesma cota de agy", texto)
+
+    def test_reserva_em_uma_reduz_folga_da_outra_e_historico_registra_slot_fisico(self):
+        cfg = self._cfg_so_agy()
+        cfg["contas"]["agy"]["grupo_cota"] = "agy"
+        cfg["contas"]["agy2"]["grupo_cota"] = "agy"
+        self.mock(catalogo, "ler", return_value=cfg)
+
+        # Só agy tem leitura; agy2 herda a leitura mais recente do grupo e capacidade continua 1.0 (não soma 2.0).
+        leituras_grupo = {
+            "agy": {
+                "janela": 0.40,
+                "janela_vira": AGORA + timedelta(hours=3),
+                "semana": 0.10,
+                "semana_vira": AGORA + timedelta(days=4),
+                "lido_em": AGORA - timedelta(minutes=1),
+                "valida": True,
+                "motivo": "",
+                "grupo": "Gemini Models",
+            },
+        }
+        self.mock(cotas, "leituras", return_value=leituras_grupo)
+        # inventário: agy tem só hydrogen; agy2 tem só neon -> ambas ofertam na camada dia (neon e hydrogen).
+        self.mock(descoberta, "ler_inventario", return_value={
+            "contas": {
+                "agy": {"modelos": ["Gemini 4 Hydrogen (High)"]},
+                "agy2": {"modelos": ["Gemini 4 Neon (High)"]},
+            }
+        })
+        self.mock(historico, "custo_previsto", side_effect=lambda modelo, *a, **k: (
+            {"janela": 0.10, "semana": 0.02} if modelo == "neon" else {"janela": 0.04, "semana": 0.01}))
+        # neon custa 0.10 janela; hydrogen custa 0.04 janela; teto dia interativo = 0.70 -> folga inicial = 0.30.
+        # 1ª reserva em agy2 (neon) ocupa 0.10 -> folga do grupo cai para 0.20.
+        with piloto.chamada("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]}) as d1:
+            self.assertTrue(d1["ok"])
+            self.assertEqual(d1["conta"], "agy2")
+            self.assertEqual(d1["modelo"], "neon")
+            self.assertEqual(d1["grupo_cota"], "agy")
+
+            # Forçar leitura de 0.61: 0.61 + 0.10 (reserva agy2) + 0.04 (hydrogen em agy) = 0.75 > 0.70!
+            leituras_grupo["agy"]["janela"] = 0.61
+            d2 = piloto.decidir("analise", interativo=True, agora=AGORA)
+            self.assertFalse(d2["ok"], d2)
+            self.assertIn("agy/hydrogen", d2["descartes"])
+
+            d1["resultado"] = "ok"
+        ev = historico.ler()[-1]
+        self.assertEqual(ev["conta"], "agy2")
+
+    def test_bloqueio_ate_virada_vale_para_as_duas_contas_do_grupo(self):
+        cfg = self._cfg_so_agy()
+        cfg["contas"]["agy"]["grupo_cota"] = "agy"
+        cfg["contas"]["agy2"]["grupo_cota"] = "agy"
+        self.mock(catalogo, "ler", return_value=cfg)
+        volta = AGORA + timedelta(hours=2)
+        N._gravar_json_atomico(self.base / "estado" / AG.ARQ_COTA, {"agy": volta.isoformat()})
+
+        self.assertEqual(AG.volta_cota("agy", AGORA), volta)
+        self.assertEqual(AG.volta_cota("agy2", AGORA), volta)
+
+        self.mock(cotas, "leituras", return_value={
+            "agy2": {
+                "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
+                "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+                "lido_em": AGORA, "valida": True, "motivo": "", "grupo": "Gemini Models",
+            },
+        })
+        d = piloto.decidir("analise", interativo=True, agora=AGORA)
+        self.assertFalse(d["ok"])
+        self.assertEqual(d["espera_ate"], volta)
+
+    def test_grupos_de_modelo_independentes_e_troca_de_identidade(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        for c, d in cfg["contas"].items():
+            d["ligada"] = c == "agy"
+        cfg["modelos"]["claude_agy"] = {
+            "fabricante": "gemini",
+            "id_cli": "Claude 4 Sonnet",
+            "grupo": "Claude and GPT models",
+            "ligado": True,
+        }
+        cfg["camadas"]["dia"] = ["neon", "claude_agy"]
+        self.mock(catalogo, "ler", return_value=cfg)
+
+        uso_reg = {
+            "uso": {
+                "agy": {
+                    "sessao_pct": 0.95, "sessao_reinicia": (AGORA + timedelta(hours=2)).isoformat(),
+                    "semana_pct": 0.20, "semana_reinicia": (AGORA + timedelta(days=4)).isoformat(),
+                    "lido_em": AGORA.isoformat(), "email": "u1@gmail.com", "org": "Google",
+                    "grupo": "Gemini Models",
+                },
+            },
+            "uso_grupos": {
+                "agy": {
+                    "Gemini Models": {
+                        "sessao_pct": 0.95, "sessao_reinicia": (AGORA + timedelta(hours=2)).isoformat(),
+                        "semana_pct": 0.20, "semana_reinicia": (AGORA + timedelta(days=4)).isoformat(),
+                        "lido_em": AGORA.isoformat(), "email": "u1@gmail.com", "org": "Google",
+                        "grupo": "Gemini Models",
+                    },
+                    "Claude and GPT models": {
+                        "sessao_pct": 0.10, "sessao_reinicia": (AGORA + timedelta(hours=2)).isoformat(),
+                        "semana_pct": 0.10, "semana_reinicia": (AGORA + timedelta(days=4)).isoformat(),
+                        "lido_em": AGORA.isoformat(), "email": "u1@gmail.com", "org": "Google",
+                        "grupo": "Claude and GPT models",
+                    },
+                },
+            },
+        }
+        self.mock(CC, "ler", return_value=uso_reg)
+        AG.identidade.return_value = {"email": "u1@gmail.com", "org": "Google"}
+        leituras = cotas.leituras(AGORA)
+        r = seletor.escolher("analise", interativo=True, agora=AGORA, cfg=cfg, leituras=leituras,
+                             inventario={}, custo=lambda m, t, c: {"janela": 0.05, "semana": 0.01})
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["modelo"], "claude_agy")
+
+        # Troca de identidade invalida a leitura anterior.
+        AG.identidade.return_value = {"email": "outro@gmail.com", "org": "Google"}
+        leituras_trocadas = cotas.leituras(AGORA)
+        self.assertFalse(leituras_trocadas["agy"]["valida"])
+        self.assertIn("identidade", leituras_trocadas["agy"]["motivo"])
+        self.assertFalse(leituras_trocadas["agy"]["grupos"]["Claude and GPT models"]["valida"])
+
+
+class PorteHistoricoTests(BaseF4Tests):
+    def test_gg_preve_mais_que_p_e_p80_aprende_por_faixa_ignorando_sem_porte(self):
+        p = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0, agora=AGORA,
+                                     tamanho={"arquivos": 10, "bytes": 1000, "paginas": 50})
+        gg = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0, agora=AGORA,
+                                      tamanho={"arquivos": 250, "bytes": 50_000_000, "paginas": 1200})
+        self.assertGreater(gg["janela"], p["janela"])
+        self.assertGreater(gg["semana"], p["semana"])
+        self.assertEqual(p["janela"], 0.19)
+        self.assertEqual(gg["janela"], 0.9)  # 0.19 * 6 = 1.14 -> teto 0.9
+
+        # Fallback por bytes quando arquivos falta.
+        gg_bytes = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=AGORA,
+                                            tamanho={"bytes": 150 * 1024 * 1024})
+        p_bytes = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=AGORA,
+                                           tamanho={"bytes": 1024 * 1024})
+        self.assertGreater(gg_bytes["janela"], p_bytes["janela"])
+
+        # Registros sem porte não entram na faixa "M", mas alimentam a referência geral.
+        for i in range(6):
+            historico.registrar({
+                "t": (AGORA - timedelta(hours=2, minutes=i)).isoformat(),
+                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
+                "resultado": "ok",
+                "antes": {"janela": 0.10, "semana": 0.10},
+                "depois": {"janela": 0.12, "semana": 0.11},
+            })
+        # Semente base de sonnet/analise é 0.04; faixa M (mult=2) = 0.08.
+        # Sem amostras na faixa M, deve ficar na semente da faixa (0.08), sem misturar os 0.02 sem porte.
+        m_sem_amostra = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
+                                                 agora=AGORA, tamanho={"arquivos": 50})
+        self.assertEqual(m_sem_amostra["janela"], 0.08)
+        geral = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=AGORA)
+        # Referência geral usa amostras sem porte (0.02), travada em -25% da semente geral 0.04 = 0.03.
+        self.assertEqual(geral["janela"], 0.03)
+
+        # 5 amostras válidas na faixa M aprendem P80 com trava de ±25% sobre a semente da faixa (0.08).
+        for i in range(5):
+            historico.registrar({
+                "t": (AGORA - timedelta(hours=1, minutes=i)).isoformat(),
+                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
+                "tamanho": {"arquivos": 40}, "resultado": "ok",
+                "antes": {"janela": 0.10, "semana": 0.10},
+                "depois": {"janela": 0.25, "semana": 0.13},  # delta 0.15 -> travado em 0.08 * 1.25 = 0.10
+            })
+        m_aprendido = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
+                                               agora=AGORA, tamanho={"arquivos": 45})
+        self.assertEqual(m_aprendido["janela"], 0.10)
+
+    def test_concorrente_e_virada_ficam_fora_do_p80(self):
+        # 6 amostras concorrentes e 6 com virada não devem alterar a previsão (fica na semente 0.08 da faixa M).
+        for i in range(6):
+            historico.registrar({
+                "t": (AGORA - timedelta(minutes=20 + i)).isoformat(),
+                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
+                "faixa": "M", "concorrente": True, "resultado": "ok",
+                "antes": {"janela": 0.10, "semana": 0.10},
+                "depois": {"janela": 0.50, "semana": 0.20},
+            })
+            historico.registrar({
+                "t": (AGORA - timedelta(minutes=10 + i)).isoformat(),
+                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
+                "faixa": "M", "virada": True, "resultado": "ok",
+                "antes": {"janela": 0.10, "semana": 0.10},
+                "depois": {"janela": 0.50, "semana": 0.20},
+            })
+        prev = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
+                                        agora=AGORA, tamanho={"arquivos": 40})
+        self.assertEqual(prev["janela"], 0.08)
+
+    def test_piloto_grava_campos_porte_e_marca_concorrente_no_grupo(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        for c, d in cfg["contas"].items():
+            d["ligada"] = c in ("agy", "agy2")
+        cfg["contas"]["agy"]["grupo_cota"] = "agy"
+        cfg["contas"]["agy2"]["grupo_cota"] = "agy"
+        self.mock(catalogo, "ler", return_value=cfg)
+        self.mock(cotas, "leituras", return_value={
+            "agy": {
+                "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
+                "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+                "lido_em": AGORA, "valida": True, "motivo": "", "grupo": "Gemini Models",
+            }
+        })
+
+        barreira = Barrier(2)
+
+        def executar_chamada():
+            with piloto.chamada("analise", interativo=True,
+                                tamanho={"arquivos": 90, "bytes": 1000, "paginas": 200},
+                                agora=AGORA) as d:
+                barreira.wait(timeout=5)
+                piloto.iniciar(d)
+                d["resultado"] = "ok"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(executar_chamada)
+            f2 = pool.submit(executar_chamada)
+            f1.result()
+            f2.result()
+
+        evs = historico.ler()
+        self.assertEqual(len(evs), 2)
+        for ev in evs:
+            self.assertTrue(ev["concorrente"])
+            self.assertEqual(ev["faixa"], "G")
+            self.assertEqual(ev["tamanho"], {"arquivos": 90, "bytes": 1000, "paginas": 200})
+            self.assertIn("esforco", ev)
+            self.assertIn("custo_previsto", ev)
+            self.assertIn("duracao_s", ev)
+
+
+class LeituraSobDemandaTests(BaseF4Tests):
+    def _cfg_so_conta1(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        for c, d in cfg["contas"].items():
+            d["ligada"] = c == "conta1"
+        return cfg
+
+    def test_debito_de_2_pontos_provoca_releitura_e_falha_mantem_debito(self):
+        cfg = self._cfg_so_conta1()
+        self.mock(catalogo, "ler", return_value=cfg)
+
+        estado_leitura = {
+            "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
+            "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+            "lido_em": AGORA - timedelta(minutes=2), "valida": True, "motivo": "",
+        }
+        self.mock(cotas, "leituras", side_effect=lambda *a: {"conta1": dict(estado_leitura)})
+
+        ler_cc = self.mock(CC, "ler_uso")
+
+        # 1ª chamada (custo triagem sonnet = 0.04 >= 0.02): leitura fresca, não sonda antes.
+        with piloto.chamada("triagem", interativo=False, agora=AGORA) as d:
+            self.assertTrue(d["ok"])
+            piloto.iniciar(d)
+            d["resultado"] = "ok"
+        ler_cc.assert_not_called()
+
+        # Agora há débito acumulado de 0.04 (>= 0.02).
+        # Primeiro simulamos falha na releitura: o débito deve permanecer.
+        ler_cc.return_value = None
+        d_falha = piloto.decidir("triagem", interativo=False, agora=AGORA + timedelta(seconds=10))
+        self.assertTrue(d_falha["ok"])
+        ler_cc.assert_called_once_with("conta1")
+        piloto.liberar(d_falha["ident"])
+        self.assertIn(("claude", "conta1", ""), piloto._DEBITOS)
+
+        # Agora simulamos releitura bem-sucedida que atualiza lido_em para depois do fim do débito: reconcilia!
+        ler_cc.reset_mock()
+
+        def _atualiza_leitura(conta):
+            estado_leitura["janela"] = 0.15
+            estado_leitura["lido_em"] = AGORA + timedelta(seconds=20)
+            return {"ok": True}
+
+        ler_cc.side_effect = _atualiza_leitura
+        d_ok = piloto.decidir("triagem", interativo=False, agora=AGORA + timedelta(seconds=20))
+        self.assertTrue(d_ok["ok"])
+        ler_cc.assert_called_once_with("conta1")
+        piloto.liberar(d_ok["ident"])
+        self.assertNotIn(("claude", "conta1", ""), piloto._DEBITOS)
+
+    def test_apos_reinicio_exige_leitura_fresca_antes_da_primeira_nao_interativa(self):
+        cfg = self._cfg_so_conta1()
+        self.mock(catalogo, "ler", return_value=cfg)
+
+        estado_leitura = {
+            "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
+            "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+            "lido_em": AGORA - timedelta(minutes=25),  # válida (< 6h), mas não fresca (>= 10 min)
+            "valida": True, "motivo": "",
+        }
+        self.mock(cotas, "leituras", side_effect=lambda *a: {"conta1": dict(estado_leitura)})
+
+        # Se a sonda falhar após reinício, não admite chamada não interativa.
+        ler_cc = self.mock(CC, "ler_uso", return_value=None)
+        recusada = piloto.decidir("triagem", interativo=False, agora=AGORA)
+        self.assertFalse(recusada["ok"])
+        ler_cc.assert_called_once_with("conta1")
+
+        # Quando a sonda traz leitura fresca (< 10 min), admite.
+        def _sonda_fresca(conta):
+            estado_leitura["lido_em"] = AGORA
+            return {"ok": True}
+
+        ler_cc.side_effect = _sonda_fresca
+        admitida = piloto.decidir("triagem", interativo=False, agora=AGORA + timedelta(seconds=5))
+        self.assertTrue(admitida["ok"])
+        piloto.liberar(admitida["ident"])
+
+    def test_folga_curta_ou_leitura_incompleta_provoca_releitura(self):
+        cfg = self._cfg_so_conta1()
+        self.mock(catalogo, "ler", return_value=cfg)
+
+        # Teto dia lote = 0.55; custo sonnet triagem = 0.04; janela = 0.50 -> folga = 0.05 < 0.02 + 0.04 = 0.06.
+        estado_leitura = {
+            "janela": 0.50, "janela_vira": AGORA + timedelta(hours=3),
+            "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+            "lido_em": AGORA - timedelta(minutes=2), "valida": True, "motivo": "",
+        }
+        self.mock(cotas, "leituras", side_effect=lambda *a: {"conta1": dict(estado_leitura)})
+
+        def _sonda(conta):
+            estado_leitura["janela"] = 0.48
+            estado_leitura["lido_em"] = AGORA
+            return {"ok": True}
+
+        ler_cc = self.mock(CC, "ler_uso", side_effect=_sonda)
+        d = piloto.decidir("triagem", interativo=False, agora=AGORA)
+        self.assertTrue(d["ok"])
+        ler_cc.assert_called_once_with("conta1")
+        piloto.liberar(d["ident"])
+
+
+class RepeticaoComandoNegadoTests(BaseF4Tests):
+    def _preparar_ambiente_ag(self):
+        pasta = self.base / "proc"
+        pasta.mkdir()
+        (pasta / "para_analise.txt").write_text("autos", encoding="utf-8")
+        area = self.base / "area_sim"
+        area.mkdir()
+        (area / "26_18_000000001-1").mkdir()
+
+        self.mock(AG, "preparar_area", return_value=area)
+        self.mock(AG, "pedido", return_value="prompt")
+        self.mock(AG, "comando", return_value=["agy-falso"])
+        self.mock(AG, "disponivel", return_value=True)
+        self.mock(AG, "modelo", return_value="Gemini 4 Hydrogen (High)")
+        self.mock(AG, "modelo_de_ponta", return_value=None)
+        self.mock(AG, "_avisar_chamada")
+        self.mock(N, "chat_de_ia", return_value=0)
+        self.mock(AG.sei_unidades, "ativa", return_value="GEREST")
+        self.mock(N, "vez_do_claude", side_effect=lambda *a: nullcontext(True))
+        self.mock(AG.ADM, "chamada", side_effect=lambda *a, **kw: nullcontext())
+        tarefa = SimpleNamespace(prazo_claude=None, parar=False, inicio=0.0,
+                                 proc=None, trava=AG.threading.Lock())
+        self.mock(N, "tarefa_atual", return_value=tarefa)
+        relogio = [0.0]
+        self.mock(AG.time, "monotonic", side_effect=lambda: relogio[0])
+        return pasta, relogio
+
+    def test_negado_com_tempo_e_cota_repete_uma_vez(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        for c, d in cfg["contas"].items():
+            d["ligada"] = c == "agy"
+        self.mock(catalogo, "ler", return_value=cfg)
+        leitura = {
+            "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
+            "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+            "lido_em": AGORA, "valida": True, "motivo": "", "grupo": "Gemini Models",
+        }
+        self.mock(cotas, "leituras", side_effect=lambda *a: {"agy": dict(leitura)})
+        def _sonda(conta, grupo=None):
+            leitura.update(janela=0.12, lido_em=AGORA + timedelta(seconds=50))
+            return {
+                "sessao_pct": leitura["janela"], "semana_pct": leitura["semana"],
+                "lido_em": leitura["lido_em"].isoformat(),
+            }
+
+        ler_ag = self.mock(AG, "ler_uso", side_effect=_sonda)
+
+        # timeout_s=300: início=0, tent1 gasta 50s (restam 250s >= 100s = 1/3) -> repete uma vez!
+        pasta, relogio = self._preparar_ambiente_ag()
+
+        def _comm1(*a, **kw):
+            relogio[0] = 50.0
+            return ('no output produced, required the "command" permission (auto-denied)', None)
+
+        def _comm2(*a, **kw):
+            relogio[0] = 60.0
+            return ("ok", None)
+
+        proc1 = MagicMock(returncode=1)
+        proc1.poll.return_value = 1
+        proc1.communicate.side_effect = _comm1
+        proc2 = MagicMock(returncode=0)
+        proc2.poll.return_value = 0
+        proc2.communicate.side_effect = _comm2
+        popen = self.mock(AG.subprocess, "Popen", side_effect=[proc1, proc2])
+
+        with piloto.chamada("analise", interativo=True, agora=AGORA) as d:
+            rc, saida, _ = AG.rodar("26.18.000000001-1", pasta, "analisar-processo.md",
+                                    conta="agy", decisao_piloto=d, timeout_s=300)
+            if rc == 0 and "resultado" in d:
+                d["resultado"] = "ok"
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(popen.call_count, 2)
+        ler_ag.assert_called()
+        # Mantém as permissões originais no comando da repetição.
+        self.assertEqual(AG.comando.call_count, 2)
+        self.assertEqual(piloto._RESERVAS, {})
+        evs = historico.ler()
+        self.assertEqual([e["resultado"] for e in evs], ["erro", "ok"])
+
+    def test_negado_sem_tempo_nao_abre_outro_subprocesso(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        for c, d in cfg["contas"].items():
+            d["ligada"] = c == "agy"
+        self.mock(catalogo, "ler", return_value=cfg)
+        leitura = {
+            "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
+            "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+            "lido_em": AGORA, "valida": True, "motivo": "", "grupo": "Gemini Models",
+        }
+        self.mock(cotas, "leituras", side_effect=lambda *a: {"agy": dict(leitura)})
+        self.mock(AG, "ler_uso", return_value={"sessao_pct": 0.12})
+
+        # timeout_s=300: tent1 consome 250s -> restam 50s < 100s (1/3 de 300s) -> não abre 2º subprocesso.
+        pasta, relogio = self._preparar_ambiente_ag()
+
+        def _comm1(*a, **kw):
+            relogio[0] = 250.0
+            return ('no output produced, required the "command" permission (auto-denied)', None)
+
+        proc1 = MagicMock(returncode=1)
+        proc1.poll.return_value = 1
+        proc1.communicate.side_effect = _comm1
+        popen = self.mock(AG.subprocess, "Popen", return_value=proc1)
+
+        with piloto.chamada("analise", interativo=True, agora=AGORA) as d:
+            rc, saida, _ = AG.rodar("26.18.000000001-1", pasta, "analisar-processo.md",
+                                    conta="agy", decisao_piloto=d, timeout_s=300)
+
+        self.assertNotEqual(rc, 0)
+        self.assertIn("comando negado; sem tempo ou cota para repetir", saida)
+        self.assertEqual(popen.call_count, 1)
+        self.assertEqual(piloto._RESERVAS, {})
+
+    def test_negado_sem_cota_nao_abre_outro_subprocesso(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        for c, d in cfg["contas"].items():
+            d["ligada"] = c == "agy"
+        self.mock(catalogo, "ler", return_value=cfg)
+        estado_uso = {
+            "janela": 0.50, "janela_vira": AGORA + timedelta(hours=3),
+            "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+            "lido_em": AGORA, "valida": True, "motivo": "", "grupo": "Gemini Models",
+        }
+        self.mock(cotas, "leituras", side_effect=lambda *a: {"agy": dict(estado_uso)})
+
+        def _sonda_sem_cota(conta, grupo=None):
+            estado_uso["janela"] = 0.95  # acima do teto após a 1ª tentativa
+            estado_uso["lido_em"] = AGORA + timedelta(seconds=20)
+            return {
+                "sessao_pct": 0.95, "semana_pct": estado_uso["semana"],
+                "lido_em": estado_uso["lido_em"].isoformat(),
+            }
+
+        self.mock(AG, "ler_uso", side_effect=_sonda_sem_cota)
+        pasta, relogio = self._preparar_ambiente_ag()
+
+        def _comm1(*a, **kw):
+            relogio[0] = 20.0
+            return ('no output produced, required the "command" permission (auto-denied)', None)
+
+        proc1 = MagicMock(returncode=1)
+        proc1.poll.return_value = 1
+        proc1.communicate.side_effect = _comm1
+        popen = self.mock(AG.subprocess, "Popen", return_value=proc1)
+
+        with piloto.chamada("analise", interativo=True, agora=AGORA) as d:
+            rc, saida, _ = AG.rodar("26.18.000000001-1", pasta, "analisar-processo.md",
+                                    conta="agy", decisao_piloto=d, timeout_s=300)
+
+        self.assertNotEqual(rc, 0)
+        self.assertIn("comando negado; sem tempo ou cota para repetir", saida)
+        self.assertEqual(popen.call_count, 1)
+        self.assertEqual(piloto._RESERVAS, {})
+
+
+class RestricoesEDecisaoSimuladaTests(BaseF4Tests):
+    def test_restricoes_limita_contas_e_modelos(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        self.mock(catalogo, "ler", return_value=cfg)
+        leituras = {
+            c: {
+                "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
+                "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
+                "lido_em": AGORA, "valida": True, "motivo": "",
+            }
+            for c in ("conta1", "conta2", "agy", "codex2")
+        }
+        self.mock(cotas, "leituras", return_value=leituras)
+
+        with piloto.chamada("minuciosa", interativo=True,
+                            restricoes={"contas": ["codex2"], "modelos": ["sol"]},
+                            agora=AGORA) as d:
+            self.assertTrue(d["ok"])
+            self.assertEqual(d["conta"], "codex2")
+            self.assertEqual(d["fabricante"], "codex")
+            self.assertEqual(d["modelo"], "sol")
+            self.assertEqual(d["id_cli"], "gpt-6.2-sol")
+            self.assertIsNone(d["esforco"])
+
+        # Oferta fora da tarefa ou conta sem modelo permitido retorna ok=False.
+        d_vazio = piloto.decidir("minuciosa", interativo=True,
+                                 restricoes={"contas": ["conta1"], "modelos": ["sol"]},
+                                 agora=AGORA)
+        self.assertFalse(d_vazio["ok"])
+
+    def test_decisao_simulada_para_parte_b(self):
+        with piloto.decisao_simulada(conta="conta2", modelo="opus"):
+            with piloto.chamada("minuciosa", interativo=True, agora=AGORA) as d:
+                self.assertTrue(d["ok"])
+                self.assertEqual(d["conta"], "conta2")
+                self.assertEqual(d["fabricante"], "claude")
+                self.assertEqual(d["modelo"], "opus")
+                self.assertEqual(d["id_cli"], "opus")
+                piloto.iniciar(d)
+                d["resultado"] = "ok"
+        self.assertEqual(len(historico.ler()), 1)
+
+
+class RevisaoF4Tests(BaseF4Tests):
+    def uso(self, momento=AGORA, sessao=0.10, semana=0.10):
+        return {
+            "sessao_pct": sessao, "semana_pct": semana,
+            "sessao_reinicia": (momento + timedelta(hours=3)).isoformat(),
+            "semana_reinicia": (momento + timedelta(days=4)).isoformat(),
+            "lido_em": momento.isoformat(),
+        }
+
+    def configurar(self, *contas, grupo=False):
+        cfg = deepcopy(catalogo.PADRAO)
+        for conta, dados in cfg["contas"].items():
+            dados["ligada"] = conta in contas
+        if grupo:
+            for conta in ("agy", "agy2"):
+                cfg["contas"][conta]["grupo_cota"] = "agy"
+        self.mock(catalogo, "ler", return_value=cfg)
+        return cfg
+
+    def test_fim_real_e_leitura_durante_cli(self):
+        self.configurar("conta1")
+        meio = AGORA + timedelta(minutes=1)
+        fim = AGORA + timedelta(minutes=3)
+        uso = self.uso(AGORA - timedelta(minutes=1))
+        uso["sessao_reinicia"] = (AGORA + timedelta(minutes=2)).isoformat()
+        self.mock(CC, "ler", return_value={"uso": {"conta1": uso}})
+        class Relogio(datetime):
+            hora = AGORA
+
+            @classmethod
+            def now(cls):
+                return cls.hora
+
+        self.mock(piloto, "datetime", new=Relogio)
+        with piloto.chamada("triagem", interativo=True) as d:
+            self.assertTrue(d["ok"])
+            piloto.iniciar(d)
+            uso.update(lido_em=meio.isoformat(), semana_pct=0.11)
+            Relogio.hora = fim
+        self.assertTrue(historico.ler()[-1]["virada"])
+        self.assertEqual(historico.ler()[-1]["depois"], {})
+        debitos = piloto._DEBITOS[("claude", "conta1", "")]
+        self.assertTrue(all(instante == fim for _, instante, _, _ in debitos))
+
+    def test_oferta_restrita_respeita_debito_e_frescor_do_grupo(self):
+        self.configurar("agy", "agy2", grupo=True)
+        momento = AGORA - timedelta(minutes=12)
+        registro = {"uso": {"agy": self.uso(momento, sessao=0.40)}}
+        self.mock(CC, "ler", return_value=registro)
+        self.mock(AG, "ler_uso", return_value=None)
+        self.mock(historico, "custo_previsto", return_value={"janela": 0.05, "semana": 0.01})
+        args = dict(agora=AGORA, restricoes={"contas": ["agy2"]})
+        d = piloto.decidir("analise", interativo=False, **args)
+        self.assertFalse(d["ok"], d)
+        registro["uso"]["agy"]["lido_em"] = AGORA.isoformat()
+        piloto._DEBITOS[("gemini", "agy", "Gemini Models")] = [
+            ("janela", AGORA + timedelta(seconds=1), None, 0.28),
+        ]
+        d = piloto.decidir("analise", interativo=True, **args)
+        self.assertFalse(d["ok"], d)
+
+    def test_recusa_com_leitura_fresca_nao_dispensa_frescor_na_primeira_admissao(self):
+        self.configurar("conta1")
+        uso = self.uso(sessao=0.95)
+        uso["sessao_reinicia"] = (AGORA + timedelta(minutes=1)).isoformat()
+        self.mock(CC, "ler", return_value={"uso": {"conta1": uso}})
+        self.mock(CC, "ler_uso", return_value=None)
+        self.assertFalse(piloto.decidir("triagem", interativo=False, agora=AGORA)["ok"])
+        d = piloto.decidir("triagem", interativo=False, agora=AGORA + timedelta(minutes=11))
+        self.assertFalse(d["ok"], d)
+
+    def test_slot_desligado_nao_herda_oferta_do_irmao(self):
+        self.configurar("agy", "agy2", grupo=True)
+        AG.ligada.side_effect = lambda conta: conta == "agy"
+        self.mock(CC, "ler", return_value={"uso": {"agy": self.uso()}})
+        d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]})
+        self.assertFalse(d["ok"], d)
+
+    def test_virada_do_cache_preserva_debito_da_janela_nova(self):
+        self.configurar("conta1")
+        uso = self.uso(AGORA - timedelta(minutes=5), sessao=0.95)
+        uso["sessao_reinicia"] = (AGORA - timedelta(minutes=1)).isoformat()
+        self.mock(CC, "ler", return_value={"uso": {"conta1": uso}})
+        self.mock(CC, "ler_uso", return_value=None)
+        self.mock(historico, "custo_previsto", return_value={"janela": 0.40, "semana": 0.01})
+        with piloto.chamada("triagem", interativo=True, agora=AGORA) as d:
+            self.assertTrue(d["ok"], d)
+            piloto.iniciar(d)
+        d = piloto.decidir("triagem", interativo=True, agora=AGORA + timedelta(seconds=5))
+        self.assertFalse(d["ok"], d)
+
+    def test_bloqueio_sem_leitura_devolve_hora_da_espera(self):
+        self.configurar("agy", "agy2", grupo=True)
+        volta = AGORA + timedelta(hours=2)
+        N._gravar_json_atomico(self.base / "estado" / AG.ARQ_COTA, {"agy": volta.isoformat()})
+        self.mock(CC, "ler", return_value={})
+        d = piloto.decidir("analise", interativo=True, agora=AGORA)
+        self.assertFalse(d["ok"])
+        self.assertEqual(d["espera_ate"], volta)
+
+    def test_claude_parcial_recusa_e_so_quita_semana(self):
+        self.configurar("conta1")
+        uso = self.uso(AGORA - timedelta(minutes=2))
+        self.mock(CC, "ler", return_value={"uso": {"conta1": uso}})
+        self.mock(CC, "ler_uso", return_value=None)
+        fim = AGORA + timedelta(seconds=5)
+        with piloto.chamada("triagem", interativo=True, agora=AGORA) as d:
+            self.assertTrue(d["ok"])
+            piloto.iniciar(d)
+            uso.update(sessao_pct=None, lido_em=fim.isoformat(), semana_pct=0.11)
+            piloto.concluir(d, agora=fim)
+        self.assertEqual(historico.ler()[-1]["depois"], {"semana": 0.11})
+        d = piloto.decidir("triagem", interativo=True, agora=fim)
+        self.assertFalse(d["ok"], d)
+        self.assertEqual([p for p, *_ in piloto._DEBITOS[("claude", "conta1", "")]], ["janela"])
+
+    def test_identidade_salva_cobre_rotacao_de_log(self):
+        identidade = {"email": "mesmo@example.com", "org": "Google"}
+        self.mock(CC, "ler", return_value={"identidades": {"agy2": identidade}})
+        AG.identidade.side_effect = lambda conta: identidade if conta == "agy" else {}
+        cfg = catalogo.ler()
+        self.assertEqual(catalogo.grupo_cota(cfg, "agy"), catalogo.grupo_cota(cfg, "agy2"))
+
+    def test_grupo_inferido_nao_vai_ao_json_nem_sobrevive_a_relogin(self):
+        identidades = dict.fromkeys(("agy", "agy2"), {"email": "mesmo@example.com", "org": "Google"})
+        AG.identidade.side_effect = lambda conta: identidades.get(conta, {})
+        cfg = catalogo.ler()
+        cfg["contas"]["agy"]["ligada"] = False
+        catalogo.gravar(cfg)
+        salvo = json.loads((self.base / "estado" / "gestao_ia.json").read_text())
+        self.assertNotIn("grupo_cota", salvo["contas"]["agy2"])
+        # Um vínculo gravado por versões anteriores também precisa de identidades iguais.
+        salvo["contas"]["agy2"]["grupo_cota"] = "agy"
+        catalogo.gravar(salvo)
+        identidades["agy2"] = {"email": "outro@example.com", "org": "Google"}
+        cfg = catalogo.ler()
+        self.assertNotEqual(catalogo.grupo_cota(cfg, "agy"), catalogo.grupo_cota(cfg, "agy2"))
+
+    def rodar_cli(self, primeira_saida, *, sonda=True, esperar=0, modelo=None, com_piloto=True):
+        pasta = self.base / "area"
+        pasta.mkdir()
+        self.mock(AG, "preparar_area", return_value=pasta)
+        self.mock(AG, "pedido", return_value="pedido")
+        self.mock(AG, "comando", return_value=["cli"])
+        self.mock(AG, "disponivel", return_value=True)
+        self.mock(AG, "modelo_de_ponta", return_value=None)
+        self.mock(AG, "_tokens_codex", return_value={})
+        self.mock(AG, "_avisar_chamada")
+        self.mock(N, "tarefa_atual", return_value=SimpleNamespace(
+            parar=False, prazo_claude=None, trava=nullcontext(), proc=None, inicio=0,
+        ))
+        relogio = [0.0]
+
+        @contextmanager
+        def vaga(*args):
+            if relogio[0]:
+                relogio[0] += esperar
+            yield True
+
+        self.mock(N, "vez_do_claude", side_effect=vaga)
+        self.mock(AG.time, "monotonic", side_effect=lambda: relogio[0])
+        proc1, proc2 = MagicMock(returncode=1), MagicMock(returncode=0)
+
+        def negar(**kwargs):
+            relogio[0] = 50.0
+            return primeira_saida, None
+
+        proc1.poll.return_value = 1
+        proc1.communicate.side_effect = negar
+        proc2.poll.return_value = 0
+        proc2.communicate.return_value = ("ok", None)
+        popen = self.mock(AG.subprocess, "Popen", side_effect=[proc1, proc2])
+
+        def sondar(conta, **kwargs):
+            if not sonda:
+                return None
+            if sonda is True:
+                atual = self.uso(AGORA + timedelta(seconds=int(relogio[0])))
+                CC.ler.return_value["uso"][conta].update(atual)
+                return atual
+            return sonda(conta)
+        self.mock(AG, "ler_uso", side_effect=sondar)
+        contexto = piloto.chamada("analise", interativo=True, agora=AGORA) if com_piloto else nullcontext()
+        with contexto as d:
+            if com_piloto:
+                self.assertTrue(d["ok"], d)
+                self.assertEqual(d["conta"], "agy")
+            rc, saida, _ = AG.rodar("26.18.000000001-1", pasta, "analisar-processo.md",
+                                    conta="agy", decisao_piloto=d, timeout_s=300, modelo_pedido=modelo)
+        return rc, saida, popen.call_count
+
+    def negar_comando(self, **kwargs):
+        return self.rodar_cli('no output produced, required the "command" permission (auto-denied)', **kwargs)
+
+    def test_negado_com_sonda_falha_nao_repete(self):
+        self.configurar("agy")
+        self.mock(CC, "ler", return_value={"uso": {"agy": self.uso()}})
+        rc, saida, chamadas = self.negar_comando(sonda=False)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("sem tempo ou cota para repetir", saida)
+        self.assertEqual(chamadas, 1)
+
+    def test_negado_nao_troca_gemini_por_codex_ou_gemini_de_outra_cota(self):
+        cfg = self.configurar("agy", "agy2", "codex")
+        cfg["camadas"]["dia"] = ["neon", "sol"]
+        uso_agy = self.uso()
+        uso_outras = self.uso()
+        self.mock(CC, "ler", return_value={"uso": {"agy": uso_agy, "codex": uso_outras}})
+        self.mock(historico, "custo_previsto", return_value={"janela": 0.01, "semana": 0.01})
+        # Só agy está habilitada inicialmente. Depois da sonda, sobram ofertas de outros grupos.
+        AG.ligada.side_effect = lambda conta: conta == "agy"
+        CC.ler.return_value["uso"]["agy2"] = dict(uso_outras)
+
+        def sondar(conta):
+            AG.ligada.side_effect = lambda c: c in ("agy2", "codex")
+            uso_agy.update(self.uso(AGORA + timedelta(seconds=50), semana=0.97))
+            return uso_agy
+
+        rc, saida, chamadas = self.negar_comando(sonda=sondar)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("sem tempo ou cota para repetir", saida)
+        self.assertEqual(chamadas, 1)
+        self.assertEqual(piloto._RESERVAS, {})
+
+    def test_negado_repete_na_outra_gemini_da_mesma_cota(self):
+        self.configurar("agy", "agy2", grupo=True)
+        uso = self.uso()
+        self.mock(CC, "ler", return_value={"uso": {"agy": uso}})
+        AG.ligada.side_effect = lambda conta: conta == "agy"
+
+        def sondar(conta):
+            AG.ligada.side_effect = lambda c: c == "agy2"
+            uso.update(self.uso(AGORA + timedelta(seconds=50)))
+            return uso
+
+        rc, _, chamadas = self.negar_comando(sonda=sondar)
+        self.assertEqual(rc, 0)
+        self.assertEqual(chamadas, 2)
+        self.assertEqual([evento["conta"] for evento in historico.ler()], ["agy", "agy2"])
+        self.assertEqual(piloto._RESERVAS, {})
+
+    def test_negado_rejeita_sonda_que_nao_atualiza_cache(self):
+        self.configurar("agy")
+        self.mock(CC, "ler", return_value={"uso": {"agy": self.uso()}})
+        rc, saida, chamadas = self.negar_comando(
+            sonda=lambda conta: self.uso(AGORA + timedelta(seconds=50)))
+        self.assertNotEqual(rc, 0)
+        self.assertIn("sem tempo ou cota para repetir", saida)
+        self.assertEqual(chamadas, 1)
+
+    def test_negado_com_vaga_tardia_nao_abre_segundo_cli(self):
+        self.configurar("agy")
+        self.mock(CC, "ler", return_value={"uso": {"agy": self.uso()}})
+        readmitir = self.mock(piloto, "readmitir", wraps=piloto.readmitir)
+        rc, saida, chamadas = self.negar_comando(esperar=175)
+        readmitir.assert_called_once()
+        self.assertNotEqual(rc, 0)
+        self.assertIn("sem tempo ou cota para repetir", saida)
+        self.assertEqual(chamadas, 1)
+        self.assertEqual(piloto._RESERVAS, {})
+
+    def test_limite_persistido_isola_grupo_de_uso_apos_reinicio(self):
+        cfg = self.configurar("agy", "agy2", grupo=True)
+        cfg["camadas"]["dia"] = ["neon", "claude_agy"]
+        cfg["modelos"]["claude_agy"] = {
+            "fabricante": "gemini", "id_cli": "Claude 4 Sonnet", "ligado": True,
+        }
+        self.mock(CC, "ler", return_value={"uso_grupos": {"agy": {
+            "Gemini Models": self.uso(), "Claude and GPT models": self.uso(),
+        }}})
+        self.mock(AG, "classificar", return_value=("cota", 7200))
+        self.mock(AG, "datetime", wraps=datetime).now.return_value = AGORA
+        self.rodar_cli("limite", modelo="Claude 4 Sonnet", com_piloto=False)
+        piloto.marcar_reinicio()
+        d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]})
+        self.assertTrue(d["ok"], d)
+        self.assertEqual(d["modelo"], "neon")
+        piloto.liberar(d["ident"])
+        d = piloto.decidir("analise", interativo=True, agora=AGORA,
+                           restricoes={"contas": ["agy2"], "modelos": ["claude_agy"]})
+        self.assertFalse(d["ok"], d)
+        self.assertEqual(d["espera_ate"], AGORA + timedelta(hours=2))
+
+    def test_lote_recusado_compartilha_intervalo_entre_sondas(self):
+        self.configurar("conta1")
+        self.mock(CC, "ler", return_value={"uso": {"conta1": self.uso(sessao=0.98)}})
+        sondar = self.mock(CC, "ler_uso", return_value=None)
+        for _ in range(2):
+            self.assertFalse(piloto.decidir("triagem", interativo=False, agora=AGORA)["ok"])
+        sondar.assert_called_once_with("conta1")
+        self.assertFalse(piloto.decidir("triagem", interativo=False, agora=AGORA + timedelta(seconds=5))["ok"])
+        self.assertEqual(sondar.call_count, 2)
+
+    def test_reinicio_forca_sonda_codex_com_cache_de_12_minutos(self):
+        self.configurar("codex")
+        self.mock(AG, "_hora_local", return_value=AGORA)
+        uso = self.uso(AGORA - timedelta(minutes=12))
+        self.mock(AG, "_uso_codex", return_value=uso)
+        self.mock(CC, "ler", return_value={"uso": {"codex": uso}})
+        self.mock(CC, "guardar_uso")
+        sonda = self.mock(AG, "_chamada_minima_codex")
+        self.assertFalse(piloto.decidir("minuciosa", interativo=False, agora=AGORA)["ok"])
+        sonda.assert_called_once_with("codex")
+
+    def test_migracao_le_estado_sob_a_mesma_trava_da_gravacao(self):
+        arq = self.base / "estado" / "ia_piloto.json"
+        arq.write_text('{"ligado": true}', encoding="utf-8")
+        leu, permitir_migracao, admin_iniciou = Event(), Event(), Event()
+        ler = Path.read_text
+
+        def leitura(caminho, *args, **kwargs):
+            dados = ler(caminho, *args, **kwargs)
+            if not leu.is_set():
+                leu.set()
+                if not permitir_migracao.wait(5):
+                    raise TimeoutError("migração não liberada")
+            return dados
+
+        def desligar():
+            admin_iniciou.set()
+            piloto.ligar(False)
+
+        self.mock(Path, "read_text", leitura)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            migracao = pool.submit(piloto.ligado)
+            try:
+                self.assertTrue(leu.wait(5))
+                admin = pool.submit(desligar)
+                self.assertTrue(admin_iniciou.wait(5))
+                # Enquanto a migração está entre leitura e escrita, o admin deve esperar.
+                with self.assertRaises(FutureTimeout):
+                    admin.result(timeout=0.1)
+            finally:
+                permitir_migracao.set()
+            migracao.result(timeout=5)
+            admin.result(timeout=5)
+        self.assertFalse(piloto.ligado())
+
+
+if __name__ == "__main__":
+    unittest.main()

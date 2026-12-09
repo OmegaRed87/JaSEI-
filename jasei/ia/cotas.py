@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 from math import isfinite
 
+from jasei import antigravity as AG
 from jasei import contas_claude as CC
 from jasei import cota_claude as Q
 from jasei import nucleo as N
@@ -24,35 +25,181 @@ def _fracao(valor):
     return None
 
 
+def _identidade_conta(conta, registro):
+    try:
+        if conta in AG.CONTAS:
+            return CC._identidade_slot(conta, registro) or {}
+        return CC.identidade(conta) or {}
+    except Exception:
+        return {}
+
+
+def _normalizar_uso(uso, agora, ident=None):
+    janela_vira = _hora_local(uso.get("sessao_reinicia"))
+    semana_vira = _hora_local(uso.get("semana_reinicia"))
+    lido_em = _hora_local(uso.get("lido_em"))
+    janela = _fracao(uso.get("sessao_pct"))
+    semana = _fracao(uso.get("semana_pct"))
+    if janela is not None and janela_vira is not None and janela_vira <= agora:
+        janela = 0.0
+
+    motivo = ""
+    # 2026-12-09 (dono): troca de identidade na conta invalida a leitura anterior.
+    email_uso = (uso.get("email") or "").strip().lower()
+    email_ident = ((ident or {}).get("email") or "").strip().lower()
+    org_uso = (uso.get("org") or "").strip().lower()
+    org_ident = ((ident or {}).get("org") or "").strip().lower()
+    if email_uso and email_ident and (email_uso != email_ident or (org_uso and org_ident and org_uso != org_ident)):
+        motivo = "identidade da conta mudou"
+    elif lido_em is None:
+        motivo = "sem data da leitura"
+    elif agora - lido_em > timedelta(hours=CC.LEITURA_VELHA_H):
+        motivo = f"leitura velha (mais de {CC.LEITURA_VELHA_H} h)"
+    semana_atual = semana is not None and (semana_vira is None or semana_vira > agora or semana == 0)
+    # 2026-12-09 (dono): uma leitura parcial só cobre o período que foi observado.
+    observados = () if motivo else tuple(
+        periodo for periodo, observado in (("janela", janela is not None), ("semana", semana_atual)) if observado
+    )
+    if not motivo:
+        if semana is None:
+            motivo = "sem percentual da semana"
+        elif not semana_atual:
+            motivo = "semana já virou e o percentual ainda não zerou"
+        elif janela is None:
+            motivo = "sem percentual da janela"
+    return {
+        "observados": observados,
+        "janela": janela, "janela_vira": janela_vira,
+        "semana": semana, "semana_vira": semana_vira,
+        "lido_em": lido_em, "valida": not motivo, "motivo": motivo,
+        "grupo": uso.get("grupo"),
+    }
+
+
 def leituras(agora=None):
     """Normaliza as leituras guardadas no registro de contas."""
     agora = agora or datetime.now()
+    reg = CC.ler()
+    uso_grupos = reg.get("uso_grupos") or {}
     resultado = {}
-    for conta, uso in (CC.ler().get("uso") or {}).items():
-        janela_vira = _hora_local(uso.get("sessao_reinicia"))
-        semana_vira = _hora_local(uso.get("semana_reinicia"))
-        lido_em = _hora_local(uso.get("lido_em"))
-        janela = _fracao(uso.get("sessao_pct"))
-        semana = _fracao(uso.get("semana_pct"))
-        if janela_vira is not None and janela_vira <= agora:
-            janela = 0.0
-
-        motivo = ""
-        if semana is None:
-            motivo = "sem percentual da semana"
-        elif lido_em is None:
-            motivo = "sem data da leitura"
-        elif agora - lido_em > timedelta(hours=CC.LEITURA_VELHA_H):
-            motivo = f"leitura velha (mais de {CC.LEITURA_VELHA_H} h)"
-        elif semana_vira is not None and semana_vira <= agora and semana != 0:
-            motivo = "semana já virou e o percentual ainda não zerou"
-        resultado[conta] = {
-            "janela": janela, "janela_vira": janela_vira,
-            "semana": semana, "semana_vira": semana_vira,
-            "lido_em": lido_em, "valida": not motivo, "motivo": motivo,
-            "grupo": uso.get("grupo"),
+    for conta, uso in (reg.get("uso") or {}).items():
+        if not isinstance(uso, dict):
+            continue
+        ident = _identidade_conta(conta, reg)
+        norm = _normalizar_uso(uso, agora, ident=ident)
+        grupos_conta = uso_grupos.get(conta)
+        if isinstance(grupos_conta, dict) and grupos_conta:
+            norm["grupos"] = {
+                grupo: _normalizar_uso(u_g, agora, ident=ident)
+                for grupo, u_g in grupos_conta.items()
+                if isinstance(u_g, dict)
+            }
+        resultado[conta] = norm
+    for conta, grupos_conta in uso_grupos.items():
+        if conta in resultado or not isinstance(grupos_conta, dict) or not grupos_conta:
+            continue
+        ident = _identidade_conta(conta, reg)
+        grupos_norm = {
+            grupo: _normalizar_uso(u_g, agora, ident=ident)
+            for grupo, u_g in grupos_conta.items()
+            if isinstance(u_g, dict)
         }
+        if grupos_norm:
+            primeiro = next(iter(grupos_norm.values())).copy()
+            primeiro["grupos"] = grupos_norm
+            resultado[conta] = primeiro
     return resultado
+
+
+def chave_grupo(cfg, conta, modelo):
+    """2026-12-09 (dono): chave de contabilização = (fabricante, grupo_cota, grupo_uso)."""
+    dados_conta = ((cfg or {}).get("contas") or {}).get(conta) or {}
+    fab = dados_conta.get("fabricante", "")
+    gc = catalogo.grupo_cota(cfg, conta)
+    gu = ""
+    if fab == "gemini":
+        dados_modelo = ((cfg or {}).get("modelos") or {}).get(modelo) or {}
+        gu = dados_modelo.get("grupo") or AG.grupo_uso_modelo(dados_modelo.get("id_cli", ""))
+    return (fab, gc, gu)
+
+
+def membros_grupo(cfg, conta):
+    """2026-12-09 (dono): contas do catálogo que compartilham fabricante e grupo_cota."""
+    contas = (cfg or {}).get("contas") or {}
+    if conta not in contas or not isinstance(contas[conta], dict):
+        return [conta]
+    fab = contas[conta].get("fabricante", "")
+    gc = catalogo.grupo_cota(cfg, conta)
+    return [c for c, d in contas.items()
+            if isinstance(d, dict) and d.get("fabricante", "") == fab and catalogo.grupo_cota(cfg, c) == gc]
+
+
+def _dt_valor(valor):
+    if isinstance(valor, datetime):
+        return valor.replace(tzinfo=None)
+    if isinstance(valor, str):
+        return _hora_local(valor)
+    return None
+
+
+def leitura_do_grupo(cfg, leituras_mapa, conta, modelo, agora=None):
+    """2026-12-09 (dono): escolhe a leitura mais recente entre os membros do grupo e propaga bloqueio."""
+    agora = agora or datetime.now()
+    fab, _, gu = chave_grupo(cfg, conta, modelo)
+    candidatos = []
+    bloqueios = []
+    for idx, membro in enumerate(membros_grupo(cfg, conta)):
+        l_m = (leituras_mapa or {}).get(membro)
+        if not isinstance(l_m, dict) or not l_m:
+            continue
+        for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
+            b = _dt_valor(l_m.get(chave_bloq))
+            if b is not None and b > agora:
+                bloqueios.append(b)
+        cand = None
+        if fab == "gemini" and gu:
+            grupos = l_m.get("grupos")
+            if isinstance(grupos, dict) and gu in grupos and isinstance(grupos[gu], dict):
+                cand = grupos[gu]
+            elif l_m.get("grupo"):
+                if l_m.get("grupo") == gu:
+                    cand = l_m
+            elif gu == "Gemini Models":
+                cand = l_m
+        else:
+            cand = l_m
+        if not isinstance(cand, dict) or not cand:
+            continue
+        for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
+            b = _dt_valor(cand.get(chave_bloq))
+            if b is not None and b > agora:
+                bloqueios.append(b)
+        lido_em = _dt_valor(cand.get("lido_em"))
+        candidatos.append((lido_em is not None, lido_em or datetime.min, bool(cand.get("valida")), -idx, cand))
+
+    max_bloqueio = max(bloqueios, default=None)
+    if not candidatos:
+        if max_bloqueio is not None:
+            return {"valida": False, "bloqueado_ate": max_bloqueio,
+                    "motivo": f"conta bloqueada até {max_bloqueio:%H:%M}"}
+        return None
+    escolhida = max(candidatos, key=lambda item: item[:4])[-1].copy()
+    janela_vira = _dt_valor(escolhida.get("janela_vira"))
+    # 2026-12-09 (dono): só a leitura bruta zera na virada, antes de receber débitos.
+    if escolhida.get("janela") not in (None, 0.0) and janela_vira is not None and janela_vira <= agora:
+        escolhida["janela"] = 0.0
+    if max_bloqueio is not None:
+        escolhida["bloqueado_ate"] = max_bloqueio
+    return escolhida
+
+
+def cobre_periodo(leitura, periodo, fim):
+    # 2026-12-09 (dono): só quita com observação do período feita ao fim da tentativa ou depois.
+    lido = _dt_valor(leitura.get("lido_em"))
+    virada = _dt_valor(leitura.get(f"{periodo}_vira"))
+    observado = periodo in leitura.get("observados", ()) if "observados" in leitura else leitura.get("valida", True)
+    return (observado and leitura.get(periodo) is not None and lido is not None and lido >= fim
+            and (virada is None or virada > fim))
 
 
 def medidas_da_chamada(antes, depois, inicio, fim):
@@ -66,6 +213,7 @@ def medidas_da_chamada(antes, depois, inicio, fim):
     if "lido_em" in depois and (depois["lido_em"] is None
                                or (antes.get("lido_em") and depois["lido_em"] <= antes["lido_em"])):
         final = {}
+    final = {p: valor for p, valor in final.items() if cobre_periodo(depois, p, fim)}
     return {"antes": inicial, "depois": final, "virada": virada}
 
 
@@ -94,8 +242,6 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None):
     if vira is not None and vira <= agora:
         vira = None
     reta = vira is not None and agora >= Q.inicio_reta_final(vira)
-    if interativo and not noite:
-        semana = LIMITE_REAL
-    else:
-        semana = Q.teto_ate_virada(agora, vira) if vira is not None else 1.0
+    # 2026-12-09 (dono): pedido de dia também respeita o teto diário da semana (antes podia ir até LIMITE_REAL).
+    semana = Q.teto_ate_virada(agora, vira) if vira is not None else 1.0
     return {"janela": janela, "semana": semana, "reta": reta}

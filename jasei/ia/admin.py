@@ -127,7 +127,8 @@ def _chave_nova(id_cli: str, cfg: dict) -> str:
     return chave
 
 
-def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime) -> list[str]:
+def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
+                 *, mesma_cota_de: str | None = None) -> list[str]:
     nome = CC.nome(conta)
     rotulo = f"{nome} ({conta})" if nome.lower() != conta.lower() else conta
     fab = _FAB_LABEL.get(dados.get("fabricante", ""), dados.get("fabricante", ""))
@@ -137,7 +138,11 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime)
     if catalogo.em_teste(dados, agora):
         status += " · teste"
     icone = "🟢" if ligada else "⚪"
-    linhas = [f"{icone} <b>{N.esc(rotulo)}</b> · {fab} · {status} · cap. {cap_pct:.0f}%"]
+    # 2026-12-09 (dono): indica na linha quando a conta compartilha a cota de outra.
+    cabecalho = f"{icone} <b>{N.esc(rotulo)}</b> · {fab} · {status} · cap. {cap_pct:.0f}%"
+    if mesma_cota_de:
+        cabecalho += f" · mesma cota de {N.esc(mesma_cota_de)}"
+    linhas = [cabecalho]
 
     if not leitura:
         linhas.append("   ⚠️ leitura ausente")
@@ -163,10 +168,19 @@ def tela(msg_id=None, *, agora=None) -> None:
     inv = descoberta.ler_inventario()
     leituras = cotas.leituras(agora_dt)
 
+    contas_cfg = cfg.get("contas") or {}
+    lideres_cota = {}
+    for c, d_c in contas_cfg.items():
+        if isinstance(d_c, dict):
+            lideres_cota.setdefault((d_c.get("fabricante", ""), catalogo.grupo_cota(cfg, c)), c)
+
     linhas = ["🎠 <b>IAs e Carrossel</b>", ""]
-    for conta, dados in (cfg.get("contas") or {}).items():
+    for conta, dados in contas_cfg.items():
         if isinstance(dados, dict):
-            linhas.extend(_linha_conta(conta, dados, leituras.get(conta), agora_dt))
+            grupo = catalogo.grupo_cota(cfg, conta)
+            lider = lideres_cota.get((dados.get("fabricante", ""), grupo), conta)
+            ref = grupo if (grupo in contas_cfg and grupo != conta) else (lider if lider != conta else None)
+            linhas.extend(_linha_conta(conta, dados, leituras.get(conta), agora_dt, mesma_cota_de=ref))
 
     linhas.append("")
     linhas.append("<b>Camadas</b>")
